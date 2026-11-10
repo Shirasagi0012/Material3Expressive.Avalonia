@@ -1,10 +1,11 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
-  <!-- The BodyLarge baseline (Compose's default LocalTextStyle) on each top-level. Text below
-       inherits it through Avalonia's native text properties. A popup inherits from its Popup
-       instead, so popup roots are excluded. -->
+  <!-- Derive the top-level baseline from BodyLarge, with automatic line height so native
+       FontSize overrides can grow the text's measured height. Explicit typography roles retain
+       their token line heights. Popup roots inherit from their Popup and are excluded. -->
   <Style Selector=":is(TopLevel):not(:is(PopupRoot))">
-    <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+    <Setter Property="m3:MaterialText.Style"
+            Value="{m3:TextStyle BasedOn={m3:Typography BodyLarge}, LineHeight=NaN}" />
   </Style>
 </Styles>

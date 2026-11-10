@@ -1,7 +1,7 @@
 # Typography
 
 普通 Avalonia `TextBlock` 通过附加属性消费聚合 `TextStyle`，无需更换控件。
-`MaterialTheme.axaml` 启用默认 BodyLarge；其余角色按需选择。所有示例中的 `m3` 命名空间是
+`MaterialTheme.axaml` 默认使用 BodyLarge 派生样式，并将行高设为自动；完整角色按需选择。所有示例中的 `m3` 命名空间是
 `https://github.com/Shirasagi0012/Material3Expressive.Avalonia`。
 
 ## XAML
@@ -14,7 +14,7 @@
            m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography TitleLarge}, FontWeight=Bold}" />
 
 <!-- 原生属性是最终局部覆盖，不会被聚合样式的更新改写。 -->
-<TextBlock Text="自定义字号" FontSize="26"
+<TextBlock Text="自定义字号" FontSize="26" LineHeight="NaN"
            m3:MaterialText.Style="{m3:Typography TitleLarge}" />
 
 <StackPanel m3:MaterialText.Style="{m3:Typography BodyMedium}">
@@ -68,7 +68,8 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
 - **合并语义：** 部分 Style 只设置其非 null 字段，未指定字段继续从父级继承，
   所以嵌套的 `{FontWeight=Bold}` 保留外层 BodyMedium 的度量。需要替换整个角色时传入完整的角色样式
   （例如 `{m3:Typography LabelLarge}`）。`TextStyle.Empty` 不再退出继承，它只是不设置任何字段。
-- 应用根（`:is(TopLevel)`，Popup 除外）由 MaterialTheme 设置 BodyLarge 基线。
+- 应用根（`:is(TopLevel)`，Popup 除外）由 MaterialTheme 设置 BodyLarge 派生基线，显式覆盖
+  `LineHeight = double.NaN`，其余字段继续跟随角色资源更新。
 - 字段的 null 表示未指定；`Merge` 仅替换非 null 字段。`FontWeight.Normal`、0 字距、
   `LineHeight = double.NaN` 都是显式值。
 - 已指定字段以 Style 优先级绑定到原生属性，因而本地值/绑定、模板值、类或伪类触发样式按 Avalonia 优先级
@@ -78,6 +79,31 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
   能到达逻辑父级为所有者的标题内容（GroupBox、Expander、TabHeader、AppBar 标题）。
 - 原生属性（如 `Button.FontSize`）天然生效，无需转发。
 - Popup 等独立树沿 Avalonia 自己的继承规则；需要不同样式时在弹出内容上设置。
+
+## 默认行高与自定义字号
+
+默认环境中的行高由实际字体度量决定，直接设置或绑定 `FontSize`、通过普通 Style 或父容器
+改变字号时，文字高度随之重新计算。只指定字号的部分 `TextStyle` 也保留继承的自动行高。
+这些行为仍受控件及父容器的高度约束影响。
+
+```xml
+<!-- 默认环境：只改字号即可，行高自动计算。 -->
+<TextBlock Text="页面标题" FontSize="36" />
+
+<!-- 显式角色：保留 BodyLarge 的 Token 行高，默认 24 DIP。 -->
+<TextBlock Text="规范正文" m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+
+<!-- 已有固定角色行高时，放大字号需同时调整行高或恢复自动值。 -->
+<TextBlock Text="自定义标题" FontSize="36" LineHeight="NaN"
+           m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+```
+
+显式角色、组件自身提供的排版样式及祖先设置的固定行高继续生效；在这些环境中只增大字号
+仍可能裁切。清除本地 `LineHeight` 会恢复继承值，需要自动行高时应显式指定 `NaN`。
+
+这是已接受的应用默认值适配：默认正文不再保证 24 DIP 行高，段落高度可能随字体改变。
+需要规范行高时显式选择完整角色；BodyLarge Token 本身未改变。
+与 Compose 默认环境的差异及确认依据见 [DECISIONS §40](../../../../docs/DECISIONS.md#40-应用默认排版使用自动行高)。
 
 ## Token 层换算
 
@@ -105,7 +131,7 @@ FontScale 是本项目的转换输入键，默认 1，要求有限且大于零�
 并未自动读取操作系统设置，也未实现 Android 非线性字体缩放。
 
 em 的参考是明确的字号 Token，不是稍后 TextBlock.FontSize 的局部覆盖。
-如果字号直接来自 VM 或局部属性，需同步提供所需的 DIP 字距/行高。
+如果字号直接来自 VM 或局部属性，需同步提供所需的 DIP 字距及固定行高；自动行高由字体度量决定。
 循环引用、非法缩放与非有限计算结果沿用 TokenResolver 的解析失败行为。
 
 ## 组件接入及迁移
