@@ -269,12 +269,9 @@ null 保留原逻辑，独立项与原生项不互相套模板；不新增通用
 原生形状接入后的原 menu family 98 例也已完整重采，48 equal / 50 withinTolerance、执行错误 0、重复稳定，报告为 `native-menu-shape-regression`。
 
 
-本轮最终解决方案/Catalog 构建成功，VisualParity 自身 134 项测试通过。整库早期 2678 项通过；
-新增原生项能力后最终 2682 项运行中 2681 通过、1 项 NavigationRail 键盘测试在 Headless
-EnsureIsolatedApplication 初始化阶段遇到 Dispatcher 线程访问异常，复核该键盘测试通过。
-同批复核的另一个既有 outgoing-label 用例遇到相同初始化异常，单独运行两种参数均通过。
-这保留为测试环境不稳定记录，不能把多次运行拼成一次完整全绿；新菜单行为测试实际通过。
-原始 TRX 保留在 tests/Material3Expressive.Tests/TestResults/porting-20261109-*.trx。
+整库验证曾在 Headless 的 EnsureIsolatedApplication 阶段遇到 Dispatcher 线程归属异常。
+帧时钟的跨会话修复及回归入口见[决定 §31](../../../../docs/DECISIONS.md#31-取消后立即重启动画的帧请求)。
+修复后完整解决方案连续两次通过，每次 4442 项，覆盖 6 个测试项目。
 
 ## 原生顶级弹层开闭动画（2026-11-09 本轮授权）
 
@@ -295,6 +292,8 @@ alpha 0→1 使用 ColorAnimation（FastEffects），默认可见阈值均为 .0
 主题将这两个既有 Token 写入 Presenter 的内部附加输入，未创建新动画框架。实际原生 Popup 的屏幕矩形与
 锚点矩形交给既有 CalculateTransformOrigin，RTL 将物理 pivot 转为镜像子树坐标；定位候选仍由原生框架决定。
 同一锚点退出重开保留 Transition 当前值/速度。换锚点或锚点卸载释放旧作用域与原生弹层；换锚点新建进入状态。
+Avalonia 12.1.5 在派发 DetachedFromVisualTree 时仍可能报告锚点已挂载。因此在原生 Popup
+安装关闭处理器之前订阅本次锚点的卸载事件，同步结束呈现。关闭完成或打开被取消时解除订阅。
 
 固定 Menu.kt 外层 MutableTransitionState 与内部 Transition 生命周期分离：进入尚未提交 CurrentState 时关闭，
 先移除内部 Transition，onDisposed 提交前一目标，再于下一帧重建退出。本地保留这一状态顺序和内容可见性；
@@ -305,4 +304,9 @@ Closing 在请求退出时触发且可取消；Closed 在最终拆卸触发。�
 NativeMenuMotionTests 使用真实 overlay Popup、手动帧时钟及原生输入检查 Baseline/Vertical、退出反向、命令、
 Escape、外部点击、取消关闭、原生勾选、换锚点与卸载。双端 native-menu-motion 对应固定 Core 的真实
 DropdownMenu / DropdownMenuPopup，采集实际层 alpha/scale、内容几何及输入结果；并覆盖 RTL 与窗口边缘。
-构建、执行结果和差异检查待本轮运行后补录，不能将本节实现说明视为一致性结论。
+离屏 `native-menu-motion` 全族 22 例均完成，重复捕获和额外截图稳定。原先换锚点、退出中重开及卸载
+造成的 8 个执行错误已消除。22 例仍为 different。256 个采样点的事实中 1588 equal、26 withinTolerance、
+234 different、8 notCompared。两种主题卸载后的 5 帧均无菜单内容且像素完全相同。Compose 外部 expanded
+仍为 true，原生 flyout 的 IsOpen 随锚点卸载变为 false。换锚点的 Baseline 终帧中，
+Compose 将菜单置于新锚点上方，Avalonia 置于下方，内容顶部相差 88 DIP。两个 Escape 用例的终帧中
+Compose 仍呈现菜单，Avalonia 已关闭，导致 8 个读数缺少配对。另有动画中途的几何和栅格差异。

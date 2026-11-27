@@ -41,6 +41,8 @@ internal sealed class FrameClock : IDisposable
     /// <summary>The single dispatcher priority at which every frame batch runs.</summary>
     internal static readonly DispatcherPriority ResumePriority = DispatcherPriority.Normal;
 
+    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
+    private readonly Action<Task, object?> _postContinuation;
     private readonly IFrameSource _source;
     private readonly Action<Exception>? _onSourceFailure;
     // Double-buffered: a frame swaps _waiters with the empty _spare instead of copying it.
@@ -67,6 +69,7 @@ internal sealed class FrameClock : IDisposable
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
+        _postContinuation = (_, state) => _dispatcher.Post((Action)state!, ResumePriority);
         _onSourceFailure = onSourceFailure;
     }
 
@@ -229,7 +232,7 @@ internal sealed class FrameClock : IDisposable
                 _sourceTask = frame;
 
                 // The single resumption decision point: one post at ResumePriority.
-                await new DispatcherHop(frame);
+                await new DispatcherHop(frame, _postContinuation);
 
                 if (generation != _pumpGeneration)
                 {
@@ -259,7 +262,7 @@ internal sealed class FrameClock : IDisposable
         catch (Exception error)
         {
             // Defensive: nothing above should throw; never leave an unobserved pump fault.
-            Dispatcher.UIThread.Post(() => throw new InvalidOperationException("FrameClock pump failed.", error));
+            _dispatcher.Post(() => throw new InvalidOperationException("FrameClock pump failed.", error));
         }
         finally
         {
@@ -400,14 +403,15 @@ internal sealed class FrameClock : IDisposable
         private static readonly Action<object?, CancellationToken> OnCanceled = static (state, token) =>
         {
             var waiter = (Waiter)state!;
-            if (Dispatcher.UIThread.CheckAccess()) waiter.CancelOnUiThread(token);
+            if (waiter.OwnerDispatcher.CheckAccess()) waiter.CancelOnUiThread(token);
             else
             {
                 var version = waiter.Version;
-                Dispatcher.UIThread.Post(() => waiter.CancelOnUiThread(version, token), ResumePriority);
+                waiter.OwnerDispatcher.Post(() => waiter.CancelOnUiThread(version, token), ResumePriority);
             }
         };
 
+        private Dispatcher OwnerDispatcher => owner._dispatcher;
         private void CancelOnUiThread(CancellationToken token) => owner.CancelWaiter(this, Version, token);
         private void CancelOnUiThread(short version, CancellationToken token) => owner.CancelWaiter(this, version, token);
 
@@ -478,14 +482,14 @@ internal sealed class FrameClock : IDisposable
     // Not replaceable by an await continuation: the runtime refuses to inline those while a
     // non-default SynchronizationContext (Avalonia's) is current and queues them to the thread
     // pool, which would change the hop's ordering. So ContinueWith's task stays (stage 5a residue).
-    private readonly struct DispatcherHop(Task source) : ICriticalNotifyCompletion
+    private readonly struct DispatcherHop(Task source, Action<Task, object?> post) : ICriticalNotifyCompletion
     {
         public DispatcherHop GetAwaiter() => this;
         public bool IsCompleted => false;
         public void GetResult() { }
         public void OnCompleted(Action continuation) => UnsafeOnCompleted(continuation);
         public void UnsafeOnCompleted(Action continuation)
-            => source.ContinueWith(static (_, state) => Dispatcher.UIThread.Post((Action)state!, ResumePriority),
+            => source.ContinueWith(post,
                 continuation, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 

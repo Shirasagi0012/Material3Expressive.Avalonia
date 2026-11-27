@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Xunit;
@@ -6,7 +7,7 @@ namespace Material3Expressive.Tests;
 
 public class TooltipStateTests
 {
-    [Fact]
+    [AvaloniaFact]
     public void DirectConstructorAndBoxDefault_PreserveDifferentPersistenceDefaults()
     {
         using var state = new TooltipState();

@@ -419,6 +419,26 @@ public sealed class FrameClockTest
         window.Close();
     });
 
+    [Fact]
+    public async Task LateSourceCompletionAfterSessionTeardownDoesNotCreateADispatcher()
+    {
+        var source = new PendingFailClock();
+        await Run(() =>
+        {
+            var clock = new FrameClock(source);
+            var pending = clock.WaitAsync(default).AsValueTask().AsTask();
+            clock.Dispose();
+            Assert.True(pending.IsCanceled);
+        });
+
+        // Per-test teardown has released the UI dispatcher. Complete the outstanding
+        // source on a fresh thread, where a global lookup would create a new dispatcher.
+        var worker = new Thread(source.Complete);
+        worker.Start();
+        worker.Join();
+        Assert.Null(Dispatcher.FromThread(worker));
+    }
+
     private sealed class PendingFailClock : IFrameSource
     {
         private TaskCompletionSource<TimeSpan>? _pending;
@@ -432,6 +452,7 @@ public sealed class FrameClockTest
             return new ValueTask<TimeSpan>(_pending.Task);
         }
 
+        public void Complete() => _pending!.SetResult(Frame);
         public void Fail() => _pending?.TrySetException(Failure);
     }
 }

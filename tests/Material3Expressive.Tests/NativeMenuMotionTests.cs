@@ -139,6 +139,35 @@ public class NativeMenuMotionTests
         Assert.Null(window.MotionRoot.Diagnostics.LastError);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemovingAnchorReleasesPopupEvenWhenClosingIsCancelled(bool duringExit)
+    {
+        using var clock = new MotionTestClockScope();
+        var flyout = new MaterialMenuFlyout { Items = { new MenuItem { Header = "Open" } } };
+        var (window, anchor) = Show(flyout);
+        var closed = 0;
+        flyout.Closed += (_, _) => closed++;
+        try
+        {
+            flyout.ShowAt(anchor); Frames(clock, window, 60);
+            if (duringExit) { flyout.Hide(); Frames(clock, window, 2); }
+            Assert.True(flyout.IsPresented);
+            flyout.Closing += (_, e) => e.Cancel = true;
+
+            ((Grid)window.Content!).Children.Remove(anchor);
+            Assert.False(flyout.Popup.IsOpen);
+            Assert.False(flyout.IsPresented);
+            Assert.False(flyout.IsOpen);
+            Assert.Null(flyout.Target);
+            Flush(window);
+            Assert.Equal(1, closed);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     private static void Frames(MotionTestClockScope clock, Window window, int count)
     {
         for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }

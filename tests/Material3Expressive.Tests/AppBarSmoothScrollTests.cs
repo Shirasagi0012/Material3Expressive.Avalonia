@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
@@ -792,14 +793,12 @@ public class AppBarSmoothScrollTests
             Assert.True(scene.Bottom.HeightOffset < 0);
             var released = scene.Viewer.Offset.Y;
             Send(164, RawPointerEventType.TouchEnd, start - 100);
-            Render(scene.Window);
-            Assert.True(scene.Viewer.Offset.Y > released);
+            WaitForInertiaPast(released);
             var beforeConfigurationChange = scene.Viewer.Offset.Y;
             scene.TopBar.ScrollBehavior!.IsScrollingContentAtStart = false;
             scene.TopBar.ScrollBehavior.CanScroll = false;
             scene.BottomBar.ScrollBehavior!.CanScroll = false;
-            Render(scene.Window);
-            Assert.True(scene.Viewer.Offset.Y > beforeConfigurationChange);
+            WaitForInertiaPast(beforeConfigurationChange);
             var press = scene.Viewer.TranslatePoint(new Point(60, 50), scene.Window)!.Value.Y;
             Send(180, RawPointerEventType.TouchBegin, press); Render(scene.Window);
             var stopped = scene.Viewer.Offset.Y;
@@ -807,6 +806,19 @@ public class AppBarSmoothScrollTests
             Assert.Equal(stopped, scene.Viewer.Offset.Y);
             Send(196, RawPointerEventType.TouchCancel, press);
             Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+
+            // Observe the first compositor update so the configuration change and the
+            // next press happen during inertia, independent of screenshot throughput.
+            void WaitForInertiaPast(double offset)
+            {
+                var elapsed = Stopwatch.StartNew();
+                while (scene.Viewer.Offset.Y <= offset && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                Assert.True(scene.Viewer.Offset.Y > offset, $"Expected inertia past {offset}, got {scene.Viewer.Offset.Y}.");
+            }
         }
         finally { scene.Window.Close(); }
     }

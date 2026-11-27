@@ -66,9 +66,23 @@ public class MaterialMenuFlyout : MenuFlyout
         }
         if (IsPresented) CompleteClose();
         _targetOpen = true;
-        var shown = base.ShowAtCore(placementTarget, showAtPointer);
-        if (!shown) _targetOpen = false;
-        return shown;
+        // Register before Popup installs its light-dismiss handlers. Avalonia still
+        // reports the anchor as attached while its detach notification is running.
+        placementTarget.DetachedFromVisualTree += AnchorDetached;
+        try { return base.ShowAtCore(placementTarget, showAtPointer); }
+        finally
+        {
+            if (!IsPresented)
+            {
+                placementTarget.DetachedFromVisualTree -= AnchorDetached;
+                _targetOpen = false;
+            }
+        }
+    }
+
+    private void AnchorDetached(object? sender, VisualTreeAttachmentEventArgs args)
+    {
+        if (IsPresented && ReferenceEquals(sender, Target)) CompleteClose();
     }
 
     protected override void OnOpened()
@@ -207,6 +221,7 @@ public class MaterialMenuFlyout : MenuFlyout
         _finalizing = true;
         try
         {
+            if (Target is { } anchor) anchor.DetachedFromVisualTree -= AnchorDetached;
             if (_state is { } state) state.PropertyChanged -= TransitionChanged;
             _motion?.Dispose(); _motion = null; _transition = null;
             _scope?.Dispose(); _scope = null; _state = null; _pending = false;

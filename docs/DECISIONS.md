@@ -391,6 +391,11 @@
 - **决定**：仅当旧 source task 已完成取消时同步启动新 pump；generation 防止旧 continuation 清除新 pump 的状态。source 尚在等待时不并发请求；原 D4 单次 dispatcher hop、批处理次序与闲置零请求理由保持不变。取消 waiter 后重新检查队列，保留 inline continuation 注册的新 waiter。
 - **影响与验证**：没有公开 API 或采样补偿；ScrollField 反向轨迹恢复精确相等。FrameClock 21 项及 ComposeAnimation 全模块 974 项测试通过。旧决定不是改成即时派发，修订仅解决完成取消与新注册之间的空窗。
 
+帧投递和后台取消使用创建 FrameClock 时的 UI Dispatcher。固定 Avalonia 12.1.5 的全局
+Dispatcher.UIThread 在会话结束后会由首个读取者创建。此时才完成的旧帧源曾在线程池创建 Dispatcher，
+导致下一个 Headless 会话初始化失败。本轮授权在时钟上保存所属 Dispatcher 和投递委托，每帧继续按
+原优先级投递一次。FrameClockTest 用真实会话拆卸后的帧源完成验证线程归属，分配门禁继续覆盖热路径。
+
 ## 32. 共享时钟直接推进与显式停止结果
 
 - **依据与授权**：2026-11-07 维护者明确要求共享时钟推进动画、Task 只等待结果，正常中断和卸载通过状态返回。Debug 构建附加 Visual Studio 时，时间选择器普通切换会产生密集取消异常，显著增加等待；关闭异常断点并不能消除 first-chance 处理。
