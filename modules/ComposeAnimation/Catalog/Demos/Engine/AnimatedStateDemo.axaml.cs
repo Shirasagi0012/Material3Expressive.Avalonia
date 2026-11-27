@@ -9,7 +9,7 @@ using ComposeAnimation.Runtime;
 namespace Catalog.Demos.Engine;
 
 [Demo("state/target", Title = "目标驱动状态", Page = "属性动画", PageOrder = 0, Order = 2)]
-public sealed partial class AnimatedStateDemo : DemoControlBase
+internal sealed partial class AnimatedStateDemo : DemoControlBase
 {
     private readonly AnimatedState<double> _width;
     private readonly AnimatedState<double> _composeWidth;

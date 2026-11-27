@@ -432,27 +432,27 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
         }
     }
 
-    public readonly record struct AnimatableBounds<T>(AnimatableBounds<T>.Bound<T> Lower, AnimatableBounds<T>.Bound<T> Upper)
+    public readonly record struct AnimatableBounds<TBound>(AnimatableBounds<TBound>.Bound<TBound> Lower, AnimatableBounds<TBound>.Bound<TBound> Upper)
     {
-        public static AnimatableBounds<T> Unbounded => default;
-        public AnimatableBounds<T> WithLower(T lower) => this with { Lower = lower };
-        public AnimatableBounds<T> WithUpper(T upper) => this with { Upper = upper };
-        public AnimatableBounds<T> WithoutLower() => this with { Lower = Bound<T>.Unbounded };
-        public AnimatableBounds<T> WithoutUpper() => this with { Upper = Bound<T>.Unbounded };
+        public static AnimatableBounds<TBound> Unbounded => default;
+        public AnimatableBounds<TBound> WithLower(TBound lower) => this with { Lower = lower };
+        public AnimatableBounds<TBound> WithUpper(TBound upper) => this with { Upper = upper };
+        public AnimatableBounds<TBound> WithoutLower() => this with { Lower = Bound<TBound>.Unbounded };
+        public AnimatableBounds<TBound> WithoutUpper() => this with { Upper = Bound<TBound>.Unbounded };
 
-        public readonly record struct Bound<T>(T Value)
+        public readonly record struct Bound<TValue>(TValue Value)
         {
-            public static Bound<T> Unbounded => default;
+            public static Bound<TValue> Unbounded => default;
             public bool HasValue { get; } = true;
 
-            public T Value
+            public TValue Value
             {
                 get => HasValue
                     ? field
                     : throw new InvalidOperationException("Bound is not set.");
             } = Value;
 
-            public static implicit operator Bound<T>(T value) => new(value);
+            public static implicit operator Bound<TValue>(TValue value) => new(value);
         }
     }
 

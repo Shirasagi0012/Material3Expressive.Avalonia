@@ -12,7 +12,7 @@ namespace Catalog.Demos.Bounds;
 
 /// <summary>LookaheadBoundary 包裹普通内容：目标布局保持、呈现动画、输入命中跟随呈现。</summary>
 [Demo("bounds/boundary", Title = "内容裁剪", Page = "布局动画", PageOrder = 3, Order = 4, Experimental = true)]
-public partial class BoundsBoundaryDemo : DemoControlBase
+internal partial class BoundsBoundaryDemo : DemoControlBase
 {
     private bool _expanded;
     private int _liveClicks;

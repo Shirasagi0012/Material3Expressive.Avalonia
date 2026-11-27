@@ -8,7 +8,7 @@ namespace Catalog.Demos.Visibility;
 
 /// <summary>内置进入/退出过渡目录：每格一个效果名 + 小卡片 + 「播放」按钮，点击按钮切换卡片显隐。</summary>
 [Demo("visibility/transitions", Title = "过渡效果", Page = "显隐过渡", PageOrder = 1, Order = 1)]
-public partial class VisibilityTransitionsDemo : DemoControlBase
+internal partial class VisibilityTransitionsDemo : DemoControlBase
 {
     private sealed record EffectCell(string CaptureName, AnimatedVisibility Host, Button PlayButton);
 

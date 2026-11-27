@@ -14,7 +14,7 @@
         <GroupBox Header="Network" Width="300" IsEnabled="{Binding #EnabledToggle.IsChecked}">
           <StackPanel Spacing="8">
             <CheckBox Content="Use a proxy" IsChecked="True" />
-            <TextBox Watermark="Proxy address" />
+            <TextBox PlaceholderText="Proxy address" />
             <Button Content="Test connection" Theme="{StaticResource MaterialTonalButtonTheme}" />
           </StackPanel>
         </GroupBox>
@@ -50,7 +50,7 @@
       <GroupBox Header="الإعدادات" Width="300" HorizontalAlignment="Left" FlowDirection="RightToLeft">
         <StackPanel Spacing="8">
           <CheckBox Content="خيار" IsChecked="True" />
-          <TextBox Watermark="عنوان" />
+          <TextBox PlaceholderText="عنوان" />
         </StackPanel>
       </GroupBox>
     </StackPanel>

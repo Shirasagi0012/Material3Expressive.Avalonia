@@ -39,6 +39,9 @@ dotnet run --project Catalog/Catalog.csproj -- --verify-ui artifacts/catalog-ui
 
 在 `Demos/` 下添加继承 `DemoControlBase` 的控件，并提供 `public DemoName(DemoContext context)` 构造函数。用 `[Demo("stable/id", Title = "标题", Page = "分组", PageOrder = 0, Order = 0)]` 注册，目录会自动发现。实验性能力标记 `Experimental = true`。
 
+带 AXAML 的演示将 code-behind 类声明为 `internal`，保留公开的上下文构造函数。
+`DemoRegistry` 在本程序集中发现并创建控件，再由 `InitializeComponent` 加载布局。
+
 演示遵循同一套呈现规则：
 
 - 根布局用 `demo-root`，先舞台，再 `demo-controls` 操作栏。

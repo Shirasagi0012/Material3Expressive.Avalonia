@@ -9,7 +9,7 @@ namespace Catalog.Demos.Bounds;
 
 /// <summary>AnimatedBounds 基础：TargetSize 与对齐切换，布局槽与呈现位置的实时对比。</summary>
 [Demo("bounds/basic", Title = "位置与尺寸", Page = "布局动画", PageOrder = 3, Order = 2, Experimental = true)]
-public partial class BoundsBasicDemo : DemoControlBase
+internal partial class BoundsBasicDemo : DemoControlBase
 {
     private bool _expanded;
 

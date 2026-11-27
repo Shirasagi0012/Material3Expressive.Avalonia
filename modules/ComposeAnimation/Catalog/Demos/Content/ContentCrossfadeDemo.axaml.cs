@@ -7,7 +7,7 @@ namespace Catalog.Demos.Content;
 
 /// <summary>移植自 Scratchpad/AnimatedContentDemo 的 Crossfade 段：同时淡入淡出切换。</summary>
 [Demo("content/crossfade", Title = "交叉淡化", Page = "内容切换", PageOrder = 2, Order = 2)]
-public partial class ContentCrossfadeDemo : DemoControlBase
+internal partial class ContentCrossfadeDemo : DemoControlBase
 {
     public ContentCrossfadeDemo(DemoContext context) : base(context)
     {

@@ -4,7 +4,7 @@ namespace Catalog.Demos.Visibility;
 
 /// <summary>移植自 Scratchpad/AnimatedVisibilityDemo 的主体：ToggleSwitch 驱动 Visible，进入 FadeIn+ExpandVertically、退出 FadeOut(350ms)+ShrinkVertically。</summary>
 [Demo("visibility/basic", Title = "展开与收起", Page = "显隐过渡", PageOrder = 1, Order = 0)]
-public partial class VisibilityBasicDemo : DemoControlBase
+internal partial class VisibilityBasicDemo : DemoControlBase
 {
     public VisibilityBasicDemo(DemoContext context) : base(context)
     {

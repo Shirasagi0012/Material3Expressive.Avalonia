@@ -38,7 +38,7 @@ public sealed class NumericUpDownThemeTests
         Assert.Same(spinner, MaterialTextField.GetTrailingIcon(box));
         Assert.Null(MaterialTextField.GetLeadingIcon(box));
         Assert.Same(spinner, Slot(box, "Trailing").Content);
-        Assert.True(spinner.GetVisualAncestors().Contains(box));
+        Assert.Contains(box, spinner.GetVisualAncestors());
         var (decrease, increase) = Steppers(spinner);
         Assert.Equal(MaterialSymbolCodepoint.Remove, Assert.IsType<MaterialSymbol>(decrease.Content).Symbol);
         Assert.Equal(MaterialSymbolCodepoint.Add, Assert.IsType<MaterialSymbol>(increase.Content).Symbol);

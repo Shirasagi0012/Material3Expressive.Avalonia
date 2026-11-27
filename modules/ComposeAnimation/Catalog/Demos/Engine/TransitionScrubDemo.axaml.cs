@@ -16,7 +16,7 @@ namespace Catalog.Demos.Engine;
 /// 新设计 demo，无迁移来源。
 /// </summary>
 [Demo("engine/transition-scrub", Title = "手动进度", Page = "时间控制", PageOrder = 5, Order = 0)]
-public partial class TransitionScrubDemo : DemoControlBase
+internal partial class TransitionScrubDemo : DemoControlBase
 {
     private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(1000);
 

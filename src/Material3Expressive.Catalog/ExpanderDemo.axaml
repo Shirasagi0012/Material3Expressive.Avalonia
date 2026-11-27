@@ -19,7 +19,7 @@
             <StackPanel Spacing="4" Margin="0,0,0,16">
               <CheckBox Content="Connect automatically" IsChecked="True" />
               <CheckBox Content="Notify about open networks" />
-              <TextBox Watermark="Network name" />
+              <TextBox PlaceholderText="Network name" />
             </StackPanel>
           </Expander>
           <Separator />

@@ -8,7 +8,7 @@ namespace Catalog.Demos.Visibility;
 
 /// <summary>移植自 ComposeAnimation.Test/AnimatedVisibilityTest.cs 的 CustomAnimation 模式：ScopeCreated 里 AnimateCornerRadius + Scope.Bind，退出时圆角 4 → 24。</summary>
 [Demo("visibility/scope-custom", Title = "自定义属性", Page = "显隐过渡", PageOrder = 1, Order = 3)]
-public partial class VisibilityScopeCustomDemo : DemoControlBase
+internal partial class VisibilityScopeCustomDemo : DemoControlBase
 {
     public VisibilityScopeCustomDemo(DemoContext context) : base(context)
     {

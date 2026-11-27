@@ -12,7 +12,7 @@ namespace Catalog.Demos.ContentSize;
 /// 报告给父级的动画中间尺寸让下方的兄弟元素被平滑推开 / 合拢。
 /// </summary>
 [Demo("content-size/reflow", Title = "列表重排", Page = "布局动画", PageOrder = 3, Order = 1)]
-public partial class ReflowDemo : DemoControlBase
+internal partial class ReflowDemo : DemoControlBase
 {
     private const int MaxItems = 6;
 

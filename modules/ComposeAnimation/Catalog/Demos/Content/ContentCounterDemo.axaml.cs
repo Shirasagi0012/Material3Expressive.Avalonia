@@ -6,7 +6,7 @@ namespace Catalog.Demos.Content;
 
 /// <summary>移植自 Scratchpad/AnimatedContentDemo 的 Count 段：方向感知的计数器滑动过渡。</summary>
 [Demo("content/counter", Title = "方向感知计数器", Page = "内容切换", PageOrder = 2, Order = 1)]
-public partial class ContentCounterDemo : DemoControlBase
+internal partial class ContentCounterDemo : DemoControlBase
 {
     private int _count;
 

@@ -9,7 +9,7 @@ namespace Catalog.Demos.Bounds;
 
 /// <summary>滚动参照系：AnimateMotionFrameOfReference 开/关的并排对比。</summary>
 [Demo("bounds/scroll-frame", Title = "滚动跟随", Page = "布局动画", PageOrder = 3, Order = 5, Experimental = true)]
-public partial class BoundsScrollFrameDemo : DemoControlBase
+internal partial class BoundsScrollFrameDemo : DemoControlBase
 {
     private bool _expanded;
 

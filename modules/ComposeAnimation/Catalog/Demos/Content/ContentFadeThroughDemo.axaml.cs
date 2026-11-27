@@ -8,7 +8,7 @@ namespace Catalog.Demos.Content;
 
 /// <summary>移植自 Scratchpad/AnimatedContentDemo 的 Pages 段：默认 fade-through 内容切换。</summary>
 [Demo("content/fade-through", Title = "淡出后淡入", Page = "内容切换", PageOrder = 2, Order = 0)]
-public partial class ContentFadeThroughDemo : DemoControlBase
+internal partial class ContentFadeThroughDemo : DemoControlBase
 {
     public ContentFadeThroughDemo(DemoContext context) : base(context)
     {

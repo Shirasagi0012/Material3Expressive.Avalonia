@@ -8,7 +8,7 @@ namespace Catalog.Demos.Bounds;
 
 /// <summary>IntermediateLayout 组合顺序语义：FixedSize / Padding / Offset 的 Then 由外向内组合。</summary>
 [Demo("bounds/intermediate-layout", Title = "布局组合", Page = "布局动画", PageOrder = 3, Order = 3, Experimental = true)]
-public partial class BoundsIntermediateLayoutDemo : DemoControlBase
+internal partial class BoundsIntermediateLayoutDemo : DemoControlBase
 {
     private bool _paddingFirst;
     private bool _offset;

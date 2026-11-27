@@ -10,7 +10,7 @@ namespace Catalog.Demos.ContentSize;
 /// AnimatedContentSize（SizeSpringSpec）把内容卡片报告给父级的尺寸平滑过渡到新的自然尺寸。
 /// </summary>
 [Demo("content-size/text", Title = "文本与尺寸", Page = "布局动画", PageOrder = 3, Order = 0)]
-public partial class TextGrowthDemo : DemoControlBase
+internal partial class TextGrowthDemo : DemoControlBase
 {
     private const double NarrowWidth = 280;
     private const double WideWidth = 430;

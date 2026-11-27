@@ -15,7 +15,7 @@ namespace Catalog.Demos.Engine;
 /// <see cref="Animatable{T}"/> 并排对比。新设计 demo，无迁移来源。
 /// </summary>
 [Demo("engine/spec-gallery", Title = "曲线与弹簧", Page = "基础动画", PageOrder = 0, Order = 1)]
-public partial class SpecGalleryDemo : DemoControlBase
+internal partial class SpecGalleryDemo : DemoControlBase
 {
     private static readonly Point LinearTarget = new(320, 0);
     private static readonly Point ArcTarget = new(320, 60);

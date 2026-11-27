@@ -9,7 +9,7 @@ using ComposeAnimation;
 namespace Catalog.Framework;
 
 /// <summary>统一的演示舞台、播放控制与按需刷新的调试面板。</summary>
-public sealed partial class DemoFrame : UserControl
+internal sealed partial class DemoFrame : UserControl
 {
     private readonly DemoDescriptor _descriptor;
     private readonly DemoContext _context;

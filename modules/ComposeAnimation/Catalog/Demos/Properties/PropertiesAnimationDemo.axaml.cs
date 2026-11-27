@@ -6,7 +6,7 @@ namespace Catalog.Demos.Properties;
 
 /// <summary>移植自 Scratchpad/SimpleAnimation：Border 宽度上的 Double 弹簧动画。</summary>
 [Demo("properties/basic", Title = "宽度弹簧", Page = "基础动画", PageOrder = 0, Order = 0)]
-public partial class PropertiesAnimationDemo : DemoControlBase
+internal partial class PropertiesAnimationDemo : DemoControlBase
 {
     private bool _expanded;
 

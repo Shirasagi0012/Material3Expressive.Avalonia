@@ -37,17 +37,21 @@
 
 ## 本地开发
 
-需要 .NET 10 SDK；VisualParity 脚本另需 PowerShell。NuGet 依赖统一从 nuget.org 恢复，
+目标框架为 .NET 10。`global.json` 优先选用 .NET 10 SDK，也允许已安装的更高主版本。
+VisualParity 脚本另需 PowerShell。NuGet 依赖统一从 nuget.org 恢复，
 环境准备见[接入指南](docs/GETTING_STARTED.md#源码与依赖)。不需要初始化 Git 子模块。
 
 ```powershell
 dotnet restore Material3Expressive.slnx
 dotnet build Material3Expressive.slnx --no-restore
-dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --no-restore
+dotnet build Material3Expressive.slnx -c Release --no-restore
+dotnet test Material3Expressive.slnx --no-restore
 dotnet run --project src/Material3Expressive.Catalog --no-restore
 ```
 
-VisualParity 的独立运行方式见 [测试文档](tests/VisualParity/README.md)。
+PR 和 `main` 的 Windows CI 用 .NET 10 构建 Debug、Release 并运行解决方案内全部测试。
+构建将告警视为错误。控件测试通过固定 Avalonia 平台接口投递带时间戳的原始触摸事件，
+仅该测试项目保留 SDK 的 `AVA3001` 提示。VisualParity 双端捕获的独立运行方式见[测试文档](tests/VisualParity/README.md)。
 
 ## 版本与发布
 

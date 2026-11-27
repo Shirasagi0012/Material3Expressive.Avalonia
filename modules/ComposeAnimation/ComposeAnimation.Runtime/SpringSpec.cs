@@ -34,10 +34,10 @@ public class SpringSpec<T> : IFiniteAnimationSpec<T>
         ArgumentNullException.ThrowIfNull(converter);
 
         double[]? threshold = null;
-        if (_hasVisibilityThreshold)
+        if (_hasVisibilityThreshold && VisibilityThreshold is { } visibilityThreshold)
         {
             threshold = new double[converter.Dimension];
-            converter.To(VisibilityThreshold, threshold);
+            converter.To(visibilityThreshold, threshold);
         }
 
         return new VectorizedSpringSpec(DampingRatio, Stiffness, threshold.AsSpan(), converter.Dimension,

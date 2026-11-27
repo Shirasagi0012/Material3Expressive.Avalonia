@@ -47,7 +47,7 @@ public partial class CatalogWindow : Window
         ShowDemo(DemoRegistry.Pages[0].Demos[0]);
     }
 
-    public DemoFrame? CurrentFrame => DemoHost.Content as DemoFrame;
+    internal DemoFrame? CurrentFrame => DemoHost.Content as DemoFrame;
 
     public void ShowDemo(DemoDescriptor descriptor)
     {

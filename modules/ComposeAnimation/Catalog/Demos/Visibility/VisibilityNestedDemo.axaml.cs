@@ -4,7 +4,7 @@ namespace Catalog.Demos.Visibility;
 
 /// <summary>移植自 Scratchpad/AnimatedVisibilityDemo 的嵌套例子：AnimatedVisibility 容器内的 AnimateEnterExit 子级有独立的滑入/滑出时序，并延长宿主退出存活。</summary>
 [Demo("visibility/nested", Title = "子级过渡", Page = "显隐过渡", PageOrder = 1, Order = 2)]
-public partial class VisibilityNestedDemo : DemoControlBase
+internal partial class VisibilityNestedDemo : DemoControlBase
 {
     public VisibilityNestedDemo(DemoContext context) : base(context)
     {
