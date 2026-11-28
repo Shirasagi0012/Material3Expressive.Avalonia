@@ -240,3 +240,9 @@ Raster withinTolerance 不等于原始像素相同；几何内容不评价文字
 本轮新增 `fab-shape` 69 例（44 静态、25 动态）的双端自检记录在
 `artifacts/visual-parity/runs/fab-shape-verified`：全部执行无错、重复捕获稳定；43 个静态形状在原门槛内，Extended 受限 32×32 场景仍有图像差异。Extended 的 RTL 反向动画与 content/extended 显隐反向的各一帧仍 different，
 属于尚未消除的差异，不视为已接受；原始采样及门槛保持不变。
+
+## 切换按钮的端点工厂
+
+固定 AndroidX 与 Core 的 FloatingActionButtonMenu.kt 相同。公开五个显式端点工厂，现有主题转换器也消费相同函数。长度沿用 Float 的 Dp lerp，可外推；颜色转换到 Oklab，进度截断在 0–1，再转回 sRGB。无参数、Medium 和 Large 的上游工厂在本地由 Size 与可覆盖主题 Token 提供。显式工厂只持有调用者传入的值。
+
+双端 toggle-fab-endpoints（20261128-211007-e549bfe6）覆盖选中、取消和 65ms 反向，三例共 28 个采样。几何和选中进度相等，全部图像在既有门槛内，重复稳定。

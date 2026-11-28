@@ -2,9 +2,6 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using ComposeAnimation;
-using ComposeAnimation.Runtime;
-using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -24,26 +21,17 @@ internal sealed class FabProgressFunctionConverter(bool color = false, bool radi
     public static FabProgressFunctionConverter Scalar { get; } = new();
     public static FabProgressFunctionConverter Color { get; } = new(color: true);
     public static FabProgressFunctionConverter CornerRadius { get; } = new(radius: true);
-    private static readonly ColorConverter ColorConverter = new();
 
     public object Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {
         if (color && values is [Color initialColor, Color finalColor])
-            return (Func<float, Color>)(progress => LerpColor(initialColor, finalColor, progress));
+            return ToggleFloatingActionButtonDefaults.ContainerColor(initialColor, finalColor);
         if (!color && values is [double initial, double final])
         {
             // FloatingActionButtonMenu.kt derives the closed corner from half its size.
-            var end = radius ? (float)final / 2 : (float)final;
-            return (Func<float, double>)(progress => MathUtils.Lerp((float)initial, end, progress));
+            return radius ? ToggleFloatingActionButtonDefaults.ContainerCornerRadius(initial, (float)final / 2)
+                : ToggleFloatingActionButtonDefaults.ContainerSize(initial, final);
         }
         return AvaloniaProperty.UnsetValue;
-    }
-
-    private static Color LerpColor(Color initial, Color final, float progress)
-    {
-        Span<double> a = stackalloc double[4]; Span<double> b = stackalloc double[4];
-        ColorConverter.To(initial, a); ColorConverter.To(final, b);
-        for (var i = 0; i < 4; i++) a[i] = MathUtils.Lerp((float)a[i], (float)b[i], Math.Clamp(progress, 0, 1));
-        return ColorConverter.From(a);
     }
 }

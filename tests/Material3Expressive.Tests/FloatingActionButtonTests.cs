@@ -31,6 +31,22 @@ public class FloatingActionButtonTests
         Assert.Equal(new Size(88, 72), menu.Bounds.Size);
         window.Close();
     }
+    [Fact]
+    public void CustomEndpointFunctionsExtrapolateLengthsAndClampPerceptualColors()
+    {
+        var size = ToggleFloatingActionButtonDefaults.ContainerSize(76, 52);
+        var radius = ToggleFloatingActionButtonDefaults.ContainerCornerRadius(4, 24);
+        var icon = ToggleFloatingActionButtonDefaults.IconSize(40, 18);
+        Assert.Equal(64, size(.5f));
+        Assert.Equal(34, radius(1.5f));
+        Assert.Equal(51, icon(-.5f));
+        var color = ToggleFloatingActionButtonDefaults.ContainerColor(Colors.Black, Colors.White);
+        Assert.Equal(Colors.Black, color(-.5f));
+        Assert.Equal(Colors.White, color(1.5f));
+        Assert.InRange(color(.5f).R, (byte)98, (byte)100);
+        Assert.Equal(color(.5f), ToggleFloatingActionButtonDefaults.IconColor(Colors.Black, Colors.White)(.5f));
+    }
+
     [AvaloniaTheory]
     [InlineData(FloatingActionButtonSize.Default, 56, 56, 16)]
     [InlineData(FloatingActionButtonSize.Small, 48, 40, 12)]

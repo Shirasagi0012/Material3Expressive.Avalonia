@@ -188,3 +188,17 @@ ContainerColor / ContainerSize / ContainerCornerRadius 接受完整进度函数�
 菜单滚轮与触摸惯性由 Avalonia 平台决定；原生 Enter 按下激活的适配沿用共享决定。
 几何双端测试不证明文字、字体图标、真实桌面输入或所有平台一致。
 更多内部时序、历史差异及验证入口见 [INTERNALS](INTERNALS.md#验证与边界)。
+
+## 自定义切换动画的端点
+
+将端点函数交给切换 FAB 和它的图标，控件的按下、切换和中途反向继续驱动同一个 CheckedProgress。
+
+~~~csharp
+fab.ContainerSize = ToggleFloatingActionButtonDefaults.ContainerSize(76, 52);
+fab.ContainerCornerRadius = ToggleFloatingActionButtonDefaults.ContainerCornerRadius(4, 24);
+fab.ContainerColor = ToggleFloatingActionButtonDefaults.ContainerColor(Colors.Navy, Colors.Gold);
+icon.Size = ToggleFloatingActionButtonDefaults.IconSize(40, 18);
+icon.Color = ToggleFloatingActionButtonDefaults.IconColor(Colors.White, Colors.Navy);
+~~~
+
+尺寸和圆角单位均为 DIP。需要随主题切换组件 Token 时，可用 ClearValue 清除本地函数。Catalog 主窗口的浮动按钮菜单提供自定义端点开关。

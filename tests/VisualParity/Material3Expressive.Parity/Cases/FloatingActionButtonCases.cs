@@ -154,7 +154,19 @@ public sealed class FloatingActionButtonCases
             if (config.Kind == "toggle")
             {
                 ToggleFab = new() { Size = size, IsChecked = config.Checked, Content = Glyph(config.IconWidth, config.IconHeight) };
-                if (config.AnimatedIcon && ToggleFab.Content is Control glyph)
+                if (config.Color == "endpoints")
+                {
+                    ToggleFab.ContainerSize = ToggleFloatingActionButtonDefaults.ContainerSize(76, 52);
+                    ToggleFab.ContainerCornerRadius = ToggleFloatingActionButtonDefaults.ContainerCornerRadius(4, 24);
+                    ToggleFab.ContainerColor = ToggleFloatingActionButtonDefaults.ContainerColor(Colors.Navy, Colors.Gold);
+                    ToggleFab.Content = new ToggleFloatingActionButtonIcon
+                    {
+                        Source = new DrawingImage(new GeometryDrawing { Brush = Brushes.White, Geometry = new RectangleGeometry(new Rect(0, 0, 24, 24)) }),
+                        Size = ToggleFloatingActionButtonDefaults.IconSize(40, 18),
+                        Color = ToggleFloatingActionButtonDefaults.IconColor(Colors.White, Colors.Navy)
+                    };
+                }
+                else if (config.AnimatedIcon && ToggleFab.Content is Control glyph)
                 {
                     glyph.Bind(Control.WidthProperty, new Avalonia.Data.Binding(nameof(ToggleFab.IconSize)) { Source = ToggleFab });
                     glyph.Bind(Control.HeightProperty, new Avalonia.Data.Binding(nameof(ToggleFab.IconSize)) { Source = ToggleFab });

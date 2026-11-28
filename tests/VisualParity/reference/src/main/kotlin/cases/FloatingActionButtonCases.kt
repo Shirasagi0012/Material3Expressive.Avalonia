@@ -164,14 +164,15 @@ class FloatingActionButtonCases {
                     // The paired Size property keeps its mapping identity across state changes.
                     // Recreating radius lambdas here replaces Compose's remembered focus-ring
                     // shape and indication, which would test parameter replacement on click.
-                    val size=remember(config.size) {when(config.size){"medium"->ToggleFloatingActionButtonDefaults.containerSizeMedium();"large"->ToggleFloatingActionButtonDefaults.containerSizeLarge();else->ToggleFloatingActionButtonDefaults.containerSize()}}
-                    val radius=remember(config.size) {when(config.size){"medium"->ToggleFloatingActionButtonDefaults.containerCornerRadiusMedium();"large"->ToggleFloatingActionButtonDefaults.containerCornerRadiusLarge();else->ToggleFloatingActionButtonDefaults.containerCornerRadius()}}
-                    ToggleFloatingActionButton(checked,{checked=it;clicks++},modifier,containerSize=size,containerCornerRadius=radius) {
+                    val size=remember(config.size) {if(config.color=="endpoints")ToggleFloatingActionButtonDefaults.containerSize(76.dp,52.dp) else when(config.size){"medium"->ToggleFloatingActionButtonDefaults.containerSizeMedium();"large"->ToggleFloatingActionButtonDefaults.containerSizeLarge();else->ToggleFloatingActionButtonDefaults.containerSize()}}
+                    val radius=remember(config.size) {if(config.color=="endpoints")ToggleFloatingActionButtonDefaults.containerCornerRadius(4.dp,24.dp) else when(config.size){"medium"->ToggleFloatingActionButtonDefaults.containerCornerRadiusMedium();"large"->ToggleFloatingActionButtonDefaults.containerCornerRadiusLarge();else->ToggleFloatingActionButtonDefaults.containerCornerRadius()}}
+                    ToggleFloatingActionButton(checked,{checked=it;clicks++},modifier,containerSize=size,containerCornerRadius=radius,
+                        containerColor=if(config.color=="endpoints")ToggleFloatingActionButtonDefaults.containerColor(Color(0xFF000080),Color(0xFFFFD700)) else ToggleFloatingActionButtonDefaults.containerColor()) {
                         progressReader={checkedProgress}
                         if(config.animatedIcon) {
                             val progress=checkedProgress
-                            val iconSize=when(config.size){"medium"->ToggleFloatingActionButtonDefaults.iconSizeMedium();"large"->ToggleFloatingActionButtonDefaults.iconSizeLarge();else->ToggleFloatingActionButtonDefaults.iconSize()}
-                            val iconModifier=with(ToggleFloatingActionButtonDefaults) {Modifier.animateIcon(checkedProgress={progress},size=iconSize)}
+                            val iconSize=if(config.color=="endpoints")ToggleFloatingActionButtonDefaults.iconSize(40.dp,18.dp) else when(config.size){"medium"->ToggleFloatingActionButtonDefaults.iconSizeMedium();"large"->ToggleFloatingActionButtonDefaults.iconSizeLarge();else->ToggleFloatingActionButtonDefaults.iconSize()}
+                            val iconModifier=with(ToggleFloatingActionButtonDefaults) {Modifier.animateIcon(checkedProgress={progress},size=iconSize,color=if(config.color=="endpoints")iconColor(Color.White,Color(0xFF000080)) else iconColor())}
                             Canvas(iconModifier) {drawRect(Color.White)}
                         } else icon()
                     }
@@ -227,4 +228,9 @@ class FloatingActionButtonCases {
             return points
         }
     }
+}
+
+@ParitySuite("toggle-fab-endpoints")
+class ToggleFabEndpointsCases {
+    @ParityScenario("behavior") suspend fun behavior(writer:CaptureWriter) = FloatingActionButtonCases().behavior(writer)
 }
