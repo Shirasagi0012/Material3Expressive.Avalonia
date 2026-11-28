@@ -365,5 +365,44 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <ControlTemplate x:Key="InlineSearchResultsTemplate" TargetType="TemplatedControl">
+      <m3:SearchResultsColumn TextElement.Foreground="{TemplateBinding Foreground}">
+        <Separator HorizontalAlignment="Stretch" m3:MaterialDivider.Color="{Binding ((m3:InlineSearchBar)TemplatedParent).DividerColor, RelativeSource={RelativeSource TemplatedParent}}" />
+        <ContentPresenter Name="PART_ContentPresenter"
+            Content="{Binding ((m3:InlineSearchBar)TemplatedParent).Content, RelativeSource={RelativeSource TemplatedParent}}"
+            ContentTemplate="{Binding ((m3:InlineSearchBar)TemplatedParent).ContentTemplate, RelativeSource={RelativeSource TemplatedParent}}"
+            HorizontalContentAlignment="{Binding ((m3:InlineSearchBar)TemplatedParent).HorizontalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}" VerticalContentAlignment="Top" />
+      </m3:SearchResultsColumn>
+    </ControlTemplate>
+    <ControlTheme x:Key="{x:Type m3:InlineSearchBar}" TargetType="m3:InlineSearchBar" BasedOn="{StaticResource {x:Type m3:DockedSearchBar}}">
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
+      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}}" />
+      <Setter Property="EnterDuration" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.EnterDuration}}" />
+      <Setter Property="ExitDuration" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ExitDuration}}" />
+      <Setter Property="AnimationDelay" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.AnimationDelay}}" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template"><ControlTemplate>
+        <m3:InlineSearchBarLayout Name="PART_Layout" ClipToBounds="False" RenderOptions.RequiresFullOpacityHandling="True"
+            VerticalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenVerticalPadding}}">
+          <m3:MaterialSurface Name="PART_Surface" Background="{TemplateBinding Background}"
+                              TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}">
+            <m3:MaterialSurface.CornerRadius><MultiBinding Converter="{x:Static m3:InlineSearchBarLayout.SurfaceCorners}">
+              <Binding Path="ExpansionProgress" RelativeSource="{RelativeSource TemplatedParent}" />
+              <Binding Path="CornerRadius" RelativeSource="{RelativeSource TemplatedParent}" />
+              <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.InputHeight}" />
+            </MultiBinding></m3:MaterialSurface.CornerRadius>
+            <m3:MaterialSurface.Shape><MultiBinding Converter="{x:Static m3:InlineSearchBarLayout.SurfaceShape}">
+              <Binding Path="ExpansionProgress" RelativeSource="{RelativeSource TemplatedParent}" />
+              <Binding Path="Shape" RelativeSource="{RelativeSource TemplatedParent}" />
+            </MultiBinding></m3:MaterialSurface.Shape>
+          </m3:MaterialSurface>
+          <ContentPresenter Name="PART_InputField" Content="{TemplateBinding InputField}" ContentTemplate="{TemplateBinding InputFieldTemplate}"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+          <TemplatedControl Name="PART_ResultsHost" Opacity="{TemplateBinding ExpansionProgress}"
+                            Foreground="{TemplateBinding Foreground}"
+                            Template="{TemplateBinding ExpansionProgress, Converter={x:Static m3:InlineSearchBarLayout.ResultsTemplate}, ConverterParameter={StaticResource InlineSearchResultsTemplate}}" />
+        </m3:InlineSearchBarLayout>
+      </ControlTemplate></Setter>
+    </ControlTheme>
   </Styles.Resources>
 </Styles>

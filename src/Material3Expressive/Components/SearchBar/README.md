@@ -212,6 +212,22 @@ float remainingVelocity = await scrolling.OnPostFlingAsync(availableVelocityY, c
 
 `IsAnimating` 只反映主进度动画；使用较长的自定义内容动画时，它可能先变为 false，而展开/收起方法返回的任务仍未完成。`SnapToAsync` 不改变内容动画，目标进度恰为 1 时 `TargetValue` 才为 Expanded。内部关闭在弹层移除时取消剩余动画，`Progress` 可能保留不大于 .02 的小正值；需要等待完整归零时，由应用调用并等待 `AnimateToCollapsedAsync()`。
 
+## 在原位置展开到全屏
+
+将 `InlineSearchBar` 放入宽、高有界的 Grid 区域。收起时它按输入槽的自然尺寸布局，展开时占满该区域。输入槽始终是同一个控件，查询和选择可以保留。结果槽随展开进度创建和释放。Catalog 的 **Inline full screen** 演示输入请求、结果选择和 Escape 收起。
+
+```xml
+<m3:InlineSearchBar IsExpanded="{Binding SearchOpen}" CollapseRequested="CloseSearch">
+  <m3:InlineSearchBar.InputField>
+    <m3:SearchBarInputField IsExpanded="{Binding SearchOpen}"
+                            PlaceholderText="搜索目的地" ExpansionRequested="OpenSearch" />
+  </m3:InlineSearchBar.InputField>
+  <ScrollViewer><ItemsControl ItemsSource="{Binding Destinations}" /></ScrollViewer>
+</m3:InlineSearchBar>
+```
+
+由宿主在两个请求处理器中更新 `SearchOpen`。`WindowInsets` 指定窗口边距，输入槽上方保留尚未消费的顶部边距与 8 DIP 间距。展开进度可从只读属性 `ExpansionProgress` 观察。
+
 ## 内容槽与定制
 
 `InputField` / `InputFieldTemplate` 承载输入区，`Content` / `ContentTemplate` 承载结果。旧 `DockedSearchBar` 的输入始终可见；独立弹层中的两个槽都随弹层创建和释放。容器不会创建默认输入框、自动过滤或自动滚动；长结果请包裹 `ScrollViewer`。普通停靠和普通全屏的分隔线由容器提供。

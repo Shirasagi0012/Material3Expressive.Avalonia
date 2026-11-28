@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
-        x:Class="Material3Expressive.Catalog.SearchBarDemo" Title="Docked search" Width="620" Height="640">
+        x:Class="Material3Expressive.Catalog.SearchBarDemo" Title="Search layouts" Width="620" Height="640">
+  <TabControl>
+    <TabItem Header="Docked">
   <StackPanel Margin="24" Spacing="16">
     <TextBlock Text="DockedSearchBar" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
     <TextBlock Text="输入后筛选结果；Escape 收起。快速切换可观察动画反向，缩小窗口可观察结果高度限制。"
@@ -25,4 +27,23 @@
     <TextBlock Text="输入字段请求展开和搜索；应用管理查询与展开状态。收起 100ms 后清除输入焦点，重新展开会取消清焦。"
                TextWrapping="Wrap" m3:MaterialText.Style="{m3:Typography BodySmall}" />
   </StackPanel>
+    </TabItem>
+    <TabItem Header="Inline full screen">
+      <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="12">
+        <ToggleButton x:Name="InlineToggle" Content="Expand search" HorizontalAlignment="Left" />
+        <m3:InlineSearchBar x:Name="InlineSearch" Grid.Row="1" WindowInsets="0,8,0,0"
+                            IsExpanded="{Binding #InlineToggle.IsChecked}" CollapseRequested="CloseInlineSearch">
+          <m3:InlineSearchBar.InputField>
+            <m3:SearchBarInputField PlaceholderText="Search destinations" HorizontalAlignment="Stretch"
+                IsExpanded="{Binding #InlineSearch.IsExpanded}" ExpansionRequested="OpenInlineSearch" />
+          </m3:InlineSearchBar.InputField>
+          <StackPanel Margin="16" Spacing="12">
+            <TextBlock Text="Recent destinations" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <Button Content="Kyoto" Click="CloseInlineSearch" HorizontalAlignment="Left" />
+            <Button Content="Lisbon" Click="CloseInlineSearch" HorizontalAlignment="Left" />
+          </StackPanel>
+        </m3:InlineSearchBar>
+      </Grid>
+    </TabItem>
+  </TabControl>
 </Window>

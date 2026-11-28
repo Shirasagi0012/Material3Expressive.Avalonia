@@ -48,6 +48,8 @@ public partial class SearchBarDemo : Window
     private void SearchSubmitted(object? sender, RoutedEventArgs e) => Select(Query.Text ?? "");
     private void OpenSearch(object? sender, RoutedEventArgs e) => Search.IsExpanded = true;
     private void CollapseSearch(object? sender, RoutedEventArgs e) => Search.IsExpanded = false;
+    private void OpenInlineSearch(object? sender, RoutedEventArgs e) => InlineToggle.IsChecked = true;
+    private void CloseInlineSearch(object? sender, RoutedEventArgs e) => InlineToggle.IsChecked = false;
     private void ToggleExpanded(object? sender, RoutedEventArgs e) => Search.IsExpanded = !Search.IsExpanded;
     private void ToggleTheme(object? sender, RoutedEventArgs e) => RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
     private void ToggleDirection(object? sender, RoutedEventArgs e) => FlowDirection = FlowDirection == FlowDirection.LeftToRight ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
