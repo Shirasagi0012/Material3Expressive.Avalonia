@@ -44,6 +44,23 @@ public sealed class ScrollFieldState : AvaloniaObject
         _selected = _target = CurrentPage % itemCount;
     }
 
+    /// <summary>Captures the virtual page and fractional offset, including during a drag or animation.</summary>
+    public ScrollFieldPosition CapturePosition() => new(CurrentPage, Math.Clamp(OffsetFraction, -.5f, .5f));
+
+    /// <summary>Recreates an idle state at the saved position, using the receiving field's option count.</summary>
+    public static ScrollFieldState Restore(int itemCount, ScrollFieldPosition position)
+    {
+        var state = new ScrollFieldState(itemCount)
+        {
+            CurrentPage = position.Page,
+            TargetPage = position.Page,
+            OffsetFraction = position.OffsetFraction,
+            _selected = position.Page % itemCount,
+            _target = position.Page % itemCount
+        };
+        return state;
+    }
+
     public int ItemCount { get; }
     /// <summary>Current option. Assignment cancels scrolling and requests this option in the current cycle.</summary>
     public int SelectedOption
@@ -222,4 +239,23 @@ public sealed class ScrollFieldState : AvaloniaObject
             }
         }
     }
+}
+
+/// <summary>A position in the cyclic pager. Store this value with the application's page state.</summary>
+public readonly record struct ScrollFieldPosition
+{
+    [System.Text.Json.Serialization.JsonConstructor]
+    public ScrollFieldPosition(int page, float offsetFraction = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(page);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(page, ScrollFieldState.PageCount);
+        if (!float.IsFinite(offsetFraction) || offsetFraction is < -.5f or > .5f ||
+            page == 0 && offsetFraction < 0 || page == ScrollFieldState.PageCount - 1 && offsetFraction > 0)
+            throw new ArgumentOutOfRangeException(nameof(offsetFraction));
+        Page = page;
+        OffsetFraction = offsetFraction;
+    }
+
+    public int Page { get; }
+    public float OffsetFraction { get; }
 }

@@ -43,6 +43,37 @@ public class ScrollFieldTests
         Assert.False(state.IsScrollInProgress);
         window.Close();
     }
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void RecreatedStateRetainsVirtualPageAndPartialOffsetButEndsOldMotion(int direction)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(7, 3);
+        var field = new ScrollField { State = state, Width = 120, Height = 200 };
+        var window = Show(field);
+        try
+        {
+            state.BeginDrag();
+            state.Consume(direction * 1.25f * state.PageSize);
+            var position = state.CapturePosition();
+            Assert.NotEqual(0, position.OffsetFraction);
+            var json = System.Text.Json.JsonSerializer.Serialize(position);
+            var restored = ScrollFieldState.Restore(5, System.Text.Json.JsonSerializer.Deserialize<ScrollFieldPosition>(json));
+            field.State = restored;
+            Flush(window);
+            Assert.Equal(position, restored.CapturePosition());
+            Assert.Equal(position.Page % 5, restored.SelectedOption);
+            Assert.Equal(restored.SelectedOption, restored.TargetOption);
+            Assert.False(restored.IsScrollInProgress);
+            Assert.False(state.IsScrollInProgress);
+            restored.SelectedOption = 1;
+            Assert.Equal(0, restored.CapturePosition().OffsetFraction);
+            Assert.Equal(1, restored.SelectedOption);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void InvalidCountIsRejectedAndUnmountedAssignmentClamps()
     {

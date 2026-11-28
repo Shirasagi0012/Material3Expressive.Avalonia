@@ -33,6 +33,15 @@ await Amount.State.ScrollToOptionAsync(0);
 拖动和滚轮输入的优先级高于两个异步导航方法，此时异步导航返回 false；`SelectedOption` 赋值可取消当前滚动并定位。
 赋值不会松开仍按住的手指，后续触摸位移仍可继续拖动。
 
+离开页面前可保存当前虚拟页与页内偏移。重建字段时传入当前选项数，即使保存时仍在滑动，也会从该位置静止显示。位置值可用 System.Text.Json 序列化。
+
+```csharp
+var saved = Amount.State!.CapturePosition();
+Amount.State = ScrollFieldState.Restore(itemCount: 60, saved);
+```
+
+Catalog 的 Save position 和 Restore position 可在动画途中使用。
+
 ## 内容槽与定制
 
 `ItemTemplate` 接收 `ScrollFieldItem`，其中 `Index` 为选项索引，`IsSelected` 为当前选中状态。模板不必使用数字，可显示单位或业务内容。

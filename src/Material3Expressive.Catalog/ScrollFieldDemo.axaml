@@ -28,6 +28,8 @@
     <WrapPanel Orientation="Horizontal">
       <Button Content="Animate to 45" Click="Animate" Margin="0,0,12,0" />
       <Button Content="Reset to 00" Click="Reset" Margin="0,0,12,0" />
+      <Button Content="Save position" Click="SavePosition" Margin="0,0,12,0" />
+      <Button Name="RestoreButton" Content="Restore position" IsEnabled="False" Click="RestorePosition" Margin="0,0,12,0" />
       <Button Content="Toggle RTL" Click="ToggleRtl" />
     </WrapPanel>
   </StackPanel>

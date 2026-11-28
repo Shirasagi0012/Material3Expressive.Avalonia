@@ -12,6 +12,8 @@ public partial class ScrollFieldDemo : Window
 {
     private static readonly string[] UnitNames = ["Pixels", "Points", "Inches", "cm", "mm"];
     public static FuncValueConverter<int, string> UnitName { get; } = new(index => UnitNames[index]);
+    private ScrollFieldPosition _saved;
+
     public ScrollFieldDemo()
     {
         AnimationScope.Initialize(this);
@@ -19,9 +21,25 @@ public partial class ScrollFieldDemo : Window
         Numbers.State = new ScrollFieldState(60, 12);
         Units.State = new ScrollFieldState(5, 2);
         Units.OptionDescription = index => UnitNames[index];
-        Numbers.State.PropertyChanged += (_, _) => UpdateStatus();
+        Numbers.State.PropertyChanged += StateChanged;
         UpdateStatus();
     }
+    private void SavePosition(object? sender, RoutedEventArgs e)
+    {
+        _saved = Numbers.State!.CapturePosition();
+        RestoreButton.IsEnabled = true;
+    }
+
+    private void RestorePosition(object? sender, RoutedEventArgs e)
+    {
+        var previous = Numbers.State!;
+        previous.PropertyChanged -= StateChanged;
+        Numbers.State = ScrollFieldState.Restore(previous.ItemCount, _saved);
+        Numbers.State.PropertyChanged += StateChanged;
+        UpdateStatus();
+    }
+
+    private void StateChanged(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e) => UpdateStatus();
     private void UpdateStatus() => Status.Text = $"Selected: {Numbers.State!.SelectedOption:D2} · Target: {Numbers.State.TargetOption:D2} · Scrolling: {Numbers.State.IsScrollInProgress}";
     private async void Animate(object? sender, RoutedEventArgs e)
     {

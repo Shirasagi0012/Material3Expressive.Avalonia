@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Size
@@ -42,14 +44,19 @@ class ScrollFieldCases {
                 override val touchSlop=18*d
             }
             var replace by mutableStateOf(false)
+            var registry = SaveableStateRegistry(null) { true }
             lateinit var state:ScrollFieldState
             lateinit var scope:CoroutineScope
             val viewport=Probe()
             val selected=Probe()
             val requester=FocusRequester()
-            host.mount {
+            fun mountField() = host.mount {
                 scope=rememberCoroutineScope()
-                state=key(replace) { rememberScrollFieldState(if(replace)5 else c.count,if(replace)2 else c.index) }
+                if (c.action.startsWith("restore-")) {
+                    CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                        state = rememberScrollFieldState(if (replace && c.action == "restore-count") 5 else c.count, c.index)
+                    }
+                } else state = key(replace) { rememberScrollFieldState(if(replace)5 else c.count,if(replace)2 else c.index) }
                 MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -65,6 +72,7 @@ class ScrollFieldCases {
                     }
                 }
             }
+            mountField()
             host.frame(0)
             fun sample(id:String) {
                 val y=(checkNotNull(selected.coordinates).positionInRoot().y-checkNotNull(viewport.coordinates).positionInRoot().y)/ComposeHost.RenderScale.toFloat()
@@ -155,7 +163,20 @@ class ScrollFieldCases {
                     host.advanceTo(time)
                     if(c.action=="reverse")job=scope.launch { state.animateScrollToOption(2) }
                     if(c.action=="cancel")state.selectedOption=1
+                    if (c.action.startsWith("restore-")) {
+                        val saved = registry.performSave()
+                        host.mount { }
+                        registry = SaveableStateRegistry(saved) { true }
+                        replace = true
+                        mountField()
+                        writer.record(time, "mutation", "restore pager in a fresh state")
+                    }
                     if(c.action=="replace")replace=true
+                }
+                if (time == 320000L && c.action.startsWith("restore-")) {
+                    host.advanceTo(time)
+                    job = scope.launch { state.animateScrollToOption(1) }
+                    writer.record(time, "mutation", "navigate after restoration")
                 }
                 host.frame(time)
                 if(time<=160000L || time%160000L==0L)sample("time-$time")
@@ -177,4 +198,10 @@ class ScrollFieldWheelCases {
 @ParitySuite("scroll-field-navigation")
 class ScrollFieldNavigationCases {
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=ScrollFieldCases().capture(writer)
+}
+
+
+@ParitySuite("scroll-field-restore")
+class ScrollFieldRestoreCases {
+    @ParityScenario("motion") suspend fun motion(writer: CaptureWriter) = ScrollFieldCases().capture(writer)
 }

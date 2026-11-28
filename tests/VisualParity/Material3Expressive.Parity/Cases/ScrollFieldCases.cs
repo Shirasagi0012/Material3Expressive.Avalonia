@@ -165,7 +165,19 @@ public sealed class ScrollFieldCases
                 host.AdvanceTo(time);
                 if (c.Action == "reverse") run = state.AnimateScrollToOptionAsync(2);
                 if (c.Action == "cancel") state.SelectedOption = 1;
+                if (c.Action.StartsWith("restore-"))
+                {
+                    var position = state.CapturePosition();
+                    field.State = state = ScrollFieldState.Restore(c.Action == "restore-count" ? 5 : c.Count, position);
+                    writer.Record(time, "mutation", "restore pager in a fresh state");
+                }
                 if (c.Action == "replace") field.State = state = new(5, 2);
+            }
+            if (time == 320000 && c.Action.StartsWith("restore-"))
+            {
+                host.AdvanceTo(time);
+                run = state.AnimateScrollToOptionAsync(1);
+                writer.Record(time, "mutation", "navigate after restoration");
             }
             host.Frame(time);
             if (time <= 160000 || time % 160000 == 0) Sample($"time-{time}");
@@ -234,4 +246,19 @@ public sealed class ScrollFieldNavigationCases
         }
     }
     [ParityScenario("dynamic", Data = nameof(Configurations))] public Task Dynamic(CaptureWriter writer) => ScrollFieldCases.Capture(writer);
+}
+
+[ParitySuite("scroll-field-restore")]
+public sealed class ScrollFieldRestoreCases
+{
+    public static IEnumerable<CaseData<ScrollFieldConfig>> Configurations()
+    {
+        foreach (var action in new[] { "restore-offset", "restore-count" })
+        foreach (var index in new[] { 3, 6 })
+            yield return new($"{action}.from-{index}", "Recreate a moving pager and navigate from its restored position",
+                new(Index: index, Action: action));
+    }
+
+    [ParityScenario("motion", Data = nameof(Configurations))]
+    public Task Motion(CaptureWriter writer) => ScrollFieldCases.Capture(writer);
 }

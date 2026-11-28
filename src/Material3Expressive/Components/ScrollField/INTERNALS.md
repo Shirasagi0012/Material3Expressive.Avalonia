@@ -52,6 +52,11 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 共享 SnapFling 提取范围见 [共享决定 §30](../../../../docs/DECISIONS.md#30-pager-组件的吸附动画复用)。
 没有破坏性公开 API 调整。
 
+固定 ScrollField.kt 的 rememberScrollFieldState 通过 rememberPagerState 使用 DefaultPagerState.Saver。
+本轮授权增加 CapturePosition / Restore，由应用持有虚拟页与 Float 页内比例。固定 100,000 页数由字段自身提供；
+业务选项数由重建方提供，因此更换选项数时使用已恢复页对新数量取余。目标、速度及输入所有权属于旧实例。
+双端 scroll-field-restore 使用真实 Compose SaveableStateRegistry 的保存和重建，读取页面标记位置与实际选项。
+
 尚未实现：原生滚轮设备元数据、触控板 Pan/惯性专用协议、跨组件 nested scroll、通用 Pager API、自动状态保存与恢复。
 未经验证：实体触摸、非 Windows 滚轮及操作系统辅助技术客户端。
 已观察到而未接受的差异：触摸首次按压时的波纹启动相位；数字文字的排版/字体栅格。对应真实双端失败用例保留。
