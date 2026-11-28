@@ -1,6 +1,25 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
     <Styles.Resources>
+        <!-- Fixed Material3 internal Icons.kt paths in their 24 x 24 viewport. -->
+        <DrawingImage x:Key="MaterialDatePreviousIcon">
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0 0 H24 V24 H0 Z" />
+                <GeometryDrawing Brush="Black" Geometry="M15.41 16.59 L10.83 12 L15.41 7.41 L14 6 L8 12 L14 18 Z" />
+            </DrawingGroup>
+        </DrawingImage>
+        <DrawingImage x:Key="MaterialDateNextIcon">
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0 0 H24 V24 H0 Z" />
+                <GeometryDrawing Brush="Black" Geometry="M8.59 16.59 L13.17 12 L8.59 7.41 L10 6 L16 12 L10 18 Z" />
+            </DrawingGroup>
+        </DrawingImage>
+        <DrawingImage x:Key="MaterialDateDropDownIcon">
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0 0 H24 V24 H0 Z" />
+                <GeometryDrawing Brush="Black" Geometry="M7 10 l5 5 5 -5 Z" />
+            </DrawingGroup>
+        </DrawingImage>
         <ControlTheme x:Key="{x:Type m3:DatePickerTitle}" TargetType="m3:DatePickerTitle">
             <Setter Property="Text" Value="{Binding LocalizedTitle, RelativeSource={RelativeSource Self}}" />
             <Setter Property="TextWrapping" Value="Wrap" />

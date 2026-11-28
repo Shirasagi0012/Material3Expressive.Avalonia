@@ -47,7 +47,8 @@ public class DateDensityTokenTests
             Assert.Equal(60, toggle.Height);
 
             var arrow = picker.GetVisualDescendants().OfType<IconButton>().First();
-            var arrowColumn = Assert.IsType<Grid>(arrow.Parent).ColumnDefinitions[Grid.GetColumn(arrow)];
+            var anchor = Assert.IsType<TooltipBox>(arrow.Parent);
+            var arrowColumn = Assert.IsType<Grid>(anchor.Parent).ColumnDefinitions[Grid.GetColumn(anchor)];
             arrow.Width = 80;
             Flush(window);
             Assert.Equal(80, arrow.Width);
@@ -148,7 +149,8 @@ public class DateDensityTokenTests
             Assert.Equal(42d, picker.GetVisualDescendants().OfType<UniformGrid>().Single(g => g.Columns == 7).Height);
             Assert.All(picker.GetVisualDescendants().OfType<IconButton>(), arrow => {
                 Assert.Equal(44d, arrow.Width);
-                Assert.Equal(44d, Assert.IsType<Grid>(arrow.Parent).ColumnDefinitions[Grid.GetColumn(arrow)].Width.Value);
+                var anchor = Assert.IsType<TooltipBox>(arrow.Parent);
+                Assert.Equal(44d, Assert.IsType<Grid>(anchor.Parent).ColumnDefinitions[Grid.GetColumn(anchor)].Width.Value);
             });
             Button toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ModeToggle");
             Assert.Equal(46d, toggle.Height);

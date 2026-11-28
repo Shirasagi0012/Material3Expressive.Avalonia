@@ -123,6 +123,10 @@ Catalog 的 “Range: previous / next month” 演示这两个入口。
 `DateRangePicker` 放在 Content 里。
 Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消或关闭不改原值。
 
+## 月份导航
+
+点击月份文字或下拉箭头打开年份面板。再次点击可回到日期面板，辅助技术会读出当前可执行的操作。月份文字支持礼貌播报。左右翻月按钮在 RTL 下镜像；悬停、键盘聚焦或长按会显示本地化提示。年份展开时这两个操作及其提示退出。
+
 ## 选择颜色与动效
 
 改变 `SelectedDate`、`SelectedRange` 或在年份面板打开时改变 `DisplayedMonth`，已呈现的单元会按 Material 动效更新。年份的文字和底色分别过渡；范围内日期立即换色。禁用日期的选中文字和填充分开合成。Catalog 的 “Change selected day” 可反复切换选中日期。

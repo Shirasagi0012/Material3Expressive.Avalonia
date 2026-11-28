@@ -72,7 +72,8 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
     private readonly List<WeakReference<DateMonthPanel>> _months = [];
     private StackPanel? _calendar;
     private DateMonthStrip? _monthStrip;
-    private Button? _monthButton, _previousMonth, _nextMonth;
+    private Button? _previousMonth, _nextMonth;
+    private Button? _monthButton;
     private DatePickerLazyColumn? _yearRows;
     private AnimatedVisibility? _yearPane;
     private readonly List<TextBox> _inputs = [];
@@ -294,6 +295,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             _body = new Grid { Tag = Mode };
             _rangeList = null;
             _yearRows = null;
+            _monthButton = null;
             _yearPane = null;
             _monthStrip = null;
             _calendar = null;
@@ -325,8 +327,9 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         };
         BindToken(navigation, Layoutable.HeightProperty, Comp.DatePickerModal.MonthNavigationHeight);
         BindToken(navigation, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
-        Button previous = MonthArrow(MaterialSymbolCodepoint.KeyboardArrowLeft, () => MoveMonth(-1));
-        Button next = MonthArrow(MaterialSymbolCodepoint.KeyboardArrowRight, () => MoveMonth(1));
+        var (previous, previousTip) = MonthArrow("MaterialDatePreviousIcon", Text("DatePickerSwitchToPreviousMonth"), () => MoveMonth(-1));
+        var (next, nextTip) = MonthArrow("MaterialDateNextIcon", Text("DatePickerSwitchToNextMonth"), () => MoveMonth(1));
+        Grid.SetColumn(previousTip, 1); Grid.SetColumn(nextTip, 2);
         BindGridLengthToken(navigation.ColumnDefinitions[1], ColumnDefinition.WidthProperty,
             navigation, Comp.DatePickerModal.NavigationButtonSize);
         BindGridLengthToken(navigation.ColumnDefinitions[2], ColumnDefinition.WidthProperty,
@@ -337,7 +340,29 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         var rowCount = (lastYear - firstYear) / DateYearRow.Columns + 1;
         int InitialRow() => Math.Max(0, _month.Year - firstYear - DateYearRow.Columns) / DateYearRow.Columns;
         var yearDivider = new Separator { Focusable = true };
+        var label = new TextBlock { Text = FormatMonth(_month), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Polite);
+        BindToken(label, TextBlock.ForegroundProperty, Sys.Color.OnSurfaceVariant);
+        var caret = NavigationIcon("MaterialDateDropDownIcon", false);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { label, caret } };
         Button? month = null;
+        void UpdateNavigation()
+        {
+            var action = Text(_years ? "DatePickerSwitchToDaySelection" : "DatePickerSwitchToYearSelection");
+            AutomationProperties.SetName(month!, action);
+            caret.ContentDescription = action;
+            caret.RenderTransform = _years ? new RotateTransform(180) : null;
+            if (_years)
+            {
+                navigation.Children.Remove(previousTip);
+                navigation.Children.Remove(nextTip);
+            }
+            else if (!navigation.Children.Contains(previousTip))
+            {
+                navigation.Children.Add(previousTip);
+                navigation.Children.Add(nextTip);
+            }
+        }
         var years = new DatePickerLazyColumn(rowCount, InitialRow(), CreateYearRow);
         void FocusDisplayedYear()
         {
@@ -378,7 +403,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             button.Click += (_, _) => {
                 _years = false;
                 if (_yearPane is { }) _yearPane.Visible = false;
-                if (_previousMonth is { }) _previousMonth.IsVisible = _nextMonth!.IsVisible = true;
+                UpdateNavigation();
                 var target = new DateOnly(year, _month.Month, 1);
                 _monthStrip?.JumpToMonth(target);
             };
@@ -436,7 +461,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         month = Button(FormatMonth(_month), () => {
             _years = !_years;
             yearVisibility.Visible = _years;
-            previous.IsVisible = next.IsVisible = !_years;
+            UpdateNavigation();
             if (_years)
             {
                 Dispatcher.UIThread.Post(() => {
@@ -446,6 +471,8 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
                 });
             }
         });
+        label.Bind(TextBlock.TextProperty, new Binding(nameof(ContentControl.Content)) { Source = month });
+        month.ContentTemplate = new FuncDataTemplate<string>((_, _) => row, supportsRecycling: true);
         month.KeyDown += (_, e) =>
         {
             if (_years && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None)
@@ -456,16 +483,11 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         month.HorizontalAlignment = HorizontalAlignment.Left;
         previous.IsEnabled = _month > new DateOnly(FirstYear, 1, 1);
         next.IsEnabled = _month < new DateOnly(LastYear, 12, 1);
-        previous.IsVisible = next.IsVisible = !_years;
-        AutomationProperties.SetName(previous, Text("DatePickerSwitchToPreviousMonth"));
-        AutomationProperties.SetName(next, Text("DatePickerSwitchToNextMonth"));
-        AutomationProperties.SetName(month, Text("DatePickerSwitchToYearSelection"));
+        MaterialButton.SetShape(month, new RoundedCornerShape(new RelativeScalar(.5, RelativeUnit.Relative)));
+        BindToken(month, TemplatedControl.ForegroundProperty, Sys.Color.OnSurface);
         AutomationProperties.SetName(yearVisibility, Text("DatePickerYearPickerPaneTitle"));
-        Grid.SetColumn(previous, 1);
-        Grid.SetColumn(next, 2);
         navigation.Children.Add(month);
-        navigation.Children.Add(previous);
-        navigation.Children.Add(next);
+        UpdateNavigation();
         content.Children.Add(navigation);
         calendar.Children.Add(WeekDays());
         var strip = new DateMonthStrip(new(FirstYear, 1, 1), new(LastYear, 12, 1), _month,
@@ -496,14 +518,23 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             button.SetSelection(button.Tag is int year && year == _month.Year);
     }
 
-    private Button MonthArrow(MaterialSymbolCodepoint symbol, Action click)
+    private static MaterialIcon NavigationIcon(string resource, bool mirror)
     {
-        var button = new IconButton { Symbol = symbol, Padding = new Thickness(0) };
+        var icon = new MaterialIcon { Width = 24, Height = 24, AutoMirror = mirror };
+        icon.Bind(MaterialIcon.SourceProperty, new DynamicResourceExtension(resource));
+        return icon;
+    }
+
+    private static (Button, TooltipBox) MonthArrow(string resource, string description, Action click)
+    {
+        var icon = NavigationIcon(resource, true);
+        var button = new IconButton { Content = icon, Padding = new Thickness(0) };
+        AutomationProperties.SetName(button, description);
         BindToken(button, Layoutable.WidthProperty, Comp.DatePickerModal.NavigationButtonSize);
         BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.NavigationButtonSize);
         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialStandardIconButtonTheme"));
         button.Click += (_, _) => click();
-        return button;
+        return (button, new TooltipBox { Content = button, Tooltip = new PlainTooltip { Content = description }, AnchorPosition = TooltipAnchorPosition.Above });
     }
 
     private void BuildRange()

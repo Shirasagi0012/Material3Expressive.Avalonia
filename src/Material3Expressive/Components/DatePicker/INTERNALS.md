@@ -242,3 +242,9 @@ ViewConfiguration，其他属性继续委托默认配置；没有改变触点、
 固定 DatePicker.kt 的 DatePickerColors 为年份的前景、背景分别保有 animateColorAsState。日期前景仅在范围外保有动画，背景仅在当前日期为起点时保有动画。切入动画分支用当前目标初始化，退出分支释放动画并立即绘制目标；在同一分支内重定向复用 DefaultEffects 的 AfterFrame / Restart 语义。禁用的前景和选中填充分别复制 0.38 alpha，当天轮廓仍使用原描边色。年份使用独立的 selected / unselected token 和 SelectionYearLabelTextFont。
 
 `date-cell-color` 的 3 个双端用例在真实日历上选择、反转并等待完成。参考端直接读取当前文本绘制节点及 BackgroundNode，Avalonia 读取单元实际画刷。24 个采样的 128 项颜色全部相同，重复稳定。24 张整图均 different；年份中间帧的两块填充和标签同步，导航按钮、图标及标题位置仍可见差别。
+
+## 月份导航菜单和提示
+
+MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
+
+`date-month-navigation` 在 LTR/RTL 的悬停、离开、打开和关闭阶段采集 12 次。动作说明与翻月按钮数的 24 项观测全部相同，12 张整图均有差异。两端悬停截图都显示 “Change to next month”；提示上下位置、标题和编辑图标仍有可见差别。

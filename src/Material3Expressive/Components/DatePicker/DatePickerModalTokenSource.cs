@@ -20,7 +20,7 @@ public sealed class DatePickerModalTokenSource : ITokenSource
         [Comp.DatePickerModal.NavigationButtonSize] = 48.0d,
         [Comp.DatePickerModal.MonthButtonMinWidth] = 48.0d,
         [Comp.DatePickerModal.MonthButtonHeight] = 48.0d,
-        [Comp.DatePickerModal.MonthButtonHorizontalPadding] = new Thickness(8, 0),
+        [Comp.DatePickerModal.MonthButtonHorizontalPadding] = new Thickness(12, 8),
         [Comp.DatePickerModal.WeekdayRowHeight] = 48.0d,
         [Comp.DatePickerModal.DayCellWidth] = 48.0d,
         [Comp.DatePickerModal.DayCellHeight] = 48.0d,

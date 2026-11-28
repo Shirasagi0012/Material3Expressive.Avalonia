@@ -113,6 +113,45 @@ public class DateKeyboardTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void MonthNavigationMirrorsArrowsAndReplacesTooltipsWithTheYearMenu(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker { DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US"),
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            Frames();
+            var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            var caret = month.GetVisualDescendants().OfType<MaterialIcon>().Single();
+            var label = month.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Text == "February 2024");
+            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(label));
+            var boxes = picker.GetVisualDescendants().OfType<TooltipBox>().ToArray();
+            Assert.Equal(2, boxes.Length);
+            foreach (var box in boxes)
+            {
+                var button = Assert.IsType<IconButton>(box.Content);
+                Assert.True(Assert.IsType<MaterialIcon>(button.Content).AutoMirror);
+                Assert.Equal(AutomationProperties.GetName(button), Assert.IsType<PlainTooltip>(box.Tooltip).Content);
+                Assert.Equal(TooltipAnchorPosition.Above, box.AnchorPosition);
+            }
+            Invoke(month); Frames();
+            Assert.Empty(picker.GetVisualDescendants().OfType<TooltipBox>());
+            Assert.Equal(180, Assert.IsType<RotateTransform>(caret.RenderTransform).Angle);
+            Assert.Equal(AutomationProperties.GetName(month), caret.ContentDescription);
+            Assert.NotEqual("Switch to selecting a year", caret.ContentDescription);
+            Invoke(month); Frames();
+            Assert.Null(caret.RenderTransform);
+            Assert.Equal(2, picker.GetVisualDescendants().OfType<TooltipBox>().Count());
+        }
+        finally { window.Close(); }
+        void Frames() { for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); } }
+        static void Invoke(Button button) => ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(button)!).Invoke();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void YearPicker_FocusesDisplayedYear_TraversesGrid_AndTabsOut(bool rtl)
     {
         using var clock=new MotionTestClockScope();
