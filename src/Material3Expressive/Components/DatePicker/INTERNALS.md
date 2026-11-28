@@ -236,3 +236,9 @@ ViewConfiguration，其他属性继续委托默认配置；没有改变触点、
 本轮经维护者授权修订早期的年份列表适配。原先用固定单元格和 ScrollViewer，使小年份范围可用，并避免在缺少惰性滚动基础时重复实现手势。现在范围月历已有可复用的可变行高视口、滚轮、拖动、衰减和焦点迁移。两处共用组件内部的 DatePickerLazyColumn。日期范围仍以月为单位，年份则按固定上游 YearPicker 的三列等分物理像素，余数分给起始列，行间距 16 DIP，末尾无额外间距。首次打开用显示年份前一行作为锚点，末端不足一屏时向前补齐。键盘查找可临时创建下一行，用原有的最近边缘策略滚入焦点；保留 2026-11-08 的平台方向键决定。历史记录中的 ScrollViewer 描述适用于此前实现。
 
 `date-year-grid-scroll` 的首尾及 LTR/RTL 滚轮四例重复稳定。14 次采样的 879 项年份位置和选择状态完全相同，14 张整图均 different。末页截图中能看到标题语言、导航按钮及年份文字上缘裁切差异。嵌套滚动、平台 overscroll 和通用预取尚未移植。
+
+## 日期与年份的状态颜色
+
+固定 DatePicker.kt 的 DatePickerColors 为年份的前景、背景分别保有 animateColorAsState。日期前景仅在范围外保有动画，背景仅在当前日期为起点时保有动画。切入动画分支用当前目标初始化，退出分支释放动画并立即绘制目标；在同一分支内重定向复用 DefaultEffects 的 AfterFrame / Restart 语义。禁用的前景和选中填充分别复制 0.38 alpha，当天轮廓仍使用原描边色。年份使用独立的 selected / unselected token 和 SelectionYearLabelTextFont。
+
+`date-cell-color` 的 3 个双端用例在真实日历上选择、反转并等待完成。参考端直接读取当前文本绘制节点及 BackgroundNode，Avalonia 读取单元实际画刷。24 个采样的 128 项颜色全部相同，重复稳定。24 张整图均 different；年份中间帧的两块填充和标签同步，导航按钮、图标及标题位置仍可见差别。

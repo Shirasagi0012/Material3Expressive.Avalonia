@@ -374,18 +374,18 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         }
         Button CreateYear(int year)
         {
-            Button button = Button(year.ToString(Culture), () => {
+            var button = new DateCellButton { Content = year.ToString(Culture), Tag = year };
+            button.Click += (_, _) => {
                 _years = false;
                 if (_yearPane is { }) _yearPane.Visible = false;
                 if (_previousMonth is { }) _previousMonth.IsVisible = _nextMonth!.IsVisible = true;
                 var target = new DateOnly(year, _month.Month, 1);
                 _monthStrip?.JumpToMonth(target);
-            });
-            button.Tag = year;
+            };
             button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialDateYearTheme"));
             BindToken(button, Layoutable.WidthProperty, Comp.DatePickerModal.SelectionYearContainerWidth);
             BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.SelectionYearContainerHeight);
-            button.Classes.Set("selected", year == _month.Year);
+            button.SetSelection(year == _month.Year);
             button.Classes.Set("today", year == DateTime.Today.Year);
             button.IsEnabled = owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true;
             AutomationProperties.SetName(button, Text("DatePickerNavigateToYearDescription", year));
@@ -492,8 +492,8 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         _previousMonth.IsEnabled = _monthStrip?.CanScrollPrevious ?? false;
         _nextMonth.IsEnabled = _monthStrip?.CanScrollNext ?? false;
         if (_yearRows is null) return;
-        foreach (Button button in _yearRows.GetVisualDescendants().OfType<Button>())
-            button.Classes.Set("selected", button.Tag is int year && year == _month.Year);
+        foreach (var button in _yearRows.GetVisualDescendants().OfType<DateCellButton>())
+            button.SetSelection(button.Tag is int year && year == _month.Year);
     }
 
     private Button MonthArrow(MaterialSymbolCodepoint symbol, Action click)
@@ -895,7 +895,7 @@ internal sealed class DateMonthPanel : Control
         for (int day = 1; day <= DateTime.DaysInMonth(month.Year, month.Month); day++)
         {
             var date = new DateOnly(month.Year, month.Month, day);
-            var button = new Button { Content = day.ToString(culture), IsEnabled = selectable(date), Tag = date };
+            var button = new DateCellButton { Content = day.ToString(culture), IsEnabled = selectable(date), Tag = date };
             button.Bind(ThemeProperty, new DynamicResourceExtension("MaterialDateDayTheme"));
             button.Classes.Set("today", date == DateOnly.FromDateTime(DateTime.Now));
             AutomationProperties.SetName(button, description?.Invoke(date) ?? date.ToString("D", culture));
@@ -966,11 +966,10 @@ internal sealed class DateMonthPanel : Control
     internal void UpdateSelection(DateRange value)
     {
         _selection = value;
-        foreach (Button child in Children.OfType<Button>())
+        foreach (var child in Children.OfType<DateCellButton>())
         {
             var date = (DateOnly)child.Tag!;
-            child.Classes.Set("selected", date == value.Start || date == value.End);
-            child.Classes.Set("in-range", date >= value.Start && date <= value.End);
+            child.SetSelection(date == value.Start || date == value.End, date == value.Start, date >= value.Start && date <= value.End);
         }
 
         InvalidateVisual();

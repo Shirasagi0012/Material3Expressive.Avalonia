@@ -28,6 +28,12 @@ public partial class DateTimePickerDemo : Window
         Date.Culture = culture;
         Range.Culture = culture;
     }
+    private void ChangeSelectedDay(object? sender, RoutedEventArgs e)
+    {
+        var month = Date.DisplayedMonth ?? DateOnly.FromDateTime(DateTime.Today);
+        Date.SelectedDate = new DateOnly(month.Year, month.Month, Date.SelectedDate?.Day == 10 ? 12 : 10);
+    }
+
     private void UseFullYearRange(object? sender, RoutedEventArgs e)
     {
         Date.MinYear = 1;

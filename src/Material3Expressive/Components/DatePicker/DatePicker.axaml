@@ -24,10 +24,11 @@
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
-        <ControlTheme x:Key="MaterialDateDayTheme" TargetType="Button">
+        <ControlTheme x:Key="MaterialDateDayTheme" TargetType="m3:DateCellButton">
+            <Setter Property="Effects" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}" />
             <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground"
+            <Setter Property="ContainerColor" Value="#00000000" />
+            <Setter Property="LabelColor"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateUnselectedLabelTextColor}}" />
             <Setter Property="m3:MaterialText.Style"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateLabelTextFont}}" />
@@ -48,22 +49,22 @@
                 <Setter Property="BorderBrush"
                         Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateTodayContainerOutlineColor}}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Foreground"
+                <Setter Property="LabelColor"
                         Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateTodayLabelTextColor}}" />
             </Style>
             <Style Selector="^.in-range">
-                <Setter Property="Foreground"
+                <Setter Property="LabelColor"
                         Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionDateInRangeLabelTextColor}}" />
             </Style>
             <Style Selector="^.selected">
-                <Setter Property="Background"
+                <Setter Property="ContainerColor"
                         Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateSelectedContainerColor}}" />
-                <Setter Property="Foreground"
+                <Setter Property="LabelColor"
                         Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateSelectedLabelTextColor}}" />
                 <Setter Property="BorderThickness" Value="0" />
             </Style>
-            <Style Selector="^:disabled">
-                <Setter Property="Opacity" Value="0.38" />
+            <Style Selector="^:disabled:not(.selected)">
+                <Setter Property="LabelColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateUnselectedLabelTextColor}}" />
             </Style>
         </ControlTheme>
         <ControlTheme x:Key="{x:Type m3:DateMonthPanel}" TargetType="m3:DateMonthPanel">
@@ -74,11 +75,20 @@
             <Setter Property="RangeBrush"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.RangeSelectionActiveIndicatorContainerColor}}" />
         </ControlTheme>
-        <ControlTheme x:Key="MaterialDateYearTheme" TargetType="Button" BasedOn="{StaticResource MaterialDateDayTheme}">
+        <ControlTheme x:Key="MaterialDateYearTheme" TargetType="m3:DateCellButton" BasedOn="{StaticResource MaterialDateDayTheme}">
+            <Setter Property="LabelColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearUnselectedLabelTextColor}}" />
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearLabelTextFont}}" />
+            <Style Selector="^.selected">
+                <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearSelectedContainerColor}}" />
+                <Setter Property="LabelColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearSelectedLabelTextColor}}" />
+            </Style>
+            <Style Selector="^:disabled:not(.selected)">
+                <Setter Property="LabelColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearUnselectedLabelTextColor}}" />
+            </Style>
             <Setter Property="Template">
                 <ControlTemplate>
                     <m3:MaterialSurface Width="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearContainerWidth}}" Height="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearContainerHeight}}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        Background="{TemplateBinding Background}" CornerRadius="18"
+                                        Background="{TemplateBinding Background}" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearStateLayerShape}}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}">
                         <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
