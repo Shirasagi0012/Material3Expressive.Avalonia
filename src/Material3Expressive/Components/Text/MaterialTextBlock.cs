@@ -40,6 +40,7 @@ public class MaterialTextBlock : TextBlock
 
     private void SetFittedSize(double size)
     {
+        if (!double.IsFinite(size) || size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
         if (_fontContribution is not null && FontSize == size) return;
         var previous = _fontContribution;
         _fontContribution = SetValue(FontSizeProperty, size, BindingPriority.Animation);
@@ -55,25 +56,54 @@ public class MaterialTextBlock : TextBlock
             throw new InvalidOperationException("MinLines must not exceed MaxLines.");
         if (AutoSize is { } autoSize)
         {
-            var density = (float)LayoutHelper.GetLayoutScale(this);
-            // Measure through TextBlock so inherited Run styles, explicit span overrides
-            // and embedded controls take part in every trial, as they do in the final draw.
-            bool Fits(float fontSize)
+            if (autoSize.Selector is { } select)
             {
-                SetFittedSize(fontSize);
-                var ellipsis = TextTrimming != TextTrimming.None;
-                var measured = base.MeasureOverride(ellipsis ? availableSize : availableSize.WithHeight(double.PositiveInfinity));
-                var lines = TextLayout.TextLines;
-                if (lines.Count == 0) return true;
-                if (ellipsis) return !lines[^1].HasCollapsed;
-                var sourceLength = _textRuns?.Sum(run => run.Length) ?? Text?.Length ?? 0;
-                var last = lines[^1];
-                return measured.Width <= availableSize.Width && measured.Height <= availableSize.Height &&
-                    last.FirstTextSourceIndex + last.Length >= sourceLength;
+                var previousSize = FontSize;
+                var hadContribution = _fontContribution is not null;
+                try
+                {
+                    SetFittedSize(select(new TextAutoSizeLayoutScope(this, availableSize)));
+                }
+                catch
+                {
+                    if (hadContribution) SetFittedSize(previousSize);
+                    else
+                    {
+                        _fontContribution?.Dispose();
+                        _fontContribution = null;
+                    }
+                    throw;
+                }
             }
-            SetFittedSize(autoSize.Fit(density, Fits));
+            else
+            {
+                bool Fits(float candidate)
+                {
+                    var result = MeasureAtFontSize(availableSize, candidate);
+                    return TextTrimming == TextTrimming.None ? !result.HasVisualOverflow : !result.IsLastLineEllipsized;
+                }
+                SetFittedSize(autoSize.Fit((float)LayoutHelper.GetLayoutScale(this), Fits));
+            }
         }
-        var size = base.MeasureOverride(availableSize);
+        return ApplyMinLines(availableSize, base.MeasureOverride(availableSize));
+    }
+
+    internal TextAutoSizeLayoutResult MeasureAtFontSize(Size availableSize, double fontSize)
+    {
+        SetFittedSize(fontSize);
+        // Like the final draw, each trial uses the real styled runs and measures embedded controls.
+        // Clip needs unrestricted natural height to distinguish overflow from a constrained box.
+        var measured = base.MeasureOverride(TextTrimming == TextTrimming.None
+            ? availableSize.WithHeight(double.PositiveInfinity) : availableSize);
+        var lines = TextLayout.TextLines;
+        var sourceLength = _textRuns?.Sum(run => run.Length) ?? Text?.Length ?? 0;
+        var omitted = lines.Count > 0 && lines[^1].FirstTextSourceIndex + lines[^1].Length < sourceLength;
+        return new(ApplyMinLines(availableSize, measured).Constrain(availableSize), lines.Count, measured.Width > availableSize.Width,
+            measured.Height > availableSize.Height || omitted, lines.Count > 0 && lines[^1].HasCollapsed);
+    }
+
+    private Size ApplyMinLines(Size availableSize, Size size)
+    {
         if (MinLines == 1) return size;
 
         // Both samples use the paragraph's base style, independently of the actual text and spans.

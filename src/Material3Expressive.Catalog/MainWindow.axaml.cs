@@ -13,6 +13,13 @@ namespace Material3Expressive.Catalog;
 
 public partial class MainWindow : Window
 {
+    public static TextAutoSize CaptionPresetSizes { get; } = TextAutoSize.Custom(scope =>
+    {
+        foreach (var candidate in new[] { 28, 20 })
+            if (!scope.PerformLayout(candidate).HasVisualOverflow) return candidate;
+        return 14;
+    });
+
     private MaterialInteractionEvent.HoverEnter? _fabElevationHover;
     private void OnFabElevationHover(object? sender, RoutedEventArgs e)
     {

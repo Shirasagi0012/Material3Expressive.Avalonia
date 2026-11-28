@@ -3,6 +3,7 @@ package parity
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -15,7 +16,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
 @Serializable data class TextAutoSizeConfig(val text: String, val maxLines: Int = 1, val ellipsis: Boolean = false,
-    val rich: Boolean = false, val step: Double = 2.0)
+    val rich: Boolean = false, val step: Double = 2.0, val custom: Boolean = false)
 
 @ParitySuite("text-auto-size")
 class TextAutoSizeCases {
@@ -24,6 +25,20 @@ class TextAutoSizeCases {
         val c = writer.readConfig<TextAutoSizeConfig>()
         var width by mutableIntStateOf(160)
         var result: TextLayoutResult? = null
+        var trial: TextLayoutResult? = null
+        val policy = if (c.custom) object : TextAutoSize {
+            override fun equals(other: Any?) = this === other
+            override fun hashCode() = System.identityHashCode(this)
+            override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+                val bounds = if (c.rich) constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth * 3 / 4) else constraints
+                fun overflows(result: TextLayoutResult) = if (c.ellipsis) result.isLineEllipsized(result.lineCount - 1)
+                    else result.hasVisualOverflow
+                val large = performLayout(bounds, text, 28.sp)
+                trial = large
+                if (!overflows(large)) return 28.sp
+                return if (overflows(performLayout(bounds, text, 18.sp))) 12.sp else 18.sp
+            }
+        } else TextAutoSize.StepBased(10.sp, 34.sp, c.step.toFloat().sp)
         ComposeHost(writer, 260, 130).use { host ->
             host.mount {
                 val font = remember { CaseDefaults.font(writer) }
@@ -35,7 +50,7 @@ class TextAutoSizeCases {
                     Text(text, Modifier.size(width.dp, 50.dp).background(Color(0xFFD3D3D3)),
                         maxLines = c.maxLines, softWrap = c.maxLines > 1,
                         overflow = if (c.ellipsis) TextOverflow.Ellipsis else TextOverflow.Clip,
-                        autoSize = TextAutoSize.StepBased(10.sp, 34.sp, c.step.toFloat().sp),
+                        autoSize = policy,
                         style = TextStyle(fontFamily = font, fontSize = 16.sp, letterSpacing = 0.sp, color = Color.Black),
                         onTextLayout = { result = it })
                 }
@@ -43,10 +58,16 @@ class TextAutoSizeCases {
             host.frame(0)
             fun sample(id: String) {
                 val layout = checkNotNull(result)
-                val points = listOf(ProbePoint("text", "text", null, listOf(
+                val readings = mutableListOf(
                     number("font", layout.layoutInput.style.fontSize.value.toDouble(), "dip", definition = "text-auto-size.base-font"),
                     number("lines", layout.lineCount.toDouble(), "count", definition = "text.lineCount"),
-                    flag("ellipsized", layout.isLineEllipsized(layout.lineCount - 1), definition = "text.last-line-ellipsized"))))
+                    flag("ellipsized", layout.isLineEllipsized(layout.lineCount - 1), definition = "text.last-line-ellipsized"))
+                trial?.let {
+                    readings.add(number("trial-lines", it.lineCount.toDouble(), "count", definition = "text-auto-size.trial.lines"))
+                    readings.add(flag("trial-overflow", it.hasVisualOverflow, definition = "text-auto-size.trial.overflow"))
+                    readings.add(flag("trial-ellipsized", it.isLineEllipsized(it.lineCount - 1), definition = "text-auto-size.trial.ellipsized"))
+                }
+                val points = listOf(ProbePoint("text", "text", null, readings))
                 writer.submit(host.snapshot(id, id, points))
             }
             sample("initial")

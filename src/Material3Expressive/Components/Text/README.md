@@ -29,6 +29,24 @@
 
 默认范围 12–112 DIP，步长 0.25 DIP。父级约束或文案变化时重新试排；显式设定字号的 Run 保留其字号。启用时 FontSize 读取实际选中的基础字号，移除 AutoSize 会恢复调用方的值或绑定。两个字号都须为 Avalonia 支持的有限正数，步长至少 0.0001 DIP。Catalog 首页可拖动宽度并编辑文案。
 
+### 使用指定的字号列表
+
+将 `TextAutoSize.Custom` 赋给 `AutoSize`。策略收到当前文案及可用宽高，可用不同的候选字号、不同约束试排实际内容，最后返回所选 DIP 字号。
+
+```csharp
+caption.AutoSize = TextAutoSize.Custom(scope =>
+{
+    foreach (var size in new[] { 28, 20 })
+    {
+        var trial = scope.PerformLayout(size);
+        if (!trial.HasVisualOverflow && !trial.IsLastLineEllipsized) return size;
+    }
+    return 14;
+});
+```
+
+`scope.PerformLayout(new Size(120, 48), 20)` 可单独尝试更窄的区域。每次返回独立的尺寸、行数、宽高溢出与末行省略读数。试排使用当前控件的 Run 样式和嵌入控件。策略同步执行，传入和返回的字号都必须是有限正数。Catalog 首页可编辑文案并拖动宽度，对比两种策略。
+
 ## 内容槽与定制
 
 使用原生 TextBlock 的 Text、Inlines、Padding、TextWrapping、TextTrimming 及排版属性。原生自动化客户端可以读取文本。

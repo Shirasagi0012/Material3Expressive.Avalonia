@@ -114,5 +114,5 @@
 
 | 组件 | 功能说明 | 使用指南 | 内部契约 | 状态说明 |
 | --- | --- | --- | --- | --- |
-| `Text` | 文本显示、自动换行及按字体度量保留最小行数、阶梯自动字号 | [README](../src/Material3Expressive/Components/Text/README.md) | [INTERNALS](../src/Material3Expressive/Components/Text/INTERNALS.md) | |
+| `Text` | 文本显示、自动换行及按字体度量保留最小行数、阶梯自动字号与自定义试排策略 | [README](../src/Material3Expressive/Components/Text/README.md) | [INTERNALS](../src/Material3Expressive/Components/Text/INTERNALS.md) | |
 | `Primitives` | 原生基础控件（标签、窗口、网格分割条、表格单元格等）的 Material 默认样式 | [README](../src/Material3Expressive/Components/Primitives/README.md) | [INTERNALS](../src/Material3Expressive/Components/Primitives/INTERNALS.md) | |

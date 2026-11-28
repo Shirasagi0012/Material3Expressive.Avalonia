@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:local="using:Material3Expressive.Catalog"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -40,6 +41,11 @@
                             <m3:TextAutoSize MinFontSize="10" MaxFontSize="36" StepSize="1" />
                         </m3:MaterialTextBlock.AutoSize>
                     </m3:MaterialTextBlock>
+                    <TextBlock Text="Fit the same caption at 28, 20 or 14 DIP" />
+                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
+                                          Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap"
+                                          AutoSize="{x:Static local:MainWindow.CaptionPresetSizes}"
+                                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />
                 </StackPanel>
                 <TextBlock Text="FloatingActionButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <StackPanel Orientation="Horizontal" Spacing="16">

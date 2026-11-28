@@ -68,6 +68,76 @@ public class MaterialTextAutoSizeTests
     }
 
     [AvaloniaFact]
+    public void CustomPolicyUsesActualRichTextAndCanTryIndependentConstraints()
+    {
+        var fixedRun = new Run("Fixed") { FontSize = 17 };
+        var block = new MaterialTextBlock { FontSize = 16, MaxLines = 2, TextWrapping = TextWrapping.Wrap };
+        block.Inlines!.Add(fixedRun);
+        block.Inlines.Add(new Run(" caption"));
+        TextAutoSizeLayoutResult narrow = default, wide = default;
+        block.AutoSize = TextAutoSize.Custom(scope =>
+        {
+            Assert.Equal("Fixed caption", scope.Text);
+            Assert.Equal(new Size(160, 60), scope.AvailableSize);
+            Assert.True(scope.LayoutScale > 0);
+            narrow = scope.PerformLayout(new Size(22, 22), 32);
+            wide = scope.PerformLayout(12);
+            return 22; // The chosen size need not be the most recent trial.
+        });
+        block.Measure(new Size(160, 60));
+        Assert.True(narrow.HasVisualOverflow);
+        Assert.InRange(narrow.Size.Height, 0, 22);
+        Assert.False(wide.HasVisualOverflow);
+        Assert.Equal(1, wide.LineCount);
+        Assert.Equal(22, block.FontSize);
+        Assert.Equal(17, fixedRun.FontSize);
+        Assert.InRange(block.DesiredSize.Width, wide.Size.Width, 160);
+        block.AutoSize = null;
+        Assert.Equal(16, block.FontSize);
+    }
+
+    [AvaloniaFact]
+    public void CustomPolicyDistinguishesEllipsisAndRestoresFontAfterAFailedTrial()
+    {
+        var block = new MaterialTextBlock { Text = "A long unwrapped phrase", FontSize = 21,
+            MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
+        var invalid = false;
+        block.AutoSize = TextAutoSize.Custom(scope =>
+        {
+            var result = scope.PerformLayout(28);
+            Assert.True(result.IsLastLineEllipsized);
+            return invalid ? double.NaN : 14;
+        });
+        block.Measure(new Size(32, 40));
+        Assert.Equal(14, block.FontSize);
+        invalid = true;
+        Assert.Throws<ArgumentOutOfRangeException>(() => block.Measure(new Size(40, 40)));
+        Assert.Equal(14, block.FontSize);
+        block.AutoSize = null;
+        Assert.Equal(21, block.FontSize);
+        block.AutoSize = TextAutoSize.Custom(scope =>
+        {
+            scope.PerformLayout(12);
+            throw new InvalidOperationException("policy failure");
+        });
+        Assert.Throws<InvalidOperationException>(() => block.Measure(new Size(50, 40)));
+        Assert.Equal(21, block.FontSize);
+        Assert.Throws<ArgumentNullException>(() => TextAutoSize.Custom(null!));
+    }
+
+    [AvaloniaFact]
+    public void ChangingConstraintsAndTextReevaluatesTheCustomPolicy()
+    {
+        var block = new MaterialTextBlock { Text = "Title", MinLines = 2 };
+        block.AutoSize = TextAutoSize.Custom(scope =>
+            scope.Text.Length < 8 && scope.AvailableSize.Width >= 180 ? 28 : 14);
+        block.Measure(new Size(90, 100)); Assert.Equal(14, block.FontSize);
+        block.Measure(new Size(200, 100)); Assert.Equal(28, block.FontSize);
+        block.Text = "A longer title";
+        block.Measure(new Size(200, 100)); Assert.Equal(14, block.FontSize);
+    }
+
+    [AvaloniaFact]
     public void StepSelectionHandlesAnOversizedStepAndClampsReversedBounds()
     {
         Assert.Equal(24f, new TextAutoSize { MinFontSize = 30, MaxFontSize = 24 }.Fit(4, _ => false));
