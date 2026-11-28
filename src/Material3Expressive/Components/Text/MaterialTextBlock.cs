@@ -1,0 +1,56 @@
+// Material3 Text.kt and Foundation MinLinesConstrainer.kt, pinned AndroidX baseline.
+// Copyright The Android Open Source Project. Licensed under Apache-2.0.
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+
+namespace Material3Expressive.Components;
+
+/// <summary>Material text with a minimum number of lines reserved in layout.</summary>
+public class MaterialTextBlock : TextBlock
+{
+    public static readonly StyledProperty<int> MinLinesProperty =
+        AvaloniaProperty.Register<MaterialTextBlock, int>(nameof(MinLines), 1, validate: value => value >= 1);
+
+    public int MinLines { get => GetValue(MinLinesProperty); set => SetValue(MinLinesProperty, value); }
+
+    private readonly record struct MetricsStyle(Typeface Typeface, double FontSize, double LineHeight,
+        double LineSpacing, double LetterSpacing, FontFeatureCollection? Features, FlowDirection Direction, float Scale);
+    private MetricsStyle? _metricsStyle;
+    private float _firstLine, _lineIncrement;
+
+    protected override Type StyleKeyOverride => typeof(TextBlock);
+    static MaterialTextBlock() => AffectsMeasure<MaterialTextBlock>(MinLinesProperty);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (MaxLines > 0 && MinLines > MaxLines)
+            throw new InvalidOperationException("MinLines must not exceed MaxLines.");
+        var size = base.MeasureOverride(availableSize);
+        if (MinLines == 1) return size;
+
+        // Both samples use the paragraph's base style, independently of the actual text and spans.
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        var style = new MetricsStyle(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
+            FontSize, LineHeight, LineSpacing, LetterSpacing, FontFeatures, FlowDirection, scale);
+        if (_metricsStyle != style)
+        {
+            var run = new GenericTextRunProperties(style.Typeface, FontSize, fontFeatures: FontFeatures);
+            var paragraph = new GenericTextParagraphProperties(FlowDirection, TextAlignment.Left, true, false,
+                run, TextWrapping.NoWrap, LineHeight, 0, LetterSpacing);
+            const string sample = "HHHHHHHHHH";
+            using var one = new TextLayout(new SimpleTextSource(sample, run), paragraph);
+            using var two = new TextLayout(new SimpleTextSource(sample + "\n" + sample, run), paragraph);
+            // Avalonia adds LineSpacing to each formatted line after applying LineHeight.
+            _firstLine = (float)(one.Height + LineSpacing) * scale;
+            _lineIncrement = (float)(two.Height + 2 * LineSpacing) * scale - _firstLine;
+            _metricsStyle = style;
+        }
+        var pixels = Math.Clamp(MathF.Floor(_firstLine + _lineIncrement * (MinLines - 1) + .5f), 0, int.MaxValue);
+        var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, scale) : Padding;
+        var height = Math.Min(availableSize.Height, pixels / scale + padding.Top + padding.Bottom);
+        return new Size(size.Width, Math.Max(size.Height, height));
+    }
+}

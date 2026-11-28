@@ -1,13 +1,13 @@
 # 组件全景索引
 
-本文为系统全部 58 个组件的全局索引全景图。
+本文为系统全部 59 个组件的全局索引全景图。
 每个组件目录严格遵循双文件架构：`README.md` 面向外部业务开发者，提供使用示例与参数说明；`INTERNALS.md` 面向框架维护者与 AI Agent，提供上游基线映射、核心机制与已知差异。通用规则见 [组件文档与维护规约](COMPONENT_DOCS.md)。
 
 ---
 
 ## 概览统计
 
-- **已纳管组件总数**：58 个
+- **已纳管组件总数**：59 个
 
 ---
 
@@ -114,4 +114,5 @@
 
 | 组件 | 功能说明 | 使用指南 | 内部契约 | 状态说明 |
 | --- | --- | --- | --- | --- |
+| `Text` | 文本显示、自动换行及按字体度量保留最小行数 | [README](../src/Material3Expressive/Components/Text/README.md) | [INTERNALS](../src/Material3Expressive/Components/Text/INTERNALS.md) | |
 | `Primitives` | 原生基础控件（标签、窗口、网格分割条、表格单元格等）的 Material 默认样式 | [README](../src/Material3Expressive/Components/Primitives/README.md) | [INTERNALS](../src/Material3Expressive/Components/Primitives/INTERNALS.md) | |

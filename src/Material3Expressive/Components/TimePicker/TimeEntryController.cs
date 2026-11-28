@@ -361,7 +361,8 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
 
                 if (kind == TimeEntryKind.Input)
                 {
-                    var label = new TimeSupportingText {
+                    var label = new MaterialTextBlock {
+                        MinLines = 2,
                         Text = DateTimeStrings.Get(i == 0 ? "TimePickerHour" : "TimePickerMinute"),
                         Name = i == 0 ? "PART_HourSupportingText" : "PART_MinuteSupportingText",
                         HorizontalAlignment = HorizontalAlignment.Center,

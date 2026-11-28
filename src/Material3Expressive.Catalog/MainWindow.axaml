@@ -26,6 +26,12 @@
         </m3:ModalWideNavigationRail>
         <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="16" Margin="32" Background="White">
+                <TextBlock Text="Text" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+                <StackPanel Spacing="4" MaxWidth="320" HorizontalAlignment="Left">
+                    <TextBox x:Name="CaptionDraft" Text="A short caption" PlaceholderText="Edit the caption" />
+                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" MinLines="3" TextWrapping="Wrap"
+                                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />
+                </StackPanel>
                 <TextBlock Text="FloatingActionButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <m3:FloatingActionButton Size="Small" Icon="{m3:Symbol Add}" />
