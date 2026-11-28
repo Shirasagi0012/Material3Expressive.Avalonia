@@ -13,7 +13,7 @@ internal sealed class DragHandleLayout : Decorator, IMinimumInteractiveLayout
     public static readonly StyledProperty<double> MinimumInteractiveSizeProperty = AvaloniaProperty.Register<DragHandleLayout, double>(nameof(MinimumInteractiveSize));
     public double MinimumInteractiveSize { get => GetValue(MinimumInteractiveSizeProperty); set => SetValue(MinimumInteractiveSizeProperty, value); }
     private Size _handleSize, _layoutSize;
-    public Point MinimumInteractivePadding
+    public Point? MinimumInteractivePadding
     {
         get
         {

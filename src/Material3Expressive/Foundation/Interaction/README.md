@@ -91,3 +91,15 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 `self-test` 实际采集双端并检查重复性，不消费参考缓存。equal、withinTolerance、
 执行完成和重复性稳定是不同结论；真实桌面 GPU、跨屏 DPI 切换与其他组件组合仍需分别验证。
+
+## 自定义内容的最小交互尺寸
+
+把图标或自定义视觉放进 MinimumInteractiveComponent 可以为其在父布局中预留空间。默认最小宽、高为 48 DIP，使用已继承的 MaterialInteractiveSize.Minimum 可调整或设为零。布局先测量原始内容，再居中排列；输入、自动化和点击行为由实际的交互控件提供。Catalog 的 Drag handle 窗口可拖动滑块观察内容与外围空间。
+
+```xml
+<m3:MinimumInteractiveComponent m3:MaterialInteractiveSize.Minimum="48">
+  <Border Width="17" Height="13" CornerRadius="4" Background="RoyalBlue" />
+</m3:MinimumInteractiveComponent>
+```
+
+AlignmentLineOffset 的 X/Y 是父级可读取的左/上对齐线，首次生效前为 null。对子树调用 MaterialInteractiveSize.TryGetAlignmentLines 可以在布局后读取各个已提供线的最小位置。CardColumn.SetAlignBy(item, _ => item.AlignmentLineOffset?.X) 可按内容的视觉起点对齐项目。受紧约束时，相应布局位置按物理像素修正；具有固定 Width 的原生控件可能向外溢出。

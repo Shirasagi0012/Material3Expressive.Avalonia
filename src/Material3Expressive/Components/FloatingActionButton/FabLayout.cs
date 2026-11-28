@@ -13,7 +13,7 @@ internal sealed class FabLayout : Decorator, IMinimumInteractiveLayout
     public static readonly StyledProperty<double> ContainerMinSizeProperty = AvaloniaProperty.Register<FabLayout, double>(nameof(ContainerMinSize));
     public double ContainerMinSize { get => GetValue(ContainerMinSizeProperty); set => SetValue(ContainerMinSizeProperty, value); }
     private Size _container;
-    public Point MinimumInteractivePadding
+    public Point? MinimumInteractivePadding
     {
         get
         {

@@ -8,17 +8,27 @@ namespace Material3Expressive.Foundation;
 // operation is min, and each descendant's line is translated into the queried layout.
 internal interface IMinimumInteractiveLayout
 {
-    Point MinimumInteractivePadding { get; }
+    Point? MinimumInteractivePadding { get; }
 }
 
 internal static class MinimumInteractiveAlignment
 {
     internal static Point Read(Control root)
     {
-        var lines = root.GetVisualDescendants().Prepend(root).OfType<Control>()
-            .Where(control => control is IMinimumInteractiveLayout)
-            .Select(control => control.TranslatePoint(((IMinimumInteractiveLayout)control).MinimumInteractivePadding, root))
-            .OfType<Point>().ToArray();
-        return lines.Length == 0 ? default : new Point(lines.Min(point => point.X), lines.Min(point => point.Y));
+        return TryRead(root, out var lines) ? lines : default;
+    }
+
+    internal static bool TryRead(Control root, out Point lines)
+    {
+        double x = double.PositiveInfinity, y = double.PositiveInfinity;
+        foreach (var control in root.GetVisualDescendants().Prepend(root).OfType<Control>())
+        {
+            if (control is not IMinimumInteractiveLayout { MinimumInteractivePadding: { } padding }) continue;
+            if (control.TranslatePoint(padding, root) is not { } offset) continue;
+            x = Math.Min(x, offset.X);
+            y = Math.Min(y, offset.Y);
+        }
+        lines = double.IsPositiveInfinity(x) ? default : new Point(x, y);
+        return !double.IsPositiveInfinity(x);
     }
 }
