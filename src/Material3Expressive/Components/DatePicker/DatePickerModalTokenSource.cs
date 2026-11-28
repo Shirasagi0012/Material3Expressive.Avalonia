@@ -12,6 +12,9 @@ namespace Material3Expressive.Components;
 public sealed class DatePickerModalTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object> {
+        [Comp.DatePickerModal.RangeTitlePadding] = new Thickness(64, 0, 12, 0),
+        [Comp.DatePickerModal.RangeHeadlinePadding] = new Thickness(64, 0, 12, 12),
+        [Comp.DatePickerModal.ModeTogglePadding] = new Thickness(0, 0, 12, 12),
         [Comp.DatePickerModal.TitlePadding] = new Thickness(24, 16, 12, 0),
         [Comp.DatePickerModal.HeadlinePadding] = new Thickness(24, 0, 12, 12),
         [Comp.DatePickerModal.ModeToggleSize] = 48.0d,

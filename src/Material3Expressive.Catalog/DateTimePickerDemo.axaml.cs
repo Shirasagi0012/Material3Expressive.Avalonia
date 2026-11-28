@@ -28,6 +28,15 @@ public partial class DateTimePickerDemo : Window
         Date.Culture = culture;
         Range.Culture = culture;
     }
+    private void CycleDateHeaders(object? sender, RoutedEventArgs e)
+    {
+        var title = !Date.ShowTitle && !Date.ShowHeadline;
+        var headline = Date.ShowTitle || title;
+        Date.ShowTitle = Range.ShowTitle = title;
+        Date.ShowHeadline = Range.ShowHeadline = headline;
+        Date.ShowModeToggle = Range.ShowModeToggle = headline;
+    }
+
     private void ChangeSelectedDay(object? sender, RoutedEventArgs e)
     {
         var month = Date.DisplayedMonth ?? DateOnly.FromDateTime(DateTime.Today);

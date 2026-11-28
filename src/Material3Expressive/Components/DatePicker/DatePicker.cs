@@ -24,6 +24,9 @@ public class DatePicker : TemplatedControl
     public static readonly StyledProperty<bool> ShowModeToggleProperty =
         AvaloniaProperty.Register<DatePicker, bool>(nameof(ShowModeToggle), true);
 
+    public static readonly StyledProperty<bool> ShowTitleProperty =
+        AvaloniaProperty.Register<DatePicker, bool>(nameof(ShowTitle), true);
+
     public static readonly StyledProperty<bool> ShowHeadlineProperty =
         AvaloniaProperty.Register<DatePicker, bool>(nameof(ShowHeadline), true);
 
@@ -89,6 +92,12 @@ public class DatePicker : TemplatedControl
     {
         get => GetValue(ShowModeToggleProperty);
         set => SetValue(ShowModeToggleProperty, value);
+    }
+
+    public bool ShowTitle
+    {
+        get => GetValue(ShowTitleProperty);
+        set => SetValue(ShowTitleProperty, value);
     }
 
     public bool ShowHeadline

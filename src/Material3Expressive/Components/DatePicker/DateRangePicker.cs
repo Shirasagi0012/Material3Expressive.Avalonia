@@ -24,6 +24,9 @@ public class DateRangePicker : TemplatedControl
     public static readonly StyledProperty<bool> ShowModeToggleProperty =
         DatePicker.ShowModeToggleProperty.AddOwner<DateRangePicker>();
 
+    public static readonly StyledProperty<bool> ShowTitleProperty =
+        DatePicker.ShowTitleProperty.AddOwner<DateRangePicker>();
+
     public static readonly StyledProperty<bool> ShowHeadlineProperty =
         DatePicker.ShowHeadlineProperty.AddOwner<DateRangePicker>();
 
@@ -89,6 +92,12 @@ public class DateRangePicker : TemplatedControl
     {
         get => GetValue(ShowModeToggleProperty);
         set => SetValue(ShowModeToggleProperty, value);
+    }
+
+    public bool ShowTitle
+    {
+        get => GetValue(ShowTitleProperty);
+        set => SetValue(ShowTitleProperty, value);
     }
 
     public bool ShowHeadline

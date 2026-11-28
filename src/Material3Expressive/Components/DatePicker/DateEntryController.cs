@@ -22,15 +22,20 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
-using MaterialSymbols;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Components;
 
 internal sealed class DateEntryController(TemplatedControl owner, bool range)
 {
-    public static readonly FuncMultiValueConverter<object?, object> GridLengthConverter = new(values =>
-        values.FirstOrDefault() is double size ? new GridLength(size) : AvaloniaProperty.UnsetValue);
+    // DateRangePicker subtracts the 60dp header offset; a missing title removes defaultMinSize.
+    public static readonly FuncMultiValueConverter<object?, double> HeaderHeightConverter = new(values =>
+        values.ToArray() is [true, var picker, double single, double rangeHeight]
+            ? picker is DateRangePicker ? Math.Max(0, rangeHeight - 60) : single
+            : 0);
+
+    private TooltipBox? _modeTooltip;
+    private Separator? _headerDivider;
 
     // Definitions have no resource tree; resolve from their grid rather than a sibling's
     // effective Width/Height, which applications may independently override.
@@ -110,6 +115,10 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         _titleColorBinding = _defaultTitle.Bind(TextBlock.ForegroundProperty, _title.GetObservable(TextBlock.ForegroundProperty), BindingPriority.Template);
         _headlineColorBinding = _defaultHeadline.Bind(TextBlock.ForegroundProperty, _headline.GetObservable(TextBlock.ForegroundProperty), BindingPriority.Template);
         _toggle = scope.Get<Button>("PART_ModeToggle");
+        _modeTooltip = scope.Find<TooltipBox>("PART_ModeTooltip");
+        _headerDivider = scope.Find<Separator>("PART_HeaderDivider");
+        BindToken(_title, Layoutable.MarginProperty, range ? Comp.DatePickerModal.RangeTitlePadding : Comp.DatePickerModal.TitlePadding);
+        BindToken(_headline, Layoutable.MarginProperty, range ? Comp.DatePickerModal.RangeHeadlinePadding : Comp.DatePickerModal.HeadlinePadding);
 
         _switcher.Range = range;
         _toggle.Click += ToggleMode;
@@ -202,6 +211,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
               || property == DatePicker.TitleTemplateProperty
               || property == DatePicker.HeadlineTemplateProperty
               || property == DatePicker.ShowModeToggleProperty
+              || property == DatePicker.ShowTitleProperty
               || property == DatePicker.ShowHeadlineProperty)
             UpdateHeader();
     }
@@ -275,15 +285,18 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         _headline.ContentTemplate = owner.GetValue(DatePicker.HeadlineTemplateProperty);
         _headline.IsVisible = owner.GetValue(DatePicker.ShowHeadlineProperty);
 
+        _title.IsVisible = owner.GetValue(DatePicker.ShowTitleProperty);
         _toggle.IsVisible = owner.GetValue(DatePicker.ShowModeToggleProperty);
-        _toggle.Content = new MaterialSymbol {
-            Symbol = Mode == DatePickerDisplayMode.Picker
-                ? MaterialSymbolCodepoint.Edit
-                : MaterialSymbolCodepoint.CalendarMonth
-        };
-
-        AutomationProperties.SetName(_toggle,
-            Text(Mode == DatePickerDisplayMode.Picker ? "DatePickerSwitchToInputMode" : "DatePickerSwitchToCalendarMode"));
+        var action = Text(Mode == DatePickerDisplayMode.Picker ? "DatePickerSwitchToInputMode" : "DatePickerSwitchToCalendarMode");
+        AutomationProperties.SetName(_toggle, action);
+        if (_modeTooltip is { } tooltip)
+        {
+            if (!_toggle.IsVisible && tooltip.State.IsVisible) tooltip.State.Dismiss();
+            tooltip.IsVisible = _toggle.IsVisible;
+            if (tooltip.Tooltip is PlainTooltip hint) hint.Content = action;
+        }
+        if (_toggle.Content is MaterialIcon icon) icon.Classes.Set("input", Mode == DatePickerDisplayMode.Input);
+        if (_headerDivider is { }) _headerDivider.IsVisible = _title.IsVisible || _headline.IsVisible || _toggle.IsVisible;
     }
 
     private void Build()

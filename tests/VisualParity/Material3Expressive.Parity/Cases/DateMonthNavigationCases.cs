@@ -57,7 +57,7 @@ public sealed class DateMonthNavigationCases
                 var menu = Menu();
                 var points = new[] { new ProbePoint("navigation", "month-menu", null, [
                     Measurement.Text("action", AutomationProperties.GetName(menu)!, definition: "date.month-menu.action"),
-                    Measurement.Numeric("arrows", picker.GetVisualDescendants().OfType<TooltipBox>().Count(), "count", definition: "date.month-menu.arrows")]) };
+                    Measurement.Numeric("arrows", picker.GetVisualDescendants().OfType<TooltipBox>().Where(box => box.Name != "PART_ModeTooltip").Count(), "count", definition: "date.month-menu.arrows")]) };
                 writer.Submit(host.Snapshot($"frame-{t}", $"frame-{t}", points));
             }
         }

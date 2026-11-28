@@ -123,6 +123,16 @@ Catalog 的 “Range: previous / next month” 演示这两个入口。
 `DateRangePicker` 放在 Content 里。
 Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消或关闭不改原值。
 
+## 紧凑表头与输入模式
+
+`ShowTitle`、`ShowHeadline` 和 `ShowModeToggle` 可以独立绑定。隐藏标题会释放标题所需的最小高度。三个槽都隐藏时，月历或输入框直接从顶部开始，分隔线也会消失。例如在已有外部标题的对话框内可使用紧凑布局：
+
+```xml
+<m3:DateRangePicker ShowTitle="False" ShowHeadline="False" ShowModeToggle="True" Height="480" />
+```
+
+保留模式按钮时，悬停、键盘聚焦和长按可读当前操作提示。进入输入模式后图标切换为日历。Catalog 的 “Cycle date headers” 依次演示完整、紧凑和无表头。自定义模板继续使用 `PART_ModeToggle`；默认模板现在用独立 TooltipBox 承载按钮。如依赖原模板的直接父级，应从按钮查找提示锚点。图标采用 24 DIP 的 Edit / DateRange 矢量资源。
+
 ## 月份导航
 
 点击月份文字或下拉箭头打开年份面板。再次点击可回到日期面板，辅助技术会读出当前可执行的操作。月份文字支持礼貌播报。左右翻月按钮在 RTL 下镜像；悬停、键盘聚焦或长按会显示本地化提示。年份展开时这两个操作及其提示退出。

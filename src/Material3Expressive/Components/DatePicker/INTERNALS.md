@@ -248,3 +248,9 @@ ViewConfiguration，其他属性继续委托默认配置；没有改变触点、
 MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
 
 `date-month-navigation` 在 LTR/RTL 的悬停、离开、打开和关闭阶段采集 12 次。动作说明与翻月按钮数的 24 项观测全部相同，12 张整图均有差异。两端悬停截图都显示 “Change to next month”；提示上下位置、标题和编辑图标仍有可见差别。
+
+## 可省略的标题槽和模式切换
+
+固定 DateEntryContainer 只在有标题时施加最小高度；范围标题从 RangeSelectionHeaderContainerHeight 减 60 DIP。主标题与模式按钮分别保有自己的 padding，只有一个时分别靠逻辑起始或末尾。三槽都缺席时，分隔线也退出布局。ShowTitle 使应用可区分使用默认本地化标题与实际不提供标题。两个控件继续在运行时更新同一日历与输入控件。默认模板使用 IconButton、TooltipBox 和固定 internal/Icons.kt 的 Edit / DateRange 填充图标。范围主标题使用自身 TitleLarge token。
+
+`date-header-variant-typography` 包含单日/范围各五种组合。12 个采样的表头高度与模式共 24 项观测相同，12 张整图不同，重复稳定。范围完整表头 81 DIP，只有标题时 68 DIP，全部隐藏时为零。更改前范围标题换行、全高 113 DIP；视觉复核确认现在与参考同为一行，月历月份标签的起始边距和字形仍可见差异。

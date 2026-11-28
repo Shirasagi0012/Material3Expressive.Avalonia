@@ -13,6 +13,9 @@ public static partial class MaterialTokens
     {
         public static class DatePickerModal
         {
+            public static readonly MaterialTokenKey<Thickness> ModeTogglePadding = new("md.comp.datepickermodal.mode-toggle-padding");
+            public static readonly MaterialTokenKey<Thickness> RangeTitlePadding = new("md.comp.datepickermodal.range-title-padding");
+            public static readonly MaterialTokenKey<Thickness> RangeHeadlinePadding = new("md.comp.datepickermodal.range-headline-padding");
             public static readonly MaterialTokenKey<Thickness> TitlePadding = new("md.comp.datepickermodal.title-padding");
             public static readonly MaterialTokenKey<Thickness> HeadlinePadding = new("md.comp.datepickermodal.headline-padding");
             public static readonly MaterialTokenKey<double> ModeToggleSize = new("md.comp.datepickermodal.mode-toggle-size");

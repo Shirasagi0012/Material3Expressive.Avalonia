@@ -2,6 +2,18 @@
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
     <Styles.Resources>
         <!-- Fixed Material3 internal Icons.kt paths in their 24 x 24 viewport. -->
+        <DrawingImage x:Key="MaterialDateEditIcon">
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0 0 H24 V24 H0 Z" />
+                <GeometryDrawing Brush="Black" Geometry="M3.0 17.25 V21.0 h3.75 L17.81 9.94 l-3.75 -3.75 L3.0 17.25 Z M20.71 7.04 c0.39 -0.39 0.39 -1.02 0.0 -1.41 l-2.34 -2.34 c-0.39 -0.39 -1.02 -0.39 -1.41 0.0 l-1.83 1.83 l3.75 3.75 l1.83 -1.83 Z" />
+            </DrawingGroup>
+        </DrawingImage>
+        <DrawingImage x:Key="MaterialDateDateRangeIcon">
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0 0 H24 V24 H0 Z" />
+                <GeometryDrawing Brush="Black" Geometry="M9.0 11.0 L7.0 11.0 v2.0 h2.0 v-2.0 Z M13.0 11.0 h-2.0 v2.0 h2.0 v-2.0 Z M17.0 11.0 h-2.0 v2.0 h2.0 v-2.0 Z M19.0 4.0 h-1.0 L18.0 2.0 h-2.0 v2.0 L8.0 4.0 L8.0 2.0 L6.0 2.0 v2.0 L5.0 4.0 c-1.11 0.0 -1.99 0.9 -1.99 2.0 L3.0 20.0 c0.0 1.1 0.89 2.0 2.0 2.0 h14.0 c1.1 0.0 2.0 -0.9 2.0 -2.0 L21.0 6.0 c0.0 -1.1 -0.9 -2.0 -2.0 -2.0 Z M19.0 20.0 L5.0 20.0 L5.0 9.0 h14.0 v11.0 Z" />
+            </DrawingGroup>
+        </DrawingImage>
         <DrawingImage x:Key="MaterialDatePreviousIcon">
             <DrawingGroup>
                 <GeometryDrawing Brush="Transparent" Geometry="M0 0 H24 V24 H0 Z" />
@@ -118,32 +130,43 @@
         </ControlTheme>
         <ControlTemplate x:Key="MaterialDateEntryTemplate" TargetType="TemplatedControl">
             <Border Background="{TemplateBinding Background}">
-                <Grid RowDefinitions="Auto,Auto,*">
-                    <Grid MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderContainerHeight}}" RowDefinitions="Auto,*">
-                        <ContentPresenter Name="PART_Title" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.TitlePadding}}"
+                <Grid RowDefinitions="Auto,*">
+                    <Grid Name="PART_Header" RowDefinitions="Auto,*,Auto">
+                        <Grid.MinHeight>
+                            <MultiBinding Converter="{x:Static m3:DateEntryController.HeaderHeightConverter}">
+                                <Binding ElementName="PART_Title" Path="IsVisible" />
+                                <Binding RelativeSource="{RelativeSource TemplatedParent}" />
+                                <m3:Token Key="{x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderContainerHeight}" />
+                                <m3:Token Key="{x:Static m3:MaterialTokens+Comp+DatePickerModal.RangeSelectionHeaderContainerHeight}" />
+                            </MultiBinding>
+                        </Grid.MinHeight>
+                        <ContentPresenter Name="PART_Title"
                                           Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderSupportingTextColor}}"
                                           m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderSupportingTextFont}}" />
-                        <Grid Grid.Row="1" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeadlinePadding}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition>
-                                    <ColumnDefinition.Width>
-                                        <MultiBinding Priority="Template" Converter="{x:Static m3:DateEntryController.GridLengthConverter}">
-                                            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}" />
-                                        </MultiBinding>
-                                    </ColumnDefinition.Width>
-                                </ColumnDefinition>
-                            </Grid.ColumnDefinitions>
-                            <ContentPresenter Name="PART_Headline" VerticalAlignment="Center"
-                                              Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}"
-                                              m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineFont}}" />
-                            <Button Name="PART_ModeToggle" Grid.Column="1"
-                                    Theme="{StaticResource MaterialTextButtonTheme}" MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}" Padding="0"
-                                    Height="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}" />
-                        </Grid>
+                        <StackPanel Grid.Row="2">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <ContentPresenter Name="PART_Headline" VerticalAlignment="Center"
+                                                  Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}" />
+                                <m3:TooltipBox Name="PART_ModeTooltip" Grid.Column="1" AnchorPosition="Above"
+                                               Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeTogglePadding}}"
+                                               Width="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}">
+                                    <m3:TooltipBox.Tooltip><m3:PlainTooltip /></m3:TooltipBox.Tooltip>
+                                    <m3:IconButton Name="PART_ModeToggle" Padding="0" Theme="{StaticResource MaterialStandardIconButtonTheme}"
+                                                   MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}"
+                                                   Height="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}">
+                                        <m3:MaterialIcon Width="24" Height="24" Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}">
+                                            <m3:MaterialIcon.Styles>
+                                                <Style Selector="m3|MaterialIcon"><Setter Property="Source" Value="{DynamicResource MaterialDateEditIcon}" /></Style>
+                                                <Style Selector="m3|MaterialIcon.input"><Setter Property="Source" Value="{DynamicResource MaterialDateDateRangeIcon}" /></Style>
+                                            </m3:MaterialIcon.Styles>
+                                        </m3:MaterialIcon>
+                                    </m3:IconButton>
+                                </m3:TooltipBox>
+                            </Grid>
+                            <Separator Name="PART_HeaderDivider" />
+                        </StackPanel>
                     </Grid>
-                    <Separator Grid.Row="1" />
-                    <m3:DateEntryContent Grid.Row="2" Name="PART_Body"
+                    <m3:DateEntryContent Grid.Row="1" Name="PART_Body"
                                          Spatial="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.SpatialDefault}}"
                                          Effects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}"
                                          FastEffects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsFast}}" />
@@ -159,6 +182,9 @@
             <Setter Property="Foreground"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateUnselectedLabelTextColor}}" />
             <Setter Property="Template" Value="{StaticResource MaterialDateEntryTemplate}" />
+            <Style Selector="^ /template/ ContentPresenter#PART_Headline">
+                <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineFont}}" />
+            </Style>
         </ControlTheme>
         <ControlTheme x:Key="{x:Type m3:DateRangePicker}" TargetType="m3:DateRangePicker">
             <Setter Property="MinWidth"

@@ -126,7 +126,7 @@ public class DateKeyboardTests
             var caret = month.GetVisualDescendants().OfType<MaterialIcon>().Single();
             var label = month.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Text == "February 2024");
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(label));
-            var boxes = picker.GetVisualDescendants().OfType<TooltipBox>().ToArray();
+            var boxes = picker.GetVisualDescendants().OfType<TooltipBox>().Where(box => box.Name != "PART_ModeTooltip").ToArray();
             Assert.Equal(2, boxes.Length);
             foreach (var box in boxes)
             {
@@ -136,13 +136,13 @@ public class DateKeyboardTests
                 Assert.Equal(TooltipAnchorPosition.Above, box.AnchorPosition);
             }
             Invoke(month); Frames();
-            Assert.Empty(picker.GetVisualDescendants().OfType<TooltipBox>());
+            Assert.Empty(picker.GetVisualDescendants().OfType<TooltipBox>().Where(box => box.Name != "PART_ModeTooltip"));
             Assert.Equal(180, Assert.IsType<RotateTransform>(caret.RenderTransform).Angle);
             Assert.Equal(AutomationProperties.GetName(month), caret.ContentDescription);
             Assert.NotEqual("Switch to selecting a year", caret.ContentDescription);
             Invoke(month); Frames();
             Assert.Null(caret.RenderTransform);
-            Assert.Equal(2, picker.GetVisualDescendants().OfType<TooltipBox>().Count());
+            Assert.Equal(2, picker.GetVisualDescendants().OfType<TooltipBox>().Where(box => box.Name != "PART_ModeTooltip").Count());
         }
         finally { window.Close(); }
         void Frames() { for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); } }

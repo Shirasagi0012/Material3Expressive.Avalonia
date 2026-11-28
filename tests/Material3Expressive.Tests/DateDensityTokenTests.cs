@@ -30,23 +30,23 @@ public class DateDensityTokenTests
         try
         {
             var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ModeToggle");
-            var column = Assert.IsType<Grid>(toggle.Parent).ColumnDefinitions[1];
-            var style = new Style(selector => selector.OfType<Button>().Class("custom-mode")) {
+            var modeAnchor = Assert.IsType<TooltipBox>(toggle.Parent);
+            var style = new Style(selector => selector.OfType<IconButton>().Class("custom-mode")) {
                 Setters = { new Setter(Layoutable.MinWidthProperty, 90d) }
             };
             toggle.Styles.Add(style);
             toggle.Classes.Add("custom-mode");
             Flush(window);
             Assert.Equal(90, toggle.MinWidth);
-            Assert.Equal(48, column.Width.Value);
+            Assert.Equal(48, modeAnchor.Width);
             toggle.MinWidth = 100;
             picker.Resources[size] = 60d;
             Flush(window);
             Assert.Equal(100, toggle.MinWidth);
-            Assert.Equal(60, column.Width.Value);
+            Assert.Equal(60, modeAnchor.Width);
             Assert.Equal(60, toggle.Height);
 
-            var arrow = picker.GetVisualDescendants().OfType<IconButton>().First();
+            var arrow = picker.GetVisualDescendants().OfType<IconButton>().First(b => b.Name != "PART_ModeToggle");
             var anchor = Assert.IsType<TooltipBox>(arrow.Parent);
             var arrowColumn = Assert.IsType<Grid>(anchor.Parent).ColumnDefinitions[Grid.GetColumn(anchor)];
             arrow.Width = 80;
@@ -147,14 +147,14 @@ public class DateDensityTokenTests
                 Assert.Equal(54d, day.Bounds.Height);
             });
             Assert.Equal(42d, picker.GetVisualDescendants().OfType<UniformGrid>().Single(g => g.Columns == 7).Height);
-            Assert.All(picker.GetVisualDescendants().OfType<IconButton>(), arrow => {
+            Assert.All(picker.GetVisualDescendants().OfType<IconButton>().Where(b => b.Name != "PART_ModeToggle"), arrow => {
                 Assert.Equal(44d, arrow.Width);
                 var anchor = Assert.IsType<TooltipBox>(arrow.Parent);
                 Assert.Equal(44d, Assert.IsType<Grid>(anchor.Parent).ColumnDefinitions[Grid.GetColumn(anchor)].Width.Value);
             });
             Button toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ModeToggle");
             Assert.Equal(46d, toggle.Height);
-            Assert.Equal(46d, Assert.IsType<Grid>(toggle.Parent).ColumnDefinitions[1].Width.Value);
+            Assert.Equal(46d, Assert.IsType<TooltipBox>(toggle.Parent).Width);
         }
         finally { window.Close(); }
     }
