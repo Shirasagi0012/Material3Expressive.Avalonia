@@ -119,3 +119,14 @@ MaterialTextBaseline.SetLast(customContent, 34); // 单行内容只需 First
 文字像素一致性、实体桌面与其他操作系统验收也未完成。
 [SnackbarDemo](../../../Material3Expressive.Catalog/SnackbarDemo.axaml) 与其
 [code-behind](../../../Material3Expressive.Catalog/SnackbarDemo.axaml.cs) 展示时长、排队、取消及自定义动作。
+
+## 无障碍显示时长
+
+应用可将自己的阅读时长偏好接到 SnackbarHost.RecommendedTimeout。回调以毫秒接收上游原始时长、是否含图标、文字和操作。短消息和长消息默认分别是 4000、10000，long.MaxValue 表示持续显示。
+
+~~~csharp
+host.RecommendedTimeout = (original, icons, text, controls) =>
+    controls ? long.MaxValue : Math.Max(original, 15000);
+~~~
+
+消息成为当前项时计算一次。更改策略后，新出现的消息和重新挂载的当前项读取新策略。关闭按钮本身不会使 containsControls 为 true；空字符串操作标签也属于操作。Catalog 的“延长阅读时间”可试用 15 秒下限。

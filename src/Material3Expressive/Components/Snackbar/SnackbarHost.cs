@@ -16,6 +16,9 @@ using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
 
+/// <summary>Returns a recommended duration in milliseconds. Long.MaxValue represents indefinite display.</summary>
+public delegate long SnackbarTimeoutPolicy(long originalTimeoutMillis, bool containsIcons, bool containsText, bool containsControls);
+
 /// <summary>Displays the current data, retains exiting items, and applies the Core desktop timeout.</summary>
 public class SnackbarHost : TemplatedControl
 {
@@ -26,6 +29,10 @@ public class SnackbarHost : TemplatedControl
         AvaloniaProperty.Register<SnackbarHost, Foundation.Motion.SpringSpec?>(nameof(OpacityAnimation));
     internal Foundation.Motion.SpringSpec? OpacityAnimation { get => GetValue(OpacityAnimationProperty); set => SetValue(OpacityAnimationProperty, value); }
 
+
+    public static readonly StyledProperty<SnackbarTimeoutPolicy?> RecommendedTimeoutProperty =
+        AvaloniaProperty.Register<SnackbarHost, SnackbarTimeoutPolicy?>(nameof(RecommendedTimeout));
+    public SnackbarTimeoutPolicy? RecommendedTimeout { get => GetValue(RecommendedTimeoutProperty); set => SetValue(RecommendedTimeoutProperty, value); }
 
     public static readonly StyledProperty<SnackbarHostState> StateProperty = AvaloniaProperty.Register<SnackbarHost, SnackbarHostState>(nameof(State));
     public static readonly StyledProperty<IDataTemplate?> SnackbarTemplateProperty = AvaloniaProperty.Register<SnackbarHost, IDataTemplate?>(nameof(SnackbarTemplate));
@@ -116,13 +123,25 @@ public class SnackbarHost : TemplatedControl
         {
             var duration = current.Visuals.Duration switch
             {
-                SnackbarDuration.Short => TimeSpan.FromSeconds(4),
-                SnackbarDuration.Long => TimeSpan.FromSeconds(10),
-                SnackbarDuration.Indefinite => Timeout.InfiniteTimeSpan,
+                SnackbarDuration.Short => 4000L,
+                SnackbarDuration.Long => 10000L,
+                SnackbarDuration.Indefinite => long.MaxValue,
                 _ => throw new ArgumentOutOfRangeException(nameof(current.Visuals.Duration))
             };
             var timeout = _timeout = scope.CreateChild("Snackbar timeout");
-            _ = timeout.Launch(async ct => { if (!await timeout.DelayAsync(duration, ct)) return; current.Dismiss(); }, "Display duration");
+            var recommended = RecommendedTimeout?.Invoke(duration, true, true, current.Visuals.ActionLabel is not null) ?? duration;
+            _ = timeout.Launch(async ct =>
+            {
+                if (recommended == long.MaxValue) return;
+                // System.Threading.Timer supports at most UInt32.MaxValue - 1 milliseconds per wait.
+                while (recommended > 0)
+                {
+                    var interval = Math.Min(recommended, uint.MaxValue - 1L);
+                    if (!await timeout.DelayAsync(TimeSpan.FromMilliseconds(interval), ct)) return;
+                    recommended -= interval;
+                }
+                current.Dismiss();
+            }, "Display duration");
             if (!_items.Any(item => ReferenceEquals(item.Data, current)))
             {
                 var itemScope = scope.CreateChild("Snackbar item");

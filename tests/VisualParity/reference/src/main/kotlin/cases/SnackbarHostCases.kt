@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package parity
 
+import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -37,6 +40,8 @@ import kotlinx.serialization.Serializable
                     if(config.action=="timeout-queue") change(2000,"queue-second") {scene.show("second")}
                     times(16000,32000,64000,400000)
                     var deadline=if(config.action=="timeout-long") 10016000L else 4016000L
+                    if(config.action=="timeout-policy-text")deadline=666000
+                    if(config.action=="timeout-policy-action")deadline=1366000
                     if(config.action=="timeout-detach") {
                         change(401000,"detach") {host.mount {scene.Content(showHost=false)}}
                         wait(5000000,"detached-past-deadline")
@@ -98,10 +103,14 @@ import kotlinx.serialization.Serializable
         val jobs=mutableListOf<Job>()
         val layers=linkedMapOf<SnackbarData,Probe>()
         var completed=0
-        fun show(message:String) {jobs+=scope.launch {state.showSnackbar(message,"action",duration=if(config.action.startsWith("timeout")) {if(config.action=="timeout-long") SnackbarDuration.Long else SnackbarDuration.Short} else SnackbarDuration.Indefinite);completed++}}
+        fun show(message:String) {jobs+=scope.launch {state.showSnackbar(message,if(config.action=="timeout-policy-text")null else "action",duration=if(config.action.startsWith("timeout")) {if(config.action=="timeout-long") SnackbarDuration.Long else SnackbarDuration.Short} else SnackbarDuration.Indefinite);completed++}}
         @Composable fun Content(showHost:Boolean=true) {
             MaterialTheme(motionScheme=MotionScheme.expressive()) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                val policy=if(config.action.startsWith("timeout-policy")) remember { object:AccessibilityManager {
+                    override fun calculateRecommendedTimeoutMillis(originalTimeoutMillis:Long,containsIcons:Boolean,containsText:Boolean,containsControls:Boolean):Long =
+                        if(originalTimeoutMillis==4000L && containsIcons && containsText) (if(containsControls)1350L else 650L) else originalTimeoutMillis
+                } } else LocalAccessibilityManager.current
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr,LocalAccessibilityManager provides policy) {
                     Box(Modifier.fillMaxSize().background(Color.White)) {
                       CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         if(showHost) SnackbarHost(state,Modifier.absoluteOffset(16.dp,16.dp)) {data ->
@@ -135,4 +144,9 @@ import kotlinx.serialization.Serializable
                     number("scale",(field(checkNotNull(field(coordinator,"layerPositionalProperties")),"scaleX") as Float).toDouble(),"ratio",category="motion")))
             }
     }
+}
+
+@ParitySuite("snackbar-timeout-policy")
+class SnackbarTimeoutPolicyCases {
+    @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter) = SnackbarHostCases().dynamic(writer)
 }

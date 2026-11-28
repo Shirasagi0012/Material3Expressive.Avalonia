@@ -173,3 +173,9 @@ SnackbarLayout 已物理放置槽，内部 ContentPresenter 仍使用 Avalonia R
 全部重复稳定、零执行错误；新增 14 个形状用例全部相等或容差内。Snackbar 相关行为测试 52 项通过。
 最终整仓构建成功（5 个既有警告），控件库全量测试 2559 项全部通过，结果保留在
 `artifacts/test-results/full-complete.trx`；未将之前 Headless 隔离清理的线程错误当作已通过结果。
+
+## 无障碍推荐时长
+
+固定 AndroidX 与 Core 的 SnackbarHost.kt 调用 AccessibilityManager.calculateRecommendedTimeoutMillis，传入 containsIcons=true、containsText=true 和 actionLabel != null。Core 的 DefaultAccessibilityManager.skiko.kt 返回原始时长。Avalonia 将可选推荐策略暴露在 SnackbarHost，缺省采用同一桌面规则。返回 long.MaxValue 时等待业务操作，非正值在提交时结束请求。普通时长独立于动画帧计时；超过系统计时器单次上限的有限期限分段等待。
+
+snackbar-timeout-policy（20261128-211219-6ec90984）给两个真实宿主配置等价策略，在推荐的 650/1350ms 前一毫秒、到期无帧和退出动画各时刻采样。文本与带操作两例共 24 个采样，原始状态、动画及图像全部严格相等，重复稳定。

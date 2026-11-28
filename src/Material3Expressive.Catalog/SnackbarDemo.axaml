@@ -7,6 +7,7 @@
         <TextBlock Text="SnackbarHost" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
         <TextBlock Text="Display duration is independent of animation speed. Cancelling a request also cancels its display timer." TextWrapping="Wrap" />
         <WrapPanel>
+          <CheckBox Content="延长阅读时间（至少 15 秒）" IsCheckedChanged="OnReadingTime" Margin="0,0,12,12" />
           <Button Content="Short · 4 s" Click="OnShort" Margin="0,0,12,12" />
           <Button Content="Long · 10 s" Click="OnLong" Margin="0,0,12,12" />
           <Button Content="Undo / Dismiss" Click="OnUndo" Margin="0,0,12,12" />

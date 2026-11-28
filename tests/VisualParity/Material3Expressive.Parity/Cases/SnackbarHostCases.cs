@@ -38,6 +38,9 @@ public sealed class SnackbarHostCases
         using var secondCancellation = new CancellationTokenSource();
         var tasks = new List<Task<SnackbarResult>>();
         var snackbarHost = new SnackbarHost { FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        if (config.Action.StartsWith("timeout-policy"))
+            snackbarHost.RecommendedTimeout = (original, icons, text, controls) =>
+                original == 4000 && icons && text ? (controls ? 1350 : 650) : original;
         snackbarHost.SnackbarTemplate = Template(120);
         var root = new Canvas { Background = Brushes.White, FlowDirection = FlowDirection.LeftToRight, Children = { snackbarHost } };
         Canvas.SetLeft(snackbarHost, 16); Canvas.SetTop(snackbarHost, 16);
@@ -75,7 +78,7 @@ public sealed class SnackbarHostCases
             nextFrame = (time / 16000 + 1) * 16000;
         }
         void Show(string message, CancellationToken token) => tasks.Add(snackbarHost.State.ShowSnackbarAsync(message,
-            "action", duration: config.Action.StartsWith("timeout")
+            config.Action == "timeout-policy-text" ? null : "action", duration: config.Action.StartsWith("timeout")
                 ? config.Action == "timeout-long" ? SnackbarDuration.Long : SnackbarDuration.Short
                 : SnackbarDuration.Indefinite, cancellationToken: token));
         Sample("initial");
@@ -87,6 +90,8 @@ public sealed class SnackbarHostCases
                 if (config.Action == "timeout-queue") Change(2000, "queue-second", () => Show("second", secondCancellation.Token));
                 Times(16000, 32000, 64000, 400000);
                 var deadline = config.Action == "timeout-long" ? 10016000L : 4016000L;
+                if (config.Action == "timeout-policy-text") deadline = 666000;
+                if (config.Action == "timeout-policy-action") deadline = 1366000;
                 if (config.Action == "timeout-detach")
                 {
                     Change(401000, "detach", () => root.Children.Remove(snackbarHost));

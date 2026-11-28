@@ -100,6 +100,69 @@ public sealed class SnackbarTimeoutTests
         Assert.Equal(0, fixture.Time.ActiveTimerCount);
     }
 
+    [AvaloniaFact]
+    public async Task RecommendationReadsEachNewMessageOnceAndDistinguishesAnEmptyActionFromDismissOnly()
+    {
+        using var fixture = new Host();
+        var calls = new List<(long, bool, bool, bool)>();
+        fixture.Snackbar.RecommendedTimeout = (original, icons, text, controls) =>
+        {
+            calls.Add((original, icons, text, controls));
+            return 110;
+        };
+        var first = fixture.Snackbar.State.ShowSnackbarAsync("first", withDismissAction: true);
+        var second = fixture.Snackbar.State.ShowSnackbarAsync("second", "");
+        fixture.Frame(); fixture.Advance(109);
+        Assert.False(first.IsCompleted);
+        fixture.Snackbar.RecommendedTimeout = (original, icons, text, controls) =>
+        {
+            calls.Add((original, icons, text, controls));
+            return 50;
+        };
+        fixture.Advance(1);
+        Assert.Equal(SnackbarResult.Dismissed, await first);
+        fixture.Frame(); fixture.Advance(49);
+        Assert.False(second.IsCompleted);
+        fixture.Advance(1);
+        Assert.Equal(SnackbarResult.Dismissed, await second);
+        Assert.Equal([(4000L, true, true, false), (long.MaxValue, true, true, true)], calls);
+    }
+
+    [AvaloniaFact]
+    public async Task LongFiniteRecommendationSpansSystemTimerIntervalsAndIndefiniteCanBeDismissed()
+    {
+        using var fixture = new Host();
+        const long interval = uint.MaxValue - 1L;
+        fixture.Snackbar.RecommendedTimeout = (_, _, _, _) => interval + 100;
+        var first = fixture.Snackbar.State.ShowSnackbarAsync("long");
+        fixture.Frame();
+        fixture.Time.AdvanceBy(TimeSpan.FromMilliseconds(interval));
+        fixture.Draw();
+        fixture.Advance(99);
+        Assert.False(first.IsCompleted);
+        fixture.Advance(1);
+        Assert.Equal(SnackbarResult.Dismissed, await first);
+
+        fixture.Snackbar.RecommendedTimeout = (_, _, _, _) => long.MaxValue;
+        var second = fixture.Snackbar.State.ShowSnackbarAsync("indefinite");
+        fixture.Frame(); fixture.Advance(100000);
+        Assert.False(second.IsCompleted);
+        fixture.Snackbar.State.CurrentSnackbarData!.Dismiss();
+        Assert.Equal(SnackbarResult.Dismissed, await second);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(-1L)]
+    [InlineData(0L)]
+    public async Task NonpositiveRecommendationDismissesAtCommit(long duration)
+    {
+        using var fixture = new Host();
+        fixture.Snackbar.RecommendedTimeout = (_, _, _, _) => duration;
+        var request = fixture.Snackbar.State.ShowSnackbarAsync("dismiss");
+        fixture.Frame();
+        Assert.Equal(SnackbarResult.Dismissed, await request);
+    }
+
     private static IDataTemplate Template(double width) => new FuncDataTemplate<ISnackbarData>((_, _) =>
         new Border { Width = width, Height = 24, Background = Brushes.Red });
 

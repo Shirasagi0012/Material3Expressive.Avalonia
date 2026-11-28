@@ -30,6 +30,12 @@ public partial class SnackbarDemo : Window
         Closed += (_, _) => { _requests.Cancel(); _requests.Dispose(); };
     }
 
+    private void OnReadingTime(object? sender, RoutedEventArgs e)
+    {
+        if (Messages is not null)
+            Messages.RecommendedTimeout = ((CheckBox)sender!).IsChecked == true
+                ? (original, _, _, _) => Math.Max(15000, original) : null;
+    }
     private async void OnShort(object? sender, RoutedEventArgs e) => await Show("Saved successfully");
     private async void OnLong(object? sender, RoutedEventArgs e) => await Show("Syncing in the background", duration: SnackbarDuration.Long);
     private async void OnUndo(object? sender, RoutedEventArgs e) => await Show("File deleted", "Undo", true);
