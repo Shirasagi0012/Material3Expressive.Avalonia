@@ -37,6 +37,16 @@ Avalonia 原生时间滚轮，包括秒和步长，使用 [原生日期与时间
 - `Variant`：`Standard` 或 `Vibrant`。`TimeScroll` 默认是 `Vibrant`。
 - `Toggle` / `ToggleTemplate`：放在时间数字旁边的应用内容，例如切换钟面和输入的按钮。库不替应用切换控件。
 
+设置 `TimeFieldShape` 可定制钟面和文本输入的两个数字字段。编辑、选中和错误状态共用轮廓，清除属性恢复当前变体的圆角。Catalog 的 Vibrant 钟面与输入页分别演示切角和百分比圆角。
+
+```xml
+<m3:TimeInput Variant="Vibrant">
+  <m3:TimeInput.TimeFieldShape>
+    <m3:CutCornerShape TopStart="24" BottomEnd="24" />
+  </m3:TimeInput.TimeFieldShape>
+</m3:TimeInput>
+```
+
 12 小时模式的 AM/PM 是互斥选择：重复激活当前时段不会取消；切换时只改变小时的半天部分，保留分钟。选中时段加粗，按钮在按压和选中状态使用 12dp 圆角。
 
 `TimeInput` 只有当前 `Selection` 对应的字段是编辑器；点击另一字段的数字会切换选择并聚焦编辑器，保留已有草稿与选区。

@@ -199,6 +199,35 @@ public sealed class TimeInputPresentationTests
     }
 
     [AvaloniaFact]
+    public void ChangingTimeFieldShapeKeepsTheFocusedDraftAndUpdatesBothSelectors()
+    {
+        var picker = new TimeInput { Variant = TimePickerVariant.Vibrant, SelectedTime = new(2, 30) };
+        var window = Show(picker);
+        try
+        {
+            var editor = Part<TextBox>(picker, "HourInput");
+            editor.Text = "99";
+            Flush(window);
+            var selector = Part<Button>(picker, "MinuteInputSelector");
+            var surface = selector.GetVisualDescendants().OfType<MaterialSurface>().First();
+            var cut = new Material3Expressive.Foundation.Rendering.CutCornerShape(18);
+            picker.TimeFieldShape = cut;
+            Flush(window);
+            Assert.Same(cut, MaterialTextField.GetShape(editor));
+            Assert.Same(cut, surface.Shape);
+            Assert.True(editor.IsFocused);
+            Assert.Equal("99", editor.Text);
+            Assert.False(picker.IsInputValid);
+            picker.TimeFieldShape = null;
+            Flush(window);
+            Assert.Null(MaterialTextField.GetShape(editor));
+            Assert.Null(surface.Shape);
+            Assert.Equal(new TimeOnly(2, 30), picker.SelectedTime);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void SupportingTextReservesTwoLinesWithAutomaticLineHeight()
     {
         var picker = new TimeInput();

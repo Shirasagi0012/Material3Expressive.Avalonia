@@ -1,3 +1,4 @@
+using Material3Expressive.Foundation.Rendering;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -11,6 +12,11 @@ public class TimeInput : TemplatedControl
     /// <summary>Host-provided touch exploration state; prevents automatic advancement after hour digits.</summary>
     public static readonly StyledProperty<bool> TouchExplorationEnabledProperty = TimePicker.TouchExplorationEnabledProperty.AddOwner<TimeInput>();
     public bool TouchExplorationEnabled { get => GetValue(TouchExplorationEnabledProperty); set => SetValue(TouchExplorationEnabledProperty, value); }
+    /// <summary>Outline for the hour and minute fields. Null uses the variant's themed corners.</summary>
+    public static readonly StyledProperty<MaterialShape?> TimeFieldShapeProperty =
+        TimePicker.TimeFieldShapeProperty.AddOwner<TimeInput>();
+    public MaterialShape? TimeFieldShape { get => GetValue(TimeFieldShapeProperty); set => SetValue(TimeFieldShapeProperty, value); }
+
     public static readonly StyledProperty<TimeOnly> SelectedTimeProperty = TimePicker.SelectedTimeProperty.AddOwner<TimeInput>();
     public static readonly StyledProperty<bool> Is24HourProperty = TimePicker.Is24HourProperty.AddOwner<TimeInput>();
     public static readonly StyledProperty<TimePickerLayout> LayoutProperty = TimePicker.LayoutProperty.AddOwner<TimeInput>();

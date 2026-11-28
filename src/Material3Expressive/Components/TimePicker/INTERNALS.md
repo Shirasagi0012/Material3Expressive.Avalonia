@@ -60,6 +60,12 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 固定 Core 的 `AccessibilityServiceStateProvider.skiko.kt` 始终返回 false，因此真实桌面辅助技术状态未能由参考端验证；
 本地禁用自动切换路径有行为测试，不宣称已经完成系统服务探测。
 
+固定两端 `TimePicker.kt` 的 `TimeSelector` 与 `TimePickerTextField` 均读取 `TimePickerShapes.timeFieldShape`。
+本轮依维护者授权，将该参数映射为 TimePicker / TimeInput 的 TimeFieldShape 样式属性。编辑器直接绑定 MaterialTextField.Shape；
+显示字段的原生按钮模板把 MaterialButton.Shape 传给同一 MaterialSurface 的背景、描边与裁剪。替换形状保留草稿、焦点和选择。
+本地也允许在 Standard 变体单独覆盖形状。固定源码的新版 AM/PM 按钮使用自身三态形状，TimeScroll 的 ScrollField 使用自身背景形状。
+双端套件 `time-field-shape` 使用实际 Vibrant 钟面和输入控件，比较逻辑切角、百分比圆角及恢复默认前后的画面。8 例共 24 个采样的外框与时间一致，截图均 different；对比底色下可辨识两端的字段轮廓，数字位置、AM/PM 颜色和输入光标仍有差异。3 个输入用例的 Avalonia 重复或额外截图也有变化。
+
 Standard 字段使用 `TimeSelectorContainerWidth`（96dp），不消费虽然存在于 Token 表中的 114dp 24h Token。
 Vibrant 使用宿主竖向且 24 小时的 132dp 分支，否则 100dp；这是 `defaultTimePickerLayoutType()` 的窗口方向，
 与用户显式选择的钟面 Layout 分开。宿主方向改变时重建相关布局；其他尺寸 Token 变化仍原位更新。

@@ -56,9 +56,12 @@
           </StackPanel>
         </WrapPanel>
         <TextBlock Text="Vibrant / horizontal / uncontained" FontSize="20" />
-        <m3:TimePicker TouchExplorationEnabled="{Binding #TouchExploration.IsChecked}" Name="Vibrant" Variant="Vibrant" Layout="Horizontal" SelectedTime="{Binding #Dial.SelectedTime, Mode=TwoWay}" Is24Hour="{Binding #Dial.Is24Hour}" />
+        <m3:TimePicker TouchExplorationEnabled="{Binding #TouchExploration.IsChecked}" Name="Vibrant" Variant="Vibrant" Layout="Horizontal" SelectedTime="{Binding #Dial.SelectedTime, Mode=TwoWay}" Is24Hour="{Binding #Dial.Is24Hour}">
+          <m3:TimePicker.TimeFieldShape><m3:CutCornerShape TopStart="24" BottomEnd="24" /></m3:TimePicker.TimeFieldShape>
+        </m3:TimePicker>
         <TextBlock Text="Use the side button to switch text / scroll entry. Only the selected text field is editable. Try an invalid value (99), then select the other field to inspect the retained draft." TextWrapping="Wrap" />
         <m3:TimeInput Name="Uncontained" Variant="Vibrant" TouchExplorationEnabled="{Binding #TouchExploration.IsChecked}" SelectedTime="{Binding #Dial.SelectedTime, Mode=TwoWay}" Is24Hour="{Binding #Dial.Is24Hour}">
+          <m3:TimeInput.TimeFieldShape><m3:RoundedCornerShape TopStart="40%" BottomEnd="40%" /></m3:TimeInput.TimeFieldShape>
           <m3:TimeInput.ToggleTemplate><DataTemplate>
             <m3:TimeScrollDisplayModeToggle DisplayMode="Input" Click="ToggleEntryMode" />
           </DataTemplate></m3:TimeInput.ToggleTemplate>

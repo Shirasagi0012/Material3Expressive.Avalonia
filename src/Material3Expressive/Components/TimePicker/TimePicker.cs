@@ -1,3 +1,4 @@
+using Material3Expressive.Foundation.Rendering;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -8,6 +9,11 @@ namespace Material3Expressive.Components;
 /// <summary>Material time entry content with application-bound minute-precision values.</summary>
 public class TimePicker : TemplatedControl
 {
+    /// <summary>Outline for the hour and minute fields. Null uses the variant's themed corners.</summary>
+    public static readonly StyledProperty<MaterialShape?> TimeFieldShapeProperty =
+        AvaloniaProperty.Register<TimePicker, MaterialShape?>(nameof(TimeFieldShape));
+    public MaterialShape? TimeFieldShape { get => GetValue(TimeFieldShapeProperty); set => SetValue(TimeFieldShapeProperty, value); }
+
     public static readonly StyledProperty<TimeOnly> SelectedTimeProperty = AvaloniaProperty.Register<TimePicker, TimeOnly>(nameof(SelectedTime), default, defaultBindingMode: BindingMode.TwoWay,
         coerce: (_, value) => new TimeOnly(value.Hour, value.Minute));
     public static readonly StyledProperty<bool> Is24HourProperty = AvaloniaProperty.Register<TimePicker, bool>(nameof(Is24Hour), false, defaultBindingMode: BindingMode.TwoWay);

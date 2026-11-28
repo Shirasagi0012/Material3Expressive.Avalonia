@@ -220,6 +220,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         };
                         BindDimension(field, Control.WidthProperty, width);
                         BindDimension(field, Control.HeightProperty, fieldHeight);
+                        field[!MaterialTextField.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
                         field.Classes.Add("time-field");
                         field.Classes.Set("vibrant", Vibrant);
                         field.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimeInputFieldTheme"));
@@ -268,6 +269,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         var selector = new TimeSelectorButton { Name = i == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector" };
                         BindDimension(selector, Control.WidthProperty, width);
                         BindDimension(selector, Control.HeightProperty, fieldHeight);
+                        selector[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
                         selector.Classes.Set("vibrant", Vibrant);
                         selector.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimeInputSelectorTheme"));
                         AutomationProperties.SetName(selector, DateTimeStrings.Get(i == 0 ? "TimePickerHourSelection" : "TimePickerMinuteSelection"));
@@ -333,6 +335,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         };
                         BindDimension(button, Control.WidthProperty, width);
                         BindDimension(button, Control.HeightProperty, fieldHeight);
+                        button[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
                         button.Classes.Set("vibrant", Vibrant);
                         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimeSelectorTheme"));
                         var touchActivation = false;

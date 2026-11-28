@@ -17,6 +17,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <m3:MaterialSurface Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                              Shape="{TemplateBinding m3:MaterialButton.Shape}"
                               BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
             <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
