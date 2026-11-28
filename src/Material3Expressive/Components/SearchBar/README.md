@@ -257,3 +257,17 @@ interactions.Interaction += interaction => Debug.WriteLine(interaction.GetType()
 内部移植差异和验证范围见 [INTERNALS.md](INTERNALS.md)。
 
 状态式输入合并同一次 UI 调用中的文字修改：先输入再撤销不会触发展开。更换 `State` 后，帧提交前的文字是新观察器的初始值；其后的长度增长才触发展开。
+
+## 保存和恢复搜索状态
+
+页面离开时调用 `state.Save()`，在重建的页面把同一个新状态交给收起表面、输入和展开弹层。例如：
+
+```csharp
+var saved = state.Save();
+var restored = new SearchBarState(saved);
+bar.State = input.State = popup.State = restored;
+```
+
+快照分别保存展开比例和结果内容淡入比例。恢复时停在保存的画面，下一次展开或收起从这里开始。带间隙及 contained 的默认动效分别用 `SearchBarState.CreateWithGap(saved)` 和 `SearchBarState.CreateContained(saved)` 恢复。使用自定义动效的页面可在构造时重新传入四个规格。查询字符串仍由应用保存。
+
+顶栏滚动可用 `new SearchBarScrollState(behavior.State.Save())` 重建，再交给新滚动策略。快照中的滚动限位、顶栏偏移、正文偏移均沿用控件的 DIP 单位。

@@ -9,6 +9,9 @@ namespace Material3Expressive.Components;
 
 public enum SearchBarValue { Collapsed, Expanded }
 
+/// <summary>The two clamped progress values persisted by Compose SearchBarState.Saver.</summary>
+public readonly record struct SearchBarSavedState(float Progress, float ContentProgress);
+
 /// <summary>Application-owned progress for a collapsed search bar and its expanded presentation.</summary>
 public sealed class SearchBarState : AvaloniaObject
 {
@@ -39,20 +42,32 @@ public sealed class SearchBarState : AvaloniaObject
 
     public SearchBarState() : this(SearchBarValue.Collapsed) { }
     /// <summary>Creates the contained variant's FastSpatial motion and 50/100ms content fade defaults.</summary>
-    public static SearchBarState CreateContained(SearchBarValue initialValue = SearchBarValue.Collapsed) => CreateWithContentFade(initialValue, DefaultMotion.Contained);
+    public static SearchBarState CreateContained(SearchBarValue initialValue = SearchBarValue.Collapsed) => CreateContained(InitialState(initialValue));
+    public static SearchBarState CreateContained(SearchBarSavedState savedState) => CreateWithContentFade(savedState, DefaultMotion.Contained);
     /// <summary>Creates the gap variant's DefaultSpatial expansion, FastSpatial collapse and delayed content fade.</summary>
-    public static SearchBarState CreateWithGap(SearchBarValue initialValue = SearchBarValue.Collapsed) => CreateWithContentFade(initialValue, DefaultMotion.WithGap);
-    private static SearchBarState CreateWithContentFade(SearchBarValue initialValue, DefaultMotion motion) => new(initialValue,
+    public static SearchBarState CreateWithGap(SearchBarValue initialValue = SearchBarValue.Collapsed) => CreateWithGap(InitialState(initialValue));
+    public static SearchBarState CreateWithGap(SearchBarSavedState savedState) => CreateWithContentFade(savedState, DefaultMotion.WithGap);
+    private static SearchBarState CreateWithContentFade(SearchBarSavedState savedState, DefaultMotion motion) => new(savedState,
         animationSpecForContentFadeIn: new TweenSpec<float>(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(50), new CubicBezierEasing(.3, 0, 1, 1)),
         animationSpecForContentFadeOut: new TweenSpec<float>(TimeSpan.FromMilliseconds(100), easing: new CubicBezierEasing(0, 0, 0, 1))) { _defaultMotion = motion };
     public SearchBarState(SearchBarValue initialValue, IAnimationSpec<float>? animationSpecForExpand = null,
         IAnimationSpec<float>? animationSpecForCollapse = null, IAnimationSpec<float>? animationSpecForContentFadeIn = null,
         IAnimationSpec<float>? animationSpecForContentFadeOut = null)
+        : this(InitialState(initialValue), animationSpecForExpand, animationSpecForCollapse, animationSpecForContentFadeIn, animationSpecForContentFadeOut) { }
+
+    private static SearchBarSavedState InitialState(SearchBarValue value) =>
+        value == SearchBarValue.Expanded ? new(1, 1) : new(0, 0);
+
+    /// <summary>Restores both tracks at rest. Future animations use the supplied specifications.</summary>
+    public SearchBarState(SearchBarSavedState savedState, IAnimationSpec<float>? animationSpecForExpand = null,
+        IAnimationSpec<float>? animationSpecForCollapse = null, IAnimationSpec<float>? animationSpecForContentFadeIn = null,
+        IAnimationSpec<float>? animationSpecForContentFadeOut = null)
     {
-        _progress = initialValue == SearchBarValue.Expanded ? 1 : 0;
-        _current = _target = initialValue;
-        _animation = new(new FloatConverter(), _progress, .01f, "Search bar progress");
-        _content = new(new FloatConverter(), _progress, .01f, "Search bar content");
+        _progress = Math.Clamp(savedState.Progress, 0, 1);
+        _current = savedState.Progress <= .02f ? SearchBarValue.Collapsed : SearchBarValue.Expanded;
+        _target = savedState.Progress == 1 ? SearchBarValue.Expanded : SearchBarValue.Collapsed;
+        _animation = new(new FloatConverter(), savedState.Progress, .01f, "Search bar progress");
+        _content = new(new FloatConverter(), savedState.ContentProgress, .01f, "Search bar content");
         _expandSpec = animationSpecForExpand; _collapseSpec = animationSpecForCollapse;
         _contentInSpec = animationSpecForContentFadeIn ?? new SnapSpec<float>();
         _contentOutSpec = animationSpecForContentFadeOut ?? new SnapSpec<float>();
@@ -62,6 +77,8 @@ public sealed class SearchBarState : AvaloniaObject
             if (e.PropertyName == nameof(Animatable<float>.Value)) ContentProgressChanged?.Invoke(this, EventArgs.Empty);
         };
     }
+
+    public SearchBarSavedState Save() => new(Progress, ContentProgress);
 
     /// <summary>Progress clamped to 0–1. Layout retains the underlying spring overshoot.</summary>
     public float Progress => _progress;

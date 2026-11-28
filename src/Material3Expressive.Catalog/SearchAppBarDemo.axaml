@@ -25,7 +25,7 @@
         <TextBlock Text="搜索框与两侧操作分别布局；拖动栏空白区域可收起和展开。搜索结果使用独立停靠弹层。" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="向上滚动" Click="ScrollUp" /><Button Content="向下滚动" Click="ScrollDown" />
-          <Button Content="释放并吸附" Click="ReleaseScroll" /><Button Content="重置" Click="ResetScroll" />
+          <Button Content="释放并吸附" Click="ReleaseScroll" /><Button Content="重置" Click="ResetScroll" /><Button Content="保存并重建滚动状态" Click="RestoreScroll" />
         </StackPanel>
         <TextBlock Text="滚动正文可自动收起搜索栏，向下滚动立即展开。按钮同时保留显式滚动策略示例；独立搜索结果滚动不会带动顶栏。" TextWrapping="Wrap" />
         <CheckBox Content="透明应用栏背景" IsCheckedChanged="TransparencyChanged" />

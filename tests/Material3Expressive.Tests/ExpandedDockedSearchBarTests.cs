@@ -72,6 +72,36 @@ public class ExpandedDockedSearchBarTests
         Assert.Equal(SearchBarValue.Collapsed, state.CurrentValue);
     }
 
+    [AvaloniaTheory]
+    [InlineData(.02f, SearchBarValue.Collapsed, SearchBarValue.Collapsed)]
+    [InlineData(.25f, SearchBarValue.Expanded, SearchBarValue.Collapsed)]
+    [InlineData(1.2f, SearchBarValue.Expanded, SearchBarValue.Expanded)]
+    public async Task SavedStateRecreatesTwoIndependentTracksAtRest(float raw, SearchBarValue current, SearchBarValue target)
+    {
+        var source = new SearchBarState(SearchBarValue.Expanded);
+        await source.SnapToAsync(raw);
+        var saved = source.Save();
+        Assert.Equal(new SearchBarSavedState(Math.Min(raw, 1), 1), saved);
+        foreach (var restored in new[] { new SearchBarState(saved), SearchBarState.CreateContained(saved), SearchBarState.CreateWithGap(saved) })
+        {
+            Assert.Equal(saved, restored.Save());
+            Assert.Equal(saved.Progress, restored.RawProgress);
+            Assert.Equal(current, restored.CurrentValue);
+            Assert.Equal(target, restored.TargetValue);
+            Assert.False(restored.IsAnimating);
+        }
+    }
+
+    [AvaloniaFact]
+    public void SavedScrollOffsetsPreserveValuesAfterLimitChanges()
+    {
+        var state = new SearchBarScrollState(-100, -80, -130) { ScrollOffsetLimit = -40 };
+        var restored = new SearchBarScrollState(state.Save());
+        Assert.Equal(new SearchBarScrollSavedState(-40, -80, -130), restored.Save());
+        restored.ScrollOffset = -81;
+        Assert.Equal(-40, restored.ScrollOffset);
+    }
+
     [AvaloniaFact]
     public void ReversePreservesProgressAndDetachCancelsOnlyThisStatesAnimations()
     {

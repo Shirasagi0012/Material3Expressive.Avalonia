@@ -6,6 +6,8 @@ using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
 
+public readonly record struct SearchBarScrollSavedState(float ScrollOffsetLimit, float ScrollOffset, float ContentOffset);
+
 /// <summary>Application-owned search app bar offsets, in DIP. Changing the limit does not reclamp the offset.</summary>
 public sealed class SearchBarScrollState : AvaloniaObject
 {
@@ -16,6 +18,9 @@ public sealed class SearchBarScrollState : AvaloniaObject
     public SearchBarScrollState() : this(-float.MaxValue, 0, 0) { }
     public SearchBarScrollState(float initialScrollOffsetLimit, float initialScrollOffset, float initialContentOffset)
     { _limit = initialScrollOffsetLimit; _offset = initialScrollOffset; _content = initialContentOffset; }
+    public SearchBarScrollState(SearchBarScrollSavedState savedState)
+        : this(savedState.ScrollOffsetLimit, savedState.ScrollOffset, savedState.ContentOffset) { }
+    public SearchBarScrollSavedState Save() => new(ScrollOffsetLimit, ScrollOffset, ContentOffset);
     public float ScrollOffset { get => _offset; set => SetAndRaise(ScrollOffsetProperty, ref _offset, Math.Clamp(value, ScrollOffsetLimit, 0)); }
     public float ScrollOffsetLimit { get => _limit; set => SetAndRaise(ScrollOffsetLimitProperty, ref _limit, value); }
     public float ContentOffset { get => _content; set => SetAndRaise(ContentOffsetProperty, ref _content, value); }

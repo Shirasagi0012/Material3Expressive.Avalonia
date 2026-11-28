@@ -142,6 +142,21 @@ public sealed class ExpandedSearchBarCases
         void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "restore")
+        {
+            Change(1000, "start", () => _ = c.Expanded ? state.AnimateToCollapsedAsync() : state.AnimateToExpandedAsync());
+            At(16000, 80000, 176000);
+            var saved = state.Save();
+            state = new SearchBarState(saved,
+                new TweenSpec<float>(TimeSpan.FromMilliseconds(240), easing: new LinearEasing()),
+                new TweenSpec<float>(TimeSpan.FromMilliseconds(240), easing: new LinearEasing()));
+            bar.State = popup.State = state;
+            writer.Record(176000, "mutation", "restore");
+            At(192000, 256000);
+            Change(257000, "resume", () => _ = c.Expanded ? state.AnimateToExpandedAsync() : state.AnimateToCollapsedAsync());
+            At(272000, 368000, 544000);
+            return;
+        }
         if (c.Action == "replace-shape")
         {
             Change(1000, "partial", () => _ = state.SnapToAsync(.25f)); At(16000);

@@ -17,10 +17,12 @@ internal enum SearchPresentation { Docked, Gap, FullScreen, Contained }
 public partial class ExpandedSearchBarDemo : Window
 {
     private static readonly string[] Names = ["Button", "Card", "DatePicker", "ExpandedDockedSearchBar", "ListItem", "NavigationRail", "SearchBar", "Slider", "TextField", "TimeScroll"];
+    private readonly SearchPresentation _presentation;
     private SearchBarState State => (SearchBarState)Resources["SearchState"]!;
     public ExpandedSearchBarDemo() : this(SearchPresentation.Docked) { }
     internal ExpandedSearchBarDemo(SearchPresentation presentation)
     {
+        _presentation = presentation;
         AnimationScope.Initialize(this); InitializeComponent();
         if (presentation != SearchPresentation.Docked)
         {
@@ -57,6 +59,24 @@ public partial class ExpandedSearchBarDemo : Window
         }
         AllowEscape.IsEnabled = presentation is SearchPresentation.FullScreen or SearchPresentation.Contained;
         UpdateResults();
+    }
+    private async void RestoreWhileOpening(object? sender, RoutedEventArgs e)
+    {
+        var old = State;
+        _ = old.AnimateToExpandedAsync();
+        await System.Threading.Tasks.Task.Delay(100);
+        if (!IsVisible || !ReferenceEquals(State, old)) return;
+        var saved = old.Save();
+        var restored = _presentation switch
+        {
+            SearchPresentation.Contained => SearchBarState.CreateContained(saved),
+            SearchPresentation.Gap => SearchBarState.CreateWithGap(saved),
+            _ => new SearchBarState(saved)
+        };
+        Resources["SearchState"] = restored;
+        CollapsedSearch.State = SearchAnchor.State = Query.State = restored;
+        foreach (var popup in Root.Children.OfType<ExpandedDockedSearchBar>()) popup.State = restored;
+        Status.Text = $"已重建：展开 {saved.Progress:P0}，内容 {saved.ContentProgress:P0}。";
     }
     private void CloseSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToCollapsedAsync();
     private void DismissalPolicyChanged(object? sender, RoutedEventArgs e)

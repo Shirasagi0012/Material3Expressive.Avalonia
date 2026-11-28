@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -38,6 +40,7 @@ class ExpandedSearchBarCases {
             }
         }
         lateinit var state:SearchBarState
+        var restored by mutableStateOf<SearchBarState?>(null)
         lateinit var scope:CoroutineScope
         var x by mutableStateOf(16); var y by mutableStateOf(24)
         var inputWidth by mutableStateOf(c.inputWidth)
@@ -57,7 +60,7 @@ class ExpandedSearchBarCases {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             val initial=if(c.expanded)SearchBarValue.Expanded else SearchBarValue.Collapsed
                             val defaultState=if(c.motion=="gap-default")rememberSearchBarWithGapState(initial)else if(c.contained)rememberContainedSearchBarState(initial)else rememberSearchBarState(initial)
-                            state=remember { when(c.motion) {
+                            state=restored ?: remember { when(c.motion) {
                                 "tween"->SearchBarState(initial,tween(400,50,LinearEasing),tween(300,easing=LinearEasing),tween(200,100,LinearEasing),tween(150,easing=LinearEasing))
                                 "overshoot"->SearchBarState(initial,spring(.4f,120f),spring(.4f,120f))
                                 "content"->SearchBarState(initial,snap(),snap(),tween(1000,easing=LinearEasing),tween(1000,easing=LinearEasing))
@@ -140,6 +143,20 @@ class ExpandedSearchBarCases {
                 fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
                 sample("initial")
                 if(c.action=="none")return
+                if(c.action=="restore") {
+                    change(1000,"start"){scope.launch{if(c.expanded)state.animateToCollapsed() else state.animateToExpanded()}}
+                    at(16000,80000,176000)
+                    val spec=tween<Float>(240,easing=LinearEasing)
+                    @Suppress("UNCHECKED_CAST")
+                    val saver=SearchBarState.Saver(spec,spec) as Saver<SearchBarState,Any>
+                    val saverScope=object:SaverScope { override fun canBeSaved(value:Any)=true }
+                    restored=with(saver){restore(checkNotNull(saverScope.save(state)))!!}
+                    writer.record(176000,"mutation","restore")
+                    at(192000,256000)
+                    change(257000,"resume"){scope.launch{if(c.expanded)state.animateToExpanded() else state.animateToCollapsed()}}
+                    at(272000,368000,544000)
+                    return
+                }
                 if(c.action=="replace-shape") {
                     change(1000,"partial"){scope.launch{state.snapTo(.25f)}};at(16000)
                     change(17000,"replace-shape"){shapeKind="percent"};at(32000)
@@ -216,5 +233,10 @@ class FullScreenSearchBarCases {
 
 @ParitySuite("contained-search-bar")
 class ContainedSearchBarCases {
+    @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) = ExpandedSearchBarCases().capture(writer)
+}
+
+@ParitySuite("search-bar-restore")
+class SearchBarRestoreCases {
     @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) = ExpandedSearchBarCases().capture(writer)
 }

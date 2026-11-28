@@ -27,7 +27,7 @@
                                 Text="{Binding Text, ElementName=Query, Mode=TwoWay}" SearchRequested="SearchSubmitted" />
       </m3:SearchBar>
       <TextBlock x:Name="Status" Text="尚未选择结果" />
-      <Button Content="其他页面操作" HorizontalAlignment="Left" />
+      <Button Content="展开途中保存并重建搜索栏" HorizontalAlignment="Left" Click="RestoreWhileOpening" />
     </StackPanel>
     <m3:ExpandedDockedSearchBar x:Name="SearchPopup" State="{StaticResource SearchState}">
       <m3:ExpandedDockedSearchBar.InputField>

@@ -12,7 +12,7 @@ namespace Material3Expressive.Catalog;
 
 public partial class SearchAppBarDemo : Window
 {
-    private readonly SearchBarScrollBehavior _scroll = new();
+    private SearchBarScrollBehavior _scroll = new();
     private SearchBarState State => (SearchBarState)Resources["SearchState"]!;
     public SearchAppBarDemo()
     {
@@ -39,6 +39,13 @@ public partial class SearchAppBarDemo : Window
     private void ScrollUp(object? sender, RoutedEventArgs e) { _scroll.OnPreScroll(-16); _scroll.OnPostScroll(-8, 0); }
     private void ScrollDown(object? sender, RoutedEventArgs e) { _scroll.OnPreScroll(16); _scroll.OnPostScroll(8, 0); }
     private void ReleaseScroll(object? sender, RoutedEventArgs e) => _ = _scroll.OnPostFlingAsync(0);
+    private void RestoreScroll(object? sender, RoutedEventArgs e)
+    {
+        var saved = _scroll.State.Save();
+        _scroll = new SearchBarScrollBehavior(new SearchBarScrollState(saved)) { CanScroll = _scroll.CanScroll };
+        Bar.ScrollBehavior = _scroll;
+        Status.Text = $"滚动状态已重建：顶栏 {saved.ScrollOffset:0.#}，正文 {saved.ContentOffset:0.#} DIP。";
+    }
     private void ResetScroll(object? sender, RoutedEventArgs e) { _scroll.State.ScrollOffset = 0; _scroll.State.ContentOffset = 0; }
     private void ScrollEnabledChanged(object? sender, RoutedEventArgs e) => _scroll.CanScroll = ((CheckBox)sender!).IsChecked != true;
     private void InsetsChanged(object? sender, RoutedEventArgs e)
