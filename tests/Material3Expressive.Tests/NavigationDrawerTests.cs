@@ -1,3 +1,5 @@
+using Avalonia.Animation.Easings;
+using ComposeAnimation.Runtime;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -300,6 +302,40 @@ public class NavigationDrawerTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaFact]
+    public void CustomTweenHonorsDelayReversalAndExternalCancellation()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", false);
+        var window = Show(drawer);
+        try
+        {
+            var state = drawer.State;
+            var spec = new TweenSpec<float>(TimeSpan.FromMilliseconds(320), TimeSpan.FromMilliseconds(48), new LinearEasing());
+            var open = state.AnimateToAsync(DrawerValue.Open, spec);
+            Advance(clock, window, 3);
+            Assert.Equal(-360, state.CurrentOffset);
+            Advance(clock, window, 10);
+            Assert.InRange(state.CurrentOffset, -245, -140);
+            using var stop = new CancellationTokenSource();
+            var close = state.AnimateToAsync(DrawerValue.Closed, spec, stop.Token);
+            Advance(clock, window, 8);
+            Assert.True(open.IsCanceled);
+            var interrupted = state.CurrentOffset;
+            stop.Cancel();
+            Advance(clock, window, 32);
+            Assert.True(close.IsCanceled);
+            Assert.Equal(interrupted, state.CurrentOffset);
+            Assert.False(state.IsAnimationRunning);
+            var finish = state.AnimateToAsync(DrawerValue.Open, spec);
+            Advance(clock, window, 48);
+            Assert.True(finish.IsCompletedSuccessfully);
+            Assert.True(state.IsOpen);
+            Assert.Equal(0, state.CurrentOffset);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void AnchorChanges_RestartActiveMutationWithClosestNewAnchor()
     {

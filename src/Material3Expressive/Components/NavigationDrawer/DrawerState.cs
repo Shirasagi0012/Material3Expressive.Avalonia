@@ -48,6 +48,14 @@ public sealed class DrawerState : AvaloniaObject
     public Task OpenAsync(CancellationToken cancellationToken = default) => Animate(DrawerValue.Open, false, _velocity, cancellationToken);
     public Task CloseAsync(CancellationToken cancellationToken = default) => Animate(DrawerValue.Closed, false, _velocity, cancellationToken);
 
+    /// <summary>Animate to an anchor with a caller-specified physical-pixel offset animation.</summary>
+    public Task AnimateToAsync(DrawerValue targetValue, IAnimationSpec<float> animationSpec,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(animationSpec);
+        return Animate(targetValue, false, _velocity, cancellationToken, animationSpec);
+    }
+
     public Task SnapToAsync(DrawerValue value, CancellationToken cancellationToken = default)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -120,7 +128,8 @@ public sealed class DrawerState : AvaloniaObject
         return velocity > 0 ? (_offset - _closed >= -_closed * .5f ? DrawerValue.Open : DrawerValue.Closed)
             : (-_offset >= -_closed * .5f ? DrawerValue.Closed : DrawerValue.Open);
     }
-    private Task Animate(DrawerValue value, bool settle, float velocity, CancellationToken cancellationToken)
+    private Task Animate(DrawerValue value, bool settle, float velocity, CancellationToken cancellationToken,
+        IAnimationSpec<float>? animationSpec = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
@@ -129,7 +138,8 @@ public sealed class DrawerState : AvaloniaObject
         CancelMutation(); _dragging = false;
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
         _mutation = mutation; _dragTarget = value; Refresh();
-        return scope.Launch(async _ =>
+        var operationToken = mutation.Token;
+        var operation = scope.Launch(async _ =>
         {
             try
             {
@@ -161,7 +171,7 @@ public sealed class DrawerState : AvaloniaObject
                         else if (!settle || initial != target)
                         {
                             // NavigationDrawer.kt captures this tween in the anchored state constructor.
-                            IAnimationSpec<float> spec = settle ? new TweenSpec<float>(TimeSpan.FromMilliseconds(256)) : Spring(latest);
+                            IAnimationSpec<float> spec = settle ? new TweenSpec<float>(TimeSpan.FromMilliseconds(256)) : animationSpec ?? Spring(latest);
                             await SuspendAnimation.AnimateToAsync(scope, animation, target, spec, block: frame => { DragTo(frame.Value, frame.Velocity); Refresh(); }, cancellationToken: restart.Token);
                         }
                         if (mutation.IsCancellationRequested || scope.Lifetime.IsCancellationRequested) return;
@@ -180,6 +190,10 @@ public sealed class DrawerState : AvaloniaObject
                 mutation.Dispose();
             }
         }, "Drawer anchored animation");
+        // A custom animateTo exposes interruption to its awaiting caller. Existing open/close
+        // and gesture paths retain their completion conventions.
+        return animationSpec is null ? operation : operation.WaitAsync(operationToken);
+
     }
     private IAnimationSpec<float> Spring(DrawerValue value)
     {

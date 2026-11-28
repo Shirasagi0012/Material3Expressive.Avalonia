@@ -67,6 +67,16 @@ await Drawer.State.SnapToAsync(Material3Expressive.Components.DrawerValue.Open);
 异步方法接受 CancellationToken；后续操作、外部取消或卸载可能取消进行中的任务。
 `CurrentValue` / `IsOpen` 表示已完成状态，`TargetValue` 表示目标，`CurrentOffset` 是逻辑起始轴 DIP，
 首次布局前为 NaN。不要用 CurrentValue 判断动画中的实际绘制位置。
+希望以指定时长开合时，给已挂载的状态传入动画规格。Catalog 的 **480 ms linear motion** 可作用于模态和推开式抽屉。
+
+```csharp
+await drawer.State.AnimateToAsync(DrawerValue.Open,
+    new ComposeAnimation.Runtime.TweenSpec<float>(TimeSpan.FromMilliseconds(480),
+        easing: new Avalonia.Animation.Easings.LinearEasing()), cancellationToken);
+```
+
+自定义规格作用于以物理像素表示的位移，允许弹簧过冲。这个入口被其他导航、外部取消或卸载中断时，等待者收到取消。普通开合使用组件主题中的默认规格。
+
 需要确认状态变化时，在 C# 构造 `new DrawerState(DrawerValue.Closed, target => ...)`；
 该回调沿用上游语义，拒绝状态变化并不保证已改变的 offset 回滚，详情见 [INTERNALS](INTERNALS.md#状态与布局不变量)。
 

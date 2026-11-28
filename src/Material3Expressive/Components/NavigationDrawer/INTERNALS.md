@@ -210,3 +210,9 @@ Shape 非空优先，null 回退原有 CornerRadius；逻辑方向、可变形�
 剩余新增差异包括 open 的 Float 位移读数以及 shape-change 在 32ms 的 focus 状态
 （Core=false / Avalonia=true；帧图相同），尚未消除，不把稳定捕获称为一致。
 已检查 RTL 模态切角实际双端图；报告路径为 `artifacts/visual-parity/runs/<运行名>/summary.md`。
+
+## 调用方指定的锚点动画
+
+固定 AndroidX 与 Core 的 NavigationDrawer.kt 相同。DrawerState.animateTo(targetValue, anim) 将规格和当前速度传入 anchoredDrag，在锚点变更时以同一规格重新计算。按本轮新增 API 授权公开 AnimateToAsync；使用已有物理像素位移、互斥、确认及布局路径。新入口向等待者报告中断取消，旧的 OpenAsync/CloseAsync 保持原有任务完成约定。自定义规格不改变手势放手时使用的衰减与吸附。
+
+drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样，重复稳定，无执行错误。普通延迟 tween 和中途反向的状态、位移与布局完全相同，推开式整图全等，模态整图在原容差内。运行中改变面板宽度后存在帧边界差异：144ms 时 Core 位移为 -270 DIP，本地为 -288 DIP，最终均到达请求的锚点。欠阻尼过冲时，位移相同，内部内容边框仍有约 0.00001 DIP 的变换差异。所有图像通过既有门禁，四个有结构差异的用例保留。46 项 NavigationDrawerTests 通过。

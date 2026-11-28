@@ -1,3 +1,5 @@
+using Avalonia.Animation.Easings;
+using ComposeAnimation.Runtime;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -95,6 +97,17 @@ public sealed class NavigationDrawerCases
         Sample("initial");
         switch (config.Action)
         {
+            case "custom-tween": case "custom-reverse": case "custom-resize": case "custom-spring":
+                IAnimationSpec<float> customSpec = config.Action == "custom-spring" ? new SpringSpec<float>(.35f, 180f, .01f)
+                    : new TweenSpec<float>(TimeSpan.FromMilliseconds(320), TimeSpan.FromMilliseconds(48), new LinearEasing());
+                Mutate(1000, "animate-open", () => { _ = scene.State.AnimateToAsync(DrawerValue.Open, customSpec); });
+                Times(16000, 48000, 80000, 128000);
+                if (config.Action == "custom-reverse")
+                    Mutate(129000, "animate-close", () => { _ = scene.State.AnimateToAsync(DrawerValue.Closed, customSpec); });
+                if (config.Action == "custom-resize")
+                    Mutate(129000, "resize", () => scene.Sheet.Width = 260, sample: false);
+                Times(144000, 208000, 304000, 400000, 576000, 1408000, 2208000);
+                break;
             case "shape-change":
                 Mutate(1000, "shape-round", () => scene.SetShape("round-percent"), false); Times(16000);
                 Mutate(17000, "shape-default", () => scene.SetShape("default"), false); Times(32000); break;

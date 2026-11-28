@@ -1,5 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.InternalComposeUiApi::class)
+@file:Suppress("DEPRECATION")
 package parity
+
+import androidx.compose.animation.core.*
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
@@ -59,6 +62,17 @@ class NavigationDrawerCases {
             fun input(t:Long,action:String,p:Offset) { advance(t); host.input(action,p); host.draw() }
             sample("initial")
             when(c.action) {
+                "custom-tween","custom-reverse","custom-resize","custom-spring" -> {
+                    val spec: AnimationSpec<Float> = if(c.action=="custom-spring") spring(.35f, 180f, .01f)
+                        else tween(320, 48, LinearEasing)
+                    mutate(1000,"animate-open") { scene.scope.launch { scene.state.animateTo(DrawerValue.Open, spec) } }
+                    times(16000,48000,80000,128000)
+                    if(c.action=="custom-reverse") mutate(129000,"animate-close") {
+                        scene.scope.launch { scene.state.animateTo(DrawerValue.Closed, spec) }
+                    }
+                    if(c.action=="custom-resize") mutate(129000,"resize",false) { scene.width=260.0 }
+                    times(144000,208000,304000,400000,576000,1408000,2208000)
+                }
                 "shape-change" -> {
                     mutate(1000,"shape-round",false) { scene.shapeName="round-percent" }; times(16000)
                     mutate(17000,"shape-default",false) { scene.shapeName="default" }; times(32000)

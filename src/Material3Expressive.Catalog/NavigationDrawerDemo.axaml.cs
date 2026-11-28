@@ -1,3 +1,4 @@
+using Avalonia.Animation.Easings;
 using System;
 using System.Linq;
 using Avalonia;
@@ -6,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using ComposeAnimation.Runtime;
 using ComposeAnimation;
 using Material3Expressive.Components;
 
@@ -26,7 +28,14 @@ public partial class NavigationDrawerDemo : Window
     private async void ToggleDrawer(object? sender, RoutedEventArgs e)
     {
         var state = (sender as Control)?.Tag as string == "modal" ? Modal.State : Dismissible.State;
-        try { if (state.TargetValue == DrawerValue.Closed) await state.OpenAsync(); else await state.CloseAsync(); }
+        try
+        {
+            var target = state.TargetValue == DrawerValue.Closed ? DrawerValue.Open : DrawerValue.Closed;
+            if (CustomMotion.IsChecked == true)
+                await state.AnimateToAsync(target, new TweenSpec<float>(TimeSpan.FromMilliseconds(480), easing: new LinearEasing()));
+            else if (target == DrawerValue.Open) await state.OpenAsync();
+            else await state.CloseAsync();
+        }
         catch (OperationCanceledException) { }
     }
     private void Navigate(object? sender, RoutedEventArgs e)
