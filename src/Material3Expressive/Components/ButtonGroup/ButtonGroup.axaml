@@ -8,6 +8,48 @@
     <DataTemplate x:Key="ButtonGroupLabelTemplate">
       <TextBlock Text="{Binding}" MaxLines="1" TextWrapping="NoWrap" ClipToBounds="False" />
     </DataTemplate>
+    <ControlTheme x:Key="{x:Type m3:ButtonGroupOverflowIndicator}" TargetType="m3:ButtonGroupOverflowIndicator">
+      <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledIconButton.ContainerColor}}" />
+      <Setter Property="ContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledIconButton.ContentColor}}" />
+      <Setter Property="DisabledContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledIconButton.DisabledContainerColor}}" />
+      <Setter Property="DisabledContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledIconButton.DisabledContentColor}}" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:TooltipBox AnchorPosition="Above">
+            <m3:TooltipBox.Tooltip>
+              <m3:PlainTooltip Content="{TemplateBinding Description, Converter={x:Static m3:ButtonGroupOverflowDescription.Localize}}"
+                               AutomationProperties.Name="{TemplateBinding Description, Converter={x:Static m3:ButtonGroupOverflowDescription.Localize}}" />
+            </m3:TooltipBox.Tooltip>
+            <m3:ButtonGroupOverflowButton x:Name="PART_Button" Theme="{StaticResource MaterialFilledIconButtonTheme}"
+                DataContext="{TemplateBinding MenuState}" IsEnabled="{TemplateBinding IsEnabled}"
+                Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
+                MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
+                m3:MaterialButton.Shape="{TemplateBinding Shape}" InteractionSource="{TemplateBinding InteractionSource}"
+                AutomationProperties.Name="{TemplateBinding Description, Converter={x:Static m3:ButtonGroupOverflowDescription.Localize}}">
+              <m3:ButtonGroupOverflowButton.Background>
+                <MultiBinding Converter="{x:Static m3:ButtonGroupThemeConverters.StateBrush}" Priority="Template">
+                  <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource Self}" />
+                  <Binding Path="ContainerColor" RelativeSource="{RelativeSource TemplatedParent}" />
+                  <Binding Path="DisabledContainerColor" RelativeSource="{RelativeSource TemplatedParent}" />
+                </MultiBinding>
+              </m3:ButtonGroupOverflowButton.Background>
+              <m3:ButtonGroupOverflowButton.Foreground>
+                <MultiBinding Converter="{x:Static m3:ButtonGroupThemeConverters.StateBrush}" Priority="Template">
+                  <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource Self}" />
+                  <Binding Path="ContentColor" RelativeSource="{RelativeSource TemplatedParent}" />
+                  <Binding Path="DisabledContentColor" RelativeSource="{RelativeSource TemplatedParent}" />
+                </MultiBinding>
+              </m3:ButtonGroupOverflowButton.Foreground>
+              <Canvas Width="24" Height="24" IsHitTestVisible="False">
+                <Path Data="{x:Static m3:MaterialIconPaths.MoreVert}" Fill="{Binding Foreground, ElementName=PART_Button}" />
+              </Canvas>
+            </m3:ButtonGroupOverflowButton>
+          </m3:TooltipBox>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
     <ControlTheme x:Key="{x:Type m3:ButtonGroup}" TargetType="m3:ButtonGroup">
       <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="HorizontalAlignment" Value="Left" />
@@ -21,12 +63,7 @@
       </Setter>
       <Setter Property="OverflowIndicatorTemplate">
         <DataTemplate>
-          <m3:TooltipBox AnchorPosition="Above">
-            <m3:TooltipBox.Tooltip><m3:PlainTooltip Content="More options" /></m3:TooltipBox.Tooltip>
-            <m3:ButtonGroupOverflowButton Symbol="MoreVert"
-                                         Theme="{StaticResource MaterialFilledIconButtonTheme}"
-                                         AutomationProperties.Name="More options" />
-          </m3:TooltipBox>
+          <m3:ButtonGroupOverflowIndicator MenuState="{Binding}" />
         </DataTemplate>
       </Setter>
       <Setter Property="Template">

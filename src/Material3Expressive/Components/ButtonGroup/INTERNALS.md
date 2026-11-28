@@ -16,12 +16,22 @@ Material3 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/and
 | `ButtonGroupMeasurePolicy` | ButtonGroupLayout.cs：固有测量、权重、可见前缀、邻项压缩与排列 |
 | `EnlargeOnPressNode`、`waitUntil` | ButtonGroupWidthMotion.cs：共享交互观察、Float Animatable、短按等待及中断 |
 | `ButtonGroupDefaults` 的可配置数据、`tokens/ButtonGroupSmallTokens.kt`、`tokens/ConnectedButtonGroupSmallTokens.kt` | ButtonGroupTokenSource、组件 Token 和 ButtonGroup.axaml |
-| `ButtonGroupDefaults.OverflowIndicator` | XAML 组合 TooltipBox、PlainTooltip、Filled IconButton |
+| `ButtonGroupDefaults.OverflowIndicator` | ButtonGroupOverflowIndicator，复用 TooltipBox、PlainTooltip、Filled IconButton 和固定 MoreVert 矢量路径 |
 | connected shapes | 基于现有 ToggleButton 的首、中、尾主题，继续消费 MaterialButton / ToggleButtonAppearance 形状属性 |
 
 `ButtonGroup` 的模板包含项目 ItemsPresenter、指示器槽和 DropdownMenu。每个项目有可隐藏的外层槽，
 槽内是实际 descriptor 与 Button / ToggleButton / 自定义内容。只隐藏槽，保留内容用于下一次固有测量。
 菜单消费后缀的独立内容，不自动把自定义菜单动作解释为关闭请求。
+
+固定两端的 ButtonGroupDefaults.OverflowIndicator 允许独立传入菜单状态、形状、颜色及交互源。
+本轮依据维护者对缺失 API 的授权，将默认模板中的按钮组合公开。MenuState 显式绑定到内部按钮，
+Group 继续拥有自己的状态；禁用只传给按钮，工具提示仍可接收 hover。桌面描述按固定 Core
+skikoMain 的 l10n/Translations.kt 地区映射和 ButtonGroupMoreOptions 读取。外部可覆盖 Description。
+
+`ButtonGroupTests` 覆盖状态替换、真实点击、禁用颜色、源、轮廓及译文恢复。
+`button-group-indicator` 双端四个用例的 24 次几何和开闭状态相等，重复采集稳定。
+静止与释放后的终态图像通过现有容差；悬停与按压阶段仍有图像差异。在禁用悬停的原图中，
+两端均呈现上方英文提示，字形栅格不同。其他过渡帧的差异未全部定位。
 
 配置路径只有 `TokenSource → XAML 主题绑定 → Avalonia 属性 → 布局/动画/绘制`。
 例如默认 SpacedBy(12) 经 Comp.ButtonGroup.HorizontalArrangement 绑定到同名属性，布局将其 Spacing 按物理像素取整。

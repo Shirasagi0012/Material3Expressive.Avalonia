@@ -67,11 +67,6 @@ public class AppBarOverflowIndicator : TemplatedControl
 
 internal static class AppBarOverflowIndicatorTheme
 {
-    public static readonly Geometry MoreVert = Geometry.Parse(
-        "M12 8 c1.1 0 2 -.9 2 -2 s-.9 -2 -2 -2 s-2 .9 -2 2 s.9 2 2 2 Z " +
-        "M12 10 c-1.1 0 -2 .9 -2 2 s.9 2 2 2 s2 -.9 2 -2 s-.9 -2 -2 -2 Z " +
-        "M12 16 c-1.1 0 -2 .9 -2 2 s.9 2 2 2 s2 -.9 2 -2 s-.9 -2 -2 -2 Z");
-
     public static readonly FuncMultiValueConverter<object, object> ContainerBrushConverter = new(values =>
         values.Count < 3 || values[0] is not bool enabled ? AvaloniaProperty.UnsetValue
             : new SolidColorBrush(values[enabled ? 1 : 2] is Color color ? color : Colors.Transparent));

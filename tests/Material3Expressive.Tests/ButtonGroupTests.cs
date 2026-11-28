@@ -21,6 +21,79 @@ namespace Material3Expressive.Tests;
 public class ButtonGroupTests
 {
     [AvaloniaFact]
+    public void StandaloneOverflowIndicatorTogglesCurrentStateAndRoutesStyleToTheButton()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new ButtonGroupMenuState();
+        var source = new Material3Expressive.Foundation.Interaction.MaterialInteractionSource();
+        var indicator = new ButtonGroupOverflowIndicator
+        {
+            MenuState = first, InteractionSource = source, Description = "Actions",
+            ContainerColor = Colors.Blue, ContentColor = Colors.Yellow,
+            DisabledContainerColor = Colors.Gray, DisabledContentColor = Colors.Red,
+            Shape = new Material3Expressive.Foundation.Rendering.CutCornerShape()
+        };
+        var window = DialogTests.Show(new Canvas { Children = { indicator } });
+        try
+        {
+            Flush(window);
+            var button = Assert.Single(indicator.GetVisualDescendants().OfType<IconButton>());
+            var tooltip = Assert.Single(indicator.GetVisualDescendants().OfType<TooltipBox>());
+            Assert.Equal("Actions", Avalonia.Automation.AutomationProperties.GetName(button));
+            Assert.Equal("Actions", Assert.IsType<PlainTooltip>(tooltip.Tooltip).Content);
+            Assert.Same(source, button.InteractionSource);
+            Assert.Same(indicator.Shape, MaterialButton.GetShape(button));
+            Assert.Equal(Colors.Blue, Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color);
+            Assert.Equal(Colors.Yellow, Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground).Color);
+            Click(window, button);
+            Assert.True(first.IsShowing);
+            var second = new ButtonGroupMenuState(initialIsShowing: true);
+            indicator.MenuState = second;
+            Click(window, button);
+            Assert.False(second.IsShowing);
+            Assert.True(first.IsShowing);
+            indicator.IsEnabled = false;
+            Click(window, button);
+            Assert.False(second.IsShowing);
+            Assert.True(tooltip.IsEffectivelyEnabled);
+            Assert.False(button.IsEffectivelyEnabled);
+            Assert.Equal(Colors.Gray, Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color);
+            Assert.Equal(Colors.Red, Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground).Color);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("zh-CN", "更多选项")]
+    [InlineData("zh-TW", "更多選項")]
+    [InlineData("en-US", "More options")]
+    public void OverflowDescriptionUsesTheDesktopTranslationAndCanBeRestored(string culture, string expected)
+    {
+        var original = System.Globalization.CultureInfo.CurrentUICulture;
+        using var clock = new MotionTestClockScope();
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+            var indicator = new ButtonGroupOverflowIndicator();
+            var window = DialogTests.Show(indicator);
+            try
+            {
+                Flush(window);
+                var button = Assert.Single(indicator.GetVisualDescendants().OfType<IconButton>());
+                Assert.Equal(expected, Avalonia.Automation.AutomationProperties.GetName(button));
+                indicator.Description = "Other actions";
+                Assert.Equal("Other actions", Avalonia.Automation.AutomationProperties.GetName(button));
+                indicator.ClearValue(ButtonGroupOverflowIndicator.DescriptionProperty);
+                Assert.Equal(expected, Avalonia.Automation.AutomationProperties.GetName(button));
+                Click(window, button);
+                Assert.Null(indicator.MenuState);
+            }
+            finally { window.Close(); }
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = original; }
+    }
+
+    [AvaloniaFact]
     public void EmptyGroupRecomputesItsMinimumHeightWithoutChangingAvailableHeight()
     {
         using var clock = new MotionTestClockScope();

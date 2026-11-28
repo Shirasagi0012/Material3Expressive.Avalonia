@@ -68,7 +68,7 @@
                 </MultiBinding>
               </m3:IconButton.Foreground>
               <Canvas Width="24" Height="24" IsHitTestVisible="False">
-                <Path Data="{x:Static m3:AppBarOverflowIndicatorTheme.MoreVert}" Fill="{Binding Foreground, ElementName=PART_Button}" />
+                <Path Data="{x:Static m3:MaterialIconPaths.MoreVert}" Fill="{Binding Foreground, ElementName=PART_Button}" />
               </Canvas>
             </m3:IconButton>
           </m3:TooltipBox>

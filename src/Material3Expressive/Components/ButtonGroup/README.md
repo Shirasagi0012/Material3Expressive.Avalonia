@@ -110,6 +110,20 @@ group.Items.Add(new ButtonGroupCustomItem
 自定义菜单自行决定关闭时机。`MenuState.Show()` / `Dismiss()` 可供代码调用；`OverflowIndicatorTemplate`
 的 DataContext 是该 `ButtonGroupMenuState`。默认指示器为带 tooltip 的 Filled IconButton。
 
+组内可以在溢出模板中设置按钮的轮廓、四种状态颜色和交互源，也可将独立按钮的
+`MenuState` 绑定到已有组的同名属性。点击会打开或关闭该状态对应的菜单。
+`Description` 同时设置工具提示和按钮的无障碍名称，默认使用当前 UI 语言的桌面译文。
+禁用按钮后仍可悬停阅读提示。
+
+```xml
+<m3:ButtonGroup.OverflowIndicatorTemplate>
+  <DataTemplate x:DataType="m3:ButtonGroupMenuState">
+    <m3:ButtonGroupOverflowIndicator MenuState="{Binding}" Description="更多文件操作"
+                                     ContainerColor="#E8DEF8" ContentColor="#1D192B" />
+  </DataTemplate>
+</m3:ButtonGroup.OverflowIndicatorTemplate>
+```
+
 需要与其他反馈共享输入时，将同一个源赋给内容按钮和自定义项：
 
 ```csharp

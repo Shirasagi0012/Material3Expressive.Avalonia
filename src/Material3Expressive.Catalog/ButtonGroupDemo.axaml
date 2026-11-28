@@ -31,8 +31,14 @@
       <StackPanel Spacing="8">
         <TextBlock Text="ButtonGroupSample" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
         <TextBlock TextWrapping="Wrap"
-                   Text="Ten clickable items and the default overflow indicator. Press a button to widen it. Overflow menu clicks dismiss the menu." />
+                   Text="Ten clickable items and a customized overflow indicator. Press a button to widen it. Overflow menu clicks dismiss the menu." />
         <m3:ButtonGroup MaxWidth="{Binding #AvailableWidth.Value}">
+          <m3:ButtonGroup.OverflowIndicatorTemplate>
+            <DataTemplate x:DataType="m3:ButtonGroupMenuState">
+              <m3:ButtonGroupOverflowIndicator MenuState="{Binding}" Description="More numbered actions"
+                                               ContainerColor="#E8DEF8" ContentColor="#1D192B" />
+            </DataTemplate>
+          </m3:ButtonGroup.OverflowIndicatorTemplate>
           <m3:ButtonGroupAction Label="0" />
           <m3:ButtonGroupAction Label="1" />
           <m3:ButtonGroupAction Label="2" />
