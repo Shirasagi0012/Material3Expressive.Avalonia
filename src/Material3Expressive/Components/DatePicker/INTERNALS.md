@@ -254,3 +254,9 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 固定 DateEntryContainer 只在有标题时施加最小高度；范围标题从 RangeSelectionHeaderContainerHeight 减 60 DIP。主标题与模式按钮分别保有自己的 padding，只有一个时分别靠逻辑起始或末尾。三槽都缺席时，分隔线也退出布局。ShowTitle 使应用可区分使用默认本地化标题与实际不提供标题。两个控件继续在运行时更新同一日历与输入控件。默认模板使用 IconButton、TooltipBox 和固定 internal/Icons.kt 的 Edit / DateRange 填充图标。范围主标题使用自身 TitleLarge token。
 
 `date-header-variant-typography` 包含单日/范围各五种组合。12 个采样的表头高度与模式共 24 项观测相同，12 张整图不同，重复稳定。范围完整表头 81 DIP，只有标题时 68 DIP，全部隐藏时为零。更改前范围标题换行、全高 113 DIP；视觉复核确认现在与参考同为一行，月历月份标签的起始边距和字形仍可见差异。
+
+## 日期输入焦点
+
+固定 AndroidX 和 Core 的 DateInputTextField 使用 LaunchedEffect(Unit)，当 focusRequester 非空时，等待 MotionTokens.DurationMedium2 再请求焦点。DateRangeInput 仅将它传给开始字段。本地通过 AutoFocusInput 选择自动请求，通过 TryFocusInput 将显式请求交给当前原生编辑器。附加到视觉树时建立可取消的子作用域，卸载时释放；普通 300 毫秒等待独立于动画速度。
+
+`date-input-focus` 在首次显示、关闭自动请求后主动聚焦、卸载再挂载三个路径上覆盖单日和范围。40 个采样中的 80 项实际字段数和焦点索引全部相同。首次在 299 毫秒仍无焦点，301 毫秒时首个字段已聚焦；180 毫秒重挂的字段在 481 毫秒的采样中取得焦点。12 张整图均有差异，包括输入框纵向位置、内边距和文字，两例重复采集图像变化。

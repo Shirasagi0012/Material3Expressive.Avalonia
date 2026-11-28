@@ -24,6 +24,9 @@ public class DateRangePicker : TemplatedControl
     public static readonly StyledProperty<bool> ShowModeToggleProperty =
         DatePicker.ShowModeToggleProperty.AddOwner<DateRangePicker>();
 
+    public static readonly StyledProperty<bool> AutoFocusInputProperty =
+        DatePicker.AutoFocusInputProperty.AddOwner<DateRangePicker>();
+
     public static readonly StyledProperty<bool> ShowTitleProperty =
         DatePicker.ShowTitleProperty.AddOwner<DateRangePicker>();
 
@@ -93,6 +96,16 @@ public class DateRangePicker : TemplatedControl
         get => GetValue(ShowModeToggleProperty);
         set => SetValue(ShowModeToggleProperty, value);
     }
+
+    /// <summary>Request focus for the first date field 300 ms after entering input mode.</summary>
+    public bool AutoFocusInput
+    {
+        get => GetValue(AutoFocusInputProperty);
+        set => SetValue(AutoFocusInputProperty, value);
+    }
+
+    /// <summary>Try to focus the mounted input field (the start field for a range).</summary>
+    public bool TryFocusInput() => Controller.TryFocusInput();
 
     public bool ShowTitle
     {

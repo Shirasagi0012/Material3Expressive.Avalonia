@@ -24,6 +24,9 @@ public class DatePicker : TemplatedControl
     public static readonly StyledProperty<bool> ShowModeToggleProperty =
         AvaloniaProperty.Register<DatePicker, bool>(nameof(ShowModeToggle), true);
 
+    public static readonly StyledProperty<bool> AutoFocusInputProperty =
+        AvaloniaProperty.Register<DatePicker, bool>(nameof(AutoFocusInput), true);
+
     public static readonly StyledProperty<bool> ShowTitleProperty =
         AvaloniaProperty.Register<DatePicker, bool>(nameof(ShowTitle), true);
 
@@ -93,6 +96,16 @@ public class DatePicker : TemplatedControl
         get => GetValue(ShowModeToggleProperty);
         set => SetValue(ShowModeToggleProperty, value);
     }
+
+    /// <summary>Request focus for the first date field 300 ms after entering input mode.</summary>
+    public bool AutoFocusInput
+    {
+        get => GetValue(AutoFocusInputProperty);
+        set => SetValue(AutoFocusInputProperty, value);
+    }
+
+    /// <summary>Try to focus the mounted input field (the start field for a range).</summary>
+    public bool TryFocusInput() => Controller.TryFocusInput();
 
     public bool ShowTitle
     {

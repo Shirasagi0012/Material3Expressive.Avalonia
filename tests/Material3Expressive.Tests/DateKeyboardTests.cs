@@ -136,7 +136,7 @@ public class DateKeyboardTests
                 Assert.Equal(TooltipAnchorPosition.Above, box.AnchorPosition);
             }
             Invoke(month); Frames();
-            Assert.Empty(picker.GetVisualDescendants().OfType<TooltipBox>().Where(box => box.Name != "PART_ModeTooltip"));
+            Assert.DoesNotContain(picker.GetVisualDescendants().OfType<TooltipBox>(), box => box.Name != "PART_ModeTooltip");
             Assert.Equal(180, Assert.IsType<RotateTransform>(caret.RenderTransform).Angle);
             Assert.Equal(AutomationProperties.GetName(month), caret.ContentDescription);
             Assert.NotEqual("Switch to selecting a year", caret.ContentDescription);

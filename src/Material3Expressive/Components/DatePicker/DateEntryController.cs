@@ -680,6 +680,9 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, month);
     }
 
+    internal bool TryFocusInput() => Mode == DatePickerDisplayMode.Input &&
+        _inputs.FirstOrDefault() is { } field && field.IsAttachedToVisualTree() && field.Focus();
+
     private void BuildInputs()
     {
         var row = new StackPanel {
@@ -692,7 +695,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         for (int index = 0; index < (range ? 2 : 1); index++)
         {
             int fieldIndex = index;
-            var box = new DateInputTextBox(pattern) {
+            var box = new DateInputTextBox(pattern, fieldIndex == 0 ? () => owner.GetValue(DatePicker.AutoFocusInputProperty) : null) {
                 Name = range ? index == 0 ? "PART_StartInput" : "PART_EndInput" : "PART_DateInput",
                 MinWidth = 0, MaxLength = pattern.Length, VerticalAlignment = VerticalAlignment.Top
             };
@@ -831,13 +834,32 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
 
     // TextBox has no VisualTransformation. Coerce the displayed text inside its existing edit
     // operation, before base.CoerceText snapshots it, so inserting delimiters does not clear undo.
-    private sealed class DateInputTextBox(string pattern) : TextBox
+    private sealed class DateInputTextBox(string pattern, Func<bool>? autoFocus) : TextBox
     {
         internal DateOnly? RejectedDate { get; set; }
         private string? _unformatted;
         private readonly char _delimiter = pattern.First(c => c is not ('d' or 'M' or 'y'));
         private readonly int _digitCount = pattern.Count(c => c is 'd' or 'M' or 'y');
         protected override Type StyleKeyOverride => typeof(TextBox);
+
+        private AnimationChildScope? _focusScope;
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            if (autoFocus?.Invoke() != true) return;
+            var scope = _focusScope = AnimationScope.Get(this).CreateChild("Date input focus");
+            // DateInputTextField's LaunchedEffect(Unit) uses an unscaled coroutine delay.
+            _ = scope.Launch(async token => {
+                if (await scope.DelayAsync(TimeSpan.FromMilliseconds(300), token)) Focus();
+            });
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            _focusScope?.Dispose();
+            _focusScope = null;
+            base.OnDetachedFromVisualTree(e);
+        }
 
         protected override string? CoerceText(string? value)
         {

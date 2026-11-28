@@ -1,0 +1,83 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ComposeAnimation.Runtime;
+using ComposeAnimation.TestSupport;
+using Material3Expressive.Components;
+using Xunit;
+using DatePicker = Material3Expressive.Components.DatePicker;
+
+namespace Material3Expressive.Tests;
+
+public class DateInputFocusTests
+{
+    [AvaloniaTheory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void InitialFocusUsesUnscaledTimeAndExplicitFocusWorksWithoutAutomaticEntry(bool range, bool automatic)
+    {
+        using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
+        var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
+        Control picker = range ? new DateRangePicker { Height = 400 } : new DatePicker();
+        picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Input);
+        picker.SetValue(DatePicker.AutoFocusInputProperty, automatic);
+        bool Request() => picker is DatePicker single ? single.TryFocusInput() : ((DateRangePicker)picker).TryFocusInput();
+        Assert.False(Request());
+        var before = new Button { Content = "Before" };
+        var window = new AnimationTestWindow(frames, time) { Width = 480, Height = 500 };
+        var root = new StackPanel { Children = { before, picker } };
+        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Content = root;
+        window.AnimationRoot.DurationScale = 0;
+        try
+        {
+            window.Show();
+            for (var i = 0; i < 3; i++) { Flush(); frames.AdvanceBy(TimeSpan.FromMilliseconds(16)); }
+            Flush(); before.Focus();
+            var inputs = picker.GetVisualDescendants().OfType<TextBox>().ToArray();
+            Assert.Equal(range ? 2 : 1, inputs.Length);
+            time.AdvanceBy(TimeSpan.FromMilliseconds(299)); Flush();
+            Assert.True(before.IsFocused);
+            time.AdvanceBy(TimeSpan.FromMilliseconds(1)); Flush();
+            Assert.Equal(automatic, inputs[0].IsFocused);
+            Assert.True(Request());
+            Assert.True(inputs[0].IsFocused);
+            picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Picker); Flush();
+            Assert.False(Request());
+        }
+        finally { window.Close(); }
+        void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
+    }
+
+    [AvaloniaFact]
+    public void DetachingAnInputCancelsItsDelayAndReattachingStartsAFreshOne()
+    {
+        using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
+        var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
+        var picker = new DatePicker { DisplayMode = DatePickerDisplayMode.Input };
+        var before = new Button { Content = "Before" };
+        var root = new StackPanel { Children = { before, picker } };
+        var window = new AnimationTestWindow(frames, time) { Width = 480, Height = 500 };
+        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Content = root;
+        window.AnimationRoot.DurationScale = 0;
+        try
+        {
+            window.Show();
+            for (var i = 0; i < 3; i++) { Flush(); frames.AdvanceBy(TimeSpan.FromMilliseconds(16)); }
+            Flush(); before.Focus();
+            time.AdvanceBy(TimeSpan.FromMilliseconds(100)); Flush();
+            root.Children.Remove(picker); Flush();
+            time.AdvanceBy(TimeSpan.FromMilliseconds(80)); root.Children.Add(picker); Flush();
+            time.AdvanceBy(TimeSpan.FromMilliseconds(120)); Flush(); Assert.True(before.IsFocused);
+            time.AdvanceBy(TimeSpan.FromMilliseconds(180)); Flush();
+            Assert.True(picker.GetVisualDescendants().OfType<TextBox>().Single().IsFocused);
+        }
+        finally { window.Close(); }
+        void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
+    }
+}

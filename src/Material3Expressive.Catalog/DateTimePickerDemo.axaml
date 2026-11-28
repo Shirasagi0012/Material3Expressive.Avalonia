@@ -9,6 +9,7 @@
           <Button Content="Light / dark" Click="ToggleTheme" Margin="0,0,12,0" />
           <Button Content="LTR / RTL" Click="ToggleDirection" Margin="0,0,12,0" />
           <Button Content="12 / 24 hours" Click="ToggleClock" />
+          <CheckBox Name="FocusDateField" Content="Focus date input on entry" IsChecked="True" />
           <Button Content="Cycle date headers" Click="CycleDateHeaders" Margin="12,0,0,0" />
           <Button Content="Change selected day" Click="ChangeSelectedDay" Margin="12,0,0,0" />
           <Button Content="Years 1–9999" Click="UseFullYearRange" Margin="12,0,0,0" />
@@ -20,8 +21,8 @@
         <TextBlock Text="{Binding #Date.DisplayedMonth, StringFormat='First visible month: {0:yyyy-MM}'}" />
         <TextBlock Text="Hover or focus either month arrow for its tooltip. Open the year selector, use arrows and Enter, or Tab / Shift+Tab to leave and return. In the calendar, Left / Right skips disabled dates and animates across month boundaries." TextWrapping="Wrap" />
         <WrapPanel>
-          <m3:DatePicker Name="Date" Margin="0,0,24,0" />
-          <m3:DateRangePicker Name="Range" Width="420" Height="600" />
+          <m3:DatePicker Name="Date" AutoFocusInput="{Binding #FocusDateField.IsChecked}" Margin="0,0,24,0" />
+          <m3:DateRangePicker Name="Range" AutoFocusInput="{Binding #FocusDateField.IsChecked}" Width="420" Height="600" />
         </WrapPanel>
         <WrapPanel>
           <Button Content="Range: previous month" Click="PreviousRangeMonth" Margin="0,0,12,0" />
