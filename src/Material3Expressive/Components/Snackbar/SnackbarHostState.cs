@@ -53,12 +53,22 @@ public sealed class SnackbarHostState : ObservableObject
             cancellationToken.ThrowIfCancellationRequested();
             var data = new Data(visuals);
             using var registration = cancellationToken.Register(() => data.Completion.TrySetCanceled(cancellationToken));
-            CurrentSnackbarData = data;
-            return await data.Completion.Task.ConfigureAwait(true);
+            try
+            {
+                CurrentSnackbarData = data;
+                var result = await data.Completion.Task.ConfigureAwait(true);
+                // suspendCancellableCoroutine checks the caller's job when delivering a resumed result.
+                cancellationToken.ThrowIfCancellationRequested();
+                return result;
+            }
+            finally
+            {
+                CurrentSnackbarData = null;
+            }
         }
         finally
         {
-            CurrentSnackbarData = null;
+            // Like Mutex.withLock, unlock even if a synchronous property observer throws on clear.
             Release();
         }
     }

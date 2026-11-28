@@ -65,7 +65,10 @@ MaterialVibrantIconButtonTheme，保留既有 DismissActionForeground 候选与�
 
 ## 状态、动画和生命周期
 
-ShowSnackbarAsync 公平 FIFO 排队。动作/关闭使任务立即完成，退出动画可能仍在运行；
+ShowSnackbarAsync 公平 FIFO 排队。动作或关闭恢复当前请求，交付结果时退出动画可能仍在运行。
+固定 SnackbarHost.kt 在 `Mutex.withLock` 内使用 `suspendCancellableCoroutine`。本轮授权下，
+本地在等待动作结果后检查调用方 token，保留恢复执行前取消优先的语义。清空当前消息时会同步通知
+属性订阅者；即使通知抛错，外层 finally 仍向队列交还执行权，当前任务向调用方报告异常。
 调用方取消会移除当前项或排队项。没有 Host 时，请求等待明确结果或取消。
 Host 分离只结束自身计时和动画，不结束应用持有的请求；重挂显示当前项并重新计时。
 普通超时经已有 AnimationScope.DelayAsync 使用根 TimeProvider，Short/Long 的 4/10 秒不受动画帧或 DurationScale 影响。
@@ -99,7 +102,7 @@ BadgedBox 锚点基线已接入并由双端组合验证；任意复杂自定义�
 未实现 Compose dismiss 语义入口，以 Invoke 暴露当前项关闭；实际辅助技术
 体验未经验证。文字像素、实体桌面、其他操作系统也未经验证。
 
-- [SnackbarHostStateTests](../../../../tests/Material3Expressive.Tests/SnackbarHostStateTests.cs)：默认时长、FIFO、当前/排队取消、自定义数据与幂等结果
+- [SnackbarHostStateTests](../../../../tests/Material3Expressive.Tests/SnackbarHostStateTests.cs)：默认时长、FIFO、当前/排队取消、结果交付前取消、通知异常后的队列交接、自定义数据与幂等结果
 - `SnackbarTimeoutTests` 用现有 ManualTimeProvider 检查精确期限、动画速度独立性、队列、状态/模板替换、卸载和重挂；默认系统时间仍由 SnackbarHostTests 覆盖。
 - [SnackbarHostTests](../../../../tests/Material3Expressive.Tests/SnackbarHostTests.cs)：退出保留、状态/模板替换、真实 4/10 秒超时、卸载/重挂与 automation
 - [SnackbarButtonThemeTests](../../../../tests/Material3Expressive.Tests/SnackbarButtonThemeTests.cs)：动作度量、字体、Core Close 路径、交互布局与颜色

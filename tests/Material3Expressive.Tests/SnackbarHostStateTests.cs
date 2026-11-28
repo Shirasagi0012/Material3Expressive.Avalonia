@@ -110,6 +110,51 @@ public class SnackbarHostStateTests
         state.CurrentSnackbarData!.Dismiss(); await next;
     }
 
+    [Fact]
+    public async Task FailedClearNotificationStillHandsOffToTheQueuedRequest()
+    {
+        var state = new SnackbarHostState();
+        var token = TestContext.Current.CancellationToken;
+        var first = state.ShowSnackbarAsync("first", cancellationToken: token);
+        var second = state.ShowSnackbarAsync("second", cancellationToken: token);
+        var failure = new InvalidOperationException("Observer failed while clearing the first message.");
+        state.PropertyChanged += FailOnClear;
+        state.PropertyChanged += (_, _) =>
+        {
+            if (state.CurrentSnackbarData is { Visuals.Message: "second" } data) data.PerformAction();
+        };
+
+        state.CurrentSnackbarData!.Dismiss();
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => first));
+        Assert.Equal(SnackbarResult.ActionPerformed, await second.WaitAsync(TimeSpan.FromSeconds(5), token));
+        Assert.Null(state.CurrentSnackbarData);
+
+        void FailOnClear(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (state.CurrentSnackbarData is not null) return;
+            state.PropertyChanged -= FailOnClear;
+            throw failure;
+        }
+    }
+
+    [Fact]
+    public async Task CallerCancellationBeforeResultDeliveryWinsOverAnAction()
+    {
+        var state = new SnackbarHostState();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        state.PropertyChanged += (_, _) =>
+        {
+            if (state.CurrentSnackbarData is not { } data) return;
+            data.PerformAction();
+            cancellation.Cancel();
+        };
+
+        var request = state.ShowSnackbarAsync("first", cancellationToken: cancellation.Token);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Null(state.CurrentSnackbarData);
+    }
+
     private sealed class CustomVisuals : ISnackbarVisuals
     {
         public string Message => "custom";
