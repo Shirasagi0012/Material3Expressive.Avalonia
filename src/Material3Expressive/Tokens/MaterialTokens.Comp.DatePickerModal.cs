@@ -26,10 +26,7 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<double> DayCellWidth = new("md.comp.datepickermodal.day-cell-width");
             public static readonly MaterialTokenKey<double> DayCellHeight = new("md.comp.datepickermodal.day-cell-height");
             public static readonly MaterialTokenKey<double> RangeIndicatorTopOffset = new("md.comp.datepickermodal.range-indicator-top-offset");
-            public static readonly MaterialTokenKey<double> YearGridWidth = new("md.comp.datepickermodal.year-grid-width");
-            public static readonly MaterialTokenKey<Thickness> YearGridVerticalMargin = new("md.comp.datepickermodal.year-grid-vertical-margin");
-            public static readonly MaterialTokenKey<double> YearCellWidth = new("md.comp.datepickermodal.year-cell-width");
-            public static readonly MaterialTokenKey<double> YearCellHeight = new("md.comp.datepickermodal.year-cell-height");
+            public static readonly MaterialTokenKey<Thickness> YearRowSpacing = new("md.comp.datepickermodal.year-row-spacing");
             public static readonly MaterialTokenKey<double> YearScrollHeight = new("md.comp.datepickermodal.year-scroll-height");
             public static readonly MaterialTokenKey<Thickness> RangeMonthTitleMargin = new("md.comp.datepickermodal.range-month-title-margin");
             public static readonly MaterialTokenKey<Thickness> InputMargin = new("md.comp.datepickermodal.input-margin");

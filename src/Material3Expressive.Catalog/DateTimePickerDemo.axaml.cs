@@ -28,6 +28,12 @@ public partial class DateTimePickerDemo : Window
         Date.Culture = culture;
         Range.Culture = culture;
     }
+    private void UseFullYearRange(object? sender, RoutedEventArgs e)
+    {
+        Date.MinYear = 1;
+        Date.MaxYear = 9999;
+    }
+
     private void ToggleDateFormatter(object? sender, RoutedEventArgs e)
     {
         var formatter = Date.DateFormatter is null ? new IsoDateFormatter() : null;

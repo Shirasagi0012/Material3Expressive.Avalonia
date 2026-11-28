@@ -73,7 +73,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
     private StackPanel? _calendar;
     private DateMonthStrip? _monthStrip;
     private Button? _monthButton, _previousMonth, _nextMonth;
-    private Panel? _yearButtons;
+    private DatePickerLazyColumn? _yearRows;
     private AnimatedVisibility? _yearPane;
     private readonly List<TextBox> _inputs = [];
 
@@ -293,6 +293,8 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         {
             _body = new Grid { Tag = Mode };
             _rangeList = null;
+            _yearRows = null;
+            _yearPane = null;
             _monthStrip = null;
             _calendar = null;
             _months.Clear();
@@ -330,12 +332,18 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         BindGridLengthToken(navigation.ColumnDefinitions[2], ColumnDefinition.WidthProperty,
             navigation, Comp.DatePickerModal.NavigationButtonSize);
         var calendar = new StackPanel();
-        var years = new WrapPanel { Orientation = Orientation.Horizontal };
+        var firstYear = FirstYear;
+        var lastYear = LastYear;
+        var rowCount = (lastYear - firstYear) / DateYearRow.Columns + 1;
+        int InitialRow() => Math.Max(0, _month.Year - firstYear - DateYearRow.Columns) / DateYearRow.Columns;
         var yearDivider = new Separator { Focusable = true };
         Button? month = null;
+        var years = new DatePickerLazyColumn(rowCount, InitialRow(), CreateYearRow);
         void FocusDisplayedYear()
         {
-            var selected = years.Children.OfType<Button>().FirstOrDefault(button => Equals(button.Tag, _month.Year));
+            years.BringRowIntoView((_month.Year - firstYear) / DateYearRow.Columns);
+            years.UpdateLayout();
+            var selected = years.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => Equals(button.Tag, _month.Year));
             if (selected?.Focus(NavigationMethod.Tab) != true)
                 TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(NavigationDirection.Down);
         }
@@ -350,22 +358,33 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) FocusDisplayedYear();
             else ExitYears(false);
         };
-        BindToken(years, Layoutable.WidthProperty, Comp.DatePickerModal.YearGridWidth);
-        BindToken(years, Layoutable.MarginProperty, Comp.DatePickerModal.YearGridVerticalMargin);
-        for (int year = FirstYear; year <= LastYear; year++)
+        BindToken(years, Layoutable.HeightProperty, Comp.DatePickerModal.YearScrollHeight);
+        BindToken(years, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
+        Control CreateYearRow(int index)
         {
-            int selected = year;
+            var row = new DateYearRow();
+            // Arrangement.spacedBy has no trailing gap after the final row.
+            if (index + 1 < rowCount) BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.YearRowSpacing);
+            for (var column = 0; column < DateYearRow.Columns; column++)
+            {
+                var year = firstYear + index * DateYearRow.Columns + column;
+                if (year <= lastYear) row.Children.Add(CreateYear(year));
+            }
+            return row;
+        }
+        Button CreateYear(int year)
+        {
             Button button = Button(year.ToString(Culture), () => {
                 _years = false;
                 if (_yearPane is { }) _yearPane.Visible = false;
                 if (_previousMonth is { }) _previousMonth.IsVisible = _nextMonth!.IsVisible = true;
-                var target = new DateOnly(selected, _month.Month, 1);
+                var target = new DateOnly(year, _month.Month, 1);
                 _monthStrip?.JumpToMonth(target);
             });
             button.Tag = year;
             button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialDateYearTheme"));
-            BindToken(button, Layoutable.WidthProperty, Comp.DatePickerModal.YearCellWidth);
-            BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.YearCellHeight);
+            BindToken(button, Layoutable.WidthProperty, Comp.DatePickerModal.SelectionYearContainerWidth);
+            BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.SelectionYearContainerHeight);
             button.Classes.Set("selected", year == _month.Year);
             button.Classes.Set("today", year == DateTime.Today.Year);
             button.IsEnabled = owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true;
@@ -380,18 +399,33 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
                 {
                     var direction = e.Key switch { Key.Left => NavigationDirection.Left, Key.Right => NavigationDirection.Right,
                         Key.Up => NavigationDirection.Up, _ => NavigationDirection.Down };
+                    if (e.Key is Key.Up or Key.Down)
+                    {
+                        var row = (year - firstYear) / DateYearRow.Columns;
+                        var step = e.Key == Key.Up ? -1 : 1;
+                        var enabled = owner.GetValue(DatePicker.IsYearSelectableProperty);
+                        for (var i = row + step; i >= 0 && i < rowCount; i += step)
+                        {
+                            var start = firstYear + i * DateYearRow.Columns;
+                            var preferred = start + (year - firstYear) % DateYearRow.Columns;
+                            var target = Enumerable.Range(start, Math.Min(DateYearRow.Columns, lastYear - start + 1))
+                                .Where(y => enabled?.Invoke(y) ?? true)
+                                .OrderBy(y => Math.Abs(y - preferred)).FirstOrDefault();
+                            if (target == 0) continue;
+                            var container = (DateYearRow)button.FindAncestorOfType<DatePickerLazyColumn>()!.RowForDirectionalFocus(i);
+                            ((Button)container.Children[target - start]).Focus(NavigationMethod.Directional);
+                            e.Handled = true;
+                            return;
+                        }
+                    }
                     TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(direction);
                     e.Handled = true;
                 }
             };
-            years.Children.Add(button);
+            return button;
         }
 
-        var scroll = new ScrollViewer {
-            Content = years, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-        BindToken(scroll, Layoutable.HeightProperty, Comp.DatePickerModal.YearScrollHeight);
-        var yearContent = new StackPanel { Children = { scroll, yearDivider } };
+        var yearContent = new StackPanel { Children = { years, yearDivider } };
         yearContent.Bind(Panel.BackgroundProperty, new Binding(nameof(TemplatedControl.Background)) { Source = owner });
         var yearVisibility = new AnimatedVisibility {
             Visible = _years, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true, Content = yearContent,
@@ -407,7 +441,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             {
                 Dispatcher.UIThread.Post(() => {
                     if (!_years || !years.IsAttachedToVisualTree()) return;
-                    scroll.Offset = new Vector(0, Math.Max(0, ((_month.Year - FirstYear - 3) / 3) * years.Children.OfType<Button>().First().Height));
+                    years.ScrollToRow(InitialRow());
                     FocusDisplayedYear();
                 });
             }
@@ -445,7 +479,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         _monthButton = month;
         _previousMonth = previous;
         _nextMonth = next;
-        _yearButtons = years;
+        _yearRows = years;
         _yearPane = yearVisibility;
         _body!.Children.Add(content);
     }
@@ -457,8 +491,8 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         _monthStrip?.ShowMonth(_month);
         _previousMonth.IsEnabled = _monthStrip?.CanScrollPrevious ?? false;
         _nextMonth.IsEnabled = _monthStrip?.CanScrollNext ?? false;
-        if (_yearButtons is null) return;
-        foreach (Button button in _yearButtons.Children.OfType<Button>())
+        if (_yearRows is null) return;
+        foreach (Button button in _yearRows.GetVisualDescendants().OfType<Button>())
             button.Classes.Set("selected", button.Tag is int year && year == _month.Year);
     }
 

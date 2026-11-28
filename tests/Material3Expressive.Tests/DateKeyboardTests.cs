@@ -75,6 +75,41 @@ public class DateKeyboardTests
         {window.KeyPress(key,modifiers,PhysicalKey.None,null);window.KeyRelease(key,modifiers,PhysicalKey.None,null);Flush();}
         void Flush(){Dispatcher.UIThread.RunJobs();window.UpdateLayout();Dispatcher.UIThread.RunJobs();}
     }
+    [AvaloniaFact]
+    public void YearGridOnlyRealizesVisibleRowsAndKeepsSelectionWhenScrolling()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker { MinYear = 1, MaxYear = 9999, DisplayedMonth = new(7500, 2, 1),
+            Culture = CultureInfo.GetCultureInfo("en-US") };
+        var window = DialogTests.Show(picker);
+        try
+        {
+            var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            Assert.DoesNotContain(picker.GetVisualDescendants().OfType<Button>(), b => b.Tag is int);
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(month)).Invoke();
+            for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            var grid = picker.GetVisualDescendants().OfType<DatePickerLazyColumn>().Single();
+            Assert.Equal((7500 - 1 - 3) / 3, grid.FirstVisibleIndex);
+            Assert.InRange(grid.Children.Count, 6, 8);
+            grid.Consume(104); window.UpdateLayout();
+            Assert.Equal((7500 - 1 - 3) / 3 + 2, grid.FirstVisibleIndex);
+            Assert.Equal(new DateOnly(7500, 2, 1), picker.DisplayedMonth);
+            var edge = grid.GetVisualDescendants().OfType<Button>().OrderBy(b => (int)b.Tag!).Last();
+            Assert.True(edge.Focus());
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            Assert.Equal((int)edge.Tag! + 3, (window.FocusManager!.GetFocusedElement() as Button)?.Tag);
+            grid.ScrollToRow(3332); window.UpdateLayout();
+            Assert.False(grid.CanScrollNext);
+            var last = grid.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, 9999));
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(last)).Invoke();
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+            Assert.Equal(new DateOnly(9999, 2, 1), picker.DisplayedMonth);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

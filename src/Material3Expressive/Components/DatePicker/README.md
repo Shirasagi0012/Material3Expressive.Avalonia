@@ -129,5 +129,8 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 放在 StackPanel、WrapPanel 或外层 ScrollViewer 中时显式设置 `Height` / `MaxHeight`。
 迁移：原 `DatePickerModal.RangeMonthListHeight` Token 已移除，改用范围选择器的标准高度约束；
 范围日历不再固定为 400 DIP 的内部视口。单日月历的自然高度不变。
-年份列表仍使用 Avalonia 滚动；两种月历都尚未提供通用 LazyList 的嵌套滚动协议。
+年份面板按三列显示，在打开和滚动时按需创建可见行。可用滚轮、触摸拖动或上下方向键浏览整个年份范围。Catalog 的 “Years 1–9999” 可直接试用。
+自定义年份布局资源时，用已有的 `CalendarHorizontalPadding` 设置边距，`SelectionYearContainerWidth/Height` 设置按钮尺寸，
+`YearRowSpacing`（Thickness 的 Bottom）设置行距。原 `YearGridWidth`、`YearGridVerticalMargin`、`YearCellWidth`、`YearCellHeight` 已移除。
+月历与年份面板尚未提供跨组件嵌套滚动协议。
 视觉比较允许真实日期文字，但文字或像素不一致不代表已经接受为正确外观。维护说明见 [INTERNALS.md](INTERNALS.md)。
