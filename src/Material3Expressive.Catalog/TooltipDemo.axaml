@@ -44,6 +44,21 @@
         <m3:IconButton Symbol="Settings" />
       </m3:TooltipBox>
     </StackPanel>
+    <TextBlock Text="Legacy tooltip positioning" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <m3:TooltipBox x:Name="LegacyPlain">
+        <m3:TooltipBox.Tooltip><m3:PlainTooltip Content="Centered on this anchor" /></m3:TooltipBox.Tooltip>
+        <Button Content="Plain" />
+      </m3:TooltipBox>
+      <m3:TooltipBox x:Name="LegacyCentered" Grid.Column="1" HorizontalAlignment="Center">
+        <m3:TooltipBox.Tooltip><m3:PlainTooltip Content="Center, then try each edge" /></m3:TooltipBox.Tooltip>
+        <Button Content="Centered" />
+      </m3:TooltipBox>
+      <m3:TooltipBox x:Name="LegacyRich" Grid.Column="2">
+        <m3:TooltipBox.Tooltip><m3:RichTooltip Title="Placement" Content="First try the left edge of this anchor." /></m3:TooltipBox.Tooltip>
+        <Button Content="Rich" />
+      </m3:TooltipBox>
+    </Grid>
     <CheckBox Content="Enable hover and long-press input" IsChecked="{Binding #HoldArea.EnableUserInput, Mode=TwoWay}" />
     <m3:TooltipBox x:Name="HoldArea" HorizontalAlignment="Left" LongPressDuration="0:0:0.75">
       <m3:TooltipBox.Tooltip><m3:PlainTooltip Content="Shown after a 750 ms touch or pen hold" /></m3:TooltipBox.Tooltip>

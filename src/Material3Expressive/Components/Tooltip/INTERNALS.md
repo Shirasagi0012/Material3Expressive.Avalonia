@@ -183,3 +183,9 @@ float/double AABB 坐标约 10^-6 DIP 差异被精确比较标为 different，Po
 未对坐标取整或修改门禁。变换时间线包含缩放、平移、旋转、原位修改变换、内容变宽、布局移动、清除变换和重开。
 
 自定义形状验证：`TooltipCaretTests` 覆盖尺寸/方向回调、调用方路径不变、优先级与回退；阴影模块测试覆盖三次曲线快照。双端 `tooltip-shape` 66 例包含凹形、三次曲线、圆弧、孔洞、空路径、相对尺寸、四方向、RTL、Plain/Rich 与动态尺寸，使用固定 Core 的实际 GenericShape 与 Tooltip。`tooltip-shape-verified` 无超差、无执行错误，全部重复稳定；精确与容差内结果分别保留，不把容差内称为像素完全相等。
+
+## 旧版位置策略
+
+固定两仓 Tooltip.kt 中的 rememberPlainTooltipPositionProvider、rememberRichTooltipPositionProvider 和仅接收 spacing 的 rememberTooltipPositionProvider 仍有不同的边缘回退。按本轮新增 API 授权，经由既有 ITooltipPositionProvider 暴露三种行为，使用 Kotlin 整数除法和物理左右语义，允许超出窗口。上述三种 provider 在上游均为匿名类型，其箭头走原有默认上下路径。指定方向的现行定位器与其单独的夹取规则继续适用。
+
+legacy-tooltip-placement 运行 20261128-204616-6a6bbaf1 的 12 例、24 个采样均严格相等，含实际弹层与箭头图像、贴边、分数间距、RTL 和运行中移动及调整尺寸。重复采集稳定。TooltipPositionTests 与 TooltipBoxTests 共 66 项通过。

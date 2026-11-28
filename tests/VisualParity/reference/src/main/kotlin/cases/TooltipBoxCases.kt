@@ -1,4 +1,5 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+@file:Suppress("DEPRECATION")
 package parity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MutatorMutex
@@ -27,7 +28,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class TooltipBoxConfig(val position:String="Above",val x:Int=112,val y:Int=80,val rtl:Boolean=false,
     val dark:Boolean=false,val spacing:Double=4.0,val contentWidth:Double=64.0,val contentHeight:Double=8.0,
     val action:String="none",val persistent:Boolean=false,val enabled:Boolean=true,val hasAction:Boolean=false,val elevation:Double=0.0,
-    val anchorScale:Double=1.0,val rich:Boolean=false,val pointerKind:String="Touch",val longPressMilliseconds:Int=500,val caret:Boolean=false,val caretWidth:Double=16.0,val caretHeight:Double=8.0,val caretShape:String="none")
+    val anchorScale:Double=1.0,val rich:Boolean=false,val pointerKind:String="Touch",val longPressMilliseconds:Int=500,val caret:Boolean=false,val caretWidth:Double=16.0,val caretHeight:Double=8.0,val caretShape:String="none", val legacyPlacement:String?=null)
 @ParitySuite("tooltip-box") class TooltipBoxCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer,false)
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=capture(writer,true)
@@ -130,7 +131,12 @@ import kotlinx.serialization.Serializable
                         // AnchorScale is the anchor's own modifier, matching TooltipBox.RenderTransform.
                         // A graphicsLayer on the enclosing Box instead transforms the popup anchor's ancestor.
                         TooltipBox(modifier=Modifier.graphicsLayer(scaleX=config.anchorScale.toFloat(),scaleY=config.anchorScale.toFloat()),
-                            positionProvider=TooltipDefaults.rememberTooltipPositionProvider(anchorPosition,config.spacing.toFloat().dp),state=state,
+                            positionProvider=when(config.legacyPlacement) {
+                                "Plain" -> TooltipDefaults.rememberPlainTooltipPositionProvider(config.spacing.dp)
+                                "Rich" -> TooltipDefaults.rememberRichTooltipPositionProvider(config.spacing.dp)
+                                "Centered" -> TooltipDefaults.rememberTooltipPositionProvider(spacingBetweenTooltipAndAnchor = config.spacing.dp)
+                                else -> TooltipDefaults.rememberTooltipPositionProvider(anchorPosition,config.spacing.toFloat().dp)
+                            },state=state,
                             enableUserInput=dynamic&&enabled&&config.action !in setOf("outside","request","resize"),hasAction=config.hasAction,
                             onDismissRequest=if(config.action=="request")({requests++})else null,tooltip={
                                 val body:@Composable ()->Unit={

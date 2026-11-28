@@ -145,3 +145,14 @@ TooltipBox 显示时保持原焦点，HasAction=True 且可见时会消费 Tab�
 等待时间不随动画速度改变。Catalog 的无焦点长按区域可单独体验这一交互。
 文字像素、物理触摸/笔和屏幕阅读器播报仍需专项验证。
 [Catalog 示例](../../../Material3Expressive.Catalog/TooltipDemo.axaml)展示原生、简单和富内容提示。内部机制与已确认差异见 [INTERNALS.md](INTERNALS.md)。
+
+## 旧版垂直定位
+
+需要复现固定版本旧 Tooltip 的边缘行为时，为 TooltipBox 配置 PositionProvider。
+
+```csharp
+box.PositionProvider = TooltipDefaults.CreateLegacyPositionProvider(
+    LegacyTooltipPlacement.Rich, spacing: 4, renderScaling: window.RenderScaling);
+```
+
+Plain 将提示居中于锚点；Rich 优先对齐物理左边，越过窗口右侧才尝试对齐右边，两侧都放不下则居中。Centered 优先居中，越过一侧时改对齐锚点该侧。三者均先尝试上方，放不下则转到下方，最终坐标可以越过视口。它们使用当前窗口渲染比例将间距转成物理像素，窗口缩放改变时重新创建。Catalog 的 **Legacy tooltip positioning** 可在窗口两侧观察这三条路径。

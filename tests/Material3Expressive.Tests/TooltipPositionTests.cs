@@ -48,6 +48,28 @@ public class TooltipPositionTests
             new(40, 24), TooltipSide.Right, 4, false));
     }
 
+    [Theory]
+    [InlineData(LegacyTooltipPlacement.Plain, 2, 44, -10)]
+    [InlineData(LegacyTooltipPlacement.Plain, 280, 44, 268)]
+    [InlineData(LegacyTooltipPlacement.Rich, 2, 44, 2)]
+    [InlineData(LegacyTooltipPlacement.Rich, 280, 44, 256)]
+    [InlineData(LegacyTooltipPlacement.Rich, 50, 341, -110)]
+    [InlineData(LegacyTooltipPlacement.Centered, 2, 44, 2)]
+    [InlineData(LegacyTooltipPlacement.Centered, 280, 44, 256)]
+    [InlineData(LegacyTooltipPlacement.Centered, 50, 341, 50)]
+    public void LegacyPlacementUsesPhysicalEdgesIncludingOversizedAndFractionalSpacing(
+        LegacyTooltipPlacement placement, int left, int width, int x)
+    {
+        var provider = TooltipDefaults.CreateLegacyPositionProvider(placement, 2.25, 2);
+        foreach (var rtl in new[] { false, true })
+        {
+            Assert.Equal(new PixelPoint(x, 24), provider.CalculatePosition(new(left, 49, 20, 20),
+                new(300, 50), rtl, new(width, 20)));
+            Assert.Equal(new PixelPoint(x, 26), provider.CalculatePosition(new(left, 1, 20, 20),
+                new(300, 8), rtl, new(width, 20)));
+        }
+    }
+
     [Fact]
     public void OddPixelExtent_UsesKotlinIntegerDivision() =>
         Assert.Equal(new PixelPoint(96, 72), TooltipPosition.Calculate(new(100, 100, 20, 20),

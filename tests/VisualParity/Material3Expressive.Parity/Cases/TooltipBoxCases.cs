@@ -22,7 +22,7 @@ public sealed record TooltipBoxConfig(string Position = "Above", int X = 112, in
     bool Dark = false, double Spacing = 4, double ContentWidth = 64, double ContentHeight = 8,
     string Action = "none", bool Persistent = false, bool Enabled = true, bool HasAction = false, double Elevation = 0,
     double AnchorScale = 1, bool Rich = false, string PointerKind = "Touch", int LongPressMilliseconds = 500,
-    bool Caret = false, double CaretWidth = 16, double CaretHeight = 8, string CaretShape = "none");
+    bool Caret = false, double CaretWidth = 16, double CaretHeight = 8, string CaretShape = "none", string? LegacyPlacement = null);
 
 [ParitySuite("tooltip-box")]
 public sealed class TooltipBoxCases
@@ -124,6 +124,9 @@ public sealed class TooltipBoxCases
             LongPressDuration = TimeSpan.FromMilliseconds(config.LongPressMilliseconds),
             RenderTransform = new ScaleTransform(config.AnchorScale, config.AnchorScale),
             EnableUserInput = dynamic && config.Enabled && config.Action is not ("outside" or "request" or "resize"), HasAction = config.HasAction };
+        if (config.LegacyPlacement is { } legacy)
+            box.PositionProvider = TooltipDefaults.CreateLegacyPositionProvider(
+                Enum.Parse<LegacyTooltipPlacement>(legacy), config.Spacing, AvaloniaHost.RenderScale);
         int requests = 0, presses = 0;
         var applicationCancelled = false;
         async Task ShowDefault()
