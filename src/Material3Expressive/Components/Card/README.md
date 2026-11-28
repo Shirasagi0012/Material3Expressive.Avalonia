@@ -101,6 +101,17 @@ TopStart 放置，默认不接收宿主的最小高度，也不被强制拉伸�
 它不是任意控件的透明 weight 修饰器。普通直接子项保持现有行为。
 Catalog **Weighted card content** 展示比例、Fill 和逻辑对齐。
 
+### 跨子项对齐内容
+
+当每一行的图标宽度不同时，可让列按图标后面文字的起点对齐。在直接子项上设置 `m3:CardColumn.AlignmentLine="24"`，表示对齐点距离此项逻辑起点 24 DIP。列宽会同时容纳各行在对齐点前后的内容，RTL 时随方向镜像。Catalog 的 **Shared alignment line** 滑块可改变第二行的缩进。
+
+```csharp
+CardColumn.SetAlignmentLine(firstRow, 24);
+CardColumn.SetAlignBy(secondRow, measured => measured.Width / 2);
+```
+
+`AlignBy` 按测量后的尺寸计算，优先于固定值和通常的水平对齐。回调返回 null 表示此项已选择相对对齐、但没有可用的线，此时放在物理左侧。将回调清空并清除固定值即可恢复普通对齐。
+
 三种卡片的普通与可点击模式均支持 `Shape`。例如保留默认描边颜色、使用两角切角：
 
 ```xml

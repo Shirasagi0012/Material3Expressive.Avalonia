@@ -98,7 +98,7 @@ Card 的数值适配范围以组件确认记录为准。
 [Surface 描边](../../../../docs/DECISIONS.md)，不在组件内建立另一套规则。
 
 切角及自定义路径通过 Shape 接入共享 Surface；权重/Fill/逻辑对齐通过显式 CardColumnItem 提供。
-任意 Control 的透明 ColumnScope.weight、alignBy 与 intrinsic weight 测量尚未实现；文字栅格和完整真实设备输入仍未经验证。共享源入口授权见引入提交 `e89f5fc8`。
+任意 Control 的透明 ColumnScope.weight 与 intrinsic weight 测量尚未实现；文字栅格和完整真实设备输入仍未经验证。共享源入口授权见引入提交 `e89f5fc8`。
 
 切角卡片新增验证位于双端 `material-shape` 族，包含三种主题、普通/可点击、RTL、焦点、波纹及动态尺寸。
 方向切换瞬间 Core 描边保留旧方向的六个卡片用例仍超差，详见 [Surface 已知差异](../Surface/INTERNALS.md#3-已确认决定与已知差异)；
@@ -143,3 +143,11 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family card
 ./tests/VisualParity/parity.ps1 self-test --family focus-ring
 ```
+
+## 子项对齐线
+
+固定两仓 Column.kt、RowColumnImpl.kt 和 RowColumnMeasurePolicy.kt 的对应文件相同。本轮按新增 API 授权为 CardColumn 的直接子项增加 AlignmentLine 和 AlignBy；显式权重宿主也可参与。前者由调用方直接提供已知位置，后者使用测量后的 Size 求线。Avalonia 尚无 Compose 任意子树的命名 AlignmentLine 传播 API，嵌套元素的线应由直接子项提供。原先用 CardColumnItem 解决 Box 的最低高度和子内容独立布局，有其单独用途。
+
+在物理像素中分别取线前、线后最大范围，连同最大子项宽度决定列宽。布局按共同线减去子项的线定位。负数和越过子项宽度的线均可参与；回调返回 null 对应 AlignmentLine.Unspecified，包括 RTL 下的物理左侧回退。普通行不参与对齐组。变更条目附加属性会重新测量父列。
+
+card-alignment-line 运行 20261128-203917-e6d2d40e 的四例、20 个采样全部严格相等，包含每个子项的实际边框与整图，重复采集稳定。CardColumnTests 18 项通过。

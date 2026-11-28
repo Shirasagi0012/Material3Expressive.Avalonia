@@ -181,6 +181,21 @@
                             <m3:CardColumnItem Weight="1" Alignment="End"><TextBlock Text="End" /></m3:CardColumnItem>
                         </m3:CardColumn>
                     </m3:OutlinedCard>
+                    <m3:OutlinedCard Width="240" Margin="0,0,16,16">
+                        <StackPanel Margin="16" Spacing="8">
+                            <TextBlock Text="Shared alignment line" />
+                            <Slider x:Name="CardLineOffset" Minimum="0" Maximum="60" Value="22" />
+                            <m3:CardColumn>
+                                <Grid m3:CardColumn.AlignmentLine="8" ColumnDefinitions="8,Auto">
+                                    <TextBlock Grid.Column="1" Text="Departure" />
+                                </Grid>
+                                <Grid m3:CardColumn.AlignmentLine="{Binding #CardLineOffset.Value}" ColumnDefinitions="Auto,Auto">
+                                    <Border Width="{Binding #CardLineOffset.Value}" />
+                                    <TextBlock Grid.Column="1" Text="Arrival" />
+                                </Grid>
+                            </m3:CardColumn>
+                        </StackPanel>
+                    </m3:OutlinedCard>
                 </WrapPanel>
                 <TextBlock Text="Segmented button" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <m3:SingleChoiceSegmentedButtonRow>

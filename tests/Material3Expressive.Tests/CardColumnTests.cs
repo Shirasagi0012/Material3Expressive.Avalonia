@@ -145,6 +145,52 @@ public class CardColumnTests
         Layout(column, 100); Assert.Equal(100, item.Bounds.Height);
     }
 
+    [AvaloniaFact]
+    public void RelativeLinesReserveTheirBeforeAndAfterExtentsAcrossWeightedAndDirectChildren()
+    {
+        var a = new RecordingChild(44, 12);
+        var b = Item(1);
+        CardColumn.SetAlignmentLine(a, 6);
+        CardColumn.SetAlignBy(b, size => size.Width - 2);
+        var column = new CardColumn { Children = { a, b } };
+        Layout(column, 40);
+        Assert.Equal(new Size(56, 40), column.DesiredSize);
+        Assert.Equal(new Rect(12, 0, 44, 12), a.Bounds);
+        Assert.Equal(new Rect(0, 12, 20, 28), b.Bounds);
+        CardColumn.SetAlignmentLine(a, 32);
+        Layout(column, 40);
+        Assert.Equal(44, column.DesiredSize.Width);
+        Assert.Equal(14, b.Bounds.X);
+        a.IsVisible = false;
+        Layout(column, 40);
+        Assert.Equal(20, column.DesiredSize.Width);
+        Assert.Equal(0, b.Bounds.X);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnspecifiedLineUsesPhysicalLeftAndCallbackTakesPrecedence(bool rtl)
+    {
+        var a = new RecordingChild(20, 10);
+        var b = new RecordingChild(24, 15);
+        var flow = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var column = new CardColumn { Width = 80, FlowDirection = flow, Children = { a, b } };
+        CardColumn.SetAlignmentLine(a, 3);
+        CardColumn.SetAlignmentLine(b, -4);
+        CardColumn.SetAlignBy(a, _ => null);
+        Layout(column, 40);
+        Assert.Equal(rtl ? 60 : 0, a.Bounds.X);
+        Assert.Equal(4, b.Bounds.X);
+        CardColumn.SetAlignBy(a, null);
+        Layout(column, 40);
+        Assert.Equal(0, a.Bounds.X);
+        Assert.Equal(7, b.Bounds.X);
+        CardColumn.SetAlignmentLine(b, double.NaN);
+        Layout(column, 40);
+        Assert.Equal(0, b.Bounds.X);
+    }
+
     private static CardColumnItem Item(double weight) => new() { Weight = weight, Child = new RecordingChild(20, 10) };
     private static void Layout(CardColumn column, double maxHeight)
     {
