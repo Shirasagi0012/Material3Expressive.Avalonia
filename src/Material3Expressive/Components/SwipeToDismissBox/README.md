@@ -52,6 +52,17 @@ await swipe.State.ResetAsync();
 `Dismissed` 在已提交状态不是 Settled 时通知；初始已消除状态也会通知，首次布局前方向可能为 Settled，
 处理器可更新业务集合，也可调用复位。
 
+### 按业务状态确认方向
+
+允许方向在布局期间已知时可设置两个方向开关。需要兼容 Compose 的确认回调时，可以在状态构造时传入当前渲染缩放和同步回调，例如：
+
+```csharp
+box.State = new SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled,
+    TopLevel.GetTopLevel(box)!.RenderScaling, value => value != SwipeToDismissBoxValue.EndToStart);
+```
+
+该重载使用构造时的缩放计算速度阈值。跨过中点也可能调用回调，因此回调应仅判断是否接受状态。手势释放被否决会回到当前值，程序化移动被否决时前景可以到达目标位置而逻辑值仍保持原值。业务删除可订阅 `Dismissed`。
+
 ## 内容槽与定制
 
 `Content` / `ContentTemplate` 是移动的前景，`BackgroundContent` / `BackgroundContentTemplate`

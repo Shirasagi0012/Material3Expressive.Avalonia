@@ -422,6 +422,60 @@ public class SwipeToDismissBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void ConfirmationCanVetoTheCrossingAndRollBackTheRelease()
+    {
+        using var clock = new MotionTestClockScope();
+        var events = new List<SwipeToDismissBoxValue>();
+        var box = Create();
+        box.State = new(SwipeToDismissBoxValue.Settled, 1, value =>
+        {
+            events.Add(value);
+            return value != SwipeToDismissBoxValue.StartToEnd;
+        });
+        var window = DialogTests.Show(box);
+        try
+        {
+            box.State.BeginDrag(); box.State.DragBy(160);
+            Assert.Equal(160, box.State.CurrentOffset);
+            Assert.Equal(SwipeToDismissBoxValue.Settled, box.State.CurrentValue);
+            Assert.Contains(SwipeToDismissBoxValue.StartToEnd, events);
+            var released = box.State.EndDrag(2000);
+            Assert.Equal(SwipeToDismissBoxValue.Settled, box.State.TargetValue);
+            Advance(clock, window, 30);
+            Assert.True(released.IsCompletedSuccessfully);
+            Assert.Equal(0, box.State.CurrentOffset);
+            box.State.SnapToAsync(SwipeToDismissBoxValue.StartToEnd).GetAwaiter().GetResult();
+            Assert.Equal(240, box.State.CurrentOffset);
+            Assert.Equal(SwipeToDismissBoxValue.Settled, box.State.SettledValue);
+            var allowed = box.State.DismissAsync(SwipeToDismissBoxValue.EndToStart);
+            Advance(clock, window, 30);
+            Assert.True(allowed.IsCompletedSuccessfully);
+            Assert.Equal(SwipeToDismissBoxValue.EndToStart, box.State.SettledValue);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, SwipeToDismissBoxValue.StartToEnd)]
+    [InlineData(2, SwipeToDismissBoxValue.Settled)]
+    public void LegacyReleaseCapturesVelocityDensityAtConstruction(double density, SwipeToDismissBoxValue target)
+    {
+        using var clock = new MotionTestClockScope();
+        var box = Create(); box.State = new(SwipeToDismissBoxValue.Settled, density, _ => true);
+        var window = DialogTests.Show(box);
+        try
+        {
+            box.State.BeginDrag(); box.State.DragBy(10);
+            var released = box.State.EndDrag(190);
+            Assert.Equal(target, box.State.TargetValue);
+            Advance(clock, window, 50);
+            Assert.True(released.IsCompletedSuccessfully);
+            Assert.Equal(target, box.State.SettledValue);
+        }
+        finally { window.Close(); }
+    }
+
     private static SwipeToDismissBox Create() => new()
     {
         Width = 240, Height = 64,

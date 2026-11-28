@@ -1,4 +1,5 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.InternalComposeUiApi::class)
+@file:Suppress("DEPRECATION")
 package parity
 
 import androidx.compose.foundation.background
@@ -20,7 +21,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class SwipeToDismissConfig(val initial:String="Settled",val startToEnd:Boolean=true,val endToStart:Boolean=true,
-    val rtl:Boolean=false,val gestures:Boolean=true,val width:Double=240.0,val autoSize:Boolean=false,val action:String="none")
+    val rtl:Boolean=false,val gestures:Boolean=true,val width:Double=240.0,val autoSize:Boolean=false,val action:String="none", val veto:String?=null)
 
 @ParitySuite("swipe-to-dismiss")
 class SwipeToDismissBoxCases {
@@ -86,11 +87,14 @@ class SwipeToDismissBoxCases {
         var gestures by mutableStateOf(c.gestures)
         var dismissals=0
         var lastDismissal="none"
+        val confirmations=mutableListOf<String>()
         val container=Probe(); val foreground=Probe(); val background=Probe()
         @Composable fun Content() {
             MaterialTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    state=rememberSwipeToDismissBoxState(SwipeToDismissBoxValue.valueOf(c.initial))
+                    state=if(c.veto == null) rememberSwipeToDismissBoxState(SwipeToDismissBoxValue.valueOf(c.initial))
+                        else rememberSwipeToDismissBoxState(initialValue=SwipeToDismissBoxValue.valueOf(c.initial),
+                            confirmValueChange={ value -> confirmations.add(value.name); value.name != c.veto })
                     scope=rememberCoroutineScope()
                     Box(Modifier.fillMaxSize().background(Color.White).padding(32.dp)) {
                         SwipeToDismissBox(state=state,
@@ -117,7 +121,8 @@ class SwipeToDismissBoxCases {
                     number("offset",state.requireOffset().toDouble()/ComposeHost.RenderScale,"dip","local","motion","swipe.offset","SwipeToDismissBoxState.requireOffset / density"),
                     number("progress",state.progress.toDouble(),"fraction",definition="swipe.progress"),
                     number("dismissals",dismissals.toDouble(),"count",definition="swipe.dismissals"),
-                    text("lastDismissal",lastDismissal,definition="swipe.last-dismissal"))),
+                    text("lastDismissal",lastDismissal,definition="swipe.last-dismissal")) + if(c.veto == null) emptyList() else
+                    listOf(text("confirmations",confirmations.joinToString(","),definition="swipe.confirmations"))),
                 ProbePoint("foreground","foreground","container",geometry(foreground)),
                 ProbePoint("background","background","container",geometry(background)))
         }

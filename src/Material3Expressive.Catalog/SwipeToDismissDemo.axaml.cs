@@ -25,6 +25,14 @@ public partial class SwipeToDismissDemo : Window
         try { await action; Status.Text = $"Settled: {Swipe.State.SettledValue}"; }
         catch (OperationCanceledException) { /* A new gesture, action or window close interrupts it. */ }
     }
+    private void ChangeConfirmation(object? sender, RoutedEventArgs e)
+    {
+        if (Swipe is null) return;
+        Swipe.State = ProtectRemoval.IsChecked == true
+            ? new SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, RenderScaling,
+                direction => direction != SwipeToDismissBoxValue.EndToStart)
+            : new SwipeToDismissBoxState();
+    }
     private void OnDirectionChanged(object? sender, RoutedEventArgs e) =>
         Swipe.FlowDirection = sender is CheckBox { IsChecked: true } ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 }

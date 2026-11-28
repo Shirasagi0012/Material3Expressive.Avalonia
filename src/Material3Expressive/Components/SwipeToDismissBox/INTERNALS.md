@@ -37,7 +37,7 @@
   替代方案是取消任务后另开恢复动画或保留已删除锚点；前者引入第二次操作生命周期，后者违背方向配置，均未采用。
   这是对历史待定项作出的本地适配，不宣称修复了参考端，不删除原失败场景或放宽严格 offset 检查。
 - Tween/Easing 的 Double 中间运算与 Compose Float 存在精确数值差异，普通消除 64ms 样本约为 0.000008 DIP。共享运行时的精度变更尚未批准。
-- 尚未移植废弃 confirmValueChange API。触屏、多指、完整嵌套滚动仲裁、跨屏 DPI 及非 Windows 桌面未经双端验证。
+- 已按本轮授权补齐兼容 confirmValueChange 的构造路径。早先优先支持动态方向锚点，仍作为默认路径；固定基线的旧构造器另行捕获 Density 并使用 targeted settle，因而须单独处理释放时否决、速度衰减和提交时否决。触屏、多指、完整嵌套滚动仲裁、跨屏 DPI 及非 Windows 桌面未经双端验证。
 - 历史验证使用仓外缓存及同版本依赖产物，当时 locked restore 受包源鉴权阻塞；本轮已能按锁文件恢复，不沿用该旧阻塞作为当前结论。
 
 ## 4. 验证入口
@@ -64,3 +64,5 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family swipe-to-dismiss
 ./tests/VisualParity/parity.ps1 self-test --case swipe-to-dismiss.dynamic.remove-anchor
 ```
+
+双端族 swipe-confirmation 的 12 例共 108 个采样（20261128-210340-3e6a1591）。LTR/RTL 快拖、低速回退、程序化消除和直接跳转涵盖允许与否决，逐次回调参数、状态、位移及图像全部严格相等，重复稳定。Swipe 与 AnchoredContainerInput 共 42 项行为测试通过。

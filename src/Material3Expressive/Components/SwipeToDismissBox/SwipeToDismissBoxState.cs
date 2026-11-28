@@ -24,6 +24,8 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     private double _currentOffset = double.NaN, _progress = 1, _density = 1;
     private float _offset = float.NaN, _velocity;
     private readonly Func<double, double> _positionalThreshold;
+    private readonly Func<SwipeToDismissBoxValue, bool>? _confirm;
+    private readonly float _legacyVelocityThreshold;
     // Insertion order is significant for ties in DraggableAnchors.closestAnchor.
     private (SwipeToDismissBoxValue Value, float Position)[] _anchors = [];
     private readonly HashSet<Control> _owners = [];
@@ -40,6 +42,19 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         _direction = SwipeToDismissBoxValue.Settled;
         _positionalThreshold = positionalThreshold ?? (_ => 56);
     }
+
+    /// <summary>Creates the confirmation-based state using the original release/decay behavior.</summary>
+    /// <param name="renderScaling">Device pixels per DIP captured for the release velocity threshold.</param>
+    public SwipeToDismissBoxState(SwipeToDismissBoxValue initialValue, double renderScaling,
+        Func<SwipeToDismissBoxValue, bool> confirmValueChange, Func<double, double>? positionalThreshold = null)
+        : this(initialValue, positionalThreshold)
+    {
+        if (!double.IsFinite(renderScaling) || renderScaling <= 0) throw new ArgumentOutOfRangeException(nameof(renderScaling));
+        _confirm = confirmValueChange ?? throw new ArgumentNullException(nameof(confirmValueChange));
+        _legacyVelocityThreshold = 125f * (float)renderScaling;
+    }
+
+    private bool Confirm(SwipeToDismissBoxValue value) => _confirm?.Invoke(value) ?? true;
 
     /// <summary>The closest anchor passed during the current movement, including mid-drag.</summary>
     public SwipeToDismissBoxValue CurrentValue => _current;
@@ -63,7 +78,11 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         CancelMutation();
         _dragging = false;
         if (!float.IsNaN(Position(value))) DragTo(Position(value));
-        SetSettled(value);
+        if (Confirm(value))
+        {
+            if (_confirm is not null && !float.IsNaN(Position(value))) DragTo(Position(value), _velocity);
+            SetSettled(value);
+        }
         Refresh();
         return Task.CompletedTask;
     }
@@ -151,7 +170,10 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         _dragging = false;
         // The no-target anchoredDrag completes before fling takes the mutex.
         CompleteAtClosest();
-        return Animate(ComputeTarget(velocity), true, velocity, default);
+        var target = ComputeTarget(velocity);
+        if (_confirm is null) return Animate(target, true, velocity, default);
+        var previous = CurrentValue;
+        return Animate(Confirm(target) ? target : previous, false, velocity, default, useDecay: true);
     }
     internal void CancelDrag()
     {
@@ -179,7 +201,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     {
         if (velocity == 0) return Closest(_offset);
         var forward = velocity > 0;
-        if (Math.Abs(velocity) >= 125 * _density) return Closest(_offset, forward);
+        if (Math.Abs(velocity) >= (_confirm is null ? 125 * _density : _legacyVelocityThreshold)) return Closest(_offset, forward);
         var left = Closest(_offset, false);
         var right = Closest(_offset, true);
         var distance = Math.Abs(Position(left) - Position(right));
@@ -188,14 +210,14 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         return Math.Abs(origin - _offset) >= threshold ? (forward ? right : left) : (forward ? left : right);
     }
 
-    private Task Animate(SwipeToDismissBoxValue value, bool fling, float velocity, CancellationToken cancellationToken)
+    private Task Animate(SwipeToDismissBoxValue value, bool fling, float velocity, CancellationToken cancellationToken, bool useDecay = false)
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         // AnchoredDraggable allows a programmatic target with no anchor (also before layout).
         if (!fling && float.IsNaN(Position(value)))
         {
-            SetSettled(value);
+            if (Confirm(value)) SetSettled(value);
             Refresh();
             return Task.CompletedTask;
         }
@@ -222,7 +244,25 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
                     var animation = new AnimationState<float>(new FloatConverter(), fling ? 0 : initial, AnimationVector.From([velocity]));
                     try
                     {
-                        if (fling || initial != target)
+                        var decay = useDecay && velocity * (target - initial) > 0
+                            ? DecayAnimationSpec.ExponentialDecay<float>() : null;
+                        var projected = decay?.CalculateTargetValue(initial, velocity);
+                        if (decay is not null && (velocity > 0 ? projected >= target : projected <= target))
+                        {
+                            var previous = initial;
+                            await SuspendAnimation.AnimateDecayAsync(scope, animation, decay, block: frame =>
+                            {
+                                var crossed = frame.Value < target && previous > target || frame.Value > target && previous < target;
+                                var next = frame.Value;
+                                if (crossed)
+                                    next = target == 0 ? 0 : target > 0 ? Math.Min(next, target) : Math.Max(next, target);
+                                DragTo(next, frame.Velocity);
+                                previous = _offset;
+                                Refresh();
+                                if (crossed) frame.CancelAnimation();
+                            }, cancellationToken: restart.Token);
+                        }
+                        else if (fling || initial != target)
                         {
                             var consumed = 0f;
                             await SuspendAnimation.AnimateToAsync(scope, animation, fling ? target - initial : target,
@@ -242,9 +282,9 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
                                 }, cancellationToken: restart.Token);
                         }
                         if (mutation.IsCancellationRequested || scope.Lifetime.IsCancellationRequested) return;
-                        if (restart.IsCancellationRequested) { if (!fling) velocity = _velocity; continue; }
+                        if (restart.IsCancellationRequested) { if (!fling && !useDecay) velocity = _velocity; continue; }
                         if (fling) CompleteAtClosest();
-                        else
+                        else if (Confirm(latestTarget))
                         {
                             // Commit the target used by this restart. The pinned upstream commits
                             // the original target here, writing NaN if that anchor was removed.
@@ -254,7 +294,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
                         break;
                     }
                     catch (OperationCanceledException) when (!mutation.IsCancellationRequested && restart.IsCancellationRequested)
-                    { if (!fling) velocity = _velocity; }
+                    { if (!fling && !useDecay) velocity = _velocity; }
                     finally { if (_restart == restart) _restart = null; }
                 }
             }
@@ -281,13 +321,14 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
             right = forward ? other : CurrentValue;
         }
         else { left = Closest(offset, false); right = Closest(offset, true); }
-        if (Math.Abs(offset - Position(CurrentValue)) >= Math.Abs(Position(left) - Position(right)) / 2)
-            SetAndRaise(CurrentValueProperty, ref _current, forward ? right : left);
+        var next = forward ? right : left;
+        if (Math.Abs(offset - Position(CurrentValue)) >= Math.Abs(Position(left) - Position(right)) / 2 && Confirm(next))
+            SetAndRaise(CurrentValueProperty, ref _current, next);
     }
     private void CompleteAtClosest()
     {
         var closest = Closest(_offset);
-        if (Math.Abs(_offset - Position(closest)) < .5f) SetSettled(closest);
+        if (Math.Abs(_offset - Position(closest)) < .5f && Confirm(closest)) SetSettled(closest);
     }
     private void SetSettled(SwipeToDismissBoxValue value)
     {

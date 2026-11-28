@@ -8,7 +8,7 @@ using Material3Expressive.Components;
 namespace Material3Expressive.Parity;
 
 public sealed record SwipeToDismissConfig(string Initial = "Settled", bool StartToEnd = true, bool EndToStart = true,
-    bool Rtl = false, bool Gestures = true, double Width = 240, bool AutoSize = false, string Action = "none");
+    bool Rtl = false, bool Gestures = true, double Width = 240, bool AutoSize = false, string Action = "none", string? Veto = null);
 
 [ParitySuite("swipe-to-dismiss")]
 public sealed class SwipeToDismissBoxCases
@@ -101,6 +101,7 @@ public sealed class SwipeToDismissBoxCases
         private readonly AvaloniaHost _host;
         private int _dismissals;
         private string _lastDismissal = "none";
+        private readonly List<string>? _confirmations;
         public SwipeToDismissBox Box { get; }
         public Control Root { get; }
         private readonly Border _foreground;
@@ -113,12 +114,19 @@ public sealed class SwipeToDismissBoxCases
             _foreground = new Border { Background = Brush.Parse("#336699"), Child = new Border { Width = Math.Min(24, c.AutoSize ? 96 : c.Width), Height = 24, Background = Brush.Parse("#FFD166"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center } };
             _background = new Border { Background = Brush.Parse("#993344") };
             if (c.AutoSize) { _foreground.Width = 96; _foreground.Height = 40; }
+            if (c.Veto is not null) _confirmations = [];
+            bool Confirm(SwipeToDismissBoxValue value)
+            {
+                _confirmations!.Add(value.ToString());
+                return value.ToString() != c.Veto;
+            }
             Box = new SwipeToDismissBox
             {
                 Width = c.AutoSize ? double.NaN : c.Width, Height = c.AutoSize ? double.NaN : 64,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
                 Content = _foreground, BackgroundContent = _background,
-                State = new(Enum.Parse<SwipeToDismissBoxValue>(c.Initial)),
+                State = c.Veto is null ? new(Enum.Parse<SwipeToDismissBoxValue>(c.Initial))
+                    : new(Enum.Parse<SwipeToDismissBoxValue>(c.Initial), AvaloniaHost.RenderScale, Confirm),
                 EnableDismissFromStartToEnd = c.StartToEnd, EnableDismissFromEndToStart = c.EndToStart, GesturesEnabled = c.Gestures
             };
             Box.Dismissed += (_, e) => { _dismissals++; _lastDismissal = e.Direction.ToString(); };
@@ -138,7 +146,9 @@ public sealed class SwipeToDismissBoxCases
                     Measurement.Numeric("offset", state.CurrentOffset, "dip", "local", "motion", "swipe.offset", "SwipeToDismissBoxState.CurrentOffset"),
                     Measurement.Numeric("progress", state.Progress, "fraction", definition: "swipe.progress"),
                     Measurement.Numeric("dismissals", _dismissals, "count", definition: "swipe.dismissals"),
-                    Measurement.Text("lastDismissal", _lastDismissal, definition: "swipe.last-dismissal")]),
+                    Measurement.Text("lastDismissal", _lastDismissal, definition: "swipe.last-dismissal"),
+                    .. (_confirmations is null ? Array.Empty<Measurement>() :
+                        new[] { Measurement.Text("confirmations", string.Join(",", _confirmations), definition: "swipe.confirmations") })]),
                 new("foreground", "foreground", "container", Geometry(_foreground)),
                 new("background", "background", "container", Geometry(_background))
             ];
