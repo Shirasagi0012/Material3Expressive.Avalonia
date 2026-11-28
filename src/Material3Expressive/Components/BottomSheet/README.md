@@ -107,6 +107,24 @@ await Sheet.State.HideAsync();
 
 `DragHandle="{x:Null}"` 隐藏手柄。自定义手柄使用 `DragHandleTemplate`；直接提供控件时同时设 `DragHandleTemplate="{x:Null}"`。
 
+三种面板的默认手柄都可以独立使用。外观尺寸由 `HandleWidth` / `HandleHeight` 指定，
+默认 32 × 4 DIP，上下各预留 22 DIP。`Width` / `Height` 设置包含留白的外框。
+在模板中可以直接复用这套留白与本地化描述，设置颜色或形状：
+
+```xml
+<m3:BottomSheet.DragHandleTemplate>
+  <DataTemplate>
+    <m3:BottomSheetDragHandle HandleWidth="52" HandleHeight="8" Background="#6750A4">
+      <m3:BottomSheetDragHandle.Shape>
+        <m3:CutCornerShape TopStart="50%" BottomEnd="50%" />
+      </m3:BottomSheetDragHandle.Shape>
+    </m3:BottomSheetDragHandle>
+  </DataTemplate>
+</m3:BottomSheet.DragHandleTemplate>
+```
+
+手柄单独放置时提供图形及无障碍名称。放入面板的手柄槽后，面板提供点击、拖动、提示和状态动作。
+
 标准脚手架另有 `SheetContent`、`TopBar`、`SnackbarHost` 及各自 Template 槽。
 `SheetBackground` / `SheetForeground` / `SheetCornerRadius`、`SheetTonalElevation` / `SheetShadowElevation`
 定制面板，默认色调高度 0、阴影高度 1；`SheetDragHandle` / `SheetDragHandleTemplate` 定制手柄。

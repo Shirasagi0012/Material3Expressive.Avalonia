@@ -16,6 +16,15 @@
       <TextBlock x:Name="Status" Text="Hidden" TextWrapping="Wrap" />
     </StackPanel>
     <m3:BottomSheet x:Name="Sheet" DismissRequested="OnDismissed">
+      <m3:BottomSheet.DragHandleTemplate>
+        <DataTemplate>
+          <m3:BottomSheetDragHandle HandleWidth="52" HandleHeight="8">
+            <m3:BottomSheetDragHandle.Shape>
+              <m3:CutCornerShape TopStart="50%" BottomEnd="50%" />
+            </m3:BottomSheetDragHandle.Shape>
+          </m3:BottomSheetDragHandle>
+        </DataTemplate>
+      </m3:BottomSheet.DragHandleTemplate>
       <ScrollViewer x:Name="SheetContent" Height="400" Padding="24,8,24,24"
                     HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="16">

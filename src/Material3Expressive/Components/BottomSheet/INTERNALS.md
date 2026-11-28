@@ -15,6 +15,11 @@ Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。两端 commonMain `BottomSheet
 | Core 桌面 `Draggable.kt`、backhandler | 鼠标/触屏输入、窗口 Escape |
 | Core skikoMain `l10n/*.kt` | `BottomSheetStrings.json` |
 
+固定两端 SheetDefaults.kt 的 BottomSheetDefaults.DragHandle 在 Surface 外先加 22 DIP
+纵向 padding，再提供本地化描述，内部 Box 指定首选尺寸。`BottomSheetDragHandle` 将颜色、
+显式形状与默认圆角交给同一个 MaterialSurface，自动化包围盒读取该表面。三种面板沿用
+BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供操作。
+
 ## 2. 关键机制与架构契约
 
 - 锚点顺序为 Hidden、PartiallyExpanded、Expanded；等距时后者优先。内部 Float 物理像素，公开 DIP。
@@ -79,6 +84,10 @@ Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。两端 commonMain `BottomSheet
   本地保留上游 Float 运算顺序，再交给 Avalonia 的 Double 矩阵；没有通过修改容差、基准或舍入采样值隐藏差异，亦未将其记为已批准。
 
 ## 4. 验证入口
+
+- `BottomSheetTests` 检查手柄自然尺寸、外框约束、辅助技术边界与换高后的锚点。
+  `sheet-drag-handle` 覆盖自然尺寸、RTL、自定义切角与半透明色、固定大外框和高度小于留白。
+  4 个双端用例、12 次采样的布局、描述与整图均严格相等，重复采集稳定。
 
 - `AnchoredContainerInputTests` 和双端 `anchored-child-input` 覆盖按住内容按钮时关闭父手势及原生 Thumb 拖动；
   行为测试使用真实纵向 Slider。Sheet 的 LTR/RTL 四例结构化事实 equal、图像 withinTolerance，

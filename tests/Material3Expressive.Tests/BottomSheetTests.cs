@@ -29,6 +29,62 @@ public class BottomSheetTests
         Assert.Equal(SheetValue.Expanded, hidden.CurrentValue); Assert.True(hidden.IsVisible);
     }
 
+    [AvaloniaFact]
+    public void StandaloneGripMeasuresInnerSizeAndExposesOnlyThePaintedSemanticsBounds()
+    {
+        using var clock = new MotionTestClockScope();
+        var handle = new BottomSheetDragHandle();
+        var window = DialogTests.Show(new Canvas { Children = { handle } });
+        try
+        {
+            var surface = Assert.Single(handle.GetVisualDescendants().OfType<MaterialSurface>());
+            var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(handle)!;
+            Assert.Equal(new Size(32, 48), handle.Bounds.Size);
+            Assert.Equal(new Rect(0, 22, 32, 4), peer.GetBoundingRectangle());
+            Assert.Equal(BottomSheetStrings.Get("BottomSheetDragHandleDescription"), peer.GetName());
+            Assert.False(handle.Focusable);
+            Assert.Empty(peer.GetChildren()!);
+            handle.HandleWidth = 56;
+            handle.HandleHeight = 12;
+            handle.Shape = new Material3Expressive.Foundation.Rendering.CutCornerShape(4);
+            handle.Background = Brushes.Red;
+            window.UpdateLayout();
+            Assert.Equal(new Size(56, 56), handle.Bounds.Size);
+            Assert.Equal(new Rect(0, 22, 56, 12), peer.GetBoundingRectangle());
+            Assert.Same(handle.Shape, surface.Shape);
+            Assert.Equal(Colors.Red, Assert.IsAssignableFrom<ISolidColorBrush>(surface.Background).Color);
+            handle.Width = 76;
+            handle.Height = 72;
+            window.UpdateLayout();
+            Assert.Equal(new Size(76, 28), surface.Bounds.Size);
+            Avalonia.Automation.AutomationProperties.SetName(handle, "Grip");
+            Assert.Equal("Grip", peer.GetName());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DefaultGripTemplateKeepsSheetHandleActionsAndUpdatesAnchorsFromItsNaturalHeight()
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = Create(SheetValue.Expanded, 100);
+        var window = DialogTests.Show(sheet);
+        try
+        {
+            var grip = Assert.Single(sheet.GetVisualDescendants().OfType<BottomSheetDragHandle>());
+            var button = Assert.Single(grip.GetVisualAncestors().OfType<BottomSheetHandle>());
+            Assert.True(button.IsEffectivelyEnabled);
+            Assert.Equal(452, sheet.State.CurrentOffset);
+            grip.HandleHeight = 12;
+            window.UpdateLayout();
+            Assert.Equal(444, sheet.State.CurrentOffset);
+            sheet.DragHandle = null;
+            window.UpdateLayout();
+            Assert.Equal(500, sheet.State.CurrentOffset);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(SheetValue.Hidden, 400, 600)]
     [InlineData(SheetValue.PartiallyExpanded, 400, 300)]

@@ -25,12 +25,27 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
-        <DataTemplate x:Key="BottomSheetDefaultDragHandle">
-          <Border Margin="0,22" Width="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleWidth}}"
-                  Height="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleHeight}}"
-                  Background="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleColor}}"
-                  CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleShape}}" />
-        </DataTemplate>
+    <ControlTheme x:Key="{x:Type m3:BottomSheetDragHandle}" TargetType="m3:BottomSheetDragHandle">
+      <Setter Property="HandleWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleWidth}}" />
+      <Setter Property="HandleHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleHeight}}" />
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleColor}}" />
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.DragHandleShape}}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Padding="0,22">
+            <m3:MaterialSurface x:Name="PART_Surface" Background="{TemplateBinding Background}"
+                                Shape="{TemplateBinding Shape}" CornerRadius="{TemplateBinding CornerRadius}">
+              <Border Width="{TemplateBinding HandleWidth}" Height="{TemplateBinding HandleHeight}" />
+            </m3:MaterialSurface>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <DataTemplate x:Key="BottomSheetDefaultDragHandle">
+      <m3:BottomSheetDragHandle />
+    </DataTemplate>
     <ControlTheme x:Key="{x:Type m3:BottomSheet}" TargetType="m3:BottomSheet">
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.ContainerColor}}" />
       <Setter Property="Foreground" Value="{m3:ContentColorFor}" />
