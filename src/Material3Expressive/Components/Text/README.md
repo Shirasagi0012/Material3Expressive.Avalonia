@@ -15,6 +15,20 @@
 `MinLines` 默认为 1，`MaxLines` 为 0 时表示不限行数。两者均设置时，最小行数须小于或等于最大行数。
 行高、字形和行距决定预留高度。内容超过最小行数时继续按实际文本测量。
 
+## 按可用空间选择字号
+
+在约束宽高内，以指定步长选择能够容纳内容的最大基础字号。若最小字号也放不下，保留最小字号并使用现有的换行、最大行数和裁切设置。
+
+```xml
+<m3:MaterialTextBlock Width="180" Height="56" MaxLines="2" TextWrapping="Wrap" Text="预约确认与取件说明">
+  <m3:MaterialTextBlock.AutoSize>
+    <m3:TextAutoSize MinFontSize="10" MaxFontSize="32" StepSize="1" />
+  </m3:MaterialTextBlock.AutoSize>
+</m3:MaterialTextBlock>
+```
+
+默认范围 12–112 DIP，步长 0.25 DIP。父级约束或文案变化时重新试排；显式设定字号的 Run 保留其字号。启用时 FontSize 读取实际选中的基础字号，移除 AutoSize 会恢复调用方的值或绑定。两个字号都须为 Avalonia 支持的有限正数，步长至少 0.0001 DIP。Catalog 首页可拖动宽度并编辑文案。
+
 ## 内容槽与定制
 
 使用原生 TextBlock 的 Text、Inlines、Padding、TextWrapping、TextTrimming 及排版属性。原生自动化客户端可以读取文本。

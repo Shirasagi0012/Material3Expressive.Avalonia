@@ -2,6 +2,7 @@
 // Copyright The Android Open Source Project. Licensed under Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -21,13 +22,57 @@ public class MaterialTextBlock : TextBlock
     private MetricsStyle? _metricsStyle;
     private float _firstLine, _lineIncrement;
 
+    public static readonly StyledProperty<TextAutoSize?> AutoSizeProperty =
+        AvaloniaProperty.Register<MaterialTextBlock, TextAutoSize?>(nameof(AutoSize));
+    public TextAutoSize? AutoSize { get => GetValue(AutoSizeProperty); set => SetValue(AutoSizeProperty, value); }
+
+    private IDisposable? _fontContribution;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AutoSizeProperty && AutoSize is null)
+        {
+            _fontContribution?.Dispose();
+            _fontContribution = null;
+        }
+    }
+
+    private void SetFittedSize(double size)
+    {
+        if (_fontContribution is not null && FontSize == size) return;
+        var previous = _fontContribution;
+        _fontContribution = SetValue(FontSizeProperty, size, BindingPriority.Animation);
+        previous?.Dispose();
+    }
+
     protected override Type StyleKeyOverride => typeof(TextBlock);
-    static MaterialTextBlock() => AffectsMeasure<MaterialTextBlock>(MinLinesProperty);
+    static MaterialTextBlock() => AffectsMeasure<MaterialTextBlock>(MinLinesProperty, AutoSizeProperty);
 
     protected override Size MeasureOverride(Size availableSize)
     {
         if (MaxLines > 0 && MinLines > MaxLines)
             throw new InvalidOperationException("MinLines must not exceed MaxLines.");
+        if (AutoSize is { } autoSize)
+        {
+            var density = (float)LayoutHelper.GetLayoutScale(this);
+            // Measure through TextBlock so inherited Run styles, explicit span overrides
+            // and embedded controls take part in every trial, as they do in the final draw.
+            bool Fits(float fontSize)
+            {
+                SetFittedSize(fontSize);
+                var ellipsis = TextTrimming != TextTrimming.None;
+                var measured = base.MeasureOverride(ellipsis ? availableSize : availableSize.WithHeight(double.PositiveInfinity));
+                var lines = TextLayout.TextLines;
+                if (lines.Count == 0) return true;
+                if (ellipsis) return !lines[^1].HasCollapsed;
+                var sourceLength = _textRuns?.Sum(run => run.Length) ?? Text?.Length ?? 0;
+                var last = lines[^1];
+                return measured.Width <= availableSize.Width && measured.Height <= availableSize.Height &&
+                    last.FirstTextSourceIndex + last.Length >= sourceLength;
+            }
+            SetFittedSize(autoSize.Fit(density, Fits));
+        }
         var size = base.MeasureOverride(availableSize);
         if (MinLines == 1) return size;
 

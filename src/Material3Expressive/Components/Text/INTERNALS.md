@@ -23,3 +23,9 @@ Compose AnnotatedString 的内联链接样式、TextAutoSize 和完整 TextLayou
 `./tests/VisualParity/parity.ps1 self-test --family material-text-lines` 对照真实文本的外框、行数、限制高度与图像。
 
 六个最小行数场景重复采集稳定，行数一致，外框与文字栅格仍有差异。显式 24 DIP 行高的三行下限为 Core 67.25 DIP、Avalonia 72 DIP；退回一行时分别为 19.25 与 24 DIP。首尾行的 LineHeightStyle 裁剪和后端字体度量尚未对齐。
+
+## 自动字号
+
+两个固定仓库的 Foundation TextAutoSize.kt 源文件相同。以物理 Float 值二分试排，向下对齐最小字号起算的步长，再试上一步。Clip 用真实排版宽高与未排入的源字符判断溢出，尾部省略使用末行 HasCollapsed。原生 TextBlock.MeasureOverride 处理继承字号、显式字号的 Run 和嵌入控件。字号通过可释放的动画优先级值参与继承；原有本地值或绑定可在关闭 AutoSize 后继续生效。当前提供 DIP 步长策略；原生 FontSize 明确拒绝零，构造参数采用相同约束。没有公开任意 Compose TextAutoSizeLayoutScope 回调。
+
+`text-auto-size` 五例覆盖单行、两行、富文本、末行省略及最小字号溢出，每例含动态窄化和加宽。15 次采样均取得两端结果。31 项结构观测相同，14 项不同，15 张整图均不同。160 × 50 DIP 的省略用例中，Core 显示 33.75 DIP 的一行 “Material …”，其 isLineEllipsized 返回 false；Avalonia 为 18.75 DIP 的完整两行。保留两端真实的省略标志，未改写判断以获得相同字号。富文本另以手工枚举每个候选字号的完整原生布局验证选中字号；文本后端的换行和高度差异仍存在。
