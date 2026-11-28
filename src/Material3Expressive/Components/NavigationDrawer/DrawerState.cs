@@ -29,6 +29,7 @@ public sealed class DrawerState : AvaloniaObject
     private DrawerValue? _dragTarget;
     private float _offset = float.NaN, _closed = float.NaN, _velocity;
     private double _density = 1;
+    private (double Width, double Density)? _pendingAnchors;
     private bool _dragging;
     private readonly Func<DrawerValue, bool> _confirm;
 
@@ -83,10 +84,36 @@ public sealed class DrawerState : AvaloniaObject
         if (!_owners.Remove(owner)) return;
         if (_owners.Count != 0) { _owner = _owners.First(); return; }
         CancelMutation();
+        _pendingAnchors = null;
         _scope?.Dispose(); _scope = null; _owner = null; _dragging = false;
         Refresh();
     }
     internal void UpdateAnchors(double width, double density)
+    {
+        if (_mutation is null || _scope is not { } scope)
+        {
+            _pendingAnchors = null;
+            ApplyAnchors(width, density);
+            return;
+        }
+        if (_closed == -(float)(width * density) && _density == density)
+        {
+            _pendingAnchors = null;
+            return;
+        }
+        var queued = _pendingAnchors.HasValue;
+        _pendingAnchors = (width, density);
+        if (queued) return;
+        _ = scope.Launch(async ct =>
+        {
+            // The remeasure sees the position written by the next animation frame.
+            if (!await scope.WaitForNextFrameAsync(ct) || _pendingAnchors is not { } next) return;
+            _pendingAnchors = null;
+            ApplyAnchors(next.Width, next.Density);
+        }, "Drawer anchors update");
+    }
+
+    private void ApplyAnchors(double width, double density)
     {
         var closed = -(float)(width * density);
         if (_closed == closed && _density == density) return;

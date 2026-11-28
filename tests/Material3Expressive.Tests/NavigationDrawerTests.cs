@@ -337,6 +337,35 @@ public class NavigationDrawerTests
     }
 
     [AvaloniaFact]
+    public void CustomTweenAppliesLatestSheetWidthAfterNextMotionFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", false);
+        var window = Show(drawer);
+        try
+        {
+            var state = drawer.State;
+            var opening = state.AnimateToAsync(DrawerValue.Open,
+                new TweenSpec<float>(TimeSpan.FromMilliseconds(320), easing: new LinearEasing()));
+            Advance(clock, window, 6);
+            var before = state.CurrentOffset;
+            var sheet = (DrawerSheet)drawer.DrawerContent!;
+            sheet.Width = 300;
+            window.UpdateLayout();
+            sheet.Width = 260;
+            window.UpdateLayout();
+            Assert.Equal(-360, state.ClosedPx);
+            Advance(clock, window, 1);
+            Assert.Equal(-260, state.ClosedPx);
+            Assert.True(state.CurrentOffset > before);
+            Advance(clock, window, 50);
+            Assert.True(opening.IsCompletedSuccessfully);
+            Assert.True(state.IsOpen);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void AnchorChanges_RestartActiveMutationWithClosestNewAnchor()
     {
         using var clock = new MotionTestClockScope();

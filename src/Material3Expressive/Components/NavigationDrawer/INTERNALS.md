@@ -216,3 +216,5 @@ Shape 非空优先，null 回退原有 CornerRadius；逻辑方向、可变形�
 固定 AndroidX 与 Core 的 NavigationDrawer.kt 相同。DrawerState.animateTo(targetValue, anim) 将规格和当前速度传入 anchoredDrag，在锚点变更时以同一规格重新计算。按本轮新增 API 授权公开 AnimateToAsync；使用已有物理像素位移、互斥、确认及布局路径。新入口向等待者报告中断取消，旧的 OpenAsync/CloseAsync 保持原有任务完成约定。自定义规格不改变手势放手时使用的衰减与吸附。
 
 drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样，重复稳定，无执行错误。普通延迟 tween 和中途反向的状态、位移与布局完全相同，推开式整图全等，模态整图在原容差内。运行中改变面板宽度后存在帧边界差异：144ms 时 Core 位移为 -270 DIP，本地为 -288 DIP，最终均到达请求的锚点。欠阻尼过冲时，位移相同，内部内容边框仍有约 0.00001 DIP 的变换差异。所有图像通过既有门禁，四个有结构差异的用例保留。46 项 NavigationDrawerTests 通过。
+
+复测 20261128-210611-e8583e49 采用与 BottomSheet、SwipeToDismissBox 一致的布局顺序。活动动画在下一帧先写入位移，再应用本次布局的最后一个宽度和缩放。两种抽屉在 144ms 的实际位移均为 -270 DIP，改宽的 26 个采样全部状态和几何相等。576ms 的选中项底色仍不同，最大通道差 8，项目区域的平均差超过原设门槛，因此两例仍标为 different。欠阻尼弹簧的细微坐标差继续保留。新增行为用例覆盖同一帧两次改宽及动画完成。
