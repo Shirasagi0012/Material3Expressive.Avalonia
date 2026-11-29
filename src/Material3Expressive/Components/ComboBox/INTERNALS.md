@@ -124,3 +124,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 前后缀依据两端相同的 `internal/TextFieldImpl.kt`，复用 TextField 已提供给 TemplatedControl 的 Prefix、Suffix 及模板属性、BodyLarge 和各状态颜色。前后缀共用 FastEffects 透明度，值大于零才占用布局；输入区的首尾内边距分别转移给可见前后缀。无标签或常驻收起时即使空值也显示。第一个槽建立时根据当前阶段建立动画，最后一个槽移除或字段卸载时释放。原生可编辑值和选择模型仍直接使用未加装饰的内容。
 
 `combo-box-affix-verified` 的 10 例均重复稳定、执行错误 0，两个常驻前后缀的错误状态切换落在现有门禁内。首轮禁用时两端后缀留存不同；观察到 Core 重建字段装饰后，接入 IsEffectivelyEnabled 变化释放原透明度轨道。复跑中该帧两端均移除后缀；仍有既有标签复位、指示线及中间帧栅格差异。132 DIP RTL Filled 的最终截图在容差内，宽度为零的标签仍有 8 DIP 的横坐标差。5 项新增输入/布局测试覆盖两种编辑模式、RTL、反向、禁用、模板增删和剩余宽度。
+
+## 字段形状
+
+固定两仓 TextField.kt 与 OutlinedTextField.kt 的 shape 参数作用于字段容器。原生 ComboBox 早期只按 CornerRadius 绘制背景与描边。本轮依据用户授权复用现有 TextFieldDecoration，使切角、相对圆角和通用 MaterialShape 使用同一份路径计算、标签缺口、底线与形状相交、描边及订阅清理。字段装饰与编辑器、选中内容及 Popup 分别布局。
+
+`combo-box-field-shape` 的 24 例全部重复稳定、执行错误 0。22 例在原门禁内；Filled 焦点反向在四个中间帧仍有栅格差异。Outlined 带孔路径的 RTL 例中几何读数一致，内侧竖线的抗锯齿不同（1× 最大通道差 46，阈值 20）。4 项新增行为测试覆盖双向形状、尺寸和属性原地变化、恢复默认、编辑值及弹层。

@@ -42,6 +42,21 @@
 
 应用需要先加载基础主题（Catalog 使用 Fluent），再加载 `MaterialTheme`，这样隐式 `ComboBox` 主题才会替换基础主题。
 
+## 字段轮廓
+
+Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分比随 FlowDirection 和字段尺寸更新。清除 Shape 可恢复原生 CornerRadius 或主题默认圆角。
+
+```xml
+<ComboBox Theme="{StaticResource MaterialOutlinedComboBoxTheme}" m3:MaterialComboBox.Label="城市">
+    <m3:MaterialComboBox.Shape>
+        <m3:CutCornerShape TopStart="20%" BottomEnd="12" />
+    </m3:MaterialComboBox.Shape>
+    <ComboBoxItem>上海</ComboBoxItem>
+</ComboBox>
+```
+
+形状控制字段背景、底线或描边，标签缺口仍跟随动画。菜单弹层有独立的形状。Catalog 的 Outlined 城市字段可以切换 RTL 观察。
+
 ## 文本、状态与事件
 
 沿用原生 `Items`、`SelectedItem`、`SelectedIndex`、`SelectionChanged`、`IsDropDownOpen`、`PlaceholderText` 和 `IsEnabled`。

@@ -18,7 +18,7 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none");
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none", string Shape = "none");
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
@@ -98,7 +98,7 @@ public sealed class ComboBoxCases
         host.Frame(0);
         // Focus can move a platform caret on the editable path. These cases stay non-editable;
         // error and theme keep raster, and the others record geometry and label progress.
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none"));
+        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none" || config.Shape != "none"));
         long next = 16000;
         void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action change)
@@ -115,6 +115,7 @@ public sealed class ComboBoxCases
         {
             if (config.Action == "error") MaterialComboBox.SetIsError(scene.Box, true);
             else if (config.Action == "theme") scene.Theme(true);
+            else if (config.Action == "shape") MaterialComboBox.SetShape(scene.Box, MaterialShapeCases.CreateShape("percent"));
             else scene.Box.Focus();
         });
         foreach (var time in new long[] { 16000, 32000, 64000 }) { Advance(time); Sample($"time-{time}"); }
@@ -151,6 +152,7 @@ public sealed class ComboBoxCases
             this.host = host;
             this.config = config;
             MaterialComboBox.SetMatchAnchorWidth(Box, config.MatchAnchorWidth);
+            if (config.Shape != "none") MaterialComboBox.SetShape(Box, MaterialShapeCases.CreateShape(config.Shape));
             host.Window.Styles.Insert(0, new FluentTheme());
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
@@ -405,4 +407,31 @@ public sealed class ComboBoxAffixCases
 
     [ParityScenario("changes", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ComboBoxCases().Changes(writer);
+}
+
+[ParitySuite("combo-box-field-shape")]
+public sealed class ComboBoxFieldShapeCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Shapes()
+    {
+        foreach (var outlined in new[] { false, true })
+        foreach (var shape in new[] { "asymmetric", "percent", "round-percent", "offset", "hole" })
+        foreach (var rtl in new[] { false, true })
+            yield return new($"{(outlined ? "outlined" : "filled")}.{shape}.{(rtl ? "rtl" : "ltr")}",
+                "The field shape clips decoration and retains the label opening",
+                new(Outlined: outlined, Slots: true, AlwaysMinimized: true, Rtl: rtl, Height: 96, Shape: shape));
+    }
+
+    public static IEnumerable<CaseData<ComboBoxConfig>> Changes()
+    {
+        foreach (var outlined in new[] { false, true })
+        foreach (var action in new[] { "shape", "reverse" })
+            yield return new($"{(outlined ? "outlined" : "filled")}.{action}", "Replace field shape or reverse a floating label",
+                new(Outlined: outlined, Slots: true, Rtl: true, Height: 96, Shape: "asymmetric", Action: action));
+    }
+
+    [ParityScenario("static", Data = nameof(Shapes))]
+    public Task Static(CaptureWriter writer) => new ComboBoxCases().Static(writer);
+    [ParityScenario("changes", Data = nameof(Changes))]
+    public Task Dynamic(CaptureWriter writer) => new ComboBoxCases().Changes(writer);
 }

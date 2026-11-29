@@ -21,11 +21,6 @@ using TextStyle = Material3Expressive.Foundation.Typography.TextStyle;
 
 namespace Material3Expressive.Components;
 
-internal sealed class ComboBoxFieldDecoration : Control
-{
-    public override void Render(DrawingContext context) => (Parent as ComboBoxField)?.Draw(context);
-}
-
 internal sealed class ComboBoxInputHost : Panel
 {
     public static readonly StyledProperty<Thickness> PaddingProperty =
@@ -100,7 +95,7 @@ internal sealed class ComboBoxField : Panel
     private ContentPresenter _label = null!, _leading = null!, _placeholder = null!, _supporting = null!;
     private ContentPresenter _prefix = null!, _suffix = null!;
     private ContentPresenter _expandedLabelStyle = null!, _floatingLabelStyle = null!;
-    private ComboBoxFieldDecoration? _decoration;
+    private TextFieldDecoration? _decoration;
     private ComboBoxInputHost _editor = null!;
     private TextBox? _input;
     private TextPresenter? _preedit;
@@ -155,7 +150,7 @@ internal sealed class ComboBoxField : Panel
     {
         base.OnAttachedToVisualTree(e);
         _owner = (ComboBox)TemplatedParent!;
-        _decoration = (ComboBoxFieldDecoration)Children.Single(c => c.Name == "Decoration");
+        _decoration = (TextFieldDecoration)Children.Single(c => c.Name == "Decoration");
         _label = (ContentPresenter)Children.Single(c => c.Name == "Label");
         _expandedLabelStyle = (ContentPresenter)Children.Single(c => c.Name == "ExpandedLabelStyle");
         _floatingLabelStyle = (ContentPresenter)Children.Single(c => c.Name == "FloatingLabelStyle");
@@ -331,7 +326,14 @@ internal sealed class ComboBoxField : Panel
         if (e.Property == TextPresenter.PreeditTextProperty) { UpdateSlots(); Retarget(); }
     }
 
-    private void InvalidateDecoration() => _decoration?.InvalidateVisual();
+    private void InvalidateDecoration(Size? size = null)
+    {
+        if (_owner is not { } owner || _decoration is not { } decoration) return;
+        var background = ContainerBrush is ISolidColorBrush ? new SolidColorBrush(_containerColor?.Value ?? ColorOf(ContainerBrush)) : ContainerBrush;
+        var indicator = IndicatorBrush is ISolidColorBrush ? new SolidColorBrush(_indicatorColor?.Value ?? ColorOf(IndicatorBrush)) : IndicatorBrush;
+        decoration.Update(_containerBounds, _cutout, size ?? Bounds.Size, Outlined, background, indicator,
+            _thickness?.Value ?? ThicknessTarget, owner.CornerRadius, MaterialComboBox.GetShape(owner));
+    }
     private static Color ColorOf(IBrush? brush) => (brush as ISolidColorBrush)?.Color ?? Colors.Transparent;
 
     private void Retarget()
@@ -444,7 +446,6 @@ internal sealed class ComboBoxField : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (_owner == null) return base.ArrangeOverride(finalSize);
-        _decoration?.Arrange(new Rect(finalSize));
         var width = finalSize.Width; var p = _labelProgress?.Value ?? LabelTarget;
         var yOffset = _cutoutTop + _aboveHeight;
         var height = Math.Max(0, finalSize.Height - yOffset - _supportingHeight);
@@ -496,34 +497,8 @@ internal sealed class ComboBoxField : Panel
         var cutLeft = Align(minimizedAlignment, Round(cutWidth), width - startPad - endPad) + startPad - 4;
         _cutout = Cutout && cutWidth > 0 ? new Rect(Math.Max(0, cutLeft), yOffset - labelHeight * cutoutProgress / 2,
             Math.Max(0, Math.Min(width, cutLeft + cutWidth + 8) - Math.Max(0, cutLeft)), labelHeight * cutoutProgress) : default;
-        InvalidateDecoration();
+        InvalidateDecoration(finalSize);
+        _decoration?.Arrange(new Rect(finalSize));
         return finalSize;
-    }
-
-    internal void Draw(DrawingContext context)
-    {
-        if (_owner == null) return;
-        var radius = _owner.CornerRadius;
-        var container = new RoundedRect(_containerBounds, radius);
-        var background = ContainerBrush is ISolidColorBrush ? new SolidColorBrush(_containerColor?.Value ?? ColorOf(ContainerBrush)) : ContainerBrush;
-        var indicator = IndicatorBrush is ISolidColorBrush ? new SolidColorBrush(_indicatorColor?.Value ?? ColorOf(IndicatorBrush)) : IndicatorBrush;
-        var width = Math.Max(0, _thickness?.Value ?? ThicknessTarget);
-        var clip = new GeometryGroup { FillRule = FillRule.EvenOdd };
-        clip.Children.Add(new RectangleGeometry(new Rect(Bounds.Size)));
-        if (_cutout.Width > 0) clip.Children.Add(new RectangleGeometry(_cutout));
-        using (context.PushGeometryClip(clip))
-        {
-            context.DrawRectangle(background, null, container);
-            if (width == 0) return;
-            using var containerClip = context.PushClip(container);
-            if (Outlined)
-            {
-                var inset = width / 2;
-                var r = new CornerRadius(Math.Max(0, radius.TopLeft - inset), Math.Max(0, radius.TopRight - inset),
-                    Math.Max(0, radius.BottomRight - inset), Math.Max(0, radius.BottomLeft - inset));
-                context.DrawRectangle(null, new Pen(indicator, width), new RoundedRect(_containerBounds.Deflate(inset), r));
-            }
-            else context.DrawLine(new Pen(indicator, width), new Point(0, _containerBounds.Bottom - width / 2), new Point(_containerBounds.Width, _containerBounds.Bottom - width / 2));
-        }
     }
 }

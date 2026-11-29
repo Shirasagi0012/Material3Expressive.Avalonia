@@ -64,7 +64,7 @@
                   SpatialAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.SpatialAnimation}}"
                   FastEffectsAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.FastEffectsAnimation}}"
                   SlowEffectsAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.SlowEffectsAnimation}}">
-                <m3:ComboBoxFieldDecoration Name="Decoration" IsHitTestVisible="False" />
+                <m3:TextFieldDecoration Name="Decoration" IsHitTestVisible="False" />
                 <ContentPresenter Name="ExpandedLabelStyle" IsVisible="False" IsHitTestVisible="False"
                     m3:MaterialText.Style="{Binding LargeTextStyle, ElementName=Background}" />
                 <ContentPresenter Name="FloatingLabelStyle" IsVisible="False" IsHitTestVisible="False"

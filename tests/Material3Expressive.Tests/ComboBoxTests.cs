@@ -25,6 +25,59 @@ public class ComboBoxTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
+    public void FieldShapeFollowsSizeDirectionAndMutationWithoutClippingTheEditor(bool outlined, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.IsEditable = true;
+            box.Theme = (ControlTheme)window.FindResource(outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            box.Items.Add("First");
+            MaterialComboBox.SetLabel(box, "Title");
+            MaterialComboBox.SetAlwaysMinimizeLabel(box, true);
+            window.UpdateLayout();
+            var field = box.GetVisualDescendants().OfType<ComboBoxField>().Single();
+            var editor = field.Children.OfType<ComboBoxInputHost>().Single();
+            var decoration = field.Children.OfType<TextFieldDecoration>().Single();
+            var outline = decoration.GetVisualChildren().OfType<SurfaceOutline>().Single();
+            var before = editor.Bounds;
+            var shape = new CutCornerShape { TopStart = new(.5, RelativeUnit.Relative) };
+            MaterialComboBox.SetShape(box, shape);
+            window.UpdateLayout();
+            Assert.Equal(before, editor.Bounds);
+            Assert.Null(editor.Clip);
+            Assert.Equal(outlined, outline.IsVisible);
+            Assert.False(outline.ShapePath!.FillContains(new Point(1, 1)));
+            Assert.True(outline.ShapePath.FillContains(new Point(field.Bounds.Width - 1, 1)));
+            var path = outline.ShapePath;
+            box.Height = 90;
+            window.UpdateLayout();
+            Assert.NotSame(path, outline.ShapePath);
+            shape.TopStart = new(0, RelativeUnit.Absolute);
+            Assert.Null(outline.ShapePath);
+            var next = new CutCornerShape(12);
+            MaterialComboBox.SetShape(box, next);
+            Assert.NotNull(outline.ShapePath);
+            box.SelectedIndex = 0;
+            Assert.Equal("First", box.Text);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.NotNull(box.ContainerFromIndex(0));
+            box.IsDropDownOpen = false;
+            MaterialComboBox.SetShape(box, null);
+            Assert.Null(outline.ShapePath);
+            Assert.Equal(box.CornerRadius, outline.CornerRadius);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
     public void AffixesFollowSelectionOrEditableTextAndReleaseTheirWidth(bool editable, bool rtl)
     {
         using var clock = new MotionTestClockScope();

@@ -4,12 +4,19 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
 /// <summary>Material decoration for a native ComboBox. Selection, text matching and keys stay native.</summary>
 public static class MaterialComboBox
 {
+    /// <summary>Optional field container shape. A null value uses CornerRadius from the native field.</summary>
+    public static readonly AttachedProperty<MaterialShape?> ShapeProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, MaterialShape?>("Shape", typeof(MaterialComboBox));
+    public static MaterialShape? GetShape(ComboBox owner) => owner.GetValue(ShapeProperty);
+    public static void SetShape(ComboBox owner, MaterialShape? value) => owner.SetValue(ShapeProperty, value);
+
     /// <summary>Constrain the menu to the field width. Set false on the ComboBox for intrinsic item sizing.</summary>
     public static readonly AttachedProperty<bool> MatchAnchorWidthProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("MatchAnchorWidth", typeof(MaterialComboBox), true, inherits: true);
