@@ -1,0 +1,163 @@
+// State-based BasicTextField user edits, with native Avalonia clipboard and undo support.
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Input.TextInput;
+using Avalonia.Interactivity;
+using Avalonia.Logging;
+
+namespace Material3Expressive.Components;
+
+public partial class StateTextField
+{
+    public static readonly StyledProperty<TextFieldInputTransformation?> InputTransformationProperty =
+        AvaloniaProperty.Register<StateTextField, TextFieldInputTransformation?>(nameof(InputTransformation));
+    public TextFieldInputTransformation? InputTransformation
+    {
+        get => GetValue(InputTransformationProperty);
+        set => SetValue(InputTransformationProperty, value);
+    }
+
+    private void InsertUserText(string? input)
+    {
+        // Reuse the installed TextBox's single-line, grapheme and invalid-character rules.
+        var text = SanitizeInputText(this, input);
+        if (string.IsNullOrEmpty(text)) return;
+        var start = Math.Min(SelectionStart, SelectionEnd);
+        var end = Math.Max(SelectionStart, SelectionEnd);
+        if (MaxLength > 0) text = text[..Math.Clamp(MaxLength - (State.Text.Length - (end - start)), 0, text.Length)];
+        if (text.Length != 0) ReplaceAsUser(start, end, text);
+    }
+
+    private void ReplaceAsUser(int start, int end, string text)
+    {
+        var buffer = new TextFieldBuffer(State.Text, State.Selection);
+        buffer.Replace(start, end, text);
+        buffer.Selection = new(start + text.Length, start + text.Length);
+        CommitUserEdit(buffer);
+    }
+
+    private void TransformNativeSelectionOrEdit()
+    {
+        var text = Text ?? string.Empty;
+        var range = new TextSelection(SelectionStart, SelectionEnd);
+        if (text == State.Text && range == State.Selection) return;
+        var buffer = new TextFieldBuffer(State.Text, State.Selection);
+        buffer.SetTextIfChanged(text);
+        buffer.Selection = range;
+        var nativeChangedText = text != State.Text;
+        try { CommitUserEdit(buffer, nativeChangedText); }
+        catch { ApplyValue(State.Text, State.Selection, correctNativeEdit: true); throw; }
+    }
+
+    private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false)
+    {
+        InputTransformation?.TransformInput(buffer);
+        var text = buffer.ToString();
+        var changed = State.Text != text;
+        ApplyValue(text, buffer.Selection, true, correctNativeEdit);
+        if (changed) SnapshotUndoRedo(this, true);
+        State.Commit(text, buffer.Selection);
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        _nativeChange++;
+        try { base.OnPointerPressed(e); }
+        finally { _nativeChange--; }
+        FinishPointerSelection();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        _nativeChange++;
+        try { base.OnPointerMoved(e); }
+        finally { _nativeChange--; }
+        FinishPointerSelection();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        _nativeChange++;
+        try { base.OnPointerReleased(e); }
+        finally { _nativeChange--; }
+        FinishPointerSelection();
+    }
+
+    private void FinishPointerSelection()
+    {
+        if (InputTransformation is not null && !IsReadOnly) TransformNativeSelectionOrEdit();
+        else CommitNativeValue();
+    }
+
+    // The primaries are private/internal in Avalonia 12.1.5. SetTextFromEdit retains the
+    // native undo transaction; assigning Text directly marks an external replacement.
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SetTextFromEdit")]
+    private static extern void SetTextFromEdit(TextBox owner, string? value);
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SetTextFromInternalSynchronization")]
+    private static extern void SynchronizeNativeText(TextBox owner, string? value);
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SnapshotUndoRedo")]
+    private static extern void SnapshotUndoRedo(TextBox owner, bool ignoreChangeCount);
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SanitizeInputText")]
+    private static extern string? SanitizeInputText(TextBox owner, string? value);
+
+    static StateTextField()
+    {
+        var observer = new ClipboardObserver();
+        PastingFromClipboardEvent.RouteFinished.Subscribe(observer);
+        CuttingToClipboardEvent.RouteFinished.Subscribe(observer);
+    }
+
+    private sealed class ClipboardObserver : IObserver<RoutedEventArgs>
+    {
+        public void OnNext(RoutedEventArgs e)
+        {
+            if (!e.Handled && e.Source is StateTextField { InputTransformation: not null } owner) owner.HandleClipboard(e);
+        }
+        public void OnError(Exception error) => throw error;
+        public void OnCompleted() { }
+    }
+
+    private async void HandleClipboard(RoutedEventArgs e)
+    {
+        e.Handled = true;
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (!IsEffectivelyEnabled || IsReadOnly || clipboard is null) return;
+        var state = State;
+        var range = state.Selection;
+        var text = state.Text;
+        var pasting = e.RoutedEvent == PastingFromClipboardEvent;
+        var start = Math.Min(range.Start, range.End);
+        var end = Math.Max(range.Start, range.End);
+        string? paste = null;
+        try
+        {
+            if (pasting) paste = await clipboard.TryGetTextAsync();
+            else await clipboard.SetTextAsync(text[start..end]);
+        }
+        catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
+        {
+            Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Clipboard access failed: {Error}", error);
+            return;
+        }
+        if (state != State || !IsEffectivelyEnabled || IsReadOnly) return;
+        if (pasting) InsertUserText(paste);
+        else if (State.Selection == range && State.Text == text) ReplaceAsUser(start, end, string.Empty);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new StateFieldPeer(this);
+
+    private sealed class StateFieldPeer(StateTextField owner) : TextBoxAutomationPeer(owner), IValueProvider
+    {
+        void IValueProvider.SetValue(string? value)
+        {
+            if (!owner.IsReadOnly && owner.IsEffectivelyEnabled)
+                owner.ReplaceAsUser(0, owner.State.Text.Length, value ?? string.Empty);
+        }
+    }
+}

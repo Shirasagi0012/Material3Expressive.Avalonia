@@ -246,3 +246,15 @@ draft.Edit(buffer =>
 ```
 
 `Text` 和 `Selection` 始终提供最近提交的文本与 UTF-16 选区。起止位置可以反向。编辑回调抛出异常会丢弃本次修改，`RevertAllChanges()` 恢复本次编辑前的文本和选区。整段替换可直接用 `SetTextAndSelectAll` 或 `SetTextAndPlaceCursorAtEnd`。Catalog 的 **TextField demo** 用一个可编辑字段和一个只读字段展示同一份草稿。
+
+### 转换输入
+
+为 `StateTextField.InputTransformation` 设置用户输入规则。例如下面的规则先拒绝超过六个 UTF-16 单元的提交，再拒绝空格。拒绝会恢复原来的文本和选区；整段粘贴同样适用。
+
+```csharp
+editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
+    .Then(TextFieldInputTransformation.ByValue((old, next) =>
+        next.Contains(' ') ? old : next));
+```
+
+自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `State.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。

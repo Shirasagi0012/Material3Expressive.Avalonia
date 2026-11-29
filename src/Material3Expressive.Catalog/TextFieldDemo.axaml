@@ -37,6 +37,9 @@
         <m3:StateTextField x:Name="StatePreview" Grid.Column="1" IsReadOnly="True"
                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Read-only preview" />
       </Grid>
+      <m3:StateTextField x:Name="BookingCode" Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                         m3:MaterialTextField.Label="Booking reference"
+                         m3:MaterialTextField.SupportingText="Up to six letters or digits" />
       <Button Content="Replace draft and select all" Click="ReplaceDraft" />
       <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Search" PlaceholderText="Type here, then click clear"
                Name="SearchInput" input:TextInputOptions.ReturnKeyType="Search" MinWidth="0" m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">

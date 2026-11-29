@@ -1,4 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Input.Platform;
+using Avalonia.Threading;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -37,6 +41,60 @@ public class StateTextFieldTests
         Assert.Equal(new TextSelection(0, 2), state.Selection);
         state.ClearText();
         Assert.Equal(new TextSelection(0, 0), state.Selection);
+    }
+
+    [AvaloniaFact]
+    public async Task FiltersChangeOnlyUserTransactionsAndRejectWithoutTruncatingOrLosingSelection()
+    {
+        using var clock = new MotionTestClockScope();
+        var calls = 0;
+        var state = new TextFieldState("abc", new(3, 1));
+        var transform = new TextFieldInputTransformation(b =>
+        {
+            calls++;
+            if (b.ToString().Contains('!')) b.RevertAllChanges();
+        }).Then(TextFieldInputTransformation.MaxLength(4))
+          .Then(TextFieldInputTransformation.ByValue((_, proposed) => proposed.Replace("xy", "XY")));
+        var field = new StateTextField { State = state, InputTransformation = transform };
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            field.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "too long" });
+            Assert.Equal(("abc", new TextSelection(3, 1)), (state.Text, state.Selection));
+            window.KeyTextInput("xy");
+            Assert.Equal("aXY", state.Text);
+            field.Undo();
+            Assert.Equal("abc", state.Text);
+            field.Redo();
+            Assert.Equal("aXY", state.Text);
+            state.SetTextAndSelectAll("five!");
+            Assert.Equal(2, calls);
+            await window.Clipboard!.SetTextAsync("xy");
+            field.Paste();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("XY", field.Text);
+            Assert.Equal(state.Text, field.Text);
+            field.SelectAll();
+            field.Cut();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("", state.Text);
+            Assert.Equal("XY", await window.Clipboard.TryGetTextAsync());
+            var peer = ControlAutomationPeer.CreatePeerForElement(field)!.GetProvider<IValueProvider>()!;
+            peer.SetValue("12345");
+            Assert.Equal("", state.Text);
+            peer.SetValue("1234");
+            Assert.Equal("1234", state.Text);
+            field.InputTransformation = new(b => { if (b.Length < b.OriginalText.Length) b.RevertAllChanges(); });
+            window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+            window.KeyRelease(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+            Assert.Equal("1234", state.Text);
+            Assert.Equal(new TextSelection(4, 4), state.Selection);
+            field.InputTransformation = null;
+            window.KeyTextInput("!");
+            Assert.Equal("1234!", state.Text);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

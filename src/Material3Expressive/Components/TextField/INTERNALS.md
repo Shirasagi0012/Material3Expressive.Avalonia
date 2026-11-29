@@ -272,3 +272,11 @@ text-field-label-scope-final 的 9 例均重复稳定，仍有不同样本。Abo
 Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替换、反向选区归一化及越界端点钳制按源码处理。整组成功后才发布文本与选区；回调异常或嵌套编辑保留原值。Avalonia 输入事件先执行原生处理，再提交最终两个端点。编辑器弱订阅状态，替换状态会解除旧连接。预编辑范围和样式、跨编辑器的撤销历史、完整富文本标注不在当前状态快照内。
 
 `StateTextFieldTests` 和双端 `state-text-field` 覆盖替换、输入、反向选择、UTF-16 代理对及回滚。Filled 和 Outlined 的 20 次双端采样中，文本、焦点和选区两端全部相同，20 张整图仍超差。96ms 填充字段的差分位于文字和插入符区域，Outlined 同帧边缘也有差异。真实系统输入法未在本批验证。
+
+### 输入转换与原生编辑路径
+
+固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。原生 TextBox.MaxLength 继续保留它自身的截断语义。
+
+文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。平台直接通过 IME client 单独变更选区、拖放文本、辅助技术朗读最大长度尚未完成对照。
+
+state-text-field 新增两个 filter 场景、28 次采样。定向替换、超长和含禁用字符时整次拒绝、程序化绕过及动态移除规则的文本、选区和焦点读数相同。28 张整图仍有原生文字及光标等差异。行为测试另覆盖真实 headless 剪贴板、撤销和重做、原生自动化及拒绝退格。

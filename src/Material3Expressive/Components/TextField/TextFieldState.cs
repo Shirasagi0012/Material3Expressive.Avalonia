@@ -112,6 +112,16 @@ public sealed class TextFieldBuffer
         _text.Remove(start, end - start).Insert(start, text);
     }
 
+    internal void SetTextIfChanged(string text)
+    {
+        var start = 0;
+        var oldEnd = Length;
+        var newEnd = text.Length;
+        while (start < oldEnd && start < newEnd && _text[start] == text[start]) start++;
+        while (oldEnd > start && newEnd > start && _text[oldEnd - 1] == text[newEnd - 1]) { oldEnd--; newEnd--; }
+        if (start < oldEnd || start < newEnd) Replace(start, oldEnd, text[start..newEnd]);
+    }
+
     public void Insert(int index, string text) => Replace(index, index, text);
     public void Delete(int start, int end) => Replace(start, end, string.Empty);
     public void Append(string text) => Insert(Length, text);

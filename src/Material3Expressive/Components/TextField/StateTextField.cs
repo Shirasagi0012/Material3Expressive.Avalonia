@@ -9,7 +9,7 @@ using Avalonia.Utilities;
 namespace Material3Expressive.Components;
 
 /// <summary>A Material TextBox whose committed value and directed selection are owned by TextFieldState.</summary>
-public class StateTextField : TextBox, IWeakEventSubscriber<PropertyChangedEventArgs>
+public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChangedEventArgs>
 {
     public static readonly DirectProperty<StateTextField, TextFieldState> StateProperty =
         AvaloniaProperty.RegisterDirect<StateTextField, TextFieldState>(nameof(State), f => f.State, (f, s) => f.State = s);
@@ -38,14 +38,20 @@ public class StateTextField : TextBox, IWeakEventSubscriber<PropertyChangedEvent
         if (sender == State) ApplyState();
     }
 
-    private void ApplyState()
+    private void ApplyState() => ApplyValue(State.Text, State.Selection);
+
+    private void ApplyValue(string text, TextSelection selection, bool userEdit = false, bool correctNativeEdit = false)
     {
-        var selection = State.Selection;
-        if ((Text ?? string.Empty) == State.Text && SelectionStart == selection.Start && SelectionEnd == selection.End) return;
+        if ((Text ?? string.Empty) == text && SelectionStart == selection.Start && SelectionEnd == selection.End) return;
         _applying = true;
         try
         {
-            if ((Text ?? string.Empty) != State.Text) SetCurrentValue(TextProperty, State.Text);
+            if ((Text ?? string.Empty) != text)
+            {
+                if (correctNativeEdit) SynchronizeNativeText(this, text);
+                else if (userEdit) SetTextFromEdit(this, text);
+                else SetCurrentValue(TextProperty, text);
+            }
             SetCurrentValue(CaretIndexProperty, selection.End);
             SetCurrentValue(SelectionStartProperty, selection.Start);
             SetCurrentValue(SelectionEndProperty, selection.End);
@@ -71,6 +77,12 @@ public class StateTextField : TextBox, IWeakEventSubscriber<PropertyChangedEvent
     // Native editing updates Text, caret and the two endpoints separately inside one input event.
     protected override void OnTextInput(TextInputEventArgs e)
     {
+        if (!e.Handled && InputTransformation is not null)
+        {
+            e.Handled = true;
+            if (!IsReadOnly) InsertUserText(e.Text);
+            return;
+        }
         _nativeChange++;
         try { base.OnTextInput(e); }
         finally { _nativeChange--; }
@@ -79,9 +91,13 @@ public class StateTextField : TextBox, IWeakEventSubscriber<PropertyChangedEvent
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
+        var undoOrRedo = keys is not null && keys.Undo.Concat(keys.Redo).Any(key => key.Matches(e));
+        var before = State;
         _nativeChange++;
         try { base.OnKeyDown(e); }
         finally { _nativeChange--; }
-        CommitNativeValue();
+        if (!undoOrRedo && before == State && InputTransformation is not null) TransformNativeSelectionOrEdit();
+        else CommitNativeValue();
     }
 }
