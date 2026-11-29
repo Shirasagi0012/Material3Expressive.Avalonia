@@ -12,14 +12,9 @@ class NavigationDrawerBackCases {
     @ParityScenario("progress") suspend fun progress(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
         val dispatcher=NavigationEventDispatcher()
-        val owner=object:NavigationEventDispatcherOwner { override val navigationEventDispatcher=dispatcher }
         val input=BackGestureInput(if(c.action=="left")NavigationEvent.EDGE_LEFT else NavigationEvent.EDGE_RIGHT)
         dispatcher.addInput(input)
-        // navigationevent-compose is a runtime dependency of the pinned ui-backhandler.
-        // Supply its actual public composition local without changing the fixture's dependency locks.
-        val ownerLocal=Class.forName("androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner")
-        val provided=ownerLocal.getMethod("provides",NavigationEventDispatcherOwner::class.java)
-            .invoke(ownerLocal.getField("INSTANCE").get(null),owner) as ProvidedValue<*>
+        val provided = provideBackDispatcher(dispatcher)
         ComposeHost(writer,c.hostWidth,320,NavigationDrawerCases.desktopContext(c.hostWidth)).use { host ->
             val scene=NavigationDrawerCases.Scene(c)
             host.mount { CompositionLocalProvider(provided) { scene.Content() } }
@@ -46,4 +41,12 @@ class NavigationDrawerBackCases {
             }
         }
     }
+}
+
+internal fun provideBackDispatcher(dispatcher: NavigationEventDispatcher): ProvidedValue<*> {
+    val owner = object : NavigationEventDispatcherOwner { override val navigationEventDispatcher = dispatcher }
+    // The pinned UI back handler provides navigationevent-compose at runtime.
+    val local = Class.forName("androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner")
+    return local.getMethod("provides", NavigationEventDispatcherOwner::class.java)
+        .invoke(local.getField("INSTANCE").get(null), owner) as ProvidedValue<*>
 }

@@ -56,6 +56,7 @@
 | --- | --- | --- | --- | --- |
 | `NavigationSuiteScaffold`、`NavigationSuite`、`NavigationSuiteItem`、`NavigationSuiteScaffoldLayout` | 表现型和传统自适应导航、选中时显示标签、共用目的地与徽标、按组件配色；正文布局、主操作与显隐动画 | [README](../src/Material3Expressive/Components/NavigationSuite/README.md) | [INTERNALS](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) | |
 | `WindowSizeClass` | 根据客户区尺寸和支持集合计算响应式宽度与高度分类 | [README](../src/Material3Expressive/Components/WindowSizeClass/README.md) | [INTERNALS](../src/Material3Expressive/Components/WindowSizeClass/INTERNALS.md) | |
+| `PaneSceneHost` | 从应用返回栈组合列表－详情或主辅窗格、详情占位、按场景与内容返回、条目尺寸和窗格动画 | [README](../src/Material3Expressive/Components/PaneScene/README.md) | [INTERNALS](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) | |
 | `AppBar` | 顶部与底部应用栏、独立溢出指示器，支持滚动视口折叠联动、带权动作、首基线与自定义对齐线、自定义动作排列及分行 Insets 消费 | [README](../src/Material3Expressive/Components/AppBar/README.md) | [INTERNALS](../src/Material3Expressive/Components/AppBar/INTERNALS.md) | |
 | `NavigationBar` | 标准底部导航栏与指示胶囊动画 | [README](../src/Material3Expressive/Components/NavigationBar/README.md) | [INTERNALS](../src/Material3Expressive/Components/NavigationBar/INTERNALS.md) | |
 | `ShortNavigationBar` | 紧凑型底部导航栏与嵌套 Insets 消费，适合小屏视口 | [README](../src/Material3Expressive/Components/ShortNavigationBar/README.md) | [INTERNALS](../src/Material3Expressive/Components/ShortNavigationBar/INTERNALS.md) | |

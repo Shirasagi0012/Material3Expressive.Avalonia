@@ -20,6 +20,9 @@ dependencies {
     implementation("org.jetbrains.compose.material3.adaptive:adaptive-desktop:1.3.0-beta02") { isTransitive = false }
     implementation("org.jetbrains.compose.material3.adaptive:adaptive-layout-desktop:1.3.0-beta02") { isTransitive = false }
     implementation("org.jetbrains.compose.material3.adaptive:adaptive-navigation-desktop:1.3.0-beta02") { isTransitive = false }
+    implementation("org.jetbrains.compose.material3.adaptive:adaptive-navigation3-desktop:1.3.0-beta02") { isTransitive = false }
+    implementation("org.jetbrains.androidx.navigation3:navigation3-ui-desktop:1.1.0") { isTransitive = false }
+    implementation("androidx.navigation3:navigation3-runtime-desktop:1.1.0") { isTransitive = false }
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     // Already pinned on the producer runtime path. Dialog keyboard scenarios use the

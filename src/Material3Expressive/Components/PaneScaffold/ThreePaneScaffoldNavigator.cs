@@ -70,24 +70,8 @@ public sealed class ThreePaneScaffoldNavigator<T> : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new(property));
     }
 
-    private int PreviousIndex(BackNavigationBehavior behavior)
-    {
-        for (var i = _history.Count - 2; i >= 0; i--)
-        {
-            var previous = _history[i];
-            var matches = behavior switch
-            {
-                BackNavigationBehavior.PopLatest => true,
-                BackNavigationBehavior.PopUntilCurrentDestinationChange => previous.Pane != CurrentDestination!.Pane,
-                BackNavigationBehavior.PopUntilContentChange => !EqualityComparer<T?>.Default.Equals(previous.ContentKey, CurrentDestination!.ContentKey) ||
-                    Calculate(i) != ScaffoldValue,
-                BackNavigationBehavior.PopUntilScaffoldValueChange => Calculate(i) != ScaffoldValue,
-                _ => throw new ArgumentOutOfRangeException(nameof(behavior))
-            };
-            if (matches) return i;
-        }
-        return -1;
-    }
+    private int PreviousIndex(BackNavigationBehavior behavior) =>
+        ThreePaneNavigation.PreviousIndex(_history, behavior, ScaffoldValue, Calculate);
 
     public bool CanNavigateBack(BackNavigationBehavior behavior = DefaultBack) => PreviousIndex(behavior) >= 0;
     public ThreePaneScaffoldValue PeekPreviousScaffoldValue(BackNavigationBehavior behavior = DefaultBack)
@@ -122,4 +106,28 @@ public sealed class ThreePaneScaffoldNavigator<T> : INotifyPropertyChanged
     public Task SeekBackAsync(float fraction = 1, BackNavigationBehavior behavior = DefaultBack, CancellationToken cancellationToken = default) =>
         fraction == 0 ? ScaffoldState.AnimateToAsync(ScaffoldValue, cancellationToken: cancellationToken) :
             ScaffoldState.SeekToAsync(fraction, PeekPreviousScaffoldValue(behavior), true, cancellationToken);
+}
+
+internal static class ThreePaneNavigation
+{
+    internal static int PreviousIndex<T>(IReadOnlyList<ThreePaneScaffoldDestinationItem<T>> history,
+        BackNavigationBehavior behavior, ThreePaneScaffoldValue value, Func<int, ThreePaneScaffoldValue> calculate)
+    {
+        for (var i = history.Count - 2; i >= 0; i--)
+        {
+            var previous = history[i];
+            var current = history[^1];
+            var matches = behavior switch
+            {
+                BackNavigationBehavior.PopLatest => true,
+                BackNavigationBehavior.PopUntilCurrentDestinationChange => previous.Pane != current.Pane,
+                BackNavigationBehavior.PopUntilContentChange => !EqualityComparer<T?>.Default.Equals(previous.ContentKey, current.ContentKey) ||
+                    calculate(i) != value,
+                BackNavigationBehavior.PopUntilScaffoldValueChange => calculate(i) != value,
+                _ => throw new ArgumentOutOfRangeException(nameof(behavior))
+            };
+            if (matches) return i;
+        }
+        return -1;
+    }
 }
