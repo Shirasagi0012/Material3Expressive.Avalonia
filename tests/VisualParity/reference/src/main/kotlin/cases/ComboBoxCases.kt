@@ -23,7 +23,8 @@ import kotlinx.serialization.Serializable
 data class ComboBoxConfig(val outlined: Boolean = false, val slots: Boolean = false, val label: Boolean = true,
     val enabled: Boolean = true, val error: Boolean = false, val dark: Boolean = false, val rtl: Boolean = false,
     val width: Double? = null, val height: Double? = null, val labelWidth: Double = 40.0, val labelHeight: Double = 12.0,
-    val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false, val menuMaxHeight: Double? = null)
+    val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false, val menuMaxHeight: Double? = null,
+    val expandedAlign: String = "Start", val minimizedAlign: String = "Start", val alwaysMinimized: Boolean = false, val above: Boolean = false)
 
 @ParitySuite("combo-box")
 class ComboBoxCases {
@@ -53,7 +54,7 @@ class ComboBoxCases {
             host.mount { scene.Content() }
             host.frame(-1000)
             host.frame(0)
-            fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme"))
+            fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme" || config.expandedAlign != "Start"))
             var next = 16000L
             fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
             fun change(time: Long, id: String, action: () -> Unit) {
@@ -106,7 +107,18 @@ class ComboBoxCases {
                                 var modifier = field.modifier().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).focusRequester(requester)
                                 if (config.width != null) modifier = modifier.width(config.width.toFloat().dp)
                                 if (config.height != null) modifier = modifier.height(config.height.toFloat().dp)
-                                val position = if (config.outlined) TextFieldLabelPosition.Cutout() else TextFieldLabelPosition.Inside()
+                                fun alignment(value: String) = when (value) {
+                                    "Center" -> Alignment.CenterHorizontally
+                                    "End" -> Alignment.End
+                                    else -> Alignment.Start
+                                }
+                                val minimized = alignment(config.minimizedAlign)
+                                val expandedAlignment = alignment(config.expandedAlign)
+                                val position = when {
+                                    config.above -> TextFieldLabelPosition.Above(minimized)
+                                    config.outlined -> TextFieldLabelPosition.Cutout(config.alwaysMinimized, minimized, expandedAlignment)
+                                    else -> TextFieldLabelPosition.Inside(config.alwaysMinimized, minimized, expandedAlignment)
+                                }
                                 val label: (@Composable TextFieldLabelScope.() -> Unit)? = if (config.label) {
                                     { progress = labelMinimizedProgress; Slot("label", config.labelWidth, config.labelHeight) }
                                 } else null
@@ -219,4 +231,10 @@ class ComboBoxMenuMotionCases {
             at(close + 800000, "final")
         }
     }
+}
+
+@ParitySuite("combo-box-label-position")
+class ComboBoxLabelPositionCases {
+    @ParityScenario("changes")
+    suspend fun capture(writer: CaptureWriter) = ComboBoxCases().changes(writer)
 }

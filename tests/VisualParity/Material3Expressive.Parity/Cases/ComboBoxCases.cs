@@ -18,15 +18,14 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null);
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false);
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
 {
     public static IEnumerable<CaseData<ComboBoxConfig>> StaticConfigurations()
     {
-        // Filled is Inside and outlined is Cutout; the theme owns that pairing. Above, label
-        // alignment, prefix, and suffix are not part of this control. PlaceholderText is a string,
+        // This family uses each theme's default position. The label-position family covers other alignments. PlaceholderText is a string,
         // so it stays outside the current non-text coverage. The trailing arrow is real template
         // chrome, not a rectangle substitute.
         foreach (var outlined in new[] { false, true })
@@ -44,7 +43,7 @@ public sealed class ComboBoxCases
             yield return Data($"static.narrow.{Variant(outlined)}", new(outlined, Slots: true, Width: 180, Height: 96));
             yield return Data($"static.tall.{Variant(outlined)}", new(outlined, Slots: true, Height: 100));
         }
-        // One group, rectangle rows. Open/close motion is not implemented, so these stay settled.
+        // One group, rectangle rows. These static cases capture the settled menu.
         // Fixed height keeps the empty-line metric (56 vs 58.5) out of the menu comparison.
         // static.empty still records that metric.
         yield return Data("static.menu.filled.items-1", new(Items: 1, Height: 96));
@@ -99,7 +98,7 @@ public sealed class ComboBoxCases
         host.Frame(0);
         // Focus can move a platform caret on the editable path. These cases stay non-editable;
         // error and theme keep raster, and the others record geometry and label progress.
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme"));
+        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start"));
         long next = 16000;
         void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action change)
@@ -161,6 +160,10 @@ public sealed class ComboBoxCases
             if (config.Height is { } height) Box.Height = height;
             Box.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             MaterialComboBox.SetIsError(Box, config.Error);
+            MaterialComboBox.SetExpandedLabelAlignment(Box, Enum.Parse<TextFieldLabelAlignment>(config.ExpandedAlign));
+            MaterialComboBox.SetMinimizedLabelAlignment(Box, Enum.Parse<TextFieldLabelAlignment>(config.MinimizedAlign));
+            MaterialComboBox.SetAlwaysMinimizeLabel(Box, config.AlwaysMinimized);
+            if (config.Above) MaterialComboBox.SetLabelPosition(Box, TextFieldLabelPosition.Above);
             Control Slot(string name, double width, double height)
             {
                 var rectangle = new Marker(width, height)
@@ -365,4 +368,21 @@ public sealed class ComboBoxMenuMotionCases
         At(close + 95000, "later");
         At(close + 800000, "final");
     }
+}
+
+[ParitySuite("combo-box-label-position")]
+public sealed class ComboBoxLabelPositionCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var rtl in new[] { false, true })
+        foreach (var variant in new[] { "inside", "cutout", "above", "always-minimized" })
+            yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}", "Expanded center, minimized end and cutout tracking",
+                new(Outlined: variant is "cutout" or "always-minimized", Slots: true, Height: 96, Rtl: rtl,
+                    ExpandedAlign: "Center", MinimizedAlign: "End", Above: variant == "above",
+                    AlwaysMinimized: variant == "always-minimized", Action: variant == "inside" ? "reverse" : "focus"));
+    }
+
+    [ParityScenario("changes", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Changes(writer);
 }

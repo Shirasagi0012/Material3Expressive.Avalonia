@@ -61,6 +61,21 @@ public static class MaterialComboBox
     public static TextFieldLabelPosition GetLabelPosition(ComboBox owner) => owner.GetValue(LabelPositionProperty);
     public static void SetLabelPosition(ComboBox owner, TextFieldLabelPosition value) => owner.SetValue(LabelPositionProperty, value);
 
+    public static readonly AttachedProperty<bool> AlwaysMinimizeLabelProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, bool>("AlwaysMinimizeLabel", typeof(MaterialComboBox), false);
+    public static bool GetAlwaysMinimizeLabel(ComboBox owner) => owner.GetValue(AlwaysMinimizeLabelProperty);
+    public static void SetAlwaysMinimizeLabel(ComboBox owner, bool value) => owner.SetValue(AlwaysMinimizeLabelProperty, value);
+
+    public static readonly AttachedProperty<TextFieldLabelAlignment> ExpandedLabelAlignmentProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, TextFieldLabelAlignment>("ExpandedLabelAlignment", typeof(MaterialComboBox), TextFieldLabelAlignment.Start);
+    public static TextFieldLabelAlignment GetExpandedLabelAlignment(ComboBox owner) => owner.GetValue(ExpandedLabelAlignmentProperty);
+    public static void SetExpandedLabelAlignment(ComboBox owner, TextFieldLabelAlignment value) => owner.SetValue(ExpandedLabelAlignmentProperty, value);
+
+    public static readonly AttachedProperty<TextFieldLabelAlignment> MinimizedLabelAlignmentProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, TextFieldLabelAlignment>("MinimizedLabelAlignment", typeof(MaterialComboBox), TextFieldLabelAlignment.Start);
+    public static TextFieldLabelAlignment GetMinimizedLabelAlignment(ComboBox owner) => owner.GetValue(MinimizedLabelAlignmentProperty);
+    public static void SetMinimizedLabelAlignment(ComboBox owner, TextFieldLabelAlignment value) => owner.SetValue(MinimizedLabelAlignmentProperty, value);
+
     public static readonly AttachedProperty<bool> OutlinedProperty =
         AvaloniaProperty.RegisterAttached<ComboBox, bool>("Outlined", typeof(MaterialComboBox), false);
     public static bool GetOutlined(ComboBox owner) => owner.GetValue(OutlinedProperty);

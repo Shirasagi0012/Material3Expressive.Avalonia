@@ -125,7 +125,7 @@ internal sealed class ComboBoxField : Panel
     private bool InputFocused => _owner is { IsFocused: true } || _owner?.IsDropDownOpen == true
         || _owner?.IsKeyboardFocusWithin == true && _owner.IsEditable;
     private int Phase => _owner is { IsEffectivelyEnabled: true } && InputFocused ? 1 : HasValue ? 2 : 0;
-    private bool Expanded => HasLabel && !Above;
+    private bool Expanded => HasLabel && !Above && !MaterialComboBox.GetAlwaysMinimizeLabel(_owner!);
     private float LabelTarget => Phase == 0 && Expanded ? 0 : 1;
     internal float LabelProgress => _labelProgress?.Value ?? LabelTarget;
     private float ThicknessTarget => _owner is { IsEffectivelyEnabled: true } && InputFocused ? 2 : 1;
@@ -428,15 +428,17 @@ internal sealed class ComboBoxField : Panel
         Place(_trailing, width - trailing, yOffset + Center(_trailing.DesiredSize.Height));
         var labelWidth = _label.DesiredSize.Width; var labelHeight = _label.DesiredSize.Height;
         var startPad = Round(_padding.Left); var endPad = Round(_padding.Right);
-        var startX = Align(TextFieldLabelAlignment.Start, labelWidth, width - leading - trailing) + leading;
-        var endX = startX;
-        if (Above) startX = endX = Align(TextFieldLabelAlignment.Start, labelWidth, width);
+        var expandedAlignment = MaterialComboBox.GetExpandedLabelAlignment(_owner);
+        var minimizedAlignment = MaterialComboBox.GetMinimizedLabelAlignment(_owner);
+        var startX = Align(expandedAlignment, labelWidth, width - leading - trailing) + leading;
+        var endX = Align(minimizedAlignment, labelWidth, width - leading - trailing) + leading;
+        if (Above) startX = endX = Align(minimizedAlignment, labelWidth, width);
         if (Cutout)
         {
             var lp = _leading.IsVisible ? leading + Math.Max(0, startPad - IconAdjacentPaddingReduction) : startPad;
             var tp = _trailing.IsVisible ? trailing + Math.Max(0, endPad - IconAdjacentPaddingReduction) : endPad;
-            startX = Align(TextFieldLabelAlignment.Start, labelWidth, width - lp - tp) + lp;
-            endX = Align(TextFieldLabelAlignment.Start, labelWidth, width - startPad - endPad) + startPad;
+            startX = Align(expandedAlignment, labelWidth, width - lp - tp) + lp;
+            endX = Align(minimizedAlignment, labelWidth, width - startPad - endPad) + startPad;
         }
         var startY = Above ? 0 : Center(labelHeight);
         var endY = Above ? 0 : Cutout ? -Math.Truncate(labelHeight * Scale / 2) / Scale : top;
@@ -450,7 +452,7 @@ internal sealed class ComboBoxField : Panel
         Place(_supporting, 0, yOffset + height, width);
         var cutoutProgress = Math.Clamp(p, 0f, 1f);
         var cutWidth = labelWidth * cutoutProgress;
-        var cutLeft = Align(TextFieldLabelAlignment.Start, Round(cutWidth), width - startPad - endPad) + startPad - 4;
+        var cutLeft = Align(minimizedAlignment, Round(cutWidth), width - startPad - endPad) + startPad - 4;
         _cutout = Cutout && cutWidth > 0 ? new Rect(Math.Max(0, cutLeft), yOffset - labelHeight * cutoutProgress / 2,
             Math.Max(0, Math.Min(width, cutLeft + cutWidth + 8) - Math.Max(0, cutLeft)), labelHeight * cutoutProgress) : default;
         InvalidateDecoration();

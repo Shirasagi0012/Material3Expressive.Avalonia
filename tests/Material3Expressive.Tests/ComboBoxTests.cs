@@ -21,6 +21,60 @@ namespace Material3Expressive.Tests;
 public class ComboBoxTests
 {
     [AvaloniaTheory]
+    [InlineData("MaterialFilledComboBoxTheme", false)]
+    [InlineData("MaterialOutlinedComboBoxTheme", false)]
+    [InlineData("MaterialFilledComboBoxTheme", true)]
+    [InlineData("MaterialOutlinedComboBoxTheme", true)]
+    public void LabelEndpointsRespondToFocusAlignmentAndAlwaysMinimized(string theme, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.Theme = (ControlTheme)window.FindResource(theme)!;
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            var marker = new Border { Width = 32, Height = 12 };
+            MaterialComboBox.SetLabel(box, marker);
+            MaterialComboBox.SetLeadingIcon(box, new Border { Width = 24, Height = 24 });
+            MaterialComboBox.SetExpandedLabelAlignment(box, TextFieldLabelAlignment.Center);
+            MaterialComboBox.SetMinimizedLabelAlignment(box, TextFieldLabelAlignment.End);
+            box.PlaceholderText = "Choose";
+            var other = new Button { Content = "Other" };
+            ((StackPanel)window.Content!).Children.Add(other);
+            window.UpdateLayout();
+            other.Focus();
+            Settle(clock, window);
+            var field = box.GetVisualDescendants().OfType<ComboBoxField>().Single();
+            var placeholder = field.GetVisualDescendants().OfType<ContentPresenter>().Single(p => p.Name == "Placeholder");
+            double X() => marker.TranslatePoint(new Point(marker.Bounds.Width / 2, marker.Bounds.Height / 2), window)!.Value.X;
+            var expanded = X();
+            Assert.Equal(0, field.LabelProgress);
+            Assert.False(placeholder.IsVisible);
+            box.Focus();
+            Settle(clock, window);
+            var minimized = X();
+            Assert.Equal(1, field.LabelProgress);
+            Assert.True(rtl ? minimized < expanded : minimized > expanded);
+            other.Focus();
+            Settle(clock, window);
+            Assert.Equal(expanded, X());
+            MaterialComboBox.SetAlwaysMinimizeLabel(box, true);
+            Settle(clock, window);
+            Assert.Equal(minimized, X());
+            Assert.True(placeholder.IsVisible);
+            MaterialComboBox.SetMinimizedLabelAlignment(box, TextFieldLabelAlignment.Start);
+            window.UpdateLayout();
+            Assert.True(rtl ? X() > expanded : X() < expanded);
+            MaterialComboBox.SetLabelPosition(box, TextFieldLabelPosition.Above);
+            MaterialComboBox.SetAlwaysMinimizeLabel(box, false);
+            Settle(clock, window);
+            Assert.Equal(1, field.LabelProgress);
+            Assert.True(placeholder.IsVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData("MaterialFilledComboBoxTheme")]
     [InlineData("MaterialOutlinedComboBoxTheme")]
     public void OpenMenuKeepsFocusedColorsAndErrorDisabledPrecedence(string theme)

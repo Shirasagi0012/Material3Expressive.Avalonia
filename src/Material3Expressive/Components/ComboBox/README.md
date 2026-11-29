@@ -67,6 +67,7 @@
 
 `Label`、`SupportingText`、`LeadingIcon` 接受任意内容及对应的 `*Template`。
 前导图标默认 24 DIP，槽位保留 48 DIP。尾部箭头是模板的一部分，会在菜单打开时立刻旋转 180°，不能换成应用自己的尾部图标。
+展开和收起的标签可分别用 `ExpandedLabelAlignment`、`MinimizedLabelAlignment` 设置 Start、Center 或 End，方向跟随 FlowDirection。Above 标签只使用收起对齐。设置 `AlwaysMinimizeLabel="True"` 可让空字段同时显示标签和占位符。Catalog 的 Filter 字段展示两个对齐端点，Required 字段展示居中的轮廓缺口。
 本主题没有 Prefix / Suffix。
 
 ```xml
