@@ -21,6 +21,14 @@ public partial class PaneScaffoldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        var windowEdges = new PaneMarginRuler();
+        foreach (var pane in new[] { Mail.ListPane, Mail.DetailPane, Mail.ExtraPane, Trip.MainPane, Trip.SupportingPane })
+            ThreePaneScaffold.SetPaneMarginRulers(pane!, windowEdges);
+        SafeEdges.IsCheckedChanged += (_, _) =>
+        {
+            if (SafeEdges.IsChecked == true) windowEdges.SetInsets(this, new Thickness(48, 0, 32, 32));
+            else windowEdges.ClearInsets(this);
+        };
         _senderScrim.DismissAction = async () =>
         {
             await _mail.NavigateBackAsync(BackNavigationBehavior.PopLatest);

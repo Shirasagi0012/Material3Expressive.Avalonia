@@ -10,7 +10,9 @@
 
 ## 3. 已确认决定与已知差异
 
-依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。普通内容槽保留调用方的 IsVisible；AnimatedPane 由父过渡驱动进出场。平台 Insets ruler 接口仍待移植。
+依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。普通内容槽保留调用方的 IsVisible；AnimatedPane 由父过渡驱动进出场。
+
+固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。调用方可以从平台提供安全区；自动读取操作系统安全区尚未接入。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
 
 ## 4. 验证入口
 

@@ -9,6 +9,7 @@
       <CheckBox x:Name="Dense" Content="Two panes at medium width" />
       <CheckBox x:Name="FloatingSender" Content="Float sender details" />
       <CheckBox x:Name="Tabletop" Content="Tabletop" />
+      <CheckBox x:Name="SafeEdges" Content="Respect window edges" />
       <Button Content="32% split" Click="NarrowFirst" />
       <Button Content="Move divider" Click="MoveDivider" />
       <Button Content="Reset split" Click="ResetSize" />

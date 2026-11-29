@@ -82,6 +82,7 @@ public abstract partial class ThreePaneScaffold : Control
         LayoutUpdated += (_, _) =>
         {
             if (Directive.ExcludedBounds.Count != 0 && WindowLeft() != _windowLeft) InvalidateArrange();
+            if (UpdateMarginRulers()) InvalidateArrange();
         };
     }
 
@@ -97,15 +98,17 @@ public abstract partial class ThreePaneScaffold : Control
         if (slot.Child is AnimatedPane old) old.Connect(null, role);
         slot.Child = pane;
         if (pane is not null) pane.PropertyChanged += PaneChanged;
+        ObserveMarginRulers(this.IsAttachedToVisualTree());
         UpdateStateConnection();
         InvalidateArrange();
     }
 
     private void PaneChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property == PaneMarginRulersProperty) ObserveMarginRulers(this.IsAttachedToVisualTree());
         if (e.Property == PreferredWidthProperty || e.Property == PreferredHeightProperty ||
             e.Property == PreferredWidthProportionProperty || e.Property == PreferredHeightProportionProperty ||
-            e.Property == PaneMarginsProperty) InvalidateArrange();
+            e.Property == PaneMarginsProperty || e.Property == PaneMarginRulersProperty) InvalidateArrange();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -140,6 +143,7 @@ public abstract partial class ThreePaneScaffold : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ConnectScaffoldState(null);
+        ObserveMarginRulers(false);
         _handle.ResetMotion();
         _implicitState = null;
         Expansion.Detach(this);
@@ -164,6 +168,7 @@ public abstract partial class ThreePaneScaffold : Control
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        UpdateMarginRulers();
         _layer.Arrange(new Rect(finalSize));
         ArrangePanes(finalSize, LayoutValue, null);
         return finalSize;
@@ -410,6 +415,13 @@ public abstract partial class ThreePaneScaffold : Control
             var right = Math.Min(placed.Right, width - Px(rtl ? margins.Left : margins.Right));
             var top = Math.Max(placed.Y, Px(margins.Top));
             var bottom = Math.Min(placed.Bottom, height - Px(margins.Bottom));
+            if (_marginBounds[i] is { } rulers)
+            {
+                left = Math.Max(left, rulers.Left);
+                top = Math.Max(top, rulers.Top);
+                right = Math.Min(right, rulers.Right);
+                bottom = Math.Min(bottom, rulers.Bottom);
+            }
             var bounds = new Rect((rtl ? width - right : left) / (double)scale, top / (double)scale,
                 Math.Max(0, right - left) / (double)scale, Math.Max(0, bottom - top) / (double)scale);
             if (animated is not null)

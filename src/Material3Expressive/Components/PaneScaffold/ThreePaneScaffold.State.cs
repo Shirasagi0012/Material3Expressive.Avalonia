@@ -30,6 +30,8 @@ public abstract partial class ThreePaneScaffold
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        ObserveMarginRulers(true);
+        InvalidateArrange();
         UpdateStateConnection();
     }
 

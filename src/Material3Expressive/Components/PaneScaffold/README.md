@@ -40,6 +40,16 @@ Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategie
 
 可用 `ThreePaneScaffold.PreferredWidth`、`PreferredHeight` 指定 DIP 尺寸，或用 `PreferredWidthProportion`、`PreferredHeightProportion` 提供整个 Scaffold 尺寸的比例。显式 DIP 优先。固定 `PaneMargins` 相对整个布局边缘生效。Catalog 的 **Adaptive panes** 支持打开详情、返回、切换窗格类型、调整窗口大小及模拟桌面折叠姿态。
 
+如果窗格需要避开窗口或祖先控件的边缘，可以在祖先上提供标尺。四个距离按物理左、上、右、下边以 DIP 计；布局移动时会重新换算。多个标尺与固定边距逐边取限制最严的一项。Catalog 的 **Respect window edges** 可切换这个效果。
+
+```csharp
+var windowEdges = new PaneMarginRuler();
+windowEdges.SetInsets(window, new Thickness(48, 0, 32, 32));
+ThreePaneScaffold.SetPaneMarginRulers(Mail.DetailPane!, windowEdges);
+```
+
+同一标尺可以在更近的祖先上覆盖部分边缘，将需要沿用外层值的边设为 `double.NaN`。调用 `ClearInsets(provider)` 撤销该祖先提供的值。
+
 可用 C# 的 `with` 在默认值或计算结果上调整，例如 `directive with { DefaultPanePreferredWidth = 300 }`。通过 `HingePolicy` 选择避让分隔铰链、遮挡铰链、所有竖直铰链或忽略铰链。
 
 ## 使用限制与注意事项
