@@ -91,3 +91,10 @@ Catalog 的 ScrollBarDemo 同时保留原生示例和绑定真实滚动内容的
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter FullyQualifiedName~NonInteractiveScrollBarTests
 ./tests/VisualParity/parity.ps1 self-test --family non-interactive-scrollbar --require-match
 ```
+
+IScrollIndicatorState 对应固定 Foundation ScrollIndicatorState 的三个像素字段。TabRowScrollState
+在测量时记录实际内容长度，在位置或尺寸变化后通知观察者。滚动条在绘制时读取值；
+更换状态对象与固定 Scrollbar.kt 的 wrapper.update 相同，卸载旧节点的淡出任务并重建初始 alpha。
+没有外部状态时继续将原生 Avalonia 的三个 DIP 属性按布局密度换算。
+
+`scroll-indicator-state` 的横纵轴、LTR/RTL、常显/淡出八例，使用 4× 密度下非整 DIP 的像素指标；所有采样的视口几何与完整图像均精确相等。

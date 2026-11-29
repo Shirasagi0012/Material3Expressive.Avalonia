@@ -18,6 +18,55 @@ namespace Material3Expressive.Tests;
 public sealed class NonInteractiveScrollBarTests
 {
     [AvaloniaFact]
+    public void PixelStateCanBeReplacedOrClearedAndFollowsTheRealTabViewport()
+    {
+        var state = new TabRowScrollState();
+        var row = new TabRow { Width = 240, IsScrollable = true, ScrollState = state };
+        for (var i = 0; i < 8; i++) row.Items.Add(new Tab { Content = $"Station {i}" });
+        var bar = new NonInteractiveScrollBar { Orientation = Orientation.Horizontal, IsFadeEnabled = false,
+            ContentSize = 300, ViewportSize = 150, Width = 240, Height = 48, State = state };
+        var panel = new Grid { Children = { row, bar } };
+        using var host = new Host(panel, width: 240);
+        Assert.Equal(state.MaxValue + state.ViewportSize, state.ContentSize);
+        Assert.Equal(240, state.ViewportSize);
+        var start = bar.PaintedThumb!.Value;
+        state.ScrollTo(state.MaxValue);
+        host.Draw();
+        Assert.True(bar.PaintedThumb!.Value.X > start.X);
+        var replacement = new TabRowScrollState();
+        replacement.SetLayout(120, 120);
+        bar.State = replacement;
+        host.Draw();
+        Assert.Null(bar.PaintedThumb);
+        state.ScrollTo(0);
+        host.Draw();
+        Assert.Null(bar.PaintedThumb);
+        bar.State = null;
+        host.Draw();
+        Assert.Equal(118, bar.PaintedThumb!.Value.Width);
+    }
+
+    [AvaloniaFact]
+    public void ReplacingPixelStateDuringFadeReleasesTheOldObservation()
+    {
+        var first = new TabRowScrollState();
+        first.SetLayout(600, 120);
+        var second = new TabRowScrollState(100);
+        second.SetLayout(600, 120);
+        var bar = new NonInteractiveScrollBar { State = first };
+        using var host = new Host(bar);
+        first.ScrollTo(40); host.Draw();
+        host.Advance(480);
+        Assert.InRange(bar.PaintedAlpha, .01f, .99f);
+        bar.State = second; host.Draw();
+        Assert.Equal(0, bar.PaintedAlpha);
+        first.ScrollTo(200); host.Draw();
+        Assert.Equal(0, bar.PaintedAlpha);
+        second.ScrollTo(150); host.Draw();
+        Assert.Equal(1, bar.PaintedAlpha);
+    }
+
+    [AvaloniaFact]
     public void TokensAndDefaults_AreDistinctFromNativeScrollBar()
     {
         TokenScan.AssertComplete(new NonInteractiveScrollBarTokenSource(), typeof(MaterialTokens.Comp.NonInteractiveScrollBar));
@@ -126,9 +175,9 @@ public sealed class NonInteractiveScrollBarTests
         public AnimationTestWindow Window { get; }
         public Grid Root { get; } = new();
         private int _frame;
-        public Host(Control control)
+        public Host(Control control, double width = 160)
         {
-            Window = new(Clock, Time) { Width = 160, Height = 120 };
+            Window = new(Clock, Time) { Width = width, Height = 120 };
             Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
             Root.Children.Add(control); Window.Content = Root; Window.Show(); Draw();
         }

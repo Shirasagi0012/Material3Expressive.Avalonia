@@ -456,7 +456,7 @@ internal sealed class TabRowContent : Panel
         var replacing = !ReferenceEquals(state, _scrollState);
         SetScrollState(state);
         var visible = MathUtils.DipToPx(scroller.Viewport.Width, scale);
-        state.SetLayout(Math.Max(0, MathUtils.DipToPx(scroller.Extent.Width - scroller.Viewport.Width, scale)), visible);
+        state.SetLayout(MathUtils.DipToPx(scroller.Extent.Width, scale), visible);
         if (replacing) scroller.Offset = new Vector(state.Value / scale, 0);
 
         var positions = this.GetVisualDescendants().OfType<TabRowItemsPanel>().FirstOrDefault()?.Positions ?? [];

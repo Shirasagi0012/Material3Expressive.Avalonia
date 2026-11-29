@@ -57,7 +57,7 @@ public sealed class NonInteractiveScrollBarCases
     [ParityScenario("dynamic", Data = nameof(DynamicConfigurations))]
     public Task Dynamic(CaptureWriter writer) => Capture(writer);
 
-    private static async Task Capture(CaptureWriter writer)
+    internal static async Task Capture(CaptureWriter writer, bool pixelState = false)
     {
         var config = writer.Metadata.ReadConfig<NonInteractiveScrollBarConfig>();
         await using var host = new AvaloniaHost(writer, 200, 160, new ManualTimeProvider());
@@ -71,6 +71,16 @@ public sealed class NonInteractiveScrollBarCases
             Thickness = config.Thickness, ThumbMinLength = config.Minimum, ThumbMaxLengthFraction = config.MaximumFraction,
             MainAxisTrackInset = config.MainInset, CrossAxisTrackInset = config.CrossInset, IsFadeEnabled = config.Fade,
             FadeDelay = TimeSpan.FromMilliseconds(config.Delay) };
+        TabRowScrollState? scroll = null;
+        if (pixelState)
+        {
+            int Pixels(double dip) => (int)Math.Round(dip * AvaloniaHost.RenderScale, MidpointRounding.AwayFromZero);
+            scroll = new TabRowScrollState(Pixels(config.Offset));
+            scroll.SetLayout(Pixels(config.Content), Pixels(config.Viewport));
+            bar.State = scroll;
+            // These native-DIP inputs are independent of the explicit indicator state.
+            bar.ContentSize = 0; bar.ViewportSize = 0; bar.ScrollOffset = 0;
+        }
         if (config.ThumbColor is { } thumb) bar.ThumbColor = Color.Parse(thumb);
         if (config.TrackColor is { } track) bar.TrackColor = Color.Parse(track);
         var box = new Grid { Width = config.Width, Height = config.Height, Margin = new Thickness(16, 16, 0, 0),
@@ -84,7 +94,11 @@ public sealed class NonInteractiveScrollBarCases
         for (var ms = 16; ms <= 1120; ms += 16)
         {
             host.AdvanceTo(ms * 1000L);
-            if (ms is 32 or 160) bar.ScrollOffset += 40;
+            if (ms is 32 or 160)
+            {
+                if (scroll is not null) scroll.ScrollTo(scroll.Value + 40 * AvaloniaHost.RenderScale);
+                else bar.ScrollOffset += 40;
+            }
             if (ms == 640 && config.Action == "restart") bar.ScrollOffset += 80;
             if (ms == 224 && config.Action == "quick-restart") bar.ScrollOffset += 40;
             if (ms == 320 && config.Action == "configuration") bar.Thickness = 8;

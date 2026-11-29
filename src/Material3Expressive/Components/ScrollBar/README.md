@@ -85,3 +85,20 @@ ScrollViewer 决定，不由颜色反馈改变。
 只读指示的最大比例须在 0～1 内。轨道小于最小滑块时隐藏；若最大比例计算出的长度小于最小滑块，
 会按其范围约束报错，请同时调整最小长度和最大比例。修改颜色、方向或淡出配置会重置显隐，
 偏移/内容/视口变化则保留当前动画。真实桌面滚动与 DPI 切换仍需实际验收。
+
+## 从滚动状态显示指示器
+
+`NonInteractiveScrollBar.State` 可直接接收 `TabRowScrollState`，也接受应用实现的
+`IScrollIndicatorState`。三个整数分别表示物理像素的滚动偏移、内容长度和视口长度。
+应用在 UI 线程引发 `MetricsChanged` 后，滚动条会按最新值绘制并更新淡出。
+更换状态会重新开始观察；清除 State 后重新读取原有的三个 DIP 属性。
+
+```xml
+<Grid>
+  <m3:TabRow Name="Albums" IsScrollable="True">
+    <m3:TabRow.ScrollState><m3:TabRowScrollState /></m3:TabRow.ScrollState>
+    <!-- Tab items -->
+  </m3:TabRow>
+  <m3:NonInteractiveScrollBar Orientation="Horizontal" State="{Binding #Albums.ScrollState}" />
+</Grid>
+```

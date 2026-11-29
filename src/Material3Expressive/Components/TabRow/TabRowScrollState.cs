@@ -9,7 +9,7 @@ namespace Material3Expressive.Components;
 public delegate Task TabRowScrollOperation(Func<float, float> scrollBy, CancellationToken cancellationToken);
 
 /// <summary>Logical start-relative position of a scrollable tab strip, in physical pixels.</summary>
-public sealed class TabRowScrollState : AvaloniaObject
+public sealed class TabRowScrollState : AvaloniaObject, IScrollIndicatorState
 {
     public static readonly DirectProperty<TabRowScrollState, int> ValueProperty =
         AvaloniaProperty.RegisterDirect<TabRowScrollState, int>(nameof(Value), state => state.Value);
@@ -41,6 +41,10 @@ public sealed class TabRowScrollState : AvaloniaObject
     public int MaxValue => _maxValue;
     public int ViewportSize => _viewportSize;
 
+    int IScrollIndicatorState.ScrollOffset => Value;
+    public int ContentSize { get; private set; }
+    public event EventHandler? MetricsChanged;
+
     /// <summary>Publishes paired drag interactions from a scrollable tab strip using this state.</summary>
     public MaterialInteractionSource InteractionSource { get; } = new();
 
@@ -53,6 +57,7 @@ public sealed class TabRowScrollState : AvaloniaObject
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ValueProperty) MetricsChanged?.Invoke(this, EventArgs.Empty);
         if (change.Property != ValueProperty && change.Property != MaxValueProperty) return;
         var oldValue = change.Property == ValueProperty ? change.GetOldValue<int>() : Value;
         var oldMax = change.Property == MaxValueProperty ? change.GetOldValue<int>() : MaxValue;
@@ -60,11 +65,15 @@ public sealed class TabRowScrollState : AvaloniaObject
         if ((oldValue > 0) != CanScrollBackward) RaisePropertyChanged(CanScrollBackwardProperty, !CanScrollBackward, CanScrollBackward);
     }
 
-    internal void SetLayout(int maxValue, int viewportSize)
+    internal void SetLayout(int contentSize, int viewportSize)
     {
+        var changed = ContentSize != contentSize || ViewportSize != viewportSize;
+        ContentSize = contentSize;
+        var maxValue = Math.Max(0, contentSize - viewportSize);
         SetAndRaise(MaxValueProperty, ref _maxValue, maxValue);
         SetAndRaise(ViewportSizeProperty, ref _viewportSize, viewportSize);
         if (Value > maxValue) SetAndRaise(ValueProperty, ref _value, maxValue);
+        else if (changed) MetricsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     internal void SetViewportOffset(int pixels)

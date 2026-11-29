@@ -63,7 +63,7 @@ public class TabRowTests
     public async Task ScopedScrollArbitratesPrioritiesAndReportsConsumption()
     {
         var state = new TabRowScrollState();
-        state.SetLayout(120, 60);
+        state.SetLayout(180, 60);
         Assert.True(state.CanScrollForward);
         Assert.False(state.CanScrollBackward);
         var release = new TaskCompletionSource();

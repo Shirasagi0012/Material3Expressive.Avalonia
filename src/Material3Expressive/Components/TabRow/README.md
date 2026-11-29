@@ -250,3 +250,5 @@ Catalog 示例见 [TabRowDemo.axaml](../../../Material3Expressive.Catalog/TabRow
 ```
 
 Catalog 的 Indicator width 示例让两个入口共享复选框，可在选择动画中切换宽度策略。
+
+将同一个 `TabRowScrollState` 赋给横向 `NonInteractiveScrollBar.State`，可让指示条随标签带的滚动、视口和内容宽度更新。三个指标以物理像素表示，详见 [滚动指示条](../ScrollBar/README.md)。

@@ -14,9 +14,12 @@ using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
-/// <summary>A visual-only scroll indicator. Place over the viewport and bind its three scroll metrics, in DIP.</summary>
+/// <summary>A visual-only scroll indicator. Bind a pixel-based state or three native scroll metrics in DIP.</summary>
 public sealed class NonInteractiveScrollBar : Control
 {
+    public static readonly StyledProperty<IScrollIndicatorState?> StateProperty =
+        AvaloniaProperty.Register<NonInteractiveScrollBar, IScrollIndicatorState?>(nameof(State));
+    public IScrollIndicatorState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
     public static readonly StyledProperty<double> ContentSizeProperty = AvaloniaProperty.Register<NonInteractiveScrollBar, double>(nameof(ContentSize));
     public static readonly StyledProperty<double> ViewportSizeProperty = AvaloniaProperty.Register<NonInteractiveScrollBar, double>(nameof(ViewportSize));
     public static readonly StyledProperty<double> ScrollOffsetProperty = AvaloniaProperty.Register<NonInteractiveScrollBar, double>(nameof(ScrollOffset));
@@ -72,12 +75,13 @@ public sealed class NonInteractiveScrollBar : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (State is { } state) state.MetricsChanged += MetricsChanged;
         AttachMotion();
     }
 
     private void AttachMotion()
     {
-        _lastOffset = MathUtils.DipToPx((float)ScrollOffset, (float)LayoutHelper.GetLayoutScale(this));
+        _lastOffset = State?.ScrollOffset ?? MathUtils.DipToPx((float)ScrollOffset, (float)LayoutHelper.GetLayoutScale(this));
         _alpha ??= new Animatable<float>(new FloatConverter(), IsFadeEnabled ? 0 : 1, VisibilityThresholds.Float);
         _scope = AnimationScope.Get(this).CreateChild("Non-interactive scrollbar");
         _scope.SubscribeValue(_alpha, _ => { if (!_drawing) InvalidateVisual(); });
@@ -85,9 +89,12 @@ public sealed class NonInteractiveScrollBar : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (State is { } state) state.MetricsChanged -= MetricsChanged;
         DetachMotion();
         base.OnDetachedFromVisualTree(e);
     }
+
+    private void MetricsChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     private void DetachMotion()
     {
@@ -100,7 +107,12 @@ public sealed class NonInteractiveScrollBar : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != OrientationProperty && change.Property != ThumbColorProperty && change.Property != TrackColorProperty &&
+        if (change.Property == StateProperty && this.IsAttachedToVisualTree())
+        {
+            if (change.OldValue is IScrollIndicatorState old) old.MetricsChanged -= MetricsChanged;
+            if (change.NewValue is IScrollIndicatorState current) current.MetricsChanged += MetricsChanged;
+        }
+        if (change.Property != StateProperty && change.Property != OrientationProperty && change.Property != ThumbColorProperty && change.Property != TrackColorProperty &&
             change.Property != ThicknessProperty && change.Property != ThumbMinLengthProperty && change.Property != ThumbMaxLengthFractionProperty &&
             change.Property != IsFadeEnabledProperty && change.Property != FadeDurationProperty && change.Property != FadeDelayProperty &&
             change.Property != MainAxisTrackInsetProperty && change.Property != CrossAxisTrackInsetProperty) return;
@@ -146,10 +158,10 @@ public sealed class NonInteractiveScrollBar : Control
         PaintedThumb = PaintedTrack = null;
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         // ScrollIndicatorState exposes integer physical pixels. Bindings accept native Avalonia DIP.
-        var content = (float)MathUtils.DipToPx((float)ContentSize, scale);
-        var viewport = (float)MathUtils.DipToPx((float)ViewportSize, scale);
+        var content = (float)(State?.ContentSize ?? MathUtils.DipToPx((float)ContentSize, scale));
+        var viewport = (float)(State?.ViewportSize ?? MathUtils.DipToPx((float)ViewportSize, scale));
         if (content <= viewport || viewport == 0 || content == 0) return;
-        var offset = MathUtils.DipToPx((float)ScrollOffset, scale);
+        var offset = State?.ScrollOffset ?? MathUtils.DipToPx((float)ScrollOffset, scale);
         _drawing = true;
         try { ObserveScroll(offset); }
         finally { _drawing = false; }
