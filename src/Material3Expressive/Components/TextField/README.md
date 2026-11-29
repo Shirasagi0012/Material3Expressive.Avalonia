@@ -219,3 +219,14 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
   </m3:MaterialTextField.LabelTemplate>
 </TextBox>
 ```
+
+## 单行输入提交
+
+为 Filled 或 Outlined 原生 TextBox 配置 Avalonia 的 `TextInputOptions.ReturnKeyType`。Next 和 Previous 默认移动焦点，Done 在桌面消费 Enter 并保留焦点。订阅 Go、Send 或 Search 可以直接执行应用动作。未配置处理器且没有默认动作时，按键继续冒泡。
+
+```csharp
+TextInputOptions.SetReturnKeyType(query, TextInputReturnKeyType.Search);
+MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Text));
+```
+
+处理器取代默认动作，可调用 `action.PerformDefaultAction()` 继续导航。清除时传 null，也可以在 XAML 中将附加属性绑定到 `EventHandler<TextFieldKeyboardActionEventArgs>`。Default 和 Return 跳过处理器。只读字段、槽内按钮和多行文本不触发该字段的提交动作。

@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,7 +19,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class SecureActionConfig(val action: String, val handler: String, val outlined: Boolean = false)
+@Serializable data class SecureActionConfig(val action: String, val handler: String, val outlined: Boolean = false,
+    val secure: Boolean = true, val multiline: Boolean = false, val readOnly: Boolean = false)
 
 @ParitySuite("secure-keyboard-action")
 class SecureKeyboardActionCases {
@@ -37,7 +39,7 @@ class SecureKeyboardActionCases {
         }
         val state = TextFieldState()
         val requester = FocusRequester()
-        val options = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = action)
+        val options = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (c.secure) KeyboardType.Password else KeyboardType.Text, imeAction = action)
         var requests = 0
         var bubbled = 0
         var before = false
@@ -58,7 +60,14 @@ class SecureKeyboardActionCases {
                         }) {
                             Box(Modifier.fillMaxWidth().height(12.dp).onFocusChanged { before = it.isFocused }.focusable())
                             val modifier = Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged { field = it.isFocused }
-                            if (c.outlined) OutlinedSecureTextField(state, modifier, keyboardOptions = options,
+                            val limits = if (c.multiline) TextFieldLineLimits.MultiLine() else TextFieldLineLimits.SingleLine
+                            if (!c.secure && c.outlined) OutlinedTextField(state, modifier, keyboardOptions = options,
+                                onKeyboardAction = handler, lineLimits = limits, readOnly = c.readOnly,
+                                colors = OutlinedTextFieldDefaults.colors(cursorColor = Color.Transparent))
+                            else if (!c.secure) TextField(state, modifier, keyboardOptions = options,
+                                onKeyboardAction = handler, lineLimits = limits, readOnly = c.readOnly,
+                                colors = TextFieldDefaults.colors(cursorColor = Color.Transparent))
+                            else if (c.outlined) OutlinedSecureTextField(state, modifier, keyboardOptions = options,
                                 onKeyboardAction = handler, colors = OutlinedTextFieldDefaults.colors(cursorColor = Color.Transparent))
                             else SecureTextField(state, modifier, keyboardOptions = options, onKeyboardAction = handler,
                                 colors = TextFieldDefaults.colors(cursorColor = Color.Transparent))
@@ -71,7 +80,7 @@ class SecureKeyboardActionCases {
             requester.requestFocus()
             host.draw()
             host.frame(0)
-            fun sample(id: String) = writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", "secure-field", null, listOf(
+            fun sample(id: String) = writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", if (c.secure) "secure-field" else "text-field", null, listOf(
                 number("action-count", requests.toDouble(), "count"), number("bubbled-down", bubbled.toDouble(), "count"),
                 text("focus", when { before -> "before"; field -> "field"; after -> "after"; else -> "none" }, "text"),
                 number("length", state.text.length.toDouble(), "utf16"))))))
@@ -88,4 +97,10 @@ class SecureKeyboardActionCases {
             sample("settled")
         }
     }
+}
+
+
+@ParitySuite("text-field-keyboard-action")
+class TextFieldKeyboardActionCases {
+    @ParityScenario("keyboard") suspend fun capture(writer: CaptureWriter) = SecureKeyboardActionCases().capture(writer)
 }

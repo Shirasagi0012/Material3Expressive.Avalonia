@@ -256,3 +256,11 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 固定 CommonDecorationBox 暴露的 TextFieldLabelScope 从现有 labelProgress 状态读取原始 Float。模板仅向标签 presenter 写入继承属性 LabelMinimizedProgress，数据上下文仍是调用方传入的标签对象。没有标签时和作用域外的默认值为 1；解除模板连接时清除旧值。双端 text-field-label-scope 将公开值用于标签图形宽度，覆盖三种位置、重叠焦点、反向和源替换。普通字段用例也从标签内容读取该属性。
 
 text-field-label-scope-final 的 9 例均重复稳定，仍有不同样本。Above 的焦点图中可见 1 DIP 宽的插入光标差异；Inside/Cutout 还包含装饰和文字槽像素差异。连续反向后的 Inside 864 ms 进度为 Core 0.4959704、Avalonia 0.5001869，960 ms 为 −0.0937201、−0.0938289，最终端点相同。这些差异仍保留在原门槛下。
+
+## 单行键盘动作
+
+固定 AndroidX/Core 的 TextField.kt 与 OutlinedTextField.kt 逐文件相同，两个状态式入口均向 BasicTextField 转发 onKeyboardAction。沿用桌面单行 NEW_LINE、默认动作和替代处理器规则，见 [安全输入框](../SecureTextField/INTERNALS.md#桌面-enter-提交)。Material 主题的真实模板在其原生 TextBox 上订阅/解除冒泡 KeyDown；只接收来源为编辑器且尚未消费的事件。SecureTextField 复用同一处理函数，在自身原生按键覆写中调用一次。模板替换与卸载清理订阅。
+
+本轮明确授权将刚加入的 SecureTextField.KeyboardActionRequested 和 SecureKeyboardActionEventArgs 统一为 MaterialTextField.KeyboardActionHandler 与 TextFieldKeyboardActionEventArgs。迁移时用 SetKeyboardActionHandler(field, handler) 代替事件订阅；清除用 null，继续默认行为仍调用 PerformDefaultAction。仓内 Catalog、行为测试和双端场景均已迁移。
+
+`text-field-keyboard-action` 28 例、112 样本，单行处理器次数、默认导航和父级按键均相等；只读和多行不会调用处理器。两种多行外观实际插入的换行长度在 Windows 是 2 个 UTF-16 单元，Core 是 1 个；各有 3 个提交后的样本保留这一原生编辑差异。全部场景保留原生输入字段像素超差。共享后的安全输入框 24 例、96 样本的结构化读数仍相等。

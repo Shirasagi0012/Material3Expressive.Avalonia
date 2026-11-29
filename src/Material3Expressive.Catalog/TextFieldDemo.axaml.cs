@@ -16,6 +16,8 @@ public partial class TextFieldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        MaterialTextField.SetKeyboardActionHandler(SearchInput, (_, _) =>
+            SearchStatus.Text = string.IsNullOrWhiteSpace(SearchInput.Text) ? "Enter a search term." : $"Search submitted: {SearchInput.Text}");
         MaterialTextField.SetInteractionSource(InteractionInput, _fieldInteractions);
         FilledPreview.InteractionSource = OutlinePreview.InteractionSource = LinePreview.InteractionSource = _fieldInteractions;
         _fieldInteractions.Interaction += interaction => InteractionStatus.Text = interaction.GetType().Name;

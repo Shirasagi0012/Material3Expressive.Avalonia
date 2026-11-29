@@ -7,6 +7,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Input.TextInput;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -229,6 +230,70 @@ public class TextFieldTests
                 box.MinLines = 5; window.UpdateLayout();
                 Assert.True(box.Bounds.Height > restingHeight, "Real content sizing must remain responsive.");
             }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SingleLineReturnUsesTheCurrentHandlerAndStopsOnReadonlyOrMultiline(bool outlined)
+    {
+        var window = Show(out var box, outlined);
+        try
+        {
+            void Enter()
+            {
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            }
+            box.Focus();
+            var calls = 0;
+            TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Search);
+            MaterialTextField.SetKeyboardActionHandler(box, (sender, args) =>
+            {
+                Assert.Same(box, sender);
+                Assert.Equal(TextInputReturnKeyType.Search, args.Action);
+                calls++;
+            });
+            Enter();
+            Assert.Equal(1, calls);
+            MaterialTextField.SetKeyboardActionHandler(box, (_, _) => calls += 10);
+            box.Theme = (ControlTheme)window.FindResource(outlined ? "MaterialFilledTextFieldTheme" : "MaterialOutlinedTextFieldTheme")!;
+            window.UpdateLayout();
+            Enter();
+            Assert.Equal(11, calls);
+            box.IsReadOnly = true;
+            Enter();
+            box.IsReadOnly = false;
+            box.AcceptsReturn = true;
+            Enter();
+            Assert.Contains("\n", box.Text);
+            Assert.Equal(11, calls);
+            box.AcceptsReturn = false;
+            MaterialTextField.SetKeyboardActionHandler(box, null);
+            Enter();
+            Assert.Equal(11, calls);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ReturnFromTrailingControlDoesNotSubmitTheEditor()
+    {
+        var window = Show(out var box);
+        try
+        {
+            var child = new Button { Content = "Action" };
+            MaterialTextField.SetTrailingIcon(box, child);
+            TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Go);
+            var requests = 0;
+            MaterialTextField.SetKeyboardActionHandler(box, (_, _) => requests++);
+            window.UpdateLayout();
+            Assert.True(child.Focus());
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Assert.Equal(0, requests);
         }
         finally { window.Close(); }
     }

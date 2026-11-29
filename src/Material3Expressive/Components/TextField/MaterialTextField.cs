@@ -12,7 +12,7 @@ namespace Material3Expressive.Components;
 /// <see cref="TemplatedControl"/> so composite native controls such as NumericUpDown can carry them and
 /// forward them to their inner TextBox. Only a TextBox template consumes them directly.
 /// </remarks>
-public static class MaterialTextField
+public static partial class MaterialTextField
 {
     /// <summary>Live minimization progress inherited by a field label's content. The spatial spring may overshoot.</summary>
     public static readonly AttachedProperty<float> LabelMinimizedProgressProperty =

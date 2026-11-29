@@ -13,9 +13,10 @@ public partial class SecureTextFieldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        MaterialTextField.SetKeyboardActionHandler(OutlinedPassword, SubmitPassword);
     }
 
-    private void SubmitPassword(object? sender, SecureKeyboardActionEventArgs e)
+    private void SubmitPassword(object? sender, TextFieldKeyboardActionEventArgs e)
     {
         SubmitStatus.Text = "Submission received.";
         e.PerformDefaultAction();

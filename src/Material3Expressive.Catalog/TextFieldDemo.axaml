@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:input="using:Avalonia.Input.TextInput"
         x:Class="Material3Expressive.Catalog.TextFieldDemo"
         Title="Material TextField" Width="780" Height="740" RequestedThemeVariant="Light">
   <Window.Resources>
@@ -31,12 +32,13 @@
         <TextBox Grid.Row="4" Grid.Column="1" Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Read-only" IsReadOnly="True" Text="Select and copy this text" />
       </Grid>
       <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Search" PlaceholderText="Type here, then click clear"
-               Name="SearchInput" MinWidth="0" m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
+               Name="SearchInput" input:TextInputOptions.ReturnKeyType="Search" MinWidth="0" m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
         <m3:MaterialTextField.TrailingIcon><m3:IconButton Symbol="Close" Focusable="False" Click="ClearSearch" /></m3:MaterialTextField.TrailingIcon>
       </TextBox>
       <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Custom graphic"
                m3:MaterialTextField.LeadingIcon="{x:Null}"
                m3:MaterialTextField.LeadingIconTemplate="{StaticResource CustomGlyphTemplate}" />
+      <TextBlock Name="SearchStatus" Text="Press Enter in the search field to submit." />
       <TextBox Name="InteractionInput" m3:MaterialTextField.Label="Shared interactions"
                m3:MaterialTextField.UnfocusedIndicatorThickness="0.5"
                m3:MaterialTextField.FocusedIndicatorThickness="4"

@@ -56,14 +56,14 @@ Text、选区、最大长度、只读、撤销/重做仍由原生编辑器拥有
 ```xml
 <m3:SecureTextField xmlns:input="using:Avalonia.Input.TextInput"
                     input:TextInputOptions.ReturnKeyType="Next"
-                    KeyboardActionRequested="OnSubmit" />
+                    Name="Password" />
 ```
 
 ```csharp
-void OnSubmit(object? sender, SecureKeyboardActionEventArgs e)
+MaterialTextField.SetKeyboardActionHandler(Password, (_, action) =>
 {
-    if (CanContinue()) e.PerformDefaultAction();
-}
+    if (CanContinue()) action.PerformDefaultAction();
+});
 ```
 
 只读输入框保留原生按键路由。动作事件只提供动作类型。Catalog 的两个密码框演示 Enter 移动焦点及提交反馈。

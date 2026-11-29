@@ -27,6 +27,7 @@ internal sealed partial class TextFieldLayout
         ReplaceInteractionSource();
         _owner!.GotFocus += NativeGotFocus;
         _owner.LostFocus += NativeLostFocus;
+        if (_owner is not SecureTextField) _owner.KeyDown += ReturnKeyDown;
         _owner.PropertyChanged += PopupFocusChanged;
         _owner.AddHandler(InputElement.PointerPressedEvent, NativePointerPressed, RoutingStrategies.Bubble, true);
         _owner.AddHandler(InputElement.PointerReleasedEvent, NativePointerReleased, RoutingStrategies.Tunnel, true);
@@ -35,11 +36,15 @@ internal sealed partial class TextFieldLayout
         if (_owner.IsFocused && _owner.IsEffectivelyEnabled) StartNativeFocus();
     }
 
+    private static void ReturnKeyDown(object? sender, KeyEventArgs e) =>
+        MaterialTextField.HandleReturnKey((TextBox)sender!, e);
+
     private void DetachInteractions()
     {
         if (_owner is not { } owner) return;
         owner.GotFocus -= NativeGotFocus;
         owner.LostFocus -= NativeLostFocus;
+        owner.KeyDown -= ReturnKeyDown;
         owner.PropertyChanged -= PopupFocusChanged;
         owner.RemoveHandler(InputElement.PointerPressedEvent, NativePointerPressed);
         owner.RemoveHandler(InputElement.PointerReleasedEvent, NativePointerReleased);

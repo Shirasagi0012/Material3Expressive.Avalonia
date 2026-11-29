@@ -263,12 +263,12 @@ public sealed class SecureTextObfuscationTests
         TextInputOptions.SetReturnKeyType(scene.Field, action);
         var count = 0;
         var forward = false;
-        scene.Field.KeyboardActionRequested += (_, args) =>
+        MaterialTextField.SetKeyboardActionHandler(scene.Field, (_, args) =>
         {
             Assert.Equal(action, args.Action);
             count++;
             if (forward) args.PerformDefaultAction();
-        };
+        });
         scene.Type("x");
         scene.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         scene.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
