@@ -17,6 +17,7 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
     private double _measuredCrossAxis;
     internal CarouselStrategy? Strategy { get; private set; }
     internal float PageStride => _pageSize + _spacing;
+    internal bool HasCompletedLayout { get; private set; }
     internal bool LastScrollRemeasured { get; private set; }
     protected override bool BypassFlowDirectionPolicies => true;
 
@@ -230,6 +231,7 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
         {
             foreach (var child in Children) child.Arrange(default);
             _owner?.Publish(0, 0, 0);
+            HasCompletedLayout = true;
             return finalSize;
         }
         var scroll = Math.Clamp((float)CarouselStrategy.Round((float)owner.ScrollOffset * _density), 0, MaxOffset);
@@ -274,6 +276,7 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
                     strategy.MaxItemSize / _density, new Rect(left, 0, keyline.Size / _density, height)));
             }
         }
+        HasCompletedLayout = true;
         return finalSize;
     }
 }

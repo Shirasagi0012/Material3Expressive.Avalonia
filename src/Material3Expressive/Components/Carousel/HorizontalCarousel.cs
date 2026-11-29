@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
@@ -53,6 +54,7 @@ public partial class HorizontalCarousel : ItemsControl
     private int _current;
     private bool _scrolling;
     private CarouselPanel? _panel;
+    private TaskCompletionSource? _firstLayout;
     private AnimationChildScope? _animationScope;
     private CancellationTokenSource? _scrollCancellation;
     private readonly CarouselScrollPosition _scrollPosition = new();
@@ -129,6 +131,48 @@ public partial class HorizontalCarousel : ItemsControl
         SetCurrentValue(ScrollOffsetProperty, panel.OffsetForItem(index));
     }
 
+    /// <summary>Waits for the pager to be placed and jumps to the item's focal position at default
+    /// mutation priority. May be called before the carousel is added to a window.</summary>
+    public async Task ScrollToItemAsync(int index, CancellationToken cancellationToken = default)
+    {
+        await AwaitLayoutAsync(cancellationToken);
+        if (_dragging || _receivingWheel) throw new OperationCanceledException();
+        if (ItemCount == 0) return;
+        ScrollToItem(index);
+        // PagerState.snapToItem(forceRemeasure = true) publishes the new logical page before returning.
+        UpdateLayout();
+    }
+
+    private async Task AwaitLayoutAsync(CancellationToken token)
+    {
+        VerifyAccess();
+        token.ThrowIfCancellationRequested();
+        while (!HasPlacedPager())
+        {
+            if (_firstLayout is null)
+            {
+                _firstLayout = new();
+                LayoutUpdated += AfterLayout;
+            }
+            await _firstLayout.Task.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+        }
+    }
+
+    private bool HasPlacedPager() => _panel is { HasCompletedLayout: true, Strategy: { } strategy } &&
+        (strategy.IsValid || ItemCount == 0) && _panel.IsAttachedToVisualTree();
+
+    private void AfterLayout(object? sender, EventArgs e)
+    {
+        if (!HasPlacedPager()) return;
+        LayoutUpdated -= AfterLayout;
+        var ready = _firstLayout;
+        _firstLayout = null;
+        // Resume on the UI dispatcher after the placement pass. Starting an item jump
+        // inside Arrange would reenter layout; a thread-pool continuation can miss this frame.
+        Dispatcher.UIThread.Post(() => ready?.TrySetResult(), DispatcherPriority.Loaded);
+    }
+
     /// <summary>Dispatches a logical delta in DIP directly to the measured pager and returns the
     /// consumed distance. This does not acquire scroll ownership or interrupt a gesture or animation.</summary>
     public double DispatchRawDelta(double delta)
@@ -158,40 +202,50 @@ public partial class HorizontalCarousel : ItemsControl
 
     /// <summary>Interrupts an active scroll of equal or lower priority. A cancelled touch drag
     /// runs the configured fling policy with zero release velocity.</summary>
-    public Task StopScrollAsync(MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)
+    public async Task StopScrollAsync(MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)
     {
         VerifyAccess();
-        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
-        RequirePanel();
+        await AwaitLayoutAsync(cancellationToken);
         if ((_dragging || _receivingWheel) && priority < MutatePriority.UserInput)
-            return Task.FromCanceled(new CancellationToken(true));
+            throw new OperationCanceledException();
         var wheelCompletion = _wheelReceiver?.Task;
         if (wheelCompletion is not null) _wheel.Clear();
         // DragGestureNode.processDragCancel delivers onDragStopped(Velocity.Zero), which can
         // start a distinct snap after the requested drag mutation has been stopped.
         if (_dragging) CancelPointer(settle: true);
         else CancelScroll();
-        return wheelCompletion ?? Task.CompletedTask;
+        if (wheelCompletion is not null) await wheelCompletion;
     }
 
-    private Task<double> ScrollBy(double distance, IAnimationSpec<float>? animationSpec, CancellationToken cancellationToken)
+    private async Task<double> ScrollBy(double distance, IAnimationSpec<float>? animationSpec, CancellationToken cancellationToken)
     {
         VerifyAccess();
-        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<double>(cancellationToken);
+        if (!double.IsFinite(distance)) throw new ArgumentOutOfRangeException(nameof(distance));
+        await AwaitLayoutAsync(cancellationToken);
+        if (ItemCount == 0) return 0;
         var panel = RequirePanel();
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         var displacement = (float)distance * density;
         if (!float.IsFinite(displacement)) throw new ArgumentOutOfRangeException(nameof(distance));
-        if (_dragging || _receivingWheel) return Task.FromCanceled<double>(new CancellationToken(true));
+        if (_dragging || _receivingWheel) throw new OperationCanceledException();
         CancelScroll();
         _pendingPosition = null;
-        return RunScrollDistance(panel, density, displacement, animationSpec, cancellationToken, reportCancellation: true);
+        return await RunScrollDistance(panel, density, displacement, animationSpec, cancellationToken, reportCancellation: true);
     }
 
     /// <summary>Animates to the item's focal position using Compose's default float spring unless a spec is supplied.</summary>
-    public Task AnimateScrollToItemAsync(int index, IAnimationSpec<float>? animationSpec = null, CancellationToken cancellationToken = default)
-        => AnimateScroll(index, animationSpec, cancellationToken, usePagerDistance: false);
+    public async Task AnimateScrollToItemAsync(int index, IAnimationSpec<float>? animationSpec = null, CancellationToken cancellationToken = default)
+    {
+        VerifyAccess();
+        cancellationToken.ThrowIfCancellationRequested();
+        var position = CapturePosition();
+        if (ItemCount == 0 || (index == position.Item && position.OffsetFraction == 0)) return;
+        await AwaitLayoutAsync(cancellationToken);
+        if (_dragging || _receivingWheel) throw new OperationCanceledException();
+        if (ItemCount != 0) await AnimateScroll(index, animationSpec, cancellationToken, usePagerDistance: false);
+    }
 
     private Task AnimateScroll(int index, IAnimationSpec<float>? animationSpec, CancellationToken cancellationToken, bool usePagerDistance)
     {

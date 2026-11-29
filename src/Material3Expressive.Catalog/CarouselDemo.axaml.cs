@@ -66,6 +66,7 @@ public partial class CarouselDemo : Window
                 new Button { Content = "Explore", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left },
             } },
         });
+        _ = AnimationScope.Get(this).Launch(token => Virtualized.ScrollToItemAsync(240, token), "Initial carousel page");
     }
 
     private static FuncControlTemplate<ScrollViewer> NativeTemplate(bool vertical) => new((owner, scope) =>

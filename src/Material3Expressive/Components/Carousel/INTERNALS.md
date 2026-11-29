@@ -201,3 +201,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 滚轮处理器持有 UserInput 优先级直到退出。高优先级停止会清除已排队的位移、取消进行中的帧或等待，返回的 Task 在接收器完成清理后结束。该路径由真实滚轮行为测试覆盖。
 
 `carousel-stop` 对照 LTR 与 RTL 下动画中断、同级和低优先级触摸请求、滚轮优先级及后续帧。10 例均重复稳定，滚动位置、当前项、滚动状态与两端图像均相等或在原容差内。
+
+## 首次布局前的程序导航
+
+固定 CarouselState.scrollToItem 调用 PagerState.scrollToPage；PagerState.scroll 先 awaitScrollDependencies。AwaitFirstLayoutModifier 在尚无 layoutInfo 时共享等待，节点放置后解锁；等待者取消不结束其他请求，节点移除后可在后续挂载完成。AndroidX 和 Core 的上述两个 Foundation 文件均核对 Git blob 相同。
+
+本轮授权增加 ScrollToItemAsync，保留原已测量同步入口；距离、停止、非空非原位的导航动画共用等待。CarouselPanel 在真实排列后记住首次放置。后续滚动使 Arrange 失效不会重新进入首次放置等待。回调在布局结束后的 UI dispatcher 继续，同帧立即跳转后强制布局以发布当前位置。首次试跑使用线程池异步 continuation，会错过首帧，保留 `carousel-first-layout` 产物。修正后 `carousel-first-layout-placed` 的三种布局、取消、空数据、跳转、距离和默认弹簧共 15 例、150 个样本，结构数据及完整画面逐项相等且重复稳定。同步 DispatchRawDelta 和显式 FlingAsync 仍需要已测量视口。

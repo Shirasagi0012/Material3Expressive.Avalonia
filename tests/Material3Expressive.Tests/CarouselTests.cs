@@ -638,6 +638,77 @@ public class CarouselTests
         void Advance(int count) { for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); } }
     }
 
+    [AvaloniaTheory]
+    [InlineData(CarouselVariant.Uncontained)]
+    [InlineData(CarouselVariant.MultiBrowse)]
+    [InlineData(CarouselVariant.CenteredHero)]
+    public async Task AwaitableJumpSurvivesFirstMountAndReadsTheCurrentCollection(CarouselVariant variant)
+    {
+        var carousel = Create(variant);
+        using var cancelled = new CancellationTokenSource();
+        var abandoned = carousel.ScrollToItemAsync(2, cancelled.Token);
+        var jump = carousel.ScrollToItemAsync(3);
+        Assert.False(jump.IsCompleted);
+        Assert.False(carousel.IsScrollInProgress);
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned);
+        carousel.Items.RemoveAt(7);
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            await jump.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(3, carousel.CurrentItem);
+            Assert.False(carousel.IsScrollInProgress);
+            var offset = carousel.ScrollOffset;
+            carousel.ScrollToItem(3);
+            Flush(window);
+            Assert.Equal(offset, carousel.ScrollOffset);
+            window.Content = null;
+            var reattached = carousel.ScrollToItemAsync(1);
+            Assert.False(reattached.IsCompleted);
+            window.Content = carousel;
+            Flush(window);
+            await reattached.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, carousel.CurrentItem);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task EmptyFirstLayoutCompletesDistanceAndJumpWhileAnEmptyAnimationIsAlreadyDone()
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.Items.Clear();
+        var distance = carousel.ScrollByAsync(28);
+        var jump = carousel.ScrollToItemAsync(9);
+        Assert.False(distance.IsCompleted);
+        Assert.False(jump.IsCompleted);
+        Assert.True(carousel.AnimateScrollToItemAsync(9).IsCompletedSuccessfully);
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            await Task.WhenAll(jump, distance).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(0, distance.Result);
+            Assert.Equal(0, carousel.CurrentItem);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task DistanceRequestedBeforePlacementUsesTheFirstMeasuredRange()
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        var distance = carousel.ScrollByAsync(48);
+        Assert.False(distance.IsCompleted);
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            Assert.Equal(48, await distance.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(48, carousel.ScrollOffset);
+        }
+        finally { window.Close(); }
+    }
+
     private static HorizontalCarousel Create(CarouselVariant variant)
     {
         var carousel = new HorizontalCarousel { Width = 400, Height = 120, Variant = variant, ItemWidth = 180, ItemSpacing = 8 };

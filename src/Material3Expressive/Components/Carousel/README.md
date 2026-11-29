@@ -170,7 +170,7 @@ Catalog 的 Carousel 窗口同时演示三种经典布局、10,000 项数据集�
 
 ### 按距离滚动
 
-`ScrollByAsync(distance)` 立即滚动，`AnimateScrollByAsync(distance, animationSpec, cancellationToken)` 使用指定规格或默认 float spring。距离以逻辑 DIP 表示，正值指向后续项，LTR、RTL 相同。等待完成得到实际消费量。两者都需要已测量的轮播，可在 UserScrollEnabled 为 false 时调用。
+`ScrollByAsync(distance)` 立即滚动，`AnimateScrollByAsync(distance, animationSpec, cancellationToken)` 使用指定规格或默认 float spring。距离以逻辑 DIP 表示，正值指向后续项，LTR、RTL 相同。等待完成得到实际消费量。两者均可在首次布局前调用，放置后开始消费距离；UserScrollEnabled 为 false 时也可调用。
 
 ```csharp
 double consumed = await carousel.AnimateScrollByAsync(120, cancellationToken: token);
@@ -179,3 +179,9 @@ double consumed = await carousel.AnimateScrollByAsync(120, cancellationToken: to
 在活动拖动或滚轮输入期间发起请求，会得到取消的 Task。新程序滚动、后续输入、卸载或取消令牌均可中断动画；若在事件处理器中等待，可捕获 OperationCanceledException。需要在当前运动中直接注入位移时使用 DispatchRawDelta。
 
 `await carousel.StopScrollAsync()` 停止正在执行的动画或惯性滚动，并保留当前位置。拖动与滚轮操作拥有用户输入优先级；要中断它们，传入 `MutatePriority.UserInput` 或 `PreventUserInput`。触摸拖动中断后，轮播会以零释放速度按当前策略吸附。可以再次停止该吸附，或立即发起新的滚动。Catalog 中的“停在当前位置”演示了这一操作。
+
+### 布局前导航
+
+窗口构造或数据绑定时可以调用 `await carousel.ScrollToItemAsync(240, token)`。它等待首次放置，再按当时的集合和视口定位，返回时可读取更新后的 CurrentItem。等待期间取消不会改变页码。同步 ScrollToItem 适用于已测量的轮播。Catalog 的万项虚拟列表在窗口构造时请求第 241 项。
+
+ScrollByAsync、AnimateScrollByAsync 和 StopScrollAsync 同样支持等待首次布局。AnimateScrollToItemAsync 对空集合或已位于目标且偏移为零立即完成，其余情况等到布局再计算预跳与动画。未挂载且以后不再显示的轮播，应取消调用方的令牌。
