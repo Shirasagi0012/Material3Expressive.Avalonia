@@ -71,6 +71,38 @@ public class TextFieldTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CustomThicknessRetargetsWithoutChangingFieldLayout(bool outlined)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box, outlined);
+        try
+        {
+            var layout = Part<TextFieldLayout>(box, "PART_Decoration");
+            var bounds = layout.ContainerBounds;
+            MaterialTextField.SetUnfocusedIndicatorThickness(box, .75);
+            MaterialTextField.SetFocusedIndicatorThickness(box, 5.5);
+            Settle(clock, window);
+            Assert.Equal(.75f, layout.IndicatorThickness);
+            box.Focus();
+            for (var i = 0; i < 4; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.InRange(layout.IndicatorThickness, .751f, 5.499f);
+            MaterialTextField.SetFocusedIndicatorThickness(box, 3.25);
+            Settle(clock, window);
+            Assert.Equal(3.25f, layout.IndicatorThickness);
+            box.IsEnabled = false;
+            Settle(clock, window);
+            Assert.Equal(.75f, layout.IndicatorThickness);
+            box.ClearValue(MaterialTextField.UnfocusedIndicatorThicknessProperty);
+            Settle(clock, window);
+            Assert.Equal(1f, layout.IndicatorThickness);
+            Assert.Equal(bounds, layout.ContainerBounds);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void CustomPaddingSlotsAndAboveLabelUseTemplateLayout()
     {

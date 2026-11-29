@@ -11,6 +11,8 @@ public sealed class TextFieldTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.TextField.FocusedIndicatorThickness] = 2d,
+        [Comp.TextField.UnfocusedIndicatorThickness] = 1d,
         [Comp.TextField.IconSlotSize] = 48d,
         [Comp.TextField.IconSize] = 24d,
         [Comp.TextField.ContentMinHeight] = 24d,

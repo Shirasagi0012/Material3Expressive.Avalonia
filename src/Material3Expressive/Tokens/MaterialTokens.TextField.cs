@@ -10,6 +10,8 @@ public static partial class MaterialTokens
         // Shared decoration defaults for Filled, Outlined and their secure themes.
         public static class TextField
         {
+            public static readonly MaterialTokenKey<double> FocusedIndicatorThickness = new("md.comp.text-field.focused-indicator-thickness");
+            public static readonly MaterialTokenKey<double> UnfocusedIndicatorThickness = new("md.comp.text-field.unfocused-indicator-thickness");
             public static readonly MaterialTokenKey<double> IconSlotSize = new("md.comp.text-field.icon-slot-size");
             public static readonly MaterialTokenKey<double> IconSize = new("md.comp.text-field.icon-size");
             public static readonly MaterialTokenKey<double> ContentMinHeight = new("md.comp.text-field.content-min-height");

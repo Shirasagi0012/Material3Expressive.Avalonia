@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class TextFieldContainerConfig(val outlined:Boolean,val action:String,val slow:Boolean=false,val shape:String="default")
+@Serializable data class TextFieldContainerConfig(val outlined:Boolean,val action:String,val slow:Boolean=false,val shape:String="default",val customThickness:Boolean=false)
 
 @ParitySuite("text-field-container")
 class TextFieldContainerCases {
@@ -23,6 +23,8 @@ class TextFieldContainerCases {
             val probe=Probe()
             var source by mutableStateOf(MutableInteractionSource())
             var enabled by mutableStateOf(true);var error by mutableStateOf(false);var dark by mutableStateOf(false)
+            var focusedWidth by mutableStateOf(if(c.customThickness) 5.5.dp else 2.dp)
+            val unfocusedWidth = if(c.action=="zero") 0.dp else if(c.customThickness) .75.dp else 1.dp
             val base=MotionScheme.expressive()
             val motion=if(c.slow)object:MotionScheme by base {
                 override fun<T> fastSpatialSpec():FiniteAnimationSpec<T> = spring(.5f,100f)
@@ -38,7 +40,13 @@ class TextFieldContainerCases {
                             "asymmetric"->RoundedCornerShape(.1.dp,4.dp,12.dp,0.dp)
                             else->OutlinedTextFieldDefaults.shape
                         }
-                        if(c.outlined)OutlinedTextFieldDefaults.Container(enabled,error,source,modifier,shape=shape)
+                        if(c.customThickness && c.outlined)
+                            OutlinedTextFieldDefaults.Container(enabled,error,source,modifier,shape=shape,
+                                focusedBorderThickness=focusedWidth,unfocusedBorderThickness=unfocusedWidth)
+                        else if(c.customThickness)
+                            TextFieldDefaults.Container(enabled,error,source,modifier,
+                                focusedIndicatorLineThickness=focusedWidth,unfocusedIndicatorLineThickness=unfocusedWidth)
+                        else if(c.outlined)OutlinedTextFieldDefaults.Container(enabled,error,source,modifier,shape=shape)
                         else TextFieldDefaults.Container(enabled,error,source,modifier)
                     }
                 }
@@ -55,6 +63,7 @@ class TextFieldContainerCases {
             change(65000,"change"){
                 when(c.action){
                     "reverse"->source.tryEmit(FocusInteraction.Unfocus(first))
+                    "resize"->focusedWidth=2.25.dp
                     "error"->error=true
                     "disable"->enabled=false
                     "replace"->source=MutableInteractionSource()

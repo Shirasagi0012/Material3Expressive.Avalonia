@@ -7,7 +7,7 @@ namespace Material3Expressive.Components;
 // Kept separate because Avalonia Panel seals Render. Shares its parent's coordinate space.
 internal sealed class TextFieldDecoration : Control
 {
-    private readonly SurfaceOutline _outline = new() { IsHitTestVisible = false };
+    private readonly SurfaceOutline _outline = new() { IsHitTestVisible = false, UseHairline = true };
     private Rect _container;
     private InsetFocusRingPresenter? _searchFocusRing;
     private CornerRadius _corners;
@@ -47,9 +47,9 @@ internal sealed class TextFieldDecoration : Control
         double thickness, CornerRadius radius, PathGeometry? shape = null, bool logicalShape = false)
     {
         if (_container != container) { _container = container; InvalidateArrange(); }
-        _outline.IsVisible = outlined;
+        _outline.IsVisible = outlined && thickness >= 0;
         _outline.BorderBrush = indicator;
-        _outline.BorderThickness = new Thickness(thickness);
+        _outline.BorderThickness = new Thickness(Math.Max(0, thickness));
         _outline.CornerRadius = radius;
         _outline.ShapePath = shape;
         // Visual-only children do not inherit direction. Explicit Shape uses logical

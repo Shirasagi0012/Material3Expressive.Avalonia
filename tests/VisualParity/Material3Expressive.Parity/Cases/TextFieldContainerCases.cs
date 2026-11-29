@@ -10,7 +10,7 @@ using Material3Expressive.Tokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TextFieldContainerConfig(bool Outlined, string Action, bool Slow = false, string Shape = "default");
+public sealed record TextFieldContainerConfig(bool Outlined, string Action, bool Slow = false, string Shape = "default", bool CustomThickness = false);
 
 [ParitySuite("text-field-container")]
 public sealed class TextFieldContainerCases
@@ -21,6 +21,9 @@ public sealed class TextFieldContainerCases
         {
             foreach (var action in new[] { "focus", "reverse", "error", "disable", "replace", "theme" })
                 yield return new($"dynamic.{(outlined ? "outlined" : "filled")}.{action}", "Container animation without editor or label pixels", new(outlined, action));
+            foreach (var action in new[] { "reverse", "disable", "resize", "zero" })
+                yield return new($"thickness.{(outlined ? "outlined" : "filled")}.{action}", "Custom indicator width through focus and parameter changes",
+                    new(outlined, action, CustomThickness: true));
             yield return new($"dynamic.{(outlined ? "outlined" : "filled")}.slow-reverse", "Custom spring interruption", new(outlined, "reverse", true));
         }
         foreach (var shape in new[] { "square", "small", "asymmetric" })
@@ -43,6 +46,11 @@ public sealed class TextFieldContainerCases
         var field = new TextBox { Width = 280, Height = 80, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
+        if (c.CustomThickness)
+        {
+            MaterialTextField.SetFocusedIndicatorThickness(field, 5.5);
+            MaterialTextField.SetUnfocusedIndicatorThickness(field, c.Action == "zero" ? 0 : .75);
+        }
         if (c.Slow)
         {
             field.Resources[MaterialTokens.Comp.TextField.SpatialAnimation] = new SpringSpec(.5f, 100f);
@@ -76,6 +84,7 @@ public sealed class TextFieldContainerCases
             switch (c.Action)
             {
                 case "reverse": source.Emit(new MaterialInteractionEvent.Unfocus(first)); break;
+                case "resize": MaterialTextField.SetFocusedIndicatorThickness(field, 2.25); break;
                 case "error": MaterialTextField.SetIsError(field, true); break;
                 case "disable": field.IsEnabled = false; break;
                 case "replace": source = new(); MaterialTextField.SetInteractionSource(field, source); break;

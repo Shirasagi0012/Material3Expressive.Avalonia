@@ -148,6 +148,10 @@ leading / trailing，会跟随 RTL。图标默认尺寸为 24 DIP，两个槽仍
 </TextBox>
 ```
 
+可用 `m3:MaterialTextField.FocusedIndicatorThickness="4"` 和 `m3:MaterialTextField.UnfocusedIndicatorThickness="0.5"`
+调整同一文本框的聚焦、失焦厚度（DIP）。Filled 绘制底线，Outlined 绘制四周边框。禁用取失焦值。
+零厚度在 Filled 中隐藏底线，在 Outlined 中绘制一个物理像素的边框。运行时修改端点会驱动现有过渡。
+
 Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会裁剪编辑文字或图标，
 不会改变 Padding。Outlined 标签仍从背景与描边中切出缺口。替换或修改形状会立即更新轮廓，
 不重建编辑器，也不增加形状插值；已有焦点、颜色、线宽与标签动画继续运行。

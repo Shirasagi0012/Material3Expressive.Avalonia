@@ -55,7 +55,10 @@ internal sealed partial class TextFieldLayout : Panel
     private int Phase => _sourceFocused ? 1 : string.IsNullOrEmpty(_owner?.Text) ? 0 : 2;
     private bool Expanded => HasLabel && !Above && !MaterialTextField.GetAlwaysMinimizeLabel(_owner!);
     private float LabelTarget => Phase == 0 && Expanded ? 0 : 1;
-    private float ThicknessTarget => (Outlined ? _sourceFocused : _indicatorFocused) && _owner is { IsEffectivelyEnabled: true } ? 2 : 1;
+    private float ThicknessTarget => _owner is not { } owner ? 0f :
+        (float)((Outlined ? _sourceFocused : _indicatorFocused) && owner.IsEffectivelyEnabled
+            ? MaterialTextField.GetFocusedIndicatorThickness(owner)
+            : MaterialTextField.GetUnfocusedIndicatorThickness(owner));
     private double Scale => LayoutHelper.GetLayoutScale(this);
     private double Round(double value) => MathUtils.RoundToInt(value * Scale) / Scale;
     private double Lerp(double a, double b, double progress) => Round(a + (b - a) * progress);
@@ -149,7 +152,8 @@ internal sealed partial class TextFieldLayout : Panel
             EndNativePress(cancelled: true);
             EndNativeFocus();
         }
-        if (e.Property == InputElement.IsEffectivelyEnabledProperty || e.Property == MaterialTextField.IsErrorProperty)
+        if (e.Property == InputElement.IsEffectivelyEnabledProperty || e.Property == MaterialTextField.IsErrorProperty ||
+            e.Property == MaterialTextField.FocusedIndicatorThicknessProperty || e.Property == MaterialTextField.UnfocusedIndicatorThicknessProperty)
         {
             if (_owner is { } owner && !Outlined) TextFieldThemeDefaults.SetIndicatorFocused(owner, _indicatorFocused);
             _pendingIndicatorUpdate = true;
@@ -290,7 +294,7 @@ internal sealed partial class TextFieldLayout : Panel
     {
         UpdateShape();
         _decoration?.Update(_containerBounds, _cutout, size ?? Bounds.Size,
-            Outlined, PaintedIndicator, Math.Max(0, IndicatorThickness), ShapeCorners,
+            Outlined, PaintedIndicator, IndicatorThickness, ShapeCorners,
             _observedShape is Foundation.Rendering.RoundedCornerShape or Foundation.Rendering.CutCornerShape { IsRectangle: true }
                 ? null : _shapePath, logicalShape: _observedShape is not null);
     }

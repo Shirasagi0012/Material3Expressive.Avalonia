@@ -14,6 +14,18 @@ namespace Material3Expressive.Components;
 /// </remarks>
 public static class MaterialTextField
 {
+    public static readonly AttachedProperty<double> FocusedIndicatorThicknessProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, double>("FocusedIndicatorThickness", typeof(MaterialTextField),
+            validate: value => float.IsFinite((float)value));
+    public static double GetFocusedIndicatorThickness(TextBox owner) => owner.GetValue(FocusedIndicatorThicknessProperty);
+    public static void SetFocusedIndicatorThickness(TextBox owner, double value) => owner.SetValue(FocusedIndicatorThicknessProperty, value);
+
+    public static readonly AttachedProperty<double> UnfocusedIndicatorThicknessProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, double>("UnfocusedIndicatorThickness", typeof(MaterialTextField),
+            validate: value => float.IsFinite((float)value));
+    public static double GetUnfocusedIndicatorThickness(TextBox owner) => owner.GetValue(UnfocusedIndicatorThicknessProperty);
+    public static void SetUnfocusedIndicatorThickness(TextBox owner, double value) => owner.SetValue(UnfocusedIndicatorThicknessProperty, value);
+
     /// <summary>Optional container shape for filled and outlined fields. Null uses the native CornerRadius.</summary>
     public static readonly AttachedProperty<MaterialShape?> ShapeProperty =
         AvaloniaProperty.RegisterAttached<TextBox, MaterialShape?>("Shape", typeof(MaterialTextField));

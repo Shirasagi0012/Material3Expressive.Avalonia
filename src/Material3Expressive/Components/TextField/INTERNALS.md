@@ -42,6 +42,9 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
   换源取消旧 collector，结束本控件的旧 starts，保留 remembered boolean 到新源下一事件，不重放原生焦点。
   普通交互控制器的 hover/激活键及 ripple 不适用于编辑器，故模板内部只桥接原生焦点与按压，
   不拦截编辑、不接管捕获、不创建新公共交互框架；SecureTextField 共用此实现。
+- 固定 `TextFieldDefaults.Container` 与 `OutlinedTextFieldDefaults.Container` 的两个宽度端点由
+  MaterialTextField 附加属性提供，主题从 TextField Token 指定默认值。属性更新按重组阶段提交，
+  Outlined 的零宽度保留 Foundation Border 的物理 hairline，负值及弹簧负向越界期间跳过描边。
 - Filled 指示线单独保留 `IndicatorLineNode.trackFocusState` 的状态和即时动画注册；属性变化在下一共享帧
   合并后更新，对应重组中的 `IndicatorLineNode.update`，不把错误/主题变更提前为交互事件。宽度使用
   固定 FastSpatial 规格未指定 visibilityThreshold，保留 VectorizedSpringSpec 的 0.01 默认值，
