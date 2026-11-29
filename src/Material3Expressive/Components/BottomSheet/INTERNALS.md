@@ -25,6 +25,9 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
 - 锚点顺序为 Hidden、PartiallyExpanded、Expanded；等距时后者优先。内部 Float 物理像素，公开 DIP。
   固定基线 deterministic 标志为 true：partial = full − min(full/2, sheet)，expanded = max(0, full − sheet)。
   短内容的两个展开锚点合并，后续尺寸变更将原 partial 目标提升为 expanded。
+  本轮授权的 CreateLegacy 映射固定 SheetState(skipPartiallyExpanded, …) 构造入口：内部标志固定为 false，
+  partial 仅在 sheet > full/2 且允许时建立，位置为 full/2；尺寸变化时不执行合并锚点提升。
+  初始 partial 缺少位置时仍按公共 newTarget 规则退到 expanded 或 hidden。两种策略共享原状态机。
 - CurrentValue 对应 settledValue；IsVisible 使用已跨越的锚点。带目标程序化动画与无目标 fling 保持各自语义。
   显示/展开使用 SpatialDefault，隐藏/部分收起使用 EffectsFast；fling 使用 SpatialDefault，限制跨越目标，保留剩余速度规则。
   低速非零位移阈值默认 56 DIP，速度阈值 125 DIP/s；接近底边的向下 fling 在 125 DIP 范围内平方衰减，保留速度下限。
@@ -84,6 +87,12 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
   本地保留上游 Float 运算顺序，再交给 Avalonia 的 Double 矩阵；没有通过修改容差、基准或舍入采样值隐藏差异，亦未将其记为已批准。
 
 ## 4. 验证入口
+
+`bottom-sheet-legacy` 比较两种宿主的半屏边界、程序展开、运行中改高及 Scaffold 的 peek。
+14 例重复稳定，6 equal、5 withinTolerance、3 different。短面板 show、模态 auto-show、resize
+的所有状态、offset 和整图均在门禁内。不同项仅为溢出缩放期间的正文场景包围盒，最大差约
+0.00000226 DIP（Float 层与 Avalonia 矩阵的既有差异），精确比较保留。
+
 
 - `BottomSheetTests` 检查手柄自然尺寸、外框约束、辅助技术边界与换高后的锚点。
   `sheet-drag-handle` 覆盖自然尺寸、RTL、自定义切角与半透明色、固定大外框和高度小于留白。

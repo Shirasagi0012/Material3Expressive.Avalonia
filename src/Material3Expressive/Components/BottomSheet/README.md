@@ -63,6 +63,12 @@ await Sheet.State.HideAsync();
 ```
 
 `ShowAsync` 优先选择部分展开；`ExpandAsync`、`PartialExpandAsync`、`HideAsync` 指定目标。
+对于树内或模态面板，`Sheet.State = SheetState.CreateLegacy();` 让半展开停靠点随内容高度出现。
+面板实际高度（含手柄）超过宿主一半时，ShowAsync 可停在半屏；等于或小于一半时直接展开。
+`skipPartiallyExpanded` 可始终跳过半展开，`skipHiddenState` 可禁止 HideAsync。
+用 `SheetState.CreateLegacy(initialValue: savedValue)` 可恢复先前记录的 CurrentValue，再按新宿主计算锚点。
+Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
+
 启用状态必须包含 Expanded 和初始状态；对未启用的 Hidden/PartiallyExpanded 发出对应请求会抛异常。
 异步操作接受取消令牌，新操作、拖动和卸载会取消旧动画；调用方可处理 `OperationCanceledException`。
 `CurrentValue` 是最后停稳的状态，`TargetValue` 是当前目标；`IsVisible` 可在动画结束前改变。

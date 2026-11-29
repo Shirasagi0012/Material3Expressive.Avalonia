@@ -106,6 +106,43 @@ public class BottomSheetTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(251, false, SheetValue.Expanded)]
+    [InlineData(252, false, SheetValue.Expanded)]
+    [InlineData(253, true, SheetValue.PartiallyExpanded)]
+    public void LegacyPartialAnchorDependsOnMeasuredHeightIncludingHandle(double height, bool partial, SheetValue settled)
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = Create(SheetValue.Hidden, height);
+        sheet.State = SheetState.CreateLegacy(initialValue: SheetValue.PartiallyExpanded);
+        var window = DialogTests.Show(sheet);
+        try
+        {
+            Assert.Equal(partial, sheet.State.HasPartiallyExpandedState);
+            Assert.Equal(settled, sheet.State.CurrentValue);
+            Assert.Equal(partial ? 300 : 600 - height - 48, sheet.State.CurrentOffset);
+            ((Control)sheet.Content!).Height = 180;
+            window.UpdateLayout();
+            Assert.False(sheet.State.HasPartiallyExpandedState);
+            Assert.Equal(SheetValue.Expanded, sheet.State.TargetValue);
+            ((Control)sheet.Content!).Height = 400;
+            window.UpdateLayout();
+            Assert.True(sheet.State.HasPartiallyExpandedState);
+            Assert.Equal(SheetValue.Expanded, sheet.State.CurrentValue);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void LegacySkipFlagsValidateInitialValueAndProgrammaticRequests()
+    {
+        Assert.Throws<ArgumentException>(() => SheetState.CreateLegacy(skipHiddenState: true));
+        Assert.Throws<ArgumentException>(() => SheetState.CreateLegacy(true, SheetValue.PartiallyExpanded));
+        var onlyExpanded = SheetState.CreateLegacy(true, SheetValue.Expanded, skipHiddenState: true);
+        Assert.Throws<InvalidOperationException>(() => { _ = onlyExpanded.HideAsync(); });
+        Assert.Throws<InvalidOperationException>(() => { _ = onlyExpanded.PartialExpandAsync(); });
+    }
+
     [AvaloniaFact]
     public void ConvergedPartialPromotesWhenContentGrows()
     {

@@ -27,7 +27,7 @@ import kotlinx.serialization.Serializable
 data class BottomSheetConfig(val initial:String="Expanded",val contentHeight:Double=320.0,val handle:Boolean=true,
     val partial:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val insets:Boolean=false,val gestures:Boolean=true,
     val veto:Boolean=false,val maxWidth:Double=640.0,val action:String="none",val scaffold:Boolean=false,val peek:Double=56.0,
-    val modal:Boolean=false,val outside:Boolean=true,val scrim:Boolean=true,val shape:String="default")
+    val modal:Boolean=false,val outside:Boolean=true,val scrim:Boolean=true,val shape:String="default",val legacy:Boolean=false)
 
 @ParitySuite("bottom-sheet")
 class BottomSheetCases {
@@ -127,7 +127,11 @@ class BottomSheetCases {
             MaterialTheme(colorScheme=if(c.dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                 CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     val density=LocalDensity.current
-                    state=remember { SheetState(enabledValues=if(c.scaffold) setOf(SheetValue.PartiallyExpanded,SheetValue.Expanded) else if(c.partial) SheetValue.entries.toSet() else setOf(SheetValue.Hidden,SheetValue.Expanded),
+                    state=remember {
+                        if(c.legacy) SheetState(skipPartiallyExpanded=!c.partial,skipHiddenState=c.scaffold,
+                            positionalThreshold={ with(density) { 56.dp.toPx() } },velocityThreshold={ with(density) { 125.dp.toPx() } },
+                            initialValue=SheetValue.valueOf(c.initial),confirmValueChange={ !c.veto || it!=SheetValue.Hidden })
+                        else SheetState(enabledValues=if(c.scaffold) setOf(SheetValue.PartiallyExpanded,SheetValue.Expanded) else if(c.partial) SheetValue.entries.toSet() else setOf(SheetValue.Hidden,SheetValue.Expanded),
                         positionalThreshold={ with(density) { 56.dp.toPx() } },velocityThreshold={ with(density) { 125.dp.toPx() } },
                         initialValue=SheetValue.valueOf(c.initial),confirmValueChange={ !c.veto || it!=SheetValue.Hidden }) }
                     scope=rememberCoroutineScope()

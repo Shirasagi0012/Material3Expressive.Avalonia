@@ -12,6 +12,7 @@
         <Button Content="Hide" Click="OnHide" Margin="0,0,8,8" />
       </WrapPanel>
       <CheckBox Content="Allow dragging" IsChecked="{Binding GesturesEnabled, ElementName=Sheet, Mode=TwoWay}" />
+      <CheckBox Content="Offer a partial stop only for tall sheets" IsCheckedChanged="OnAnchorPolicyChanged" />
       <CheckBox Content="Short content" IsCheckedChanged="OnShortContent" />
       <TextBlock x:Name="Status" Text="Hidden" TextWrapping="Wrap" />
     </StackPanel>

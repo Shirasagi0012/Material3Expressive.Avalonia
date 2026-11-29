@@ -17,7 +17,7 @@ namespace Material3Expressive.Parity;
 public sealed record BottomSheetConfig(string Initial = "Expanded", double ContentHeight = 320, bool Handle = true,
     bool Partial = true, bool Dark = false, bool Rtl = false, bool Insets = false, bool Gestures = true, bool Veto = false,
     double MaxWidth = 640, string Action = "none", bool Scaffold = false, double Peek = 56,
-    bool Modal = false, bool Outside = true, bool Scrim = true, string Shape = "default");
+    bool Modal = false, bool Outside = true, bool Scrim = true, string Shape = "default", bool Legacy = false);
 
 [ParitySuite("bottom-sheet")]
 public sealed class BottomSheetCases
@@ -197,9 +197,15 @@ public sealed class BottomSheetCases
             // Compose size(24.dp) obeys the zero-height Box's maximum constraint. Avalonia's
             // explicit child Height can overflow its Border, so give the marker the same bound.
             Content = new Border { Height = c.ContentHeight, Background = Brush.Parse("#336699"), Child = new Border { Width = 24, Height = Math.Min(24, c.ContentHeight), Background = Brush.Parse("#FFD166"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top } };
+            var initial = Enum.Parse<SheetValue>(c.Initial);
+            bool Confirm(SheetValue value) => !c.Veto || value != SheetValue.Hidden;
+            var state = c.Legacy
+                ? SheetState.CreateLegacy(!c.Partial, initial, c.Scaffold, Confirm)
+                : new SheetState(initial, c.Scaffold ? [SheetValue.PartiallyExpanded, SheetValue.Expanded] :
+                    c.Partial ? null : [SheetValue.Hidden, SheetValue.Expanded], Confirm);
             if (c.Modal)
             {
-                Modal = new ModalBottomSheet { IsOpen = true, State = new(Enum.Parse<SheetValue>(c.Initial), c.Partial ? null : [SheetValue.Hidden, SheetValue.Expanded], v => !c.Veto || v != SheetValue.Hidden),
+                Modal = new ModalBottomSheet { IsOpen = true, State = state,
                     Content = Content, SheetMaxWidth = c.MaxWidth, GesturesEnabled = c.Gestures,
                     ShouldDismissOnBackPress = c.Action != "escape-disabled", ShouldDismissOnClickOutside = c.Outside };
                 if (!c.Handle) Modal.DragHandle = null;
@@ -209,13 +215,13 @@ public sealed class BottomSheetCases
             }
             else if (c.Scaffold)
             {
-                Scaffold = new BottomSheetScaffold { State = new(new SheetState(Enum.Parse<SheetValue>(c.Initial), [SheetValue.PartiallyExpanded, SheetValue.Expanded]), new SnackbarHostState()),
+                Scaffold = new BottomSheetScaffold { State = new(state, new SnackbarHostState()),
                     SheetContent = Content, SheetPeekHeight = c.Peek, SheetMaxWidth = c.MaxWidth, SheetSwipeEnabled = c.Gestures, TopBar = _top, Content = _body, SnackbarHost = _snack };
                 if (!c.Handle) Scaffold.SheetDragHandle = null;
             }
             else
             {
-                _sheet = new BottomSheet { State = new(Enum.Parse<SheetValue>(c.Initial), c.Partial ? null : [SheetValue.Hidden, SheetValue.Expanded], v => !c.Veto || v != SheetValue.Hidden), Content = Content, SheetMaxWidth = c.MaxWidth, GesturesEnabled = c.Gestures };
+                _sheet = new BottomSheet { State = state, Content = Content, SheetMaxWidth = c.MaxWidth, GesturesEnabled = c.Gestures };
                 Sheet.BackHandlerEnabled = c.Action != "escape-disabled";
                 if (!c.Handle) Sheet.DragHandle = null;
                 if (c.Insets) Sheet.WindowInsets = new Thickness(13, 7, 5, 11);

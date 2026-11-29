@@ -25,6 +25,7 @@ public sealed class SheetState : AvaloniaObject
     private bool _visible, _running, _expanded, _partial, _dragging;
     private float _offset = float.NaN, _velocity;
     private readonly HashSet<SheetValue> _enabled;
+    private readonly bool _deterministicPartial;
     private readonly Func<SheetValue, bool> _confirm;
     private readonly Func<double> _positionalThreshold;
     private (SheetValue Value, float Position)[] _anchors = [];
@@ -38,7 +39,23 @@ public sealed class SheetState : AvaloniaObject
     public SheetState() : this(SheetValue.Hidden) { }
     public SheetState(SheetValue initialValue, IEnumerable<SheetValue>? enabledValues = null,
         Func<SheetValue, bool>? confirmValueChange = null, Func<double>? positionalThreshold = null)
+        : this(initialValue, enabledValues, confirmValueChange, positionalThreshold, deterministicPartial: true) { }
+
+    /// <summary>Creates the height-dependent sheet variant. A partial stop exists only when
+    /// the measured sheet is taller than half of the host.</summary>
+    public static SheetState CreateLegacy(bool skipPartiallyExpanded = false, SheetValue initialValue = SheetValue.Hidden,
+        bool skipHiddenState = false, Func<SheetValue, bool>? confirmValueChange = null, Func<double>? positionalThreshold = null)
     {
+        var values = new List<SheetValue> { SheetValue.Expanded };
+        if (!skipPartiallyExpanded) values.Add(SheetValue.PartiallyExpanded);
+        if (!skipHiddenState) values.Add(SheetValue.Hidden);
+        return new SheetState(initialValue, values, confirmValueChange, positionalThreshold, deterministicPartial: false);
+    }
+
+    private SheetState(SheetValue initialValue, IEnumerable<SheetValue>? enabledValues,
+        Func<SheetValue, bool>? confirmValueChange, Func<double>? positionalThreshold, bool deterministicPartial)
+    {
+        _deterministicPartial = deterministicPartial;
         _enabled = enabledValues?.ToHashSet() ?? [SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded];
         if (!_enabled.Contains(SheetValue.Expanded)) throw new ArgumentException("Expanded must be enabled.", nameof(enabledValues));
         if (!_enabled.Contains(initialValue)) throw new ArgumentException("The initial value must be enabled.", nameof(initialValue));
@@ -133,8 +150,11 @@ public sealed class SheetState : AvaloniaObject
         else
         {
             anchors.Add((SheetValue.Hidden, full));
-            // Deterministic partially-expanded flag is true in the fixed baseline.
-            if (_enabled.Contains(SheetValue.PartiallyExpanded)) anchors.Add((SheetValue.PartiallyExpanded, full - Math.Min(full / 2, sheet)));
+            if (_enabled.Contains(SheetValue.PartiallyExpanded) && (_deterministicPartial || sheet > full / 2))
+            {
+                var visibleHeight = _deterministicPartial ? Math.Min(full / 2, sheet) : full / 2;
+                anchors.Add((SheetValue.PartiallyExpanded, full - visibleHeight));
+            }
             if (sheet != 0) anchors.Add((SheetValue.Expanded, Math.Max(0, full - sheet)));
         }
         if (_anchors.SequenceEqual(anchors) && density == _density) return;
@@ -142,7 +162,7 @@ public sealed class SheetState : AvaloniaObject
         var target = TargetValue;
         _anchors = anchors.ToArray(); _density = density;
         if (target == SheetValue.PartiallyExpanded)
-            target = peekHeight is null && wasConverged && HasPosition(SheetValue.Expanded) ? SheetValue.Expanded
+            target = peekHeight is null && _deterministicPartial && wasConverged && HasPosition(SheetValue.Expanded) ? SheetValue.Expanded
                 : HasPosition(SheetValue.PartiallyExpanded) ? SheetValue.PartiallyExpanded
                 : HasPosition(SheetValue.Expanded) ? SheetValue.Expanded : SheetValue.Hidden;
         else if (target == SheetValue.Expanded && !HasPosition(SheetValue.Expanded)) target = SheetValue.Hidden;

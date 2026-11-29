@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ComposeAnimation;
+using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
 
@@ -16,6 +17,12 @@ public partial class BottomSheetDemo : Window
     private async void OnPartial(object? sender, RoutedEventArgs e) => await Run(Sheet.State.PartialExpandAsync());
     private async void OnHide(object? sender, RoutedEventArgs e) => await Run(Sheet.State.HideAsync());
     private void OnDismissed(object? sender, RoutedEventArgs e) => Status.Text = "Dismiss requested";
+    private void OnAnchorPolicyChanged(object? sender, RoutedEventArgs e)
+    {
+        if (Sheet is null) return;
+        var value = Sheet.State.CurrentValue;
+        Sheet.State = sender is CheckBox { IsChecked: true } ? SheetState.CreateLegacy(initialValue: value) : new SheetState(value);
+    }
     private void OnShortContent(object? sender, RoutedEventArgs e)
     { if (SheetContent is not null) SheetContent.Height = sender is CheckBox { IsChecked: true } ? 180 : 400; }
     private async Task Run(Task action)
