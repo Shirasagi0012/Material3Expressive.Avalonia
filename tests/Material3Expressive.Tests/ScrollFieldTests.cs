@@ -81,7 +81,55 @@ public class ScrollFieldTests
         var state = new ScrollFieldState(7, 3); state.SelectedOption = 9;
         Assert.Equal(6, state.SelectedOption); state.SelectedOption = -1;
         Assert.Equal(0, state.SelectedOption);
-        Assert.Throws<InvalidOperationException>(() => { _ = state.AnimateScrollToOptionAsync(3); });
+        Assert.True(state.AnimateScrollToOptionAsync(0).Result);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NavigationBeforeMountUsesPlacedPagesAndSupportsIndependentCancellation(bool animate)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(7, 3);
+        using var cancel = new CancellationTokenSource();
+        var cancelled = state.ScrollToOptionAsync(1, cancel.Token);
+        var navigation = animate ? state.AnimateScrollToOptionAsync(6) : state.ScrollToOptionAsync(6);
+        Assert.False(navigation.IsCompleted);
+        Assert.False(state.IsScrollInProgress);
+        Assert.Equal(3, state.SelectedOption);
+        cancel.Cancel();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(cancelled.GetAwaiter().GetResult());
+        var field = new ScrollField { Width = 120, Height = 200, State = state };
+        var window = Show(field);
+        try
+        {
+            Advance(clock, window, 0, 1000);
+            Assert.True(navigation.IsCompletedSuccessfully);
+            Assert.True(navigation.Result);
+            Assert.Equal(6, state.SelectedOption);
+            Assert.Equal(6, state.TargetOption);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void WaitingNavigationFollowsItsStateToTheNextOwner()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(7);
+        var first = new ScrollField { Width = 120, Height = 200, State = state };
+        var window = Show(first);
+        first.State = new ScrollFieldState(3);
+        var pending = state.ScrollToOptionAsync(5);
+        Flush(window);
+        Assert.False(pending.IsCompleted);
+        window.Content = new ScrollField { Width = 120, Height = 200, State = state };
+        Flush(window);
+        Assert.True(pending.IsCompletedSuccessfully);
+        Assert.True(pending.Result);
+        Assert.Equal(5, state.SelectedOption);
+        window.Close();
     }
     [AvaloniaFact]
     public void KeyboardUsesTargetPageAndWrapsWhileRetainingFocus()

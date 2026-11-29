@@ -72,7 +72,16 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 ## 使用限制与注意事项
 
 高度必须有限，200 DIP 可完整显示约三项；项目高度可通过 `Comp.ScrollField.ItemHeight` 资源调整。
-同一个状态只能挂载到一个字段，动画方法需要字段已挂载并完成布局。未挂载时可以设置初始选项。
+同一个状态在同一时间只能挂载到一个字段。可以在窗口显示前发起异步导航，首次放置后才会定位或开始动画。导航等待期间 `SelectedOption`、`TargetOption` 和 `IsScrollInProgress` 保持原值。取消等待会返回 false。动画到已经选中且居中的选项会立即完成。
+
+```csharp
+var state = new ScrollFieldState(60);
+var navigation = state.ScrollToOptionAsync(12, cancellationToken);
+Amount.State = state;
+await navigation;
+```
+
+Catalog 的数字字段在窗口构造时请求第 12 项。
 字段的辅助技术范围使用虚拟页面，选项名称通过 `OptionDescription` 提供；模板子节点不重复导出。
 
 桌面鼠标拖拽不是翻页手势。滚轮接收 Avalonia 标准 Delta；原生设备元数据、触控板专用协议及嵌套滚动的当前范围见 [INTERNALS](INTERNALS.md)。

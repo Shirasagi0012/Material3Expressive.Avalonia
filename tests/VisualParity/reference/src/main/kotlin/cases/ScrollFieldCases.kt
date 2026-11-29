@@ -47,6 +47,9 @@ class ScrollFieldCases {
             var registry = SaveableStateRegistry(null) { true }
             lateinit var state:ScrollFieldState
             lateinit var scope:CoroutineScope
+            val deferred = c.action.startsWith("unmounted-")
+            var show by mutableStateOf(!deferred)
+            var navigation: Job? = null
             val viewport=Probe()
             val selected=Probe()
             val requester=FocusRequester()
@@ -62,7 +65,7 @@ class ScrollFieldCases {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
                             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                             LocalViewConfiguration provides desktopViewConfiguration) {
-                            ScrollField(state,contentDescription="Options",modifier=Modifier.size(c.width.toFloat().dp,c.height.toFloat().dp).focusRequester(requester).then(viewport.modifier())) { index,isSelected ->
+                            if (show) ScrollField(state,contentDescription="Options",modifier=Modifier.size(c.width.toFloat().dp,c.height.toFloat().dp).focusRequester(requester).then(viewport.modifier())) { index,isSelected ->
                                 Canvas(Modifier.size(32.dp,24.dp).then(if(isSelected)selected.modifier() else Modifier)) {
                                     drawRect(if(isSelected)Color(0xFF000080) else Color(0xFF6495ED))
                                     drawRect(Color(0xFFFFD700),size=Size((4+index%7*4)*density,8*density))
@@ -75,15 +78,41 @@ class ScrollFieldCases {
             mountField()
             host.frame(0)
             fun sample(id:String) {
-                val y=(checkNotNull(selected.coordinates).positionInRoot().y-checkNotNull(viewport.coordinates).positionInRoot().y)/ComposeHost.RenderScale.toFloat()
-                writer.submit(host.snapshot(id,id,listOf(
-                    ProbePoint("state","state",null,listOf(
-                        number("selected",state.selectedOption.toDouble(),"index",definition="scrollField.selected"),
-                        number("target",state.targetOption.toDouble(),"index",definition="scrollField.target"),
-                        flag("scrolling",state.isScrollInProgress,definition="scrollField.scrolling"))),
-                    ProbePoint("selected","item",null,listOf(number("y",y.toDouble(),"dip",definition="scrollField.selected.y"))))))
+                val points = mutableListOf(ProbePoint("state","state",null,listOf(
+                    number("selected",state.selectedOption.toDouble(),"index",definition="scrollField.selected"),
+                    number("target",state.targetOption.toDouble(),"index",definition="scrollField.target"),
+                    flag("scrolling",state.isScrollInProgress,definition="scrollField.scrolling"))))
+                if(deferred) points += ProbePoint("navigation","request",null,listOf(
+                    flag("completed",navigation?.isCompleted == true),
+                    flag("succeeded",navigation?.let { it.isCompleted && !it.isCancelled } == true)))
+                if(show) {
+                    val y=(checkNotNull(selected.coordinates).positionInRoot().y-checkNotNull(viewport.coordinates).positionInRoot().y)/d
+                    points += ProbePoint("selected","item",null,listOf(number("y",y.toDouble(),"dip",definition="scrollField.selected.y")))
+                }
+                writer.submit(host.snapshot(id,id,points))
             }
             sample("initial")
+            if (deferred) {
+                host.advanceTo(1000)
+                navigation = scope.launch {
+                    when (c.action) {
+                        "unmounted-jump" -> state.scrollToOption(0)
+                        "unmounted-same" -> state.animateScrollToOption(c.index)
+                        else -> state.animateScrollToOption(0)
+                    }
+                }
+                host.scheduler.runCurrent(); host.draw(); sample("request")
+                host.advanceTo(16000)
+                if (c.action == "unmounted-cancel") navigation.cancel()
+                host.frame(16000); sample("before-placement")
+                host.advanceTo(32000); show = true
+                writer.record(32000,"mutation","place scroll field")
+                for (t in 32000L..800000L step 16000L) {
+                    host.frame(t)
+                    if(t <= 160000L || t % 160000L == 0L) sample("time-$t")
+                }
+                return
+            }
             if(c.action=="none")return
             if(c.action.startsWith("key-") || c.action.startsWith("mouse-")) {
                 for(time in 16000L..960000L step 16000L) {
@@ -204,4 +233,9 @@ class ScrollFieldNavigationCases {
 @ParitySuite("scroll-field-restore")
 class ScrollFieldRestoreCases {
     @ParityScenario("motion") suspend fun motion(writer: CaptureWriter) = ScrollFieldCases().capture(writer)
+}
+
+@ParitySuite("scroll-field-first-layout")
+class ScrollFieldFirstLayoutCases {
+    @ParityScenario("navigation") suspend fun navigation(writer: CaptureWriter) = ScrollFieldCases().capture(writer)
 }

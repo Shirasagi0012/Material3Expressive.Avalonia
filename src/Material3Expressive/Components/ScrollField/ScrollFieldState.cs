@@ -1,5 +1,6 @@
 // ScrollField.kt / PagerState.kt at docs/upstream-baseline.json. Apache-2.0.
 using Avalonia;
+using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
@@ -21,6 +22,8 @@ public sealed class ScrollFieldState : AvaloniaObject
     private bool _scrolling;
     private bool _userScrolling;
     private ScrollField? _owner;
+    private bool _placed;
+    private TaskCompletionSource? _firstLayout;
     private AnimationChildScope? _scope;
     private CancellationTokenSource? _cancellation;
     private int? _programmaticTarget;
@@ -70,15 +73,47 @@ public sealed class ScrollFieldState : AvaloniaObject
     }
     public int TargetOption => _target;
     public bool IsScrollInProgress => _scrolling;
-    public Task<bool> ScrollToOptionAsync(int option, CancellationToken cancellationToken = default)
+    public async Task<bool> ScrollToOptionAsync(int option, CancellationToken cancellationToken = default)
     {
         VerifyAccess();
-        if (cancellationToken.IsCancellationRequested || _userScrolling) return Task.FromResult(false);
-        SnapToPage(CalculateTargetPage(option));
-        return Task.FromResult(true);
+        var page = CalculateTargetPage(option);
+        if (!await AwaitPlacementAsync(cancellationToken) || _userScrolling) return false;
+        SnapToPage(page);
+        _owner?.UpdateLayout();
+        return true;
     }
-    public Task<bool> AnimateScrollToOptionAsync(int option, CancellationToken cancellationToken = default)
-        => AnimateToPageAsync(CalculateTargetPage(option), cancellationToken);
+    public async Task<bool> AnimateScrollToOptionAsync(int option, CancellationToken cancellationToken = default)
+    {
+        VerifyAccess();
+        var page = CalculateTargetPage(option);
+        if (cancellationToken.IsCancellationRequested) return false;
+        if (page == CurrentPage && OffsetFraction == 0) return true;
+        return await AwaitPlacementAsync(cancellationToken) && await AnimateToPageAsync(page, cancellationToken);
+    }
+
+    private async Task<bool> AwaitPlacementAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!_placed)
+            {
+                _firstLayout ??= new();
+                await _firstLayout.Task.WaitAsync(token);
+            }
+            return !token.IsCancellationRequested;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+    }
+
+    internal void OnPlaced(ScrollField owner)
+    {
+        if (_owner != owner || _placed) return;
+        _placed = true;
+        var ready = _firstLayout;
+        _firstLayout = null;
+        // Start pending mutations after Arrange has released its page collection.
+        if (ready is not null) Dispatcher.UIThread.Post(() => ready.TrySetResult(), DispatcherPriority.Loaded);
+    }
     private int CalculateTargetPage(int option) => CurrentPage + Math.Clamp(option, 0, ItemCount - 1) - CurrentPage % ItemCount;
 
     internal void Attach(ScrollField owner)
@@ -89,7 +124,7 @@ public sealed class ScrollFieldState : AvaloniaObject
     internal void Detach(ScrollField owner)
     {
         if (_owner != owner) return;
-        CancelScroll(); _owner = null;
+        CancelScroll(); _owner = null; _placed = false;
     }
     internal void Configure(int pageSize, int height)
     {

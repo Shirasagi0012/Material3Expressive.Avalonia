@@ -88,3 +88,11 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 
 解决方案构建成功；控件库全量 2,371 项、ComposeAnimation 974 项、VisualParity 自身 134 项测试通过。
 随后对开始拖动通知中卸载控件的指针捕获补充回归，ScrollField/Carousel 相关 50 项再次通过。
+
+## 首次放置前的程序导航
+
+原实现要求动画启动前已有页高和挂载动画根，同时允许异步即时导航在未挂载时修改选项。这保证了位移可以按真实页尺寸换算，但遗漏了固定 ScrollFieldState 的挂载前契约。本轮授权按 PagerState.awaitScrollDependencies 修订。状态在调用时以当前虚拟页计算本周期的目标页；首次放置结束后在 UI 调度器上继续，期间可以单独取消某个调用。同步 selectedOption 对应 requestScrollToPage，仍可立刻赋值。动画请求在目标页与偏移已经满足时提前完成。
+
+等待属于状态，先请求后指定字段也有效。已开始的运动沿用原有的卸载取消行为；字段替换后在旧状态上新发出的导航等到该状态再次放置。可把未挂载时捕获 InvalidOperationException 的调用方改为传入 CancellationToken 并等待结果。scroll-field-first-layout 用例分别在放置前、放置帧、运动中和结束后采样两端的任务、真实页面坐标及图像。
+
+本轮 `scroll-field-first-layout` 8 例共 128 个采样全部精确相等，重复稳定、执行错误为零；覆盖 LTR/RTL 的即时导航、弹簧动画、取消及同一选项的提前完成。

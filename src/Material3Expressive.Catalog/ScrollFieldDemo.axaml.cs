@@ -18,7 +18,8 @@ public partial class ScrollFieldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
-        Numbers.State = new ScrollFieldState(60, 12);
+        Numbers.State = new ScrollFieldState(60);
+        _ = Numbers.State.ScrollToOptionAsync(12);
         Units.State = new ScrollFieldState(5, 2);
         Units.OptionDescription = index => UnitNames[index];
         Numbers.State.PropertyChanged += StateChanged;

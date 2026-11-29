@@ -49,21 +49,51 @@ public sealed class ScrollFieldCases
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) => new Marker(item!)) };
-        host.Mount(new Grid { Margin = new Thickness(24), Children = { field } }); host.Frame(0);
+        var container = new Grid { Margin = new Thickness(24) };
+        var deferred = c.Action.StartsWith("unmounted-");
+        if (!deferred) container.Children.Add(field);
+        host.Mount(container); host.Frame(0);
+        Task<bool>? navigation = null;
         void Sample(string id)
         {
-            var panel = field.GetVisualDescendants().OfType<ScrollFieldPanel>().Single();
-            var markers = panel.GetVisualDescendants().OfType<Marker>().ToArray();
+            var panel = field.GetVisualDescendants().OfType<ScrollFieldPanel>().SingleOrDefault();
+            var markers = panel?.GetVisualDescendants().OfType<Marker>().ToArray() ?? [];
             var selected = markers.SingleOrDefault(m => m.Item.IsSelected);
             var points = new List<ProbePoint> { new("state", "state", null, [
                 Measurement.Numeric("selected", state.SelectedOption, "index", definition: "scrollField.selected"),
                 Measurement.Numeric("target", state.TargetOption, "index", definition: "scrollField.target"),
                 Measurement.Flag("scrolling", state.IsScrollInProgress, definition: "scrollField.scrolling")]) };
+            if (deferred) points.Add(new("navigation", "request", null, [
+                Measurement.Flag("completed", navigation?.IsCompleted == true),
+                Measurement.Flag("succeeded", navigation is { IsCompletedSuccessfully: true, Result: true })]));
             if (selected is not null) points.Add(new("selected", "item", null, [
                 Measurement.Numeric("y", selected.TranslatePoint(default, field)!.Value.Y, "dip", definition: "scrollField.selected.y") ]));
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         Sample("initial");
+        if (deferred)
+        {
+            using var cancellation = new CancellationTokenSource();
+            host.AdvanceTo(1000);
+            navigation = c.Action switch
+            {
+                "unmounted-jump" => state.ScrollToOptionAsync(0, cancellation.Token),
+                "unmounted-same" => state.AnimateScrollToOptionAsync(c.Index, cancellation.Token),
+                _ => state.AnimateScrollToOptionAsync(0, cancellation.Token)
+            };
+            host.Draw(); Sample("request");
+            host.AdvanceTo(16000);
+            if (c.Action == "unmounted-cancel") cancellation.Cancel();
+            host.Frame(16000); Sample("before-placement");
+            host.AdvanceTo(32000); container.Children.Add(field);
+            writer.Record(32000, "mutation", "place scroll field");
+            for (long t = 32000; t <= 800000; t += 16000)
+            {
+                host.Frame(t);
+                if (t <= 160000 || t % 160000 == 0) Sample($"time-{t}");
+            }
+            return;
+        }
         if (c.Action == "none") return;
         if (c.Action.StartsWith("key-") || c.Action.StartsWith("mouse-"))
         {
@@ -261,4 +291,18 @@ public sealed class ScrollFieldRestoreCases
 
     [ParityScenario("motion", Data = nameof(Configurations))]
     public Task Motion(CaptureWriter writer) => ScrollFieldCases.Capture(writer);
+}
+
+[ParitySuite("scroll-field-first-layout")]
+public sealed class ScrollFieldFirstLayoutCases
+{
+    public static IEnumerable<CaseData<ScrollFieldConfig>> Configurations()
+    {
+        foreach (var action in new[] { "unmounted-jump", "unmounted-animate", "unmounted-cancel", "unmounted-same" })
+        foreach (var rtl in new[] { false, true })
+            yield return new($"{action}.{(rtl ? "rtl" : "ltr")}", "Request selection before the field is placed",
+                new(Index: 3, Rtl: rtl, Action: action));
+    }
+    [ParityScenario("navigation", Data = nameof(Configurations))]
+    public Task Navigation(CaptureWriter writer) => ScrollFieldCases.Capture(writer);
 }

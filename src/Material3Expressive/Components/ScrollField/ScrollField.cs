@@ -263,7 +263,7 @@ internal sealed class ScrollFieldPanel : Panel
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Owner?.State is not { } state) return finalSize;
+        if (Owner is not { State: { } state, ItemHeight: > 0 } owner) return finalSize;
         var density = state.Density;
         // Foundation's VerticalScrollableClipShape permits 30 dp overflow on the cross axis.
         var inflate = MathUtils.RoundToInt(30 * density) / (double)density;
@@ -276,6 +276,7 @@ internal sealed class ScrollFieldPanel : Panel
             var x = MathUtils.RoundToInt((float)(finalSize.Width - width) * density / 2) / (double)density;
             entry.View.Arrange(new(x, (double)y / density, width, (double)state.PageSize / density));
         }
+        state.OnPlaced(owner);
         return finalSize;
     }
 }
