@@ -1,7 +1,7 @@
 # Divider 实现说明
 
 使用入口见 [README](README.md)。本组件保留原生 Separator 作为公开控件，用主题和三个附加参数
-表达固定上游的两种 Divider，不增加通用布局框架。
+表达固定上游的 HorizontalDivider、VerticalDivider 及旧版水平 Divider。
 
 ## 固定上游与本地入口
 
@@ -19,8 +19,7 @@
 | `tokens/DividerTokens.kt` | [DividerTokenSource.cs](DividerTokenSource.cs)、[MaterialTokens.Comp.Divider.cs](../../Tokens/MaterialTokens.Comp.Divider.cs) |
 | Core foundation-layout `Size.kt` 的 fill/约束；ui-graphics `CanvasDrawScope.drawLine` | 有界方向填满、厚度布局取整与原始 Float stroke 分开计算 |
 
-固定上游读取方法见 [AGENTS](../../../../AGENTS.md#上游源码)。不实现已废弃的 Divider 函数入口，
-尤其不能将其零厚度布局兼容逻辑混入新 Horizontal/VerticalDivider。
+固定上游读取方法见 [AGENTS](../../../../AGENTS.md#上游源码)。此表对应默认主题。已废弃的 Divider 使用独立的 MaterialLegacyDividerTheme，其固定源码和布局规则见下方“基线 Divider 兼容主题”。
 
 ## 布局与绘制不变量
 

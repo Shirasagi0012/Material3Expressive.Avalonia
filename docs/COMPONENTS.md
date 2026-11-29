@@ -76,7 +76,7 @@
 | `SwipeToDismissBox` | 双向滑动消除、背景槽、状态确认与动态方向锚点 | [README](../src/Material3Expressive/Components/SwipeToDismissBox/README.md) | [INTERNALS](../src/Material3Expressive/Components/SwipeToDismissBox/INTERNALS.md) | |
 | `GroupBox` | 分组框容器，以内嵌标题与描边表面呈现 | [README](../src/Material3Expressive/Components/GroupBox/README.md) | [INTERNALS](../src/Material3Expressive/Components/GroupBox/INTERNALS.md) | |
 | `Expander` | 原生折叠展开框，列表风格与动画显隐过渡 | [README](../src/Material3Expressive/Components/Expander/README.md) | [INTERNALS](../src/Material3Expressive/Components/Expander/INTERNALS.md) | |
-| `Divider` | 原生分隔条的水平与垂直主题 | [README](../src/Material3Expressive/Components/Divider/README.md) | [INTERNALS](../src/Material3Expressive/Components/Divider/INTERNALS.md) | |
+| `Divider` | 原生分隔条的水平、垂直描边及基线水平填充主题 | [README](../src/Material3Expressive/Components/Divider/README.md) | [INTERNALS](../src/Material3Expressive/Components/Divider/INTERNALS.md) | |
 
 ---
 

@@ -57,7 +57,7 @@ C# 对应 `MaterialDivider.SetOrientation(separator, Orientation.Vertical)`、`S
 显式增加横截面尺寸不改变描边厚度，也不会让线条在该空间居中；中心仍在 thickness/2。
 
 `Thickness="0"` 保留零布局厚度与 Skia hairline，不换成 1/density 的布局值；
-这是当前 HorizontalDivider/VerticalDivider 的语义，不提供旧废弃 Divider 的兼容入口。
+这是默认主题对应的 HorizontalDivider/VerticalDivider 语义。旧版 Divider 的布局见下方“基线水平分割线”。
 负厚度保留零布局和 Skia Paint 行为，不替换为默认值。
 组件需要 Avalonia.Skia；主题本身不裁剪，祖先仍可裁剪外溢描边。
 
