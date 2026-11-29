@@ -641,6 +641,51 @@ public class ComboBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void BaselineMenuSwitchesRealizedRowsAndKeepsNativeSelection(bool editable, bool explicitItems)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.IsEditable = editable;
+            foreach (var title in new[] { "First", "Second" })
+                box.Items.Add(explicitItems ? new ComboBoxItem { Content = title } : title);
+            box.SelectedIndex = 0;
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            ComboBoxItem Row(int index) => Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(index));
+            Assert.Contains(Row(0).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            MaterialComboBox.SetMenuVariant(box, ComboBoxMenuVariant.Baseline);
+            Settle(clock, window);
+            Assert.True(box.IsDropDownOpen);
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.DoesNotContain(Row(0).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.Equal(48, Row(0).Bounds.Height);
+            var point = Row(1).TranslatePoint(new Rect(Row(1).Bounds.Size).Center, window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Settle(clock, window);
+            Assert.Equal(1, box.SelectedIndex);
+            Assert.False(box.IsDropDownOpen);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            Settle(clock, window);
+            Assert.False(box.IsDropDownOpen);
+            box.ClearValue(MaterialComboBox.MenuVariantProperty);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.Contains(Row(1).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void OpenMenuUsesOverlayAndAssignsSingleGroupShapes()
     {

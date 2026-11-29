@@ -65,7 +65,13 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
 - 原决定使用 Avalonia 默认放置和翻转，使菜单保持在窗口内。本轮按菜单宽度变体的实测差异修订，依据和接入点见下文“菜单宽度”
 - 内置箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
-- 早期仅支持 Start，以保留最初只读菜单示例的默认锚点。依据本轮授权和两个固定源中相同的 TextFieldDefaults.kt、TextField.kt、OutlinedTextField.kt，现提供 Inside/Cutout 的展开、收起对齐及始终收起开关，Above 使用收起对齐。轮廓缺口在当前标签进度下按收起端对齐单独计算，RTL 由原生布局镜像处理。默认仍与原先的 Start 一致。早期前后缀缺口的接入见下文；尚无第二种 Baseline 菜单主题
+- 早期仅支持 Start，以保留最初只读菜单示例的默认锚点。依据本轮授权和两个固定源中相同的 TextFieldDefaults.kt、TextField.kt、OutlinedTextField.kt，现提供 Inside/Cutout 的展开、收起对齐及始终收起开关，Above 使用收起对齐。轮廓缺口在当前标签进度下按收起端对齐单独计算，RTL 由原生布局镜像处理。默认仍与原先的 Start 一致。早期前后缀缺口的接入见下文；基础菜单可通过 MenuVariant 单独选择
+
+## 基础菜单
+
+早期单组选中外观来自固定 ExposedDropdownMenuSample。按本轮授权，另提供固定 EditableExposedDropdownMenuSample 所用的基本 DropdownMenuItem 和 ExposedDropdownMenu 默认容器。Menu.kt 的无图标 Row 只有水平内容 padding，使用基础行高、透明背景，选中不启动勾或形状动画。示例显式提供 BodyLarge。字段外观与 MenuVariant 独立，已有默认项仍为 Expressive。
+
+通过逻辑直接子项的主题选择器同时处理数据生成和显式 ComboBoxItem。仅切换 ItemContainerTheme 无法更新已经打开的显式容器，点击和关闭均继续走同一个原生 owner。`combo-box-baseline-menu` 在 96 / 360 DIP 锚点、长内容固有宽度及 LTR/RTL 共六例验证字段、项内容和菜单几何及完整截图。行为测试覆盖打开期间双向切换、点选和 Escape。
 
 ## 菜单开闭过渡
 

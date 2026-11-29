@@ -155,6 +155,7 @@ public sealed class ComboBoxCases
             host.Window.Styles.Insert(0, new FluentTheme());
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
+            if (config.Action == "baseline-menu") MaterialComboBox.SetMenuVariant(Box, ComboBoxMenuVariant.Baseline);
             if (config.Action is "menu-cut" or "menu-tonal")
             {
                 MaterialComboBox.SetMenuShape(Box, MaterialShapeCases.CreateShape(config.Action == "menu-cut" ? "asymmetric" : "rounded"));
@@ -263,7 +264,7 @@ public sealed class ComboBoxCases
                 var value = MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "combo-box.label-minimized-progress")]));
             }
-            if (config.Action is "menu-cut" or "menu-tonal")
+            if (config.Action is "menu-cut" or "menu-tonal" or "baseline-menu")
             {
                 var popup = Box.GetVisualDescendants().OfType<Popup>().Single();
                 var surface = popup.Child!.GetVisualDescendants().OfType<MaterialSurface>().First();
@@ -287,6 +288,21 @@ public sealed class ComboBoxCases
 
     sealed record Row(int Index);
 
+}
+
+[ParitySuite("combo-box-baseline-menu")]
+public sealed class ComboBoxBaselineMenuCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var rtl in new[] { false, true })
+        foreach (var (name, width, itemWidth, match) in new[] { ("compact", 96, 48, true), ("intrinsic", 180, 400, false), ("wide", 360, 72, true) })
+            yield return new($"{name}.{(rtl ? "rtl" : "ltr")}", "Baseline popup bounds and item content under width constraints",
+                new(Outlined: rtl, Items: 3, Height: 96, Width: width, ItemWidth: itemWidth, Action: "baseline-menu", MatchAnchorWidth: match, Dark: rtl, Rtl: rtl));
+    }
+
+    [ParityScenario("static", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
 }
 
 [ParitySuite("combo-box-menu-surface")]

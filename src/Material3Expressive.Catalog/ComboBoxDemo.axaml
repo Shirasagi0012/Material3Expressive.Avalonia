@@ -30,7 +30,7 @@
           <ComboBoxItem>Hangzhou</ComboBoxItem>
           <ComboBoxItem>Nanjing</ComboBoxItem>
         </ComboBox>
-        <ComboBox Grid.Row="2" IsEditable="True" m3:MaterialComboBox.ShowDropDownArrow="False" m3:MaterialTextField.Prefix="Find" m3:MaterialComboBox.Label="Filter" PlaceholderText="Type or choose"
+        <ComboBox Grid.Row="2" IsEditable="True" m3:MaterialComboBox.MenuVariant="Baseline" m3:MaterialComboBox.ShowDropDownArrow="False" m3:MaterialTextField.Prefix="Find" m3:MaterialComboBox.Label="Filter" PlaceholderText="Type or choose"
                   m3:MaterialComboBox.ExpandedLabelAlignment="Center" m3:MaterialComboBox.MinimizedLabelAlignment="End"
                   m3:MaterialComboBox.LeadingIcon="{m3:Symbol Search}">
           <m3:MaterialComboBox.LabelTemplate>

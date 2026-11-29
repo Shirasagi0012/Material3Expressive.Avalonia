@@ -40,6 +40,12 @@
 | Filled | `MaterialFilledComboBoxTheme` | `Inside`，容器内 |
 | Outlined | `MaterialOutlinedComboBoxTheme` | `Cutout`，描边缺口 |
 
+两种字段都可以使用基础菜单。默认 `MenuVariant="Expressive"` 显示分组轮廓和动画选中勾；`Baseline` 显示普通文本选项，使用基础菜单容器色、圆角及 48 DIP 首选行高。选中值和键盘操作仍由原生 ComboBox 管理。例如 Catalog 的可编辑筛选字段使用：
+
+```xml
+<ComboBox IsEditable="True" m3:MaterialComboBox.MenuVariant="Baseline" ItemsSource="{Binding Cities}" />
+```
+
 应用需要先加载基础主题（Catalog 使用 Fluent），再加载 `MaterialTheme`，这样隐式 `ComboBox` 主题才会替换基础主题。
 
 ## 字段轮廓

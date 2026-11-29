@@ -155,16 +155,18 @@ class ComboBoxCases {
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
                                     matchAnchorWidth = config.matchAnchorWidth, modifier = when (config.action) {
-                                        "width", "open-close", "reopen", "interrupt", "menu-cut", "menu-tonal" -> menuProbe.modifier()
+                                        "width", "open-close", "reopen", "interrupt", "menu-cut", "menu-tonal", "baseline-menu" -> menuProbe.modifier()
                                         "height" -> menuProbe.modifier().then(config.menuMaxHeight?.let { Modifier.heightIn(max = it.toFloat().dp) } ?: Modifier)
                                         else -> Modifier
                                     },
                                     containerColor = when (config.action) {
+                                        "baseline-menu" -> MenuDefaults.containerColor
                                         "menu-cut" -> Color(0xff66bbaa)
                                         "menu-tonal" -> MaterialTheme.colorScheme.surface
                                         else -> MenuDefaults.groupStandardContainerColor
                                     },
                                     shape = when (config.action) {
+                                        "baseline-menu" -> MenuDefaults.shape
                                         "menu-cut" -> carouselTestShape("asymmetric")
                                         "menu-tonal" -> carouselTestShape("rounded")
                                         else -> MenuDefaults.standaloneGroupShape
@@ -177,7 +179,10 @@ class ComboBoxCases {
                                         else -> MenuDefaults.ShadowElevation
                                     }) {
                                     repeat(config.items) { index ->
-                                        SelectableDropdownMenuItem(selected = index == config.selected, onClick = {},
+                                        if (config.action == "baseline-menu") DropdownMenuItem(
+                                            text = { Box(itemProbes[index].modifier().size(config.itemWidth.toFloat().dp, 16.dp).background(LocalContentColor.current)) },
+                                            onClick = {}, contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
+                                        else SelectableDropdownMenuItem(selected = index == config.selected, onClick = {},
                                             shapes = MenuDefaults.itemShape(index, config.items),
                                             text = { Box(itemProbes[index].modifier().size(config.itemWidth.toFloat().dp, 16.dp).background(LocalContentColor.current)) },
                                             selectedLeadingIcon = { Icon(Icons.Filled.Check, null, Modifier.size(MenuDefaults.LeadingIconSize)) },
@@ -205,7 +210,7 @@ class ComboBoxCases {
             probes.forEach { (name, probe) -> result.add(ProbePoint(name, name, "field", probe.geometry().filter { it.name == "box" || it.name == "size" })) }
             if (config.label) result.add(ProbePoint("motion", "motion", "field", listOf(
                 number("labelProgress", progress.toDouble(), "ratio", category = "motion", definition = "combo-box.label-minimized-progress"))))
-            if (config.action in setOf("menu-cut", "menu-tonal"))
+            if (config.action in setOf("menu-cut", "menu-tonal", "baseline-menu"))
                 result.add(ProbePoint("menu", "menu", null, menuProbe.geometry().filter { it.name == "box" || it.name == "size" }))
             if(config.action == "width") result += ProbePoint("menu","menu",null,listOf(
                 number("width",checkNotNull(menuProbe.coordinates).size.width / ComposeHost.RenderScale.toDouble(),"dip")))
@@ -215,6 +220,11 @@ class ComboBoxCases {
             return result
         }
     }
+}
+
+@ParitySuite("combo-box-baseline-menu")
+class ComboBoxBaselineMenuCases {
+    @ParityScenario("static") suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
 }
 
 @ParitySuite("combo-box-menu-surface")

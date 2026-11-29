@@ -8,6 +8,8 @@ using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
+public enum ComboBoxMenuVariant { Expressive, Baseline }
+
 /// <summary>Material decoration for a native ComboBox. Selection, text matching and keys stay native.</summary>
 public static class MaterialComboBox
 {
@@ -16,6 +18,11 @@ public static class MaterialComboBox
         AvaloniaProperty.RegisterAttached<ComboBox, MaterialShape?>("Shape", typeof(MaterialComboBox));
     public static MaterialShape? GetShape(ComboBox owner) => owner.GetValue(ShapeProperty);
     public static void SetShape(ComboBox owner, MaterialShape? value) => owner.SetValue(ShapeProperty, value);
+
+    public static readonly AttachedProperty<ComboBoxMenuVariant> MenuVariantProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, ComboBoxMenuVariant>("MenuVariant", typeof(MaterialComboBox), ComboBoxMenuVariant.Expressive);
+    public static ComboBoxMenuVariant GetMenuVariant(ComboBox owner) => owner.GetValue(MenuVariantProperty);
+    public static void SetMenuVariant(ComboBox owner, ComboBoxMenuVariant value) => owner.SetValue(MenuVariantProperty, value);
 
     public static readonly AttachedProperty<MaterialShape?> MenuShapeProperty =
         AvaloniaProperty.RegisterAttached<ComboBox, MaterialShape?>("MenuShape", typeof(MaterialComboBox));
@@ -142,6 +149,11 @@ public static class MaterialComboBox
 
 internal static class ComboBoxThemeDefaults
 {
+    public static readonly AttachedProperty<CornerRadius> MenuCornerRadiusProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, CornerRadius>("MenuCornerRadius", typeof(ComboBoxThemeDefaults));
+    public static CornerRadius GetMenuCornerRadius(ComboBox owner) => owner.GetValue(MenuCornerRadiusProperty);
+    public static void SetMenuCornerRadius(ComboBox owner, CornerRadius value) => owner.SetValue(MenuCornerRadiusProperty, value);
+
     public static readonly AttachedProperty<IBrush?> ForegroundProperty =
         AvaloniaProperty.RegisterAttached<ComboBox, IBrush?>("Foreground", typeof(ComboBoxThemeDefaults));
     public static IBrush? GetForeground(ComboBox owner) => owner.GetValue(ForegroundProperty);

@@ -26,8 +26,38 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="MaterialBaselineComboBoxItemTheme" TargetType="ComboBoxItem">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.Text}}" />
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ComboBox.ItemPadding}}" />
+      <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
+      <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:MenuItemChrome MinimumContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinItemWidth}}"
+                             MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineItemHeight}}">
+            <m3:MaterialSurface Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}"
+                                StateLayerBrush="{TemplateBinding Foreground}" ShadowElevation="0" TonalElevation="0">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="Center" />
+            </m3:MaterialSurface>
+          </m3:MenuItemChrome>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^[(m3|MaterialComboBox.MatchAnchorWidth)=False] /template/ m3|MenuItemChrome">
+        <Setter Property="MaximumIntrinsicWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MaxItemWidth}}" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.DisabledText}}" />
+      </Style>
+    </ControlTheme>
     <ControlTheme x:Key="MaterialComboBoxBaseTheme" TargetType="ComboBox">
       <Setter Property="m3:MaterialComboBox.MenuBackground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}" />
+      <Setter Property="m3:ComboBoxThemeDefaults.MenuCornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}" />
       <Setter Property="m3:MaterialComboBox.MenuShadowElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShadowElevation}}" />
       <Setter Property="MaxDropDownHeight" Value="Infinity" />
       <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -127,7 +157,7 @@
                   <m3:MaterialSurface Name="PART_MenuSurface" Background="{TemplateBinding m3:MaterialComboBox.MenuBackground}"
                       Shape="{TemplateBinding m3:MaterialComboBox.MenuShape}"
                       BorderBrush="{TemplateBinding m3:MaterialComboBox.MenuBorderBrush}" BorderThickness="{TemplateBinding m3:MaterialComboBox.MenuBorderThickness}"
-                      CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}"
+                      CornerRadius="{TemplateBinding m3:ComboBoxThemeDefaults.MenuCornerRadius}"
                       Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselinePadding}}"
                       ShadowElevation="{TemplateBinding m3:MaterialComboBox.MenuShadowElevation}"
                       TonalElevation="{TemplateBinding m3:MaterialComboBox.MenuTonalElevation}" ClipToBounds="False">
@@ -141,6 +171,10 @@
           </DataValidationErrors>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^[(m3|MaterialComboBox.MenuVariant)=Baseline]">
+        <Setter Property="m3:MaterialComboBox.MenuBackground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContainer}}" />
+        <Setter Property="m3:ComboBoxThemeDefaults.MenuCornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineShape}}" />
+      </Style>
       <Style Selector="^[(m3|MaterialComboBox.MatchAnchorWidth)=True] /template/ Popup#PART_Popup">
         <Setter Property="Width" Value="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" />
       </Style>
@@ -341,4 +375,7 @@
       </Style>
     </ControlTheme>
   </Styles.Resources>
+  <Style Selector="ComboBox[(m3|MaterialComboBox.MenuVariant)=Baseline] > ComboBoxItem">
+    <Setter Property="Theme" Value="{StaticResource MaterialBaselineComboBoxItemTheme}" />
+  </Style>
 </Styles>
