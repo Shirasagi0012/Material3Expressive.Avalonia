@@ -10,7 +10,7 @@
 
 ## 3. 已确认决定与已知差异
 
-依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。当前窗格为普通内容槽，显隐动作不会覆盖调用方的 IsVisible。AnimatedPane 进出场、保存导航历史及平台 Insets ruler 接口仍待移植。
+依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。当前窗格为普通内容槽，显隐动作不会覆盖调用方的 IsVisible。AnimatedPane 进出场、平台 Insets ruler 接口仍待移植。
 
 ## 4. 验证入口
 
@@ -29,3 +29,11 @@
 桌面 Core 的 `Scrollable.desktop.kt` 使用 `rememberSplineBasedDecay`，摩擦系数为 0.015。松手后先衰减，逐帧把实际消费量与请求量相减，绝对误差超过 0.5 px 时终止；按剩余速度（阈值 ±200 px/s）和当前物理位置选择锚点，再交给相同的弹簧。静止时在实际间距中心测量手柄，拖动或吸附中使用原始拖动位置；边缘扩大命中区域。默认语义动作仅供辅助技术调用，普通点击保持位置。默认名称、当前状态及动作提示按固定 Core 的 81 个区域映射取值。桌面没有 Android 系统手势避让区域；随 Scaffold 过渡的手柄淡入淡出仍依赖窗格运动实现。
 
 `pane-expansion-gesture` 使用真实桌面鼠标输入，8 个场景共 96 次采样，88 次全等。自由拖动、消费一半位移和边缘命中区在两个方向逐帧全等。带锚点的释放在 8 个衰减/弹簧中间采样存在位移或目标切换时序差异（LTR 96 ms 时相差 1 个物理像素，随后进入弹簧的帧也不同）；两端最终位置一致。触摸与笔的实际设备输入未经双端验证。
+
+### 导航器与预测返回
+
+`ThreePaneScaffoldNavigator.kt` 将每次向前导航都追加到历史；反向搜索比较历史前缀对应的 ScaffoldValue、窗格角色或内容键。`MutableThreePaneScaffoldState` 使用 ComposeAnimation 的 SeekableTransitionState，分数、目标和当前值独立。普通内容按目标值布局，预测返回的缩放以完整布局中心为原点，采用 `PredictiveBackScaleState.kt` 的有理函数，松开后用 Animatable 默认弹簧回到 1。未挂载时没有窗口时钟，导航动画请求直接保存目标位置，以便重新挂载。
+
+AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到新计算值；固定 Core 的 remember 工厂缺少这段 LaunchedEffect。依据本轮授权选择 AndroidX 实现，桌面参考仍运行原 Core。两个源的四种回退搜索逻辑一致。状态保存保留重复目的地和泛型内容键；应用负责选择持久化媒介。
+
+`pane-navigator` 七个双端场景共 105 次采样，104 次全等。四种返回策略、重复键、预览和取消、双栏历史均匹配。唯一差异是 resize 的 frame-89，固定 Core 仍保持原目标，Avalonia 已按 AndroidX 同步到双栏；下一次导航后相等。

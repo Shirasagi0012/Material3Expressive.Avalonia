@@ -60,3 +60,18 @@ await expansion.AnimateToAsync(equal);
 `SetFirstPaneWidth` 接受物理像素，`SetFirstPaneProportion` 接受 0 到 1，分配给物理左侧的展开窗格。两个展开窗格时这些设置优先于铰链，端点让一侧占满。锚点按逻辑起点计算，支持比例及距首尾的 DIP 偏移，会随布局方向和大小变化。窗口初始化动画时钟后可调用 `AnimateToAsync`；首次测量前调用会选定初始锚点。`Clear()` 清除当前分隔宽度、比例及位置。Catalog 的 **Move divider** 在两个锚点间切换。
 
 `PaneExpansionDragHandle` 自带 Material 的竖向手柄，可用 `Child` 替换外观。鼠标、触摸或笔沿水平方向拖动，物理方向在 RTL 下保持一致。无锚点时保持手动位置；设置锚点后松手会衰减并吸附。辅助技术可通过 Invoke 切换到下一个锚点。边缘处仍保留 `MinTouchTargetSize` 指定的可命中宽度。需要预先消费位移时向状态构造函数传入 `consumeDragDelta`，返回交给窗格的剩余物理像素。
+
+## 目的地、返回与预览
+
+```csharp
+var navigator = ThreePaneScaffoldNavigator<string>.ListDetail(directive);
+Mail.Directive = directive;
+Mail.ScaffoldState = navigator.ScaffoldState;
+await navigator.NavigateToAsync(ThreePaneScaffoldRole.Primary, "message-42");
+if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
+    await navigator.NavigateBackAsync(BackNavigationBehavior.PopUntilContentChange);
+```
+
+列表－详情从列表开始，辅助窗格从主内容开始。默认返回上一种窗格布局，也支持逐条返回、按窗格角色返回或按内容键／布局返回。`CanNavigateBack` 和 `PeekPreviousScaffoldValue` 可在操作前查询。`NavigateBackAsync` 找不到匹配项时会清空历史并返回 false。默认使用全部目的地历史计算窗格；需要只看当前目的地时将 `IsDestinationHistoryAware` 设为 false。窗口变化时将新 directive 同时赋给布局和导航器。`ScaffoldState` 优先于 `Value`。
+
+返回手势可调用 `SeekBackAsync(fraction)` 预览；取消传 0，提交调用 `NavigateBackAsync`。预览保留真实历史。`Save()` 返回独立的角色及内容键数组，可传入导航器构造函数恢复。保存到磁盘时由应用序列化自己的内容键。Catalog 的 **Adaptive panes** 用内容键区分同一详情窗格中的两封邮件。

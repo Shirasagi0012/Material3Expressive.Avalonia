@@ -11,7 +11,7 @@
       <Button Content="32% split" Click="NarrowFirst" />
       <Button Content="Move divider" Click="MoveDivider" />
       <Button Content="Reset split" Click="ResetSize" />
-      <Button Content="Back" Click="Back" />
+      <Button x:Name="BackButton" Content="Back" Click="Back" />
     </WrapPanel>
     <m3:ListDetailPaneScaffold x:Name="Mail" Grid.Row="1">
       <m3:ListDetailPaneScaffold.PaneExpansionDragHandle>

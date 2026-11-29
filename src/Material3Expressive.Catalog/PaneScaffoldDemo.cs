@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ComposeAnimation;
@@ -9,8 +8,8 @@ namespace Material3Expressive.Catalog;
 
 public partial class PaneScaffoldDemo : Window
 {
-    private readonly List<Role> _mailHistory = [Role.Secondary];
-    private readonly List<Role> _tripHistory = [Role.Primary];
+    private readonly ThreePaneScaffoldNavigator<string> _mail = ThreePaneScaffoldNavigator<string>.ListDetail();
+    private readonly ThreePaneScaffoldNavigator<string> _trip = ThreePaneScaffoldNavigator<string>.Supporting();
 
     private readonly PaneExpansionAnchor _reading = PaneExpansionAnchor.FromStart(220);
     private readonly PaneExpansionAnchor _balanced = new PaneExpansionAnchor.Proportion(.5f);
@@ -19,6 +18,8 @@ public partial class PaneScaffoldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        Mail.ScaffoldState = _mail.ScaffoldState;
+        Trip.ScaffoldState = _trip.ScaffoldState;
         Mail.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);
         Trip.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);
         Opened += (_, _) => UpdatePanes();
@@ -28,15 +29,15 @@ public partial class PaneScaffoldDemo : Window
         Dense.IsCheckedChanged += (_, _) => UpdatePanes();
     }
 
-    private void OpenDetail(object? sender, RoutedEventArgs e)
+    private async void OpenDetail(object? sender, RoutedEventArgs e)
     {
         Subject.Text = (sender as Button)?.Content?.ToString();
-        _mailHistory.Add(Role.Primary);
+        await _mail.NavigateToAsync(Role.Primary, Subject.Text);
         UpdatePanes();
     }
 
-    private void ShowExtra(object? sender, RoutedEventArgs e) { _mailHistory.Add(Role.Tertiary); UpdatePanes(); }
-    private void ShowSupporting(object? sender, RoutedEventArgs e) { _tripHistory.Add(Role.Secondary); UpdatePanes(); }
+    private async void ShowExtra(object? sender, RoutedEventArgs e) { await _mail.NavigateToAsync(Role.Tertiary, "Sender"); UpdatePanes(); }
+    private async void ShowSupporting(object? sender, RoutedEventArgs e) { await _trip.NavigateToAsync(Role.Secondary, "Connections"); UpdatePanes(); }
 
     private PaneExpansionState ActiveExpansion => (SupportingMode.IsChecked == true ? Trip.PaneExpansionState : Mail.PaneExpansionState)!;
     private async void MoveDivider(object? sender, RoutedEventArgs e)
@@ -47,10 +48,11 @@ public partial class PaneScaffoldDemo : Window
     private void NarrowFirst(object? sender, RoutedEventArgs e) => ActiveExpansion.SetFirstPaneProportion(.32f);
     private void ResetSize(object? sender, RoutedEventArgs e) => ActiveExpansion.Clear();
 
-    private void Back(object? sender, RoutedEventArgs e)
+    private async void Back(object? sender, RoutedEventArgs e)
     {
-        var history = SupportingMode.IsChecked == true ? _tripHistory : _mailHistory;
-        if (history.Count > 1) history.RemoveAt(history.Count - 1);
+        var navigator = SupportingMode.IsChecked == true ? _trip : _mail;
+        await navigator.NavigateBackAsync(BackNavigationBehavior.PopUntilContentChange);
+        if (_mail.CurrentDestination is { Pane: Role.Primary, ContentKey: { } subject }) Subject.Text = subject;
         UpdatePanes();
     }
 
@@ -59,8 +61,8 @@ public partial class PaneScaffoldDemo : Window
         var info = WindowAdaptiveInfo.Calculate(this, new WindowPosture(Tabletop.IsChecked == true));
         var directive = Dense.IsChecked == true ? PaneScaffoldDirective.CalculateWithTwoPanesOnMediumWidth(info) : PaneScaffoldDirective.Calculate(info);
         Mail.Directive = Trip.Directive = directive;
-        Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategies.ListDetail, _mailHistory);
-        Trip.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategies.Supporting, _tripHistory);
+        _mail.ScaffoldDirective = _trip.ScaffoldDirective = directive;
+        BackButton.IsEnabled = (SupportingMode.IsChecked == true ? _trip : _mail).CanNavigateBack(BackNavigationBehavior.PopUntilContentChange);
         Trip.IsVisible = SupportingMode.IsChecked == true;
         Mail.IsVisible = !Trip.IsVisible;
     }

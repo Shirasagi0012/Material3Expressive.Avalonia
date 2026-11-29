@@ -64,13 +64,20 @@ public abstract partial class ThreePaneScaffold : Control
     internal PaneExpansionState Expansion => PaneExpansionState ?? _defaultExpansion;
     private double _windowLeft;
 
+    private readonly PaneLayer _layer = new();
+    // The scaffold measures the individual slots. A common graphics layer scales the complete
+    // group around its center without taking ownership of the caller's RenderTransform.
+    private sealed class PaneLayer : Panel
+    {
+        protected override Size MeasureOverride(Size availableSize) => availableSize;
+        protected override Size ArrangeOverride(Size finalSize) => finalSize;
+    }
+
     protected ThreePaneScaffold()
     {
-        foreach (var slot in _panes.Append(_handle).Append(_scrim))
-        {
-            LogicalChildren.Add(slot);
-            VisualChildren.Add(slot);
-        }
+        LogicalChildren.Add(_layer);
+        VisualChildren.Add(_layer);
+        foreach (var slot in _panes.Append(_handle).Append(_scrim)) _layer.Children.Add(slot);
         LayoutUpdated += (_, _) =>
         {
             if (Directive.ExcludedBounds.Count != 0 && WindowLeft() != _windowLeft) InvalidateArrange();
@@ -79,7 +86,7 @@ public abstract partial class ThreePaneScaffold : Control
 
     protected abstract IReadOnlyList<Role> PaneOrder { get; }
     protected abstract ThreePaneAdaptStrategies DefaultStrategies { get; }
-    internal ThreePaneScaffoldValue LayoutValue => Value ?? ThreePaneScaffoldValue.Calculate(Directive, DefaultStrategies);
+    internal ThreePaneScaffoldValue LayoutValue => ScaffoldState?.TargetState ?? Value ?? ThreePaneScaffoldValue.Calculate(Directive, DefaultStrategies);
 
     protected void SetPane(Role role, Control? pane)
     {
@@ -100,6 +107,11 @@ public abstract partial class ThreePaneScaffold : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ScaffoldStateProperty)
+        {
+            if (this.IsAttachedToVisualTree()) ConnectScaffoldState(ScaffoldState);
+            InvalidateArrange();
+        }
         if (change.Property == PaneExpansionStateProperty)
         {
             (PaneExpansionDragHandle as PaneExpansionDragHandle)?.CancelPointer();
@@ -120,6 +132,7 @@ public abstract partial class ThreePaneScaffold : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        ConnectScaffoldState(null);
         Expansion.Detach(this);
         base.OnDetachedFromVisualTree(e);
     }
@@ -128,6 +141,7 @@ public abstract partial class ThreePaneScaffold : Control
     {
         if (!double.IsFinite(availableSize.Width) || !double.IsFinite(availableSize.Height))
             throw new InvalidOperationException("A pane scaffold requires a finite available width and height.");
+        _layer.Measure(availableSize);
         return availableSize;
     }
 
@@ -141,6 +155,7 @@ public abstract partial class ThreePaneScaffold : Control
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        _layer.Arrange(new Rect(finalSize));
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         int Px(double value) => MathUtils.DipToPx((float)value, scale);
         var width = Px(finalSize.Width);
