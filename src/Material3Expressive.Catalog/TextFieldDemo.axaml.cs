@@ -35,6 +35,16 @@ public partial class TextFieldDemo : Window
         _fieldInteractions.Interaction += interaction => InteractionStatus.Text = interaction.GetType().Name;
     }
 
+    private TextFieldStateSnapshot? _savedDraft;
+    private void SaveDraft(object? sender, RoutedEventArgs e)
+    {
+        _savedDraft = StateEditor.EditingState.Save();
+        RestoreDraftButton.IsEnabled = true;
+    }
+    private void RestoreDraft(object? sender, RoutedEventArgs e)
+    {
+        if (_savedDraft is { } saved) StatePreview.EditingState = StateEditor.EditingState = TextFieldState.Restore(saved);
+    }
     private void UndoDraft(object? sender, RoutedEventArgs e) => StateEditor.Undo();
     private void RedoDraft(object? sender, RoutedEventArgs e) => StateEditor.Redo();
     private void ReplaceDraft(object? sender, RoutedEventArgs e) => StateEditor.EditingState.SetTextAndSelectAll("Updated itinerary");

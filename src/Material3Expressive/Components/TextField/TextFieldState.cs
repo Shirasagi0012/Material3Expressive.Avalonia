@@ -1,9 +1,14 @@
 // TextFieldState.kt and TextFieldBuffer.kt at the fixed Foundation baseline. Apache-2.0.
 using System.ComponentModel;
+using System.Collections.Immutable;
 using System.Text;
 using Avalonia.Input.TextInput;
 
 namespace Material3Expressive.Components;
+
+/// <summary>Persisted edit history in bottom-to-top order, with the pending merge stored separately.</summary>
+public sealed record TextFieldStateSnapshot(string Text, TextSelection Selection, TextFieldHistoryEntry? Staging,
+    ImmutableArray<TextFieldHistoryEntry> Undo, ImmutableArray<TextFieldHistoryEntry> Redo);
 
 /// <summary>Committed text and UTF-16 selection for a state-based Material text field.</summary>
 public sealed class TextFieldState : INotifyPropertyChanged
@@ -23,6 +28,16 @@ public sealed class TextFieldState : INotifyPropertyChanged
         Text = initialText;
         var range = initialSelection ?? new TextSelection(initialText.Length, initialText.Length);
         Selection = new(Math.Clamp(range.Start, 0, Text.Length), Math.Clamp(range.End, 0, Text.Length));
+    }
+
+    public TextFieldStateSnapshot Save() => UndoState.Save();
+
+    public static TextFieldState Restore(TextFieldStateSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var state = new TextFieldState(snapshot.Text, snapshot.Selection);
+        state.UndoState.Restore(snapshot);
+        return state;
     }
 
     /// <summary>Apply a synchronous UI-thread edit. Throwing from the callback discards its changes.</summary>

@@ -291,3 +291,15 @@ history.ClearHistory();
 ```
 
 连续输入和方向相同的连续删除可以合并。从一组首个操作起达到 5 秒、插入单独换行、剪切或粘贴会划分操作。程序化 `Edit` 的多处修改整体撤销。键盘的系统撤销与重做快捷键、具体 `StateTextField` 的 `Undo()/Redo()` 和 Catalog 的草稿按钮都使用该历史。通过静态类型为原生 `TextBox` 的引用直接调用它的非虚方法时会走 Avalonia 历史；应用共享状态时可直接调用 `EditingState.UndoState`。
+
+### 保存和重建草稿
+
+`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
+
+```csharp
+var json = JsonSerializer.Serialize(draft.Save());
+var saved = JsonSerializer.Deserialize<TextFieldStateSnapshot>(json)!;
+editor.EditingState = preview.EditingState = TextFieldState.Restore(saved);
+```
+
+Catalog 的 **Save draft** 和 **Restore saved draft** 支持在继续输入或撤销后恢复之前的编辑位置与历史。

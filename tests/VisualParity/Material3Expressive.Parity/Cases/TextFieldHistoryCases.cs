@@ -9,7 +9,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TextHistoryConfig(bool Outlined);
+public sealed record TextHistoryConfig(bool Outlined, bool Restore = false);
 
 [ParitySuite("text-field-history")]
 public sealed class TextFieldHistoryCases
@@ -17,6 +17,8 @@ public sealed class TextFieldHistoryCases
     public static IEnumerable<CaseData<TextHistoryConfig>> Configurations()
     {
         yield return new("filled", "Typing groups, compound edits, redo invalidation and shared selection", new(false));
+        yield return new("filled.restore", "Saved pending edit, redo stack and branched history", new(false, true));
+        yield return new("outlined.restore", "Saved pending edit, redo stack and branched history", new(true, true));
         yield return new("outlined", "Typing groups, compound edits, redo invalidation and shared selection", new(true));
     }
 
@@ -34,11 +36,30 @@ public sealed class TextFieldHistoryCases
             VerticalAlignment = VerticalAlignment.Center, Theme = (ControlTheme)host.Window.FindResource(
                 c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
         host.Mount(new Grid { Background = Brushes.White, Children = { field } });
+        void Recreate()
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(state.Save());
+            field.EditingState = state = TextFieldState.Restore(System.Text.Json.JsonSerializer.Deserialize<TextFieldStateSnapshot>(json)!);
+            history = state.UndoState;
+        }
         for (var frame = 0; frame <= 34; frame++)
         {
             var time = frame * 16000L;
             host.AdvanceTo(time);
-            switch (frame)
+            if (c.Restore)
+            {
+                switch (frame)
+                {
+                    case 2: field.Focus(); break;
+                    case 4: case 6: case 10: case 20: host.Window.KeyTextInput("a"); break;
+                    case 8: case 18: case 24: case 32: Recreate(); break;
+                    case 12: case 22: case 28: case 34: history.Undo(); break;
+                    case 14: case 26: history.Redo(); break;
+                    case 16: state.Edit(b => { b.Append("!"); b.PlaceCursorAtEnd(); }); break;
+                    case 30: state.SetTextAndSelectAll("branch"); break;
+                }
+            }
+            else switch (frame)
             {
                 case 2: field.Focus(); break;
                 case 4: host.Window.KeyTextInput("a"); break;

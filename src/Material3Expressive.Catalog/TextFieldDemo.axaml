@@ -42,6 +42,8 @@
                          m3:MaterialTextField.SupportingText="Up to six letters or digits" />
       <WrapPanel>
         <Button Content="Replace draft and select all" Click="ReplaceDraft" />
+        <Button Content="Save draft" Click="SaveDraft" />
+        <Button x:Name="RestoreDraftButton" Content="Restore saved draft" IsEnabled="False" Click="RestoreDraft" />
         <Button Content="Undo draft edit" Click="UndoDraft" IsEnabled="{Binding CanUndo, ElementName=StateEditor}" />
         <Button Content="Redo draft edit" Click="RedoDraft" IsEnabled="{Binding CanRedo, ElementName=StateEditor}" />
       </WrapPanel>

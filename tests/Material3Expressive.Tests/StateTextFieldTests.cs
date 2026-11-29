@@ -89,6 +89,32 @@ public class StateTextFieldTests
         Assert.Equal(("[5]", new TextSelection(0, 3)), (state.Text, state.Selection));
     }
 
+    [Fact]
+    public void SavedHistoryRestoresBothBranchesThroughJsonAndRejectsDamagedEdits()
+    {
+        var state = new TextFieldState("abc", new(3, 1));
+        state.SetTextAndPlaceCursorAtEnd("one");
+        state.SetTextAndSelectAll("two");
+        state.UndoState.Undo();
+        var snapshot = state.Save();
+        var json = System.Text.Json.JsonSerializer.Serialize(snapshot);
+        var restored = TextFieldState.Restore(System.Text.Json.JsonSerializer.Deserialize<TextFieldStateSnapshot>(json)!);
+        restored.UndoState.Redo();
+        Assert.Equal(("two", new TextSelection(0, 3)), (restored.Text, restored.Selection));
+        restored.UndoState.Undo();
+        restored.UndoState.Undo();
+        Assert.Equal(("abc", new TextSelection(3, 1)), (restored.Text, restored.Selection));
+        Assert.Equal("one", state.Text);
+        state.SetTextAndSelectAll("branch");
+        var branched = TextFieldState.Restore(state.Save());
+        Assert.False(branched.UndoState.CanRedo);
+        branched.UndoState.Undo();
+        Assert.Equal("one", branched.Text);
+        branched.UndoState.Redo();
+        Assert.Equal("branch", branched.Text);
+        Assert.Throws<ArgumentException>(() => TextFieldState.Restore(snapshot with { Text = "damaged" }));
+    }
+
     [AvaloniaFact]
     public void SharedHistoryGroupsByTimeAndDirectionAndRestoresTheSelectionInBothEditors()
     {

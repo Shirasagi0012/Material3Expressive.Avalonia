@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
@@ -14,15 +15,15 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class TextHistoryConfig(val outlined: Boolean)
+@Serializable data class TextHistoryConfig(val outlined: Boolean, val restore: Boolean = false)
 
 @ParitySuite("text-field-history")
 class TextFieldHistoryCases {
     @ParityScenario("history")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<TextHistoryConfig>()
-        val state = TextFieldState("P")
-        val history = state.undoState
+        var state by mutableStateOf(TextFieldState("P"))
+        var history = state.undoState
         val focus = FocusRequester()
         ComposeHost(writer, 360, 144).use { host ->
             host.mount {
@@ -39,10 +40,24 @@ class TextFieldHistoryCases {
                     1000 + host.timeUs / 1000, 0, java.awt.event.KeyEvent.VK_UNDEFINED, char)
                 host.scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = char.code, nativeEvent = key))
             }
+            val saverScope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+            fun recreate() {
+                val saved = with(TextFieldState.Saver) { checkNotNull(saverScope.save(state)) }
+                state = checkNotNull(TextFieldState.Saver.restore(saved))
+                history = state.undoState
+            }
             for (frame in 0..34) {
                 val time = frame * 16000L
                 host.advanceTo(time)
-                when (frame) {
+                if (c.restore) when (frame) {
+                    2 -> focus.requestFocus()
+                    4, 6, 10, 20 -> type('a')
+                    8, 18, 24, 32 -> recreate()
+                    12, 22, 28, 34 -> history.undo()
+                    14, 26 -> history.redo()
+                    16 -> state.edit { append("!"); placeCursorAtEnd() }
+                    30 -> state.setTextAndSelectAll("branch")
+                } else when (frame) {
                     2 -> focus.requestFocus()
                     4 -> type('a')
                     6 -> type('b')

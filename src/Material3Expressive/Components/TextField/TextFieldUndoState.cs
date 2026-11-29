@@ -1,16 +1,19 @@
-// TextUndoManager.kt, UndoState.kt and internal/undo/TextUndoOperation.kt. Apache-2.0.
+// TextUndoManager.kt, UndoState.kt and internal/undo/TextFieldHistoryEntry.kt. Apache-2.0.
 using System.ComponentModel;
+using System.Collections.Immutable;
 using Avalonia.Input.TextInput;
 
 namespace Material3Expressive.Components;
 
-internal sealed record TextUndoOperation(int Index, string Before, string After, TextSelection BeforeSelection,
-    TextSelection AfterSelection, long TimeMillis, bool CanMerge)
+public sealed record TextFieldHistoryEntry(int Index, string Before, string After, TextSelection BeforeSelection,
+    TextSelection AfterSelection, long TimeMillis)
 {
+    // The fixed Saver persists the timestamp but omits mergeability. A restored edit starts mergeable.
+    internal bool CanMerge { get; init; } = true;
     private int DeleteDirection => After.Length == 0 && AfterSelection.Start == AfterSelection.End && BeforeSelection.Start == BeforeSelection.End
         ? BeforeSelection.Start > AfterSelection.Start ? -1 : 1 : 0;
 
-    internal TextUndoOperation? Merge(TextUndoOperation next)
+    internal TextFieldHistoryEntry? Merge(TextFieldHistoryEntry next)
     {
         if (!CanMerge || !next.CanMerge || next.TimeMillis < TimeMillis || next.TimeMillis - TimeMillis >= 5000 ||
             After is "\n" or "\r\n" || next.After is "\n" or "\r\n") return null;
@@ -30,13 +33,50 @@ public sealed class TextFieldUndoState : INotifyPropertyChanged
 {
     private readonly TextFieldState _owner;
     private readonly TimeProvider _clock;
-    private TextUndoOperation? _staging;
-    private readonly List<TextUndoOperation> _undo = [];
-    private readonly Stack<TextUndoOperation> _redo = new();
+    private TextFieldHistoryEntry? _staging;
+    private readonly List<TextFieldHistoryEntry> _undo = [];
+    private readonly Stack<TextFieldHistoryEntry> _redo = new();
     internal TextFieldUndoState(TextFieldState owner, TimeProvider clock) => (_owner, _clock) = (owner, clock);
     public bool CanUndo => _staging is not null || _undo.Count != 0;
     public bool CanRedo => _staging is null && _redo.Count != 0;
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal TextFieldStateSnapshot Save()
+    {
+        static TextFieldHistoryEntry Saved(TextFieldHistoryEntry edit) => edit with { CanMerge = true };
+        return new(_owner.Text, _owner.Selection, _staging is null ? null : Saved(_staging),
+            _undo.Select(Saved).ToImmutableArray(), _redo.Reverse().Select(Saved).ToImmutableArray());
+    }
+
+    internal void Restore(TextFieldStateSnapshot snapshot)
+    {
+        if (snapshot.Undo.IsDefault || snapshot.Redo.IsDefault || (long)snapshot.Undo.Length + snapshot.Redo.Length > 100)
+            throw new ArgumentException("Invalid undo/redo stack size.", nameof(snapshot));
+
+        // Both stacks refer to the state before the staged edit. A staged branch can
+        // coexist with an older redo stack until the next flush discards that branch.
+        var baseText = snapshot.Staging is { } staging ? Replay(snapshot.Text, staging, true) : snapshot.Text;
+        var undoText = baseText;
+        foreach (var edit in snapshot.Undo.Reverse()) undoText = Replay(undoText, edit, true);
+        var redoText = baseText;
+        foreach (var edit in snapshot.Redo.Reverse()) redoText = Replay(redoText, edit, false);
+
+        _staging = snapshot.Staging;
+        _undo.AddRange(snapshot.Undo);
+        foreach (var edit in snapshot.Redo) _redo.Push(edit);
+
+        static string Replay(string text, TextFieldHistoryEntry? edit, bool backwards)
+        {
+            if (edit is null || edit.Before is null || edit.After is null || (edit.Before.Length == 0 && edit.After.Length == 0))
+                throw new ArgumentException("Invalid saved edit.", nameof(snapshot));
+            var removed = backwards ? edit.After : edit.Before;
+            var inserted = backwards ? edit.Before : edit.After;
+            if (edit.Index < 0 || edit.Index > text.Length - removed.Length ||
+                !text.AsSpan(edit.Index, removed.Length).SequenceEqual(removed))
+                throw new ArgumentException("Saved edits do not match the text.", nameof(snapshot));
+            return text.Remove(edit.Index, removed.Length).Insert(edit.Index, inserted);
+        }
+    }
 
     internal void Record(TextFieldBuffer buffer, string text, bool allowMerge)
     {
@@ -59,8 +99,8 @@ public sealed class TextFieldUndoState : INotifyPropertyChanged
             }
         }
         if (before.Length == 0 && after.Length == 0) return;
-        var operation = new TextUndoOperation(index, before, after, buffer.OriginalSelection, buffer.Selection,
-            _clock.GetUtcNow().ToUnixTimeMilliseconds(), single && allowMerge);
+        var operation = new TextFieldHistoryEntry(index, before, after, buffer.OriginalSelection, buffer.Selection,
+            _clock.GetUtcNow().ToUnixTimeMilliseconds()) { CanMerge = single && allowMerge };
         if (_staging?.Merge(operation) is { } merged) _staging = merged;
         else { Flush(); _staging = operation; }
     }
