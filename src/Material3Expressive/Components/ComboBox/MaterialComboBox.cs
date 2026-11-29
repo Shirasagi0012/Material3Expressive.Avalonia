@@ -17,6 +17,36 @@ public static class MaterialComboBox
     public static MaterialShape? GetShape(ComboBox owner) => owner.GetValue(ShapeProperty);
     public static void SetShape(ComboBox owner, MaterialShape? value) => owner.SetValue(ShapeProperty, value);
 
+    public static readonly AttachedProperty<MaterialShape?> MenuShapeProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, MaterialShape?>("MenuShape", typeof(MaterialComboBox));
+    public static MaterialShape? GetMenuShape(ComboBox owner) => owner.GetValue(MenuShapeProperty);
+    public static void SetMenuShape(ComboBox owner, MaterialShape? value) => owner.SetValue(MenuShapeProperty, value);
+
+    public static readonly AttachedProperty<IBrush?> MenuBackgroundProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, IBrush?>("MenuBackground", typeof(MaterialComboBox));
+    public static IBrush? GetMenuBackground(ComboBox owner) => owner.GetValue(MenuBackgroundProperty);
+    public static void SetMenuBackground(ComboBox owner, IBrush? value) => owner.SetValue(MenuBackgroundProperty, value);
+
+    public static readonly AttachedProperty<IBrush?> MenuBorderBrushProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, IBrush?>("MenuBorderBrush", typeof(MaterialComboBox));
+    public static IBrush? GetMenuBorderBrush(ComboBox owner) => owner.GetValue(MenuBorderBrushProperty);
+    public static void SetMenuBorderBrush(ComboBox owner, IBrush? value) => owner.SetValue(MenuBorderBrushProperty, value);
+
+    public static readonly AttachedProperty<Thickness> MenuBorderThicknessProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, Thickness>("MenuBorderThickness", typeof(MaterialComboBox));
+    public static Thickness GetMenuBorderThickness(ComboBox owner) => owner.GetValue(MenuBorderThicknessProperty);
+    public static void SetMenuBorderThickness(ComboBox owner, Thickness value) => owner.SetValue(MenuBorderThicknessProperty, value);
+
+    public static readonly AttachedProperty<double> MenuShadowElevationProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, double>("MenuShadowElevation", typeof(MaterialComboBox));
+    public static double GetMenuShadowElevation(ComboBox owner) => owner.GetValue(MenuShadowElevationProperty);
+    public static void SetMenuShadowElevation(ComboBox owner, double value) => owner.SetValue(MenuShadowElevationProperty, value);
+
+    public static readonly AttachedProperty<double> MenuTonalElevationProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, double>("MenuTonalElevation", typeof(MaterialComboBox));
+    public static double GetMenuTonalElevation(ComboBox owner) => owner.GetValue(MenuTonalElevationProperty);
+    public static void SetMenuTonalElevation(ComboBox owner, double value) => owner.SetValue(MenuTonalElevationProperty, value);
+
     /// <summary>Constrain the menu to the field width. Set false on the ComboBox for intrinsic item sizing.</summary>
     public static readonly AttachedProperty<bool> MatchAnchorWidthProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("MatchAnchorWidth", typeof(MaterialComboBox), true, inherits: true);

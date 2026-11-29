@@ -27,6 +27,8 @@
       </Setter>
     </ControlTheme>
     <ControlTheme x:Key="MaterialComboBoxBaseTheme" TargetType="ComboBox">
+      <Setter Property="m3:MaterialComboBox.MenuBackground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}" />
+      <Setter Property="m3:MaterialComboBox.MenuShadowElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShadowElevation}}" />
       <Setter Property="MaxDropDownHeight" Value="Infinity" />
       <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="ClipToBounds" Value="False" />
@@ -122,11 +124,13 @@
                 <m3:ComboBoxPopupChrome Opacity="0" RenderOptions.RequiresFullOpacityHandling="True"
                     m3:NativeMenuMotion.ScaleAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
                     m3:NativeMenuMotion.AlphaAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
-                  <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}"
+                  <m3:MaterialSurface Name="PART_MenuSurface" Background="{TemplateBinding m3:MaterialComboBox.MenuBackground}"
+                      Shape="{TemplateBinding m3:MaterialComboBox.MenuShape}"
+                      BorderBrush="{TemplateBinding m3:MaterialComboBox.MenuBorderBrush}" BorderThickness="{TemplateBinding m3:MaterialComboBox.MenuBorderThickness}"
                       CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}"
                       Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselinePadding}}"
-                      ShadowElevation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShadowElevation}}"
-                      TonalElevation="0" ClipToBounds="False">
+                      ShadowElevation="{TemplateBinding m3:MaterialComboBox.MenuShadowElevation}"
+                      TonalElevation="{TemplateBinding m3:MaterialComboBox.MenuTonalElevation}" ClipToBounds="False">
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                       <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                     </ScrollViewer>

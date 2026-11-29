@@ -155,6 +155,21 @@ public sealed class ComboBoxCases
             host.Window.Styles.Insert(0, new FluentTheme());
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
+            if (config.Action is "menu-cut" or "menu-tonal")
+            {
+                MaterialComboBox.SetMenuShape(Box, MaterialShapeCases.CreateShape(config.Action == "menu-cut" ? "asymmetric" : "rounded"));
+                var background = config.Action == "menu-cut" ? Color.Parse("#66BBAA") : Color.Parse(config.Dark ? "#141218" : "#FEF7FF");
+                if (config.Action == "menu-tonal")
+                {
+                    host.Window.Resources[Sys.Color.Surface] = background;
+                    host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(config.Dark ? "#D0BCFF" : "#6750A4");
+                }
+                MaterialComboBox.SetMenuBackground(Box, new SolidColorBrush(background));
+                MaterialComboBox.SetMenuBorderBrush(Box, Brushes.Blue);
+                MaterialComboBox.SetMenuBorderThickness(Box, new Thickness(2));
+                MaterialComboBox.SetMenuTonalElevation(Box, 6);
+                MaterialComboBox.SetMenuShadowElevation(Box, config.Action == "menu-cut" ? 0 : 8);
+            }
             Box.IsEnabled = config.Enabled;
             if (config.MenuMaxHeight is { } limit) Box.MaxDropDownHeight = limit;
             if (config.Width is { } width) Box.Width = width;
@@ -248,6 +263,13 @@ public sealed class ComboBoxCases
                 var value = MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "combo-box.label-minimized-progress")]));
             }
+            if (config.Action is "menu-cut" or "menu-tonal")
+            {
+                var popup = Box.GetVisualDescendants().OfType<Popup>().Single();
+                var surface = popup.Child!.GetVisualDescendants().OfType<MaterialSurface>().First();
+                result.Add(new("menu", "menu", null, AvaloniaMeasurements.Geometry(surface, host.Window)
+                    .Where(m => m.Name is "box" or "size").ToArray()));
+            }
             if (config.Action == "width")
             {
                 var surface = Box.GetVisualDescendants().OfType<Popup>().Single().Child!;
@@ -265,6 +287,22 @@ public sealed class ComboBoxCases
 
     sealed record Row(int Index);
 
+}
+
+[ParitySuite("combo-box-menu-surface")]
+public sealed class ComboBoxMenuSurfaceCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var action in new[] { "menu-cut", "menu-tonal" })
+        foreach (var rtl in new[] { false, true })
+        foreach (var dark in new[] { false, true })
+            yield return new($"{action}.{(rtl ? "rtl" : "ltr")}.{(dark ? "dark" : "light")}", "Open menu with independent shape, fill, border and elevations",
+                new(Items: 2, Height: 96, Width: 216, Action: action, Dark: dark, Rtl: rtl));
+    }
+
+    [ParityScenario("static", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
 }
 
 [ParitySuite("combo-box-menu-width")]

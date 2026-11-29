@@ -155,11 +155,27 @@ class ComboBoxCases {
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
                                     matchAnchorWidth = config.matchAnchorWidth, modifier = when (config.action) {
-                                        "width", "open-close", "reopen", "interrupt" -> menuProbe.modifier()
+                                        "width", "open-close", "reopen", "interrupt", "menu-cut", "menu-tonal" -> menuProbe.modifier()
                                         "height" -> menuProbe.modifier().then(config.menuMaxHeight?.let { Modifier.heightIn(max = it.toFloat().dp) } ?: Modifier)
                                         else -> Modifier
                                     },
-                                    containerColor = MenuDefaults.groupStandardContainerColor, shape = MenuDefaults.standaloneGroupShape) {
+                                    containerColor = when (config.action) {
+                                        "menu-cut" -> Color(0xff66bbaa)
+                                        "menu-tonal" -> MaterialTheme.colorScheme.surface
+                                        else -> MenuDefaults.groupStandardContainerColor
+                                    },
+                                    shape = when (config.action) {
+                                        "menu-cut" -> carouselTestShape("asymmetric")
+                                        "menu-tonal" -> carouselTestShape("rounded")
+                                        else -> MenuDefaults.standaloneGroupShape
+                                    },
+                                    border = if (config.action in setOf("menu-cut", "menu-tonal")) androidx.compose.foundation.BorderStroke(2.dp, Color.Blue) else null,
+                                    tonalElevation = if (config.action in setOf("menu-cut", "menu-tonal")) 6.dp else MenuDefaults.TonalElevation,
+                                    shadowElevation = when (config.action) {
+                                        "menu-cut" -> 0.dp
+                                        "menu-tonal" -> 8.dp
+                                        else -> MenuDefaults.ShadowElevation
+                                    }) {
                                     repeat(config.items) { index ->
                                         SelectableDropdownMenuItem(selected = index == config.selected, onClick = {},
                                             shapes = MenuDefaults.itemShape(index, config.items),
@@ -189,6 +205,8 @@ class ComboBoxCases {
             probes.forEach { (name, probe) -> result.add(ProbePoint(name, name, "field", probe.geometry().filter { it.name == "box" || it.name == "size" })) }
             if (config.label) result.add(ProbePoint("motion", "motion", "field", listOf(
                 number("labelProgress", progress.toDouble(), "ratio", category = "motion", definition = "combo-box.label-minimized-progress"))))
+            if (config.action in setOf("menu-cut", "menu-tonal"))
+                result.add(ProbePoint("menu", "menu", null, menuProbe.geometry().filter { it.name == "box" || it.name == "size" }))
             if(config.action == "width") result += ProbePoint("menu","menu",null,listOf(
                 number("width",checkNotNull(menuProbe.coordinates).size.width / ComposeHost.RenderScale.toDouble(),"dip")))
             itemProbes.forEachIndexed { index, probe ->
@@ -197,6 +215,11 @@ class ComboBoxCases {
             return result
         }
     }
+}
+
+@ParitySuite("combo-box-menu-surface")
+class ComboBoxMenuSurfaceCases {
+    @ParityScenario("static") suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
 }
 
 @ParitySuite("combo-box-menu-width")

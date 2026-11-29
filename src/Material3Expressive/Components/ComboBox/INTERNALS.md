@@ -131,6 +131,10 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 `combo-box-field-shape` 的 24 例全部重复稳定、执行错误 0。22 例在原门禁内；Filled 焦点反向在四个中间帧仍有栅格差异。Outlined 带孔路径的 RTL 例中几何读数一致，内侧竖线的抗锯齿不同（1× 最大通道差 46，阈值 20）。4 项新增行为测试覆盖双向形状、尺寸和属性原地变化、恢复默认、编辑值及弹层。
 
+固定两端 ExposedDropdownMenu.kt 的 shape、containerColor、border、tonalElevation 和 shadowElevation 均用于弹层 Surface。本轮授权将这些参数从原生 ComboBox 模板的固定值开放为 Menu 前缀附加属性。主题仍按只读示例提供组容器颜色和默认阴影，MenuShape 为空时沿用 VerticalShape。实际背景、路径、裁剪、内部描边及高度均由原有 MaterialSurface 处理，更新这些值保留当前项和开闭过渡。
+
+`combo-box-menu-surface` 中切角、自定义颜色及带 tonal/shadow elevation 的非对称圆角在明暗和 LTR/RTL 共 8 例。所有结构读数精确相等，8 张图像均在原容差内，重复捕获稳定。两项行为测试验证已打开菜单上的属性更新、尺寸以及重开时恢复主题值。
+
 ## 可替换的尾部图标
 
 原模板固定尾部箭头，以匹配只读 ExposedDropdownMenuSample。固定两仓 ExposedDropdownMenuDefaults.TrailingIcon 只对其内置向量使用 rotate，TextField 的 trailingIcon 插槽也允许传入任意内容或 null。依据本轮授权，新增 MaterialComboBox.TrailingIcon、TrailingIconTemplate 和 ShowDropDownArrow。两种字段主题复用 TextFieldIconPresenter、原有四状态颜色和图标尺寸 Token。48 DIP 是图标槽首选的最小尺寸；宽内容按剩余空间测量。关闭默认箭头且无自定义内容时释放槽及图标相邻的内边距减量。原生弹层的所有者仍是 ComboBox。

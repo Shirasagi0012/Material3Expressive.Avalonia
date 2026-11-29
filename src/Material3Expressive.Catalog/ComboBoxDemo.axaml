@@ -15,8 +15,14 @@
           <ComboBoxItem>Nanjing</ComboBoxItem>
         </ComboBox>
         <ComboBox Grid.Row="1" Grid.Column="1" Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
+                  m3:MaterialComboBox.MenuBackground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
+                  m3:MaterialComboBox.MenuShadowElevation="6" m3:MaterialComboBox.MenuTonalElevation="3"
+                  m3:MaterialComboBox.MenuBorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Outline}}" m3:MaterialComboBox.MenuBorderThickness="1"
                   m3:MaterialComboBox.MatchAnchorWidth="False" m3:MaterialComboBox.SupportingText="Menu width follows its items"
                   m3:MaterialComboBox.Label="City" PlaceholderText="Choose a city" SelectedIndex="1">
+          <m3:MaterialComboBox.MenuShape>
+            <m3:CutCornerShape TopEnd="20" BottomStart="20" />
+          </m3:MaterialComboBox.MenuShape>
           <m3:MaterialComboBox.Shape>
             <m3:CutCornerShape TopStart="20%" BottomEnd="12" />
           </m3:MaterialComboBox.Shape>

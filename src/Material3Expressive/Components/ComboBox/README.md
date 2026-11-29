@@ -55,7 +55,15 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 </ComboBox>
 ```
 
-形状控制字段背景、底线或描边，标签缺口仍跟随动画。菜单弹层有独立的形状。Catalog 的 Outlined 城市字段可以切换 RTL 观察。
+形状控制字段背景、底线或描边，标签缺口仍跟随动画。弹层可单独使用 MenuShape、MenuBackground、MenuBorderBrush、MenuBorderThickness、MenuTonalElevation 和 MenuShadowElevation。描边在菜单内绘制，显式路径使用均匀线宽。MenuTonalElevation 仅在使用主题 Surface 色时参与着色。Catalog 的 Outlined 城市字段同时展示字段和菜单的不同形状。
+
+```xml
+<ComboBox m3:MaterialComboBox.MenuBorderBrush="SteelBlue" m3:MaterialComboBox.MenuBorderThickness="2"
+          m3:MaterialComboBox.MenuShadowElevation="6">
+    <m3:MaterialComboBox.MenuShape><m3:CutCornerShape TopEnd="24" BottomStart="16" /></m3:MaterialComboBox.MenuShape>
+    <ComboBoxItem>上海</ComboBoxItem>
+</ComboBox>
+```
 
 ## 文本、状态与事件
 

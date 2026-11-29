@@ -590,6 +590,57 @@ public class ComboBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenMenuTracksItsOwnSurfaceAndRestoresThemeDefaults(bool outlined)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.Theme = (ControlTheme)window.FindResource(outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
+            box.Items.Add("One");
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var popup = box.GetVisualDescendants().OfType<Popup>().Single();
+            MaterialSurface Surface() => popup.Child!.GetVisualDescendants().OfType<MaterialSurface>().Single(s => s.Name == "PART_MenuSurface");
+            var surface = Surface();
+            var defaultBrush = Assert.IsAssignableFrom<ISolidColorBrush>(surface.Background).Color;
+            var defaultShadow = surface.ShadowElevation;
+            var size = surface.Bounds.Size;
+            var shape = new CutCornerShape(12);
+            MaterialComboBox.SetMenuShape(box, shape);
+            MaterialComboBox.SetMenuBackground(box, Brushes.Coral);
+            MaterialComboBox.SetMenuBorderBrush(box, Brushes.Blue);
+            MaterialComboBox.SetMenuBorderThickness(box, new Thickness(2));
+            MaterialComboBox.SetMenuTonalElevation(box, 4);
+            MaterialComboBox.SetMenuShadowElevation(box, 9);
+            window.UpdateLayout();
+            Assert.Same(shape, surface.Shape);
+            Assert.Same(Brushes.Coral, surface.Background);
+            Assert.Same(Brushes.Blue, surface.BorderBrush);
+            Assert.Equal(new Thickness(2), surface.BorderThickness);
+            Assert.Equal(4, surface.TonalElevation);
+            Assert.Equal(9, surface.ShadowElevation);
+            Assert.Equal(size, surface.Bounds.Size);
+            Assert.Null(MaterialComboBox.GetShape(box));
+
+            box.IsDropDownOpen = false;
+            Settle(clock, window);
+            box.ClearValue(MaterialComboBox.MenuShapeProperty);
+            box.ClearValue(MaterialComboBox.MenuBackgroundProperty);
+            box.ClearValue(MaterialComboBox.MenuShadowElevationProperty);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.Null(Surface().Shape);
+            Assert.Equal(defaultBrush, Assert.IsAssignableFrom<ISolidColorBrush>(Surface().Background).Color);
+            Assert.Equal(defaultShadow, Surface().ShadowElevation);
+            Assert.Equal(4, Surface().TonalElevation);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void OpenMenuUsesOverlayAndAssignsSingleGroupShapes()
     {
