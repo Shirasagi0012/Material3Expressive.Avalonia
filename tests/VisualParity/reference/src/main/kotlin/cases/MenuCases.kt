@@ -54,6 +54,12 @@ class MenuCases {
             val outside=Offset(8f,8f)
             fun event(time:Long,action:String,point:Offset) { advance(time);host.input(action,point);host.draw();host.frame(time) }
             when(config.action) {
+                "baseline-slots" -> {
+                    change(1000,"add-leading"){scene.hasIcon=true}
+                    change(17000,"add-tail"){scene.hasTrailing=true}
+                    change(33000,"remove-leading"){scene.hasIcon=false}
+                    change(49000,"remove-tail"){scene.hasTrailing=false}
+                }
                 "option-slots" -> {
                     change(1000,"add-support"){scene.hasSupporting=true}
                     change(17000,"add-tail"){scene.hasTrailing=true}
@@ -130,7 +136,9 @@ class MenuCases {
                                 // The baseline ripple is outside its text/icon color providers and consumes
                                 // that ambient color. Preserve the real menu context in this isolated item case.
                                 CompositionLocalProvider(LocalContentColor provides contentColorFor(MenuDefaults.containerColor)) {
-                                    DropdownMenuItem(text=content,onClick={clicks++},modifier=itemProbe.modifier(),leadingIcon=icon,enabled=config.enabled)
+                                    DropdownMenuItem(text=content,onClick={clicks++},modifier=itemProbe.modifier(),leadingIcon=icon,enabled=config.enabled,
+                                        contentPadding=if(config.comboItem) ExposedDropdownMenuDefaults.ItemContentPadding else MenuDefaults.DropdownMenuItemContentPadding,
+                                        trailingIcon=if(hasTrailing) ({Box(trailingProbe.modifier().size(20.dp).background(LocalContentColor.current))}) else null)
                                 }
                             }
                             else SelectableDropdownMenuItem(selected=selected,onClick={clicks++},text=content,

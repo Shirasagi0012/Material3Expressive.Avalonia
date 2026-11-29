@@ -24,6 +24,46 @@ namespace Material3Expressive.Tests;
 
 public class ComboBoxTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BaselineOptionKeepsIconsAtTheRowEdgesAndReleasesAbsentSlots(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            MaterialComboBox.SetMenuVariant(box, ComboBoxMenuVariant.Baseline);
+            var row = new ComboBoxItem { Content = "Station" };
+            var leading = new Border { Width = 10, Height = 18 };
+            MenuAppearance.SetLeadingIcon(row, leading);
+            MenuAppearance.SetTrailingContentTemplate(row,
+                new FuncDataTemplate<object?>((_, _) => new Border { Width = 8, Height = 8 }));
+            box.Items.Add(row);
+            box.SelectedIndex = 0;
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var layout = row.GetVisualDescendants().OfType<DropdownMenuItemLayout>().Single();
+            var slots = layout.Children.ToArray();
+            Assert.Equal(24, slots[0].Bounds.Width);
+            Assert.Equal(10, leading.Bounds.Width);
+            Assert.Equal(24, slots[2].Bounds.Width);
+            Assert.Equal(36, slots[1].Bounds.X);
+            Assert.Equal(layout.Bounds.Width - 24, slots[2].Bounds.X);
+            MenuAppearance.SetLeadingIcon(row, null);
+            MenuAppearance.SetTrailingContentTemplate(row, null);
+            window.UpdateLayout();
+            Assert.False(slots[0].IsVisible);
+            Assert.False(slots[2].IsVisible);
+            Assert.Equal(0, slots[1].Bounds.X);
+            Assert.Equal(layout.Bounds.Width, slots[1].Bounds.Width);
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.True(box.IsDropDownOpen);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void OptionSwapsRegularAndSelectedTemplatesAndCanOmitTheCheck()
     {

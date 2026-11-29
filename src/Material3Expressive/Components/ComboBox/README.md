@@ -40,7 +40,7 @@
 | Filled | `MaterialFilledComboBoxTheme` | `Inside`，容器内 |
 | Outlined | `MaterialOutlinedComboBoxTheme` | `Cutout`，描边缺口 |
 
-两种字段都可以使用基础菜单。默认 `MenuVariant="Expressive"` 显示分组轮廓和动画选中勾；`Baseline` 显示普通文本选项，使用基础菜单容器色、圆角及 48 DIP 首选行高。选中值和键盘操作仍由原生 ComboBox 管理。例如 Catalog 的可编辑筛选字段使用：
+两种字段都可以使用基础菜单。默认 `MenuVariant="Expressive"` 显示分组轮廓和动画选中勾；`Baseline` 支持文本及两侧的可选图标，使用基础菜单容器色、圆角及 48 DIP 首选行高。选中值和键盘操作仍由原生 ComboBox 管理。例如 Catalog 的可编辑筛选字段使用：
 
 ```xml
 <ComboBox IsEditable="True" m3:MaterialComboBox.MenuVariant="Baseline" ItemsSource="{Binding Cities}" />
@@ -133,6 +133,10 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 可编辑与只读共用这一套菜单。菜单默认与整个控件同宽，长菜单根据字段上方和下方较大的一侧限制高度，并留出 48 DIP 的窗口边距。可用 `MaxDropDownHeight="200"` 保留原先的高度上限；更短的菜单仍按内容测量。
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
+
+Baseline 选项可设置 `MenuAppearance.LeadingIcon`、`TrailingContent` 或对应模板。
+两端图标槽各以 24 DIP 为首选最小宽度，标签与存在的图标留出 12 DIP；移除槽会释放间距。
+Baseline 选中后仍显示同一组内容。Catalog 的可编辑 Filter 示例展示了这种组合。
 
 Expressive 选项通过 `MenuAppearance.LeadingIcon` 和 `SelectedLeadingIcon` 提供普通与选中图标；
 两者均支持同名的 `*Template`。两种图标同时存在时原位替换；只有选中图标时播放显隐动效。

@@ -42,7 +42,7 @@
               </StackPanel>
             </DataTemplate>
           </m3:MaterialComboBox.LabelTemplate>
-          <ComboBoxItem>Apple</ComboBoxItem>
+          <ComboBoxItem Content="Apple" m3:MenuAppearance.LeadingIcon="{m3:Symbol ShoppingCart}" m3:MenuAppearance.TrailingContent="{m3:Symbol Favorite}" />
           <ComboBoxItem>Apricot</ComboBoxItem>
           <ComboBoxItem>Banana</ComboBoxItem>
         </ComboBox>

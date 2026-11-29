@@ -183,3 +183,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 原生 ComboBoxItem 的两种 leading 槽沿固定 Menu.kt 的可空内容规则：两个槽都有内容时直接替换，
 只有选中槽时让 AnimatedVisibility 保留退出内容。模板本身也算作内容。没有配置选中槽时，
 只读 exposed 示例的 Check 是默认回退；关闭默认勾后两槽都空会释放整个前置间距。
+
+Baseline 的原生 ComboBoxItem 与独立 DropdownMenuItem 共用 DropdownMenuItemLayout 的加权标签布局。
+固定 Menu.kt 在未加权的两侧 Box 测量后将剩余约束交给有条件 start/end padding 的文本；
+本地保留默认 MinWidth 但不传给图标本身，RTL 随行镜像。选中图标和辅助文字属于 Expressive 模板。

@@ -46,7 +46,15 @@ internal sealed class DropdownMenuSlotPresenter : ContentPresenter
 
 internal sealed class DropdownMenuItemLayout : Panel
 {
-    static DropdownMenuItemLayout() => AffectsArrange<DropdownMenuItemLayout>(FlowDirectionProperty);
+    // Native exposed baseline items use the same weighted text column as DropdownMenuItem.
+    public static readonly StyledProperty<double> BaselineSpacingProperty =
+        AvaloniaProperty.Register<DropdownMenuItemLayout, double>(nameof(BaselineSpacing));
+    public double BaselineSpacing { get => GetValue(BaselineSpacingProperty); set => SetValue(BaselineSpacingProperty, value); }
+    static DropdownMenuItemLayout()
+    {
+        AffectsArrange<DropdownMenuItemLayout>(FlowDirectionProperty);
+        AffectsMeasure<DropdownMenuItemLayout>(BaselineSpacingProperty);
+    }
     private DropdownMenuItem? _owner;
     internal void SetOwner(DropdownMenuItem? owner) { _owner = owner; Refresh(); }
     internal void Refresh()
@@ -56,13 +64,20 @@ internal sealed class DropdownMenuItemLayout : Panel
         Children[2].IsVisible = _owner?.HasTrailing == true;
         InvalidateMeasure();
     }
+    private (double Leading, double Trailing) SlotSpacing(Control leading, Control trailing) =>
+        _owner is { } owner
+            ? (owner.HasLeading || owner.IsExpressive && owner.HasSelectedLeading ? owner.LeadingSpacing : 0,
+               owner.HasTrailing ? owner.TrailingSpacing : 0)
+            : (leading.IsVisible ? BaselineSpacing : 0, trailing.IsVisible ? BaselineSpacing : 0);
+
     private Control[] ArrangedChildren => Children.Where((_, i) => i == 1
         || i == 0 && (_owner!.HasLeading || _owner.HasSelectedLeading)
         || i == 2 && _owner!.HasTrailing).ToArray();
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (_owner is not { } owner || Children.Count != 3) return default;
-        if (owner.IsExpressive && owner.HorizontalArrangement is { } arrangement)
+        var owner = _owner;
+        if (Children.Count != 3 || owner is null && TemplatedParent is not ComboBoxItem) return default;
+        if (owner is { IsExpressive: true, HorizontalArrangement: { } arrangement })
         {
             var density = LayoutHelper.GetLayoutScale(this);
             var spacing = MathUtils.DipToPx(arrangement.Spacing, density) / density;
@@ -84,10 +99,9 @@ internal sealed class DropdownMenuItemLayout : Panel
             return new Size(Math.Max(0, occupied), height);
         }
         var leading = Children[0]; var text = Children[1]; var trailing = Children[2];
-        var leadingSpace = owner.HasLeading || owner.HasSelectedLeading ? owner.LeadingSpacing : 0;
-        var trailingSpace = owner.HasTrailing ? owner.TrailingSpacing : 0;
+        var (leadingSpace, trailingSpace) = SlotSpacing(leading, trailing);
         leading.Measure(availableSize);
-        if (owner.IsExpressive)
+        if (owner?.IsExpressive == true)
         {
             // RowColumnMeasurePolicy measures each unweighted child before reserving
             // the following spacing, clamped to the width still available. Reserving
@@ -100,9 +114,10 @@ internal sealed class DropdownMenuItemLayout : Panel
         }
         else
         {
-            var remaining = Math.Max(0, availableSize.Width - leading.DesiredSize.Width - leadingSpace - trailingSpace);
+            // The label padding belongs to the weighted child. Both unweighted icons measure first.
+            var remaining = Math.Max(0, availableSize.Width - leading.DesiredSize.Width);
             trailing.Measure(new(remaining, availableSize.Height));
-            text.Measure(new(Math.Max(0, remaining - trailing.DesiredSize.Width), availableSize.Height));
+            text.Measure(new(Math.Max(0, remaining - trailing.DesiredSize.Width - leadingSpace - trailingSpace), availableSize.Height));
         }
         // Menu's Column.width(IntrinsicSize.Max) queries AnimatedVisibility's full
         // content width, while Row placement uses its animated width. Avalonia has
@@ -114,8 +129,9 @@ internal sealed class DropdownMenuItemLayout : Panel
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (_owner is not { } owner || Children.Count != 3) return finalSize;
-        if (owner.IsExpressive && owner.HorizontalArrangement is { } arrangement)
+        var owner = _owner;
+        if (Children.Count != 3 || owner is null && TemplatedParent is not ComboBoxItem) return finalSize;
+        if (owner is { IsExpressive: true, HorizontalArrangement: { } arrangement })
         {
             var density = LayoutHelper.GetLayoutScale(this);
             var children = ArrangedChildren;
@@ -133,11 +149,14 @@ internal sealed class DropdownMenuItemLayout : Panel
             return finalSize;
         }
         var leading = Children[0]; var text = Children[1]; var trailing = Children[2];
-        var leadingSpace = owner.HasLeading || owner.HasSelectedLeading ? owner.LeadingSpacing : 0;
-        var trailingSpace = owner.HasTrailing ? owner.TrailingSpacing : 0;
-        var labelX = leading.DesiredSize.Width + leadingSpace;
-        var labelWidth = owner.IsExpressive ? text.DesiredSize.Width
-            : Math.Max(0, finalSize.Width - labelX - trailing.DesiredSize.Width - trailingSpace);
+        var (leadingSpace, trailingSpace) = SlotSpacing(leading, trailing);
+        // PaddingNode places the label relative to its weighted box. Placeable.placeRelative
+        // treats a zero-width parent as LTR even in RTL, while Avalonia mirrors the entire row.
+        var weightedWidth = Math.Max(0, finalSize.Width - leading.DesiredSize.Width - trailing.DesiredSize.Width);
+        var zeroWidthRtl = owner?.IsExpressive != true && weightedWidth == 0 && FlowDirection == FlowDirection.RightToLeft;
+        var labelX = leading.DesiredSize.Width + (zeroWidthRtl ? -leadingSpace : leadingSpace);
+        var labelWidth = owner?.IsExpressive == true ? text.DesiredSize.Width
+            : Math.Max(0, weightedWidth - leadingSpace - trailingSpace);
         Place(leading, 0, leading.DesiredSize.Width);
         Place(text, labelX, labelWidth);
         Place(trailing, finalSize.Width - trailing.DesiredSize.Width, trailing.DesiredSize.Width);

@@ -42,15 +42,44 @@
                              MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineItemHeight}}">
             <m3:MaterialSurface Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}"
                                 StateLayerBrush="{TemplateBinding Foreground}" ShadowElevation="0" TonalElevation="0">
-              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+              <m3:DropdownMenuItemLayout BaselineSpacing="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContentSpacing}}">
+                <m3:DropdownMenuSlotPresenter Name="PART_IconPresenter" Content="{TemplateBinding m3:MenuAppearance.LeadingIcon}"
+                    ContentTemplate="{TemplateBinding m3:MenuAppearance.LeadingIconTemplate}" VerticalAlignment="Center" HorizontalContentAlignment="Left"
+                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.LeadingIcon}}"
+                    PreferredMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineIconSize}}"
+                    m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineIconSize}}">
+                  <m3:DropdownMenuSlotPresenter.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                      <Binding Path="(m3:MenuAppearance.LeadingIcon)" RelativeSource="{RelativeSource TemplatedParent}" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                      <Binding Path="(m3:MenuAppearance.LeadingIconTemplate)" RelativeSource="{RelativeSource TemplatedParent}" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                    </MultiBinding>
+                  </m3:DropdownMenuSlotPresenter.IsVisible>
+                </m3:DropdownMenuSlotPresenter>
+                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                 Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalContentAlignment="Center" />
+                <m3:DropdownMenuSlotPresenter Name="PART_TrailingContentPresenter" Content="{TemplateBinding m3:MenuAppearance.TrailingContent}"
+                    ContentTemplate="{TemplateBinding m3:MenuAppearance.TrailingContentTemplate}" VerticalAlignment="Center" HorizontalContentAlignment="Left"
+                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.TrailingIcon}}"
+                    PreferredMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineIconSize}}"
+                    m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineIconSize}}">
+                  <m3:DropdownMenuSlotPresenter.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                      <Binding Path="(m3:MenuAppearance.TrailingContent)" RelativeSource="{RelativeSource TemplatedParent}" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                      <Binding Path="(m3:MenuAppearance.TrailingContentTemplate)" RelativeSource="{RelativeSource TemplatedParent}" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                    </MultiBinding>
+                  </m3:DropdownMenuSlotPresenter.IsVisible>
+                </m3:DropdownMenuSlotPresenter>
+              </m3:DropdownMenuItemLayout>
             </m3:MaterialSurface>
           </m3:MenuItemChrome>
         </ControlTemplate>
       </Setter>
       <Style Selector="^[(m3|MaterialComboBox.MatchAnchorWidth)=False] /template/ m3|MenuItemChrome">
         <Setter Property="MaximumIntrinsicWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MaxItemWidth}}" />
+      </Style>
+      <Style Selector="^:disabled /template/ m3|DropdownMenuSlotPresenter">
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.DisabledIcon}}" />
       </Style>
       <Style Selector="^:disabled">
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.DisabledText}}" />

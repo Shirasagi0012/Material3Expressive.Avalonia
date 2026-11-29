@@ -120,6 +120,7 @@ public sealed class MenuCases
         else if (config.ComboItem)
         {
             var comboItem = new ComboBoxItem { Content = marker, IsSelected = config.Selected };
+            if (config.Variant == "baseline") comboItem.Theme = (ControlTheme)host.Window.FindResource("MaterialBaselineComboBoxItemTheme")!;
             MenuAppearance.SetLeadingIcon(comboItem, config.Icon ? icon : null);
             MenuAppearance.SetSelectedLeadingIcon(comboItem, config.SelectedIcon ? selectedIcon : null);
             MenuAppearance.SetShowDefaultSelectionIndicator(comboItem, config.NativeCheck);
@@ -202,6 +203,12 @@ public sealed class MenuCases
         }
         switch (config.Action)
         {
+            case "baseline-slots":
+                Change(1000, "add-leading", () => SetIcon(icon));
+                Change(17000, "add-tail", () => MenuAppearance.SetTrailingContent((ComboBoxItem)item, trailing));
+                Change(33000, "remove-leading", () => SetIcon(null));
+                Change(49000, "remove-tail", () => MenuAppearance.SetTrailingContent((ComboBoxItem)item, null));
+                break;
             case "option-slots":
                 var option = (ComboBoxItem)item;
                 Change(1000, "add-support", () => MenuAppearance.SetSupportingText(option, supporting));
