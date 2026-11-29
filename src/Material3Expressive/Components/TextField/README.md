@@ -278,3 +278,16 @@ var changes = new TextFieldInputTransformation(buffer =>
 ```
 
 遍历中要修改缓冲区时，倒序可避免后面的下标随前面的替换移动。Catalog 的 **Booking reference** 用此方式只转换新输入的部分。
+
+### 撤销和重做
+
+同一份 `EditingState` 也共享历史。在一个输入框输入，可以在另一个输入框或页面按钮上撤销。恢复的内容包含操作前后的定向选区。
+
+```csharp
+var history = draft.UndoState;
+if (history.CanUndo) history.Undo();
+if (history.CanRedo) history.Redo();
+history.ClearHistory();
+```
+
+连续输入和方向相同的连续删除可以合并。从一组首个操作起达到 5 秒、插入单独换行、剪切或粘贴会划分操作。程序化 `Edit` 的多处修改整体撤销。键盘的系统撤销与重做快捷键、具体 `StateTextField` 的 `Undo()/Redo()` 和 Catalog 的草稿按钮都使用该历史。通过静态类型为原生 `TextBox` 的引用直接调用它的非虚方法时会走 Avalonia 历史；应用共享状态时可直接调用 `EditingState.UndoState`。

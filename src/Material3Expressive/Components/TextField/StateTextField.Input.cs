@@ -23,7 +23,7 @@ public partial class StateTextField
         set => SetValue(InputTransformationProperty, value);
     }
 
-    private void InsertUserText(string? input)
+    private void InsertUserText(string? input, bool allowMerge = true)
     {
         // Reuse the installed TextBox's single-line, grapheme and invalid-character rules.
         var text = SanitizeInputText(this, input);
@@ -31,15 +31,15 @@ public partial class StateTextField
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
         if (MaxLength > 0) text = text[..Math.Clamp(MaxLength - (EditingState.Text.Length - (end - start)), 0, text.Length)];
-        if (text.Length != 0) ReplaceAsUser(start, end, text);
+        if (text.Length != 0) ReplaceAsUser(start, end, text, allowMerge);
     }
 
-    private void ReplaceAsUser(int start, int end, string text)
+    private void ReplaceAsUser(int start, int end, string text, bool allowMerge = false)
     {
         var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
         buffer.Replace(start, end, text);
         buffer.Selection = new(start + text.Length, start + text.Length);
-        CommitUserEdit(buffer);
+        CommitUserEdit(buffer, allowMerge: allowMerge);
     }
 
     private void TransformNativeSelectionOrEdit()
@@ -47,6 +47,14 @@ public partial class StateTextField
         var text = Text ?? string.Empty;
         var range = new TextSelection(SelectionStart, SelectionEnd);
         if (text == EditingState.Text && range == EditingState.Selection) return;
+        var buffer = NativeEditBuffer(text, range);
+        var nativeChangedText = text != EditingState.Text;
+        try { CommitUserEdit(buffer, nativeChangedText); }
+        catch { ApplyValue(EditingState.Text, EditingState.Selection, correctNativeEdit: true); throw; }
+    }
+
+    private TextFieldBuffer NativeEditBuffer(string text, TextSelection range)
+    {
         var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
         var removed = EditingState.Text.Length - text.Length;
         // A native deletion leaves its cursor at the deletion start. With repeated
@@ -55,21 +63,29 @@ public partial class StateTextField
             EditingState.Text.AsSpan(0, range.End).SequenceEqual(text.AsSpan(0, range.End)) &&
             EditingState.Text.AsSpan(range.End + removed).SequenceEqual(text.AsSpan(range.End)))
             buffer.Delete(range.End, range.End + removed);
-        else buffer.SetTextIfChanged(text);
+        else
+        {
+            var left = Math.Min(buffer.OriginalSelection.Start, buffer.OriginalSelection.End);
+            var right = Math.Max(buffer.OriginalSelection.Start, buffer.OriginalSelection.End);
+            if (text != buffer.OriginalText && range.Start == range.End && range.End >= left &&
+                text.Length - range.End == buffer.OriginalText.Length - right &&
+                text.AsSpan(0, left).SequenceEqual(buffer.OriginalText.AsSpan(0, left)) &&
+                text.AsSpan(range.End).SequenceEqual(buffer.OriginalText.AsSpan(right)))
+                buffer.Replace(left, right, text[left..range.End]);
+            else buffer.SetTextIfChanged(text);
+        }
         buffer.Selection = range;
-        var nativeChangedText = text != EditingState.Text;
-        try { CommitUserEdit(buffer, nativeChangedText); }
-        catch { ApplyValue(EditingState.Text, EditingState.Selection, correctNativeEdit: true); throw; }
+        return buffer;
     }
 
-    private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false)
+    private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
     {
         InputTransformation?.TransformInput(buffer);
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
         if (changed) SnapshotUndoRedo(this, true);
-        EditingState.Commit(text, buffer.Selection);
+        EditingState.Commit(buffer, allowMerge);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -124,7 +140,7 @@ public partial class StateTextField
     {
         public void OnNext(RoutedEventArgs e)
         {
-            if (!e.Handled && e.Source is StateTextField { InputTransformation: not null } owner) owner.HandleClipboard(e);
+            if (!e.Handled && e.Source is StateTextField owner) owner.HandleClipboard(e);
         }
         public void OnError(Exception error) => throw error;
         public void OnCompleted() { }
@@ -153,7 +169,7 @@ public partial class StateTextField
             return;
         }
         if (state != EditingState || !IsEffectivelyEnabled || IsReadOnly) return;
-        if (pasting) InsertUserText(paste);
+        if (pasting) InsertUserText(paste, allowMerge: false);
         else if (EditingState.Selection == range && EditingState.Text == text) ReplaceAsUser(start, end, string.Empty);
     }
 

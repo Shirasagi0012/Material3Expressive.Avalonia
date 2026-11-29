@@ -73,6 +73,62 @@ public class StateTextFieldTests
         Assert.Equal("abcdefghij", state.Text);
     }
 
+    [Fact]
+    public void UndoHistoryLimitsCommittedOperationsAndKeepsCompoundEditsAtomic()
+    {
+        var state = new TextFieldState("0");
+        for (var i = 1; i <= 105; i++) state.SetTextAndPlaceCursorAtEnd(i.ToString());
+        for (var i = 0; i < 100; i++) state.UndoState.Undo();
+        Assert.False(state.UndoState.CanUndo);
+        Assert.Equal("5", state.Text);
+        state.Edit(b => { b.Insert(0, "["); b.Append("]"); b.SelectAll(); });
+        Assert.False(state.UndoState.CanRedo);
+        state.UndoState.Undo();
+        Assert.Equal("5", state.Text);
+        state.UndoState.Redo();
+        Assert.Equal(("[5]", new TextSelection(0, 3)), (state.Text, state.Selection));
+    }
+
+    [AvaloniaFact]
+    public void SharedHistoryGroupsByTimeAndDirectionAndRestoresTheSelectionInBothEditors()
+    {
+        using var clock = new MotionTestClockScope();
+        var time = new ComposeAnimation.TestSupport.ManualTimeProvider();
+        var state = new TextFieldState("", null, time);
+        var editor = new StateTextField { EditingState = state };
+        var other = new StateTextField { EditingState = state };
+        var window = DialogTests.Show(new StackPanel { Children = { editor, other } });
+        try
+        {
+            editor.Focus();
+            window.KeyTextInput("a");
+            time.AdvanceBy(TimeSpan.FromMilliseconds(4999));
+            window.KeyTextInput("b");
+            time.AdvanceBy(TimeSpan.FromMilliseconds(1));
+            window.KeyTextInput("c");
+            Assert.True(other.CanUndo);
+            window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+            window.KeyRelease(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+            Assert.Equal("ab", editor.Text);
+            other.Undo();
+            Assert.Equal("", state.Text);
+            Assert.False(editor.CanUndo);
+            editor.Redo();
+            Assert.Equal(new TextSelection(2, 2), state.Selection);
+            state.SetTextAndSelectAll("four");
+            Assert.False(editor.CanRedo);
+            state.Edit(b => b.Selection = new(3, 1));
+            window.KeyTextInput("!");
+            other.Undo();
+            Assert.Equal("four", state.Text);
+            Assert.Equal((3, 1), (other.SelectionStart, other.SelectionEnd));
+            state.UndoState.ClearHistory();
+            Assert.False(editor.CanUndo);
+            Assert.False(other.CanRedo);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void SearchFieldsShareTheQueryAndSelectionIndependentlyOfTheExpandedPresentation()
     {

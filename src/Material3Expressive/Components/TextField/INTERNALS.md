@@ -269,7 +269,7 @@ text-field-label-scope-final 的 9 例均重复稳定，仍有不同样本。Abo
 
 本轮按新增 API 和职责调整授权修订初版的编辑边界。固定两仓的 TextField.kt、OutlinedTextField.kt 将同一 Foundation TextFieldState 传给 BasicTextField；TextFieldState.kt、TextFieldBuffer.kt 在两仓逐字节相同。原先保留原生编辑器的原因仍适用。StateTextField 派生自 TextBox，键盘、指针、粘贴和 IME 仍由原生编辑器执行；新增状态负责已提交文本和定向 UTF-16 选区，允许多个字段或视图模型观察。现有原生 TextBox 调用方无需迁移。
 
-Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替换、反向选区归一化及越界端点钳制按源码处理。整组成功后才发布文本与选区；回调异常或嵌套编辑保留原值。Avalonia 输入事件先执行原生处理，再提交最终两个端点。编辑器弱订阅状态，替换状态会解除旧连接。预编辑范围和样式、跨编辑器的撤销历史、完整富文本标注不在当前状态快照内。
+Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替换、反向选区归一化及越界端点钳制按源码处理。整组成功后才发布文本与选区；回调异常或嵌套编辑保留原值。Avalonia 输入事件先执行原生处理，再提交最终两个端点。编辑器弱订阅状态，替换状态会解除旧连接。首版暂缓了预编辑范围、跨编辑器历史和完整富文本标注。共享历史的后续实现见下文。
 
 `StateTextFieldTests` 和双端 `state-text-field` 覆盖替换、输入、反向选择、UTF-16 代理对及回滚。Filled 和 Outlined 的 20 次双端采样中，文本、焦点和选区两端全部相同，20 张整图仍超差。96ms 填充字段的差分位于文字和插入符区域，Outlined 同帧边缘也有差异。真实系统输入法未在本批验证。
 
@@ -287,3 +287,11 @@ state-text-field 新增两个 filter 场景、28 次采样。定向替换、超�
 
 固定两仓的 Foundation 内部 ChangeTracker.kt 完全相同。TextFieldChanges 在每次 Replace 前将相邻或重叠的片段合并，并将后续片段的当前位置平移，原文范围保留在事务开始时的坐标系。正向遍历每一步重新读取项数，倒序按固定实现从末项向前。RevertAllChanges 清空记录。原生退格对重复字符优先使用删除后真实的插入符定位，避免仅按文本公共前缀把删除记到末尾。
 双端 state-text-field 的两个 changes 场景共 20 次采样，分段范围、输入内容与选区均一致，包括重复字符的原位替换和退格。两种字段的实际图像仍保留文字、选择和装饰差异。
+
+### 跨视图的撤销与重做
+
+此前把撤销记录保存在原生编辑器，是为了让普通 TextBox 使用平台撤销。根据本轮职责调整授权与固定 Foundation TextUndoManager、TextUndoOperation、UndoState、internal/undo/UndoManager，状态式控件现由 TextFieldState 持有共享历史。普通 TextBox 的既有行为保留。具体状态式控件、编辑状态以及键盘快捷键提供共同入口；基类非虚方法的静态派发限制见用法。
+
+记录保留一个待合并操作，已入栈容量 100；第一次撤销前先提交待合并操作并清理旧重做栈。单个有效范围记录增量，多段不连续编辑记录完整文本。插入、向前/向后删除分别按相邻索引和起始操作时间合并；换行、程序化事务及剪贴板边界分别保留。新的提交立即使重做不可用，即使它仍在暂存中。状态撤销不经过输入转换。
+
+双端 text-field-history 在两种字段上共 36 次采样，连续输入与删除、复合程序化修改、恢复选区、撤销后的新分支和清空历史的全部结构化读数一致。36 张整图仍超差。StateTextFieldTests 另覆盖正好 5000ms、跨编辑器恢复、容量及回滚。

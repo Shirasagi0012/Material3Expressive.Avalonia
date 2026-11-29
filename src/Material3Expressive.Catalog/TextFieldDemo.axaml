@@ -40,7 +40,11 @@
       <m3:StateTextField x:Name="BookingCode" Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                          m3:MaterialTextField.Label="Booking reference"
                          m3:MaterialTextField.SupportingText="Up to six letters or digits" />
-      <Button Content="Replace draft and select all" Click="ReplaceDraft" />
+      <WrapPanel>
+        <Button Content="Replace draft and select all" Click="ReplaceDraft" />
+        <Button Content="Undo draft edit" Click="UndoDraft" IsEnabled="{Binding CanUndo, ElementName=StateEditor}" />
+        <Button Content="Redo draft edit" Click="RedoDraft" IsEnabled="{Binding CanRedo, ElementName=StateEditor}" />
+      </WrapPanel>
       <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Search" PlaceholderText="Type here, then click clear"
                Name="SearchInput" input:TextInputOptions.ReturnKeyType="Search" MinWidth="0" m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
         <m3:MaterialTextField.TrailingIcon><m3:IconButton Symbol="Close" Focusable="False" Click="ClearSearch" /></m3:MaterialTextField.TrailingIcon>

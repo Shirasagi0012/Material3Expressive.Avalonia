@@ -35,6 +35,8 @@ public partial class TextFieldDemo : Window
         _fieldInteractions.Interaction += interaction => InteractionStatus.Text = interaction.GetType().Name;
     }
 
+    private void UndoDraft(object? sender, RoutedEventArgs e) => StateEditor.Undo();
+    private void RedoDraft(object? sender, RoutedEventArgs e) => StateEditor.Redo();
     private void ReplaceDraft(object? sender, RoutedEventArgs e) => StateEditor.EditingState.SetTextAndSelectAll("Updated itinerary");
     private void ClearSearch(object? sender, RoutedEventArgs e) => SearchInput.Clear();
     private void TogglePreviewFocus(object? sender, RoutedEventArgs e)

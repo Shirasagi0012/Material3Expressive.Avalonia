@@ -25,17 +25,40 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             ArgumentNullException.ThrowIfNull(value);
             if (value == _state) return;
             WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state, this);
+            WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state.UndoState, this);
             SetAndRaise(EditingStateProperty, ref _state, value);
-            WeakEvents.ThreadSafePropertyChanged.Subscribe(_state, this);
+            SubscribeState();
             ApplyState();
         }
     }
     protected override Type StyleKeyOverride => typeof(TextBox);
-    public StateTextField() => WeakEvents.ThreadSafePropertyChanged.Subscribe(_state, this);
+    public StateTextField() => SubscribeState();
+
+    public new static readonly DirectProperty<StateTextField, bool> CanUndoProperty = TextBox.CanUndoProperty.AddOwner<StateTextField>(f => f.CanUndo);
+    public new static readonly DirectProperty<StateTextField, bool> CanRedoProperty = TextBox.CanRedoProperty.AddOwner<StateTextField>(f => f.CanRedo);
+    private bool _canUndo, _canRedo;
+    public new bool CanUndo => _canUndo;
+    public new bool CanRedo => _canRedo;
+    public new void Undo() { if (CanUndo) EditingState.UndoState.Undo(); }
+    public new void Redo() { if (CanRedo) EditingState.UndoState.Redo(); }
+
+    private void SubscribeState()
+    {
+        WeakEvents.ThreadSafePropertyChanged.Subscribe(_state, this);
+        WeakEvents.ThreadSafePropertyChanged.Subscribe(_state.UndoState, this);
+        UpdateHistoryAvailability();
+    }
+
+    private void UpdateHistoryAvailability()
+    {
+        SetAndRaise(CanUndoProperty, ref _canUndo, IsUndoEnabled && EditingState.UndoState.CanUndo);
+        SetAndRaise(CanRedoProperty, ref _canRedo, IsUndoEnabled && EditingState.UndoState.CanRedo);
+    }
 
     void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
     {
         if (sender == EditingState) ApplyState();
+        else if (sender == EditingState.UndoState) UpdateHistoryAvailability();
     }
 
     private void ApplyState() => ApplyValue(EditingState.Text, EditingState.Selection);
@@ -64,40 +87,42 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         _nativeChange++;
         try { base.OnPropertyChanged(change); }
         finally { _nativeChange--; }
+        if (change.Property == IsUndoEnabledProperty && _state is not null) UpdateHistoryAvailability();
         if (change.Property == TextProperty || change.Property == CaretIndexProperty || change.Property == SelectionStartProperty || change.Property == SelectionEndProperty)
             CommitNativeValue();
     }
 
-    private void CommitNativeValue()
+    private void CommitNativeValue(bool allowMerge = false)
     {
         if (_applying || _nativeChange != 0 || _state is null) return;
-        _state.Commit(Text ?? string.Empty, new TextSelection(SelectionStart, SelectionEnd));
+        var text = Text ?? string.Empty;
+        var selection = new TextSelection(SelectionStart, SelectionEnd);
+        if (_state.Text == text) { _state.Publish(text, selection); return; }
+        var buffer = NativeEditBuffer(text, selection);
+        _state.Commit(buffer, allowMerge);
     }
 
     // Native editing updates Text, caret and the two endpoints separately inside one input event.
     protected override void OnTextInput(TextInputEventArgs e)
     {
-        if (!e.Handled && InputTransformation is not null)
-        {
-            e.Handled = true;
-            if (!IsReadOnly) InsertUserText(e.Text);
-            return;
-        }
-        _nativeChange++;
-        try { base.OnTextInput(e); }
-        finally { _nativeChange--; }
-        CommitNativeValue();
+        if (e.Handled) return;
+        e.Handled = true;
+        if (!IsReadOnly && IsEffectivelyEnabled) InsertUserText(e.Text);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
-        var undoOrRedo = keys is not null && keys.Undo.Concat(keys.Redo).Any(key => key.Matches(e));
+        if (!e.Handled && IsUndoEnabled && !IsReadOnly && keys is not null)
+        {
+            if (keys.Undo.Any(key => key.Matches(e))) { EditingState.UndoState.Undo(); e.Handled = true; return; }
+            if (keys.Redo.Any(key => key.Matches(e))) { EditingState.UndoState.Redo(); e.Handled = true; return; }
+        }
         var before = EditingState;
         _nativeChange++;
         try { base.OnKeyDown(e); }
         finally { _nativeChange--; }
-        if (!undoOrRedo && before == EditingState && InputTransformation is not null) TransformNativeSelectionOrEdit();
-        else CommitNativeValue();
+        if (before == EditingState && InputTransformation is not null) TransformNativeSelectionOrEdit();
+        else CommitNativeValue(allowMerge: true);
     }
 }

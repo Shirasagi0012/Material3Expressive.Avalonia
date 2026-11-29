@@ -11,11 +11,14 @@ public sealed class TextFieldState : INotifyPropertyChanged
     private int _editing;
     public string Text { get; private set; }
     public TextSelection Selection { get; private set; }
+    public TextFieldUndoState UndoState { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public TextFieldState() : this(string.Empty) { }
-    public TextFieldState(string initialText, TextSelection? initialSelection = null)
+    public TextFieldState(string initialText, TextSelection? initialSelection = null) : this(initialText, initialSelection, TimeProvider.System) { }
+    internal TextFieldState(string initialText, TextSelection? initialSelection, TimeProvider clock)
     {
+        UndoState = new(this, clock);
         ArgumentNullException.ThrowIfNull(initialText);
         Text = initialText;
         var range = initialSelection ?? new TextSelection(initialText.Length, initialText.Length);
@@ -32,12 +35,21 @@ public sealed class TextFieldState : INotifyPropertyChanged
         {
             var buffer = new TextFieldBuffer(Text, Selection);
             edit(buffer);
-            Commit(buffer.ToString(), buffer.Selection);
+            Commit(buffer, allowMerge: false);
         }
         finally { Volatile.Write(ref _editing, 0); }
     }
 
-    internal void Commit(string text, TextSelection selection)
+    internal void Commit(TextFieldBuffer buffer, bool allowMerge)
+    {
+        var text = buffer.ToString();
+        var availability = (UndoState.CanUndo, UndoState.CanRedo);
+        UndoState.Record(buffer, text, allowMerge);
+        Publish(text, buffer.Selection);
+        UndoState.Notify(availability);
+    }
+
+    internal void Publish(string text, TextSelection selection)
     {
         var textChanged = text != Text;
         var selectionChanged = selection != Selection;
