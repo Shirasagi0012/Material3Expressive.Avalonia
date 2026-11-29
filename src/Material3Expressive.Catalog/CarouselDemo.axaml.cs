@@ -78,6 +78,18 @@ public partial class CarouselDemo : Window
 
     private void DispatchDelta(object? sender, RoutedEventArgs e) => MultiBrowse.DispatchRawDelta(32);
 
+    private async void ScrollBackBy(object? sender, RoutedEventArgs e)
+    {
+        try { await MultiBrowse.ScrollByAsync(-32); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async void AnimateForwardBy(object? sender, RoutedEventArgs e)
+    {
+        try { await MultiBrowse.AnimateScrollByAsync(120); }
+        catch (OperationCanceledException) { }
+    }
+
     private void ToggleVirtualHeight(object? sender, RoutedEventArgs e) =>
         Virtualized.Height = double.IsNaN(Virtualized.Height) ? 160 : double.NaN;
 

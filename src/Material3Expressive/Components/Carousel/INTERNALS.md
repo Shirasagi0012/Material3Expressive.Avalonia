@@ -191,3 +191,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family carousel-touch
 ./tests/VisualParity/parity.ps1 self-test --family carousel-semantics
 ```
+
+### ScrollableState 距离扩展
+
+固定两端 Foundation gestures/ScrollExtensions.kt 的 scrollBy 与 animateScrollBy 经过默认优先级的 scroll 块。按距离动画不执行项目预跳；它与按项目动画共用逐帧位移累加、绑定、取消及清理过程，每帧从目标轨迹减去此前已消费量，动画结束返回物理 Float 消费量换算的 DIP。直接滚动也经过相同的所有权区间。拖动或滚轮接收器持有用户优先级时拒绝请求，进行中的 fling 可被普通程序滚动替换。为保留既有调用约定，按项目的 Task 继续在中断时正常结束；新增按距离 API 使用取消的 Task 对应 Compose 协程中断。

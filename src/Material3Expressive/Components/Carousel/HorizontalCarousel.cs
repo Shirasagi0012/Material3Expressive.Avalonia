@@ -148,6 +148,28 @@ public partial class HorizontalCarousel : ItemsControl
         return consumed / density;
     }
 
+    /// <summary>Scrolls by a logical distance in DIP at default mutation priority and returns the consumed distance.</summary>
+    public Task<double> ScrollByAsync(double distance, CancellationToken cancellationToken = default)
+        => ScrollBy(distance, null, cancellationToken);
+
+    /// <summary>Animates a logical distance in DIP and returns the total consumption, including boundary clamping.</summary>
+    public Task<double> AnimateScrollByAsync(double distance, IAnimationSpec<float>? animationSpec = null, CancellationToken cancellationToken = default)
+        => ScrollBy(distance, animationSpec ?? new SpringSpec<float>(), cancellationToken);
+
+    private Task<double> ScrollBy(double distance, IAnimationSpec<float>? animationSpec, CancellationToken cancellationToken)
+    {
+        VerifyAccess();
+        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<double>(cancellationToken);
+        var panel = RequirePanel();
+        var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        var displacement = (float)distance * density;
+        if (!float.IsFinite(displacement)) throw new ArgumentOutOfRangeException(nameof(distance));
+        if (_dragging || _receivingWheel) return Task.FromCanceled<double>(new CancellationToken(true));
+        CancelScroll();
+        _pendingPosition = null;
+        return RunScrollDistance(panel, density, displacement, animationSpec, cancellationToken, reportCancellation: true);
+    }
+
     /// <summary>Animates to the item's focal position using Compose's default float spring unless a spec is supplied.</summary>
     public Task AnimateScrollToItemAsync(int index, IAnimationSpec<float>? animationSpec = null, CancellationToken cancellationToken = default)
         => AnimateScroll(index, animationSpec, cancellationToken, usePagerDistance: false);
@@ -170,27 +192,39 @@ public partial class HorizontalCarousel : ItemsControl
         var initial = (float)Math.Clamp(ScrollOffset, 0, MaximumScrollOffset) * density;
         var displacement = panel.ScrollDistanceToItem(index, initial, usePagerDistance);
         if (displacement == 0) return Task.CompletedTask;
-        _scrollPosition.Rebase(initial / density, density);
+        return RunScrollDistance(panel, density, displacement, animationSpec ?? new SpringSpec<float>(), cancellationToken, reportCancellation: false);
+    }
+
+    private Task<double> RunScrollDistance(CarouselPanel panel, float density, float displacement, IAnimationSpec<float>? animationSpec,
+        CancellationToken cancellationToken, bool reportCancellation)
+    {
+        _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
         var scope = AnimationScope.Get(this).CreateChild("Carousel programmatic scroll");
         _animationScope = scope;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _scrollCancellation = cancellation;
-        SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
         return Run();
 
-        async Task Run()
+        async Task<double> Run()
         {
             try
             {
-                // A presentation contribution preserves the underlying binding while the scroll runs.
                 using var binding = scope.BindAnimatedValue(this, ScrollOffsetProperty, _scrollPosition);
+                SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
                 var previous = 0f;
-                await SuspendAnimation.AnimateAsync(scope, new FloatConverter(), 0, displacement,
-                    animationSpec: animationSpec ?? new SpringSpec<float>(), block: (value, _) =>
-                    {
-                        var consumed = _scrollPosition.Consume(value - previous, (float)MaximumScrollOffset * density, panel);
-                        previous += consumed;
-                    }, cancellationToken: cancellation.Token);
+                void ConsumeTo(float value)
+                {
+                    previous += _scrollPosition.Consume(value - previous, (float)MaximumScrollOffset * density, panel);
+                    panel.PublishPosition(_scrollPosition.Position);
+                }
+                if (!cancellation.IsCancellationRequested)
+                {
+                    if (animationSpec is null) ConsumeTo(displacement);
+                    else await SuspendAnimation.AnimateAsync(scope, new FloatConverter(), 0, displacement,
+                        animationSpec: animationSpec, block: (value, _) => ConsumeTo(value), cancellationToken: cancellation.Token);
+                }
+                if (reportCancellation) cancellation.Token.ThrowIfCancellationRequested();
+                return previous / density;
             }
             finally
             {

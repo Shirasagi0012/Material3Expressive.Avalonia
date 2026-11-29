@@ -50,6 +50,43 @@ public class CarouselTests
     }
 
     [AvaloniaFact]
+    public void DistanceScrollReturnsConsumptionAndCancelsOnlyTheReplacedOwner()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.MultiBrowse);
+        carousel.UserScrollEnabled = false;
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            var instant = carousel.ScrollByAsync(70.25);
+            Assert.True(instant.IsCompletedSuccessfully);
+            Assert.Equal(70.25, instant.Result);
+            Assert.False(carousel.IsScrollInProgress);
+            using var cancellation = new CancellationTokenSource();
+            var first = carousel.AnimateScrollByAsync(240, cancellationToken: cancellation.Token);
+            for (var i = 0; i < 4; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.InRange(carousel.ScrollOffset, 71, 310);
+            var before = carousel.ScrollOffset;
+            var second = carousel.AnimateScrollByAsync(-32.5);
+            cancellation.Cancel();
+            for (var i = 0; i < 100; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.True(first.IsCanceled);
+            Assert.True(second.IsCompletedSuccessfully);
+            Assert.Equal(-32.5, second.Result);
+            Assert.InRange(carousel.ScrollOffset, before - 33, before - 32);
+            var toStart = carousel.ScrollByAsync(-10_000);
+            Assert.True(toStart.IsCompletedSuccessfully);
+            Assert.InRange(toStart.Result, -310, -1);
+            Assert.Equal(0, carousel.ScrollOffset);
+            var pending = carousel.AnimateScrollByAsync(200);
+            window.Content = null; Flush(window);
+            Assert.True(pending.IsCanceled);
+            Assert.False(carousel.IsScrollInProgress);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void RawDeltaAdvancesTheExistingAnimationPositionWithoutReplacingItsOwner()
     {
         using var clock = new MotionTestClockScope();
@@ -343,6 +380,10 @@ public class CarouselTests
             Assert.Equal(initial, carousel.ScrollOffset); Assert.Empty(interactions);
             Input(1032, RawPointerEventType.TouchUpdate, 70);
             Assert.Equal(initial + 52, carousel.ScrollOffset); Assert.True(carousel.IsScrollInProgress);
+            Assert.True(carousel.ScrollByAsync(47).IsCanceled);
+            Assert.True(carousel.AnimateScrollByAsync(-32).IsCanceled);
+            Assert.Equal(initial + 52, carousel.ScrollOffset);
+            Assert.Single(interactions);
             Input(1048, RawPointerEventType.TouchEnd, 70);
             Assert.Same(Assert.IsType<MaterialInteractionEvent.DragStart>(interactions[0]),
                 Assert.IsType<MaterialInteractionEvent.DragStop>(interactions[1]).Start);

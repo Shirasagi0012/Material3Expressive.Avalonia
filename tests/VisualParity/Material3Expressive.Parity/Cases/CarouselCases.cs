@@ -77,6 +77,7 @@ public sealed class CarouselCases
         if (c.Offset != 0) { carousel.ScrollOffset += c.Offset; host.Draw(); }
         var focusAccepted = false;
         double rawConsumed = 0;
+        Task<double>? distanceScroll = null;
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("viewport", "viewport", null, [
@@ -84,6 +85,10 @@ public sealed class CarouselCases
                 Measurement.Numeric("scrollOffset", Math.Clamp(carousel.ScrollOffset, 0, carousel.MaximumScrollOffset), "dip", definition: "carousel.scrollOffset")]) };
             if (c.Action.StartsWith("raw-")) points.Add(new("delta", "scroll", "viewport", [
                 Measurement.Numeric("consumed", rawConsumed, "dip", definition: "carousel.rawConsumed"),
+                Measurement.Flag("scrolling", carousel.IsScrollInProgress, definition: "carousel.scrolling")]));
+            if (c.Action.StartsWith("distance-")) points.Add(new("distance", "scroll", "viewport", [
+                Measurement.Numeric("consumed", distanceScroll?.IsCompletedSuccessfully == true ? distanceScroll.Result : 0,
+                    "dip", definition: "carousel.distanceConsumed"),
                 Measurement.Flag("scrolling", carousel.IsScrollInProgress, definition: "carousel.scrolling")]));
             if (c.AutoHeight) points.Add(new("height", "viewport", "viewport", [
                 Measurement.Numeric("height", carousel.Bounds.Height, "dip", definition: "carousel.viewportHeight")]));
@@ -112,6 +117,26 @@ public sealed class CarouselCases
         }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action.StartsWith("distance-"))
+        {
+            distanceScroll = c.Action == "distance-instant" ? carousel.ScrollByAsync(73.5)
+                : carousel.AnimateScrollByAsync(c.Action == "distance-end" ? 4800 : 249.25);
+            for (long time = 16000; time <= 960000; time += 16000)
+            {
+                host.Frame(time);
+                if (time == 64000 && c.Action is "distance-instant" or "distance-reverse")
+                {
+                    distanceScroll = c.Action == "distance-instant" ? carousel.ScrollByAsync(-8000) : carousel.AnimateScrollByAsync(-104.75);
+                    writer.Record(time, "scroll", "second distance");
+                }
+                if (time is 16000 or 32000 or 64000 or 80000 or 128000 or 256000 or 480000 or 960000)
+                {
+                    host.Draw();
+                    Sample($"time-{time}");
+                }
+            }
+            return;
+        }
         if (c.Action.StartsWith("raw-"))
         {
             if (c.Action == "raw-animation") _ = carousel.AnimateScrollToItemAsync(c.Count - 1);

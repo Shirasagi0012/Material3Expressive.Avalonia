@@ -167,3 +167,13 @@ MultiAspect 自动测量针对 UI 布局坐标随滚动更新的视口。全局 
 `MultiAspectCarouselItem` 不拥有滚动、吸附、惯性或分页状态；滚动和键盘焦点仍由宿主及内容处理。视口必须裁剪溢出内容，沿滚动轴提供有限尺寸。
 
 Catalog 的 Carousel 窗口同时演示三种经典布局、10,000 项数据集合与远距离跳转，以及 MultiAspect 的两轴滚动、交互内容、RTL、圆角切换和边框。移植范围与验证见 [INTERNALS.md](INTERNALS.md)。
+
+### 按距离滚动
+
+`ScrollByAsync(distance)` 立即滚动，`AnimateScrollByAsync(distance, animationSpec, cancellationToken)` 使用指定规格或默认 float spring。距离以逻辑 DIP 表示，正值指向后续项，LTR、RTL 相同。等待完成得到实际消费量。两者都需要已测量的轮播，可在 UserScrollEnabled 为 false 时调用。
+
+```csharp
+double consumed = await carousel.AnimateScrollByAsync(120, cancellationToken: token);
+```
+
+在活动拖动或滚轮输入期间发起请求，会得到取消的 Task。新程序滚动、后续输入、卸载或取消令牌均可中断动画；若在事件处理器中等待，可捕获 OperationCanceledException。需要在当前运动中直接注入位移时使用 DispatchRawDelta。

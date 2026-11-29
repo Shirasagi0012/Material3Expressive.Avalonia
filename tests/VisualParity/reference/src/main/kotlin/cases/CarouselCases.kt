@@ -9,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.PageInfo
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -59,6 +61,7 @@ class CarouselCases {
             val carouselProbe=Probe()
             val requesters=Array(c.count) { FocusRequester() }
             var rawConsumed=0f
+            var distanceConsumed=0f
             var focusAccepted=false
             var focusedIndex=-1
             lateinit var scope:CoroutineScope
@@ -119,6 +122,9 @@ class CarouselCases {
                 val points=mutableListOf(ProbePoint("viewport","viewport",null,listOf(
                     number("currentItem",state.currentItem.toDouble(),"index",definition="carousel.currentItem"),
                     number("scrollOffset",(scrollOffset.invoke(pager) as Int)/d.toDouble(),"dip",definition="carousel.scrollOffset"))))
+                if(c.action.startsWith("distance-")) points+=ProbePoint("distance","scroll","viewport",listOf(
+                    number("consumed",distanceConsumed.toDouble(),"dip",definition="carousel.distanceConsumed"),
+                    flag("scrolling",state.isScrollInProgress,definition="carousel.scrolling")))
                 if(c.action.startsWith("raw-")) points+=ProbePoint("delta","scroll","viewport",listOf(
                     number("consumed",rawConsumed.toDouble(),"dip",definition="carousel.rawConsumed"),
                     flag("scrolling",state.isScrollInProgress,definition="carousel.scrolling")))
@@ -148,6 +154,27 @@ class CarouselCases {
             }
             sample("initial")
             if(c.action=="none")return
+            if(c.action.startsWith("distance-")) {
+                scope.launch {
+                    distanceConsumed=if(c.action=="distance-instant") state.scrollBy(73.5f*d)/d
+                        else state.animateScrollBy((if(c.action=="distance-end")4800f else 249.25f)*d)/d
+                }
+                host.scheduler.runCurrent()
+                for(time in 16000L..960000L step 16000L) {
+                    host.frame(time)
+                    if(time==64000L && c.action in listOf("distance-instant","distance-reverse")) {
+                        scope.launch {
+                            distanceConsumed=if(c.action=="distance-instant")state.scrollBy(-8000f*d)/d
+                                else state.animateScrollBy(-104.75f*d)/d
+                        }
+                        host.scheduler.runCurrent();writer.record(time,"scroll","second distance")
+                    }
+                    if(time in listOf(16000L,32000L,64000L,80000L,128000L,256000L,480000L,960000L)) {
+                        host.draw();sample("time-$time")
+                    }
+                }
+                return
+            }
             if(c.action.startsWith("raw-")) {
                 if(c.action=="raw-animation") { scope.launch { state.animateScrollToItem(c.count-1) }; host.scheduler.runCurrent() }
                 for(time in 16000L..800000L step 16000L) {
