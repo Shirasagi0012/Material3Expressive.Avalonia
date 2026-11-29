@@ -62,6 +62,12 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 
 双端 `combo-box-menu-appearance` 的 8 个静态行及 2 个间距切换/选择反向场景均在原门禁内。明暗真实弹层另两例的菜单配色、行位置与勾号一致，整图仍有字段选中值差异：原生选择框呈现选中项标记，Compose 夹具的锚点内容为空。保留两张整图及各自读数，运行 `20261129-163435-237cdf18`。
 
+## 菜单项水平排列
+
+固定 SelectableDropdownMenuItem 将 horizontalArrangement 传入 Row。原生 ComboBoxItem 的默认布局保留已验证的文字可用宽度；显式排列时按 Row 顺序测量勾号槽及文字，取当前动画宽度和实际内容宽度，以物理像素调用共享 MaterialHorizontalArrangement，再将物理位置转换为 Avalonia 逻辑坐标。负间距参与测量。按本轮新增 API 授权扩大已有 MenuAppearance.HorizontalArrangement 附加属性的目标，保留 MenuItem 原有访问器，并添加 ComboBoxItem 访问器。
+
+`combo-box-item-arrangement` 在两种方向下核验居中、两端对齐、绝对固定间距、负间距，以及选择中途反转。10 例的内容坐标和状态一致，整图在原门禁内，重复捕获稳定；记录见 `20261129-164015-270f67e1`。
+
 ## 已接受的差异
 
 维护者在落地前确认：主题可以包含布局、动画和附加属性，选择、焦点、键盘和关闭仍交给 Avalonia 12.1.2 的 `ComboBox`。

@@ -16,7 +16,7 @@ namespace Material3Expressive.Parity;
 public sealed record MenuConfig(string Variant = "standard", bool Selected = false, bool Enabled = true,
     bool Dark = false, bool Rtl = false, bool Icon = true, double Width = 200,
     double ContentWidth = 48, double ContentHeight = 16, string Action = "none", bool SelectedIcon = false, bool NativeCheck = false, bool AutoWidth = false, bool ComboItem = false,
-    bool Precision = false, bool Trailing = false, string Path = "none");
+    bool Precision = false, bool Trailing = false, string Path = "none", string? Arrangement = null);
 
 [ParitySuite("menu")]
 public sealed class MenuCases
@@ -118,6 +118,8 @@ public sealed class MenuCases
         else if (config.ComboItem)
         {
             var comboItem = new ComboBoxItem { Content = marker, IsSelected = config.Selected };
+            if (config.Arrangement is { } arrangement)
+                MenuAppearance.SetHorizontalArrangement(comboItem, ChipCases.ResolveArrangement(arrangement));
             selected = () => comboItem.IsSelected;
             select = value => comboItem.IsSelected = value;
             item = comboItem;

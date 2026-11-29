@@ -128,6 +128,8 @@ Expressive 菜单使用共享的 `MenuAppearance.ColorStyle`。设置 `Vibrant` 
           ItemsSource="{Binding Cities}" />
 ```
 
+Expressive 行支持 `m3:MenuAppearance.HorizontalArrangement`。例如 `<ComboBoxItem m3:MenuAppearance.HorizontalArrangement="SpaceBetween">Hangzhou</ComboBoxItem>` 将勾号与文字分置两端。可逐项或通过容器样式设置。C# 可传入 `MaterialHorizontalArrangement.SpacedBy(-4, HorizontalAlignment.Center)`，也可传入调用方自己的排列。清除属性后恢复菜单默认间距。Catalog 的 Filled 城市字段展示默认、SpaceBetween 与 Center 三种排列。
+
 Catalog 入口是主窗口的 ComboBox demo，也可以用 `dotnet run --project src/Material3Expressive.Catalog -- --combo-box` 直接打开。
 
 需要输入与选择解耦时，可使用独立的 [ExposedDropdownMenuBox](../ExposedDropdownMenu/README.md)。

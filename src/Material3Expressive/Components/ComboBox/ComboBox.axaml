@@ -339,7 +339,7 @@
                   <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}" />
                 </MultiBinding>
               </m3:ButtonSurfaceState.CheckedCornerRadius>
-              <m3:ComboBoxItemLayout>
+              <m3:ComboBoxItemLayout HorizontalArrangement="{TemplateBinding m3:MenuAppearance.HorizontalArrangement}">
                 <m3:ComboBoxItemLayout.LeadingSpacing>
                   <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}" Priority="Template">
                     <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource TemplatedParent}" />

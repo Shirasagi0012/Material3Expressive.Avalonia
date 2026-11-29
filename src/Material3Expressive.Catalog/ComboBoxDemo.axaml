@@ -11,8 +11,8 @@
         <ComboBox Grid.Row="1" m3:MenuAppearance.ColorStyle="Vibrant" m3:MaterialPrecisionPointer.IsEnabled="True" m3:MaterialComboBox.Label="City" PlaceholderText="Choose a city"
                   m3:MaterialComboBox.SupportingText="The menu matches this field" SelectedIndex="0">
           <ComboBoxItem>Shanghai</ComboBoxItem>
-          <ComboBoxItem>Hangzhou</ComboBoxItem>
-          <ComboBoxItem>Nanjing</ComboBoxItem>
+          <ComboBoxItem m3:MenuAppearance.HorizontalArrangement="SpaceBetween">Hangzhou</ComboBoxItem>
+          <ComboBoxItem m3:MenuAppearance.HorizontalArrangement="Center">Nanjing</ComboBoxItem>
         </ComboBox>
         <ComboBox Grid.Row="1" Grid.Column="1" Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
                   m3:MaterialComboBox.MenuBackground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"

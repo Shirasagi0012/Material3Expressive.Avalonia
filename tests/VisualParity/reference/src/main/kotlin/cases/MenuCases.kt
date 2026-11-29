@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 data class MenuConfig(val variant:String="standard", val selected:Boolean=false, val enabled:Boolean=true,
     val dark:Boolean=false, val rtl:Boolean=false, val icon:Boolean=true, val width:Double=200.0,
     val contentWidth:Double=48.0, val contentHeight:Double=16.0, val action:String="none", val selectedIcon:Boolean=false, val nativeCheck:Boolean=false, val autoWidth:Boolean=false, val comboItem:Boolean=false,
-    val precision:Boolean=false,val trailing:Boolean=false,val path:String="none")
+    val precision:Boolean=false,val trailing:Boolean=false,val path:String="none",val arrangement:String?=null)
 
 @ParitySuite("menu")
 class MenuCases {
@@ -125,6 +125,13 @@ class MenuCases {
                                 shapes=if(config.path=="none")MenuDefaults.itemShapes() else MenuItemShapes(if(config.path=="rounded") RoundedCornerShape(20.dp,4.dp,12.dp,2.dp) else CutCornerShape(20.dp,4.dp,12.dp,2.dp),
                                     when(config.path){"rounded","round-cut"->RoundedCornerShape(35);"cut"->CutCornerShape(35);"generic"->NotchedShape;else->MenuDefaults.itemShapes().selectedShape}),
                                 modifier=itemProbe.modifier(),leadingIcon=icon,enabled=config.enabled,
+                                horizontalArrangement=when(config.arrangement) {
+                                    "center"->Arrangement.Center
+                                    "spacebetween"->Arrangement.SpaceBetween
+                                    "overlap"->Arrangement.spacedBy((-5.25).dp,Alignment.CenterHorizontally)
+                                    "absolute-spaced"->Arrangement.Absolute.spacedBy(7.25.dp,Alignment.End)
+                                    else->MenuDefaults.DropdownMenuItemHorizontalArrangement
+                                },
                                 contentPadding=if(config.comboItem) ExposedDropdownMenuDefaults.ItemContentPadding else MenuDefaults.DropdownMenuSelectableItemContentPadding,
                                 selectedLeadingIcon=if(config.nativeCheck) ({Icon(Icons.Filled.Check,null,Modifier.size(20.dp))}) else if(config.selectedIcon) ({Box(Modifier.size(20.dp).background(LocalContentColor.current))}) else null,
                                 colors=if(config.variant=="vibrant") MenuDefaults.selectableItemVibrantColors() else MenuDefaults.selectableItemColors())

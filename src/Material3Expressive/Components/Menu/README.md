@@ -125,7 +125,7 @@ source.Emit(new MaterialInteractionEvent.HoverExit(hover));
 例如在窗口、锚点容器或 `<m3:DropdownMenuPopup m3:MaterialPrecisionPointer.IsEnabled="True" ... />` 上开启。
 启用后左右留白为 start 16 / end 10 DIP、上下 12 DIP，首尾内容间距为 12 DIP；项目高度规则保持原值。
 支持打开时切换、局部关闭及显式 `Padding` / `LeadingSpacing` / `TrailingSpacing` 覆盖。
-后两个间距属性用于独立项；原生项可用 `HorizontalArrangement` 覆盖排列。
+后两个间距属性用于独立项；原生项可用 `HorizontalArrangement` 覆盖排列。原生 ComboBox 的 Expressive 项同样可设置 `MenuAppearance.HorizontalArrangement`，示例见 [ComboBox](../ComboBox/README.md)。
 未显式指定尺寸的尾部 MaterialSymbol 和原生子菜单箭头由 20 改为 24 DIP，任意尾部内容保持自身尺寸，
 尾部槽的最小宽度仍为 20 DIP。默认值可用 `Comp.Menu.PrecisionItemPadding`、`PrecisionContentSpacing`
 和 `PrecisionTrailingIconSize` Token 配置。Catalog 的 Native menus 与 grouped / selectable 示例提供开关。

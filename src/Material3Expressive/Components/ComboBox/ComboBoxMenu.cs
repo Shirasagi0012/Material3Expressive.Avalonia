@@ -23,15 +23,34 @@ internal sealed class ComboBoxItemLayout : Panel
         AvaloniaProperty.Register<ComboBoxItemLayout, double>(nameof(LeadingSpacing), 8d);
     public double LeadingSpacing { get => GetValue(LeadingSpacingProperty); set => SetValue(LeadingSpacingProperty, value); }
 
-    static ComboBoxItemLayout() => AffectsMeasure<ComboBoxItemLayout>(LeadingSpacingProperty);
+    public static readonly StyledProperty<MaterialHorizontalArrangement?> HorizontalArrangementProperty =
+        AvaloniaProperty.Register<ComboBoxItemLayout, MaterialHorizontalArrangement?>(nameof(HorizontalArrangement));
+    public MaterialHorizontalArrangement? HorizontalArrangement
+    {
+        get => GetValue(HorizontalArrangementProperty);
+        set => SetValue(HorizontalArrangementProperty, value);
+    }
+
+    static ComboBoxItemLayout()
+    {
+        AffectsMeasure<ComboBoxItemLayout>(LeadingSpacingProperty, HorizontalArrangementProperty);
+        AffectsArrange<ComboBoxItemLayout>(FlowDirectionProperty);
+    }
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Children.Count != 2) return default;
         var icon = Children[0];
         var text = Children[1];
         icon.Measure(availableSize);
-        text.Measure(new Size(Math.Max(0, availableSize.Width - icon.DesiredSize.Width - LeadingSpacing), availableSize.Height));
-        return new Size(icon.DesiredSize.Width + LeadingSpacing + text.DesiredSize.Width,
+        var spacing = LeadingSpacing;
+        if (HorizontalArrangement is { } arrangement)
+        {
+            var density = LayoutHelper.GetLayoutScale(this);
+            spacing = Math.Min(MathUtils.DipToPx(arrangement.Spacing, density) / density,
+                Math.Max(0, availableSize.Width - icon.DesiredSize.Width));
+        }
+        text.Measure(new Size(Math.Max(0, availableSize.Width - icon.DesiredSize.Width - spacing), availableSize.Height));
+        return new Size(Math.Max(0, icon.DesiredSize.Width + spacing + text.DesiredSize.Width),
             Math.Max(icon.DesiredSize.Height, text.DesiredSize.Height));
     }
 
@@ -40,6 +59,22 @@ internal sealed class ComboBoxItemLayout : Panel
         if (Children.Count != 2) return finalSize;
         var icon = Children[0];
         var text = Children[1];
+        if (HorizontalArrangement is { } arrangement)
+        {
+            var density = LayoutHelper.GetLayoutScale(this);
+            var total = MathUtils.DipToPx(finalSize.Width, density);
+            Span<int> sizes = [MathUtils.DipToPx(icon.DesiredSize.Width, density), MathUtils.DipToPx(text.DesiredSize.Width, density)];
+            Span<int> positions = stackalloc int[2];
+            arrangement.Arrange(density, total, sizes, FlowDirection, positions);
+            for (var i = 0; i < 2; i++)
+            {
+                var child = Children[i];
+                var left = FlowDirection == FlowDirection.RightToLeft ? total - positions[i] - sizes[i] : positions[i];
+                var top = MathUtils.RoundToInt((finalSize.Height - child.DesiredSize.Height) * density / 2);
+                child.Arrange(new Rect(left / density, top / density, sizes[i] / density, child.DesiredSize.Height));
+            }
+            return finalSize;
+        }
         icon.Arrange(new Rect(0, (finalSize.Height - icon.DesiredSize.Height) / 2, icon.DesiredSize.Width, icon.DesiredSize.Height));
         var x = icon.DesiredSize.Width + LeadingSpacing;
         text.Arrange(new Rect(x, (finalSize.Height - text.DesiredSize.Height) / 2, Math.Max(0, finalSize.Width - x), text.DesiredSize.Height));

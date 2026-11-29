@@ -15,6 +15,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -736,6 +737,39 @@ public class ComboBoxTests
             Settle(clock, window);
             Assert.Equal(Expected(Comp.Menu.BaselineContainer), Brush(surface.Background));
             Assert.DoesNotContain(selected.GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.True(box.IsDropDownOpen);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplicitRowArrangementChangesInPlaceAndClearsToMenuSpacing(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            var row = new ComboBoxItem { Content = "Item" };
+            box.Width = 240; box.Items.Add(row); box.SelectedIndex = 0;
+            box.IsDropDownOpen = true; Settle(clock, window);
+            var layout = row.GetVisualDescendants().OfType<ComboBoxItemLayout>().Single();
+            var icon = layout.Children[0]; var label = layout.Children[1];
+            var plainX = label.Bounds.X;
+            MenuAppearance.SetHorizontalArrangement(row, MaterialHorizontalArrangement.SpaceBetween);
+            window.UpdateLayout();
+            Assert.Equal(0, icon.Bounds.X, 2);
+            Assert.Equal(layout.Bounds.Width, label.Bounds.Right, 2);
+            Assert.True(label.Bounds.X > plainX);
+            MenuAppearance.SetHorizontalArrangement(row, MaterialHorizontalArrangement.SpacedBy(-4, Avalonia.Layout.HorizontalAlignment.Center));
+            window.UpdateLayout();
+            Assert.Equal(icon.Bounds.Right - 4, label.Bounds.X, 2);
+            row.ClearValue(MenuAppearance.HorizontalArrangementProperty);
+            window.UpdateLayout();
+            Assert.Equal(plainX, label.Bounds.X, 2);
             Assert.Equal(0, box.SelectedIndex);
             Assert.True(box.IsDropDownOpen);
         }

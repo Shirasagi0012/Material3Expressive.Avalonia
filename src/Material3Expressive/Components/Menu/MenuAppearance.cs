@@ -11,9 +11,12 @@ public enum MenuColorStyle { Standard, Vibrant }
 public static class MenuAppearance
 {
     public static readonly AttachedProperty<Foundation.MaterialHorizontalArrangement?> HorizontalArrangementProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, Foundation.MaterialHorizontalArrangement?>("HorizontalArrangement", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, Foundation.MaterialHorizontalArrangement?>("HorizontalArrangement", typeof(MenuAppearance));
     public static Foundation.MaterialHorizontalArrangement? GetHorizontalArrangement(MenuItem owner) => owner.GetValue(HorizontalArrangementProperty);
     public static void SetHorizontalArrangement(MenuItem owner, Foundation.MaterialHorizontalArrangement? value) => owner.SetValue(HorizontalArrangementProperty, value);
+
+    public static Foundation.MaterialHorizontalArrangement? GetHorizontalArrangement(ComboBoxItem owner) => owner.GetValue(HorizontalArrangementProperty);
+    public static void SetHorizontalArrangement(ComboBoxItem owner, Foundation.MaterialHorizontalArrangement? value) => owner.SetValue(HorizontalArrangementProperty, value);
 
     public static readonly AttachedProperty<Foundation.Rendering.MaterialShape?> ShapeProperty =
         AvaloniaProperty.RegisterAttached<MenuItem, Foundation.Rendering.MaterialShape?>("Shape", typeof(MenuAppearance));
