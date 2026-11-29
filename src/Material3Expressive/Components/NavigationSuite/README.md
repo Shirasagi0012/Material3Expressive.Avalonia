@@ -36,7 +36,7 @@
 
 将 Scaffold 或独立容器设为 `Variant="Classic"` 可使用传统目的地布局。自动模式在窄窗或矮窗使用底栏，其余窗口使用窄轨。传统底栏与窄轨支持 `AlwaysShowLabel="False"`，选中时标签随指示器显示。可在项目的 `ClassicColors` 中分别配置底栏、窄轨和抽屉，短栏及宽轨使用自己的主题颜色。Classic 页面只包含目的地与正文，主操作由页面内容承载。
 
-需要自定义导航控件时，使用低层布局 `NavigationSuiteScaffoldLayout` 的 `NavigationSuite` 槽。独立使用的 `NavigationSuite` 根据当前窗口选择类型。置于布局中时，它跟随布局的 `NavigationSuiteType`。可用 `NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(window), isTabletop)` 更新布局，传统策略使用 `CalculateFromAdaptiveInfo`。容器和个别项目都可显式指定类型。
+需要自定义导航控件时，使用低层布局 `NavigationSuiteScaffoldLayout` 的 `NavigationSuite` 槽。独立使用的 `NavigationSuite` 根据当前窗口选择类型。独立容器及 Scaffold 可通过 `WindowPosture` 提供折叠姿态，自动类型随姿态更新。置于布局中时，它跟随布局的 `NavigationSuiteType`。可用 `NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(window), isTabletop)` 更新布局，传统策略使用 `CalculateFromAdaptiveInfo`。容器和个别项目都可显式指定类型。
 
 `await layout.State.HideAsync()`、`ShowAsync()`、`ToggleAsync()` 驱动显隐。`SnapToAsync` 立即切换状态，布局仍播放自己的动画。应用可以共享或实现 `INavigationSuiteScaffoldState`。默认状态使用 `Save()` 保存目标，并通过构造器恢复。
 

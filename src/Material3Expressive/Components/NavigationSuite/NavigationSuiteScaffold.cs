@@ -18,6 +18,10 @@ namespace Material3Expressive.Components;
 /// <summary>Adaptive Material page containing destinations, a primary action and a body.</summary>
 public sealed class NavigationSuiteScaffold : ContentControl
 {
+    public static readonly StyledProperty<WindowPosture?> WindowPostureProperty =
+        NavigationSuite.WindowPostureProperty.AddOwner<NavigationSuiteScaffold>();
+    public WindowPosture? WindowPosture { get => GetValue(WindowPostureProperty); set => SetValue(WindowPostureProperty, value); }
+
     public static readonly StyledProperty<NavigationSuiteVariant> VariantProperty =
         NavigationSuite.VariantProperty.AddOwner<NavigationSuiteScaffold>();
     public NavigationSuiteVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
@@ -129,14 +133,14 @@ public sealed class NavigationSuiteScaffold : ContentControl
         if (change.Property == FlowDirectionProperty) UpdateInsets();
         if (change.Property == NavigationItemsSourceProperty && _navigation is not null)
             _navigation.ItemsSource = NavigationItemsSource ?? NavigationItems;
-        if (change.Property == NavigationSuiteTypeProperty || change.Property == VariantProperty || change.Property == PrimaryActionContentProperty ||
+        if (change.Property == NavigationSuiteTypeProperty || change.Property == WindowPostureProperty || change.Property == VariantProperty || change.Property == PrimaryActionContentProperty ||
             change.Property == PrimaryActionContentTemplateProperty) UpdatePresentation();
     }
 
     private void UpdatePresentation()
     {
         if (_layout is null || _window is null) return;
-        var kind = NavigationSuiteType ?? NavigationSuiteScaffoldDefaults.SelectType(Variant, _window);
+        var kind = NavigationSuiteType ?? NavigationSuiteScaffoldDefaults.SelectType(Variant, _window, WindowPosture);
         var action = Variant == NavigationSuiteVariant.Classic ? null : kind switch
         {
             Kind.None => null,

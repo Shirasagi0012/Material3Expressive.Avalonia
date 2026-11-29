@@ -1,13 +1,13 @@
 # 组件全景索引
 
-本文为系统全部 59 个组件的全局索引全景图。
+本文为系统全部 60 个组件的全局索引全景图。
 每个组件目录严格遵循双文件架构：`README.md` 面向外部业务开发者，提供使用示例与参数说明；`INTERNALS.md` 面向框架维护者与 AI Agent，提供上游基线映射、核心机制与已知差异。通用规则见 [组件文档与维护规约](COMPONENT_DOCS.md)。
 
 ---
 
 ## 概览统计
 
-- **已纳管组件总数**：59 个
+- **已纳管组件总数**：60 个
 
 ---
 
@@ -72,6 +72,7 @@
 | --- | --- | --- | --- | --- |
 | `Surface` | 基础表面容器，承载背景、阴影、圆角/切角/自定义轮廓与描边 | [README](../src/Material3Expressive/Components/Surface/README.md) | [INTERNALS](../src/Material3Expressive/Components/Surface/INTERNALS.md) | |
 | `Card` | 填充、抬升与描边卡片，支持自定义轮廓、权重内容宿主和子项对齐线 | [README](../src/Material3Expressive/Components/Card/README.md) | [INTERNALS](../src/Material3Expressive/Components/Card/INTERNALS.md) | |
+| `PaneScaffoldDirective` | 自适应窗格分区、紧凑双栏、首选尺寸及铰链避让 | [README](../src/Material3Expressive/Components/PaneScaffold/README.md) | [INTERNALS](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) | |
 | `Scaffold` | 屏幕标准槽位骨架，自动处理窗口插桩与内边距传播 | [README](../src/Material3Expressive/Components/Scaffold/README.md) | [INTERNALS](../src/Material3Expressive/Components/Scaffold/INTERNALS.md) | |
 | `ListItem` | 基线五槽列表行、标准交互列表行、分段列表行、六状态圆角/切角形变及受控选择 | [README](../src/Material3Expressive/Components/ListItem/README.md) | [INTERNALS](../src/Material3Expressive/Components/ListItem/INTERNALS.md) | |
 | `DragHandle` | 三状态竖向拖动手柄、切角/自定义轮廓与共享交互反馈 | [README](../src/Material3Expressive/Components/DragHandle/README.md) | [INTERNALS](../src/Material3Expressive/Components/DragHandle/INTERNALS.md) | |

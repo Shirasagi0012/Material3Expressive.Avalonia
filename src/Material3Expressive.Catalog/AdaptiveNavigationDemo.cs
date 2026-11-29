@@ -45,10 +45,15 @@ public partial class AdaptiveNavigationDemo : Window
             NavigationDrawerContainerColor: background) : null;
     }
 
+    private void ChangePosture(object? sender, RoutedEventArgs e) => UpdateSizeClass();
+
     private void UpdateSizeClass()
     {
-        var size = WindowSizeClass.Calculate(this);
+        var info = WindowAdaptiveInfo.Calculate(this, Tabletop.IsChecked == true ? new WindowPosture(isTabletop: true) : null);
+        var size = info.WindowSizeClass;
+        var directive = PaneScaffoldDirective.Calculate(info);
+        LayoutHost.WindowPosture = info.WindowPosture;
         LayoutHost.NavigationSuiteType = TypeOverride.SelectedItem as NavigationSuiteType?;
-        SizeClassLabel.Text = $"{size.WidthSizeClass} width · {size.HeightSizeClass} height";
+        SizeClassLabel.Text = $"{size.WidthSizeClass} width · {size.HeightSizeClass} height · {directive.MaxHorizontalPartitions} × {directive.MaxVerticalPartitions} partitions";
     }
 }

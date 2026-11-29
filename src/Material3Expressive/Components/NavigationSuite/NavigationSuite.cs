@@ -31,6 +31,10 @@ public sealed record NavigationSuiteColors(
 /// <summary>Presents one destination collection in the Material navigation component for the current window.</summary>
 public sealed class NavigationSuite : Decorator
 {
+    public static readonly StyledProperty<WindowPosture?> WindowPostureProperty =
+        AvaloniaProperty.Register<NavigationSuite, WindowPosture?>(nameof(WindowPosture));
+    public WindowPosture? WindowPosture { get => GetValue(WindowPostureProperty); set => SetValue(WindowPostureProperty, value); }
+
     public static readonly StyledProperty<NavigationSuiteVariant> VariantProperty =
         AvaloniaProperty.Register<NavigationSuite, NavigationSuiteVariant>(nameof(Variant));
     public NavigationSuiteVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
@@ -98,7 +102,7 @@ public sealed class NavigationSuite : Decorator
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == NavigationSuiteTypeProperty || change.Property == VariantProperty) Present();
+        if (change.Property == NavigationSuiteTypeProperty || change.Property == WindowPostureProperty || change.Property == VariantProperty) Present();
         if (_itemsHost is not null && change.Property == ItemsSourceProperty) _itemsHost.ItemsSource = ItemsSource ?? Items;
         if (_itemsHost is not null && change.Property == ItemTemplateProperty) _itemsHost.ItemTemplate = ItemTemplate;
         if (_header is not null && Variant == NavigationSuiteVariant.Expressive && (change.Property == PrimaryActionContentProperty || change.Property == PrimaryActionContentTemplateProperty))
@@ -118,7 +122,7 @@ public sealed class NavigationSuite : Decorator
     {
         if (_window is null) return;
         var kind = NavigationSuiteType ?? _layout?.NavigationSuiteType ??
-            NavigationSuiteScaffoldDefaults.SelectType(Variant, _window);
+            NavigationSuiteScaffoldDefaults.SelectType(Variant, _window, WindowPosture);
         if (kind == _effectiveType && _presentedVariant == Variant) return;
         _presentedVariant = Variant;
         var classic = Variant == NavigationSuiteVariant.Classic;

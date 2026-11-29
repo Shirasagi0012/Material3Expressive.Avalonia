@@ -314,9 +314,9 @@ public class DialogTests
         Assert.Null(window.MotionRoot.Diagnostics.LastError);
     }
 
-    internal static MotionTestWindow Show(Control content, double height = 300, bool fluent = false)
+    internal static MotionTestWindow Show(Control content, double height = 300, bool fluent = false, double width = 520)
     {
-        var window = new MotionTestWindow { Width = 520, Height = height };
+        var window = new MotionTestWindow { Width = width, Height = height };
         // A real Window template enables PopupOverlayLayer through OnApplyTemplate; an arbitrary
         // VisualLayerManager in Content only supplies the ordinary OverlayLayer.
         if (fluent) window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());

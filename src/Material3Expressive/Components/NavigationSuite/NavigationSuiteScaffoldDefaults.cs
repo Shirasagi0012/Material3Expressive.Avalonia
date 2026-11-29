@@ -2,11 +2,17 @@ namespace Material3Expressive.Components;
 
 public static class NavigationSuiteScaffoldDefaults
 {
-    internal static NavigationSuiteType SelectType(NavigationSuiteVariant variant, Avalonia.Controls.TopLevel window)
+    internal static NavigationSuiteType SelectType(NavigationSuiteVariant variant, Avalonia.Controls.TopLevel window, WindowPosture? posture)
     {
-        var size = WindowSizeClass.Calculate(window);
-        return variant == NavigationSuiteVariant.Classic ? CalculateFromAdaptiveInfo(size) : NavigationSuiteTypeFor(size);
+        var info = WindowAdaptiveInfo.Calculate(window, posture);
+        return variant == NavigationSuiteVariant.Classic ? CalculateFromAdaptiveInfo(info) : NavigationSuiteTypeFor(info);
     }
+
+    public static NavigationSuiteType NavigationSuiteTypeFor(WindowAdaptiveInfo info) =>
+        NavigationSuiteTypeFor(info.WindowSizeClass, info.WindowPosture.IsTabletop);
+
+    public static NavigationSuiteType CalculateFromAdaptiveInfo(WindowAdaptiveInfo info) =>
+        CalculateFromAdaptiveInfo(info.WindowSizeClass, info.WindowPosture.IsTabletop);
 
     /// <summary>Expressive navigation selection. Compact width takes priority over tabletop posture.</summary>
     public static NavigationSuiteType NavigationSuiteTypeFor(WindowSizeClass window, bool isTabletop = false) =>

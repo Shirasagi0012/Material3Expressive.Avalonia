@@ -21,6 +21,7 @@
       <TextBlock x:Name="Destination" FontSize="26" Text="Inbox" />
       <TextBlock x:Name="SizeClassLabel" FontSize="20" />
       <ComboBox x:Name="TypeOverride" />
+      <CheckBox x:Name="Tabletop" Content="Tabletop posture" IsCheckedChanged="ChangePosture" />
       <CheckBox Content="Classic navigation (show Archive label on selection)" IsCheckedChanged="ChangeVariant" />
       <Button Content="Show / hide navigation" Click="ToggleNavigation" />
       <CheckBox Content="Use custom navigation colors" IsCheckedChanged="SetNavigationColors" />
