@@ -37,7 +37,12 @@
         </m3:AnimatedPane>
       </m3:ListDetailPaneScaffold.DetailPane>
       <m3:ListDetailPaneScaffold.ExtraPane>
-        <m3:AnimatedPane m3:ThreePaneScaffold.PreferredWidth="200">
+        <m3:AnimatedPane m3:ThreePaneScaffold.PreferredWidth="240" m3:ThreePaneScaffold.PreferredHeight="160">
+          <m3:AnimatedPane.DragToResizeHandle>
+            <Border Height="32" Background="Transparent">
+              <Border Width="32" Height="4" CornerRadius="2" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+            </Border>
+          </m3:AnimatedPane.DragToResizeHandle>
           <TextBlock Text="Sender · Travel desk" />
         </m3:AnimatedPane>
       </m3:ListDetailPaneScaffold.ExtraPane>

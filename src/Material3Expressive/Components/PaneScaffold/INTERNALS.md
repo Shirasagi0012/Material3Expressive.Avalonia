@@ -48,3 +48,11 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 
 `LevitatedPaneScrim.kt` 在两份固定源码使用 32% 黑色和无 indication 的 clickable。默认空动作保留点击语义；显式回调前的 clearAndSetSemantics 隐去其可访问性动作。Avalonia 复用 Button 的鼠标、焦点和键盘点击，只渲染全尺寸背景。`LevitatedPaneScrimTests` 及双端 `levitated-pane-scrim` 覆盖阻挡、释放后关闭和点击穿透时机。
 默认色和自定义色各运行两种点击策略，共 28 次采样；全图和两层点击计数逐帧相等，重复稳定。
+
+### 浮层拖拽尺寸
+
+固定两端的 `DragToResizeState.kt` 在首次创建时按布局方向解析 Start / End。只在指定轴更新尺寸，使用 Float 保留小数，布局读取时截断。默认态点击直接到目标，其他状态从当前尺寸、零速度起播默认 Float 弹簧；拖拽不带惯性。句柄和整窗格复用同一输入实现，前者接入 MaterialSurface 的 indication。`PaneResizeTests` 及双端 `pane-resize` 检查四种边缘、RTL、点击、拖拽和回到最后拖动尺寸。
+
+AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本轮按 AndroidX 提供 Shape；双端手柄场景使用两端共有的默认矩形，自定义外形尚未双端验证。
+
+六种停靠与布局方向组合共 96 次采样，90 次在原有容差内，6 次不同。差异帧为 4 倍密度下弹簧行进中的单物理像素。拖动、展开、折叠、返回手动大小和再次点击的终点几何均相等；阴影与手柄状态层仍有光栅差。两端还有一处可观察的边界行为：从折叠弹回手动尺寸时，起始帧仍位于最小值并重新设置 Collapsed；下一次点击仍指向该手动尺寸。双端保留了第四次点击的采样。

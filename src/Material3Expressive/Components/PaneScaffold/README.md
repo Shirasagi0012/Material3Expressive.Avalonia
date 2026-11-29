@@ -93,3 +93,13 @@ if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
 ### 浮层遮罩
 
 在需要模态浮层时把 `new LevitatedPaneScrim()` 传入 `PaneAdaptStrategy.Levitate` 的 `Scrim`。默认拦截下层点击；设置 `DismissAction` 可请求导航返回，设置 `Background` 可改变颜色。Catalog 的 **Float sender details** 将发件人放入浮层，点击外围返回邮件。
+
+### 可拖拽的浮层
+
+```csharp
+var size = new DragToResizeState(DockedEdge.Bottom, minSize: 64, maxSize: 320);
+var sheet = new PaneAdaptStrategy.Levitate(new RelativePoint(.5, 1, RelativeUnit.Relative), scrim, size);
+navigator.AdaptStrategies = navigator.AdaptStrategies with { Tertiary = sheet };
+```
+
+停靠边决定拖拽的轴和方向，浮层的位置由 Alignment 决定。没有手柄时整块浮层接收拖拽；给 `AnimatedPane.DragToResizeHandle` 设置内容，手柄会占据浮层顶部的一行。点击依次展开、折叠、返回最后一次手动设置的大小。默认最小尺寸为 48 DIP，最大尺寸为可用空间；`Size` 和 `DispatchRawDelta` 使用物理像素。Catalog 中勾选 **Float sender details** 后打开 Sender，可以拖动发件人浮层顶部的手柄。

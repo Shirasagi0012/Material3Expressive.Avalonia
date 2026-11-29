@@ -8,7 +8,13 @@
     "EndOffsetAnchorDescription": "{0} DP’s van einde af",
     "PaneTitlePrimary": "Primêre paneel",
     "PaneTitleSecondary": "Sekondêre paneel",
-    "PaneTitleTertiary": "Tersiêre paneel"
+    "PaneTitleTertiary": "Tersiêre paneel",
+    "DragToResizeClickToExpandDescription": "vou uit",
+    "DragToResizeClickToCollapseDescription": "vou in",
+    "DragToResizeClickToPartiallyExpandDescription": "vou gedeeltelik uit",
+    "DragToResizeExpandedStateDescription": "uitgevou",
+    "DragToResizeCollapsedStateDescription": "ingevou",
+    "DragToResizePartiallyExpandedStateDescription": "gedeeltelik uitgevou"
   },
   "am": {
     "DragHandleContentDescription": "የፔን መዘርጋት መያዣ ይጎትቱ",
@@ -19,7 +25,13 @@
     "EndOffsetAnchorDescription": "{0} ዲፒዎች ከማብቂያ",
     "PaneTitlePrimary": "ዋና ፔን",
     "PaneTitleSecondary": "ሁለተኛ ፔን",
-    "PaneTitleTertiary": "ሦስተኛ ፔን"
+    "PaneTitleTertiary": "ሦስተኛ ፔን",
+    "DragToResizeClickToExpandDescription": "ዘርጋ",
+    "DragToResizeClickToCollapseDescription": "ሰብስብ",
+    "DragToResizeClickToPartiallyExpandDescription": "በከፊል ዘርጋ",
+    "DragToResizeExpandedStateDescription": "ተዘርግቷል",
+    "DragToResizeCollapsedStateDescription": "ተሰብስቧል",
+    "DragToResizePartiallyExpandedStateDescription": "በከፊል የተዘረጋ"
   },
   "ar": {
     "DragHandleContentDescription": "مقبض السحب لتوسيع اللوحة",
@@ -30,7 +42,13 @@
     "EndOffsetAnchorDescription": "‏تعديل بمقدار وحدات بكسل مستقلة الكثافة عددها {0} من النهاية",
     "PaneTitlePrimary": "اللوحة الأساسية",
     "PaneTitleSecondary": "اللوحة الثانوية",
-    "PaneTitleTertiary": "اللوحة التكميلية"
+    "PaneTitleTertiary": "اللوحة التكميلية",
+    "DragToResizeClickToExpandDescription": "توسيع",
+    "DragToResizeClickToCollapseDescription": "تصغير",
+    "DragToResizeClickToPartiallyExpandDescription": "التوسيع جزئيًا",
+    "DragToResizeExpandedStateDescription": "تم التوسيع",
+    "DragToResizeCollapsedStateDescription": "تم التصغير",
+    "DragToResizePartiallyExpandedStateDescription": "تم التوسيع جزئيًا"
   },
   "az": {
     "DragHandleContentDescription": "Panelin genişləndirilməsi üçün sürükləmə tutacağı",
@@ -41,7 +59,13 @@
     "EndOffsetAnchorDescription": "Sondan {0} DP",
     "PaneTitlePrimary": "Əsas panel",
     "PaneTitleSecondary": "İkinci dərəcəli panel",
-    "PaneTitleTertiary": "Üçüncü dərəcəli panel"
+    "PaneTitleTertiary": "Üçüncü dərəcəli panel",
+    "DragToResizeClickToExpandDescription": "genişləndirin",
+    "DragToResizeClickToCollapseDescription": "yığcamlaşdırın",
+    "DragToResizeClickToPartiallyExpandDescription": "qismən genişləndirin",
+    "DragToResizeExpandedStateDescription": "genişləndirilib",
+    "DragToResizeCollapsedStateDescription": "yığcamlaşdırılıb",
+    "DragToResizePartiallyExpandedStateDescription": "qismən genişləndirilib"
   },
   "be": {
     "DragHandleContentDescription": "Маркер перацягвання для разгортвання панэлі",
@@ -52,7 +76,13 @@
     "EndOffsetAnchorDescription": "{0} DP ад канца",
     "PaneTitlePrimary": "Асноўная панэль",
     "PaneTitleSecondary": "Панэль другога ўзроўню",
-    "PaneTitleTertiary": "Панэль трэцяга ўзроўню"
+    "PaneTitleTertiary": "Панэль трэцяга ўзроўню",
+    "DragToResizeClickToExpandDescription": "разгарнуць",
+    "DragToResizeClickToCollapseDescription": "згарнуць",
+    "DragToResizeClickToPartiallyExpandDescription": "часткова разгарнуць",
+    "DragToResizeExpandedStateDescription": "разгорнута",
+    "DragToResizeCollapsedStateDescription": "згорнута",
+    "DragToResizePartiallyExpandedStateDescription": "часткова разгорнута"
   },
   "bg": {
     "DragHandleContentDescription": "Манипулатор за преместване с плъзгане за разширяване на панела",
@@ -63,7 +93,13 @@
     "EndOffsetAnchorDescription": "{0} независещи от плътността пиксели от края",
     "PaneTitlePrimary": "Основен панел",
     "PaneTitleSecondary": "Вторичен панел",
-    "PaneTitleTertiary": "Третичен панел"
+    "PaneTitleTertiary": "Третичен панел",
+    "DragToResizeClickToExpandDescription": "разгъване",
+    "DragToResizeClickToCollapseDescription": "свиване",
+    "DragToResizeClickToPartiallyExpandDescription": "частично разгъване",
+    "DragToResizeExpandedStateDescription": "разгънато",
+    "DragToResizeCollapsedStateDescription": "свито",
+    "DragToResizePartiallyExpandedStateDescription": "частично разгънато"
   },
   "bn": {
     "DragHandleContentDescription": "প্যানেল বড় করার টেনে আনার হ্যান্ডেল",
@@ -74,7 +110,13 @@
     "EndOffsetAnchorDescription": "শেষের দিক থেকে {0} DPs",
     "PaneTitlePrimary": "প্রাথমিক প্যানেল",
     "PaneTitleSecondary": "সেকেন্ডারি প্যানেল",
-    "PaneTitleTertiary": "টার্শিয়ারি প্যানেল"
+    "PaneTitleTertiary": "টার্শিয়ারি প্যানেল",
+    "DragToResizeClickToExpandDescription": "বড় করুন",
+    "DragToResizeClickToCollapseDescription": "আড়াল করুন",
+    "DragToResizeClickToPartiallyExpandDescription": "আংশিক বড় করুন",
+    "DragToResizeExpandedStateDescription": "বড় করা হয়েছে",
+    "DragToResizeCollapsedStateDescription": "আড়াল করা হয়েছে",
+    "DragToResizePartiallyExpandedStateDescription": "আংশিক বড় করা হয়েছে"
   },
   "bs": {
     "DragHandleContentDescription": "Ručica za prevlačenje radi proširenja okna",
@@ -85,7 +127,13 @@
     "EndOffsetAnchorDescription": "Tačke podataka od kraja: {0}",
     "PaneTitlePrimary": "Primarno okno",
     "PaneTitleSecondary": "Sekundarno okno",
-    "PaneTitleTertiary": "Tercijarno okno"
+    "PaneTitleTertiary": "Tercijarno okno",
+    "DragToResizeClickToExpandDescription": "proširivanje",
+    "DragToResizeClickToCollapseDescription": "sužavanje",
+    "DragToResizeClickToPartiallyExpandDescription": "djelimično proširivanje",
+    "DragToResizeExpandedStateDescription": "prošireno",
+    "DragToResizeCollapsedStateDescription": "suženo",
+    "DragToResizePartiallyExpandedStateDescription": "djelimično prošireno"
   },
   "ca": {
     "DragHandleContentDescription": "Ansa de posicionament l'expansió de la subfinestra",
@@ -96,7 +144,13 @@
     "EndOffsetAnchorDescription": "{0} píxels independents de la densitat des del final",
     "PaneTitlePrimary": "Subfinestra principal",
     "PaneTitleSecondary": "Subfinestra secundària",
-    "PaneTitleTertiary": "Subfinestra terciària"
+    "PaneTitleTertiary": "Subfinestra terciària",
+    "DragToResizeClickToExpandDescription": "desplega",
+    "DragToResizeClickToCollapseDescription": "replega",
+    "DragToResizeClickToPartiallyExpandDescription": "desplega parcialment",
+    "DragToResizeExpandedStateDescription": "s'ha desplegat",
+    "DragToResizeCollapsedStateDescription": "s'ha replegat",
+    "DragToResizePartiallyExpandedStateDescription": "s'ha desplegat parcialment"
   },
   "cs": {
     "DragHandleContentDescription": "Úchyt pro přetažení a rozbalení panelu",
@@ -107,7 +161,13 @@
     "EndOffsetAnchorDescription": "{0} DP od konce",
     "PaneTitlePrimary": "Primární panel",
     "PaneTitleSecondary": "Sekundární panel",
-    "PaneTitleTertiary": "Terciární panel"
+    "PaneTitleTertiary": "Terciární panel",
+    "DragToResizeClickToExpandDescription": "rozbalit",
+    "DragToResizeClickToCollapseDescription": "sbalit",
+    "DragToResizeClickToPartiallyExpandDescription": "částečně rozbalit",
+    "DragToResizeExpandedStateDescription": "rozbaleno",
+    "DragToResizeCollapsedStateDescription": "sbaleno",
+    "DragToResizePartiallyExpandedStateDescription": "částečně rozbaleno"
   },
   "da": {
     "DragHandleContentDescription": "Håndtag til udvidelse af rude",
@@ -118,7 +178,13 @@
     "EndOffsetAnchorDescription": "{0} DP'er fra slutningen",
     "PaneTitlePrimary": "Primær rude",
     "PaneTitleSecondary": "Sekundær rude",
-    "PaneTitleTertiary": "Tertiær rude"
+    "PaneTitleTertiary": "Tertiær rude",
+    "DragToResizeClickToExpandDescription": "udvid",
+    "DragToResizeClickToCollapseDescription": "skjul",
+    "DragToResizeClickToPartiallyExpandDescription": "udvid delvist",
+    "DragToResizeExpandedStateDescription": "udvidet",
+    "DragToResizeCollapsedStateDescription": "skjult",
+    "DragToResizePartiallyExpandedStateDescription": "delvist udvidet"
   },
   "de": {
     "DragHandleContentDescription": "Ziehpunkt zum Maximieren des Bereichs",
@@ -129,7 +195,13 @@
     "EndOffsetAnchorDescription": "{0} DPs vom Ende",
     "PaneTitlePrimary": "Primärer Bereich",
     "PaneTitleSecondary": "Sekundärer Bereich",
-    "PaneTitleTertiary": "Tertiärer Bereich"
+    "PaneTitleTertiary": "Tertiärer Bereich",
+    "DragToResizeClickToExpandDescription": "maximieren",
+    "DragToResizeClickToCollapseDescription": "minimieren",
+    "DragToResizeClickToPartiallyExpandDescription": "teilweise maximieren",
+    "DragToResizeExpandedStateDescription": "maximiert",
+    "DragToResizeCollapsedStateDescription": "minimiert",
+    "DragToResizePartiallyExpandedStateDescription": "teilweise maximiert"
   },
   "el": {
     "DragHandleContentDescription": "Λαβή μεταφοράς επέκτασης πλαισίου",
@@ -140,7 +212,13 @@
     "EndOffsetAnchorDescription": "{0} DPs από το τέλος",
     "PaneTitlePrimary": "Κύριο πλαίσιο",
     "PaneTitleSecondary": "Δευτερεύον πλαίσιο",
-    "PaneTitleTertiary": "Τριτεύον πλαίσιο"
+    "PaneTitleTertiary": "Τριτεύον πλαίσιο",
+    "DragToResizeClickToExpandDescription": "ανάπτυξη",
+    "DragToResizeClickToCollapseDescription": "σύμπτυξη",
+    "DragToResizeClickToPartiallyExpandDescription": "μερική ανάπτυξη",
+    "DragToResizeExpandedStateDescription": "αναπτυγμένo",
+    "DragToResizeCollapsedStateDescription": "συμπτυγμένo",
+    "DragToResizePartiallyExpandedStateDescription": "μερικώς αναπτυγμένo"
   },
   "en": {
     "DragHandleContentDescription": "Pane expansion drag handle",
@@ -151,7 +229,13 @@
     "EndOffsetAnchorDescription": "{0} DPs from end",
     "PaneTitlePrimary": "Primary pane",
     "PaneTitleSecondary": "Secondary pane",
-    "PaneTitleTertiary": "Tertiary pane"
+    "PaneTitleTertiary": "Tertiary pane",
+    "DragToResizeClickToExpandDescription": "expand",
+    "DragToResizeClickToCollapseDescription": "collapse",
+    "DragToResizeClickToPartiallyExpandDescription": "partially expand",
+    "DragToResizeExpandedStateDescription": "expanded",
+    "DragToResizeCollapsedStateDescription": "collapsed",
+    "DragToResizePartiallyExpandedStateDescription": "partially expanded"
   },
   "en-au": {
     "DragHandleContentDescription": "Pane expansion drag handle",
@@ -162,7 +246,13 @@
     "EndOffsetAnchorDescription": "{0} DPs from end",
     "PaneTitlePrimary": "Primary pane",
     "PaneTitleSecondary": "Secondary pane",
-    "PaneTitleTertiary": "Tertiary pane"
+    "PaneTitleTertiary": "Tertiary pane",
+    "DragToResizeClickToExpandDescription": "expand",
+    "DragToResizeClickToCollapseDescription": "collapse",
+    "DragToResizeClickToPartiallyExpandDescription": "partially expand",
+    "DragToResizeExpandedStateDescription": "expanded",
+    "DragToResizeCollapsedStateDescription": "collapsed",
+    "DragToResizePartiallyExpandedStateDescription": "partially expanded"
   },
   "en-ca": {
     "DragHandleContentDescription": "Pane expansion drag handle",
@@ -173,7 +263,13 @@
     "EndOffsetAnchorDescription": "{0} DPs from end",
     "PaneTitlePrimary": "Primary pane",
     "PaneTitleSecondary": "Secondary pane",
-    "PaneTitleTertiary": "Tertiary pane"
+    "PaneTitleTertiary": "Tertiary pane",
+    "DragToResizeClickToExpandDescription": "expand",
+    "DragToResizeClickToCollapseDescription": "collapse",
+    "DragToResizeClickToPartiallyExpandDescription": "partially expand",
+    "DragToResizeExpandedStateDescription": "expanded",
+    "DragToResizeCollapsedStateDescription": "collapsed",
+    "DragToResizePartiallyExpandedStateDescription": "partially expanded"
   },
   "en-gb": {
     "DragHandleContentDescription": "Pane expansion drag handle",
@@ -184,7 +280,13 @@
     "EndOffsetAnchorDescription": "{0} DPs from end",
     "PaneTitlePrimary": "Primary pane",
     "PaneTitleSecondary": "Secondary pane",
-    "PaneTitleTertiary": "Tertiary pane"
+    "PaneTitleTertiary": "Tertiary pane",
+    "DragToResizeClickToExpandDescription": "expand",
+    "DragToResizeClickToCollapseDescription": "collapse",
+    "DragToResizeClickToPartiallyExpandDescription": "partially expand",
+    "DragToResizeExpandedStateDescription": "expanded",
+    "DragToResizeCollapsedStateDescription": "collapsed",
+    "DragToResizePartiallyExpandedStateDescription": "partially expanded"
   },
   "en-in": {
     "DragHandleContentDescription": "Pane expansion drag handle",
@@ -195,7 +297,13 @@
     "EndOffsetAnchorDescription": "{0} DPs from end",
     "PaneTitlePrimary": "Primary pane",
     "PaneTitleSecondary": "Secondary pane",
-    "PaneTitleTertiary": "Tertiary pane"
+    "PaneTitleTertiary": "Tertiary pane",
+    "DragToResizeClickToExpandDescription": "expand",
+    "DragToResizeClickToCollapseDescription": "collapse",
+    "DragToResizeClickToPartiallyExpandDescription": "partially expand",
+    "DragToResizeExpandedStateDescription": "expanded",
+    "DragToResizeCollapsedStateDescription": "collapsed",
+    "DragToResizePartiallyExpandedStateDescription": "partially expanded"
   },
   "es": {
     "DragHandleContentDescription": "Controlador de arrastre para expandir el panel",
@@ -206,7 +314,13 @@
     "EndOffsetAnchorDescription": "{0} DPs desde el final",
     "PaneTitlePrimary": "Panel principal",
     "PaneTitleSecondary": "Panel secundario",
-    "PaneTitleTertiary": "Panel terciario"
+    "PaneTitleTertiary": "Panel terciario",
+    "DragToResizeClickToExpandDescription": "desplegar",
+    "DragToResizeClickToCollapseDescription": "contraer",
+    "DragToResizeClickToPartiallyExpandDescription": "desplegar parcialmente",
+    "DragToResizeExpandedStateDescription": "desplegado",
+    "DragToResizeCollapsedStateDescription": "contraído",
+    "DragToResizePartiallyExpandedStateDescription": "parcialmente desplegado"
   },
   "es-us": {
     "DragHandleContentDescription": "Controlador de arrastre para expandir el panel",
@@ -217,7 +331,13 @@
     "EndOffsetAnchorDescription": "{0} DP desde el final",
     "PaneTitlePrimary": "Panel principal",
     "PaneTitleSecondary": "Panel secundario",
-    "PaneTitleTertiary": "Panel terciario"
+    "PaneTitleTertiary": "Panel terciario",
+    "DragToResizeClickToExpandDescription": "expandir",
+    "DragToResizeClickToCollapseDescription": "contraer",
+    "DragToResizeClickToPartiallyExpandDescription": "expandir parcialmente",
+    "DragToResizeExpandedStateDescription": "expandido",
+    "DragToResizeCollapsedStateDescription": "contraído",
+    "DragToResizePartiallyExpandedStateDescription": "parcialmente expandido"
   },
   "et": {
     "DragHandleContentDescription": "Paani laiendamise lohistamispide",
@@ -228,7 +348,13 @@
     "EndOffsetAnchorDescription": "{0} DP-d lõpust",
     "PaneTitlePrimary": "Põhipaan",
     "PaneTitleSecondary": "Teisene paan",
-    "PaneTitleTertiary": "Kolmas paan"
+    "PaneTitleTertiary": "Kolmas paan",
+    "DragToResizeClickToExpandDescription": "laienda",
+    "DragToResizeClickToCollapseDescription": "ahenda",
+    "DragToResizeClickToPartiallyExpandDescription": "laienda osaliselt",
+    "DragToResizeExpandedStateDescription": "laiendatud",
+    "DragToResizeCollapsedStateDescription": "ahendatud",
+    "DragToResizePartiallyExpandedStateDescription": "osaliselt laiendatud"
   },
   "eu": {
     "DragHandleContentDescription": "Panelaren zabalera arrastatzeko kontrol-puntua",
@@ -239,7 +365,13 @@
     "EndOffsetAnchorDescription": "{0} dp amaieratik",
     "PaneTitlePrimary": "Panel nagusia",
     "PaneTitleSecondary": "Bigarren mailako panela",
-    "PaneTitleTertiary": "Hirugarren mailako panela"
+    "PaneTitleTertiary": "Hirugarren mailako panela",
+    "DragToResizeClickToExpandDescription": "zabaldu",
+    "DragToResizeClickToCollapseDescription": "tolestu",
+    "DragToResizeClickToPartiallyExpandDescription": "zabaldu partzialki",
+    "DragToResizeExpandedStateDescription": "zabalduta",
+    "DragToResizeCollapsedStateDescription": "tolestuta",
+    "DragToResizePartiallyExpandedStateDescription": "partzialki zabalduta"
   },
   "fa": {
     "DragHandleContentDescription": "دستگیره کشاندن برای از هم بازکردن اندازه قاب",
@@ -250,7 +382,13 @@
     "EndOffsetAnchorDescription": "‏‫{0} واحد DP از انتها",
     "PaneTitlePrimary": "قاب اصلی",
     "PaneTitleSecondary": "قاب دوم",
-    "PaneTitleTertiary": "قاب سوم"
+    "PaneTitleTertiary": "قاب سوم",
+    "DragToResizeClickToExpandDescription": "ازهم بازکردن",
+    "DragToResizeClickToCollapseDescription": "جمع کردن",
+    "DragToResizeClickToPartiallyExpandDescription": "تا حدودی ازهم باز شود",
+    "DragToResizeExpandedStateDescription": "ازهم باز شد",
+    "DragToResizeCollapsedStateDescription": "جمع شد",
+    "DragToResizePartiallyExpandedStateDescription": "تاحدی ازهم باز شده"
   },
   "fi": {
     "DragHandleContentDescription": "Ruudun laajennusvetokahva",
@@ -261,7 +399,13 @@
     "EndOffsetAnchorDescription": "{0} DP:tä lopusta",
     "PaneTitlePrimary": "Ensisijainen ruutu",
     "PaneTitleSecondary": "Toissijainen ruutu",
-    "PaneTitleTertiary": "Kolmas ruutu"
+    "PaneTitleTertiary": "Kolmas ruutu",
+    "DragToResizeClickToExpandDescription": "laajenna",
+    "DragToResizeClickToCollapseDescription": "tiivistä",
+    "DragToResizeClickToPartiallyExpandDescription": "laajenna osittain",
+    "DragToResizeExpandedStateDescription": "laajennettu",
+    "DragToResizeCollapsedStateDescription": "tiivistetty",
+    "DragToResizePartiallyExpandedStateDescription": "osittain laajennettu"
   },
   "fr": {
     "DragHandleContentDescription": "Poignée de déplacement pour développer les volets",
@@ -272,7 +416,13 @@
     "EndOffsetAnchorDescription": "{0} DP depuis la fin",
     "PaneTitlePrimary": "Volet principal",
     "PaneTitleSecondary": "Volet secondaire",
-    "PaneTitleTertiary": "Volet tertiaire"
+    "PaneTitleTertiary": "Volet tertiaire",
+    "DragToResizeClickToExpandDescription": "développer",
+    "DragToResizeClickToCollapseDescription": "réduire",
+    "DragToResizeClickToPartiallyExpandDescription": "développer partiellement",
+    "DragToResizeExpandedStateDescription": "développé",
+    "DragToResizeCollapsedStateDescription": "réduit",
+    "DragToResizePartiallyExpandedStateDescription": "partiellement développé"
   },
   "fr-ca": {
     "DragHandleContentDescription": "Poignée de déplacement d'extension du volet",
@@ -283,7 +433,13 @@
     "EndOffsetAnchorDescription": "{0} DPs à partir de la fin",
     "PaneTitlePrimary": "Volet principal",
     "PaneTitleSecondary": "Volet secondaire",
-    "PaneTitleTertiary": "Volet tertiaire"
+    "PaneTitleTertiary": "Volet tertiaire",
+    "DragToResizeClickToExpandDescription": "Développer",
+    "DragToResizeClickToCollapseDescription": "Réduire",
+    "DragToResizeClickToPartiallyExpandDescription": "Développer partiellement",
+    "DragToResizeExpandedStateDescription": "Développé",
+    "DragToResizeCollapsedStateDescription": "Réduit",
+    "DragToResizePartiallyExpandedStateDescription": "Partiellement développé"
   },
   "gl": {
     "DragHandleContentDescription": "Controlador de arrastre para despregar o panel",
@@ -294,7 +450,13 @@
     "EndOffsetAnchorDescription": "{0} DP desde o final",
     "PaneTitlePrimary": "Panel principal",
     "PaneTitleSecondary": "Panel secundario",
-    "PaneTitleTertiary": "Panel terciario"
+    "PaneTitleTertiary": "Panel terciario",
+    "DragToResizeClickToExpandDescription": "despregar",
+    "DragToResizeClickToCollapseDescription": "contraer",
+    "DragToResizeClickToPartiallyExpandDescription": "despregar parcialmente",
+    "DragToResizeExpandedStateDescription": "despregado",
+    "DragToResizeCollapsedStateDescription": "contraído",
+    "DragToResizePartiallyExpandedStateDescription": "despregado parcialmente"
   },
   "gu": {
     "DragHandleContentDescription": "વિભાગ વિસ્તરણ માટે ઑબ્જેક્ટ ખેંચવાનું હૅન્ડલ",
@@ -305,7 +467,13 @@
     "EndOffsetAnchorDescription": "અંતથી {0} DPs",
     "PaneTitlePrimary": "પ્રાથમિક વિભાગ",
     "PaneTitleSecondary": "ગૌણ વિભાગ",
-    "PaneTitleTertiary": "તૃતીય વિભાગ"
+    "PaneTitleTertiary": "તૃતીય વિભાગ",
+    "DragToResizeClickToExpandDescription": "મોટો કરો",
+    "DragToResizeClickToCollapseDescription": "નાનો કરો",
+    "DragToResizeClickToPartiallyExpandDescription": "આંશિક રીતે મોટો કરો",
+    "DragToResizeExpandedStateDescription": "મોટો કર્યો",
+    "DragToResizeCollapsedStateDescription": "નાનો કર્યો",
+    "DragToResizePartiallyExpandedStateDescription": "આંશિક રીતે મોટો કર્યો"
   },
   "hi": {
     "DragHandleContentDescription": "पैनल को बड़ा करने के लिए, खींचकर छोड़ने वाला हैंडल",
@@ -316,7 +484,13 @@
     "EndOffsetAnchorDescription": "आखिर में {0} डीपी",
     "PaneTitlePrimary": "प्राइमरी पैनल",
     "PaneTitleSecondary": "सेकंडरी पैनल",
-    "PaneTitleTertiary": "टर्शरी पैनल"
+    "PaneTitleTertiary": "टर्शरी पैनल",
+    "DragToResizeClickToExpandDescription": "बड़ा करें",
+    "DragToResizeClickToCollapseDescription": "छोटा करें",
+    "DragToResizeClickToPartiallyExpandDescription": "कुछ हिस्से को बड़ा करें",
+    "DragToResizeExpandedStateDescription": "बड़ा किया गया",
+    "DragToResizeCollapsedStateDescription": "छोटा किया गया",
+    "DragToResizePartiallyExpandedStateDescription": "कुछ हिस्से को बड़ा किया गया"
   },
   "hr": {
     "DragHandleContentDescription": "Marker za povlačenje proširenja okna",
@@ -327,7 +501,13 @@
     "EndOffsetAnchorDescription": "{0} DP-ova od kraja",
     "PaneTitlePrimary": "Primarno okno",
     "PaneTitleSecondary": "Sekundarno okno",
-    "PaneTitleTertiary": "Tercijarno okno"
+    "PaneTitleTertiary": "Tercijarno okno",
+    "DragToResizeClickToExpandDescription": "proširi",
+    "DragToResizeClickToCollapseDescription": "sažmi",
+    "DragToResizeClickToPartiallyExpandDescription": "djelomično proširi",
+    "DragToResizeExpandedStateDescription": "prošireno",
+    "DragToResizeCollapsedStateDescription": "sažeto",
+    "DragToResizePartiallyExpandedStateDescription": "djelomično prošireno"
   },
   "hu": {
     "DragHandleContentDescription": "Panel kibontásának fogópontja",
@@ -338,7 +518,13 @@
     "EndOffsetAnchorDescription": "{0} sűrűségfüggetlen képpont a végétől",
     "PaneTitlePrimary": "Elsődleges panel",
     "PaneTitleSecondary": "Másodlagos panel",
-    "PaneTitleTertiary": "Harmadlagos panel"
+    "PaneTitleTertiary": "Harmadlagos panel",
+    "DragToResizeClickToExpandDescription": "kibontás",
+    "DragToResizeClickToCollapseDescription": "összecsukás",
+    "DragToResizeClickToPartiallyExpandDescription": "részleges kibontás",
+    "DragToResizeExpandedStateDescription": "kibontva",
+    "DragToResizeCollapsedStateDescription": "összecsukva",
+    "DragToResizePartiallyExpandedStateDescription": "részben kibontva"
   },
   "hy": {
     "DragHandleContentDescription": "Փեղկի ծավալման տեղափոխման նշիչ",
@@ -349,7 +535,13 @@
     "EndOffsetAnchorDescription": "{0} dp՝ վերջից",
     "PaneTitlePrimary": "Հիմնական փեղկ",
     "PaneTitleSecondary": "Օժանդակ փեղկ",
-    "PaneTitleTertiary": "Լրացուցիչ փեղկ"
+    "PaneTitleTertiary": "Լրացուցիչ փեղկ",
+    "DragToResizeClickToExpandDescription": "ծավալել",
+    "DragToResizeClickToCollapseDescription": "ծալել",
+    "DragToResizeClickToPartiallyExpandDescription": "մասամբ ծավալել",
+    "DragToResizeExpandedStateDescription": "ծավալված է",
+    "DragToResizeCollapsedStateDescription": "ծալված է",
+    "DragToResizePartiallyExpandedStateDescription": "մասամբ ծավալված է"
   },
   "it": {
     "DragHandleContentDescription": "Punto di trascinamento per l'espansione del riquadro",
@@ -360,7 +552,13 @@
     "EndOffsetAnchorDescription": "A {0} DP dalla fine",
     "PaneTitlePrimary": "Riquadro principale",
     "PaneTitleSecondary": "Riquadro secondario",
-    "PaneTitleTertiary": "Riquadro terziario"
+    "PaneTitleTertiary": "Riquadro terziario",
+    "DragToResizeClickToExpandDescription": "espandi",
+    "DragToResizeClickToCollapseDescription": "comprimi",
+    "DragToResizeClickToPartiallyExpandDescription": "espandi parzialmente",
+    "DragToResizeExpandedStateDescription": "espanso",
+    "DragToResizeCollapsedStateDescription": "compresso",
+    "DragToResizePartiallyExpandedStateDescription": "parzialmente espanso"
   },
   "iw": {
     "DragHandleContentDescription": "נקודת אחיזה לגרירה להרחבת החלונית",
@@ -371,7 +569,13 @@
     "EndOffsetAnchorDescription": "‏‫{0} נקודות DP מהסוף",
     "PaneTitlePrimary": "החלונית הראשית",
     "PaneTitleSecondary": "החלונית המשנית",
-    "PaneTitleTertiary": "החלונית השלישית"
+    "PaneTitleTertiary": "החלונית השלישית",
+    "DragToResizeClickToExpandDescription": "הרחבה",
+    "DragToResizeClickToCollapseDescription": "כיווץ",
+    "DragToResizeClickToPartiallyExpandDescription": "הרחבה חלקית",
+    "DragToResizeExpandedStateDescription": "במצב מורחב",
+    "DragToResizeCollapsedStateDescription": "במצב מכווץ",
+    "DragToResizePartiallyExpandedStateDescription": "במצב מורחב חלקית"
   },
   "ja": {
     "DragHandleContentDescription": "ペインの展開のドラッグ ハンドル",
@@ -382,7 +586,13 @@
     "EndOffsetAnchorDescription": "終了地点から {0} DP",
     "PaneTitlePrimary": "プライマリ ペイン",
     "PaneTitleSecondary": "セカンダリ ペイン",
-    "PaneTitleTertiary": "ターシャリ ペイン"
+    "PaneTitleTertiary": "ターシャリ ペイン",
+    "DragToResizeClickToExpandDescription": "開く",
+    "DragToResizeClickToCollapseDescription": "閉じる",
+    "DragToResizeClickToPartiallyExpandDescription": "一部開く",
+    "DragToResizeExpandedStateDescription": "開いています",
+    "DragToResizeCollapsedStateDescription": "閉じています",
+    "DragToResizePartiallyExpandedStateDescription": "一部開いています"
   },
   "ka": {
     "DragHandleContentDescription": "არეს გაფართოების სახელური ჩავლებისთვის",
@@ -393,7 +603,13 @@
     "EndOffsetAnchorDescription": "{0} DP ბოლოდან",
     "PaneTitlePrimary": "ძირითადი არე",
     "PaneTitleSecondary": "მეორეული არე",
-    "PaneTitleTertiary": "მესამეული არე"
+    "PaneTitleTertiary": "მესამეული არე",
+    "DragToResizeClickToExpandDescription": "გაფართოება",
+    "DragToResizeClickToCollapseDescription": "ჩაკეცვა",
+    "DragToResizeClickToPartiallyExpandDescription": "ნაწილობრივ გაფართოება",
+    "DragToResizeExpandedStateDescription": "გაფართოებულია",
+    "DragToResizeCollapsedStateDescription": "ჩაკეცილია",
+    "DragToResizePartiallyExpandedStateDescription": "გაფართოებულია ნაწილობრივ"
   },
   "kk": {
     "DragHandleContentDescription": "Панельді жаюға арналған сүйрейтін тетік",
@@ -404,7 +620,13 @@
     "EndOffsetAnchorDescription": "Соңынан {0} DP",
     "PaneTitlePrimary": "Негізгі панель",
     "PaneTitleSecondary": "Қосалқы панель",
-    "PaneTitleTertiary": "Үшінші панель"
+    "PaneTitleTertiary": "Үшінші панель",
+    "DragToResizeClickToExpandDescription": "жаю",
+    "DragToResizeClickToCollapseDescription": "жию",
+    "DragToResizeClickToPartiallyExpandDescription": "жартылай жаю",
+    "DragToResizeExpandedStateDescription": "жайылды",
+    "DragToResizeCollapsedStateDescription": "жиылды",
+    "DragToResizePartiallyExpandedStateDescription": "жартылай жайылды"
   },
   "km": {
     "DragHandleContentDescription": "ដង​អូស​ពង្រីកផ្ទាំង",
@@ -415,7 +637,13 @@
     "EndOffsetAnchorDescription": "{0} DP ពីពេលបញ្ចប់",
     "PaneTitlePrimary": "ផ្ទាំងចម្បង",
     "PaneTitleSecondary": "ផ្ទាំងទីពីរ",
-    "PaneTitleTertiary": "ផ្ទាំងទីបី"
+    "PaneTitleTertiary": "ផ្ទាំងទីបី",
+    "DragToResizeClickToExpandDescription": "ពង្រីក",
+    "DragToResizeClickToCollapseDescription": "បង្រួម",
+    "DragToResizeClickToPartiallyExpandDescription": "ពង្រីកមួយផ្នែក",
+    "DragToResizeExpandedStateDescription": "បានពង្រីក",
+    "DragToResizeCollapsedStateDescription": "បានបង្រួម",
+    "DragToResizePartiallyExpandedStateDescription": "បានពង្រីកខ្លះ"
   },
   "kn": {
     "DragHandleContentDescription": "ಪೇನ್ ಅನ್ನು ವಿಸ್ತೃತಗೊಳಿಸುವುದಕ್ಕೆ ನೆರವಾಗುವ ಡ್ರ್ಯಾಗ್ ಹ್ಯಾಂಡಲ್",
@@ -426,7 +654,13 @@
     "EndOffsetAnchorDescription": "ಕೊನೆಯಿಂದ {0} DP ಗಳು",
     "PaneTitlePrimary": "ಪ್ರಾಥಮಿಕ ಪೇನ್",
     "PaneTitleSecondary": "ದ್ವಿತೀಯ ಪೇನ್",
-    "PaneTitleTertiary": "ತೃತೀಯ ಪೇನ್"
+    "PaneTitleTertiary": "ತೃತೀಯ ಪೇನ್",
+    "DragToResizeClickToExpandDescription": "ವಿಸ್ತೃತಗೊಳಿಸಿ",
+    "DragToResizeClickToCollapseDescription": "ಕುಗ್ಗಿಸಿ",
+    "DragToResizeClickToPartiallyExpandDescription": "ಭಾಗಶಃ ವಿಸ್ತೃತಗೊಳಿಸಿ",
+    "DragToResizeExpandedStateDescription": "ವಿಸ್ತೃತಗೊಳಿಸಲಾಗಿದೆ",
+    "DragToResizeCollapsedStateDescription": "ಕುಗ್ಗಿಸಲಾಗಿದೆ",
+    "DragToResizePartiallyExpandedStateDescription": "ಭಾಗಶಃ ವಿಸ್ತೃತಗೊಳಿಸಲಾಗಿದೆ"
   },
   "ko": {
     "DragHandleContentDescription": "창 확장 드래그 핸들",
@@ -437,7 +671,13 @@
     "EndOffsetAnchorDescription": "끝에서 {0} DP",
     "PaneTitlePrimary": "기본 창",
     "PaneTitleSecondary": "보조 창",
-    "PaneTitleTertiary": "세 번째 창"
+    "PaneTitleTertiary": "세 번째 창",
+    "DragToResizeClickToExpandDescription": "펼치기",
+    "DragToResizeClickToCollapseDescription": "접기",
+    "DragToResizeClickToPartiallyExpandDescription": "부분적으로 펼치기",
+    "DragToResizeExpandedStateDescription": "펼침",
+    "DragToResizeCollapsedStateDescription": "접음",
+    "DragToResizePartiallyExpandedStateDescription": "부분적으로 펼침"
   },
   "ky": {
     "DragHandleContentDescription": "Тактаны кеңейтүү үчүн сүйрөө маркери",
@@ -448,7 +688,13 @@
     "EndOffsetAnchorDescription": "Аягынан {0} DP",
     "PaneTitlePrimary": "Негизги такта",
     "PaneTitleSecondary": "Көмөкчү такта",
-    "PaneTitleTertiary": "Кошумча такта"
+    "PaneTitleTertiary": "Кошумча такта",
+    "DragToResizeClickToExpandDescription": "жайып көрсөтүү",
+    "DragToResizeClickToCollapseDescription": "жыйыштыруу",
+    "DragToResizeClickToPartiallyExpandDescription": "жарым-жартылай жайып көрсөтүү",
+    "DragToResizeExpandedStateDescription": "жайылып көрсөтүлдү",
+    "DragToResizeCollapsedStateDescription": "жыйыштырылды",
+    "DragToResizePartiallyExpandedStateDescription": "жарым-жартылай жайылып көрсөтүлдү"
   },
   "lo": {
     "DragHandleContentDescription": "ບ່ອນຈັບລາກເພື່ອຂະຫຍາຍແຖບ",
@@ -459,7 +705,13 @@
     "EndOffsetAnchorDescription": "{0} DPs ຈາກຕອນທ້າຍ",
     "PaneTitlePrimary": "ແຖບຫຼັກ",
     "PaneTitleSecondary": "ແຖບສຳຮອງ",
-    "PaneTitleTertiary": "ແຖບລຳດັບທີ 3"
+    "PaneTitleTertiary": "ແຖບລຳດັບທີ 3",
+    "DragToResizeClickToExpandDescription": "ຂະຫຍາຍ",
+    "DragToResizeClickToCollapseDescription": "ຫຍໍ້ລົງ",
+    "DragToResizeClickToPartiallyExpandDescription": "ຂະຫຍາຍບາງສ່ວນ",
+    "DragToResizeExpandedStateDescription": "ຂະຫຍາຍແລ້ວ",
+    "DragToResizeCollapsedStateDescription": "ຫຍໍ້ລົງແລ້ວ",
+    "DragToResizePartiallyExpandedStateDescription": "ຂະຫຍາຍບາງສ່ວນແລ້ວ"
   },
   "lt": {
     "DragHandleContentDescription": "Srities išplėtimo vilkimo rankenėlė",
@@ -470,7 +722,13 @@
     "EndOffsetAnchorDescription": "{0} DP nuo galo",
     "PaneTitlePrimary": "Pagrindinė sritis",
     "PaneTitleSecondary": "Antrinė sritis",
-    "PaneTitleTertiary": "Tretinė sritis"
+    "PaneTitleTertiary": "Tretinė sritis",
+    "DragToResizeClickToExpandDescription": "išskleisti",
+    "DragToResizeClickToCollapseDescription": "sutraukti",
+    "DragToResizeClickToPartiallyExpandDescription": "išskleisti iš dalies",
+    "DragToResizeExpandedStateDescription": "išskleista",
+    "DragToResizeCollapsedStateDescription": "sutraukta",
+    "DragToResizePartiallyExpandedStateDescription": "iš dalies išskleista"
   },
   "lv": {
     "DragHandleContentDescription": "Rūts izvēršanas vilkšanas turis",
@@ -481,7 +739,13 @@
     "EndOffsetAnchorDescription": "{0} DP no beigām",
     "PaneTitlePrimary": "Primārā rūts",
     "PaneTitleSecondary": "Sekundārā rūts",
-    "PaneTitleTertiary": "Terciārā rūts"
+    "PaneTitleTertiary": "Terciārā rūts",
+    "DragToResizeClickToExpandDescription": "izvērst",
+    "DragToResizeClickToCollapseDescription": "sakļaut",
+    "DragToResizeClickToPartiallyExpandDescription": "daļēji izvērst",
+    "DragToResizeExpandedStateDescription": "izvērsts",
+    "DragToResizeCollapsedStateDescription": "sakļauts",
+    "DragToResizePartiallyExpandedStateDescription": "daļēji izvērsts"
   },
   "mk": {
     "DragHandleContentDescription": "Рачка за влечење за проширување на окното",
@@ -492,7 +756,13 @@
     "EndOffsetAnchorDescription": "{0} DP од крајот",
     "PaneTitlePrimary": "Примарно окно",
     "PaneTitleSecondary": "Секундарно окно",
-    "PaneTitleTertiary": "Терцијарно окно"
+    "PaneTitleTertiary": "Терцијарно окно",
+    "DragToResizeClickToExpandDescription": "прошири",
+    "DragToResizeClickToCollapseDescription": "собери",
+    "DragToResizeClickToPartiallyExpandDescription": "делумно прошири",
+    "DragToResizeExpandedStateDescription": "проширено",
+    "DragToResizeCollapsedStateDescription": "собрано",
+    "DragToResizePartiallyExpandedStateDescription": "делумно проширено"
   },
   "ml": {
     "DragHandleContentDescription": "പെയിൻ വികസിപ്പിക്കാനായി വലിച്ചിടുന്നതിനുള്ള ഹാൻഡിൽ",
@@ -503,7 +773,13 @@
     "EndOffsetAnchorDescription": "അവസാന ഭാഗത്ത് നിന്ന് {0} DP-കൾ",
     "PaneTitlePrimary": "പ്രൈമറി പെയിൻ",
     "PaneTitleSecondary": "സെക്കൻഡറി പെയിൻ",
-    "PaneTitleTertiary": "ടെർഷ്യറി പെയിൻ"
+    "PaneTitleTertiary": "ടെർഷ്യറി പെയിൻ",
+    "DragToResizeClickToExpandDescription": "വികസിപ്പിക്കുക",
+    "DragToResizeClickToCollapseDescription": "ചുരുക്കുക",
+    "DragToResizeClickToPartiallyExpandDescription": "ഭാഗികമായി വികസിപ്പിക്കുക",
+    "DragToResizeExpandedStateDescription": "വിപുലീകരിച്ചു",
+    "DragToResizeCollapsedStateDescription": "ചുരുക്കി",
+    "DragToResizePartiallyExpandedStateDescription": "ഭാഗികമായി വികസിപ്പിച്ചു"
   },
   "mn": {
     "DragHandleContentDescription": "Хэсгийн өргөтгөлийг чирэх бариул",
@@ -514,7 +790,13 @@
     "EndOffsetAnchorDescription": "Төгсгөлөөс {0} НХП",
     "PaneTitlePrimary": "Үндсэн хэсэг",
     "PaneTitleSecondary": "Хоёрдогч хэсэг",
-    "PaneTitleTertiary": "Гуравдагч хэсэг"
+    "PaneTitleTertiary": "Гуравдагч хэсэг",
+    "DragToResizeClickToExpandDescription": "дэлгэх",
+    "DragToResizeClickToCollapseDescription": "хураах",
+    "DragToResizeClickToPartiallyExpandDescription": "хэсэгчлэн дэлгэх",
+    "DragToResizeExpandedStateDescription": "дэлгэсэн",
+    "DragToResizeCollapsedStateDescription": "хураасан",
+    "DragToResizePartiallyExpandedStateDescription": "хэсэгчлэн дэлгэсэн"
   },
   "mr": {
     "DragHandleContentDescription": "पेन विस्तार ड्रॅग हँडल",
@@ -525,7 +807,13 @@
     "EndOffsetAnchorDescription": "शेवटापासून {0} DPs",
     "PaneTitlePrimary": "प्राथमिक पेन",
     "PaneTitleSecondary": "दुय्यम पेन",
-    "PaneTitleTertiary": "तिसरे पेन"
+    "PaneTitleTertiary": "तिसरे पेन",
+    "DragToResizeClickToExpandDescription": "विस्तार करा",
+    "DragToResizeClickToCollapseDescription": "कोलॅप्स करा",
+    "DragToResizeClickToPartiallyExpandDescription": "अंशतः विस्तार करा",
+    "DragToResizeExpandedStateDescription": "विस्तार केला आहे",
+    "DragToResizeCollapsedStateDescription": "कोलॅप्स केले आहे",
+    "DragToResizePartiallyExpandedStateDescription": "अंशतः विस्तार केलेले"
   },
   "ms": {
     "DragHandleContentDescription": "Pemegang seret pengembangan anak tetingkap",
@@ -536,7 +824,13 @@
     "EndOffsetAnchorDescription": "{0} DP daripada hujung",
     "PaneTitlePrimary": "Anak tetingkap utama",
     "PaneTitleSecondary": "Anak tetingkap kedua",
-    "PaneTitleTertiary": "Anak tetingkap ketiga"
+    "PaneTitleTertiary": "Anak tetingkap ketiga",
+    "DragToResizeClickToExpandDescription": "kembangkan",
+    "DragToResizeClickToCollapseDescription": "kuncupkan",
+    "DragToResizeClickToPartiallyExpandDescription": "kembangkan separa",
+    "DragToResizeExpandedStateDescription": "dikembangkan",
+    "DragToResizeCollapsedStateDescription": "dikuncupkan",
+    "DragToResizePartiallyExpandedStateDescription": "dikembangkan separa"
   },
   "my": {
     "DragHandleContentDescription": "အကန့်တိုးချဲ့မှု ဖိဆွဲအထိန်း",
@@ -547,7 +841,13 @@
     "EndOffsetAnchorDescription": "အဆုံးမှ {0} DPs",
     "PaneTitlePrimary": "အဓိကအကန့်",
     "PaneTitleSecondary": "ဒုတိယအကန့်",
-    "PaneTitleTertiary": "တတိယအကန့်"
+    "PaneTitleTertiary": "တတိယအကန့်",
+    "DragToResizeClickToExpandDescription": "ချဲ့ရန်",
+    "DragToResizeClickToCollapseDescription": "ချုံ့ရန်",
+    "DragToResizeClickToPartiallyExpandDescription": "တစ်စိတ်တစ်ပိုင်း ချဲ့ရန်",
+    "DragToResizeExpandedStateDescription": "ချဲ့ထားသည်",
+    "DragToResizeCollapsedStateDescription": "ချုံ့ထားသည်",
+    "DragToResizePartiallyExpandedStateDescription": "တစ်စိတ်တစ်ပိုင်း ချဲ့ထားသည်"
   },
   "nb": {
     "DragHandleContentDescription": "Håndtak for utvidelse av feltet",
@@ -558,7 +858,13 @@
     "EndOffsetAnchorDescription": "{0} dp fra slutten",
     "PaneTitlePrimary": "Primært felt",
     "PaneTitleSecondary": "Sekundært felt",
-    "PaneTitleTertiary": "Tertiært panel"
+    "PaneTitleTertiary": "Tertiært panel",
+    "DragToResizeClickToExpandDescription": "vis",
+    "DragToResizeClickToCollapseDescription": "skjul",
+    "DragToResizeClickToPartiallyExpandDescription": "vis delvis",
+    "DragToResizeExpandedStateDescription": "vises",
+    "DragToResizeCollapsedStateDescription": "skjules",
+    "DragToResizePartiallyExpandedStateDescription": "vises delvis"
   },
   "ne": {
     "DragHandleContentDescription": "पेन एक्स्पान्सनको ड्र्याग ह्यान्डल",
@@ -569,7 +875,13 @@
     "EndOffsetAnchorDescription": "अन्त्यबाट {0} DP",
     "PaneTitlePrimary": "मुख्य सामग्री भएको पेन",
     "PaneTitleSecondary": "सहायक सामग्री भएको पेन",
-    "PaneTitleTertiary": "अतिरिक्त सामग्री भएको पेन"
+    "PaneTitleTertiary": "अतिरिक्त सामग्री भएको पेन",
+    "DragToResizeClickToExpandDescription": "एक्स्पान्ड गर्नुहोस्",
+    "DragToResizeClickToCollapseDescription": "कोल्याप्स गर्नुहोस्",
+    "DragToResizeClickToPartiallyExpandDescription": "आंशिक रूपमा एक्स्पान्ड गर्नुहोस्",
+    "DragToResizeExpandedStateDescription": "एक्स्पान्ड गरिएको छ",
+    "DragToResizeCollapsedStateDescription": "कोल्याप्स गरिएको छ",
+    "DragToResizePartiallyExpandedStateDescription": "आंशिक रूपमा एक्स्पान्ड गरिएको छ"
   },
   "nl": {
     "DragHandleContentDescription": "Handgreep voor slepen om deelvenster uit te breiden",
@@ -580,7 +892,13 @@
     "EndOffsetAnchorDescription": "{0} DP's vanaf het eind",
     "PaneTitlePrimary": "Primair deelvenster",
     "PaneTitleSecondary": "Secundair deelvenster",
-    "PaneTitleTertiary": "Tertiair deelvenster"
+    "PaneTitleTertiary": "Tertiair deelvenster",
+    "DragToResizeClickToExpandDescription": "uitvouwen",
+    "DragToResizeClickToCollapseDescription": "samenvouwen",
+    "DragToResizeClickToPartiallyExpandDescription": "gedeeltelijk uitvouwen",
+    "DragToResizeExpandedStateDescription": "uitgevouwen",
+    "DragToResizeCollapsedStateDescription": "samengevouwen",
+    "DragToResizePartiallyExpandedStateDescription": "gedeeltelijk uitgevouwen"
   },
   "or": {
     "DragHandleContentDescription": "ପେନ ବିସ୍ତାର ଡ୍ରାଗ ହେଣ୍ଡେଲ",
@@ -591,7 +909,13 @@
     "EndOffsetAnchorDescription": "ଶେଷରୁ {0} DP",
     "PaneTitlePrimary": "ପ୍ରାଥମିକ ପେନ",
     "PaneTitleSecondary": "ଦ୍ୱିତୀୟ ପେନ",
-    "PaneTitleTertiary": "ତୃତୀୟ ପେନ"
+    "PaneTitleTertiary": "ତୃତୀୟ ପେନ",
+    "DragToResizeClickToExpandDescription": "ବିସ୍ତାର କରନ୍ତୁ",
+    "DragToResizeClickToCollapseDescription": "ସଙ୍କୁଚିତ କରନ୍ତୁ",
+    "DragToResizeClickToPartiallyExpandDescription": "ଆଶିଂକ ଭାବେ ବିସ୍ତାର କରନ୍ତୁ",
+    "DragToResizeExpandedStateDescription": "ବିସ୍ତାର କରାଯାଇଛି",
+    "DragToResizeCollapsedStateDescription": "ସଙ୍କୁଚିତ କରାଯାଇଛି",
+    "DragToResizePartiallyExpandedStateDescription": "ଆଶିଂକ ଭାବେ ବିସ୍ତାର କରାଯାଇଛି"
   },
   "pa": {
     "DragHandleContentDescription": "ਪੂਰਵ-ਝਲਕ ਦਾ ਵਿਸਤਾਰ ਕਰਨ ਲਈ ਘਸੀਟਣ ਵਾਲਾ ਹੈਂਡਲ",
@@ -602,7 +926,13 @@
     "EndOffsetAnchorDescription": "ਅਖੀਰ ਵਿੱਚ {0} DP",
     "PaneTitlePrimary": "ਪ੍ਰਾਇਮਰੀ ਪੂਰਵ-ਝਲਕ",
     "PaneTitleSecondary": "ਸੈਕੰਡਰੀ ਪੂਰਵ-ਝਲਕ",
-    "PaneTitleTertiary": "ਟਰਸ਼ਰੀ ਪੂਰਵ-ਝਲਕ"
+    "PaneTitleTertiary": "ਟਰਸ਼ਰੀ ਪੂਰਵ-ਝਲਕ",
+    "DragToResizeClickToExpandDescription": "ਵਿਸਤਾਰ ਕਰੋ",
+    "DragToResizeClickToCollapseDescription": "ਸਮੇਟੋ",
+    "DragToResizeClickToPartiallyExpandDescription": "ਅੰਸ਼ਕ ਤੌਰ 'ਤੇ ਵਿਸਤਾਰ ਕਰੋ",
+    "DragToResizeExpandedStateDescription": "ਵਿਸਤਾਰ ਕੀਤਾ ਗਿਆ",
+    "DragToResizeCollapsedStateDescription": "ਸਮੇਟਿਆ ਗਿਆ",
+    "DragToResizePartiallyExpandedStateDescription": "ਕੁਝ ਹਿੱਸੇ ਦਾ ਵਿਸਤਾਰ ਕੀਤਾ ਗਿਆ"
   },
   "pl": {
     "DragHandleContentDescription": "Uchwyt do przeciągania panelu",
@@ -613,7 +943,13 @@
     "EndOffsetAnchorDescription": "{0} DP od końca",
     "PaneTitlePrimary": "Panel główny",
     "PaneTitleSecondary": "Panel dodatkowy",
-    "PaneTitleTertiary": "Panel trzeciorzędny"
+    "PaneTitleTertiary": "Panel trzeciorzędny",
+    "DragToResizeClickToExpandDescription": "rozwiń",
+    "DragToResizeClickToCollapseDescription": "zwiń",
+    "DragToResizeClickToPartiallyExpandDescription": "częściowo rozwiń",
+    "DragToResizeExpandedStateDescription": "rozwinięty",
+    "DragToResizeCollapsedStateDescription": "zwinięty",
+    "DragToResizePartiallyExpandedStateDescription": "częściowo rozwinięty"
   },
   "pt": {
     "DragHandleContentDescription": "Alça de arrastar para expandir o painel",
@@ -624,7 +960,13 @@
     "EndOffsetAnchorDescription": "{0} DPs do fim",
     "PaneTitlePrimary": "Painel principal",
     "PaneTitleSecondary": "Painel secundário",
-    "PaneTitleTertiary": "Painel terciário"
+    "PaneTitleTertiary": "Painel terciário",
+    "DragToResizeClickToExpandDescription": "abrir",
+    "DragToResizeClickToCollapseDescription": "fechar",
+    "DragToResizeClickToPartiallyExpandDescription": "abrir parcialmente",
+    "DragToResizeExpandedStateDescription": "aberto",
+    "DragToResizeCollapsedStateDescription": "fechado",
+    "DragToResizePartiallyExpandedStateDescription": "parcialmente aberto"
   },
   "pt-br": {
     "DragHandleContentDescription": "Alça de arrastar para expandir o painel",
@@ -635,7 +977,13 @@
     "EndOffsetAnchorDescription": "{0} DPs do fim",
     "PaneTitlePrimary": "Painel principal",
     "PaneTitleSecondary": "Painel secundário",
-    "PaneTitleTertiary": "Painel terciário"
+    "PaneTitleTertiary": "Painel terciário",
+    "DragToResizeClickToExpandDescription": "abrir",
+    "DragToResizeClickToCollapseDescription": "fechar",
+    "DragToResizeClickToPartiallyExpandDescription": "abrir parcialmente",
+    "DragToResizeExpandedStateDescription": "aberto",
+    "DragToResizeCollapsedStateDescription": "fechado",
+    "DragToResizePartiallyExpandedStateDescription": "parcialmente aberto"
   },
   "pt-pt": {
     "DragHandleContentDescription": "Indicador para arrastar de expansão do painel",
@@ -646,7 +994,13 @@
     "EndOffsetAnchorDescription": "{0} DPs do fim",
     "PaneTitlePrimary": "Painel principal",
     "PaneTitleSecondary": "Painel secundário",
-    "PaneTitleTertiary": "Painel terciário"
+    "PaneTitleTertiary": "Painel terciário",
+    "DragToResizeClickToExpandDescription": "expandir",
+    "DragToResizeClickToCollapseDescription": "reduzir",
+    "DragToResizeClickToPartiallyExpandDescription": "expandir parcialmente",
+    "DragToResizeExpandedStateDescription": "expandido",
+    "DragToResizeCollapsedStateDescription": "reduzido",
+    "DragToResizePartiallyExpandedStateDescription": "parcialmente expandido"
   },
   "ro": {
     "DragHandleContentDescription": "Ghidaj de tragere pentru extinderea panoului",
@@ -657,7 +1011,13 @@
     "EndOffsetAnchorDescription": "{0} DP de la sfârșit",
     "PaneTitlePrimary": "Panoul principal",
     "PaneTitleSecondary": "Panoul secundar",
-    "PaneTitleTertiary": "Panoul terțiar"
+    "PaneTitleTertiary": "Panoul terțiar",
+    "DragToResizeClickToExpandDescription": "extinde",
+    "DragToResizeClickToCollapseDescription": "restrânge",
+    "DragToResizeClickToPartiallyExpandDescription": "extinde parțial",
+    "DragToResizeExpandedStateDescription": "extins",
+    "DragToResizeCollapsedStateDescription": "restrâns",
+    "DragToResizePartiallyExpandedStateDescription": "extins parțial"
   },
   "ru": {
     "DragHandleContentDescription": "Маркер перемещения для расширения панели",
@@ -668,7 +1028,13 @@
     "EndOffsetAnchorDescription": "{0} DP с конца",
     "PaneTitlePrimary": "Основная панель",
     "PaneTitleSecondary": "Вспомогательная панель",
-    "PaneTitleTertiary": "Дополнительная панель"
+    "PaneTitleTertiary": "Дополнительная панель",
+    "DragToResizeClickToExpandDescription": "развернуть",
+    "DragToResizeClickToCollapseDescription": "свернуть",
+    "DragToResizeClickToPartiallyExpandDescription": "частично развернуть",
+    "DragToResizeExpandedStateDescription": "развернуто",
+    "DragToResizeCollapsedStateDescription": "свернуто",
+    "DragToResizePartiallyExpandedStateDescription": "в частично развернутом виде"
   },
   "si": {
     "DragHandleContentDescription": "පැනල ප්‍රසාරණ ඇදීම් හැඬලය",
@@ -679,7 +1045,13 @@
     "EndOffsetAnchorDescription": "අවසානයේ සිට {0} DPs",
     "PaneTitlePrimary": "ප්‍රාථමික කවුළුව",
     "PaneTitleSecondary": "ද්විතියික කවුළුව",
-    "PaneTitleTertiary": "තෘතීයික කවුළුව"
+    "PaneTitleTertiary": "තෘතීයික කවුළුව",
+    "DragToResizeClickToExpandDescription": "දිග හරින්න",
+    "DragToResizeClickToCollapseDescription": "හකුළන්න",
+    "DragToResizeClickToPartiallyExpandDescription": "අර්ධ වශයෙන් පුළුල් කරන්න",
+    "DragToResizeExpandedStateDescription": "දිග හරින ලදි",
+    "DragToResizeCollapsedStateDescription": "හකුළන ලදි",
+    "DragToResizePartiallyExpandedStateDescription": "අර්ධ වශයෙන් දිග හරින ලද"
   },
   "sk": {
     "DragHandleContentDescription": "Presúvadlo na rozšírenie panela",
@@ -690,7 +1062,13 @@
     "EndOffsetAnchorDescription": "Počet dátových bodov od konca: {0}",
     "PaneTitlePrimary": "Primárny panel",
     "PaneTitleSecondary": "Sekundárny panel",
-    "PaneTitleTertiary": "Terciárny panel"
+    "PaneTitleTertiary": "Terciárny panel",
+    "DragToResizeClickToExpandDescription": "rozbaliť",
+    "DragToResizeClickToCollapseDescription": "zbaliť",
+    "DragToResizeClickToPartiallyExpandDescription": "čiastočne rozbaliť",
+    "DragToResizeExpandedStateDescription": "rozbalené",
+    "DragToResizeCollapsedStateDescription": "zbalené",
+    "DragToResizePartiallyExpandedStateDescription": "čiastočne rozbalené"
   },
   "sl": {
     "DragHandleContentDescription": "Ročica za vlečenje za razširitev podokna",
@@ -701,7 +1079,13 @@
     "EndOffsetAnchorDescription": "{0} slikovnih pik DP od konca",
     "PaneTitlePrimary": "Primarno podokno",
     "PaneTitleSecondary": "Sekundarno podokno",
-    "PaneTitleTertiary": "Terciarno podokno"
+    "PaneTitleTertiary": "Terciarno podokno",
+    "DragToResizeClickToExpandDescription": "razširitev",
+    "DragToResizeClickToCollapseDescription": "strnitev",
+    "DragToResizeClickToPartiallyExpandDescription": "delna razširitev",
+    "DragToResizeExpandedStateDescription": "razširjeno",
+    "DragToResizeCollapsedStateDescription": "strnjeno",
+    "DragToResizePartiallyExpandedStateDescription": "delno razširjeno"
   },
   "sq": {
     "DragHandleContentDescription": "Doreza e zvarritjes për zgjerimin e panelit",
@@ -712,7 +1096,13 @@
     "EndOffsetAnchorDescription": "{0} DP nga fundi",
     "PaneTitlePrimary": "Paneli kryesor",
     "PaneTitleSecondary": "Paneli dytësor",
-    "PaneTitleTertiary": "Paneli tretësor"
+    "PaneTitleTertiary": "Paneli tretësor",
+    "DragToResizeClickToExpandDescription": "zgjero",
+    "DragToResizeClickToCollapseDescription": "palos",
+    "DragToResizeClickToPartiallyExpandDescription": "zgjero pjesërisht",
+    "DragToResizeExpandedStateDescription": "zgjeruar",
+    "DragToResizeCollapsedStateDescription": "palosur",
+    "DragToResizePartiallyExpandedStateDescription": "zgjeruar pjesërisht"
   },
   "sr": {
     "DragHandleContentDescription": "Маркер за превлачење којим се проширује окно",
@@ -723,7 +1113,13 @@
     "EndOffsetAnchorDescription": "Тачака података од краја: {0}",
     "PaneTitlePrimary": "Примарно окно",
     "PaneTitleSecondary": "Секундарно окно",
-    "PaneTitleTertiary": "Терцијарно окно"
+    "PaneTitleTertiary": "Терцијарно окно",
+    "DragToResizeClickToExpandDescription": "прошири",
+    "DragToResizeClickToCollapseDescription": "скупи",
+    "DragToResizeClickToPartiallyExpandDescription": "делимично прошири",
+    "DragToResizeExpandedStateDescription": "проширено",
+    "DragToResizeCollapsedStateDescription": "скупљено",
+    "DragToResizePartiallyExpandedStateDescription": "делимично проширено"
   },
   "sv": {
     "DragHandleContentDescription": "Handtag för rutexpansion",
@@ -734,7 +1130,13 @@
     "EndOffsetAnchorDescription": "{0} DP från slutet",
     "PaneTitlePrimary": "Primär ruta",
     "PaneTitleSecondary": "Sekundär ruta",
-    "PaneTitleTertiary": "Tertiär ruta"
+    "PaneTitleTertiary": "Tertiär ruta",
+    "DragToResizeClickToExpandDescription": "utöka",
+    "DragToResizeClickToCollapseDescription": "komprimera",
+    "DragToResizeClickToPartiallyExpandDescription": "utöka delvis",
+    "DragToResizeExpandedStateDescription": "utökades",
+    "DragToResizeCollapsedStateDescription": "komprimerades",
+    "DragToResizePartiallyExpandedStateDescription": "utökades delvis"
   },
   "sw": {
     "DragHandleContentDescription": "Aikoni ya buruta ili kupanua kijisehemu",
@@ -745,7 +1147,13 @@
     "EndOffsetAnchorDescription": "DP {0} kutoka mwisho",
     "PaneTitlePrimary": "Kijisehemu msingi",
     "PaneTitleSecondary": "Kijisehemu cha ziada",
-    "PaneTitleTertiary": "Kijisehemu cha tatu"
+    "PaneTitleTertiary": "Kijisehemu cha tatu",
+    "DragToResizeClickToExpandDescription": "panua",
+    "DragToResizeClickToCollapseDescription": "kunja",
+    "DragToResizeClickToPartiallyExpandDescription": "panua kiasi",
+    "DragToResizeExpandedStateDescription": "imepanuliwa",
+    "DragToResizeCollapsedStateDescription": "imekunjwa",
+    "DragToResizePartiallyExpandedStateDescription": "imepanuliwa kiasi"
   },
   "ta": {
     "DragHandleContentDescription": "பெட்டியை இழுத்து விரிவாக்குவதற்கான ஹேண்டில்",
@@ -756,7 +1164,13 @@
     "EndOffsetAnchorDescription": "இறுதியிலிருந்து {0} DPகள்",
     "PaneTitlePrimary": "முதன்மைப் பெட்டி",
     "PaneTitleSecondary": "இரண்டாம்நிலைப் பெட்டி",
-    "PaneTitleTertiary": "மூன்றாம்நிலைப் பெட்டி"
+    "PaneTitleTertiary": "மூன்றாம்நிலைப் பெட்டி",
+    "DragToResizeClickToExpandDescription": "விரிக்கும்",
+    "DragToResizeClickToCollapseDescription": "சுருக்கும்",
+    "DragToResizeClickToPartiallyExpandDescription": "பகுதியளவு விரிக்கும்",
+    "DragToResizeExpandedStateDescription": "விரிக்கப்பட்டது",
+    "DragToResizeCollapsedStateDescription": "சுருக்கப்பட்டது",
+    "DragToResizePartiallyExpandedStateDescription": "பகுதியளவு விரிக்கப்பட்டது"
   },
   "te": {
     "DragHandleContentDescription": "పేన్‌ను విస్తరించడానికి లాగే హ్యాండిల్",
@@ -767,7 +1181,13 @@
     "EndOffsetAnchorDescription": "చివరి నుండి {0} DPలు",
     "PaneTitlePrimary": "ప్రధాన పేన్",
     "PaneTitleSecondary": "ద్వితీయ పేన్",
-    "PaneTitleTertiary": "తృతీయ పేన్"
+    "PaneTitleTertiary": "తృతీయ పేన్",
+    "DragToResizeClickToExpandDescription": "విస్తరించండి",
+    "DragToResizeClickToCollapseDescription": "కుదించండి",
+    "DragToResizeClickToPartiallyExpandDescription": "పాక్షికంగా విస్తరించండి",
+    "DragToResizeExpandedStateDescription": "విస్తరించబడింది",
+    "DragToResizeCollapsedStateDescription": "కుదించబడింది",
+    "DragToResizePartiallyExpandedStateDescription": "పాక్షికంగా విస్తరించబడింది"
   },
   "th": {
     "DragHandleContentDescription": "แฮนเดิลการลากเพื่อขยายแผง",
@@ -778,7 +1198,13 @@
     "EndOffsetAnchorDescription": "{0} DP จากปลายทาง",
     "PaneTitlePrimary": "แผงหลัก",
     "PaneTitleSecondary": "แผงรอง",
-    "PaneTitleTertiary": "แผงลำดับที่ 3"
+    "PaneTitleTertiary": "แผงลำดับที่ 3",
+    "DragToResizeClickToExpandDescription": "ขยาย",
+    "DragToResizeClickToCollapseDescription": "ยุบ",
+    "DragToResizeClickToPartiallyExpandDescription": "ขยายบางส่วน",
+    "DragToResizeExpandedStateDescription": "ขยายแล้ว",
+    "DragToResizeCollapsedStateDescription": "ยุบแล้ว",
+    "DragToResizePartiallyExpandedStateDescription": "ขยายบางส่วนแล้ว"
   },
   "tl": {
     "DragHandleContentDescription": "Handle sa pag-drag sa pagpapalawak ng pane",
@@ -789,7 +1215,13 @@
     "EndOffsetAnchorDescription": "{0} (na) DP mula sa dulo",
     "PaneTitlePrimary": "Pangunahing pane",
     "PaneTitleSecondary": "Pangalawang pane",
-    "PaneTitleTertiary": "Pangatlong pane"
+    "PaneTitleTertiary": "Pangatlong pane",
+    "DragToResizeClickToExpandDescription": "i-expand",
+    "DragToResizeClickToCollapseDescription": "i-collapse",
+    "DragToResizeClickToPartiallyExpandDescription": "bahagyang i-expand",
+    "DragToResizeExpandedStateDescription": "naka-expand",
+    "DragToResizeCollapsedStateDescription": "naka-collapse",
+    "DragToResizePartiallyExpandedStateDescription": "bahagyang naka-expand"
   },
   "tr": {
     "DragHandleContentDescription": "Bölmeyi genişletmek için sürükleme tutamacı",
@@ -800,7 +1232,13 @@
     "EndOffsetAnchorDescription": "Sondan {0} DP",
     "PaneTitlePrimary": "Birincil bölme",
     "PaneTitleSecondary": "İkincil bölme",
-    "PaneTitleTertiary": "Üçüncül bölme"
+    "PaneTitleTertiary": "Üçüncül bölme",
+    "DragToResizeClickToExpandDescription": "genişlet",
+    "DragToResizeClickToCollapseDescription": "daralt",
+    "DragToResizeClickToPartiallyExpandDescription": "kısmen genişlet",
+    "DragToResizeExpandedStateDescription": "genişletildi",
+    "DragToResizeCollapsedStateDescription": "daraltıldı",
+    "DragToResizePartiallyExpandedStateDescription": "kısmen genişletildi"
   },
   "uk": {
     "DragHandleContentDescription": "Маркер переміщення для розгортання панелі",
@@ -811,7 +1249,13 @@
     "EndOffsetAnchorDescription": "{0} пікс. від кінця",
     "PaneTitlePrimary": "Основна панель",
     "PaneTitleSecondary": "Друга панель",
-    "PaneTitleTertiary": "Третя панель"
+    "PaneTitleTertiary": "Третя панель",
+    "DragToResizeClickToExpandDescription": "розгорнути",
+    "DragToResizeClickToCollapseDescription": "згорнути",
+    "DragToResizeClickToPartiallyExpandDescription": "частково розгорнути",
+    "DragToResizeExpandedStateDescription": "розгорнуто",
+    "DragToResizeCollapsedStateDescription": "згорнуто",
+    "DragToResizePartiallyExpandedStateDescription": "частково розгорнуто"
   },
   "ur": {
     "DragHandleContentDescription": "پین کو پھیلانے کے لیے گھسیٹنے کا ہینڈل",
@@ -822,7 +1266,13 @@
     "EndOffsetAnchorDescription": "‏آخر سے ‎{0} ‏DPs",
     "PaneTitlePrimary": "پرائمری پین",
     "PaneTitleSecondary": "ثانوی پین",
-    "PaneTitleTertiary": "تیسرے درجے کا پین"
+    "PaneTitleTertiary": "تیسرے درجے کا پین",
+    "DragToResizeClickToExpandDescription": "پھیلائیں",
+    "DragToResizeClickToCollapseDescription": "سکیڑیں",
+    "DragToResizeClickToPartiallyExpandDescription": "جزوی طور پر پھیلائیں",
+    "DragToResizeExpandedStateDescription": "پھیلا دیا گیا",
+    "DragToResizeCollapsedStateDescription": "سکیڑا ہوا",
+    "DragToResizePartiallyExpandedStateDescription": "جزوی طور پر پھیلایا گیا"
   },
   "uz": {
     "DragHandleContentDescription": "Panelni kengaytirish uchun surish dastagi",
@@ -833,7 +1283,13 @@
     "EndOffsetAnchorDescription": "Panelni oxiridan {0} piksel kengaytirish",
     "PaneTitlePrimary": "Asosiy panel",
     "PaneTitleSecondary": "Yordamchi panel",
-    "PaneTitleTertiary": "Qoʻshimcha panel"
+    "PaneTitleTertiary": "Qoʻshimcha panel",
+    "DragToResizeClickToExpandDescription": "yoyish",
+    "DragToResizeClickToCollapseDescription": "yopish",
+    "DragToResizeClickToPartiallyExpandDescription": "qisman yoyish",
+    "DragToResizeExpandedStateDescription": "yoyildi",
+    "DragToResizeCollapsedStateDescription": "yopildi",
+    "DragToResizePartiallyExpandedStateDescription": "qisman yoyilgan"
   },
   "vi": {
     "DragHandleContentDescription": "Nút kéo mở rộng ngăn",
@@ -844,7 +1300,13 @@
     "EndOffsetAnchorDescription": "{0} DP từ cuối",
     "PaneTitlePrimary": "Ngăn chính",
     "PaneTitleSecondary": "Ngăn thứ hai",
-    "PaneTitleTertiary": "Ngăn thứ ba"
+    "PaneTitleTertiary": "Ngăn thứ ba",
+    "DragToResizeClickToExpandDescription": "mở rộng",
+    "DragToResizeClickToCollapseDescription": "thu gọn",
+    "DragToResizeClickToPartiallyExpandDescription": "mở rộng một phần",
+    "DragToResizeExpandedStateDescription": "đã mở rộng",
+    "DragToResizeCollapsedStateDescription": "đã thu gọn",
+    "DragToResizePartiallyExpandedStateDescription": "đã mở rộng một phần"
   },
   "zh-cn": {
     "DragHandleContentDescription": "窗格展开拖动手柄",
@@ -855,7 +1317,13 @@
     "EndOffsetAnchorDescription": "距结尾有 {0} DP",
     "PaneTitlePrimary": "主要窗格",
     "PaneTitleSecondary": "次要窗格",
-    "PaneTitleTertiary": "第三窗格"
+    "PaneTitleTertiary": "第三窗格",
+    "DragToResizeClickToExpandDescription": "展开",
+    "DragToResizeClickToCollapseDescription": "收起",
+    "DragToResizeClickToPartiallyExpandDescription": "部分展开",
+    "DragToResizeExpandedStateDescription": "已展开",
+    "DragToResizeCollapsedStateDescription": "已收起",
+    "DragToResizePartiallyExpandedStateDescription": "已部分展开"
   },
   "zh-hk": {
     "DragHandleContentDescription": "展開窗格拖曳控點",
@@ -866,7 +1334,13 @@
     "EndOffsetAnchorDescription": "末端起 {0} 個密度獨立像素",
     "PaneTitlePrimary": "主要窗格",
     "PaneTitleSecondary": "次要窗格",
-    "PaneTitleTertiary": "第三窗格"
+    "PaneTitleTertiary": "第三窗格",
+    "DragToResizeClickToExpandDescription": "打開",
+    "DragToResizeClickToCollapseDescription": "收埋",
+    "DragToResizeClickToPartiallyExpandDescription": "部分打開",
+    "DragToResizeExpandedStateDescription": "打開咗",
+    "DragToResizeCollapsedStateDescription": "收埋咗",
+    "DragToResizePartiallyExpandedStateDescription": "部分打開咗"
   },
   "zh-tw": {
     "DragHandleContentDescription": "窗格擴展拖曳控點",
@@ -877,7 +1351,13 @@
     "EndOffsetAnchorDescription": "距離結尾 {0} 個密度獨立像素",
     "PaneTitlePrimary": "主要窗格",
     "PaneTitleSecondary": "次要窗格",
-    "PaneTitleTertiary": "第三窗格"
+    "PaneTitleTertiary": "第三窗格",
+    "DragToResizeClickToExpandDescription": "展開",
+    "DragToResizeClickToCollapseDescription": "收合",
+    "DragToResizeClickToPartiallyExpandDescription": "部分展開",
+    "DragToResizeExpandedStateDescription": "已展開",
+    "DragToResizeCollapsedStateDescription": "已收合",
+    "DragToResizePartiallyExpandedStateDescription": "已部分展開"
   },
   "zu": {
     "DragHandleContentDescription": "Isibambo sokuhudula isandiso sepane",
@@ -888,6 +1368,12 @@
     "EndOffsetAnchorDescription": "I-{0} DPs ukusukela ekugcineni",
     "PaneTitlePrimary": "I-pane eyinhloko",
     "PaneTitleSecondary": "I-pane yesibili",
-    "PaneTitleTertiary": "I-pane yesithathu"
+    "PaneTitleTertiary": "I-pane yesithathu",
+    "DragToResizeClickToExpandDescription": "nweba",
+    "DragToResizeClickToCollapseDescription": "goqa",
+    "DragToResizeClickToPartiallyExpandDescription": "nweba ngokwengxenye",
+    "DragToResizeExpandedStateDescription": "kunwetshiwe",
+    "DragToResizeCollapsedStateDescription": "kugoqiwe",
+    "DragToResizePartiallyExpandedStateDescription": "kunwetshwe ngokwengxenye"
   }
 }

@@ -312,6 +312,11 @@ public abstract partial class ThreePaneScaffold : Control
             if (value[pane] is not PaneAdaptedValue.Levitated floating) continue;
             var w = Math.Min(Preferred(pane, true), width);
             var h = Math.Min(Preferred(pane, false), height);
+            if (floating.DragToResizeState is { } resize)
+            {
+                if (resize.Horizontal) w = resize.Measure(this, w, width, scale, rtl);
+                else h = resize.Measure(this, h, height, scale, rtl);
+            }
             var alignment = floating.Alignment.Point;
             var x = MathUtils.RoundToInt((width - w) * (float)(rtl ? 1 - alignment.X : alignment.X));
             var y = MathUtils.RoundToInt((height - h) * (float)alignment.Y);
@@ -399,7 +404,7 @@ public abstract partial class ThreePaneScaffold : Control
                 Math.Max(0, right - left) / (double)scale, Math.Max(0, bottom - top) / (double)scale);
             if (animated is not null)
             {
-                animated.SizeContent(bounds.Size, levitated);
+                animated.SizeContent(bounds.Size, value[(Role)i] as PaneAdaptedValue.Levitated);
                 animated.Interactable = value.IsInteractable((Role)i);
             }
             slot.ZIndex = exiting ? _wasLevitated[i] ? 2 : -1 : levitated ? 3 : 0;

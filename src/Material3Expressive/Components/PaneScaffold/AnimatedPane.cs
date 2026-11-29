@@ -16,6 +16,13 @@ public sealed class AnimatedPane : Control
 {
     public static readonly StyledProperty<Control?> ChildProperty = AvaloniaProperty.Register<AnimatedPane, Control?>(nameof(Child));
     [Content] public Control? Child { get => GetValue(ChildProperty); set => SetValue(ChildProperty, value); }
+    public static readonly StyledProperty<Control?> DragToResizeHandleProperty =
+        AvaloniaProperty.Register<AnimatedPane, Control?>(nameof(DragToResizeHandle));
+    public Control? DragToResizeHandle { get => GetValue(DragToResizeHandleProperty); set => SetValue(DragToResizeHandleProperty, value); }
+    private DragToResizeState? _resize;
+    private PaneResizeInput? _resizeInput;
+    private Grid? _resizeColumn;
+
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<AnimatedPane>();
     public MaterialShape? Shape { get => GetValue(ShapeProperty); set => SetValue(ShapeProperty, value); }
 
@@ -68,7 +75,7 @@ public sealed class AnimatedPane : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.Property == ChildProperty) _content.Child = Child;
+        if (e.Property == ChildProperty || e.Property == DragToResizeHandleProperty) RefreshContent();
         if (e.Property == ShapeProperty) _surface.Shape = Shape;
         if (e.Property == EnterTransitionProperty) Visibility.Enter = EnterTransition ?? _enter;
         if (e.Property == ExitTransitionProperty) Visibility.Exit = ExitTransition ?? _exit;
@@ -150,12 +157,46 @@ public sealed class AnimatedPane : Control
         return result;
     }
 
-    internal void SizeContent(Size size, bool levitated)
+    internal void SizeContent(Size size, PaneAdaptedValue.Levitated? levitated)
     {
         _content.Width = size.Width;
         _content.Height = size.Height;
-        _surface.ShadowElevation = levitated ? 15 : 0;
+        _surface.ShadowElevation = levitated is null ? 0 : 15;
+        if (_resize != levitated?.DragToResizeState)
+        {
+            _resize = levitated?.DragToResizeState;
+            RefreshContent();
+        }
     }
+    private void RefreshContent()
+    {
+        if (_resizeColumn?.Children.LastOrDefault() is Decorator contentSlot && contentSlot != _resizeInput)
+            contentSlot.Child = null;
+        _resizeColumn?.Children.Clear();
+        _resizeInput?.ClearContent();
+        _content.Child = null;
+        _resizeInput = null;
+        _resizeColumn = null;
+        if (_resize is null) { _content.Child = Child; return; }
+        _resizeInput = new PaneResizeInput(_resize, DragToResizeHandle is not null);
+        if (DragToResizeHandle is not { } handle)
+        {
+            _resizeInput.SetContent(Child);
+            _content.Child = _resizeInput;
+            return;
+        }
+        _resizeInput.SetContent(handle);
+        _resizeColumn = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        _resizeColumn.Children.Add(_resizeInput);
+        if (Child is { } body)
+        {
+            var content = new Decorator { Child = body };
+            Grid.SetRow(content, 1);
+            _resizeColumn.Children.Add(content);
+        }
+        _content.Child = _resizeColumn;
+    }
+
     internal Control? GetScrim(PaneAdaptedValue value, Size size)
     {
         if (value is PaneAdaptedValue.Levitated floating)

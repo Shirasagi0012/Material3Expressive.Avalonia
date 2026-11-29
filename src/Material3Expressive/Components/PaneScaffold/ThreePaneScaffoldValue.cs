@@ -14,7 +14,11 @@ public abstract record PaneAdaptedValue
     public static PaneAdaptedValue Expanded { get; } = new Simple(nameof(Expanded));
     public sealed record Reflowed(ThreePaneScaffoldRole Under) : PaneAdaptedValue;
     /// <summary>Relative alignment in logical start/end coordinates.</summary>
-    public sealed record Levitated(RelativePoint Alignment, Control? Scrim = null) : PaneAdaptedValue;
+    public sealed record Levitated(RelativePoint Alignment, Control? Scrim = null, DragToResizeState? DragToResizeState = null) : PaneAdaptedValue
+    {
+        public Levitated(RelativePoint alignment, Control? scrim) : this(alignment, scrim, null) { }
+        public void Deconstruct(out RelativePoint alignment, out Control? scrim) => (alignment, scrim) = (Alignment, Scrim);
+    }
 }
 
 public abstract record PaneAdaptStrategy
@@ -23,9 +27,11 @@ public abstract record PaneAdaptStrategy
     private sealed record HideStrategy : PaneAdaptStrategy;
     public static PaneAdaptStrategy Hide { get; } = new HideStrategy();
     public sealed record Reflow(ThreePaneScaffoldRole Under) : PaneAdaptStrategy;
-    public sealed record Levitate(RelativePoint Alignment, Control? Scrim = null) : PaneAdaptStrategy
+    public sealed record Levitate(RelativePoint Alignment, Control? Scrim = null, DragToResizeState? DragToResizeState = null) : PaneAdaptStrategy
     {
         public Levitate() : this(RelativePoint.Center) { }
+        public Levitate(RelativePoint alignment, Control? scrim) : this(alignment, scrim, null) { }
+        public void Deconstruct(out RelativePoint alignment, out Control? scrim) => (alignment, scrim) = (Alignment, Scrim);
         public PaneAdaptStrategy OnlyIf(bool condition) => condition ? this : Hide;
         public PaneAdaptStrategy OnlyIfSinglePane(PaneScaffoldDirective directive) => OnlyIf(directive.MaxHorizontalPartitions == 1);
     }
@@ -70,7 +76,7 @@ public sealed record ThreePaneScaffoldValue(PaneAdaptedValue Primary, PaneAdapte
             roles.Any(role => strategies[role] is PaneAdaptStrategy.Reflow);
         ThreePaneScaffoldRole? current = destinationHistory.Count > 0 ? destinationHistory[^1] : null;
         if (current is { } top && strategies[top] is PaneAdaptStrategy.Levitate floating)
-            values[(int)top] = new PaneAdaptedValue.Levitated(floating.Alignment, floating.Scrim);
+            values[(int)top] = new PaneAdaptedValue.Levitated(floating.Alignment, floating.Scrim, floating.DragToResizeState);
 
         foreach (var role in destinationHistory.Reverse().Concat(roles))
         {
