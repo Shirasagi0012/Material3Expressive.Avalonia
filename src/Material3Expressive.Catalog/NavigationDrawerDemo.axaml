@@ -13,7 +13,7 @@
       <TabItem Header="Modal">
         <m3:ModalNavigationDrawer x:Name="Modal" GesturesEnabled="{Binding IsChecked, ElementName=Gestures}">
           <m3:ModalNavigationDrawer.DrawerContent>
-            <m3:ModalDrawerSheet State="{Binding State, ElementName=Modal}">
+            <m3:ModalDrawerSheet x:Name="ModalSheet" State="{Binding State, ElementName=Modal}">
               <m3:ModalDrawerSheet.Shape><m3:CutCornerShape TopEnd="36" BottomEnd="16" /></m3:ModalDrawerSheet.Shape>
               <StackPanel Spacing="4" Margin="12,24">
                 <TextBlock Text="Mail" Margin="16,0,0,24" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
@@ -23,6 +23,13 @@
                 </m3:NavigationDrawerItem>
                 <m3:NavigationDrawerItem Content="Sent" Icon="{m3:Symbol Send}" Click="Navigate" />
                 <Separator Margin="16,12" />
+                <TextBlock Text="Back gesture progress" />
+                <CheckBox x:Name="RightBackEdge" Content="Use right edge" />
+                <Slider x:Name="BackProgress" Minimum="0" Maximum="1" ValueChanged="BackProgressChanged" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Cancel gesture" Click="CancelBack" />
+                  <Button Content="Finish gesture" Click="FinishBack" />
+                </StackPanel>
                 <Button Content="Close drawer" Tag="modal" Click="ToggleDrawer" HorizontalAlignment="Left" />
               </StackPanel>
             </m3:ModalDrawerSheet>

@@ -59,7 +59,7 @@
 | `ShortNavigationBar` | 紧凑型底部导航栏与嵌套 Insets 消费，适合小屏视口 | [README](../src/Material3Expressive/Components/ShortNavigationBar/README.md) | [INTERNALS](../src/Material3Expressive/Components/ShortNavigationBar/INTERNALS.md) | |
 | `NavigationRail` | 侧边导航轨、指示器动效与嵌套 Insets 消费 | [README](../src/Material3Expressive/Components/NavigationRail/README.md) | [INTERNALS](../src/Material3Expressive/Components/NavigationRail/INTERNALS.md) | |
 | `WideNavigationRail` | 宽导航轨、模态展开、自定义纵向排列、普通/模态宽栏 Insets 消费及独立容器形状 | [README](../src/Material3Expressive/Components/WideNavigationRail/README.md) | [INTERNALS](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) | |
-| `NavigationDrawer` | 固定式、关闭式与模态抽屉导航，Sheet/项目路径形状及嵌套 Insets 消费 | [README](../src/Material3Expressive/Components/NavigationDrawer/README.md) | [INTERNALS](../src/Material3Expressive/Components/NavigationDrawer/INTERNALS.md) | |
+| `NavigationDrawer` | 固定式、关闭式与模态抽屉，支持连续返回手势、关闭时的水平回弹、Sheet/项目路径形状及嵌套 Insets 消费 | [README](../src/Material3Expressive/Components/NavigationDrawer/README.md) | [INTERNALS](../src/Material3Expressive/Components/NavigationDrawer/INTERNALS.md) | |
 | `TabRow` | 独立标签栏容器、原生选项卡主题、Primary/Secondary/Legacy 变体、自定义指示器布局与动画、独立 Primary/Secondary 指示器与可托管的滚动状态 | [README](../src/Material3Expressive/Components/TabRow/README.md) | [INTERNALS](../src/Material3Expressive/Components/TabRow/INTERNALS.md) | |
 
 ---

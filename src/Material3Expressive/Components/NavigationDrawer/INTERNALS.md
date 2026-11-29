@@ -86,8 +86,9 @@ Modal 仍在本地布局中覆盖，不因名字带 Modal 而套用窗口级 Dia
 消费的调用方应改传完整 Insets，仓内 Catalog 提供组合示例。共享规则见 [决定 §38](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
 
 同日确认平台边界：Avalonia BackRequested 没有 predictive-back 连续进度流，因此实现离散 BackRequested
-和抽屉内 Escape KeyUp，尚未实现预测返回的进度变形及取消恢复。
-这是已确认的实现范围，不是宣称完整 predictive-back 等价；其他普通开关、拖动、过冲、scrim 与状态顺序仍对照固定源码。
+和抽屉内 Escape KeyUp。该决定保留了 Avalonia 顶层事件的实际边界。本轮按维护者对新增交互和历史决定的授权，另在有状态的 Sheet 上提供宿主进度、取消与完成入口。固定两仓 NavigationDrawer.kt 的内容相同；Core 的 BackHandler.skiko.kt 把 ui-backhandler 的事件流映射为共同的 BackEventCompat。Avalonia 宿主负责提供真实进度，桌面键盘沿用离散入口。
+
+`DrawerSheet.BackProgress.cs` 对应 DrawerPredictiveBackState 与 DrawerPredictiveBackHandler，曲线为 (0.1,0.1,0,1)。物理起始边与抽屉一致时最多增长 12 DIP，反侧最多收缩 24 DIP，两者均从高度扣除最多 48 DIP。进度计算和释放弹簧在物理像素空间运行。表面围绕逻辑起边和垂直中心缩放，内容列以末边为轴按 Y/X 补偿，位于 inset 留白外，打开过冲仍在预测形变外层。取消先清形变，随后 finally 关闭抽屉；完成时只有同侧拉伸启动默认 Float 弹簧。已关闭、换状态或卸载时释放残留形变。
 
 同日确认本组件保留两类原始数值差异，未升级当时的 ComposeAnimation 或调整比较容差：
 
@@ -125,8 +126,10 @@ GesturesEnabled / FlowDirection 更新在下一动画组合帧取消旧周期；
 `drawer-state-replacement` 当前复跑确认该异常，故此边界明确属于已选择的本地适配，不能宣称双端一致。
 四个原失败场景继续保留；普通拖动、手势开关和方向取消不因该适配改变。
 
-predictive-back 连续变形/取消恢复尚未实现；焦点陷阱与关闭后恢复焦点也不是当前容器能力。
+宿主提供的连续返回已接入上述状态路径；焦点陷阱与关闭后的焦点恢复仍未实现。
 真实字体排版、系统触摸投递、硬件触摸和屏幕阅读器未经验收。用几何标记替代文字的 parity 不证明真实文字一致。
+
+`navigation-drawer-back` 通过 Core 的真实 NavigationEventInput 驱动 start、progress、cancel 和 complete，覆盖两种抽屉、物理左右边与两种布局方向。运行 `20261129-162532-51c20537` 的 8 例共 104 次采样均重复稳定，返回后的状态、偏移和全部整图在原门禁内。8 例仍因变换后几何的 Float/Double 数值超差标为 different；例如同侧满进度时徽标左边缘相差约 0.000021 DIP。未降低几何门禁。
 
 ## 验证入口
 

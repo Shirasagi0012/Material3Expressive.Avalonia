@@ -14,7 +14,7 @@ using Material3Expressive.Foundation.Rendering;
 namespace Material3Expressive.Components;
 
 /// <summary>Surface and content environment corresponding to DrawerSheet in NavigationDrawer.kt.</summary>
-public abstract class DrawerSheet : ContentControl
+public abstract partial class DrawerSheet : ContentControl
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<DrawerSheet>();
     /// <summary>Explicit outline; null uses the themed CornerRadius.</summary>
@@ -37,13 +37,19 @@ public abstract class DrawerSheet : ContentControl
     internal DrawerState? AnimationState => (this as DismissibleDrawerSheet)?.State;
     private DrawerState? _observedState;
     private MaterialSurface? _surface;
-    private ContentPresenter? _content;
+    private DrawerSheetLayout? _layout;
+    private Control? _column;
     private TopLevel? _topLevel;
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
+        if (_surface is not null) _surface.SizeChanged -= LayerResized;
+        if (_column is not null) _column.SizeChanged -= LayerResized;
         _surface = e.NameScope.Find<MaterialSurface>("PART_Surface");
-        _content = e.NameScope.Find<ContentPresenter>("PART_ContentPresenter");
+        _layout = e.NameScope.Find<DrawerSheetLayout>("PART_Layout");
+        _column = e.NameScope.Find<Control>("PART_Column");
+        if (_surface is not null) _surface.SizeChanged += LayerResized;
+        if (_column is not null) _column.SizeChanged += LayerResized;
         ObserveState(); UpdateScale();
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -56,6 +62,7 @@ public abstract class DrawerSheet : ContentControl
     {
         if (_observedState is not null) _observedState.PropertyChanged -= StateChanged;
         _observedState = null;
+        ResetBackProgress();
         if (_topLevel is not null) _topLevel.BackRequested -= BackRequested;
         _topLevel = null;
         base.OnDetachedFromVisualTree(e);
@@ -65,32 +72,51 @@ public abstract class DrawerSheet : ContentControl
         base.OnPropertyChanged(change);
         if (change.Property == WindowInsetsProperty) SetValue(MaterialWindowInsets.AppliedInsetsProperty, WindowInsets);
         if (change.Property == DismissibleDrawerSheet.StateProperty) ObserveState();
-        if (change.Property == FlowDirectionProperty || change.Property == ContainerWidthProperty) UpdateScale();
+        if (change.Property == FlowDirectionProperty || change.Property == ContainerWidthProperty || change.Property == BoundsProperty) UpdateScale();
     }
     private void ObserveState()
     {
         if (_observedState == AnimationState || !this.IsAttachedToVisualTree()) return;
         if (_observedState is not null) _observedState.PropertyChanged -= StateChanged;
+        ResetBackProgress();
         _observedState = AnimationState;
         if (_observedState is not null) _observedState.PropertyChanged += StateChanged;
         UpdateScale();
     }
-    private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e) => UpdateScale();
+    private void LayerResized(object? sender, SizeChangedEventArgs e) => UpdateScale();
+
+    private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == DrawerState.CurrentValueProperty && AnimationState?.IsClosed == true) ResetBackProgress();
+        UpdateScale();
+    }
     private void UpdateScale()
     {
-        if (_surface is null || _content is null) return;
+        if (_surface is null || _layout is null || _column is null) return;
         var offset = AnimationState?.CurrentOffset ?? 0;
-        var width = ContainerWidth;
-        var scale = offset > 0 ? 1f + (float)offset / (float)width : 1f;
-        _surface.RenderTransformOrigin = new RelativePoint(1, .5, RelativeUnit.Relative);
-        _surface.RenderTransform = new ScaleTransform(scale, 1);
-        _content.RenderTransformOrigin = new RelativePoint(1, 0, RelativeUnit.Relative);
-        _content.RenderTransform = new ScaleTransform(1f / scale, 1);
+        var overshoot = offset > 0 && ContainerWidth > 0 ? 1f + (float)offset / (float)ContainerWidth : 1f;
+        // The overshoot layer is outside the predictive container. Avalonia mirrors logical Start/End.
+        _layout.RenderTransformOrigin = new RelativePoint(1, .5, RelativeUnit.Relative);
+        _layout.RenderTransform = new ScaleTransform(overshoot, 1);
+        var density = (float)LayoutHelper.GetLayoutScale(this);
+        (float X, float Y) Scale(Size size)
+        {
+            var width = (float)size.Width * density;
+            var height = (float)size.Height * density;
+            return (width == 0 ? 1 : 1 + (_edgeMatches ? _backX : -_backX) / width,
+                height == 0 ? 1 : 1 - _backY / height);
+        }
+        var container = Scale(_surface.Bounds.Size);
+        _surface.RenderTransformOrigin = new RelativePoint(0, .5, RelativeUnit.Relative);
+        _surface.RenderTransform = new ScaleTransform(container.X, container.Y);
+        var column = Scale(_column.Bounds.Size);
+        _column.RenderTransformOrigin = new RelativePoint(1, 0, RelativeUnit.Relative);
+        _column.RenderTransform = new ScaleTransform((column.X == 0 ? 1 : column.Y / column.X) / overshoot, 1);
     }
     private void BackRequested(object? sender, RoutedEventArgs e)
     {
         if (!e.Handled && AnimationState is { TargetValue: DrawerValue.Open } state)
-        { _ = state.CloseAsync(); e.Handled = true; }
+        { _ = FinishBackProgressAsync(state); e.Handled = true; }
     }
     protected override AutomationPeer OnCreateAutomationPeer() => new SheetPeer(this);
     private sealed class SheetPeer(DrawerSheet owner) : ControlAutomationPeer(owner)
@@ -101,7 +127,7 @@ public abstract class DrawerSheet : ContentControl
 }
 
 public class PermanentDrawerSheet : DrawerSheet { }
-public class DismissibleDrawerSheet : DrawerSheet
+public partial class DismissibleDrawerSheet : DrawerSheet
 {
     public static readonly StyledProperty<DrawerState?> StateProperty = AvaloniaProperty.Register<DismissibleDrawerSheet, DrawerState?>(nameof(State));
     /// <summary>Optional state: enables open overshoot compensation and platform back handling.</summary>

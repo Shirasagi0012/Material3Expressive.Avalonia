@@ -140,7 +140,14 @@ Catalog 的 Tooltip 示例包含此接入。
 例如 `Drawer.State = new DrawerState(DrawerValue.Open)`，Sheet 应继续绑定同一实例。
 旧状态失去最后一个容器时取消动画并保留最后位置，不保证完成回弹。
 打开完成后请求抽屉内焦点，关闭时退出命中和 Tab 遍历；当前没有焦点陷阱，也不恢复关闭前焦点。
-抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested；predictive-back 连续变形尚未实现。
+抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested。能提供连续返回手势的宿主可在 ModalDrawerSheet 或 DismissibleDrawerSheet 上投递物理起始边和 0–1 的进度。Catalog 的 Modal 页提供进度滑块、右边缘开关以及取消和完成按钮。
+
+```csharp
+sheet.TryUpdateBackProgress(progress, fromLeftEdge: true);
+await sheet.CompleteBackProgressAsync();
+```
+
+当抽屉尚未挂载或目标位置已关闭时，投递进度返回 false。手势被宿主取消时调用 `await sheet.CancelBackProgressAsync()`。与固定 Core 一致，取消会立即恢复形状，随后关闭抽屉；从抽屉同侧完成手势时，水平拉伸会在关闭过程中以弹簧收回。
 系统 Insets 由应用提供，真实 OS 触摸、文字及屏幕阅读器仍需单独验证。
 
 Catalog 示例见 [NavigationDrawerDemo.axaml](../../../Material3Expressive.Catalog/NavigationDrawerDemo.axaml)；

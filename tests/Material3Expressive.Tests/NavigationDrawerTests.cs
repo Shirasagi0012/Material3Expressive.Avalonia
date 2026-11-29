@@ -542,6 +542,63 @@ public class NavigationDrawerTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData("modal", false, true)]
+    [InlineData("modal", true, true)]
+    [InlineData("dismissible", false, false)]
+    [InlineData("dismissible", true, false)]
+    public void BackProgressUsesPhysicalEdgeAndCurrentLayerSize(string kind, bool rtl, bool left)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, true);
+        drawer.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = Show(drawer);
+        var sheet = (DismissibleDrawerSheet)drawer.DrawerContent!;
+        var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
+        double DistanceX() => (((ScaleTransform)surface.RenderTransform!).ScaleX - 1) * surface.Bounds.Width;
+        double DistanceY() => (1 - ((ScaleTransform)surface.RenderTransform!).ScaleY) * surface.Bounds.Height;
+        Assert.True(sheet.TryUpdateBackProgress(1, left));
+        var expected = left != rtl ? 12d : -24d;
+        Assert.Equal(expected, DistanceX(), 3);
+        Assert.Equal(48, DistanceY(), 3);
+        sheet.Width = 200; window.UpdateLayout();
+        Assert.Equal(expected, DistanceX(), 3);
+        var cancelled = sheet.CancelBackProgressAsync();
+        Assert.Equal(0, DistanceX());
+        Assert.Equal(DrawerValue.Closed, drawer.State.TargetValue);
+        Advance(clock, window, 50);
+        Assert.True(cancelled.IsCompletedSuccessfully);
+        Assert.True(drawer.State.IsClosed);
+        _ = drawer.State.SnapToAsync(DrawerValue.Open);
+        Assert.True(sheet.TryUpdateBackProgress(.5f, left));
+        var close = sheet.CompleteBackProgressAsync();
+        Advance(clock, window, 50);
+        Assert.True(close.IsCompletedSuccessfully);
+        Assert.True(drawer.State.IsClosed);
+        Assert.Equal(0, DistanceY());
+        Assert.False(sheet.TryUpdateBackProgress(.5f, left));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sheet.TryUpdateBackProgress(float.NaN, left));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ReplacingDrawerStateOrRemovingSheetReleasesBackProgress()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (ModalNavigationDrawer)Create("modal", true);
+        var window = Show(drawer);
+        var sheet = (ModalDrawerSheet)drawer.DrawerContent!;
+        var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
+        sheet.TryUpdateBackProgress(.7f, true);
+        sheet.State = drawer.State = new DrawerState(DrawerValue.Open);
+        Assert.Equal(1, ((ScaleTransform)surface.RenderTransform!).ScaleX);
+        Assert.True(sheet.TryUpdateBackProgress(1, false));
+        window.Content = null;
+        Assert.False(sheet.TryUpdateBackProgress(.5f, false));
+        Assert.Equal(1, ((ScaleTransform)surface.RenderTransform!).ScaleY);
+        window.Close();
+    }
+
     private static NavigationDrawer Create(string kind, bool open)
     {
         var state = new DrawerState(open ? DrawerValue.Open : DrawerValue.Closed);

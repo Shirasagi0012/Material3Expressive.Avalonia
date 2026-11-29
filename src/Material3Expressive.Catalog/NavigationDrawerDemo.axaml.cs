@@ -38,6 +38,21 @@ public partial class NavigationDrawerDemo : Window
         }
         catch (OperationCanceledException) { }
     }
+    private void BackProgressChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) =>
+        ModalSheet?.TryUpdateBackProgress((float)e.NewValue, RightBackEdge?.IsChecked != true);
+
+    private async void CancelBack(object? sender, RoutedEventArgs e)
+    {
+        await ModalSheet.CancelBackProgressAsync();
+        BackProgress.Value = 0;
+    }
+
+    private async void FinishBack(object? sender, RoutedEventArgs e)
+    {
+        await ModalSheet.CompleteBackProgressAsync();
+        BackProgress.Value = 0;
+    }
+
     private void Navigate(object? sender, RoutedEventArgs e)
     {
         if (sender is NavigationDrawerItem item && item.FindAncestorOfType<NavigationDrawer>() is { } drawer)

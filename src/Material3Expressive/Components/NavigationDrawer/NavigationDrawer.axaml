@@ -38,10 +38,10 @@
       <Setter Property="VerticalContentAlignment" Value="Top" />
       <Setter Property="Template">
         <ControlTemplate>
-          <m3:DrawerSheetLayout MaximumWidth="{TemplateBinding ContainerWidth}" MinimumWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.MinimumContainerWidth}}">
+          <m3:DrawerSheetLayout x:Name="PART_Layout" MaximumWidth="{TemplateBinding ContainerWidth}" MinimumWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.MinimumContainerWidth}}">
             <m3:MaterialSurface x:Name="PART_Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}"
                 TonalElevation="{TemplateBinding TonalElevation}" TextElement.Foreground="{TemplateBinding Foreground}">
-              <m3:MaterialWindowInsetsBorder>
+              <m3:MaterialWindowInsetsBorder x:Name="PART_Column">
                 <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
               </m3:MaterialWindowInsetsBorder>
