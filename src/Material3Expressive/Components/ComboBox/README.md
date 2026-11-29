@@ -61,7 +61,7 @@
 - 字符串 `Label` 自动提供无障碍名称，字符串 `SupportingText` 提供普通 HelpText；应用显式设置的 `AutomationProperties.Name` / `HelpText` 优先
 - 可编辑时，完整文本的大小写不敏感匹配会更新选择，没有匹配则清空选择，选择也会写回文本。筛选列表由应用自己维护
 - 打开菜单会把焦点交给当前项。可编辑模式关闭后回到文本框并选中全部文本
-- 选择一项会立即关闭菜单。上下键、聚焦时的滚轮和 ComboBox 自动化语义保持原生行为
+- 选择一项会立即更新选择并请求关闭。菜单缩小、淡出后触发 `DropDownClosed`；退出途中再次将 `IsDropDownOpen` 设为 true 可重开。上下键、聚焦时的滚轮和 ComboBox 自动化语义保持原生行为
 
 ## 标签与内容槽
 
@@ -89,4 +89,4 @@ Catalog 另有独立项预览按钮，可在不关闭弹层的情况下观察快
 
 Catalog 入口是主窗口的 ComboBox demo，也可以用 `dotnet run --project src/Material3Expressive.Catalog -- --combo-box` 直接打开。
 
-需要输入与选择解耦或完整退出动画时，可使用独立的 [ExposedDropdownMenuBox](../ExposedDropdownMenu/README.md)。
+需要输入与选择解耦时，可使用独立的 [ExposedDropdownMenuBox](../ExposedDropdownMenu/README.md)。

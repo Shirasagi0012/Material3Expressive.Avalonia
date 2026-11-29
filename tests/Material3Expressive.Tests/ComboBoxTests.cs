@@ -4,7 +4,10 @@ using Avalonia.Controls.Templates;
 using Xunit;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -79,7 +82,10 @@ public class ComboBoxTests
             box.SelectedIndex = 1; Advance(32);
             box.SelectedIndex = 0; Advance(800);
             Assert.Equal(20, icon.Bounds.Width); Assert.Equal(1, icon.Opacity);
-            box.IsDropDownOpen = false; window.UpdateLayout();
+            box.IsDropDownOpen = false;
+            Assert.Equal(1, icon.Opacity); // The item remains attached throughout the menu exit.
+            Advance(800);
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(.37, icon.Opacity);
             box.IsDropDownOpen = true; window.UpdateLayout();
             // Virtualization can recycle a different container when the popup reopens.
@@ -188,6 +194,92 @@ public class ComboBoxTests
             box.IsDropDownOpen = true;
             Settle(clock, window);
             Assert.Equal(162, menu.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SelectionRequestsAnAnimatedCloseAndReopenRetainsThePopup(bool editable)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.IsEditable = editable;
+            box.Items.Add("First");
+            box.Items.Add("Second");
+            var closed = 0;
+            box.DropDownClosed += (_, _) => closed++;
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var popup = box.GetVisualDescendants().OfType<Popup>().Single();
+            var layer = popup.Child!;
+            var item = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(1));
+            var point = item.TranslatePoint(new Point(30, item.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Assert.Equal(1, box.SelectedIndex);
+            Assert.False(box.IsDropDownOpen);
+            Assert.True(popup.IsOpen);
+            Assert.Equal(0, closed);
+            for (var i = 0; i < 4; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.InRange(layer.Opacity, .001, .999);
+            Assert.InRange(Assert.IsType<ScaleTransform>(layer.RenderTransform).ScaleX, .8, .999);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.True(popup.IsOpen);
+            Assert.Equal(1, layer.Opacity);
+            Assert.Equal(0, closed);
+            box.IsDropDownOpen = false;
+            Settle(clock, window);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(popup.IsOpen);
+            Assert.Equal(1, closed);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("escape")]
+    [InlineData("outside")]
+    [InlineData("popup-property")]
+    public void DismissalUsesOneExitAndRemovingAnchorDuringExitReleasesTheHost(string action)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.Items.Add("First");
+            box.Focus();
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var popup = box.GetVisualDescendants().OfType<Popup>().Single();
+            var closed = 0;
+            box.DropDownClosed += (_, _) => closed++;
+            switch (action)
+            {
+                case "escape":
+                    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+                    window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+                    break;
+                case "outside":
+                    window.MouseDown(new Point(2, 2), MouseButton.Left);
+                    window.MouseUp(new Point(2, 2), MouseButton.Left);
+                    break;
+                default: popup.IsOpen = false; break;
+            }
+            Assert.False(box.IsDropDownOpen);
+            Assert.True(popup.IsOpen);
+            Assert.Equal(0, closed);
+            window.Content = null;
+            Settle(clock, window);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(popup.IsOpen);
+            Assert.False(popup.Child!.IsAttachedToVisualTree());
+            Assert.Equal(1, closed);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
     }

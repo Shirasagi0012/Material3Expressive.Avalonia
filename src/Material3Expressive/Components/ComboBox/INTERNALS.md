@@ -61,16 +61,19 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 - 文本和选择保持耦合。可编辑输入按完整文本匹配选择；Compose 里输入、选择和查询可以分开，主题改不了这个关系
 - 打开菜单会聚焦当前项。可编辑关闭后回到文本框并全选。非聚焦 Popup 不能取消这个行为
 - 菜单打开期间字段保持聚焦阶段。项在按下时就拿走焦点，选择要等松开；若这时按空字段回落，标签会先缩回中间再回到顶部。Compose 在菜单展开时把焦点留在锚点上，标签同样停在最小化位置
-- 选择调用非虚拟的 `Popup.Close()`，菜单立即关闭
+- 原先直接使用非虚拟的 `Popup.Close()`，选择后立即关闭；本轮修订为在实际关闭前完成退出，见下文。
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
 - 原决定使用 Avalonia 默认放置和翻转，使菜单保持在窗口内。本轮按菜单宽度变体的实测差异修订，依据和接入点见下文“菜单宽度”
 - 箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
 - 标签对齐固定为 Start。没有 Prefix / Suffix，也没有第二种 Baseline 菜单主题
 
-## 尚未实现
+## 菜单开闭过渡
 
-- 关闭、中断和反向的 scale/alpha 动画。`Popup.Close()` 不是可取消的公共生命周期，`:dropdownopen` 也不能在退出期间留住内容
-- 开闭动画的缩放原点
+历史实现保留原生立即关闭，因为公开 Popup.Close 和 :dropdownopen 无法在退出期间保留项目树。本轮用户授权修订，依据固定 AndroidX/Core 同一 Menu.kt 的 DropdownMenuContent，以及 Avalonia 12.1.5 的 Popup.CloseCore。ComboBoxPopup 用一个局部 UnsafeAccessor 订阅原生 Popup.Closing，与 PopupFlyoutBase 拦截同一可取消通知。选项、Escape 和外部点击仍走原生路由；IsDropDownOpen 表达请求，DropDownClosed 在实际移除后触发。依赖即时关闭通知的调用方可改为观察 IsDropDownOpen 或 SelectionChanged；需要释放已呈现资源时继续用 DropDownClosed。随 Avalonia 升级需复验此内部入口。
+
+缩放和透明度共用 Menu 的两轨 Transition 和 Token。在同一帧提交目标并按固定外层 currentState/target 守卫决定内容是否出现；中途重开保留仍在运行的过渡。布局位置提供者直接用锚点与菜单的物理交集给出缩放原点，RTL 转回局部坐标。卸载直接释放 Popup、动画和订阅。
+
+`combo-box-menu-motion` 六例的 54 次采样均重复稳定，展开请求和实际呈现标志相等。六例仍有图像或几何超差。以进入 64 ms 的 LTR 样本为例，变换后的宽度 Core 为 179.992538、Avalonia 为 179.992521 DIP；截图中字段标签位置和菜单边缘也有差异。程序打开再关闭后，Core 字段仍聚焦，原生只读 ComboBox 在该场景中没有焦点，因而末帧标签和指示线不同。未调整容差。
 
 ## 验证
 
@@ -101,7 +104,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 - 已选择菜单配置中，本地字段呈现选中内容，参考夹具的空 TextFieldState 没有对应内容探针，保留 `notCompared` 与整体图像差异；菜单项独立覆盖见上述选择族。
 
 这些结果不代表完整 ComboBox 一致，也不把既有差异改记为已接受。
-此前未实现菜单退出动画和 Compose 位置/高度算法；位置计算已在下述菜单宽度批次接入。退出动画仍待移植。高度接入见下文。
+位置、高度及开闭过渡的接入依据分别见本页对应小节。
 真实桌面点击、输入法、无障碍树、文字栅格及跨 DPI 切换未经本次验收；没有发布或刷新参考快照。
 
 

@@ -74,7 +74,7 @@ class ComboBoxCases {
         }
     }
 
-    private class FieldScene(val config: ComboBoxConfig) {
+    internal class FieldScene(val config: ComboBoxConfig) {
         val field = Probe()
         val probes = linkedMapOf<String, Probe>()
         val menuProbe = Probe()
@@ -84,7 +84,7 @@ class ComboBoxCases {
         var enabled by mutableStateOf(config.enabled)
         var error by mutableStateOf(config.error)
         var dark by mutableStateOf(config.dark)
-        var expanded by mutableStateOf(config.items > 0)
+        var expanded by mutableStateOf(config.items > 0 && config.action !in setOf("open-close", "reopen", "interrupt"))
         var progress = 0f
 
         @Composable fun Slot(name: String, width: Double, height: Double) {
@@ -122,7 +122,7 @@ class ComboBoxCases {
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
                                     matchAnchorWidth = config.matchAnchorWidth, modifier = when (config.action) {
-                                        "width" -> menuProbe.modifier()
+                                        "width", "open-close", "reopen", "interrupt" -> menuProbe.modifier()
                                         "height" -> menuProbe.modifier().then(config.menuMaxHeight?.let { Modifier.heightIn(max = it.toFloat().dp) } ?: Modifier)
                                         else -> Modifier
                                     },
@@ -174,4 +174,49 @@ class ComboBoxMenuWidthCases {
 @ParitySuite("combo-box-menu-height")
 class ComboBoxMenuHeightCases {
     @ParityScenario("static") suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
+}
+
+@ParitySuite("combo-box-menu-motion")
+class ComboBoxMenuMotionCases {
+    @ParityScenario("motion")
+    suspend fun capture(writer: CaptureWriter) {
+        val config = writer.readConfig<ComboBoxConfig>()
+        ComposeHost(writer, 560, 480).use { host ->
+            val scene = ComboBoxCases.FieldScene(config)
+            host.mount { scene.Content() }
+            host.frame(-1000)
+            host.frame(0)
+            var nextFrame = 16000L
+            fun sample(id: String) {
+                val presented = scene.menuProbe.coordinates?.isAttached == true
+                val points = mutableListOf(ProbePoint("state", "state", null, listOf(
+                    flag("expanded", scene.expanded), flag("presented", presented))))
+                if (presented) points += ProbePoint("menu", "menu", null,
+                    scene.menuProbe.geometry().filter { it.name == "box" || it.name == "size" })
+                writer.submit(host.snapshot(id, id, points))
+            }
+            fun at(time: Long, id: String, expanded: Boolean? = null) {
+                while (nextFrame <= time) { host.frame(nextFrame); nextFrame += 16000 }
+                host.advanceTo(time)
+                if (expanded != null) {
+                    scene.expanded = expanded
+                    writer.record(time, "mutation", id)
+                    host.draw()
+                    host.frame(time)
+                }
+                sample(id)
+            }
+            sample("initial")
+            at(1000, "open", true)
+            at(16000, "first-frame")
+            at(64000, "entering")
+            val close = if (config.action == "interrupt") 65000L else 801000L
+            if (close == 801000L) at(800000, "fully-open")
+            at(close, "close", false)
+            at(close + 31000, "exiting")
+            if (config.action == "reopen") at(close + 32000, "reopen", true)
+            at(close + 95000, "later")
+            at(close + 800000, "final")
+        }
+    }
 }

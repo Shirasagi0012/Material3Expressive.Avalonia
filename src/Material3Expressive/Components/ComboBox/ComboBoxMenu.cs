@@ -3,7 +3,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
@@ -195,23 +194,6 @@ internal sealed class ComboBoxSelectionIcon : Decorator
 
 internal sealed class ComboBoxPopupChrome : Panel
 {
-    public static CustomPopupPlacementCallback PlaceMenu { get; } = placement =>
-    {
-        if (TopLevel.GetTopLevel(placement.Target) is not { } window) return;
-        var density = window.RenderScaling;
-        int Pixel(double dip) => MathUtils.DipToPx(dip, density);
-        var anchor = placement.AnchorRectangle;
-        var rtl = placement.Target.FlowDirection == FlowDirection.RightToLeft;
-        var position = new ExposedDropdownMenuPositionProvider(density).CalculatePosition(
-            new(Pixel(anchor.X), Pixel(anchor.Y), Pixel(anchor.Width), Pixel(anchor.Height)),
-            new(Pixel(window.ClientSize.Width), Pixel(window.ClientSize.Height)), rtl,
-            new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)));
-        placement.AnchorRectangle = new Rect(position.X / density, position.Y / density, 0, 0);
-        placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
-    };
-
     private ComboBox? _owner;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

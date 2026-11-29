@@ -106,12 +106,13 @@
                     ContentTemplate="{TemplateBinding m3:MaterialComboBox.LabelTemplate}"
                     VerticalContentAlignment="Center" IsHitTestVisible="False" />
               </m3:ComboBoxField>
-              <Popup Name="PART_Popup" WindowManagerAddShadowHint="False" ShouldUseOverlayLayer="True"
-                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+              <m3:ComboBoxPopup Name="PART_Popup" WindowManagerAddShadowHint="False" ShouldUseOverlayLayer="True"
+                  RequestedOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                   MaxHeight="{TemplateBinding MaxDropDownHeight}" PlacementTarget="Background" Placement="Custom"
-                  CustomPopupPlacementCallback="{x:Static m3:ComboBoxPopupChrome.PlaceMenu}"
                   IsLightDismissEnabled="True" InheritsTransform="True">
-                <m3:ComboBoxPopupChrome>
+                <m3:ComboBoxPopupChrome Opacity="0" RenderOptions.RequiresFullOpacityHandling="True"
+                    m3:NativeMenuMotion.ScaleAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
+                    m3:NativeMenuMotion.AlphaAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
                   <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}"
                       CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}"
                       Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselinePadding}}"
@@ -122,7 +123,7 @@
                     </ScrollViewer>
                   </m3:MaterialSurface>
                 </m3:ComboBoxPopupChrome>
-              </Popup>
+              </m3:ComboBoxPopup>
             </Grid>
           </DataValidationErrors>
         </ControlTemplate>

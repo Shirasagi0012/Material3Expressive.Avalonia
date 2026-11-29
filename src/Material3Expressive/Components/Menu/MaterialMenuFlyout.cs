@@ -174,17 +174,8 @@ public class MaterialMenuFlyout : MenuFlyout
         presenter.IsVisible = true;
         var motion = _motion = scope.CreateChild("Native menu appearance");
         var transition = _transition = new Transition<bool>(state, "DropDownMenu");
-        var scale = transition.AnimateValue(new FloatConverter(), open => open ? 1f : .8f,
-            _ => new SpringSpec<float>(NativeMenuMotion.GetScaleAnimation(presenter)!.Value.DampingRatio,
-                NativeMenuMotion.GetScaleAnimation(presenter)!.Value.Stiffness, .01f));
-        var alpha = transition.AnimateValue(new FloatConverter(), open => open ? 1f : 0f,
-            _ => new SpringSpec<float>(NativeMenuMotion.GetAlphaAnimation(presenter)!.Value.DampingRatio,
-                NativeMenuMotion.GetAlphaAnimation(presenter)!.Value.Stiffness, .01f));
-        motion.BindAnimatedValue(presenter, Visual.RenderTransformProperty, scale, value => (ITransform?)new ScaleTransform(value, value));
-        motion.BindAnimatedValue(presenter, Visual.OpacityProperty, alpha, value => (double)Math.Clamp(value, 0, 1));
-        motion.BindAnimatedValue(presenter, Visual.ClipToBoundsProperty, alpha, value => value < 1);
-        motion.SubscribeValue(scale, value => AppearanceScale = value);
-        motion.SubscribeValue(alpha, value => AppearanceAlpha = value);
+        NativeMenuMotion.BindAppearance(transition, motion, presenter,
+            value => AppearanceScale = value, value => AppearanceAlpha = value);
         state.PropertyChanged += TransitionChanged;
         UpdateOrigin();
         _ = motion.Launch(ct => transition.RunAsync(motion, ct), "Native menu appearance");
@@ -247,6 +238,22 @@ internal static class NativeMenuMotion
         AvaloniaProperty.RegisterAttached<Control, MaterialSpring?>("ScaleAnimation", typeof(NativeMenuMotion));
     public static readonly AttachedProperty<MaterialSpring?> AlphaAnimationProperty =
         AvaloniaProperty.RegisterAttached<Control, MaterialSpring?>("AlphaAnimation", typeof(NativeMenuMotion));
+    internal static void BindAppearance(Transition<bool> transition, AnimationChildScope motion, Control presenter,
+        Action<float>? scaleChanged = null, Action<float>? alphaChanged = null)
+    {
+        var scale = transition.AnimateValue(new FloatConverter(), open => open ? 1f : .8f,
+            _ => new SpringSpec<float>(GetScaleAnimation(presenter)!.Value.DampingRatio,
+                GetScaleAnimation(presenter)!.Value.Stiffness, .01f));
+        var alpha = transition.AnimateValue(new FloatConverter(), open => open ? 1f : 0f,
+            _ => new SpringSpec<float>(GetAlphaAnimation(presenter)!.Value.DampingRatio,
+                GetAlphaAnimation(presenter)!.Value.Stiffness, .01f));
+        motion.BindAnimatedValue(presenter, Visual.RenderTransformProperty, scale, value => (ITransform?)new ScaleTransform(value, value));
+        motion.BindAnimatedValue(presenter, Visual.OpacityProperty, alpha, value => (double)Math.Clamp(value, 0, 1));
+        motion.BindAnimatedValue(presenter, Visual.ClipToBoundsProperty, alpha, value => value < 1);
+        if (scaleChanged is not null) motion.SubscribeValue(scale, scaleChanged);
+        if (alphaChanged is not null) motion.SubscribeValue(alpha, alphaChanged);
+    }
+
     public static MaterialSpring? GetScaleAnimation(Control owner) => owner.GetValue(ScaleAnimationProperty);
     public static void SetScaleAnimation(Control owner, MaterialSpring? value) => owner.SetValue(ScaleAnimationProperty, value);
     public static MaterialSpring? GetAlphaAnimation(Control owner) => owner.GetValue(AlphaAnimationProperty);

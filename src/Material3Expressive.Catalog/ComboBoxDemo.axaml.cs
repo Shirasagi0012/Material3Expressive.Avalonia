@@ -18,6 +18,12 @@ public partial class ComboBoxDemo : Window
             .Where(name => name.Length != 0).ToArray();
     }
 
+    private void MonthMenuOpened(object? sender, System.EventArgs e) =>
+        MonthMenuStatus.Text = "Month menu open";
+
+    private void MonthMenuClosed(object? sender, System.EventArgs e) =>
+        MonthMenuStatus.Text = MonthPicker.SelectedItem is string month ? $"Selected month: {month}" : "Month menu closed";
+
     private void ToggleTheme(object? sender, RoutedEventArgs e) =>
         RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
 

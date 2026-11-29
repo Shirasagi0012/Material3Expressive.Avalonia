@@ -58,8 +58,7 @@ public sealed class ComboBoxCases
 
     public static IEnumerable<CaseData<ComboBoxConfig>> DynamicConfigurations()
     {
-        // Closed-field color and label motion. Selection closes the native popup, and the exit
-        // animation is not implemented, so the menu has no dynamic timeline here.
+        // Closed-field colors and labels. The combo-box-menu-motion suite exercises popup transitions.
         foreach (var outlined in new[] { false, true })
         foreach (var action in new[] { "focus", "reverse", "disable", "error", "theme" })
             yield return Data($"dynamic.{action}.{Variant(outlined)}", new(outlined, Slots: true, Action: action, Height: 96));
@@ -81,8 +80,7 @@ public sealed class ComboBoxCases
         host.Frame(0);
         if (menu)
         {
-            // Compose plays the menu enter transition from a closed state. Avalonia shows the
-            // popup immediately. 800ms is the same settled point the dropdown suite uses.
+            // Observe both opened menus after the same enter-transition timeline.
             long next = 16000;
             while (next <= 800000) { host.Frame(next); next += 16000; }
             host.AdvanceTo(800000);
@@ -126,7 +124,7 @@ public sealed class ComboBoxCases
         foreach (var time in new long[] { 96000, 160000, 240000, 400000, 800000 }) { Advance(time); Sample($"time-{time}"); }
     }
 
-    static void InstallOverlay(AvaloniaHost host)
+    internal static void InstallOverlay(AvaloniaHost host)
     {
         host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
         {
@@ -139,7 +137,7 @@ public sealed class ComboBoxCases
         });
     }
 
-    sealed class FieldScene
+    internal sealed class FieldScene
     {
         readonly AvaloniaHost host;
         readonly ComboBoxConfig config;
@@ -193,7 +191,7 @@ public sealed class ComboBoxCases
                 });
                 for (var i = 0; i < config.Items; i++) Box.Items.Add(new Row(i));
                 if (config.Selected >= 0) Box.SelectedIndex = config.Selected;
-                Box.IsDropDownOpen = true;
+                Box.IsDropDownOpen = config.Action is not ("open-close" or "reopen" or "interrupt");
             }
             if (config.Items > 0)
             {
@@ -306,4 +304,65 @@ public sealed class ComboBoxMenuHeightCases
 
     [ParityScenario("static", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
+}
+
+[ParitySuite("combo-box-menu-motion")]
+public sealed class ComboBoxMenuMotionCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var action in new[] { "open-close", "reopen", "interrupt" })
+        foreach (var atEnd in new[] { false, true })
+            yield return new($"{action}.{(atEnd ? "above-rtl" : "below-ltr")}", "Requested and presented menu during scale and opacity transitions",
+                new(Outlined: atEnd, Items: 2, Height: 96, Width: 200, AtEnd: atEnd, Rtl: atEnd, Action: action));
+    }
+
+    [ParityScenario("motion", Data = nameof(Configurations))]
+    public async Task Capture(CaptureWriter writer)
+    {
+        var config = writer.Metadata.ReadConfig<ComboBoxConfig>();
+        await using var host = new AvaloniaHost(writer, 560, 480);
+        ComboBoxCases.InstallOverlay(host);
+        var scene = new ComboBoxCases.FieldScene(host, config);
+        host.Mount(scene.Root);
+        host.Frame(-1000);
+        host.Frame(0);
+        var popup = scene.Box.GetVisualDescendants().OfType<Popup>().Single();
+        long nextFrame = 16000;
+        void Sample(string id)
+        {
+            var layer = popup.Child!;
+            var presented = popup.IsOpen && layer.IsVisible && layer.IsAttachedToVisualTree();
+            var points = new List<ProbePoint> { new("state", "state", null, [
+                Measurement.Flag("expanded", scene.Box.IsDropDownOpen), Measurement.Flag("presented", presented)]) };
+            if (presented)
+                points.Add(new("menu", "menu", null, AvaloniaMeasurements.Geometry(layer, host.Window)
+                    .Where(m => m.Name is "box" or "size").ToArray()));
+            writer.Submit(host.Snapshot(id, id, points.ToArray()));
+        }
+        void At(long time, string id, bool? expanded = null)
+        {
+            while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; }
+            host.AdvanceTo(time);
+            if (expanded is { } open)
+            {
+                scene.Box.IsDropDownOpen = open;
+                writer.Record(time, "mutation", id);
+                host.Draw();
+                host.Frame(time);
+            }
+            Sample(id);
+        }
+        Sample("initial");
+        At(1000, "open", true);
+        At(16000, "first-frame");
+        At(64000, "entering");
+        var close = config.Action == "interrupt" ? 65000 : 801000;
+        if (close == 801000) At(800000, "fully-open");
+        At(close, "close", false);
+        At(close + 31000, "exiting");
+        if (config.Action == "reopen") At(close + 32000, "reopen", true);
+        At(close + 95000, "later");
+        At(close + 800000, "final");
+    }
 }
