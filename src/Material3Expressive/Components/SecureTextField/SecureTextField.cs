@@ -25,6 +25,19 @@ public enum TextObfuscationMode
     System
 }
 
+/// <summary>The submit action requested by a secure field's return key.</summary>
+public sealed class SecureKeyboardActionEventArgs : EventArgs
+{
+    private readonly SecureTextField _field;
+
+    internal SecureKeyboardActionEventArgs(SecureTextField field, TextInputReturnKeyType action)
+        => (_field, Action) = (field, action);
+
+    public TextInputReturnKeyType Action { get; }
+    /// <summary>Continue with the default behavior for the action that raised this event.</summary>
+    public void PerformDefaultAction() => _field.PerformDefaultKeyboardAction(Action);
+}
+
 /// <summary>A native editor with Material password presentation and protected export channels.</summary>
 public class SecureTextField : TextBox
 {
@@ -36,6 +49,9 @@ public class SecureTextField : TextBox
         get => GetValue(TextObfuscationModeProperty);
         set => SetValue(TextObfuscationModeProperty, value);
     }
+
+    /// <summary>Handles an explicit return-key action in place of its default behavior.</summary>
+    public event EventHandler<SecureKeyboardActionEventArgs>? KeyboardActionRequested;
 
     private SecureTextPresenter? _presenter;
     private AnimationChildScope? _revealScope;
@@ -81,6 +97,22 @@ public class SecureTextField : TextBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        var submitModifiers = OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control;
+        if (!e.Handled && !IsReadOnly && e.Key == Key.Enter &&
+            (e.KeyModifiers & ~(KeyModifiers.Shift | submitModifiers)) == 0)
+        {
+            var action = TextInputOptions.GetReturnKeyType(this);
+            if (action is not (TextInputReturnKeyType.Default or TextInputReturnKeyType.Return) &&
+                KeyboardActionRequested is { } handler)
+            {
+                handler(this, new(this, action));
+                e.Handled = true;
+            }
+            else
+                e.Handled = PerformDefaultKeyboardAction(action);
+            if (e.Handled) return;
+        }
+
         var before = Text;
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         var undoOrRedo = keys is not null && keys.Undo.Concat(keys.Redo).Any(key => key.Matches(e));
@@ -97,6 +129,23 @@ public class SecureTextField : TextBox
         // Deletion is an input transformation. Upstream undo/redo restores state directly;
         // navigation and selection also must not hide an otherwise live reveal.
         if (Text != before && !undoOrRedo) ApplyUserChange(-1);
+    }
+
+    internal bool PerformDefaultKeyboardAction(TextInputReturnKeyType action)
+    {
+        switch (action)
+        {
+            case TextInputReturnKeyType.Next:
+            case TextInputReturnKeyType.Previous:
+                var direction = action == TextInputReturnKeyType.Next ? NavigationDirection.Next : NavigationDirection.Previous;
+                TopLevel.GetTopLevel(this)?.FocusManager?.TryMoveFocus(direction);
+                return true;
+            case TextInputReturnKeyType.Done:
+                // The pinned desktop software keyboard controller's hide operation is empty.
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void ApplyUserChange(int insertion)

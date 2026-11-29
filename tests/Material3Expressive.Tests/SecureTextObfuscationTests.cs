@@ -245,6 +245,74 @@ public sealed class SecureTextObfuscationTests
         scene.Type("x"); Assert.Equal("AxB", scene.Field.Text); Assert.Equal("•x•", scene.Display);
     }
 
+    [AvaloniaTheory]
+    [InlineData(TextInputReturnKeyType.Default, false, false)]
+    [InlineData(TextInputReturnKeyType.Return, false, false)]
+    [InlineData(TextInputReturnKeyType.Search, true, false)]
+    [InlineData(TextInputReturnKeyType.Send, true, false)]
+    [InlineData(TextInputReturnKeyType.Go, true, false)]
+    [InlineData(TextInputReturnKeyType.Done, true, false)]
+    [InlineData(TextInputReturnKeyType.Next, true, true)]
+    [InlineData(TextInputReturnKeyType.Previous, true, true)]
+    public void KeyboardActionCanReplaceOrDelegateTheConfiguredReturnKey(
+        TextInputReturnKeyType action, bool callsHandler, bool movesFocus)
+    {
+        using var scene = new Scene();
+        var previous = new Button { Content = "Before" };
+        scene.Panel.Children.Insert(0, previous);
+        TextInputOptions.SetReturnKeyType(scene.Field, action);
+        var count = 0;
+        var forward = false;
+        scene.Field.KeyboardActionRequested += (_, args) =>
+        {
+            Assert.Equal(action, args.Action);
+            count++;
+            if (forward) args.PerformDefaultAction();
+        };
+        scene.Type("x");
+        scene.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        scene.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.True(scene.Field.IsFocused);
+        Assert.Equal(callsHandler ? 1 : 0, count);
+        forward = true;
+        scene.Window.KeyPress(Key.Enter, RawInputModifiers.Shift, PhysicalKey.Enter, null);
+        scene.Window.KeyRelease(Key.Enter, RawInputModifiers.Shift, PhysicalKey.Enter, null);
+        Assert.Equal(callsHandler ? 2 : 0, count);
+        Assert.Equal(movesFocus, (action == TextInputReturnKeyType.Previous ? previous : scene.Other).IsFocused);
+        Assert.Equal("x", scene.Field.Text);
+    }
+
+    [AvaloniaFact]
+    public void SubmitHonorsReadOnlyModifiersAndLiveReturnKeyChanges()
+    {
+        using var scene = new Scene(outlined: true);
+        void Enter(RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            scene.Window.KeyPress(Key.Enter, modifiers, PhysicalKey.Enter, null);
+            scene.Window.KeyRelease(Key.Enter, modifiers, PhysicalKey.Enter, null);
+        }
+
+        TextInputOptions.SetReturnKeyType(scene.Field, TextInputReturnKeyType.Next);
+        scene.Field.IsReadOnly = true;
+        Enter();
+        Assert.True(scene.Field.IsFocused);
+        scene.Field.IsReadOnly = false;
+        Enter(OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Alt);
+        Assert.True(scene.Field.IsFocused);
+        Enter();
+        Assert.True(scene.Other.IsFocused);
+        scene.Field.Focus();
+        var bubbled = 0;
+        scene.Panel.KeyDown += (_, args) => { if (args.Key == Key.Enter) bubbled++; };
+        TextInputOptions.SetReturnKeyType(scene.Field, TextInputReturnKeyType.Search);
+        Enter();
+        Assert.Equal(1, bubbled);
+        TextInputOptions.SetReturnKeyType(scene.Field, TextInputReturnKeyType.Done);
+        Enter();
+        Assert.Equal(1, bubbled);
+        Assert.True(scene.Field.IsFocused);
+    }
+
     private sealed class Scene : IDisposable
     {
         public ManualTimeProvider Time { get; } = new(Dispatcher.UIThread.VerifyAccess);

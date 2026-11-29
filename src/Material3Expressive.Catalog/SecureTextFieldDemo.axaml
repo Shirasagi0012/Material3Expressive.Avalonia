@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:input="using:Avalonia.Input.TextInput"
         x:Class="Material3Expressive.Catalog.SecureTextFieldDemo"
         Title="Material SecureTextField" Width="780" Height="600" RequestedThemeVariant="Light">
   <ScrollViewer>
@@ -7,13 +8,13 @@
       <TextBlock Text="SecureTextField" FontSize="24" />
       <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="28" RowSpacing="24">
         <TextBlock Text="Filled" /><TextBlock Grid.Column="1" Text="Outlined" />
-        <m3:SecureTextField Grid.Row="1" Name="FilledPassword" Theme="{StaticResource MaterialFilledSecureTextFieldTheme}"
+        <m3:SecureTextField Grid.Row="1" Name="FilledPassword" input:TextInputOptions.ReturnKeyType="Next" Theme="{StaticResource MaterialFilledSecureTextFieldTheme}"
                  m3:MaterialTextField.Label="Password" PlaceholderText="Enter your password"
                  m3:MaterialTextField.SupportingText="Last typed character stays visible for 1.5 seconds"
                  m3:MaterialTextField.LeadingIcon="{m3:Symbol Lock}">
           <m3:MaterialTextField.TrailingIcon><m3:IconButton Symbol="Visibility" Focusable="False" Click="RevealFilled" /></m3:MaterialTextField.TrailingIcon>
         </m3:SecureTextField>
-        <m3:SecureTextField Grid.Row="1" Grid.Column="1" Name="OutlinedPassword" Theme="{StaticResource MaterialOutlinedSecureTextFieldTheme}"
+        <m3:SecureTextField Grid.Row="1" Grid.Column="1" Name="OutlinedPassword" input:TextInputOptions.ReturnKeyType="Done" KeyboardActionRequested="SubmitPassword" Theme="{StaticResource MaterialOutlinedSecureTextFieldTheme}"
                  m3:MaterialTextField.Label="Password" PlaceholderText="Enter your password"
                  m3:MaterialTextField.SupportingText="Copy and cut stay blocked while revealed"
                  m3:MaterialTextField.LeadingIcon="{m3:Symbol Lock}">
@@ -29,6 +30,7 @@
         <m3:SecureTextField Grid.Row="3" Grid.Column="1" Theme="{StaticResource MaterialOutlinedSecureTextFieldTheme}"
                  m3:MaterialTextField.Label="Read-only" IsReadOnly="True" Text="example" />
       </Grid>
+      <TextBlock Name="SubmitStatus" Text="Enter moves from the filled field to the outlined field, then submits." />
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Content="Toggle light / dark" Click="ToggleTheme" />
         <Button Content="Toggle RTL" Click="ToggleDirection" />

@@ -48,7 +48,7 @@ IME 包装真实客户端，转发光标、预编辑、重置和激活通知；�
 旧附加入口保留兼容，不追认其安全缺口。新类型默认行为不同；迁移见 README，Catalog 已迁移。
 安全控件的自动化不向客户端导出原文，统一以空 Value 表示；这是 UIA 适配，不声明与 Compose 语义树字段逐项相同。
 
-**尚未实现**：TextFieldState/InputTransformation、输出转换及完整 keyboard action/layout 公共 API；
+**尚未实现**：TextFieldState/InputTransformation、输出转换及完整软键盘 action / layout 公共 API；
 IME 组合输入的完整上游 transaction 分类尚不等价：原生 SetPreeditText(null) 无法区分取消组合与提交前清除，
 因此尚未对组合中的单字符执行上游输入变换和重新计时；现有已提交字符的揭示位置与截止时间保持不变。
 固定上游 revealCodepointIndex 从 UTF-16 变更范围取得，
@@ -93,3 +93,9 @@ Avalonia 使用真实 TextInputMethodClient.SetPreeditText，提交时清除预�
 取消后 Core 已全遮蔽，本地等到原 1500ms 截止；提交 `z` 后两端显示及新 1500ms 截止一致。
 已检查实际配对图，不将组合差异归为栅格容差，也不以调度猜测补写原生接口没有提供的事务边界。
 这验证真实平台 adapter 的输入协议，尚非真实 OS 输入法窗口验收；首次 `secure-ime-probe` 结果保留。
+
+## 桌面 Enter 提交
+
+本轮授权接入固定 SecureTextField.kt 的 onKeyboardAction。两份基线的 SecureTextField、Foundation KeyboardOptions、TextFieldDecoratorModifier、TextFieldKeyEventHandler 和公共 KeyMapping 均从固定提交读取。单行 NEW_LINE 仅在可编辑时调用 onSubmit。None / Default 跳过自定义处理器；其余动作替代默认处理，回调可选择转发。Core 桌面隐藏软件键盘为空操作，Done 只消费按键。运行时读取原生 TextInputOptions.ReturnKeyType，Return 映射到 None。Windows/Linux 的 Shift、Ctrl、Ctrl+Shift 和 macOS 对应 Alt 修饰来自固定 Core KeyMapping.skiko.kt。真实移动端软键盘提交事件未经验证。
+
+`secure-keyboard-action` 的 24 例/96 个样本覆盖按下、松开和焦点动画收尾。动作次数、父级收到的按下次数、焦点目标、文本长度均相等。两种主题的实际图片仍超差，包含默认输入框高度及边框位置差异；保留全部图像、失败及原容差。39 项相关行为测试通过。

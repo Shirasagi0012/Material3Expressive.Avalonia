@@ -15,6 +15,12 @@ public partial class SecureTextFieldDemo : Window
         InitializeComponent();
     }
 
+    private void SubmitPassword(object? sender, SecureKeyboardActionEventArgs e)
+    {
+        SubmitStatus.Text = "Submission received.";
+        e.PerformDefaultAction();
+    }
+
     private void RevealFilled(object? sender, RoutedEventArgs e) =>
         FilledPassword.SetCurrentValue(SecureTextField.TextObfuscationModeProperty,
             FilledPassword.TextObfuscationMode == TextObfuscationMode.Visible ? TextObfuscationMode.RevealLastTyped : TextObfuscationMode.Visible);

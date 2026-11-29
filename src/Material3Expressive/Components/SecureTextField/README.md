@@ -49,6 +49,25 @@ Text、选区、最大长度、只读、撤销/重做仍由原生编辑器拥有
 迁移为 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰；将 `RevealPassword` 布尔切换改为显示模式。
 若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。仓内 Catalog 已迁移。
 
+## 桌面返回键动作
+
+用 Avalonia 的 `TextInputOptions.ReturnKeyType` 配置两种外观。Next / Previous 默认移动焦点，Done 消费 Enter 并保留焦点。Go / Send / Search 可由应用订阅；未订阅时允许父级继续处理。Default / Return 不触发自定义回调。处理器中可按需调用 `PerformDefaultAction()` 继续默认操作。
+
+```xml
+<m3:SecureTextField xmlns:input="using:Avalonia.Input.TextInput"
+                    input:TextInputOptions.ReturnKeyType="Next"
+                    KeyboardActionRequested="OnSubmit" />
+```
+
+```csharp
+void OnSubmit(object? sender, SecureKeyboardActionEventArgs e)
+{
+    if (CanContinue()) e.PerformDefaultAction();
+}
+```
+
+只读输入框保留原生按键路由。动作事件只提供动作类型。Catalog 的两个密码框演示 Enter 移动焦点及提交反馈。
+
 ## 使用限制与注意事项
 
 新控件按 Unicode 代码点遮蔽，补充字符显示一个遮蔽符；CaretIndex 和选区仍使用原生 UTF-16 索引。
