@@ -436,6 +436,41 @@ public class FloatingActionButtonTokenConfigurationTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StandaloneVisibilityOwnsTheLayerAndTracksContentChanges(bool initial)
+    {
+        var transform = new TranslateTransform(2, 3);
+        var content = new Border { Width = 60, Height = 40, Opacity = .65, RenderTransform = transform, IsHitTestVisible = false };
+        var wrapper = new FloatingActionButtonVisibility { AnimatedVisible = initial, Content = content };
+        using var clock = new MotionTestClockScope();
+        var window = Show(wrapper);
+        try
+        {
+            var layout = Part<FabVisibilityLayout>(wrapper);
+            Assert.Equal(initial ? 60 : 0, layout.DesiredSize.Width);
+            wrapper.AnimatedVisible = !initial;
+            Frames(clock, window, 4);
+            Assert.InRange(layout.Alpha, .001f, .999f);
+            wrapper.AnimatedVisible = initial;
+            Frames(clock, window, 70);
+            Assert.Equal(initial ? 1 : 0, layout.Alpha);
+            Assert.Equal(initial, content.IsEffectivelyVisible);
+            Assert.Same(transform, content.RenderTransform);
+            Assert.Equal(.65, content.Opacity);
+            Assert.False(content.IsHitTestVisible);
+            var replacement = new Border { Width = 84, Height = 38 };
+            wrapper.Content = replacement;
+            wrapper.AnimatedVisible = true;
+            Frames(clock, window, 70);
+            Assert.Equal(84, layout.DesiredSize.Width);
+            Assert.True(replacement.IsEffectivelyVisible);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]

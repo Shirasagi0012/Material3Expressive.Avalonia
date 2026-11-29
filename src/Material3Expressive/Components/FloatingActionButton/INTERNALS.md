@@ -246,3 +246,9 @@ Raster withinTolerance 不等于原始像素相同；几何内容不评价文字
 固定 AndroidX 与 Core 的 FloatingActionButtonMenu.kt 相同。公开五个显式端点工厂，现有主题转换器也消费相同函数。长度沿用 Float 的 Dp lerp，可外推；颜色转换到 Oklab，进度截断在 0–1，再转回 sRGB。无参数、Medium 和 Large 的上游工厂在本地由 Size 与可覆盖主题 Token 提供。显式工厂只持有调用者传入的值。
 
 双端 toggle-fab-endpoints（20261128-211007-e549bfe6）覆盖选中、取消和 65ms 反向，三例共 28 个采样。几何和选中进度相等，全部图像在既有门槛内，重复稳定。
+
+## 独立显隐布局
+
+固定 AndroidX 与 Core 的 FloatingActionButton.kt 共享同一份 FabVisibleNode。FloatingActionButtonVisibility 提供相当于外层 animateFloatingActionButton 的内容宿主。普通 FAB、Extended FAB、Toolbar 内 FAB 和新宿主共用 FabVisibilityLayout，通过模板所有者读取同一组 Avalonia 属性。完全透明时跳过内容测量并隐藏模板图层，重新出现时恢复布局和输入。转换围绕 1 像素锚点按物理像素取整，水平逻辑方向沿用布局镜像。进行中的规格或对齐更新会重新提交当前目标。
+
+自定义子控件的本地值由内部 ContentPresenter 隔离。显式 null 规格继续采用本组件已有的等待语义；清除本地值恢复主题规格。双端 fab-visibility 家族使用普通双层色块，采样显隐、途中反向和规格／枢轴改变。

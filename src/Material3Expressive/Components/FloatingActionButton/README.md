@@ -70,6 +70,14 @@ Toggle FAB 的容器仍使用 `ContainerCornerRadius` 函数；FAB 菜单项保�
 隐藏动画到 alpha 为零后才移除布局。可用 HiddenScale、VisibilityAlignment、VisibilityScaleSpec /
 VisibilityAlphaSpec 定制；默认缩到 0.2，枢轴为逻辑 BottomEnd。
 
+任意控件、Toggle FAB 或自定义操作区可放入 `FloatingActionButtonVisibility`。它与 FAB 使用相同的显隐属性和主题动画，内部图层负责缩放和透明度，内容自己的 RenderTransform、Opacity 和命中设置仍然有效。
+
+```xml
+<m3:FloatingActionButtonVisibility AnimatedVisible="{Binding ShowAction}" VisibilityAlignment="0%,50%">
+    <Button Content="返回顶部" Command="{Binding ScrollToTop}"/>
+</m3:FloatingActionButtonVisibility>
+```
+
 Elevation 配置可在 C# 中替换（`Material3Expressive.Components`）：
 
 ```csharp

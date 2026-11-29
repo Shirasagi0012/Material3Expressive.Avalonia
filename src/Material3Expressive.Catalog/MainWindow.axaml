@@ -62,6 +62,12 @@
                     </m3:ExtendedFloatingActionButton>
                     <Button Content="Expand / collapse" Click="OnToggleExtendedFab" />
                     <Button Content="Show / hide" Click="OnToggleFabVisibility" />
+                    <m3:FloatingActionButtonVisibility AnimatedVisible="{Binding AnimatedVisible, ElementName=DemoExtendedFab}"
+                                                       VisibilityAlignment="0%,50%" HiddenScale="0.4">
+                        <Border Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}" Padding="12,6" CornerRadius="8">
+                            <TextBlock Text="Custom action label"/>
+                        </Border>
+                    </m3:FloatingActionButtonVisibility>
                 </StackPanel>
                 <WrapPanel ItemSpacing="16" LineSpacing="12">
                     <m3:FloatingActionButton x:Name="DemoElevationFab" Icon="{m3:Symbol Add}"
