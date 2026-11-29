@@ -109,6 +109,15 @@ public sealed record ThreePaneScaffoldValue(PaneAdaptedValue Primary, PaneAdapte
         (this[role] is PaneAdaptedValue.Levitated || !(Primary is PaneAdaptedValue.Levitated { Scrim: not null } ||
             Secondary is PaneAdaptedValue.Levitated { Scrim: not null } || Tertiary is PaneAdaptedValue.Levitated { Scrim: not null }));
 
+    public PaneExpansionStateKey PaneExpansionStateKey =>
+        (Primary == PaneAdaptedValue.Expanded, Secondary == PaneAdaptedValue.Expanded, Tertiary == PaneAdaptedValue.Expanded) switch
+        {
+            (true, true, false) => PaneExpansionStateKey.PrimarySecondary,
+            (true, false, true) => PaneExpansionStateKey.PrimaryTertiary,
+            (false, true, true) => PaneExpansionStateKey.SecondaryTertiary,
+            _ => PaneExpansionStateKey.Default
+        };
+
     // A destination change in the same visible configuration is not a new transition target.
     public bool Equals(ThreePaneScaffoldValue? other) => ReferenceEquals(this, other) ||
         other is not null && Primary == other.Primary && Secondary == other.Secondary && Tertiary == other.Tertiary;

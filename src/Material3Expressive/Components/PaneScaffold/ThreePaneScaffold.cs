@@ -61,7 +61,7 @@ public abstract partial class ThreePaneScaffold : Control
     private readonly Decorator[] _panes = [new(), new(), new()];
     private readonly Decorator _scrim = new() { ZIndex = 1 };
     private readonly Decorator _handle = new() { ZIndex = 1 };
-    private readonly PaneExpansionState _defaultExpansion = new();
+    private readonly PaneExpansionState _defaultExpansion = new([], trackPanePair: true);
     internal PaneExpansionState Expansion => PaneExpansionState ?? _defaultExpansion;
     private double _windowLeft;
 
@@ -248,7 +248,12 @@ public abstract partial class ThreePaneScaffold : Control
         }
 
         var expansion = Expansion;
-        if (targetPass is null) expansion.OnMeasured(this, width, scale, rtl);
+        if (targetPass is null)
+        {
+            if (expansion.TrackPanePair && (_handle.Child is not null || PaneExpansionState is not null))
+                expansion.SelectKey(value.PaneExpansionStateKey);
+            expansion.OnMeasured(this, width, scale, rtl);
+        }
         if (!expansion.IsUnspecified && expanded.Length == 2)
         {
             var offset = expansion.DraggingOffset;

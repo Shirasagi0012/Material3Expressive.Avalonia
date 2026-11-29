@@ -10,7 +10,7 @@
 
 ## 3. 已确认决定与已知差异
 
-依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。当前窗格为普通内容槽，显隐动作不会覆盖调用方的 IsVisible。平台 Insets ruler 接口仍待移植。
+依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。普通内容槽保留调用方的 IsVisible；AnimatedPane 由父过渡驱动进出场。平台 Insets ruler 接口仍待移植。
 
 ## 4. 验证入口
 
@@ -56,3 +56,9 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本轮按 AndroidX 提供 Shape；双端手柄场景使用两端共有的默认矩形，自定义外形尚未双端验证。
 
 六种停靠与布局方向组合共 96 次采样，90 次在原有容差内，6 次不同。差异帧为 4 倍密度下弹簧行进中的单物理像素。拖动、展开、折叠、返回手动大小和再次点击的终点几何均相等；阴影与手柄状态层仍有光栅差。两端还有一处可观察的边界行为：从折叠弹回手动尺寸时，起始帧仍位于最小值并重新设置 Collapsed；下一次点击仍指向该手动尺寸。双端保留了第四次点击的采样。
+
+### 按窗格组合保存分隔位置
+
+`ThreePaneScaffoldValue.kt` 按 Primary、Secondary、Tertiary 的固定顺序枚举展开角色，为恰好两个角色生成键，其余使用 Default。四个枚举值覆盖固定上游的封闭键集合。`PaneExpansionState.kt` 的 rememberPersistentlyWithKey 保持状态对象的身份并替换其数据；Avalonia 的 SelectKey 和布局自动跟踪保留同一个 PaneExpansionState。各键保存未裁剪的指定宽度、比例、物理拖动偏移和锚点。切换键取消原手势与运动，恢复时如原锚点已不在当前列表，使用当前列表的初始锚点。Save 返回独立字典和不可变数据，持久化媒介由应用选择。双端用例 `pane-expansion-key` 与行为测试 `PaneExpansionKeyTests`。
+
+四个双端场景共 76 次采样，初始锚点、角色对切换、返回时的分隔位置和完整图像全部相等。行为测试还覆盖三栏回到 Default、同一角色对在 RTL 中复用设置，以及含偏移锚点的 JSON 快照往返。

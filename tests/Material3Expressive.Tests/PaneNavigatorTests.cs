@@ -20,11 +20,11 @@ public class PaneNavigatorTests
         var nav = new ThreePaneScaffoldNavigator<string>(PaneScaffoldDirective.Default, ThreePaneAdaptStrategies.ListDetail, history);
         var expected = nav.PeekPreviousScaffoldValue(behavior);
         Assert.True(nav.CanNavigateBack(behavior));
-        Assert.True(await nav.NavigateBackAsync(behavior));
+        Assert.True(await nav.NavigateBackAsync(behavior, TestContext.Current.CancellationToken));
         Assert.Equal(history.Take(remaining), nav.Save());
         Assert.Equal(expected, nav.ScaffoldState.CurrentState);
         var saved = nav.Save();
-        await nav.NavigateToAsync(Role.Primary, "D");
+        await nav.NavigateToAsync(Role.Primary, "D", TestContext.Current.CancellationToken);
         Assert.Equal(remaining, saved.Length);
     }
 
@@ -32,10 +32,10 @@ public class PaneNavigatorTests
     public async Task FailedContentPopClearsHistoryAndReconfigurationSynchronizesTarget()
     {
         var nav = ThreePaneScaffoldNavigator<int?>.Supporting();
-        Assert.False(await nav.NavigateBackAsync());
+        Assert.False(await nav.NavigateBackAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(nav.CurrentDestination);
-        await nav.NavigateToAsync(Role.Tertiary, 1);
-        await nav.NavigateToAsync(Role.Secondary, 2);
+        await nav.NavigateToAsync(Role.Tertiary, 1, TestContext.Current.CancellationToken);
+        await nav.NavigateToAsync(Role.Secondary, 2, TestContext.Current.CancellationToken);
         nav.ScaffoldDirective = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 };
         Assert.Equal(PaneAdaptedValue.Expanded, nav.ScaffoldState.CurrentState.Tertiary);
         nav.IsDestinationHistoryAware = false;

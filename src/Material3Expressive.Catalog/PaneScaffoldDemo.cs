@@ -35,8 +35,8 @@ public partial class PaneScaffoldDemo : Window
         };
         Mail.ScaffoldState = _mail.ScaffoldState;
         Trip.ScaffoldState = _trip.ScaffoldState;
-        Mail.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);
-        Trip.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);
+        Mail.PaneExpansionState = new PaneExpansionState([_reading, _balanced], trackPanePair: true);
+        Trip.PaneExpansionState = new PaneExpansionState([_reading, _balanced], trackPanePair: true);
         Opened += (_, _) => UpdatePanes();
         SizeChanged += (_, _) => UpdatePanes();
         SupportingMode.IsCheckedChanged += (_, _) => UpdatePanes();

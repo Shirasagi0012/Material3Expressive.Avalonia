@@ -103,3 +103,17 @@ navigator.AdaptStrategies = navigator.AdaptStrategies with { Tertiary = sheet };
 ```
 
 停靠边决定拖拽的轴和方向，浮层的位置由 Alignment 决定。没有手柄时整块浮层接收拖拽；给 `AnimatedPane.DragToResizeHandle` 设置内容，手柄会占据浮层顶部的一行。点击依次展开、折叠、返回最后一次手动设置的大小。默认最小尺寸为 48 DIP，最大尺寸为可用空间；`Size` 和 `DispatchRawDelta` 使用物理像素。Catalog 中勾选 **Float sender details** 后打开 Sender，可以拖动发件人浮层顶部的手柄。
+
+### 为不同窗格组合记住分栏位置
+
+在显式构造的 `PaneExpansionState` 上启用 `trackPanePair: true`，布局会按当前两个展开角色记住宽度、比例、拖动偏移及锚点。只有一个展开窗格或三个同时展开时使用 Default 键。也可用 `SelectKey(value.PaneExpansionStateKey)` 在应用内主动切换。无显式状态的分隔手柄自动跟踪角色组合；普通 `new PaneExpansionState()` 仍共享一份设置。
+
+```csharp
+var expansion = new PaneExpansionState(anchors, trackPanePair: true);
+Mail.PaneExpansionState = expansion;
+var json = JsonSerializer.Serialize(expansion.Save());
+var saved = JsonSerializer.Deserialize<Dictionary<PaneExpansionStateKey, PaneExpansionSettings>>(json)!;
+expansion.Restore(saved, navigator.ScaffoldValue.PaneExpansionStateKey);
+```
+
+Catalog 的 **Adaptive panes** 会记住各双栏组合的宽度。在双栏窗口拖动分隔，再从邮件打开 Sender，返回后可以看到原先的邮件阅读宽度。
