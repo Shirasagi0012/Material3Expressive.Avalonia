@@ -70,12 +70,12 @@ class WideNavigationRailCases {
                     mutate(1000,"rounded-shape") { scene.shape="round-percent" }; times(16000)
                     mutate(17000,"default-shape") { scene.shape="default" }; times(32000)
                 }
-                "expand","collapse","reverse","snap" -> {
+                "expand","collapse","reverse","snap","external-reverse" -> {
                     mutate(1000,"expansion-change") { scene.scope.launch {
                         if(config.action=="snap") scene.state.snapTo(WideNavigationRailValue.Expanded) else scene.state.toggle()
                     } }
                     times(16000,64000,96000)
-                    if(config.action=="reverse") mutate(97000,"expansion-reverse") { scene.scope.launch { scene.state.toggle() } }
+                    if(config.action=="reverse" || config.action=="external-reverse") mutate(97000,"expansion-reverse") { scene.scope.launch { scene.state.toggle() } }
                     times(160000,240000,400000,800000)
                 }
                 "select","deselect" -> {
@@ -137,7 +137,9 @@ class WideNavigationRailCases {
         @Composable fun Content() {
             MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=if(config.standardMotion) MotionScheme.standard() else MotionScheme.expressive()) {
                 CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    state=rememberWideNavigationRailState(if(config.expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed)
+                    val initial = if (config.expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed
+                    state = if (config.action == "external-reverse") remember { ImmediateRailState(initial) }
+                        else rememberWideNavigationRailState(initial)
                     scope=rememberCoroutineScope()
                     Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                         if(config.standalone) Item() else {
@@ -245,4 +247,15 @@ internal data class CustomRailArrangement(val reverse:Boolean):Arrangement.Verti
             cursor+=sizes[index]+9.25.dp.roundToPx()
         }
     }
+}
+
+internal class ImmediateRailState(initial: WideNavigationRailValue) : WideNavigationRailState {
+    override var targetValue by mutableStateOf(initial)
+        private set
+    override val currentValue get() = targetValue
+    override val isAnimating get() = false
+    override suspend fun expand() = snapTo(WideNavigationRailValue.Expanded)
+    override suspend fun collapse() = snapTo(WideNavigationRailValue.Collapsed)
+    override suspend fun toggle() = if (targetValue == WideNavigationRailValue.Collapsed) expand() else collapse()
+    override suspend fun snapTo(targetValue: WideNavigationRailValue) { this.targetValue = targetValue }
 }

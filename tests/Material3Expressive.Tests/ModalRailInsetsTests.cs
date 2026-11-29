@@ -69,7 +69,7 @@ public class ModalRailInsetsTests
     {
         using var clock = new MotionTestClockScope();
         var nested = new MaterialWindowInsetsPadding { Insets = Insets, Child = new Border { Width = 24, Height = 24 } };
-        var rail = new ModalWideNavigationRail { Width = 220, WindowInsets = Insets, State = new(WideNavigationRailValue.Expanded),
+        var rail = new ModalWideNavigationRail { Width = 220, WindowInsets = Insets, State = new WideNavigationRailState(WideNavigationRailValue.Expanded),
             FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Items = { new WideNavigationRailItem { Icon = nested } } };
         MaterialWindowInsets.SetConsumePadding(rail, new Thickness(3, 2, 9, 1));
@@ -99,7 +99,7 @@ public class ModalRailInsetsTests
     {
         using var clock = new MotionTestClockScope();
         var created = new List<MaterialWindowInsetsPadding>();
-        var rail = new ModalWideNavigationRail { WindowInsets = Insets, Header = "Header", State = new(WideNavigationRailValue.Expanded) };
+        var rail = new ModalWideNavigationRail { WindowInsets = Insets, Header = "Header", State = new WideNavigationRailState(WideNavigationRailValue.Expanded) };
         rail.HeaderTemplate = new FuncDataTemplate<string>((_, _) =>
         {
             var content = new MaterialWindowInsetsPadding { Insets = Insets, Child = new Border { Width = 24, Height = 24 } };
@@ -133,7 +133,7 @@ public class ModalRailInsetsTests
         var modalHeader = new Border { Width = 24, Height = 24 };
         var item = new WideNavigationRailItem { Icon = new Border { Width = 24, Height = 24 } };
         var rail = new ModalWideNavigationRail { WindowInsets = Insets, Header = inlineHeader, ExpandedHeader = modalHeader,
-            State = new(expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed), Items = { item } };
+            State = new WideNavigationRailState(expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed), Items = { item } };
         var parent = new Border { Child = rail }; MaterialWindowInsets.SetConsumeInsets(parent, new Thickness(40));
         var window = DialogTests.Show(parent, 240);
         try
@@ -161,7 +161,7 @@ public class ModalRailInsetsTests
         var header = new Border { Width = 24, Height = 24 };
         var item = new WideNavigationRailItem { Icon = new Border { Width = 24, Height = 24 } };
         var rail = new ModalWideNavigationRail { HideOnCollapse = true, WindowInsets = Insets, ExpandedHeader = header,
-            State = new(WideNavigationRailValue.Expanded), Items = { item } };
+            State = new WideNavigationRailState(WideNavigationRailValue.Expanded), Items = { item } };
         var host = new Grid { Children = { rail } };
         var window = DialogTests.Show(host, 240);
         try

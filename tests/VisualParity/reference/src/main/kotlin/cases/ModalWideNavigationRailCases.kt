@@ -81,7 +81,7 @@ class ModalWideNavigationRailCases {
                     times(160000,240000,400000,800000,1200000)
                 }
                 "theme" -> { mutate(1000,"dark-theme") { scene.dark=true }; times(16000,64000,160000,400000) }
-                "escape","escape-no-back" -> {
+                "escape","escape-no-back","escape-external" -> {
                     mutate(1000,"key-down") { host.scene.sendKeyEvent(KeyEvent(Key.Escape,KeyEventType.KeyDown)); host.scheduler.runCurrent() }
                     times(16000,64000)
                     mutate(65000,"key-up") { host.scene.sendKeyEvent(KeyEvent(Key.Escape,KeyEventType.KeyUp)); host.scheduler.runCurrent() }
@@ -118,7 +118,9 @@ class ModalWideNavigationRailCases {
         @Composable fun Content() {
             MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                 CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    state=rememberWideNavigationRailState(if(config.expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed)
+                    val initial = if (config.expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed
+                    state = if (config.action == "escape-external") remember { ImmediateRailState(initial) }
+                        else rememberWideNavigationRailState(initial)
                     scope=rememberCoroutineScope()
                     Row(Modifier.fillMaxSize().background(Color.White).padding(16.dp).then(if(config.parentInsets)Modifier.consumeWindowInsets(if(changedInsets)WindowInsets(60.dp,60.dp,60.dp,60.dp) else WindowInsets(40.dp,40.dp,40.dp,40.dp)) else Modifier)) {
                         var modifier:Modifier=Modifier

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -40,9 +41,9 @@ internal sealed class RailLayoutTrace : IDisposable
         _finishTimer.Tick += OnFinishTimer;
     }
 
-    private void OnStateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.Property != WideNavigationRailState.TargetValueProperty) return;
+        if (e.PropertyName is not (null or "" or nameof(IWideNavigationRailState.TargetValue))) return;
         var rail = _rails.First(r => ReferenceEquals(r.State, sender));
         if (_activeRail is not null) Flush("interrupted-by-new-target");
         _activeRail = rail;

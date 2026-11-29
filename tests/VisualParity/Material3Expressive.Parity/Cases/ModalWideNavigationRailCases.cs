@@ -52,6 +52,7 @@ public sealed class ModalWideNavigationRailCases
         foreach (var hide in new[] { false, true })
         foreach (var action in new[] { "expand", "collapse", "reverse", "scrim", "escape", "escape-no-back", "theme" })
             yield return Data($"dynamic.{Mode(hide)}.{action}", new(hide, action is not ("expand" or "reverse"), true, Action: action));
+        yield return Data("external-state.escape", new(false, true, true, Action: "escape-external"));
         foreach (var action in new[] { "drag-close", "drag-return", "fling-close", "fling-return" })
             yield return Data($"dynamic.hidden.{action}", new(true, true, true, Action: action));
         yield return Data("dynamic.hidden.rtl-drag-close", new(true, true, true, Rtl: true, Action: "drag-close"));
@@ -112,7 +113,7 @@ public sealed class ModalWideNavigationRailCases
                 Times(160000, 240000, 400000, 800000, 1200000); break;
             case "theme":
                 Mutate(1000, "dark-theme", () => scene.SetTheme(true)); Times(16000, 64000, 160000, 400000); break;
-            case "escape": case "escape-no-back":
+            case "escape": case "escape-no-back": case "escape-external":
                 Mutate(1000, "key-down", () => host.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape"));
                 Times(16000, 64000);
                 Mutate(65000, "key-up", () => host.Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape"));
@@ -165,7 +166,7 @@ public sealed class ModalWideNavigationRailCases
             if (config.NestedInsets) Item.Icon = new Material3Expressive.Foundation.Rendering.MaterialWindowInsetsPadding
                 { Insets = new Thickness(13, 7, 5, 11), Child = _icon };
             Item.Click += (_, _) => _clicks++;
-            Rail = new ModalWideNavigationRail { CollapsedShape = BottomSheetCases.ResolveShape(config.Shape), ExpandedShape = BottomSheetCases.ResolveShape(config.Shape), HideOnCollapse = config.Hide, State = new(config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed),
+            Rail = new ModalWideNavigationRail { CollapsedShape = BottomSheetCases.ResolveShape(config.Shape), ExpandedShape = BottomSheetCases.ResolveShape(config.Shape), HideOnCollapse = config.Hide, State = config.Action == "escape-external" ? new ImmediateRailState(WideNavigationRailValue.Expanded) : new WideNavigationRailState(config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed),
                 Arrangement = WideNavigationRailCases.Arrange(config.Arrangement), ExpandedHeaderTopPadding = config.HeaderTopPadding,
                 ShouldDismissOnBackPress = config.Action != "escape-no-back", WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
             if (config.Header)

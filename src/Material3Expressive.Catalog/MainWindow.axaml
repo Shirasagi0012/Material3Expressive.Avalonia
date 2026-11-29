@@ -593,6 +593,9 @@
                 </m3:MaterialWindowInsetsPadding>
                 <m3:MaterialWindowInsetsPadding Insets="{Binding Insets, ElementName=DemoInsetsPadding}" Height="240">
                     <m3:WideNavigationRail x:Name="DemoInsetsWideRail" WindowInsets="20,32,28,24">
+                        <m3:WideNavigationRail.State>
+                            <local:PageRailState />
+                        </m3:WideNavigationRail.State>
                         <m3:WideNavigationRail.Header>
                             <Button Content="展开 / 收起" Click="OnInsetsWideRailClick" />
                         </m3:WideNavigationRail.Header>

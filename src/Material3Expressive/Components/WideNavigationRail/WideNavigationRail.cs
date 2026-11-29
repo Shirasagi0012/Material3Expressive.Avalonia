@@ -1,4 +1,5 @@
 using Material3Expressive.Foundation.Rendering;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -21,7 +22,7 @@ public class WideNavigationRail : ItemsControl
     public static readonly StyledProperty<Thickness> WindowInsetsProperty = AvaloniaProperty.Register<WideNavigationRail, Thickness>(nameof(WindowInsets));
     public static readonly StyledProperty<Thickness> ContentPaddingProperty = AvaloniaProperty.Register<WideNavigationRail, Thickness>(nameof(ContentPadding));
     public static readonly StyledProperty<NavigationRailArrangement> ArrangementProperty = AvaloniaProperty.Register<WideNavigationRail, NavigationRailArrangement>(nameof(Arrangement), NavigationRailArrangement.Top);
-    public static readonly StyledProperty<WideNavigationRailState> StateProperty = AvaloniaProperty.Register<WideNavigationRail, WideNavigationRailState>(nameof(State), null!);
+    public static readonly StyledProperty<IWideNavigationRailState> StateProperty = AvaloniaProperty.Register<WideNavigationRail, IWideNavigationRailState>(nameof(State), null!);
     internal static readonly StyledProperty<bool> LayoutExpandedProperty = AvaloniaProperty.Register<WideNavigationRail, bool>(nameof(LayoutExpanded));
 
     public object? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
@@ -30,9 +31,9 @@ public class WideNavigationRail : ItemsControl
     /// <summary>Logical start/top/end/bottom spacing inside the insets.</summary>
     public Thickness ContentPadding { get => GetValue(ContentPaddingProperty); set => SetValue(ContentPaddingProperty, value); }
     public NavigationRailArrangement Arrangement { get => GetValue(ArrangementProperty); set => SetValue(ArrangementProperty, value); }
-    public WideNavigationRailState State { get => GetValue(StateProperty); set { ArgumentNullException.ThrowIfNull(value); SetValue(StateProperty, value); } }
+    public IWideNavigationRailState State { get => GetValue(StateProperty); set { ArgumentNullException.ThrowIfNull(value); SetValue(StateProperty, value); } }
 
-    private WideNavigationRailState? _boundState;
+    private IWideNavigationRailState? _boundState;
     internal WideNavigationRailLayout? RailLayout { get; private set; }
     internal bool LayoutExpanded { get => GetValue(LayoutExpandedProperty); private set => SetValue(LayoutExpandedProperty, value); }
     internal virtual bool ConsumesInlineInsets => true;
@@ -68,7 +69,7 @@ public class WideNavigationRail : ItemsControl
         base.OnPropertyChanged(change);
         if (ConsumesInlineInsets && change.Property == WindowInsetsProperty)
             SetValue(MaterialWindowInsets.AppliedInsetsProperty, WindowInsets);
-        if (change.Property == StateAnimationProperty) _boundState?.Configure(this, StateAnimation);
+        if (change.Property == StateAnimationProperty && _boundState is WideNavigationRailState standard) standard.Configure(this, StateAnimation);
         if (change.Property == StateProperty)
         {
             ReleaseState();
@@ -85,7 +86,7 @@ public class WideNavigationRail : ItemsControl
     {
         if (_boundState is not null) return;
         _boundState = State;
-        _boundState.Attach(this, StateAnimation);
+        if (_boundState is WideNavigationRailState standard) standard.Attach(this, StateAnimation);
         _boundState.PropertyChanged += OnStateChanged;
         UpdateExpansion();
     }
@@ -93,12 +94,12 @@ public class WideNavigationRail : ItemsControl
     {
         if (_boundState is null) return;
         _boundState.PropertyChanged -= OnStateChanged;
-        _boundState.Detach(this);
+        if (_boundState is WideNavigationRailState standard) standard.Detach(this);
         _boundState = null;
     }
-    private void OnStateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.Property == WideNavigationRailState.TargetValueProperty) UpdateExpansion();
+        if (e.PropertyName is null or "" or nameof(IWideNavigationRailState.TargetValue)) UpdateExpansion();
     }
     internal virtual void UpdateExpansion()
     {

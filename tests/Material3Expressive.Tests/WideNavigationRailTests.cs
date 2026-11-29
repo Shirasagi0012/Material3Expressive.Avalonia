@@ -47,7 +47,7 @@ public class WideNavigationRailTests
     public void InitialState_ControlsRailAndPropagatedItemConstraints(bool expanded, double width, double itemHeight, double iconY)
     {
         using var clock = new MotionTestClockScope();
-        var rail = new WideNavigationRail { State = new(expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed) };
+        var rail = new WideNavigationRail { State = new WideNavigationRailState(expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed) };
         var item = Item(); rail.Items.Add(item);
         var window = Show(rail);
         try

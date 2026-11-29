@@ -58,6 +58,65 @@ public class ModalWideNavigationRailTests
     }
 
     [AvaloniaFact]
+    public void ExternalState_OwnsDismissalAndReleasesSubscribersOnReplacement()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ControlledRailState();
+        var rail = Rail(false);
+        rail.State = state;
+        var window = Show(rail);
+        try
+        {
+            _ = state.ExpandAsync();
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(WideNavigationRailValue.Collapsed, state.CurrentValue);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape");
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape");
+            Advance(clock, window);
+            Assert.Equal(1, state.CloseRequests);
+            Assert.True(rail.IsModalVisible);
+
+            rail.State = new WideNavigationRailState();
+            Assert.Equal(0, state.Subscribers);
+            Advance(clock, window);
+            Assert.False(rail.IsModalVisible);
+            rail.State = state;
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, state.Subscribers);
+    }
+
+    private sealed class ControlledRailState : IWideNavigationRailState
+    {
+        public WideNavigationRailValue TargetValue { get; private set; }
+        public WideNavigationRailValue CurrentValue => WideNavigationRailValue.Collapsed;
+        public bool IsAnimating => false;
+        public int CloseRequests { get; private set; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public int Subscribers => PropertyChanged?.GetInvocationList().Length ?? 0;
+        public Task ExpandAsync(CancellationToken cancellationToken = default) =>
+            SnapToAsync(WideNavigationRailValue.Expanded, cancellationToken);
+        public Task CollapseAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CloseRequests++;
+            return Task.CompletedTask;
+        }
+        public Task ToggleAsync(CancellationToken cancellationToken = default) =>
+            TargetValue == WideNavigationRailValue.Collapsed ? ExpandAsync(cancellationToken) : CollapseAsync(cancellationToken);
+        public Task SnapToAsync(WideNavigationRailValue value, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            TargetValue = value;
+            PropertyChanged?.Invoke(this, new(null));
+            return Task.CompletedTask;
+        }
+    }
+
+    [AvaloniaFact]
     public void HiddenContent_NewStateDoesNotReuseCollapsedAnchors()
     {
         using var clock = new MotionTestClockScope();
@@ -68,7 +127,7 @@ public class ModalWideNavigationRailTests
             _ = rail.State.CollapseAsync(); Advance(clock, window);
             Assert.False(rail.IsModalVisible);
             Assert.Equal(-220f, rail.ModalOffset);
-            rail.State = new(WideNavigationRailValue.Expanded);
+            rail.State = new WideNavigationRailState(WideNavigationRailValue.Expanded);
             for (var frame = 0; !rail.IsModalVisible && frame < 12; frame++) Advance(clock, window, 1);
             Assert.True(rail.IsModalVisible);
             Assert.Equal(0f, rail.ModalOffset);
@@ -328,7 +387,7 @@ public class ModalWideNavigationRailTests
     }
     private static ModalWideNavigationRail Rail(bool hide = false, bool expanded = false) => new()
     {
-        HideOnCollapse = hide, State = new(expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed),
+        HideOnCollapse = hide, State = new WideNavigationRailState(expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed),
         Items = { new WideNavigationRailItem { Icon = new Border { Width = 24, Height = 24 }, Label = new Border { Width = 32, Height = 16 }, VerticalAlignment = VerticalAlignment.Top } }
     };
     private static MotionTestWindow Show(Control rail, Control? page = null)

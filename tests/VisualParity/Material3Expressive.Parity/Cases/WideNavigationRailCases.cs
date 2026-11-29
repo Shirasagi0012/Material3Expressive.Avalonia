@@ -69,6 +69,7 @@ public sealed class WideNavigationRailCases
     }
     public static IEnumerable<CaseData<WideNavigationRailConfig>> DynamicConfigurations()
     {
+        yield return Data("external-state.reverse", new(Header: true, Action: "external-reverse"));
         foreach (var action in new[] { "expand", "collapse", "reverse", "snap", "theme" })
             yield return Data($"dynamic.{action}", new(Expanded: action == "collapse", Header: true, Action: action));
         foreach (var action in new[] { "expand", "collapse", "reverse" })
@@ -137,10 +138,10 @@ public sealed class WideNavigationRailCases
             case "shape-change":
                 Mutate(1000, "rounded-shape", () => scene.Rail!.Shape = BottomSheetCases.ResolveShape("round-percent")); Times(16000);
                 Mutate(17000, "default-shape", () => scene.Rail!.Shape = null); Times(32000); break;
-            case "expand": case "collapse": case "reverse": case "snap":
+            case "expand": case "collapse": case "reverse": case "snap": case "external-reverse":
                 Mutate(1000, "expansion-change", () => { _ = config.Action == "snap" ? scene.State.SnapToAsync(WideNavigationRailValue.Expanded) : scene.State.ToggleAsync(); });
                 Times(16000, 64000, 96000);
-                if (config.Action == "reverse") Mutate(97000, "expansion-reverse", () => { _ = scene.State.ToggleAsync(); });
+                if (config.Action is "reverse" or "external-reverse") Mutate(97000, "expansion-reverse", () => { _ = scene.State.ToggleAsync(); });
                 Times(160000, 240000, 400000, 800000); break;
             case "select": case "deselect":
                 Mutate(1000, "selection-change", () => scene.Item.IsSelected = !scene.Item.IsSelected);
@@ -183,7 +184,7 @@ public sealed class WideNavigationRailCases
         private int _clicks;
         public WideNavigationRailItem Item { get; }
         public WideNavigationRail? Rail { get; }
-        public WideNavigationRailState State { get; }
+        public IWideNavigationRailState State { get; }
         public Control Root { get; }
         public Scene(AvaloniaHost host, WideNavigationRailConfig config)
         {
@@ -194,7 +195,8 @@ public sealed class WideNavigationRailCases
                 host.Window.Resources[Sys.Motion.Spring.SpatialDefaultDamping] = 0.9d;
                 host.Window.Resources[Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
             }
-            State = new(config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed);
+            var initial = config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed;
+            State = config.Action == "external-reverse" ? new ImmediateRailState(initial) : new WideNavigationRailState(initial);
             _icon = new Marker { Icon = true, PreferredWidth = config.IconWidth, PreferredHeight = config.IconHeight };
             _label = new Marker { PreferredWidth = config.LabelWidth, PreferredHeight = config.LabelHeight };
             Item = new WideNavigationRailItem { Icon = _icon, Label = config.Label ? _label : null,

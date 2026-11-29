@@ -315,3 +315,17 @@ Avalonia 已进入弹层，故该帧的消费观测也不同，下一帧消费�
 同轮审查补充了内容移出/detach 时立即释放消费源，避免旧内容重挂别的树后仍引用旧栏；
 也以 1x→2x 的 0.4 DIP caller ConsumePadding 复现旧剩余 10、正确值 9.5，测量前刷新 caller 消费修复。
 移出 closed-hidden 内容、非循环 HeaderTemplate 身份与双根重新挂载均有行为覆盖。
+
+### 外部展开状态
+
+固定两仓的 WideNavigationRailState.kt 及 WideNavigationRail.kt 分别相同。原具体类型为默认
+Animatable 提供配置和挂载生命周期。本轮按维护者对 API 迁移的授权，将两种栏的 State 改为
+IWideNavigationRailState，保留该类型作为默认实现。INotifyPropertyChanged 替代 snapshot 对
+targetValue 的订阅；换源和卸载解除订阅。仅默认状态接收内部主题配置和动画作用域。模态面板的
+锚点、遮罩和位置动画仍属于面板自身，不能用外部状态的 IsAnimating 代替。
+
+ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的关闭请求。
+双端 wide-navigation-rail.external-state.reverse 与 modal-wide-navigation-rail.external-state.escape
+在 19 个采样点都读到相同的 targetValue、currentValue、isAnimating，重复捕获稳定。
+普通栏反向的 7 个及模态释放后的 2 个中途采样仍有布局和整图差异。例如 16 ms 普通栏
+图标 y 是 150 / 150.425 DIP（Core / Avalonia）；端点全等。既有连续纵向布局与动画轨迹的边界仍适用。

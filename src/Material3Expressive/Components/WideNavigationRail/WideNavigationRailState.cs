@@ -10,7 +10,7 @@ namespace Material3Expressive.Components;
 public enum WideNavigationRailValue { Collapsed, Expanded }
 
 /// <summary>Hoisted expansion state. Animated operations require a mounted rail; SnapToAsync can seed an unmounted state.</summary>
-public sealed class WideNavigationRailState : AvaloniaObject
+public sealed class WideNavigationRailState : AvaloniaObject, IWideNavigationRailState
 {
     public static readonly DirectProperty<WideNavigationRailState, WideNavigationRailValue> TargetValueProperty =
         AvaloniaProperty.RegisterDirect<WideNavigationRailState, WideNavigationRailValue>(nameof(TargetValue), state => state.TargetValue);

@@ -65,7 +65,7 @@ public class ExtendedNavigationDensityTokenTests
         using var clock = new MotionTestClockScope();
         var first = new WideNavigationRailItem { Label = "One", Icon = new Border { Width = 24, Height = 24 } };
         var second = new WideNavigationRailItem { Label = "Two", Icon = new Border { Width = 24, Height = 24 } };
-        var rail = new WideNavigationRail { State = new(WideNavigationRailValue.Expanded), Items = { first, second } };
+        var rail = new WideNavigationRail { State = new WideNavigationRailState(WideNavigationRailValue.Expanded), Items = { first, second } };
         var window = Show(rail);
         try
         {

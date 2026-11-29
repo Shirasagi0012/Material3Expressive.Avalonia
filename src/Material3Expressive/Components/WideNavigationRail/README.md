@@ -48,7 +48,16 @@ await Rail.State.ExpandAsync();
 await Rail.State.CollapseAsync();
 ```
 
-状态构造器或未挂载时的 SnapToAsync 可设置初值。State 可绑定到 ViewModel；同一宿主中多个 Rail 可共享状态，
+普通和模态宽栏也可以绑定到应用实现的 `IWideNavigationRailState`。在 UI 线程发出
+`PropertyChanged(nameof(TargetValue))` 后，栏和目的地会过渡到新布局。模态返回和遮罩关闭
+调用状态的 `CollapseAsync`，应用可在导航流程完成后发布目标。Catalog 的 Insets 示例使用
+`PageRailState` 立即更新页面模式，栏宽和项目仍按主题运动。
+
+迁移旧代码时，将 `rail.State = new(...)` 改为 `rail.State = new WideNavigationRailState(...)`。
+读取状态的变量用 `var` 或 `IWideNavigationRailState`，订阅接口的标准 `INotifyPropertyChanged`。
+原先编译的调用方需重新构建。
+
+默认状态的构造器或未挂载时的 SnapToAsync 可设置初值。State 可绑定到 ViewModel；同一宿主中多个 Rail 可共享状态，
 最后一个消费者卸载时取消动画，重挂载从保存的目标恢复。方法接受 CancellationToken，反向操作可取消旧任务。
 布局跟随 `TargetValue`；`CurrentValue` 不是稳定的“当前宽/窄”指示器，弹簧过冲时也可能返回 Collapsed。
 
