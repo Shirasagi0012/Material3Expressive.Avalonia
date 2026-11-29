@@ -2,18 +2,20 @@
 
 ## 1. 上游基线与职责映射
 
-固定 AndroidX `f3ed195f0c9e` 的 `compose/material3/adaptive/adaptive-layout/src/commonMain/kotlin/androidx/compose/material3/adaptive/layout/PaneScaffoldDirective.kt` 决定分区、默认首选尺寸和避让策略。桌面使用固定 Core `a9e47e8aa04c`。参考端锁定 adaptive-desktop、adaptive-layout-desktop 1.3.0-beta02 与其 window-core-jvm 1.5.0 依赖。发布源码的姿态、窗口分类、分区和三窗格布局文件与该 Core 提交逐字节一致。两端 directive 计算分支相同。
+固定 AndroidX `f3ed195f0c9e` 的 `compose/material3/adaptive/adaptive-layout/src/commonMain/kotlin/androidx/compose/material3/adaptive/layout/PaneScaffoldDirective.kt` 决定分区、默认首选尺寸和避让策略。桌面使用固定 Core `a9e47e8aa04c`。参考端锁定 adaptive-desktop、adaptive-layout-desktop 1.3.0-beta02 与其 window-core-jvm 1.5.0 依赖。发布源码的姿态、窗口分类、分区和三窗格布局文件与该 Core 提交逐字节一致。两端 directive 计算分支相同。ListDetailPaneScaffold.kt 与 SupportingPaneScaffold.kt 决定角色映射和默认顺序；ThreePaneScaffoldValue.kt 先倒序访问历史，再按 Primary、Secondary、Tertiary 尝试分配。Core 的 ThreePaneScaffold.kt 另提供组件替换 hook，默认 measure policy 与 AndroidX 一致。
 
 ## 2. 关键机制与架构契约
 
-先按宽度决定列数，再按姿态及单列时的高度决定行数。Medium 双栏模式在常规结果上改写列数及间距，只有非桌面折叠姿态才重置行数。铰链筛选保留物理窗口顺序和零宽度分隔线。分区值的相等比较遵循上游，只比较布局输入。
+先按宽度决定列数，再按姿态及单列时的高度决定行数。Medium 双栏模式在常规结果上改写列数及间距，只有非桌面折叠姿态才重置行数。铰链筛选保留物理窗口顺序和零宽度分隔线。分区值的相等比较遵循上游，只比较布局输入。布局在物理像素中分配宽度，剩余空间归最高优先级窗格，空间不足时逐项按 Float 比例截断。两个物理分区承载三个窗格时，仅在较大分区放两个；同宽时放在右侧。比例尺寸以整个布局为基数；重排时主窗格至少占扣除间距后高度的一半。普通内容使用目标布局、由宿主隔离显示状态；Levitated 在上层按对齐点放置。普通内容的默认遮罩出口与固定源码一致，只检查第一项（Primary）。
 
 ## 3. 已确认决定与已知差异
 
-依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。
+依本轮新增 API 授权，应用使用不可变姿态与分区值。宿主以 Avalonia 客户区 DIP 提供铰链边界；固定 Compose 以物理像素表示 Rect，在实际布局时换算。真实折叠设备的姿态上报尚未经验证。当前窗格为普通内容槽，显隐动作不会覆盖调用方的 IsVisible。AnimatedPane 进出场、窗格尺寸拖动、保存导航历史及平台 Insets ruler 接口仍待移植。
 
 ## 4. 验证入口
 
 `PaneScaffoldDirectiveTests` 检查包括 1200/1600 在内的断点、两类 Medium 策略、铰链筛选及同一页面运行时姿态切换。双端运行 `./tests/VisualParity/parity.ps1 self-test --family pane-scaffold-directive`，参考端通过 LocalWindowInfo 传入客户区尺寸并读取实际分类与布局建议。
 
 5 个场景共 30 次采样，分类、分区、避让、首选尺寸和导航选择的读数均严格相等，重复稳定。
+
+双端 `three-pane-scaffold` 在 LTR / RTL 对照首选尺寸、铰链、Reflow 和 Levitate。56 个采样中 34 个完全相等，八种场景的初始及最终布局全部相等。22 个中间采样有差异，例如 64 ms 的铰链场景中 Compose 仍展示第三窗格，Avalonia 已应用新值。固定上游的 Value 重载通过 LaunchedEffect 驱动 seekable transition，当前静态布局在属性更新时立即应用。保留中间采样及原有比较阈值。

@@ -105,6 +105,7 @@ public partial class MainWindow : Window
     private void OnScrollBarDemo(object? sender, RoutedEventArgs e) => new ScrollBarDemo().Show(this);
     private void OnAlertDialogDemo(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => new AlertDialogDemo().Show(this);
     private void OnPickerDialogDemo(object? sender, RoutedEventArgs e) => new PickerDialogDemo().Show(this);
+    private void OnAdaptivePanesDemo(object? sender, RoutedEventArgs e) => new PaneScaffoldDemo().Show(this);
     private void OnAdaptiveNavigationDemo(object? sender, RoutedEventArgs e) => new AdaptiveNavigationDemo().Show(this);
     private void OnAppBarDemo(object? sender, RoutedEventArgs e) => new AppBarDemo().Show(this);
     private static readonly bool TraceWideRailLayout = false;

@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        x:Class="Material3Expressive.Catalog.PaneScaffoldDemo"
+        Title="Adaptive panes" Width="940" Height="580">
+  <Grid RowDefinitions="Auto,*" Margin="12">
+    <WrapPanel Margin="0,0,0,12">
+      <CheckBox x:Name="SupportingMode" Content="Supporting pane" />
+      <CheckBox x:Name="Dense" Content="Two panes at medium width" />
+      <CheckBox x:Name="Tabletop" Content="Tabletop" />
+      <Button Content="Back" Click="Back" />
+    </WrapPanel>
+    <m3:ListDetailPaneScaffold x:Name="Mail" Grid.Row="1">
+      <m3:ListDetailPaneScaffold.ListPane>
+        <StackPanel Spacing="8" m3:ThreePaneScaffold.PreferredWidth="260">
+          <TextBlock Text="Inbox" FontSize="24" />
+          <Button Content="Open itinerary" Click="OpenDetail" />
+          <Button Content="Open invitation" Click="OpenDetail" />
+        </StackPanel>
+      </m3:ListDetailPaneScaffold.ListPane>
+      <m3:ListDetailPaneScaffold.DetailPane>
+        <StackPanel Spacing="8">
+          <TextBlock x:Name="Subject" Text="Itinerary" FontSize="24" />
+          <TextBlock Text="Departure at 08:45" />
+          <Button Content="Show sender" Click="ShowExtra" />
+        </StackPanel>
+      </m3:ListDetailPaneScaffold.DetailPane>
+      <m3:ListDetailPaneScaffold.ExtraPane>
+        <TextBlock Text="Sender · Travel desk" m3:ThreePaneScaffold.PreferredWidth="200" />
+      </m3:ListDetailPaneScaffold.ExtraPane>
+    </m3:ListDetailPaneScaffold>
+    <m3:SupportingPaneScaffold x:Name="Trip" Grid.Row="1" IsVisible="False">
+      <m3:SupportingPaneScaffold.MainPane>
+        <StackPanel Spacing="8">
+          <TextBlock Text="Trip planner" FontSize="24" />
+          <Button Content="Show connections" Click="ShowSupporting" />
+        </StackPanel>
+      </m3:SupportingPaneScaffold.MainPane>
+      <m3:SupportingPaneScaffold.SupportingPane>
+        <StackPanel Spacing="6" m3:ThreePaneScaffold.PreferredHeight="124">
+          <TextBlock Text="Connections" FontSize="20" />
+          <TextBlock Text="Train 08:45 → 10:12" />
+          <TextBlock Text="Bus 10:30 → 10:50" />
+        </StackPanel>
+      </m3:SupportingPaneScaffold.SupportingPane>
+    </m3:SupportingPaneScaffold>
+  </Grid>
+</Window>

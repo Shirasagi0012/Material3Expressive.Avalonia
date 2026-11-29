@@ -9,6 +9,25 @@ var info = WindowAdaptiveInfo.Calculate(window);
 var directive = PaneScaffoldDirective.Calculate(info);
 ```
 
+将分区值交给一个列表－详情布局。正文控件也可以使用自己的 DataContext 或 ContentTemplate。
+
+```xml
+<m3:ListDetailPaneScaffold xmlns="https://github.com/avaloniaui"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    x:Name="Mail" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <m3:ListDetailPaneScaffold.ListPane>
+    <ListBox m3:ThreePaneScaffold.PreferredWidth="280" ItemsSource="{Binding Messages}" />
+  </m3:ListDetailPaneScaffold.ListPane>
+  <m3:ListDetailPaneScaffold.DetailPane><ContentControl Content="{Binding CurrentMessage}" /></m3:ListDetailPaneScaffold.DetailPane>
+</m3:ListDetailPaneScaffold>
+```
+
+```csharp
+Mail.Directive = directive;
+Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategies.ListDetail,
+    ThreePaneScaffoldRole.Secondary); // List takes priority on compact windows.
+```
+
 在窗口大小或设备姿态改变时重新计算。Catalog 的 **Adaptive navigation** 窗口显示当前可用的行列数，并允许切换桌面折叠姿态。
 
 ## 变体与属性
@@ -16,6 +35,10 @@ var directive = PaneScaffoldDirective.Calculate(info);
 常规策略在 Compact 和 Medium 宽度使用一列，Expanded 使用两列，Large 及 ExtraLarge 使用三列。多列间距为 24 DIP。桌面折叠姿态允许上下两行；单列且高度为 Expanded 时也允许两行。需要在 Medium 宽度提前使用两列时调用 `CalculateWithTwoPanesOnMediumWidth`。
 
 ## 内容槽与定制
+
+列表、详情和额外窗格分别对应 Secondary、Primary 和 Tertiary。主窗格－辅助窗格布局使用 `SupportingPaneScaffold.MainPane`、`SupportingPane` 和 `ExtraPane`，顺序为 Primary、Secondary、Tertiary。支持纵向分区时，默认将辅助内容放在主内容下方。传入从旧到新的目的地历史可以优先保留最近访问的窗格；只有当前目的地会应用 `Levitate` 策略。
+
+可用 `ThreePaneScaffold.PreferredWidth`、`PreferredHeight` 指定 DIP 尺寸，或用 `PreferredWidthProportion`、`PreferredHeightProportion` 提供整个 Scaffold 尺寸的比例。显式 DIP 优先。固定 `PaneMargins` 相对整个布局边缘生效。Catalog 的 **Adaptive panes** 支持打开详情、返回、切换窗格类型、调整窗口大小及模拟桌面折叠姿态。
 
 可用 C# 的 `with` 在默认值或计算结果上调整，例如 `directive with { DefaultPanePreferredWidth = 300 }`。通过 `HingePolicy` 选择避让分隔铰链、遮挡铰链、所有竖直铰链或忽略铰链。
 
