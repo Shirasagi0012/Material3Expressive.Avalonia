@@ -205,3 +205,17 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 指示线的焦点、错误、普通和禁用颜色取自 FilledTextField 对应的 IndicatorColor Token。自定义 Shape 只约束线的轮廓，内容可绘制到各角。
 
 可用 `line.Colors = new(Colors.Blue, Colors.Gray, Colors.Red, Colors.DarkGray)` 替换焦点、普通、错误、禁用四态颜色。使用默认色时，主题切换后的下一次焦点或参数变化会读取新色，时序与固定 IndicatorLineNode 相同。
+
+### 在自定义标签中跟随浮动动画
+
+标签模板中的控件可以绑定继承的 `MaterialTextField.LabelMinimizedProgress`，或用 `MaterialTextField.GetLabelMinimizedProgress(labelChild)` 读取当前帧。展开、收起的端点分别是 0 和 1。使用 spatial 弹簧时，进度可短暂越过端点；用于透明度等有界值时应自行夹紧。
+
+```xml
+<TextBox m3:MaterialTextField.Label="名称">
+  <m3:MaterialTextField.LabelTemplate>
+    <DataTemplate>
+      <TextBlock Text="{ReflectionBinding (m3:MaterialTextField.LabelMinimizedProgress), RelativeSource={RelativeSource Self}, StringFormat={}{0:P0}}"/>
+    </DataTemplate>
+  </m3:MaterialTextField.LabelTemplate>
+</TextBox>
+```

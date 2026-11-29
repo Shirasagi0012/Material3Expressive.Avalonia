@@ -14,6 +14,11 @@ namespace Material3Expressive.Components;
 /// </remarks>
 public static class MaterialTextField
 {
+    /// <summary>Live minimization progress inherited by a field label's content. The spatial spring may overshoot.</summary>
+    public static readonly AttachedProperty<float> LabelMinimizedProgressProperty =
+        AvaloniaProperty.RegisterAttached<Control, float>("LabelMinimizedProgress", typeof(MaterialTextField), 1f, inherits: true);
+    public static float GetLabelMinimizedProgress(Control labelContent) => labelContent.GetValue(LabelMinimizedProgressProperty);
+
     public static readonly AttachedProperty<double> FocusedIndicatorThicknessProperty =
         AvaloniaProperty.RegisterAttached<TextBox, double>("FocusedIndicatorThickness", typeof(MaterialTextField),
             validate: value => float.IsFinite((float)value));

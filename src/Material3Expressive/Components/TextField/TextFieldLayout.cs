@@ -118,6 +118,7 @@ internal sealed partial class TextFieldLayout : Panel
         if (_text != null) _text.PropertyChanged -= PresenterChanged;
         foreach (var slot in new[] { _leading, _trailing, _prefix, _suffix, _supporting, _placeholder })
             if (slot is not null) slot.PropertyChanged -= SlotChanged;
+        _label.ClearValue(MaterialTextField.LabelMinimizedProgressProperty);
         _expandedLabelStyle.PropertyChanged -= LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged -= LabelEndpointChanged;
         _nameBinding?.Dispose(); _helpBinding?.Dispose();
@@ -192,6 +193,7 @@ internal sealed partial class TextFieldLayout : Panel
     {
         if (_owner == null || _label == null) return;
         _label.IsVisible = HasLabel;
+        _label.SetValue(MaterialTextField.LabelMinimizedProgressProperty, HasLabel ? LabelProgress : 1f);
         var leadingIcon = MaterialTextField.GetLeadingIcon(_owner);
         var leadingIconTemplate = MaterialTextField.GetLeadingIconTemplate(_owner);
         var useLeadingIcon = leadingIcon is not null || leadingIconTemplate is not null;

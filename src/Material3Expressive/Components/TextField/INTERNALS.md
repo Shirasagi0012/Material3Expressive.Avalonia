@@ -252,3 +252,7 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 ### 独立 indicatorLine
 
 固定 TextFieldDefaults.indicatorLine 委托 IndicatorLineNode，在 drawContent 后叠加与容器形状相交的底线。TextFieldIndicatorLine 用内容 presenter 和不参与命中、透明背景的 Filled TextFieldContainer 实现相同顺序，直接复用收集器、宽度与颜色动画和绘制。IsIndicatorEnabled 传给装饰图层，保留内容自身的输入与可用状态。双端 text-field-indicator-line 以不透明子内容验证绘制顺序、非对称圆角、焦点反向、零宽、错误、禁用、主题切换与替换交互源。
+
+固定 CommonDecorationBox 暴露的 TextFieldLabelScope 从现有 labelProgress 状态读取原始 Float。模板仅向标签 presenter 写入继承属性 LabelMinimizedProgress，数据上下文仍是调用方传入的标签对象。没有标签时和作用域外的默认值为 1；解除模板连接时清除旧值。双端 text-field-label-scope 将公开值用于标签图形宽度，覆盖三种位置、重叠焦点、反向和源替换。普通字段用例也从标签内容读取该属性。
+
+text-field-label-scope-final 的 9 例均重复稳定，仍有不同样本。Above 的焦点图中可见 1 DIP 宽的插入光标差异；Inside/Cutout 还包含装饰和文字槽像素差异。连续反向后的 Inside 864 ms 进度为 Core 0.4959704、Avalonia 0.5001869，960 ms 为 −0.0937201、−0.0938289，最终端点相同。这些差异仍保留在原门槛下。

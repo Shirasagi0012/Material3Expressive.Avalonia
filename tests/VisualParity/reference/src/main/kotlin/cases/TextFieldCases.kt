@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package parity
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -19,7 +20,7 @@ import kotlinx.serialization.Serializable
 data class TextFieldConfig(val outlined:Boolean=false, val position:String="Inside", val minimized:Boolean=false,
     val label:Boolean=true, val slots:Boolean=false, val enabled:Boolean=true, val error:Boolean=false, val dark:Boolean=false,
     val rtl:Boolean=false, val alignment:String="Start", val width:Double?=null, val height:Double?=null,
-    val labelWidth:Double=40.0, val labelHeight:Double=12.0, val action:String="none",val exposed:Boolean=false,val shape:String="none")
+    val labelWidth:Double=40.0, val labelHeight:Double=12.0, val action:String="none",val exposed:Boolean=false,val shape:String="none",val scopeLabel:Boolean=false)
 
 @ParitySuite("text-field")
 class TextFieldCases {
@@ -88,11 +89,19 @@ class TextFieldCases {
         var shapeKind by mutableStateOf(config.shape)
         var interactions by mutableStateOf<MutableInteractionSource?>(null)
 
-        @Composable fun Slot(name:String,width:Double,height:Double) {
+        @Composable fun Slot(name:String,width:Double,height:Double,labelFraction:Float=1f) {
             val probe=remember(name) { Probe() }
             SideEffect { probes[name]=probe }
             DisposableEffect(probe) { onDispose { if(probes[name]===probe) probes.remove(name) } }
-            Box(probe.modifier().size(width.toFloat().dp,height.toFloat().dp).background(LocalContentColor.current))
+            val modifier=probe.modifier().size(width.toFloat().dp,height.toFloat().dp)
+            val color=LocalContentColor.current
+            if(config.scopeLabel && name=="label") {
+                val fraction=.25f+.75f*labelFraction.coerceIn(0f,1f)
+                Canvas(modifier) {
+                    val w=size.width*fraction
+                    drawRect(color,androidx.compose.ui.geometry.Offset((size.width-w)/2,0f),androidx.compose.ui.geometry.Size(w,size.height))
+                }
+            } else Box(modifier.background(color))
         }
 
         @Composable fun Content() {
@@ -109,7 +118,7 @@ class TextFieldCases {
                             "Above" -> TextFieldLabelPosition.Above(align)
                             else -> TextFieldLabelPosition.Inside(config.minimized,align,align)
                         }
-                        val label:(@Composable TextFieldLabelScope.()->Unit)?=if(config.label) ({ progress=labelMinimizedProgress; Slot("label",config.labelWidth,config.labelHeight) }) else null
+                        val label:(@Composable TextFieldLabelScope.()->Unit)?=if(config.label) ({ progress=labelMinimizedProgress; Slot("label",config.labelWidth,config.labelHeight,progress) }) else null
                         val leading:(@Composable ()->Unit)?=if(config.slots) ({ Slot("leading",24.0,24.0) }) else null
                         val trailing:(@Composable ()->Unit)?=if(config.slots) ({ Slot("trailing",24.0,24.0) }) else null
                         val supporting:(@Composable ()->Unit)?=if(config.slots) ({ Slot("supporting",60.0,12.0) }) else null

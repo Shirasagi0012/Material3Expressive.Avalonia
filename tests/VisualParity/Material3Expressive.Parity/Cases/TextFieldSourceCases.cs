@@ -4,7 +4,7 @@ using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TextFieldSourceConfig(bool Outlined, string Action, bool Rtl = false, bool Legacy = false);
+public sealed record TextFieldSourceConfig(bool Outlined, string Action, bool Rtl = false, bool Legacy = false, bool ScopeLabel = false, string? Position = null);
 
 [ParitySuite("text-field-source")]
 public sealed class TextFieldSourceCases
@@ -29,7 +29,7 @@ public sealed class TextFieldSourceCases
         var config = writer.Metadata.ReadConfig<TextFieldSourceConfig>();
         await using var host = new AvaloniaHost(writer, 400, 200);
         var scene = new TextFieldCases.FieldScene(host, new(config.Outlined,
-            config.Outlined ? "Cutout" : "Inside", Slots: true, Height: 96, Rtl: config.Rtl));
+            config.Position ?? (config.Outlined ? "Cutout" : "Inside"), Slots: true, Height: 96, Rtl: config.Rtl, ScopeLabel: config.ScopeLabel));
         var source = new MaterialInteractionSource();
         var starts = new List<MaterialInteractionEvent>();
         var events = new List<string>();

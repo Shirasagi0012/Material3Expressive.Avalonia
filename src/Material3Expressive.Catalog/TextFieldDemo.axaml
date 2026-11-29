@@ -57,6 +57,16 @@
         <m3:TextFieldIndicatorLine.Shape><m3:CutCornerShape BottomStart="12" BottomEnd="12"/></m3:TextFieldIndicatorLine.Shape>
         <TextBlock Text="Indicator over custom content"/>
       </m3:TextFieldIndicatorLine>
+      <TextBox m3:MaterialTextField.Label="Label progress" PlaceholderText="Focus to minimize the label">
+        <m3:MaterialTextField.LabelTemplate>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding}"/>
+              <TextBlock Text="{ReflectionBinding (m3:MaterialTextField.LabelMinimizedProgress), RelativeSource={RelativeSource Self}, StringFormat={}{0:P0}}"/>
+            </StackPanel>
+          </DataTemplate>
+        </m3:MaterialTextField.LabelTemplate>
+      </TextBox>
       <TextBlock Text="Container shapes" FontSize="20" />
       <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Cut filled container"
                m3:MaterialTextField.SupportingText="The focus indicator follows the shape; text remains editable.">

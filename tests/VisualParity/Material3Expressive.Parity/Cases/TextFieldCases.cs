@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -6,7 +5,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -15,7 +13,7 @@ namespace Material3Expressive.Parity;
 public sealed record TextFieldConfig(bool Outlined = false, string Position = "Inside", bool Minimized = false,
     bool Label = true, bool Slots = false, bool Enabled = true, bool Error = false, bool Dark = false,
     bool Rtl = false, string Alignment = "Start", double? Width = null, double? Height = null,
-    double LabelWidth = 40, double LabelHeight = 12, string Action = "none", bool Exposed = false, string Shape = "none");
+    double LabelWidth = 40, double LabelHeight = 12, string Action = "none", bool Exposed = false, string Shape = "none", bool ScopeLabel = false);
 
 [ParitySuite("text-field")]
 public sealed class TextFieldCases
@@ -153,7 +151,7 @@ public sealed class TextFieldCases
             {
                 // Compose Modifier.size is constrained preferred size. Avalonia's explicit Width
                 // instead overflows tight constraints; intrinsic marker size preserves the same input.
-                var rectangle = new FieldMarker(width, height)
+                var rectangle = new FieldMarker(width, height, config.ScopeLabel && name == "label")
                 {
                     HorizontalAlignment = name is "leading" or "trailing" ? HorizontalAlignment.Center : HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -184,18 +182,22 @@ public sealed class TextFieldCases
                 result.Add(new(name, name, "field", AvaloniaMeasurements.Geometry(slot, host.Window).Where(m => m.Name is "box" or "size").ToArray()));
             if (config.Label)
             {
-                var layout = Box.GetVisualDescendants().Single(v => v.GetType().Name == "TextFieldLayout");
-                var value = (float)layout.GetType().GetProperty("LabelProgress", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(layout)!;
+                var value = MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "text-field.label-minimized-progress")]));
             }
             return result.ToArray();
         }
     }
 
-    sealed class FieldMarker(double width, double height) : Control
+    sealed class FieldMarker(double width, double height, bool scopeLabel) : Control
     {
-        static FieldMarker() => AffectsRender<FieldMarker>(TextElement.ForegroundProperty);
+        static FieldMarker() => AffectsRender<FieldMarker>(TextElement.ForegroundProperty, MaterialTextField.LabelMinimizedProgressProperty);
         protected override Size MeasureOverride(Size availableSize) => new(Math.Min(width, availableSize.Width), Math.Min(height, availableSize.Height));
-        public override void Render(DrawingContext context) => context.FillRectangle(TextElement.GetForeground(this)!, new Rect(Bounds.Size));
+        public override void Render(DrawingContext context)
+        {
+            var fraction = scopeLabel ? .25f + .75f * Math.Clamp(MaterialTextField.GetLabelMinimizedProgress(this), 0f, 1f) : 1f;
+            var w = Bounds.Width * fraction;
+            context.FillRectangle(TextElement.GetForeground(this)!, new Rect((Bounds.Width - w) / 2, 0, w, Bounds.Height));
+        }
     }
 }

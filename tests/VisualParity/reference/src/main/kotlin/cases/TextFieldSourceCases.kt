@@ -7,7 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TextFieldSourceConfig(val outlined:Boolean,val action:String,val rtl:Boolean=false,val legacy:Boolean=false)
+data class TextFieldSourceConfig(val outlined:Boolean,val action:String,val rtl:Boolean=false,val legacy:Boolean=false,val scopeLabel:Boolean=false,val position:String?=null)
 
 @ParitySuite("text-field-source")
 class TextFieldSourceCases {
@@ -15,7 +15,7 @@ class TextFieldSourceCases {
         val c=writer.readConfig<TextFieldSourceConfig>()
         ComposeHost(writer,400,200).use { host ->
             val scene=TextFieldCases.FieldScene(TextFieldConfig(c.outlined,
-                if(c.outlined) "Cutout" else "Inside",slots=true,height=96.0,rtl=c.rtl),legacy=c.legacy)
+                c.position ?: (if(c.outlined) "Cutout" else "Inside"),slots=true,height=96.0,rtl=c.rtl,scopeLabel=c.scopeLabel),legacy=c.legacy)
             var source=MutableInteractionSource()
             val starts=mutableListOf<Interaction>();val events=mutableListOf<String>()
             fun observe(observed:MutableInteractionSource){host.scope.launch{observed.interactions.collect{interaction->
