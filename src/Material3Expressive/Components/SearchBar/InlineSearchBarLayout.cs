@@ -55,8 +55,11 @@ internal sealed class InlineSearchBarLayout : Panel
         var maxHeight = boundedHeight ? Px(availableSize.Height) : top + Px(preferredHeight);
         var minHeight = double.IsNaN(owner.Height) ? Math.Min(Px(owner.MinHeight), maxHeight) : maxHeight;
         var inputHeight = Math.Clamp(Px(preferredHeight), minHeight, maxHeight);
+        var multiplier = owner.BackMultiplier;
+        startWidth = MathUtils.LerpRoundToInt(startWidth, MathUtils.RoundToInt(maxWidth * .9f), multiplier);
+        var startHeight = MathUtils.LerpRoundToInt(top + inputHeight, MathUtils.RoundToInt(maxHeight * .9f), multiplier);
         var animatedMinWidth = MathUtils.LerpRoundToInt(startWidth, maxWidth, progress);
-        var height = MathUtils.LerpRoundToInt(top + inputHeight, maxHeight, progress);
+        var height = MathUtils.LerpRoundToInt(startHeight, maxHeight, progress);
         var surfaceY = MathUtils.LerpRoundToInt(top, 0, progress);
         var resultsY = top + inputHeight + MathUtils.LerpRoundToInt(0, verticalPadding, progress);
 
@@ -69,9 +72,16 @@ internal sealed class InlineSearchBarLayout : Panel
         Children[0].Measure(new Size(width / scale, surfaceHeight / scale));
         var results = Children[2];
         results.Measure(new Size(width / scale, boundedHeight ? Math.Max(0, maxHeight - top - inputHeight - verticalPadding) / scale : double.PositiveInfinity));
-        _surface = new Rect(0, surfaceY / scale, width / scale, surfaceHeight / scale);
-        _input = new Rect(0, top / scale, width / scale, inputHeight / scale);
-        _results = new Rect(0, resultsY / scale, width / scale, results.DesiredSize.Height);
+        var minMargin = Px(8);
+        var logicalDirection = (owner.FromLeftEdge ? 1 : -1) * (FlowDirection == Avalonia.Media.FlowDirection.LeftToRight ? 1 : -1);
+        var x = MathUtils.RoundToInt((maxWidth * .05f - minMargin) * (1f - progress) * multiplier * logicalDirection);
+        var maxOffsetY = Math.Clamp((maxHeight - height) / 2 - minMargin, 0, Px(24));
+        var delta = (float)owner.BackTouchDelta * scale;
+        var y = maxHeight == 0 ? 0 : MathUtils.RoundToInt(
+            MathUtils.LerpRoundToInt(0, maxOffsetY, Math.Abs(delta) / maxHeight) * multiplier * Math.Sign(delta));
+        _surface = new Rect(x / scale, (y + surfaceY) / scale, width / scale, surfaceHeight / scale);
+        _input = new Rect(x / scale, (y + top) / scale, width / scale, inputHeight / scale);
+        _results = new Rect(x / scale, (y + resultsY) / scale, width / scale, results.DesiredSize.Height);
         return new Size(width / scale, height / scale);
     }
 

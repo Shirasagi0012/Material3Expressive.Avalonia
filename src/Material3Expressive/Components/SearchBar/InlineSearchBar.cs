@@ -1,7 +1,8 @@
-// SearchBar.kt / SearchBar(inputField, expanded, ...), desktop back-completion path. Apache-2.0.
+// SearchBar.kt / SearchBar(inputField, expanded, ...), in-place expansion and predictive back. Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Rendering;
@@ -33,6 +34,61 @@ public class InlineSearchBar : DockedSearchBar
     private IDisposable? _commit;
     private bool _committedExpanded;
 
+    private static readonly CubicBezierEasing BackEasing = new(.1f, .1f, 0f, 1f);
+    private double? _firstTouchY;
+    private double _currentTouchY;
+    private float _finalBackProgress = float.NaN;
+    private bool _trackingBack;
+    internal bool FromLeftEdge { get; private set; }
+    internal double BackTouchDelta => _currentTouchY - _firstTouchY.GetValueOrDefault();
+    internal float BackMultiplier => _firstTouchY is null ? 0f :
+        float.IsNaN(_finalBackProgress) ? 1f : _finalBackProgress > 0 ? _progress / _finalBackProgress : 0f;
+
+    /// <summary>Updates the expanded surface from a raw back gesture. The edge is physical
+    /// and touchY is the window-relative position in device-independent pixels.</summary>
+    public bool TryUpdateBackProgress(float progress, bool fromLeftEdge, double touchY)
+    {
+        if (!float.IsFinite(progress) || progress is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(progress));
+        if (!double.IsFinite(touchY)) throw new ArgumentOutOfRangeException(nameof(touchY));
+        if (!IsExpanded || _animation is null) return false;
+        _trackingBack = true;
+        _finalBackProgress = float.NaN;
+        _firstTouchY ??= touchY;
+        _currentTouchY = touchY;
+        FromLeftEdge = fromLeftEdge;
+        _ = _animation.SnapToAsync(1f - (float)BackEasing.Ease(progress));
+        _layout?.InvalidateMeasure();
+        return true;
+    }
+
+    public async Task CancelBackProgressAsync()
+    {
+        if (!_trackingBack || _animation is not { } animation || _scope is not { } scope) return;
+        _trackingBack = false;
+        var result = await animation.AnimateToAsync(scope, 1f,
+            new TweenSpec<float>(ExitDuration, TimeSpan.Zero, new CubicBezierEasing(0, 1, 0, 1)));
+        if (result.EndReason == AnimationEndReason.Finished && !_trackingBack && _animation == animation)
+            ClearBackGesture();
+    }
+
+    /// <summary>Requests collapse. The application owns IsExpanded.</summary>
+    public void CompleteBackProgress()
+    {
+        if (!_trackingBack || _animation is null) return;
+        _trackingBack = false;
+        _finalBackProgress = _animation.Value;
+        RaiseEvent(new RoutedEventArgs(CollapseRequestedEvent));
+        _layout?.InvalidateMeasure();
+    }
+
+    private void ClearBackGesture()
+    {
+        _trackingBack = false;
+        _firstTouchY = null;
+        _finalBackProgress = float.NaN;
+        _layout?.InvalidateMeasure();
+    }
+
     public InlineSearchBar() => MaterialWindowInsets.EnsureScope(this);
     protected override Type StyleKeyOverride => typeof(InlineSearchBar);
 
@@ -58,6 +114,7 @@ public class InlineSearchBar : DockedSearchBar
         _scope?.Dispose();
         _scope = null;
         _animation = null;
+        ClearBackGesture();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -79,13 +136,20 @@ public class InlineSearchBar : DockedSearchBar
                 // LaunchedEffect(expanded) cancels the old job before sampling its retained value.
                 await animation.StopAsync();
                 var target = expanded ? 1f : 0f;
-                if (ct.IsCancellationRequested || animation.Value == target) return;
+                if (ct.IsCancellationRequested) return;
+                if (animation.Value == target)
+                {
+                    if (!expanded) ClearBackGesture();
+                    return;
+                }
                 var interrupted = animation.Value is > 0 and < 1;
                 var entering = expanded && !interrupted;
                 var spec = new TweenSpec<float>(entering ? EnterDuration : ExitDuration,
                     interrupted ? TimeSpan.Zero : AnimationDelay,
                     entering ? new CubicBezierEasing(.05, .7, .1, 1) : new CubicBezierEasing(0, 1, 0, 1));
-                await animation.AnimateToAsync(scope, target, spec, cancellationToken: ct);
+                var result = await animation.AnimateToAsync(scope, target, spec, cancellationToken: ct);
+                if (!expanded && result.EndReason == AnimationEndReason.Finished && !IsExpanded)
+                    ClearBackGesture();
             }, "Animate inline search");
         });
     }

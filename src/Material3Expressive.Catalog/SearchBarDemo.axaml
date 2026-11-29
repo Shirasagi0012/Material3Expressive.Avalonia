@@ -30,7 +30,12 @@
     </TabItem>
     <TabItem Header="Inline full screen">
       <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="12">
-        <ToggleButton x:Name="InlineToggle" Content="Expand search" HorizontalAlignment="Left" />
+        <WrapPanel>
+          <ToggleButton x:Name="InlineToggle" Content="Expand search" />
+          <Button Content="Preview back" Click="PreviewInlineBack" />
+          <Button Content="Cancel back" Click="CancelInlineBack" />
+          <Button Content="Complete back" Click="CompleteInlineBack" />
+        </WrapPanel>
         <m3:InlineSearchBar x:Name="InlineSearch" Grid.Row="1" WindowInsets="0,8,0,0"
                             IsExpanded="{Binding #InlineToggle.IsChecked}" CollapseRequested="CloseInlineSearch">
           <m3:InlineSearchBar.InputField>

@@ -48,6 +48,13 @@ public partial class SearchBarDemo : Window
     private void SearchSubmitted(object? sender, RoutedEventArgs e) => Select(Query.Text ?? "");
     private void OpenSearch(object? sender, RoutedEventArgs e) => Search.IsExpanded = true;
     private void CollapseSearch(object? sender, RoutedEventArgs e) => Search.IsExpanded = false;
+    private void PreviewInlineBack(object? sender, RoutedEventArgs e)
+    {
+        InlineSearch.TryUpdateBackProgress(0, true, 50);
+        InlineSearch.TryUpdateBackProgress(.6f, true, 140);
+    }
+    private async void CancelInlineBack(object? sender, RoutedEventArgs e) => await InlineSearch.CancelBackProgressAsync();
+    private void CompleteInlineBack(object? sender, RoutedEventArgs e) => InlineSearch.CompleteBackProgress();
     private void OpenInlineSearch(object? sender, RoutedEventArgs e) => InlineToggle.IsChecked = true;
     private void CloseInlineSearch(object? sender, RoutedEventArgs e) => InlineToggle.IsChecked = false;
     private void ToggleExpanded(object? sender, RoutedEventArgs e) => Search.IsExpanded = !Search.IsExpanded;

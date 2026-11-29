@@ -134,6 +134,52 @@ public class InlineSearchBarTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void BackGestureMovesTheSlotsAndLetsTheApplicationAcceptOrKeepExpansion()
+    {
+        using var clock = new MotionTestClockScope();
+        var input = new Border { MinWidth = 110, Height = 40 };
+        var bar = new InlineSearchBar { InputField = input, IsExpanded = true };
+        Assert.False(bar.TryUpdateBackProgress(.5f, true, 20));
+        var window = DialogTests.Show(new Grid { Width = 500, Height = 420, Children = { bar } });
+        try
+        {
+            var requests = 0;
+            bar.CollapseRequested += (_, _) => requests++;
+            Assert.True(bar.TryUpdateBackProgress(0, true, 20));
+            Assert.True(bar.TryUpdateBackProgress(.75f, true, 330));
+            window.UpdateLayout();
+            Assert.InRange(bar.Bounds.Width, 450, 470);
+            var left = input.TranslatePoint(default, bar)!.Value;
+            Assert.True(left.X > 0 && left.Y > 8);
+            Assert.True(bar.TryUpdateBackProgress(.75f, false, -290));
+            window.UpdateLayout();
+            var right = input.TranslatePoint(default, bar)!.Value;
+            Assert.Equal(-left.X, right.X);
+            Assert.True(right.Y < 8);
+            var cancel = bar.CancelBackProgressAsync();
+            Advance(clock, window, 30);
+            Assert.True(cancel.IsCompletedSuccessfully);
+            Assert.Equal(1f, bar.ExpansionProgress);
+            Assert.Equal(new Point(0, 8), input.TranslatePoint(default, bar));
+            Assert.Equal(0, requests);
+            bar.TryUpdateBackProgress(.4f, true, 120);
+            bar.CompleteBackProgress();
+            bar.CompleteBackProgress();
+            Assert.Equal(1, requests);
+            Assert.True(bar.IsExpanded);
+            Assert.InRange(bar.ExpansionProgress, .01f, .99f);
+            bar.CollapseRequested += (_, _) => bar.IsExpanded = false;
+            bar.TryUpdateBackProgress(.7f, true, 100);
+            bar.CompleteBackProgress();
+            Advance(clock, window, 30);
+            Assert.Equal(0f, bar.ExpansionProgress);
+            Assert.False(bar.TryUpdateBackProgress(0, true, 0));
+            Assert.Equal(new Size(110, 48), bar.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
     private static void Advance(MotionTestClockScope clock, Window window, int frames)
     {
         for (var i = 0; i < frames; i++)

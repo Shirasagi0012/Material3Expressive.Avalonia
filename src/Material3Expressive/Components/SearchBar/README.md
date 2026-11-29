@@ -275,3 +275,7 @@ bar.State = input.State = popup.State = restored;
 快照分别保存展开比例和结果内容淡入比例。恢复时停在保存的画面，下一次展开或收起从这里开始。带间隙及 contained 的默认动效分别用 `SearchBarState.CreateWithGap(saved)` 和 `SearchBarState.CreateContained(saved)` 恢复。使用自定义动效的页面可在构造时重新传入四个规格。查询字符串仍由应用保存。
 
 顶栏滚动可用 `new SearchBarScrollState(behavior.State.Save())` 重建，再交给新滚动策略。快照中的滚动限位、顶栏偏移、正文偏移均沿用控件的 DIP 单位。
+
+### 原位搜索栏的连续返回
+
+宿主收到系统返回手势后，可在 `InlineSearchBar` 展开时逐样本调用 `bar.TryUpdateBackProgress(progress, fromLeftEdge, touchY)`。进度为 0 到 1，边缘为物理左/右，`touchY` 是窗口内的 DIP 坐标。取消调用 `await bar.CancelBackProgressAsync()`；完成调用 `bar.CompleteBackProgress()`。与 Escape 相同，应用通过 `CollapseRequested` 决定是否将 `IsExpanded` 改为 false。Catalog 的 Inline full screen 页提供预览与这两种结束操作。
