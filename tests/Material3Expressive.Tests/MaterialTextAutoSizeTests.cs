@@ -138,6 +138,67 @@ public class MaterialTextAutoSizeTests
     }
 
     [AvaloniaFact]
+    public void EmBoundsRespondToLocalAndInheritedBaseChangesWhileFitted()
+    {
+        var block = new MaterialTextBlock { Text = "M", AutoSize = new()
+            { MinFontSize = TextFontSize.Em(.5), MaxFontSize = TextFontSize.Em(.5), StepSize = 1 } };
+        var parent = new Avalonia.Controls.Border { Child = block };
+        parent.SetValue(MaterialTextBlock.FontSizeProperty, 32);
+        block.Measure(Size.Infinity);
+        Assert.Equal(16, block.FontSize);
+        parent.SetValue(MaterialTextBlock.FontSizeProperty, 40);
+        block.Measure(Size.Infinity);
+        Assert.Equal(20, block.FontSize);
+        block.FontSize = 48;
+        block.Measure(Size.Infinity);
+        Assert.Equal(24, block.FontSize);
+        block.ClearValue(MaterialTextBlock.FontSizeProperty);
+        block.Measure(Size.Infinity);
+        Assert.Equal(20, block.FontSize);
+        block.AutoSize = null;
+        Assert.Equal(40, block.FontSize);
+    }
+
+    [AvaloniaFact]
+    public void RelativeFitKeepsAnExistingBindingAndRestoresItsLatestValue()
+    {
+        var source = new Avalonia.Controls.TextBlock { FontSize = 20 };
+        var block = new MaterialTextBlock { Text = "One", AutoSize = new() {
+            MinFontSize = TextFontSize.Em(.5), MaxFontSize = TextFontSize.Em(.5) } };
+        block[!MaterialTextBlock.FontSizeProperty] = source[!MaterialTextBlock.FontSizeProperty];
+        block.Measure(Size.Infinity);
+        Assert.Equal(10, block.FontSize);
+        source.FontSize = 28;
+        block.Measure(Size.Infinity);
+        Assert.Equal(14, block.FontSize);
+        block.AutoSize = null;
+        Assert.Equal(28, block.FontSize);
+        source.FontSize = 36;
+        Assert.Equal(36, block.FontSize);
+    }
+
+    [AvaloniaFact]
+    public void MixedUnitsCompareBoundsOnlyWhenUnitsMatchAndResolveCustomTrialsOnce()
+    {
+        var em = TextFontSize.Parse(" 1.5em ");
+        Assert.Equal(TextFontSize.Em(1.5), em);
+        Assert.Equal("1.5em", em.ToString());
+        Assert.Equal(10d, TextFontSize.Parse("10").Value);
+        var mixed = new TextAutoSize { MinFontSize = em, MaxFontSize = 12, StepSize = .5 };
+        Assert.Equal(30, mixed.Fit(2, _ => true, 20));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextAutoSize { StepSize = TextFontSize.Em(0) });
+        var block = new MaterialTextBlock { Text = "M", FontSize = 20 };
+        block.AutoSize = TextAutoSize.Custom(scope =>
+        {
+            scope.PerformLayout(TextFontSize.Em(2));
+            scope.PerformLayout(scope.AvailableSize, TextFontSize.Em(.5));
+            return scope.Resolve(em);
+        });
+        block.Measure(Size.Infinity);
+        Assert.Equal(30, block.FontSize);
+    }
+
+    [AvaloniaFact]
     public void StepSelectionHandlesAnOversizedStepAndClampsReversedBounds()
     {
         Assert.Equal(24f, new TextAutoSize { MinFontSize = 30, MaxFontSize = 24 }.Fit(4, _ => false));

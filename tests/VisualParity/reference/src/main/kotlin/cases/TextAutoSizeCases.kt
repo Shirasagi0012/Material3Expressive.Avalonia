@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
 @Serializable data class TextAutoSizeConfig(val text: String, val maxLines: Int = 1, val ellipsis: Boolean = false,
-    val rich: Boolean = false, val step: Double = 2.0, val custom: Boolean = false)
+    val rich: Boolean = false, val step: Double = 2.0, val custom: Boolean = false, val relative: String? = null)
 
 @ParitySuite("text-auto-size")
 class TextAutoSizeCases {
@@ -24,6 +24,7 @@ class TextAutoSizeCases {
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<TextAutoSizeConfig>()
         var width by mutableIntStateOf(160)
+        var baseSize by mutableIntStateOf(16)
         var result: TextLayoutResult? = null
         var trial: TextLayoutResult? = null
         val policy = if (c.custom) object : TextAutoSize {
@@ -33,12 +34,21 @@ class TextAutoSizeCases {
                 val bounds = if (c.rich) constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth * 3 / 4) else constraints
                 fun overflows(result: TextLayoutResult) = if (c.ellipsis) result.isLineEllipsized(result.lineCount - 1)
                     else result.hasVisualOverflow
+                if (c.relative == "custom") {
+                    trial = performLayout(bounds, text, 1.5.em)
+                    return .75.em
+                }
                 val large = performLayout(bounds, text, 28.sp)
                 trial = large
                 if (!overflows(large)) return 28.sp
                 return if (overflows(performLayout(bounds, text, 18.sp))) 12.sp else 18.sp
             }
-        } else TextAutoSize.StepBased(10.sp, 34.sp, c.step.toFloat().sp)
+        } else when(c.relative) {
+            "bounds" -> TextAutoSize.StepBased(.5.em, 1.25.em, 1.sp)
+            "step" -> TextAutoSize.StepBased(9.sp, 32.sp, .125.em)
+            "mixed" -> TextAutoSize.StepBased(1.5.em, 12.sp, 2.sp)
+            else -> TextAutoSize.StepBased(10.sp, 34.sp, c.step.toFloat().sp)
+        }
         ComposeHost(writer, 260, 130).use { host ->
             host.mount {
                 val font = remember { CaseDefaults.font(writer) }
@@ -51,7 +61,7 @@ class TextAutoSizeCases {
                         maxLines = c.maxLines, softWrap = c.maxLines > 1,
                         overflow = if (c.ellipsis) TextOverflow.Ellipsis else TextOverflow.Clip,
                         autoSize = policy,
-                        style = TextStyle(fontFamily = font, fontSize = 16.sp, letterSpacing = 0.sp, color = Color.Black),
+                        style = TextStyle(fontFamily = font, fontSize = baseSize.sp, letterSpacing = 0.sp, color = Color.Black),
                         onTextLayout = { result = it })
                 }
             }
@@ -73,6 +83,9 @@ class TextAutoSizeCases {
             sample("initial")
             host.advanceTo(16000); width = 92; writer.record(16000, "mutation", "narrow"); host.frame(16000); sample("narrow")
             host.advanceTo(32000); width = 220; writer.record(32000, "mutation", "wide"); host.frame(32000); sample("wide")
+            if (c.relative != null) {
+                host.advanceTo(48000); baseSize = 24; writer.record(48000, "mutation", "style"); host.frame(48000); sample("style")
+            }
         }
     }
 }

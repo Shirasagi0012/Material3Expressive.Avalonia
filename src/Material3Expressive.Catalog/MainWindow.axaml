@@ -46,6 +46,15 @@
                         </m3:MaterialTextBlock.AutoSize>
                     </m3:MaterialTextBlock>
                     <TextBlock Name="CaptionLayoutDetails"/>
+                    <TextBlock Text="Base font size for relative fitting" />
+                    <Slider Name="CaptionBaseFont" Minimum="12" Maximum="32" Value="20" />
+                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
+                                          Height="56" FontSize="{Binding #CaptionBaseFont.Value}"
+                                          HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap">
+                        <m3:MaterialTextBlock.AutoSize>
+                            <m3:TextAutoSize MinFontSize="0.75em" MaxFontSize="32" StepSize="0.125em" />
+                        </m3:MaterialTextBlock.AutoSize>
+                    </m3:MaterialTextBlock>
                     <TextBlock Text="Fit the same caption at 28, 20 or 14 DIP" />
                     <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
                                           Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap"

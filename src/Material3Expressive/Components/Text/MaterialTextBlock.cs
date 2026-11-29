@@ -6,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Utilities;
 
 namespace Material3Expressive.Components;
 
@@ -35,7 +36,7 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
 }
 
 /// <summary>Material text with a minimum number of lines reserved in layout.</summary>
-public class MaterialTextBlock : TextBlock
+public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>
 {
     /// <summary>Raised synchronously after measuring the selected font size and applying minimum lines.</summary>
     public event EventHandler<MaterialTextLayoutEventArgs>? TextLayoutChanged;
@@ -60,28 +61,105 @@ public class MaterialTextBlock : TextBlock
     public TextAutoSize? AutoSize { get => GetValue(AutoSizeProperty); set => SetValue(AutoSizeProperty, value); }
 
     private IDisposable? _fontContribution;
+    private double _styleFontSize;
+    private bool _settingFittedFont;
+    private double? _coercedFontSize;
+    private AvaloniaObject? _fontParent;
+
+    private double StyleFontSize => GetBaseValue(FontSizeProperty) is { HasValue: true } local
+        ? _coercedFontSize.HasValue ? _styleFontSize : local.Value
+        : InheritanceParent?.GetValue(FontSizeProperty) ?? FontSizeProperty.GetDefaultValue(this);
+
+    private void WatchFontParent(AvaloniaObject? parent)
+    {
+        if (_fontParent == parent) return;
+        if (_fontParent is { } old) WeakEvents.AvaloniaPropertyChanged.Unsubscribe(old, this);
+        _fontParent = parent;
+        if (parent is not null) WeakEvents.AvaloniaPropertyChanged.Subscribe(parent, this);
+    }
+
+    void IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == FontSizeProperty) InvalidateReferenceSize();
+    }
+
+    private void InvalidateReferenceSize()
+    {
+        if (_fittedPolicy is not { UsesReferenceSize: true } || StyleFontSize == _styleFontSize) return;
+        _fittedLayout = null;
+        InvalidateMeasure();
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == AutoSizeProperty && AutoSize is null)
         {
-            _fontContribution?.Dispose();
-            _fontContribution = null;
+            WatchFontParent(null);
+            ReleaseFontSize();
+        }
+    }
+
+    private void ReleaseFontSize()
+    {
+        _fontContribution?.Dispose();
+        _fontContribution = null;
+        if (_coercedFontSize.HasValue)
+        {
+            _coercedFontSize = null;
+            CoerceValue(FontSizeProperty);
         }
     }
 
     private void SetFittedSize(double size)
     {
         if (!double.IsFinite(size) || size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
-        if (_fontContribution is not null && FontSize == size) return;
-        var previous = _fontContribution;
-        _fontContribution = SetValue(FontSizeProperty, size, BindingPriority.Animation);
-        previous?.Dispose();
+        var coerceLocal = GetBaseValue(FontSizeProperty).HasValue && AutoSize is { UsesReferenceSize: true };
+        if (FontSize == size && (coerceLocal ? _coercedFontSize == size : _fontContribution is not null)) return;
+        _settingFittedFont = true;
+        try
+        {
+            if (coerceLocal)
+            {
+                _fontContribution?.Dispose();
+                _fontContribution = null;
+                _coercedFontSize = size;
+                CoerceValue(FontSizeProperty);
+            }
+            else
+            {
+                if (_coercedFontSize.HasValue)
+                {
+                    _coercedFontSize = null;
+                    CoerceValue(FontSizeProperty);
+                }
+                var previous = _fontContribution;
+                _fontContribution = SetValue(FontSizeProperty, size, BindingPriority.Animation);
+                previous?.Dispose();
+            }
+        }
+        finally { _settingFittedFont = false; }
     }
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
-    static MaterialTextBlock() => AffectsMeasure<MaterialTextBlock>(MinLinesProperty, AutoSizeProperty);
+    static MaterialTextBlock()
+    {
+        AffectsMeasure<MaterialTextBlock>(MinLinesProperty, AutoSizeProperty);
+        // An active animation-priority fit masks base FontSize notifications.
+        // Metadata sees local/style candidates before Avalonia stores the new base value.
+        FontSizeProperty.OverrideMetadata<MaterialTextBlock>(new StyledPropertyMetadata<double>(FontSizeProperty.GetDefaultValue(typeof(TextBlock)), coerce: (owner, value) =>
+        {
+            var block = (MaterialTextBlock)owner;
+            if (block._settingFittedFont) return block._coercedFontSize ?? value;
+            block._coercedFontSize = null;
+            if (block._fittedPolicy is { UsesReferenceSize: true })
+            {
+                block._fittedLayout = null;
+                block.InvalidateMeasure();
+            }
+            return value;
+        }));
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -89,25 +167,29 @@ public class MaterialTextBlock : TextBlock
             throw new InvalidOperationException("MinLines must not exceed MaxLines.");
         // Font trials invalidate measure. On the resulting pass the existing final layout already
         // contains the fitted size. Repeating all trials would perpetually invalidate the parent.
+        WatchFontParent(AutoSize is { UsesReferenceSize: true }
+            ? InheritanceParent : null);
         if (AutoSize is { } autoSize && (_fittedPolicy != autoSize || _fittedConstraint != availableSize ||
             !ReferenceEquals(TextLayout, _fittedLayout)))
         {
+            // MultiParagraphLayoutCache retains its fitted style across a constraints-only
+            // pass and resets it when a new text/style is supplied.
+            var styleSize = StyleFontSize;
+            var referenceSize = _fittedPolicy == autoSize && _styleFontSize == styleSize && _fittedLayout is not null
+                && ReferenceEquals(TextLayout, _fittedLayout) ? FontSize : styleSize;
+            _styleFontSize = styleSize;
             if (autoSize.Selector is { } select)
             {
                 var previousSize = FontSize;
-                var hadContribution = _fontContribution is not null;
+                var hadContribution = _fontContribution is not null || _coercedFontSize.HasValue;
                 try
                 {
-                    SetFittedSize(select(new TextAutoSizeLayoutScope(this, availableSize)));
+                    SetFittedSize(select(new TextAutoSizeLayoutScope(this, availableSize, referenceSize)));
                 }
                 catch
                 {
                     if (hadContribution) SetFittedSize(previousSize);
-                    else
-                    {
-                        _fontContribution?.Dispose();
-                        _fontContribution = null;
-                    }
+                    else ReleaseFontSize();
                     throw;
                 }
             }
@@ -118,7 +200,7 @@ public class MaterialTextBlock : TextBlock
                     var result = MeasureAtFontSize(availableSize, candidate);
                     return TextTrimming == TextTrimming.None ? !result.HasVisualOverflow : !result.IsLastLineEllipsized;
                 }
-                SetFittedSize(autoSize.Fit((float)LayoutHelper.GetLayoutScale(this), Fits));
+                SetFittedSize(autoSize.Fit((float)LayoutHelper.GetLayoutScale(this), Fits, (float)referenceSize));
             }
         }
         var measured = ApplyMinLines(availableSize, base.MeasureOverride(availableSize));

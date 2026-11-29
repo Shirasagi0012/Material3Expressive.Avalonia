@@ -7,13 +7,17 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TextAutoSizeConfig(string Text, int MaxLines = 1, bool Ellipsis = false, bool Rich = false, double Step = 2, bool Custom = false);
+public sealed record TextAutoSizeConfig(string Text, int MaxLines = 1, bool Ellipsis = false, bool Rich = false, double Step = 2, bool Custom = false, string? Relative = null);
 
 [ParitySuite("text-auto-size")]
 public sealed class TextAutoSizeCases
 {
     public static IEnumerable<CaseData<TextAutoSizeConfig>> Configurations()
     {
+        yield return new("em.bounds", "Relative bounds and absolute step", new("Fit", Relative: "bounds"));
+        yield return new("em.step", "Absolute bounds and relative step", new("Material caption", Relative: "step"));
+        yield return new("em.mixed", "Mixed reversed bounds retain the lower bound's unit", new("Fit", Relative: "mixed"));
+        yield return new("em.custom", "Custom trial and returned em size", new("Material caption", Custom: true, Relative: "custom"));
         yield return new("custom.presets", "Caller selects among three title sizes", new("Material caption", Custom: true));
         yield return new("custom.rich", "Trial of a styled span at a narrower width", new("Fixed location and time", 2, Rich: true, Custom: true));
         yield return new("custom.ellipsis", "Policy inspects last-line ellipsis", new("Material caption", 1, true, Custom: true));
@@ -36,7 +40,20 @@ public sealed class TextAutoSizeCases
             TextTrimming = c.Ellipsis ? TextTrimming.CharacterEllipsis : TextTrimming.None,
             AutoSize = new() { MinFontSize = 10, MaxFontSize = 34, StepSize = c.Step } };
         TextAutoSizeLayoutResult trial = default;
-        if (c.Custom)
+        if (c.Relative == "custom")
+            block.AutoSize = TextAutoSize.Custom(scope =>
+            {
+                trial = scope.PerformLayout(TextFontSize.Em(1.5));
+                return scope.Resolve(TextFontSize.Em(.75));
+            });
+        else if (c.Relative is { } relative)
+            block.AutoSize = relative switch {
+                "bounds" => new() { MinFontSize = TextFontSize.Em(.5), MaxFontSize = TextFontSize.Em(1.25), StepSize = 1 },
+                "step" => new() { MinFontSize = 9, MaxFontSize = 32, StepSize = TextFontSize.Em(.125) },
+                "mixed" => new() { MinFontSize = TextFontSize.Em(1.5), MaxFontSize = 12, StepSize = 2 },
+                _ => throw new ArgumentOutOfRangeException()
+            };
+        else if (c.Custom)
         {
             block.AutoSize = TextAutoSize.Custom(scope =>
             {
@@ -67,5 +84,9 @@ public sealed class TextAutoSizeCases
         Sample("initial");
         host.AdvanceTo(16000); block.Width = 92; writer.Record(16000, "mutation", "narrow"); host.Frame(16000); Sample("narrow");
         host.AdvanceTo(32000); block.Width = 220; writer.Record(32000, "mutation", "wide"); host.Frame(32000); Sample("wide");
+        if (c.Relative is not null)
+        {
+            host.AdvanceTo(48000); block.FontSize = 24; writer.Record(48000, "mutation", "style"); host.Frame(48000); Sample("style");
+        }
     }
 }

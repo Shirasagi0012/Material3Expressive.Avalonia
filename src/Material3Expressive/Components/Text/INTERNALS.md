@@ -34,7 +34,9 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 依据本轮新增 API 授权，在同一 AutoSize 属性上新增 TextAutoSize.Custom。固定两仓 TextAutoSize.kt、TextAutoSizeLayoutScope 和 MultiParagraphLayoutCache 是依据；固定版本的 performLayout 使用缓存所持有的当前文本。此处试排直接使用同一控件的实际富文本，允许传入单独的最大宽高。同步 ref struct 限制 scope 的生命周期，返回值仅保存独立度量，可以跨试排保留。原生 TextLayout 会在下一次测量时释放；不把它交给策略长期持有。策略抛出或返回无效字号时，恢复之前的有效字体贡献并传播异常。现有步长调用方式无需迁移。
 
-本地以 DIP 提供尺寸和字号，试排返回外框、行数、布局宽高超限和末行 HasCollapsed。省略时原生行结果可已缩短至可用宽度，宽度和省略标志分别读取。未提供 Compose 的 em 尺寸、完整 AnnotatedString 或逐字符 TextLayoutResult 查询。
+本地以 DIP 提供尺寸和字号，试排返回外框、行数、布局宽高超限和末行 HasCollapsed。省略时原生行结果可已缩短至可用宽度，宽度和省略标志分别读取。早期两个字号边界及步长都以 DIP 表达，以便直接消费 Avalonia FontSize；因此此前缺少 Compose 的 em 尺寸。按本轮 API 迁移授权，三个参数改用可混合的 TextFontSize。固定 AndroidX 和 Core 的 TextAutoSize.kt、MultiParagraphLayoutCache.kt 对应文件逐字节相同。按固定源顺序将各项转为物理像素，同单位的倒序边界才预先收拢；混合单位原样进入搜索。试排中的 em 以本次搜索开始时的段落字号为基数，临时候选不会改变同一次搜索的基数。完整 AnnotatedString 和逐字符 TextLayoutResult 查询仍属缺口。
+
+相对试排必须能观察到拟合字号下面的原始值。局部值、样式和绑定用 FontSize 的类型元数据做 coercion，外部写入与 ClearValue 仍经过原生属性系统。只有继承或默认字号时用可释放的动画优先级试排值，并弱订阅继承父级。相对字号的 4 个双端用例共 16 次采样，字号、行数、省略标志和试排读数相同。12 个新旧用例均重复稳定，整图仍超差；例如 em.step 的样式变更帧两端同为 30 DIP，差分集中于文字笔画。见 `20261129-161600-296aea32`。
 
 text-auto-size 运行 20261128-204235-bda1c728 的 8 例共 24 个采样重复稳定，执行错误为零。三个新增策略场景的 9 张整图均超差。初始 160 DIP 单行省略场景中，Core 的末行省略标志为 false，策略选取 28 DIP，图中实际显示省略号；Avalonia 报告末行省略，策略选取 18 DIP，图中显示完整文案。两端按真实读数选择，原有基准和失败用例均保留。10 项文字布局与定字号测试通过。
 

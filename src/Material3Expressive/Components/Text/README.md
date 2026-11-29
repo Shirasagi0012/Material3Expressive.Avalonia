@@ -27,7 +27,9 @@
 </m3:MaterialTextBlock>
 ```
 
-默认范围 12–112 DIP，步长 0.25 DIP。父级约束或文案变化时重新试排；显式设定字号的 Run 保留其字号。启用时 FontSize 读取实际选中的基础字号，移除 AutoSize 会恢复调用方的值或绑定。两个字号都须为 Avalonia 支持的有限正数，步长至少 0.0001 DIP。Catalog 首页可拖动宽度并编辑文案。
+默认范围 12–112 DIP，步长 0.25 DIP。父级约束或文案变化时重新试排；显式设定字号的 Run 保留其字号。启用时 FontSize 读取实际选中的基础字号，移除 AutoSize 会恢复调用方的值或绑定。两个字号须为有限正数，绝对步长至少 0.0001 DIP。三个参数均支持相对字号，例如 `<m3:TextAutoSize MinFontSize="0.75em" MaxFontSize="32" StepSize="0.125em" />`。Catalog 首页可拖动宽度、改变原始字号并编辑文案。
+
+**API 迁移**　三个参数的类型已由 `double` 改为 `TextFontSize`。已有数值赋值和 XAML 数字保持 DIP 语义，C# 可用 `TextFontSize.Em(.75)` 表示相对值。原先读取属性做计算的代码改为读取 `.Value` 并检查 `.IsEm`。自定义策略可传入 `scope.PerformLayout(TextFontSize.Em(1.5))` 试排，或返回 `scope.Resolve(TextFontSize.Em(.75))`。同一次搜索的所有试排共用 `scope.ReferenceFontSize`。
 
 ### 使用指定的字号列表
 
