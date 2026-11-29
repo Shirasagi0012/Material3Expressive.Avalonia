@@ -18,6 +18,10 @@ namespace Material3Expressive.Components;
 /// <summary>Adaptive Material page containing destinations, a primary action and a body.</summary>
 public sealed class NavigationSuiteScaffold : ContentControl
 {
+    public static readonly StyledProperty<NavigationSuiteVariant> VariantProperty =
+        NavigationSuite.VariantProperty.AddOwner<NavigationSuiteScaffold>();
+    public NavigationSuiteVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
+
     public AvaloniaList<object> NavigationItems { get; } = [];
     public static readonly StyledProperty<IEnumerable?> NavigationItemsSourceProperty =
         AvaloniaProperty.Register<NavigationSuiteScaffold, IEnumerable?>(nameof(NavigationItemsSource));
@@ -125,15 +129,15 @@ public sealed class NavigationSuiteScaffold : ContentControl
         if (change.Property == FlowDirectionProperty) UpdateInsets();
         if (change.Property == NavigationItemsSourceProperty && _navigation is not null)
             _navigation.ItemsSource = NavigationItemsSource ?? NavigationItems;
-        if (change.Property == NavigationSuiteTypeProperty || change.Property == PrimaryActionContentProperty ||
+        if (change.Property == NavigationSuiteTypeProperty || change.Property == VariantProperty || change.Property == PrimaryActionContentProperty ||
             change.Property == PrimaryActionContentTemplateProperty) UpdatePresentation();
     }
 
     private void UpdatePresentation()
     {
         if (_layout is null || _window is null) return;
-        var kind = NavigationSuiteType ?? NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(_window));
-        var action = kind switch
+        var kind = NavigationSuiteType ?? NavigationSuiteScaffoldDefaults.SelectType(Variant, _window);
+        var action = Variant == NavigationSuiteVariant.Classic ? null : kind switch
         {
             Kind.None => null,
             Kind.NavigationBar or Kind.ShortNavigationBarCompact or Kind.ShortNavigationBarMedium => _bottom,
@@ -176,6 +180,8 @@ public sealed class NavigationSuiteScaffold : ContentControl
             consumption = kind switch
             {
                 Kind.None => default,
+                Kind.NavigationBar when Variant == NavigationSuiteVariant.Classic => new Thickness(0, 0, 0, insets.Bottom),
+                _ when Variant == NavigationSuiteVariant.Classic && kind is not (Kind.NavigationRail or Kind.NavigationDrawer) => default,
                 Kind.ShortNavigationBarCompact or Kind.ShortNavigationBarMedium => new Thickness(0, 0, 0, insets.Bottom + 64),
                 Kind.NavigationBar => new Thickness(0, 0, 0, insets.Bottom + 80),
                 _ when FlowDirection == Avalonia.Media.FlowDirection.RightToLeft => new Thickness(0, 0, insets.Right, 0),

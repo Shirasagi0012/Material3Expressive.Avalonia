@@ -29,7 +29,7 @@
             <m3:NavigationSuiteScaffoldLayout x:Name="PART_Layout" State="{TemplateBinding State}"
                 PrimaryActionContentHorizontalAlignment="{TemplateBinding PrimaryActionContentHorizontalAlignment}">
               <m3:NavigationSuiteScaffoldLayout.NavigationSuite>
-                <m3:NavigationSuite x:Name="PART_Navigation" Colors="{TemplateBinding NavigationColors}"
+                <m3:NavigationSuite x:Name="PART_Navigation" Variant="{TemplateBinding Variant}" Colors="{TemplateBinding NavigationColors}"
                     ItemTemplate="{TemplateBinding NavigationItemTemplate}" VerticalArrangement="{TemplateBinding NavigationItemVerticalArrangement}">
                   <m3:NavigationSuite.PrimaryActionContent><ContentPresenter x:Name="PART_SideAction" /></m3:NavigationSuite.PrimaryActionContent>
                 </m3:NavigationSuite>

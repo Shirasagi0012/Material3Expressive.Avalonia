@@ -14,6 +14,12 @@ using SuiteType = Material3Expressive.Components.NavigationSuiteType;
 
 namespace Material3Expressive.Components;
 
+public enum NavigationSuiteVariant
+{
+    Expressive,
+    Classic
+}
+
 /// <summary>Optional colors for the five Material surfaces used by the adaptive navigation suite.</summary>
 public sealed record NavigationSuiteColors(
     Color? ShortNavigationBarContainerColor = null, Color? ShortNavigationBarContentColor = null,
@@ -25,6 +31,10 @@ public sealed record NavigationSuiteColors(
 /// <summary>Presents one destination collection in the Material navigation component for the current window.</summary>
 public sealed class NavigationSuite : Decorator
 {
+    public static readonly StyledProperty<NavigationSuiteVariant> VariantProperty =
+        AvaloniaProperty.Register<NavigationSuite, NavigationSuiteVariant>(nameof(Variant));
+    public NavigationSuiteVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
+
     [Content] public AvaloniaList<object> Items { get; } = [];
     public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
         AvaloniaProperty.Register<NavigationSuite, IEnumerable?>(nameof(ItemsSource));
@@ -55,6 +65,7 @@ public sealed class NavigationSuite : Decorator
         AvaloniaProperty.Register<NavigationSuite, NavigationSuiteColors?>(nameof(Colors));
     public NavigationSuiteColors? Colors { get => GetValue(ColorsProperty); set => SetValue(ColorsProperty, value); }
 
+    private NavigationSuiteVariant _presentedVariant;
     private ItemsControl? _itemsHost;
     private ContentPresenter? _header;
     private TopLevel? _window;
@@ -87,16 +98,16 @@ public sealed class NavigationSuite : Decorator
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == NavigationSuiteTypeProperty) Present();
+        if (change.Property == NavigationSuiteTypeProperty || change.Property == VariantProperty) Present();
         if (_itemsHost is not null && change.Property == ItemsSourceProperty) _itemsHost.ItemsSource = ItemsSource ?? Items;
         if (_itemsHost is not null && change.Property == ItemTemplateProperty) _itemsHost.ItemTemplate = ItemTemplate;
-        if (_header is not null && (change.Property == PrimaryActionContentProperty || change.Property == PrimaryActionContentTemplateProperty))
+        if (_header is not null && Variant == NavigationSuiteVariant.Expressive && (change.Property == PrimaryActionContentProperty || change.Property == PrimaryActionContentTemplateProperty))
         {
             _header.Content = PrimaryActionContent;
             _header.ContentTemplate = PrimaryActionContentTemplate;
         }
         if (change.Property == ColorsProperty && Child is TemplatedControl surface) ApplyColors(surface);
-        if (change.Property == VerticalArrangementProperty)
+        if (change.Property == VerticalArrangementProperty && Variant == NavigationSuiteVariant.Expressive)
         {
             if (Child is WideNavigationRail wide) wide.Arrangement = VerticalArrangement;
             if (_itemsHost?.ItemsPanelRoot is NavigationSuiteColumn column) column.InvalidateArrange();
@@ -107,8 +118,10 @@ public sealed class NavigationSuite : Decorator
     {
         if (_window is null) return;
         var kind = NavigationSuiteType ?? _layout?.NavigationSuiteType ??
-            NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(_window));
-        if (kind == _effectiveType) return;
+            NavigationSuiteScaffoldDefaults.SelectType(Variant, _window);
+        if (kind == _effectiveType && _presentedVariant == Variant) return;
+        _presentedVariant = Variant;
+        var classic = Variant == NavigationSuiteVariant.Classic;
         if (_itemsHost is not null) _itemsHost.ItemsSource = null;
         if (_header is not null) { _header.Content = null; _header.UpdateChild(); }
         Child = null; _itemsHost = null; _header = null;
@@ -116,7 +129,16 @@ public sealed class NavigationSuite : Decorator
         if (kind == SuiteType.None) return;
 
         TemplatedControl navigation;
-        if (kind is SuiteType.ShortNavigationBarCompact or SuiteType.ShortNavigationBarMedium or SuiteType.NavigationBar)
+        if (classic && kind == SuiteType.NavigationBar)
+            navigation = _itemsHost = new NavigationBar();
+        else if (classic && kind == SuiteType.NavigationRail)
+            navigation = _itemsHost = new NavigationRail();
+        else if (classic && kind == SuiteType.NavigationDrawer)
+        {
+            _itemsHost = new ItemsControl();
+            navigation = new PermanentDrawerSheet { Content = _itemsHost, VerticalContentAlignment = VerticalAlignment.Stretch };
+        }
+        else if (kind is SuiteType.ShortNavigationBarCompact or SuiteType.ShortNavigationBarMedium or SuiteType.NavigationBar)
         {
             var bar = new ShortNavigationBar();
             if (kind == SuiteType.NavigationBar) { bar.MinHeight = 80; bar.Classes.Add("suite-traditional"); }
@@ -124,13 +146,13 @@ public sealed class NavigationSuite : Decorator
         }
         else
         {
-            _header = new ContentPresenter { Content = PrimaryActionContent, ContentTemplate = PrimaryActionContentTemplate,
+            _header = new ContentPresenter { Content = classic ? null : PrimaryActionContent, ContentTemplate = classic ? null : PrimaryActionContentTemplate,
                 HorizontalContentAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Top };
             switch (kind)
             {
                 case SuiteType.WideNavigationRailCollapsed:
                 case SuiteType.WideNavigationRailExpanded:
-                    navigation = _itemsHost = new WideNavigationRail { Header = _header, Arrangement = VerticalArrangement,
+                    navigation = _itemsHost = new WideNavigationRail { Header = _header, Arrangement = classic ? NavigationRailArrangement.Top : VerticalArrangement,
                         State = new WideNavigationRailState(kind == SuiteType.WideNavigationRailExpanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed) };
                     break;
                 case SuiteType.NavigationRail:

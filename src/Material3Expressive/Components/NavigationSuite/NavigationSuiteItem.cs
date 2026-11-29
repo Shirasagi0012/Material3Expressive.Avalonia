@@ -16,6 +16,14 @@ public sealed record NavigationItemColors(Color SelectedIconColor, Color Selecte
     Color SelectedTextColorStartIconPosition, Color SelectedIndicatorColor, Color UnselectedIconColor,
     Color UnselectedTextColor, Color DisabledIconColor, Color DisabledTextColor);
 
+public sealed record NavigationDrawerItemColors(Color? SelectedContainerColor = null, Color? UnselectedContainerColor = null,
+    Color? SelectedIconColor = null, Color? UnselectedIconColor = null, Color? SelectedTextColor = null,
+    Color? UnselectedTextColor = null, Color? SelectedBadgeColor = null, Color? UnselectedBadgeColor = null);
+
+/// <summary>Per-component palettes for destinations in the classic navigation suite.</summary>
+public sealed record NavigationSuiteItemColors(NavigationItemColors? NavigationBar = null,
+    NavigationItemColors? NavigationRail = null, NavigationDrawerItemColors? NavigationDrawer = null);
+
 /// <summary>A controlled Material navigation destination which presents the actual button for its navigation type.</summary>
 public sealed class NavigationSuiteItem : Decorator
 {
@@ -63,6 +71,14 @@ public sealed class NavigationSuiteItem : Decorator
         AvaloniaProperty.Register<NavigationSuiteItem, NavigationSuiteType?>(nameof(NavigationSuiteType));
     public NavigationSuiteType? NavigationSuiteType { get => GetValue(NavigationSuiteTypeProperty); set => SetValue(NavigationSuiteTypeProperty, value); }
 
+    public static readonly StyledProperty<bool> AlwaysShowLabelProperty =
+        AvaloniaProperty.Register<NavigationSuiteItem, bool>(nameof(AlwaysShowLabel), true);
+    public bool AlwaysShowLabel { get => GetValue(AlwaysShowLabelProperty); set => SetValue(AlwaysShowLabelProperty, value); }
+
+    public static readonly StyledProperty<NavigationSuiteItemColors?> ClassicColorsProperty =
+        AvaloniaProperty.Register<NavigationSuiteItem, NavigationSuiteItemColors?>(nameof(ClassicColors));
+    public NavigationSuiteItemColors? ClassicColors { get => GetValue(ClassicColorsProperty); set => SetValue(ClassicColorsProperty, value); }
+
     public static readonly StyledProperty<ICommand?> CommandProperty =
         AvaloniaProperty.Register<NavigationSuiteItem, ICommand?>(nameof(Command));
     public ICommand? Command { get => GetValue(CommandProperty); set => SetValue(CommandProperty, value); }
@@ -78,6 +94,7 @@ public sealed class NavigationSuiteItem : Decorator
     private NavigationSuite? _suite;
     private BadgedBox? _badgedIcon;
     private SuiteType _kind;
+    private bool _classic;
     private readonly TextBlock _emptyLabel = new() { Text = "" };
 
     internal ShortNavigationBarItem? ShortItem => Child as ShortNavigationBarItem;
@@ -121,7 +138,7 @@ public sealed class NavigationSuiteItem : Decorator
         if (change.Property == NavigationSuiteTypeProperty) Present();
         else if (Child is Button item && change.Property.OwnerType == typeof(NavigationSuiteItem))
         {
-            if (change.Property == ColorsProperty) ApplyColors(item);
+            if (change.Property == ColorsProperty || change.Property == ClassicColorsProperty) ApplyColors(item);
             else Configure(item);
         }
     }
@@ -131,7 +148,9 @@ public sealed class NavigationSuiteItem : Decorator
         if (_window is null) return;
         var kind = NavigationSuiteType ?? _suite?.EffectiveNavigationSuiteType ?? _layout?.NavigationSuiteType ??
             NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(_window));
-        if (Child is Button && kind == _kind) return;
+        var classic = _suite?.Variant == NavigationSuiteVariant.Classic;
+        if (Child is Button && kind == _kind && classic == _classic) return;
+        _classic = classic;
         var previous = _kind;
         _kind = kind;
         if (Child is Button current &&
@@ -148,6 +167,7 @@ public sealed class NavigationSuiteItem : Decorator
             // Release the actual slot controls before inserting them into a different template.
             switch (old)
             {
+                case NavigationBarItem b: b.Icon = b.Label = null; break;
                 case ShortNavigationBarItem s: s.Icon = s.Label = null; break;
                 case WideNavigationRailItem w: w.Icon = w.Label = null; break;
                 case NavigationRailItem r: r.Icon = r.Label = null; break;
@@ -159,6 +179,7 @@ public sealed class NavigationSuiteItem : Decorator
         Button? button = kind switch
         {
             SuiteType.ShortNavigationBarCompact or SuiteType.ShortNavigationBarMedium => new ShortNavigationBarItem(),
+            SuiteType.NavigationBar when classic => new NavigationBarItem(),
             SuiteType.NavigationBar => new ShortNavigationBarItem { Margin = new Thickness(0, 8, 0, 0), Classes = { "suite-traditional" } },
             SuiteType.WideNavigationRailCollapsed or SuiteType.WideNavigationRailExpanded => new WideNavigationRailItem(),
             SuiteType.NavigationRail => new NavigationRailItem(),
@@ -186,6 +207,7 @@ public sealed class NavigationSuiteItem : Decorator
             // Detach it before BadgedBox takes logical ownership.
             switch (button)
             {
+                case NavigationBarItem b: b.Icon = null; break;
                 case ShortNavigationBarItem s: s.Icon = null; break;
                 case WideNavigationRailItem w: w.Icon = null; break;
                 case NavigationRailItem r: r.Icon = null; break;
@@ -209,6 +231,10 @@ public sealed class NavigationSuiteItem : Decorator
         button.IsEnabled = button is NavigationDrawerItem || ItemEnabled;
         switch (button)
         {
+            case NavigationBarItem b:
+                b.Icon = icon; b.IconTemplate = iconTemplate; b.Label = Label; b.LabelTemplate = LabelTemplate;
+                b.IsSelected = IsSelected; b.InteractionSource = InteractionSource; b.AlwaysShowLabel = AlwaysShowLabel;
+                break;
             case ShortNavigationBarItem s:
                 s.Icon = icon; s.IconTemplate = iconTemplate; s.Label = Label; s.LabelTemplate = LabelTemplate;
                 s.IsSelected = IsSelected; s.InteractionSource = InteractionSource;
@@ -221,7 +247,7 @@ public sealed class NavigationSuiteItem : Decorator
                 break;
             case NavigationRailItem r:
                 r.Icon = icon; r.IconTemplate = iconTemplate; r.Label = Label; r.LabelTemplate = LabelTemplate;
-                r.IsSelected = IsSelected; r.InteractionSource = InteractionSource;
+                r.IsSelected = IsSelected; r.InteractionSource = InteractionSource; r.AlwaysShowLabel = !_classic || AlwaysShowLabel;
                 break;
             case NavigationDrawerItem d:
                 d.Icon = Icon; d.IconTemplate = IconTemplate; d.Badge = Badge; d.BadgeTemplate = BadgeTemplate;
@@ -241,6 +267,12 @@ public sealed class NavigationSuiteItem : Decorator
 
     private void ApplyColors(Button item)
     {
+        var colors = !_classic ? Colors : _kind switch
+        {
+            SuiteType.NavigationBar => ClassicColors?.NavigationBar,
+            SuiteType.NavigationRail => ClassicColors?.NavigationRail,
+            _ => null
+        };
         void Apply(StyledProperty<Color> property, Color? color)
         {
             if (color is { } value) item.SetValue(property, value);
@@ -248,41 +280,54 @@ public sealed class NavigationSuiteItem : Decorator
         }
         switch (item)
         {
+            case NavigationBarItem:
+                Apply(NavigationBarItem.SelectedIconColorProperty, colors?.SelectedIconColor);
+                Apply(NavigationBarItem.SelectedTextColorProperty, colors?.SelectedTextColorTopIconPosition);
+                Apply(NavigationBarItem.IndicatorColorProperty, colors?.SelectedIndicatorColor);
+                Apply(NavigationBarItem.UnselectedIconColorProperty, colors?.UnselectedIconColor);
+                Apply(NavigationBarItem.UnselectedTextColorProperty, colors?.UnselectedTextColor);
+                Apply(NavigationBarItem.DisabledIconColorProperty, colors?.DisabledIconColor);
+                Apply(NavigationBarItem.DisabledTextColorProperty, colors?.DisabledTextColor);
+                break;
             case ShortNavigationBarItem:
-                Apply(ShortNavigationBarItem.SelectedIconColorProperty, Colors?.SelectedIconColor);
-                Apply(ShortNavigationBarItem.SelectedTextColorTopIconPositionProperty, Colors?.SelectedTextColorTopIconPosition);
-                Apply(ShortNavigationBarItem.SelectedTextColorStartIconPositionProperty, Colors?.SelectedTextColorStartIconPosition);
-                Apply(ShortNavigationBarItem.IndicatorColorProperty, Colors?.SelectedIndicatorColor);
-                Apply(ShortNavigationBarItem.UnselectedIconColorProperty, Colors?.UnselectedIconColor);
-                Apply(ShortNavigationBarItem.UnselectedTextColorProperty, Colors?.UnselectedTextColor);
-                Apply(ShortNavigationBarItem.DisabledIconColorProperty, Colors?.DisabledIconColor);
-                Apply(ShortNavigationBarItem.DisabledTextColorProperty, Colors?.DisabledTextColor);
+                Apply(ShortNavigationBarItem.SelectedIconColorProperty, colors?.SelectedIconColor);
+                Apply(ShortNavigationBarItem.SelectedTextColorTopIconPositionProperty, colors?.SelectedTextColorTopIconPosition);
+                Apply(ShortNavigationBarItem.SelectedTextColorStartIconPositionProperty, colors?.SelectedTextColorStartIconPosition);
+                Apply(ShortNavigationBarItem.IndicatorColorProperty, colors?.SelectedIndicatorColor);
+                Apply(ShortNavigationBarItem.UnselectedIconColorProperty, colors?.UnselectedIconColor);
+                Apply(ShortNavigationBarItem.UnselectedTextColorProperty, colors?.UnselectedTextColor);
+                Apply(ShortNavigationBarItem.DisabledIconColorProperty, colors?.DisabledIconColor);
+                Apply(ShortNavigationBarItem.DisabledTextColorProperty, colors?.DisabledTextColor);
                 break;
             case WideNavigationRailItem:
-                Apply(WideNavigationRailItem.SelectedIconColorProperty, Colors?.SelectedIconColor);
-                Apply(WideNavigationRailItem.SelectedTextColorTopIconPositionProperty, Colors?.SelectedTextColorTopIconPosition);
-                Apply(WideNavigationRailItem.SelectedTextColorStartIconPositionProperty, Colors?.SelectedTextColorStartIconPosition);
-                Apply(WideNavigationRailItem.IndicatorColorProperty, Colors?.SelectedIndicatorColor);
-                Apply(WideNavigationRailItem.UnselectedIconColorProperty, Colors?.UnselectedIconColor);
-                Apply(WideNavigationRailItem.UnselectedTextColorProperty, Colors?.UnselectedTextColor);
-                Apply(WideNavigationRailItem.DisabledIconColorProperty, Colors?.DisabledIconColor);
-                Apply(WideNavigationRailItem.DisabledTextColorProperty, Colors?.DisabledTextColor);
+                Apply(WideNavigationRailItem.SelectedIconColorProperty, colors?.SelectedIconColor);
+                Apply(WideNavigationRailItem.SelectedTextColorTopIconPositionProperty, colors?.SelectedTextColorTopIconPosition);
+                Apply(WideNavigationRailItem.SelectedTextColorStartIconPositionProperty, colors?.SelectedTextColorStartIconPosition);
+                Apply(WideNavigationRailItem.IndicatorColorProperty, colors?.SelectedIndicatorColor);
+                Apply(WideNavigationRailItem.UnselectedIconColorProperty, colors?.UnselectedIconColor);
+                Apply(WideNavigationRailItem.UnselectedTextColorProperty, colors?.UnselectedTextColor);
+                Apply(WideNavigationRailItem.DisabledIconColorProperty, colors?.DisabledIconColor);
+                Apply(WideNavigationRailItem.DisabledTextColorProperty, colors?.DisabledTextColor);
                 break;
             case NavigationRailItem:
-                Apply(NavigationRailItem.SelectedIconColorProperty, Colors?.SelectedIconColor);
-                Apply(NavigationRailItem.SelectedTextColorProperty, Colors?.SelectedTextColorTopIconPosition);
-                Apply(NavigationRailItem.IndicatorColorProperty, Colors?.SelectedIndicatorColor);
-                Apply(NavigationRailItem.UnselectedIconColorProperty, Colors?.UnselectedIconColor);
-                Apply(NavigationRailItem.UnselectedTextColorProperty, Colors?.UnselectedTextColor);
-                Apply(NavigationRailItem.DisabledIconColorProperty, Colors?.DisabledIconColor);
-                Apply(NavigationRailItem.DisabledTextColorProperty, Colors?.DisabledTextColor);
+                Apply(NavigationRailItem.SelectedIconColorProperty, colors?.SelectedIconColor);
+                Apply(NavigationRailItem.SelectedTextColorProperty, colors?.SelectedTextColorTopIconPosition);
+                Apply(NavigationRailItem.IndicatorColorProperty, colors?.SelectedIndicatorColor);
+                Apply(NavigationRailItem.UnselectedIconColorProperty, colors?.UnselectedIconColor);
+                Apply(NavigationRailItem.UnselectedTextColorProperty, colors?.UnselectedTextColor);
+                Apply(NavigationRailItem.DisabledIconColorProperty, colors?.DisabledIconColor);
+                Apply(NavigationRailItem.DisabledTextColorProperty, colors?.DisabledTextColor);
                 break;
             case NavigationDrawerItem:
-                Apply(NavigationDrawerItem.SelectedIconColorProperty, Colors?.SelectedIconColor);
-                Apply(NavigationDrawerItem.SelectedTextColorProperty, Colors?.SelectedTextColorStartIconPosition);
-                Apply(NavigationDrawerItem.SelectedContainerColorProperty, Colors?.SelectedIndicatorColor);
-                Apply(NavigationDrawerItem.UnselectedIconColorProperty, Colors?.UnselectedIconColor);
-                Apply(NavigationDrawerItem.UnselectedTextColorProperty, Colors?.UnselectedTextColor);
+                var drawer = _classic ? ClassicColors?.NavigationDrawer : null;
+                Apply(NavigationDrawerItem.UnselectedContainerColorProperty, drawer?.UnselectedContainerColor);
+                Apply(NavigationDrawerItem.SelectedBadgeColorProperty, drawer?.SelectedBadgeColor ?? drawer?.SelectedTextColor);
+                Apply(NavigationDrawerItem.UnselectedBadgeColorProperty, drawer?.UnselectedBadgeColor ?? drawer?.UnselectedTextColor);
+                Apply(NavigationDrawerItem.SelectedIconColorProperty, drawer?.SelectedIconColor ?? colors?.SelectedIconColor);
+                Apply(NavigationDrawerItem.SelectedTextColorProperty, drawer?.SelectedTextColor ?? colors?.SelectedTextColorStartIconPosition);
+                Apply(NavigationDrawerItem.SelectedContainerColorProperty, drawer?.SelectedContainerColor ?? colors?.SelectedIndicatorColor);
+                Apply(NavigationDrawerItem.UnselectedIconColorProperty, drawer?.UnselectedIconColor ?? colors?.UnselectedIconColor);
+                Apply(NavigationDrawerItem.UnselectedTextColorProperty, drawer?.UnselectedTextColor ?? colors?.UnselectedTextColor);
                 break;
         }
     }

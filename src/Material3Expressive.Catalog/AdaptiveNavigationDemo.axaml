@@ -9,7 +9,7 @@
           <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Inbox" /></m3:NavigationSuiteItem.Icon>
           <m3:NavigationSuiteItem.Badge><m3:Badge Content="3" /></m3:NavigationSuiteItem.Badge>
         </m3:NavigationSuiteItem>
-        <m3:NavigationSuiteItem Label="Archive" Click="SelectDestination">
+        <m3:NavigationSuiteItem Label="Archive" AlwaysShowLabel="False" Click="SelectDestination">
           <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Archive" /></m3:NavigationSuiteItem.Icon>
         </m3:NavigationSuiteItem>
         <m3:NavigationSuiteItem Label="Settings" Click="SelectDestination">
@@ -21,6 +21,7 @@
       <TextBlock x:Name="Destination" FontSize="26" Text="Inbox" />
       <TextBlock x:Name="SizeClassLabel" FontSize="20" />
       <ComboBox x:Name="TypeOverride" />
+      <CheckBox Content="Classic navigation (show Archive label on selection)" IsCheckedChanged="ChangeVariant" />
       <Button Content="Show / hide navigation" Click="ToggleNavigation" />
       <CheckBox Content="Use custom navigation colors" IsCheckedChanged="SetNavigationColors" />
       <TextBlock Text="Resize the window to cross a Material width or height breakpoint." TextWrapping="Wrap" />

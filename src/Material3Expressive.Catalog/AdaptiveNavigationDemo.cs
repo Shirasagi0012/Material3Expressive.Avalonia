@@ -22,6 +22,9 @@ public partial class AdaptiveNavigationDemo : Window
         Opened += (_, _) => UpdateSizeClass();
     }
 
+    private void ChangeVariant(object? sender, RoutedEventArgs e) =>
+        LayoutHost.Variant = sender is CheckBox { IsChecked: true } ? NavigationSuiteVariant.Classic : NavigationSuiteVariant.Expressive;
+
     private void NewMessage(object? sender, RoutedEventArgs e) => Destination.Text = "New message";
 
     private async void ToggleNavigation(object? sender, RoutedEventArgs e) => await LayoutHost.State.ToggleAsync();
