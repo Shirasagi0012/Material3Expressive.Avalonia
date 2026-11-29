@@ -51,6 +51,7 @@
         <EmbeddedResource Include="Components/DateTimePicker/DateTimeStrings.json" />
         <EmbeddedResource Include="Components/SearchBar/SearchBarStrings.json" />
         <EmbeddedResource Include="Components/ButtonGroup/ButtonGroupMoreOptions.json" />
+        <EmbeddedResource Include="Components/PaneScaffold/PaneExpansionStrings.json" />
         <EmbeddedResource Include="Components/BottomSheet/BottomSheetStrings.json" />
     </ItemGroup>
 

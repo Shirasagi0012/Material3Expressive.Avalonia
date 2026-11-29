@@ -1,5 +1,10 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Material3Expressive.Foundation.Interaction;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Material3Expressive.Components;
@@ -89,5 +94,64 @@ public class PaneExpansionTests
         Arrange(400);
         Assert.Null(state.CurrentAnchor);
         Assert.Equal(40, detail.Bounds.Width);
+    }
+
+    [AvaloniaFact]
+    public void PointerDragSharesVisualInteractionAndCanBeCancelledByReplacingState()
+    {
+        using var clock = new MotionTestClockScope();
+        var handle = new PaneExpansionDragHandle();
+        var state = new PaneExpansionState([], consumeDragDelta: delta => delta / 2);
+        state.SetFirstPaneProportion(.5f);
+        var list = new Border();
+        var layout = new ListDetailPaneScaffold { ListPane = list, DetailPane = new Border(), PaneExpansionState = state,
+            PaneExpansionDragHandle = handle, Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 } };
+        var events = new List<MaterialInteractionEvent>();
+        handle.InteractionSource.Interaction += events.Add;
+        var window = DialogTests.Show(layout);
+        try
+        {
+            var point = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            var before = list.Bounds.Width;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseMove(point + new Vector(40, 0)); window.UpdateLayout();
+            Assert.True(state.IsDragging);
+            Assert.True(((VerticalDragHandle)handle.Child!).IsDragged);
+            Assert.InRange(list.Bounds.Width - before, 19, 20);
+            layout.PaneExpansionState = new PaneExpansionState();
+            window.UpdateLayout();
+            window.MouseUp(point + new Vector(40, 0), MouseButton.Left);
+            Assert.False(state.IsDragging);
+            Assert.Same(events.OfType<MaterialInteractionEvent.DragStart>().Single(), events.OfType<MaterialInteractionEvent.DragCancel>().Single().Start);
+            Assert.Empty(events.OfType<MaterialInteractionEvent.DragStop>());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void AccessibleDividerCyclesAnchorsAndRemovesInvokeWhenNoAnchorsRemain()
+    {
+        using var clock = new MotionTestClockScope();
+        var handle = new PaneExpansionDragHandle();
+        PaneExpansionAnchor[] anchors = [new PaneExpansionAnchor.Proportion(.25f), PaneExpansionAnchor.FromEnd(22)];
+        var state = new PaneExpansionState(anchors, 0);
+        var layout = new ListDetailPaneScaffold { ListPane = new Border(), DetailPane = new Border(), PaneExpansionState = state,
+            PaneExpansionDragHandle = handle, Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 } };
+        var window = DialogTests.Show(layout);
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(handle)!;
+            Assert.False(string.IsNullOrWhiteSpace(peer.GetName()));
+            Assert.Contains("25", peer.GetItemStatus());
+            Assert.Contains("22", peer.GetHelpText());
+            peer.GetProvider<IInvokeProvider>()!.Invoke();
+            Assert.Equal(anchors[1], state.CurrentAnchor);
+            for (var i = 0; i < 45; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
+            Assert.Contains("22", peer.GetItemStatus());
+            layout.PaneExpansionState = new PaneExpansionState();
+            window.UpdateLayout();
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+        }
+        finally { window.Close(); }
     }
 }

@@ -53,8 +53,10 @@ var reading = PaneExpansionAnchor.FromStart(220);
 var equal = new PaneExpansionAnchor.Proportion(.5f);
 var expansion = new PaneExpansionState([reading, equal], initialAnchoredIndex: 0);
 Mail.PaneExpansionState = expansion;
-Mail.PaneExpansionDragHandle = new Border { Width = 4, Height = 48, Background = Brushes.Gray };
+Mail.PaneExpansionDragHandle = new PaneExpansionDragHandle();
 await expansion.AnimateToAsync(equal);
 ```
 
 `SetFirstPaneWidth` 接受物理像素，`SetFirstPaneProportion` 接受 0 到 1，分配给物理左侧的展开窗格。两个展开窗格时这些设置优先于铰链，端点让一侧占满。锚点按逻辑起点计算，支持比例及距首尾的 DIP 偏移，会随布局方向和大小变化。窗口初始化动画时钟后可调用 `AnimateToAsync`；首次测量前调用会选定初始锚点。`Clear()` 清除当前分隔宽度、比例及位置。Catalog 的 **Move divider** 在两个锚点间切换。
+
+`PaneExpansionDragHandle` 自带 Material 的竖向手柄，可用 `Child` 替换外观。鼠标、触摸或笔沿水平方向拖动，物理方向在 RTL 下保持一致。无锚点时保持手动位置；设置锚点后松手会衰减并吸附。辅助技术可通过 Invoke 切换到下一个锚点。边缘处仍保留 `MinTouchTargetSize` 指定的可命中宽度。需要预先消费位移时向状态构造函数传入 `consumeDragDelta`，返回交给窗格的剩余物理像素。

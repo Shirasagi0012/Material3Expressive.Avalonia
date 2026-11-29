@@ -55,7 +55,9 @@ public sealed class PaneExpansionState : AvaloniaObject
     private CancellationTokenSource? _motion;
     internal int MeasuredOffset { get; set; } = Unspecified;
     internal int DraggingOffset { get; private set; } = Unspecified;
-    internal bool IsSettling => _motion is not null;
+    private readonly Func<float, float>? _consumeDragDelta;
+    internal bool IsDragging { get; private set; }
+    internal bool IsDraggingOrSettling => IsDragging || _motion is not null;
     internal int FirstPaneWidth => _width == Unspecified || _requestedWidth == Unspecified ? Unspecified : Math.Clamp(_requestedWidth, 0, _width);
     internal float FirstPaneProportion { get; private set; } = float.NaN;
     public bool IsUnspecified => FirstPaneWidth == Unspecified && float.IsNaN(FirstPaneProportion) && DraggingOffset == Unspecified;
@@ -63,11 +65,12 @@ public sealed class PaneExpansionState : AvaloniaObject
 
     public PaneExpansionState() : this([]) { }
     public PaneExpansionState(IEnumerable<PaneExpansionAnchor> anchors, int initialAnchoredIndex = Unspecified,
-        IFiniteAnimationSpec<float>? anchoringAnimationSpec = null)
+        IFiniteAnimationSpec<float>? anchoringAnimationSpec = null, Func<float, float>? consumeDragDelta = null)
     {
         _anchors = anchors.ToArray();
         _anchor = initialAnchoredIndex == Unspecified ? null : _anchors[initialAnchoredIndex];
         _spec = anchoringAnimationSpec ?? DefaultSpec;
+        _consumeDragDelta = consumeDragDelta;
     }
 
     internal PaneExpansionAnchor? NextAnchor
@@ -120,7 +123,7 @@ public sealed class PaneExpansionState : AvaloniaObject
         if (_owner?.TryGetTarget(out var previous) != true || previous != owner) _owner = new(owner);
         if (_width == width && _density == density && _rtl == rtl) return;
         (_width, _density, _rtl) = (width, density, rtl);
-        if (!IsSettling && CurrentAnchor is { } anchor) SetOffset(Position(anchor));
+        if (!IsDraggingOrSettling && CurrentAnchor is { } anchor) SetOffset(Position(anchor));
         else if (DraggingOffset != Unspecified) SetOffset(DraggingOffset);
     }
 
@@ -145,6 +148,66 @@ public sealed class PaneExpansionState : AvaloniaObject
         var old = _motion;
         _motion = null;
         old?.Cancel();
+    }
+
+    internal void BeginDrag()
+    {
+        StopMotion();
+        IsDragging = true;
+        Invalidate();
+    }
+
+    internal void DragBy(float delta)
+    {
+        var remaining = _consumeDragDelta?.Invoke(delta) ?? delta;
+        if (MeasuredOffset == Unspecified) return;
+        SetOffset((int)(MeasuredOffset + remaining));
+        Invalidate();
+    }
+
+    internal async Task EndDragAsync(float velocity, bool cancel)
+    {
+        IsDragging = false;
+        Invalidate();
+        if (cancel || _anchors.Length == 0 || _owner is null || !_owner.TryGetTarget(out var owner)) return;
+
+        using var scope = AnimationScope.Get(owner).CreateChild("Pane expansion fling");
+        using var run = new CancellationTokenSource();
+        StopMotion();
+        _motion = run;
+        try
+        {
+            if (MathF.Abs(velocity) > 1)
+            {
+                var last = 0f;
+                var animation = new AnimationState<float>(new FloatConverter(), 0, AnimationVector.From([velocity]));
+                await SuspendAnimation.AnimateDecayAsync(scope, animation, DecayAnimationSpec.SplineBasedDecay<float>(_density), block: frame =>
+                {
+                    var delta = frame.Value - last;
+                    var before = DraggingOffset;
+                    DragBy(delta);
+                    last = frame.Value;
+                    velocity = frame.Velocity;
+                    if (MathF.Abs(delta - (DraggingOffset - before)) > .5f) frame.CancelAnimation();
+                }, cancellationToken: run.Token);
+            }
+            if (_motion != run || run.IsCancellationRequested) return;
+            int Distance(PaneExpansionAnchor anchor)
+            {
+                var delta = Position(anchor) - MeasuredOffset;
+                if (velocity <= -200) delta = -delta;
+                if (MathF.Abs(velocity) < 200) return Math.Abs(delta);
+                return delta < 0 ? _width - delta : delta;
+            }
+            // The upstream packed positions sort by position then original index before minBy.
+            var next = _anchors.OrderBy(Position).MinBy(Distance)!;
+            _motion = null;
+            await AnimateToAsync(next, velocity);
+        }
+        finally
+        {
+            if (_motion == run) { _motion = null; Invalidate(); }
+        }
     }
 
     public async Task AnimateToAsync(PaneExpansionAnchor anchor, float initialVelocity = 0, CancellationToken cancellationToken = default)

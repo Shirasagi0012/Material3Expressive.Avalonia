@@ -102,12 +102,15 @@ public abstract partial class ThreePaneScaffold : Control
         base.OnPropertyChanged(change);
         if (change.Property == PaneExpansionStateProperty)
         {
+            (PaneExpansionDragHandle as PaneExpansionDragHandle)?.CancelPointer();
             (change.GetOldValue<PaneExpansionState?>() ?? _defaultExpansion).Detach(this);
             InvalidateArrange();
         }
         if (change.Property == PaneExpansionDragHandleProperty)
         {
+            if (_handle.Child is PaneExpansionDragHandle previous) previous.Owner = null;
             _handle.Child = PaneExpansionDragHandle;
+            if (_handle.Child is PaneExpansionDragHandle handle) handle.Owner = this;
             InvalidateArrange();
         }
         if (change.Property == ExtraPaneProperty) SetPane(Role.Tertiary, ExtraPane);
@@ -206,8 +209,8 @@ public abstract partial class ThreePaneScaffold : Control
             var halfGap = columnGap / 2;
             if (offset != PaneExpansionState.Unspecified)
             {
-                if (offset <= halfGap) PlaceColumn(expanded[1], expansion.IsSettling ? offset * 2 : 0, width);
-                else if (offset >= width - halfGap) PlaceColumn(expanded[0], 0, expansion.IsSettling ? offset * 2 - width : width);
+                if (offset <= halfGap) PlaceColumn(expanded[1], expansion.IsDraggingOrSettling ? offset * 2 : 0, width);
+                else if (offset >= width - halfGap) PlaceColumn(expanded[0], 0, expansion.IsDraggingOrSettling ? offset * 2 - width : width);
                 else
                 {
                     PlaceColumn(expanded[0], 0, offset - halfGap);
@@ -263,10 +266,11 @@ public abstract partial class ThreePaneScaffold : Control
         {
             var first = placements[(int)expanded[0]];
             var second = placements[(int)expanded[1]];
-            handleOffset = expansion.IsSettling && expansion.DraggingOffset != PaneExpansionState.Unspecified ? expansion.DraggingOffset :
+            handleOffset = expansion.IsDraggingOrSettling && expansion.DraggingOffset != PaneExpansionState.Unspecified ? expansion.DraggingOffset :
                 first is { } a ? second is { } b ? (a.Right + b.X) / 2 : a.Right : second.HasValue ? 0 : PaneExpansionState.Unspecified;
         }
         expansion.MeasuredOffset = handleOffset;
+        if (handleOffset == PaneExpansionState.Unspecified && _handle.Child is PaneExpansionDragHandle inactive) inactive.CancelPointer();
         _handle.IsVisible = handleOffset != PaneExpansionState.Unspecified;
         if (_handle.IsVisible)
         {
@@ -274,6 +278,12 @@ public abstract partial class ThreePaneScaffold : Control
             var center = Math.Clamp(handleOffset, margin, width - margin);
             _handle.Measure(new Size(double.PositiveInfinity, finalSize.Height));
             var w = Px(_handle.DesiredSize.Width);
+            if (_handle.Child is PaneExpansionDragHandle interactive)
+            {
+                var min = Px(interactive.MinTouchTargetSize);
+                var appliedMargin = Math.Min(center, width - center);
+                w = Math.Max(w, appliedMargin < min / 2 ? 2 * (min - appliedMargin) : min);
+            }
             var h = Px(_handle.DesiredSize.Height);
             var x = center - w / 2;
             _handle.Arrange(new Rect((rtl ? width - x - w : x) / (double)scale,

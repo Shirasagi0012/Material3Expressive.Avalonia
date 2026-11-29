@@ -1,0 +1,650 @@
+{
+  "af": {
+    "DragHandleContentDescription": "Sleephandvatsel van paneeluitbreiding",
+    "DragHandleStateDescription": "Huidige paneelverdeling, {0}",
+    "DragHandleActionDescription": "Verander paneelverdeling na {0}",
+    "ProportionAnchorDescription": "{0} persent",
+    "StartOffsetAnchorDescription": "{0} DP’s van begin af",
+    "EndOffsetAnchorDescription": "{0} DP’s van einde af"
+  },
+  "am": {
+    "DragHandleContentDescription": "የፔን መዘርጋት መያዣ ይጎትቱ",
+    "DragHandleStateDescription": "የአሁን ፔን መከፋፈል፣ {0}",
+    "DragHandleActionDescription": "ፔን መከፋፈልን ወደ {0} ይለውጡ",
+    "ProportionAnchorDescription": "{0} መቶኛ",
+    "StartOffsetAnchorDescription": "{0} ዲፒዎች ከመጀመሪያ",
+    "EndOffsetAnchorDescription": "{0} ዲፒዎች ከማብቂያ"
+  },
+  "ar": {
+    "DragHandleContentDescription": "مقبض السحب لتوسيع اللوحة",
+    "DragHandleStateDescription": "‏حالة تقسيم اللوحة الحالية: {0}",
+    "DragHandleActionDescription": "‏تغيير نسبة تقسيم اللوحة إلى {0}",
+    "ProportionAnchorDescription": "‏‫{0} في المئة",
+    "StartOffsetAnchorDescription": "‏تعديل بمقدار وحدات بكسل مستقلة الكثافة عددها {0} من البداية",
+    "EndOffsetAnchorDescription": "‏تعديل بمقدار وحدات بكسل مستقلة الكثافة عددها {0} من النهاية"
+  },
+  "az": {
+    "DragHandleContentDescription": "Panelin genişləndirilməsi üçün sürükləmə tutacağı",
+    "DragHandleStateDescription": "Cari panel bölünməsi, {0}",
+    "DragHandleActionDescription": "Panel bölgüsünü {0} olaraq dəyişin",
+    "ProportionAnchorDescription": "{0} faiz",
+    "StartOffsetAnchorDescription": "Başlanğıcdan {0} DP",
+    "EndOffsetAnchorDescription": "Sondan {0} DP"
+  },
+  "be": {
+    "DragHandleContentDescription": "Маркер перацягвання для разгортвання панэлі",
+    "DragHandleStateDescription": "Бягучае раздзяленне панэлі, {0}",
+    "DragHandleActionDescription": "Змяніць раздзяленне панэлі на {0}",
+    "ProportionAnchorDescription": "{0} працэнтаў",
+    "StartOffsetAnchorDescription": "{0} DP ад пачатку",
+    "EndOffsetAnchorDescription": "{0} DP ад канца"
+  },
+  "bg": {
+    "DragHandleContentDescription": "Манипулатор за преместване с плъзгане за разширяване на панела",
+    "DragHandleStateDescription": "Текущо разделяне на панела – {0}",
+    "DragHandleActionDescription": "Промяна на разделянето на панела на {0}",
+    "ProportionAnchorDescription": "Процент: {0}",
+    "StartOffsetAnchorDescription": "{0} независещи от плътността пиксели от началото",
+    "EndOffsetAnchorDescription": "{0} независещи от плътността пиксели от края"
+  },
+  "bn": {
+    "DragHandleContentDescription": "প্যানেল বড় করার টেনে আনার হ্যান্ডেল",
+    "DragHandleStateDescription": "প্যানেল স্প্লিটের বর্তমান স্ট্যাটাস {0}",
+    "DragHandleActionDescription": "প্যানেল স্প্লিট {0}-এ পরিবর্তন করুন",
+    "ProportionAnchorDescription": "{0} শতাংশ",
+    "StartOffsetAnchorDescription": "শুরুর দিক থেকে {0} DPs",
+    "EndOffsetAnchorDescription": "শেষের দিক থেকে {0} DPs"
+  },
+  "bs": {
+    "DragHandleContentDescription": "Ručica za prevlačenje radi proširenja okna",
+    "DragHandleStateDescription": "Trenutna podjela okna, {0}",
+    "DragHandleActionDescription": "Promjena podijeljenog okna na {0}",
+    "ProportionAnchorDescription": "{0} posto",
+    "StartOffsetAnchorDescription": "Tačke podataka od početka: {0}",
+    "EndOffsetAnchorDescription": "Tačke podataka od kraja: {0}"
+  },
+  "ca": {
+    "DragHandleContentDescription": "Ansa de posicionament l'expansió de la subfinestra",
+    "DragHandleStateDescription": "Divisió de la subfinestra actual, {0}",
+    "DragHandleActionDescription": "Canvia la divisió de la subfinestra a {0}",
+    "ProportionAnchorDescription": "percentatge de {0}",
+    "StartOffsetAnchorDescription": "{0} píxels independents de la densitat des de l'inici",
+    "EndOffsetAnchorDescription": "{0} píxels independents de la densitat des del final"
+  },
+  "cs": {
+    "DragHandleContentDescription": "Úchyt pro přetažení a rozbalení panelu",
+    "DragHandleStateDescription": "Aktuální rozdělení panelu, {0}",
+    "DragHandleActionDescription": "Změnit rozdělení panelu na {0}",
+    "ProportionAnchorDescription": "{0} procent",
+    "StartOffsetAnchorDescription": "{0} DP od začátku",
+    "EndOffsetAnchorDescription": "{0} DP od konce"
+  },
+  "da": {
+    "DragHandleContentDescription": "Håndtag til udvidelse af rude",
+    "DragHandleStateDescription": "Aktuel rudeopdeling, {0}",
+    "DragHandleActionDescription": "Skift rudeopdeling til {0}",
+    "ProportionAnchorDescription": "{0} procent",
+    "StartOffsetAnchorDescription": "{0} DP'er fra starten",
+    "EndOffsetAnchorDescription": "{0} DP'er fra slutningen"
+  },
+  "de": {
+    "DragHandleContentDescription": "Ziehpunkt zum Maximieren des Bereichs",
+    "DragHandleStateDescription": "Aktueller Bereich geteilt, {0}",
+    "DragHandleActionDescription": "„Fenster teilen“ in {0} ändern",
+    "ProportionAnchorDescription": "{0} Prozent",
+    "StartOffsetAnchorDescription": "{0} DPs vom Anfang",
+    "EndOffsetAnchorDescription": "{0} DPs vom Ende"
+  },
+  "el": {
+    "DragHandleContentDescription": "Λαβή μεταφοράς επέκτασης πλαισίου",
+    "DragHandleStateDescription": "Τρέχων επιμερισμός πλαισίου, {0}",
+    "DragHandleActionDescription": "Αλλαγή επιμερισμού πλαισίου σε {0}",
+    "ProportionAnchorDescription": "{0} τοις εκατό",
+    "StartOffsetAnchorDescription": "{0} DPs από την αρχή",
+    "EndOffsetAnchorDescription": "{0} DPs από το τέλος"
+  },
+  "en": {
+    "DragHandleContentDescription": "Pane expansion drag handle",
+    "DragHandleStateDescription": "Current pane split, {0}",
+    "DragHandleActionDescription": "Change pane split to {0}",
+    "ProportionAnchorDescription": "{0} percent",
+    "StartOffsetAnchorDescription": "{0} DPs from start",
+    "EndOffsetAnchorDescription": "{0} DPs from end"
+  },
+  "en-au": {
+    "DragHandleContentDescription": "Pane expansion drag handle",
+    "DragHandleStateDescription": "Current pane split, {0}",
+    "DragHandleActionDescription": "Change pane split to {0}",
+    "ProportionAnchorDescription": "{0} per cent",
+    "StartOffsetAnchorDescription": "{0} DPs from start",
+    "EndOffsetAnchorDescription": "{0} DPs from end"
+  },
+  "en-ca": {
+    "DragHandleContentDescription": "Pane expansion drag handle",
+    "DragHandleStateDescription": "Current pane split, {0}",
+    "DragHandleActionDescription": "Change pane split to {0}",
+    "ProportionAnchorDescription": "{0} percent",
+    "StartOffsetAnchorDescription": "{0} DPs from start",
+    "EndOffsetAnchorDescription": "{0} DPs from end"
+  },
+  "en-gb": {
+    "DragHandleContentDescription": "Pane expansion drag handle",
+    "DragHandleStateDescription": "Current pane split, {0}",
+    "DragHandleActionDescription": "Change pane split to {0}",
+    "ProportionAnchorDescription": "{0} per cent",
+    "StartOffsetAnchorDescription": "{0} DPs from start",
+    "EndOffsetAnchorDescription": "{0} DPs from end"
+  },
+  "en-in": {
+    "DragHandleContentDescription": "Pane expansion drag handle",
+    "DragHandleStateDescription": "Current pane split, {0}",
+    "DragHandleActionDescription": "Change pane split to {0}",
+    "ProportionAnchorDescription": "{0} per cent",
+    "StartOffsetAnchorDescription": "{0} DPs from start",
+    "EndOffsetAnchorDescription": "{0} DPs from end"
+  },
+  "es": {
+    "DragHandleContentDescription": "Controlador de arrastre para expandir el panel",
+    "DragHandleStateDescription": "División de panel actual, {0}",
+    "DragHandleActionDescription": "Cambiar división de panel a {0}",
+    "ProportionAnchorDescription": "{0} por ciento",
+    "StartOffsetAnchorDescription": "{0} DPs desde el inicio",
+    "EndOffsetAnchorDescription": "{0} DPs desde el final"
+  },
+  "es-us": {
+    "DragHandleContentDescription": "Controlador de arrastre para expandir el panel",
+    "DragHandleStateDescription": "División actual del panel, {0}",
+    "DragHandleActionDescription": "Cambiar la división del panel a {0}",
+    "ProportionAnchorDescription": "{0} por ciento",
+    "StartOffsetAnchorDescription": "{0} DP desde el inicio",
+    "EndOffsetAnchorDescription": "{0} DP desde el final"
+  },
+  "et": {
+    "DragHandleContentDescription": "Paani laiendamise lohistamispide",
+    "DragHandleStateDescription": "Praegune paani jaotus, {0}",
+    "DragHandleActionDescription": "Muutke jaotatud paan väärtusele {0}",
+    "ProportionAnchorDescription": "{0} protsenti",
+    "StartOffsetAnchorDescription": "{0} DP-d algusest",
+    "EndOffsetAnchorDescription": "{0} DP-d lõpust"
+  },
+  "eu": {
+    "DragHandleContentDescription": "Panelaren zabalera arrastatzeko kontrol-puntua",
+    "DragHandleStateDescription": "Oraingo panela zatituta dago, {0}",
+    "DragHandleActionDescription": "Aldatu panelaren zatiketa eta ezarri {0}",
+    "ProportionAnchorDescription": "Ehuneko {0}",
+    "StartOffsetAnchorDescription": "{0} dp hasieratik",
+    "EndOffsetAnchorDescription": "{0} dp amaieratik"
+  },
+  "fa": {
+    "DragHandleContentDescription": "دستگیره کشاندن برای از هم بازکردن اندازه قاب",
+    "DragHandleStateDescription": "‏حالت فعلی تقسیم قاب، {0}",
+    "DragHandleActionDescription": "‏تقسیم‌بندی قاب به {0} تغییر کند",
+    "ProportionAnchorDescription": "‏‫{0} درصد",
+    "StartOffsetAnchorDescription": "‏‫{0} واحد DP از ابتدا",
+    "EndOffsetAnchorDescription": "‏‫{0} واحد DP از انتها"
+  },
+  "fi": {
+    "DragHandleContentDescription": "Ruudun laajennusvetokahva",
+    "DragHandleStateDescription": "Nykyinen ruudun jako, {0}",
+    "DragHandleActionDescription": "Muuta ruudun jaoksi {0}",
+    "ProportionAnchorDescription": "{0} prosenttia",
+    "StartOffsetAnchorDescription": "{0} DP:tä alusta",
+    "EndOffsetAnchorDescription": "{0} DP:tä lopusta"
+  },
+  "fr": {
+    "DragHandleContentDescription": "Poignée de déplacement pour développer les volets",
+    "DragHandleStateDescription": "Répartition actuelle des volets, {0}",
+    "DragHandleActionDescription": "Passer la répartition des volets sur {0}",
+    "ProportionAnchorDescription": "{0} pour cent",
+    "StartOffsetAnchorDescription": "{0} DP depuis le début",
+    "EndOffsetAnchorDescription": "{0} DP depuis la fin"
+  },
+  "fr-ca": {
+    "DragHandleContentDescription": "Poignée de déplacement d'extension du volet",
+    "DragHandleStateDescription": "Volet actuel divisé, {0}",
+    "DragHandleActionDescription": "Modifiez la division du volet à {0}",
+    "ProportionAnchorDescription": "{0} pour cent",
+    "StartOffsetAnchorDescription": "{0} DP à partir du début",
+    "EndOffsetAnchorDescription": "{0} DPs à partir de la fin"
+  },
+  "gl": {
+    "DragHandleContentDescription": "Controlador de arrastre para despregar o panel",
+    "DragHandleStateDescription": "División actual do panel, {0}",
+    "DragHandleActionDescription": "Cambia o panel dividido a {0}",
+    "ProportionAnchorDescription": "{0} por cento",
+    "StartOffsetAnchorDescription": "{0} DP desde o inicio",
+    "EndOffsetAnchorDescription": "{0} DP desde o final"
+  },
+  "gu": {
+    "DragHandleContentDescription": "વિભાગ વિસ્તરણ માટે ઑબ્જેક્ટ ખેંચવાનું હૅન્ડલ",
+    "DragHandleStateDescription": "વર્તમાન વિભાગ વિભાજન, {0}",
+    "DragHandleActionDescription": "વિભાગ વિભાજનને {0} પર બદલો",
+    "ProportionAnchorDescription": "{0} ટકા",
+    "StartOffsetAnchorDescription": "શરૂઆતથી {0} DPs",
+    "EndOffsetAnchorDescription": "અંતથી {0} DPs"
+  },
+  "hi": {
+    "DragHandleContentDescription": "पैनल को बड़ा करने के लिए, खींचकर छोड़ने वाला हैंडल",
+    "DragHandleStateDescription": "पैनल स्प्लिट की मौजूदा स्थिति, {0}",
+    "DragHandleActionDescription": "पैनल स्प्लिट को {0} में बदलें",
+    "ProportionAnchorDescription": "{0} प्रतिशत",
+    "StartOffsetAnchorDescription": "शुरुआत से {0} डीपी",
+    "EndOffsetAnchorDescription": "आखिर में {0} डीपी"
+  },
+  "hr": {
+    "DragHandleContentDescription": "Marker za povlačenje proširenja okna",
+    "DragHandleStateDescription": "Trenutačna podjela okna, {0}",
+    "DragHandleActionDescription": "Promijeni podjelu okna u: {0}",
+    "ProportionAnchorDescription": "{0} posto",
+    "StartOffsetAnchorDescription": "{0} DP-ova od početka",
+    "EndOffsetAnchorDescription": "{0} DP-ova od kraja"
+  },
+  "hu": {
+    "DragHandleContentDescription": "Panel kibontásának fogópontja",
+    "DragHandleStateDescription": "Jelenlegi panelfelosztás, {0}",
+    "DragHandleActionDescription": "Panelfelosztás módosítása a következőre: {0}",
+    "ProportionAnchorDescription": "{0} százalék",
+    "StartOffsetAnchorDescription": "{0} sűrűségfüggetlen képpont az elejétől",
+    "EndOffsetAnchorDescription": "{0} sűrűségfüggetlen képpont a végétől"
+  },
+  "hy": {
+    "DragHandleContentDescription": "Փեղկի ծավալման տեղափոխման նշիչ",
+    "DragHandleStateDescription": "Փեղկերի բաժանման հարաբերակցությունը, {0}",
+    "DragHandleActionDescription": "Փեղկի բաժանումը դարձնել {0}",
+    "ProportionAnchorDescription": "{0} տոկոս",
+    "StartOffsetAnchorDescription": "{0} dp՝ սկզբից",
+    "EndOffsetAnchorDescription": "{0} dp՝ վերջից"
+  },
+  "it": {
+    "DragHandleContentDescription": "Punto di trascinamento per l'espansione del riquadro",
+    "DragHandleStateDescription": "Divisione del riquadro attuale, {0}",
+    "DragHandleActionDescription": "Modifica la divisione del riquadro in {0}",
+    "ProportionAnchorDescription": "{0} percentuale",
+    "StartOffsetAnchorDescription": "A {0} DP dall'inizio",
+    "EndOffsetAnchorDescription": "A {0} DP dalla fine"
+  },
+  "iw": {
+    "DragHandleContentDescription": "נקודת אחיזה לגרירה להרחבת החלונית",
+    "DragHandleStateDescription": "‏פיצול החלונית הנוכחי, {0}",
+    "DragHandleActionDescription": "‏שינוי של פיצול החלונית ל-{0}",
+    "ProportionAnchorDescription": "‏‫{0} אחוז",
+    "StartOffsetAnchorDescription": "‏‫{0} נקודות DP מההתחלה",
+    "EndOffsetAnchorDescription": "‏‫{0} נקודות DP מהסוף"
+  },
+  "ja": {
+    "DragHandleContentDescription": "ペインの展開のドラッグ ハンドル",
+    "DragHandleStateDescription": "現在のペイン分割、{0}",
+    "DragHandleActionDescription": "ペインの分割を {0} に変更",
+    "ProportionAnchorDescription": "{0} パーセント",
+    "StartOffsetAnchorDescription": "開始地点から {0} DP",
+    "EndOffsetAnchorDescription": "終了地点から {0} DP"
+  },
+  "ka": {
+    "DragHandleContentDescription": "არეს გაფართოების სახელური ჩავლებისთვის",
+    "DragHandleStateDescription": "მიმდინარე არის გაყოფა, {0}",
+    "DragHandleActionDescription": "არეს გაყოფის შეცვლა {0}-ით",
+    "ProportionAnchorDescription": "{0} პროცენტი",
+    "StartOffsetAnchorDescription": "{0} DP დასაწყისიდან",
+    "EndOffsetAnchorDescription": "{0} DP ბოლოდან"
+  },
+  "kk": {
+    "DragHandleContentDescription": "Панельді жаюға арналған сүйрейтін тетік",
+    "DragHandleStateDescription": "Қазіргі панельді бөлу деңгейі, {0}",
+    "DragHandleActionDescription": "Панельді бөлу деңгейін {0} етіп өзгерту",
+    "ProportionAnchorDescription": "{0} пайыз",
+    "StartOffsetAnchorDescription": "Басынан {0} DP",
+    "EndOffsetAnchorDescription": "Соңынан {0} DP"
+  },
+  "km": {
+    "DragHandleContentDescription": "ដង​អូស​ពង្រីកផ្ទាំង",
+    "DragHandleStateDescription": "ការបំបែកផ្ទាំងបច្ចុប្បន្ន {0}",
+    "DragHandleActionDescription": "ប្ដូរការបំបែកផ្ទាំងទៅ {0}",
+    "ProportionAnchorDescription": "{0} ភាគរយ",
+    "StartOffsetAnchorDescription": "{0} DP ពីពេលចាប់ផ្ដើម",
+    "EndOffsetAnchorDescription": "{0} DP ពីពេលបញ្ចប់"
+  },
+  "kn": {
+    "DragHandleContentDescription": "ಪೇನ್ ಅನ್ನು ವಿಸ್ತೃತಗೊಳಿಸುವುದಕ್ಕೆ ನೆರವಾಗುವ ಡ್ರ್ಯಾಗ್ ಹ್ಯಾಂಡಲ್",
+    "DragHandleStateDescription": "ಪ್ರಸ್ತುತ ಪೇನ್ ವಿಭಜನೆ, {0}",
+    "DragHandleActionDescription": "ಪೇನ್ ವಿಭಜನೆಯನ್ನು {0} ಗೆ ಬದಲಾಯಿಸಿ",
+    "ProportionAnchorDescription": "ಶೇಕಡಾ {0}",
+    "StartOffsetAnchorDescription": "ಪ್ರಾರಂಭದಿಂದ {0} DP ಗಳು",
+    "EndOffsetAnchorDescription": "ಕೊನೆಯಿಂದ {0} DP ಗಳು"
+  },
+  "ko": {
+    "DragHandleContentDescription": "창 확장 드래그 핸들",
+    "DragHandleStateDescription": "현재 창 분할, {0}",
+    "DragHandleActionDescription": "창 분할을 {0}(으)로 변경",
+    "ProportionAnchorDescription": "{0}퍼센트",
+    "StartOffsetAnchorDescription": "시작 지점에서 {0} DP",
+    "EndOffsetAnchorDescription": "끝에서 {0} DP"
+  },
+  "ky": {
+    "DragHandleContentDescription": "Тактаны кеңейтүү үчүн сүйрөө маркери",
+    "DragHandleStateDescription": "Учурдагы тактанын бөлүнүшү, {0}",
+    "DragHandleActionDescription": "Тактанын бөлүнүшүн {0} деп өзгөртүү",
+    "ProportionAnchorDescription": "{0} пайыз",
+    "StartOffsetAnchorDescription": "Башынан {0} DP",
+    "EndOffsetAnchorDescription": "Аягынан {0} DP"
+  },
+  "lo": {
+    "DragHandleContentDescription": "ບ່ອນຈັບລາກເພື່ອຂະຫຍາຍແຖບ",
+    "DragHandleStateDescription": "ການແບ່ງແຖບປັດຈຸບັນ, {0}",
+    "DragHandleActionDescription": "ປ່ຽນການແບ່ງແຖບເປັນ {0}",
+    "ProportionAnchorDescription": "{0} ເປີເຊັນ",
+    "StartOffsetAnchorDescription": "{0} DPs ຈາກຕອນເລີ່ມຕົ້ນ",
+    "EndOffsetAnchorDescription": "{0} DPs ຈາກຕອນທ້າຍ"
+  },
+  "lt": {
+    "DragHandleContentDescription": "Srities išplėtimo vilkimo rankenėlė",
+    "DragHandleStateDescription": "Dabartinis srities skaidymas, {0}",
+    "DragHandleActionDescription": "Keisti srities skaidymą į {0}",
+    "ProportionAnchorDescription": "{0} proc.",
+    "StartOffsetAnchorDescription": "{0} DP nuo pradžios",
+    "EndOffsetAnchorDescription": "{0} DP nuo galo"
+  },
+  "lv": {
+    "DragHandleContentDescription": "Rūts izvēršanas vilkšanas turis",
+    "DragHandleStateDescription": "Pašreizējais rūts sadalījums, {0}",
+    "DragHandleActionDescription": "Mainīt rūts sadalījumu uz šādu: {0}",
+    "ProportionAnchorDescription": "{0} procents(-i)",
+    "StartOffsetAnchorDescription": "{0} DP no sākuma",
+    "EndOffsetAnchorDescription": "{0} DP no beigām"
+  },
+  "mk": {
+    "DragHandleContentDescription": "Рачка за влечење за проширување на окното",
+    "DragHandleStateDescription": "Тековно поделено окно, {0}",
+    "DragHandleActionDescription": "Променете го поделеното окно на {0}",
+    "ProportionAnchorDescription": "{0} насто",
+    "StartOffsetAnchorDescription": "{0} DP од почетокот",
+    "EndOffsetAnchorDescription": "{0} DP од крајот"
+  },
+  "ml": {
+    "DragHandleContentDescription": "പെയിൻ വികസിപ്പിക്കാനായി വലിച്ചിടുന്നതിനുള്ള ഹാൻഡിൽ",
+    "DragHandleStateDescription": "നിലവിലെ പെയിൻ വിഭജനം, {0}",
+    "DragHandleActionDescription": "പെയിൻ വിഭജനം {0} ആയി മാറ്റുക",
+    "ProportionAnchorDescription": "{0} ശതമാനം",
+    "StartOffsetAnchorDescription": "തുടക്ക ഭാഗത്ത് നിന്ന് {0} DP-കൾ",
+    "EndOffsetAnchorDescription": "അവസാന ഭാഗത്ത് നിന്ന് {0} DP-കൾ"
+  },
+  "mn": {
+    "DragHandleContentDescription": "Хэсгийн өргөтгөлийг чирэх бариул",
+    "DragHandleStateDescription": "Одоогийн хэсгийн хуваалт, {0}",
+    "DragHandleActionDescription": "Хэсгийн хуваалтыг {0} болгож өөрчлөх",
+    "ProportionAnchorDescription": "{0} хувь",
+    "StartOffsetAnchorDescription": "Эхлэлээс {0} НХП",
+    "EndOffsetAnchorDescription": "Төгсгөлөөс {0} НХП"
+  },
+  "mr": {
+    "DragHandleContentDescription": "पेन विस्तार ड्रॅग हँडल",
+    "DragHandleStateDescription": "सद्य पेन स्प्लिट, {0}",
+    "DragHandleActionDescription": "स्प्लिट पेन {0} वर बदला",
+    "ProportionAnchorDescription": "{0} टक्के",
+    "StartOffsetAnchorDescription": "सुरुवातीपासून {0} DPs",
+    "EndOffsetAnchorDescription": "शेवटापासून {0} DPs"
+  },
+  "ms": {
+    "DragHandleContentDescription": "Pemegang seret pengembangan anak tetingkap",
+    "DragHandleStateDescription": "Pemisahan anak tetingkap semasa, {0}",
+    "DragHandleActionDescription": "Tukar anak tetingkap terpisah kepada {0}",
+    "ProportionAnchorDescription": "{0} peratus",
+    "StartOffsetAnchorDescription": "{0} DP daripada mula",
+    "EndOffsetAnchorDescription": "{0} DP daripada hujung"
+  },
+  "my": {
+    "DragHandleContentDescription": "အကန့်တိုးချဲ့မှု ဖိဆွဲအထိန်း",
+    "DragHandleStateDescription": "လက်ရှိအကန့်အခွဲ၊ {0}",
+    "DragHandleActionDescription": "အကန့်အခွဲကို {0} သို့ ပြောင်းနိုင်သည်",
+    "ProportionAnchorDescription": "{0} ရာခိုင်နှုန်း",
+    "StartOffsetAnchorDescription": "အစမှ {0} DPs",
+    "EndOffsetAnchorDescription": "အဆုံးမှ {0} DPs"
+  },
+  "nb": {
+    "DragHandleContentDescription": "Håndtak for utvidelse av feltet",
+    "DragHandleStateDescription": "Gjeldende feltdeling, {0}",
+    "DragHandleActionDescription": "Endre feltdelingen til {0}",
+    "ProportionAnchorDescription": "{0} prosent",
+    "StartOffsetAnchorDescription": "{0} dp fra starten",
+    "EndOffsetAnchorDescription": "{0} dp fra slutten"
+  },
+  "ne": {
+    "DragHandleContentDescription": "पेन एक्स्पान्सनको ड्र्याग ह्यान्डल",
+    "DragHandleStateDescription": "पेन स्प्लिटको हालको स्थिति, {0}",
+    "DragHandleActionDescription": "पेन स्प्लिट परिवर्तन गरी {0} बनाउनुहोस्",
+    "ProportionAnchorDescription": "{0} प्रतिशत",
+    "StartOffsetAnchorDescription": "सुरुबाट {0} DP",
+    "EndOffsetAnchorDescription": "अन्त्यबाट {0} DP"
+  },
+  "nl": {
+    "DragHandleContentDescription": "Handgreep voor slepen om deelvenster uit te breiden",
+    "DragHandleStateDescription": "Huidige deelvenstersplitsing, {0}",
+    "DragHandleActionDescription": "Deelvenstersplitsing wijzigen in {0}",
+    "ProportionAnchorDescription": "{0} procent",
+    "StartOffsetAnchorDescription": "{0} DP's vanaf het begin",
+    "EndOffsetAnchorDescription": "{0} DP's vanaf het eind"
+  },
+  "or": {
+    "DragHandleContentDescription": "ପେନ ବିସ୍ତାର ଡ୍ରାଗ ହେଣ୍ଡେଲ",
+    "DragHandleStateDescription": "ବର୍ତ୍ତମାନର ସ୍ପ୍ଲିଟ ପେନ, {0}",
+    "DragHandleActionDescription": "ପେନ ସ୍ପ୍ଲିଟକୁ {0}ରେ ପରିବର୍ତ୍ତନ କରନ୍ତୁ",
+    "ProportionAnchorDescription": "{0} ଶତକଡ଼ା",
+    "StartOffsetAnchorDescription": "ଆରମ୍ଭରୁ {0} DP",
+    "EndOffsetAnchorDescription": "ଶେଷରୁ {0} DP"
+  },
+  "pa": {
+    "DragHandleContentDescription": "ਪੂਰਵ-ਝਲਕ ਦਾ ਵਿਸਤਾਰ ਕਰਨ ਲਈ ਘਸੀਟਣ ਵਾਲਾ ਹੈਂਡਲ",
+    "DragHandleStateDescription": "ਮੌਜੂਦਾ ਸਪਲਿਟ ਪੂਰਵ-ਝਲਕ, {0}",
+    "DragHandleActionDescription": "ਸਪਲਿਟ ਪੂਰਵ-ਝਲਕ ਨੂੰ {0} 'ਤੇ ਬਦਲੋ",
+    "ProportionAnchorDescription": "{0} ਫ਼ੀਸਦ",
+    "StartOffsetAnchorDescription": "ਸ਼ੁਰੂਆਤ ਤੋਂ {0} DP",
+    "EndOffsetAnchorDescription": "ਅਖੀਰ ਵਿੱਚ {0} DP"
+  },
+  "pl": {
+    "DragHandleContentDescription": "Uchwyt do przeciągania panelu",
+    "DragHandleStateDescription": "Bieżący podział panelu: {0}",
+    "DragHandleActionDescription": "Zmień podział panelu na {0}",
+    "ProportionAnchorDescription": "{0} procent",
+    "StartOffsetAnchorDescription": "{0} DP od początku",
+    "EndOffsetAnchorDescription": "{0} DP od końca"
+  },
+  "pt": {
+    "DragHandleContentDescription": "Alça de arrastar para expandir o painel",
+    "DragHandleStateDescription": "Divisão atual do painel, {0}",
+    "DragHandleActionDescription": "Mudar a divisão do painel para {0}",
+    "ProportionAnchorDescription": "{0} por cento",
+    "StartOffsetAnchorDescription": "{0} DPs do início",
+    "EndOffsetAnchorDescription": "{0} DPs do fim"
+  },
+  "pt-br": {
+    "DragHandleContentDescription": "Alça de arrastar para expandir o painel",
+    "DragHandleStateDescription": "Divisão atual do painel, {0}",
+    "DragHandleActionDescription": "Mudar a divisão do painel para {0}",
+    "ProportionAnchorDescription": "{0} por cento",
+    "StartOffsetAnchorDescription": "{0} DPs do início",
+    "EndOffsetAnchorDescription": "{0} DPs do fim"
+  },
+  "pt-pt": {
+    "DragHandleContentDescription": "Indicador para arrastar de expansão do painel",
+    "DragHandleStateDescription": "Divisão do painel atual, {0}",
+    "DragHandleActionDescription": "Altere a divisão do painel para {0}",
+    "ProportionAnchorDescription": "{0} por cento",
+    "StartOffsetAnchorDescription": "{0} DPs do início",
+    "EndOffsetAnchorDescription": "{0} DPs do fim"
+  },
+  "ro": {
+    "DragHandleContentDescription": "Ghidaj de tragere pentru extinderea panoului",
+    "DragHandleStateDescription": "Împărțirea actuală a panoului, {0}",
+    "DragHandleActionDescription": "Modifică împărțirea panoului la {0}",
+    "ProportionAnchorDescription": "{0} procent",
+    "StartOffsetAnchorDescription": "{0} DP de la început",
+    "EndOffsetAnchorDescription": "{0} DP de la sfârșit"
+  },
+  "ru": {
+    "DragHandleContentDescription": "Маркер перемещения для расширения панели",
+    "DragHandleStateDescription": "Пропорция разделения панелей, {0}",
+    "DragHandleActionDescription": "Изменить пропорцию разделения панелей на {0}",
+    "ProportionAnchorDescription": "Значение в процентах: {0}",
+    "StartOffsetAnchorDescription": "{0} DP с начала",
+    "EndOffsetAnchorDescription": "{0} DP с конца"
+  },
+  "si": {
+    "DragHandleContentDescription": "පැනල ප්‍රසාරණ ඇදීම් හැඬලය",
+    "DragHandleStateDescription": "වත්මන් කවුළු බෙදීම, {0}",
+    "DragHandleActionDescription": "කවුළු බෙදීම {0} ලෙස වෙනස් කරන්න",
+    "ProportionAnchorDescription": "සියයට {0}",
+    "StartOffsetAnchorDescription": "ආරම්භයේ සිට {0} DPs",
+    "EndOffsetAnchorDescription": "අවසානයේ සිට {0} DPs"
+  },
+  "sk": {
+    "DragHandleContentDescription": "Presúvadlo na rozšírenie panela",
+    "DragHandleStateDescription": "Aktuálne rozdelenie panela, {0}",
+    "DragHandleActionDescription": "Zmeniť rozdelenie panela na {0}",
+    "ProportionAnchorDescription": "Počet percent: {0}",
+    "StartOffsetAnchorDescription": "Počet dátových bodov od začiatku: {0}",
+    "EndOffsetAnchorDescription": "Počet dátových bodov od konca: {0}"
+  },
+  "sl": {
+    "DragHandleContentDescription": "Ročica za vlečenje za razširitev podokna",
+    "DragHandleStateDescription": "Trenutna razdelitev podokna, {0}",
+    "DragHandleActionDescription": "Sprememba razdelitve podokna na {0}",
+    "ProportionAnchorDescription": "{0} odstotkov",
+    "StartOffsetAnchorDescription": "{0} slikovnih pik DP od začetka",
+    "EndOffsetAnchorDescription": "{0} slikovnih pik DP od konca"
+  },
+  "sq": {
+    "DragHandleContentDescription": "Doreza e zvarritjes për zgjerimin e panelit",
+    "DragHandleStateDescription": "Ndarja aktuale e panelit, {0}",
+    "DragHandleActionDescription": "Ndrysho ndarjen e panelit në {0}",
+    "ProportionAnchorDescription": "{0} për qind",
+    "StartOffsetAnchorDescription": "{0} DP nga fillimi",
+    "EndOffsetAnchorDescription": "{0} DP nga fundi"
+  },
+  "sr": {
+    "DragHandleContentDescription": "Маркер за превлачење којим се проширује окно",
+    "DragHandleStateDescription": "Тренутно подељено окно, {0}",
+    "DragHandleActionDescription": "Промените подељено окно на: {0}",
+    "ProportionAnchorDescription": "Проценат: {0}",
+    "StartOffsetAnchorDescription": "Тачака података од почетка: {0}",
+    "EndOffsetAnchorDescription": "Тачака података од краја: {0}"
+  },
+  "sv": {
+    "DragHandleContentDescription": "Handtag för rutexpansion",
+    "DragHandleStateDescription": "Nuvarande rutdelning, {0}",
+    "DragHandleActionDescription": "Ändra rutdelning till {0}",
+    "ProportionAnchorDescription": "{0} procent",
+    "StartOffsetAnchorDescription": "{0} DP från början",
+    "EndOffsetAnchorDescription": "{0} DP från slutet"
+  },
+  "sw": {
+    "DragHandleContentDescription": "Aikoni ya buruta ili kupanua kijisehemu",
+    "DragHandleStateDescription": "Hali ya sasa ya kugawanya kijisehemu, {0}",
+    "DragHandleActionDescription": "Badilisha hali ya kugawanya kijisehemu iwe {0}",
+    "ProportionAnchorDescription": "Asilimia {0}",
+    "StartOffsetAnchorDescription": "DP {0} kutoka mwanzo",
+    "EndOffsetAnchorDescription": "DP {0} kutoka mwisho"
+  },
+  "ta": {
+    "DragHandleContentDescription": "பெட்டியை இழுத்து விரிவாக்குவதற்கான ஹேண்டில்",
+    "DragHandleStateDescription": "தற்போதைய பாகம் பிரித்தல், {0}",
+    "DragHandleActionDescription": "பாகமாகப் பிரித்தலை {0} மாற்றும்",
+    "ProportionAnchorDescription": "{0} சதவீதம்",
+    "StartOffsetAnchorDescription": "தொடக்கத்திலிருந்து {0} DPகள்",
+    "EndOffsetAnchorDescription": "இறுதியிலிருந்து {0} DPகள்"
+  },
+  "te": {
+    "DragHandleContentDescription": "పేన్‌ను విస్తరించడానికి లాగే హ్యాండిల్",
+    "DragHandleStateDescription": "ప్రస్తుత పేన్ విభజన, {0}",
+    "DragHandleActionDescription": "పేన్ విభజనను {0}‌కు మార్చండి",
+    "ProportionAnchorDescription": "{0} శాతం",
+    "StartOffsetAnchorDescription": "మొదటి నుండి {0} DPలు",
+    "EndOffsetAnchorDescription": "చివరి నుండి {0} DPలు"
+  },
+  "th": {
+    "DragHandleContentDescription": "แฮนเดิลการลากเพื่อขยายแผง",
+    "DragHandleStateDescription": "การแบ่งแผงปัจจุบัน {0}",
+    "DragHandleActionDescription": "เปลี่ยนการแบ่งแผงเป็น {0}",
+    "ProportionAnchorDescription": "{0} เปอร์เซ็นต์",
+    "StartOffsetAnchorDescription": "{0} DP จากจุดเริ่มต้น",
+    "EndOffsetAnchorDescription": "{0} DP จากปลายทาง"
+  },
+  "tl": {
+    "DragHandleContentDescription": "Handle sa pag-drag sa pagpapalawak ng pane",
+    "DragHandleStateDescription": "Kasalukuyang hati ng pane, {0}",
+    "DragHandleActionDescription": "Gawing {0} ang pane split",
+    "ProportionAnchorDescription": "{0} (na) porsyento",
+    "StartOffsetAnchorDescription": "{0} (na) DP mula sa simula",
+    "EndOffsetAnchorDescription": "{0} (na) DP mula sa dulo"
+  },
+  "tr": {
+    "DragHandleContentDescription": "Bölmeyi genişletmek için sürükleme tutamacı",
+    "DragHandleStateDescription": "Mevcut bölme oranı, {0}",
+    "DragHandleActionDescription": "Bölme oranını {0} olarak değiştirin",
+    "ProportionAnchorDescription": "Yüzde {0}",
+    "StartOffsetAnchorDescription": "Başlangıçtan {0} DP",
+    "EndOffsetAnchorDescription": "Sondan {0} DP"
+  },
+  "uk": {
+    "DragHandleContentDescription": "Маркер переміщення для розгортання панелі",
+    "DragHandleStateDescription": "Поточне розділення панелі, {0}",
+    "DragHandleActionDescription": "Змінити розділення панелі на {0}",
+    "ProportionAnchorDescription": "{0}%%",
+    "StartOffsetAnchorDescription": "{0} пікс. від початку",
+    "EndOffsetAnchorDescription": "{0} пікс. від кінця"
+  },
+  "ur": {
+    "DragHandleContentDescription": "پین کو پھیلانے کے لیے گھسیٹنے کا ہینڈل",
+    "DragHandleStateDescription": "‏موجودہ پین اسپلٹ، ‎{0}",
+    "DragHandleActionDescription": "‏پین اسپلٹ کو ‎{0} میں تبدیل کریں",
+    "ProportionAnchorDescription": "‏‎{0} فیصد",
+    "StartOffsetAnchorDescription": "‏شروع سے ‎{0} DPs",
+    "EndOffsetAnchorDescription": "‏آخر سے ‎{0} ‏DPs"
+  },
+  "uz": {
+    "DragHandleContentDescription": "Panelni kengaytirish uchun surish dastagi",
+    "DragHandleStateDescription": "Joriy panel taqsimoti, {0}",
+    "DragHandleActionDescription": "Ajratilgan panelni {0} sifatida oʻzgartirish",
+    "ProportionAnchorDescription": "{0} foiz",
+    "StartOffsetAnchorDescription": "Panelni boshidan {0} piksel kengaytirish",
+    "EndOffsetAnchorDescription": "Panelni oxiridan {0} piksel kengaytirish"
+  },
+  "vi": {
+    "DragHandleContentDescription": "Nút kéo mở rộng ngăn",
+    "DragHandleStateDescription": "Trạng thái chia ngăn hiện tại, {0}",
+    "DragHandleActionDescription": "Thay đổi chế độ tách ngăn thành {0}",
+    "ProportionAnchorDescription": "{0} phần trăm",
+    "StartOffsetAnchorDescription": "{0} DP từ đầu",
+    "EndOffsetAnchorDescription": "{0} DP từ cuối"
+  },
+  "zh-cn": {
+    "DragHandleContentDescription": "窗格展开拖动手柄",
+    "DragHandleStateDescription": "当前窗格分割方式：{0}",
+    "DragHandleActionDescription": "将窗格分割更改为{0}",
+    "ProportionAnchorDescription": "百分之 {0}",
+    "StartOffsetAnchorDescription": "距开头有 {0} DP",
+    "EndOffsetAnchorDescription": "距结尾有 {0} DP"
+  },
+  "zh-hk": {
+    "DragHandleContentDescription": "展開窗格拖曳控點",
+    "DragHandleStateDescription": "目前的分割窗格，{0}",
+    "DragHandleActionDescription": "將分割窗格轉做 {0}",
+    "ProportionAnchorDescription": "百分之 {0}",
+    "StartOffsetAnchorDescription": "始端起 {0} 個密度獨立像素",
+    "EndOffsetAnchorDescription": "末端起 {0} 個密度獨立像素"
+  },
+  "zh-tw": {
+    "DragHandleContentDescription": "窗格擴展拖曳控點",
+    "DragHandleStateDescription": "目前窗格分割狀態：{0}",
+    "DragHandleActionDescription": "將窗格分割變更為「{0}」",
+    "ProportionAnchorDescription": "百分之 {0}",
+    "StartOffsetAnchorDescription": "距離開頭 {0} 個密度獨立像素",
+    "EndOffsetAnchorDescription": "距離結尾 {0} 個密度獨立像素"
+  },
+  "zu": {
+    "DragHandleContentDescription": "Isibambo sokuhudula isandiso sepane",
+    "DragHandleStateDescription": "Ukuhlukaniswa kwepane yamanje, {0}",
+    "DragHandleActionDescription": "Shintsha ukuhlukana kwepane kube ku-{0}",
+    "ProportionAnchorDescription": "{0} iphesenti",
+    "StartOffsetAnchorDescription": "I-{0} DPs ukusukela ekuqaleni",
+    "EndOffsetAnchorDescription": "I-{0} DPs ukusukela ekugcineni"
+  }
+}

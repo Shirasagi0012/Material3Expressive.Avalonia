@@ -15,7 +15,7 @@
     </WrapPanel>
     <m3:ListDetailPaneScaffold x:Name="Mail" Grid.Row="1">
       <m3:ListDetailPaneScaffold.PaneExpansionDragHandle>
-        <Border Width="4" Height="48" CornerRadius="2" Background="Gray" />
+        <m3:PaneExpansionDragHandle />
       </m3:ListDetailPaneScaffold.PaneExpansionDragHandle>
       <m3:ListDetailPaneScaffold.ListPane>
         <StackPanel Spacing="8" m3:ThreePaneScaffold.PreferredWidth="260">
@@ -37,7 +37,7 @@
     </m3:ListDetailPaneScaffold>
     <m3:SupportingPaneScaffold x:Name="Trip" Grid.Row="1" IsVisible="False">
       <m3:SupportingPaneScaffold.PaneExpansionDragHandle>
-        <Border Width="4" Height="48" CornerRadius="2" Background="Gray" />
+        <m3:PaneExpansionDragHandle />
       </m3:SupportingPaneScaffold.PaneExpansionDragHandle>
       <m3:SupportingPaneScaffold.MainPane>
         <StackPanel Spacing="8">
