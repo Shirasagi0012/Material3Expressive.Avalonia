@@ -89,3 +89,7 @@ if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
 ```
 
 `Value` 和 `ScaffoldState` 两种入口均可驱动动画。左右滑动、延迟滑入、中心展开／收缩或模态淡入淡出由本次新旧窗格组合及物理顺序决定，`Motion` 可读出选择结果。使用 `EnterTransition`、`ExitTransition` 自定义进出场。`BoundsAnimationSpec` 控制持续显示的窗格，Rect 的四边使用物理像素。`Shape` 控制裁剪和浮层阴影的外形。退出时保留子控件至过渡完成。Catalog 的 **Adaptive panes** 会在窄窗口打开邮件时演示滑动切换。
+
+### 浮层遮罩
+
+在需要模态浮层时把 `new LevitatedPaneScrim()` 传入 `PaneAdaptStrategy.Levitate` 的 `Scrim`。默认拦截下层点击；设置 `DismissAction` 可请求导航返回，设置 `Background` 可改变颜色。Catalog 的 **Float sender details** 将发件人放入浮层，点击外围返回邮件。

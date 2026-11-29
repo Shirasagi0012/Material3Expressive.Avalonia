@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ComposeAnimation;
@@ -11,6 +12,7 @@ public partial class PaneScaffoldDemo : Window
     private readonly ThreePaneScaffoldNavigator<string> _mail = ThreePaneScaffoldNavigator<string>.ListDetail();
     private readonly ThreePaneScaffoldNavigator<string> _trip = ThreePaneScaffoldNavigator<string>.Supporting();
 
+    private readonly LevitatedPaneScrim _senderScrim = new();
     private readonly PaneExpansionAnchor _reading = PaneExpansionAnchor.FromStart(220);
     private readonly PaneExpansionAnchor _balanced = new PaneExpansionAnchor.Proportion(.5f);
 
@@ -18,6 +20,18 @@ public partial class PaneScaffoldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        _senderScrim.DismissAction = async () =>
+        {
+            await _mail.NavigateBackAsync(BackNavigationBehavior.PopLatest);
+            UpdatePanes();
+        };
+        FloatingSender.IsCheckedChanged += (_, _) =>
+        {
+            _mail.AdaptStrategies = FloatingSender.IsChecked == true
+                ? ThreePaneAdaptStrategies.ListDetail with { Tertiary = new PaneAdaptStrategy.Levitate(RelativePoint.Center, _senderScrim) }
+                : ThreePaneAdaptStrategies.ListDetail;
+            UpdatePanes();
+        };
         Mail.ScaffoldState = _mail.ScaffoldState;
         Trip.ScaffoldState = _trip.ScaffoldState;
         Mail.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);

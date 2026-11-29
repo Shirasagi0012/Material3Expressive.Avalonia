@@ -45,3 +45,6 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 固定 `Transition.kt` 将无显式 spec 的续播时长设置为剩余比例乘总时长。真实预览用例暴露了本仓动画运行时在 72% 处续播仍占用全长，本轮按上游修正；显式 spec 仍控制自己的时长。运行 `TransitionStateTest`、`AnimatedPaneTests` 和双端 `animated-pane`。
 
 双端八个场景共 112 次采样，77 次全等、2 次在既有容差内、33 次不同。普通滑入和从 35% / 72% 预览后续播在两个方向共 28 帧全部相等。打断反向的中间帧在位移及进度上不同；中间窗格的伸缩与相邻边界仍有像素差。浮层展示静止时阴影和动画中的光栅仍不同；全部场景返回后的末帧相等。
+
+`LevitatedPaneScrim.kt` 在两份固定源码使用 32% 黑色和无 indication 的 clickable。默认空动作保留点击语义；显式回调前的 clearAndSetSemantics 隐去其可访问性动作。Avalonia 复用 Button 的鼠标、焦点和键盘点击，只渲染全尺寸背景。`LevitatedPaneScrimTests` 及双端 `levitated-pane-scrim` 覆盖阻挡、释放后关闭和点击穿透时机。
+默认色和自定义色各运行两种点击策略，共 28 次采样；全图和两层点击计数逐帧相等，重复稳定。
