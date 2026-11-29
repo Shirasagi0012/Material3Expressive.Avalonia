@@ -221,6 +221,45 @@ public class PullToRefreshBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void StandaloneHostOwnsOnlyItsBodyAndDoesNotCompeteWithAnEnclosingBox()
+    {
+        using var clock = new MotionTestClockScope();
+        var viewer = Viewer();
+        var inner = new PullToRefreshHost { Content = viewer, RefreshThreshold = 45 };
+        var outer = new PullToRefreshBox { Content = inner };
+        var window = new MotionTestWindow { Width = 240, Height = 320 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = outer;
+        window.Show();
+        window.SetRenderScaling(1);
+        using var touch = new TouchDevice();
+        try
+        {
+            Render(window);
+            Assert.True(inner.IsScrollConnected, string.Join(", ", outer.GetVisualDescendants().Select(v => v.GetType().Name)));
+            Assert.False(outer.IsScrollConnected);
+            Assert.Empty(inner.GetVisualDescendants().OfType<PullToRefreshIndicatorBox>());
+            var requests = 0;
+            inner.RefreshRequested += (_, _) => requests++;
+            Send(window, touch, 100, RawPointerEventType.TouchBegin, 30);
+            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 95);
+            Send(window, touch, 132, RawPointerEventType.TouchUpdate, 155);
+            Render(window);
+            Assert.True(inner.ActualState.DistanceFraction > 1);
+            Assert.Equal(0, outer.ActualState.DistanceFraction);
+            Send(window, touch, 148, RawPointerEventType.TouchEnd, 155);
+            Render(window);
+            Assert.Equal(1, requests);
+            inner.Content = null;
+            outer.Content = viewer;
+            Render(window);
+            Assert.False(inner.IsScrollConnected);
+            Assert.True(outer.IsScrollConnected);
+        }
+        finally { window.Close(); }
+    }
+
     private static ScrollViewer Viewer() => new()
     {
         Content = new Border { Height = 1200, Background = Brushes.LightBlue },

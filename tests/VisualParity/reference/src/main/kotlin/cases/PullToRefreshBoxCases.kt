@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class PullRefreshBoxConfig(val action:String="release",val expressive:Boolean=false,val rtl:Boolean=false)
+@Serializable data class PullRefreshBoxConfig(val action:String="release",val expressive:Boolean=false,val rtl:Boolean=false,val hostOnly:Boolean=false)
 
 @ParitySuite("pull-refresh-box")
 class PullToRefreshBoxCases {
@@ -39,15 +39,21 @@ class PullToRefreshBoxCases {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Box(Modifier.fillMaxSize().background(Color.White)) {
-                            if(present) PullToRefreshBox(refreshing,{requests++;if(c.action=="refresh")refreshing=true},
-                                Modifier.fillMaxSize(),state=state,enabled=c.action!="disabled",
-                                indicator={
-                                    if(c.expressive)PullToRefreshDefaults.LoadingIndicator(state,refreshing,Modifier.align(Alignment.TopCenter))
-                                    else PullToRefreshDefaults.Indicator(state,refreshing,Modifier.align(Alignment.TopCenter))
-                                }) {
+                            val body: @Composable () -> Unit = {
                                 Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                                     Box(Modifier.fillMaxWidth().height(1200.dp).background(Color(0xffddeeff)))
                                 }
+                            }
+                            val onRefresh: () -> Unit = { requests++; if(c.action=="refresh") refreshing=true }
+                            if (present) {
+                                if (c.hostOnly) Box(Modifier.fillMaxSize().pullToRefresh(
+                                    isRefreshing=refreshing,state=state,enabled=c.action!="disabled",onRefresh=onRefresh
+                                )) { body() }
+                                else PullToRefreshBox(refreshing,onRefresh,Modifier.fillMaxSize(),state=state,
+                                    enabled=c.action!="disabled",indicator={
+                                        if(c.expressive)PullToRefreshDefaults.LoadingIndicator(state,refreshing,Modifier.align(Alignment.TopCenter))
+                                        else PullToRefreshDefaults.Indicator(state,refreshing,Modifier.align(Alignment.TopCenter))
+                                    }) { body() }
                             }
                         }
                     }
@@ -79,4 +85,9 @@ class PullToRefreshBoxCases {
             }
         }
     }
+}
+
+@ParitySuite("pull-refresh-host")
+class PullToRefreshHostCases {
+    @ParityScenario("touch") suspend fun capture(writer:CaptureWriter) = PullToRefreshBoxCases().capture(writer)
 }

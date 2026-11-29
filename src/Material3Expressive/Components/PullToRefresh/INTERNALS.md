@@ -13,6 +13,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 与 Core `a9e47e8aa04c95cfe5
 | `Indicator` / `CircularArrowProgressIndicator` | `PullToRefreshIndicator` / `PullToRefreshArrow` | 箭头与现有 CircularProgressIndicator Crossfade |
 | `LoadingIndicator` | `PullToRefreshLoadingIndicator` | 现有 ContainedLoadingIndicator 的确定/不确定重载 Crossfade |
 | `ArrowValues` / `drawArrow` | 同名内部计算和 Skia 绘制 | Float 运算、超阈值张力和物理像素箭头 |
+| `Modifier.pullToRefresh` | `PullToRefreshHost` | 只挂载滚动参与者和状态，正文通过单个 presenter 布局；指示器可放在宿主外 |
 | `PullToRefreshBox` | 同名 ContentControl | 正文与默认/自定义 Indicator 槽，自动连接唯一纵向物理视口 |
 | `PullToRefreshModifierNode` | `PullToRefreshScrollBehavior` / `PullToRefreshScrollParticipant` | 共享 Float 距离算法，显式与合成 pre/post，UI pre-fling、刷新请求及回弹 |
 
@@ -67,6 +68,7 @@ State 替换保留累计距离、不 Snap 新状态；取消旧本地 scope 并�
 
 ## 3. 已确认决定与已知差异
 
+- **独立滚动宿主**：固定两端 `PullToRefreshBox` 将 modifier 加在 Box 上，再分别调用正文和指示器。原 Box 独占视口扫描与注册，原因是当时只有它自动接入滚动；本轮授权按此上游组合关系将滚动职责上移到可独立使用的 `PullToRefreshHost`，Box 仅增加指示器。两个宿主嵌套时外层跳过内层管理的视口。与原 Box 相同，宿主只自动接入一个纵向物理视口。
 - **授权范围**：本轮维护者明确授权缺失组件、API、必要共享能力及历史决定修订；未新增公共共享状态框架。
 - **尚未实现**：自动保存/恢复适配；自动连接逻辑、双轴或多个并列视口。自定义回弹可通过派生或外部状态表达。
 - **显式容器形状**：本轮剩余移植授权下新增 IndicatorBox.Shape，直接映射固定上游该函数的 shape 参数，经共享 Surface 统一背景、阴影和内容裁剪。内部 Layout 的顶部 clip、位移和条件阴影不变。内置两种 Indicator 通过继承获得此本地便利入口；其 Compose 快捷函数没有 shape 参数，双端参考使用 IndicatorBox 自定义内容组合。
@@ -86,6 +88,8 @@ Avalonia 立即卸载，保留最后 208ms 的 `0.45967421`。两端任务均取
 沿用这一边界，不将滚轮 idle 解释成刷新。卸载末帧差异仍保留，不延长已卸载控件的生命期来补采样。
 
 ## 4. 验证入口
+
+`pull-refresh-host` 用固定 Compose 的真实 `Modifier.pullToRefresh`，比较无指示器时原始触摸、正文消费、反向、禁用、刷新及回弹中的卸载。行为测试 `StandaloneHostOwnsOnlyItsBodyAndDoesNotCompeteWithAnEnclosingBox` 覆盖内外宿主视口归属转移。
 
 2026-11-08 `pull-shape-final` 完整重跑 75 例：4 equal、68 withinTolerance、3 different，全部重复稳定。
 新增 16 个 `cut.*` 全部在既有容差内、重复/额外截图稳定，
@@ -161,3 +165,5 @@ Scaffold AppBar 共存、捕获取消与卸载；生命周期测试另覆盖忽�
 最大 1× 通道差从 22 降到 6；同组 bounce/conflation/progress 三条回归也全部在既有门禁内且稳定。
 新自动释放的 208ms 同样通过。先前 WaitForFrameEnd 修的是提交批次，本次复用 Restart 补齐取消重启，
 不改变共享算法、动画参数或距离状态的速度接续。
+
+独立宿主双端 `pull-refresh-host` 比较 7 例、105 个样本。正常释放、受控刷新、正文滚动、禁用和取消逐项相等；卸载时两端在不同回弹帧保留值，208ms 为 Core 0.504655、Avalonia 0.734550。反向拖动后的正文惯性在 1408ms 分别停在 880 与约 695.33 DIP，重复捕获存在变化。两类场景均保留原门禁。

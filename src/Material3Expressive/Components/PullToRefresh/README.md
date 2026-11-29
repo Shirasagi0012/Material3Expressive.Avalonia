@@ -36,6 +36,22 @@ private async void RefreshRequested(object? sender, EventArgs e)
 不指定 `State` 时，`ActualState` 提供容器拥有的内置状态。`IsScrollConnected` 可诊断实际接入状态。
 容器默认拉伸正文，以便 Avalonia ScrollViewer 得到有限视口；自定义布局可设置内容对齐。
 
+需要把刷新反馈放到工具栏或页眉时，用 `PullToRefreshHost` 包裹正文。它只连接滚动和释放，直接将正文交给内容呈现器。工具栏可以绑定同一宿主的状态：
+
+```xml
+<Grid RowDefinitions="Auto,*">
+  <TextBlock Text="{Binding #Body.ActualState.DistanceFraction, StringFormat='下拉进度 {0:P0}'}" />
+  <m3:PullToRefreshHost x:Name="Body" Grid.Row="1" RefreshRequested="RefreshRequested"
+                        IsRefreshing="{Binding IsRefreshing}">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+      <ItemsControl ItemsSource="{Binding Items}" />
+    </ScrollViewer>
+  </m3:PullToRefreshHost>
+</Grid>
+```
+
+`PullToRefreshBox` 继承此宿主并提供指示器槽。现有 XAML、事件和属性绑定继续使用原名；代码若显式声明了只读属性键的泛型所有者，`ActualStateProperty` 和 `IsScrollConnectedProperty` 的所有者应改为 `PullToRefreshHost`。依赖旧版二进制的调用方请重新编译。Catalog 的“正文下拉，工具栏显示进度”可验证跨容器绑定。
+
 已有 nested-scroll 宿主也可以只使用指示器，将它放在内容上方：
 
 ```xml

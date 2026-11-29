@@ -19,6 +19,18 @@
         </StackPanel>
       </ScrollViewer>
     </m3:PullToRefreshBox>
+    <TextBlock Text="正文下拉，工具栏显示进度" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock Text="{Binding #BodyOnly.ActualState.DistanceFraction, StringFormat='已拉动 {0:P0}'}" VerticalAlignment="Center" />
+      <CheckBox Content="刷新中" IsChecked="{Binding #BodyOnly.IsRefreshing, Mode=TwoWay}" />
+    </StackPanel>
+    <m3:PullToRefreshHost x:Name="BodyOnly" Height="200" RefreshRequested="BodyRefreshRequested">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+        <Border Height="400" Padding="16" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}">
+          <TextBlock Text="在此下拉刷新，工具栏中的复选框可结束刷新。" />
+        </Border>
+      </ScrollViewer>
+    </m3:PullToRefreshHost>
     <TextBlock Text="拖动距离滑块观察箭头和形状变化。超过 1 是越过阈值；刷新、停止与快速反向均保留过渡。"
                TextWrapping="Wrap" />
     <Slider x:Name="Distance" Minimum="0" Maximum="3" Value="1" ValueChanged="DistanceChanged" />

@@ -1,8 +1,16 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <Styles.Resources>
-    <ControlTheme x:Key="{x:Type m3:PullToRefreshBox}" TargetType="m3:PullToRefreshBox">
+    <ControlTheme x:Key="{x:Type m3:PullToRefreshHost}" TargetType="m3:PullToRefreshHost">
       <Setter Property="RefreshThreshold" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+PullToRefresh.RefreshThreshold}}" />
+      <Setter Property="Template"><ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+      </ControlTemplate></Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type m3:PullToRefreshBox}" TargetType="m3:PullToRefreshBox"
+                  BasedOn="{StaticResource {x:Type m3:PullToRefreshHost}}">
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>

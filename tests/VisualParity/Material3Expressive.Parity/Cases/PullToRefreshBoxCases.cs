@@ -11,7 +11,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record PullRefreshBoxConfig(string Action = "release", bool Expressive = false, bool Rtl = false);
+public sealed record PullRefreshBoxConfig(string Action = "release", bool Expressive = false, bool Rtl = false, bool HostOnly = false);
 
 [ParitySuite("pull-refresh-box")]
 public sealed class PullToRefreshBoxCases
@@ -43,8 +43,12 @@ public sealed class PullToRefreshBoxCases
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
             IsScrollInertiaEnabled = true
         };
-        var box = new PullToRefreshBox { Content = viewer, State = state, RefreshEnabled = c.Action != "disabled" };
-        if (c.Expressive) box.Indicator = new PullToRefreshLoadingIndicator { State = state };
+        PullToRefreshHost box = c.HostOnly ? new PullToRefreshHost() : new PullToRefreshBox();
+        box.Content = viewer;
+        box.State = state;
+        box.RefreshEnabled = c.Action != "disabled";
+        if (c.Expressive && box is PullToRefreshBox overlay)
+            overlay.Indicator = new PullToRefreshLoadingIndicator { State = state };
         var requests = 0;
         box.RefreshRequested += (_, _) =>
         {
@@ -52,7 +56,7 @@ public sealed class PullToRefreshBoxCases
             if (c.Action == "refresh")
             {
                 box.IsRefreshing = true;
-                if (box.Indicator is PullToRefreshIndicatorBox custom) custom.IsRefreshing = true;
+                if (box is PullToRefreshBox { Indicator: PullToRefreshIndicatorBox custom }) custom.IsRefreshing = true;
             }
         };
         var root = new Grid { Children = { box } };
@@ -94,7 +98,7 @@ public sealed class PullToRefreshBoxCases
             if (time == 800000 && c.Action == "refresh")
             {
                 box.IsRefreshing = false;
-                if (box.Indicator is PullToRefreshIndicatorBox custom) custom.IsRefreshing = false;
+                if (box is PullToRefreshBox { Indicator: PullToRefreshIndicatorBox custom }) custom.IsRefreshing = false;
                 writer.Record(time, "mutation", "complete refresh");
             }
             host.Frame(time);
@@ -102,4 +106,18 @@ public sealed class PullToRefreshBoxCases
                 Sample($"time-{time}");
         }
     }
+}
+
+[ParitySuite("pull-refresh-host")]
+public sealed class PullToRefreshHostCases
+{
+    public static IEnumerable<CaseData<PullRefreshBoxConfig>> Configurations()
+    {
+        foreach (var action in new[] { "release", "refresh", "reverse", "disabled", "body", "detach", "cancel" })
+            yield return new(action, "Pull on scrollable content without mounting an indicator",
+                new(action, HostOnly: true));
+    }
+
+    [ParityScenario("touch", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new PullToRefreshBoxCases().Capture(writer);
 }

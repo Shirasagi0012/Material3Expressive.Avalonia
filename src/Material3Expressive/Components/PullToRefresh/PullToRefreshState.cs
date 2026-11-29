@@ -9,7 +9,7 @@ using ComposeAnimation.Runtime;
 namespace Material3Expressive.Components;
 
 /// <summary>Hoisted pull distance, including overshoot beyond the refresh threshold.</summary>
-/// <remarks>Animated operations require a mounted indicator. SnapToAsync also works before mounting.</remarks>
+/// <remarks>Animated operations require a mounted host or indicator. SnapToAsync also works before mounting.</remarks>
 public class PullToRefreshState : AvaloniaObject, IPullToRefreshState
 {
     public static readonly DirectProperty<PullToRefreshState, float> DistanceFractionProperty =
@@ -53,13 +53,13 @@ public class PullToRefreshState : AvaloniaObject, IPullToRefreshState
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         var scope = _scope is { } active && !active.Lifetime.IsCancellationRequested ? active
-            : throw new InvalidOperationException("Mount a pull-to-refresh indicator before animating its state. Use SnapToAsync to set an initial distance.");
+            : throw new InvalidOperationException("Mount a pull-to-refresh host or indicator before animating its state. Use SnapToAsync to set an initial distance.");
         return _animation.AnimateToAsync(scope, target, animationSpec, cancellationToken: cancellationToken);
     }
 
     internal void Attach(Control owner)
     {
-        var topLevel = TopLevel.GetTopLevel(owner) ?? throw new InvalidOperationException("The indicator must be mounted.");
+        var topLevel = TopLevel.GetTopLevel(owner) ?? throw new InvalidOperationException("The pull-to-refresh consumer must be mounted.");
         if (_topLevel is not null && !ReferenceEquals(_topLevel, topLevel))
             throw new InvalidOperationException("A PullToRefreshState cannot animate in multiple windows at the same time.");
         if (!_owners.Add(owner)) return;

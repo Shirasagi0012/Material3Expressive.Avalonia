@@ -43,7 +43,7 @@ public class PullToRefreshReleaseLifetimeTests
         {
             box.ScrollBehavior.OnPostScroll(200);
             Render(window);
-            var connection = (PullToRefreshScrollConnection)typeof(PullToRefreshBox)
+            var connection = (PullToRefreshScrollConnection)typeof(PullToRefreshHost)
                 .GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(box)!;
             Assert.NotNull(connection);
             var consumed = await connection.ConsumeReleaseAsync(offered, CancellationToken.None);
