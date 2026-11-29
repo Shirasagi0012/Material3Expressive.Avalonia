@@ -11,7 +11,7 @@ using Material3Expressive.Tokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TextFieldContainerConfig(bool Outlined, string Action, bool Slow = false, string Shape = "default", bool CustomThickness = false, bool Standalone = false);
+public sealed record TextFieldContainerConfig(bool Outlined, string Action, bool Slow = false, string Shape = "default", bool CustomThickness = false, bool Standalone = false, bool Indicator = false);
 
 [ParitySuite("text-field-container")]
 public sealed class TextFieldContainerCases
@@ -47,13 +47,14 @@ public sealed class TextFieldContainerCases
             host.Window.Resources[MaterialTokens.Sys.Color.Error] = Color.Parse(dark ? "#F2B8B5" : "#B3261E");
         }
         Theme(false);
-        TemplatedControl field = c.Standalone ? new TextFieldContainer() : new TextBox();
+        TemplatedControl field = c.Indicator ? new TextFieldIndicatorLine { Content = new Border { Background = Brushes.Gold } }
+            : c.Standalone ? new TextFieldContainer() : new TextBox();
         field.Width = 280;
         field.Height = 80;
         field.HorizontalAlignment = HorizontalAlignment.Center;
         field.VerticalAlignment = VerticalAlignment.Center;
         var variant = c.Outlined ? "Outlined" : "Filled";
-        field.Theme = (ControlTheme)host.Window.FindResource($"Material{variant}TextField{(c.Standalone ? "Container" : "")}Theme")!;
+        if (!c.Indicator) field.Theme = (ControlTheme)host.Window.FindResource($"Material{variant}TextField{(c.Standalone ? "Container" : "")}Theme")!;
         if (c.CustomThickness)
         {
             field.SetValue(MaterialTextField.FocusedIndicatorThicknessProperty, 5.5);
@@ -73,7 +74,8 @@ public sealed class TextFieldContainerCases
         var source = new MaterialInteractionSource();
         void SetSource()
         {
-            if (field is TextFieldContainer container) container.InteractionSource = source;
+            if (field is TextFieldIndicatorLine line) line.InteractionSource = source;
+            else if (field is TextFieldContainer container) container.InteractionSource = source;
             else MaterialTextField.SetInteractionSource((TextBox)field, source);
         }
         SetSource();
@@ -98,7 +100,11 @@ public sealed class TextFieldContainerCases
             {
                 case "reverse": source.Emit(new MaterialInteractionEvent.Unfocus(first)); break;
                 case "resize": field.SetValue(MaterialTextField.FocusedIndicatorThicknessProperty, 2.25); break;
+                case "palette" when field is TextFieldIndicatorLine line:
+                    line.Colors = new(Colors.Red, Colors.Navy, Colors.Gold, Colors.Green);
+                    break;
                 case "error": MaterialTextField.SetIsError(field, true); break;
+                case "disable" when field is TextFieldIndicatorLine line: line.IsIndicatorEnabled = false; break;
                 case "disable": field.IsEnabled = false; break;
                 case "replace": source = new(); SetSource(); break;
                 case "theme": Theme(true); break;
@@ -110,7 +116,8 @@ public sealed class TextFieldContainerCases
         At(112000); At(160000); At(240000); At(400000); At(800000);
         Change(801000, "end", () =>
         {
-            if (c.Action == "disable") field.IsEnabled = true;
+            if (c.Action == "disable" && field is TextFieldIndicatorLine line) line.IsIndicatorEnabled = true;
+            else if (c.Action == "disable") field.IsEnabled = true;
             source.Emit(new MaterialInteractionEvent.Unfocus(c.Action == "reverse" ? second : first));
         });
         At(864000); At(960000); At(1200000); At(2000000);

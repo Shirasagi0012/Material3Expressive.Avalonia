@@ -53,6 +53,10 @@
         <TextBlock Text="Filled" Margin="16,0" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="Outlined" Margin="16,0" VerticalAlignment="Center" />
       </Grid>
+      <m3:TextFieldIndicatorLine Name="LinePreview" Padding="12,8" FocusedIndicatorThickness="5">
+        <m3:TextFieldIndicatorLine.Shape><m3:CutCornerShape BottomStart="12" BottomEnd="12"/></m3:TextFieldIndicatorLine.Shape>
+        <TextBlock Text="Indicator over custom content"/>
+      </m3:TextFieldIndicatorLine>
       <TextBlock Text="Container shapes" FontSize="20" />
       <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Cut filled container"
                m3:MaterialTextField.SupportingText="The focus indicator follows the shape; text remains editable.">

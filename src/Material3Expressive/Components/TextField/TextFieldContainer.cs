@@ -26,6 +26,13 @@ public class TextFieldContainer : TemplatedControl
     public static readonly StyledProperty<double> UnfocusedIndicatorThicknessProperty =
         MaterialTextField.UnfocusedIndicatorThicknessProperty.AddOwner<TextFieldContainer>();
 
+    internal static readonly StyledProperty<TextFieldIndicatorColors?> IndicatorColorsProperty =
+        AvaloniaProperty.Register<TextFieldContainer, TextFieldIndicatorColors?>(nameof(IndicatorColors));
+    internal TextFieldIndicatorColors? IndicatorColors { get => GetValue(IndicatorColorsProperty); set => SetValue(IndicatorColorsProperty, value); }
+    private IBrush? IndicatorPaint => IndicatorColors is { } colors
+        ? new Avalonia.Media.Immutable.ImmutableSolidColorBrush(!IsEffectivelyEnabled ? colors.Disabled : IsError ? colors.Error : _indicatorFocused ? colors.Focused : colors.Unfocused)
+        : BorderBrush;
+
     internal static readonly StyledProperty<bool> OutlinedProperty =
         AvaloniaProperty.Register<TextFieldContainer, bool>(nameof(Outlined));
     internal static readonly StyledProperty<MotionSpring?> SpatialAnimationProperty = TextFieldLayout.SpatialAnimationProperty.AddOwner<TextFieldContainer>();
@@ -69,7 +76,7 @@ public class TextFieldContainer : TemplatedControl
         if (_scope is null)
         {
             _scope = AnimationScope.Get(this).CreateChild("Text field container");
-            _motion = new(_scope, IsEffectivelyEnabled, TargetWidth, Background, BorderBrush, Paint);
+            _motion = new(_scope, IsEffectivelyEnabled, TargetWidth, Background, IndicatorPaint, Paint);
             Observe(InteractionSource);
         }
         Paint();
@@ -120,7 +127,7 @@ public class TextFieldContainer : TemplatedControl
         PseudoClasses.Set(":indicator-focus", _indicatorFocused);
         _indicatorParametersChanged = false;
         if (SpatialAnimation is { } spatial && FastEffectsAnimation is { } effects)
-            _motion?.UpdateFilledIndicator(IsEffectivelyEnabled, TargetWidth, BorderBrush, spatial, effects);
+            _motion?.UpdateFilledIndicator(IsEffectivelyEnabled, TargetWidth, IndicatorPaint, spatial, effects);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
@@ -128,10 +135,17 @@ public class TextFieldContainer : TemplatedControl
         base.OnPropertyChanged(e);
         if (_scope is null) return;
         if (e.Property == InteractionSourceProperty) Observe(InteractionSource);
-        else if (e.Property == BoundsProperty || e.Property == ShapeProperty ||
-            e.Property == CornerRadiusProperty || e.Property == FlowDirectionProperty) Paint();
+        else if (e.Property == BoundsProperty || e.Property == FlowDirectionProperty) Paint();
+        else if (e.Property == ShapeProperty || e.Property == CornerRadiusProperty)
+        {
+            Paint();
+            if (TemplatedParent is TextFieldIndicatorLine) { _indicatorParametersChanged = true; ScheduleTargets(); }
+        }
+        // With a null colors argument IndicatorLineNode reads the scheme at the next
+        // invalidation. A scheme change alone does not restart its color animation.
+        else if (TemplatedParent is TextFieldIndicatorLine && e.Property == BorderBrushProperty) return;
         else if (e.Property == IsEffectivelyEnabledProperty || e.Property == IsErrorProperty ||
-            e.Property == BorderBrushProperty || e.Property == FocusedIndicatorThicknessProperty ||
+            e.Property == BorderBrushProperty || e.Property == IndicatorColorsProperty || e.Property == FocusedIndicatorThicknessProperty ||
             e.Property == UnfocusedIndicatorThicknessProperty || e.Property == OutlinedProperty ||
             e.Property == SpatialAnimationProperty || e.Property == FastEffectsAnimationProperty)
         {
@@ -151,7 +165,7 @@ public class TextFieldContainer : TemplatedControl
             _pending = false;
             if (SpatialAnimation is not { } spatial || FastEffectsAnimation is not { } effects) return;
             if (!Outlined && _indicatorParametersChanged) UpdateFilledIndicator();
-            _motion?.Update(Outlined, IsEffectivelyEnabled, TargetWidth, Background, BorderBrush, spatial, effects);
+            _motion?.Update(Outlined, IsEffectivelyEnabled, TargetWidth, Background, IndicatorPaint, spatial, effects);
             Paint();
         }, "Text field container targets");
     }
@@ -161,6 +175,6 @@ public class TextFieldContainer : TemplatedControl
         if (_motion is not { } motion) return;
         var size = Bounds.Size;
         _decoration?.Update(new Rect(size), default, size, Outlined, motion.Background(Background),
-            motion.Indicator(BorderBrush), motion.Thickness, CornerRadius, Shape);
+            motion.Indicator(IndicatorPaint), motion.Thickness, CornerRadius, Shape);
     }
 }

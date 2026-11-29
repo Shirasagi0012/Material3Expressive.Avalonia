@@ -191,3 +191,17 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 - 没有 Compose `TextFieldState`、输入/输出转换或完整 semantics 树；真实 Windows IME、系统剪贴板、触控及屏幕阅读器的验收范围见 [维护说明](INTERNALS.md#尚未实现与未经验证)
 
 查看运行示例：`dotnet run --project src/Material3Expressive.Catalog -- --text-fields`。
+
+### 单独给内容添加指示线
+
+`TextFieldIndicatorLine` 在任意内容绘制完成后叠加 filled 指示线。大小由内容决定，线本身不占空间。把编辑器的 InteractionSource 同时传给它，即可跟随同一组焦点事件；也可独立设置 IsError、Shape、FocusedIndicatorThickness 和 UnfocusedIndicatorThickness。IsIndicatorEnabled 可以只改变线的可用状态。
+
+```xml
+<m3:TextFieldIndicatorLine InteractionSource="{Binding FieldInteractions}" FocusedIndicatorThickness="4">
+    <TextBlock Text="{Binding Preview}" Padding="12,8"/>
+</m3:TextFieldIndicatorLine>
+```
+
+指示线的焦点、错误、普通和禁用颜色取自 FilledTextField 对应的 IndicatorColor Token。自定义 Shape 只约束线的轮廓，内容可绘制到各角。
+
+可用 `line.Colors = new(Colors.Blue, Colors.Gray, Colors.Red, Colors.DarkGray)` 替换焦点、普通、错误、禁用四态颜色。使用默认色时，主题切换后的下一次焦点或参数变化会读取新色，时序与固定 IndicatorLineNode 相同。

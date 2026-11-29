@@ -248,3 +248,7 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 重跑 74 例仍为 39 equal、35 withinTolerance，全部重复稳定、无执行错误。
 
 2026-11-08 Shape 增量：`TextFieldShapeTests` 覆盖原生编辑器保留、逻辑角、动态轮廓、缺口与订阅生命周期；TextField/SecureTextField/Carousel 相关行为测试合计 200 项通过。双端 `text-field-shape-final` 的 74 例全部重复稳定、无执行错误，39 equal、35 withinTolerance。覆盖 Filled/Outlined、三种标签位置、RTL、两种 Secure 外观、切角/圆角百分比、偏移/曲线/孔洞/空路径，及错误、明暗、形状替换和焦点反向。焦点反向场景沿用现有套件只比结构化读数（原生光标时钟未虚拟化），其余请求的图像均通过原门禁。未作真实 IME/桌面辅助技术验收。
+
+### 独立 indicatorLine
+
+固定 TextFieldDefaults.indicatorLine 委托 IndicatorLineNode，在 drawContent 后叠加与容器形状相交的底线。TextFieldIndicatorLine 用内容 presenter 和不参与命中、透明背景的 Filled TextFieldContainer 实现相同顺序，直接复用收集器、宽度与颜色动画和绘制。IsIndicatorEnabled 传给装饰图层，保留内容自身的输入与可用状态。双端 text-field-indicator-line 以不透明子内容验证绘制顺序、非对称圆角、焦点反向、零宽、错误、禁用、主题切换与替换交互源。

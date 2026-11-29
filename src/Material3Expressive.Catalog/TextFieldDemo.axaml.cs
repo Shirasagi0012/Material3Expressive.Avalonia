@@ -17,7 +17,7 @@ public partial class TextFieldDemo : Window
         AnimationScope.Initialize(this);
         InitializeComponent();
         MaterialTextField.SetInteractionSource(InteractionInput, _fieldInteractions);
-        FilledPreview.InteractionSource = OutlinePreview.InteractionSource = _fieldInteractions;
+        FilledPreview.InteractionSource = OutlinePreview.InteractionSource = LinePreview.InteractionSource = _fieldInteractions;
         _fieldInteractions.Interaction += interaction => InteractionStatus.Text = interaction.GetType().Name;
     }
 

@@ -16,6 +16,47 @@ namespace Material3Expressive.Tests;
 
 public class TextFieldInteractionTests
 {
+    [AvaloniaFact]
+    public void IndicatorLineLeavesContentInteractiveAndOnlyAddsTheStroke()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var button = new Button { Width = 112, Height = 46, Content = "Apply" };
+        var line = new TextFieldIndicatorLine
+        {
+            Content = button, InteractionSource = source, FocusedIndicatorThickness = 6, UnfocusedIndicatorThickness = 2,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        var window = DialogTests.Show(line, fluent: true);
+        try
+        {
+            var overlay = line.GetVisualDescendants().OfType<TextFieldContainer>().Single();
+            Assert.Equal(button.DesiredSize, line.DesiredSize);
+            Assert.Equal(line.Bounds.Size, overlay.Bounds.Size);
+            Assert.False(overlay.IsHitTestVisible);
+            Assert.Null(overlay.Background);
+            source.Emit(new MaterialInteractionEvent.Focus());
+            Advance(clock, window);
+            var stroke = overlay.GetVisualDescendants().OfType<SurfaceOutline>().Single();
+            Assert.Equal(6, stroke.BorderThickness.Top);
+            line.IsIndicatorEnabled = false;
+            Advance(clock, window);
+            Assert.False(overlay.IsEffectivelyEnabled);
+            Assert.Equal(2, stroke.BorderThickness.Top);
+            Assert.True(button.IsEffectivelyEnabled);
+            Assert.True(button.Focus());
+            var clicks = 0;
+            button.Click += (_, _) => clicks++;
+            var center = button.TranslatePoint(new Point(56, 23), window)!.Value;
+            window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left);
+            Assert.Equal(1, clicks);
+            line.Content = new Border { Width = 73, Height = 29 };
+            window.UpdateLayout();
+            Assert.Equal(new Size(73, 29), line.DesiredSize);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
