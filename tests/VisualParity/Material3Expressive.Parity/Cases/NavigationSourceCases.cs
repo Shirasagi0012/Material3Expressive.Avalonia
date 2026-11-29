@@ -36,6 +36,11 @@ public sealed class NavigationSourceCases
         Action changePosition = () => { };
         switch (c.Kind)
         {
+            case "wide-top":
+            case "wide-start":
+                var wide = new WideNavigationRailCases.Scene(host, new(Standalone: true, Expanded: c.Kind == "wide-start",
+                    Label: c.Labels != "none", Selected: false, Rtl: c.Rtl, IconWidth: c.IconWidth));
+                item = wide.Item; root = wide.Root; measure = wide.Measure; setSource = source => wide.Item.InteractionSource = source; break;
             case "drawer":
                 var drawer = new NavigationDrawerCases.Scene(host, new(Kind: "permanent", Selected: false, Icon: c.Labels != "none", Badge: c.Labels != "none", Rtl: c.Rtl, HostWidth: 420));
                 item = drawer.Item; root = drawer.Root; measure = drawer.Measure; setSource = source => drawer.Item.InteractionSource = source; break;

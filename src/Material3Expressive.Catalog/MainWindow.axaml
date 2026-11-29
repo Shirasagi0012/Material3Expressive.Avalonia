@@ -491,6 +491,7 @@
                     <CheckBox Content="Shared feedback" m3:CheckBoxAppearance.InteractionSource="{StaticResource SelectionPreviewSource}" />
                     <RadioButton Content="Independent selection" GroupName="SourcePreview"
                                  m3:RadioButtonAppearance.InteractionSource="{StaticResource SelectionPreviewSource}" />
+                <m3:WideNavigationRailItem Label="Shared feedback" Icon="{m3:Symbol Search}" InteractionSource="{StaticResource SelectionPreviewSource}" HorizontalAlignment="Left" />
                     <Button Content="Toggle hover preview" Click="OnSelectionHoverPreview" />
                 </StackPanel>
                 <TextBlock Text="Selection owned by the row" m3:MaterialText.Style="{m3:Typography TitleMedium}" />

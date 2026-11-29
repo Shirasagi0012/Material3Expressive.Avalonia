@@ -329,3 +329,9 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 在 19 个采样点都读到相同的 targetValue、currentValue、isAnimating，重复捕获稳定。
 普通栏反向的 7 个及模态释放后的 2 个中途采样仍有布局和整图差异。例如 16 ms 普通栏
 图标 y 是 150 / 150.425 DIP（Core / Avalonia）；端点全等。既有连续纵向布局与动画轨迹的边界仍适用。
+
+### 目的地交互源
+
+固定 WideNavigationRail.kt 将可选 interactionSource 或 remember 的本地源交给 AnimatedNavigationItem。两种图标位置沿用既有的波纹原点映射，新增属性连接共享 MaterialInteractionController；换源取消旧原生配对并清理旧指示层，重挂仅接收新事件。模态呈现器临时搬移内容沿用既有生命周期。NavigationInteractionSourceTests 对宽轨验证外部反馈、禁用、换源、原生事件及卸载。
+
+`wide-navigation-source` 的九例覆盖两种图标位置、重叠波纹、禁用、换源及键鼠反馈。九例均有图像差异。八例重复稳定；展开位置两次外部按压重叠时，Core 在重复捕获中改变了部分中间帧，单独重跑仍可复现，Avalonia 的重复采样一致。保留原始场景及门限。

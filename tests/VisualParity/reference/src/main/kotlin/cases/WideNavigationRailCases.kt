@@ -121,7 +121,8 @@ class WideNavigationRailCases {
         }
     }
 
-    private class Scene(val config:WideNavigationRailConfig) {
+    internal class Scene(val config:WideNavigationRailConfig) {
+        var interactions by mutableStateOf<androidx.compose.foundation.interaction.MutableInteractionSource?>(null)
         var arrangement by mutableStateOf(config.arrangement)
         var selected by mutableStateOf(config.selected)
         var enabled by mutableStateOf(config.enabled)
@@ -181,7 +182,7 @@ class WideNavigationRailCases {
             ) else WideNavigationRailItemDefaults.colors()
             WideNavigationRailItem(selected,{ clicks++ },icon={ Marker(icon,config.iconWidth,config.iconHeight,true,"icon") },
                 label=if(config.label) ({ Marker(label,config.labelWidth,config.labelHeight,false,"label") }) else null,
-                railExpanded=expanded,iconPosition=position,modifier=modifier,enabled=enabled,colors=colors,
+                railExpanded=expanded,iconPosition=position,modifier=modifier,enabled=enabled,colors=colors,interactionSource=interactions,
                 indicatorPadding=when(config.indicatorPadding) {
                     "fixed"->PaddingValues(start=9.dp,top=3.dp,end=17.dp,bottom=7.dp)
                     "dynamic"->WideNavigationRailItemDefaults.indicatorPadding(expanded,

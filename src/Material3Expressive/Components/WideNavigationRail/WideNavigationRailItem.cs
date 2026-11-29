@@ -28,6 +28,24 @@ public class WideNavigationRailItem : Button
     internal TextStyle? TopIconLabelTextStyle { get => GetValue(TopIconLabelTextStyleProperty); set => SetValue(TopIconLabelTextStyleProperty, value); }
     internal static readonly StyledProperty<TextStyle?> StartIconLabelTextStyleProperty = AvaloniaProperty.Register<WideNavigationRailItem, TextStyle?>(nameof(StartIconLabelTextStyle));
     internal TextStyle? StartIconLabelTextStyle { get => GetValue(StartIconLabelTextStyleProperty); set => SetValue(StartIconLabelTextStyleProperty, value); }
+    public static readonly StyledProperty<MaterialInteractionSource?> InteractionSourceProperty =
+        AvaloniaProperty.Register<WideNavigationRailItem, MaterialInteractionSource?>(nameof(InteractionSource));
+    public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
+    private readonly MaterialInteractionSource _localSource = new();
+    private MaterialInteractionSource? _source;
+
+    private void ConnectSource()
+    {
+        if (!this.IsAttachedToVisualTree()) return;
+        var source = InteractionSource ?? _localSource;
+        if (ReferenceEquals(source, _source)) return;
+        var replacing = _source is not null;
+        _source = source;
+        var controller = MaterialInteraction.GetOrCreate(this);
+        controller.ConnectSource(source);
+        if (replacing) controller.ResetSourceIndication();
+    }
+
     public static readonly StyledProperty<object?> IconProperty = AvaloniaProperty.Register<WideNavigationRailItem, object?>(nameof(Icon), null);
     public object? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
 
@@ -138,6 +156,7 @@ public class WideNavigationRailItem : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        ConnectSource();
         if (_layout is not null) { _layout.PropertyChanged -= MotionConfigurationChanged; _layout.PropertyChanged += MotionConfigurationChanged; }
         InitializeMotion();
     }
@@ -148,6 +167,8 @@ public class WideNavigationRailItem : Button
             base.OnDetachedFromVisualTree(e);
             return;
         }
+        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
+        _source = null;
         ReleaseMotion();
         _activationKey = null;
         if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
@@ -156,6 +177,7 @@ public class WideNavigationRailItem : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == InteractionSourceProperty) ConnectSource();
         if (change.Property == TopIconLabelTextStyleProperty || change.Property == StartIconLabelTextStyleProperty) UpdateLabelStyle();
         if (change.Property == IsSelectedProperty)
         {

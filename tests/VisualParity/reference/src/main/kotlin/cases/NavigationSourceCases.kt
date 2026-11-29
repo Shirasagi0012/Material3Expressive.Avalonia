@@ -18,6 +18,13 @@ class NavigationSourceCases {
             val getSource:()->MutableInteractionSource;val setSource:(MutableInteractionSource)->Unit;val setEnabled:(Boolean)->Unit
             var changePosition:()->Unit={}
             when(c.kind) {
+                "wide-top", "wide-start" -> {
+                    val s=WideNavigationRailCases.Scene(WideNavigationRailConfig(standalone=true,expanded=c.kind=="wide-start",
+                        label=c.labels!="none",selected=false,rtl=c.rtl,iconWidth=c.iconWidth))
+                    s.interactions=MutableInteractionSource()
+                    content={s.Content()};measure=s::measure;item=s.item
+                    getSource={checkNotNull(s.interactions)};setSource={s.interactions=it};setEnabled={s.enabled=it}
+                }
                 "drawer" -> {
                     val s=NavigationDrawerCases.Scene(NavigationDrawerConfig(kind="permanent",selected=false,icon=c.labels!="none",badge=c.labels!="none",rtl=c.rtl,hostWidth=420))
                     s.interactions=MutableInteractionSource()

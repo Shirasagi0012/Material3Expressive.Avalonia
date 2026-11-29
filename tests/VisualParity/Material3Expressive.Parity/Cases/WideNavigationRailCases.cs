@@ -176,7 +176,7 @@ public sealed class WideNavigationRailCases
         }
     }
 
-    private sealed class Scene
+    internal sealed class Scene
     {
         private readonly AvaloniaHost _host;
         private readonly WideNavigationRailConfig _config;

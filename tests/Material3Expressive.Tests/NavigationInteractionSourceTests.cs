@@ -15,6 +15,7 @@ public class NavigationInteractionSourceTests
     [AvaloniaTheory]
     [InlineData("bar")]
     [InlineData("rail")]
+    [InlineData("wide")]
     [InlineData("short")]
     [InlineData("drawer")]
     public void ExternalSource_DrivesFeedbackWithoutChangingSelectionOrActivating(string kind)
@@ -38,6 +39,7 @@ public class NavigationInteractionSourceTests
     [AvaloniaTheory]
     [InlineData("bar")]
     [InlineData("rail")]
+    [InlineData("wide")]
     [InlineData("short")]
     [InlineData("drawer")]
     public void ReplacementAndReattachment_ObserveOnlyFutureSourceEvents(string kind)
@@ -59,6 +61,7 @@ public class NavigationInteractionSourceTests
     [AvaloniaTheory]
     [InlineData("bar")]
     [InlineData("rail")]
+    [InlineData("wide")]
     [InlineData("short")]
     [InlineData("drawer")]
     public void NativeInput_PublishesOwnerCoordinatesAndPairsCancellation(string kind)
@@ -100,15 +103,16 @@ public class NavigationInteractionSourceTests
 
     static Button Create(string kind, MaterialInteractionSource source) => kind switch
     {
+        "wide" => new WideNavigationRailItem { InteractionSource = source, Icon = new Border { Width = 24, Height = 24 }, Label = new Border { Width = 32, Height = 16 } },
         "drawer" => new NavigationDrawerItem { InteractionSource = source, Icon = new Border { Width = 24, Height = 24 }, Content = new Border { Width = 32, Height = 16 } },
         "bar" => new NavigationBarItem { InteractionSource = source, Icon = new Border { Width = 24, Height = 24 }, Label = new Border { Width = 32, Height = 16 } },
         "rail" => new NavigationRailItem { InteractionSource = source, Icon = new Border { Width = 24, Height = 24 }, Label = new Border { Width = 32, Height = 16 } },
         _ => new ShortNavigationBarItem { InteractionSource = source, Icon = new Border { Width = 24, Height = 24 }, Label = new Border { Width = 32, Height = 16 } },
     };
-    static bool Selected(Button item) => item switch { NavigationDrawerItem d => d.IsSelected, NavigationBarItem b => b.IsSelected, NavigationRailItem r => r.IsSelected, ShortNavigationBarItem s => s.IsSelected, _ => false };
+    static bool Selected(Button item) => item switch { WideNavigationRailItem w => w.IsSelected, NavigationDrawerItem d => d.IsSelected, NavigationBarItem b => b.IsSelected, NavigationRailItem r => r.IsSelected, ShortNavigationBarItem s => s.IsSelected, _ => false };
     static void SetSource(Button item, MaterialInteractionSource source)
     {
-        switch (item) { case NavigationDrawerItem d: d.InteractionSource = source; break; case NavigationBarItem b: b.InteractionSource = source; break; case NavigationRailItem r: r.InteractionSource = source; break; case ShortNavigationBarItem s: s.InteractionSource = source; break; }
+        switch (item) { case WideNavigationRailItem w: w.InteractionSource = source; break; case NavigationDrawerItem d: d.InteractionSource = source; break; case NavigationBarItem b: b.InteractionSource = source; break; case NavigationRailItem r: r.InteractionSource = source; break; case ShortNavigationBarItem s: s.InteractionSource = source; break; }
     }
     static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
     static void Advance(MotionTestClockScope clock, Window window)

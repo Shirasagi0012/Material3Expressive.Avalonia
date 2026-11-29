@@ -216,3 +216,7 @@ Catalog 的“导航容器消费 Insets”提供切换外层 Insets、展开与�
 `ContentPadding` 保持独立内容间距，不发布为 Insets 消费。运行时更新、密度变化与反复开关自动更新消费根；
 项目或 Header 移出后可在另一处重用，不会保留旧栏的消费来源。
 此前自行减去祖先消费的调用方，应传完整 Insets 并删除手工抵扣。Catalog 的隐藏式 Modal 演示这一组合。
+
+### 项目交互源
+
+`WideNavigationRailItem.InteractionSource` 可接收应用的 `MaterialInteractionSource`，用于观察原生按压、释放和取消，或发布悬停、焦点及按压预览。将它设回 null 恢复项目自身的源。外部按压只显示反馈，目的地仍由点击和 `IsSelected` 控制。Catalog 的 Shared feedback 示例将宽轨项目与选择控件连接到同一悬停源。
