@@ -18,6 +18,30 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="{x:Type m3:NavigationSuiteScaffold}" TargetType="m3:NavigationSuiteScaffold">
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Background}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnBackground}}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:MaterialSurface Background="{TemplateBinding Background}" TextElement.Foreground="{TemplateBinding Foreground}">
+            <m3:NavigationSuiteScaffoldLayout x:Name="PART_Layout" State="{TemplateBinding State}"
+                PrimaryActionContentHorizontalAlignment="{TemplateBinding PrimaryActionContentHorizontalAlignment}">
+              <m3:NavigationSuiteScaffoldLayout.NavigationSuite>
+                <m3:NavigationSuite x:Name="PART_Navigation" Colors="{TemplateBinding NavigationColors}"
+                    ItemTemplate="{TemplateBinding NavigationItemTemplate}" VerticalArrangement="{TemplateBinding NavigationItemVerticalArrangement}">
+                  <m3:NavigationSuite.PrimaryActionContent><ContentPresenter x:Name="PART_SideAction" /></m3:NavigationSuite.PrimaryActionContent>
+                </m3:NavigationSuite>
+              </m3:NavigationSuiteScaffoldLayout.NavigationSuite>
+              <m3:NavigationSuiteScaffoldLayout.PrimaryActionContent><ContentPresenter x:Name="PART_BottomAction" /></m3:NavigationSuiteScaffoldLayout.PrimaryActionContent>
+              <ContentPresenter x:Name="PART_Body" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </m3:NavigationSuiteScaffoldLayout>
+          </m3:MaterialSurface>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
   </Styles.Resources>
   <Style Selector="m3|ShortNavigationBarItem.suite-traditional">
       <Setter Property="SelectedIconColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedIconColor}}" />

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia.Controls;
+using ComposeAnimation;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Material3Expressive.Components;
@@ -11,6 +12,7 @@ public partial class AdaptiveNavigationDemo : Window
 {
     public AdaptiveNavigationDemo()
     {
+        AnimationScope.Initialize(this);
         InitializeComponent();
         TypeOverride.Items.Add("Automatic");
         foreach (var kind in Enum.GetValues<NavigationSuiteType>()) TypeOverride.Items.Add(kind);
@@ -28,13 +30,13 @@ public partial class AdaptiveNavigationDemo : Window
     {
         if (sender is not NavigationSuiteItem selected) return;
         Destination.Text = selected.Label?.ToString();
-        foreach (var item in Destinations.Items.OfType<NavigationSuiteItem>()) item.IsSelected = item == selected;
+        foreach (var item in LayoutHost.NavigationItems.OfType<NavigationSuiteItem>()) item.IsSelected = item == selected;
     }
 
     private void SetNavigationColors(object? sender, RoutedEventArgs e)
     {
         var background = Color.Parse("#DAEEEB");
-        Destinations.Colors = sender is CheckBox { IsChecked: true } ? new NavigationSuiteColors(
+        LayoutHost.NavigationColors = sender is CheckBox { IsChecked: true } ? new NavigationSuiteColors(
             ShortNavigationBarContainerColor: background, NavigationBarContainerColor: background,
             WideNavigationRailContainerColor: background, NavigationRailContainerColor: background,
             NavigationDrawerContainerColor: background) : null;
@@ -43,8 +45,7 @@ public partial class AdaptiveNavigationDemo : Window
     private void UpdateSizeClass()
     {
         var size = WindowSizeClass.Calculate(this);
-        LayoutHost.NavigationSuiteType = TypeOverride.SelectedItem is NavigationSuiteType explicitType
-            ? explicitType : NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(size);
+        LayoutHost.NavigationSuiteType = TypeOverride.SelectedItem as NavigationSuiteType?;
         SizeClassLabel.Text = $"{size.WidthSizeClass} width · {size.HeightSizeClass} height";
     }
 }

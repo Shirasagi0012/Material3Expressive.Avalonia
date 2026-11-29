@@ -1,26 +1,26 @@
 # NavigationSuite
 
-同一组目的地可以随窗口在底部导航栏、起侧导航轨和永久抽屉之间切换。应用持有选中项，`NavigationSuiteScaffoldLayout` 为导航、正文和主操作分配空间。
+同一组目的地可以随窗口在底部导航栏、起侧导航轨和永久抽屉之间切换。`NavigationSuiteScaffold` 根据窗口尺寸选择导航类型，为正文、导航和一个可移动的主操作分配空间。应用持有目的地的选中状态。
 
 ## 基础用法
 
 在引入 Material3 主题的窗口中声明目的地。应用在 `Click` 事件或 `Command` 中更新选中状态与页面内容。
 
 ```xml
-<m3:NavigationSuiteScaffoldLayout xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
-                                 NavigationSuiteType="ShortNavigationBarCompact">
-  <m3:NavigationSuiteScaffoldLayout.NavigationSuite>
-    <m3:NavigationSuite>
+<m3:NavigationSuiteScaffold xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <m3:NavigationSuiteScaffold.NavigationItems>
       <m3:NavigationSuiteItem Label="收件箱" IsSelected="True">
         <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Inbox" /></m3:NavigationSuiteItem.Icon>
       </m3:NavigationSuiteItem>
       <m3:NavigationSuiteItem Label="归档">
         <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Archive" /></m3:NavigationSuiteItem.Icon>
       </m3:NavigationSuiteItem>
-    </m3:NavigationSuite>
-  </m3:NavigationSuiteScaffoldLayout.NavigationSuite>
+  </m3:NavigationSuiteScaffold.NavigationItems>
+  <m3:NavigationSuiteScaffold.PrimaryActionContent>
+    <Button Content="写信" />
+  </m3:NavigationSuiteScaffold.PrimaryActionContent>
   <TextBlock Text="收件箱" Margin="16" />
-</m3:NavigationSuiteScaffoldLayout>
+</m3:NavigationSuiteScaffold>
 ```
 
 ## 变体与属性
@@ -32,7 +32,9 @@
 | NavigationBar / NavigationRail / NavigationDrawer | 传统底栏、窄轨或永久抽屉 |
 | None | 释放可见导航空间 |
 
-独立使用的 `NavigationSuite` 根据当前窗口选择类型。置于布局中时，它跟随布局的 `NavigationSuiteType`。可用 `NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(window), isTabletop)` 更新布局，传统策略使用 `CalculateFromAdaptiveInfo`。容器和个别项目都可显式指定类型。
+可将 Scaffold 的 `NavigationSuiteType` 留空自动切换，或显式指定表中的类型。用 `NavigationItemsSource` 和 `NavigationItemTemplate` 绑定目的地，`NavigationColors` 和 `NavigationItemVerticalArrangement` 分别控制导航配色和垂直排列。正文内嵌的导航栏或滚动内容会继承页面已经消费的窗口边距。
+
+需要自定义导航控件时，使用低层布局 `NavigationSuiteScaffoldLayout` 的 `NavigationSuite` 槽。独立使用的 `NavigationSuite` 根据当前窗口选择类型。置于布局中时，它跟随布局的 `NavigationSuiteType`。可用 `NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(window), isTabletop)` 更新布局，传统策略使用 `CalculateFromAdaptiveInfo`。容器和个别项目都可显式指定类型。
 
 `await layout.State.HideAsync()`、`ShowAsync()`、`ToggleAsync()` 驱动显隐。`SnapToAsync` 立即切换状态，布局仍播放自己的动画。应用可以共享或实现 `INavigationSuiteScaffoldState`。默认状态使用 `Save()` 保存目标，并通过构造器恢复。
 
@@ -42,8 +44,8 @@
 
 `NavigationSuite.Colors` 可为五类导航表面分别指定容器色与内容色，清空后恢复主题。`NavigationSuiteItem.Colors` 的八个角色控制选中、未选中、禁用及指示器颜色。`InteractionSource` 可连接应用已有的交互源。
 
-垂直导航的 `PrimaryActionContent` 位于导航头部，`VerticalArrangement` 控制项目排列。在布局上指定 `PrimaryActionContent` 可将主操作放在底部导航上方，距两侧或底边 16 DIP。`PrimaryActionContentHorizontalAlignment` 的 Left、Center、Right 对应逻辑起侧、居中和末侧。两个呈现位置可以分别使用同一份数据及模板。
+高层 Scaffold 的同一个 `PrimaryActionContent` 会在底栏上方与导航头部之间移动。单独组装低层布局时，垂直导航的 `PrimaryActionContent` 位于导航头部，`VerticalArrangement` 控制项目排列。在布局上指定 `PrimaryActionContent` 可将主操作放在底部导航上方，距两侧或底边 16 DIP。`PrimaryActionContentHorizontalAlignment` 的 Left、Center、Right 对应逻辑起侧、居中和末侧。两个呈现位置可以分别使用同一份数据及模板。
 
 ## 使用限制与注意事项
 
-布局需要有限宽高。Catalog 的 **Adaptive navigation** 窗口支持调整窗口、手动切换类型、目的地和颜色以及显示或隐藏导航。移植机制与双端验证见 [INTERNALS.md](INTERNALS.md)。
+布局需要有限宽高。承载动画的窗口在初始化控件前调用 `AnimationScope.Initialize(this)`。Catalog 的 **Adaptive navigation** 窗口支持调整窗口、手动切换类型、目的地和颜色以及显示或隐藏导航。移植机制与双端验证见 [INTERNALS.md](INTERNALS.md)。
