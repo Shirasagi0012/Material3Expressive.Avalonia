@@ -82,6 +82,7 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 
 `Label`、`SupportingText`、`LeadingIcon` 接受任意内容及对应的 `*Template`。
 前导图标默认 24 DIP，槽位保留 48 DIP。默认尾部箭头在菜单打开时立刻旋转 180°。设置 `MaterialComboBox.TrailingIcon` 或 `TrailingIconTemplate` 可替换它，自定义内容按自身尺寸居中，不自动旋转。设置 `ShowDropDownArrow="False"` 并留空尾部内容会释放整个图标槽。
+标签模板中可绑定继承的 `MaterialTextField.LabelMinimizedProgress`，或在子控件上调用 `MaterialTextField.GetLabelMinimizedProgress(child)`。值为 0 时展开、为 1 时收起，空间弹簧中途可越过端点。Filter 示例同步显示百分比。
 展开和收起的标签可分别用 `ExpandedLabelAlignment`、`MinimizedLabelAlignment` 设置 Start、Center 或 End，方向跟随 FlowDirection。Above 标签只使用收起对齐。设置 `AlwaysMinimizeLabel="True"` 可让空字段同时显示标签和占位符。Catalog 的 Filter 字段展示两个对齐端点，Required 字段展示居中的轮廓缺口。
 前后缀使用与 TextBox 共用的 `MaterialTextField.Prefix`、`Suffix`、`PrefixTemplate` 和 `SuffixTemplate`。展开的空标签占用输入行时，前后缀隐藏；聚焦、选中值或输入文字后淡入。它们只做装饰，编辑值不会包含单位。
 

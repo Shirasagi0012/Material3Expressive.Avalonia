@@ -1,7 +1,6 @@
-using System.Reflection;
+using FieldMarker = Material3Expressive.Parity.TextFieldCases.FieldMarker;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -18,7 +17,7 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none", string Shape = "none", string Trailing = "arrow");
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none", string Shape = "none", string Trailing = "arrow", bool ScopeLabel = false);
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
@@ -98,7 +97,7 @@ public sealed class ComboBoxCases
         host.Frame(0);
         // Focus can move a platform caret on the editable path. These cases stay non-editable;
         // error and theme keep raster, and the others record geometry and label progress.
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none" || config.Shape != "none" || config.Trailing != "arrow"));
+        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none" || config.Shape != "none" || config.Trailing != "arrow" || config.ScopeLabel));
         long next = 16000;
         void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action change)
@@ -142,7 +141,7 @@ public sealed class ComboBoxCases
         readonly AvaloniaHost host;
         readonly ComboBoxConfig config;
         readonly Dictionary<string, Control> slots = new();
-        readonly List<Marker> markers = new();
+        readonly List<FieldMarker> markers = new();
         public ComboBox Box { get; } = new();
         public Control FocusTarget { get; } = new Border { Focusable = true, Width = 1, Height = 1 };
         public Control Root { get; }
@@ -168,7 +167,7 @@ public sealed class ComboBoxCases
             if (config.Above) MaterialComboBox.SetLabelPosition(Box, TextFieldLabelPosition.Above);
             Control Slot(string name, double width, double height)
             {
-                var rectangle = new Marker(width, height)
+                var rectangle = new FieldMarker(width, height, config.ScopeLabel && name == "label")
                 {
                     HorizontalAlignment = name == "leading" ? HorizontalAlignment.Center : HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -190,7 +189,7 @@ public sealed class ComboBoxCases
             {
                 Box.ItemTemplate = new FuncDataTemplate<Row>((_, _) =>
                 {
-                    var marker = new Marker(config.ItemWidth, 16)
+                    var marker = new FieldMarker(config.ItemWidth, 16)
                     {
                         HorizontalAlignment = HorizontalAlignment.Left,
                         VerticalAlignment = VerticalAlignment.Center,
@@ -246,8 +245,7 @@ public sealed class ComboBoxCases
                 result.Add(new(name, name, "field", AvaloniaMeasurements.Geometry(slot, host.Window).Where(measurement => measurement.Name is "box" or "size").ToArray()));
             if (config.Label)
             {
-                var layout = Box.GetVisualDescendants().Single(visual => visual.GetType().Name == "ComboBoxField");
-                var value = (float)layout.GetType().GetProperty("LabelProgress", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(layout)!;
+                var value = MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "combo-box.label-minimized-progress")]));
             }
             if (config.Action == "width")
@@ -267,15 +265,6 @@ public sealed class ComboBoxCases
 
     sealed record Row(int Index);
 
-    sealed class Marker(double width, double height) : Control
-    {
-        static Marker() => AffectsRender<Marker>(TextElement.ForegroundProperty);
-        protected override Size MeasureOverride(Size availableSize) => new(Math.Min(width, availableSize.Width), Math.Min(height, availableSize.Height));
-        public override void Render(DrawingContext context)
-        {
-            if (TextElement.GetForeground(this) is { } brush) context.FillRectangle(brush, new Rect(Bounds.Size));
-        }
-    }
 }
 
 [ParitySuite("combo-box-menu-width")]
@@ -454,4 +443,19 @@ public sealed class ComboBoxTrailingIconCases
 
     [ParityScenario("static", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
+}
+
+[ParitySuite("combo-box-label-scope")]
+public sealed class ComboBoxLabelScopeCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var outlined in new[] { false, true })
+        foreach (var action in new[] { "focus", "reverse", "disable" })
+            yield return new($"{(outlined ? "outlined" : "filled")}.{action}", "A custom label draws from the live label scope",
+                new(Outlined: outlined, Slots: true, Height: 96, Rtl: action == "reverse", ScopeLabel: true, Action: action));
+    }
+
+    [ParityScenario("changes", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Changes(writer);
 }

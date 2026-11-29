@@ -230,8 +230,16 @@ internal sealed class ComboBoxField : Panel
             e.Property == DataValidationErrors.HasErrorsProperty)
             UpdateAccessibility();
         if (e.Property == ComboBox.IsDropDownOpenProperty) UpdateArrow();
-        // Changing enabled recreates Core's field decoration. A running affix leaves the old transition with it.
-        if (e.Property == IsEffectivelyEnabledProperty) ReleaseAffixMotion();
+        // Changing enabled recreates Core's field decoration in the current input phase.
+        if (e.Property == IsEffectivelyEnabledProperty)
+        {
+            ReleaseAffixMotion();
+            if (_attachScope is { } motion && _labelProgress is { } progress)
+            {
+                var target = LabelTarget;
+                _ = motion.Launch(token => progress.SnapToAsync(target, token), "ComboBox label phase reset");
+            }
+        }
         UpdateSlots();
         Retarget();
     }
@@ -277,6 +285,7 @@ internal sealed class ComboBoxField : Panel
     {
         if (_owner == null || _label == null) return;
         _label.IsVisible = HasLabel;
+        _label.SetValue(MaterialTextField.LabelMinimizedProgressProperty, HasLabel ? LabelProgress : 1f);
         var leadingIcon = MaterialComboBox.GetLeadingIcon(_owner);
         var leadingTemplate = MaterialComboBox.GetLeadingIconTemplate(_owner);
         _leading.Content = leadingIcon;

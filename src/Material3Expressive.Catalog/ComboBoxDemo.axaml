@@ -27,6 +27,14 @@
         <ComboBox Grid.Row="2" IsEditable="True" m3:MaterialComboBox.ShowDropDownArrow="False" m3:MaterialTextField.Prefix="Find" m3:MaterialComboBox.Label="Filter" PlaceholderText="Type or choose"
                   m3:MaterialComboBox.ExpandedLabelAlignment="Center" m3:MaterialComboBox.MinimizedLabelAlignment="End"
                   m3:MaterialComboBox.LeadingIcon="{m3:Symbol Search}">
+          <m3:MaterialComboBox.LabelTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding}"/>
+                <TextBlock Text="{ReflectionBinding (m3:MaterialTextField.LabelMinimizedProgress), RelativeSource={RelativeSource Self}, StringFormat={}{0:P0}}"/>
+              </StackPanel>
+            </DataTemplate>
+          </m3:MaterialComboBox.LabelTemplate>
           <ComboBoxItem>Apple</ComboBoxItem>
           <ComboBoxItem>Apricot</ComboBoxItem>
           <ComboBoxItem>Banana</ComboBoxItem>

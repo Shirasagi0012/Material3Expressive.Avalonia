@@ -189,7 +189,7 @@ public sealed class TextFieldCases
         }
     }
 
-    sealed class FieldMarker(double width, double height, bool scopeLabel) : Control
+    internal sealed class FieldMarker(double width, double height, bool scopeLabel = false) : Control
     {
         static FieldMarker() => AffectsRender<FieldMarker>(TextElement.ForegroundProperty, MaterialTextField.LabelMinimizedProgressProperty);
         protected override Size MeasureOverride(Size availableSize) => new(Math.Min(width, availableSize.Width), Math.Min(height, availableSize.Height));
@@ -197,7 +197,8 @@ public sealed class TextFieldCases
         {
             var fraction = scopeLabel ? .25f + .75f * Math.Clamp(MaterialTextField.GetLabelMinimizedProgress(this), 0f, 1f) : 1f;
             var w = Bounds.Width * fraction;
-            context.FillRectangle(TextElement.GetForeground(this)!, new Rect((Bounds.Width - w) / 2, 0, w, Bounds.Height));
+            if (TextElement.GetForeground(this) is { } brush)
+                context.FillRectangle(brush, new Rect((Bounds.Width - w) / 2, 0, w, Bounds.Height));
         }
     }
 }

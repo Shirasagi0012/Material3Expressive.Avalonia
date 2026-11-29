@@ -100,7 +100,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 - 两个自动高度空字段：Compose 58.5 DIP、本地 56 DIP，属于原生编辑行度量边界。
 - 两个 focus 时间线在 160ms 的标签位置差 0.25 DIP；两个 reverse 时间线在 160/240ms 的进度差约 `7.45e-9`，后续一致。
-- 两个 disable 时间线在禁用当帧，Core 装饰重建将标签进度复位，本地保留连续回落；400ms 起一致。未改变共享提交或禁用语义。
+- 此前两个 disable 时间线在禁用当帧，Core 装饰重建将标签进度复位，本地保留连续回落，400 ms 起一致。本轮开放自定义标签进度后，依据该观测同步恢复当前阶段进度；复验见下文。
 - 已选择菜单配置中，本地字段呈现选中内容，参考夹具的空 TextFieldState 没有对应内容探针，保留 `notCompared` 与整体图像差异；菜单项独立覆盖见上述选择族。
 
 这些结果不代表完整 ComboBox 一致，也不把既有差异改记为已接受。
@@ -136,3 +136,13 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 原模板固定尾部箭头，以匹配只读 ExposedDropdownMenuSample。固定两仓 ExposedDropdownMenuDefaults.TrailingIcon 只对其内置向量使用 rotate，TextField 的 trailingIcon 插槽也允许传入任意内容或 null。依据本轮授权，新增 MaterialComboBox.TrailingIcon、TrailingIconTemplate 和 ShowDropDownArrow。两种字段主题复用 TextFieldIconPresenter、原有四状态颜色和图标尺寸 Token。48 DIP 是图标槽首选的最小尺寸；宽内容按剩余空间测量。关闭默认箭头且无自定义内容时释放槽及图标相邻的内边距减量。原生弹层的所有者仍是 ComboBox。
 
 尾部图标双端 `combo-box-trailing-icon` 的 12 例含两个方向、两种字段外观、无图标及 20 / 72 DIP 自定义内容；8 例精确相等、4 例容差内，均重复稳定、无执行错误，几何读数完全一致。Headless 另验证点击自定义内容打开原生菜单、菜单回收、仅提供模板以及恢复默认箭头。
+
+## 自定义标签作用域
+
+此前可观察的 LabelProgress 仅供控件内部测量，双端夹具借反射读取。依据本轮 API 授权和固定 TextFieldDefaults.kt 的 TextFieldLabelScope.labelMinimizedProgress，将已有 MaterialTextField.LabelMinimizedProgress 的继承值设置在标签呈现器上。普通字段、前后缀与辅助文字不继承标签进度。调用方可以在自己的标签绘制中选择是否夹紧过冲；读取内建值不会丢失弹簧速度或精度。
+
+原先在禁用时保留标签逐帧回落是为了维持原生焦点和指示线的连续性。现在公开的标签作用域会直接驱动自定义内容，实测两端在禁用帧分别提供 0 与 0.5136296，本轮授权据此修订：启用状态切换后终止旧标签过渡并直接设置当前输入阶段的目标。原生选中内容、编辑和焦点所有权继续由 ComboBox 管理。
+
+`combo-box-label-scope-verified` 的 Filled / Outlined 聚焦、RTL 反向、禁用 6 例共 64 次采样，均重复稳定，无执行错误。64 ms 聚焦时从标签内容读取的进度同为 0.4998131；65 ms 禁用时两端进度都返回 0。截取该帧的实际图像中，自定义标签宽度相同，Avalonia 的颜色还在从聚焦色转到禁用色。Outlined 反向整条时间线在原门禁内，其他 5 条仍有中间帧差异。
+
+在最终 ComboBox 模板上复跑既有 `combo-box` 全族（`combo-box-scope-regression`），39 例均重复稳定、执行错误 0。5 例精确、29 例容差内，两个原禁用用例的全部结构读数已精确相等。剩余 5 例为两个聚焦时间线、两个空字段自然高度及一个已选值菜单。

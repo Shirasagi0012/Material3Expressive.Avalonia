@@ -23,6 +23,50 @@ public class ComboBoxTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void CustomLabelReadsLiveSpatialProgressAndOtherSlotsKeepTheirOwnScope(bool editable)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.IsEditable = editable;
+            MaterialComboBox.SetLabel(box, "Label");
+            Border? nested = null;
+            MaterialComboBox.SetLabelTemplate(box, new FuncDataTemplate<string>((_, _) =>
+                new Border { Child = nested = new Border { Width = 24, Height = 12 } }));
+            var supporting = new Border();
+            MaterialComboBox.SetSupportingText(box, supporting);
+            var other = new Button();
+            ((StackPanel)window.Content!).Children.Add(other);
+            window.UpdateLayout();
+            other.Focus();
+            Settle(clock, window);
+            var field = box.GetVisualDescendants().OfType<ComboBoxField>().Single();
+            Assert.NotNull(nested);
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(nested));
+            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(supporting));
+            box.Focus();
+            clock.SendFrame(clock.Now);
+            for (var i = 0; i < 3; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.InRange(field.LabelProgress, .001f, .999f);
+            Assert.Equal(field.LabelProgress, MaterialTextField.GetLabelMinimizedProgress(nested));
+            box.IsEnabled = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(nested));
+            box.IsEnabled = true;
+            other.Focus();
+            Settle(clock, window);
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(nested));
+            MaterialComboBox.SetAlwaysMinimizeLabel(box, true);
+            Settle(clock, window);
+            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(nested));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void TrailingContentReplacesTheRotatingArrowAndKeepsNativeMenuInput(bool rtl)
     {
         using var clock = new MotionTestClockScope();

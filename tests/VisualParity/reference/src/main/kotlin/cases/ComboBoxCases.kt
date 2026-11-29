@@ -2,6 +2,7 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package parity
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -24,7 +25,7 @@ data class ComboBoxConfig(val outlined: Boolean = false, val slots: Boolean = fa
     val enabled: Boolean = true, val error: Boolean = false, val dark: Boolean = false, val rtl: Boolean = false,
     val width: Double? = null, val height: Double? = null, val labelWidth: Double = 40.0, val labelHeight: Double = 12.0,
     val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false, val menuMaxHeight: Double? = null,
-    val expandedAlign: String = "Start", val minimizedAlign: String = "Start", val alwaysMinimized: Boolean = false, val above: Boolean = false, val affixes: String = "none", val shape: String = "none", val trailing: String = "arrow")
+    val expandedAlign: String = "Start", val minimizedAlign: String = "Start", val alwaysMinimized: Boolean = false, val above: Boolean = false, val affixes: String = "none", val shape: String = "none", val trailing: String = "arrow", val scopeLabel: Boolean = false)
 
 @ParitySuite("combo-box")
 class ComboBoxCases {
@@ -54,7 +55,7 @@ class ComboBoxCases {
             host.mount { scene.Content() }
             host.frame(-1000)
             host.frame(0)
-            fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme" || config.expandedAlign != "Start" || config.affixes != "none" || config.shape != "none" || config.trailing != "arrow"))
+            fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme" || config.expandedAlign != "Start" || config.affixes != "none" || config.shape != "none" || config.trailing != "arrow" || config.scopeLabel))
             var next = 16000L
             fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
             fun change(time: Long, id: String, action: () -> Unit) {
@@ -90,11 +91,19 @@ class ComboBoxCases {
         var shapeKind by mutableStateOf(config.shape)
         var progress = 0f
 
-        @Composable fun Slot(name: String, width: Double, height: Double) {
+        @Composable fun Slot(name: String, width: Double, height: Double, labelProgress: Float = 1f) {
             val probe = remember(name) { Probe() }
             SideEffect { probes[name] = probe }
             DisposableEffect(probe) { onDispose { if (probes[name] === probe) probes.remove(name) } }
-            Box(probe.modifier().size(width.toFloat().dp, height.toFloat().dp).background(LocalContentColor.current))
+            val modifier = probe.modifier().size(width.toFloat().dp, height.toFloat().dp)
+            val color = LocalContentColor.current
+            if (config.scopeLabel && name == "label") {
+                Canvas(modifier) {
+                    val w = size.width * (.25f + .75f * labelProgress.coerceIn(0f, 1f))
+                    drawRect(color, androidx.compose.ui.geometry.Offset((size.width - w) / 2, 0f),
+                        androidx.compose.ui.geometry.Size(w, size.height))
+                }
+            } else Box(modifier.background(color))
         }
 
         @Composable fun Content() {
@@ -122,7 +131,7 @@ class ComboBoxCases {
                                     else -> TextFieldLabelPosition.Inside(config.alwaysMinimized, minimized, expandedAlignment)
                                 }
                                 val label: (@Composable TextFieldLabelScope.() -> Unit)? = if (config.label) {
-                                    { progress = labelMinimizedProgress; Slot("label", config.labelWidth, config.labelHeight) }
+                                    { progress = labelMinimizedProgress; Slot("label", config.labelWidth, config.labelHeight, progress) }
                                 } else null
                                 val leading: (@Composable () -> Unit)? = if (config.slots) ({ Slot("leading", 24.0, 24.0) }) else null
                                 val supporting: (@Composable () -> Unit)? = if (config.slots) ({ Slot("supporting", 60.0, 12.0) }) else null
@@ -269,4 +278,10 @@ class ComboBoxFieldShapeCases {
 class ComboBoxTrailingIconCases {
     @ParityScenario("static")
     suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
+}
+
+@ParitySuite("combo-box-label-scope")
+class ComboBoxLabelScopeCases {
+    @ParityScenario("changes")
+    suspend fun capture(writer: CaptureWriter) = ComboBoxCases().changes(writer)
 }
