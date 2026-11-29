@@ -24,6 +24,47 @@ namespace Material3Expressive.Tests;
 
 public class ComboBoxTests
 {
+    [AvaloniaFact]
+    public void OptionSwapsRegularAndSelectedTemplatesAndCanOmitTheCheck()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            var row = new ComboBoxItem { Content = "Station" };
+            box.Items.Add(row);
+            box.Items.Add("Airport");
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var slot = row.GetVisualDescendants().OfType<DropdownMenuLeadingIcon>().Single();
+            MenuAppearance.SetShowDefaultSelectionIndicator(row, false);
+            window.UpdateLayout();
+            Assert.False(slot.IsVisible);
+            var regular = new Border { Width = 26, Height = 20 };
+            MenuAppearance.SetLeadingIcon(row, regular);
+            MenuAppearance.SetSelectedLeadingIconTemplate(row,
+                new FuncDataTemplate<object?>((_, _) => new Border { Width = 32, Height = 20 }));
+            window.UpdateLayout();
+            Assert.True(slot.IsVisible);
+            Assert.Equal(26, slot.Bounds.Width);
+            Assert.Contains(regular, slot.GetVisualDescendants());
+            box.SelectedIndex = 0;
+            window.UpdateLayout();
+            Assert.Equal(32, slot.Bounds.Width);
+            Assert.Equal(1, slot.Opacity);
+            Assert.DoesNotContain(regular, slot.GetVisualDescendants());
+            MenuAppearance.SetSelectedLeadingIconTemplate(row, null);
+            window.UpdateLayout();
+            Assert.Contains(regular, slot.GetVisualDescendants());
+            MenuAppearance.SetLeadingIcon(row, null);
+            window.UpdateLayout();
+            Assert.False(slot.IsVisible);
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.True(box.IsDropDownOpen);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -467,10 +508,10 @@ public class ComboBoxTests
             box.Items.Add("First"); box.Items.Add("Second");
             box.IsDropDownOpen = true; window.UpdateLayout();
             var item = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(0));
-            var icon = item.GetVisualDescendants().OfType<ComboBoxSelectionIcon>().Single();
+            var icon = item.GetVisualDescendants().OfType<DropdownMenuLeadingIcon>().Single();
             icon.Opacity = .37; // Keep a caller's value under the animation contribution.
             Assert.Equal(0, icon.Opacity);
-            Assert.IsType<Viewbox>(icon.Child);
+            Assert.IsType<DropdownMenuSlotPresenter>(icon.Child);
             Assert.Empty(icon.GetVisualDescendants().OfType<MaterialSymbol>());
             box.SelectedIndex = 0; Advance(64);
             Assert.True(box.IsDropDownOpen); Assert.True(item.IsSelected);
@@ -478,6 +519,7 @@ public class ComboBoxTests
             box.SelectedIndex = 1; Advance(32);
             box.SelectedIndex = 0; Advance(800);
             Assert.Equal(20, icon.Bounds.Width); Assert.Equal(1, icon.Opacity);
+            Assert.Contains(icon.GetVisualDescendants(), child => child is Viewbox { Name: "PART_Check" });
             box.IsDropDownOpen = false;
             Assert.Equal(1, icon.Opacity); // The item remains attached throughout the menu exit.
             Advance(800);
@@ -486,7 +528,7 @@ public class ComboBoxTests
             box.IsDropDownOpen = true; window.UpdateLayout();
             // Virtualization can recycle a different container when the popup reopens.
             item = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(0));
-            icon = item.GetVisualDescendants().OfType<ComboBoxSelectionIcon>().Single();
+            icon = item.GetVisualDescendants().OfType<DropdownMenuLeadingIcon>().Single();
             icon.Opacity = .37;
             Assert.Equal(1, icon.Opacity); Assert.Equal(20, icon.Bounds.Width);
             box.SelectedIndex = 1; Advance(800);
@@ -749,12 +791,12 @@ public class ComboBoxTests
             box.IsDropDownOpen = true;
             Settle(clock, window);
             ComboBoxItem Row(int index) => Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(index));
-            Assert.Contains(Row(0).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.Contains(Row(0).GetVisualDescendants(), c => c is DropdownMenuLeadingIcon);
             MaterialComboBox.SetMenuVariant(box, ComboBoxMenuVariant.Baseline);
             Settle(clock, window);
             Assert.True(box.IsDropDownOpen);
             Assert.Equal(0, box.SelectedIndex);
-            Assert.DoesNotContain(Row(0).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.DoesNotContain(Row(0).GetVisualDescendants(), c => c is DropdownMenuLeadingIcon);
             Assert.Equal(48, Row(0).Bounds.Height);
             var point = Row(1).TranslatePoint(new Rect(Row(1).Bounds.Size).Center, window)!.Value;
             window.MouseDown(point, MouseButton.Left);
@@ -771,7 +813,7 @@ public class ComboBoxTests
             box.ClearValue(MaterialComboBox.MenuVariantProperty);
             box.IsDropDownOpen = true;
             Settle(clock, window);
-            Assert.Contains(Row(1).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.Contains(Row(1).GetVisualDescendants(), c => c is DropdownMenuLeadingIcon);
         }
         finally { window.Close(); }
     }
@@ -822,7 +864,7 @@ public class ComboBoxTests
             box.ClearValue(MaterialComboBox.MenuBackgroundProperty);
             Settle(clock, window);
             Assert.Equal(Expected(Comp.Menu.BaselineContainer), Brush(surface.Background));
-            Assert.DoesNotContain(selected.GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.DoesNotContain(selected.GetVisualDescendants(), c => c is DropdownMenuLeadingIcon);
             Assert.Equal(0, box.SelectedIndex);
             Assert.True(box.IsDropDownOpen);
         }

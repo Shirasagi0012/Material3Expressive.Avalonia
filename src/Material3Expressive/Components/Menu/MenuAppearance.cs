@@ -10,6 +10,31 @@ public enum MenuColorStyle { Standard, Vibrant }
 /// <summary>Appearance and interaction options for native menus using Material themes.</summary>
 public static class MenuAppearance
 {
+    public static readonly AttachedProperty<object?> LeadingIconProperty =
+        AvaloniaProperty.RegisterAttached<ComboBoxItem, object?>("LeadingIcon", typeof(MenuAppearance));
+    public static object? GetLeadingIcon(ComboBoxItem owner) => owner.GetValue(LeadingIconProperty);
+    public static void SetLeadingIcon(ComboBoxItem owner, object? value) => owner.SetValue(LeadingIconProperty, value);
+
+    public static readonly AttachedProperty<IDataTemplate?> LeadingIconTemplateProperty =
+        AvaloniaProperty.RegisterAttached<ComboBoxItem, IDataTemplate?>("LeadingIconTemplate", typeof(MenuAppearance));
+    public static IDataTemplate? GetLeadingIconTemplate(ComboBoxItem owner) => owner.GetValue(LeadingIconTemplateProperty);
+    public static void SetLeadingIconTemplate(ComboBoxItem owner, IDataTemplate? value) => owner.SetValue(LeadingIconTemplateProperty, value);
+
+    public static readonly AttachedProperty<object?> SelectedLeadingIconProperty =
+        AvaloniaProperty.RegisterAttached<ComboBoxItem, object?>("SelectedLeadingIcon", typeof(MenuAppearance));
+    public static object? GetSelectedLeadingIcon(ComboBoxItem owner) => owner.GetValue(SelectedLeadingIconProperty);
+    public static void SetSelectedLeadingIcon(ComboBoxItem owner, object? value) => owner.SetValue(SelectedLeadingIconProperty, value);
+
+    public static readonly AttachedProperty<IDataTemplate?> SelectedLeadingIconTemplateProperty =
+        AvaloniaProperty.RegisterAttached<ComboBoxItem, IDataTemplate?>("SelectedLeadingIconTemplate", typeof(MenuAppearance));
+    public static IDataTemplate? GetSelectedLeadingIconTemplate(ComboBoxItem owner) => owner.GetValue(SelectedLeadingIconTemplateProperty);
+    public static void SetSelectedLeadingIconTemplate(ComboBoxItem owner, IDataTemplate? value) => owner.SetValue(SelectedLeadingIconTemplateProperty, value);
+
+    public static readonly AttachedProperty<bool> ShowDefaultSelectionIndicatorProperty =
+        AvaloniaProperty.RegisterAttached<ComboBoxItem, bool>("ShowDefaultSelectionIndicator", typeof(MenuAppearance), true);
+    public static bool GetShowDefaultSelectionIndicator(ComboBoxItem owner) => owner.GetValue(ShowDefaultSelectionIndicatorProperty);
+    public static void SetShowDefaultSelectionIndicator(ComboBoxItem owner, bool value) => owner.SetValue(ShowDefaultSelectionIndicatorProperty, value);
+
     public static readonly AttachedProperty<Foundation.MaterialHorizontalArrangement?> HorizontalArrangementProperty =
         AvaloniaProperty.RegisterAttached<Control, Foundation.MaterialHorizontalArrangement?>("HorizontalArrangement", typeof(MenuAppearance));
     public static Foundation.MaterialHorizontalArrangement? GetHorizontalArrangement(MenuItem owner) => owner.GetValue(HorizontalArrangementProperty);

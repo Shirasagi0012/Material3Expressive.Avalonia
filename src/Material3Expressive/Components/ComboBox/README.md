@@ -133,6 +133,17 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 可编辑与只读共用这一套菜单。菜单默认与整个控件同宽，长菜单根据字段上方和下方较大的一侧限制高度，并留出 48 DIP 的窗口边距。可用 `MaxDropDownHeight="200"` 保留原先的高度上限；更短的菜单仍按内容测量。
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
+
+Expressive 选项通过 `MenuAppearance.LeadingIcon` 和 `SelectedLeadingIcon` 提供普通与选中图标；
+两者均支持同名的 `*Template`。两种图标同时存在时原位替换；只有选中图标时播放显隐动效。
+设置 `ShowDefaultSelectionIndicator="False"` 可取消内置选中勾，自定义选中内容仍然有效。
+这些属性作用于弹出选项；字段自身的图标仍由 `MaterialComboBox.LeadingIcon` 配置。
+
+```xml
+<ComboBoxItem Content="Favorite station" m3:MenuAppearance.LeadingIcon="{m3:Symbol Place}"
+              m3:MenuAppearance.SelectedLeadingIcon="{m3:Symbol Favorite}" />
+```
+
 项内容默认按逻辑起点排列，可通过 ComboBoxItem.HorizontalContentAlignment 覆盖。
 Catalog 另有独立项预览按钮，可在不关闭弹层的情况下观察快速反选效果。
 

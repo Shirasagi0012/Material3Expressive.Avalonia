@@ -46,7 +46,7 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 只有一组：没有组间距、组 hover 形变，也没有把分隔线解释成组。
 
 项主题对应 `SelectableDropdownMenuItem`：BodyLarge、外沿水平 4、内容水平 16、选中勾。
-勾的宽度和透明度使用与 `DropdownMenuLeadingIcon` 相同的 Transition；未选中宽度为 0 时，文本仍留出 8 DIP，对应 `MenuArrangement` 的 leading spacing。
+勾和自定义选中图标共同使用 `DropdownMenuLeadingIcon` 的 Transition；未选中宽度为 0 时，文本仍留出 8 DIP，对应 `MenuArrangement` 的 leading spacing。
 选中勾和下拉箭头使用固定 Core `internal/Icons.kt` 的 Check / ArrowDropDown 向量，24×24 画布按对应 Token 缩放。
 勾的普通、选中和禁用颜色分别使用 LeadingIcon、StandardSelectedContent 和 DisabledIcon；退出期间颜色立即切换，宽度和 alpha 继续过渡。
 RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部的 LayoutDirection.Ltr。
@@ -178,3 +178,8 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 `combo-box-label-scope-verified` 的 Filled / Outlined 聚焦、RTL 反向、禁用 6 例共 64 次采样，均重复稳定，无执行错误。64 ms 聚焦时从标签内容读取的进度同为 0.4998131；65 ms 禁用时两端进度都返回 0。截取该帧的实际图像中，自定义标签宽度相同，Avalonia 的颜色还在从聚焦色转到禁用色。Outlined 反向整条时间线在原门禁内，其他 5 条仍有中间帧差异。
 
 在最终 ComboBox 模板上复跑既有 `combo-box` 全族（`combo-box-scope-regression`），39 例均重复稳定、执行错误 0。5 例精确、29 例容差内，两个原禁用用例的全部结构读数已精确相等。剩余 5 例为两个聚焦时间线、两个空字段自然高度及一个已选值菜单。
+
+
+原生 ComboBoxItem 的两种 leading 槽沿固定 Menu.kt 的可空内容规则：两个槽都有内容时直接替换，
+只有选中槽时让 AnimatedVisibility 保留退出内容。模板本身也算作内容。没有配置选中槽时，
+只读 exposed 示例的 Check 是默认回退；关闭默认勾后两槽都空会释放整个前置间距。

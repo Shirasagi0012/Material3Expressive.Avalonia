@@ -156,7 +156,7 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
     public MaterialSpring? SizeAnimation { get => GetValue(SizeAnimationProperty); set => SetValue(SizeAnimationProperty, value); }
     public MaterialSpring? AlphaAnimation { get => GetValue(AlphaAnimationProperty); set => SetValue(AlphaAnimationProperty, value); }
     private DropdownMenuItem? _owner;
-    private MenuItem? _nativeOwner;
+    private Control? _nativeOwner;
     private AnimationChildScope? _animationScope;
     private Transition<bool>? _transition;
     private IDisposable? _opacityBinding;
@@ -180,16 +180,40 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
         if (_owner is null && _nativeOwner is null)
         { Stop(); presenter.Content = null; presenter.ContentTemplate = null; presenter.UpdateChild(); return; }
         var expressive = _owner?.IsExpressive ?? true;
-        var hasLeading = _owner?.HasLeading ?? _nativeOwner!.Icon is not null;
-        var hasSelected = _owner?.HasSelectedLeading ?? (_nativeOwner!.ToggleType != MenuItemToggleType.None && NativeSelectedIconTemplate is not null);
-        var selected = _owner?.Selected ?? _nativeOwner!.IsChecked;
+        object? leading, selectedLeading;
+        IDataTemplate? leadingTemplate, selectedTemplate;
+        bool selected;
+        if (_owner is { } standalone)
+        {
+            (leading, leadingTemplate) = (standalone.LeadingIcon, standalone.LeadingIconTemplate);
+            (selectedLeading, selectedTemplate) = (standalone.SelectedLeadingIcon, standalone.SelectedLeadingIconTemplate);
+            selected = standalone.Selected;
+        }
+        else if (_nativeOwner is ComboBoxItem option)
+        {
+            (leading, leadingTemplate) = (MenuAppearance.GetLeadingIcon(option), MenuAppearance.GetLeadingIconTemplate(option));
+            selectedLeading = MenuAppearance.GetSelectedLeadingIcon(option);
+            selectedTemplate = MenuAppearance.GetSelectedLeadingIconTemplate(option);
+            if (selectedLeading is null && selectedTemplate is null && MenuAppearance.GetShowDefaultSelectionIndicator(option))
+                selectedTemplate = NativeSelectedIconTemplate;
+            selected = option.IsSelected;
+        }
+        else
+        {
+            var item = (MenuItem)_nativeOwner!;
+            (leading, leadingTemplate) = (item.Icon, null);
+            (selectedLeading, selectedTemplate) = (null, item.ToggleType != MenuItemToggleType.None ? NativeSelectedIconTemplate : null);
+            selected = item.IsChecked;
+        }
+        var hasLeading = leading is not null || leadingTemplate is not null;
+        var hasSelected = selectedLeading is not null || selectedTemplate is not null;
         var selectedIcon = expressive && hasSelected && selected;
         _animated = expressive && !hasLeading && hasSelected;
         // Retain the selected icon through its exit, exactly as AnimatedVisibility does.
         var retained = _transition is { } running && (running.CurrentState || running.TargetState || running.IsRunning);
         var showSelected = selectedIcon || _animated && retained;
-        presenter.Content = showSelected ? _owner?.SelectedLeadingIcon : _owner is { } owner ? owner.LeadingIcon : _nativeOwner!.Icon;
-        presenter.ContentTemplate = showSelected ? _owner is { } selectedOwner ? selectedOwner.SelectedLeadingIconTemplate : NativeSelectedIconTemplate : _owner?.LeadingIconTemplate;
+        presenter.Content = showSelected ? selectedLeading : leading;
+        presenter.ContentTemplate = showSelected ? selectedTemplate : leadingTemplate;
         presenter.UpdateChild();
         var visible = hasLeading || expressive && hasSelected && selected;
         IsVisible = hasLeading || expressive && hasSelected;
@@ -266,7 +290,7 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _nativeOwner = TemplatedParent as MenuItem;
+        _nativeOwner = TemplatedParent is MenuItem or ComboBoxItem ? (Control)TemplatedParent : null;
         if (_nativeOwner is not null) _nativeOwner.PropertyChanged += NativePropertyChanged;
         Refresh();
         AnimationScope.AddScopeChangedHandler(this, ScopeRebuilt);
@@ -290,7 +314,10 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
     }
     private void NativePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == MenuItem.IsCheckedProperty || change.Property == MenuItem.IconProperty || change.Property == MenuItem.ToggleTypeProperty)
+        if (change.Property == MenuItem.IsCheckedProperty || change.Property == MenuItem.IconProperty || change.Property == MenuItem.ToggleTypeProperty
+            || change.Property == ComboBoxItem.IsSelectedProperty || change.Property == MenuAppearance.LeadingIconProperty
+            || change.Property == MenuAppearance.LeadingIconTemplateProperty || change.Property == MenuAppearance.SelectedLeadingIconProperty
+            || change.Property == MenuAppearance.SelectedLeadingIconTemplateProperty || change.Property == MenuAppearance.ShowDefaultSelectionIndicatorProperty)
             Refresh();
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

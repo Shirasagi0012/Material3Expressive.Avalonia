@@ -102,6 +102,8 @@ class MenuCases {
         var selected by mutableStateOf(config.selected)
         var hasSupporting by mutableStateOf(config.supporting)
         var hasTrailing by mutableStateOf(config.trailing)
+        val leadingProbe=Probe()
+        val selectedLeadingProbe=Probe()
         val supportingProbe=Probe()
         val trailingProbe=Probe()
         var hasIcon by mutableStateOf(config.icon)
@@ -121,7 +123,7 @@ class MenuCases {
                                 Icon(Icons.Filled.Check,null,Modifier.size(24.dp))
                             }) else if(hasIcon) ({
                                 val size=if(config.variant=="baseline") 24.dp else 20.dp
-                                Box(Modifier.size(size).background(LocalContentColor.current))
+                                Box(leadingProbe.modifier().size(size).background(LocalContentColor.current))
                             }) else null
                             if(config.variant=="baseline") {
                                 // DropdownMenuContent's outer Surface supplies contentColorFor(containerColor).
@@ -145,7 +147,7 @@ class MenuCases {
                                     else->MenuDefaults.DropdownMenuItemHorizontalArrangement
                                 },
                                 contentPadding=if(config.comboItem) ExposedDropdownMenuDefaults.ItemContentPadding else MenuDefaults.DropdownMenuSelectableItemContentPadding,
-                                selectedLeadingIcon=if(config.nativeCheck) ({Icon(Icons.Filled.Check,null,Modifier.size(20.dp))}) else if(config.selectedIcon) ({Box(Modifier.size(20.dp).background(LocalContentColor.current))}) else null,
+                                selectedLeadingIcon=if(config.nativeCheck) ({Icon(Icons.Filled.Check,null,Modifier.size(20.dp))}) else if(config.selectedIcon) ({Box(selectedLeadingProbe.modifier().size(20.dp).background(LocalContentColor.current))}) else null,
                                 colors=if(config.variant=="vibrant") MenuDefaults.selectableItemVibrantColors() else MenuDefaults.selectableItemColors())
                         }
                         // Native menus intentionally have no shadow (the established native theme adaptation).
@@ -160,7 +162,8 @@ class MenuCases {
             ProbePoint("item","item",null,listOf(flag("selected",selected,definition="menu.selected"),
                 number("clicks",clicks.toDouble(),"count",definition="menu.click-count"),
                 number("cornerRadius",cornerRadius(),"dip",category="motion",definition="menu.item.visible-rounded-corner",source="cached Surface GraphicsLayerOwnerLayer.outline / density")))) + listOfNotNull(
-            slotGeometry("supporting",supportingProbe),slotGeometry("trailing",trailingProbe))
+            slotGeometry("supporting",supportingProbe),slotGeometry("trailing",trailingProbe),
+            slotGeometry("leading",leadingProbe),slotGeometry("selected-leading",selectedLeadingProbe))
         private fun slotGeometry(id:String,probe:Probe):ProbePoint? {
             if(!config.comboItem || probe.coordinates?.isAttached!=true) return null
             return ProbePoint(id,id,null,probe.geometry().filter { it.name=="box" || it.name=="size" })

@@ -94,6 +94,7 @@ public sealed class MenuCases
         Action<bool> select;
         var iconSize = config.Variant == "baseline" ? 24 : 20;
         var icon = new MenuMarker(new Size(iconSize, iconSize));
+        var selectedIcon = new MenuMarker(new Size(iconSize, iconSize));
         var trailing = new MenuMarker(new Size(20, 20));
         var supporting = new MenuMarker(new Size(72, 28));
         if (independent)
@@ -119,6 +120,9 @@ public sealed class MenuCases
         else if (config.ComboItem)
         {
             var comboItem = new ComboBoxItem { Content = marker, IsSelected = config.Selected };
+            MenuAppearance.SetLeadingIcon(comboItem, config.Icon ? icon : null);
+            MenuAppearance.SetSelectedLeadingIcon(comboItem, config.SelectedIcon ? selectedIcon : null);
+            MenuAppearance.SetShowDefaultSelectionIndicator(comboItem, config.NativeCheck);
             MenuAppearance.SetSupportingText(comboItem, config.Supporting ? supporting : null);
             MenuAppearance.SetTrailingContent(comboItem, config.Trailing ? trailing : null);
             if (config.Arrangement is { } arrangement)
@@ -165,6 +169,8 @@ public sealed class MenuCases
             new("content", "content", null, AvaloniaMeasurements.Geometry(marker, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
             .. SlotGeometry("supporting", supporting),
             .. SlotGeometry("trailing", trailing),
+            .. SlotGeometry("leading", icon),
+            .. SlotGeometry("selected-leading", selectedIcon),
             new("item", "item", null,
             [
                 Measurement.Flag("selected", selected(), definition: "menu.selected", source: independent ? "SelectableDropdownMenuItem.IsSelected" : config.ComboItem ? "native ComboBoxItem.IsSelected" : "native MenuItem.IsChecked"),
@@ -191,6 +197,7 @@ public sealed class MenuCases
         void SetIcon(object? value)
         {
             if (item is DropdownMenuItem dropdown) dropdown.LeadingIcon = value;
+            else if (item is ComboBoxItem option) MenuAppearance.SetLeadingIcon(option, value);
             else ((MenuItem)item).Icon = value;
         }
         switch (config.Action)
