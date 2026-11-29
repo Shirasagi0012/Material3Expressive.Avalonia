@@ -54,14 +54,14 @@
       <Setter Property="ScrollViewer.BringIntoViewOnFocusChange" Value="False" />
       <Setter Property="Template">
         <ControlTemplate>
-          <ScrollContentPresenter x:Name="PART_ContentPresenter" Background="Transparent">
+          <m3:TabRowScrollPresenter x:Name="PART_ContentPresenter" Background="Transparent">
             <ScrollContentPresenter.GestureRecognizers>
               <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
                   CanVerticallyScroll="False" IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}"
                   Offset="{Binding Offset, ElementName=PART_ContentPresenter}" Viewport="{Binding Viewport, ElementName=PART_ContentPresenter}"
                   Extent="{Binding Extent, ElementName=PART_ContentPresenter}" />
             </ScrollContentPresenter.GestureRecognizers>
-          </ScrollContentPresenter>
+          </m3:TabRowScrollPresenter>
         </ControlTemplate>
       </Setter>
     </ControlTheme>

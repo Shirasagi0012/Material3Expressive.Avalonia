@@ -89,6 +89,28 @@ position.ScrollTo(0);
 
 `Value`、`MaxValue`、`ViewportSize` 使用物理像素，RTL 从逻辑起点计数。程序动画使用调用方的帧作用域，可传入自定义规格与 CancellationToken；正常结束返回 true，中断返回 false。`ScrollTo` 同步返回实际消耗的像素数。保存 Value 后可用 `new TabRowScrollState(value)` 恢复；初次布局和切换选中项仍遵循标签栏的居中规则。Legacy 的滚动状态由栏内部持有。
 
+`ScrollByAsync` / `AnimateScrollByAsync` 接受相对物理像素距离并返回实际消耗量。
+`CanScrollForward`、`CanScrollBackward`、`LastScrolledForward`、`LastScrolledBackward`
+和 `IsScrollInProgress` 可绑定，用于导航按钮或滚动提示。原始增量 `DispatchRawDelta` 绕过互斥与方向记录。
+Catalog 的 “Next viewport” 滚动一个视口，“Stop” 可中断动画。
+
+需要让多个增量共同占用滚动状态时，在 UI 线程使用 `ScrollAsync`。同级或更高优先级会取消旧操作，
+待其退出后开始；较低优先级的异步调用以取消结束。回调收到的 `scrollBy` 只在本次操作内有效。
+
+```csharp
+await position.ScrollAsync(async (scrollBy, token) =>
+{
+    scrollBy(32);
+    await Task.Delay(120, token);
+    scrollBy(64);
+}, ComposeAnimation.Runtime.MutatePriority.UserInput);
+```
+
+`StopScrollAsync(priority)` 等待被中断的操作清理完成。触摸滚动持有 UserInput 优先级直到手势结束；
+PreventUserInput 操作期间阻止该栏的横向手势与滚轮。原有同步 `ScrollTo` 遇到更高优先级返回零，
+`AnimateScrollToAsync` 保留中断时返回 false 的契约。
+
+
 `Variant="Legacy"` 提供固定基线旧 `TabRow` / `ScrollableTabRow` 的两种外观和行为，两个入口均可使用：
 
 ```xml

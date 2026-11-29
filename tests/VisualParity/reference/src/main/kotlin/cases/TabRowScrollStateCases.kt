@@ -2,6 +2,11 @@
 package parity
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.stopScroll
+import kotlinx.coroutines.awaitCancellation
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -35,12 +40,31 @@ class TabRowScrollStateCases {
                 writer.submit(host.snapshot(id, id, listOf(
                     ProbePoint("scroll", "scroll", null, listOf(
                         number("value", state.value.toDouble(), "px"), number("maximum", state.maxValue.toDouble(), "px"),
-                        number("viewport", state.viewportSize.toDouble(), "px"), number("selected", scene.selected.toDouble(), "index"))),
+                        number("viewport", state.viewportSize.toDouble(), "px"), number("selected", scene.selected.toDouble(), "index"),
+                        flag("scrolling",state.isScrollInProgress), flag("forward",state.canScrollForward),
+                        flag("backward",state.canScrollBackward), flag("last-forward",state.lastScrolledForward),
+                        flag("last-backward",state.lastScrolledBackward))),
                     ProbePoint("tab", "tab", null, scene.tabs[2].geometry().filter { it.name == "box" || it.name == "size" }))))
             }
             fun jump(value: Int) { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.scrollTo(value) } }
             at(0, "initial")
-            if (config.action == "jump") {
+            fun mutation(block: suspend () -> Unit) { scope.launch(start = CoroutineStart.UNDISPATCHED) { block() } }
+            if(config.action == "relative") {
+                at(1000,"forward"){mutation { state.scrollBy(137.25f) }}
+                at(17000,"back"){mutation { state.scrollBy(-17.5f) }}
+                at(33000,"raw"){state.dispatchRawDelta(3f)}
+                at(49000,"animated"){mutation { state.animateScrollBy(421.75f) }}
+                at(80000,"in-flight")
+                at(800000,"settled")
+                at(801000,"clamp"){mutation { state.scrollBy(9000f) }}
+                at(817000,"at-bound"){mutation { state.scrollBy(1f) }}
+            } else if(config.action == "priority") {
+                at(1000,"hold"){mutation { state.scroll(MutatePriority.UserInput) { scrollBy(137f); awaitCancellation() } }}
+                at(17000,"lower-priority"){mutation { state.scrollBy(-40f) }}
+                at(33000,"interrupt"){mutation { state.stopScroll(MutatePriority.PreventUserInput) }}
+                at(48000,"stopped")
+                at(49000,"reverse"){mutation { state.scrollBy(-40f) }}
+            } else if (config.action == "jump") {
                 at(1000, "jump") { jump(301) }
                 at(17000, "past-end") { jump(4500) }
                 at(33000, "grow") { scene.width = 300.0 }

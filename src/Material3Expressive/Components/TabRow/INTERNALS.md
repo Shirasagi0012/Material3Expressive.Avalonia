@@ -59,7 +59,7 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 
 固定两仓 Foundation Scroll.kt 相同。依据本轮外部状态 API 授权，将原来仅供选中项居中使用的整数物理位置与 Float 余量移入 TabRowScrollState。Primary / Secondary 的 scrollState 形参对应 TabRow.ScrollState 或原生 TabRowAppearance.ScrollState；Legacy 继续采用内部状态。经过视口测量更新 maxValue 与 viewportSize；滚轮或原生偏移变化回写状态。程序动画和选择居中共用 animateScrollBy 的增量消费，实际滚动、跳转和新动画可中断旧任务。替换状态解除旧视口订阅并重新执行首次选择居中，调用方显式提供时钟的动画可在视口外继续；组件发起的居中随挂载释放。
 
-原生手势仍沿用既有输入适配。未提供 Foundation 任意 scroll block 或拖动交互源。未测量时 maxValue 为 Int.MaxValue；直接在固定 Core 的 ScrollState 上从 0 跳至该极值，再在恢复的状态上回到 0，Float 运算的实际结果依次为 2147483647 与 -1。这一极端边界保留上游行为。
+原生手势仍沿用既有输入适配。当时未提供 Foundation 任意 scroll block 或拖动交互源。未测量时 maxValue 为 Int.MaxValue；直接在固定 Core 的 ScrollState 上从 0 跳至该极值，再在恢复的状态上回到 0，Float 运算的实际结果依次为 2147483647 与 -1。这一极端边界保留上游行为。
 
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
 指示器模板由 Row 放在动画后的目标矩形内；默认 Primary 高 3、圆角 3，Secondary 高 3、矩形。
@@ -297,3 +297,15 @@ Secondary 改为起点对齐，其测量仍填可用宽度，修复后 `tab-indi
 （Core 的视口仍为 960 px，Avalonia 已为 1200 px），48 ms 的布局帧恢复一致。
 运行时换入新状态的四例在选中项重新居中的中间帧不同，96 ms 的示例为 Core 180 px、Avalonia 173 px；
 终点一致。原有选中居中反转回归 10 个采样、599 项观察完全一致。
+
+
+滚动操作现按固定 Foundation Scroll.kt / DefaultScrollableState 接入 ComposeAnimation 的 MutatorMutex。
+ScrollAsync 把实际消费函数限于当前操作的生命周期；ScrollBy、相对动画和选中居中共用该互斥。
+方向仅由消费量更新；raw delta 保留原有像素舍入和小数余额。模板内的 TabRowScrollPresenter
+先处理仅冒泡的 ScrollGesture，原生 presenter 随后执行位移。手势结束、换状态或卸载会释放用户操作。
+滚轮沿用平台同步处理；此入口不把滚轮包装成可跨帧观察的拖动。拖动交互事件源另行接入。
+双端 tab-row-scroll-state 的新增 relative、priority 八例在两种宿主、LTR / RTL 下均精确相等。
+原 jump 的视口更新首帧差异仍在；没有改动容差。相对动画、互斥拒绝和中断同时比较位置、方向、
+可滚动边界、运行标志、选中项和标签实际布局。
+原 replace 在替换当次布局及下一帧也有差异，如 LTR 的下一帧位置为 Core 180 px、本地 173 px，
+最终定位相等。该时间线保留双端数据。

@@ -36,12 +36,10 @@ internal sealed class TabRowChrome : Panel
     {
         AddHandler(PointerWheelChangedEvent, (_, e) =>
         {
-            if (Scrollable && (e.Delta.X != 0 || e.Delta.Y != 0 && e.KeyModifiers.HasFlag(KeyModifiers.Shift))) Content.InterruptScroll();
+            if (!Scrollable || e.Delta.X == 0 && (e.Delta.Y == 0 || !e.KeyModifiers.HasFlag(KeyModifiers.Shift))) return;
+            if (Content.PreventsUserInput) e.Handled = true;
+            else Content.InterruptScroll();
         }, RoutingStrategies.Tunnel);
-        AddHandler(ScrollGestureEvent, (_, e) =>
-        {
-            if (Scrollable && e.Delta.X != 0) Content.InterruptScroll();
-        }, RoutingStrategies.Bubble, handledEventsToo: true);
     }
     public static readonly StyledProperty<Control?> OwnerProperty = AvaloniaProperty.Register<TabRowChrome, Control?>(nameof(Owner));
     public static readonly StyledProperty<IBrush?> ContentColorProperty = AvaloniaProperty.Register<TabRowChrome, IBrush?>(nameof(ContentColor));
@@ -420,6 +418,7 @@ internal sealed class TabRowContent : Panel
         if (ReferenceEquals(_scrollState, state)) return;
         _scrollGeneration++;
         _centering?.Cancel();
+        EndNativeGesture();
         if (_scrollState is { } old) old.PropertyChanged -= ScrollStateChanged;
         _selectedForScroll = null;
         _scrollState = state;
@@ -487,6 +486,49 @@ internal sealed class TabRowContent : Panel
                 if (ReferenceEquals(_centering, centering)) _centering = null;
             }
         }, "Tab scroll target");
+    }
+
+    private int? _gestureId;
+    private TaskCompletionSource? _gestureEnd;
+    private bool _gestureAccepted;
+    internal bool PreventsUserInput => _scrollState?.PreventsUserInput == true;
+
+    internal bool AcceptNativeGesture(int id)
+    {
+        if (_scrollState is not { } state) return true;
+        if (_gestureId == id) return _gestureAccepted && !PreventsUserInput;
+        EndNativeGesture();
+        _gestureId = id;
+        if (PreventsUserInput) return false;
+        _scrollGeneration++;
+        var end = _gestureEnd = new TaskCompletionSource();
+        _ = HoldGestureAsync();
+        return _gestureAccepted;
+
+        async Task HoldGestureAsync()
+        {
+            try
+            {
+                await state.ScrollAsync(async (_, token) =>
+                {
+                    if (!ReferenceEquals(_gestureEnd, end)) return;
+                    _gestureAccepted = true;
+                    try { await end.Task.WaitAsync(token); }
+                    finally { if (ReferenceEquals(_gestureEnd, end)) _gestureAccepted = false; }
+                }, MutatePriority.UserInput);
+            }
+            catch (OperationCanceledException) { } // Higher priority operation won the gesture.
+        }
+    }
+
+    internal void EndNativeGesture(int? id = null)
+    {
+        if (id is not null && id != _gestureId) return;
+        _gestureId = null;
+        _gestureAccepted = false;
+        var end = _gestureEnd;
+        _gestureEnd = null;
+        end?.TrySetResult();
     }
 
     internal void InterruptScroll()

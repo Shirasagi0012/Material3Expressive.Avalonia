@@ -1,4 +1,5 @@
 using Avalonia;
+using ComposeAnimation.Runtime;
 using Avalonia.Media;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -20,6 +21,74 @@ namespace Material3Expressive.Tests;
 
 public class TabRowTests
 {
+    [AvaloniaFact]
+    public async Task ScopedScrollArbitratesPrioritiesAndReportsConsumption()
+    {
+        var state = new TabRowScrollState();
+        state.SetLayout(120, 60);
+        Assert.True(state.CanScrollForward);
+        Assert.False(state.CanScrollBackward);
+        var release = new TaskCompletionSource();
+        Func<float, float>? captured = null;
+        var user = state.ScrollAsync(async (scrollBy, token) =>
+        {
+            captured = scrollBy;
+            Assert.True(state.IsScrollInProgress);
+            Assert.Equal(0f, scrollBy(float.NaN));
+            Assert.Equal(120f, scrollBy(150));
+            await release.Task.WaitAsync(token);
+        }, MutatePriority.UserInput);
+        Assert.True(state.LastScrolledForward);
+        Assert.False(state.CanScrollForward);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => state.ScrollByAsync(-20));
+        Assert.Equal(0f, state.ScrollTo(30));
+        await state.StopScrollAsync(MutatePriority.PreventUserInput);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => user);
+        Assert.ThrowsAny<OperationCanceledException>(() => captured!(1));
+        Assert.False(state.IsScrollInProgress);
+        Assert.Equal(-30f, await state.ScrollByAsync(-30));
+        Assert.True(state.LastScrolledBackward);
+        state.DispatchRawDelta(2);
+        Assert.True(state.LastScrolledBackward);
+        await state.ScrollAsync((scrollBy, _) => { captured = scrollBy; return Task.CompletedTask; });
+        Assert.Throws<InvalidOperationException>(() => captured!(1));
+        Assert.Equal(28f, await state.ScrollByAsync(100));
+        Assert.Equal(0f, await state.ScrollByAsync(1));
+        Assert.False(state.LastScrolledForward);
+        Assert.False(state.LastScrolledBackward);
+    }
+
+    [AvaloniaFact]
+    public async Task NativeGestureHoldsUserPriorityAndCanBePreventedOrInterrupted()
+    {
+        var state = new TabRowScrollState();
+        var row = new TabRow { IsScrollable = true, ScrollState = state, Width = 200 };
+        for (var i = 0; i < 8; i++) row.Items.Add(new Tab { Content = $"Option {i}" });
+        var window = Show(row);
+        try
+        {
+            var presenter = row.GetVisualDescendants().OfType<TabRowScrollPresenter>().Single();
+            var release = new TaskCompletionSource();
+            var locked = state.ScrollAsync((_, token) => release.Task.WaitAsync(token), MutatePriority.PreventUserInput);
+            var blocked = new ScrollGestureEventArgs(1, new Vector(50, 0));
+            presenter.RaiseEvent(blocked);
+            Assert.True(blocked.ShouldEndScrollGesture);
+            Assert.Equal(0, presenter.Offset.X);
+            release.SetResult();
+            await locked;
+            presenter.RaiseEvent(new ScrollGestureEndedEventArgs(1));
+            presenter.RaiseEvent(new ScrollGestureEventArgs(2, new Vector(40, 0)));
+            window.UpdateLayout();
+            Assert.True(state.IsScrollInProgress);
+            Assert.True(presenter.Offset.X > 0);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => state.ScrollByAsync(10));
+            presenter.RaiseEvent(new ScrollGestureEndedEventArgs(2));
+            await state.ScrollByAsync(10);
+            Assert.False(state.IsScrollInProgress);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void UnmeasuredStateCanSaveAndRestoreTheIntegerPosition()
     {
@@ -270,6 +339,7 @@ public class TabRowTests
             var manualOffset = scroller.Offset.X;
             for (var i = 7; i <= 30; i++) { clock.SendFrame(TimeSpan.FromMilliseconds(i * 16)); window.UpdateLayout(); }
             Assert.Equal(manualOffset, scroller.Offset.X);
+            if (gesture) ((Control)scroller.Content!).RaiseEvent(new ScrollGestureEndedEventArgs(1));
             row.SelectedIndex = 0; window.UpdateLayout();
             for (var i = 31; i <= 60; i++) { clock.SendFrame(TimeSpan.FromMilliseconds(i * 16)); window.UpdateLayout(); }
             Assert.Equal(0, scroller.Offset.X);

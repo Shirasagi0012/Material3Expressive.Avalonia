@@ -16,6 +16,16 @@ public partial class TabRowDemo : Window
         InitializeComponent();
     }
     private void OnScrollToStart(object? sender, RoutedEventArgs e) => AlbumTabs.ScrollState!.ScrollTo(0);
+    private async void OnNextViewport(object? sender, RoutedEventArgs e)
+    {
+        var state = AlbumTabs.ScrollState!;
+        try { await state.AnimateScrollByAsync(state.ViewportSize, AnimationScope.Get(AlbumTabs)); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async void OnStopScroll(object? sender, RoutedEventArgs e) =>
+        await AlbumTabs.ScrollState!.StopScrollAsync(ComposeAnimation.Runtime.MutatePriority.PreventUserInput);
+
     private async void OnScrollToEnd(object? sender, RoutedEventArgs e)
     {
         var state = AlbumTabs.ScrollState!;
