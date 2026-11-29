@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Documents;
 using Avalonia.Styling;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 
@@ -26,7 +27,9 @@ public sealed class MenuInteractionSourceCases
     }
 
     [ParityScenario("behavior", Data = nameof(Configurations))]
-    public async Task Behavior(CaptureWriter writer)
+    public Task Behavior(CaptureWriter writer) => Capture(writer);
+
+    internal static async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<MenuSourceConfig>();
         await using var host = new AvaloniaHost(writer, 240, 128);
@@ -35,6 +38,8 @@ public sealed class MenuInteractionSourceCases
         host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse("#1D1B20");
         Control control = c.Kind switch
         {
+            "combo-baseline" => new ComboBoxItem { Theme = (ControlTheme)host.Window.FindResource("MaterialBaselineComboBoxItemTheme")! },
+            "combo-expressive" => new ComboBoxItem(),
             "native-baseline" => new MenuItem { Theme = (ControlTheme)host.Window.FindResource("MaterialBaselineMenuItemTheme")! },
             "native-expressive" => new MenuItem { Theme = (ControlTheme)host.Window.FindResource("MaterialVerticalMenuItemTheme")! },
             "expressive" => new DropdownMenuItem { Shapes = MenuDefaults.ItemShape(0, 1) },
@@ -43,17 +48,19 @@ public sealed class MenuInteractionSourceCases
             _ => new DropdownMenuItem()
         };
         // Native Margin is outside Bounds; Compose's outer modifier includes item padding.
-        Control allocation = control is MenuItem ? new Grid { Width = 180, Children = { control } } : control;
-        if (control is not MenuItem) control.Width = 180;
+        Control allocation = control is MenuItem or ComboBoxItem ? new Grid { Width = 180, Children = { control } } : control;
+        if (control is not (MenuItem or ComboBoxItem)) control.Width = 180;
         if (c.Kind == "expressive") control.Theme = (ControlTheme)host.Window.FindResource("MaterialExpressiveDropdownMenuItemTheme")!;
         var marker = new Border { Width = 32, Height = 16, Background = Brushes.Blue };
         var clicks = 0;
         if (control is MenuItem native) { native.Header = marker; native.Click += (_, _) => clicks++; }
+        else if (control is ComboBoxItem option) option.Content = marker;
         else { var item = (DropdownMenuItem)control; item.Content = marker; item.Click += (_, _) => clicks++; }
         var source = new MaterialInteractionSource();
         void SetSource(MaterialInteractionSource? value)
         {
             if (control is MenuItem native) MenuAppearance.SetInteractionSource(native, value);
+            else if (control is ComboBoxItem option) MenuAppearance.SetInteractionSource(option, value);
             else ((DropdownMenuItem)control).InteractionSource = value;
         }
         SetSource(source);
@@ -63,7 +70,7 @@ public sealed class MenuInteractionSourceCases
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         long next = 16000;
         void Advance(long t) { while (next <= t) { host.Frame(next); next += 16000; } host.AdvanceTo(t); }
-        bool Selected() => control is MenuItem native ? native.IsChecked : ((DropdownMenuItem)control).Selected;
+        bool Selected() => control switch { MenuItem native => native.IsChecked, ComboBoxItem option => option.IsSelected, _ => ((DropdownMenuItem)control).Selected };
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("control", c.Kind, null,
             [.. AvaloniaMeasurements.Geometry(allocation, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("state", Selected() ? 1 : 0, "enum", definition: "menu-source.state"),
@@ -72,8 +79,13 @@ public sealed class MenuInteractionSourceCases
         void Times(params long[] ts) { foreach (var t in ts) { Advance(t); host.Draw(); Sample($"time-{t}"); } }
         void Mutate(long t, string id, Action action, bool sample = true)
         { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
-        var press = new MaterialInteractionEvent.Press(new Point(40, 24));
-        var second = new MaterialInteractionEvent.Press(new Point(40, 24));
+        // Compose Press is indication-local. ComboBoxItem includes the chrome margin in
+        // its Bounds, so translate the reference surface point into the public owner's space.
+        var origin = c.Kind == "combo-expressive"
+            ? control.GetVisualDescendants().OfType<MaterialSurface>().Single().TranslatePoint(new Point(40, 22), control)!.Value
+            : new Point(40, 24);
+        var press = new MaterialInteractionEvent.Press(origin);
+        var second = new MaterialInteractionEvent.Press(origin);
         var hover = new MaterialInteractionEvent.HoverEnter();
         var drag = new MaterialInteractionEvent.DragStart();
         Sample("initial");

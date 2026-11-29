@@ -134,6 +134,10 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
 
+两种选项都接受 `MenuAppearance.InteractionSource`。可监听原生指针和焦点事件，
+或向源发送配对的 `Press` / `Release` 来显示反馈。外部反馈不会更改选项或关闭菜单。
+源属于每个选项容器；设为 null 后使用该模板自己的交互源。Catalog 会显示预览选项收到的事件。
+
 Baseline 选项可设置 `MenuAppearance.LeadingIcon`、`TrailingContent` 或对应模板。
 两端图标槽各以 24 DIP 为首选最小宽度，标签与存在的图标留出 12 DIP；移除槽会释放间距。
 Baseline 选中后仍显示同一组内容。Catalog 的可编辑 Filter 示例展示了这种组合。

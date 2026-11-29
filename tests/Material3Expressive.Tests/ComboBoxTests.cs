@@ -25,6 +25,54 @@ namespace Material3Expressive.Tests;
 public class ComboBoxTests
 {
     [AvaloniaTheory]
+    [InlineData(ComboBoxMenuVariant.Baseline)]
+    [InlineData(ComboBoxMenuVariant.Expressive)]
+    public void OptionSourcePairsNativeHoverAndPressWithoutSelectingFromExternalFeedback(ComboBoxMenuVariant variant)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            MaterialComboBox.SetMenuVariant(box, variant);
+            var row = new ComboBoxItem { Content = "Station" };
+            var source = new MaterialInteractionSource();
+            var events = new List<MaterialInteractionEvent>();
+            source.Interaction += events.Add;
+            MenuAppearance.SetInteractionSource(row, source);
+            box.Items.Add("Airport");
+            box.Items.Add(row);
+            box.SelectedIndex = 0;
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var controller = MaterialInteraction.GetOrCreate(row);
+            var external = new MaterialInteractionEvent.Press(new Point(10, 10));
+            source.Emit(external);
+            Assert.True(controller.Interaction.HasFlag(InteractionState.Pressed));
+            source.Emit(new MaterialInteractionEvent.CancelPress(external));
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.True(box.IsDropDownOpen);
+            var center = row.TranslatePoint(new Rect(row.Bounds.Size).Center, window)!.Value;
+            window.MouseMove(center);
+            var hover = Assert.Single(events.OfType<MaterialInteractionEvent.HoverEnter>());
+            var replacement = new MaterialInteractionSource();
+            MenuAppearance.SetInteractionSource(row, replacement);
+            Assert.Same(hover, Assert.Single(events.OfType<MaterialInteractionEvent.HoverExit>()).Start);
+            events.Clear();
+            replacement.Interaction += events.Add;
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
+            Settle(clock, window);
+            var press = Assert.Single(events.OfType<MaterialInteractionEvent.Press>());
+            Assert.Same(press, Assert.Single(events.OfType<MaterialInteractionEvent.Release>()).Start);
+            Assert.Equal(1, box.SelectedIndex);
+            Assert.False(box.IsDropDownOpen);
+            replacement.Emit(external);
+            Assert.False(controller.Interaction.HasFlag(InteractionState.Pressed));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void BaselineOptionKeepsIconsAtTheRowEdgesAndReleasesAbsentSlots(bool rtl)

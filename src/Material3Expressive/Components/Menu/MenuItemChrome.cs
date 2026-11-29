@@ -42,7 +42,7 @@ internal sealed class MenuItemChrome : Decorator
     public static readonly StyledProperty<CornerRadius> SelectedCornerRadiusProperty = AvaloniaProperty.Register<MenuItemChrome, CornerRadius>(nameof(SelectedCornerRadius));
     public CornerRadius SelectedCornerRadius { get => GetValue(SelectedCornerRadiusProperty); set => SetValue(SelectedCornerRadiusProperty, value); }
     private MenuItemShapeMotion? _shapeMotion;
-    private MenuItem? _keyboardOwner;
+    private Control? _sourceOwner;
     private readonly MaterialInteractionSource _localSource = new();
 
     static MenuItemChrome() => AffectsMeasure<MenuItemChrome>(MinimumContainerWidthProperty, MaximumIntrinsicWidthProperty,
@@ -71,15 +71,17 @@ internal sealed class MenuItemChrome : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (TemplatedParent is MenuItem owner)
+        if (TemplatedParent is MenuItem or ComboBoxItem)
         {
-            _keyboardOwner = owner;
+            var owner = _sourceOwner = (Control)TemplatedParent;
             owner.PropertyChanged += OnOwnerPropertyChanged;
-            MaterialInteraction.GetOrCreate(owner).ConnectSource(MenuAppearance.GetInteractionSource(owner) ?? _localSource);
-            owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
-            owner.AddHandler(InputElement.KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+            MaterialInteraction.GetOrCreate(owner).ConnectSource(owner.GetValue(MenuAppearance.InteractionSourceProperty) ?? _localSource);
+            if (owner is MenuItem)
+            {
+                owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+                owner.AddHandler(InputElement.KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+            }
         }
-        if (TemplatedParent is ComboBoxItem comboItem) comboItem.PropertyChanged += OnOwnerPropertyChanged;
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("Menu item chrome");
         AnimationScope.AddScopeChangedHandler(this, ScopeRebuilt);
         RefreshShape();
@@ -93,16 +95,18 @@ internal sealed class MenuItemChrome : Decorator
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (TemplatedParent is ComboBoxItem comboItem) comboItem.PropertyChanged -= OnOwnerPropertyChanged;
         _shapeMotion?.Dispose(); _shapeMotion = null;
         AnimationScope.RemoveScopeChangedHandler(this, ScopeRebuilt);
-        if (_keyboardOwner is { } owner)
+        if (_sourceOwner is { } owner)
         {
             owner.PropertyChanged -= OnOwnerPropertyChanged;
             MaterialInteraction.GetOrCreate(owner).ConnectSource(null);
-            owner.RemoveHandler(InputElement.KeyDownEvent, OnOwnerKeyDown);
-            owner.RemoveHandler(InputElement.KeyUpEvent, OnOwnerKeyUp);
-            _keyboardOwner = null;
+            if (owner is MenuItem)
+            {
+                owner.RemoveHandler(InputElement.KeyDownEvent, OnOwnerKeyDown);
+                owner.RemoveHandler(InputElement.KeyUpEvent, OnOwnerKeyUp);
+            }
+            _sourceOwner = null;
         }
         _attachScope?.Dispose(); _attachScope = null;
         _color = null; _pending = false;
@@ -125,7 +129,7 @@ internal sealed class MenuItemChrome : Decorator
     {
         // The shared controller limits keyboard activation to Button owners. Bridge native
         // MenuItem feedback here; DefaultMenuInteractionHandler still owns Enter activation.
-        if (_keyboardOwner is { } owner && ReferenceEquals(e.Source, owner) && e.Key == Key.Enter)
+        if (_sourceOwner is { } owner && ReferenceEquals(e.Source, owner) && e.Key == Key.Enter)
             MaterialInteraction.GetOrCreate(owner).StartPress(new Rect(owner.Bounds.Size).Center);
     }
 
@@ -133,14 +137,14 @@ internal sealed class MenuItemChrome : Decorator
     {
         if (e.Property == MenuAppearance.ShapeProperty || e.Property == MenuAppearance.SelectedShapeProperty
             || e.Property == ComboBoxItem.IsSelectedProperty || e.Property == MenuItem.IsCheckedProperty || e.Property == MenuItem.CornerRadiusProperty) RefreshShape();
-        if (e.Property != MenuAppearance.InteractionSourceProperty || _keyboardOwner is not { } owner) return;
+        if (e.Property != MenuAppearance.InteractionSourceProperty || _sourceOwner is not { } owner) return;
         var controller = MaterialInteraction.GetOrCreate(owner);
-        controller.ConnectSource(MenuAppearance.GetInteractionSource(owner) ?? _localSource);
+        controller.ConnectSource(owner.GetValue(MenuAppearance.InteractionSourceProperty) ?? _localSource);
         controller.ResetSourceIndication();
     }
     private void OnOwnerKeyUp(object? sender, KeyEventArgs e)
     {
-        if (_keyboardOwner is { } owner && ReferenceEquals(e.Source, owner) && e.Key == Key.Enter)
+        if (_sourceOwner is { } owner && ReferenceEquals(e.Source, owner) && e.Key == Key.Enter)
             MaterialInteraction.GetOrCreate(owner).EndPress();
     }
 

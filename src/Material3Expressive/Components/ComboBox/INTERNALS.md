@@ -187,3 +187,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 Baseline 的原生 ComboBoxItem 与独立 DropdownMenuItem 共用 DropdownMenuItemLayout 的加权标签布局。
 固定 Menu.kt 在未加权的两侧 Box 测量后将剩余约束交给有条件 start/end padding 的文本；
 本地保留默认 MinWidth 但不传给图标本身，RTL 随行镜像。选中图标和辅助文字属于 Expressive 模板。
+
+两个菜单项重载都将 interactionSource 接入点击反馈。原生选项由 MenuItemChrome 在模板挂载时
+连接共享控制器，换源结束原生发出的交互，卸载解除订阅。键盘选择与弹出层关闭沿用 ComboBox；
+单独的 MenuItem Enter 桥接仅用于菜单项。两者共用按身份配对的 MaterialInteractionSource。
+该族 12 例主捕获状态与几何一致，截图全部精确或在原容差内。Baseline 在禁用期间接收第二次
+Press 的用例中，Core 重复运行有五张栅格变化，Avalonia 重复稳定；保留该重复性失败。

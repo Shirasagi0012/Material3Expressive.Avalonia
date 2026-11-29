@@ -58,9 +58,11 @@ public static class MenuAppearance
 
     /// <summary>Observes and emits interactions for a native Material menu item; null uses an internal source.</summary>
     public static readonly AttachedProperty<MaterialInteractionSource?> InteractionSourceProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, MaterialInteractionSource?>("InteractionSource", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, MaterialInteractionSource?>("InteractionSource", typeof(MenuAppearance));
     public static MaterialInteractionSource? GetInteractionSource(MenuItem owner) => owner.GetValue(InteractionSourceProperty);
     public static void SetInteractionSource(MenuItem owner, MaterialInteractionSource? value) => owner.SetValue(InteractionSourceProperty, value);
+    public static MaterialInteractionSource? GetInteractionSource(ComboBoxItem owner) => owner.GetValue(InteractionSourceProperty);
+    public static void SetInteractionSource(ComboBoxItem owner, MaterialInteractionSource? value) => owner.SetValue(InteractionSourceProperty, value);
 
     public static readonly AttachedProperty<object?> SupportingTextProperty =
         AvaloniaProperty.RegisterAttached<Control, object?>("SupportingText", typeof(MenuAppearance));

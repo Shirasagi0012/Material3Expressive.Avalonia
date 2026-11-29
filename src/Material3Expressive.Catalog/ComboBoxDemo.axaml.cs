@@ -5,6 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using ComposeAnimation;
+using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Catalog;
 
@@ -14,6 +16,9 @@ public partial class ComboBoxDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        var optionSource = new MaterialInteractionSource();
+        MenuAppearance.SetInteractionSource(SelectionPreview, optionSource);
+        optionSource.Interaction += interaction => OptionFeedback.Text = $"Option interaction: {interaction.GetType().Name}";
         MonthPicker.ItemsSource = CultureInfo.CurrentCulture.DateTimeFormat.MonthNames
             .Where(name => name.Length != 0).ToArray();
     }

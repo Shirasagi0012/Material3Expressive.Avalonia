@@ -35,8 +35,8 @@ class MenuInteractionSourceCases {
             // the expressive item's 4dp horizontal padding and 2dp minimum-touch inset.
             // Use the same scene point, including the 44dp surface inside the 48dp target.
             val position=when(c.kind) {
-                "baseline", "native-baseline" -> Offset(40f,24f)
-                "native-expressive" -> Offset(40f,22f) // Native owner Bounds excludes horizontal Margin.
+                "baseline", "native-baseline", "combo-baseline" -> Offset(40f,24f)
+                "native-expressive", "combo-expressive" -> Offset(40f,22f) // Native owner Bounds excludes horizontal Margin.
                 else -> Offset(36f,22f)
             }
             val scaledPosition=position*ComposeHost.RenderScale.toFloat()
@@ -109,6 +109,11 @@ class MenuInteractionSourceCases {
                             val content: @Composable () -> Unit = { Box(Modifier.size(32.dp,16.dp).background(Color.Blue)) }
                             val modifier = probe.modifier().width(180.dp)
                             when(c.kind) {
+                                "combo-baseline" -> DropdownMenuItem(text=content,onClick={clicks++},modifier=modifier,enabled=enabled,
+                                    contentPadding=ExposedDropdownMenuDefaults.ItemContentPadding,interactionSource=source)
+                                "combo-expressive" -> SelectableDropdownMenuItem(selected=false,onClick={clicks++},text=content,
+                                    selectedLeadingIcon={Box(Modifier.size(20.dp))},shapes=MenuDefaults.itemShapes(),modifier=modifier,enabled=enabled,
+                                    contentPadding=ExposedDropdownMenuDefaults.ItemContentPadding,interactionSource=source)
                                 "expressive" -> DropdownMenuItem(onClick={clicks++},text=content,shape=MenuDefaults.itemShapes().shape,modifier=modifier,enabled=enabled,interactionSource=source)
                                 "native-expressive" -> SelectableDropdownMenuItem(selected=false,onClick={clicks++},text=content,shapes=MenuDefaults.itemShapes(),modifier=modifier,enabled=enabled,interactionSource=source)
                                 "checkable" -> CheckableDropdownMenuItem(checked=selected,onCheckedChange={clicks++},text=content,shapes=MenuDefaults.itemShapes(),modifier=modifier,enabled=enabled,interactionSource=source)

@@ -66,6 +66,7 @@
         <m3:MenuAppearance.Shape><m3:CutCornerShape TopStart="16" BottomEnd="16" /></m3:MenuAppearance.Shape>
         <m3:MenuAppearance.SelectedShape><m3:CutCornerShape TopStart="4" TopEnd="35%" BottomStart="35%" BottomEnd="4" /></m3:MenuAppearance.SelectedShape>
       </ComboBoxItem>
+      <TextBlock Name="OptionFeedback" Text="Hover or press the option to see its interaction." />
       <Button Content="Toggle item selection" Click="ToggleItemSelection" HorizontalAlignment="Left" />
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Content="Toggle light / dark" Click="ToggleTheme" />
