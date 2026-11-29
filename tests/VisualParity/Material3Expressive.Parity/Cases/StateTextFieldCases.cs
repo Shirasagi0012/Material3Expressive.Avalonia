@@ -10,7 +10,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false);
 
 [ParitySuite("state-text-field")]
 public sealed class StateTextFieldCases
@@ -21,6 +21,7 @@ public sealed class StateTextFieldCases
         {
             var style = outlined ? "outlined" : "filled";
             yield return new(style, "Atomic edits, directed selection and a native typed replacement", new(outlined));
+            yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
         }
     }
@@ -39,12 +40,31 @@ public sealed class StateTextFieldCases
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
         if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLength(4)
             .Then(TextFieldInputTransformation.ByValue((old, next) => next.Contains('!') ? old : next.ToUpperInvariant()));
+        string ranges = "";
+        void Record(TextFieldBuffer b) => ranges = string.Join("|", b.Changes.Select(x =>
+            $"{x.OriginalRange.Start},{x.OriginalRange.End}>{x.Range.Start},{x.Range.End}"));
+        if (c.Changes) editor.InputTransformation = new(Record);
         host.Mount(new Grid { Background = Brushes.White, Children = { editor } });
         for (var frame = 0; frame <= 32; frame++)
         {
             var time = frame * 16000L;
             host.AdvanceTo(time);
-            if (c.Filter)
+            if (c.Changes)
+            {
+                switch (frame)
+                {
+                    case 2: editor.Focus(); break;
+                    case 4: state.SetTextAndPlaceCursorAtEnd("abcdefghij"); break;
+                    case 6: state.Edit(b => { b.Replace(1, 3, "X"); b.Delete(6, 8); Record(b); }); break;
+                    case 8: state.Edit(b => { b.Insert(0, "!"); b.Insert(b.Length, "?"); b.Replace(2, b.Length - 1, "xy"); Record(b); }); break;
+                    case 10: state.Edit(b => { b.Delete(0, b.Length); b.RevertAllChanges(); Record(b); }); break;
+                    case 12: state.SetTextAndSelectAll("aaaa"); state.Edit(b => b.Selection = new(1, 2)); break;
+                    case 16: host.Window.KeyTextInput("a"); break;
+                    case 20: host.Window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+                        host.Window.KeyRelease(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null); break;
+                }
+            }
+            else if (c.Filter)
             {
                 switch (frame)
                 {
@@ -74,10 +94,11 @@ public sealed class StateTextFieldCases
             host.Frame(time);
             if (frame is not (0 or 2 or 4 or 6 or 8 or 10 or 12 or 16 or 20 or 32) &&
                 !(c.Filter && frame is 18 or 22 or 24 or 28)) continue;
-            writer.Submit(host.Snapshot($"frame-{frame}", $"frame-{frame}", [new("field", "editor", null, [
-                Measurement.Text("text", state.Text, "text", "editor.text"), Measurement.Numeric("start", state.Selection.Start, "utf16"),
-                Measurement.Numeric("end", state.Selection.End, "utf16"), Measurement.Flag("focus", editor.IsFocused)
-            ])]));
+            List<Measurement> fields = [Measurement.Text("text", state.Text, "text", "editor.text"),
+                Measurement.Numeric("start", state.Selection.Start, "utf16"), Measurement.Numeric("end", state.Selection.End, "utf16"),
+                Measurement.Flag("focus", editor.IsFocused)];
+            if (c.Changes) fields.Add(Measurement.Text("ranges", ranges, "text", "editor.changes"));
+            writer.Submit(host.Snapshot($"frame-{frame}", $"frame-{frame}", [new("field", "editor", null, fields.ToArray())]));
         }
     }
 }

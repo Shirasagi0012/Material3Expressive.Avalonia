@@ -48,7 +48,14 @@ public partial class StateTextField
         var range = new TextSelection(SelectionStart, SelectionEnd);
         if (text == EditingState.Text && range == EditingState.Selection) return;
         var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
-        buffer.SetTextIfChanged(text);
+        var removed = EditingState.Text.Length - text.Length;
+        // A native deletion leaves its cursor at the deletion start. With repeated
+        // characters, a prefix/suffix diff alone would report the wrong occurrence.
+        if (removed > 0 && range.Start == range.End &&
+            EditingState.Text.AsSpan(0, range.End).SequenceEqual(text.AsSpan(0, range.End)) &&
+            EditingState.Text.AsSpan(range.End + removed).SequenceEqual(text.AsSpan(range.End)))
+            buffer.Delete(range.End, range.End + removed);
+        else buffer.SetTextIfChanged(text);
         buffer.Selection = range;
         var nativeChangedText = text != EditingState.Text;
         try { CommitUserEdit(buffer, nativeChangedText); }

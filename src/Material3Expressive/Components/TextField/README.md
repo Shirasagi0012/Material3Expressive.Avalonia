@@ -260,3 +260,21 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 
 **API 迁移**　使用早期状态式字段的代码，将 `StateTextField.State` 和 `StateProperty` 分别改为 `EditingState` 和 `EditingStateProperty`。这样搜索输入也能同时公开编辑状态与已有的展开状态。
+
+### 检查一次编辑改了哪些字符
+
+输入规则可通过 `buffer.Changes` 读取本次编辑中的每一段替换。`OriginalRange` 对应 `OriginalText`，`Range` 对应当前缓冲区；两者均是左闭右开的 UTF-16 范围。连续输入或邻接替换会合并。删除后当前范围为空，插入前原文范围为空。
+
+```csharp
+var changes = new TextFieldInputTransformation(buffer =>
+{
+    buffer.Changes.ForEachChangeReversed(change =>
+    {
+        var range = change.Range;
+        var inserted = buffer.ToString()[range.Start..range.End];
+        buffer.Replace(range.Start, range.End, inserted.Replace("-", "–"));
+    });
+});
+```
+
+遍历中要修改缓冲区时，倒序可避免后面的下标随前面的替换移动。Catalog 的 **Booking reference** 用此方式只转换新输入的部分。

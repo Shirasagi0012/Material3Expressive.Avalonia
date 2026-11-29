@@ -18,8 +18,15 @@ public partial class TextFieldDemo : Window
         AnimationScope.Initialize(this);
         InitializeComponent();
         BookingCode.InputTransformation = TextFieldInputTransformation.MaxLength(6)
-            .Then(TextFieldInputTransformation.ByValue((old, next) => next.All(char.IsAsciiLetterOrDigit)
-                ? next.ToUpperInvariant() : old));
+            .Then(new TextFieldInputTransformation(buffer =>
+            {
+                if (!buffer.ToString().All(char.IsAsciiLetterOrDigit)) { buffer.RevertAllChanges(); return; }
+                buffer.Changes.ForEachChangeReversed(change =>
+                {
+                    var inserted = buffer.ToString()[change.Range.Start..change.Range.End];
+                    buffer.Replace(change.Range.Start, change.Range.End, inserted.ToUpperInvariant());
+                });
+            }));
         StatePreview.EditingState = StateEditor.EditingState = new TextFieldState("Train itinerary");
         MaterialTextField.SetKeyboardActionHandler(SearchInput, (_, _) =>
             SearchStatus.Text = string.IsNullOrWhiteSpace(SearchInput.Text) ? "Enter a search term." : $"Search submitted: {SearchInput.Text}");

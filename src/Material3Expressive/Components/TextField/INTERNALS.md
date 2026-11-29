@@ -282,3 +282,8 @@ Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替�
 state-text-field 新增两个 filter 场景、28 次采样。定向替换、超长和含禁用字符时整次拒绝、程序化绕过及动态移除规则的文本、选区和焦点读数相同。28 张整图仍有原生文字及光标等差异。行为测试另覆盖真实 headless 剪贴板、撤销和重做、原生自动化及拒绝退格。
 
 为让 SearchBarInputField 同时持有查询与原有 SearchBarState，本轮依据破坏性迁移授权将刚引入的 StateTextField.State 更名为 EditingState。两种控件共享原生编辑与自动化实现，原有搜索框展开 API 无需迁移。
+
+### 多段编辑的范围
+
+固定两仓的 Foundation 内部 ChangeTracker.kt 完全相同。TextFieldChanges 在每次 Replace 前将相邻或重叠的片段合并，并将后续片段的当前位置平移，原文范围保留在事务开始时的坐标系。正向遍历每一步重新读取项数，倒序按固定实现从末项向前。RevertAllChanges 清空记录。原生退格对重复字符优先使用删除后真实的插入符定位，避免仅按文本公共前缀把删除记到末尾。
+双端 state-text-field 的两个 changes 场景共 20 次采样，分段范围、输入内容与选区均一致，包括重复字符的原位替换和退格。两种字段的实际图像仍保留文字、选择和装饰差异。

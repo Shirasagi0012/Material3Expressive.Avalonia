@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package parity
 
 import androidx.compose.foundation.background
@@ -14,7 +14,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false)
+@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false)
 
 @ParitySuite("state-text-field")
 class StateTextFieldCases {
@@ -26,6 +26,15 @@ class StateTextFieldCases {
             InputTransformation.maxLength(4).byValue { original, proposed ->
                 if ('!' in proposed) original else proposed.toString().uppercase()
             } else null)
+        var ranges = ""
+        fun record(buffer: TextFieldBuffer) {
+            ranges = (0 until buffer.changes.changeCount).joinToString("|") { i ->
+                val original = buffer.changes.getOriginalRange(i)
+                val current = buffer.changes.getRange(i)
+                "${original.start},${original.end}>${current.start},${current.end}"
+            }
+        }
+        if (c.changes) filter = InputTransformation { record(this) }
         val requester = FocusRequester()
         var focused = false
         ComposeHost(writer, 360, 144).use { host ->
@@ -46,7 +55,17 @@ class StateTextFieldCases {
             for (frame in 0..32) {
                 val time = frame * 16000L
                 host.advanceTo(time)
-                if (c.filter) when (frame) {
+                if (c.changes) when (frame) {
+                    2 -> requester.requestFocus()
+                    4 -> state.setTextAndPlaceCursorAtEnd("abcdefghij")
+                    6 -> state.edit { replace(1, 3, "X"); delete(6, 8); record(this) }
+                    8 -> state.edit { insert(0, "!"); insert(length, "?"); replace(2, length - 1, "xy"); record(this) }
+                    10 -> state.edit { delete(0, length); revertAllChanges(); record(this) }
+                    12 -> { state.setTextAndSelectAll("aaaa"); state.edit { selection = TextRange(1, 2) } }
+                    16 -> type('a')
+                    20 -> { host.scene.sendKeyEvent(KeyEvent(Key.Backspace, KeyEventType.KeyDown))
+                        host.scene.sendKeyEvent(KeyEvent(Key.Backspace, KeyEventType.KeyUp)) }
+                } else if (c.filter) when (frame) {
                     2 -> requester.requestFocus()
                     4 -> state.setTextAndSelectAll("abcde")
                     6, 12, 16 -> type('k')
@@ -69,10 +88,12 @@ class StateTextFieldCases {
                 }
                 host.frame(time)
                 if (frame !in listOf(0, 2, 4, 6, 8, 10, 12, 16, 20, 32) && !(c.filter && frame in listOf(18, 22, 24, 28))) continue
-                writer.submit(host.snapshot("frame-$frame", "frame-$frame", listOf(ProbePoint("field", "editor", null, listOf(
+                val fields = mutableListOf(
                     text("text", state.text.toString(), "text", "editor.text"), number("start", state.selection.start.toDouble(), "utf16"),
                     number("end", state.selection.end.toDouble(), "utf16"), flag("focus", focused)
-                )))))
+                )
+                if (c.changes) fields.add(text("ranges", ranges, "text", "editor.changes"))
+                writer.submit(host.snapshot("frame-$frame", "frame-$frame", listOf(ProbePoint("field", "editor", null, fields))))
             }
         }
     }

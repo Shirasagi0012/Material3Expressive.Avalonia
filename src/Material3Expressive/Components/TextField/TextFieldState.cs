@@ -64,6 +64,7 @@ public sealed class TextFieldBuffer
 {
     private readonly StringBuilder _text;
     private TextSelection _selection;
+    public TextFieldChanges Changes { get; } = new();
     public string OriginalText { get; }
     public TextSelection OriginalSelection { get; }
     public int Length => _text.Length;
@@ -92,6 +93,7 @@ public sealed class TextFieldBuffer
         if (start > end) throw new ArgumentException("Replacement start must precede its end.", nameof(start));
         start = Math.Clamp(start, 0, Length);
         end = Math.Clamp(end, 0, Length);
+        Changes.Track(start, end, text.Length);
         var left = Math.Min(_selection.Start, _selection.End);
         var right = Math.Max(_selection.Start, _selection.End);
         if (right >= start)
@@ -131,6 +133,7 @@ public sealed class TextFieldBuffer
     {
         _text.Clear().Append(OriginalText);
         _selection = OriginalSelection;
+        Changes.Clear();
     }
     public override string ToString() => _text.ToString();
 }

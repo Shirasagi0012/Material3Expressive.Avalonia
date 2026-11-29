@@ -43,6 +43,36 @@ public class StateTextFieldTests
         Assert.Equal(new TextSelection(0, 0), state.Selection);
     }
 
+    [Fact]
+    public void ChangeRangesMapToOriginalTextAndMergeAdjacentReplacementsInEitherDirection()
+    {
+        var state = new TextFieldState("abcdefghij");
+        state.Edit(buffer =>
+        {
+            buffer.Replace(1, 3, "X");
+            buffer.Delete(6, 8);
+            Assert.Equal(new TextFieldChange(new(1, 2), new(1, 3)), buffer.Changes[0]);
+            Assert.Equal(new TextFieldChange(new(6, 6), new(7, 9)), buffer.Changes[1]);
+            buffer.Insert(0, "!");
+            Assert.Equal(new TextFieldChange(new(7, 7), new(7, 9)), buffer.Changes[2]);
+            buffer.Replace(3, 7, "..");
+            Assert.Equal(2, buffer.Changes.Count);
+            Assert.Equal(new TextFieldChange(new(2, 5), new(1, 9)), buffer.Changes[1]);
+            List<int> visited = [];
+            buffer.Changes.ForEachChangeReversed(c =>
+            {
+                visited.Add(c.Range.Start);
+                buffer.Insert(c.Range.End, "x");
+            });
+            Assert.Equal([2, 0], visited);
+            buffer.RevertAllChanges();
+            Assert.Empty(buffer.Changes);
+            buffer.Replace(2, 2, "");
+            Assert.Empty(buffer.Changes);
+        });
+        Assert.Equal("abcdefghij", state.Text);
+    }
+
     [AvaloniaFact]
     public void SearchFieldsShareTheQueryAndSelectionIndependentlyOfTheExpandedPresentation()
     {
@@ -112,7 +142,7 @@ public class StateTextFieldTests
             field.Cut();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("", state.Text);
-            Assert.Equal("XY", await window.Clipboard.TryGetTextAsync());
+            Assert.Equal("XY", await window.Clipboard!.TryGetTextAsync());
             var peer = ControlAutomationPeer.CreatePeerForElement(field)!.GetProvider<IValueProvider>()!;
             peer.SetValue("12345");
             Assert.Equal("", state.Text);
