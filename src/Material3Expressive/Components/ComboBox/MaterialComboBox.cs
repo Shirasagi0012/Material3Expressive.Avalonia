@@ -10,6 +10,12 @@ namespace Material3Expressive.Components;
 /// <summary>Material decoration for a native ComboBox. Selection, text matching and keys stay native.</summary>
 public static class MaterialComboBox
 {
+    /// <summary>Constrain the menu to the field width. Set false on the ComboBox for intrinsic item sizing.</summary>
+    public static readonly AttachedProperty<bool> MatchAnchorWidthProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("MatchAnchorWidth", typeof(MaterialComboBox), true, inherits: true);
+    public static bool GetMatchAnchorWidth(Control owner) => owner.GetValue(MatchAnchorWidthProperty);
+    public static void SetMatchAnchorWidth(Control owner, bool value) => owner.SetValue(MatchAnchorWidthProperty, value);
+
     public static readonly AttachedProperty<object?> LabelProperty =
         AvaloniaProperty.RegisterAttached<ComboBox, object?>("Label", typeof(MaterialComboBox), null);
     public static object? GetLabel(ComboBox owner) => owner.GetValue(LabelProperty);

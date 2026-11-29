@@ -128,6 +128,32 @@ public class ComboBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(40, 120)]
+    [InlineData(400, 288)]
+    public void MenuCanSwitchBetweenAnchorAndIntrinsicWidthWhileOpen(int itemWidth, int expectedIntrinsicWidth)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.Width = 200;
+            box.Items.Add(new Border { Width = itemWidth, Height = 12 });
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var popup = box.GetVisualDescendants().OfType<Popup>().Single();
+            Assert.Equal(200, popup.Child!.Bounds.Width);
+            MaterialComboBox.SetMatchAnchorWidth(box, false);
+            Settle(clock, window);
+            Assert.Equal(expectedIntrinsicWidth, popup.Child.Bounds.Width);
+            box.Width = 360;
+            MaterialComboBox.SetMatchAnchorWidth(box, true);
+            Settle(clock, window);
+            Assert.Equal(360, popup.Child.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void OpenMenuUsesOverlayAndAssignsSingleGroupShapes()
     {

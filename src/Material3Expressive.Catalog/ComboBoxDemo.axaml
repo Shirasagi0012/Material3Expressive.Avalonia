@@ -15,6 +15,7 @@
           <ComboBoxItem>Nanjing</ComboBoxItem>
         </ComboBox>
         <ComboBox Grid.Row="1" Grid.Column="1" Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
+                  m3:MaterialComboBox.MatchAnchorWidth="False" m3:MaterialComboBox.SupportingText="Menu width follows its items"
                   m3:MaterialComboBox.Label="City" PlaceholderText="Choose a city" SelectedIndex="1">
           <ComboBoxItem>Shanghai</ComboBoxItem>
           <ComboBoxItem>Hangzhou</ComboBoxItem>

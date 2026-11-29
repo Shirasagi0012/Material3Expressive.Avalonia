@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 data class ComboBoxConfig(val outlined: Boolean = false, val slots: Boolean = false, val label: Boolean = true,
     val enabled: Boolean = true, val error: Boolean = false, val dark: Boolean = false, val rtl: Boolean = false,
     val width: Double? = null, val height: Double? = null, val labelWidth: Double = 40.0, val labelHeight: Double = 12.0,
-    val items: Int = 0, val selected: Int = -1, val action: String = "none")
+    val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false)
 
 @ParitySuite("combo-box")
 class ComboBoxCases {
@@ -77,6 +77,7 @@ class ComboBoxCases {
     private class FieldScene(val config: ComboBoxConfig) {
         val field = Probe()
         val probes = linkedMapOf<String, Probe>()
+        val menuProbe = Probe()
         val itemProbes = List(config.items) { Probe() }
         val requester = FocusRequester()
         lateinit var focusManager: FocusManager
@@ -97,8 +98,8 @@ class ComboBoxCases {
             focusManager = LocalFocusManager.current
             MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(), motionScheme = MotionScheme.expressive()) {
                 CompositionLocalProvider(LocalLayoutDirection provides if (config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = if (config.items > 0) Alignment.TopCenter else Alignment.Center) {
-                        Box(Modifier.padding(top = if (config.items > 0) 32.dp else 0.dp)) {
+                    Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = if (config.atEnd) Alignment.BottomEnd else if (config.items > 0) Alignment.TopCenter else Alignment.Center) {
+                        Box(if (config.atEnd) Modifier.padding(start=8.dp,end=8.dp,bottom=32.dp) else Modifier.padding(top = if (config.items > 0) 32.dp else 0.dp)) {
                             // Field colors follow TextField, which is the accepted palette. The menu is the
                             // read-only sample: standard group container, standalone shape, selectable rows.
                             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
@@ -120,11 +121,12 @@ class ComboBoxCases {
                                     labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting,
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                                    matchAnchorWidth = config.matchAnchorWidth, modifier = if(config.action == "width") menuProbe.modifier() else Modifier,
                                     containerColor = MenuDefaults.groupStandardContainerColor, shape = MenuDefaults.standaloneGroupShape) {
                                     repeat(config.items) { index ->
                                         SelectableDropdownMenuItem(selected = index == config.selected, onClick = {},
                                             shapes = MenuDefaults.itemShape(index, config.items),
-                                            text = { Box(itemProbes[index].modifier().size(48.dp, 16.dp).background(LocalContentColor.current)) },
+                                            text = { Box(itemProbes[index].modifier().size(config.itemWidth.toFloat().dp, 16.dp).background(LocalContentColor.current)) },
                                             selectedLeadingIcon = { Icon(Icons.Filled.Check, null, Modifier.size(MenuDefaults.LeadingIconSize)) },
                                             contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
                                     }
@@ -147,10 +149,17 @@ class ComboBoxCases {
             probes.forEach { (name, probe) -> result.add(ProbePoint(name, name, "field", probe.geometry().filter { it.name == "box" || it.name == "size" })) }
             if (config.label) result.add(ProbePoint("motion", "motion", "field", listOf(
                 number("labelProgress", progress.toDouble(), "ratio", category = "motion", definition = "combo-box.label-minimized-progress"))))
+            if(config.action == "width") result += ProbePoint("menu","menu",null,listOf(
+                number("width",checkNotNull(menuProbe.coordinates).size.width / ComposeHost.RenderScale.toDouble(),"dip")))
             itemProbes.forEachIndexed { index, probe ->
                 result.add(ProbePoint("item-$index", "content", "field", probe.geometry().filter { it.name == "box" || it.name == "size" }))
             }
             return result
         }
     }
+}
+
+@ParitySuite("combo-box-menu-width")
+class ComboBoxMenuWidthCases {
+    @ParityScenario("static") suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
 }

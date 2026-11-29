@@ -27,6 +27,12 @@
 </StackPanel>
 ```
 
+默认菜单与字段同宽。若希望短选项收窄菜单、长选项在菜单项的固有宽度上限内展开，可在任一外观上设置：
+
+```xml
+<ComboBox m3:MaterialComboBox.MatchAnchorWidth="False" ItemsSource="{Binding Cities}" />
+```
+
 未指定 `Theme` 的 `ComboBox` 使用 Filled。显式选择主题时：
 
 | 外观 | Theme 资源 | 默认标签位置 |
@@ -75,7 +81,7 @@
 ## 菜单
 
 弹出层使用官方只读 Exposed Dropdown 样例的单组外观：Standard 容器、大圆角、可选中项和选中勾。
-可编辑与只读共用这一套菜单。菜单宽度跟随整个控件，高度仍使用 Avalonia 的 `MaxDropDownHeight`（默认 200）。
+可编辑与只读共用这一套菜单。菜单默认与整个控件同宽，高度使用 Avalonia 的 `MaxDropDownHeight`（默认 200）。
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
 项内容默认按逻辑起点排列，可通过 ComboBoxItem.HorizontalContentAlignment 覆盖。

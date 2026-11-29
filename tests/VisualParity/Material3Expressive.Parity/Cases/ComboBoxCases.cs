@@ -18,7 +18,7 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none");
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false);
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
@@ -153,6 +153,7 @@ public sealed class ComboBoxCases
         {
             this.host = host;
             this.config = config;
+            MaterialComboBox.SetMatchAnchorWidth(Box, config.MatchAnchorWidth);
             host.Window.Styles.Insert(0, new FluentTheme());
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
@@ -181,7 +182,7 @@ public sealed class ComboBoxCases
             {
                 Box.ItemTemplate = new FuncDataTemplate<Row>((_, _) =>
                 {
-                    var marker = new Marker(48, 16)
+                    var marker = new Marker(config.ItemWidth, 16)
                     {
                         HorizontalAlignment = HorizontalAlignment.Left,
                         VerticalAlignment = VerticalAlignment.Center,
@@ -195,9 +196,10 @@ public sealed class ComboBoxCases
             }
             if (config.Items > 0)
             {
-                Box.HorizontalAlignment = HorizontalAlignment.Center;
-                Box.VerticalAlignment = VerticalAlignment.Top;
-                Box.Margin = new Thickness(0, 32, 0, 0);
+                Box.HorizontalAlignment = !config.AtEnd ? HorizontalAlignment.Center :
+                    config.Rtl ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                Box.VerticalAlignment = config.AtEnd ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+                Box.Margin = config.AtEnd ? new Thickness(8, 0, 8, 32) : new Thickness(0, 32, 0, 0);
                 Root = new Grid { Background = Brushes.White, Children = { Box } };
             }
             else Root = new Grid { Children = { FocusTarget, CaseDefaults.Center(Box) } };
@@ -234,6 +236,11 @@ public sealed class ComboBoxCases
                 var value = (float)layout.GetType().GetProperty("LabelProgress", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(layout)!;
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "combo-box.label-minimized-progress")]));
             }
+            if (config.Action == "width")
+            {
+                var surface = Box.GetVisualDescendants().OfType<Popup>().Single().Child!;
+                result.Add(new("menu", "menu", null, [Measurement.Numeric("width", surface.Bounds.Width, "dip")]));
+            }
             for (var i = 0; i < menuItems.Count; i++)
                 result.Add(new($"item-{i}", "content", "field", AvaloniaMeasurements.Geometry(menuItems[i], host.Window).Where(measurement => measurement.Name is "box" or "size").ToArray()));
             var valueMarker = markers.SingleOrDefault(marker => marker.IsEffectivelyVisible && marker.IsAttachedToVisualTree()
@@ -255,4 +262,26 @@ public sealed class ComboBoxCases
             if (TextElement.GetForeground(this) is { } brush) context.FillRectangle(brush, new Rect(Bounds.Size));
         }
     }
+}
+
+[ParitySuite("combo-box-menu-width")]
+public sealed class ComboBoxMenuWidthCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var match in new[] { true, false })
+        foreach (var itemWidth in new[] { 40, 192, 400 })
+        foreach (var outlined in new[] { false, true })
+            yield return new($"{(outlined ? "outlined" : "filled")}.{(match ? "anchor" : "content")}.item-{itemWidth}",
+                "Measure the real menu surface and item under the requested width policy",
+                new(Outlined: outlined, Items: 2, Height: 96, Width: 200, MatchAnchorWidth: match, ItemWidth: itemWidth, Action: "width"));
+        foreach (var itemWidth in new[] { 40, 192, 400 })
+            yield return new($"rtl.content.item-{itemWidth}", "Align content-sized menus to the RTL anchor",
+                new(Items: 2, Height: 96, Width: 200, MatchAnchorWidth: false, ItemWidth: itemWidth, Action: "width", Rtl: true));
+        foreach (var rtl in new[] { false, true })
+            yield return new($"bottom-end.{(rtl ? "rtl" : "ltr")}", "Flip the menu above and align the opposite edge",
+                new(Items: 3, Height: 96, Width: 180, MatchAnchorWidth: false, ItemWidth: 400, Action: "width", Rtl: rtl, AtEnd: true));
+    }
+    [ParityScenario("static", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
 }

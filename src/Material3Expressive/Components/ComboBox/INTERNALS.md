@@ -36,7 +36,7 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 - `ComboBoxThemeDefaults` 承接状态色，再绑定到原生 `Foreground` / `Background` / `BorderBrush` / `PlaceholderForeground`，应用的本地值可以覆盖
 - 聚焦外观使用 `:focus-within` 与 `:dropdownopen`，覆盖内部 TextBox 和展开菜单；颜色优先级与 TextField 相同：禁用、错误、聚焦/展开、普通
 - 弹出层 `ShouldUseOverlayLayer=True`、`WindowManagerAddShadowHint=False`，并在打开时给 `OverlayPopupHost` 和其 `LayoutTransformControl` 取消 `ClipToBounds`，否则 Material 阴影会被裁掉。这与原生 MenuFlyout 不加 Material 阴影的决定无关
-- 弹出层 `MinWidth` 绑定整个控件宽度，包含支持文字。`MaxHeight` 绑定原生 `MaxDropDownHeight`
+- 默认将弹出层宽度绑定到整个控件的实际宽度，包含支持文字。`MaxHeight` 绑定原生 `MaxDropDownHeight`
 
 ## 菜单项
 
@@ -52,7 +52,7 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部的 LayoutDirection.Ltr。
 透明度使用 Animation 优先级贡献，卸载时恢复基础值。Popup 重开时 ScopeChanged 续跑原 Transition，避免祖先作用域更换后动画停滞。
 项背景普通及禁用时为 StandardContainer，选中且启用时为 StandardSelectedContainer；内容按逻辑起点放置，不拉伸固定尺寸子内容。
-项不设置 `MaximumIntrinsicWidth`，因此可以跟着宽于 280 的字段伸展。`MenuItemChrome` 的键盘钩子只在 owner 是 `MenuItem` 时接入，这里只复用它的尺寸和颜色动画。
+默认等宽时项不设置 `MaximumIntrinsicWidth`，因此可以跟着宽于 280 的字段伸展。`MenuItemChrome` 的键盘钩子只在 owner 是 `MenuItem` 时接入，这里只复用它的尺寸和颜色动画。
 
 ## 已接受的差异
 
@@ -63,14 +63,14 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 - 菜单打开期间字段保持聚焦阶段。项在按下时就拿走焦点，选择要等松开；若这时按空字段回落，标签会先缩回中间再回到顶部。Compose 在菜单展开时把焦点留在锚点上，标签同样停在最小化位置
 - 选择调用非虚拟的 `Popup.Close()`，菜单立即关闭
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
-- 位置使用 Avalonia 的默认放置和翻转。菜单不能伸出窗口
+- 原决定使用 Avalonia 默认放置和翻转，使菜单保持在窗口内。本轮按菜单宽度变体的实测差异修订，依据和接入点见下文“菜单宽度”
 - 箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
 - 标签对齐固定为 Start。没有 Prefix / Suffix，也没有第二种 Baseline 菜单主题
 
 ## 尚未实现
 
 - 关闭、中断和反向的 scale/alpha 动画。`Popup.Close()` 不是可取消的公共生命周期，`:dropdownopen` 也不能在退出期间留住内容
-- Compose 按上下剩余空间计算的最大高度、位置和缩放原点
+- Compose 按上下剩余空间计算的最大高度及开闭动画的缩放原点
 
 ## 验证
 
@@ -101,5 +101,15 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 - 已选择菜单配置中，本地字段呈现选中内容，参考夹具的空 TextFieldState 没有对应内容探针，保留 `notCompared` 与整体图像差异；菜单项独立覆盖见上述选择族。
 
 这些结果不代表完整 ComboBox 一致，也不把既有差异改记为已接受。
-菜单退出动画和 Compose 位置/高度算法仍未实现，边界见上文。
+此前未实现菜单退出动画和 Compose 位置/高度算法；位置计算已在下述菜单宽度批次接入。退出动画和按上下空间计算最大高度仍待移植。
 真实桌面点击、输入法、无障碍树、文字栅格及跨 DPI 切换未经本次验收；没有发布或刷新参考快照。
+
+
+## 菜单宽度
+
+原主题以字段宽度为弹层最小宽度，目的是让菜单跟随字段、保留宽于 280 DIP 的选择区。本轮授权依据固定 ExposedDropdownMenuBoxScope.exposedDropdownSize 修订。matchAnchorWidth 为 true 时上游将 minWidth 和 maxWidth 同设为受约束的锚点宽度；false 时保留外层宽度约束，DropdownMenuContent 取各项固有宽度的最大值。Avalonia 的 MatchAnchorWidth 由两种字段主题共用，等宽时绑定实际字段宽度，自适应时让原生 Popup 测量内容并复用 MenuItemChrome 的固有宽度限制。原来依赖长项自动撑宽的调用方应设置 MatchAnchorWidth 为 false。
+
+原生 Popup 默认让菜单中心对齐字段中心。它在宽度相同的旧例中与 Core 等效；按内容测量后，40 DIP 项的标记横坐标在 Core 为 208 DIP、原生默认值为 248 DIP。模板现在把真实锚点矩形、客户区、方向和菜单尺寸交给现有 ExposedDropdownMenuPositionProvider，先尝试逻辑起始边，再尝试末端和窗口边缘。下方放不下时按同一计算器尝试上方。本单元继续使用原生 MaxDropDownHeight；按窗口上下可用高度收缩菜单是独立的未实现项。
+
+双端 `combo-box-width-position` 的 17 例全部重复稳定、无执行错误。208 项尺寸、坐标和状态读数相等，17 张图像均在原有门禁内。覆盖两种外观的 40 / 192 / 400 DIP 内容、RTL 与窗口底角翻转；已打开时切换宽度模式和重设宽锚点另有行为测试。
+原 `combo-box` 全族在 `combo-box-after-width-verified` 复跑 39 例，3 例精确、29 例容差内、7 例仍不同。剩余为 Filled / Outlined 的禁用、聚焦、空字段高度，以及有选中内容的菜单夹具。
