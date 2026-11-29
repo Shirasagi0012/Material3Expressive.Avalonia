@@ -37,3 +37,9 @@ Compose AnnotatedString 的内联链接样式和完整 TextLayoutResult 回调�
 本地以 DIP 提供尺寸和字号，试排返回外框、行数、布局宽高超限和末行 HasCollapsed。省略时原生行结果可已缩短至可用宽度，宽度和省略标志分别读取。未提供 Compose 的 em 尺寸、完整 AnnotatedString 或逐字符 TextLayoutResult 查询。
 
 text-auto-size 运行 20261128-204235-bda1c728 的 8 例共 24 个采样重复稳定，执行错误为零。三个新增策略场景的 9 张整图均超差。初始 160 DIP 单行省略场景中，Core 的末行省略标志为 false，策略选取 28 DIP，图中实际显示省略号；Avalonia 报告末行省略，策略选取 18 DIP，图中显示完整文案。两端按真实读数选择，原有基准和失败用例均保留。10 项文字布局与定字号测试通过。
+
+## 最终布局通知
+
+此前保留完整 TextLayoutResult 回调，是因为试排和原生布局对象的生命周期不同。依据本轮 API 授权和固定两仓 Text.kt、TextAnnotatedStringNode.kt，在最终测量完成后提供 TextLayoutChanged。相同原生布局与尺寸的重复测量跳过通知，自动字号的候选试排不会通知。同步事件提供由控件拥有的 TextLayout，另保存可跨测量访问的读数。该适配保留 Avalonia 自身的字符索引、字形和命中测试语义。
+
+`text-layout-callback` 的换行、省略、最小行数、自动字号四例共 16 次采样。160→73 DIP 窄化后的自动字号回调均为第 2 次，报告 3 行，Core / Avalonia 的末行基线分别为 74 / 70.265625 DIP。原生字号试排会使父级重新测量，因此用当前受约束布局与策略复用最终字号，文本、约束或策略变化时重新选择。固定高度中的 MinLines 复用固定上游替换段落最小高度的规则。四组图像仍超差；73 DIP 的单行省略图分别显示“Material …”和“Materi…”。保留原始结果。

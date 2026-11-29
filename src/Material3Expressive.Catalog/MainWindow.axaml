@@ -35,12 +35,13 @@
                     <TextBlock Text="Fit the same caption into two lines" />
                     <Slider Name="CaptionWidth" Minimum="80" Maximum="320" Value="200" />
                     <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
-                                          Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap"
+                                          Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap" TextLayoutChanged="CaptionLayoutChanged"
                                           Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}">
                         <m3:MaterialTextBlock.AutoSize>
                             <m3:TextAutoSize MinFontSize="10" MaxFontSize="36" StepSize="1" />
                         </m3:MaterialTextBlock.AutoSize>
                     </m3:MaterialTextBlock>
+                    <TextBlock Name="CaptionLayoutDetails"/>
                     <TextBlock Text="Fit the same caption at 28, 20 or 14 DIP" />
                     <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
                                           Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap"

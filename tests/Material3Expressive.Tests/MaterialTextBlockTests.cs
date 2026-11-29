@@ -9,6 +9,56 @@ namespace Material3Expressive.Tests;
 
 public class MaterialTextBlockTests
 {
+    [AvaloniaFact]
+    public void LayoutCallbackUsesOnlyTheFinalAutoSizeAndRetainsScalarResults()
+    {
+        var trialCount = 0;
+        var block = new MaterialTextBlock
+        {
+            Text = "First line\nSecond line", Width = 160, Height = 72, Padding = new Thickness(3),
+            TextWrapping = TextWrapping.Wrap, AutoSize = TextAutoSize.Custom(scope =>
+            {
+                trialCount++;
+                scope.PerformLayout(22); scope.PerformLayout(16);
+                return 14;
+            })
+        };
+        var results = new List<MaterialTextLayoutEventArgs>();
+        block.TextLayoutChanged += (_, e) =>
+        {
+            Assert.Same(block.TextLayout, e.Layout);
+            Assert.Equal(14, block.FontSize);
+            Assert.Equal(e.Layout.TextLines.Count, e.LineCount);
+            results.Add(e);
+        };
+        block.Measure(Size.Infinity);
+        var first = Assert.Single(results);
+        Assert.Equal(1, trialCount);
+        Assert.Equal(2, first.LineCount);
+        Assert.True(first.LastBaseline > first.FirstBaseline);
+        Assert.Equal(new Size(154, 66), first.Size);
+        block.Measure(Size.Infinity);
+        Assert.Single(results);
+        block.Text = "One";
+        block.Measure(Size.Infinity);
+        Assert.Equal(2, results.Count);
+        Assert.Equal(1, results[^1].LineCount);
+        Assert.Equal(2, first.LineCount);
+        Assert.False(first.IsLastLineEllipsized);
+    }
+
+    [AvaloniaFact]
+    public void MinimumLinesSetTheReportedParagraphHeightInsideAFixedHeightControl()
+    {
+        var block = new MaterialTextBlock { Text = "x", Height = 120, LineHeight = 24, MinLines = 3 };
+        MaterialTextLayoutEventArgs? result = null;
+        block.TextLayoutChanged += (_, e) => result = e;
+        block.Measure(Size.Infinity);
+        Assert.Equal(120, block.DesiredSize.Height);
+        Assert.Equal(72, result!.Size.Height);
+        Assert.Equal(1, result.LineCount);
+    }
+
     [AvaloniaTheory]
     [InlineData(2)]
     [InlineData(5)]

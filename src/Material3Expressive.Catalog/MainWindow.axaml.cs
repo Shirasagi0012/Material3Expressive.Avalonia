@@ -13,6 +13,9 @@ namespace Material3Expressive.Catalog;
 
 public partial class MainWindow : Window
 {
+    private void CaptionLayoutChanged(object? sender, MaterialTextLayoutEventArgs e) =>
+        CaptionLayoutDetails.Text = $"Lines: {e.LineCount}   First baseline: {e.FirstBaseline:0.#} DIP   Last baseline: {e.LastBaseline:0.#} DIP";
+
     public static TextAutoSize CaptionPresetSizes { get; } = TextAutoSize.Custom(scope =>
     {
         foreach (var candidate in new[] { 28, 20 })

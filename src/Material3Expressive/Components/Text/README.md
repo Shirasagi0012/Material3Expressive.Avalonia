@@ -55,3 +55,16 @@ caption.AutoSize = TextAutoSize.Custom(scope =>
 
 较小的父级高度仍会限制可用空间。最小行数只影响布局，读取 Text 或复制内容时不会得到额外换行。
 Catalog 首页可编辑示例文案，比较短文本与自动换行时的占位高度。[维护说明](INTERNALS.md)
+
+## 读取最终排版
+
+在首次测量前订阅 `TextLayoutChanged`。自动字号选定、最小行数生效后，处理器可以读取本次文本排版。
+
+```csharp
+caption.TextLayoutChanged += (_, result) =>
+{
+    details.Text = $"{result.LineCount} 行，末行基线 {result.LastBaseline:F1} DIP";
+};
+```
+
+`Size` 为扣除 Padding 的受约束尺寸，基线相对于文本区域顶部。行数、尺寸、基线和末行省略标志可以保存；需要查询原生行、字符位置或命中测试时，在回调内使用 `result.Layout`。

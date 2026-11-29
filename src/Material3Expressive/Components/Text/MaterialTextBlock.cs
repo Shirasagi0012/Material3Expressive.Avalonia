@@ -9,9 +9,42 @@ using Avalonia.Media.TextFormatting;
 
 namespace Material3Expressive.Components;
 
+/// <summary>Results of the final text measure. Dimensions and baselines are in content-local DIP.</summary>
+public sealed class MaterialTextLayoutEventArgs : EventArgs
+{
+    internal MaterialTextLayoutEventArgs(TextLayout layout, Size size)
+    {
+        Layout = layout;
+        Size = size;
+        var lines = layout.TextLines;
+        LineCount = lines.Count;
+        if (LineCount == 0) return;
+        FirstBaseline = lines[0].Baseline;
+        LastBaseline = lines.Take(LineCount - 1).Sum(line => line.Height) + lines[^1].Baseline;
+        IsLastLineEllipsized = lines[^1].HasCollapsed;
+    }
+
+    /// <summary>The native layout for synchronous line, glyph and hit-test queries during the callback.
+    /// Avalonia owns this instance and may dispose it on its next layout pass.</summary>
+    public TextLayout Layout { get; }
+    public Size Size { get; }
+    public int LineCount { get; }
+    public double FirstBaseline { get; }
+    public double LastBaseline { get; }
+    public bool IsLastLineEllipsized { get; }
+}
+
 /// <summary>Material text with a minimum number of lines reserved in layout.</summary>
 public class MaterialTextBlock : TextBlock
 {
+    /// <summary>Raised synchronously after measuring the selected font size and applying minimum lines.</summary>
+    public event EventHandler<MaterialTextLayoutEventArgs>? TextLayoutChanged;
+    private TextLayout? _reportedLayout;
+    private Size _reportedSize;
+    private TextLayout? _fittedLayout;
+    private Size _fittedConstraint;
+    private TextAutoSize? _fittedPolicy;
+
     public static readonly StyledProperty<int> MinLinesProperty =
         AvaloniaProperty.Register<MaterialTextBlock, int>(nameof(MinLines), 1, validate: value => value >= 1);
 
@@ -54,7 +87,10 @@ public class MaterialTextBlock : TextBlock
     {
         if (MaxLines > 0 && MinLines > MaxLines)
             throw new InvalidOperationException("MinLines must not exceed MaxLines.");
-        if (AutoSize is { } autoSize)
+        // Font trials invalidate measure. On the resulting pass the existing final layout already
+        // contains the fitted size. Repeating all trials would perpetually invalidate the parent.
+        if (AutoSize is { } autoSize && (_fittedPolicy != autoSize || _fittedConstraint != availableSize ||
+            !ReferenceEquals(TextLayout, _fittedLayout)))
         {
             if (autoSize.Selector is { } select)
             {
@@ -85,7 +121,44 @@ public class MaterialTextBlock : TextBlock
                 SetFittedSize(autoSize.Fit((float)LayoutHelper.GetLayoutScale(this), Fits));
             }
         }
-        return ApplyMinLines(availableSize, base.MeasureOverride(availableSize));
+        var measured = ApplyMinLines(availableSize, base.MeasureOverride(availableSize));
+        _fittedPolicy = AutoSize;
+        _fittedConstraint = availableSize;
+        _fittedLayout = AutoSize is null ? null : TextLayout;
+        if (TextLayoutChanged is { } changed)
+        {
+            var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, LayoutHelper.GetLayoutScale(this)) : Padding;
+            var constrained = LayoutHelper.ApplyLayoutConstraints(this, measured);
+            // MinLinesConstrainer replaces the incoming minimum height, even for a fixed-height parent.
+            if (MinLines > 1) constrained = constrained.WithHeight(measured.Height);
+            var size = constrained.Constrain(availableSize).Deflate(padding);
+            var layout = TextLayout;
+            if (!ReferenceEquals(layout, _reportedLayout) || size != _reportedSize)
+            {
+                _reportedLayout = layout;
+                _reportedSize = size;
+                changed(this, new MaterialTextLayoutEventArgs(layout, size));
+            }
+        }
+        return measured;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        // TextBlock rebuilds the native layout for drawing alignment on every arrange.
+        var fitted = _fittedLayout is not null && ReferenceEquals(_fittedLayout, TextLayout);
+        var reported = _reportedLayout is not null && ReferenceEquals(_reportedLayout, TextLayout);
+        var arranged = base.ArrangeOverride(finalSize);
+        if (fitted) _fittedLayout = TextLayout;
+        if (reported) _reportedLayout = TextLayout;
+        return arranged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _reportedLayout = null;
+        _fittedLayout = null;
+        base.OnDetachedFromVisualTree(e);
     }
 
     internal TextAutoSizeLayoutResult MeasureAtFontSize(Size availableSize, double fontSize)
