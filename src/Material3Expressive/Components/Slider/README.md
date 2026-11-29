@@ -218,3 +218,18 @@ Label 响应 hover、press、drag，Focus 本身不显示 Label。Catalog 的 To
 - 真实桌面、触屏/笔、系统屏幕阅读器及平台 numpad 映射未完整验证
 
 水平、垂直、离散、中心与区间示例见 [Catalog MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml)。
+
+## 保存与恢复范围
+
+`slider.ActualState.Save()` 返回可序列化的 `SliderRange`。恢复时显式指定当前的范围和步数，
+然后将新状态交给控件。可直接保存未落在刻度上的初始端点；恢复会按新范围约束和排序，
+下一次用户输入才按当前步数吸附。
+
+```csharp
+SliderRange saved = slider.ActualState.Save();
+slider.State = RangeSliderState.Restore(saved, steps: 9, minimum: 0, maximum: 100,
+    onValueChangeFinished: SaveForm);
+```
+
+保存值只包含两个端点。程序使用受控写回时，在新状态上重新设置 `OnValueChange`。
+Catalog 的 “Save range” 和 “Restore range” 可在继续拖动后恢复先前范围。

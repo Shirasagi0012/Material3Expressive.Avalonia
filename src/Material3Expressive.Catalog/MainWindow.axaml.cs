@@ -112,6 +112,22 @@ public partial class MainWindow : Window
     private object? _scaffoldBottomBar;
     private readonly CancellationTokenSource _scaffoldSnackbarRequests = new();
 
+    private SliderRange? _savedRange;
+
+    private void OnSaveRange(object? sender, RoutedEventArgs e)
+    {
+        _savedRange = RestorableRange.ActualState.Save();
+        RestoreRangeButton.IsEnabled = true;
+    }
+
+    private void OnRestoreRange(object? sender, RoutedEventArgs e)
+    {
+        if (_savedRange is not { } saved) return;
+        var current = RestorableRange.ActualState;
+        RestorableRange.State = RangeSliderState.Restore(saved, current.Steps,
+            current.Minimum, current.Maximum, current.OnValueChangeFinished);
+    }
+
     public MainWindow()
     {
         AnimationScope.Initialize(this);

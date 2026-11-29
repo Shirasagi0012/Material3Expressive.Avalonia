@@ -191,3 +191,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 `withinTolerance` 与严格一致是不同结论。已接受差异仍保留真实参考和精确比较结果，
 不得修改门禁来隐藏差异。复核时记录代码与依赖版本、执行环境和新生成的报告，
 分别说明执行错误、双端差异、稳定性及未覆盖项。
+
+RangeSliderState.Save / Restore 对应固定 Slider.kt 的公开 Saver(steps, valueRange, onValueChangeFinished)。
+它使用已有 SliderRange 并通过状态构造函数恢复，保留先夹紧并排序、初始化不吸附的顺序。
+范围、步数、回调、原始拖动偏移和交互不进入保存值。恢复时替换控件 State 走现有槽及订阅更新路径。

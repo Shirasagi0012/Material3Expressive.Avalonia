@@ -113,6 +113,14 @@ public sealed class RangeSliderState : AvaloniaObject
         _start = MathF.Min(start, end); _end = MathF.Max(start, end);
         Steps = steps; Minimum = minimum; Maximum = maximum; TickFractions = SliderMath.Ticks(steps);
     }
+    /// <summary>Saves the current endpoints, including unsnapped constructor values.</summary>
+    public SliderRange Save() => new(ActiveRangeStart, ActiveRangeEnd);
+
+    /// <summary>Restores the endpoints using the caller's current range, steps and completion callback.</summary>
+    public static RangeSliderState Restore(SliderRange saved, int steps = 0, float minimum = 0, float maximum = 1,
+        Action? onValueChangeFinished = null) =>
+        new(saved.Start, saved.EndInclusive, steps, minimum, maximum) { OnValueChangeFinished = onValueChangeFinished };
+
     public int Steps { get; }
     public float Minimum { get; }
     public float Maximum { get; }
