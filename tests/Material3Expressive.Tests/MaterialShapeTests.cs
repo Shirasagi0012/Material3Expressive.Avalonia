@@ -15,6 +15,55 @@ namespace Material3Expressive.Tests;
 
 public class MaterialShapeTests
 {
+    [AvaloniaFact]
+    public void PolygonOutlineCentersWithoutNormalizingOrMirroringItsSource()
+    {
+        var polygon = new MaterialShapes.RoundedPolygon(vertices: [new(2, 3), new(4, 3), new(2, 4)]);
+        var shape = new RoundedPolygonShape(polygon);
+        var before = shape.CreateOutline(new Size(90, 40), FlowDirection.LeftToRight, 4);
+        using var physical = ShapeGeometry.ToSkiaPath(before);
+        Assert.Equal(-45, physical.Bounds.Left, 3);
+        Assert.Equal(135, physical.Bounds.Right, 3);
+        Assert.Equal(0, physical.Bounds.Top, 3);
+        Assert.Equal(40, physical.Bounds.Bottom, 3);
+        var copy = shape.CreateOutline(new Size(90, 40), FlowDirection.RightToLeft, 1);
+        Assert.Equal(before.ToString(), copy.ToString());
+        copy.Figures!.RemoveAt(0);
+        Assert.NotEmpty(before.Figures!);
+        shape.StartAngle = 90;
+        var rotated = shape.CreateOutline(new Size(90, 40), FlowDirection.LeftToRight, 1);
+        Assert.NotEqual(before.ToString(), rotated.ToString());
+        using var centered = ShapeGeometry.ToSkiaPath(rotated);
+        Assert.Equal(45, centered.Bounds.MidX, 3);
+        Assert.Equal(20, centered.Bounds.MidY, 3);
+    }
+
+    [AvaloniaFact]
+    public void SharedPolygonUpdatesMountedSurfacesAtTheirIndependentSizes()
+    {
+        var shape = new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan);
+        var left = new MaterialSurface { Shape = shape, Width = 80, Height = 40 };
+        var right = new MaterialSurface { Shape = shape, Width = 40, Height = 80 };
+        var root = new StackPanel { Orientation = Orientation.Horizontal, Children = { left, right } };
+        var window = DialogTests.Show(root);
+        try
+        {
+            window.UpdateLayout();
+            var first = left.ContainerGeometry!;
+            var second = right.ContainerGeometry!;
+            shape.Polygon = MaterialShapes.MaterialShapeCatalog.Flower;
+            Assert.NotSame(first, left.ContainerGeometry);
+            Assert.NotSame(second, right.ContainerGeometry);
+            Assert.NotEqual(left.ContainerGeometry!.Bounds.Size, right.ContainerGeometry!.Bounds.Size);
+            root.Children.Remove(left);
+            var detached = left.ContainerGeometry;
+            shape.StartAngle = -33;
+            Assert.Same(detached, left.ContainerGeometry);
+            Assert.Equal(new Size(40, 80), right.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

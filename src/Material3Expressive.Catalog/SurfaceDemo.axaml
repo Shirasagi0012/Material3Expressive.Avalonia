@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:polygons="using:MaterialShapes"
         x:Class="Material3Expressive.Catalog.SurfaceDemo" Title="Interactive surfaces" Width="680" Height="620">
   <Window.Styles>
     <Style Selector="m3|SelectableSurface:selected, m3|ToggleableSurface:checked">
@@ -30,6 +31,16 @@
                                m3:MaterialTonalElevation.IsEnabled="True" Content="Always tinted at cumulative elevation 6" />
         </StackPanel>
       </m3:MaterialSurface>
+      <TextBlock Text="Polygon outlines" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <m3:ClickableSurface Width="112" Height="88" Background="Plum" Click="OnOpen" Content="Flower"
+                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+          <m3:ClickableSurface.Shape><m3:RoundedPolygonShape Polygon="{x:Static polygons:MaterialShapeCatalog.Flower}" /></m3:ClickableSurface.Shape>
+        </m3:ClickableSurface>
+        <m3:MaterialSurface Width="144" Height="88" Background="LightSteelBlue" BorderBrush="Navy" BorderThickness="2">
+          <m3:MaterialSurface.Shape><m3:RoundedPolygonShape Polygon="{x:Static polygons:MaterialShapeCatalog.Fan}" StartAngle="-25" /></m3:MaterialSurface.Shape>
+        </m3:MaterialSurface>
+      </StackPanel>
       <TextBlock Text="Cut corners and shared outlines" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
       <CheckBox x:Name="CutRtl" Content="Right-to-left shapes" />
       <StackPanel x:Name="CutExamples" Orientation="Horizontal" Spacing="16">

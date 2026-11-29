@@ -127,6 +127,10 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
   同族 Button 快速反向的少量 Core 重复/额外截图也可能不稳定，Avalonia 重复稳定；分别读取 case.yaml，
   不把两端 withinTolerance 等同于参考重复性通过。
 
+固定两端 MaterialShapes.kt 的 RoundedPolygon.toShape 使用由 internal/ShapeUtil.kt 构造的物理方向路径。本轮授权新增 `RoundedPolygonShape`，以已有多边形桥接器按起始角生成三次曲线。源形状或角度变化才重建曲线；每次请求独立返回按目标尺寸缩放和居中的轮廓。保留未归一化输入，不在 RTL 改变多边形朝向。
+
+`polygon-shape` 八例覆盖花形裁剪、扇形缩放和起始角变化、描边卡片、心形按钮按压。6 例在既有容差内，2 个 RTL 扇形用例仍有超差。对比 Card 原图，两端轮廓的物理朝向一致，差异集于弧形描边边缘；同一图形在 Compose 的 LTR/RTL 原图完全相同，Avalonia 两张原图的绿色通道最大差 75。此渲染差异仍保留。
+
 ## 4. 验证入口
 
 2026-11-08 显式形状交付：`material-shape-final` 305 例为 30 equal、267 withinTolerance、8 different，

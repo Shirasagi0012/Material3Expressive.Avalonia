@@ -27,6 +27,11 @@ import kotlinx.serialization.Serializable
 data class MaterialShapeConfig(val kind:String="surface",val shape:String="cut",val rtl:Boolean=false,
     val content:Boolean=false,val border:Double=1.1,val elevation:Double=0.0,val clickable:Boolean=false,val action:String="none",val pressedShape:String="none",val gradient:Boolean=false,val gradientType:String="linear",val checkedShape:String="none")
 
+@ParitySuite("polygon-shape")
+class PolygonShapeCases {
+    @ParityScenario("outline") suspend fun capture(writer: CaptureWriter) = MaterialShapeCases().static(writer)
+}
+
 @ParitySuite("material-shape")
 class MaterialShapeCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter) = capture(writer)
@@ -48,6 +53,9 @@ class MaterialShapeCases {
                         LocalRippleConfiguration provides RippleConfiguration(focus=RippleConfiguration.Focus.InsetRing(Color.Red,Color.Blue))) {
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                             val shape:Shape=when(c.shape) {
+                                "flower" -> MaterialShapes.Flower.toShape()
+                                "fan" -> MaterialShapes.Fan.toShape(if (changed) 132 else -25)
+                                "heart" -> MaterialShapes.Heart.toShape()
                                 "rounded" -> RoundedCornerShape(40.dp,8.dp,24.dp,48.dp)
                                 "round-percent" -> RoundedCornerShape(50)
                                 "round-small" -> RoundedCornerShape(8.dp)

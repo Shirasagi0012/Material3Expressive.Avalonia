@@ -427,6 +427,7 @@ Dispatcher.UIThread 在会话结束后会由首个读取者创建。此时才完
 - **原限制**：§27 仅开放 Tooltip 内部背景/裁剪/阴影入口，§29 仅供 Carousel 的圆角路径描边；原理由是共享描边、波纹和焦点环尚无完整的任意轮廓接入。两个原入口及其调用契约继续保留。
 - **本轮授权与依据（2026-11-08）**：维护者明确授权新增共享能力、API 和历史范围修订。固定两端 Surface.kt/Card.kt 接受 Shape；Foundation CornerBasedShape/CutCornerShape、Border.kt 和 material3-ripple Border.kt 提供现成算法。补齐其实际消费方，不另造形状动画框架。
 - **决定**：`MaterialShape : AvaloniaObject` 以 `CreateOutline(Size, FlowDirection, density)` 返回新闭合 `PathGeometry`；`CutCornerShape` 使用原生 RelativeScalar 表达 DIP/百分比，并保留 Float 物理像素计算、两侧独立归一化及逻辑四角。Surface、三个交互 Surface、三种 Card 的 `Shape` 为普通样式属性，null 保留原 CornerRadius，现有调用方无需迁移。自定义路径采用物理方向，Surface 抵消 Avalonia 子树镜像，内容仍沿原生逻辑方向布局。
+- **多边形接入**：本轮用户授权后，固定 MaterialShapes.kt 的 `RoundedPolygon.toShape` 通过 `RoundedPolygonShape` 接入同一契约。原有模块只提供独立 Geometry 与形状视图，组件需要随实际尺寸生成的闭合轮廓。多边形与起始角可绑定，路径按物理方向独立缩放两轴；不另建多边形动画或输入管线。
 - **共享管线**：路径在消费点复制，背景/内容 clip/波纹/均匀边框/焦点环/阴影共用该快照；阴影继续使用既有 FromPath 托管快照。描边复用 §29 的 doubled stroke、逆路径 Clear、整数缓存与 Float 运算。焦点路径新增 inset stroke Clear；路径分支按固定 RippleNode 的单一可重录图层保留两次最终外环回放，而非擅自为内外环各建图层。矩形/圆角仍沿原分支。
 - **初始范围及边界**：初始接入上述 Surface/Card，后续本轮扩展的入口见下文；其他组件未自动获得 Shape。显式路径要求均匀 BorderThickness，非均匀输入明确拒绝；原生圆角的非均匀分支不变。属性变化、布局尺寸、方向和重挂重新求值；卸载断开形状订阅并释放位图缓存。不改变布局、输入状态、Card 高度和 CornerRadius 动画，不提供任意路径之间的形变。
 - **验证**：`MaterialShapeTests` 与双端 `material-shape` 验证切角、百分比、RTL、曲线/凹轮廓/偏移/孔洞、内容裁剪、阴影、波纹、焦点、动态尺寸与输入；实际差异留在组件 INTERNALS，不以本决定免除门禁。

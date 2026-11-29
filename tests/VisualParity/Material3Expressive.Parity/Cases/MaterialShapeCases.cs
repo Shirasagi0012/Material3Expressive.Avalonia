@@ -17,6 +17,25 @@ namespace Material3Expressive.Parity;
 public sealed record MaterialShapeConfig(string Kind = "surface", string Shape = "cut", bool Rtl = false,
     bool Content = false, double Border = 1.1, double Elevation = 0, bool Clickable = false, string Action = "none", string PressedShape = "none", bool Gradient = false, string GradientType = "linear", string CheckedShape = "none");
 
+[ParitySuite("polygon-shape")]
+public sealed class PolygonShapeCases
+{
+    public static IEnumerable<CaseData<MaterialShapeConfig>> Configurations()
+    {
+        foreach (var rtl in new[] { false, true })
+        {
+            var direction = rtl ? "rtl" : "ltr";
+            yield return new($"surface.flower.{direction}", "Flower as a clipping and border outline", new(Shape: "flower", Rtl: rtl, Content: true));
+            yield return new($"card.fan.{direction}", "Rotated fan on a rectangular card", new("outlined", "fan", rtl));
+            yield return new($"surface.live.{direction}", "Resize and change the start angle of a physical outline", new(Shape: "fan", Rtl: rtl, Action: "resize"));
+            yield return new($"button.heart.{direction}", "Heart shaped button with press and release", new("button-filled", "heart", rtl, Action: "press"));
+        }
+    }
+
+    [ParityScenario("outline", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new MaterialShapeCases().Static(writer);
+}
+
 [ParitySuite("material-shape")]
 public sealed class MaterialShapeCases
 {
@@ -271,7 +290,11 @@ public sealed class MaterialShapeCases
         else if (c.Action == "resize")
         {
             Change(1000, "resize", () => { control.Width = 80; control.Height = 48; });
-            Change(17000, "mutate", () => ((CutCornerShape)shape).TopStart = new(.75, RelativeUnit.Relative));
+            Change(17000, "mutate", () =>
+            {
+                if (shape is RoundedPolygonShape polygon) polygon.StartAngle = 132;
+                else ((CutCornerShape)shape).TopStart = new(.75, RelativeUnit.Relative);
+            });
             Change(33000, "direction", () => control.FlowDirection = c.Rtl ? FlowDirection.LeftToRight : FlowDirection.RightToLeft);
             Change(49000, "restore", () => { control.Width = 120; control.Height = 64; });
             Times(64000, 160000);
@@ -280,6 +303,9 @@ public sealed class MaterialShapeCases
 
     internal static MaterialShape CreateShape(string kind) => kind switch
     {
+        "flower" => new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Flower),
+        "fan" => new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan, -25),
+        "heart" => new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Heart),
         "rounded" => new RoundedCornerShape { TopStart = new(40, RelativeUnit.Absolute), TopEnd = new(8, RelativeUnit.Absolute), BottomEnd = new(24, RelativeUnit.Absolute), BottomStart = new(48, RelativeUnit.Absolute) },
         "round-percent" => new RoundedCornerShape(new RelativeScalar(.5, RelativeUnit.Relative)),
         "round-small" => new RoundedCornerShape(8),

@@ -118,6 +118,18 @@ Button/RadioButton/CheckBox 角色；请给自定义内容设置有意义的 `Au
 </m3:ClickableSurface>
 ```
 
+Material 预设多边形也可以直接作为表面或按钮的轮廓。例如在 XAML 根上声明 `xmlns:polygons="using:MaterialShapes"`：
+
+```xml
+<m3:ClickableSurface Width="144" Height="80" Content="收藏" HorizontalContentAlignment="Center">
+  <m3:ClickableSurface.Shape>
+    <m3:RoundedPolygonShape Polygon="{x:Static polygons:MaterialShapeCatalog.Heart}" />
+  </m3:ClickableSurface.Shape>
+</m3:ClickableSurface>
+```
+
+`StartAngle` 默认 0，保留原路径方向。非零值调整首锚点朝向。形状按宽高分别缩放，矩形表面可以拉宽多边形。自定义多边形如需限制在容器中，请先按应用需要归一化；旋转后的路径也可能超出布局框。Catalog 的 Polygon outlines 展示带点击反馈的花形与有描边的扇形。
+
 将示例中的 `CutCornerShape` 换为 `RoundedCornerShape` 即可使用带独立百分比的圆角。
 例如 `new RoundedCornerShape(new RelativeScalar(.5, RelativeUnit.Relative))` 是短边半径；
 `new RoundedCornerShape(1000)` 则是真正的 1000 DIP，不使用旧 Full 哨兵。
