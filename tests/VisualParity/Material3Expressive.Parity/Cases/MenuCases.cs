@@ -165,6 +165,14 @@ public sealed class MenuCases
             container = new MenuFlyoutPresenter { Items = { item } };
         }
         host.Mount(CaseDefaults.Center(container)); host.Frame(-1000); host.Frame(0);
+        double VisibleTopLeftRadius()
+        {
+            var surface = item.GetVisualDescendants().OfType<MaterialSurface>()
+                .Single(s => config.ComboItem || s.Name == "PART_ItemSurface");
+            var corners = surface.EffectiveCornerRadius;
+            var transform = surface.TransformToVisual(host.Window) ?? throw new InvalidOperationException("Menu surface is detached");
+            return transform.M11 < 0 ? corners.TopRight : corners.TopLeft;
+        }
         ProbePoint[] Measure() =>
         [
             new("content", "content", null, AvaloniaMeasurements.Geometry(marker, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
@@ -177,8 +185,8 @@ public sealed class MenuCases
                 Measurement.Flag("selected", selected(), definition: "menu.selected", source: independent ? "SelectableDropdownMenuItem.IsSelected" : config.ComboItem ? "native ComboBoxItem.IsSelected" : "native MenuItem.IsChecked"),
                 Measurement.Numeric("clicks", clicks, "count", definition: "menu.click-count"),
                 config.Variant == "baseline" ? Measurement.Numeric("cornerRadius", 0, "dip", category: "motion", definition: "menu.item.visible-rounded-corner") :
-                    Measurement.Numeric("cornerRadius", ((CornerRadius)typeof(MaterialSurface).GetProperty("EffectiveCornerRadius", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(item.GetVisualDescendants().OfType<MaterialSurface>().Single(s => config.ComboItem || s.Name == "PART_ItemSurface"))!).TopLeft,
-                        "dip", category: "motion", definition: "menu.item.visible-rounded-corner", source: "MaterialSurface.EffectiveCornerRadius cached by chrome"),
+                    Measurement.Numeric("cornerRadius", VisibleTopLeftRadius(), "dip", category: "motion",
+                        definition: "menu.item.visible-rounded-corner", source: "MaterialSurface chrome corner mapped to window coordinates"),
             ])
         ];
         IEnumerable<ProbePoint> SlotGeometry(string id, Control slot)

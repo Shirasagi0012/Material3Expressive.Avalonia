@@ -56,7 +56,7 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 
 固定两仓 Menu.kt 的 `shapeByInteraction(MenuItemShapes, selected, ...)` 为每项接收两个轮廓。早期模板用 ButtonSurfaceState 表达示例中的圆角。本轮按用户授权将两个端点交给菜单已有的 MenuItemShapeMotion，ComboBoxItem 以 IsSelected 驱动，普通及选中路径分别回退到原分组角值。两端都是角形时由 FastSpatial 驱动，任一端为通用路径时直接切换。原生选择与关闭入口继续使用同一容器。
 
-`combo-box-item-shape` 的 24 例重复稳定、无执行错误，所有截图均在现有门禁内。22 例连同结构读数通过。两个不对称圆角 RTL 用例保留镜像前后左上角身份的差异，初始 Core 为 4 DIP，Avalonia 的有效局部左上角为 20 DIP，两张初始原图完全相同。行为测试在真实 Popup 验证属性原地修改、重开与清除。
+`combo-box-item-shape` 的 24 例重复稳定、无执行错误，所有截图均在现有门禁内。首次运行的两个不对称圆角 RTL 用例将 Avalonia 的局部左上角 20 DIP 与 Core 的可见左上角 4 DIP 比较，两张初始图完全相同。按 Surface 到窗口的实际变换选择可见角后，初始值同为 4 DIP，复跑全部 24 例的结构读数一致，所有截图通过原门禁。行为测试在真实 Popup 验证属性原地修改、重开与清除。
 
 固定 Menu.kt 在有 supportingText 时为选项上下各增加 2 DIP，主标签与说明纵排，尾部内容在 Row 中最后测量。ComboBoxItem 与原生 MenuItem 共用 NativeMenuRow 和可选内容的 MenuAppearance 附加属性，保留 ExposedDropdownMenu 示例的主标签字号及水平内容留白。可见槽测量后重新排列，即使整行仍由 Surface 分配相同高度，内容也会按新尺寸居中。
 
