@@ -7,6 +7,9 @@
       <m3:ListItem Content="Account" OverlineContent="Personal" SupportingContent="Manage your profile" LeadingContent="{m3:Symbol Person}" />
       <m3:ListItem Content="Downloads" SupportingContent="Click, hold, or invoke the named accessibility action" InteractionMode="Click"
                    Click="OnClick" LongClick="OnLongClick" LongClickLabel="Download actions" LeadingContent="{m3:Symbol Download}" />
+      <TextBlock Text="Baseline list item" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+      <m3:LegacyListItem Content="Account" OverlineContent="Personal" SupportingContent="Manage your profile"
+                         LeadingContent="{m3:Symbol Person}" TrailingContent="2 min" TonalElevation="2" ShadowElevation="1" />
       <TextBlock Text="SegmentedListItem · controlled selection" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
       <StackPanel Spacing="2">
         <m3:SegmentedListItem Content="Sync photos" GroupIndex="0" GroupCount="3" InteractionMode="MultipleSelection"

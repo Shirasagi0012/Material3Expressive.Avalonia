@@ -221,14 +221,14 @@ public sealed class ListItemCases
             context.LineTo(new(size.Width,size.Height));context.LineTo(new(0,size.Height));context.EndFigure(true);return path;
         }
     }
-    static void SetColors(AvaloniaHost host,bool dark)
+    internal static void SetColors(AvaloniaHost host,bool dark)
     {
         CaseDefaults.SetThemeColors(host,dark);
         host.Window.Resources[Sys.Color.Surface]=Color.Parse(dark?"#141218":"#FEF7FF");
         host.Window.Resources[Sys.Color.TertiaryContainer]=Color.Parse(dark?"#633B48":"#FFD8E4");
         host.Window.Resources[Sys.Color.OnTertiaryContainer]=Color.Parse(dark?"#FFD8E4":"#31111D");
     }
-    sealed class Marker(Size size):Control
+    internal sealed class Marker(Size size):Control
     {
         protected override bool BypassFlowDirectionPolicies=>true;
         static Marker()=>AffectsRender<Marker>(TextElement.ForegroundProperty);

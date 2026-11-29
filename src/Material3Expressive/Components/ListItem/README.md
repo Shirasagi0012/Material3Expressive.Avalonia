@@ -133,3 +133,15 @@ source.Emit(new MaterialInteractionEvent.DragStop(drag));
 形状配置也接受 `RoundedCornerShape`：逻辑四角可独立设置 DIP 或百分比（如 `TopStart="50%"`）。
 它可与 `CutCornerShape` 组合为不同状态；同族连续插值，圆/切角混合时按上游在动画中点切换。
 清除相应 Shape 属性后恢复原圆角配置。完整形状用法见 [Surface](../Surface/README.md)。
+
+## 基线样式的五槽列表行
+
+需要固定版本旧式列表版面时使用 `LegacyListItem`。正文使用 `Content`，四个可选槽沿用 LeadingContent、TrailingContent、OverlineContent 和 SupportingContent 及相应 ContentTemplate。行本身没有点击或选择动作，槽内的按钮可独立工作。
+
+```xml
+<m3:LegacyListItem Content="支付方式" OverlineContent="账户" SupportingContent="更改默认付款卡"
+                   LeadingContent="{m3:Symbol Person}" TrailingContent="默认"
+                   TonalElevation="2" ShadowElevation="1"/>
+```
+
+单行和双行居中，三行从顶部 12 DIP 起排列。槽可以是数据、直接控件或模板。多行自定义 supporting 控件可用 `MaterialTextBaseline.First` 和 `Last` 提供真实的首末基线。行和每个槽位的颜色可分别设置，TonalElevation 和 ShadowElevation 独立生效。

@@ -1,6 +1,54 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <Styles.Resources>
+    <ControlTheme x:Key="{x:Type m3:LegacyListItem}" TargetType="m3:LegacyListItem">
+      <Setter Property="ClipToBounds" Value="False"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.None}}"/>
+      <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ContainerColor}}"/>
+      <Setter Property="ContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ContentColor}}"/>
+      <Setter Property="LeadingContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.LeadingContentColor}}"/>
+      <Setter Property="TrailingContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.TrailingContentColor}}"/>
+      <Setter Property="SupportingContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SupportingContentColor}}"/>
+      <Setter Property="OverlineContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.OverlineContentColor}}"/>
+      <Setter Property="TonalElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.Elevation}}"/>
+      <Setter Property="ShadowElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.Elevation}}"/>
+      <Setter Property="Background" Value="{Binding ContainerColor, RelativeSource={RelativeSource Self}, Converter={x:Static m3:ListItemThemeConverters.Brush}}"/>
+      <Setter Property="Foreground" Value="{Binding ContentColor, RelativeSource={RelativeSource Self}, Converter={x:Static m3:ListItemThemeConverters.Brush}}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                              TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}"
+                              TextElement.Foreground="{TemplateBinding Foreground}">
+            <m3:LegacyListItemLayout x:Name="PART_Layout"
+                                     OneLineHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.OneLineHeight}}"
+                                     TwoLineHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.TwoLineHeight}}"
+                                     ThreeLineHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ThreeLineHeight}}"
+                                     FontScale="{m3:Token {x:Static m3:MaterialTokens+Sys+TypeScale.FontScale}}">
+              <ContentPresenter x:Name="PART_LeadingContent" Content="{TemplateBinding LeadingContent}" ContentTemplate="{TemplateBinding LeadingContentTemplate}"
+                                Foreground="{TemplateBinding LeadingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}" Padding="0,0,16,0"
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+              <ContentPresenter x:Name="PART_TrailingContent" Content="{TemplateBinding TrailingContent}" ContentTemplate="{TemplateBinding TrailingContentTemplate}"
+                                Foreground="{TemplateBinding TrailingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}" Padding="16,0,0,0"
+                                m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.TrailingTextStyle}}"
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+              <ContentPresenter x:Name="PART_OverlineContent" Content="{TemplateBinding OverlineContent}" ContentTemplate="{TemplateBinding OverlineContentTemplate}"
+                                Foreground="{TemplateBinding OverlineContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}"
+                                m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.OverlineTextStyle}}"
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}"
+                                m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ContentTextStyle}}"
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+              <ContentPresenter x:Name="PART_SupportingContent" Content="{TemplateBinding SupportingContent}" ContentTemplate="{TemplateBinding SupportingContentTemplate}"
+                                Foreground="{TemplateBinding SupportingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}"
+                                m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SupportingTextStyle}}"
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+            </m3:LegacyListItemLayout>
+          </m3:MaterialSurface>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
     <ControlTheme x:Key="{x:Type m3:ListItem}" TargetType="m3:ListItem">
       <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ContainerColor}}" />
       <Setter Property="ContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ContentColor}}" />

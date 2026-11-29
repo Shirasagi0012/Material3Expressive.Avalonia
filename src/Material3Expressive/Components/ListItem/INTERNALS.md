@@ -126,3 +126,11 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 复用既有状态 owner、配置重置与 CornerShape 混合族中点切换，不以 Generic path 近似圆角。
 验证见 `rounded-shape-final`：列表圆角与圆/切角状态组合的 12 例中 8 例通过原门禁；4 个 space 场景仍有焦点反馈差异。
 固定来源与共享入口决定见 Surface INTERNALS / DECISIONS §35，不代表所有交互完全一致。
+
+## 基线重载的独立入口
+
+最初移植只覆盖新四类重载，以便集中验证交互、动画及分组。此次按维护者对缺失组件和变体的授权补入固定 ListItem.kt 的 headlineContent 重载，两端文件 blob 均为 c535b48f035b4493403193b9557db7f585a0ade9。独立 ContentControl `LegacyListItem` 保留非交互语义，底层 MaterialSurface 处理 tonal 与 shadow elevation，外观取 CornerNone。五槽内容、模板和颜色与新行共享 Avalonia 属性。leading 只提供颜色，排版沿用调用处。
+
+LegacyListItemLayout 保留两次判定。先取侧槽最小固有宽度并以剩余宽度测 supporting，高度超过 30 sp 参与预测内边距；正式测量顺序为 leading、trailing、headline、supporting、overline。最终分类使用实际首末基线，尺寸和位置按分类独立计算。两侧各 16 DIP，侧槽自身各留 16 DIP。两行以内垂直留 8 DIP 并分别居中，三行留 12 DIP 并顶部对齐。无限宽返回内容总宽。
+
+Avalonia 没有 Compose 的独立固有尺寸协议。固定尺寸和普通控件通过宽度无界的预测量取值，直接 TextBlock 通过 Unicode 断行和已塑形文本范围取得不可分段宽度；自定义嵌套布局独立重写 Compose minIntrinsicWidth 时的对应行为未经验证。普通文本、显式基线、动态槽、紧约束、RTL、阴影和 tonal 覆盖见 LegacyListItemTests 和双端 legacy-list-item。
