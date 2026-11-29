@@ -327,18 +327,17 @@
           <m3:MenuItemChrome Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ItemMargin}}" MinimumContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinItemWidth}}"
               MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalItemHeight}}"
               MinimumInteractiveHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}"
+              ShapeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
               TargetBrush="{TemplateBinding Background}" ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
+            <m3:MenuItemChrome.SelectedCornerRadius>
+              <MultiBinding Converter="{StaticResource ComboBoxMenuShapeConverter}" ConverterParameter="Selected">
+                <Binding Path="(m3:MaterialComboBox.ItemShapes)" RelativeSource="{RelativeSource TemplatedParent}" />
+                <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}" />
+              </MultiBinding>
+            </m3:MenuItemChrome.SelectedCornerRadius>
             <m3:MaterialSurface Background="{Binding PaintedBrush, RelativeSource={RelativeSource AncestorType=m3:MenuItemChrome}}"
                 CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
-                StateLayerBrush="{TemplateBinding Foreground}" ShadowElevation="0" TonalElevation="0"
-                m3:ButtonSurfaceState.IsChecked="{TemplateBinding IsSelected}"
-                m3:ButtonSurfaceState.ShapeSpec="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}">
-              <m3:ButtonSurfaceState.CheckedCornerRadius>
-                <MultiBinding Converter="{StaticResource ComboBoxMenuShapeConverter}" ConverterParameter="Selected">
-                  <Binding Path="(m3:MaterialComboBox.ItemShapes)" RelativeSource="{RelativeSource TemplatedParent}" />
-                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}" />
-                </MultiBinding>
-              </m3:ButtonSurfaceState.CheckedCornerRadius>
+                StateLayerBrush="{TemplateBinding Foreground}" ShadowElevation="0" TonalElevation="0">
               <m3:ComboBoxItemLayout HorizontalArrangement="{TemplateBinding m3:MenuAppearance.HorizontalArrangement}">
                 <m3:ComboBoxItemLayout.LeadingSpacing>
                   <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}" Priority="Template">

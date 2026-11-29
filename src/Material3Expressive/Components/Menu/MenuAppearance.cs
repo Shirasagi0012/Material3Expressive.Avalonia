@@ -19,13 +19,17 @@ public static class MenuAppearance
     public static void SetHorizontalArrangement(ComboBoxItem owner, Foundation.MaterialHorizontalArrangement? value) => owner.SetValue(HorizontalArrangementProperty, value);
 
     public static readonly AttachedProperty<Foundation.Rendering.MaterialShape?> ShapeProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, Foundation.Rendering.MaterialShape?>("Shape", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, Foundation.Rendering.MaterialShape?>("Shape", typeof(MenuAppearance));
     public static Foundation.Rendering.MaterialShape? GetShape(MenuItem owner) => owner.GetValue(ShapeProperty);
     public static void SetShape(MenuItem owner, Foundation.Rendering.MaterialShape? value) => owner.SetValue(ShapeProperty, value);
+    public static Foundation.Rendering.MaterialShape? GetShape(ComboBoxItem owner) => owner.GetValue(ShapeProperty);
+    public static void SetShape(ComboBoxItem owner, Foundation.Rendering.MaterialShape? value) => owner.SetValue(ShapeProperty, value);
     public static readonly AttachedProperty<Foundation.Rendering.MaterialShape?> SelectedShapeProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, Foundation.Rendering.MaterialShape?>("SelectedShape", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, Foundation.Rendering.MaterialShape?>("SelectedShape", typeof(MenuAppearance));
     public static Foundation.Rendering.MaterialShape? GetSelectedShape(MenuItem owner) => owner.GetValue(SelectedShapeProperty);
     public static void SetSelectedShape(MenuItem owner, Foundation.Rendering.MaterialShape? value) => owner.SetValue(SelectedShapeProperty, value);
+    public static Foundation.Rendering.MaterialShape? GetSelectedShape(ComboBoxItem owner) => owner.GetValue(SelectedShapeProperty);
+    public static void SetSelectedShape(ComboBoxItem owner, Foundation.Rendering.MaterialShape? value) => owner.SetValue(SelectedShapeProperty, value);
 
     /// <summary>Observes and emits interactions for a native Material menu item; null uses an internal source.</summary>
     public static readonly AttachedProperty<MaterialInteractionSource?> InteractionSourceProperty =

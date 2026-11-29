@@ -2,6 +2,7 @@
 // Copyright The Android Open Source Project; Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
@@ -12,10 +13,10 @@ namespace Material3Expressive.Components;
 
 internal sealed class MenuItemShapeMotion : IDisposable
 {
-    private readonly Control _owner;
+    private readonly TemplatedControl _owner;
     private readonly MenuItemChrome? _nativeChrome;
-    private MaterialShape? NormalPath => _owner is DropdownMenuItem item ? item.Shape : MenuAppearance.GetShape((MenuItem)_owner);
-    private MaterialShape? SelectedPath => _owner is DropdownMenuItem item ? item.SelectedShape : MenuAppearance.GetSelectedShape((MenuItem)_owner);
+    private MaterialShape? NormalPath => _owner is DropdownMenuItem item ? item.Shape : _owner.GetValue(MenuAppearance.ShapeProperty);
+    private MaterialShape? SelectedPath => _owner is DropdownMenuItem item ? item.SelectedShape : _owner.GetValue(MenuAppearance.SelectedShapeProperty);
     private readonly MaterialSurface _surface;
     private readonly AnimationChildScope _scope;
     private readonly CutCornerShape _cutOutline = new();
@@ -33,7 +34,7 @@ internal sealed class MenuItemShapeMotion : IDisposable
     private Task? _run;
     private bool _pending;
 
-    internal MenuItemShapeMotion(Control owner, MaterialSurface surface, MenuItemChrome? nativeChrome = null)
+    internal MenuItemShapeMotion(TemplatedControl owner, MaterialSurface surface, MenuItemChrome? nativeChrome = null)
     {
         _owner = owner; _surface = surface; _nativeChrome = nativeChrome;
         _scope = AnimationScope.Get(owner).CreateChild("Menu item shape");
@@ -57,10 +58,16 @@ internal sealed class MenuItemShapeMotion : IDisposable
         var item = _owner as DropdownMenuItem;
         if ((item?.ShapeAnimation ?? _nativeChrome?.ShapeAnimation) is not { } spec) return;
         var expressive = item?.IsExpressive ?? true;
-        var isSelected = item?.Selected ?? ((MenuItem)_owner).IsChecked;
+        var isSelected = _owner switch
+        {
+            DropdownMenuItem dropdown => dropdown.Selected,
+            ComboBoxItem combo => combo.IsSelected,
+            MenuItem menu => menu.IsChecked,
+            _ => throw new InvalidOperationException("Unsupported menu item owner.")
+        };
         Entry Resolve(MaterialShape? path, CornerRadius corners) => new(path,
             path is null ? new CornerShape.Defined(corners) : CornerShape.FromMaterialShape(path));
-        var normal = Resolve(NormalPath, item?.CornerRadius ?? ((MenuItem)_owner).CornerRadius);
+        var normal = Resolve(NormalPath, _owner.CornerRadius);
         var selected = Resolve(SelectedPath, item?.SelectedCornerRadius ?? _nativeChrome!.SelectedCornerRadius);
         var configuration = (normal, selected, spec);
         var target = expressive && isSelected ? selected : normal;

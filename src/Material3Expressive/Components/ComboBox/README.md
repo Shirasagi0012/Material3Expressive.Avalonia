@@ -71,6 +71,15 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 </ComboBox>
 ```
 
+表现型菜单中的每个 `ComboBoxItem` 可通过 `MenuAppearance.Shape` 和 `MenuAppearance.SelectedShape` 分别定制普通与选中轮廓。清除任一属性会恢复该状态的默认轮廓。Catalog 的选项预览支持连续切换，观察切角动画反向。
+
+```xml
+<ComboBoxItem Content="杭州">
+    <m3:MenuAppearance.Shape><m3:CutCornerShape TopStart="12" BottomEnd="12" /></m3:MenuAppearance.Shape>
+    <m3:MenuAppearance.SelectedShape><m3:RoundedCornerShape TopStart="35%" BottomEnd="35%" /></m3:MenuAppearance.SelectedShape>
+</ComboBoxItem>
+```
+
 ## 文本、状态与事件
 
 沿用原生 `Items`、`SelectedItem`、`SelectedIndex`、`SelectionChanged`、`IsDropDownOpen`、`PlaceholderText` 和 `IsEnabled`。

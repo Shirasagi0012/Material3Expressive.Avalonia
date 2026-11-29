@@ -27,6 +27,47 @@ public class ComboBoxTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void MenuOptionFollowsSelectedShapeMutationAndReopening(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            var item = new ComboBoxItem { Content = "First" };
+            var selectedShape = new CutCornerShape(14);
+            MenuAppearance.SetShape(item, new RoundedCornerShape(3));
+            MenuAppearance.SetSelectedShape(item, selectedShape);
+            box.Items.Add(item);
+            box.Items.Add("Second");
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            MaterialSurface Surface() => item.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            Assert.Equal(new CornerRadius(3), Surface().EffectiveCornerRadius);
+            box.SelectedIndex = 0;
+            Settle(clock, window);
+            Assert.IsType<CutCornerShape>(Surface().Shape);
+            Assert.False(Surface().ContainerGeometry!.FillContains(new Point(1, 1)));
+            selectedShape.TopStart = new(0, RelativeUnit.Absolute);
+            selectedShape.TopEnd = new(0, RelativeUnit.Absolute);
+            Settle(clock, window);
+            Assert.True(Surface().ContainerGeometry!.FillContains(new Point(1, 1)));
+            box.IsDropDownOpen = false;
+            Settle(clock, window);
+            MenuAppearance.SetSelectedShape(item, null);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.True(item.IsSelected);
+            Assert.Null(Surface().Shape);
+            Assert.NotEqual(new CornerRadius(3), Surface().EffectiveCornerRadius);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void CustomLabelReadsLiveSpatialProgressAndOtherSlotsKeepTheirOwnScope(bool editable)
     {
         using var clock = new MotionTestClockScope();

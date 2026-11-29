@@ -52,7 +52,11 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部的 LayoutDirection.Ltr。
 透明度使用 Animation 优先级贡献，卸载时恢复基础值。Popup 重开时 ScopeChanged 续跑原 Transition，避免祖先作用域更换后动画停滞。
 项背景普通及禁用时为 StandardContainer，选中且启用时为 StandardSelectedContainer；内容按逻辑起点放置，不拉伸固定尺寸子内容。
-默认等宽时项不设置 `MaximumIntrinsicWidth`，因此可以跟着宽于 280 的字段伸展。`MenuItemChrome` 的键盘钩子只在 owner 是 `MenuItem` 时接入，这里只复用它的尺寸和颜色动画。
+默认等宽时项不设置 `MaximumIntrinsicWidth`，因此可以跟着宽于 280 的字段伸展。`MenuItemChrome` 的键盘钩子只在 owner 是 `MenuItem` 时接入，ComboBoxItem 复用它的尺寸、颜色及选中轮廓动画。
+
+固定两仓 Menu.kt 的 `shapeByInteraction(MenuItemShapes, selected, ...)` 为每项接收两个轮廓。早期模板用 ButtonSurfaceState 表达示例中的圆角。本轮按用户授权将两个端点交给菜单已有的 MenuItemShapeMotion，ComboBoxItem 以 IsSelected 驱动，普通及选中路径分别回退到原分组角值。两端都是角形时由 FastSpatial 驱动，任一端为通用路径时直接切换。原生选择与关闭入口继续使用同一容器。
+
+`combo-box-item-shape` 的 24 例重复稳定、无执行错误，所有截图均在现有门禁内。22 例连同结构读数通过。两个不对称圆角 RTL 用例保留镜像前后左上角身份的差异，初始 Core 为 4 DIP，Avalonia 的有效局部左上角为 20 DIP，两张初始原图完全相同。行为测试在真实 Popup 验证属性原地修改、重开与清除。
 
 ## Vibrant 菜单与精确指针
 

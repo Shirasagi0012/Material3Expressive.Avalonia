@@ -3,6 +3,7 @@
  */
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -78,6 +79,7 @@ internal sealed class MenuItemChrome : Decorator
             owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
             owner.AddHandler(InputElement.KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         }
+        if (TemplatedParent is ComboBoxItem comboItem) comboItem.PropertyChanged += OnOwnerPropertyChanged;
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("Menu item chrome");
         AnimationScope.AddScopeChangedHandler(this, ScopeRebuilt);
         RefreshShape();
@@ -91,6 +93,7 @@ internal sealed class MenuItemChrome : Decorator
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (TemplatedParent is ComboBoxItem comboItem) comboItem.PropertyChanged -= OnOwnerPropertyChanged;
         _shapeMotion?.Dispose(); _shapeMotion = null;
         AnimationScope.RemoveScopeChangedHandler(this, ScopeRebuilt);
         if (_keyboardOwner is { } owner)
@@ -129,7 +132,7 @@ internal sealed class MenuItemChrome : Decorator
     private void OnOwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == MenuAppearance.ShapeProperty || e.Property == MenuAppearance.SelectedShapeProperty
-            || e.Property == MenuItem.IsCheckedProperty || e.Property == MenuItem.CornerRadiusProperty) RefreshShape();
+            || e.Property == ComboBoxItem.IsSelectedProperty || e.Property == MenuItem.IsCheckedProperty || e.Property == MenuItem.CornerRadiusProperty) RefreshShape();
         if (e.Property != MenuAppearance.InteractionSourceProperty || _keyboardOwner is not { } owner) return;
         var controller = MaterialInteraction.GetOrCreate(owner);
         controller.ConnectSource(MenuAppearance.GetInteractionSource(owner) ?? _localSource);
@@ -151,7 +154,7 @@ internal sealed class MenuItemChrome : Decorator
 
     private void RefreshShape()
     {
-        if (_keyboardOwner is not { } owner || ShapeAnimation is null || !this.IsAttachedToVisualTree() || Child is not MaterialSurface surface) return;
+        if (TemplatedParent is not TemplatedControl owner || ShapeAnimation is null || !this.IsAttachedToVisualTree() || Child is not MaterialSurface surface) return;
         if (_shapeMotion is null) _shapeMotion = new(owner, surface, this); else _shapeMotion.Refresh();
     }
 

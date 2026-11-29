@@ -61,7 +61,10 @@
                 m3:MaterialComboBox.SupportingText="Resize the window with the menu open to change the available space" />
       <TextBlock Name="MonthMenuStatus" Text="Choose a month to preview the menu transition." />
       <TextBlock Text="Selection icon preview — toggle quickly to reverse the animation" TextWrapping="Wrap" />
-      <ComboBoxItem x:Name="SelectionPreview" Content="Selected item" Width="260" HorizontalAlignment="Left" />
+      <ComboBoxItem x:Name="SelectionPreview" Content="Selected item" Width="260" HorizontalAlignment="Left">
+        <m3:MenuAppearance.Shape><m3:CutCornerShape TopStart="16" BottomEnd="16" /></m3:MenuAppearance.Shape>
+        <m3:MenuAppearance.SelectedShape><m3:CutCornerShape TopStart="4" TopEnd="35%" BottomStart="35%" BottomEnd="4" /></m3:MenuAppearance.SelectedShape>
+      </ComboBoxItem>
       <Button Content="Toggle item selection" Click="ToggleItemSelection" HorizontalAlignment="Left" />
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Content="Toggle light / dark" Click="ToggleTheme" />
