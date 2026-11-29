@@ -7,7 +7,7 @@ using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Parity;
 
-public sealed record AppBarWeightConfig(string Variant, bool Rtl, double Width = 213.25, double Spacing = 0);
+public sealed record AppBarWeightConfig(string Variant, bool Rtl, double Width = 213.25, double Spacing = 0, bool Lines = false);
 
 [ParitySuite("appbar-weight")]
 public sealed class AppBarWeightCases
@@ -30,6 +30,12 @@ public sealed class AppBarWeightCases
         var first = new AppBarActionBox { Weight = 1, VerticalAlignment = VerticalAlignment.Top, Child = new Marker(7, 9, Brushes.Red) };
         var fixedItem = new Marker(17, 30, Brushes.Green);
         var second = new AppBarActionBox { Weight = 2, VerticalAlignment = VerticalAlignment.Bottom, Child = new Marker(13, 12, Brushes.Blue) };
+        if (c.Lines)
+        {
+            first.AlignByBaseline = true;
+            Material3Expressive.Foundation.Typography.MaterialTextBaseline.SetFirst(first.Child!, 4.25);
+            second.AlignmentLine = 20.25;
+        }
         ItemsControl bar = c.Variant switch
         {
             "top" => new TopAppBar { ContentPadding = default },
@@ -53,9 +59,15 @@ public sealed class AppBarWeightCases
             [Box("bar", bar), Box("first", first), Box("first-content", first.Child!), Box("fixed", fixedItem),
              Box("second", second), Box("second-content", second.Child!)]));
         Sample("filled");
+        if (c.Lines)
+        {
+            Material3Expressive.Foundation.Typography.MaterialTextBaseline.SetFirst(first.Child!, -2.25);
+            second.AlignBy = size => Math.Min(15.5, size.Width / 8);
+        }
         first.Fill = false;
         host.Frame(16000);
         Sample("unfilled");
+        if (c.Lines) first.AlignBy = _ => null;
         first.Weight = double.NaN;
         second.Weight = 1;
         second.VerticalAlignment = VerticalAlignment.Top;

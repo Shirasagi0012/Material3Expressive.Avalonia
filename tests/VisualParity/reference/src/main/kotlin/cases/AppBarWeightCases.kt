@@ -7,13 +7,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class AppBarWeightConfig(val variant: String, val rtl: Boolean, val width: Double, val spacing: Double)
+data class AppBarWeightConfig(val variant: String, val rtl: Boolean, val width: Double, val spacing: Double, val lines: Boolean = false)
 
 @ParitySuite("appbar-weight")
 class AppBarWeightCases {
@@ -30,12 +34,27 @@ class AppBarWeightCases {
                             val modifier = probes.getValue("bar").modifier().width(c.width.dp)
                             val actions: @Composable RowScope.() -> Unit = {
                                 val weight = if (step == 2) Modifier else Modifier.weight(1f, fill = step == 0)
-                                Box(probes.getValue("first").modifier().then(weight).align(Alignment.Top)) {
-                                    Box(probes.getValue("first-content").modifier().size(7.dp, 9.dp).background(Color.Red))
+                                val density = LocalDensity.current
+                                val firstAlign = when {
+                                    !c.lines -> Modifier.align(Alignment.Top)
+                                    step == 2 -> Modifier.alignBy { AlignmentLine.Unspecified }
+                                    else -> Modifier.alignByBaseline()
+                                }
+                                val baseline = if (!c.lines) Modifier else Modifier.layout { measurable, constraints ->
+                                    val child = measurable.measure(constraints)
+                                    layout(child.width, child.height, mapOf(FirstBaseline to (if (step == 0) 4.25.dp else (-2.25).dp).roundToPx())) {
+                                        child.place(0, 0)
+                                    }
+                                }
+                                Box(probes.getValue("first").modifier().then(weight).then(firstAlign)) {
+                                    Box(probes.getValue("first-content").modifier().then(baseline).size(7.dp, 9.dp).background(Color.Red))
                                 }
                                 Box(probes.getValue("fixed").modifier().size(17.dp, 30.dp).background(Color(0xff008000)))
-                                Box(probes.getValue("second").modifier().weight(if (step == 2) 1f else 2f)
-                                    .align(if (step == 2) Alignment.Top else Alignment.Bottom)) {
+                                val secondAlign = if (!c.lines) Modifier.align(if (step == 2) Alignment.Top else Alignment.Bottom)
+                                    else Modifier.alignBy { measured -> with(density) {
+                                        if (step == 0) 20.25.dp.roundToPx() else minOf(15.5.dp, measured.measuredWidth.toDp() / 8).roundToPx()
+                                    } }
+                                Box(probes.getValue("second").modifier().weight(if (step == 2) 1f else 2f).then(secondAlign)) {
                                     Box(probes.getValue("second-content").modifier().size(13.dp, 12.dp).background(Color.Blue))
                                 }
                             }

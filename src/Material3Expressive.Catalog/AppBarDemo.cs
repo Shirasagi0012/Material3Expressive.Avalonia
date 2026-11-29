@@ -98,6 +98,10 @@ public sealed class AppBarDemo : Window
         fillAction.IsCheckedChanged += (_, _) => weightedBox.Fill = fillAction.IsChecked == true;
         content.Children.Add(fillAction);
         content.Children.Add(weightedBar);
+        var baselineBar = new BottomAppBar();
+        baselineBar.Items.Add(new AppBarActionBox { AlignByBaseline = true, Child = new TextBlock { Text = "Departures", FontSize = 20 } });
+        baselineBar.Items.Add(new AppBarActionBox { AlignByBaseline = true, Padding = new Thickness(12, 0), Child = new TextBlock { Text = "Local time", FontSize = 12 } });
+        content.Children.Add(baselineBar);
         content.Children.Add(new TextBlock { Text = "Adaptive AppBarRow / AppBarColumn" });
         content.Children.Add(overflowRow);
         content.Children.Add(overflowColumn);

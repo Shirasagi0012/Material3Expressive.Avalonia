@@ -310,3 +310,7 @@ await scope.DispatchFlingAsync(releaseVelocityPxPerSecond, RunBodyInertiaAsync, 
 正文的惯性回调按帧用 DispatchScroll 分发位移，结束时返回实际消费的速度；没有惯性的正文返回零。嵌套 scope 的 pre 由外向内，post 反向。合并的栏按顶栏、搜索栏、底栏连接，post 按相反顺序结算。滚动以物理像素传入，可将 Avalonia DIP 乘以窗口 RenderScaling。自定义内容负责告知 TopScrollBehavior.IsScrollingContentAtStart。使用有限高度的 DockPanel 可使折叠后的栏高度参与正文布局。标准 Scaffold 的主 ScrollViewer 由合成线程自动连接，同一输入只分发一次。
 
 Catalog 中 AppBar → Custom scrolling viewport 展示鼠标滚轮、逐步滚动和松开后的吸附。
+
+### 将动作内容按基线排列
+
+在多个 `AppBarActionBox` 上设置 `AlignByBaseline="True"`，可让不同字号的文字共享首行基线。图标可以用 `AlignmentLine="12"` 指定距盒顶部的 DIP 距离，或用 `box.AlignBy = size => size.Height / 2` 对齐中心。返回 null 的回调会将该盒置于动作行顶部。纵向对齐和宽度权重可以组合。

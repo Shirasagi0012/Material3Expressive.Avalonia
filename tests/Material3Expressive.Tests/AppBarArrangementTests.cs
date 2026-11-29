@@ -127,6 +127,37 @@ public class AppBarArrangementTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void ActionAlignmentLinesUseTheAllocatedSizeAndMeasuredTextBaseline()
+    {
+        var text = new TextBlock { Text = "Departures", FontSize = 22 };
+        var label = new AppBarActionBox { Child = text, Padding = new Thickness(1, 3), AlignByBaseline = true };
+        var icon = new AppBarActionBox { Weight = 1, Child = new Border { Width = 14, Height = 18 },
+            AlignBy = size => size.Width > 40 ? 7 : 2 };
+        var unspecified = new AppBarActionBox { AlignByBaseline = true, Child = new Border { Width = 9, Height = 9 } };
+        var bar = new FlexibleBottomAppBar { Width = 220, ContentPadding = default, Items = { label, icon, unspecified } };
+        using var clock = new MotionTestClockScope();
+        var window = DialogTests.Show(bar);
+        try
+        {
+            double Y(Control control) => control.TranslatePoint(default, bar)!.Value.Y;
+            var first = Material3Expressive.Foundation.Typography.MaterialTextBaseline.Read(text, 1).First;
+            Assert.Equal(Y(text) + first, Y(icon) + 7);
+            Assert.Equal(0, Y(unspecified));
+            Material3Expressive.Foundation.Typography.MaterialTextBaseline.SetFirst(text, 34);
+            window.UpdateLayout();
+            Assert.Equal(Y(text) + 34, Y(icon) + 7);
+            icon.AlignBy = _ => null;
+            window.UpdateLayout();
+            Assert.Equal(0, Y(icon));
+            icon.AlignBy = null;
+            icon.AlignmentLine = -6;
+            window.UpdateLayout();
+            Assert.Equal(Y(text) + 34, Y(icon) - 6);
+        }
+        finally { window.Close(); }
+    }
+
     private sealed record ObservedArrangement : MaterialHorizontalArrangement
     {
         public int[] Sizes { get; private set; } = [];

@@ -346,7 +346,7 @@ Flexible 直接在整行高度中排列。顶部栏共用动作测量，其横�
 
 AppBarArrangementTests 覆盖直接与数据模板生成的动作。appbar-weight 的 9 个双端用例、27 个采样
 在固定份额、运行时收缩与解除权重、LTR/RTL、FAB 耗尽宽度及正负间距上，几何和整图均全等且重复稳定。
-任意子树的隐式权重、intrinsic 测量及基线对齐未由该入口实现。
+任意子树的隐式权重与 intrinsic 测量仍不在该入口内。
 
 新增 AppBarArrangementTests 验证方向切换、清除后的主题恢复、动态项目及点击；appbar-arrangement 双端用例
 覆盖完整新排列集合、窄宽、负间距、空/单项与运行时切换。原 appbar 用例保留，测试结果见实际生成报告。
@@ -383,3 +383,9 @@ AppBarArrangementTests 覆盖直接与数据模板生成的动作。appbar-weigh
 首轮双端在自动高度 Grid 行观察到状态已变而顶部布局始终取最大行高；固定 TopAppBarLayout 在无限最大高度也保留原高。实用示例及两端夹具改为对应的有限高度布局。保留原运行 `app-bar-viewport`、对齐布局后的 `app-bar-viewport-bounded`，以及匹配各现代重载初始内容位置配置后的 `app-bar-viewport-final`。
 
 最终 `app-bar-viewport-float` 共 18 例、216 帧，6 例 equal、12 例 withinTolerance。先前两例负向 fling 的最终速度相差约 0.000031 px/s；按 Compose Velocity 的 Float 运算顺序累加消耗后，所有状态与速度读数相等。198 项应用栏行为测试通过。
+
+### 动作行的相对对齐
+
+固定两仓 Foundation 的 RowColumnMeasurePolicy.kt 使用线前/线后最大距离，并在交叉轴为未指定线返回零。权重划分完毕后读取各盒的实际槽宽和高度，求出共同位置与行的自然高度；排布时再次读取相对线。AppBarActionBox 的 AlignBy、AlignmentLine、AlignByBaseline 依次优先。基线通过共享 MaterialTextBaseline 从显式盒或盒内文字读取，计入上下文中的顶部留白。Catalog 展示两种字号。自定义容器可直接标注 MaterialTextBaseline.First。
+
+`appbar-action-lines` 的六个双端场景验证三个栏型、LTR/RTL、权重、负 / 越界基线、回调与未指定线切换，18 个采样几何及整图全等，重复稳定。

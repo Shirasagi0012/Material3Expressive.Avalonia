@@ -198,6 +198,7 @@ internal sealed class AppBarActionsPanel : StackPanel
     public AppBarActionsPanel() => Orientation = Orientation.Horizontal;
     private BottomAppBar? _owner;
     private int[] _widths = [];
+    private int _beforeLine;
 
     private static AppBarActionBox? ActionBox(Control container)
     {
@@ -266,8 +267,24 @@ internal sealed class AppBarActionsPanel : StackPanel
             height = Math.Max(height, MathUtils.DipToPx(child.DesiredSize.Height, scale));
         }
 
+        Size RowSize(long width)
+        {
+            _beforeLine = 0;
+            var afterLine = 0;
+            for (var i = 0; i < Children.Count; i++)
+            {
+                var child = Children[i];
+                if (!child.IsVisible || ActionBox(child) is not { } box) continue;
+                var size = new Size(_widths[i] / scale, child.DesiredSize.Height);
+                if (!box.TryReadLine(size, scale, out var line) || line == int.MinValue) continue;
+                _beforeLine = Math.Max(_beforeLine, line);
+                afterLine = Math.Max(afterLine, MathUtils.DipToPx(size.Height, scale) - line);
+            }
+            return new Size(Math.Max(0, width) / scale, Math.Max(height, _beforeLine + afterLine) / scale);
+        }
+
         if (weighted.Count == 0)
-            return new Size(Math.Max(0, fixedSpace - lastSpace) / scale, height / scale);
+            return RowSize(fixedSpace - lastSpace);
 
         var spacingTotal = (long)spacing * (weighted.Count - 1);
         var remainingToTarget = Math.Max(0L, (maximum == int.MaxValue ? 0 : maximum) - fixedSpace - spacingTotal);
@@ -294,7 +311,7 @@ internal sealed class AppBarActionsPanel : StackPanel
         }
 
         weightedSpace = Math.Clamp(weightedSpace, 0, Math.Max(0, maximum - fixedSpace));
-        return new Size(Math.Max(0, fixedSpace + weightedSpace) / scale, height / scale);
+        return RowSize(fixedSpace + weightedSpace);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -315,7 +332,11 @@ internal sealed class AppBarActionsPanel : StackPanel
             var x = FlowDirection == FlowDirection.RightToLeft ? size - positions[i] - widths[i] : positions[i];
             var height = Px(Children[i].DesiredSize.Height);
             var extra = Px(finalSize.Height) - height;
-            var y = ActionBox(Children[i])?.VerticalAlignment switch
+            var box = ActionBox(Children[i]);
+            var slot = new Size(widths[i] / scale, height / scale);
+            var y = box is not null && box.TryReadLine(slot, scale, out var line)
+                ? line == int.MinValue ? 0 : _beforeLine - line
+                : box?.VerticalAlignment switch
             {
                 VerticalAlignment.Top => 0,
                 VerticalAlignment.Bottom => extra,
