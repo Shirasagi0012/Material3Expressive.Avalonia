@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import kotlinx.serialization.Serializable
 
 @Serializable data class PaneGestureConfig(val mode: String,val rtl: Boolean)
@@ -30,6 +31,12 @@ class PaneExpansionGestureCases {
             val probe=Probe()
             val anchors=listOf(PaneExpansionAnchor.Proportion(.5f),PaneExpansionAnchor.Offset.fromEnd(40.dp),PaneExpansionAnchor.Offset.fromStart(40.dp))
             val anchored=config.mode=="anchors"
+            val custom = config.mode in listOf("action", "describe")
+            var clicks = 0
+            val semantics: (SemanticsPropertyReceiver.() -> Unit)? = if (custom) ({
+                contentDescription = "Resize"
+                if (config.mode == "action") onClick("Change split") { clicks++; true }
+            }) else null
             val events=mutableListOf<Interaction>()
             lateinit var state:PaneExpansionState
             host.mount {
@@ -45,7 +52,7 @@ class PaneExpansionGestureCases {
                             listPane={ Box(Modifier.fillMaxSize().background(Color.Red)) },
                             detailPane={ Box(Modifier.fillMaxSize().background(Color.Blue)) },
                             paneExpansionState=state,paneExpansionDragHandle={
-                                Box(probe.modifier().paneExpansionDraggable(it,48.dp,source),contentAlignment=Alignment.Center) {
+                                Box(probe.modifier().paneExpansionDraggable(it,48.dp,source,semantics),contentAlignment=Alignment.Center) {
                                     Box(Modifier.size(4.dp,36.dp).background(Color.Black))
                                 }
                             })
@@ -59,7 +66,11 @@ class PaneExpansionGestureCases {
                 val sign=if(config.rtl) -1 else 1
                 val end=if(config.mode=="edge") 159 else 62
                 fun point(distance:Int)=Offset((160+distance*sign).toFloat(),70f)
-                when(frame) {
+                if (custom && frame in 1..2) {
+                    if (frame == 1) { host.input("move",point(0)); host.input("down",point(0)) }
+                    else host.input("up",point(0))
+                }
+                when(frame - (if (custom) 3 else 0)) {
                     1 -> { host.input("move",point(0)); host.input("down",point(0)) }
                     2 -> host.input("move",point(15))
                     3 -> host.input("move",point(37))
@@ -72,7 +83,11 @@ class PaneExpansionGestureCases {
                     number("starts",events.filterIsInstance<DragInteraction.Start>().size.toDouble(),"count"),
                     number("stops",events.filterIsInstance<DragInteraction.Stop>().size.toDouble(),"count"),
                     number("anchor",anchors.indexOf(state.currentAnchor).toDouble(),"index"))
-                writer.submit(host.snapshot("frame-$frame","frame-$frame",listOf(ProbePoint("divider","handle",null,fields))))
+                val actions = if (custom) listOf(number("clicks", clicks.toDouble(), "count"),
+                    number("presses", events.filterIsInstance<PressInteraction.Press>().size.toDouble(), "count"),
+                    number("releases", events.filterIsInstance<PressInteraction.Release>().size.toDouble(), "count"),
+                    number("cancelled", events.filterIsInstance<PressInteraction.Cancel>().size.toDouble(), "count")) else emptyList()
+                writer.submit(host.snapshot("frame-$frame","frame-$frame",listOf(ProbePoint("divider","handle",null,fields + actions))))
             }
         }
     }

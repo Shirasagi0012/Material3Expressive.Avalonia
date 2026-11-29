@@ -12,7 +12,7 @@ public sealed class PaneExpansionGestureCases
 {
     public static IEnumerable<CaseData<PaneGestureConfig>> Configurations()
     {
-        foreach (var mode in new[] { "free", "anchors", "edge", "consume" })
+        foreach (var mode in new[] { "free", "anchors", "edge", "consume", "action", "describe" })
         foreach (var rtl in new[] { false, true })
             yield return new($"{mode}.{(rtl ? "rtl" : "ltr")}", "Pointer drag, edge target and release velocity", new(mode, rtl));
     }
@@ -28,6 +28,10 @@ public sealed class PaneExpansionGestureCases
             consumeDragDelta: delta => config.Mode == "consume" ? delta * .5f : delta);
         if (!anchored) state.SetFirstPaneProportion(.5f);
         var handle = new PaneExpansionDragHandle { Child = new Border { Width = 4, Height = 36, Background = Brushes.Black } };
+        var custom = config.Mode is "action" or "describe";
+        var clicks = 0;
+        if (custom) handle.Semantics = new("Resize", ActionLabel: "Change split",
+            OnClick: config.Mode == "action" ? () => { clicks++; return true; } : null);
         var events = new List<MaterialInteractionEvent>();
         handle.InteractionSource.Interaction += events.Add;
         var layout = new ListDetailPaneScaffold { ListPane = new Border { Background = Brushes.Red }, DetailPane = new Border { Background = Brushes.Blue },
@@ -40,7 +44,12 @@ public sealed class PaneExpansionGestureCases
             host.AdvanceTo(time);
             var sign = config.Rtl ? -1 : 1;
             var end = config.Mode == "edge" ? 159 : 62;
-            switch (frame)
+            if (custom && frame is 1 or 2)
+            {
+                if (frame == 1) { host.Input("move", new Point(160,70)); host.Input("down", new Point(160,70)); }
+                else host.Input("up", new Point(160,70));
+            }
+            switch (frame - (custom ? 3 : 0))
             {
                 case 1: host.Input("move", new Point(160,70)); host.Input("down", new Point(160,70)); break;
                 case 2: host.Input("move", new Point(160 + 15 * sign,70)); break;
@@ -54,6 +63,13 @@ public sealed class PaneExpansionGestureCases
             fields.Add(Measurement.Numeric("starts", events.OfType<MaterialInteractionEvent.DragStart>().Count(), "count"));
             fields.Add(Measurement.Numeric("stops", events.OfType<MaterialInteractionEvent.DragStop>().Count(), "count"));
             fields.Add(Measurement.Numeric("anchor", Array.IndexOf(anchors, state.CurrentAnchor), "index"));
+            if (custom)
+            {
+                fields.Add(Measurement.Numeric("clicks", clicks, "count"));
+                fields.Add(Measurement.Numeric("presses", events.OfType<MaterialInteractionEvent.Press>().Count(), "count"));
+                fields.Add(Measurement.Numeric("releases", events.OfType<MaterialInteractionEvent.Release>().Count(), "count"));
+                fields.Add(Measurement.Numeric("cancelled", events.OfType<MaterialInteractionEvent.CancelPress>().Count(), "count"));
+            }
             writer.Submit(host.Snapshot($"frame-{frame}", $"frame-{frame}", [new("divider","handle",null,fields.ToArray())]));
         }
     }

@@ -45,6 +45,12 @@ public partial class PaneScaffoldDemo : Window
         Trip.ScaffoldState = _trip.ScaffoldState;
         Mail.PaneExpansionState = new PaneExpansionState([_reading, _balanced], trackPanePair: true);
         Trip.PaneExpansionState = new PaneExpansionState([_reading, _balanced], trackPanePair: true);
+        ((PaneExpansionDragHandle)Mail.PaneExpansionDragHandle!).Semantics = new("Reading pane divider",
+            ActionLabel: "Balance reading panes", OnClick: () =>
+            {
+                _ = Mail.PaneExpansionState.AnimateToAsync(_balanced);
+                return true;
+            });
         Opened += (_, _) => UpdatePanes();
         SizeChanged += (_, _) => UpdatePanes();
         SupportingMode.IsCheckedChanged += (_, _) => UpdatePanes();

@@ -14,7 +14,7 @@ using Material3Expressive.Foundation.Interaction;
 namespace Material3Expressive.Components;
 
 /// <summary>Horizontal divider gesture and accessible anchor action for a pane scaffold.</summary>
-public sealed class PaneExpansionDragHandle : Border
+public sealed partial class PaneExpansionDragHandle : Border
 {
 
     public static readonly StyledProperty<double> MinTouchTargetSizeProperty =
@@ -35,6 +35,8 @@ public sealed class PaneExpansionDragHandle : Border
     private MaterialInteractionEvent.DragStart? _start;
     private MaterialInteractionSource? _dragSource;
     public MaterialInteractionSource InteractionSource { get; } = new();
+    private MaterialInteractionSource ActiveSource => Child is VerticalDragHandle visual ? visual.ActualInteractionSource : InteractionSource;
+    private Control InputTarget => Parent?.Parent as PaneExpansionHandleSlot ?? (Control)this;
 
     public PaneExpansionDragHandle()
     {
@@ -51,7 +53,7 @@ public sealed class PaneExpansionDragHandle : Border
     internal void BeginPointer(PointerPressedEventArgs e)
     {
         if (_pointer is not null || Owner is null || !IsEffectivelyEnabled ||
-            (Parent?.Parent is PaneExpansionHandleSlot slot && !new Rect(slot.Bounds.Size).Contains(e.GetPosition(slot))) ||
+            !new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget)) ||
             (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)) return;
         _pointer = e.Pointer;
         _dragState = Owner.Expansion;
@@ -59,6 +61,14 @@ public sealed class PaneExpansionDragHandle : Border
         _velocity.Reset();
         _velocity.Add(e.Timestamp, _down);
         e.Pointer.Capture(this);
+        if (Semantics?.OnClick is not null)
+        {
+            Focus(NavigationMethod.Pointer);
+            _clicking = true;
+            _interaction!.ConnectSource(ActiveSource);
+            _interaction.StartPress(e.GetPosition(InputTarget));
+            e.Handled = true;
+        }
     }
 
     private float PhysicalX(PointerEventArgs e) =>
@@ -73,10 +83,13 @@ public sealed class PaneExpansionDragHandle : Border
         {
             var slop = (float)((e.Pointer.Type == PointerType.Mouse ? .125 : 18) * LayoutHelper.GetLayoutScale(this));
             var displacement = x - _down;
+            if (!new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget))) EndClick(true);
             if (MathF.Abs(displacement) < slop) return;
+            EndClick(true);
+            if (_pointer != e.Pointer) return;
             _last = _down + MathF.CopySign(slop, displacement);
             state.BeginDrag();
-            _dragSource = Child is VerticalDragHandle visual ? visual.ActualInteractionSource : InteractionSource;
+            _dragSource = ActiveSource;
             _start = new MaterialInteractionEvent.DragStart();
             _dragSource.Emit(_start);
             if (_pointer != e.Pointer || _start is null) return;
@@ -92,8 +105,11 @@ public sealed class PaneExpansionDragHandle : Border
         base.OnPointerReleased(e);
         if (_pointer != e.Pointer) return;
         var limit = (float)(8000 * LayoutHelper.GetLayoutScale(this));
-        e.Handled |= _start is not null;
+        var click = _clicking && new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget)) ? Semantics?.OnClick : null;
+        EndClick(click is null);
+        e.Handled |= _start is not null || click is not null;
         Finish(false, Math.Clamp(_velocity.Calculate(e.Timestamp), -limit, limit), true);
+        click?.Invoke();
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
@@ -114,6 +130,7 @@ public sealed class PaneExpansionDragHandle : Border
         _dragState = null;
         _dragSource = null;
         _start = null;
+        EndClick(true);
         if (pointer?.Captured == this) pointer.Capture(null);
         if (start is null || state is null) return;
         source!.Emit(cancelled ? new MaterialInteractionEvent.DragCancel(start) : new MaterialInteractionEvent.DragStop(start));
@@ -123,15 +140,34 @@ public sealed class PaneExpansionDragHandle : Border
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ChildProperty && Semantics?.OnClick is not null)
+        {
+            EndClick(true);
+            CancelKeys();
+            UpdateClickHandling();
+        }
+        else if (change.Property == SemanticsProperty) UpdateClickHandling();
         if (change.Property == MinTouchTargetSizeProperty) Owner?.InvalidateArrange();
         if ((change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) ||
-            (change.Property == IsVisibleProperty && !IsVisible)) CancelPointer();
+            (change.Property == IsVisibleProperty && !IsVisible))
+        {
+            CancelPointer();
+            CancelKeys();
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CancelPointer();
+        CancelKeys();
+        _interaction?.ConnectSource(null);
         base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Semantics?.OnClick is not null) UpdateClickHandling();
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new HandlePeer(this);
@@ -140,17 +176,26 @@ public sealed class PaneExpansionDragHandle : Border
     {
         private PaneExpansionState? State => handle.Owner?.Expansion;
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Thumb;
-        protected override string? GetNameCore() => AutomationProperties.GetName(handle) ?? ThreePaneScaffold.Strings.Get("DragHandleContentDescription");
+        protected override string? GetNameCore() => AutomationProperties.GetName(handle) ?? (handle.Semantics is { } custom
+            ? custom.Description : ThreePaneScaffold.Strings.Get("DragHandleContentDescription"));
         protected override string? GetItemStatusCore() => AutomationProperties.GetItemStatus(handle) ??
-            (State?.CurrentAnchor is { } anchor ? ThreePaneScaffold.Strings.Get("DragHandleStateDescription", null, Describe(anchor)) : null);
+            (handle.Semantics is { } custom ? custom.StateDescription :
+                State?.CurrentAnchor is { } anchor ? ThreePaneScaffold.Strings.Get("DragHandleStateDescription", null, Describe(anchor)) : null);
         protected override string? GetHelpTextCore() => AutomationProperties.GetHelpText(handle) ??
-            (State?.NextAnchor is { } anchor ? ThreePaneScaffold.Strings.Get("DragHandleActionDescription", null, Describe(anchor)) : null);
-        protected override object? GetProviderCore(Type type) => type == typeof(IInvokeProvider)
-            ? State?.NextAnchor is null ? null : this : base.GetProviderCore(type);
+            (handle.Semantics is { } custom ? custom.ActionLabel :
+                State?.NextAnchor is { } anchor ? ThreePaneScaffold.Strings.Get("DragHandleActionDescription", null, Describe(anchor)) : null);
+        protected override object? GetProviderCore(Type type)
+        {
+            if (type != typeof(IInvokeProvider)) return base.GetProviderCore(type);
+            var canInvoke = handle.Semantics is { } custom ? custom.OnClick is not null : State?.NextAnchor is not null;
+            return canInvoke ? this : null;
+        }
         protected override IReadOnlyList<AutomationPeer> GetChildrenCore() => [];
         public void Invoke()
         {
-            if (handle.IsEffectivelyEnabled && handle.IsEffectivelyVisible && State is { NextAnchor: { } next } state)
+            if (!handle.IsEffectivelyEnabled || !handle.IsEffectivelyVisible) return;
+            if (handle.Semantics is { } custom) custom.OnClick?.Invoke();
+            else if (State is { NextAnchor: { } next } state)
                 _ = state.AnimateToAsync(next);
         }
 

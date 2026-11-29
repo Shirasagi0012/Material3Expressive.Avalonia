@@ -129,3 +129,17 @@ expansion.Restore(saved, navigator.ScaffoldValue.PaneExpansionStateKey);
 ```
 
 Catalog 的 **Adaptive panes** 会记住各双栏组合的宽度。在双栏窗口拖动分隔，再从邮件打开 Sender，返回后可以看到原先的邮件阅读宽度。
+
+### 自定义分隔操作
+
+默认分隔手柄可拖动，辅助技术可调用下一锚点。设置 `Semantics` 后，辅助技术读取应用提供的描述。若提供 `OnClick`，鼠标轻点、键盘 Space 或 Enter 也会调用相同操作。拖动越过阈值时会取消本次点击。
+
+```csharp
+handle.Semantics = new("阅读窗格分隔线", ActionLabel: "平分宽度", OnClick: () =>
+{
+    expansion.SetFirstPaneProportion(.5f);
+    return true;
+});
+```
+
+Catalog 的 **Adaptive panes** 在双栏邮件布局中可点击彩色分隔线，使阅读区恢复平衡。仅提供描述会移除默认锚点操作；将 `Semantics` 设回 null 即可恢复。

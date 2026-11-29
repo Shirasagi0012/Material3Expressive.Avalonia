@@ -177,6 +177,58 @@ public class PaneExpansionTests
     }
 
     [AvaloniaFact]
+    public void CustomDividerActionHandlesTapKeyboardAndAutomationButCancelsOnDrag()
+    {
+        using var clock = new MotionTestClockScope();
+        var calls = 0;
+        var events = new List<MaterialInteractionEvent>();
+        var handle = new PaneExpansionDragHandle { Semantics = new("Resize", "Balanced", "Change split", () => { calls++; return true; }) };
+        handle.InteractionSource.Interaction += events.Add;
+        var state = new PaneExpansionState([new PaneExpansionAnchor.Proportion(.5f)], 0);
+        var window = DialogTests.Show(new ListDetailPaneScaffold
+        {
+            ListPane = new Border(), DetailPane = new Border(), PaneExpansionDragHandle = handle, PaneExpansionState = state,
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 }
+        });
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(handle)!;
+            Assert.Equal("Resize", peer.GetName());
+            Assert.Equal("Balanced", peer.GetItemStatus());
+            Assert.Equal("Change split", peer.GetHelpText());
+            peer.GetProvider<IInvokeProvider>()!.Invoke();
+            var point = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Assert.Equal(2, calls);
+            Assert.Same(events.OfType<MaterialInteractionEvent.Press>().Single(), events.OfType<MaterialInteractionEvent.Release>().Single().Start);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseMove(point + new Vector(16, 0));
+            window.MouseUp(point + new Vector(16, 0), MouseButton.Left);
+            Assert.Equal(2, calls);
+            Assert.Same(events.OfType<MaterialInteractionEvent.Press>().Last(), events.OfType<MaterialInteractionEvent.CancelPress>().Single().Start);
+            Assert.Single(events.OfType<MaterialInteractionEvent.DragStop>());
+            void KeyEvent(Key key, bool down) => handle.RaiseEvent(new KeyEventArgs { RoutedEvent = down ? InputElement.KeyDownEvent : InputElement.KeyUpEvent, Key = key });
+            KeyEvent(Key.Space, true);
+            KeyEvent(Key.Space, true);
+            KeyEvent(Key.Space, false);
+            Assert.Equal(3, calls);
+            Assert.Equal(3, events.OfType<MaterialInteractionEvent.Press>().Count());
+            KeyEvent(Key.Enter, true);
+            handle.Semantics = new("Reading divider");
+            KeyEvent(Key.Enter, false);
+            Assert.Equal(3, calls);
+            Assert.False(handle.Focusable);
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+            Assert.True(string.IsNullOrEmpty(peer.GetItemStatus()));
+            Assert.Equal(2, events.OfType<MaterialInteractionEvent.CancelPress>().Count());
+            handle.Semantics = null;
+            Assert.NotNull(peer.GetProvider<IInvokeProvider>());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void AccessibleDividerCyclesAnchorsAndRemovesInvokeWhenNoAnchorsRemain()
     {
         using var clock = new MotionTestClockScope();
