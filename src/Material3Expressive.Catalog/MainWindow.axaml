@@ -29,6 +29,10 @@
             <StackPanel Spacing="16" Margin="32" Background="White">
                 <TextBlock Text="Text" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <StackPanel Spacing="4" MaxWidth="320" HorizontalAlignment="Left">
+                    <m3:TextLinkHost Width="{Binding #CaptionWidth.Value}" HorizontalAlignment="Left">
+                        <TextBlock TextWrapping="Wrap"><Run Text="See the "/><m3:TextLink Click="OnReadLink">collection and delivery guide</m3:TextLink><Run Text=" or visit "/><m3:TextLink NavigateUri="https://m3.material.io/">Material Design</m3:TextLink><Run Text="."/></TextBlock>
+                    </m3:TextLinkHost>
+                    <TextBlock Name="LinkAction" />
                     <TextBox x:Name="CaptionDraft" Text="A short caption" PlaceholderText="Edit the caption" />
                     <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" MinLines="3" TextWrapping="Wrap"
                                           Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />

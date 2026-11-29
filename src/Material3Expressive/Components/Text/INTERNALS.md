@@ -15,7 +15,7 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 依据本轮新增组件与职责调整授权，显式派生 TextBlock 提供布局入口，TimeInput 的提示直接设置 MinLines=2。
 在原生控件上使用 MaterialText.Style 的已有调用仍可继续使用。字符测量与换行依赖实际字体和 Avalonia 文本引擎。
-Compose AnnotatedString 的内联链接样式和完整 TextLayoutResult 回调目前未移植。
+早期实现只支持原生静态 Inlines，未提供可点击的范围；本轮内联链接接入见下文。完整 Compose TextLayoutResult 的平台特定读数仍未移植。
 
 ## 4. 验证入口
 
@@ -43,3 +43,14 @@ text-auto-size 运行 20261128-204235-bda1c728 的 8 例共 24 个采样重复�
 此前保留完整 TextLayoutResult 回调，是因为试排和原生布局对象的生命周期不同。依据本轮 API 授权和固定两仓 Text.kt、TextAnnotatedStringNode.kt，在最终测量完成后提供 TextLayoutChanged。相同原生布局与尺寸的重复测量跳过通知，自动字号的候选试排不会通知。同步事件提供由控件拥有的 TextLayout，另保存可跨测量访问的读数。该适配保留 Avalonia 自身的字符索引、字形和命中测试语义。
 
 `text-layout-callback` 的换行、省略、最小行数、自动字号四例共 16 次采样。160→73 DIP 窄化后的自动字号回调均为第 2 次，报告 3 行，Core / Avalonia 的末行基线分别为 74 / 70.265625 DIP。原生字号试排会使父级重新测量，因此用当前受约束布局与策略复用最终字号，文本、约束或策略变化时重新选择。固定高度中的 MinLines 复用固定上游替换段落最小高度的规则。四组图像仍超差；73 DIP 的单行省略图分别显示“Material …”和“Materi…”。保留原始结果。
+
+## 内联链接
+
+固定 AndroidX 与 Core 的 Material3 `Text.kt`、Foundation `TextLinkScope.kt` 在两端分别相同。
+前者只为未提供样式的链接填入 primary 与下划线；后者使用最终可见文本范围的路径裁剪每个独立焦点目标，同一链接可跨多行。按压无涟漪。默认 URL 走平台服务，自定义点击回调接管激活。
+
+本轮依据新增 API 的授权引入 TextLink（原生 Span）和 TextLinkHost。原生 TextBlock 安排嵌入控件时会清空自身的可视子项，链接目标因此放在段落的同级。宿主以原生 UTF-16 索引读取 TextLayout.HitTestTextRange，逐段裁剪并换算坐标。链接内容与普通文字由同一个 TextBlock 排版。每个可见链接对应一个原生键盘和自动化目标，保留段落换宽和换行时的焦点；同尺寸内联文本变更也会更新目标。尾部字符/单词省略、显式换行、空范围、RTL 和段落内边距均使用最终布局。
+
+默认下划线和颜色通过 MaterialTheme 作用于 Span。显式 ControlTheme 可按 focus、pointerover、pressed 顺序覆盖各自的属性。自动化以 Hyperlink 类型提供 Invoke，名称来自完整链接文字。URL 启动委托给 TopLevel.Launcher；实际操作系统应用启动与真实读屏器未做端到端验证。
+
+`text-link` 使用固定 Core 的实际 Text(AnnotatedString)，记录行数与两个独立的操作计数。最终复跑 `text-link-verified` 的 4 例、42 次采样均稳定，126 项读数相等，42 张图像仍超差。多行用例中，点击首行及续行各激活一次，点击首行左侧空隙保持计数，URL 回调只触发一次。自定义按压样式两端均显示紫色；图片中行基线、行高和默认主题链接颜色仍有差异。未调整容差。

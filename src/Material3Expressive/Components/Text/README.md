@@ -68,3 +68,27 @@ caption.TextLayoutChanged += (_, result) =>
 ```
 
 `Size` 为扣除 Padding 的受约束尺寸，基线相对于文本区域顶部。行数、尺寸、基线和末行省略标志可以保存；需要查询原生行、字符位置或命中测试时，在回调内使用 `result.Layout`。
+
+## 在段落中使用链接
+
+用 `TextLinkHost` 包住一个原生 `TextBlock` 或 `MaterialTextBlock`，再将 `TextLink` 和普通 Run 放在同一段落中。一个链接可以换行、嵌套 Bold 或添加 LineBreak，Tab 只停靠一次。Enter、空格、鼠标或辅助技术都能激活链接。指针在续行旁边的空白处不会触发回调。
+
+```xml
+<m3:TextLinkHost Width="220">
+    <TextBlock TextWrapping="Wrap"><Run Text="阅读 "/><m3:TextLink Click="ReadGuide">配送与自提指南</m3:TextLink><Run Text="，或访问 "/><m3:TextLink NavigateUri="https://m3.material.io/">Material Design</m3:TextLink></TextBlock>
+</m3:TextLinkHost>
+```
+
+在 `ReadGuide(object? sender, EventArgs e)` 中执行应用内操作。只设置绝对 `NavigateUri` 时使用系统打开地址；同时订阅 Click 时由处理器接管。默认颜色取主题 Primary 并带下划线。可用显式 ControlTheme 替换默认样式，下例逐层定义同时存在的状态，后声明的颜色优先。
+
+```xml
+<ControlTheme x:Key="GuideLink" TargetType="m3:TextLink">
+    <Setter Property="TextDecorations" Value="Underline" />
+    <Setter Property="Foreground" Value="#4255A5" />
+    <Style Selector="^:focus"><Setter Property="Foreground" Value="#263D94" /></Style>
+    <Style Selector="^:pointerover"><Setter Property="Foreground" Value="#245DB4" /></Style>
+    <Style Selector="^:pressed"><Setter Property="Foreground" Value="#40276D" /></Style>
+</ControlTheme>
+```
+
+在链接上设置 `Theme="{StaticResource GuideLink}"`。Catalog 首页可以用宽度滑块观察跨行和焦点，点击指南会显示取件时间。

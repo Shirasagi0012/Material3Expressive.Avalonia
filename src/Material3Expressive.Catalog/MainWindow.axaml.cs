@@ -13,6 +13,8 @@ namespace Material3Expressive.Catalog;
 
 public partial class MainWindow : Window
 {
+    private void OnReadLink(object? sender, EventArgs e) => LinkAction.Text = "Collection is available from 9 am.";
+
     private void CaptionLayoutChanged(object? sender, MaterialTextLayoutEventArgs e) =>
         CaptionLayoutDetails.Text = $"Lines: {e.LineCount}   First baseline: {e.FirstBaseline:0.#} DIP   Last baseline: {e.LastBaseline:0.#} DIP";
 
