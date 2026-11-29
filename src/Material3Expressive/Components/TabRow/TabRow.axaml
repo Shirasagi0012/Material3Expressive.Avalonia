@@ -56,9 +56,9 @@
         <ControlTemplate>
           <m3:TabRowScrollPresenter x:Name="PART_ContentPresenter" Background="Transparent">
             <ScrollContentPresenter.GestureRecognizers>
-              <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
-                  CanVerticallyScroll="False" IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}"
-                  Offset="{Binding Offset, ElementName=PART_ContentPresenter}" Viewport="{Binding Viewport, ElementName=PART_ContentPresenter}"
+              <m3:TabRowScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+                  CanVerticallyScroll="False" ScrollStartDistance="18" IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}"
+                  Viewport="{Binding Viewport, ElementName=PART_ContentPresenter}"
                   Extent="{Binding Extent, ElementName=PART_ContentPresenter}" />
             </ScrollContentPresenter.GestureRecognizers>
           </m3:TabRowScrollPresenter>

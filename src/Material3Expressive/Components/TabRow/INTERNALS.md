@@ -303,9 +303,17 @@ Secondary 改为起点对齐，其测量仍填可用宽度，修复后 `tab-indi
 ScrollAsync 把实际消费函数限于当前操作的生命周期；ScrollBy、相对动画和选中居中共用该互斥。
 方向仅由消费量更新；raw delta 保留原有像素舍入和小数余额。模板内的 TabRowScrollPresenter
 先处理仅冒泡的 ScrollGesture，原生 presenter 随后执行位移。手势结束、换状态或卸载会释放用户操作。
-滚轮沿用平台同步处理；此入口不把滚轮包装成可跨帧观察的拖动。拖动交互事件源另行接入。
+滚轮沿用平台同步处理；此入口不把滚轮包装成可跨帧观察的拖动。拖动事件发布给该状态的 InteractionSource。
 双端 tab-row-scroll-state 的新增 relative、priority 八例在两种宿主、LTR / RTL 下均精确相等。
 原 jump 的视口更新首帧差异仍在；没有改动容差。相对动画、互斥拒绝和中断同时比较位置、方向、
 可滚动边界、运行标志、选中项和标签实际布局。
 原 replace 在替换当次布局及下一帧也有差异，如 LTR 的下一帧位置为 Core 180 px、本地 173 px，
 最终定位相等。该时间线保留双端数据。
+
+
+固定 ScrollState.internalInteractionSource 由 scrollable 使用。TabRowScrollGestureRecognizer
+沿原生识别器转交输入，保留其位移及惯性计算，在基类合并释放/丢失捕获前区分 DragStop 与 DragCancel。
+每个拖动只持有一个开始对象；程序操作、结束惯性和重复清理不会再发布结束。更换状态时结束旧源上的拖动。
+
+实际 touch/pen 移动由 presenter 的隧道路由先检查 18 DIP 阈值，避免手指跨出标签时子项提前放弃捕获。识别器使用物理方向检查边界，presenter 继续按逻辑方向更新偏移。
+`tab-row-drag-source` 在 LTR/RTL 下回放释放、取消、卸载。六例的配对对象、事件计数、物理像素位移均与 Core 一致；拖动帧的按压绘制在原有栅格容差内。

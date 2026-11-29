@@ -106,6 +106,10 @@ await position.ScrollAsync(async (scrollBy, token) =>
 }, ComposeAnimation.Runtime.MutatePriority.UserInput);
 ```
 
+可通过 `position.InteractionSource.Interaction` 观察触摸或笔拖动：超过阈值时收到
+`DragStart`，正常释放收到引用同一次开始的 `DragStop`，丢失捕获、切换状态或卸载则收到
+`DragCancel`。手指释放时配对结束，随后仍可能有惯性滚动。程序滚动不产生拖动事件。
+
 `StopScrollAsync(priority)` 等待被中断的操作清理完成。触摸滚动持有 UserInput 优先级直到手势结束；
 PreventUserInput 操作期间阻止该栏的横向手势与滚轮。原有同步 `ScrollTo` 遇到更高优先级返回零，
 `AnimateScrollToAsync` 保留中断时返回 false 的契约。

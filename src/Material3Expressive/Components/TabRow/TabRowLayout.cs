@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
@@ -418,7 +419,7 @@ internal sealed class TabRowContent : Panel
         if (ReferenceEquals(_scrollState, state)) return;
         _scrollGeneration++;
         _centering?.Cancel();
-        EndNativeGesture();
+        EndNativeGesture(cancelled: true);
         if (_scrollState is { } old) old.PropertyChanged -= ScrollStateChanged;
         _selectedForScroll = null;
         _scrollState = state;
@@ -491,13 +492,14 @@ internal sealed class TabRowContent : Panel
     private int? _gestureId;
     private TaskCompletionSource? _gestureEnd;
     private bool _gestureAccepted;
+    private (MaterialInteractionSource Source, MaterialInteractionEvent.DragStart Start)? _activeDrag;
     internal bool PreventsUserInput => _scrollState?.PreventsUserInput == true;
 
     internal bool AcceptNativeGesture(int id)
     {
         if (_scrollState is not { } state) return true;
         if (_gestureId == id) return _gestureAccepted && !PreventsUserInput;
-        EndNativeGesture();
+        EndNativeGesture(cancelled: true);
         _gestureId = id;
         if (PreventsUserInput) return false;
         _scrollGeneration++;
@@ -513,21 +515,40 @@ internal sealed class TabRowContent : Panel
                 {
                     if (!ReferenceEquals(_gestureEnd, end)) return;
                     _gestureAccepted = true;
+                    var start = new MaterialInteractionEvent.DragStart();
+                    _activeDrag = (state.InteractionSource, start);
+                    state.InteractionSource.Emit(start);
                     try { await end.Task.WaitAsync(token); }
-                    finally { if (ReferenceEquals(_gestureEnd, end)) _gestureAccepted = false; }
+                    finally
+                    {
+                        if (ReferenceEquals(_gestureEnd, end))
+                        {
+                            _gestureAccepted = false;
+                            EndNativeDrag(cancelled: token.IsCancellationRequested);
+                        }
+                    }
                 }, MutatePriority.UserInput);
             }
             catch (OperationCanceledException) { } // Higher priority operation won the gesture.
         }
     }
 
-    internal void EndNativeGesture(int? id = null)
+    internal void EndNativeDrag(bool cancelled)
+    {
+        if (_activeDrag is not { } drag) return;
+        _activeDrag = null;
+        drag.Source.Emit(cancelled ? new MaterialInteractionEvent.DragCancel(drag.Start)
+            : new MaterialInteractionEvent.DragStop(drag.Start));
+    }
+
+    internal void EndNativeGesture(int? id = null, bool cancelled = false)
     {
         if (id is not null && id != _gestureId) return;
         _gestureId = null;
         _gestureAccepted = false;
         var end = _gestureEnd;
         _gestureEnd = null;
+        EndNativeDrag(cancelled);
         end?.TrySetResult();
     }
 

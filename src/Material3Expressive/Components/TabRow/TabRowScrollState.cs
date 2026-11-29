@@ -1,6 +1,7 @@
 // Foundation ScrollState and animateScrollBy at the fixed Material3 baseline.
 using Avalonia;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
@@ -39,6 +40,9 @@ public sealed class TabRowScrollState : AvaloniaObject
     public int Value => _value;
     public int MaxValue => _maxValue;
     public int ViewportSize => _viewportSize;
+
+    /// <summary>Publishes paired drag interactions from a scrollable tab strip using this state.</summary>
+    public MaterialInteractionSource InteractionSource { get; } = new();
 
     public bool CanScrollForward => Value < MaxValue;
     public bool CanScrollBackward => Value > 0;

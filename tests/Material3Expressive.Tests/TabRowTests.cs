@@ -14,6 +14,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Typography;
 using Xunit;
 
@@ -21,6 +22,43 @@ namespace Material3Expressive.Tests;
 
 public class TabRowTests
 {
+    [AvaloniaFact]
+    public async Task DragSourcePairsStartsByIdentityAndEndsOnReplacementAndInterruption()
+    {
+        var original = new TabRowScrollState();
+        var row = new TabRow { IsScrollable = true, ScrollState = original, Width = 220 };
+        for (var i = 0; i < 8; i++) row.Items.Add(new Tab { Content = $"Option {i}" });
+        var events = new List<MaterialInteractionEvent>();
+        original.InteractionSource.Interaction += events.Add;
+        var window = Show(row);
+        try
+        {
+            var presenter = row.GetVisualDescendants().OfType<TabRowScrollPresenter>().Single();
+            await original.ScrollByAsync(10);
+            Assert.Empty(events);
+            presenter.RaiseEvent(new ScrollGestureEventArgs(1, new Vector(40, 0)));
+            presenter.RaiseEvent(new ScrollGestureEventArgs(1, new Vector(20, 0)));
+            var first = Assert.Single(events.OfType<MaterialInteractionEvent.DragStart>());
+            presenter.RaiseEvent(new ScrollGestureEndedEventArgs(1));
+            Assert.Same(first, Assert.Single(events.OfType<MaterialInteractionEvent.DragStop>()).Start);
+            events.Clear();
+            presenter.RaiseEvent(new ScrollGestureEventArgs(2, new Vector(40, 0)));
+            var second = Assert.Single(events.OfType<MaterialInteractionEvent.DragStart>());
+            await original.StopScrollAsync(MutatePriority.PreventUserInput);
+            Assert.Same(second, Assert.Single(events.OfType<MaterialInteractionEvent.DragCancel>()).Start);
+            presenter.RaiseEvent(new ScrollGestureEndedEventArgs(2));
+            Assert.Equal(2, events.Count);
+            events.Clear();
+            presenter.RaiseEvent(new ScrollGestureEventArgs(3, new Vector(40, 0)));
+            var third = Assert.Single(events.OfType<MaterialInteractionEvent.DragStart>());
+            row.ScrollState = new TabRowScrollState();
+            window.UpdateLayout();
+            Assert.Same(third, Assert.Single(events.OfType<MaterialInteractionEvent.DragCancel>()).Start);
+            Assert.Equal(0, row.SelectedIndex);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task ScopedScrollArbitratesPrioritiesAndReportsConsumption()
     {

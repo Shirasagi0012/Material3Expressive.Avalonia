@@ -103,6 +103,7 @@
         <Button Content="Stop" Click="OnStopScroll" IsEnabled="{ReflectionBinding #AlbumTabs.ScrollState.IsScrollInProgress}" />
         <Button Content="Animate to end" Click="OnScrollToEnd" />
       </StackPanel>
+      <TextBlock Name="AlbumDragStatus" Text="Drag the scrollable strip to browse albums." />
       <m3:TabRow Name="AlbumTabs" IsScrollable="True" SelectedIndex="0" MaxWidth="320">
         <m3:TabRow.ScrollState><m3:TabRowScrollState /></m3:TabRow.ScrollState>
         <m3:Tab Content="All albums" IsSelected="True" Click="OnTabClick" />
