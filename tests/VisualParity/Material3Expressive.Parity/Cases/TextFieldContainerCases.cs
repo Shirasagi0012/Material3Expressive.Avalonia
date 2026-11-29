@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -10,7 +11,7 @@ using Material3Expressive.Tokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TextFieldContainerConfig(bool Outlined, string Action, bool Slow = false, string Shape = "default", bool CustomThickness = false);
+public sealed record TextFieldContainerConfig(bool Outlined, string Action, bool Slow = false, string Shape = "default", bool CustomThickness = false, bool Standalone = false);
 
 [ParitySuite("text-field-container")]
 public sealed class TextFieldContainerCases
@@ -21,6 +22,9 @@ public sealed class TextFieldContainerCases
         {
             foreach (var action in new[] { "focus", "reverse", "error", "disable", "replace", "theme" })
                 yield return new($"dynamic.{(outlined ? "outlined" : "filled")}.{action}", "Container animation without editor or label pixels", new(outlined, action));
+            foreach (var action in new[] { "focus", "reverse", "disable", "replace", "error", "resize", "theme", "zero" })
+                yield return new($"standalone.{(outlined ? "outlined" : "filled")}.{action}", "Independent container, shared focus source and configurable stroke",
+                    new(outlined, action, Shape: outlined ? "asymmetric" : "default", CustomThickness: true, Standalone: true));
             foreach (var action in new[] { "reverse", "disable", "resize", "zero" })
                 yield return new($"thickness.{(outlined ? "outlined" : "filled")}.{action}", "Custom indicator width through focus and parameter changes",
                     new(outlined, action, CustomThickness: true));
@@ -43,13 +47,17 @@ public sealed class TextFieldContainerCases
             host.Window.Resources[MaterialTokens.Sys.Color.Error] = Color.Parse(dark ? "#F2B8B5" : "#B3261E");
         }
         Theme(false);
-        var field = new TextBox { Width = 280, Height = 80, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
+        TemplatedControl field = c.Standalone ? new TextFieldContainer() : new TextBox();
+        field.Width = 280;
+        field.Height = 80;
+        field.HorizontalAlignment = HorizontalAlignment.Center;
+        field.VerticalAlignment = VerticalAlignment.Center;
+        var variant = c.Outlined ? "Outlined" : "Filled";
+        field.Theme = (ControlTheme)host.Window.FindResource($"Material{variant}TextField{(c.Standalone ? "Container" : "")}Theme")!;
         if (c.CustomThickness)
         {
-            MaterialTextField.SetFocusedIndicatorThickness(field, 5.5);
-            MaterialTextField.SetUnfocusedIndicatorThickness(field, c.Action == "zero" ? 0 : .75);
+            field.SetValue(MaterialTextField.FocusedIndicatorThicknessProperty, 5.5);
+            field.SetValue(MaterialTextField.UnfocusedIndicatorThicknessProperty, c.Action == "zero" ? 0 : .75);
         }
         if (c.Slow)
         {
@@ -63,7 +71,12 @@ public sealed class TextFieldContainerCases
             _ => new CornerRadius(.1, 4, 12, 0),
         };
         var source = new MaterialInteractionSource();
-        MaterialTextField.SetInteractionSource(field, source);
+        void SetSource()
+        {
+            if (field is TextFieldContainer container) container.InteractionSource = source;
+            else MaterialTextField.SetInteractionSource((TextBox)field, source);
+        }
+        SetSource();
         host.Mount(new Grid { Background = Brushes.White, Children = { field } });
         host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
@@ -84,10 +97,10 @@ public sealed class TextFieldContainerCases
             switch (c.Action)
             {
                 case "reverse": source.Emit(new MaterialInteractionEvent.Unfocus(first)); break;
-                case "resize": MaterialTextField.SetFocusedIndicatorThickness(field, 2.25); break;
+                case "resize": field.SetValue(MaterialTextField.FocusedIndicatorThicknessProperty, 2.25); break;
                 case "error": MaterialTextField.SetIsError(field, true); break;
                 case "disable": field.IsEnabled = false; break;
-                case "replace": source = new(); MaterialTextField.SetInteractionSource(field, source); break;
+                case "replace": source = new(); SetSource(); break;
                 case "theme": Theme(true); break;
             }
         });

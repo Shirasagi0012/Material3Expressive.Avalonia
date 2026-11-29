@@ -200,6 +200,55 @@
       <Style Selector="^:disabled /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledSuffixColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledSupportingColor}}" /></Style>
     </ControlTheme>
+    <ControlTheme x:Key="MaterialTextFieldContainerBaseTheme" TargetType="m3:TextFieldContainer">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="FocusedIndicatorThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.FocusedIndicatorThickness}}" />
+      <Setter Property="UnfocusedIndicatorThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.UnfocusedIndicatorThickness}}" />
+      <Setter Property="SpatialAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.SpatialAnimation}}" />
+      <Setter Property="FastEffectsAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.FastEffectsAnimation}}" />
+      <Setter Property="Template">
+        <ControlTemplate><m3:TextFieldDecoration Name="PART_Decoration" /></ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="MaterialFilledTextFieldContainerTheme" TargetType="m3:TextFieldContainer" BasedOn="{StaticResource MaterialTextFieldContainerBaseTheme}">
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ContainerShape}}" />
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedContainerColor}}" />
+      <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedIndicatorColor}}" />
+      <Style Selector="^:source-focus">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedContainerColor}}" />
+      </Style>
+      <Style Selector="^:indicator-focus">
+        <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedIndicatorColor}}" />
+      </Style>
+      <Style Selector="^[IsError=True]">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorContainerColor}}" />
+        <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorIndicatorColor}}" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledContainerColor}}" />
+        <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledIndicatorColor}}" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="MaterialOutlinedTextFieldContainerTheme" TargetType="m3:TextFieldContainer" BasedOn="{StaticResource MaterialTextFieldContainerBaseTheme}">
+      <Setter Property="Outlined" Value="True" />
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ContainerShape}}" />
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedContainerColor}}" />
+      <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedIndicatorColor}}" />
+      <Style Selector="^:source-focus">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedContainerColor}}" />
+        <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedIndicatorColor}}" />
+      </Style>
+      <Style Selector="^[IsError=True]">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorContainerColor}}" />
+        <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorIndicatorColor}}" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledContainerColor}}" />
+        <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledIndicatorColor}}" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type m3:TextFieldContainer}" TargetType="m3:TextFieldContainer" BasedOn="{StaticResource MaterialFilledTextFieldContainerTheme}" />
     <!-- Implicit TextBox theme is filled. BasedOn applies the filled setters; Outlined and Secure stay explicit. -->
     <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox" BasedOn="{StaticResource MaterialFilledTextFieldTheme}" />
   </Styles.Resources>

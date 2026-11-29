@@ -16,6 +16,59 @@ namespace Material3Expressive.Tests;
 
 public class TextFieldInteractionTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StandaloneContainerTracksFocusPairsAndReleasesItsSource(bool outlined)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var window = new MotionTestWindow { Width = 200, Height = 96 };
+        window.Styles.Add(new FluentTheme());
+        window.Styles.Add(new MaterialTheme());
+        var container = new TextFieldContainer
+        {
+            Theme = (ControlTheme)window.FindResource(outlined ? "MaterialOutlinedTextFieldContainerTheme" : "MaterialFilledTextFieldContainerTheme")!,
+            InteractionSource = source, FocusedIndicatorThickness = 4.5, UnfocusedIndicatorThickness = .5,
+            Width = 140, Height = 36
+        };
+        window.Content = container;
+        window.Show();
+        try
+        {
+            SurfaceOutline Stroke() => container.GetVisualDescendants().OfType<SurfaceOutline>().Single();
+            Assert.Equal(new Size(140, 36), container.Bounds.Size);
+            Assert.False(container.IsHitTestVisible);
+            Assert.False(container.Focusable);
+            Assert.Empty(container.GetVisualDescendants().OfType<TextBox>());
+            var a = new MaterialInteractionEvent.Focus();
+            var b = new MaterialInteractionEvent.Focus();
+            source.Emit(a);
+            source.Emit(b);
+            source.Emit(new MaterialInteractionEvent.Unfocus(a));
+            Advance(clock, window);
+            Assert.Equal(4.5, Stroke().BorderThickness.Top);
+            Assert.False(container.IsFocused);
+            window.Content = null;
+            source.Emit(new MaterialInteractionEvent.Unfocus(b));
+            window.Content = container;
+            window.UpdateLayout();
+            Assert.Equal(.5, Stroke().BorderThickness.Top);
+            container.InteractionSource = new MaterialInteractionSource();
+            source.Emit(new MaterialInteractionEvent.Focus());
+            Advance(clock, window);
+            Assert.Equal(.5, Stroke().BorderThickness.Top);
+            container.InteractionSource.Emit(a);
+            Advance(clock, window);
+            Assert.Equal(4.5, Stroke().BorderThickness.Top);
+            container.IsEnabled = false;
+            Advance(clock, window);
+            Assert.Equal(.5, Stroke().BorderThickness.Top);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaFact]
     public void OutlinedReenableInitializesBorderAtCurrentFocusTarget()
     {

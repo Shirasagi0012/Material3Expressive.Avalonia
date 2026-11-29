@@ -152,6 +152,22 @@ leading / trailing，会跟随 RTL。图标默认尺寸为 24 DIP，两个槽仍
 调整同一文本框的聚焦、失焦厚度（DIP）。Filled 绘制底线，Outlined 绘制四周边框。禁用取失焦值。
 零厚度在 Filled 中隐藏底线，在 Outlined 中绘制一个物理像素的边框。运行时修改端点会驱动现有过渡。
 
+自定义编辑器可以将独立的 `TextFieldContainer` 放在同一 Grid 的底层。默认使用 Filled，
+也可以指定 `MaterialOutlinedTextFieldContainerTheme`。容器随父布局拉伸，支持 Shape、CornerRadius、
+Background、BorderBrush 和聚焦/失焦厚度。把它的 InteractionSource 与编辑器的交互源设为同一实例：
+
+```xml
+<Grid Height="56">
+  <m3:TextFieldContainer InteractionSource="{Binding FieldInteractions}"
+                         Theme="{StaticResource MaterialOutlinedTextFieldContainerTheme}" />
+  <TextBox m3:MaterialTextField.InteractionSource="{Binding FieldInteractions}"
+           Background="Transparent" BorderBrush="Transparent" />
+</Grid>
+```
+
+示例中 FieldInteractions 是视图模型上的 MaterialInteractionSource。容器只负责视觉反馈；
+实际输入、焦点和无障碍编辑操作由上层编辑器提供。
+
 Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会裁剪编辑文字或图标，
 不会改变 Padding。Outlined 标签仍从背景与描边中切出缺口。替换或修改形状会立即更新轮廓，
 不重建编辑器，也不增加形状插值；已有焦点、颜色、线宽与标签动画继续运行。

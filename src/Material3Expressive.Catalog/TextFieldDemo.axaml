@@ -43,6 +43,16 @@
                m3:MaterialTextField.SupportingText="Focus this field or toggle the focus preview below" />
       <Button Content="Toggle focus preview" Click="TogglePreviewFocus" />
       <TextBlock Name="InteractionStatus" Text="No interaction" />
+      <TextBlock Text="Standalone field containers" FontSize="20" />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Height="48">
+        <m3:TextFieldContainer Name="FilledPreview" FocusedIndicatorThickness="4" />
+        <m3:TextFieldContainer Name="OutlinePreview" Grid.Column="1"
+            Theme="{StaticResource MaterialOutlinedTextFieldContainerTheme}">
+          <m3:TextFieldContainer.Shape><m3:CutCornerShape TopStart="12" BottomEnd="12" /></m3:TextFieldContainer.Shape>
+        </m3:TextFieldContainer>
+        <TextBlock Text="Filled" Margin="16,0" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="Outlined" Margin="16,0" VerticalAlignment="Center" />
+      </Grid>
       <TextBlock Text="Container shapes" FontSize="20" />
       <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Cut filled container"
                m3:MaterialTextField.SupportingText="The focus indicator follows the shape; text remains editable.">

@@ -42,6 +42,9 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
   换源取消旧 collector，结束本控件的旧 starts，保留 remembered boolean 到新源下一事件，不重放原生焦点。
   普通交互控制器的 hover/激活键及 ripple 不适用于编辑器，故模板内部只桥接原生焦点与按压，
   不拦截编辑、不接管捕获、不创建新公共交互框架；SecureTextField 共用此实现。
+- 独立 `TextFieldContainer` 与原生字段共用 TextFieldContainerMotion、TextFieldDecoration 和 SurfaceOutline。
+  两种命名主题提供各自的状态 Token；独立容器直接收集调用方的 focus 对，只有编辑器发布原生交互。
+  自定义容器尺寸由父级提供，不引入编辑框的 280×56 最小尺寸、自动化编辑节点或标签缺口。
 - 固定 `TextFieldDefaults.Container` 与 `OutlinedTextFieldDefaults.Container` 的两个宽度端点由
   MaterialTextField 附加属性提供，主题从 TextField Token 指定默认值。属性更新按重组阶段提交，
   Outlined 的零宽度保留 Foundation Border 的物理 hairline，负值及弹簧负向越界期间跳过描边。

@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class TextFieldContainerConfig(val outlined:Boolean,val action:String,val slow:Boolean=false,val shape:String="default",val customThickness:Boolean=false)
+@Serializable data class TextFieldContainerConfig(val outlined:Boolean,val action:String,val slow:Boolean=false,val shape:String="default",val customThickness:Boolean=false,val standalone:Boolean=false)
 
 @ParitySuite("text-field-container")
 class TextFieldContainerCases {
