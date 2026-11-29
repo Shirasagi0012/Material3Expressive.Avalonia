@@ -20,6 +20,14 @@ public abstract partial class ThreePaneScaffold : Control
         AvaloniaProperty.Register<ThreePaneScaffold, ThreePaneScaffoldValue?>(nameof(Value));
     public ThreePaneScaffoldValue? Value { get => GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
 
+    public static readonly StyledProperty<PaneExpansionState?> PaneExpansionStateProperty =
+        AvaloniaProperty.Register<ThreePaneScaffold, PaneExpansionState?>(nameof(PaneExpansionState));
+    public PaneExpansionState? PaneExpansionState { get => GetValue(PaneExpansionStateProperty); set => SetValue(PaneExpansionStateProperty, value); }
+
+    public static readonly StyledProperty<Control?> PaneExpansionDragHandleProperty =
+        AvaloniaProperty.Register<ThreePaneScaffold, Control?>(nameof(PaneExpansionDragHandle));
+    public Control? PaneExpansionDragHandle { get => GetValue(PaneExpansionDragHandleProperty); set => SetValue(PaneExpansionDragHandleProperty, value); }
+
     public static readonly StyledProperty<Control?> ExtraPaneProperty =
         AvaloniaProperty.Register<ThreePaneScaffold, Control?>(nameof(ExtraPane));
     public Control? ExtraPane { get => GetValue(ExtraPaneProperty); set => SetValue(ExtraPaneProperty, value); }
@@ -51,11 +59,14 @@ public abstract partial class ThreePaneScaffold : Control
 
     private readonly Decorator[] _panes = [new(), new(), new()];
     private readonly Decorator _scrim = new() { ZIndex = 1 };
+    private readonly Decorator _handle = new() { ZIndex = 1 };
+    private readonly PaneExpansionState _defaultExpansion = new();
+    internal PaneExpansionState Expansion => PaneExpansionState ?? _defaultExpansion;
     private double _windowLeft;
 
     protected ThreePaneScaffold()
     {
-        foreach (var slot in _panes.Append(_scrim))
+        foreach (var slot in _panes.Append(_handle).Append(_scrim))
         {
             LogicalChildren.Add(slot);
             VisualChildren.Add(slot);
@@ -89,9 +100,25 @@ public abstract partial class ThreePaneScaffold : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == PaneExpansionStateProperty)
+        {
+            (change.GetOldValue<PaneExpansionState?>() ?? _defaultExpansion).Detach(this);
+            InvalidateArrange();
+        }
+        if (change.Property == PaneExpansionDragHandleProperty)
+        {
+            _handle.Child = PaneExpansionDragHandle;
+            InvalidateArrange();
+        }
         if (change.Property == ExtraPaneProperty) SetPane(Role.Tertiary, ExtraPane);
         if (change.Property == DirectiveProperty || change.Property == ValueProperty || change.Property == FlowDirectionProperty)
             InvalidateArrange();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Expansion.Detach(this);
+        base.OnDetachedFromVisualTree(e);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -171,7 +198,33 @@ public abstract partial class ThreePaneScaffold : Control
             }
         }
 
-        if (Directive.ExcludedBounds.Count == 0) PlacePartition(expanded, 0, width);
+        var expansion = Expansion;
+        expansion.OnMeasured(this, width, scale, rtl);
+        if (!expansion.IsUnspecified && expanded.Length == 2)
+        {
+            var offset = expansion.DraggingOffset;
+            var halfGap = columnGap / 2;
+            if (offset != PaneExpansionState.Unspecified)
+            {
+                if (offset <= halfGap) PlaceColumn(expanded[1], expansion.IsSettling ? offset * 2 : 0, width);
+                else if (offset >= width - halfGap) PlaceColumn(expanded[0], 0, expansion.IsSettling ? offset * 2 - width : width);
+                else
+                {
+                    PlaceColumn(expanded[0], 0, offset - halfGap);
+                    PlaceColumn(expanded[1], offset + halfGap, width);
+                }
+            }
+            else if (expansion.FirstPaneWidth == 0 || expansion.FirstPaneProportion == 0) PlaceColumn(expanded[1], 0, width);
+            else if (expansion.FirstPaneWidth >= width - columnGap || expansion.FirstPaneProportion >= 1) PlaceColumn(expanded[0], 0, width);
+            else
+            {
+                var split = expansion.FirstPaneWidth != PaneExpansionState.Unspecified ? expansion.FirstPaneWidth :
+                    (int)(expansion.FirstPaneProportion * (width - columnGap));
+                PlaceColumn(expanded[0], 0, split);
+                PlaceColumn(expanded[1], split + columnGap, width);
+            }
+        }
+        else if (Directive.ExcludedBounds.Count == 0) PlacePartition(expanded, 0, width);
         else
         {
             var partitions = new List<(int Left, int Right)>();
@@ -203,6 +256,28 @@ public abstract partial class ThreePaneScaffold : Control
                 for (var i = 0; i < Math.Min(partitions.Count, expanded.Length); i++)
                     PlaceColumn(expanded[i], partitions[i].Left, partitions[i].Right);
             }
+        }
+
+        var handleOffset = PaneExpansionState.Unspecified;
+        if (expanded.Length == 2 && _handle.Child is not null)
+        {
+            var first = placements[(int)expanded[0]];
+            var second = placements[(int)expanded[1]];
+            handleOffset = expansion.IsSettling && expansion.DraggingOffset != PaneExpansionState.Unspecified ? expansion.DraggingOffset :
+                first is { } a ? second is { } b ? (a.Right + b.X) / 2 : a.Right : second.HasValue ? 0 : PaneExpansionState.Unspecified;
+        }
+        expansion.MeasuredOffset = handleOffset;
+        _handle.IsVisible = handleOffset != PaneExpansionState.Unspecified;
+        if (_handle.IsVisible)
+        {
+            var margin = Math.Min(columnGap / 2, width / 2);
+            var center = Math.Clamp(handleOffset, margin, width - margin);
+            _handle.Measure(new Size(double.PositiveInfinity, finalSize.Height));
+            var w = Px(_handle.DesiredSize.Width);
+            var h = Px(_handle.DesiredSize.Height);
+            var x = center - w / 2;
+            _handle.Arrange(new Rect((rtl ? width - x - w : x) / (double)scale,
+                (MathUtils.RoundToInt(height / 2f) - h / 2) / (double)scale, w / (double)scale, h / (double)scale));
         }
 
         foreach (var pane in present)

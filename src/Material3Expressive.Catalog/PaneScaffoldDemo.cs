@@ -12,10 +12,15 @@ public partial class PaneScaffoldDemo : Window
     private readonly List<Role> _mailHistory = [Role.Secondary];
     private readonly List<Role> _tripHistory = [Role.Primary];
 
+    private readonly PaneExpansionAnchor _reading = PaneExpansionAnchor.FromStart(220);
+    private readonly PaneExpansionAnchor _balanced = new PaneExpansionAnchor.Proportion(.5f);
+
     public PaneScaffoldDemo()
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        Mail.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);
+        Trip.PaneExpansionState = new PaneExpansionState([_reading, _balanced]);
         Opened += (_, _) => UpdatePanes();
         SizeChanged += (_, _) => UpdatePanes();
         SupportingMode.IsCheckedChanged += (_, _) => UpdatePanes();
@@ -32,6 +37,15 @@ public partial class PaneScaffoldDemo : Window
 
     private void ShowExtra(object? sender, RoutedEventArgs e) { _mailHistory.Add(Role.Tertiary); UpdatePanes(); }
     private void ShowSupporting(object? sender, RoutedEventArgs e) { _tripHistory.Add(Role.Secondary); UpdatePanes(); }
+
+    private PaneExpansionState ActiveExpansion => (SupportingMode.IsChecked == true ? Trip.PaneExpansionState : Mail.PaneExpansionState)!;
+    private async void MoveDivider(object? sender, RoutedEventArgs e)
+    {
+        var state = ActiveExpansion;
+        await state.AnimateToAsync(state.CurrentAnchor == _reading ? _balanced : _reading);
+    }
+    private void NarrowFirst(object? sender, RoutedEventArgs e) => ActiveExpansion.SetFirstPaneProportion(.32f);
+    private void ResetSize(object? sender, RoutedEventArgs e) => ActiveExpansion.Clear();
 
     private void Back(object? sender, RoutedEventArgs e)
     {

@@ -45,3 +45,16 @@ Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategie
 ## 使用限制与注意事项
 
 `ExcludedBounds` 使用窗口坐标及 DIP；宿主提供铰链信息。表中行列数表示可用分区上限，实际显示的窗格还取决于目的地和适配策略。[维护说明](INTERNALS.md)
+
+## 双窗格宽度与锚点
+
+```csharp
+var reading = PaneExpansionAnchor.FromStart(220);
+var equal = new PaneExpansionAnchor.Proportion(.5f);
+var expansion = new PaneExpansionState([reading, equal], initialAnchoredIndex: 0);
+Mail.PaneExpansionState = expansion;
+Mail.PaneExpansionDragHandle = new Border { Width = 4, Height = 48, Background = Brushes.Gray };
+await expansion.AnimateToAsync(equal);
+```
+
+`SetFirstPaneWidth` 接受物理像素，`SetFirstPaneProportion` 接受 0 到 1，分配给物理左侧的展开窗格。两个展开窗格时这些设置优先于铰链，端点让一侧占满。锚点按逻辑起点计算，支持比例及距首尾的 DIP 偏移，会随布局方向和大小变化。窗口初始化动画时钟后可调用 `AnimateToAsync`；首次测量前调用会选定初始锚点。`Clear()` 清除当前分隔宽度、比例及位置。Catalog 的 **Move divider** 在两个锚点间切换。
