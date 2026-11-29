@@ -21,7 +21,9 @@ internal sealed class CarouselScrollPosition : ObservableObject, IAnimationValue
     internal float Consume(float delta, float maximum, CarouselPanel? panel = null)
     {
         var accumulation = delta + _accumulator;
-        var integer = CarouselStrategy.Round(accumulation);
+        // PagerState rounds to Long. A raw delta may exceed Int32 before the pager
+        // clamps it against its measured anchors.
+        var integer = (float)Math.Floor((double)accumulation + .5);
         _accumulator = accumulation - integer;
         if (MathF.Abs(delta) < 1e-4f) return delta;
         var updated = _position + integer;

@@ -21,6 +21,56 @@ namespace Material3Expressive.Tests;
 public class CarouselTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RawDeltaAccumulatesFractionsAndReturnsBoundedConsumption(bool rtl)
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        carousel.UserScrollEnabled = false;
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            Assert.Equal(0, carousel.DispatchRawDelta(-12));
+            Assert.Equal(.25, carousel.DispatchRawDelta(.25));
+            Assert.Equal(0, carousel.ScrollOffset);
+            Assert.Equal(.25, carousel.DispatchRawDelta(.25));
+            Assert.Equal(1, carousel.ScrollOffset);
+            Assert.False(carousel.IsScrollInProgress);
+            var maximum = carousel.MaximumScrollOffset;
+            // The absolute pager range includes the last item's snap position.
+            var absoluteEnd = maximum + 212;
+            Assert.Equal(absoluteEnd - 1, carousel.DispatchRawDelta(3_000_000_000));
+            Assert.Equal(maximum, carousel.ScrollOffset);
+            Assert.Equal(-absoluteEnd, carousel.DispatchRawDelta(-3_000_000_000));
+            Assert.Equal(0, carousel.ScrollOffset);
+            Assert.Equal(0, carousel.CurrentItem);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void RawDeltaAdvancesTheExistingAnimationPositionWithoutReplacingItsOwner()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.Uncontained);
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            var animation = carousel.AnimateScrollToItemAsync(3);
+            for (var i = 0; i < 4; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            var before = carousel.ScrollOffset;
+            Assert.Equal(23, carousel.DispatchRawDelta(23));
+            Assert.Equal(before + 23, carousel.ScrollOffset);
+            Assert.True(carousel.IsScrollInProgress);
+            for (var i = 0; i < 100; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.True(animation.IsCompletedSuccessfully);
+            Assert.False(carousel.IsScrollInProgress);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(CarouselVariant.MultiBrowse)]
     [InlineData(CarouselVariant.CenteredHero)]
     [InlineData(CarouselVariant.Uncontained)]

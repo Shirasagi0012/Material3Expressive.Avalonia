@@ -69,6 +69,11 @@ PageUp/PageDown 对应固定 AndroidX/Core `ScrollableNode.onKeyEvent`，由聚�
 
 视口缩小按 ContentInViewNode.onRemeasured 检查旧布局中的焦点矩形；RTL 预先扣除视口尺寸差，只有原本最大可见且现在被遮挡的焦点启动跟随。显式请求优先于跟随目标，焦点离开、导航、卸载或变为最大可见时结束跟随。尺寸/步长/吸附位置变化保留旧当前页与页内比例，按新的 Pager 网格取整重建位置；不能保留旧绝对像素偏移而改变所选项目。放大视口不启动新的跟随动画。
 
+`CarouselState.dispatchRawDelta → PagerState.performScroll` 复用同一个 CarouselScrollPosition 累加器与
+CarouselPanel 分页几何。未被范围限制时返回输入，发生限制时返回实际整数像素消费量；调用边界换算 DIP。
+在动画期间直接写同一呈现通道，保留速度、作用域和 IsScrollInProgress。原生公开入口沿用 ScrollToItem
+的已布局前提，以取得真实视口、密度及锚点。位置与页内比例在返回前发布，图形在布局绘制阶段更新。
+
 位置恢复沿用相同的 Pager 整数网格重建公式，先约束项目索引，再取整 snap 与 fraction 的差值；
 不先把两项分别取整。恢复请求取消当前交互与动画，在首个非空且有效的 measure 消费一次，
 空集合和模板重建保留待恢复值；外部 ScrollOffset 或导航取代它。CapturePosition 读取待恢复值或最近布局发布值。

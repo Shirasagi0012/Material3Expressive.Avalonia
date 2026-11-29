@@ -50,6 +50,9 @@ MultiAspect 不拥有滚动容器。在已加载 MaterialTheme 的应用中，�
 - `MinSmallItemWidth` / `MaxSmallItemWidth` 调整 MultiBrowse 小项目的首选范围，默认 40 / 56 DIP。
 - `ItemSpacing` 是项目间距；`ContentPadding` 的左右值表示逻辑起始／末尾留白，RTL 时交换物理侧。上下值为内容区域留白。
 - `ScrollOffset` 可绑定连续的逻辑滚动距离；`MaximumScrollOffset`、`CurrentItem` 和 `CurrentItemOffsetFraction` 是只读布局结果。
+- 布局完成后可用 `double used = carousel.DispatchRawDelta(32);` 直接移动逻辑距离（DIP），返回实际消费量。
+  正值向后续项目移动，RTL 的调用方也使用同一符号。连续小数位移会累积为物理像素；边界处可能只消费一部分。
+  该入口可在拖动或动画中使用，不取得滚动所有权，也不会在释放时触发吸附。
 - 布局完成后调用 `ScrollToItem(index)` 或 `await AnimateScrollToItemAsync(index)`；后者可传 `IAnimationSpec<float>` 和取消令牌。新的导航会取消旧动画，卸载也会取消。
 - `CapturePosition()` 保存当前项目及页内比例；`RestorePosition(position)` 可在挂载前或重新加载页面时调用，第一次有效布局按当前视口、项目尺寸和集合重建位置，不要求保留原 ScrollOffset。
 - 触屏／笔拖动使用 18 DIP 阈值，释放后按 `FlingMode` 吸附或衰减。`Default` 为 MultiBrowse / CenteredHero 选择 `SingleAdvance`，为 Uncontained 选择 `NoSnap`；也可显式选择 `MultiBrowse` 多项惯性吸附。

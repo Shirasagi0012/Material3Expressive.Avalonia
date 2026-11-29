@@ -129,6 +129,12 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
         return (position, consumed, updated != coerced);
     }
 
+    internal void PublishPosition(float position)
+    {
+        var (current, fraction) = LayoutStateAt(position);
+        _owner?.Publish(MaxOffset / _density, current, fraction);
+    }
+
     private bool CanApplyScroll(float scroll, float amount, float fraction)
     {
         var stride = PageStride;

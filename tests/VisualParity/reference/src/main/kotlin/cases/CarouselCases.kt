@@ -58,6 +58,7 @@ class CarouselCases {
             val infos=mutableMapOf<Int,CarouselItemDrawInfo>()
             val carouselProbe=Probe()
             val requesters=Array(c.count) { FocusRequester() }
+            var rawConsumed=0f
             var focusAccepted=false
             var focusedIndex=-1
             lateinit var scope:CoroutineScope
@@ -118,6 +119,9 @@ class CarouselCases {
                 val points=mutableListOf(ProbePoint("viewport","viewport",null,listOf(
                     number("currentItem",state.currentItem.toDouble(),"index",definition="carousel.currentItem"),
                     number("scrollOffset",(scrollOffset.invoke(pager) as Int)/d.toDouble(),"dip",definition="carousel.scrollOffset"))))
+                if(c.action.startsWith("raw-")) points+=ProbePoint("delta","scroll","viewport",listOf(
+                    number("consumed",rawConsumed.toDouble(),"dip",definition="carousel.rawConsumed"),
+                    flag("scrolling",state.isScrollInProgress,definition="carousel.scrolling")))
                 if(c.autoHeight)points+=ProbePoint("height","viewport","viewport",listOf(
                     number("height",carouselProbe.coordinates!!.size.height/d.toDouble(),"dip",definition="carousel.viewportHeight")))
                 if(c.observeRealization)points+=ProbePoint("pages","lifecycle","viewport",listOf(
@@ -144,6 +148,21 @@ class CarouselCases {
             }
             sample("initial")
             if(c.action=="none")return
+            if(c.action.startsWith("raw-")) {
+                if(c.action=="raw-animation") { scope.launch { state.animateScrollToItem(c.count-1) }; host.scheduler.runCurrent() }
+                for(time in 16000L..800000L step 16000L) {
+                    host.frame(time)
+                    if(time in listOf(32000L,48000L,64000L,80000L,96000L)) {
+                        val delta=when(time) { 32000L,48000L->.1f;64000L->37.5f
+                            80000L->if(c.action=="raw-bounds") 10000f else -23.75f
+                            else->if(c.action=="raw-bounds") -10000f else .125f }
+                        rawConsumed=state.dispatchRawDelta(delta*d)/d
+                        writer.record(time,"scroll","raw $delta")
+                        host.draw();sample("time-$time")
+                    } else if(time==160000L || time==320000L || time==800000L) sample("time-$time")
+                }
+                return
+            }
             if(c.action.startsWith("nav-")) {
                 requesters[c.item].requestFocus();host.scheduler.runCurrent();host.draw()
                 for(time in 16000L..1280000L step 16000L) {

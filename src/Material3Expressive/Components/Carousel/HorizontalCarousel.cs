@@ -129,6 +129,25 @@ public partial class HorizontalCarousel : ItemsControl
         SetCurrentValue(ScrollOffsetProperty, panel.OffsetForItem(index));
     }
 
+    /// <summary>Dispatches a logical delta in DIP directly to the measured pager and returns the
+    /// consumed distance. This does not acquire scroll ownership or interrupt a gesture or animation.</summary>
+    public double DispatchRawDelta(double delta)
+    {
+        VerifyAccess();
+        var panel = RequirePanel();
+        var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        var pixels = (float)delta * density;
+        if (!float.IsFinite(pixels)) throw new ArgumentOutOfRangeException(nameof(delta));
+        if (_scrollCancellation is null)
+            _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
+
+        var consumed = _scrollPosition.Consume(pixels, (float)MaximumScrollOffset * density, panel);
+        if (_scrollCancellation is null)
+            SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
+        panel.PublishPosition(_scrollPosition.Position);
+        return consumed / density;
+    }
+
     /// <summary>Animates to the item's focal position using Compose's default float spring unless a spec is supplied.</summary>
     public Task AnimateScrollToItemAsync(int index, IAnimationSpec<float>? animationSpec = null, CancellationToken cancellationToken = default)
         => AnimateScroll(index, animationSpec, cancellationToken, usePagerDistance: false);

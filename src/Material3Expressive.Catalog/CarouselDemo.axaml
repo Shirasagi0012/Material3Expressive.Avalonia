@@ -9,6 +9,7 @@
       <Button Content="上一项" Click="PreviousClassic" />
       <Button Content="下一项" Click="NextClassic" />
       <Button Content="LTR / RTL" Click="ToggleClassicDirection" />
+      <Button Content="移动 32 DIP" Click="DispatchDelta" />
       <Button Content="释放速度 +1400" Click="FlingClassic" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="12">

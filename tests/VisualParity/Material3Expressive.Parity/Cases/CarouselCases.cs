@@ -76,11 +76,15 @@ public sealed class CarouselCases
         carousel.ScrollToItem(c.Item); host.Draw();
         if (c.Offset != 0) { carousel.ScrollOffset += c.Offset; host.Draw(); }
         var focusAccepted = false;
+        double rawConsumed = 0;
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("viewport", "viewport", null, [
                 Measurement.Numeric("currentItem", carousel.CurrentItem, "index", definition: "carousel.currentItem"),
                 Measurement.Numeric("scrollOffset", Math.Clamp(carousel.ScrollOffset, 0, carousel.MaximumScrollOffset), "dip", definition: "carousel.scrollOffset")]) };
+            if (c.Action.StartsWith("raw-")) points.Add(new("delta", "scroll", "viewport", [
+                Measurement.Numeric("consumed", rawConsumed, "dip", definition: "carousel.rawConsumed"),
+                Measurement.Flag("scrolling", carousel.IsScrollInProgress, definition: "carousel.scrolling")]));
             if (c.AutoHeight) points.Add(new("height", "viewport", "viewport", [
                 Measurement.Numeric("height", carousel.Bounds.Height, "dip", definition: "carousel.viewportHeight")]));
             if (c.ObserveRealization) points.Add(new("pages", "lifecycle", "viewport", [
@@ -108,6 +112,25 @@ public sealed class CarouselCases
         }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action.StartsWith("raw-"))
+        {
+            if (c.Action == "raw-animation") _ = carousel.AnimateScrollToItemAsync(c.Count - 1);
+            for (long time = 16000; time <= 800000; time += 16000)
+            {
+                host.Frame(time);
+                if (time is 32000 or 48000 or 64000 or 80000 or 96000)
+                {
+                    var delta = time switch { 32000 or 48000 => .1, 64000 => 37.5,
+                        80000 => c.Action == "raw-bounds" ? 10_000 : -23.75, _ => c.Action == "raw-bounds" ? -10_000 : .125 };
+                    rawConsumed = carousel.DispatchRawDelta(delta);
+                    writer.Record(time, "scroll", $"raw {delta}");
+                    host.Draw();
+                    Sample($"time-{time}");
+                }
+                else if (time is 160000 or 320000 or 800000) Sample($"time-{time}");
+            }
+            return;
+        }
         if (c.Action.StartsWith("nav-"))
         {
             carousel.ContainerFromIndex(c.Item)!.GetVisualDescendants().OfType<Control>().Single(control => control.Tag is int).Focus();
