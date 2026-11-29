@@ -62,6 +62,9 @@ internal sealed class NativeMenuRow : Panel
                 first = false;
             }
         }
+        // A slot can change its desired size while the surface gives the row exactly
+        // the same final rectangle. Its centered placement still needs a fresh pass.
+        InvalidateArrange();
         return new(width + intrinsicExtra, height);
     }
 

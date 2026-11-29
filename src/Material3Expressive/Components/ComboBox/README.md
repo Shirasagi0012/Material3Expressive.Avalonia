@@ -80,6 +80,13 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 </ComboBoxItem>
 ```
 
+为表现型菜单的选项设置 `MenuAppearance.SupportingText` 可在主标签下显示说明，`MenuAppearance.TrailingContent` 在同一行的末端显示附加信息。两者都有同名的 `*Template` 属性，支持单独提供模板。选择框继续显示选项的主内容。
+
+```xml
+<ComboBoxItem Content="杭州" m3:MenuAppearance.SupportingText="浙江省"
+              m3:MenuAppearance.TrailingContent="{m3:Symbol Train}" />
+```
+
 ## 文本、状态与事件
 
 沿用原生 `Items`、`SelectedItem`、`SelectedIndex`、`SelectionChanged`、`IsDropDownOpen`、`PlaceholderText` 和 `IsEnabled`。

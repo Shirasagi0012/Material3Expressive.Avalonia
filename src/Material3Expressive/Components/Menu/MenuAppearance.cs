@@ -38,24 +38,32 @@ public static class MenuAppearance
     public static void SetInteractionSource(MenuItem owner, MaterialInteractionSource? value) => owner.SetValue(InteractionSourceProperty, value);
 
     public static readonly AttachedProperty<object?> SupportingTextProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, object?>("SupportingText", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, object?>("SupportingText", typeof(MenuAppearance));
     public static object? GetSupportingText(MenuItem owner) => owner.GetValue(SupportingTextProperty);
     public static void SetSupportingText(MenuItem owner, object? value) => owner.SetValue(SupportingTextProperty, value);
+    public static object? GetSupportingText(ComboBoxItem owner) => owner.GetValue(SupportingTextProperty);
+    public static void SetSupportingText(ComboBoxItem owner, object? value) => owner.SetValue(SupportingTextProperty, value);
 
     public static readonly AttachedProperty<IDataTemplate?> SupportingTextTemplateProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, IDataTemplate?>("SupportingTextTemplate", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, IDataTemplate?>("SupportingTextTemplate", typeof(MenuAppearance));
     public static IDataTemplate? GetSupportingTextTemplate(MenuItem owner) => owner.GetValue(SupportingTextTemplateProperty);
     public static void SetSupportingTextTemplate(MenuItem owner, IDataTemplate? value) => owner.SetValue(SupportingTextTemplateProperty, value);
+    public static IDataTemplate? GetSupportingTextTemplate(ComboBoxItem owner) => owner.GetValue(SupportingTextTemplateProperty);
+    public static void SetSupportingTextTemplate(ComboBoxItem owner, IDataTemplate? value) => owner.SetValue(SupportingTextTemplateProperty, value);
 
     public static readonly AttachedProperty<object?> TrailingContentProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, object?>("TrailingContent", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, object?>("TrailingContent", typeof(MenuAppearance));
     public static object? GetTrailingContent(MenuItem owner) => owner.GetValue(TrailingContentProperty);
     public static void SetTrailingContent(MenuItem owner, object? value) => owner.SetValue(TrailingContentProperty, value);
+    public static object? GetTrailingContent(ComboBoxItem owner) => owner.GetValue(TrailingContentProperty);
+    public static void SetTrailingContent(ComboBoxItem owner, object? value) => owner.SetValue(TrailingContentProperty, value);
 
     public static readonly AttachedProperty<IDataTemplate?> TrailingContentTemplateProperty =
-        AvaloniaProperty.RegisterAttached<MenuItem, IDataTemplate?>("TrailingContentTemplate", typeof(MenuAppearance));
+        AvaloniaProperty.RegisterAttached<Control, IDataTemplate?>("TrailingContentTemplate", typeof(MenuAppearance));
     public static IDataTemplate? GetTrailingContentTemplate(MenuItem owner) => owner.GetValue(TrailingContentTemplateProperty);
     public static void SetTrailingContentTemplate(MenuItem owner, IDataTemplate? value) => owner.SetValue(TrailingContentTemplateProperty, value);
+    public static IDataTemplate? GetTrailingContentTemplate(ComboBoxItem owner) => owner.GetValue(TrailingContentTemplateProperty);
+    public static void SetTrailingContentTemplate(ComboBoxItem owner, IDataTemplate? value) => owner.SetValue(TrailingContentTemplateProperty, value);
 
     public static readonly AttachedProperty<MenuColorStyle> ColorStyleProperty =
         AvaloniaProperty.RegisterAttached<AvaloniaObject, MenuColorStyle>(

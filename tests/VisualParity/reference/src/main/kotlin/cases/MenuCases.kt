@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 data class MenuConfig(val variant:String="standard", val selected:Boolean=false, val enabled:Boolean=true,
     val dark:Boolean=false, val rtl:Boolean=false, val icon:Boolean=true, val width:Double=200.0,
     val contentWidth:Double=48.0, val contentHeight:Double=16.0, val action:String="none", val selectedIcon:Boolean=false, val nativeCheck:Boolean=false, val autoWidth:Boolean=false, val comboItem:Boolean=false,
-    val precision:Boolean=false,val trailing:Boolean=false,val path:String="none",val arrangement:String?=null)
+    val precision:Boolean=false,val trailing:Boolean=false,val path:String="none",val arrangement:String?=null,val supporting:Boolean=false)
 
 @ParitySuite("menu")
 class MenuCases {
@@ -54,6 +54,13 @@ class MenuCases {
             val outside=Offset(8f,8f)
             fun event(time:Long,action:String,point:Offset) { advance(time);host.input(action,point);host.draw();host.frame(time) }
             when(config.action) {
+                "option-slots" -> {
+                    change(1000,"add-support"){scene.hasSupporting=true}
+                    change(17000,"add-tail"){scene.hasTrailing=true}
+                    change(33000,"select"){scene.selected=true};times(64000,160000,400000)
+                    change(401000,"remove-support"){scene.hasSupporting=false}
+                    change(417000,"remove-tail"){scene.hasTrailing=false}
+                }
                 "precision" -> {
                     change(1000,"precision-on") {precision.value=true}
                     change(2000,"precision-off") {precision.value=false}
@@ -93,6 +100,10 @@ class MenuCases {
     }
     private class Scene(val config:MenuConfig) {
         var selected by mutableStateOf(config.selected)
+        var hasSupporting by mutableStateOf(config.supporting)
+        var hasTrailing by mutableStateOf(config.trailing)
+        val supportingProbe=Probe()
+        val trailingProbe=Probe()
         var hasIcon by mutableStateOf(config.icon)
         var dark by mutableStateOf(config.dark)
         var clicks=0
@@ -121,7 +132,8 @@ class MenuCases {
                                 }
                             }
                             else SelectableDropdownMenuItem(selected=selected,onClick={clicks++},text=content,
-                                trailingContent=if(config.trailing)({Box(Modifier.size(20.dp).background(LocalContentColor.current))}) else null,
+                                supportingText=if(hasSupporting)({Box(supportingProbe.modifier().size(72.dp,28.dp).background(LocalContentColor.current))}) else null,
+                                trailingContent=if(hasTrailing)({Box(trailingProbe.modifier().size(20.dp).background(LocalContentColor.current))}) else null,
                                 shapes=if(config.path=="none")MenuDefaults.itemShapes() else MenuItemShapes(if(config.path=="rounded") RoundedCornerShape(20.dp,4.dp,12.dp,2.dp) else CutCornerShape(20.dp,4.dp,12.dp,2.dp),
                                     when(config.path){"rounded","round-cut"->RoundedCornerShape(35);"cut"->CutCornerShape(35);"generic"->NotchedShape;else->MenuDefaults.itemShapes().selectedShape}),
                                 modifier=itemProbe.modifier(),leadingIcon=icon,enabled=config.enabled,
@@ -147,7 +159,12 @@ class MenuCases {
             ProbePoint("content","content",null,contentProbe.geometry().filter {it.name=="box" || it.name=="size"}),
             ProbePoint("item","item",null,listOf(flag("selected",selected,definition="menu.selected"),
                 number("clicks",clicks.toDouble(),"count",definition="menu.click-count"),
-                number("cornerRadius",cornerRadius(),"dip",category="motion",definition="menu.item.visible-rounded-corner",source="cached Surface GraphicsLayerOwnerLayer.outline / density"))))
+                number("cornerRadius",cornerRadius(),"dip",category="motion",definition="menu.item.visible-rounded-corner",source="cached Surface GraphicsLayerOwnerLayer.outline / density")))) + listOfNotNull(
+            slotGeometry("supporting",supportingProbe),slotGeometry("trailing",trailingProbe))
+        private fun slotGeometry(id:String,probe:Probe):ProbePoint? {
+            if(!config.comboItem || probe.coordinates?.isAttached!=true) return null
+            return ProbePoint(id,id,null,probe.geometry().filter { it.name=="box" || it.name=="size" })
+        }
 
         private fun cornerRadius():Double {
             if(config.variant=="baseline") return 0.0

@@ -58,6 +58,10 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 
 `combo-box-item-shape` 的 24 例重复稳定、无执行错误，所有截图均在现有门禁内。22 例连同结构读数通过。两个不对称圆角 RTL 用例保留镜像前后左上角身份的差异，初始 Core 为 4 DIP，Avalonia 的有效局部左上角为 20 DIP，两张初始原图完全相同。行为测试在真实 Popup 验证属性原地修改、重开与清除。
 
+固定 Menu.kt 在有 supportingText 时为选项上下各增加 2 DIP，主标签与说明纵排，尾部内容在 Row 中最后测量。ComboBoxItem 与原生 MenuItem 共用 NativeMenuRow 和可选内容的 MenuAppearance 附加属性，保留 ExposedDropdownMenu 示例的主标签字号及水平内容留白。可见槽测量后重新排列，即使整行仍由 Surface 分配相同高度，内容也会按新尺寸居中。
+
+`combo-box-item-content` 的 20 个双端用例均在原门禁内，所有几何读数一致、零捕获错误、重复稳定。覆盖实时增删、受限宽度、自定义排列、禁用与 RTL；文字槽采用可测量的非文字内容。真实 Popup 的行为测试另含仅模板内容的创建与移除。
+
 ## Vibrant 菜单与精确指针
 
 原来的配色来自 ExposedDropdownMenuSample 的单组 Standard 选择。依据本轮授权，Expressive 项也可通过已有的 MenuAppearance.ColorStyle 消费固定 MenuDefaults.kt 的 groupVibrantContainerColor 与 selectableItemVibrantColors。Popup 和原生容器沿逻辑树继承，禁用色优先于选中色；选中背景继续使用 MenuItemChrome 的颜色动画。Baseline 行使用它自己的 DropdownMenuItem 主题，显式 MenuBackground 继续覆盖默认表面色。

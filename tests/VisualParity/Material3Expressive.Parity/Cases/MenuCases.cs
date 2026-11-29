@@ -16,7 +16,7 @@ namespace Material3Expressive.Parity;
 public sealed record MenuConfig(string Variant = "standard", bool Selected = false, bool Enabled = true,
     bool Dark = false, bool Rtl = false, bool Icon = true, double Width = 200,
     double ContentWidth = 48, double ContentHeight = 16, string Action = "none", bool SelectedIcon = false, bool NativeCheck = false, bool AutoWidth = false, bool ComboItem = false,
-    bool Precision = false, bool Trailing = false, string Path = "none", string? Arrangement = null);
+    bool Precision = false, bool Trailing = false, string Path = "none", string? Arrangement = null, bool Supporting = false);
 
 [ParitySuite("menu")]
 public sealed class MenuCases
@@ -95,6 +95,7 @@ public sealed class MenuCases
         var iconSize = config.Variant == "baseline" ? 24 : 20;
         var icon = new MenuMarker(new Size(iconSize, iconSize));
         var trailing = new MenuMarker(new Size(20, 20));
+        var supporting = new MenuMarker(new Size(72, 28));
         if (independent)
         {
             DropdownMenuItem dropdown = config.Variant == "baseline" ? new DropdownMenuItem()
@@ -118,6 +119,8 @@ public sealed class MenuCases
         else if (config.ComboItem)
         {
             var comboItem = new ComboBoxItem { Content = marker, IsSelected = config.Selected };
+            MenuAppearance.SetSupportingText(comboItem, config.Supporting ? supporting : null);
+            MenuAppearance.SetTrailingContent(comboItem, config.Trailing ? trailing : null);
             if (config.Arrangement is { } arrangement)
                 MenuAppearance.SetHorizontalArrangement(comboItem, ChipCases.ResolveArrangement(arrangement));
             selected = () => comboItem.IsSelected;
@@ -160,6 +163,8 @@ public sealed class MenuCases
         ProbePoint[] Measure() =>
         [
             new("content", "content", null, AvaloniaMeasurements.Geometry(marker, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
+            .. SlotGeometry("supporting", supporting),
+            .. SlotGeometry("trailing", trailing),
             new("item", "item", null,
             [
                 Measurement.Flag("selected", selected(), definition: "menu.selected", source: independent ? "SelectableDropdownMenuItem.IsSelected" : config.ComboItem ? "native ComboBoxItem.IsSelected" : "native MenuItem.IsChecked"),
@@ -169,6 +174,11 @@ public sealed class MenuCases
                         "dip", category: "motion", definition: "menu.item.visible-rounded-corner", source: "MaterialSurface.EffectiveCornerRadius cached by chrome"),
             ])
         ];
+        IEnumerable<ProbePoint> SlotGeometry(string id, Control slot)
+        {
+            if (config.ComboItem && slot.IsAttachedToVisualTree())
+                yield return new(id, id, null, AvaloniaMeasurements.Geometry(slot, host.Window).Where(m => m.Name is "box" or "size").ToArray());
+        }
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, Measure(), image));
         Sample("initial"); if (!dynamic) return;
         long nextFrame = 16000;
@@ -185,6 +195,14 @@ public sealed class MenuCases
         }
         switch (config.Action)
         {
+            case "option-slots":
+                var option = (ComboBoxItem)item;
+                Change(1000, "add-support", () => MenuAppearance.SetSupportingText(option, supporting));
+                Change(17000, "add-tail", () => MenuAppearance.SetTrailingContent(option, trailing));
+                Change(33000, "select", () => select(true)); Times(64000, 160000, 400000);
+                Change(401000, "remove-support", () => MenuAppearance.SetSupportingText(option, null));
+                Change(417000, "remove-tail", () => MenuAppearance.SetTrailingContent(option, null));
+                break;
             case "precision":
                 Change(1000, "precision-on", () => MaterialPrecisionPointer.SetIsEnabled(item, true));
                 Change(2000, "precision-off", () => MaterialPrecisionPointer.SetIsEnabled(item, false)); break;

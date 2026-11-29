@@ -27,6 +27,51 @@ public class ComboBoxTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void SupportingAndTrailingSlotsBelongToOpenOptionAndRespondToTemplateOnlyContent(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            var row = new ComboBoxItem { Content = "Station" };
+            box.Items.Add(row);
+            box.Items.Add("Airport");
+            box.SelectedIndex = 0;
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var chrome = row.GetVisualDescendants().OfType<MenuItemChrome>().Single();
+            var originalHeight = row.Bounds.Height;
+            var support = new Border { Width = 92, Height = 32 };
+            MenuAppearance.SetSupportingText(row, support);
+            MenuAppearance.SetTrailingContentTemplate(row,
+                new FuncDataTemplate<object?>((_, _) => new Border { Width = 8, Height = 8 }));
+            window.UpdateLayout();
+            var tail = row.GetVisualDescendants().OfType<DropdownMenuSlotPresenter>().Single(p => p.Name == "PART_TrailingContentPresenter");
+            Assert.True(tail.IsVisible);
+            Assert.Equal(20, tail.Bounds.Width);
+            Assert.Equal(8, tail.Child!.Bounds.Width);
+            Assert.Equal(new Thickness(4, 2), chrome.Margin);
+            Assert.Contains(row, support.GetVisualAncestors());
+            var column = support.GetVisualAncestors().OfType<StackPanel>().First();
+            Assert.Equal(column.DesiredSize, column.Bounds.Size);
+            Assert.True(row.Bounds.Height > originalHeight);
+            Assert.Equal(0, box.SelectedIndex);
+            MenuAppearance.SetSupportingText(row, null);
+            MenuAppearance.SetTrailingContentTemplate(row, null);
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(4, 0), chrome.Margin);
+            Assert.False(tail.IsVisible);
+            Assert.Equal(originalHeight, row.Bounds.Height);
+            Assert.True(box.IsDropDownOpen);
+            Assert.Equal("Station", row.Content);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void MenuOptionFollowsSelectedShapeMutationAndReopening(bool rtl)
     {
         using var clock = new MotionTestClockScope();
@@ -748,18 +793,18 @@ public class ComboBoxTests
             var other = (ComboBoxItem)box.ContainerFromIndex(1)!;
             var popup = box.GetVisualDescendants().OfType<Popup>().Single();
             var surface = popup.Child!.GetVisualDescendants().OfType<MaterialSurface>().Single(x => x.Name == "PART_MenuSurface");
-            var layout = selected.GetVisualDescendants().OfType<ComboBoxItemLayout>().Single();
+            var layout = selected.GetVisualDescendants().OfType<NativeMenuRow>().Single();
             Color Expected(MaterialTokenKey key)
             {
                 Assert.True(TokenResolver.TryResolve(window, key, window.ActualThemeVariant, out var value));
                 return Assert.IsType<Color>(value);
             }
             Color Brush(IBrush? value) => Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
-            Assert.Equal(8, layout.LeadingSpacing);
+            Assert.Equal(8, layout.Spacing);
             MenuAppearance.SetColorStyle(box, MenuColorStyle.Vibrant);
             MaterialPrecisionPointer.SetIsEnabled(box, true);
             Settle(clock, window);
-            Assert.Equal(12, layout.LeadingSpacing);
+            Assert.Equal(12, layout.Spacing);
             Assert.Equal(Expected(Comp.Menu.VibrantContainer), Brush(surface.Background));
             Assert.Equal(Expected(Comp.Menu.VibrantSelectedContainer), Brush(selected.Background));
             Assert.Equal(Expected(Comp.Menu.VibrantText), Brush(other.Foreground));
@@ -797,7 +842,7 @@ public class ComboBoxTests
             var row = new ComboBoxItem { Content = "Item" };
             box.Width = 240; box.Items.Add(row); box.SelectedIndex = 0;
             box.IsDropDownOpen = true; Settle(clock, window);
-            var layout = row.GetVisualDescendants().OfType<ComboBoxItemLayout>().Single();
+            var layout = row.GetVisualDescendants().OfType<NativeMenuRow>().Single();
             var icon = layout.Children[0]; var label = layout.Children[1];
             var plainX = label.Bounds.X;
             MenuAppearance.SetHorizontalArrangement(row, MaterialHorizontalArrangement.SpaceBetween);
