@@ -1,0 +1,126 @@
+// TextFieldState.kt and TextFieldBuffer.kt at the fixed Foundation baseline. Apache-2.0.
+using System.ComponentModel;
+using System.Text;
+using Avalonia.Input.TextInput;
+
+namespace Material3Expressive.Components;
+
+/// <summary>Committed text and UTF-16 selection for a state-based Material text field.</summary>
+public sealed class TextFieldState : INotifyPropertyChanged
+{
+    private int _editing;
+    public string Text { get; private set; }
+    public TextSelection Selection { get; private set; }
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public TextFieldState() : this(string.Empty) { }
+    public TextFieldState(string initialText, TextSelection? initialSelection = null)
+    {
+        ArgumentNullException.ThrowIfNull(initialText);
+        Text = initialText;
+        var range = initialSelection ?? new TextSelection(initialText.Length, initialText.Length);
+        Selection = new(Math.Clamp(range.Start, 0, Text.Length), Math.Clamp(range.End, 0, Text.Length));
+    }
+
+    /// <summary>Apply a synchronous UI-thread edit. Throwing from the callback discards its changes.</summary>
+    public void Edit(Action<TextFieldBuffer> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        if (Interlocked.Exchange(ref _editing, 1) != 0)
+            throw new InvalidOperationException("A text field edit cannot be nested or run concurrently.");
+        try
+        {
+            var buffer = new TextFieldBuffer(Text, Selection);
+            edit(buffer);
+            Commit(buffer.ToString(), buffer.Selection);
+        }
+        finally { Volatile.Write(ref _editing, 0); }
+    }
+
+    internal void Commit(string text, TextSelection selection)
+    {
+        var textChanged = text != Text;
+        var selectionChanged = selection != Selection;
+        Text = text;
+        Selection = selection;
+        if (textChanged) PropertyChanged?.Invoke(this, new(nameof(Text)));
+        if (selectionChanged) PropertyChanged?.Invoke(this, new(nameof(Selection)));
+    }
+
+    public void SetTextAndPlaceCursorAtEnd(string text) => Edit(buffer =>
+    {
+        buffer.Replace(0, buffer.Length, text);
+        buffer.PlaceCursorAtEnd();
+    });
+    public void SetTextAndSelectAll(string text) => Edit(buffer =>
+    {
+        buffer.Replace(0, buffer.Length, text);
+        buffer.SelectAll();
+    });
+    public void ClearText() => SetTextAndPlaceCursorAtEnd(string.Empty);
+}
+
+public sealed class TextFieldBuffer
+{
+    private readonly StringBuilder _text;
+    private TextSelection _selection;
+    public string OriginalText { get; }
+    public TextSelection OriginalSelection { get; }
+    public int Length => _text.Length;
+    public char this[int index] => _text[index];
+    public bool HasSelection => _selection.Start != _selection.End;
+    public TextSelection Selection
+    {
+        get => _selection;
+        set
+        {
+            if ((uint)value.Start > Length || (uint)value.End > Length) throw new ArgumentOutOfRangeException(nameof(value));
+            _selection = value;
+        }
+    }
+
+    internal TextFieldBuffer(string text, TextSelection selection)
+    {
+        _text = new(text);
+        OriginalText = text;
+        OriginalSelection = _selection = selection;
+    }
+
+    public void Replace(int start, int end, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (start > end) throw new ArgumentException("Replacement start must precede its end.", nameof(start));
+        start = Math.Clamp(start, 0, Length);
+        end = Math.Clamp(end, 0, Length);
+        var left = Math.Min(_selection.Start, _selection.End);
+        var right = Math.Max(_selection.Start, _selection.End);
+        if (right >= start)
+        {
+            // adjustTextRange preserves a reversed range only when it is strictly before the edit.
+            var delta = text.Length - (end - start);
+            if (left <= start && end <= right)
+            {
+                if (left == right) left += delta;
+                right += delta;
+            }
+            else if (left > start && right < end) left = right = start + text.Length;
+            else if (left >= end) { left += delta; right += delta; }
+            else if (start < left) { left = start + text.Length; right += delta; }
+            else right = start;
+            _selection = new(left, right);
+        }
+        _text.Remove(start, end - start).Insert(start, text);
+    }
+
+    public void Insert(int index, string text) => Replace(index, index, text);
+    public void Delete(int start, int end) => Replace(start, end, string.Empty);
+    public void Append(string text) => Insert(Length, text);
+    public void PlaceCursorAtEnd() => Selection = new(Length, Length);
+    public void SelectAll() => Selection = new(0, Length);
+    public void RevertAllChanges()
+    {
+        _text.Clear().Append(OriginalText);
+        _selection = OriginalSelection;
+    }
+    public override string ToString() => _text.ToString();
+}

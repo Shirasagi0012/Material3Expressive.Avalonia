@@ -149,7 +149,7 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 
 1. 辅助文字留在 TextBox 模板内，点击可能聚焦编辑器并移动光标，不另建输入边界
 2. 替换 Theme 重新套用原生模板，保留文本和选区但丢失撤销历史；Fluent 对照也复现。普通明暗资源更新保持编辑器/模板身份
-3. 编辑状态、选区、IME、剪贴板和撤销重做交给原生 TextBox；本阶段不引入 TextFieldState、输入事务、InputTransformation / OutputTransformation 或显示文本到编辑文本的位置映射
+3. 初版决定将编辑状态、选区、IME、剪贴板和撤销重做交给原生 TextBox，以复用平台编辑能力。该阶段不引入 TextFieldState、输入事务、InputTransformation / OutputTransformation 或显示文本到编辑文本的位置映射
 4. 禁用时保留 AndroidX 公共装饰的连续回落动画。固定 Core 桌面旧 context-menu 分支在 `enabled=false` 时直接调用 content，重建装饰并使标签、placeholder、affix 复位；维护者在双端比较后明确选择连续动画。原生编辑器不因此重新应用模板
 
 相应可重复检查见 [TextFieldTests.cs](../../../../tests/Material3Expressive.Tests/TextFieldTests.cs)：
@@ -181,7 +181,7 @@ Compose 不同。内容真正变化时仍重新测量，不冻结布局，不保
 - 新状态编辑模型对应的 SearchBar API 不在此模板内；已有字符串输入、展开、建议列表和 Enter 提交
   由 [SearchBar](../SearchBar/README.md) 维护，不能将其概括为尚未实现
 - Compose keyboard options/action、任意非圆角 Shape、完整 Compose semantics
-- 本阶段没有实现上述编辑状态/转换模型；接受原生编辑边界不代表这些 Compose API 已经存在
+- 状态式入口与原子缓冲区现见下文。富文本标注、输出转换及偏移映射仍未接入
 - SecureTextField 的 RevealLastTyped、密码 automation / IME 缺口由[该组件](../SecureTextField/README.md)维护；PasswordChar / RevealPassword 透传不启用安全策略
 
 **已观察到但未消除的差异：**
@@ -190,7 +190,7 @@ Compose 不同。内容真正变化时仍重新测量，不冻结布局，不保
   保留已确认的原生编辑职责，不延迟或伪造 Focus 事件。外部 Focus 在新版 Core 还会显示 caret，本地仅驱动装饰；
   caret 由原生真实焦点控制。这些截图如实保留，不隐藏光标或将原生编辑边界说成逐像素等价。
 - 活动按压换源时，本地按 `TextFieldPressGestureFilter` 的旧值重载规则取消旧 Press；新版 Core
-  `TextFieldDecoratorModifierNode` 重启 pointerInput 后没有发布该 Cancel。新状态编辑模型尚未移植，
+  `TextFieldDecoratorModifierNode` 重启 pointerInput 后没有发布该 Cancel。当时的新状态编辑模型尚未移植，
   此处不混用新版节点的行为，也不把两种上游重载的源生命周期宣称一致。
 
 - 原生编辑行度量、换行、字体排版及鼠标光标定位沿用平台语义。原 4× 固定字体环境中，Core 空输入行为 26.5 DIP、Avalonia 最小编辑行为 24 DIP；自动尺寸不同不能用强制高度或测试偏移掩盖
@@ -264,3 +264,11 @@ text-field-label-scope-final 的 9 例均重复稳定，仍有不同样本。Abo
 本轮明确授权将刚加入的 SecureTextField.KeyboardActionRequested 和 SecureKeyboardActionEventArgs 统一为 MaterialTextField.KeyboardActionHandler 与 TextFieldKeyboardActionEventArgs。迁移时用 SetKeyboardActionHandler(field, handler) 代替事件订阅；清除用 null，继续默认行为仍调用 PerformDefaultAction。仓内 Catalog、行为测试和双端场景均已迁移。
 
 `text-field-keyboard-action` 28 例、112 样本，单行处理器次数、默认导航和父级按键均相等；只读和多行不会调用处理器。两种多行外观实际插入的换行长度在 Windows 是 2 个 UTF-16 单元，Core 是 1 个；各有 3 个提交后的样本保留这一原生编辑差异。全部场景保留原生输入字段像素超差。共享后的安全输入框 24 例、96 样本的结构化读数仍相等。
+
+## 状态式字段与缓冲区
+
+本轮按新增 API 和职责调整授权修订初版的编辑边界。固定两仓的 TextField.kt、OutlinedTextField.kt 将同一 Foundation TextFieldState 传给 BasicTextField；TextFieldState.kt、TextFieldBuffer.kt 在两仓逐字节相同。原先保留原生编辑器的原因仍适用。StateTextField 派生自 TextBox，键盘、指针、粘贴和 IME 仍由原生编辑器执行；新增状态负责已提交文本和定向 UTF-16 选区，允许多个字段或视图模型观察。现有原生 TextBox 调用方无需迁移。
+
+Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替换、反向选区归一化及越界端点钳制按源码处理。整组成功后才发布文本与选区；回调异常或嵌套编辑保留原值。Avalonia 输入事件先执行原生处理，再提交最终两个端点。编辑器弱订阅状态，替换状态会解除旧连接。预编辑范围和样式、跨编辑器的撤销历史、完整富文本标注不在当前状态快照内。
+
+`StateTextFieldTests` 和双端 `state-text-field` 覆盖替换、输入、反向选择、UTF-16 代理对及回滚。Filled 和 Outlined 的 20 次双端采样中，文本、焦点和选区两端全部相同，20 张整图仍超差。96ms 填充字段的差分位于文字和插入符区域，Outlined 同帧边缘也有差异。真实系统输入法未在本批验证。

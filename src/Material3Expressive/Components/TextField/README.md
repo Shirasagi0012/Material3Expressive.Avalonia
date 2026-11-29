@@ -230,3 +230,19 @@ MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Te
 ```
 
 处理器取代默认动作，可调用 `action.PerformDefaultAction()` 继续导航。清除时传 null，也可以在 XAML 中将附加属性绑定到 `EventHandler<TextFieldKeyboardActionEventArgs>`。Default 和 Return 跳过处理器。只读字段、槽内按钮和多行文本不触发该字段的提交动作。
+
+## 使用状态式输入框
+
+`StateTextField` 默认持有独立的 `TextFieldState`，可以用 Filled 或 Outlined 主题。需要跨页面保留输入、和只读预览共用选区，或在一次操作中修改多段文字时，可显式传入状态。
+
+```csharp
+var draft = new TextFieldState("Train itinerary");
+editor.State = preview.State = draft;
+draft.Edit(buffer =>
+{
+    buffer.Insert(0, "New ");
+    buffer.Selection = new(4, 9);
+});
+```
+
+`Text` 和 `Selection` 始终提供最近提交的文本与 UTF-16 选区。起止位置可以反向。编辑回调抛出异常会丢弃本次修改，`RevertAllChanges()` 恢复本次编辑前的文本和选区。整段替换可直接用 `SetTextAndSelectAll` 或 `SetTextAndPlaceCursorAtEnd`。Catalog 的 **TextField demo** 用一个可编辑字段和一个只读字段展示同一份草稿。

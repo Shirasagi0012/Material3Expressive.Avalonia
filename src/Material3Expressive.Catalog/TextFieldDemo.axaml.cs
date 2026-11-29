@@ -16,6 +16,7 @@ public partial class TextFieldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        StatePreview.State = StateEditor.State = new TextFieldState("Train itinerary");
         MaterialTextField.SetKeyboardActionHandler(SearchInput, (_, _) =>
             SearchStatus.Text = string.IsNullOrWhiteSpace(SearchInput.Text) ? "Enter a search term." : $"Search submitted: {SearchInput.Text}");
         MaterialTextField.SetInteractionSource(InteractionInput, _fieldInteractions);
@@ -23,6 +24,7 @@ public partial class TextFieldDemo : Window
         _fieldInteractions.Interaction += interaction => InteractionStatus.Text = interaction.GetType().Name;
     }
 
+    private void ReplaceDraft(object? sender, RoutedEventArgs e) => StateEditor.State.SetTextAndSelectAll("Updated itinerary");
     private void ClearSearch(object? sender, RoutedEventArgs e) => SearchInput.Clear();
     private void TogglePreviewFocus(object? sender, RoutedEventArgs e)
     {

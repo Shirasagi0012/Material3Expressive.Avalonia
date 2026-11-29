@@ -31,6 +31,13 @@
         <TextBox Grid.Row="4" Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Disabled" IsEnabled="False" Text="Text is preserved while disabled" />
         <TextBox Grid.Row="4" Grid.Column="1" Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Read-only" IsReadOnly="True" Text="Select and copy this text" />
       </Grid>
+      <TextBlock Text="Shared editing state" FontSize="20" />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="28">
+        <m3:StateTextField x:Name="StateEditor" Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Draft" />
+        <m3:StateTextField x:Name="StatePreview" Grid.Column="1" IsReadOnly="True"
+                           Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Read-only preview" />
+      </Grid>
+      <Button Content="Replace draft and select all" Click="ReplaceDraft" />
       <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Search" PlaceholderText="Type here, then click clear"
                Name="SearchInput" input:TextInputOptions.ReturnKeyType="Search" MinWidth="0" m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
         <m3:MaterialTextField.TrailingIcon><m3:IconButton Symbol="Close" Focusable="False" Click="ClearSearch" /></m3:MaterialTextField.TrailingIcon>
