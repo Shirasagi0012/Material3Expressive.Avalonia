@@ -14,6 +14,7 @@ val referencePlatform = when {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.13.0-alpha01")
+    implementation("org.jetbrains.compose.material3:material3-adaptive-navigation-suite-desktop:1.13.0-alpha01") { isTransitive = false }
     implementation("org.jetbrains.compose.material3:material3-window-size-class-desktop:1.13.0-alpha01") { isTransitive = false }
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
