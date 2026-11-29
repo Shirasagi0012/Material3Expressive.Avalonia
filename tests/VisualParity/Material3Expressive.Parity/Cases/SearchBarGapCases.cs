@@ -30,3 +30,21 @@ public sealed class SearchBarGapCases
     [ParityScenario("presentation", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
 }
+
+[ParitySuite("search-popup-clipping")]
+public sealed class SearchPopupClippingCases
+{
+    public static IEnumerable<CaseData<ExpandedSearchBarConfig>> Configurations()
+    {
+        foreach (var variant in new[] { "docked", "gap-transparent", "gap-scrim" })
+        foreach (var rtl in new[] { false, true })
+        foreach (var clipped in new[] { false, true })
+            yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}.{(clipped ? "enabled" : "disabled")}",
+                "Toggle window-edge placement with the search anchor near the bottom",
+                new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", Rtl: rtl,
+                    Action: "toggle-clipping", ClippingEnabled: clipped, AnchorTop: 490));
+    }
+
+    [ParityScenario("presentation", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
+}

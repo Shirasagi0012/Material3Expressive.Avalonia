@@ -49,6 +49,8 @@
 
 输入字段自动展开共享状态，也可调用 `await state.AnimateToExpandedAsync()`；选中结果后调用 `await state.AnimateToCollapsedAsync()`。Escape 和弹层外按下自动收起；结束后恢复之前的焦点。弹层声明本身不占布局空间。Catalog 的 **Search popup** 展示过滤、选中、主题及 RTL 切换，可用 `--search-popup` 单独启动。
 
+停靠弹层默认跟随锚点。设置 `ClippingEnabled="True"` 后，靠近窗口边缘时会整体向内移动，以保留输入和结果区域。带间隙变体使用透明遮罩时遵循同一规则；有色遮罩覆盖窗口时，输入和结果仍相对遮罩按锚点定位。
+
 带间隙弹层使用 `SearchBarState.CreateWithGap()` 创建共享状态，再将上例的 `ExpandedDockedSearchBar` 替换为 `ExpandedDockedSearchBarWithGap`，两个插槽的写法相同：
 
 ```xml

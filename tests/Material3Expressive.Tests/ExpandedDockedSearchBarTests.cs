@@ -38,6 +38,48 @@ public class ExpandedDockedSearchBarTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClippingMovesPopupInsideClientAndUpdatesWhileOpen(bool gap)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new SearchBarState(SearchBarValue.Expanded);
+        var (bar, popup, root) = Create(state);
+        if (gap)
+        {
+            root.Children.Remove(popup);
+            popup = new ExpandedDockedSearchBarWithGap { State = state, DropdownScrimColor = Colors.Transparent,
+                InputField = new Border { Width = 360, Height = 56 }, Content = new Marker(160) };
+            root.Children.Add(popup);
+        }
+        bar.Margin = new Thickness(16, 490, 0, 0);
+        var window = Show(root);
+        try
+        {
+            var surface = popup.Presentation!;
+            double Top() => surface.TranslatePoint(default, window)!.Value.Y;
+            Assert.Equal(490, Top());
+            clock.SendFrame(TimeSpan.Zero);
+            popup.ClippingEnabled = true;
+            Assert.Equal(490, Top());
+            clock.SendFrame(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal(window.ClientSize.Height - surface.Bounds.Height, Top());
+            if (popup is ExpandedDockedSearchBarWithGap withGap)
+            {
+                withGap.DropdownScrimColor = Colors.Black;
+                Flush(window);
+                Assert.Equal(490, Top());
+            }
+            popup.ClippingEnabled = false;
+            clock.SendFrame(TimeSpan.FromMilliseconds(32));
+            Flush(window);
+            Assert.Equal(490, Top());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ZeroWidthAnchorIsARealConstraintAndIsDifferentFromAnAbsentAnchor()
     {

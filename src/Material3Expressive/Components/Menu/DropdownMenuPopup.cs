@@ -398,8 +398,8 @@ public class DropdownMenuPopup : ItemsControl
             : provider.TransformOrigin;
         // Popup.skiko.kt clips after asking the provider (and calculating its pivot).
         if (ClippingEnabled)
-            point = new(Math.Clamp(point.X, 0, Math.Max(0, Pixel(_topLevel.ClientSize.Width) - Pixel(placement.PopupSize.Width))),
-                Math.Clamp(point.Y, 0, Math.Max(0, Pixel(_topLevel.ClientSize.Height) - Pixel(placement.PopupSize.Height))));
+            point = PopupLayout.ClipPosition(point, new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)),
+                new(Pixel(_topLevel.ClientSize.Width), Pixel(_topLevel.ClientSize.Height)));
         placement.AnchorRectangle = new Rect(point.X / density, point.Y / density, 0, 0);
         placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
         placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;

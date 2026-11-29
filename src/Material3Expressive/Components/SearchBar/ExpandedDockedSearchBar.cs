@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using ComposeAnimation;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Overlays;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
@@ -31,6 +32,11 @@ public class ExpandedDockedSearchBar : ContentControl
     public static readonly StyledProperty<double> TonalElevationProperty = MaterialSurface.TonalElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<double> ShadowElevationProperty = MaterialSurface.ShadowElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = Dialog.DismissOnPointerOutsideProperty.AddOwner<ExpandedDockedSearchBar>();
+    public static readonly StyledProperty<bool> ClippingEnabledProperty =
+        AvaloniaProperty.Register<ExpandedDockedSearchBar, bool>(nameof(ClippingEnabled));
+    /// <summary>Moves a docked popup inside the client area when it would extend beyond an edge.
+    /// With a visible scrim the popup already covers the client area.</summary>
+    public bool ClippingEnabled { get => GetValue(ClippingEnabledProperty); set => SetValue(ClippingEnabledProperty, value); }
     public static readonly DirectProperty<ExpandedDockedSearchBar, bool> IsPresentedProperty = AvaloniaProperty.RegisterDirect<ExpandedDockedSearchBar, bool>(nameof(IsPresented), bar => bar.IsPresented);
     internal static readonly StyledProperty<MotionSpring?> ExpandAnimationProperty = SearchBar.ExpandAnimationProperty.AddOwner<ExpandedDockedSearchBar>();
     internal static readonly StyledProperty<MotionSpring?> CollapseAnimationProperty = SearchBar.CollapseAnimationProperty.AddOwner<ExpandedDockedSearchBar>();
@@ -52,6 +58,7 @@ public class ExpandedDockedSearchBar : ContentControl
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
     private bool _isPresented;
+    private bool _placementPending;
     private CancellationTokenSource? _presentationLifetime;
     private readonly Popup _popup = new() { ShouldUseOverlayLayer = true, WindowManagerAddShadowHint = false };
     private Grid? _root;
@@ -132,6 +139,21 @@ public class ExpandedDockedSearchBar : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ClippingEnabledProperty && this is not ExpandedFullScreenSearchBar
+            && _presentationLifetime is { } lifetime && !_placementPending)
+        {
+            // PopupProperties are read in composition. Coalesce changes until the next frame.
+            _placementPending = true;
+            var scope = AnimationScope.Get(this);
+            _ = scope.Launch(async _ =>
+            {
+                if (await scope.WaitForNextFrameAsync(lifetime.Token) && ReferenceEquals(lifetime, _presentationLifetime))
+                {
+                    _placementPending = false;
+                    _presenter?.SetWindowClipping(ClippingEnabled);
+                }
+            }, "Search popup placement");
+        }
         if (change.Property == InputFieldProperty)
         {
             if (change.OldValue is ILogical old) LogicalChildren.Remove(old);
@@ -195,6 +217,7 @@ public class ExpandedDockedSearchBar : ContentControl
         _retainedInput?.ClearValue(TextFieldThemeDefaults.RetainPopupFocusProperty);
         _retainedInput = null;
         var lifetime = _presentationLifetime; _presentationLifetime = null;
+        _placementPending = false;
         IsPresented = false;
         _input?.UpdateChild(); _results?.UpdateChild();
         // Upstream dismissal is launched from the popup composition. Reaching the .02
@@ -218,6 +241,7 @@ public class ExpandedDockedSearchBar : ContentControl
             }
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
+            _presenter.SetWindowClipping(this is not ExpandedFullScreenSearchBar && ClippingEnabled);
             _presenter.IsVisible = true;
             _presenter.Open(_popup, this, false);
             // Like FocusRequester, request input focus only on creation, never on later progress updates.

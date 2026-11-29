@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
     val hostWidth:Int=420,val hostHeight:Int=600,val contentHeight:Double=40.0,val inputWidth:Double=360.0,
     val inputHeight:Double=56.0,val custom:Boolean=false,val action:String="none",val motion:String="default",val anchor:Boolean=true,
     val tonalElevation:Double=0.0,val shadowElevation:Double=0.0,val gap:Boolean=false,val noScrim:Boolean=false,val fullScreen:Boolean=false,val insets:Boolean=false,val contained:Boolean=false,val filledInput:Boolean=false,val appBar:Boolean=false,val shape:String="none",val dropdownShape:String="none",val stableShapeDefaults:Boolean=false,
-    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false)
+    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24)
 
 @ParitySuite("expanded-search-bar")
 class ExpandedSearchBarCases {
@@ -42,13 +42,14 @@ class ExpandedSearchBarCases {
         lateinit var state:SearchBarState
         var restored by mutableStateOf<SearchBarState?>(null)
         lateinit var scope:CoroutineScope
-        var x by mutableStateOf(16); var y by mutableStateOf(24)
+        var x by mutableStateOf(16); var y by mutableStateOf(c.anchorTop)
         var inputWidth by mutableStateOf(c.inputWidth)
         var contentHeight by mutableStateOf(c.contentHeight)
         var anchor by mutableStateOf(c.anchor)
         var shapeKind by mutableStateOf(c.shape)
         var dismissOnEscape by mutableStateOf(c.dismissOnEscape)
         var dismissOnPointerOutside by mutableStateOf(c.dismissOnPointerOutside)
+        var clippingEnabled by mutableStateOf(c.clippingEnabled)
         val bar=Probe(); val popup=Probe(); val input=Probe(); val results=Probe()
         ComposeHost(writer,c.hostWidth,c.hostHeight,context).use { host ->
             val navigation=BackNavigationEventInput()
@@ -72,7 +73,7 @@ class ExpandedSearchBarCases {
                             val defaultInputShape=if(c.stableShapeDefaults)SearchBarDefaults.inputFieldShape else null
                             val customShape=if(shapeKind!="none")carouselTestShape(shapeKind)else null
                             val colors=if(c.custom)SearchBarDefaults.colors(containerColor=Color.Yellow,dividerColor=Color.Red)else SearchBarDefaults.colors()
-                            val popupProperties=PopupProperties(focusable=true,clippingEnabled=false,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
+                            val popupProperties=PopupProperties(focusable=true,clippingEnabled=clippingEnabled,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             val dialogProperties=DialogProperties(dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             Box(Modifier.fillMaxSize().background(Color.White)) {
                                 if(anchor)Box(Modifier.padding(start=x.dp,top=y.dp)) {
@@ -143,6 +144,9 @@ class ExpandedSearchBarCases {
                 fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
                 sample("initial")
                 if(c.action=="none")return
+                if(c.action=="toggle-clipping") {
+                    change(1000,"toggle"){clippingEnabled=!clippingEnabled};at(16000);return
+                }
                 if(c.action=="restore") {
                     change(1000,"start"){scope.launch{if(c.expanded)state.animateToCollapsed() else state.animateToExpanded()}}
                     at(16000,80000,176000)
@@ -219,6 +223,11 @@ class ExpandedSearchBarCases {
             Box(Modifier.padding(horizontal=16.dp).size(24.dp).background(Color.Magenta))
         }
     }
+}
+
+@ParitySuite("search-popup-clipping")
+class SearchPopupClippingCases {
+    @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) = ExpandedSearchBarCases().capture(writer)
 }
 
 @ParitySuite("search-bar-gap")

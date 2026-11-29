@@ -21,6 +21,7 @@
         <CheckBox x:Name="AllowEscape" Content="Escape 关闭" IsChecked="True" IsCheckedChanged="DismissalPolicyChanged" />
         <CheckBox x:Name="AllowOutside" Content="弹层外点击关闭" IsChecked="True" IsCheckedChanged="DismissalPolicyChanged" />
       </StackPanel>
+      <CheckBox x:Name="KeepOnScreen" Content="将停靠弹层保持在窗口内" IsCheckedChanged="DismissalPolicyChanged" />
       <TextBlock Text="开关控制平台关闭请求；带罩变体的遮罩仍是独立关闭按钮。输入框返回按钮和选择结果始终可收起。" TextWrapping="Wrap" />
       <m3:SearchBar x:Name="CollapsedSearch" State="{StaticResource SearchState}">
         <m3:SearchBarInputField x:Name="SearchAnchor" State="{StaticResource SearchState}" PlaceholderText="搜索组件"
