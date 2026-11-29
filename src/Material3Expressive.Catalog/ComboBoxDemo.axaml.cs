@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -12,6 +14,8 @@ public partial class ComboBoxDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        MonthPicker.ItemsSource = CultureInfo.CurrentCulture.DateTimeFormat.MonthNames
+            .Where(name => name.Length != 0).ToArray();
     }
 
     private void ToggleTheme(object? sender, RoutedEventArgs e) =>

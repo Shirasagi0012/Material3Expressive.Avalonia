@@ -70,7 +70,7 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 ## 尚未实现
 
 - 关闭、中断和反向的 scale/alpha 动画。`Popup.Close()` 不是可取消的公共生命周期，`:dropdownopen` 也不能在退出期间留住内容
-- Compose 按上下剩余空间计算的最大高度及开闭动画的缩放原点
+- 开闭动画的缩放原点
 
 ## 验证
 
@@ -101,7 +101,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 - 已选择菜单配置中，本地字段呈现选中内容，参考夹具的空 TextFieldState 没有对应内容探针，保留 `notCompared` 与整体图像差异；菜单项独立覆盖见上述选择族。
 
 这些结果不代表完整 ComboBox 一致，也不把既有差异改记为已接受。
-此前未实现菜单退出动画和 Compose 位置/高度算法；位置计算已在下述菜单宽度批次接入。退出动画和按上下空间计算最大高度仍待移植。
+此前未实现菜单退出动画和 Compose 位置/高度算法；位置计算已在下述菜单宽度批次接入。退出动画仍待移植。高度接入见下文。
 真实桌面点击、输入法、无障碍树、文字栅格及跨 DPI 切换未经本次验收；没有发布或刷新参考快照。
 
 
@@ -109,7 +109,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 原主题以字段宽度为弹层最小宽度，目的是让菜单跟随字段、保留宽于 280 DIP 的选择区。本轮授权依据固定 ExposedDropdownMenuBoxScope.exposedDropdownSize 修订。matchAnchorWidth 为 true 时上游将 minWidth 和 maxWidth 同设为受约束的锚点宽度；false 时保留外层宽度约束，DropdownMenuContent 取各项固有宽度的最大值。Avalonia 的 MatchAnchorWidth 由两种字段主题共用，等宽时绑定实际字段宽度，自适应时让原生 Popup 测量内容并复用 MenuItemChrome 的固有宽度限制。原来依赖长项自动撑宽的调用方应设置 MatchAnchorWidth 为 false。
 
-原生 Popup 默认让菜单中心对齐字段中心。它在宽度相同的旧例中与 Core 等效；按内容测量后，40 DIP 项的标记横坐标在 Core 为 208 DIP、原生默认值为 248 DIP。模板现在把真实锚点矩形、客户区、方向和菜单尺寸交给现有 ExposedDropdownMenuPositionProvider，先尝试逻辑起始边，再尝试末端和窗口边缘。下方放不下时按同一计算器尝试上方。本单元继续使用原生 MaxDropDownHeight；按窗口上下可用高度收缩菜单是独立的未实现项。
+原生 Popup 默认让菜单中心对齐字段中心。它在宽度相同的旧例中与 Core 等效；按内容测量后，40 DIP 项的标记横坐标在 Core 为 208 DIP、原生默认值为 248 DIP。模板现在把真实锚点矩形、客户区、方向和菜单尺寸交给现有 ExposedDropdownMenuPositionProvider，先尝试逻辑起始边，再尝试末端和窗口边缘。下方放不下时按同一计算器尝试上方。此时仍沿用原生 MaxDropDownHeight 的 200 DIP 默认上限。
+
+本轮依据用户对既有决定修订的授权，按固定两仓相同的 `calculateMaxHeight` 与 `exposedDropdownSize` 计算窗口内实际可用高度。原先绑定原生 MaxDropDownHeight 是为了沿用调用方的尺寸控制。现在主题默认上限为无限，显式上限仍由 Popup 消费；内部菜单与 ExposedDropdownMenu 共用物理像素计算。弹层挂载期间按整个字段在客户区的位置更新，完全离屏时使用扣除上下边距的整个客户区。需要保留旧上限的调用方可设置 MaxDropDownHeight="200"。Catalog 月份菜单演示窗口空间限制。长菜单沿用原生 ScrollViewer 的滚动能力；隐藏滚动条与固定 Core 的 verticalScroll 绘制一致。双端 combo-box-menu-height 的上下翻转、长短列表和额外上限六例共 24 个几何读数精确相等，六张图均在原有容差内且重复稳定。
 
 双端 `combo-box-width-position` 的 17 例全部重复稳定、无执行错误。208 项尺寸、坐标和状态读数相等，17 张图像均在原有门禁内。覆盖两种外观的 40 / 192 / 400 DIP 内容、RTL 与窗口底角翻转；已打开时切换宽度模式和重设宽锚点另有行为测试。
 原 `combo-box` 全族在 `combo-box-after-width-verified` 复跑 39 例，3 例精确、29 例容差内、7 例仍不同。剩余为 Filled / Outlined 的禁用、聚焦、空字段高度，以及有选中内容的菜单夹具。

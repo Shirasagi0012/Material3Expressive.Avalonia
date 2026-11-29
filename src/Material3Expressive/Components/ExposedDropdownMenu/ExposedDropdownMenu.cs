@@ -22,18 +22,23 @@ public class ExposedDropdownMenu : DropdownMenu
             || change.Property == MaxHeightProperty) UpdatePosition(true);
     }
 
-    internal override void ConfigurePopupConstraints(Popup popup, Rect anchor, Size window, double density)
+    internal static double CalculateMaxHeight(Rect anchor, double clientHeight, double density)
     {
         var margin = MathUtils.DipToPx(48, density);
-        var windowHeight = MathUtils.DipToPx(window.Height, density);
+        var windowHeight = MathUtils.DipToPx(clientHeight, density);
         var top = anchor.Y * density; var bottom = anchor.Bottom * density;
         var available = top > windowHeight || bottom < 0 ? windowHeight - 2 * margin
             : MathUtils.RoundToInt(Math.Max(top - margin, windowHeight - margin - bottom));
+        return Math.Max(available, 0) / density;
+    }
+
+    internal override void ConfigurePopupConstraints(Popup popup, Rect anchor, Size window, double density)
+    {
         // exposedDropdownSize changes maxHeight within the constraints already supplied by
         // the caller. An explicit height/minHeight can therefore exceed the available gap.
         var maxHeight = Math.Min(MaxHeight, window.Height);
         var minHeight = Math.Min(MinHeight, maxHeight);
-        popup.MaxHeight = Math.Clamp(double.IsNaN(Height) ? Math.Max(available, 0) / density : Height, minHeight, maxHeight);
+        popup.MaxHeight = Math.Clamp(double.IsNaN(Height) ? CalculateMaxHeight(anchor, window.Height, density) : Height, minHeight, maxHeight);
         var maxWidth = Math.Min(MaxWidth, window.Width);
         var minWidth = Math.Min(MinWidth, maxWidth);
         popup.Width = MatchAnchorWidth ? Math.Clamp(double.IsNaN(Width) ? anchor.Width : Width, minWidth, maxWidth) : double.NaN;

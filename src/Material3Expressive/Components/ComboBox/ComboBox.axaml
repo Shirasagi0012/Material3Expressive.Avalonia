@@ -27,6 +27,7 @@
       </Setter>
     </ControlTheme>
     <ControlTheme x:Key="MaterialComboBoxBaseTheme" TargetType="ComboBox">
+      <Setter Property="MaxDropDownHeight" Value="Infinity" />
       <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -116,7 +117,7 @@
                       Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselinePadding}}"
                       ShadowElevation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShadowElevation}}"
                       TonalElevation="0" ClipToBounds="False">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                       <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                     </ScrollViewer>
                   </m3:MaterialSurface>

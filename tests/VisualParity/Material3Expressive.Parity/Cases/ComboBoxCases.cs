@@ -18,7 +18,7 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false);
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null);
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
@@ -158,6 +158,7 @@ public sealed class ComboBoxCases
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
             Box.IsEnabled = config.Enabled;
+            if (config.MenuMaxHeight is { } limit) Box.MaxDropDownHeight = limit;
             if (config.Width is { } width) Box.Width = width;
             if (config.Height is { } height) Box.Height = height;
             Box.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
@@ -215,6 +216,12 @@ public sealed class ComboBoxCases
 
         public ProbePoint[] Measure()
         {
+            if (config.Action == "height")
+            {
+                var menu = Box.GetVisualDescendants().OfType<Popup>().Single().Child!;
+                return [new("field", "field", null, AvaloniaMeasurements.Geometry(Box, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
+                    new("menu", "menu", null, AvaloniaMeasurements.Geometry(menu, host.Window).Where(m => m.Name is "box" or "size").ToArray())];
+            }
             var menuItems = markers.Where(marker => marker.GetVisualAncestors().OfType<ComboBoxItem>().Any())
                 .OrderBy(marker => marker.TranslatePoint(default, host.Window)!.Value.Y).ToList();
             if (config.Items > 0 && menuItems.Count != config.Items)
@@ -282,6 +289,21 @@ public sealed class ComboBoxMenuWidthCases
             yield return new($"bottom-end.{(rtl ? "rtl" : "ltr")}", "Flip the menu above and align the opposite edge",
                 new(Items: 3, Height: 96, Width: 180, MatchAnchorWidth: false, ItemWidth: 400, Action: "width", Rtl: rtl, AtEnd: true));
     }
+    [ParityScenario("static", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
+}
+
+[ParitySuite("combo-box-menu-height")]
+public sealed class ComboBoxMenuHeightCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var atEnd in new[] { false, true })
+        foreach (var (name, count, cap) in new (string, int, double?)[] { ("long", 12, null), ("short", 2, null), ("limited", 12, 128) })
+            yield return new($"{(atEnd ? "above" : "below")}.{name}", "Actual field and menu bounds inside the window",
+                new(Outlined: atEnd, Items: count, Height: 96, Width: 200, Action: "height", AtEnd: atEnd, MenuMaxHeight: cap));
+    }
+
     [ParityScenario("static", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
 }

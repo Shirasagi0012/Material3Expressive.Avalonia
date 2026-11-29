@@ -155,6 +155,44 @@ public class ComboBoxTests
     }
 
     [AvaloniaFact]
+    public void LongMenuTracksAnchorAndWindowAndRespectsExplicitHeightLimit()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            window.Height = 520;
+            box.Height = 64;
+            for (var i = 0; i < 18; i++) box.Items.Add($"Item {i}");
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var menu = box.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            Assert.Equal(384, menu.Bounds.Height);
+            var panel = (StackPanel)window.Content!;
+            panel.Margin = new Thickness(24, 210, 24, 0);
+            Settle(clock, window);
+            Assert.Equal(198, menu.Bounds.Height);
+            box.MaxDropDownHeight = 120;
+            Settle(clock, window);
+            Assert.Equal(120, menu.Bounds.Height);
+            var scroll = menu.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            scroll.ScrollToEnd();
+            Settle(clock, window);
+            Assert.True(scroll.Offset.Y > 0);
+            Assert.NotNull(box.ContainerFromIndex(box.ItemCount - 1));
+
+            box.IsDropDownOpen = false;
+            window.Height = 400;
+            box.ClearValue(ComboBox.MaxDropDownHeightProperty);
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.Equal(162, menu.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void OpenMenuUsesOverlayAndAssignsSingleGroupShapes()
     {
         using var clock = new MotionTestClockScope();

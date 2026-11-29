@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 data class ComboBoxConfig(val outlined: Boolean = false, val slots: Boolean = false, val label: Boolean = true,
     val enabled: Boolean = true, val error: Boolean = false, val dark: Boolean = false, val rtl: Boolean = false,
     val width: Double? = null, val height: Double? = null, val labelWidth: Double = 40.0, val labelHeight: Double = 12.0,
-    val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false)
+    val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false, val menuMaxHeight: Double? = null)
 
 @ParitySuite("combo-box")
 class ComboBoxCases {
@@ -121,7 +121,11 @@ class ComboBoxCases {
                                     labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting,
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
-                                    matchAnchorWidth = config.matchAnchorWidth, modifier = if(config.action == "width") menuProbe.modifier() else Modifier,
+                                    matchAnchorWidth = config.matchAnchorWidth, modifier = when (config.action) {
+                                        "width" -> menuProbe.modifier()
+                                        "height" -> menuProbe.modifier().then(config.menuMaxHeight?.let { Modifier.heightIn(max = it.toFloat().dp) } ?: Modifier)
+                                        else -> Modifier
+                                    },
                                     containerColor = MenuDefaults.groupStandardContainerColor, shape = MenuDefaults.standaloneGroupShape) {
                                     repeat(config.items) { index ->
                                         SelectableDropdownMenuItem(selected = index == config.selected, onClick = {},
@@ -139,6 +143,9 @@ class ComboBoxCases {
         }
 
         fun measure(): List<ProbePoint> {
+            if (config.action == "height") return listOf(
+                ProbePoint("field", "field", null, field.geometry().filter { it.name == "box" || it.name == "size" }),
+                ProbePoint("menu", "menu", null, menuProbe.geometry().filter { it.name == "box" || it.name == "size" }))
             val presented = itemProbes.count { it.coordinates?.isAttached == true }
             if (config.items > 0 && presented != config.items) error("Expected ${config.items} menu markers, found $presented.")
             val result = mutableListOf(
@@ -161,5 +168,10 @@ class ComboBoxCases {
 
 @ParitySuite("combo-box-menu-width")
 class ComboBoxMenuWidthCases {
+    @ParityScenario("static") suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
+}
+
+@ParitySuite("combo-box-menu-height")
+class ComboBoxMenuHeightCases {
     @ParityScenario("static") suspend fun capture(writer: CaptureWriter) = ComboBoxCases().static(writer)
 }
