@@ -64,3 +64,11 @@ C# 对应 `MaterialDivider.SetOrientation(separator, Orientation.Vertical)`、`S
 Separator 默认不可聚焦、不可命中，无内容槽、事件、命令或动画；禁用不改变颜色。
 当前双端视觉验收范围仅固定 Windows x64、density=4，其他 DPI、平台和真实 OS 无障碍客户端未经验证。
 Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 展示水平、竖直与定制厚度。
+
+## 基线水平分割线
+
+复现旧组件时，给原生 Separator 设置 `MaterialLegacyDividerTheme`。厚度和颜色仍取相同的附加属性和 Token。Thickness 为零时，该主题占用一个物理像素；显式设置 Height 会填满该高度。
+
+```xml
+<Separator Theme="{StaticResource MaterialLegacyDividerTheme}" m3:MaterialDivider.Thickness="0"/>
+```

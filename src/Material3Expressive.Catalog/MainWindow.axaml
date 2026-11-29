@@ -593,6 +593,8 @@
                 </m3:MaterialWindowInsetsPadding>
                 <TextBlock Text="Divider" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <Separator />
+                <TextBlock Text="Baseline hairline (one physical pixel)"/>
+                <Separator Theme="{StaticResource MaterialLegacyDividerTheme}" m3:MaterialDivider.Thickness="0"/>
                 <Separator Margin="16,0" m3:MaterialDivider.Thickness="2" m3:MaterialDivider.Color="#6750A4" />
                 <Grid Height="48" ColumnDefinitions="*,Auto,*">
                     <Border Grid.Column="0" Background="#E8DEF8" Margin="0,0,16,0" />

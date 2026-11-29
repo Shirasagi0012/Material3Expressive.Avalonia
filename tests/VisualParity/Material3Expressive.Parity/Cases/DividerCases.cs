@@ -8,7 +8,7 @@ namespace Material3Expressive.Parity;
 
 public sealed record DividerConfig(string Orientation = "horizontal", double? Thickness = null, string? Color = null,
     bool Dark = false, bool Rtl = false, double Width = 160, double Height = 120,
-    double? Length = null, double? CrossSize = null, bool Inset = false, bool Unbounded = false, string Action = "none");
+    double? Length = null, double? CrossSize = null, bool Inset = false, bool Unbounded = false, string Action = "none", bool Legacy = false);
 
 [ParitySuite("divider")]
 public sealed class DividerCases
@@ -109,6 +109,7 @@ public sealed class DividerCases
         {
             this.host = host;
             CaseDefaults.SetThemeColors(host, config.Dark);
+            if (config.Legacy) Divider.Theme = (Avalonia.Styling.ControlTheme)host.Window.FindResource("MaterialLegacyDividerTheme")!;
             if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
             var vertical = config.Orientation == "vertical";
             MaterialDivider.SetOrientation(Divider, vertical ? Orientation.Vertical : Orientation.Horizontal);

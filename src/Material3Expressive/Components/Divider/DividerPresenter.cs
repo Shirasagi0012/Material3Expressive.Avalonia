@@ -28,16 +28,20 @@ internal sealed class DividerPresenter : Control
         AvaloniaProperty.Register<DividerPresenter, Color>(nameof(Color));
     public Color Color { get => GetValue(ColorProperty); set => SetValue(ColorProperty, value); }
 
+    public static readonly StyledProperty<bool> IsLegacyProperty = AvaloniaProperty.Register<DividerPresenter, bool>(nameof(IsLegacy));
+    public bool IsLegacy { get => GetValue(IsLegacyProperty); set => SetValue(IsLegacyProperty, value); }
+
     static DividerPresenter()
     {
-        AffectsMeasure<DividerPresenter>(OrientationProperty, ThicknessProperty);
-        AffectsRender<DividerPresenter>(OrientationProperty, ThicknessProperty, ColorProperty);
+        AffectsMeasure<DividerPresenter>(OrientationProperty, ThicknessProperty, IsLegacyProperty);
+        AffectsRender<DividerPresenter>(OrientationProperty, ThicknessProperty, ColorProperty, IsLegacyProperty);
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         var scale = (float)LayoutHelper.GetLayoutScale(this);
-        var thickness = Math.Max(0, MathUtils.DipToPx((float)Thickness, scale)) / (double)scale;
+        var thicknessPx = IsLegacy && Thickness == 0 ? 1 : Math.Max(0, MathUtils.DipToPx((float)Thickness, scale));
+        var thickness = thicknessPx / (double)scale;
         // fillMaxWidth / fillMaxHeight does not fill an unbounded constraint.
         return Orientation == Orientation.Horizontal
             ? new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, Math.Min(thickness, availableSize.Height))
@@ -46,6 +50,11 @@ internal sealed class DividerPresenter : Control
 
     public override void Render(DrawingContext context)
     {
+        if (IsLegacy)
+        {
+            context.DrawRectangle(new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color), null, new Rect(Bounds.Size));
+            return;
+        }
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         context.Custom(new DividerDrawOperation(Bounds.Size, scale, Orientation, (float)Thickness, Color));
     }

@@ -68,3 +68,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 
 参考依赖与结果格式见 [VisualParity](../../../../tests/VisualParity/README.md)，当前主库依赖和主题
 接入见 [公共接入](../../../../docs/GETTING_STARTED.md)。
+
+## 基线 Divider 兼容主题
+
+原决定省略 deprecated Divider，以避免将旧版一物理像素的布局行为带入 HorizontalDivider / VerticalDivider。本轮经维护者授权扩展入口，在命名 MaterialLegacyDividerTheme 内启用固定 Divider.kt 的 Box 行为。该主题始终水平，hairline 高度为 1/density，其他厚度取整并遵守约束，颜色填满最终实际尺寸。默认主题仍使用原 Canvas drawLine 路径。通过替换 Theme 可以在两种布局规则之间切换，调用方现有附加值和绑定继续使用。双端 legacy-divider 包括亚像素、负厚度、显式高度、RTL、无界宽和运行期主题变化。

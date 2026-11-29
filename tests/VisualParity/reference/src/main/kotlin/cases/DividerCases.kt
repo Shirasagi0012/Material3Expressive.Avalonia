@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DividerConfig(val orientation:String="horizontal", val thickness:Double?=null, val color:String?=null,
     val dark:Boolean=false, val rtl:Boolean=false, val width:Double=160.0, val height:Double=120.0,
-    val length:Double?=null, val crossSize:Double?=null, val inset:Boolean=false, val unbounded:Boolean=false, val action:String="none")
+    val length:Double?=null, val crossSize:Double?=null, val inset:Boolean=false, val unbounded:Boolean=false, val action:String="none", val legacy:Boolean=false)
 
 @ParitySuite("divider")
 class DividerCases {
@@ -96,7 +96,8 @@ class DividerCases {
                                 Color(if(value.length==7) argb or 0xFF000000 else argb)
                             } ?: DividerDefaults.color
                             // Real fixed-baseline APIs, including their zero/negative/rounded layout behavior.
-                            if(vertical) VerticalDivider(modifier,stroke,paint) else HorizontalDivider(modifier,stroke,paint)
+                            @Suppress("DEPRECATION")
+                            if(config.legacy) Divider(modifier,stroke,paint) else if(vertical) VerticalDivider(modifier,stroke,paint) else HorizontalDivider(modifier,stroke,paint)
                         }
                     }
                 }

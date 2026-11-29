@@ -18,6 +18,14 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="MaterialLegacyDividerTheme" TargetType="Separator" BasedOn="{StaticResource MaterialDividerTheme}">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:DividerPresenter IsLegacy="True" Thickness="{TemplateBinding m3:MaterialDivider.Thickness}"
+                               Color="{TemplateBinding m3:MaterialDivider.Color}"/>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
     <ControlTheme x:Key="{x:Type Separator}" TargetType="Separator" BasedOn="{StaticResource MaterialDividerTheme}" />
   </Styles.Resources>
 </Styles>

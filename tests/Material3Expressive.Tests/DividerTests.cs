@@ -73,6 +73,31 @@ public sealed class DividerTests
     }
 
     [AvaloniaFact]
+    public void LegacyHairlineOccupiesOnePhysicalPixelAndThemeSwitchRestoresCanvasRules()
+    {
+        var divider = new Separator();
+        var window = Show(divider);
+        try
+        {
+            divider.Theme = (Avalonia.Styling.ControlTheme)window.FindResource("MaterialLegacyDividerTheme")!;
+            MaterialDivider.SetThickness(divider, 0);
+            window.UpdateLayout();
+            Assert.True(Part(divider).IsLegacy);
+            Assert.Equal(1 / window.RenderScaling, divider.Bounds.Height);
+            divider.Height = 8; window.UpdateLayout();
+            Assert.Equal(8, Part(divider).Bounds.Height);
+            divider.ClearValue(Control.HeightProperty);
+            MaterialDivider.SetThickness(divider, -1); window.UpdateLayout();
+            Assert.Equal(0, divider.Bounds.Height);
+            MaterialDivider.SetThickness(divider, 0);
+            divider.Theme = null; window.UpdateLayout();
+            Assert.False(Part(divider).IsLegacy);
+            Assert.Equal(0, divider.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ExplicitCrossSizeAndTightConstraints_DoNotChangeStrokeWidth()
     {
         var divider = new Separator { Height = 20 };
