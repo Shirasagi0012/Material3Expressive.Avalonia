@@ -20,7 +20,7 @@ public partial class TextFieldDemo : Window
         BookingCode.InputTransformation = TextFieldInputTransformation.MaxLength(6)
             .Then(TextFieldInputTransformation.ByValue((old, next) => next.All(char.IsAsciiLetterOrDigit)
                 ? next.ToUpperInvariant() : old));
-        StatePreview.State = StateEditor.State = new TextFieldState("Train itinerary");
+        StatePreview.EditingState = StateEditor.EditingState = new TextFieldState("Train itinerary");
         MaterialTextField.SetKeyboardActionHandler(SearchInput, (_, _) =>
             SearchStatus.Text = string.IsNullOrWhiteSpace(SearchInput.Text) ? "Enter a search term." : $"Search submitted: {SearchInput.Text}");
         MaterialTextField.SetInteractionSource(InteractionInput, _fieldInteractions);
@@ -28,7 +28,7 @@ public partial class TextFieldDemo : Window
         _fieldInteractions.Interaction += interaction => InteractionStatus.Text = interaction.GetType().Name;
     }
 
-    private void ReplaceDraft(object? sender, RoutedEventArgs e) => StateEditor.State.SetTextAndSelectAll("Updated itinerary");
+    private void ReplaceDraft(object? sender, RoutedEventArgs e) => StateEditor.EditingState.SetTextAndSelectAll("Updated itinerary");
     private void ClearSearch(object? sender, RoutedEventArgs e) => SearchInput.Clear();
     private void TogglePreviewFocus(object? sender, RoutedEventArgs e)
     {

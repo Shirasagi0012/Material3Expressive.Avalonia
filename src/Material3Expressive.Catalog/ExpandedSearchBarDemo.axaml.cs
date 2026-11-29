@@ -105,7 +105,7 @@ public partial class ExpandedSearchBarDemo : Window
     }
     private void Select(string name)
     {
-        Status.Text = $"已选择：{name}"; Query.Text = name; _ = State.AnimateToCollapsedAsync();
+        Status.Text = $"已选择：{name}"; Query.EditingState.SetTextAndPlaceCursorAtEnd(name); _ = State.AnimateToCollapsedAsync();
     }
     private void SearchSubmitted(object? sender, RoutedEventArgs e) => Select(Query.Text ?? "");
     private void ToggleShape(object? sender, RoutedEventArgs e)

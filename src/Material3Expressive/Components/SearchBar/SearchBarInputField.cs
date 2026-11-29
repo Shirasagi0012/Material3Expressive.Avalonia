@@ -14,8 +14,8 @@ using Material3Expressive.Foundation.Interaction;
 namespace Material3Expressive.Components;
 
 /// <summary>Search input with native editing and optional application-owned search state.</summary>
-/// <remarks>Text, selection and editing remain native TextBox state. Applications handle requests.</remarks>
-public class SearchBarInputField : TextBox
+/// <remarks>EditingState owns the query and selection. State controls the search presentation.</remarks>
+public class SearchBarInputField : StateTextField
 {
     public static readonly AttachedProperty<MaterialShape?> ShapeProperty = MaterialTextField.ShapeProperty;
     /// <summary>Container and keyboard focus-ring outline. Null uses CornerRadius.</summary>
@@ -161,6 +161,12 @@ public class SearchBarInputField : TextBox
             state.PropertyChanged += StateChanged;
             _attachedState = state;
         }
+        ObserveTextGrowth(deferTextCollector);
+        UpdateExpanded();
+    }
+
+    private void ObserveTextGrowth(bool deferTextCollector)
+    {
         _textCollectorCommit?.Dispose(); _textCollectorCommit = null;
         _textGeneration++; _textPending = false; _observeTextGrowth = false;
         // A changed effect key installs its new collector after recomposition. Text
@@ -174,7 +180,6 @@ public class SearchBarInputField : TextBox
         if (deferTextCollector && _inputScope is { } scope)
             _textCollectorCommit = scope.ScheduleFrameCommit(StartCollector);
         else StartCollector();
-        UpdateExpanded();
     }
 
     private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -238,6 +243,7 @@ public class SearchBarInputField : TextBox
             ConnectSource();
             UpdateFocusRing();
         }
+        if (change.Property == EditingStateProperty) ObserveTextGrowth(true);
         if (change.Property == MaterialInteraction.FocusFeedbackProperty || change.Property == CornerRadiusProperty) UpdateFocusRing();
         if (change.Property == TextFieldThemeDefaults.EffectiveInteractionSourceProperty) ConnectSource();
         if (change.Property == TextProperty && _observeTextGrowth && !_textPending)
@@ -302,7 +308,7 @@ public class SearchBarInputField : TextBox
     private void CancelClearFocus() { _clearFocus?.Cancel(); _clearFocus = null; }
 
     // Keep the native editable value/selection provider, adding the two upstream semantics.
-    private sealed class SearchInputAutomationPeer(SearchBarInputField owner) : TextBoxAutomationPeer(owner)
+    private sealed class SearchInputAutomationPeer(SearchBarInputField owner) : StateFieldPeer(owner)
     {
         protected override string? GetNameCore() => base.GetNameCore() ?? SearchBarStrings.Get("SearchBarSearch");
         protected override string? GetItemStatusCore() => base.GetItemStatusCore() ?? (owner.Expanded ? SearchBarStrings.Get("SuggestionsAvailable") : null);

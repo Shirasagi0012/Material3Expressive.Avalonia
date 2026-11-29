@@ -279,3 +279,16 @@ bar.State = input.State = popup.State = restored;
 ### 原位搜索栏的连续返回
 
 宿主收到系统返回手势后，可在 `InlineSearchBar` 展开时逐样本调用 `bar.TryUpdateBackProgress(progress, fromLeftEdge, touchY)`。进度为 0 到 1，边缘为物理左/右，`touchY` 是窗口内的 DIP 坐标。取消调用 `await bar.CancelBackProgressAsync()`；完成调用 `bar.CompleteBackProgress()`。与 Escape 相同，应用通过 `CollapseRequested` 决定是否将 `IsExpanded` 改为 false。Catalog 的 Inline full screen 页提供预览与这两种结束操作。
+
+## 在收起和展开的输入之间共享选区
+
+为两个搜索输入设置同一份 `EditingState` 即可保留查询及选区。展开状态仍由 `State` 或 `IsExpanded` 管理。
+
+```xml
+<Window.Resources>
+  <m3:SearchBarState x:Key="Search" />
+  <m3:TextFieldState x:Key="Query" />
+</Window.Resources>
+```
+
+在收起栏和弹层各自的 `SearchBarInputField` 上设置 `State="{StaticResource Search}" EditingState="{StaticResource Query}"`。提交请求中从 `EditingState.Text` 读取已通过输入规则的查询。两处可以设置同一 `InputTransformation`。Catalog 的 **Search popup** 使用这一配置，选择结果会把查询替换为组件名，并把插入符放到末尾。

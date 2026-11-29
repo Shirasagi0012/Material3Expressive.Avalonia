@@ -34,7 +34,7 @@ public sealed class StateTextFieldCases
         host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
         host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
         var state = new TextFieldState("draft", new(4, 1));
-        var editor = new StateTextField { State = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
+        var editor = new StateTextField { EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
         if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLength(4)
@@ -68,7 +68,7 @@ public sealed class StateTextFieldCases
                 case 8: state.SetTextAndSelectAll("two"); break;
                 case 10: state.Edit(b => { b.Delete(0, 2); b.RevertAllChanges(); }); break;
                 case 12: state.ClearText(); break;
-                case 16: editor.State = state = new("a😀b", new(3, 1)); break;
+                case 16: editor.EditingState = state = new("a😀b", new(3, 1)); break;
                 case 20: state.Edit(b => b.Replace(1, 3, "ok")); break;
             }
             host.Frame(time);

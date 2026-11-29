@@ -11,13 +11,13 @@ namespace Material3Expressive.Components;
 /// <summary>A Material TextBox whose committed value and directed selection are owned by TextFieldState.</summary>
 public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChangedEventArgs>
 {
-    public static readonly DirectProperty<StateTextField, TextFieldState> StateProperty =
-        AvaloniaProperty.RegisterDirect<StateTextField, TextFieldState>(nameof(State), f => f.State, (f, s) => f.State = s);
+    public static readonly DirectProperty<StateTextField, TextFieldState> EditingStateProperty =
+        AvaloniaProperty.RegisterDirect<StateTextField, TextFieldState>(nameof(EditingState), f => f.EditingState, (f, s) => f.EditingState = s);
 
     private TextFieldState _state = new();
     private int _nativeChange;
     private bool _applying;
-    public TextFieldState State
+    public TextFieldState EditingState
     {
         get => _state;
         set
@@ -25,7 +25,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             ArgumentNullException.ThrowIfNull(value);
             if (value == _state) return;
             WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state, this);
-            SetAndRaise(StateProperty, ref _state, value);
+            SetAndRaise(EditingStateProperty, ref _state, value);
             WeakEvents.ThreadSafePropertyChanged.Subscribe(_state, this);
             ApplyState();
         }
@@ -35,10 +35,10 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
 
     void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
     {
-        if (sender == State) ApplyState();
+        if (sender == EditingState) ApplyState();
     }
 
-    private void ApplyState() => ApplyValue(State.Text, State.Selection);
+    private void ApplyState() => ApplyValue(EditingState.Text, EditingState.Selection);
 
     private void ApplyValue(string text, TextSelection selection, bool userEdit = false, bool correctNativeEdit = false)
     {
@@ -93,11 +93,11 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
     {
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         var undoOrRedo = keys is not null && keys.Undo.Concat(keys.Redo).Any(key => key.Matches(e));
-        var before = State;
+        var before = EditingState;
         _nativeChange++;
         try { base.OnKeyDown(e); }
         finally { _nativeChange--; }
-        if (!undoOrRedo && before == State && InputTransformation is not null) TransformNativeSelectionOrEdit();
+        if (!undoOrRedo && before == EditingState && InputTransformation is not null) TransformNativeSelectionOrEdit();
         else CommitNativeValue();
     }
 }

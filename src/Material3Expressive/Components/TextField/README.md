@@ -237,7 +237,7 @@ MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Te
 
 ```csharp
 var draft = new TextFieldState("Train itinerary");
-editor.State = preview.State = draft;
+editor.EditingState = preview.EditingState = draft;
 draft.Edit(buffer =>
 {
     buffer.Insert(0, "New ");
@@ -257,4 +257,6 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
         next.Contains(' ') ? old : next));
 ```
 
-自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `State.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
+自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
+
+**API 迁移**　使用早期状态式字段的代码，将 `StateTextField.State` 和 `StateProperty` 分别改为 `EditingState` 和 `EditingStateProperty`。这样搜索输入也能同时公开编辑状态与已有的展开状态。

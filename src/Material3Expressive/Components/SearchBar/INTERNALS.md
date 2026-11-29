@@ -270,3 +270,9 @@ Avalonia 没有 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。独立的状态对象式全屏弹窗使用 Core Skiko 的 BasicEdgeToEdgeDialog，它只创建预测状态而没有连接连续分发。
 
 `inline-search-back` 的 4 例、44 个采样均稳定，无执行错误。取消与应用保留展开两例全等。两种提交方向的 128ms 样本在结果区出现最大 2/255 色阶差，超过既有区域阈值；RTL 下轴对齐外框和尺寸相同，四角的枚举起点、方向不同，这也出现在初始帧。保留实际读数。移动系统真实手势尚未验证。
+
+### 查询状态与两个输入入口
+
+此前将文本留给 TextBox 的理由是仓内缺少可共享的编辑事务。依据本轮新增 API 与职责调整授权，现由搜索输入复用 StateTextField；原有展开 State 和布尔展开入口仍可使用。固定两仓 SearchBar.kt 的两个 TextFieldState 重载同时接收编辑状态与输入转换。状态对象式重载的长度收集器以 searchBarState、textFieldState 两者为键，因此单独替换编辑状态也会在下一帧提交重启观察。应用可用同一个模型跨输入传递 UTF-16 定向选区，自动化保留搜索名称和建议提示，同时遵循新字段的输入转换。
+
+shared-search-query 的两种重载各 13 次采样，查询、镜像选区、展开目标和 Enter 提交值均一致。两种呈现均有原生文字、插入符或装饰的图像差异。StateTextFieldTests 检查独立替换编辑模型和过滤自动化输入；state-search-batched 的原有差异继续保留。

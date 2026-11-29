@@ -1,4 +1,4 @@
-// State-based BasicTextField user edits, with native Avalonia clipboard and undo support.
+// EditingState-based BasicTextField user edits, with native Avalonia clipboard and undo support.
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -30,13 +30,13 @@ public partial class StateTextField
         if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
-        if (MaxLength > 0) text = text[..Math.Clamp(MaxLength - (State.Text.Length - (end - start)), 0, text.Length)];
+        if (MaxLength > 0) text = text[..Math.Clamp(MaxLength - (EditingState.Text.Length - (end - start)), 0, text.Length)];
         if (text.Length != 0) ReplaceAsUser(start, end, text);
     }
 
     private void ReplaceAsUser(int start, int end, string text)
     {
-        var buffer = new TextFieldBuffer(State.Text, State.Selection);
+        var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
         buffer.Replace(start, end, text);
         buffer.Selection = new(start + text.Length, start + text.Length);
         CommitUserEdit(buffer);
@@ -46,23 +46,23 @@ public partial class StateTextField
     {
         var text = Text ?? string.Empty;
         var range = new TextSelection(SelectionStart, SelectionEnd);
-        if (text == State.Text && range == State.Selection) return;
-        var buffer = new TextFieldBuffer(State.Text, State.Selection);
+        if (text == EditingState.Text && range == EditingState.Selection) return;
+        var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
         buffer.SetTextIfChanged(text);
         buffer.Selection = range;
-        var nativeChangedText = text != State.Text;
+        var nativeChangedText = text != EditingState.Text;
         try { CommitUserEdit(buffer, nativeChangedText); }
-        catch { ApplyValue(State.Text, State.Selection, correctNativeEdit: true); throw; }
+        catch { ApplyValue(EditingState.Text, EditingState.Selection, correctNativeEdit: true); throw; }
     }
 
     private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false)
     {
         InputTransformation?.TransformInput(buffer);
         var text = buffer.ToString();
-        var changed = State.Text != text;
+        var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
         if (changed) SnapshotUndoRedo(this, true);
-        State.Commit(text, buffer.Selection);
+        EditingState.Commit(text, buffer.Selection);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -128,7 +128,7 @@ public partial class StateTextField
         e.Handled = true;
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (!IsEffectivelyEnabled || IsReadOnly || clipboard is null) return;
-        var state = State;
+        var state = EditingState;
         var range = state.Selection;
         var text = state.Text;
         var pasting = e.RoutedEvent == PastingFromClipboardEvent;
@@ -145,19 +145,19 @@ public partial class StateTextField
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Clipboard access failed: {Error}", error);
             return;
         }
-        if (state != State || !IsEffectivelyEnabled || IsReadOnly) return;
+        if (state != EditingState || !IsEffectivelyEnabled || IsReadOnly) return;
         if (pasting) InsertUserText(paste);
-        else if (State.Selection == range && State.Text == text) ReplaceAsUser(start, end, string.Empty);
+        else if (EditingState.Selection == range && EditingState.Text == text) ReplaceAsUser(start, end, string.Empty);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new StateFieldPeer(this);
 
-    private sealed class StateFieldPeer(StateTextField owner) : TextBoxAutomationPeer(owner), IValueProvider
+    protected class StateFieldPeer(StateTextField owner) : TextBoxAutomationPeer(owner), IValueProvider
     {
         void IValueProvider.SetValue(string? value)
         {
             if (!owner.IsReadOnly && owner.IsEffectivelyEnabled)
-                owner.ReplaceAsUser(0, owner.State.Text.Length, value ?? string.Empty);
+                owner.ReplaceAsUser(0, owner.EditingState.Text.Length, value ?? string.Empty);
         }
     }
 }

@@ -280,3 +280,5 @@ Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替�
 文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。平台直接通过 IME client 单独变更选区、拖放文本、辅助技术朗读最大长度尚未完成对照。
 
 state-text-field 新增两个 filter 场景、28 次采样。定向替换、超长和含禁用字符时整次拒绝、程序化绕过及动态移除规则的文本、选区和焦点读数相同。28 张整图仍有原生文字及光标等差异。行为测试另覆盖真实 headless 剪贴板、撤销和重做、原生自动化及拒绝退格。
+
+为让 SearchBarInputField 同时持有查询与原有 SearchBarState，本轮依据破坏性迁移授权将刚引入的 StateTextField.State 更名为 EditingState。两种控件共享原生编辑与自动化实现，原有搜索框展开 API 无需迁移。

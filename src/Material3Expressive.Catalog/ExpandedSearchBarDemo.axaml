@@ -6,7 +6,10 @@
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ContainerColor}}" />
     </Style>
   </Window.Styles>
-  <Window.Resources><m3:SearchBarState x:Key="SearchState" /></Window.Resources>
+  <Window.Resources>
+    <m3:SearchBarState x:Key="SearchState" />
+    <m3:TextFieldState x:Key="QueryState" />
+  </Window.Resources>
   <Grid x:Name="Root" m3:MaterialInteraction.FocusFeedback="InsetRing">
     <StackPanel Margin="24" Spacing="16">
       <TextBlock x:Name="Heading" Text="SearchBar + ExpandedDockedSearchBar" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" TextWrapping="Wrap" />
@@ -29,7 +32,7 @@
       <TextBlock Text="开关控制平台关闭请求；带罩变体的遮罩仍是独立关闭按钮。输入框返回按钮和选择结果始终可收起。" TextWrapping="Wrap" />
       <m3:SearchBar x:Name="CollapsedSearch" State="{StaticResource SearchState}">
         <m3:SearchBarInputField x:Name="SearchAnchor" State="{StaticResource SearchState}" PlaceholderText="搜索组件"
-                                Text="{Binding Text, ElementName=Query, Mode=TwoWay}" SearchRequested="SearchSubmitted" />
+                                EditingState="{StaticResource QueryState}" SearchRequested="SearchSubmitted" />
       </m3:SearchBar>
       <TextBlock x:Name="Status" Text="尚未选择结果" />
       <Button Content="展开途中保存并重建搜索栏" HorizontalAlignment="Left" Click="RestoreWhileOpening" />
@@ -37,7 +40,7 @@
     <m3:ExpandedDockedSearchBar x:Name="SearchPopup" State="{StaticResource SearchState}">
       <m3:ExpandedDockedSearchBar.InputField>
         <m3:SearchBarInputField x:Name="Query" State="{StaticResource SearchState}" PlaceholderText="搜索组件"
-                               TextChanged="QueryChanged" SearchRequested="SearchSubmitted" AutomationProperties.Name="搜索组件">
+                               EditingState="{StaticResource QueryState}" TextChanged="QueryChanged" SearchRequested="SearchSubmitted" AutomationProperties.Name="搜索组件">
           <m3:MaterialTextField.LeadingIcon>
             <Button Content="←" Click="CloseSearch" Theme="{StaticResource MaterialTextButtonTheme}" Width="48" Height="48" AutomationProperties.Name="关闭搜索" />
           </m3:MaterialTextField.LeadingIcon>

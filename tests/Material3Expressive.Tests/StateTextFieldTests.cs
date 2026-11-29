@@ -44,6 +44,39 @@ public class StateTextFieldTests
     }
 
     [AvaloniaFact]
+    public void SearchFieldsShareTheQueryAndSelectionIndependentlyOfTheExpandedPresentation()
+    {
+        using var clock = new MotionTestClockScope();
+        var search = new SearchBarState();
+        var query = new TextFieldState("Kyoto", new(3, 1));
+        var anchor = new SearchBarInputField { State = search, EditingState = query };
+        var popup = new SearchBarInputField { State = search, EditingState = query, InputTransformation = TextFieldInputTransformation.MaxLength(5) };
+        var window = DialogTests.Show(new StackPanel { Children = { anchor, popup } });
+        try
+        {
+            popup.Focus();
+            window.KeyTextInput("i");
+            Assert.Equal("Kito", anchor.Text);
+            Assert.Equal(new TextSelection(2, 2), query.Selection);
+            var submitted = "";
+            popup.SearchRequested += (_, _) => submitted = popup.EditingState.Text;
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Assert.Equal("Kito", submitted);
+            var peer = ControlAutomationPeer.CreatePeerForElement(popup)!;
+            Assert.False(string.IsNullOrEmpty(peer.GetName()));
+            peer.GetProvider<IValueProvider>()!.SetValue("unaccepted");
+            Assert.Equal("Kito", query.Text);
+            var replacement = new TextFieldState("Work", new(4, 1));
+            popup.EditingState = replacement;
+            query.ClearText();
+            Assert.Equal("Work", popup.Text);
+            Assert.Same(search, popup.State);
+            Assert.Equal((4, 1), (popup.SelectionStart, popup.SelectionEnd));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task FiltersChangeOnlyUserTransactionsAndRejectWithoutTruncatingOrLosingSelection()
     {
         using var clock = new MotionTestClockScope();
@@ -55,7 +88,7 @@ public class StateTextFieldTests
             if (b.ToString().Contains('!')) b.RevertAllChanges();
         }).Then(TextFieldInputTransformation.MaxLength(4))
           .Then(TextFieldInputTransformation.ByValue((_, proposed) => proposed.Replace("xy", "XY")));
-        var field = new StateTextField { State = state, InputTransformation = transform };
+        var field = new StateTextField { EditingState = state, InputTransformation = transform };
         var window = DialogTests.Show(field);
         try
         {
@@ -102,8 +135,8 @@ public class StateTextFieldTests
     {
         using var clock = new MotionTestClockScope();
         var state = new TextFieldState("abc", new(2, 1));
-        var first = new StateTextField { State = state };
-        var second = new StateTextField { State = state };
+        var first = new StateTextField { EditingState = state };
+        var second = new StateTextField { EditingState = state };
         var window = DialogTests.Show(new StackPanel { Children = { first, second } });
         try
         {
@@ -120,7 +153,7 @@ public class StateTextFieldTests
             state.SetTextAndSelectAll("new");
             Assert.Equal("new", second.SelectedText);
             var replacement = new TextFieldState("paper", new(80, -1));
-            second.State = replacement;
+            second.EditingState = replacement;
             Assert.Equal((5, 0), (second.SelectionStart, second.SelectionEnd));
             state.ClearText();
             Assert.Equal("paper", second.Text);
