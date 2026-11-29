@@ -372,9 +372,7 @@ public class DropdownMenuPopup : ItemsControl
         if (!force && _lastAnchor == bounds && _lastWindowSize == _topLevel.ClientSize) return;
         _lastAnchor = bounds; _lastWindowSize = _topLevel.ClientSize;
         UpdateInputShield();
-        var shortest = Math.Min(_topLevel.ClientSize.Width, _topLevel.ClientSize.Height);
-        var platformWidth = shortest >= 600 ? 580 : shortest >= 480 ? 440 : 320;
-        _popup.MaxWidth = UsePlatformDefaultWidth ? Math.Min(_topLevel.ClientSize.Width, platformWidth) : _topLevel.ClientSize.Width;
+        _popup.MaxWidth = UsePlatformDefaultWidth ? PopupLayout.PlatformWidth(_topLevel.ClientSize) : _topLevel.ClientSize.Width;
         _popup.MaxHeight = _topLevel.ClientSize.Height;
         ConfigurePopupConstraints(_popup, bounds, _topLevel.ClientSize, _topLevel.RenderScaling);
         _popup.PlacementRect = null; _popup.PlacementRect = bounds;

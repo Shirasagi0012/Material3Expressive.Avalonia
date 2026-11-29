@@ -80,6 +80,36 @@ public class ExpandedDockedSearchBarTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(300, 300)]
+    [InlineData(479, 320)]
+    [InlineData(480, 440)]
+    [InlineData(599, 440)]
+    [InlineData(600, 580)]
+    public void PlatformWidthTracksClientSizeAndCanBeCleared(int width, int expected)
+    {
+        using var clock = new MotionTestClockScope();
+        var (bar, popup, root) = Create(new SearchBarState(SearchBarValue.Expanded));
+        bar.Margin = default;
+        ((Border)bar.Content!).Width = 640;
+        ((Border)popup.InputField!).Width = 640;
+        popup.UsePlatformDefaultWidth = true;
+        var window = Show(root, width, 720);
+        try
+        {
+            Assert.Equal(expected, popup.Presentation!.Bounds.Width);
+            window.Width = 700;
+            window.Height = 480;
+            Flush(window);
+            Assert.Equal(440, popup.Presentation.Bounds.Width);
+            popup.UsePlatformDefaultWidth = false;
+            clock.SendFrame(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal(640, popup.Presentation.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ZeroWidthAnchorIsARealConstraintAndIsDifferentFromAnAbsentAnchor()
     {

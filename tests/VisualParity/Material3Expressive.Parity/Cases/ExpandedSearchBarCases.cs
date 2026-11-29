@@ -16,7 +16,7 @@ public sealed record ExpandedSearchBarConfig(bool Expanded = true, bool Dark = f
     int HostWidth = 420, int HostHeight = 600, double ContentHeight = 40, double InputWidth = 360,
     double InputHeight = 56, bool Custom = false, string Action = "none", string Motion = "default", bool Anchor = true,
     double TonalElevation = 0, double ShadowElevation = 0, bool Gap = false, bool NoScrim = false, bool FullScreen = false, bool Insets = false, bool Contained = false, bool FilledInput = false, bool AppBar = false, string Shape = "none", string DropdownShape = "none", bool StableShapeDefaults = false,
-    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24);
+    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false);
 
 [ParitySuite("expanded-search-bar")]
 public sealed class ExpandedSearchBarCases
@@ -89,6 +89,7 @@ public sealed class ExpandedSearchBarCases
             shapedGap.DropdownShape = MaterialShapeCases.CreateShape(c.DropdownShape);
         popup.State = state; popup.InputField = input; popup.Content = results;
         if (popup is ExpandedFullScreenSearchBar fullScreen) fullScreen.DismissOnEscape = c.DismissOnEscape;
+        popup.UsePlatformDefaultWidth = c.PlatformWidth;
         popup.ClippingEnabled = c.ClippingEnabled;
         popup.DismissOnPointerOutside = c.DismissOnPointerOutside;
         if (popup is ExpandedFullScreenSearchBar full && c.Insets) full.WindowInsets = new(12, 20, 24, 16);
@@ -143,6 +144,12 @@ public sealed class ExpandedSearchBarCases
         void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "toggle-width")
+        {
+            Change(1000, "toggle", () => popup.UsePlatformDefaultWidth = !popup.UsePlatformDefaultWidth);
+            At(16000);
+            return;
+        }
         if (c.Action == "toggle-clipping")
         {
             Change(1000, "toggle", () => popup.ClippingEnabled = !popup.ClippingEnabled);

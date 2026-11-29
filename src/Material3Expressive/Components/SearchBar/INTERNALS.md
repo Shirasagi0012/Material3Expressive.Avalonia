@@ -76,7 +76,8 @@
 
 
 - **授权范围**：本次任务明确授权上游语义内新增组件及非破坏性组件 API；没有新增公共共享框架或改动既有共享决定。
-- **尚未实现**：任意 PopupProperties 的 focusable、平台尺寸及输入穿透选项；移动端软键盘抑制及 IME Insets。平台关闭策略已按下节接入，独立弹层的内容槽不代表其余输入/平台协议已实现。
+- **尚未实现**：任意 PopupProperties 的 focusable、平台 Insets 及输入穿透选项；移动端软键盘抑制及 IME Insets。平台关闭策略已按下节接入，独立弹层的内容槽不代表其余输入/平台协议已实现。
+- **停靠窗口宽度**：普通与间隙变体在下一次重组对应帧提交宽度与定位选项。平台宽度取固定 Core `ComposeSceneLayerMeasurePolicy.preferredDialogWidth` 的窗口短边分支，与 Menu、Dialog 复用。遮罩先限宽，Box.offset 子内容仍可绘制到其外；边界外的指针按下独立于遮罩点击。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台限宽，故全屏分支不读取它。覆盖见 `search-popup-width`。13 例零执行错误。9 例 equal；普通、透明及有罩 RTL 的画面相等，四角枚举顺序不同。有罩层外按下并允许关闭时，32/64/128ms 的布局读数不同，画面在原容差内，最终收起一致。
 - **停靠窗口定位**：本轮授权接入固定 Core `Popup.skiko.kt/clipPosition`，与菜单共用物理像素的逐轴钳制。固定 AndroidX/Core `ExpandedDockedSearchBarImpl` 对有色 scrim 返回零原点，此时裁剪作用于占满窗口的 Popup；内部 Box.offset 保留逻辑方向。无 scrim 时以实际面板尺寸和物理锚点钳制。覆盖见 `search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
 - **共享适配**：动画尺寸沿用 ComposeAnimation 的 DIP/double 计算，Compose 的 IntSize 中间帧可能在像素取整上不同；不将检测到的视觉差异登记为新批准的近似。

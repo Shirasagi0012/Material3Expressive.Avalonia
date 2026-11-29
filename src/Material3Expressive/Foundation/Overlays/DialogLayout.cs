@@ -16,9 +16,7 @@ internal class DialogLayout : Grid
     protected Size PlatformSize(Size availableSize)
     {
         if (!UsePlatformDefaultWidth) return availableSize;
-        var shortest = Math.Min(availableSize.Width, availableSize.Height);
-        var preferred = shortest >= 600 ? 580 : shortest >= 480 ? 440 : 320;
-        return new Size(Math.Min(availableSize.Width, preferred), availableSize.Height);
+        return availableSize.WithWidth(PopupLayout.PlatformWidth(availableSize));
     }
 
     protected override Size MeasureCore(Size availableSize) => base.MeasureCore(PlatformSize(availableSize));

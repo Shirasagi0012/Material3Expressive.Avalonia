@@ -51,6 +51,8 @@
 
 停靠弹层默认跟随锚点。设置 `ClippingEnabled="True"` 后，靠近窗口边缘时会整体向内移动，以保留输入和结果区域。带间隙变体使用透明遮罩时遵循同一规则；有色遮罩覆盖窗口时，输入和结果仍相对遮罩按锚点定位。
 
+`UsePlatformDefaultWidth="True"` 可限制停靠弹层宽度。窗口短边不足 480 DIP 时上限为 320 DIP，达到 480 / 600 DIP 后分别为 440 / 580 DIP，均受实际可用宽度约束。有色遮罩随弹层一起限宽；按下遮罩外部遵循 `DismissOnPointerOutside`。全屏搜索始终使用整个客户区。
+
 带间隙弹层使用 `SearchBarState.CreateWithGap()` 创建共享状态，再将上例的 `ExpandedDockedSearchBar` 替换为 `ExpandedDockedSearchBarWithGap`，两个插槽的写法相同：
 
 ```xml

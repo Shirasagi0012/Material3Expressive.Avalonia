@@ -32,6 +32,10 @@ public class ExpandedDockedSearchBar : ContentControl
     public static readonly StyledProperty<double> TonalElevationProperty = MaterialSurface.TonalElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<double> ShadowElevationProperty = MaterialSurface.ShadowElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = Dialog.DismissOnPointerOutsideProperty.AddOwner<ExpandedDockedSearchBar>();
+    public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty =
+        DropdownMenuPopup.UsePlatformDefaultWidthProperty.AddOwner<ExpandedDockedSearchBar>();
+    /// <summary>Limits a docked popup to the desktop width selected for the window's shortest side.</summary>
+    public bool UsePlatformDefaultWidth { get => GetValue(UsePlatformDefaultWidthProperty); set => SetValue(UsePlatformDefaultWidthProperty, value); }
     public static readonly StyledProperty<bool> ClippingEnabledProperty =
         AvaloniaProperty.Register<ExpandedDockedSearchBar, bool>(nameof(ClippingEnabled));
     /// <summary>Moves a docked popup inside the client area when it would extend beyond an edge.
@@ -132,14 +136,19 @@ public class ExpandedDockedSearchBar : ContentControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         DetachState(); _presenter?.Close(true);
-        if (_topLevel is not null) _topLevel.PropertyChanged -= WindowChanged;
+        if (_topLevel is not null)
+        {
+            _topLevel.PropertyChanged -= WindowChanged;
+            _topLevel.LayoutUpdated -= WindowArranged;
+        }
         _topLevel = null;
         base.OnDetachedFromVisualTree(e);
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ClippingEnabledProperty && this is not ExpandedFullScreenSearchBar
+        if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty)
+            && this is not ExpandedFullScreenSearchBar
             && _presentationLifetime is { } lifetime && !_placementPending)
         {
             // PopupProperties are read in composition. Coalesce changes until the next frame.
@@ -150,7 +159,7 @@ public class ExpandedDockedSearchBar : ContentControl
                 if (await scope.WaitForNextFrameAsync(lifetime.Token) && ReferenceEquals(lifetime, _presentationLifetime))
                 {
                     _placementPending = false;
-                    _presenter?.SetWindowClipping(ClippingEnabled);
+                    _presenter?.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth);
                 }
             }, "Search popup placement");
         }
@@ -192,7 +201,17 @@ public class ExpandedDockedSearchBar : ContentControl
     private void LayoutChanged(object? sender, EventArgs e) => UpdateGeometry();
     private void WindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TopLevel.ClientSizeProperty) UpdateGeometry();
+        if (e.Property != TopLevel.ClientSizeProperty || _topLevel is null) return;
+        UpdateGeometry();
+        // ClientSize changes before the anchor is arranged against the new constraints.
+        _topLevel.LayoutUpdated -= WindowArranged;
+        _topLevel.LayoutUpdated += WindowArranged;
+    }
+    private void WindowArranged(object? sender, EventArgs e)
+    {
+        if (_topLevel is null) return;
+        _topLevel.LayoutUpdated -= WindowArranged;
+        UpdateGeometry();
     }
     private void OnDismiss(object? sender, DismissRequestedEventArgs e)
     {
@@ -241,7 +260,7 @@ public class ExpandedDockedSearchBar : ContentControl
             }
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
-            _presenter.SetWindowClipping(this is not ExpandedFullScreenSearchBar && ClippingEnabled);
+            if (this is not ExpandedFullScreenSearchBar) _presenter.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth);
             _presenter.IsVisible = true;
             _presenter.Open(_popup, this, false);
             // Like FocusRequester, request input focus only on creation, never on later progress updates.

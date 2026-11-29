@@ -48,3 +48,26 @@ public sealed class SearchPopupClippingCases
     [ParityScenario("presentation", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
 }
+
+[ParitySuite("search-popup-width")]
+public sealed class SearchPopupWidthCases
+{
+    public static IEnumerable<CaseData<ExpandedSearchBarConfig>> Configurations()
+    {
+        foreach (var variant in new[] { "docked", "gap-transparent", "gap-scrim" })
+        foreach (var rtl in new[] { false, true })
+            yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}", "Change the platform constraint while open",
+                new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", Rtl: rtl,
+                    Action: "toggle-width", PlatformWidth: true));
+        foreach (var shortest in new[] { 280, 479, 480, 599, 600 })
+            yield return new($"short-side-{shortest}", "Constrain by the shorter client dimension",
+                new(HostWidth: 680, HostHeight: shortest, InputWidth: 640, PlatformWidth: true));
+        foreach (var dismiss in new[] { false, true })
+            yield return new($"scrim.outside.dismiss-{dismiss.ToString().ToLowerInvariant()}",
+                "Press outside the narrowed scrim layer", new(Gap: true, Action: "outside",
+                    PlatformWidth: true, DismissOnPointerOutside: dismiss));
+    }
+
+    [ParityScenario("presentation", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
+}

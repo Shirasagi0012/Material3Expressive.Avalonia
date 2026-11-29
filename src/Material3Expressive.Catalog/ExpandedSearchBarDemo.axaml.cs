@@ -58,7 +58,7 @@ public partial class ExpandedSearchBarDemo : Window
             popup.State = State; popup.InputField = input; popup.Content = content; Root.Children.Add(popup);
         }
         AllowEscape.IsEnabled = presentation is SearchPresentation.FullScreen or SearchPresentation.Contained;
-        KeepOnScreen.IsVisible = presentation is SearchPresentation.Docked or SearchPresentation.Gap;
+        PopupPlacementOptions.IsVisible = presentation is SearchPresentation.Docked or SearchPresentation.Gap;
         UpdateResults();
     }
     private async void RestoreWhileOpening(object? sender, RoutedEventArgs e)
@@ -82,10 +82,11 @@ public partial class ExpandedSearchBarDemo : Window
     private void CloseSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToCollapsedAsync();
     private void DismissalPolicyChanged(object? sender, RoutedEventArgs e)
     {
-        if (Root is null || AllowEscape is null || AllowOutside is null || KeepOnScreen is null) return;
+        if (Root is null || AllowEscape is null || AllowOutside is null || KeepOnScreen is null || PlatformWidth is null) return;
         foreach (var popup in Root.Children.OfType<ExpandedDockedSearchBar>())
         {
             if (popup is ExpandedFullScreenSearchBar fullScreen) fullScreen.DismissOnEscape = AllowEscape.IsChecked == true;
+            popup.UsePlatformDefaultWidth = PlatformWidth.IsChecked == true;
             popup.ClippingEnabled = KeepOnScreen.IsChecked == true;
             popup.DismissOnPointerOutside = AllowOutside.IsChecked == true;
         }

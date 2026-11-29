@@ -52,7 +52,7 @@ internal class ExpandedSearchBarLayout : Panel
 // Only the search-specific physical position and outside-press timing live here.
 internal sealed class SearchBarPopupPresenter : ModalPresenter
 {
-    private bool _clipToWindow;
+    private bool _clipToWindow, _usePlatformWidth;
     private Point _anchor;
     private Color _scrim;
     private float _progress;
@@ -62,11 +62,17 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
     internal event EventHandler? OutsidePressed;
     internal event EventHandler? ScrimInvoked;
     protected override bool BypassFlowDirectionPolicies => true;
-    internal void SetWindowClipping(bool enabled)
+    internal void SetPopupConstraints(bool clip, bool usePlatformWidth)
     {
-        if (_clipToWindow == enabled) return;
-        _clipToWindow = enabled;
-        _positioner?.SetPlacement(_anchor, _scrimButton?.HasScrim == true, enabled);
+        if (_usePlatformWidth != usePlatformWidth)
+        {
+            _usePlatformWidth = usePlatformWidth;
+            _positioner?.SetPlatformWidth(usePlatformWidth);
+            InvalidateMeasure();
+        }
+        if (_clipToWindow == clip) return;
+        _clipToWindow = clip;
+        _positioner?.SetPlacement(_anchor, _scrimButton?.HasScrim == true, clip);
         InvalidateArrange();
     }
     public SearchBarPopupPresenter()
@@ -77,8 +83,9 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
         EscapeOnKeyDown = true;
         AddHandler(PointerPressedEvent, (_, e) =>
         {
-            if (_scrimButton?.HasScrim == true || Children.Count == 0 ||
-                (_positioner?.ContentBounds ?? Children[^1].Bounds).Contains(e.GetPosition(this))) return;
+            if (Children.Count == 0) return;
+            var popupBounds = _scrimButton?.HasScrim == true ? _scrimButton.Bounds : _positioner?.ContentBounds ?? Children[^1].Bounds;
+            if (popupBounds.Contains(e.GetPosition(this))) return;
             e.Handled = true;
             OutsidePressed?.Invoke(this, EventArgs.Empty);
         }, RoutingStrategies.Bubble);
@@ -99,7 +106,9 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
         if (_scrim == color && _progress == progress) return;
         _scrim = color; _progress = progress;
         if (_scrimButton is null) return;
-        _scrimButton.HasScrim = color != Colors.Transparent;
+        var hasScrim = color != Colors.Transparent;
+        if (_scrimButton.HasScrim != hasScrim) InvalidateMeasure();
+        _scrimButton.HasScrim = hasScrim;
         if (_positioner is not null) _positioner.SetPlacement(_anchor, _scrimButton.HasScrim, _clipToWindow);
         _scrimBackground?.Dispose();
         _scrimBackground = _scrimButton.SetValue(Button.BackgroundProperty, new SolidColorBrush(color, progress), BindingPriority.Animation);
@@ -116,13 +125,17 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
     }
     protected override Size MeasureOverride(Size availableSize)
     {
-        foreach (var child in Children) child.Measure(availableSize);
+        // With a scrim the layer itself fills the constrained size. Without one only the
+        // panel has that width, while the window-sized host positions it at the anchor.
+        var constraint = _usePlatformWidth && _scrimButton?.HasScrim != false
+            ? availableSize.WithWidth(PopupLayout.PlatformWidth(availableSize)) : availableSize;
+        foreach (var child in Children) child.Measure(constraint);
         return availableSize;
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
         foreach (var child in Children)
-            child.Arrange(ReferenceEquals(child, _scrimButton) ? new Rect(finalSize) :
+            child.Arrange(ReferenceEquals(child, _scrimButton) ? new Rect(_scrimButton!.HasScrim ? child.DesiredSize : finalSize) :
                 new Rect(PopupOrigin(this, _anchor, child.DesiredSize, finalSize, _clipToWindow), child.DesiredSize));
         return finalSize;
     }
@@ -158,15 +171,27 @@ internal sealed class SearchBarPopupPositioner : Decorator
 {
     private bool _clipToWindow;
     private Point _anchor;
-    private bool _relative;
+    private bool _relative, _usePlatformWidth;
+    internal void SetPlatformWidth(bool usePlatformWidth)
+    {
+        _usePlatformWidth = usePlatformWidth;
+        InvalidateMeasure();
+    }
     internal Rect ContentBounds { get; private set; }
     protected override bool BypassFlowDirectionPolicies => true;
     internal void SetPlacement(Point anchor, bool relative, bool clipToWindow)
     {
         if (_anchor == anchor && _relative == relative && _clipToWindow == clipToWindow) return;
+        if (_relative != relative) InvalidateMeasure();
         _anchor = anchor; _relative = relative; _clipToWindow = clipToWindow; InvalidateArrange();
     }
-    protected override Size MeasureOverride(Size availableSize) { Child?.Measure(availableSize); return availableSize; }
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var constraint = _usePlatformWidth && !_relative
+            ? availableSize.WithWidth(PopupLayout.PlatformWidth(availableSize)) : availableSize;
+        Child?.Measure(constraint);
+        return availableSize;
+    }
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (Child is { } child)

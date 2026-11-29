@@ -120,16 +120,18 @@
       <Setter Property="Template"><ControlTemplate>
         <Grid Name="PART_Root">
           <m3:SearchBarPopupPresenter Name="PART_Presentation" IsVisible="False">
-            <m3:SearchBarScrimButton Name="PART_Scrim" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FocusAdorner="{x:Null}" m3:MaterialInteraction.IsInteractive="True">
+            <m3:SearchBarScrimButton Name="PART_Scrim" ClipToBounds="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" FocusAdorner="{x:Null}" m3:MaterialInteraction.IsInteractive="True">
               <m3:SearchBarScrimButton.Theme><ControlTheme TargetType="m3:SearchBarScrimButton">
                 <Setter Property="Template"><ControlTemplate>
-                  <m3:MaterialSurface Background="{TemplateBinding Background}">
-                    <m3:MaterialSurface.StateLayerBrush><MultiBinding Converter="{x:Static m3:SearchBarMotion.Present}">
-                      <Binding Path="HasScrim" RelativeSource="{RelativeSource TemplatedParent}" />
-                      <Binding Path="Foreground" RelativeSource="{RelativeSource TemplatedParent}" />
-                    </MultiBinding></m3:MaterialSurface.StateLayerBrush>
-                    <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-                  </m3:MaterialSurface>
+                  <Panel Background="{TemplateBinding Background}">
+                    <ContentPresenter Content="{TemplateBinding Content}" ClipToBounds="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    <m3:MaterialSurface Background="Transparent" IsHitTestVisible="False">
+                      <m3:MaterialSurface.StateLayerBrush><MultiBinding Converter="{x:Static m3:SearchBarMotion.Present}">
+                        <Binding Path="HasScrim" RelativeSource="{RelativeSource TemplatedParent}" />
+                        <Binding Path="Foreground" RelativeSource="{RelativeSource TemplatedParent}" />
+                      </MultiBinding></m3:MaterialSurface.StateLayerBrush>
+                    </m3:MaterialSurface>
+                  </Panel>
                 </ControlTemplate></Setter>
               </ControlTheme></m3:SearchBarScrimButton.Theme>
             <m3:SearchBarPopupPositioner Name="PART_Positioner">
