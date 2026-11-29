@@ -40,6 +40,9 @@ public sealed class AppBarDemo : Window
         body.Bind(MaterialWindowInsets.ConsumePaddingProperty, _screen.GetObservable(Scaffold.ContentPaddingProperty));
         _screen.Content = body;
         var options = new WrapPanel { Margin = new Thickness(12), Children = { _variant, _behavior, _flexible, _arrangement, _custom, _rtl, _nested } };
+        var viewportDemo = new Button { Content = "Custom scrolling viewport" };
+        viewportDemo.Click += (_, _) => new AppBarViewportDemo().Show(this);
+        options.Children.Add(viewportDemo);
         Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { options, _screen } };
         Grid.SetRow(_screen, 1);
         _variant.SelectionChanged += (_, _) => UpdateBars(); _behavior.SelectionChanged += (_, _) => UpdateBars();

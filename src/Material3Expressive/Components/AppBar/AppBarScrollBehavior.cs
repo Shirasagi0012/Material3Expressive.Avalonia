@@ -95,6 +95,32 @@ public sealed class TopAppBarScrollBehavior : StyledElement
         CancellationToken cancellationToken = default) =>
         AppBarSettle.RunAsync(State, velocity, GetFlingAnimationSpec(), GetSnapAnimationSpec(), scope, cancellationToken);
 
+    internal float ConsumePreScroll(float available)
+    {
+        if (!CanScroll || IsPinned || Mode == TopAppBarScrollMode.ExitUntilCollapsed && available > 0)
+            return 0;
+        var previous = State.HeightOffset;
+        State.HeightOffset += available;
+        return previous != State.HeightOffset ? available : 0;
+    }
+
+    internal float ConsumePostScroll(float consumed, float available)
+    {
+        if (!CanScroll) return 0;
+        State.ContentOffset += consumed;
+        if (Mode != TopAppBarScrollMode.ExitUntilCollapsed) return 0;
+        var previous = State.HeightOffset;
+        if (available < 0 || consumed < 0) State.HeightOffset += consumed;
+        else if (available > 0) State.HeightOffset += available;
+        return State.HeightOffset - previous;
+    }
+
+    internal Task<Vector> ConsumePostFlingAsync(float available, FrameScope clock, CancellationToken token)
+    {
+        if (available > 0) State.ContentOffset = 0;
+        return IsPinned ? Task.FromResult(default(Vector)) : SettleAsync(available, clock, token);
+    }
+
     internal void UpdateContentAtStart(bool value)
     {
         _contentAtStart = value;
@@ -158,6 +184,20 @@ public sealed class BottomAppBarScrollBehavior : StyledElement
         ReferenceEquals(FlingAnimationSpec, AppBarSettle.FlingDefault)
             ? DecayAnimationSpec.SplineBasedDecay<float>((float)(Host is { } host ? LayoutHelper.GetLayoutScale(host) : 1))
             : FlingAnimationSpec;
+    internal void ConsumePostScroll(float consumed)
+    {
+        if (!CanScroll) return;
+        State.ContentOffset += consumed;
+        State.HeightOffset += consumed;
+    }
+
+    internal Task<Vector> ConsumePostFlingAsync(float available, FrameScope clock, CancellationToken token)
+    {
+        if (available > 0 && (State.HeightOffset == 0 || State.HeightOffset == State.HeightOffsetLimit))
+            State.ContentOffset = 0;
+        return SettleAsync(available, clock, token);
+    }
+
     internal Task<Vector> SettleAsync(float velocity, FrameScope scope,
         CancellationToken cancellationToken = default) =>
         AppBarSettle.RunAsync(State, velocity, GetFlingAnimationSpec(), GetSnapAnimationSpec(), scope, cancellationToken);

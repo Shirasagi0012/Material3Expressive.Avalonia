@@ -222,10 +222,10 @@ public class AppBarTests
     public void StateAndScrollConsumption_FollowFixedBaseline()
     {
         var state = new TopAppBarState(-48, -24);
-        var connection = new TopAppBarScrollBehavior(TopAppBarScrollMode.EnterAlways) { State = state, SnapAnimationSpec = null, FlingAnimationSpec = null }.GetNestedScrollConnection();
-        Assert.Equal(new Vector(0, -50), connection.OnPreScroll(new Vector(3, -50), AppBarScrollSource.UserInput)); Assert.Equal(-48, state.HeightOffset);
-        Assert.Equal(default, connection.OnPreScroll(new Vector(0, -50), AppBarScrollSource.UserInput));
-        connection.OnPostScroll(new Vector(0, -15), default, AppBarScrollSource.UserInput); Assert.Equal(-15, state.ContentOffset);
+        var connection = new TopAppBarScrollBehavior(TopAppBarScrollMode.EnterAlways) { State = state, SnapAnimationSpec = null, FlingAnimationSpec = null };
+        Assert.Equal(-50, connection.ConsumePreScroll(-50)); Assert.Equal(-48, state.HeightOffset);
+        Assert.Equal(0, connection.ConsumePreScroll(-50));
+        connection.ConsumePostScroll(-15, 0); Assert.Equal(-15, state.ContentOffset);
         state.HeightOffsetLimit = -8; Assert.Equal(-48, state.HeightOffset); // changing the limit does not clamp the offset
         state.HeightOffset = -48; Assert.Equal(-8, state.HeightOffset);
     }

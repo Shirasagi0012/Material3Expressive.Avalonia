@@ -93,7 +93,7 @@ intrinsic 等价性。继承的 Material 焦点环、任意 Compose Shape 和外
 | BottomAppBar、FlexibleBottomAppBar | [BottomAppBar.cs](BottomAppBar.cs)、[AppBarBottomLayout.cs](AppBarBottomLayout.cs)：动作/FAB/自定义内容、排列与隐藏布局 |
 | TopAppBarState / BottomAppBarState、行为配置基线 | [AppBarState.cs](AppBarState.cs)、[AppBarTokenSource.cs](AppBarTokenSource.cs)、[组件 Token](../../Tokens/MaterialTokens.Comp.AppBar.cs) |
 | ScrollBehavior、settleAppBar | [AppBarScrollBehavior.cs](AppBarScrollBehavior.cs)、[AppBarDirectDrag.cs](AppBarDirectDrag.cs)、[AppBarVerticalGesture.cs](AppBarVerticalGesture.cs) |
-| nestedScrollConnection、显式嵌套分发 | [测试协议](../../../../tests/Shared/AppBar/AppBarNestedScrollConnection.cs)、[测试分发](../../../../tests/Shared/AppBar/AppBarScrollScopeExtensions.cs)：仅驱动测试正文 |
+| nestedScrollConnection、显式嵌套分发 | [自定义正文分发](AppBarScrollScope.Dispatch.cs)、[栏消费逻辑](AppBarScrollBehavior.cs)，历史范围见下文 |
 | 本地原生滚动接入 | [AppBarScrollScope.cs](AppBarScrollScope.cs)、[AppBarSmoothScrollConnection.cs](AppBarSmoothScrollConnection.cs)：主视口筛选、接入/释放与布局衔接 |
 | 本地合成参与者 | [AppBarScrollParticipant.cs](AppBarScrollParticipant.cs)、[AppBarCompositionVisuals.cs](AppBarCompositionVisuals.cs)：DIP 事务与物理状态桥接、合成输出 |
 
@@ -243,7 +243,7 @@ Lsq2 速度追踪从 Rail 原样提取共用。TouchExplorationEnabled 由宿主
 Scope 的 DispatchScroll / DispatchFlingAsync；不保留自定义宿主 API 或兼容包装。
 真实 SmoothScroll 连接、直接拖动、SettleAsync 和取消任务管理继续留在控件库。
 
-[tests/Shared/AppBar](../../../../tests/Shared/AppBar) 保存显式协议与扩展分发方法，
+当时的 `tests/Shared/AppBar` 保存显式协议与扩展分发方法，
 由 Material3Expressive.Tests 和 Material3Expressive.Parity 链接同一份源文件，不随控件库编译。
 分发仍为 pre 从外到内、每层 top→bottom；post 从内到外、每层 bottom→top，消费物理 px 或 px/s。
 它只支持内置 behavior，用真实 State、CanScroll 属性和内部 SettleAsync 驱动测试正文，保留原有边界消费规则。
@@ -363,3 +363,14 @@ Avalonia 的 RTL 子树镜像。运行中替换排列或 FlowDirection 使实际
 原有 appbar-arrangement-regression 152 例中 interrupt.bottom/medium 的取消/完成/消费速度读数仍不同，
 几何及图片相同；现有 SettleAsync 在动画被取消后返回速度，与 Compose Job 取消状态不同。
 这是当前回归观察到的未接受差异，不能继续以旧 150 equal 的记录描述当前全矩阵。
+
+
+## 自定义滚动正文
+
+2026-10-06 移除通用公开嵌套协议的理由是当时只有测试正文调用，标准 Scaffold 的真实视口依赖 SmoothScroll 合成线程。本轮明确授权补齐 Scaffold 外的交互，新增可操作的独立 Canvas 视口作为实际调用方。依据固定 AppBar.kt 和 NestedScrollNode.kt，在既有 AppBarScrollScope 上公开 DispatchScroll 与 DispatchFlingAsync 两个入口。原来的测试分发迁入产品，测试改走同一入口；没有恢复公共抽象连接或额外的输入源枚举。
+
+回调取物理 px 或 px/s，完整保留正文对横轴的消费。现有顶栏、底栏的 pre-fling 均为零。参与链的 scope 登记同一取消源，替换 behavior、卸载或新 fling 会中断，正文异步退出后检查取消再向父级交付；新输入可显式调用 Interrupt。搜索栏行为已有 DIP 输入，分发时按 scope 密度换算。标准物理 ScrollViewer 的合成线程路径依然使用原参与者。
+
+首轮双端在自动高度 Grid 行观察到状态已变而顶部布局始终取最大行高；固定 TopAppBarLayout 在无限最大高度也保留原高。实用示例及两端夹具改为对应的有限高度布局。保留原运行 `app-bar-viewport`、对齐布局后的 `app-bar-viewport-bounded`，以及匹配各现代重载初始内容位置配置后的 `app-bar-viewport-final`。
+
+最终 `app-bar-viewport-float` 共 18 例、216 帧，6 例 equal、12 例 withinTolerance。先前两例负向 fling 的最终速度相差约 0.000031 px/s；按 Compose Velocity 的 Float 运算顺序累加消耗后，所有状态与速度读数相等。198 项应用栏行为测试通过。

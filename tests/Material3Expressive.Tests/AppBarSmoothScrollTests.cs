@@ -153,7 +153,7 @@ public class AppBarSmoothScrollTests
             uiToken = token;
             await Task.Delay(Timeout.Infinite, token);
             return default;
-        }, scene.Window.MotionRoot);
+        });
         try
         {
             Assert.False(fling.IsCompleted);

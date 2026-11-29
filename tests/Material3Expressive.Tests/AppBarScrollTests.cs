@@ -73,6 +73,57 @@ public class AppBarScrollTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void CustomViewportReturnsBothAxesAndConvertsSearchDistanceAtWindowDensity()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new SearchBarScrollState(-64, 0, 0);
+        var behavior = new SearchBarScrollBehavior(state);
+        var scope = new AppBarScrollScope { SearchScrollBehavior = behavior, Child = new Border() };
+        var window = Show(scope);
+        try
+        {
+            window.SetRenderScaling(2);
+            var consumed = scope.DispatchScroll(new Vector(6, -20), remaining =>
+            {
+                Assert.Equal(new Vector(6, 0), remaining);
+                return new Vector(3, 0);
+            });
+            Assert.Equal(new Vector(3, -20), consumed);
+            Assert.Equal(-10, state.ScrollOffset);
+            behavior.CanScroll = false;
+            consumed = scope.DispatchScroll(new Vector(0, -80), _ => new Vector(0, -24));
+            Assert.Equal(new Vector(0, -24), consumed);
+            Assert.Equal(-10, state.ScrollOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task ReplacingAnOuterBehaviorCancelsAnInnerCustomViewportFlingBeforePostScroll()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TopAppBarState(-64, -20, -30);
+        var inner = new AppBarScrollScope { Child = new Border() };
+        var outer = new AppBarScrollScope
+        {
+            Child = inner,
+            TopScrollBehavior = new TopAppBarScrollBehavior(TopAppBarScrollMode.EnterAlways) { State = state }
+        };
+        var window = Show(outer);
+        try
+        {
+            var finished = new TaskCompletionSource<Vector>();
+            var fling = inner.DispatchFlingAsync(new Vector(6, 10), (_, _) => finished.Task);
+            outer.TopScrollBehavior = null;
+            finished.SetResult(new Vector(3, 0));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fling);
+            Assert.Equal(-20, state.HeightOffset);
+            Assert.Equal(-30, state.ContentOffset);
+        }
+        finally { window.Close(); }
+    }
+
     private static Window Show(Control control)
     {
         var window = new MotionTestWindow { Width = 300, Height = 240 };

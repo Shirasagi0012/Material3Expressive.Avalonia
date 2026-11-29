@@ -248,7 +248,7 @@ TopBarTemplate / BottomBarTemplate 的根节点直接为 AppBar 时同样自动�
 内层滚动器独立滚动，不直接驱动外层栏，到边界后的后续输入才按原生链路冒泡。
 外层显式 Scope 不会重复接管标准 Scaffold 的正文；它暂时保留用于显式组合。
 逻辑主正文、不同正文布局、非 spring snap、主正文原生 snap points 暂不自动联动。
-Scaffold 外的栏支持显示和直接拖动，任意外部布局的正文联动尚未实现。
+Scaffold 外的自定义正文可以显式分发滚动和 fling，见下节。
 Scope 不替换调用方的 ScrollViewer 主题或模板；替换 Scaffold 模板时需保留 PART_ScrollScope 与五槽合约以保持自动连接。
 
 ## 验证边界
@@ -279,3 +279,18 @@ Catalog 的 AppBar 窗口提供普通/Flexible 底栏及双行顶栏的父级 In
 
 原调用方若已经手工从内容的窗口 Insets 中减去底栏消费量，应改为传入完整 Insets。
 顶栏已有祖先消费扣除，但双行标题各自的消费传播尚未接入，不能据此推断顶栏内容也具备该能力。
+
+
+## 自定义视口联动
+
+把正文与栏放入 `AppBarScrollScope`，将栏实际使用的同一个 behavior 设给 TopScrollBehavior、BottomScrollBehavior 或 SearchScrollBehavior。自定义视口在收到输入时传入物理像素位移，正 Y 表示内容向下移动。回调接收父级预消费后的位移，返回正文实际消费的量。返回值是整个链的总消费。
+
+```csharp
+scope.Interrupt(); // 新手势开始
+var consumed = scope.DispatchScroll(pointerDeltaPx, ConsumeBodyPixels);
+await scope.DispatchFlingAsync(releaseVelocityPxPerSecond, RunBodyInertiaAsync, token);
+```
+
+正文的惯性回调按帧用 DispatchScroll 分发位移，结束时返回实际消费的速度；没有惯性的正文返回零。嵌套 scope 的 pre 由外向内，post 反向。合并的栏按顶栏、搜索栏、底栏连接，post 按相反顺序结算。滚动以物理像素传入，可将 Avalonia DIP 乘以窗口 RenderScaling。自定义内容负责告知 TopScrollBehavior.IsScrollingContentAtStart。使用有限高度的 DockPanel 可使折叠后的栏高度参与正文布局。标准 Scaffold 的主 ScrollViewer 由合成线程自动连接，同一输入只分发一次。
+
+Catalog 中 AppBar → Custom scrolling viewport 展示鼠标滚轮、逐步滚动和松开后的吸附。
