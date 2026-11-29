@@ -268,6 +268,7 @@
                         </m3:SegmentedButtonIcon.InactiveContent>
                     </m3:SegmentedButtonIcon>
                 </StackPanel>
+                <Button Content="Adaptive navigation" Click="OnAdaptiveNavigationDemo" HorizontalAlignment="Left" />
                 <Button Content="AppBar demo" Click="OnAppBarDemo" HorizontalAlignment="Left" />
                 <Button Content="Tooltip demo" Click="OnTooltipDemo" HorizontalAlignment="Left" />
                 <Button Content="Drag handle demo" Click="OnDragHandleDemo" HorizontalAlignment="Left" />
