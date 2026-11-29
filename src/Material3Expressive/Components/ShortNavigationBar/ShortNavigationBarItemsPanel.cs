@@ -30,7 +30,12 @@ internal sealed class ShortNavigationBarItemsPanel : Panel
         if (Arrangement is not (ShortNavigationBarArrangement.EqualWeight or ShortNavigationBarArrangement.Centered))
             throw new ArgumentOutOfRangeException(nameof(Arrangement));
         foreach (var presenter in Children.OfType<ContentPresenter>()) presenter.UpdateChild();
-        var items = Children.Select(child => child as ShortNavigationBarItem ?? (child as ContentPresenter)?.Child as ShortNavigationBarItem).ToArray();
+        var items = Children.Select(child =>
+        {
+            var content = child is ContentPresenter presenter ? presenter.Child : child;
+            return content is NavigationSuiteItem suite ? (Item: suite.ShortItem, Top: suite.TopPaddingPixels(scale)) :
+                (Item: content as ShortNavigationBarItem, Top: 0);
+        }).ToArray();
         if (!double.IsFinite(availableSize.Width))
         {
             // Both policies return constraints.maxWidth as the bar width. Avalonia
@@ -45,7 +50,7 @@ internal sealed class ShortNavigationBarItemsPanel : Panel
         var minimumItemWidth = (width - _padding * 2) / Children.Count;
         for (var i = 0; i < Children.Count; i++)
         {
-            if (items[i] is { } item) _height = Math.Max(_height, Math.Min(item.IntrinsicHeight(minimumItemWidth, scale), maximumHeight));
+            if (items[i] is ({ } item, var top)) _height = Math.Max(_height, Math.Min(top + item.IntrinsicHeight(minimumItemWidth, scale), maximumHeight));
             else
             {
                 Children[i].Measure(new Size(minimumItemWidth / scale, double.PositiveInfinity));
@@ -58,7 +63,7 @@ internal sealed class ShortNavigationBarItemsPanel : Panel
             if (Arrangement == ShortNavigationBarArrangement.Centered)
             {
                 int intrinsicWidth;
-                if (items[i] is { } item) intrinsicWidth = item.IntrinsicWidth(minimumHeight, scale);
+                if (items[i] is ({ } item, var top)) intrinsicWidth = item.IntrinsicWidth(Math.Max(0, minimumHeight - top), scale);
                 else
                 {
                     Children[i].Measure(new Size(double.PositiveInfinity, minimumHeight / scale));
@@ -71,7 +76,7 @@ internal sealed class ShortNavigationBarItemsPanel : Panel
                 }
             }
             _widths[i] = currentWidth;
-            items[i]?.Allocate(new Size(currentWidth / scale, _height / scale));
+            items[i].Item?.Allocate(new Size(currentWidth / scale, Math.Max(0, _height - items[i].Top) / scale));
             Children[i].Measure(new Size(currentWidth / scale, _height / scale));
         }
         return new Size(width / scale, _height / scale);

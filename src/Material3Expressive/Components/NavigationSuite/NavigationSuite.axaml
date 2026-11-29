@@ -19,4 +19,24 @@
       </Setter>
     </ControlTheme>
   </Styles.Resources>
+  <Style Selector="m3|ShortNavigationBarItem.suite-traditional">
+      <Setter Property="SelectedIconColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedIconColor}}" />
+      <Setter Property="SelectedTextColorTopIconPosition" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedTextColor}}" />
+      <Setter Property="SelectedTextColorStartIconPosition" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedTextColor}}" />
+      <Setter Property="IndicatorColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.IndicatorColor}}" />
+      <Setter Property="UnselectedIconColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.UnselectedIconColor}}" />
+      <Setter Property="UnselectedTextColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.UnselectedTextColor}}" />
+      <Setter Property="DisabledIconColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.DisabledIconColor}}" />
+      <Setter Property="DisabledTextColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.DisabledTextColor}}" />
+  </Style>
+  <Style Selector="m3|ShortNavigationBar.suite-traditional">
+    <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.ContainerColor}}" />
+    <Setter Property="Foreground" Value="{m3:ContentColorFor}" />
+  </Style>
+  <Style Selector="m3|NavigationRail.navigation-suite">
+    <Setter Property="ItemsPanel"><ItemsPanelTemplate><m3:NavigationSuiteColumn Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationRail.ItemSpacing}}" /></ItemsPanelTemplate></Setter>
+  </Style>
+  <Style Selector="ItemsControl.suite-drawer-items">
+    <Setter Property="ItemsPanel"><ItemsPanelTemplate><m3:NavigationSuiteColumn /></ItemsPanelTemplate></Setter>
+  </Style>
 </Styles>

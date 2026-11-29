@@ -43,7 +43,7 @@
                 TonalElevation="{TemplateBinding TonalElevation}" TextElement.Foreground="{TemplateBinding Foreground}">
               <m3:MaterialWindowInsetsBorder x:Name="PART_Column">
                 <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
               </m3:MaterialWindowInsetsBorder>
             </m3:MaterialSurface>
           </m3:DrawerSheetLayout>

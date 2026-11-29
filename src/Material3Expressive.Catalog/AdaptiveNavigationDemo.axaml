@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        x:Class="Material3Expressive.Catalog.AdaptiveNavigationDemo"
+        Title="Adaptive navigation" Width="740" Height="560">
+  <m3:NavigationSuiteScaffoldLayout x:Name="LayoutHost">
+    <m3:NavigationSuiteScaffoldLayout.NavigationSuite>
+      <m3:NavigationSuite x:Name="Destinations">
+        <m3:NavigationSuite.PrimaryActionContent><Button Content="New message" Click="NewMessage" /></m3:NavigationSuite.PrimaryActionContent>
+        <m3:NavigationSuiteItem Label="Inbox" IsSelected="True" Click="SelectDestination">
+          <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Inbox" /></m3:NavigationSuiteItem.Icon>
+          <m3:NavigationSuiteItem.Badge><m3:Badge Content="3" /></m3:NavigationSuiteItem.Badge>
+        </m3:NavigationSuiteItem>
+        <m3:NavigationSuiteItem Label="Archive" Click="SelectDestination">
+          <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Archive" /></m3:NavigationSuiteItem.Icon>
+        </m3:NavigationSuiteItem>
+        <m3:NavigationSuiteItem Label="Settings" Click="SelectDestination">
+          <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Settings" /></m3:NavigationSuiteItem.Icon>
+        </m3:NavigationSuiteItem>
+      </m3:NavigationSuite>
+    </m3:NavigationSuiteScaffoldLayout.NavigationSuite>
+    <m3:NavigationSuiteScaffoldLayout.PrimaryActionContent><Button Content="New message" Click="NewMessage" /></m3:NavigationSuiteScaffoldLayout.PrimaryActionContent>
+    <StackPanel Margin="24" Spacing="12">
+      <TextBlock x:Name="Destination" FontSize="26" Text="Inbox" />
+      <TextBlock x:Name="SizeClassLabel" FontSize="20" />
+      <ComboBox x:Name="TypeOverride" />
+      <Button Content="Show / hide navigation" Click="ToggleNavigation" />
+      <CheckBox Content="Use custom navigation colors" IsCheckedChanged="SetNavigationColors" />
+      <TextBlock Text="Resize the window to cross a Material width or height breakpoint." TextWrapping="Wrap" />
+    </StackPanel>
+  </m3:NavigationSuiteScaffoldLayout>
+</Window>
