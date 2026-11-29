@@ -14,6 +14,11 @@ public class TimePicker : TemplatedControl
         AvaloniaProperty.Register<TimePicker, MaterialShape?>(nameof(TimeFieldShape));
     public MaterialShape? TimeFieldShape { get => GetValue(TimeFieldShapeProperty); set => SetValue(TimeFieldShapeProperty, value); }
 
+    /// <summary>Optional state shared with other time entry modes.</summary>
+    public static readonly StyledProperty<TimePickerState?> StateProperty =
+        AvaloniaProperty.Register<TimePicker, TimePickerState?>(nameof(State));
+    public TimePickerState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
+
     public static readonly StyledProperty<TimeOnly> SelectedTimeProperty = AvaloniaProperty.Register<TimePicker, TimeOnly>(nameof(SelectedTime), default, defaultBindingMode: BindingMode.TwoWay,
         coerce: (_, value) => new TimeOnly(value.Hour, value.Minute));
     public static readonly StyledProperty<bool> Is24HourProperty = AvaloniaProperty.Register<TimePicker, bool>(nameof(Is24Hour), false, defaultBindingMode: BindingMode.TwoWay);

@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using TimePicker = Material3Expressive.Components.TimePicker;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -167,6 +168,120 @@ public sealed class TimeInputEditingTests
             Assert.Equal("-1", selector.Content);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SharedStateCarriesInvalidNumericInputAcrossModesAndRecreatesEditorText()
+    {
+        var state = new TimePickerState(14, 30, false);
+        var input = new TimeInput { State = state };
+        var window = Show(input);
+        try
+        {
+            Editor(input).Text = "99"; Flush(window);
+            Assert.Equal(111, state.HourInput);
+            Assert.Equal(14, state.Hour);
+            Assert.False(state.IsHourInputValid);
+            input.Selection = TimeSelection.Minute;
+            Flush(window);
+            Editor(input).Text = "-1"; Flush(window);
+
+            var dial = new TimePicker { State = state };
+            window.Content = dial; Flush(window);
+            Assert.False(dial.IsInputValid);
+            Assert.Equal(TimeSelection.Minute, dial.Selection);
+            dial.SelectedTime = new(14, 45);
+            Assert.Equal(111, state.HourInput);
+            Assert.Equal(45, state.MinuteInput);
+            var scroll = new TimeScroll { State = state };
+            Assert.Equal(dial.SelectedTime, scroll.SelectedTime);
+            scroll.Selection = TimeSelection.Hour;
+            var nextInput = new TimeInput { State = state };
+            window.Content = nextInput; Flush(window);
+            Assert.Equal("111", Editor(nextInput).Text);
+            state.Hour = 14; Flush(window);
+            Assert.True(nextInput.IsInputValid);
+            Assert.Equal("02", Editor(nextInput).Text);
+            Assert.Equal(new TimeOnly(14, 45), input.SelectedTime);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ReplacingStateReleasesPreviousSourceAndClearingResumesDirectBinding()
+    {
+        var old = new TimePickerState(6, 8, false) { MinuteInput = 75 };
+        var input = new TimeInput { State = old };
+        var window = Show(input);
+        try
+        {
+            var next = new TimePickerState(18, 45, true, TimeSelection.Minute);
+            input.State = next; Flush(window);
+            Assert.Equal("45", Editor(input).Text);
+            old.Minute = 10;
+            Assert.Equal(45, input.SelectedTime.Minute);
+            input.Is24Hour = false;
+            Assert.False(next.Is24Hour);
+            next.MinuteInput = 78;
+            Assert.False(input.IsInputValid);
+            input.State = null; Flush(window);
+            Assert.True(input.IsInputValid);
+            Assert.Equal("45", Editor(input).Text);
+            next.Minute = 50;
+            Assert.Equal(45, input.SelectedTime.Minute);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void InvalidHourAllowsPeriodActivationButPreventsChangeUntilDialCommitsAnExternalTime()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TimePickerState(14, 30, false) { HourInput = 111 };
+        var dial = new TimePicker { State = state };
+        var window = Show(dial);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        var am = dial.GetVisualDescendants().OfType<TimePeriodButton>().Single(b => b.IsChecked == false);
+        Assert.True(am.IsEffectivelyEnabled);
+        am.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(14, state.Hour);
+        Assert.Equal(111, state.HourInput);
+        state.Minute = 45;
+        Assert.False(state.IsInputValid);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Assert.True(state.IsInputValid);
+        am.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(new TimeOnly(2, 45), state.SelectedTime);
+    }
+
+    [Fact]
+    public void SavingRetainsValidFieldsAndSelectionAndRestoresMissingSelectionAsHour()
+    {
+        var original = new TimePickerState(16, 22, true, TimeSelection.Minute) { HourInput = 80, MinuteInput = 69 };
+        var restored = new TimePickerState(original.Save());
+        Assert.Equal(original.SelectedTime, restored.SelectedTime);
+        Assert.True(restored.Is24Hour);
+        Assert.Equal(TimeSelection.Minute, restored.Selection);
+        Assert.True(restored.IsInputValid);
+        Assert.Equal(TimeSelection.Hour, new TimePickerState(new TimePickerSavedState(16, 22, true)).Selection);
+    }
+
+    [Fact]
+    public void StateValidatesAbsoluteHoursInCurrentPeriodAndKeepsOtherDraft()
+    {
+        var state = new TimePickerState(14, 58, false) { HourInput = 8, MinuteInput = 75 };
+        Assert.Equal(new TimeOnly(14, 58), state.SelectedTime);
+        Assert.False(state.IsInputValid);
+        state.Is24Hour = true;
+        Assert.True(state.IsHourInputValid);
+        Assert.Equal(14, state.Hour);
+        state.HourInput = 8;
+        Assert.Equal(8, state.Hour);
+        Assert.Equal(75, state.MinuteInput);
+        state.Minute = 58;
+        Assert.True(state.IsInputValid);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TimePickerState(24, 0, true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.Minute = 60);
     }
 
     private static TextBox Editor(Control picker) => picker.GetVisualDescendants().OfType<TextBox>().Single(x => x.IsEffectivelyVisible);

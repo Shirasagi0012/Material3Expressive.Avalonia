@@ -15,7 +15,6 @@ public partial class DateTimePickerDemo : Window
         InitializeComponent();
         Date.SelectedDate=DateOnly.FromDateTime(DateTime.Today);
         Range.SelectedRange=new(Date.SelectedDate,Date.SelectedDate?.AddDays(7));
-        Dial.SelectedTime=new(14,30);
     }
     private void ToggleTheme(object? sender,RoutedEventArgs e)=>RequestedThemeVariant=ActualThemeVariant==ThemeVariant.Dark?ThemeVariant.Light:ThemeVariant.Dark;
     private void ToggleDirection(object? sender,RoutedEventArgs e)=>FlowDirection=FlowDirection==FlowDirection.LeftToRight?FlowDirection.RightToLeft:FlowDirection.LeftToRight;

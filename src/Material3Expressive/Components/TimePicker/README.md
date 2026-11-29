@@ -8,6 +8,19 @@ Avalonia 原生时间滚轮，包括秒和步长，使用 [原生日期与时间
 
 首次使用请完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
+## 跨模式保留输入
+
+在需要切换钟面、文本输入或滚轮的界面，为各控件设置同一个 `State`。例如：
+
+```csharp
+var state = new TimePickerState(14, 30, is24Hour: false);
+dial.State = input.State = scroll.State = state;
+```
+
+`state.Hour`、`Minute` 和 `SelectedTime` 始终给出有效时间。输入中的 `HourInput` 是含 AM/PM 偏移的小时数，`MinuteInput` 是分钟数，二者可以越界。确认按钮可绑定 `state.IsInputValid`。设置 `state.Hour` 或 `Minute` 会重置对应草稿，包括重新写入相同值。选中栏和 12/24 小时制也由同一个状态保存。原始按键文本与光标归编辑框所有，重新创建控件时由数值重建显示。Catalog 的 Date and time pickers 页面展示三者共享状态。
+
+宿主可用 `state.Save()` 保存整分时间、时制与选中栏，重建时调用 `new TimePickerState(saved)`。恢复时从有效值初始化两个输入栏。
+
 ## 最小示例
 
 ```xml

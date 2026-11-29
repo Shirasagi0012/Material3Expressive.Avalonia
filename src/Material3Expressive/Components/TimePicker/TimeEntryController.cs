@@ -1,7 +1,9 @@
 // Portions translated from AndroidX TimePicker.kt (f3ed195f0c9e).
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 
+using System.ComponentModel;
 using System.Globalization;
+using Avalonia.Utilities;
 using Avalonia.Data;
 using Avalonia.Controls.Templates;
 using ComposeAnimation;
@@ -22,8 +24,11 @@ using Avalonia.VisualTree;
 
 namespace Material3Expressive.Components;
 
-internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind kind)
+internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind kind) : IWeakEventSubscriber<PropertyChangedEventArgs>
 {
+    private TimePickerState? _state;
+    private bool _reflectingState, _stateFormat;
+    private TimeSelection _stateSelection;
     private Panel? _body;
     private readonly Control?[] _fields = new Control?[2];
     private readonly TimeSelectorButton?[] _inputSelectors = new TimeSelectorButton?[2];
@@ -39,6 +44,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
     private TimeOnly? _lastValue;
     private readonly IDisposable?[] _scrollToTime = new IDisposable?[2];
     private readonly IDisposable?[] _timeToScroll = new IDisposable?[2];
+    internal TimePickerState? SharedState => _state;
     internal TimeOnly Value => owner.GetValue(TimePicker.SelectedTimeProperty);
     internal bool Is24Hour => owner.GetValue(TimePicker.Is24HourProperty);
     internal bool IsPm => Value.Hour >= 12;
@@ -60,7 +66,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             _watchingWindow = true;
             owner.AttachedToVisualTree += (_, _) => {
                 WatchWindow();
-                for (var i = 0; i < 2; i++) QueueTimeToScroll(i);
+                for (var i = 0; i < 2; i++) QueueTimeToScroll(i, initial: true);
             };
             owner.DetachedFromVisualTree += (_, _) => { CancelScrollEffects(); WatchWindow(); };
         }
@@ -98,6 +104,30 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
 
     internal void Changed(AvaloniaProperty property)
     {
+        if (_reflectingState) return;
+        if (property == TimePicker.StateProperty)
+        {
+            if (_state is { } old) WeakEvents.ThreadSafePropertyChanged.Unsubscribe(old, this);
+            _state = owner.GetValue(TimePicker.StateProperty);
+            if (_state is { } state)
+            {
+                WeakEvents.ThreadSafePropertyChanged.Subscribe(state, this);
+                ReflectState(state, true);
+            }
+            else
+            {
+                Array.Clear(_text);
+                Array.Fill(_valid, true);
+                Update(true);
+            }
+            return;
+        }
+        if (_state is { } shared)
+        {
+            if (property == TimePicker.SelectedTimeProperty) { shared.SetSelectedTime(Value); return; }
+            if (property == TimePicker.Is24HourProperty) { shared.Is24Hour = Is24Hour; return; }
+            if (property == TimePicker.SelectionProperty) { shared.Selection = Selection; return; }
+        }
         if (_body is null || _updating) return;
 
         if (property == TimePicker.SelectedTimeProperty)
@@ -114,11 +144,65 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
               || property == TimePicker.ToggleTemplateProperty) Build();
     }
 
-    internal void Select(TimeSelection selection) => owner.SetCurrentValue(TimePicker.SelectionProperty, selection);
-    internal void SetHour(int hour) => owner.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(hour, Value.Minute));
+    void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
+    {
+        if (sender is TimePickerState state && state == _state) ReflectState(state, false);
+    }
 
-    internal void SetMinute(int minute) =>
-        owner.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(Value.Hour, minute));
+    private void ReflectState(TimePickerState state, bool replaced)
+    {
+        var formatChanged = replaced || _stateFormat != state.Is24Hour;
+        var selectionChanged = replaced || _stateSelection != state.Selection;
+        _stateFormat = state.Is24Hour;
+        _stateSelection = state.Selection;
+        _reflectingState = true;
+        try
+        {
+            owner.SetCurrentValue(TimePicker.SelectedTimeProperty, state.SelectedTime);
+            owner.SetCurrentValue(TimePicker.Is24HourProperty, state.Is24Hour);
+            owner.SetCurrentValue(TimePicker.SelectionProperty, state.Selection);
+        }
+        finally { _reflectingState = false; }
+
+        for (var i = 0; i < 2; i++)
+        {
+            var number = i == 0 ? state.HourInput : state.MinuteInput;
+            var valid = i == 0 ? state.IsHourInputValid : state.IsMinuteInputValid;
+            if (!_input && (replaced || _inputValues[i] != number || _valid[i] != valid || i == 0 && formatChanged))
+            {
+                var display = i == 0 && valid ? HourForDisplay : number;
+                _text[i] = display.ToString(display < 0 ? "0" : "00", CultureInfo.CurrentCulture);
+                _inputSelections[i] = default;
+            }
+            _inputValues[i] = number;
+            _valid[i] = valid;
+        }
+
+        if (formatChanged && _body is not null) Build();
+        else
+        {
+            Update();
+            if (kind == TimeEntryKind.Input && selectionChanged) FocusSelectedInput();
+        }
+    }
+
+    internal void Select(TimeSelection selection) => owner.SetCurrentValue(TimePicker.SelectionProperty, selection);
+    internal void SetHour(int hour)
+    {
+        if (_state is { } state) state.Hour = hour;
+        else owner.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(hour, Value.Minute));
+    }
+
+    internal void SetMinute(int minute)
+    {
+        if (_state is { } state) state.Minute = minute;
+        else owner.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(Value.Hour, minute));
+    }
+
+    private void SelectPeriod(int period)
+    {
+        if (_valid[0] && IsPm != (period == 1)) SetHour(Value.Hour % 12 + period * 12);
+    }
 
     internal void LeaveDial(bool backwards)
     {
@@ -411,7 +495,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         };
                         button.Classes.Add("side-control");
                         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
-                        button.Click += (_, _) => SetHour(Value.Hour % 12 + period * 12);
+                        button.Click += (_, _) => SelectPeriod(period);
                         _periods[i] = button;
                         side.Children.Add(button);
                     }
@@ -455,7 +539,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                     BindDimension(button, Control.HeightProperty, x => _horizontal ? x[0] : (x[0] - x[1]) / 2, periodHeight, periodSpacing);
                     BindDimension(button, Control.WidthProperty, x => _horizontal ? (x[0] - x[1]) / 2 : x[0], periodWidth, periodSpacing);
                     button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
-                    button.Click += (_, _) => SetHour(Value.Hour % 12 + period * 12);
+                    button.Click += (_, _) => SelectPeriod(period);
                     if (kind == TimeEntryKind.Dial) button.GotFocus += (_, _) => _clock?.SetDialFocusable(false);
                     _periods[i] = button;
                     periods.Children.Add(button);
@@ -586,7 +670,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         break;
                     case ScrollField:
                         if (_lastValue is not { } last || (i == 0 ? last.Hour != Value.Hour : last.Minute != Value.Minute))
-                            QueueTimeToScroll(i);
+                            QueueTimeToScroll(i, initial: _lastValue is null);
                         break;
                 }
             }
@@ -618,12 +702,19 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
         }
     }
 
-    private void QueueTimeToScroll(int index)
+    private void QueueTimeToScroll(int index, bool initial = false)
     {
         if (_fields[index] is not ScrollField { State: { } state } || !owner.IsAttachedToVisualTree()) return;
         _timeToScroll[index]?.Dispose();
         _timeToScroll[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
             _timeToScroll[index] = null;
+            if (initial && _state is { } shared)
+            {
+                // The selectedOption effect also runs on first composition.
+                if (index == 0) shared.Hour = Is24Hour ? state.SelectedOption
+                    : (state.SelectedOption + 1) % 12 + (IsPm ? 12 : 0);
+                else shared.Minute = state.SelectedOption;
+            }
             var option = index == 0 ? Is24Hour ? Value.Hour : HourForDisplay - 1 : Value.Minute;
             // Keep TimeScrollImpl's asymmetry. Hour always requests a default-priority
             // scroll (rejected during a user drag); minute explicitly excludes scrolling.
@@ -672,7 +763,8 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                 int hour = number == 12 && IsPm ? 12 : number == 12 && !Is24Hour ? 0 : number + (!Is24Hour && IsPm ? 12 : 0);
                 _inputValues[0] = hour;
                 _valid[0] = Is24Hour ? hour is >= 0 and <= 23 : IsPm ? hour is >= 12 and <= 23 : hour is >= 0 and <= 11;
-                if (_valid[0]) SetHour(hour);
+                if (_state is { } state) state.HourInput = hour;
+                else if (_valid[0]) SetHour(hour);
                 if (_valid[0] && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
                      || (!Is24Hour && number is >= 2 and <= 9 && text.Length >= old.Length)))
                 {
@@ -684,7 +776,8 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             {
                 _inputValues[1] = number;
                 _valid[1] = number is >= 0 and <= 59;
-                if (_valid[1]) SetMinute(number);
+                if (_state is { } state) state.MinuteInput = number;
+                else if (_valid[1]) SetMinute(number);
             }
 
             SetValidity();
@@ -734,9 +827,6 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             }
         }
         bool valid = _valid[0] && _valid[1];
-        foreach (Button? period in _periods)
-            if (period is { })
-                period.IsEnabled = _valid[0];
         switch (owner)
         {
             case TimeInput c: c.SetInputValid(valid); break;

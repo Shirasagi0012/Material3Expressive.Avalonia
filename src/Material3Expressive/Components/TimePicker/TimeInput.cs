@@ -17,6 +17,11 @@ public class TimeInput : TemplatedControl
         TimePicker.TimeFieldShapeProperty.AddOwner<TimeInput>();
     public MaterialShape? TimeFieldShape { get => GetValue(TimeFieldShapeProperty); set => SetValue(TimeFieldShapeProperty, value); }
 
+    /// <summary>Optional state shared with other time entry modes.</summary>
+    public static readonly StyledProperty<TimePickerState?> StateProperty =
+        TimePicker.StateProperty.AddOwner<TimeInput>();
+    public TimePickerState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
+
     public static readonly StyledProperty<TimeOnly> SelectedTimeProperty = TimePicker.SelectedTimeProperty.AddOwner<TimeInput>();
     public static readonly StyledProperty<bool> Is24HourProperty = TimePicker.Is24HourProperty.AddOwner<TimeInput>();
     public static readonly StyledProperty<TimePickerLayout> LayoutProperty = TimePicker.LayoutProperty.AddOwner<TimeInput>();

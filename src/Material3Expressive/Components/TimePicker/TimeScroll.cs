@@ -8,6 +8,11 @@ namespace Material3Expressive.Components;
 /// <summary>Material time entry content with application-bound minute-precision values.</summary>
 public class TimeScroll : TemplatedControl
 {
+    /// <summary>Optional state shared with other time entry modes.</summary>
+    public static readonly StyledProperty<TimePickerState?> StateProperty =
+        TimePicker.StateProperty.AddOwner<TimeScroll>();
+    public TimePickerState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
+
     public static readonly StyledProperty<TimeOnly> SelectedTimeProperty = TimePicker.SelectedTimeProperty.AddOwner<TimeScroll>();
     public static readonly StyledProperty<bool> Is24HourProperty = TimePicker.Is24HourProperty.AddOwner<TimeScroll>();
     public static readonly StyledProperty<TimePickerLayout> LayoutProperty = TimePicker.LayoutProperty.AddOwner<TimeScroll>();

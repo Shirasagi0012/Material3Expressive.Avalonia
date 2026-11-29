@@ -18,12 +18,14 @@
 | 布局、变体、当前字段 | [TimePickerOptions.cs](TimePickerOptions.cs) |
 | `SideControlColumn` / `SideControlItem` | [TimeSideControlLayout.cs](TimeSideControlLayout.cs)、`MaterialTimePeriodTheme.side-control` |
 
-三个控件共用 `TimeEntryController`，但各自持有一份。公开值是 `TimeOnly` 和 `Is24Hour`，没有可在控件之间传递的 `TimePickerState`。
+三个控件各自持有一个 `TimeEntryController`。2026-10-11 的直接绑定方案便于应用使用整分的 `TimeOnly`，但只能传递有效时间。按本轮授权补充固定上游 `TimePickerStateImpl` 的独立输入值与有效值，增加可选的 [TimePickerState](TimePickerState.cs)。控件通过弱订阅同步当前时间、选择、时制和有效性，交换状态时立即解除旧订阅。既有直接绑定仍可独立使用；共享状态下设置控件的 `SelectedTime` 仅覆盖发生变化的分量。
 时间输入字段在派生 TextField 主题中设置 `MaterialText.Style`：Standard 使用 TimeInput 的 DisplayMedium，Vibrant 使用 DisplayLarge，并由原生继承传给 TextPresenter。旧 `DefaultStyle` 会被基础 TextField 的 BodyLarge `Style` 覆盖，不用于这两个字段。
 字段的 `HorizontalContentAlignment` 使用 `Stretch`，由 `TextAlignment.Center` 在完整编辑视口内居中文字。若把窄 TextPresenter 本身设为 `Center`，SmoothScroll 12.0.0 的合成平移会抵消其布局居中位移，出现布局坐标居中但实际数字靠左的情况；回归检查同时读取实际渲染像素。
-维护者于 2026-10-11 确认这种直接绑定。`SelectedTime` 会被收成整分。无效草稿留在文本里，并用 `IsInputValid` 表示；AM/PM 在小时无效时禁用。
+维护者于 2026-10-11 确认这种直接绑定。`SelectedTime` 会被收成整分。无效草稿留在文本里，并用 `IsInputValid` 表示；原方案在小时无效时禁用整颗 AM/PM 按钮，以防无效切换。本轮根据固定源各个 period toggle 的 onClick 守卫和共享状态的双端截图修订：保留焦点、选中外观和自动化入口，回调只在小时有效且时段确实改变时写时间。宿主如需禁用确认按钮，请绑定 IsInputValid。
 
 程序构造的字段、时段和间距通过组件局部动态绑定消费尺寸 Token；使用既有 TokenBindingConverter 解析引用链，资源变化原位更新布局，不重建输入字段。纵向时段高度仍跟随字段高度，时段按钮扣除的间距与容器 Spacing 使用同一 Token。钟面标签、中心和手柄尺寸可配置，半径、命中区域及 256 归一化基准保留原算法。
+
+共享状态的钟面按 `LaunchedEffect(hour, minute)` 在外部时间修改的下一帧写回两个有效分量，指针输入保留自身写入。滚轮初次呈现时也会发布两个选中项。`Save()` 与上游 Saver 一样只存有效时间、时制和选中栏，三字段保存值默认恢复到小时。双端 `time-picker-state` 覆盖两种时制、两种外观、销毁重建输入框和滚轮首次呈现。48 次采样的时间、输入数值、有效性、选中栏和编辑文本一致，4 例重复稳定。错误提示布局仍有分数 DIP 高度差，钟面的选择器填充及文字像素仍超差，原图与门禁保留（运行 `20261129-160455-54cd3867`）。
 
 ## 钟面与滚动
 

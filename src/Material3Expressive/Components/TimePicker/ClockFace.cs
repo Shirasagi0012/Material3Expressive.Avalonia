@@ -43,6 +43,7 @@ internal sealed partial class ClockFace : Control
     private TimeOnly _observedTime;
     private TimeSelection _committedSelection;
     private bool _selectionCommitPending;
+    private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
     private bool _last24;
     static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
@@ -112,6 +113,7 @@ internal sealed partial class ClockFace : Control
     }
     private void BindScope(AnimationScope scope)
     {
+        _externalTimeCommit?.Dispose();
         _scope?.Dispose();
         _selectionCommitPending = false;
         _scope=scope.CreateChild("Clock dial");
@@ -131,6 +133,7 @@ internal sealed partial class ClockFace : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CancelPointer();
+        _externalTimeCommit?.Dispose();
         _selectionCommitPending = false;
         _scope?.Dispose();_scope=null;_angle=null; ReleaseLabels(); base.OnDetachedFromVisualTree(e);
     }
@@ -138,6 +141,19 @@ internal sealed partial class ClockFace : Control
     {
         if (_observedTime != _controller.Value)
         {
+            _externalTimeCommit?.Dispose();
+            if (!_pointerUpdating && _controller.SharedState is { } state && _scope is { } clockScope)
+            {
+                // TimePickerImpl's LaunchedEffect(hour, minute) echoes both valid
+                // fields after a manual override, including the unchanged field.
+                _externalTimeCommit = clockScope.ScheduleFrameCommit(() =>
+                {
+                    _externalTimeCommit = null;
+                    if (_controller.SharedState != state) return;
+                    state.Hour = state.Hour;
+                    state.Minute = state.Minute;
+                });
+            }
             if (!_pointerUpdating)
             {
                 if (_observedTime.Hour != _controller.Value.Hour)
