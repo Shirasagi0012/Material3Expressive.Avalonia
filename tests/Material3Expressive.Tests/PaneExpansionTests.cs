@@ -129,6 +129,54 @@ public class PaneExpansionTests
     }
 
     [AvaloniaFact]
+    public async Task SeekingAcrossPanePairsFadesAtTheOldThenNewDividerAndKeepsTheNewHitTarget()
+    {
+        using var clock = new MotionTestClockScope();
+        var expanded = PaneAdaptedValue.Expanded;
+        var hidden = PaneAdaptedValue.Hidden;
+        var initial = new ThreePaneScaffoldValue(expanded, expanded, hidden);
+        var next = new ThreePaneScaffoldValue(expanded, hidden, expanded);
+        var state = new MutableThreePaneScaffoldState(initial);
+        var marker = new Border { Width = 6, Height = 32, Background = Brushes.Black };
+        var handle = new PaneExpansionDragHandle { Child = marker };
+        var layout = new ListDetailPaneScaffold
+        {
+            ScaffoldState = state, ListPane = new Border(), DetailPane = new Border(), ExtraPane = new Border(),
+            PaneExpansionDragHandle = handle, Directive = PaneScaffoldDirective.Default with
+                { MaxHorizontalPartitions = 2, HorizontalPartitionSpacerSize = 12, DefaultPanePreferredWidth = 68 }
+        };
+        var window = DialogTests.Show(layout, width: 320);
+        try
+        {
+            Point Center(Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
+            var artwork = (Control)handle.Parent!;
+            var slot = (Control)artwork.Parent!;
+            var original = Center(marker);
+            await state.SeekToAsync(.15f, next);
+            window.UpdateLayout();
+            var destination = Center(slot);
+            Assert.NotEqual(original, destination);
+            Assert.Equal(original, Center(marker));
+            Assert.InRange(artwork.Opacity, .01, .99);
+            await state.SeekToAsync(.6f);
+            window.UpdateLayout();
+            Assert.Equal(destination, Center(marker));
+            await state.SeekToAsync(.2f);
+            window.UpdateLayout();
+            Assert.Equal(original, Center(marker));
+            window.MouseDown(destination, MouseButton.Left);
+            window.MouseMove(destination + new Vector(10, 0));
+            Assert.True(layout.Expansion.IsDragging);
+            window.MouseUp(destination + new Vector(10, 0), MouseButton.Left);
+            await state.SnapToAsync(next);
+            window.UpdateLayout();
+            Assert.Equal(1, artwork.Opacity);
+            Assert.Equal(Center(slot), Center(marker));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void AccessibleDividerCyclesAnchorsAndRemovesInvokeWhenNoAnchorsRemain()
     {
         using var clock = new MotionTestClockScope();

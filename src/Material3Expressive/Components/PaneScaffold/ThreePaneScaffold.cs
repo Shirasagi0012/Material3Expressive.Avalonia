@@ -60,7 +60,7 @@ public abstract partial class ThreePaneScaffold : Control
 
     private readonly Decorator[] _panes = [new(), new(), new()];
     private readonly Decorator _scrim = new() { ZIndex = 1 };
-    private readonly Decorator _handle = new() { ZIndex = 1 };
+    private readonly PaneExpansionHandleSlot _handle = new() { ZIndex = 1 };
     private readonly PaneExpansionState _defaultExpansion = new([], trackPanePair: true);
     internal PaneExpansionState Expansion => PaneExpansionState ?? _defaultExpansion;
     private double _windowLeft;
@@ -124,9 +124,9 @@ public abstract partial class ThreePaneScaffold : Control
         }
         if (change.Property == PaneExpansionDragHandleProperty)
         {
-            if (_handle.Child is PaneExpansionDragHandle previous) previous.Owner = null;
-            _handle.Child = PaneExpansionDragHandle;
-            if (_handle.Child is PaneExpansionDragHandle handle) handle.Owner = this;
+            if (_handle.Content is PaneExpansionDragHandle previous) previous.Owner = null;
+            _handle.Content = PaneExpansionDragHandle;
+            if (_handle.Content is PaneExpansionDragHandle handle) handle.Owner = this;
             InvalidateArrange();
         }
         if (change.Property == ExtraPaneProperty) SetPane(Role.Tertiary, ExtraPane);
@@ -140,6 +140,7 @@ public abstract partial class ThreePaneScaffold : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ConnectScaffoldState(null);
+        _handle.ResetMotion();
         _implicitState = null;
         Expansion.Detach(this);
         base.OnDetachedFromVisualTree(e);
@@ -250,7 +251,7 @@ public abstract partial class ThreePaneScaffold : Control
         var expansion = Expansion;
         if (targetPass is null)
         {
-            if (expansion.TrackPanePair && (_handle.Child is not null || PaneExpansionState is not null))
+            if (expansion.TrackPanePair && (_handle.Content is not null || PaneExpansionState is not null))
                 expansion.SelectKey(value.PaneExpansionStateKey);
             expansion.OnMeasured(this, width, scale, rtl);
         }
@@ -335,7 +336,7 @@ public abstract partial class ThreePaneScaffold : Control
         }
 
         var handleOffset = PaneExpansionState.Unspecified;
-        if (expanded.Length == 2 && _handle.Child is not null)
+        if (expanded.Length == 2 && _handle.Content is not null)
         {
             var first = placements[(int)expanded[0]];
             var second = placements[(int)expanded[1]];
@@ -343,7 +344,7 @@ public abstract partial class ThreePaneScaffold : Control
                 first is { } a ? second is { } b ? (a.Right + b.X) / 2 : a.Right : second.HasValue ? 0 : PaneExpansionState.Unspecified;
         }
         expansion.MeasuredOffset = handleOffset;
-        if (handleOffset == PaneExpansionState.Unspecified && _handle.Child is PaneExpansionDragHandle inactive) inactive.CancelPointer();
+        if (handleOffset == PaneExpansionState.Unspecified && _handle.Content is PaneExpansionDragHandle inactive) inactive.CancelPointer();
         _handle.IsVisible = handleOffset != PaneExpansionState.Unspecified;
         if (_handle.IsVisible)
         {
@@ -351,7 +352,7 @@ public abstract partial class ThreePaneScaffold : Control
             var center = Math.Clamp(handleOffset, margin, width - margin);
             _handle.Measure(new Size(double.PositiveInfinity, finalSize.Height));
             var w = Px(_handle.DesiredSize.Width);
-            if (_handle.Child is PaneExpansionDragHandle interactive)
+            if (_handle.Content is PaneExpansionDragHandle interactive)
             {
                 var min = Px(interactive.MinTouchTargetSize);
                 var appliedMargin = Math.Min(center, width - center);
@@ -359,8 +360,12 @@ public abstract partial class ThreePaneScaffold : Control
             }
             var h = Px(_handle.DesiredSize.Height);
             var x = center - w / 2;
+            var y = MathUtils.RoundToInt(height / 2f) - h / 2;
+            var progress = _connected is { } activeState && activeState.CurrentState != activeState.TargetState
+                ? activeState.ProgressFraction : 1f;
+            _handle.UpdatePlacement(new PixelPoint(x, y), progress, scale, rtl);
             _handle.Arrange(new Rect((rtl ? width - x - w : x) / (double)scale,
-                (MathUtils.RoundToInt(height / 2f) - h / 2) / (double)scale, w / (double)scale, h / (double)scale));
+                y / (double)scale, w / (double)scale, h / (double)scale));
         }
 
         // The default scrim slot for plain (non-AnimatedPane) content inspects the primary value first

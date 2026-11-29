@@ -61,6 +61,8 @@ await expansion.AnimateToAsync(equal);
 
 `PaneExpansionDragHandle` 自带 Material 的竖向手柄，可用 `Child` 替换外观。鼠标、触摸或笔沿水平方向拖动，物理方向在 RTL 下保持一致。无锚点时保持手动位置；设置锚点后松手会衰减并吸附。辅助技术可通过 Invoke 切换到下一个锚点。边缘处仍保留 `MinTouchTargetSize` 指定的可命中宽度。需要预先消费位移时向状态构造函数传入 `consumeDragDelta`，返回交给窗格的剩余物理像素。
 
+在两个双栏组合间导航时，分隔手柄会在旧位置淡出、在新位置淡入，拖拽区跟随新分栏。可在 Catalog 的 **Adaptive panes** 双栏窗口打开邮件，再点击 **Show sender** 观察彩色手柄换位。手动拖动或调用锚点动画时，手柄直接跟随分隔位置。
+
 ## 目的地、返回与预览
 
 ```csharp

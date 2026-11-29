@@ -16,7 +16,10 @@
     </WrapPanel>
     <m3:ListDetailPaneScaffold x:Name="Mail" Grid.Row="1">
       <m3:ListDetailPaneScaffold.PaneExpansionDragHandle>
-        <m3:PaneExpansionDragHandle />
+        <m3:PaneExpansionDragHandle>
+          <Border Width="6" Height="48" CornerRadius="3"
+                  Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+        </m3:PaneExpansionDragHandle>
       </m3:ListDetailPaneScaffold.PaneExpansionDragHandle>
       <m3:ListDetailPaneScaffold.ListPane>
         <m3:AnimatedPane m3:ThreePaneScaffold.PreferredWidth="260">

@@ -45,7 +45,13 @@ public sealed class PaneExpansionDragHandle : Border
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        BeginPointer(e);
+    }
+
+    internal void BeginPointer(PointerPressedEventArgs e)
+    {
         if (_pointer is not null || Owner is null || !IsEffectivelyEnabled ||
+            (Parent?.Parent is PaneExpansionHandleSlot slot && !new Rect(slot.Bounds.Size).Contains(e.GetPosition(slot))) ||
             (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)) return;
         _pointer = e.Pointer;
         _dragState = Owner.Expansion;
