@@ -167,6 +167,7 @@
                         </StackPanel>
                     </Grid>
                     <m3:DateEntryContent Grid.Row="1" Name="PART_Body"
+                                         IsVisible="{Binding Content, RelativeSource={RelativeSource Self}, Converter={x:Static ObjectConverters.IsNotNull}}"
                                          Spatial="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.SpatialDefault}}"
                                          Effects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}"
                                          FastEffects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsFast}}" />

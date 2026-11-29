@@ -26,7 +26,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Components;
 
-internal sealed class DateEntryController(TemplatedControl owner, bool range)
+internal sealed partial class DateEntryController(TemplatedControl owner, bool range)
 {
     // DateRangePicker subtracts the 60dp header offset; a missing title removes defaultMinSize.
     public static readonly FuncMultiValueConverter<object?, double> HeaderHeightConverter = new(values =>
@@ -128,7 +128,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
         DateOnly date = owner.GetValue(DatePicker.DisplayedMonthProperty)
          ?? Selection.Start ?? DateOnly.FromDateTime(DateTime.Now);
         _month = new DateOnly(Math.Clamp(date.Year, FirstYear, LastYear), date.Month, 1);
-        owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
+        if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
 
         Build();
     }
@@ -139,7 +139,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             Mode == DatePickerDisplayMode.Picker ? DatePickerDisplayMode.Input : DatePickerDisplayMode.Picker);
     }
 
-    internal void Changed(AvaloniaProperty property)
+    private void UpdateView(AvaloniaProperty property)
     {
         if (_body is null || _updating) return;
 
@@ -166,7 +166,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
                 ShowDisplayedMonth();
             else if (range && _rangeList is { } list && Mode == DatePickerDisplayMode.Picker)
                 PositionRangeMonth(list, _month);
-            else
+            else if (Mode != DatePickerDisplayMode.Input || _state is null)
                 Build();
         }
         else if (property == DatePicker.DisplayModeProperty)
@@ -315,7 +315,7 @@ internal sealed class DateEntryController(TemplatedControl owner, bool range)
             _months.Clear();
             _inputs.Clear();
             UpdateHeader();
-            owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
+            if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
 
             if (Mode == DatePickerDisplayMode.Input)
                 BuildInputs();

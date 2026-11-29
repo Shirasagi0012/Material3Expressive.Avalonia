@@ -4,7 +4,7 @@
   <Grid>
     <StackPanel Margin="32" Spacing="16" HorizontalAlignment="Left" MaxWidth="360">
       <TextBlock Text="Picker dialogs" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
-      <TextBlock Text="Confirm writes the picker value. Cancel and dismiss leave the committed value unchanged." TextWrapping="Wrap" />
+      <TextBlock Text="Confirm saves the date selection, visible month and calendar mode for the next opening. Cancel discards the draft." TextWrapping="Wrap" />
       <Button Content="Open date dialog" Click="OnOpenDate" HorizontalAlignment="Left" />
       <Button Content="Open date range dialog" Click="OnOpenRange" HorizontalAlignment="Left" />
       <Button Content="Open time dialog" Click="OnOpenTime" HorizontalAlignment="Left" />

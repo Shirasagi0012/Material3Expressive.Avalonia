@@ -18,11 +18,17 @@
 | `DatePickerModalTokens`、`DateInputModalTokens`         | [DatePickerModalTokenSource.cs](DatePickerModalTokenSource.cs)、[DateInputModalTokenSource.cs](DateInputModalTokenSource.cs) 与 Tokens 下同名文件 |
 | Core `material3/l10n` 的日期字符串                      | [DateTimeStrings.cs](../DateTimePicker/DateTimeStrings.cs)                                                                                        |
 
-公开入口是控件属性，不是可提升的状态对象。维护者于 2026-10-11 选择直接绑定：
+历史决定（2026-10-11）：维护者选择直接绑定，便于表单用本地日期类型传递有效值。
 `SelectedDate` 为 `DateOnly?`，`SelectedRange` 为一次写回的 `DateRange`。
 UTC 当天零点毫秒数只留在与 Compose 对照时使用，不进入公开 API。
 因此多个控件默认只共享有效日期；未完成的输入文本、年份列表展开和显示月份不会跟着另一个控件走。
 `DisplayedMonth` 是单独属性，应用需要同步当前月份时可以绑定它。
+
+本轮依维护者授权修订直接绑定为唯一入口的决定。固定两个仓库的 DatePickerStateImpl / DateRangePickerStateImpl
+将保存恢复、范围校验和显示模式定位放在状态对象中。DatePickerState.cs 移植这些字段和操作；
+DateEntryController.State.cs 用弱事件同步控件属性，使重复打开对话框和多视图共用这些语义。
+原有直接绑定入口可继续使用。年份范围和文化取自状态构造参数，年份及日期谓词可替换，恢复时重新配置。
+输入草稿及年份面板仍为视图局部状态。
 
 打开、关闭和确认不属于控件。点选一天会立刻更新 `SelectedDate` 或 `SelectedRange`，不会等应用提交。
 
@@ -260,3 +266,8 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 固定 AndroidX 和 Core 的 DateInputTextField 使用 LaunchedEffect(Unit)，当 focusRequester 非空时，等待 MotionTokens.DurationMedium2 再请求焦点。DateRangeInput 仅将它传给开始字段。本地通过 AutoFocusInput 选择自动请求，通过 TryFocusInput 将显式请求交给当前原生编辑器。附加到视觉树时建立可取消的子作用域，卸载时释放；普通 300 毫秒等待独立于动画速度。
 
 `date-input-focus` 在首次显示、关闭自动请求后主动聚焦、卸载再挂载三个路径上覆盖单日和范围。40 个采样中的 80 项实际字段数和焦点索引全部相同。首次在 299 毫秒仍无焦点，301 毫秒时首个字段已聚焦；180 毫秒重挂的字段在 481 毫秒的采样中取得焦点。12 张整图均有差异，包括输入框纵向位置、内边距和文字，两例重复采集图像变化。
+
+
+共享状态的双端用例覆盖单日、完整范围和只有起点的范围。每种七次采样中的月份、选择、年份和模式一致。
+初次挂载时等待主体就绪再启动 AnimatedContent，使空内容不会成为首次入场的来源。恢复后的截图有日期文字差异：
+固定桌面端 en-US 大标题含年份，本地默认格式含星期。完整日历的像素比较仍有差异。

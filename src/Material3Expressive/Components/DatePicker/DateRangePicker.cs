@@ -9,6 +9,11 @@ namespace Material3Expressive.Components;
 /// <summary>Material date entry content. Opening, dismissal and committing to a form are application-owned.</summary>
 public class DateRangePicker : TemplatedControl
 {
+    /// <summary>Optional application-owned selection, displayed month, mode and calendar configuration.</summary>
+    public static readonly StyledProperty<DateRangePickerState?> StateProperty =
+        AvaloniaProperty.Register<DateRangePicker, DateRangePickerState?>(nameof(State));
+    public DateRangePickerState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
+
     public static readonly StyledProperty<DatePickerDisplayMode> DisplayModeProperty =
         DatePicker.DisplayModeProperty.AddOwner<DateRangePicker>();
 

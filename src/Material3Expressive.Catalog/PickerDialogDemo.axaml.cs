@@ -11,6 +11,8 @@ public partial class PickerDialogDemo : Window
 {
     private DateOnly? _date = DateOnly.FromDateTime(DateTime.Today);
     private DateRange _range;
+    private DatePickerSavedState? _datePage;
+    private DateRangePickerSavedState? _rangePage;
     private TimeOnly _time = new(14, 30);
     private bool _timeInput;
     private bool _vibrantTimeInput;
@@ -25,13 +27,15 @@ public partial class PickerDialogDemo : Window
 
     private void OnOpenDate(object? sender, RoutedEventArgs e)
     {
-        DraftDate.SelectedDate = _date;
+        DraftDate.State = _datePage is { } page ? DatePickerState.Restore(page) : new DatePickerState(_date);
+        DraftDate.State.SelectedDate = _date;
         DateDialog.IsOpen = true;
     }
 
     private void OnOpenRange(object? sender, RoutedEventArgs e)
     {
-        DraftRange.SelectedRange = _range;
+        DraftRange.State = _rangePage is { } page ? DateRangePickerState.Restore(page) : new DateRangePickerState(_range);
+        DraftRange.State.SelectedRange = _range;
         RangeDialog.IsOpen = true;
     }
 
@@ -66,14 +70,16 @@ public partial class PickerDialogDemo : Window
 
     private void OnConfirmDate(object? sender, RoutedEventArgs e)
     {
-        _date = DraftDate.SelectedDate;
+        _datePage = DraftDate.State!.Save();
+        _date = _datePage.Value.SelectedDate;
         DateDialog.IsOpen = false;
         ShowCommitted();
     }
 
     private void OnConfirmRange(object? sender, RoutedEventArgs e)
     {
-        _range = DraftRange.SelectedRange;
+        _rangePage = DraftRange.State!.Save();
+        _range = _rangePage.Value.SelectedRange;
         RangeDialog.IsOpen = false;
         ShowCommitted();
     }

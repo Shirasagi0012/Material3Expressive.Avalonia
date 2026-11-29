@@ -25,8 +25,24 @@ Avalonia 原生年月日滚轮、文本框和下拉日历使用另一套主题�
 `Date` 是 `DateOnly?`。`Dates` 是 `DateRange`，包含可空的 `Start` 和 `End`。
 只有起点、终点为空表示范围还在选择中。片段假设 DataContext 提供这两个属性；编译绑定需声明 `x:DataType`。
 
-没有公开的 `DatePickerState`。每个控件自己保存输入到一半的文本、当前月份和年份列表是否展开。
-两个控件绑定同一个属性时，只同步已经形成的有效日期，不同步这些编辑过程。
+## 共享和恢复日期选择状态
+
+需要保留当前月份、选择和输入模式时，可将同一个状态交给多个选择器，或在重建控件时恢复它。
+
+```csharp
+var state = new DatePickerState(new DateOnly(2024, 2, 29));
+var picker = new DatePicker { State = state };
+DatePickerSavedState snapshot = state.Save();
+var reopened = new DatePicker { State = DatePickerState.Restore(snapshot, culture) };
+```
+
+范围使用 `DateRangePickerState`，一次设置 `SelectedRange` 即可同步两个端点。
+`Save()` 也保留只有起点的范围。恢复时传入当前文化并按需重新设置 `IsYearSelectable` 和
+`IsDateSelectable`。每个控件单独持有输入草稿、焦点和年份面板。
+
+设置 `State` 后，控件的选择、月份、模式和可选性属性与它同步。年份范围和文化在状态构造时指定，
+需要更换时替换状态。对状态写入显示模式会定位到选中日期或范围起点所在月，包括写入相同模式。
+单独更改选择不会移动显示月份。只需要表单值的场景可以继续直接绑定控件属性。
 
 ## 常用属性
 
