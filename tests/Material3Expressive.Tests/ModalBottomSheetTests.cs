@@ -183,6 +183,40 @@ public class ModalBottomSheetTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void ContinuousBackTargetsOnlyTheTopModalAndReleasesMotionWhenClosed()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = Create(SheetValue.Expanded);
+        var second = Create(SheetValue.Expanded);
+        var window = DialogTests.Show(new Grid { Children = { first, second } }, 600);
+        try
+        {
+            first.IsOpen = true;
+            Advance(clock, window);
+            Assert.True(first.TryUpdateBackProgress(.3f));
+            second.IsOpen = true;
+            Advance(clock, window);
+            Assert.False(first.TryUpdateBackProgress(.6f));
+            Assert.True(second.TryUpdateBackProgress(.6f));
+            _ = first.CompleteBackProgressAsync();
+            second.ShouldDismissOnBackPress = false;
+            Advance(clock, window);
+            Assert.Equal(0, first.PresentedSheet!.BackProgress);
+            Assert.Equal(0, second.PresentedSheet!.BackProgress);
+            Assert.Equal(SheetValue.Expanded, first.State.CurrentValue);
+            Assert.False(second.TryUpdateBackProgress(.5f));
+            second.IsOpen = false;
+            Advance(clock, window);
+            Assert.True(first.TryUpdateBackProgress(1));
+            _ = first.CancelBackProgressAsync();
+            first.IsOpen = false;
+            Advance(clock, window);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     private static ModalBottomSheet Create(SheetValue value = SheetValue.Hidden) => new()
     { State = new(value), Content = new Border { Height = 400, Background = Brushes.CornflowerBlue } };
     private static void Key(Window window) => window.KeyPress(Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);

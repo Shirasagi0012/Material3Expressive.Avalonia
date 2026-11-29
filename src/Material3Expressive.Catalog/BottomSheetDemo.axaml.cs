@@ -16,6 +16,10 @@ public partial class BottomSheetDemo : Window
     private async void OnExpand(object? sender, RoutedEventArgs e) => await Run(Sheet.State.ExpandAsync());
     private async void OnPartial(object? sender, RoutedEventArgs e) => await Run(Sheet.State.PartialExpandAsync());
     private async void OnHide(object? sender, RoutedEventArgs e) => await Run(Sheet.State.HideAsync());
+    private void OnPreviewBack(object? sender, RoutedEventArgs e) =>
+        Status.Text = Sheet.TryUpdateBackProgress(.65f) ? "Back gesture at 65%" : "Show the sheet to preview back";
+    private async void OnCancelBack(object? sender, RoutedEventArgs e) => await Run(Sheet.CancelBackProgressAsync());
+    private async void OnCompleteBack(object? sender, RoutedEventArgs e) => await Run(Sheet.CompleteBackProgressAsync());
     private void OnDismissed(object? sender, RoutedEventArgs e) => Status.Text = "Dismiss requested";
     private void OnAnchorPolicyChanged(object? sender, RoutedEventArgs e)
     {

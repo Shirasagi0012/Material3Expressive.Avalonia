@@ -106,7 +106,27 @@ public sealed class BottomSheetCases
         void Mutate(long t, string id, Action action, bool sample = true) { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); if (sample) Sample(id); }
         void Input(long t, string action, Point p) { Advance(t); scene.Input(action, p); host.Draw(); }
         Sample("initial");
-        if (c.Action.StartsWith("semantics-"))
+        if (c.Action == "back-progress")
+        {
+            void Progress(float value)
+            {
+                if (scene.Modal is { } modal) modal.TryUpdateBackProgress(value);
+                else scene.Sheet.TryUpdateBackProgress(value);
+            }
+            Mutate(1000, "begin", () => Progress(0), false);
+            Mutate(17000, "quarter", () => Progress(.25f), false);
+            Times(32000);
+            Mutate(33000, "full", () => Progress(1), false);
+            Times(48000);
+            Mutate(49000, "cancel", () => _ = scene.Modal?.CancelBackProgressAsync() ?? scene.Sheet.CancelBackProgressAsync(), false);
+            Times(64000, 96000, 160000, 400000);
+            Mutate(401000, "restart", () => Progress(0), false);
+            Mutate(417000, "half", () => Progress(.5f), false);
+            Times(432000);
+            Mutate(433000, "complete", () => _ = scene.Modal?.CompleteBackProgressAsync() ?? scene.Sheet.CompleteBackProgressAsync(), false);
+            Times(448000, 496000, 624000, 1008000);
+        }
+        else if (c.Action.StartsWith("semantics-"))
         {
             Mutate(1000, "semantic-action", () =>
             {

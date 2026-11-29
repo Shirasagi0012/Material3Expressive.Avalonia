@@ -104,6 +104,7 @@ public partial class BottomSheet : ContentControl
         DisconnectScroll();
         _topLevel?.RemoveHandler(KeyDownEvent, EscapeDown); _topLevel = null;
         CancelPointer();
+        ReleaseBackProgress();
         _effects?.Dispose(); _effects = null;
         if (_attachedState is { } state) { state.PropertyChanged -= StateChanged; state.Detach(this); }
         _attachedState = null;
@@ -120,6 +121,7 @@ public partial class BottomSheet : ContentControl
         }
         if (change.Property == DragHandleProperty || change.Property == DragHandleTemplateProperty) UpdateHandle();
         if (change.Property == StateProperty) { DisconnectScroll(); CancelPointer(); AttachState(); }
+        if (change.Property == BackHandlerEnabledProperty && !BackHandlerEnabled) _ = CancelBackProgressAsync();
         if (change.Property == StateProperty || change.Property == GesturesEnabledProperty || change.Property == IsEffectivelyEnabledProperty || change.Property == DragHandleProperty)
             (_handle as BottomSheetHandle)?.RefreshAutomation();
         if (change.Property == GesturesEnabledProperty && _pointer is { } pointer && _effects is { } scope)
@@ -135,6 +137,7 @@ public partial class BottomSheet : ContentControl
     {
         if (!this.IsAttachedToVisualTree() || _attachedState == State) return;
         if (_attachedState is { } old) { old.PropertyChanged -= StateChanged; old.Detach(this); }
+        ReleaseBackProgress();
         _effects?.Dispose(); _effects = AnimationScope.Get(this).CreateChild("Bottom sheet effects");
         State.Attach(this); _attachedState = State; State.PropertyChanged += StateChanged;
         _layout?.InvalidateArrange();
@@ -162,14 +165,13 @@ public partial class BottomSheet : ContentControl
     {
         if (e.Key != Key.Escape || !BackHandlerEnabled || !State.IsVisible) return;
         e.Handled = true;
-        if (State.CurrentValue == SheetValue.Expanded && State.HasPartiallyExpandedState) _ = State.PartialExpandAsync();
-        else Dismiss(confirmBeforeHide: false);
+        _ = SettleBackAsync();
     }
-    internal void Dismiss(bool confirmBeforeHide = true)
+    internal Task Dismiss(bool confirmBeforeHide = true)
     {
-        if ((confirmBeforeHide && !State.Confirm(SheetValue.Hidden)) || _effects is not { } scope) return;
+        if ((confirmBeforeHide && !State.Confirm(SheetValue.Hidden)) || _effects is not { } scope) return Task.CompletedTask;
         var state = State;
-        _ = scope.Launch(async _ =>
+        return scope.Launch(async _ =>
         {
             try { await state.HideAsync(); }
             finally { if (_attachedState == state && !state.IsVisible) RaiseEvent(new RoutedEventArgs(DismissRequestedEvent)); }

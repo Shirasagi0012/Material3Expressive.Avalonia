@@ -76,12 +76,32 @@ internal sealed class BottomSheetLayout : Panel
         var overflow = Math.Max(0, Owner.State.MinimumAnchor - offset);
         var surfaceHeight = (float)(_sheetSize.Height * scale);
         surface.RenderTransformOrigin = new RelativePoint(.5, 0, RelativeUnit.Relative);
-        surface.RenderTransform = new ScaleTransform(1, overflow > 0 && surfaceHeight > 0 ? (surfaceHeight + overflow) / surfaceHeight : 1);
+        var overflowScale = overflow > 0 && surfaceHeight > 0 ? (surfaceHeight + overflow) / surfaceHeight : 1f;
+        var progress = Owner.BackProgress;
+        var density = (float)scale;
+        // The inner overflow layer scales about the top. The outer predictive layer
+        // scales about (0.5, (offset + height) / height) in the unscaled sheet.
+        float BackScale(float length, float maxDistance) => length == 0 || float.IsNaN(length)
+            ? 1f : 1f - Math.Min(maxDistance * density, length) * progress / length;
+        if (progress != 0f && surfaceHeight > 0 && !float.IsNaN(offset))
+        {
+            var sx = BackScale((float)(_sheetSize.Width * scale), 48f);
+            var sy = BackScale(surfaceHeight, 24f);
+            var pivot = (offset + surfaceHeight) / surfaceHeight;
+            surface.RenderTransform = new MatrixTransform(new Matrix(sx, 0, 0, sy * overflowScale,
+                0, (1f - sy) * (pivot * surfaceHeight) / scale));
+        }
+        else surface.RenderTransform = new ScaleTransform(1, overflowScale);
         if (surface is MaterialSurface { Child: Border { Child: Control column } })
         {
             column.RenderTransformOrigin = new RelativePoint(.5, 0, RelativeUnit.Relative);
             var contentHeight = (float)(column.Bounds.Height * scale);
-            column.RenderTransform = new ScaleTransform(1, overflow > 0 && contentHeight > 0 ? 1f / ((contentHeight + overflow) / contentHeight) : 1);
+            // The content layers are inside windowInsetsPadding and use their own size.
+            var sx = BackScale((float)(column.Bounds.Width * scale), 48f);
+            var sy = BackScale(contentHeight, 24f);
+            var contentScale = sy == 0f ? 1f : sx / sy;
+            if (overflow > 0 && contentHeight > 0) contentScale *= 1f / ((contentHeight + overflow) / contentHeight);
+            column.RenderTransform = new ScaleTransform(1, contentScale);
         }
         return finalSize;
     }

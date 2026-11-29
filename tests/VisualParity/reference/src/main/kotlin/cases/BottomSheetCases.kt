@@ -56,7 +56,24 @@ class BottomSheetCases {
             fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { advance(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
             fun input(t:Long,action:String,p:Offset) { advance(t); host.input(action,p); host.draw() }
             sample("initial")
-            if(c.action.startsWith("semantics-")) {
+            if (c.action == "back-progress") {
+                val input = BackGestureInput()
+                dispatcher.addInput(input)
+                try {
+                    mutate(1000, "begin", false) { input.start() }
+                    mutate(17000, "quarter", false) { input.move(.25f) }
+                    times(32000)
+                    mutate(33000, "full", false) { input.move(1f) }
+                    times(48000)
+                    mutate(49000, "cancel", false) { input.cancel() }
+                    times(64000, 96000, 160000, 400000)
+                    mutate(401000, "restart", false) { input.start() }
+                    mutate(417000, "half", false) { input.move(.5f) }
+                    times(432000)
+                    mutate(433000, "complete", false) { input.finish() }
+                    times(448000, 496000, 624000, 1008000)
+                } finally { dispatcher.removeInput(input) }
+            } else if(c.action.startsWith("semantics-")) {
                 mutate(1000,"semantic-action",false) {
                     fun semantics(node:Any):List<SemanticsConfiguration> {
                         val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?

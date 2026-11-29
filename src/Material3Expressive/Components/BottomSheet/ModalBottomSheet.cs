@@ -129,6 +129,7 @@ public class ModalBottomSheet : ContentControl
         }
         if (change.Property == StateProperty) { Close(); Dispatcher.UIThread.Post(UpdatePresentation); }
         if (change.Property == IsOpenProperty) UpdatePresentation();
+        if (change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress) _ = CancelBackProgressAsync();
         if (change.Property == ScrimColorProperty || change.Property == ShouldDismissOnClickOutsideProperty) DrawScrim();
         if (change.Property == ScrimAnimationProperty) UpdateScrimTarget();
         if (change.Property == MaterialWindowInsets.ConsumedPaddingProperty) UpdateInsets();
@@ -236,8 +237,7 @@ public class ModalBottomSheet : ContentControl
     private void BackRequested(object? sender, DismissRequestedEventArgs e)
     {
         if (!ShouldDismissOnBackPress || _effects is not { } scope || _observedState is not { } state) return;
-        if (state.CurrentValue == SheetValue.Expanded && state.HasPartiallyExpandedState) _ = state.PartialExpandAsync();
-        else if (state.IsVisible) _sheet?.Dismiss(confirmBeforeHide: false);
+        if (state.IsVisible) _ = _sheet?.SettleBackAsync();
         else _ = scope.Launch(async _ =>
         {
             // Core's dialog-level settleToDismiss notifies even if hide is vetoed.
@@ -245,6 +245,14 @@ public class ModalBottomSheet : ContentControl
             finally { if (_observedState == state) RaiseEvent(new RoutedEventArgs(DismissRequestedEvent)); }
         }, "Modal bottom sheet back");
     }
+    internal bool CanTrackBack => IsPresented && ShouldDismissOnBackPress && _presenter?.IsTopModal == true;
+
+    /// <summary>Applies a continuous back gesture to the visible, topmost modal sheet.</summary>
+    public bool TryUpdateBackProgress(float progress) => _sheet?.TryUpdateBackProgress(progress) == true;
+    public Task CancelBackProgressAsync() => _sheet?.CancelBackProgressAsync() ?? Task.CompletedTask;
+    public Task CompleteBackProgressAsync() => CanTrackBack
+        ? _sheet!.CompleteBackProgressAsync() : CancelBackProgressAsync();
+
     public double OnPreScroll(double availableY, bool isUserInput = true) => IsPresented ? _sheet?.OnPreScroll(availableY, isUserInput) ?? 0 : 0;
     public double OnPostScroll(double availableY, bool isUserInput = true) => IsPresented ? _sheet?.OnPostScroll(availableY, isUserInput) ?? 0 : 0;
     public Task<double> OnPreFlingAsync(double availableY, CancellationToken cancellationToken = default) => IsPresented && _sheet is { } sheet ? sheet.OnPreFlingAsync(availableY, cancellationToken) : Task.FromResult(0d);
@@ -253,5 +261,6 @@ public class ModalBottomSheet : ContentControl
 
 internal sealed class ModalBottomSheetPresenter : ModalPresenter
 {
+    internal bool IsTopModal => IsActiveModal();
     public ModalBottomSheetPresenter() => EscapeOnKeyDown = true;
 }

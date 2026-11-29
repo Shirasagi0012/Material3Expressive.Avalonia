@@ -11,6 +11,11 @@
         <Button Content="Partial" Click="OnPartial" Margin="0,0,8,8" />
         <Button Content="Hide" Click="OnHide" Margin="0,0,8,8" />
       </WrapPanel>
+      <WrapPanel>
+        <Button Content="Preview back" Click="OnPreviewBack" Margin="0,0,8,8" />
+        <Button Content="Cancel back" Click="OnCancelBack" Margin="0,0,8,8" />
+        <Button Content="Complete back" Click="OnCompleteBack" Margin="0,0,8,8" />
+      </WrapPanel>
       <CheckBox Content="Allow dragging" IsChecked="{Binding GesturesEnabled, ElementName=Sheet, Mode=TwoWay}" />
       <CheckBox Content="Offer a partial stop only for tall sheets" IsCheckedChanged="OnAnchorPolicyChanged" />
       <CheckBox Content="Short content" IsCheckedChanged="OnShortContent" />

@@ -367,6 +367,63 @@ public class BottomSheetTests
         finally { System.Globalization.CultureInfo.CurrentUICulture = previous; }
     }
 
+    [AvaloniaFact]
+    public void BackPreviewUsesSheetAndInsetContentSizesAndInterruptsItsReturn()
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = Create(SheetValue.Expanded);
+        sheet.WindowInsets = new Thickness(11, 7, 5, 3);
+        Assert.False(sheet.TryUpdateBackProgress(.5f));
+        var window = DialogTests.Show(sheet);
+        try
+        {
+            var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
+            var column = ((Border)surface.Child!).Child!;
+            var offset = sheet.State.RequireOffset();
+            Assert.True(sheet.TryUpdateBackProgress(1));
+            window.UpdateLayout();
+            var sx = 1f - 48f / (float)surface.Bounds.Width;
+            var sy = 1f - 24f / (float)surface.Bounds.Height;
+            Assert.Equal(sx, surface.RenderTransform!.Value.M11, 6);
+            Assert.Equal(sy, surface.RenderTransform.Value.M22, 6);
+            Assert.Equal((1 - sy) * (offset + surface.Bounds.Height), surface.RenderTransform.Value.M32, 4);
+            var contentRatio = (1f - 48f / (float)column.Bounds.Width) / (1f - 24f / (float)column.Bounds.Height);
+            Assert.Equal(contentRatio, column.RenderTransform!.Value.M22, 6);
+            Assert.Equal(offset, sheet.State.CurrentOffset);
+
+            var returning = sheet.CancelBackProgressAsync();
+            Advance(clock, window, 3);
+            Assert.InRange(sheet.BackProgress, 0.01f, .99f);
+            Assert.True(sheet.TryUpdateBackProgress(1));
+            Advance(clock, window, 3);
+            Assert.True(returning.IsCompletedSuccessfully);
+            Assert.Equal(1f, sheet.BackProgress);
+            sheet.BackHandlerEnabled = false;
+            Assert.False(sheet.TryUpdateBackProgress(.5f));
+            Advance(clock, window, 75);
+            Assert.Equal(0f, sheet.BackProgress);
+            Assert.Equal(SheetValue.Expanded, sheet.State.CurrentValue);
+
+            sheet.BackHandlerEnabled = true;
+            Assert.True(sheet.TryUpdateBackProgress(.6f));
+            var commit = sheet.CompleteBackProgressAsync();
+            Advance(clock, window, 75);
+            Assert.True(commit.IsCompletedSuccessfully);
+            Assert.Equal(SheetValue.PartiallyExpanded, sheet.State.CurrentValue);
+            Assert.Equal(0f, sheet.BackProgress);
+            var dismissed = 0;
+            sheet.DismissRequested += (_, _) => dismissed++;
+            Assert.True(sheet.TryUpdateBackProgress(1));
+            _ = sheet.CompleteBackProgressAsync();
+            Advance(clock, window, 75);
+            Assert.Equal(1, dismissed);
+            Assert.Equal(SheetValue.Hidden, sheet.State.CurrentValue);
+            Assert.False(sheet.TryUpdateBackProgress(.25f));
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     private static BottomSheet Create(SheetValue initial = SheetValue.Hidden, double height = 400) => new()
     { Width = 800, Height = 600, State = new(initial), Content = new Border { Height = height, Background = Brushes.CornflowerBlue } };
     private static void Advance(MotionTestClockScope clock, Window window, int frames)

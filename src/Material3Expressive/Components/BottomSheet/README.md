@@ -194,3 +194,7 @@ Scaffold 只有多个锚点且允许手势时提供这些动作，未启用 Hidd
 
 这些是手柄下的虚拟自动化节点，不增加可见按钮、键盘 Tab 停靠点或布局空间；
 屏幕阅读器的实际平台呈现仍需真实设备验证。
+
+### 预览系统返回
+
+树内 `BottomSheet` 与 `ModalBottomSheet` 均可接收宿主提供的原始返回进度。每次移动调用 `sheet.TryUpdateBackProgress(progress)`，进度范围为 0 到 1；返回 false 表示当前面板未接手。取消调用 `await sheet.CancelBackProgressAsync()`，完成调用 `await sheet.CompleteBackProgressAsync()`。展开并有部分展开锚点时先收起，否则沿用关闭请求和应用的状态确认。Catalog 的面板示例提供预览、取消和完成按钮。

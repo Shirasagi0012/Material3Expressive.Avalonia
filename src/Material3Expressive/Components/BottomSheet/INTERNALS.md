@@ -66,7 +66,7 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
 ## 3. 已确认决定与已知差异
 
 - 本次任务授权非破坏性组件 API、内部适配与已有能力复用；不据此宣称所有上游差异已批准。
-- 尚未实现 Android 连续预测返回形变。树内 BottomSheet / BottomSheetScaffold 不包含模态行为。
+- 宿主可向 BottomSheet / ModalBottomSheet 提交连续返回事件。树内 BottomSheet / BottomSheetScaffold 不包含模态行为。
 - 原先因缺少共享 pre/post scroll 与可等待的 fling 分发而延期自动桥接，避免在组件内复制框架。
   本轮维护者明确授权补齐基础能力与修订待定决定：现在复用内部 MaterialScrollCoordinator，
   在原异步 pre-fling 事务后增加正文真实惯性与 post-fling 阶段，见 [共享决定 §39](../../../../docs/DECISIONS.md#39-物理滚动共享参与与异步释放)。
@@ -162,3 +162,11 @@ Core=320、Avalonia=319.99999131744516 DIP，sheet 高度相差约 0.000004 DIP�
 `bottom-sheet-semantics` 15 例为 8 equal / 4 withinTolerance / 3 different，执行错误 0、重复稳定。
 三类 expand 的 different 同属展开变换的浮点读数，实际调用状态与帧图已检查；真实系统屏幕阅读器仍未经验证。
 产物位于 `artifacts/visual-parity/runs/<运行名>/summary.md`；用例与行为测试跟踪在仓内，未改变容差或参考。
+
+### 连续返回手势
+
+固定 AndroidX 与 Core 的 `BottomSheet.kt` 同时定义进度变换、以窗口底边为支点的缩放和子内容纵向补偿。按原始进度应用 cubic(.1,.1,0,1)，最大横向缩小 48dp、纵向 24dp，各以实际像素尺寸为限。内容补偿读取扣除 Insets 后的尺寸，外层仍叠加越过顶锚点时的已有缩放。取消以默认 spring 回到原形；完成时有 partial 锚点的展开面板同时恢复比例并部分展开，隐藏分支保留手势比例，包括应用拒绝隐藏的情况。模态入口沿用窗口返回的最上层仲裁。Scaffold 的常驻面板沿用原行为。
+
+固定 Core 的 Skiko handler 将导航事件交给 Compose 导航分发器。Avalonia 的窗口按键只提供完成事件，连续进度由掌握手势的宿主提供；未在真实移动系统导航上验证。
+
+`bottom-sheet-back` 的 8 个双端场景共 96 个采样，重复稳定、无执行错误。状态、锚点和关闭请求一致，画面逐像素相同或在既有容差内。报告保留了变换后表面和内容在窗口坐标中的浮点读数差异。

@@ -9,17 +9,11 @@ import kotlinx.coroutines.launch
 
 @ParitySuite("navigation-drawer-back")
 class NavigationDrawerBackCases {
-    private class Input(private val edge:Int):NavigationEventInput() {
-        fun start()=dispatchOnBackStarted(NavigationEvent(swipeEdge=edge,progress=0f))
-        fun move(value:Float)=dispatchOnBackProgressed(NavigationEvent(swipeEdge=edge,progress=value))
-        fun cancel()=dispatchOnBackCancelled()
-        fun finish()=dispatchOnBackCompleted()
-    }
     @ParityScenario("progress") suspend fun progress(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
         val dispatcher=NavigationEventDispatcher()
         val owner=object:NavigationEventDispatcherOwner { override val navigationEventDispatcher=dispatcher }
-        val input=Input(if(c.action=="left")NavigationEvent.EDGE_LEFT else NavigationEvent.EDGE_RIGHT)
+        val input=BackGestureInput(if(c.action=="left")NavigationEvent.EDGE_LEFT else NavigationEvent.EDGE_RIGHT)
         dispatcher.addInput(input)
         // navigationevent-compose is a runtime dependency of the pinned ui-backhandler.
         // Supply its actual public composition local without changing the fixture's dependency locks.
