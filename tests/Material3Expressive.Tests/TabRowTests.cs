@@ -20,6 +20,93 @@ namespace Material3Expressive.Tests;
 
 public class TabRowTests
 {
+    [AvaloniaFact]
+    public void UnmeasuredStateCanSaveAndRestoreTheIntegerPosition()
+    {
+        var state = new TabRowScrollState();
+        Assert.Equal(int.MaxValue, state.MaxValue);
+        Assert.Equal(0, state.ViewportSize);
+        state.ScrollTo(int.MaxValue);
+        Assert.Equal(int.MaxValue, state.Value);
+        var restored = new TabRowScrollState(state.Value);
+        Assert.Equal(state.Value, restored.Value);
+        // ScrollState uses Float delta arithmetic even at the integer limits.
+        restored.ScrollTo(0);
+        Assert.Equal(-1, restored.Value);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HoistedPositionTracksNativeViewportAndReplacesStateWithoutChangingSelection(bool native)
+    {
+        using var clock = new MotionTestClockScope();
+        ItemsControl row = native ? new TabControl() : new TabRow();
+        row.Width = 240;
+        TabRowAppearance.SetIsScrollable(row, true);
+        for (var i = 0; i < 8; i++)
+        {
+            if (native) row.Items.Add(new TabItem { Header = $"Tab {i}" });
+            else row.Items.Add(new Tab { Content = $"Tab {i}" });
+        }
+        var state = new TabRowScrollState();
+        TabRowAppearance.SetScrollState(row, state);
+        var window = Show(row);
+        try
+        {
+            var viewer = row.GetVisualDescendants().OfType<TabRowChrome>().Single().Scroller;
+            Assert.Equal(240, state.ViewportSize);
+            Assert.Equal(viewer.Extent.Width - 240, state.MaxValue);
+            Assert.Equal(85f, state.ScrollTo(85));
+            Assert.Equal(85, viewer.Offset.X);
+            viewer.Offset = new Vector(120, 0);
+            window.UpdateLayout();
+            Assert.Equal(120, state.Value);
+            Assert.Equal(0, native ? ((TabControl)row).SelectedIndex : ((TabRow)row).SelectedIndex);
+
+            var replacement = new TabRowScrollState(64);
+            TabRowAppearance.SetScrollState(row, replacement);
+            window.UpdateLayout();
+            Assert.Equal(64, viewer.Offset.X);
+            state.ScrollTo(150);
+            Assert.Equal(64, viewer.Offset.X);
+            replacement.ScrollTo(int.MaxValue);
+            Assert.Equal(replacement.MaxValue, replacement.Value);
+            row.Width = 320;
+            window.UpdateLayout();
+            Assert.Equal(320, replacement.ViewportSize);
+            Assert.Equal(replacement.MaxValue, viewer.Offset.X);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ProgrammaticMotionIsInterruptedByJumpAndRetainsFractionalDeltas()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TabRowScrollState();
+        var row = new TabRow { Width = 240, ScrollState = state, IsScrollable = true };
+        for (var i = 0; i < 8; i++) row.Items.Add(new Tab { Content = $"Tab {i}" });
+        var window = Show(row);
+        try
+        {
+            Assert.Equal(.25f, state.DispatchRawDelta(.25f));
+            Assert.Equal(0, state.Value);
+            state.DispatchRawDelta(.25f);
+            Assert.Equal(1, state.Value);
+            var move = state.AnimateScrollToAsync(320, ComposeAnimation.AnimationScope.Get(row));
+            for (var i = 0; i < 5; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.InRange(state.Value, 2, 319);
+            state.ScrollTo(42);
+            for (var i = 0; i < 45; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(move.IsCompletedSuccessfully);
+            Assert.False(move.Result);
+            Assert.Equal(42, state.Value);
+            Assert.Equal(0, row.SelectedIndex);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, TabRowVariant.Primary)]
     [InlineData(false, TabRowVariant.Secondary)]

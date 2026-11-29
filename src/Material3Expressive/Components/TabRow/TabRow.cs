@@ -12,6 +12,8 @@ public class TabRow : ItemsControl
 {
     public static readonly StyledProperty<int> SelectedIndexProperty = AvaloniaProperty.Register<TabRow, int>(nameof(SelectedIndex));
     public static readonly AttachedProperty<TabRowVariant> VariantProperty = TabRowAppearance.VariantProperty;
+    public static readonly AttachedProperty<TabRowScrollState?> ScrollStateProperty = TabRowAppearance.ScrollStateProperty;
+    public TabRowScrollState? ScrollState { get => GetValue(ScrollStateProperty); set => SetValue(ScrollStateProperty, value); }
     public static readonly AttachedProperty<bool> IsScrollableProperty = TabRowAppearance.IsScrollableProperty;
     public static readonly AttachedProperty<double> EdgePaddingProperty = TabRowAppearance.EdgePaddingProperty;
     public static readonly AttachedProperty<double> MinTabWidthProperty = TabRowAppearance.MinTabWidthProperty;

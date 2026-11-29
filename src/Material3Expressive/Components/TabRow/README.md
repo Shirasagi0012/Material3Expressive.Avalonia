@@ -77,6 +77,18 @@ Catalog 的 Tooltip 示例提供受控 Tab 接入。
 初次布局和选择变化会自动居中；同一选择下调整窗口/内容宽度不会主动重新居中。
 用户滚轮/滚动手势会取消正在进行的自动居中。
 
+Primary / Secondary 滚动栏可使用外部 `TabRowScrollState` 浏览标签。将它赋给 `TabRow.ScrollState`，原生 `TabControl` 则使用附加属性 `TabRowAppearance.ScrollState`。例如在窗口初始化后：
+
+```csharp
+var position = new TabRowScrollState();
+albums.ScrollState = position;
+// 布局完成后向末尾浏览，当前选中项保持不变。
+await position.AnimateScrollToAsync(position.MaxValue, AnimationScope.Get(albums));
+position.ScrollTo(0);
+```
+
+`Value`、`MaxValue`、`ViewportSize` 使用物理像素，RTL 从逻辑起点计数。程序动画使用调用方的帧作用域，可传入自定义规格与 CancellationToken；正常结束返回 true，中断返回 false。`ScrollTo` 同步返回实际消耗的像素数。保存 Value 后可用 `new TabRowScrollState(value)` 恢复；初次布局和切换选中项仍遵循标签栏的居中规则。Legacy 的滚动状态由栏内部持有。
+
 `Variant="Legacy"` 提供固定基线旧 `TabRow` / `ScrollableTabRow` 的两种外观和行为，两个入口均可使用：
 
 ```xml

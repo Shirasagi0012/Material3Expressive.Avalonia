@@ -82,14 +82,18 @@ internal sealed class TabRowChrome : Panel
         Scroller.ScrollChanged -= ScrollChanged;
         base.OnDetachedFromVisualTree(e);
     }
-    private void ScrollChanged(object? sender, ScrollChangedEventArgs e) => InvalidateArrange();
+    private void ScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        Content.ReadViewportOffset();
+        InvalidateArrange();
+    }
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == TabRowAppearance.VariantProperty &&
             (e.GetOldValue<TabRowVariant>() == TabRowVariant.Legacy || e.GetNewValue<TabRowVariant>() == TabRowVariant.Legacy))
             Content.ResetVariantMotion();
         if (e.Property == TabRow.SelectedIndexProperty || e.Property == SelectingItemsControl.SelectedIndexProperty ||
-            e.Property == TabRowAppearance.IndicatorProperty ||
+            e.Property == TabRowAppearance.ScrollStateProperty || e.Property == TabRowAppearance.IndicatorProperty ||
             e.Property == TabRowAppearance.IndicatorMatchContentSizeProperty || e.Property == TabRowAppearance.VariantProperty || e.Property == TabRowAppearance.IsScrollableProperty ||
             e.Property == TabRowAppearance.EdgePaddingProperty || e.Property == TabRowAppearance.MinTabWidthProperty)
         {
@@ -228,14 +232,13 @@ internal sealed class TabRowContent : Panel
     public static readonly StyledProperty<Foundation.Motion.SpringSpec> ScrollAnimationProperty = AvaloniaProperty.Register<TabRowContent, Foundation.Motion.SpringSpec>(nameof(ScrollAnimation));
     public Foundation.Motion.SpringSpec ScrollAnimation { get => GetValue(ScrollAnimationProperty); set => SetValue(ScrollAnimationProperty, value); }
 
-    private Animatable<float>? _offset, _width, _scroll;
+    private Animatable<float>? _offset, _width;
+    private TabRowScrollState? _scrollState, _internalScrollState;
     private AnimationChildScope? _attachScope;
     private AnimationChildScope? _indicatorScope;
     private int? _selectedForScroll;
-    private float _scrollPrevious, _scrollFraction;
-    private bool _resetScroll;
     private int _scrollGeneration;
-    private CancellationTokenSource? _scrollRun;
+    private CancellationTokenSource? _centering;
     private readonly Dictionary<Animatable<float>, float> _requested = [];
     private TabRowChrome Chrome => this.GetVisualAncestors().OfType<TabRowChrome>().First();
     internal float IndicatorOffset => _offset?.Value ?? 0;
@@ -263,9 +266,8 @@ internal sealed class TabRowContent : Panel
     private void ClearMotion()
     {
         ClearIndicatorMotion();
-        _scroll = null; _selectedForScroll = null;
-        _scrollPrevious = _scrollFraction = 0; _scrollGeneration++;
-        _scrollRun?.Cancel(); _scrollRun?.Dispose(); _scrollRun = null;
+        SetScrollState(null);
+        _internalScrollState = null;
         _attachScope?.Dispose(); _attachScope = null;
     }
     private void ClearIndicatorMotion()
@@ -413,74 +415,83 @@ internal sealed class TabRowContent : Panel
         chrome.Indicator.Arrange(new Rect(center + MathUtils.DipToPx(IndicatorOffset, (float)scale) / scale - chrome.Scroller.Offset.X,
             dy + LayoutHeight - chrome.Indicator.DesiredSize.Height, width, chrome.Indicator.DesiredSize.Height));
     }
+    private void SetScrollState(TabRowScrollState? state)
+    {
+        if (ReferenceEquals(_scrollState, state)) return;
+        _scrollGeneration++;
+        _centering?.Cancel();
+        if (_scrollState is { } old) old.PropertyChanged -= ScrollStateChanged;
+        _selectedForScroll = null;
+        _scrollState = state;
+        if (state is not null) state.PropertyChanged += ScrollStateChanged;
+    }
+
+    private void ScrollStateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TabRowScrollState.ValueProperty && _scrollState is { } state)
+            Chrome.Scroller.Offset = new Vector(state.Value / LayoutHelper.GetLayoutScale(this), 0);
+    }
+
+    internal void ReadViewportOffset()
+    {
+        if (_scrollState is { } state)
+            state.SetViewportOffset(MathUtils.DipToPx(Chrome.Scroller.Offset.X, LayoutHelper.GetLayoutScale(this)));
+    }
+
     internal void UpdateScroll()
     {
         var chrome = Chrome;
-        var positions = this.GetVisualDescendants().OfType<TabRowItemsPanel>().FirstOrDefault()?.Positions ?? [];
-        if (positions.Length == 0 || chrome.SelectedIndex < 0 || chrome.SelectedIndex >= positions.Length) return;
+        if (!chrome.Scrollable || chrome.Owner is null)
+        {
+            SetScrollState(null);
+            _internalScrollState = null;
+            return;
+        }
+
         var scale = LayoutHelper.GetLayoutScale(this);
-        var position = positions[chrome.SelectedIndex];
+        var scroller = chrome.Scroller;
+        if (scroller.Viewport.Width <= 0 || _attachScope is not { } motion || motion.Lifetime.IsCancellationRequested) return;
+        var state = (!chrome.Legacy ? TabRowAppearance.GetScrollState(chrome.Owner) : null)
+            ?? (_internalScrollState ??= new TabRowScrollState());
+        var replacing = !ReferenceEquals(state, _scrollState);
+        SetScrollState(state);
+        var visible = MathUtils.DipToPx(scroller.Viewport.Width, scale);
+        state.SetLayout(Math.Max(0, MathUtils.DipToPx(scroller.Extent.Width - scroller.Viewport.Width, scale)), visible);
+        if (replacing) scroller.Offset = new Vector(state.Value / scale, 0);
+
+        var positions = this.GetVisualDescendants().OfType<TabRowItemsPanel>().FirstOrDefault()?.Positions ?? [];
+        if (chrome.SelectedIndex < 0 || chrome.SelectedIndex >= positions.Length || _selectedForScroll == chrome.SelectedIndex) return;
         var spec = ScrollAnimation;
         if (spec.Stiffness <= 0) return;
-        if (chrome.Scrollable && _selectedForScroll != chrome.SelectedIndex && this.IsAttachedToVisualTree()
-            && chrome.Scroller.Viewport.Width > 0 && _attachScope is { } motion && !motion.Lifetime.IsCancellationRequested)
+        var firstLayout = _selectedForScroll is null;
+        _selectedForScroll = chrome.SelectedIndex;
+        var generation = ++_scrollGeneration;
+        var position = positions[chrome.SelectedIndex];
+        var total = MathUtils.DipToPx(positions[^1].Right, scale) + MathUtils.DipToPx(chrome.EdgePadding, scale);
+        var target = Math.Clamp(MathUtils.DipToPx(position.Left, scale) - (visible / 2 - MathUtils.DipToPx(position.Width, scale) / 2),
+            0, Math.Max(0, total - visible));
+        if (target == state.Value) return;
+        _ = motion.Launch(async ct =>
         {
-            var firstLayout = _selectedForScroll is null;
-            _selectedForScroll = chrome.SelectedIndex;
-            var generation = ++_scrollGeneration;
-            var scroller = chrome.Scroller;
-            var total = MathUtils.DipToPx(positions[^1].Right, scale) + MathUtils.DipToPx(chrome.EdgePadding, scale);
-            var visible = MathUtils.DipToPx(scroller.Viewport.Width, scale);
-            var target = Math.Clamp(MathUtils.DipToPx(position.Left, scale) - (visible / 2 - MathUtils.DipToPx(position.Width, scale) / 2), 0, Math.Max(0, total - visible));
-            if (_scroll is null)
+            // Later selections commit after the outgoing animation has consumed this frame.
+            if (!firstLayout && !await motion.WaitForNextFrameAsync(ct)) return;
+            if (generation != _scrollGeneration) return;
+            using var centering = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _centering = centering;
+            try
             {
-                _scroll = new Animatable<float>(new FloatConverter(), 0f, VisibilityThresholds.Float);
-                motion.SubscribeValue(_scroll, current =>
-                {
-                    if (_resetScroll) return;
-                    // ScrollExtensions.animateScrollBy + ScrollState's Float accumulator.
-                    // Keep the integer physical scroll position and residual independently.
-                    var delta = current - _scrollPrevious;
-                    var value = MathUtils.DipToPx(scroller.Offset.X, scale);
-                    var absolute = value + delta + _scrollFraction;
-                    var maximum = Math.Max(0, MathUtils.DipToPx(scroller.Extent.Width - scroller.Viewport.Width, scale));
-                    var next = Math.Clamp(absolute, 0f, maximum);
-                    var consumed = next - value;
-                    var integer = MathUtils.RoundToInt(consumed);
-                    _scrollFraction = consumed - integer;
-                    _scrollPrevious += absolute != next ? consumed : delta;
-                    scroller.Offset = new Vector((value + integer) / scale, 0);
-                });
+                await state.AnimateScrollToAsync(target, motion, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f), centering.Token);
             }
-            _ = motion.Launch(async ct =>
+            finally
             {
-                // The mount's onLaidOut coroutine is already scheduled before the first
-                // frame. Later selection changes run after their composition frame; let
-                // the outgoing animation consume that frame before MutatorMutex cancellation.
-                if (!firstLayout && !await motion.WaitForNextFrameAsync(ct)) return;
-                if (generation != _scrollGeneration) return;
-                _resetScroll = true;
-                try
-                {
-                    await _scroll.StopAsync();
-                    if (_scroll is null) return;
-                    await _scroll.SnapToAsync(0f);
-                }
-                finally { _resetScroll = false; }
-                if (_scroll is null) return;
-                _scrollPrevious = 0;
-                if (ct.IsCancellationRequested) return;
-                _scrollRun?.Dispose(); _scrollRun = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                await _scroll.AnimateToAsync(motion, target - MathUtils.DipToPx(scroller.Offset.X, scale),
-                    new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, 0.01f), cancellationToken: _scrollRun.Token);
-            }, "Tab scroll target");
-        }
+                if (ReferenceEquals(_centering, centering)) _centering = null;
+            }
+        }, "Tab scroll target");
     }
+
     internal void InterruptScroll()
     {
-        // ScrollState's UserInput mutation cancels automatic centering, which uses the
-        // default priority. A later selected-index change is allowed to center again.
         _scrollGeneration++;
-        _scrollRun?.Cancel();
+        _scrollState?.Stop();
     }
 }

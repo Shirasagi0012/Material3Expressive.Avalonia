@@ -96,7 +96,12 @@
         <TabItem Header="Shared albums" />
       </TabControl>
       <TextBlock Text="Scrollable tabs" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-      <m3:TabRow IsScrollable="True" SelectedIndex="0">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Scroll to start" Click="OnScrollToStart" />
+        <Button Content="Animate to end" Click="OnScrollToEnd" />
+      </StackPanel>
+      <m3:TabRow Name="AlbumTabs" IsScrollable="True" SelectedIndex="0" MaxWidth="320">
+        <m3:TabRow.ScrollState><m3:TabRowScrollState /></m3:TabRow.ScrollState>
         <m3:Tab Content="All albums" IsSelected="True" Click="OnTabClick" />
         <m3:Tab Content="Recently added" Click="OnTabClick" />
         <m3:Tab Content="Favourites" Click="OnTabClick" />

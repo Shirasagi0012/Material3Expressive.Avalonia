@@ -15,6 +15,13 @@ public partial class TabRowDemo : Window
         AnimationScope.Initialize(this);
         InitializeComponent();
     }
+    private void OnScrollToStart(object? sender, RoutedEventArgs e) => AlbumTabs.ScrollState!.ScrollTo(0);
+    private async void OnScrollToEnd(object? sender, RoutedEventArgs e)
+    {
+        var state = AlbumTabs.ScrollState!;
+        await state.AnimateScrollToAsync(state.MaxValue, AnimationScope.Get(AlbumTabs));
+    }
+
     private void OnTabClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Tab tab || tab.FindAncestorOfType<TabRow>() is not { } row) return;

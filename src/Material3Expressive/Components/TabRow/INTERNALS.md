@@ -57,6 +57,10 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 自动滚动保留物理整数位置及 Float 余数累计，用户滚轮/滚动手势会取消正在进行的自动居中。
 手势、滚轮步长和惯性由 Avalonia ScrollViewer 提供。
 
+固定两仓 Foundation Scroll.kt 相同。依据本轮外部状态 API 授权，将原来仅供选中项居中使用的整数物理位置与 Float 余量移入 TabRowScrollState。Primary / Secondary 的 scrollState 形参对应 TabRow.ScrollState 或原生 TabRowAppearance.ScrollState；Legacy 继续采用内部状态。经过视口测量更新 maxValue 与 viewportSize；滚轮或原生偏移变化回写状态。程序动画和选择居中共用 animateScrollBy 的增量消费，实际滚动、跳转和新动画可中断旧任务。替换状态解除旧视口订阅并重新执行首次选择居中，调用方显式提供时钟的动画可在视口外继续；组件发起的居中随挂载释放。
+
+原生手势仍沿用既有输入适配。未提供 Foundation 任意 scroll block 或拖动交互源。未测量时 maxValue 为 Int.MaxValue；直接在固定 Core 的 ScrollState 上从 0 跳至该极值，再在恢复的状态上回到 0，Float 运算的实际结果依次为 2147483647 与 -1。这一极端边界保留上游行为。
+
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
 指示器模板由 Row 放在动画后的目标矩形内；默认 Primary 高 3、圆角 3，Secondary 高 3、矩形。
 它的 DataContext 是只供读取的 `IReadOnlyList<TabPosition>`，也可通过 `TabRow.TabPositions` 或
@@ -287,3 +291,9 @@ Secondary 对应 fillMaxWidth().height(height)，填可用宽、受外部高约�
 Secondary 改为起点对齐，其测量仍填可用宽度，修复后 `tab-indicator-defaults-verified` 的 33 例全部 equal、
 全部重复稳定、执行错误 0，原失败报告保留。已查看受限 Primary、RTL 自定义路径、显式宽 Secondary 的实际双图。
 六项新增行为与既有 48 项 Tab 回归、Catalog 构建通过；最后一次对齐修复已跑上述完整双端，新增定位断言也随本轮 2886 项全库测试通过。
+
+滚动状态双端用例 `tab-row-scroll-state-verified` 的 12 例均重复稳定、执行错误 0。
+独立行和原生模板的 LTR/RTL 动画中断四例完全一致。扩宽窗口的四例仅在 33 ms 改宽后、下一帧前不同
+（Core 的视口仍为 960 px，Avalonia 已为 1200 px），48 ms 的布局帧恢复一致。
+运行时换入新状态的四例在选中项重新居中的中间帧不同，96 ms 的示例为 Core 180 px、Avalonia 173 px；
+终点一致。原有选中居中反转回归 10 个采样、599 项观察完全一致。

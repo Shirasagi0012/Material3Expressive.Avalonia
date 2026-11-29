@@ -132,6 +132,7 @@ class TabRowCases {
         var scope:TabIndicatorScope?=null
         var legacyPositions:List<TabPosition> = emptyList()
         var scrollState:ScrollState?=null
+        var externalScrollState by mutableStateOf<ScrollState?>(null)
         @Composable
         fun Content() {
             MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
@@ -176,7 +177,7 @@ class TabRowCases {
                     indicator=legacyIndicator,divider=dividerContent,tabs=tabsContent)
                 else TabRow(selected,modifier,indicator=legacyIndicator,divider=dividerContent,tabs=tabsContent)
             } else if(config.scrollable) {
-                val state=rememberScrollState(); scrollState=state
+                val state=externalScrollState ?: rememberScrollState(); scrollState=state
                 if(primary) PrimaryScrollableTabRow(selected,modifier,edgePadding=config.edgePadding.toFloat().dp,minTabWidth=config.minTabWidth.toFloat().dp,
                     scrollState=state,indicator=indicatorContent,divider=dividerContent,tabs=tabsContent)
                 else SecondaryScrollableTabRow(selected,modifier,edgePadding=config.edgePadding.toFloat().dp,minTabWidth=config.minTabWidth.toFloat().dp,
