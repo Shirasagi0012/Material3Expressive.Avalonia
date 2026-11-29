@@ -1,3 +1,4 @@
+using Material3Expressive.Foundation.Motion;
 using Material3Expressive.Foundation.Rendering;
 // SearchBar.kt / ExpandedDockedSearchBarWithGap and DockedSearchBarLayout.
 // Copyright 2026 The Android Open Source Project; Apache-2.0.
@@ -101,51 +102,10 @@ public class ExpandedDockedSearchBarWithGap : ExpandedDockedSearchBar
     private sealed class SearchSlideSpring(SpringSpec<float> source, double scale)
         : SpringSpec<Vector>(source.DampingRatio, source.Stiffness), IFiniteAnimationSpec<Vector>
     {
-        public new IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<Vector> converter) => new PixelSlide(source, scale);
+        public new IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<Vector> converter) => new PixelVectorAnimation(source, scale);
     }
     private sealed class SearchSlideSpec(IFiniteAnimationSpec<float> source, double scale) : IFiniteAnimationSpec<Vector>
     {
-        public IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<Vector> converter) => new PixelSlide(source, scale);
-    }
-    private sealed class PixelSlide(IFiniteAnimationSpec<float> source, double scale) : IVectorizedFiniteAnimationSpec
-    {
-        private readonly IVectorizedFiniteAnimationSpec _spec = source.Vectorize(new FloatConverter());
-        public TimeSpan GetDuration(ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity)
-        {
-            var duration = TimeSpan.Zero;
-            for (var i = 0; i < initial.Length; i++)
-            {
-                var next = _spec.GetDuration([initial[i] * scale], [target[i] * scale], [velocity[i] * scale]);
-                if (next > duration) duration = next;
-            }
-            return duration;
-        }
-        public void GetValue(TimeSpan time, ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity, Span<double> destination)
-        {
-            Span<double> value = stackalloc double[1];
-            for (var i = 0; i < destination.Length; i++)
-            {
-                _spec.GetValue(time, [initial[i] * scale], [target[i] * scale], [velocity[i] * scale], value);
-                destination[i] = MathUtils.RoundToInt((float)value[0]) / scale;
-            }
-        }
-        public void GetVelocity(TimeSpan time, ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity, Span<double> destination)
-        {
-            Span<double> value = stackalloc double[1];
-            for (var i = 0; i < destination.Length; i++)
-            {
-                _spec.GetVelocity(time, [initial[i] * scale], [target[i] * scale], [velocity[i] * scale], value);
-                destination[i] = value[0] / scale;
-            }
-        }
-        public void GetEndVelocity(ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity, Span<double> destination)
-        {
-            Span<double> value = stackalloc double[1];
-            for (var i = 0; i < destination.Length; i++)
-            {
-                _spec.GetEndVelocity([initial[i] * scale], [target[i] * scale], [velocity[i] * scale], value);
-                destination[i] = value[0] / scale;
-            }
-        }
+        public IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<Vector> converter) => new PixelVectorAnimation(source, scale);
     }
 }

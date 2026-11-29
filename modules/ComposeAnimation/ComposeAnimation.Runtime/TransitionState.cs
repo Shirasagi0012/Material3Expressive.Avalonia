@@ -307,8 +307,7 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
                 var progress = animation is null
                     ? currentDuration <= TimeSpan.Zero
                         ? 1d
-                        : startFraction + (1d - startFraction) *
-                            Math.Clamp((double)animationPlayTime.Ticks / currentDuration.Ticks, 0, 1)
+                        : Math.Min(1d, startFraction + (double)playTime.Ticks / currentDuration.Ticks)
                     : Math.Clamp(animation.GetValue(playTime), 0, 1);
                 Fraction = progress;
                 transition.SeekToPlayTime(ToPlayTime(transition.TotalDuration, progress));

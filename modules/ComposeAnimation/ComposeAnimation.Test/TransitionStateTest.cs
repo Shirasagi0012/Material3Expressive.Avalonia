@@ -217,6 +217,27 @@ public class TransitionStateTest
         window.Close();
     });
 
+    [Fact]
+    public Task SeekableAnimate_TraversesOnlyTheRemainingDurationAfterSeek() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        var state = new SeekableTransitionState<bool>(false);
+        using var transition = new Transition<bool>(state);
+        var value = transition.AnimateDouble(s => s ? 100 : 0, _ =>
+            new TweenSpec<double>(Ms(100), easing: new Avalonia.Animation.Easings.LinearEasing()));
+        await state.SeekToAsync(true, .72);
+        var run = state.AnimateToAsync(window.AnimationRoot, true);
+        clock.Pump(Ms(0));
+        clock.Pump(Ms(16));
+        Assert.Equal(88, value.Value, 8);
+        clock.Pump(Ms(12));
+        Assert.True(run.IsCompleted);
+        Assert.True(await run);
+        Assert.Equal(100, value.Value);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

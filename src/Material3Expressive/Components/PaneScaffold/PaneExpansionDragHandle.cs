@@ -16,7 +16,7 @@ namespace Material3Expressive.Components;
 /// <summary>Horizontal divider gesture and accessible anchor action for a pane scaffold.</summary>
 public sealed class PaneExpansionDragHandle : Border
 {
-    private static readonly MaterialTranslations Strings = new("Material3Expressive.Components.PaneScaffold.PaneExpansionStrings.json");
+
     public static readonly StyledProperty<double> MinTouchTargetSizeProperty =
         AvaloniaProperty.Register<PaneExpansionDragHandle, double>(nameof(MinTouchTargetSize), 48, validate: n => double.IsFinite(n) && n >= 0);
     public double MinTouchTargetSize { get => GetValue(MinTouchTargetSizeProperty); set => SetValue(MinTouchTargetSizeProperty, value); }
@@ -134,11 +134,11 @@ public sealed class PaneExpansionDragHandle : Border
     {
         private PaneExpansionState? State => handle.Owner?.Expansion;
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Thumb;
-        protected override string? GetNameCore() => AutomationProperties.GetName(handle) ?? Strings.Get("DragHandleContentDescription");
+        protected override string? GetNameCore() => AutomationProperties.GetName(handle) ?? ThreePaneScaffold.Strings.Get("DragHandleContentDescription");
         protected override string? GetItemStatusCore() => AutomationProperties.GetItemStatus(handle) ??
-            (State?.CurrentAnchor is { } anchor ? Strings.Get("DragHandleStateDescription", null, Describe(anchor)) : null);
+            (State?.CurrentAnchor is { } anchor ? ThreePaneScaffold.Strings.Get("DragHandleStateDescription", null, Describe(anchor)) : null);
         protected override string? GetHelpTextCore() => AutomationProperties.GetHelpText(handle) ??
-            (State?.NextAnchor is { } anchor ? Strings.Get("DragHandleActionDescription", null, Describe(anchor)) : null);
+            (State?.NextAnchor is { } anchor ? ThreePaneScaffold.Strings.Get("DragHandleActionDescription", null, Describe(anchor)) : null);
         protected override object? GetProviderCore(Type type) => type == typeof(IInvokeProvider)
             ? State?.NextAnchor is null ? null : this : base.GetProviderCore(type);
         protected override IReadOnlyList<AutomationPeer> GetChildrenCore() => [];
@@ -150,8 +150,8 @@ public sealed class PaneExpansionDragHandle : Border
 
         private static string Describe(PaneExpansionAnchor anchor) => anchor switch
         {
-            PaneExpansionAnchor.Proportion p => Strings.Get("ProportionAnchorDescription", null, (int)(100 * p.Fraction)),
-            PaneExpansionAnchor.Offset o => Strings.Get(o.IsFromEnd ? "EndOffsetAnchorDescription" : "StartOffsetAnchorDescription", null, (int)o.Distance),
+            PaneExpansionAnchor.Proportion p => ThreePaneScaffold.Strings.Get("ProportionAnchorDescription", null, (int)(100 * p.Fraction)),
+            PaneExpansionAnchor.Offset o => ThreePaneScaffold.Strings.Get(o.IsFromEnd ? "EndOffsetAnchorDescription" : "StartOffsetAnchorDescription", null, (int)o.Distance),
             _ => throw new InvalidOperationException()
         };
     }

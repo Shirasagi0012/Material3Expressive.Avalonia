@@ -99,6 +99,10 @@ public sealed record ThreePaneScaffoldValue(PaneAdaptedValue Primary, PaneAdapte
             { CurrentDestination = current };
     }
 
+    internal bool IsInteractable(ThreePaneScaffoldRole role) => this[role] != PaneAdaptedValue.Hidden &&
+        (this[role] is PaneAdaptedValue.Levitated || !(Primary is PaneAdaptedValue.Levitated { Scrim: not null } ||
+            Secondary is PaneAdaptedValue.Levitated { Scrim: not null } || Tertiary is PaneAdaptedValue.Levitated { Scrim: not null }));
+
     // A destination change in the same visible configuration is not a new transition target.
     public bool Equals(ThreePaneScaffoldValue? other) => ReferenceEquals(this, other) ||
         other is not null && Primary == other.Primary && Secondary == other.Secondary && Tertiary == other.Tertiary;

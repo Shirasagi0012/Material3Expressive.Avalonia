@@ -75,3 +75,17 @@ if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
 列表－详情从列表开始，辅助窗格从主内容开始。默认返回上一种窗格布局，也支持逐条返回、按窗格角色返回或按内容键／布局返回。`CanNavigateBack` 和 `PeekPreviousScaffoldValue` 可在操作前查询。`NavigateBackAsync` 找不到匹配项时会清空历史并返回 false。默认使用全部目的地历史计算窗格；需要只看当前目的地时将 `IsDestinationHistoryAware` 设为 false。窗口变化时将新 directive 同时赋给布局和导航器。`ScaffoldState` 优先于 `Value`。
 
 返回手势可调用 `SeekBackAsync(fraction)` 预览；取消传 0，提交调用 `NavigateBackAsync`。预览保留真实历史。`Save()` 返回独立的角色及内容键数组，可传入导航器构造函数恢复。保存到磁盘时由应用序列化自己的内容键。Catalog 的 **Adaptive panes** 用内容键区分同一详情窗格中的两封邮件。
+
+## 窗格进出场
+
+将需要动画的内容包在 `AnimatedPane` 内。首选尺寸和边距设在包装控件上。窗口通过 `AnimationScope.Initialize(this)` 接入帧时钟。
+
+```xml
+<m3:ListDetailPaneScaffold.ListPane>
+  <m3:AnimatedPane m3:ThreePaneScaffold.PreferredWidth="280">
+    <ListBox ItemsSource="{Binding Messages}" />
+  </m3:AnimatedPane>
+</m3:ListDetailPaneScaffold.ListPane>
+```
+
+`Value` 和 `ScaffoldState` 两种入口均可驱动动画。左右滑动、延迟滑入、中心展开／收缩或模态淡入淡出由本次新旧窗格组合及物理顺序决定，`Motion` 可读出选择结果。使用 `EnterTransition`、`ExitTransition` 自定义进出场。`BoundsAnimationSpec` 控制持续显示的窗格，Rect 的四边使用物理像素。`Shape` 控制裁剪和浮层阴影的外形。退出时保留子控件至过渡完成。Catalog 的 **Adaptive panes** 会在窄窗口打开邮件时演示滑动切换。

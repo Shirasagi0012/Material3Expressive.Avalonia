@@ -64,13 +64,19 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
         return _state.SnapToAsync(target, cancellationToken);
     }
 
-    public Task SeekToAsync(float fraction, ThreePaneScaffoldValue? target = null, bool isPredictiveBackInProgress = false,
+    public async Task SeekToAsync(float fraction, ThreePaneScaffoldValue? target = null, bool isPredictiveBackInProgress = false,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _operation++;
         IsPredictiveBackInProgress = isPredictiveBackInProgress;
-        return _state.SeekToAsync(target ?? TargetState, fraction, cancellationToken);
+        var destination = target ?? TargetState;
+        if (_owner is { } owner && owner.PrepareMotion(TargetState, destination))
+        {
+            await _state.SeekToAsync(destination, 0, cancellationToken);
+            owner.MeasureMotionTarget();
+        }
+        await _state.SeekToAsync(destination, fraction, cancellationToken);
     }
 
     public async Task AnimateToAsync(ThreePaneScaffoldValue? target = null, IFiniteAnimationSpec<double>? animationSpec = null,
@@ -81,7 +87,13 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
         try
         {
             IsPredictiveBackInProgress = isPredictiveBackInProgress;
-            if (_scope is { } scope) await _state.AnimateToAsync(scope, target ?? TargetState, animationSpec, cancellationToken);
+            var destination = target ?? TargetState;
+            if (_owner is { } owner && owner.PrepareMotion(TargetState, destination))
+            {
+                await _state.SeekToAsync(destination, 0, cancellationToken);
+                owner.MeasureMotionTarget();
+            }
+            if (_scope is { } scope) await _state.AnimateToAsync(scope, destination, animationSpec, cancellationToken);
             else await _state.SnapToAsync(target ?? TargetState, cancellationToken);
         }
         finally

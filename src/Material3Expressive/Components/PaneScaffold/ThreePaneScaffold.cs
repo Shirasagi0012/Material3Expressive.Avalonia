@@ -12,6 +12,7 @@ namespace Material3Expressive.Components;
 /// <summary>Three Material pane slots sharing one partition and placement policy.</summary>
 public abstract partial class ThreePaneScaffold : Control
 {
+    internal static readonly MaterialTranslations Strings = new("Material3Expressive.Components.PaneScaffold.PaneStrings.json");
     public static readonly StyledProperty<PaneScaffoldDirective> DirectiveProperty =
         AvaloniaProperty.Register<ThreePaneScaffold, PaneScaffoldDirective>(nameof(Directive), PaneScaffoldDirective.Default);
     public PaneScaffoldDirective Directive { get => GetValue(DirectiveProperty); set => SetValue(DirectiveProperty, value); }
@@ -86,14 +87,17 @@ public abstract partial class ThreePaneScaffold : Control
 
     protected abstract IReadOnlyList<Role> PaneOrder { get; }
     protected abstract ThreePaneAdaptStrategies DefaultStrategies { get; }
-    internal ThreePaneScaffoldValue LayoutValue => ScaffoldState?.TargetState ?? Value ?? ThreePaneScaffoldValue.Calculate(Directive, DefaultStrategies);
+    internal ThreePaneScaffoldValue LayoutValue => _connected?.TargetState ?? ScaffoldState?.TargetState ?? RequestedValue;
+    private ThreePaneScaffoldValue RequestedValue => Value ?? ThreePaneScaffoldValue.Calculate(Directive, DefaultStrategies);
 
     protected void SetPane(Role role, Control? pane)
     {
         var slot = _panes[(int)role];
         if (slot.Child is { } previous) previous.PropertyChanged -= PaneChanged;
+        if (slot.Child is AnimatedPane old) old.Connect(null, role);
         slot.Child = pane;
         if (pane is not null) pane.PropertyChanged += PaneChanged;
+        UpdateStateConnection();
         InvalidateArrange();
     }
 
@@ -109,7 +113,7 @@ public abstract partial class ThreePaneScaffold : Control
         base.OnPropertyChanged(change);
         if (change.Property == ScaffoldStateProperty)
         {
-            if (this.IsAttachedToVisualTree()) ConnectScaffoldState(ScaffoldState);
+            UpdateStateConnection();
             InvalidateArrange();
         }
         if (change.Property == PaneExpansionStateProperty)
@@ -127,12 +131,16 @@ public abstract partial class ThreePaneScaffold : Control
         }
         if (change.Property == ExtraPaneProperty) SetPane(Role.Tertiary, ExtraPane);
         if (change.Property == DirectiveProperty || change.Property == ValueProperty || change.Property == FlowDirectionProperty)
+        {
+            if (_connected is not null) CommitRequestedValue();
             InvalidateArrange();
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ConnectScaffoldState(null);
+        _implicitState = null;
         Expansion.Detach(this);
         base.OnDetachedFromVisualTree(e);
     }
@@ -156,6 +164,30 @@ public abstract partial class ThreePaneScaffold : Control
     protected override Size ArrangeOverride(Size finalSize)
     {
         _layer.Arrange(new Rect(finalSize));
+        ArrangePanes(finalSize, LayoutValue, null);
+        return finalSize;
+    }
+
+    private void SelectScrim(ThreePaneScaffoldValue value, Size size)
+    {
+        Control? scrim = null;
+        for (var i = 0; i < _panes.Length; i++)
+        {
+            if (_panes[i].Child is not AnimatedPane pane) continue;
+            if (pane.GetScrim(value[(Role)i], size) is { } candidate &&
+                (value[(Role)i] != PaneAdaptedValue.Hidden || pane.Visibility.IsContentPresent))
+            {
+                scrim = candidate;
+                break;
+            }
+        }
+        if (scrim is null && _panes[(int)Role.Primary].Child is not AnimatedPane)
+            scrim = (value.Primary as PaneAdaptedValue.Levitated)?.Scrim;
+        _scrim.Child = scrim;
+    }
+
+    private void ArrangePanes(Size finalSize, ThreePaneScaffoldValue value, PixelRect[]? targetPass)
+    {
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         int Px(double value) => MathUtils.DipToPx((float)value, scale);
         var width = Px(finalSize.Width);
@@ -163,7 +195,6 @@ public abstract partial class ThreePaneScaffold : Control
         var columnGap = Px(Directive.HorizontalPartitionSpacerSize);
         var rowGap = Px(Directive.VerticalPartitionSpacerSize);
         var rtl = FlowDirection == FlowDirection.RightToLeft;
-        var value = LayoutValue;
         var order = rtl ? PaneOrder.Reverse() : PaneOrder;
         var present = order.Where(role => _panes[(int)role].Child is not null).ToArray();
         var expanded = present.Where(role => value[role] == PaneAdaptedValue.Expanded).ToArray();
@@ -217,7 +248,7 @@ public abstract partial class ThreePaneScaffold : Control
         }
 
         var expansion = Expansion;
-        expansion.OnMeasured(this, width, scale, rtl);
+        if (targetPass is null) expansion.OnMeasured(this, width, scale, rtl);
         if (!expansion.IsUnspecified && expanded.Length == 2)
         {
             var offset = expansion.DraggingOffset;
@@ -276,6 +307,23 @@ public abstract partial class ThreePaneScaffold : Control
             }
         }
 
+        foreach (var pane in present)
+        {
+            if (value[pane] is not PaneAdaptedValue.Levitated floating) continue;
+            var w = Math.Min(Preferred(pane, true), width);
+            var h = Math.Min(Preferred(pane, false), height);
+            var alignment = floating.Alignment.Point;
+            var x = MathUtils.RoundToInt((width - w) * (float)(rtl ? 1 - alignment.X : alignment.X));
+            var y = MathUtils.RoundToInt((height - h) * (float)alignment.Y);
+            placements[(int)pane] = new PixelRect(x, y, w, h);
+        }
+
+        if (targetPass is not null)
+        {
+            for (var i = 0; i < placements.Length; i++) targetPass[i] = placements[i] ?? _paneBounds[i];
+            return;
+        }
+
         var handleOffset = PaneExpansionState.Unspecified;
         if (expanded.Length == 2 && _handle.Child is not null)
         {
@@ -305,20 +353,9 @@ public abstract partial class ThreePaneScaffold : Control
                 (MathUtils.RoundToInt(height / 2f) - h / 2) / (double)scale, w / (double)scale, h / (double)scale));
         }
 
-        foreach (var pane in present)
-        {
-            if (value[pane] is not PaneAdaptedValue.Levitated floating) continue;
-            var w = Math.Min(Preferred(pane, true), width);
-            var h = Math.Min(Preferred(pane, false), height);
-            var alignment = floating.Alignment.Point;
-            var x = MathUtils.RoundToInt((width - w) * (float)(rtl ? 1 - alignment.X : alignment.X));
-            var y = MathUtils.RoundToInt((height - h) * (float)alignment.Y);
-            placements[(int)pane] = new PixelRect(x, y, w, h);
-        }
-
         // The default scrim slot for plain (non-AnimatedPane) content inspects the primary value first
         // and returns from the slot after that visit, including when its scrim is null.
-        _scrim.Child = (value.Primary as PaneAdaptedValue.Levitated)?.Scrim;
+        SelectScrim(value, finalSize);
         _scrim.IsVisible = _scrim.Child is not null;
         if (_scrim.IsVisible)
         {
@@ -329,19 +366,51 @@ public abstract partial class ThreePaneScaffold : Control
         for (var i = 0; i < _panes.Length; i++)
         {
             var slot = _panes[i];
-            slot.IsVisible = placements[i].HasValue;
-            if (placements[i] is not { } rect) continue;
+            var animated = slot.Child as AnimatedPane;
+            var levitated = value[(Role)i] is PaneAdaptedValue.Levitated;
+            var rect = placements[i];
+            var exiting = rect is null && animated?.Visibility.IsContentPresent == true &&
+                _connected is { } active && active.CurrentState != active.TargetState;
+            slot.IsVisible = rect.HasValue || exiting;
+            if (!slot.IsVisible)
+            {
+                if (animated is not null && (_connected is null || _connected.CurrentState == _connected.TargetState))
+                    animated.Visibility.IsVisible = false;
+                continue;
+            }
+            if (animated is not null) animated.Visibility.IsVisible = true;
+            var placed = rect ?? _paneBounds[i];
+            if (rect.HasValue)
+            {
+                _paneBounds[i] = placed;
+                _wasLevitated[i] = levitated;
+            }
+            if (animated is not null)
+            {
+                var fraction = _connected is { } state && state.CurrentState != state.TargetState ? state.ProgressFraction : 1;
+                placed = animated.Approach(placed, fraction);
+            }
             var margins = GetPaneMargins(slot.Child!);
-            var left = Math.Max(rect.X, Px(rtl ? margins.Right : margins.Left));
-            var right = Math.Min(rect.Right, width - Px(rtl ? margins.Left : margins.Right));
-            var top = Math.Max(rect.Y, Px(margins.Top));
-            var bottom = Math.Min(rect.Bottom, height - Px(margins.Bottom));
+            var left = Math.Max(placed.X, Px(rtl ? margins.Right : margins.Left));
+            var right = Math.Min(placed.Right, width - Px(rtl ? margins.Left : margins.Right));
+            var top = Math.Max(placed.Y, Px(margins.Top));
+            var bottom = Math.Min(placed.Bottom, height - Px(margins.Bottom));
             var bounds = new Rect((rtl ? width - right : left) / (double)scale, top / (double)scale,
                 Math.Max(0, right - left) / (double)scale, Math.Max(0, bottom - top) / (double)scale);
-            slot.ZIndex = value[(Role)i] is PaneAdaptedValue.Levitated ? 2 : 0;
+            if (animated is not null)
+            {
+                animated.SizeContent(bounds.Size, levitated);
+                animated.Interactable = value.IsInteractable((Role)i);
+            }
+            slot.ZIndex = exiting ? _wasLevitated[i] ? 2 : -1 : levitated ? 3 : 0;
             slot.Measure(bounds.Size);
             slot.Arrange(bounds);
         }
-        return finalSize;
+        if (_focusDestination != value.CurrentDestination)
+        {
+            _focusDestination = value.CurrentDestination;
+            if (Directive.ShouldAutoFocusCurrentDestination && _focusDestination is { } role && _panes[(int)role].Child is AnimatedPane { Interactable: true } destination)
+                destination.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible)?.Focus();
+        }
     }
 }
