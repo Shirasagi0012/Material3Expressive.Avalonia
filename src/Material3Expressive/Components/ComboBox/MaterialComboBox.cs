@@ -43,6 +43,22 @@ public static class MaterialComboBox
     public static IDataTemplate? GetLeadingIconTemplate(ComboBox owner) => owner.GetValue(LeadingIconTemplateProperty);
     public static void SetLeadingIconTemplate(ComboBox owner, IDataTemplate? value) => owner.SetValue(LeadingIconTemplateProperty, value);
 
+    public static readonly AttachedProperty<object?> TrailingIconProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, object?>("TrailingIcon", typeof(MaterialComboBox));
+    public static object? GetTrailingIcon(ComboBox owner) => owner.GetValue(TrailingIconProperty);
+    public static void SetTrailingIcon(ComboBox owner, object? value) => owner.SetValue(TrailingIconProperty, value);
+
+    public static readonly AttachedProperty<IDataTemplate?> TrailingIconTemplateProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, IDataTemplate?>("TrailingIconTemplate", typeof(MaterialComboBox));
+    public static IDataTemplate? GetTrailingIconTemplate(ComboBox owner) => owner.GetValue(TrailingIconTemplateProperty);
+    public static void SetTrailingIconTemplate(ComboBox owner, IDataTemplate? value) => owner.SetValue(TrailingIconTemplateProperty, value);
+
+    /// <summary>Shows the default rotating arrow when the trailing slot has no custom content or template.</summary>
+    public static readonly AttachedProperty<bool> ShowDropDownArrowProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, bool>("ShowDropDownArrow", typeof(MaterialComboBox), true);
+    public static bool GetShowDropDownArrow(ComboBox owner) => owner.GetValue(ShowDropDownArrowProperty);
+    public static void SetShowDropDownArrow(ComboBox owner, bool value) => owner.SetValue(ShowDropDownArrowProperty, value);
+
     public static readonly AttachedProperty<object?> SupportingTextProperty =
         AvaloniaProperty.RegisterAttached<ComboBox, object?>("SupportingText", typeof(MaterialComboBox), null);
     public static object? GetSupportingText(ComboBox owner) => owner.GetValue(SupportingTextProperty);

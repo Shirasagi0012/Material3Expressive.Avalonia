@@ -94,7 +94,11 @@
                 <ContentPresenter Name="Placeholder" Content="{TemplateBinding PlaceholderText}" Foreground="{TemplateBinding PlaceholderForeground}"
                     MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" IsHitTestVisible="False"
                     m3:MaterialText.Style="{m3:Typography BodyLarge}" />
-                <Panel Name="Trailing" Width="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}" Height="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}">
+                <Panel Name="Trailing" MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}">
+                  <m3:TextFieldIconPresenter Name="TrailingContent"
+                      Content="{TemplateBinding m3:MaterialComboBox.TrailingIcon}" ContentTemplate="{TemplateBinding m3:MaterialComboBox.TrailingIconTemplate}"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                      m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSize}}" />
                   <Viewbox Name="DropDownArrow" FlowDirection="LeftToRight" Width="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSize}}" Height="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSize}}"
                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                     <Canvas Width="24" Height="24">
@@ -148,6 +152,7 @@
       <Style Selector="^ /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedLabelColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedLeadingIconColor}}" /></Style>
       <Style Selector="^ /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedTrailingIconColor}}" /></Style>
+      <Style Selector="^ /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedTrailingIconColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedSupportingColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedPrefixColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedSuffixColor}}" /></Style>
@@ -164,6 +169,7 @@
       <Style Selector="^:focus-within /template/ m3|ComboBoxField, ^:dropdownopen /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedLabelColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Leading, ^:dropdownopen /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedLeadingIconColor}}" /></Style>
       <Style Selector="^:focus-within /template/ Viewbox#DropDownArrow, ^:dropdownopen /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedTrailingIconColor}}" /></Style>
+      <Style Selector="^:focus-within /template/ ContentPresenter#TrailingContent, ^:dropdownopen /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedTrailingIconColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Supporting, ^:dropdownopen /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedSupportingColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Prefix, ^:dropdownopen /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedPrefixColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Suffix, ^:dropdownopen /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedSuffixColor}}" /></Style>
@@ -176,6 +182,7 @@
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ m3|ComboBoxField, ^:error /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorLabelColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Leading, ^:error /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorLeadingIconColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ Viewbox#DropDownArrow, ^:error /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorTrailingIconColor}}" /></Style>
+      <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#TrailingContent, ^:error /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorTrailingIconColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Supporting, ^:error /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorSupportingColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Prefix, ^:error /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorPrefixColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Suffix, ^:error /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ErrorSuffixColor}}" /></Style>
@@ -191,6 +198,7 @@
       <Style Selector="^:disabled /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledLabelColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledLeadingIconColor}}" /></Style>
       <Style Selector="^:disabled /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledTrailingIconColor}}" /></Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledTrailingIconColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledSupportingColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledPrefixColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledSuffixColor}}" /></Style>
@@ -206,6 +214,7 @@
       <Style Selector="^ /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedLabelColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedLeadingIconColor}}" /></Style>
       <Style Selector="^ /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedTrailingIconColor}}" /></Style>
+      <Style Selector="^ /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedTrailingIconColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedSupportingColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedPrefixColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedSuffixColor}}" /></Style>
@@ -222,6 +231,7 @@
       <Style Selector="^:focus-within /template/ m3|ComboBoxField, ^:dropdownopen /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedLabelColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Leading, ^:dropdownopen /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedLeadingIconColor}}" /></Style>
       <Style Selector="^:focus-within /template/ Viewbox#DropDownArrow, ^:dropdownopen /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedTrailingIconColor}}" /></Style>
+      <Style Selector="^:focus-within /template/ ContentPresenter#TrailingContent, ^:dropdownopen /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedTrailingIconColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Supporting, ^:dropdownopen /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedSupportingColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Prefix, ^:dropdownopen /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedPrefixColor}}" /></Style>
       <Style Selector="^:focus-within /template/ ContentPresenter#Suffix, ^:dropdownopen /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.FocusedSuffixColor}}" /></Style>
@@ -234,6 +244,7 @@
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ m3|ComboBoxField, ^:error /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorLabelColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Leading, ^:error /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorLeadingIconColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ Viewbox#DropDownArrow, ^:error /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorTrailingIconColor}}" /></Style>
+      <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#TrailingContent, ^:error /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorTrailingIconColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Supporting, ^:error /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorSupportingColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Prefix, ^:error /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorPrefixColor}}" /></Style>
       <Style Selector="^[(m3|MaterialComboBox.IsError)=True] /template/ ContentPresenter#Suffix, ^:error /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.ErrorSuffixColor}}" /></Style>
@@ -249,6 +260,7 @@
       <Style Selector="^:disabled /template/ m3|ComboBoxField"><Setter Property="LabelBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledLabelColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledLeadingIconColor}}" /></Style>
       <Style Selector="^:disabled /template/ Viewbox#DropDownArrow"><Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledTrailingIconColor}}" /></Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#TrailingContent"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledTrailingIconColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Supporting"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledSupportingColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledPrefixColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.DisabledSuffixColor}}" /></Style>

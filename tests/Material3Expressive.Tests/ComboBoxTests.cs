@@ -21,6 +21,59 @@ namespace Material3Expressive.Tests;
 public class ComboBoxTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TrailingContentReplacesTheRotatingArrowAndKeepsNativeMenuInput(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            box.Items.Add("First");
+            var field = box.GetVisualDescendants().OfType<ComboBoxField>().Single();
+            var slot = field.Children.OfType<Panel>().Single(p => p.Name == "Trailing");
+            var arrow = slot.Children.OfType<Viewbox>().Single();
+            var editor = field.Children.OfType<ComboBoxInputHost>().Single();
+            Assert.Equal(48, slot.Bounds.Width);
+            var defaultWidth = editor.Bounds.Width;
+            MaterialComboBox.SetShowDropDownArrow(box, false);
+            window.UpdateLayout();
+            Assert.False(slot.IsVisible);
+            Assert.Equal(defaultWidth + 48, editor.Bounds.Width);
+            var icon = new Border { Width = 72, Height = 18, Background = Brushes.Black };
+            MaterialComboBox.SetTrailingIcon(box, icon);
+            window.UpdateLayout();
+            Assert.True(slot.IsVisible);
+            Assert.False(arrow.IsVisible);
+            Assert.Equal(72, slot.Bounds.Width);
+            Assert.Equal(defaultWidth - 24, editor.Bounds.Width);
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame();
+            var center = icon.TranslatePoint(new Point(36, 9), window)!.Value;
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
+            Settle(clock, window);
+            Assert.True(box.IsDropDownOpen);
+            Assert.Null(icon.RenderTransform);
+            box.IsDropDownOpen = false;
+            Settle(clock, window);
+            MaterialComboBox.SetTrailingIcon(box, null);
+            MaterialComboBox.SetTrailingIconTemplate(box, new FuncDataTemplate<object?>((_, _) => new Border { Width = 12 }));
+            window.UpdateLayout();
+            Assert.True(slot.IsVisible);
+            Assert.False(arrow.IsVisible);
+            Assert.Equal(48, slot.Bounds.Width);
+            MaterialComboBox.SetTrailingIconTemplate(box, null);
+            MaterialComboBox.SetShowDropDownArrow(box, true);
+            window.UpdateLayout();
+            Assert.True(arrow.IsVisible);
+            Assert.Equal(defaultWidth, editor.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

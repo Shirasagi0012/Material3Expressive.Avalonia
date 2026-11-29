@@ -100,7 +100,8 @@ internal sealed class ComboBoxField : Panel
     private TextBox? _input;
     private TextPresenter? _preedit;
     private Panel _trailing = null!;
-    private Visual _arrow = null!;
+    private Viewbox _arrow = null!;
+    private ContentPresenter _trailingContent = null!;
     private AnimationChildScope? _attachScope, _affixMotion;
     private Animatable<float>? _affixAlpha;
     private Animatable<float>? _labelProgress, _placeholderAlpha, _thickness;
@@ -156,7 +157,8 @@ internal sealed class ComboBoxField : Panel
         _floatingLabelStyle = (ContentPresenter)Children.Single(c => c.Name == "FloatingLabelStyle");
         _leading = (ContentPresenter)Children.Single(c => c.Name == "Leading");
         _trailing = (Panel)Children.Single(c => c.Name == "Trailing");
-        _arrow = (Visual)_trailing.Children.Single(c => c.Name == "DropDownArrow");
+        _trailingContent = (ContentPresenter)_trailing.Children.Single(c => c.Name == "TrailingContent");
+        _arrow = (Viewbox)_trailing.Children.Single(c => c.Name == "DropDownArrow");
         _prefix = (ContentPresenter)Children.Single(c => c.Name == "Prefix");
         _suffix = (ContentPresenter)Children.Single(c => c.Name == "Suffix");
         _placeholder = (ContentPresenter)Children.Single(c => c.Name == "Placeholder");
@@ -168,7 +170,7 @@ internal sealed class ComboBoxField : Panel
         _owner.PropertyChanged += OwnerChanged;
         _expandedLabelStyle.PropertyChanged += LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged += LabelEndpointChanged;
-        foreach (var slot in new[] { _leading, _prefix, _suffix, _supporting, _placeholder })
+        foreach (var slot in new[] { _leading, _trailingContent, _prefix, _suffix, _supporting, _placeholder })
             slot.PropertyChanged += SlotChanged;
         UpdateAccessibility();
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("ComboBox");
@@ -196,7 +198,7 @@ internal sealed class ComboBoxField : Panel
         if (_expandedLabelStyle != null) _expandedLabelStyle.PropertyChanged -= LabelEndpointChanged;
         if (_floatingLabelStyle != null) _floatingLabelStyle.PropertyChanged -= LabelEndpointChanged;
         if (_leading != null)
-            foreach (var slot in new[] { _leading, _prefix, _suffix, _supporting, _placeholder })
+            foreach (var slot in new[] { _leading, _trailingContent, _prefix, _suffix, _supporting, _placeholder })
                 slot.PropertyChanged -= SlotChanged;
         if (_input != null) _input.TemplateApplied -= InputTemplateApplied;
         if (_preedit != null) _preedit.PropertyChanged -= PreeditChanged;
@@ -280,6 +282,10 @@ internal sealed class ComboBoxField : Panel
         _leading.Content = leadingIcon;
         _leading.ContentTemplate = leadingTemplate;
         _leading.IsVisible = leadingIcon is not null || leadingTemplate is not null;
+        var customTrailing = _trailingContent.Content != null || _trailingContent.ContentTemplate != null;
+        _trailingContent.IsVisible = customTrailing;
+        _arrow.IsVisible = !customTrailing && MaterialComboBox.GetShowDropDownArrow(_owner);
+        _trailing.IsVisible = customTrailing || _arrow.IsVisible;
         var labelColor = new SolidColorBrush(PaintedLabelColor);
         var labelStyle = TextFieldLayout.InterpolateLabelStyle(_expandedLabelStyle, _floatingLabelStyle, _labelProgress?.Value ?? LabelTarget)
             ?? MaterialText.GetStyle(_label) ?? TextStyle.Empty;

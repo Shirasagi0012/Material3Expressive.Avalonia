@@ -64,7 +64,7 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 - 原先直接使用非虚拟的 `Popup.Close()`，选择后立即关闭；本轮修订为在实际关闭前完成退出，见下文。
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
 - 原决定使用 Avalonia 默认放置和翻转，使菜单保持在窗口内。本轮按菜单宽度变体的实测差异修订，依据和接入点见下文“菜单宽度”
-- 箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
+- 内置箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
 - 早期仅支持 Start，以保留最初只读菜单示例的默认锚点。依据本轮授权和两个固定源中相同的 TextFieldDefaults.kt、TextField.kt、OutlinedTextField.kt，现提供 Inside/Cutout 的展开、收起对齐及始终收起开关，Above 使用收起对齐。轮廓缺口在当前标签进度下按收起端对齐单独计算，RTL 由原生布局镜像处理。默认仍与原先的 Start 一致。早期前后缀缺口的接入见下文；尚无第二种 Baseline 菜单主题
 
 ## 菜单开闭过渡
@@ -130,3 +130,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 固定两仓 TextField.kt 与 OutlinedTextField.kt 的 shape 参数作用于字段容器。原生 ComboBox 早期只按 CornerRadius 绘制背景与描边。本轮依据用户授权复用现有 TextFieldDecoration，使切角、相对圆角和通用 MaterialShape 使用同一份路径计算、标签缺口、底线与形状相交、描边及订阅清理。字段装饰与编辑器、选中内容及 Popup 分别布局。
 
 `combo-box-field-shape` 的 24 例全部重复稳定、执行错误 0。22 例在原门禁内；Filled 焦点反向在四个中间帧仍有栅格差异。Outlined 带孔路径的 RTL 例中几何读数一致，内侧竖线的抗锯齿不同（1× 最大通道差 46，阈值 20）。4 项新增行为测试覆盖双向形状、尺寸和属性原地变化、恢复默认、编辑值及弹层。
+
+## 可替换的尾部图标
+
+原模板固定尾部箭头，以匹配只读 ExposedDropdownMenuSample。固定两仓 ExposedDropdownMenuDefaults.TrailingIcon 只对其内置向量使用 rotate，TextField 的 trailingIcon 插槽也允许传入任意内容或 null。依据本轮授权，新增 MaterialComboBox.TrailingIcon、TrailingIconTemplate 和 ShowDropDownArrow。两种字段主题复用 TextFieldIconPresenter、原有四状态颜色和图标尺寸 Token。48 DIP 是图标槽首选的最小尺寸；宽内容按剩余空间测量。关闭默认箭头且无自定义内容时释放槽及图标相邻的内边距减量。原生弹层的所有者仍是 ComboBox。
+
+尾部图标双端 `combo-box-trailing-icon` 的 12 例含两个方向、两种字段外观、无图标及 20 / 72 DIP 自定义内容；8 例精确相等、4 例容差内，均重复稳定、无执行错误，几何读数完全一致。Headless 另验证点击自定义内容打开原生菜单、菜单回收、仅提供模板以及恢复默认箭头。

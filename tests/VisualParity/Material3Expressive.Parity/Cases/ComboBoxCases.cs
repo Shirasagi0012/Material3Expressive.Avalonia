@@ -18,7 +18,7 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none", string Shape = "none");
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none", string Shape = "none", string Trailing = "arrow");
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
@@ -98,7 +98,7 @@ public sealed class ComboBoxCases
         host.Frame(0);
         // Focus can move a platform caret on the editable path. These cases stay non-editable;
         // error and theme keep raster, and the others record geometry and label progress.
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none" || config.Shape != "none"));
+        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none" || config.Shape != "none" || config.Trailing != "arrow"));
         long next = 16000;
         void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action change)
@@ -176,6 +176,8 @@ public sealed class ComboBoxCases
                 slots.Add(name, rectangle);
                 return rectangle;
             }
+            if (config.Trailing == "none") MaterialComboBox.SetShowDropDownArrow(Box, false);
+            if (config.Trailing is "custom" or "wide") MaterialComboBox.SetTrailingIcon(Box, Slot("trailing", config.Trailing == "wide" ? 72 : 20, 18));
             if (config.Label) MaterialComboBox.SetLabel(Box, Slot("label", config.LabelWidth, config.LabelHeight));
             if (config.Affixes is "prefix" or "both") MaterialTextField.SetPrefix(Box, Slot("prefix", 28, 16));
             if (config.Affixes is "suffix" or "both") MaterialTextField.SetSuffix(Box, Slot("suffix", 36, 12));
@@ -434,4 +436,22 @@ public sealed class ComboBoxFieldShapeCases
     public Task Static(CaptureWriter writer) => new ComboBoxCases().Static(writer);
     [ParityScenario("changes", Data = nameof(Changes))]
     public Task Dynamic(CaptureWriter writer) => new ComboBoxCases().Changes(writer);
+}
+
+[ParitySuite("combo-box-trailing-icon")]
+public sealed class ComboBoxTrailingIconCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var outlined in new[] { false, true })
+        foreach (var trailing in new[] { "none", "custom", "wide" })
+        foreach (var rtl in new[] { false, true })
+            yield return new($"{(outlined ? "outlined" : "filled")}.{trailing}.{(rtl ? "rtl" : "ltr")}",
+                "Optional trailing content and icon slot measurement",
+                new(Outlined: outlined, Trailing: trailing, Height: 96, Rtl: rtl, Error: trailing == "custom",
+                    Enabled: trailing != "wide", Slots: true));
+    }
+
+    [ParityScenario("static", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Static(writer);
 }
