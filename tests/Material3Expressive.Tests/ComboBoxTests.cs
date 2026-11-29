@@ -21,6 +21,108 @@ namespace Material3Expressive.Tests;
 public class ComboBoxTests
 {
     [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AffixesFollowSelectionOrEditableTextAndReleaseTheirWidth(bool editable, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.IsEditable = editable;
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            box.Items.Add("1");
+            MaterialComboBox.SetLabel(box, "Amount");
+            MaterialTextField.SetPrefix(box, new Border { Width = 20, Height = 12 });
+            MaterialTextField.SetSuffix(box, new Border { Width = 30, Height = 14 });
+            var other = new Button();
+            ((StackPanel)window.Content!).Children.Add(other);
+            window.UpdateLayout();
+            other.Focus();
+            Settle(clock, window);
+            var field = box.GetVisualDescendants().OfType<ComboBoxField>().Single();
+            var prefix = field.Children.OfType<ContentPresenter>().Single(p => p.Name == "Prefix");
+            var suffix = field.Children.OfType<ContentPresenter>().Single(p => p.Name == "Suffix");
+            var editor = field.Children.OfType<ComboBoxInputHost>().Single();
+            Assert.False(prefix.IsVisible);
+            Assert.False(suffix.IsVisible);
+            var available = editor.Bounds.Width;
+            if (editable) box.Text = "17"; else box.SelectedIndex = 0;
+            Settle(clock, window);
+            Assert.Equal(1, prefix.Opacity);
+            Assert.True(prefix.IsVisible && suffix.IsVisible);
+            Assert.Equal(available - prefix.Bounds.Width - suffix.Bounds.Width, editor.Bounds.Width);
+            Assert.Equal(0, editor.Padding.Left);
+            Assert.Equal(0, editor.Padding.Right);
+            Assert.Equal(2, prefix.Padding.Right);
+            Assert.Equal(2, suffix.Padding.Left);
+            var a = prefix.TranslatePoint(default, window)!.Value.X;
+            var b = suffix.TranslatePoint(default, window)!.Value.X;
+            Assert.True(rtl ? a > b : a < b);
+            MaterialTextField.SetPrefix(box, null);
+            window.UpdateLayout();
+            Assert.False(prefix.IsVisible);
+            Assert.True(suffix.IsVisible);
+            Assert.True(editor.Padding.Left > 0);
+            MaterialTextField.SetSuffix(box, null);
+            window.UpdateLayout();
+            Assert.Equal(available, editor.Bounds.Width);
+            Assert.True(editor.Padding.Right >= 0);
+            Assert.Equal(editable ? "17" : "1", editable ? box.Text : box.SelectedItem);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void AffixesReverseInFlightAndNewTemplatesUseTheCurrentPhase()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            MaterialComboBox.SetLabel(box, "Amount");
+            MaterialTextField.SetSuffix(box, "kg");
+            var other = new Button();
+            ((StackPanel)window.Content!).Children.Add(other);
+            window.UpdateLayout();
+            other.Focus();
+            Settle(clock, window);
+            var field = box.GetVisualDescendants().OfType<ComboBoxField>().Single();
+            var suffix = field.Children.OfType<ContentPresenter>().Single(p => p.Name == "Suffix");
+            box.Focus();
+            clock.SendFrame(clock.Now);
+            for (var i = 0; i < 3; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.InRange(suffix.Opacity, .001, .999);
+            other.Focus();
+            Settle(clock, window);
+            Assert.False(suffix.IsVisible);
+            box.Focus();
+            clock.SendFrame(clock.Now);
+            for (var i = 0; i < 3; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(suffix.IsVisible);
+            box.IsEnabled = false;
+            window.UpdateLayout();
+            Assert.False(suffix.IsVisible);
+            box.IsEnabled = true;
+            MaterialTextField.SetSuffix(box, null);
+            box.Focus();
+            Settle(clock, window);
+            MaterialTextField.SetPrefixTemplate(box, new FuncDataTemplate<object?>((_, _) => new Border { Width = 13 }));
+            window.UpdateLayout();
+            var prefix = field.Children.OfType<ContentPresenter>().Single(p => p.Name == "Prefix");
+            Assert.True(prefix.IsVisible);
+            Assert.Equal(1, prefix.Opacity);
+            Assert.IsType<Border>(prefix.Child);
+            MaterialTextField.SetPrefixTemplate(box, null);
+            window.UpdateLayout();
+            Assert.False(prefix.IsVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData("MaterialFilledComboBoxTheme", false)]
     [InlineData("MaterialOutlinedComboBoxTheme", false)]
     [InlineData("MaterialFilledComboBoxTheme", true)]

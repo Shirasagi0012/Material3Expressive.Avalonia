@@ -18,7 +18,7 @@ namespace Material3Expressive.Parity;
 public sealed record ComboBoxConfig(bool Outlined = false, bool Slots = false, bool Label = true,
     bool Enabled = true, bool Error = false, bool Dark = false, bool Rtl = false,
     double? Width = null, double? Height = null, double LabelWidth = 40, double LabelHeight = 12,
-    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false);
+    int Items = 0, int Selected = -1, string Action = "none", bool MatchAnchorWidth = true, double ItemWidth = 48, bool AtEnd = false, double? MenuMaxHeight = null, string ExpandedAlign = "Start", string MinimizedAlign = "Start", bool AlwaysMinimized = false, bool Above = false, string Affixes = "none");
 
 [ParitySuite("combo-box")]
 public sealed class ComboBoxCases
@@ -98,7 +98,7 @@ public sealed class ComboBoxCases
         host.Frame(0);
         // Focus can move a platform caret on the editable path. These cases stay non-editable;
         // error and theme keep raster, and the others record geometry and label progress.
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start"));
+        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none"));
         long next = 16000;
         void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action change)
@@ -175,6 +175,8 @@ public sealed class ComboBoxCases
                 return rectangle;
             }
             if (config.Label) MaterialComboBox.SetLabel(Box, Slot("label", config.LabelWidth, config.LabelHeight));
+            if (config.Affixes is "prefix" or "both") MaterialTextField.SetPrefix(Box, Slot("prefix", 28, 16));
+            if (config.Affixes is "suffix" or "both") MaterialTextField.SetSuffix(Box, Slot("suffix", 36, 12));
             if (config.Slots)
             {
                 MaterialComboBox.SetLeadingIcon(Box, Slot("leading", 24, 24));
@@ -381,6 +383,24 @@ public sealed class ComboBoxLabelPositionCases
                 new(Outlined: variant is "cutout" or "always-minimized", Slots: true, Height: 96, Rtl: rtl,
                     ExpandedAlign: "Center", MinimizedAlign: "End", Above: variant == "above",
                     AlwaysMinimized: variant == "always-minimized", Action: variant == "inside" ? "reverse" : "focus"));
+    }
+
+    [ParityScenario("changes", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ComboBoxCases().Changes(writer);
+}
+
+[ParitySuite("combo-box-affix")]
+public sealed class ComboBoxAffixCases
+{
+    public static IEnumerable<CaseData<ComboBoxConfig>> Configurations()
+    {
+        foreach (var outlined in new[] { false, true })
+        foreach (var action in new[] { "reverse", "focus", "error", "disable", "narrow" })
+            yield return new($"{(outlined ? "outlined" : "filled")}.{action}", "Prefix and suffix layout and opacity",
+                new(Outlined: outlined, Slots: true, Height: 96, Rtl: action is "focus" or "narrow",
+                    Width: action == "narrow" ? 132 : 280, AlwaysMinimized: action == "error",
+                    Affixes: action == "focus" ? "prefix" : action == "disable" ? "suffix" : "both",
+                    Action: action));
     }
 
     [ParityScenario("changes", Data = nameof(Configurations))]

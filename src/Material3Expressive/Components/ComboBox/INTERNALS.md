@@ -65,7 +65,7 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
 - 原决定使用 Avalonia 默认放置和翻转，使菜单保持在窗口内。本轮按菜单宽度变体的实测差异修订，依据和接入点见下文“菜单宽度”
 - 箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
-- 早期仅支持 Start，以保留最初只读菜单示例的默认锚点。依据本轮授权和两个固定源中相同的 TextFieldDefaults.kt、TextField.kt、OutlinedTextField.kt，现提供 Inside/Cutout 的展开、收起对齐及始终收起开关，Above 使用收起对齐。轮廓缺口在当前标签进度下按收起端对齐单独计算，RTL 由原生布局镜像处理。默认仍与原先的 Start 一致。没有 Prefix / Suffix，也没有第二种 Baseline 菜单主题
+- 早期仅支持 Start，以保留最初只读菜单示例的默认锚点。依据本轮授权和两个固定源中相同的 TextFieldDefaults.kt、TextField.kt、OutlinedTextField.kt，现提供 Inside/Cutout 的展开、收起对齐及始终收起开关，Above 使用收起对齐。轮廓缺口在当前标签进度下按收起端对齐单独计算，RTL 由原生布局镜像处理。默认仍与原先的 Start 一致。早期前后缀缺口的接入见下文；尚无第二种 Baseline 菜单主题
 
 ## 菜单开闭过渡
 
@@ -120,3 +120,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 原 `combo-box` 全族在 `combo-box-after-width-verified` 复跑 39 例，3 例精确、29 例容差内、7 例仍不同。剩余为 Filled / Outlined 的禁用、聚焦、空字段高度，以及有选中内容的菜单夹具。
 
 浮动标签位置双端 `combo-box-label-position` 在两个方向覆盖 Inside 反向、Cutout、Above 和常驻收起，8 例共 82 个采样。均重复稳定、无执行错误；所有收起和展开的水平位置读数一致。RTL Cutout 在 160 ms 时横坐标同为 66.25 DIP，纵坐标 Core 50.75、Avalonia 50.5 DIP。部分中间帧的标签、指示线和描边图像超差，八条时间线的 800 ms 末帧全在现有容差内。四项 Headless 测试另验证运行时切换对齐、强制收起和占位符共存。
+
+前后缀依据两端相同的 `internal/TextFieldImpl.kt`，复用 TextField 已提供给 TemplatedControl 的 Prefix、Suffix 及模板属性、BodyLarge 和各状态颜色。前后缀共用 FastEffects 透明度，值大于零才占用布局；输入区的首尾内边距分别转移给可见前后缀。无标签或常驻收起时即使空值也显示。第一个槽建立时根据当前阶段建立动画，最后一个槽移除或字段卸载时释放。原生可编辑值和选择模型仍直接使用未加装饰的内容。
+
+`combo-box-affix-verified` 的 10 例均重复稳定、执行错误 0，两个常驻前后缀的错误状态切换落在现有门禁内。首轮禁用时两端后缀留存不同；观察到 Core 重建字段装饰后，接入 IsEffectivelyEnabled 变化释放原透明度轨道。复跑中该帧两端均移除后缀；仍有既有标签复位、指示线及中间帧栅格差异。132 DIP RTL Filled 的最终截图在容差内，宽度为零的标签仍有 8 DIP 的横坐标差。5 项新增输入/布局测试覆盖两种编辑模式、RTL、反向、禁用、模板增删和剩余宽度。

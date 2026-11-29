@@ -21,7 +21,7 @@
           <ComboBoxItem>Hangzhou</ComboBoxItem>
           <ComboBoxItem>Nanjing</ComboBoxItem>
         </ComboBox>
-        <ComboBox Grid.Row="2" IsEditable="True" m3:MaterialComboBox.Label="Filter" PlaceholderText="Type or choose"
+        <ComboBox Grid.Row="2" IsEditable="True" m3:MaterialTextField.Prefix="Find" m3:MaterialComboBox.Label="Filter" PlaceholderText="Type or choose"
                   m3:MaterialComboBox.ExpandedLabelAlignment="Center" m3:MaterialComboBox.MinimizedLabelAlignment="End"
                   m3:MaterialComboBox.LeadingIcon="{m3:Symbol Search}">
           <ComboBoxItem>Apple</ComboBoxItem>
@@ -29,6 +29,7 @@
           <ComboBoxItem>Banana</ComboBoxItem>
         </ComboBox>
         <ComboBox Grid.Row="2" Grid.Column="1" Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
+                  m3:MaterialTextField.Prefix="Ref." m3:MaterialTextField.Suffix="(local)"
                   m3:MaterialComboBox.Label="Required" m3:MaterialComboBox.IsError="True" PlaceholderText="Choose a value"
                   m3:MaterialComboBox.AlwaysMinimizeLabel="True" m3:MaterialComboBox.MinimizedLabelAlignment="Center"
                   m3:MaterialComboBox.SupportingText="Choose a value" m3:MaterialComboBox.ErrorMessage="Required">

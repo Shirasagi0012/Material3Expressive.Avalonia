@@ -63,6 +63,9 @@ internal sealed class ComboBoxField : Panel
     public Thickness SupportingPadding { get => GetValue(SupportingPaddingProperty); set => SetValue(SupportingPaddingProperty, value); }
     public static readonly StyledProperty<double> IconAdjacentPaddingReductionProperty = AvaloniaProperty.Register<ComboBoxField, double>(nameof(IconAdjacentPaddingReduction), 12d);
     public double IconAdjacentPaddingReduction { get => GetValue(IconAdjacentPaddingReductionProperty); set => SetValue(IconAdjacentPaddingReductionProperty, value); }
+    public static readonly StyledProperty<double> AffixSpacingProperty =
+        AvaloniaProperty.Register<ComboBoxField, double>(nameof(AffixSpacing), 2d);
+    public double AffixSpacing { get => GetValue(AffixSpacingProperty); set => SetValue(AffixSpacingProperty, value); }
     public static readonly StyledProperty<Thickness> AboveLabelPaddingProperty = AvaloniaProperty.Register<ComboBoxField, Thickness>(nameof(AboveLabelPadding), new Thickness(4, 0, 4, 4));
     public Thickness AboveLabelPadding { get => GetValue(AboveLabelPaddingProperty); set => SetValue(AboveLabelPaddingProperty, value); }
     public static readonly StyledProperty<double> ExpandedLabelMinHeightProperty = AvaloniaProperty.Register<ComboBoxField, double>(nameof(ExpandedLabelMinHeight), 24d);
@@ -95,6 +98,7 @@ internal sealed class ComboBoxField : Panel
 
     private ComboBox? _owner;
     private ContentPresenter _label = null!, _leading = null!, _placeholder = null!, _supporting = null!;
+    private ContentPresenter _prefix = null!, _suffix = null!;
     private ContentPresenter _expandedLabelStyle = null!, _floatingLabelStyle = null!;
     private ComboBoxFieldDecoration? _decoration;
     private ComboBoxInputHost _editor = null!;
@@ -102,7 +106,8 @@ internal sealed class ComboBoxField : Panel
     private TextPresenter? _preedit;
     private Panel _trailing = null!;
     private Visual _arrow = null!;
-    private AnimationChildScope? _attachScope;
+    private AnimationChildScope? _attachScope, _affixMotion;
+    private Animatable<float>? _affixAlpha;
     private Animatable<float>? _labelProgress, _placeholderAlpha, _thickness;
     private Animatable<Color>? _labelColor, _containerColor, _indicatorColor;
     private bool _pending;
@@ -157,6 +162,8 @@ internal sealed class ComboBoxField : Panel
         _leading = (ContentPresenter)Children.Single(c => c.Name == "Leading");
         _trailing = (Panel)Children.Single(c => c.Name == "Trailing");
         _arrow = (Visual)_trailing.Children.Single(c => c.Name == "DropDownArrow");
+        _prefix = (ContentPresenter)Children.Single(c => c.Name == "Prefix");
+        _suffix = (ContentPresenter)Children.Single(c => c.Name == "Suffix");
         _placeholder = (ContentPresenter)Children.Single(c => c.Name == "Placeholder");
         _supporting = (ContentPresenter)Children.Single(c => c.Name == "Supporting");
         _editor = (ComboBoxInputHost)Children.Single(c => c.Name == "Editor");
@@ -166,7 +173,7 @@ internal sealed class ComboBoxField : Panel
         _owner.PropertyChanged += OwnerChanged;
         _expandedLabelStyle.PropertyChanged += LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged += LabelEndpointChanged;
-        foreach (var slot in new[] { _leading, _supporting, _placeholder })
+        foreach (var slot in new[] { _leading, _prefix, _suffix, _supporting, _placeholder })
             slot.PropertyChanged += SlotChanged;
         UpdateAccessibility();
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("ComboBox");
@@ -194,16 +201,24 @@ internal sealed class ComboBoxField : Panel
         if (_expandedLabelStyle != null) _expandedLabelStyle.PropertyChanged -= LabelEndpointChanged;
         if (_floatingLabelStyle != null) _floatingLabelStyle.PropertyChanged -= LabelEndpointChanged;
         if (_leading != null)
-            foreach (var slot in new[] { _leading, _supporting, _placeholder })
+            foreach (var slot in new[] { _leading, _prefix, _suffix, _supporting, _placeholder })
                 slot.PropertyChanged -= SlotChanged;
         if (_input != null) _input.TemplateApplied -= InputTemplateApplied;
         if (_preedit != null) _preedit.PropertyChanged -= PreeditChanged;
         _input = null; _preedit = null;
         _nameBinding?.Dispose(); _helpBinding?.Dispose();
         _nameBinding = _helpBinding = null;
+        ReleaseAffixMotion();
         _attachScope?.Dispose(); _attachScope = null;
         _owner = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void ReleaseAffixMotion()
+    {
+        _affixMotion?.Dispose();
+        _affixMotion = null;
+        _affixAlpha = null;
     }
 
     private void SlotChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -218,6 +233,8 @@ internal sealed class ComboBoxField : Panel
             e.Property == DataValidationErrors.HasErrorsProperty)
             UpdateAccessibility();
         if (e.Property == ComboBox.IsDropDownOpenProperty) UpdateArrow();
+        // Changing enabled recreates Core's field decoration. A running affix leaves the old transition with it.
+        if (e.Property == IsEffectivelyEnabledProperty) ReleaseAffixMotion();
         UpdateSlots();
         Retarget();
     }
@@ -274,6 +291,22 @@ internal sealed class ComboBoxField : Panel
         MaterialText.SetStyle(_label, labelStyle with { Foreground = labelColor });
         _label.Foreground = labelColor;
         _supporting.IsVisible = _supporting.Content != null;
+        var hasPrefix = _prefix.Content != null || _prefix.ContentTemplate != null;
+        var hasSuffix = _suffix.Content != null || _suffix.ContentTemplate != null;
+        if (hasPrefix || hasSuffix)
+        {
+            if (_affixMotion is null && _attachScope is { } parent)
+            {
+                _affixMotion = parent.CreateChild("ComboBox affixes");
+                _affixAlpha = new Animatable<float>(new FloatConverter(), Phase == 0 && Expanded ? 0f : 1f, VisibilityThresholds.Float);
+                _affixMotion.SubscribeValue(_affixAlpha, _ => UpdateSlots());
+            }
+        }
+        else ReleaseAffixMotion();
+        var affix = Math.Clamp(_affixAlpha?.Value ?? 0, 0, 1);
+        _prefix.IsVisible = hasPrefix && affix > 0;
+        _suffix.IsVisible = hasSuffix && affix > 0;
+        _prefix.Opacity = _suffix.Opacity = affix;
         var placeholder = Math.Clamp(_placeholderAlpha?.Value ?? 0, 0, 1);
         var empty = _owner.IsEditable
             ? string.IsNullOrEmpty(_owner.Text) && string.IsNullOrEmpty(_preedit?.PreeditText)
@@ -316,21 +349,24 @@ internal sealed class ComboBoxField : Panel
             Animate(_labelProgress!, LabelTarget, spatial);
             Animate(_placeholderAlpha!, Phase == 1 || Phase == 0 && !Expanded ? 1 : 0,
                 previous == 0 && Phase == 1 || previous == 2 && Phase == 0 ? slow : fast);
+            if (_affixAlpha is { } affix && _affixMotion is { } affixMotion)
+                Animate(affix, Phase == 0 && Expanded ? 0 : 1, fast, scope: affixMotion);
             Animate(_thickness!, ThicknessTarget, spatial, !_owner.IsEffectivelyEnabled);
             AnimateColor(_labelColor!, ColorOf(LabelBrush), false);
             AnimateColor(_containerColor!, ColorOf(ContainerBrush), false);
             AnimateColor(_indicatorColor!, ColorOf(IndicatorBrush), !_owner.IsEffectivelyEnabled);
 
-            void Animate(Animatable<float> value, float target, MotionSpring spec, bool snap = false)
+            void Animate(Animatable<float> value, float target, MotionSpring spec, bool snap = false, AnimationChildScope? scope = null)
             {
                 if (value.TargetValue == target && (!snap || !value.IsRunning)) return;
-                _ = motion.Launch(async token =>
+                var driver = scope ?? motion;
+                _ = driver.Launch(async token =>
                 {
                     // updateTransition preserves velocity; thickness uses animateAsState.
                     if (ReferenceEquals(value, _thickness)) await value.StopAsync();
                     if (token.IsCancellationRequested) return;
                     if (snap) await value.SnapToAsync(target);
-                    else await value.AnimateToAsync(motion, target, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, 0.01f), cancellationToken: token);
+                    else await value.AnimateToAsync(driver, target, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, 0.01f), cancellationToken: token);
                 }, "ComboBox scalar");
             }
             void AnimateColor(Animatable<Color> value, Color target, bool snap)
@@ -361,13 +397,15 @@ internal sealed class ComboBoxField : Panel
         var start = Round(_padding.Left); var end = Round(_padding.Right);
         var startPad = _leading.IsVisible ? Math.Max(0, start - IconAdjacentPaddingReduction) : start;
         var endPad = _trailing.IsVisible ? Math.Max(0, end - IconAdjacentPaddingReduction) : end;
-        _editor.Padding = _placeholder.Padding = new Thickness(startPad, 0, endPad, 0);
+        _prefix.Padding = new Thickness(startPad, 0, AffixSpacing, 0);
+        _suffix.Padding = new Thickness(AffixSpacing, 0, endPad, 0);
+        _editor.Padding = _placeholder.Padding = new Thickness(_prefix.IsVisible ? 0 : startPad, 0, _suffix.IsVisible ? 0 : endPad, 0);
         _label.Padding = Above ? AboveLabelPadding : Cutout ? default : new Thickness(startPad, 0, endPad, 0);
         _supporting.Padding = SupportingPadding;
         _label.MinHeight = Lerp(ExpandedLabelMinHeight, CollapsedLabelMinHeight, p);
         var occupied = 0d; var occupiedY = 0d;
         void Measure(Control child, double width, double height) => child.Measure(new Size(Math.Max(0, width), Math.Max(0, height)));
-        foreach (var child in new Control[] { _leading, _trailing })
+        foreach (var child in new Control[] { _leading, _trailing, _prefix, _suffix })
         {
             Measure(child, available.Width - occupied, maxHeight);
             occupied += child.DesiredSize.Width; occupiedY = Math.Max(occupiedY, child.DesiredSize.Height);
@@ -382,7 +420,8 @@ internal sealed class ComboBoxField : Panel
         Measure(_editor, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         Measure(_placeholder, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         occupiedY = Math.Max(occupiedY, Math.Max(_editor.DesiredSize.Height, _placeholder.DesiredSize.Height) + effectiveTop + bottom);
-        var middleWidth = Math.Max(Math.Max(_editor.DesiredSize.Width, _placeholder.DesiredSize.Width),
+        var affixWidth = _prefix.DesiredSize.Width + _suffix.DesiredSize.Width;
+        var middleWidth = Math.Max(Math.Max(_editor.DesiredSize.Width, _placeholder.DesiredSize.Width) + affixWidth,
             Cutout ? Lerp(_label.DesiredSize.Width, 0, p) : _label.DesiredSize.Width);
         var width = _leading.DesiredSize.Width + middleWidth + _trailing.DesiredSize.Width;
         if (Cutout) width = Math.Max(width, Round((_label.DesiredSize.Width + start + end) * p));
@@ -391,7 +430,7 @@ internal sealed class ComboBoxField : Panel
         Measure(_supporting, width, maxHeight - occupiedY);
         _aboveHeight = Above ? _label.DesiredSize.Height : 0;
         _supportingHeight = _supporting.DesiredSize.Height;
-        var inputHeight = new[] { _editor.DesiredSize.Height, _placeholder.DesiredSize.Height, Above ? 0 : Lerp(labelHeight, 0, p) }.Max();
+        var inputHeight = new[] { _editor.DesiredSize.Height, _placeholder.DesiredSize.Height, _prefix.DesiredSize.Height, _suffix.DesiredSize.Height, Above ? 0 : Lerp(labelHeight, 0, p) }.Max();
         var labelContribution = HasLabel && !Above && !Cutout
             ? Math.Max(Round(MinimizedLabelLineHeight), Lerp(0, labelHeight, new CubicBezierEasing(0.3, 0, 0.8, 0.15).Ease(p))) : 0;
         var actualTop = Cutout ? Lerp(top, Math.Max(top, labelHeight / 2), p) : top + labelContribution;
@@ -445,10 +484,12 @@ internal sealed class ComboBoxField : Panel
         Place(_label, Lerp(startX, endX, p), _cutoutTop + Lerp(startY, endY, p));
         double TextY(Control child) => yOffset + (HasLabel && !Cutout ? top + (Above ? 0 : labelHeight) :
             Math.Max(Center(child.DesiredSize.Height), Cutout ? labelHeight / 2 : 0));
-        var inputX = leading;
-        var inputWidth = width - inputX - trailing;
+        Place(_prefix, leading, TextY(_prefix));
+        var inputX = leading + _prefix.DesiredSize.Width;
+        var inputWidth = width - inputX - trailing - _suffix.DesiredSize.Width;
         Place(_editor, inputX, TextY(_editor), inputWidth);
         Place(_placeholder, inputX, TextY(_placeholder), inputWidth);
+        Place(_suffix, width - trailing - _suffix.DesiredSize.Width, TextY(_suffix));
         Place(_supporting, 0, yOffset + height, width);
         var cutoutProgress = Math.Clamp(p, 0f, 1f);
         var cutWidth = labelWidth * cutoutProgress;

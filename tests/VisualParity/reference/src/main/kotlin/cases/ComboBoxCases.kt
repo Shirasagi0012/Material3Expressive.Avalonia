@@ -24,7 +24,7 @@ data class ComboBoxConfig(val outlined: Boolean = false, val slots: Boolean = fa
     val enabled: Boolean = true, val error: Boolean = false, val dark: Boolean = false, val rtl: Boolean = false,
     val width: Double? = null, val height: Double? = null, val labelWidth: Double = 40.0, val labelHeight: Double = 12.0,
     val items: Int = 0, val selected: Int = -1, val action: String = "none", val matchAnchorWidth: Boolean = true, val itemWidth: Double = 48.0, val atEnd: Boolean = false, val menuMaxHeight: Double? = null,
-    val expandedAlign: String = "Start", val minimizedAlign: String = "Start", val alwaysMinimized: Boolean = false, val above: Boolean = false)
+    val expandedAlign: String = "Start", val minimizedAlign: String = "Start", val alwaysMinimized: Boolean = false, val above: Boolean = false, val affixes: String = "none")
 
 @ParitySuite("combo-box")
 class ComboBoxCases {
@@ -54,7 +54,7 @@ class ComboBoxCases {
             host.mount { scene.Content() }
             host.frame(-1000)
             host.frame(0)
-            fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme" || config.expandedAlign != "Start"))
+            fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme" || config.expandedAlign != "Start" || config.affixes != "none"))
             var next = 16000L
             fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
             fun change(time: Long, id: String, action: () -> Unit) {
@@ -124,13 +124,17 @@ class ComboBoxCases {
                                 } else null
                                 val leading: (@Composable () -> Unit)? = if (config.slots) ({ Slot("leading", 24.0, 24.0) }) else null
                                 val supporting: (@Composable () -> Unit)? = if (config.slots) ({ Slot("supporting", 60.0, 12.0) }) else null
+                                val prefix: (@Composable () -> Unit)? = if (config.affixes in setOf("prefix", "both"))
+                                    ({ Slot("prefix", 28.0, 16.0) }) else null
+                                val suffix: (@Composable () -> Unit)? = if (config.affixes in setOf("suffix", "both"))
+                                    ({ Slot("suffix", 36.0, 12.0) }) else null
                                 val state = rememberTextFieldState()
                                 val trailing: @Composable () -> Unit = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
                                 if (config.outlined) OutlinedTextField(state = state, modifier = modifier, enabled = enabled, readOnly = true, isError = error,
-                                    labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting,
+                                    labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting, prefix = prefix, suffix = suffix,
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 else TextField(state = state, modifier = modifier, enabled = enabled, readOnly = true, isError = error,
-                                    labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting,
+                                    labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting, prefix = prefix, suffix = suffix,
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
                                     matchAnchorWidth = config.matchAnchorWidth, modifier = when (config.action) {
@@ -235,6 +239,12 @@ class ComboBoxMenuMotionCases {
 
 @ParitySuite("combo-box-label-position")
 class ComboBoxLabelPositionCases {
+    @ParityScenario("changes")
+    suspend fun capture(writer: CaptureWriter) = ComboBoxCases().changes(writer)
+}
+
+@ParitySuite("combo-box-affix")
+class ComboBoxAffixCases {
     @ParityScenario("changes")
     suspend fun capture(writer: CaptureWriter) = ComboBoxCases().changes(writer)
 }
