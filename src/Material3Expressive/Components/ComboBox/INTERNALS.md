@@ -54,6 +54,14 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 项背景普通及禁用时为 StandardContainer，选中且启用时为 StandardSelectedContainer；内容按逻辑起点放置，不拉伸固定尺寸子内容。
 默认等宽时项不设置 `MaximumIntrinsicWidth`，因此可以跟着宽于 280 的字段伸展。`MenuItemChrome` 的键盘钩子只在 owner 是 `MenuItem` 时接入，这里只复用它的尺寸和颜色动画。
 
+## Vibrant 菜单与精确指针
+
+原来的配色来自 ExposedDropdownMenuSample 的单组 Standard 选择。依据本轮授权，Expressive 项也可通过已有的 MenuAppearance.ColorStyle 消费固定 MenuDefaults.kt 的 groupVibrantContainerColor 与 selectableItemVibrantColors。Popup 和原生容器沿逻辑树继承，禁用色优先于选中色；选中背景继续使用 MenuItemChrome 的颜色动画。Baseline 行使用它自己的 DropdownMenuItem 主题，显式 MenuBackground 继续覆盖默认表面色。
+
+固定的 DropdownMenuItemHorizontalArrangement 在精确指针模式下将 leading spacing 从 8 提高到 12 DIP。SelectableDropdownMenuItem 收到的是 exposed 示例显式传入的 ItemContentPadding，因此精确模式不会替换这个参数，勾的 LeadingIconSize 和行高也无需变化。
+
+双端 `combo-box-menu-appearance` 的 8 个静态行及 2 个间距切换/选择反向场景均在原门禁内。明暗真实弹层另两例的菜单配色、行位置与勾号一致，整图仍有字段选中值差异：原生选择框呈现选中项标记，Compose 夹具的锚点内容为空。保留两张整图及各自读数，运行 `20261129-163435-237cdf18`。
+
 ## 已接受的差异
 
 维护者在落地前确认：主题可以包含布局、动画和附加属性，选择、焦点、键盘和关闭仍交给 Avalonia 12.1.2 的 `ComboBox`。

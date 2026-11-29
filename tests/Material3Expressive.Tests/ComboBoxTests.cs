@@ -15,6 +15,9 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
+using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Tokens;
+using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Tests;
 
@@ -682,6 +685,59 @@ public class ComboBoxTests
             box.IsDropDownOpen = true;
             Settle(clock, window);
             Assert.Contains(Row(1).GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenExpressiveMenuTracksInheritedPalettePrecisionAndExplicitOverrides(bool explicitItems)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            if (explicitItems) { box.Items.Add(new ComboBoxItem { Content = "One" }); box.Items.Add(new ComboBoxItem { Content = "Two" }); }
+            else box.ItemsSource = new[] { "One", "Two" };
+            box.SelectedIndex = 0; box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var selected = (ComboBoxItem)box.ContainerFromIndex(0)!;
+            var other = (ComboBoxItem)box.ContainerFromIndex(1)!;
+            var popup = box.GetVisualDescendants().OfType<Popup>().Single();
+            var surface = popup.Child!.GetVisualDescendants().OfType<MaterialSurface>().Single(x => x.Name == "PART_MenuSurface");
+            var layout = selected.GetVisualDescendants().OfType<ComboBoxItemLayout>().Single();
+            Color Expected(MaterialTokenKey key)
+            {
+                Assert.True(TokenResolver.TryResolve(window, key, window.ActualThemeVariant, out var value));
+                return Assert.IsType<Color>(value);
+            }
+            Color Brush(IBrush? value) => Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
+            Assert.Equal(8, layout.LeadingSpacing);
+            MenuAppearance.SetColorStyle(box, MenuColorStyle.Vibrant);
+            MaterialPrecisionPointer.SetIsEnabled(box, true);
+            Settle(clock, window);
+            Assert.Equal(12, layout.LeadingSpacing);
+            Assert.Equal(Expected(Comp.Menu.VibrantContainer), Brush(surface.Background));
+            Assert.Equal(Expected(Comp.Menu.VibrantSelectedContainer), Brush(selected.Background));
+            Assert.Equal(Expected(Comp.Menu.VibrantText), Brush(other.Foreground));
+            other.IsEnabled = false;
+            Assert.Equal(Expected(Comp.Menu.VibrantDisabledContent), Brush(other.Foreground));
+            MenuAppearance.SetColorStyle(other, MenuColorStyle.Standard);
+            Assert.Equal(Expected(Comp.Menu.DisabledText), Brush(other.Foreground));
+            MaterialComboBox.SetMenuBackground(box, Brushes.Coral);
+            MenuAppearance.SetColorStyle(box, MenuColorStyle.Standard);
+            Settle(clock, window);
+            Assert.Equal(Colors.Coral, Brush(surface.Background));
+            Assert.Equal(Expected(Comp.Menu.StandardSelectedContainer), Brush(selected.Background));
+            MaterialComboBox.SetMenuVariant(box, ComboBoxMenuVariant.Baseline);
+            MenuAppearance.SetColorStyle(box, MenuColorStyle.Vibrant);
+            box.ClearValue(MaterialComboBox.MenuBackgroundProperty);
+            Settle(clock, window);
+            Assert.Equal(Expected(Comp.Menu.BaselineContainer), Brush(surface.Background));
+            Assert.DoesNotContain(selected.GetVisualDescendants(), c => c is ComboBoxSelectionIcon);
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.True(box.IsDropDownOpen);
         }
         finally { window.Close(); }
     }

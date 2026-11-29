@@ -155,6 +155,7 @@ public sealed class ComboBoxCases
             host.Window.Styles.Insert(0, new FluentTheme());
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedComboBoxTheme" : "MaterialFilledComboBoxTheme")!;
+            if (config.Action == "menu-vibrant") MenuAppearance.SetColorStyle(Box, MenuColorStyle.Vibrant);
             if (config.Action == "baseline-menu") MaterialComboBox.SetMenuVariant(Box, ComboBoxMenuVariant.Baseline);
             if (config.Action is "menu-cut" or "menu-tonal")
             {
@@ -264,7 +265,7 @@ public sealed class ComboBoxCases
                 var value = MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "combo-box.label-minimized-progress")]));
             }
-            if (config.Action is "menu-cut" or "menu-tonal" or "baseline-menu")
+            if (config.Action is "menu-cut" or "menu-tonal" or "baseline-menu" or "menu-vibrant")
             {
                 var popup = Box.GetVisualDescendants().OfType<Popup>().Single();
                 var surface = popup.Child!.GetVisualDescendants().OfType<MaterialSurface>().First();

@@ -120,6 +120,14 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 项内容默认按逻辑起点排列，可通过 ComboBoxItem.HorizontalContentAlignment 覆盖。
 Catalog 另有独立项预览按钮，可在不关闭弹层的情况下观察快速反选效果。
 
+Expressive 菜单使用共享的 `MenuAppearance.ColorStyle`。设置 `Vibrant` 会同时切换弹出表面、普通行、选中行、禁用行和勾号的色彩，单项可以单独覆盖。设置 `MaterialPrecisionPointer.IsEnabled="True"` 后，勾号槽与文字间距从 8 DIP 变为 12 DIP。官方 exposed 示例显式传入的 16 DIP 水平内边距保持原值。上述属性支持菜单打开期间切换，显式 MenuBackground 仍优先。
+
+```xml
+<ComboBox m3:MenuAppearance.ColorStyle="Vibrant"
+          m3:MaterialPrecisionPointer.IsEnabled="True"
+          ItemsSource="{Binding Cities}" />
+```
+
 Catalog 入口是主窗口的 ComboBox demo，也可以用 `dotnet run --project src/Material3Expressive.Catalog -- --combo-box` 直接打开。
 
 需要输入与选择解耦时，可使用独立的 [ExposedDropdownMenuBox](../ExposedDropdownMenu/README.md)。

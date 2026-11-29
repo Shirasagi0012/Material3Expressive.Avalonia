@@ -171,6 +171,9 @@
           </DataValidationErrors>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^[(m3|MenuAppearance.ColorStyle)=Vibrant]">
+        <Setter Property="m3:MaterialComboBox.MenuBackground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantContainer}}" />
+      </Style>
       <Style Selector="^[(m3|MaterialComboBox.MenuVariant)=Baseline]">
         <Setter Property="m3:MaterialComboBox.MenuBackground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContainer}}" />
         <Setter Property="m3:ComboBoxThemeDefaults.MenuCornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineShape}}" />
@@ -336,7 +339,14 @@
                   <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}" />
                 </MultiBinding>
               </m3:ButtonSurfaceState.CheckedCornerRadius>
-              <m3:ComboBoxItemLayout LeadingSpacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ComboBox.ItemLeadingSpacing}}">
+              <m3:ComboBoxItemLayout>
+                <m3:ComboBoxItemLayout.LeadingSpacing>
+                  <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}" Priority="Template">
+                    <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource TemplatedParent}" />
+                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ComboBox.ItemLeadingSpacing}" />
+                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.PrecisionContentSpacing}" />
+                  </MultiBinding>
+                </m3:ComboBoxItemLayout.LeadingSpacing>
                 <m3:ComboBoxSelectionIcon ClipToBounds="True"
                     SizeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
                     AlphaAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
@@ -359,6 +369,13 @@
       <Style Selector="^[(m3|MaterialComboBox.MatchAnchorWidth)=False] /template/ m3|MenuItemChrome">
         <Setter Property="MaximumIntrinsicWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MaxItemWidth}}" />
       </Style>
+      <Style Selector="^[(m3|MenuAppearance.ColorStyle)=Vibrant]">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantContainer}}" />
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantText}}" />
+      </Style>
+      <Style Selector="^[(m3|MenuAppearance.ColorStyle)=Vibrant] /template/ Viewbox#PART_Check">
+        <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantText}}" />
+      </Style>
       <Style Selector="^:selected">
         <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardSelectedContainer}}" />
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardSelectedContent}}" />
@@ -366,12 +383,26 @@
       <Style Selector="^:selected /template/ Viewbox#PART_Check">
         <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardSelectedContent}}" />
       </Style>
+      <Style Selector="^:selected[(m3|MenuAppearance.ColorStyle)=Vibrant]">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantSelectedContainer}}" />
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantSelectedContent}}" />
+      </Style>
+      <Style Selector="^:selected[(m3|MenuAppearance.ColorStyle)=Vibrant] /template/ Viewbox#PART_Check">
+        <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantSelectedContent}}" />
+      </Style>
       <Style Selector="^:disabled /template/ Viewbox#PART_Check">
         <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.DisabledIcon}}" />
       </Style>
       <Style Selector="^:disabled">
         <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}" />
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.DisabledText}}" />
+      </Style>
+      <Style Selector="^:disabled[(m3|MenuAppearance.ColorStyle)=Vibrant]">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantContainer}}" />
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantDisabledContent}}" />
+      </Style>
+      <Style Selector="^:disabled[(m3|MenuAppearance.ColorStyle)=Vibrant] /template/ Viewbox#PART_Check">
+        <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VibrantDisabledContent}}" />
       </Style>
     </ControlTheme>
   </Styles.Resources>

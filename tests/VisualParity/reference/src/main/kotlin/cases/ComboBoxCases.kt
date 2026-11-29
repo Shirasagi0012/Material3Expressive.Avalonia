@@ -155,11 +155,12 @@ class ComboBoxCases {
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 if (config.items > 0) ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
                                     matchAnchorWidth = config.matchAnchorWidth, modifier = when (config.action) {
-                                        "width", "open-close", "reopen", "interrupt", "menu-cut", "menu-tonal", "baseline-menu" -> menuProbe.modifier()
+                                        "width", "open-close", "reopen", "interrupt", "menu-cut", "menu-tonal", "baseline-menu", "menu-vibrant" -> menuProbe.modifier()
                                         "height" -> menuProbe.modifier().then(config.menuMaxHeight?.let { Modifier.heightIn(max = it.toFloat().dp) } ?: Modifier)
                                         else -> Modifier
                                     },
                                     containerColor = when (config.action) {
+                                        "menu-vibrant" -> MenuDefaults.groupVibrantContainerColor
                                         "baseline-menu" -> MenuDefaults.containerColor
                                         "menu-cut" -> Color(0xff66bbaa)
                                         "menu-tonal" -> MaterialTheme.colorScheme.surface
@@ -184,6 +185,7 @@ class ComboBoxCases {
                                             onClick = {}, contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
                                         else SelectableDropdownMenuItem(selected = index == config.selected, onClick = {},
                                             shapes = MenuDefaults.itemShape(index, config.items),
+                                            colors = if (config.action == "menu-vibrant") MenuDefaults.selectableItemVibrantColors() else MenuDefaults.selectableItemColors(),
                                             text = { Box(itemProbes[index].modifier().size(config.itemWidth.toFloat().dp, 16.dp).background(LocalContentColor.current)) },
                                             selectedLeadingIcon = { Icon(Icons.Filled.Check, null, Modifier.size(MenuDefaults.LeadingIconSize)) },
                                             contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
@@ -210,7 +212,7 @@ class ComboBoxCases {
             probes.forEach { (name, probe) -> result.add(ProbePoint(name, name, "field", probe.geometry().filter { it.name == "box" || it.name == "size" })) }
             if (config.label) result.add(ProbePoint("motion", "motion", "field", listOf(
                 number("labelProgress", progress.toDouble(), "ratio", category = "motion", definition = "combo-box.label-minimized-progress"))))
-            if (config.action in setOf("menu-cut", "menu-tonal", "baseline-menu"))
+            if (config.action in setOf("menu-cut", "menu-tonal", "baseline-menu", "menu-vibrant"))
                 result.add(ProbePoint("menu", "menu", null, menuProbe.geometry().filter { it.name == "box" || it.name == "size" }))
             if(config.action == "width") result += ProbePoint("menu","menu",null,listOf(
                 number("width",checkNotNull(menuProbe.coordinates).size.width / ComposeHost.RenderScale.toDouble(),"dip")))
