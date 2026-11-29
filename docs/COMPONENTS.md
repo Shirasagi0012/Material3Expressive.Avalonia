@@ -33,7 +33,7 @@
 
 | 组件 | 功能说明 | 使用指南 | 内部契约 | 状态说明 |
 | --- | --- | --- | --- | --- |
-| `TextField` | 填充与轮廓文本框、文本与选区状态、输入转换、原子编辑、共享撤销历史、独立动画容器、浮动标签和图标槽 | [README](../src/Material3Expressive/Components/TextField/README.md) | [INTERNALS](../src/Material3Expressive/Components/TextField/INTERNALS.md) | |
+| `TextField` / `StateTextField` | 填充与轮廓文本框、单行与限定行数的多行草稿、文本与选区状态、输入转换、原子编辑、共享撤销与草稿恢复、独立动画容器、浮动标签和图标槽 | [README](../src/Material3Expressive/Components/TextField/README.md) | [INTERNALS](../src/Material3Expressive/Components/TextField/INTERNALS.md) | |
 | `SearchBar` | 搜索顶栏、收起表面、停靠/带间隙弹层、普通/contained 全屏搜索、支持连续返回的受控原位全屏搜索、双轨进度与滚动状态恢复、跨弹层查询与选区、关闭策略及可定制路径的容器与输入 | [README](../src/Material3Expressive/Components/SearchBar/README.md) | [INTERNALS](../src/Material3Expressive/Components/SearchBar/INTERNALS.md) | 顶栏接入标准 Scaffold 主物理 ScrollViewer 和嵌套 Insets 消费；自定义宿主保留显式滚动策略 |
 | `SecureTextField` | 派生安全输入、末字符定时显示、显示模式及输入法/自动化导出保护 | [README](../src/Material3Expressive/Components/SecureTextField/README.md) | [INTERNALS](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) | 原生 TextBox 附加主题仍保留兼容入口 |
 | `NumericUpDown` | 数字增减微调框与内置步进按钮 | [README](../src/Material3Expressive/Components/NumericUpDown/README.md) | - | |

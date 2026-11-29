@@ -23,6 +23,7 @@
       <StackPanel Orientation="Horizontal" Spacing="16">
         <CheckBox x:Name="AllowEscape" Content="Escape 关闭" IsChecked="True" IsCheckedChanged="DismissalPolicyChanged" />
         <CheckBox x:Name="AllowOutside" Content="弹层外点击关闭" IsChecked="True" IsCheckedChanged="DismissalPolicyChanged" />
+        <CheckBox Content="多行查询" IsCheckedChanged="QueryLinesChanged" />
       </StackPanel>
       <StackPanel x:Name="PopupPlacementOptions" Orientation="Horizontal" Spacing="16">
         <CheckBox x:Name="KeepOnScreen" Content="将停靠弹层保持在窗口内" IsCheckedChanged="DismissalPolicyChanged" />

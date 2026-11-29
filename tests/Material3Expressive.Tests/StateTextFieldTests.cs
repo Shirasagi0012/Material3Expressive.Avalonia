@@ -7,6 +7,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
+using Avalonia.VisualTree;
+using Avalonia.Media;
 using Material3Expressive.Components;
 using Xunit;
 
@@ -14,6 +16,50 @@ namespace Material3Expressive.Tests;
 
 public class StateTextFieldTests
 {
+    [AvaloniaFact]
+    public void LineLimitsPreserveRawTextAndSwitchBetweenSearchSubmissionAndLineBreak()
+    {
+        using var clock = new MotionTestClockScope();
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextFieldLineLimits.MultiLine(0, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextFieldLineLimits.MultiLine(4, 3));
+        Assert.True(new StateTextField().AcceptsReturn);
+        var search = new SearchBarInputField { State = new SearchBarState() };
+        var submissions = 0;
+        search.SearchRequested += (_, _) => submissions++;
+        var window = DialogTests.Show(search);
+        try
+        {
+            search.Focus();
+            Assert.False(search.AcceptsReturn);
+            window.KeyTextInput("a\r\nb\nc");
+            Assert.Equal("a\r\nb\nc", search.EditingState.Text);
+            Assert.Equal(new TextSelection(6, 6), search.EditingState.Selection);
+            var presenter = search.FindDescendantOfType<SecureTextPresenter>()!;
+            Assert.Equal("a\uFEFF b c", presenter.DisplayedText);
+            search.EditingState.Edit(edit => edit.Selection = new(4, 1));
+            search.LineLimits = TextFieldLineLimits.MultiLine(2, 3);
+            Assert.Equal(new TextSelection(4, 1), search.EditingState.Selection);
+            Assert.Equal((2, 3, TextWrapping.Wrap), (search.MinLines, search.MaxLines, search.TextWrapping));
+            Assert.Equal("a\uFEFF b c", presenter.DisplayedText);
+            search.EditingState = new TextFieldState(search.EditingState.Text, search.EditingState.Selection);
+            Assert.True(presenter.TextLayout.TextLines.Count > 1);
+            search.EditingState.SetTextAndPlaceCursorAtEnd("q");
+            Enter();
+            Assert.Equal(("q\n", 0), (search.EditingState.Text, submissions));
+            search.LineLimits = TextFieldLineLimits.SingleLine;
+            Assert.Single(presenter.TextLayout.TextLines);
+            Enter();
+            Assert.Equal(("q\n", 1), (search.EditingState.Text, submissions));
+            Assert.Equal((1, 1, TextWrapping.NoWrap), (search.MinLines, search.MaxLines, search.TextWrapping));
+        }
+        finally { window.Close(); }
+        void Enter()
+        {
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        }
+    }
+
     [Fact]
     public void EditIsAtomicAndCallbackFailureOrNestedEditLeavesOriginalValue()
     {

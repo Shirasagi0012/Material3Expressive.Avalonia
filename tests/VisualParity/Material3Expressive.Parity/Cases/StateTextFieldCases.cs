@@ -35,7 +35,7 @@ public sealed class StateTextFieldCases
         host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
         host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
         var state = new TextFieldState("draft", new(4, 1));
-        var editor = new StateTextField { EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
+        var editor = new StateTextField { LineLimits = TextFieldLineLimits.SingleLine, EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
         if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLength(4)

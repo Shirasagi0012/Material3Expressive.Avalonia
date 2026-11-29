@@ -80,6 +80,12 @@ public partial class ExpandedSearchBarDemo : Window
         Status.Text = $"已重建：展开 {saved.Progress:P0}，内容 {saved.ContentProgress:P0}。";
     }
     private void CloseSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToCollapsedAsync();
+    private void QueryLinesChanged(object? sender, RoutedEventArgs e)
+    {
+        if (SearchAnchor is null || Query is null) return;
+        SearchAnchor.LineLimits = Query.LineLimits = sender is CheckBox { IsChecked: true }
+            ? TextFieldLineLimits.MultiLine(1, 3) : TextFieldLineLimits.SingleLine;
+    }
     private void DismissalPolicyChanged(object? sender, RoutedEventArgs e)
     {
         if (Root is null || AllowEscape is null || AllowOutside is null || KeepOnScreen is null || PlatformWidth is null || ConsumeOutside is null) return;

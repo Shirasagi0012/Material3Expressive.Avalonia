@@ -64,7 +64,7 @@ public class SecureTextField : TextBox
     {
         base.OnApplyTemplate(e);
         _presenter = e.NameScope.Find<SecureTextPresenter>("PART_TextPresenter");
-        _presenter?.RefreshObfuscation();
+        _presenter?.RefreshDisplay();
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
@@ -113,7 +113,7 @@ public class SecureTextField : TextBox
         if (_revealIndex == insertion) return;
         CancelHide();
         _revealIndex = insertion;
-        _presenter?.RefreshObfuscation();
+        _presenter?.RefreshDisplay();
         if (_revealScope is null)
         {
             HideRevealedCharacter();
@@ -133,7 +133,7 @@ public class SecureTextField : TextBox
         CancelHide();
         if (_revealIndex == -1) return;
         _revealIndex = -1;
-        _presenter?.RefreshObfuscation();
+        _presenter?.RefreshDisplay();
     }
 
     private void CancelHide()
@@ -186,7 +186,7 @@ public class SecureTextField : TextBox
         {
             if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
                 HideRevealedCharacter();
-            _presenter?.RefreshObfuscation();
+            _presenter?.RefreshDisplay();
         }
     }
 

@@ -301,3 +301,11 @@ state-text-field 新增两个 filter 场景、28 次采样。定向替换、超�
 TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManager.Saver 的暂存、撤销及重做操作。上游另存的可选富文本样式依赖尚未移植的样式缓冲区。单个操作序列化时间戳、索引、前后文本及选区；固定 TextUndoOperation.Saver 不写入 canMerge，恢复后取默认 true。Avalonia 在快照边界保留这一行为，也保留尚未 flush 的新分支与原有 redo 栈。Restore 先核验两个栈均可从暂存前的文本回放，随后才公开新状态。快照不保留平台输入法会话。
 
 text-field-history 的两个 restore 场景共 36 次采样，参考端执行真实 Saver，Avalonia 端执行 JSON 往返。恢复后的再次合并、撤销、重做、分支以及所有选区和可用性读数相同。36 张整图仍超差。行为测试另验证损坏快照、独立副本和撤销/重做同时非空。
+
+### 状态字段的行数与换行显示
+
+固定 Foundation 的 TextFieldLineLimits 区分单行与多行上下限。多行默认 1 到 Int.MAX_VALUE。Avalonia 的 MaxLines 以 0 表示无限，多行滚动轴为纵向，单行为横向。编辑区边界由现有布局和 ScrollViewer 执行。桌面 Enter 在多行插入 LF。单行显示转换仅修改送入 TextLayout 的字符，将 LF 替换为空格、CR 替换为 U+FEFF，保留 UTF-16 索引、原始选区和文本。普通 TextBox 和 SecureTextField 继续走各自的原生布局或掩码显示。
+
+两份固定 BasicTextField.kt 在创建 TransformedTextFieldState 时记忆编辑状态、码点转换和输出转换，未将 lineLimits 作为键。因而单独修改行数时，换行显示转换仍沿用首次挂载的值。模板内的文本呈现器按相同生命周期选择转换，更换 EditingState 即使文本值相同也重新布局。
+
+固定 TextFieldLayoutStateCache 按当前行模式即时设置 TextMeasurer.maxLines，单行上限为 1，即使旧的显示转换仍保留多行原文。因此从多行切到单行时，布局保留第一行。双端 text-field-lines 的 Filled 与 Search 共 20 次采样，字段边界、原文、选区结束位置及搜索提交次数都相同。20 张整图仍有文字或插入符差异。Filled 在输入换行及编辑区滚动两帧的图像重复采集有波动，Search 重采稳定。平台输入法组合输入的实机显示尚未经验证。

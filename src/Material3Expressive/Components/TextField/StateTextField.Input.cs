@@ -25,8 +25,9 @@ public partial class StateTextField
 
     private void InsertUserText(string? input, bool allowMerge = true)
     {
-        // Reuse the installed TextBox's single-line, grapheme and invalid-character rules.
-        var text = SanitizeInputText(this, input);
+        // SingleLineCodepointTransformation affects presentation only. Keep CR/LF in
+        // the editing buffer while retaining the native editor's DEL screening.
+        var text = LineLimits.IsSingleLine ? input?.Replace("\u007f", "") : SanitizeInputText(this, input);
         if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
@@ -131,6 +132,7 @@ public partial class StateTextField
 
     static StateTextField()
     {
+        NewLineProperty.OverrideDefaultValue<StateTextField>("\n");
         var observer = new ClipboardObserver();
         PastingFromClipboardEvent.RouteFinished.Subscribe(observer);
         CuttingToClipboardEvent.RouteFinished.Subscribe(observer);

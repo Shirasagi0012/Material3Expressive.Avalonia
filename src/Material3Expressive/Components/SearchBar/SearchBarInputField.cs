@@ -70,7 +70,11 @@ public class SearchBarInputField : StateTextField
     private IDisposable? _textCollectorCommit;
     private bool _expanded;
     private int _previousLength;
-    static SearchBarInputField() => AffectsMeasure<SearchBarInputField>(PreferredMinimumWidthProperty, PreferredMaximumWidthProperty);
+    static SearchBarInputField()
+    {
+        LineLimitsProperty.OverrideDefaultValue<SearchBarInputField>(TextFieldLineLimits.SingleLine);
+        AffectsMeasure<SearchBarInputField>(PreferredMinimumWidthProperty, PreferredMaximumWidthProperty);
+    }
     public SearchBarInputField()
     {
         AddHandler(KeyDownEvent, PreviewArrow, RoutingStrategies.Tunnel);
@@ -220,7 +224,7 @@ public class SearchBarInputField : StateTextField
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (!e.Handled && e.Key == Key.Enter && IsEffectivelyEnabled)
+        if (!e.Handled && e.Key == Key.Enter && IsEffectivelyEnabled && !AcceptsReturn)
         {
             RaiseEvent(new RoutedEventArgs(SearchRequestedEvent));
             e.Handled = true;

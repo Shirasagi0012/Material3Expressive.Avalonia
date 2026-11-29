@@ -6,23 +6,56 @@ using System.Text;
 
 namespace Material3Expressive.Components;
 
-// Also serves ordinary TextBox templates: those use the unmodified native layout.
+// The shared template uses native layout unless secure or single-line projection is needed.
 internal sealed class SecureTextPresenter : TextPresenter
 {
     protected override Type StyleKeyOverride => typeof(TextPresenter);
-    internal void RefreshObfuscation() => InvalidateTextLayout();
+    internal void RefreshDisplay() => InvalidateTextLayout();
     internal string DisplayedText { get { _ = TextLayout; return _displayedText; } }
     private string _displayedText = string.Empty;
+    private TextFieldState? _projectionState;
+    private bool _projectSingleLine;
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        _projectionState = null;
+        RefreshDisplay();
+        base.OnDetachedFromVisualTree(e);
+    }
 
     protected override TextLayout CreateTextLayout()
     {
-        if (TemplatedParent is not SecureTextField owner) return base.CreateTextLayout();
+        var owner = TemplatedParent as SecureTextField;
+        // BasicTextField remembers the transformation by editing state. LineLimits
+        // immediately changes layout and input, but is not itself a remember key.
+        if (TemplatedParent is StateTextField field && !ReferenceEquals(_projectionState, field.EditingState))
+        {
+            _projectionState = field.EditingState;
+            _projectSingleLine = field.LineLimits.IsSingleLine;
+        }
+        var hasLineBreaks = _projectionState is not null && (PasswordChar == default || RevealPassword)
+            && ((Text?.IndexOfAny(['\r', '\n']) ?? -1) >= 0 || (PreeditText?.IndexOfAny(['\r', '\n']) ?? -1) >= 0);
+        var projectBreaks = hasLineBreaks && _projectSingleLine;
+        var limitToFirstLine = hasLineBreaks && TemplatedParent is StateTextField { LineLimits.IsSingleLine: true };
+        if (owner is null && !projectBreaks && !limitToFirstLine) return base.CreateTextLayout();
         using var native = base.CreateTextLayout();
         var source = Text ?? string.Empty;
         if (!string.IsNullOrEmpty(PreeditText)) source = source.Insert(CaretIndex, PreeditText);
         var text = source;
         var offsets = new List<int> { 0 };
-        if (owner.TextObfuscationMode != TextObfuscationMode.Visible)
+        if (projectBreaks)
+        {
+            text = source.Replace('\r', '\uFEFF').Replace('\n', ' ');
+            offsets.AddRange(Enumerable.Range(1, source.Length));
+        }
+        else if (limitToFirstLine)
+        {
+            // Avalonia adds an empty line after a final line break even with
+            // maxLines=1. Shape only the visible prefix; its indices are unchanged.
+            text = source[..source.IndexOfAny(['\r', '\n'])];
+            offsets.AddRange(Enumerable.Range(1, text.Length));
+        }
+        else if (owner is not null && owner.TextObfuscationMode != TextObfuscationMode.Visible)
         {
             var display = new StringBuilder();
             var sourceIndex = 0;
@@ -57,7 +90,7 @@ internal sealed class SecureTextPresenter : TextPresenter
         else offsets.AddRange(Enumerable.Range(1, source.Length));
         int ToDisplay(int index)
         {
-            var match = offsets.BinarySearch(Math.Clamp(index, 0, source.Length));
+            var match = offsets.BinarySearch(Math.Clamp(index, 0, offsets[^1]));
             return match >= 0 ? match : ~match;
         }
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
@@ -70,8 +103,9 @@ internal sealed class SecureTextPresenter : TextPresenter
                 new GenericTextRunProperties(typeface, FontSize, foregroundBrush: selection, fontFeatures: FontFeatures))];
         var visual = new TextLayout(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
             flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
-            lineHeight: LineHeight, letterSpacing: LetterSpacing, fontFeatures: FontFeatures, textStyleOverrides: overrides);
-        if (source.Length == text.Length)
+            maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
+            fontFeatures: FontFeatures, textStyleOverrides: overrides);
+        if (source.Length == text.Length || limitToFirstLine)
         {
             // The formatter adds a synthetic space only to obtain empty-line metrics.
             _displayedText = text.Length == 0 ? string.Empty

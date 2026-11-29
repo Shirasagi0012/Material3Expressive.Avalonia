@@ -32,7 +32,7 @@ public sealed class TextFieldHistoryCases
         host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
         var state = new TextFieldState("P");
         var history = state.UndoState;
-        var field = new StateTextField { EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
+        var field = new StateTextField { LineLimits = TextFieldLineLimits.SingleLine, EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center, Theme = (ControlTheme)host.Window.FindResource(
                 c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
         host.Mount(new Grid { Background = Brushes.White, Children = { field } });

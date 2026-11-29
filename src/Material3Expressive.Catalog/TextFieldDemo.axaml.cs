@@ -17,6 +17,8 @@ public partial class TextFieldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        StateEditor.LineLimits = StatePreview.LineLimits = TextFieldLineLimits.MultiLine(2, 4);
+        BookingCode.LineLimits = TextFieldLineLimits.SingleLine;
         BookingCode.InputTransformation = TextFieldInputTransformation.MaxLength(6)
             .Then(new TextFieldInputTransformation(buffer =>
             {

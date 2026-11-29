@@ -276,3 +276,5 @@ Avalonia 没有 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 此前将文本留给 TextBox 的理由是仓内缺少可共享的编辑事务。依据本轮新增 API 与职责调整授权，现由搜索输入复用 StateTextField；原有展开 State 和布尔展开入口仍可使用。固定两仓 SearchBar.kt 的两个 TextFieldState 重载同时接收编辑状态与输入转换。状态对象式重载的长度收集器以 searchBarState、textFieldState 两者为键，因此单独替换编辑状态也会在下一帧提交重启观察。应用可用同一个模型跨输入传递 UTF-16 定向选区，自动化保留搜索名称和建议提示，同时遵循新字段的输入转换。
 
 shared-search-query 的两种重载各 13 次采样，查询、镜像选区、展开目标和 Enter 提交值均一致。两种呈现均有原生文字、插入符或装饰的图像差异。StateTextFieldTests 检查独立替换编辑模型和过滤自动化输入；state-search-batched 的原有差异继续保留。
+
+状态式 SearchBarDefaults.InputField 的 lineLimits 默认为 SingleLine。Avalonia 的搜索控件沿用 StateTextField 的显示转换与 UTF-16 编辑状态，在多行时把 Enter 交给编辑器，单行时走搜索提交。换行转换的重建条件见 TextField/INTERNALS.md。

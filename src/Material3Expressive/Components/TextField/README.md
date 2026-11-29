@@ -303,3 +303,14 @@ editor.EditingState = preview.EditingState = TextFieldState.Restore(saved);
 ```
 
 Catalog 的 **Save draft** 和 **Restore saved draft** 支持在继续输入或撤销后恢复之前的编辑位置与历史。
+
+### 单行与多行草稿
+
+普通状态式字段默认多行，随内容增长。给字段设置行数上下限后，超过上限的内容可以在编辑区内滚动。Filled 与 Outlined 使用同一套配置。
+
+```csharp
+draftEditor.LineLimits = TextFieldLineLimits.MultiLine(minLines: 2, maxLines: 4);
+bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
+```
+
+单行编辑器水平滚动。粘贴多行文本时，模型保留原文与 UTF-16 选区，显示时 LF 变为空格，CR 变为零宽字符。多行编辑器使用 Enter 插入换行。运行时切换行数会立即改变键盘与布局行为。与固定 Compose 一样，同一个编辑状态已建立的换行显示转换保留到更换编辑状态或重新挂载。Catalog 的草稿和预订编号分别演示两种配置。

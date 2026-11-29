@@ -33,7 +33,7 @@
       </Grid>
       <TextBlock Text="Shared editing state" FontSize="20" />
       <Grid ColumnDefinitions="*,*" ColumnSpacing="28">
-        <m3:StateTextField x:Name="StateEditor" Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Draft" />
+        <m3:StateTextField x:Name="StateEditor" Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Multiline draft" />
         <m3:StateTextField x:Name="StatePreview" Grid.Column="1" IsReadOnly="True"
                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Read-only preview" />
       </Grid>

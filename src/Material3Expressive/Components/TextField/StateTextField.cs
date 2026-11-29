@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Utilities;
+using Avalonia.VisualTree;
 
 namespace Material3Expressive.Components;
 
@@ -29,10 +30,15 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             SetAndRaise(EditingStateProperty, ref _state, value);
             SubscribeState();
             ApplyState();
+            this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
         }
     }
     protected override Type StyleKeyOverride => typeof(TextBox);
-    public StateTextField() => SubscribeState();
+    public StateTextField()
+    {
+        SubscribeState();
+        ApplyLineLimits();
+    }
 
     public new static readonly DirectProperty<StateTextField, bool> CanUndoProperty = TextBox.CanUndoProperty.AddOwner<StateTextField>(f => f.CanUndo);
     public new static readonly DirectProperty<StateTextField, bool> CanRedoProperty = TextBox.CanRedoProperty.AddOwner<StateTextField>(f => f.CanRedo);
@@ -87,6 +93,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         _nativeChange++;
         try { base.OnPropertyChanged(change); }
         finally { _nativeChange--; }
+        if (change.Property == LineLimitsProperty) ApplyLineLimits();
         if (change.Property == IsUndoEnabledProperty && _state is not null) UpdateHistoryAvailability();
         if (change.Property == TextProperty || change.Property == CaretIndexProperty || change.Property == SelectionStartProperty || change.Property == SelectionEndProperty)
             CommitNativeValue();
