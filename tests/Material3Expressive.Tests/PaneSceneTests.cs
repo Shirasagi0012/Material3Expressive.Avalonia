@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
@@ -60,6 +61,50 @@ public class PaneSceneTests
         var tabletop = strategy with { Directive = strategy.Directive with { MaxVerticalPartitions = 2 } };
         Assert.IsType<PaneAdaptedValue.Reflowed>(tabletop.CalculateScene([entry])!.ScaffoldValue.Secondary);
         Assert.Null(tabletop.CalculateScene([entry with { SupportingPane = null }]));
+    }
+
+    [AvaloniaFact]
+    public void SceneBackSeeksWithoutScaleAndPopsEverySkippedEntryOnEscape()
+    {
+        using var clock = new MotionTestClockScope();
+        var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
+            { ShouldHandleSinglePaneLayout = true, BackBehavior = BackNavigationBehavior.PopUntilContentChange };
+        var extra = Entry(3, Role.Tertiary);
+        List<PaneSceneEntry> stack = [Entry(1, Role.Secondary), Entry(2, Role.Primary), extra, extra];
+        var host = new PaneSceneHost { Scene = strategy.CalculateScene(stack) };
+        Assert.False(host.TryUpdateBackProgress(.5f));
+        var window = DialogTests.Show(host);
+        try
+        {
+            Assert.False(host.TryCompleteBack());
+            host.PopEntryRequested += (_, _) =>
+            {
+                stack.RemoveAt(stack.Count - 1);
+                host.Scene = strategy.CalculateScene(stack);
+            };
+            var state = host.ScaffoldState!;
+            Assert.Contains(host.GetVisualDescendants().OfType<Border>(), b => PaneSceneHost.GetSceneHost(b) == host);
+            Assert.True(host.TryUpdateBackProgress(1));
+            Assert.Equal(.1f, state.MotionProgress, 5);
+            Assert.False(state.IsPredictiveBackInProgress);
+            Assert.Equal(4, stack.Count);
+            Assert.True(host.TryCancelBackProgress());
+            for (var i = 0; i < 80; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
+            Assert.Equal(1, state.MotionProgress);
+            Assert.True(host.TryUpdateBackProgress(.5f));
+            var key = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape };
+            host.RaiseEvent(key);
+            Assert.True(key.Handled);
+            Assert.Equal(2, stack.Count);
+            Assert.Equal(host.Scene!.ScaffoldValue, state.TargetState);
+            host.IsEnabled = false;
+            Assert.False(host.TryCompleteBack());
+            host.IsEnabled = true;
+            host.Scene = strategy.CalculateScene([stack[0]]);
+            Assert.False(host.TryUpdateBackProgress(0));
+            Assert.False(host.TryCompleteBack());
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

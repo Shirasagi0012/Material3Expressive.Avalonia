@@ -45,3 +45,16 @@ Display.Scene = strategy.CalculateScene(stack);
 ## 使用限制与注意事项
 
 内容工厂应返回可由宿主独占的控件，需跨页面卸载保留的编辑数据由应用按内容键保存。Catalog 的 **Adaptive navigation scenes** 可打开邮件、查看发件人、返回及切换主辅布局。[维护说明](INTERNALS.md)
+## 场景内返回
+
+应用订阅每条记录的弹栈请求。一次返回可能跨过多个相同内容键的条目。没有场景内返回目标时，宿主将事件留给外层导航。
+
+```csharp
+Display.PopEntryRequested += (_, _) =>
+{
+    stack.RemoveAt(stack.Count - 1);
+    Display.Scene = strategy.CalculateScene(stack);
+};
+```
+
+窗口内未消费的 Escape 和平台返回请求会完成返回。提供连续手势的应用可调用 `TryUpdateBackProgress(0..1)`、`TryCancelBackProgress()` 和 `TryCompleteBack()`。页面控件可通过 `PaneSceneHost.GetSceneHost(control)?.ScaffoldState` 观察当前目标和 `MotionProgress`。Catalog 中先打开邮件，再点击 **Preview back**，可取消预览或完成返回。

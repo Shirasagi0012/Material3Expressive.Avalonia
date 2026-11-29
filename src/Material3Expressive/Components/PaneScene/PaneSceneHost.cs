@@ -1,6 +1,8 @@
 // Fixed ThreePaneScaffoldScene.kt. Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using ComposeAnimation;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
 namespace Material3Expressive.Components;
@@ -22,9 +24,24 @@ public sealed partial class PaneSceneHost : Control
     private readonly Decorator _presenter = new();
     private readonly AnimatedPane?[] _panes = new AnimatedPane?[3];
     internal ThreePaneScaffold? Scaffold => _presenter.Child as ThreePaneScaffold;
+    private IDisposable? _scheduledTarget;
+
+    public static readonly DirectProperty<PaneSceneHost, MutableThreePaneScaffoldState?> ScaffoldStateProperty =
+        AvaloniaProperty.RegisterDirect<PaneSceneHost, MutableThreePaneScaffoldState?>(nameof(ScaffoldState), h => h.ScaffoldState);
+    private MutableThreePaneScaffoldState? _state;
+    public MutableThreePaneScaffoldState? ScaffoldState
+    {
+        get => _state;
+        private set => SetAndRaise(ScaffoldStateProperty, ref _state, value);
+    }
+
+    private static readonly AttachedProperty<PaneSceneHost?> SceneHostProperty =
+        AvaloniaProperty.RegisterAttached<PaneSceneHost, Control, PaneSceneHost?>("SceneHost", inherits: true);
+    public static PaneSceneHost? GetSceneHost(Control content) => content.GetValue(SceneHostProperty);
 
     public PaneSceneHost()
     {
+        _presenter.SetValue(SceneHostProperty, this);
         LogicalChildren.Add(_presenter);
         VisualChildren.Add(_presenter);
     }
@@ -45,6 +62,8 @@ public sealed partial class PaneSceneHost : Control
     {
         base.OnPropertyChanged(e);
         if (e.Property == SceneProperty) Present(e.GetOldValue<ThreePaneScaffoldScene?>());
+        if (_trackingBack && ((e.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) ||
+            (e.Property == IsVisibleProperty && !IsEffectivelyVisible))) TryCancelBackProgress();
         if (Scaffold is not { } scaffold) return;
         if (e.Property == PaneExpansionStateProperty) scaffold.PaneExpansionState = PaneExpansionState;
         if (e.Property == PaneExpansionDragHandleProperty) scaffold.PaneExpansionDragHandle = PaneExpansionDragHandle;
@@ -56,17 +75,20 @@ public sealed partial class PaneSceneHost : Control
         var scaffold = Scaffold;
         if (scene is null || previous?.Strategy.Layout != scene.Strategy.Layout || !Equals(previous.Key, scene.Key))
         {
+            CancelScheduledTarget();
+            _trackingBack = false;
             if (scaffold is not null) scaffold.PaneExpansionDragHandle = null;
             _presenter.Child = null;
             Array.Clear(_panes);
             scaffold = null;
+            ScaffoldState = scene is null ? null : new(scene.ScaffoldValue);
         }
         if (scene is null) return;
 
         var listDetail = scene.Strategy.Layout == PaneSceneLayout.ListDetail;
         scaffold ??= listDetail ? new ListDetailPaneScaffold() : new SupportingPaneScaffold();
         scaffold.Directive = scene.Strategy.Directive;
-        scaffold.Value = scene.ScaffoldValue;
+        scaffold.ScaffoldState = ScaffoldState;
         scaffold.PaneExpansionState = PaneExpansionState;
         scaffold.PaneExpansionDragHandle = PaneExpansionDragHandle;
         var list = listDetail ? scene.GetEntry(Role.Secondary) : null;
@@ -106,6 +128,29 @@ public sealed partial class PaneSceneHost : Control
         }
         scaffold.ExtraPane = _panes[(int)Role.Tertiary];
         _presenter.Child = scaffold;
+        if (_trackingBack && previous is not null && previous.Entries.SequenceEqual(scene.Entries) &&
+            previous.ScaffoldValue == scene.ScaffoldValue && previous.PreviousScaffoldValue == scene.PreviousScaffoldValue) return;
+        var resume = _trackingBack;
+        _trackingBack = false;
+        ScheduleSceneTarget(resume);
+    }
+
+    private void CancelScheduledTarget()
+    {
+        _scheduledTarget?.Dispose();
+        _scheduledTarget = null;
+    }
+
+    private void ScheduleSceneTarget(bool resume)
+    {
+        CancelScheduledTarget();
+        if (Scene is not { } scene || ScaffoldState is not { } state || (!resume && state.TargetState == scene.ScaffoldValue)) return;
+        if (!this.IsAttachedToVisualTree()) { _ = state.SnapToAsync(scene.ScaffoldValue); return; }
+        _scheduledTarget = AnimationScope.Get(this).ScheduleFrameCommit(() =>
+        {
+            _scheduledTarget = null;
+            _ = state.AnimateToAsync(scene.ScaffoldValue);
+        });
     }
 
     private sealed class SceneContent : Decorator

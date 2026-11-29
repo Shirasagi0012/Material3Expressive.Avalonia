@@ -17,6 +17,8 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
     public ThreePaneScaffoldValue CurrentState => _state.CurrentState;
     public ThreePaneScaffoldValue TargetState => _state.TargetState;
     public float ProgressFraction => (float)_state.Fraction;
+    /// <summary>The layout motion is complete at rest, even though the seekable fraction resets to zero.</summary>
+    public float MotionProgress => CurrentState == TargetState ? 1f : ProgressFraction;
     public bool IsPredictiveBackInProgress
     {
         get => _predictive;
@@ -36,7 +38,10 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
         {
             var name = e.PropertyName == nameof(_state.Fraction) ? nameof(ProgressFraction) : e.PropertyName;
             if (name is nameof(CurrentState) or nameof(TargetState) or nameof(ProgressFraction))
+            {
                 PropertyChanged?.Invoke(this, new(name));
+                PropertyChanged?.Invoke(this, new(nameof(MotionProgress)));
+            }
         };
     }
 

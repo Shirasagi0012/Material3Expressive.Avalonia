@@ -22,7 +22,10 @@ public sealed class PaneScenesDemo : Window
         Width = 960;
         Height = 540;
         AnimationScope.Initialize(this);
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _back, _supporting } };
+        var preview = ActionButton("Preview back", () => _host.TryUpdateBackProgress(.75f));
+        var cancel = new Button { Content = "Cancel preview" };
+        cancel.Click += (_, _) => _host.TryCancelBackProgress();
+        var toolbar = new WrapPanel { Children = { _back, preview, cancel, _supporting } };
         DockPanel.SetDock(toolbar, Dock.Top);
         Content = new DockPanel { Margin = new Thickness(16), Children = { toolbar, _host } };
         _stack.Add(new("inbox", () => new StackPanel { Spacing = 8, Children =
@@ -35,12 +38,12 @@ public sealed class PaneScenesDemo : Window
             ListDetailPane = new(Role.Secondary), SupportingPane = new(Role.Primary),
             DetailPlaceholder = () => new TextBlock { Text = "Select a message" }, PreferredWidth = 260
         });
-        _back.Click += (_, _) =>
+        _host.PopEntryRequested += (_, _) =>
         {
-            if (_host.Scene is not { } scene || scene.PreviousEntries.Length == 0) return;
-            _stack.RemoveRange(scene.PreviousEntries.Length, scene.PopCount);
+            _stack.RemoveAt(_stack.Count - 1);
             ShowScene();
         };
+        _back.Click += (_, _) => _host.TryCompleteBack();
         _supporting.IsCheckedChanged += (_, _) => ShowScene();
         SizeChanged += (_, _) => ShowScene();
         Opened += (_, _) => ShowScene();
@@ -78,6 +81,6 @@ public sealed class PaneScenesDemo : Window
             BackBehavior = BackNavigationBehavior.PopUntilContentChange
         };
         _host.Scene = strategy.CalculateScene(_stack);
-        _back.IsEnabled = _host.Scene?.PreviousEntries.Length > 0;
+        _back.IsEnabled = _host.Scene?.PreviousScaffoldValue is not null;
     }
 }
