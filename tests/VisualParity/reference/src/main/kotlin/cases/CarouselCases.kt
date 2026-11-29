@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.PageInfo
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -125,6 +126,8 @@ class CarouselCases {
                 if(c.action.startsWith("distance-")) points+=ProbePoint("distance","scroll","viewport",listOf(
                     number("consumed",distanceConsumed.toDouble(),"dip",definition="carousel.distanceConsumed"),
                     flag("scrolling",state.isScrollInProgress,definition="carousel.scrolling")))
+                if(c.action.contains("-stop")) points+=ProbePoint("stop","scroll","viewport",listOf(
+                    flag("scrolling",state.isScrollInProgress,definition="carousel.scrolling")))
                 if(c.action.startsWith("raw-")) points+=ProbePoint("delta","scroll","viewport",listOf(
                     number("consumed",rawConsumed.toDouble(),"dip",definition="carousel.rawConsumed"),
                     flag("scrolling",state.isScrollInProgress,definition="carousel.scrolling")))
@@ -162,6 +165,7 @@ class CarouselCases {
                 host.scheduler.runCurrent()
                 for(time in 16000L..960000L step 16000L) {
                     host.frame(time)
+                    if(time==64000L && c.action=="distance-stop") { scope.launch { state.stopScroll() }; host.scheduler.runCurrent() }
                     if(time==64000L && c.action in listOf("distance-instant","distance-reverse")) {
                         scope.launch {
                             distanceConsumed=if(c.action=="distance-instant")state.scrollBy(-8000f*d)/d
@@ -244,6 +248,10 @@ class CarouselCases {
             if(c.action.startsWith("wheel-")) {
                 for(time in 16000L..1600000L step 16000L) {
                     host.advanceTo(time)
+                    if(time==32000L && c.action.startsWith("wheel-stop")) {
+                        scope.launch { state.stopScroll(if(c.action=="wheel-stop-default") MutatePriority.Default else MutatePriority.PreventUserInput) }
+                        host.scheduler.runCurrent()
+                    }
                     if(time==16000L || c.action=="wheel-burst" && (time==32000L || time==48000L) || c.action=="wheel-reverse" && time==48000L) {
                         var delta=when(c.action) { "wheel-small"->.1f;"wheel-large"->12f;else->3f }
                         if(c.action=="wheel-reverse" && time==48000L)delta=-6f
@@ -263,6 +271,10 @@ class CarouselCases {
                     host.advanceTo(time)
                     var distance=when(time) { 16000L->0;32000L->10;48000L->36;64000L->80;80000L->120;else->-1 }
                     val release=if(c.action=="touch-slow")160000L else 96000L
+                    if(time==80000L && c.action.startsWith("touch-stop")) {
+                        scope.launch { state.stopScroll(if(c.action=="touch-stop-default") MutatePriority.Default else MutatePriority.UserInput) }
+                        host.scheduler.runCurrent()
+                    }
                     val disable=time==80000L && c.action=="touch-disable"
                     // Commit the enabled configuration before delivering the next input.
                     // draw() alone cannot recompose a changed composable parameter.

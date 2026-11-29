@@ -87,6 +87,55 @@ public class CarouselTests
     }
 
     [AvaloniaFact]
+    public void StopScrollFreezesTheCurrentAnimationAndAllowsTheNextScroll()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.MultiBrowse);
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            var animation = carousel.AnimateScrollByAsync(240);
+            for (var i = 0; i < 4; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            var position = carousel.ScrollOffset;
+            Assert.InRange(position, 1, 239);
+            Assert.True(carousel.StopScrollAsync(cancellationToken: new CancellationToken(true)).IsCanceled);
+            Assert.True(carousel.IsScrollInProgress);
+            Assert.True(carousel.StopScrollAsync().IsCompletedSuccessfully);
+            for (var i = 0; i < 20; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.True(animation.IsCanceled);
+            Assert.False(carousel.IsScrollInProgress);
+            Assert.Equal(position, carousel.ScrollOffset);
+            Assert.Equal(11, carousel.ScrollByAsync(11).Result);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void StopAtUserPriorityDrainsWheelInputBeforeAllowingTheNextProgrammaticScroll()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.MultiBrowse);
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            using (window.CaptureRenderedFrame()) { }
+            var point = carousel.TranslatePoint(new Point(100, 50), window)!.Value;
+            window.MouseWheel(point, new Vector(-5, 0)); Flush(window);
+            Assert.True(carousel.IsScrollInProgress);
+            Assert.True(carousel.StopScrollAsync().IsCanceled);
+            window.MouseWheel(point, new Vector(-4, 0)); Flush(window);
+            var offset = carousel.ScrollOffset;
+            var stop = carousel.StopScrollAsync(MutatePriority.PreventUserInput);
+            for (var i = 0; i < 12; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.True(stop.IsCompletedSuccessfully);
+            Assert.False(carousel.IsScrollInProgress);
+            Assert.Equal(offset, carousel.ScrollOffset);
+            Assert.Equal(16, carousel.ScrollByAsync(16).Result);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void RawDeltaAdvancesTheExistingAnimationPositionWithoutReplacingItsOwner()
     {
         using var clock = new MotionTestClockScope();
@@ -380,6 +429,7 @@ public class CarouselTests
             Assert.Equal(initial, carousel.ScrollOffset); Assert.Empty(interactions);
             Input(1032, RawPointerEventType.TouchUpdate, 70);
             Assert.Equal(initial + 52, carousel.ScrollOffset); Assert.True(carousel.IsScrollInProgress);
+            Assert.True(carousel.StopScrollAsync().IsCanceled);
             Assert.True(carousel.ScrollByAsync(47).IsCanceled);
             Assert.True(carousel.AnimateScrollByAsync(-32).IsCanceled);
             Assert.Equal(initial + 52, carousel.ScrollOffset);
@@ -409,6 +459,18 @@ public class CarouselTests
             carousel.ScrollToItem(4); Advance(100);
             Assert.Equal(4, carousel.CurrentItem); Assert.False(carousel.IsScrollInProgress);
             Assert.Same(interactions[6], Assert.IsType<MaterialInteractionEvent.DragCancel>(interactions[7]).Start);
+
+            Input(7032, RawPointerEventType.TouchEnd, 70);
+            carousel.UserScrollEnabled = true;
+            var anchor = carousel.ScrollOffset;
+            Input(8000, RawPointerEventType.TouchBegin, 0); Input(8016, RawPointerEventType.TouchUpdate, 70);
+            Assert.True(carousel.ScrollOffset > anchor);
+            Assert.True(carousel.StopScrollAsync(MutatePriority.UserInput).IsCompletedSuccessfully);
+            Assert.Same(interactions[8], Assert.IsType<MaterialInteractionEvent.DragCancel>(interactions[9]).Start);
+            Input(8032, RawPointerEventType.TouchUpdate, 120); Input(8048, RawPointerEventType.TouchEnd, 120);
+            Advance(100);
+            Assert.False(carousel.IsScrollInProgress);
+            Assert.Equal(anchor, carousel.ScrollOffset);
         }
         finally { window.Close(); }
         void Input(ulong time, RawPointerEventType type, double distance)

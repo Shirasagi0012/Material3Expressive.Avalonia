@@ -12,7 +12,8 @@ namespace Material3Expressive.Components;
 public partial class HorizontalCarousel
 {
     private readonly MouseWheelScroll _wheel = new();
-    private bool _receivingWheel;
+    private TaskCompletionSource? _wheelReceiver;
+    private bool _receivingWheel => _wheelReceiver is not null;
 
     private void PointerWheel(object? sender, PointerWheelEventArgs e)
     {
@@ -30,7 +31,8 @@ public partial class HorizontalCarousel
         _wheel.Enqueue(delta, e.Timestamp);
         e.Handled = true;
         if (_receivingWheel) return;
-        _receivingWheel = true;
+        var receiver = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _wheelReceiver = receiver;
         _ = AnimationScope.Get(this).Launch(async lifetime =>
         {
             try
@@ -70,7 +72,12 @@ public partial class HorizontalCarousel
                     if (completed && !lifetime.IsCancellationRequested) Settle(velocity / density, 0);
                 }
             }
-            finally { _receivingWheel = false; _wheel.Clear(); }
+            finally
+            {
+                _wheel.Clear();
+                _wheelReceiver = null;
+                receiver.SetResult();
+            }
         }, "Carousel wheel receiver");
     }
 }

@@ -177,3 +177,5 @@ double consumed = await carousel.AnimateScrollByAsync(120, cancellationToken: to
 ```
 
 在活动拖动或滚轮输入期间发起请求，会得到取消的 Task。新程序滚动、后续输入、卸载或取消令牌均可中断动画；若在事件处理器中等待，可捕获 OperationCanceledException。需要在当前运动中直接注入位移时使用 DispatchRawDelta。
+
+`await carousel.StopScrollAsync()` 停止正在执行的动画或惯性滚动，并保留当前位置。拖动与滚轮操作拥有用户输入优先级；要中断它们，传入 `MutatePriority.UserInput` 或 `PreventUserInput`。触摸拖动中断后，轮播会以零释放速度按当前策略吸附。可以再次停止该吸附，或立即发起新的滚动。Catalog 中的“停在当前位置”演示了这一操作。

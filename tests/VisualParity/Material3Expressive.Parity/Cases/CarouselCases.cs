@@ -83,6 +83,8 @@ public sealed class CarouselCases
             var points = new List<ProbePoint> { new("viewport", "viewport", null, [
                 Measurement.Numeric("currentItem", carousel.CurrentItem, "index", definition: "carousel.currentItem"),
                 Measurement.Numeric("scrollOffset", Math.Clamp(carousel.ScrollOffset, 0, carousel.MaximumScrollOffset), "dip", definition: "carousel.scrollOffset")]) };
+            if (c.Action.Contains("-stop")) points.Add(new("stop", "scroll", "viewport", [
+                Measurement.Flag("scrolling", carousel.IsScrollInProgress, definition: "carousel.scrolling")]));
             if (c.Action.StartsWith("raw-")) points.Add(new("delta", "scroll", "viewport", [
                 Measurement.Numeric("consumed", rawConsumed, "dip", definition: "carousel.rawConsumed"),
                 Measurement.Flag("scrolling", carousel.IsScrollInProgress, definition: "carousel.scrolling")]));
@@ -124,6 +126,7 @@ public sealed class CarouselCases
             for (long time = 16000; time <= 960000; time += 16000)
             {
                 host.Frame(time);
+                if (time == 64000 && c.Action == "distance-stop") await carousel.StopScrollAsync();
                 if (time == 64000 && c.Action is "distance-instant" or "distance-reverse")
                 {
                     distanceScroll = c.Action == "distance-instant" ? carousel.ScrollByAsync(-8000) : carousel.AnimateScrollByAsync(-104.75);
@@ -233,6 +236,9 @@ public sealed class CarouselCases
             for (long time = 16000; time <= 1600000; time += 16000)
             {
                 host.AdvanceTo(time);
+                if (time == 32000 && c.Action.StartsWith("wheel-stop"))
+                    _ = carousel.StopScrollAsync(c.Action == "wheel-stop-default"
+                        ? ComposeAnimation.Runtime.MutatePriority.Default : ComposeAnimation.Runtime.MutatePriority.PreventUserInput);
                 if (time == 16000 || c.Action == "wheel-burst" && time is 32000 or 48000 || c.Action == "wheel-reverse" && time == 48000)
                 {
                     var delta = c.Action == "wheel-small" ? -.1 : c.Action == "wheel-large" ? -12 : -3;
@@ -261,6 +267,9 @@ public sealed class CarouselCases
                 host.AdvanceTo(time);
                 var distance = time switch { 16000 => 0, 32000 => 10, 48000 => 36, 64000 => 80, 80000 => 120, _ => -1 };
                 var release = c.Action == "touch-slow" ? 160000 : 96000;
+                if (time == 80000 && c.Action.StartsWith("touch-stop"))
+                    _ = carousel.StopScrollAsync(c.Action == "touch-stop-default"
+                        ? ComposeAnimation.Runtime.MutatePriority.Default : ComposeAnimation.Runtime.MutatePriority.UserInput);
                 var disable = time == 80000 && c.Action == "touch-disable";
                 if (disable) { carousel.UserScrollEnabled = false; host.Frame(time); }
                 if (distance >= 0 || time == release)

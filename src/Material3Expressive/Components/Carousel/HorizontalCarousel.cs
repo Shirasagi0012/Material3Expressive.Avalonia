@@ -156,6 +156,25 @@ public partial class HorizontalCarousel : ItemsControl
     public Task<double> AnimateScrollByAsync(double distance, IAnimationSpec<float>? animationSpec = null, CancellationToken cancellationToken = default)
         => ScrollBy(distance, animationSpec ?? new SpringSpec<float>(), cancellationToken);
 
+    /// <summary>Interrupts an active scroll of equal or lower priority. A cancelled touch drag
+    /// runs the configured fling policy with zero release velocity.</summary>
+    public Task StopScrollAsync(MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)
+    {
+        VerifyAccess();
+        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled(cancellationToken);
+        if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
+        RequirePanel();
+        if ((_dragging || _receivingWheel) && priority < MutatePriority.UserInput)
+            return Task.FromCanceled(new CancellationToken(true));
+        var wheelCompletion = _wheelReceiver?.Task;
+        if (wheelCompletion is not null) _wheel.Clear();
+        // DragGestureNode.processDragCancel delivers onDragStopped(Velocity.Zero), which can
+        // start a distinct snap after the requested drag mutation has been stopped.
+        if (_dragging) CancelPointer(settle: true);
+        else CancelScroll();
+        return wheelCompletion ?? Task.CompletedTask;
+    }
+
     private Task<double> ScrollBy(double distance, IAnimationSpec<float>? animationSpec, CancellationToken cancellationToken)
     {
         VerifyAccess();

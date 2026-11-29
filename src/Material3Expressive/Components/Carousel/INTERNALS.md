@@ -195,3 +195,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ### ScrollableState 距离扩展
 
 固定两端 Foundation gestures/ScrollExtensions.kt 的 scrollBy 与 animateScrollBy 经过默认优先级的 scroll 块。按距离动画不执行项目预跳；它与按项目动画共用逐帧位移累加、绑定、取消及清理过程，每帧从目标轨迹减去此前已消费量，动画结束返回物理 Float 消费量换算的 DIP。直接滚动也经过相同的所有权区间。拖动或滚轮接收器持有用户优先级时拒绝请求，进行中的 fling 可被普通程序滚动替换。为保留既有调用约定，按项目的 Task 继续在中断时正常结束；新增按距离 API 使用取消的 Task 对应 Compose 协程中断。
+
+固定两仓 ScrollExtensions.stopScroll 以空 scroll 块取得相应优先级。StopScrollAsync 复用现有动画取消及拖动取消路径，不消费位移。首次双端触摸对照发现，同级打断拖动时，Core 在 398 DIP 先终止拖动，然后吸附至 336 DIP。固定 Draggable.kt 的 processDragCancel 会发送 DragInteraction.Cancel 并调用零速度的 onDragStopped，因此这里保留独立的释放吸附。默认优先级无法抢占拖动。动画中途停止则保持原位置。
+
+滚轮处理器持有 UserInput 优先级直到退出。高优先级停止会清除已排队的位移、取消进行中的帧或等待，返回的 Task 在接收器完成清理后结束。该路径由真实滚轮行为测试覆盖。
+
+`carousel-stop` 对照 LTR 与 RTL 下动画中断、同级和低优先级触摸请求、滚轮优先级及后续帧。10 例均重复稳定，滚动位置、当前项、滚动状态与两端图像均相等或在原容差内。

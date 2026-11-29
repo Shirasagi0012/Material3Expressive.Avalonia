@@ -78,6 +78,9 @@ public partial class CarouselDemo : Window
 
     private void DispatchDelta(object? sender, RoutedEventArgs e) => MultiBrowse.DispatchRawDelta(32);
 
+    private async void StopScrolling(object? sender, RoutedEventArgs e) =>
+        await MultiBrowse.StopScrollAsync(ComposeAnimation.Runtime.MutatePriority.PreventUserInput);
+
     private async void ScrollBackBy(object? sender, RoutedEventArgs e)
     {
         try { await MultiBrowse.ScrollByAsync(-32); }

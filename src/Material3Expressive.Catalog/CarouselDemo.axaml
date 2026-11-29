@@ -12,6 +12,7 @@
       <Button Content="原始位移 +32" Click="DispatchDelta" />
       <Button Content="滚动 −32" Click="ScrollBackBy" />
       <Button Content="动画滚动 +120" Click="AnimateForwardBy" />
+      <Button Content="停在当前位置" Click="StopScrolling" />
       <Button Content="释放速度 +1400" Click="FlingClassic" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="12">
