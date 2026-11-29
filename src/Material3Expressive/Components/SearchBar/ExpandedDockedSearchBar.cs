@@ -32,6 +32,15 @@ public class ExpandedDockedSearchBar : ContentControl
     public static readonly StyledProperty<double> TonalElevationProperty = MaterialSurface.TonalElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<double> ShadowElevationProperty = MaterialSurface.ShadowElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = Dialog.DismissOnPointerOutsideProperty.AddOwner<ExpandedDockedSearchBar>();
+    public static readonly StyledProperty<bool?> ConsumePointerInputOutsideProperty =
+        DropdownMenuPopup.ConsumePointerInputOutsideProperty.AddOwner<ExpandedDockedSearchBar>();
+    /// <summary>Whether a docked popup intercepts pointer input outside its bounds.
+    /// Null follows the focusable desktop popup default (true).</summary>
+    public bool? ConsumePointerInputOutside
+    {
+        get => GetValue(ConsumePointerInputOutsideProperty);
+        set => SetValue(ConsumePointerInputOutsideProperty, value);
+    }
     public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty =
         DropdownMenuPopup.UsePlatformDefaultWidthProperty.AddOwner<ExpandedDockedSearchBar>();
     /// <summary>Limits a docked popup to the desktop width selected for the window's shortest side.</summary>
@@ -147,7 +156,7 @@ public class ExpandedDockedSearchBar : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty)
+        if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty || change.Property == ConsumePointerInputOutsideProperty)
             && this is not ExpandedFullScreenSearchBar
             && _presentationLifetime is { } lifetime && !_placementPending)
         {
@@ -159,7 +168,7 @@ public class ExpandedDockedSearchBar : ContentControl
                 if (await scope.WaitForNextFrameAsync(lifetime.Token) && ReferenceEquals(lifetime, _presentationLifetime))
                 {
                     _placementPending = false;
-                    _presenter?.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth);
+                    _presenter?.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? true);
                 }
             }, "Search popup placement");
         }
@@ -260,7 +269,7 @@ public class ExpandedDockedSearchBar : ContentControl
             }
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
-            if (this is not ExpandedFullScreenSearchBar) _presenter.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth);
+            if (this is not ExpandedFullScreenSearchBar) _presenter.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? true);
             _presenter.IsVisible = true;
             _presenter.Open(_popup, this, false);
             // Like FocusRequester, request input focus only on creation, never on later progress updates.

@@ -131,7 +131,7 @@ internal class ModalPresenter : Panel
     }
 
     // The actual host order is the source of truth; no global registry or competing focus stacks.
-    private bool IsActiveModal()
+    protected bool IsActiveModal()
     {
         if (!IsPresented) return false;
         var host = this.GetVisualAncestors().OfType<OverlayPopupHost>().FirstOrDefault();

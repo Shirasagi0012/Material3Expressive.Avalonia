@@ -24,6 +24,7 @@
       <StackPanel x:Name="PopupPlacementOptions" Orientation="Horizontal" Spacing="16">
         <CheckBox x:Name="KeepOnScreen" Content="将停靠弹层保持在窗口内" IsCheckedChanged="DismissalPolicyChanged" />
         <CheckBox x:Name="PlatformWidth" Content="平台默认宽度" IsCheckedChanged="DismissalPolicyChanged" />
+        <CheckBox x:Name="ConsumeOutside" Content="拦截弹层外指针" IsChecked="True" IsCheckedChanged="DismissalPolicyChanged" />
       </StackPanel>
       <TextBlock Text="开关控制平台关闭请求；带罩变体的遮罩仍是独立关闭按钮。输入框返回按钮和选择结果始终可收起。" TextWrapping="Wrap" />
       <m3:SearchBar x:Name="CollapsedSearch" State="{StaticResource SearchState}">

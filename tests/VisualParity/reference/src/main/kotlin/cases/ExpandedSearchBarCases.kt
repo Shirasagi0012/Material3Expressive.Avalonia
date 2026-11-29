@@ -2,6 +2,8 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package parity
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -26,7 +28,7 @@ import kotlinx.serialization.Serializable
     val hostWidth:Int=420,val hostHeight:Int=600,val contentHeight:Double=40.0,val inputWidth:Double=360.0,
     val inputHeight:Double=56.0,val custom:Boolean=false,val action:String="none",val motion:String="default",val anchor:Boolean=true,
     val tonalElevation:Double=0.0,val shadowElevation:Double=0.0,val gap:Boolean=false,val noScrim:Boolean=false,val fullScreen:Boolean=false,val insets:Boolean=false,val contained:Boolean=false,val filledInput:Boolean=false,val appBar:Boolean=false,val shape:String="none",val dropdownShape:String="none",val stableShapeDefaults:Boolean=false,
-    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24,val platformWidth:Boolean=false)
+    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24,val platformWidth:Boolean=false,val consumeOutside:Boolean=true)
 
 @ParitySuite("expanded-search-bar")
 class ExpandedSearchBarCases {
@@ -50,6 +52,11 @@ class ExpandedSearchBarCases {
         var dismissOnEscape by mutableStateOf(c.dismissOnEscape)
         var dismissOnPointerOutside by mutableStateOf(c.dismissOnPointerOutside)
         var platformWidth by mutableStateOf(c.platformWidth)
+        var consumeOutside by mutableStateOf(c.consumeOutside)
+        var presses = 0
+        var releases = 0
+        var clicks = 0
+        var wheels = 0
         var clippingEnabled by mutableStateOf(c.clippingEnabled)
         val bar=Probe(); val popup=Probe(); val input=Probe(); val results=Probe()
         ComposeHost(writer,c.hostWidth,c.hostHeight,context).use { host ->
@@ -74,9 +81,14 @@ class ExpandedSearchBarCases {
                             val defaultInputShape=if(c.stableShapeDefaults)SearchBarDefaults.inputFieldShape else null
                             val customShape=if(shapeKind!="none")carouselTestShape(shapeKind)else null
                             val colors=if(c.custom)SearchBarDefaults.colors(containerColor=Color.Yellow,dividerColor=Color.Red)else SearchBarDefaults.colors()
-                            val popupProperties=PopupProperties(focusable=true,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
+                            val popupProperties=PopupProperties(focusable=true,consumePointerInputOutside=consumeOutside,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             val dialogProperties=DialogProperties(dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             Box(Modifier.fillMaxSize().background(Color.White)) {
+                                if (c.action == "outside-consumption" || c.action == "outside-wheel")
+                                    Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { presses++ }
+                                        .onPointerEvent(PointerEventType.Release) { releases++ }
+                                        .onPointerEvent(PointerEventType.Scroll) { wheels++ }
+                                        .clickable(interactionSource = null, indication = null) { clicks++ })
                                 if(anchor)Box(Modifier.padding(start=x.dp,top=y.dp)) {
                                     if(c.appBar) AppBarWithSearch(
                                         state=state,inputField={ Marker(Modifier,inputWidth,c.inputHeight) },
@@ -137,6 +149,10 @@ class ExpandedSearchBarCases {
                         points.add(ProbePoint("input","input-slot","popup",input.geometry()))
                         if(!c.gap || results.coordinates?.isAttached==true) points.add(ProbePoint("results","results-slot","popup",results.geometry()))
                     }
+                    if (c.action == "outside-consumption")
+                        points += ProbePoint("behind","button",null,listOf(number("presses",presses.toDouble(),"count"),
+                            number("releases",releases.toDouble(),"count"),number("clicks",clicks.toDouble(),"count")))
+                    if (c.action == "outside-wheel") points += ProbePoint("behind","button",null,listOf(number("wheel",wheels.toDouble(),"count")))
                     writer.submit(host.snapshot(id,id,points))
                 }
                 var nextFrame=16000L
@@ -145,6 +161,33 @@ class ExpandedSearchBarCases {
                 fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
                 sample("initial")
                 if(c.action=="none")return
+                if (c.action == "outside-wheel") {
+                    val pos = Offset(c.hostWidth-4f, c.hostHeight-4f) * ComposeHost.RenderScale.toFloat()
+                    change(1000,"wheel") {
+                        host.scene.sendPointerEvent(PointerEventType.Move,pos,timeMillis=1)
+                        host.scene.sendPointerEvent(PointerEventType.Scroll,pos,scrollDelta=Offset(0f,1f),timeMillis=1)
+                    }
+                    change(17000,"toggle") { consumeOutside = !c.consumeOutside }
+                    at(32000)
+                    change(33000,"second-wheel") {
+                        host.scene.sendPointerEvent(PointerEventType.Scroll,pos,scrollDelta=Offset(0f,-1f),timeMillis=33)
+                    }
+                    at(64000)
+                    return
+                }
+                if(c.action=="outside-consumption") {
+                    val point=Offset(c.hostWidth-4f,c.hostHeight-4f)
+                    change(1000,"down"){host.input("move",point);host.input("down",point)}
+                    change(17000,"up"){host.input("up",point)}
+                    at(32000)
+                    if(!c.dismissOnPointerOutside) {
+                        change(33000,"toggle-consumption"){consumeOutside=!c.consumeOutside}
+                        at(48000)
+                        change(65000,"second-down"){host.input("down",point)}
+                        change(81000,"second-up"){host.input("up",point)}
+                    }
+                    at(128000,512000,1024000);return
+                }
                 if(c.action=="toggle-width") {
                     change(1000,"toggle"){platformWidth=!platformWidth};at(16000);return
                 }
@@ -257,4 +300,15 @@ class ContainedSearchBarCases {
 @ParitySuite("search-bar-restore")
 class SearchBarRestoreCases {
     @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) = ExpandedSearchBarCases().capture(writer)
+}
+
+
+@ParitySuite("search-popup-pointer")
+class SearchPopupPointerCases {
+    @ParityScenario("presentation") suspend fun capture(writer: CaptureWriter) = ExpandedSearchBarCases().capture(writer)
+}
+
+@ParitySuite("search-popup-wheel")
+class SearchPopupWheelCases {
+    @ParityScenario("presentation") suspend fun capture(writer: CaptureWriter) = ExpandedSearchBarCases().capture(writer)
 }

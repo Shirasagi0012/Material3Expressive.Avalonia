@@ -53,6 +53,8 @@ internal class ExpandedSearchBarLayout : Panel
 internal sealed class SearchBarPopupPresenter : ModalPresenter
 {
     private bool _clipToWindow, _usePlatformWidth;
+    private bool _consumeOutside = true;
+    private TopLevel? _inputRoot;
     private Point _anchor;
     private Color _scrim;
     private float _progress;
@@ -62,8 +64,14 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
     internal event EventHandler? OutsidePressed;
     internal event EventHandler? ScrimInvoked;
     protected override bool BypassFlowDirectionPolicies => true;
-    internal void SetPopupConstraints(bool clip, bool usePlatformWidth)
+    internal void SetPopupConstraints(bool clip, bool usePlatformWidth, bool consumeOutside)
     {
+        if (_consumeOutside != consumeOutside)
+        {
+            _consumeOutside = consumeOutside;
+            Background = consumeOutside ? Brushes.Transparent : null;
+            UpdateScrimBackground();
+        }
         if (_usePlatformWidth != usePlatformWidth)
         {
             _usePlatformWidth = usePlatformWidth;
@@ -83,13 +91,31 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
         EscapeOnKeyDown = true;
         AddHandler(PointerPressedEvent, (_, e) =>
         {
-            if (Children.Count == 0) return;
-            var popupBounds = _scrimButton?.HasScrim == true ? _scrimButton.Bounds : _positioner?.ContentBounds ?? Children[^1].Bounds;
-            if (popupBounds.Contains(e.GetPosition(this))) return;
+            if (!_consumeOutside || !IsOutside(e)) return;
             e.Handled = true;
             OutsidePressed?.Invoke(this, EventArgs.Empty);
         }, RoutingStrategies.Bubble);
     }
+    private bool IsOutside(PointerEventArgs e)
+    {
+        if (Children.Count == 0) return false;
+        var bounds = _scrimButton?.HasScrim == true ? _scrimButton.Bounds : _positioner?.ContentBounds ?? Children[^1].Bounds;
+        return !bounds.Contains(e.GetPosition(this));
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _inputRoot = TopLevel.GetTopLevel(this);
+        _inputRoot?.AddHandler(PointerPressedEvent, ObserveOutsidePress, RoutingStrategies.Tunnel, true);
+    }
+
+    private void ObserveOutsidePress(object? sender, PointerPressedEventArgs e)
+    {
+        if (!_consumeOutside && IsActiveModal() && IsOutside(e))
+            OutsidePressed?.Invoke(this, EventArgs.Empty);
+    }
+
     internal void SetScrimButton(SearchBarScrimButton? button, SearchBarPopupPositioner? positioner)
     {
         _scrimBackground?.Dispose(); _scrimBackground = null; _progress = float.NaN;
@@ -110,11 +136,20 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
         if (_scrimButton.HasScrim != hasScrim) InvalidateMeasure();
         _scrimButton.HasScrim = hasScrim;
         if (_positioner is not null) _positioner.SetPlacement(_anchor, _scrimButton.HasScrim, _clipToWindow);
+        UpdateScrimBackground();
+    }
+
+    private void UpdateScrimBackground()
+    {
+        if (_scrimButton is null) return;
         _scrimBackground?.Dispose();
-        _scrimBackground = _scrimButton.SetValue(Button.BackgroundProperty, new SolidColorBrush(color, progress), BindingPriority.Animation);
+        var brush = _consumeOutside || _scrimButton.HasScrim ? new SolidColorBrush(_scrim, _progress) : null;
+        _scrimBackground = _scrimButton.SetValue(Button.BackgroundProperty, brush, BindingPriority.Animation);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _inputRoot?.RemoveHandler(PointerPressedEvent, ObserveOutsidePress);
+        _inputRoot = null;
         _scrimBackground?.Dispose(); _scrimBackground = null; _progress = float.NaN;
         base.OnDetachedFromVisualTree(e);
     }

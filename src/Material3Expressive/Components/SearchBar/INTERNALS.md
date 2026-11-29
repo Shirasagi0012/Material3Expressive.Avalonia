@@ -76,7 +76,7 @@
 
 
 - **授权范围**：本次任务明确授权上游语义内新增组件及非破坏性组件 API；没有新增公共共享框架或改动既有共享决定。
-- **尚未实现**：任意 PopupProperties 的 focusable、平台 Insets 及输入穿透选项；移动端软键盘抑制及 IME Insets。平台关闭策略已按下节接入，独立弹层的内容槽不代表其余输入/平台协议已实现。
+- **尚未实现**：任意 PopupProperties 的 focusable 和平台 Insets 选项；移动端软键盘抑制及 IME Insets。平台关闭策略已按下节接入，独立弹层的内容槽不代表其余输入/平台协议已实现。
 - **停靠窗口宽度**：普通与间隙变体在下一次重组对应帧提交宽度与定位选项。平台宽度取固定 Core `ComposeSceneLayerMeasurePolicy.preferredDialogWidth` 的窗口短边分支，与 Menu、Dialog 复用。遮罩先限宽，Box.offset 子内容仍可绘制到其外；边界外的指针按下独立于遮罩点击。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台限宽，故全屏分支不读取它。覆盖见 `search-popup-width`。13 例零执行错误。9 例 equal；普通、透明及有罩 RTL 的画面相等，四角枚举顺序不同。有罩层外按下并允许关闭时，32/64/128ms 的布局读数不同，画面在原容差内，最终收起一致。
 - **停靠窗口定位**：本轮授权接入固定 Core `Popup.skiko.kt/clipPosition`，与菜单共用物理像素的逐轴钳制。固定 AndroidX/Core `ExpandedDockedSearchBarImpl` 对有色 scrim 返回零原点，此时裁剪作用于占满窗口的 Popup；内部 Box.offset 保留逻辑方向。无 scrim 时以实际面板尺寸和物理锚点钳制。覆盖见 `search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
@@ -260,3 +260,7 @@ Avalonia 没有 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 固定两仓 SearchBar.kt 的 Saver 保存 progress 和 contentProgress 的截断值，并用两个独立 Animatable 初始化恢复态。动画速度、原目标、窗口坐标和宿主作用域不进入快照。中途恢复时 current 按 .02 阈值推导，target 仅在初始进度严格为 1 时为 Expanded。四规格 Saver 可在恢复时重新指定淡入淡出；两规格形式使用 snap。滚动状态的 Saver 将三个数值直接交给构造器，因此缩小限位后的旧偏移也能原样重建。Avalonia 以可序列化的值记录交给应用管理页面生命周期。
 
 双端 search-bar-restore（20261128-210629-d67c4339）在 176ms 重建状态，随后重新运行动画，四例共 44 次采样，重复稳定。普通停靠弹层开、关两例全部严格相等。带间隙弹层的两条进度、目标和当前状态相符，结果槽的独立滑入/滑出仍有位置和图像差异。例如展开后恢复的 192ms，Core 中结果顶边为 69.5 DIP，Avalonia 为 69.0963 DIP。参考端直接调用固定库的 SearchBarState.Saver。
+
+固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会立即更新命中区域。
+
+双端 `search-popup-pointer-stretched` 16 例共 144 个采样。两端真实底层按钮的按下、释放、点击次数及搜索状态全部一致。8 例精确相等，其余 8 例为间隙弹层退出期间的结果位置与角点差异。全宽有色遮罩的一例在 Core 重复截图中出现像素变化。另有 `search-popup-wheel` 4 例、24 个采样，3 例精确、1 例在既有容差内，底层滚轮计数与开闭状态全部相等。

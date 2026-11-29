@@ -102,7 +102,7 @@ FullScreenSearch.State = state;
 输入和结果槽按前面示例提供，返回按钮调用状态的收起方法。停靠与间隙变体沿固定上游内部返回处理器始终响应 Escape/返回，不提供这两个开关。
 `WithGap` 的有色遮罩属于弹层内部的可点击内容，
 仍在点击释放时关闭，不受 `DismissOnPointerOutside` 控制；将 `DropdownScrimColor="Transparent"` 后，外部按下才由该开关控制。
-全屏覆盖客户区，因此同一窗口内通常没有可供点击的“弹层外”区域。关闭外部点击不让事件穿透到下层页面。
+全屏覆盖客户区，因此同一窗口内通常没有可供点击的“弹层外”区域。停靠弹层默认拦截边界外的输入。将 `ConsumePointerInputOutside="False"` 后，底层按钮可以收到同一次按下、释放和点击；`DismissOnPointerOutside` 独立决定是否同时请求关闭。有色遮罩属于弹层，点击遮罩仍由遮罩处理。
 Catalog 各新版搜索窗口提供外部点击策略开关，全屏窗口同时启用 Escape 开关。
 
 搜索顶栏可代替上述收起表面，继续和独立展开弹层共享状态：

@@ -71,3 +71,35 @@ public sealed class SearchPopupWidthCases
     [ParityScenario("presentation", Data = nameof(Configurations))]
     public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
 }
+
+[ParitySuite("search-popup-pointer")]
+public sealed class SearchPopupPointerCases
+{
+    public static IEnumerable<CaseData<ExpandedSearchBarConfig>> Configurations()
+    {
+        foreach (var variant in new[] { "docked", "gap-transparent", "narrow-scrim", "full-scrim" })
+        foreach (var consume in new[] { false, true })
+        foreach (var dismiss in new[] { false, true })
+            yield return new($"{variant}.{(consume ? "consume" : "pass")}.{(dismiss ? "dismiss" : "keep")}",
+                "Observe real button presses, releases and clicks beneath the docked popup",
+                new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", PlatformWidth: variant == "narrow-scrim",
+                    Action: "outside-consumption", ConsumeOutside: consume, DismissOnPointerOutside: dismiss));
+    }
+
+    [ParityScenario("presentation", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
+}
+
+[ParitySuite("search-popup-wheel")]
+public sealed class SearchPopupWheelCases
+{
+    public static IEnumerable<CaseData<ExpandedSearchBarConfig>> Configurations()
+    {
+        foreach (var variant in new[] { "docked", "gap-transparent", "narrow-scrim", "full-scrim" })
+            yield return new(variant, "Scroll over the background before and after enabling consumption",
+                new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", PlatformWidth: variant == "narrow-scrim",
+                    Action: "outside-wheel", ConsumeOutside: false));
+    }
+    [ParityScenario("presentation", Data = nameof(Configurations))]
+    public Task Capture(CaptureWriter writer) => new ExpandedSearchBarCases().Capture(writer);
+}

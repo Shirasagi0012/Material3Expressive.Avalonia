@@ -16,7 +16,7 @@ public sealed record ExpandedSearchBarConfig(bool Expanded = true, bool Dark = f
     int HostWidth = 420, int HostHeight = 600, double ContentHeight = 40, double InputWidth = 360,
     double InputHeight = 56, bool Custom = false, string Action = "none", string Motion = "default", bool Anchor = true,
     double TonalElevation = 0, double ShadowElevation = 0, bool Gap = false, bool NoScrim = false, bool FullScreen = false, bool Insets = false, bool Contained = false, bool FilledInput = false, bool AppBar = false, string Shape = "none", string DropdownShape = "none", bool StableShapeDefaults = false,
-    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false);
+    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true);
 
 [ParitySuite("expanded-search-bar")]
 public sealed class ExpandedSearchBarCases
@@ -90,6 +90,7 @@ public sealed class ExpandedSearchBarCases
         popup.State = state; popup.InputField = input; popup.Content = results;
         if (popup is ExpandedFullScreenSearchBar fullScreen) fullScreen.DismissOnEscape = c.DismissOnEscape;
         popup.UsePlatformDefaultWidth = c.PlatformWidth;
+        popup.ConsumePointerInputOutside = c.ConsumeOutside;
         popup.ClippingEnabled = c.ClippingEnabled;
         popup.DismissOnPointerOutside = c.DismissOnPointerOutside;
         if (popup is ExpandedFullScreenSearchBar full && c.Insets) full.WindowInsets = new(12, 20, 24, 16);
@@ -104,6 +105,23 @@ public sealed class ExpandedSearchBarCases
         // Core's surrounding Box has LocalContentColor's Black default (it is not a Surface).
         // A themed Avalonia Window supplies OnSurface; make the fixture's ambient scope explicit.
         root.SetValue(Avalonia.Controls.Documents.TextElement.ForegroundProperty, Brushes.Black);
+        var presses = 0;
+        var releases = 0;
+        var clicks = 0;
+        var wheels = 0;
+        if (c.Action is "outside-consumption" or "outside-wheel")
+        {
+            var target = new Button
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+                Template = new Avalonia.Controls.Templates.FuncControlTemplate<Button>((_, _) => new Border { Background = Brushes.Transparent })
+            };
+            target.AddHandler(InputElement.PointerPressedEvent, (_, _) => presses++, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+            target.AddHandler(InputElement.PointerReleasedEvent, (_, _) => releases++, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+            target.PointerWheelChanged += (_, _) => wheels++;
+            target.Click += (_, _) => clicks++;
+            root.Children.Add(target);
+        }
         if (c.Anchor) root.Children.Add(appBar is not null ? appBar : bar);
         root.Children.Add(popup);
         if (c.Custom)
@@ -136,6 +154,10 @@ public sealed class ExpandedSearchBarCases
                 if (!c.Gap || results.IsAttachedToVisualTree())
                     points.Add(new("results", "results-slot", "popup", AvaloniaMeasurements.Geometry(results, host.Window).ToArray()));
             }
+            if (c.Action == "outside-consumption")
+                points.Add(new("behind", "button", null, [Measurement.Numeric("presses", presses, "count"),
+                    Measurement.Numeric("releases", releases, "count"), Measurement.Numeric("clicks", clicks, "count")]));
+            if (c.Action == "outside-wheel") points.Add(new("behind", "button", null, [Measurement.Numeric("wheel", wheels, "count")]));
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         long nextFrame = 16000;
@@ -144,6 +166,32 @@ public sealed class ExpandedSearchBarCases
         void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "outside-wheel")
+        {
+            var point = new Point(c.HostWidth - 4, c.HostHeight - 4);
+            Change(1000, "wheel", () => { host.Input("move", point); host.Window.MouseWheel(point, new Vector(0, -1)); });
+            Change(17000, "toggle", () => popup.ConsumePointerInputOutside = !c.ConsumeOutside);
+            At(32000);
+            Change(33000, "second-wheel", () => host.Window.MouseWheel(point, new Vector(0, 1)));
+            At(64000);
+            return;
+        }
+        if (c.Action == "outside-consumption")
+        {
+            var point = new Point(c.HostWidth - 4, c.HostHeight - 4);
+            Change(1000, "down", () => { host.Input("move", point); host.Input("down", point); });
+            Change(17000, "up", () => host.Input("up", point));
+            At(32000);
+            if (!c.DismissOnPointerOutside)
+            {
+                Change(33000, "toggle-consumption", () => popup.ConsumePointerInputOutside = !c.ConsumeOutside);
+                At(48000);
+                Change(65000, "second-down", () => host.Input("down", point));
+                Change(81000, "second-up", () => host.Input("up", point));
+            }
+            At(128000, 512000, 1024000);
+            return;
+        }
         if (c.Action == "toggle-width")
         {
             Change(1000, "toggle", () => popup.UsePlatformDefaultWidth = !popup.UsePlatformDefaultWidth);

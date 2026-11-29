@@ -383,6 +383,33 @@ public class ExpandedDockedSearchBarTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OutsideInputCanReachTheUnderlyingButtonIndependentlyOfDismissal(bool dismiss)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new SearchBarState(SearchBarValue.Expanded);
+        var (_, popup, root) = Create(state);
+        popup.ConsumePointerInputOutside = false;
+        popup.DismissOnPointerOutside = dismiss;
+        var behind = new Button { Width = 100, Height = 80, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+        root.Children.Insert(0, behind);
+        var clicks = 0;
+        behind.Click += (_, _) => clicks++;
+        var window = Show(root);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            window.MouseDown(new Point(550, 550), MouseButton.Left);
+            window.MouseUp(new Point(550, 550), MouseButton.Left);
+            Flush(window);
+            Assert.Equal(1, clicks);
+            Assert.Equal(dismiss ? SearchBarValue.Collapsed : SearchBarValue.Expanded, state.TargetValue);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(MouseButton.Right)]
     [InlineData(MouseButton.Middle)]
     public void AnyOutsideButtonPressDismissesAndDoesNotActivateTheUnderlyingControl(MouseButton button)
