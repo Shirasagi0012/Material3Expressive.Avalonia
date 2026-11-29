@@ -337,7 +337,16 @@ Scaffold 严格相等，两族普通重复与额外被动截图稳定，未改�
 
 测量继续按 RowColumnMeasurePolicy 逐项分配剩余宽度，使用排列的 Spacing；摆放消费物理整数坐标后抵消
 Avalonia 的 RTL 子树镜像。运行中替换排列或 FlowDirection 使实际 ItemsPanel 重新测量/排列，卸载解除 owner 订阅。
-不改变底栏槽、FAB 留白、滚动或按钮输入 owner；CustomContent 继续自行排列。完整 RowScope weight/alignment 尚未提供。
+CustomContent 继续自行排列。原排列接入仅处理固定项，因为直接拉伸原生按钮会改变点击区域。
+本轮依据维护者对缺失 API 的授权，以显式 AppBarActionBox 对应 RowScope 中带 weight/fill/align
+的 Box，内容仍按 TopStart 自然放置。普通底栏在 FAB 留白之后量动作行，并将整行按自然高度居中；
+Flexible 直接在整行高度中排列。顶部栏共用动作测量，其横向排列为 End。两遍测量及有符号余数
+分配对应 Foundation RowColumnMeasurePolicy.kt，宽度和间距以整数物理像素计算。每份宽度先按 Float
+权重舍入，再从声明顺序起逐项加减一个像素；Fill=false 剩余的份额不再分配。
+
+AppBarArrangementTests 覆盖直接与数据模板生成的动作。appbar-weight 的 9 个双端用例、27 个采样
+在固定份额、运行时收缩与解除权重、LTR/RTL、FAB 耗尽宽度及正负间距上，几何和整图均全等且重复稳定。
+任意子树的隐式权重、intrinsic 测量及基线对齐未由该入口实现。
 
 新增 AppBarArrangementTests 验证方向切换、清除后的主题恢复、动态项目及点击；appbar-arrangement 双端用例
 覆盖完整新排列集合、窄宽、负间距、空/单项与运行时切换。原 appbar 用例保留，测试结果见实际生成报告。

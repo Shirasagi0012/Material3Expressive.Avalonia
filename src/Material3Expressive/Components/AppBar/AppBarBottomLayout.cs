@@ -180,7 +180,11 @@ internal sealed class AppBarBottomRow : Panel
         {
             var hasFab = Fab.Content is { } || Fab.ContentTemplate is { };
             var actionWidth = Math.Max(0, _contentWidth - (hasFab ? _fabWidth + Px(FabHorizontalSpacing) : 0));
-            Actions.Arrange(new Rect(x / scale, y / scale, actionWidth / scale, _contentHeight / scale));
+            // Ordinary BottomAppBar centers its wrap-height actions Row inside the outer Row.
+            // FlexibleBottomAppBar places its actions directly in the full-height Row.
+            var actionHeight = owner is FlexibleBottomAppBar ? _contentHeight : Px(Actions.DesiredSize.Height);
+            var actionY = y + MathUtils.RoundToInt((_contentHeight - actionHeight) / 2f);
+            Actions.Arrange(new Rect(x / scale, actionY / scale, actionWidth / scale, actionHeight / scale));
             if (hasFab)
                 Fab.Arrange(new Rect((x + actionWidth) / scale, (y + Px(FabVerticalOffset)) / scale, _fabWidth / scale, _fabHeight / scale));
         }
@@ -193,6 +197,17 @@ internal sealed class AppBarActionsPanel : StackPanel
 {
     public AppBarActionsPanel() => Orientation = Orientation.Horizontal;
     private BottomAppBar? _owner;
+    private int[] _widths = [];
+
+    private static AppBarActionBox? ActionBox(Control container)
+    {
+        if (container is ContentPresenter presenter)
+        {
+            presenter.ApplyTemplate();
+            return presenter.Child as AppBarActionBox;
+        }
+        return container as AppBarActionBox;
+    }
 
     static AppBarActionsPanel() => AffectsMeasure<AppBarActionsPanel>(FlowDirectionProperty);
 
@@ -222,25 +237,64 @@ internal sealed class AppBarActionsPanel : StackPanel
         var scale = LayoutHelper.GetLayoutScale(this);
         var spacing = MathUtils.DipToPx(owner?.HorizontalArrangement?.Spacing ?? 0, scale);
         var maximum = double.IsFinite(availableSize.Width) ? MathUtils.DipToPx(availableSize.Width, scale) : int.MaxValue;
-        var occupied = 0;
+        var fixedSpace = 0;
         var height = 0;
         var lastSpace = 0;
-        // RowColumnMeasurePolicy: each unweighted child receives the remaining width,
-        // including arrangement spacing, rather than StackPanel's unbounded width.
-        foreach (var child in Children)
+        var totalWeight = 0f;
+        var weighted = new List<(int Index, float Weight, bool Fill)>();
+        if (_widths.Length != Children.Count) _widths = new int[Children.Count];
+
+        // RowColumnMeasurePolicy measures all unweighted children first, including
+        // those declared after a weighted child. Spacing is counted in physical pixels.
+        for (var i = 0; i < Children.Count; i++)
         {
-            var remaining = maximum - occupied;
-            child.Measure(
-                new Size(
-                    maximum == int.MaxValue ? double.PositiveInfinity : Math.Max(0, remaining) / scale,
-                    availableSize.Height));
-            var width = MathUtils.DipToPx(child.DesiredSize.Width, scale);
+            var child = Children[i];
+            if (child.IsVisible && ActionBox(child) is { Weight: > 0 } box)
+            {
+                var weight = (float)Math.Min(float.MaxValue, box.Weight);
+                totalWeight += weight;
+                weighted.Add((i, weight, box.Fill));
+                continue;
+            }
+
+            var remaining = maximum - fixedSpace;
+            child.Measure(new Size(maximum == int.MaxValue ? double.PositiveInfinity : Math.Max(0, remaining) / scale,
+                availableSize.Height));
+            var width = _widths[i] = MathUtils.DipToPx(child.DesiredSize.Width, scale);
             lastSpace = Math.Min(spacing, Math.Max(0, remaining - width));
-            occupied += width + lastSpace;
+            fixedSpace += width + lastSpace;
             height = Math.Max(height, MathUtils.DipToPx(child.DesiredSize.Height, scale));
         }
 
-        return new Size(Math.Max(0, occupied - lastSpace) / scale, height / scale);
+        if (weighted.Count == 0)
+            return new Size(Math.Max(0, fixedSpace - lastSpace) / scale, height / scale);
+
+        var spacingTotal = (long)spacing * (weighted.Count - 1);
+        var remainingToTarget = Math.Max(0L, (maximum == int.MaxValue ? 0 : maximum) - fixedSpace - spacingTotal);
+        var unitSpace = remainingToTarget / totalWeight;
+        var remainder = remainingToTarget;
+        foreach (var item in weighted)
+        {
+            _widths[item.Index] = MathUtils.RoundToInt(unitSpace * item.Weight);
+            remainder -= _widths[item.Index];
+        }
+
+        var weightedSpace = spacingTotal;
+        foreach (var item in weighted)
+        {
+            var correction = Math.Sign(remainder);
+            remainder -= correction;
+            var allocation = Math.Max(0, _widths[item.Index] + correction);
+            var child = Children[item.Index];
+            child.Measure(new Size(allocation / scale, availableSize.Height));
+            var width = item.Fill ? allocation : MathUtils.DipToPx(child.DesiredSize.Width, scale);
+            _widths[item.Index] = width;
+            weightedSpace += width;
+            height = Math.Max(height, MathUtils.DipToPx(child.DesiredSize.Height, scale));
+        }
+
+        weightedSpace = Math.Clamp(weightedSpace, 0, Math.Max(0, maximum - fixedSpace));
+        return new Size(Math.Max(0, fixedSpace + weightedSpace) / scale, height / scale);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -252,7 +306,7 @@ internal sealed class AppBarActionsPanel : StackPanel
         var scale = LayoutHelper.GetLayoutScale(this);
         int Px(double value) => MathUtils.DipToPx((float)value, (float)scale);
         var size = Px(finalSize.Width);
-        var widths = Children.Select(child => Px(child.DesiredSize.Width)).ToArray();
+        var widths = _widths;
         var positions = new int[widths.Length];
         arrangement.Arrange(scale, size, widths, FlowDirection, positions);
         for (var i = 0; i < widths.Length; i++)
@@ -260,9 +314,14 @@ internal sealed class AppBarActionsPanel : StackPanel
             // Arrangement returns physical coordinates; Avalonia mirrors the containing subtree.
             var x = FlowDirection == FlowDirection.RightToLeft ? size - positions[i] - widths[i] : positions[i];
             var height = Px(Children[i].DesiredSize.Height);
-            Children[i].Arrange(new Rect(x / scale,
-                MathUtils.RoundToInt((Px(finalSize.Height) - height) / 2f) / scale,
-                widths[i] / scale, height / scale));
+            var extra = Px(finalSize.Height) - height;
+            var y = ActionBox(Children[i])?.VerticalAlignment switch
+            {
+                VerticalAlignment.Top => 0,
+                VerticalAlignment.Bottom => extra,
+                _ => MathUtils.RoundToInt(extra / 2f)
+            };
+            Children[i].Arrange(new Rect(x / scale, y / scale, widths[i] / scale, height / scale));
         }
 
         return finalSize;

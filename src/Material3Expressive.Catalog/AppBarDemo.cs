@@ -90,6 +90,14 @@ public sealed class AppBarDemo : Window
         var overflowStatus = new TextBlock { Text = "Use the actions or their overflow menu." };
         var overflowRow = CreateOverflowActions(overflowStatus);
         var overflowColumn = CreateOverflowActions(overflowStatus, vertical: true);
+        var weightedBox = new AppBarActionBox { Weight = 1, Child = Action(MaterialSymbolCodepoint.Search, "Search") };
+        var weightedBar = new FlexibleBottomAppBar { HorizontalArrangement = MaterialHorizontalArrangement.Start };
+        weightedBar.Items.Add(weightedBox);
+        weightedBar.Items.Add(Action(MaterialSymbolCodepoint.Favorite, "Favorite"));
+        var fillAction = new CheckBox { Content = "Reserve the remaining width for Search", IsChecked = true };
+        fillAction.IsCheckedChanged += (_, _) => weightedBox.Fill = fillAction.IsChecked == true;
+        content.Children.Add(fillAction);
+        content.Children.Add(weightedBar);
         content.Children.Add(new TextBlock { Text = "Adaptive AppBarRow / AppBarColumn" });
         content.Children.Add(overflowRow);
         content.Children.Add(overflowColumn);

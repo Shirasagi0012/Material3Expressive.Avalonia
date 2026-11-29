@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -73,6 +74,55 @@ public class AppBarArrangementTests
             var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
             window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
             Assert.Equal(1, clicks); Assert.Equal("Action", button.Content);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WeightedBoxesReserveFixedActionsAndKeepContentAtStart(bool templated)
+    {
+        var first = new AppBarActionBox { Weight = 1, Child = new Border { Width = 7, Height = 9 },
+            VerticalAlignment = VerticalAlignment.Top };
+        var second = new AppBarActionBox { Weight = 2, Child = new Border { Width = 13, Height = 12 },
+            VerticalAlignment = VerticalAlignment.Bottom };
+        var fixedItem = new Border { Width = 20, Height = 30 };
+        var bar = new FlexibleBottomAppBar { Width = 101, ContentPadding = default,
+            HorizontalArrangement = MaterialHorizontalArrangement.SpacedBy(3) };
+        if (templated)
+        {
+            bar.ItemsSource = new[] { "first", "fixed", "second" };
+            bar.ItemTemplate = new FuncDataTemplate<string>((id, _) => id switch
+            {
+                "first" => first, "second" => second, _ => fixedItem
+            });
+        }
+        else
+        {
+            bar.Items.Add(first);
+            bar.Items.Add(fixedItem);
+            bar.Items.Add(second);
+        }
+        using var clock = new MotionTestClockScope();
+        var window = DialogTests.Show(bar);
+        try
+        {
+            Assert.Equal(25, first.Bounds.Width);
+            Assert.Equal(50, second.Bounds.Width);
+            Assert.Equal(7, first.Child!.Bounds.Width);
+            Assert.Equal(0, first.TranslatePoint(default, bar)!.Value.Y);
+            Assert.Equal(bar.Bounds.Height - 12, second.TranslatePoint(default, bar)!.Value.Y);
+
+            first.Fill = false;
+            window.UpdateLayout();
+            Assert.Equal(7, first.Bounds.Width);
+            Assert.Equal(10, fixedItem.TranslatePoint(default, bar)!.Value.X);
+            Assert.Equal(50, second.Bounds.Width);
+
+            first.Weight = double.NaN;
+            window.UpdateLayout();
+            Assert.Equal(68, second.Bounds.Width);
         }
         finally { window.Close(); }
     }

@@ -146,6 +146,22 @@ BottomAppBar 默认高 80 DIP，FlexibleBottomAppBar 默认高 64 DIP。
 </m3:FlexibleBottomAppBar>
 ```
 
+顶部和底部应用栏都可以用 `AppBarActionBox` 包住一个动作，按 `Weight` 分配固定动作量完后的剩余宽度。
+`Fill="False"` 允许盒按内容宽度收缩，其他带权项仍取各自原先的份额。盒内按钮保持自然大小，
+从逻辑起边放置。默认纵向居中，也可在盒上指定 `VerticalAlignment="Top"` 或 `"Bottom"`。
+普通底栏的对齐范围是 FAB 旁内层动作行的自然高度，Flexible 底栏使用整行可用高度。
+
+```xml
+<m3:FlexibleBottomAppBar>
+  <m3:AppBarActionBox Weight="1">
+    <m3:IconButton Symbol="Search" />
+  </m3:AppBarActionBox>
+  <m3:IconButton Symbol="Favorite" />
+</m3:FlexibleBottomAppBar>
+```
+
+直接子项和 ItemTemplate 的根都可使用该盒。Catalog 的 AppBar 窗口可切换搜索动作是否占满其份额。
+
 HorizontalArrangement 支持 Start、Center、End、SpaceBetween、SpaceAround、SpaceEvenly，
 以及 Absolute.Left / Right / Center / SpaceBetween / SpaceAround / SpaceEvenly 字符串。
 绝对排列保留物理项目顺序；普通排列遵循 RTL。SpacedHorizontalArrangement.Space 允许负间距，
