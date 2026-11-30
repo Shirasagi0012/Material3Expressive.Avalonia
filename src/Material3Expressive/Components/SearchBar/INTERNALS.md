@@ -301,3 +301,7 @@ shared-search-query 的两种重载各 13 次采样，查询、镜像选区、�
 布尔 `DockedSearchBar` 的 `AnimatedVisibility` 通过 `TargetCommitPhase.AfterFrame` 提交展开目标。进入和退出的尺寸 tween 通过 `PixelVectorAnimation` 对应固定 Core 的 `IntSize.VectorConverter`，按当前布局密度在采样时取整。4× 下正常开闭的两个原始 0.25 DIP 差异可重复；现在 208、320、944 和 1152 ms 双端分别为 219、266、71.25 和 56 DIP。16 个开闭样本几何相同，15 张图严格相同，1 张在既有容差内；17 个中途反向样本全部严格相同。
 
 `docked-search-bar.dynamic.content` 在 209 ms 扩大正在进入的结果内容。Core 的应用槽在重组时读取新高度，Avalonia 应用槽在布局时读取。240 ms 时栏高分别为 258.75 和 302.5 DIP。`dynamic.remeasure` 保留同一个搜索组件、输入和帧时钟，仅将 Core 应用槽的高度读取移到测量阶段，产生的高度为 302.25 和 302.5 DIP。逐帧检查后，此模式只在 240、272、304 ms 各差一个物理像素（中断后使用公共过渡的 spring）。原始重组路径以及宿主卸载、重挂的即时样本继续单独报告。双端入口为 `search-anchor`、`docked-search-bar` 及各展开变体套件。
+
+`docked-search-results` 直接挂载 Catalog 的 Docked 搜索栏，保留 XAML、查询处理器和可选择的真实建议行。固定 AndroidX 的布尔 DockedSearchBar 在 AnimatedVisibility 的 Column 中调用应用 content；固定样例 SampleSearchResults 的 Column 在组合阶段创建 ListItem。双端用同一组组件名，根据查询组合或发布建议、显示无匹配提示，并在进入、退出及反向时按相同帧序更新。原 Catalog 直接改写已挂载的 StackPanel，使 1 → 9 行提前可见，240 ms 栏高 304 DIP，Core 为 260.25 DIP。
+
+Catalog 通过 ContentTemplate 保留滚动视口，把每次筛选结果赋给 Content。开闭期间 DockedSearchResultsPresenter 在帧采样结束后提交最后一批结果；空闲和首次呈现时立即使用当前数据。应用直接替换已挂载的 Control 时立即释放旧视觉对象，在同一帧边界提交新尺寸。已挂载子项单纯请求重新测量时继续遵循布局时序。在 4× 下，过滤场景 240 ms 为 Core 260.25、Avalonia 260.5 DIP；结果行数的变化和最终稳定高度一致。中断后的公共 spring 仍有亚 DIP 尺寸差异，原生编辑器也会在帧间立即反映查询的空与非空。

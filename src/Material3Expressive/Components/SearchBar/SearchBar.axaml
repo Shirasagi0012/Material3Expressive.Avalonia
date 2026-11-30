@@ -372,7 +372,7 @@
                     MinimumResultsHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MinimumResultsHeight}}"
                     MaximumWindowHeightFraction="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MaximumWindowHeightFraction}}">
                   <Separator Name="PART_Divider" HorizontalAlignment="Stretch" m3:MaterialDivider.Color="{TemplateBinding DividerColor}" />
-                  <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                  <m3:DockedSearchResultsPresenter Name="PART_ContentPresenter" Results="{TemplateBinding Content}" ResultsTemplate="{TemplateBinding ContentTemplate}"
                                     HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     VerticalContentAlignment="Top" />
                 </m3:DockedSearchResultsLayout>

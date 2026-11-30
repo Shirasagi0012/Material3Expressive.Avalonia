@@ -112,6 +112,66 @@ public class DockedSearchBarTests
     }
 
     [AvaloniaFact]
+    public void ActiveTransitionPublishesLatestResultDataAfterSamplingAndReleasesDirectControls()
+    {
+        using var clock = new MotionTestClockScope();
+        var bar = Create(false);
+        bar.ContentTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock { Text = value });
+        bar.Content = "first";
+        var window = Show(bar);
+        clock.SendFrame(TimeSpan.Zero);
+        bar.IsExpanded = true;
+        Frames(clock, window, 16, 208);
+        var presenter = Assert.Single(bar.GetVisualDescendants().OfType<DockedSearchResultsPresenter>());
+        Assert.Equal("first", presenter.Content);
+        bar.Content = "second"; bar.Content = null; bar.Content = "latest";
+        Flush(window);
+        Assert.Equal("first", presenter.Content);
+        Frames(clock, window, 224, 224);
+        Assert.Equal("latest", presenter.Content);
+        bar.Content = "pending";
+        window.Content = null; Flush(window);
+        bar.Content = "reattached";
+        window.Content = bar; Flush(window);
+        Frames(clock, window, 240, 832);
+        presenter = Assert.Single(bar.GetVisualDescendants().OfType<DockedSearchResultsPresenter>());
+        Assert.Equal("reattached", presenter.Content);
+        bar.ContentTemplate = null;
+        var live = new Border();
+        bar.Content = live; Flush(window);
+        bar.IsExpanded = false;
+        Frames(clock, window, 848, 896);
+        bar.Content = null; Flush(window);
+        var other = new Decorator { Child = live };
+        Assert.Same(other, live.Parent);
+        window.Close();
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void ReplacingLiveResultsReleasesTheOldVisualBeforeRetargetingItsHeight()
+    {
+        using var clock = new MotionTestClockScope();
+        var bar = Create(false);
+        var original = (Control)bar.Content!;
+        var window = Show(bar);
+        window.SetRenderScaling(4);
+        clock.SendFrame(TimeSpan.Zero);
+        bar.IsExpanded = true;
+        Frames(clock, window, 16, 208);
+        Assert.Equal(219, bar.Bounds.Height);
+        bar.Content = new Border { Height = 700 };
+        Flush(window);
+        var other = new Decorator { Child = original };
+        Assert.Same(other, original.Parent);
+        Frames(clock, window, 224, 224);
+        Assert.Equal(229.75, bar.Bounds.Height);
+        Frames(clock, window, 240, 240);
+        Assert.InRange(bar.Bounds.Height, 258.75, 259);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void AnimationDelayAndReversalKeepPresentedContentUntilExitCompletes()
     {
         using var clock = new MotionTestClockScope();

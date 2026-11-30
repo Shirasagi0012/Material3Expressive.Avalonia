@@ -12,6 +12,7 @@
         <ProjectReference Include="../../../modules/ComposeAnimation/ComposeAnimation.TestSupport/ComposeAnimation.TestSupport.csproj" />
         <PackageReference Include="YamlDotNet"/>
         <ProjectReference Include="../../../src/Material3Expressive/Material3Expressive.csproj"/>
+        <ProjectReference Include="../../../src/Material3Expressive.Catalog/Material3Expressive.Catalog.csproj"/>
         <ProjectReference Include="../../../modules/MaterialTypography.Roboto/MaterialTypography.Roboto.csproj"/>
         <Compile Include="../../Shared/Input/*.cs" Link="TestSupport/Input/%(Filename)%(Extension)" />
     </ItemGroup>

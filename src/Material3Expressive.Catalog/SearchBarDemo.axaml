@@ -19,9 +19,13 @@
                                ExpansionRequested="OpenSearch" SearchRequested="SearchSubmitted"
                                m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
       </m3:DockedSearchBar.InputField>
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel x:Name="Results" />
-      </ScrollViewer>
+      <m3:DockedSearchBar.ContentTemplate>
+        <DataTemplate>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding}" />
+          </ScrollViewer>
+        </DataTemplate>
+      </m3:DockedSearchBar.ContentTemplate>
     </m3:DockedSearchBar>
     <TextBlock x:Name="Status" Text="尚未选择结果" />
     <TextBlock x:Name="InputInteraction" Text="输入交互：无" />

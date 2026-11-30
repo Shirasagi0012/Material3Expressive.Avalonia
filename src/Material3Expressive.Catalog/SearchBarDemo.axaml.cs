@@ -25,16 +25,13 @@ public partial class SearchBarDemo : Window
     }
     private void QueryChanged(object? sender, TextChangedEventArgs e)
     {
-        if (Results is not null) UpdateResults();
+        if (Search is not null && Query is not null) UpdateResults();
     }
     private void UpdateResults()
     {
-        Results.Children.Clear();
-        foreach (var name in Components.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
-        {
-            Results.Children.Add(SearchDemoContent.Suggestion(name, Select));
-        }
-        if (Results.Children.Count == 0) Results.Children.Add(new TextBlock { Text = "没有匹配的组件", Margin = new(16) });
+        var rows = Components.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase))
+            .Select(name => (Control)SearchDemoContent.Suggestion(name, Select)).ToArray();
+        Search.Content = rows.Length > 0 ? rows : new Control[] { new TextBlock { Text = "没有匹配的组件", Margin = new(16) } };
     }
     private void Select(string name)
     {
