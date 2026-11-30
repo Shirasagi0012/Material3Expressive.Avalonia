@@ -122,7 +122,7 @@
         <m3:ButtonGroup ExpandedRatio="0.5">
           <m3:ButtonGroupAction Label="Previous" />
           <m3:ButtonGroupCustomItem InteractionSource="{StaticResource SharedWidthSource}">
-            <Button Content="Select" HorizontalAlignment="Stretch"
+            <Button Content="Select" HorizontalAlignment="Stretch" TextBlock.TextWrapping="NoWrap"
                     m3:MaterialButton.InteractionSource="{StaticResource SharedWidthSource}" />
             <m3:ButtonGroupCustomItem.MenuContent><m3:DropdownMenuItem Content="Select" /></m3:ButtonGroupCustomItem.MenuContent>
           </m3:ButtonGroupCustomItem>
