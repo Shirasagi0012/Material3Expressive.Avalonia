@@ -22,7 +22,8 @@ public sealed class DatePickerModalTokenSource : ITokenSource
         [Comp.DatePickerModal.CalendarHorizontalPadding] = new Thickness(12, 0),
         [Comp.DatePickerModal.NavigationButtonSize] = 48.0d,
         [Comp.DatePickerModal.MonthButtonMinWidth] = 48.0d,
-        [Comp.DatePickerModal.MonthButtonHeight] = 48.0d,
+        // YearPickerMenuButton uses the natural TextButton surface and its separate minimum touch layout.
+        [Comp.DatePickerModal.MonthButtonHeight] = double.NaN,
         [Comp.DatePickerModal.MonthButtonHorizontalPadding] = new Thickness(12, 8),
         [Comp.DatePickerModal.WeekdayRowHeight] = 48.0d,
         [Comp.DatePickerModal.DayCellWidth] = 48.0d,

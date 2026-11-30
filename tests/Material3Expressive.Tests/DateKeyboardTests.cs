@@ -123,6 +123,16 @@ public class DateKeyboardTests
         {
             Frames();
             var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            var surface = month.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            Assert.Equal(48, month.Bounds.Height);
+            Assert.Equal(40, surface.Bounds.Height);
+            var height = Material3Expressive.Tokens.MaterialTokens.Comp.DatePickerModal.MonthButtonHeight;
+            picker.Resources[height] = 52d;
+            window.UpdateLayout();
+            Assert.Equal(52, surface.Bounds.Height);
+            picker.Resources.Remove(height);
+            window.UpdateLayout();
+            Assert.Equal(40, surface.Bounds.Height);
             var caret = month.GetVisualDescendants().OfType<MaterialIcon>().Single();
             var label = month.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Text == "February 2024");
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(label));

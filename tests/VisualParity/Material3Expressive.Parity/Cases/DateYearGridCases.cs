@@ -64,6 +64,9 @@ public sealed class DateYearGridCases
                     Measurement.Flag("selected", button.Classes.Contains("selected"), definition: "year.selected")]));
             }
             if (points.Count == 0) throw new InvalidOperationException("No years in the viewport.");
+            points.Add(new ProbePoint("viewport", "year-viewport", null, [
+                Measurement.Numeric("top", origin.Y, "dip", definition: "year-viewport.top"),
+                Measurement.Numeric("height", grid.Bounds.Height, "dip", definition: "year-viewport.height")]));
             writer.Submit(host.Snapshot(id, id, points.OrderBy(p => p.Id).ToArray()));
         }
         Sample("opened");

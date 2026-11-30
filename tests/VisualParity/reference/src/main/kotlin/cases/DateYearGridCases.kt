@@ -23,6 +23,16 @@ import kotlinx.serialization.Serializable
 class DateYearGridCases {
     @ParityScenario("years")
     suspend fun capture(writer: CaptureWriter) {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            captureYears(writer)
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    private suspend fun captureYears(writer: CaptureWriter) {
         val c = writer.readConfig<DateYearGridConfig>()
         val state = DatePickerState(locale = Locale.US, initialDisplayedMonthMillis = LocalDate.of(c.initialYear, 2, 1).toEpochDay() * 86400000L,
             yearRange = 1900..2099)
@@ -30,7 +40,8 @@ class DateYearGridCases {
         val density = ComposeHost.RenderScale.toFloat()
         ComposeHost(writer, 400, 560).use { host ->
             host.mount {
-                MaterialTheme(colorScheme = lightColorScheme()) {
+                val font = remember { CaseDefaults.font(writer) }
+                MaterialTheme(colorScheme = lightColorScheme(), typography = Typography(fontFamily = font)) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if (c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             DatePicker(state, probe.modifier().width(360.dp))
@@ -72,7 +83,10 @@ class DateYearGridCases {
                         flag("selected", selected, definition = "year.selected")))
                 }.sortedBy { it.id }
                 check(points.isNotEmpty()) { "No years in the viewport" }
-                writer.submit(host.snapshot(id, id, points))
+                val bounds = ProbePoint("viewport", "year-viewport", null, listOf(
+                    number("top", (origin.y / density).toDouble(), "dip", definition = "year-viewport.top"),
+                    number("height", (grid.size.height / density).toDouble(), "dip", definition = "year-viewport.height")))
+                writer.submit(host.snapshot(id, id, listOf(bounds) + points))
             }
             sample("opened")
             if (!c.wheel) return

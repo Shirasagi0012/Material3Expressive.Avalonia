@@ -243,6 +243,8 @@ ViewConfiguration，其他属性继续委托默认配置；没有改变触点、
 
 `date-year-grid-scroll` 的首尾及 LTR/RTL 滚轮四例重复稳定。14 次采样的 879 项年份位置和选择状态完全相同，14 张整图均 different。末页截图中能看到标题语言、导航按钮及年份文字上缘裁切差异。嵌套滚动、平台 overscroll 和通用预取尚未移植。
 
+2026-11-30 复查发现，旧年份用例仅给日期状态指定英语，固定 Core 的应用文案沿用主机语言，参考端年份字形也未使用同一 Roboto。统一输入并增加视口观测后，末页两端视口均从窗口 192 DIP 处开始，高 335 DIP，首行年份的墨迹都在同一视口上缘裁切。四例 14 个采样的 907 项视口、年份位置和选择读数相同，全部重复稳定，整图仍有字形等差异。
+
 ## 日期与年份的状态颜色
 
 固定 DatePicker.kt 的 DatePickerColors 为年份的前景、背景分别保有 animateColorAsState。日期前景仅在范围外保有动画，背景仅在当前日期为起点时保有动画。切入动画分支用当前目标初始化，退出分支释放动画并立即绘制目标；在同一分支内重定向复用 DefaultEffects 的 AfterFrame / Restart 语义。禁用的前景和选中填充分别复制 0.38 alpha，当天轮廓仍使用原描边色。年份使用独立的 selected / unselected token 和 SelectionYearLabelTextFont。
@@ -254,6 +256,8 @@ ViewConfiguration，其他属性继续委托默认配置；没有改变触点、
 MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
 
 `date-month-navigation` 在 LTR/RTL 的悬停、离开、打开和关闭阶段采集 12 次。动作说明与翻月按钮数的 24 项观测全部相同，12 张整图均有差异。两端悬停截图都显示 “Change to next month”；提示上下位置、标题和编辑图标仍有可见差别。
+
+固定两端的 YearPickerMenuButton 没有显式高度。月份按钮现在沿用 TextButton 自然高度，48 DIP 交互占位内绘制 40 DIP 表面。原来悬停背景占据窗口纵坐标 140–188 DIP，修复后与 Core 同为 144–184 DIP。`MonthButtonHeight` 的默认值为 Auto，应用显式赋值仍能设置表面高度。Catalog 鼠标开启年份列表、LTR/RTL 键盘导航和 52 DIP 高度覆盖分别经过验证。
 
 ## 可省略的标题槽和模式切换
 
