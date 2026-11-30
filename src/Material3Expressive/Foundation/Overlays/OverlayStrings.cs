@@ -1,4 +1,4 @@
-// These five accessibility strings are taken from the fixed Compose Multiplatform Core
+// These accessibility strings are taken from the fixed Compose Multiplatform Core
 // material3/l10n tables at a9e47e8aa04c95cfe572ab4297c770f3cbfb234e (Apache-2.0).
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;

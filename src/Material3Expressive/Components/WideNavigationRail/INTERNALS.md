@@ -88,7 +88,7 @@ Wide 和 Modal 共用这一 Item 模板，展开、收起及位置动画期间�
   这是 AnimatedState 的提交时序，不在组件里加回额外等帧。`WideNavigationRailState` 与水平偏移仍走 Animatable，拖动回弹不受这条提前采样影响。
 - Modal 阻挡背景指针输入、限制 Tab 和程序化焦点、关闭时恢复先前焦点。Escape 在 KeyUp 关闭；
   ShouldDismissOnBackPress 仅控制 TopLevel.BackRequested，不关闭上游 commonMain 的 Escape KeyUp 分支。
-  自动化暴露 pane 和可 Invoke 的 scrim，默认英文名称为 Navigation rail / Close rail，可用 AutomationProperties.Name 覆盖。
+  自动化暴露 pane 和挂载期间可操作的 scrim。默认名称分别读取固定 Core 的 `WideNavigationRailPaneTitle` 和 `CloseRail`，显式 `AutomationProperties.Name` 优先。
 
 ## 已确认 API 与宿主边界
 
@@ -353,7 +353,7 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 
 在 1 ms 打开隐藏式栏，64/96/160 ms 实际绘制的 Core alpha 为 0、0.36607495、0.89597094，修前 Avalonia 为 0.13524042、0.5719077、0.9378929。97 ms 改向后，240 ms 隐藏式为 0.035519533，保留式为 0.40150476。从固定桌面 Core 的 `ScrimKt` 读取绘制浮点数，按帧与 Avalonia 对照，展开、关闭、改向、快速重开、点击遮罩和用户拖动覆盖的 234 个已重绘采样均得到相同 alpha。
 
-`Scrim.kt` 绘制单个矩形，`CanvasDrawScope.kt` 将动画透明度乘入颜色后取整。保留式 240 ms 改向帧两端 alpha 已相等，在 RGB(240,240,240) 页面上旧群组透明度绘出灰阶 210，Core 为 209。默认模板复用 `DialogScrim` 绘制单色，自定义画刷继续参与绘制，外层保留点击与无障碍关闭动作。1.25×、1.5× 下两个方向的 192 帧采样有 12 帧原相差一个灰阶，修后全部与 Core 相等。显式空画刷保持原命中几何，透明画刷可点击。绘制子项仅出现在原始自动化视图。
+`Scrim.kt` 绘制单个矩形，`CanvasDrawScope.kt` 将动画透明度乘入颜色后取整。保留式 240 ms 改向帧两端 alpha 已相等，在 RGB(240,240,240) 页面上旧群组透明度绘出灰阶 210，Core 为 209。默认模板复用 `DialogScrim` 绘制单色，自定义画刷继续参与绘制，外层保留点击与无障碍关闭动作。1.25×、1.5× 下两个方向的 192 帧采样有 12 帧原相差一个灰阶，修后全部与 Core 相等。显式空画刷不提供遮罩命中或关闭节点，已指定的透明画刷仍可点击。绘制子项仅出现在原始自动化视图。
 
 ### 保留式项目、栏宽与快速反向
 
@@ -371,3 +371,9 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 Avalonia 的直接控件项与生成的项目容器在移至弹层后仍是栏的逻辑子项。它们继续使用栏的数据及其余继承值，弹层通过一个继承作用域提供 ModalForeground；没有给应用文字写入本地前景值。离开弹层或移除该项后恢复正常继承。ModalRailContentColorTests 覆盖实际 TextBlock、DataTemplate、自定义样式、局部值、运行时换色和重新挂载。
 
 固定 WideNavigationRailColors.equals 比较 modalContainerColor，却未比较 modalContentColor。仅替换 modalContentColor 的 Core 试件继续显示旧前景，同时替换这两个颜色能更新。Avalonia 的 ModalForeground 是独立的可绑定属性，保留单独换色也会生效的既有属性语义。
+
+固定 AndroidX 与桌面 Core 的 `WideNavigationRail.kt` 都在模态 Surface 上设置 `WideNavigationRailPaneTitle`，并从 `CloseRail` 取得遮罩的关闭说明。`Scrim.kt` 对已指定颜色安装可点击语义，透明度只影响绘制。保留式和隐藏式轨道在退出过程中仍有模态内容的帧继续提供关闭节点，完全关闭、画刷为空或模板卸载后移除动作。使用已取得的 Invoke 引用同样检查当前挂载状态。
+
+两项译文来自固定 Core 的 84 组桌面地区表，复用 `OverlayStrings` 的语言地区、语言、英语回退链。自动化读取当前 UI 语言；应用设置的面板模板名称优先于轨道声明名称，遮罩名称独立覆盖。默认译文在清除覆盖后恢复。例如 `zh-Hant-HK` 的面板为“導覽欄”，关闭动作为“閂咗個欄”。
+
+展开期间重新应用模板时，旧遮罩解除控件和指针事件关联，旧的扩展标题 presenter 释放由应用提供的 Control。新模板可继续使用原来的标题按钮和导航项，旧关闭句柄不能操作新窗格。

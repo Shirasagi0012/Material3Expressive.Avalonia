@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -116,8 +117,25 @@ public class ModalWideNavigationRail : WideNavigationRail
     {
         CloseOverlay(false);
         ClearInsetBindings();
+        // The expanded header is assigned in code, so removing a TemplateBinding
+        // does not detach a caller-owned control from the retired presenter.
+        if (_expandedHeader is { Content: Control, ContentTemplate: null }) _expandedHeader.Content = null;
         _templateRoot?.Children.Remove(_popup);
-        if (_overlay is not null) { _overlay.DismissRequested -= OnModalDismissRequested; _overlay.Closed -= OnModalClosed; }
+        if (_overlay is not null)
+        {
+            _overlay.Owner = null;
+            _overlay.DismissRequested -= OnModalDismissRequested;
+            _overlay.Closed -= OnModalClosed;
+            _overlay.RemoveHandler(PointerPressedEvent, OnPointerPressed);
+            _overlay.RemoveHandler(PointerMovedEvent, OnPointerMoved);
+            _overlay.RemoveHandler(PointerReleasedEvent, OnPointerReleased);
+            _overlay.PointerCaptureLost -= OnPointerCaptureLost;
+        }
+        if (_scrim is not null)
+        {
+            _scrim.PointerReleased -= OnScrimReleased;
+            if (_scrim is ModalWideNavigationRailScrim oldScrim) oldScrim.Owner = null;
+        }
         base.OnApplyTemplate(e);
         _templateRoot = e.NameScope.Find<Grid>("PART_Root");
         _templateRoot?.Children.Add(_popup);
@@ -184,6 +202,8 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (replacingState) _replacingState = true;
         try { base.OnPropertyChanged(change); }
         finally { if (replacingState) _replacingState = false; }
+        if (change.Property == AutomationProperties.NameProperty && _overlay is not null)
+            OverlayStrings.NotifyPaneNameChanged(_overlay, AutomationProperties.GetName(_overlay), change.GetOldValue<string?>(), "WideNavigationRailPaneTitle");
         if (change.Property == HeaderProperty || change.Property == HeaderTemplateProperty || change.Property == ExpandedHeaderProperty
             || change.Property == ExpandedHeaderTemplateProperty || change.Property == ExpandedHeaderTopPaddingProperty)
             UpdateHeader();
@@ -616,12 +636,19 @@ public class ModalWideNavigationRail : WideNavigationRail
 internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
 {
     internal ModalWideNavigationRail? Owner;
+    private string? DeclarationName => Owner is null ? null : AutomationProperties.GetName(Owner);
     public ModalWideNavigationRailOverlay() { Focusable = true; FocusAdorner = null; }
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty)
+            OverlayStrings.NotifyPaneNameChanged(this, change.GetOldValue<string?>(), DeclarationName, "WideNavigationRailPaneTitle");
+    }
     protected override AutomationPeer OnCreateAutomationPeer() => new PanePeer(this);
-    private sealed class PanePeer(Control owner) : ControlAutomationPeer(owner)
+    private sealed class PanePeer(ModalWideNavigationRailOverlay owner) : ControlAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
-        protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : "Navigation rail";
+        protected override string GetNameCore() => OverlayStrings.PaneName(base.GetNameCore(), owner.DeclarationName, "WideNavigationRailPaneTitle");
     }
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -670,11 +697,28 @@ internal sealed class ModalWideNavigationRailScrim : Border, IWeakEventSubscribe
         if ((e.Property == SolidColorBrush.ColorProperty || e.Property == Brush.OpacityProperty) && Child is DialogScrim paint)
             paint.InvalidateVisual();
     }
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty)
+            OverlayStrings.NotifyPaneNameChanged(this, change.GetOldValue<string?>(), null, "CloseRail");
+    }
     protected override AutomationPeer OnCreateAutomationPeer() => new ClosePeer(this);
     private sealed class ClosePeer(ModalWideNavigationRailScrim owner) : ControlAutomationPeer(owner), IInvokeProvider
     {
-        public void Invoke() => owner.Owner?.DismissFromScrim();
+        // The fixed Scrim keeps its click semantics for the whole modal composition,
+        // including transparent frames. Color.Unspecified removes the canvas altogether.
+        private bool HasAction => owner.Owner is { IsModalVisible: true, ScrimBrush: not null }
+            && owner.IsEffectivelyVisible && owner.IsAttachedToVisualTree();
+        protected override bool IsControlElementCore() => HasAction;
+        protected override bool IsContentElementCore() => HasAction;
+        protected override object? GetProviderCore(Type type) =>
+            type == typeof(IInvokeProvider) && !HasAction ? null : base.GetProviderCore(type);
+        public void Invoke()
+        {
+            if (HasAction && owner.IsEffectivelyEnabled) owner.Owner!.DismissFromScrim();
+        }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
-        protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : "Close rail";
+        protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : OverlayStrings.Get("CloseRail");
     }
 }

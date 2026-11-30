@@ -1,8 +1,11 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -15,6 +18,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -382,6 +386,177 @@ public class ModalWideNavigationRailTests
         return Marshal.ReadByte(pixels.Address + 120 * pixels.RowBytes + 480 * 4);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ScrimActionFollowsTheModalLifetimeIncludingTransparentFramesAndReversal(bool hide)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide);
+        var window = Show(rail);
+        try
+        {
+            var scrim = Part<Border>(rail, "PART_Scrim");
+            var peer = ControlAutomationPeer.CreatePeerForElement(scrim)!;
+            AssertAction(false);
+            _ = rail.State.ExpandAsync();
+            for (var i = 0; !rail.IsModalVisible && i < 12; i++) Advance(clock, window, 1);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(0f, rail.ScrimAlpha);
+            AssertAction(true);
+            var held = peer.GetProvider<IInvokeProvider>()!;
+            Advance(clock, window);
+
+            _ = rail.State.CollapseAsync();
+            Advance(clock, window, 5);
+            AssertAction(true);
+            _ = rail.State.ExpandAsync();
+            Advance(clock, window);
+            AssertAction(true);
+            held.Invoke();
+            Advance(clock, window);
+            Assert.False(rail.IsModalVisible);
+            AssertAction(false);
+            _ = rail.State.ExpandAsync();
+            held.Invoke();
+            Advance(clock, window);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            AssertAction(true);
+
+            window.Content = null;
+            Advance(clock, window, 2);
+            AssertAction(false);
+            held.Invoke();
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+
+            void AssertAction(bool present)
+            {
+                Assert.Equal(present, peer.IsControlElement());
+                Assert.Equal(present, peer.IsContentElement());
+                Assert.Equal(present, peer.GetProvider<IInvokeProvider>() is not null);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnspecifiedScrimRemovesTheActionFromThePaneAndTransparentBrushRestoresIt(bool hide)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide, true);
+        var window = Show(rail);
+        try
+        {
+            var pane = ControlAutomationPeer.CreatePeerForElement(Part<Panel>(window, "PART_Overlay"))!;
+            var scrim = ControlAutomationPeer.CreatePeerForElement(Part<Border>(window, "PART_Scrim"))!;
+            var held = scrim.GetProvider<IInvokeProvider>()!;
+            Assert.Contains(scrim, pane.GetChildren());
+            rail.ScrimBrush = null;
+            Assert.DoesNotContain(scrim, pane.GetChildren());
+            Assert.False(scrim.IsControlElement());
+            Assert.False(scrim.IsContentElement());
+            Assert.Null(scrim.GetProvider<IInvokeProvider>());
+            held.Invoke();
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            rail.ScrimBrush = Brushes.Transparent;
+            Assert.Contains(scrim, pane.GetChildren());
+            Assert.True(scrim.IsControlElement());
+            Assert.True(scrim.IsContentElement());
+            scrim.GetProvider<IInvokeProvider>()!.Invoke();
+            Advance(clock, window);
+            Assert.False(rail.IsModalVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ReplacingTheTemplateReusesConcreteHeadersAndItemsAndDisconnectsItsOldCloseAction(bool hide, bool closed)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide, true);
+        var header = new IconButton();
+        var expandedHeader = new IconButton();
+        rail.Header = header;
+        rail.ExpandedHeader = expandedHeader;
+        var item = (WideNavigationRailItem)rail.Items[0]!;
+        var window = Show(rail);
+        try
+        {
+            var old = ControlAutomationPeer.CreatePeerForElement(Part<Border>(window, "PART_Scrim"))!;
+            var held = old.GetProvider<IInvokeProvider>()!;
+            if (closed) { _ = rail.State.CollapseAsync(); Advance(clock, window); }
+            var template = rail.Template;
+            rail.Template = null;
+            rail.ApplyTemplate();
+            window.UpdateLayout();
+            Assert.Null(old.GetProvider<IInvokeProvider>());
+            rail.Template = template;
+            rail.ApplyTemplate();
+            window.UpdateLayout();
+            if (closed) { _ = rail.State.ExpandAsync(); Advance(clock, window); }
+            var active = ControlAutomationPeer.CreatePeerForElement(Part<Border>(window, "PART_Scrim"))!;
+            Assert.NotSame(old, active);
+            Assert.Null(old.GetProvider<IInvokeProvider>());
+            Assert.Same(expandedHeader, Part<ContentPresenter>(window, "PART_ExpandedHeader").Child);
+            Assert.Same(item, Assert.Single(rail.NavigationItems));
+            held.Invoke();
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            active.GetProvider<IInvokeProvider>()!.Invoke();
+            Advance(clock, window);
+            Assert.False(rail.IsModalVisible);
+            if (!hide) Assert.Same(header, Part<ContentPresenter>(rail, "PART_Header").Child);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PaneAndScrimLocalizeIndependentlyAndPreserveAppNames()
+    {
+        using var clock = new MotionTestClockScope();
+        var previous = CultureInfo.CurrentUICulture;
+        var rail = Rail(expanded: true);
+        var window = Show(rail);
+        try
+        {
+            var overlay = Part<Panel>(window, "PART_Overlay");
+            var scrim = Part<Border>(window, "PART_Scrim");
+            var panePeer = ControlAutomationPeer.CreatePeerForElement(overlay)!;
+            var scrimPeer = ControlAutomationPeer.CreatePeerForElement(scrim)!;
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+            Assert.Equal(("Rail de navigation", "Fermer le rail"), (panePeer.GetName(), scrimPeer.GetName()));
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            Assert.Equal(("侧边导航栏", "关闭此栏"), (panePeer.GetName(), scrimPeer.GetName()));
+
+            var changes = new List<(object?, object?)>();
+            panePeer.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == AutomationElementIdentifiers.NameProperty) changes.Add((e.OldValue, e.NewValue));
+            };
+            AutomationProperties.SetName(rail, "Destinations");
+            Assert.Equal(("侧边导航栏", "Destinations"), Assert.Single(changes));
+            AutomationProperties.SetName(overlay, "Places");
+            AutomationProperties.SetName(scrim, "Close destinations");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+            Assert.Equal(("Places", "Close destinations"), (panePeer.GetName(), scrimPeer.GetName()));
+            overlay.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal(("Destinations", "Close destinations"), (panePeer.GetName(), scrimPeer.GetName()));
+            scrim.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal(("Destinations", "Fermer le rail"), (panePeer.GetName(), scrimPeer.GetName()));
+            rail.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal("Rail de navigation", panePeer.GetName());
+        }
+        finally { CultureInfo.CurrentUICulture = previous; window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ScrimAutomationInvoke_ReopensAndReleasesOverlayAfterDetach()
     {
@@ -390,7 +565,7 @@ public class ModalWideNavigationRailTests
         try
         {
             var peer = ControlAutomationPeer.CreatePeerForElement(Part<Border>(window, "PART_Scrim"))!;
-            Assert.Equal("Close rail", peer.GetName());
+            Assert.Equal(OverlayStrings.Get("CloseRail"), peer.GetName());
             Assert.IsAssignableFrom<IInvokeProvider>(peer).Invoke(); Advance(clock, window);
             Assert.False(rail.IsModalVisible);
             _ = rail.State.ExpandAsync(); Advance(clock, window); Assert.True(rail.IsModalVisible);

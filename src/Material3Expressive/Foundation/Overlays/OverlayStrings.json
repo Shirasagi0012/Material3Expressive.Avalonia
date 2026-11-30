@@ -4,587 +4,755 @@
     "CloseDrawer": "Maak navigasiekieslys toe",
     "Dialog": "Dialoog",
     "SnackbarDismiss": "Maak toe",
-    "SnackbarPaneTitle": "Opletberig"
+    "SnackbarPaneTitle": "Opletberig",
+    "CloseRail": "Maak spoor toe",
+    "WideNavigationRailPaneTitle": "Navigasiespoor"
   },
   "am": {
     "NavigationMenu": "የዳሰሳ ምናሌ",
     "CloseDrawer": "የዳሰሳ ምናሌን ዝጋ",
     "Dialog": "መገናኛ",
     "SnackbarDismiss": "አሰናብት",
-    "SnackbarPaneTitle": "ማንቂያ"
+    "SnackbarPaneTitle": "ማንቂያ",
+    "CloseRail": "ሐዲድ ዝጋ",
+    "WideNavigationRailPaneTitle": "የአሰሳ ሐዲድ"
   },
   "ar": {
     "NavigationMenu": "قائمة تنقل",
     "CloseDrawer": "إغلاق قائمة التنقل",
     "Dialog": "مربّع حوار",
     "SnackbarDismiss": "إغلاق",
-    "SnackbarPaneTitle": "تنبيه"
+    "SnackbarPaneTitle": "تنبيه",
+    "CloseRail": "إغلاق الشريط",
+    "WideNavigationRailPaneTitle": "شريط التنقّل"
   },
   "as": {
     "NavigationMenu": "নেভিগেশ্বন মেনু",
     "CloseDrawer": "নেভিগেশ্বন মেনু বন্ধ কৰক",
     "Dialog": "ডায়ল’গ",
     "SnackbarDismiss": "অগ্ৰাহ্য কৰক",
-    "SnackbarPaneTitle": "সতৰ্কবাৰ্তা"
+    "SnackbarPaneTitle": "সতৰ্কবাৰ্তা",
+    "CloseRail": "ৰে’ল কৰক",
+    "WideNavigationRailPaneTitle": "নেভিগেশ্বন ৰে’ল"
   },
   "az": {
     "NavigationMenu": "Naviqasiya menyusu",
     "CloseDrawer": "Naviqasiya menyusunu bağlayın",
     "Dialog": "Dialoq",
     "SnackbarDismiss": "Rədd edin",
-    "SnackbarPaneTitle": "Xəbərdarlıq"
+    "SnackbarPaneTitle": "Xəbərdarlıq",
+    "CloseRail": "Relsi bağlayın",
+    "WideNavigationRailPaneTitle": "Naviqasiya relsi"
   },
   "be": {
     "NavigationMenu": "Меню навігацыі",
     "CloseDrawer": "Закрыць меню навігацыі",
     "Dialog": "Дыялогавае акно",
     "SnackbarDismiss": "Закрыць",
-    "SnackbarPaneTitle": "Абвестка"
+    "SnackbarPaneTitle": "Абвестка",
+    "CloseRail": "Закрыць планку",
+    "WideNavigationRailPaneTitle": "Планка навігацыі"
   },
   "bg": {
     "NavigationMenu": "Меню за навигация",
     "CloseDrawer": "Затваряне на менюто за навигация",
     "Dialog": "Диалогов прозорец",
     "SnackbarDismiss": "Отхвърляне",
-    "SnackbarPaneTitle": "Сигнал"
+    "SnackbarPaneTitle": "Сигнал",
+    "CloseRail": "Затваряне на лентата",
+    "WideNavigationRailPaneTitle": "Лента за навигация"
   },
   "bn": {
     "NavigationMenu": "নেভিগেশন মেনু",
     "CloseDrawer": "নেভিগেশন মেনু বন্ধ করুন",
     "Dialog": "ডায়ালগ",
     "SnackbarDismiss": "বাতিল করুন",
-    "SnackbarPaneTitle": "সতর্কতা"
+    "SnackbarPaneTitle": "সতর্কতা",
+    "CloseRail": "রেল বন্ধ করুন",
+    "WideNavigationRailPaneTitle": "নেভিগেশন রেল"
   },
   "bs": {
     "NavigationMenu": "Meni za navigaciju",
     "CloseDrawer": "Zatvaranje navigacionog menija",
     "Dialog": "Dijaloški okvir",
     "SnackbarDismiss": "Odbacivanje",
-    "SnackbarPaneTitle": "Obavještenje"
+    "SnackbarPaneTitle": "Obavještenje",
+    "CloseRail": "Zatvaranje trake",
+    "WideNavigationRailPaneTitle": "Traka za navigaciju"
   },
   "ca": {
     "NavigationMenu": "Menú de navegació",
     "CloseDrawer": "Tanca el menú de navegació",
     "Dialog": "Quadre de diàleg",
     "SnackbarDismiss": "Ignora",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Tanca la barra",
+    "WideNavigationRailPaneTitle": "Barra de navegació"
   },
   "cs": {
     "NavigationMenu": "Navigační nabídka",
     "CloseDrawer": "Zavřít navigační panel",
     "Dialog": "Dialogové okno",
     "SnackbarDismiss": "Zavřít",
-    "SnackbarPaneTitle": "Upozornění"
+    "SnackbarPaneTitle": "Upozornění",
+    "CloseRail": "Zavřít sloupec",
+    "WideNavigationRailPaneTitle": "Navigační sloupec"
   },
   "da": {
     "NavigationMenu": "Navigationsmenu",
     "CloseDrawer": "Luk navigationsmenuen",
     "Dialog": "Dialogboks",
     "SnackbarDismiss": "Luk",
-    "SnackbarPaneTitle": "Underretning"
+    "SnackbarPaneTitle": "Underretning",
+    "CloseRail": "Luk bjælke",
+    "WideNavigationRailPaneTitle": "Navigationsbjælke"
   },
   "de": {
     "NavigationMenu": "Navigationsmenü",
     "CloseDrawer": "Navigationsmenü schließen",
     "Dialog": "Dialogfeld",
     "SnackbarDismiss": "Schließen",
-    "SnackbarPaneTitle": "Warnmeldung"
+    "SnackbarPaneTitle": "Warnmeldung",
+    "CloseRail": "Streifen schließen",
+    "WideNavigationRailPaneTitle": "Navigationsstreifen"
   },
   "el": {
     "NavigationMenu": "Μενού πλοήγησης",
     "CloseDrawer": "Κλείσιμο του μενού πλοήγησης",
     "Dialog": "Παράθυρο διαλόγου",
     "SnackbarDismiss": "Παράβλεψη",
-    "SnackbarPaneTitle": "Ειδοποίηση"
+    "SnackbarPaneTitle": "Ειδοποίηση",
+    "CloseRail": "Κλείσιμο στήλης",
+    "WideNavigationRailPaneTitle": "Στήλη πλοήγησης"
   },
   "en": {
     "NavigationMenu": "Navigation menu",
     "CloseDrawer": "Close navigation menu",
     "Dialog": "Dialog",
     "SnackbarDismiss": "Dismiss",
-    "SnackbarPaneTitle": "Alert"
+    "SnackbarPaneTitle": "Alert",
+    "CloseRail": "Close rail",
+    "WideNavigationRailPaneTitle": "Navigation rail"
   },
   "en-au": {
     "NavigationMenu": "Navigation menu",
     "CloseDrawer": "Close navigation menu",
     "Dialog": "Dialogue",
     "SnackbarDismiss": "Dismiss",
-    "SnackbarPaneTitle": "Alert"
+    "SnackbarPaneTitle": "Alert",
+    "CloseRail": "Close rail",
+    "WideNavigationRailPaneTitle": "Navigation rail"
   },
   "en-ca": {
     "NavigationMenu": "Navigation menu",
     "CloseDrawer": "Close navigation menu",
     "Dialog": "Dialog",
     "SnackbarDismiss": "Dismiss",
-    "SnackbarPaneTitle": "Alert"
+    "SnackbarPaneTitle": "Alert",
+    "CloseRail": "Close rail",
+    "WideNavigationRailPaneTitle": "Navigation rail"
   },
   "en-gb": {
     "NavigationMenu": "Navigation menu",
     "CloseDrawer": "Close navigation menu",
     "Dialog": "Dialogue",
     "SnackbarDismiss": "Dismiss",
-    "SnackbarPaneTitle": "Alert"
+    "SnackbarPaneTitle": "Alert",
+    "CloseRail": "Close rail",
+    "WideNavigationRailPaneTitle": "Navigation rail"
   },
   "en-in": {
     "NavigationMenu": "Navigation menu",
     "CloseDrawer": "Close navigation menu",
     "Dialog": "Dialogue",
     "SnackbarDismiss": "Dismiss",
-    "SnackbarPaneTitle": "Alert"
+    "SnackbarPaneTitle": "Alert",
+    "CloseRail": "Close rail",
+    "WideNavigationRailPaneTitle": "Navigation rail"
   },
   "es": {
     "NavigationMenu": "Menú de navegación",
     "CloseDrawer": "Cerrar menú de navegación",
     "Dialog": "Cuadro de diálogo",
     "SnackbarDismiss": "Cerrar",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Cerrar barra",
+    "WideNavigationRailPaneTitle": "Barra de navegación"
   },
   "es-us": {
     "NavigationMenu": "Menú de navegación",
     "CloseDrawer": "Cerrar el menú de navegación",
     "Dialog": "Diálogo",
     "SnackbarDismiss": "Descartar",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Cerrar riel",
+    "WideNavigationRailPaneTitle": "Riel de navegación"
   },
   "et": {
     "NavigationMenu": "Navigeerimismenüü",
     "CloseDrawer": "Sule navigeerimismenüü",
     "Dialog": "Dialoog",
     "SnackbarDismiss": "Loobu",
-    "SnackbarPaneTitle": "Hoiatus"
+    "SnackbarPaneTitle": "Hoiatus",
+    "CloseRail": "Modaalraja sulgemine",
+    "WideNavigationRailPaneTitle": "Navigeerimisrada"
   },
   "eu": {
     "NavigationMenu": "Nabigazio-menua",
     "CloseDrawer": "Itxi nabigazio-menua",
     "Dialog": "Leihoa",
     "SnackbarDismiss": "Baztertu",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Itxi erraila",
+    "WideNavigationRailPaneTitle": "Nabigazio-erraila"
   },
   "fa": {
     "NavigationMenu": "منوی پیمایش",
     "CloseDrawer": "بستن منوی پیمایش",
     "Dialog": "کادر گفتگو",
     "SnackbarDismiss": "بستن",
-    "SnackbarPaneTitle": "هشدار"
+    "SnackbarPaneTitle": "هشدار",
+    "CloseRail": "بستن ریل",
+    "WideNavigationRailPaneTitle": "ریل پیمایش"
   },
   "fi": {
     "NavigationMenu": "Navigointivalikko",
     "CloseDrawer": "Sulje navigointivalikko",
     "Dialog": "Valintaikkuna",
     "SnackbarDismiss": "Ohita",
-    "SnackbarPaneTitle": "Ilmoitus"
+    "SnackbarPaneTitle": "Ilmoitus",
+    "CloseRail": "Sulje palkki",
+    "WideNavigationRailPaneTitle": "Siirtymispalkki"
   },
   "fr": {
     "NavigationMenu": "Menu de navigation",
     "CloseDrawer": "Fermer le menu de navigation",
     "Dialog": "Boîte de dialogue",
     "SnackbarDismiss": "Fermer",
-    "SnackbarPaneTitle": "Alerte"
+    "SnackbarPaneTitle": "Alerte",
+    "CloseRail": "Fermer le rail",
+    "WideNavigationRailPaneTitle": "Rail de navigation"
   },
   "fr-ca": {
     "NavigationMenu": "Menu de navigation",
     "CloseDrawer": "Fermer le menu de navigation",
     "Dialog": "Dialogue",
     "SnackbarDismiss": "Fermer",
-    "SnackbarPaneTitle": "Alerte"
+    "SnackbarPaneTitle": "Alerte",
+    "CloseRail": "Fermer le rail",
+    "WideNavigationRailPaneTitle": "Rail de navigation"
   },
   "gl": {
     "NavigationMenu": "Menú de navegación",
     "CloseDrawer": "Pechar menú de navegación",
     "Dialog": "Cadro de diálogo",
     "SnackbarDismiss": "Pechar",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Pechar o raíl",
+    "WideNavigationRailPaneTitle": "Raíl de navegación"
   },
   "gu": {
     "NavigationMenu": "નૅવિગેશન મેનૂ",
     "CloseDrawer": "નૅવિગેશન મેનૂ બંધ કરો",
     "Dialog": "સંવાદ",
     "SnackbarDismiss": "છોડી દો",
-    "SnackbarPaneTitle": "અલર્ટ"
+    "SnackbarPaneTitle": "અલર્ટ",
+    "CloseRail": "રેલ બંધ કરો",
+    "WideNavigationRailPaneTitle": "નૅવિગેશન રેલ"
   },
   "hi": {
     "NavigationMenu": "नेविगेशन मेन्यू",
     "CloseDrawer": "नेविगेशन मेन्यू बंद करें",
     "Dialog": "डायलॉग",
     "SnackbarDismiss": "खारिज करें",
-    "SnackbarPaneTitle": "चेतावनी"
+    "SnackbarPaneTitle": "चेतावनी",
+    "CloseRail": "मॉडल रेल को बंद करें",
+    "WideNavigationRailPaneTitle": "नेविगेशन रेल"
   },
   "hr": {
     "NavigationMenu": "Navigacijski izbornik",
     "CloseDrawer": "Zatvaranje izbornika za navigaciju",
     "Dialog": "Dijaloški okvir",
     "SnackbarDismiss": "Odbaci",
-    "SnackbarPaneTitle": "Upozorenje"
+    "SnackbarPaneTitle": "Upozorenje",
+    "CloseRail": "Zatvorena pruga",
+    "WideNavigationRailPaneTitle": "Pruga za navigaciju"
   },
   "hu": {
     "NavigationMenu": "Navigációs menü",
     "CloseDrawer": "Navigációs menü bezárása",
     "Dialog": "Párbeszédpanel",
     "SnackbarDismiss": "Elvetés",
-    "SnackbarPaneTitle": "Figyelmeztetés"
+    "SnackbarPaneTitle": "Figyelmeztetés",
+    "CloseRail": "Sáv bezárása",
+    "WideNavigationRailPaneTitle": "Navigációs sáv"
   },
   "hy": {
     "NavigationMenu": "Նավիգացիայի ընտրացանկ",
     "CloseDrawer": "Փակել նավիգացիայի ընտրացանկը",
     "Dialog": "Երկխոսության պատուհան",
     "SnackbarDismiss": "Փակել",
-    "SnackbarPaneTitle": "Ծանուցում"
+    "SnackbarPaneTitle": "Ծանուցում",
+    "CloseRail": "Փակել նավիգացիայի գոտին",
+    "WideNavigationRailPaneTitle": "Նավիգացիայի գոտի"
   },
   "in": {
     "NavigationMenu": "Menu navigasi",
     "CloseDrawer": "Tutup menu navigasi",
     "Dialog": "Dialog",
     "SnackbarDismiss": "Tutup",
-    "SnackbarPaneTitle": "Pemberitahuan"
+    "SnackbarPaneTitle": "Pemberitahuan",
+    "CloseRail": "Tutup kolom samping",
+    "WideNavigationRailPaneTitle": "Kolom samping navigasi"
   },
   "is": {
     "NavigationMenu": "Yfirlitsvalmynd",
     "CloseDrawer": "Loka yfirlitsvalmynd",
     "Dialog": "Gluggi",
     "SnackbarDismiss": "Hunsa",
-    "SnackbarPaneTitle": "Viðvörun"
+    "SnackbarPaneTitle": "Viðvörun",
+    "CloseRail": "Loka stiku",
+    "WideNavigationRailPaneTitle": "Yfirlitsstika"
   },
   "it": {
     "NavigationMenu": "Menu di navigazione",
     "CloseDrawer": "Chiudi il menu di navigazione",
     "Dialog": "Finestra di dialogo",
     "SnackbarDismiss": "Chiudi",
-    "SnackbarPaneTitle": "Avviso"
+    "SnackbarPaneTitle": "Avviso",
+    "CloseRail": "Chiudi modalità laterale",
+    "WideNavigationRailPaneTitle": "Modalità di navigazione laterale"
   },
   "iw": {
     "NavigationMenu": "תפריט הניווט",
     "CloseDrawer": "סגירת תפריט הניווט",
     "Dialog": "תיבת דו-שיח",
     "SnackbarDismiss": "סגירה",
-    "SnackbarPaneTitle": "התראה"
+    "SnackbarPaneTitle": "התראה",
+    "CloseRail": "סגירה של פס הניווט",
+    "WideNavigationRailPaneTitle": "פס ניווט"
   },
   "ja": {
     "NavigationMenu": "ナビゲーションメニュー",
     "CloseDrawer": "ナビゲーションメニューを閉じる",
     "Dialog": "ダイアログ",
     "SnackbarDismiss": "閉じる",
-    "SnackbarPaneTitle": "アラート"
+    "SnackbarPaneTitle": "アラート",
+    "CloseRail": "レールを閉じる",
+    "WideNavigationRailPaneTitle": "ナビゲーション レール"
   },
   "ka": {
     "NavigationMenu": "ნავიგაციის მენიუ",
     "CloseDrawer": "ნავიგაციის მენიუს დახურვა",
     "Dialog": "დიალოგი",
     "SnackbarDismiss": "დახურვა",
-    "SnackbarPaneTitle": "გაფრთხილება"
+    "SnackbarPaneTitle": "გაფრთხილება",
+    "CloseRail": "არხის დახურვა",
+    "WideNavigationRailPaneTitle": "ნავიგაციის არხი"
   },
   "kk": {
     "NavigationMenu": "Навигация мәзірі",
     "CloseDrawer": "Навигация мәзірін жабу",
     "Dialog": "Диалогтік терезе",
     "SnackbarDismiss": "Жабу",
-    "SnackbarPaneTitle": "Ескерту"
+    "SnackbarPaneTitle": "Ескерту",
+    "CloseRail": "Жолақты жабу",
+    "WideNavigationRailPaneTitle": "Навигация жолағы"
   },
   "km": {
     "NavigationMenu": "ម៉ឺនុយរុករក",
     "CloseDrawer": "បិទម៉ឺនុយរុករក",
     "Dialog": "ប្រអប់",
     "SnackbarDismiss": "ច្រានចោល",
-    "SnackbarPaneTitle": "ជូន​ដំណឹង"
+    "SnackbarPaneTitle": "ជូន​ដំណឹង",
+    "CloseRail": "បិទខ្សែ",
+    "WideNavigationRailPaneTitle": "ខ្សែរុករក"
   },
   "kn": {
     "NavigationMenu": "ನ್ಯಾವಿಗೇಶನ್‌ ಮೆನು",
     "CloseDrawer": "ನ್ಯಾವಿಗೇಷನ್‌ ಮೆನು ಮುಚ್ಚಿರಿ",
     "Dialog": "ಡೈಲಾಗ್",
     "SnackbarDismiss": "ವಜಾಗೊಳಿಸಿ",
-    "SnackbarPaneTitle": "ಎಚ್ಚರಿಕೆ"
+    "SnackbarPaneTitle": "ಎಚ್ಚರಿಕೆ",
+    "CloseRail": "ರೇಲ್‌ ಮುಚ್ಚಿರಿ",
+    "WideNavigationRailPaneTitle": "ನ್ಯಾವಿಗೇಷನ್ ರೇಲ್‌"
   },
   "ko": {
     "NavigationMenu": "탐색 메뉴",
     "CloseDrawer": "탐색 메뉴 닫기",
     "Dialog": "대화상자",
     "SnackbarDismiss": "닫기",
-    "SnackbarPaneTitle": "주의"
+    "SnackbarPaneTitle": "주의",
+    "CloseRail": "레일 닫기",
+    "WideNavigationRailPaneTitle": "탐색 레일"
   },
   "ky": {
     "NavigationMenu": "Чабыттоо менюсу",
     "CloseDrawer": "Чабыттоо менюсун жабуу",
     "Dialog": "Диалог",
     "SnackbarDismiss": "Жабуу",
-    "SnackbarPaneTitle": "Эскертүү"
+    "SnackbarPaneTitle": "Эскертүү",
+    "CloseRail": "Капталдагы тилкени жабуу",
+    "WideNavigationRailPaneTitle": "Капталдагы өтүү тилкеси"
   },
   "lo": {
     "NavigationMenu": "ເມນູການນຳທາງ",
     "CloseDrawer": "ປິດ​ເມ​ນູການ​ນຳ​ທາງ",
     "Dialog": "ກ່ອງໂຕ້ຕອບ",
     "SnackbarDismiss": "ປິດໄວ້",
-    "SnackbarPaneTitle": "ແຈ້ງເຕືອນ"
+    "SnackbarPaneTitle": "ແຈ້ງເຕືອນ",
+    "CloseRail": "ປິດແຖບຂ້າງ",
+    "WideNavigationRailPaneTitle": "ແຖບຂ້າງສຳລັບນຳທາງໄປຫາສ່ວນຕ່າງໆ"
   },
   "lt": {
     "NavigationMenu": "Naršymo meniu",
     "CloseDrawer": "Uždaryti naršymo meniu",
     "Dialog": "Dialogo langas",
     "SnackbarDismiss": "Atsisakyti",
-    "SnackbarPaneTitle": "Įspėjimas"
+    "SnackbarPaneTitle": "Įspėjimas",
+    "CloseRail": "Uždaryti juostą",
+    "WideNavigationRailPaneTitle": "Naršymo juosta"
   },
   "lv": {
     "NavigationMenu": "Navigācijas izvēlne",
     "CloseDrawer": "Aizvērt navigācijas izvēlni",
     "Dialog": "Dialoglodziņš",
     "SnackbarDismiss": "Nerādīt",
-    "SnackbarPaneTitle": "Brīdinājums"
+    "SnackbarPaneTitle": "Brīdinājums",
+    "CloseRail": "Aizvērt joslu",
+    "WideNavigationRailPaneTitle": "Navigācijas josla"
   },
   "mk": {
     "NavigationMenu": "Мени за навигација",
     "CloseDrawer": "Затворете го менито за навигација",
     "Dialog": "Дијалог",
     "SnackbarDismiss": "Отфрли",
-    "SnackbarPaneTitle": "Предупредување"
+    "SnackbarPaneTitle": "Предупредување",
+    "CloseRail": "Затворање на шината",
+    "WideNavigationRailPaneTitle": "Шина за навигација"
   },
   "ml": {
     "NavigationMenu": "നാവിഗേഷൻ മെനു",
     "CloseDrawer": "നാവിഗേഷൻ മെനു അടയ്‌ക്കുക",
     "Dialog": "ഡയലോഗ്",
     "SnackbarDismiss": "ഡിസ്‌മിസ് ചെയ്യുക",
-    "SnackbarPaneTitle": "മുന്നറിയിപ്പ്"
+    "SnackbarPaneTitle": "മുന്നറിയിപ്പ്",
+    "CloseRail": "റെയിൽ അടയ്ക്കുക",
+    "WideNavigationRailPaneTitle": "നാവിഗേഷൻ റെയിൽ"
   },
   "mn": {
     "NavigationMenu": "Навигацын цэс",
     "CloseDrawer": "Навигацын цэсийг хаах",
     "Dialog": "Харилцах цонх",
     "SnackbarDismiss": "Хаах",
-    "SnackbarPaneTitle": "Сэрэмжлүүлэг"
+    "SnackbarPaneTitle": "Сэрэмжлүүлэг",
+    "CloseRail": "Хажуугийн навигацын бүрэлдэхүүнийг хаах",
+    "WideNavigationRailPaneTitle": "Хажуугийн навигацын бүрэлдэхүүн"
   },
   "mr": {
     "NavigationMenu": "नेव्हिगेशन मेनू",
     "CloseDrawer": "नेव्हिगेशन मेनू बंद करा",
     "Dialog": "डायलॉग",
     "SnackbarDismiss": "डिसमिस करा",
-    "SnackbarPaneTitle": "सूचना"
+    "SnackbarPaneTitle": "सूचना",
+    "CloseRail": "रेल बंद करा",
+    "WideNavigationRailPaneTitle": "नेव्हिगेशन रेल"
   },
   "ms": {
     "NavigationMenu": "Menu navigasi",
     "CloseDrawer": "Tutup menu navigasi",
     "Dialog": "Dialog",
     "SnackbarDismiss": "Ketepikan",
-    "SnackbarPaneTitle": "Makluman"
+    "SnackbarPaneTitle": "Makluman",
+    "CloseRail": "Tutup rel",
+    "WideNavigationRailPaneTitle": "Rel navigasi"
   },
   "my": {
     "NavigationMenu": "လမ်းညွှန် မီနူး",
     "CloseDrawer": "လမ်းညွှန် မီနူး ပိတ်ရန်",
     "Dialog": "ဒိုင်ယာလော့",
     "SnackbarDismiss": "ပယ်ရန်",
-    "SnackbarPaneTitle": "သတိပေးချက်"
+    "SnackbarPaneTitle": "သတိပေးချက်",
+    "CloseRail": "ဘားပိတ်ရန်",
+    "WideNavigationRailPaneTitle": "လမ်းကြောင်းပြဘား"
   },
   "nb": {
     "NavigationMenu": "Navigasjonsmeny",
     "CloseDrawer": "Lukk navigasjonsmenyen",
     "Dialog": "Dialogboks",
     "SnackbarDismiss": "Lukk",
-    "SnackbarPaneTitle": "Varsel"
+    "SnackbarPaneTitle": "Varsel",
+    "CloseRail": "Lukk linjen",
+    "WideNavigationRailPaneTitle": "Navigasjonslinje"
   },
   "ne": {
     "NavigationMenu": "नेभिगेसन मेनु",
     "CloseDrawer": "नेभिगेसन मेनु बन्द गर्नुहोस्",
     "Dialog": "डायलग",
     "SnackbarDismiss": "खारेज गर्नुहोस्",
-    "SnackbarPaneTitle": "अलर्ट"
+    "SnackbarPaneTitle": "अलर्ट",
+    "CloseRail": "रेल बन्द गर्नुहोस्",
+    "WideNavigationRailPaneTitle": "नेभिगेसन रेल"
   },
   "nl": {
     "NavigationMenu": "Navigatiemenu",
     "CloseDrawer": "Navigatiemenu sluiten",
     "Dialog": "Dialoogvenster",
     "SnackbarDismiss": "Sluiten",
-    "SnackbarPaneTitle": "Melding"
+    "SnackbarPaneTitle": "Melding",
+    "CloseRail": "Rail sluiten",
+    "WideNavigationRailPaneTitle": "Navigatierail"
   },
   "or": {
     "NavigationMenu": "ନାଭିଗେସନ୍ ମେନୁ",
     "CloseDrawer": "ନାଭିଗେସନ୍ ମେନୁ ବନ୍ଦ କରନ୍ତୁ",
     "Dialog": "ଡାଏଲଗ",
     "SnackbarDismiss": "ଖାରଜ କରନ୍ତୁ",
-    "SnackbarPaneTitle": "ଆଲର୍ଟ"
+    "SnackbarPaneTitle": "ଆଲର୍ଟ",
+    "CloseRail": "ରେଲ ବନ୍ଦ କରନ୍ତୁ",
+    "WideNavigationRailPaneTitle": "ନାଭିଗେସନ ରେଲ"
   },
   "pa": {
     "NavigationMenu": "ਨੈਵੀਗੇਸ਼ਨ ਮੀਨੂ",
     "CloseDrawer": "ਨੈਵੀਗੇਸ਼ਨ ਮੀਨੂ ਬੰਦ ਕਰੋ",
     "Dialog": "ਡਾਇਲੌਗ",
     "SnackbarDismiss": "ਖਾਰਜ ਕਰੋ",
-    "SnackbarPaneTitle": "ਅਲਰਟ"
+    "SnackbarPaneTitle": "ਅਲਰਟ",
+    "CloseRail": "ਰੇਲ ਬੰਦ ਕਰੋ",
+    "WideNavigationRailPaneTitle": "ਨੈਵੀਗੇਸ਼ਨ ਰੇਲ"
   },
   "pl": {
     "NavigationMenu": "Menu nawigacyjne",
     "CloseDrawer": "Zamknij menu nawigacyjne",
     "Dialog": "Okno",
     "SnackbarDismiss": "Zamknij",
-    "SnackbarPaneTitle": "Alert"
+    "SnackbarPaneTitle": "Alert",
+    "CloseRail": "Zamknij kolumnę",
+    "WideNavigationRailPaneTitle": "Kolumna nawigacji"
   },
   "pt": {
     "NavigationMenu": "Menu de navegação",
     "CloseDrawer": "Fechar menu de navegação",
     "Dialog": "Caixa de diálogo",
     "SnackbarDismiss": "Dispensar",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Fechar coluna",
+    "WideNavigationRailPaneTitle": "Coluna de navegação"
   },
   "pt-br": {
     "NavigationMenu": "Menu de navegação",
     "CloseDrawer": "Fechar menu de navegação",
     "Dialog": "Caixa de diálogo",
     "SnackbarDismiss": "Dispensar",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Fechar coluna",
+    "WideNavigationRailPaneTitle": "Coluna de navegação"
   },
   "pt-pt": {
     "NavigationMenu": "Menu de navegação",
     "CloseDrawer": "Fechar menu de navegação",
     "Dialog": "Caixa de diálogo",
     "SnackbarDismiss": "Ignorar",
-    "SnackbarPaneTitle": "Alerta"
+    "SnackbarPaneTitle": "Alerta",
+    "CloseRail": "Fechar barra",
+    "WideNavigationRailPaneTitle": "Barra de navegação"
   },
   "ro": {
     "NavigationMenu": "Meniu de navigare",
     "CloseDrawer": "Închide meniul de navigare",
     "Dialog": "Dialog",
     "SnackbarDismiss": "Închide",
-    "SnackbarPaneTitle": "Alertă"
+    "SnackbarPaneTitle": "Alertă",
+    "CloseRail": "Închide bara",
+    "WideNavigationRailPaneTitle": "Bară de navigare"
   },
   "ru": {
     "NavigationMenu": "Меню навигации",
     "CloseDrawer": "Закрыть меню навигации",
     "Dialog": "Диалоговое окно",
     "SnackbarDismiss": "Закрыть",
-    "SnackbarPaneTitle": "Оповещение"
+    "SnackbarPaneTitle": "Оповещение",
+    "CloseRail": "Закрыть боковую панель",
+    "WideNavigationRailPaneTitle": "Боковая панель навигации"
   },
   "si": {
     "NavigationMenu": "සංචාලන මෙනුව",
     "CloseDrawer": "සංචාලන මෙනුව වසන්න",
     "Dialog": "සංවාදය",
     "SnackbarDismiss": "අස් කරන්න",
-    "SnackbarPaneTitle": "ඇඟවීම"
+    "SnackbarPaneTitle": "ඇඟවීම",
+    "CloseRail": "පීල්ල වසන්න",
+    "WideNavigationRailPaneTitle": "සංචාලන පීල්ල"
   },
   "sk": {
     "NavigationMenu": "Navigačná ponuka",
     "CloseDrawer": "Zavrieť navigačnú ponuku",
     "Dialog": "Dialógové okno",
     "SnackbarDismiss": "Zavrieť",
-    "SnackbarPaneTitle": "Upozornenie"
+    "SnackbarPaneTitle": "Upozornenie",
+    "CloseRail": "Zavrieť pruh",
+    "WideNavigationRailPaneTitle": "Navigačný pruh"
   },
   "sl": {
     "NavigationMenu": "Meni za krmarjenje",
     "CloseDrawer": "Zapri meni za krmarjenje",
     "Dialog": "Pogovorno okno",
     "SnackbarDismiss": "Opusti",
-    "SnackbarPaneTitle": "Opozorilo"
+    "SnackbarPaneTitle": "Opozorilo",
+    "CloseRail": "Zapiranje črte",
+    "WideNavigationRailPaneTitle": "Črta za krmarjenje"
   },
   "sq": {
     "NavigationMenu": "Menyja e navigimit",
     "CloseDrawer": "Mbyll menynë e navigimit",
     "Dialog": "Dialogu",
     "SnackbarDismiss": "Hiq",
-    "SnackbarPaneTitle": "Sinjalizim"
+    "SnackbarPaneTitle": "Sinjalizim",
+    "CloseRail": "Mbyll shinën",
+    "WideNavigationRailPaneTitle": "Shina e shfletimit"
   },
   "sr": {
     "NavigationMenu": "Мени за навигацију",
     "CloseDrawer": "Затвори мени за навигацију",
     "Dialog": "Дијалог",
     "SnackbarDismiss": "Одбаци",
-    "SnackbarPaneTitle": "Обавештење"
+    "SnackbarPaneTitle": "Обавештење",
+    "CloseRail": "Затворите траку",
+    "WideNavigationRailPaneTitle": "Трака за навигацију"
   },
   "sv": {
     "NavigationMenu": "Navigeringsmeny",
     "CloseDrawer": "Stäng navigeringsmenyn",
     "Dialog": "Dialogruta",
     "SnackbarDismiss": "Stäng",
-    "SnackbarPaneTitle": "Varning"
+    "SnackbarPaneTitle": "Varning",
+    "CloseRail": "Stäng spår",
+    "WideNavigationRailPaneTitle": "Navigeringsspår"
   },
   "sw": {
     "NavigationMenu": "Menyu ya kusogeza",
     "CloseDrawer": "Funga menyu ya kusogeza",
     "Dialog": "Kidirisha",
     "SnackbarDismiss": "Ondoa",
-    "SnackbarPaneTitle": "Arifa"
+    "SnackbarPaneTitle": "Arifa",
+    "CloseRail": "Funga reli ya usogezaji",
+    "WideNavigationRailPaneTitle": "Reli ya usogezaji"
   },
   "ta": {
     "NavigationMenu": "வழிசெலுத்தல் மெனு",
     "CloseDrawer": "வழிசெலுத்தல் மெனுவை மூடும்",
     "Dialog": "உரையாடல்",
     "SnackbarDismiss": "நிராகரிக்கும்",
-    "SnackbarPaneTitle": "விழிப்பூட்டல்"
+    "SnackbarPaneTitle": "விழிப்பூட்டல்",
+    "CloseRail": "பாதையை மூடும்",
+    "WideNavigationRailPaneTitle": "வழிசெலுத்தல் பாதை"
   },
   "te": {
     "NavigationMenu": "నావిగేషన్ మెనూ",
     "CloseDrawer": "నావిగేషన్ మెనూను మూసివేయండి",
     "Dialog": "డైలాగ్",
     "SnackbarDismiss": "విస్మరించండి",
-    "SnackbarPaneTitle": "హెచ్చరిక"
+    "SnackbarPaneTitle": "హెచ్చరిక",
+    "CloseRail": "రైలును మూసివేయండి",
+    "WideNavigationRailPaneTitle": "నావిగేషన్ రైలు"
   },
   "th": {
     "NavigationMenu": "เมนูการนำทาง",
     "CloseDrawer": "ปิดเมนูการนำทาง",
     "Dialog": "กล่องโต้ตอบ",
     "SnackbarDismiss": "ปิด",
-    "SnackbarPaneTitle": "การแจ้งเตือน"
+    "SnackbarPaneTitle": "การแจ้งเตือน",
+    "CloseRail": "ปิดแถบข้าง",
+    "WideNavigationRailPaneTitle": "แถบข้างสำหรับไปยังส่วนต่างๆ"
   },
   "tl": {
     "NavigationMenu": "Menu ng navigation",
     "CloseDrawer": "Isara ang menu ng navigation",
     "Dialog": "Dialog",
     "SnackbarDismiss": "I-dismiss",
-    "SnackbarPaneTitle": "Alerto"
+    "SnackbarPaneTitle": "Alerto",
+    "CloseRail": "Isara ang rail",
+    "WideNavigationRailPaneTitle": "Navigation rail"
   },
   "tr": {
     "NavigationMenu": "Gezinme menüsü",
     "CloseDrawer": "Gezinme menüsünü kapat",
     "Dialog": "Dialog",
     "SnackbarDismiss": "Kapat",
-    "SnackbarPaneTitle": "Uyarı"
+    "SnackbarPaneTitle": "Uyarı",
+    "CloseRail": "Sütunu kapat",
+    "WideNavigationRailPaneTitle": "Gezinme sütunu"
   },
   "uk": {
     "NavigationMenu": "Меню навігації",
     "CloseDrawer": "Закрити меню навігації",
     "Dialog": "Вікно",
     "SnackbarDismiss": "Закрити",
-    "SnackbarPaneTitle": "Сповіщення"
+    "SnackbarPaneTitle": "Сповіщення",
+    "CloseRail": "Закрити панель",
+    "WideNavigationRailPaneTitle": "Панель навігації"
   },
   "ur": {
     "NavigationMenu": "نیویگیشن مینیو",
     "CloseDrawer": "نیویگیشن مینیو بند کریں",
     "Dialog": "ڈائلاگ",
     "SnackbarDismiss": "برخاست کریں",
-    "SnackbarPaneTitle": "الرٹ"
+    "SnackbarPaneTitle": "الرٹ",
+    "CloseRail": "ریل بند کریں",
+    "WideNavigationRailPaneTitle": "نیوی گیشن ریل"
   },
   "uz": {
     "NavigationMenu": "Navigatsiya menyusi",
     "CloseDrawer": "Navigatsiya menyusini yopish",
     "Dialog": "Muloqot oynasi",
     "SnackbarDismiss": "Yopish",
-    "SnackbarPaneTitle": "Signal"
+    "SnackbarPaneTitle": "Signal",
+    "CloseRail": "Panelni yopish",
+    "WideNavigationRailPaneTitle": "Navigatsiya paneli"
   },
   "vi": {
     "NavigationMenu": "Trình đơn điều hướng",
     "CloseDrawer": "Đóng trình đơn điều hướng",
     "Dialog": "Hộp thoại",
     "SnackbarDismiss": "Đóng",
-    "SnackbarPaneTitle": "Cảnh báo"
+    "SnackbarPaneTitle": "Cảnh báo",
+    "CloseRail": "Đóng dải điều hướng",
+    "WideNavigationRailPaneTitle": "Dải điều hướng"
   },
   "zh-cn": {
     "NavigationMenu": "导航菜单",
     "CloseDrawer": "关闭导航菜单",
     "Dialog": "对话框",
     "SnackbarDismiss": "关闭",
-    "SnackbarPaneTitle": "提醒"
+    "SnackbarPaneTitle": "提醒",
+    "CloseRail": "关闭此栏",
+    "WideNavigationRailPaneTitle": "侧边导航栏"
   },
   "zh-hk": {
     "NavigationMenu": "導覽選單",
     "CloseDrawer": "閂導覽選單",
     "Dialog": "對話框",
     "SnackbarDismiss": "關閉",
-    "SnackbarPaneTitle": "警示"
+    "SnackbarPaneTitle": "警示",
+    "CloseRail": "閂咗個欄",
+    "WideNavigationRailPaneTitle": "導覽欄"
   },
   "zh-tw": {
     "NavigationMenu": "導覽選單",
     "CloseDrawer": "關閉導覽選單",
     "Dialog": "對話方塊",
     "SnackbarDismiss": "關閉",
-    "SnackbarPaneTitle": "快訊"
+    "SnackbarPaneTitle": "快訊",
+    "CloseRail": "關閉邊欄",
+    "WideNavigationRailPaneTitle": "導覽邊欄"
   },
   "zu": {
     "NavigationMenu": "Imenyu yokuzulazula",
     "CloseDrawer": "Vala imenyu yokuzulazula",
     "Dialog": "Ibhokisi",
     "SnackbarDismiss": "Chitha",
-    "SnackbarPaneTitle": "Isexwayiso"
+    "SnackbarPaneTitle": "Isexwayiso",
+    "CloseRail": "Vala ikhalamu lezikhangiso",
+    "WideNavigationRailPaneTitle": "Ikhalamu lezikhangiso lokufuna"
   }
 }
