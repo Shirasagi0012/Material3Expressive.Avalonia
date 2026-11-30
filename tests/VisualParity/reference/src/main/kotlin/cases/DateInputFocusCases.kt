@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -28,10 +29,14 @@ class DateInputFocusCases {
             val range = DateRangePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val probe = Probe()
             var attached by mutableStateOf(true)
+            var bubbled = 0
             ComposeHost(writer, 400, 360).use { host ->
                 host.mount {
                     MaterialTheme(colorScheme = lightColorScheme()) {
-                        Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.fillMaxSize().background(Color.White).onKeyEvent {
+                            if (it.type == KeyEventType.KeyDown && it.key == Key.Enter) bubbled++
+                            false
+                        }, contentAlignment = Alignment.TopCenter) {
                             if (attached) {
                                 val requester = if (c.automatic) remember { FocusRequester() } else null
                                 if (c.range) DateRangePicker(range, probe.modifier().width(360.dp), focusRequester = requester)
@@ -64,6 +69,20 @@ class DateInputFocusCases {
                         number("count", nodes.size.toDouble(), "count", definition = "date-input.fields"),
                         number("focus", nodes.indexOfFirst { it.getOrNull(SemanticsProperties.Focused) == true }.toDouble(), "index", definition = "date-input.focused-field")))),
                         image = t in listOf(299000L,340000L,600000L)))
+                }
+                for (i in fields().indices) {
+                    val t = 616000L + i * 16000L
+                    host.advanceTo(t)
+                    check(fields()[i][SemanticsActions.RequestFocus].action?.invoke() == true)
+                    host.scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+                    host.scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+                    host.scheduler.runCurrent(); host.frame(t)
+                    val nodes = fields()
+                    writer.submit(host.snapshot("submit-$i", "input", listOf(ProbePoint("fields", "date-input", null, listOf(
+                        text("action", nodes[i][SemanticsProperties.ImeAction].toString()),
+                        number("bubbled", bubbled.toDouble(), "count"),
+                        number("focus", nodes.indexOfFirst { it.getOrNull(SemanticsProperties.Focused) == true }.toDouble(), "index")
+                    ))), image = false))
                 }
             }
         } finally { Locale.setDefault(old) }

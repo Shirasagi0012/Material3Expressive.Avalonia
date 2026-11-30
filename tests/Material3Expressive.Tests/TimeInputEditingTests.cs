@@ -1,3 +1,4 @@
+using Avalonia.Input.TextInput;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -16,6 +17,29 @@ namespace Material3Expressive.Tests;
 
 public sealed class TimeInputEditingTests
 {
+    [AvaloniaFact]
+    public void HourAndMinuteAdvertiseNumericInputAndTheirOwnSubmitActions()
+    {
+        var picker = new TimeInput { SelectedTime = new(2, 30) };
+        var window = Show(picker);
+        try
+        {
+            var hour = Editor(picker);
+            var options = TextInputOptions.FromStyledElement(hour);
+            Assert.Equal(TextInputContentType.Digits, options.ContentType);
+            Assert.Equal(TextInputReturnKeyType.Next, options.ReturnKeyType);
+            hour.Focus();
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Flush(window);
+            options = TextInputOptions.FromStyledElement(Editor(picker));
+            Assert.Equal(TimeSelection.Minute, picker.Selection);
+            Assert.Equal(TextInputContentType.Digits, options.ContentType);
+            Assert.Equal(TextInputReturnKeyType.Done, options.ReturnKeyType);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void PendingHourNotificationCannotEditReplacementTimeState()
     {

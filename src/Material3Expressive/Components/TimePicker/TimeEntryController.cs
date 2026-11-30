@@ -16,6 +16,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -303,6 +304,8 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                             VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
                         };
                         BindDimension(field, Control.WidthProperty, width);
+                        TextInputOptions.SetContentType(field, TextInputContentType.Digits);
+                        TextInputOptions.SetReturnKeyType(field, index == 0 ? TextInputReturnKeyType.Next : TextInputReturnKeyType.Done);
                         BindDimension(field, Control.HeightProperty, fieldHeight);
                         field[!MaterialTextField.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
                         field.Classes.Add("time-field");

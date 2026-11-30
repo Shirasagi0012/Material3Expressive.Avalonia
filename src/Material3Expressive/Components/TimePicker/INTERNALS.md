@@ -239,3 +239,5 @@ VisualParity 系统测试 134/134。全量控件测试 2404/2405；唯一失败�
 重新初始化 Avalonia Headless 时的 Dispatcher 跨线程异常，该例随后包含在上述定向回归中通过。
 首次全量运行曾有 11 个失败，其所在组复跑 75/75；不以复跑覆盖全量失败结论。
 日志为 `artifacts/final-build.log`、`final-control-tests.log`、`final-targeted-tests.log` 和 `final-parity-system-tests.log`。
+
+小时和分钟编辑器向原生输入客户端请求数字，返回键提示分别为 Next 和 Done。有效小时的 Enter 切到分钟，分钟的 Done 由现有提交路径处理。

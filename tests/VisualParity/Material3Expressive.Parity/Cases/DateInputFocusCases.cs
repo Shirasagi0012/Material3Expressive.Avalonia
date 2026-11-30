@@ -1,5 +1,9 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -36,6 +40,8 @@ public sealed class DateInputFocusCases
         picker.SetValue(DatePicker.CultureProperty, CultureInfo.GetCultureInfo("en-US"));
         picker.Width = 360; picker.VerticalAlignment = VerticalAlignment.Top;
         var root = new Grid { Background = Brushes.White, Children = { picker } };
+        var bubbled = 0;
+        root.KeyDown += (_, e) => { if (e.Key == Key.Enter) bubbled++; };
         host.Mount(root); host.Frame(0);
         foreach (var t in new long[] { 1000, 100000, 180000, 299000, 301000, 340000, 360000, 479000, 481000, 600000 })
         {
@@ -53,6 +59,20 @@ public sealed class DateInputFocusCases
                 Measurement.Numeric("count", fields.Length, "count", definition: "date-input.fields"),
                 Measurement.Numeric("focus", Array.FindIndex(fields, x => x.IsFocused), "index", definition: "date-input.focused-field")])],
                 image: t is 299000 or 340000 or 600000));
+        }
+        var editors = picker.GetVisualDescendants().OfType<TextBox>().ToArray();
+        for (var i = 0; i < editors.Length; i++)
+        {
+            var t = 616000L + i * 16000L;
+            host.AdvanceTo(t);
+            editors[i].Focus();
+            host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            host.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            host.Frame(t);
+            writer.Submit(host.Snapshot($"submit-{i}", "input", [new("fields", "date-input", null, [
+                Measurement.Text("action", TextInputOptions.GetReturnKeyType(editors[i]).ToString()),
+                Measurement.Numeric("bubbled", bubbled, "count"),
+                Measurement.Numeric("focus", Array.FindIndex(editors, editor => editor.IsFocused), "index")])], image: false));
         }
     }
 }

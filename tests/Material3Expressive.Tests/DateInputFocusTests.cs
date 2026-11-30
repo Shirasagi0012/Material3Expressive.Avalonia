@@ -1,3 +1,4 @@
+using Avalonia.Input.TextInput;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
@@ -40,6 +41,13 @@ public class DateInputFocusTests
             Flush(); before.Focus();
             var inputs = picker.GetVisualDescendants().OfType<TextBox>().ToArray();
             Assert.Equal(range ? 2 : 1, inputs.Length);
+            Assert.All(inputs, field =>
+            {
+                var options = TextInputOptions.FromStyledElement(field);
+                Assert.Equal(TextInputContentType.Digits, options.ContentType);
+                Assert.Equal(TextInputReturnKeyType.Done, options.ReturnKeyType);
+                Assert.False(options.ShowSuggestions);
+            });
             time.AdvanceBy(TimeSpan.FromMilliseconds(299)); Flush();
             Assert.True(before.IsFocused);
             time.AdvanceBy(TimeSpan.FromMilliseconds(1)); Flush();

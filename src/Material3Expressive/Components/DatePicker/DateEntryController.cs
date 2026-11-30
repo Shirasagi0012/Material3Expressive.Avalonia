@@ -13,6 +13,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -700,6 +701,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                 MinWidth = 0, MaxLength = pattern.Length, VerticalAlignment = VerticalAlignment.Top
             };
             BindToken(box, Layoutable.WidthProperty, range ? Comp.DatePickerModal.RangeInputWidth : Comp.DatePickerModal.SingleInputWidth);
+            TextInputOptions.SetContentType(box, TextInputContentType.Digits);
+            TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Done);
+            TextInputOptions.SetShowSuggestions(box, false);
             box.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialOutlinedTextFieldTheme"));
             MaterialTextField.SetLabel(box,
                 Text(range ? index == 0 ? "DateRangePickerStartHeadline" : "DateRangePickerEndHeadline" : "DateInputLabel"));
@@ -843,6 +847,11 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         private readonly char _delimiter = pattern.First(c => c is not ('d' or 'M' or 'y'));
         private readonly int _digitCount = pattern.Count(c => c is 'd' or 'M' or 'y');
         protected override Type StyleKeyOverride => typeof(TextBox);
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (!MaterialTextField.HandleReturnKey(this, e)) base.OnKeyDown(e);
+        }
 
         private AnimationChildScope? _focusScope;
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
