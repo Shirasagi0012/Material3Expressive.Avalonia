@@ -76,7 +76,7 @@ public static class MaterialSecureTextField
         if (!InputClients.TryGetValue(owner, out var client) || client.Inner != e.Client)
         {
             ClearInputClient(owner);
-            client = new(e.Client);
+            client = new(e.Client, owner as SecureTextField);
             InputClients.Add(owner, client);
         }
         e.Client = client;

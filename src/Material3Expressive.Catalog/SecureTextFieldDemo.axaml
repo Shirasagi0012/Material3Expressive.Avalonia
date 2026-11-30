@@ -20,8 +20,9 @@
                  m3:MaterialTextField.LeadingIcon="{m3:Symbol Lock}">
           <m3:MaterialTextField.TrailingIcon><m3:IconButton Symbol="Visibility" Focusable="False" Click="RevealOutlined" /></m3:MaterialTextField.TrailingIcon>
         </m3:SecureTextField>
-        <m3:SecureTextField Grid.Row="2" TextObfuscationMode="Hidden" Theme="{StaticResource MaterialFilledSecureTextFieldTheme}"
-                 m3:MaterialTextField.Label="Always hidden PIN" PasswordChar="*" Text="1234" />
+        <m3:SecureTextField Grid.Row="2" Name="SixDigitPin" TextObfuscationMode="Hidden" Theme="{StaticResource MaterialFilledSecureTextFieldTheme}"
+                 m3:MaterialTextField.Label="Six-digit PIN" PasswordChar="*"
+                 m3:MaterialTextField.SupportingText="Use up to six digits. The PIN stays hidden." />
         <m3:SecureTextField Grid.Row="2" Grid.Column="1" Theme="{StaticResource MaterialOutlinedSecureTextFieldTheme}"
                  m3:MaterialTextField.Label="Password" Text="example" m3:MaterialTextField.IsError="True"
                  m3:MaterialTextField.SupportingText="Check your password" />

@@ -71,7 +71,8 @@ MaterialTextField.SetKeyboardActionHandler(Password, (_, action) =>
 ## 使用限制与注意事项
 
 新控件按 Unicode 代码点遮蔽，补充字符显示一个遮蔽符；CaretIndex 和选区仍使用原生 UTF-16 索引。
-完整输入转换协议尚未提供。真实系统输入法、剪贴板、触控及屏幕阅读器客户端未经完整桌面验收。
+可通过 `InputTransformation` 在密码写入 `Text` 和决定揭示字符前筛选用户编辑。Catalog 的六位 PIN 对键入、粘贴和自动化写入使用同一数字规则。应用直接设置 `Text` 及原生撤销、重做沿用已有编辑行为。
+真实系统输入法、剪贴板、触控及屏幕阅读器客户端未经完整桌面验收。
 TextField 原有的原生编辑、自动高度和标签动画边界同样适用，详见 [INTERNALS.md](INTERNALS.md)。
 不要把实际密码写入日志、示例或验证报告。
 

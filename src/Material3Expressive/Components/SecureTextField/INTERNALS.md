@@ -48,7 +48,7 @@ IME 包装真实客户端，转发光标、预编辑、重置和激活通知；�
 旧附加入口保留兼容，不追认其安全缺口。新类型默认行为不同；迁移见 README，Catalog 已迁移。
 安全控件的自动化不向客户端导出原文，统一以空 Value 表示；这是 UIA 适配，不声明与 Compose 语义树字段逐项相同。
 
-**尚未实现**：TextFieldState/InputTransformation、输出转换及完整软键盘 action / layout 公共 API；
+**尚未实现**：由外部 TextFieldState 持有密码编辑状态、完整软键盘 action / layout 公共 API；
 IME 组合输入的事务边界采用下文确认的原生清除规则。
 固定上游 revealCodepointIndex 从 UTF-16 变更范围取得，
 显示却以代码点索引匹配；补充字符后的单字符输入沿用该原有行为，不自行修正目标源码。
@@ -98,6 +98,14 @@ Avalonia 使用真实 TextInputMethodClient.SetPreeditText，提交时清除预�
 本轮授权接入固定 SecureTextField.kt 的 onKeyboardAction。两份基线的 SecureTextField、Foundation KeyboardOptions、TextFieldDecoratorModifier、TextFieldKeyEventHandler 和公共 KeyMapping 均从固定提交读取。单行 NEW_LINE 仅在可编辑时调用 onSubmit。None / Default 跳过自定义处理器；其余动作替代默认处理，回调可选择转发。Core 桌面隐藏软件键盘为空操作，Done 只消费按键。运行时读取原生 TextInputOptions.ReturnKeyType，Return 映射到 None。Windows/Linux 的 Shift、Ctrl、Ctrl+Shift 和 macOS 对应 Alt 修饰来自固定 Core KeyMapping.skiko.kt。真实移动端软键盘提交事件未经验证。
 
 `secure-keyboard-action` 的 24 例/96 个样本覆盖按下、松开和焦点动画收尾。动作次数、父级收到的按下次数、焦点目标、文本长度均相等。两种主题的实际图片仍超差，包含默认输入框高度及边框位置差异；保留全部图像、失败及原容差。39 项相关行为测试通过。
+
+### 密码输入转换
+
+2026-11-30 维护者确认增加 `SecureTextField.InputTransformation`，沿用普通字段的 `TextFieldInputTransformation` 和 `TextFieldBuffer`。固定 Foundation 将应用规则串在 `PasswordInputTransformation` 之前。用户编辑按最终变更范围决定是否揭示一个 UTF-16 单元。原生编辑器继续持有 Text、选区、撤销和重做；外部应用赋值绕过输入转换。自动化可提交新值，读取时始终得到空值。
+
+预编辑先经过应用规则。规则接受组合内容时转交原生客户端；改写文本或选区时按照固定 Foundation 的同步路径结束这段组合并通知输入法重新同步。原生清除后提交仍遵循下方决定。
+
+填充、描边两例 `secure-obfuscation.dynamic.*.pin` 通过固定桌面键入与语义插入对照。14 个采样的显示文字、已提交长度、焦点全部相同，14 张图在原有容差内，重复捕获稳定。控件测试另覆盖剪贴板、输入法客户端、自动化写入、双向绑定与原生撤销重做。
 
 ### 单字符预编辑的揭示与清除
 

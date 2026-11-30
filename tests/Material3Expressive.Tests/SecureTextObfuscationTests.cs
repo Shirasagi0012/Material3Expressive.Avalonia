@@ -23,6 +23,150 @@ namespace Material3Expressive.Tests;
 
 public sealed class SecureTextObfuscationTests
 {
+    private static TextFieldInputTransformation PinFilter() =>
+        TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
+        {
+            if (!buffer.ToString().All(char.IsAsciiDigit)) buffer.RevertAllChanges();
+        }));
+
+    [AvaloniaFact]
+    public async Task PinValidatesKeyboardClipboardAndAutomationBeforePublishingOrRevealing()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.InputTransformation = PinFilter();
+        var published = new List<string?>();
+        field.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) published.Add(field.Text); };
+        scene.Type("1"); Assert.Equal("1", scene.Display);
+        scene.Type("x"); Assert.Equal("•", scene.Display);
+        await scene.Window.Clipboard!.SetTextAsync("2x");
+        field.Paste(); Dispatcher.UIThread.RunJobs();
+        Assert.Equal("1", field.Text);
+        await scene.Window.Clipboard!.SetTextAsync("23456");
+        field.Paste(); Dispatcher.UIThread.RunJobs();
+        Assert.Equal("••••••", scene.Display);
+        scene.Type("7"); Assert.Equal("123456", field.Text);
+        field.Undo(); Assert.Equal("1", field.Text);
+        field.Redo(); Assert.Equal("123456", field.Text);
+        var peer = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+        field.SelectionStart = 4; field.SelectionEnd = 2;
+        peer.SetValue("12x"); Assert.Equal("123456", field.Text);
+        Assert.Equal((4, 2), (field.SelectionStart, field.SelectionEnd));
+        peer.SetValue("9"); Assert.Equal("9", scene.Display);
+        Assert.Equal(string.Empty, peer.Value);
+        peer.SetValue(""); Assert.Equal("", field.Text);
+        Assert.All(published, value => Assert.True(value is not null && value.Length <= 6 && value.All(char.IsAsciiDigit)));
+        field.Text = "external"; Assert.Equal("external", field.Text);
+    }
+
+    [AvaloniaFact]
+    public void PinChecksPreeditBeforeDisplayAndChecksTheCommittedInputAgain()
+    {
+        using var scene = new Scene();
+        scene.Field.InputTransformation = PinFilter();
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        scene.Field.RaiseEvent(request);
+        var client = request.Client!;
+        client.SetPreeditText("x", 1); Assert.Equal("", scene.Display);
+        client.SetPreeditText("1", 1); Assert.Equal("1", scene.Display);
+        Assert.True(string.IsNullOrEmpty(scene.Field.Text));
+        scene.Field.InputTransformation = new(b => b.RevertAllChanges());
+        client.SetPreeditText("1", 1); Assert.Equal("•", scene.Display);
+        scene.Field.InputTransformation = PinFilter();
+        client.SetPreeditText(null); scene.Type("1"); Assert.Equal("1", scene.Field.Text);
+        client.SetPreeditText("x", 1); Assert.Equal("•", scene.Display);
+        Assert.Equal(string.Empty, client.SurroundingText);
+        scene.Field.InputTransformation = new(b => b.SetTextIfChanged(b.ToString().Replace("２", "2")));
+        client.SetPreeditText("２", 1); Assert.Equal("12", scene.Field.Text);
+        Assert.Equal("•2", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public void FilterReceivesExactRepeatedDeletionAndCanVetoSelectionAndDeletion()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.Text = "111"; field.CaretIndex = 2;
+        TextSelection? removed = null;
+        var calls = 0;
+        field.InputTransformation = new(buffer =>
+        {
+            calls++;
+            if (buffer.Changes.Count != 0) removed = buffer.Changes[0].OriginalRange;
+            buffer.RevertAllChanges();
+        });
+        scene.Window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+        scene.Window.KeyRelease(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+        Assert.Equal(new TextSelection(1, 2), removed);
+        field.CoerceValue(TextBox.TextProperty);
+        Assert.Equal("111", field.Text); Assert.Equal(2, field.CaretIndex);
+        scene.Window.KeyPress(Key.Left, RawInputModifiers.Shift, PhysicalKey.ArrowLeft, null);
+        scene.Window.KeyRelease(Key.Left, RawInputModifiers.Shift, PhysicalKey.ArrowLeft, null);
+        Assert.Equal((2, 2), (field.SelectionStart, field.SelectionEnd));
+        Assert.Equal(2, calls);
+        field.InputTransformation = PinFilter();
+        scene.Window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        Assert.Equal("11", field.Text);
+    }
+
+    [AvaloniaFact]
+    public void AcceptingFilterPreservesNativeTypingUndoGroups()
+    {
+        static (string?, string?) Edit(bool filter)
+        {
+            using var scene = new Scene();
+            if (filter) scene.Field.InputTransformation = PinFilter();
+            foreach (var digit in "1234") scene.Type(digit.ToString());
+            scene.Field.Undo();
+            var undone = scene.Field.Text;
+            scene.Field.Redo();
+            return (undone, scene.Field.Text);
+        }
+        Assert.Equal(Edit(false), Edit(true));
+    }
+
+    [AvaloniaFact]
+    public void PinRejectsWithoutChangingRedoAndPublishesOnlyAcceptedRewrites()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var mirror = new TextBox();
+        field.Bind(TextBox.TextProperty, new Avalonia.Data.Binding(nameof(TextBox.Text))
+        {
+            Source = mirror, Mode = Avalonia.Data.BindingMode.TwoWay
+        });
+        var published = new List<string?>();
+        mirror.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) published.Add(mirror.Text); };
+        field.InputTransformation = new TextFieldInputTransformation(b => b.SetTextIfChanged(b.ToString().Replace("２", "2")))
+            .Then(PinFilter());
+        scene.Type("1"); scene.Type("２"); Assert.Equal("12", mirror.Text);
+        field.Undo(); Assert.Equal("1", mirror.Text);
+        scene.Type("x"); Assert.True(field.CanRedo);
+        field.Redo(); Assert.Equal("12", mirror.Text);
+        field.Undo(); scene.Type("3"); Assert.False(field.CanRedo);
+        Assert.Equal("13", mirror.Text);
+        Assert.All(published, value => Assert.True(value!.All(char.IsAsciiDigit)));
+    }
+
+    [AvaloniaFact]
+    public void FilterCanKeepDirectedSelectionForMouseAndImeMenuActions()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.Text = "1234"; field.SelectionStart = 3; field.SelectionEnd = 1;
+        field.InputTransformation = new(b => b.RevertAllChanges());
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        field.RaiseEvent(request);
+        request.Client!.ExecuteContextMenuAction(ContextMenuAction.SelectAll);
+        Assert.Equal((3, 1), (field.SelectionStart, field.SelectionEnd));
+        scene.Window.UpdateLayout();
+        var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        var point = presenter.TranslatePoint(new Point(1, presenter.Bounds.Height / 2), scene.Window)!.Value;
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Assert.Equal((3, 1), (field.SelectionStart, field.SelectionEnd));
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

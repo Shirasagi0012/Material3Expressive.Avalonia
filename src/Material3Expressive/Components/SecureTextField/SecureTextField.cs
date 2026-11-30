@@ -11,7 +11,6 @@ using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Logging;
 using ComposeAnimation;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Material3Expressive.Components;
@@ -26,7 +25,7 @@ public enum TextObfuscationMode
 }
 
 /// <summary>A native editor with Material password presentation and protected export channels.</summary>
-public class SecureTextField : TextBox
+public partial class SecureTextField : TextBox
 {
     public static readonly StyledProperty<TextObfuscationMode> TextObfuscationModeProperty =
         AvaloniaProperty.Register<SecureTextField, TextObfuscationMode>(nameof(TextObfuscationMode), TextObfuscationMode.RevealLastTyped);
@@ -68,6 +67,13 @@ public class SecureTextField : TextBox
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
+        if (InputTransformation is not null && !e.Handled)
+        {
+            e.Handled = true;
+            if (!IsReadOnly && IsEffectivelyEnabled)
+                FilterReplacement(e.Text, Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
+            return;
+        }
         var before = Text ?? string.Empty;
         var insertion = Math.Min(SelectionStart, SelectionEnd);
         var removed = Math.Abs(SelectionEnd - SelectionStart);
@@ -83,6 +89,7 @@ public class SecureTextField : TextBox
         if (MaterialTextField.HandleReturnKey(this, e)) return;
 
         var before = Text;
+        var originalSelection = new TextSelection(SelectionStart, SelectionEnd);
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         var undoOrRedo = keys is not null && keys.Undo.Concat(keys.Redo).Any(key => key.Matches(e));
         // TextLine's backspace refinement examines its safe UTF-16 placeholder text,
@@ -94,15 +101,27 @@ public class SecureTextField : TextBox
         {
             SetCurrentValue(SelectionStartProperty, CaretIndex - 2);
         }
+        if (InputTransformation is not null && !e.Handled && !IsReadOnly && keys is not null &&
+            e.Key is Key.Back or Key.Delete && !undoOrRedo && !keys.Cut.Concat(keys.Copy).Concat(keys.Paste)
+                .Concat(keys.SelectAll).Any(key => key.Matches(e)) && _presenter is not null)
+        {
+            FilterDeletion(originalSelection, e.Key == Key.Back,
+                e.KeyModifiers.HasFlag(keys.WholeWordTextActionModifiers) && (PasswordChar == default || RevealPassword));
+            e.Handled = true;
+            return;
+        }
         base.OnKeyDown(e);
         // Deletion is an input transformation. Upstream undo/redo restores state directly;
         // navigation and selection also must not hide an otherwise live reveal.
         if (Text != before && !undoOrRedo) ApplyUserChange(-1);
+        else if (!undoOrRedo && (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End
+            or Key.PageUp or Key.PageDown || keys?.SelectAll.Any(key => key.Matches(e)) == true))
+            FilterSelection(originalSelection);
     }
 
     internal void PreeditChanged(string? text)
     {
-        if (!IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
+        if (_suppressPreeditReveal || !IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
             HideRevealedCharacter();
         else ApplyUserChange(CaretIndex, preedit: true);
     }
@@ -171,14 +190,9 @@ public class SecureTextField : TextBox
         if (string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
         // Re-enter the same native editing path, including sanitization, selection,
         // maximum length and undo grouping. A one-character paste also reveals upstream.
-        SnapshotUndoRedo(this, true);
+        MaterialTextField.SnapshotUndoRedo(this, true);
         OnTextInput(new TextInputEventArgs { Text = text, RoutedEvent = TextInputEvent });
     }
-
-    // Avalonia 12.1.5 Paste explicitly starts an undo transaction before HandleTextInput.
-    // Its public SelectedText/TextInput routes alone use the character-count grouping.
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SnapshotUndoRedo")]
-    private static extern void SnapshotUndoRedo(TextBox owner, bool ignoreChangeCount);
 
     // One process-lifetime subscription holds no controls or editing state.
     private sealed class SecurePasteObserver : IObserver<RoutedEventArgs>
@@ -232,6 +246,11 @@ public class SecureTextField : TextBox
         public void SetValue(string? value)
         {
             if (IsReadOnly || !owner.IsEffectivelyEnabled) return;
+            if (owner.InputTransformation is not null)
+            {
+                owner.FilterReplacement(value, 0, owner.Text?.Length ?? 0, allowEmpty: true);
+                return;
+            }
             owner.SelectAll();
             if (string.IsNullOrEmpty(value))
             {

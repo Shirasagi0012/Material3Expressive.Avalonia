@@ -28,7 +28,7 @@ public sealed class SecureTextFieldObfuscationCases
                 var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{mode.ToLowerInvariant()}.typing";
                 yield return new(id, id, new(outlined, mode));
             }
-            foreach (var action in new[] { "replacement", "multi", "program", "blur", "hidden", "supplementary", "disable" })
+            foreach (var action in new[] { "replacement", "multi", "program", "blur", "hidden", "supplementary", "disable", "pin" })
             {
                 var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{action}";
                 yield return new(id, id, new(outlined, Action: action));
@@ -58,6 +58,11 @@ public sealed class SecureTextFieldObfuscationCases
             Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedSecureTextFieldTheme" : "MaterialFilledSecureTextFieldTheme")!
         };
         var other = new Border { Width = 1, Height = 1, Focusable = true, HorizontalAlignment = HorizontalAlignment.Left };
+        if (config.Action == "pin")
+            field.InputTransformation = TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
+            {
+                if (!buffer.ToString().All(char.IsAsciiDigit)) buffer.RevertAllChanges();
+            }));
         host.Mount(new Grid { Children = { other, field } }); host.Frame(0);
         field.Focus(); host.Draw(); host.Frame(0);
         long next = 16000;
@@ -76,6 +81,20 @@ public sealed class SecureTextFieldObfuscationCases
                 Measurement.Text("display", display, "text", "secure-field.displayed-text"),
                 Measurement.Numeric("length", field.Text?.Length ?? 0, "utf16", definition: "secure-field.input-length"),
                 Measurement.Flag("focused", field.IsFocused, definition: "secure-field.focused")])]));
+        }
+        if (config.Action == "pin")
+        {
+            long time = 0;
+            foreach (var (name, input) in new[] { ("one", "1"), ("reject-letter", "x"), ("two", "2"),
+                ("insert-four", "3456"), ("reject-seventh", "7"), ("replace-selection", "9") })
+            {
+                Advance(time += 16000);
+                if (name == "replace-selection") field.SelectAll();
+                host.Window.KeyTextInput(input);
+                host.Draw(); host.Frame(time); Sample(name);
+            }
+            Advance(time + 1500000); host.Draw(); Sample("hidden");
+            return;
         }
         Advance(16000); host.Window.KeyTextInput("a"); host.Draw(); host.Frame(16000); Sample("first-input");
         Advance(516000);

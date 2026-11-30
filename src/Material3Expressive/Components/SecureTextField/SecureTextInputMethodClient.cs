@@ -8,9 +8,11 @@ namespace Material3Expressive.Components;
 internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisposable
 {
     internal TextInputMethodClient Inner { get; }
-    internal SecureTextInputMethodClient(TextInputMethodClient inner)
+    private readonly SecureTextField? _owner;
+    internal SecureTextInputMethodClient(TextInputMethodClient inner, SecureTextField? owner = null)
     {
         Inner = inner;
+        _owner = owner;
         inner.TextViewVisualChanged += VisualChanged;
         inner.CursorRectangleChanged += CursorChanged;
         inner.SelectionChanged += SelectionUpdated;
@@ -23,11 +25,25 @@ internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisp
     public override string SurroundingText => string.Empty;
     public override Rect CursorRectangle => Inner.CursorRectangle;
     public override TextSelection Selection { get => default; set { } }
-    public override void SetPreeditText(string? text) => Inner.SetPreeditText(text);
-    public override void SetPreeditText(string? text, int? cursorPos) => Inner.SetPreeditText(text, cursorPos);
+    public override void SetPreeditText(string? text) => SetPreeditText(text, null);
+    public override void SetPreeditText(string? text, int? cursorPos)
+    {
+        if (_owner?.InputTransformation is not null && !string.IsNullOrEmpty(text))
+        {
+            if (_owner.FilterPreedit(Inner, text, cursorPos)) RequestReset();
+        }
+        else Inner.SetPreeditText(text, cursorPos);
+    }
     public override void ExecuteContextMenuAction(ContextMenuAction action)
     {
-        if (action is not ContextMenuAction.Copy and not ContextMenuAction.Cut) Inner.ExecuteContextMenuAction(action);
+        if (action is ContextMenuAction.Copy or ContextMenuAction.Cut) return;
+        if (action == ContextMenuAction.SelectAll && _owner?.InputTransformation is not null)
+        {
+            var original = new TextSelection(_owner.SelectionStart, _owner.SelectionEnd);
+            Inner.ExecuteContextMenuAction(action);
+            _owner.FilterSelection(original);
+        }
+        else Inner.ExecuteContextMenuAction(action);
     }
     private void VisualChanged(object? sender, EventArgs e) => RaiseTextViewVisualChanged();
     private void CursorChanged(object? sender, EventArgs e) => RaiseCursorRectangleChanged();

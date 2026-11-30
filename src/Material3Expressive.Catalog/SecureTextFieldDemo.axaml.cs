@@ -1,3 +1,4 @@
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -13,6 +14,10 @@ public partial class SecureTextFieldDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        SixDigitPin.InputTransformation = TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
+        {
+            if (!buffer.ToString().All(char.IsAsciiDigit)) buffer.RevertAllChanges();
+        }));
         MaterialTextField.SetKeyboardActionHandler(OutlinedPassword, SubmitPassword);
     }
 

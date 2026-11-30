@@ -81,7 +81,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             if ((Text ?? string.Empty) != text)
             {
                 if (correctNativeEdit) SynchronizeNativeText(this, text);
-                else if (userEdit) SetTextFromEdit(this, text);
+                else if (userEdit) MaterialTextField.SetTextFromEdit(this, text);
                 else SetCurrentValue(TextProperty, text);
             }
             SetCurrentValue(CaretIndexProperty, selection.End);

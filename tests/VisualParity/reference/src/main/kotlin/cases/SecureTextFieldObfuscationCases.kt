@@ -33,6 +33,9 @@ class SecureTextFieldObfuscationCases {
             })
             var enabled by mutableStateOf(true)
             var layout:TextLayoutResult?=null
+            val filter = if (c.action == "pin") InputTransformation.maxLength(6).then(InputTransformation {
+                if (!asCharSequence().all { it in '0'..'9' }) revertAllChanges()
+            }) else null
             host.mount {
                 focus=LocalFocusManager.current
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive(),
@@ -41,10 +44,10 @@ class SecureTextFieldObfuscationCases {
                         val modifier=probe.modifier().width(280.dp).focusRequester(requester)
                         // Both public cursor colors are transparent to isolate the actual
                         // password display from unrelated native caret timer implementations.
-                        if(c.outlined)OutlinedSecureTextField(state,modifier,enabled=enabled,textObfuscationMode=mode,
+                        if(c.outlined)OutlinedSecureTextField(state,modifier,enabled=enabled,textObfuscationMode=mode,inputTransformation=filter,
                             colors=OutlinedTextFieldDefaults.colors(cursorColor=Color.Transparent),
                             onTextLayout={get->layout=get()})
-                        else SecureTextField(state,modifier,enabled=enabled,textObfuscationMode=mode,
+                        else SecureTextField(state,modifier,enabled=enabled,textObfuscationMode=mode,inputTransformation=filter,
                             colors=TextFieldDefaults.colors(cursorColor=Color.Transparent),
                             onTextLayout={get->layout=get()})
                     }
@@ -75,6 +78,18 @@ class SecureTextFieldObfuscationCases {
                     text("display",checkNotNull(layout).layoutInput.text.text,"text","secure-field.displayed-text"),
                     number("length",state.text.length.toDouble(),"utf16",definition="secure-field.input-length"),
                     flag("focused",all().any{it.getOrElse(SemanticsProperties.Focused){false}},definition="secure-field.focused"))))))
+            }
+            if(c.action=="pin"){
+                var time=0L
+                for((name,input) in listOf("one" to "1","reject-letter" to "x","two" to "2",
+                    "insert-four" to "3456","reject-seventh" to "7","replace-selection" to "9")){
+                    time+=16000;advance(time)
+                    if(name=="replace-selection")state.edit{selection=TextRange(0,length)}
+                    if(input.length==1)type(input.single()) else insert(input)
+                    host.draw();host.frame(time);sample(name)
+                }
+                advance(time+1500000);host.draw();sample("hidden")
+                return@use
             }
             advance(16000);type('a');host.draw();host.frame(16000);sample("first-input")
             advance(516000)

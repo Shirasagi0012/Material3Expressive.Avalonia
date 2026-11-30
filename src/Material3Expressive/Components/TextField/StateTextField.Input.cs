@@ -28,7 +28,7 @@ public partial class StateTextField
     {
         // SingleLineCodepointTransformation affects presentation only. Keep CR/LF in
         // the editing buffer while retaining the native editor's DEL screening.
-        var text = LineLimits.IsSingleLine ? input?.Replace("\u007f", "") : SanitizeInputText(this, input);
+        var text = LineLimits.IsSingleLine ? input?.Replace("\u007f", "") : MaterialTextField.SanitizeInputText(this, input);
         if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
@@ -86,7 +86,7 @@ public partial class StateTextField
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
-        if (changed) SnapshotUndoRedo(this, true);
+        if (changed) MaterialTextField.SnapshotUndoRedo(this, true);
         EditingState.Commit(buffer, allowMerge);
     }
 
@@ -127,16 +127,8 @@ public partial class StateTextField
         else CommitNativeValue();
     }
 
-    // The primaries are private/internal in Avalonia 12.1.5. SetTextFromEdit retains the
-    // native undo transaction; assigning Text directly marks an external replacement.
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SetTextFromEdit")]
-    private static extern void SetTextFromEdit(TextBox owner, string? value);
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SetTextFromInternalSynchronization")]
     private static extern void SynchronizeNativeText(TextBox owner, string? value);
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SnapshotUndoRedo")]
-    private static extern void SnapshotUndoRedo(TextBox owner, bool ignoreChangeCount);
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SanitizeInputText")]
-    private static extern string? SanitizeInputText(TextBox owner, string? value);
 
     static StateTextField()
     {
