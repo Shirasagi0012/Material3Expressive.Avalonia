@@ -354,12 +354,14 @@
                   <MultiBinding Priority="Template" Converter="{x:Static m3:SearchBarMotion.Enter}">
                     <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.EnterDuration}" />
                     <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.AnimationDelay}" />
+                    <Binding RelativeSource="{RelativeSource TemplatedParent}" />
                   </MultiBinding>
                 </ca:AnimatedVisibility.Enter>
                 <ca:AnimatedVisibility.Exit>
                   <MultiBinding Priority="Template" Converter="{x:Static m3:SearchBarMotion.Exit}">
                     <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.ExitDuration}" />
                     <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.AnimationDelay}" />
+                    <Binding RelativeSource="{RelativeSource TemplatedParent}" />
                   </MultiBinding>
                 </ca:AnimatedVisibility.Exit>
                 <m3:DockedSearchResultsLayout Name="PART_ResultsLayout"

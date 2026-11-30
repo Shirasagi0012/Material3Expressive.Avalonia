@@ -294,4 +294,6 @@ shared-search-query 的两种重载各 13 次采样，查询、镜像选区、�
 
 固定 `SearchBar(state)` 在收起 Surface 外包裹 `DisableSoftKeyboard`。Avalonia 在这个表面处理从后代冒泡的输入客户端请求，保留普通键盘编辑。独立编辑器和展开弹层有各自的输入客户端。双端探针比较的是平台请求，实际系统键盘、候选窗口和读屏器需在设备上验证。
 
-布尔 `DockedSearchBar` 的 `AnimatedVisibility` 通过仓内 `TargetCommitPhase.AfterFrame` 提交展开目标。旧同步提交在 208 ms 将栏高提前推进到 230 DIP，固定 Core 为 219 DIP。修正后该帧几何和图像严格相等；中途反向用例全部相等。正常开闭末段 1152 ms 仍为 56 / 56.25 DIP，图像在原容差内。动态更换结果内容、卸载和重新挂载时仍有即时样本差异。双端验证入口为 `search-anchor`、`docked-search-bar`，另见现有各展开变体和顶栏的独立套件。
+布尔 `DockedSearchBar` 的 `AnimatedVisibility` 通过 `TargetCommitPhase.AfterFrame` 提交展开目标。进入和退出的尺寸 tween 通过 `PixelVectorAnimation` 对应固定 Core 的 `IntSize.VectorConverter`，按当前布局密度在采样时取整。4× 下正常开闭的两个原始 0.25 DIP 差异可重复；现在 208、320、944 和 1152 ms 双端分别为 219、266、71.25 和 56 DIP。16 个开闭样本几何相同，15 张图严格相同，1 张在既有容差内；17 个中途反向样本全部严格相同。
+
+`docked-search-bar.dynamic.content` 在 209 ms 扩大正在进入的结果内容。Core 的应用槽在重组时读取新高度，Avalonia 应用槽在布局时读取。240 ms 时栏高分别为 258.75 和 302.5 DIP。`dynamic.remeasure` 保留同一个搜索组件、输入和帧时钟，仅将 Core 应用槽的高度读取移到测量阶段，产生的高度为 302.25 和 302.5 DIP。逐帧检查后，此模式只在 240、272、304 ms 各差一个物理像素（中断后使用公共过渡的 spring）。原始重组路径以及宿主卸载、重挂的即时样本继续单独报告。双端入口为 `search-anchor`、`docked-search-bar` 及各展开变体套件。

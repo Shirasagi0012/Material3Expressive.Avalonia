@@ -25,6 +25,7 @@ public sealed class DockedSearchBarCases
         yield return new("static.small-window", "minimum coerced to window maximum", new(true, HostWidth: 240, HostHeight: 240, ContentHeight: 700));
         foreach (var action in new[] { "open-close", "reverse", "content", "escape", "detach" })
             yield return new($"dynamic.{action}", "visibility lifecycle and desktop input", new(Action: action, Expanded: action == "escape"));
+        yield return new("dynamic.remeasure", "Results change preferred height during layout", new(Action: "remeasure"));
     }
 
     [ParityScenario("presentation", Data = nameof(Configurations))]
@@ -76,7 +77,11 @@ public sealed class DockedSearchBarCases
         Change(1000, "expand", () => bar.IsExpanded = true);
         At(16000, 96000, 112000, 208000);
         if (c.Action == "reverse") Change(209000, "reverse", () => bar.IsExpanded = false);
-        if (c.Action == "content") Change(209000, "tall-results", () => content.PreferredHeight = 700);
+        if (c.Action is "content" or "remeasure")
+        {
+            Change(209000, "tall-results", () => content.PreferredHeight = 700);
+            At(224000, 240000, 256000, 272000, 288000, 304000);
+        }
         if (c.Action == "detach")
         {
             Change(209000, "detach", () => root.Children.Clear());

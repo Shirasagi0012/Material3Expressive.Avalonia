@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -87,6 +88,27 @@ public class DockedSearchBarTests
         Assert.Equal(64, bar.Bounds.Height);
         window.Close();
         Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void DockedSizeTweenRoundsEachSampleToPhysicalPixels()
+    {
+        using var clock = new MotionTestClockScope();
+        var bar = Create(false);
+        var window = Show(bar);
+        window.SetRenderScaling(4);
+        Flush(window);
+        clock.SendFrame(TimeSpan.Zero);
+        bar.IsExpanded = true; Flush(window);
+        Frames(clock, window, 16, 320);
+        Assert.Equal(266, bar.Bounds.Height);
+        Frames(clock, window, 336, 736);
+        bar.IsExpanded = false; Flush(window);
+        Frames(clock, window, 752, 944);
+        Assert.Equal(71.25, bar.Bounds.Height);
+        Frames(clock, window, 960, 1152);
+        Assert.Equal(56, bar.Bounds.Height);
+        window.Close();
     }
 
     [AvaloniaFact]

@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.navigationevent.BackNavigationEventInput
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
@@ -47,7 +48,13 @@ class DockedSearchBarCases {
                                         Box(Modifier.padding(horizontal=16.dp).size(24.dp).background(Color.Magenta))
                                     }
                                 },expanded=expanded,onExpandedChange={requests++;expanded=it},modifier=bar.modifier(),shape=if(c.shape!="none")carouselTestShape(c.shape)else SearchBarDefaults.dockedShape) {
-                                    Box(content.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
+                                    val height = if (c.action == "remeasure") Modifier.layout { measurable, constraints ->
+                                        // Like the Avalonia ResultsMarker, read the application's preferred height in measure.
+                                        val h = constraints.constrainHeight(contentHeight.toFloat().dp.roundToPx())
+                                        val child = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                                        layout(child.width, child.height) { child.place(0, 0) }
+                                    } else Modifier.height(contentHeight.toFloat().dp)
+                                    Box(content.modifier().fillMaxWidth().then(height).background(Color.Blue))
                                 }
                             }
                         }
@@ -85,7 +92,10 @@ class DockedSearchBarCases {
                 change(1000,"expand"){expanded=true}
                 at(16000,96000,112000,208000)
                 if(c.action=="reverse")change(209000,"reverse"){expanded=false}
-                if(c.action=="content")change(209000,"tall-results"){contentHeight=700.0}
+                if(c.action=="content" || c.action=="remeasure"){
+                    change(209000,"tall-results"){contentHeight=700.0}
+                    at(224000,240000,256000,272000,288000,304000)
+                }
                 if(c.action=="detach") {
                     change(209000,"detach"){attached=false};at(224000)
                     change(225000,"reattach"){attached=true}
