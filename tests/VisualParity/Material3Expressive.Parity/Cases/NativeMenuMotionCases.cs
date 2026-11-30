@@ -23,7 +23,7 @@ public sealed class NativeMenuMotionCases
         foreach (var baseline in new[] { false, true })
         {
             var kind = baseline ? "baseline" : "standard";
-            foreach (var action in new[] { "show", "reverse", "command", "escape", "outside", "unload", "new-anchor", "edge" })
+            foreach (var action in new[] { "show", "reverse", "command", "escape", "desktop-escape", "outside", "unload", "new-anchor", "edge" })
                 yield return new($"dynamic.{kind}.{action}", "Native popup lifecycle with Material appearance", new(baseline, false, action));
             foreach (var action in new[] { "show", "edge", "reverse" })
                 yield return new($"dynamic.{kind}.rtl.{action}", "RTL native popup appearance and edge origin", new(baseline, true, action));
@@ -97,7 +97,7 @@ public sealed class NativeMenuMotionCases
                     case "command":
                         var point = marker.TranslatePoint(new Rect(marker.Bounds.Size).Center, host.Window)!.Value;
                         host.Input("move", point); host.Input("down", point); host.Input("up", point); break;
-                    case "escape":
+                    case "escape": case "desktop-escape":
                         host.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
                         host.Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null); break;
                     case "outside": host.Input("move", new Point(8, 8)); host.Input("down", new Point(8, 8)); host.Input("up", new Point(8, 8)); break;

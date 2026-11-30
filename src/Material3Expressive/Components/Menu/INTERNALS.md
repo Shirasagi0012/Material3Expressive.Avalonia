@@ -310,3 +310,5 @@ DropdownMenu / DropdownMenuPopup，采集实际层 alpha/scale、内容几何及
 仍为 true，原生 flyout 的 IsOpen 随锚点卸载变为 false。换锚点的 Baseline 终帧中，
 Compose 将菜单置于新锚点上方，Avalonia 置于下方，内容顶部相差 88 DIP。两个 Escape 用例的终帧中
 Compose 仍呈现菜单，Avalonia 已关闭，导致 8 个读数缺少配对。另有动画中途的几何和栅格差异。
+
+2026-11-30 复查定位到 Escape 的宿主输入路径。固定桌面 ComposeSceneMediator 先调用 scene.sendKeyEvent，按键未被场景或应用消费时再交给 BackNavigationEventInput。该输入在 Escape 按下时通知窗口的导航分发器，获得焦点的 Popup 在这里注册关闭回调。仅调用 scene.sendKeyEvent 的旧实验保留（Baseline 复测 `20261130-041456-5722e826`）。新增 desktop-escape 场景接入固定 Core 的真实 BackNavigationEventInput，Avalonia 继续向原生窗口发送 Escape。Baseline 与 Standard 两端都关闭菜单，终帧内容移除、图像逐像素相同、动作执行次数均为零，所有采样均可配对。两个用例各有 8 项中间帧几何或图像差异（`20261130-041422-b3bcae87`、`20261130-041440-f0cfc240`）。换锚点用例在 Avalonia 显式指定 BottomEdgeAlignedLeft，与 Core 按可用空间选择位置的结果分别保留。

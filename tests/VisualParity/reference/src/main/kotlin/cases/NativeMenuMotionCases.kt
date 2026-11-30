@@ -1,4 +1,5 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+@file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package parity
 
 import androidx.compose.foundation.Canvas
@@ -12,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.navigationevent.BackNavigationEventInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
+import androidx.navigationevent.NavigationEventDispatcher
 import kotlinx.serialization.Serializable
 
 @Serializable data class NativeMenuMotionConfig(val baseline:Boolean=false,val rtl:Boolean=false,val action:String="show")
@@ -29,9 +32,14 @@ class NativeMenuMotionCases {
             var anchorIndex by mutableStateOf(0)
             var calls=0
             val marker=Probe()
+            val backInput = if (config.action == "desktop-escape") BackNavigationEventInput() else null
+            val backOwner = backInput?.let { input ->
+                provideBackDispatcher(NavigationEventDispatcher().also { it.addInput(input) })
+            }
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
-                    CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    val direction = LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                    CompositionLocalProvider(*listOfNotNull(direction, backOwner).toTypedArray()) {
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=AbsoluteAlignment.TopLeft) {
                             if(attached) key(anchorIndex) {
                                 val x=if(anchorIndex==1)48 else if(config.action=="edge")292 else 112
@@ -103,7 +111,11 @@ class NativeMenuMotionCases {
                             val point=c.localToWindow(Offset(c.size.width/2f,c.size.height/2f))/ComposeHost.RenderScale.toFloat()
                             host.input("move",point);host.input("down",point);host.input("up",point)
                         }
-                        "escape"->{host.scene.sendKeyEvent(KeyEvent(Key.Escape,KeyEventType.KeyDown));host.scene.sendKeyEvent(KeyEvent(Key.Escape,KeyEventType.KeyUp))}
+                        "escape", "desktop-escape" -> for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) {
+                            val event = KeyEvent(Key.Escape, type)
+                            // ComposeSceneMediator.desktop.kt gives unhandled keys to the window back input.
+                            if (!host.scene.sendKeyEvent(event)) backInput?.onKeyEvent(event)
+                        }
                         "outside"->{host.input("move",Offset(8f,8f));host.input("down",Offset(8f,8f));host.input("up",Offset(8f,8f))}
                         "unload"->attached=false
                         "new-anchor"->anchorIndex=1
