@@ -1,16 +1,33 @@
 using System;
 using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using MaterialSymbols;
 
 namespace Material3Expressive.Catalog;
 
-internal static class SearchSuggestion
+public static class SearchDemoContent
 {
-    internal static ClickableSurface Create(string name, Action<string> select, string supportingText = "Material 3 组件")
+    public static IDataTemplate LeadingIcon { get; } = new FuncDataTemplate<SearchBarValue>((value, nameScope) =>
+    {
+        if (value == SearchBarValue.Collapsed) return new MaterialSymbol { Symbol = MaterialSymbolCodepoint.Search };
+        var back = new IconButton { Symbol = MaterialSymbolCodepoint.ArrowBack };
+        AutomationProperties.SetName(back, "关闭搜索");
+        ToolTip.SetTip(back, "关闭搜索");
+        back.Click += (_, _) =>
+        {
+            if (back.FindAncestorOfType<SearchBarInputField>()?.State is { } state)
+                _ = state.AnimateToCollapsedAsync();
+        };
+        return back;
+    });
+
+    internal static ClickableSurface Suggestion(string name, Action<string> select, string supportingText = "Material 3 组件")
     {
         var item = new ListItem
         {

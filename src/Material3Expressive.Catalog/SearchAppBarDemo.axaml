@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia" xmlns:local="using:Material3Expressive.Catalog"
         x:Class="Material3Expressive.Catalog.SearchAppBarDemo" Title="Search app bar" Width="760" Height="640">
   <Window.Resources>
     <m3:SearchBarState x:Key="SearchState" />
@@ -12,8 +12,11 @@
         <m3:AppBarWithSearch.NavigationIcon><m3:IconButton Symbol="Menu" Click="NavigationClicked" AutomationProperties.Name="导航" /></m3:AppBarWithSearch.NavigationIcon>
         <m3:AppBarWithSearch.InputField>
           <m3:SearchBarInputField x:Name="SearchAnchor" State="{StaticResource SearchState}"
-              EditingState="{StaticResource QueryState}" PlaceholderText="搜索组件" SearchRequested="SearchSubmitted"
-              m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
+              EditingState="{StaticResource QueryState}" PlaceholderText="搜索组件" SearchRequested="SearchSubmitted">
+            <m3:MaterialTextField.LeadingIcon>
+              <ContentControl Content="{Binding #SearchAnchor.State.CurrentValue}" ContentTemplate="{x:Static local:SearchDemoContent.LeadingIcon}" />
+            </m3:MaterialTextField.LeadingIcon>
+          </m3:SearchBarInputField>
         </m3:AppBarWithSearch.InputField>
         <m3:IconButton Symbol="Palette" Click="ToggleTheme" AutomationProperties.Name="切换主题" />
         <m3:MaterialWindowInsetsPadding Insets="16,8,24,12">
@@ -47,7 +50,7 @@
             PlaceholderText="搜索组件" HorizontalAlignment="Stretch" TextChanged="QueryChanged"
             SearchRequested="SearchSubmitted" AutomationProperties.Name="搜索组件">
           <m3:MaterialTextField.LeadingIcon>
-            <m3:IconButton Classes="search-back" AutomationProperties.Name="关闭搜索" Click="CloseSearch" />
+            <ContentControl Content="{Binding #Query.State.CurrentValue}" ContentTemplate="{x:Static local:SearchDemoContent.LeadingIcon}" />
           </m3:MaterialTextField.LeadingIcon>
         </m3:SearchBarInputField>
       </m3:ExpandedDockedSearchBar.InputField>

@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia" xmlns:local="using:Material3Expressive.Catalog"
         x:Class="Material3Expressive.Catalog.ExpandedSearchBarDemo" Title="Search popup" Width="620" Height="640">
   <Window.Styles>
     <Style Selector="m3|SearchBarInputField.contained">
@@ -33,8 +33,11 @@
       <TextBlock Text="开关控制平台关闭请求；带罩变体的遮罩仍是独立关闭按钮。输入框返回按钮和选择结果始终可收起。" TextWrapping="Wrap" />
       <m3:SearchBar x:Name="CollapsedSearch" State="{StaticResource SearchState}">
         <m3:SearchBarInputField x:Name="SearchAnchor" State="{StaticResource SearchState}" PlaceholderText="搜索组件"
-                                EditingState="{StaticResource QueryState}" SearchRequested="SearchSubmitted"
-                                m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
+                                EditingState="{StaticResource QueryState}" SearchRequested="SearchSubmitted">
+          <m3:MaterialTextField.LeadingIcon>
+            <ContentControl Content="{Binding #SearchAnchor.State.CurrentValue}" ContentTemplate="{x:Static local:SearchDemoContent.LeadingIcon}" />
+          </m3:MaterialTextField.LeadingIcon>
+        </m3:SearchBarInputField>
       </m3:SearchBar>
       <TextBlock x:Name="Status" Text="尚未选择结果" />
       <Button Content="展开途中保存并重建搜索栏" HorizontalAlignment="Left" Click="RestoreWhileOpening" />
@@ -44,7 +47,7 @@
         <m3:SearchBarInputField x:Name="Query" State="{StaticResource SearchState}" PlaceholderText="搜索组件"
                                EditingState="{StaticResource QueryState}" TextChanged="QueryChanged" SearchRequested="SearchSubmitted" AutomationProperties.Name="搜索组件">
           <m3:MaterialTextField.LeadingIcon>
-            <m3:IconButton Classes="search-back" Click="CloseSearch" AutomationProperties.Name="关闭搜索" />
+            <ContentControl Content="{Binding #Query.State.CurrentValue}" ContentTemplate="{x:Static local:SearchDemoContent.LeadingIcon}" />
           </m3:MaterialTextField.LeadingIcon>
         </m3:SearchBarInputField>
       </m3:ExpandedDockedSearchBar.InputField>

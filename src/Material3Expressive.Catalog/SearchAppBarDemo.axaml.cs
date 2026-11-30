@@ -19,14 +19,13 @@ public partial class SearchAppBarDemo : Window
         foreach (var i in Enumerable.Range(1, 24))
             Examples.Items.Add(new TextBlock { Text = $"组件示例 {i:00} · 滚动正文查看搜索顶栏联动", Margin = new(0, 12) });
     }
-    private void CloseSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToCollapsedAsync();
     private void QueryChanged(object? sender, TextChangedEventArgs e) { if (Results is not null) UpdateResults(); }
     private void UpdateResults()
     {
         Results.Children.Clear();
         foreach (var name in new[] { "AppBarWithSearch", "Button", "Card", "DatePicker", "SearchBar", "Slider", "TextField" }.Where(n => n.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
         {
-            Results.Children.Add(SearchSuggestion.Create(name, Select));
+            Results.Children.Add(SearchDemoContent.Suggestion(name, Select));
         }
     }
     private void Select(string name)

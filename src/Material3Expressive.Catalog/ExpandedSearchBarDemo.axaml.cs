@@ -79,7 +79,6 @@ public partial class ExpandedSearchBarDemo : Window
         foreach (var popup in Root.Children.OfType<ExpandedDockedSearchBar>()) popup.State = restored;
         Status.Text = $"已重建：展开 {saved.Progress:P0}，内容 {saved.ContentProgress:P0}。";
     }
-    private void CloseSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToCollapsedAsync();
     private void QueryLinesChanged(object? sender, RoutedEventArgs e)
     {
         if (SearchAnchor is null || Query is null) return;
@@ -104,7 +103,7 @@ public partial class ExpandedSearchBarDemo : Window
         Results.Children.Clear();
         foreach (var name in Names.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
         {
-            Results.Children.Add(SearchSuggestion.Create(name, Select));
+            Results.Children.Add(SearchDemoContent.Suggestion(name, Select));
         }
         if (Results.Children.Count == 0) Results.Children.Add(new TextBlock { Text = "没有匹配的组件", Margin = new(16) });
     }

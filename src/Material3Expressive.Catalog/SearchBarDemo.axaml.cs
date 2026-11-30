@@ -32,7 +32,7 @@ public partial class SearchBarDemo : Window
         Results.Children.Clear();
         foreach (var name in Components.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
         {
-            Results.Children.Add(SearchSuggestion.Create(name, Select));
+            Results.Children.Add(SearchDemoContent.Suggestion(name, Select));
         }
         if (Results.Children.Count == 0) Results.Children.Add(new TextBlock { Text = "没有匹配的组件", Margin = new(16) });
     }
@@ -63,7 +63,7 @@ public partial class SearchBarDemo : Window
         Destinations.Children.Clear();
         foreach (var city in new[] { "Kyoto", "Lisbon" }.Where(city =>
                      city.Contains(DestinationQuery.Text ?? "", StringComparison.OrdinalIgnoreCase)))
-            Destinations.Children.Add(SearchSuggestion.Create(city, SelectDestination, "Recent destination"));
+            Destinations.Children.Add(SearchDemoContent.Suggestion(city, SelectDestination, "Recent destination"));
     }
     private void SelectDestination(string city)
     {

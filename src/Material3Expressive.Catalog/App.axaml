@@ -1,7 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:styles="clr-namespace:Material3Expressive.Styles;assembly=Material3Expressive"
-             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
              x:Class="Material3Expressive.Catalog.App"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
@@ -9,9 +8,5 @@
     <Application.Styles>
         <FluentTheme />
         <styles:MaterialTheme />
-        <Style Selector="m3|IconButton.search-back">
-            <Setter Property="Symbol" Value="ArrowBack" />
-            <Setter Property="ToolTip.Tip" Value="关闭搜索" />
-        </Style>
     </Application.Styles>
 </Application>
