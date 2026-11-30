@@ -5,6 +5,8 @@ using SmoothScroll.Avalonia.Controls;
 
 namespace SmoothScroll.Avalonia.Tests;
 
+// UI test classes share the named xUnit collection because Headless owns one
+// assembly session and dispatcher. PerTest still creates a fresh application for each case.
 public sealed class TestApplication : Application
 {
     public TestApplication()

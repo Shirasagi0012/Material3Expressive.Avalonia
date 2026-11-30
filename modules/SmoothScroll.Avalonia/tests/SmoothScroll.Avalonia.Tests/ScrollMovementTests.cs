@@ -7,6 +7,7 @@ using SmoothScroll.Avalonia.Composition;
 
 namespace SmoothScroll.Avalonia.Tests;
 
+[Collection(nameof(TestApplication))]
 public sealed class ScrollMovementTests
 {
     [AvaloniaTheory]

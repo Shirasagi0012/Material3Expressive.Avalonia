@@ -3,9 +3,10 @@ using SmoothScroll.Avalonia.Controls;
 
 namespace SmoothScroll.Avalonia.Tests;
 
+[Collection(nameof(TestApplication))]
 public sealed class ScrollViewChangedEventTests
 {
-    [Fact]
+    [AvaloniaFact]
     public void OffsetAssignmentIsProgrammatic()
     {
         var view = new ScrollView();
@@ -19,7 +20,7 @@ public sealed class ScrollViewChangedEventTests
         Assert.False(received.IsUserInitiated);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ScrollByIsProgrammaticAndClamped()
     {
         var view = new ScrollView();
@@ -40,7 +41,7 @@ public sealed class ScrollViewChangedEventTests
         Assert.False(received.IsUserInitiated);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ZoomChangedIdentifiesProgrammaticUserAndLayoutChanges()
     {
         var view = new ScrollView();
@@ -79,7 +80,7 @@ public sealed class ScrollViewChangedEventTests
         Assert.False(received.IsUserInitiated);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ProgrammaticZoomAssignmentInsideUserNotificationHasIndependentSourceAndDelta()
     {
         var view = new ScrollView();
@@ -109,7 +110,7 @@ public sealed class ScrollViewChangedEventTests
         Assert.Equal(0.25, changes[1].ZoomFactorDelta, 3);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PresenterGeometryChangeIsLayoutInitiated()
     {
         var view = new ScrollView();
