@@ -5,6 +5,7 @@ using SmoothScroll.Avalonia.Interaction;
 
 namespace SmoothScroll.Avalonia.Tests;
 
+[Collection(nameof(TestApplication))]
 public sealed class InteractionTrackerSynchronizationTests
 {
     [AvaloniaFact]

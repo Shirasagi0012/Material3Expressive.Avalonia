@@ -15,6 +15,7 @@ using SmoothScroll.Avalonia.Interaction;
 
 namespace SmoothScroll.Avalonia.Tests;
 
+[Collection(nameof(TestApplication))]
 public sealed class ScrollViewHeadlessTests
 {
     [AvaloniaTheory]
@@ -906,7 +907,7 @@ public sealed class ScrollViewHeadlessTests
         Assert.All(sources, source => Assert.Equal(ScrollChangeSource.Layout, source));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void AnchorRatiosAreCoercedIndependently()
     {
         var view = new ScrollView
