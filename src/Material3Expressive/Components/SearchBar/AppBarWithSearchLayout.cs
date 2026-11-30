@@ -91,6 +91,7 @@ internal sealed class AppBarWithSearchLayout : Decorator
             {
                 _behavior.Attach(this); _behavior.State.PropertyChanged += ScrollChanged; _behavior.PropertyChanged += BehaviorChanged;
             }
+            InvalidateVisual();
         }
         ClipToBounds = _behavior is not null;
     }
@@ -139,13 +140,23 @@ internal sealed class AppBarWithSearchLayout : Decorator
         if (change.Property == ContainerColorAnimationProperty) UpdateAppearance();
     }
 
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        // The draggable modifier precedes windowInsetsPadding. Its hit area includes
+        // the visible inset even though the Material surface only paints inside it.
+        if (_behavior?.DirectDragEnabled == true && _insets != default)
+            context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (TemplatedParent is not AppBarWithSearch) return default;
         if (Owner.Background is not null and not ISolidColorBrush) throw new ArgumentException("AppBarWithSearch.Background must be a solid color brush or null.");
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         double Round(double value) => MathUtils.DipToPx((float)value, scale) / (double)scale;
-        _insets = Owner.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty);
+        var insets = Owner.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty);
+        if (insets != _insets) { _insets = insets; InvalidateVisual(); }
         Surface.Measure(availableSize.Deflate(_insets));
         _unscrolled = Surface.DesiredSize.Inflate(_insets);
         if (double.IsFinite(availableSize.Width)) _unscrolled = _unscrolled.WithWidth(availableSize.Width);

@@ -61,6 +61,32 @@ public class AppBarWithSearchTests
     }
 
     [AvaloniaFact]
+    public void VisibleInsetOnlyReceivesInputWhenDirectDragIsEnabled()
+    {
+        var behind = new Border { Background = Brushes.Red };
+        var nav = new Border { Width = 48, Height = 48, Background = Brushes.Blue };
+        var bar = new AppBarWithSearch { WindowInsets = new Thickness(12), NavigationIcon = nav };
+        var window = Show(new Grid { Children = { behind, bar } });
+        Visual? Hit(Point point)
+        {
+            Flush(window);
+            using var frame = window.CaptureRenderedFrame();
+            return window.InputHitTest(point) as Visual;
+        }
+
+        var inset = new Point(6, 6);
+        Assert.Same(behind, Hit(inset));
+        bar.ScrollBehavior = new SearchBarScrollBehavior { CanScroll = false };
+        Assert.Same(behind, Hit(inset));
+        bar.ScrollBehavior = new SearchBarScrollBehavior();
+        Assert.IsType<AppBarWithSearchLayout>(Hit(inset));
+        Assert.Same(nav, Hit(nav.TranslatePoint(new Point(24, 24), window)!.Value));
+        bar.ScrollBehavior = null;
+        Assert.Same(behind, Hit(inset));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ScrollPolicyPreservesClampConsumptionReverseLayoutAndDisabledBranches()
     {
         var state = new SearchBarScrollState(-64, 0, 0);

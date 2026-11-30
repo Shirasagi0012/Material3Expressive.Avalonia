@@ -103,11 +103,12 @@ class AppBarWithSearchCases {
                 change(65000,"reverse-color"){scrollState.contentOffset=0f};at(80000,96000,128000,256000,512000);return
             }
             if(c.action in listOf("drag","disable-drag","disable-drag-settle")) {
-                change(1000,"down"){host.input("move",Offset(300f,32f));host.input("down",Offset(300f,32f))}
-                change(17000,"drag"){host.input("move",Offset(300f,12f))}
+                val x = if (!c.insets) 300f else if (c.rtl) c.width - 6f else 6f
+                change(1000,"down"){host.input("move",Offset(x,32f));host.input("down",Offset(x,32f))}
+                change(17000,"drag"){host.input("move",Offset(x,12f))}
                 if(c.action=="disable-drag")change(18000,"disable"){enabled=false}
                 at(32000)
-                change(33000,"up"){host.input("up",Offset(300f,12f))};at(48000)
+                change(33000,"up"){host.input("up",Offset(x,12f))};at(48000)
                 if(c.action=="disable-drag-settle")change(49000,"disable"){enabled=false}
                 at(64000,96000,160000,320000,640000);return
             }

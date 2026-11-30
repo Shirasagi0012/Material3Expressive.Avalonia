@@ -50,6 +50,9 @@ public sealed class AppBarWithSearchCases
         yield return new("static.custom", "custom colors and input intrinsic size", new(Custom: true, InputWidth: 440, InputHeight: 72));
         yield return new("static.partial", "clipped scroll with unscrolled search coordinates", new(Offset: -24));
         yield return new("static.hidden", "fully scrolled layout", new(Offset: -64));
+        foreach (var rtl in new[] { false, true })
+            yield return new($"dynamic.inset-drag.{(rtl ? "rtl" : "ltr")}", "Begin a mouse drag in the app bar window inset",
+                new(Action: "drag", Insets: true, Rtl: rtl));
         foreach (var action in new[] { "scroll", "snap", "fling-up", "fling-down", "color-reverse", "resize", "drag", "disable-settle", "disable-drag", "disable-drag-settle" })
             yield return new($"dynamic.{action}", "scroll consumption, geometry and motion", new(Action: action));
         yield return new("dynamic.reverse-layout", "reverse nested-scroll branches", new(Action: "scroll", Reverse: true));
@@ -117,11 +120,12 @@ public sealed class AppBarWithSearchCases
         }
         if (c.Action is "drag" or "disable-drag" or "disable-drag-settle")
         {
-            Change(1000, "down", () => { host.Input("move", new(300, 32)); host.Input("down", new(300, 32)); });
-            Change(17000, "drag", () => host.Input("move", new(300, 12)));
+            var x = c.Insets ? c.Rtl ? c.Width - 6 : 6 : 300;
+            Change(1000, "down", () => { host.Input("move", new(x, 32)); host.Input("down", new(x, 32)); });
+            Change(17000, "drag", () => host.Input("move", new(x, 12)));
             if (c.Action == "disable-drag") Change(18000, "disable", () => behavior.CanScroll = false);
             At(32000);
-            Change(33000, "up", () => host.Input("up", new(300, 12))); At(48000);
+            Change(33000, "up", () => host.Input("up", new(x, 12))); At(48000);
             if (c.Action == "disable-drag-settle") Change(49000, "disable", () => behavior.CanScroll = false);
             At(64000, 96000, 160000, 320000, 640000); return;
         }

@@ -22,7 +22,8 @@ internal sealed class AppBarVerticalGesture(
     private Point _start, _previous;
     private Control? _layoutTarget;
     private TopLevel? _root;
-    private Rect _lastBounds;
+    private Visual? _pressedVisual;
+    private (Point? Owner, Point? Source) _lastLocalPosition;
     private ulong _lastMoveTime;
     private bool _dragging;
     private int _id;
@@ -36,6 +37,7 @@ internal sealed class AppBarVerticalGesture(
         Cancel();
         pressed();
         _pointer = e.Pointer;
+        _pressedVisual = e.Source as Visual;
         _id = ScrollGestureEventArgs.GetNextFreeId();
         _start = _previous = e.GetPosition(TopLevel.GetTopLevel((Visual)Target!));
         _velocity.Reset();
@@ -62,11 +64,10 @@ internal sealed class AppBarVerticalGesture(
             _previous = new Point(_previous.X, _previous.Y + Math.Sign(delta.Y) * distance);
             Capture(e.Pointer);
             if (directDrag && e.Pointer.Type == PointerType.Mouse && Target is Control target &&
-                TopLevel.GetTopLevel(target) is { } root && target.TransformToVisual(root) is { } transform)
+                TopLevel.GetTopLevel(target) is { } root)
             {
                 _layoutTarget = target;
                 _root = root;
-                _lastBounds = new Rect(target.Bounds.Size).TransformToAABB(transform);
                 target.LayoutUpdated += LayoutUpdated;
             }
         }
@@ -74,19 +75,24 @@ internal sealed class AppBarVerticalGesture(
         var movement = (float)(point.Y - _previous.Y);
         _previous = point;
         _lastMoveTime = e.Timestamp;
+        if (_layoutTarget is not null) _lastLocalPosition = LocalPosition();
         Scroll(movement, _id);
         e.Handled = true;
     }
 
     // Core's scene reprocesses the last mouse position after layout. An already
     // captured drag receives no displacement, but this is an input to its LSQ2 fit.
-    // Compare the arranged bounds in root space so ancestor motion also counts.
+    // HitPathTracker suppresses a redundant Move when the last position in both
+    // the recognizer and its hit child stayed the same, even if the bar resized.
+    private (Point? Owner, Point? Source) LocalPosition() =>
+        (_layoutTarget is null ? null : _root?.TranslatePoint(_previous, _layoutTarget),
+         _pressedVisual is null ? null : _root?.TranslatePoint(_previous, _pressedVisual));
+
     private void LayoutUpdated(object? sender, EventArgs args)
     {
-        if (_layoutTarget is not { } target || _root is null || target.TransformToVisual(_root) is not { } transform) return;
-        var bounds = new Rect(target.Bounds.Size).TransformToAABB(transform);
-        if (bounds == _lastBounds) return;
-        _lastBounds = bounds;
+        var local = LocalPosition();
+        if (local == _lastLocalPosition) return;
+        _lastLocalPosition = local;
         _velocity.Add(_lastMoveTime, (float)_previous.Y);
     }
 
@@ -95,6 +101,7 @@ internal sealed class AppBarVerticalGesture(
         if (_layoutTarget is { } target) target.LayoutUpdated -= LayoutUpdated;
         _layoutTarget = null;
         _root = null;
+        _pressedVisual = null;
     }
 
     protected override void PointerReleased(PointerReleasedEventArgs e)
