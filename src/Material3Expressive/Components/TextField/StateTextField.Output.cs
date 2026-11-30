@@ -116,7 +116,7 @@ public partial class StateTextField
         {
             var index = layout.GetLineIndexFromCharacterIndex(selection.End, !forward);
             var line = (OutputTextLine)layout.TextLines[index];
-            next = line.MoveCursor(selection.End, _cursorAtEnd, forward, e.Key == Key.Back, byWord);
+            next = line.MoveCursor(selection.End, _cursorAtEnd, forward, deleting, byWord);
         }
         if (next is null) return false;
         var previousAnchor = _anchorAtEnd;

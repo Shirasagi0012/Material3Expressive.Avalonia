@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Input.TextInput;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Media.TextFormatting.Unicode;
@@ -9,13 +10,14 @@ namespace Material3Expressive.Components;
 // Avalonia's TextBox and TextPresenter share source UTF-16 offsets. Shape and wrap the
 // output normally, and translate at the TextLine boundary used by their native hit testing.
 internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, StateTextField owner,
-    int sourceLength, int displayLength) : TextLine
+    int sourceLength, int displayLength, IReadOnlyList<TextSelection>? styledClusters) : TextLine
 {
-    internal static void Install(TextLayout layout, OutputOffsetMapping map, StateTextField owner, int sourceLength, int displayLength)
+    internal static void Install(TextLayout layout, OutputOffsetMapping map, StateTextField owner, int sourceLength,
+        int displayLength, IReadOnlyList<TextSelection>? styledClusters = null)
     {
         var lines = (TextLine[])layout.TextLines;
         for (var i = 0; i < lines.Length; i++)
-            lines[i] = new OutputTextLine(lines[i], map, owner, sourceLength, displayLength);
+            lines[i] = new OutputTextLine(lines[i], map, owner, sourceLength, displayLength, styledClusters);
         // GetLineIndexFromCharacterIndex also checks this cached length before reading TextLines.
         SourceLength(layout) = sourceLength;
     }
@@ -52,8 +54,9 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
         return (trailing ? raw.End : raw.Start, trailing);
     }
 
-    internal (int Offset, bool EndAffinity)? MoveCursor(int raw, bool endAffinity, bool forward, bool backspace, bool byWord)
+    internal (int Offset, bool EndAffinity)? MoveCursor(int raw, bool endAffinity, bool forward, bool deleting, bool byWord)
     {
+        var backspace = deleting && !forward;
         var range = map.FromSource(raw);
         var current = endAffinity ? range.End : range.Start;
         if (byWord)
@@ -66,6 +69,24 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
                 if (!forward && current > word.Offset && current <= end) return Snap(word.Offset, false);
             }
             return null;
+        }
+        // Core's paragraph can expose a pointer stop between differently shaped parts of one
+        // grapheme. Arrows and forward deletion still move by the displayed text's graphemes.
+        // Backspace uses the native backward deletion boundary.
+        if (!backspace && styledClusters is not null)
+        {
+            foreach (var cluster in styledClusters)
+            {
+                if (cluster.Start > current) break;
+                if (forward && current < cluster.End)
+                {
+                    var boundary = Snap(cluster.End, true);
+                    // Deleting an inserted mark removes no source characters. Core restores the
+                    // start affinity after deletion, even when the text itself was unchanged.
+                    return deleting && boundary.Offset == raw ? (raw, false) : boundary;
+                }
+                if (!forward && current > cluster.Start && current <= cluster.End) return Snap(cluster.Start, false);
+            }
         }
         if (range.Start != range.End && forward != endAffinity) return (raw, forward);
         var hit = new CharacterHit(current);
@@ -153,6 +174,6 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
     public override void Draw(DrawingContext context, Point origin) => line.Draw(context, origin);
     public override void Justify(JustificationProperties properties) => line.Justify(properties);
     public override TextLine Collapse(params TextCollapsingProperties?[] properties)
-        => new OutputTextLine(line.Collapse(properties), map, owner, sourceLength, displayLength);
+        => new OutputTextLine(line.Collapse(properties), map, owner, sourceLength, displayLength, styledClusters);
     public override void Dispose() => line.Dispose();
 }

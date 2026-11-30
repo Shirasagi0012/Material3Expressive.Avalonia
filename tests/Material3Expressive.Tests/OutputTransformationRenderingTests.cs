@@ -145,6 +145,94 @@ public class OutputTransformationRenderingTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void WeightedCombiningMarkRetainsPreeditUnderlineAndTheCommittedDraft()
+    {
+        var field = new SearchBarInputField
+        {
+            EditingState = new("Az", new(1, 1)),
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            OutputTransformation = b =>
+            {
+                var mark = b.ToString().IndexOf('\u0301');
+                if (mark >= 0) b.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = Colors.Red }, mark, mark + 1);
+            }
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            request.Client!.SetPreeditText("e\u0301", 2);
+            var p = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var foreground = Assert.IsAssignableFrom<ISolidColorBrush>(p.Foreground).Color;
+            Assert.Equal("Ae\u0301z", p.DisplayedText);
+            AssertStyle(p, 'e', foreground, p.FontWeight, underline: true);
+            AssertStyle(p, '\u0301', Colors.Red, FontWeight.Bold, underline: true);
+            AssertStyle(p, 'z', foreground, p.FontWeight);
+            Assert.Equal("Az", field.EditingState.Text);
+            request.Client.SetPreeditText(null);
+            Assert.Equal("Az", p.DisplayedText);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SplitMarkOnAWrappedLineKeepsTheSurrogateOnAnotherLineWhole()
+    {
+        var field = new StateTextField
+        {
+            EditingState = new("A😀B\nwrapped text with Ao\u0308Z"),
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            Width = 104,
+            OutputTransformation = b =>
+            {
+                b.AddStyle(new() { FontWeight = FontWeight.Bold }, 2, 3);
+                var mark = b.ToString().IndexOf('\u0308');
+                b.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = Colors.Red }, mark, mark + 1);
+            }
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            var p = field.FindDescendantOfType<SecureTextPresenter>()!;
+            Assert.True(p.TextLayout.TextLines.Count > 2);
+            var emoji = Assert.Single(p.TextLayout.TextLines[0].TextRuns, r => r.Text.Span.Contains("😀".AsSpan(), StringComparison.Ordinal));
+            Assert.Equal(p.FontWeight, emoji.Properties!.Typeface.Weight);
+            AssertStyle(p, '\u0308', Colors.Red, FontWeight.Bold);
+            var mark = field.Text!.IndexOf('\u0308');
+            var bounds = Assert.Single(p.TextLayout.HitTestTextRange(mark, 1));
+            Assert.True(bounds.Y > 0);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void FallbackMarkHasItsOwnGlyphAndDoesNotRecolorTheNextLetter()
+    {
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialSymbols.Avalonia.Rounded/Assets/MaterialSymbolsRounded.ttf#Material Symbols Rounded, avares://MaterialTypography.Roboto/Assets#Roboto"),
+            EditingState = new("ÀÓ\u0301Ü"),
+            OutputTransformation = b => b.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = Colors.Red }, 2, 3)
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            var p = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var baseColor = Assert.IsAssignableFrom<ISolidColorBrush>(p.Foreground).Color;
+            AssertStyle(p, 'Ó', baseColor, FontWeight.Normal);
+            AssertStyle(p, '\u0301', Colors.Red, FontWeight.Bold);
+            AssertStyle(p, 'Ü', baseColor, FontWeight.Normal);
+            var mark = Assert.Single(p.TextLayout.TextLines[0].TextRuns.OfType<ShapedTextRun>(), r => r.Text.ToString() == "\u0301");
+            Assert.Equal("Roboto", mark.ShapedBuffer.GlyphTypeface.FamilyName);
+            Assert.Equal(FontWeight.Bold, mark.ShapedBuffer.GlyphTypeface.Weight);
+            Assert.Contains(mark.ShapedBuffer, glyph => glyph.GlyphIndex != 0);
+        }
+        finally { window.Close(); }
+    }
+
     private static void AssertStyle(SecureTextPresenter presenter, char glyph, Color color, FontWeight weight, bool underline = false)
     {
         var run = Assert.Single(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns), r => r.Text.Span.Contains(glyph));

@@ -129,14 +129,26 @@ internal sealed class SecureTextPresenter : TextPresenter
         IReadOnlyList<ValueSpan<TextRunProperties>>? overrides = styles.Count > 0
             ? CreateOutputRuns(text.Length, typeface, styles, editingOverlay)
             : editingOverlay is { } overlay ? [overlay] : null;
-        TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs) =>
-            new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
+        var split = styles.Count > 0 ? StyledOutputTextSource.FindCuts(text, overrides!, typeface.Weight) : null;
+        var alternate = split.HasValue ? new string(text.AsSpan()) : null;
+        TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs)
+        {
+            if (split is { } boundary)
+            {
+                var defaults = new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures);
+                var paragraph = new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
+                    defaults, TextWrapping, LineHeight, 0, LetterSpacing);
+                return new TextLayout(new StyledOutputTextSource(text, alternate!, defaults, runs!, boundary.Cuts), paragraph,
+                    maxWidth: native.MaxWidth, maxHeight: native.MaxHeight, maxLines: limitToFirstLine ? 1 : 0);
+            }
+            return new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
                 flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
                 maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
                 fontFeatures: FontFeatures, textStyleOverrides: runs);
+        }
         var visual = Layout(overrides);
         if (styles.Any(range => range.Style.FontWeight.HasValue) &&
-            ResolveFallbackWeights(visual, text, typeface, overrides!) is { } corrected)
+            ResolveFallbackWeights(visual, text, alternate, typeface, overrides!) is { } corrected)
         {
             visual.Dispose();
             visual = Layout(corrected);
@@ -144,7 +156,7 @@ internal sealed class SecureTextPresenter : TextPresenter
         if (outputMap is not null)
         {
             _displayedText = text;
-            OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length);
+            OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length, split?.Clusters);
             return visual;
         }
         if (source.Length == text.Length || limitToFirstLine)
@@ -165,7 +177,7 @@ internal sealed class SecureTextPresenter : TextPresenter
     // across a weight change. Keep the shaper's script, cluster boundaries and family;
     // only repeat layout if that family can supply the requested weight.
     private static IReadOnlyList<ValueSpan<TextRunProperties>>? ResolveFallbackWeights(TextLayout layout,
-        string text, Typeface typeface, IReadOnlyList<ValueSpan<TextRunProperties>> overrides)
+        string text, string? alternate, Typeface typeface, IReadOnlyList<ValueSpan<TextRunProperties>> overrides)
     {
         List<ValueSpan<TextRunProperties>>? fallbacks = null;
         foreach (var line in layout.TextLines)
@@ -173,7 +185,7 @@ internal sealed class SecureTextPresenter : TextPresenter
         {
             if (run.Properties is not { } properties || properties.Typeface.FontFamily.Equals(typeface.FontFamily) ||
                 !MemoryMarshal.TryGetString(run.Text, out var source, out var start, out var length) ||
-                !ReferenceEquals(source, text) || length == 0) continue;
+                !(ReferenceEquals(source, text) || ReferenceEquals(source, alternate)) || length == 0) continue;
             (fallbacks ??= []).Add(new(start, length, properties));
         }
         if (fallbacks is null) return null;

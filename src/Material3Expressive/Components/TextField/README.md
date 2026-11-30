@@ -286,6 +286,8 @@ editor.OutputTransformation = buffer =>
 
 `Foreground` 接受 `Avalonia.Media.Color`。多个区间重叠时，后加入的样式覆盖它显式设置的属性。样式生效时，复制、剪切及自动化 Value 使用选中的原文或完整原值，应用绑定和撤销也使用原文。未设置区段样式的输出转换仍按原规则复制显示文本。这一入口适用于 Filled、Outlined 的 `StateTextField` 和 `SearchBarInputField`。在 `TextFieldState.Edit` 或输入转换中调用 `AddStyle` 会抛出 `InvalidOperationException`。
 
+若需要把一个可见字符作为整体编辑，样式区间可以按完整字素设置。若给基字符和组合重音指定不同字重，鼠标可以分别定位它们，普通方向键仍按整个字素移动。
+
 **API 迁移**　使用早期状态式字段的代码，将 `StateTextField.State` 和 `StateProperty` 分别改为 `EditingState` 和 `EditingStateProperty`。这样搜索输入也能同时公开编辑状态与已有的展开状态。
 
 ### 检查一次编辑改了哪些字符
