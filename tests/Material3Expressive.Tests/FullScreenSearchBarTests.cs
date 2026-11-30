@@ -17,6 +17,26 @@ namespace Material3Expressive.Tests;
 public class FullScreenSearchBarTests
 {
     [AvaloniaTheory]
+    [InlineData(false, 840)]
+    [InlineData(true, 824)]
+    public void RealSearchInputFillsTheExpandedSlotAndRecoversItsStandaloneWidth(bool contained, double expectedWidth)
+    {
+        var (_, popup, root) = Create(new SearchBarState(SearchBarValue.Expanded), contained);
+        var field = new SearchBarInputField { PlaceholderText = "Search" };
+        popup.InputField = field;
+        var window = Show(root);
+        window.Width = 840;
+        Flush(window);
+        Assert.Equal(expectedWidth, field.Bounds.Width);
+        popup.InputField = null;
+        Flush(window);
+        window.Content = field;
+        Flush(window);
+        Assert.Equal(360, field.Bounds.Width);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ExpandedSurfaceFillsClientAndInputAndResultsRespectPhysicalInsets(bool rtl)

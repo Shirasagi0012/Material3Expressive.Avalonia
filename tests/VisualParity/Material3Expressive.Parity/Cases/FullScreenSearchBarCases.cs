@@ -15,6 +15,9 @@ public sealed class FullScreenSearchBarCases
         foreach (var rtl in new[] { false, true })
             yield return new($"dynamic.input-clip.{(rtl ? "rtl" : "ltr")}", "padding precedes input clipping", new(Expanded: false, Rtl: rtl, Action: "open-close", FullScreen: true, Insets: true, FilledInput: true));
         yield return new("static.tall", "content constrained below input and padding", new(ContentHeight: 700, FullScreen: true));
+        yield return new("static.real-placeholder", "Expanded dialog with a shared empty editor", new(FullScreen: true, Query: ""));
+        yield return new("static.real-rtl", "Expanded dark dialog with a shared RTL query", new(Dark: true, Rtl: true, FullScreen: true, Query: "Material"));
+        yield return new("static.real-wide", "Dialog input constrained wider than its preferred maximum", new(HostWidth: 840, FullScreen: true, Query: ""));
         yield return new("static.small-window", "small-window layout", new(HostWidth: 240, HostHeight: 240, ContentHeight: 700, FullScreen: true));
         yield return new("static.input-size", "custom input height", new(InputWidth: 280, InputHeight: 72, FullScreen: true));
         yield return new("static.custom", "custom collapsed shape and colors", new(Custom: true, FullScreen: true));

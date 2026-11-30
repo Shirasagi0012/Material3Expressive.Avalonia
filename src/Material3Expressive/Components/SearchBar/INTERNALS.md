@@ -292,6 +292,8 @@ shared-search-query 的两种重载各 13 次采样，查询、镜像选区、�
 
 在 248 和 480 DIP 宽的装饰场景中，占位文字和前后缀的场景边框均吻合。普通 RTL `Material` 的差异限于字形像素以及镜像导致的局部角点次序。深色禁用示例中，30 sp 数字查询的输入高度为 Core 67.75、Avalonia 68 DIP。RTL 原生 TextBlock 将应用提供的 `in:` 同列为一个 LTR 字形段；参考将尾部冒号显示在该段左侧。图像对照保留这一差别。
 
+固定 `SearchBar.kt` 的全屏布局以 `Constraints.fixed(paddedInputFieldWidth, collapsedHeight)` 测量编辑器。两个全屏模板中的直接搜索输入子项按这个槽拉伸。420 DIP 宽窗口中的普通、Contained 输入宽分别为 420 和 404 DIP，840 DIP 窗口中分别为 840 和 824 DIP。收起锚点和独立输入仍使用自身的首选宽度。可通过 `full-screen-search-bar`、`contained-search-bar` 和 `expanded-search-bar` 的 `static.real-*` 用例对照实际编辑器。
+
 固定 `SearchBar(state)` 在收起 Surface 外包裹 `DisableSoftKeyboard`。Avalonia 在这个表面处理从后代冒泡的输入客户端请求，保留普通键盘编辑。独立编辑器和展开弹层有各自的输入客户端。双端探针比较的是平台请求，实际系统键盘、候选窗口和读屏器需在设备上验证。
 
 布尔 `DockedSearchBar` 的 `AnimatedVisibility` 通过 `TargetCommitPhase.AfterFrame` 提交展开目标。进入和退出的尺寸 tween 通过 `PixelVectorAnimation` 对应固定 Core 的 `IntSize.VectorConverter`，按当前布局密度在采样时取整。4× 下正常开闭的两个原始 0.25 DIP 差异可重复；现在 208、320、944 和 1152 ms 双端分别为 219、266、71.25 和 56 DIP。16 个开闭样本几何相同，15 张图严格相同，1 张在既有容差内；17 个中途反向样本全部严格相同。

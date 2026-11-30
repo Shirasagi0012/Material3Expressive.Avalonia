@@ -7,6 +7,7 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,7 +29,7 @@ import kotlinx.serialization.Serializable
     val hostWidth:Int=420,val hostHeight:Int=600,val contentHeight:Double=40.0,val inputWidth:Double=360.0,
     val inputHeight:Double=56.0,val custom:Boolean=false,val action:String="none",val motion:String="default",val anchor:Boolean=true,
     val tonalElevation:Double=0.0,val shadowElevation:Double=0.0,val gap:Boolean=false,val noScrim:Boolean=false,val fullScreen:Boolean=false,val insets:Boolean=false,val contained:Boolean=false,val filledInput:Boolean=false,val appBar:Boolean=false,val shape:String="none",val dropdownShape:String="none",val stableShapeDefaults:Boolean=false,
-    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24,val platformWidth:Boolean=false,val consumeOutside:Boolean=true)
+    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24,val platformWidth:Boolean=false,val consumeOutside:Boolean=true,val query:String?=null)
 
 @ParitySuite("expanded-search-bar")
 class ExpandedSearchBarCases {
@@ -76,6 +77,14 @@ class ExpandedSearchBarCases {
                                 else->defaultState
                             } }
                             scope=rememberCoroutineScope()
+                            val query = c.query?.let { remember { TextFieldState(it) } }
+                            @Composable fun field(modifier: Modifier, width: Double, filled: Boolean = false) {
+                                if (query == null) Marker(modifier, width, c.inputHeight, filled)
+                                else MaterialTheme(typography = Typography(fontFamily = CaseDefaults.font(writer))) {
+                                    SearchBarDefaults.InputField(textFieldState = query, searchBarState = state, onSearch = {},
+                                        modifier = modifier, placeholder = { Text("Search") })
+                                }
+                            }
                             // Keep both producer forms as a diagnostic control. Pre-reading this
                             // composable getter did not remove the default-to-custom lifetime gap.
                             val defaultInputShape=if(c.stableShapeDefaults)SearchBarDefaults.inputFieldShape else null
@@ -91,27 +100,27 @@ class ExpandedSearchBarCases {
                                         .clickable(interactionSource = null, indication = null) { clicks++ })
                                 if(anchor)Box(Modifier.padding(start=x.dp,top=y.dp)) {
                                     if(c.appBar) AppBarWithSearch(
-                                        state=state,inputField={ Marker(Modifier,inputWidth,c.inputHeight) },
+                                        state=state,inputField={ field(Modifier,inputWidth) },
                                         shape=customShape ?: (defaultInputShape ?: SearchBarDefaults.inputFieldShape),
                                         navigationIcon={Box(Modifier.size(48.dp).background(Color.Red))},
                                         actions={Box(Modifier.size(48.dp).background(Color.Red))},windowInsets=WindowInsets(0)
-                                    ) else SearchBar(state=state,inputField={ Marker(Modifier,inputWidth,c.inputHeight) },modifier=bar.modifier(),
+                                    ) else SearchBar(state=state,inputField={ field(Modifier,inputWidth) },modifier=bar.modifier(),
                                         shape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
                                         tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp)
                                 }
-                                if(c.contained) ExpandedFullScreenContainedSearchBar(state=state,inputField={ Marker(input.modifier(),c.inputWidth,c.inputHeight,c.filledInput) },modifier=popup.modifier(),
+                                if(c.contained) ExpandedFullScreenContainedSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=dialogProperties,
                                     collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=if(c.custom)colors else SearchBarDefaults.containedColors(state),
                                     windowInsets={if(c.insets)WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)else WindowInsets(0)},
                                     tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
                                     Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
-                                } else if(c.fullScreen) ExpandedFullScreenSearchBar(state=state,inputField={ Marker(input.modifier(),c.inputWidth,c.inputHeight,c.filledInput) },modifier=popup.modifier(),
+                                } else if(c.fullScreen) ExpandedFullScreenSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=dialogProperties,
                                     collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
                                     windowInsets={if(c.insets)WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)else WindowInsets(0)},
                                     tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
                                     Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
-                                } else if(c.gap) ExpandedDockedSearchBarWithGap(state=state,inputField={ Marker(input.modifier(),c.inputWidth,c.inputHeight,c.filledInput) },modifier=popup.modifier(),
+                                } else if(c.gap) ExpandedDockedSearchBarWithGap(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=popupProperties,
                                     shape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else SearchBarDefaults.dockedShape,colors=colors,
                                     dropdownShape=if(c.dropdownShape!="none")carouselTestShape(c.dropdownShape)else if(c.custom)RoundedCornerShape(4.dp)else SearchBarDefaults.dockedDropdownShape,
@@ -119,7 +128,7 @@ class ExpandedSearchBarCases {
                                     dropdownScrimColor=if(c.custom)Color(0x400000FF)else if(c.noScrim)Color.Transparent else SearchBarDefaults.dockedDropdownScrimColor,
                                     tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
                                     Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
-                                } else ExpandedDockedSearchBar(state=state,inputField={ Marker(input.modifier(),c.inputWidth,c.inputHeight,c.filledInput) },modifier=popup.modifier(),
+                                } else ExpandedDockedSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=popupProperties,
                                     shape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else SearchBarDefaults.dockedShape,colors=colors,
                                     tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {

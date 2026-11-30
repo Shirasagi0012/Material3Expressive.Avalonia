@@ -307,6 +307,10 @@
       <Setter Property="m3:TextFieldThemeDefaults.PlaceholderForeground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.SupportingTextColor}}" />
       <Setter Property="m3:TextFieldThemeDefaults.CaretBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.CursorColor}}" />
       <Setter Property="SelectionBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.SelectionColor}}" />
+      <Style Selector="^:fullscreeninput">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+      </Style>
       <Style Selector="^ /template/ ContentPresenter#Placeholder, ^ /template/ ContentPresenter#Prefix, ^ /template/ ContentPresenter#Suffix">
         <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
       </Style>

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -124,6 +125,9 @@ public class SearchBarInputField : StateTextField
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        // FullScreenSearchBarLayout measures its direct input slot with Constraints.fixed.
+        PseudoClasses.Set(":fullscreeninput", this.GetVisualParent() is ContentPresenter
+            { Name: "PART_InputField", TemplatedParent: ExpandedFullScreenSearchBar });
         _inputMode = MaterialInputMode.For(this);
         if (_inputMode is not null) _inputMode.Changed += InputModeChanged;
         _inputScope = AnimationScope.Get(this).CreateChild("Search input");
@@ -299,6 +303,7 @@ public class SearchBarInputField : StateTextField
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        PseudoClasses.Set(":fullscreeninput", false);
         CancelClearFocus();
         if (_inputMode is not null) _inputMode.Changed -= InputModeChanged;
         _inputMode = null;

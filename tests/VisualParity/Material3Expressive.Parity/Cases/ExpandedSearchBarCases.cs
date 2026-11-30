@@ -16,7 +16,7 @@ public sealed record ExpandedSearchBarConfig(bool Expanded = true, bool Dark = f
     int HostWidth = 420, int HostHeight = 600, double ContentHeight = 40, double InputWidth = 360,
     double InputHeight = 56, bool Custom = false, string Action = "none", string Motion = "default", bool Anchor = true,
     double TonalElevation = 0, double ShadowElevation = 0, bool Gap = false, bool NoScrim = false, bool FullScreen = false, bool Insets = false, bool Contained = false, bool FilledInput = false, bool AppBar = false, string Shape = "none", string DropdownShape = "none", bool StableShapeDefaults = false,
-    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true);
+    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true, string? Query = null);
 
 [ParitySuite("expanded-search-bar")]
 public sealed class ExpandedSearchBarCases
@@ -30,6 +30,7 @@ public sealed class ExpandedSearchBarCases
         yield return new("static.tall-results", "whole popup window maximum", new(ContentHeight: 700));
         yield return new("static.small-window", "height minimum constrained to maximum", new(HostWidth: 240, HostHeight: 240, ContentHeight: 700));
         yield return new("static.input-size", "custom input intrinsic size", new(InputWidth: 280, InputHeight: 72));
+        yield return new("static.real-placeholder", "Expanded popup with a shared empty editor", new(Query: ""));
         yield return new("static.custom", "custom surface and divider", new(Custom: true));
         yield return new("static.no-anchor", "expanded popup without a collapsed anchor", new(Anchor: false));
         yield return new("static.zero-width", "a zero-width anchor is distinct from no anchor", new(InputWidth: 0));
@@ -64,8 +65,12 @@ public sealed class ExpandedSearchBarCases
                 new TweenSpec<float>(TimeSpan.FromMilliseconds(1000), easing: new LinearEasing())),
             _ => c.Contained ? SearchBarState.CreateContained(initial) : new SearchBarState(initial)
         };
-        var collapsed = new InputMarker { PreferredWidth = c.InputWidth, PreferredHeight = c.InputHeight };
-        var input = new InputMarker { PreferredWidth = c.InputWidth, PreferredHeight = c.InputHeight, Filled = c.FilledInput };
+        var query = c.Query is null ? null : new TextFieldState(c.Query);
+        Control Field(bool expanded) => query is null
+            ? new InputMarker { PreferredWidth = c.InputWidth, PreferredHeight = c.InputHeight, Filled = expanded && c.FilledInput }
+            : new SearchBarInputField { State = state, EditingState = query, PlaceholderText = "Search", FontFamily = new FontFamily("fonts:Roboto#Roboto") };
+        var collapsed = Field(false);
+        var input = Field(true);
         var results = new ResultsMarker { PreferredHeight = c.ContentHeight };
         var bar = new SearchBar { State = state, Content = collapsed, Margin = new(16, c.AnchorTop, 0, 0) };
         AppBarWithSearch? appBar = null;
@@ -231,7 +236,7 @@ public sealed class ExpandedSearchBarCases
         if (c.Action == "anchor")
         {
             Change(1000, "move", () => bar.Margin = new(32, 48, 0, 0)); At(16000);
-            Change(17000, "resize-input", () => collapsed.PreferredWidth = 280); At(32000); return;
+            Change(17000, "resize-input", () => ((InputMarker)collapsed).PreferredWidth = 280); At(32000); return;
         }
         if (c.Action == "snap")
         {
