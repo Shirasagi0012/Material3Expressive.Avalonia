@@ -600,6 +600,45 @@ public class ModalWideNavigationRailTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HiddenRail_ClickingExpandedContentInvokesActionAndCloses(bool clickHeader)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true);
+        var header = new IconButton { Symbol = MaterialSymbols.MaterialSymbolCodepoint.Close };
+        rail.ExpandedHeader = header;
+        var button = clickHeader ? (Button)header : (WideNavigationRailItem)rail.Items[0]!;
+        var clicks = 0;
+        button.Click += (_, _) =>
+        {
+            clicks++;
+            _ = rail.State.CollapseAsync();
+        };
+        var window = Show(rail);
+        try
+        {
+            _ = rail.State.ExpandAsync();
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            Assert.True(button.IsPressed);
+            window.MouseUp(point, MouseButton.Left);
+
+            Assert.Equal(1, clicks);
+            Assert.False(button.IsPressed);
+            Advance(clock, window);
+            Assert.False(rail.IsModalVisible);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
     [AvaloniaFact]
     public void DetachDuringDismiss_CancelsAndReleasesOverlay()
     {

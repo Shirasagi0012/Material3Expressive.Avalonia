@@ -564,8 +564,9 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (_pointer != e.Pointer) return;
         var dragged = _dragging;
         _dragging = false; _pointer = null;
-        e.Pointer.Capture(null);
+        // A click still needs its implicit capture until the child handles the release.
         if (!dragged) return;
+        e.Pointer.Capture(null);
         e.Handled = true;
         var density = (float)LayoutHelper.GetLayoutScale(this);
         var velocity = _velocity.Calculate(e.Timestamp) * density * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1);
