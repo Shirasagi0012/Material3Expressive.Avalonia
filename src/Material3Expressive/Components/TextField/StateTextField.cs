@@ -38,6 +38,8 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
     {
         SubscribeState();
         ApplyLineLimits();
+        AddHandler(TextInputMethodClientRequestedEvent, OnInputClientRequested,
+            Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     public new static readonly DirectProperty<StateTextField, bool> CanUndoProperty = TextBox.CanUndoProperty.AddOwner<StateTextField>(f => f.CanUndo);

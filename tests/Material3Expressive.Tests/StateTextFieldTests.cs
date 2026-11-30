@@ -17,6 +17,42 @@ namespace Material3Expressive.Tests;
 public class StateTextFieldTests
 {
     [AvaloniaFact]
+    public void ImeSelectionAndSelectAllUseOneUserEdit()
+    {
+        var state = new TextFieldState("abcdef", new(1, 2));
+        var field = new StateTextField { EditingState = state };
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            var client = Assert.IsAssignableFrom<TextInputMethodClient>(request.Client);
+            var proposals = new List<TextSelection>();
+            var published = new List<TextSelection>();
+            var clientSelections = new List<TextSelection>();
+            client.SelectionChanged += (_, _) => clientSelections.Add(client.Selection);
+            state.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(state.Selection)) published.Add(state.Selection); };
+            field.InputTransformation = new(buffer =>
+            {
+                proposals.Add(buffer.Selection);
+                if (buffer.Selection == new TextSelection(0, 6)) buffer.RevertAllChanges();
+            });
+            client.Selection = new(5, 3);
+            client.ExecuteContextMenuAction(ContextMenuAction.SelectAll);
+            Assert.Equal([new(5, 3), new(0, 6)], proposals);
+            Assert.Equal([new TextSelection(5, 3)], published);
+            Assert.Equal(published, clientSelections);
+            Assert.Equal(new TextSelection(5, 3), client.Selection);
+            Assert.False(state.UndoState.CanUndo);
+            field.IsReadOnly = true;
+            client.Selection = new(0, 0);
+            Assert.Equal(new TextSelection(5, 3), state.Selection);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void LineLimitsPreserveRawTextAndSwitchBetweenSearchSubmissionAndLineBreak()
     {
         using var clock = new MotionTestClockScope();

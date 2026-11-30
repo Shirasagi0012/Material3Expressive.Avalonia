@@ -277,7 +277,7 @@ Edit 在临时缓冲区按固定 adjustTextRange 算法更新选区；重叠替�
 
 固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。原生 TextBox.MaxLength 继续保留它自身的截断语义。
 
-文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。平台直接通过 IME client 单独变更选区、拖放文本、辅助技术朗读最大长度尚未完成对照。
+文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。拖放文本、辅助技术朗读最大长度尚未完成对照。
 
 state-text-field 新增两个 filter 场景、28 次采样。定向替换、超长和含禁用字符时整次拒绝、程序化绕过及动态移除规则的文本、选区和焦点读数相同。28 张整图仍有原生文字及光标等差异。行为测试另覆盖真实 headless 剪贴板、撤销和重做、原生自动化及拒绝退格。
 
@@ -309,3 +309,9 @@ text-field-history 的两个 restore 场景共 36 次采样，参考端执行真
 两份固定 BasicTextField.kt 在创建 TransformedTextFieldState 时记忆编辑状态、码点转换和输出转换，未将 lineLimits 作为键。因而单独修改行数时，换行显示转换仍沿用首次挂载的值。模板内的文本呈现器按相同生命周期选择转换，更换 EditingState 即使文本值相同也重新布局。
 
 固定 TextFieldLayoutStateCache 按当前行模式即时设置 TextMeasurer.maxLines，单行上限为 1，即使旧的显示转换仍保留多行原文。因此从多行切到单行时，布局保留第一行。双端 text-field-lines 的 Filled 与 Search 共 20 次采样，字段边界、原文、选区结束位置及搜索提交次数都相同。20 张整图仍有文字或插入符差异。Filled 在输入换行及编辑区滚动两帧的图像重复采集有波动，Search 重采稳定。平台输入法组合输入的实机显示尚未经验证。
+
+### 平台输入法选区
+
+固定 Core 的 TextInputSession.skiko.kt 通过 editUntransformedTextAsUser 接收平台的选区事务。StateTextField 将输入法客户端的 Selection 和 SelectAll 作为一次提案传给 InputTransformation。转换可拒绝或改写选区。共享状态观察者及客户端只收到最终选区；纯选区变化不产生撤销操作。预编辑、周边文本、光标位置和输入面板通知仍经原生客户端传递。
+
+2026-11-30 的 `state-text-field.filled.ime` 和 `outlined.ime` 分别经固定 Core 的 PlatformTextInputMethodRequest.editText 及 Avalonia 的真实客户端请求，覆盖定向选区与拒绝全选。运行 `20261130-023351-c80d6151` 中，20 个样本的文本、焦点、选区两端、提案次数全部相同，20 张整图仍有原文本框视觉差异。这里未操作实体 Windows 输入法或候选窗。

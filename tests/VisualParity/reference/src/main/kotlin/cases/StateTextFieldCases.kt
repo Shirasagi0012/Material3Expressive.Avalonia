@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package parity
 
 import androidx.compose.foundation.background
@@ -10,11 +10,13 @@ import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.PlatformContext
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false)
+@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false)
 
 @ParitySuite("state-text-field")
 class StateTextFieldCases {
@@ -35,9 +37,21 @@ class StateTextFieldCases {
             }
         }
         if (c.changes) filter = InputTransformation { record(this) }
+        var proposals = 0
+        if (c.ime) filter = InputTransformation {
+            proposals++
+            if (selection == TextRange(0, length)) revertAllChanges()
+        }
+        var inputRequest: PlatformTextInputMethodRequest? = null
+        val platform = if (!c.ime) PlatformContext.Empty() else object : PlatformContext by PlatformContext.Empty() {
+            override suspend fun startInputMethod(request: PlatformTextInputMethodRequest): Nothing {
+                inputRequest = request
+                try { kotlinx.coroutines.awaitCancellation() } finally { if (inputRequest === request) inputRequest = null }
+            }
+        }
         val requester = FocusRequester()
         var focused = false
-        ComposeHost(writer, 360, 144).use { host ->
+        ComposeHost(writer, 360, 144, platform).use { host ->
             host.mount {
                 MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
@@ -55,7 +69,12 @@ class StateTextFieldCases {
             for (frame in 0..32) {
                 val time = frame * 16000L
                 host.advanceTo(time)
-                if (c.changes) when (frame) {
+                if (c.ime) when (frame) {
+                    2 -> requester.requestFocus()
+                    4 -> checkNotNull(inputRequest).editText { setSelection(1, 3) }
+                    6 -> checkNotNull(inputRequest).editText { setSelection(0, 5) }
+                    8 -> checkNotNull(inputRequest).editText { setSelection(3, 1) }
+                } else if (c.changes) when (frame) {
                     2 -> requester.requestFocus()
                     4 -> state.setTextAndPlaceCursorAtEnd("abcdefghij")
                     6 -> state.edit { replace(1, 3, "X"); delete(6, 8); record(this) }
@@ -93,6 +112,7 @@ class StateTextFieldCases {
                     number("end", state.selection.end.toDouble(), "utf16"), flag("focus", focused)
                 )
                 if (c.changes) fields.add(text("ranges", ranges, "text", "editor.changes"))
+                if (c.ime) fields.add(number("proposals", proposals.toDouble(), "count"))
                 writer.submit(host.snapshot("frame-$frame", "frame-$frame", listOf(ProbePoint("field", "editor", null, fields))))
             }
         }

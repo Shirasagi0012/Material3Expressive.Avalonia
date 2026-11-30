@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -10,7 +11,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false);
 
 [ParitySuite("state-text-field")]
 public sealed class StateTextFieldCases
@@ -21,6 +22,7 @@ public sealed class StateTextFieldCases
         {
             var style = outlined ? "outlined" : "filled";
             yield return new(style, "Atomic edits, directed selection and a native typed replacement", new(outlined));
+            yield return new(style + ".ime", "Accepted and rejected selection changes through the platform input method", new(outlined, Ime: true));
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
         }
@@ -44,12 +46,30 @@ public sealed class StateTextFieldCases
         void Record(TextFieldBuffer b) => ranges = string.Join("|", b.Changes.Select(x =>
             $"{x.OriginalRange.Start},{x.OriginalRange.End}>{x.Range.Start},{x.Range.End}"));
         if (c.Changes) editor.InputTransformation = new(Record);
+        var proposals = 0;
+        if (c.Ime) editor.InputTransformation = new(buffer =>
+        {
+            proposals++;
+            if (buffer.Selection == new TextSelection(0, buffer.Length)) buffer.RevertAllChanges();
+        });
         host.Mount(new Grid { Background = Brushes.White, Children = { editor } });
         for (var frame = 0; frame <= 32; frame++)
         {
             var time = frame * 16000L;
             host.AdvanceTo(time);
-            if (c.Changes)
+            if (c.Ime)
+            {
+                if (frame == 2) editor.Focus();
+                if (frame is 4 or 6 or 8)
+                {
+                    var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+                    editor.RaiseEvent(request);
+                    var client = request.Client ?? throw new InvalidOperationException("Missing input method client.");
+                    if (frame == 6) client.ExecuteContextMenuAction(ContextMenuAction.SelectAll);
+                    else client.Selection = frame == 4 ? new(1, 3) : new(3, 1);
+                }
+            }
+            else if (c.Changes)
             {
                 switch (frame)
                 {
@@ -98,6 +118,7 @@ public sealed class StateTextFieldCases
                 Measurement.Numeric("start", state.Selection.Start, "utf16"), Measurement.Numeric("end", state.Selection.End, "utf16"),
                 Measurement.Flag("focus", editor.IsFocused)];
             if (c.Changes) fields.Add(Measurement.Text("ranges", ranges, "text", "editor.changes"));
+            if (c.Ime) fields.Add(Measurement.Numeric("proposals", proposals, "count"));
             writer.Submit(host.Snapshot($"frame-{frame}", $"frame-{frame}", [new("field", "editor", null, fields.ToArray())]));
         }
     }
