@@ -37,6 +37,7 @@ internal sealed partial class TextFieldLayout : Panel
     private bool _pending, _pendingIndicatorUpdate;
     private int _phase;
     private double _cutoutTop, _aboveHeight, _supportingHeight, _containerHeight;
+    private double _editorHeight;
     private Thickness _padding;
     private Rect _containerBounds, _cutout;
     private IDisposable? _nameBinding, _helpBinding;
@@ -385,7 +386,11 @@ internal sealed partial class TextFieldLayout : Panel
         var effectiveTop = Cutout ? Math.Max(top, labelHeight / 2) : top + (HasLabel ? labelHeight : 0);
         Measure(_editor, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         Measure(_placeholder, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
-        occupiedY = Math.Max(occupiedY, Math.Max(_editor.DesiredSize.Height, _placeholder.DesiredSize.Height) + effectiveTop + bottom);
+        _editorHeight = _editor.DesiredSize.Height;
+        if (_owner is SearchBarInputField { LineLimits.IsSingleLine: true } search)
+            _editorHeight = Math.Max(_editorHeight, Math.Min(maxHeight - effectiveTop - bottom - supportingIntrinsic,
+                SearchInputLineMetrics.EmptyLineHeight(search, _text)));
+        occupiedY = Math.Max(occupiedY, Math.Max(_editorHeight, _placeholder.DesiredSize.Height) + effectiveTop + bottom);
         var affixWidth = _prefix.DesiredSize.Width + _suffix.DesiredSize.Width;
         var middleWidth = Math.Max(Math.Max(_editor.DesiredSize.Width, _placeholder.DesiredSize.Width) + affixWidth,
             Cutout ? Lerp(_label.DesiredSize.Width, 0, p) : _label.DesiredSize.Width);
@@ -396,7 +401,7 @@ internal sealed partial class TextFieldLayout : Panel
         Measure(_supporting, width, maxHeight - occupiedY);
         _aboveHeight = Above ? _label.DesiredSize.Height : 0;
         _supportingHeight = _supporting.DesiredSize.Height;
-        var inputHeight = new[] { _editor.DesiredSize.Height, _placeholder.DesiredSize.Height, _prefix.DesiredSize.Height, _suffix.DesiredSize.Height,
+        var inputHeight = new[] { _editorHeight, _placeholder.DesiredSize.Height, _prefix.DesiredSize.Height, _suffix.DesiredSize.Height,
             Above ? 0 : Lerp(labelHeight, 0, p) }.Max();
         // Inside's non-overlapped label contribution uses EmphasizedAccelerate, not label progress directly.
         var labelContribution = HasLabel && !Above && !Cutout
@@ -449,7 +454,7 @@ internal sealed partial class TextFieldLayout : Panel
         var endY = Above ? 0 : Cutout ? -Math.Truncate(labelHeight * Scale / 2) / Scale : top;
         Place(_label, Lerp(startX, endX, p), _cutoutTop + Lerp(startY, endY, p));
         double TextY(Control child) => yOffset + (HasLabel && !Cutout ? top + (Above ? 0 : labelHeight) :
-            Math.Max(SingleLine ? Center(child.DesiredSize.Height) : top, Cutout ? labelHeight / 2 : 0));
+            Math.Max(SingleLine ? Center(child == _editor ? _editorHeight : child.DesiredSize.Height) : top, Cutout ? labelHeight / 2 : 0));
         Place(_prefix, leading, TextY(_prefix));
         var inputX = leading + _prefix.DesiredSize.Width;
         var inputWidth = width - inputX - trailing - _suffix.DesiredSize.Width;

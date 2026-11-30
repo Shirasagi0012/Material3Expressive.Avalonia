@@ -9,7 +9,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record SearchAnchorConfig(string Host, bool Dark, bool Rtl, string Query, bool Affixes = false, bool Enabled = true);
+public sealed record SearchAnchorConfig(string Host, bool Dark, bool Rtl, string Query, bool Affixes = false, bool Enabled = true, int Width = 480);
 
 [ParitySuite("search-anchor")]
 public sealed class SearchAnchorCases
@@ -23,13 +23,15 @@ public sealed class SearchAnchorCases
         }
         yield return new("decorated.placeholder", "Custom editor typography with default decoration", new("collapsed", false, false, "", true));
         yield return new("decorated.disabled-rtl", "Disabled suffix and prefix colors", new("collapsed", true, true, "10", true, false));
+        yield return new("narrow.decorated", "Decorations in a narrow window", new("collapsed", false, false, "", true, Width: 248));
+        yield return new("wide.app-bar", "Search app bar in a wide RTL window", new("app-bar", true, true, "Material", Width: 840));
     }
 
     [ParityScenario("field", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<SearchAnchorConfig>();
-        await using var host = new AvaloniaHost(writer, 480, 160);
+        await using var host = new AvaloniaHost(writer, c.Width, 160);
         CaseDefaults.SetThemeColors(host, c.Dark);
         host.Window.Resources[Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
         host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
@@ -74,6 +76,7 @@ public sealed class SearchAnchorCases
             {
                 var color = ((ISolidColorBrush)slot.Foreground!).Color;
                 points.Add(new(name, "decoration", "input", [
+                    .. AvaloniaMeasurements.Geometry(slot, host.Window),
                     Measurement.Vector("color", "color", [color.R, color.G, color.B, color.A], "srgba8", "none", "properties", "search-input.slot-color"),
                     Measurement.Numeric("fontSize", slot.FontSize, "sp", definition: "search-input.slot-font-size")]));
             }

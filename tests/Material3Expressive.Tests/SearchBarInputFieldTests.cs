@@ -22,6 +22,57 @@ namespace Material3Expressive.Tests;
 
 public class SearchBarInputFieldTests
 {
+    [AvaloniaTheory]
+    [InlineData(1, 25)]
+    [InlineData(1.25, 32)]
+    [InlineData(1.5, 38)]
+    [InlineData(2, 51)]
+    [InlineData(4, 102)]
+    public void RobotoEmptyQueryReservesTheCoreFirstLineBottom(double scale, double physicalPixels)
+    {
+        using var host = new Host();
+        host.Window.SetRenderScaling(scale);
+        var field = host.Field;
+        field.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+        field.FontSize = 16;
+        field.LineHeight = 24;
+        field.PlaceholderText = "Search";
+        host.Draw();
+        Assert.Equal(32 + physicalPixels / scale, field.Bounds.Height, 6);
+        field.Text = "Material";
+        host.Draw();
+        Assert.Equal(56, field.Bounds.Height);
+        field.Text = "";
+        host.Draw();
+        Assert.Equal(32 + physicalPixels / scale, field.Bounds.Height, 6);
+    }
+
+    [AvaloniaFact]
+    public void EmptySearchLineFollowsDisplayedQueryAndRespectsLargerSlotsAndTightConstraints()
+    {
+        using var host = new Host();
+        host.Window.SetRenderScaling(4);
+        var field = host.Field;
+        field.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+        field.FontSize = 30;
+        field.LineHeight = 36;
+        field.Text = "10";
+        field.OutputTransformation = buffer => buffer.Replace(0, buffer.Length, "");
+        host.Draw();
+        Assert.Equal(71, field.Bounds.Height);
+        Assert.Equal("10", field.Text);
+        field.OutputTransformation = null;
+        host.Draw();
+        Assert.True(field.Bounds.Height < 71);
+        field.Text = "";
+        MaterialTextField.SetPlaceholder(field, new Border { Height = 60 });
+        host.Draw();
+        Assert.Equal(92, field.Bounds.Height);
+        field.MaxHeight = 64;
+        host.Draw();
+        Assert.Equal(64, field.Bounds.Height);
+    }
+
     [AvaloniaFact]
     public void CollapsedSurfaceInterceptsNestedPlatformInputButAllowsHardwareEditing()
     {

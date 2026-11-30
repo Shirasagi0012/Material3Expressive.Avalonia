@@ -286,7 +286,11 @@ shared-search-query 的两种重载各 13 次采样，查询、镜像选区、�
 
 ### 输入装饰、平台输入与停靠动画
 
-固定 AndroidX 的 `SearchBarDefaults.InputField` 把编辑样式传给 BasicTextField。`TextFieldImpl.kt` 的 Decoration 为占位文字、前缀和后缀提供 BodyLarge，前后缀颜色取自 FilledTextField。搜索主题在各槽提供同一角色，支持自定义槽内容。`search-anchor` 使用共享 Roboto，比较实际文字和原生会话。修正前，30 sp 的查询样式使三个装饰槽都变为 30 sp；浅色前后缀为 #1D1B20。修正后两端装饰字号均为 16 sp，浅色为 #49454F，深色禁用为 #61CAC4D0。独立、收起及顶栏的空查询仍有 57.5 / 56 DIP 的 Core / Avalonia 高度差。非空 RTL 查询的物理边框一致，原生文字栅格与局部角点仍有差异。
+固定 AndroidX 的 `SearchBarDefaults.InputField` 把编辑样式传给 BasicTextField。`TextFieldImpl.kt` 的 Decoration 为占位文字、前缀和后缀提供 BodyLarge，前后缀颜色取自 FilledTextField。搜索主题在各槽提供同一角色，支持自定义槽内容。`search-anchor` 使用共享 Roboto，比较实际文字和原生会话。30 sp 查询样式下，两个实现的三个装饰槽均为 16 sp；浅色前后缀为 #49454F，深色禁用为 #61CAC4D0。
+
+固定 Core 的 `TextFieldTextLayoutModifier` 用第一行的 `getLineBottom(0)` 更新单行视口。`SkikoParagraphBuilder.emptyLineMetrics` 对空段落使用字母基线和原始字体下降部，并把指定行高与字号之差的一半分给下降部。这个物理像素行底有时超出文字段落。搜索装饰布局为显示为空的编辑器保留这段空间，占位文字和前后缀仍独立测量、居中。使用实际解析到的字型，未提供字体数据或带 MVAR 的可变字体保留原生测量。4× 时普通空查询由 56 调为 57.5 DIP，30/36 sp 空查询由 68 调为 71 DIP，与参考一致。Roboto 16/24 sp 在 1、1.25、1.5、2 和 4× 的空行行底分别为 25、32、38、51 和 102 物理像素。
+
+在 248 和 480 DIP 宽的装饰场景中，占位文字和前后缀的场景边框均吻合。普通 RTL `Material` 的差异限于字形像素以及镜像导致的局部角点次序。深色禁用示例中，30 sp 数字查询的输入高度为 Core 67.75、Avalonia 68 DIP。RTL 原生 TextBlock 将应用提供的 `in:` 同列为一个 LTR 字形段；参考将尾部冒号显示在该段左侧。图像对照保留这一差别。
 
 固定 `SearchBar(state)` 在收起 Surface 外包裹 `DisableSoftKeyboard`。Avalonia 在这个表面处理从后代冒泡的输入客户端请求，保留普通键盘编辑。独立编辑器和展开弹层有各自的输入客户端。双端探针比较的是平台请求，实际系统键盘、候选窗口和读屏器需在设备上验证。
 

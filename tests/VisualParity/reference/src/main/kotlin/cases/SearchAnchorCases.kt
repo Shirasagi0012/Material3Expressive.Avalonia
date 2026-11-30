@@ -16,7 +16,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.Serializable
 
 @Serializable data class SearchAnchorConfig(val host: String, val dark: Boolean, val rtl: Boolean, val query: String,
-    val affixes: Boolean = false, val enabled: Boolean = true)
+    val affixes: Boolean = false, val enabled: Boolean = true, val width: Int = 480)
 
 @ParitySuite("search-anchor")
 class SearchAnchorCases {
@@ -29,17 +29,18 @@ class SearchAnchorCases {
                 try { awaitCancellation() } finally { session = false }
             }
         }
-        ComposeHost(writer, 480, 160, platform).use { host ->
+        ComposeHost(writer, c.width, 160, platform).use { host ->
             val input = Probe()
             val requester = FocusRequester()
             val query = TextFieldState(c.query)
             var focused = false
             val slots = mutableMapOf<String, Pair<Color, Double>>()
+            val slotBounds = mutableMapOf<String, Probe>()
             @Composable fun slot(name: String, value: String) {
                 val color = LocalContentColor.current
                 val fontSize = LocalTextStyle.current.fontSize.value.toDouble()
                 SideEffect { slots[name] = color to fontSize }
-                Text(value)
+                Text(value, modifier = slotBounds.getOrPut(name) { Probe() }.modifier())
             }
             host.mount {
                 MaterialTheme(colorScheme = if (c.dark) darkColorScheme() else lightColorScheme(),
@@ -74,7 +75,7 @@ class SearchAnchorCases {
                     text("query", query.text.toString(), "text", "search-input.query")))
             ) + slots.map { (name, style) ->
                 val argb = style.first.toArgb()
-                ProbePoint(name, "decoration", "input", listOf(
+                ProbePoint(name, "decoration", "input", slotBounds.getValue(name).geometry() + listOf(
                     vector("color", "color", listOf(16, 8, 0, 24).map { ((argb ushr it) and 255).toDouble() },
                         "srgba8", "none", "properties", "search-input.slot-color"),
                     number("fontSize", style.second, "sp", definition = "search-input.slot-font-size")))
