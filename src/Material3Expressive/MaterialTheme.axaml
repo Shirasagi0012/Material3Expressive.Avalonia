@@ -160,6 +160,7 @@
     <StyleInclude Source="/Components/Primitives/DataValidationErrors.axaml" />
     <StyleInclude Source="/Components/Primitives/FlyoutPresenter.axaml" />
     <StyleInclude Source="/Components/Primitives/Window.axaml" />
+    <StyleInclude Source="/Components/Primitives/WindowDrawnDecorations.axaml" />
     <StyleInclude Source="/Components/Primitives/TextSelection.axaml" />
     <StyleInclude Source="/Components/Primitives/Splitter.axaml" />
     <StyleInclude Source="/Components/Primitives/TableView.axaml" />

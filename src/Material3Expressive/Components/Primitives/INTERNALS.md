@@ -27,6 +27,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `DataValidationErrors.xaml` | [DataValidationErrors.axaml](DataValidationErrors.axaml) | 12.1.5 的内联错误布局，文字采用 Material Token |
 | `FlyoutPresenter.xaml` | [FlyoutPresenter.axaml](FlyoutPresenter.axaml) | 12.1.5 的普通弹层视口，使用 Material 表面 |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
+| `WindowDrawnDecorations.xaml` | [WindowDrawnDecorations.axaml](WindowDrawnDecorations.axaml) | 12.1.5 的客户端装饰部件，使用 Material 配色和状态层 |
 | `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
 | `TextSelectionHandle.xaml` | [TextSelection.axaml](TextSelection.axaml) | 12.1.5 的锚点部件，手柄采用 Compose Android 轮廓 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
@@ -34,6 +35,28 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 表格以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
 `src/Avalonia.Controls/TableView*.cs`、`Presenters/TableView*Presenter.cs` 和上表对应 Fluent 模板为依据。
+
+### 客户端窗口装饰契约
+
+- 依据 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
+  `Window.ComputeDecorationParts`、`TopLevelHost.Decorations.cs`、`Chrome/WindowDrawnDecorations.cs`
+  和上表对应的 Fluent 模板。平台请求与 `WindowDecorations` 共同决定各层是否启用。
+  `WindowDecorationsTheme` 仍可指定显式主题，系统边框和应用自身标题栏仍按原生窗口配置呈现。
+- `WindowDrawnDecorationsTemplate` 分别提供 Underlay、Overlay 和 FullscreenPopover。
+  底层的 `PART_TitleBar` 提供标题栏命中角色，覆盖层呈现可省略的窗口标题和原生 caption 按钮。
+  标题文字允许指针经过，覆盖层的其余留白保持透明。全屏浮层由宿主在窗口上沿触发。
+  帧、阴影外距和标题栏高度消费框架计算的有效值。默认 30 DIP 标题栏、45 × 30 DIP 按钮、
+  1 DIP 帧和 8 DIP 阴影外距沿用 Fluent，按钮顺序随 Avalonia 布局在 RTL 镜像。
+- 原生代码按部件名连接按钮和自动化属性，按平台可用动作与窗口能力更新可见性和启用状态。
+  每个按钮的 `WindowDecorationProperties.ElementRole` 供平台命中测试。
+  八向尺寸边缘由宿主提供，平台现有的非客户区输入处理决定拖动、双击与系统菜单行为。
+  `Window.Icon` 经 `Window.SetEffectiveIcon` 转交平台，固定版 Fluent 客户端标题栏只呈现标题文字。
+- 现有 Material Surface、Outline、排版及按钮状态 Token 提供明暗配色。
+  标题面和文字通过逻辑祖先 `Window.IsActive` 响应激活状态。边框只描边，外阴影和标题面不会填充客户区。
+  最小化、最大化、还原、全屏与关闭的图标由模板内路径绘制。
+- `NativeWindowDrawnDecorationsThemeTests` 经 headless 平台回调注入部件请求，覆盖客户端内缩、
+  标题栏命中角色、显式主题、透明合成，以及 caption 的实际指针输入。真实系统边框、拖动、
+  调整尺寸、标题栏双击、系统菜单、合成器阴影和 DPI 行为仍需在真实桌面验证。
 
 ### 树节点模板契约
 
