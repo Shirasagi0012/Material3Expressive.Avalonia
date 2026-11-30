@@ -1,5 +1,6 @@
 using Avalonia.Controls.Presenters;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
 using System.Text;
@@ -55,9 +56,10 @@ internal sealed class SecureTextPresenter : TextPresenter
         if (!string.IsNullOrEmpty(PreeditText)) source = source.Insert(CaretIndex, PreeditText);
         var text = source;
         OutputOffsetMapping? outputMap = null;
+        IReadOnlyList<TextFieldStyleRange> styles = [];
         if (outputField is not null)
         {
-            (text, outputMap) = outputField.FormatOutput(source,
+            (text, outputMap, styles) = outputField.FormatOutput(source,
                 new(Math.Clamp(SelectionStart, 0, source.Length), Math.Clamp(SelectionEnd, 0, source.Length)));
             hasLineBreaks = text.IndexOfAny(['\r', '\n']) >= 0;
             projectBreaks = hasLineBreaks && _projectSingleLine;
@@ -116,13 +118,16 @@ internal sealed class SecureTextPresenter : TextPresenter
             return match >= 0 ? match : ~match;
         }
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
-        IReadOnlyList<ValueSpan<TextRunProperties>>? overrides = null;
+        ValueSpan<TextRunProperties>? editingOverlay = null;
         if (!string.IsNullOrEmpty(PreeditText) && owner?.TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
-            overrides = [new(ToDisplay(CaretIndex), ToDisplay(CaretIndex + PreeditText.Length) - ToDisplay(CaretIndex), new GenericTextRunProperties(typeface,
-                FontSize, TextDecorations.Underline, Foreground, fontFeatures: FontFeatures))];
+            editingOverlay = new(ToDisplay(CaretIndex), ToDisplay(CaretIndex + PreeditText.Length) - ToDisplay(CaretIndex), new GenericTextRunProperties(typeface,
+                FontSize, TextDecorations.Underline, Foreground, fontFeatures: FontFeatures));
         else if (string.IsNullOrEmpty(PreeditText) && ShowSelectionHighlight && SelectionStart != SelectionEnd && SelectionForegroundBrush is { } selection)
-            overrides = [new(ToDisplay(Math.Min(SelectionStart, SelectionEnd)), Math.Abs(ToDisplay(SelectionStart) - ToDisplay(SelectionEnd)),
-                new GenericTextRunProperties(typeface, FontSize, foregroundBrush: selection, fontFeatures: FontFeatures))];
+            editingOverlay = new(ToDisplay(Math.Min(SelectionStart, SelectionEnd)), Math.Abs(ToDisplay(SelectionStart) - ToDisplay(SelectionEnd)),
+                new GenericTextRunProperties(typeface, FontSize, foregroundBrush: selection, fontFeatures: FontFeatures));
+        IReadOnlyList<ValueSpan<TextRunProperties>>? overrides = styles.Count > 0
+            ? CreateOutputRuns(text.Length, typeface, styles, editingOverlay)
+            : editingOverlay is { } overlay ? [overlay] : null;
         var visual = new TextLayout(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
             flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
             maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
@@ -145,5 +150,64 @@ internal sealed class SecureTextPresenter : TextPresenter
                 new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
                     new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures),
                     TextWrapping, LineHeight, 0, LetterSpacing), out _displayedText);
+    }
+
+    // TextLayout takes ordered, disjoint runs of complete properties. Compose span styles
+    // can overlap and inherit individual properties from every earlier style still in range.
+    private IReadOnlyList<ValueSpan<TextRunProperties>> CreateOutputRuns(int length, Typeface typeface,
+        IReadOnlyList<TextFieldStyleRange> styles, ValueSpan<TextRunProperties>? editingOverlay)
+    {
+        const int overlayIndex = -1;
+        var boundaries = new List<(int Offset, int Index, bool Starts)>();
+        for (var i = 0; i < styles.Count; i++)
+        {
+            var range = styles[i];
+            AddRange(i, range.Start, range.End);
+        }
+        if (editingOverlay is { } overlay) AddRange(overlayIndex, overlay.Start, overlay.Start + overlay.Length);
+        boundaries.Sort((left, right) => left.Offset.CompareTo(right.Offset));
+
+        var colors = new SortedSet<int>();
+        var weights = new SortedSet<int>();
+        var runs = new List<ValueSpan<TextRunProperties>>();
+        var inOverlay = false;
+        var previous = 0;
+        foreach (var (offset, index, starts) in boundaries)
+        {
+            if (previous < offset && (inOverlay || colors.Count > 0 || weights.Count > 0))
+            {
+                var layer = inOverlay ? editingOverlay!.Value.Value : null;
+                var face = weights.Count == 0 ? typeface
+                    : new Typeface(FontFamily, FontStyle, styles[weights.Max].Style.FontWeight!.Value, FontStretch);
+                // Selection may supply its own foreground; IME underlining composes with output color.
+                var brush = layer is { TextDecorations: null } ? layer.ForegroundBrush
+                    : colors.Count == 0 ? Foreground : new ImmutableSolidColorBrush(styles[colors.Max].Style.Foreground!.Value);
+                runs.Add(new(previous, offset - previous, new GenericTextRunProperties(face, FontSize,
+                    layer?.TextDecorations, brush, fontFeatures: FontFeatures)));
+            }
+            if (index == overlayIndex) inOverlay = starts;
+            else
+            {
+                var style = styles[index].Style;
+                if (style.Foreground.HasValue) SetActive(colors, index, starts);
+                if (style.FontWeight.HasValue) SetActive(weights, index, starts);
+            }
+            previous = offset;
+        }
+        return runs;
+
+        void AddRange(int index, int start, int end)
+        {
+            end = Math.Min(length, end); // A single-line layout can clip the formatted text.
+            if (start >= end) return;
+            boundaries.Add((start, index, true));
+            boundaries.Add((end, index, false));
+        }
+
+        static void SetActive(SortedSet<int> active, int index, bool starts)
+        {
+            if (starts) active.Add(index);
+            else active.Remove(index);
+        }
     }
 }

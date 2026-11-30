@@ -6,6 +6,8 @@ using Avalonia.VisualTree;
 
 namespace Material3Expressive.Components;
 
+internal readonly record struct FormattedTextOutput(string Text, OutputOffsetMapping Map, IReadOnlyList<TextFieldStyleRange> Styles);
+
 public partial class StateTextField
 {
     public static readonly StyledProperty<Action<TextFieldBuffer>?> OutputTransformationProperty =
@@ -21,7 +23,7 @@ public partial class StateTextField
     private string? _outputSource;
     private Action<TextFieldBuffer>? _formatter;
     private TextSelection _outputSelection;
-    private (string Text, OutputOffsetMapping Map) _output;
+    private FormattedTextOutput _output;
     private bool _anchorAtEnd, _cursorAtEnd;
     internal bool TrackingOutputPointer { get; private set; }
     internal string PresentedText => OutputTransformation is null ? Text ?? string.Empty
@@ -32,20 +34,21 @@ public partial class StateTextField
         get
         {
             if (OutputTransformation is null) return new(SelectionStart, SelectionEnd);
-            var (_, map) = FormatOutput(Text ?? string.Empty, new(SelectionStart, SelectionEnd));
+            var map = FormatOutput(Text ?? string.Empty, new(SelectionStart, SelectionEnd)).Map;
             return new(DisplayOffset(map, SelectionStart), DisplayOffset(map, SelectionEnd));
         }
     }
 
-    internal (string Text, OutputOffsetMapping Map) FormatOutput(string source, TextSelection selection)
+    internal FormattedTextOutput FormatOutput(string source, TextSelection selection)
     {
         var formatter = OutputTransformation!;
         selection = new(Math.Clamp(selection.Start, 0, source.Length), Math.Clamp(selection.End, 0, source.Length));
         if (_outputSource == source && _outputSelection == selection && _formatter == formatter) return _output;
         var map = new OutputOffsetMapping();
         var buffer = new TextFieldBuffer(source, selection, map);
-        formatter(buffer);
-        _output = (buffer.ToString(), buffer.Changes.Count == 0 ? new OutputOffsetMapping() : map);
+        try { formatter(buffer); }
+        finally { buffer.FinishOutput(); }
+        _output = new(buffer.ToString(), buffer.Changes.Count == 0 ? new OutputOffsetMapping() : map, buffer.OutputStyles);
         _outputSource = source;
         _formatter = formatter;
         _outputSelection = selection;
