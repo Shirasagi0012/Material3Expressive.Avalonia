@@ -4,6 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
+using Avalonia.Media.TextFormatting;
 using SkiaSharp;
 
 namespace Material3Expressive.Components;
@@ -14,24 +15,53 @@ internal sealed record SearchInputLineMetrics(double Ascent, double Descent, dou
 {
     private static readonly ConditionalWeakTable<GlyphTypeface, SearchInputLineMetrics> Cache = new();
 
-    internal static double EmptyLineHeight(SearchBarInputField field, TextPresenter presenter)
+    internal static double? FirstLineHeight(SearchBarInputField field, TextPresenter presenter)
     {
         var projected = field.OutputTransformation is not null && (field.PasswordChar == default || field.RevealPassword);
         var empty = projected && presenter is SecureTextPresenter editor ? editor.DisplayedText.Length == 0
             : string.IsNullOrEmpty(presenter.Text) && string.IsNullOrEmpty(presenter.PreeditText);
-        if (!empty) return 0;
         var face = new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch);
+        if (!empty)
+        {
+            // ParagraphImpl's single-run fast path excludes whitespace, fallback and line breaks.
+            // Leave decorated/mixed runs to the native editor rather than measuring them as one face.
+            if (presenter.TextLayout.TextLines.Count != 1) return null;
+            ShapedTextRun? shaped = null;
+            foreach (var run in presenter.TextLayout.TextLines[0].TextRuns)
+            {
+                if (run is not ShapedTextRun glyphs) continue;
+                if (shaped is not null || glyphs.ShapedBuffer.GlyphTypeface != face.GlyphTypeface ||
+                    glyphs.ShapedBuffer.FontRenderingEmSize != presenter.FontSize) return null;
+                foreach (var ch in glyphs.Text.Span)
+                    if (char.IsWhiteSpace(ch)) return null;
+                shaped = glyphs;
+            }
+            if (shaped is null) return null;
+        }
         var metrics = Cache.GetValue(face.GlyphTypeface, Read);
-        if (metrics.Ascent == 0) return 0;
+        if (metrics.Ascent == 0) return null;
         var scale = LayoutHelper.GetLayoutScale(presenter);
-        var size = presenter.FontSize * scale;
-        var lineHeight = presenter.LineHeight * scale;
-        var intrinsic = Math.Floor((metrics.Ascent + metrics.Descent + metrics.Leading) * size + .5);
-        var baseline = metrics.Ascent * size;
-        if (lineHeight > size && double.IsFinite(lineHeight)) baseline += (lineHeight - intrinsic) / 2;
-        var descent = metrics.Descent * size;
-        if (double.IsFinite(lineHeight) && lineHeight > 0) descent += (lineHeight - size) / 2;
-        return Math.Floor(baseline + descent) / scale;
+        var size = (float)(presenter.FontSize * scale);
+        var lineHeight = (float)(presenter.LineHeight * scale);
+        var ascent = (float)metrics.Ascent * size;
+        var descent = (float)metrics.Descent * size;
+        var leading = (float)metrics.Leading * size;
+        var intrinsic = ascent + descent + leading;
+        var rounded = MathF.Floor(intrinsic + .5f);
+        var hasHeight = lineHeight > 0 && float.IsFinite(lineHeight);
+        if (empty)
+        {
+            var baseline = ascent + (hasHeight && lineHeight > size ? (lineHeight - rounded) / 2 : 0);
+            return MathF.Floor(baseline + descent + (hasHeight ? (lineHeight - size) / 2 : 0)) / scale;
+        }
+        // SkParagraph combines the rounded reference line with the unrounded shaped run.
+        // getLineMetrics reports the shaped descent, but derives its baseline from the combined line.
+        var target = hasHeight ? lineHeight / size * size : intrinsic;
+        var runExtra = (target - intrinsic + leading) / 2;
+        var combinedExtra = hasHeight && lineHeight > size ? Math.Max((target - rounded) / 2, runExtra) : 0;
+        var paragraphHeight = MathF.Floor(ascent + descent + Math.Max(leading, 0) + 2 * combinedExtra + .5f);
+        var lineBaseline = paragraphHeight - (descent + combinedExtra);
+        return MathF.Floor(lineBaseline + (descent + runExtra)) / scale;
     }
 
     private static SearchInputLineMetrics Read(GlyphTypeface glyph)

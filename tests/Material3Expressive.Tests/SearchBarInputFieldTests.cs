@@ -63,7 +63,7 @@ public class SearchBarInputFieldTests
         Assert.Equal("10", field.Text);
         field.OutputTransformation = null;
         host.Draw();
-        Assert.True(field.Bounds.Height < 71);
+        Assert.Equal(67.75, field.Bounds.Height);
         field.Text = "";
         MaterialTextField.SetPlaceholder(field, new Border { Height = 60 });
         host.Draw();
@@ -71,6 +71,29 @@ public class SearchBarInputFieldTests
         field.MaxHeight = 64;
         host.Draw();
         Assert.Equal(64, field.Bounds.Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 35)]
+    [InlineData(1.25, 44)]
+    [InlineData(1.5, 53)]
+    [InlineData(2, 71)]
+    [InlineData(4, 143)]
+    public void PopulatedSingleFontSearchUsesShapedLineBottom(double scale, int physicalPixels)
+    {
+        using var host = new Host();
+        host.Window.SetRenderScaling(scale);
+        var field = host.Field;
+        field.FlowDirection = FlowDirection.RightToLeft;
+        field.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+        field.FontSize = 30;
+        field.LineHeight = 36;
+        foreach (var value in new[] { "10", "Material" })
+        {
+            field.Text = value;
+            host.Draw();
+            Assert.Equal(32 + physicalPixels / scale, field.Bounds.Height, 6);
+        }
     }
 
     [AvaloniaFact]

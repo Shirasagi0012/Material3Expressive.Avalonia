@@ -290,7 +290,9 @@ shared-search-query 的两种重载各 13 次采样，查询、镜像选区、�
 
 固定 Core 的 `TextFieldTextLayoutModifier` 用第一行的 `getLineBottom(0)` 更新单行视口。`SkikoParagraphBuilder.emptyLineMetrics` 对空段落使用字母基线和原始字体下降部，并把指定行高与字号之差的一半分给下降部。这个物理像素行底有时超出文字段落。搜索装饰布局为显示为空的编辑器保留这段空间，占位文字和前后缀仍独立测量、居中。使用实际解析到的字型，未提供字体数据或带 MVAR 的可变字体保留原生测量。4× 时普通空查询由 56 调为 57.5 DIP，30/36 sp 空查询由 68 调为 71 DIP，与参考一致。Roboto 16/24 sp 在 1、1.25、1.5、2 和 4× 的空行行底分别为 25、32、38、51 和 102 物理像素。
 
-在 248 和 480 DIP 宽的装饰场景中，占位文字和前后缀的场景边框均吻合。普通 RTL `Material` 的差异限于字形像素以及镜像导致的局部角点次序。深色禁用示例中，30 sp 数字查询的输入高度为 Core 67.75、Avalonia 68 DIP。RTL 原生 TextBlock 将应用提供的 `in:` 同列为一个 LTR 字形段；参考将尾部冒号显示在该段左侧。图像对照保留这一差别。
+在 248 和 480 DIP 宽的装饰场景中，占位文字和前后缀的场景边框均吻合。普通 RTL `Material` 的差异限于字形像素以及镜像导致的局部角点次序。单字型、单字形段且没有空白的查询按固定 SkParagraph 的快速路径计算。参考行的行距来自已取整的固有行高，字形段的行距来自未取整的固有行高。段落取两组上升部和下降部各自的最大值，固定 Core 用段落基线加字形段下降部向下取整得到编辑区行底。30/36 sp 的 Roboto 在 4× 下段落高 144 px，数字查询行底为 143 px；加上下内边距后，两端均为 67.75 DIP。回退字型、多字形段和包含空白的文本保留原生度量。该算法对应锁定的 Skiko 0.152.0-alpha02 所用 [SkParagraph::breakShapedTextIntoLines](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp)、[Run::calculateMetrics](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) 和 [TextLine::getMetrics](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)。
+
+4× 收起占位文字的 1,429 个严格不同像素中，1,425 个至少有一端是抗锯齿过渡色。在横纵各 ±2 px 的整数平移中，原位置的 RGB 绝对误差最小。RTL 原生 TextBlock 将应用提供的 `in:` 同列为一个 LTR 字形段；参考将尾部冒号显示在该段左侧。图像对照保留这些差异。
 
 固定 `SearchBar.kt` 的全屏布局以 `Constraints.fixed(paddedInputFieldWidth, collapsedHeight)` 测量编辑器。两个全屏模板中的直接搜索输入子项按这个槽拉伸。420 DIP 宽窗口中的普通、Contained 输入宽分别为 420 和 404 DIP，840 DIP 窗口中分别为 840 和 824 DIP。收起锚点和独立输入仍使用自身的首选宽度。可通过 `full-screen-search-bar`、`contained-search-bar` 和 `expanded-search-bar` 的 `static.real-*` 用例对照实际编辑器。
 

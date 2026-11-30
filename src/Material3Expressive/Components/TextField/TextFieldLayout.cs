@@ -387,9 +387,15 @@ internal sealed partial class TextFieldLayout : Panel
         Measure(_editor, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         Measure(_placeholder, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         _editorHeight = _editor.DesiredSize.Height;
-        if (_owner is SearchBarInputField { LineLimits.IsSingleLine: true } search)
-            _editorHeight = Math.Max(_editorHeight, Math.Min(maxHeight - effectiveTop - bottom - supportingIntrinsic,
-                SearchInputLineMetrics.EmptyLineHeight(search, _text)));
+        if (_owner is SearchBarInputField { LineLimits.IsSingleLine: true } search &&
+            SearchInputLineMetrics.FirstLineHeight(search, _text) is { } firstLine)
+        {
+            // Only replace the native paragraph contribution. Larger explicit editor chrome
+            // or a custom minimum can still determine the slot height.
+            var nativeLine = Math.Ceiling(_text.TextLayout.Height * Scale) / Scale;
+            var minimum = _editorHeight > Math.Max(_editor.MinHeight, nativeLine) ? _editorHeight : _editor.MinHeight;
+            _editorHeight = Math.Min(Math.Max(0, maxHeight - effectiveTop - bottom - supportingIntrinsic), Math.Max(minimum, firstLine));
+        }
         occupiedY = Math.Max(occupiedY, Math.Max(_editorHeight, _placeholder.DesiredSize.Height) + effectiveTop + bottom);
         var affixWidth = _prefix.DesiredSize.Width + _suffix.DesiredSize.Width;
         var middleWidth = Math.Max(Math.Max(_editor.DesiredSize.Width, _placeholder.DesiredSize.Width) + affixWidth,
@@ -458,7 +464,7 @@ internal sealed partial class TextFieldLayout : Panel
         Place(_prefix, leading, TextY(_prefix));
         var inputX = leading + _prefix.DesiredSize.Width;
         var inputWidth = width - inputX - trailing - _suffix.DesiredSize.Width;
-        Place(_editor, inputX, TextY(_editor), inputWidth);
+        Place(_editor, inputX, TextY(_editor), inputWidth, Math.Min(_editorHeight, _editor.DesiredSize.Height));
         Place(_placeholder, inputX, TextY(_placeholder), inputWidth);
         Place(_suffix, width - trailing - _suffix.DesiredSize.Width, TextY(_suffix));
         Place(_supporting, 0, yOffset + height, width);
