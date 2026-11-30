@@ -7,7 +7,7 @@
     <controls:ExampleCard Title="Delivery Method"
                           AnchorId="combo-box-delivery"
                           ApiTags="ComboBox, SelectedIndex, m3:MaterialComboBox.Label, m3:MenuAppearance.SupportingText">
-      <ComboBox MaxWidth="360" SelectedIndex="0" m3:MaterialComboBox.Label="Delivery">
+      <ComboBox MaxWidth="360" SelectedIndex="0" SelectionChanged="OnDeliveryChanged" m3:MaterialComboBox.Label="Delivery">
         <ComboBoxItem Content="Standard" m3:MenuAppearance.SupportingText="Three to five days" />
         <ComboBoxItem Content="Express" m3:MenuAppearance.SupportingText="Next business day" />
         <ComboBoxItem Content="Pickup" m3:MenuAppearance.SupportingText="Collect at the counter" />

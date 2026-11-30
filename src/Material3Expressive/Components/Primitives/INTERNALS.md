@@ -24,6 +24,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `PopupRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token，去掉字体设置 |
 | `EmbeddableControlRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 同上 |
 | `ThemeVariantScope.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token |
+| `DataValidationErrors.xaml` | [DataValidationErrors.axaml](DataValidationErrors.axaml) | 12.1.5 的内联错误布局，文字采用 Material Token |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
 | `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
@@ -55,6 +56,23 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - 列头和单元格默认复用 `Comp.TableViewCell.ContentPadding`。单元格继续使用
   `ContentControl` 的默认模板，列指定的 `CellTheme` 和 `HeaderTheme` 由 Avalonia 应用。
 
+### 数据验证模板契约
+
+- 此主题提供 Avalonia 12.1.5 的原生内联验证呈现。Compose 字段通过 `isError` 表达错误状态，
+  通过 `supportingText` 插槽呈现辅助文字。
+- 原生 `DataValidationErrors` 从模板父控件取得默认 `Owner`，也接受显式 owner。错误区读取
+  owner 已经由原生 `ErrorConverter` 处理过的 `Errors`，由 `HasErrors` 控制显隐。默认模板按原生
+  集合顺序逐项呈现并换行，使用 `Sys.Color.Error` 和 `BodySmall`。错误区隐藏时释放其间距。
+- 显式 `ErrorTemplate` 继续收到整个错误集合，局部样式或显式 `Theme` 可以覆盖默认值。
+  正文继续使用 `PART_ContentPresenter`。控件的自动化 peer 优先读取 `AutomationProperties.HelpText`，
+  为空时读取原生验证错误。ComboBox 仍由 Material 字段为这个属性提供 `ErrorMessage` 默认值。
+- Material ComboBox、原生 DatePicker 和 TimePicker 的模板已有验证宿主。TextField 和
+  SecureTextField 由字段处理错误色和 `SupportingText`。NumericUpDown 使用内部字段的错误色，
+  CalendarDatePicker 继续把附加错误转发给内置 TextBox，日期解析继续走原生 `DateValidationError` 事件。
+- `NativeDataValidationErrorsThemeTests` 在纯 Material Window 中覆盖真实选择绑定、错误更新与恢复、
+  显式覆盖、主题变体和既有消费方。新版 Catalog 的 `--page combo-box`（`native.combo-box`）
+  中，Delivery Method 选择 Express 会显示错误，选择 Standard 或 Pickup 会清除。
+
 ## 资源映射
 
 | Fluent 资源 | Material Token |
@@ -64,6 +82,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `SystemControlBackgroundAltHighBrush` | `Sys.Color.SurfaceContainer` |
 | `SystemAltMediumLowColor`（GridSplitter 底） | `Sys.Color.OutlineVariant` |
 | `SystemAccentColor`（GridSplitter 预览） | `Sys.Color.Primary` |
+| `SystemControlErrorTextForegroundBrush`（内联验证） | `Sys.Color.Error` |
 | `TextControlSelectionHighlightColor` | `Comp.FilledTextField.SelectionColor` |
 
 `Sys.Color.SurfaceContainer` 用于替换 Fluent 的 `SystemControlBackgroundAltHighBrush`：Fluent 的
