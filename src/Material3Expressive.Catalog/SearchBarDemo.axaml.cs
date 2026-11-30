@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -17,6 +18,8 @@ public partial class SearchBarDemo : Window
     {
         AnimationScope.Initialize(this);
         InitializeComponent();
+        Search.Resources["SearchSuggestionTemplate"] = new FuncDataTemplate<string>((name, _) =>
+            SearchDemoContent.Suggestion(name, Select));
         var source = new MaterialInteractionSource();
         Query.InteractionSource = source;
         source.Interaction += interaction => InputInteraction.Text = $"输入交互：{interaction.GetType().Name}";
@@ -29,9 +32,7 @@ public partial class SearchBarDemo : Window
     }
     private void UpdateResults()
     {
-        var rows = Components.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase))
-            .Select(name => (Control)SearchDemoContent.Suggestion(name, Select)).ToArray();
-        Search.Content = rows.Length > 0 ? rows : new Control[] { new TextBlock { Text = "没有匹配的组件", Margin = new(16) } };
+        Search.Content = Components.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
     }
     private void Select(string name)
     {
