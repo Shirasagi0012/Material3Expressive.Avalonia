@@ -97,7 +97,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         DatePickerHeaderText.Format(date, Culture, DateFormatter, description);
     private string FormatMonth(DateOnly month) => DateFormatter is { } formatter
         ? formatter.FormatMonthYear(month, Culture) ?? "-"
-        : month.ToString("Y", Culture);
+        : DesktopDateFormat.FormatMonth(month, Culture);
 
     private CultureInfo Culture => owner.GetValue(DatePicker.CultureProperty);
     private int FirstYear => Math.Clamp(owner.GetValue(DatePicker.MinYearProperty), 1, 9999);
@@ -736,7 +736,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     internal static string InputPattern(CultureInfo culture)
     {
-        string pattern = culture.DateTimeFormat.ShortDatePattern;
+        string pattern = DesktopDateFormat.GetCalendarFormat(culture).ShortDatePattern;
         char[] order = Regex.Matches(pattern, "[dMy]+")
            .Select(m => m.Value[0])
            .Where(c => c is 'd' or 'M' or 'y')
@@ -757,7 +757,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             string digits = DigitPattern(pattern);
             for (int i = 0; i < _inputs.Count; i++)
             {
-                string text = (i == 0 ? Selection.Start : Selection.End)?.ToString(digits, Culture) ?? "";
+                string text = (i == 0 ? Selection.Start : Selection.End)?.ToString(digits, DesktopDateFormat.GetCalendarFormat(Culture)) ?? "";
                 _inputs[i].Text = FormatInput(DateTimeStrings.LocalizeDigits(text, Culture), pattern);
                 _inputs[i].CaretIndex = _inputs[i].Text!.Length;
             }
@@ -798,7 +798,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         string? error = null;
         box.RejectedDate = null;
         if (text.Length == 0 || text.Length < digits.Length) error = null;
-        else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), digits, Culture, DateTimeStyles.None, out DateOnly date))
+        else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), digits, DesktopDateFormat.GetCalendarFormat(Culture), DateTimeStyles.None, out DateOnly date))
             error = Text("DateInputInvalidForPattern", pattern.ToUpperInvariant());
         else if (date.Year < FirstYear || date.Year > LastYear)
             error = Text("DateInputInvalidYearRange",

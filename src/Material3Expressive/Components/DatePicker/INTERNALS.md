@@ -295,3 +295,5 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 同批复核发现 ar-EG 的朗读使用西文数字，th-TH 的标题为 2024，朗读却为佛历 2567。固定桌面 Core 在详细描述使用 FULL。现在单日、范围和日按钮均采用同一 ISO 日期对应的本地化星期、月份、纪元与数字。默认 MEDIUM 和 FULL 各 55,392 个 JDK 样本相等。date-header 的 58 次双端采样中，标题、大标题和朗读描述全部相同；6 次非拉丁文字的行高和 58 张整图仍有差异。
 
 日期输入在解析时归一化 Unicode 十进制数字，编辑器保留用户实际键入的字符。默认选择、月历日数、年份网格、年份导航描述和年份范围错误按区域显示数字。ar-EG 在单日及范围两个端点的双端自动化写入中得到相同的草稿和选中日期；重复采集中输入时的部分光标截图仍会变化。
+
+桌面 Core 的数字输入通过 `KotlinxDatetimeCalendarModel`、`PlatformDateFormat.desktop.kt` 委托给 JDK 的 `SimpleDateFormat`。普通 ar-SA、fa-IR 采用公历并显示区域数字；月份导航使用独立月份名称与年份（`LLLL yyyy`）。原生 .NET 分别默认使用 UmAlQuraCalendar 和 PersianCalendar。相同的 2024-02-10 曾在输入中变为两种不同纪年，而 ar-SA 的合法 2090 年选择和翻月会超出 UmAlQuraCalendar 的上限。控制器在这些日历下使用区域的公历格式信息渲染、解析单日与范围输入和格式化月份，数字仍取实际请求区域。只在原区域的 .NET 日历属于 PersianCalendar、HijriCalendar 或 UmAlQuraCalendar 时采用此修正；这三种情况下遇到显式 `u-ca-*` 才回到基础区域，仍使用请求的数字系统。其他区域保留原日期输入和月份格式，包括自行指定历法扩展时的字段顺序、分隔符和纪元。th-TH 的佛历输入与自定义 DateFormatter 的调用沿用原路径。AndroidX API 26 及以上的模式解析使用 java.time，较旧 Android 使用 legacy；这里验证的是固定桌面端，不推及 Android 设备或所有显式历法。

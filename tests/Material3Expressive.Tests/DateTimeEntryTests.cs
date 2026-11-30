@@ -23,6 +23,84 @@ namespace Material3Expressive.Tests;
 
 public class DateTimeEntryTests
 {
+    [AvaloniaTheory]
+    [InlineData("ar-SA", "١٠/٠٢/١٩٠٠", "١٠٠٢٢٠٩٠", "١٠/٠٢/٢١٠٠")]
+    [InlineData("fa-IR", "۱۹۰۰/۰۲/۱۰", "۲۰۹۰۰۲۱۰", "۲۱۰۰/۰۲/۱۰")]
+    public void DateInput_RoundTripsGregorianDatesAcrossTheDefaultYearRange(
+        string tag, string initial, string edit, string last)
+    {
+        var picker = new DatePicker
+        {
+            Culture = CultureInfo.GetCultureInfo(tag), DisplayMode = DatePickerDisplayMode.Input,
+            SelectedDate = new(1900, 2, 10)
+        };
+        var window = Show(picker);
+        try
+        {
+            var field = Part<TextBox>(picker, "PART_DateInput");
+            Assert.Equal(initial, field.Text);
+            var provider = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+            provider.SetValue(edit); Flush(window);
+            Assert.Equal(new DateOnly(2090, 2, 10), picker.SelectedDate);
+            Assert.False(MaterialTextField.GetIsError(field));
+            picker.SelectedDate = new(2100, 2, 10); Flush(window);
+            Assert.Equal(last, field.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ar-SA", "١٠/٠٢/٢٠٢٤", "١٥٠٢٢٠٢٤", "١٠/٠٢/٢٠٩٠")]
+    [InlineData("fa-IR", "۲۰۲۴/۰۲/۱۰", "۲۰۲۴۰۲۱۵", "۲۰۹۰/۰۲/۱۰")]
+    public void RangeInput_UsesGregorianDatesForBothEndpoints(
+        string tag, string start, string edit, string future)
+    {
+        var picker = new DateRangePicker
+        {
+            Culture = CultureInfo.GetCultureInfo(tag), DisplayMode = DatePickerDisplayMode.Input,
+            SelectedRange = new(new(2024, 2, 10), new(2090, 2, 10))
+        };
+        var window = Show(picker);
+        try
+        {
+            var end = Part<TextBox>(picker, "PART_EndInput");
+            Assert.Equal(start, Part<TextBox>(picker, "PART_StartInput").Text);
+            Assert.Equal(future, end.Text);
+            var provider = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(end));
+            provider.SetValue(edit); Flush(window);
+            Assert.Equal(new DateRange(new(2024, 2, 10), new(2024, 2, 15)), picker.SelectedRange);
+            Assert.False(MaterialTextField.GetIsError(end));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ar-SA", "فبراير ٢٠٩٠")]
+    [InlineData("fa-IR", "فوریه ۲۰۹۰")]
+    [InlineData("ar-SA-u-ca-islamic-nu-latn", "فبراير 2090")]
+    public void DateNavigation_UsesTheDesktopGregorianMonthAndYear(string tag, string month)
+    {
+        var picker = new DatePicker { Culture = CultureInfo.GetCultureInfo(tag), DisplayedMonth = new(2024, 2, 1) };
+        var window = Show(picker);
+        try
+        {
+            picker.DisplayedMonth = new(2090, 2, 1); Flush(window);
+            Assert.Contains(picker.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, month));
+        }
+        finally { window.Close(); }
+    }
+
+    [Theory]
+    [InlineData("he-IL-u-ca-hebrew")]
+    [InlineData("en-US-u-ca-japanese")]
+    public void OtherCalendarExtensionsPreserveTheNativeInputAndMonthFormats(string tag)
+    {
+        var culture = CultureInfo.GetCultureInfo(tag);
+        var date = new DateOnly(2090, 2, 1);
+        Assert.Equal(culture.DateTimeFormat.ShortDatePattern, DesktopDateFormat.GetCalendarFormat(culture).ShortDatePattern);
+        Assert.Equal(date.ToString("Y", culture), DesktopDateFormat.FormatMonth(date, culture));
+    }
+
     [AvaloniaFact]
     public void DateSelection_PreservesBinding_RespectsBlackout_AndChangesMonth()
     {
