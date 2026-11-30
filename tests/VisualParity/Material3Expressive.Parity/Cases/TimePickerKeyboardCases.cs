@@ -46,7 +46,8 @@ public sealed class TimePickerKeyboardCases
         var picker = new TimePicker { Is24Hour = c.Clock24, SelectedTime = new(11, 55),
             Layout = TimePickerLayout.Vertical, Margin = new Thickness(16),
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
-        host.Mount(new StackPanel { Background = Brushes.White, Children = { picker, new Button { Content = "After" } } }); host.Frame(0);
+        var after = new Button { Content = "After" };
+        host.Mount(new StackPanel { Background = Brushes.White, Children = { picker, after } }); host.Frame(0);
         var hour = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_HourSelector");
         var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
         void Sample(string id)
@@ -56,6 +57,7 @@ public sealed class TimePickerKeyboardCases
                 Measurement.Numeric("hour", picker.SelectedTime.Hour, "hour", definition: "time-picker.selected-hour"),
                 Measurement.Numeric("minute", picker.SelectedTime.Minute, "minute", definition: "time-picker.selected-minute"),
                 Measurement.Numeric("focusedTick", index + 1, "index", definition: "time-picker.focused-tick.one-based-or-zero"),
+                Measurement.Flag("nextControlFocused", after.IsFocused),
                 Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection")]) };
             if (c.Culture is not null && id is "initial" or "settled")
                 points.Add(new("ticks", "clock-labels", "picker", [Measurement.Text("descriptions",
@@ -83,12 +85,23 @@ public sealed class TimePickerKeyboardCases
         Key("back-to-minute", Avalonia.Input.Key.Tab, true);
         Key("reactivate-minute", Avalonia.Input.Key.Enter);
         Key("leave-minute", Avalonia.Input.Key.Tab);
-        for (int i = 0; i < 32; i++) { time += 16000; host.Frame(time); }
-        Sample("settled");
+        Settle("settled");
         picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_MinuteSelector").Focus(NavigationMethod.Tab);
         host.Draw();
         Key("activate-settled", Avalonia.Input.Key.Enter);
         Key("wrap-settled", Avalonia.Input.Key.Right);
         Key("commit-settled", Avalonia.Input.Key.Enter);
+        Key("return-to-minute", Avalonia.Input.Key.Tab, true);
+        Settle("minute-selector-settled");
+        Key("reenter-after-settle", Avalonia.Input.Key.Enter);
+        Settle("minute-tick-settled");
+        Key("leave-after-settle", Avalonia.Input.Key.Tab);
+        Settle("after-clock-settled");
+
+        void Settle(string id)
+        {
+            for (var frame = 0; frame < 32; frame++) { time += 16000; host.Frame(time); }
+            Sample(id);
+        }
     }
 }

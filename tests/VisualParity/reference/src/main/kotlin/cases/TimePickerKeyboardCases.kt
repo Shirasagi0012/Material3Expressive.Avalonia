@@ -29,6 +29,7 @@ class TimePickerKeyboardCases {
     }
     private suspend fun captureKeyboard(writer:CaptureWriter, c:TimePickerKeyboardConfig) {
         val state=TimePickerState(11,55,c.clock24);val probe=Probe();var focus:FocusManager?=null
+        var nextControlFocused=false
         ComposeHost(writer,360,480).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme()) {
@@ -37,7 +38,7 @@ class TimePickerKeyboardCases {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             TimePicker(state,probe.modifier().padding(16.dp),layoutType=TimePickerLayoutType.Vertical)
                         }
-                        Button(onClick={}) { Text("After") }
+                        Button(onClick={},modifier=Modifier.onFocusChanged { nextControlFocused=it.isFocused }) { Text("After") }
                     }
                 }
             };host.frame(0)
@@ -55,6 +56,7 @@ class TimePickerKeyboardCases {
                     number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                     number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
                     number("focusedTick",index.toDouble(),"index",definition="time-picker.focused-tick.one-based-or-zero"),
+                    flag("nextControlFocused",nextControlFocused),
                     text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"))))
                 if (c.culture != null && id in listOf("initial", "settled")) {
                     val descriptions = sortedMapOf<Int,String>()
@@ -83,9 +85,13 @@ class TimePickerKeyboardCases {
             key("next-again",Key.DirectionDown);key("commit-hour",Key.Spacebar);key("leave-hour",Key.Tab)
             key("activate-minute",Key.Enter);key("minute-wrap",Key.DirectionRight);key("commit-minute",Key.Enter)
             key("back-to-minute",Key.Tab,true);key("reactivate-minute",Key.Enter);key("leave-minute",Key.Tab)
-            repeat(32){time+=16000;host.frame(time)};sample("settled")
+            fun settle(id:String) { repeat(32){time+=16000;host.frame(time)};sample(id) }
+            settle("settled")
             checkNotNull(focus).clearFocus();checkNotNull(focus).moveFocus(FocusDirection.Next);checkNotNull(focus).moveFocus(FocusDirection.Next);host.draw()
             key("activate-settled",Key.Enter);key("wrap-settled",Key.DirectionRight);key("commit-settled",Key.Enter)
+            key("return-to-minute",Key.Tab,true);settle("minute-selector-settled")
+            key("reenter-after-settle",Key.Enter);settle("minute-tick-settled")
+            key("leave-after-settle",Key.Tab);settle("after-clock-settled")
         }
     }
 }
