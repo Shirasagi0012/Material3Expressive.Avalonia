@@ -1,0 +1,131 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+package parity
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import java.awt.datatransfer.DataFlavor
+import kotlinx.serialization.Serializable
+
+@Serializable data class StyledOutputConfig(val kind: String)
+
+internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
+    val c = writer.readConfig<StyledOutputConfig>()
+    val state = TextFieldState("ABC123")
+    val requester = FocusRequester()
+    val probe = Probe()
+    val red = Color(0xFFB52438)
+    val blue = Color(0xFF12638B)
+    val booking = OutputTransformation {
+        if (length > 3) {
+            addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = red), 3, length)
+            insert(3, "-")
+        }
+    }
+    var output by mutableStateOf<OutputTransformation?>(null)
+    var entry: ClipEntry? = null
+    // Headless AWT has no system clipboard. The editor still handles the real Ctrl+C event.
+    val clipboard = object : Clipboard {
+        override suspend fun getClipEntry() = entry
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) { entry = clipEntry }
+    }
+    ComposeHost(writer, 360, 144).use { host ->
+        host.mount {
+            val family = remember { CaseDefaults.font(writer) }
+            val style = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal,
+                color = Color.Black, lineHeight = 24.sp, letterSpacing = .5.sp)
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
+                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
+                    Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+                        val modifier = probe.modifier().width(280.dp).focusRequester(requester)
+                        when (c.kind) {
+                            "search" -> SearchBarDefaults.InputField(state, rememberSearchBarState(), {}, modifier,
+                                textStyle = style, outputTransformation = output,
+                                colors = SearchBarDefaults.inputFieldColors(cursorColor = Color.Transparent))
+                            "outlined" -> OutlinedTextField(state, modifier, textStyle = style, outputTransformation = output,
+                                lineLimits = TextFieldLineLimits.SingleLine, colors = OutlinedTextFieldDefaults.colors(cursorColor = Color.Transparent))
+                            else -> TextField(state, modifier, textStyle = style, outputTransformation = output,
+                                lineLimits = TextFieldLineLimits.SingleLine, colors = TextFieldDefaults.colors(cursorColor = Color.Transparent))
+                        }
+                    }
+                }
+            }
+        }
+        fun sample(id: String, time: Long, copied: String? = null) {
+            host.frame(time)
+            val semantics = editorSemantics(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")))
+                ?: error("Missing editor semantics")
+            val layouts = mutableListOf<TextLayoutResult>()
+            check(semantics[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
+            val layout = layouts.single()
+            val input = layout.layoutInput
+            val styles = input.text.indices.map { index ->
+                val span = input.text.spanStyles.fold(input.style.toSpanStyle()) { style, range ->
+                    if (index in range.start until range.end) style.merge(range.item) else style
+                }
+                "${checkNotNull(span.fontWeight).weight}@${span.color.toArgb().toUInt().toString(16).padStart(8, '0')}"
+            }
+            val selection = semantics[SemanticsProperties.TextSelectionRange]
+            val scale = ComposeHost.RenderScale.toDouble()
+            val readings = mutableListOf(
+                text("raw", state.text.toString(), "text", "editor.text"),
+                text("display", semantics[SemanticsProperties.EditableText].text, "text", "editor.display"),
+                number("rawStart", state.selection.start.toDouble(), "utf16"),
+                number("rawEnd", state.selection.end.toDouble(), "utf16"),
+                number("displayStart", selection.start.toDouble(), "utf16"),
+                number("displayEnd", selection.end.toDouble(), "utf16"),
+                text("stylePerUtf16", styles.joinToString("|"), "text", "text.resolved-weight-argb"),
+                number("lineWidth", (layout.getLineRight(0) - layout.getLineLeft(0)) / scale, definition = "text.advance-width"),
+                number("baseline", layout.firstBaseline / scale, definition = "text.first-baseline")
+            )
+            if (copied != null) readings.add(text("clipboard", copied, "text", "clipboard.plain-text"))
+            writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", "editor", null, readings))))
+        }
+        sample("plain-code", 0)
+        host.advanceTo(16000)
+        output = booking
+        sample("styled-code", 16000)
+        host.advanceTo(32000)
+        requester.requestFocus()
+        state.edit { selection = TextRange(6, 0) }
+        sample("reverse-selection", 32000)
+        host.advanceTo(48000)
+        host.scene.sendKeyEvent(KeyEvent(Key.C, KeyEventType.KeyDown, isCtrlPressed = true))
+        host.scene.sendKeyEvent(KeyEvent(Key.C, KeyEventType.KeyUp, isCtrlPressed = true))
+        host.scheduler.runCurrent()
+        sample("copy", 48000, checkNotNull(entry?.asAwtTransferable?.getTransferData(DataFlavor.stringFlavor) as? String))
+        host.advanceTo(64000)
+        val key = java.awt.event.KeyEvent(java.awt.Canvas(), java.awt.event.KeyEvent.KEY_TYPED,
+            1064, 0, java.awt.event.KeyEvent.VK_UNDEFINED, 'X')
+        host.scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = 'X'.code, nativeEvent = key))
+        sample("typed-replacement", 64000)
+        host.advanceTo(80000)
+        output = null
+        state.setTextAndPlaceCursorAtEnd("WiWiWi")
+        sample("plain-letters", 80000)
+        host.advanceTo(96000)
+        output = OutputTransformation {
+            addStyle(SpanStyle(fontWeight = FontWeight.Bold), 0, 4)
+            addStyle(SpanStyle(color = red), 2, 6)
+            addStyle(SpanStyle(color = blue), 3, 5)
+            addStyle(SpanStyle(fontWeight = FontWeight.Medium), 4, 6)
+        }
+        sample("overlap", 96000)
+        host.advanceTo(112000)
+        output = booking
+        state.setTextAndPlaceCursorAtEnd("A😀BCD")
+        sample("utf16", 112000)
+    }
+}

@@ -53,7 +53,7 @@ public sealed class NonInteractiveScrollBar : Control
     protected override bool BypassFlowDirectionPolicies => true;
     private AnimationChildScope? _scope;
     private Animatable<float>? _alpha;
-    private TaskCompletionSource _scrollChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private long _lastScrollTimestamp;
     private CancellationTokenSource? _fadeCancellation;
     private Task? _fadeJob;
     private int _lastOffset;
@@ -100,7 +100,6 @@ public sealed class NonInteractiveScrollBar : Control
     {
         _fadeCancellation?.Cancel(); _fadeCancellation?.Dispose(); _fadeCancellation = null;
         _scope?.Dispose(); _scope = null;
-        _scrollChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _fadeJob = null;
     }
 
@@ -126,7 +125,7 @@ public sealed class NonInteractiveScrollBar : Control
     {
         if (!IsFadeEnabled || offset == _lastOffset || _scope is not { } scope || _alpha is not { } alpha) return;
         _lastOffset = offset;
-        _scrollChanged.TrySetResult();
+        _lastScrollTimestamp = scope.TimeProvider.GetTimestamp();
         if (alpha.TargetValue != 0 && _fadeJob is { IsCompleted: false }) return;
         _fadeCancellation?.Cancel(); _fadeCancellation?.Dispose();
         var cancellation = _fadeCancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
@@ -136,18 +135,13 @@ public sealed class NonInteractiveScrollBar : Control
         {
             var ct = cancellation.Token;
             if (!await alpha.SnapToAsync(1, ct)) return;
-            while (true)
+            // A draw that observes an offset renews the idle deadline immediately. Keep
+            // one fade job; a wake for an older offset waits only the remaining time.
+            while (delay > TimeSpan.Zero)
             {
-                _scrollChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                if (delay <= TimeSpan.Zero) break;
-                using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                var timeout = scope.DelayAsync(delay, wait.Token);
-                var next = scope.WaitForSignalAsync(_scrollChanged.Task, wait.Token);
-                var completed = await Task.WhenAny(timeout, next);
-                wait.Cancel();
-                if (ct.IsCancellationRequested) return;
-                if (completed == timeout) break;
-                if (!await next) return;
+                var elapsed = scope.TimeProvider.GetElapsedTime(_lastScrollTimestamp);
+                if (elapsed >= delay) break;
+                if (!await scope.DelayAsync(delay - elapsed, ct)) return;
             }
             await alpha.AnimateToAsync(scope, 0, new TweenSpec<float>(duration), cancellationToken: ct);
         }, "Scrollbar idle and fade");

@@ -114,6 +114,32 @@ public sealed class NonInteractiveScrollBarTests
     }
 
     [AvaloniaFact]
+    public void ScrollObservedBeforeAnIdleTimeoutKeepsItsDeadlineWhenDispatchIsDelayed()
+    {
+        var bar = new NonInteractiveScrollBar { ContentSize = 600, ViewportSize = 120 };
+        using var host = new Host(bar);
+        host.Advance(32); bar.ScrollOffset = 40; host.Draw();
+        host.Advance(160);
+        bar.ScrollOffset = 80;
+        // Render reads the second offset at 160 ms. Retain this UI turn until the
+        // first offset's timer is due, so neither signal nor timeout can resume early.
+        using (var drawing = new DrawingGroup().Open()) bar.Render(drawing);
+        host.Time.AdvanceBy(TimeSpan.FromMilliseconds(272));
+        Dispatcher.UIThread.RunJobs();
+        host.Clock.SendFrame(TimeSpan.FromMilliseconds(1432));
+        host.Draw();
+
+        for (var ms = 448; ms <= 640; ms += 16)
+        {
+            host.Time.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs();
+            host.Clock.SendFrame(TimeSpan.FromMilliseconds(1000 + ms)); host.Draw();
+            if (ms == 544) Assert.Equal(1, bar.PaintedAlpha);
+        }
+        // The renewed 400 ms delay ended at 560 ms, independent of the late dispatch.
+        Assert.InRange(bar.PaintedAlpha, .01f, .99f);
+    }
+
+    [AvaloniaFact]
     public void ConfigurationRecreatesNodeWhileStateUpdatesOnlyInvalidateDrawing()
     {
         var bar = new NonInteractiveScrollBar { ContentSize = 600, ViewportSize = 120 };

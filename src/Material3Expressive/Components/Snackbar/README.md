@@ -51,7 +51,7 @@ if (result == SnackbarResult.ActionPerformed)
 ## 默认模板与自定义内容
 
 默认 Host 用 `Snackbar` 呈现 `ISnackbarData`，自动将标准动作/关闭按钮连接到数据结果。
-`DismissActionText` 同时提供关闭按钮的提示与可访问名称，可用模板本地化：
+关闭按钮的提示和可访问名称默认使用当前 UI 语言。应用可在模板中设置 `DismissActionText` 覆盖两处文字。
 
 ```xml
 <m3:SnackbarHost>

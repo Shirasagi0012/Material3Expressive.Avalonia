@@ -66,10 +66,13 @@ public sealed class SegmentedButton : Button
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnAttachedToVisualTree(e); ConnectSource(); Refresh();
+        base.OnAttachedToVisualTree(e);
+        (ControlAutomationPeer.FromElement(this) as SegmentPeer)?.SetSelectionRow(Row as SingleChoiceSegmentedButtonRow);
+        ConnectSource(); Refresh();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        (ControlAutomationPeer.FromElement(this) as SegmentPeer)?.SetSelectionRow(null);
         _activationKey = null;
         MaterialInteraction.GetOrCreate(this).ConnectSource(null);
         if (_source is not null) _source.Interaction -= ReceiveInteraction;
@@ -81,7 +84,11 @@ public sealed class SegmentedButton : Button
     {
         base.OnPropertyChanged(change);
         if (change.Property == InteractionSourceProperty) ConnectSource();
-        if (change.Property == IsSelectedProperty) PseudoClasses.Set(":selected", IsSelected);
+        if (change.Property == IsSelectedProperty)
+        {
+            PseudoClasses.Set(":selected", IsSelected);
+            (ControlAutomationPeer.FromElement(this) as SegmentPeer)?.SelectionChanged(change.GetOldValue<bool>(), IsSelected);
+        }
         if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activationKey = null;
         if (change.Property == TemplateProperty)
         {
@@ -187,39 +194,60 @@ public sealed class SegmentedButton : Button
         ApplyTemplate();
         return _layout?.IntrinsicSize(height, Padding) ?? default;
     }
-    protected override AutomationPeer OnCreateAutomationPeer() => Row is SingleChoiceSegmentedButtonRow
-        ? new SingleChoicePeer(this) : new MultiChoicePeer(this);
-    private sealed class SingleChoicePeer : ButtonAutomationPeer, ISelectionItemProvider
+    protected override AutomationPeer OnCreateAutomationPeer() => new SegmentPeer(this);
+
+    private sealed class SegmentPeer(SegmentedButton owner) : ButtonAutomationPeer(owner), ISelectionItemProvider, IToggleProvider
     {
-        private readonly SegmentedButton owner;
-        public SingleChoicePeer(SegmentedButton owner) : base(owner)
+        private SingleChoiceSegmentedButtonRow? _selectionRow = owner.Row as SingleChoiceSegmentedButtonRow;
+
+        internal void SetSelectionRow(SingleChoiceSegmentedButtonRow? row)
         {
-            this.owner = owner;
-            owner.PropertyChanged += (_, change) =>
-            {
-                if (change.Property == IsSelectedProperty) RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty,
-                    change.OldValue, change.NewValue);
-            };
+            if (ReferenceEquals(_selectionRow, row)) return;
+            var previous = _selectionRow;
+            _selectionRow = row;
+            RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.SelectionContainerProperty,
+                Container(previous), Container(row));
         }
-        public bool IsSelected => owner.IsSelected;
-        public ISelectionProvider? SelectionContainer => owner.Row is { } row ? ControlAutomationPeer.CreatePeerForElement(row) as ISelectionProvider : null;
-        public void Select() => Invoke();
-        public void AddToSelection() => Invoke();
-        public void RemoveFromSelection() { }
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.RadioButton;
-    }
-    private sealed class MultiChoicePeer : ButtonAutomationPeer, IToggleProvider
-    {
-        public MultiChoicePeer(SegmentedButton owner) : base(owner)
+
+        private static ISelectionProvider? Container(SingleChoiceSegmentedButtonRow? row) =>
+            row is null ? null : ControlAutomationPeer.CreatePeerForElement(row)?.GetProvider<ISelectionProvider>();
+
+        internal void SelectionChanged(bool previous, bool selected)
         {
-            owner.PropertyChanged += (_, change) =>
-            {
-                if (change.Property == IsSelectedProperty) RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty,
-                    (bool)change.OldValue! ? ToggleState.On : ToggleState.Off, (bool)change.NewValue! ? ToggleState.On : ToggleState.Off);
-            };
+            if (_selectionRow is not null)
+                RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, previous, selected);
+            else
+                RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty,
+                    previous ? ToggleState.On : ToggleState.Off, selected ? ToggleState.On : ToggleState.Off);
         }
-        public ToggleState ToggleState => ((SegmentedButton)Owner).IsSelected ? ToggleState.On : ToggleState.Off;
-        public void Toggle() => Invoke();
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.CheckBox;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => _selectionRow is null
+            ? AutomationControlType.CheckBox : AutomationControlType.RadioButton;
+
+        protected override object? GetProviderCore(Type type)
+        {
+            if (type == typeof(ISelectionItemProvider)) return _selectionRow is null ? null : this;
+            if (type == typeof(IToggleProvider)) return _selectionRow is null ? this : null;
+            return base.GetProviderCore(type);
+        }
+
+        private void RequireSelection()
+        {
+            if (_selectionRow is null) throw new NotSupportedException();
+        }
+
+        private void RequireToggle()
+        {
+            if (_selectionRow is not null) throw new NotSupportedException();
+        }
+
+        public bool IsSelected { get { RequireSelection(); return owner.IsSelected; } }
+        public ISelectionProvider? SelectionContainer { get { RequireSelection(); return Container(_selectionRow); } }
+        public void Select() { RequireSelection(); Invoke(); }
+        public void AddToSelection() => Select();
+        public void RemoveFromSelection() { RequireSelection(); EnsureEnabled(); }
+
+        public ToggleState ToggleState { get { RequireToggle(); return owner.IsSelected ? ToggleState.On : ToggleState.Off; } }
+        public void Toggle() { RequireToggle(); Invoke(); }
     }
 }

@@ -73,8 +73,10 @@ internal sealed class WideNavigationRailLayout : Panel
         _fullWidth = (float)(Expanded ? ExpandedContainerMaxWidth : CollapsedContainerWidth);
         _spacing = (float)(Expanded ? ExpandedItemVerticalSpace : CollapsedItemVerticalSpace);
         _minimumHeight = (float)(Expanded ? ExpandedItemMinHeight : CollapsedItemMinHeight);
-        _minWidth = Track("Wide rail minimum width", _minimumWidth);
-        _widthFullRange = Track("Wide rail width range", _fullWidth);
+        _minWidth = AnimatedState.Create(this, _minimumWidth, AnimationCommitPhase.AfterFrame,
+            AnimationInterruptionMode.Restart, label: "Wide rail minimum width");
+        _widthFullRange = AnimatedState.Create(this, _fullWidth, AnimationCommitPhase.AfterFrame,
+            AnimationInterruptionMode.Restart, label: "Wide rail width range");
         _itemSpacing = Track("Wide rail item spacing", _spacing);
         _itemHeight = Track("Wide rail item height", _minimumHeight);
         _minWidth.ValueChanged += value => { _minimumWidth = value; InvalidateMeasure(); };

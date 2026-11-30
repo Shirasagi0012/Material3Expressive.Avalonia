@@ -54,10 +54,10 @@ hover 检查 owner 而非仅 Thumb；拖动离轨保持高亮，到原生释放�
 ThumbColor 的默认来源与 ThumbOpacity 分开绑定，局部 converter 保留 copy(alpha) 的替换语义；
 不能使用 WithAlpha 乘以原始 Outline alpha。公开 ThumbColor 的本地值不再乘默认 0.7。
 
-淡出保留容量 1 的事件通道：绘制观察到新 offset 后 snap 到 1，等待期间的新事件重新计时；
+淡出沿用上游单个活跃的 fade job：绘制观察到新 offset 后 snap 到 1，等待期间的新事件续期；
 进入 animateTo(0) 后滚动取消旧任务并 snap 回 1。普通等待复用 AnimationScope.DelayAsync，
 不以动画帧替代时间；Tween 使用默认 FastOutSlowIn。配置更新对应 wrapper 重新 delegate，重置 alpha 并基线化 offset；
-尺寸/offset 更新仅失效绘制。卸载取消通道、等待与子作用域，重挂对当前 offset 重新基线化。
+尺寸/offset 更新仅失效绘制。卸载取消等待、动画与子作用域，重挂对当前 offset 重新基线化。
 
 ## 3. 已确认决定与已知差异
 
@@ -71,6 +71,8 @@ ThumbColor 的默认来源与 ThumbOpacity 分开绑定，局部 converter 保�
 包含 400ms 默认等待、滚动续期、淡出中断、配置重建、内容可滚动性变化、卸载重建以及水平 RTL。
 544ms 保持全 alpha，160ms 最后一次滚动对应 560ms 期限，随后连续帧淡出；真实 4× 原图逐像素相等。
 零延迟用例独立覆盖立即 timeout 分支，仍保留默认延迟用例。未修改生产动画或比较容差。
+
+固定 `Scrollbar.kt` 在绘制时把新的物理 offset 发给容量为 1 的 channel；等待收到事件便重新计算 400 ms 空闲时间。Avalonia 在同一绘制入口记录作用域 `TimeProvider` 的单调时间戳。持续滚动共用一个 fade job，旧期限唤醒时只补等最近观察到的 offset 剩余时间，已进入淡出的动画仍由新滚动取消后立即显现。32 ms 和 160 ms 连续两次滚动时，取消旧期限不再依赖线程池信号先于计时器返回。即使 UI 将两种续体都推迟到 432 ms，新的期限仍是 560 ms。
 
 ## 4. 验证入口
 

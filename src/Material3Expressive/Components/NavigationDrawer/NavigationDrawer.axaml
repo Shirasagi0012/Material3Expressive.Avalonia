@@ -13,7 +13,9 @@
           <m3:NavigationDrawerLayout x:Name="PART_Layout" Background="{TemplateBinding Background}">
             <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                 ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-            <m3:DrawerScrim />
+            <Border AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False">
+              <m3:DrawerScrim Background="Transparent" IsVisible="False" />
+            </Border>
             <ContentPresenter x:Name="PART_Drawer" Content="{TemplateBinding DrawerContent}"
                 ContentTemplate="{TemplateBinding DrawerContentTemplate}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" />
           </m3:NavigationDrawerLayout>

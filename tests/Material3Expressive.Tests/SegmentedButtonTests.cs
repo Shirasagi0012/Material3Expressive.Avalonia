@@ -202,6 +202,114 @@ public class SegmentedButtonTests
         finally { window.Close(); }
     }
     [AvaloniaFact]
+    public void ReparentedSegmentPublishesCurrentPatternContainerAndState()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new SingleChoiceSegmentedButtonRow();
+        var second = new SingleChoiceSegmentedButtonRow();
+        var multi = new MultiChoiceSegmentedButtonRow();
+        var item = Item();
+        var peer = ControlAutomationPeer.CreatePeerForElement(item)!;
+        var earlyToggle = Assert.IsAssignableFrom<IToggleProvider>(peer.GetProvider<IToggleProvider>());
+        Assert.Null(peer.GetProvider<ISelectionItemProvider>());
+        var changes = new List<AutomationPropertyChangedEventArgs>();
+        peer.PropertyChanged += (_, e) => changes.Add(e);
+        var clicks = 0;
+        item.Click += (_, _) => clicks++;
+        var window = Show(new StackPanel { Children = { first, multi, second } });
+        try
+        {
+            first.Items.Add(item);
+            window.UpdateLayout();
+            Assert.Same(peer, ControlAutomationPeer.CreatePeerForElement(item));
+            Assert.Equal(AutomationControlType.RadioButton, peer.GetAutomationControlType());
+            Assert.Null(peer.GetProvider<IToggleProvider>());
+            var selection = Assert.IsAssignableFrom<ISelectionItemProvider>(peer.GetProvider<ISelectionItemProvider>());
+            var firstGroup = ControlAutomationPeer.CreatePeerForElement(first)!.GetProvider<ISelectionProvider>()!;
+            Assert.Same(firstGroup, selection.SelectionContainer);
+            Assert.Contains(changes, e => e.Property == SelectionItemPatternIdentifiers.SelectionContainerProperty &&
+                e.OldValue is null && ReferenceEquals(e.NewValue, firstGroup));
+            peer.SetFocus();
+            Assert.True(peer.HasKeyboardFocus());
+            Assert.Throws<NotSupportedException>(() => earlyToggle.Toggle());
+            selection.Select();
+            Assert.False(item.IsSelected);
+            Assert.Equal(1, clicks);
+
+            changes.Clear();
+            item.IsSelected = true;
+            Assert.True(selection.IsSelected);
+            Assert.Same(peer, Assert.Single(firstGroup.GetSelection()));
+            Assert.Contains(changes, e => e.Property == SelectionItemPatternIdentifiers.IsSelectedProperty &&
+                Equals(e.OldValue, false) && Equals(e.NewValue, true));
+            Assert.DoesNotContain(changes, e => e.Property == TogglePatternIdentifiers.ToggleStateProperty);
+
+            first.Items.Remove(item);
+            multi.Items.Add(item);
+            window.UpdateLayout();
+            Assert.Same(peer, ControlAutomationPeer.CreatePeerForElement(item));
+            Assert.Equal(AutomationControlType.CheckBox, peer.GetAutomationControlType());
+            Assert.Null(peer.GetProvider<ISelectionItemProvider>());
+            Assert.Contains(changes, e => e.Property == SelectionItemPatternIdentifiers.SelectionContainerProperty &&
+                ReferenceEquals(e.OldValue, firstGroup) && e.NewValue is null);
+            Assert.Empty(firstGroup.GetSelection());
+            Assert.Throws<NotSupportedException>(() => selection.Select());
+            Assert.Throws<NotSupportedException>(() => selection.AddToSelection());
+            Assert.Throws<NotSupportedException>(() => selection.RemoveFromSelection());
+            Assert.Throws<NotSupportedException>(() => selection.SelectionContainer);
+            var toggle = Assert.IsAssignableFrom<IToggleProvider>(peer.GetProvider<IToggleProvider>());
+            Assert.Equal(ToggleState.On, toggle.ToggleState);
+            peer.SetFocus();
+            Assert.True(peer.HasKeyboardFocus());
+            item.IsEnabled = false;
+            Assert.Throws<ElementNotEnabledException>(() => toggle.Toggle());
+            item.IsEnabled = true;
+            toggle.Toggle();
+            Assert.True(item.IsSelected);
+            Assert.Equal(2, clicks);
+            changes.Clear();
+            item.IsSelected = false;
+            Assert.Contains(changes, e => e.Property == TogglePatternIdentifiers.ToggleStateProperty &&
+                Equals(e.OldValue, ToggleState.On) && Equals(e.NewValue, ToggleState.Off));
+            Assert.DoesNotContain(changes, e => e.Property == SelectionItemPatternIdentifiers.IsSelectedProperty);
+
+            multi.Items.Remove(item);
+            second.Items.Add(item);
+            window.UpdateLayout();
+            var secondGroup = ControlAutomationPeer.CreatePeerForElement(second)!.GetProvider<ISelectionProvider>()!;
+            Assert.Same(secondGroup, selection.SelectionContainer);
+            Assert.False(selection.IsSelected);
+            Assert.Throws<NotSupportedException>(() => toggle.Toggle());
+            Assert.Empty(firstGroup.GetSelection());
+            item.IsEnabled = false;
+            Assert.Throws<ElementNotEnabledException>(() => selection.Select());
+            Assert.Equal(2, clicks);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SelectionGroupContainsOnlySegmentsBelongingToThatRow()
+    {
+        using var clock = new MotionTestClockScope();
+        var outer = new SingleChoiceSegmentedButtonRow();
+        var inner = new MultiChoiceSegmentedButtonRow();
+        var host = new SegmentedButton { Content = inner, IsSelected = true };
+        var nested = new SegmentedButton { IsSelected = true, Content = "Nested" };
+        outer.Items.Add(host);
+        inner.Items.Add(nested);
+        var window = Show(outer);
+        try
+        {
+            var selection = ControlAutomationPeer.CreatePeerForElement(outer)!.GetProvider<ISelectionProvider>()!;
+            Assert.Same(ControlAutomationPeer.CreatePeerForElement(host), Assert.Single(selection.GetSelection()));
+            host.IsSelected = false;
+            Assert.Empty(selection.GetSelection());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Colors_TrackTokensAndPreserveNativeOverrides()
     {
         var row = new MultiChoiceSegmentedButtonRow(); var item = Item(); row.Items.Add(item); var window = Show(row);

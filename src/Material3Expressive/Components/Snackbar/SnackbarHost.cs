@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
 
@@ -79,6 +80,10 @@ public class SnackbarHost : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty)
+            foreach (var item in _items)
+                OverlayStrings.NotifyPaneNameChanged(item.Presenter, AutomationProperties.GetName(item.Presenter),
+                    change.GetOldValue<string?>(), "SnackbarPaneTitle");
         if (change.Property == StateProperty && this.IsAttachedToVisualTree()) ObserveState();
         if (change.Property == SnackbarTemplateProperty || change.Property == ScaleAnimationProperty || change.Property == OpacityAnimationProperty) RequestUpdate();
     }
@@ -145,7 +150,7 @@ public class SnackbarHost : TemplatedControl
             if (!_items.Any(item => ReferenceEquals(item.Data, current)))
             {
                 var itemScope = scope.CreateChild("Snackbar item");
-                var presenter = new SnackbarPresenter { Content = current, ContentTemplate = SnackbarTemplate };
+                var presenter = new SnackbarPresenter(this) { Content = current, ContentTemplate = SnackbarTemplate };
                 var item = new Item(current, presenter, itemScope,
                     new Animatable<float>(new FloatConverter(), 0f, VisibilityThresholds.Float, "Snackbar opacity"),
                     new Animatable<float>(new FloatConverter(), .8f, VisibilityThresholds.Float, "Snackbar scale"));
@@ -204,15 +209,24 @@ public class SnackbarHost : TemplatedControl
 
 internal sealed class SnackbarPresenter : ContentPresenter
 {
-    public SnackbarPresenter()
+    private readonly SnackbarHost _host;
+
+    public SnackbarPresenter(SnackbarHost host)
     {
+        _host = host;
         RenderTransformOrigin = RelativePoint.Center;
-        AutomationProperties.SetName(this, "Snackbar");
+    }
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty)
+            OverlayStrings.NotifyPaneNameChanged(this, change.GetOldValue<string?>(), AutomationProperties.GetName(_host), "SnackbarPaneTitle");
     }
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
     private sealed class Peer(SnackbarPresenter owner) : ControlAutomationPeer(owner), IInvokeProvider
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
+        protected override string? GetNameCore() => OverlayStrings.PaneName(base.GetNameCore(), AutomationProperties.GetName(owner._host), "SnackbarPaneTitle");
         // Avalonia has no Compose dismiss semantic; Invoke exposes the same operation.
         public void Invoke() => (owner.Content as ISnackbarData)?.Dismiss();
     }

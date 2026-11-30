@@ -90,7 +90,11 @@ public sealed class TextFieldState : INotifyPropertyChanged
 public sealed class TextFieldBuffer
 {
     private readonly StringBuilder _text;
-    private readonly OutputOffsetMapping? _outputOffsets;
+    private OutputOffsetMapping? _outputOffsets;
+    private List<TextFieldStyleRange>? _outputStyles;
+
+    internal IReadOnlyList<TextFieldStyleRange> OutputStyles => _outputStyles?.ToArray() ?? [];
+    internal void FinishOutput() => _outputOffsets = null;
     private TextSelection _selection;
     public TextFieldChanges Changes { get; } = new();
     public string OriginalText { get; }
@@ -116,6 +120,23 @@ public sealed class TextFieldBuffer
         OriginalSelection = _selection = selection;
     }
 
+    /// <summary>Applies a display style to [start, end) in the current output buffer, using UTF-16 offsets.</summary>
+    /// <remarks>Only valid inside OutputTransformation. Later styles override earlier ones for the
+    /// properties they specify. Subsequent insertions at the start shift the range; insertions at the end extend it.</remarks>
+    public void AddStyle(TextFieldSpanStyle style, int start, int end)
+    {
+        if (_outputOffsets is null)
+            throw new InvalidOperationException("TextFieldBuffer.AddStyle is only available during OutputTransformation.");
+        ArgumentNullException.ThrowIfNull(style);
+        if ((uint)start > Length) throw new ArgumentOutOfRangeException(nameof(start));
+        if ((uint)end > Length) throw new ArgumentOutOfRangeException(nameof(end));
+        if (end < start) throw new ArgumentException("Style end must not precede its start.", nameof(end));
+        if (start == end) return;
+        Changes.Track(start, end, end - start);
+        if (style.FontWeight is null && style.Foreground is null) return;
+        (_outputStyles ??= []).Add(new(style, start, end));
+    }
+
     public void Replace(int start, int end, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -124,6 +145,27 @@ public sealed class TextFieldBuffer
         end = Math.Clamp(end, 0, Length);
         Changes.Track(start, end, text.Length);
         _outputOffsets?.Record(start, end - start, text.Length);
+        if (_outputStyles is { Count: > 0 } styles)
+        {
+            // Fixed TextStyleBuffer.replace treats replacement as deletion followed by insertion.
+            // AtEnd excludes insertions at the start and includes them at the end.
+            var removed = end - start;
+            int AfterDeletion(int offset) => offset - Math.Clamp(offset - start, 0, removed);
+            for (var i = styles.Count - 1; i >= 0; --i)
+            {
+                var range = styles[i];
+                var leftEdge = AfterDeletion(range.Start);
+                var rightEdge = AfterDeletion(range.End);
+                if (leftEdge == rightEdge)
+                    styles.RemoveAt(i);
+                else
+                    styles[i] = range with
+                    {
+                        Start = leftEdge >= start ? leftEdge + text.Length : leftEdge,
+                        End = rightEdge >= start ? rightEdge + text.Length : rightEdge
+                    };
+            }
+        }
         var left = Math.Min(_selection.Start, _selection.End);
         var right = Math.Max(_selection.Start, _selection.End);
         if (right >= start)
@@ -161,7 +203,8 @@ public sealed class TextFieldBuffer
     public void SelectAll() => Selection = new(0, Length);
     public void RevertAllChanges()
     {
-        _outputOffsets?.Record(0, Length, OriginalText.Length);
+        _outputOffsets?.Clear();
+        _outputStyles?.Clear();
         _text.Clear().Append(OriginalText);
         _selection = OriginalSelection;
         Changes.Clear();

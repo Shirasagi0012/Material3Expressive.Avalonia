@@ -84,6 +84,13 @@ RichTooltip 的双端用例直接比较锚点、宿主及首末基线，并验�
 
 ## 一致性边界与验证
 
+固定两仓的 Badge.kt 都发布锚点的首末基线。Avalonia 的 ContentPresenter 将锚点居中：
+测量阶段先按布局密度向上取整槽和容器尺寸，再将高度差的一半对齐至最近物理像素（中点取偶）。
+Layoutable 在该槽的局部坐标上加子项原始上边距并单独取整；嵌套 BadgedBox 时每层使用
+自己的局部原点。布局有效时直接读取实际子项位置。控件将 DIP 原点传到文字/显式基线处再转换为
+消费者使用的物理像素，读取基线不会提前排列应用内容。对应 Avalonia 12.1.5 的
+ContentPresenter.ArrangeOverrideImpl 和 Layoutable.ArrangeCore。
+
 2026-11-05 本轮基线转发验证：`TextBaselineIntegrationTests` 10/10 通过，控件全量 2275/2275 通过。
 新增 `badge-baseline` 双端 16 例（Snackbar / RichTooltip × LTR / RTL × 单层 / 嵌套 × 自然 / 固定高度），
 包含首末基线改变、仅徽标基线改变、清除与恢复。全部布局和基线读数严格相等、图像在原容差内，

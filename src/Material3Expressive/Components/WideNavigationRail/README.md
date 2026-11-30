@@ -150,7 +150,7 @@ CollapsedCornerRadius / ExpandedCornerRadius 默认 0 / 16 DIP。
 
 Modal 阻挡背景输入并约束焦点，关闭后恢复原焦点。Escape 在 KeyUp 关闭，
 ShouldDismissOnBackPress 只控制 TopLevel.BackRequested，不禁用 Escape。
-默认辅助技术名称为 Navigation rail / Close rail，可通过 AutomationProperties.Name 提供本地化名称。
+面板和遮罩的辅助技术名称随当前 UI 语言读取，简体中文默认为“侧边导航栏”和“关闭此栏”。设置 `ModalWideNavigationRail` 的 `AutomationProperties.Name` 可以命名面板；模板中的面板或遮罩也可分别设置自己的名称。清除应用名称后恢复默认译文。
 
 ## 使用边界
 

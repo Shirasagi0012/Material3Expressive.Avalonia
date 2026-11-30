@@ -166,13 +166,11 @@ public partial class StateTextField
         try
         {
             if (pasting) paste = await clipboard.TryGetTextAsync();
-            else if (OutputTransformation is not null)
+            else
             {
-                if (PasswordChar != default) return;
-                var visible = PresentedSelection;
-                await clipboard.SetTextAsync(PresentedText[Math.Min(visible.Start, visible.End)..Math.Max(visible.Start, visible.End)]);
+                if (OutputTransformation is not null && PasswordChar != default) return;
+                await clipboard.SetTextAsync(GetClipboardText(text, range));
             }
-            else await clipboard.SetTextAsync(text[start..end]);
         }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
         {
@@ -184,6 +182,20 @@ public partial class StateTextField
         else if (EditingState.Selection == range && EditingState.Text == text) ReplaceAsUser(start, end, string.Empty);
     }
 
+    private string GetClipboardText(string text, TextSelection range)
+    {
+        if (OutputTransformation is not null)
+        {
+            var output = FormatOutput(text, range);
+            if (output.Styles.Count == 0)
+            {
+                text = output.Text;
+                range = new(DisplayOffset(output.Map, range.Start), DisplayOffset(output.Map, range.End));
+            }
+        }
+        return text[Math.Min(range.Start, range.End)..Math.Max(range.Start, range.End)];
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new StateFieldPeer(this);
 
     protected class StateFieldPeer : TextBoxAutomationPeer, IValueProvider
@@ -193,16 +205,24 @@ public partial class StateTextField
         public StateFieldPeer(StateTextField owner) : base(owner)
         {
             this.owner = owner;
-            _lastValue = DisplayedValue;
+            _lastValue = ReportedValue;
         }
-        private string? DisplayedValue => owner.OutputTransformation is null || owner.PasswordChar != default
-            ? Value : owner.PresentedText;
-        string? IValueProvider.Value => DisplayedValue;
+        private string? ReportedValue
+        {
+            get
+            {
+                if (owner.PasswordChar != default || owner.OutputTransformation is null) return Value;
+                var source = owner.Text ?? string.Empty;
+                var output = owner.FormatOutput(source, new(owner.SelectionStart, owner.SelectionEnd));
+                return output.Styles.Count == 0 ? output.Text : source;
+            }
+        }
+        string? IValueProvider.Value => ReportedValue;
         protected override void OwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
             if (e.Property != TextProperty && e.Property != OutputTransformationProperty && e.Property != PasswordCharProperty &&
                 e.Property != RevealPasswordProperty && e.Property != SelectionStartProperty && e.Property != SelectionEndProperty) return;
-            var next = DisplayedValue;
+            var next = ReportedValue;
             if (_lastValue == next) return;
             var previous = _lastValue;
             _lastValue = next;

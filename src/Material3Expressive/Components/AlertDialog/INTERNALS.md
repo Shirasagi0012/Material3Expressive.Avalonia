@@ -123,3 +123,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 双端 `dialog-shape` 51 项覆盖切角/圆角/百分比、RTL、约束、进退/中断、主题、槽和模式替换。
 `dialog-shape-verified` 的 51 例全部 equal/withinTolerance，零执行错误、重复截图全部稳定；
 已查看日期弹窗非对称圆角的实际双端图像。未据此扩展真实桌面验收范围。
+
+## 对话框窗格的本地化名称
+
+两端固定 `AlertDialog.kt` 的 `BasicAlertDialog` 使用 `Strings.Dialog` 标记窗格。实际 Popup 中的 `DialogPresenter` 在查询可访问名称时读取同一固定 Core 翻译，例如 fr-FR 的 Boîte de dialogue 和 fr-CA 的 Dialogue。声明上的 `AutomationProperties.Name` 传给呈现窗格，直接为窗格设置名称仍优先，逐层清除后回到相应的默认值。[本地化与名称覆盖测试](../../../../tests/Material3Expressive.Tests/OverlayAccessibleNameTests.cs)

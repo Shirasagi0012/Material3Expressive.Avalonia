@@ -57,6 +57,7 @@
         <EmbeddedResource Include="Components/ButtonGroup/ButtonGroupMoreOptions.json" />
         <EmbeddedResource Include="Components/PaneScaffold/PaneStrings.json" />
         <EmbeddedResource Include="Components/BottomSheet/BottomSheetStrings.json" />
+        <EmbeddedResource Include="Foundation/Overlays/OverlayStrings.json" />
     </ItemGroup>
 
 </Project>

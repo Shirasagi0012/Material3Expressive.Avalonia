@@ -27,6 +27,133 @@ namespace Material3Expressive.Tests;
 public class NavigationDrawerTests
 {
     [AvaloniaTheory]
+    [InlineData("permanent", true)]
+    [InlineData("dismissible", false)]
+    [InlineData("dismissible", true)]
+    public void NonModalDrawer_HasNoScrimActionInAutomationTree(string kind, bool open)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = Create(kind, open);
+        var window = Show(drawer);
+        try
+        {
+            var action = drawer.GetVisualDescendants().OfType<DrawerScrim>().Single();
+            var peer = ControlAutomationPeer.CreatePeerForElement(action)!;
+            Assert.DoesNotContain(peer, AutomationTree(drawer));
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal")]
+    [InlineData("dismissible")]
+    [InlineData("permanent")]
+    public void DrawerHost_DismissActionFollowsOpenStateIndependentlyOfScrim(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = Create(kind, false);
+        var window = Show(drawer);
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(drawer)!;
+            Assert.NotNull(peer.GetProvider<ISelectionProvider>());
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+            if (drawer is not DismissibleNavigationDrawer changing) return;
+
+            _ = changing.State.OpenAsync();
+            Advance(clock, window, 90);
+            changing.GesturesEnabled = false;
+            if (drawer is ModalNavigationDrawer modal) modal.ScrimBrush = null;
+            window.UpdateLayout();
+            var dismiss = Assert.IsAssignableFrom<IInvokeProvider>(peer.GetProvider<IInvokeProvider>());
+            dismiss.Invoke();
+            Advance(clock, window, 90);
+            Assert.True(changing.State.IsClosed);
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+            Assert.NotNull(peer.GetProvider<ISelectionProvider>());
+
+            // An old handle must not cancel opening before the Open value settles.
+            _ = changing.State.OpenAsync();
+            Advance(clock, window, 2);
+            dismiss.Invoke();
+            Advance(clock, window, 90);
+            Assert.True(changing.State.IsOpen);
+            window.Content = null;
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+            dismiss.Invoke();
+            Assert.Equal(DrawerValue.Open, changing.State.TargetValue);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ModalScrim_ActionFollowsSettledValueWhileBackdropKeepsAnimating()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (ModalNavigationDrawer)Create("modal", false);
+        var window = Show(drawer);
+        try
+        {
+            var action = drawer.GetVisualDescendants().OfType<DrawerScrim>().Single();
+            var backdrop = Assert.IsType<Border>(action.GetVisualParent());
+            var peer = ControlAutomationPeer.CreatePeerForElement(action)!;
+            void CheckAction(bool exposed)
+            {
+                Assert.Equal(exposed, AutomationTree(drawer).Contains(peer));
+                Assert.Equal(exposed, peer.GetProvider<IInvokeProvider>() is not null);
+                Assert.Equal(exposed, backdrop.IsHitTestVisible);
+            }
+            bool ObserveTransition()
+            {
+                var sawIntermediate = false;
+                for (var i = 0; i < 90; i++)
+                {
+                    Advance(clock, window, 1);
+                    CheckAction(drawer.State.IsOpen);
+                    sawIntermediate |= backdrop.Opacity is > 0 and < 1;
+                }
+                return sawIntermediate;
+            }
+
+            CheckAction(false);
+            _ = drawer.State.OpenAsync();
+            Assert.True(ObserveTransition());
+            CheckAction(true);
+
+            var invoke = Assert.IsAssignableFrom<IInvokeProvider>(peer.GetProvider<IInvokeProvider>());
+            drawer.ScrimBrush = null;
+            window.UpdateLayout();
+            CheckAction(false);
+            invoke.Invoke(); // A client may still hold its previous peer.
+            Assert.Equal(DrawerValue.Open, drawer.State.TargetValue);
+            drawer.ScrimBrush = Brushes.Transparent;
+            window.UpdateLayout();
+            CheckAction(true);
+            drawer.GesturesEnabled = false;
+            invoke.Invoke();
+            Assert.Equal(DrawerValue.Open, drawer.State.TargetValue);
+            drawer.GesturesEnabled = true;
+            invoke.Invoke();
+            Assert.True(ObserveTransition());
+            Assert.True(drawer.State.IsClosed);
+            CheckAction(false);
+        }
+        finally { window.Close(); }
+    }
+
+    private static IEnumerable<AutomationPeer> AutomationTree(Control control)
+    {
+        static IEnumerable<AutomationPeer> Walk(AutomationPeer peer)
+        {
+            yield return peer;
+            foreach (var child in peer.GetChildren() ?? Array.Empty<AutomationPeer>())
+                foreach (var descendant in Walk(child)) yield return descendant;
+        }
+        return Walk(ControlAutomationPeer.CreatePeerForElement(control)!);
+    }
+
+    [AvaloniaTheory]
     [InlineData("modal", false)]
     [InlineData("modal", true)]
     [InlineData("dismissible", false)]

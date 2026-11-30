@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -50,6 +51,63 @@ public class TextBaselineIntegrationTests
             box.Template = template; window.UpdateLayout(); AssertActualLines();
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, false, true)]
+    [InlineData(1.25, false, true)]
+    [InlineData(1.5, false, true)]
+    [InlineData(1.5, true, true)]
+    [InlineData(1.5, true, false)]
+    [InlineData(2, true, true)]
+    [InlineData(4, false, true)]
+    public void BadgedBoxPublishesPlacedTextBaselinesDuringMeasure(double density, bool nested, bool roundLayout)
+    {
+        using var clock = new MotionTestClockScope();
+        var text = new TextBlock { Text = "First\nLast", FontSize = 11, Margin = new Thickness(0, 3, 0, 1) };
+        var inner = new BadgedBox { Content = text, Badge = new Badge() };
+        var box = nested ? new BadgedBox { Content = inner, Badge = new Badge() } : inner;
+        if (nested) inner.Margin = new Thickness(0, 1.5, 0, .5);
+        box.UseLayoutRounding = roundLayout;
+        box.Margin = new Thickness(0, 4, 0, 2);
+        box.Height = 79;
+        var host = new MeasureBaselineProbe(box, text, density) { Child = box };
+        var window = DialogTests.Show(new Border());
+        try
+        {
+            window.SetRenderScaling(density);
+            window.Content = host;
+            foreach (var height in new[] { 79, 80, 81, 82 })
+            {
+                box.Height = height;
+                window.UpdateLayout();
+                var origin = box.Margin.Top + text.TranslatePoint(default, box)!.Value.Y;
+                var lines = text.TextLayout.TextLines;
+                var expected = (
+                    MathUtils.DipToPx(origin + lines[0].Baseline, density),
+                    MathUtils.DipToPx(origin + lines.Take(lines.Count - 1).Sum(l => l.Height) + lines[^1].Baseline, density));
+                Assert.Equal(expected, host.Measured);
+                Assert.Equal(expected, MaterialTextBaseline.Read(box, density));
+            }
+            Assert.True(host.ReadBeforeFirstArrange);
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class MeasureBaselineProbe(BadgedBox box, TextBlock text, double density) : Decorator
+    {
+        public (int First, int Last) Measured { get; private set; }
+        public bool ReadBeforeFirstArrange { get; private set; }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var size = base.MeasureOverride(availableSize);
+            var arranged = text.IsArrangeValid;
+            Measured = MaterialTextBaseline.Read(box, density);
+            Assert.Equal(arranged, text.IsArrangeValid);
+            ReadBeforeFirstArrange |= !arranged;
+            return size;
+        }
     }
 
     [AvaloniaTheory]

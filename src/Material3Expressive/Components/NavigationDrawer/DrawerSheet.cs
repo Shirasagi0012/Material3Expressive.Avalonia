@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -122,7 +123,7 @@ public abstract partial class DrawerSheet : ContentControl
     private sealed class SheetPeer(DrawerSheet owner) : ControlAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
-        protected override string? GetNameCore() => string.IsNullOrEmpty(AutomationProperties.GetName(owner)) ? "Navigation menu" : base.GetNameCore();
+        protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : OverlayStrings.Get("NavigationMenu");
     }
 }
 

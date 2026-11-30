@@ -20,8 +20,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false)
 
+internal fun editorSemantics(node: Any): SemanticsConfiguration? {
+    val own = field(node, "_semanticsConfiguration") as SemanticsConfiguration?
+    if (own?.contains(SemanticsProperties.EditableText) == true) return own
+    val children = node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }.invoke(node) as List<*>
+    return children.firstNotNullOfOrNull { editorSemantics(checkNotNull(it)) }
+}
+
 @ParitySuite("state-text-field")
 class StateTextFieldCases {
+    @ParityScenario("styled-output")
+    suspend fun styledOutput(writer: CaptureWriter) = captureStyledTextOutput(writer)
+
     @ParityScenario("edit")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<StateTextConfig>()
@@ -160,13 +170,7 @@ class StateTextFieldCases {
                 if (c.changes) fields.add(text("ranges", ranges, "text", "editor.changes"))
                 if (c.ime) fields.add(number("proposals", proposals.toDouble(), "count"))
                 if (c.output) {
-                    fun editor(node: Any): SemanticsConfiguration? {
-                        val own = field(node, "_semanticsConfiguration") as SemanticsConfiguration?
-                        if (own?.contains(SemanticsProperties.EditableText) == true) return own
-                        val children = node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }.invoke(node) as List<*>
-                        return children.firstNotNullOfOrNull { editor(checkNotNull(it)) }
-                    }
-                    val semantics = checkNotNull(editor(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))))
+                    val semantics = checkNotNull(editorSemantics(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))))
                     val selection = semantics[SemanticsProperties.TextSelectionRange]
                     fields.add(text("display", semantics[SemanticsProperties.EditableText].text, "text", "editor.display"))
                     fields.add(number("displayStart", selection.start.toDouble(), "utf16"))

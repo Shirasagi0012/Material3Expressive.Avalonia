@@ -1,20 +1,15 @@
-using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Fonts;
 using Avalonia.Media.TextFormatting;
-using SkiaSharp;
+using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
 // After text layout BasicTextField uses the first line's bottom as its single-line viewport.
 // Skiko uses the empty paragraph's alphabetic baseline and the font's unshaped descent.
-internal sealed record SearchInputLineMetrics(double Ascent, double Descent, double Leading)
+internal static class SearchInputLineMetrics
 {
-    private static readonly ConditionalWeakTable<GlyphTypeface, SearchInputLineMetrics> Cache = new();
-
     internal static double? FirstLineHeight(SearchBarInputField field, TextPresenter presenter)
     {
         var projected = field.OutputTransformation is not null && (field.PasswordChar == default || field.RevealPassword);
@@ -38,7 +33,7 @@ internal sealed record SearchInputLineMetrics(double Ascent, double Descent, dou
             }
             if (shaped is null) return null;
         }
-        var metrics = Cache.GetValue(face.GlyphTypeface, Read);
+        var metrics = SkiaTypefaceMetrics.For(face.GlyphTypeface);
         if (metrics.Ascent == 0) return null;
         var scale = LayoutHelper.GetLayoutScale(presenter);
         var size = (float)(presenter.FontSize * scale);
@@ -62,40 +57,5 @@ internal sealed record SearchInputLineMetrics(double Ascent, double Descent, dou
         var paragraphHeight = MathF.Floor(ascent + descent + Math.Max(leading, 0) + 2 * combinedExtra + .5f);
         var lineBaseline = paragraphHeight - (descent + combinedExtra);
         return MathF.Floor(lineBaseline + (descent + runExtra)) / scale;
-    }
-
-    private static SearchInputLineMetrics Read(GlyphTypeface glyph)
-    {
-        var source = glyph.PlatformTypeface;
-        // Reopening a variable font's default instance would discard its active metric variations.
-        if (source.TryGetTable(OpenTypeTag.Parse("MVAR"), out _)) return new(0, 0, 0);
-        if (!source.TryGetStream(out var stream)) return new(0, 0, 0);
-        using (stream)
-        using (var data = SKData.Create(stream))
-        {
-            if (data is null) return new(0, 0, 0);
-            var bytes = data.AsSpan();
-            var collection = bytes.StartsWith("ttcf"u8);
-            var count = collection && bytes.Length >= 12 ? BinaryPrimitives.ReadUInt32BigEndian(bytes[8..]) : 1u;
-            for (var index = 0; index < count && (!collection || index < (bytes.Length - 12) / 4); index++)
-            {
-                using var typeface = SKTypeface.FromData(data, index);
-                if (typeface is null) continue;
-                // The stream for a collection may contain multiple weights and families.
-                if (collection && (!SameTable("name") || !SameTable("head"))) continue;
-                var units = glyph.Metrics.DesignEmHeight;
-                using var font = new SKFont(typeface, units);
-                var m = font.Metrics;
-                return new(-m.Ascent / units, m.Descent / units, m.Leading / units);
-
-                bool SameTable(string tag)
-                {
-                    var key = OpenTypeTag.Parse(tag);
-                    return source.TryGetTable(key, out var original) &&
-                        original.Span.SequenceEqual(typeface.GetTableData((uint)key));
-                }
-            }
-        }
-        return new(0, 0, 0);
     }
 }

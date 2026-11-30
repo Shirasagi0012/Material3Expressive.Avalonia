@@ -259,7 +259,7 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
 
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 
-`OutputTransformation` 可以格式化字段的显示文本。例如，Catalog 的六位预订编号按两组显示。
+`OutputTransformation` 可以格式化字段的显示文本。例如，下面的纯文本转换把六位预订编号按两组显示。
 
 ```csharp
 editor.OutputTransformation = buffer =>
@@ -268,7 +268,25 @@ editor.OutputTransformation = buffer =>
 };
 ```
 
-输入 `ABC123` 后会显示 `ABC-123`。保存、搜索提交、绑定的 `Text` 和共享草稿使用原文。应用设置选区时使用原文的 UTF-16 下标。点击或移动光标时，整段插入的分隔符只有两个可停留的边缘。复制选择会包含其间的显示分隔符。输出回调的选区修改会被丢弃，修改实际选区可使用 `EditingState.Edit`。多个字段可以共享草稿并分别设置输出格式。
+输入 `ABC123` 后会显示 `ABC-123`。保存、搜索提交、绑定的 `Text` 和共享草稿使用原文。应用设置选区时使用原文的 UTF-16 下标。点击或移动光标时，整段插入的分隔符只有两个可停留的边缘。这个只插入分隔符的示例会复制选区中的显示分隔符。输出回调的选区修改会被丢弃，修改实际选区可使用 `EditingState.Edit`。多个字段可以共享草稿并分别设置输出格式。
+
+#### 给部分显示文本设置样式
+
+在同一个输出回调中调用 `AddStyle`，可以给当前显示文本的 UTF-16 半开区间设置字重和纯色前景。例如，Catalog 的订位码保留原文 `ABC123`，显示为 `ABC-`**`123`**。
+
+```csharp
+var digits = new TextFieldSpanStyle { FontWeight = Avalonia.Media.FontWeight.Bold };
+editor.OutputTransformation = buffer =>
+{
+    if (buffer.Length <= 3) return;
+    buffer.Insert(3, "-");
+    buffer.AddStyle(digits, 4, buffer.Length);
+};
+```
+
+`Foreground` 接受 `Avalonia.Media.Color`。多个区间重叠时，后加入的样式覆盖它显式设置的属性。样式生效时，复制、剪切及自动化 Value 使用选中的原文或完整原值，应用绑定和撤销也使用原文。未设置区段样式的输出转换仍按原规则复制显示文本。这一入口适用于 Filled、Outlined 的 `StateTextField` 和 `SearchBarInputField`。在 `TextFieldState.Edit` 或输入转换中调用 `AddStyle` 会抛出 `InvalidOperationException`。
+
+若需要把一个可见字符作为整体编辑，样式区间可以按完整字素设置。若给基字符和组合重音指定不同字重，鼠标可以分别定位它们，普通方向键仍按整个字素移动。
 
 **API 迁移**　使用早期状态式字段的代码，将 `StateTextField.State` 和 `StateProperty` 分别改为 `EditingState` 和 `EditingStateProperty`。这样搜索输入也能同时公开编辑状态与已有的展开状态。
 

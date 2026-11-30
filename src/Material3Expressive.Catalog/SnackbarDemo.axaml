@@ -62,10 +62,6 @@
         </m3:Snackbar>
       </StackPanel>
     </ScrollViewer>
-    <m3:SnackbarHost x:Name="Messages" Grid.Row="1" HorizontalAlignment="Stretch">
-      <m3:SnackbarHost.SnackbarTemplate>
-        <DataTemplate><m3:Snackbar Data="{Binding}" DismissActionText="Dismiss" /></DataTemplate>
-      </m3:SnackbarHost.SnackbarTemplate>
-    </m3:SnackbarHost>
+    <m3:SnackbarHost x:Name="Messages" Grid.Row="1" HorizontalAlignment="Stretch" />
   </Grid>
 </Window>

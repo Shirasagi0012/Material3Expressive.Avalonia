@@ -183,3 +183,16 @@ Arrange 的逻辑坐标；原生镜像完成 Start/End 的方向解析，动画�
 `segmented-button-path-rtl-final`、`segmented-button-multi-path-rtl-final` 分别重跑并全部
 withinTolerance、稳定且零执行错误。保留初次失败证据，不把分批回归表述为一次全量全通过。
 文字图标、真实桌面与辅助技术未经这些非文字用例验证。
+
+### 换组时的自动化角色
+
+固定 AndroidX 与 Core 的 SegmentedButton.kt 中，单选重载使用 selected Surface 并指定 RadioButton
+角色，多选重载使用 checked Surface，只有单选行提供 selectableGroup。Avalonia 将同一个控件
+重新挂入另一种行时保留现有 peer。该 peer 按当前行提供 SelectionItem 或 Toggle，单选时从
+当前行获取 SelectionContainer。单选行只返回以自己为最近分段行为容器的已选项。
+
+Avalonia 12.1.5 的 Win32 AutomationNode.GetPatternProvider 和已取得的原生 Selection/Toggle
+操作均通过 AutomationPeer.GetProvider 查询当前模式。CLR 接口类型本身不能说明模式当前可用。
+失效模式的操作拒绝执行；有效操作经 ButtonAutomationPeer.Invoke 走原 Click 和禁用保护，
+选中状态仍由调用方写回。挂载或脱离单选行会通知 SelectionContainer 变化，IsSelected 变更
+只通知当前模式的属性。Win32 的属性通知只序列化可转换的标量；客户端可重新查询容器对象。

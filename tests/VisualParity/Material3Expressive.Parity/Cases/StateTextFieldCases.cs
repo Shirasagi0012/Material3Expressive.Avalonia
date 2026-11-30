@@ -15,7 +15,7 @@ namespace Material3Expressive.Parity;
 public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false);
 
 [ParitySuite("state-text-field")]
-public sealed class StateTextFieldCases
+public sealed partial class StateTextFieldCases
 {
     public static IEnumerable<CaseData<StateTextConfig>> Configurations()
     {

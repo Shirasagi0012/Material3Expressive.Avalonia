@@ -39,9 +39,13 @@ internal sealed class NavigationDrawerLayout : Panel
         sheet.Opacity = visible ? 1 : 0;
         sheet.IsHitTestVisible = visible;
         KeyboardNavigation.SetTabNavigation(sheet, visible ? KeyboardNavigationMode.Continue : KeyboardNavigationMode.None);
-        scrim.Arrange(new Rect(finalSize));
         scrim.Opacity = Owner is ModalNavigationDrawer ? fraction : 0;
-        scrim.IsHitTestVisible = Owner is ModalNavigationDrawer && state?.IsOpen == true;
+        // Scrim.kt keeps drawing alpha during motion, but supplies its click semantics
+        // only while the modal drawer's current value is Open.
+        var canDismiss = Owner is ModalNavigationDrawer { ScrimBrush: not null } && state?.IsOpen == true;
+        scrim.IsHitTestVisible = canDismiss;
+        if (scrim is Border { Child: DrawerScrim action }) action.IsVisible = canDismiss;
+        scrim.Arrange(new Rect(finalSize));
         return finalSize;
     }
 }

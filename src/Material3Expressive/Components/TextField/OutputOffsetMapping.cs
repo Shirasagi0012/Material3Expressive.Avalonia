@@ -12,6 +12,8 @@ internal sealed class OutputOffsetMapping
         if (removed != added || removed > 1) _operations.Add((offset, removed, added));
     }
 
+    internal void Clear() => _operations.Clear();
+
     internal TextSelection FromSource(int offset) => Map(offset, true);
     internal TextSelection FromDisplay(int offset) => Map(offset, false);
 

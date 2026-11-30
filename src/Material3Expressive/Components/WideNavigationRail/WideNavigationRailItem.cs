@@ -232,15 +232,21 @@ public class WideNavigationRailItem : Button
         if (this.FindLogicalAncestorOfType<ModalWideNavigationRail>() is not null)
         {
             var root = AnimationScope.GetRoot(topLevel);
-            _selection = AnimatedState.Create(root, selected, label: "Wide rail selection");
-            _position = AnimatedState.Create(root, position, label: "Wide rail icon position");
-            _textColor = AnimatedState.Create(root, text, label: "Wide rail text color");
+            _selection = AnimatedState.Create(root, selected, AnimationCommitPhase.AfterFrame,
+                AnimationInterruptionMode.Restart, label: "Wide rail selection");
+            _position = AnimatedState.Create(root, position, AnimationCommitPhase.AfterFrame,
+                AnimationInterruptionMode.Restart, label: "Wide rail icon position");
+            _textColor = AnimatedState.Create(root, text, AnimationCommitPhase.AfterFrame,
+                AnimationInterruptionMode.Restart, label: "Wide rail text color");
         }
         else
         {
-            _selection = AnimatedState.Create(this, selected, label: "Wide rail selection");
-            _position = AnimatedState.Create(this, position, label: "Wide rail icon position");
-            _textColor = AnimatedState.Create(this, text, label: "Wide rail text color");
+            _selection = AnimatedState.Create(this, selected, AnimationCommitPhase.AfterFrame,
+                AnimationInterruptionMode.Restart, label: "Wide rail selection");
+            _position = AnimatedState.Create(this, position, AnimationCommitPhase.AfterFrame,
+                AnimationInterruptionMode.Restart, label: "Wide rail icon position");
+            _textColor = AnimatedState.Create(this, text, AnimationCommitPhase.AfterFrame,
+                AnimationInterruptionMode.Restart, label: "Wide rail text color");
         }
         _selection.ValueChanged += OnSelection;
         _position.ValueChanged += OnPosition;

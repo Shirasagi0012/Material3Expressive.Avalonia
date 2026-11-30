@@ -10,6 +10,33 @@ internal static class DesktopDateFormat
     private static readonly FrozenDictionary<string, Style> Medium = LoadStyles("MediumDates");
     private static readonly FrozenDictionary<string, Style> Full = LoadStyles("FullDates");
 
+    // Desktop PlatformDateFormat uses SimpleDateFormat for numeric input and month navigation.
+    // The JDK uses Gregorian dates in locales where .NET defaults to the Persian or Hijri calendar.
+    private static DateTimeFormatInfo? GetGregorianOverride(CultureInfo culture)
+    {
+        if (culture.DateTimeFormat.Calendar is not (PersianCalendar or HijriCalendar or UmAlQuraCalendar))
+            return null;
+
+        var tag = culture.Name;
+        var extensions = tag.IndexOf("-u-", StringComparison.OrdinalIgnoreCase);
+        if (extensions >= 0 && tag.AsSpan(extensions).Contains("-ca-", StringComparison.OrdinalIgnoreCase))
+            culture = CultureInfo.GetCultureInfo(tag[..extensions]);
+
+        var gregorian = (DateTimeFormatInfo)culture.DateTimeFormat.Clone();
+        gregorian.Calendar = new GregorianCalendar();
+        return gregorian;
+    }
+
+    internal static DateTimeFormatInfo GetCalendarFormat(CultureInfo culture) =>
+        GetGregorianOverride(culture) ?? culture.DateTimeFormat;
+
+    internal static string FormatMonth(DateOnly date, CultureInfo culture)
+    {
+        if (GetGregorianOverride(culture) is not { } gregorian) return date.ToString("Y", culture);
+        // Fixed desktop YearMonthSkeleton is LLLL yyyy. MMMM without a day gives standalone month names.
+        return DateTimeStrings.LocalizeDigits(date.ToString("MMMM yyyy", gregorian), culture);
+    }
+
     internal static string Format(DateOnly date, CultureInfo culture, bool description)
     {
         var tag = culture.Name;

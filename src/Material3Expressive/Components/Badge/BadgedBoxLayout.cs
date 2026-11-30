@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
@@ -38,17 +39,36 @@ internal sealed class BadgedBoxLayout : Panel
     private double _top = double.NegativeInfinity;
     private Size _badgeSize;
 
-    internal (int First, int Last) ReadAnchorBaselines(double scale)
+    internal (int First, int Last) ReadAnchorBaselines(double scale, double top)
     {
-        // Badge.kt deliberately publishes only anchorPlaceable's lines. The badge's text
-        // must never participate, even if the anchor has no alignment lines at all.
+        // Badge.kt publishes only the anchor's alignment lines.
         var anchor = Children[0];
-        var pair = MaterialTextBaseline.Read(anchor, scale);
-        // The standard anchor presenter is centered in the allocated box. Use measured
-        // sizes, not last frame's Bounds: consumers query alignment lines during measure.
-        var offset = MathUtils.RoundToInt((DesiredSize.Height - anchor.DesiredSize.Height) * scale / 2);
-        return (pair.First == int.MinValue ? int.MinValue : pair.First + offset,
-            pair.Last == int.MinValue ? int.MinValue : pair.Last + offset);
+        if (anchor is not ContentPresenter { Child: { } child } presenter)
+            return MaterialTextBaseline.ReadAt(anchor, scale, top + anchor.Margin.Top);
+
+        double childTop;
+        if (IsArrangeValid && presenter.IsArrangeValid && child.IsArrangeValid)
+            childTop = presenter.Bounds.Y + child.Bounds.Y;
+        else
+        {
+            // A consumer can ask during measure. Follow the template's centered ContentPresenter
+            // without arranging application content or consulting last frame's bounds.
+            var available = DesiredSize;
+            var slot = presenter.DesiredSize.Constrain(available);
+            if (presenter.UseLayoutRounding)
+            {
+                available = LayoutHelper.RoundLayoutSizeUp(available, scale);
+                slot = LayoutHelper.RoundLayoutSizeUp(slot, scale);
+            }
+            var origin = new Point(0, (available.Height - slot.Height) / 2);
+            if (presenter.UseLayoutRounding) origin = LayoutHelper.RoundLayoutPoint(origin, scale);
+
+            // Layoutable.ArrangeCore adds the child's raw margin to the slot origin and
+            // rounds their sum. At fractional density the two roundings are observable.
+            var position = origin.WithY(origin.Y + child.Margin.Top);
+            childTop = child.UseLayoutRounding ? LayoutHelper.RoundLayoutPoint(position, scale).Y : position.Y;
+        }
+        return MaterialTextBaseline.ReadAt(presenter, scale, top, top + childTop);
     }
 
     public BadgedBoxLayout() => LayoutUpdated += (_, _) =>
