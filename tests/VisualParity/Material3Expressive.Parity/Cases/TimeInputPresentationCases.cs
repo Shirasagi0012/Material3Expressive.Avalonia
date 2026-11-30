@@ -80,7 +80,11 @@ public sealed class TimeInputPresentationCases
                 if (c.Action == "digits")
                 {
                     var selector = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.IsEffectivelyVisible);
-                    points.Add(new("selector", "time-selector", "picker", [Measurement.Text("text", (string)selector.Content!)]));
+                    var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(selector)!;
+                    var editorPeer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(editor)!;
+                    points.Add(new("editor-label", "accessibility", "editor", [Measurement.Text("name", editorPeer.GetName() ?? "")]));
+                    points.Add(new("selector", "time-selector", "picker", [Measurement.Text("text", (string)selector.Content!),
+                        Measurement.Text("action", peer.GetName() ?? ""), Measurement.Text("valueDescription", peer.GetItemStatus() ?? "")]));
                 }
                 points.AddRange(picker.GetVisualDescendants().OfType<TextBlock>()
                     .Where(t => t.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite)

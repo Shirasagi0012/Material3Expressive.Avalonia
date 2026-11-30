@@ -6,6 +6,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Data;
 
 namespace Material3Expressive.Components;
 
@@ -15,6 +16,26 @@ internal sealed class TimeSelectorButton : Button
         AvaloniaProperty.RegisterDirect<TimeSelectorButton, bool>(nameof(IsSelected), x => x.IsSelected);
     private bool _isSelected;
     public bool IsSelected { get => _isSelected; set => SetAndRaise(IsSelectedProperty, ref _isSelected, value); }
+    private static readonly DirectProperty<TimeSelectorButton, string?> ActionNameProperty =
+        AvaloniaProperty.RegisterDirect<TimeSelectorButton, string?>("ActionName", b => b._actionName);
+    private static readonly DirectProperty<TimeSelectorButton, string?> ValueDescriptionProperty =
+        AvaloniaProperty.RegisterDirect<TimeSelectorButton, string?>("ValueDescription", b => b._valueDescription);
+    private string? _actionName, _valueDescription;
+
+    public TimeSelectorButton()
+    {
+        Bind(AutomationProperties.NameProperty, this.GetObservable(ActionNameProperty), BindingPriority.Template);
+        Bind(AutomationProperties.ItemStatusProperty, this.GetObservable(ValueDescriptionProperty), BindingPriority.Template);
+    }
+
+    internal void UpdateValue(int value, bool hour, bool clock24)
+    {
+        Content = DateTimeStrings.FormatNumber(value, 2);
+        SetAndRaise(ActionNameProperty, ref _actionName,
+            DateTimeStrings.Get(hour ? "TimePickerHourSelection" : "TimePickerMinuteSelection"));
+        SetAndRaise(ValueDescriptionProperty, ref _valueDescription, DateTimeStrings.DescribeTimeNumber(value, hour, clock24));
+    }
+
     protected override Type StyleKeyOverride => typeof(Button);
     protected override AutomationPeer OnCreateAutomationPeer() => new SelectorPeer(this);
 

@@ -27,6 +27,8 @@ namespace Material3Expressive.Components;
 
 internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind kind) : IWeakEventSubscriber<PropertyChangedEventArgs>
 {
+    private static readonly AttachedProperty<string?> EditorNameProperty =
+        AvaloniaProperty.RegisterAttached<TimeInput, TextBox, string?>("EditorName");
     private TimePickerState? _state;
     private bool _reflectingState, _stateFormat;
     private TimeSelection _stateSelection;
@@ -349,7 +351,8 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                             }
 
                         };
-                        AutomationProperties.SetName(field, DateTimeStrings.Get(i == 0 ? "TimePickerHourTextField" : "TimePickerMinuteTextField"));
+                        field.SetValue(EditorNameProperty, EditorName(i));
+                        field.Bind(AutomationProperties.NameProperty, field.GetObservable(EditorNameProperty), BindingPriority.Template);
                         _fields[i] = field;
                         // TimePickerTextField retains its editor but only exposes it for the
                         // selected field. The other field is a clickable TimeSelector.
@@ -359,7 +362,6 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         selector[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
                         selector.Classes.Set("vibrant", Vibrant);
                         selector.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimeInputSelectorTheme"));
-                        AutomationProperties.SetName(selector, DateTimeStrings.Get(i == 0 ? "TimePickerHourSelection" : "TimePickerMinuteSelection"));
                         selector.Click += (_, _) => Select((TimeSelection)index);
                         _inputSelectors[i] = selector;
                         column.Children.Add(new Grid { Children = { field, selector } });
@@ -374,9 +376,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         var field = new ScrollField {
                             Name = i == 0 ? "PART_HourScroll" : "PART_MinuteScroll",
                             State = state, FlowDirection = FlowDirection.LeftToRight,
-                            OptionDescription = option => DateTimeStrings.Get(index == 0
-                                ? clock24 ? "TimePicker24HourSuffix" : "TimePickerHourSuffix"
-                                : "TimePickerMinuteSuffix", null, option + offset)
+                            OptionDescription = option => DateTimeStrings.DescribeTimeNumber(option + offset, index == 0, clock24)
                         };
                         // Twelve-hour options are 0..11, while their visible labels are 1..12.
                         if (offset != 0)
@@ -438,8 +438,6 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                             // ClockText's canFocus excludes InputMode.Touch.
                             if (!touchActivation) _clock?.Activate();
                         };
-                        AutomationProperties.SetName(button,
-                            DateTimeStrings.Get(i == 0 ? "TimePickerHourSelection" : "TimePickerMinuteSelection"));
                         _fields[i] = button;
                         column.Children.Add(button);
                         break;
@@ -667,7 +665,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         MaterialTextField.SetIsError(box, !_valid[i]);
                         break;
                     case TimeSelectorButton button:
-                        button.Content = DateTimeStrings.FormatNumber(n, 2);
+                        button.UpdateValue(n, i == 0, Is24Hour);
                         button.IsSelected = (int)Selection == i;
                         button.Classes.Set("selected", (int)Selection == i);
                         break;
@@ -799,6 +797,9 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
         }
     }
 
+    private static string EditorName(int index) =>
+        DateTimeStrings.Get(index == 0 ? "TimePickerHourTextField" : "TimePickerMinuteTextField");
+
     private void SetValidity()
     {
         for (var i = 0; i < 2; i++)
@@ -808,13 +809,15 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                 MaterialTextField.SetIsError(field, !_valid[i]);
                 MaterialTextField.SetErrorMessage(field, _valid[i] ? "" : DateTimeStrings.Get(i == 0
                     ? Is24Hour ? "TimePicker24HourError" : "TimePickerHourError" : "TimePickerMinuteError"));
-                field.IsVisible = (int)Selection == i;
+                var selected = (int)Selection == i;
+                if (selected && !field.IsVisible) field.SetValue(EditorNameProperty, EditorName(i));
+                field.IsVisible = selected;
                 selector.IsSelected = field.IsVisible;
                 selector.IsVisible = !field.IsVisible;
                 selector.Classes.Set("invalid", !_valid[i]);
                 var value = i == 0 ? HourForDisplay : Value.Minute;
                 if (!_valid[i]) value = _inputValues[i];
-                selector.Content = DateTimeStrings.FormatNumber(value, 2);
+                selector.UpdateValue(value, i == 0, Is24Hour);
             }
             if (_supportingLabels[i] is { } label)
             {

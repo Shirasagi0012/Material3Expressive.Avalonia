@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Input.TextInput;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -37,6 +38,8 @@ public sealed class TimeInputEditingTests
             picker.Selection = TimeSelection.Minute; Flush(window);
             var minute = Editor(picker);
             Assert.Equal(minuteText, minute.Text);
+            var originalName = DateTimeStrings.Get("TimePickerMinuteTextField");
+            Assert.Equal(originalName, AutomationProperties.GetName(minute));
             var peer = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(minute));
             peer.SetValue("۴5"); Flush(window);
             Assert.Equal(45, picker.SelectedTime.Minute);
@@ -51,11 +54,14 @@ public sealed class TimeInputEditingTests
             Assert.Equal((0, 1), (minute.SelectionStart, minute.SelectionEnd));
             Assert.Equal(DateTimeStrings.Get("TimePickerMinuteError"), MaterialTextField.GetErrorMessage(minute));
             Assert.False(picker.IsInputValid);
+            Assert.Equal(originalName, AutomationProperties.GetName(minute));
             picker.Selection = TimeSelection.Hour; Flush(window);
             Assert.Equal(updatedHour, Editor(picker).Text);
+            Assert.Equal(DateTimeStrings.Get("TimePickerHourTextField"), AutomationProperties.GetName(Editor(picker)));
             picker.SelectedTime = new(5, 8); Flush(window);
             picker.Selection = TimeSelection.Minute; Flush(window);
             Assert.Equal(updatedMinute, Editor(picker).Text);
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteTextField"), AutomationProperties.GetName(Editor(picker)));
             Assert.True(picker.IsInputValid);
         }
         finally
@@ -262,6 +268,34 @@ public sealed class TimeInputEditingTests
             picker.Selection = TimeSelection.Hour; Flush(window);
             var selector = picker.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "PART_MinuteInputSelector");
             Assert.Equal("-01", selector.Content);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void InactiveFieldExposesItsDisplayedValueAndRetainsApplicationAutomationOverrides()
+    {
+        var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false };
+        var window = Show(picker);
+        try
+        {
+            var button = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.Name == "PART_MinuteInputSelector");
+            var peer = ControlAutomationPeer.CreatePeerForElement(button)!;
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSelection"), peer.GetName());
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", null, "30"), peer.GetItemStatus());
+            picker.Selection = TimeSelection.Minute; Flush(window);
+            Editor(picker).Text = "-1"; Flush(window);
+            picker.Selection = TimeSelection.Hour; Flush(window);
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", null, "-1"), peer.GetItemStatus());
+            AutomationProperties.SetName(button, "Custom action");
+            AutomationProperties.SetItemStatus(button, "Custom status");
+            picker.SelectedTime = new(2, 8); Flush(window);
+            Assert.Equal("Custom action", peer.GetName());
+            Assert.Equal("Custom status", peer.GetItemStatus());
+            button.ClearValue(AutomationProperties.NameProperty);
+            button.ClearValue(AutomationProperties.ItemStatusProperty);
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSelection"), peer.GetName());
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", null, "8"), peer.GetItemStatus());
         }
         finally { window.Close(); }
     }

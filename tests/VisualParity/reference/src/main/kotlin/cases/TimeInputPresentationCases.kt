@@ -59,9 +59,17 @@ class TimeInputPresentationCases {
                             text("requestedFont",style.fontFamily.toString(),"text",definition="compose.requested-font-family")))
                     }
                     val selector = if (c.action == "digits") {
-                        val number = all().flatMap { it.getOrNull(SemanticsProperties.Text).orEmpty() }
-                            .map { it.text }.single { value -> value.any(Char::isDigit) && value.none(Char::isLetter) }
-                        listOf(ProbePoint("selector", "time-selector", "picker", listOf(text("text", number))))
+                        val nodes = all()
+                        val number = nodes.single { node -> node.getOrNull(SemanticsProperties.Text).orEmpty()
+                            .any { value -> value.text.any(Char::isDigit) && value.text.none(Char::isLetter) } }
+                        val button = nodes.single { it.getOrNull(SemanticsProperties.Role) == Role.RadioButton &&
+                            it.contains(SemanticsProperties.ContentDescription) }
+                        listOf(ProbePoint("editor-label", "accessibility", "editor", listOf(
+                            text("name", edit.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()))),
+                            ProbePoint("selector", "time-selector", "picker", listOf(
+                            text("text", number[SemanticsProperties.Text].single().text),
+                            text("action", button[SemanticsProperties.ContentDescription].single()),
+                            text("valueDescription", number[SemanticsProperties.ContentDescription].single()))))
                     } else emptyList()
                     writer.submit(host.snapshot(id,id,listOf(
                         ProbePoint("picker","time-input",null,picker.geometry()+listOf(

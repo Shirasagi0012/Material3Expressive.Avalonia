@@ -18,6 +18,11 @@ internal static class DateTimeStrings
         return LocalizeDigits(value.ToString($"D{minimumDigits}", culture), culture);
     }
 
+    // Desktop Core substitutes the integer's toString() in translated descriptions.
+    internal static string DescribeTimeNumber(int value, bool hour, bool clock24) => Get(
+        hour ? clock24 ? "TimePicker24HourSuffix" : "TimePickerHourSuffix" : "TimePickerMinuteSuffix",
+        null, value.ToString(CultureInfo.InvariantCulture));
+
     // .NET numeric formatters emit ASCII digits, including for cultures with native digits.
     internal static string LocalizeDigits(string text, CultureInfo culture)
     {
