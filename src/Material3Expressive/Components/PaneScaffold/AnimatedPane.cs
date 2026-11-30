@@ -1,6 +1,7 @@
 // Fixed Pane.kt, AnimateBoundsModifier.kt and PaneMotion.kt. Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Metadata;
@@ -47,8 +48,20 @@ public sealed class AnimatedPane : Control
     private TargetBasedAnimation<Rect>? _boundsAnimation;
     private PixelRect? _origin, _target, _current;
     private IFiniteAnimationSpec<Rect>? _boundsSpec;
-    internal bool Interactable { get; set; } = true;
-    protected override void OnGettingFocus(Avalonia.Input.FocusChangingEventArgs e)
+    internal bool Interactable
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            // Exclude the covered subtree when finding the next Tab target. Cancelling
+            // GettingFocus alone leaves focus on the control that initiated traversal.
+            if (value) _surface.ClearValue(KeyboardNavigation.TabNavigationProperty);
+            else KeyboardNavigation.SetTabNavigation(_surface, KeyboardNavigationMode.None);
+        }
+    } = true;
+    protected override void OnGettingFocus(FocusChangingEventArgs e)
     {
         if (!Interactable) e.TryCancel();
         base.OnGettingFocus(e);

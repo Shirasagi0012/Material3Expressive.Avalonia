@@ -70,3 +70,7 @@ AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 De
 固定两端 PaneExpansionDraggableModifier.kt 的 semanticsAction 和 semanticsWithDefaults 相同。应用提供的配置完全替换默认描述和锚点操作。有 OnClick 的配置额外安装无 indication 的 clickable，与水平拖动共用 interactionSource。Avalonia 通过 PaneExpansionHandleSemantics 表达这三个说明字段与可选操作，现有默认手柄无需迁移。按压和拖动的末事件引用对应起始对象；键盘重复按下只触发一次，丢失焦点和停止交互取消未完成的按键。
 
 PaneExpansionTests 检查 UI Automation、点击转拖动、按键和运行中移除操作。双端 pane-expansion-gesture 的 action / describe 各覆盖 LTR 与 RTL，四例共 48 次采样，按压、释放、取消、调用次数、几何与整图严格相同。现有 anchors 用例的惯性差异仍保留。
+
+### 浮层覆盖时的键盘遍历
+
+固定 Pane.kt 的 focusableInWholeTree 阻止焦点进入被遮住的窗格。Avalonia 在 GettingFocus 取消直接聚焦，并在选取 Tab 目标前将内部 Surface 的导航设为 None。若只取消 GettingFocus，Tab 会停在原控件；浮层关闭后恢复正常遍历。双端 pane-focus.levitated 的 7 次采样覆盖正反 Tab 及关闭后再次进入，实际焦点顺序相同，整图在原容差内，重复捕获稳定（20261130-022055-d18cfff5）。

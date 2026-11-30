@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Material3Expressive.Components;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
@@ -25,6 +27,49 @@ public class AnimatedPaneTests
         var modal = single with { Primary = new PaneAdaptedValue.Levitated(Avalonia.RelativePoint.Center) };
         Assert.Equal(PaneMotion.EnterAsModal, PaneMotions.Calculate(single, modal, order)[0]);
         Assert.Equal(PaneMotion.ExitAsModal, PaneMotions.Calculate(modal, single, order)[0]);
+    }
+
+    [AvaloniaFact]
+    public async Task TabSkipsCoveredPaneAndReachesItAgainAfterDismissal()
+    {
+        using var clock = new MotionTestClockScope();
+        var before = new Button { Content = "Before" };
+        var background = new Button { Content = "Message" };
+        var overlay = new Button { Content = "Close" };
+        var after = new Button { Content = "After" };
+        var open = new ThreePaneScaffoldValue(PaneAdaptedValue.Expanded,
+            new PaneAdaptedValue.Levitated(Avalonia.RelativePoint.Center, new Border()), PaneAdaptedValue.Hidden);
+        var state = new MutableThreePaneScaffoldState(open);
+        var panes = new ListDetailPaneScaffold
+        {
+            Height = 100, ScaffoldState = state,
+            DetailPane = new AnimatedPane { Child = background }, ListPane = new AnimatedPane { Child = overlay }
+        };
+        var window = DialogTests.Show(new StackPanel { Children = { before, panes, after } });
+        try
+        {
+            Assert.True(before.Focus());
+            Assert.False(background.Focus());
+            Tab();
+            Assert.True(overlay.IsFocused);
+            Tab();
+            Assert.True(after.IsFocused);
+            Tab(RawInputModifiers.Shift);
+            Assert.True(overlay.IsFocused);
+            Tab(RawInputModifiers.Shift);
+            Assert.True(before.IsFocused);
+            await state.SnapToAsync(open with { Secondary = PaneAdaptedValue.Hidden });
+            window.UpdateLayout();
+            Tab();
+            Assert.True(background.IsFocused);
+        }
+        finally { window.Close(); }
+
+        void Tab(RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, "\t");
+            window.KeyRelease(Key.Tab, modifiers, PhysicalKey.Tab, "\t");
+        }
     }
 
     [AvaloniaFact]
