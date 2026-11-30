@@ -21,7 +21,7 @@ namespace Material3Expressive.Baseline;
 /// contrast), so an unconfigured instance hung in a theme doubles as the baseline layer (§6.4).
 /// </para>
 /// <para>
-/// Caching follows §5.4: the built schemes are the one sanctioned cache, keyed by input version.
+/// This source reuses its built schemes until a color input changes.
 /// Changing any input rebuilds lazily and raises <see cref="Changed"/> exactly once.
 /// </para>
 /// </summary>

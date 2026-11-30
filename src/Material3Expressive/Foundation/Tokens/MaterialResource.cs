@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Runtime.CompilerServices;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Metadata;
@@ -8,6 +9,8 @@ namespace Material3Expressive.Foundation.Tokens;
 
 public class MaterialResource : ResourceProvider
 {
+    private Dictionary<CacheKey, object>? _sourceValues;
+
     public MaterialResource()
     {
         Children.CollectionChanged += OnChildrenChanged;
@@ -21,11 +24,17 @@ public class MaterialResource : ResourceProvider
             return false;
         }
 
+        var cacheKey = new CacheKey(tokenKey, theme);
+        if (_sourceValues is not null && _sourceValues.TryGetValue(cacheKey, out value))
+            return true;
+
         for (var index = Children.Count - 1; index >= 0; index--)
         {
             var source = Children[index];
             if (source.TryGetToken(tokenKey, theme, out var sourceValue))
             {
+                _sourceValues ??= new();
+                _sourceValues[cacheKey] = sourceValue;
                 value = sourceValue;
                 return true;
             }
@@ -46,7 +55,7 @@ public class MaterialResource : ResourceProvider
     private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         UpdateSourceSubscriptions(e);
-        RaiseResourcesChanged();
+        InvalidateSourceValues();
     }
 
     private void UpdateSourceSubscriptions(NotifyCollectionChangedEventArgs e)
@@ -70,5 +79,21 @@ public class MaterialResource : ResourceProvider
         }
     }
 
-    private void OnSourceChanged(object? sender, EventArgs e) => RaiseResourcesChanged();
+    private void OnSourceChanged(object? sender, EventArgs e) => InvalidateSourceValues();
+
+    private void InvalidateSourceValues()
+    {
+        _sourceValues?.Clear();
+        RaiseResourcesChanged();
+    }
+
+    // ThemeVariant equality ignores InheritVariant, which can affect the source's answer.
+    private readonly record struct CacheKey(MaterialTokenKey Token, ThemeVariant? Theme)
+    {
+        public bool Equals(CacheKey other) =>
+            ReferenceEquals(Token, other.Token) && ReferenceEquals(Theme, other.Theme);
+
+        public override int GetHashCode() =>
+            HashCode.Combine(RuntimeHelpers.GetHashCode(Token), RuntimeHelpers.GetHashCode(Theme));
+    }
 }

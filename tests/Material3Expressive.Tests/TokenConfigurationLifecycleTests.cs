@@ -105,6 +105,28 @@ public class TokenConfigurationLifecycleTests
     }
 
     [AvaloniaFact]
+    public void MaterialResource_ReusesOnlySuccessfulReadsUntilSourceChanges()
+    {
+        var key = new MaterialTokenKey<double>("test.configuration.scalar");
+        var missing = new MaterialTokenKey<double>("test.configuration.missing");
+        var source = new TrackedTokenSource(key, 20d);
+        var resources = new MaterialResource { Children = { source } };
+
+        Assert.True(resources.TryGetResource(key, null, out _));
+        Assert.True(resources.TryGetResource(key, null, out _));
+        Assert.Equal(1, source.ReadCount);
+
+        Assert.False(resources.TryGetResource(missing, null, out _));
+        Assert.False(resources.TryGetResource(missing, null, out _));
+        Assert.Equal(3, source.ReadCount);
+
+        source.Set(40d);
+        Assert.True(resources.TryGetResource(key, null, out var updated));
+        Assert.Equal(40d, updated);
+        Assert.Equal(4, source.ReadCount);
+    }
+
+    [AvaloniaFact]
     public void MaterialResourceSourceReplacementAndRemoval_UnsubscribeOldSources()
     {
         var root = new MaterialTokenKey<double>("test.configuration.root");

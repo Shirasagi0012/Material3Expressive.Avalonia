@@ -34,6 +34,10 @@ public class MaterialResourceTests
 
         Assert.True(theme.TryGetResource(Key, null, out var value));
         Assert.Equal(Avalonia.Media.Colors.Blue, value);
+
+        theme.Children.Move(0, 1);
+        Assert.True(theme.TryGetResource(Key, null, out value));
+        Assert.Equal(Avalonia.Media.Colors.Red, value);
     }
 
     [AvaloniaFact]
@@ -92,5 +96,18 @@ public class MaterialResourceTests
         Assert.Equal(
             Avalonia.Media.Color.FromArgb(expected.Alpha, expected.Red, expected.Green, expected.Blue),
             Assert.IsType<Avalonia.Media.Color>(value));
+    }
+
+    [AvaloniaFact]
+    public void SameNamedVariants_CanInheritDifferentColorSchemes()
+    {
+        var resources = new MaterialResource { Children = { new ColorScheme() } };
+        var key = MaterialTokens.Sys.Color.Surface;
+        var light = new ThemeVariant("Preview", ThemeVariant.Light);
+        var dark = new ThemeVariant("Preview", ThemeVariant.Dark);
+
+        Assert.True(resources.TryGetResource(key, light, out var lightColor));
+        Assert.True(resources.TryGetResource(key, dark, out var darkColor));
+        Assert.NotEqual(lightColor, darkColor);
     }
 }
