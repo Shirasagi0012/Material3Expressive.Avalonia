@@ -131,6 +131,8 @@ internal sealed class SecureTextPresenter : TextPresenter
             : editingOverlay is { } overlay ? [overlay] : null;
         var split = styles.Count > 0 ? StyledOutputTextSource.FindCuts(text, overrides!, typeface.Weight) : null;
         var alternate = split.HasValue ? new string(text.AsSpan()) : null;
+        var maxWidth = native.MaxWidth;
+        var maxHeight = native.MaxHeight;
         TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs)
         {
             if (split is { } boundary)
@@ -139,10 +141,10 @@ internal sealed class SecureTextPresenter : TextPresenter
                 var paragraph = new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
                     defaults, TextWrapping, LineHeight, 0, LetterSpacing);
                 return new TextLayout(new StyledOutputTextSource(text, alternate!, defaults, runs!, boundary.Cuts), paragraph,
-                    maxWidth: native.MaxWidth, maxHeight: native.MaxHeight, maxLines: limitToFirstLine ? 1 : 0);
+                    maxWidth: maxWidth, maxHeight: maxHeight, maxLines: limitToFirstLine ? 1 : 0);
             }
             return new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
-                flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
+                flowDirection: FlowDirection, maxWidth: maxWidth, maxHeight: maxHeight,
                 maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
                 fontFeatures: FontFeatures, textStyleOverrides: runs);
         }
@@ -156,7 +158,27 @@ internal sealed class SecureTextPresenter : TextPresenter
         if (outputMap is not null)
         {
             _displayedText = text;
-            OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length, split?.Clusters);
+            OutputGlyphPaint? paint = null;
+            if (styles.Any(range => range.Style.Foreground.HasValue))
+            {
+                var selection = editingOverlay is { Value.TextDecorations: null } ? editingOverlay : null;
+                var colors = selection.HasValue ? CreateOutputRuns(text.Length, typeface, styles, null) : overrides!;
+                // The unformatted native line can certify SkParagraph's single-run fast
+                // path even if the formatter subsequently creates several foreground runs.
+                bool SingleRun(TextLayout layout) => layout.TextLines is [{ TextRuns: [ShapedTextRun run] }] &&
+                    run.Text.Span.SequenceEqual(text);
+                var uniform = !text.Any(char.IsWhiteSpace) &&
+                    styles.All(range => !range.Style.FontWeight.HasValue || range.Style.FontWeight == typeface.Weight);
+                var singleShape = uniform && SingleRun(native);
+                paint = new OutputGlyphPaint(text, alternate, Foreground, colors, selection, LineHeight, singleShape,
+                    uniform && !singleShape && source != text ? MeasureFormattedShape : null);
+                bool MeasureFormattedShape()
+                {
+                    using var plain = Layout(null);
+                    return SingleRun(plain);
+                }
+            }
+            OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length, split?.Clusters, paint);
             return visual;
         }
         if (source.Length == text.Length || limitToFirstLine)

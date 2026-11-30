@@ -10,14 +10,16 @@ namespace Material3Expressive.Components;
 // Avalonia's TextBox and TextPresenter share source UTF-16 offsets. Shape and wrap the
 // output normally, and translate at the TextLine boundary used by their native hit testing.
 internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, StateTextField owner,
-    int sourceLength, int displayLength, IReadOnlyList<TextSelection>? styledClusters) : TextLine
+    int sourceLength, int displayLength, IReadOnlyList<TextSelection>? styledClusters, OutputGlyphPaint? paint) : TextLine
 {
+    private Dictionary<ShapedTextRun, List<OutputGlyphPaint.Slice>>? _paints = paint?.Prepare(line);
+
     internal static void Install(TextLayout layout, OutputOffsetMapping map, StateTextField owner, int sourceLength,
-        int displayLength, IReadOnlyList<TextSelection>? styledClusters = null)
+        int displayLength, IReadOnlyList<TextSelection>? styledClusters = null, OutputGlyphPaint? paint = null)
     {
         var lines = (TextLine[])layout.TextLines;
         for (var i = 0; i < lines.Length; i++)
-            lines[i] = new OutputTextLine(lines[i], map, owner, sourceLength, displayLength, styledClusters);
+            lines[i] = new OutputTextLine(lines[i], map, owner, sourceLength, displayLength, styledClusters, paint);
         // GetLineIndexFromCharacterIndex also checks this cached length before reading TextLines.
         SourceLength(layout) = sourceLength;
     }
@@ -171,9 +173,28 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
     public override double Start => line.Start;
     public override double Width => line.Width;
     public override double WidthIncludingTrailingWhitespace => line.WidthIncludingTrailingWhitespace;
-    public override void Draw(DrawingContext context, Point origin) => line.Draw(context, origin);
-    public override void Justify(JustificationProperties properties) => line.Justify(properties);
+    public override void Draw(DrawingContext context, Point origin)
+    {
+        if (_paints is { } paints) OutputGlyphPaint.Draw(line, paints, context, origin);
+        else line.Draw(context, origin);
+    }
+
+    public override void Justify(JustificationProperties properties)
+    {
+        line.Justify(properties);
+        OutputGlyphPaint.Release(_paints);
+        _paints = paint?.Prepare(line);
+    }
     public override TextLine Collapse(params TextCollapsingProperties?[] properties)
-        => new OutputTextLine(line.Collapse(properties), map, owner, sourceLength, displayLength, styledClusters);
-    public override void Dispose() => line.Dispose();
+    {
+        var collapsed = line.Collapse(properties);
+        return ReferenceEquals(collapsed, line) ? this
+            : new OutputTextLine(collapsed, map, owner, sourceLength, displayLength, styledClusters, paint);
+    }
+    public override void Dispose()
+    {
+        OutputGlyphPaint.Release(_paints);
+        _paints = null;
+        line.Dispose();
+    }
 }
