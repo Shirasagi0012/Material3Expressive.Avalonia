@@ -218,6 +218,27 @@ public class TransitionStateTest
     });
 
     [Fact]
+    public Task SeekablePlayback_SamplesJustBelowMillisecondBoundary() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<bool>(false);
+            using var transition = new Transition<bool>(state);
+            transition.AnimateDouble(s => s ? 1 : 0, _ => new TweenSpec<double>(Ms(400)));
+            var run = state.AnimateToAsync(window.AnimationRoot, true);
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(48));
+            // 48 / 400 as a Float seeks to 47,999,999 ns, which belongs to millisecond 47.
+            Assert.Equal(479999, transition.PlayTime.Ticks);
+            clock.Pump(Ms(400));
+            Assert.True(await run);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task SeekableAnimate_TraversesOnlyTheRemainingDurationAfterSeek() => OnUi(async () =>
     {
         var clock = new ManualFrameSource();

@@ -307,7 +307,7 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
                 var progress = animation is null
                     ? currentDuration <= TimeSpan.Zero
                         ? 1d
-                        : Math.Min(1d, startFraction + (double)playTime.Ticks / currentDuration.Ticks)
+                        : LinearFraction(startFraction, playTime, currentDuration)
                     : Math.Clamp(animation.GetValue(playTime), 0, 1);
                 Fraction = progress;
                 transition.SeekToPlayTime(ToPlayTime(transition.TotalDuration, progress));
@@ -350,7 +350,18 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
     {
         if (duration <= TimeSpan.Zero || fraction <= 0) return TimeSpan.Zero;
         if (fraction >= 1) return duration;
-        return TimeSpan.FromTicks((long)Math.Round(duration.Ticks * fraction));
+        // Compose rounds to nanoseconds. A sample just before a whole millisecond must
+        // stay on its near side when a FloatSpringSpec truncates the time to milliseconds.
+        var nanos = Math.Round(duration.Ticks * 100d * fraction, MidpointRounding.AwayFromZero);
+        return TimeSpan.FromTicks((long)(nanos / 100d));
+    }
+
+    private static double LinearFraction(double start, TimeSpan elapsed, TimeSpan duration)
+    {
+        var remainingNanos = Math.Round(duration.Ticks * 100d * (1d - start), MidpointRounding.AwayFromZero);
+        if (elapsed.Ticks * 100d >= remainingNanos) return 1;
+        var fraction = (float)(elapsed.Ticks * 100d) / (float)remainingNanos;
+        return (float)start * (1f - fraction) + fraction;
     }
 
     internal override void TransitionConfigured(Transition<T> transition)

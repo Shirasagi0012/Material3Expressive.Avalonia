@@ -32,7 +32,7 @@ public sealed class AnimatedPane : Control
     public ExitTransition? ExitTransition { get => GetValue(ExitTransitionProperty); set => SetValue(ExitTransitionProperty, value); }
     public static readonly StyledProperty<IFiniteAnimationSpec<Rect>> BoundsAnimationSpecProperty =
         AvaloniaProperty.Register<AnimatedPane, IFiniteAnimationSpec<Rect>>(nameof(BoundsAnimationSpec),
-            new SpringSpec<Rect>(.8f, 380f, new Rect(1, 1, 0, 0)));
+            new PixelSpring<Rect>(1, false));
     public IFiniteAnimationSpec<Rect> BoundsAnimationSpec { get => GetValue(BoundsAnimationSpecProperty); set => SetValue(BoundsAnimationSpecProperty, value); }
 
     internal AnimatedVisibility Visibility { get; } = new() { Enter = ComposeAnimation.EnterTransition.None, Exit = ComposeAnimation.ExitTransition.None };
@@ -148,7 +148,9 @@ public sealed class AnimatedPane : Control
                 _boundsSpec = BoundsAnimationSpec;
                 _boundsAnimation = new(_boundsSpec, new RectConverter(), Edges(_origin!.Value), Edges(target));
             }
-            var rect = _boundsAnimation.GetValue(TimeSpan.FromTicks((long)(_boundsAnimation.Duration.Ticks * fraction)));
+            // BoundsTracker multiplies the nanosecond duration by a Float before truncating.
+            var nanos = (long)((float)(_boundsAnimation.Duration.Ticks * 100d) * fraction);
+            var rect = _boundsAnimation.GetValue(TimeSpan.FromTicks(nanos / 100));
             var left = MathUtils.RoundToInt((float)rect.Left);
             var top = MathUtils.RoundToInt((float)rect.Top);
             result = new(left, top, Math.Max(0, MathUtils.RoundToInt((float)rect.Right) - left), Math.Max(0, MathUtils.RoundToInt((float)rect.Bottom) - top));
