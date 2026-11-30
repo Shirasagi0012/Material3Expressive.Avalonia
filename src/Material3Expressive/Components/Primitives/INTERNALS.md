@@ -25,6 +25,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `EmbeddableControlRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 同上 |
 | `ThemeVariantScope.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token |
 | `DataValidationErrors.xaml` | [DataValidationErrors.axaml](DataValidationErrors.axaml) | 12.1.5 的内联错误布局，文字采用 Material Token |
+| `FlyoutPresenter.xaml` | [FlyoutPresenter.axaml](FlyoutPresenter.axaml) | 12.1.5 的普通弹层视口，使用 Material 表面 |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
 | `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
@@ -72,6 +73,25 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - `NativeDataValidationErrorsThemeTests` 在纯 Material Window 中覆盖真实选择绑定、错误更新与恢复、
   显式覆盖、主题变体和既有消费方。新版 Catalog 的 `--page combo-box`（`native.combo-box`）
   中，Delivery Method 选择 Express 会显示错误，选择 Standard 或 Pickup 会清除。
+
+### 普通 Flyout 模板契约
+
+- Avalonia 12.1.5 的 `Flyout` 创建普通 `FlyoutPresenter`，绑定 `Content` 和 `ContentTemplate`，
+  打开时应用 `FlyoutPresenterTheme` 和 `FlyoutPresenterClasses`。缺少专用主题时，`ContentControl` 的
+  默认模板也能呈现内容。隐式 Material 主题沿用 Fluent 模板的原生 `ScrollViewer`、
+  `PART_ContentPresenter`、尺寸上下限、对齐和滚动条覆盖入口。
+- 表面复用 `MaterialSurface`、`Sys.Color.SurfaceContainerHigh`、`Sys.Color.OnSurface`、
+  `Sys.Shape.Medium` 和 `Sys.Elevation.Level2`。内边距取 12 DIP，让自定义内容四周留白一致。
+  用户设置的边框厚度同时给视口留出描边空间。Presenter 的 8 DIP 外边距为窗口式宿主预留
+  阴影绘制空间，Avalonia 的 popup 定位器按扣除该外边距后的可见表面对齐锚点。
+  Presenter 允许阴影溢出，内容由表面轮廓与滚动视口裁剪。
+- 原生 `PopupFlyoutBase` 和 `Popup` 管理宿主、定位、焦点进入和外部点击关闭，`FlyoutPresenter`
+  接收冒泡的 Escape。日期和时间选择器的 presenter、`MenuFlyoutPresenter` 和 `ContextMenu`
+  通过各自的类型主题保有专用模板。
+- `NativeFlyoutPresenterThemeTests` 覆盖纯 Material 窗口的输入、布局、主题变体和原生覆盖。
+  新版 ControlCatalog 的 `--entry native.primitives` 中，使用 Window Overlays 示例检查普通 Flyout。
+- Headless 中的窗口内宿主实时更新主题种子色。独立 `PopupRoot` 的已打开弹层会实时切换明暗，
+  种子色在弹层重新打开时更新。
 
 ## 资源映射
 

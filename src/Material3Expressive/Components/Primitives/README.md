@@ -19,6 +19,7 @@
 | `RefreshContainer` | 内容 + `PART_RefreshVisualizerPresenter` |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
 | `PopupRoot` | Popup 根模板 |
+| `FlyoutPresenter` | 普通 `Flyout` 的 Material 表面和滚动视口 |
 | `EmbeddableControlRoot` | 内嵌根模板 |
 | `ThemeVariantScope` | 继承内容色 `OnSurface` |
 | `SelectableTextBlock` | 选择色 + 复制上下文菜单 |
@@ -88,5 +89,5 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
   的 BodyLarge 基线负责，避免覆盖应用排版。
 - `HeaderedContentControl` / `Label` 不保留 Fluent 的 `Padding="3"`，使用 Avalonia 默认值。
 - `WindowNotificationManager` 未纳入：其语义与 [Snackbar](../Snackbar/README.md) 重叠，尚未决定归属。
-- 其余 Fluent 视觉型控件（TabItem、Calendar、FlyoutPresenter 等）
+- 其余 Fluent 视觉型控件（TabItem、Calendar 等）
   仍需按 Material3 重做，不在本组。
