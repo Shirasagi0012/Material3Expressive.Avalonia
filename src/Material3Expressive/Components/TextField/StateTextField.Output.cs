@@ -79,23 +79,42 @@ public partial class StateTextField
 
     private bool MoveOutputCursor(KeyEventArgs e)
     {
-        if (OutputTransformation is null || e.Handled || e.Key is not (Key.Left or Key.Right or Key.Back or Key.Delete)
+        if (OutputTransformation is null || e.Handled
             || this.FindDescendantOfType<SecureTextPresenter>() is not { } presenter
             || !string.IsNullOrEmpty(presenter.PreeditText)) return false;
         var modifiers = e.KeyModifiers & ~KeyModifiers.Shift;
-        var byWord = modifiers != KeyModifiers.None && modifiers == Application.Current?.PlatformSettings?.HotkeyConfiguration.WholeWordTextActionModifiers;
-        if (modifiers != KeyModifiers.None && !byWord) return false;
+        var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        bool Matches(List<KeyGesture>? gestures) => gestures?.Any(g => g.Matches(e)) == true;
+        var docStart = Matches(extend ? keys?.MoveCursorToTheStartOfDocumentWithSelection : keys?.MoveCursorToTheStartOfDocument);
+        var docEnd = Matches(extend ? keys?.MoveCursorToTheEndOfDocumentWithSelection : keys?.MoveCursorToTheEndOfDocument);
+        var lineStart = Matches(extend ? keys?.MoveCursorToTheStartOfLineWithSelection : keys?.MoveCursorToTheStartOfLine);
+        var lineEnd = Matches(extend ? keys?.MoveCursorToTheEndOfLineWithSelection : keys?.MoveCursorToTheEndOfLine);
+        var boundary = docStart || docEnd || lineStart || lineEnd;
+        var byWord = modifiers != KeyModifiers.None && modifiers == keys?.WholeWordTextActionModifiers;
+        if (!boundary && (e.Key is not (Key.Left or Key.Right or Key.Back or Key.Delete) || modifiers != KeyModifiers.None && !byWord)) return false;
         var deleting = e.Key is Key.Back or Key.Delete;
         if (deleting && (IsReadOnly || extend)) return false;
         var selection = EditingState.Selection;
         var visible = PresentedSelection;
-        if (!extend && visible.Start != visible.End) return false;
+        if (!boundary && !extend && visible.Start != visible.End) return false;
         var forward = deleting ? e.Key == Key.Delete : (e.Key == Key.Right) == (FlowDirection == FlowDirection.LeftToRight);
         var layout = presenter.TextLayout;
-        var index = layout.GetLineIndexFromCharacterIndex(selection.End, !forward);
-        if (layout.TextLines[index] is not OutputTextLine line) return false;
-        var next = line.MoveCursor(selection.End, _cursorAtEnd, forward, e.Key == Key.Back, byWord);
+        if (layout.TextLines[^1] is not OutputTextLine last) return false;
+        (int Offset, bool EndAffinity)? next;
+        if (boundary)
+        {
+            var end = docEnd || lineEnd;
+            var offset = end ? Math.Max(visible.Start, visible.End) : Math.Min(visible.Start, visible.End);
+            var line = layout.TextLines.Cast<OutputTextLine>().FirstOrDefault(l => offset < l.DisplayLineEnd) ?? last;
+            next = line.MoveToBoundary(end, docStart || docEnd, selection.End, _cursorAtEnd);
+        }
+        else
+        {
+            var index = layout.GetLineIndexFromCharacterIndex(selection.End, !forward);
+            var line = (OutputTextLine)layout.TextLines[index];
+            next = line.MoveCursor(selection.End, _cursorAtEnd, forward, e.Key == Key.Back, byWord);
+        }
         if (next is null) return false;
         var previousAnchor = _anchorAtEnd;
         var previousCursor = _cursorAtEnd;

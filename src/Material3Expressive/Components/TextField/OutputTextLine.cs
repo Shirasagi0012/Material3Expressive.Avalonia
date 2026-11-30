@@ -27,6 +27,18 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
     private int Raw(int visual) => map.FromDisplay(Math.Clamp(visual, 0, displayLength)).Start;
     private static int Index(CharacterHit hit) => hit.FirstCharacterIndex + hit.TrailingLength;
 
+    internal int DisplayLineEnd => Math.Min(displayLength, line.FirstTextSourceIndex + line.Length);
+
+    internal (int Offset, bool EndAffinity) MoveToBoundary(bool end, bool document, int raw, bool currentAffinity)
+    {
+        var boundary = line.FirstTextSourceIndex;
+        if (document) boundary = end ? displayLength : 0;
+        else if (end) boundary = Math.Clamp(boundary + line.Length - line.TrailingWhitespaceLength, 0, displayLength);
+        var range = map.FromSource(raw);
+        var current = currentAffinity ? range.End : range.Start;
+        return boundary == current ? (raw, currentAffinity) : Snap(boundary, boundary > current);
+    }
+
     private (int Offset, bool EndAffinity) Snap(int visual, bool forward, double? x = null)
     {
         var raw = map.FromDisplay(Math.Clamp(visual, 0, displayLength));

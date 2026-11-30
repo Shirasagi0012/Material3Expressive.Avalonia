@@ -18,7 +18,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false)
+@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false)
 
 @ParitySuite("state-text-field")
 class StateTextFieldCases {
@@ -54,6 +54,7 @@ class StateTextFieldCases {
         val requester = FocusRequester()
         val probe = Probe()
         val output = when {
+            c.affixes -> OutputTransformation { insert(0, "$"); append(" USD") }
             c.replaceOutput -> OutputTransformation { if (length >= 7) { delete(1, 3); replace(2, 4, "XYZ") } }
             c.output -> OutputTransformation { if (length > 3) insert(3, " -- "); selectAll() }
             else -> null
@@ -77,7 +78,21 @@ class StateTextFieldCases {
             for (frame in 0..32) {
                 val time = frame * 16000L
                 host.advanceTo(time)
-                if (c.replaceOutput) when (frame) {
+                if (c.affixes) when (frame) {
+                    2 -> requester.requestFocus()
+                    4 -> { state.setTextAndPlaceCursorAtEnd("123"); state.edit { selection = TextRange(2) } }
+                    6, 8, 10, 12, 16, 24, 28, 32 -> {
+                        val key = when (frame) {
+                            6, 10, 16 -> Key.MoveHome
+                            8 -> Key.DirectionRight
+                            28 -> Key.DirectionLeft
+                            else -> Key.MoveEnd
+                        }
+                        host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isShiftPressed = frame == 16, isCtrlPressed = frame == 24))
+                        host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isShiftPressed = frame == 16, isCtrlPressed = frame == 24))
+                    }
+                    20 -> type('7')
+                } else if (c.replaceOutput) when (frame) {
                     2 -> requester.requestFocus()
                     4 -> { state.setTextAndPlaceCursorAtEnd("01234567"); state.edit { selection = TextRange(0) } }
                     6, 8, 10, 12, 16, 24, 28, 32 -> {

@@ -12,7 +12,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false);
 
 [ParitySuite("state-text-field")]
 public sealed class StateTextFieldCases
@@ -25,6 +25,7 @@ public sealed class StateTextFieldCases
             yield return new(style, "Atomic edits, directed selection and a native typed replacement", new(outlined));
             yield return new(style + ".output", "Format a draft, navigate a separator, reverse a selection and replace it", new(outlined, Output: true));
             yield return new(style + ".output-replace", "Move and delete across hidden and replaced source ranges", new(outlined, Output: true, ReplaceOutput: true));
+            yield return new(style + ".output-affixes", "Navigate a formatted amount with Home, End and Shift selection", new(outlined, Output: true, Affixes: true));
             yield return new(style + ".ime", "Accepted and rejected selection changes through the platform input method", new(outlined, Ime: true));
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
@@ -50,6 +51,7 @@ public sealed class StateTextFieldCases
             $"{x.OriginalRange.Start},{x.OriginalRange.End}>{x.Range.Start},{x.Range.End}"));
         if (c.Changes) editor.InputTransformation = new(Record);
         if (c.Output) editor.OutputTransformation = b => { if (b.Length > 3) b.Insert(3, " -- "); b.SelectAll(); };
+        if (c.Affixes) editor.OutputTransformation = b => { b.Insert(0, "$"); b.Append(" USD"); };
         if (c.ReplaceOutput) editor.OutputTransformation = b =>
         {
             if (b.Length >= 7) { b.Delete(1, 3); b.Replace(2, 4, "XYZ"); }
@@ -67,7 +69,22 @@ public sealed class StateTextFieldCases
             host.AdvanceTo(time);
             if (c.Output)
             {
-                if (c.ReplaceOutput) switch (frame)
+                if (c.Affixes) switch (frame)
+                {
+                    case 2: editor.Focus(); break;
+                    case 4: state.SetTextAndPlaceCursorAtEnd("123"); state.Edit(b => b.Selection = new(2, 2)); break;
+                    case 6: case 10: case 12: case 16: case 24: case 32:
+                        var key = frame is 6 or 10 or 16 ? Key.Home : Key.End;
+                        var modifiers = frame == 16 ? RawInputModifiers.Shift : frame == 24 ? RawInputModifiers.Control : RawInputModifiers.None;
+                        var physical = key == Key.Home ? PhysicalKey.Home : PhysicalKey.End;
+                        host.Window.KeyPress(key, modifiers, physical, null);
+                        host.Window.KeyRelease(key, modifiers, physical, null);
+                        break;
+                    case 8: Arrow(true); break;
+                    case 20: host.Window.KeyTextInput("7"); break;
+                    case 28: Arrow(false); break;
+                }
+                else if (c.ReplaceOutput) switch (frame)
                 {
                     case 2: editor.Focus(); break;
                     case 4: state.SetTextAndPlaceCursorAtEnd("01234567"); state.Edit(b => b.Selection = new(0, 0)); break;

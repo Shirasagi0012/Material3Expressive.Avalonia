@@ -18,6 +18,35 @@ namespace Material3Expressive.Tests;
 public class StateTextFieldTests
 {
     [AvaloniaFact]
+    public void HomeAndEndUseDisplayedLineAndDocumentBoundaries()
+    {
+        var field = new StateTextField { EditingState = new TextFieldState("12\n34", new(1, 1)),
+            OutputTransformation = buffer => { buffer.Insert(0, "$"); buffer.Append(" USD"); } };
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            Boundary(Key.End);
+            Assert.Equal(new TextSelection(3, 3), field.PresentedSelection); // first line
+            Boundary(Key.End, RawInputModifiers.Control);
+            Assert.Equal(new TextSelection(10, 10), field.PresentedSelection);
+            Boundary(Key.Home, RawInputModifiers.Shift);
+            Assert.Equal(new TextSelection(10, 4), field.PresentedSelection);
+            Assert.Equal(new TextSelection(5, 3), field.EditingState.Selection);
+            Boundary(Key.Home, RawInputModifiers.Control);
+            Assert.Equal(new TextSelection(0, 0), field.PresentedSelection);
+        }
+        finally { window.Close(); }
+
+        void Boundary(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            var physical = key == Key.Home ? PhysicalKey.Home : PhysicalKey.End;
+            window.KeyPress(key, modifiers, physical, null);
+            window.KeyRelease(key, modifiers, physical, null);
+        }
+    }
+
+    [AvaloniaFact]
     public void InsertedNewlineHasTwoVisibleCaretPositionsAtOneSourceOffset()
     {
         var field = new StateTextField { EditingState = new TextFieldState("ab", new(0, 0)),
