@@ -33,6 +33,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
     private bool _reflectingState, _stateFormat;
     private TimeSelection _stateSelection;
     private Panel? _body;
+    private ContentPresenter? _togglePresenter;
     private readonly Control?[] _fields = new Control?[2];
     private readonly TimeSelectorButton?[] _inputSelectors = new TimeSelectorButton?[2];
     private readonly TextBlock?[] _supportingLabels = new TextBlock?[2];
@@ -227,6 +228,12 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
         {
             CancelScrollEffects();
             _lastValue = null;
+            if (_togglePresenter is { } previousToggle)
+            {
+                previousToggle.ContentTemplate = null;
+                previousToggle.Content = null;
+                previousToggle.UpdateChild();
+            }
             _body.Children.Clear();
             _clock = null;
             Array.Clear(_fields);
@@ -261,6 +268,10 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             bool hasToggle = owner.GetValue(TimePicker.ToggleProperty) is { }
                 || owner.GetValue(TimePicker.ToggleTemplateProperty) is { };
             bool sideControls = hasToggle && Vibrant && kind != TimeEntryKind.Dial;
+            _togglePresenter = hasToggle ? new ContentPresenter {
+                Content = owner.GetValue(TimePicker.ToggleProperty),
+                ContentTemplate = owner.GetValue(TimePicker.ToggleTemplateProperty)
+            } : null;
             MaterialTokenKey<double> fieldHeight = kind switch {
                 TimeEntryKind.Scroll => hasToggle ? Comp.TimeScroll.TimeFieldWithToggleContainerHeight : Comp.TimeScroll.TimeFieldContainerHeight,
                 TimeEntryKind.Input => Vibrant
@@ -500,12 +511,9 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         _periods[i] = button;
                         side.Children.Add(button);
                     }
-                side.Children.Add(new ContentPresenter {
-                    Content = owner.GetValue(TimePicker.ToggleProperty),
-                    ContentTemplate = owner.GetValue(TimePicker.ToggleTemplateProperty),
-                    HorizontalContentAlignment = HorizontalAlignment.Center,
-                    VerticalContentAlignment = VerticalAlignment.Center
-                });
+                _togglePresenter!.HorizontalContentAlignment = HorizontalAlignment.Center;
+                _togglePresenter.VerticalContentAlignment = VerticalAlignment.Center;
+                side.Children.Add(_togglePresenter);
                 display.Children.Add(side);
             }
             else if (!Is24Hour)
@@ -549,11 +557,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                 display.Children.Add(periods);
             }
 
-            if (hasToggle && !sideControls)
-                display.Children.Add(new ContentPresenter {
-                    Content = owner.GetValue(TimePicker.ToggleProperty),
-                    ContentTemplate = owner.GetValue(TimePicker.ToggleTemplateProperty)
-                });
+            if (!sideControls && _togglePresenter is not null) display.Children.Add(_togglePresenter);
             main.Children.Add(display);
             if (kind == TimeEntryKind.Dial)
             {

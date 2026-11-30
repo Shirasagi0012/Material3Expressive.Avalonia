@@ -21,6 +21,32 @@ namespace Material3Expressive.Tests;
 public sealed class TimeSideControlTests
 {
     [AvaloniaTheory]
+    [InlineData("dial")]
+    [InlineData("input")]
+    [InlineData("scroll")]
+    public void DirectModeButtonCanMoveBetweenRebuiltPresenters(string entry)
+    {
+        TemplatedControl picker = entry switch { "dial" => new TimePicker(), "input" => new TimeInput(), _ => new TimeScroll() };
+        picker.SetValue(TimePicker.Is24HourProperty, false);
+        picker.SetValue(TimePicker.VariantProperty, TimePickerVariant.Vibrant);
+        var button = new Button { Content = "Switch mode" };
+        picker.SetValue(TimePicker.ToggleProperty, button);
+        var window = Show(picker);
+        try
+        {
+            picker.SetValue(TimePicker.Is24HourProperty, true); Flush(window);
+            Assert.Contains(button, picker.GetVisualDescendants());
+            picker.SetValue(TimePicker.VariantProperty, TimePickerVariant.Standard); Flush(window);
+            Assert.Contains(button, picker.GetVisualDescendants());
+            picker.ClearValue(TimePicker.ToggleProperty); Flush(window);
+            Assert.Null(button.GetVisualParent());
+            picker.SetValue(TimePicker.ToggleProperty, button); Flush(window);
+            Assert.Contains(button, picker.GetVisualDescendants());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false, false)]
     [InlineData(false, true, false)]
     [InlineData(true, false, false)]
