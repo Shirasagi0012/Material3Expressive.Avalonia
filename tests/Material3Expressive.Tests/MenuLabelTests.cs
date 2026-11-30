@@ -7,7 +7,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -45,7 +44,7 @@ public class MenuLabelTests
     }
 
     [AvaloniaFact]
-    public void TrailingLabel_InheritsTypographyColorAndPrecision_WithoutReplacingOverrides()
+    public void TrailingLabel_InheritsTypographyColorAndPaddingToken_WithoutReplacingOverrides()
     {
         var text = new TextBlock { Text = "Ctrl+C" };
         var label = new DropdownMenuItemTrailingLabel { Content = text };
@@ -57,16 +56,16 @@ public class MenuLabelTests
             Assert.Equal(14, text.FontSize);
             Assert.Equal(Brushes.Red, text.Foreground);
             Assert.Equal(default, label.Padding);
-            MaterialPrecisionPointer.SetIsEnabled(root, true); window.UpdateLayout();
+            root.Resources[MaterialTokens.Comp.Menu.TrailingLabelPadding] = new Thickness(0, 0, 6, 0); window.UpdateLayout();
             Assert.Equal(new Thickness(0, 0, 6, 0), label.Padding);
             label.Styles.Add(new Style(s => s.OfType<DropdownMenuItemTrailingLabel>())
                 { Setters = { new Setter(ContentControl.PaddingProperty, new Thickness(2, 3, 4, 5)) } });
-            MaterialPrecisionPointer.SetIsEnabled(root, false); window.UpdateLayout();
+            root.Resources.Clear(); window.UpdateLayout();
             Assert.Equal(new Thickness(2, 3, 4, 5), label.Padding);
             label.Styles.Clear();
             label.Content = "new";
             label.ContentTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock { Text = value, FontSize = 19 });
-            MaterialPrecisionPointer.SetIsEnabled(root, true); window.UpdateLayout();
+            root.Resources[MaterialTokens.Comp.Menu.TrailingLabelPadding] = new Thickness(0, 0, 6, 0); window.UpdateLayout();
             Assert.Equal(19, ((TextBlock)label.Presenter!.Child!).FontSize);
             Assert.Equal(new Thickness(0, 0, 6, 0), label.Padding);
         }

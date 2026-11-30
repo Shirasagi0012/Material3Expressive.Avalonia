@@ -26,13 +26,7 @@ data class AlertDialogConfig(val basic:Boolean=false,val icon:Boolean=true,val t
     val width:Double?=null,val height:Double?=null,val hostWidth:Int=520,val hostHeight:Int=360,
     val contentWidth:Double=160.0,val contentHeight:Double=40.0,val buttonWidth:Double=80.0,
     val colors:String="default",val action:String="none",val allowDismiss:Boolean=true,val minimumInteractiveSize:Double?=null,
-    val precision:Boolean=false,val observeTypography:Boolean=false,val shape:String="default")
-
-@ParitySuite("precision-alert-dialog")
-class PrecisionAlertDialogCases {
-    @ParityScenario("sizing") suspend fun sizing(writer:CaptureWriter) =
-        captureAlertDialog(writer,writer.readConfig<AlertDialogConfig>().action!="none")
-}
+    val observeTypography:Boolean=false,val shape:String="default")
 
 @ParitySuite("alert-dialog")
 class AlertDialogCases {
@@ -47,12 +41,6 @@ class BasicAlertDialogCases {
 
 private suspend fun captureAlertDialog(writer:CaptureWriter,dynamic:Boolean) {
     val config=writer.readConfig<AlertDialogConfig>()
-    @Suppress("UNCHECKED_CAST")
-    val precision=Class.forName("androidx.compose.material3.PrecisionPointer").declaredMethods
-        .single { it.name.startsWith("getShouldUsePrecisionPointerComponentSizing") }.invoke(null) as MutableState<Boolean>
-    val previous=precision.value
-    precision.value=config.precision
-    try {
     val empty:PlatformContext=PlatformContext.Empty()
     val context=object:PlatformContext by empty {
         override val windowInfo=object:WindowInfo by empty.windowInfo {
@@ -84,10 +72,6 @@ private suspend fun captureAlertDialog(writer:CaptureWriter,dynamic:Boolean) {
             times.forEach { advance(it); host.draw(); sample("time-$it") }
         }
         when(config.action) {
-            "precision" -> {
-                change(1000,"precision-on") {precision.value=true}
-                change(2000,"precision-off") {precision.value=false}
-            }
             "minimum" -> {
                 change(1000,"minimum-40") {scene.minimumInteractiveSize=40.0}
                 change(2000,"minimum-44") {scene.minimumInteractiveSize=44.0}
@@ -139,7 +123,6 @@ private suspend fun captureAlertDialog(writer:CaptureWriter,dynamic:Boolean) {
         host.advanceTo(host.timeUs+1000);sample("idle",false)
         } finally { dispatcher.removeInput(navigationInput) }
     }
-    } finally { precision.value=previous }
 }
 
 private class AlertDialogScene(val config:AlertDialogConfig) {

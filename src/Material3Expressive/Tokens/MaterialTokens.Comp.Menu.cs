@@ -14,12 +14,9 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<Thickness> GroupLabelPadding = new("md.comp.menu.group-label-padding");
             public static readonly MaterialTokenKey<double> GroupLabelMinHeight = new("md.comp.menu.group-label-min-height");
             public static readonly MaterialTokenKey<Thickness> TrailingLabelPadding = new("md.comp.menu.trailing-label-padding");
-            public static readonly MaterialTokenKey<Thickness> PrecisionTrailingLabelPadding = new("md.comp.menu.precision-trailing-label-padding");
             public static readonly MaterialTokenKey<Thickness> SupportingItemMargin = new("md.comp.menu.supporting-item-margin");
             public static readonly MaterialTokenKey<double> BaselineContentSpacing = new("md.comp.menu.baseline-content-spacing");
             public static readonly MaterialTokenKey<double> VerticalContentSpacing = new("md.comp.menu.vertical-content-spacing");
-            public static readonly MaterialTokenKey<double> PrecisionContentSpacing = new("md.comp.menu.precision-content-spacing");
-            public static readonly MaterialTokenKey<Thickness> PrecisionItemPadding = new("md.comp.menu.precision-item-padding");
             public static readonly MaterialTokenKey<Thickness> SeparatorMargin = new("md.comp.menu.separator-margin");
             public static readonly MaterialTokenKey<CornerRadius> InactiveGroupShape = new("md.comp.menu.inactive-group-shape");
             public static readonly MaterialTokenKey<Color> BaselineContainer = new("md.comp.menu.baseline-container");
@@ -54,7 +51,6 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<double> BaselineIconSize = new("md.comp.menu.baseline-icon-size");
             public static readonly MaterialTokenKey<double> LeadingIconSize = new("md.comp.menu.leading-icon-size");
             public static readonly MaterialTokenKey<double> TrailingIconSize = new("md.comp.menu.trailing-icon-size");
-            public static readonly MaterialTokenKey<double> PrecisionTrailingIconSize = new("md.comp.menu.precision-trailing-icon-size");
             public static readonly MaterialTokenKey<SpringSpec> ColorAnimation = new("md.comp.menu.color-animation");
             public static readonly MaterialTokenKey<SpringSpec> ShapeAnimation = new("md.comp.menu.shape-animation");
         }

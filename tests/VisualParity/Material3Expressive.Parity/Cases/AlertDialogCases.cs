@@ -22,23 +22,7 @@ public sealed record AlertDialogConfig(bool Basic = false, bool Icon = true, boo
     double? Width = null, double? Height = null, int HostWidth = 520, int HostHeight = 360,
     double ContentWidth = 160, double ContentHeight = 40, double ButtonWidth = 80,
     string Colors = "default", string Action = "none", bool AllowDismiss = true, double? MinimumInteractiveSize = null,
-    bool Precision = false, bool ObserveTypography = false, string Shape = "default");
-
-[ParitySuite("precision-alert-dialog")]
-public sealed class PrecisionAlertDialogCases
-{
-    public static IEnumerable<CaseData<AlertDialogConfig>> Configurations()
-    {
-        foreach (var rtl in new[] { false, true })
-        foreach (var icon in new[] { false, true })
-        foreach (var stack in new[] { false, true })
-        foreach (var action in new[] { "none", "precision" })
-            yield return AlertDialogCases.Data($"sizing.{(rtl ? "rtl" : "ltr")}.{(icon ? "icon" : "no-icon")}.{(stack ? "stack" : "row")}.{action}",
-                new(Rtl: rtl, Icon: icon, ButtonWidth: stack ? 180 : 80, Action: action, Precision: action == "none", ObserveTypography: true));
-    }
-    [ParityScenario("sizing", Data = nameof(Configurations))]
-    public Task Sizing(CaptureWriter writer) => AlertDialogScene.Capture(writer, writer.Metadata.ReadConfig<AlertDialogConfig>().Action != "none");
-}
+    bool ObserveTypography = false, string Shape = "default");
 
 [ParitySuite("alert-dialog")]
 public sealed class AlertDialogCases
@@ -56,8 +40,8 @@ public sealed class AlertDialogCases
                 new(Icon: icon, Title: title, Text: text, Dismiss: dismiss, Dark: dark));
         foreach (var rtl in new[] { false, true })
         {
-            yield return Data($"static.buttons.stack.{(rtl ? "rtl" : "ltr")}", new(Rtl: rtl, ButtonWidth: 180));
-            yield return Data($"static.buttons.row.{(rtl ? "rtl" : "ltr")}", new(Rtl: rtl));
+            yield return Data($"static.buttons.stack.{(rtl ? "rtl" : "ltr")}", new(Rtl: rtl, ButtonWidth: 180, ObserveTypography: true));
+            yield return Data($"static.buttons.row.{(rtl ? "rtl" : "ltr")}", new(Rtl: rtl, ObserveTypography: true));
             yield return Data($"static.height.constrained.{(rtl ? "rtl" : "ltr")}", new(Rtl: rtl, HostHeight: 200, ContentHeight: 300));
         }
         yield return Data("static.height.explicit", new(Height: 300));
@@ -148,7 +132,6 @@ internal sealed class AlertDialogScene
         Dialog = config.Basic ? new BasicAlertDialog() : new AlertDialog();
         if (Dialog is AlertDialog shaped && config.Shape != "default") shaped.Shape = MaterialShapeCases.CreateShape(config.Shape);
         MaterialInteractiveSize.SetMinimum(Dialog, config.MinimumInteractiveSize);
-        MaterialPrecisionPointer.SetIsEnabled(Dialog, config.Precision);
         Dialog.AnimateTransition = config.Action is "transition" or "interrupt" or "immediate";
         Dialog.IsOpen = !Dialog.AnimateTransition;
         Dialog.UsePlatformDefaultWidth = config.PlatformWidth;
@@ -268,9 +251,6 @@ internal sealed class AlertDialogScene
         }
         switch (config.Action)
         {
-            case "precision":
-                Change(1000, "precision-on", () => MaterialPrecisionPointer.SetIsEnabled(scene.Dialog, true));
-                Change(2000, "precision-off", () => MaterialPrecisionPointer.SetIsEnabled(scene.Dialog, false)); break;
             case "minimum":
                 Change(1000, "minimum-40", () => MaterialInteractiveSize.SetMinimum(scene.Dialog, 40));
                 Change(2000, "minimum-44", () => MaterialInteractiveSize.SetMinimum(scene.Dialog, 44));

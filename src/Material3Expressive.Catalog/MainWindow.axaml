@@ -144,9 +144,8 @@
                 <Button Content="Bitmap / vector icons" Click="OnIconDemo" HorizontalAlignment="Left" />
                 <Button Content="CommandBar demo" Click="OnCommandBarDemo" HorizontalAlignment="Left" />
                 <Button Content="ComboBox demo" Click="OnComboBoxDemo" HorizontalAlignment="Left" />
-                <TextBlock Text="Precision pointer sizing" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <CheckBox x:Name="PrecisionSizing" Content="使用精确指针尺寸" IsChecked="False" />
-                <WrapPanel m3:MaterialPrecisionPointer.IsEnabled="{Binding IsChecked, ElementName=PrecisionSizing}">
+                <TextBlock Text="Buttons and toggle buttons" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+                <WrapPanel>
                     <Button Content="Save" Margin="0,0,12,0" />
                     <Button Content="Add" m3:MaterialButton.Icon="{m3:Symbol Add}" Margin="0,0,12,0" />
                     <ToggleButton Content="Pin" m3:MaterialButton.Icon="{m3:Symbol PushPin}" Margin="0,0,12,0" />
@@ -156,7 +155,6 @@
                         <m3:MaterialButton.PressedShape><m3:CutCornerShape TopStart="4" TopEnd="4" BottomEnd="4" BottomStart="4" /></m3:MaterialButton.PressedShape>
                     </ToggleButton>
                     <Button Content="Medium" Classes="medium" Margin="0,0,12,0" />
-                    <Button Content="Standard override" m3:MaterialPrecisionPointer.IsEnabled="False" />
                 </WrapPanel>
                 <TextBlock Text="Card" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <WrapPanel>

@@ -9,15 +9,14 @@ public sealed class ComboBoxMenuAppearanceCases
         foreach (var enabled in new[] { false, true })
         foreach (var rtl in new[] { false, true })
             yield return new($"vibrant.{(selected ? "selected" : "normal")}.{(enabled ? "enabled" : "disabled")}.{(rtl ? "rtl" : "ltr")}",
-                "Expressive precision pointer row and selected check", new("vibrant", Selected: selected, Enabled: enabled,
-                    Rtl: rtl, Dark: rtl, Precision: true, Icon: false, NativeCheck: true, ComboItem: true));
+                "Expressive menu row and selected check", new("vibrant", Selected: selected, Enabled: enabled,
+                    Rtl: rtl, Dark: rtl, Icon: false, NativeCheck: true, ComboItem: true));
     }
 
     public static IEnumerable<CaseData<MenuConfig>> Changes()
     {
-        foreach (var action in new[] { "precision", "reverse" })
-            yield return new($"change.{action}", action, new("vibrant", Selected: action == "precision", Precision: action == "reverse",
-                Icon: false, NativeCheck: true, ComboItem: true, Action: action));
+        yield return new("change.reverse", "Reverse selection during the check animation",
+            new("vibrant", Icon: false, NativeCheck: true, ComboItem: true, Action: "reverse"));
     }
 
     public static IEnumerable<CaseData<ComboBoxConfig>> Popups()

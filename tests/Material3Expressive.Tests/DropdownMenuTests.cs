@@ -13,8 +13,8 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Tokens;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -49,7 +49,7 @@ public class DropdownMenuTests
         Assert.Equal(0, clock.PendingFrameCount);
     }
     [AvaloniaFact]
-    public void ExpressivePopup_InheritsPrecision_AndTracksChangesWhileOpen()
+    public void ExpressivePopup_TracksLayoutTokensWhileOpen()
     {
         using var clock = new MotionTestClockScope();
         var item = new SelectableDropdownMenuItem { Content = new Border { Width = 48, Height = 16 } };
@@ -58,15 +58,18 @@ public class DropdownMenuTests
         var (window, _) = Show(menu);
         try
         {
-            MaterialPrecisionPointer.SetIsEnabled(menu, true);
+            menu.Resources[MaterialTokens.Comp.Menu.VerticalItemPadding] = new Thickness(16, 12, 10, 12);
+            menu.Resources[MaterialTokens.Comp.Menu.VerticalContentSpacing] = 12d;
             menu.IsOpen = true; Flush(window); Advance(clock, window, 100);
             Assert.Equal(new Thickness(16, 12, 10, 12), item.Padding);
             Assert.Equal(12, item.LeadingSpacing);
-            MaterialPrecisionPointer.SetIsEnabled(group, false); Flush(window);
+            group.Resources[MaterialTokens.Comp.Menu.VerticalItemPadding] = new Thickness(12);
+            group.Resources[MaterialTokens.Comp.Menu.VerticalContentSpacing] = 8d;
+            Flush(window);
             Assert.Equal(new Thickness(12), item.Padding); Assert.Equal(8, item.LeadingSpacing);
-            group.ClearValue(MaterialPrecisionPointer.IsEnabledProperty); Flush(window);
+            group.Resources.Clear(); Flush(window);
             Assert.Equal(new Thickness(16, 12, 10, 12), item.Padding);
-            MaterialPrecisionPointer.SetIsEnabled(menu, false); Flush(window);
+            menu.Resources.Clear(); Flush(window);
             Assert.Equal(new Thickness(12), item.Padding);
         }
         finally { window.Close(); }

@@ -909,7 +909,7 @@ public class ComboBoxTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void OpenExpressiveMenuTracksInheritedPalettePrecisionAndExplicitOverrides(bool explicitItems)
+    public void OpenExpressiveMenuTracksInheritedPaletteSpacingAndExplicitOverrides(bool explicitItems)
     {
         using var clock = new MotionTestClockScope();
         var window = Show(out var box);
@@ -932,7 +932,7 @@ public class ComboBoxTests
             Color Brush(IBrush? value) => Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
             Assert.Equal(8, layout.Spacing);
             MenuAppearance.SetColorStyle(box, MenuColorStyle.Vibrant);
-            MaterialPrecisionPointer.SetIsEnabled(box, true);
+            box.Resources[Comp.ComboBox.ItemLeadingSpacing] = 12d;
             Settle(clock, window);
             Assert.Equal(12, layout.Spacing);
             Assert.Equal(Expected(Comp.Menu.VibrantContainer), Brush(surface.Background));

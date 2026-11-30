@@ -60,15 +60,17 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 
 固定 Menu.kt 在有 supportingText 时为选项上下各增加 2 DIP，主标签与说明纵排，尾部内容在 Row 中最后测量。ComboBoxItem 与原生 MenuItem 共用 NativeMenuRow 和可选内容的 MenuAppearance 附加属性，保留 ExposedDropdownMenu 示例的主标签字号及水平内容留白。可见槽测量后重新排列，即使整行仍由 Surface 分配相同高度，内容也会按新尺寸居中。
 
-`combo-box-item-content` 的 20 个双端用例均在原门禁内，所有几何读数一致、零捕获错误、重复稳定。覆盖实时增删、受限宽度、自定义排列、禁用与 RTL；文字槽采用可测量的非文字内容。真实 Popup 的行为测试另含仅模板内容的创建与移除。
+`combo-box-item-content` 覆盖实时增删、受限宽度、自定义排列、禁用与 RTL；文字槽采用可测量的非文字内容。真实 Popup 的行为测试另含仅模板内容的创建与移除。
 
-## Vibrant 菜单与精确指针
+## Vibrant 菜单
 
 原来的配色来自 ExposedDropdownMenuSample 的单组 Standard 选择。依据本轮授权，Expressive 项也可通过已有的 MenuAppearance.ColorStyle 消费固定 MenuDefaults.kt 的 groupVibrantContainerColor 与 selectableItemVibrantColors。Popup 和原生容器沿逻辑树继承，禁用色优先于选中色；选中背景继续使用 MenuItemChrome 的颜色动画。Baseline 行使用它自己的 DropdownMenuItem 主题，显式 MenuBackground 继续覆盖默认表面色。
 
-固定的 DropdownMenuItemHorizontalArrangement 在精确指针模式下将 leading spacing 从 8 提高到 12 DIP。SelectableDropdownMenuItem 收到的是 exposed 示例显式传入的 ItemContentPadding，因此精确模式不会替换这个参数，勾的 LeadingIconSize 和行高也无需变化。
+表现型选项使用 `Comp.ComboBox.ItemLeadingSpacing` 提供 8 DIP 的默认槽间距。16 DIP 的水平内边距来自
+固定 ExposedDropdownMenuSample 显式传入的 `ItemContentPadding`，由独立的 `Comp.ComboBox.ItemPadding` 提供。
 
-双端 `combo-box-menu-appearance` 的 8 个静态行及 2 个间距切换/选择反向场景均在原门禁内。明暗真实弹层另两例的菜单配色、行位置与勾号一致，整图仍有字段选中值差异：原生选择框呈现选中项标记，Compose 夹具的锚点内容为空。保留两张整图及各自读数，运行 `20261129-163435-237cdf18`。
+`combo-box-menu-appearance` 覆盖明暗、RTL、静态选项、动态选择反转与真实 Popup。Popup 整图有已知的字段选中值差异。
+原生选择框呈现选中项标记，Compose 夹具的锚点内容为空。
 
 ## 菜单项水平排列
 

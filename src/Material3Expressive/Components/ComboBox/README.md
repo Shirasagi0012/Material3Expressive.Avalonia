@@ -155,11 +155,10 @@ Expressive 选项通过 `MenuAppearance.LeadingIcon` 和 `SelectedLeadingIcon` �
 项内容默认按逻辑起点排列，可通过 ComboBoxItem.HorizontalContentAlignment 覆盖。
 Catalog 另有独立项预览按钮，可在不关闭弹层的情况下观察快速反选效果。
 
-Expressive 菜单使用共享的 `MenuAppearance.ColorStyle`。设置 `Vibrant` 会同时切换弹出表面、普通行、选中行、禁用行和勾号的色彩，单项可以单独覆盖。设置 `MaterialPrecisionPointer.IsEnabled="True"` 后，勾号槽与文字间距从 8 DIP 变为 12 DIP。官方 exposed 示例显式传入的 16 DIP 水平内边距保持原值。上述属性支持菜单打开期间切换，显式 MenuBackground 仍优先。
+Expressive 菜单使用共享的 `MenuAppearance.ColorStyle`。设置 `Vibrant` 会同时切换弹出表面、普通行、选中行、禁用行和勾号的色彩，单项可以单独覆盖。勾号槽与文字的默认间距为 8 DIP，可通过 `Comp.ComboBox.ItemLeadingSpacing` 定制。配色和间距支持在菜单打开时更新，显式 `MenuBackground` 优先。
 
 ```xml
 <ComboBox m3:MenuAppearance.ColorStyle="Vibrant"
-          m3:MaterialPrecisionPointer.IsEnabled="True"
           ItemsSource="{Binding Cities}" />
 ```
 

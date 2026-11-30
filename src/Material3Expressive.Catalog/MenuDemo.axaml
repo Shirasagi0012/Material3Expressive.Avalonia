@@ -6,7 +6,7 @@
         <m3:MaterialInteractionSource x:Key="PreviewSource" />
     </Window.Resources>
     <ScrollViewer>
-    <StackPanel Margin="24" Spacing="20" m3:MaterialPrecisionPointer.IsEnabled="{Binding #NativePrecision.IsChecked}">
+    <StackPanel Margin="24" Spacing="20">
         <TextBlock Text="Exposed dropdown fields" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
         <TextBlock Text="Editable text, selection and menu expansion are independent. Use Up/Down to enter the menu." TextWrapping="Wrap" />
         <m3:ExposedDropdownMenuBox x:Name="EditableOptions" Width="280" HorizontalAlignment="Left" ExpandedChangeRequested="OnExpandedOptions">
@@ -43,7 +43,6 @@
         <TextBlock Text="MaterialMenuFlyout · animated native menus" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
         <TextBlock Text="Native commands, check states and keyboard navigation; the top-level popup animates on open and close." TextWrapping="Wrap" />
         <TextBlock Text="Vertical Standard / Vertical Vibrant / Baseline" TextWrapping="Wrap" />
-        <CheckBox x:Name="NativePrecision" Content="Precision sizing for native menus" />
         <StackPanel Orientation="Horizontal" Spacing="16">
             <Button Content="Standard">
                 <Button.Flyout>
@@ -126,7 +125,6 @@
         <TextBlock Text="Independent DropdownMenu" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
         <StackPanel Orientation="Horizontal" Spacing="16">
             <Button x:Name="DropdownAnchor" Content="Dropdown" Click="OnDropdown" />
-            <CheckBox x:Name="PrecisionMenu" Content="Precision sizing" />
             <CheckBox Content="Cut container" Click="OnContainerShape" />
             <Button x:Name="GroupedAnchor" Content="Grouped / selectable" Click="OnGrouped" />
         </StackPanel>
@@ -138,7 +136,7 @@
             <Separator />
             <m3:DropdownMenuItem Content="Unavailable" IsEnabled="False" />
         </m3:DropdownMenu>
-        <m3:DropdownMenuPopup m3:MaterialPrecisionPointer.IsEnabled="{Binding #PrecisionMenu.IsChecked}" x:Name="Grouped" PlacementTarget="{Binding #GroupedAnchor}"
+        <m3:DropdownMenuPopup x:Name="Grouped" PlacementTarget="{Binding #GroupedAnchor}"
                               DismissRequested="OnDropdownDismiss" m3:MenuAppearance.ColorStyle="Standard">
             <m3:DropdownMenuPopup.ItemsPanel>
                 <ItemsPanelTemplate>

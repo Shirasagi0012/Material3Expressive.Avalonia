@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 data class MenuConfig(val variant:String="standard", val selected:Boolean=false, val enabled:Boolean=true,
     val dark:Boolean=false, val rtl:Boolean=false, val icon:Boolean=true, val width:Double=200.0,
     val contentWidth:Double=48.0, val contentHeight:Double=16.0, val action:String="none", val selectedIcon:Boolean=false, val nativeCheck:Boolean=false, val autoWidth:Boolean=false, val comboItem:Boolean=false,
-    val precision:Boolean=false,val trailing:Boolean=false,val path:String="none",val arrangement:String?=null,val supporting:Boolean=false)
+    val trailing:Boolean=false,val path:String="none",val arrangement:String?=null,val supporting:Boolean=false)
 
 @ParitySuite("menu")
 class MenuCases {
@@ -34,12 +34,6 @@ class MenuCases {
     @ParityScenario("native-check") suspend fun nativeCheck(writer:CaptureWriter)=capture(writer,false)
     internal suspend fun capture(writer:CaptureWriter,dynamic:Boolean) {
         val config=writer.readConfig<MenuConfig>()
-        @Suppress("UNCHECKED_CAST")
-        val precision=Class.forName("androidx.compose.material3.PrecisionPointer").declaredMethods
-            .single { it.name.startsWith("getShouldUsePrecisionPointerComponentSizing") }.invoke(null) as MutableState<Boolean>
-        val previous=precision.value
-        precision.value=config.precision
-        try {
         ComposeHost(writer,320,160).use { host ->
             val scene=Scene(config)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
@@ -67,10 +61,6 @@ class MenuCases {
                     change(401000,"remove-support"){scene.hasSupporting=false}
                     change(417000,"remove-tail"){scene.hasTrailing=false}
                 }
-                "precision" -> {
-                    change(1000,"precision-on") {precision.value=true}
-                    change(2000,"precision-off") {precision.value=false}
-                }
                 "icon-enter", "icon-exit" -> {
                     change(1000,"toggle-selection") {scene.selected=!config.selected};times(16000,32000,64000)
                     change(65000,"add-leading") {scene.hasIcon=true};times(80000,96000,160000,400000)
@@ -96,7 +86,6 @@ class MenuCases {
                 }
             }
         }
-        } finally { precision.value=previous }
     }
     private object NotchedShape:Shape {
         override fun createOutline(size:Size,layoutDirection:LayoutDirection,density:Density):Outline=Outline.Generic(Path().apply {

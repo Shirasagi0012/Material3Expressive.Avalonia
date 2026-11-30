@@ -4,45 +4,41 @@ using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Parity;
 
-public sealed record NativeMenuPrecisionConfig(string Kind = "native", bool Precision = false, bool Rtl = false,
+public sealed record NativeMenuLayoutConfig(string Kind = "native", bool Rtl = false,
     bool DefaultIconSize = true, bool Supporting = false, double Width = 200, bool Dark = false,
-    bool CustomPadding = false, string Action = "none");
+    bool CustomPadding = false);
 
-[ParitySuite("native-menu-precision")]
-public sealed class NativeMenuPrecisionCases
+[ParitySuite("native-menu-layout")]
+public sealed class NativeMenuLayoutCases
 {
-    public static IEnumerable<CaseData<NativeMenuPrecisionConfig>> StaticCases()
+    public static IEnumerable<CaseData<NativeMenuLayoutConfig>> StaticCases()
     {
         foreach (var kind in new[] { "native", "ordinary", "checkable", "selectable" })
-        foreach (var precision in new[] { false, true })
         foreach (var rtl in new[] { false, true })
         foreach (var hint in new[] { false, true })
-            yield return new($"static.{kind}.{(precision ? "precise" : "normal")}.{(rtl ? "rtl" : "ltr")}.{(hint ? "icon" : "small")}",
-                "Menu padding, arrangement and trailing size", new(kind, precision, rtl, hint));
+            yield return new($"static.{kind}.{(rtl ? "rtl" : "ltr")}.{(hint ? "icon" : "small")}",
+                "Menu padding, arrangement and trailing size", new(kind, rtl, hint));
         foreach (var kind in new[] { "native", "selectable" })
         foreach (var rtl in new[] { false, true })
         {
-            foreach (var precision in new[] { false, true })
-                yield return new($"static.{kind}.natural.{(precision ? "precise" : "normal")}.{(rtl ? "rtl" : "ltr")}",
-                    "Natural width includes effective padding and icon hint", new(kind, precision, rtl, Width: 0));
+            yield return new($"static.{kind}.natural.{(rtl ? "rtl" : "ltr")}",
+                "Natural width includes effective padding and icon hint", new(kind, rtl, Width: 0));
             yield return new($"static.{kind}.supporting.{(rtl ? "rtl" : "ltr")}", "Supporting content and explicit small trailing content",
-                new(kind, true, rtl, false, Supporting: true));
-            yield return new($"static.{kind}.constrained.{(rtl ? "rtl" : "ltr")}", "Constrained precision content", new(kind, true, rtl, Width: 90));
-            yield return new($"static.{kind}.override.{(rtl ? "rtl" : "ltr")}", "Explicit padding remains authoritative", new(kind, true, rtl, CustomPadding: true));
+                new(kind, rtl, false, Supporting: true));
+            yield return new($"static.{kind}.constrained.{(rtl ? "rtl" : "ltr")}", "Constrained menu content", new(kind, rtl, Width: 90));
+            yield return new($"static.{kind}.override.{(rtl ? "rtl" : "ltr")}", "Explicit padding remains authoritative", new(kind, rtl, CustomPadding: true));
         }
-        yield return new("static.native.dark", "Dark precision colors", new(Precision: true, Dark: true));
+        yield return new("static.native.dark", "Dark menu colors", new(Dark: true));
     }
-    public static IEnumerable<CaseData<NativeMenuPrecisionConfig>> DynamicCases()
+    public static IEnumerable<CaseData<NativeMenuLayoutConfig>> DynamicCases()
     {
         foreach (var kind in new[] { "native", "selectable" })
         foreach (var rtl in new[] { false, true })
-        foreach (var action in new[] { "mode", "press" })
-            yield return new($"dynamic.{kind}.{action}.{(rtl ? "rtl" : "ltr")}", "Precision changes during active use", new(kind, Rtl: rtl, Action: action));
+            yield return new($"dynamic.{kind}.press.{(rtl ? "rtl" : "ltr")}", "Menu press and release", new(kind, Rtl: rtl));
     }
     [ParityScenario("static", Data = nameof(StaticCases))]
     public Task Static(CaptureWriter writer) => Capture(writer, false);
@@ -51,7 +47,7 @@ public sealed class NativeMenuPrecisionCases
 
     private static async Task Capture(CaptureWriter writer, bool dynamic)
     {
-        var c = writer.Metadata.ReadConfig<NativeMenuPrecisionConfig>();
+        var c = writer.Metadata.ReadConfig<NativeMenuLayoutConfig>();
         await using var host = new AvaloniaHost(writer, 320, 160);
         MenuCases.SetColors(host, c.Dark);
         if (c.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
@@ -83,7 +79,6 @@ public sealed class NativeMenuPrecisionCases
         var allocation = new Grid { Children = { item } };
         if (c.Width > 0) allocation.Width = c.Width;
         TextElement.SetForeground(allocation, new SolidColorBrush((Color)host.Window.FindResource(Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSurface)!));
-        MaterialPrecisionPointer.SetIsEnabled(allocation, c.Precision);
         host.Mount(CaseDefaults.Center(allocation)); host.Frame(-1000); host.Frame(0);
         void Sample(string id)
         {
@@ -98,21 +93,10 @@ public sealed class NativeMenuPrecisionCases
         long next = 16000;
         void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Mode(long time, bool precise, string id) { Advance(time); MaterialPrecisionPointer.SetIsEnabled(allocation, precise); host.Draw(); Sample(id); }
-        if (c.Action == "mode")
-        {
-            Mode(1000, true, "precision-on"); Times(16000);
-            Mode(17000, false, "precision-off"); Times(32000);
-            Mode(33000, true, "precision-again"); Times(48000);
-        }
-        else
-        {
-            var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), host.Window)!.Value;
-            Advance(1000); host.Input("move", center); host.Draw();
-            Advance(2000); host.Input("down", center); host.Draw(); Sample("pressed"); Times(16000, 32000);
-            Mode(33000, true, "precision-pressed"); Times(48000, 64000);
-            Advance(65000); host.Input("up", center); host.Draw(); Sample("released"); Times(80000, 240000, 400000);
-        }
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), host.Window)!.Value;
+        Advance(1000); host.Input("move", center); host.Draw();
+        Advance(2000); host.Input("down", center); host.Draw(); Sample("pressed"); Times(16000, 32000, 48000, 64000);
+        Advance(65000); host.Input("up", center); host.Draw(); Sample("released"); Times(80000, 240000, 400000);
     }
 
     // A geometric icon consumes the same inherited size hint as MaterialSymbol, avoiding font rasterization.

@@ -7,13 +7,7 @@
       <Setter Property="VerticalAlignment" Value="Top" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="VerticalContentAlignment" Value="Top" />
-      <Setter Property="Padding">
-        <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}">
-          <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource Self}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.TrailingLabelPadding}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.PrecisionTrailingLabelPadding}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.TrailingLabelPadding}}" />
       <Setter Property="Template"><ControlTemplate>
         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -183,27 +177,9 @@
       <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelLarge}" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="IsExpressive" Value="True" />
-      <Setter Property="Padding">
-        <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}">
-          <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource Self}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.VerticalItemPadding}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.PrecisionItemPadding}" />
-        </MultiBinding>
-      </Setter>
-      <Setter Property="LeadingSpacing">
-        <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}">
-          <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource Self}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.VerticalContentSpacing}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.PrecisionContentSpacing}" />
-        </MultiBinding>
-      </Setter>
-      <Setter Property="TrailingSpacing">
-        <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}">
-          <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource Self}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.VerticalContentSpacing}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.PrecisionContentSpacing}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalItemPadding}}" />
+      <Setter Property="LeadingSpacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalContentSpacing}}" />
+      <Setter Property="TrailingSpacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalContentSpacing}}" />
       <Setter Property="CornerRadius"><Setter.Value><MultiBinding Converter="{StaticResource DropdownShapeConverter}" ConverterParameter="Shape">
         <Binding Path="Shapes" RelativeSource="{RelativeSource Self}" /><m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.ItemShape}" />
       </MultiBinding></Setter.Value></Setter>
@@ -268,15 +244,8 @@
                     Foreground="{TemplateBinding Foreground}" IsVisible="False" m3:MaterialText.Style="{m3:Typography BodyMedium}" />
               </StackPanel>
               <m3:DropdownMenuSlotPresenter x:Name="PART_Trailing" HorizontalContentAlignment="Center" Content="{TemplateBinding TrailingContent}" ContentTemplate="{TemplateBinding TrailingContentTemplate}"
-                  PreferredMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.TrailingIconSize}}" Foreground="{TemplateBinding TrailingContentColor}">
-                <m3:MaterialSymbol.DefaultSize>
-                  <MultiBinding Converter="{x:Static m3:MenuPrecisionDefaults.Value}" Priority="Template">
-                    <Binding Path="(m3:MaterialPrecisionPointer.IsEnabled)" RelativeSource="{RelativeSource TemplatedParent}" />
-                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.TrailingIconSize}" />
-                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.PrecisionTrailingIconSize}" />
-                  </MultiBinding>
-                </m3:MaterialSymbol.DefaultSize>
-              </m3:DropdownMenuSlotPresenter>
+                  PreferredMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.TrailingIconSize}}" Foreground="{TemplateBinding TrailingContentColor}"
+                  m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.TrailingIconSize}}" />
             </m3:DropdownMenuItemLayout>
           </m3:MaterialSurface>
         </m3:MenuItemChrome>

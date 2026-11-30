@@ -4,13 +4,12 @@ using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Parity;
 
-public sealed record MenuLabelConfig(bool Group = true, bool Rtl = false, bool Precision = false,
+public sealed record MenuLabelConfig(bool Group = true, bool Rtl = false,
     double ContentWidth = 24, double ContentHeight = 12, double AvailableWidth = 360,
-    double Width = 0, double Height = 0, bool CustomPadding = false, bool Dynamic = false, bool InMenu = false);
+    double Width = 0, double Height = 0, bool CustomPadding = false, bool InMenu = false);
 
 [ParitySuite("menu-label")]
 public sealed class MenuLabelCases
@@ -22,17 +21,13 @@ public sealed class MenuLabelCases
         {
             var prefix = $"{(group ? "group" : "trailing")}.{(rtl ? "rtl" : "ltr")}";
             yield return new(prefix, prefix, new(group, rtl));
-            yield return new(prefix + ".precision", prefix, new(group, rtl, Precision: true));
-            yield return new(prefix + ".custom", prefix, new(group, rtl, Precision: true, CustomPadding: true));
+            yield return new(prefix + ".custom", prefix, new(group, rtl, CustomPadding: true));
             yield return new(prefix + ".narrow", prefix, new(group, rtl, AvailableWidth: 28));
             yield return new(prefix + ".wide-content", prefix, new(group, rtl, ContentWidth: 320));
             yield return new(prefix + ".explicit", prefix, new(group, rtl, Width: 320, Height: 20));
             yield return new(prefix + ".tall", prefix, new(group, rtl, ContentHeight: 48));
             if (!group)
-            {
-                yield return new(prefix + ".dynamic", prefix, new(group, rtl, Dynamic: true));
-                yield return new(prefix + ".menu", prefix, new(group, rtl, Dynamic: true, InMenu: true));
-            }
+                yield return new(prefix + ".menu", prefix, new(group, rtl, InMenu: true));
         }
     }
 
@@ -56,15 +51,8 @@ public sealed class MenuLabelCases
             VerticalAlignment = VerticalAlignment.Center, FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Children = { component } };
         TextElement.SetForeground(allocation, Brushes.Navy);
-        MaterialPrecisionPointer.SetIsEnabled(allocation, c.Precision);
         host.Mount(CaseDefaults.Center(allocation)); host.Frame(-1000); host.Frame(0);
-        Sample("initial");
-        if (c.Dynamic)
-        {
-            host.AdvanceTo(1000); MaterialPrecisionPointer.SetIsEnabled(allocation, true); host.Frame(1000); Sample("precision-on");
-            host.AdvanceTo(2000); MaterialPrecisionPointer.SetIsEnabled(allocation, false); host.Frame(2000); Sample("precision-off");
-        }
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id,
+        writer.Submit(host.Snapshot("initial", "initial",
         [new("label", "label", null, Geometry(label)), new("content", "content", "label", Geometry(content))]));
         Measurement[] Geometry(Control control) => AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size").ToArray();
     }

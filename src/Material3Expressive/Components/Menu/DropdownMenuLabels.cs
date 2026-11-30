@@ -32,5 +32,5 @@ public class DropdownMenuGroupLabel : ContentControl
     }
 }
 
-/// <summary>A menu trailing label, with label typography and direction-aware precision padding.</summary>
+/// <summary>A menu trailing label, with label typography and direction-aware padding.</summary>
 public class DropdownMenuItemTrailingLabel : ContentControl;

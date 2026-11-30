@@ -16,7 +16,7 @@ namespace Material3Expressive.Parity;
 public sealed record MenuConfig(string Variant = "standard", bool Selected = false, bool Enabled = true,
     bool Dark = false, bool Rtl = false, bool Icon = true, double Width = 200,
     double ContentWidth = 48, double ContentHeight = 16, string Action = "none", bool SelectedIcon = false, bool NativeCheck = false, bool AutoWidth = false, bool ComboItem = false,
-    bool Precision = false, bool Trailing = false, string Path = "none", string? Arrangement = null, bool Supporting = false);
+    bool Trailing = false, string Path = "none", string? Arrangement = null, bool Supporting = false);
 
 [ParitySuite("menu")]
 public sealed class MenuCases
@@ -150,7 +150,6 @@ public sealed class MenuCases
                 : config.Path == "generic" ? new MenuNotchedShape() : null);
         }
         item.IsEnabled = config.Enabled;
-        MaterialPrecisionPointer.SetIsEnabled(item, config.Precision);
         MenuAppearance.SetColorStyle(item, config.Variant == "vibrant" ? MenuColorStyle.Vibrant : MenuColorStyle.Standard);
         var allocation = new Grid { Width = config.Width, Children = { item } };
         // The Compose fixture supplies DropdownMenu's ambient content color around the
@@ -225,9 +224,6 @@ public sealed class MenuCases
                 Change(401000, "remove-support", () => MenuAppearance.SetSupportingText(option, null));
                 Change(417000, "remove-tail", () => MenuAppearance.SetTrailingContent(option, null));
                 break;
-            case "precision":
-                Change(1000, "precision-on", () => MaterialPrecisionPointer.SetIsEnabled(item, true));
-                Change(2000, "precision-off", () => MaterialPrecisionPointer.SetIsEnabled(item, false)); break;
             case "icon-enter": case "icon-exit":
                 Change(1000, "toggle-selection", () => select(!config.Selected)); Times(16000, 32000, 64000);
                 Change(65000, "add-leading", () => SetIcon(icon));

@@ -8,7 +8,7 @@
       <TextBlock Text="Native selection and editable text, with the read-only exposed dropdown menu." TextWrapping="Wrap" />
       <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="28" RowSpacing="24">
         <TextBlock Text="Filled · Vibrant menu" /><TextBlock Grid.Column="1" Text="Outlined" />
-        <ComboBox Grid.Row="1" m3:MenuAppearance.ColorStyle="Vibrant" m3:MaterialPrecisionPointer.IsEnabled="True" m3:MaterialComboBox.Label="City" PlaceholderText="Choose a city"
+        <ComboBox Grid.Row="1" m3:MenuAppearance.ColorStyle="Vibrant" m3:MaterialComboBox.Label="City" PlaceholderText="Choose a city"
                   m3:MaterialComboBox.SupportingText="The menu matches this field" SelectedIndex="0">
           <ComboBoxItem>Shanghai</ComboBoxItem>
           <ComboBoxItem m3:MenuAppearance.HorizontalArrangement="SpaceBetween" m3:MenuAppearance.SupportingText="Zhejiang"

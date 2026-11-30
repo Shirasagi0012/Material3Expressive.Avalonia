@@ -14,7 +14,7 @@ public sealed class ComboBoxItemContentCases
         foreach (var arrangement in new[] { "center", "spacebetween", "overlap" })
         foreach (var width in new[] { 94, 240 })
             yield return new($"layout.{arrangement}.{width}", "Constrained and custom arrangements", new("vibrant",
-                Width: width, Precision: true, Dark: true, Selected: true, Enabled: width != 94, Rtl: width == 94,
+                Width: width, Dark: true, Selected: true, Enabled: width != 94, Rtl: width == 94,
                 Icon: false, NativeCheck: true, ComboItem: true, Supporting: true, Trailing: true, Arrangement: arrangement));
     }
 

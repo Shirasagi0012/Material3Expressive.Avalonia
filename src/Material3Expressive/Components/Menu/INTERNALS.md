@@ -39,25 +39,12 @@ scale 从 .8、alpha 从 0 入场，分别使用 FastSpatial / FastEffects。外
 
 `MenuIntrinsicWidth` 先以无界宽度查询自然尺寸，仅当调用方约束更窄时重新测量，保证动态内容增宽能触发父级测量。
 Separator 按最终列宽 Stretch。小图标槽保留内容实际测量尺寸，箭头和勾选标记保留 24×24 画布后缩放到槽尺寸。
-首尾组 / 项的组合圆角取 reference ShapeTokens，普通圆角保持 Token 绑定。Core precision pointer 分支默认未启用。
+首尾组 / 项的组合圆角取 reference ShapeTokens，普通圆角保持 Token 绑定。
 
-沿用共享决定 §34 的显式继承环境，独立 Expressive / Checkable / Selectable 及原生 Vertical 主题
-直接选择固定两端 `MenuDefaults.kt` 的实时 getter：
-`itemHorizontalArrangement` 间距 12 DIP、`DropdownMenuSelectableItemContentPadding` 为 16/12/10/12。
-本轮维护者授权补齐原生分支及默认尾图标尺寸；既有 Padding 和 spacing 属性承载主题默认值，
-调用方样式/局部值优先，无新菜单状态或高度算法。
-原先默认关闭的理由仍成立：固定 Core 桌面监听为空，不能自动检测鼠标开启。
-此前原生模板未消费此环境，现在复用相同 converter 与 Token 关系；Baseline 和菜单栏顶层保留自身常量路径。
-`MenuDefaults.TrailingIconSize` 通过已有 MaterialSymbol.DefaultSize 提示提供 20/24 DIP，原生 chevron 使用同一有效值。
-显式尺寸和任意内容保持自身测量，不改变尾槽 20 DIP 默认最小宽度；它直接来自固定 SegmentedMenuTokens，
-并非 precision 的推荐图标大小。独立尾槽改用语义对应的 TrailingIconSize Token，默认值仍为 20；
-此前只覆盖 LeadingIconSize 来同时修改尾槽的调用方，须显式覆盖 TrailingIconSize，precision 推荐尺寸另用 PrecisionTrailingIconSize。
-未增加公开专用图标类型。原生实际 Popup 和子菜单通过框架继承保留运行时更新与关闭重开。
-
-本次 `precision-menu-item-delivery` 16 例 / 32 个采样全部 equal，零执行错误，重复/额外截图稳定；
-已查看首尾图标场景的真实双端图像。相关菜单/精确指针行为测试 112 项通过，包含真实 Popup 打开后的继承和局部覆盖。
-最终解决方案构建通过，保留 6 项既有警告。这是先前范围的记录，不覆盖后补的尾图标默认尺寸。
-新的尾图标实际测量参与项目高度计算，原有选中图标动画参数不变。
+独立 Expressive / Checkable / Selectable 项和原生 Vertical 主题从标准组件 Token 读取 8 DIP
+槽间距与 12 DIP 留白。通过同一 `TrailingIconSize` Token 提供 20 DIP 尾部图标提示和尾槽的默认最小宽度，
+原生子菜单箭头也使用该尺寸。显式尺寸和任意尾部内容保留自身测量，实际测量尺寸参与项目高度计算。
+原生 Flyout 和子菜单在打开时解析锚点作用域的尺寸资源。
 
 选中图标的可见宽度按动画排列，弹层自然宽度读取保留内容的完整宽度。进入初始零宽也需使父级测量失效。
 目标在 composition 对应帧合并，宽度 spring 使用上游泛型规格的 0.01 阈值。退出完成后释放内容和模板，反向保留运行状态。
@@ -116,8 +103,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
 - 本轮剩余移植授权新增分组标题和尾部标签 ContentControl，直接消费固定两端 MenuDefaults.kt。
   原生 Content/ContentTemplate 表达上游内容 lambda；LabelLarge 通过现有 MaterialText 合并，前景色继续继承。
   GroupLabel 的 sizeIn 在测量中约束默认最小/最大尺寸，不能写为原生 MinWidth=112 而溢出窄父容器；
-  显式尺寸位于默认约束外，内容不继承最小尺寸。TrailingLabel 的 precision padding 为实时 getter，
-  通过主题优先级选择 Token；RTL 使用现有逻辑布局镜像。没有破坏性 API 迁移。
+  显式尺寸位于默认约束外，内容按自身约束测量。TrailingLabel 通过主题绑定留白 Token，RTL 使用现有逻辑布局镜像。
 
 - 维护者批准原生 MenuFlyout 采用 Vertical / Baseline 两套 ControlTheme，Standard / Vibrant 用附加属性切换，原生选择、定位、焦点和关闭行为保留。
 - 原生主菜单及子菜单的自绘阴影和平台阴影提示均关闭。这项已确认适配针对平台矩形阴影与圆角不匹配，独立 DropdownMenu 继续采用窗口内 Material 阴影。
@@ -129,18 +115,12 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
 
 ## 4. 验证入口
 
-- `NativeMenuPrecisionTests` 覆盖原生与独立项的尺寸环境、真实 Popup/子菜单继承、重开、局部关闭、
-  样式与 Token 覆盖、默认尾图标/显式尺寸及窄约束；`NativeMenuPrecisionCases.cs/.kt` 的
-  `native-menu-precision` 族覆盖四入口、LTR/RTL、深色、支持内容、显式 padding 和按压期间切换。
-  `native-menu-precision-verified` 的 61 例为 45 equal / 16 different，执行错误为零且重复稳定。
-  已检查实际原图；固定宽度/窄约束的 45 个静态用例均逐像素相等。8 个动态用例在非帧 setter 当刻，
-  本地已更新布局、Core 仍使用旧重组值；下一帧几何相等，后续按压图像相等或在原容差内。
-  另 8 个没有外层宽度约束的裸项目，Core 的 fillMaxWidth 填满 320 DIP，而本地按内容收缩为 136/150 DIP；
-  这属于此前自然测量边界，尚未接受，不由精确模式的新静态通过结果消除。
-  原始失败、采样和门禁保留；相关行为测试 196 项通过，Catalog 构建通过。
+- `NativeMenuLayoutTokenTests` 覆盖原生和独立项的 Token 更新、Popup 与子菜单重开、局部资源、
+  样式优先级及尾图标尺寸。`native-menu-layout` 覆盖四种入口、LTR/RTL、深色、支持内容、显式留白、
+  窄宽度及按压释放。无外层宽度约束时，Core 的 fillMaxWidth 会填满约束范围，本地按内容收缩。
 
 - `MenuLabelTests` 覆盖真实主题尺寸、窄约束、显式尺寸、继承文字/颜色、模板及覆盖优先级；
-  `menu-label` 双端族覆盖两个标签、LTR/RTL、自定义留白、宽高边界和真实菜单组合的动态尺寸环境。
+  `menu-label` 双端族覆盖两个标签、LTR/RTL、自定义留白、宽高边界和菜单中的尾部标签。
   运行 `./tests/VisualParity/parity.ps1 self-test --family menu-label`；几何标记不证明真实文字栅格一致。
 
 - `DropdownMenuTests` 检查独立 Popup、受控输入、定位、滚动、反向、分组和选中图标生命周期。
