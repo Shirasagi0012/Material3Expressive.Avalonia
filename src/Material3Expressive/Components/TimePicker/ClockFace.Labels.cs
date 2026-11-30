@@ -153,15 +153,17 @@ internal sealed partial class ClockFace
                 };
                 Labels.Add(button); Children.Add(button);
             }
+            var suffix = owner._controller.Selection == TimeSelection.Minute ? "TimePickerMinuteSuffix"
+                : owner._controller.Is24Hour ? "TimePicker24HourSuffix" : "TimePickerHourSuffix";
             for (var i = 0; i < Labels.Count; i++)
             {
                 var value = screen == TimeSelection.Minute ? i % 12 * 5 : i % 12 == 0 ? 12 : i % 12;
                 if (inner) value = i < 12 ? value % 12 : i;
-                Labels[i].Content = value.ToString();
+                Labels[i].Content = DateTimeStrings.FormatNumber(value, 1);
                 Labels[i].Focusable = active && owner._dialFocusable;
                 Labels[i].IsHitTestVisible = active;
                 Labels[i].Classes.Set("selected", owner.IsSelected(value));
-                AutomationProperties.SetName(Labels[i], $"{value} {(owner._controller.Selection == TimeSelection.Hour ? "hours" : "minutes")}");
+                AutomationProperties.SetName(Labels[i], DateTimeStrings.Get(suffix, null, value));
             }
             InvalidateMeasure();
         }

@@ -1,4 +1,6 @@
 using Avalonia;
+using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -9,7 +11,7 @@ using TimePicker = Material3Expressive.Components.TimePicker;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TimePickerKeyboardConfig(bool Clock24 = false, bool Rtl = false);
+public sealed record TimePickerKeyboardConfig(bool Clock24 = false, bool Rtl = false, string? Culture = null);
 
 [ParitySuite("time-picker-keyboard")]
 public sealed class TimePickerKeyboardCases
@@ -19,12 +21,26 @@ public sealed class TimePickerKeyboardCases
         foreach (var clock24 in new[] { false, true })
         foreach (var rtl in new[] { false, true })
             yield return new($"{(clock24 ? "24h" : "12h")}.{(rtl ? "rtl" : "ltr")}", "clock keyboard navigation", new(clock24, rtl));
+        yield return new("localized.24h.ar-eg", "Arabic 24-hour tick labels and accessible values", new(true, true, "ar-EG"));
+        yield return new("localized.12h.fa-ir", "Persian 12-hour tick labels and accessible values", new(false, true, "fa-IR"));
     }
 
     [ParityScenario("keyboard", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<TimePickerKeyboardConfig>();
+        var previousCulture = CultureInfo.CurrentCulture;
+        var previousUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            if (c.Culture is not null) CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture);
+            await CaptureKeyboard(writer, c);
+        }
+        finally { CultureInfo.CurrentCulture = previousCulture; CultureInfo.CurrentUICulture = previousUiCulture; }
+    }
+
+    private static async Task CaptureKeyboard(CaptureWriter writer, TimePickerKeyboardConfig c)
+    {
         await using var host = new AvaloniaHost(writer, 360, 480);
         CaseDefaults.SetThemeColors(host, false);
         var picker = new TimePicker { Is24Hour = c.Clock24, SelectedTime = new(11, 55),
@@ -36,11 +52,15 @@ public sealed class TimePickerKeyboardCases
         void Sample(string id)
         {
             var index = Array.FindIndex(dial.Labels.ToArray(), b => b.IsFocused);
-            writer.Submit(host.Snapshot(id, id, [new("picker", "time-picker", null, [
+            var points = new List<ProbePoint> { new("picker", "time-picker", null, [
                 Measurement.Numeric("hour", picker.SelectedTime.Hour, "hour", definition: "time-picker.selected-hour"),
                 Measurement.Numeric("minute", picker.SelectedTime.Minute, "minute", definition: "time-picker.selected-minute"),
                 Measurement.Numeric("focusedTick", index + 1, "index", definition: "time-picker.focused-tick.one-based-or-zero"),
-                Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection")]) ]));
+                Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection")]) };
+            if (c.Culture is not null && id is "initial" or "settled")
+                points.Add(new("ticks", "clock-labels", "picker", [Measurement.Text("descriptions",
+                    string.Join("|", dial.Labels.Select(AutomationProperties.GetName)))]));
+            writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         long time = 0;
         void Key(string id, Key key, bool shift = false)

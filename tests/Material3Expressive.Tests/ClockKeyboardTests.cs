@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -13,6 +15,41 @@ namespace Material3Expressive.Tests;
 
 public class ClockKeyboardTests
 {
+    [AvaloniaTheory]
+    [InlineData("ar-EG", true, "١٢", "٥٥")]
+    [InlineData("fa-IR", false, "۱۲", "۵۵")]
+    public void LocalizedDialTicksExposeTheCorrectHourOrMinuteToAutomation(
+        string locale, bool clock24, string twelve, string fiftyFive)
+    {
+        using var clock = new MotionTestClockScope();
+        var culture = CultureInfo.GetCultureInfo(locale);
+        var previousCulture = CultureInfo.CurrentCulture;
+        var previousUiCulture = CultureInfo.CurrentUICulture;
+        Window? window = null;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
+            var picker = new TimePicker { Is24Hour = clock24, SelectedTime = new(12, 55), Layout = TimePickerLayout.Vertical };
+            window = DialogTests.Show(picker);
+            var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+            var hour = dial.Labels[clock24 ? 12 : 0];
+            Assert.Equal(twelve, hour.Content);
+            Assert.Equal(DateTimeStrings.Get(clock24 ? "TimePicker24HourSuffix" : "TimePickerHourSuffix", culture, 12),
+                ControlAutomationPeer.CreatePeerForElement(hour)!.GetName());
+            picker.Selection = TimeSelection.Minute; Flush(window);
+            var minute = dial.Labels[11];
+            Assert.Equal(fiftyFive, minute.Content);
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", culture, 55),
+                ControlAutomationPeer.CreatePeerForElement(minute)!.GetName());
+        }
+        finally
+        {
+            window?.Close();
+            CultureInfo.CurrentCulture = previousCulture;
+            CultureInfo.CurrentUICulture = previousUiCulture;
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, false)] [InlineData(false, true)]
     [InlineData(true, false)] [InlineData(true, true)]

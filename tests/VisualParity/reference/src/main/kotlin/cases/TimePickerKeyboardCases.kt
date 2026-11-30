@@ -15,12 +15,19 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class TimePickerKeyboardConfig(val clock24:Boolean=false,val rtl:Boolean=false)
+@Serializable data class TimePickerKeyboardConfig(val clock24:Boolean=false,val rtl:Boolean=false,val culture:String?=null)
 
 @ParitySuite("time-picker-keyboard")
 class TimePickerKeyboardCases {
     @ParityScenario("keyboard") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimePickerKeyboardConfig>()
+        val previous = java.util.Locale.getDefault()
+        try {
+            if (c.culture != null) java.util.Locale.setDefault(java.util.Locale.forLanguageTag(c.culture))
+            captureKeyboard(writer, c)
+        } finally { java.util.Locale.setDefault(previous) }
+    }
+    private suspend fun captureKeyboard(writer:CaptureWriter, c:TimePickerKeyboardConfig) {
         val state=TimePickerState(11,55,c.clock24);val probe=Probe();var focus:FocusManager?=null
         ComposeHost(writer,360,480).use { host ->
             host.mount {
@@ -42,12 +49,27 @@ class TimePickerKeyboardCases {
                 return children.firstNotNullOfOrNull { focusedTick(checkNotNull(it)) }
             }
             fun sample(id:String) {
-                val index=focusedTick(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))?:0f
-                writer.submit(host.snapshot(id,id,listOf(ProbePoint("picker","time-picker",null,listOf(
+                val root=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
+                val index=focusedTick(root)?:0f
+                val points=mutableListOf(ProbePoint("picker","time-picker",null,listOf(
                     number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                     number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
                     number("focusedTick",index.toDouble(),"index",definition="time-picker.focused-tick.one-based-or-zero"),
-                    text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"))))))
+                    text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"))))
+                if (c.culture != null && id in listOf("initial", "settled")) {
+                    val descriptions = sortedMapOf<Int,String>()
+                    fun collect(node:Any, ancestorTick:Int?) {
+                        val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                        val tick=own?.getOrNull(SemanticsProperties.TraversalIndex)?.toInt() ?: ancestorTick
+                        if(tick != null && tick > 0) own?.getOrNull(SemanticsProperties.ContentDescription)?.singleOrNull()?.let { descriptions[tick]=it }
+                        val children=node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount==0 }.invoke(node) as List<*>
+                        children.forEach { collect(checkNotNull(it),tick) }
+                    }
+                    collect(root,null)
+                    check(descriptions.size == if (state.selection == TimePickerSelectionMode.Hour && c.clock24) 24 else 12)
+                    points += ProbePoint("ticks","clock-labels","picker",listOf(text("descriptions",descriptions.values.joinToString("|"))))
+                }
+                writer.submit(host.snapshot(id,id,points))
             }
             var time=0L
             fun key(id:String,key:Key,shift:Boolean=false) {
