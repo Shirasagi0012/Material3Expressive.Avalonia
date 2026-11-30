@@ -23,7 +23,8 @@
 | `ThemeVariantScope` | 继承内容色 `OnSurface` |
 | `SelectableTextBlock` | 选择色 + 复制上下文菜单 |
 | `GridSplitter` | 分隔条，`OutlineVariant` 底、`Primary` 预览 |
-| `TableViewCell` | 单元格水平内边距 |
+| `TableView` / `TableViewRow` / `TableViewColumnHeader` | 固定列头、可选行和原生列宽拖动 |
+| `TableViewCell` | 原生内容呈现，默认水平内边距 |
 
 `TabStripItem` 只有 Fluent 的标签页视觉（`TabItemHeader*` 一整套），因此**没有**在这里提供默认
 主题；`TabStrip` 本体是纯结构，已提供。
@@ -58,6 +59,13 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 或 Grid 行高提供滚动视口。可通过 `Theme` 和 `ItemContainerTheme` 指定自定义主题。
 原生日期和时间选择器的滚轮行继续使用自己的命名主题、行高和选中配色。见[原生选择器](../DateTimePicker/README.md)。
 
+`TableView` 通过 `ItemsSource` 和 `TableViewColumn.Binding` 绑定数据。在有限高度内，Avalonia 按视口
+创建和回收行。列头随正文横向移动，纵向滚动时固定在顶部。可通过 `CanUserResizeColumns` 或列的
+`CanUserResize` 控制拖动，使用 `CellTemplate`、`CellTheme`、`HeaderTemplate` 或 `HeaderTheme` 定制列内容。
+窄列默认按字符以省略号截断文本，自定义模板可指定自己的换行和省略规则。
+`TableView.Padding` 作用于整个表格视口。用自定义行主题时，行的水平内边距应与列头容器一致。
+参见 ControlCatalog 的 Primitives → Table Cells。
+
 ## 窗口模板与弹层宿主
 
 `Window` 默认主题包含名为 `PART_VisualLayerManager` 的 `VisualLayerManager`，Window 会因此启用内部
@@ -77,5 +85,5 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
   的 BodyLarge 基线负责，避免覆盖应用排版。
 - `HeaderedContentControl` / `Label` 不保留 Fluent 的 `Padding="3"`，使用 Avalonia 默认值。
 - `WindowNotificationManager` 未纳入：其语义与 [Snackbar](../Snackbar/README.md) 重叠，尚未决定归属。
-- 其余 Fluent 视觉型控件（MenuItem、TabItem、Calendar、FlyoutPresenter、TableView 等）
+- 其余 Fluent 视觉型控件（TabItem、Calendar、FlyoutPresenter 等）
   仍需按 Material3 重做，不在本组。

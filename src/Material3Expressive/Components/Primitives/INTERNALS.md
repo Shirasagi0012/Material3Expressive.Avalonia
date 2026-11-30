@@ -6,11 +6,9 @@
 
 ## 来源与固定版本
 
-参照物是 **Avalonia** 仓库，而非 `docs/upstream-baseline.json` 中的 Compose 基线。本仓库固定的
-Avalonia 版本见 [Directory.Packages.props](../../../../Directory.Packages.props)（当前 `12.1.2`），
-对应上游 tag `12.1.2`，文件位于
-`src/Avalonia.Themes.Fluent/Controls/*.xaml`。读取方式与其它源码一致，通过 Avalonia 仓库查看对应
-commit，不使用浮动版本。
+Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Packages.props)。
+下表的 Fluent 模板位于 Avalonia 的 `src/Avalonia.Themes.Fluent/Controls/`。
+原有基础模板对照 tag `12.1.2`，表格对照 tag `12.1.5`。
 
 | Fluent 文件 | 本地文件 | 说明 |
 | --- | --- | --- |
@@ -28,10 +26,23 @@ commit，不使用浮动版本。
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
 | `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
-| `TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 保留 6,0 内边距 |
+| `TableView.xaml`、`TableViewRow.xaml`、`TableViewColumnHeader.xaml`、`TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 表格视口、行和列头部件，单元格保持 6,0 内边距 |
 
-模板逐字保留 Fluent 结构（Border / ScrollViewer / presenter 部件名不变），只做资源与默认值替换，
-使控件契约与原生行为一致。
+表格以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
+`src/Avalonia.Controls/TableView*.cs`、`Presenters/TableView*Presenter.cs` 和上表对应 Fluent 模板为依据。
+
+### 表格模板契约
+
+- `PART_ScrollViewer` 和 `PART_ItemsPresenter` 供原生 `ListBox` 和 `ItemsControl` 使用。专用滚动主题中，
+  `TableViewColumnHeadersPresenter` 和正文 `ScrollContentPresenter` 同属该滚动器的模板。
+  列头先按有限视口宽度计算 `ActualWidth`，行的 `PART_CellsPresenter` 复用列宽。列头布局
+  应用同一个滚动器的 `-Offset.X`，它在正文视口之外，因此纵向位置固定。
+- `PART_Resizer` 是原生 `Thumb`。列头监听其拖动并写入像素列宽，句柄启用状态绑定到
+  `CanUserEffectivelyResize`。固定版本的列头没有排序入口。
+- 列头容器与行共用默认内边距。表格自身的 `Padding` 在共同外框上生效，使两者保有相同的
+  横向原点。可见滚动条使用 Material 的独立布局槽，正文保留原生滚动呈现器与手势识别器。
+- 列头和单元格默认复用 `Comp.TableViewCell.ContentPadding`。单元格继续使用
+  `ContentControl` 的默认模板，列指定的 `CellTheme` 和 `HeaderTheme` 由 Avalonia 应用。
 
 ## 资源映射
 
@@ -58,7 +69,7 @@ commit，不使用浮动版本。
   `FontFamily` / `FontSize`。Material 的 BodyLarge 基线与 Roboto 通过原生继承生效，若在这些宿主上
   设置会覆盖应用排版。已在 README 与 [Typography](../../Foundation/Typography/README.md) 说明。
 - **不保留 Fluent 专有默认值**：`HeaderedContentControl.Padding`、`Label.Padding`（均为 3）不搬入。
-  `TableViewCell.Padding`（6,0）例外保留，因为 `TableViewRow` 布局依赖该内边距。
+  `TableViewCell.Padding`（6,0）保留，用于默认列头与单元格内容的对齐。
 - **选择色复用 TextField**：`SelectableTextBlock.SelectionBrush` 取 `Comp.FilledTextField.SelectionColor`
   （`Primary` 40% alpha），与 TextField 一致，而不是新增 sys 选择色。
 - **`TopLevel.SystemBarColor` 不设 Token**：该属性类型是 `SolidColorBrush?`，而 Token 解析结果是
@@ -71,10 +82,12 @@ commit，不使用浮动版本。
 
 ## 一致性边界与验证
 
-- 模板结构与部件名直接来自 Avalonia 12.1.2 Fluent 源码，可逐文件对照上表。
-- 资源替换是本地适配：Fluent 的 `System*` 调色板与 M3 `Sys.Color.*` 不是同一套颜色，
-  本组不声称像素级一致，只声称控件契约（部件、行为、布局）不变。
+- 原有基础模板可按 Avalonia 12.1.2 Fluent 源码对照上表。表格使用 12.1.5 的原生部件契约，
+  Material 的系统颜色和状态层提供浅色、深色及行状态外观。
+- 表格外观使用 Material 系统 Token，行为依据 Avalonia 原生控件契约。
 - 未经验证：真实桌面上的窗口外观、系统栏颜色、Popup 阴影、触屏与高 DPI 组合。
+- 表格的无 Fluent 验证见 `NativeTableViewThemeTests`，覆盖原生呈现、选择、键盘、列宽拖动、
+  行虚拟化、双轴滚动、窄列文本省略、主题变体和局部覆盖。
 - 回归入口：
 
 ```powershell
