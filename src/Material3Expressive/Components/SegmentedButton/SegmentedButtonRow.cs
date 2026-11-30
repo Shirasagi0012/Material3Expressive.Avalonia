@@ -32,7 +32,7 @@ public abstract class SegmentedButtonRow : ItemsControl
         public bool CanSelectMultiple => false;
         public bool IsSelectionRequired => false;
         public IReadOnlyList<AutomationPeer> GetSelection() => owner.GetVisualDescendants().OfType<SegmentedButton>()
-            .Where(item => item.IsSelected).Select(ControlAutomationPeer.CreatePeerForElement).OfType<AutomationPeer>().ToArray();
+            .Where(item => item.IsSelected && ReferenceEquals(item.Row, owner)).Select(ControlAutomationPeer.CreatePeerForElement).OfType<AutomationPeer>().ToArray();
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
         protected override string GetClassNameCore() => nameof(SingleChoiceSegmentedButtonRow);
     }
