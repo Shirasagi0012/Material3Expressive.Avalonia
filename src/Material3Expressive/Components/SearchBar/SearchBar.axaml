@@ -307,6 +307,13 @@
       <Setter Property="m3:TextFieldThemeDefaults.PlaceholderForeground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.SupportingTextColor}}" />
       <Setter Property="m3:TextFieldThemeDefaults.CaretBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.CursorColor}}" />
       <Setter Property="SelectionBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.SelectionColor}}" />
+      <Style Selector="^ /template/ ContentPresenter#Placeholder, ^ /template/ ContentPresenter#Prefix, ^ /template/ ContentPresenter#Suffix">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedPrefixColor}}" /></Style>
+      <Style Selector="^ /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.UnfocusedSuffixColor}}" /></Style>
+      <Style Selector="^[(m3|TextFieldThemeDefaults.IsFocused)=True] /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedPrefixColor}}" /></Style>
+      <Style Selector="^[(m3|TextFieldThemeDefaults.IsFocused)=True] /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.FocusedSuffixColor}}" /></Style>
       <Style Selector="^ /template/ ContentPresenter#Leading">
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.LeadingIconColor}}" />
         <Setter Property="RenderTransform"><TranslateTransform X="4" /></Setter>
@@ -321,6 +328,8 @@
       </Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Leading"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledLeadingIconColor}}" /></Style>
       <Style Selector="^:disabled /template/ ContentPresenter#Trailing"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledTrailingIconColor}}" /></Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#Prefix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledPrefixColor}}" /></Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#Suffix"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.DisabledSuffixColor}}" /></Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type m3:DockedSearchBar}" TargetType="m3:DockedSearchBar">
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ContainerColor}}" />
@@ -340,7 +349,7 @@
                 DefaultWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.DefaultWidth}}">
               <ContentPresenter Name="PART_InputField" Content="{TemplateBinding InputField}" ContentTemplate="{TemplateBinding InputFieldTemplate}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
-              <ca:AnimatedVisibility Name="PART_Results" Visible="{TemplateBinding IsExpanded}">
+              <ca:AnimatedVisibility Name="PART_Results" Visible="{TemplateBinding IsExpanded}" TargetCommitPhase="AfterFrame">
                 <ca:AnimatedVisibility.Enter>
                   <MultiBinding Priority="Template" Converter="{x:Static m3:SearchBarMotion.Enter}">
                     <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.EnterDuration}" />

@@ -1,6 +1,8 @@
 using Material3Expressive.Foundation.Rendering;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
@@ -37,13 +39,21 @@ public class SearchBar : ContentControl
         HorizontalContentAlignmentProperty.OverrideDefaultValue<SearchBar>(HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<SearchBar>(VerticalAlignment.Stretch);
     }
-    public SearchBar() => LayoutUpdated += (_, _) =>
+    public SearchBar()
+    {
+        // SearchBar.kt wraps only the collapsed Surface in DisableSoftKeyboard. Intercept
+        // the platform session after the slotted editor has answered the routed request.
+        AddHandler(InputElement.TextInputMethodClientRequestedEvent, (_, request) => request.Client = null,
+            RoutingStrategies.Bubble, handledEventsToo: true);
+        LayoutUpdated += OnLayoutUpdated;
+    }
+    private void OnLayoutUpdated(object? sender, EventArgs e)
     {
         // onGloballyPositioned stores the LayoutCoordinates object. Moving the same
         // object does not invalidate the upstream popup's composition/measurement.
         if (!IsArrangeValid || _activeState is null || ReferenceEquals(_activeState.CollapsedBar, this)) return;
         _activeState.CollapsedBar = this; _activeState.NotifyLayoutChanged();
-    };
+    }
     protected override Type StyleKeyOverride => typeof(SearchBar);
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); AttachState(); }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { DetachState(); base.OnDetachedFromVisualTree(e); }

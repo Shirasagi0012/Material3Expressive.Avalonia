@@ -13,6 +13,7 @@
 | `rememberContainedSearchBarState` | `SearchBarState.CreateContained` | FastSpatial；内容进入 50ms 延迟 + 100ms StandardAccelerate，退出 100ms StandardDecelerate |
 | `rememberSearchBarWithGapState` | `SearchBarState.CreateWithGap` | DefaultSpatial 展开 / FastSpatial 收起；独立内容淡入淡出与 contained 相同 |
 | `AppBarWithSearch` | 同名 ItemsControl、`AppBarWithSearchLayout` / `Row` | 导航/操作先测量，搜索占剩余权重空间；Insets、颜色、elevation 路由和全屏收起时的内部搜索隐藏 |
+| 已弃用的 `TopSearchBar` | `AppBarWithSearch` 配置 | 上游转调同一顶栏。省略导航和操作，将背景设为透明，并将两项 scrolled 颜色设为空 |
 | `SearchBarScrollState` / `EnterAlwaysSearchBarScrollBehavior` | `SearchBarScrollState` / `SearchBarScrollBehavior` | DIP 状态与显式嵌套滚动回调；复用 AppBarVerticalGesture、spline decay 与已有 spring 求值 |
 | `SearchBar.kt / DockedSearchBar(inputField, expanded, ...)` | `DockedSearchBar`、`SearchBar.axaml` | 双插槽、受控展开、Surface 与分隔线；这是固定版本仍保留但已弃用的布尔状态重载，不冒充新版 `SearchBarState` 组合 |
 | `Column`、`SearchBarMinWidth`、`heightIn` | 两个内部布局 Panel | 360 首选宽度，结果最小 240、最大窗口高度 2/3，服从父级约束 |
@@ -76,7 +77,7 @@
 
 
 - **授权范围**：本次任务明确授权上游语义内新增组件及非破坏性组件 API；没有新增公共共享框架或改动既有共享决定。
-- **尚未实现**：任意 PopupProperties 的 focusable 和平台 Insets 选项；移动端软键盘抑制及 IME Insets。平台关闭策略已按下节接入，独立弹层的内容槽不代表其余输入/平台协议已实现。
+- **平台边界**：停靠弹层采用可聚焦模式。任意 PopupProperties 的 focusable、平台 Insets 选项及移动端 IME Insets 仍未接入；收起表面的平台输入拦截见下文。
 - **停靠窗口宽度**：普通与间隙变体在下一次重组对应帧提交宽度与定位选项。平台宽度取固定 Core `ComposeSceneLayerMeasurePolicy.preferredDialogWidth` 的窗口短边分支，与 Menu、Dialog 复用。遮罩先限宽，Box.offset 子内容仍可绘制到其外；边界外的指针按下独立于遮罩点击。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台限宽，故全屏分支不读取它。覆盖见 `search-popup-width`。13 例零执行错误。9 例 equal；普通、透明及有罩 RTL 的画面相等，四角枚举顺序不同。有罩层外按下并允许关闭时，32/64/128ms 的布局读数不同，画面在原容差内，最终收起一致。
 - **停靠窗口定位**：本轮授权接入固定 Core `Popup.skiko.kt/clipPosition`，与菜单共用物理像素的逐轴钳制。固定 AndroidX/Core `ExpandedDockedSearchBarImpl` 对有色 scrim 返回零原点，此时裁剪作用于占满窗口的 Popup；内部 Box.offset 保留逻辑方向。无 scrim 时以实际面板尺寸和物理锚点钳制。覆盖见 `search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
@@ -282,3 +283,11 @@ Avalonia 没有 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 shared-search-query 的两种重载各 13 次采样，查询、镜像选区、展开目标和 Enter 提交值均一致。两种呈现均有原生文字、插入符或装饰的图像差异。StateTextFieldTests 检查独立替换编辑模型和过滤自动化输入；state-search-batched 的原有差异继续保留。
 
 状态式 SearchBarDefaults.InputField 的 lineLimits 默认为 SingleLine。Avalonia 的搜索控件沿用 StateTextField 的显示转换与 UTF-16 编辑状态，在多行时把 Enter 交给编辑器，单行时走搜索提交。换行转换的重建条件见 TextField/INTERNALS.md。
+
+### 输入装饰、平台输入与停靠动画
+
+固定 AndroidX 的 `SearchBarDefaults.InputField` 把编辑样式传给 BasicTextField。`TextFieldImpl.kt` 的 Decoration 为占位文字、前缀和后缀提供 BodyLarge，前后缀颜色取自 FilledTextField。搜索主题在各槽提供同一角色，支持自定义槽内容。`search-anchor` 使用共享 Roboto，比较实际文字和原生会话。修正前，30 sp 的查询样式使三个装饰槽都变为 30 sp；浅色前后缀为 #1D1B20。修正后两端装饰字号均为 16 sp，浅色为 #49454F，深色禁用为 #61CAC4D0。独立、收起及顶栏的空查询仍有 57.5 / 56 DIP 的 Core / Avalonia 高度差。非空 RTL 查询的物理边框一致，原生文字栅格与局部角点仍有差异。
+
+固定 `SearchBar(state)` 在收起 Surface 外包裹 `DisableSoftKeyboard`。Avalonia 在这个表面处理从后代冒泡的输入客户端请求，保留普通键盘编辑。独立编辑器和展开弹层有各自的输入客户端。双端探针比较的是平台请求，实际系统键盘、候选窗口和读屏器需在设备上验证。
+
+布尔 `DockedSearchBar` 的 `AnimatedVisibility` 通过仓内 `TargetCommitPhase.AfterFrame` 提交展开目标。旧同步提交在 208 ms 将栏高提前推进到 230 DIP，固定 Core 为 219 DIP。修正后该帧几何和图像严格相等；中途反向用例全部相等。正常开闭末段 1152 ms 仍为 56 / 56.25 DIP，图像在原容差内。动态更换结果内容、卸载和重新挂载时仍有即时样本差异。双端验证入口为 `search-anchor`、`docked-search-bar`，另见现有各展开变体和顶栏的独立套件。

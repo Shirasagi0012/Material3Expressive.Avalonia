@@ -22,6 +22,34 @@ namespace Material3Expressive.Tests;
 
 public class SearchBarInputFieldTests
 {
+    [AvaloniaFact]
+    public void CollapsedSurfaceInterceptsNestedPlatformInputButAllowsHardwareEditing()
+    {
+        using var host = new Host();
+        var field = host.Field;
+        host.Window.Content = null;
+        var slot = new Border { Child = field };
+        host.Window.Content = new SearchBar { Content = slot };
+        host.Draw();
+        field.Focus(NavigationMethod.Tab);
+        static bool HasClient(TextBox editor)
+        {
+            var request = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs
+                { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            editor.RaiseEvent(request);
+            return request.Client is not null;
+        }
+        Assert.False(HasClient(field));
+        host.Window.KeyTextInput("M");
+        Assert.Equal("M", field.Text);
+        slot.Child = null;
+        host.Window.Content = field;
+        host.Draw();
+        field.Focus(NavigationMethod.Tab);
+        Assert.True(HasClient(field));
+        Assert.Equal("M", field.Text);
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "Search", "Suggestions below")]
     [InlineData("zh-CN", "搜索", "以下是搜索建议")]

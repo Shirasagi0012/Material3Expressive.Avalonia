@@ -70,8 +70,10 @@ public class DockedSearchBarTests
         Assert.Same(bar, input.Parent);
         clock.SendFrame(TimeSpan.Zero);
         bar.IsExpanded = true; Flush(window);
+        Assert.Equal(0, builds);
+        Frames(clock, window, 16, 16);
         Assert.Equal(1, builds);
-        Frames(clock, window, 16, 816);
+        Frames(clock, window, 32, 816);
         Assert.True(Visibility(bar).IsIdle);
         bar.IsExpanded = false; Flush(window);
         Assert.True(Visibility(bar).IsContentPresent);
@@ -95,7 +97,9 @@ public class DockedSearchBarTests
         var window = Show(bar);
         clock.SendFrame(TimeSpan.Zero);
         bar.IsExpanded = true; Flush(window);
+        Assert.False(Visibility(bar).IsContentPresent);
         Frames(clock, window, 16, 96);
+        Assert.True(Visibility(bar).IsContentPresent);
         Assert.Equal(56, bar.Bounds.Height);
         Frames(clock, window, 112, 208);
         Assert.InRange(bar.Bounds.Height, 57, 295);
