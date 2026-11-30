@@ -21,7 +21,7 @@
       </m3:DockedSearchBar.InputField>
       <m3:DockedSearchBar.ContentTemplate>
         <DataTemplate>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
             <Panel>
               <ItemsControl Name="Suggestions" ItemsSource="{Binding}" ItemTemplate="{DynamicResource SearchSuggestionTemplate}" />
               <TextBlock IsVisible="{Binding !ItemCount, ElementName=Suggestions}" Text="没有匹配的组件" Margin="16" />
