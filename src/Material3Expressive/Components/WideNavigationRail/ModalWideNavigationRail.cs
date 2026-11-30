@@ -285,7 +285,10 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (_position is not null || !this.IsAttachedToVisualTree()) return;
         _anchorTarget = State.TargetValue;
         var initial = State.TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f;
-        _position = AnimatedState.Create(this, initial, label: "Modal rail position");
+        // animateFloatAsState accepts the recomposed target after the current frame. Both
+        // the modal content and its scrim are driven by that composition.
+        _position = AnimatedState.Create(this, initial, AnimationCommitPhase.AfterFrame,
+            AnimationInterruptionMode.Restart, label: "Modal rail position");
         _position.ValueChanged += _ => RefreshPresentation();
         RefreshPresentation();
     }
@@ -326,7 +329,8 @@ public class ModalWideNavigationRail : WideNavigationRail
         MoveItems(RailLayout, _modalLayout, !HideOnCollapse);
         var initialAlpha = HideOnCollapse ? (initialAnchor == WideNavigationRailValue.Expanded ? 1f : 0f) : (PositionProgress >= .3f ? 1f : 0f);
         _alpha?.Dispose();
-        _alpha = AnimatedState.Create(this, initialAlpha, label: "Modal rail scrim");
+        _alpha = AnimatedState.Create(this, initialAlpha, AnimationCommitPhase.AfterFrame,
+            AnimationInterruptionMode.Restart, label: "Modal rail scrim");
         _alpha.ValueChanged += value => { if (_scrim is not null) _scrim.Opacity = Math.Clamp(value, 0, 1); };
         if (_scrim is not null) _scrim.Opacity = Math.Clamp(_alpha.Value, 0, 1);
         // ModalWideNavigationRailState remains remembered while hidden content is absent.

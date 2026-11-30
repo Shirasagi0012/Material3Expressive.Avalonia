@@ -57,6 +57,51 @@ public class ModalWideNavigationRailTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ModalContent_FollowsTheSampledPositionThroughReversal(bool hide)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide);
+        var opener = new Button { Content = "Page", HorizontalAlignment = HorizontalAlignment.Right };
+        var window = Show(rail, opener);
+        try
+        {
+            Advance(clock, window, 2);
+            opener.Focus();
+            _ = rail.State.ExpandAsync();
+            // First frame commits the target. The next samples play time zero.
+            Advance(clock, window, 2);
+            Assert.False(rail.IsModalVisible);
+            Assert.Equal(0f, rail.PositionProgress);
+            Assert.True(opener.IsFocused);
+
+            Advance(clock, window, 2);
+            Assert.True(rail.IsModalVisible);
+            Assert.InRange(rail.PositionProgress, float.Epsilon, .99f);
+            var surface = Part<Control>(window, "PART_ModalSurface");
+
+            _ = rail.State.CollapseAsync();
+            Advance(clock, window, 4);
+            Assert.True(rail.IsModalVisible);
+            var closingPosition = rail.PositionProgress;
+            Advance(clock, window, 1);
+            Assert.True(rail.PositionProgress < closingPosition);
+            _ = rail.State.ExpandAsync();
+            Advance(clock, window);
+            Assert.Same(surface, Part<Control>(window, "PART_ModalSurface"));
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(1f, rail.PositionProgress);
+
+            _ = rail.State.CollapseAsync();
+            Advance(clock, window);
+            Assert.False(rail.IsModalVisible);
+            Assert.True(opener.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ExternalState_OwnsDismissalAndReleasesSubscribersOnReplacement()
     {

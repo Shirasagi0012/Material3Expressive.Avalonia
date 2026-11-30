@@ -335,3 +335,14 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 固定 WideNavigationRail.kt 将可选 interactionSource 或 remember 的本地源交给 AnimatedNavigationItem。两种图标位置沿用既有的波纹原点映射，新增属性连接共享 MaterialInteractionController；换源取消旧原生配对并清理旧指示层，重挂仅接收新事件。模态呈现器临时搬移内容沿用既有生命周期。NavigationInteractionSourceTests 对宽轨验证外部反馈、禁用、换源、原生事件及卸载。
 
 `wide-navigation-source` 的九例覆盖两种图标位置、重叠波纹、禁用、换源及键鼠反馈。九例均有图像差异。八例重复稳定；展开位置两次外部按压重叠时，Core 在重复捕获中改变了部分中间帧，单独重跑仍可复现，Avalonia 的重复采样一致。保留原始场景及门限。
+
+
+### 模态内容的入场与改向
+
+固定 AndroidX 和桌面 Core 的 `WideNavigationRail.kt` 用 `animateFloatAsState` 将外部状态目标转换为位置。位置离开零才组成模态内容，达到 0.3 才把保留式栏切换到展开布局。遮罩透明度也是独立的 `animateFloatAsState`。两者按固定 `AnimateAsState.kt` 的 SideEffect 在本帧采样结束后提交目标；改向时先取消旧动画，再从当前值开始新动画。模态栏使用已有 AnimatedState 的 AfterFrame 和 Restart 复现这两个阶段。外部 WideNavigationRailState 和可拖动偏移继续使用各自的 Animatable。
+
+`modal-wide-navigation-rail.dynamic.hidden.expand` 在挂载后发送 −1、0 ms 两帧，1 ms 切换状态并发送一帧，随后发送 16、32 ms 两帧。原实现在 16 ms 提前显示整栏，4× 图像有 1,263,882 个不同像素。修正后 16 ms 仍显示正文，32 ms 显示模态栏，两帧均与 Core 逐像素相等。实际 Catalog 的 “Open hidden modal rail” 按钮与原 XAML 控件在相同帧序下得到相同的模态显示时机。64、96 和 160 ms 的遮罩混色仍有差异，240 ms 起本次展开采样全部相等。初次目标与第一帧之间可插入输入事件，比对时对齐实际发送的帧序。
+
+`ModalContent_FollowsTheSampledPositionThroughReversal` 覆盖隐藏和保留式布局、入场时反向、退场中重开、首次创建前的焦点及最终关闭后的焦点恢复。保留式项目的纵向连续排版、项目着色和锚定偏移的手势决定仍分别见前文。
+
+保留式栏在 16 ms 也维持 inline 项目：场景位置由修前 (0, 124) 校正为和 Core 相同的 (16, 140) DIP。该帧整图差异由 532,514 降为 25,251 个物理像素。项目宽度、标签颜色和连续纵向位置仍有差异，其状态跟随应用传入的 railExpanded，独立于模态层的创建。
