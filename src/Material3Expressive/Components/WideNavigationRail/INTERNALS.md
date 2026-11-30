@@ -346,3 +346,11 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 `ModalContent_FollowsTheSampledPositionThroughReversal` 覆盖隐藏和保留式布局、入场时反向、退场中重开、首次创建前的焦点及最终关闭后的焦点恢复。保留式项目的纵向连续排版、项目着色和锚定偏移的手势决定仍分别见前文。
 
 保留式栏在 16 ms 也维持 inline 项目：场景位置由修前 (0, 124) 校正为和 Core 相同的 (16, 140) DIP。该帧整图差异由 532,514 降为 25,251 个物理像素。项目宽度、标签颜色和连续纵向位置仍有差异，其状态跟随应用传入的 railExpanded，独立于模态层的创建。
+
+### 保留式项目、栏宽与快速反向
+
+固定 AndroidX 与桌面 Core 的 `NavigationItem.kt` 用 `animateFloatAsState` 过渡图标位置和选择指示器，用 `animateColorAsState` 过渡标签颜色。图标直接使用当前选中或禁用状态的颜色。保留式内容的项目取应用传入的 `railExpanded`；上游样例使用 `state.targetValue`。0.3 的位置门限属于模态栏容器。项目在 inline 与弹层之间移动时，三个动画继续使用同一身份，目标在当前帧之后提交，改向时取消旧动画。这既影响布局宽度，也会分别改变标签自身画刷及标签最终合成像素。
+
+固定 `WideNavigationRail.kt` 的最小宽度和完整宽度范围均使用 `animateDpAsState`。短标签和长标签可分别约束栏的物理边缘。两路宽度按同一提交与中断顺序运行。在 4×、97 ms 反向的短标签场景中，240 ms 处修前栏宽为 140 DIP，Core 为 161.75 DIP；长标签的 Core 边缘为 235.75 DIP。项目的部分水平内边距按上游先合并两个 Dp 再舍入到物理像素，例如 1.125× 的 96 DIP 项目宽为 108 像素。纵向轨道继续使用前文记录的连续几何。
+
+`modal-wide-navigation-rail.dynamic.retained` 包含两个方向的正常展开、关闭、反向及 1/33/65 ms 的快速打开、关闭、再打开。默认官方比较密度为 4×。分数密度交互另用相同操作在真实分辨率的桌面 Core 与 Avalonia 上采样。

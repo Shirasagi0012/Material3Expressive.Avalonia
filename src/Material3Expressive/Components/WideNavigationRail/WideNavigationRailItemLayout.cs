@@ -105,7 +105,7 @@ internal sealed class WideNavigationRailItemLayout : Panel
             var rippleWidth = Math.Min(totalWidth, maxWidth);
             var rippleHeight = Math.Min(totalHeight, maxHeight);
             var indicatorWidth = Math.Min(MathUtils.RoundToInt(totalWidth * selection), maxWidth);
-            innerWidth = Math.Min(rippleWidth + horizontalPadding * 2, maxWidth);
+            innerWidth = Math.Min(rippleWidth + Px(ItemHorizontalPadding * 2), maxWidth);
             innerHeight = Math.Min(Math.Max(rippleHeight, Math.Min(Px(ItemMinHeight), maxHeight)), maxHeight);
             // This branch has no internal position animation; its original half-pixel
             // truncation remains constant while the outer minimum height animates.
@@ -141,7 +141,7 @@ internal sealed class WideNavigationRailItemLayout : Panel
             var rippleHeight = Math.Min(indicatorHeightProgress, maxHeight);
             var indicatorWidth = Math.Min(MathUtils.RoundToInt(indicatorWidthProgress * selection), maxWidth);
             var indicatorHeight = Math.Min(indicatorHeightProgress, maxHeight);
-            var widthTop = Math.Min(Math.Max(labelWidth, iconWidth + horizontalPadding * 2 + padHorizontal), maxWidth);
+            var widthTop = Math.Min(Math.Max(labelWidth, iconWidth + Px(ItemHorizontalPadding * 2) + padHorizontal), maxWidth);
             var widthStart = Math.Min(rippleWidth + horizontalPadding, maxWidth);
             var width = widthTop + (widthStart - widthTop) * position;
             innerWidth = MathUtils.RoundToInt(width);
@@ -164,7 +164,7 @@ internal sealed class WideNavigationRailItemLayout : Panel
             var expandedIconCenter = (_expandedInnerHeight - iconHeight) / 2d;
             var iconY = rawIconY + paddingProgress * (Math.Truncate(expandedIconCenter) - expandedIconCenter);
             _traceIconYRaw = iconYStart * (double)position + iconYTop;
-            var labelXTop = (iconWidth + padHorizontal + horizontalPadding * 2 - labelWidth) / 2;
+            var labelXTop = (iconWidth + Px(padding.Left + padding.Right + ItemHorizontalPadding * 2) - labelWidth) / 2;
             var topGap = TopIconLabelSpace;
             var labelYTop = iconY + iconHeight + VerticalPadding(collapsedPadding.Bottom + topGap, expandedPadding.Bottom + topGap);
             var labelStartOffset = IconPosition == NavigationItemIconPosition.Top && position > 0 ? 0 : horizontalPadding * (1 - position);

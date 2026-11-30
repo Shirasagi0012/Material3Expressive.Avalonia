@@ -22,6 +22,153 @@ namespace Material3Expressive.Tests;
 
 public class WideNavigationRailTests
 {
+    [AvaloniaFact]
+    public void RetainedModalItem_MeasuresItsWidthFromTheComposedIconPosition()
+    {
+        using var clock = new MotionTestClockScope();
+        var item = Item();
+        var rail = new ModalWideNavigationRail { Items = { item } };
+        var window = Show(rail);
+        try
+        {
+            window.SetRenderScaling(4);
+            void Frame(int ms)
+            {
+                clock.SendFrame(TimeSpan.FromMilliseconds(1000 + ms));
+                window.UpdateLayout();
+            }
+            Frame(-1); Frame(0);
+            Assert.Equal(96d, item.Bounds.Width);
+            _ = rail.State.ExpandAsync();
+            Frame(1); Frame(16);
+            Assert.False(rail.IsModalVisible);
+            Assert.Equal(96d, item.Bounds.Width);
+            Frame(32);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(95.25d, item.Bounds.Width);
+            Frame(48); Frame(64);
+            Assert.Equal(93.5d, item.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FractionalDensity_RoundsCombinedHorizontalPadding(bool rtl, bool hasLabel)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = Item(hasLabel);
+        if (item.Label is Border label) label.Width = 31;
+        var window = Show(item);
+        try
+        {
+            const double density = 1.125;
+            window.SetRenderScaling(density);
+            window.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            window.UpdateLayout();
+            // A single 20 DIP side rounds to 23 px. The combined 40 DIP is exactly 45 px.
+            Assert.Equal(108d, item.Bounds.Width * density);
+            if (item.Label is Border content)
+                Assert.Equal(36d, content.TranslatePoint(default, item)!.Value.X * density, 8);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(32, 130.25, 218.75, 161.75)]
+    [InlineData(316, 169, 291.75, 235.75)]
+    public void RetainedModalWidth_RestartsBothWidthRangesWhenClosingDuringExpansion(
+        double labelWidth, double at96, double at160, double at240)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = Item();
+        ((Border)item.Label!).Width = labelWidth;
+        var rail = new ModalWideNavigationRail { Items = { item } };
+        var window = Show(rail);
+        try
+        {
+            window.SetRenderScaling(4);
+            void Frame(int ms)
+            {
+                clock.SendFrame(TimeSpan.FromMilliseconds(1000 + ms));
+                window.UpdateLayout();
+            }
+            double SurfaceWidth() => Part<Control>(window, "PART_ModalSurface").Bounds.Width;
+            Frame(-1); Frame(0);
+            _ = rail.State.ExpandAsync(); Frame(1);
+            for (var ms = 16; ms <= 96; ms += 16) Frame(ms);
+            Assert.Equal(at96, SurfaceWidth());
+            _ = rail.State.CollapseAsync(); Frame(97);
+            for (var ms = 112; ms <= 160; ms += 16) Frame(ms);
+            Assert.Equal(at160, SurfaceWidth());
+            for (var ms = 176; ms <= 240; ms += 16) Frame(ms);
+            Assert.Equal(at240, SurfaceWidth());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItemColor_IconSwitchesImmediatelyAndLabelSamplesTheComposedTarget(bool retained)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = Item();
+        var top = Color.Parse("#625B71");
+        var start = Color.Parse("#1D192B");
+        var inactive = Color.Parse("#49454F");
+        var disabled = Color.Parse("#6149454F");
+        item.IsSelected = true;
+        item.SelectedIconColor = start;
+        item.SelectedTextColorTopIconPosition = top;
+        item.SelectedTextColorStartIconPosition = start;
+        item.UnselectedIconColor = item.UnselectedTextColor = inactive;
+        item.DisabledIconColor = item.DisabledTextColor = disabled;
+        var rail = retained ? new ModalWideNavigationRail { Items = { item } } : null;
+        var window = Show(rail is null ? item : rail);
+        try
+        {
+            Color Slot(string name) => ((ISolidColorBrush)Part<ContentPresenter>(item, name).Foreground!).Color;
+            void Frame(int milliseconds)
+            {
+                clock.SendFrame(TimeSpan.FromMilliseconds(1000 + milliseconds));
+                window.UpdateLayout();
+            }
+            Frame(-1); Frame(0);
+            Assert.Equal(top, Slot("PART_Label"));
+            Assert.Equal(start, Slot("PART_Icon"));
+            if (rail is null) item.RailExpanded = true;
+            else _ = rail.State.ExpandAsync();
+            Frame(1); Frame(16);
+            Assert.Equal(top, Slot("PART_Label"));
+            Frame(32);
+            Assert.NotEqual(top, Slot("PART_Label"));
+            Assert.NotEqual(start, Slot("PART_Label"));
+
+            item.IsSelected = false;
+            Assert.Equal(inactive, Slot("PART_Icon"));
+            Frame(33); Frame(48);
+            Assert.Equal(1d, Part<Border>(item, "PART_Indicator").Opacity);
+            var interrupted = Slot("PART_Label");
+            Assert.NotEqual(inactive, interrupted);
+            item.IsEnabled = false;
+            Assert.Equal(disabled, Slot("PART_Icon"));
+            Frame(49); Frame(64);
+            Assert.InRange(Part<Border>(item, "PART_Indicator").Opacity, 0.0, .999);
+            Assert.NotEqual(disabled, Slot("PART_Label"));
+            for (var ms = 80; ms <= 1008; ms += 16) Frame(ms);
+            Assert.Equal(disabled, Slot("PART_Label"));
+            item.IsEnabled = true;
+            Assert.Equal(inactive, Slot("PART_Icon"));
+            for (var ms = 1024; ms <= 2000; ms += 16) Frame(ms);
+            Assert.Equal(inactive, Slot("PART_Label"));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, true, 96, 52, 36, 4)]
     [InlineData(true, true, 116, 56, 36, 16)]
