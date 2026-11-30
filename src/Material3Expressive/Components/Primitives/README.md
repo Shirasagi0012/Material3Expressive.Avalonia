@@ -23,6 +23,7 @@
 | `EmbeddableControlRoot` | 内嵌根模板 |
 | `ThemeVariantScope` | 继承内容色 `OnSurface` |
 | `SelectableTextBlock` | 选择色 + 复制上下文菜单 |
+| `TextSelectionHandle` | 原生文本编辑器的触摸光标与选区端点 |
 | `GridSplitter` | 分隔条，`OutlineVariant` 底、`Primary` 预览 |
 | `TableView` / `TableViewRow` / `TableViewColumnHeader` | 固定列头、可选行和原生列宽拖动 |
 | `TableViewCell` | 原生内容呈现，默认水平内边距 |

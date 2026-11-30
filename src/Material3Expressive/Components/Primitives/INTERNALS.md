@@ -1,8 +1,7 @@
 # Others 实现说明
 
-使用入口见 [README](README.md)。本组不含 Compose Material3 对应物，因此没有 Material3 上游文件；
-它把 Avalonia 通用控件的 Fluent 默认主题搬到 Material 主题下，作为尚未 Material 化的原生控件的
-结构基线。
+使用入口见 [README](README.md)。本组以 Avalonia 的默认模板作为通用控件的结构基线。
+文本选区手柄的颜色和轮廓另见下方的 Compose 源码对照。
 
 ## 来源与固定版本
 
@@ -29,6 +28,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `FlyoutPresenter.xaml` | [FlyoutPresenter.axaml](FlyoutPresenter.axaml) | 12.1.5 的普通弹层视口，使用 Material 表面 |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
 | `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
+| `TextSelectionHandle.xaml` | [TextSelection.axaml](TextSelection.axaml) | 12.1.5 的锚点部件，手柄采用 Compose Android 轮廓 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
 | `TableView.xaml`、`TableViewRow.xaml`、`TableViewColumnHeader.xaml`、`TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 表格视口、行和列头部件，单元格保持 6,0 内边距 |
 
@@ -104,6 +104,28 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   新版 ControlCatalog 的 `--entry native.primitives` 中，使用 Window Overlays 示例检查普通 Flyout。
 - Headless 中的窗口内宿主实时更新主题种子色。独立 `PopupRoot` 的已打开弹层会实时切换明暗，
   种子色在弹层重新打开时更新。
+
+### 触摸文本选区手柄
+
+- 固定 AndroidX 的 `MaterialTheme.kt` 在 `rememberTextSelectionColors` 将 `Primary` 用作手柄色。
+  Foundation 的 `SelectionHandles.kt`、`AndroidSelectionHandles.android.kt` 与
+  `AndroidCursorHandle.android.kt` 定义 25 DIP 高的圆形与方角组合，光标轮廓由同一形状旋转得到。
+  透明 40 × 40 DIP 命中区取自 `BasicTextField.kt`。固定 Compose Multiplatform Core 的
+  `SelectionHandles.desktop.kt` 走 Skiko 的圆点和竖线布局，`DesktopCursorHandle.desktop.kt` 为空。
+  此主题采用 Android 轮廓来适配 Avalonia 将三个手柄统一锚定到文字行底部的契约。
+- Avalonia 12.1.5 的 `TextSelectionCanvas.cs` 由 `TextPresenter` 挂到
+  `TextSelectorLayer`。它根据实际字形 run 方向定位，`TextSelectionHandle.cs` 提供
+  `:caret`、`:start`、`:end` 并根据 `PART_Indicator.Bounds.Center.X` 计算横向偏移。
+  模板将指示点放在中心、右边或左边，绘制轮廓与透明命中区使用相同的物理对齐。
+  专用选择层以 LTR 继承方向承载物理坐标，避免整个窗口设为 RTL 时 Canvas 再次镜像。
+  光标显示时限、指针捕获、端点拖动和上下文菜单定位由原生代码执行。
+- 手柄从 `TextSelectorLayer` 所在作用域解析 `Sys.Color.Primary`。窗口的明暗或资源变化会更新
+  已显示的手柄。字段局部的 `ThemeVariantScope` 与画刷覆盖只作用于该作用域内的内容。
+- Headless 的窗口内上下文菜单可能覆盖手柄。独立 `PopupRoot` 中的字段可以长按选词，
+  但该根没有启用原生选择层。原生上下文菜单在独立根打开后，拖动导致菜单关闭时可以清除原字段的选区。
+  这些宿主行为在 Fluent 对照中同样出现。
+- `TextSelectionHandleThemeTests` 覆盖纯 Material 下的触摸点按、长按、端点拖动、
+  RTL 窗口定位和选择层配色。
 
 ## 资源映射
 

@@ -8,6 +8,43 @@
         context menu instead of Fluent's localized resource.
     -->
     <Styles.Resources>
+        <!-- Compose Foundation draws a circle joined to its top-left quadrant (25 DIP).
+             The caret rotates that shape 45 degrees about its tip, with radius 25 / (1 + sqrt(2)). -->
+        <StreamGeometry x:Key="MaterialSelectionHandleGeometry">M0,0 H12.5 A12.5,12.5 0 1 1 0,12.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="MaterialCaretHandleGeometry">M10.355339,0 L17.677670,7.322330 A10.355339,10.355339 0 1 1 3.033009,7.322330 Z</StreamGeometry>
+
+        <ControlTheme x:Key="{x:Type TextSelectionHandle}" TargetType="TextSelectionHandle">
+            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Width="40" Height="40" Background="Transparent" Cursor="Arrow">
+                        <Grid>
+                            <Path Name="HandleShape" Data="{StaticResource MaterialSelectionHandleGeometry}"
+                                  Fill="{TemplateBinding Background}" IsHitTestVisible="False" UseLayoutRounding="False"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <!-- Avalonia reads Bounds.Center.X of this part as the anchor offset. -->
+                            <Border Name="PART_Indicator" Width="0" Height="0" IsHitTestVisible="False"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:caret /template/ Path#HandleShape">
+                <Setter Property="Data" Value="{StaticResource MaterialCaretHandleGeometry}" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="^:caret /template/ Border#PART_Indicator">
+                <Setter Property="HorizontalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="^:start /template/ Path#HandleShape">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="RenderTransform" Value="scaleX(-1)" />
+            </Style>
+            <Style Selector="^:start /template/ Border#PART_Indicator">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+            </Style>
+        </ControlTheme>
+
         <MenuFlyout x:Key="SelectableTextBlockContextFlyout" Placement="Bottom">
             <MenuItem Header="Copy"
                       Command="{ReflectionBinding $parent[SelectableTextBlock].Copy}"
@@ -23,4 +60,10 @@
             </Style>
         </ControlTheme>
     </Styles.Resources>
+
+    <!-- The native canvas uses root coordinates, even in RTL. Its children
+         choose their own physical orientation using the text run direction. -->
+    <Style Selector="TextSelectorLayer">
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
 </Styles>
