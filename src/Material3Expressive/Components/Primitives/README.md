@@ -9,6 +9,7 @@
 | 控件 | 说明 |
 | --- | --- |
 | `ItemsControl` | Border + `PART_ItemsPresenter`，无默认画刷 |
+| `ListBox` / `ListBoxItem` | Material 列表外观，使用 Material ScrollViewer 和原生虚拟面板 |
 | `HeaderedContentControl` | Header/Content 两段，无默认画刷 |
 | `Label` | 单 ContentPresenter，`RecognizesAccessKey` |
 | `TransitioningContentControl` | 双 ContentPresenter，供原生过渡 |
@@ -49,6 +50,13 @@
 ```
 
 以上控件均使用隐式主题，直接写控件类型即可；`Window` / `PopupRoot` 等由应用根自动套用。
+
+## 原生列表
+
+可直接声明 `ListBoxItem`，也可通过 `ItemsSource` 和 `ItemTemplate` 绑定数据。
+Material 提供默认外观，选择、键盘导航、容器生成和回收由 Avalonia 管理。用有限的列表高度
+或 Grid 行高提供滚动视口。可通过 `Theme` 和 `ItemContainerTheme` 指定自定义主题。
+原生日期和时间选择器的滚轮行继续使用自己的命名主题、行高和选中配色。见[原生选择器](../DateTimePicker/README.md)。
 
 ## 窗口模板与弹层宿主
 

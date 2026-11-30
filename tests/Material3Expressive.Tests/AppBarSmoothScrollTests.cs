@@ -120,7 +120,6 @@ public class AppBarSmoothScrollTests
         var scene = Show(1200);
         try
         {
-            scene.Window.Styles.Insert(0, new Avalonia.Themes.Fluent.FluentTheme());
             Control embedded = textBox
                 ? new TextBox { Height = 100, AcceptsReturn = true, Text = string.Join('\n', Enumerable.Range(1, 50)) }
                 : new ListBox { Height = 100, ItemsSource = Enumerable.Range(1, 80).ToArray() };

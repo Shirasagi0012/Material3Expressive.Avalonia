@@ -119,6 +119,7 @@
     <StyleInclude Source="/Components/Slider/Slider.axaml" />
     <StyleInclude Source="/Components/ScrollBar/ScrollBar.axaml" />
     <StyleInclude Source="/Components/ScrollViewer/ScrollViewer.axaml" />
+    <StyleInclude Source="/Components/ListBox/ListBox.axaml" />
     <StyleInclude Source="/Components/ScrollView/ScrollView.axaml" />
     <StyleInclude Source="/Components/CheckBox/CheckBox.axaml" />
     <StyleInclude Source="/Components/Divider/Divider.axaml" />

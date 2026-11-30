@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -24,6 +25,8 @@ public class NativePickerDensityTokenTests
         var height = new MaterialTokenKey<double>("test.native.action-height");
         presenter.Resources[MaterialTokens.Comp.NativePicker.ActionRowHeight] = new TokenRef(height);
         presenter.Resources[height] = 64d;
+        presenter.Resources[MaterialTokens.Sys.Color.PrimaryContainer] = Colors.Teal;
+        presenter.Resources[MaterialTokens.Comp.ListItem.SelectedContainerColor] = Colors.Purple;
         var window = Show(presenter);
         try
         {
@@ -39,6 +42,21 @@ public class NativePickerDensityTokenTests
             Assert.Same(root, presenter.GetVisualDescendants().OfType<Components.NativePickerPresenterGrid>().Single());
             Assert.Equal(72d, root.RowDefinitions[1].Height.Value);
             Assert.All(wheels, wheel => Assert.Equal(52d, wheel.ItemHeight));
+            var wheelItemTheme = Assert.IsType<ControlTheme>(window.FindResource("MaterialNativePickerItemTheme"));
+            Assert.All(wheels.Where(wheel => wheel.IsEffectivelyVisible), wheel =>
+            {
+                var rows = wheel.Children.OfType<ListBoxItem>().ToArray();
+                Assert.NotEmpty(rows);
+                Assert.All(rows, row =>
+                {
+                    Assert.Same(wheelItemTheme, row.Theme);
+                    Assert.Equal(52d, row.Bounds.Height);
+                });
+                var selected = rows.Where(row => row.IsSelected).ToArray();
+                Assert.NotEmpty(selected);
+                Assert.All(selected, row =>
+                    Assert.Equal(Colors.Teal, Assert.IsAssignableFrom<ISolidColorBrush>(row.Background).Color));
+            });
             Assert.All(presenter.GetVisualDescendants().OfType<Border>().Where(b => b.Name?.EndsWith("Spacer") == true),
                 spacer => Assert.Equal(10d, spacer.Width));
             Assert.All(presenter.GetVisualDescendants().OfType<RepeatButton>(), button => {
