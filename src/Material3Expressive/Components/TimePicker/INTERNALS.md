@@ -98,6 +98,8 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 小时末尾数字键沿用 `shouldSwitchFocusToMinute`；触摸探索只抑制输入值变化触发的自动推进，不拦截显式选择、Enter 或该末尾数字键分支。
 `SupportingText` 按 Standard / Vibrant 与合法性显示，保留 7dp 上间距和至少两行；有效提示排除内容自动化，错误为 polite live region。
 24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 的 IME、撤销栈及光标绘制仍由 Avalonia 承载。
+
+当新的绑定状态切换 12/24 小时格式时，输入框会重建。已退出的小时或分钟框仍可能投递 TextChanged，只允许当前编辑框回写对应分量。UIA 输入旧小时后立即切换状态的回归检查了新绑定收到的每次通知和值。
 光标画笔按上游保留 Primary 色（包括错误态）及上下各 10% 的透明区，动态跟随消费位置的颜色资源；原生文本布局和闪烁时钟没有替换。
 普通/输入数字选择器通过内部 `TimeSelectorButton` 提供 RadioButton role 与受控 SelectionItem，Select 走同一个原生 Invoke 路径，不另写时间值。
 

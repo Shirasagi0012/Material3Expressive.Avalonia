@@ -278,4 +278,6 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 
 ### 打开期间切换区域
 
+切换日期状态或显示模式会替换输入框。Avalonia 的 TextChanged 经 Dispatcher 投递，因此提交日期前检查事件来源是否仍是当前端点的输入框。UIA 写入旧框后立即切换记录时，新单日或范围绑定不会收到旧日期；切换到输入模式也不会产生瞬时的错误选择通知。
+
 日期区域改变后，控制器为相同显示模式创建新的日历内容。此前 AnimatedContent 复用动画键时把旧内容重新放回展示槽，导致标题变为英语后，月份、翻月按钮与朗读动作仍沿用原语言。现在原地替换当前展示内容并重新测量，保持槽位和正在运行的过渡。Catalog 在已打开的窗口从德语切到英语后，实际月份菜单可点击，翻月按钮使用英语动作名。`animated-content-key.replace` 将同键内容宽度依次变为 100、40、84 DIP，三次双端尺寸和整图严格相等。

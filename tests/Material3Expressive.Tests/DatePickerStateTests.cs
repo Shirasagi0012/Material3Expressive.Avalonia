@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Xunit;
@@ -13,6 +16,58 @@ public class DatePickerStateTests
 {
     private static readonly DateOnly LeapDay = new(2024, 2, 29);
     private static readonly DateOnly May = new(2024, 5, 1);
+
+    [AvaloniaTheory]
+    [InlineData(DatePickerDisplayMode.Picker)]
+    [InlineData(DatePickerDisplayMode.Input)]
+    public void QueuedEditFromPreviousStateCannotChangeReplacementState(DatePickerDisplayMode mode)
+    {
+        var culture = CultureInfo.GetCultureInfo("en-US");
+        var picker = new DatePicker { State = new(LeapDay, LeapDay, displayMode: DatePickerDisplayMode.Input, culture: culture) };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var field = picker.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "PART_DateInput");
+            field.Focus();
+            var provider = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+            provider.SetValue("03042024");
+            Assert.Equal("03/04/2024", field.Text);
+            var replacement = new DatePickerState(May, May, displayMode: mode, culture: culture);
+            var selections = new List<DateOnly?>();
+            replacement.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(replacement.SelectedDate)) selections.Add(replacement.SelectedDate);
+            };
+            picker.State = replacement;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(selections);
+            Assert.Equal(May, replacement.SelectedDate);
+            Assert.Equal(May, picker.SelectedDate);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void QueuedRangeEndEditCannotPublishIntoANewRange()
+    {
+        var culture = CultureInfo.GetCultureInfo("en-US");
+        var picker = new DateRangePicker { State = new(new(LeapDay, null), LeapDay,
+            displayMode: DatePickerDisplayMode.Input, culture: culture) };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var end = picker.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "PART_EndInput");
+            var provider = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(end));
+            provider.SetValue("05202024");
+            var replacement = new DateRangePickerState(new(May, May.AddDays(1)), May, culture: culture);
+            picker.State = replacement;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new DateRange(May, May.AddDays(1)), replacement.SelectedRange);
+        }
+        finally { window.Close(); }
+    }
 
     [Fact]
     public void StateCanonicalizesMonthAndNavigatesOnModeWritesOnly()

@@ -736,7 +736,9 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
 
     private void InputChanged(TextBox field, int index)
     {
-        if (_updating) return;
+        // A 12/24-hour or template switch can replace the field before its
+        // posted TextChanged event is delivered.
+        if (_updating || _fields[index] != field) return;
         string text = field.Text ?? "";
         string old = _text[index] ?? "";
         if (text == old) return;

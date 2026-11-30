@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -14,6 +16,27 @@ namespace Material3Expressive.Tests;
 
 public sealed class TimeInputEditingTests
 {
+    [AvaloniaFact]
+    public void PendingHourNotificationCannotEditReplacementTimeState()
+    {
+        var picker = new TimeInput { State = new TimePickerState(2, 30, false) };
+        var window = Show(picker);
+        try
+        {
+            var field = Editor(picker);
+            var provider = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+            provider.SetValue("09");
+            var next = new TimePickerState(15, 44, true);
+            var observed = new List<int>();
+            next.PropertyChanged += (_, _) => observed.Add(next.Hour);
+            picker.State = next;
+            Flush(window);
+            Assert.All(observed, value => Assert.Equal(15, value));
+            Assert.Equal(new TimeOnly(15, 44), picker.SelectedTime);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

@@ -784,7 +784,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     private void InputChanged(DateInputTextBox box, int index, string pattern, string digits)
     {
-        if (_writingInput || _updating) return;
+        // TextBox posts TextChanged. A state or mode switch can retire this editor
+        // before its notification arrives, even while the outgoing view is visible.
+        if (_writingInput || _updating || index >= _inputs.Count || _inputs[index] != box) return;
         box.MapEditPositions();
         string displayText = box.Text ?? "";
         string text = new(displayText.Where(Char.IsDigit).ToArray());
