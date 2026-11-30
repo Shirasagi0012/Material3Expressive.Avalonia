@@ -58,6 +58,11 @@ class TimeInputPresentationCases {
                             number("layoutHeight",layout.size.height.toDouble()/ComposeHost.RenderScale,"dip",category="text"),
                             text("requestedFont",style.fontFamily.toString(),"text",definition="compose.requested-font-family")))
                     }
+                    val selector = if (c.action == "digits") {
+                        val number = all().flatMap { it.getOrNull(SemanticsProperties.Text).orEmpty() }
+                            .map { it.text }.single { value -> value.any(Char::isDigit) && value.none(Char::isLetter) }
+                        listOf(ProbePoint("selector", "time-selector", "picker", listOf(text("text", number))))
+                    } else emptyList()
                     writer.submit(host.snapshot(id,id,listOf(
                         ProbePoint("picker","time-input",null,picker.geometry()+listOf(
                             text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"),
@@ -67,7 +72,7 @@ class TimeInputPresentationCases {
                             number("liveErrors",all().count { it.getOrElseNullable(SemanticsProperties.LiveRegion){null}==LiveRegionMode.Polite }.toDouble(),"count",definition="time-input.visible-polite-errors"))),
                         ProbePoint("editor","time-editor","picker",listOf(
                             flag("focused",edit[SemanticsProperties.Focused],definition="time-input.editor-focused"),
-                            text("text",edit[SemanticsProperties.EditableText].text,definition="time-input.editor-text"))))+errors,image=!c.dynamic))
+                            text("text",edit[SemanticsProperties.EditableText].text,definition="time-input.editor-text"))))+selector+errors,image=!c.dynamic))
                 }
                 fun setText(value:String) { check(checkNotNull(editor()[SemanticsActions.SetText].action).invoke(AnnotatedString(value))) }
                 var time=0L
@@ -77,6 +82,23 @@ class TimeInputPresentationCases {
                 }
                 if(c.error)change("invalid-hour"){setText("99")}else sample("initial")
                 if(!c.dynamic)return
+                if (c.action == "digits") {
+                    change("minute"){state.selection=TimePickerSelectionMode.Minute}
+                    change("mixed-draft"){setText("۴5")}
+                    change("reject-letter"){setText("x")}
+                    change("invalid-draft"){setText("٧٥")}
+                    change("switch-locale"){
+                        java.util.Locale.setDefault(java.util.Locale.forLanguageTag(if(c.culture=="ar-EG")"fa-IR" else "ar-EG"))
+                        state.hour=5
+                    }
+                    change("show-hour"){state.selection=TimePickerSelectionMode.Hour}
+                    change("show-minute-draft"){state.selection=TimePickerSelectionMode.Minute}
+                    change("negative"){setText("-1")}
+                    change("negative-selector"){state.selection=TimePickerSelectionMode.Hour}
+                    change("external-minute"){state.minute=8}
+                    change("updated-minute"){state.selection=TimePickerSelectionMode.Minute}
+                    return
+                }
                 if(c.action=="editing") {
                     change("select-minute"){state.selection=TimePickerSelectionMode.Minute}
                     listOf("007","0001","-1","75","100","hello","١","１２","05").forEach { value ->

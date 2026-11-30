@@ -42,16 +42,20 @@ public sealed class TimeInputPresentationCases
                 "localized error uses the same explicit locale and font inputs", new(vibrant, clock24, Error: true, Culture: culture));
         yield return new("diagnostic.platform-defaults", "original implicit platform locale and font inputs",
             new(Error: true, Culture: null, DefaultFont: true));
+        foreach (var culture in new[] { "ar-EG", "fa-IR" })
+            yield return new($"digits.{culture.ToLowerInvariant()}", "Localized generated numbers and editable drafts",
+                new(Clock24: true, Dynamic: true, Action: "digits", Culture: culture));
     }
 
     [ParityScenario("presentation", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<TimeInputPresentationConfig>();
-        var previousCulture = CultureInfo.CurrentUICulture;
+        var previousCulture = CultureInfo.CurrentCulture;
+        var previousUiCulture = CultureInfo.CurrentUICulture;
         try
         {
-            if (c.Culture is not null) CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture);
+            if (c.Culture is not null) CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture);
             await using var host = new AvaloniaHost(writer, 420, 280);
             CaseDefaults.SetThemeColors(host, c.Dark);
             var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = c.Clock24,
@@ -73,6 +77,11 @@ public sealed class TimeInputPresentationCases
                     new("editor", "time-editor", "picker", [
                         Measurement.Flag("focused", editor.IsFocused, definition: "time-input.editor-focused"),
                         Measurement.Text("text", editor.Text ?? "", definition: "time-input.editor-text")]) };
+                if (c.Action == "digits")
+                {
+                    var selector = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.IsEffectivelyVisible);
+                    points.Add(new("selector", "time-selector", "picker", [Measurement.Text("text", (string)selector.Content!)]));
+                }
                 points.AddRange(picker.GetVisualDescendants().OfType<TextBlock>()
                     .Where(t => t.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite)
                     .Select((label, index) => new ProbePoint($"error-{index}", "supporting-error", "picker", [
@@ -95,6 +104,24 @@ public sealed class TimeInputPresentationCases
             if (c.Error) Change("invalid-hour", () => Editor().Text = "99");
             else Sample("initial");
             if (!c.Dynamic) return;
+            if (c.Action == "digits")
+            {
+                Change("minute", () => picker.Selection = TimeSelection.Minute);
+                Change("mixed-draft", () => Editor().Text = "۴5");
+                Change("reject-letter", () => Editor().Text = "x");
+                Change("invalid-draft", () => Editor().Text = "٧٥");
+                Change("switch-locale", () => {
+                    CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture == "ar-EG" ? "fa-IR" : "ar-EG");
+                    picker.SelectedTime = new(5, 45);
+                });
+                Change("show-hour", () => picker.Selection = TimeSelection.Hour);
+                Change("show-minute-draft", () => picker.Selection = TimeSelection.Minute);
+                Change("negative", () => Editor().Text = "-1");
+                Change("negative-selector", () => picker.Selection = TimeSelection.Hour);
+                Change("external-minute", () => picker.SelectedTime = new(5, 8));
+                Change("updated-minute", () => picker.Selection = TimeSelection.Minute);
+                return;
+            }
             if (c.Action == "editing")
             {
                 Change("select-minute", () => picker.Selection = TimeSelection.Minute);
@@ -119,6 +146,6 @@ public sealed class TimeInputPresentationCases
             for (var i = 0; i < 32; i++) { time += 16000; host.Frame(time); }
             Sample("settled");
         }
-        finally { CultureInfo.CurrentUICulture = previousCulture; }
+        finally { CultureInfo.CurrentCulture = previousCulture; CultureInfo.CurrentUICulture = previousUiCulture; }
     }
 }

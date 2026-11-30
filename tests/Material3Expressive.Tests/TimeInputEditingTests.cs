@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Input.TextInput;
 using Avalonia;
 using Avalonia.Automation.Peers;
@@ -17,6 +18,54 @@ namespace Material3Expressive.Tests;
 
 public sealed class TimeInputEditingTests
 {
+    [AvaloniaTheory]
+    [InlineData("ar-EG", "٠٢", "٣٠", "fa-IR", "۰۵", "۰۸", true)]
+    [InlineData("fa-IR", "۰۲", "۳۰", "ar-EG", "٠٥", "٠٨", false)]
+    public void GeneratedTimeUsesTheCurrentLocaleAndEditsRetainTheirOriginalDigits(
+        string initial, string hourText, string minuteText, string next, string updatedHour, string updatedMinute, bool shared)
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        MotionTestWindow? window = null;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(initial);
+            var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = true };
+            if (shared) picker.State = new TimePickerState(2, 30, true);
+            window = Show(picker);
+            Assert.Equal(hourText, Editor(picker).Text);
+            picker.Selection = TimeSelection.Minute; Flush(window);
+            var minute = Editor(picker);
+            Assert.Equal(minuteText, minute.Text);
+            var peer = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(minute));
+            peer.SetValue("۴5"); Flush(window);
+            Assert.Equal(45, picker.SelectedTime.Minute);
+            Assert.Equal("۴5", minute.Text);
+            peer.SetValue("x"); Flush(window);
+            Assert.Equal("۴5", minute.Text);
+            peer.SetValue("٧٥"); Flush(window);
+            minute.SelectionStart = 0; minute.SelectionEnd = 1;
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(next);
+            picker.SelectedTime = new(5, 45); Flush(window);
+            Assert.Equal("٧٥", minute.Text);
+            Assert.Equal((0, 1), (minute.SelectionStart, minute.SelectionEnd));
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteError"), MaterialTextField.GetErrorMessage(minute));
+            Assert.False(picker.IsInputValid);
+            picker.Selection = TimeSelection.Hour; Flush(window);
+            Assert.Equal(updatedHour, Editor(picker).Text);
+            picker.SelectedTime = new(5, 8); Flush(window);
+            picker.Selection = TimeSelection.Minute; Flush(window);
+            Assert.Equal(updatedMinute, Editor(picker).Text);
+            Assert.True(picker.IsInputValid);
+        }
+        finally
+        {
+            window?.Close();
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
+    }
+
     [AvaloniaFact]
     public void HourAndMinuteAdvertiseNumericInputAndTheirOwnSubmitActions()
     {
@@ -203,7 +252,7 @@ public sealed class TimeInputEditingTests
     }
 
     [AvaloniaFact]
-    public void InvalidNegativeSelectorUsesMinimumWidthIncludingTheSign()
+    public void InvalidNegativeSelectorKeepsTwoDigitsInAdditionToTheSign()
     {
         var picker = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
         var window = Show(picker);
@@ -212,7 +261,7 @@ public sealed class TimeInputEditingTests
             Editor(picker).Text = "-1"; Flush(window);
             picker.Selection = TimeSelection.Hour; Flush(window);
             var selector = picker.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "PART_MinuteInputSelector");
-            Assert.Equal("-1", selector.Content);
+            Assert.Equal("-01", selector.Content);
         }
         finally { window.Close(); }
     }

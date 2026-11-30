@@ -87,12 +87,5 @@ public sealed class ScrollFieldNumber : TextBlock
     }
     private IDisposable? _styleContribution;
 
-    internal static string Format(int index, int minimumDigits)
-    {
-        var culture = System.Globalization.CultureInfo.CurrentCulture;
-        var digits = culture.NumberFormat.NativeDigits;
-        // .NET integer formatting does not substitute NativeDigits; JVM NumberFormat does.
-        return string.Concat(index.ToString($"D{minimumDigits}", culture)
-            .Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c.ToString()));
-    }
+    internal static string Format(int index, int minimumDigits) => DateTimeStrings.FormatNumber(index, minimumDigits);
 }

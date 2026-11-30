@@ -12,6 +12,12 @@ internal static class DateTimeStrings
     private static readonly MaterialTranslations Translations = new("Material3Expressive.Components.DateTimePicker.DateTimeStrings.json");
     internal static string Get(string key, CultureInfo? culture = null, params object[] args) => Translations.Get(key, culture, args);
 
+    internal static string FormatNumber(int value, int minimumDigits)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        return LocalizeDigits(value.ToString($"D{minimumDigits}", culture), culture);
+    }
+
     // .NET numeric formatters emit ASCII digits, including for cultures with native digits.
     internal static string LocalizeDigits(string text, CultureInfo culture)
     {

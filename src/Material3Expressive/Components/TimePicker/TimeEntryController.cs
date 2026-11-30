@@ -172,7 +172,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             if (!_input && (replaced || _inputValues[i] != number || _valid[i] != valid || i == 0 && formatChanged))
             {
                 var display = i == 0 && valid ? HourForDisplay : number;
-                _text[i] = display.ToString(display < 0 ? "0" : "00", CultureInfo.CurrentCulture);
+                _text[i] = DateTimeStrings.FormatNumber(display, 2);
                 _inputSelections[i] = default;
             }
             _inputValues[i] = number;
@@ -655,7 +655,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                             || (i == 0 ? previous.Hour != Value.Hour : previous.Minute != Value.Minute);
                         if (syncInputs && valueChanged || _text[i] is null)
                         {
-                            _text[i] = n.ToString("00", CultureInfo.CurrentCulture);
+                            _text[i] = DateTimeStrings.FormatNumber(n, 2);
                             _inputValues[i] = i == 0 ? Value.Hour : Value.Minute;
                             _inputSelections[i] = default;
                             _valid[i] = true;
@@ -667,7 +667,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         MaterialTextField.SetIsError(box, !_valid[i]);
                         break;
                     case TimeSelectorButton button:
-                        button.Content = n.ToString("00", CultureInfo.CurrentCulture);
+                        button.Content = DateTimeStrings.FormatNumber(n, 2);
                         button.IsSelected = (int)Selection == i;
                         button.Classes.Set("selected", (int)Selection == i);
                         break;
@@ -814,9 +814,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                 selector.Classes.Set("invalid", !_valid[i]);
                 var value = i == 0 ? HourForDisplay : Value.Minute;
                 if (!_valid[i]) value = _inputValues[i];
-                // Kotlin's %02d minimum width includes the sign; .NET's "00"
-                // counts digit placeholders only (and would render -1 as -01).
-                selector.Content = value.ToString(value < 0 ? "0" : "00", CultureInfo.CurrentCulture);
+                selector.Content = DateTimeStrings.FormatNumber(value, 2);
             }
             if (_supportingLabels[i] is { } label)
             {

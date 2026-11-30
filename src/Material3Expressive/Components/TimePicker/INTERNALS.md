@@ -94,7 +94,7 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 
 `TimePickerTextField` 保留编辑器实例与草稿，只显示当前字段；另一字段使用 TimeSelector 按钮。选择变更在视觉树附着后请求焦点，分离后的延迟请求不再抢占焦点。
 输入路径保留 `timeInputOnChange` 的解析顺序、三字符且光标位于 1 时的覆盖分支、前导零、无效草稿、拒绝替换时的旧选区和有效小时自动推进。
-Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍保留原文；负数选择器按包含符号的最小两字符宽度格式化。
+Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍保留原文；由数值生成的选择器文本按 JVM NumberFormat 至少显示两位数字，符号另计。
 小时末尾数字键沿用 `shouldSwitchFocusToMinute`；触摸探索只抑制输入值变化触发的自动推进，不拦截显式选择、Enter 或该末尾数字键分支。
 `SupportingText` 按 Standard / Vibrant 与合法性显示，保留 7dp 上间距和至少两行；有效提示排除内容自动化，错误为 polite live region。
 24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 的 IME、撤销栈及光标绘制仍由 Avalonia 承载。
@@ -241,3 +241,9 @@ VisualParity 系统测试 134/134。全量控件测试 2404/2405；唯一失败�
 日志为 `artifacts/final-build.log`、`final-control-tests.log`、`final-targeted-tests.log` 和 `final-parity-system-tests.log`。
 
 小时和分钟编辑器向原生输入客户端请求数字，返回键提示分别为 Next 和 Done。有效小时的 Enter 切到分钟，分钟的 Done 由现有提交路径处理。
+
+### 时间输入的数字与草稿
+
+小时和分钟的初值、未激活字段的按钮以及应用更新的分量使用当前格式区域的数字。固定桌面 Core 的 toLocalString(minDigits = 2) 调用 NumberFormat.getIntegerInstance。两位指整数部分，波斯语的无效分钟 -1 按钮包含方向标记、负号和 ۰۱，输入框保留用户键入的 -1。输入接受不同文字系统的十进制数字；无效替换恢复原文及选区。物理按键从两位小时末尾推进到分钟仍按上游的 ASCII 键码判定。
+
+ar-EG 与 fa-IR 的双端用例在已打开的时间输入器中互换区域，并依次编辑混合数字、拒绝字母、保存无效分钟、更新外部绑定。24 次采样中的小时、分钟、有效性及选择器文字均相等。8 次活动编辑器文字差异属于已确认的外部绑定决定：Core 保留旧草稿，Avalonia 显示应用主动写入的分量。未变更的无效草稿不随区域转换。
