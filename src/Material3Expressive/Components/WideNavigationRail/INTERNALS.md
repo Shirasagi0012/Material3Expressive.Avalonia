@@ -341,11 +341,19 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 
 固定 AndroidX 和桌面 Core 的 `WideNavigationRail.kt` 用 `animateFloatAsState` 将外部状态目标转换为位置。位置离开零才组成模态内容，达到 0.3 才把保留式栏切换到展开布局。遮罩透明度也是独立的 `animateFloatAsState`。两者按固定 `AnimateAsState.kt` 的 SideEffect 在本帧采样结束后提交目标；改向时先取消旧动画，再从当前值开始新动画。模态栏使用已有 AnimatedState 的 AfterFrame 和 Restart 复现这两个阶段。外部 WideNavigationRailState 和可拖动偏移继续使用各自的 Animatable。
 
-`modal-wide-navigation-rail.dynamic.hidden.expand` 在挂载后发送 −1、0 ms 两帧，1 ms 切换状态并发送一帧，随后发送 16、32 ms 两帧。原实现在 16 ms 提前显示整栏，4× 图像有 1,263,882 个不同像素。修正后 16 ms 仍显示正文，32 ms 显示模态栏，两帧均与 Core 逐像素相等。实际 Catalog 的 “Open hidden modal rail” 按钮与原 XAML 控件在相同帧序下得到相同的模态显示时机。64、96 和 160 ms 的遮罩混色仍有差异，240 ms 起本次展开采样全部相等。初次目标与第一帧之间可插入输入事件，比对时对齐实际发送的帧序。
+`modal-wide-navigation-rail.dynamic.hidden.expand` 在挂载后发送 −1、0 ms 两帧，1 ms 切换状态并发送一帧，随后发送 16、32 ms 两帧。原实现在 16 ms 提前显示整栏，4× 图像有 1,263,882 个不同像素。修正后 16 ms 仍显示正文，32 ms 显示模态栏，两帧均与 Core 逐像素相等。实际 Catalog 的 “Open hidden modal rail” 按钮与原 XAML 控件在相同帧序下得到相同的模态显示时机。当时 64、96 和 160 ms 的遮罩混色仍有差异，后续修复见下节。初次目标与第一帧之间可插入输入事件，比对时对齐实际发送的帧序。
 
 `ModalContent_FollowsTheSampledPositionThroughReversal` 覆盖隐藏和保留式布局、入场时反向、退场中重开、首次创建前的焦点及最终关闭后的焦点恢复。保留式项目的纵向连续排版、项目着色和锚定偏移的手势决定仍分别见前文。
 
 保留式栏在 16 ms 也维持 inline 项目：场景位置由修前 (0, 124) 校正为和 Core 相同的 (16, 140) DIP。该帧整图差异由 532,514 降为 25,251 个物理像素。项目宽度、标签颜色和连续纵向位置仍有差异，其状态跟随应用传入的 railExpanded，独立于模态层的创建。
+
+### 模态遮罩的目标与绘制
+
+固定 AndroidX 与桌面 Core 的 `WideNavigationRail.kt` 在 SideEffect 中把外部展开目标写入合并通道。隐藏式栏的独立锚定状态接收该目标后，下一次重组才以它更新遮罩。通过遮罩关闭、拖动和 fling 直接改变锚定状态。保留式栏读取外部位置是否达到 0.3。Avalonia 仅在外部目标传到隐藏式锚点时用 `ScheduleFrameCommit` 衔接这两个阶段，关闭浮层时释放待提交的目标。
+
+在 1 ms 打开隐藏式栏，64/96/160 ms 实际绘制的 Core alpha 为 0、0.36607495、0.89597094，修前 Avalonia 为 0.13524042、0.5719077、0.9378929。97 ms 改向后，240 ms 隐藏式为 0.035519533，保留式为 0.40150476。从固定桌面 Core 的 `ScrimKt` 读取绘制浮点数，按帧与 Avalonia 对照，展开、关闭、改向、快速重开、点击遮罩和用户拖动覆盖的 234 个已重绘采样均得到相同 alpha。
+
+`Scrim.kt` 绘制单个矩形，`CanvasDrawScope.kt` 将动画透明度乘入颜色后取整。保留式 240 ms 改向帧两端 alpha 已相等，在 RGB(240,240,240) 页面上旧群组透明度绘出灰阶 210，Core 为 209。默认模板复用 `DialogScrim` 绘制单色，自定义画刷继续参与绘制，外层保留点击与无障碍关闭动作。1.25×、1.5× 下两个方向的 192 帧采样有 12 帧原相差一个灰阶，修后全部与 Core 相等。显式空画刷保持原命中几何，透明画刷可点击。绘制子项仅出现在原始自动化视图。
 
 ### 保留式项目、栏宽与快速反向
 
@@ -354,3 +362,12 @@ ModalWideNavigationRailTests 覆盖换源、卸载和应用保留展开目标的
 固定 `WideNavigationRail.kt` 的最小宽度和完整宽度范围均使用 `animateDpAsState`。短标签和长标签可分别约束栏的物理边缘。两路宽度按同一提交与中断顺序运行。在 4×、97 ms 反向的短标签场景中，240 ms 处修前栏宽为 140 DIP，Core 为 161.75 DIP；长标签的 Core 边缘为 235.75 DIP。项目的部分水平内边距按上游先合并两个 Dp 再舍入到物理像素，例如 1.125× 的 96 DIP 项目宽为 108 像素。纵向轨道继续使用前文记录的连续几何。
 
 `modal-wide-navigation-rail.dynamic.retained` 包含两个方向的正常展开、关闭、反向及 1/33/65 ms 的快速打开、关闭、再打开。默认官方比较密度为 4×。分数密度交互另用相同操作在真实分辨率的桌面 Core 与 Avalonia 上采样。
+
+
+### 模态内容槽的继承前景
+
+固定 AndroidX 和桌面 Core 的 WideNavigationRailLayout 让内联 Surface 使用 contentColor，弹层 Surface 使用 modalContentColor。保留式栏通过 movableContentOf 移动同一内容。用真实 Text 将两种颜色设为 #126E60、#246893，再同时更换弹层背景和前景，固定 Core 在展开时读 #246893、更新后读 #7E1020，收起后回到 #126E60。显式的 Text(color = …) 始终优先。这是槽环境色，WideNavigationRailItem 的选中图标和标签另有自己的颜色 token 和动画。
+
+Avalonia 的直接控件项与生成的项目容器在移至弹层后仍是栏的逻辑子项。它们继续使用栏的数据及其余继承值，弹层通过一个继承作用域提供 ModalForeground；没有给应用文字写入本地前景值。离开弹层或移除该项后恢复正常继承。ModalRailContentColorTests 覆盖实际 TextBlock、DataTemplate、自定义样式、局部值、运行时换色和重新挂载。
+
+固定 WideNavigationRailColors.equals 比较 modalContainerColor，却未比较 modalContentColor。仅替换 modalContentColor 的 Core 试件继续显示旧前景，同时替换这两个颜色能更新。Avalonia 的 ModalForeground 是独立的可绑定属性，保留单独换色也会生效的既有属性语义。

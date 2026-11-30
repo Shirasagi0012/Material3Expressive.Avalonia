@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -298,6 +299,89 @@ public class ModalWideNavigationRailTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData(true, .36254662f, .035519533f, 237)]
+    [InlineData(false, .89597094f, .40150476f, 209)]
+    public void ScrimFollowsItsUpstreamTargetAndModulatesThePaintColor(bool hide, float at160, float at240, byte gray)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide);
+        var window = Show(rail, new Border { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) });
+        try
+        {
+            void Frame(int ms) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); window.UpdateLayout(); }
+            Frame(0);
+            _ = rail.State.ExpandAsync(); Frame(1);
+            for (var ms = 16; ms <= 96; ms += 16) Frame(ms);
+            Assert.Equal(.36607495f, rail.ScrimAlpha, 6);
+
+            _ = rail.State.CollapseAsync(); Frame(97);
+            for (var ms = 112; ms <= 160; ms += 16) Frame(ms);
+            Assert.Equal(at160, rail.ScrimAlpha, 6);
+            for (var ms = 176; ms <= 240; ms += 16) Frame(ms);
+            Assert.Equal(at240, rail.ScrimAlpha, 6);
+            Assert.Equal(gray, PagePixel(window));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ScrimDismissWritesTheHiddenAnchorDirectly()
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide: true, expanded: true);
+        var window = Show(rail);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            rail.DismissFromScrim();
+            foreach (var ms in new[] { 5, 16, 32, 48, 64 }) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); window.UpdateLayout(); }
+            Assert.Equal(.42809233f, rail.ScrimAlpha, 6);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ScrimTracksMutablePaintAndPreservesNullHitGeometry()
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(expanded: true);
+        var brush = new SolidColorBrush(Colors.Black); rail.ScrimBrush = brush;
+        var window = Show(rail, new Border { Background = Brushes.White });
+        try
+        {
+            var scrim = Part<Border>(window, "PART_Scrim");
+            var paint = ControlAutomationPeer.CreatePeerForElement(scrim.Child!)!;
+            Assert.False(paint.IsControlElement()); Assert.False(paint.IsContentElement());
+            Assert.Equal(0, PagePixel(window));
+            brush.Color = Color.FromRgb(127, 127, 127); Assert.Equal(127, PagePixel(window));
+            brush.Opacity = 0; Assert.Equal(255, PagePixel(window));
+
+            rail.ScrimBrush = null;
+            var point = new Point(480, 120);
+            using (window.CaptureRenderedFrame()) { }
+            Assert.NotSame(scrim, window.InputHitTest(point));
+            window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
+            Advance(clock, window);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+
+            rail.ScrimBrush = Brushes.Transparent;
+            using (window.CaptureRenderedFrame()) { }
+            Assert.Same(scrim, window.InputHitTest(point));
+            window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
+            Assert.Equal(WideNavigationRailValue.Collapsed, rail.State.TargetValue);
+        }
+        finally { window.Close(); }
+    }
+
+    // The point stays on bare page content in every sample, beyond both moving rail edges.
+    private static byte PagePixel(Window window)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        using var pixels = frame.Lock();
+        return Marshal.ReadByte(pixels.Address + 120 * pixels.RowBytes + 480 * 4);
+    }
+
     [AvaloniaFact]
     public void ScrimAutomationInvoke_ReopensAndReleasesOverlayAfterDetach()
     {
