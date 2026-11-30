@@ -128,6 +128,6 @@ Catalog 的钟面透明度滑块使用上述父容器配置。双端透明像素
 外部 `SelectedTime` 按字段变化同步。用户拖动期间保留手势优先级；分钟惯性期间也不会被外部分钟更新打断，下一次选中变化继续写回时间。
 滚动数字在选中时从 DisplayMedium 过渡到 DisplayLargeEmphasized，颜色从 Outline 过渡到 OnSurface；切换途中可以反向。
 可覆盖对应的 Typography、颜色和 FastSpatial 动效 Token。滚动项默认高度为 `200 / 3` DIP，可通过 `Comp.TimeScroll.ItemHeight` 覆盖，改变高度不会改变所选时间。
-分页器与时间的同步在帧提交阶段进行；双端中间帧和文本栅格仍需按维护记录判断。侧栏 48dp 是布局分配，现有输入层尚不把触摸命中扩展到 40dp 视觉外缘。
+分页器与时间的同步在帧提交阶段进行。无容器时间输入和滚轮的 AM/PM 按钮视觉为 40 DIP。手指可点按整个 48 DIP 侧栏分配区，鼠标按可见按钮命中。双端中间帧和文本栅格见维护记录。
 视觉用例包含真实时间数字；失配需要单独看，不表示外观已经被接受。维护说明见 [INTERNALS.md](INTERNALS.md)。
 Catalog 的 “Date / time pickers” 页面同时放了这三种入口。确认对话框见 “Picker dialogs”。

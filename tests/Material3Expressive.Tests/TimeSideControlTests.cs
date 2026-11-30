@@ -107,9 +107,10 @@ public sealed class TimeSideControlTests
     }
 
     [AvaloniaTheory]
-    [InlineData(1, 2)]
+    [InlineData(-1, 2)]
+    [InlineData(1, 14)]
     [InlineData(24, 14)]
-    public void TouchUsesTheExistingVisualBoundary_NotTheLayoutReservation(double x, int expectedHour)
+    public void TouchCanSelectInsideTheReservedSlot(double x, int expectedHour)
     {
         var picker = Create(false, false, false);
         picker.SetValue(TimePicker.ToggleProperty, new Border { Width = 24, Height = 24 });
@@ -120,16 +121,109 @@ public sealed class TimeSideControlTests
             using (window.CaptureRenderedFrame()) { }
             var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             var point = pm.TranslatePoint(new Point(x, 24), window)!.Value;
-            var impl = window.PlatformImpl!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            impl.Input!(new RawTouchEventArgs(touch, 100, root, RawPointerEventType.TouchBegin, point, RawInputModifiers.None, 1));
-            impl.Input!(new RawTouchEventArgs(touch, 200, root, RawPointerEventType.TouchEnd, point, RawInputModifiers.None, 1));
+            Touch(window, touch, 100, RawPointerEventType.TouchBegin, point);
+            Touch(window, touch, 200, RawPointerEventType.TouchEnd, point);
             Flush(window);
-            // DECISIONS.md: minimum interactive size reserves layout only. The paired
-            // touch-edge case retains the mismatch with Core's expanded touch hit test.
             Assert.Equal(new TimeOnly(expectedHour, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ReservedTouchUsesNativeCaptureCancellationAndReleaseBounds()
+    {
+        var picker = Create(false, false, false);
+        picker.SetValue(TimePicker.ToggleProperty, new Border());
+        var window = Show(picker);
+        using var touch = new TouchDevice();
+        try
+        {
+            using (window.CaptureRenderedFrame()) { }
+            var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
+            var edge = pm.TranslatePoint(new Point(1, 24), window)!.Value;
+            var outside = pm.TranslatePoint(new Point(-8, 24), window)!.Value;
+            var clicks = 0;
+            pm.Click += (_, _) => clicks++;
+            Touch(window, touch, 100, RawPointerEventType.TouchBegin, edge);
+            Assert.True(pm.IsPressed);
+            Touch(window, touch, 120, RawPointerEventType.TouchCancel, edge);
+            Assert.False(pm.IsPressed);
+            Touch(window, touch, 200, RawPointerEventType.TouchBegin, edge);
+            Touch(window, touch, 220, RawPointerEventType.TouchUpdate, outside);
+            Touch(window, touch, 240, RawPointerEventType.TouchEnd, outside);
+            Assert.False(pm.IsPressed);
+            Assert.Equal(0, clicks);
+            Touch(window, touch, 300, RawPointerEventType.TouchBegin, edge);
+            Touch(window, touch, 320, RawPointerEventType.TouchEnd, edge);
+            Assert.Equal(1, clicks);
+            Assert.Equal(new TimeOnly(14, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADirectButtonHitHasPriorityOverReservedSpace(bool buttonOnTop)
+    {
+        var picker = Create(false, false, false);
+        picker.SetValue(TimePicker.ToggleProperty, new Border());
+        var sibling = new Button { Content = "Other", Width = 36, Height = 36 };
+        var canvas = new Canvas { Width = 650, Height = 600 };
+        canvas.Children.Add(picker);
+        canvas.Children.Add(sibling);
+        sibling.ZIndex = buttonOnTop ? 1 : -1;
+        var window = Show(canvas);
+        using var touch = new TouchDevice();
+        try
+        {
+            var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
+            var edge = pm.TranslatePoint(new Point(1, 24), canvas)!.Value;
+            Canvas.SetLeft(sibling, edge.X - 18);
+            Canvas.SetTop(sibling, edge.Y - 18);
+            Flush(window);
+            using (window.CaptureRenderedFrame()) { }
+            var point = canvas.TranslatePoint(edge, window)!.Value;
+            var clicks = 0;
+            sibling.Click += (_, _) => clicks++;
+            Touch(window, touch, 100, RawPointerEventType.TouchBegin, point);
+            Touch(window, touch, 200, RawPointerEventType.TouchEnd, point);
+            Assert.Equal(1, clicks);
+            Assert.Equal(new TimeOnly(2, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(45, 0)]
+    [InlineData(46, 1)]
+    [InlineData(47, 1)]
+    public void OverlappingReservationsChooseTheNearestSurfaceThenDrawingOrder(int y, int selected)
+    {
+        var picker = Create(false, false, false);
+        picker.SetValue(TimePicker.ToggleProperty, new Border());
+        var window = Show(picker);
+        using var touch = new TouchDevice();
+        try
+        {
+            var periods = picker.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
+            periods[1].RenderTransform = new TranslateTransform(0, -4);
+            using (window.CaptureRenderedFrame()) { }
+            var point = periods[0].TranslatePoint(new Point(24, y), window)!.Value;
+            Button? activated = null;
+            foreach (var period in periods) period.Click += (source, _) => activated = (Button?)source;
+            Touch(window, touch, 100, RawPointerEventType.TouchBegin, point);
+            Touch(window, touch, 200, RawPointerEventType.TouchEnd, point);
+            Assert.Same(periods[selected], activated);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Touch(Window window, TouchDevice device, ulong time, RawPointerEventType type, Point point)
+    {
+        var impl = window.PlatformImpl!;
+        var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
+        impl.Input!(new RawTouchEventArgs(device, time, root, type, point, RawInputModifiers.None, 1));
     }
 
     [AvaloniaTheory]

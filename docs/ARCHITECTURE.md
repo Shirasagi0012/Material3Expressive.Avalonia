@@ -23,6 +23,7 @@
 - **Tokens**：Token 身份模型、资源树级联组合、引用链路解析与多重绑定转换。
 - **Typography**：文字角色聚合、动态继承合并与文字度量换算。
 - **Interaction**：指针与按键事件接入、状态层驱动、波纹动画编排与内缩焦点环呈现。
+- **预留区域的触摸命中**：`Foundation/Input/ReservedTouchTarget` 供具有独立视觉表面和已分配留白的按钮显式接入。时间选择侧栏的接入依据与原生捕获边界见[共享决定](DECISIONS.md)和[时间选择器维护说明](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)。
 - **Motion**：Material 动效参数转换与过渡规格桥接。
 - **Rendering**：可变字体图标渲染、几何路径生成与颜色算法桥接。
 - **Overlays**：窗口内对话框宿主、模态遮罩与弹层管理。

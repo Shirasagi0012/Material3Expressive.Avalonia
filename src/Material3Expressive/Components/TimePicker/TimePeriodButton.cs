@@ -5,12 +5,58 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Rendering;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
-internal sealed class TimePeriodButton : ToggleButton
+internal sealed class TimePeriodButton : ToggleButton, ICustomHitTest
 {
+    private ReservedTouchTarget? _target;
+    private Visual? _surface;
+    private bool _touchRelease;
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        _surface = e.NameScope.Find<MaterialSurface>("PART_Container");
+        UpdateTouchTarget();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        UpdateTouchTarget();
+    }
+
+    private void UpdateTouchTarget()
+    {
+        _target?.Remove(this);
+        _target = Parent is TimeSideControlLayout && _surface is not null && TopLevel.GetTopLevel(this) is { } root
+            ? ReservedTouchTarget.Register(root, this, _surface) : null;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _target?.Remove(this);
+        _target = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    bool ICustomHitTest.HitTest(Point point) => (_target?.Testing == true || _touchRelease) &&
+        new Rect(Bounds.Size).Contains(point);
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        // Native Button checks its visual tree again at the actual release point.
+        _touchRelease = _target is not null && e.Pointer.Type == PointerType.Touch;
+        try { base.OnPointerReleased(e); }
+        finally { _touchRelease = false; }
+    }
+
     protected override Type StyleKeyOverride => typeof(ToggleButton);
     // The controller owns AM/PM. A second activation of the selected period is a no-op.
     protected override void Toggle() { }
