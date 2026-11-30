@@ -13,6 +13,7 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
     private ThreePaneScaffold? _owner;
     private bool _predictive;
     private long _operation;
+    private ThreePaneScaffoldValue? _measureTarget;
     public event PropertyChangedEventHandler? PropertyChanged;
     public ThreePaneScaffoldValue CurrentState => _state.CurrentState;
     public ThreePaneScaffoldValue TargetState => _state.TargetState;
@@ -34,6 +35,14 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
     {
         _state = new(initialState);
         Transition = new(_state, label: "Three pane scaffold");
+        Transition.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Transition.TargetState) && _measureTarget == TargetState && _measureTarget is not null)
+            {
+                _measureTarget = null;
+                _owner?.MeasureMotionTarget();
+            }
+        };
         _state.PropertyChanged += (_, e) =>
         {
             var name = e.PropertyName == nameof(_state.Fraction) ? nameof(ProgressFraction) : e.PropertyName;
@@ -76,12 +85,9 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
         _operation++;
         IsPredictiveBackInProgress = isPredictiveBackInProgress;
         var destination = target ?? TargetState;
-        if (_owner is { } owner && owner.PrepareMotion(TargetState, destination))
-        {
-            await _state.SeekToAsync(destination, 0, cancellationToken);
-            owner.MeasureMotionTarget();
-        }
-        await _state.SeekToAsync(destination, fraction, cancellationToken);
+        if (_owner?.PrepareMotion(TargetState, destination) == true) _measureTarget = destination;
+        if (_scope is { } scope) await _state.SeekToAsync(scope, destination, fraction, cancellationToken);
+        else await _state.SeekToAsync(destination, fraction, cancellationToken);
     }
 
     public async Task AnimateToAsync(ThreePaneScaffoldValue? target = null, IFiniteAnimationSpec<double>? animationSpec = null,
@@ -93,11 +99,7 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
         {
             IsPredictiveBackInProgress = isPredictiveBackInProgress;
             var destination = target ?? TargetState;
-            if (_owner is { } owner && owner.PrepareMotion(TargetState, destination))
-            {
-                await _state.SeekToAsync(destination, 0, cancellationToken);
-                owner.MeasureMotionTarget();
-            }
+            if (_owner?.PrepareMotion(TargetState, destination) == true) _measureTarget = destination;
             if (_scope is { } scope) await _state.AnimateToAsync(scope, destination, animationSpec, cancellationToken);
             else await _state.SnapToAsync(target ?? TargetState, cancellationToken);
         }

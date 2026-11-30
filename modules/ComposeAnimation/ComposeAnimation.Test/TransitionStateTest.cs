@@ -218,6 +218,99 @@ public class TransitionStateTest
     });
 
     [Fact]
+    public Task ScopedSeek_DrivesInterruptedChildrenWhileHoldingTheRequestedFraction() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<int>(0);
+            using var transition = new Transition<int>(state);
+            var child = transition.CreateChildTransition(s => s);
+            var linear = new TweenSpec<double>(Ms(100), easing: new Avalonia.Animation.Easings.LinearEasing());
+            var moving = child.AnimateDouble(s => s == 1 ? 100 : 0, _ => linear);
+            var unchangedTarget = child.AnimateDouble(s => s > 0 ? 100 : 0, _ => linear);
+            await state.SeekToAsync(window.AnimationRoot, 1, .25);
+            var interrupted = state.SeekToAsync(window.AnimationRoot, 2, .5);
+            Assert.False(interrupted.IsCompleted);
+            Assert.Equal(12.5, moving.Value, 6);
+            Assert.Equal(25, unchangedTarget.Value, 6);
+            transition.RefreshAnimations();
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(25));
+            Assert.Equal(.5, state.Fraction);
+            Assert.Equal(25, moving.Value, 6);
+            Assert.Equal(50, unchangedTarget.Value, 6);
+            clock.Pump(Ms(50));
+            Assert.True(await interrupted);
+            Assert.Equal(50, moving.Value, 6);
+            Assert.Equal(100, unchangedTarget.Value, 6);
+            Assert.False(transition.IsRunning);
+            Assert.True(transition.IsSeeking);
+            Assert.Equal(2, state.TargetState);
+            Assert.Equal(1, state.CurrentState);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task UpdatingGestureProgressKeepsThePreviousChannelsFrameTime() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<int>(0);
+            using var transition = new Transition<int>(state);
+            var channel = transition.AnimateDouble(s => s > 0 ? 100 : 0, _ =>
+                new TweenSpec<double>(Ms(100), easing: new Avalonia.Animation.Easings.LinearEasing()));
+            await state.SeekToAsync(window.AnimationRoot, 1, .25);
+            var first = state.SeekToAsync(window.AnimationRoot, 2, .5);
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(25));
+            Assert.Equal(50, channel.Value, 6);
+            var second = state.SeekToAsync(window.AnimationRoot, 2, .75);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(.75, state.Fraction);
+            clock.Pump(Ms(25));
+            Assert.Equal(75, channel.Value, 6);
+            Assert.Equal(.75, state.Fraction);
+            clock.Pump(Ms(25));
+            Assert.False(await first);
+            Assert.True(await second);
+            Assert.Equal(100, channel.Value, 6);
+        }
+        finally { window.Close(); }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ImmediateSeekOrSnapReplacesMovingInitialValues(bool snap) => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<int>(0);
+            using var transition = new Transition<int>(state);
+            var linear = new TweenSpec<double>(Ms(100), easing: new Avalonia.Animation.Easings.LinearEasing());
+            var value = transition.AnimateDouble(s => s * 100, _ => linear);
+            await state.SeekToAsync(window.AnimationRoot, 1, .25);
+            var running = state.SeekToAsync(window.AnimationRoot, 2, .5);
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(25));
+            if (snap) await state.SnapToAsync(2);
+            else await state.SeekToAsync(2, .75);
+            Assert.False(await running);
+            clock.Pump(Ms(200));
+            Assert.Equal(snap ? 200 : 175, value.Value, 6);
+            Assert.False(transition.IsRunning);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task SeekablePlayback_SamplesJustBelowMillisecondBoundary() => OnUi(async () =>
     {
         var clock = new ManualFrameSource();

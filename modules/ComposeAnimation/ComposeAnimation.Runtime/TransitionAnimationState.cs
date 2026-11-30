@@ -13,6 +13,10 @@ public partial class Transition<TState>
         private Func<TState, TValue> _targetValueByState;
         private Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>> _transitionSpec;
         private bool _detached;
+        private TargetBasedAnimation<TValue>? _initialAnimation;
+        private SeekPlayback? _initialPlayback;
+        private AnimationVector? _retargetVelocity;
+        private bool _useOnlyInitialValue;
 
         internal TransitionAnimationState(Transition<TState> owner, ITwoWayConverter<TValue> converter,
             Func<TState, TValue> targetValueByState,
@@ -62,15 +66,25 @@ public partial class Transition<TState>
                 : seeking && !preserveCurrentValue
                     ? _targetValueByState(_owner.CurrentState)
                     : Value;
+            if (hasForcedValue) ClearInitialAnimation();
+            if (_initialAnimation is not null && _initialPlayback is not null && seeking)
+            {
+                initial = _initialAnimation.GetValue(_initialPlayback.PlayTime);
+                _useOnlyInitialValue = EqualityComparer<TValue>.Default.Equals(target, _initialAnimation.TargetValue);
+            }
             var velocity = seeking ? new AnimationVector(TypeConverter.Dimension) : _velocityVector.Clone();
+            if (seeking && !_useOnlyInitialValue && _retargetVelocity is not null)
+                velocity.CopyFrom(_retargetVelocity.AsReadOnlySpan());
             if (hasForcedValue && forcedVelocity is not null) velocity.CopyFrom(forcedVelocity.AsReadOnlySpan());
             var interrupted = !IsFinished && !seeking && !hasForcedValue;
             IFiniteAnimationSpec<TValue> effectiveSpec = interrupted && spec is not SpringSpec<TValue>
                 ? _interruptionSpec : spec;
+            if (_useOnlyInitialValue)
+                effectiveSpec = _interruptionSpec;
             if (!seeking && _owner.PlayTime > TimeSpan.Zero)
                 effectiveSpec = new StartDelayAnimationSpec<TValue>(effectiveSpec, _owner.PlayTime);
 
-            var animation = new TargetBasedAnimation<TValue>(effectiveSpec, TypeConverter, initial, target,
+            var animation = new TargetBasedAnimation<TValue>(effectiveSpec, TypeConverter, initial, _useOnlyInitialValue ? initial : target,
                 initialVelocityVector: velocity);
             if (animation.IsInfinite)
                 throw new ArgumentException("Transition children must use finite animations.");
@@ -93,6 +107,42 @@ public partial class Transition<TState>
             => Sample(scaleToEnd ? Duration : playTime);
 
         void ITransitionAnimationNode.Seek(TimeSpan playTime) => Sample(playTime);
+
+        void ITransitionAnimationNode.SetInitialAnimation(SeekPlayback? playback)
+        {
+            if (playback is null)
+            {
+                ClearInitialAnimation();
+            }
+            else if (!EqualityComparer<TValue>.Default.Equals(Animation.InitialValue, Animation.TargetValue))
+            {
+                _initialAnimation = Animation;
+                _initialPlayback = playback;
+                _retargetVelocity = _velocityVector.Clone();
+                playback.HasChildren = true;
+            }
+        }
+
+        bool ITransitionAnimationNode.UpdateInitialValue()
+        {
+            if (_initialAnimation is null || _initialPlayback is null) return false;
+            var value = _initialAnimation.GetValue(_initialPlayback.PlayTime);
+            var duration = Animation.Duration;
+            Animation.SetInitialValue(value, _useOnlyInitialValue);
+            if (_initialPlayback.Finished) ClearInitialAnimation();
+            else _initialPlayback.HasChildren = true;
+            if (duration == Animation.Duration) return false;
+            Notify(nameof(Duration));
+            return true;
+        }
+
+        private void ClearInitialAnimation()
+        {
+            _initialPlayback = null;
+            _initialAnimation = null;
+            _retargetVelocity = null;
+            _useOnlyInitialValue = false;
+        }
 
         private void Sample(TimeSpan playTime)
         {

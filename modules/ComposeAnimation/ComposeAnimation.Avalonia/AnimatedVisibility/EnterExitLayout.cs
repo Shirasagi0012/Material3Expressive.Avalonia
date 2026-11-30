@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace ComposeAnimation;
@@ -82,7 +83,8 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
 
         Motion?.ConfigureAnimations(
             MeasuredContentSize,
-            targetContentSize: context.TryGetTarget(Surface, out LookaheadLayoutResult target) ? target.DesiredSize : null);
+            targetContentSize: context.TryGetTarget(Surface, out LookaheadLayoutResult target) ? target.DesiredSize : null,
+            LayoutHelper.GetLayoutScale(this));
 
         return context.Layout(
             size: constraints.Constrain(Motion?.GetAnimatedSize(MeasuredContentSize) ?? MeasuredContentSize),

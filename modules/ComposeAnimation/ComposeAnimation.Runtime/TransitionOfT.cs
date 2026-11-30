@@ -207,7 +207,11 @@ public partial class Transition<TState> : Transition
         ArgumentOutOfRangeException.ThrowIfLessThan(playTime, TimeSpan.Zero);
         if (ParentTransition is not null)
             throw new InvalidOperationException("Seek the root transition to keep child timelines synchronized.");
-        Mutate(() => SeekCore(initialState, targetState, playTime));
+        Mutate(() =>
+        {
+            IsScopedSeek = false;
+            SeekCore(initialState, targetState, playTime);
+        });
     }
 
     private void SeekCore(TState initialState, TState targetState, TimeSpan playTime,

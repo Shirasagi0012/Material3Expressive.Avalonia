@@ -16,6 +16,9 @@ internal interface ITransitionAnimationNode : ITransitionAnimation
     void Reconfigure(bool reset, bool seeking, bool preserveCurrentValue);
     void Pulse(TimeSpan playTime, bool scaleToEnd);
     void Seek(TimeSpan playTime);
+    // Passive completion links have no animated value of their own.
+    void SetInitialAnimation(SeekPlayback? playback) { }
+    bool UpdateInitialValue() => false;
     void Detach();
 }
 
@@ -115,6 +118,8 @@ public abstract class Transition : ObservableObject, IDisposable
     // Presentation definitions must be coherent before any channel selects its new endpoint.
     internal event Action? AnimationsReconfiguring;
     private protected Transition Root => ParentTransition?.Root ?? this;
+    private bool _scopedSeek;
+    internal bool IsScopedSeek { get => Root._scopedSeek; set => Root._scopedSeek = value; }
     private protected abstract bool HasStateChange { get; }
     private protected abstract void SetStateRunning(bool value);
     private protected abstract void CompleteState();
@@ -368,6 +373,19 @@ public abstract class Transition : ObservableObject, IDisposable
             SetSeekTime(playTime);
             SeekAnimations(playTime);
         });
+    }
+
+    internal void SetInitialAnimations(SeekPlayback? playback)
+    {
+        foreach (var animation in _animations) animation.SetInitialAnimation(playback);
+        foreach (var child in _transitions) child.SetInitialAnimations(playback);
+    }
+
+    internal void UpdateInitialValues()
+    {
+        foreach (var animation in _animations)
+            if (animation.UpdateInitialValue()) AnimationChanged(false);
+        foreach (var child in _transitions) child.UpdateInitialValues();
     }
 
     /// <summary>

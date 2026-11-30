@@ -118,7 +118,7 @@ internal sealed class EnterExitMotion : IDisposable
         }
     }
 
-    internal void ConfigureAnimations(Size measuredContentSize, Size? targetContentSize)
+    internal void ConfigureAnimations(Size measuredContentSize, Size? targetContentSize, double layoutScale)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _referenceContentSize = targetContentSize ?? measuredContentSize;
@@ -162,7 +162,8 @@ internal sealed class EnterExitMotion : IDisposable
         _slideOffset = Observe(_slideOffsetAnimation.Animate(
             segment => (IsEntering(segment) ? _activeEnter.Slide?.Spec
                 : IsExiting(segment) ? _activeExit.Slide?.Spec
-                : null) ?? EnterExitEffects.Spring<Vector>(),
+                : null) ?? new SpringSpec<Vector>(stiffness: Spring.StiffnessMediumLow,
+                    visibilityThreshold: new Vector(1 / layoutScale, 1 / layoutScale)),
             state => Checked(state switch {
                 EnterExitState.PreEnter => _activeEnter.Slide?.Offset(_referenceContentSize) ?? default,
                 EnterExitState.PostExit => _activeExit.Slide?.Offset(_referenceContentSize) ?? default,

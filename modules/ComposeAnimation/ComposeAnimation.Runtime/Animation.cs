@@ -35,8 +35,9 @@ public sealed class TargetBasedAnimation<T> : Animation<T>
     private readonly AnimationVector _initialVelocity;
     private readonly AnimationVector _valueBuffer;
     private readonly AnimationVector _velocityBuffer;
-    private readonly T _initialValue;
-    private readonly T _targetValue;
+    private T _initialValue;
+    private T _targetValue;
+    private TimeSpan _duration;
 
     public TargetBasedAnimation(
         IAnimationSpec<T> spec,
@@ -70,13 +71,26 @@ public sealed class TargetBasedAnimation<T> : Animation<T>
 
         _spec = spec.Vectorize(converter);
         
-        Duration = _spec.GetDuration(_initial.AsReadOnlySpan(), _target.AsReadOnlySpan(), _initialVelocity.AsReadOnlySpan());
+        _duration = _spec.GetDuration(_initial.AsReadOnlySpan(), _target.AsReadOnlySpan(), _initialVelocity.AsReadOnlySpan());
     }
 
     public T InitialValue => _initialValue;
     public override T TargetValue => _targetValue;
     public T InitialVelocity => _converter.From(_initialVelocity.AsReadOnlySpan());
-    public override TimeSpan Duration { get; }
+    public override TimeSpan Duration => _duration;
+    internal void SetInitialValue(T value, bool moveTarget)
+    {
+        if (EqualityComparer<T>.Default.Equals(_initialValue, value) &&
+            (!moveTarget || EqualityComparer<T>.Default.Equals(_targetValue, value))) return;
+        _initialValue = value;
+        _converter.To(value, _initial.AsSpan());
+        if (moveTarget)
+        {
+            _targetValue = value;
+            _target.CopyFrom(_initial.AsReadOnlySpan());
+        }
+        _duration = _spec.GetDuration(_initial.AsReadOnlySpan(), _target.AsReadOnlySpan(), _initialVelocity.AsReadOnlySpan());
+    }
     public override bool IsInfinite => _spec.IsInfinite;
 
     public override T GetValue(TimeSpan playTime)

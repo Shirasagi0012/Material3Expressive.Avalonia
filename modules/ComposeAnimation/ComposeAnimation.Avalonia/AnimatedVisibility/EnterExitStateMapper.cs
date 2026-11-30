@@ -9,7 +9,9 @@ internal sealed class EnterExitStateMapper<T>(Transition<T> parent, Func<T, bool
 
     public EnterExitState Map(T state)
     {
-        if (parent.IsSeeking)
+        // A tooling seek supplies both endpoints. A gesture driving a seekable state
+        // has visibility history, including an exit interrupted before removal.
+        if (parent.IsSeeking && !parent.IsScopedSeek)
         {
             return visible(state) ? EnterExitState.Visible
                 : visible(parent.CurrentState) ? EnterExitState.PostExit : EnterExitState.PreEnter;
