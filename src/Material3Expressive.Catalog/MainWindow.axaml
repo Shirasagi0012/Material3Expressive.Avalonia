@@ -109,6 +109,7 @@
                 <CheckBox Content="自定义菜单按钮的尺寸、圆角和颜色" IsCheckedChanged="OnFabEndpointsChanged" />
                 <Button Content="Inset focus ring demo" Click="OnInsetFocusRingDemo" HorizontalAlignment="Left" />
                 <Button Content="TextField demo" Click="OnTextFieldDemo" HorizontalAlignment="Left" />
+                <Button Content="Layout density demo" Click="OnCompactDensityDemo" HorizontalAlignment="Left" />
                 <Button Content="Date / time pickers" Click="OnDateTimePickerDemo" HorizontalAlignment="Left" />
                 <Button Content="Docked search" Click="OnSearchBarDemo" HorizontalAlignment="Left" />
                 <Button Content="Search popup" Click="OnExpandedSearchBarDemo" HorizontalAlignment="Left" />

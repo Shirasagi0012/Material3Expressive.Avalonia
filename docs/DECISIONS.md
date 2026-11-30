@@ -579,3 +579,14 @@ BottomSheet 的真实输入证明：视口跟随面板移动后，缓存旧局�
 每个 `MaterialResource` 在首次成功读取时创建缓存，以 Token 和主题变体的实例为键。只记录命中，原样保存字面值、引用或派生描述。消费端继续从自身位置逐跳解析，因此祖先可以覆盖引用链中的任一键。
 
 可变 `ITokenSource` 在提供的键或值发生变化后发出 `Changed`。收到通知或子源集合增删、替换、重排时，资源实例先清空全部条目，再广播资源变化，以便订阅者立即读到新值。
+
+## 42. Compact 布局密度预设
+
+2026-11-30，维护者确认首批实现。`CompactDensityTokenSource` 由调用方显式加入 `MaterialResource`，
+提供固定 Compose 基线以外的布局选项。它按资源作用域覆盖已有组件键，适用于明暗主题。
+首批缩减字段最小高度与留白、列表项行高与留白、小型 Button 和 ToggleButton 的视觉尺寸，
+以及 AlertDialog 内容留白。字体排版和最小交互布局继续使用既有资源。
+
+字段最小高度继续由 TextField、ComboBox 和 NumericUpDown 共享。菜单密度后续独立设计。
+MenuBar 通过 `Comp.Menu.BarItemHeight` 保有独立的视觉容器高度，该键在默认主题仍引用
+`Comp.ButtonSmall.ContainerHeight`，在 Compact 设为 40 DIP。

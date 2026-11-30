@@ -29,7 +29,7 @@
       </Style>
       <Style Selector="^:not(:separator) /template/ m3|MenuItemChrome">
         <Setter Property="MinimumContainerWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}" />
-        <Setter Property="MinimumContainerHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.ContainerHeight}}" />
+        <Setter Property="MinimumContainerHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BarItemHeight}}" />
         <Setter Property="MinimumInteractiveHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}" />
       </Style>
       <Style Selector="^:not(:separator) /template/ m3|NativeMenuRow#PART_Trailing">

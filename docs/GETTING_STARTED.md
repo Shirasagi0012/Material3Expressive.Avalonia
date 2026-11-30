@@ -223,5 +223,26 @@ IconButton 保留 `Symbol="Save"` 的专用入口。默认尺寸的继承与布�
 - Token 解析、颜色、资源作用域及动画职责见 [架构说明](ARCHITECTURE.md)；组件专属默认值见各组件 README
 - 外观依赖真实字体与平台渲染，构建或 headless 测试通过不等于各平台文字、IME 和视觉一致性已验收
 
+### Compact 布局密度
+
+在应用、窗口或局部视图的资源中合并下面的 `MaterialResource`。Compact 首批覆盖文本字段、
+ComboBox 输入框、数值字段最小高度、列表项、小型 Button 和 ToggleButton，以及 AlertDialog 的内容留白。
+最小交互布局尺寸仍由组件和 `MaterialInteractiveSize.Minimum` 控制。
+
+```xml
+<Grid.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <m3:MaterialResource>
+                <m3:CompactDensityTokenSource />
+            </m3:MaterialResource>
+        </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+</Grid.Resources>
+```
+
+Catalog 的 **Layout density demo** 可以并排查看默认和 Compact 的布局，也可以切换到 125% 文字缩放。
+覆盖顺序见 [Token 与主题资源系统](ARCHITECTURE.md#token-与主题资源系统)。
+
 继续阅读 [Button](../src/Material3Expressive/Components/Button/README.md) 或
 [TextField](../src/Material3Expressive/Components/TextField/README.md)，或从[全部组件](COMPONENTS.md)查找其他入口。

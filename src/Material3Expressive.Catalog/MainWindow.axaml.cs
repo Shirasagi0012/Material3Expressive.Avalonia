@@ -78,6 +78,7 @@ public partial class MainWindow : Window
     private void OnSwipeToDismissDemo(object? sender, RoutedEventArgs e) => new SwipeToDismissDemo().Show(this);
     private void OnInsetFocusRingDemo(object? sender, RoutedEventArgs e) => new InsetFocusRingDemo().Show(this);
     private void OnTextFieldDemo(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => new TextFieldDemo().Show(this);
+    private void OnCompactDensityDemo(object? sender, RoutedEventArgs e) => new CompactDensityDemo().Show(this);
     private void OnComboBoxDemo(object? sender, RoutedEventArgs e) => new ComboBoxDemo().Show(this);
     private void OnSecureTextFieldDemo(object? sender, RoutedEventArgs e) => new SecureTextFieldDemo().Show(this);
     private void OnNumericUpDownDemo(object? sender, RoutedEventArgs e) => new NumericUpDownDemo().Show(this);

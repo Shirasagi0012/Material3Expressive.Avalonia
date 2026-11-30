@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        x:Class="Material3Expressive.Catalog.CompactDensityDemo"
+        Title="Layout density" Width="880" Height="720" MinWidth="640">
+  <Window.Resources>
+    <ControlTemplate x:Key="DensitySample" TargetType="ContentControl">
+      <Grid>
+        <ScrollViewer>
+          <StackPanel Margin="4,0,12,16" Spacing="12">
+            <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" PlaceholderText="Display name"
+                     AutomationProperties.Name="Display name" />
+            <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Email"
+                     Text="alex@example.com" AutomationProperties.Name="Email" />
+            <ComboBox Theme="{StaticResource MaterialOutlinedComboBoxTheme}" m3:MaterialComboBox.Label="Time zone"
+                      SelectedIndex="0" AutomationProperties.Name="Time zone">
+              <ComboBoxItem>Local time</ComboBoxItem>
+              <ComboBoxItem>UTC</ComboBoxItem>
+            </ComboBox>
+            <StackPanel Spacing="2">
+              <m3:SegmentedListItem Content="Account" GroupIndex="0" GroupCount="3"
+                                    LeadingContent="{m3:Symbol Person}" />
+              <m3:SegmentedListItem Content="Notifications" GroupIndex="1" GroupCount="3"
+                                    LeadingContent="{m3:Symbol Notifications}" SupportingContent="Email and desktop" />
+              <m3:SegmentedListItem Content="Privacy" GroupIndex="2" GroupCount="3"
+                                    LeadingContent="{m3:Symbol Lock}" OverlineContent="Account settings"
+                                    SupportingContent="Manage profile visibility" />
+            </StackPanel>
+            <WrapPanel ItemSpacing="8">
+              <Button Content="Save changes" m3:MaterialButton.Icon="{m3:Symbol Save}"
+                      Click="OpenDialog" Tag="{Binding #SaveDialog}" />
+              <ToggleButton Content="Auto-save" />
+            </WrapPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <m3:AlertDialog x:Name="SaveDialog" Title="Save changes?" DismissRequested="DismissDialog">
+          <TextBlock Text="Your preferences will apply the next time you open the app." TextWrapping="Wrap" />
+          <m3:AlertDialog.ConfirmButton>
+            <Button Theme="{StaticResource MaterialTextButtonTheme}" Content="Save"
+                    Click="CloseDialog" Tag="{Binding #SaveDialog}" />
+          </m3:AlertDialog.ConfirmButton>
+          <m3:AlertDialog.DismissButton>
+            <Button Theme="{StaticResource MaterialTextButtonTheme}" Content="Cancel"
+                    Click="CloseDialog" Tag="{Binding #SaveDialog}" />
+          </m3:AlertDialog.DismissButton>
+        </m3:AlertDialog>
+      </Grid>
+    </ControlTemplate>
+  </Window.Resources>
+  <Grid Margin="24" ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+    <CheckBox Grid.ColumnSpan="2" Content="Use 125% text scale" IsCheckedChanged="ChangeTextScale" />
+    <TextBlock Grid.Row="1" Text="Default" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+    <TextBlock Grid.Row="1" Grid.Column="1" Text="Compact" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+    <ContentControl Grid.Row="2" Template="{StaticResource DensitySample}" />
+    <ContentControl Grid.Row="2" Grid.Column="1" Template="{StaticResource DensitySample}">
+      <ContentControl.Resources>
+        <ResourceDictionary>
+          <ResourceDictionary.MergedDictionaries>
+            <m3:MaterialResource>
+              <m3:CompactDensityTokenSource />
+            </m3:MaterialResource>
+          </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+      </ContentControl.Resources>
+    </ContentControl>
+  </Grid>
+</Window>
