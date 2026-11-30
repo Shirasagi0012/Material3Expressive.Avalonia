@@ -39,6 +39,8 @@ dial.State = input.State = scroll.State = state;
 
 `Time` 是 `TimeOnly`。绑定同一个属性时，三个控件同步有效时间。
 某一侧还没形成合法小时或分钟时，该控件的 `IsInputValid` 为 false，不会把草稿写进 `SelectedTime`。
+
+应用改写 `SelectedTime` 的小时或分钟后，对应的输入字段和钟面指针会跟随新值。例如，有效分钟为 30、分钟草稿为 `75` 时，仅将小时改成 05 会保留 `75` 和分钟选区。
 换一个控件实例后，未完成的输入不会自动恢复。
 
 ## 常用属性

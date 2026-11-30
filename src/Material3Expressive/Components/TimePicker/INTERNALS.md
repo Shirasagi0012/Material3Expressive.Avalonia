@@ -128,7 +128,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
   阿萨姆语 12h 为 50.25 / 48、24h 为 33.5 / 32 DIP。这些是相同文案和主字体下的排版缺口，未补偿。
   整图仍 different，动态外部同步差异仍在；新增 native requestedFont 是诊断字段，不把两种字体描述对象字符串当作可比较字体身份。
 - 连续在小时、分钟输入无效的 `99`、`75` 后设置 `SelectedTime = new(5, 30)`：Core 的 `userOverride` 为 false，会跳过该次 hourValue 同步；回到小时仍显示 `99`，但有效时间已为 05:30。本地原有绑定行为显示 `05`，本次仅让未变更的分钟继续保留 `75` 与选区。
-  推荐维护者保留按实际变化字段同步外部绑定的行为；严格复现上游会使有效值、合法性与编辑文本脱节。这个具体差异尚未批准，不能由既有 TimeOnly API 决定推断已接受。
+  2026-11-30 维护者确认保留 Avalonia 的外部绑定同步。应用写入 SelectedTime 时更新实际改变的分量，未变分量的无效草稿和选区保留。`20261130-033448-5d202319` 复现固定 Core 显示 99、本地显示 05；有效时间均为 05:30。`ExternalHourUpdatePreservesTheUnchangedMinuteDraftAndSelection` 同时验证保留分钟草稿 75 及其选区。
 - 真实触摸外缘用例保留了 Core 命中、本地不命中的差异。现有共享决定只允许 `MaterialInteractiveSize.Minimum` 预留布局，未提供触摸命中扩张。
   推荐在共享输入层支持触摸专用的最小目标搜索，保留鼠标的 40dp 视觉边界、重叠候选的距离与绘制顺序；调用方继续使用 `MaterialInteractiveSize.Minimum="48"`，不在每个按钮内补发点击。
   这会改变现有共享决定的能力范围并影响所有小按钮，需要维护者决定，本组件没有自行接管。侧栏图像自检中仍保留部分 Avalonia 光标闪烁造成的不稳定证据。
@@ -149,8 +149,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 - 程序外部修改 `SelectedTime` 的角度更新与固定上游不同：`AnalogTimePickerState` 只重写 `hourInput/minuteInput`，
   `TimePickerImpl` 的外部变更 effect 却写委托的 `hour/minute`，使保存的 angle 保留旧值。例：初始 00:00，设置 00:30 并选择 Minute，
   Core 仍指向 0，本地转向 30；因此在该过程点击 15，Core 接受、本地被 PreventUserInput 拒绝。
-  推荐维护者明确决定是否保留本地外部绑定同步；严格复现该上游行为会使 `picker.SelectedTime = new(0, 30)` 后的手柄与显示脱节。
-  本次保持既有本地绑定行为，`reject` 用例保留证据；`field-transition` 则以初始 00:30 只切字段验证真实优先级。此推荐未获确认。
+  2026-11-30 维护者确认钟面也跟随应用主动写入的分量。此次重跑 `time-picker-pointer.dynamic.reject.ltr` 的证据在 `20261130-033502-b512a85c`。该决定适用于外部绑定同步；直接指针输入、选栏动画的互斥优先级和滚轮手势仍按各自规则处理。`field-transition` 以初始 00:30 只切字段验证优先级。
 - 切换后立即读取的新标签 selected 语义存在一次提交时序差异；中断后个别 Float 角度有最大约 1.2e-7 rad 的差异，未放宽精确门禁。
 - 选择器 Clear/Xor 曾出现预乘 RGB 被标记不透明的捕获错误，现已独立定位并修复共享宿主，详见下方。
   剩余边缘栅格、默认祖先透明度合成差异仍需分别处理，不能按普通字体噪声忽略。
