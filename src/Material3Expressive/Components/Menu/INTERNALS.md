@@ -70,6 +70,9 @@ Baseline 的静态勾也使用非镜像向量，RTL 只改变槽位位置。
 
 ### 原生菜单与菜单栏
 
+ContextMenu 和 Vertical MenuFlyoutPresenter 共享 Material 表面及可滚动 ItemsPresenter。ContextMenu 的焦点入口和
+Popup 生命周期沿用 Avalonia 12.1.5 的 ContextMenu，MenuItem 的类型主题提供独立使用时的 Vertical 外观。
+Vertical 项切换模板时，原 leading presenter 释放其持有的 Icon 控件，使新模板可以重新挂载同一图标。
 MenuFlyout 的模板属于 MenuFlyoutPresenter。其 ItemContainerTheme 本地绑定可能为 null，内部 ItemTheme 只提供默认候选，实际非空父级 ItemContainerTheme 和显式项目 Theme 优先。
 MenuAppearance 在配色变化及 Opening 时把值传到 presenter，再向项目和子菜单继承。
 原生 IsSelected 表达导航位置，业务选中使用 IsChecked，原生 handler 保有复选 / 单选、命令及关闭顺序。

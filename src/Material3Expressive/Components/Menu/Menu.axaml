@@ -387,11 +387,9 @@
         </Setter>
       </Style>
     </ControlTheme>
-    <ControlTheme x:Key="MaterialVerticalMenuTheme" TargetType="MenuFlyoutPresenter">
-      <Setter Property="m3:NativeMenuMotion.ScaleAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}" />
-      <Setter Property="m3:NativeMenuMotion.AlphaAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}" />
+    <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource MaterialVerticalMenuItemTheme}" />
+    <ControlTheme x:Key="MaterialVerticalMenuBaseTheme" TargetType="MenuBase">
       <Setter Property="ClipToBounds" Value="False" />
-      <Setter Property="m3:MenuThemeProperties.ItemTheme" Value="{StaticResource MaterialVerticalMenuItemTheme}" />
       <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalPadding}}" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}" />
       <Setter Property="Background">
@@ -418,9 +416,18 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="MaterialVerticalMenuTheme" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource MaterialVerticalMenuBaseTheme}">
+      <Setter Property="m3:MenuThemeProperties.ItemTheme" Value="{StaticResource MaterialVerticalMenuItemTheme}" />
+      <Setter Property="m3:NativeMenuMotion.ScaleAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}" />
+      <Setter Property="m3:NativeMenuMotion.AlphaAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}" />
+    </ControlTheme>
     <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource MaterialVerticalMenuTheme}" />
+    <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu" BasedOn="{StaticResource MaterialVerticalMenuBaseTheme}">
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="WindowManagerAddShadowHint" Value="False" />
+    </ControlTheme>
   </Styles.Resources>
-  <Style Selector="MenuFlyoutPresenter Separator">
+  <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
     <Setter Property="Margin" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.SeparatorMargin}}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </Style>

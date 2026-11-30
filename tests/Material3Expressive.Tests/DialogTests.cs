@@ -14,6 +14,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
@@ -129,15 +130,22 @@ public class DialogTests
         var next = new Button { Content = "Next" };
         KeyboardNavigation.SetTabIndex(input, 1); KeyboardNavigation.SetTabIndex(next, 2);
         var dialog = new Dialog { Content = new StackPanel { Children = { input, next } }, AnimateTransition = false };
-        var window = Show(new Grid { Children = { dialog } }, fluent: true);
+        var window = new MotionTestWindow { Width = 520, Height = 300 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = new Grid { Children = { dialog } };
+        window.Show(); Flush(window);
         dialog.IsOpen = true; Flush(window);
         input.Focus(); input.SelectAll(); window.KeyTextInput("中文"); Assert.Equal("中文", input.Text);
         var menuItem = new MenuItem { Header = "Action" };
         var menu = new ContextMenu { Items = { menuItem } };
         input.ContextMenu = menu;
-        menu.Open(input); Flush(window);
+        var point = input.TranslatePoint(new Rect(input.Bounds.Size).Center, window)!.Value;
+        window.MouseDown(point, MouseButton.Right); window.MouseUp(point, MouseButton.Right); Flush(window);
+        Assert.True(menu.IsOpen);
         menuItem.Focus(); Assert.True(menuItem.IsFocused);
-        menu.Close(); input.Focus();
+        menu.Close(); Flush(window);
+        Assert.False(menu.IsOpen); Assert.True(dialog.IsPresented);
+        input.Focus();
         window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t"); Assert.True(next.IsFocused);
         window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
         window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, "\t"); Assert.True(input.IsFocused);
@@ -152,6 +160,7 @@ public class DialogTests
         handleDown = true; handleUp = false;
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape");
         window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape"); Assert.Equal(1, requests);
+        window.Close();
     }
 
     [AvaloniaFact]

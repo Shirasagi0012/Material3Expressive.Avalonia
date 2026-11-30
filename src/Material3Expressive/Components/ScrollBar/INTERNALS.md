@@ -11,6 +11,8 @@
 不是 AndroidX Material3 `nonInteractiveScrollbar`。
 原生范围、几何、输入与 automation 按 Avalonia 12.1.2，源码 tag 提交
 `d3c867a9e2de379249b03dbeb3495bd7f076a81a` 核对。
+右键菜单的命令、分组和默认文案按 Avalonia 12.1.5（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）
+的 `ScrollBar.cs`、`Avalonia.Themes.Fluent/Controls/ScrollBar.xaml` 和 `Strings/InvariantResources.xaml` 核对。
 
 - [ScrollBar.axaml](ScrollBar.axaml)：水平/垂直模板与原生命名部件、菜单资源引用
 - [ScrollBarAppearance.cs](ScrollBarAppearance.cs)：厚度、最小滑块长、两态颜色、时长附加属性
@@ -40,8 +42,8 @@ Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的 Material3 `Scrollbar.kt`，�
 模板保留 `PART_Track`、`PART_Thumb` 与透明分页按钮，不新增箭头、轨道、ripple、焦点环或禁用颜色。
 hover 检查 owner 而非仅 Thumb；拖动离轨保持高亮，到原生释放或取消才回落。
 颜色中断从当前值继续，模板替换、卸载、配置改变必须清理或更新作用域和订阅，不能影响原生绑定。
-动态引用基础主题的 `VerticalScrollBarContextFlyout` / `HorizontalScrollBarContextFlyout`，
-不复制菜单命令或文案；MaterialTheme 单独加载不补造菜单。
+两轴各自共享 Material 的 MenuFlyout。原生命令绑定到当前打开目标的 ScrollBar，重开或切换目标时重新解析。
+`StringScrollBar*` 动态资源同样从当前目标解析，应用可按作用域覆盖文案。
 
 ### Material3 只读指示
 

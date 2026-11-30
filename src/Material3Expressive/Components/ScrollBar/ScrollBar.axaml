@@ -2,6 +2,46 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
     <Styles.Resources>
+        <!-- Keep the native scrollbar captions overridable through resource lookup. -->
+        <x:String x:Key="StringScrollBarScrollHere">Scroll Here</x:String>
+        <x:String x:Key="StringScrollBarTop">Top</x:String>
+        <x:String x:Key="StringScrollBarBottom">Bottom</x:String>
+        <x:String x:Key="StringScrollBarPageUp">Page Up</x:String>
+        <x:String x:Key="StringScrollBarPageDown">Page Down</x:String>
+        <x:String x:Key="StringScrollBarScrollUp">Scroll Up</x:String>
+        <x:String x:Key="StringScrollBarScrollDown">Scroll Down</x:String>
+        <x:String x:Key="StringScrollBarLeftEdge">Left Edge</x:String>
+        <x:String x:Key="StringScrollBarRightEdge">Right Edge</x:String>
+        <x:String x:Key="StringScrollBarPageLeft">Page Left</x:String>
+        <x:String x:Key="StringScrollBarPageRight">Page Right</x:String>
+        <x:String x:Key="StringScrollBarScrollLeft">Scroll Left</x:String>
+        <x:String x:Key="StringScrollBarScrollRight">Scroll Right</x:String>
+
+        <MenuFlyout x:Key="MaterialVerticalScrollBarContextFlyout">
+            <MenuItem Header="{DynamicResource StringScrollBarScrollHere}" Command="{Binding $parent[ScrollBar].ScrollHere}" AutomationProperties.AutomationId="ScrollHere" />
+            <Separator />
+            <MenuItem Header="{DynamicResource StringScrollBarTop}" Command="{Binding $parent[ScrollBar].ScrollToHome}" AutomationProperties.AutomationId="Top" />
+            <MenuItem Header="{DynamicResource StringScrollBarBottom}" Command="{Binding $parent[ScrollBar].ScrollToEnd}" AutomationProperties.AutomationId="Bottom" />
+            <Separator />
+            <MenuItem Header="{DynamicResource StringScrollBarPageUp}" Command="{Binding $parent[ScrollBar].PageUp}" AutomationProperties.AutomationId="PageUp" />
+            <MenuItem Header="{DynamicResource StringScrollBarPageDown}" Command="{Binding $parent[ScrollBar].PageDown}" AutomationProperties.AutomationId="PageDown" />
+            <Separator />
+            <MenuItem Header="{DynamicResource StringScrollBarScrollUp}" Command="{Binding $parent[ScrollBar].LineUp}" AutomationProperties.AutomationId="ScrollUp" />
+            <MenuItem Header="{DynamicResource StringScrollBarScrollDown}" Command="{Binding $parent[ScrollBar].LineDown}" AutomationProperties.AutomationId="ScrollDown" />
+        </MenuFlyout>
+        <MenuFlyout x:Key="MaterialHorizontalScrollBarContextFlyout">
+            <MenuItem Header="{DynamicResource StringScrollBarScrollHere}" Command="{Binding $parent[ScrollBar].ScrollHere}" AutomationProperties.AutomationId="ScrollHere" />
+            <Separator />
+            <MenuItem Header="{DynamicResource StringScrollBarLeftEdge}" Command="{Binding $parent[ScrollBar].ScrollToHome}" AutomationProperties.AutomationId="LeftEdge" />
+            <MenuItem Header="{DynamicResource StringScrollBarRightEdge}" Command="{Binding $parent[ScrollBar].ScrollToEnd}" AutomationProperties.AutomationId="RightEdge" />
+            <Separator />
+            <MenuItem Header="{DynamicResource StringScrollBarPageLeft}" Command="{Binding $parent[ScrollBar].PageLeft}" AutomationProperties.AutomationId="PageLeft" />
+            <MenuItem Header="{DynamicResource StringScrollBarPageRight}" Command="{Binding $parent[ScrollBar].PageRight}" AutomationProperties.AutomationId="PageRight" />
+            <Separator />
+            <MenuItem Header="{DynamicResource StringScrollBarScrollLeft}" Command="{Binding $parent[ScrollBar].LineLeft}" AutomationProperties.AutomationId="ScrollLeft" />
+            <MenuItem Header="{DynamicResource StringScrollBarScrollRight}" Command="{Binding $parent[ScrollBar].LineRight}" AutomationProperties.AutomationId="ScrollRight" />
+        </MenuFlyout>
+
         <ControlTheme x:Key="{x:Type m3:NonInteractiveScrollBar}" TargetType="m3:NonInteractiveScrollBar">
             <Setter Property="Thickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NonInteractiveScrollBar.Thickness}}" />
             <Setter Property="ThumbMinLength" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NonInteractiveScrollBar.ThumbMinLength}}" />
@@ -47,7 +87,7 @@
             <Setter Property="Template" Value="{Binding (m3:ScrollBarThemeDefaults.Template), RelativeSource={RelativeSource Self}}" />
             <Style Selector="^:vertical">
                 <!-- Reuse the stock menu resource and commands without altering its definition. -->
-                <Setter Property="m3:ScrollBarThemeDefaults.ContextFlyout" Value="{DynamicResource VerticalScrollBarContextFlyout}" />
+                <Setter Property="m3:ScrollBarThemeDefaults.ContextFlyout" Value="{DynamicResource MaterialVerticalScrollBarContextFlyout}" />
                 <Setter Property="m3:ScrollBarThemeDefaults.Width" Value="{Binding (m3:ScrollBarAppearance.Thickness), RelativeSource={RelativeSource Self}}" />
                 <Setter Property="m3:ScrollBarThemeDefaults.Template">
                     <ControlTemplate>
@@ -67,7 +107,7 @@
                 </Setter>
             </Style>
             <Style Selector="^:horizontal">
-                <Setter Property="m3:ScrollBarThemeDefaults.ContextFlyout" Value="{DynamicResource HorizontalScrollBarContextFlyout}" />
+                <Setter Property="m3:ScrollBarThemeDefaults.ContextFlyout" Value="{DynamicResource MaterialHorizontalScrollBarContextFlyout}" />
                 <Setter Property="m3:ScrollBarThemeDefaults.Height" Value="{Binding (m3:ScrollBarAppearance.Thickness), RelativeSource={RelativeSource Self}}" />
                 <Setter Property="m3:ScrollBarThemeDefaults.Template">
                     <ControlTemplate>

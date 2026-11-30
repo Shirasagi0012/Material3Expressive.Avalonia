@@ -342,6 +342,15 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        // The icon is assigned by Refresh, so no TemplateBinding will release it
+        // when Avalonia removes this template and another presenter needs it.
+        if (change.Property == TemplatedParentProperty && change.OldValue is MenuItem
+            && change.NewValue is null && Presenter is { } presenter)
+        {
+            presenter.Content = null;
+            presenter.ContentTemplate = null;
+            presenter.UpdateChild();
+        }
         if (change.Property == SizeAnimationProperty || change.Property == AlphaAnimationProperty || change.Property == NativeSelectedIconTemplateProperty) Refresh();
     }
     protected override Size MeasureOverride(Size availableSize)

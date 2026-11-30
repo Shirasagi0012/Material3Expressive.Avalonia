@@ -8,13 +8,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -50,30 +48,87 @@ public sealed class ScrollBarTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void StockContextFlyout_IsReusedAndCallerOverrideSurvives(bool horizontal)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void StockContextFlyout_IsReusedAndCallerOverrideSurvives(bool horizontal, bool rtl)
     {
-        var bar = Bar(horizontal); var window = Show(bar, fluent: true);
+        var bar = Bar(horizontal);
+        bar.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        bar.LargeChange = 7;
+        var window = Show(bar, width: 460, height: 560);
         try
         {
-            var key = horizontal ? "HorizontalScrollBarContextFlyout" : "VerticalScrollBarContextFlyout";
-            Assert.Same(window.FindResource(key), bar.ContextFlyout);
             var menu = Assert.IsType<MenuFlyout>(bar.ContextFlyout);
-            bar.LargeChange = 7;
-            menu.ShowAt(bar);
-            Dispatcher.UIThread.RunJobs();
-            var page = menu.Items.OfType<MenuItem>().Single(item =>
-                AutomationProperties.GetAutomationId(item) == (horizontal ? "PageRight" : "PageDown"));
-            Assert.NotNull(page.Command);
-            page.Command.Execute(page.CommandParameter);
+            var pageId = horizontal ? "PageRight" : "PageDown";
+            OpenAt(bar, .25);
+            Assert.Same(bar, menu.Target);
+            Assert.Equal(horizontal ? "Page Right" : "Page Down", Item(pageId).Header);
+            Assert.Equal(3, menu.Items.OfType<Separator>().Count());
+            Activate(pageId);
             Assert.Equal(7, bar.Value);
-            menu.Hide();
+
+            var other = Bar(horizontal);
+            other.HorizontalAlignment = HorizontalAlignment.Left;
+            other.VerticalAlignment = VerticalAlignment.Top;
+            other.Margin = new Thickness(36, 36, 0, 0);
+            other.FlowDirection = bar.FlowDirection;
+            other.LargeChange = 11;
+            other.Resources["StringScrollBar" + pageId] = "Localized page action";
+            ((Grid)window.Content!).Children.Add(other);
+            Flush();
+            Assert.Same(menu, other.ContextFlyout);
+            OpenAt(other, .5);
+            Assert.Same(other, menu.Target);
+            Assert.Equal("Localized page action", Item(pageId).Header);
+            Activate(pageId);
+            Assert.Equal(11, other.Value); Assert.Equal(7, bar.Value);
+
+            OpenAt(bar, .25);
+            Assert.Equal(horizontal ? "Page Right" : "Page Down", Item(pageId).Header);
+            Activate("ScrollHere");
+            Assert.Equal(18.75, bar.Value, 4);
+            OpenAt(bar, .25);
+            Activate(horizontal ? "RightEdge" : "Bottom");
+            Assert.Equal(bar.Maximum, bar.Value);
+
             var custom = new MenuFlyout { Items = { new MenuItem { Header = "Custom" } } };
             bar.ContextFlyout = custom;
             bar.Orientation = horizontal ? Orientation.Vertical : Orientation.Horizontal;
-            window.UpdateLayout();
+            Flush();
             Assert.Same(custom, bar.ContextFlyout);
+            bar.ContextFlyout = null;
+            Flush();
+            Assert.Null(bar.ContextFlyout);
+            bar.ClearValue(Control.ContextFlyoutProperty);
+            Assert.IsType<MenuFlyout>(bar.ContextFlyout);
+            Assert.NotSame(menu, bar.ContextFlyout);
+
+            void OpenAt(ScrollBar owner, double fraction)
+            {
+                var track = Part<Track>(owner, "PART_Track");
+                var p = horizontal ? new Point(track.Bounds.Width * fraction, track.Bounds.Height / 2)
+                    : new Point(track.Bounds.Width / 2, track.Bounds.Height * fraction);
+                var point = track.TranslatePoint(p, window)!.Value;
+                window.MouseDown(point, MouseButton.Right); window.MouseUp(point, MouseButton.Right);
+                Flush();
+                Assert.True(menu.IsOpen);
+            }
+
+            MenuItem Item(string id) => menu.Items.OfType<MenuItem>().Single(item =>
+                AutomationProperties.GetAutomationId(item) == id);
+
+            void Activate(string id)
+            {
+                var item = Item(id);
+                Assert.NotNull(item.Command);
+                var point = Center(item, window);
+                window.MouseMove(point); window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
+                Flush();
+                Assert.False(menu.IsOpen);
+            }
+
+            void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
         }
         finally { window.Close(); }
     }
@@ -285,7 +340,7 @@ public sealed class ScrollBarTests
         var viewer = new ScrollViewer { Width = 160, Height = 140, AllowAutoHide = false,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             IsDeferredScrollingEnabled = true, Content = new Border { Width = 400, Height = 500 } };
-        var window = Show(viewer, fluent: true);
+        var window = Show(viewer);
         try
         {
             // SmoothScroll connects to its owner on Loaded, after the first layout pass.
@@ -318,12 +373,11 @@ public sealed class ScrollBarTests
         clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
         clock.AdvanceBy(TimeSpan.FromMilliseconds(300));
     }
-    private static MotionTestWindow Show(Control control, bool fluent = false)
+    private static MotionTestWindow Show(Control control, double width = 260, double height = 240)
     {
         control.HorizontalAlignment = HorizontalAlignment.Left; control.VerticalAlignment = VerticalAlignment.Top;
-        var window = new MotionTestWindow { Width = 260, Height = 240 };
-        if (fluent) window.Styles.Add(new FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        var window = new MotionTestWindow { Width = width, Height = height };
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

@@ -1,6 +1,6 @@
 # Menu
 
-库提供独立 DropdownMenu / DropdownMenuPopup、带开闭动画的 MaterialMenuFlyout，以及 Avalonia 原生 MenuFlyout / Menu 的 Material 主题。
+库提供独立 DropdownMenu / DropdownMenuPopup、带开闭动画的 MaterialMenuFlyout，以及 Avalonia 原生 ContextMenu / MenuFlyout / Menu 的 Material 主题。
 先完成[公共接入](../../../../docs/GETTING_STARTED.md)并初始化窗口动画作用域。
 
 ## 基础用法
@@ -41,13 +41,14 @@ private void Copy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 | CheckableDropdownMenuItem / SelectableDropdownMenuItem | 默认 Expressive，由应用写回 IsChecked / IsSelected |
 | MaterialMenuFlyout / 原生 MenuItem | 完整顶级开闭动画，保留原生选择、键盘、命令及关闭行为 |
 | 原生 MenuFlyout / MenuItem | 原生选择、组互斥、键盘及关闭行为 |
+| 原生 ContextMenu | 通过控件的 ContextMenu 属性接入，使用原生右键、键盘导航和子菜单 |
 | 原生 Menu | 水平菜单栏，沿用原生访问键和子菜单 |
 
 独立菜单的 DismissRequested 发出关闭请求，IsPresented 表示呈现内容是否仍存在。项目支持 Click / Command / CommandParameter。
 勾选项目通过 CheckedChangeRequested.Value 请求新值，单选通过 Click / Command 写回选择。尾部快捷键文本用于展示。
 普通菜单支持上下键导航，Popup 支持 Tab、Escape / Back 和焦点恢复，相关行为可通过 IsPopupFocusable、DismissOnBack、DismissOnPointerOutside、ConsumePointerInputOutside 配置。
 
-原生 flyout 默认使用 Vertical / Standard。使用 `MaterialMenuFlyout` 开启缩放和淡入淡出动画；
+原生 ContextMenu、MenuFlyout 和 MenuItem 默认使用 Vertical / Standard。使用 `MaterialMenuFlyout` 开启缩放和淡入淡出动画；
 设置 `MenuAppearance.ColorStyle="Vibrant"` 切换配色，设置 FlyoutPresenterTheme 选择 Baseline。
 
 ```xml

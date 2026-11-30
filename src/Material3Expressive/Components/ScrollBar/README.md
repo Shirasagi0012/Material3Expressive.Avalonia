@@ -44,7 +44,8 @@ Material 主题为原生 `Avalonia.Controls.Primitives.ScrollBar` 提供水平/�
 局部颜色属性覆盖 Token 默认值，圆角直接使用原生 `CornerRadius`。
 
 `MaterialScrollBarTheme` 可通过 BasedOn 派生；特殊形状、反向轨道等需要定制 ControlTheme。
-基础 FluentTheme 提供水平/垂直右键菜单资源，本主题复用其原菜单；应用显式 ContextFlyout 优先。
+Material 主题提供水平、垂直右键菜单，沿用原生滚动命令。应用可用 ContextFlyout 替换菜单，
+也可通过资源覆盖菜单文案，例如设置 `StringScrollBarScrollHere` 或 `StringScrollBarPageDown`。
 仅加载 MaterialTheme 不会创建这些基础菜单。无需滚动时的可见性和占位规则由原生
 ScrollViewer 决定，不由颜色反馈改变。
 

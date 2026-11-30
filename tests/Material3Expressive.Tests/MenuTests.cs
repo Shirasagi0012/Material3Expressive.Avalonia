@@ -11,6 +11,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -18,6 +19,75 @@ namespace Material3Expressive.Tests;
 
 public class MenuTests
 {
+    [AvaloniaFact]
+    public void NativeMenuItem_UsesItsTypeThemeWithoutAContainer()
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new MenuItem { Header = "Standalone" };
+        var window = ShowNativeWindow(item);
+        try
+        {
+            Assert.Null(item.Theme);
+            var theme = Assert.IsType<ControlTheme>(item.FindResource(typeof(MenuItem)));
+            Assert.Same(item.FindResource("MaterialVerticalMenuItemTheme"), theme.BasedOn);
+            Assert.True(Surface(item).Bounds.Width > 0);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ContextMenu_ReopensWithSeparatorsAndKeyboardSubmenuNavigation()
+    {
+        using var clock = new MotionTestClockScope();
+        var leaf = new MenuItem { Header = "Name" };
+        var parent = new MenuItem { Header = "Sort by", Items = { leaf } };
+        var legacySeparator = new MenuItem { Header = "-" };
+        var separator = new Separator();
+        var menu = new ContextMenu { Items = { parent, separator, legacySeparator } };
+        var anchor = new Button { Content = "Actions", Margin = new Thickness(20), ContextMenu = menu };
+        var window = ShowNativeWindow(anchor);
+        try
+        {
+            var clicks = 0;
+            leaf.Click += (_, _) => clicks++;
+            for (var cycle = 0; cycle < 2; cycle++)
+            {
+                anchor.Focus();
+                var point = anchor.TranslatePoint(new Rect(anchor.Bounds.Size).Center, window)!.Value;
+                window.MouseDown(point, MouseButton.Right); window.MouseUp(point, MouseButton.Right);
+                Flush(window);
+                Assert.True(menu.IsOpen);
+                Assert.True(menu.IsFocused);
+                Assert.InRange(menu.Bounds.Width, 112, 280);
+                Assert.True(separator.Bounds.Width > 0);
+                Assert.Equal(separator.Bounds.Width, legacySeparator.GetVisualDescendants().OfType<Separator>().Single().Bounds.Width);
+                Assert.False(legacySeparator.Focusable);
+                Press(Key.Down);
+                Assert.True(parent.IsFocused);
+                var chevron = parent.GetVisualDescendants().OfType<Viewbox>().Single(v => v.Name == "PART_Chevron");
+                Assert.True(chevron.IsVisible);
+                Assert.True(chevron.Bounds.Width > 0);
+                Press(Key.Right);
+                Assert.True(parent.IsSubMenuOpen); Assert.True(leaf.IsFocused);
+                Assert.True(Surface(leaf).Bounds.Width > 0);
+                Press(Key.Escape);
+                Assert.False(parent.IsSubMenuOpen); Assert.True(parent.IsFocused); Assert.True(menu.IsOpen);
+                Press(Key.Right);
+                Press(Key.Enter);
+                Assert.Equal(cycle + 1, clicks);
+                Assert.False(menu.IsOpen);
+            }
+
+            void Press(Key key)
+            {
+                window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+                window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+                Flush(window);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -461,12 +531,32 @@ public class MenuTests
         using var clock = new MotionTestClockScope();
         var custom = new ControlTheme(typeof(MenuItem)) { Setters = { new Setter(MenuItem.PaddingProperty, new Thickness(7)),
             new Setter(MenuItem.TemplateProperty, new FuncControlTemplate<MenuItem>((_, _) => new Border { Width = 80, Height = 32 })) } };
-        var item = new MenuItem { Header = "Custom" };
-        var flyout = new MenuFlyout { Items = { item }, ItemContainerTheme = custom };
-        var window = Show(flyout); flyout.ShowAt((Control)window.Content!); Flush(window);
-        Assert.Equal(new Thickness(7), item.Padding);
-        Assert.Empty(item.GetVisualDescendants().OfType<MaterialSurface>());
-        flyout.Hide(); window.Close();
+        var item = new MenuItem { Header = "Container theme" };
+        var explicitItem = new MenuItem { Header = "Explicit theme" };
+        var flyout = new MenuFlyout { Items = { item, explicitItem }, ItemContainerTheme = custom };
+        var anchor = new Button { Content = "Actions", Flyout = flyout };
+        var window = ShowNativeWindow(anchor);
+        try
+        {
+            var baseline = Assert.IsType<ControlTheme>(window.FindResource("MaterialBaselineMenuTheme"));
+            var verticalItem = Assert.IsType<ControlTheme>(window.FindResource("MaterialVerticalMenuItemTheme"));
+            flyout.FlyoutPresenterTheme = baseline;
+            explicitItem.Theme = verticalItem;
+            for (var cycle = 0; cycle < 2; cycle++)
+            {
+                flyout.ShowAt(anchor); Flush(window);
+                var presenter = Assert.IsType<MenuFlyoutPresenter>(flyout.Popup.Child);
+                Assert.Same(baseline, presenter.Theme);
+                Assert.Equal(new CornerRadius(4), presenter.CornerRadius);
+                Assert.Same(custom, item.Theme);
+                Assert.Equal(new Thickness(7), item.Padding);
+                Assert.Empty(item.GetVisualDescendants().OfType<MaterialSurface>());
+                Assert.Same(verticalItem, explicitItem.Theme);
+                Assert.True(Surface(explicitItem).Bounds.Width > 0);
+                flyout.Hide(); Flush(window);
+            }
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaTheory]
@@ -582,6 +672,15 @@ public class MenuTests
         var point = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
         window.MouseMove(point); window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
     }
+    private static MotionTestWindow ShowNativeWindow(Control content)
+    {
+        var window = new MotionTestWindow { Width = 600, Height = 480 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = new Grid { Children = { content } };
+        window.Show(); Flush(window);
+        return window;
+    }
+
     private static MotionTestWindow Show(MenuFlyout flyout, bool baseline = false)
     {
         var window = new MotionTestWindow { Width = 480, Height = 400 };
