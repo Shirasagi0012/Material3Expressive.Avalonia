@@ -325,7 +325,8 @@ public class TabRowTests
     {
         var text = new TextBlock { Text = "First\nSecond" };
         var tab = new Tab { Width = 120, Content = text, Icon = new Border { Width = 24, Height = 24 } };
-        var window = Show(tab);
+        var plain = new TextBlock { Width = 120, Text = text.Text };
+        var window = Show(new StackPanel { Children = { tab, plain } });
         try
         {
             var presenter = Part<ContentPresenter>(tab, "PART_Label");
@@ -336,7 +337,13 @@ public class TabRowTests
             Assert.Equal(tab.Bounds.Height - last - 9, presenter.Bounds.Y);
             Assert.Equal(presenter.Bounds.Y - (24 + 20 - first), Part<ContentPresenter>(tab, "PART_Icon").Bounds.Y);
             tab.ContentLayout = TabContentLayout.Custom; window.UpdateLayout();
-            Assert.Null(MaterialText.GetStyle(presenter)); Assert.Equal(16, text.FontSize); Assert.Equal(48, tab.Bounds.Height);
+            Assert.Null(MaterialText.GetStyle(presenter));
+            Assert.Equal(16, text.FontSize);
+            Assert.True(double.IsNaN(text.LineHeight));
+            Assert.Equal(plain.Bounds.Height, tab.Bounds.Height);
+            text.LineHeight = 24;
+            window.UpdateLayout();
+            Assert.Equal(48, tab.Bounds.Height);
         }
         finally { window.Close(); }
     }
