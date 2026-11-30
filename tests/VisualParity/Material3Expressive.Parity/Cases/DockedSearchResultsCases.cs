@@ -44,7 +44,7 @@ public sealed class DockedSearchResultsCases
                 new("bar", "docked-search-bar", null, AvaloniaMeasurements.Geometry(bar, host.Window).ToArray()),
                 new("results", "search-results", "bar", [
                     Measurement.Numeric("rows", rows, "count", definition: "search-results.presented-suggestions"),
-                    Measurement.Text("query", field.Text ?? "", definition: "search-results.query")])
+                    Measurement.Text("query", field.Text ?? "", "text", "search-results.query")])
             ]));
         }
         long frame = 16000;
