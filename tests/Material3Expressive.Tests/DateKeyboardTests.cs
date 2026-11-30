@@ -20,6 +20,27 @@ namespace Material3Expressive.Tests;
 public class DateKeyboardTests
 {
     [AvaloniaFact]
+    public void ChangingCultureOnAnOpenCalendarUpdatesItsVisibleMonthAndNavigationActions()
+    {
+        var picker = new DatePicker { DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US") };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            var original = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "February 2024"));
+            var culture = CultureInfo.GetCultureInfo("de-DE");
+            picker.Culture = culture;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var buttons = picker.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.DoesNotContain(original, buttons);
+            var month = Assert.Single(buttons, b => Equals(b.Content, "Februar 2024"));
+            Assert.Equal(DateTimeStrings.Get("DatePickerSwitchToYearSelection", culture), AutomationProperties.GetName(month));
+            Assert.Contains(buttons, b => AutomationProperties.GetName(b) == DateTimeStrings.Get("DatePickerSwitchToNextMonth", culture));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void SelectingYear_CancelsAnUnfinishedMonthAnimation()
     {
         using var clock = new MotionTestClockScope();

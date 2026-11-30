@@ -502,9 +502,41 @@ public class AnimatedContentTest
         host.Content = new Keyed(1, 40);
         f.Layout();
         Assert.Equal(1, host.VisibleSlotCount);
+        Assert.Same(host.Content, Assert.Single(Slots(host)).State);
+        Assert.Same(host.Content, host.TargetContent);
+        Assert.Equal(40, host.DesiredSize.Width);
         Assert.True(Equals(host.Connection!.Transition.CurrentState, host.Connection.Transition.TargetState));
         f.Layout();
         Assert.True(host.IsIdle);
+    });
+
+    [Fact]
+    public Task ContentKey_ActiveTargetReplacementKeepsItsSlotAndBecomesTheNextInitialState() => OnUi(() =>
+    {
+        var host = Host(new Keyed(1, 100));
+        host.ContentKeySelector = state => ((Keyed)state!).Id;
+        host.ContentTemplate = new BuildTemplate(state => new Border { Width = ((Keyed)state!).Width, Height = 20 });
+        object? previous = null;
+        host.TransitionSpec = scope =>
+        {
+            previous = scope.InitialState;
+            return LinearFade(exitMs: 400);
+        };
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = new Keyed(2, 80);
+        f.Step(32);
+        var slot = Slots(host).Single(s => s.IsTarget);
+        var replacement = new Keyed(2, 40);
+        host.Content = replacement;
+        f.Layout();
+        Assert.Same(slot, Slots(host).Single(s => s.IsTarget));
+        Assert.Same(replacement, slot.Presenter.Content);
+        Assert.Equal(2, host.VisibleSlotCount);
+        f.Finish();
+        host.Content = new Keyed(3, 60);
+        Assert.Same(replacement, previous);
+        f.Finish();
     });
 
     [Fact]

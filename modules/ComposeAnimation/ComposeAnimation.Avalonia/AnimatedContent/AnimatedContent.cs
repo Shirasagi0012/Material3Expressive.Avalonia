@@ -249,7 +249,9 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     {
         if (_connection is null) return;
         var parent = _connection.Transition;
-        var scope = new AnimatedContentTransitionScope(this, parent.TargetState, upcoming);
+        var previous = Source is null && !parent.IsSeeking && SlotFor(parent.TargetState) is { } shown
+            ? shown.State : parent.TargetState;
+        var scope = new AnimatedContentTransitionScope(this, previous, upcoming);
         var transform = ResolveCurrentTransform(scope);
         _resolvedTransform = transform;
         foreach (var slot in _currentlyVisible)
@@ -315,15 +317,15 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                 }
                 if (Source is null && !parent.IsSeeking && !KeysEqual(parent.TargetState, Content))
                     parent.UpdateTarget(Content);
-                if (Source is null && SlotFor(Content) is { } live && !ReferenceEquals(live.State, Content))
-                {
-                    live.ReplaceState(Content, KeyOf(Content));
+                // A replacement with the same key does not start a new parent segment.
+                // Its slot still presents the latest content (AnimatedContent.kt).
+                var target = Source is null && !parent.IsSeeking ? Content : parent.TargetState;
+                if (Source is null && SlotFor(target) is { } live && !ReferenceEquals(live.State, target))
                     _panel?.ClearLastSize();
-                }
-                SetAndRaise(TargetContentProperty, ref _targetContent, parent.TargetState);
+                SetAndRaise(TargetContentProperty, ref _targetContent, target);
                 _resolvedTransform ??= ResolveCurrentTransform(new AnimatedContentTransitionScope(
-                    this, parent.CurrentState, parent.TargetState));
-                ReconcileSlots();
+                    this, parent.CurrentState, target));
+                ReconcileSlots(target);
                 InvalidateMeasure();
                 EvaluateSlotDisposal();
                 PublishStatus();
@@ -342,7 +344,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         finally { _synchronizing = false; }
     }
 
-    private void ReconcileSlots()
+    private void ReconcileSlots(object? target)
     {
         var parent = _connection!.Transition;
         if (parent.IsSeeking && SlotFor(parent.CurrentState) is null)
@@ -356,10 +358,9 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
 
         if (!parent.IsSeeking && EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState))
         {
-            if (SlotFor(parent.CurrentState) is null) CreateSlot(parent.CurrentState);
+            if (SlotFor(target) is null) CreateSlot(target);
         }
 
-        var target = parent.TargetState;
         var id = IndexOfKey(target);
         if (id < 0)
         {
