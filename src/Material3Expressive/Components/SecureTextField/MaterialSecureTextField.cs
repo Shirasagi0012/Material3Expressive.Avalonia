@@ -11,7 +11,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>
 /// Secure entry restrictions for a native TextBox. PasswordChar and RevealPassword select its
-/// native hidden/visible presentation. This does not replace the native automation or IME client.
+/// native hidden/visible presentation. The input method cannot read surrounding password text.
 /// </summary>
 public static class MaterialSecureTextField
 {
@@ -22,6 +22,7 @@ public static class MaterialSecureTextField
     public static void SetIsSecure(TextBox owner, bool value) => owner.SetValue(IsSecureProperty, value);
 
     private static readonly ConditionalWeakTable<TextBox, IDisposable?[]> Restrictions = new();
+    private static readonly ConditionalWeakTable<TextBox, SecureTextInputMethodClient> InputClients = new();
 
     static MaterialSecureTextField()
     {
@@ -47,19 +48,49 @@ public static class MaterialSecureTextField
                 owner.CopyingToClipboard += BlockClipboardExport;
                 owner.CuttingToClipboard += BlockClipboardExport;
                 owner.AddHandler(InputElement.KeyDownEvent, BlockExportShortcut, RoutingStrategies.Tunnel);
+                owner.AddHandler(InputElement.TextInputMethodClientRequestedEvent, ProtectInputClient, RoutingStrategies.Bubble, handledEventsToo: true);
+                owner.DetachedFromVisualTree += ClearInputClientOnDetach;
             }
             else
             {
                 owner.CopyingToClipboard -= BlockClipboardExport;
                 owner.CuttingToClipboard -= BlockClipboardExport;
                 owner.RemoveHandler(InputElement.KeyDownEvent, BlockExportShortcut);
+                owner.RemoveHandler(InputElement.TextInputMethodClientRequestedEvent, ProtectInputClient);
+                owner.DetachedFromVisualTree -= ClearInputClientOnDetach;
+                ClearInputClient(owner);
                 if (Restrictions.TryGetValue(owner, out var restrictions))
                 {
                     Restrictions.Remove(owner);
                     foreach (var restriction in restrictions) restriction?.Dispose();
                 }
             }
+            if (owner.IsFocused)
+                owner.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
         });
+    }
+
+    private static void ProtectInputClient(object? sender, TextInputMethodClientRequestedEventArgs e)
+    {
+        if (sender is not TextBox owner || e.Source != owner || e.Client is null || e.Client is SecureTextInputMethodClient) return;
+        if (!InputClients.TryGetValue(owner, out var client) || client.Inner != e.Client)
+        {
+            ClearInputClient(owner);
+            client = new(e.Client);
+            InputClients.Add(owner, client);
+        }
+        e.Client = client;
+    }
+
+    private static void ClearInputClientOnDetach(object? sender, VisualTreeAttachmentEventArgs e) => ClearInputClient((TextBox)sender!);
+
+    private static void ClearInputClient(TextBox owner)
+    {
+        if (InputClients.TryGetValue(owner, out var client))
+        {
+            InputClients.Remove(owner);
+            client.Dispose();
+        }
     }
 
     // TextBox.Copy/Cut do not consult CanCopy/CanCut. The routed events protect direct calls,

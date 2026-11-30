@@ -45,7 +45,7 @@ RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显�
 自动化 Value 读取为空字符串，值变化不发布原文；只读和禁用时拒绝自动化写入。
 
 旧 `<TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}">` 仍兼容，但只提供旧的 Hidden/Visible 原生行为，
-不能得到末字符显示或替换原生 automation/IME。旧路径在 Visible 时 automation 可读取原文，IME 周边文本也可读取原文。
+旧样式也会屏蔽输入法的周边文本查询，并允许组合输入。旧路径没有末字符显示，Visible 时原生 automation 仍可读取原文。
 迁移为 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰；将 `RevealPassword` 布尔切换改为显示模式。
 若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。仓内 Catalog 已迁移。
 

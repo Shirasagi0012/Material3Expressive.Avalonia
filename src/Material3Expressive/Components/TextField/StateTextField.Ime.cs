@@ -9,7 +9,7 @@ public partial class StateTextField
 
     private void OnInputClientRequested(object? sender, TextInputMethodClientRequestedEventArgs e)
     {
-        if (e.Source != this || e.Client is null || e.Client == _inputClient) return;
+        if (e.Source != this || e.Client is null or SecureTextInputMethodClient || e.Client == _inputClient) return;
         if (e.Client != _inputClient?.Inner)
         {
             _inputClient?.Dispose();

@@ -40,7 +40,6 @@ public class SecureTextField : TextBox
     private SecureTextPresenter? _presenter;
     private AnimationChildScope? _revealScope;
     private CancellationTokenSource? _hideCancellation;
-    private SecureTextInputMethodClient? _inputClient;
     private int _revealIndex = -1;
     internal int RevealIndex => _revealIndex;
     internal bool RevealingPreedit { get; private set; }
@@ -58,7 +57,6 @@ public class SecureTextField : TextBox
     public SecureTextField()
     {
         MaterialSecureTextField.SetIsSecure(this, true);
-        AddHandler(TextInputMethodClientRequestedEvent, ProtectInputClient, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -221,20 +219,7 @@ public class SecureTextField : TextBox
         HideRevealedCharacter();
         _revealScope?.Dispose();
         _revealScope = null;
-        _inputClient?.Dispose();
-        _inputClient = null;
         base.OnDetachedFromVisualTree(e);
-    }
-
-    private void ProtectInputClient(object? sender, TextInputMethodClientRequestedEventArgs e)
-    {
-        if (e.Client is null || e.Client is SecureTextInputMethodClient) return;
-        if (_inputClient?.Inner != e.Client)
-        {
-            _inputClient?.Dispose();
-            _inputClient = new SecureTextInputMethodClient(e.Client);
-        }
-        e.Client = _inputClient;
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new SecureTextFieldAutomationPeer(this);

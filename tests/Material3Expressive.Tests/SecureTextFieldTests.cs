@@ -186,9 +186,29 @@ public class SecureTextFieldTests
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         box.RaiseEvent(request);
         Assert.NotNull(request.Client);
-        Assert.True(request.Client.SupportsSurroundingText);
-        Assert.Equal("changed", request.Client.SurroundingText);
-        // The native IME client still exposes surrounding text even while masked.
+        Assert.False(request.Client.SupportsSurroundingText);
+        Assert.Empty(request.Client.SurroundingText);
+        Assert.Equal(default, request.Client.Selection);
+        request.Client.SetPreeditText("a", 1);
+        Assert.Equal("a", box.FindDescendantOfType<TextPresenter>()!.PreeditText);
+        request.Client.SetPreeditText(null);
+        box.Focus();
+        var requeries = 0;
+        box.AddHandler(InputMethod.TextInputMethodClientRequeryRequestedEvent, (_, _) => requeries++);
+        box.Theme = (ControlTheme)window.FindResource("MaterialFilledTextFieldTheme")!;
+        window.UpdateLayout();
+        request = new() { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        box.RaiseEvent(request);
+        Assert.True(request.Client!.SupportsSurroundingText);
+        Assert.Equal(box.Text, request.Client.SurroundingText);
+        Assert.True(requeries > 0);
+        var previous = requeries;
+        MaterialSecureTextField.SetIsSecure(box, true);
+        Assert.True(requeries > previous);
+        request = new() { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        box.RaiseEvent(request);
+        Assert.False(request.Client!.SupportsSurroundingText);
+        Assert.Empty(request.Client.SurroundingText);
         window.Close();
     }
 
