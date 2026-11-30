@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Metadata;
+using Avalonia.Rendering;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Interaction;
@@ -32,7 +33,7 @@ namespace Material3Expressive.Components;
 /// also presents that control's ripple, state layer, and pressed-corner animation.
 /// </para>
 /// </remarks>
-public sealed class MaterialSurface : Control
+public sealed class MaterialSurface : Control, ICustomHitTest
 {
     // Some consumers (DragHandle) clip a shape around a shape-independent ripple().
     // Their path changes must not replace the indication node.
@@ -173,7 +174,16 @@ public sealed class MaterialSurface : Control
     private MaterialShape? _indicationPath;
     private bool _shapeUsesCorners;
     private PathGeometry? _shapeGeometry;
+    private ShapeGeometryKey? _shapeGeometryKey;
     private ComposeShadowShape? _shapeShadow;
+    private readonly record struct ShapeGeometryKey(
+        MaterialShape? Shape,
+        Size Size,
+        FlowDirection Direction,
+        FlowDirection FlowDirection,
+        double Density,
+        bool UsesAnimatedCorners,
+        CornerRadius Corners);
     private Geometry? EffectiveGeometry => _shapeGeometry ?? _containerGeometry;
     private bool CanMorphCorners => Shape is CutCornerShape or RoundedCornerShape
         && (PressedShape is not null || CheckedShape is not null || ButtonSurfaceState.GetSplitOuterCorners(this))
@@ -204,46 +214,75 @@ public sealed class MaterialSurface : Control
     private void ShapeChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         QueueShapeMorph();
-        UpdateShape();
+        UpdateShape(force: true);
     }
 
-    private void UpdateShape()
+    private void UpdateShape(bool force = false)
     {
+        var geometryChanged = false;
         if (!UsesRoundOutline && SelectedPath is { } shape && _shapeSize.Width > 0 && _shapeSize.Height > 0)
         {
             if (!BorderThickness.IsUniform)
                 throw new InvalidOperationException("MaterialShape borders require uniform BorderThickness.");
             var density = LayoutHelper.GetLayoutScale(this);
             var direction = ShapeLayoutDirection ?? FlowDirection;
-            var geometry = shape is CutCornerShape && _animatedCorners is { } externalCorners
-                ? CutCornerShape.CreateOutline(_shapeSize, direction, density, externalCorners)
+            CornerRadius? overrideCorners = shape is CutCornerShape && _animatedCorners is { } externalCorners
+                ? externalCorners
                 : CanMorphCorners && _shapeMorph is { } morph
-                ? CutCornerShape.CreateOutline(_shapeSize, direction, density, morph.Current)
-                : shape.CreateOutline(_shapeSize, direction, density);
-            _shapeGeometry = PathGeometry.Parse(geometry.ToString());
-            _shapeGeometry.FillRule = geometry.FillRule;
-            _shapeGeometry.Transform = new MatrixTransform(geometry.Transform?.Value ?? Matrix.Identity);
-            // The factory returns physical coordinates; Avalonia mirrors the entire RTL
-            // subtree, so cancel that mirror on the outline while retaining logical content.
-            if (FlowDirection == FlowDirection.RightToLeft)
-                _shapeGeometry.Transform = new MatrixTransform((geometry.Transform?.Value ?? Matrix.Identity)
-                    * new Matrix(-1, 0, 0, 1, _shapeSize.Width, 0));
-            using var path = ShapeGeometry.ToSkiaPath(_shapeGeometry);
-            _shapeShadow = path.IsEmpty ? null : ComposeShadowShape.FromPath(path);
+                ? morph.Current
+                : null;
+            var key = new ShapeGeometryKey(
+                overrideCorners.HasValue ? null : shape,
+                _shapeSize,
+                direction,
+                FlowDirection,
+                density,
+                overrideCorners.HasValue,
+                overrideCorners ?? default);
+            if (force || _shapeGeometry is null || _shapeGeometryKey != key)
+            {
+                var geometry = overrideCorners is { } corners
+                    ? CutCornerShape.CreateOutline(_shapeSize, direction, density, corners)
+                    : shape.CreateOutline(_shapeSize, direction, density);
+                _shapeGeometry = PathGeometry.Parse(geometry.ToString());
+                _shapeGeometry.FillRule = geometry.FillRule;
+                _shapeGeometry.Transform = new MatrixTransform(geometry.Transform?.Value ?? Matrix.Identity);
+                // The factory returns physical coordinates; Avalonia mirrors the entire RTL
+                // subtree, so cancel that mirror on the outline while retaining logical content.
+                if (FlowDirection == FlowDirection.RightToLeft)
+                    _shapeGeometry.Transform = new MatrixTransform((geometry.Transform?.Value ?? Matrix.Identity)
+                        * new Matrix(-1, 0, 0, 1, _shapeSize.Width, 0));
+                using var path = ShapeGeometry.ToSkiaPath(_shapeGeometry);
+                _shapeShadow = path.IsEmpty ? null : ComposeShadowShape.FromPath(path);
+                _shapeGeometryKey = key;
+                geometryChanged = true;
+            }
         }
-        else { _shapeGeometry = null; _shapeShadow = null; }
-        UpdateCornerRadius();
-        _outline.ShapePath = GenericShapePath;
-        _chrome.ClipToBounds = EffectiveGeometry is null;
-        _chrome.Clip = EffectiveGeometry;
-        if (_checkedOverlay is { } overlay)
+        else if (_shapeGeometry is not null || _shapeShadow is not null || _shapeGeometryKey is not null)
         {
-            overlay.Shape = EffectiveGeometry;
-            overlay.InvalidateVisual();
+            _shapeGeometry = null;
+            _shapeShadow = null;
+            _shapeGeometryKey = null;
+            geometryChanged = true;
         }
-        _interactionOverlay.InvalidateVisual();
-        UpdateFocusRingGeometry();
-        InvalidateVisual();
+
+        var cornersChanged = UpdateCornerRadius();
+        _outline.ShapePath = GenericShapePath;
+        if (geometryChanged)
+        {
+            _chrome.ClipToBounds = EffectiveGeometry is null;
+            _chrome.Clip = EffectiveGeometry;
+            if (_checkedOverlay is { } overlay)
+            {
+                overlay.Shape = EffectiveGeometry;
+                overlay.InvalidateVisual();
+            }
+            InvalidateVisual();
+        }
+        if (geometryChanged || cornersChanged)
+            _interactionOverlay.InvalidateVisual();
+        if (geometryChanged || cornersChanged || force)
+            UpdateFocusRingGeometry();
     }
 
     // Tooltip's union outline: background, child clip and shadow share the same shape.
@@ -423,6 +462,23 @@ public sealed class MaterialSurface : Control
         base.Render(context);
     }
 
+    // Avalonia 12's RenderDataStream.HitTest reads ServerCompositionSimpleGeometry.GeometryImpl,
+    // which stays null for newly created Geometry instances until the compositor applies the batch.
+    // Hit-testing synchronously against the UI-thread outline prevents missed frames during morphs
+    // and shape switches while matching Render's background-only hit semantics.
+    bool ICustomHitTest.HitTest(Point point)
+    {
+        if (EffectiveBackground is null)
+            return false;
+        if (EffectiveGeometry is { } geometry)
+            return geometry.FillContains(point);
+        var bounds = new Rect(Bounds.Size);
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return false;
+        var rounded = new RoundedRect(bounds, EffectiveCornerRadius);
+        return rounded.IsRounded ? rounded.ContainsExclusive(point) : bounds.ContainsExclusive(point);
+    }
+
     private void DrawShadow(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
@@ -453,8 +509,6 @@ public sealed class MaterialSurface : Control
         if (_shapeMorph is not null)
             _shapeMorph.Size = finalSize;
         UpdateShape();
-        if (UpdateCornerRadius())
-            _interactionOverlay.InvalidateVisual();
         var rect = new Rect(finalSize);
         _chrome.Arrange(rect);
         _interactionOverlay.Arrange(rect);
@@ -462,7 +516,7 @@ public sealed class MaterialSurface : Control
         _checkedOverlay?.Arrange(rect);
         if (_focusRing is { } focusRing)
         {
-            focusRing.Corners = FocusRingCornerRadius ?? EffectiveCornerRadius;
+            UpdateFocusRingGeometry();
             focusRing.Arrange(rect);
         }
 
@@ -530,7 +584,7 @@ public sealed class MaterialSurface : Control
     {
         base.OnAttachedToVisualTree(e);
         ObserveShape();
-        UpdateShape();
+        UpdateShape(force: true);
 
         // The theme supplies the current tonal palette through effective properties.
         UpdateEffectiveBackground();
@@ -580,8 +634,8 @@ public sealed class MaterialSurface : Control
         _interactionController = null;
     }
 
-    /// <summary>Refreshes the interaction overlay and any animated corners.</summary>
-    internal void OnInteractionFrame() => UpdateInteractionVisuals();
+    /// <summary>Refreshes the interaction overlay.</summary>
+    internal void OnInteractionFrame() => _interactionOverlay.InvalidateVisual();
 
     /// <summary>Updates the pressed shape when the interaction state changes.</summary>
     internal void OnInteractionChanged(InteractionState state)

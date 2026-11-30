@@ -1,10 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
@@ -219,6 +223,196 @@ public class MaterialShapeTests
             window.MouseDown(origin + new Vector(60, 32), MouseButton.Left);
             window.MouseUp(origin + new Vector(60, 32), MouseButton.Left);
             Assert.Equal(1, clicks);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CutToggleHoverAnimationKeepsOutlineStableAndClicksReliable()
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new ToggleButton
+        {
+            Content = "Cut toggle",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        MaterialButton.SetShape(button, new CutCornerShape
+        {
+            TopStart = new(16, RelativeUnit.Absolute),
+            BottomEnd = new(16, RelativeUnit.Absolute),
+        });
+        ToggleButtonAppearance.SetCheckedShape(button, new RoundedCornerShape(new RelativeScalar(0.25, RelativeUnit.Relative)));
+        MaterialButton.SetPressedShape(button, new CutCornerShape(4));
+
+        var window = new MotionTestWindow { Width = 320, Height = 200 };
+        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        button.Theme = (ControlTheme)window.FindResource("MaterialOutlinedToggleButtonTheme")!;
+        window.Content = new StackPanel { Background = Brushes.Transparent, Children = { button } };
+        window.Show();
+        window.UpdateLayout();
+        using (window.CaptureRenderedFrame()) { }
+
+        var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
+        var text = button.GetVisualDescendants().OfType<TextBlock>().Single();
+        var textBounds = new Rect(text.TranslatePoint(default, surface)!.Value, text.Bounds.Size);
+        var localPoint = new Point(surface.Bounds.Width - 10, surface.Bounds.Height - 16);
+        Assert.False(textBounds.Contains(localPoint));
+        Assert.True(surface.ContainerGeometry!.FillContains(localPoint));
+        var windowPoint = surface.TranslatePoint(localPoint, window)!.Value;
+
+        var entered = 0;
+        var exited = 0;
+        var clicks = 0;
+        button.PointerEntered += (_, _) => entered++;
+        button.PointerExited += (_, _) => exited++;
+        button.Click += (_, _) => clicks++;
+
+        var initialGeometry = surface.ContainerGeometry;
+        window.MouseMove(windowPoint);
+        for (var i = 0; i < 20; i++)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            using (window.CaptureRenderedFrame()) { }
+        }
+
+        Assert.Equal(1, entered);
+        Assert.Equal(0, exited);
+        Assert.True(button.IsPointerOver);
+        Assert.Same(initialGeometry, surface.ContainerGeometry);
+
+        for (var i = 0; i < 10; i++)
+        {
+            window.MouseDown(windowPoint, MouseButton.Left);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.MouseUp(windowPoint, MouseButton.Left);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            using (window.CaptureRenderedFrame()) { }
+        }
+
+        Assert.Equal(10, clicks);
+        Assert.Equal(0, exited);
+    }
+
+    [AvaloniaFact]
+    public void CutCornerMorphFramesRemainHitTestableBeforeCompositorCommit()
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new Button
+        {
+            Content = "Cut",
+            Width = 140,
+            Height = 48,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        MaterialButton.SetShape(button, new CutCornerShape(16));
+        MaterialButton.SetPressedShape(button, new CutCornerShape(4));
+
+        var backdrop = new StackPanel { Background = Brushes.Transparent, Children = { button } };
+        var window = new MotionTestWindow { Width = 320, Height = 200 };
+        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Content = backdrop;
+        window.Show();
+        window.UpdateLayout();
+        using (window.CaptureRenderedFrame()) { }
+
+        var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
+        var text = button.GetVisualDescendants().OfType<TextBlock>().Single();
+        var textBounds = new Rect(text.TranslatePoint(default, surface)!.Value, text.Bounds.Size);
+        var localPoint = new Point(12, surface.Bounds.Height / 2);
+        Assert.False(textBounds.Contains(localPoint));
+        Assert.True(surface.ContainerGeometry!.FillContains(localPoint));
+        var windowPoint = surface.TranslatePoint(localPoint, window)!.Value;
+
+        var exited = 0;
+        var clicks = 0;
+        button.PointerExited += (_, _) => exited++;
+        button.Click += (_, _) => clicks++;
+
+        window.MouseMove(windowPoint);
+        window.MouseDown(windowPoint, MouseButton.Left);
+
+        var previousGeometry = surface.ContainerGeometry;
+        var geometryUpdates = 0;
+        for (var i = 0; i < 15; i++)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            if (!ReferenceEquals(previousGeometry, surface.ContainerGeometry))
+            {
+                geometryUpdates++;
+                previousGeometry = surface.ContainerGeometry;
+            }
+            // Hit-test immediately after the UI-thread geometry replacement, before any extra
+            // compositor frame commit, ensuring newly created PathGeometry never falls through.
+            var hit = window.InputHitTest(windowPoint) as Visual;
+            Assert.NotNull(hit);
+            Assert.True(ReferenceEquals(hit, button) || hit.FindAncestorOfType<Button>() == button);
+        }
+
+        Assert.True(geometryUpdates > 0);
+        Assert.Equal(0, exited);
+
+        window.MouseUp(windowPoint, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, clicks);
+    }
+
+    [AvaloniaFact]
+    public void SurfaceCustomHitTestMatchesBackgroundNullAndRtlOutline()
+    {
+        var backdrop = new Border { Background = Brushes.Red, Width = 120, Height = 64 };
+        var nullBgCut = new MaterialSurface
+        {
+            Shape = new CutCornerShape(24),
+            Background = null,
+            Width = 120,
+            Height = 64,
+        };
+        var host = new Grid { Width = 120, Height = 64, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        host.Children.Add(backdrop);
+        host.Children.Add(nullBgCut);
+
+        var rtlCut = new MaterialSurface
+        {
+            Shape = new CutCornerShape { TopStart = new(24, RelativeUnit.Absolute) },
+            Background = Brushes.Blue,
+            FlowDirection = FlowDirection.RightToLeft,
+            Width = 120,
+            Height = 64,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+
+        var rounded = new MaterialSurface
+        {
+            CornerRadius = new(24),
+            Background = Brushes.Green,
+            Width = 120,
+            Height = 64,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+
+        var root = new StackPanel { Children = { host, rtlCut, rounded } };
+        var window = DialogTests.Show(root);
+        try
+        {
+            window.UpdateLayout();
+            using (window.CaptureRenderedFrame()) { }
+
+            var hostOrigin = host.TranslatePoint(default, window)!.Value;
+            Assert.Same(backdrop, window.InputHitTest(hostOrigin + new Vector(60, 32)));
+
+            // In RTL, TopStart=24 cuts the physical top-right corner while keeping physical top-left intact.
+            var rtlTopLeft = rtlCut.TranslatePoint(new Point(rtlCut.Bounds.Width - 1, 1), window)!.Value;
+            var rtlTopRight = rtlCut.TranslatePoint(new Point(1, 1), window)!.Value;
+            Assert.Same(rtlCut, window.InputHitTest(rtlTopLeft));
+            Assert.NotSame(rtlCut, window.InputHitTest(rtlTopRight));
+
+            var roundedOrigin = rounded.TranslatePoint(default, window)!.Value;
+            Assert.NotSame(rounded, window.InputHitTest(roundedOrigin + new Vector(1, 1)));
+            Assert.Same(rounded, window.InputHitTest(roundedOrigin + new Vector(60, 32)));
         }
         finally { window.Close(); }
     }

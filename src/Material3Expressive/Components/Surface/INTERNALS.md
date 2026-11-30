@@ -26,6 +26,8 @@
 切角全部为零时按 Rectangle 分支呈现边框与焦点，不能当作通用路径而丢失内环。
 路径快照的 FillRule 与 Transform 必须传到 Skia；多轮廓 EvenOdd 尤其不能在 AddPath 后恢复为 Winding。
 Shape 变更与尺寸/方向变化同步更新几何；只在挂载期间订阅其属性，换源先退订，重挂读取最新值。
+交互状态层透明度与波纹动画帧仅刷新交互覆盖层，不重建轮廓路径；`UpdateShape` 按轮廓输入缓存快照，输入未变时复用既有 `PathGeometry`。
+`MaterialSurface` 显式实现 `ICustomHitTest`，直接对 UI 线程同步轮廓（或圆角矩形）与有效背景做命中判定，避免 Avalonia 12 新建 `Geometry` 在合成器批次提交前 `ServerCompositionSimpleGeometry.GeometryImpl` 为 `null` 导致的穿透帧。
 普通 `CornerRadius` 仍独立保留；Shape 清空后恢复。同族 CutCornerShape 复用现有播放器的四角尺寸插值，
 自定义路径直接切换，不执行任意路径插值。通用边框的渐变尺寸取 ceil 后的路径缓存，原点保持在布局坐标原点；
 遮罩单独移到路径 bounds，不能把画刷原点一起移到 bounds，也不能只移动裁剪区域而不移动遮罩。
