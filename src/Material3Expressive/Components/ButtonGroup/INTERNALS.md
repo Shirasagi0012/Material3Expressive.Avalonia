@@ -145,7 +145,7 @@ ButtonGroup 相关测试 **32/32** 通过。Catalog 新增 Minimum width。
 所有实际几何、状态与图像完全相等，执行错误 0 且重复稳定。运行 ID 分别为
 `20261105-064526-05852dfa`、`20261105-064534-bc9f2d42`、`20261105-064540-a0a2ddfa`、`20261105-064545-66e9e027`。
 
-**已获本轮技术决策授权、尚未实现：最小高度向内容传播。** 补充 26 个双端高度场景（LTR/RTL，Height / MinHeight 为 16 / 64，
+**最小高度向内容传播的原始差异（修复记录见下文）。** 补充 26 个双端高度场景（LTR/RTL，Height / MinHeight 为 16 / 64，
 全可见 / 部分溢出 / 全溢出，MaxHeight=16）。`20261105-064104-c320a803` 中 18 例完全相等、8 例不同，
 全部重复稳定、无执行错误。Height / MinHeight=64 且存在可见项目时，上游把最小高度传给内容，
 本地只扩大外层槽：例如 `new ButtonGroup { Height = 64, MaxWidth = 100 }` 内首项自然高 24，
@@ -189,3 +189,11 @@ HorizontalArrangement Token。仓内 Token 优先级测试、Catalog 和双端�
 合计 116 例：108 equal / 0 withinTolerance / 8 different，执行错误 0、重复稳定。
 其中 8 个 different 为上文保留的 Height/MinHeight=64 最小约束传播缺口；新增排列 40 例全部 equal。
 固定宽度溢出引发 Core 异常的原始用例仍在 button-group family 中，未替换或删除。
+
+### 可见项目的最小高度
+
+2026-11-30 使用固定 ButtonGroup.kt 的子约束复核了 Height 与 MinHeight。未修改前，`button-group.static.ltr.minheight-64.width-100` 的 40×24 DIP 内容只画到外槽的上半部。运行 `20261130-024926-309c36e5` 保留该图。组的私有槽现在把同一像素下限送入项目测量。项目保留自身的自然高度与应用设置；直接呈现的 Material 按钮把下限计入按钮表面测量，内容响应约束后再做行内对齐。
+
+自定义项目的模板对实现 ILookaheadConstrainedLayoutNode 的根控件调用仓内 LookaheadMeasure，并在组下限回到零时恢复原生测量。嵌套参与者由外层布局决定是否继续传递下限。普通 Avalonia 控件按原生 Measure/Arrange 接受空间；默认 Stretch 填充，明确设置 Height=18、VerticalAlignment=Center 的内容在 64 DIP 高的项目内仍是 18 DIP，垂直偏移 23 DIP。此边界保留原生尺寸和对齐绑定。任意第三方控件的 MeasureOverride(Size) 仍只能读取可用上限。
+
+26 个 LTR/RTL 高度用例逐个运行 self-test，包含全可见、部分溢出、全溢出和 MaxHeight=16，全部严格相等、重复稳定、零执行错误。运行从 `20261130-025305-66b14bf0` 至 `20261130-025520-afb5a1ea`。同一首项在 `20261130-025342-6a944eaf` 已为 40×64 DIP。ButtonGroupTests 另覆盖运行中清除最小高度、按钮表面、原生显式居中及嵌套布局收到的最小约束。

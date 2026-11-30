@@ -138,7 +138,7 @@
                   BasedOn="{StaticResource ButtonGroupItemTheme}">
       <Setter Property="Template">
         <ControlTemplate>
-          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+          <m3:ButtonGroupContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         </ControlTemplate>
       </Setter>

@@ -172,3 +172,5 @@ connected 使用原生 ToggleButton，首、中、尾主题只配置圆角；选
 `Comp.ButtonGroup.Spacing` Token 已合并入 `Comp.ButtonGroup.HorizontalArrangement`，覆盖时提供完整排列对象，
 例如 `group.Resources[MaterialTokens.Comp.ButtonGroup.HorizontalArrangement] = MaterialHorizontalArrangement.SpacedBy(20)`。
 ConnectedButtonGroup.Spacing 不属于此迁移。
+
+设置组的 `MinHeight` 可以统一可见项目的最小高度，内置动作按钮的表面也会随之延伸。自定义内容可按原生对齐方式占用项目空间；需要保留自然尺寸时可以显式设置内容的高度和垂直对齐。嵌套布局若需在测量阶段接收下限，可使用 ComposeAnimation 的 LookaheadBox。

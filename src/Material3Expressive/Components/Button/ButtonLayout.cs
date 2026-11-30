@@ -59,7 +59,7 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         }
     }
 
-    static ButtonLayout() => AffectsMeasure<ButtonLayout>(ContainerMinHeightProperty, ContainerMinWidthProperty, MinimumInteractiveSizeProperty, MaterialInteractiveSize.MinimumProperty, IsMinimumInteractiveSizeEnabledProperty);
+    static ButtonLayout() => AffectsMeasure<ButtonLayout>(ContainerMinHeightProperty, ContainerMinWidthProperty, MinimumInteractiveSizeProperty, MaterialInteractiveSize.MinimumProperty, IsMinimumInteractiveSizeEnabledProperty, ButtonGroupSlot.ContentMinimumHeightProperty);
 
     public double ContainerMinHeight
     {
@@ -74,6 +74,10 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         var scale = LayoutHelper.GetLayoutScale(this);
         var minimumWidth = MinWidth > 0 ? MinWidth : Math.Min(MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinWidth, scale), scale), availableSize.Width);
         var minimumHeight = MinHeight > 0 ? MinHeight : Math.Min(MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinHeight, scale), scale), availableSize.Height);
+        var groupMinimum = GetValue(ButtonGroupSlot.ContentMinimumHeightProperty);
+        if (groupMinimum > 0 && TemplatedParent is Control button &&
+            button.GetVisualParent() is ButtonGroupAction or ButtonGroupContentPresenter)
+            minimumHeight = Math.Max(minimumHeight, Math.Min(groupMinimum, availableSize.Height));
         _containerSize = new Size(
             double.IsNaN(Width) ? Math.Max(content.Width, minimumWidth) : availableSize.Width,
             double.IsNaN(Height) ? Math.Max(content.Height, minimumHeight) : availableSize.Height);

@@ -126,6 +126,17 @@ internal sealed class ButtonGroupOverflowButton : IconButton
 // An unplaced Compose child remains available for intrinsic queries. Hide only this wrapper.
 internal sealed class ButtonGroupSlot : ContentPresenter
 {
+    // Only generated slots provide this value. It is a measurement input, separate
+    // from a consumer's own Height, MinHeight, alignment and bindings.
+    internal static readonly AttachedProperty<double> ContentMinimumHeightProperty =
+        AvaloniaProperty.RegisterAttached<ButtonGroupSlot, Control, double>("ContentMinimumHeight", inherits: true);
+
+    internal double ContentMinimumHeight
+    {
+        get => GetValue(ContentMinimumHeightProperty);
+        set => SetValue(ContentMinimumHeightProperty, value);
+    }
+
     internal Size MeasureContent(Size available)
     {
         ApplyTemplate();

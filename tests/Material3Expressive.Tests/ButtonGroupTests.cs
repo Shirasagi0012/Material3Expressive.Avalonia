@@ -113,6 +113,39 @@ public class ButtonGroupTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void GroupMinimumReachesContentAndPreservesNativeChildPreferences()
+    {
+        using var clock = new MotionTestClockScope();
+        var group = new ButtonGroup { MaxWidth = 600 };
+        var action = new ButtonGroupAction { Label = "Edit" };
+        var stretch = new Marker(24, 18);
+        var centered = new Marker(24, 18) { VerticalAlignment = VerticalAlignment.Center, Height = 18 };
+        var nested = new ComposeAnimation.LookaheadBox { Width = 24, Height = 18 };
+        var aware = new ComposeAnimation.LookaheadBox { Width = 24, PropagateMinConstraints = true, Children = { nested } };
+        group.Items.Add(action);
+        foreach (var control in new Control[] { stretch, centered, aware })
+            group.Items.Add(new ButtonGroupCustomItem { Content = control });
+        var window = DialogTests.Show(new Canvas { Children = { group } });
+        try
+        {
+            Flush(window);
+            var button = action.ActionButton!;
+            var layout = button.GetVisualDescendants().OfType<ButtonLayout>().Single();
+            var painted = layout.Child!;
+            var natural = painted.Bounds.Height;
+            group.MinHeight = 64;
+            Flush(window);
+            Assert.Equal((64d, 64d, 64d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));
+            Assert.Equal((18d, 23d), (centered.Bounds.Height, centered.Bounds.Y));
+            Assert.Equal(18, nested.Height);
+            group.MinHeight = 0;
+            Flush(window);
+            Assert.Equal((18d, natural, 18d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

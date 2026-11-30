@@ -21,6 +21,15 @@ public abstract class ButtonGroupItem : ContentControl
 
     private ButtonGroupWidthMotion? _widthMotion;
 
+    static ButtonGroupItem() => AffectsMeasure<ButtonGroupItem>(ButtonGroupSlot.ContentMinimumHeightProperty);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var natural = base.MeasureOverride(availableSize);
+        var minimum = Math.Min(GetValue(ButtonGroupSlot.ContentMinimumHeightProperty), availableSize.Height);
+        return natural.WithHeight(Math.Max(natural.Height, minimum));
+    }
+
     public double Weight
     {
         get => GetValue(WeightProperty);

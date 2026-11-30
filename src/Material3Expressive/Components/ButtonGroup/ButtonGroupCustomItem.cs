@@ -1,10 +1,28 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
+
+// The default custom-item template contributes no padding or border. Participating
+// layouts receive the lower bound in measurement; other controls use native layout.
+internal sealed class ButtonGroupContentPresenter : ContentPresenter
+{
+    static ButtonGroupContentPresenter() =>
+        AffectsMeasure<ButtonGroupContentPresenter>(ButtonGroupSlot.ContentMinimumHeightProperty);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (Child is not ILookaheadConstrainedLayoutNode) return base.MeasureOverride(availableSize);
+        var minimum = Math.Min(GetValue(ButtonGroupSlot.ContentMinimumHeightProperty), availableSize.Height);
+        if (minimum == 0) return LookaheadMeasure.Measure(Child, availableSize);
+        return LookaheadMeasure.Measure(Child, new LookaheadConstraints(0, availableSize.Width, minimum, availableSize.Height));
+    }
+}
 
 public class ButtonGroupCustomItem : ButtonGroupItem
 {

@@ -271,6 +271,7 @@ internal sealed class ButtonGroupItemsPanel : Panel
         var height = minHeight;
         for (var index = 0; index < slots.Length; index++)
         {
+            slots[index].ContentMinimumHeight = Dip(minHeight);
             slots[index].IsVisible = index < visibleCount;
             if (index >= visibleCount)
                 continue;
