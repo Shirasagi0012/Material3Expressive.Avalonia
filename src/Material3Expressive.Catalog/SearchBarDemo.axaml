@@ -16,10 +16,11 @@
       <m3:DockedSearchBar.InputField>
         <m3:SearchBarInputField x:Name="Query" PlaceholderText="搜索组件" TextChanged="QueryChanged"
                                AutomationProperties.Name="搜索组件" IsExpanded="{Binding IsExpanded, ElementName=Search}"
-                               ExpansionRequested="OpenSearch" SearchRequested="SearchSubmitted" />
+                               ExpansionRequested="OpenSearch" SearchRequested="SearchSubmitted"
+                               m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
       </m3:DockedSearchBar.InputField>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel x:Name="Results" Margin="8" Spacing="4" />
+        <StackPanel x:Name="Results" />
       </ScrollViewer>
     </m3:DockedSearchBar>
     <TextBlock x:Name="Status" Text="尚未选择结果" />
@@ -39,14 +40,12 @@
         <m3:InlineSearchBar x:Name="InlineSearch" Grid.Row="1" WindowInsets="0,8,0,0"
                             IsExpanded="{Binding #InlineToggle.IsChecked}" CollapseRequested="CloseInlineSearch">
           <m3:InlineSearchBar.InputField>
-            <m3:SearchBarInputField PlaceholderText="Search destinations" HorizontalAlignment="Stretch"
-                IsExpanded="{Binding #InlineSearch.IsExpanded}" ExpansionRequested="OpenInlineSearch" />
+            <m3:SearchBarInputField x:Name="DestinationQuery" PlaceholderText="Search destinations" HorizontalAlignment="Stretch"
+                IsExpanded="{Binding #InlineSearch.IsExpanded}" ExpansionRequested="OpenInlineSearch"
+                TextChanged="DestinationQueryChanged" SearchRequested="DestinationSubmitted"
+                m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
           </m3:InlineSearchBar.InputField>
-          <StackPanel Margin="16" Spacing="12">
-            <TextBlock Text="Recent destinations" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-            <Button Content="Kyoto" Click="CloseInlineSearch" HorizontalAlignment="Left" />
-            <Button Content="Lisbon" Click="CloseInlineSearch" HorizontalAlignment="Left" />
-          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Destinations" /></ScrollViewer>
         </m3:InlineSearchBar>
       </Grid>
     </TabItem>

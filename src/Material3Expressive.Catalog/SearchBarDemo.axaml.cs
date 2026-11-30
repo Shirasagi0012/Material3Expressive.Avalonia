@@ -13,7 +13,6 @@ namespace Material3Expressive.Catalog;
 public partial class SearchBarDemo : Window
 {
     private static readonly string[] Components = ["Button", "Card", "DatePicker", "DockedSearchBar", "ListItem", "NavigationRail", "Slider", "TextField", "TimeScroll"];
-    private bool _selecting;
     public SearchBarDemo()
     {
         AnimationScope.Initialize(this);
@@ -22,28 +21,26 @@ public partial class SearchBarDemo : Window
         Query.InteractionSource = source;
         source.Interaction += interaction => InputInteraction.Text = $"输入交互：{interaction.GetType().Name}";
         UpdateResults();
+        UpdateDestinations();
     }
     private void QueryChanged(object? sender, TextChangedEventArgs e)
     {
-        if (Results is null || _selecting) return;
-        UpdateResults(); Search.IsExpanded = true;
+        if (Results is not null) UpdateResults();
     }
     private void UpdateResults()
     {
         Results.Children.Clear();
         foreach (var name in Components.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
         {
-            var button = new Button { Content = name, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-            button.Click += (_, _) => Select(name);
-            Results.Children.Add(button);
+            Results.Children.Add(SearchSuggestion.Create(name, Select));
         }
         if (Results.Children.Count == 0) Results.Children.Add(new TextBlock { Text = "没有匹配的组件", Margin = new(16) });
     }
     private void Select(string name)
     {
-        _selecting = true;
-        try { Query.Text = name; Status.Text = $"已选择：{name}"; Search.IsExpanded = false; }
-        finally { _selecting = false; }
+        Query.EditingState.SetTextAndPlaceCursorAtEnd(name);
+        Status.Text = $"已选择：{name}";
+        Search.IsExpanded = false;
     }
     private void SearchSubmitted(object? sender, RoutedEventArgs e) => Select(Query.Text ?? "");
     private void OpenSearch(object? sender, RoutedEventArgs e) => Search.IsExpanded = true;
@@ -57,6 +54,23 @@ public partial class SearchBarDemo : Window
     private void CompleteInlineBack(object? sender, RoutedEventArgs e) => InlineSearch.CompleteBackProgress();
     private void OpenInlineSearch(object? sender, RoutedEventArgs e) => InlineToggle.IsChecked = true;
     private void CloseInlineSearch(object? sender, RoutedEventArgs e) => InlineToggle.IsChecked = false;
+    private void DestinationQueryChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (Destinations is not null) UpdateDestinations();
+    }
+    private void UpdateDestinations()
+    {
+        Destinations.Children.Clear();
+        foreach (var city in new[] { "Kyoto", "Lisbon" }.Where(city =>
+                     city.Contains(DestinationQuery.Text ?? "", StringComparison.OrdinalIgnoreCase)))
+            Destinations.Children.Add(SearchSuggestion.Create(city, SelectDestination, "Recent destination"));
+    }
+    private void SelectDestination(string city)
+    {
+        DestinationQuery.EditingState.SetTextAndPlaceCursorAtEnd(city);
+        InlineToggle.IsChecked = false;
+    }
+    private void DestinationSubmitted(object? sender, RoutedEventArgs e) => SelectDestination(DestinationQuery.Text ?? "");
     private void ToggleExpanded(object? sender, RoutedEventArgs e) => Search.IsExpanded = !Search.IsExpanded;
     private void ToggleTheme(object? sender, RoutedEventArgs e) => RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
     private void ToggleDirection(object? sender, RoutedEventArgs e) => FlowDirection = FlowDirection == FlowDirection.LeftToRight ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;

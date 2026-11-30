@@ -104,8 +104,7 @@ public partial class ExpandedSearchBarDemo : Window
         Results.Children.Clear();
         foreach (var name in Names.Where(name => name.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
         {
-            var button = new Button { Content = name, HorizontalAlignment = HorizontalAlignment.Stretch };
-            button.Click += (_, _) => Select(name); Results.Children.Add(button);
+            Results.Children.Add(SearchSuggestion.Create(name, Select));
         }
         if (Results.Children.Count == 0) Results.Children.Add(new TextBlock { Text = "没有匹配的组件", Margin = new(16) });
     }

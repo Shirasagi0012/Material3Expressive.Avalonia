@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using ComposeAnimation;
@@ -20,18 +19,22 @@ public partial class SearchAppBarDemo : Window
         foreach (var i in Enumerable.Range(1, 24))
             Examples.Items.Add(new TextBlock { Text = $"组件示例 {i:00} · 滚动正文查看搜索顶栏联动", Margin = new(0, 12) });
     }
-    private void OpenSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToExpandedAsync();
+    private void CloseSearch(object? sender, RoutedEventArgs e) => _ = State.AnimateToCollapsedAsync();
     private void QueryChanged(object? sender, TextChangedEventArgs e) { if (Results is not null) UpdateResults(); }
     private void UpdateResults()
     {
         Results.Children.Clear();
         foreach (var name in new[] { "AppBarWithSearch", "Button", "Card", "DatePicker", "SearchBar", "Slider", "TextField" }.Where(n => n.Contains(Query.Text ?? "", StringComparison.OrdinalIgnoreCase)))
         {
-            var button = new Button { Content = name, HorizontalAlignment = HorizontalAlignment.Stretch };
-            button.Click += (_, _) => Select(name); Results.Children.Add(button);
+            Results.Children.Add(SearchSuggestion.Create(name, Select));
         }
     }
-    private void Select(string name) { Status.Text = $"已选择：{name}"; _ = State.AnimateToCollapsedAsync(); }
+    private void Select(string name)
+    {
+        Query.EditingState.SetTextAndPlaceCursorAtEnd(name);
+        Status.Text = $"已选择：{name}";
+        _ = State.AnimateToCollapsedAsync();
+    }
     private void SearchSubmitted(object? sender, RoutedEventArgs e) => Select(Query.Text ?? "");
     private void NavigationClicked(object? sender, RoutedEventArgs e) => Status.Text = "导航操作";
     private void ToggleTheme(object? sender, RoutedEventArgs e) => RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;

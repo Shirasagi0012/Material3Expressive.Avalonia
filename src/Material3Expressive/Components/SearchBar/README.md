@@ -31,15 +31,16 @@
 ```xml
 <Window.Resources>
   <m3:SearchBarState x:Key="SearchState" />
+  <m3:TextFieldState x:Key="QueryState" />
 </Window.Resources>
 <Grid>
   <m3:SearchBar State="{StaticResource SearchState}">
     <m3:SearchBarInputField State="{StaticResource SearchState}"
-                           Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索组件" />
+                           EditingState="{StaticResource QueryState}" PlaceholderText="搜索组件" />
   </m3:SearchBar>
   <m3:ExpandedDockedSearchBar State="{StaticResource SearchState}">
     <m3:ExpandedDockedSearchBar.InputField>
-      <m3:SearchBarInputField Text="{Binding Query, Mode=TwoWay}" State="{StaticResource SearchState}"
+      <m3:SearchBarInputField EditingState="{StaticResource QueryState}" State="{StaticResource SearchState}"
                              PlaceholderText="搜索" SearchRequested="SubmitSearch" />
     </m3:ExpandedDockedSearchBar.InputField>
     <ScrollViewer><ItemsControl ItemsSource="{Binding Results}" /></ScrollViewer>
@@ -113,14 +114,16 @@ Catalog 各新版搜索窗口提供外部点击策略开关，全屏窗口同时
     <m3:IconButton Symbol="Menu" AutomationProperties.Name="导航" />
   </m3:AppBarWithSearch.NavigationIcon>
   <m3:AppBarWithSearch.InputField>
-    <Button Content="搜索" Height="56" Click="OpenSearchPopup"
-            Theme="{StaticResource MaterialTextButtonTheme}" />
+    <m3:SearchBarInputField State="{StaticResource SearchState}" EditingState="{StaticResource QueryState}"
+                            PlaceholderText="搜索组件" m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
   </m3:AppBarWithSearch.InputField>
   <m3:IconButton Symbol="Settings" AutomationProperties.Name="设置" />
 </m3:AppBarWithSearch>
 ```
 
 `NavigationIcon` 是起始插槽，直接子项是末尾操作。Catalog 的 **Search app bar** 展示搜索过滤、主题/RTL、直接拖动和正文滚动联动，使用 `--search-app-bar` 启动。
+
+收起栏支持键盘聚焦、输入及向下键展开。收起表面拦截原生输入法会话，展开后的编辑器接管平台输入。两个编辑器共享 `EditingState` 时，选中建议后收起栏会显示同一查询，并保留选区。
 
 ## 变体与属性
 

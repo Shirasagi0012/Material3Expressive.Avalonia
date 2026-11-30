@@ -1,15 +1,19 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
         x:Class="Material3Expressive.Catalog.SearchAppBarDemo" Title="Search app bar" Width="760" Height="640">
-  <Window.Resources><m3:SearchBarState x:Key="SearchState" /></Window.Resources>
+  <Window.Resources>
+    <m3:SearchBarState x:Key="SearchState" />
+    <m3:TextFieldState x:Key="QueryState" />
+  </Window.Resources>
   <Grid>
     <m3:Scaffold x:Name="Screen">
       <m3:Scaffold.TopBar>
       <m3:AppBarWithSearch x:Name="Bar" State="{StaticResource SearchState}" WindowInsets="16,8,24,12">
         <m3:AppBarWithSearch.NavigationIcon><m3:IconButton Symbol="Menu" Click="NavigationClicked" AutomationProperties.Name="导航" /></m3:AppBarWithSearch.NavigationIcon>
         <m3:AppBarWithSearch.InputField>
-          <Button Content="搜索组件" Height="56" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                  Theme="{StaticResource MaterialTextButtonTheme}" Click="OpenSearch" />
+          <m3:SearchBarInputField x:Name="SearchAnchor" State="{StaticResource SearchState}"
+              EditingState="{StaticResource QueryState}" PlaceholderText="搜索组件" SearchRequested="SearchSubmitted"
+              m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
         </m3:AppBarWithSearch.InputField>
         <m3:IconButton Symbol="Palette" Click="ToggleTheme" AutomationProperties.Name="切换主题" />
         <m3:MaterialWindowInsetsPadding Insets="16,8,24,12">
@@ -39,10 +43,15 @@
     </m3:Scaffold>
     <m3:ExpandedDockedSearchBar x:Name="SearchPopup" State="{StaticResource SearchState}">
       <m3:ExpandedDockedSearchBar.InputField>
-        <m3:SearchBarInputField x:Name="Query" IsExpanded="True" PlaceholderText="搜索组件" HorizontalAlignment="Stretch"
-                               TextChanged="QueryChanged" SearchRequested="SearchSubmitted" AutomationProperties.Name="搜索组件" />
+        <m3:SearchBarInputField x:Name="Query" State="{StaticResource SearchState}" EditingState="{StaticResource QueryState}"
+            PlaceholderText="搜索组件" HorizontalAlignment="Stretch" TextChanged="QueryChanged"
+            SearchRequested="SearchSubmitted" AutomationProperties.Name="搜索组件">
+          <m3:MaterialTextField.LeadingIcon>
+            <m3:IconButton Classes="search-back" AutomationProperties.Name="关闭搜索" Click="CloseSearch" />
+          </m3:MaterialTextField.LeadingIcon>
+        </m3:SearchBarInputField>
       </m3:ExpandedDockedSearchBar.InputField>
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Results" Margin="8" Spacing="4" /></ScrollViewer>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Results" /></ScrollViewer>
     </m3:ExpandedDockedSearchBar>
   </Grid>
 </Window>
