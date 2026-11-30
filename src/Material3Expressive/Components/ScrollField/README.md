@@ -18,7 +18,7 @@ Amount.State = new ScrollFieldState(itemCount: 60, index: 12);
 
 ## 变体与属性
 
-默认以本地化的两位数字显示索引，选中项目有字号、字重和颜色过渡。上下方向键按当前目标连续翻页；点击相邻项目选择相应选项，触摸拖动、滚轮平滑滚动后吸附。
+默认以本地化的两位数字显示索引。选中状态变化时字重立即切换，字号和颜色随动画过渡。上下方向键按当前目标连续翻页；点击相邻项目选择相应选项，触摸拖动、滚轮平滑滚动后吸附。
 
 `State.SelectedOption` 可双向绑定；赋值立即取消已有滚动并定位。`TargetOption` 表示当前动画目标，`IsScrollInProgress` 表示拖动或动画正在执行。
 
@@ -61,8 +61,8 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 `Background`、`CornerRadius`、`SelectedContentColor` 和 `UnselectedContentColor` 可覆盖默认外观。
 `InteractionSource` 提供字段的成对焦点事件；项目点击反馈由各项目独立处理。
 
-`ScrollFieldNumber` 是可独立复用的默认数字项目。`Index` 是显示数值，`IsSelected` 驱动排版与颜色动画；
-它与选项索引可以不同，例如模板转换索引为年份。默认使用当前 Culture 的数字符号，不分组，至少两位。
+`ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 切换字重并驱动字号与颜色过渡。
+`Index` 是显示数值，可以与选项索引不同，例如模板可以把索引转换为年份。默认使用当前 Culture 的数字符号，不分组，至少两位。
 
 ```xml
 <m3:ScrollFieldNumber Index="2026" IsSelected="True"

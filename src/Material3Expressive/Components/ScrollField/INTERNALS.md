@@ -12,7 +12,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`、Core `a9e47e8aa04c95cfe572
 | `rememberScrollFieldState` / `ScrollFieldState` | `ScrollFieldState`：100,000 页、当前周期定位、目标与当前选项 |
 | `VerticalPager` 的固定页与中心吸附 | `ScrollFieldPanel`：可见页按身份实现、整数物理像素布局 |
 | `animateScrollToPage` / `performScroll` | State：远距离预跳、默认 spring、局部整数位置与小数累积 |
-| `ScrollFieldDefaults.Item` | `ScrollFieldNumber`：FastSpatial 排版与颜色动画、本地数字符号 |
+| `ScrollFieldDefaults.Item` | `ScrollFieldNumber`：FastSpatial 字号、字距、行高与颜色动画，字重随选中状态切换，使用本地数字符号 |
 | Core `MouseWheelScrollingLogic` | `ScrollFieldWheel`：输入与吸附；共享 `MouseWheelScroll`：合并、即时阈值、线性插值、结束等待 |
 | `clearAndSetSemantics` / `setProgress` | 字段 peer：单节点 RangeValue、目标页范围与选项描述 |
 
@@ -56,6 +56,10 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 本轮授权增加 CapturePosition / Restore，由应用持有虚拟页与 Float 页内比例。固定 100,000 页数由字段自身提供；
 业务选项数由重建方提供，因此更换选项数时使用已恢复页对新数量取余。目标、速度及输入所有权属于旧实例。
 双端 scroll-field-restore 使用真实 Compose SaveableStateRegistry 的保存和重建，读取页面标记位置与实际选项。
+
+已接受的差异：固定上游 `ScrollFieldDefaults.Item` 用弹簧进度插值字重。维护者同意在 `ScrollFieldNumber` 中改为随 `IsSelected`
+立即应用对应排版角色的字重。内嵌 Roboto 提供静态字形，Avalonia 12.1.5 在匹配 `499` 等中间值时可能回退到 Bold（700），
+造成字形在弹簧回摆时闪粗。此决定也适用于复用该控件的 `TimeScroll`。双端用例继续记录过渡期实际字重。
 
 尚未实现：原生滚轮设备元数据、触控板 Pan/惯性专用协议、跨组件 nested scroll、通用 Pager API、自动状态保存与恢复。
 未经验证：实体触摸、非 Windows 滚轮及操作系统辅助技术客户端。

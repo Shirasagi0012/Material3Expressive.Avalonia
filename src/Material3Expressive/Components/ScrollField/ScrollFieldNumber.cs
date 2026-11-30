@@ -10,7 +10,7 @@ using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
 
-// ScrollFieldDefaults.Item: both color and typography deliberately use FastSpatial.
+// ScrollFieldDefaults.Item uses FastSpatial for color and typography metrics.
 /// <summary>The animated, localized numeric item used by <see cref="ScrollField"/>.</summary>
 public sealed class ScrollFieldNumber : TextBlock
 {
@@ -71,6 +71,8 @@ public sealed class ScrollFieldNumber : TextBlock
         if (_selection is null || UnselectedStyle is not { } from || SelectedStyle is not { } to) return;
         var p = Math.Clamp(_selection.Value, 0, 1);
         var discrete = p < .5 ? from : to;
+        // Intermediate weights can select a different static font face in Avalonia.
+        var weight = (IsSelected ? to : from).FontWeight ?? FontWeight.Normal;
         // MaterialText.Style is an aggregate animation contribution, not a replacement
         // for the caller's underlying typography. Dispose it on detach.
         var style = discrete with
@@ -78,10 +80,12 @@ public sealed class ScrollFieldNumber : TextBlock
             FontSize = Lerp(from.FontSize, to.FontSize),
             LetterSpacing = Lerp(from.LetterSpacing, to.LetterSpacing),
             LineHeight = Lerp(from.LineHeight, to.LineHeight),
-            FontWeight = (FontWeight)Math.Clamp(MathUtils.LerpRoundToInt((int)(from.FontWeight ?? FontWeight.Normal), (int)(to.FontWeight ?? FontWeight.Normal), p), 1, 1000)
+            FontWeight = weight
         };
-        _styleContribution?.Dispose();
+        // Replace the contribution before disposing it so frames cannot reset the weight.
+        var previous = _styleContribution;
         _styleContribution = SetValue(MaterialText.StyleProperty, style, BindingPriority.Animation);
+        previous?.Dispose();
         double? Lerp(double? a, double? b) => a is { } x && b is { } y && double.IsFinite(x) && double.IsFinite(y)
             ? (1 - p) * (float)x + p * (float)y : p < .5 ? a : b;
     }

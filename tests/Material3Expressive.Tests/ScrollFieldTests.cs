@@ -354,9 +354,21 @@ public class ScrollFieldTests
             var number = new ScrollFieldNumber { Index = 7, SelectedContentColor = Colors.Red, UnselectedContentColor = Colors.Blue };
             var window = Show(number); clock.SendFrame(TimeSpan.Zero);
             Assert.Equal("٠٧", number.Text); Assert.Equal(45, number.FontSize);
-            number.IsSelected = true; Advance(clock, window, 0, 80);
+            Assert.Equal(FontWeight.Normal, number.FontWeight);
+            var weights = new List<FontWeight>();
+            number.PropertyChanged += (_, change) =>
+            {
+                if (change.Property == TextBlock.FontWeightProperty)
+                    weights.Add(number.FontWeight);
+            };
+            number.IsSelected = true;
+            Assert.Equal(FontWeight.Medium, number.FontWeight);
+            Advance(clock, window, 0, 80);
             Assert.True(number.FontSize > 45);
-            number.IsSelected = false; Advance(clock, window, 80, 880);
+            number.IsSelected = false;
+            Assert.Equal(FontWeight.Normal, number.FontWeight);
+            Advance(clock, window, 80, 880);
+            Assert.Equal([FontWeight.Medium, FontWeight.Normal], weights);
             Assert.Equal(45, number.FontSize); Assert.Equal(Colors.Blue, ((ISolidColorBrush)number.Foreground!).Color);
             number.Index = 2026; Assert.Equal("٢٠٢٦", number.Text);
             window.Content = null; Flush(window); number.IsSelected = true;
