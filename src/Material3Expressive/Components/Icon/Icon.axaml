@@ -6,5 +6,20 @@
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="VerticalAlignment" Value="Top" />
     </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type PathIcon}" TargetType="PathIcon">
+      <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}" />
+      <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}">
+            <Viewbox Stretch="Uniform" UseLayoutRounding="False">
+              <Path Data="{TemplateBinding Data}" Fill="{TemplateBinding Foreground}" Stretch="Uniform" />
+            </Viewbox>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
   </Styles.Resources>
 </Styles>

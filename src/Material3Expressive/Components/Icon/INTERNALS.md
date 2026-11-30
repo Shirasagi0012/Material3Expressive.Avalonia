@@ -15,6 +15,10 @@
 | LocalContentColor / Color.Unspecified | 继承 Foreground / IsTintEnabled=false |
 | Role.Image / contentDescription | Image automation peer / ContentDescription；null 为装饰节点 |
 
+原生 `PathIcon` 的隐式主题以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）为依据。
+`src/Avalonia.Controls/PathIcon.cs` 声明 `Data`，`IconElement` 通过 `TemplatedControl` 继承原生 `Foreground`。
+`src/Avalonia.Themes.Fluent/Controls/PathIcon.xaml` 提供 `Border`、`Viewbox` 与 `Path` 的模板结构。
+
 ## 2. 关键机制与架构契约
 
 不是固定 24×24 图片：部分有限的固有轴按 PainterModifier 分支处理；调用方固定尺寸/最小约束先参与 Fit，
@@ -31,6 +35,10 @@ Avalonia 12.1.5 的 DrawingImage.Draw 把目标平移与源平移一起乘以缩
 透明重叠和动画均由 toggle-fab-icon 双端覆盖，原 icon 族补充回归。
 DrawingImage.Invalidated 在挂载期订阅，换源/卸载解除，重挂恢复；不持有或释放调用方图片的所有权。
 
+`PathIcon` 的外层控件处理 `Width`、`Height` 和布局取整。模板内的 `Path` 用 `Stretch="Uniform"`
+将几何边界移到原点，`Viewbox` 在分配区域内保持比例并居中。`Viewbox` 内关闭布局取整，避免将源几何的
+小数尺寸取整后再缩放。`Data`、`Foreground` 和 `Background` 使用模板绑定，几何变化沿用原生失效机制。
+
 ## 3. 已确认决定与已知差异
 
 历史 `MaterialIcon` 默认尺寸附加属性类已于 2026-11-03 合并到 MaterialSymbol，理由是只有字体图标消费该提示。本轮授权新增的是 IImage 控件，职责不同；不恢复旧 DefaultSize API，也不撤回旧调用迁移。完整依据见 DECISIONS §3。
@@ -42,10 +50,15 @@ DrawingImage.Invalidated 在挂载期订阅，换源/卸载解除，重挂恢复
 - 无旧 API 删除或仓内调用迁移。IImage 的可变自定义实现没有公共统一失效事件，调用方负责通知；DrawingImage 原生通知已接入。
 - 尚未实现完整 Compose Painter API、toolingGraphicsLayer 元数据；未经验证真实平台辅助技术和第三方渲染后端。
   画笔支持是 Avalonia 接入方式，双端 SrcIn 证据针对纯色和透明度，不宣称复杂渐变逐像素一致。
+- 原生 `PathIcon` 的隐式主题用 `Comp.IconButtonSmall.IconSize` 提供 24 × 24 DIP 默认框。
+  Fluent 12.1.5 的对应默认框为 20 × 20 DIP。可按轴设置局部宽高以适应图标槽。
+  混用主题时，后加载的隐式主题优先，控件显式指定的 `Theme` 优先于隐式查找。
 
 ## 4. 验证入口
 
 - `MaterialIconTests`：固有尺寸、约束、Token、动态绘图、继承/覆盖、卸载重挂和 automation。
+- `NativePathIconThemeTests`：Headless Skia 下的明暗前景、不同 DPI、非零起点、图形替换与清空、
+  局部宽高、按钮点击及混合主题顺序。
 - 双端 `IconCases.cs` / `IconCases.kt`，族 `icon`：实际 painter、BitmapPainter、VectorPainter，缺失/部分固有轴、
   小数尺寸、RTL、透明来源、动态前景色/换图/尺寸及镜像。运行 `./tests/VisualParity/parity.ps1 self-test --family icon`。
 - Catalog `IconDemo`：XAML 矢量、运行时位图、方向开关及按钮组合。
