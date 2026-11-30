@@ -283,3 +283,11 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 日期区域改变后，控制器为相同显示模式创建新的日历内容。此前 AnimatedContent 复用动画键时把旧内容重新放回展示槽，导致标题变为英语后，月份、翻月按钮与朗读动作仍沿用原语言。现在原地替换当前展示内容并重新测量，保持槽位和正在运行的过渡。Catalog 在已打开的窗口从德语切到英语后，实际月份菜单可点击，翻月按钮使用英语动作名。`animated-content-key.replace` 将同键内容宽度依次变为 100、40、84 DIP，三次双端尺寸和整图严格相等。
 
 单日、范围开始和范围结束编辑器均向原生输入客户端请求数字、关闭建议并指定 Done。固定桌面 Core 与本地的 Enter 都在当前编辑器消费，焦点保持在当前日期字段。date-input-focus 双端记录动作、焦点和外层收到的 Enter 次数。
+
+### 桌面默认日期标题（2026-11-30）
+
+维护者确定默认已选日期使用固定 Core 的本地化 MEDIUM 格式。单日、范围端点及禁选日期的错误消息复用同一入口；自定义 DateFormatter 优先，包括应用返回 null 或空字符串的情况。上文记载的 en-US 星期/年份差异已修复。
+
+.NET 没有公开 MEDIUM 格式。scripts/ExportMediumDates.java 从参考 JDK 的 CLDR 47 导出 ISO 日期的格式、数字和月份，按相同格式合并区域，嵌入控件库。运行时无需 JDK。授权文本随 NuGet 包收录于 licenses/MediumDates.md。普通区域按完整语言标记和父级查找，指定数字系统时读取 CultureInfo 的数字；显式非 ISO 历法扩展另需验证。
+
+与桌面 JDK 逐项对比 1,154 个本机可构造的区域，覆盖全年、个位和两位日、两位和四位年，55,392 次格式化完全一致。JDK 另有 be-TARASK、el-POLYTON，本机不能构造对应 CultureInfo。date-header 的 42 个用例共 58 次采样，全部可见标题文字相同，保留字形和多语言行高的整图差异。Catalog 验证已打开的选择器更换区域后重新格式化，清空日期后显示本地化占位文字。

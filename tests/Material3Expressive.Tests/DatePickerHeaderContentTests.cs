@@ -18,6 +18,48 @@ namespace Material3Expressive.Tests;
 
 public class DatePickerHeaderContentTests
 {
+    [AvaloniaTheory]
+    [InlineData("en-US", "Feb 10, 2024")]
+    [InlineData("en-GB", "10 Feb 2024")]
+    [InlineData("fr-FR", "10 févr. 2024")]
+    [InlineData("zh-CN", "2024年2月10日")]
+    [InlineData("ja-JP", "2024/02/10")]
+    [InlineData("ar-EG", "١٠\u200f/٠٢\u200f/٢٠٢٤")]
+    [InlineData("ar-EG-u-nu-latn", "10\u200f/02\u200f/2024")]
+    [InlineData("en-US-u-nu-arab", "Feb ١٠, ٢٠٢٤")]
+    [InlineData("fa-IR", "۱۰ فوریه ۲۰۲۴")]
+    [InlineData("th-TH", "10 ก.พ. 2024")]
+    public void DefaultHeadlinesFollowCultureAndRestoreAfterCustomFormatting(string locale, string expected)
+    {
+        using var clock = new MotionTestClockScope();
+        var date = new DateOnly(2024, 2, 10);
+        var single = new DatePickerHeadline { SelectedDate = date };
+        var pair = new DateRangePickerHeadline { SelectedRange = new(date, date) };
+        var window = Show(new StackPanel { Children = { single, pair } });
+        try
+        {
+            single.Culture = pair.Culture = CultureInfo.GetCultureInfo(locale);
+            Flush(window);
+            Assert.Equal(expected, single.Text);
+            Assert.Equal(new[] { expected, "-", expected }, Texts(pair));
+            single.DateFormatter = pair.DateFormatter = new Formatter();
+            single.Culture = pair.Culture = CultureInfo.GetCultureInfo("de-DE");
+            Flush(window);
+            Assert.Equal("V10", single.Text);
+            Assert.Equal(new[] { "V10", "-", "V10" }, Texts(pair));
+            single.DateFormatter = pair.DateFormatter = null;
+            Flush(window);
+            Assert.Equal("10.02.2024", single.Text);
+            Assert.Equal(new[] { "10.02.2024", "-", "10.02.2024" }, Texts(pair));
+            single.SelectedDate = null;
+            pair.SelectedRange = new(date, null);
+            Flush(window);
+            Assert.Equal(DateTimeStrings.Get("DatePickerHeadline", single.Culture), single.Text);
+            Assert.Equal(new[] { "10.02.2024", "-", DateTimeStrings.Get("DateRangePickerEndHeadline", pair.Culture) }, Texts(pair));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void RangeRowClampsSpacingWhenAnEarlierSlotExhaustsTheWidth()
     {

@@ -28,6 +28,11 @@ public sealed class DateHeaderCases
             yield return new($"static.{range}.{input}.{selection}".ToLowerInvariant(), "Public default title and headline content", new(range, input, selection));
         foreach (var range in new[] { false, true })
         {
+            foreach (var culture in new[] { "de-DE", "fr-FR", "zh-CN", "ar-EG", "th-TH" })
+                yield return new($"static.default.{range}.{culture}".ToLowerInvariant(), "Localized desktop medium date",
+                    new(range, Culture: culture, Rtl: culture == "ar-EG", DefaultFormatter: true));
+            yield return new($"dynamic.default.{range}".ToLowerInvariant(), "Replace default headline locale and selection",
+                new(range, Dynamic: true, DefaultFormatter: true));
             yield return new($"static.{range}.de-rtl".ToLowerInvariant(), "Localized RTL content", new(range, Culture: "de-DE", Rtl: true));
             yield return new($"static.{range}.narrow".ToLowerInvariant(), "Limited custom-header width", new(range, Width: 130));
             yield return new($"dynamic.{range}.replace".ToLowerInvariant(), "Replace dates, mode, locale and formatter", new(range, Dynamic: true));

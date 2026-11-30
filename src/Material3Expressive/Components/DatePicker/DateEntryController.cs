@@ -191,8 +191,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             foreach (var box in _inputs.OfType<DateInputTextBox>())
                 if (box.RejectedDate is DateOnly invalidDate)
                 {
-                    var error = Text("DateInputInvalidNotAllowed", DateFormatter is { } formatter
-                        ? formatter.FormatDate(invalidDate, Culture) ?? "null" : invalidDate.ToString("d", Culture));
+                    var error = Text("DateInputInvalidNotAllowed", FormatDate(invalidDate) ?? "null");
                     MaterialTextField.SetSupportingText(box, error);
                     MaterialTextField.SetErrorMessage(box, error);
                 }
@@ -804,8 +803,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         else if (!Selectable(date))
         {
             box.RejectedDate = date;
-            error = Text("DateInputInvalidNotAllowed", DateFormatter is { } formatter
-                ? formatter.FormatDate(date, Culture) ?? "null" : date.ToString("d", Culture));
+            error = Text("DateInputInvalidNotAllowed", FormatDate(date) ?? "null");
         }
         else if (range && ((index == 0 && Selection.End is { } end && date > end) ||
                      (index == 1 && Selection.Start is { } start && date < start)))

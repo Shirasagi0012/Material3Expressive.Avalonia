@@ -82,6 +82,10 @@ public class DatePickerFormatterTests
             Assert.Equal("02/10/2024", box.Text); Assert.True(box.IsFocused);
             Assert.Equal(3, box.SelectionStart); Assert.Equal(5, box.SelectionEnd);
             Assert.Contains("B10", MaterialTextField.GetSupportingText(box)?.ToString());
+            picker.DateFormatter = null; Flush(window);
+            Assert.Contains("Feb 10, 2024", MaterialTextField.GetSupportingText(box)?.ToString());
+            box.Text = "02/13/2024"; Flush(window);
+            Assert.Contains("Feb 13, 2024", MaterialTextField.GetErrorMessage(box));
             Assert.Null(picker.SelectedDate);
         }
         finally { window.Close(); }
