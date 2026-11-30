@@ -19,6 +19,28 @@ namespace Material3Expressive.Tests;
 public class DatePickerHeaderContentTests
 {
     [AvaloniaTheory]
+    [InlineData("ar-EG", "السبت، ١٠ فبراير ٢٠٢٤")]
+    [InlineData("th-TH", "วันเสาร์ที่ 10 กุมภาพันธ์ ค.ศ. 2024")]
+    public void SelectedDateAndDayButtonExposeTheDesktopFullDate(string locale, string expected)
+    {
+        using var clock = new MotionTestClockScope();
+        var date = new DateOnly(2024, 2, 10);
+        var picker = new DatePicker { Culture = CultureInfo.GetCultureInfo(locale), SelectedDate = date, DisplayedMonth = date };
+        var window = Show(picker);
+        try
+        {
+            var headline = picker.GetVisualDescendants().OfType<DatePickerHeadline>().Single();
+            var button = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, date));
+            Assert.Contains(expected, AutomationProperties.GetName(headline));
+            Assert.Equal(expected, AutomationProperties.GetName(button));
+            picker.DateFormatter = new Formatter(); Flush(window);
+            Assert.Contains("D10", AutomationProperties.GetName(headline));
+            Assert.Equal("D10", AutomationProperties.GetName(button));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData("en-US", "Feb 10, 2024")]
     [InlineData("en-GB", "10 Feb 2024")]
     [InlineData("fr-FR", "10 févr. 2024")]

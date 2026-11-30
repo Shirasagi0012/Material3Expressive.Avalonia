@@ -973,7 +973,7 @@ internal sealed class DateMonthPanel : Control
             var button = new DateCellButton { Content = day.ToString(culture), IsEnabled = selectable(date), Tag = date };
             button.Bind(ThemeProperty, new DynamicResourceExtension("MaterialDateDayTheme"));
             button.Classes.Set("today", date == DateOnly.FromDateTime(DateTime.Now));
-            AutomationProperties.SetName(button, description?.Invoke(date) ?? date.ToString("D", culture));
+            AutomationProperties.SetName(button, description?.Invoke(date) ?? DesktopDateFormat.Format(date, culture, true));
             button.Click += (_, _) => select(date);
             Children.Add(button);
             button.KeyDown += (_, e) => {

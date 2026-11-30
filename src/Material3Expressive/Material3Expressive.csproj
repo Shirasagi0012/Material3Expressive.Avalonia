@@ -41,7 +41,7 @@
     <ItemGroup>
         <None Include="../../README.md" Pack="true" PackagePath="README.md" />
         <None Include="../../LICENSE.txt" Pack="true" PackagePath="LICENSE.txt" />
-        <None Update="Components/DatePicker/MediumDates.LICENSE.md" Pack="true" PackagePath="licenses/MediumDates.md" />
+        <None Update="Components/DatePicker/DesktopDates.LICENSE.md" Pack="true" PackagePath="licenses/DesktopDates.md" />
     </ItemGroup>
 
     <ItemGroup>
@@ -51,6 +51,7 @@
     <ItemGroup>
         <EmbeddedResource Include="Components/DateTimePicker/DateTimeStrings.json" />
         <EmbeddedResource Include="Components/DatePicker/MediumDates.tsv" />
+        <EmbeddedResource Include="Components/DatePicker/FullDates.tsv" />
         <EmbeddedResource Include="Components/SearchBar/SearchBarStrings.json" />
         <EmbeddedResource Include="Components/ButtonGroup/ButtonGroupMoreOptions.json" />
         <EmbeddedResource Include="Components/PaneScaffold/PaneStrings.json" />

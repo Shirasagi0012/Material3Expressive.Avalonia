@@ -288,6 +288,8 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 
 维护者确定默认已选日期使用固定 Core 的本地化 MEDIUM 格式。单日、范围端点及禁选日期的错误消息复用同一入口；自定义 DateFormatter 优先，包括应用返回 null 或空字符串的情况。上文记载的 en-US 星期/年份差异已修复。
 
-.NET 没有公开 MEDIUM 格式。scripts/ExportMediumDates.java 从参考 JDK 的 CLDR 47 导出 ISO 日期的格式、数字和月份，按相同格式合并区域，嵌入控件库。运行时无需 JDK。授权文本随 NuGet 包收录于 licenses/MediumDates.md。普通区域按完整语言标记和父级查找，指定数字系统时读取 CultureInfo 的数字；显式非 ISO 历法扩展另需验证。
+.NET 没有公开 MEDIUM 格式。scripts/ExportDesktopDates.java 从参考 JDK 的 CLDR 47 导出 ISO 日期的格式、数字和月份，按相同格式合并区域，嵌入控件库。运行时无需 JDK。授权文本随 NuGet 包收录于 licenses/DesktopDates.md。普通区域按完整语言标记和父级查找，指定数字系统时读取 CultureInfo 的数字；显式非 ISO 历法扩展另需验证。
 
 与桌面 JDK 逐项对比 1,154 个本机可构造的区域，覆盖全年、个位和两位日、两位和四位年，55,392 次格式化完全一致。JDK 另有 be-TARASK、el-POLYTON，本机不能构造对应 CultureInfo。date-header 的 42 个用例共 58 次采样，全部可见标题文字相同，保留字形和多语言行高的整图差异。Catalog 验证已打开的选择器更换区域后重新格式化，清空日期后显示本地化占位文字。
+
+同批复核发现 ar-EG 的朗读使用西文数字，th-TH 的标题为 2024，朗读却为佛历 2567。固定桌面 Core 在详细描述使用 FULL。现在单日、范围和日按钮均采用同一 ISO 日期对应的本地化星期、月份、纪元与数字。默认 MEDIUM 和 FULL 各 55,392 个 JDK 样本相等。date-header 的 58 次双端采样中，标题、大标题和朗读描述全部相同；6 次非拉丁文字的行高和 58 张整图仍有差异。

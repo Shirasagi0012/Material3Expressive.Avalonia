@@ -132,7 +132,7 @@ internal static class DatePickerHeaderText
     internal static string? Format(DateOnly? date, CultureInfo culture, IDatePickerFormatter? formatter, bool description = false) =>
         formatter is not null ? formatter.FormatDate(date, culture, description)
             : date is null ? null
-            : description ? date.Value.ToString("D", culture) : MediumDate.Format(date.Value, culture);
+            : DesktopDateFormat.Format(date.Value, culture, description);
 }
 
 // The fixed Row measures its unweighted children in order with the remaining width.

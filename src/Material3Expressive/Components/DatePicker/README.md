@@ -109,7 +109,7 @@ Catalog 的 “Custom date format” 按钮展示单日和范围入口。
 完整 DatePicker / DateRangePicker 的默认标题也使用这些控件。已有 `Title`、`Headline` 和模板继续优先；
 自定义模板的默认数据上下文仍是原字符串，应用无需迁移。若应用曾读取模板内部
 `PART_Headline.Content` 并假定它是字符串，应改为读取新内容控件或实际文本节点。
-未指定 `DateFormatter` 时，已选日期和范围端点按桌面 Core 的本地化中等长度格式显示。例如，2024 年 2 月 10 日在 en-US 为 `Feb 10, 2024`，在 de-DE 为 `10.02.2024`。禁选日期的输入错误也使用这个格式。提供 `DateFormatter` 可覆盖日期显示与朗读描述。
+未指定 `DateFormatter` 时，已选日期和范围端点按桌面 Core 的本地化中等长度格式显示。例如，2024 年 2 月 10 日在 en-US 为 `Feb 10, 2024`，在 de-DE 为 `10.02.2024`。禁选日期的输入错误也使用这个格式。默认朗读包含本地化的星期和完整日期。提供 `DateFormatter` 可覆盖日期显示与朗读描述。
 
 ## 月份交互
 
