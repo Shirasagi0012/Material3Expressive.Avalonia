@@ -23,6 +23,7 @@
         </ControlTheme>
 
         <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.ExtraSmall}}" />
             <Setter Property="MinHeight" Value="40" />
@@ -32,7 +33,8 @@
                 <ControlTemplate>
                     <StackPanel>
                         <Border Name="PART_LayoutRoot"
-                                Focusable="True" TemplatedControl.IsTemplateFocusTarget="True"
+                                Focusable="True" FocusAdorner="{x:Null}"
+                                TemplatedControl.IsTemplateFocusTarget="True"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"

@@ -80,6 +80,7 @@
         </ControlTheme>
 
         <ControlTheme x:Key="{x:Type TableViewRow}" TargetType="TableViewRow">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="{StaticResource MaterialTableViewRowPadding}" />
             <Setter Property="Template">

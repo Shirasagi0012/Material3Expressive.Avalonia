@@ -8,7 +8,7 @@
 
 Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Packages.props)。
 下表的 Fluent 模板位于 Avalonia 的 `src/Avalonia.Themes.Fluent/Controls/`。
-原有基础模板对照 tag `12.1.2`，树节点和表格对照 tag `12.1.5`。
+原有基础模板对照 tag `12.1.2`，树节点、表格与键盘焦点框对照 tag `12.1.5`。
 
 | Fluent 文件 | 本地文件 | 说明 |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `PopupRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token，去掉字体设置 |
 | `EmbeddableControlRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 同上 |
 | `ThemeVariantScope.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token |
+| `AdornerLayer.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 默认键盘焦点框沿用双描边，配色复用 Material 焦点环 |
 | `DataValidationErrors.xaml` | [DataValidationErrors.axaml](DataValidationErrors.axaml) | 12.1.5 的内联错误布局，文字采用 Material Token |
 | `FlyoutPresenter.xaml` | [FlyoutPresenter.axaml](FlyoutPresenter.axaml) | 12.1.5 的普通弹层视口，使用 Material 表面 |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
@@ -42,7 +43,18 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   缩进沿用 `TreeViewItemIndentConverter` 的 16 DIP 层级步长，由 Avalonia 镜像到 RTL 的起始侧。
   方向键仍由 Avalonia 处理，LTR 和 RTL 均用右键展开、左键收起。
 - Header 单独承载选中色、状态层及禁用内容透明度。节点自身保留普通前景的原生继承，选中前景只设置在
-  Header 呈现器上。焦点装饰的模板目标也是 Header 行。
+  Header 呈现器上。调用方显式指定的焦点装饰以 Header 行为模板目标。
+
+### 默认键盘焦点框
+
+- Avalonia 的 `VisualLayerManager` 为窗口、弹出根和覆盖层提供 `AdornerLayer`。原生 `Control`
+  在 Tab、Shift+Tab 或方向导航聚焦时查找对应图层，将焦点框挂到控件或其模板焦点目标，
+  并在失焦时移除。显式 `FocusAdorner`（包括 null）优先于图层默认值。
+- `FocusAdornerTemplate` 保留 Fluent 的 2 DIP 外框和 1 DIP 内框，取用焦点环已使用的
+  `Sys.Color.Secondary` 和 `Sys.Color.OnSecondary`，从装饰层所在宿主解析明暗配色。
+  焦点框沿用原生图层的定位与裁剪，且不参与命中测试。
+- Material 主题提供自身焦点反馈时，通过主题的 `FocusAdorner=null` 避免重复绘制。
+  树节点 Header、表格行及选择器中自带焦点反馈的控件沿用各自的状态层或描边。调用方仍可显式指定装饰。
 
 ### 表格模板契约
 

@@ -70,6 +70,14 @@ public class NativeTableViewThemeTests
             Assert.False(handle.IsEnabled);
             column.CanUserResize = true;
             Assert.True(handle.IsEnabled);
+
+            window.FocusManager!.Focus(null);
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            Layout(window);
+            var adornerLayer = Assert.IsType<AdornerLayer>(AdornerLayer.GetAdornerLayer(row));
+            Assert.Empty(adornerLayer.Children);
+            var stateLayer = Assert.Single(row.GetTemplateDescendants().OfType<Border>(), border => border.Name == "StateLayer");
+            Assert.True(stateLayer.Opacity > 0);
         }
         finally { window.Close(); }
     }

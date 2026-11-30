@@ -196,6 +196,12 @@ public class NativeTreeViewItemThemeTests
             window.MouseMove(new Point(350, 300));
             Assert.Equal(0, parentLayer.Opacity);
             Assert.Equal(0.2, childLayer.Opacity, 3);
+            var adornerLayer = Assert.IsType<AdornerLayer>(AdornerLayer.GetAdornerLayer(child));
+            Assert.Empty(adornerLayer.Children);
+
+            Assert.True(Part<Border>(child, "PART_LayoutRoot").Focus(NavigationMethod.Tab));
+            Assert.Equal(0.2, childLayer.Opacity, 3);
+            Assert.Empty(adornerLayer.Children);
 
             window.MouseMove(parentPoint);
             Assert.Equal(0.1, parentLayer.Opacity, 3);

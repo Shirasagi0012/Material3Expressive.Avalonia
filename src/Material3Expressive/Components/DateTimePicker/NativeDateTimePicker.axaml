@@ -4,6 +4,7 @@
   <Styles.Resources>
     <!-- Native pickers retain their presenters, validation and commit behavior. -->
     <ControlTheme x:Key="MaterialNativePickerButtonTheme" TargetType="Button">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
       <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldMinimumHeight}}" />
       <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldPadding}}" />
@@ -33,6 +34,7 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.38" /></Style>
     </ControlTheme>
     <ControlTheme x:Key="MaterialNativePickerItemTheme" TargetType="ListBoxItem">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Small}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />

@@ -56,6 +56,7 @@
             </Setter>
         </ControlTheme>
         <ControlTheme x:Key="MaterialDateDayTheme" TargetType="m3:DateCellButton">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Effects" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}" />
             <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
             <Setter Property="ContainerColor" Value="#00000000" />
