@@ -112,6 +112,39 @@ public class OutputTransformationRenderingTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StyledFallbackUsesTheRequestedFaceAndRestoresRegularOnBothSides(bool setColor)
+    {
+        // Both fonts are bundled. These accented letters are absent from the primary icon font.
+        const string roboto = "avares://MaterialTypography.Roboto/Assets#Roboto";
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialSymbols.Avalonia.Rounded/Assets/MaterialSymbolsRounded.ttf#Material Symbols Rounded, " + roboto),
+            EditingState = new("ÀÉÎÜ"),
+            OutputTransformation = b => b.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = setColor ? Colors.Red : null }, 1, 3)
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var regular = new Typeface(new FontFamily(roboto), presenter.FontStyle, FontWeight.Normal, presenter.FontStretch);
+            var bold = new Typeface(regular.FontFamily, regular.Style, FontWeight.Bold, regular.Stretch);
+            using var expected = new TextLayout(field.Text, regular, presenter.FontSize, presenter.Foreground,
+                letterSpacing: presenter.LetterSpacing, textStyleOverrides:
+                [new(1, 2, new GenericTextRunProperties(bold, presenter.FontSize, foregroundBrush: presenter.Foreground))]);
+            Assert.Equal(expected.Width, presenter.TextLayout.Width, 5);
+            foreach (var (letter, weight) in new[] { ('À', FontWeight.Normal), ('É', FontWeight.Bold), ('Î', FontWeight.Bold), ('Ü', FontWeight.Normal) })
+            {
+                var run = Assert.Single(presenter.TextLayout.TextLines[0].TextRuns, r => r.Text.Span.Contains(letter));
+                Assert.Equal("Roboto", run.Properties!.Typeface.GlyphTypeface.FamilyName);
+                Assert.Equal(weight, run.Properties.Typeface.GlyphTypeface.Weight);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     private static void AssertStyle(SecureTextPresenter presenter, char glyph, Color color, FontWeight weight, bool underline = false)
     {
         var run = Assert.Single(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns), r => r.Text.Span.Contains(glyph));

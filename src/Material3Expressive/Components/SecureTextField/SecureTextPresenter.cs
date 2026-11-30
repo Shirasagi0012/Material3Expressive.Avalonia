@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Material3Expressive.Components;
@@ -128,10 +129,18 @@ internal sealed class SecureTextPresenter : TextPresenter
         IReadOnlyList<ValueSpan<TextRunProperties>>? overrides = styles.Count > 0
             ? CreateOutputRuns(text.Length, typeface, styles, editingOverlay)
             : editingOverlay is { } overlay ? [overlay] : null;
-        var visual = new TextLayout(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
-            flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
-            maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
-            fontFeatures: FontFeatures, textStyleOverrides: overrides);
+        TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs) =>
+            new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
+                flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
+                maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
+                fontFeatures: FontFeatures, textStyleOverrides: runs);
+        var visual = Layout(overrides);
+        if (styles.Any(range => range.Style.FontWeight.HasValue) &&
+            ResolveFallbackWeights(visual, text, typeface, overrides!) is { } corrected)
+        {
+            visual.Dispose();
+            visual = Layout(corrected);
+        }
         if (outputMap is not null)
         {
             _displayedText = text;
@@ -150,6 +159,74 @@ internal sealed class SecureTextPresenter : TextPresenter
                 new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
                     new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures),
                     TextWrapping, LineHeight, 0, LetterSpacing), out _displayedText);
+    }
+
+    // Avalonia 12.1.5 TextCharacters first tries the preceding run's fallback face, even
+    // across a weight change. Keep the shaper's script, cluster boundaries and family;
+    // only repeat layout if that family can supply the requested weight.
+    private static IReadOnlyList<ValueSpan<TextRunProperties>>? ResolveFallbackWeights(TextLayout layout,
+        string text, Typeface typeface, IReadOnlyList<ValueSpan<TextRunProperties>> overrides)
+    {
+        List<ValueSpan<TextRunProperties>>? fallbacks = null;
+        foreach (var line in layout.TextLines)
+        foreach (var run in line.TextRuns)
+        {
+            if (run.Properties is not { } properties || properties.Typeface.FontFamily.Equals(typeface.FontFamily) ||
+                !MemoryMarshal.TryGetString(run.Text, out var source, out var start, out var length) ||
+                !ReferenceEquals(source, text) || length == 0) continue;
+            (fallbacks ??= []).Add(new(start, length, properties));
+        }
+        if (fallbacks is null) return null;
+        // Bidi lines expose their runs in visual order. Match the source spans in logical order.
+        fallbacks.Sort((left, right) => left.Start.CompareTo(right.Start));
+        var needsCorrection = false;
+        var index = 0;
+        for (var i = 0; i < fallbacks.Count; i++)
+        {
+            var fallback = fallbacks[i];
+            while (index < overrides.Count && overrides[index].Start + overrides[index].Length <= fallback.Start) index++;
+            var expected = index < overrides.Count && overrides[index].Start <= fallback.Start
+                ? overrides[index].Value.Typeface : typeface;
+            var props = fallback.Value;
+            if (props.Typeface.Weight == expected.Weight) continue;
+            var face = new Typeface(props.Typeface.FontFamily, expected.Style, expected.Weight, expected.Stretch);
+            if (!FontManager.Current.TryGetGlyphTypeface(face, out var glyphs) ||
+                ReferenceEquals(glyphs, props.Typeface.GlyphTypeface)) continue;
+            fallbacks[i] = new(fallback.Start, fallback.Length, new GenericTextRunProperties(face,
+                props.FontRenderingEmSize, props.TextDecorations, props.ForegroundBrush, props.BackgroundBrush,
+                props.BaselineAlignment, props.CultureInfo, props.FontFeatures));
+            needsCorrection = true;
+        }
+        if (!needsCorrection) return null;
+
+        // Pin adjacent fallback runs too: an unstyled letter following bold would otherwise
+        // inherit the just-corrected bold face for the same reason. Preserve original overrides
+        // outside these runs, including text which the initial line wrapping did not display.
+        var corrected = new List<ValueSpan<TextRunProperties>>();
+        index = 0;
+        var position = 0;
+        foreach (var fallback in fallbacks)
+        {
+            CopyOriginalBefore(fallback.Start);
+            corrected.Add(fallback);
+            position = fallback.Start + fallback.Length;
+        }
+        CopyOriginalBefore(text.Length);
+        return corrected;
+
+        void CopyOriginalBefore(int limit)
+        {
+            while (index < overrides.Count && overrides[index].Start < limit)
+            {
+                var original = overrides[index];
+                var start = Math.Max(position, original.Start);
+                var end = original.Start + original.Length;
+                if (start < Math.Min(end, limit))
+                    corrected.Add(new(start, Math.Min(end, limit) - start, original.Value));
+                if (end > limit) break;
+                index++;
+            }
+        }
     }
 
     // TextLayout takes ordered, disjoint runs of complete properties. Compose span styles
