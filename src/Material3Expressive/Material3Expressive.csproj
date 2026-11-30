@@ -53,6 +53,7 @@
         <EmbeddedResource Include="Components/DatePicker/MediumDates.tsv" />
         <EmbeddedResource Include="Components/DatePicker/FullDates.tsv" />
         <EmbeddedResource Include="Components/SearchBar/SearchBarStrings.json" />
+        <EmbeddedResource Include="Components/Slider/SliderStrings.json" />
         <EmbeddedResource Include="Components/ButtonGroup/ButtonGroupMoreOptions.json" />
         <EmbeddedResource Include="Components/PaneScaffold/PaneStrings.json" />
         <EmbeddedResource Include="Components/BottomSheet/BottomSheetStrings.json" />

@@ -17,13 +17,47 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.launch
 
 @Serializable data class RangeSliderInteractionConfig(val action:String="drag",val start:Boolean=true,val rtl:Boolean=false)
+@Serializable data class RangeSliderLocaleConfig(val locale:String)
 
 @ParitySuite("range-slider-interaction")
 class RangeSliderInteractionCases {
+    @ParityScenario("endpoint-names") suspend fun endpointNames(writer:CaptureWriter) {
+        val locale=java.util.Locale.forLanguageTag(writer.readConfig<RangeSliderLocaleConfig>().locale)
+        val original=java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(locale)
+            val probe=Probe();val state=RangeSliderState(activeRangeStart=.25f,activeRangeEnd=.75f)
+            ComposeHost(writer,320,192).use { host ->
+                host.mount { MaterialTheme {
+                    val direction=if(java.awt.ComponentOrientation.getOrientation(locale).isLeftToRight) LayoutDirection.Ltr else LayoutDirection.Rtl
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        RangeSlider(state=state,modifier=probe.modifier())
+                    }
+                } };host.frame(0)
+                fun endpoints(node:Any):List<SemanticsConfiguration> {
+                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                    val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
+                    return listOfNotNull(own?.takeIf { it.contains(SemanticsActions.SetProgress) })+children.flatMap { endpoints(checkNotNull(it)) }
+                }
+                fun thumbs()=endpoints(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                    .sortedBy { it[SemanticsProperties.ProgressBarRangeInfo].current }.also { check(it.size==2) }
+                fun sample(id:String)=writer.submit(host.snapshot(id,id,thumbs().mapIndexed { index, thumb ->
+                    ProbePoint(if(index==0)"start" else "end","slider-thumb",null,listOf(
+                        text("name",thumb[SemanticsProperties.ContentDescription].single()),
+                        number("value",thumb[SemanticsProperties.ProgressBarRangeInfo].current.toDouble(),"value")))
+                },image=false))
+                sample("initial");host.advanceTo(16000)
+                check(checkNotNull(thumbs().first()[SemanticsActions.SetProgress].action).invoke(.375f))
+                host.frame(16000);sample("set-lower")
+            }
+        } finally { java.util.Locale.setDefault(original) }
+    }
+
     @ParityScenario("interaction") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<RangeSliderInteractionConfig>()
         val empty=PlatformContext.Empty()

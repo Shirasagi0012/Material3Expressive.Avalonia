@@ -1,4 +1,7 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -8,10 +11,38 @@ using Material3Expressive.Foundation.Interaction;
 namespace Material3Expressive.Parity;
 
 public sealed record RangeSliderInteractionConfig(string Action = "drag", bool Start = true, bool Rtl = false);
+public sealed record RangeSliderLocaleConfig(string Locale);
 
 [ParitySuite("range-slider-interaction")]
 public sealed class RangeSliderInteractionCases
 {
+    public static IEnumerable<CaseData<RangeSliderLocaleConfig>> Locales() =>
+        new[] { "en-US", "zh-CN", "zh-HK", "fa-IR" }.Select(locale =>
+            new CaseData<RangeSliderLocaleConfig>($"endpoints.{locale.ToLowerInvariant()}", "Accessible range endpoints", new(locale)));
+
+    [ParityScenario("endpoint-names", Data = nameof(Locales))]
+    public async Task EndpointNames(CaptureWriter writer)
+    {
+        var culture = CultureInfo.GetCultureInfo(writer.Metadata.ReadConfig<RangeSliderLocaleConfig>().Locale);
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = culture;
+            await using var host = new AvaloniaHost(writer, 320, 192);
+            var slider = new RangeSlider { RangeStart = .25f, RangeEnd = .75f,
+                FlowDirection = culture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+            host.Mount(slider); host.Frame(0);
+            var children = ControlAutomationPeer.CreatePeerForElement(slider)!.GetChildren();
+            void Sample(string id) => writer.Submit(host.Snapshot(id, id, children.Select((child, i) =>
+                new ProbePoint(i == 0 ? "start" : "end", "slider-thumb", null, [
+                    Measurement.Text("name", child.GetName()!), Measurement.Numeric("value", ((IRangeValueProvider)child).Value, "value")])).ToArray(), image: false));
+            Sample("initial");
+            host.AdvanceTo(16000); ((IRangeValueProvider)children[0]).SetValue(.375);
+            host.Frame(16000); Sample("set-lower");
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+    }
+
     public static IEnumerable<CaseData<RangeSliderInteractionConfig>> Configurations()
     {
         foreach (var action in new[] { "tap", "drag", "vertical-cancel", "release-jump", "disable", "source", "detach", "external", "focus" })

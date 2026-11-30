@@ -75,7 +75,9 @@ Avalonia 捕获布局节点后不再把 Thumb 视为 pointer-over，故 SliderTh
 顶层观察者在卸载时释放。固定上游 Thumb 的 hoverable 不随 enabled 关闭。
 
 两端 presenter 独立聚焦并提供 IRangeValueProvider，父级为 Group；自动化边界沿轴扩展 10 DIP。
-自定义 Thumb 的 AutomationProperties.Name 可成为本地化名称。完成通知仍按点击释放、
+端点名称优先使用呈现器或自定义 Thumb 的 AutomationProperties.Name，其次按当前界面语言查找固定 Core 的 SliderRangeStart / SliderRangeEnd。SliderStrings.json 逐项来自固定 Core 的 skikoMain/material3/l10n，使用共享 MaterialTranslations 的地区、语言及英文回退规则。旧实现的双端记录 `20261130-065030-8e75a0c1` 显示简体中文界面仍返回英文。英文、简体中文、香港繁体及波斯语的 endpoint-names 用例从实际语义节点读取两个名称，并通过 SetProgress 更新下限后再次核对名称与取值。
+
+完成通知仍按点击释放、
 拖动结束/取消、受支持键 KeyUp 或产生变化的自动化赋值触发；取消回调若修改布局，
 下一手势必须重新读取端点和边界，不能使用旧捕获几何。
 

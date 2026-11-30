@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -23,6 +25,32 @@ namespace Material3Expressive.Tests;
 
 public sealed class SliderTests
 {
+    [AvaloniaFact]
+    public void RangeEndpointNamesFollowUiCultureAndPreserveCustomThumbNames()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        var end = new SliderThumb();
+        var slider = new RangeSlider { StartThumb = new SliderThumb(), EndThumb = end };
+        var window = Show(slider);
+        try
+        {
+            var children = ControlAutomationPeer.CreatePeerForElement(slider)!.GetChildren();
+            foreach (var (locale, lower, upper) in new[] {
+                ("zh-Hant-HK", "範圍開始", "範圍結束"), ("fa-IR", "شروع محدوده", "پایان محدوده"),
+                ("eo", "Range start", "Range end") })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+                Assert.Equal(lower, children[0].GetName());
+                Assert.Equal(upper, children[1].GetName());
+                AutomationProperties.SetName(end, "Maximum price");
+                Assert.Equal("Maximum price", children[1].GetName());
+                end.ClearValue(AutomationProperties.NameProperty);
+                Assert.Equal(upper, children[1].GetName());
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = previous; window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Tokens_AreCompleteAndKeepRoleReferences() => TokenScan.AssertComplete(new SliderTokenSource(), typeof(MaterialTokens.Comp.Slider));
 

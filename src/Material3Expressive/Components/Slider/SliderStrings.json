@@ -1,0 +1,338 @@
+{
+  "af": {
+    "SliderRangeStart": "Begingrens",
+    "SliderRangeEnd": "Eindgrens"
+  },
+  "am": {
+    "SliderRangeStart": "የክልል መጀመሪያ",
+    "SliderRangeEnd": "የክልል መጨረሻ"
+  },
+  "ar": {
+    "SliderRangeStart": "بداية النطاق",
+    "SliderRangeEnd": "نهاية النطاق"
+  },
+  "as": {
+    "SliderRangeStart": "পৰিসৰৰ আৰম্ভণি",
+    "SliderRangeEnd": "পৰিসৰৰ সমাপ্তি"
+  },
+  "az": {
+    "SliderRangeStart": "Sıranın başlanğıcı",
+    "SliderRangeEnd": "Sıranın sonu"
+  },
+  "be": {
+    "SliderRangeStart": "Пачатак пераліку",
+    "SliderRangeEnd": "Канец пераліку"
+  },
+  "bg": {
+    "SliderRangeStart": "Начало на обхвата",
+    "SliderRangeEnd": "Край на обхвата"
+  },
+  "bn": {
+    "SliderRangeStart": "রেঞ্জ শুরু",
+    "SliderRangeEnd": "রেঞ্জ শেষ"
+  },
+  "bs": {
+    "SliderRangeStart": "Početak raspona",
+    "SliderRangeEnd": "Kraj raspona"
+  },
+  "ca": {
+    "SliderRangeStart": "Inici de l'interval",
+    "SliderRangeEnd": "Fi de l'interval"
+  },
+  "cs": {
+    "SliderRangeStart": "Začátek rozsahu",
+    "SliderRangeEnd": "Konec rozsahu"
+  },
+  "da": {
+    "SliderRangeStart": "Startinterval",
+    "SliderRangeEnd": "Slutinterval"
+  },
+  "de": {
+    "SliderRangeStart": "Bereichsstart",
+    "SliderRangeEnd": "Bereichsende"
+  },
+  "el": {
+    "SliderRangeStart": "Αρχή εύρους",
+    "SliderRangeEnd": "Τέλος εύρους"
+  },
+  "en": {
+    "SliderRangeStart": "Range start",
+    "SliderRangeEnd": "Range end"
+  },
+  "en-au": {
+    "SliderRangeStart": "Range start",
+    "SliderRangeEnd": "Range end"
+  },
+  "en-ca": {
+    "SliderRangeStart": "Range start",
+    "SliderRangeEnd": "Range end"
+  },
+  "en-gb": {
+    "SliderRangeStart": "Range start",
+    "SliderRangeEnd": "Range end"
+  },
+  "en-in": {
+    "SliderRangeStart": "Range start",
+    "SliderRangeEnd": "Range end"
+  },
+  "es": {
+    "SliderRangeStart": "Inicio del intervalo",
+    "SliderRangeEnd": "Fin del intervalo"
+  },
+  "es-us": {
+    "SliderRangeStart": "Inicio de intervalo",
+    "SliderRangeEnd": "Final de intervalo"
+  },
+  "et": {
+    "SliderRangeStart": "Vahemiku algus",
+    "SliderRangeEnd": "Vahemiku lõpp"
+  },
+  "eu": {
+    "SliderRangeStart": "Barrutiaren hasiera",
+    "SliderRangeEnd": "Barrutiaren amaiera"
+  },
+  "fa": {
+    "SliderRangeStart": "شروع محدوده",
+    "SliderRangeEnd": "پایان محدوده"
+  },
+  "fi": {
+    "SliderRangeStart": "Alueen alku",
+    "SliderRangeEnd": "Alueen loppu"
+  },
+  "fr": {
+    "SliderRangeStart": "Début de plage",
+    "SliderRangeEnd": "Fin de plage"
+  },
+  "fr-ca": {
+    "SliderRangeStart": "Début de plage",
+    "SliderRangeEnd": "Fin de plage"
+  },
+  "gl": {
+    "SliderRangeStart": "Inicio do intervalo",
+    "SliderRangeEnd": "Fin do intervalo"
+  },
+  "gu": {
+    "SliderRangeStart": "રેંજની શરૂઆત",
+    "SliderRangeEnd": "રેંજની સમાપ્તિ"
+  },
+  "hi": {
+    "SliderRangeStart": "रेंज की शुरुआत",
+    "SliderRangeEnd": "रेंज की सीमा"
+  },
+  "hr": {
+    "SliderRangeStart": "Početak raspona",
+    "SliderRangeEnd": "Kraj raspona"
+  },
+  "hu": {
+    "SliderRangeStart": "Tartomány kezdete",
+    "SliderRangeEnd": "Tartomány vége"
+  },
+  "hy": {
+    "SliderRangeStart": "Ընդգրկույթի սկիզբ",
+    "SliderRangeEnd": "Ընդգրկույթի վերջ"
+  },
+  "in": {
+    "SliderRangeStart": "Rentang awal",
+    "SliderRangeEnd": "Rentang akhir"
+  },
+  "is": {
+    "SliderRangeStart": "Upphaf sviðs",
+    "SliderRangeEnd": "Lok sviðs"
+  },
+  "it": {
+    "SliderRangeStart": "Inizio intervallo",
+    "SliderRangeEnd": "Fine intervallo"
+  },
+  "iw": {
+    "SliderRangeStart": "תחילת הטווח",
+    "SliderRangeEnd": "סוף הטווח"
+  },
+  "ja": {
+    "SliderRangeStart": "範囲の先頭",
+    "SliderRangeEnd": "範囲の末尾"
+  },
+  "ka": {
+    "SliderRangeStart": "დიაპაზონის დასაწყისი",
+    "SliderRangeEnd": "დიაპაზონის დასასრული"
+  },
+  "kk": {
+    "SliderRangeStart": "Аралықтың басы",
+    "SliderRangeEnd": "Аралықтың соңы"
+  },
+  "km": {
+    "SliderRangeStart": "ចំណុចចាប់ផ្ដើម",
+    "SliderRangeEnd": "ចំណុចបញ្ចប់"
+  },
+  "kn": {
+    "SliderRangeStart": "ಶ್ರೇಣಿಯ ಪ್ರಾರಂಭ",
+    "SliderRangeEnd": "ಶ್ರೇಣಿಯ ಅಂತ್ಯ"
+  },
+  "ko": {
+    "SliderRangeStart": "범위 시작",
+    "SliderRangeEnd": "범위 끝"
+  },
+  "ky": {
+    "SliderRangeStart": "Диапазондун башы",
+    "SliderRangeEnd": "Диапазондун аягы"
+  },
+  "lo": {
+    "SliderRangeStart": "ເລີ່ມຕົ້ນໄລຍະ",
+    "SliderRangeEnd": "ສິ້ນສຸດໄລຍະ"
+  },
+  "lt": {
+    "SliderRangeStart": "Diapazono pradžia",
+    "SliderRangeEnd": "Diapazono pabaiga"
+  },
+  "lv": {
+    "SliderRangeStart": "Diapazona sākums",
+    "SliderRangeEnd": "Diapazona beigas"
+  },
+  "mk": {
+    "SliderRangeStart": "Почеток на опсегот",
+    "SliderRangeEnd": "Крај на опсегот"
+  },
+  "ml": {
+    "SliderRangeStart": "ശ്രേണിയുടെ ആരംഭം",
+    "SliderRangeEnd": "ശ്രേണിയുടെ അവസാനം"
+  },
+  "mn": {
+    "SliderRangeStart": "Мужийн эхлэл",
+    "SliderRangeEnd": "Мужийн төгсгөл"
+  },
+  "mr": {
+    "SliderRangeStart": "रेंजची सुरुवात",
+    "SliderRangeEnd": "रेंजचा शेवट"
+  },
+  "ms": {
+    "SliderRangeStart": "Permulaan julat",
+    "SliderRangeEnd": "Penghujung julat"
+  },
+  "my": {
+    "SliderRangeStart": "အပိုင်းအခြား အစ",
+    "SliderRangeEnd": "အပိုင်းအခြား အဆုံး"
+  },
+  "nb": {
+    "SliderRangeStart": "Områdestart",
+    "SliderRangeEnd": "Områdeslutt"
+  },
+  "ne": {
+    "SliderRangeStart": "दायराको सुरुवात बिन्दु",
+    "SliderRangeEnd": "दायराको अन्तिम बिन्दु"
+  },
+  "nl": {
+    "SliderRangeStart": "Start bereik",
+    "SliderRangeEnd": "Einde bereik"
+  },
+  "or": {
+    "SliderRangeStart": "ରେଞ୍ଜ ଆରମ୍ଭ",
+    "SliderRangeEnd": "ରେଞ୍ଜ ଶେଷ"
+  },
+  "pa": {
+    "SliderRangeStart": "ਰੇਂਜ ਸ਼ੁਰੂ",
+    "SliderRangeEnd": "ਰੇਂਜ ਸਮਾਪਤ"
+  },
+  "pl": {
+    "SliderRangeStart": "Początek zakresu",
+    "SliderRangeEnd": "Koniec zakresu"
+  },
+  "pt": {
+    "SliderRangeStart": "Início do intervalo",
+    "SliderRangeEnd": "Fim do intervalo"
+  },
+  "pt-br": {
+    "SliderRangeStart": "Início do intervalo",
+    "SliderRangeEnd": "Fim do intervalo"
+  },
+  "pt-pt": {
+    "SliderRangeStart": "Início do intervalo",
+    "SliderRangeEnd": "Fim do intervalo"
+  },
+  "ro": {
+    "SliderRangeStart": "Început de interval",
+    "SliderRangeEnd": "Sfârșit de interval"
+  },
+  "ru": {
+    "SliderRangeStart": "Начало диапазона",
+    "SliderRangeEnd": "Конец диапазона"
+  },
+  "si": {
+    "SliderRangeStart": "පරාස ආරම්භය",
+    "SliderRangeEnd": "පරාස අන්තය"
+  },
+  "sk": {
+    "SliderRangeStart": "Začiatok rozsahu",
+    "SliderRangeEnd": "Koniec rozsahu"
+  },
+  "sl": {
+    "SliderRangeStart": "Začetek razpona",
+    "SliderRangeEnd": "Konec razpona"
+  },
+  "sq": {
+    "SliderRangeStart": "Fillimi i diapazonit",
+    "SliderRangeEnd": "Fundi i diapazonit"
+  },
+  "sr": {
+    "SliderRangeStart": "Почетак опсега",
+    "SliderRangeEnd": "Крај опсега"
+  },
+  "sv": {
+    "SliderRangeStart": "Intervallets början",
+    "SliderRangeEnd": "Intervallets slut"
+  },
+  "sw": {
+    "SliderRangeStart": "Mwanzo wa masafa",
+    "SliderRangeEnd": "Mwisho wa masafa"
+  },
+  "ta": {
+    "SliderRangeStart": "வரம்பு தொடக்கம்",
+    "SliderRangeEnd": "வரம்பு முடிவு"
+  },
+  "te": {
+    "SliderRangeStart": "పరిధి ప్రారంభమయింది",
+    "SliderRangeEnd": "పరిధి ముగిసింది"
+  },
+  "th": {
+    "SliderRangeStart": "จุดเริ่มต้นของช่วง",
+    "SliderRangeEnd": "จุดสิ้นสุดของช่วง"
+  },
+  "tl": {
+    "SliderRangeStart": "Simula ng range",
+    "SliderRangeEnd": "Katapusan ng range"
+  },
+  "tr": {
+    "SliderRangeStart": "Aralık başlangıcı",
+    "SliderRangeEnd": "Aralık sonu"
+  },
+  "uk": {
+    "SliderRangeStart": "Початок діапазону",
+    "SliderRangeEnd": "Кінець діапазону"
+  },
+  "ur": {
+    "SliderRangeStart": "رینج کی شروعات",
+    "SliderRangeEnd": "رینج کا اختتام"
+  },
+  "uz": {
+    "SliderRangeStart": "Oraliq boshi",
+    "SliderRangeEnd": "Oraliq oxiri"
+  },
+  "vi": {
+    "SliderRangeStart": "Điểm bắt đầu phạm vi",
+    "SliderRangeEnd": "Điểm kết thúc phạm vi"
+  },
+  "zh-cn": {
+    "SliderRangeStart": "范围起点",
+    "SliderRangeEnd": "范围终点"
+  },
+  "zh-hk": {
+    "SliderRangeStart": "範圍開始",
+    "SliderRangeEnd": "範圍結束"
+  },
+  "zh-tw": {
+    "SliderRangeStart": "範圍起點",
+    "SliderRangeEnd": "範圍終點"
+  },
+  "zu": {
+    "SliderRangeStart": "Ukuqala kobubanzi",
+    "SliderRangeEnd": "Umkhawulo wobubanzi"
+  }
+}

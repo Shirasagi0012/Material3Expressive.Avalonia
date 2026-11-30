@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -25,6 +26,8 @@ internal sealed class RangeSliderAutomationPeer(RangeSlider owner) : ControlAuto
 }
 internal sealed class SliderThumbAutomationPeer(SliderThumbPresenter thumb) : ControlAutomationPeer(thumb), IRangeValueProvider
 {
+    // SliderRangeStart/End in Compose Multiplatform Core skikoMain l10n (a9e47e8).
+    private static readonly MaterialTranslations Strings = new("Material3Expressive.Components.Slider.SliderStrings.json");
     protected override Rect GetBoundingRectangleCore() => SliderSemanticsBounds.Get(thumb, false);
     internal void NotifyState(RangeSliderState oldState, RangeSliderState newState)
     {
@@ -50,7 +53,7 @@ internal sealed class SliderThumbAutomationPeer(SliderThumbPresenter thumb) : Co
     {
         if (base.GetNameCore() is { Length: > 0 } name) return name;
         if (thumb.Child is { } content && AutomationProperties.GetName(content) is { Length: > 0 } contentName) return contentName;
-        return thumb.IsStart ? "Range start" : "Range end";
+        return Strings.Get(thumb.IsStart ? "SliderRangeStart" : "SliderRangeEnd");
     }
     public bool IsReadOnly => !OwnerSlider.IsEffectivelyEnabled;
     public double Minimum => thumb.IsStart ? State.Minimum : State.ActiveRangeStart;

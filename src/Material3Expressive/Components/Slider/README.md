@@ -141,7 +141,7 @@ state.OnValueChange = value =>
 `ValueChangeFinished` / `State.OnValueChangeFinished` 在点击释放、拖动结束/取消、受支持键 KeyUp 或
 产生改变的自动化赋值后触发。`StartThumb`、`EndThumb`、`Track` 和各自 `Template` 提供内容定制，
 模板未给显式内容时以 `ActualState` 为数据；`StartInteraction`/`EndInteraction` 是只读反馈。
-两端独立聚焦并提供 RangeValue 自动化，可在自定义 Thumb 上设置 AutomationProperties.Name。
+两端独立聚焦并提供 RangeValue 自动化。默认端点名称跟随当前界面语言，例如简体中文为“范围起点”和“范围终点”。在自定义 Thumb 上设置 `AutomationProperties.Name` 可提供“最低价格”等具体名称。
 
 `StartThumbInteractionSource` / `EndThumbInteractionSource` 分别暴露端点的按压、拖动、焦点和 hover 事件。
 不设置时控件各自持有内部源。自定义 `SliderThumb` 和 `TooltipLabel` 应连接同一个端点源：
