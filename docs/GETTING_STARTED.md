@@ -1,7 +1,7 @@
 # 接入与运行
 
 本文面向使用当前源码的 Avalonia 应用。组件示例共用这里的主题、字体和动画初始化，
-不需要在每个组件处重复配置。先运行 Catalog 是检查本机依赖是否齐备的最短路径。
+不需要在每个组件处重复配置。先运行 ControlCatalog 是检查本机依赖是否齐备的最短路径。
 
 ## 源码与依赖
 
@@ -25,11 +25,13 @@ NuGet 依赖统一从 nuget.org 获取，无需配置包源身份验证。
 若恢复时找不到指定版本，先确认该版本已上传并可从 nuget.org 下载；刚发布的包可能尚未完成索引。
 
 ```powershell
-dotnet restore src/Material3Expressive.Catalog/Material3Expressive.Catalog.csproj
-dotnet build src/Material3Expressive.Catalog/Material3Expressive.Catalog.csproj --no-restore
-dotnet run --project src/Material3Expressive.Catalog --no-restore
+dotnet restore examples/ControlCatalog/ControlCatalog.csproj
+dotnet build examples/ControlCatalog/ControlCatalog.csproj --no-restore
+dotnet run --project examples/ControlCatalog --no-build
 # 直接打开 TextField 示例
-dotnet run --project src/Material3Expressive.Catalog --no-restore -- --text-fields
+dotnet run --project examples/ControlCatalog --no-build -- --entry native.textbox
+# 运行 Reply 示例
+dotnet run --project examples/Reply
 ```
 
 ### 源码接入与发布包
@@ -70,7 +72,6 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
     <ItemGroup>
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Desktop" />
-        <PackageReference Include="Avalonia.Themes.Fluent" />
         <ProjectReference Include="../../src/Material3Expressive/Material3Expressive.csproj" />
         <ProjectReference Include="../../modules/MaterialTypography.Roboto/MaterialTypography.Roboto.csproj" />
     </ItemGroup>
@@ -79,8 +80,9 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 
 ### App.axaml
 
-先加载基础主题，再加载 Material 主题。这里与 Catalog 一致使用 Fluent，为尚未由 Material
-覆盖的控件（例如编辑菜单）提供模板；Material 同时提供自己的 ScrollViewer/ScrollBar 主题。
+以下示例与 ControlCatalog、Reply 一样，只加载 `MaterialTheme`。
+如果你的应用使用了尚无 Material 模板的 Avalonia 原生控件，可以引用
+`Avalonia.Themes.Fluent` 并在 `MaterialTheme` 之前加载 `<FluentTheme />`，为这些控件提供模板。
 
 ```xml
 <Application xmlns="https://github.com/avaloniaui"
@@ -89,7 +91,6 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
              x:Class="HelloMaterial.App"
              RequestedThemeVariant="Default">
     <Application.Styles>
-        <FluentTheme />
         <styles:MaterialTheme />
     </Application.Styles>
 </Application>
@@ -120,7 +121,7 @@ public partial class App : Application
 ### Program.cs
 
 `WithRobotoFont()` 注册随仓库提供的 Roboto；`UseRoundedSymbols()` 注册 Material Symbols
-Rounded 图标。两者与 [Catalog 启动代码](../src/Material3Expressive.Catalog/Program.cs)一致。
+Rounded 图标。两者与 [ControlCatalog 启动代码](../examples/ControlCatalog/Program.cs)一致。
 使用自己的字体时，可不引用 Roboto 模块，但应配置相应排版资源，而不是依赖每台机器拥有同名字体。
 
 ```csharp
@@ -241,7 +242,7 @@ ComboBox 输入框、数值字段最小高度、列表项、小型 Button 和 To
 </Grid.Resources>
 ```
 
-Catalog 的 **Layout density demo** 可以并排查看默认和 Compact 的布局，也可以切换到 125% 文字缩放。
+ControlCatalog 的 **Color & Density** 页面可以并排查看当前和 Compact 的布局，并切换全局 Compact 密度。
 覆盖顺序见 [Token 与主题资源系统](ARCHITECTURE.md#token-与主题资源系统)。
 
 继续阅读 [Button](../src/Material3Expressive/Components/Button/README.md) 或
