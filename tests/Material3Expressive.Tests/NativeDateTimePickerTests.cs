@@ -4,7 +4,6 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Material3Expressive.Styles;
@@ -96,7 +95,7 @@ public class NativeDateTimePickerTests
         control.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         control.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         window.Styles.Add(new FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = control; window.Show(); window.UpdateLayout(); return window;
     }
 
