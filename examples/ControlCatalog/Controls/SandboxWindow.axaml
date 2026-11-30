@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        x:Class="ControlCatalog.Controls.SandboxWindow"
+        Width="960"
+        Height="680"
+        MinWidth="360"
+        MinHeight="480"
+        Title="Sandbox">
+  <Grid RowDefinitions="Auto,*">
+    <!-- Lightweight diagnostic bar shared by all full-screen / scaffold sandboxes -->
+    <Border Padding="14,8"
+            Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}"
+            BorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}"
+            BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Border CornerRadius="999"
+                  Padding="10,4"
+                  Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}">
+            <TextBlock x:Name="SizeClassReadout"
+                       FontSize="12"
+                       FontWeight="Medium"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimaryContainer}}"
+                       Text="WindowSizeClass" />
+          </Border>
+          <TextBlock x:Name="DimensionsReadout"
+                     VerticalAlignment="Center"
+                     FontSize="12"
+                     FontFamily="Cascadia Mono, JetBrains Mono, Consolas, Monospace"
+                     Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Content="Compact 412" Theme="{StaticResource MaterialTextButtonTheme}" Classes="xsmall" Click="OnResizeCompact" />
+          <Button Content="Medium 720" Theme="{StaticResource MaterialTextButtonTheme}" Classes="xsmall" Click="OnResizeMedium" />
+          <Button Content="Expanded 1240" Theme="{StaticResource MaterialTextButtonTheme}" Classes="xsmall" Click="OnResizeExpanded" />
+          <m3:IconButton x:Name="RtlButton"
+                         Symbol="Sort"
+                         Classes="xsmall"
+                         AutomationProperties.Name="Toggle RTL"
+                         ToolTip.Tip="Toggle LTR / RTL"
+                         Click="OnToggleRtl" />
+          <m3:IconButton x:Name="ThemeButton"
+                         Symbol="LightMode"
+                         Classes="xsmall"
+                         AutomationProperties.Name="Toggle theme"
+                         ToolTip.Tip="Toggle light / dark"
+                         Click="OnToggleTheme" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ContentPresenter x:Name="SandboxHost" Grid.Row="1" />
+  </Grid>
+</Window>

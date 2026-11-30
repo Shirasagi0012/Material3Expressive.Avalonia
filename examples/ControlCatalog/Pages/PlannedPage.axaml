@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.PlannedPage">
+  <StackPanel Spacing="20">
+    <controls:ExampleCard Title="Coming Soon"
+                          AnchorId="planned-status"
+                          Description="Interactive examples for this entry have not been migrated yet.">
+      <StackPanel Spacing="16">
+        <TextBlock x:Name="PlannedHintText"
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
+                   Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                   TextWrapping="Wrap" />
+
+        <WrapPanel ItemSpacing="10" LineSpacing="10">
+          <Button Content="Getting Started" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnGoOverview" />
+          <Button Content="Button" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnGoButton" />
+          <Button Content="TextField" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnGoTextField" />
+          <Button Content="NavigationSuite" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnGoNavigationSuite" />
+          <Button Content="Color &amp; Density" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnGoTheme" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

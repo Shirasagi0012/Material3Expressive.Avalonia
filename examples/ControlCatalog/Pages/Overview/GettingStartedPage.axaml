@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Overview.GettingStartedPage">
+  <StackPanel Spacing="20">
+    <controls:ExampleCard Title="App Setup"
+                          AnchorId="setup-checklist"
+                          ApiTags="MaterialTheme, WithRobotoFont(), UseRoundedSymbols(), AnimationScope.Initialize">
+      <StackPanel Spacing="2">
+        <m3:SegmentedListItem Content="Load FluentTheme before MaterialTheme"
+                              SupportingContent="FluentTheme provides fallback templates for unthemed native controls."
+                              LeadingContent="{m3:Symbol Palette}"
+                              GroupIndex="0"
+                              GroupCount="3" />
+        <m3:SegmentedListItem Content="Register bundled font and symbols"
+                              SupportingContent="Call .WithRobotoFont() and .UseRoundedSymbols() in AppBuilder."
+                              LeadingContent="{m3:Symbol Article}"
+                              GroupIndex="1"
+                              GroupCount="3" />
+        <m3:SegmentedListItem Content="Initialize AnimationScope per Window"
+                              SupportingContent="Call AnimationScope.Initialize(this) before InitializeComponent()."
+                              LeadingContent="{m3:Symbol Settings}"
+                              GroupIndex="2"
+                              GroupCount="3" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Chapter Samples"
+                          AnchorId="chapter-samples">
+      <WrapPanel ItemSpacing="14" LineSpacing="14">
+        <m3:ElevatedCard IsClickable="True" Width="260" Click="OnOpenButtonSample">
+          <StackPanel Margin="20" Spacing="6">
+            <TextBlock Text="Native"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <TextBlock Text="Button" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Themes, sizes, derived controls, shapes, and focus ring."
+                       m3:MaterialText.Style="{m3:Typography BodySmall}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </m3:ElevatedCard>
+
+        <m3:ElevatedCard IsClickable="True" Width="260" Click="OnOpenNativeTextBoxSample">
+          <StackPanel Margin="20" Spacing="6">
+            <TextBlock Text="Native · Shared"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <TextBlock Text="TextBox" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Opens the shared TextField page at the native section."
+                       m3:MaterialText.Style="{m3:Typography BodySmall}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </m3:ElevatedCard>
+
+        <m3:ElevatedCard IsClickable="True" Width="260" Click="OnOpenStateTextFieldSample">
+          <StackPanel Margin="20" Spacing="6">
+            <TextBlock Text="Material 3 · Shared"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Tertiary}}" />
+            <TextBlock Text="StateTextField" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Opens the same page scrolled directly to StateTextField."
+                       m3:MaterialText.Style="{m3:Typography BodySmall}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </m3:ElevatedCard>
+
+        <m3:ElevatedCard IsClickable="True" Width="260" Click="OnOpenNavigationSuiteSample">
+          <StackPanel Margin="20" Spacing="6">
+            <TextBlock Text="Scaffolds · Sandbox"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Secondary}}" />
+            <TextBlock Text="NavigationSuite" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Adaptive navigation hosted in a resizable sandbox window."
+                       m3:MaterialText.Style="{m3:Typography BodySmall}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </m3:ElevatedCard>
+
+        <m3:ElevatedCard IsClickable="True" Width="260" Click="OnOpenThemeSample">
+          <StackPanel Margin="20" Spacing="6">
+            <TextBlock Text="Foundations"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <TextBlock Text="Color &amp; Density" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Seed colors, contrast levels, and Compact density."
+                       m3:MaterialText.Style="{m3:Typography BodySmall}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </m3:ElevatedCard>
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Live Environment"
+                          AnchorId="live-env-sandbox"
+                          Description="Use the rail controls or Ctrl+K to test theme, seed color, density, and RTL."
+                          ApiTags="RequestedThemeVariant, ColorScheme, CompactDensityTokenSource, FlowDirection">
+      <StackPanel Spacing="16">
+        <WrapPanel ItemSpacing="12" LineSpacing="12">
+          <Button Content="Primary" m3:MaterialButton.Icon="{m3:Symbol Add}" />
+          <Button Content="Tonal" Theme="{StaticResource MaterialTonalButtonTheme}" />
+          <Button Content="Outlined" Theme="{StaticResource MaterialOutlinedButtonTheme}" />
+          <m3:FilterChip x:Name="PreviewFilterChip"
+                         Content="Filter"
+                         IsSelected="True"
+                         LeadingIcon="{m3:Symbol Check}"
+                         Click="OnTogglePreviewChip" />
+          <ToggleSwitch Content="Motion" IsChecked="True" />
+        </WrapPanel>
+
+        <TextBox MaxWidth="420"
+                 HorizontalAlignment="Left"
+                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Sample input"
+                 PlaceholderText="Type to test density, theme, or RTL..."
+                 m3:MaterialTextField.LeadingIcon="{m3:Symbol Edit}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

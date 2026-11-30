@@ -1,0 +1,149 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.ButtonPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="BasicHeading"
+               Text="Basics"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Theme Variants &amp; States"
+                          AnchorId="button-appearances"
+                          Description="Filled is the default theme when Theme is unset."
+                          ApiTags="Button, MaterialFilledButtonTheme, MaterialElevatedButtonTheme, MaterialTonalButtonTheme, MaterialOutlinedButtonTheme, MaterialTextButtonTheme">
+      <StackPanel Spacing="14">
+        <WrapPanel ItemSpacing="12" LineSpacing="12">
+          <Button Content="Filled" />
+          <Button Content="Elevated" Theme="{StaticResource MaterialElevatedButtonTheme}" />
+          <Button Content="Tonal" Theme="{StaticResource MaterialTonalButtonTheme}" />
+          <Button Content="Outlined" Theme="{StaticResource MaterialOutlinedButtonTheme}" />
+          <Button Content="Text" Theme="{StaticResource MaterialTextButtonTheme}" />
+        </WrapPanel>
+
+        <WrapPanel ItemSpacing="12" LineSpacing="12">
+          <Button Content="Filled" IsEnabled="False" />
+          <Button Content="Elevated" Theme="{StaticResource MaterialElevatedButtonTheme}" IsEnabled="False" />
+          <Button Content="Tonal" Theme="{StaticResource MaterialTonalButtonTheme}" IsEnabled="False" />
+          <Button Content="Outlined" Theme="{StaticResource MaterialOutlinedButtonTheme}" IsEnabled="False" />
+          <Button Content="Text" Theme="{StaticResource MaterialTextButtonTheme}" IsEnabled="False" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Sizes &amp; Leading Icon"
+                          AnchorId="button-sizes"
+                          Description="Small requires no size class. Smaller containers still reserve a 48 DIP layout height."
+                          ApiTags="Classes=xsmall|medium|large|xlarge, m3:MaterialButton.Icon, {m3:Symbol ...}">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <Button Content="Extra Small" Classes="xsmall" m3:MaterialButton.Icon="{m3:Symbol Add}" />
+        <Button Content="Small" m3:MaterialButton.Icon="{m3:Symbol Save}" />
+        <Button Content="Medium" Classes="medium" Theme="{StaticResource MaterialTonalButtonTheme}" m3:MaterialButton.Icon="{m3:Symbol Edit}" />
+        <Button Content="Large" Classes="large" Theme="{StaticResource MaterialOutlinedButtonTheme}" m3:MaterialButton.Icon="{m3:Symbol Star}" />
+        <Button Content="Extra Large" Classes="xlarge" Theme="{StaticResource MaterialElevatedButtonTheme}" m3:MaterialButton.Icon="{m3:Symbol Favorite}" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Derived Native Buttons"
+                          AnchorId="native-derived-buttons"
+                          ApiTags="RepeatButton, HyperlinkButton, DropDownButton, MenuFlyout">
+      <WrapPanel ItemSpacing="16" LineSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <RepeatButton Content="Hold to repeat"
+                        Delay="350"
+                        Interval="75"
+                        Theme="{StaticResource MaterialTonalButtonTheme}"
+                        m3:MaterialButton.Icon="{m3:Symbol Add}"
+                        Click="OnRepeatIncrement" />
+          <TextBlock x:Name="RepeatCounterText"
+                     Text="Count: 0"
+                     VerticalAlignment="Center"
+                     m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        </StackPanel>
+
+        <HyperlinkButton Content="Material Design 3"
+                         NavigateUri="https://m3.material.io/"
+                         m3:MaterialButton.Icon="{m3:Symbol OpenInNew}" />
+
+        <DropDownButton Content="Sort by"
+                        Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                        m3:MaterialButton.Icon="{m3:Symbol Sort}">
+          <DropDownButton.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="Name" Click="OnSortMenuClick" />
+              <MenuItem Header="Last modified" Click="OnSortMenuClick" />
+              <MenuItem Header="Category" Click="OnSortMenuClick" />
+            </MenuFlyout>
+          </DropDownButton.Flyout>
+        </DropDownButton>
+
+        <TextBlock x:Name="SortStatusText"
+                   VerticalAlignment="Center"
+                   m3:MaterialText.Style="{m3:Typography BodySmall}"
+                   Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="AdvancedHeading"
+               Text="Customization"
+               Margin="0,8,0,0"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Shape Morphing"
+                          AnchorId="button-shapes"
+                          Description="Press morphing is opt-in via PressedCornerRadius or Shape + PressedShape."
+                          ApiTags="m3:MaterialButton.PressedCornerRadius, m3:MaterialButton.Shape, m3:MaterialButton.PressedShape, CutCornerShape">
+      <WrapPanel ItemSpacing="16" LineSpacing="12">
+        <Button Content="Corner radius"
+                Classes="medium"
+                CornerRadius="28"
+                m3:MaterialButton.PressedCornerRadius="8" />
+
+        <Button Content="Cut corner morph"
+                Classes="medium"
+                Theme="{StaticResource MaterialTonalButtonTheme}">
+          <m3:MaterialButton.Shape>
+            <m3:CutCornerShape TopStart="22" TopEnd="8" BottomEnd="22" BottomStart="8" />
+          </m3:MaterialButton.Shape>
+          <m3:MaterialButton.PressedShape>
+            <m3:CutCornerShape TopStart="8" TopEnd="22" BottomEnd="8" BottomStart="22" />
+          </m3:MaterialButton.PressedShape>
+        </Button>
+
+        <Button Content="Outlined cut morph"
+                Classes="medium"
+                Theme="{StaticResource MaterialOutlinedButtonTheme}">
+          <m3:MaterialButton.Shape>
+            <m3:CutCornerShape TopStart="18" TopEnd="4" BottomEnd="18" BottomStart="4" />
+          </m3:MaterialButton.Shape>
+          <m3:MaterialButton.PressedShape>
+            <m3:CutCornerShape TopStart="8%" TopEnd="8%" BottomEnd="8%" BottomStart="8%" />
+          </m3:MaterialButton.PressedShape>
+        </Button>
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Inset Focus Ring"
+                          AnchorId="button-focus-ring"
+                          Description="Press Tab to move keyboard focus across the buttons."
+                          ApiTags="m3:MaterialInteraction.FocusFeedback=InsetRing">
+      <WrapPanel ItemSpacing="14"
+                 LineSpacing="12"
+                 m3:MaterialInteraction.FocusFeedback="InsetRing">
+        <Button Content="Filled"
+                CornerRadius="20"
+                m3:MaterialButton.PressedCornerRadius="8" />
+        <Button Content="Tonal"
+                Theme="{StaticResource MaterialTonalButtonTheme}"
+                CornerRadius="12"
+                m3:MaterialButton.PressedCornerRadius="6" />
+        <Button Content="Outlined"
+                Theme="{StaticResource MaterialOutlinedButtonTheme}">
+          <m3:MaterialButton.Shape>
+            <m3:CutCornerShape TopStart="14" TopEnd="4" BottomEnd="14" BottomStart="4" />
+          </m3:MaterialButton.Shape>
+        </Button>
+      </WrapPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

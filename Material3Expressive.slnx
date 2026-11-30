@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/examples/">
+    <Project Path="examples/ControlCatalog/ControlCatalog.csproj" />
     <Project Path="examples/Reply/Reply.csproj" />
   </Folder>
   <Folder Name="/modules/">

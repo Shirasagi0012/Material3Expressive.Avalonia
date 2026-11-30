@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.NavigationSuitePage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="sandbox-launch"
+                          Description="Opens a resizable TopLevel window synced with the active theme, seed color, density, and RTL."
+                          ApiTags="m3:NavigationSuiteScaffold, WindowSizeClass">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <Button Content="Open sandbox (920×660)"
+                m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+                Click="OnLaunchDefault" />
+        <Button Content="Compact (412×780)"
+                Theme="{StaticResource MaterialTonalButtonTheme}"
+                Click="OnLaunchCompact" />
+        <Button Content="Medium (720×760)"
+                Theme="{StaticResource MaterialTonalButtonTheme}"
+                Click="OnLaunchMedium" />
+        <Button Content="Expanded (1240×760)"
+                Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                Click="OnLaunchExpanded" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Breakpoints"
+                          AnchorId="suite-breakpoints"
+                          ApiTags="NavigationSuiteVariant.Expressive|Classic, NavigationSuiteType, WindowPosture">
+      <StackPanel Spacing="2">
+        <m3:SegmentedListItem Content="Compact width (&lt; 600 DIP)"
+                              SupportingContent="ShortNavigationBar in Expressive; NavigationBar in Classic."
+                              GroupIndex="0"
+                              GroupCount="3" />
+        <m3:SegmentedListItem Content="Medium / Expanded width (≥ 600 DIP)"
+                              SupportingContent="WideNavigationRail in Expressive; NavigationRail or drawer in Classic."
+                              GroupIndex="1"
+                              GroupCount="3" />
+        <m3:SegmentedListItem Content="Tabletop posture"
+                              SupportingContent="Switches to bottom navigation when WindowPosture.IsTabletop is true."
+                              GroupIndex="2"
+                              GroupCount="3" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="State Ownership"
+                          AnchorId="suite-ownership"
+                          ApiTags="NavigationSuiteItem.IsSelected, PrimaryActionContent, State.ToggleAsync()">
+      <StackPanel Spacing="8">
+        <TextBlock Text="• NavigationSuiteItem does not mutate IsSelected; the app owns destination selection."
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
+                   TextWrapping="Wrap" />
+        <TextBlock Text="• PrimaryActionContent renders in the rail header for Expressive layouts; Classic places it in content."
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
+                   TextWrapping="Wrap" />
+        <TextBlock Text="• Use State.ShowAsync(), HideAsync(), or ToggleAsync() to animate navigation visibility."
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

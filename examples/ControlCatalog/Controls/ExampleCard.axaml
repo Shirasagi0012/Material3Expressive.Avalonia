@@ -1,0 +1,41 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:controls="using:ControlCatalog.Controls">
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type controls:ExampleCard}" TargetType="controls:ExampleCard">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:OutlinedCard CornerRadius="24">
+            <StackPanel>
+              <Grid Margin="24,20,24,16" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                <TextBlock Text="{TemplateBinding Title}"
+                           m3:MaterialText.Style="{m3:Typography TitleMedium}"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="PART_Description"
+                           Grid.Row="1"
+                           Text="{TemplateBinding Description}"
+                           m3:MaterialText.Style="{m3:Typography BodyMedium}"
+                           Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                           TextWrapping="Wrap" />
+                <WrapPanel x:Name="PART_ApiTags"
+                           Grid.Row="2"
+                           ItemSpacing="6"
+                           LineSpacing="6" />
+              </Grid>
+
+              <Separator />
+
+              <Border Padding="24,22"
+                      Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLowest}}"
+                      CornerRadius="0,0,23,23">
+                <ContentPresenter Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+              </Border>
+            </StackPanel>
+          </m3:OutlinedCard>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

@@ -1,0 +1,198 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:controls="using:ControlCatalog.Controls"
+        x:Class="ControlCatalog.MainWindow"
+        Title="Material 3 Expressive · ControlCatalog"
+        Width="1380"
+        Height="860"
+        MinWidth="960"
+        MinHeight="640"
+        Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}">
+  <Grid>
+    <Grid ColumnDefinitions="88,*">
+      <!-- Column 0: Far-left m3.material.io Navigation Rail -->
+      <Border Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}"
+              BorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}"
+              BorderThickness="0,0,1,0">
+        <Grid RowDefinitions="Auto,*,Auto"
+              Margin="0,12,0,16">
+          <!-- Top rounded-square Search button -->
+          <m3:IconButton x:Name="SearchTriggerButton"
+                         HorizontalAlignment="Center"
+                         Margin="0,4,0,12"
+                         Width="52"
+                         Height="52"
+                         CornerRadius="16"
+                         Symbol="Search"
+                         Theme="{StaticResource MaterialTonalIconButtonTheme}"
+                         AutomationProperties.Name="Search (Ctrl+K)"
+                         ToolTip.Tip="Search (Ctrl+K)"
+                         Click="OnOpenSearch" />
+
+          <!-- 5 Chapters NavigationRail -->
+          <m3:NavigationRail x:Name="ChapterRail"
+                             Grid.Row="1"
+                             Background="Transparent"
+                             HorizontalAlignment="Stretch" />
+
+          <!-- Bottom circular outlined Environment & Theme toggles (matching m3.material.io) -->
+          <StackPanel Grid.Row="2"
+                      HorizontalAlignment="Center"
+                      Spacing="8"
+                      Margin="0,12,0,0">
+            <m3:IconButton x:Name="EnvTriggerButton"
+                           Symbol="Tune"
+                           Theme="{StaticResource MaterialOutlinedIconButtonTheme}"
+                           AutomationProperties.Name="Theme &amp; environment"
+                           ToolTip.Tip="Theme &amp; environment"
+                           Click="OnOpenEnvironment" />
+            <m3:IconButton x:Name="ThemeToggleButton"
+                           Symbol="LightMode"
+                           Theme="{StaticResource MaterialOutlinedIconButtonTheme}"
+                           AutomationProperties.Name="Toggle light / dark"
+                           ToolTip.Tip="Toggle light / dark"
+                           Click="OnToggleTheme" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Column 1: PermanentNavigationDrawer (Secondary Chapter Drawer + Edge-to-Edge Main Content) -->
+      <m3:PermanentNavigationDrawer Grid.Column="1">
+        <m3:PermanentNavigationDrawer.DrawerContent>
+          <m3:PermanentDrawerSheet x:Name="ChapterDrawerSheet"
+                                   Width="264"
+                                   CornerRadius="0,24,24,0"
+                                   Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Hidden">
+              <StackPanel x:Name="SubNavPanel"
+                          Margin="12,14,12,16"
+                          Spacing="2" />
+            </ScrollViewer>
+          </m3:PermanentDrawerSheet>
+        </m3:PermanentNavigationDrawer.DrawerContent>
+
+        <controls:CatalogPageShell x:Name="PageShell" />
+      </m3:PermanentNavigationDrawer>
+    </Grid>
+
+    <!-- Global Search Dialog (Ctrl+K) -->
+    <m3:Dialog x:Name="SearchDialog"
+               Width="600"
+               UsePlatformDefaultWidth="False"
+               DismissRequested="OnDismissSearchDialog">
+      <m3:MaterialSurface CornerRadius="28"
+                          Padding="24"
+                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14" MaxHeight="520">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="Quick Search"
+                       VerticalAlignment="Center"
+                       m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+            <m3:IconButton Grid.Column="1"
+                           Symbol="Close"
+                           AutomationProperties.Name="Close search"
+                           Click="OnCloseSearch" />
+          </Grid>
+
+          <TextBox x:Name="SearchBox"
+                   Grid.Row="1"
+                   Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                   m3:MaterialTextField.Label="Search controls or capabilities"
+                   m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}"
+                   PlaceholderText="Button, StateTextField, NavigationSuite, Compact..."
+                   TextChanged="OnSearchTextChanged"
+                   KeyDown="OnSearchBoxKeyDown" />
+
+          <ScrollViewer Grid.Row="2"
+                        MaxHeight="340"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="SearchResultsPanel" Spacing="4" />
+          </ScrollViewer>
+        </Grid>
+      </m3:MaterialSurface>
+    </m3:Dialog>
+
+    <!-- Global Environment Quick Sheet Dialog -->
+    <m3:Dialog x:Name="EnvDialog"
+               Width="480"
+               UsePlatformDefaultWidth="False"
+               DismissRequested="OnDismissEnvDialog">
+      <m3:MaterialSurface CornerRadius="28"
+                          Padding="24"
+                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Theme &amp; Environment"
+                         m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+              <TextBlock Text="Applies live to the main window and open sandboxes."
+                         m3:MaterialText.Style="{m3:Typography BodySmall}"
+                         Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+            </StackPanel>
+            <m3:IconButton Grid.Column="1"
+                           Symbol="Close"
+                           AutomationProperties.Name="Close environment settings"
+                           Click="OnCloseEnvironment" />
+          </Grid>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="Seed Color"
+                       m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+            <WrapPanel x:Name="EnvSeedSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="Color Variant"
+                       m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+            <WrapPanel x:Name="EnvVariantChipsPanel" ItemSpacing="8" LineSpacing="8" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="Contrast"
+                       m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+            <WrapPanel x:Name="EnvContrastChipsPanel" ItemSpacing="8" LineSpacing="8" />
+          </StackPanel>
+
+          <Separator />
+
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Dark Theme" m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+              <TextBlock Text="RequestedThemeVariant"
+                         m3:MaterialText.Style="{m3:Typography BodySmall}"
+                         Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="EnvDarkSwitch" Grid.Column="1" IsCheckedChanged="OnEnvDarkSwitchChanged" />
+
+            <StackPanel Grid.Row="1" VerticalAlignment="Center">
+              <TextBlock Text="Compact Density" m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+              <TextBlock Text="CompactDensityTokenSource"
+                         m3:MaterialText.Style="{m3:Typography BodySmall}"
+                         Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="EnvCompactSwitch" Grid.Row="1" Grid.Column="1" IsCheckedChanged="OnEnvCompactSwitchChanged" />
+
+            <StackPanel Grid.Row="2" VerticalAlignment="Center">
+              <TextBlock Text="Right-to-Left" m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+              <TextBlock Text="FlowDirection = RightToLeft"
+                         m3:MaterialText.Style="{m3:Typography BodySmall}"
+                         Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="EnvRtlSwitch" Grid.Row="2" Grid.Column="1" IsCheckedChanged="OnEnvRtlSwitchChanged" />
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Reset"
+                    Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                    Click="OnResetEnvironment" />
+            <Button Content="Done"
+                    Click="OnCloseEnvironment" />
+          </StackPanel>
+        </StackPanel>
+      </m3:MaterialSurface>
+    </m3:Dialog>
+  </Grid>
+</Window>

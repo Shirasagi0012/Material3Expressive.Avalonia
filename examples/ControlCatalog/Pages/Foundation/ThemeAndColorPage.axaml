@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.ThemeAndColorPage">
+  <UserControl.Resources>
+    <ControlTemplate x:Key="DensityPreviewSample" TargetType="ContentControl">
+      <StackPanel Spacing="12">
+        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Display name"
+                 Text="Shirasagi" />
+        <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Workspace"
+                 Text="examples/ControlCatalog" />
+        <StackPanel Spacing="2">
+          <m3:SegmentedListItem Content="Appearance"
+                                SupportingContent="Seed color, contrast, and theme"
+                                LeadingContent="{m3:Symbol Palette}"
+                                GroupIndex="0"
+                                GroupCount="2" />
+          <m3:SegmentedListItem Content="Notifications"
+                                SupportingContent="Desktop alerts and badges"
+                                LeadingContent="{m3:Symbol Notifications}"
+                                GroupIndex="1"
+                                GroupCount="2" />
+        </StackPanel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="Save" m3:MaterialButton.Icon="{m3:Symbol Save}" />
+          <ToggleButton Content="Auto-save" IsChecked="True" />
+        </WrapPanel>
+      </StackPanel>
+    </ControlTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Color Scheme"
+                          AnchorId="seed-color-lab"
+                          Description="Updates the application-level ColorScheme across all open windows."
+                          ApiTags="ColorScheme.Seed, ColorScheme.Variant, ColorScheme.ContrastLevel, MaterialResource">
+      <StackPanel Spacing="18">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Seed Color" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+          <WrapPanel x:Name="SeedSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Variant" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+          <WrapPanel x:Name="VariantChipsPanel" ItemSpacing="8" LineSpacing="8" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Contrast" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+          <WrapPanel x:Name="ContrastChipsPanel" ItemSpacing="8" LineSpacing="8" />
+        </StackPanel>
+
+        <WrapPanel ItemSpacing="12" LineSpacing="10">
+          <Button Content="Toggle dark / light" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnToggleTheme" />
+          <Button Content="Toggle RTL" Theme="{StaticResource MaterialOutlinedButtonTheme}" Click="OnToggleRtl" />
+          <Button Content="Reset defaults" Theme="{StaticResource MaterialTextButtonTheme}" Click="OnResetDefaults" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="System Color Roles"
+                          AnchorId="color-roles"
+                          ApiTags="MaterialTokens.Sys.Color.Primary|Secondary|Tertiary|SurfaceContainer*">
+      <StackPanel Spacing="12">
+        <WrapPanel x:Name="AccentSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
+        <WrapPanel x:Name="SurfaceSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Compact Density"
+                          AnchorId="compact-density"
+                          Description="Right column merges CompactDensityTokenSource locally."
+                          ApiTags="m3:MaterialResource, m3:CompactDensityTokenSource">
+      <StackPanel Spacing="16">
+        <CheckBox x:Name="GlobalCompactCheck"
+                  Content="Enable global Compact density"
+                  IsCheckedChanged="OnToggleGlobalCompact" />
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Default" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+            <ContentControl Template="{StaticResource DensityPreviewSample}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Spacing="10">
+            <TextBlock Text="Compact" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+            <ContentControl Template="{StaticResource DensityPreviewSample}">
+              <ContentControl.Resources>
+                <ResourceDictionary>
+                  <ResourceDictionary.MergedDictionaries>
+                    <m3:MaterialResource>
+                      <m3:CompactDensityTokenSource />
+                    </m3:MaterialResource>
+                  </ResourceDictionary.MergedDictionaries>
+                </ResourceDictionary>
+              </ContentControl.Resources>
+            </ContentControl>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

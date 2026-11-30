@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Controls.CatalogPageShell">
+  <UserControl.Styles>
+    <Style Selector="m3|SelectableSurface.toc-item">
+      <Setter Property="CornerRadius" Value="22" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="m3|SelectableSurface.toc-item:selected">
+      <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Outline}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Single outer ScrollViewer so the scrollbar sits on the far right (to the right of the TOC), matching m3.material.io -->
+  <ScrollViewer x:Name="PageScrollViewer"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="PageRootStack"
+                Margin="24,20,24,64"
+                Spacing="32">
+      <!-- Row 0: Clean m3.material.io Hero Banner (illustration collapses automatically on narrow widths) -->
+      <Grid x:Name="HeroBannerGrid"
+            ColumnSpacing="16"
+            MinHeight="240">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1.2*" MinWidth="480" />
+          <ColumnDefinition Width="0.8*" />
+        </Grid.ColumnDefinitions>
+
+        <Border CornerRadius="28"
+                Padding="40,36"
+                Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}">
+          <StackPanel Spacing="12" VerticalAlignment="Center">
+            <TextBlock x:Name="HeroTitle"
+                       m3:MaterialText.Style="{m3:Typography DisplayMedium}"
+                       TextWrapping="Wrap" />
+            <TextBlock x:Name="HeroSubtitle"
+                       m3:MaterialText.Style="{m3:Typography BodyLarge}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <controls:HeroArtwork x:Name="HeroVisual" Grid.Column="1" />
+      </Grid>
+
+      <!-- Row 1: Body column + Sticky right-side "On this page" TOC aligned below Hero (matching m3.material.io) -->
+      <Grid x:Name="ContentColumnsGrid"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="36">
+        <StackPanel Spacing="24" MaxWidth="980" HorizontalAlignment="Stretch">
+          <!-- Dual-entry selection guide banner -->
+          <Border x:Name="DualEntryBanner"
+                  IsVisible="False"
+                  CornerRadius="20"
+                  Padding="20,16"
+                  Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <m3:MaterialSymbol Symbol="Info" Width="22" Height="22" VerticalAlignment="Top" Margin="0,2,0,0"
+                                 Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+              <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="Choosing an API"
+                           m3:MaterialText.Style="{m3:Typography TitleSmall}"
+                           Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+                <TextBlock x:Name="DualEntryGuideText"
+                           m3:MaterialText.Style="{m3:Typography BodyMedium}"
+                           Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- Page Body -->
+          <ContentPresenter x:Name="BodyPresenter" />
+        </StackPanel>
+
+        <!-- m3.material.io style "On this page" sticky TOC -->
+        <StackPanel x:Name="TocContainer"
+                    Grid.Column="1"
+                    Width="228"
+                    VerticalAlignment="Top"
+                    Spacing="2"
+                    IsVisible="False">
+          <TextBlock Text="On this page"
+                     Margin="16,0,0,2"
+                     FontSize="12"
+                     Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+
+          <m3:ClickableSurface CornerRadius="20"
+                               Background="Transparent"
+                               Padding="16,6"
+                               HorizontalAlignment="Stretch"
+                               HorizontalContentAlignment="Left"
+                               Click="OnScrollToTop">
+            <TextBlock x:Name="TocPageTitle"
+                       FontSize="22"
+                       FontWeight="Normal"
+                       TextWrapping="Wrap"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+          </m3:ClickableSurface>
+
+          <StackPanel x:Name="TocItemsPanel"
+                      Margin="0,6,0,0"
+                      Spacing="2" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

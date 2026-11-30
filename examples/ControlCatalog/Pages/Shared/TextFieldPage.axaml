@@ -1,0 +1,170 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.TextFieldPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeSectionHeading"
+               Text="Native TextBox"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Theme Variants &amp; Affixes"
+                          AnchorId="native-variants"
+                          Description="Filled is the default theme when Theme is unset."
+                          ApiTags="TextBox, MaterialFilledTextFieldTheme, MaterialOutlinedTextFieldTheme, Label, Prefix, Suffix">
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="18">
+        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Name"
+                 PlaceholderText="Enter your name"
+                 m3:MaterialTextField.SupportingText="Supporting text" />
+
+        <TextBox Grid.Column="1"
+                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Name"
+                 PlaceholderText="Enter your name"
+                 m3:MaterialTextField.SupportingText="Supporting text" />
+
+        <TextBox Grid.Row="1"
+                 Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Amount"
+                 Text="128.00"
+                 m3:MaterialTextField.Prefix="$"
+                 m3:MaterialTextField.Suffix="USD" />
+
+        <TextBox Grid.Row="1"
+                 Grid.Column="1"
+                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Amount"
+                 Text="128.00"
+                 m3:MaterialTextField.Prefix="$"
+                 m3:MaterialTextField.Suffix="USD" />
+      </Grid>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="States, Multiline &amp; Icons"
+                          AnchorId="native-states"
+                          Description="IsError applies error colors without creating visible error text."
+                          ApiTags="IsError, IsReadOnly, IsEnabled, LeadingIcon, TrailingIcon">
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="18">
+        <TextBox x:Name="IconSearchBox"
+                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Search"
+                 PlaceholderText="Filter items"
+                 m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
+          <m3:MaterialTextField.TrailingIcon>
+            <m3:IconButton Symbol="Close" Focusable="False" AutomationProperties.Name="Clear" Click="OnClearIconSearch" />
+          </m3:MaterialTextField.TrailingIcon>
+        </TextBox>
+
+        <TextBox Grid.Column="1"
+                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Email"
+                 Text="invalid-address"
+                 m3:MaterialTextField.IsError="True"
+                 m3:MaterialTextField.SupportingText="Enter a valid email address" />
+
+        <TextBox Grid.Row="1"
+                 Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Description"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 MinLines="2"
+                 MaxLines="4"
+                 Text="First line&#10;Second line" />
+
+        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12">
+          <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                   m3:MaterialTextField.Label="Read-only"
+                   IsReadOnly="True"
+                   Text="Select and copy remains enabled" />
+          <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                   m3:MaterialTextField.Label="Disabled"
+                   IsEnabled="False"
+                   Text="Text is preserved while disabled" />
+        </StackPanel>
+      </Grid>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="StateSectionHeading"
+               Text="StateTextField"
+               Margin="0,12,0,0"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Shared Draft &amp; Undo"
+                          AnchorId="state-shared-draft"
+                          Description="Both fields share a single TextFieldState and undo history."
+                          ApiTags="m3:StateTextField, TextFieldState, EditingState, UndoState, Save() / Restore()">
+      <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+          <m3:StateTextField x:Name="SharedDraftEditor"
+                             Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                             m3:MaterialTextField.Label="Editable draft" />
+          <m3:StateTextField x:Name="SharedDraftPreview"
+                             Grid.Column="1"
+                             IsReadOnly="True"
+                             Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                             m3:MaterialTextField.Label="Read-only mirror" />
+        </Grid>
+
+        <WrapPanel ItemSpacing="10" LineSpacing="10">
+          <Button Content="Replace &amp; select all" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnReplaceDraft" />
+          <Button Content="Save snapshot" Theme="{StaticResource MaterialOutlinedButtonTheme}" Click="OnSaveDraft" />
+          <Button x:Name="RestoreDraftButton"
+                  Content="Restore snapshot"
+                  Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                  IsEnabled="False"
+                  Click="OnRestoreDraft" />
+          <Button Content="Undo"
+                  Theme="{StaticResource MaterialTextButtonTheme}"
+                  IsEnabled="{Binding CanUndo, ElementName=SharedDraftEditor}"
+                  Click="OnUndoDraft" />
+          <Button Content="Redo"
+                  Theme="{StaticResource MaterialTextButtonTheme}"
+                  IsEnabled="{Binding CanRedo, ElementName=SharedDraftEditor}"
+                  Click="OnRedoDraft" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Input &amp; Output Transformation"
+                          AnchorId="state-transformations"
+                          Description="Accepts up to 6 ASCII letters or digits, uppercased and displayed as ABC-123."
+                          ApiTags="InputTransformation, OutputTransformation, TextFieldLineLimits.SingleLine">
+      <StackPanel Spacing="12">
+        <m3:StateTextField x:Name="BookingCodeField"
+                           MaxWidth="400"
+                           HorizontalAlignment="Left"
+                           Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                           m3:MaterialTextField.Label="Booking reference"
+                           m3:MaterialTextField.SupportingText="Try typing abc123" />
+        <TextBlock x:Name="BookingRawText"
+                   Text="Raw value: (empty)"
+                   m3:MaterialText.Style="{m3:Typography BodySmall}"
+                   Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Custom Shapes"
+                          AnchorId="textfield-shapes"
+                          ApiTags="m3:MaterialTextField.Shape, CutCornerShape, RoundedCornerShape">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Cut filled"
+                 PlaceholderText="Focus to inspect indicator line">
+          <m3:MaterialTextField.Shape>
+            <m3:CutCornerShape TopStart="18" TopEnd="4" BottomEnd="14" BottomStart="4" />
+          </m3:MaterialTextField.Shape>
+        </TextBox>
+
+        <TextBox Grid.Column="1"
+                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Asymmetric outline"
+                 PlaceholderText="Logical corners follow RTL">
+          <m3:MaterialTextField.Shape>
+            <m3:RoundedCornerShape TopStart="35%" TopEnd="8" BottomEnd="35%" BottomStart="8" />
+          </m3:MaterialTextField.Shape>
+        </TextBox>
+      </Grid>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>
