@@ -19,8 +19,8 @@ public class BadgedBox : ContentControl, IMaterialTextBaselineProvider
         _layout = e.NameScope.Find<BadgedBoxLayout>("PART_Layout");
     }
 
-    (int First, int Last) IMaterialTextBaselineProvider.ReadTextBaselines(double scale) =>
-        _layout?.ReadAnchorBaselines(scale) ?? (int.MinValue, int.MinValue);
+    (int First, int Last) IMaterialTextBaselineProvider.ReadTextBaselines(double scale, double top) =>
+        _layout?.ReadAnchorBaselines(scale, top) ?? (int.MinValue, int.MinValue);
 
     public static readonly StyledProperty<object?> BadgeProperty =
         AvaloniaProperty.Register<BadgedBox, object?>(nameof(Badge));
