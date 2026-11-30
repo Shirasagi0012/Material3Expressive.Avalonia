@@ -6,12 +6,13 @@ using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false);
 
 [ParitySuite("state-text-field")]
 public sealed class StateTextFieldCases
@@ -22,6 +23,8 @@ public sealed class StateTextFieldCases
         {
             var style = outlined ? "outlined" : "filled";
             yield return new(style, "Atomic edits, directed selection and a native typed replacement", new(outlined));
+            yield return new(style + ".output", "Format a draft, navigate a separator, reverse a selection and replace it", new(outlined, Output: true));
+            yield return new(style + ".output-replace", "Move and delete across hidden and replaced source ranges", new(outlined, Output: true, ReplaceOutput: true));
             yield return new(style + ".ime", "Accepted and rejected selection changes through the platform input method", new(outlined, Ime: true));
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
@@ -46,6 +49,11 @@ public sealed class StateTextFieldCases
         void Record(TextFieldBuffer b) => ranges = string.Join("|", b.Changes.Select(x =>
             $"{x.OriginalRange.Start},{x.OriginalRange.End}>{x.Range.Start},{x.Range.End}"));
         if (c.Changes) editor.InputTransformation = new(Record);
+        if (c.Output) editor.OutputTransformation = b => { if (b.Length > 3) b.Insert(3, " -- "); b.SelectAll(); };
+        if (c.ReplaceOutput) editor.OutputTransformation = b =>
+        {
+            if (b.Length >= 7) { b.Delete(1, 3); b.Replace(2, 4, "XYZ"); }
+        };
         var proposals = 0;
         if (c.Ime) editor.InputTransformation = new(buffer =>
         {
@@ -57,7 +65,46 @@ public sealed class StateTextFieldCases
         {
             var time = frame * 16000L;
             host.AdvanceTo(time);
-            if (c.Ime)
+            if (c.Output)
+            {
+                if (c.ReplaceOutput) switch (frame)
+                {
+                    case 2: editor.Focus(); break;
+                    case 4: state.SetTextAndPlaceCursorAtEnd("01234567"); state.Edit(b => b.Selection = new(0, 0)); break;
+                    case 6: case 8: case 10: case 12: Arrow(true); break;
+                    case 16: Arrow(false, true); break;
+                    case 20: state.Edit(b => b.Selection = new(4, 4)); break;
+                    case 24: host.Window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+                        host.Window.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null); break;
+                    case 26: state.SetTextAndPlaceCursorAtEnd("abc def"); state.Edit(b => b.Selection = new(0, 0)); break;
+                    case 28: Arrow(true, byWord: true); break;
+                    case 30: state.SetTextAndPlaceCursorAtEnd("אבגדהוז"); state.Edit(b => b.Selection = new(0, 0)); break;
+                    case 32: Arrow(false); break;
+                }
+                else switch (frame)
+                {
+                    case 2: editor.Focus(); break;
+                    case 4: state.SetTextAndPlaceCursorAtEnd("123456"); state.Edit(b => b.Selection = new(2, 2)); break;
+                    case 6: case 8: case 10: Arrow(true); break;
+                    case 12: Arrow(false, true); break;
+                    case 16: host.Window.KeyTextInput("X"); break;
+                    case 20: case 30: case 32: host.Window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+                        host.Window.KeyRelease(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null); break;
+                    case 24: case 28:
+                        var point = new Point(frame == 24 ? 86 : 100, 72);
+                        host.Input("move", point); host.Input("down", point); host.Input("up", point);
+                        break;
+                }
+                void Arrow(bool right, bool shift = false, bool byWord = false)
+                {
+                    var modifiers = byWord ? RawInputModifiers.Control : shift ? RawInputModifiers.Shift : RawInputModifiers.None;
+                    var key = right ? Key.Right : Key.Left;
+                    var physical = right ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft;
+                    host.Window.KeyPress(key, modifiers, physical, null);
+                    host.Window.KeyRelease(key, modifiers, physical, null);
+                }
+            }
+            else if (c.Ime)
             {
                 if (frame == 2) editor.Focus();
                 if (frame is 4 or 6 or 8)
@@ -113,12 +160,18 @@ public sealed class StateTextFieldCases
             }
             host.Frame(time);
             if (frame is not (0 or 2 or 4 or 6 or 8 or 10 or 12 or 16 or 20 or 32) &&
-                !(c.Filter && frame is 18 or 22 or 24 or 28)) continue;
+                !(c.Filter && frame is 18 or 22 or 24 or 28) && !(c.Output && frame is 24 or 28 or 30) && !(c.ReplaceOutput && frame == 26)) continue;
             List<Measurement> fields = [Measurement.Text("text", state.Text, "text", "editor.text"),
                 Measurement.Numeric("start", state.Selection.Start, "utf16"), Measurement.Numeric("end", state.Selection.End, "utf16"),
                 Measurement.Flag("focus", editor.IsFocused)];
             if (c.Changes) fields.Add(Measurement.Text("ranges", ranges, "text", "editor.changes"));
             if (c.Ime) fields.Add(Measurement.Numeric("proposals", proposals, "count"));
+            if (c.Output)
+            {
+                fields.Add(Measurement.Text("display", editor.FindDescendantOfType<SecureTextPresenter>()!.DisplayedText, "text", "editor.display"));
+                fields.Add(Measurement.Numeric("displayStart", editor.PresentedSelection.Start, "utf16"));
+                fields.Add(Measurement.Numeric("displayEnd", editor.PresentedSelection.End, "utf16"));
+            }
             writer.Submit(host.Snapshot($"frame-{frame}", $"frame-{frame}", [new("field", "editor", null, fields.ToArray())]));
         }
     }

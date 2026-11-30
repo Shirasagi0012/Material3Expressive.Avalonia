@@ -2,6 +2,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -91,26 +92,33 @@ public partial class StateTextField
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        TrackingOutputPointer = OutputTransformation is not null;
         _nativeChange++;
         try { base.OnPointerPressed(e); }
-        finally { _nativeChange--; }
+        finally { _nativeChange--; TrackingOutputPointer = false; }
+        if (SelectionStart == SelectionEnd) _anchorAtEnd = _cursorAtEnd;
         FinishPointerSelection();
+        RefreshPointerCaret();
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        TrackingOutputPointer = OutputTransformation is not null && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
         _nativeChange++;
         try { base.OnPointerMoved(e); }
-        finally { _nativeChange--; }
+        finally { _nativeChange--; TrackingOutputPointer = false; }
         FinishPointerSelection();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        TrackingOutputPointer = OutputTransformation is not null;
         _nativeChange++;
         try { base.OnPointerReleased(e); }
-        finally { _nativeChange--; }
+        finally { _nativeChange--; TrackingOutputPointer = false; }
+        if (SelectionStart == SelectionEnd) _anchorAtEnd = _cursorAtEnd;
         FinishPointerSelection();
+        RefreshPointerCaret();
     }
 
     private void FinishPointerSelection()
@@ -136,6 +144,7 @@ public partial class StateTextField
         var observer = new ClipboardObserver();
         PastingFromClipboardEvent.RouteFinished.Subscribe(observer);
         CuttingToClipboardEvent.RouteFinished.Subscribe(observer);
+        CopyingToClipboardEvent.RouteFinished.Subscribe(observer);
     }
 
     private sealed class ClipboardObserver : IObserver<RoutedEventArgs>
@@ -150,9 +159,11 @@ public partial class StateTextField
 
     private async void HandleClipboard(RoutedEventArgs e)
     {
+        var copy = e.RoutedEvent == CopyingToClipboardEvent;
+        if (copy && OutputTransformation is null) return;
         e.Handled = true;
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (!IsEffectivelyEnabled || IsReadOnly || clipboard is null) return;
+        if (!IsEffectivelyEnabled || IsReadOnly && !copy || clipboard is null) return;
         var state = EditingState;
         var range = state.Selection;
         var text = state.Text;
@@ -163,6 +174,12 @@ public partial class StateTextField
         try
         {
             if (pasting) paste = await clipboard.TryGetTextAsync();
+            else if (OutputTransformation is not null)
+            {
+                if (PasswordChar != default) return;
+                var visible = PresentedSelection;
+                await clipboard.SetTextAsync(PresentedText[Math.Min(visible.Start, visible.End)..Math.Max(visible.Start, visible.End)]);
+            }
             else await clipboard.SetTextAsync(text[start..end]);
         }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
@@ -170,15 +187,35 @@ public partial class StateTextField
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Clipboard access failed: {Error}", error);
             return;
         }
-        if (state != EditingState || !IsEffectivelyEnabled || IsReadOnly) return;
+        if (copy || state != EditingState || !IsEffectivelyEnabled || IsReadOnly) return;
         if (pasting) InsertUserText(paste, allowMerge: false);
         else if (EditingState.Selection == range && EditingState.Text == text) ReplaceAsUser(start, end, string.Empty);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new StateFieldPeer(this);
 
-    protected class StateFieldPeer(StateTextField owner) : TextBoxAutomationPeer(owner), IValueProvider
+    protected class StateFieldPeer : TextBoxAutomationPeer, IValueProvider
     {
+        private readonly StateTextField owner;
+        private string? _lastValue;
+        public StateFieldPeer(StateTextField owner) : base(owner)
+        {
+            this.owner = owner;
+            _lastValue = DisplayedValue;
+        }
+        private string? DisplayedValue => owner.OutputTransformation is null || owner.PasswordChar != default
+            ? Value : owner.PresentedText;
+        string? IValueProvider.Value => DisplayedValue;
+        protected override void OwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property != TextProperty && e.Property != OutputTransformationProperty && e.Property != PasswordCharProperty &&
+                e.Property != RevealPasswordProperty && e.Property != SelectionStartProperty && e.Property != SelectionEndProperty) return;
+            var next = DisplayedValue;
+            if (_lastValue == next) return;
+            var previous = _lastValue;
+            _lastValue = next;
+            RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, previous, next);
+        }
         void IValueProvider.SetValue(string? value)
         {
             if (!owner.IsReadOnly && owner.IsEffectivelyEnabled)

@@ -1,0 +1,131 @@
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.Input.TextInput;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+
+namespace Material3Expressive.Components;
+
+public partial class StateTextField
+{
+    public static readonly StyledProperty<Action<TextFieldBuffer>?> OutputTransformationProperty =
+        AvaloniaProperty.Register<StateTextField, Action<TextFieldBuffer>?>(nameof(OutputTransformation));
+
+    /// <summary>Formats a disposable copy of the current value for presentation. EditingState retains the original text and selection.</summary>
+    public Action<TextFieldBuffer>? OutputTransformation
+    {
+        get => GetValue(OutputTransformationProperty);
+        set => SetValue(OutputTransformationProperty, value);
+    }
+
+    private string? _outputSource;
+    private Action<TextFieldBuffer>? _formatter;
+    private TextSelection _outputSelection;
+    private (string Text, OutputOffsetMapping Map) _output;
+    private bool _anchorAtEnd, _cursorAtEnd;
+    internal bool TrackingOutputPointer { get; private set; }
+    internal string PresentedText => OutputTransformation is null ? Text ?? string.Empty
+        : FormatOutput(Text ?? string.Empty, new(SelectionStart, SelectionEnd)).Text;
+
+    internal TextSelection PresentedSelection
+    {
+        get
+        {
+            if (OutputTransformation is null) return new(SelectionStart, SelectionEnd);
+            var (_, map) = FormatOutput(Text ?? string.Empty, new(SelectionStart, SelectionEnd));
+            return new(DisplayOffset(map, SelectionStart), DisplayOffset(map, SelectionEnd));
+        }
+    }
+
+    internal (string Text, OutputOffsetMapping Map) FormatOutput(string source, TextSelection selection)
+    {
+        var formatter = OutputTransformation!;
+        selection = new(Math.Clamp(selection.Start, 0, source.Length), Math.Clamp(selection.End, 0, source.Length));
+        if (_outputSource == source && _outputSelection == selection && _formatter == formatter) return _output;
+        var map = new OutputOffsetMapping();
+        var buffer = new TextFieldBuffer(source, selection, map);
+        formatter(buffer);
+        _output = (buffer.ToString(), buffer.Changes.Count == 0 ? new OutputOffsetMapping() : map);
+        _outputSource = source;
+        _formatter = formatter;
+        _outputSelection = selection;
+        return _output;
+    }
+
+    internal int DisplayOffset(OutputOffsetMapping map, int offset)
+    {
+        var range = map.FromSource(offset);
+        var end = offset == SelectionStart ? _anchorAtEnd : _cursorAtEnd;
+        return end ? range.End : range.Start;
+    }
+
+    internal void SetPointerAffinity(bool end)
+    {
+        _cursorAtEnd = end;
+    }
+
+    private void RefreshPointerCaret()
+    {
+        if (OutputTransformation is not null) this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
+    }
+
+    private void InvalidateOutput()
+    {
+        _outputSource = null;
+        _formatter = null;
+        _anchorAtEnd = _cursorAtEnd = false;
+        this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
+    }
+
+    private bool MoveOutputCursor(KeyEventArgs e)
+    {
+        if (OutputTransformation is null || e.Handled || e.Key is not (Key.Left or Key.Right or Key.Back or Key.Delete)
+            || this.FindDescendantOfType<SecureTextPresenter>() is not { } presenter
+            || !string.IsNullOrEmpty(presenter.PreeditText)) return false;
+        var modifiers = e.KeyModifiers & ~KeyModifiers.Shift;
+        var byWord = modifiers != KeyModifiers.None && modifiers == Application.Current?.PlatformSettings?.HotkeyConfiguration.WholeWordTextActionModifiers;
+        if (modifiers != KeyModifiers.None && !byWord) return false;
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var deleting = e.Key is Key.Back or Key.Delete;
+        if (deleting && (IsReadOnly || extend)) return false;
+        var selection = EditingState.Selection;
+        var visible = PresentedSelection;
+        if (!extend && visible.Start != visible.End) return false;
+        var forward = deleting ? e.Key == Key.Delete : (e.Key == Key.Right) == (FlowDirection == FlowDirection.LeftToRight);
+        var layout = presenter.TextLayout;
+        var index = layout.GetLineIndexFromCharacterIndex(selection.End, !forward);
+        if (layout.TextLines[index] is not OutputTextLine line) return false;
+        var next = line.MoveCursor(selection.End, _cursorAtEnd, forward, e.Key == Key.Back, byWord);
+        if (next is null) return false;
+        var previousAnchor = _anchorAtEnd;
+        var previousCursor = _cursorAtEnd;
+        _cursorAtEnd = next.Value.EndAffinity;
+        var map = _output.Map;
+        var span = map.FromSource(next.Value.Offset);
+        var visualEnd = _cursorAtEnd ? span.End : span.Start;
+        var visualStart = extend || deleting ? visible.Start : visualEnd;
+        var anchor = map.FromDisplay(visualStart);
+        var cursor = map.FromDisplay(visualEnd);
+        var min = Math.Min(anchor.Start, cursor.Start);
+        var max = Math.Max(anchor.End, cursor.End);
+        var target = visualStart > visualEnd ? new TextSelection(max, min) : new TextSelection(min, max);
+        if (!extend || target.Start == target.End) _anchorAtEnd = _cursorAtEnd;
+        if (deleting)
+        {
+            if (min != max) ReplaceAsUser(min, max, string.Empty, true);
+        }
+        else if (selection != target)
+        {
+            var buffer = new TextFieldBuffer(EditingState.Text, selection) { Selection = target };
+            CommitUserEdit(buffer);
+            if (EditingState.Selection == selection)
+            {
+                _anchorAtEnd = previousAnchor;
+                _cursorAtEnd = previousCursor;
+            }
+        }
+        presenter.RefreshDisplay();
+        e.Handled = true;
+        return true;
+    }
+}

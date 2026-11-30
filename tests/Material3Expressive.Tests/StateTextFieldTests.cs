@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -16,6 +17,135 @@ namespace Material3Expressive.Tests;
 
 public class StateTextFieldTests
 {
+    [AvaloniaFact]
+    public void InsertedNewlineHasTwoVisibleCaretPositionsAtOneSourceOffset()
+    {
+        var field = new StateTextField { EditingState = new TextFieldState("ab", new(0, 0)),
+            OutputTransformation = b => b.Insert(1, "\n") };
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            Right();
+            var before = presenter.CursorRectangle;
+            Assert.Equal(new TextSelection(1, 1), field.PresentedSelection);
+            Right();
+            var after = presenter.CursorRectangle;
+            Assert.Equal(new TextSelection(2, 2), field.PresentedSelection);
+            Assert.True(after.Y > before.Y && after.X < before.X, $"{before} -> {after}");
+        }
+        finally { window.Close(); }
+        void Right()
+        {
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            window.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        }
+    }
+
+    [AvaloniaFact]
+    public void OutputTextWrapsAndMapsRangesAcrossLinesAndEmptyDrafts()
+    {
+        var state = new TextFieldState("a😀b\nxyz", new(7, 1));
+        var field = new StateTextField { EditingState = state, Width = 95, OutputTransformation = b =>
+        {
+            b.Insert(0, "[");
+            if (b.Length >= 4) b.Replace(2, 4, "顔");
+            b.Append("]");
+        }};
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            var p = field.FindDescendantOfType<SecureTextPresenter>()!;
+            Assert.Equal("[a顔b\nxyz]", p.DisplayedText);
+            Assert.Equal(new TextSelection(7, 2), field.PresentedSelection);
+            var boxes = p.TextLayout.HitTestTextRange(1, 6).ToArray();
+            Assert.True(boxes.Length >= 2);
+            Assert.True(boxes[^1].Y > boxes[0].Y);
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            Assert.Equal(state.Text, request.Client!.SurroundingText);
+            Assert.Equal(state.Selection, request.Client.Selection);
+            Assert.Equal("[a顔b\nxyz]", ControlAutomationPeer.CreatePeerForElement(field)!.GetProvider<IValueProvider>()!.Value);
+            state.ClearText();
+            Assert.Equal("[]", p.DisplayedText);
+            Assert.Equal(new TextSelection(0, 0), state.Selection);
+            Assert.True(p.TextLayout.Width > 0);
+            field.OutputTransformation = b => { b.Insert(0, "**"); b.RevertAllChanges(); };
+            Assert.Equal("", p.DisplayedText);
+            state.SetTextAndSelectAll("abc");
+            Assert.Equal("abc", p.DisplayedText);
+            Assert.Equal(new TextSelection(0, 3), field.PresentedSelection);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task OutputFormattingPreservesTheRawDraftAndSkipsInsideInsertedText()
+    {
+        var state = new TextFieldState("123456", new(2, 2));
+        var field = new SearchBarInputField { EditingState = state, OutputTransformation = b =>
+        {
+            if (b.Length > 3) b.Insert(3, " -- ");
+            b.SelectAll();
+        }};
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            Assert.Equal(("123456", "123 -- 456"), (field.Text, presenter.DisplayedText));
+            Arrow(Key.Right);
+            Assert.Equal(new TextSelection(3, 3), field.PresentedSelection);
+            var left = presenter.CursorRectangle;
+            Arrow(Key.Right);
+            Assert.Equal(new TextSelection(7, 7), field.PresentedSelection);
+            var right = presenter.CursorRectangle;
+            Assert.True(right.X > left.X + 8);
+            Assert.Equal(new TextSelection(3, 3), state.Selection);
+            Arrow(Key.Right);
+            Arrow(Key.Left, true);
+            Assert.Equal(new TextSelection(4, 3), state.Selection);
+            Assert.Equal(new TextSelection(8, 7), field.PresentedSelection);
+            window.KeyTextInput("X");
+            Assert.Equal("123X56", state.Text);
+            field.Undo();
+            Assert.Equal("123456", state.Text);
+            state.Edit(b => b.Selection = new(5, 1));
+            field.Copy();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("23 -- 45", await window.Clipboard!.TryGetTextAsync());
+            foreach (var (x, expected) in new[] { (left.X + 1, 3), (right.X - 1, 7) })
+            {
+                var point = presenter.TranslatePoint(new(x, left.Center.Y), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Assert.Equal(new TextSelection(3, 3), state.Selection);
+                Assert.Equal(new TextSelection(expected, expected), field.PresentedSelection);
+            }
+            Arrow(Key.Back);
+            Assert.Equal("123456", state.Text);
+            Assert.Equal(new TextSelection(3, 3), field.PresentedSelection);
+            Arrow(Key.Back);
+            Assert.Equal("12456", state.Text);
+            field.OutputTransformation = b => b.Replace(0, b.Length, "****");
+            state.Edit(b => b.Selection = new(0, 0));
+            Arrow(Key.Right);
+            Assert.Equal(new TextSelection(5, 5), state.Selection);
+            field.OutputTransformation = null;
+            Assert.Equal("12456", field.Text);
+        }
+        finally { window.Close(); }
+        void Arrow(Key key, bool shift = false)
+        {
+            var modifiers = shift ? RawInputModifiers.Shift : RawInputModifiers.None;
+            var physical = key switch { Key.Left => PhysicalKey.ArrowLeft, Key.Right => PhysicalKey.ArrowRight, _ => PhysicalKey.Backspace };
+            window.KeyPress(key, modifiers, physical, null);
+            window.KeyRelease(key, modifiers, physical, null);
+        }
+    }
+
     [AvaloniaFact]
     public void ImeSelectionAndSelectAllUseOneUserEdit()
     {

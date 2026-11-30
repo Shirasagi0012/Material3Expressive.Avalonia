@@ -90,6 +90,7 @@ public sealed class TextFieldState : INotifyPropertyChanged
 public sealed class TextFieldBuffer
 {
     private readonly StringBuilder _text;
+    private readonly OutputOffsetMapping? _outputOffsets;
     private TextSelection _selection;
     public TextFieldChanges Changes { get; } = new();
     public string OriginalText { get; }
@@ -107,8 +108,9 @@ public sealed class TextFieldBuffer
         }
     }
 
-    internal TextFieldBuffer(string text, TextSelection selection)
+    internal TextFieldBuffer(string text, TextSelection selection, OutputOffsetMapping? outputOffsets = null)
     {
+        _outputOffsets = outputOffsets;
         _text = new(text);
         OriginalText = text;
         OriginalSelection = _selection = selection;
@@ -121,6 +123,7 @@ public sealed class TextFieldBuffer
         start = Math.Clamp(start, 0, Length);
         end = Math.Clamp(end, 0, Length);
         Changes.Track(start, end, text.Length);
+        _outputOffsets?.Record(start, end - start, text.Length);
         var left = Math.Min(_selection.Start, _selection.End);
         var right = Math.Max(_selection.Start, _selection.End);
         if (right >= start)
@@ -158,6 +161,7 @@ public sealed class TextFieldBuffer
     public void SelectAll() => Selection = new(0, Length);
     public void RevertAllChanges()
     {
+        _outputOffsets?.Record(0, Length, OriginalText.Length);
         _text.Clear().Append(OriginalText);
         _selection = OriginalSelection;
         Changes.Clear();

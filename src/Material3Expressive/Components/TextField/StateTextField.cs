@@ -28,6 +28,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state, this);
             WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state.UndoState, this);
             SetAndRaise(EditingStateProperty, ref _state, value);
+            InvalidateOutput();
             SubscribeState();
             ApplyState();
             this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
@@ -96,6 +97,8 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         try { base.OnPropertyChanged(change); }
         finally { _nativeChange--; }
         if (change.Property == LineLimitsProperty) ApplyLineLimits();
+        if (change.Property == OutputTransformationProperty) InvalidateOutput();
+        if (change.Property == TextProperty && OutputTransformation is not null) _anchorAtEnd = _cursorAtEnd = false;
         if (change.Property == IsUndoEnabledProperty && _state is not null) UpdateHistoryAvailability();
         if (change.Property == TextProperty || change.Property == CaretIndexProperty || change.Property == SelectionStartProperty || change.Property == SelectionEndProperty)
             CommitNativeValue();
@@ -121,6 +124,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (MoveOutputCursor(e)) return;
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         if (!e.Handled && IsUndoEnabled && !IsReadOnly && keys is not null)
         {

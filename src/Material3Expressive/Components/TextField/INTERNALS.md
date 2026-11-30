@@ -181,7 +181,7 @@ Compose 不同。内容真正变化时仍重新测量，不冻结布局，不保
 - 新状态编辑模型对应的 SearchBar API 不在此模板内；已有字符串输入、展开、建议列表和 Enter 提交
   由 [SearchBar](../SearchBar/README.md) 维护，不能将其概括为尚未实现
 - Compose keyboard options/action、任意非圆角 Shape、完整 Compose semantics
-- 状态式入口与原子缓冲区现见下文。富文本标注、输出转换及偏移映射仍未接入
+- 状态式入口、原子缓冲区、输出转换及 UTF-16 偏移映射见下文。富文本标注缓冲区仍未接入
 - SecureTextField 的 RevealLastTyped、密码 automation / IME 缺口由[该组件](../SecureTextField/README.md)维护；PasswordChar / RevealPassword 透传不启用安全策略
 
 **已观察到但未消除的差异：**
@@ -315,3 +315,11 @@ text-field-history 的两个 restore 场景共 36 次采样，参考端执行真
 固定 Core 的 TextInputSession.skiko.kt 通过 editUntransformedTextAsUser 接收平台的选区事务。StateTextField 将输入法客户端的 Selection 和 SelectAll 作为一次提案传给 InputTransformation。转换可拒绝或改写选区。共享状态观察者及客户端只收到最终选区；纯选区变化不产生撤销操作。预编辑、周边文本、光标位置和输入面板通知仍经原生客户端传递。
 
 2026-11-30 的 `state-text-field.filled.ime` 和 `outlined.ime` 分别经固定 Core 的 PlatformTextInputMethodRequest.editText 及 Avalonia 的真实客户端请求，覆盖定向选区与拒绝全选。运行 `20261130-023351-c80d6151` 中，20 个样本的文本、焦点、选区两端、提案次数全部相同，20 张整图仍有原文本框视觉差异。这里未操作实体 Windows 输入法或候选窗。
+
+### 输出转换与选择
+
+2026-11-30 维护者确认 StateTextField 及其搜索入口公开 `OutputTransformation`，以原文副本调用 `Action<TextFieldBuffer>`。固定 Foundation 的 OffsetMappingCalculator 按调用顺序记录每次插入、删除和替换；反向映射倒序读取同一记录。缓冲区的聚合 Changes 不足以重建这些边界。两个选区端点分别记住位于插入内容的哪一侧，删除隐藏区间时原文的多个位置也可落在同一显示位置。固定 Core 桌面平台的 TextInputSession.skiko.kt 读写原文，语义节点的 EditableText 和复制命令读取显示文本。
+
+Avalonia 原生 TextBox 保留原文、原文选区和平台输入客户端。模板先排版显示文本，使用映射的 TextLine 供原生光标、选区背景、滚动及指针命中查询。行的可见宽度、换行和实际绘制来自同一份排版。固定 Avalonia 12.1.5 的 TextLayout 在行外缓存文本长度，跨行选区依赖 TextRunBounds 的源长度，这两个内部入口受回归用例约束。普通字符串和安全密码字段保留各自原有的渲染路径。
+
+Filled 与 Outlined 各有两组双端用例，包含真鼠标点击、方向键穿过插入文本、反向选择、跨词移动、退格、整段替换、隐藏内容及希伯来文。运行 `20261130-032559-ba945392`、`032608-61fa7097`、`032618-33590a85`、`032627-853c14c3` 共 54 个采样，378 项原文、显示文本、两套选区和焦点读数相等；54 张整图仍有文字或光标栅格差异。控件测试另经搜索输入检查剪贴板、两侧指针命中、无障碍值、空草稿和替换回调，验证插入换行前后的光标坐标分别落在两行。真实平台输入法和屏幕阅读器仍待实机验证。

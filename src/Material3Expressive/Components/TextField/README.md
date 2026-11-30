@@ -188,7 +188,7 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 - 原生编辑行度量、换行与光标定位遵循 Avalonia/平台语义，自动高度可能与 Compose 不同
 - 标签 LineHeight 为 NaN 时使用原生自动行高，与固定行高的切换在动画中点离散发生；布局预留单独采用 BodySmall.LineHeight 标量，不将它当作自动文字的实际度量
 - 密码输入请阅读 [SecureTextField](../SecureTextField/README.md) 的安全边界；仅设置 `PasswordChar` / `RevealPassword` 不会启用其安全策略
-- 没有 Compose `TextFieldState`、输入/输出转换或完整 semantics 树；真实 Windows IME、系统剪贴板、触控及屏幕阅读器的验收范围见 [维护说明](INTERNALS.md#尚未实现与未经验证)
+- 原生 `TextBox` 入口使用 Avalonia 的编辑状态，支持共享草稿及输入、输出转换的入口是 `StateTextField`。完整 semantics 树、真实 Windows IME、系统剪贴板、触控及屏幕阅读器的验收范围见[维护说明](INTERNALS.md#尚未实现与未经验证)
 
 查看运行示例：`dotnet run --project src/Material3Expressive.Catalog -- --text-fields`。
 
@@ -258,6 +258,17 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
 ```
 
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
+
+`OutputTransformation` 可以格式化字段的显示文本。例如，Catalog 的六位预订编号按两组显示。
+
+```csharp
+editor.OutputTransformation = buffer =>
+{
+    if (buffer.Length > 3) buffer.Insert(3, "-");
+};
+```
+
+输入 `ABC123` 后会显示 `ABC-123`。保存、搜索提交、绑定的 `Text` 和共享草稿使用原文。应用设置选区时使用原文的 UTF-16 下标。点击或移动光标时，整段插入的分隔符只有两个可停留的边缘。复制选择会包含其间的显示分隔符。输出回调的选区修改会被丢弃，修改实际选区可使用 `EditingState.Edit`。多个字段可以共享草稿并分别设置输出格式。
 
 **API 迁移**　使用早期状态式字段的代码，将 `StateTextField.State` 和 `StateProperty` 分别改为 `EditingState` 和 `EditingStateProperty`。这样搜索输入也能同时公开编辑状态与已有的展开状态。
 

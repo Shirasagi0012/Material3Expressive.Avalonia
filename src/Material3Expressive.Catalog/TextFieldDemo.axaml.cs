@@ -19,6 +19,7 @@ public partial class TextFieldDemo : Window
         InitializeComponent();
         StateEditor.LineLimits = StatePreview.LineLimits = TextFieldLineLimits.MultiLine(2, 4);
         BookingCode.LineLimits = TextFieldLineLimits.SingleLine;
+        BookingCode.OutputTransformation = buffer => { if (buffer.Length > 3) buffer.Insert(3, "-"); };
         BookingCode.InputTransformation = TextFieldInputTransformation.MaxLength(6)
             .Then(new TextFieldInputTransformation(buffer =>
             {

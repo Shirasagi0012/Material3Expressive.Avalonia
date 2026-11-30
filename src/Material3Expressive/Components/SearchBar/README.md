@@ -294,3 +294,5 @@ bar.State = input.State = popup.State = restored;
 在收起栏和弹层各自的 `SearchBarInputField` 上设置 `State="{StaticResource Search}" EditingState="{StaticResource Query}"`。提交请求中从 `EditingState.Text` 读取已通过输入规则的查询。两处可以设置同一 `InputTransformation`。Catalog 的 **Search popup** 使用这一配置，选择结果会把查询替换为组件名，并把插入符放到末尾。
 
 搜索输入默认使用 `TextFieldLineLimits.SingleLine`，按 Enter 发出 `SearchRequested`。需要多行查询时可给收起与展开的输入同时设置 `TextFieldLineLimits.MultiLine(1, 3)`，此时 Enter 写入换行。Catalog 的搜索弹层提供“多行查询”开关。程序可始终从 `EditingState.Text` 获取原始查询，包括粘贴的换行。
+
+收起和展开的输入可以分别指定 `OutputTransformation`。例如显示带分隔符的预订编号时，从 `EditingState.Text` 提交原始编号。回调与选区规则见[状态式文本框](../TextField/README.md)。

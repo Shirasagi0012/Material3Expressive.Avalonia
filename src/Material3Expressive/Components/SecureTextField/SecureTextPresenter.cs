@@ -14,6 +14,7 @@ internal sealed class SecureTextPresenter : TextPresenter
     internal string DisplayedText { get { _ = TextLayout; return _displayedText; } }
     private string _displayedText = string.Empty;
     private TextFieldState? _projectionState;
+    private Action<TextFieldBuffer>? _projectionOutput;
     private bool _projectSingleLine;
 
     protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
@@ -33,33 +34,46 @@ internal sealed class SecureTextPresenter : TextPresenter
     protected override TextLayout CreateTextLayout()
     {
         var owner = TemplatedParent as SecureTextField;
+        var outputField = TemplatedParent as StateTextField;
+        if (outputField?.OutputTransformation is null || PasswordChar != default && !RevealPassword) outputField = null;
         // BasicTextField remembers the transformation by editing state. LineLimits
         // immediately changes layout and input, but is not itself a remember key.
-        if (TemplatedParent is StateTextField field && !ReferenceEquals(_projectionState, field.EditingState))
+        if (TemplatedParent is StateTextField field && (!ReferenceEquals(_projectionState, field.EditingState)
+            || _projectionOutput != field.OutputTransformation))
         {
             _projectionState = field.EditingState;
+            _projectionOutput = field.OutputTransformation;
             _projectSingleLine = field.LineLimits.IsSingleLine;
         }
         var hasLineBreaks = _projectionState is not null && (PasswordChar == default || RevealPassword)
             && ((Text?.IndexOfAny(['\r', '\n']) ?? -1) >= 0 || (PreeditText?.IndexOfAny(['\r', '\n']) ?? -1) >= 0);
         var projectBreaks = hasLineBreaks && _projectSingleLine;
         var limitToFirstLine = hasLineBreaks && TemplatedParent is StateTextField { LineLimits.IsSingleLine: true };
-        if (owner is null && !projectBreaks && !limitToFirstLine) return base.CreateTextLayout();
+        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine) return base.CreateTextLayout();
         using var native = base.CreateTextLayout();
         var source = Text ?? string.Empty;
         if (!string.IsNullOrEmpty(PreeditText)) source = source.Insert(CaretIndex, PreeditText);
         var text = source;
+        OutputOffsetMapping? outputMap = null;
+        if (outputField is not null)
+        {
+            (text, outputMap) = outputField.FormatOutput(source,
+                new(Math.Clamp(SelectionStart, 0, source.Length), Math.Clamp(SelectionEnd, 0, source.Length)));
+            hasLineBreaks = text.IndexOfAny(['\r', '\n']) >= 0;
+            projectBreaks = hasLineBreaks && _projectSingleLine;
+            limitToFirstLine = hasLineBreaks && outputField.LineLimits.IsSingleLine;
+        }
         var offsets = new List<int> { 0 };
         if (projectBreaks)
         {
-            text = source.Replace('\r', '\uFEFF').Replace('\n', ' ');
+            text = text.Replace('\r', '\uFEFF').Replace('\n', ' ');
             offsets.AddRange(Enumerable.Range(1, source.Length));
         }
         else if (limitToFirstLine)
         {
             // Avalonia adds an empty line after a final line break even with
             // maxLines=1. Shape only the visible prefix; its indices are unchanged.
-            text = source[..source.IndexOfAny(['\r', '\n'])];
+            text = text[..text.IndexOfAny(['\r', '\n'])];
             offsets.AddRange(Enumerable.Range(1, text.Length));
         }
         else if (owner is not null && owner.TextObfuscationMode != TextObfuscationMode.Visible)
@@ -97,6 +111,7 @@ internal sealed class SecureTextPresenter : TextPresenter
         else offsets.AddRange(Enumerable.Range(1, source.Length));
         int ToDisplay(int index)
         {
+            if (outputMap is not null) return Math.Min(text.Length, outputField!.DisplayOffset(outputMap, index));
             var match = offsets.BinarySearch(Math.Clamp(index, 0, offsets[^1]));
             return match >= 0 ? match : ~match;
         }
@@ -112,6 +127,12 @@ internal sealed class SecureTextPresenter : TextPresenter
             flowDirection: FlowDirection, maxWidth: native.MaxWidth, maxHeight: native.MaxHeight,
             maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
             fontFeatures: FontFeatures, textStyleOverrides: overrides);
+        if (outputMap is not null)
+        {
+            _displayedText = text;
+            OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length);
+            return visual;
+        }
         if (source.Length == text.Length || limitToFirstLine)
         {
             // The formatter adds a synthetic space only to obtain empty-line metrics.

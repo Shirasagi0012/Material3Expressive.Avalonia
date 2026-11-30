@@ -52,7 +52,8 @@ internal sealed partial class TextFieldLayout : Panel
     private bool Above => Position == TextFieldLabelPosition.Above && HasLabel;
     private bool SingleLine => _owner?.AcceptsReturn != true;
     private bool Outlined => _owner is { } o && MaterialTextField.GetOutlined(o);
-    private int Phase => _sourceFocused ? 1 : string.IsNullOrEmpty(_owner?.Text) ? 0 : 2;
+    private bool Empty => string.IsNullOrEmpty(_owner is StateTextField editor ? editor.PresentedText : _owner?.Text);
+    private int Phase => _sourceFocused ? 1 : Empty ? 0 : 2;
     private bool Expanded => HasLabel && !Above && !MaterialTextField.GetAlwaysMinimizeLabel(_owner!);
     private float LabelTarget => Phase == 0 && Expanded ? 0 : 1;
     private float ThicknessTarget => _owner is not { } owner ? 0f :
@@ -220,7 +221,7 @@ internal sealed partial class TextFieldLayout : Panel
         _suffix.IsVisible = _suffix.Content != null && affix > 0;
         _prefix.Opacity = _suffix.Opacity = affix;
         var placeholder = Math.Clamp(_placeholderAlpha?.Value ?? 0, 0, 1);
-        _placeholder.IsVisible = (_placeholder.Content != null) && string.IsNullOrEmpty(_owner.Text) && string.IsNullOrEmpty(_text?.PreeditText) && placeholder > 0;
+        _placeholder.IsVisible = (_placeholder.Content != null) && Empty && string.IsNullOrEmpty(_text?.PreeditText) && placeholder > 0;
         _placeholder.Opacity = placeholder;
         InvalidateMeasure(); InvalidateDecoration();
     }
