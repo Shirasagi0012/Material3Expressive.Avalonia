@@ -6,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -26,7 +27,8 @@ public class Snackbar : ContentControl
     public static readonly StyledProperty<IBrush?> ActionForegroundProperty = AvaloniaProperty.Register<Snackbar, IBrush?>(nameof(ActionForeground));
     public static readonly StyledProperty<IBrush?> DismissActionForegroundProperty = AvaloniaProperty.Register<Snackbar, IBrush?>(nameof(DismissActionForeground));
     public static readonly StyledProperty<IBrush?> DataActionForegroundProperty = AvaloniaProperty.Register<Snackbar, IBrush?>(nameof(DataActionForeground));
-    public static readonly StyledProperty<string> DismissActionTextProperty = AvaloniaProperty.Register<Snackbar, string>(nameof(DismissActionText), "Dismiss");
+    public static readonly StyledProperty<string> DismissActionTextProperty = AvaloniaProperty.Register<Snackbar, string>(
+        nameof(DismissActionText), defaultValue: null!, coerce: (_, text) => text ?? OverlayStrings.Get("SnackbarDismiss"));
 
     public ISnackbarData? Data { get => GetValue(DataProperty); set => SetValue(DataProperty, value); }
     public object? Action { get => GetValue(ActionProperty); set => SetValue(ActionProperty, value); }
@@ -48,7 +50,11 @@ public class Snackbar : ContentControl
     private Button? _dismissButton;
     private SnackbarLayout? _layout;
 
-    public Snackbar() => UpdateSlots();
+    public Snackbar()
+    {
+        CoerceValue(DismissActionTextProperty);
+        UpdateSlots();
+    }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         if (_actionButton is not null) _actionButton.Click -= OnAction;

@@ -179,3 +179,9 @@ SnackbarLayout 已物理放置槽，内部 ContentPresenter 仍使用 Avalonia R
 固定 AndroidX 与 Core 的 SnackbarHost.kt 调用 AccessibilityManager.calculateRecommendedTimeoutMillis，传入 containsIcons=true、containsText=true 和 actionLabel != null。Core 的 DefaultAccessibilityManager.skiko.kt 返回原始时长。Avalonia 将可选推荐策略暴露在 SnackbarHost，缺省采用同一桌面规则。返回 long.MaxValue 时等待业务操作，非正值在提交时结束请求。普通时长独立于动画帧计时；超过系统计时器单次上限的有限期限分段等待。
 
 snackbar-timeout-policy（20261128-211219-6ec90984）给两个真实宿主配置等价策略，在推荐的 650/1350ms 前一毫秒、到期无帧和退出动画各时刻采样。文本与带操作两例共 24 个采样，原始状态、动画及图像全部严格相等，重复稳定。
+
+## 窗格和关闭按钮的可访问名称
+
+固定 AndroidX 与桌面 Core 的 `SnackbarHost.kt` 用 `Strings.SnackbarPaneTitle` 发布窗格标题，`Snackbar.kt` 的数据重载从 `Strings.SnackbarDismiss` 取得关闭图标与提示的文本。桌面默认值来自固定 Core 的 `material3/l10n`。例如 en-US 为 Alert / Dismiss，fr-FR 为 Alerte / Fermer，zh-CN 为 提醒 / 关闭。宿主通过现有 `MaterialTranslations` 按语言、地区及英文回退选择翻译；这五个与对话框和抽屉共用的键见 [OverlayStrings.json](../../Foundation/Overlays/OverlayStrings.json)。
+
+`SnackbarHost` 的 `AutomationProperties.Name` 作为实际呈现窗格的名称回退。窗格自身的绑定、样式与本地名称优先，宿主改名时重新计算有效值。关闭按钮及其独立弹层的 PlainTooltip 均读取 `DismissActionText`。控件在创建时提供非空的语言默认值，主题在消息数据变化时按当前 UI 语言重新解析候选值，应用样式、绑定和本地文本遵循 Avalonia 原生优先级；清除覆盖后恢复本次语言的默认文本。行为及区域回退验证见 [OverlayAccessibleNameTests](../../../../tests/Material3Expressive.Tests/OverlayAccessibleNameTests.cs)。

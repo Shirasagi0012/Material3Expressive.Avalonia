@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
@@ -205,7 +206,7 @@ public abstract class NavigationDrawer : ContentControl
             if (CanDismiss) owner.Dismiss(false);
         }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
-        protected override string? GetNameCore() => string.IsNullOrEmpty(AutomationProperties.GetName(owner)) ? "Navigation menu" : base.GetNameCore();
+        protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : OverlayStrings.Get("NavigationMenu");
     }
 }
 
@@ -252,6 +253,6 @@ internal sealed class DrawerScrim : Border
             if (owner.IsEffectivelyVisible) owner.FindAncestorOfType<NavigationDrawer>()?.Dismiss(true);
         }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
-        protected override string? GetNameCore() => string.IsNullOrEmpty(AutomationProperties.GetName(owner)) ? "Close drawer" : base.GetNameCore();
+        protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : OverlayStrings.Get("CloseDrawer");
     }
 }

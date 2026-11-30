@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Animation.Easings;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -109,6 +110,8 @@ public class Dialog : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty && _modal is not null)
+            OverlayStrings.NotifyPaneNameChanged(_modal, AutomationProperties.GetName(_modal), change.GetOldValue<string?>(), "Dialog");
         if (change.Property == IsOpenProperty || change.Property == AnimateTransitionProperty) UpdatePresentation();
     }
 
@@ -285,6 +288,15 @@ public class Dialog : ContentControl
 
 internal sealed class DialogPresenter : ModalPresenter
 {
+    private string? DeclarationName => TemplatedParent is Dialog dialog ? AutomationProperties.GetName(dialog) : null;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty)
+            OverlayStrings.NotifyPaneNameChanged(this, change.GetOldValue<string?>(), DeclarationName, "Dialog");
+    }
+
     public DialogPresenter() => EscapeOnKeyDown = true;
     internal Control? Scrim;
     internal Action? OutsideReleased;
@@ -319,9 +331,9 @@ internal sealed class DialogPresenter : ModalPresenter
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new DialogPeer(this);
-    private sealed class DialogPeer(Control owner) : ControlAutomationPeer(owner)
+    private sealed class DialogPeer(DialogPresenter owner) : ControlAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
-        protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : "Dialog";
+        protected override string GetNameCore() => OverlayStrings.PaneName(base.GetNameCore(), owner.DeclarationName, "Dialog");
     }
 }

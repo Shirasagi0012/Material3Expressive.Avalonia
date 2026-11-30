@@ -230,3 +230,5 @@ drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样�
 `ModalScrim_ActionFollowsSettledValueWhileBackdropKeepsAnimating` 逐帧核对实际自动化子树、背景透明度和命中状态，含关闭、空画刷、透明画刷及禁用手势；`NonModalDrawer_HasNoScrimActionInAutomationTree` 覆盖永久式及可关闭式抽屉。
 
 固定两仓 NavigationDrawer.kt 的 Modal（411–420 行）及 Dismissible（534–543 行）在当前值为 Open 时给窗格提供 dismiss，PermanentDrawerSheet 只设置 paneTitle。Avalonia 将此动作映射为宿主组的 Invoke。它和选择模式独立，关闭、永久式及离开可视树时均不再提供 Invoke。打开时，禁用手势和移除 ScrimBrush 不妨碍辅助技术通过窗格本身关闭抽屉；已有句柄在关闭或卸载后不执行关闭。DrawerHost_DismissActionFollowsOpenStateIndependentlyOfScrim 覆盖这两种关闭入口的区别。
+
+固定 AndroidX 与 Core 的 NavigationDrawer.kt 以 Strings.NavigationMenu 命名窗格，以 Strings.CloseDrawer 命名遮罩关闭操作。抽屉、DrawerSheet 与可操作的 DrawerScrim 在 UIA 名称查询时从固定 Core 翻译表按当前 UI 语言读取默认值；各控件显式 AutomationProperties.Name 优先，清除后恢复译文。en-US 默认遮罩为 Close navigation menu，fr-FR 为 Fermer le menu de navigation。地区回退及覆盖验证见 [OverlayAccessibleNameTests](../../../../tests/Material3Expressive.Tests/OverlayAccessibleNameTests.cs)。

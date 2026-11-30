@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -149,8 +150,10 @@ public class SnackbarTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var host = new SnackbarHost();
         var window = DialogTests.Show(host, fluent: true);
+        var previousCulture = CultureInfo.CurrentUICulture;
         try
         {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             var request = host.State.ShowSnackbarAsync("Saved", "Undo", true, cancellationToken: cancellation.Token);
             Advance(clock, window, 30);
             var snackbar = host.GetVisualDescendants().OfType<Snackbar>().Single();
@@ -178,7 +181,12 @@ public class SnackbarTests
             Assert.Empty(host.GetVisualDescendants().OfType<Snackbar>());
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
-        finally { cancellation.Cancel(); window.Close(); }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+            cancellation.Cancel();
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

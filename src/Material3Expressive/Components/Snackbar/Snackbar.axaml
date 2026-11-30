@@ -3,6 +3,7 @@
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type m3:Snackbar}" TargetType="m3:Snackbar">
+      <Setter Property="DismissActionText" Value="{Binding Data, RelativeSource={RelativeSource Self}, Converter={x:Static m3:OverlayStrings.LocalizedSnackbarDismiss}}" />
       <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="VerticalAlignment" Value="Top" />
