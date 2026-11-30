@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             x:Class="ControlCatalog.Pages.Scaffolds.ScaffoldSandboxContent">
+  <m3:Scaffold x:Name="Journal" ContentWindowInsets="16,0,16,0">
+    <m3:Scaffold.TopBar>
+      <m3:TopAppBar Title="Travel journal" />
+    </m3:Scaffold.TopBar>
+
+    <m3:Scaffold.BottomBar>
+      <m3:BottomAppBar>
+        <m3:IconButton Symbol="Save" AutomationProperties.Name="Save entry" Click="SaveEntry" />
+      </m3:BottomAppBar>
+    </m3:Scaffold.BottomBar>
+
+    <m3:Scaffold.FloatingActionButton>
+      <m3:ExtendedFloatingActionButton Content="New entry" Icon="{m3:Symbol Add}" Click="NewEntry" />
+    </m3:Scaffold.FloatingActionButton>
+
+    <m3:Scaffold.SnackbarHost>
+      <m3:Snackbar x:Name="Notice" IsVisible="False">
+        <m3:Snackbar.DismissAction>
+          <m3:IconButton Symbol="Close" AutomationProperties.Name="Dismiss message" Click="DismissNotice" />
+        </m3:Snackbar.DismissAction>
+      </m3:Snackbar>
+    </m3:Scaffold.SnackbarHost>
+
+    <Border Padding="{Binding #Journal.ContentPadding}"
+            m3:MaterialWindowInsets.ConsumePadding="{Binding #Journal.ContentPadding}">
+      <ScrollViewer>
+        <StackPanel Margin="16" Spacing="12">
+          <TextBox x:Name="Entry" AcceptsReturn="True" MinLines="2" MaxLines="5"
+                   TextWrapping="Wrap" m3:MaterialTextField.Label="Journal entry"
+                   Text="An afternoon by the harbor." />
+          <ItemsControl x:Name="SavedEntries">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <m3:ListItem Content="{Binding}" LeadingContent="{m3:Symbol Bookmark}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </m3:Scaffold>
+</UserControl>

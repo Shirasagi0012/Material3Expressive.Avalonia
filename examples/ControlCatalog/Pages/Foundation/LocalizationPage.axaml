@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.LocalizationPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Regional Date Formats"
+                          AnchorId="regional-dates"
+                          Description="Culture determines date input order, month headings and the first weekday."
+                          ApiTags="m3:DatePicker.Culture, DisplayMode, SelectedDate">
+      <StackPanel Spacing="12">
+        <ComboBox x:Name="Region" SelectedIndex="0" HorizontalAlignment="Left"
+                  AutomationProperties.Name="Date region">
+          <ComboBoxItem Content="United States" Tag="en-US" />
+          <ComboBoxItem Content="United Kingdom" Tag="en-GB" />
+        </ComboBox>
+        <m3:DatePicker x:Name="RegionalDate" DisplayMode="Input" HorizontalAlignment="Left" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Clock Format"
+                          AnchorId="clock-format"
+                          Description="Set Is24Hour explicitly when a user preference overrides the regional clock format."
+                          ApiTags="m3:TimeInput, Is24Hour, SelectedTime">
+      <StackPanel Spacing="12">
+        <CheckBox x:Name="Use24Hour" Content="Use 24-hour time" IsChecked="True" />
+        <m3:TimeInput x:Name="RegionalTime" HorizontalAlignment="Left"
+                      Is24Hour="{Binding #Use24Hour.IsChecked}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.IconPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Symbol Weights"
+                          AnchorId="symbol-weights"
+                          ApiTags="m3:MaterialSymbol, Symbol, Weight, Fill">
+      <StackPanel Spacing="12">
+        <Slider x:Name="SymbolWeight" Minimum="100" Maximum="700" Value="400" AutomationProperties.Name="Icon weight" />
+        <WrapPanel ItemSpacing="16">
+          <m3:MaterialSymbol Symbol="Favorite" Width="40" Height="40" Weight="{Binding #SymbolWeight.Value}"
+                             AutomationProperties.Name="Favorite outline" />
+          <m3:MaterialSymbol Symbol="Favorite" Width="40" Height="40" Fill="1" Weight="{Binding #SymbolWeight.Value}"
+                             AutomationProperties.Name="Favorite filled" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Image Tint"
+                          AnchorId="image-tint"
+                          Description="Disabling tint preserves the source image’s colors."
+                          ApiTags="m3:MaterialIcon, Source, IsTintEnabled, ContentDescription">
+      <StackPanel Spacing="12">
+        <m3:MaterialIcon Width="48" Height="48" HorizontalAlignment="Left" ContentDescription="Bookmark"
+                         IsTintEnabled="{Binding #UseTint.IsChecked}">
+          <DrawingImage>
+            <GeometryDrawing Geometry="M 3,2 L 17,2 L 17,22 L 10,17 L 3,22 Z"
+                             Brush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Tertiary}}" />
+          </DrawingImage>
+        </m3:MaterialIcon>
+        <CheckBox x:Name="UseTint" Content="Use inherited foreground" IsChecked="True" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             x:Class="ControlCatalog.Pages.Scaffolds.NavigationDrawerSandboxContent">
+  <m3:ModalNavigationDrawer x:Name="Drawer">
+    <m3:ModalNavigationDrawer.DrawerContent>
+      <m3:ModalDrawerSheet State="{Binding #Drawer.State}">
+        <StackPanel x:Name="Mailboxes" Margin="12,16" Spacing="4">
+          <m3:NavigationDrawerItem Content="Inbox" Icon="{m3:Symbol Inbox}" Badge="4"
+                                   IsSelected="True" Click="OpenFolder" />
+          <m3:NavigationDrawerItem Content="Sent" Icon="{m3:Symbol Send}" Click="OpenFolder" />
+          <m3:NavigationDrawerItem Content="Archive" Icon="{m3:Symbol Archive}" Click="OpenFolder" />
+        </StackPanel>
+      </m3:ModalDrawerSheet>
+    </m3:ModalNavigationDrawer.DrawerContent>
+
+    <m3:TopAppBar x:Name="Toolbar" Title="Inbox" VerticalAlignment="Top">
+      <m3:TopAppBar.NavigationIcon>
+        <m3:IconButton Symbol="Menu" AutomationProperties.Name="Open mailboxes" Click="OpenDrawer" />
+      </m3:TopAppBar.NavigationIcon>
+    </m3:TopAppBar>
+  </m3:ModalNavigationDrawer>
+</UserControl>

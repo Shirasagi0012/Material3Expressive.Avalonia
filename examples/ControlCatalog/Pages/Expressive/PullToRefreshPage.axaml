@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.PullToRefreshPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Refresh Inbox"
+                          AnchorId="refresh-inbox"
+                          Description="At the top of the list, pull past the threshold and release."
+                          ApiTags="m3:PullToRefreshBox, RefreshRequested, IsRefreshing, ScrollViewer">
+      <StackPanel Spacing="12">
+        <m3:PullToRefreshBox x:Name="Inbox" Height="180" RefreshRequested="RequestRefresh">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+            <StackPanel>
+              <m3:ListItem Content="Studio" SupportingContent="Design review" />
+              <m3:ListItem Content="Alex" SupportingContent="Lunch tomorrow" />
+              <m3:ListItem Content="Travel desk" SupportingContent="Boarding pass" />
+              <m3:ListItem Content="Calendar" SupportingContent="Updated invitation" />
+            </StackPanel>
+          </ScrollViewer>
+        </m3:PullToRefreshBox>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="Refresh now" IsEnabled="{Binding !#Inbox.IsRefreshing}" Click="StartRefresh" />
+          <Button Content="Complete refresh" Theme="{StaticResource MaterialTonalButtonTheme}"
+                  IsEnabled="{Binding #Inbox.IsRefreshing}" Click="CompleteRefresh" />
+        </WrapPanel>
+        <TextBlock x:Name="LastSync" Text="Inbox is up to date" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Shared Indicator"
+                          AnchorId="shared-indicator"
+                          Description="A separate indicator can follow the same gesture and refresh state."
+                          ApiTags="m3:PullToRefreshLoadingIndicator, ActualState, DistanceFraction">
+      <StackPanel Spacing="8">
+        <m3:PullToRefreshLoadingIndicator State="{Binding #Inbox.ActualState}" IsRefreshing="{Binding #Inbox.IsRefreshing}"
+                                          HorizontalAlignment="Left" Height="96" />
+        <TextBlock Text="{Binding #Inbox.ActualState.DistanceFraction, StringFormat='Pull distance: {0:P0}'}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

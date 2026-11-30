@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.ScrollPhysicsPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Viewport Inertia"
+                          AnchorId="viewport-inertia"
+                          Description="A finite viewport lets the inner list scroll inside the catalog page."
+                          ApiTags="ScrollViewer, IsScrollInertiaEnabled, IsScrollChainingEnabled">
+      <StackPanel Spacing="12">
+        <CheckBox x:Name="AllowInertia" Content="Continue after release" IsChecked="True" />
+        <CheckBox x:Name="AllowChaining" Content="Hand off at the boundary" IsChecked="True" />
+        <ScrollViewer Height="140"
+                      IsScrollInertiaEnabled="{Binding #AllowInertia.IsChecked}"
+                      IsScrollChainingEnabled="{Binding #AllowChaining.IsChecked}">
+          <StackPanel Spacing="12" m3:MaterialText.Style="{m3:Typography TitleMedium}">
+            <TextBlock Text="Arrival" />
+            <TextBlock Text="Registration" />
+            <TextBlock Text="Opening remarks" />
+            <TextBlock Text="Workshop" />
+            <TextBlock Text="Lunch break" />
+            <TextBlock Text="Roundtable" />
+            <TextBlock Text="Closing remarks" />
+            <TextBlock Text="Departure" />
+          </StackPanel>
+        </ScrollViewer>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Snapping Wheel"
+                          AnchorId="snapping-wheel"
+                          Description="Use the wheel or arrow keys to settle on a minute."
+                          ApiTags="m3:ScrollField, ScrollFieldState.SelectedOption, TargetOption">
+      <StackPanel Spacing="8">
+        <m3:ScrollField x:Name="Minutes" Width="120" Height="160" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Minutes" />
+        <TextBlock Text="{Binding #Minutes.State.SelectedOption, StringFormat='Selected minute: {0:00}'}" />
+        <TextBlock Text="{Binding #Minutes.State.TargetOption, StringFormat='Target minute: {0:00}'}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.NumericUpDownPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Quantity Limits"
+                          AnchorId="numeric-limits"
+                          Description="Each stepper becomes unavailable at its limit."
+                          ApiTags="NumericUpDown, Minimum, Maximum, Increment">
+      <NumericUpDown Maximum="8" Minimum="1" Value="2"
+                     MaxWidth="320"
+                     m3:MaterialTextField.Label="Guests"
+                     m3:MaterialTextField.SupportingText="Up to eight guests" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Fractional Steps"
+                          AnchorId="numeric-fractions"
+                          ApiTags="MaterialOutlinedNumericUpDownTheme, FormatString, m3:MaterialTextField.Suffix">
+      <NumericUpDown MaxWidth="320"
+                     Theme="{StaticResource MaterialOutlinedNumericUpDownTheme}"
+                     Minimum="0" Maximum="25" Value="2.5" Increment="0.5"
+                     FormatString="0.0"
+                     m3:MaterialTextField.Label="Parcel weight"
+                     m3:MaterialTextField.Suffix="kg" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Custom Spinner"
+                          AnchorId="numeric-custom-spinner"
+                          Description="A standalone spinner delegates value changes to its Spin handler."
+                          ApiTags="ButtonSpinner, Spin, SpinDirection">
+      <ButtonSpinner Content="Standard"
+                     MaxWidth="320"
+                     AutomationProperties.Name="Shipping speed"
+                     Spin="ChangeShippingSpeed" />
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

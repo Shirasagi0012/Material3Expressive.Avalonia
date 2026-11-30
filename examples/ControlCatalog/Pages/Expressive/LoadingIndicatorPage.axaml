@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.LoadingIndicatorPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Ongoing Activity"
+                          AnchorId="ongoing-activity"
+                          ApiTags="m3:LoadingIndicator, m3:ContainedLoadingIndicator, IsIndeterminate">
+      <WrapPanel ItemSpacing="20" LineSpacing="12">
+        <m3:LoadingIndicator AutomationProperties.Name="Loading messages" />
+        <m3:ContainedLoadingIndicator AutomationProperties.Name="Checking for updates" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Transfer Progress"
+                          AnchorId="transfer-progress"
+                          Description="In determinate mode, progress from zero to one drives the shape directly."
+                          ApiTags="IsIndeterminate, Progress, m3:ContainedLoadingIndicator">
+      <StackPanel Spacing="12">
+        <m3:ContainedLoadingIndicator HorizontalAlignment="Left" IsIndeterminate="False"
+                                      Progress="{Binding #Transfer.Value}" AutomationProperties.Name="Transfer progress" />
+        <Slider x:Name="Transfer" Minimum="0" Maximum="1" Value="0.4" AutomationProperties.Name="Transfer progress" />
+        <TextBlock Text="{Binding #Transfer.Value, StringFormat='Transferred {0:P0}'}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

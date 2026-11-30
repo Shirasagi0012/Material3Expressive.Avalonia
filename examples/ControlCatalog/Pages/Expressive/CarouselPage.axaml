@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.CarouselPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Destination Browser"
+                          AnchorId="destination-browser"
+                          ApiTags="m3:HorizontalCarousel, m3:CarouselItem, Variant, ItemWidth, ScrollToItem">
+      <StackPanel Spacing="12">
+        <ComboBox x:Name="LayoutChoice" SelectedIndex="0" HorizontalAlignment="Left"
+                  x:DataType="ComboBoxItem" SelectedValueBinding="{Binding Tag}"
+                  AutomationProperties.Name="Carousel layout">
+          <ComboBoxItem Content="Multi-browse" Tag="{x:Static m3:CarouselVariant.MultiBrowse}" />
+          <ComboBoxItem Content="Centered hero" Tag="{x:Static m3:CarouselVariant.CenteredHero}" />
+          <ComboBoxItem Content="Uncontained" Tag="{x:Static m3:CarouselVariant.Uncontained}" />
+        </ComboBox>
+        <m3:HorizontalCarousel x:Name="Destinations" MaxWidth="480" Height="132" ItemWidth="216" ItemSpacing="8"
+                               Variant="{Binding #LayoutChoice.SelectedValue}">
+          <m3:CarouselItem CornerRadius="20" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}">
+            <TextBlock Text="Oslo" Margin="20" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimaryContainer}}" />
+          </m3:CarouselItem>
+          <m3:CarouselItem CornerRadius="20" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+            <TextBlock Text="Bergen" Margin="20" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+          </m3:CarouselItem>
+          <m3:CarouselItem CornerRadius="20" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.TertiaryContainer}}">
+            <TextBlock Text="Tromso" Margin="20" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnTertiaryContainer}}" />
+          </m3:CarouselItem>
+          <m3:CarouselItem CornerRadius="20" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+            <TextBlock Text="Alesund" Margin="20" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+          </m3:CarouselItem>
+        </m3:HorizontalCarousel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="Previous" Theme="{StaticResource MaterialOutlinedButtonTheme}" Click="PreviousDestination" />
+          <Button Content="Next" Theme="{StaticResource MaterialTonalButtonTheme}" Click="NextDestination" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Mixed Aspect Ratios"
+                          AnchorId="mixed-aspect-ratios"
+                          Description="Each item uses the scrolling viewport to mask its outer edges."
+                          ApiTags="m3:MultiAspectCarouselItem, Viewport, ScrollContentPresenter">
+      <ScrollViewer MaxWidth="400" Height="144" HorizontalScrollBarVisibility="Visible" VerticalScrollBarVisibility="Disabled">
+        <ScrollViewer.Template>
+          <ControlTemplate TargetType="ScrollViewer">
+            <Grid RowDefinitions="*,Auto">
+              <ScrollContentPresenter Name="PART_ContentPresenter" ClipToBounds="True"
+                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Offset="{TemplateBinding Offset}" CanHorizontallyScroll="True" />
+              <ScrollBar Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal" />
+            </Grid>
+          </ControlTemplate>
+        </ScrollViewer.Template>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <m3:MultiAspectCarouselItem Width="224" CornerRadius="16"
+                                      Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}">
+            <TextBlock Text="Harbor" Margin="16" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimaryContainer}}" />
+          </m3:MultiAspectCarouselItem>
+          <m3:MultiAspectCarouselItem Width="112" CornerRadius="16"
+                                      Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+            <TextBlock Text="Forest" Margin="16" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+          </m3:MultiAspectCarouselItem>
+          <m3:MultiAspectCarouselItem Width="280" CornerRadius="16"
+                                      Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.TertiaryContainer}}">
+            <TextBlock Text="Coast" Margin="16" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnTertiaryContainer}}" />
+          </m3:MultiAspectCarouselItem>
+        </StackPanel>
+      </ScrollViewer>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

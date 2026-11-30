@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.SearchBarPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="search-window"
+                          Description="The expanded editor fills the window and preserves the collapsed editor’s selection."
+                          ApiTags="m3:AppBarWithSearch, m3:ExpandedFullScreenSearchBar, SearchBarState">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Anchored Suggestions"
+                          AnchorId="search-popup"
+                          Description="Press Down in the focused field to open suggestions."
+                          ApiTags="m3:SearchBar, m3:ExpandedDockedSearchBar, SearchBarState, TextFieldState">
+      <Grid>
+        <Grid.Resources>
+          <m3:SearchBarState x:Key="PopupState" />
+          <m3:TextFieldState x:Key="PlaceQuery" />
+        </Grid.Resources>
+
+        <m3:SearchBar x:Name="PlaceSearch" HorizontalAlignment="Left" State="{StaticResource PopupState}">
+          <m3:SearchBarInputField x:Name="PlaceInput" PlaceholderText="Find a place"
+                                  m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}"
+                                  State="{StaticResource PopupState}" EditingState="{StaticResource PlaceQuery}" />
+        </m3:SearchBar>
+
+        <m3:ExpandedDockedSearchBar State="{StaticResource PopupState}" ClippingEnabled="True">
+          <m3:ExpandedDockedSearchBar.InputField>
+            <m3:SearchBarInputField PlaceholderText="Find a place" State="{StaticResource PopupState}"
+                                    EditingState="{StaticResource PlaceQuery}" SearchRequested="SubmitPlace" />
+          </m3:ExpandedDockedSearchBar.InputField>
+          <ScrollViewer>
+            <StackPanel>
+              <ItemsControl x:Name="Places">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <m3:ListItem Content="{Binding}" InteractionMode="Click" Click="ChoosePlace" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="NoPlaces" Margin="16" Text="No matching places" IsVisible="False" />
+            </StackPanel>
+          </ScrollViewer>
+        </m3:ExpandedDockedSearchBar>
+      </Grid>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Inline Search"
+                          AnchorId="inline-search"
+                          Description="The host handles expansion requests and decides when to close the search."
+                          ApiTags="m3:DockedSearchBar, IsExpanded, ExpansionRequested, CollapseRequested">
+      <StackPanel Spacing="8">
+        <m3:DockedSearchBar x:Name="InlineSearch" HorizontalAlignment="Left" CollapseRequested="CollapseInline">
+          <m3:DockedSearchBar.InputField>
+            <m3:SearchBarInputField x:Name="InlineInput" PlaceholderText="Search notes"
+                                    IsExpanded="{Binding #InlineSearch.IsExpanded}"
+                                    ExpansionRequested="ExpandInline" SearchRequested="SubmitInline" />
+          </m3:DockedSearchBar.InputField>
+          <StackPanel Margin="12" Spacing="8">
+            <TextBlock Text="Search scope" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+            <RadioButton GroupName="NotesScope" Content="All notebooks" IsChecked="True" />
+            <RadioButton x:Name="CurrentNotebookOnly" GroupName="NotesScope" Content="Current notebook" />
+            <Button Content="Apply search" Click="SubmitInline" />
+          </StackPanel>
+        </m3:DockedSearchBar>
+        <TextBlock x:Name="MatchingNotes" TextWrapping="Wrap" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

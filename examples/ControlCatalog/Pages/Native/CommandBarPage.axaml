@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.CommandBarPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Itinerary Commands"
+                          AnchorId="command-bar-editing"
+                          Description="Secondary commands stay in the overflow menu."
+                          ApiTags="CommandBar, CommandBarToggleButton, PrimaryCommands, SecondaryCommands">
+      <StackPanel Spacing="12">
+        <CommandBar>
+          <CommandBar.PrimaryCommands>
+            <CommandBarToggleButton x:Name="ShowPlatform" Label="Platform" Icon="{m3:Symbol Train}" IsChecked="True" />
+            <CommandBarToggleButton x:Name="ShowTime" Label="Time" Icon="{m3:Symbol Schedule}" IsChecked="True" />
+          </CommandBar.PrimaryCommands>
+          <CommandBar.SecondaryCommands>
+            <CommandBarButton Label="Show all details" Icon="{m3:Symbol Visibility}" Click="ShowAllDetails" />
+          </CommandBar.SecondaryCommands>
+        </CommandBar>
+        <WrapPanel ItemSpacing="12" LineSpacing="4">
+          <TextBlock Text="Riverside" />
+          <TextBlock Text="09:15" IsVisible="{Binding #ShowTime.IsChecked}" />
+          <TextBlock Text="Platform 2" IsVisible="{Binding #ShowPlatform.IsChecked}" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Icon Commands"
+                          AnchorId="command-bar-icons"
+                          Description="The command label supplies the tooltip in icon-only mode."
+                          ApiTags="MaterialCommandBarIconTheme, Label, Icon">
+      <CommandBar Theme="{StaticResource MaterialCommandBarIconTheme}">
+        <CommandBar.PrimaryCommands>
+          <CommandBarToggleButton Label="Pin" Icon="{m3:Symbol PushPin}" />
+          <CommandBarToggleButton Label="Bookmark" Icon="{m3:Symbol Bookmark}" />
+        </CommandBar.PrimaryCommands>
+      </CommandBar>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

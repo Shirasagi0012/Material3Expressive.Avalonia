@@ -1,10 +1,12 @@
 using ControlCatalog.Models;
+using ControlCatalog.Pages.Expressive;
 using ControlCatalog.Pages.Foundation;
 using ControlCatalog.Pages.Native;
 using ControlCatalog.Pages.Overview;
 using ControlCatalog.Pages.Scaffolds;
 using ControlCatalog.Pages.Shared;
 using MaterialSymbols;
+using Control = Avalonia.Controls.Control;
 
 namespace ControlCatalog.Services;
 
@@ -56,167 +58,244 @@ public sealed class CatalogRegistry
     public (CatalogChapter Chapter, CatalogNavEntry Entry)? FindEntryWithChapter(string entryId) =>
         _entries.TryGetValue(entryId, out var found) ? found : null;
 
-    private void Register(CatalogPageDefinition page) => _pages[page.PageId] = page;
-
-    private void RegisterPlanned(
-        string pageId,
-        string title,
-        string subtitle,
-        HeroArtworkKind artwork,
-        string? docsPath,
-        string? dualEntryGuide = null)
-    {
-        Register(new CatalogPageDefinition(
-            pageId,
-            title,
-            subtitle,
-            artwork,
-            [],
-            SourcePath: null,
-            DocsPath: docsPath,
-            CreateContent: null,
-            CrossLinks: null,
-            DualEntryGuide: dualEntryGuide));
-    }
+    private void Register(
+        string pageId, string title, string subtitle, HeroArtworkKind artwork,
+        string sourcePath, string docsPath, Func<CatalogPageContext, Control> createContent,
+        string? dualEntryGuide = null) =>
+        _pages.Add(pageId, new CatalogPageDefinition(pageId, title, subtitle, artwork, [],
+            SourcePath: $"examples/ControlCatalog/Pages/{sourcePath}", DocsPath: docsPath,
+            CreateContent: createContent, DualEntryGuide: dualEntryGuide));
 
     private void RegisterPages()
     {
-        // --- Implemented chapter sample pages ---
-
-        Register(new CatalogPageDefinition(
-            PageId: "getting-started",
-            Title: "Material 3 Expressive",
-            Subtitle: "Interactive component and capability guide for Avalonia.",
-            ArtworkKind: HeroArtworkKind.Overview,
-            KindBadges: [],
-            SourcePath: "examples/ControlCatalog/Pages/Overview/GettingStartedPage.axaml",
-            DocsPath: "docs/GETTING_STARTED.md",
-            CreateContent: ctx => new GettingStartedPage(ctx)));
-
-        Register(new CatalogPageDefinition(
-            PageId: "button",
-            Title: "Button",
-            Subtitle: "Native Avalonia buttons with Material themes, sizes, shapes, and feedback.",
-            ArtworkKind: HeroArtworkKind.Native,
-            KindBadges: [],
-            SourcePath: "examples/ControlCatalog/Pages/Native/ButtonPage.axaml",
-            DocsPath: "src/Material3Expressive/Components/Button/README.md",
-            CreateContent: _ => new ButtonPage()));
-
-        Register(new CatalogPageDefinition(
-            PageId: "textfield",
-            Title: "TextField",
-            Subtitle: "Native TextBox themes and stateful StateTextField editing.",
-            ArtworkKind: HeroArtworkKind.Expressive,
-            KindBadges: [],
-            SourcePath: "examples/ControlCatalog/Pages/Shared/TextFieldPage.axaml",
-            DocsPath: "src/Material3Expressive/Components/TextField/README.md",
-            CreateContent: _ => new TextFieldPage(),
-            DualEntryGuide: "Use native TextBox for standard bindings. Use m3:StateTextField for shared drafts, input/output transformations, or undo snapshots."));
-
-        Register(new CatalogPageDefinition(
-            PageId: "navigation-suite",
-            Title: "NavigationSuite",
-            Subtitle: "Adaptive navigation that switches layouts across window breakpoints.",
-            ArtworkKind: HeroArtworkKind.Scaffold,
-            KindBadges: [],
-            SourcePath: "examples/ControlCatalog/Pages/Scaffolds/NavigationSuitePage.axaml",
-            DocsPath: "src/Material3Expressive/Components/NavigationSuite/README.md",
-            CreateContent: ctx => new NavigationSuitePage(ctx)));
-
-        Register(new CatalogPageDefinition(
-            PageId: "theme-color",
-            Title: "Color & Density",
-            Subtitle: "Dynamic ColorScheme generation and Compact density tokens.",
-            ArtworkKind: HeroArtworkKind.Foundation,
-            KindBadges: [],
-            SourcePath: "examples/ControlCatalog/Pages/Foundation/ThemeAndColorPage.axaml",
-            DocsPath: "docs/ARCHITECTURE.md",
-            CreateContent: ctx => new ThemeAndColorPage(ctx)));
-
-        // --- Planned skeleton entries ---
+        Register("getting-started", "Material 3 Expressive", "Interactive component and capability guide for Avalonia.", HeroArtworkKind.Overview,
+            "Overview/GettingStartedPage.axaml", "docs/GETTING_STARTED.md",
+            ctx => new GettingStartedPage(ctx));
 
         // Chapter 2: Native Avalonia themes
-        RegisterPlanned("toggle-button", "ToggleButton", "Native ToggleButton themes, sizes, and shape morphing.", HeroArtworkKind.Native, "src/Material3Expressive/Components/ToggleButton/README.md");
-        RegisterPlanned("command-bar", "CommandBar", "Material theme for native toolbar and overflow commands.", HeroArtworkKind.Native, "src/Material3Expressive/Components/CommandBar/README.md");
-        RegisterPlanned("combo-box", "ComboBox", "Native ComboBox with Material fields and Expressive dropdown menus.", HeroArtworkKind.Native, "src/Material3Expressive/Components/ComboBox/README.md");
-        RegisterPlanned("numeric-up-down", "NumericUpDown", "Material themes for NumericUpDown and ButtonSpinner.", HeroArtworkKind.Native, "src/Material3Expressive/Components/NumericUpDown/README.md");
-        RegisterPlanned("checkbox", "CheckBox", "Native CheckBox with tri-state and animated checkmarks.", HeroArtworkKind.Native, "src/Material3Expressive/Components/CheckBox/README.md");
-        RegisterPlanned("radio-button", "RadioButton", "Native RadioButton with Material state layers and selection motion.", HeroArtworkKind.Native, "src/Material3Expressive/Components/RadioButton/README.md");
-        RegisterPlanned("switch", "ToggleSwitch", "Native ToggleSwitch with thumb scaling and icon slots.", HeroArtworkKind.Native, "src/Material3Expressive/Components/Switch/README.md");
-        RegisterPlanned("native-datetime-picker", "Native Pickers", "Material themes for native DatePicker, TimePicker, and CalendarDatePicker.", HeroArtworkKind.Native, "src/Material3Expressive/Components/DateTimePicker/README.md");
-        RegisterPlanned("expander", "Expander", "Native Expander with Material container and collapse motion.", HeroArtworkKind.Native, "src/Material3Expressive/Components/Expander/README.md");
-        RegisterPlanned("group-box", "GroupBox", "Material surface and header theme for native GroupBox.", HeroArtworkKind.Native, "src/Material3Expressive/Components/GroupBox/README.md");
-        RegisterPlanned("divider", "Separator", "Material horizontal and vertical divider themes for native Separator.", HeroArtworkKind.Native, "src/Material3Expressive/Components/Divider/README.md");
-        RegisterPlanned("primitives", "Primitives", "Material template overrides for GridSplitter, TableViewCell, and Window.", HeroArtworkKind.Native, "src/Material3Expressive/Components/Primitives/README.md");
+        Register("button", "Button", "Native Avalonia buttons with Material themes, sizes, shapes, and feedback.", HeroArtworkKind.Native,
+            "Native/ButtonPage.axaml", "src/Material3Expressive/Components/Button/README.md",
+            _ => new ButtonPage());
+        Register("toggle-button", "ToggleButton", "Keep an action selected between presses.", HeroArtworkKind.Native,
+            "Native/ToggleButtonPage.axaml", "src/Material3Expressive/Components/ToggleButton/README.md",
+            _ => new ToggleButtonPage());
+        Register("command-bar", "CommandBar", "Keep frequent commands within reach as the toolbar narrows.", HeroArtworkKind.Native,
+            "Native/CommandBarPage.axaml", "src/Material3Expressive/Components/CommandBar/README.md",
+            _ => new CommandBarPage());
+        Register("combo-box", "ComboBox", "Choose one item from a dropdown field.", HeroArtworkKind.Native,
+            "Native/ComboBoxPage.axaml", "src/Material3Expressive/Components/ComboBox/README.md",
+            _ => new ComboBoxPage());
+        Register("numeric-up-down", "NumericUpDown", "Edit a number by typing or stepping through allowed values.", HeroArtworkKind.Native,
+            "Native/NumericUpDownPage.axaml", "src/Material3Expressive/Components/NumericUpDown/README.md",
+            _ => new NumericUpDownPage());
+        Register("checkbox", "CheckBox", "Mark independent choices or represent a mixed selection.", HeroArtworkKind.Native,
+            "Native/CheckBoxPage.axaml", "src/Material3Expressive/Components/CheckBox/README.md",
+            _ => new CheckBoxPage());
+        Register("radio-button", "RadioButton", "Choose one option within a group.", HeroArtworkKind.Native,
+            "Native/RadioButtonPage.axaml", "src/Material3Expressive/Components/RadioButton/README.md",
+            _ => new RadioButtonPage());
+        Register("switch", "ToggleSwitch", "Turn a setting on or off.", HeroArtworkKind.Native,
+            "Native/ToggleSwitchPage.axaml", "src/Material3Expressive/Components/Switch/README.md",
+            _ => new ToggleSwitchPage());
+        Register("native-datetime-picker", "Native Pickers", "Collect dates and times with native Avalonia pickers.", HeroArtworkKind.Native,
+            "Native/NativePickersPage.axaml", "src/Material3Expressive/Components/DateTimePicker/README.md",
+            _ => new NativePickersPage());
+        Register("expander", "Expander", "Reveal details while keeping their heading visible.", HeroArtworkKind.Native,
+            "Native/ExpanderPage.axaml", "src/Material3Expressive/Components/Expander/README.md",
+            _ => new ExpanderPage());
+        Register("group-box", "GroupBox", "Group related settings under one heading.", HeroArtworkKind.Native,
+            "Native/GroupBoxPage.axaml", "src/Material3Expressive/Components/GroupBox/README.md",
+            _ => new GroupBoxPage());
+        Register("divider", "Separator", "Separate neighboring sections or actions.", HeroArtworkKind.Native,
+            "Native/SeparatorPage.axaml", "src/Material3Expressive/Components/Divider/README.md",
+            _ => new SeparatorPage());
+        Register("primitives", "Primitives", "Resize panes and present tabular data using native controls.", HeroArtworkKind.Native,
+            "Native/PrimitivesPage.axaml", "src/Material3Expressive/Components/Primitives/README.md",
+            _ => new PrimitivesPage());
 
         // Shared dual-entry pages
-        RegisterPlanned("secure-textfield", "SecureTextField", "Password input with obfuscation modes and security boundaries.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/SecureTextField/README.md",
-            "Use native TextBox for basic password styling. Use m3:SecureTextField for last-character reveal and clipboard/selection restrictions.");
-        RegisterPlanned("slider", "Slider", "Native single-thumb Slider and dual-thumb RangeSlider.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Slider/README.md",
+        Register("textfield", "TextField", "Edit text directly or share a draft between fields.", HeroArtworkKind.Expressive,
+            "Shared/TextFieldPage.axaml", "src/Material3Expressive/Components/TextField/README.md",
+            _ => new TextFieldPage(),
+            "Use native TextBox for standard bindings. Use m3:StateTextField for shared drafts, input/output transformations, or undo snapshots.");
+        Register("secure-textfield", "SecureTextField", "Choose how password input is displayed and edited.", HeroArtworkKind.Expressive,
+            "Shared/SecureTextFieldPage.axaml", "src/Material3Expressive/Components/SecureTextField/README.md",
+            _ => new SecureTextFieldPage(),
+            "Use TextBox to mask a password. Use m3:SecureTextField to restrict copying and briefly reveal newly typed characters.");
+        Register("slider", "Slider", "Select a value or an interval along a track.", HeroArtworkKind.Expressive,
+            "Shared/SliderPage.axaml", "src/Material3Expressive/Components/Slider/README.md",
+            _ => new SliderPage(),
             "Use native Slider for single values. Use m3:RangeSlider for dual-thumb ranges and state snapshots.");
-        RegisterPlanned("menu", "Menu", "Native MenuFlyout/MenuBar themes and controlled DropdownMenu.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Menu/README.md",
-            "Use native MenuFlyout or MenuBar for standard desktop menus. Use m3:DropdownMenu for controlled expansion and Expressive group styling.");
-        RegisterPlanned("tab-row", "TabRow", "Native TabControl theme and standalone Primary/Secondary TabRow.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/TabRow/README.md",
-            "Use native TabControl for standard page switching. Use m3:PrimaryTabRow or SecondaryTabRow for custom indicators and scroll state.");
-        RegisterPlanned("tooltip", "Tooltip", "Native ToolTip theme, TooltipBox overlays, and interactive TooltipLabel.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Tooltip/README.md",
-            "Use native ToolTip.Tip for plain text hints. Use m3:TooltipBox or TooltipLabel for rich actions, carets, or shared interaction sources.");
-        RegisterPlanned("progress-indicator", "ProgressIndicator", "Native ProgressBar theme and linear, circular, and wavy indicators.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/ProgressIndicator/README.md",
-            "Use native ProgressBar for standard horizontal bars. Use m3:ProgressIndicator for circular or Expressive wavy progress.");
-        RegisterPlanned("scroll-viewport", "Scroll Viewport", "Native ScrollViewer/ScrollBar themes and zoomable ScrollView.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/ScrollViewer/README.md",
-            "Use native ScrollViewer for standard lists and pages. Use m3:ScrollView for 2D panning and zoom.");
+        Register("menu", "Menu", "Present related commands in a menu.", HeroArtworkKind.Expressive,
+            "Shared/MenuPage.axaml", "src/Material3Expressive/Components/Menu/README.md",
+            _ => new MenuPage(),
+            "Use Menu or MenuFlyout for desktop commands. Use m3:DropdownMenuPopup with m3:DropdownMenuGroup for grouped Expressive menus.");
+        Register("tab-row", "TabRow", "Switch between related views with tabs.", HeroArtworkKind.Expressive,
+            "Shared/TabRowPage.axaml", "src/Material3Expressive/Components/TabRow/README.md",
+            _ => new TabRowPage(),
+            "Use TabControl to switch content with its tabs. Use m3:TabRow when the application owns the content and selection.");
+        Register("tooltip", "Tooltip", "Give an action a short explanation.", HeroArtworkKind.Expressive,
+            "Shared/TooltipPage.axaml", "src/Material3Expressive/Components/Tooltip/README.md",
+            _ => new TooltipPage(),
+            "Use ToolTip.Tip for a short hint. Use m3:TooltipBox for rich content or m3:TooltipLabel for shared interaction feedback.");
+        Register("progress-indicator", "ProgressIndicator", "Communicate progress while work is underway.", HeroArtworkKind.Expressive,
+            "Shared/ProgressIndicatorPage.axaml", "src/Material3Expressive/Components/ProgressIndicator/README.md",
+            _ => new ProgressIndicatorPage(),
+            "Use ProgressBar for native progress bindings. Use Material indicators for circular tracks or wave motion.");
+        Register("scroll-viewport", "Scroll Viewport", "Explore content beyond the visible viewport.", HeroArtworkKind.Expressive,
+            "Shared/ScrollViewportPage.axaml", "src/Material3Expressive/Components/ScrollViewer/README.md",
+            _ => new ScrollViewportPage(),
+            "Use ScrollViewer for scrolling content. Use SmoothScroll’s ScrollView when users also need to pan and zoom.");
 
         // Chapter 3: Material 3 dedicated components
-        RegisterPlanned("icon-button", "IconButton", "Icon actions and controlled IconToggleButton variants.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/IconButton/README.md");
-        RegisterPlanned("split-button", "SplitButton", "Primary action paired with a trailing menu or toggle button.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/SplitButton/README.md");
-        RegisterPlanned("button-group", "ButtonGroup", "Expressive button groups with press expansion and overflow.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/ButtonGroup/README.md");
-        RegisterPlanned("segmented-button", "SegmentedButton", "Single- and multi-select segmented button rows.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/SegmentedButton/README.md");
-        RegisterPlanned("fab", "FloatingActionButton", "Standard, extended, toggle, and menu FAB variants.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/FloatingActionButton/README.md");
-        RegisterPlanned("floating-toolbar", "FloatingToolbar", "Horizontal and vertical floating toolbars with scroll collapse.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/FloatingToolbar/README.md");
-        RegisterPlanned("chip", "Chip", "Assist, suggestion, filter, and input chips with shape morphing.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Chip/README.md");
-        RegisterPlanned("exposed-dropdown", "ExposedDropdownMenu", "Controlled dropdown menu anchored to a text field.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/ExposedDropdownMenu/README.md");
-        RegisterPlanned("scroll-field", "ScrollField", "Snapping wheel picker for discrete values.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/ScrollField/README.md");
-        RegisterPlanned("m3-date-picker", "DatePicker", "Material calendar, range picker, input mode, and dialogs.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/DatePicker/README.md");
-        RegisterPlanned("m3-time-picker", "TimePicker", "Clock dial, numeric input, wheel picker, and dialogs.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/TimePicker/README.md");
-        RegisterPlanned("surface", "MaterialSurface", "Container with tonal elevation, shadows, shapes, and interactive variants.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Surface/README.md");
-        RegisterPlanned("card", "Card", "Filled, elevated, and outlined cards with weighted column layouts.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Card/README.md");
-        RegisterPlanned("list-item", "ListItem", "Standard list rows and Expressive segmented list items.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/ListItem/README.md");
-        RegisterPlanned("text", "Text", "Auto-sizing MaterialTextBlock and inline TextLinkHost.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Text/README.md");
-        RegisterPlanned("icon", "Icon", "Tinted image icons and variable-font MaterialSymbol.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Icon/README.md");
-        RegisterPlanned("badge", "Badge", "Dot and counter badges anchored with BadgedBox.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Badge/README.md");
-        RegisterPlanned("carousel", "Carousel", "Multi-aspect and keyline carousels with item masking.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Carousel/README.md");
-        RegisterPlanned("swipe-to-dismiss", "SwipeToDismissBox", "Directional swipe gestures with background slots and confirmation.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/SwipeToDismissBox/README.md");
-        RegisterPlanned("pull-to-refresh", "PullToRefresh", "Physics-driven pull-to-refresh container and morphing indicator.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/PullToRefresh/README.md");
-        RegisterPlanned("drag-handle", "DragHandle", "Vertical pane handle with hover, press, and drag morphing.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/DragHandle/README.md");
-        RegisterPlanned("alert-dialog", "AlertDialog", "In-window modal dialogs with controlled dismissal.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/AlertDialog/README.md");
-        RegisterPlanned("snackbar", "Snackbar", "Queued transient messages with optional actions.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/Snackbar/README.md");
-        RegisterPlanned("loading-indicator", "LoadingIndicator", "Morphing polygon loading indicator.", HeroArtworkKind.Expressive, "src/Material3Expressive/Components/LoadingIndicator/README.md");
+        Register("icon-button", "IconButton", "Use a symbol for a compact action or toggle.", HeroArtworkKind.Expressive,
+            "Expressive/IconButtonPage.axaml", "src/Material3Expressive/Components/IconButton/README.md",
+            _ => new IconButtonPage());
+        Register("split-button", "SplitButton", "Pair a frequent action with related options.", HeroArtworkKind.Expressive,
+            "Expressive/SplitButtonPage.axaml", "src/Material3Expressive/Components/SplitButton/README.md",
+            _ => new SplitButtonPage());
+        Register("button-group", "ButtonGroup", "Keep related actions together as space changes.", HeroArtworkKind.Expressive,
+            "Expressive/ButtonGroupPage.axaml", "src/Material3Expressive/Components/ButtonGroup/README.md",
+            _ => new ButtonGroupPage());
+        Register("segmented-button", "SegmentedButton", "Choose from a small set of related options.", HeroArtworkKind.Expressive,
+            "Expressive/SegmentedButtonPage.axaml", "src/Material3Expressive/Components/SegmentedButton/README.md",
+            _ => new SegmentedButtonPage());
+        Register("fab", "FloatingActionButton", "Keep a primary action within reach.", HeroArtworkKind.Expressive,
+            "Expressive/FloatingActionButtonPage.axaml", "src/Material3Expressive/Components/FloatingActionButton/README.md",
+            _ => new FloatingActionButtonPage());
+        Register("floating-toolbar", "FloatingToolbar", "Group contextual actions in a floating toolbar.", HeroArtworkKind.Expressive,
+            "Expressive/FloatingToolbarPage.axaml", "src/Material3Expressive/Components/FloatingToolbar/README.md",
+            _ => new FloatingToolbarPage());
+        Register("chip", "Chip", "Represent a choice or action in a compact label.", HeroArtworkKind.Expressive,
+            "Expressive/ChipPage.axaml", "src/Material3Expressive/Components/Chip/README.md",
+            _ => new ChipPage());
+        Register("exposed-dropdown", "ExposedDropdownMenu", "Choose from suggestions anchored to an input field.", HeroArtworkKind.Expressive,
+            "Expressive/ExposedDropdownMenuPage.axaml", "src/Material3Expressive/Components/ExposedDropdownMenu/README.md",
+            _ => new ExposedDropdownMenuPage());
+        Register("scroll-field", "ScrollField", "Scroll through discrete values that snap into place.", HeroArtworkKind.Expressive,
+            "Expressive/ScrollFieldPage.axaml", "src/Material3Expressive/Components/ScrollField/README.md",
+            _ => new ScrollFieldPage());
+        Register("m3-date-picker", "DatePicker", "Select a date or range for a reservation.", HeroArtworkKind.Expressive,
+            "Expressive/DatePickerPage.axaml", "src/Material3Expressive/Components/DatePicker/README.md",
+            _ => new DatePickerPage());
+        Register("m3-time-picker", "TimePicker", "Set a time by pointing, typing or scrolling.", HeroArtworkKind.Expressive,
+            "Expressive/TimePickerPage.axaml", "src/Material3Expressive/Components/TimePicker/README.md",
+            _ => new TimePickerPage());
+        Register("surface", "MaterialSurface", "Give content a shaped surface with adjustable elevation.", HeroArtworkKind.Expressive,
+            "Expressive/SurfacePage.axaml", "src/Material3Expressive/Components/Surface/README.md",
+            _ => new SurfacePage());
+        Register("card", "Card", "Keep related content and actions together.", HeroArtworkKind.Expressive,
+            "Expressive/CardPage.axaml", "src/Material3Expressive/Components/Card/README.md",
+            _ => new CardPage());
+        Register("list-item", "ListItem", "Arrange related information into scannable rows.", HeroArtworkKind.Expressive,
+            "Expressive/ListItemPage.axaml", "src/Material3Expressive/Components/ListItem/README.md",
+            _ => new ListItemPage());
+        Register("text", "Text", "Fit text to its space and embed actions in prose.", HeroArtworkKind.Expressive,
+            "Expressive/TextPage.axaml", "src/Material3Expressive/Components/Text/README.md",
+            _ => new TextPage());
+        Register("icon", "Icon", "Use a symbol or a tinted image inside a component.", HeroArtworkKind.Expressive,
+            "Expressive/IconPage.axaml", "src/Material3Expressive/Components/Icon/README.md",
+            _ => new IconPage());
+        Register("badge", "Badge", "Attach a small status or count to another element.", HeroArtworkKind.Expressive,
+            "Expressive/BadgePage.axaml", "src/Material3Expressive/Components/Badge/README.md",
+            _ => new BadgePage());
+        Register("carousel", "Carousel", "Browse a collection by moving between items.", HeroArtworkKind.Expressive,
+            "Expressive/CarouselPage.axaml", "src/Material3Expressive/Components/Carousel/README.md",
+            _ => new CarouselPage());
+        Register("swipe-to-dismiss", "SwipeToDismissBox", "Reveal a message action by swiping horizontally.", HeroArtworkKind.Expressive,
+            "Expressive/SwipeToDismissPage.axaml", "src/Material3Expressive/Components/SwipeToDismissBox/README.md",
+            _ => new SwipeToDismissPage());
+        Register("pull-to-refresh", "PullToRefresh", "Pull a scrolling view to request fresh content.", HeroArtworkKind.Expressive,
+            "Expressive/PullToRefreshPage.axaml", "src/Material3Expressive/Components/PullToRefresh/README.md",
+            _ => new PullToRefreshPage());
+        Register("drag-handle", "DragHandle", "Give a draggable boundary a visible grip.", HeroArtworkKind.Expressive,
+            "Expressive/DragHandlePage.axaml", "src/Material3Expressive/Components/DragHandle/README.md",
+            _ => new DragHandlePage());
+        Register("alert-dialog", "AlertDialog", "Ask for a decision before carrying out an action.", HeroArtworkKind.Expressive,
+            "Expressive/AlertDialogPage.axaml", "src/Material3Expressive/Components/AlertDialog/README.md",
+            _ => new AlertDialogPage());
+        Register("snackbar", "Snackbar", "Acknowledge an action and offer a brief chance to undo it.", HeroArtworkKind.Expressive,
+            "Expressive/SnackbarPage.axaml", "src/Material3Expressive/Components/Snackbar/README.md",
+            _ => new SnackbarPage());
+        Register("loading-indicator", "LoadingIndicator", "Signal ongoing work with a shape that changes over time.", HeroArtworkKind.Expressive,
+            "Expressive/LoadingIndicatorPage.axaml", "src/Material3Expressive/Components/LoadingIndicator/README.md",
+            _ => new LoadingIndicatorPage());
 
         // Chapter 4: Scaffolds & adaptive layouts
-        RegisterPlanned("window-size-class", "WindowSizeClass", "Breakpoint classification and adaptive posture info.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/WindowSizeClass/README.md");
-        RegisterPlanned("pane-scaffold", "PaneScaffold", "Adaptive list-detail and supporting pane layouts.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/PaneScaffold/README.md");
-        RegisterPlanned("navigation-bar", "NavigationBar", "Standard and short bottom navigation bars.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/NavigationBar/README.md");
-        RegisterPlanned("navigation-rail", "NavigationRail", "Compact, expandable wide, and modal navigation rails.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/WideNavigationRail/README.md");
-        RegisterPlanned("navigation-drawer", "NavigationDrawer", "Permanent, dismissible, and modal drawers with predictive back.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/NavigationDrawer/README.md");
-        RegisterPlanned("scaffold", "Scaffold", "Top bar, bottom bar, FAB, snackbar, and insets coordination.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/Scaffold/README.md");
-        RegisterPlanned("app-bar", "AppBar", "Top and bottom app bars with scroll collapse behaviors.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/AppBar/README.md");
-        RegisterPlanned("bottom-sheet", "BottomSheet", "Modal, standard, and scaffold-hosted bottom sheets.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/BottomSheet/README.md");
-        RegisterPlanned("search-bar", "SearchBar", "Docked, popup, full-screen, and app-bar search flows.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/SearchBar/README.md");
-        RegisterPlanned("scrim", "Scrim", "Animated backdrop overlay for modal layers.", HeroArtworkKind.Scaffold, "src/Material3Expressive/Components/Scrim/README.md");
+        Register("navigation-suite", "NavigationSuite", "Adaptive navigation that switches layouts across window breakpoints.", HeroArtworkKind.Scaffold,
+            "Scaffolds/NavigationSuitePage.axaml", "src/Material3Expressive/Components/NavigationSuite/README.md",
+            ctx => new NavigationSuitePage(ctx));
+        Register("window-size-class", "WindowSizeClass", "Adapt a layout to the available window size.", HeroArtworkKind.Scaffold,
+            "Scaffolds/WindowSizeClassPage.axaml", "src/Material3Expressive/Components/WindowSizeClass/README.md",
+            ctx => new WindowSizeClassPage(ctx));
+        Register("pane-scaffold", "PaneScaffold", "Keep list and detail views usable as space changes.", HeroArtworkKind.Scaffold,
+            "Scaffolds/PaneScaffoldPage.axaml", "src/Material3Expressive/Components/PaneScaffold/README.md",
+            ctx => new PaneScaffoldPage(ctx));
+        Register("navigation-bar", "NavigationBar", "Place primary destinations along the bottom edge.", HeroArtworkKind.Scaffold,
+            "Scaffolds/NavigationBarPage.axaml", "src/Material3Expressive/Components/NavigationBar/README.md",
+            _ => new NavigationBarPage());
+        Register("navigation-rail", "NavigationRail", "Place navigation beside the current destination.", HeroArtworkKind.Scaffold,
+            "Scaffolds/NavigationRailPage.axaml", "src/Material3Expressive/Components/WideNavigationRail/README.md",
+            ctx => new NavigationRailPage(ctx));
+        Register("navigation-drawer", "NavigationDrawer", "Give destinations a labeled navigation panel.", HeroArtworkKind.Scaffold,
+            "Scaffolds/NavigationDrawerPage.axaml", "src/Material3Expressive/Components/NavigationDrawer/README.md",
+            ctx => new NavigationDrawerPage(ctx));
+        Register("scaffold", "Scaffold", "Position page content around bars and floating actions.", HeroArtworkKind.Scaffold,
+            "Scaffolds/ScaffoldPage.axaml", "src/Material3Expressive/Components/Scaffold/README.md",
+            ctx => new ScaffoldPage(ctx));
+        Register("app-bar", "AppBar", "Keep screen titles and actions alongside scrolling content.", HeroArtworkKind.Scaffold,
+            "Scaffolds/AppBarPage.axaml", "src/Material3Expressive/Components/AppBar/README.md",
+            ctx => new AppBarPage(ctx));
+        Register("bottom-sheet", "BottomSheet", "Present supporting content from the bottom edge.", HeroArtworkKind.Scaffold,
+            "Scaffolds/BottomSheetPage.axaml", "src/Material3Expressive/Components/BottomSheet/README.md",
+            ctx => new BottomSheetPage(ctx));
+        Register("search-bar", "SearchBar", "Collect a search query and present matching results.", HeroArtworkKind.Scaffold,
+            "Scaffolds/SearchBarPage.axaml", "src/Material3Expressive/Components/SearchBar/README.md",
+            ctx => new SearchBarPage(ctx));
+        Register("scrim", "Scrim", "Draw attention to a layer above the current view.", HeroArtworkKind.Scaffold,
+            "Scaffolds/ScrimPage.axaml", "src/Material3Expressive/Components/Scrim/README.md",
+            _ => new ScrimPage());
 
         // Chapter 5: Foundations
-        RegisterPlanned("foundation-typography", "Typography", "Type roles, inheritance, and emphasized styles.", HeroArtworkKind.Foundation, "src/Material3Expressive/Foundation/Typography/README.md");
-        RegisterPlanned("foundation-symbols", "Symbols & Icons", "Variable-font axes and icon slot sizing.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
-        RegisterPlanned("foundation-shapes", "Shapes", "Rounded corners, cut corners, and polygon outlines.", HeroArtworkKind.Foundation, "src/Material3Expressive/Components/Surface/README.md");
-        RegisterPlanned("foundation-elevation", "Elevation", "Tonal elevation accumulation and Skia shadows.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
-        RegisterPlanned("foundation-interaction", "Interaction", "Shared MaterialInteractionSource, ripples, and inset focus rings.", HeroArtworkKind.Foundation, "src/Material3Expressive/Foundation/Interaction/README.md");
-        RegisterPlanned("foundation-min-size", "Touch Targets", "Minimum interactive sizing separate from visual bounds.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
-        RegisterPlanned("foundation-motion", "Motion", "Expressive spring specs, shared clock, and interruption.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
-        RegisterPlanned("foundation-insets", "Window Insets", "Nested inset consumption and padding propagation.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
-        RegisterPlanned("foundation-arrangement", "Arrangement & RTL", "Logical and absolute horizontal layout arrangement.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
-        RegisterPlanned("foundation-scroll", "Scroll Physics", "SmoothScroll inertia, nested consumption, and fling snapping.", HeroArtworkKind.Foundation, "modules/SmoothScroll.Avalonia/README.md");
-        RegisterPlanned("foundation-overlays", "Overlay Hosting", "TopLevel modal layers, focus traps, and dismissal.", HeroArtworkKind.Foundation, "src/Material3Expressive/Foundation/Overlays/README.md");
-        RegisterPlanned("foundation-localization", "Localization", "Translations, date/time formatting, and bidirectional layout.", HeroArtworkKind.Foundation, "docs/ARCHITECTURE.md");
+        Register("theme-color", "Color & Density", "Set colors and spacing across the catalog.", HeroArtworkKind.Foundation,
+            "Foundation/ThemeAndColorPage.axaml", "docs/ARCHITECTURE.md",
+            ctx => new ThemeAndColorPage(ctx));
+        Register("foundation-typography", "Typography", "Give text a role and inherit its metrics across a layout.", HeroArtworkKind.Foundation,
+            "Foundation/TypographyPage.axaml", "src/Material3Expressive/Foundation/Typography/README.md",
+            _ => new TypographyPage());
+        Register("foundation-symbols", "Symbols & Icons", "Size and tune symbols for their place in a control.", HeroArtworkKind.Foundation,
+            "Foundation/SymbolsPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new SymbolsPage());
+        Register("foundation-shapes", "Shapes", "Apply a shared outline to a component’s surface.", HeroArtworkKind.Foundation,
+            "Foundation/ShapesPage.axaml", "src/Material3Expressive/Components/Surface/README.md",
+            _ => new ShapesPage());
+        Register("foundation-elevation", "Elevation", "Use tone and shadow to distinguish layers.", HeroArtworkKind.Foundation,
+            "Foundation/ElevationPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new ElevationPage());
+        Register("foundation-interaction", "Interaction", "Coordinate press and keyboard feedback across controls.", HeroArtworkKind.Foundation,
+            "Foundation/InteractionPage.axaml", "src/Material3Expressive/Foundation/Interaction/README.md",
+            _ => new InteractionPage());
+        Register("foundation-min-size", "Touch Targets", "Reserve interactive space around a smaller visual.", HeroArtworkKind.Foundation,
+            "Foundation/TouchTargetsPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new TouchTargetsPage());
+        Register("foundation-motion", "Motion", "Redirect running animations with Material spring specifications.", HeroArtworkKind.Foundation,
+            "Foundation/MotionPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new MotionPage());
+        Register("foundation-insets", "Window Insets", "Apply the safe area once across nested layouts.", HeroArtworkKind.Foundation,
+            "Foundation/WindowInsetsPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new WindowInsetsPage());
+        Register("foundation-arrangement", "Arrangement & RTL", "Choose how items align when the reading direction changes.", HeroArtworkKind.Foundation,
+            "Foundation/ArrangementPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new ArrangementPage());
+        Register("foundation-scroll", "Scroll Physics", "Explore inertia, nested scrolling and snapping.", HeroArtworkKind.Foundation,
+            "Foundation/ScrollPhysicsPage.axaml", "modules/SmoothScroll.Avalonia/README.md",
+            _ => new ScrollPhysicsPage());
+        Register("foundation-overlays", "Overlay Hosting", "Manage focus and dismissal in a window’s modal layer.", HeroArtworkKind.Foundation,
+            "Foundation/OverlayHostingPage.axaml", "src/Material3Expressive/Foundation/Overlays/README.md",
+            _ => new OverlayHostingPage());
+        Register("foundation-localization", "Localization", "Adapt date entry and clock formats to regional preferences.", HeroArtworkKind.Foundation,
+            "Foundation/LocalizationPage.axaml", "docs/ARCHITECTURE.md",
+            _ => new LocalizationPage());
     }
 
     private IReadOnlyList<CatalogChapter> BuildChapters() =>
@@ -263,7 +342,7 @@ public sealed class CatalogRegistry
                 [
                     new("native.textbox", "textfield", "TextBox", "Filled and Outlined text fields", AnchorId: "native-textbox", IsSharedEntry: true,
                         SearchKeywords: ["textfield", "input"]),
-                    new("native.password-textbox", "secure-textfield", "TextBox (Password)", "Native password field theme", IsSharedEntry: true,
+                    new("native.password-textbox", "secure-textfield", "TextBox (Password)", "Native password field theme", AnchorId: "password-textbox", IsSharedEntry: true,
                         SearchKeywords: ["password", "secure"]),
                     new("native.combo-box", "combo-box", "ComboBox", "Native dropdown selection",
                         SearchKeywords: ["select", "dropdown"]),
@@ -272,7 +351,7 @@ public sealed class CatalogRegistry
                     new("native.checkbox", "checkbox", "CheckBox", "Tri-state check box"),
                     new("native.radio-button", "radio-button", "RadioButton", "Single-choice radio button"),
                     new("native.switch", "switch", "ToggleSwitch", "On/off switch"),
-                    new("native.slider", "slider", "Slider", "Single-thumb slider", IsSharedEntry: true),
+                    new("native.slider", "slider", "Slider", "Single-thumb slider", AnchorId: "native-slider", IsSharedEntry: true),
                     new("native.datetime-picker", "native-datetime-picker", "DatePicker / TimePicker", "Native wheel and calendar pickers",
                         SearchKeywords: ["calendar", "date", "time"])
                 ]),
@@ -282,19 +361,19 @@ public sealed class CatalogRegistry
                     new("native.group-box", "group-box", "GroupBox", "Titled section container"),
                     new("native.separator", "divider", "Separator", "Horizontal and vertical dividers",
                         SearchKeywords: ["divider"]),
-                    new("native.tab-control", "tab-row", "TabControl", "Native tabbed pages", IsSharedEntry: true,
+                    new("native.tab-control", "tab-row", "TabControl", "Native tabbed pages", AnchorId: "tab-control", IsSharedEntry: true,
                         SearchKeywords: ["tabs"]),
-                    new("native.scroll-viewer", "scroll-viewport", "ScrollViewer / ScrollBar", "Scrolling viewport and bars", IsSharedEntry: true,
+                    new("native.scroll-viewer", "scroll-viewport", "ScrollViewer / ScrollBar", "Scrolling viewport and bars", AnchorId: "scroll-viewer", IsSharedEntry: true,
                         SearchKeywords: ["scroll"]),
                     new("native.primitives", "primitives", "Primitives", "GridSplitter, TableViewCell, and Window",
                         SearchKeywords: ["gridsplitter", "tableview", "window"])
                 ]),
                 new("native.feedback", "Menus & Feedback",
                 [
-                    new("native.menu", "menu", "MenuFlyout / MenuBar", "Context menus and menu bar", IsSharedEntry: true,
+                    new("native.menu", "menu", "MenuFlyout / Menu", "Context menus and menu bar", AnchorId: "native-menu", IsSharedEntry: true,
                         SearchKeywords: ["contextmenu", "menubar"]),
-                    new("native.tooltip", "tooltip", "ToolTip", "Native hover tooltip", IsSharedEntry: true),
-                    new("native.progress-bar", "progress-indicator", "ProgressBar", "Native linear progress bar", IsSharedEntry: true,
+                    new("native.tooltip", "tooltip", "ToolTip", "Native hover tooltip", AnchorId: "native-tooltip", IsSharedEntry: true),
+                    new("native.progress-bar", "progress-indicator", "ProgressBar", "Native linear progress bar", AnchorId: "progress-bar", IsSharedEntry: true,
                         SearchKeywords: ["progress"])
                 ])
             ]),
@@ -323,14 +402,14 @@ public sealed class CatalogRegistry
                 [
                     new("m3.state-textfield", "textfield", "StateTextField", "Shared draft, transformations, and undo", AnchorId: "state-textfield", IsSharedEntry: true,
                         SearchKeywords: ["textfield", "state", "transformation"]),
-                    new("m3.secure-textfield", "secure-textfield", "SecureTextField", "Secure password input", IsSharedEntry: true,
+                    new("m3.secure-textfield", "secure-textfield", "SecureTextField", "Secure password input", AnchorId: "secure-textfield", IsSharedEntry: true,
                         SearchKeywords: ["password"]),
                     new("m3.exposed-dropdown", "exposed-dropdown", "ExposedDropdownMenu", "Field-anchored controlled menu",
                         SearchKeywords: ["dropdown", "combobox"]),
-                    new("m3.range-slider", "slider", "RangeSlider", "Dual-thumb range slider", IsSharedEntry: true,
+                    new("m3.range-slider", "slider", "RangeSlider", "Dual-thumb range slider", AnchorId: "range-slider", IsSharedEntry: true,
                         SearchKeywords: ["slider", "range"]),
                     new("m3.scroll-field", "scroll-field", "ScrollField", "Snapping wheel field"),
-                    new("m3.date-picker", "m3-date-picker", "DatePicker / RangePicker", "Calendar and range pickers"),
+                    new("m3.date-picker", "m3-date-picker", "DatePicker / DateRangePicker", "Calendar and range pickers"),
                     new("m3.time-picker", "m3-time-picker", "TimePicker", "Dial, input, and wheel time pickers")
                 ]),
                 new("m3.content", "Content & Viewports",
@@ -338,23 +417,23 @@ public sealed class CatalogRegistry
                     new("m3.surface", "surface", "MaterialSurface", "Surfaces, shadows, and shapes"),
                     new("m3.card", "card", "Card", "Filled, elevated, and outlined cards"),
                     new("m3.list-item", "list-item", "ListItem", "Standard and segmented list rows"),
-                    new("m3.text", "text", "Text & TextLink", "Auto-sizing text and inline links"),
-                    new("m3.icon", "icon", "Icon & MaterialSymbol", "Tinted icons and variable symbols"),
+                    new("m3.text", "text", "MaterialTextBlock / TextLinkHost", "Auto-sizing text and inline links"),
+                    new("m3.icon", "icon", "MaterialIcon / MaterialSymbol", "Tinted icons and variable symbols"),
                     new("m3.badge", "badge", "Badge", "Dot and numeric badges"),
                     new("m3.carousel", "carousel", "Carousel", "Multi-aspect and keyline carousels"),
                     new("m3.swipe-to-dismiss", "swipe-to-dismiss", "SwipeToDismissBox", "Directional swipe dismissal"),
-                    new("m3.pull-to-refresh", "pull-to-refresh", "PullToRefresh", "Physics pull-to-refresh"),
-                    new("m3.drag-handle", "drag-handle", "DragHandle", "Vertical pane drag handle"),
-                    new("m3.scroll-view", "scroll-viewport", "ScrollView", "2D zoomable viewport", IsSharedEntry: true),
-                    new("m3.tab-row", "tab-row", "TabRow", "Primary and secondary tab rows", IsSharedEntry: true)
+                    new("m3.pull-to-refresh", "pull-to-refresh", "PullToRefreshBox", "Pull to refresh scrolling content"),
+                    new("m3.drag-handle", "drag-handle", "VerticalDragHandle", "Vertical pane drag handle"),
+                    new("m3.scroll-view", "scroll-viewport", "ScrollView", "2D zoomable viewport", AnchorId: "scroll-view", IsSharedEntry: true),
+                    new("m3.tab-row", "tab-row", "TabRow", "Primary and secondary tab rows", AnchorId: "material-tab-row", IsSharedEntry: true)
                 ]),
                 new("m3.feedback", "Menus & Feedback",
                 [
-                    new("m3.dropdown-menu", "menu", "DropdownMenu", "Controlled grouped popup menu", IsSharedEntry: true),
+                    new("m3.dropdown-menu", "menu", "DropdownMenuPopup", "Controlled grouped popup menu", AnchorId: "dropdown-menu", IsSharedEntry: true),
                     new("m3.alert-dialog", "alert-dialog", "AlertDialog", "Modal confirmation dialog"),
-                    new("m3.tooltip-box", "tooltip", "TooltipBox / TooltipLabel", "Rich tooltips and interaction labels", IsSharedEntry: true),
+                    new("m3.tooltip-box", "tooltip", "TooltipBox / TooltipLabel", "Rich tooltips and interaction labels", AnchorId: "tooltip-box", IsSharedEntry: true),
                     new("m3.snackbar", "snackbar", "Snackbar", "Queued transient snackbars"),
-                    new("m3.progress-indicator", "progress-indicator", "ProgressIndicator", "Linear, circular, and wavy progress", IsSharedEntry: true),
+                    new("m3.progress-indicator", "progress-indicator", "ProgressIndicator", "Linear, circular, and wavy progress", AnchorId: "material-indicators", IsSharedEntry: true),
                     new("m3.loading-indicator", "loading-indicator", "LoadingIndicator", "Morphing polygon loader")
                 ])
             ]),
@@ -372,7 +451,7 @@ public sealed class CatalogRegistry
                 [
                     new("scaffold.navigation-suite", "navigation-suite", "NavigationSuite", "Adaptive navigation scaffold", OpensSandboxWindow: true,
                         SearchKeywords: ["adaptive", "navigation", "suite"]),
-                    new("scaffold.window-size-class", "window-size-class", "WindowSizeClass", "Breakpoint calculation API"),
+                    new("scaffold.window-size-class", "window-size-class", "WindowSizeClass", "Breakpoint calculation API", OpensSandboxWindow: true),
                     new("scaffold.pane-scaffold", "pane-scaffold", "PaneScaffold", "Adaptive multi-pane layouts", OpensSandboxWindow: true)
                 ]),
                 new("scaffold.navigation", "Navigation",

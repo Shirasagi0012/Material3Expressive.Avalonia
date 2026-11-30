@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.ListItemPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Message Rows"
+                          AnchorId="message-rows"
+                          ApiTags="m3:ListItem, LeadingContent, OverlineContent, SupportingContent">
+      <StackPanel>
+        <m3:ListItem Content="Design review" LeadingContent="{m3:Symbol Mail}"
+                     OverlineContent="Studio" SupportingContent="Updated drawings are ready." />
+        <m3:ListItem Content="Boarding pass" LeadingContent="{m3:Symbol Star}"
+                     SupportingContent="Flight leaves at 09:00." />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Grouped Selection"
+                          AnchorId="grouped-selection"
+                          Description="The app commits each requested change and supplies the row’s position within the group."
+                          ApiTags="m3:SegmentedListItem, GroupIndex, GroupCount, InteractionMode, CheckedChangeRequested">
+      <StackPanel Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SegmentedGap}}">
+        <m3:SegmentedListItem Content="Email alerts" GroupIndex="0" GroupCount="2"
+                              InteractionMode="MultipleSelection" IsChecked="True"
+                              CheckedChangeRequested="ChangeAlert" />
+        <m3:SegmentedListItem Content="Calendar alerts" GroupIndex="1" GroupCount="2"
+                              InteractionMode="MultipleSelection" CheckedChangeRequested="ChangeAlert" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -10,7 +10,7 @@
 
     <controls:ExampleCard Title="Theme Variants &amp; States"
                           AnchorId="button-appearances"
-                          Description="Filled is the default theme when Theme is unset."
+                          Description="Buttons use the filled theme by default."
                           ApiTags="Button, MaterialFilledButtonTheme, MaterialElevatedButtonTheme, MaterialTonalButtonTheme, MaterialOutlinedButtonTheme, MaterialTextButtonTheme">
       <StackPanel Spacing="14">
         <WrapPanel ItemSpacing="12" LineSpacing="12">
@@ -33,14 +33,21 @@
 
     <controls:ExampleCard Title="Sizes &amp; Leading Icon"
                           AnchorId="button-sizes"
-                          Description="Small requires no size class. Smaller containers still reserve a 48 DIP layout height."
+                          Description="Small is the default size, and smaller buttons still reserve at least 48 DIP in height."
                           ApiTags="Classes=xsmall|medium|large|xlarge, m3:MaterialButton.Icon, {m3:Symbol ...}">
       <WrapPanel ItemSpacing="12" LineSpacing="12">
-        <Button Content="Extra Small" Classes="xsmall" m3:MaterialButton.Icon="{m3:Symbol Add}" />
+        <Button Content="Extra Small" Classes="xsmall"
+                m3:MaterialButton.Icon="{m3:Symbol Add}" />
         <Button Content="Small" m3:MaterialButton.Icon="{m3:Symbol Save}" />
-        <Button Content="Medium" Classes="medium" Theme="{StaticResource MaterialTonalButtonTheme}" m3:MaterialButton.Icon="{m3:Symbol Edit}" />
-        <Button Content="Large" Classes="large" Theme="{StaticResource MaterialOutlinedButtonTheme}" m3:MaterialButton.Icon="{m3:Symbol Star}" />
-        <Button Content="Extra Large" Classes="xlarge" Theme="{StaticResource MaterialElevatedButtonTheme}" m3:MaterialButton.Icon="{m3:Symbol Favorite}" />
+        <Button Content="Medium" Classes="medium"
+                Theme="{StaticResource MaterialTonalButtonTheme}"
+                m3:MaterialButton.Icon="{m3:Symbol Edit}" />
+        <Button Content="Large" Classes="large"
+                Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                m3:MaterialButton.Icon="{m3:Symbol Star}" />
+        <Button Content="Extra Large" Classes="xlarge"
+                Theme="{StaticResource MaterialElevatedButtonTheme}"
+                m3:MaterialButton.Icon="{m3:Symbol Favorite}" />
       </WrapPanel>
     </controls:ExampleCard>
 
@@ -91,15 +98,15 @@
 
     <controls:ExampleCard Title="Shape Morphing"
                           AnchorId="button-shapes"
-                          Description="Press morphing is opt-in via PressedCornerRadius or Shape + PressedShape."
+                          Description="Set a pressed radius or shape to enable morphing."
                           ApiTags="m3:MaterialButton.PressedCornerRadius, m3:MaterialButton.Shape, m3:MaterialButton.PressedShape, CutCornerShape">
       <WrapPanel ItemSpacing="16" LineSpacing="12">
-        <Button Content="Corner radius"
+        <Button Content="Save"
                 Classes="medium"
                 CornerRadius="28"
                 m3:MaterialButton.PressedCornerRadius="8" />
 
-        <Button Content="Cut corner morph"
+        <Button Content="Edit draft"
                 Classes="medium"
                 Theme="{StaticResource MaterialTonalButtonTheme}">
           <m3:MaterialButton.Shape>
@@ -110,7 +117,7 @@
           </m3:MaterialButton.PressedShape>
         </Button>
 
-        <Button Content="Outlined cut morph"
+        <Button Content="Share"
                 Classes="medium"
                 Theme="{StaticResource MaterialOutlinedButtonTheme}">
           <m3:MaterialButton.Shape>
@@ -126,7 +133,7 @@
     <controls:ExampleCard Title="Inset Focus Ring"
                           AnchorId="button-focus-ring"
                           Description="Press Tab to move keyboard focus across the buttons."
-                          ApiTags="m3:MaterialInteraction.FocusFeedback=InsetRing">
+                          ApiTags="m3:MaterialInteraction.FocusFeedback, FocusFeedback.InsetRing">
       <WrapPanel ItemSpacing="14"
                  LineSpacing="12"
                  m3:MaterialInteraction.FocusFeedback="InsetRing">

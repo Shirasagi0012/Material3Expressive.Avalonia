@@ -2,7 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
              xmlns:controls="using:ControlCatalog.Controls"
+             xmlns:services="using:ControlCatalog.Services"
+             xmlns:colors="using:MaterialColorUtilities.DynamicColors"
              x:Class="ControlCatalog.Pages.Foundation.ThemeAndColorPage">
+  <UserControl.Styles>
+    <Style Selector="Border.color-role">
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="MinWidth" Value="144" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.Resources>
     <ControlTemplate x:Key="DensityPreviewSample" TargetType="ContentControl">
       <StackPanel Spacing="12">
@@ -40,17 +49,50 @@
       <StackPanel Spacing="18">
         <StackPanel Spacing="8">
           <TextBlock Text="Seed Color" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
-          <WrapPanel x:Name="SeedSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
+          <ComboBox x:Name="SeedPicker" ItemsSource="{x:Static services:CatalogEnvironment.SeedPresets}"
+                    HorizontalAlignment="Left" AutomationProperties.Name="Seed color"
+                    SelectionChanged="OnSeedChanged">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="services:SeedPreset">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Center">
+                    <Border.Background>
+                      <SolidColorBrush Color="{Binding Color}" />
+                    </Border.Background>
+                  </Border>
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
         </StackPanel>
 
         <StackPanel Spacing="8">
           <TextBlock Text="Variant" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
-          <WrapPanel x:Name="VariantChipsPanel" ItemSpacing="8" LineSpacing="8" />
+          <WrapPanel x:Name="VariantChipsPanel" ItemSpacing="8" LineSpacing="8">
+            <m3:FilterChip Content="Tonal spot" Tag="{x:Static colors:Variant.TonalSpot}" Click="OnVariantChanged" />
+            <m3:FilterChip Content="Vibrant" Tag="{x:Static colors:Variant.Vibrant}" Click="OnVariantChanged" />
+            <m3:FilterChip Content="Expressive" Tag="{x:Static colors:Variant.Expressive}" Click="OnVariantChanged" />
+            <m3:FilterChip Content="Content" Tag="{x:Static colors:Variant.Content}" Click="OnVariantChanged" />
+            <m3:FilterChip Content="Fidelity" Tag="{x:Static colors:Variant.Fidelity}" Click="OnVariantChanged" />
+            <m3:FilterChip Content="Neutral" Tag="{x:Static colors:Variant.Neutral}" Click="OnVariantChanged" />
+            <m3:FilterChip Content="Monochrome" Tag="{x:Static colors:Variant.Monochrome}" Click="OnVariantChanged" />
+          </WrapPanel>
         </StackPanel>
 
         <StackPanel Spacing="8">
           <TextBlock Text="Contrast" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
-          <WrapPanel x:Name="ContrastChipsPanel" ItemSpacing="8" LineSpacing="8" />
+          <WrapPanel x:Name="ContrastChipsPanel" ItemSpacing="8" LineSpacing="8">
+            <m3:FilterChip Content="Standard" Click="OnContrastChanged">
+              <m3:FilterChip.Tag><x:Double>0</x:Double></m3:FilterChip.Tag>
+            </m3:FilterChip>
+            <m3:FilterChip Content="Medium" Click="OnContrastChanged">
+              <m3:FilterChip.Tag><x:Double>0.5</x:Double></m3:FilterChip.Tag>
+            </m3:FilterChip>
+            <m3:FilterChip Content="High" Click="OnContrastChanged">
+              <m3:FilterChip.Tag><x:Double>1</x:Double></m3:FilterChip.Tag>
+            </m3:FilterChip>
+          </WrapPanel>
         </StackPanel>
 
         <WrapPanel ItemSpacing="12" LineSpacing="10">
@@ -63,16 +105,57 @@
 
     <controls:ExampleCard Title="System Color Roles"
                           AnchorId="color-roles"
-                          ApiTags="MaterialTokens.Sys.Color.Primary|Secondary|Tertiary|SurfaceContainer*">
+                          ApiTags="m3:Token, MaterialTokens.Sys.Color.Primary, MaterialTokens.Sys.Color.OnPrimary">
       <StackPanel Spacing="12">
-        <WrapPanel x:Name="AccentSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
-        <WrapPanel x:Name="SurfaceSwatchesPanel" ItemSpacing="10" LineSpacing="10" />
+        <WrapPanel ItemSpacing="10" LineSpacing="10">
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}">
+            <TextBlock Text="Primary" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimary}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}">
+            <TextBlock Text="PrimaryContainer" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimaryContainer}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Secondary}}">
+            <TextBlock Text="Secondary" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondary}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+            <TextBlock Text="SecondaryContainer" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Tertiary}}">
+            <TextBlock Text="Tertiary" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnTertiary}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.TertiaryContainer}}">
+            <TextBlock Text="TertiaryContainer" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnTertiaryContainer}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Error}}">
+            <TextBlock Text="Error" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnError}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.ErrorContainer}}">
+            <TextBlock Text="ErrorContainer" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnErrorContainer}}" />
+          </Border>
+        </WrapPanel>
+        <WrapPanel ItemSpacing="10" LineSpacing="10">
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLowest}}">
+            <TextBlock Text="SurfaceContainerLowest" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}">
+            <TextBlock Text="SurfaceContainerLow" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}">
+            <TextBlock Text="SurfaceContainer" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+            <TextBlock Text="SurfaceContainerHigh" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+          </Border>
+          <Border Classes="color-role" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHighest}}">
+            <TextBlock Text="SurfaceContainerHighest" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+          </Border>
+        </WrapPanel>
       </StackPanel>
     </controls:ExampleCard>
 
     <controls:ExampleCard Title="Compact Density"
                           AnchorId="compact-density"
-                          Description="Right column merges CompactDensityTokenSource locally."
+                          Description="The compact preview applies its own density tokens."
                           ApiTags="m3:MaterialResource, m3:CompactDensityTokenSource">
       <StackPanel Spacing="16">
         <CheckBox x:Name="GlobalCompactCheck"
@@ -81,7 +164,7 @@
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
           <StackPanel Spacing="10">
-            <TextBlock Text="Default" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+            <TextBlock Text="Current density" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
             <ContentControl Template="{StaticResource DensityPreviewSample}" />
           </StackPanel>
 

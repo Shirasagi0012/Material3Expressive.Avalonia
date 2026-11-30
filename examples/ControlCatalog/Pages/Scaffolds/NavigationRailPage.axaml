@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.NavigationRailPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="rail-window"
+                          Description="A hidden modal rail can be reopened from the current destination."
+                          ApiTags="m3:ModalWideNavigationRail, HideOnCollapse">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Compact Destinations"
+                          AnchorId="rail-selection"
+                          Description="Only the selected destination keeps its label when AlwaysShowLabel is false."
+                          ApiTags="m3:NavigationRail, m3:NavigationRailItem, AlwaysShowLabel">
+      <m3:NavigationRail x:Name="CompactRail" Height="260" HorizontalAlignment="Left">
+        <m3:NavigationRailItem Label="Inbox" Icon="{m3:Symbol Inbox}"
+                               AlwaysShowLabel="False" IsSelected="True" Click="SelectDestination" />
+        <m3:NavigationRailItem Label="Saved" Icon="{m3:Symbol Bookmark}"
+                               AlwaysShowLabel="False" Click="SelectDestination" />
+        <m3:NavigationRailItem Label="Sent" Icon="{m3:Symbol Send}"
+                               AlwaysShowLabel="False" Click="SelectDestination" />
+      </m3:NavigationRail>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Expandable Rail"
+                          AnchorId="rail-expansion"
+                          ApiTags="m3:WideNavigationRail, m3:WideNavigationRailItem, State.ToggleAsync">
+      <m3:WideNavigationRail x:Name="WideRail" Height="320" HorizontalAlignment="Left">
+        <m3:WideNavigationRail.Header>
+          <m3:IconButton Symbol="Menu" Margin="24,0,0,0"
+                         AutomationProperties.Name="Toggle rail" Click="ToggleRail" />
+        </m3:WideNavigationRail.Header>
+        <m3:WideNavigationRailItem Label="Inbox" Icon="{m3:Symbol Inbox}"
+                                   IsSelected="True" Click="SelectWideDestination" />
+        <m3:WideNavigationRailItem Label="Saved" Icon="{m3:Symbol Bookmark}"
+                                   Click="SelectWideDestination" />
+        <m3:WideNavigationRailItem Label="Sent" Icon="{m3:Symbol Send}"
+                                   Click="SelectWideDestination" />
+      </m3:WideNavigationRail>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

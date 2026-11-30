@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.TimePickerPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Alarm Dial"
+                          AnchorId="alarm-dial"
+                          ApiTags="m3:TimePicker, TimePickerState, Is24Hour">
+      <m3:TimePicker x:Name="AlarmDial" HorizontalAlignment="Left" Layout="Vertical" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Keyboard and Wheel"
+                          AnchorId="keyboard-wheel"
+                          Description="Sharing the dial’s state keeps the time and selected field in sync."
+                          ApiTags="m3:TimeInput, m3:TimeScroll, State, IsInputValid">
+      <StackPanel Spacing="16">
+        <m3:TimeInput State="{Binding #AlarmDial.State}" HorizontalAlignment="Left" />
+        <m3:TimeScroll State="{Binding #AlarmDial.State}" HorizontalAlignment="Left" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Confirmed Time"
+                          AnchorId="confirmed-time"
+                          Description="Apply becomes available when both fields contain a valid time."
+                          ApiTags="m3:TimePickerDialog, m3:TimeInput, IsInputValid, IsOpen">
+      <StackPanel Spacing="12">
+        <Button Content="Set reminder" Click="OpenReminder" />
+        <TextBlock x:Name="Reminder" Text="Reminder at 09:00" />
+        <m3:TimePickerDialog x:Name="ReminderDialog" DismissRequested="DismissReminder">
+          <m3:TimePickerDialog.Title>
+            <TextBlock Text="Reminder time" Margin="0,0,0,16" m3:MaterialText.Style="{m3:Typography LabelMedium}" />
+          </m3:TimePickerDialog.Title>
+          <m3:TimeInput x:Name="DraftTime" />
+          <m3:TimePickerDialog.ConfirmButton>
+            <Button Content="Apply" IsEnabled="{Binding #DraftTime.IsInputValid}"
+                    Theme="{StaticResource MaterialTextButtonTheme}" Click="ApplyReminder" />
+          </m3:TimePickerDialog.ConfirmButton>
+          <m3:TimePickerDialog.DismissButton>
+            <Button Content="Cancel" Theme="{StaticResource MaterialTextButtonTheme}" Click="CancelReminder" />
+          </m3:TimePickerDialog.DismissButton>
+        </m3:TimePickerDialog>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

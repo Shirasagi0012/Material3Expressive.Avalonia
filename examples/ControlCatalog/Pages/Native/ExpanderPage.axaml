@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.ExpanderPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Notification Settings"
+                          AnchorId="expander-settings"
+                          Description="After collapse, keyboard navigation skips the hidden controls."
+                          ApiTags="Expander, Header, IsExpanded">
+      <StackPanel>
+        <Expander Header="Messages" IsExpanded="True">
+          <CheckBox Content="Include message previews" />
+        </Expander>
+        <Separator />
+        <Expander Header="Reminders">
+          <ToggleSwitch Content="Daily summary" />
+        </Expander>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Upward Expansion"
+                          AnchorId="expander-direction"
+                          ApiTags="ExpandDirection, Expander.Header">
+      <Expander Header="Delivery instructions" ExpandDirection="Up">
+        <TextBox m3:MaterialTextField.Label="Note for the courier" />
+      </Expander>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.IconButtonPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Icon Actions"
+                          AnchorId="icon-actions"
+                          ApiTags="m3:IconButton, Symbol, WidthOption, MaterialFilledIconButtonTheme">
+      <StackPanel Spacing="12">
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <m3:IconButton Symbol="Remove" AutomationProperties.Name="Zoom out" Click="ZoomOut" />
+          <m3:IconButton Symbol="Add" AutomationProperties.Name="Zoom in" Click="ZoomIn"
+                         Theme="{StaticResource MaterialFilledIconButtonTheme}" />
+          <m3:IconButton Symbol="Refresh" AutomationProperties.Name="Reset zoom" Click="ResetZoom"
+                         WidthOption="Wide" Theme="{StaticResource MaterialTonalIconButtonTheme}" />
+        </WrapPanel>
+        <TextBlock x:Name="ZoomLabel" Text="Zoom 100%" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Favorite Toggle"
+                          AnchorId="favorite-toggle"
+                          Description="The app writes the requested value back to IsChecked."
+                          ApiTags="m3:IconToggleButton, CheckedChangeRequested, IsChecked, Classes=morph">
+      <m3:IconToggleButton x:Name="Favorite" Symbol="Favorite" Classes="medium morph"
+                           Theme="{StaticResource MaterialOutlinedIconToggleButtonTheme}"
+                           AutomationProperties.Name="Favorite"
+                           CheckedChangeRequested="ChangeFavorite" />
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

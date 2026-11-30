@@ -60,23 +60,32 @@ public partial class NavigationSuiteSandboxContent : UserControl
         if (sender is not NavigationSuiteItem selected)
             return;
 
+        DraftPanel.IsVisible = false;
         DestinationTitle.Text = selected.Label?.ToString() ?? string.Empty;
         foreach (var item in LayoutHost.NavigationItems.OfType<NavigationSuiteItem>())
             item.IsSelected = item == selected;
     }
 
-    private void OnCompose(object? sender, RoutedEventArgs e) =>
-        DestinationTitle.Text = "Compose";
+    private void OnCompose(object? sender, RoutedEventArgs e)
+    {
+        DraftPanel.IsVisible = true;
+        Draft.Focus();
+    }
 
-    private void OnToggleVariant(object? sender, RoutedEventArgs e) =>
+    private void KeepDraft(object? sender, RoutedEventArgs e) => DraftPanel.IsVisible = false;
+
+    private void OnToggleVariant(object? sender, RoutedEventArgs e)
+    {
         LayoutHost.Variant = ClassicVariantCheck.IsChecked == true
             ? NavigationSuiteVariant.Classic
             : NavigationSuiteVariant.Expressive;
+        UpdateAdaptiveState();
+    }
 
     private void OnTogglePosture(object? sender, RoutedEventArgs e) => UpdateAdaptiveState();
 
     private async void OnToggleNavigation(object? sender, RoutedEventArgs e) =>
-        await LayoutHost.State.ToggleAsync();
+        await LayoutHost.State.ToggleAsync().AllowInterruption();
 
     private void UpdateAdaptiveState()
     {
@@ -85,13 +94,13 @@ public partial class NavigationSuiteSandboxContent : UserControl
 
         var posture = TabletopPostureCheck.IsChecked == true ? new WindowPosture(isTabletop: true) : null;
         var info = WindowAdaptiveInfo.Calculate(_hostWindow, posture);
-        var directive = PaneScaffoldDirective.Calculate(info);
 
         LayoutHost.WindowPosture = info.WindowPosture;
         LayoutHost.NavigationSuiteType = TypeOverrideCombo.SelectedItem as NavigationSuiteType?;
 
-        DirectiveReadout.Text =
-            $"{info.WindowSizeClass.WidthSizeClass} width · {info.WindowSizeClass.HeightSizeClass} height · " +
-            $"{directive.MaxHorizontalPartitions} × {directive.MaxVerticalPartitions} pane partitions";
+        var layout = LayoutHost.NavigationSuiteType ?? (LayoutHost.Variant == NavigationSuiteVariant.Classic
+            ? NavigationSuiteScaffoldDefaults.CalculateFromAdaptiveInfo(info)
+            : NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(info));
+        LayoutReadout.Text = $"Current layout: {layout}";
     }
 }

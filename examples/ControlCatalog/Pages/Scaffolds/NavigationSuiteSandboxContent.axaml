@@ -4,19 +4,17 @@
              x:Class="ControlCatalog.Pages.Scaffolds.NavigationSuiteSandboxContent">
   <m3:NavigationSuiteScaffold x:Name="LayoutHost">
     <m3:NavigationSuiteScaffold.NavigationItems>
-      <m3:NavigationSuiteItem Label="Inbox" IsSelected="True" Click="OnSelectDestination">
-        <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Inbox" /></m3:NavigationSuiteItem.Icon>
-        <m3:NavigationSuiteItem.Badge><m3:Badge Content="3" /></m3:NavigationSuiteItem.Badge>
+      <m3:NavigationSuiteItem Label="Inbox" IsSelected="True" Icon="{m3:Symbol Inbox}" Click="OnSelectDestination">
+        <m3:NavigationSuiteItem.Badge>
+          <m3:Badge Content="3" />
+        </m3:NavigationSuiteItem.Badge>
       </m3:NavigationSuiteItem>
-      <m3:NavigationSuiteItem Label="Archive" AlwaysShowLabel="False" Click="OnSelectDestination">
-        <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Archive" /></m3:NavigationSuiteItem.Icon>
-      </m3:NavigationSuiteItem>
-      <m3:NavigationSuiteItem Label="Starred" Click="OnSelectDestination">
-        <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Star" /></m3:NavigationSuiteItem.Icon>
-      </m3:NavigationSuiteItem>
-      <m3:NavigationSuiteItem Label="Settings" Click="OnSelectDestination">
-        <m3:NavigationSuiteItem.Icon><m3:MaterialSymbol Symbol="Settings" /></m3:NavigationSuiteItem.Icon>
-      </m3:NavigationSuiteItem>
+      <m3:NavigationSuiteItem Label="Archive" AlwaysShowLabel="False" Click="OnSelectDestination"
+                              Icon="{m3:Symbol Archive}" />
+      <m3:NavigationSuiteItem Label="Starred" Click="OnSelectDestination"
+                              Icon="{m3:Symbol Star}" />
+      <m3:NavigationSuiteItem Label="Settings" Click="OnSelectDestination"
+                              Icon="{m3:Symbol Settings}" />
     </m3:NavigationSuiteScaffold.NavigationItems>
 
     <m3:NavigationSuiteScaffold.PrimaryActionContent>
@@ -31,19 +29,25 @@
           <TextBlock x:Name="DestinationTitle"
                      Text="Inbox"
                      m3:MaterialText.Style="{m3:Typography HeadlineMedium}" />
-          <TextBlock x:Name="DirectiveReadout"
+          <TextBlock x:Name="LayoutReadout"
                      m3:MaterialText.Style="{m3:Typography BodyMedium}"
                      Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
                      TextWrapping="Wrap" />
         </StackPanel>
 
-        <m3:OutlinedCard CornerRadius="20">
+        <StackPanel x:Name="DraftPanel" Spacing="8" IsVisible="False">
+          <TextBox x:Name="Draft" AcceptsReturn="True" MinLines="2" TextWrapping="Wrap"
+                   m3:MaterialTextField.Label="Message" />
+          <Button Content="Keep draft" HorizontalAlignment="Left" Click="KeepDraft" />
+        </StackPanel>
+
+        <m3:OutlinedCard>
           <StackPanel Margin="20" Spacing="14">
-            <TextBlock Text="Controls" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Navigation layout" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
 
             <ComboBox x:Name="TypeOverrideCombo"
                       Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
-                      m3:MaterialComboBox.Label="NavigationSuiteType"
+                      m3:MaterialComboBox.Label="Layout override"
                       MaxWidth="320"
                       HorizontalAlignment="Left" />
 

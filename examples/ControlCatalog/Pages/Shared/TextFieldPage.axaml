@@ -10,42 +10,26 @@
 
     <controls:ExampleCard Title="Theme Variants &amp; Affixes"
                           AnchorId="native-variants"
-                          Description="Filled is the default theme when Theme is unset."
-                          ApiTags="TextBox, MaterialFilledTextFieldTheme, MaterialOutlinedTextFieldTheme, Label, Prefix, Suffix">
-      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="18">
-        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
-                 m3:MaterialTextField.Label="Name"
+                          Description="Text boxes use the filled theme by default."
+                          ApiTags="TextBox, MaterialOutlinedTextFieldTheme, m3:MaterialTextField.Label, m3:MaterialTextField.Prefix, m3:MaterialTextField.Suffix">
+      <WrapPanel ItemWidth="260" ItemSpacing="20" LineSpacing="18">
+        <TextBox m3:MaterialTextField.Label="Passenger name"
                  PlaceholderText="Enter your name"
-                 m3:MaterialTextField.SupportingText="Supporting text" />
+                 m3:MaterialTextField.SupportingText="As printed on your ticket" />
 
-        <TextBox Grid.Column="1"
-                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
-                 m3:MaterialTextField.Label="Name"
-                 PlaceholderText="Enter your name"
-                 m3:MaterialTextField.SupportingText="Supporting text" />
-
-        <TextBox Grid.Row="1"
-                 Theme="{StaticResource MaterialFilledTextFieldTheme}"
+        <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                  m3:MaterialTextField.Label="Amount"
                  Text="128.00"
                  m3:MaterialTextField.Prefix="$"
                  m3:MaterialTextField.Suffix="USD" />
-
-        <TextBox Grid.Row="1"
-                 Grid.Column="1"
-                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
-                 m3:MaterialTextField.Label="Amount"
-                 Text="128.00"
-                 m3:MaterialTextField.Prefix="$"
-                 m3:MaterialTextField.Suffix="USD" />
-      </Grid>
+      </WrapPanel>
     </controls:ExampleCard>
 
     <controls:ExampleCard Title="States, Multiline &amp; Icons"
                           AnchorId="native-states"
-                          Description="IsError applies error colors without creating visible error text."
-                          ApiTags="IsError, IsReadOnly, IsEnabled, LeadingIcon, TrailingIcon">
-      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="18">
+                          Description="Set supporting text to explain the error."
+                          ApiTags="m3:MaterialTextField.IsError, IsReadOnly, AcceptsReturn, m3:MaterialTextField.LeadingIcon, m3:MaterialTextField.TrailingIcon">
+      <WrapPanel ItemWidth="260" ItemSpacing="20" LineSpacing="18">
         <TextBox x:Name="IconSearchBox"
                  Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                  m3:MaterialTextField.Label="Search"
@@ -56,33 +40,53 @@
           </m3:MaterialTextField.TrailingIcon>
         </TextBox>
 
-        <TextBox Grid.Column="1"
-                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+        <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                  m3:MaterialTextField.Label="Email"
                  Text="invalid-address"
                  m3:MaterialTextField.IsError="True"
                  m3:MaterialTextField.SupportingText="Enter a valid email address" />
 
-        <TextBox Grid.Row="1"
-                 Theme="{StaticResource MaterialFilledTextFieldTheme}"
-                 m3:MaterialTextField.Label="Description"
+        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Delivery notes"
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  MinLines="2"
                  MaxLines="4"
-                 Text="First line&#10;Second line" />
+                 Text="Use the side entrance.&#10;Ring the bell." />
 
-        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12">
+        <StackPanel Spacing="12">
           <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
-                   m3:MaterialTextField.Label="Read-only"
+                   m3:MaterialTextField.Label="Booking reference"
                    IsReadOnly="True"
-                   Text="Select and copy remains enabled" />
+                   Text="BK-1048" />
           <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
-                   m3:MaterialTextField.Label="Disabled"
+                   m3:MaterialTextField.Label="Confirmation code"
                    IsEnabled="False"
-                   Text="Text is preserved while disabled" />
+                   Text="A492" />
         </StackPanel>
-      </Grid>
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Custom Shapes"
+                          AnchorId="textfield-shapes"
+                          ApiTags="m3:MaterialTextField.Shape, CutCornerShape, RoundedCornerShape">
+      <WrapPanel ItemWidth="260" ItemSpacing="20" LineSpacing="18">
+        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
+                 m3:MaterialTextField.Label="Origin"
+                 PlaceholderText="Departure station">
+          <m3:MaterialTextField.Shape>
+            <m3:CutCornerShape TopStart="18" TopEnd="4" BottomEnd="14" BottomStart="4" />
+          </m3:MaterialTextField.Shape>
+        </TextBox>
+
+        <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                 m3:MaterialTextField.Label="Destination"
+                 PlaceholderText="Arrival station">
+          <m3:MaterialTextField.Shape>
+            <m3:RoundedCornerShape TopStart="35%" TopEnd="8" BottomEnd="35%" BottomStart="8" />
+          </m3:MaterialTextField.Shape>
+        </TextBox>
+      </WrapPanel>
     </controls:ExampleCard>
 
     <TextBlock x:Name="StateSectionHeading"
@@ -93,18 +97,19 @@
     <controls:ExampleCard Title="Shared Draft &amp; Undo"
                           AnchorId="state-shared-draft"
                           Description="Both fields share a single TextFieldState and undo history."
-                          ApiTags="m3:StateTextField, TextFieldState, EditingState, UndoState, Save() / Restore()">
+                          ApiTags="m3:StateTextField, EditingState, UndoState, TextFieldState.Save, TextFieldState.Restore">
       <StackPanel Spacing="16">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+        <WrapPanel ItemWidth="260" ItemSpacing="20" LineSpacing="18">
           <m3:StateTextField x:Name="SharedDraftEditor"
                              Theme="{StaticResource MaterialFilledTextFieldTheme}"
                              m3:MaterialTextField.Label="Editable draft" />
           <m3:StateTextField x:Name="SharedDraftPreview"
-                             Grid.Column="1"
+                             EditingState="{Binding #SharedDraftEditor.EditingState}"
+                             LineLimits="{Binding #SharedDraftEditor.LineLimits}"
                              IsReadOnly="True"
                              Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                              m3:MaterialTextField.Label="Read-only mirror" />
-        </Grid>
+        </WrapPanel>
 
         <WrapPanel ItemSpacing="10" LineSpacing="10">
           <Button Content="Replace &amp; select all" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OnReplaceDraft" />
@@ -128,43 +133,19 @@
 
     <controls:ExampleCard Title="Input &amp; Output Transformation"
                           AnchorId="state-transformations"
-                          Description="Accepts up to 6 ASCII letters or digits, uppercased and displayed as ABC-123."
+                          Description="The field stores up to six uppercase ASCII letters or digits and inserts the hyphen for display."
                           ApiTags="InputTransformation, OutputTransformation, TextFieldLineLimits.SingleLine">
       <StackPanel Spacing="12">
         <m3:StateTextField x:Name="BookingCodeField"
                            MaxWidth="400"
-                           HorizontalAlignment="Left"
+                           LineLimits="{x:Static m3:TextFieldLineLimits.SingleLine}"
                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                            m3:MaterialTextField.Label="Booking reference"
                            m3:MaterialTextField.SupportingText="Try typing abc123" />
-        <TextBlock x:Name="BookingRawText"
-                   Text="Raw value: (empty)"
+        <TextBlock Text="{Binding #BookingCodeField.EditingState.Text, StringFormat='Stored reference: {0}'}"
                    m3:MaterialText.Style="{m3:Typography BodySmall}"
                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
       </StackPanel>
-    </controls:ExampleCard>
-
-    <controls:ExampleCard Title="Custom Shapes"
-                          AnchorId="textfield-shapes"
-                          ApiTags="m3:MaterialTextField.Shape, CutCornerShape, RoundedCornerShape">
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
-        <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
-                 m3:MaterialTextField.Label="Cut filled"
-                 PlaceholderText="Focus to inspect indicator line">
-          <m3:MaterialTextField.Shape>
-            <m3:CutCornerShape TopStart="18" TopEnd="4" BottomEnd="14" BottomStart="4" />
-          </m3:MaterialTextField.Shape>
-        </TextBox>
-
-        <TextBox Grid.Column="1"
-                 Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
-                 m3:MaterialTextField.Label="Asymmetric outline"
-                 PlaceholderText="Logical corners follow RTL">
-          <m3:MaterialTextField.Shape>
-            <m3:RoundedCornerShape TopStart="35%" TopEnd="8" BottomEnd="35%" BottomStart="8" />
-          </m3:MaterialTextField.Shape>
-        </TextBox>
-      </Grid>
     </controls:ExampleCard>
   </StackPanel>
 </UserControl>

@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.AppBarPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="app-bar-window"
+                          Description="A scaffold connects its bars to the body’s main scroll viewer."
+                          ApiTags="m3:MediumFlexibleTopAppBar, m3:TopAppBarScrollBehavior, m3:BottomAppBar">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Overflow Actions"
+                          AnchorId="app-bar-overflow"
+                          Description="The overflow button counts toward the action limit."
+                          ApiTags="m3:AppBarRow, m3:AppBarAction, MaxItemCount">
+      <StackPanel Spacing="8">
+        <m3:TopAppBar Title="Playlist">
+          <m3:AppBarRow MaxItemCount="2">
+            <m3:AppBarAction Label="Play" Icon="{m3:Symbol PlayArrow}" Click="PlayPlaylist" />
+            <m3:AppBarAction Label="Pause" Icon="{m3:Symbol Pause}" Click="PausePlaylist" />
+            <m3:AppBarAction Label="Stop" Icon="{m3:Symbol Stop}" Click="StopPlaylist" />
+          </m3:AppBarRow>
+        </m3:TopAppBar>
+        <TextBlock x:Name="Playback" Text="Paused" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

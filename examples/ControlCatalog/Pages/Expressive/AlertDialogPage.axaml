@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.AlertDialogPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Archive Confirmation"
+                          AnchorId="archive-confirmation"
+                          Description="Only the confirm action changes the notebook state."
+                          ApiTags="m3:AlertDialog, ConfirmButton, DismissButton, DismissRequested">
+      <StackPanel Spacing="12">
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="ArchiveButton" Content="Archive notebook" Click="OpenConfirmation" />
+          <Button Content="Restore notebook" IsVisible="{Binding !#ArchiveButton.IsEnabled}"
+                  Theme="{StaticResource MaterialOutlinedButtonTheme}" Click="Restore" />
+        </WrapPanel>
+        <TextBlock x:Name="Outcome" Text="Notebook in library" />
+        <m3:AlertDialog x:Name="Confirmation" Title="Archive notebook?" Icon="{m3:Symbol Folder}"
+                        DismissRequested="DismissConfirmation">
+          <TextBlock Text="The notebook will move to your archive." TextWrapping="Wrap" />
+          <m3:AlertDialog.ConfirmButton>
+            <Button Content="Archive" Theme="{StaticResource MaterialTextButtonTheme}" Click="Archive" />
+          </m3:AlertDialog.ConfirmButton>
+          <m3:AlertDialog.DismissButton>
+            <Button Content="Cancel" Theme="{StaticResource MaterialTextButtonTheme}" Click="Cancel" />
+          </m3:AlertDialog.DismissButton>
+        </m3:AlertDialog>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Custom Dialog"
+                          AnchorId="custom-dialog"
+                          Description="Escape and an outside click request dismissal without saving the draft."
+                          ApiTags="m3:BasicAlertDialog, m3:MaterialSurface, IsOpen, DismissRequested">
+      <StackPanel Spacing="12">
+        <Button Content="Rename notebook" Theme="{StaticResource MaterialTonalButtonTheme}" Click="OpenRename" />
+        <TextBlock x:Name="NotebookName" Text="Field notes" />
+        <m3:BasicAlertDialog x:Name="RenameDialog" DismissRequested="DismissRename">
+          <m3:MaterialSurface CornerRadius="24" Padding="24" TonalElevation="3">
+            <StackPanel Spacing="16">
+              <TextBox x:Name="DraftName" m3:MaterialTextField.Label="Notebook name" />
+              <Button Content="Save name" Click="Rename" />
+            </StackPanel>
+          </m3:MaterialSurface>
+        </m3:BasicAlertDialog>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -19,6 +19,7 @@ public partial class CatalogPageShell : UserControl
     private readonly List<TocEntry> _tocEntries = [];
     private readonly TranslateTransform _tocStickyTransform = new();
     private string? _activeAnchorId;
+    private double? _anchorJumpOffset;
 
     private sealed record TocEntry(string AnchorId, Control Target, SelectableSurface Surface, TextBlock Label);
 
@@ -50,10 +51,14 @@ public partial class CatalogPageShell : UserControl
         }
 
         _tocStickyTransform.Y = 0;
+        _anchorJumpOffset = null;
         BodyPresenter.Content = body;
 
         Dispatcher.UIThread.Post(() =>
         {
+            if (!ReferenceEquals(BodyPresenter.Content, body))
+                return;
+
             UpdateResponsiveLayout();
             CollectAnchorsAndBuildToc(body);
             if (!string.IsNullOrWhiteSpace(context.RequestedAnchorId))
@@ -77,6 +82,8 @@ public partial class CatalogPageShell : UserControl
         var point = transform.Value.Transform(new Point(0, 0));
         var targetY = Math.Max(0, PageScrollViewer.Offset.Y + point.Y - 24);
         PageScrollViewer.Offset = new Vector(PageScrollViewer.Offset.X, targetY);
+        // Near the end, several anchors can scroll to the same clamped offset.
+        _anchorJumpOffset = PageScrollViewer.Offset.Y;
         SetActiveTocAnchor(anchorId);
     }
 
@@ -199,6 +206,17 @@ public partial class CatalogPageShell : UserControl
         if (_tocEntries.Count == 0)
             return;
 
+        if (_anchorJumpOffset is { } jumpOffset && Math.Abs(PageScrollViewer.Offset.Y - jumpOffset) < 0.5)
+            return;
+
+        _anchorJumpOffset = null;
+        var maxOffset = PageScrollViewer.Extent.Height - PageScrollViewer.Viewport.Height;
+        if (maxOffset > 0 && PageScrollViewer.Offset.Y >= maxOffset - 0.5)
+        {
+            SetActiveTocAnchor(_tocEntries[^1].AnchorId);
+            return;
+        }
+
         var activeId = _tocEntries[0].AnchorId;
         foreach (var entry in _tocEntries)
         {
@@ -249,6 +267,8 @@ public partial class CatalogPageShell : UserControl
 
     private void OnScrollToTop(object? sender, RoutedEventArgs e)
     {
+        _anchorJumpOffset = null;
         PageScrollViewer.Offset = Vector.Zero;
+        UpdateStickyTocAndActiveItem();
     }
 }

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.CheckBoxPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Notification Preferences"
+                          AnchorId="checkbox-preferences"
+                          ApiTags="CheckBox, IsChecked, IsEnabled">
+      <StackPanel>
+        <CheckBox Content="Email updates" IsChecked="True" />
+        <CheckBox Content="Text messages" />
+        <CheckBox Content="Security notices" IsChecked="True" IsEnabled="False" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Partial Selection"
+                          AnchorId="checkbox-mixed"
+                          Description="The parent is indeterminate while only some folders are selected."
+                          ApiTags="CheckBox, IsChecked, IsThreeState, Click">
+      <StackPanel>
+        <CheckBox x:Name="AllFolders" Content="All folders"
+                  IsChecked="{x:Null}" IsThreeState="True" Click="ToggleAllFolders" />
+        <StackPanel Margin="24,0">
+          <CheckBox x:Name="Photos" Content="Photos" IsChecked="True" Click="UpdateFolderSummary" />
+          <CheckBox x:Name="Documents" Content="Documents" Click="UpdateFolderSummary" />
+        </StackPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Checkmark Stroke"
+                          AnchorId="checkbox-stroke"
+                          ApiTags="m3:CheckBoxAppearance.CheckmarkStroke, m3:CheckBoxStroke">
+      <CheckBox Content="Completed" IsChecked="True">
+        <m3:CheckBoxAppearance.CheckmarkStroke>
+          <m3:CheckBoxStroke Width="3" Cap="Round" Join="Round" />
+        </m3:CheckBoxAppearance.CheckmarkStroke>
+      </CheckBox>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

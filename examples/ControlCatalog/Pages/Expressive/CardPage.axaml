@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.CardPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Content Cards"
+                          AnchorId="content-cards"
+                          Description="Cards accept clicks when IsClickable is enabled."
+                          ApiTags="m3:Card, m3:ElevatedCard, m3:CardColumn, IsClickable">
+      <StackPanel Spacing="12">
+        <m3:Card>
+          <m3:CardColumn Margin="16">
+            <TextBlock Text="Weekend in Oslo" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Travel notebook" />
+          </m3:CardColumn>
+        </m3:Card>
+        <m3:ElevatedCard IsClickable="True" Click="ShowItinerary" Padding="16">
+          <m3:CardColumn>
+            <TextBlock Text="Trip itinerary" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock x:Name="Summary" Text="Show details" />
+          </m3:CardColumn>
+        </m3:ElevatedCard>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Weighted Content"
+                          AnchorId="weighted-content"
+                          Description="A finite height gives the weighted item space above the gate number."
+                          ApiTags="m3:OutlinedCard, m3:CardColumnItem, Weight, Alignment">
+      <m3:OutlinedCard Height="176" MaxWidth="360" Padding="16">
+        <m3:CardColumn>
+          <TextBlock Text="Boarding pass" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          <m3:CardColumnItem Weight="1">
+            <TextBlock Text="Oslo to Bergen" />
+          </m3:CardColumnItem>
+          <m3:CardColumnItem Alignment="End">
+            <TextBlock Text="Gate A12" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+          </m3:CardColumnItem>
+        </m3:CardColumn>
+      </m3:OutlinedCard>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

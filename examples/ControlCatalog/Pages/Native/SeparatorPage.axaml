@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.SeparatorPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Section Divider"
+                          AnchorId="separator-section"
+                          ApiTags="Separator, Margin, m3:MaterialDivider.Thickness">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Shipping address" />
+        <Separator />
+        <TextBlock Text="Billing address" />
+        <Separator Margin="16,0" m3:MaterialDivider.Thickness="2" />
+        <TextBlock Text="Payment method" Margin="16,0" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Vertical Divider"
+                          AnchorId="separator-vertical"
+                          Description="A vertical divider needs a bounded height."
+                          ApiTags="Separator, m3:MaterialDivider.Orientation">
+      <Grid ColumnDefinitions="Auto,Auto,*" Height="48" ColumnSpacing="16">
+        <TextBlock Text="Order" VerticalAlignment="Center" />
+        <Separator Grid.Column="1" m3:MaterialDivider.Orientation="Vertical" />
+        <SelectableTextBlock Grid.Column="2" Text="BK-1048" VerticalAlignment="Center" />
+      </Grid>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

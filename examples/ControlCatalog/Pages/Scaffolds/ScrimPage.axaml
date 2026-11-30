@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.ScrimPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Dismissible Backdrop"
+                          AnchorId="scrim-dismiss"
+                          Description="The host restores keyboard focus when the preview closes."
+                          ApiTags="m3:Scrim, Click, IsVisible">
+      <Grid Height="150">
+        <Button x:Name="ShowPreview" Content="Open preview" HorizontalAlignment="Center"
+                VerticalAlignment="Center" Click="OpenPreview" />
+        <Grid x:Name="PreviewLayer" IsVisible="False">
+          <m3:Scrim AutomationProperties.Name="Dismiss preview" Click="ClosePreview" />
+          <m3:ElevatedCard HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Margin="16" Spacing="8">
+              <TextBlock Text="Cover preview" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+              <Button x:Name="ClosePreviewButton" Content="Close" Click="ClosePreview" />
+            </StackPanel>
+          </m3:ElevatedCard>
+        </Grid>
+      </Grid>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Backdrop Opacity"
+                          AnchorId="scrim-alpha"
+                          Description="A decorative scrim leaves the control underneath available for input."
+                          ApiTags="Alpha, IsDismissEnabled">
+      <StackPanel Spacing="8">
+        <Grid Height="76">
+          <ToggleButton Content="Bookmark" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <m3:Scrim Alpha="{Binding Value, ElementName=OpacitySlider}" IsDismissEnabled="False" />
+        </Grid>
+        <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="0.5"
+                AutomationProperties.Name="Backdrop opacity" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

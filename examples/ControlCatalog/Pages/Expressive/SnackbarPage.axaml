@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.SnackbarPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Message Queue"
+                          AnchorId="message-queue"
+                          Description="Each save queues a message that dismisses after four seconds."
+                          ApiTags="m3:SnackbarHost, SnackbarHostState, ShowSnackbarAsync">
+      <StackPanel Spacing="12">
+        <Button Content="Save draft" Click="SaveDraft" />
+        <m3:SnackbarHost x:Name="Messages" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Undo Action"
+                          AnchorId="undo-action"
+                          Description="An action keeps the message visible until the user acts or dismisses it."
+                          ApiTags="m3:SnackbarHost, SnackbarResult.ActionPerformed, ShowSnackbarAsync">
+      <StackPanel Spacing="12">
+        <TextBlock x:Name="Folder" Text="Notebook in library" />
+        <Button x:Name="ArchiveButton" Content="Archive notebook" Click="ArchiveNotebook" />
+        <m3:SnackbarHost x:Name="UndoMessages" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

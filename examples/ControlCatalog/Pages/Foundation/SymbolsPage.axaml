@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.SymbolsPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Icon Slots"
+                          AnchorId="symbol-slots"
+                          Description="A symbol without explicit dimensions inherits the size supplied by its slot."
+                          ApiTags="m3:Symbol, m3:MaterialButton.Icon, m3:MaterialSymbol.DefaultSize">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <Button Content="Save" m3:MaterialButton.Icon="{m3:Symbol Save}" />
+        <Button Content="Share"
+                Classes="large"
+                Theme="{StaticResource MaterialTonalButtonTheme}"
+                m3:MaterialButton.Icon="{m3:Symbol Share}" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Variable Font Axes"
+                          AnchorId="symbol-axes"
+                          ApiTags="m3:MaterialSymbol, Weight, Fill, OpticalSize">
+      <StackPanel Spacing="12">
+        <m3:MaterialSymbol Symbol="Favorite"
+                           Width="48" Height="48"
+                           HorizontalAlignment="Left"
+                           OpticalSize="48"
+                           Weight="{Binding #WeightSlider.Value}"
+                           Fill="{Binding #FillSlider.Value}" />
+        <TextBlock Text="Weight" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        <Slider x:Name="WeightSlider" Minimum="100" Maximum="700" Value="400"
+                AutomationProperties.Name="Symbol weight" />
+        <TextBlock Text="Fill" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        <Slider x:Name="FillSlider" Minimum="0" Maximum="1" Value="0"
+                AutomationProperties.Name="Symbol fill" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

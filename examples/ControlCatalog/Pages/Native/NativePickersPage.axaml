@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.NativePickersPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Calendar Entry"
+                          AnchorId="native-pickers-calendar"
+                          ApiTags="CalendarDatePicker, SelectedDate, PlaceholderText">
+      <CalendarDatePicker MaxWidth="320"
+                          PlaceholderText="Departure date"
+                          AutomationProperties.Name="Departure date" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Wheel Selection"
+                          AnchorId="native-pickers-wheels"
+                          Description="The wheels commit their selection when the picker is accepted."
+                          ApiTags="DatePicker, DayVisible, TimePicker, MinuteIncrement, ClockIdentifier">
+      <StackPanel Spacing="12">
+        <DatePicker DayVisible="False" AutomationProperties.Name="Billing month" />
+        <TimePicker ClockIdentifier="24HourClock"
+                    MinuteIncrement="15"
+                    AutomationProperties.Name="Departure time" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

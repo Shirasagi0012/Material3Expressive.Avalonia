@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.TypographyPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Type Roles"
+                          AnchorId="type-roles"
+                          ApiTags="m3:MaterialText.Style, m3:Typography">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Reading list" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+        <TextBlock Text="Saved this week" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+        <TextBlock Text="Books and articles for the weekend."
+                   TextWrapping="Wrap"
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}" />
+        <TextBlock Text="Updated Friday" m3:MaterialText.Style="{m3:Typography LabelSmall}" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Inherited Text Style"
+                          AnchorId="inherited-text"
+                          Description="A partial style inherits the surrounding size and line height."
+                          ApiTags="m3:MaterialText.Style, m3:TextStyle, FontWeight">
+      <StackPanel Spacing="8" m3:MaterialText.Style="{m3:Typography BodyLarge}">
+        <TextBlock Text="Delivery address" />
+        <TextBlock Text="North entrance" m3:MaterialText.Style="{m3:TextStyle FontWeight=Bold}" />
+        <TextBlock Text="Reception desk" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Emphasized Roles"
+                          AnchorId="emphasized-roles"
+                          ApiTags="TitleMedium, TitleMediumEmphasized">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Monthly statement" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+        <TextBlock Text="Monthly statement" m3:MaterialText.Style="{m3:Typography TitleMediumEmphasized}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

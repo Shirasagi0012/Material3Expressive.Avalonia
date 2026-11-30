@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.FloatingActionButtonPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Compose Action"
+                          AnchorId="compose-action"
+                          ApiTags="m3:FloatingActionButton, m3:ExtendedFloatingActionButton, Expanded, Size">
+      <StackPanel Spacing="12">
+        <WrapPanel ItemSpacing="16" LineSpacing="8">
+          <m3:FloatingActionButton Size="Small" Icon="{m3:Symbol Add}"
+                                   AutomationProperties.Name="New draft" Click="NewDraft" />
+          <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}"
+                                           Expanded="{Binding #ShowLabel.IsChecked}" Click="NewDraft" />
+        </WrapPanel>
+        <CheckBox x:Name="ShowLabel" Content="Show label" IsChecked="True" />
+        <TextBlock x:Name="DraftCount" Text="No drafts" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Creation Menu"
+                          AnchorId="creation-menu"
+                          Description="The app closes the inline menu after a choice."
+                          ApiTags="m3:FloatingActionButtonMenu, m3:ToggleFloatingActionButton, CheckedChangeRequested, Expanded">
+      <StackPanel Spacing="12">
+        <m3:FloatingActionButtonMenu Expanded="{Binding #MenuToggle.IsChecked}"
+                                     HorizontalAlignment="Left" MenuAlignment="Start">
+          <m3:FloatingActionButtonMenu.Button>
+            <m3:ToggleFloatingActionButton x:Name="MenuToggle" Icon="{m3:Symbol Add}"
+                                           AutomationProperties.Name="Creation menu"
+                                           CheckedChangeRequested="ChangeMenu" />
+          </m3:FloatingActionButtonMenu.Button>
+          <m3:FloatingActionButtonMenuItem Content="Note" Icon="{m3:Symbol Edit}" Click="CreateItem" />
+          <m3:FloatingActionButtonMenuItem Content="Folder" Icon="{m3:Symbol Folder}" Click="CreateItem" />
+        </m3:FloatingActionButtonMenu>
+        <TextBlock x:Name="CreatedItem" Text="Choose an item to create" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

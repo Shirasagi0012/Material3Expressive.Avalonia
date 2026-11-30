@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.FloatingToolbarPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Collapsible Tools"
+                          AnchorId="collapsible-tools"
+                          Description="The center action stays available when the side slots collapse."
+                          ApiTags="m3:HorizontalFloatingToolbar, LeadingContent, TrailingContent, Expanded">
+      <StackPanel Spacing="12">
+        <m3:HorizontalFloatingToolbar HorizontalAlignment="Left" Expanded="{Binding #ShowTools.IsChecked}">
+          <m3:HorizontalFloatingToolbar.LeadingContent>
+            <m3:IconButton Symbol="Undo" AutomationProperties.Name="Undo edit" Click="UndoEdit" />
+          </m3:HorizontalFloatingToolbar.LeadingContent>
+          <m3:IconButton Symbol="Edit" AutomationProperties.Name="Edit caption" Click="EditCaption" />
+          <m3:HorizontalFloatingToolbar.TrailingContent>
+            <m3:IconButton Symbol="Save" AutomationProperties.Name="Save caption" Click="SaveCaption" />
+          </m3:HorizontalFloatingToolbar.TrailingContent>
+        </m3:HorizontalFloatingToolbar>
+        <CheckBox x:Name="ShowTools" Content="Expand tools" IsChecked="True" />
+        <TextBox x:Name="Caption" Text="Field notes" IsReadOnly="True" m3:MaterialTextField.Label="Caption" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Floating Action Slot"
+                          AnchorId="floating-action-slot"
+                          Description="With a FAB slot, collapsing the toolbar leaves only the FAB visible."
+                          ApiTags="m3:VerticalFloatingToolbar, FloatingActionButton, MaterialVibrantFloatingToolbarFabTheme">
+      <StackPanel Spacing="12">
+        <m3:VerticalFloatingToolbar Classes="vibrant" HorizontalAlignment="Left"
+                                    Expanded="{Binding #ShowZoom.IsChecked}">
+          <m3:VerticalFloatingToolbar.FloatingActionButton>
+            <m3:FloatingActionButton Content="{m3:Symbol Refresh}" AutomationProperties.Name="Reset zoom"
+                                     Theme="{StaticResource MaterialVibrantFloatingToolbarFabTheme}" Click="ResetZoom" />
+          </m3:VerticalFloatingToolbar.FloatingActionButton>
+          <StackPanel>
+            <m3:IconButton Symbol="Add" AutomationProperties.Name="Zoom in" Click="ZoomIn" />
+            <m3:IconButton Symbol="Remove" AutomationProperties.Name="Zoom out" Click="ZoomOut" />
+          </StackPanel>
+        </m3:VerticalFloatingToolbar>
+        <CheckBox x:Name="ShowZoom" Content="Expand zoom tools" IsChecked="True" />
+        <TextBlock x:Name="Zoom" Text="100%" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Scrolling Toolbar"
+                          AnchorId="scrolling-toolbar"
+                          Description="Scrolling the message list moves the toolbar off the bottom edge."
+                          ApiTags="ScrollSource, ScrollBehavior, FloatingToolbarDefaults.ExitAlwaysScrollBehavior">
+      <Grid Height="220" ClipToBounds="True">
+        <ScrollViewer x:Name="Messages" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,0,72">
+            <m3:ListItem Content="Studio" SupportingContent="Design review" />
+            <m3:ListItem Content="Calendar" SupportingContent="Meeting invitation" />
+            <m3:ListItem Content="Travel desk" SupportingContent="Train tickets" />
+            <m3:ListItem Content="Alex" SupportingContent="Lunch tomorrow" />
+            <m3:ListItem Content="Library" SupportingContent="Book available" />
+          </StackPanel>
+        </ScrollViewer>
+        <m3:HorizontalFloatingToolbar x:Name="MessageTools" ScrollSource="{Binding #Messages}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Bottom">
+          <m3:IconButton Symbol="ArrowUpward" AutomationProperties.Name="Back to top" Click="ReturnToTop" />
+        </m3:HorizontalFloatingToolbar>
+      </Grid>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

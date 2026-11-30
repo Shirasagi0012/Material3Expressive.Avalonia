@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.WindowInsetsPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Nested Safe Area"
+                          AnchorId="nested-insets"
+                          Description="A nested container applies only the insets its ancestors have yet to consume."
+                          ApiTags="m3:MaterialWindowInsetsPadding, Insets">
+      <Border Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+        <m3:MaterialWindowInsetsPadding Insets="16,24,16,12">
+          <m3:MaterialWindowInsetsPadding Insets="16,24,16,12">
+            <m3:MaterialSurface Padding="16" CornerRadius="12">
+              <TextBlock Text="Article" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            </m3:MaterialSurface>
+          </m3:MaterialWindowInsetsPadding>
+        </m3:MaterialWindowInsetsPadding>
+      </Border>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Consumed Padding"
+                          AnchorId="consumed-padding"
+                          Description="Publishing the outer 16 DIP of padding leaves 8 DIP for the inner container."
+                          ApiTags="m3:MaterialWindowInsets.ConsumePadding, m3:MaterialWindowInsetsPadding, Padding">
+      <Border Padding="0,16,0,0" m3:MaterialWindowInsets.ConsumePadding="0,16,0,0"
+              Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+        <m3:MaterialWindowInsetsPadding Insets="0,24,0,0">
+          <m3:MaterialSurface Padding="16" CornerRadius="12">
+            <TextBlock Text="Article" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          </m3:MaterialSurface>
+        </m3:MaterialWindowInsetsPadding>
+      </Border>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.MenuPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native Menu"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Sort Menu"
+                          AnchorId="menu-sort"
+                          ApiTags="MenuFlyout, MenuItem, ToggleType, GroupName">
+      <Button Content="Sort by" m3:MaterialButton.Icon="{m3:Symbol Sort}">
+        <Button.Flyout>
+          <MenuFlyout>
+            <MenuItem Header="Name" ToggleType="Radio" GroupName="SortOrder" IsChecked="True" />
+            <MenuItem Header="Date modified" ToggleType="Radio" GroupName="SortOrder" />
+            <MenuItem Header="Size" ToggleType="Radio" GroupName="SortOrder" />
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Desktop Menu Bar"
+                          AnchorId="menu-desktop"
+                          ApiTags="Menu, MenuItem, StaysOpenOnClick">
+      <StackPanel Spacing="8">
+        <Menu>
+          <MenuItem Header="_View">
+            <MenuItem x:Name="ShowStatus" Header="Status bar" ToggleType="CheckBox"
+                      IsChecked="True" StaysOpenOnClick="True" />
+          </MenuItem>
+        </Menu>
+        <TextBlock Text="All changes saved" IsVisible="{Binding #ShowStatus.IsChecked}" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="DropdownMenuPopup"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="View Options"
+                          AnchorId="menu-view-options"
+                          Description="The application commits selection changes and closes the popup."
+                          ApiTags="m3:DropdownMenuPopup, m3:DropdownMenuGroup, m3:CheckableDropdownMenuItem, IsOpen, DismissRequested, CheckedChangeRequested">
+      <StackPanel Spacing="10">
+        <Grid>
+          <Button x:Name="ViewOptions" Content="View options"
+                  m3:MaterialButton.Icon="{m3:Symbol Tune}" Click="OpenOptions" />
+          <m3:DropdownMenuPopup x:Name="OptionsMenu"
+                                PlacementTarget="{Binding #ViewOptions}"
+                                DismissRequested="DismissOptions">
+            <m3:DropdownMenuGroup>
+              <m3:CheckableDropdownMenuItem x:Name="ShowDetails"
+                                            Content="Show details"
+                                            IsChecked="True"
+                                            CheckedChangeRequested="ChangeDetails" />
+            </m3:DropdownMenuGroup>
+          </m3:DropdownMenuPopup>
+        </Grid>
+        <TextBlock Text="Updated this morning" IsVisible="{Binding #ShowDetails.IsChecked}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

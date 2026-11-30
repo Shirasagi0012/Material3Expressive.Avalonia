@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.TabRowPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native TabControl"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Tabbed Content"
+                          AnchorId="tabs-content"
+                          ApiTags="TabControl, TabItem, SelectedIndex">
+      <TabControl SelectedIndex="0">
+        <TabItem Header="Itinerary">
+          <TextBlock Text="Train to Riverside" Margin="12" />
+        </TabItem>
+        <TabItem Header="Tickets">
+          <SelectableTextBlock Text="Booking BK-1048" Margin="12" />
+        </TabItem>
+      </TabControl>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="TabRow"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Controlled Selection"
+                          AnchorId="tabs-controlled"
+                          Description="The application updates the row index and each tab’s selected state together."
+                          ApiTags="m3:TabRow, SelectedIndex, m3:Tab.IsSelected, Click">
+      <m3:TabRow SelectedIndex="0" Button.Click="SelectTab">
+        <m3:Tab Content="Inbox" IsSelected="True" />
+        <m3:Tab Content="Saved" />
+        <m3:Tab Content="Archive" />
+      </m3:TabRow>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Scrollable Sections"
+                          AnchorId="tabs-scrollable"
+                          Description="Selecting a tab brings it toward the center of the viewport."
+                          ApiTags="Variant, IsScrollable, EdgePadding, MinTabWidth">
+      <m3:TabRow Variant="Secondary" IsScrollable="True" Button.Click="SelectTab"
+                 MaxWidth="360" MinTabWidth="120" EdgePadding="12" SelectedIndex="0">
+        <m3:Tab Content="Highlights" IsSelected="True" />
+        <m3:Tab Content="Restaurants" />
+        <m3:Tab Content="Lodging" />
+        <m3:Tab Content="Transport" />
+      </m3:TabRow>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

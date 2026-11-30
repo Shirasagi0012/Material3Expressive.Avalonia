@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             xmlns:shapes="using:MaterialShapes"
+             x:Class="ControlCatalog.Pages.Foundation.ShapesPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Logical Corners"
+                          AnchorId="logical-corners"
+                          Description="Start and end follow the reading direction."
+                          ApiTags="m3:RoundedCornerShape, m3:CutCornerShape, m3:MaterialButton.Shape">
+      <WrapPanel ItemSpacing="16" LineSpacing="12">
+        <Button Content="Round corners">
+          <m3:MaterialButton.Shape>
+            <m3:RoundedCornerShape TopStart="50%" BottomEnd="50%" TopEnd="4" BottomStart="4" />
+          </m3:MaterialButton.Shape>
+        </Button>
+        <Button Content="Cut corners" Theme="{StaticResource MaterialTonalButtonTheme}">
+          <m3:MaterialButton.Shape>
+            <m3:CutCornerShape TopStart="16" BottomEnd="16" TopEnd="4" BottomStart="4" />
+          </m3:MaterialButton.Shape>
+        </Button>
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Polygon Outlines"
+                          AnchorId="polygon-outlines"
+                          ApiTags="m3:RoundedPolygonShape, MaterialShapeCatalog.Flower, m3:MaterialSurface.Shape">
+      <m3:MaterialSurface Width="96" Height="96" HorizontalAlignment="Left" ShadowElevation="2"
+                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.TertiaryContainer}}">
+        <m3:MaterialSurface.Shape>
+          <m3:RoundedPolygonShape Polygon="{x:Static shapes:MaterialShapeCatalog.Flower}" />
+        </m3:MaterialSurface.Shape>
+        <m3:MaterialSymbol Symbol="Star" Width="32" Height="32"
+                           Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnTertiaryContainer}}" />
+      </m3:MaterialSurface>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

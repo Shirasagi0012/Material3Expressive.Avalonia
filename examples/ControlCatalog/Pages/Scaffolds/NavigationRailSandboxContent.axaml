@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             x:Class="ControlCatalog.Pages.Scaffolds.NavigationRailSandboxContent">
+  <Grid ColumnDefinitions="Auto,*">
+    <m3:ModalWideNavigationRail x:Name="Rail" HideOnCollapse="True">
+      <m3:ModalWideNavigationRail.ExpandedHeader>
+        <m3:IconButton Symbol="Close" AutomationProperties.Name="Close rail" Click="CloseRail" />
+      </m3:ModalWideNavigationRail.ExpandedHeader>
+      <m3:WideNavigationRailItem Label="Inbox" Icon="{m3:Symbol Inbox}"
+                                 IsSelected="True" Click="SelectDestination" />
+      <m3:WideNavigationRailItem Label="Saved" Icon="{m3:Symbol Bookmark}"
+                                 Click="SelectDestination" />
+      <m3:WideNavigationRailItem Label="Sent" Icon="{m3:Symbol Send}"
+                                 Click="SelectDestination" />
+    </m3:ModalWideNavigationRail>
+    <StackPanel Grid.Column="1" Margin="24" Spacing="16">
+      <TextBlock x:Name="Destination" Text="Inbox" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+      <Button Content="Browse mailboxes" m3:MaterialButton.Icon="{m3:Symbol Menu}" Click="OpenRail" />
+    </StackPanel>
+  </Grid>
+</UserControl>

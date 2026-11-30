@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.NavigationBarPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Bottom Destinations"
+                          AnchorId="bar-destinations"
+                          Description="The application updates the selected destination after a navigation request."
+                          ApiTags="m3:NavigationBar, m3:NavigationBarItem, IsSelected">
+      <m3:NavigationBar x:Name="MailBar">
+        <m3:NavigationBarItem Label="Inbox" Icon="{m3:Symbol Inbox}"
+                              IsSelected="True" Click="SelectMailbox" />
+        <m3:NavigationBarItem Label="Saved" Icon="{m3:Symbol Bookmark}"
+                              Click="SelectMailbox" />
+        <m3:NavigationBarItem Label="Sent" Icon="{m3:Symbol Send}"
+                              Click="SelectMailbox" />
+      </m3:NavigationBar>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Short Navigation"
+                          AnchorId="short-navigation"
+                          Description="Start places the icon on the leading side in either layout direction."
+                          ApiTags="m3:ShortNavigationBar, Arrangement, IconPosition">
+      <m3:ShortNavigationBar x:Name="ShortBar" Arrangement="Centered">
+        <m3:ShortNavigationBarItem Label="Inbox" Icon="{m3:Symbol Inbox}"
+                                   IconPosition="Start" IsSelected="True" Click="SelectShortcut" />
+        <m3:ShortNavigationBarItem Label="Saved" Icon="{m3:Symbol Bookmark}"
+                                   IconPosition="Start" Click="SelectShortcut" />
+        <m3:ShortNavigationBarItem Label="Sent" Icon="{m3:Symbol Send}"
+                                   IconPosition="Start" Click="SelectShortcut" />
+      </m3:ShortNavigationBar>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

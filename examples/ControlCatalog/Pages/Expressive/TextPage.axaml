@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.TextPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Responsive Headline"
+                          AnchorId="responsive-headline"
+                          Description="The text takes the largest permitted size that fits the available space."
+                          ApiTags="m3:MaterialTextBlock, m3:TextAutoSize, MinFontSize, MaxFontSize">
+      <StackPanel Spacing="12">
+        <TextBox x:Name="Headline" Text="Summer field notes" m3:MaterialTextField.Label="Headline" />
+        <Slider x:Name="HeadlineWidth" Minimum="128" Maximum="360" Value="240"
+                AutomationProperties.Name="Headline width" />
+        <m3:MaterialTextBlock Text="{Binding #Headline.Text}" MaxWidth="{Binding #HeadlineWidth.Value}"
+                              Height="72" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap">
+          <m3:MaterialTextBlock.AutoSize>
+            <m3:TextAutoSize MinFontSize="14" MaxFontSize="36" StepSize="1" />
+          </m3:MaterialTextBlock.AutoSize>
+        </m3:MaterialTextBlock>
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Inline Links"
+                          AnchorId="inline-links"
+                          Description="Tab focuses each link even when it wraps across lines."
+                          ApiTags="m3:TextLinkHost, m3:TextLink, Click, NavigateUri">
+      <StackPanel Spacing="12">
+        <m3:TextLinkHost>
+          <TextBlock TextWrapping="Wrap">
+            <Run Text="Before the design review, check " />
+            <m3:TextLink Click="ShowHours">studio hours</m3:TextLink><Run Text=" and the " />
+            <m3:TextLink NavigateUri="https://m3.material.io/">design guidelines</m3:TextLink><Run Text="." />
+          </TextBlock>
+        </m3:TextLinkHost>
+        <TextBlock x:Name="Hours" Text="The studio is open weekdays, 09:00 to 17:00." IsVisible="False" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

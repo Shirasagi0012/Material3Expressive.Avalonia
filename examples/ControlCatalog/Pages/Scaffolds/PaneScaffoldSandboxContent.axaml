@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             x:Class="ControlCatalog.Pages.Scaffolds.PaneScaffoldSandboxContent"
+             SizeChanged="OnResize">
+  <m3:ListDetailPaneScaffold x:Name="Mail">
+    <m3:ListDetailPaneScaffold.ListPane>
+      <m3:AnimatedPane m3:ThreePaneScaffold.PreferredWidth="300">
+        <StackPanel Margin="16" Spacing="8">
+          <TextBlock Text="Inbox" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+          <Button Content="Studio visit" Theme="{StaticResource MaterialTextButtonTheme}" Click="OpenMessage" />
+          <Button Content="Reading list" Theme="{StaticResource MaterialTextButtonTheme}" Click="OpenMessage" />
+        </StackPanel>
+      </m3:AnimatedPane>
+    </m3:ListDetailPaneScaffold.ListPane>
+    <m3:ListDetailPaneScaffold.DetailPane>
+      <m3:AnimatedPane>
+        <StackPanel Margin="16" Spacing="12">
+          <TextBlock x:Name="Subject" Text="Select a message" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+          <TextBlock x:Name="MessageBody" TextWrapping="Wrap" />
+          <Button x:Name="BackButton" Content="Back" IsEnabled="False" Click="GoBack" />
+        </StackPanel>
+      </m3:AnimatedPane>
+    </m3:ListDetailPaneScaffold.DetailPane>
+    <m3:ListDetailPaneScaffold.PaneExpansionDragHandle>
+      <m3:PaneExpansionDragHandle />
+    </m3:ListDetailPaneScaffold.PaneExpansionDragHandle>
+  </m3:ListDetailPaneScaffold>
+</UserControl>

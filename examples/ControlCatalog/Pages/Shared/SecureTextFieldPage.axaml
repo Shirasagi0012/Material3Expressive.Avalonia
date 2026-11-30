@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.SecureTextFieldPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native TextBox"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Password Masking"
+                          AnchorId="secure-native-masking"
+                          ApiTags="TextBox, MaterialFilledSecureTextFieldTheme, RevealPassword">
+      <StackPanel Spacing="8">
+        <TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}"
+                 m3:MaterialTextField.Label="Password"
+                 RevealPassword="{Binding #ShowPassword.IsChecked}" />
+        <CheckBox x:Name="ShowPassword" Content="Show password" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="SecureTextField"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Last Character Reveal"
+                          AnchorId="secure-last-character"
+                          Description="By default, typing one character reveals it for 1.5 seconds."
+                          ApiTags="m3:SecureTextField, TextObfuscationMode.RevealLastTyped">
+      <m3:SecureTextField m3:MaterialTextField.Label="Password"
+                          m3:MaterialTextField.LeadingIcon="{m3:Symbol Lock}" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Private Access Code"
+                          AnchorId="secure-access-code"
+                          Description="The same transformation validates typed and pasted text."
+                          ApiTags="TextObfuscationMode.Hidden, InputTransformation, MaterialOutlinedSecureTextFieldTheme">
+      <m3:SecureTextField x:Name="AccessCode"
+                          Theme="{StaticResource MaterialOutlinedSecureTextFieldTheme}"
+                          TextObfuscationMode="Hidden"
+                          m3:MaterialTextField.Label="Access code"
+                          m3:MaterialTextField.SupportingText="Up to six digits" />
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

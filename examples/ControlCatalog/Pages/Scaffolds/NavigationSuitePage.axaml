@@ -6,38 +6,38 @@
   <StackPanel Spacing="22">
     <controls:ExampleCard Title="Sandbox Window"
                           AnchorId="sandbox-launch"
-                          Description="Opens a resizable TopLevel window synced with the active theme, seed color, density, and RTL."
+                          Description="Automatic navigation follows the window’s client size and posture."
                           ApiTags="m3:NavigationSuiteScaffold, WindowSizeClass">
       <WrapPanel ItemSpacing="12" LineSpacing="12">
-        <Button Content="Open sandbox (920×660)"
+        <Button Content="Open sandbox"
                 m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
                 Click="OnLaunchDefault" />
-        <Button Content="Compact (412×780)"
+        <Button Content="Narrow window"
                 Theme="{StaticResource MaterialTonalButtonTheme}"
                 Click="OnLaunchCompact" />
-        <Button Content="Medium (720×760)"
+        <Button Content="Medium window"
                 Theme="{StaticResource MaterialTonalButtonTheme}"
                 Click="OnLaunchMedium" />
-        <Button Content="Expanded (1240×760)"
+        <Button Content="Wide window"
                 Theme="{StaticResource MaterialOutlinedButtonTheme}"
                 Click="OnLaunchExpanded" />
       </WrapPanel>
     </controls:ExampleCard>
 
-    <controls:ExampleCard Title="Breakpoints"
+    <controls:ExampleCard Title="Automatic Layout"
                           AnchorId="suite-breakpoints"
-                          ApiTags="NavigationSuiteVariant.Expressive|Classic, NavigationSuiteType, WindowPosture">
+                          ApiTags="NavigationSuiteVariant, NavigationSuiteType, WindowPosture">
       <StackPanel Spacing="2">
         <m3:SegmentedListItem Content="Compact width (&lt; 600 DIP)"
-                              SupportingContent="ShortNavigationBar in Expressive; NavigationBar in Classic."
+                              SupportingContent="Uses a bottom bar in both variants."
                               GroupIndex="0"
                               GroupCount="3" />
-        <m3:SegmentedListItem Content="Medium / Expanded width (≥ 600 DIP)"
-                              SupportingContent="WideNavigationRail in Expressive; NavigationRail or drawer in Classic."
+        <m3:SegmentedListItem Content="Wider windows"
+                              SupportingContent="Uses a rail from 600 DIP wide and 480 DIP tall in flat posture."
                               GroupIndex="1"
                               GroupCount="3" />
-        <m3:SegmentedListItem Content="Tabletop posture"
-                              SupportingContent="Switches to bottom navigation when WindowPosture.IsTabletop is true."
+        <m3:SegmentedListItem Content="Tabletop or short window"
+                              SupportingContent="Uses a bottom bar at any width."
                               GroupIndex="2"
                               GroupCount="3" />
       </StackPanel>
@@ -45,17 +45,12 @@
 
     <controls:ExampleCard Title="State Ownership"
                           AnchorId="suite-ownership"
-                          ApiTags="NavigationSuiteItem.IsSelected, PrimaryActionContent, State.ToggleAsync()">
+                          ApiTags="m3:NavigationSuiteItem, IsSelected, PrimaryActionContent">
       <StackPanel Spacing="8">
-        <TextBlock Text="• NavigationSuiteItem does not mutate IsSelected; the app owns destination selection."
-                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
-                   TextWrapping="Wrap" />
-        <TextBlock Text="• PrimaryActionContent renders in the rail header for Expressive layouts; Classic places it in content."
-                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
-                   TextWrapping="Wrap" />
-        <TextBlock Text="• Use State.ShowAsync(), HideAsync(), or ToggleAsync() to animate navigation visibility."
-                   m3:MaterialText.Style="{m3:Typography BodyMedium}"
-                   TextWrapping="Wrap" />
+        <TextBlock Text="The application selects a destination and updates the page when an item is activated."
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}" TextWrapping="Wrap" />
+        <TextBlock Text="In Expressive layouts the primary action moves between the rail header and the area above the bottom bar."
+                   m3:MaterialText.Style="{m3:Typography BodyMedium}" TextWrapping="Wrap" />
       </StackPanel>
     </controls:ExampleCard>
   </StackPanel>

@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.ComboBoxPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Delivery Method"
+                          AnchorId="combo-box-delivery"
+                          ApiTags="ComboBox, SelectedIndex, m3:MaterialComboBox.Label, m3:MenuAppearance.SupportingText">
+      <ComboBox MaxWidth="360" SelectedIndex="0" m3:MaterialComboBox.Label="Delivery">
+        <ComboBoxItem Content="Standard" m3:MenuAppearance.SupportingText="Three to five days" />
+        <ComboBoxItem Content="Express" m3:MenuAppearance.SupportingText="Next business day" />
+        <ComboBoxItem Content="Pickup" m3:MenuAppearance.SupportingText="Collect at the counter" />
+      </ComboBox>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Editable Destination"
+                          AnchorId="combo-box-editable"
+                          Description="An exact text match selects the corresponding item."
+                          ApiTags="MaterialOutlinedComboBoxTheme, IsEditable, m3:MaterialComboBox.MenuVariant">
+      <ComboBox MaxWidth="360"
+                Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
+                IsEditable="True"
+                m3:MaterialComboBox.MenuVariant="Baseline"
+                m3:MaterialComboBox.Label="Destination"
+                PlaceholderText="Enter a city">
+        <x:String>Taipei</x:String>
+        <x:String>Kyoto</x:String>
+        <x:String>Lisbon</x:String>
+      </ComboBox>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

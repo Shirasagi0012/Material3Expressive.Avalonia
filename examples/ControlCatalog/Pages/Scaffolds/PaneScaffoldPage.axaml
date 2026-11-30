@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.PaneScaffoldPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="pane-window"
+                          Description="Opening a message on a compact window replaces the list with its detail pane."
+                          ApiTags="m3:ListDetailPaneScaffold, m3:AnimatedPane">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Supporting Pane"
+                          AnchorId="supporting-pane"
+                          Description="With one partition, the selected role gets the available space."
+                          ApiTags="m3:SupportingPaneScaffold, ThreePaneScaffoldValue.Calculate, ThreePaneScaffoldRole">
+      <m3:SupportingPaneScaffold x:Name="Guide" Height="130">
+        <m3:SupportingPaneScaffold.MainPane>
+          <StackPanel Margin="12" Spacing="8">
+            <TextBlock Text="Studio visit" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <Button Content="Visiting hours" Click="ShowHours" />
+          </StackPanel>
+        </m3:SupportingPaneScaffold.MainPane>
+        <m3:SupportingPaneScaffold.SupportingPane>
+          <StackPanel Margin="12" Spacing="8">
+            <TextBlock Text="Friday, 2:00–5:00 PM" />
+            <Button Content="Back to visit" Click="ShowVisit" />
+          </StackPanel>
+        </m3:SupportingPaneScaffold.SupportingPane>
+      </m3:SupportingPaneScaffold>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Pane Priority"
+                          AnchorId="pane-priority"
+                          ApiTags="PaneScaffoldDirective, ThreePaneScaffoldNavigator">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Compact and medium widths share one column. Expanded widths can keep the list beside the message." TextWrapping="Wrap" />
+        <TextBlock Text="Back follows the navigator’s destination history, including the selected message." TextWrapping="Wrap" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

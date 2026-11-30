@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.WindowSizeClassPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="window-class-window"
+                          Description="Resize the window to classify its client area in device-independent pixels."
+                          ApiTags="m3:WindowSizeClass, m3:WindowAdaptiveInfo">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Width Breakpoints"
+                          AnchorId="width-breakpoints"
+                          Description="Medium starts at 600 DIP and Expanded at 840 DIP."
+                          ApiTags="WindowSizeClass.CalculateFromSize, WindowWidthSizeClass">
+      <StackPanel Spacing="8">
+        <NumericUpDown x:Name="SampleWidth" Value="600" Minimum="0" Maximum="2400"
+                       Increment="1" FormatString="0" HorizontalAlignment="Left"
+                       m3:MaterialTextField.Label="Client width" m3:MaterialTextField.Suffix="DIP"
+                       ValueChanged="ClassifyWidth" />
+        <TextBlock x:Name="WidthClass" Text="Medium width" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

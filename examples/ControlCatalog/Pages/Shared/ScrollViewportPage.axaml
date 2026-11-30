@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             xmlns:smooth="using:SmoothScroll.Avalonia.Controls"
+             x:Class="ControlCatalog.Pages.Shared.ScrollViewportPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native ScrollViewer"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Scrollable Itinerary"
+                          AnchorId="scroll-itinerary"
+                          Description="Constrain the viewport height to make overflowing content scrollable."
+                          ApiTags="ScrollViewer, VerticalScrollBarVisibility, HorizontalScrollBarVisibility">
+      <ScrollViewer Height="128" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                    AutomationProperties.Name="Saturday itinerary">
+        <StackPanel Spacing="16" Margin="8">
+          <TextBlock Text="08:30   Central Station" />
+          <TextBlock Text="09:15   Riverside Market" />
+          <TextBlock Text="11:00   Botanical Gardens" />
+          <TextBlock Text="12:30   Harbor Cafe" />
+          <TextBlock Text="14:00   City Museum" />
+          <TextBlock Text="16:15   Hillcrest Lookout" />
+        </StackPanel>
+      </ScrollViewer>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Standalone Scrollbar"
+                          AnchorId="scroll-offset"
+                          Description="A standalone scrollbar exposes its position for the application to consume."
+                          ApiTags="ScrollBar, ViewportSize, Value">
+      <StackPanel Spacing="12">
+        <ScrollBar x:Name="Position" Orientation="Horizontal" Minimum="0" Maximum="75"
+                   ViewportSize="25" Value="20" AutomationProperties.Name="Offset" />
+        <TextBlock Text="{Binding #Position.Value, StringFormat='Offset: {0:0}'}" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="ScrollView"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Zoomable Floor Plan"
+                          AnchorId="scroll-floor-plan"
+                          Description="Hold Ctrl while scrolling to zoom, or drag with the middle mouse button to pan."
+                          ApiTags="smooth:ScrollView, IsZoomEnabled, MinZoomFactor, MaxZoomFactor">
+      <StackPanel Spacing="12">
+        <smooth:ScrollView x:Name="FloorPlan" Height="220"
+                           IsZoomEnabled="True" MinZoomFactor="0.5" MaxZoomFactor="3"
+                           IsHorizontalMeasureInfinite="True" IsVerticalMeasureInfinite="True"
+                           HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+          <Grid Width="560" Height="240" RowDefinitions="*,*" ColumnDefinitions="*,*"
+                RowSpacing="8" ColumnSpacing="8">
+            <Border Padding="16" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+              <TextBlock Text="Gallery" />
+            </Border>
+            <Border Grid.Column="1" Padding="16" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}">
+              <TextBlock Text="Cafe" />
+            </Border>
+            <Border Grid.Row="1" Padding="16" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}">
+              <TextBlock Text="Lobby" />
+            </Border>
+            <Border Grid.Row="1" Grid.Column="1" Padding="16" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+              <TextBlock Text="Studio" />
+            </Border>
+          </Grid>
+        </smooth:ScrollView>
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+          <TextBlock Text="{Binding #FloorPlan.ZoomFactor, StringFormat='Zoom: {0:P0}'}"
+                     VerticalAlignment="Center" />
+          <Button Content="Reset zoom" Theme="{StaticResource MaterialTextButtonTheme}" Click="ResetZoom" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

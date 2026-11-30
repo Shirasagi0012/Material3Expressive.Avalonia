@@ -17,11 +17,9 @@ public partial class TextFieldPage : UserControl
         StateSectionHeading.Tag = new CatalogSectionAnchor("state-textfield", "StateTextField");
 
         SharedDraftEditor.LineLimits = TextFieldLineLimits.MultiLine(2, 4);
-        SharedDraftPreview.LineLimits = TextFieldLineLimits.MultiLine(2, 4);
-        SharedDraftPreview.EditingState = SharedDraftEditor.EditingState =
+        SharedDraftEditor.EditingState =
             new TextFieldState("Train itinerary: Saturday morning departure");
 
-        BookingCodeField.LineLimits = TextFieldLineLimits.SingleLine;
         BookingCodeField.OutputTransformation = buffer =>
         {
             if (buffer.Length > 3)
@@ -42,12 +40,6 @@ public partial class TextFieldPage : UserControl
                     buffer.Replace(change.Range.Start, change.Range.End, inserted.ToUpperInvariant());
                 });
             }));
-
-        BookingCodeField.TextChanged += (_, _) =>
-        {
-            var raw = BookingCodeField.EditingState.Text;
-            BookingRawText.Text = string.IsNullOrEmpty(raw) ? "Raw value: (empty)" : $"Raw value: {raw}";
-        };
     }
 
     private void OnClearIconSearch(object? sender, RoutedEventArgs e) => IconSearchBox.Clear();
@@ -64,7 +56,7 @@ public partial class TextFieldPage : UserControl
     private void OnRestoreDraft(object? sender, RoutedEventArgs e)
     {
         if (_savedSnapshot is { } snapshot)
-            SharedDraftPreview.EditingState = SharedDraftEditor.EditingState = TextFieldState.Restore(snapshot);
+            SharedDraftEditor.EditingState = TextFieldState.Restore(snapshot);
     }
 
     private void OnUndoDraft(object? sender, RoutedEventArgs e) => SharedDraftEditor.Undo();

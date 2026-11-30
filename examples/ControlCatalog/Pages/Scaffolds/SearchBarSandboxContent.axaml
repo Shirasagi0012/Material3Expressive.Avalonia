@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             x:Class="ControlCatalog.Pages.Scaffolds.SearchBarSandboxContent">
+  <UserControl.Resources>
+    <m3:SearchBarState x:Key="SearchState" />
+    <m3:TextFieldState x:Key="Query" />
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,*">
+    <m3:AppBarWithSearch x:Name="SearchHeader" State="{StaticResource SearchState}">
+      <m3:AppBarWithSearch.InputField>
+        <m3:SearchBarInputField x:Name="DestinationInput" PlaceholderText="Find a destination"
+                                m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}"
+                                State="{StaticResource SearchState}" EditingState="{StaticResource Query}" />
+      </m3:AppBarWithSearch.InputField>
+    </m3:AppBarWithSearch>
+
+    <TextBlock x:Name="Destination" Grid.Row="1" Margin="24" Text="Saved destinations"
+               m3:MaterialText.Style="{m3:Typography TitleLarge}" TextWrapping="Wrap" />
+
+    <m3:ExpandedFullScreenSearchBar State="{StaticResource SearchState}">
+      <m3:ExpandedFullScreenSearchBar.InputField>
+        <m3:SearchBarInputField PlaceholderText="Find a destination" HorizontalAlignment="Stretch"
+                                State="{StaticResource SearchState}" EditingState="{StaticResource Query}"
+                                SearchRequested="SubmitQuery">
+          <m3:MaterialTextField.LeadingIcon>
+            <m3:IconButton Symbol="ArrowBack" AutomationProperties.Name="Close search" Click="CloseSearch" />
+          </m3:MaterialTextField.LeadingIcon>
+        </m3:SearchBarInputField>
+      </m3:ExpandedFullScreenSearchBar.InputField>
+      <ScrollViewer>
+        <StackPanel>
+          <ItemsControl x:Name="Destinations">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <m3:ListItem Content="{Binding}" LeadingContent="{m3:Symbol Place}"
+                             InteractionMode="Click" Click="ChooseDestination" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="EmptyResults" Margin="16" Text="No matching destinations" IsVisible="False" />
+        </StackPanel>
+      </ScrollViewer>
+    </m3:ExpandedFullScreenSearchBar>
+  </Grid>
+</UserControl>

@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.OverlayHostingPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Modal Focus"
+                          AnchorId="modal-focus"
+                          Description="Tab stays inside the dialog until it closes."
+                          ApiTags="m3:Dialog, IsOpen, DismissRequested">
+      <StackPanel>
+        <Button Content="Rename folder" Click="OnOpenEditor" />
+        <m3:Dialog x:Name="FolderDialog" Width="360" DismissRequested="OnDismissEditor">
+          <m3:MaterialSurface Padding="24" CornerRadius="24">
+            <StackPanel Spacing="16">
+              <TextBlock Text="Rename folder" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+              <TextBox x:Name="FolderName" m3:MaterialTextField.Label="Folder name" />
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Content="Save" Click="OnSaveName" />
+                <Button Content="Cancel" Theme="{StaticResource MaterialTextButtonTheme}" Click="OnCancelEditor" />
+              </WrapPanel>
+            </StackPanel>
+          </m3:MaterialSurface>
+        </m3:Dialog>
+        <TextBlock x:Name="CurrentFolder" Margin="0,12,0,0" Text="Reading list" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Dismissal Policy"
+                          AnchorId="dismissal-policy"
+                          Description="Escape requests dismissal while a click on the scrim leaves the dialog open."
+                          ApiTags="m3:Dialog, DismissOnPointerOutside, DismissOnEscape">
+      <StackPanel>
+        <Button Content="Review changes" Click="OnOpenReview" />
+        <m3:Dialog x:Name="ReviewDialog" Width="360"
+                   DismissOnPointerOutside="False" DismissRequested="OnDismissReview">
+          <m3:MaterialSurface Padding="24" CornerRadius="24">
+            <StackPanel Spacing="16">
+              <TextBlock Text="Review changes" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+              <TextBlock Text="Your edits are ready to publish." TextWrapping="Wrap" />
+              <Button Content="Done" Click="OnCloseReview" />
+            </StackPanel>
+          </m3:MaterialSurface>
+        </m3:Dialog>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

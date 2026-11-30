@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.SliderPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native Slider"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Stepped Volume"
+                          AnchorId="slider-steps"
+                          Description="Set the keyboard step separately from tick snapping."
+                          ApiTags="Slider, TickFrequency, IsSnapToTickEnabled, SmallChange">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding #Volume.Value, StringFormat='Volume: {0:0}%'}" />
+        <Slider x:Name="Volume" AutomationProperties.Name="Volume"
+                Minimum="0" Maximum="100" Value="40"
+                TickFrequency="10" SmallChange="10" LargeChange="10"
+                IsSnapToTickEnabled="True" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Centered Balance"
+                          AnchorId="slider-centered"
+                          ApiTags="m3:SliderAppearance.IsCentered, m3:SliderAppearance.EnableCornerShrinking">
+      <Slider Minimum="-1" Maximum="1" Value="0.25" SmallChange="0.05" LargeChange="0.2"
+              m3:SliderAppearance.IsCentered="True"
+              m3:SliderAppearance.EnableCornerShrinking="True"
+              AutomationProperties.Name="Audio balance" />
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="RangeSlider"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Price Range"
+                          AnchorId="slider-price"
+                          Description="Steps excludes the two endpoints."
+                          ApiTags="m3:RangeSlider, RangeStart, RangeEnd, Steps">
+      <StackPanel Spacing="8">
+        <WrapPanel ItemSpacing="16" LineSpacing="4">
+          <TextBlock Text="{Binding #Budget.ActualState.ActiveRangeStart, StringFormat='Minimum: {0:0} USD'}" />
+          <TextBlock Text="{Binding #Budget.ActualState.ActiveRangeEnd, StringFormat='Maximum: {0:0} USD'}" />
+        </WrapPanel>
+        <m3:RangeSlider x:Name="Budget" Minimum="0" Maximum="100"
+                        RangeStart="20" RangeEnd="80" Steps="9"
+                        AutomationProperties.Name="Price range" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Range Snapshot"
+                          AnchorId="slider-snapshot"
+                          Description="A snapshot stores both endpoints."
+                          ApiTags="RangeSliderState.Save, RangeSliderState.Restore, State">
+      <StackPanel Spacing="12">
+        <m3:RangeSlider x:Name="SavedRange" RangeStart="0.25" RangeEnd="0.75"
+                        AutomationProperties.Name="Playback range" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="Save range" Click="SaveRange" />
+          <Button x:Name="RestoreButton" Content="Restore" Click="RestoreRange"
+                  Theme="{StaticResource MaterialOutlinedButtonTheme}" IsEnabled="False" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

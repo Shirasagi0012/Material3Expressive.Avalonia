@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.DatePickerPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Calendar Date"
+                          AnchorId="calendar-date"
+                          ApiTags="m3:DatePicker, SelectedDate, DisplayMode">
+      <m3:DatePicker HorizontalAlignment="Left" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Travel Dates"
+                          AnchorId="travel-dates"
+                          Description="A range can have a start date while its end is still open."
+                          ApiTags="m3:DateRangePicker, SelectedRange, AutoFocusInput, DisplayMode">
+      <m3:DateRangePicker Height="480" HorizontalAlignment="Left" DisplayMode="Input"
+                          AutoFocusInput="False" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Confirmed Date"
+                          AnchorId="confirmed-date"
+                          Description="Only Apply commits the calendar draft."
+                          ApiTags="m3:DatePickerDialog, DatePickerState, IsOpen, DismissRequested">
+      <StackPanel Spacing="12">
+        <Button Content="Set due date" Click="OpenCalendar" />
+        <TextBlock x:Name="DueDate" Text="No due date" />
+        <m3:DatePickerDialog x:Name="CalendarDialog" DismissRequested="DismissCalendar">
+          <m3:DatePicker x:Name="DraftDate" Background="{Binding #CalendarDialog.Background}" />
+          <m3:DatePickerDialog.ConfirmButton>
+            <Button Content="Apply" Theme="{StaticResource MaterialTextButtonTheme}"
+                      IsEnabled="{Binding #DraftDate.SelectedDate, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      Click="ApplyDate" />
+          </m3:DatePickerDialog.ConfirmButton>
+          <m3:DatePickerDialog.DismissButton>
+            <Button Content="Cancel" Theme="{StaticResource MaterialTextButtonTheme}" Click="CancelDate" />
+          </m3:DatePickerDialog.DismissButton>
+        </m3:DatePickerDialog>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

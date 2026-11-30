@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.RadioButtonPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Delivery Speed"
+                          AnchorId="radio-delivery"
+                          Description="A group name keeps options mutually exclusive across layout containers."
+                          ApiTags="RadioButton, GroupName, IsChecked">
+      <StackPanel>
+        <RadioButton GroupName="DeliverySpeed" Content="Standard" IsChecked="True" />
+        <RadioButton GroupName="DeliverySpeed" Content="Express" />
+        <RadioButton GroupName="DeliverySpeed" Content="Overnight" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Selectable Rows"
+                          AnchorId="radio-selection-rows"
+                          Description="The list owns selection and keyboard input for the entire row."
+                          ApiTags="ListBox, ListBoxItem.IsSelected, m3:RadioButtonDisplay">
+      <ListBox SelectedIndex="0" AutomationProperties.Name="Receipt delivery">
+        <ListBoxItem x:Name="EmailReceipt" AutomationProperties.Name="Email receipt">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <m3:RadioButtonDisplay IsChecked="{Binding #EmailReceipt.IsSelected}" />
+            <TextBlock Text="Email receipt" VerticalAlignment="Center" />
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem x:Name="PaperReceipt" AutomationProperties.Name="Paper receipt">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <m3:RadioButtonDisplay IsChecked="{Binding #PaperReceipt.IsSelected}" />
+            <TextBlock Text="Paper receipt" VerticalAlignment="Center" />
+          </StackPanel>
+        </ListBoxItem>
+      </ListBox>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.SurfacePage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Raised Panel"
+                          AnchorId="raised-panel"
+                          Description="Tonal elevation and shadow elevation can be set independently."
+                          ApiTags="m3:MaterialSurface, TonalElevation, ShadowElevation, Padding">
+      <m3:MaterialSurface CornerRadius="20" TonalElevation="3" ShadowElevation="2" Margin="4" Padding="20">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Studio" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          <TextBlock Text="Workspace for design reviews" />
+        </StackPanel>
+      </m3:MaterialSurface>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Pinned Workspace"
+                          AnchorId="pinned-workspace"
+                          Description="The app owns the checked value and its visible feedback."
+                          ApiTags="m3:ToggleableSurface, CheckedChangeRequested, IsChecked, Shape">
+      <m3:ToggleableSurface x:Name="Pin" Padding="20" TonalElevation="3" CheckedChangeRequested="ChangePin"
+                            AutomationProperties.Name="Pin workspace" HorizontalAlignment="Left">
+        <m3:ToggleableSurface.Shape>
+          <m3:CutCornerShape TopStart="18" BottomEnd="18" />
+        </m3:ToggleableSurface.Shape>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <m3:MaterialSymbol Symbol="Star" />
+          <TextBlock x:Name="PinStatus" Text="Pin workspace" VerticalAlignment="Center" />
+        </StackPanel>
+      </m3:ToggleableSurface>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

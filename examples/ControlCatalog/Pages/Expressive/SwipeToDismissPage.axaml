@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.SwipeToDismissPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Archive Message"
+                          AnchorId="archive-message"
+                          Description="Swipe toward the trailing edge to archive the message."
+                          ApiTags="m3:SwipeToDismissBox, BackgroundContent, Dismissed, EnableDismissFromEndToStart">
+      <StackPanel Spacing="12">
+        <Border ClipToBounds="True">
+          <m3:SwipeToDismissBox x:Name="Message" EnableDismissFromEndToStart="False" Dismissed="MessageArchived">
+            <m3:SwipeToDismissBox.BackgroundContent>
+              <m3:MaterialSurface Padding="16" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+                <TextBlock Text="Archive" VerticalAlignment="Center"
+                           Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+              </m3:MaterialSurface>
+            </m3:SwipeToDismissBox.BackgroundContent>
+            <m3:ListItem Content="Trip itinerary" SupportingContent="Ready for review" LeadingContent="{m3:Symbol Mail}" />
+          </m3:SwipeToDismissBox>
+        </Border>
+        <TextBlock x:Name="ArchiveStatus" Text="In inbox" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Archive Controls"
+                          AnchorId="archive-controls"
+                          Description="Resetting the state restores the foreground and enables swiping again."
+                          ApiTags="SwipeToDismissBoxState, DismissAsync, ResetAsync">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="ArchiveButton" Content="Archive" Click="ArchiveMessage" />
+        <Button x:Name="RestoreButton" Content="Restore to inbox" Theme="{StaticResource MaterialTonalButtonTheme}"
+                IsEnabled="False" Click="RestoreMessage" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Protected Message"
+                          AnchorId="protected-message"
+                          Description="A pinned message returns to the inbox when its swipe is released."
+                          ApiTags="SwipeToDismissBoxState, SettledValue, SnapToAsync">
+      <StackPanel Spacing="12">
+        <CheckBox x:Name="Pinned" Content="Keep pinned" IsChecked="True" />
+        <Border ClipToBounds="True">
+          <m3:SwipeToDismissBox x:Name="GuardedMessage" EnableDismissFromEndToStart="False">
+            <m3:SwipeToDismissBox.BackgroundContent>
+              <m3:MaterialSurface Padding="16" TonalElevation="4">
+                <TextBlock Text="Archive" VerticalAlignment="Center" />
+              </m3:MaterialSurface>
+            </m3:SwipeToDismissBox.BackgroundContent>
+            <m3:ListItem Content="Boarding pass" LeadingContent="{m3:Symbol Mail}" />
+          </m3:SwipeToDismissBox>
+        </Border>
+        <Button Content="Return to inbox" Theme="{StaticResource MaterialOutlinedButtonTheme}" Click="ReturnPinnedMessage" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

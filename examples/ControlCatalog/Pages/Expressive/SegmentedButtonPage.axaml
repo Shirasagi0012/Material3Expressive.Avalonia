@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.SegmentedButtonPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Calendar View"
+                          AnchorId="calendar-view"
+                          Description="The app clears the previous selection when choosing another view."
+                          ApiTags="m3:SingleChoiceSegmentedButtonRow, m3:SegmentedButton, IsSelected">
+      <m3:SingleChoiceSegmentedButtonRow x:Name="CalendarViews" HorizontalAlignment="Left">
+        <m3:SegmentedButton Content="Day" IsSelected="True" Click="SelectView" />
+        <m3:SegmentedButton Content="Week" Click="SelectView" />
+        <m3:SegmentedButton Content="Month" Click="SelectView" />
+      </m3:SingleChoiceSegmentedButtonRow>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Multiple Calendars"
+                          AnchorId="multiple-calendars"
+                          ApiTags="m3:MultiChoiceSegmentedButtonRow, IsSelected, InactiveIcon">
+      <m3:MultiChoiceSegmentedButtonRow HorizontalAlignment="Left">
+        <m3:SegmentedButton Content="Work" IsSelected="True" InactiveIcon="{m3:Symbol Work}" Click="ToggleCalendar" />
+        <m3:SegmentedButton Content="Home" InactiveIcon="{m3:Symbol Home}" Click="ToggleCalendar" />
+      </m3:MultiChoiceSegmentedButtonRow>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.ArrangementPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Reading Order"
+                          AnchorId="logical-arrangement"
+                          Description="Switch RTL in the catalog settings to reverse the reading order."
+                          ApiTags="m3:ButtonGroup.HorizontalArrangement, MaterialHorizontalArrangement.SpaceBetween">
+      <m3:ButtonGroup HorizontalArrangement="SpaceBetween" HorizontalAlignment="Stretch">
+        <m3:ButtonGroupToggleAction Label="Music" IsChecked="True" CheckedChangeRequested="OnFilterChanged" />
+        <m3:ButtonGroupToggleAction Label="Podcasts" CheckedChangeRequested="OnFilterChanged" />
+      </m3:ButtonGroup>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Physical Order"
+                          AnchorId="physical-arrangement"
+                          Description="Absolute spacing keeps the first action on the physical left in either direction."
+                          ApiTags="m3:ButtonGroup.HorizontalArrangement, MaterialHorizontalArrangement.Absolute.SpaceBetween">
+      <m3:ButtonGroup HorizontalArrangement="Absolute.SpaceBetween" HorizontalAlignment="Stretch">
+        <m3:ButtonGroupToggleAction Label="Music" IsChecked="True" CheckedChangeRequested="OnFilterChanged" />
+        <m3:ButtonGroupToggleAction Label="Podcasts" CheckedChangeRequested="OnFilterChanged" />
+      </m3:ButtonGroup>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

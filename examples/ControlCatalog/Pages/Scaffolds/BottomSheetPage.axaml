@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.BottomSheetPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="sheet-window"
+                          Description="A persistent sheet leaves the page interactive while a modal sheet holds focus."
+                          ApiTags="m3:BottomSheetScaffold, m3:ModalBottomSheet, SheetState">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Inline Sheet"
+                          AnchorId="inline-sheet"
+                          Description="The sheet uses its parent’s height to calculate its drag anchors."
+                          ApiTags="m3:BottomSheet, SheetState.ShowAsync, SheetState.HideAsync">
+      <Grid Height="250" ClipToBounds="True">
+        <Button Content="View reservation" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Click="ShowReservation" />
+        <m3:BottomSheet x:Name="Reservation" BackHandlerEnabled="False">
+          <StackPanel Margin="20" Spacing="8">
+            <TextBlock Text="Studio tour" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <TextBlock Text="Friday, 2:00 PM" />
+            <Button Content="Done" Click="HideReservation" />
+          </StackPanel>
+        </m3:BottomSheet>
+      </Grid>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

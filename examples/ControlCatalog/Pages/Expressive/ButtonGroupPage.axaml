@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.ButtonGroupPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Action Overflow"
+                          AnchorId="action-overflow"
+                          Description="Actions that exceed the available width move into the overflow menu."
+                          ApiTags="m3:ButtonGroup, m3:ButtonGroupAction, Click, MaxWidth">
+      <StackPanel Spacing="12">
+        <Slider x:Name="AvailableWidth" Minimum="180" Maximum="460" Value="300"
+                AutomationProperties.Name="Available width" />
+        <m3:ButtonGroup MaxWidth="{Binding #AvailableWidth.Value}" HorizontalAlignment="Left">
+          <m3:ButtonGroupAction Label="Document" Click="ChooseFormat" />
+          <m3:ButtonGroupAction Label="Spreadsheet" Click="ChooseFormat" />
+          <m3:ButtonGroupAction Label="Presentation" Click="ChooseFormat" />
+          <m3:ButtonGroupAction Label="PDF" Click="ChooseFormat" />
+        </m3:ButtonGroup>
+        <TextBlock x:Name="ExportFormat" Text="Export as PDF" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Toggle Actions"
+                          AnchorId="group-toggle-actions"
+                          Description="The application owns each action’s checked state."
+                          ApiTags="m3:ButtonGroupToggleAction, IsChecked, CheckedChangeRequested">
+      <m3:ButtonGroup>
+        <m3:ButtonGroupToggleAction Label="Favorite" CheckedChangeRequested="ToggleAction" />
+        <m3:ButtonGroupToggleAction Label="Pin" CheckedChangeRequested="ToggleAction" />
+      </m3:ButtonGroup>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Connected Buttons"
+                          AnchorId="connected-buttons"
+                          ApiTags="ToggleButton, MaterialConnectedLeadingToggleButtonTheme, MaterialConnectedTrailingToggleButtonTheme">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ConnectedButtonGroup.Spacing}}">
+        <ToggleButton Content="Bold" Theme="{StaticResource MaterialConnectedLeadingToggleButtonTheme}" />
+        <ToggleButton Content="Italic" Theme="{StaticResource MaterialConnectedMiddleToggleButtonTheme}" />
+        <ToggleButton Content="Underline" Theme="{StaticResource MaterialConnectedTrailingToggleButtonTheme}" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

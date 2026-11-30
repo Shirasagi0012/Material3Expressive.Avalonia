@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.DragHandlePage">
+  <UserControl.Resources>
+    <m3:MaterialInteractionSource x:Key="ResizeInteractions" />
+  </UserControl.Resources>
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Resizable Panes"
+                          AnchorId="resizable-panes"
+                          Description="The splitter owns pane resizing and reports its drag interactions to the handle."
+                          ApiTags="m3:VerticalDragHandle, GridSplitter, InteractionSource">
+      <Grid Height="104" ColumnDefinitions="*,Auto,*">
+        <m3:MaterialSurface Padding="12" TonalElevation="2">
+          <TextBlock Text="Folders" />
+        </m3:MaterialSurface>
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Width="48" HorizontalAlignment="Stretch"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" AutomationProperties.Name="Resize panes">
+          <GridSplitter.Template>
+            <ControlTemplate TargetType="GridSplitter">
+              <Border Background="Transparent">
+                <m3:VerticalDragHandle InteractionSource="{StaticResource ResizeInteractions}" />
+              </Border>
+            </ControlTemplate>
+          </GridSplitter.Template>
+        </GridSplitter>
+        <m3:MaterialSurface Grid.Column="2" Padding="12" TonalElevation="4">
+          <TextBlock Text="Messages" />
+        </m3:MaterialSurface>
+      </Grid>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Drag Feedback"
+                          AnchorId="drag-feedback"
+                          Description="Both handles follow the same drag, so a second handle can show feedback elsewhere."
+                          ApiTags="InteractionSource, DraggedShape, m3:CutCornerShape">
+      <m3:VerticalDragHandle HorizontalAlignment="Left" InteractionSource="{StaticResource ResizeInteractions}">
+        <m3:VerticalDragHandle.DraggedShape>
+          <m3:CutCornerShape TopStart="50%" BottomEnd="50%" />
+        </m3:VerticalDragHandle.DraggedShape>
+      </m3:VerticalDragHandle>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

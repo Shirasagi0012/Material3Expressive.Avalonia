@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.ElevationPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Surface Elevation"
+                          AnchorId="surface-elevation"
+                          Description="Tonal elevation tints surfaces that use the theme’s surface color."
+                          ApiTags="m3:MaterialSurface, TonalElevation, ShadowElevation">
+      <StackPanel Spacing="16">
+        <m3:MaterialSurface Margin="8" Padding="20" CornerRadius="16"
+                            TonalElevation="{Binding #ToneSlider.Value}"
+                            ShadowElevation="{Binding #ShadowSlider.Value}">
+          <TextBlock Text="Workspace" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+        </m3:MaterialSurface>
+        <TextBlock Text="Tonal elevation" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        <Slider x:Name="ToneSlider" Minimum="0" Maximum="12" Value="3"
+                AutomationProperties.Name="Tonal elevation" />
+        <TextBlock Text="Shadow elevation" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        <Slider x:Name="ShadowSlider" Minimum="0" Maximum="12" Value="1"
+                AutomationProperties.Name="Shadow elevation" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Nested Surfaces"
+                          AnchorId="nested-elevation"
+                          Description="The inner surface adds its elevation to the parent’s elevation."
+                          ApiTags="TonalElevation, m3:MaterialTonalElevation.IsEnabled">
+      <StackPanel Spacing="12">
+        <CheckBox x:Name="EnableTonalTint" Content="Apply tonal tint" IsChecked="True" />
+        <m3:MaterialSurface Padding="16" CornerRadius="20" TonalElevation="3"
+                            m3:MaterialTonalElevation.IsEnabled="{Binding #EnableTonalTint.IsChecked}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Project" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            <m3:MaterialSurface Padding="16" CornerRadius="12" TonalElevation="3">
+              <TextBlock Text="Project notes" />
+            </m3:MaterialSurface>
+          </StackPanel>
+        </m3:MaterialSurface>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

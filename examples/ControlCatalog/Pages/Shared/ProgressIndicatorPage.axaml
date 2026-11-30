@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.ProgressIndicatorPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native ProgressBar"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="File Transfer"
+                          AnchorId="progress-transfer"
+                          Description="The native bar converts its value range to a percentage."
+                          ApiTags="ProgressBar, Value, Maximum, ShowProgressText">
+      <StackPanel Spacing="16">
+        <ProgressBar Minimum="0" Maximum="80" Value="{Binding #Transfer.Value}" ShowProgressText="True"
+                     AutomationProperties.Name="Transfer progress" />
+        <Slider x:Name="Transfer" Maximum="80" Value="32" AutomationProperties.Name="Transferred files" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="Material Indicators"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Measured Progress"
+                          AnchorId="progress-measured"
+                          Description="Material indicators take a fraction from zero to one."
+                          ApiTags="m3:LinearProgressIndicator, m3:CircularProgressIndicator, Progress">
+      <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <m3:LinearProgressIndicator Progress="{Binding #Completion.Value}" />
+          <m3:CircularProgressIndicator Grid.Column="1" Progress="{Binding #Completion.Value}" />
+        </Grid>
+        <Slider x:Name="Completion" Minimum="0" Maximum="1" Value="0.65" SmallChange="0.05"
+                AutomationProperties.Name="Completion" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Wavy Progress"
+                          AnchorId="progress-wavy"
+                          ApiTags="m3:LinearWavyProgressIndicator, m3:CircularWavyProgressIndicator, IsIndeterminate">
+      <StackPanel Spacing="12">
+        <ToggleSwitch x:Name="Estimating" Content="Estimating duration" IsChecked="True" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <m3:LinearWavyProgressIndicator Progress="0.4" IsIndeterminate="{Binding #Estimating.IsChecked}" />
+          <m3:CircularWavyProgressIndicator Grid.Column="1" Progress="0.4"
+                                            IsIndeterminate="{Binding #Estimating.IsChecked}" />
+        </Grid>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

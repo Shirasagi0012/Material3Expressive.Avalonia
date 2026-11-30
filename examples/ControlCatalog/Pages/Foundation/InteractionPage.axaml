@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.InteractionPage">
+  <UserControl.Resources>
+    <m3:MaterialInteractionSource x:Key="PinInteraction" />
+  </UserControl.Resources>
+
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Keyboard Focus"
+                          AnchorId="keyboard-focus"
+                          Description="Use Tab to move keyboard focus between controls."
+                          ApiTags="m3:MaterialInteraction.FocusFeedback, InsetRing, Opacity">
+      <WrapPanel ItemSpacing="12" LineSpacing="12" m3:MaterialInteraction.FocusFeedback="InsetRing">
+        <Button Content="Save" />
+        <ToggleSwitch OnContent="Alerts on" OffContent="Alerts off" />
+        <CheckBox Content="Remember choice" m3:MaterialInteraction.FocusFeedback="Opacity" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Shared Press Feedback"
+                          AnchorId="shared-feedback"
+                          Description="The buttons share press feedback and keep independent checked states."
+                          ApiTags="m3:MaterialInteractionSource, m3:MaterialButton.InteractionSource">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <ToggleButton Content="Pin to sidebar"
+                      m3:MaterialButton.InteractionSource="{StaticResource PinInteraction}" />
+        <ToggleButton Content="Pin to home"
+                      m3:MaterialButton.InteractionSource="{StaticResource PinInteraction}" />
+      </WrapPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

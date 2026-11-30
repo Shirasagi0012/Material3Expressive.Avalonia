@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Foundation.TouchTargetsPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Reserved Space"
+                          AnchorId="reserved-space"
+                          Description="The decorator centers its child and reserves 48 DIP by default."
+                          ApiTags="m3:MaterialInteractiveSize.Minimum, m3:MinimumInteractiveComponent">
+      <StackPanel Spacing="12">
+        <Border HorizontalAlignment="Left"
+                Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}">
+          <m3:MinimumInteractiveComponent m3:MaterialInteractiveSize.Minimum="{Binding #TargetSlider.Value}">
+            <m3:MaterialSymbol Symbol="Star" Width="24" Height="24"
+                               Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+          </m3:MinimumInteractiveComponent>
+        </Border>
+        <TextBlock Text="{Binding #TargetSlider.Value, StringFormat='Minimum size: {0:0} DIP'}" />
+        <Slider x:Name="TargetSlider" Minimum="24" Maximum="80" Value="48"
+                AutomationProperties.Name="Minimum reserved size" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Inherited Minimum"
+                          AnchorId="inherited-minimum"
+                          ApiTags="m3:MaterialInteractiveSize.Minimum, CheckBox">
+      <StackPanel Spacing="4">
+        <StackPanel m3:MaterialInteractiveSize.Minimum="56">
+          <CheckBox Content="Send a delivery receipt" />
+          <CheckBox Content="Keep a copy" IsChecked="True" />
+        </StackPanel>
+        <CheckBox Content="Use default spacing" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

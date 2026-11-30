@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             xmlns:local="using:ControlCatalog.Pages.Native"
+             x:Class="ControlCatalog.Pages.Native.PrimitivesPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Resizable Columns"
+                          AnchorId="primitives-splitter"
+                          Description="With preview enabled, the columns resize when you release the divider."
+                          ApiTags="GridSplitter, ResizeDirection, ShowsPreview">
+      <Grid Height="96" ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
+        <TextBlock Text="Inbox" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <GridSplitter Grid.Column="1" Width="6" ResizeDirection="Columns" ShowsPreview="True"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="Resize folders" />
+        <TextBlock Grid.Column="2" Text="Message preview" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Table Cells"
+                          AnchorId="primitives-table"
+                          ApiTags="TableView, TableViewColumn, TableViewCell">
+      <TableView ItemsSource="{x:Static local:PrimitivesPage.Departures}" CanUserResizeColumns="True">
+        <TableView.Columns>
+          <TableViewColumn Header="Destination" Width="*" x:DataType="local:Departure" Binding="{Binding Destination}" />
+          <TableViewColumn Header="Platform" Width="*" x:DataType="local:Departure" Binding="{Binding Platform}" />
+        </TableView.Columns>
+      </TableView>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Window Overlays"
+                          AnchorId="primitives-flyout"
+                          Description="The default window theme supplies the overlay layer."
+                          ApiTags="Window, Flyout, SelectableTextBlock">
+      <Button Content="Booking details">
+        <Button.Flyout>
+          <Flyout>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Booking reference" m3:MaterialText.Style="{m3:Typography LabelMedium}" />
+              <SelectableTextBlock Text="BK-1048" />
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

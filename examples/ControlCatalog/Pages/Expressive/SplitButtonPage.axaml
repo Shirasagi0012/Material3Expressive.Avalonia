@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.SplitButtonPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Save Options"
+                          AnchorId="save-options"
+                          Description="Each child button owns its action."
+                          ApiTags="m3:SplitButton, LeadingButton, TrailingButton, MenuFlyout">
+      <StackPanel Spacing="12">
+        <m3:SplitButton HorizontalAlignment="Left">
+          <m3:SplitButton.LeadingButton>
+            <Button Content="Save" m3:MaterialButton.Icon="{m3:Symbol Save}" Click="Save"
+                    Theme="{StaticResource MaterialFilledSplitButtonLeadingTheme}" />
+          </m3:SplitButton.LeadingButton>
+          <m3:SplitButton.TrailingButton>
+            <Button AutomationProperties.Name="More save options"
+                    m3:MaterialButton.Icon="{m3:Symbol ArrowDropDown}"
+                    Theme="{StaticResource MaterialFilledSplitButtonTrailingTheme}">
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuItem Header="Save a copy" Click="SaveCopy" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+          </m3:SplitButton.TrailingButton>
+        </m3:SplitButton>
+        <TextBlock x:Name="SaveStatus" Text="Unsaved draft" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Expandable Details"
+                          AnchorId="expandable-details"
+                          Description="Set the size class on both children."
+                          ApiTags="ToggleButton, IsChecked, MaterialTonalSplitButtonTrailingTheme">
+      <StackPanel Spacing="12">
+        <m3:SplitButton HorizontalAlignment="Left">
+          <m3:SplitButton.LeadingButton>
+            <Button Content="Preview" Classes="medium" Click="ShowPreview"
+                    Theme="{StaticResource MaterialTonalSplitButtonLeadingTheme}" />
+          </m3:SplitButton.LeadingButton>
+          <m3:SplitButton.TrailingButton>
+            <ToggleButton x:Name="Details" Classes="medium" AutomationProperties.Name="Show document details"
+                          m3:MaterialButton.Icon="{m3:Symbol ArrowDropDown}"
+                          Theme="{StaticResource MaterialTonalSplitButtonTrailingTheme}" />
+          </m3:SplitButton.TrailingButton>
+        </m3:SplitButton>
+        <TextBlock Text="Trip itinerary · 2 pages" IsVisible="{Binding #Details.IsChecked}" />
+        <TextBlock x:Name="Preview" IsVisible="False" Text="Day one · Arrival at noon" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

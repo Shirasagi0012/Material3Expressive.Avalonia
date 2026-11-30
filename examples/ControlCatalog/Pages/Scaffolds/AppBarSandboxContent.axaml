@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             x:Class="ControlCatalog.Pages.Scaffolds.AppBarSandboxContent">
+  <m3:Scaffold x:Name="Guide">
+    <m3:Scaffold.TopBar>
+      <m3:MediumFlexibleTopAppBar Title="Coastal path" Subtitle="Trail stops"
+                                 ScrollBehavior="{m3:TopAppBarScrollBehavior ExitUntilCollapsed}" />
+    </m3:Scaffold.TopBar>
+    <m3:Scaffold.BottomBar>
+      <m3:BottomAppBar ScrollBehavior="{m3:BottomAppBarScrollBehavior}">
+        <m3:IconButton Symbol="VerticalAlignTop" AutomationProperties.Name="First stop" Click="GoToFirst" />
+        <m3:IconButton Symbol="VerticalAlignBottom" AutomationProperties.Name="Last stop" Click="GoToLast" />
+      </m3:BottomAppBar>
+    </m3:Scaffold.BottomBar>
+
+    <Border Width="{Binding #Guide.Bounds.Width}" Height="{Binding #Guide.Bounds.Height}"
+            Padding="{Binding #Guide.ContentPadding}"
+            m3:MaterialWindowInsets.ConsumePadding="{Binding #Guide.ContentPadding}">
+      <ScrollViewer x:Name="Trail" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <m3:ListItem Content="{Binding}" LeadingContent="{m3:Symbol Place}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+          <x:String>Harbor gate</x:String>
+          <x:String>Ferry landing</x:String>
+          <x:String>Salt marsh</x:String>
+          <x:String>Sandpiper beach</x:String>
+          <x:String>Tide pools</x:String>
+          <x:String>Cliff steps</x:String>
+          <x:String>Signal tower</x:String>
+          <x:String>Lighthouse</x:String>
+          <x:String>East cove</x:String>
+          <x:String>Pine ridge</x:String>
+          <x:String>Old quarry</x:String>
+          <x:String>Stone bridge</x:String>
+          <x:String>Mill creek</x:String>
+          <x:String>North lookout</x:String>
+          <x:String>Windmill</x:String>
+          <x:String>Station square</x:String>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+  </m3:Scaffold>
+</UserControl>

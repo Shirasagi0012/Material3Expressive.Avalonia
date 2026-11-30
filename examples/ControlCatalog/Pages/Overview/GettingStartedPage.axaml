@@ -3,7 +3,7 @@
              xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
              xmlns:controls="using:ControlCatalog.Controls"
              x:Class="ControlCatalog.Pages.Overview.GettingStartedPage">
-  <StackPanel Spacing="20">
+  <StackPanel Spacing="22">
     <controls:ExampleCard Title="App Setup"
                           AnchorId="setup-checklist"
                           ApiTags="MaterialTheme, WithRobotoFont(), UseRoundedSymbols(), AnimationScope.Initialize">
@@ -27,7 +27,8 @@
     </controls:ExampleCard>
 
     <controls:ExampleCard Title="Chapter Samples"
-                          AnchorId="chapter-samples">
+                          AnchorId="chapter-samples"
+                          ApiTags="m3:ElevatedCard, IsClickable, Click">
       <WrapPanel ItemSpacing="14" LineSpacing="14">
         <m3:ElevatedCard IsClickable="True" Width="260" Click="OnOpenButtonSample">
           <StackPanel Margin="20" Spacing="6">
@@ -98,26 +99,25 @@
 
     <controls:ExampleCard Title="Live Environment"
                           AnchorId="live-env-sandbox"
-                          Description="Use the rail controls or Ctrl+K to test theme, seed color, density, and RTL."
+                          Description="Changes in the environment settings also apply to open sandboxes."
                           ApiTags="RequestedThemeVariant, ColorScheme, CompactDensityTokenSource, FlowDirection">
       <StackPanel Spacing="16">
         <WrapPanel ItemSpacing="12" LineSpacing="12">
-          <Button Content="Primary" m3:MaterialButton.Icon="{m3:Symbol Add}" />
-          <Button Content="Tonal" Theme="{StaticResource MaterialTonalButtonTheme}" />
-          <Button Content="Outlined" Theme="{StaticResource MaterialOutlinedButtonTheme}" />
+          <Button Content="Save" m3:MaterialButton.Icon="{m3:Symbol Add}" />
+          <Button Content="Share" Theme="{StaticResource MaterialTonalButtonTheme}" />
+          <Button Content="Archive" Theme="{StaticResource MaterialOutlinedButtonTheme}" />
           <m3:FilterChip x:Name="PreviewFilterChip"
-                         Content="Filter"
+                         Content="Unread"
                          IsSelected="True"
                          LeadingIcon="{m3:Symbol Check}"
                          Click="OnTogglePreviewChip" />
-          <ToggleSwitch Content="Motion" IsChecked="True" />
+          <ToggleSwitch Content="Notifications" IsChecked="True" />
         </WrapPanel>
 
         <TextBox MaxWidth="420"
                  HorizontalAlignment="Left"
                  Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
-                 m3:MaterialTextField.Label="Sample input"
-                 PlaceholderText="Type to test density, theme, or RTL..."
+                 m3:MaterialTextField.Label="Project"
                  m3:MaterialTextField.LeadingIcon="{m3:Symbol Edit}" />
       </StackPanel>
     </controls:ExampleCard>

@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.ScaffoldPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="scaffold-window"
+                          Description="The snackbar clears the floating action button and the bottom bar."
+                          ApiTags="m3:Scaffold, FloatingActionButton, SnackbarHost">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Content Padding"
+                          AnchorId="scaffold-padding"
+                          Description="Apply the scaffold’s measured padding to the body and declare it consumed for descendants."
+                          ApiTags="ContentWindowInsets, ContentPadding, m3:MaterialWindowInsets.ConsumePadding">
+      <StackPanel Spacing="8">
+        <CheckBox x:Name="ShowTopBar" Content="Show top bar" IsChecked="True" />
+        <m3:Scaffold x:Name="Preview" Height="160" ContentWindowInsets="12,16,12,8">
+          <m3:Scaffold.TopBar>
+            <m3:TopAppBar Title="Journal" IsVisible="{Binding #ShowTopBar.IsChecked}" />
+          </m3:Scaffold.TopBar>
+          <Border Padding="{Binding #Preview.ContentPadding}"
+                  m3:MaterialWindowInsets.ConsumePadding="{Binding #Preview.ContentPadding}">
+            <TextBlock Text="{Binding #Preview.ContentPadding, StringFormat='Body padding: {0}'}" />
+          </Border>
+        </m3:Scaffold>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.ScrollFieldPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Minute Wheel"
+                          AnchorId="minute-wheel"
+                          Description="Use Up and Down to advance after focusing the wheel."
+                          ApiTags="m3:ScrollField, ScrollFieldState, SelectedOption">
+      <StackPanel Spacing="12">
+        <m3:ScrollField x:Name="Minutes" Width="128" Height="200" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Minutes" />
+        <TextBlock Text="{Binding #Minutes.State.SelectedOption, StringFormat='Selected minute: {0}'}" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Saved Position"
+                          AnchorId="saved-position"
+                          Description="The snapshot retains the wheel offset, including a position between minutes."
+                          ApiTags="CapturePosition, ScrollFieldState.Restore, AnimateScrollToOptionAsync">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Content="Go to 45" Click="GoToMinute" />
+        <Button Content="Save position" Theme="{StaticResource MaterialTonalButtonTheme}" Click="SavePosition" />
+        <Button x:Name="RestoreButton" Content="Restore" Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                IsEnabled="False" Click="RestorePosition" />
+      </WrapPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

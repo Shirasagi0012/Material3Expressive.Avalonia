@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Scaffolds.NavigationDrawerPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Sandbox Window"
+                          AnchorId="drawer-window"
+                          Description="The drawer and its sheet share one open state."
+                          ApiTags="m3:ModalNavigationDrawer, m3:ModalDrawerSheet, DrawerState">
+      <Button Content="Open sandbox"
+              m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"
+              Click="OpenSandbox" />
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Permanent Drawer"
+                          AnchorId="permanent-drawer"
+                          Description="A permanent drawer reserves space beside the destination."
+                          ApiTags="m3:PermanentNavigationDrawer, m3:PermanentDrawerSheet, m3:NavigationDrawerItem">
+      <m3:PermanentNavigationDrawer Height="170">
+        <m3:PermanentNavigationDrawer.DrawerContent>
+          <m3:PermanentDrawerSheet Width="184">
+            <StackPanel x:Name="Folders" Margin="8" Spacing="4">
+              <m3:NavigationDrawerItem Content="Inbox" Icon="{m3:Symbol Inbox}"
+                                       IsSelected="True" Click="SelectFolder" />
+              <m3:NavigationDrawerItem Content="Archive" Icon="{m3:Symbol Archive}" Click="SelectFolder" />
+            </StackPanel>
+          </m3:PermanentDrawerSheet>
+        </m3:PermanentNavigationDrawer.DrawerContent>
+        <TextBlock x:Name="Folder" Margin="12" Text="Inbox" TextWrapping="Wrap"
+                   m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+      </m3:PermanentNavigationDrawer>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Dismissible Drawer"
+                          AnchorId="dismissible-drawer"
+                          Description="A dismissible drawer pushes the destination aside as it opens."
+                          ApiTags="m3:DismissibleNavigationDrawer, m3:DismissibleDrawerSheet, DrawerState">
+      <StackPanel Spacing="8">
+        <Button Content="Toggle folders" Click="ToggleFolders" />
+        <m3:DismissibleNavigationDrawer x:Name="SlidingDrawer" Height="150" ClipToBounds="True">
+          <m3:DismissibleNavigationDrawer.DrawerContent>
+            <m3:DismissibleDrawerSheet Width="184" State="{Binding #SlidingDrawer.State}">
+              <TextBlock Margin="16" Text="Mail folders" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            </m3:DismissibleDrawerSheet>
+          </m3:DismissibleNavigationDrawer.DrawerContent>
+          <TextBlock Margin="12" Text="Inbox" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+        </m3:DismissibleNavigationDrawer>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

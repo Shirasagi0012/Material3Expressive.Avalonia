@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.ChipPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Quick Actions"
+                          AnchorId="quick-actions"
+                          ApiTags="m3:AssistChip, m3:SuggestionChip, IsElevated, LeadingIcon">
+      <StackPanel Spacing="12">
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <m3:AssistChip Content="Add reminder" LeadingIcon="{m3:Symbol Add}" Click="AddReminder" />
+          <m3:SuggestionChip Content="Tomorrow" IsElevated="True" Click="ScheduleTomorrow" />
+        </WrapPanel>
+        <TextBlock x:Name="Reminder" Text="No reminder" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Filter Selection"
+                          AnchorId="filter-selection"
+                          Description="The app writes back each filter’s selection."
+                          ApiTags="m3:FilterChip, IsSelected, Click">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <m3:FilterChip Content="Unread" IsSelected="True" Click="ToggleFilter" />
+        <m3:FilterChip Content="Starred" Click="ToggleFilter" />
+      </WrapPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Recipient Entry"
+                          AnchorId="recipient-entry"
+                          Description="The trailing icon shares the chip’s click action."
+                          ApiTags="m3:InputChip, Avatar, TrailingIcon, Click">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <m3:InputChip x:Name="Recipient" Content="Alex" Avatar="{m3:Symbol Person}" TrailingIcon="{m3:Symbol Close}"
+                      AutomationProperties.Name="Remove Alex" Click="RemoveRecipient" />
+        <Button Content="Add Alex" Theme="{StaticResource MaterialOutlinedButtonTheme}"
+                IsVisible="{Binding !#Recipient.IsVisible}" Click="AddRecipient" />
+      </WrapPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

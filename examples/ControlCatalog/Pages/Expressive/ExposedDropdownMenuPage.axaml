@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.ExposedDropdownMenuPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Read-only Choice"
+                          AnchorId="read-only-choice"
+                          Description="Selecting an item updates the field and closes the menu in the app."
+                          ApiTags="m3:ExposedDropdownMenuBox, PrimaryNotEditable, IsExpanded, m3:DropdownMenuItem">
+      <m3:ExposedDropdownMenuBox x:Name="DeliveryMenu" MaxWidth="320" ExpandedChangeRequested="ChangeExpansion">
+        <m3:ExposedDropdownMenuBox.Menu>
+          <m3:ExposedDropdownMenu>
+            <m3:DropdownMenuItem Content="Standard" Click="ChooseDelivery" />
+            <m3:DropdownMenuItem Content="Express" Click="ChooseDelivery" />
+          </m3:ExposedDropdownMenu>
+        </m3:ExposedDropdownMenuBox.Menu>
+        <TextBox x:Name="Delivery" Text="Standard" IsReadOnly="True"
+                 Theme="{StaticResource MaterialOutlinedExposedDropdownTextFieldTheme}"
+                 m3:MaterialTextField.Label="Delivery" m3:ExposedDropdownMenuBox.AnchorType="PrimaryNotEditable">
+          <m3:MaterialTextField.TrailingIcon>
+            <m3:ExposedDropdownMenuTrailingIcon IsExpanded="{Binding #DeliveryMenu.IsExpanded}" />
+          </m3:MaterialTextField.TrailingIcon>
+        </TextBox>
+      </m3:ExposedDropdownMenuBox>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Editable Anchor"
+                          AnchorId="editable-anchor"
+                          Description="The trailing anchor opens suggestions while the field retains editing focus."
+                          ApiTags="PrimaryEditable, SecondaryEditable, m3:ExposedDropdownMenuTrailingIcon">
+      <m3:ExposedDropdownMenuBox x:Name="CityMenu" MaxWidth="320" ExpandedChangeRequested="ChangeExpansion">
+        <m3:ExposedDropdownMenuBox.Menu>
+          <m3:ExposedDropdownMenu>
+            <m3:DropdownMenuItem Content="Oslo" Click="ChooseCity" />
+            <m3:DropdownMenuItem Content="Taipei" Click="ChooseCity" />
+          </m3:ExposedDropdownMenu>
+        </m3:ExposedDropdownMenuBox.Menu>
+        <TextBox x:Name="City" m3:MaterialTextField.Label="Destination"
+                 Theme="{StaticResource MaterialFilledExposedDropdownTextFieldTheme}"
+                 m3:ExposedDropdownMenuBox.AnchorType="PrimaryEditable">
+          <m3:MaterialTextField.TrailingIcon>
+            <m3:ExposedDropdownMenuTrailingIcon IsExpanded="{Binding #CityMenu.IsExpanded}"
+                                                m3:ExposedDropdownMenuBox.AnchorType="SecondaryEditable" />
+          </m3:MaterialTextField.TrailingIcon>
+        </TextBox>
+      </m3:ExposedDropdownMenuBox>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

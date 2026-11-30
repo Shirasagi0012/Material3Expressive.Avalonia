@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Shared.TooltipPage">
+  <StackPanel Spacing="22">
+    <TextBlock x:Name="NativeHeading"
+               Text="Native ToolTip"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Action Hint"
+                          AnchorId="tooltip-hint"
+                          ApiTags="ToolTip.Tip, ToolTip.ShowDelay, ToggleButton">
+      <ToggleButton Content="Bookmark" m3:MaterialButton.Icon="{m3:Symbol Bookmark}"
+                    ToolTip.Tip="Save to your reading list" ToolTip.ShowDelay="500" />
+    </controls:ExampleCard>
+
+    <TextBlock x:Name="MaterialHeading"
+               Text="TooltipBox"
+               m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+
+    <controls:ExampleCard Title="Rich Help"
+                          AnchorId="tooltip-rich"
+                          Description="Hover over Sharing help, then move into the tooltip and click Got it."
+                          ApiTags="m3:TooltipBox, m3:RichTooltip, HasAction, Dismiss">
+      <m3:TooltipBox x:Name="SharingHelp" HorizontalAlignment="Left" HasAction="True">
+        <m3:TooltipBox.Tooltip>
+          <m3:RichTooltip Title="Link sharing" Content="Anyone with the link can view this album."
+                          CaretSize="16,8">
+            <m3:RichTooltip.Action>
+              <Button Content="Got it" Theme="{StaticResource MaterialTextButtonTheme}" Click="DismissHelp" />
+            </m3:RichTooltip.Action>
+          </m3:RichTooltip>
+        </m3:TooltipBox.Tooltip>
+        <Button Content="Sharing help" Theme="{StaticResource MaterialOutlinedButtonTheme}" />
+      </m3:TooltipBox>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Slider Label"
+                          AnchorId="tooltip-slider"
+                          Description="Sharing one interaction source keeps the label visible throughout a drag."
+                          ApiTags="m3:TooltipLabel, m3:SliderAppearance.InteractionSource, MaterialInteractionSource">
+      <m3:TooltipLabel x:Name="VolumeLabel">
+        <m3:TooltipLabel.InteractionSource>
+          <m3:MaterialInteractionSource />
+        </m3:TooltipLabel.InteractionSource>
+        <m3:TooltipLabel.Label>
+          <m3:PlainTooltip Content="{Binding #LabelledVolume.Value, StringFormat='Volume: {0:0}%'}" />
+        </m3:TooltipLabel.Label>
+        <Slider x:Name="LabelledVolume" Minimum="0" Maximum="100" Value="35"
+                m3:SliderAppearance.InteractionSource="{Binding #VolumeLabel.InteractionSource}"
+                AutomationProperties.Name="Volume" />
+      </m3:TooltipLabel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

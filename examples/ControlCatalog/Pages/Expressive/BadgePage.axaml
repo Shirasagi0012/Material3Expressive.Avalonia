@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Expressive.BadgePage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Unread Marker"
+                          AnchorId="unread-marker"
+                          Description="An empty badge sits at the anchor’s top end without increasing its layout size."
+                          ApiTags="m3:BadgedBox, m3:Badge, Badge, IsVisible">
+      <StackPanel Spacing="12">
+        <m3:BadgedBox Margin="8" HorizontalAlignment="Left">
+          <m3:BadgedBox.Badge>
+            <m3:Badge IsVisible="{Binding #Unread.IsChecked}" AutomationProperties.Name="Unread messages" />
+          </m3:BadgedBox.Badge>
+          <m3:MaterialSymbol Symbol="Mail" />
+        </m3:BadgedBox>
+        <CheckBox x:Name="Unread" Content="Unread messages" IsChecked="True" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Notification Count"
+                          AnchorId="notification-count"
+                          Description="The app formats counts above 99 and hides the badge at zero."
+                          ApiTags="m3:Badge, Content, AutomationProperties.Name">
+      <StackPanel Spacing="12">
+        <m3:BadgedBox Margin="16,8" HorizontalAlignment="Left">
+          <m3:BadgedBox.Badge>
+            <m3:Badge x:Name="Counter" Content="98" AutomationProperties.Name="98 notifications" />
+          </m3:BadgedBox.Badge>
+          <m3:MaterialSymbol Symbol="Notifications" />
+        </m3:BadgedBox>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="Add notification" Click="AddNotification" />
+          <Button Content="Clear" Theme="{StaticResource MaterialOutlinedButtonTheme}" Click="ClearNotifications" />
+        </WrapPanel>
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

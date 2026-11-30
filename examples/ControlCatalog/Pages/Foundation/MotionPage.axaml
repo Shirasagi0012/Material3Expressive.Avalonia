@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             xmlns:motion="https://github.com/Shirasagi0012/ComposeAnimation"
+             xmlns:local="using:ControlCatalog.Pages.Foundation"
+             x:Class="ControlCatalog.Pages.Foundation.MotionPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Spatial Spring"
+                          AnchorId="spatial-spring"
+                          Description="Change the target again while the spring is moving to redirect it."
+                          ApiTags="AnimatedDouble, MotionScheme.Expressive.DefaultSpatial, ToAnimationSpec()">
+      <StackPanel Spacing="14">
+        <Border Width="{Binding #WidthSlider.Value}" Height="32" CornerRadius="16"
+                HorizontalAlignment="Left"
+                Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}">
+          <motion:Animated.Properties>
+            <motion:AnimatedPropertyCollection>
+              <motion:AnimatedDouble Property="{x:Static Border.WidthProperty}"
+                                     Spec="{x:Static local:MotionPage.SpatialSpring}" />
+            </motion:AnimatedPropertyCollection>
+          </motion:Animated.Properties>
+        </Border>
+        <Slider x:Name="WidthSlider" Minimum="40" Maximum="220" Value="96"
+                AutomationProperties.Name="Target width" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Effects Spring"
+                          AnchorId="effects-spring"
+                          Description="Effects springs settle at their target without overshooting."
+                          ApiTags="AnimatedDouble, MotionScheme.Expressive.DefaultEffects, ToAnimationSpec()">
+      <StackPanel Spacing="14">
+        <m3:MaterialSymbol Symbol="Notifications" Width="48" Height="48" HorizontalAlignment="Left"
+                           Opacity="{Binding #OpacitySlider.Value}">
+          <motion:Animated.Properties>
+            <motion:AnimatedPropertyCollection>
+              <motion:AnimatedDouble Property="{x:Static Visual.OpacityProperty}"
+                                     Spec="{x:Static local:MotionPage.EffectsSpring}" />
+            </motion:AnimatedPropertyCollection>
+          </motion:Animated.Properties>
+        </m3:MaterialSymbol>
+        <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Value="1"
+                AutomationProperties.Name="Target opacity" />
+      </StackPanel>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>
