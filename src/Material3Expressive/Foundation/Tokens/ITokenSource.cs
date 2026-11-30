@@ -5,7 +5,11 @@ namespace Material3Expressive.Foundation.Tokens;
 public interface ITokenSource
 {
     bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value);
-    
+
+    /// <summary>
+    /// Raise after changing the keys or values supplied for any theme.
+    /// Consumers may reuse a successful lookup until this event.
+    /// </summary>
     event EventHandler? Changed;
 }
 
