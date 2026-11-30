@@ -52,6 +52,10 @@ public sealed class ModalWideNavigationRailCases
         foreach (var hide in new[] { false, true })
         foreach (var action in new[] { "expand", "collapse", "reverse", "scrim", "escape", "escape-no-back", "theme" })
             yield return Data($"dynamic.{Mode(hide)}.{action}", new(hide, action is not ("expand" or "reverse"), true, Action: action));
+        foreach (var action in new[] { "expand", "collapse", "reverse" })
+            yield return Data($"dynamic.retained.rtl-{action}", new(Expanded: action == "collapse", Header: true, Rtl: true, Action: action));
+        foreach (bool rtl in new[] { false, true })
+            yield return Data($"dynamic.retained.{(rtl ? "rtl" : "ltr")}-rapid-reopen", new(Header: true, Rtl: rtl, Action: "rapid-reopen"));
         yield return Data("external-state.escape", new(false, true, true, Action: "escape-external"));
         foreach (var action in new[] { "drag-close", "drag-return", "fling-close", "fling-return" })
             yield return Data($"dynamic.hidden.{action}", new(true, true, true, Action: action));
@@ -106,6 +110,13 @@ public sealed class ModalWideNavigationRailCases
                 Times(1232000, 1264000, 1600000, 2400000);
                 Mutate(2401000, "reopen", () => { _ = scene.Rail.State.ExpandAsync(); });
                 Times(2416000, 2432000, 2464000, 2800000, 3600000); break;
+            case "rapid-reopen":
+                Mutate(1000, "open", () => { _ = scene.Rail.State.ExpandAsync(); });
+                Times(16000, 32000);
+                Mutate(33000, "close", () => { _ = scene.Rail.State.CollapseAsync(); });
+                Times(48000, 64000);
+                Mutate(65000, "reopen", () => { _ = scene.Rail.State.ExpandAsync(); });
+                Times(80000, 96000, 160000, 240000, 400000, 1200000); break;
             case "expand": case "collapse": case "reverse":
                 Mutate(1000, "expansion-change", () => { _ = scene.Rail.State.ToggleAsync(); });
                 Times(16000, 32000, 64000, 96000);

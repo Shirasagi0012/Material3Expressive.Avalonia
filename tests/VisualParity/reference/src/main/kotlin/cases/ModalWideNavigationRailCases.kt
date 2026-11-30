@@ -74,6 +74,14 @@ class ModalWideNavigationRailCases {
                     mutate(2401000,"reopen") { scene.scope.launch { scene.state.expand() } }
                     times(2416000,2432000,2464000,2800000,3600000)
                 }
+                "rapid-reopen" -> {
+                    mutate(1000,"open") { scene.scope.launch { scene.state.expand() } }
+                    times(16000,32000)
+                    mutate(33000,"close") { scene.scope.launch { scene.state.collapse() } }
+                    times(48000,64000)
+                    mutate(65000,"reopen") { scene.scope.launch { scene.state.expand() } }
+                    times(80000,96000,160000,240000,400000,1200000)
+                }
                 "expand","collapse","reverse" -> {
                     mutate(1000,"expansion-change") { scene.scope.launch { scene.state.toggle() } }
                     times(16000,32000,64000,96000)
