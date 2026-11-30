@@ -8,8 +8,8 @@
                           AnchorId="setup-checklist"
                           ApiTags="MaterialTheme, WithRobotoFont(), UseRoundedSymbols(), AnimationScope.Initialize">
       <StackPanel Spacing="2">
-        <m3:SegmentedListItem Content="Load FluentTheme before MaterialTheme"
-                              SupportingContent="FluentTheme provides fallback templates for unthemed native controls."
+        <m3:SegmentedListItem Content="Load MaterialTheme in App.axaml"
+                              SupportingContent="ControlCatalog uses MaterialTheme for its samples."
                               LeadingContent="{m3:Symbol Palette}"
                               GroupIndex="0"
                               GroupCount="3" />

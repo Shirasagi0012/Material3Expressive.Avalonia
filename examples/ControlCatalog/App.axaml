@@ -13,7 +13,6 @@
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
     <styles:MaterialTheme />
     <StyleInclude Source="/Controls/ExampleCard.axaml" />
   </Application.Styles>
