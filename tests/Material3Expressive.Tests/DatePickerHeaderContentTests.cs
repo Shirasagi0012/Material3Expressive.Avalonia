@@ -49,6 +49,7 @@ public class DatePickerHeaderContentTests
     [InlineData("ar-EG", "١٠\u200f/٠٢\u200f/٢٠٢٤")]
     [InlineData("ar-EG-u-nu-latn", "10\u200f/02\u200f/2024")]
     [InlineData("en-US-u-nu-arab", "Feb ١٠, ٢٠٢٤")]
+    [InlineData("en-US-u-nu-mathbold", "Feb 10, 2024")]
     [InlineData("fa-IR", "۱۰ فوریه ۲۰۲۴")]
     [InlineData("th-TH", "10 ก.พ. 2024")]
     public void DefaultHeadlinesFollowCultureAndRestoreAfterCustomFormatting(string locale, string expected)

@@ -20,6 +20,40 @@ namespace Material3Expressive.Tests;
 public class DateKeyboardTests
 {
     [AvaloniaFact]
+    public void ArabicDateDigitsSurviveEditingValidationAndYearNavigation()
+    {
+        using var clock = new MotionTestClockScope();
+        var culture = CultureInfo.GetCultureInfo("ar-EG");
+        var picker = new DatePicker { SelectedDate = new(2024, 2, 10), DisplayedMonth = new(2024, 2, 1),
+            MinYear = 2023, MaxYear = 2025, Culture = culture, DisplayMode = DatePickerDisplayMode.Input };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            var field = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.Equal("١٠/٠٢/٢٠٢٤", field.Text);
+            var peer = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+            peer.SetValue("١١٠٢٢٠٢٤"); Flush();
+            Assert.Equal(new DateOnly(2024, 2, 11), picker.SelectedDate);
+            Assert.Equal("١١/٠٢/٢٠٢٤", field.Text);
+            peer.SetValue("١١٠٢٢٠٢٦"); Flush();
+            Assert.Null(picker.SelectedDate);
+            Assert.Contains("٢٠٢٣", MaterialTextField.GetErrorMessage(field));
+            Assert.Contains("٢٠٢٥", MaterialTextField.GetErrorMessage(field));
+            picker.DisplayMode = DatePickerDisplayMode.Picker; Flush();
+            var day = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, new DateOnly(2024, 2, 10)));
+            Assert.Equal("١٠", day.Content);
+            var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b =>
+                AutomationProperties.GetName(b) == DateTimeStrings.Get("DatePickerSwitchToYearSelection", culture));
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(toggle)).Invoke(); Flush();
+            var year = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, 2024));
+            Assert.Equal("٢٠٢٤", year.Content);
+            Assert.Contains("٢٠٢٤", AutomationProperties.GetName(year));
+        }
+        finally { window.Close(); }
+        void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
+    }
+
+    [AvaloniaFact]
     public void ChangingCultureOnAnOpenCalendarUpdatesItsVisibleMonthAndNavigationActions()
     {
         var picker = new DatePicker { DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US") };

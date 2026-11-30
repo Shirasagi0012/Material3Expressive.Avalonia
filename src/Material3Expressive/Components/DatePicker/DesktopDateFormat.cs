@@ -20,12 +20,12 @@ internal static class DesktopDateFormat
             var separator = tag.LastIndexOf('-');
             tag = separator < 0 ? "und" : tag[..separator];
         }
-        var digits = culture.Name.Contains("-u-", StringComparison.OrdinalIgnoreCase) &&
-            culture.Name.Contains("-nu-", StringComparison.OrdinalIgnoreCase) ? culture.NumberFormat.NativeDigits : null;
+        bool explicitDigits = culture.Name.Contains("-u-", StringComparison.OrdinalIgnoreCase) &&
+            culture.Name.Contains("-nu-", StringComparison.OrdinalIgnoreCase);
         string Number(int value, string format)
         {
             var number = value.ToString(format, CultureInfo.InvariantCulture);
-            if (digits is not null) return string.Concat(number.Select(ch => digits[ch - '0']));
+            if (explicitDigits) return DateTimeStrings.LocalizeDigits(number, culture);
             if (selected.Zero == '0') return number;
             return string.Create(number.Length, (number, selected.Zero), static (span, state) =>
             {

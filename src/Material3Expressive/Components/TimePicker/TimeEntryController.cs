@@ -730,10 +730,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
     {
         // Kotlin/JVM digitOf accepts Unicode decimal digits; .NET Int32.TryParse
         // accepts ASCII digits only, even when the culture advertises native digits.
-        var digits = new string(text.Select(c => {
-            var digit = CharUnicodeInfo.GetDecimalDigitValue(c);
-            return digit >= 0 ? (char)('0' + digit) : c;
-        }).ToArray());
+        var digits = DateTimeStrings.NormalizeDigits(text);
         return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
     }
 

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
-@Serializable data class DateInputFocusConfig(val range: Boolean, val automatic: Boolean = true, val reattach: Boolean = false)
+@Serializable data class DateInputFocusConfig(val range: Boolean, val automatic: Boolean = true, val reattach: Boolean = false, val culture: String = "en-US")
 
 @ParitySuite("date-input-focus")
 class DateInputFocusCases {
@@ -23,10 +23,11 @@ class DateInputFocusCases {
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<DateInputFocusConfig>()
         val old = Locale.getDefault()
-        Locale.setDefault(Locale.US)
+        val locale = Locale.forLanguageTag(c.culture)
+        Locale.setDefault(locale)
         try {
-            val single = DatePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
-            val range = DateRangePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
+            val single = DatePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
+            val range = DateRangePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val probe = Probe()
             var attached by mutableStateOf(true)
             var bubbled = 0
@@ -82,6 +83,18 @@ class DateInputFocusCases {
                         text("action", nodes[i][SemanticsProperties.ImeAction].toString()),
                         number("bubbled", bubbled.toDouble(), "count"),
                         number("focus", nodes.indexOfFirst { it.getOrNull(SemanticsProperties.Focused) == true }.toDouble(), "index")
+                    ))), image = false))
+                }
+                if (c.culture == "ar-EG") for (i in fields().indices) {
+                    val t = 660000L + 16000L * i
+                    host.advanceTo(t)
+                    val digits = if (i == 0) "١٠٠٢٢٠٢٤" else "٢٠٠٢٢٠٢٤"
+                    check(fields()[i][SemanticsActions.SetText].action?.invoke(androidx.compose.ui.text.AnnotatedString(digits)) == true)
+                    host.frame(t)
+                    val millis = if (!c.range) single.selectedDateMillis else if (i == 0) range.selectedStartDateMillis else range.selectedEndDateMillis
+                    val date = millis?.let { java.time.Instant.ofEpochMilli(it).atOffset(java.time.ZoneOffset.UTC).toLocalDate().toString() } ?: ""
+                    writer.submit(host.snapshot("digits-$i", "input", listOf(ProbePoint("fields", "date-input", null, listOf(
+                        text("selection", date), text("editable-digits", fields()[i][SemanticsProperties.EditableText].text.filter { it.isDigit() })
                     ))), image = false))
                 }
             }

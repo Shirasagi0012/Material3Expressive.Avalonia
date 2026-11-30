@@ -412,7 +412,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         }
         Button CreateYear(int year)
         {
-            var button = new DateCellButton { Content = year.ToString(Culture), Tag = year };
+            var localizedYear = DateTimeStrings.LocalizeDigits(year.ToString(Culture), Culture);
+            var button = new DateCellButton { Content = localizedYear, Tag = year };
             button.Click += (_, _) => {
                 _years = false;
                 if (_yearPane is { }) _yearPane.Visible = false;
@@ -426,7 +427,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             button.SetSelection(year == _month.Year);
             button.Classes.Set("today", year == DateTime.Today.Year);
             button.IsEnabled = owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true;
-            AutomationProperties.SetName(button, Text("DatePickerNavigateToYearDescription", year));
+            AutomationProperties.SetName(button, Text("DatePickerNavigateToYearDescription", localizedYear));
             button.KeyDown += (_, e) =>
             {
                 if (e.Key == Key.Tab && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
@@ -757,7 +758,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             for (int i = 0; i < _inputs.Count; i++)
             {
                 string text = (i == 0 ? Selection.Start : Selection.End)?.ToString(digits, Culture) ?? "";
-                _inputs[i].Text = FormatInput(text, pattern);
+                _inputs[i].Text = FormatInput(DateTimeStrings.LocalizeDigits(text, Culture), pattern);
                 _inputs[i].CaretIndex = _inputs[i].Text!.Length;
             }
         }
@@ -797,9 +798,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         string? error = null;
         box.RejectedDate = null;
         if (text.Length == 0 || text.Length < digits.Length) error = null;
-        else if (!DateOnly.TryParseExact(text, digits, Culture, DateTimeStyles.None, out DateOnly date))
+        else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), digits, Culture, DateTimeStyles.None, out DateOnly date))
             error = Text("DateInputInvalidForPattern", pattern.ToUpperInvariant());
-        else if (date.Year < FirstYear || date.Year > LastYear) error = Text("DateInputInvalidYearRange", FirstYear, LastYear);
+        else if (date.Year < FirstYear || date.Year > LastYear)
+            error = Text("DateInputInvalidYearRange",
+                DateTimeStrings.LocalizeDigits(FirstYear.ToString(Culture), Culture),
+                DateTimeStrings.LocalizeDigits(LastYear.ToString(Culture), Culture));
         else if (!Selectable(date))
         {
             box.RejectedDate = date;
@@ -970,7 +974,7 @@ internal sealed class DateMonthPanel : Control
         for (int day = 1; day <= DateTime.DaysInMonth(month.Year, month.Month); day++)
         {
             var date = new DateOnly(month.Year, month.Month, day);
-            var button = new DateCellButton { Content = day.ToString(culture), IsEnabled = selectable(date), Tag = date };
+            var button = new DateCellButton { Content = DateTimeStrings.LocalizeDigits(day.ToString(culture), culture), IsEnabled = selectable(date), Tag = date };
             button.Bind(ThemeProperty, new DynamicResourceExtension("MaterialDateDayTheme"));
             button.Classes.Set("today", date == DateOnly.FromDateTime(DateTime.Now));
             AutomationProperties.SetName(button, description?.Invoke(date) ?? DesktopDateFormat.Format(date, culture, true));
