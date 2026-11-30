@@ -130,6 +130,37 @@ public class OutputClusterForegroundTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("A👍🏽B", 3, 5)]
+    [InlineData("A👩‍💻B", 3, 4)]
+    public void OpaqueForegroundKeepsFallbackInkThatHasItsOwnColor(string text, int start, int end)
+    {
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16,
+            LineHeight = 24,
+            EditingState = new(text)
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var plain = DrawPixels(presenter, 4);
+            field.OutputTransformation = b => b.AddStyle(new() { Foreground = Colors.Red }, 1, b.Length - 1);
+            var full = DrawPixels(presenter, 4);
+            field.OutputTransformation = b => b.AddStyle(new() { Foreground = Colors.Red }, start, end);
+            var partial = DrawPixels(presenter, 4);
+            Assert.Contains(plain, pixel => pixel != 0);
+            // Color-font ink invariant under a full foreground change also survives a partial
+            // change. This uses the actual fallback on the current platform.
+            for (var i = 0; i < plain.Length; i++)
+                if (plain[i] == full[i] && plain[i] != partial[i])
+                    Assert.Fail($"A foreground-independent pixel changed at {i}: {plain[i]:X8} → {partial[i]:X8}.");
+        }
+        finally { window.Close(); }
+    }
+
     internal static int[] DrawPixels(SecureTextPresenter presenter, int scale = 1)
     {
         var size = new PixelSize(72 * scale, 64 * scale);

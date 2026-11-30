@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Utilities;
+using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
@@ -178,8 +179,20 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
         }
         // An interior word space or multiple faces/directions forces the wrapper
         // path: both borders of this complete line then use typographic metrics.
-        if (complete && wrapper && ink.Bottom + lowerOffset <= rawBottom)
-            return (rawTop, rawBottom - rawTop);
+        if (complete && wrapper)
+        {
+            // Avalonia's TextMetrics may use hhea while SkParagraph uses the
+            // renderer's font metrics. A fallback glyph can extend above the hhea
+            // ascent. Anchor the actual face's metrics to the original glyph origin.
+            var native = SkiaTypefaceMetrics.For(run.ShapedBuffer.GlyphTypeface);
+            if (native.Ascent > 0)
+            {
+                var size = run.ShapedBuffer.FontRenderingEmSize;
+                rawTop = run.GlyphRun.BaselineOrigin.Y - native.Ascent * size;
+                rawBottom = run.GlyphRun.BaselineOrigin.Y + native.Descent * size;
+                if (ink.Bottom + lowerOffset <= rawBottom) return (rawTop, rawBottom - rawTop);
+            }
+        }
 
         // For wrapped or transformed paragraphs we cannot always recover the reference
         // edge metrics. Only use the common box when it contains the single glyphs.
