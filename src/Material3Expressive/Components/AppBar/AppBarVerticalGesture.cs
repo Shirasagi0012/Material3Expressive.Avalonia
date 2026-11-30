@@ -20,6 +20,10 @@ internal sealed class AppBarVerticalGesture(
 
     private IPointer? _pointer;
     private Point _start, _previous;
+    private Control? _layoutTarget;
+    private TopLevel? _root;
+    private Rect _lastBounds;
+    private ulong _lastMoveTime;
     private bool _dragging;
     private int _id;
     private readonly VelocityTracker _velocity = new();
@@ -57,11 +61,40 @@ internal sealed class AppBarVerticalGesture(
             _dragging = true;
             _previous = new Point(_previous.X, _previous.Y + Math.Sign(delta.Y) * distance);
             Capture(e.Pointer);
+            if (directDrag && e.Pointer.Type == PointerType.Mouse && Target is Control target &&
+                TopLevel.GetTopLevel(target) is { } root && target.TransformToVisual(root) is { } transform)
+            {
+                _layoutTarget = target;
+                _root = root;
+                _lastBounds = new Rect(target.Bounds.Size).TransformToAABB(transform);
+                target.LayoutUpdated += LayoutUpdated;
+            }
         }
 
-        Scroll((float)(point.Y - _previous.Y), _id);
+        var movement = (float)(point.Y - _previous.Y);
         _previous = point;
+        _lastMoveTime = e.Timestamp;
+        Scroll(movement, _id);
         e.Handled = true;
+    }
+
+    // Core's scene reprocesses the last mouse position after layout. An already
+    // captured drag receives no displacement, but this is an input to its LSQ2 fit.
+    // Compare the arranged bounds in root space so ancestor motion also counts.
+    private void LayoutUpdated(object? sender, EventArgs args)
+    {
+        if (_layoutTarget is not { } target || _root is null || target.TransformToVisual(_root) is not { } transform) return;
+        var bounds = new Rect(target.Bounds.Size).TransformToAABB(transform);
+        if (bounds == _lastBounds) return;
+        _lastBounds = bounds;
+        _velocity.Add(_lastMoveTime, (float)_previous.Y);
+    }
+
+    private void StopTrackingLayout()
+    {
+        if (_layoutTarget is { } target) target.LayoutUpdated -= LayoutUpdated;
+        _layoutTarget = null;
+        _root = null;
     }
 
     protected override void PointerReleased(PointerReleasedEventArgs e)
@@ -69,6 +102,7 @@ internal sealed class AppBarVerticalGesture(
         if (_pointer != e.Pointer)
             return;
 
+        StopTrackingLayout();
         _pointer = null;
         if (!_dragging)
             return;
@@ -86,6 +120,7 @@ internal sealed class AppBarVerticalGesture(
 
     internal void Cancel()
     {
+        StopTrackingLayout();
         _pointer = null;
         if (_dragging)
         {

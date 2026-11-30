@@ -15,6 +15,43 @@ namespace Material3Expressive.Tests;
 public class AppBarScrollTests
 {
     [AvaloniaFact]
+    public void CapturedMouseUsesArrangedMovementAndDropsHistoryWhenCancelled()
+    {
+        var target = new Border { Width = 200, Height = 160, Background = Avalonia.Media.Brushes.Transparent };
+        var canvas = new Canvas { Children = { target } };
+        var window = DialogTests.Show(canvas);
+        var releases = new List<(float Velocity, bool Cancelled)>();
+        var gesture = new AppBarVerticalGesture(() => true, () => { }, (delta, _) =>
+        {
+            Canvas.SetTop(target, delta);
+            return new(0, delta);
+        }, (v, _, cancelled) => releases.Add((v, cancelled)), directDrag: true);
+        target.GestureRecognizers.Add(gesture);
+        var mouse = new HeadlessMouseInput(window);
+        try
+        {
+            using (window.CaptureRenderedFrame()) { }
+            Assert.Same(target, window.InputHitTest(new(60, 100)));
+            mouse.Send(100, "down", new(60, 100));
+            mouse.Send(116, "move", new(60, 80));
+            window.UpdateLayout();
+            mouse.Send(132, "up", new(60, 80));
+            Assert.InRange(releases.Single().Velocity, -.01f, .01f);
+            Assert.False(releases[0].Cancelled);
+            Canvas.SetTop(target, 0);
+            window.UpdateLayout();
+            mouse.Send(200, "down", new(60, 100));
+            mouse.Send(216, "move", new(60, 80));
+            gesture.Cancel();
+            window.UpdateLayout();
+            mouse.Send(232, "up", new(60, 80));
+            Assert.Equal((0f, true), releases[1]);
+            Assert.Equal(2, releases.Count);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ExplicitDispatch_ConsumesTopThenBodyThenBottom()
     {
         var top = new TopAppBarState(-64, -24);

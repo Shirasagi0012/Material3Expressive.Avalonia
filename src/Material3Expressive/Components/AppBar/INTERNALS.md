@@ -229,6 +229,12 @@ Offset、键盘、BringIntoView、滚动条与程序化定位动画不进入 pre
 
 ## 直接拖动与测试协议
 
+### 鼠标拖动期间的布局更新
+
+固定 Core 场景在布局变化后重用上次鼠标位置和时间。Avalonia 的 SceneInvalidated 只重新命中悬停目标。2026-11-30 维护者确认直接拖动的 AppBarVerticalGesture 在捕获鼠标后观察目标相对根的实际边界。边界改变时把上次移动的位置和时间交给同一个速度追踪器。释放、失去捕获、取消及卸载时解除订阅。此路径不向窗口或子按钮派发新的路由事件。触屏和笔继续使用原生轨迹。
+
+双端 `pointer-velocity` 的移动目标、静止目标、反向、停顿及同时间戳六例全部相等（`20261130-032537-578aee76`）。中型顶栏、固定顶栏及底栏的拖动，以及底栏快速松手，均得到相同图像与读数。中型顶栏快速松手的 11 张图像严格相等，仍有 Float 差值：例如 4 倍采样的释放位置相差 0.000184 个物理像素（`20261130-032620-2e081f96`）。本次没有修改容差。
+
 标准 Scaffold 的 PART_ScrollScope 自动引用呈现栏的 behavior。顶部提供 Pinned/EnterAlways/ExitUntilCollapsed，
 底部 ExitAlways。状态为物理 px、速度 px/s；尺寸和 Avalonia Offset 为 DIP/原生逻辑单位。
 默认 fling 从挂载的栏读取 density，snap 从 Material motion token 解析；独立 spec 属性允许
