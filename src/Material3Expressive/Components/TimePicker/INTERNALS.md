@@ -116,6 +116,10 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 无容器 SideControlColumn 由内部 Panel 保留固定 48dp 子项分配、整数物理像素居中和三个子项时额外 3dp 偏移。AM/PM 实际视觉为 40dp，鼠标命中不扩展到外侧空白；24 小时仅居中模式内容。
 
 应用直接提供 `Toggle` 控件时，旧 ContentPresenter 会在重建布局前释放它。Catalog 的 TimeInput 挂入自定义 Button 后切换 12/24 小时制曾触发双重视觉父级异常；回归同时覆盖钟面、文本与滚动入口的时制切换、变体切换及移除后复用。
+
+固定桌面 Core 的 PeriodToggleImpl 为标准布局和侧栏布局设置同一个已翻译的说明和 selectableGroup。修复前的 `20261130-062422-3032f061` 和 `20261130-062431-e252a6d0` 分别复现 12 / 24 小时侧栏在 Core 中有组名、本地为空。普通 12 小时栏及侧栏现在提供原生 UIA Group 和 Selection，AM/PM 选项回指该组。侧栏中只剩模式按钮时不要求选中时段，普通 24 小时布局没有时段组。
+
+`20261130-063417-56c9fc6e` 的 40 例侧栏对照中，246 次组名采样全部一致。文本和滚动入口两次切换时制后仍显示模式控件。38 例重复截图稳定；另外两例在聚焦编辑框中各有一条 4 × 202 物理像素的竖线随重复截图变化，保留原始样本。
 Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140dp Token 保持动态绑定，普通 contained toggle 的布局独立保留。
 输入 Standard 的 `PeriodSelectorSpacing` 为 4dp；Vibrant 使用新增 `VibrantPeriodSelectorSpacing`（8dp），滚动列的 `PeriodSelectorSpacing` 也为 8dp。对应 120dp 字段的两个普通时段按钮各 56dp；修改资源仍原位更新，不清除草稿。
 

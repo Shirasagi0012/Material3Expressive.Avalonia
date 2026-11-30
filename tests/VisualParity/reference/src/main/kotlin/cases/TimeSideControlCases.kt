@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 class TimeSideControlCases {
     @ParityScenario("side-control") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimeSideControlConfig>()
-        val state=TimePickerState(2,30,c.clock24)
+        var state by mutableStateOf(TimePickerState(2,30,c.clock24))
         val picker=Probe();val mode=Probe()
         var showToggle by mutableStateOf(true)
         ComposeHost(writer,420,260).use { host ->
@@ -55,10 +55,18 @@ class TimeSideControlCases {
             }
             fun periodNodes()=toggles(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode")))
             fun coordinates(node:Any)=checkNotNull(field(node,"coordinator")) as LayoutCoordinates
+            fun namedSelectionGroup(layout:Any):String? {
+                val semantics=field(layout,"_semanticsConfiguration") as SemanticsConfiguration?
+                if(semantics?.contains(SemanticsProperties.SelectableGroup)==true && semantics.contains(SemanticsProperties.ContentDescription))
+                    semantics[SemanticsProperties.ContentDescription].singleOrNull()?.let { return it }
+                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
+                return children.firstNotNullOfOrNull { namedSelectionGroup(checkNotNull(it)) }
+            }
             fun sample(id:String) {
                 val points=mutableListOf(ProbePoint("picker","time-picker",null,listOf(
                     number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
-                    number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"))))
+                    number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
+                    text("periodGroup",namedSelectionGroup(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode"))).orEmpty()))))
                 // The requested value can precede composition. Observe the attached content;
                 // a removed mode's old coordinates must never be read as a live layout.
                 if(mode.coordinates?.isAttached==true)points.add(ProbePoint("mode","mode-toggle","picker",mode.geometry()))
@@ -87,6 +95,11 @@ class TimeSideControlCases {
             }
             sample("initial")
             if(c.action=="none")return
+            if(c.action=="clock-format") {
+                advance(33000);state=TimePickerState(state.hour,state.minute,true);host.draw();sample("show-24h");times(64000)
+                advance(97000);state=TimePickerState(state.hour,state.minute,false);host.draw();sample("show-12h");times(112000,320000)
+                return
+            }
             if(c.action=="remove") {
                 advance(33000);showToggle=false;host.draw();sample("removed");times(64000)
                 advance(97000);showToggle=true;host.draw();sample("restored");times(112000,320000);return

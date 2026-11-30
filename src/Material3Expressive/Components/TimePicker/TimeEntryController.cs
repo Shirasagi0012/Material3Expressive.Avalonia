@@ -518,7 +518,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             }
             else if (!Is24Hour)
             {
-                var periods = new StackPanel {
+                var periods = new TimePeriodGroup {
                     Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical,
                     FlowDirection = FlowDirection.LeftToRight // HorizontalPeriodToggle uses absolute place(), including RTL.
                 };

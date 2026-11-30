@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -28,6 +30,7 @@ public sealed class TimeSideControlCases
                 yield return new($"static.{kind}.{(clock24 ? "24h" : "12h")}.{(rtl ? "rtl" : "ltr")}.{(dark ? "dark" : "light")}",
                     "uncontained time side controls", new(kind, clock24, rtl, dark));
             yield return new($"static.{kind}.template-only", "template-only mode toggle", new(kind, TemplateOnly: true));
+            yield return new($"dynamic.{kind}.clock-format", "retain mode control across clock-format changes", new(kind, Action: "clock-format"));
             foreach (var action in new[] { "press", "edge", "touch-press", "touch-edge", "remove" })
             foreach (var rtl in new[] { false, true })
                 yield return new($"dynamic.{kind}.{action}.{(rtl ? "rtl" : "ltr")}",
@@ -60,9 +63,12 @@ public sealed class TimeSideControlCases
         void Sample(string id)
         {
             var time = picker.GetValue(TimePicker.SelectedTimeProperty);
+            var group = picker.GetVisualDescendants().OfType<Panel>().Select(ControlAutomationPeer.CreatePeerForElement)
+                .FirstOrDefault(peer => peer is ISelectionProvider && peer.GetAutomationControlType() == AutomationControlType.Group);
             var points = new List<ProbePoint> { new("picker", "time-picker", null, [
                 Measurement.Numeric("hour", time.Hour, "hour", definition: "time-picker.selected-hour"),
-                Measurement.Numeric("minute", time.Minute, "minute", definition: "time-picker.selected-minute")]) };
+                Measurement.Numeric("minute", time.Minute, "minute", definition: "time-picker.selected-minute"),
+                Measurement.Text("periodGroup", group?.GetName() ?? "")]) };
             var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().SingleOrDefault();
             if (side is not null)
             {
@@ -104,6 +110,13 @@ public sealed class TimeSideControlCases
         }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "clock-format")
+        {
+            Advance(33000); picker.SetValue(TimePicker.Is24HourProperty, true); host.Draw(); Sample("show-24h");
+            Times(64000);
+            Advance(97000); picker.SetValue(TimePicker.Is24HourProperty, false); host.Draw(); Sample("show-12h");
+            Times(112000, 320000); return;
+        }
         if (c.Action == "remove")
         {
             Advance(33000); picker.SetValue(TimePicker.ToggleProperty, null); host.Draw(); Sample("removed");

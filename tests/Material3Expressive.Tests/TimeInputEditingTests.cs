@@ -20,6 +20,47 @@ namespace Material3Expressive.Tests;
 public sealed class TimeInputEditingTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PeriodSelectionGroupExposesTheBoundValueAndItsTwoChoices(bool sideColumn)
+    {
+        var picker = new TimeInput { Is24Hour = false, SelectedTime = new(2, 30) };
+        if (sideColumn) { picker.Variant = TimePickerVariant.Vibrant; picker.Toggle = new Button { Content = "Mode" }; }
+        var window = Show(picker);
+        try
+        {
+            var buttons = picker.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
+            var am = ControlAutomationPeer.CreatePeerForElement(buttons[0])!;
+            var pm = ControlAutomationPeer.CreatePeerForElement(buttons[1])!;
+            var group = Assert.IsAssignableFrom<ISelectionProvider>(Assert.IsAssignableFrom<ISelectionItemProvider>(am).SelectionContainer);
+            var peer = Assert.IsAssignableFrom<AutomationPeer>(group);
+            Assert.Equal(AutomationControlType.Group, peer.GetAutomationControlType());
+            Assert.Equal(DateTimeStrings.Get("TimePickerPeriodToggle"), peer.GetName());
+            Assert.Contains(am, peer.GetChildren());
+            Assert.Contains(pm, peer.GetChildren());
+            Assert.False(group.CanSelectMultiple);
+            Assert.True(group.IsSelectionRequired);
+            Assert.Same(am, Assert.Single(group.GetSelection()));
+            var pmChoice = Assert.IsAssignableFrom<ISelectionItemProvider>(pm);
+            Assert.Same(group, pmChoice.SelectionContainer);
+            pmChoice.Select(); Flush(window);
+            Assert.Equal(new TimeOnly(14, 30), picker.SelectedTime);
+            Assert.Same(pm, Assert.Single(group.GetSelection()));
+            picker.Is24Hour = true; Flush(window);
+            Assert.Empty(picker.GetVisualDescendants().OfType<TimePeriodButton>());
+            if (sideColumn)
+            {
+                var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().Single();
+                var modeGroup = Assert.IsAssignableFrom<ISelectionProvider>(ControlAutomationPeer.CreatePeerForElement(side));
+                Assert.False(modeGroup.IsSelectionRequired);
+                Assert.Empty(modeGroup.GetSelection());
+            }
+            else Assert.Empty(picker.GetVisualDescendants().OfType<TimePeriodGroup>());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData("ar-EG", "٠٢", "٣٠", "fa-IR", "۰۵", "۰۸", true)]
     [InlineData("fa-IR", "۰۲", "۳۰", "ar-EG", "٠٥", "٠٨", false)]
     public void GeneratedTimeUsesTheCurrentLocaleAndEditsRetainTheirOriginalDigits(

@@ -75,7 +75,8 @@ internal sealed class TimePeriodButton : ToggleButton, ICustomHitTest
             };
         }
         public bool IsSelected => _owner.IsChecked == true;
-        public ISelectionProvider? SelectionContainer => null;
+        public ISelectionProvider? SelectionContainer => _owner.Parent is Panel parent
+            ? CreatePeerForElement(parent) as ISelectionProvider : null;
         public void Invoke() => ((IToggleProvider)this).Toggle();
         public void Select() => ((IToggleProvider)this).Toggle();
         public void AddToSelection() => ((IToggleProvider)this).Toggle();

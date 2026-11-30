@@ -1,6 +1,7 @@
 // Translated from AndroidX TimePicker.kt: SideControlColumn (f3ed195f0c9e).
 // Copyright 2026 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Material3Expressive.Foundation;
@@ -9,6 +10,8 @@ namespace Material3Expressive.Components;
 
 internal sealed class TimeSideControlLayout : Panel
 {
+    protected override AutomationPeer OnCreateAutomationPeer() => new TimePeriodGroupPeer(this);
+
     // These are SideControlColumn's fixed tap-target and three-item placement rules,
     // independent of the configurable height of the adjacent time fields.
     internal const double TapTargetSize = 48;
