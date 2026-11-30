@@ -82,6 +82,7 @@ public abstract class NavigationDrawer : ContentControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == DismissibleNavigationDrawer.StateProperty) AttachState();
+        if (change.Property == ModalNavigationDrawer.ScrimBrushProperty) _layout?.InvalidateArrange();
         if ((change.Property == DismissibleNavigationDrawer.GesturesEnabledProperty || change.Property == FlowDirectionProperty)
             && _pointer is { } pointer && _effects is { } scope)
         {
@@ -193,10 +194,16 @@ public abstract class NavigationDrawer : ContentControl
     private sealed class DrawerPeer(NavigationDrawer owner) : ControlAutomationPeer(owner), ISelectionProvider, IInvokeProvider
     {
         public bool CanSelectMultiple => false;
+        private bool CanDismiss => owner.AnimatedState?.IsOpen == true && owner.IsEffectivelyVisible && owner.IsAttachedToVisualTree();
+        protected override object? GetProviderCore(Type type) =>
+            type == typeof(IInvokeProvider) && !CanDismiss ? null : base.GetProviderCore(type);
         public bool IsSelectionRequired => false;
         public IReadOnlyList<AutomationPeer> GetSelection() => owner.GetVisualDescendants().OfType<NavigationDrawerItem>().Where(i => i.IsSelected)
             .Select(CreatePeerForElement).OfType<AutomationPeer>().ToArray();
-        public void Invoke() => owner.Dismiss(false);
+        public void Invoke()
+        {
+            if (CanDismiss) owner.Dismiss(false);
+        }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
         protected override string? GetNameCore() => string.IsNullOrEmpty(AutomationProperties.GetName(owner)) ? "Navigation menu" : base.GetNameCore();
     }
@@ -238,7 +245,12 @@ internal sealed class DrawerScrim : Border
     protected override AutomationPeer OnCreateAutomationPeer() => new ScrimPeer(this);
     private sealed class ScrimPeer(DrawerScrim owner) : ControlAutomationPeer(owner), IInvokeProvider
     {
-        public void Invoke() => owner.FindAncestorOfType<NavigationDrawer>()?.Dismiss(true);
+        protected override object? GetProviderCore(Type type) =>
+            type == typeof(IInvokeProvider) && !owner.IsEffectivelyVisible ? null : base.GetProviderCore(type);
+        public void Invoke()
+        {
+            if (owner.IsEffectivelyVisible) owner.FindAncestorOfType<NavigationDrawer>()?.Dismiss(true);
+        }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
         protected override string? GetNameCore() => string.IsNullOrEmpty(AutomationProperties.GetName(owner)) ? "Close drawer" : base.GetNameCore();
     }

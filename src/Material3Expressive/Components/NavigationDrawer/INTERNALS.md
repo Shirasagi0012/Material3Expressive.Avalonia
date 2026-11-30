@@ -221,3 +221,12 @@ Shape 非空优先，null 回退原有 CornerRadius；逻辑方向、可变形�
 drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样，重复稳定，无执行错误。普通延迟 tween 和中途反向的状态、位移与布局完全相同，推开式整图全等，模态整图在原容差内。运行中改变面板宽度后存在帧边界差异：144ms 时 Core 位移为 -270 DIP，本地为 -288 DIP，最终均到达请求的锚点。欠阻尼过冲时，位移相同，内部内容边框仍有约 0.00001 DIP 的变换差异。所有图像通过既有门禁，四个有结构差异的用例保留。46 项 NavigationDrawerTests 通过。
 
 复测 20261128-210611-e8583e49 采用与 BottomSheet、SwipeToDismissBox 一致的布局顺序。活动动画在下一帧先写入位移，再应用本次布局的最后一个宽度和缩放。两种抽屉在 144ms 的实际位移均为 -270 DIP，改宽的 26 个采样全部状态和几何相等。576ms 的选中项底色仍不同，最大通道差 8，项目区域的平均差超过原设门槛，因此两例仍标为 different。欠阻尼弹簧的细微坐标差继续保留。新增行为用例覆盖同一帧两次改宽及动画完成。
+
+
+### 遮罩绘制和关闭操作
+
+固定 AndroidX 和桌面 Core 的 `NavigationDrawer.kt` 仅在 ModalDrawer 的当前值为 Open 时向 `Scrim` 传入关闭回调。`Scrim.kt` 的颜色未指定时省略内容，颜色已指定而回调为空时仍绘制动画遮罩。两种非模态抽屉没有遮罩关闭动作。布局把动画绘制放在不充当辅助功能控件的 Border 上，单独显示可操作子节点。关闭态、非模态以及空 ScrimBrush 都从自动化子树移除该按钮；透明画刷仍代表已指定的颜色。GesturesEnabled 控制回调能否关闭，不改变上游打开时提供该动作的条件。抽屉和遮罩的默认自动化名称来自固定 Core 的本地化字符串，显式 AutomationProperties.Name 优先。
+
+`ModalScrim_ActionFollowsSettledValueWhileBackdropKeepsAnimating` 逐帧核对实际自动化子树、背景透明度和命中状态，含关闭、空画刷、透明画刷及禁用手势；`NonModalDrawer_HasNoScrimActionInAutomationTree` 覆盖永久式及可关闭式抽屉。
+
+固定两仓 NavigationDrawer.kt 的 Modal（411–420 行）及 Dismissible（534–543 行）在当前值为 Open 时给窗格提供 dismiss，PermanentDrawerSheet 只设置 paneTitle。Avalonia 将此动作映射为宿主组的 Invoke。它和选择模式独立，关闭、永久式及离开可视树时均不再提供 Invoke。打开时，禁用手势和移除 ScrimBrush 不妨碍辅助技术通过窗格本身关闭抽屉；已有句柄在关闭或卸载后不执行关闭。DrawerHost_DismissActionFollowsOpenStateIndependentlyOfScrim 覆盖这两种关闭入口的区别。
