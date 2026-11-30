@@ -8,7 +8,7 @@
 
 Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Packages.props)。
 下表的 Fluent 模板位于 Avalonia 的 `src/Avalonia.Themes.Fluent/Controls/`。
-原有基础模板对照 tag `12.1.2`，表格对照 tag `12.1.5`。
+原有基础模板对照 tag `12.1.2`，树节点和表格对照 tag `12.1.5`。
 
 | Fluent 文件 | 本地文件 | 说明 |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `Carousel.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
 | `TabStrip.xaml` | [Layout.axaml](Layout.axaml) | 原样（含默认 `ItemsPanel=WrapPanel`） |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
+| `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
 | `PopupRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token，去掉字体设置 |
 | `EmbeddableControlRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 同上 |
@@ -30,6 +31,16 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 表格以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
 `src/Avalonia.Controls/TableView*.cs`、`Presenters/TableView*Presenter.cs` 和上表对应 Fluent 模板为依据。
+
+### 树节点模板契约
+
+- 固定版本的 `src/Avalonia.Controls/TreeViewItem.cs` 用 `PART_Header` 计算滚入视口的范围，并监听
+  `PART_HeaderPresenter` 的双击。`PART_ItemsPresenter` 保留原生 `ItemsPanel`，根据 `IsExpanded` 显示子节点。
+- 非聚焦的原生 `ToggleButton` 双向绑定 `IsExpanded`，消费左键手势。空节点隐藏按钮并保留图标槽宽度。
+  缩进沿用 `TreeViewItemIndentConverter` 的 16 DIP 层级步长，由 Avalonia 镜像到 RTL 的起始侧。
+  方向键仍由 Avalonia 处理，LTR 和 RTL 均用右键展开、左键收起。
+- Header 单独承载选中色、状态层及禁用内容透明度。节点自身保留普通前景的原生继承，选中前景只设置在
+  Header 呈现器上。焦点装饰的模板目标也是 Header 行。
 
 ### 表格模板契约
 
@@ -88,6 +99,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - 未经验证：真实桌面上的窗口外观、系统栏颜色、Popup 阴影、触屏与高 DPI 组合。
 - 表格的无 Fluent 验证见 `NativeTableViewThemeTests`，覆盖原生呈现、选择、键盘、列宽拖动、
   行虚拟化、双轴滚动、窄列文本省略、主题变体和局部覆盖。
+- 树节点的无 Fluent 验证见 `NativeTreeViewItemThemeTests`，覆盖手写及生成层级、模板和面板覆盖、
+  滚动、双向缩进、指针和键盘操作，以及 Header 状态的作用范围。
 - 回归入口：
 
 ```powershell

@@ -28,6 +28,23 @@
       </TableView>
     </controls:ExampleCard>
 
+    <controls:ExampleCard Title="Folder Tree"
+                          AnchorId="primitives-tree"
+                          ApiTags="TreeView, TreeViewItem">
+      <TreeView MaxHeight="240" AutomationProperties.Name="Project folders">
+        <TreeViewItem Header="Project" IsExpanded="True">
+          <TreeViewItem Header="Design">
+            <TreeViewItem Header="Mockups" />
+            <TreeViewItem Header="Brand assets" />
+          </TreeViewItem>
+          <TreeViewItem Header="Documents" IsExpanded="True">
+            <TreeViewItem Header="Project brief" IsSelected="True" />
+          </TreeViewItem>
+        </TreeViewItem>
+        <TreeViewItem Header="Archive" IsEnabled="False" />
+      </TreeView>
+    </controls:ExampleCard>
+
     <controls:ExampleCard Title="Window Overlays"
                           AnchorId="primitives-flyout"
                           Description="The default window theme supplies the overlay layer."

@@ -15,7 +15,7 @@
 | `TransitioningContentControl` | 双 ContentPresenter，供原生过渡 |
 | `Carousel` | ScrollViewer + ItemsPresenter，隐藏滚动条 |
 | `TabStrip` | Border + ItemsPresenter，默认 WrapPanel |
-| `TreeView` | Border + ScrollViewer + ItemsPresenter，透明背景 |
+| `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` | 内容 + `PART_RefreshVisualizerPresenter` |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
 | `PopupRoot` | Popup 根模板 |
@@ -58,6 +58,9 @@
 Material 提供默认外观，选择、键盘导航、容器生成和回收由 Avalonia 管理。用有限的列表高度
 或 Grid 行高提供滚动视口。可通过 `Theme` 和 `ItemContainerTheme` 指定自定义主题。
 原生日期和时间选择器的滚轮行继续使用自己的命名主题、行高和选中配色。见[原生选择器](../DateTimePicker/README.md)。
+
+`TreeView` 可直接嵌套 `TreeViewItem`，也可绑定 `ItemsSource` 并用 `TreeDataTemplate` 描述子节点。
+用 `Theme` 或 `ItemContainerTheme` 自定义节点外观。参见 ControlCatalog 的 Primitives → Folder Tree。
 
 `TableView` 通过 `ItemsSource` 和 `TableViewColumn.Binding` 绑定数据。在有限高度内，Avalonia 按视口
 创建和回收行。列头随正文横向移动，纵向滚动时固定在顶部。可通过 `CanUserResizeColumns` 或列的

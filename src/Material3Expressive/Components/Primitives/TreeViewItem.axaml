@@ -1,0 +1,100 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="using:Avalonia.Controls.Converters"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <Styles.Resources>
+        <x:Double x:Key="MaterialTreeViewItemIndent">16</x:Double>
+
+        <ControlTheme x:Key="MaterialTreeViewChevronTheme" TargetType="ToggleButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Path Name="Chevron"
+                              Width="12" Height="12" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Fill="{TemplateBinding Foreground}"
+                              Data="M 2,1.5 L 3.5,0 L 9.5,6 L 3.5,12 L 2,10.5 L 6.5,6 Z" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#Chevron">
+                <Setter Property="Data" Value="M 1.5,2 L 6,6.5 L 10.5,2 L 12,3.5 L 6,9.5 L 0,3.5 Z" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.ExtraSmall}}" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="0,4,12,4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel>
+                        <Border Name="PART_LayoutRoot"
+                                Focusable="True" TemplatedControl.IsTemplateFocusTarget="True"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                MinHeight="{TemplateBinding MinHeight}">
+                            <Panel>
+                                <Border Name="HeaderStateLayer"
+                                        Background="{Binding #PART_HeaderPresenter.Foreground}"
+                                        CornerRadius="{TemplateBinding CornerRadius}"
+                                        Opacity="0" IsHitTestVisible="False" />
+                                <Grid Name="PART_Header" ColumnDefinitions="36,*">
+                                    <Grid.Margin>
+                                        <MultiBinding Converter="{x:Static converters:TreeViewItemIndentConverter.Instance}">
+                                            <Binding Path="Level" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <DynamicResource ResourceKey="MaterialTreeViewItemIndent" />
+                                        </MultiBinding>
+                                    </Grid.Margin>
+                                    <ToggleButton Name="PART_ExpandCollapseChevron"
+                                                  Theme="{StaticResource MaterialTreeViewChevronTheme}"
+                                                  Width="24" Height="24"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Focusable="False"
+                                                  Foreground="{Binding #PART_HeaderPresenter.Foreground}"
+                                                  IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                                    <ContentPresenter Name="PART_HeaderPresenter"
+                                                      Grid.Column="1" Background="Transparent"
+                                                      Content="{TemplateBinding Header}"
+                                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                                      HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                                                      VerticalAlignment="{TemplateBinding VerticalAlignment}"
+                                                      Margin="{TemplateBinding Padding}" />
+                                </Grid>
+                            </Panel>
+                        </Border>
+                        <ItemsPresenter Name="PART_ItemsPresenter"
+                                        IsVisible="{TemplateBinding IsExpanded}"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
+                <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SelectedContainerColor}}" />
+            </Style>
+            <Style Selector="^:selected /template/ ContentPresenter#PART_HeaderPresenter">
+                <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SelectedContentColor}}" />
+            </Style>
+            <Style Selector="^:not(:disabled) /template/ Border#PART_LayoutRoot:pointerover > Panel > Border#HeaderStateLayer">
+                <Setter Property="Opacity" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+State.HoverStateLayerOpacity}}" />
+            </Style>
+            <Style Selector="^:focus-visible:not(:disabled) /template/ Border#HeaderStateLayer,
+                             ^:not(:disabled) /template/ Border#PART_LayoutRoot:focus-visible > Panel > Border#HeaderStateLayer">
+                <Setter Property="Opacity" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+State.FocusStateLayerOpacity}}" />
+            </Style>
+            <Style Selector="^:pressed:not(:disabled) /template/ Border#PART_LayoutRoot:pointerover > Panel > Border#HeaderStateLayer">
+                <Setter Property="Opacity" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+State.PressedStateLayerOpacity}}" />
+            </Style>
+            <Style Selector="^:disabled /template/ Grid#PART_Header">
+                <Setter Property="Opacity" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+State.DisabledContentOpacity}}" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+</Styles>
