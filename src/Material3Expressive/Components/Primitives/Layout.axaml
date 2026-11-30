@@ -1,12 +1,9 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
-        Structural default themes for Avalonia layout/content primitives. The templates are
-        carried over from Avalonia.Themes.Fluent unchanged: they express only the parts contract
-        (Border + presenter) and consume no theme-specific brush or size. Fluent's own defaults
-        for these controls (for example HeaderedContentControl.Padding=3, Label.Padding=3,
-        PathIcon's 20 DIP IconElementThemeWidth/Height) are deliberately not carried over, so the
-        controls keep Avalonia's own defaults and sit under Material typography instead.
+        Structural default themes for Avalonia layout/content primitives. The templates
+        preserve the Fluent parts contract. HeaderedContentControl and Label use the
+        framework default padding and inherit Material typography.
     -->
     <Styles.Resources>
         <ControlTheme x:Key="{x:Type ItemsControl}" TargetType="ItemsControl">
@@ -185,7 +182,9 @@
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        <Grid Name="PART_RefreshVisualizerPresenter" />
+                        <Grid ClipToBounds="True">
+                            <Grid Name="PART_RefreshVisualizerPresenter" />
+                        </Grid>
                     </Grid>
                 </ControlTemplate>
             </Setter>

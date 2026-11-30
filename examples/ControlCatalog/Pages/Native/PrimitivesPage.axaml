@@ -60,5 +60,28 @@
         </Button.Flyout>
       </Button>
     </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Refresh"
+                          AnchorId="primitives-refresh"
+                          ApiTags="RefreshContainer, RefreshVisualizer, RefreshRequested">
+      <StackPanel Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button x:Name="RefreshButton" Content="Refresh" Click="OnRefreshClick" />
+          <TextBlock x:Name="RefreshCountText" Text="Ready" VerticalAlignment="Center"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <RefreshContainer x:Name="DeparturesRefresh" Height="120" RefreshRequested="OnRefreshRequested">
+          <ScrollViewer>
+            <StackPanel Margin="12" Spacing="12">
+              <TextBlock Text="Riverside · Platform 2" />
+              <TextBlock Text="Hillcrest · Platform 4" />
+              <TextBlock Text="Oak Park · Platform 1" />
+              <TextBlock Text="Lakeside · Platform 3" />
+              <TextBlock Text="West End · Platform 2" />
+            </StackPanel>
+          </ScrollViewer>
+        </RefreshContainer>
+      </StackPanel>
+    </controls:ExampleCard>
   </StackPanel>
 </UserControl>

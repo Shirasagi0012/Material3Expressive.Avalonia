@@ -155,6 +155,7 @@
     <StyleInclude Source="/Components/TimePicker/TimePicker.axaml" />
     <StyleInclude Source="/Components/ComboBox/ComboBox.axaml" />
     <StyleInclude Source="/Components/Primitives/Layout.axaml" />
+    <StyleInclude Source="/Components/Primitives/RefreshVisualizer.axaml" />
     <StyleInclude Source="/Components/Primitives/TreeViewItem.axaml" />
     <StyleInclude Source="/Components/Primitives/Infrastructure.axaml" />
     <StyleInclude Source="/Components/Primitives/DataValidationErrors.axaml" />

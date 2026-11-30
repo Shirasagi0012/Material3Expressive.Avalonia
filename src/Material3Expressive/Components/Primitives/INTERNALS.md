@@ -19,7 +19,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `TabStrip.xaml` | [Layout.axaml](Layout.axaml) | 原样（含默认 `ItemsPanel=WrapPanel`） |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
-| `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
+| `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
+| `RefreshVisualizer.xaml` | [RefreshVisualizer.axaml](RefreshVisualizer.axaml) | 显示区域沿用原生部件，指示器使用 Material 表面 |
 | `PopupRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token，去掉字体设置 |
 | `EmbeddableControlRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 同上 |
 | `ThemeVariantScope.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token |
@@ -35,6 +36,23 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 表格以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
 `src/Avalonia.Controls/TableView*.cs`、`Presenters/TableView*Presenter.cs` 和上表对应 Fluent 模板为依据。
+
+### 刷新指示器模板契约
+
+- Avalonia 12.1.5 的 `PullToRefresh/RefreshContainer.cs` 决定指示器所在边及拉动轴尺寸，
+  `RefreshVisualizer.cs` 把 `Control` 内容放入 `PART_Root`，并驱动组成层的位置、旋转、透明度和缩放。
+  `RefreshRequested`、完成 deferral 及自定义 `Visualizer` 和 `Content` 仍走原生入口。
+- 默认内容在 `MaterialSurface` 中呈现 16 DIP 原生箭头。固定 AndroidX 与 Compose Multiplatform 的
+  `pulltorefresh/PullToRefresh.kt` 中，`PullToRefreshDefaults.Indicator` 使用 40 DIP 圆形表面、
+  `SurfaceContainerHigh`、`OnSurfaceVariant` 和 Level2 阴影；默认内容复用相应的
+  `Comp.PullToRefresh` Token。箭头采用原生的刷新旋转，Compose 则在拉动箭头与不确定进度之间切换。
+  `Foreground` 可显式覆盖箭头画刷，`Background` 保留原生根部件的画刷入口。
+- 指示器覆盖层裁剪在宿主边界内，隐藏空闲时已被原生代码移到边界外的默认内容。
+  正文沿用独立的 `PART_ContentPresenter`。
+- `NativeRefreshVisualizerThemeTests` 覆盖四个原生方向、deferral、主题变体和内容替换。
+  `native.primitives` 的 Refresh 示例从按钮发起刷新。Headless 中，独立 Material ScrollViewer
+  的触摸拖动可能被 SmoothScroll 的操作捕获；原生滚动呈现器的同一动作可发起刷新。
+  实际桌面的触摸、笔和合成器动画仍需验证。
 
 ### 客户端窗口装饰契约
 

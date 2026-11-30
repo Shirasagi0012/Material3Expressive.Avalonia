@@ -16,7 +16,7 @@
 | `Carousel` | ScrollViewer + ItemsPresenter，隐藏滚动条 |
 | `TabStrip` | Border + ItemsPresenter，默认 WrapPanel |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
-| `RefreshContainer` | 内容 + `PART_RefreshVisualizerPresenter` |
+| `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
 | `PopupRoot` | Popup 根模板 |
 | `FlyoutPresenter` | 普通 `Flyout` 的 Material 表面和滚动视口 |
@@ -70,6 +70,12 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 窄列默认按字符以省略号截断文本，自定义模板可指定自己的换行和省略规则。
 `TableView.Padding` 作用于整个表格视口。用自定义行主题时，行的水平内边距应与列头容器一致。
 参见 ControlCatalog 的 Primitives → Table Cells。
+
+## 原生刷新
+
+给 `RefreshContainer` 内的滚动内容提供有限的视口。处理 `RefreshRequested` 时，异步工作可以通过
+`e.GetDeferral()` 延长刷新状态，并在工作结束时调用 `Complete()`。可使用 `RequestRefresh()` 从按钮发起
+刷新，也可以通过 `Visualizer` 或其 `Content` 自定义外观。参见新版 ControlCatalog 的 Primitives → Refresh。
 
 ## 窗口模板与弹层宿主
 
