@@ -16,6 +16,13 @@ internal sealed class SecureTextPresenter : TextPresenter
     private TextFieldState? _projectionState;
     private bool _projectSingleLine;
 
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property == PreeditTextProperty && TemplatedParent is SecureTextField owner)
+            owner.PreeditChanged(PreeditText);
+        base.OnPropertyChanged(change);
+    }
+
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         _projectionState = null;
@@ -67,12 +74,12 @@ internal sealed class SecureTextPresenter : TextPresenter
                 var inPreedit = preeditLength != 0 && sourceIndex >= CaretIndex && sourceIndex < CaretIndex + preeditLength;
                 var committedIndex = codepointIndex - (preeditLength != 0 && sourceIndex >= CaretIndex + preeditLength
                     ? preeditCodepoints : 0);
-                // Keep the fixed controller's codepoint-index comparison even after a
-                // UTF-16 edit range. Native preedit is a separate display insertion, not
-                // an editing transaction: it must not move the old reveal onto a different
-                // committed secret character. Composition itself stays masked until commit.
+                // A preedit reveal is confined to the composition. Its UTF-16 insertion
+                // point must never expose a committed character after a surrogate pair.
                 if (owner.TextObfuscationMode is TextObfuscationMode.RevealLastTyped or TextObfuscationMode.System
-                    && !inPreedit && committedIndex == owner.RevealIndex)
+                    && (owner.RevealingPreedit
+                        ? inPreedit && sourceIndex == owner.RevealIndex
+                        : !inPreedit && committedIndex == owner.RevealIndex))
                 {
                     display.Append(rune.ToString());
                     for (var index = 1; index <= rune.Utf16SequenceLength; index++) offsets.Add(sourceIndex + index);
@@ -95,10 +102,10 @@ internal sealed class SecureTextPresenter : TextPresenter
         }
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
         IReadOnlyList<ValueSpan<TextRunProperties>>? overrides = null;
-        if (!string.IsNullOrEmpty(PreeditText))
+        if (!string.IsNullOrEmpty(PreeditText) && owner?.TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
             overrides = [new(ToDisplay(CaretIndex), ToDisplay(CaretIndex + PreeditText.Length) - ToDisplay(CaretIndex), new GenericTextRunProperties(typeface,
                 FontSize, TextDecorations.Underline, Foreground, fontFeatures: FontFeatures))];
-        else if (ShowSelectionHighlight && SelectionStart != SelectionEnd && SelectionForegroundBrush is { } selection)
+        else if (string.IsNullOrEmpty(PreeditText) && ShowSelectionHighlight && SelectionStart != SelectionEnd && SelectionForegroundBrush is { } selection)
             overrides = [new(ToDisplay(Math.Min(SelectionStart, SelectionEnd)), Math.Abs(ToDisplay(SelectionStart) - ToDisplay(SelectionEnd)),
                 new GenericTextRunProperties(typeface, FontSize, foregroundBrush: selection, fontFeatures: FontFeatures))];
         var visual = new TextLayout(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,

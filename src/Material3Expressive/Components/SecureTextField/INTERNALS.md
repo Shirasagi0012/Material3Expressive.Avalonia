@@ -38,7 +38,7 @@ fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占�
 IME 包装真实客户端，转发光标、预编辑、重置和激活通知；明确 SupportsSurroundingText=false，并返回空周边文本/选区。
 不隐藏 accessibility 树，不在视觉失焦时把限制解除。包装随卸载解除订阅。
 原生预编辑以单独的显示插入呈现；遮蔽路径把已提交的 reveal 索引映射过预编辑插入区，
-避免移动光标后启动组合输入意外揭示另一个已提交字符。组合文字在提交前保持遮蔽，Visible 模式照常显示。
+避免移动光标后启动组合输入意外揭示另一个已提交字符。RevealLastTyped 的预编辑处理见下文 2026-11-30 决定，Visible 模式照常显示。
 
 ## 3. 已确认决定与已知差异
 
@@ -49,8 +49,7 @@ IME 包装真实客户端，转发光标、预编辑、重置和激活通知；�
 安全控件的自动化不向客户端导出原文，统一以空 Value 表示；这是 UIA 适配，不声明与 Compose 语义树字段逐项相同。
 
 **尚未实现**：TextFieldState/InputTransformation、输出转换及完整软键盘 action / layout 公共 API；
-IME 组合输入的完整上游 transaction 分类尚不等价：原生 SetPreeditText(null) 无法区分取消组合与提交前清除，
-因此尚未对组合中的单字符执行上游输入变换和重新计时；现有已提交字符的揭示位置与截止时间保持不变。
+IME 组合输入的事务边界采用下文确认的原生清除规则。
 固定上游 revealCodepointIndex 从 UTF-16 变更范围取得，
 显示却以代码点索引匹配；补充字符后的单字符输入沿用该原有行为，不自行修正目标源码。
 旧 TextBox 路径仍无末字符揭示，Visible automation 与 IME 周边文本原文缺口仍存在；需使用新类型。
@@ -99,3 +98,9 @@ Avalonia 使用真实 TextInputMethodClient.SetPreeditText，提交时清除预�
 本轮授权接入固定 SecureTextField.kt 的 onKeyboardAction。两份基线的 SecureTextField、Foundation KeyboardOptions、TextFieldDecoratorModifier、TextFieldKeyEventHandler 和公共 KeyMapping 均从固定提交读取。单行 NEW_LINE 仅在可编辑时调用 onSubmit。None / Default 跳过自定义处理器；其余动作替代默认处理，回调可选择转发。Core 桌面隐藏软件键盘为空操作，Done 只消费按键。运行时读取原生 TextInputOptions.ReturnKeyType，Return 映射到 None。Windows/Linux 的 Shift、Ctrl、Ctrl+Shift 和 macOS 对应 Alt 修饰来自固定 Core KeyMapping.skiko.kt。真实移动端软键盘提交事件未经验证。
 
 `secure-keyboard-action` 的 24 例/96 个样本覆盖按下、松开和焦点动画收尾。动作次数、父级收到的按下次数、焦点目标、文本长度均相等。两种主题的实际图片仍超差，包含默认输入框高度及边框位置差异；保留全部图像、失败及原容差。39 项相关行为测试通过。
+
+### 单字符预编辑的揭示与清除
+
+2026-11-30 维护者确认 RevealLastTyped 揭示单个 UTF-16 单元的预编辑。固定 BasicSecureTextField 的 PasswordInputTransformation 在同位置替换时保留原 1500ms 截止时间。原生预编辑单独保存在 presenter；揭示范围限定在当前组合片段内，插入点前有代理对时也不会揭示相邻的已提交密码。多个 UTF-16 单元清除旧揭示。此模式按 Core 的组合图像绘制，不额外添加原生预编辑下划线。
+
+Avalonia 的清除通知未区分取消与提交前清除。两种情况均立即遮蔽，随后实际提交的文字作为新输入计时。测试覆盖同一位置替换、截止时间、清除、提交与前置代理对。双端运行 `20261130-024431-9438aa7d` 的 Filled / Outlined 取消及提交共 36 个采样，144 项结构化读数全等，36 张整图均在原容差内。真实系统候选窗及设备输入法仍未经验证。

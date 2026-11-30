@@ -43,6 +43,7 @@ public class SecureTextField : TextBox
     private SecureTextInputMethodClient? _inputClient;
     private int _revealIndex = -1;
     internal int RevealIndex => _revealIndex;
+    internal bool RevealingPreedit { get; private set; }
 
     static SecureTextField()
     {
@@ -101,7 +102,14 @@ public class SecureTextField : TextBox
         if (Text != before && !undoOrRedo) ApplyUserChange(-1);
     }
 
-    private void ApplyUserChange(int insertion)
+    internal void PreeditChanged(string? text)
+    {
+        if (!IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
+            HideRevealedCharacter();
+        else ApplyUserChange(CaretIndex, preedit: true);
+    }
+
+    private void ApplyUserChange(int insertion, bool preedit = false)
     {
         if (insertion < 0 || TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
         {
@@ -110,7 +118,12 @@ public class SecureTextField : TextBox
         }
         // Upstream deliberately leaves the deadline unchanged for replacement at the
         // same insertion index; it is not a debounce of every TextChanged notification.
-        if (_revealIndex == insertion) return;
+        RevealingPreedit = preedit;
+        if (_revealIndex == insertion)
+        {
+            _presenter?.RefreshDisplay();
+            return;
+        }
         CancelHide();
         _revealIndex = insertion;
         _presenter?.RefreshDisplay();
@@ -131,6 +144,7 @@ public class SecureTextField : TextBox
     private void HideRevealedCharacter()
     {
         CancelHide();
+        RevealingPreedit = false;
         if (_revealIndex == -1) return;
         _revealIndex = -1;
         _presenter?.RefreshDisplay();

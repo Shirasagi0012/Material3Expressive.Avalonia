@@ -41,7 +41,7 @@ Text、选区、最大长度、只读、撤销/重做仍由原生编辑器拥有
 使用 `MaterialTextField.Label`、`LeadingIcon`、`TrailingIcon`、Prefix/Suffix、SupportingText 和各自模板，
 两类外观可继续覆盖 TextField Token 和 Shape。示例中的显示按钮可切换 `TextObfuscationMode.Visible` 与 `RevealLastTyped`。
 新控件始终保留单行、不换行、复制/剪切限制及密码 IME 提示；输入法仍可提交和显示组合输入，无法读取 surrounding text。
-遮蔽模式中的组合文字在提交前保持遮蔽；完整的组合输入末字符揭示协议尚未实现。
+RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显示一个 UTF-16 单元的预编辑文字。同一位置替换沿用原 1500ms 截止时间。多个单元、取消或清除预编辑立即遮蔽；随后提交的文字按一次新的用户输入处理。Hidden 下组合文字始终遮蔽。
 自动化 Value 读取为空字符串，值变化不发布原文；只读和禁用时拒绝自动化写入。
 
 旧 `<TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}">` 仍兼容，但只提供旧的 Hidden/Visible 原生行为，

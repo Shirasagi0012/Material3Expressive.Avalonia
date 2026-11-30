@@ -173,12 +173,41 @@ public sealed class SecureTextObfuscationTests
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         scene.Field.RaiseEvent(request);
         request.Client!.SetPreeditText("x", 1);
-        Assert.Equal("••••d", scene.Display);
+        Assert.Equal("x••••", scene.Display);
         Assert.Equal("abcd", scene.Field.Text);
         Assert.Equal(string.Empty, request.Client.SurroundingText);
-        request.Client.SetPreeditText("😀", 2); Assert.Equal("••••d", scene.Display);
-        request.Client.SetPreeditText(null); Assert.Equal("•••d", scene.Display);
+        request.Client.SetPreeditText("😀", 2); Assert.Equal("•••••", scene.Display);
+        request.Client.SetPreeditText(null); Assert.Equal("••••", scene.Display);
         scene.Advance(1500); Assert.Equal("••••", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public void PreeditReplacementKeepsDeadlineAndCommitAfterClearStartsAnother()
+    {
+        using var scene = new Scene();
+        scene.Field.Text = "😀secret";
+        scene.Field.CaretIndex = 2;
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        scene.Field.RaiseEvent(request);
+        request.Client!.SetPreeditText("x", 1);
+        Assert.Equal("•x••••••", scene.Display);
+        scene.Advance(1000);
+        request.Client.SetPreeditText("y", 1);
+        Assert.Equal("•y••••••", scene.Display);
+        scene.Advance(500);
+        Assert.Equal("••••••••", scene.Display);
+        request.Client.SetPreeditText(null);
+        Assert.Equal("•••••••", scene.Display);
+        scene.Field.CaretIndex = 0;
+        request.Client.SetPreeditText("z", 1);
+        scene.Advance(1000);
+        request.Client.SetPreeditText(null);
+        Assert.Equal("•••••••", scene.Display);
+        scene.Type("z");
+        scene.Advance(500);
+        Assert.Equal("z•••••••", scene.Display);
+        scene.Advance(1000);
+        Assert.Equal("••••••••", scene.Display);
     }
 
     [AvaloniaFact]
