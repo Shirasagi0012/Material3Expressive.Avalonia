@@ -133,14 +133,13 @@ label.InteractionSource = source;
 外部事件只驱动反馈，不请求导航或改变 IsSelected。结束事件须引用开始对象；更换源清除旧反馈，不重放事件。
 Catalog 的 Tooltip 示例包含此接入。
 
-`GesturesEnabled="False"` 关闭拖动和 scrim 点击，不阻止程序化或键盘关闭。
-关闭手势或切换方向会在下一动画帧结束当前拖动并回弹。
-同一次按压中，子控件先消费按下、消费移动或开始原生 Thumb 拖动时，抽屉会让出该指针，直到下一次按下。
-在按钮上开始的已处理按压继续由按钮处理。正文空白处仍可启动抽屉拖动，模态遮罩支持点击和滑动关闭。
-抽屉动画期间，正文按钮仍可点击，在可见 Sheet 的空白处按下可立即接管动画。
-可以在拖动途中替换 `State`：旧指针周期立即结束，后续移动/释放不修改新状态；下一次按下可正常拖动。
-例如 `Drawer.State = new DrawerState(DrawerValue.Open)`，Sheet 应继续绑定同一实例。
-旧状态失去最后一个容器时取消动画并保留最后位置，不保证完成回弹。
+Modal 和 Dismissible 暂停滑动开合，按住正文、Sheet 或遮罩拖动不会改变抽屉位置。按下正在移动的 Sheet
+也不会接管动画。可以通过按钮调用 `State.OpenAsync()`、`State.CloseAsync()` 等方法开关抽屉。
+Modal 还可点击遮罩关闭。`GesturesEnabled` 默认是 `True`，目前只控制模态遮罩的点击及其无障碍关闭动作。
+程序化开关、键盘关闭和窗格自身的无障碍关闭独立于此设置。
+
+可以在动画中替换 `State`，例如 `Drawer.State = new DrawerState(DrawerValue.Open)`。
+Sheet 应继续绑定同一实例。旧状态失去最后一个容器时取消动画并保留最后位置。
 打开完成后请求抽屉内焦点，关闭时退出命中和 Tab 遍历；当前没有焦点陷阱，也不恢复关闭前焦点。
 抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested。能提供连续返回手势的宿主可在 ModalDrawerSheet 或 DismissibleDrawerSheet 上投递物理起始边和 0–1 的进度。Catalog 的 Modal 页提供进度滑块、右边缘开关以及取消和完成按钮。
 
@@ -153,7 +152,7 @@ await sheet.CompleteBackProgressAsync();
 系统 Insets 由应用提供，真实 OS 触摸、文字及屏幕阅读器仍需单独验证。
 
 Catalog 示例见 [NavigationDrawerDemo.axaml](../../../Material3Expressive.Catalog/NavigationDrawerDemo.axaml)；
-Dismissible 页包含可独立拖动的 Slider，与页面背景拖动进行对照。
+Dismissible 页包含原生 Slider，可独立调节数值。
 状态确认顺序、已接受数值差异与验证入口见 [INTERNALS.md](INTERNALS.md)。
 
 ### Sheet 与项目形状

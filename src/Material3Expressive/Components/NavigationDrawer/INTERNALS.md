@@ -2,7 +2,7 @@
 
 ## Token 配置路径
 
-主题为抽屉开/关运动、Sheet 宽度/Insets/elevation 与样式提供有效配置。过冲补偿与布局共用有效 ContainerWidth；State 在原来的动作时机读取原来选中 owner 的有效 motion 属性，不再直接查询 Token。共享 owner 选择、锚点、取消语义、256ms 手势 tween 与 decay 保持不变。
+主题为抽屉开/关运动、Sheet 宽度/Insets/elevation 与样式提供有效配置。过冲补偿与布局共用有效 ContainerWidth；State 在原来的动作时机读取原来选中 owner 的有效 motion 属性，不再直接查询 Token。共享 owner 选择、锚点和动画取消沿用既有路径。
 
 本文面向维护者；使用入口见 [README.md](README.md)。固定基线以
 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
@@ -16,11 +16,11 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 及 [Core NavigationDrawer.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt)。
 下文 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/` 为前缀。
 
-原移植记录核对 NavigationDrawer.kt 两端相同；拖动、速度估算和桌面键盘另外对照固定 Core Foundation/UI。
+原移植记录核对 NavigationDrawer.kt 两端相同，桌面键盘另对照固定 Core UI。
 
 | 上游符号 / 文件 | 本地职责 |
 | --- | --- |
-| ModalNavigationDrawer、DismissibleNavigationDrawer、PermanentNavigationDrawer | [NavigationDrawer.cs](NavigationDrawer.cs)、[NavigationDrawerLayout.cs](NavigationDrawerLayout.cs)、[NavigationDrawer.axaml](NavigationDrawer.axaml)：两槽容器、手势、scrim、页面排列 |
+| ModalNavigationDrawer、DismissibleNavigationDrawer、PermanentNavigationDrawer | [NavigationDrawer.cs](NavigationDrawer.cs)、[NavigationDrawerLayout.cs](NavigationDrawerLayout.cs)、[NavigationDrawer.axaml](NavigationDrawer.axaml)：两槽容器、遮罩、页面排列与关闭入口 |
 | DrawerState、DrawerValue、anchoredDraggable 状态 | [DrawerState.cs](DrawerState.cs)：锚点、动画、取消、确认回调与已完成状态 |
 | ModalDrawerSheet / DismissibleDrawerSheet 的有/无状态重载、PermanentDrawerSheet | [DrawerSheet.cs](DrawerSheet.cs)：宽度、Insets、过冲补偿、BackRequested |
 | NavigationDrawerItem、NavigationDrawerItemColors | [NavigationDrawerItem.cs](NavigationDrawerItem.cs)：标签/图标/徽标、外部选择、键盘及自动化 |
@@ -43,16 +43,13 @@ Item 最小背景高度 56 DIP，标签采用 LabelLarge；12 DIP 的外侧 Item
 抵消 Avalonia 的原生镜像，公开 Insets 始终为物理边。卸载、换内容和移入新作用域沿共享生命周期重接。
 树内 ModalNavigationDrawer 保留声明祖先消费，不采用独立 Dialog 的清零规则。
 
-`CurrentValue` 是最后已完成的状态，拖动/动画途中保持该值；`TargetValue` 是当前目标，
+`CurrentValue` 是最后已完成的状态，动画途中保持该值；`TargetValue` 是当前目标，
 `CurrentOffset` 为逻辑起始轴 DIP，首次布局前为 NaN。内部按实际密度使用 Float 物理像素，
 摆放时按 Compose 的整数像素舍入，RTL 由 Avalonia 镜像布局适配。
-Open 使用 DefaultSpatial，Close 使用 FastEffects；手势收尾保留固定上游在 anchored state
-构造时捕获的 256ms tween / exponentialDecay，不随之后赋值的 motion spec 改变。
-拖动保留 slop、半程位置阈值、400 DIP/s 速度阈值、LSQ2 速度估算、锚点变更和中断语义。
+Open 使用 DefaultSpatial，Close 使用 FastEffects。动画在反向或锚点变更时继续使用当前速度。
 
-confirmStateChange 保留上游的调用顺序：程序化 open/close/snap 可先改变 offset，再因 veto
-保留原 settled value；因此不要将 CurrentValue 与当前绘制位置混为一谈。Scrim 点击和拖动收尾
-有各自的前置确认分支。GesturesEnabled 关闭拖动与 scrim 点击，不禁用程序化或键盘关闭。
+confirmStateChange 保留上游的调用顺序。程序化 open/close/snap 可先改变 offset，再因 veto
+保留原 settled value。遮罩关闭先确认目标值。`GesturesEnabled` 暂时只控制 Modal 遮罩的关闭动作。
 关闭的抽屉退出命中和 Tab 导航；打开完成后请求抽屉中的焦点。未增加焦点陷阱或关闭后的焦点恢复。
 
 Container 与 Sheet 不是隐式绑定的整体；Sheet 仅在显式绑定同一 State 时消费过冲和 BackRequested。
@@ -90,49 +87,24 @@ Modal 仍在本地布局中覆盖，不因名字带 Modal 而套用窗口级 Dia
 
 `DrawerSheet.BackProgress.cs` 对应 DrawerPredictiveBackState 与 DrawerPredictiveBackHandler，曲线为 (0.1,0.1,0,1)。物理起始边与抽屉一致时最多增长 12 DIP，反侧最多收缩 24 DIP，两者均从高度扣除最多 48 DIP。进度计算和释放弹簧在物理像素空间运行。表面围绕逻辑起边和垂直中心缩放，内容列以末边为轴按 Y/X 补偿，位于 inset 留白外，打开过冲仍在预测形变外层。取消先清形变，随后 finally 关闭抽屉；完成时只有同侧拉伸启动默认 Float 弹簧。已关闭、换状态或卸载时释放残留形变。
 
-同日确认本组件保留两类原始数值差异，未升级当时的 ComposeAnimation 或调整比较容差：
-
-- 当时 ComposeAnimation 0.2.2-alpha 的 double tween/Bezier 对照 Compose Float，在部分手势收尾有约 0.000031 DIP offset 差异
-- Avalonia double 变换矩阵对照 Compose Float，在打开过冲时有约 0.000032 DIP 原始布局框差异
+Avalonia double 变换矩阵对照 Compose Float，在打开过冲时曾测得约 0.000032 DIP 的原始布局框差异。
+已删除的滑动收尾曾有约 0.000031 DIP 的 Tween 精度差，历史报告保留。
 
 范围限于这些数值来源；已核验采样的状态、回调与整数像素摆放不变，raster 通过既有比较。
 SourceProbe 超出精度的字段仍应标为 different，不可把整族宣称严格一致。
 这些是 Drawer 自身记录的确认，不能仅援引其他组件的共享精度决定扩大范围；当前依赖版本由中央文件管理。
 
-## 手势仲裁与生命周期
+## 指针输入与生命周期
 
-拖动输入在 Bubble 阶段检测 slop，使后代先处理移动。后代消费同一指针的按下或移动后，抽屉结束这次按压的候选。
-Avalonia 12.1.5 的 Slider 轨道按钮和 TextBox 在按下时开始各自的输入流程，随后可以在未设置 `Handled` 的
-移动中调节值或更新选区。普通 Button 消费按下时也会保留这次按压。抽屉自身遮罩的按下属于抽屉手势，
-同一次按压可以点击关闭，也可以在横向移动后转为抽屉拖动。
-Avalonia 12.1.5 的原生 Thumb 在处理按下时同步发出 `DragStarted`，其参数只有位置向量。
-抽屉用当前路由中的按下事件关联指针和来源，确认是该候选指针后才让出拖动。普通按下沿用 Avalonia 的隐式捕获。
-结束拖动时，抽屉只释放自己取得且仍持有的捕获。
+经维护者确认，Modal 和 Dismissible 暂停滑动开合以及按下接管动画，待输入设计重新评估。
+固定 AndroidX 与 Core 的 `NavigationDrawer.kt` 仍在容器上使用水平 `anchoredDraggable`，这是有意的行为差异。
+本地只在 Modal 遮罩内跟踪点击。活动指针超出平台点击容差即取消本次点击，释放或捕获丢失结束按压。
+正文和 Sheet 的指针输入由后代控件处理。宿主提供的预测返回仍使用绑定 State 的 Sheet 入口。
 
-固定 AndroidX 与 Core 的 `processDragGesture` 用 `awaitFirstDown(requireUnconsumed = false)` 接受已消费的按下，
-并可以在移动的消费停止后从同一次按压重新尝试识别。
-Avalonia 的 `Handled` 只描述单个事件，无法表达子控件何时结束拖动。经维护者确认，这里在让出指针后
-等到下一次按下才重新建立候选。固定上游在动画运行时可从整个容器立即接管。Avalonia 端先让后代处理按下，
-仅在未处理的按下命中可见的移动 Sheet 时立即接管。正文中未被后代消费的按下仍从正常拖动阈值开始判断。
-GesturesEnabled / FlowDirection 更新在下一动画组合帧取消旧周期；周期序号防止旧任务取消同一鼠标的下一次按压。
-焦点等待与配置取消使用控件子作用域，卸载立即释放等待，不依赖再投递一帧；模板替换断开旧布局 Owner。
-
-**固定来源差异**：AndroidX 的 Foundation `gestures/Draggable.kt::processDragCancel` 调用零速度
-`onDragStopped`，锁定 `foundation-desktop-1.13.0-alpha01.jar` 的字节码和实测亦如此；固定 Core Git
-同一函数没有这次调用。本组件保留 AndroidX 逻辑及现有零速度回弹，不改参考依赖，也不把 Core 源码静默混入。
+换绑 State 时解除旧订阅并绑定新状态。旧状态失去最后一个容器时由 `Detach` 取消动画并保留最后位置。
+焦点等待使用控件子作用域，卸载立即释放等待。模板替换断开旧布局 Owner。
 
 ## 尚未实现与未经验证
-
-**已决定的状态替换适配**：本轮依据用户扩大授权重新决定，在 `AttachState` 中先结束旧输入，
-再解绑旧状态并连接新状态。旧输入沿既有零速度取消路径收尾；旧状态失去最后一个容器时由已有
-`Detach` 取消动画并保留最后 offset，仍有容器持有时允许其完成收尾。子按钮的独立 capture 不被释放。
-调用仍为 `drawer.State = nextState`，下一次按下才开始新状态的拖动，无公共 API 迁移。
-这是对原待定方案的当前决定，不追认为过去已经批准。维持原顺序会使旧 move/up 修改新状态；
-延迟换状态会让公开属性和实际输入目标分离，额外保活旧状态则违反既有最后消费者卸载规则，均未采用。
-固定 Core `AnchoredDraggableNode.update` 先替换 state 再取消输入；实际锁定制品在
-`processDragCancel → settle → requireOffset` 读取尚未布局的新状态并抛异常。
-`drawer-state-replacement` 当前复跑确认该异常，故此边界明确属于已选择的本地适配，不能宣称双端一致。
-四个原失败场景继续保留；普通拖动、手势开关和方向取消不因该适配改变。
 
 宿主提供的连续返回已接入上述状态路径；焦点陷阱与关闭后的焦点恢复仍未实现。
 真实字体排版、系统触摸投递、硬件触摸和屏幕阅读器未经验收。用几何标记替代文字的 parity 不证明真实文字一致。
@@ -149,28 +121,14 @@ GesturesEnabled / FlowDirection 更新在下一动画组合帧取消旧周期；
 已检查实际双端内容替换/RTL 图像。新增行为测试 18/18，既有抽屉及 Sheet 形状回归 51/51 通过。
 该结果只证明上述嵌套布局与消费范围，不扩展到真实系统 Insets 来源、文字或预测返回。
 
-2026-11-05 本轮状态替换修复由 `NavigationDrawerTests` 45 项通过验证，包含 Modal/Dismissible × LTR/RTL
-的拖动中替换、旧指针继续移动/释放、新状态布局前安全性及后续新拖动，并保留子按钮按压。
-当前 `drawer-lifecycle-regression` 与 `lifecycle-isolated-navigation-drawer-gesture.*` 合并覆盖全部 28 例：
-8 equal、8 withinTolerance、8 different、4 参考端异常；可完成场景全部重复/额外截图稳定。
-新增 state-child-press 四例均 withinTolerance，子按钮点击数一致。原 state 四例仍在固定 Core 抛初始化异常，
-单独运行避免污染后续用例，不算双端通过；`lifecycle-actual-{1,2}-navigation-drawer-gesture.*.state.*`
-两次本地捕获的图像及样本 YAML 哈希逐一相同（每例 20 个文件）。
-RTL 子按压夹具原本把局部 x=80 镜像成物理 x=412，而 Compose 从包围框左侧取 x=236；
-现统一从场景包围框左上角取偏移，保留两端相同输入定义。修复前图像的波纹方向相反、trace 坐标不同，
-修复后实际图像及读数一致；没有改变控件命中算法或比较容差。
+`NavigationDrawerTests` 通过路由输入覆盖鼠标和模拟触摸从正文、Sheet 和模态遮罩起拖，验证正文和
+Sheet 输入完整送达，遮罩拖过后不会关闭。原生 Slider 和 TextBox 继续分别验证轨道拖动与文本选区。
+另覆盖状态换绑、动画进行中按下 Sheet、遮罩点击及焦点生命周期。
 
-前轮容器修订执行过 `navigation-drawer` 原有 110 例完整 self-test：31 equal、65 withinTolerance、14 different，
-全部零执行错误、重复捕获与额外被动截图稳定。different 字段为手势收尾 offset 与打开过冲的变换布局框，
-分别在约 0.000031 / 0.000032 DIP 范围；截图均通过既有比较。保留上述原始数值报告，不宣称整族严格一致。
-
-`NavigationDrawerTests` 补充方向/手势开关中断、后代消费移动、真实 Slider 拖动、子按钮 capture 和卸载时取消焦点等待。
-前轮 `NavigationDrawerGestureCases.cs` / `.kt` 的 24 个用例覆盖 Modal / Dismissible × LTR / RTL：
-4 个后代消费与 4 个原生 Thumb 场景 equal，4 个子按钮场景 withinTolerance；8 个方向/开关中断场景 different，
-均零执行错误且重复/额外截图稳定。中断后的几何与截图一致，方向修改事件当帧仍有即时属性与重组提交差异，
-后续 offset 存在约 0.000004 DIP 的 Tween 精度差，未修改采样、容差或基准。
-其余 4 个 State 替换场景为上文参考端执行错误，不计为通过。运行入口：
-`./tests/VisualParity/parity.ps1 self-test --case navigation-drawer-gesture.dynamic.modal.child-press.ltr`。
+`navigation-drawer` 的滑动开关、速度和拖动关闭采样，以及 `navigation-drawer-gesture` 中从正在进行的
+拖动触发状态替换、方向或手势开关的场景，保留原始输入、Compose 参考和对照门限，用于观察上述有意差异。
+固定 Compose 制品的四个 `state` 场景仍会在换绑拖动中的状态时读取未初始化 offset，宜单独运行，
+避免参考进程中断后续用例。子控件按压和消费输入的普通对照仍使用原有标准。
 
 `NavigationInteractionSourceTests` 包含 DrawerItem 的外部/原生输入、替换和重挂；
 双端 `navigation-source.dynamic.drawer.*` 覆盖重叠、替换、悬停/焦点、原生换源和无附加槽 RTL。
@@ -191,10 +149,11 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 [NavigationDrawerTests.cs](../../../../tests/Material3Expressive.Tests/NavigationDrawerTests.cs)、
 [Avalonia 双端用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/NavigationDrawerCases.cs)和
 [Compose 用例](../../../../tests/VisualParity/reference/src/main/kotlin/cases/NavigationDrawerCases.kt)是已跟踪的复现入口。
-Catalog 入口为 [NavigationDrawerDemo.axaml](../../../Material3Expressive.Catalog/NavigationDrawerDemo.axaml)。
+ControlCatalog 的 [Drawer 页面](../../../../examples/ControlCatalog/Pages/Scaffolds/NavigationDrawerPage.axaml)包含模态沙盒和关闭式示例。
+旧 Catalog 的 [NavigationDrawerDemo.axaml](../../../Material3Expressive.Catalog/NavigationDrawerDemo.axaml)另提供预测返回进度和自定义动画。
 
 测试覆盖三容器、五种 Sheet 入口/重载、槽/选择、主题、RTL/Insets、宽度边界，及开关/反向/重开、
-snap、拖动/速度、禁用/veto/scrim/键盘和动态配置。配置变更在下一重组帧读取已提交布局，保留相同事件与送帧历史。
+snap、veto、遮罩、键盘和动态配置。配置变更在下一重组帧读取已提交布局，保留相同事件与送帧历史。
 Catalog 绑定与开关的旧 headless 集成不替代真实系统输入。
 
 当前验证限于上文实际运行的 suite 与字段，不代表所有组件、字体和平台均已验收。旧测试数量不作为当前验证结果；
@@ -224,7 +183,7 @@ Shape 非空优先，null 回退原有 CornerRadius；逻辑方向、可变形�
 
 ## 调用方指定的锚点动画
 
-固定 AndroidX 与 Core 的 NavigationDrawer.kt 相同。DrawerState.animateTo(targetValue, anim) 将规格和当前速度传入 anchoredDrag，在锚点变更时以同一规格重新计算。按本轮新增 API 授权公开 AnimateToAsync；使用已有物理像素位移、互斥、确认及布局路径。新入口向等待者报告中断取消，旧的 OpenAsync/CloseAsync 保持原有任务完成约定。自定义规格不改变手势放手时使用的衰减与吸附。
+固定 AndroidX 与 Core 的 NavigationDrawer.kt 相同。DrawerState.animateTo(targetValue, anim) 将规格和当前速度传入 anchoredDrag，在锚点变更时以同一规格重新计算。按本轮新增 API 授权公开 AnimateToAsync；使用已有物理像素位移、互斥、确认及布局路径。新入口向等待者报告中断取消，旧的 OpenAsync/CloseAsync 保持原有任务完成约定。
 
 drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样，重复稳定，无执行错误。普通延迟 tween 和中途反向的状态、位移与布局完全相同，推开式整图全等，模态整图在原容差内。运行中改变面板宽度后存在帧边界差异：144ms 时 Core 位移为 -270 DIP，本地为 -288 DIP，最终均到达请求的锚点。欠阻尼过冲时，位移相同，内部内容边框仍有约 0.00001 DIP 的变换差异。所有图像通过既有门禁，四个有结构差异的用例保留。46 项 NavigationDrawerTests 通过。
 
@@ -233,10 +192,10 @@ drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样�
 
 ### 遮罩绘制和关闭操作
 
-固定 AndroidX 和桌面 Core 的 `NavigationDrawer.kt` 仅在 ModalDrawer 的当前值为 Open 时向 `Scrim` 传入关闭回调。`Scrim.kt` 的颜色未指定时省略内容，颜色已指定而回调为空时仍绘制动画遮罩。两种非模态抽屉没有遮罩关闭动作。布局把动画绘制放在不充当辅助功能控件的 Border 上，单独显示可操作子节点。关闭态、非模态以及空 ScrimBrush 都从自动化子树移除该按钮；透明画刷仍代表已指定的颜色。GesturesEnabled 控制回调能否关闭，不改变上游打开时提供该动作的条件。抽屉和遮罩的默认自动化名称来自固定 Core 的本地化字符串，显式 AutomationProperties.Name 优先。
+固定 AndroidX 和桌面 Core 的 `NavigationDrawer.kt` 仅在 ModalDrawer 的当前值为 Open 时向 `Scrim` 传入关闭回调。`Scrim.kt` 的颜色未指定时省略内容，颜色已指定而回调为空时仍绘制动画遮罩。两种非模态抽屉没有遮罩关闭动作。布局把动画绘制放在不充当辅助功能控件的 Border 上，单独显示可操作子节点。关闭态、非模态以及空 ScrimBrush 都从自动化子树移除该按钮；透明画刷仍代表已指定的颜色。GesturesEnabled 控制遮罩点击和遮罩 Invoke 能否关闭，动作随打开状态和画刷提供。抽屉和遮罩的默认自动化名称来自固定 Core 的本地化字符串，显式 AutomationProperties.Name 优先。
 
-`ModalScrim_ActionFollowsSettledValueWhileBackdropKeepsAnimating` 逐帧核对实际自动化子树、背景透明度和命中状态，含关闭、空画刷、透明画刷及禁用手势；`NonModalDrawer_HasNoScrimActionInAutomationTree` 覆盖永久式及可关闭式抽屉。
+`ModalScrim_ActionFollowsSettledValueWhileBackdropKeepsAnimating` 逐帧核对实际自动化子树、背景透明度和命中状态，含关闭、空画刷、透明画刷及禁用遮罩关闭；`NonModalDrawer_HasNoScrimActionInAutomationTree` 覆盖永久式及可关闭式抽屉。
 
-固定两仓 NavigationDrawer.kt 的 Modal（411–420 行）及 Dismissible（534–543 行）在当前值为 Open 时给窗格提供 dismiss，PermanentDrawerSheet 只设置 paneTitle。Avalonia 将此动作映射为宿主组的 Invoke。它和选择模式独立，关闭、永久式及离开可视树时均不再提供 Invoke。打开时，禁用手势和移除 ScrimBrush 不妨碍辅助技术通过窗格本身关闭抽屉；已有句柄在关闭或卸载后不执行关闭。DrawerHost_DismissActionFollowsOpenStateIndependentlyOfScrim 覆盖这两种关闭入口的区别。
+固定两仓 NavigationDrawer.kt 的 Modal（411–420 行）及 Dismissible（534–543 行）在当前值为 Open 时给窗格提供 dismiss，PermanentDrawerSheet 只设置 paneTitle。Avalonia 将此动作映射为宿主组的 Invoke。它和选择模式独立，关闭、永久式及离开可视树时均不再提供 Invoke。打开时，关闭遮罩操作和移除 ScrimBrush 不妨碍辅助技术通过窗格本身关闭抽屉；已有句柄在关闭或卸载后不执行关闭。DrawerHost_DismissActionFollowsOpenStateIndependentlyOfScrim 覆盖这两种关闭入口的区别。
 
 固定 AndroidX 与 Core 的 NavigationDrawer.kt 以 Strings.NavigationMenu 命名窗格，以 Strings.CloseDrawer 命名遮罩关闭操作。抽屉、DrawerSheet 与可操作的 DrawerScrim 在 UIA 名称查询时从固定 Core 翻译表按当前 UI 语言读取默认值；各控件显式 AutomationProperties.Name 优先，清除后恢复译文。en-US 默认遮罩为 Close navigation menu，fr-FR 为 Fermer le menu de navigation。地区回退及覆盖验证见 [OverlayAccessibleNameTests](../../../../tests/Material3Expressive.Tests/OverlayAccessibleNameTests.cs)。
