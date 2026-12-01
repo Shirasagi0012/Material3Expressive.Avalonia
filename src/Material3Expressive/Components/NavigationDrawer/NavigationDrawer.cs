@@ -34,6 +34,7 @@ public abstract class NavigationDrawer : ContentControl
     private NavigationDrawerLayout? _layout;
     private ContentPresenter? _sheet;
     private IPointer? _pointer;
+    private PointerPressedEventArgs? _pressInRoute;
     private Point _down, _last;
     private bool _dragging;
     private readonly VelocityTracker _velocity = new();
@@ -44,13 +45,12 @@ public abstract class NavigationDrawer : ContentControl
 
     protected NavigationDrawer()
     {
-        AddHandler(PointerPressedEvent, PointerDown, RoutingStrategies.Tunnel);
-        // Compose detects slop in the Main pass, after descendants can consume motion.
-        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
-        AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, PointerDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, PointerDownBubbled, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerCaptureLostEvent, PointerLost);
-        // Native Thumb reports ownership through DragStarted, not PointerMoved.Handled.
-        AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(), RoutingStrategies.Bubble, true);
+        AddHandler(Thumb.DragStartedEvent, ThumbDragStarted, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyUpEvent, EscapeUp);
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -145,51 +145,113 @@ public abstract class NavigationDrawer : ContentControl
     }
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
-        if (!Gestures || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        _pressInRoute = e;
+        if (e.Handled || !Gestures || _pointer is not null
+            || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
         // Positions in the mirrored drawer are already reversed. Track physical window X,
         // then apply anchoredDraggable's RTL direction once below.
         _pointer = e.Pointer; _down = _last = e.GetPosition(TopLevel.GetTopLevel(this));
         _gestureGeneration++;
         _gestureDirection = FlowDirection;
         _velocity.Reset(); _velocity.Add(e.Timestamp, (float)(_down.X * LayoutHelper.GetLayoutScale(this)));
-        if (AnimatedState?.IsAnimationRunning == true) StartDrag(e);
     }
-    private void StartDrag(PointerEventArgs e)
+
+    private void PointerDownBubbled(object? sender, PointerPressedEventArgs e)
     {
-        AnimatedState!.BeginDrag(); _dragging = true;
-        e.Pointer.Capture(this); e.Handled = true;
+        if (_pressInRoute != e) return;
+        _pressInRoute = null;
+        // Let child controls process the press first. An unhandled press on the moving
+        // sheet itself can still grab the animation without waiting for slop.
+        if (!e.Handled && _pointer == e.Pointer && !_dragging && Gestures
+            && AnimatedState is { IsAnimationRunning: true } state
+            && _sheet is { IsHitTestVisible: true } sheet && e.Source is Visual source
+            && (source == sheet || sheet.IsVisualAncestorOf(source)))
+            TryStartDrag(e, state);
+    }
+
+    private void ThumbDragStarted(object? sender, VectorEventArgs e)
+    {
+        // Native Thumb raises DragStarted synchronously inside PointerPressed, with no
+        // pointer in VectorEventArgs. Associate it with the press currently on the route.
+        if (!_dragging && _pointer is { } pointer && _pressInRoute is { Source: Visual source } press
+            && press.Pointer == pointer && e.Source is Thumb thumb
+            && (source == thumb || thumb.IsVisualAncestorOf(source)))
+            CancelPointer();
+    }
+
+    private bool TryStartDrag(PointerEventArgs e, DrawerState state)
+    {
+        e.Pointer.Capture(this);
+        if (_pointer != e.Pointer)
+        {
+            // Capture notifications can end the candidate (for example by replacing State).
+            if (e.Pointer.Captured == this) e.Pointer.Capture(null);
+            return false;
+        }
+        if (e.Pointer.Captured != this)
+        {
+            CancelPointer();
+            return false;
+        }
+        _dragging = true;
+        e.Handled = true;
+        state.BeginDrag();
+        return _pointer == e.Pointer && _dragging;
     }
     private void PointerMove(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || !Gestures || AnimatedState is not { } state) return;
+        if (_pointer != e.Pointer) return;
+        if (_dragging && e.Pointer.Captured != this)
+        {
+            CancelPointer();
+            return;
+        }
+        if (e.Handled)
+        {
+            // Drop the candidate for this press as soon as a descendant claims movement.
+            if (!_dragging && e.Source is Visual source && this.IsVisualAncestorOf(source)) CancelPointer();
+            return;
+        }
+        if (!Gestures || AnimatedState is not { } state) return;
         var point = e.GetPosition(TopLevel.GetTopLevel(this)); _velocity.Add(e.Timestamp, (float)(point.X * LayoutHelper.GetLayoutScale(this)));
         var total = point.X - _down.X;
         var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
         if (!_dragging && Math.Abs(total) <= slop) return;
-        if (!_dragging) { StartDrag(e); _last = new Point(_down.X + Math.Sign(total) * slop, _down.Y); }
+        if (!_dragging)
+        {
+            if (!TryStartDrag(e, state)) return;
+            _last = new Point(_down.X + Math.Sign(total) * slop, _down.Y);
+        }
         state.DragBy((float)((point.X - _last.X) * LayoutHelper.GetLayoutScale(this) * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1)));
         _last = point; e.Handled = true;
     }
     private void PointerUp(object? sender, PointerReleasedEventArgs e)
     {
         if (_pointer != e.Pointer) return;
-        var dragged = _dragging; _dragging = false; _pointer = null;
-        if (!dragged) return;
-        e.Pointer.Capture(null);
-        e.Handled = true;
+        if (!_dragging || e.Pointer.Captured != this)
+        {
+            CancelPointer();
+            return;
+        }
+        var state = _attachedState!;
         var velocity = Math.Clamp(_velocity.Calculate(e.Timestamp), -float.MaxValue, float.MaxValue);
-        _ = AnimatedState!.EndDrag(velocity * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1));
+        var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
+        _dragging = false; _pointer = null;
+        e.Handled = true;
+        e.Pointer.Capture(null);
+        if (state == _attachedState) _ = state.EndDrag(velocity * direction);
     }
     private void PointerLost(object? sender, PointerCaptureLostEventArgs e) { if (e.Source == this && _pointer == e.Pointer) CancelPointer(); }
     private void CancelPointer()
     {
         var pointer = _pointer; var dragged = _dragging;
+        var state = _attachedState;
         _pointer = null; _dragging = false;
         // A potential parent drag does not own a descendant button's capture.
-        if (pointer?.Captured == this) pointer.Capture(null);
+        if (dragged && pointer?.Captured == this) pointer.Capture(null);
         // AndroidX's pinned DragGestureNode.processDragCancel calls onDragStopped with zero
         // velocity. The locked desktop artifact does too; Core's Git source differs here.
-        if (dragged && _attachedState is { } state && this.IsAttachedToVisualTree()) _ = state.EndDrag(0);
+        if (dragged && state is not null && state == _attachedState && this.IsAttachedToVisualTree()) _ = state.EndDrag(0);
     }
     protected override AutomationPeer OnCreateAutomationPeer() => new DrawerPeer(this);
     private sealed class DrawerPeer(NavigationDrawer owner) : ControlAutomationPeer(owner), ISelectionProvider, IInvokeProvider

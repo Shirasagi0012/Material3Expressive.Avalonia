@@ -101,11 +101,15 @@ SourceProbe 超出精度的字段仍应标为 different，不可把整族宣称�
 
 ## 手势仲裁与生命周期
 
-拖动输入在 Bubble 阶段检测 slop，对应 Foundation Main pass 的后代优先消费。
-Avalonia 原生 Thumb 通过 `DragStarted` / `DragDelta` 处理拖动，移动事件不置 Handled；
-容器监听其 `DragStarted` 结束候选手势，保留子项的隐式捕获。这是原生输入到消费语义的适配，
-不修改已确认的单值 Slider 输入职责；不把普通 Button 的 capture 当作拖动消费。
-取消父级候选手势只释放由 Drawer 自身持有的 capture，不取消子按钮尚未完成的按压。
+拖动输入在 Bubble 阶段检测 slop，使后代先处理移动。后代消费同一指针的移动后，抽屉结束这次按压的候选。
+Avalonia 12.1.5 的原生 Thumb 在处理按下时同步发出 `DragStarted`，其参数只有位置向量。
+抽屉用当前路由中的按下事件关联指针和来源，确认是该候选指针后才让出拖动。普通按下沿用 Avalonia 的隐式捕获。
+结束拖动时，抽屉只释放自己取得且仍持有的捕获。
+
+固定 AndroidX 与 Core 的 `processDragGesture` 在消费停止后可以从同一次按压重新尝试识别。
+Avalonia 的 `Handled` 只描述单个事件，无法表达子控件何时结束拖动。经维护者确认，这里在让出指针后
+等到下一次按下才重新建立候选。固定上游在动画运行时可从整个容器立即接管。Avalonia 端先让后代处理按下，
+仅在未处理的按下命中可见的移动 Sheet 时立即接管，正文仍按正常拖动阈值竞争。
 GesturesEnabled / FlowDirection 更新在下一动画组合帧取消旧周期；周期序号防止旧任务取消同一鼠标的下一次按压。
 焦点等待与配置取消使用控件子作用域，卸载立即释放等待，不依赖再投递一帧；模板替换断开旧布局 Owner。
 
