@@ -23,6 +23,7 @@ internal class ModalPresenter : Panel
     private bool _restoreFocus = true;
 
     internal event EventHandler<DismissRequestedEventArgs>? DismissRequested;
+    internal event EventHandler<RoutedEventArgs>? ChildBackRequested;
     internal event EventHandler? Closed;
     internal bool IsPresented => _popup?.IsOpen == true;
 
@@ -221,6 +222,9 @@ internal class ModalPresenter : Panel
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
         if (e.Handled || !IsActiveModal()) return;
+        // TopLevel raises BackRequested on the window, outside the child's input route.
+        ChildBackRequested?.Invoke(this, e);
+        if (e.Handled) return;
         e.Handled = true;
         DismissRequested?.Invoke(this, new(DismissReason.Back));
     }

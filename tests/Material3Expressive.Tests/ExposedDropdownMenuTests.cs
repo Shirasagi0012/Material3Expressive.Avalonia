@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Overlays;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
 
@@ -19,6 +20,251 @@ namespace Material3Expressive.Tests;
 
 public class ExposedDropdownMenuTests
 {
+    [AvaloniaTheory]
+    [InlineData(true, DismissReason.Escape, true)]
+    [InlineData(true, DismissReason.Escape, false)]
+    [InlineData(true, DismissReason.Back, true)]
+    [InlineData(true, DismissReason.Back, false)]
+    [InlineData(false, DismissReason.Escape, true)]
+    [InlineData(false, DismissReason.Escape, false)]
+    [InlineData(false, DismissReason.Back, true)]
+    [InlineData(false, DismissReason.Back, false)]
+    public void OpenMenuInAnAlertDialogHandlesTheFirstDismissal(bool editable, DismissReason input, bool allowDialogDismissal)
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(editable);
+        box.Margin = default;
+        field.Text = "Original";
+        var dialog = new AlertDialog
+        {
+            Title = "Choose", Content = box, ConfirmButton = new Button { Content = "Save" },
+            DismissOnEscape = input == DismissReason.Escape ? allowDialogDismissal : !allowDialogDismissal,
+            DismissOnBack = input == DismissReason.Back ? allowDialogDismissal : !allowDialogDismissal
+        };
+        var launcher = new Button { Content = "Edit" };
+        var window = DialogTests.Show(new Grid { Children = { launcher, dialog } }, height: 480);
+        var menuRequests = new List<bool>();
+        var dialogRequests = new List<DismissReason>();
+        box.ExpandedChangeRequested += (_, e) => { menuRequests.Add(e.Expanded); box.IsExpanded = e.Expanded; };
+        dialog.DismissRequested += (_, e) => { dialogRequests.Add(e.Reason); dialog.IsOpen = false; };
+        try
+        {
+            launcher.Focus();
+            dialog.IsOpen = true;
+            Advance(clock, window);
+            field.Focus();
+            field.SelectionStart = field.SelectionEnd = field.Text!.Length;
+            window.KeyTextInput(" draft");
+            var expectedText = editable ? "Original draft" : "Original";
+            Assert.Equal(expectedText, field.Text);
+
+            var point = field.TranslatePoint(new Point(60, 24), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Advance(clock, window);
+            Assert.Equal([true], menuRequests);
+            Assert.True(menu.IsPresented);
+            Assert.Equal(!editable, menu.IsPopupFocusable);
+            Assert.Same(editable ? field : menu.Popup.Child, window.FocusManager!.GetFocusedElement());
+            if (editable)
+            {
+                field.SelectionStart = 1;
+                field.SelectionEnd = 8;
+                Assert.Equal("riginal", field.SelectedText);
+            }
+
+            SendDismissal(point);
+            Assert.Equal([true, false], menuRequests);
+            Assert.Empty(dialogRequests);
+            Assert.False(menu.IsPresented);
+            Assert.True(dialog.IsPresented);
+            Assert.True(field.IsFocused);
+            Assert.Equal(expectedText, field.Text);
+            if (editable) Assert.Equal((1, 8), (field.SelectionStart, field.SelectionEnd));
+
+            SendDismissal(point);
+            Assert.Equal([true, false], menuRequests);
+            Assert.Equal(!allowDialogDismissal, dialog.IsPresented);
+            if (allowDialogDismissal)
+            {
+                Assert.Equal([input], dialogRequests);
+                Assert.True(launcher.IsFocused);
+            }
+            else
+            {
+                Assert.Empty(dialogRequests);
+                Assert.True(field.IsFocused);
+            }
+        }
+        finally
+        {
+            CloseMenuAndDialog(clock, window, box, dialog);
+        }
+
+        void SendDismissal(Point point)
+        {
+            if (input == DismissReason.Back)
+            {
+                // A press outside an open popup can also dismiss it. Keep this gesture
+                // inside the menu so only the platform BackRequested path can close it.
+                var backPoint = menu.IsPresented ? menu.Presentation!.TranslatePoint(new Point(4, 4), window)!.Value : point;
+                window.MouseDown(backPoint, MouseButton.XButton1);
+                window.MouseUp(backPoint, MouseButton.XButton1);
+            }
+            else
+            {
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            }
+            Advance(clock, window);
+        }
+    }
+
+    [AvaloniaFact]
+    public void SystemBackTargetsTheActiveDialogAboveAnOpenBackgroundMenu()
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(true);
+        var confirm = new Button { Content = "Confirm" };
+        var dialog = new AlertDialog { Title = "Confirmation", ConfirmButton = confirm };
+        var window = DialogTests.Show(new Grid { Children = { box, dialog } }, height: 480);
+        var menuRequests = new List<bool>();
+        var dialogRequests = new List<DismissReason>();
+        box.ExpandedChangeRequested += (_, e) => menuRequests.Add(e.Expanded);
+        dialog.DismissRequested += (_, e) => dialogRequests.Add(e.Reason);
+        try
+        {
+            box.IsExpanded = true;
+            Advance(clock, window);
+            Assert.True(menu.IsPresented);
+            Assert.False(menu.IsPopupFocusable);
+            Assert.Same(field, window.FocusManager!.GetFocusedElement());
+
+            dialog.IsOpen = true;
+            Advance(clock, window);
+            confirm.Focus();
+            Assert.Same(confirm, window.FocusManager!.GetFocusedElement());
+            var point = confirm.TranslatePoint(new Point(confirm.Bounds.Width / 2, confirm.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.XButton1);
+            window.MouseUp(point, MouseButton.XButton1);
+            Advance(clock, window);
+
+            Assert.Equal([DismissReason.Back], dialogRequests);
+            Assert.Empty(menuRequests);
+            Assert.True(menu.IsPresented);
+            Assert.True(dialog.IsPresented);
+            Assert.Same(confirm, window.FocusManager!.GetFocusedElement());
+        }
+        finally
+        {
+            dialog.IsOpen = false;
+            Advance(clock, window);
+            box.IsExpanded = false;
+            Advance(clock, window);
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, true, DismissReason.Escape)]
+    [InlineData(false, true, DismissReason.Back)]
+    [InlineData(false, false, DismissReason.Escape)]
+    [InlineData(false, false, DismissReason.Back)]
+    [InlineData(true, true, DismissReason.Escape)]
+    [InlineData(true, true, DismissReason.Back)]
+    [InlineData(true, false, DismissReason.Escape)]
+    [InlineData(true, false, DismissReason.Back)]
+    public void ExpandedMenuHandlesDismissalBeforeItsFirstPresentationFrame(bool insideDialog, bool editable, DismissReason input)
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(editable);
+        var dialog = insideDialog ? new AlertDialog { Title = "Edit", Content = box } : null;
+        var window = DialogTests.Show(dialog is null ? box : new Grid { Children = { dialog } }, height: 480);
+        var requests = new List<(bool Expanded, bool Presented)>();
+        var dialogRequests = new List<DismissReason>();
+        box.ExpandedChangeRequested += (_, e) =>
+        {
+            requests.Add((e.Expanded, menu.IsPresented));
+            box.IsExpanded = e.Expanded;
+        };
+        if (dialog is not null) dialog.DismissRequested += (_, e) => dialogRequests.Add(e.Reason);
+        try
+        {
+            if (dialog is not null) dialog.IsOpen = true;
+            Advance(clock, window);
+            field.Focus();
+            var point = field.TranslatePoint(new Point(60, 24), window)!.Value;
+            // The owner has accepted expansion. Keep the manual composition clock
+            // stopped while delivering real input through the headless window.
+            box.IsExpanded = true;
+            Assert.True(menu.IsOpen);
+            Assert.False(menu.IsPresented);
+            Assert.Equal(!editable, menu.IsPopupFocusable);
+            Assert.Same(field, window.FocusManager!.GetFocusedElement());
+            if (input == DismissReason.Back)
+            {
+                window.MouseDown(point, MouseButton.XButton1);
+                window.MouseUp(point, MouseButton.XButton1);
+            }
+            else
+            {
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            }
+            Assert.Equal([(false, false)], requests);
+            Assert.Empty(dialogRequests);
+            Assert.False(box.IsExpanded);
+            Advance(clock, window);
+            Assert.False(menu.IsPresented);
+            Assert.Same(field, window.FocusManager!.GetFocusedElement());
+            if (dialog is not null) Assert.True(dialog.IsPresented);
+        }
+        finally
+        {
+            CloseMenuAndDialog(clock, window, box, dialog);
+        }
+    }
+
+    [AvaloniaFact]
+    public void EscapeHandledByTheEditableAnchorLeavesItsMenuAndDialogOpen()
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(true);
+        var dialog = new AlertDialog { Title = "Edit", Content = box, IsOpen = true };
+        var window = DialogTests.Show(new Grid { Children = { dialog } });
+        var menuRequests = new List<bool>();
+        var dialogRequests = new List<DismissReason>();
+        box.ExpandedChangeRequested += (_, e) => menuRequests.Add(e.Expanded);
+        dialog.DismissRequested += (_, e) => dialogRequests.Add(e.Reason);
+        try
+        {
+            box.IsExpanded = true;
+            Advance(clock, window);
+            Assert.True(field.IsFocused);
+            Assert.True(menu.IsPresented);
+            var consumed = 0;
+            field.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Escape) return;
+                consumed++;
+                e.Handled = true;
+            };
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Advance(clock, window);
+            Assert.Equal(1, consumed);
+            Assert.Empty(menuRequests);
+            Assert.Empty(dialogRequests);
+            Assert.True(menu.IsPresented);
+            Assert.True(dialog.IsPresented);
+            Assert.True(field.IsFocused);
+        }
+        finally
+        {
+            CloseMenuAndDialog(clock, window, box, dialog);
+        }
+    }
+
     [AvaloniaFact]
     public void NestedBoxDoesNotPublishRequestsForTheInnerAnchor()
     {
@@ -196,6 +442,18 @@ public class ExposedDropdownMenuTests
         window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left); Advance(clock, window);
         Assert.True(box.IsExpanded); Assert.False(menu.IsPopupFocusable); Assert.True(field.IsFocused);
         Assert.Equal(ExposedDropdownMenuAnchorType.SecondaryEditable, box.ActiveAnchorType); Assert.Equal(0, clicks);
+    }
+
+    private static void CloseMenuAndDialog(MotionTestClockScope clock, Window window, ExposedDropdownMenuBox box, AlertDialog? dialog)
+    {
+        box.IsExpanded = false;
+        Advance(clock, window);
+        if (dialog is not null)
+        {
+            dialog.IsOpen = false;
+            Advance(clock, window);
+        }
+        window.Close();
     }
 
     private static (ExposedDropdownMenuBox Box, TextBox Field, ExposedDropdownMenu Menu) Create(bool editable)

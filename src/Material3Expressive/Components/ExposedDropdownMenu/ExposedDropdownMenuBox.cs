@@ -42,6 +42,7 @@ public class ExposedDropdownMenuBox : ContentControl
     private Control? _secondaryCapture;
     private bool _alwaysFocusable;
     private TopLevel? _topLevel;
+    private ModalPresenter? _enclosingModal;
     private bool _needsInitialFocus;
     internal ExposedDropdownMenuAnchorType ActiveAnchorType => _anchorType;
 
@@ -57,6 +58,9 @@ public class ExposedDropdownMenuBox : ContentControl
         }, RoutingStrategies.Bubble, true);
         AddHandler(PointerReleasedEvent, AnchorReleased, RoutingStrategies.Tunnel, true);
         AddHandler(PointerCaptureLostEvent, (_, _) => { _pressedAnchor = null; _pointer = null; _secondaryCapture = null; }, RoutingStrategies.Bubble, true);
+        // The editable field keeps focus in a nonfocusable popup. Give its unconsumed
+        // Escape to the menu before the enclosing dialog sees the bubbling key.
+        AddHandler(KeyDownEvent, OnAnchorEscape, RoutingStrategies.Bubble);
         AddHandler(KeyDownEvent, AnchorKey, RoutingStrategies.Tunnel, true);
         AddHandler(KeyUpEvent, AnchorKey, RoutingStrategies.Tunnel, true);
         LayoutUpdated += (_, _) => RegisterAnchors();
@@ -95,14 +99,18 @@ public class ExposedDropdownMenuBox : ContentControl
         base.OnAttachedToVisualTree(e);
         _needsInitialFocus = true;
         _topLevel = TopLevel.GetTopLevel(this);
-        _topLevel?.AddHandler(KeyDownEvent, WindowKey, RoutingStrategies.Bubble, true);
-        if (_topLevel is not null) _topLevel.BackRequested += WindowBack;
+        _topLevel?.AddHandler(KeyDownEvent, OnAnchorEscape, RoutingStrategies.Bubble, true);
+        _enclosingModal = this.FindAncestorOfType<ModalPresenter>();
+        if (_enclosingModal is not null) _enclosingModal.ChildBackRequested += OnBackRequested;
+        else if (_topLevel is not null) _topLevel.BackRequested += OnBackRequested;
         RegisterAnchors(); UpdateMenu();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _topLevel?.RemoveHandler(KeyDownEvent, WindowKey);
-        if (_topLevel is not null) _topLevel.BackRequested -= WindowBack;
+        _topLevel?.RemoveHandler(KeyDownEvent, OnAnchorEscape);
+        if (_enclosingModal is not null) _enclosingModal.ChildBackRequested -= OnBackRequested;
+        else if (_topLevel is not null) _topLevel.BackRequested -= OnBackRequested;
+        _enclosingModal = null;
         _topLevel = null;
         ReleaseSecondaryCapture();
         foreach (var field in _retainedFields) field.ClearValue(TextFieldThemeDefaults.RetainPopupFocusProperty);
@@ -174,14 +182,27 @@ public class ExposedDropdownMenuBox : ContentControl
         ExpandedChangeRequested?.Invoke(this, new(expanded));
     }
     private void Dismiss(object? sender, DismissRequestedEventArgs e) => Request(false);
-    private void WindowKey(object? sender, KeyEventArgs e)
+    private void OnAnchorEscape(object? sender, KeyEventArgs e)
     {
-        if (!e.Handled && IsExpanded && Menu is { IsPopupFocusable: false } && e.Key == Key.Escape)
-        { Request(false); e.Handled = true; }
+        if (e.Key == Key.Escape) HandleAnchorBack(e);
     }
-    private void WindowBack(object? sender, RoutedEventArgs e)
+    private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (!e.Handled && IsExpanded && Menu is { IsPopupFocusable: false }) { Request(false); e.Handled = true; }
+        // The focusable popup handles its own window event. Inside a modal, give that
+        // same handler the modal's event before the parent applies its dismissal policy.
+        if (_enclosingModal is not null && IsExpanded && Menu is { IsPresented: true, IsPopupFocusable: true } menu)
+            menu.OnBackRequested(sender, e);
+        else
+            HandleAnchorBack(e);
+    }
+    private void HandleAnchorBack(RoutedEventArgs e)
+    {
+        if (e.Handled || !IsExpanded || Menu is not { } menu) return;
+        // Expansion focuses the anchor immediately; the popup host opens on the next frame.
+        var anchorHandlesBack = menu.IsPresented ? !menu.IsPopupFocusable && menu.IsTopmost() : IsKeyboardFocusWithin;
+        if (!anchorHandlesBack) return;
+        e.Handled = true;
+        Request(false);
     }
     private void AnchorPressed(object? sender, PointerPressedEventArgs e)
     {

@@ -32,6 +32,13 @@ source 替换、重挂、退出清理沿用现有 DropdownMenu 生命周期。
 
 真实字段的 FocusInteraction 在菜单接管键盘时保持，使用范围及清理见 [DECISIONS §28](../../../../docs/DECISIONS.md#28-exposeddropdownmenu-的字段焦点与同窗口弹层)。
 
+固定 AndroidX 与 Core 的 `ExposedDropdownMenuBox` 在展开时启用 `BackHandler`。桌面可聚焦菜单
+由 Popup 接管返回，非聚焦菜单由 Box 请求收起。本地可编辑锚点先处理 Escape，未消费的按键
+再冒泡到 Box。Avalonia 的 `TopLevel.BackRequested` 从窗口发出，因而活动模态在处理自身返回前
+先通知其内的 Box。菜单首帧呈现前由持有键盘焦点的锚点响应；呈现后检查实际宿主层次，
+可聚焦菜单沿用 Popup 自己的关闭规则。
+收起菜单保留编辑值和选区；下一次输入由对话框的 `DismissOnEscape` 或 `DismissOnBack` 决定。
+
 两个 ExposedDropdownTextFieldTheme 复用现有 TextField 模板，只覆盖固定 ExposedDropdownMenuDefaults
 与普通 defaults 不同的槽：Filled disabledLabelColor 为不透明 OnSurface，Filled/Outlined disabled
 prefix/suffix 为 OnSurface @ 0.38，复用同语义的 DisabledSupportingColor token。其余默认值逐项对照

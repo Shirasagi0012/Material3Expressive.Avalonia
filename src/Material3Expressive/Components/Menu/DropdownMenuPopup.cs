@@ -273,7 +273,7 @@ public class DropdownMenuPopup : ItemsControl
         _previousFocus = null;
     }
 
-    private bool IsTopmost()
+    internal bool IsTopmost()
     {
         if (!IsPresented) return false;
         var host = _host;
@@ -342,7 +342,7 @@ public class DropdownMenuPopup : ItemsControl
             e.Handled = true;
         }
     }
-    private void OnBackRequested(object? sender, RoutedEventArgs e)
+    internal void OnBackRequested(object? sender, RoutedEventArgs e)
     {
         if (e.Handled || !IsPopupFocusable || !IsTopmost()) return;
         e.Handled = true;
