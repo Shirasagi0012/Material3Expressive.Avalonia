@@ -48,11 +48,11 @@
         <ButtonSpinner Width="280" IsEnabled="False" Content="Disabled" />
       </WrapPanel>
 
-      <TextBlock Text="Fluent controls (unchanged)" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+      <TextBlock Text="DatePicker, TimePicker, and RepeatButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
       <StackPanel Orientation="Horizontal" Spacing="16">
         <DatePicker />
         <TimePicker />
-        <RepeatButton Content="Fluent RepeatButton" />
+        <RepeatButton Content="RepeatButton" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

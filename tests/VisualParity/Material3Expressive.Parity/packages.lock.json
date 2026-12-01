@@ -208,7 +208,6 @@
         "dependencies": {
           "Avalonia": "[12.1.5, )",
           "Avalonia.Desktop": "[12.1.5, )",
-          "Avalonia.Themes.Fluent": "[12.1.5, )",
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "Shirasagi0012.Material3Expressive.Avalonia": "[0.1.0, )",
           "Shirasagi0012.MaterialTypography.Roboto": "[0.0.3, )"
