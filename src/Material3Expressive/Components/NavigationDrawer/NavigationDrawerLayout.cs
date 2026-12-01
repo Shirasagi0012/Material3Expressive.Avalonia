@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
@@ -9,6 +10,10 @@ namespace Material3Expressive.Components;
 internal sealed class NavigationDrawerLayout : Panel
 {
     internal NavigationDrawer? Owner { get; set; }
+
+    internal bool IsScrimSource(Visual source) =>
+        Children is [_, var scrim, _] && (scrim == source || scrim.IsVisualAncestorOf(source));
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Children.Count != 3 || Owner is null) return default;

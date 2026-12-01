@@ -160,9 +160,19 @@ public abstract class NavigationDrawer : ContentControl
     {
         if (_pressInRoute != e) return;
         _pressInRoute = null;
+        if (_pointer != e.Pointer || _dragging) return;
+        if (e.Handled)
+        {
+            // Track buttons and text editors can claim the press and leave later moves unhandled.
+            // The drawer's own scrim shares the press with its swipe-to-close gesture.
+            if (e.Source is Visual handledSource && this.IsVisualAncestorOf(handledSource)
+                && _layout?.IsScrimSource(handledSource) != true)
+                CancelPointer();
+            return;
+        }
         // Let child controls process the press first. An unhandled press on the moving
         // sheet itself can still grab the animation without waiting for slop.
-        if (!e.Handled && _pointer == e.Pointer && !_dragging && Gestures
+        if (Gestures
             && AnimatedState is { IsAnimationRunning: true } state
             && _sheet is { IsHitTestVisible: true } sheet && e.Source is Visual source
             && (source == sheet || sheet.IsVisualAncestorOf(source)))
