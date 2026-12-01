@@ -4,6 +4,13 @@
 它是库的独立控件，不继承 Avalonia SplitButton。先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 布局、形状与原生适配依据见 [INTERNALS](INTERNALS.md)。
 
+## Avalonia 原生 SplitButton
+
+`MaterialTheme` 同时为 Avalonia 的 `SplitButton` 和 `ToggleSplitButton` 提供隐式默认主题。
+在默认 Avalonia 命名空间中使用 `<SplitButton>` 或 `<ToggleSplitButton>`，把标签或内容模板放在主区，
+把 `Command`、`CommandParameter` 和 `Flyout` 直接设在控件上。副区可展开 `MenuFlyout` 或普通 `Flyout`。
+用 `Theme` 可选用自己的原生控件主题。[Catalog 原生 Button 示例](../../../../examples/ControlCatalog/Pages/Native/ButtonPage.axaml#L94)
+
 ## 最小示例
 
 在已加载 Material 主题的应用中：

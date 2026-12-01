@@ -338,6 +338,8 @@ public sealed class CatalogRegistry
                         SearchKeywords: ["link", "uri"]),
                     new("native.dropdown-button", "button", "DropDownButton", "Flyout trigger button", AnchorId: "native-derived-buttons",
                         SearchKeywords: ["dropdown", "flyout"]),
+                    new("native.split-button", "button", "SplitButton", "Primary action with a flyout", AnchorId: "native-split-button",
+                        SearchKeywords: ["split", "flyout"]),
                     new("native.toggle-button", "toggle-button", "ToggleButton", "Native toggle button"),
                     new("native.command-bar", "command-bar", "CommandBar", "Toolbar and overflow commands")
                 ]),

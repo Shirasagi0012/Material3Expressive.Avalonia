@@ -91,6 +91,24 @@
       </WrapPanel>
     </controls:ExampleCard>
 
+    <controls:ExampleCard Title="Native SplitButton"
+                          AnchorId="native-split-button"
+                          ApiTags="SplitButton, MenuFlyout">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <SplitButton Content="Export PDF" Tag="PDF" Click="OnExportClick">
+          <SplitButton.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="Export CSV" Tag="CSV" Click="OnExportClick" />
+              <MenuItem Header="Export text" Tag="text" Click="OnExportClick" />
+            </MenuFlyout>
+          </SplitButton.Flyout>
+        </SplitButton>
+        <TextBlock x:Name="ExportStatusText"
+                   VerticalAlignment="Center"
+                   m3:MaterialText.Style="{m3:Typography BodySmall}" />
+      </StackPanel>
+    </controls:ExampleCard>
+
     <TextBlock x:Name="AdvancedHeading"
                Text="Customization"
                Margin="0,8,0,0"

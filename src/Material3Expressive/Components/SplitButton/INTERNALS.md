@@ -123,6 +123,22 @@ remembered bool、elevation 的 remembered 列表和 indication 分开。替换�
 声称完整时序一致。首轮 `split-shape-initial` 保留百分比夹具 Float CornerSize 误选物理像素重载及
 旧选中矩形覆盖层的失败证据；随后两端统一为整数 12% 定义，绘制改用实际路径，未修改门禁。
 
+## Avalonia 原生默认主题
+
+[`NativeSplitButton.axaml`](NativeSplitButton.axaml) 注册 `Avalonia.Controls.SplitButton` 的隐式键。
+Avalonia 12.1.5 的 `ToggleSplitButton.StyleKeyOverride` 返回同一个键，并由原生控件提供 `:checked`。
+模板保留 `PART_PrimaryButton`、`PART_SecondaryButton` 两个原生 `Button`、主区内容模板与命令绑定，
+以及父级唯一的 Tab 停靠点。命令、Flyout、焦点和自动化由 Avalonia 处理。
+[`SplitButton.cs`](https://github.com/AvaloniaUI/Avalonia/blob/12.1.5/src/Avalonia.Controls/SplitButton/SplitButton.cs) · [`ToggleSplitButton.cs`](https://github.com/AvaloniaUI/Avalonia/blob/12.1.5/src/Avalonia.Controls/SplitButton/ToggleSplitButton.cs) · [Fluent 模板](https://github.com/AvaloniaUI/Avalonia/blob/12.1.5/src/Avalonia.Themes.Fluent/Controls/SplitButton.xaml)
+
+两区用原生 Grid 排版，随 Avalonia 的 FlowDirection 镜像。各按钮使用同一个内部呈现主题，以 tonal 按钮色、
+Small 分段尺寸和圆角 Token 绘制。父级 `:pressed` 给主区键盘按压反馈，`:flyout-open` 给两区展开反馈，
+`:checked` 提供选中色，禁用色和透明度优先。父级键盘焦点使用共享原生 FocusAdorner。
+
+`NativeSplitButtonThemeTests` 用 Material 与 Fluent 分别驱动指针、键盘、命令和自动化。Avalonia 12.1.5
+的 overlay 菜单在 Enter 按下时选中菜单项并还原焦点，Enter 松开到达 SplitButton 时会执行主操作。
+该顺序在两套主题中一致。Material 另有明暗与禁用色、RTL、局部属性和主题覆盖检查。
+
 
 
 Surface 视觉子层方向修正后的 `split-button` 107 例、405 个采样复测完成：50 equal、31 withinTolerance、

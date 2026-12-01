@@ -1,0 +1,132 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type SplitButton}" TargetType="SplitButton">
+      <ControlTheme.Resources>
+        <m3:SplitButtonCornerConverter x:Key="PrimaryCorners" />
+        <m3:SplitButtonCornerConverter x:Key="SecondaryCorners" Trailing="True" />
+        <ControlTheme x:Key="SegmentTheme" TargetType="Button">
+          <Setter Property="Template">
+            <ControlTemplate>
+              <Panel Background="Transparent">
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        IsHitTestVisible="False" />
+                <Border Name="PART_StateLayer"
+                        Background="{TemplateBinding Foreground}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        IsHitTestVisible="False" />
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Padding="{TemplateBinding Padding}"
+                                  RecognizesAccessKey="True" />
+              </Panel>
+            </ControlTemplate>
+          </Setter>
+          <Style Selector="^ /template/ Border#PART_StateLayer">
+            <Setter Property="Opacity" Value="0" />
+          </Style>
+          <Style Selector="^:pointerover /template/ Border#PART_StateLayer">
+            <Setter Property="Opacity" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+State.HoverStateLayerOpacity}}" />
+          </Style>
+          <Style Selector="^:pressed /template/ Border#PART_StateLayer, ^[Tag=active] /template/ Border#PART_StateLayer">
+            <Setter Property="Opacity" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+State.PressedStateLayerOpacity}}" />
+          </Style>
+          <Style Selector="^:disabled /template/ Border#PART_StateLayer">
+            <Setter Property="Opacity" Value="0" />
+          </Style>
+        </ControlTheme>
+      </ControlTheme.Resources>
+
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TonalToggleButton.ContainerColor}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TonalToggleButton.ContentColor}}" />
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.LargeIncreased}}" />
+      <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SplitButtonSmall.ContainerHeight}}" />
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SplitButtonSmall.LeadingPadding}}" />
+      <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+TypeScale+LabelLarge.Style}}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="KeyboardNavigation.IsTabStop" Value="True" />
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="*,Auto"
+                ColumnSpacing="{m3:Token {x:Static m3:MaterialTokens+Comp+SplitButton.Spacing}}">
+            <Button Name="PART_PrimaryButton"
+                    Theme="{StaticResource SegmentTheme}"
+                    MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+SplitButton.ItemMinWidth}}"
+                    Background="{TemplateBinding Background}"
+                    Foreground="{TemplateBinding Foreground}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Content="{TemplateBinding Content}"
+                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                    Command="{TemplateBinding Command}"
+                    CommandParameter="{TemplateBinding CommandParameter}"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                    Padding="{TemplateBinding Padding}"
+                    Focusable="False"
+                    KeyboardNavigation.IsTabStop="False">
+              <Button.CornerRadius>
+                <MultiBinding Priority="Template" Converter="{StaticResource PrimaryCorners}">
+                  <Binding Path="CornerRadius" RelativeSource="{RelativeSource TemplatedParent}" />
+                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SplitButtonSmall.InnerCornerRadius}" />
+                </MultiBinding>
+              </Button.CornerRadius>
+            </Button>
+            <Button Name="PART_SecondaryButton"
+                    Theme="{StaticResource SegmentTheme}"
+                    Grid.Column="1"
+                    MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+SplitButton.ItemMinWidth}}"
+                    Background="{TemplateBinding Background}"
+                    Foreground="{TemplateBinding Foreground}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Focusable="False"
+                    KeyboardNavigation.IsTabStop="False">
+              <Button.CornerRadius>
+                <MultiBinding Priority="Template" Converter="{StaticResource SecondaryCorners}">
+                  <Binding Path="CornerRadius" RelativeSource="{RelativeSource TemplatedParent}" />
+                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SplitButtonSmall.InnerCornerRadius}" />
+                </MultiBinding>
+              </Button.CornerRadius>
+              <m3:MaterialSymbol Symbol="KeyboardArrowDown" IsHitTestVisible="False"
+                                 m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+SplitButtonSmall.TrailingIconSize}}" />
+            </Button>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+
+      <Style Selector="^:checked">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TonalToggleButton.CheckedContainerColor}}" />
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TonalToggleButton.CheckedContentColor}}" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TonalToggleButton.DisabledContainerColor}}" />
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TonalToggleButton.DisabledContentColor}}" />
+      </Style>
+      <Style Selector="^:pressed /template/ Button#PART_PrimaryButton,
+                       ^:flyout-open /template/ Button#PART_PrimaryButton,
+                       ^:flyout-open /template/ Button#PART_SecondaryButton">
+        <Setter Property="Tag" Value="active" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

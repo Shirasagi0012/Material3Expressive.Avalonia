@@ -26,4 +26,10 @@ public partial class ButtonPage : UserControl
         if (sender is MenuItem item)
             SortStatusText.Text = $"Selected: {item.Header}";
     }
+
+    private void OnExportClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string format })
+            ExportStatusText.Text = $"Exported as {format}";
+    }
 }
