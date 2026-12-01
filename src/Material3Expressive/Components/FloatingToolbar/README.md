@@ -74,8 +74,10 @@ FAB 可以只提供模板，不必另设内容对象：
 通过内容色角色提供默认环境，子控件显式选色仍优先。常用入口是 Background、Foreground、Padding、
 CornerRadius、Shape、ExpandedShadowElevation 和 CollapsedShadowElevation。
 
-默认 Padding 为 8 DIP，交叉轴最小尺寸为 64 DIP；屏幕边缘 16 DIP 偏移由调用者 Margin/布局表达，
-不会自动添加。ExpandedShadowElevation 的主题默认值为普通入口 0、FAB 入口 1 DIP，收起默认 0。
+Standard 的默认 Padding 为 8 DIP。启用 Compact 时，横向工具栏的左右或纵向工具栏的上下
+默认缩为 4 DIP，交叉轴最小尺寸仍为 64 DIP。显式 `Padding` 仍优先，设置 `Shape` 时保留
+每边 8 DIP 的默认留白。屏幕边缘 16 DIP 偏移由调用者 Margin/布局表达。
+ExpandedShadowElevation 的主题默认值为普通入口 0、FAB 入口 1 DIP，收起默认 0。
 该属性是有效 double 配置；清除局部值会恢复当前入口的主题默认值。
 工具栏不强制内容 StackPanel 的 Spacing。
 

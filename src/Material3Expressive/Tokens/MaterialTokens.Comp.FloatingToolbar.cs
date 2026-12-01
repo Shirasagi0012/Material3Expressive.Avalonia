@@ -26,6 +26,8 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<double> ContainerHeight = new("md.comp.floating-toolbar.container-height");
             public static readonly MaterialTokenKey<double> ContainerLeadingSpace = new("md.comp.floating-toolbar.container-leading-space");
             public static readonly MaterialTokenKey<double> ContainerTrailingSpace = new("md.comp.floating-toolbar.container-trailing-space");
+            public static readonly MaterialTokenKey<double> MainAxisLeadingSpace = new("md.comp.floating-toolbar.main-axis-leading-space");
+            public static readonly MaterialTokenKey<double> MainAxisTrailingSpace = new("md.comp.floating-toolbar.main-axis-trailing-space");
             public static readonly MaterialTokenKey<CornerRadius> ContainerShape = new("md.comp.floating-toolbar.container-shape");
             public static readonly MaterialTokenKey<Color> StandardContainerColor = new("md.comp.floating-toolbar.standard-container-color");
             public static readonly MaterialTokenKey<Color> VibrantContainerColor = new("md.comp.floating-toolbar.vibrant-container-color");

@@ -10,15 +10,137 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Tokens;
 using Xunit;
+using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Tests;
 
 public sealed class FloatingToolbarTests
 {
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void CompactReducesOnlyMainAxisPaddingAndKeepsActionsReachable(bool horizontal, bool withFab)
+    {
+        using var clock = new MotionTestClockScope();
+        FloatingToolbar toolbar = horizontal ? new HorizontalFloatingToolbar() : new VerticalFloatingToolbar();
+        toolbar.Classes.Add("vibrant");
+        toolbar.FlowDirection = FlowDirection.RightToLeft;
+        var first = new IconButton { Symbol = MaterialSymbols.MaterialSymbolCodepoint.Edit };
+        var second = new IconButton { Symbol = MaterialSymbols.MaterialSymbolCodepoint.Save };
+        toolbar.Content = new StackPanel
+        {
+            Orientation = horizontal ? Orientation.Horizontal : Orientation.Vertical,
+            Children = { first, second }
+        };
+        var fab = new FloatingActionButton();
+        if (withFab)
+            toolbar.FloatingActionButton = fab;
+        var compactScope = new Grid { Children = { toolbar } };
+        var resource = new MaterialResource();
+        compactScope.Resources.MergedDictionaries.Add(resource);
+        var sibling = new HorizontalFloatingToolbar { Content = new IconButton() };
+        var clicked = new List<IconButton>();
+        first.Click += (_, _) => clicked.Add(first);
+        second.Click += (_, _) => clicked.Add(second);
+        var window = DialogTests.Show(new StackPanel { Children = { compactScope, sibling } }, height: 450);
+        try
+        {
+            if (withFab)
+                fab.Theme = (ControlTheme)window.FindResource("MaterialVibrantFloatingToolbarFabTheme")!;
+            window.UpdateLayout();
+            var surface = toolbar.GetVisualDescendants().OfType<MaterialSurface>().First();
+            Assert.Equal(new Thickness(8), surface.Padding);
+            var standardSize = surface.Bounds.Size;
+            var standardAllocation = toolbar.Bounds.Size;
+            Assert.Equal(64, horizontal ? standardSize.Height : standardSize.Width);
+            Assert.Equal(new Size(48, 48), first.Bounds.Size);
+            if (withFab)
+                Assert.Equal(new Size(56, 56), fab.Bounds.Size);
+            AssertActionClicks();
+
+            resource.Children.Add(new CompactDensityTokenSource());
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(horizontal ? new Thickness(4, 8) : new Thickness(8, 4), surface.Padding);
+            var savings = horizontal ? new Size(8, 0) : new Size(0, 8);
+            Assert.Equal(new Size(standardSize.Width - savings.Width, standardSize.Height - savings.Height), surface.Bounds.Size);
+            Assert.Equal(new Size(standardAllocation.Width - savings.Width, standardAllocation.Height - savings.Height), toolbar.Bounds.Size);
+            Assert.Equal(new Thickness(8), sibling.Padding);
+            Assert.Equal(new Size(48, 48), first.Bounds.Size);
+            Assert.Equal(new Size(48, 48), second.Bounds.Size);
+            if (withFab)
+                Assert.Equal(new Size(56, 56), fab.Bounds.Size);
+            AssertActionClicks();
+
+            resource.Children.Clear();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(standardSize, surface.Bounds.Size);
+            Assert.Equal(standardAllocation, toolbar.Bounds.Size);
+        }
+        finally { window.Close(); }
+
+        void AssertActionClicks()
+        {
+            using var frame = window.CaptureRenderedFrame();
+            clicked.Clear();
+            Click(first, horizontal ? new Point(43, 24) : new Point(24, 43));
+            Click(second, horizontal ? new Point(5, 24) : new Point(24, 5));
+            Assert.Equal(new[] { first, second }, clicked);
+        }
+
+        void Click(IconButton button, Point relative)
+        {
+            var point = button.TranslatePoint(relative, window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+        }
+    }
+
+    [AvaloniaFact]
+    public void CompactMainAxisPaddingPreservesOverridesAndExplicitShape()
+    {
+        using var clock = new MotionTestClockScope();
+        var toolbar = new VerticalFloatingToolbar { Content = new Border { Width = 56, Height = 48 } };
+        var scope = new Grid { Children = { toolbar } };
+        var resource = new MaterialResource();
+        scope.Resources.MergedDictionaries.Add(resource);
+        var window = Show(scope);
+        try
+        {
+            toolbar.Resources[Comp.FloatingToolbar.ContainerLeadingSpace] = 10d;
+            Assert.Equal(new Thickness(10, 10, 8, 8), toolbar.Padding);
+            window.UpdateLayout();
+            Assert.Equal(74, toolbar.Bounds.Width);
+
+            resource.Children.Add(new CompactDensityTokenSource());
+            Assert.Equal(new Thickness(10, 4, 8, 4), toolbar.Padding);
+            window.UpdateLayout();
+            Assert.Equal(74, toolbar.Bounds.Width);
+            toolbar.Resources[Comp.FloatingToolbar.MainAxisLeadingSpace] = 6d;
+            Assert.Equal(new Thickness(10, 6, 8, 4), toolbar.Padding);
+
+            toolbar.Shape = new Material3Expressive.Foundation.Rendering.CutCornerShape();
+            Assert.Equal(new Thickness(10, 10, 8, 8), toolbar.Padding);
+            toolbar.Padding = new Thickness(3, 5, 7, 9);
+            toolbar.Shape = null;
+            Assert.Equal(new Thickness(3, 5, 7, 9), toolbar.Padding);
+            toolbar.ClearValue(FloatingToolbar.PaddingProperty);
+            Assert.Equal(new Thickness(10, 6, 8, 4), toolbar.Padding);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

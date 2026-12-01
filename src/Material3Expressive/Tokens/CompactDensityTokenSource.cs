@@ -19,6 +19,9 @@ public sealed class CompactDensityTokenSource : ITokenSource
         [Comp.ComboBox.ItemMinimumInteractiveHeight] = 40d,
         [Comp.AutoCompleteBox.SuggestionMinimumHeight] = 40d,
 
+        [Comp.FloatingToolbar.MainAxisLeadingSpace] = 4d,
+        [Comp.FloatingToolbar.MainAxisTrailingSpace] = 4d,
+
         [Comp.ListItem.OneLineHeight] = 48d,
         [Comp.ListItem.TwoLineHeight] = 64d,
         [Comp.ListItem.ThreeLineHeight] = 80d,

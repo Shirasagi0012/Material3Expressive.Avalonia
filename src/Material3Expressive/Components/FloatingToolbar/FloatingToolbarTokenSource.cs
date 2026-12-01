@@ -29,6 +29,8 @@ public sealed class FloatingToolbarTokenSource : ITokenSource
         [Comp.FloatingToolbar.ContainerHeight] = 64d,
         [Comp.FloatingToolbar.ContainerLeadingSpace] = 8d,
         [Comp.FloatingToolbar.ContainerTrailingSpace] = 8d,
+        [Comp.FloatingToolbar.MainAxisLeadingSpace] = new TokenRef(Comp.FloatingToolbar.ContainerLeadingSpace),
+        [Comp.FloatingToolbar.MainAxisTrailingSpace] = new TokenRef(Comp.FloatingToolbar.ContainerTrailingSpace),
         [Comp.FloatingToolbar.ContainerShape] = new TokenRef(Sys.Shape.Full),
         [Comp.FloatingToolbar.StandardContainerColor] = new TokenRef(Sys.Color.SurfaceContainer),
         [Comp.FloatingToolbar.VibrantContainerColor] = new TokenRef(Sys.Color.PrimaryContainer),
@@ -45,8 +47,19 @@ public sealed class FloatingToolbarTokenSource : ITokenSource
 internal sealed class FloatingToolbarPaddingConverter : IMultiValueConverter
 {
     public static IMultiValueConverter Instance { get; } = new FloatingToolbarPaddingConverter();
-    public object Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture) =>
-        values is [double start, double top, double end, double bottom] ? new Thickness(start, top, end, bottom) : AvaloniaProperty.UnsetValue;
+    public object Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (values is not [double leading, double trailing, double mainLeading, double mainTrailing, FloatingToolbar toolbar, var shape])
+            return AvaloniaProperty.UnsetValue;
+
+        // An explicit path can cut into the toolbar's children as its bounds change.
+        if (shape is not null)
+            return new Thickness(leading, leading, trailing, trailing);
+
+        return toolbar.Horizontal
+            ? new Thickness(mainLeading, leading, mainTrailing, trailing)
+            : new Thickness(leading, mainLeading, trailing, mainTrailing);
+    }
 }
 
 // The public FAB animation input accepts arbitrary finite specs; its default remains a live system-spring reference.

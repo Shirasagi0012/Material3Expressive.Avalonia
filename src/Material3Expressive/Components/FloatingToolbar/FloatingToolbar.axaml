@@ -38,9 +38,11 @@
       <Setter Property="Padding">
         <MultiBinding Converter="{x:Static m3:FloatingToolbarPaddingConverter.Instance}">
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FloatingToolbar.ContainerLeadingSpace}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FloatingToolbar.ContainerLeadingSpace}" />
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FloatingToolbar.ContainerTrailingSpace}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FloatingToolbar.ContainerTrailingSpace}" />
+          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FloatingToolbar.MainAxisLeadingSpace}" />
+          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FloatingToolbar.MainAxisTrailingSpace}" />
+          <Binding RelativeSource="{RelativeSource Self}" />
+          <Binding Path="Shape" RelativeSource="{RelativeSource Self}" />
         </MultiBinding>
       </Setter>
       <Setter Property="Template" Value="{Binding DefaultTemplate, RelativeSource={RelativeSource Self}}" />
