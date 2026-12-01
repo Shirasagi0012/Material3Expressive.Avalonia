@@ -1,0 +1,196 @@
+<!-- Adapted from Avalonia 12.1.5, src/Avalonia.Themes.Fluent/Controls/SplitView.xaml.
+
+     The MIT License (MIT)
+
+     Copyright (c) AvaloniaUI OÜ
+     All Rights Reserved
+
+     Permission is hereby granted, free of charge, to any person obtaining a copy
+     of this software and associated documentation files (the "Software"), to deal
+     in the Software without restriction, including without limitation the rights
+     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the Software is
+     furnished to do so, subject to the following conditions:
+
+     The above copyright notice and this permission notice shall be included in all
+     copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     SOFTWARE.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:sys="using:System">
+    <Styles.Resources>
+        <sys:TimeSpan x:Key="MaterialSplitViewOpenDuration">00:00:00.2</sys:TimeSpan>
+        <sys:TimeSpan x:Key="MaterialSplitViewCloseDuration">00:00:00.1</sys:TimeSpan>
+        <Easing x:Key="MaterialSplitViewPaneEasing">0.1,0.9,0.2,1.0</Easing>
+
+        <ControlTheme x:Key="{x:Type SplitView}" TargetType="SplitView">
+            <Setter Property="PaneBackground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />
+
+            <!-- Template settings select the reserved length. The pane's animated size can extend over it. -->
+            <Style Selector="^:left">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Background="{TemplateBinding Background}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding TemplateSettings.PaneColumnGridLength, RelativeSource={RelativeSource TemplatedParent}}" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Panel Name="PART_PaneRoot" Background="{TemplateBinding PaneBackground}"
+                                   HorizontalAlignment="Left" ClipToBounds="True" ZIndex="100">
+                                <ContentPresenter Name="PART_PanePresenter" Content="{TemplateBinding Pane}"
+                                                  ContentTemplate="{TemplateBinding PaneTemplate}" />
+                            </Panel>
+                            <Panel Name="ContentRoot" Grid.Column="1">
+                                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                <Rectangle Name="LightDismissLayer" Fill="Transparent" IsVisible="False" />
+                            </Panel>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <Style Selector="^:right">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Background="{TemplateBinding Background}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="{Binding TemplateSettings.PaneColumnGridLength, RelativeSource={RelativeSource TemplatedParent}}" />
+                            </Grid.ColumnDefinitions>
+                            <Panel Name="PART_PaneRoot" Grid.Column="1" Background="{TemplateBinding PaneBackground}"
+                                   HorizontalAlignment="Right" ClipToBounds="True" ZIndex="100">
+                                <ContentPresenter Name="PART_PanePresenter" Content="{TemplateBinding Pane}"
+                                                  ContentTemplate="{TemplateBinding PaneTemplate}" />
+                            </Panel>
+                            <Panel Name="ContentRoot">
+                                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                <Rectangle Name="LightDismissLayer" Fill="Transparent" IsVisible="False" />
+                            </Panel>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <Style Selector="^:top">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Background="{TemplateBinding Background}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="{Binding TemplateSettings.PaneRowGridLength, RelativeSource={RelativeSource TemplatedParent}}" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Panel Name="PART_PaneRoot" Background="{TemplateBinding PaneBackground}"
+                                   VerticalAlignment="Top" ClipToBounds="True" ZIndex="100">
+                                <ContentPresenter Name="PART_PanePresenter" Content="{TemplateBinding Pane}"
+                                                  ContentTemplate="{TemplateBinding PaneTemplate}" />
+                            </Panel>
+                            <Panel Name="ContentRoot" Grid.Row="1">
+                                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                <Rectangle Name="LightDismissLayer" Fill="Transparent" IsVisible="False" />
+                            </Panel>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <Style Selector="^:bottom">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Background="{TemplateBinding Background}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="{Binding TemplateSettings.PaneRowGridLength, RelativeSource={RelativeSource TemplatedParent}}" />
+                            </Grid.RowDefinitions>
+                            <Panel Name="PART_PaneRoot" Grid.Row="1" Background="{TemplateBinding PaneBackground}"
+                                   VerticalAlignment="Bottom" ClipToBounds="True" ZIndex="100">
+                                <ContentPresenter Name="PART_PanePresenter" Content="{TemplateBinding Pane}"
+                                                  ContentTemplate="{TemplateBinding PaneTemplate}" />
+                            </Panel>
+                            <Panel Name="ContentRoot">
+                                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                <Rectangle Name="LightDismissLayer" Fill="Transparent" IsVisible="False" />
+                            </Panel>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <Style Selector="^:left:overlay /template/ Panel#PART_PaneRoot, ^:left:compactoverlay /template/ Panel#PART_PaneRoot,
+                             ^:right:overlay /template/ Panel#PART_PaneRoot, ^:right:compactoverlay /template/ Panel#PART_PaneRoot">
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+            </Style>
+            <Style Selector="^:left:overlay /template/ Panel#ContentRoot, ^:right:overlay /template/ Panel#ContentRoot">
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+            </Style>
+            <Style Selector="^:bottom:overlay /template/ Panel#PART_PaneRoot, ^:bottom:compactoverlay /template/ Panel#PART_PaneRoot,
+                             ^:top:overlay /template/ Panel#ContentRoot, ^:bottom:overlay /template/ Panel#ContentRoot">
+                <Setter Property="Grid.RowSpan" Value="2" />
+            </Style>
+
+            <!-- Keep a numeric size as Avalonia switches between the two transition styles. -->
+            <Style Selector="^:left /template/ Panel#PART_PaneRoot, ^:right /template/ Panel#PART_PaneRoot">
+                <Setter Property="Width" Value="{ReflectionBinding TemplateSettings.ClosedPaneWidth, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Style>
+            <Style Selector="^:top /template/ Panel#PART_PaneRoot, ^:bottom /template/ Panel#PART_PaneRoot">
+                <Setter Property="Height" Value="{ReflectionBinding TemplateSettings.ClosedPaneHeight, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Style>
+            <Style Selector="^:left:open /template/ Panel#PART_PaneRoot, ^:right:open /template/ Panel#PART_PaneRoot">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Property="Width" Duration="{StaticResource MaterialSplitViewOpenDuration}"
+                                          Easing="{StaticResource MaterialSplitViewPaneEasing}" />
+                    </Transitions>
+                </Setter>
+                <Setter Property="Width" Value="{ReflectionBinding OpenPaneLength, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Style>
+            <Style Selector="^:left:closed /template/ Panel#PART_PaneRoot, ^:right:closed /template/ Panel#PART_PaneRoot">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Property="Width" Duration="{StaticResource MaterialSplitViewCloseDuration}"
+                                          Easing="{StaticResource MaterialSplitViewPaneEasing}" />
+                    </Transitions>
+                </Setter>
+                <Setter Property="Width" Value="{ReflectionBinding TemplateSettings.ClosedPaneWidth, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Style>
+            <Style Selector="^:top:open /template/ Panel#PART_PaneRoot, ^:bottom:open /template/ Panel#PART_PaneRoot">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Property="Height" Duration="{StaticResource MaterialSplitViewOpenDuration}"
+                                          Easing="{StaticResource MaterialSplitViewPaneEasing}" />
+                    </Transitions>
+                </Setter>
+                <Setter Property="Height" Value="{ReflectionBinding OpenPaneLength, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Style>
+            <Style Selector="^:top:closed /template/ Panel#PART_PaneRoot, ^:bottom:closed /template/ Panel#PART_PaneRoot">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Property="Height" Duration="{StaticResource MaterialSplitViewCloseDuration}"
+                                          Easing="{StaticResource MaterialSplitViewPaneEasing}" />
+                    </Transitions>
+                </Setter>
+                <Setter Property="Height" Value="{ReflectionBinding TemplateSettings.ClosedPaneHeight, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Style>
+
+            <Style Selector="^:lightDismiss /template/ Rectangle#LightDismissLayer">
+                <Setter Property="Fill" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Scrim.ContainerColor}}" />
+            </Style>
+            <Style Selector="^:overlay:open /template/ Rectangle#LightDismissLayer,
+                             ^:compactoverlay:open /template/ Rectangle#LightDismissLayer">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+</Styles>

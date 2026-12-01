@@ -29,6 +29,32 @@
       </Grid>
     </controls:ExampleCard>
 
+    <controls:ExampleCard Title="SplitView"
+                          AnchorId="primitives-split-view"
+                          ApiTags="SplitView, Pane, DisplayMode">
+      <SplitView x:Name="RoutePane" Height="144" DisplayMode="CompactOverlay" OpenPaneLength="184"
+                 UseLightDismissOverlayMode="True" ClipToBounds="True"
+                 Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}">
+        <SplitView.Pane>
+          <StackPanel Margin="0,4,0,0" Spacing="4">
+            <Grid ColumnDefinitions="48,*">
+              <ToggleButton Width="40" Height="40" MinWidth="0" Padding="0" HorizontalAlignment="Center"
+                            Content="{m3:Symbol Menu}" AutomationProperties.Name="Routes"
+                            IsChecked="{Binding #RoutePane.IsPaneOpen, Mode=TwoWay}" />
+              <TextBlock Grid.Column="1" Text="Routes" VerticalAlignment="Center"
+                         m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+            </Grid>
+            <TextBlock Margin="48,0,0,0" Text="Riverside" />
+            <TextBlock Margin="48,0,0,0" Text="Hillcrest" />
+          </StackPanel>
+        </SplitView.Pane>
+        <StackPanel Margin="16" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="Riverside" TextAlignment="Center" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          <TextBlock Text="Platform 2" TextAlignment="Center" />
+        </StackPanel>
+      </SplitView>
+    </controls:ExampleCard>
+
     <controls:ExampleCard Title="Table Cells"
                           AnchorId="primitives-table"
                           ApiTags="TableView, TableViewColumn, TableViewCell">

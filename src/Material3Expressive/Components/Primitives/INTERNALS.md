@@ -19,6 +19,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `TabStrip.xaml` | [Layout.axaml](Layout.axaml) | 原样（含默认 `ItemsPanel=WrapPanel`） |
 | `TabItem.xaml`、`TabStripItem.xaml` | [TabRow.axaml](../TabRow/TabRow.axaml) | 原生标题/内容契约配合 Material 标签项外观 |
 | `PipsPager.xaml` | [PipsPager.axaml](PipsPager.axaml) | 12.1.5 的页点列表及导航按钮契约，使用 Material 配色 |
+| `SplitView.xaml` | [SplitView.axaml](SplitView.axaml) | 12.1.5 的窗格占位、内容部件、遮罩与尺寸过渡，使用 Material 配色 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -63,6 +64,17 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   导航按钮复用 Material 文字按钮，键盘焦点使用 `Secondary` 描边。
 - `NativePipsPagerThemeTests` 与 Fluent 对照验证横竖方向、RTL、按钮、选中项及裁剪视口。
   用户缩减页数并移除选中项时，原生列表先回写 `-1`，Avalonia 12.1.5 会将选择重置到第一页。
+
+### SplitView 模板契约
+
+- Avalonia 12.1.5 的 `SplitView.cs` 通过 `SplitViewTemplateSettings` 提供四种模式的占位及闭合尺寸。
+  模板保留 `PART_PaneRoot`、`PART_PanePresenter`、`PART_ContentPresenter`，以及 200 ms 展开和
+  100 ms 收起的原生尺寸过渡。左右布局由 Avalonia 随 `FlowDirection` 镜像。
+- 原生控件处理 Escape、外部指针释放及关闭取消。浮层模式打开时，正文上的遮罩接收指针命中，
+  `UseLightDismissOverlayMode` 控制遮罩是否绘制。窗格底色使用 `Sys.Color.SurfaceContainer`，
+  遮罩复用 `Comp.Scrim.ContainerColor`。窗格内容保留原生焦点路径。
+- `NativeSplitViewThemeTests` 在纯 Material 窗口中验证布局、尺寸过渡、内容回收、真实输入和明暗渲染，
+  并用 Fluent 对照原生布局与输入契约。
 
 ### 刷新指示器模板契约
 
