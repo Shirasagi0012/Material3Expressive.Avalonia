@@ -21,6 +21,8 @@ internal sealed class TabHeader : Panel
 {
     public static readonly StyledProperty<double> TabHorizontalPaddingProperty = AvaloniaProperty.Register<TabHeader, double>(nameof(TabHorizontalPadding));
     public double TabHorizontalPadding { get => GetValue(TabHorizontalPaddingProperty); set => SetValue(TabHorizontalPaddingProperty, value); }
+    public static readonly StyledProperty<bool> UseIntrinsicWidthProperty = AvaloniaProperty.Register<TabHeader, bool>(nameof(UseIntrinsicWidth));
+    public bool UseIntrinsicWidth { get => GetValue(UseIntrinsicWidthProperty); set => SetValue(UseIntrinsicWidthProperty, value); }
     public static readonly StyledProperty<double> LeadingIconLabelSpaceProperty = AvaloniaProperty.Register<TabHeader, double>(nameof(LeadingIconLabelSpace));
     public double LeadingIconLabelSpace { get => GetValue(LeadingIconLabelSpaceProperty); set => SetValue(LeadingIconLabelSpaceProperty, value); }
     public static readonly StyledProperty<double> StackedIconLabelSpaceProperty = AvaloniaProperty.Register<TabHeader, double>(nameof(StackedIconLabelSpace));
@@ -92,7 +94,7 @@ internal sealed class TabHeader : Panel
         if (replacing) controller.ResetSourceIndication();
     }
 
-    static TabHeader() => AffectsMeasure<TabHeader>(ContentLayoutProperty, FlowDirectionProperty, ContainerHeightProperty, LargeContainerHeightProperty, TabHorizontalPaddingProperty, LeadingIconLabelSpaceProperty, StackedIconLabelSpaceProperty, SingleLineBaselineOffsetProperty, MultiLineBaselineOffsetProperty, BaselineExtraOffsetProperty);
+    static TabHeader() => AffectsMeasure<TabHeader>(ContentLayoutProperty, FlowDirectionProperty, ContainerHeightProperty, LargeContainerHeightProperty, TabHorizontalPaddingProperty, UseIntrinsicWidthProperty, LeadingIconLabelSpaceProperty, StackedIconLabelSpaceProperty, SingleLineBaselineOffsetProperty, MultiLineBaselineOffsetProperty, BaselineExtraOffsetProperty);
     protected override void OnMeasureInvalidated()
     {
         base.OnMeasureInvalidated();
@@ -280,7 +282,12 @@ internal sealed class TabHeader : Panel
         Label.Measure(new Size(Math.Max(0, maxWidth - pad - (leading ? iw + gap : 0)) / scale,
             (leading ? Math.Min(maxHeight, Px(ContainerHeight)) : maxHeight) / scale));
         var lw = HasLabel ? Px(Label.DesiredSize.Width) : 0; var lh = HasLabel ? Px(Label.DesiredSize.Height) : 0;
-        var width = maxWidth == int.MaxValue ? custom ? lw : leading ? iw + gap + lw + pad : Math.Max(HasLabel ? lw + pad : 0, iw) : maxWidth;
+        var width = maxWidth;
+        if (UseIntrinsicWidth || maxWidth == int.MaxValue)
+        {
+            var intrinsicWidth = custom ? lw : leading ? iw + gap + lw + pad : Math.Max(HasLabel ? lw + pad : 0, iw);
+            width = Math.Min(maxWidth, intrinsicWidth);
+        }
         var intrinsicHeight = custom ? lh : leading ? Px(ContainerHeight) : Math.Max(Px(HasIcon && HasLabel ? LargeContainerHeight : ContainerHeight), ih + lh + Px(StackedIconLabelSpace));
         var height = Math.Min(maxHeight, intrinsicHeight);
         _inner = new Size(width, height);

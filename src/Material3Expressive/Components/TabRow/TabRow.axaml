@@ -175,12 +175,14 @@
             <m3:MaterialSurface x:Name="PART_Surface" Background="Transparent" IsHitTestVisible="False"
                                 ObserveHandledFocus="True" />
             <Panel x:Name="PART_ItemIndicatorHost" IsVisible="False" IsHitTestVisible="False">
-              <Border x:Name="PART_ItemIndicator" IsVisible="{Binding !#PART_Header.HasRowIndicator}"
+              <Border x:Name="PART_ItemIndicator" IsVisible="{Binding !#PART_Header.HasRowIndicator, Priority=Template}"
                       Background="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorColor}}"
                       CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorShape}}"
                       HorizontalAlignment="Center" VerticalAlignment="Bottom"
                       Width="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}"
                       Height="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+              <ContentPresenter x:Name="PART_SelectedPipe"
+                                IsVisible="{Binding ContentTemplate, RelativeSource={RelativeSource Self}, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </Panel>
           </Panel>
         </ControlTemplate>

@@ -118,6 +118,9 @@ public sealed class CatalogRegistry
         Register("page-navigation", "Page Navigation", "Cedar Creek trail guide.", HeroArtworkKind.Native,
             "Native/PageNavigationDemo.axaml", "src/Material3Expressive/Components/Primitives/README.md",
             _ => new PageNavigationDemo());
+        Register("selecting-pages", "CarouselPage & TabbedPage", "", HeroArtworkKind.Native,
+            "Native/SelectingPagesDemo.axaml", "src/Material3Expressive/Components/Primitives/README.md",
+            _ => new SelectingPagesDemo());
         Register("primitives", "Primitives", "Resize panes, present tables, and browse folders using native controls.", HeroArtworkKind.Native,
             "Native/PrimitivesPage.axaml", "src/Material3Expressive/Components/Primitives/README.md",
             _ => new PrimitivesPage());
@@ -380,6 +383,8 @@ public sealed class CatalogRegistry
                         SearchKeywords: ["scroll"]),
                     new("native.content-page", "content-page", "ContentPage", "Page content and command bars"),
                     new("native.page-navigation", "page-navigation", "DrawerPage & NavigationPage", "Trail guide"),
+                    new("native.selecting-pages", "selecting-pages", "CarouselPage & TabbedPage", "",
+                        SearchKeywords: ["carousel", "tabs", "pages"]),
                     new("native.primitives", "primitives", "Primitives", "GridSplitter, SplitView, TableView, TreeView, PipsPager, Window, and RefreshContainer",
                         SearchKeywords: ["gridsplitter", "splitview", "tableview", "treeview", "pips pager", "window", "refreshcontainer", "refreshvisualizer"])
                 ]),

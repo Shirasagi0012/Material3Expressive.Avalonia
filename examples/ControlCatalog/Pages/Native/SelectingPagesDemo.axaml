@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.SelectingPagesDemo">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="CarouselPage" AnchorId="carousel-page">
+      <Border ClipToBounds="True" CornerRadius="16" BorderThickness="1"
+              BorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}">
+        <CarouselPage x:Name="TrailCarousel" Height="152">
+          <ContentPage Header="Trailhead" Padding="20">
+            <StackPanel Spacing="12">
+              <TextBlock Text="Trailhead" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+              <Button x:Name="NextStop" Content="Next stop" Click="ShowFootbridge" />
+            </StackPanel>
+          </ContentPage>
+          <ContentPage Header="Footbridge" Padding="20">
+            <StackPanel Spacing="12">
+              <TextBlock Text="Footbridge" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+              <Button x:Name="PreviousStop" Content="Previous stop" Click="ShowTrailhead" />
+            </StackPanel>
+          </ContentPage>
+        </CarouselPage>
+      </Border>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="TabbedPage" AnchorId="tabbed-page">
+      <Border ClipToBounds="True" CornerRadius="16" BorderThickness="1"
+              BorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}">
+        <TabbedPage x:Name="TrailTabs" Height="172" IsGestureEnabled="True">
+          <ContentPage Header="Overview" Icon="{m3:Symbol Map}" Padding="20">
+            <TextBlock Text="Cedar Loop · 4.8 km" />
+          </ContentPage>
+          <ContentPage Header="Gear" Icon="{m3:Symbol Hiking}" Padding="20">
+            <TextBlock Text="Water and trail shoes" />
+          </ContentPage>
+        </TabbedPage>
+      </Border>
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

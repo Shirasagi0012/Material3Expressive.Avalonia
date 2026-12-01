@@ -1,0 +1,45 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <Styles.Resources>
+    <ControlTheme x:Key="MaterialCarouselPageCarouselTheme" TargetType="Carousel" BasedOn="{StaticResource {x:Type Carousel}}">
+      <Style Selector="^ /template/ ScrollViewer#PART_ScrollViewer">
+        <Setter Property="Template">
+          <ControlTemplate TargetType="ScrollViewer">
+            <!-- Keep touch recognition on Avalonia's gesture route so the carousel panel can claim a swipe. -->
+            <ScrollContentPresenter x:Name="PART_ContentPresenter"
+                                    Background="{TemplateBinding Background}"
+                                    Padding="{TemplateBinding Padding}"
+                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                    HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+                                    VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+                                    HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+                                    VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
+                                    ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
+              <ScrollContentPresenter.GestureRecognizers>
+                <ScrollGestureRecognizer CanHorizontallyScroll="{Binding #PART_ContentPresenter.CanHorizontallyScroll}"
+                                         CanVerticallyScroll="{Binding #PART_ContentPresenter.CanVerticallyScroll}"
+                                         IsScrollInertiaEnabled="{Binding #PART_ContentPresenter.(ScrollViewer.IsScrollInertiaEnabled)}"
+                                         Offset="{Binding #PART_ContentPresenter.Offset}"
+                                         Viewport="{Binding #PART_ContentPresenter.Viewport}"
+                                         Extent="{Binding #PART_ContentPresenter.Extent}" />
+              </ScrollContentPresenter.GestureRecognizers>
+            </ScrollContentPresenter>
+          </ControlTemplate>
+        </Setter>
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type CarouselPage}" TargetType="CarouselPage">
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <!-- CarouselPage supplies the items, panel, transition and selection to this part. -->
+          <Carousel x:Name="PART_Carousel" Theme="{StaticResource MaterialCarouselPageCarouselTheme}"
+                    Background="{TemplateBinding Background}" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

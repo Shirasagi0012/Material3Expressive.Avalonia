@@ -23,6 +23,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `ContentPage.xaml` | [ContentPage.axaml](ContentPage.axaml) | 12.1.5 的正文与命令栏部件，使用 `Surface` 和 `OnSurface` |
 | `DrawerPage.xaml` | [DrawerPage.axaml](DrawerPage.axaml) | 12.1.5 的 SplitView 与抽屉槽位，使用 Material 栏、窗格与遮罩 |
 | `NavigationPage.xaml` | [NavigationPage.axaml](NavigationPage.axaml) | 12.1.5 的导航、命令栏与模态部件，使用 Material 栏与图标 |
+| `CarouselPage.xaml` | [CarouselPage.axaml](CarouselPage.axaml) | 12.1.5 的原生 Carousel 宿主，复用 Material 页面底色 |
+| `TabbedPage.xaml` | [TabbedPage.axaml](TabbedPage.axaml) | 12.1.5 的原生 TabControl 与前后正文槽，复用 Material 标签头、状态层与分隔线 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -107,6 +109,24 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   固定的 Fluent 模板在底部摆放时仍显示底栏，Material 模板在该方向也消除重复栏。
 - `NativePageNavigationThemeTests` 用 Fluent 对照原生行为，核对安全区、实际 presenter 与正文边界、
   高度断点、命令栏槽、导航及模态过渡和取消。菜单与返回的图标以 Light/Dark Skia 像素验证。
+
+### CarouselPage 与 TabbedPage 模板契约
+
+- Avalonia 12.1.5 的 `CarouselPage` 把集合、页面模板、面板、过渡与手势开关交给原生 `PART_Carousel`。
+  页内 Carousel 复用现有模板，内部视口使用原生 `ScrollContentPresenter` 及手势识别器，
+  让轮播面板在原生手势路由中认领滑动。
+  `TabbedPage` 通过 `PART_TabControl` 生成 `TabItem`，同步子页的标签与图标并管理选择和页面生命周期。
+  原生 `TabControl` 可在两个正文 presenter 间交换当前呈现者。
+- 页内标签栏使用四向停靠和等分排列，左右方向按标签内容测量栏宽。它在正文相邻边绘制分隔线和选中指示器。
+  页内 `PART_SelectedPipe` 呈现 `IndicatorTemplate`，单个标签可设置自己的模板。页级模板的绑定持续更新生成的标签，
+  避开固定原生版本只向尚无有效值的容器写入模板的限制。页内只绘制这一个指示器。
+- 固定 Fluent 对照中，两种宿主的 `Padding` 均未计入布局。`CarouselPage` 的 `SafeAreaPadding` 不传给子页，
+  子页自己的安全区和 `Padding` 仍作用于正文。`TabbedPage` 把标签所在边的安全区留在内层宿主的 `Margin`，
+  把相对边传给当前子页，并在两个层级保留垂直于停靠边的两侧安全区。
+- 固定 Fluent 与 Material 均可复现同一集合变更边界。移除 Carousel 当前项之前的一页时，原生 Carousel
+  更新索引并继续显示该项，外层 `CarouselPage` 可能保留旧索引并清空 `SelectedPage`，直到下一次实际选择。
+- `NativeSelectingPageThemeTests` 覆盖实际正文、选择与生命周期、集合变更、模板与过渡、四向布局、禁用、键盘焦点，
+  以及生成标签的动态图标、指示器、明暗像素和显式主题。
 
 ### 刷新指示器模板契约
 

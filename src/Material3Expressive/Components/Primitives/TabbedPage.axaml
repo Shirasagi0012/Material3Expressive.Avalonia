@@ -1,0 +1,105 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <Styles.Resources>
+    <ControlTheme x:Key="MaterialTabbedPageTabItemTheme" TargetType="TabItem" BasedOn="{StaticResource MaterialTabItemTheme}">
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryContentColor}}" />
+      <!-- Keep the page template live. Avalonia 12.1.5 only copies it to items without an effective value. -->
+      <Setter Property="IndicatorTemplate" Value="{Binding IndicatorTemplate, RelativeSource={RelativeSource AncestorType=TabControl}}" />
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.DisabledContentColor}}" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_Label">
+        <Setter Property="RecognizesAccessKey" Value="True" />
+      </Style>
+      <Style Selector="^:selected /template/ Panel#PART_ItemIndicatorHost">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:selected /template/ Border#PART_ItemIndicator">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_SelectedPipe">
+        <Setter Property="Content" Value="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" />
+        <Setter Property="ContentTemplate" Value="{Binding IndicatorTemplate, RelativeSource={RelativeSource TemplatedParent}}" />
+        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Bottom] /template/ ContentPresenter#PART_SelectedPipe">
+        <Setter Property="VerticalAlignment" Value="Top" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ m3|TabHeader#PART_Header,
+                       ^[TabStripPlacement=Right] /template/ m3|TabHeader#PART_Header">
+        <Setter Property="UseIntrinsicWidth" Value="True" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ ContentPresenter#PART_SelectedPipe,
+                       ^[TabStripPlacement=Right] /template/ ContentPresenter#PART_SelectedPipe">
+        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Right] /template/ ContentPresenter#PART_SelectedPipe">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="MaterialTabbedPageTabControlTheme" TargetType="TabControl">
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.ContainerColor}}" />
+      <Setter Property="ItemContainerTheme" Value="{StaticResource MaterialTabbedPageTabItemTheme}" />
+      <Setter Property="ItemsPanel"><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DockPanel>
+            <Panel x:Name="PART_TabStrip" Background="{TemplateBinding Background}" DockPanel.Dock="{TemplateBinding TabStripPlacement}">
+              <Separator x:Name="PART_Divider" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" />
+              <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </Panel>
+            <Panel ClipToBounds="True">
+              <ContentPresenter x:Name="PART_SelectedContentHost2" IsVisible="False"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+              <ContentPresenter x:Name="PART_SelectedContentHost"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </Panel>
+          </DockPanel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^[TabStripPlacement=Bottom] /template/ Separator#PART_Divider">
+        <Setter Property="VerticalAlignment" Value="Top" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ ItemsPresenter#PART_ItemsPresenter > UniformGrid,
+                       ^[TabStripPlacement=Right] /template/ ItemsPresenter#PART_ItemsPresenter > UniformGrid">
+        <Setter Property="Rows" Value="0" />
+        <Setter Property="Columns" Value="1" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ Separator#PART_Divider,
+                       ^[TabStripPlacement=Right] /template/ Separator#PART_Divider">
+        <Setter Property="m3:MaterialDivider.Orientation" Value="Vertical" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Right] /template/ Separator#PART_Divider">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type TabbedPage}" TargetType="TabbedPage">
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+      <Setter Property="IndicatorTemplate">
+        <DataTemplate>
+          <Border Background="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorColor}}"
+                  CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorShape}}" />
+        </DataTemplate>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Background="{TemplateBinding Background}">
+            <TabControl x:Name="PART_TabControl" Theme="{StaticResource MaterialTabbedPageTabControlTheme}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

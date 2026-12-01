@@ -20,6 +20,7 @@
 | `SplitView` | 原生可收起的窗格与正文，使用 Material 窗格底色与遮罩 |
 | `ContentPage` | 原生页面内容与上下命令栏，使用 Material 表面与内容色 |
 | `DrawerPage` / `NavigationPage` | 原生抽屉、导航栈和模态页面，复用 Material 窗格与栏样式 |
+| `CarouselPage` / `TabbedPage` | 切换原生子页，分别使用轮播视口与可停靠的 Material 标签栏 |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
@@ -97,6 +98,14 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 `Drawer`、`DrawerHeader` 和 `DrawerFooter` 设置。可在页面上设置
 `NavigationPage.TopCommandBar` 和 `NavigationPage.BottomCommandBar`，让命令栏随当前页切换。
 示例见 ControlCatalog 的 [Trail Guide](../../../../examples/ControlCatalog/Pages/Native/PageNavigationDemo.axaml)。
+
+## 原生多页选择
+
+`CarouselPage` 和 `TabbedPage` 接受直接声明的 `Pages`，也可由 `ItemsSource` 和 `PageTemplate` 生成页面。
+通过 `SelectedIndex` 切页，通过 `SelectedPage` 读取当前子页。`CarouselPage` 还提供 `ItemsPanel` 与
+`PageTransition`。`TabbedPage` 从子页读取 `Header`、`Icon` 和 `IconTemplate`，通过 `TabPlacement` 设置标签栏位置。
+可用 `TabbedPage.IsTabEnabled` 禁用某个子页的标签，也可用 `IndicatorTemplate` 替换选中指示器。
+示例见 ControlCatalog 的 [CarouselPage & TabbedPage](../../../../examples/ControlCatalog/Pages/Native/SelectingPagesDemo.axaml)。
 
 ## 窗口模板与弹层宿主
 
