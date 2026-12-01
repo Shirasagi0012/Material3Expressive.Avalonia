@@ -109,6 +109,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   显式尺寸位于默认约束外，内容按自身约束测量。TrailingLabel 通过主题绑定留白 Token，RTL 使用现有逻辑布局镜像。
 
 - 维护者批准原生 MenuFlyout 采用 Vertical / Baseline 两套 ControlTheme，Standard / Vibrant 用附加属性切换，原生选择、定位、焦点和关闭行为保留。
+- 显式 Compact 将原生 Vertical 弹层、子菜单及独立 Expressive 弹层短行的交互下限调为 44 DIP。Standard 逐跳引用原有的 `Comp.Menu.MinimumInteractiveSize`；Baseline、菜单栏及未放入弹层的独立行沿用各自的尺寸。辅助文字和图标按内容增高。
 - 原生主菜单及子菜单的自绘阴影和平台阴影提示均关闭。这项已确认适配针对平台矩形阴影与圆角不匹配，独立 DropdownMenu 继续采用窗口内 Material 阴影。
 - 独立菜单及交互源入口的授权和验证依据保存在引入历史中，source 扩展见 `b806d7f3`。共享弹层、输入、轮廓和动画契约见 [DECISIONS.md](../../../../docs/DECISIONS.md)。
 - 菜单栏的公开 `MaterialMenuBarItemTheme` 名称仍待维护者确认，可选容器式菜单栏也处于未实现提议阶段。

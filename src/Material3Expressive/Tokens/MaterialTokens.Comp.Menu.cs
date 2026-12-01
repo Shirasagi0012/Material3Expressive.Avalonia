@@ -47,6 +47,7 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<double> VerticalItemHeight = new("md.comp.menu.vertical-item-height");
             public static readonly MaterialTokenKey<double> BarItemHeight = new("md.comp.menu.bar-item-height");
             public static readonly MaterialTokenKey<double> MinimumInteractiveSize = new("md.comp.menu.minimum-interactive-size");
+            public static readonly MaterialTokenKey<double> PopupItemMinimumInteractiveHeight = new("md.comp.menu.popup-item-minimum-interactive-height");
             public static readonly MaterialTokenKey<double> MinItemWidth = new("md.comp.menu.min-item-width");
             public static readonly MaterialTokenKey<double> MaxItemWidth = new("md.comp.menu.max-item-width");
             public static readonly MaterialTokenKey<double> BaselineIconSize = new("md.comp.menu.baseline-icon-size");

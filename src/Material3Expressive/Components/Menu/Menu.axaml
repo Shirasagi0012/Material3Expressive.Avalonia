@@ -221,7 +221,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Panel>
-            <m3:MenuItemChrome ShapeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}" SelectedCornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}}" MinimumContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinItemWidth}}" MaximumIntrinsicWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MaxItemWidth}}" MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalItemHeight}}" MinimumInteractiveHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}" TargetBrush="{TemplateBinding Background}" ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
+            <m3:MenuItemChrome x:Name="PART_VerticalMenuItemChrome" ShapeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}" SelectedCornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}}" MinimumContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinItemWidth}}" MaximumIntrinsicWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MaxItemWidth}}" MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalItemHeight}}" MinimumInteractiveHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}" TargetBrush="{TemplateBinding Background}" ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
               <m3:MaterialSurface x:Name="PART_ItemSurface" Background="{Binding PaintedBrush, RelativeSource={RelativeSource AncestorType=m3:MenuItemChrome}}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" StateLayerBrush="{TemplateBinding Foreground}" ShadowElevation="0" TonalElevation="0">
                 <m3:NativeMenuRow HorizontalArrangement="{TemplateBinding m3:MenuAppearance.HorizontalArrangement}" AlignLastToEnd="True" Background="Transparent"
                   Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalContentSpacing}}">
@@ -429,6 +429,11 @@
       <Setter Property="WindowManagerAddShadowHint" Value="False" />
     </ControlTheme>
   </Styles.Resources>
+  <Style Selector="MenuFlyoutPresenter > MenuItem:not(:separator) /template/ m3|MenuItemChrome#PART_VerticalMenuItemChrome,
+                   ContextMenu > MenuItem:not(:separator) /template/ m3|MenuItemChrome#PART_VerticalMenuItemChrome,
+                   MenuItem > MenuItem:not(:separator) /template/ m3|MenuItemChrome#PART_VerticalMenuItemChrome">
+    <Setter Property="MinimumInteractiveHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.PopupItemMinimumInteractiveHeight}}" />
+  </Style>
   <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
     <Setter Property="Margin" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.SeparatorMargin}}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />

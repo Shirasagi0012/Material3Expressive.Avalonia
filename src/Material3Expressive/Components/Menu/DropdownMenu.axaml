@@ -311,4 +311,7 @@
   <Style Selector=":is(m3|DropdownMenuPopup) Separator">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </Style>
+  <Style Selector=":is(m3|DropdownMenuPopup) :is(m3|DropdownMenuItem)[IsExpressive=True] /template/ m3|MenuItemChrome#PART_ItemChrome">
+    <Setter Property="MinimumInteractiveHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.PopupItemMinimumInteractiveHeight}}" />
+  </Style>
 </Styles>
