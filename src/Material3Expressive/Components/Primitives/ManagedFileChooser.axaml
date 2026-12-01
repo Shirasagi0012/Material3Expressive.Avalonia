@@ -1,0 +1,269 @@
+<!-- Adapted from Avalonia 12.1.5, src/Avalonia.Themes.Fluent/Controls/ManagedFileChooser.xaml
+     and Strings/InvariantResources.xaml, licensed under the MIT License.
+
+     Copyright (c) AvaloniaUI OÜ
+     All Rights Reserved
+
+     Permission is hereby granted, free of charge, to any person obtaining a copy
+     of this software and associated documentation files (the "Software"), to deal
+     in the Software without restriction, including without limitation the rights
+     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the Software is
+     furnished to do so, subject to the following conditions:
+
+     The above copyright notice and this permission notice shall be included in all
+     copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     SOFTWARE.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        xmlns:dialogs="using:Avalonia.Dialogs"
+        xmlns:dialogModels="using:Avalonia.Dialogs.Internal"
+        xmlns:converters="using:Avalonia.Controls.Converters"
+        xmlns:symbols="using:MaterialSymbols"
+        x:CompileBindings="True">
+  <Styles.Resources>
+    <x:String x:Key="StringManagedFileChooserFileNamePlaceholder">File name</x:String>
+    <x:String x:Key="StringManagedFileChooserShowHiddenFilesText">Show hidden files</x:String>
+    <x:String x:Key="StringManagedFileChooserOkText">OK</x:String>
+    <x:String x:Key="StringManagedFileChooserCancelText">Cancel</x:String>
+    <x:String x:Key="StringManagedFileChooserNameColumn">Name</x:String>
+    <x:String x:Key="StringManagedFileChooserDateModifiedColumn">Date Modified</x:String>
+    <x:String x:Key="StringManagedFileChooserTypeColumn">Type</x:String>
+    <x:String x:Key="StringManagedFileChooserSizeColumn">Size</x:String>
+    <x:String x:Key="StringManagedFileChooserOverwritePromptFileAlreadyExistsText">{0} already exists. Do you want to replace it?</x:String>
+    <x:String x:Key="StringManagedFileChooserOverwritePromptConfirmText">Yes</x:String>
+    <x:String x:Key="StringManagedFileChooserOverwritePromptCancelText">No</x:String>
+    <x:String x:Key="StringManagedFileChooserGoUpText">Go up</x:String>
+    <x:String x:Key="StringManagedFileChooserRefreshText">Refresh</x:String>
+
+    <dialogModels:ResourceSelectorConverter x:Key="ManagedFileChooserIcons">
+      <symbols:MaterialSymbolCodepoint x:Key="Icon_Folder">Folder</symbols:MaterialSymbolCodepoint>
+      <symbols:MaterialSymbolCodepoint x:Key="Icon_File">Description</symbols:MaterialSymbolCodepoint>
+      <symbols:MaterialSymbolCodepoint x:Key="Icon_Volume">HardDrive</symbols:MaterialSymbolCodepoint>
+    </dialogModels:ResourceSelectorConverter>
+    <dialogModels:FileSizeStringConverter x:Key="ManagedFileChooserFileSize" />
+
+    <ControlTheme x:Key="{x:Type dialogs:ManagedFileChooser}" TargetType="dialogs:ManagedFileChooser">
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+      <Setter Property="Template" x:DataType="dialogModels:ManagedFileChooserViewModel">
+        <ControlTemplate>
+          <m3:ManagedFileChooserRoot Background="{TemplateBinding Background}"
+                                    TextElement.Foreground="{TemplateBinding Foreground}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Padding="{TemplateBinding Padding}">
+            <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="152,*"
+                  RowSpacing="12" ColumnSpacing="12">
+              <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <m3:IconButton Name="GoUp" Symbol="ArrowUpward" Command="{Binding GoUp}"
+                               VerticalAlignment="Center"
+                               AutomationProperties.Name="{DynamicResource StringManagedFileChooserGoUpText}"
+                               ToolTip.Tip="{DynamicResource StringManagedFileChooserGoUpText}" />
+                <TextBox Name="Location" Grid.Column="1" Text="{Binding Location, Mode=TwoWay}">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Command="{Binding EnterPressed}" Gesture="Enter" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <m3:IconButton Name="Refresh" Grid.Column="2" Symbol="Refresh" Command="{Binding Refresh}"
+                               VerticalAlignment="Center"
+                               AutomationProperties.Name="{DynamicResource StringManagedFileChooserRefreshText}"
+                               ToolTip.Tip="{DynamicResource StringManagedFileChooserRefreshText}" />
+              </Grid>
+
+              <ListBox Name="PART_QuickLinks" Grid.Row="1" Focusable="False"
+                       ItemsSource="{Binding QuickLinks}" SelectedIndex="{Binding QuickLinksSelectedIndex}"
+                       AutoScrollToSelectedItem="True" ClipToBounds="True"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Medium}}"
+                       Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="dialogModels:ManagedFileChooserItemViewModel">
+                    <Grid ColumnDefinitions="20,*" ColumnSpacing="8">
+                      <m3:MaterialSymbol Width="20" Height="20"
+                                         Symbol="{Binding IconKey, Converter={StaticResource ManagedFileChooserIcons}}" />
+                      <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*,Auto" Grid.IsSharedSizeScope="True">
+                <Grid Margin="16,0,16,4" MinHeight="28"
+                      TextElement.Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                      m3:MaterialText.Style="{m3:Typography LabelMedium}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="168" SharedSizeGroup="Name" />
+                    <ColumnDefinition Width="8" SharedSizeGroup="Splitter" />
+                    <ColumnDefinition Width="132" SharedSizeGroup="Modified" />
+                    <ColumnDefinition Width="8" SharedSizeGroup="Splitter" />
+                    <ColumnDefinition Width="56" SharedSizeGroup="Type" />
+                    <ColumnDefinition Width="8" SharedSizeGroup="Splitter" />
+                    <ColumnDefinition Width="64" SharedSizeGroup="Size" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.Styles>
+                    <Style Selector="GridSplitter">
+                      <Setter Property="Background" Value="Transparent" />
+                      <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}" />
+                      <Setter Property="BorderThickness" Value="1,0,0,0" />
+                      <Setter Property="Margin" Value="0,4" />
+                      <Setter Property="ResizeDirection" Value="Columns" />
+                      <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
+                    </Style>
+                    <Style Selector="TextBlock">
+                      <Setter Property="VerticalAlignment" Value="Center" />
+                      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                    </Style>
+                  </Grid.Styles>
+                  <TextBlock Text="{DynamicResource StringManagedFileChooserNameColumn}" />
+                  <GridSplitter Grid.Column="1" />
+                  <TextBlock Grid.Column="2" Text="{DynamicResource StringManagedFileChooserDateModifiedColumn}" />
+                  <GridSplitter Grid.Column="3" />
+                  <TextBlock Grid.Column="4" Text="{DynamicResource StringManagedFileChooserTypeColumn}" />
+                  <GridSplitter Grid.Column="5" />
+                  <TextBlock Grid.Column="6" Text="{DynamicResource StringManagedFileChooserSizeColumn}" TextAlignment="Right" />
+                </Grid>
+                <ListBox Name="PART_Files" Grid.Row="1"
+                         ItemsSource="{Binding Items}" SelectionMode="{Binding SelectionMode}"
+                         SelectedItems="{Binding SelectedItems, Mode=OneWay}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                  <ListBox.Styles>
+                    <!-- The virtualizing panel needs the native synchronous bring-into-view route for preselection. -->
+                    <Style Selector="ScrollViewer#PART_ScrollViewer">
+                      <Setter Property="Template">
+                        <ControlTemplate TargetType="ScrollViewer">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <ScrollContentPresenter Name="PART_ContentPresenter"
+                                                    Background="{TemplateBinding Background}"
+                                                    ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
+                              <ScrollContentPresenter.GestureRecognizers>
+                                <ScrollGestureRecognizer CanHorizontallyScroll="False"
+                                    CanVerticallyScroll="{Binding #PART_ContentPresenter.CanVerticallyScroll}"
+                                    IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}"
+                                    Offset="{Binding #PART_ContentPresenter.Offset}"
+                                    Extent="{Binding #PART_ContentPresenter.Extent}"
+                                    Viewport="{Binding #PART_ContentPresenter.Viewport}" />
+                              </ScrollContentPresenter.GestureRecognizers>
+                            </ScrollContentPresenter>
+                            <ScrollBar Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical" />
+                          </Grid>
+                        </ControlTemplate>
+                      </Setter>
+                    </Style>
+                  </ListBox.Styles>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="dialogModels:ManagedFileChooserItemViewModel">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition SharedSizeGroup="Name" />
+                          <ColumnDefinition SharedSizeGroup="Splitter" />
+                          <ColumnDefinition SharedSizeGroup="Modified" />
+                          <ColumnDefinition SharedSizeGroup="Splitter" />
+                          <ColumnDefinition SharedSizeGroup="Type" />
+                          <ColumnDefinition SharedSizeGroup="Splitter" />
+                          <ColumnDefinition SharedSizeGroup="Size" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.Styles>
+                          <Style Selector="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                          </Style>
+                        </Grid.Styles>
+                        <Grid ColumnDefinitions="20,*" ColumnSpacing="8">
+                          <m3:MaterialSymbol Width="20" Height="20"
+                                             Symbol="{Binding IconKey, Converter={StaticResource ManagedFileChooserIcons}}" />
+                          <TextBlock Grid.Column="1" Text="{Binding DisplayName}" />
+                        </Grid>
+                        <TextBlock Grid.Column="2" Text="{Binding Modified, StringFormat={}{0:g}}"
+                                   m3:MaterialText.Style="{m3:Typography BodySmall}" />
+                        <TextBlock Grid.Column="4" Text="{Binding Type}" m3:MaterialText.Style="{m3:Typography BodySmall}" />
+                        <TextBlock Grid.Column="6" Text="{Binding Size, Converter={StaticResource ManagedFileChooserFileSize}}"
+                                   TextAlignment="Right" m3:MaterialText.Style="{m3:Typography BodySmall}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <Border Grid.Row="2" Height="1"
+                        Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}" />
+              </Grid>
+
+              <Grid Grid.Row="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto" RowSpacing="8">
+                <DockPanel>
+                  <ComboBox Name="Filters" DockPanel.Dock="Right" MinWidth="144" MaxWidth="240" Margin="8,0,0,0"
+                            IsVisible="{Binding ShowFilters}" ItemsSource="{Binding Filters}"
+                            SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
+                  <TextBox Name="FileName" Text="{Binding FileName, Mode=TwoWay}"
+                           PlaceholderText="{DynamicResource StringManagedFileChooserFileNamePlaceholder}"
+                           IsVisible="{Binding !SelectingFolder}" />
+                </DockPanel>
+                <DockPanel Grid.Row="1">
+                  <CheckBox Name="ShowHiddenFiles" DockPanel.Dock="Left" IsChecked="{Binding ShowHiddenFiles, Mode=TwoWay}"
+                            Content="{DynamicResource StringManagedFileChooserShowHiddenFilesText}" />
+                  <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                    <Button Name="Cancel" Command="{Binding Cancel}" MinWidth="80"
+                            Theme="{StaticResource MaterialTextButtonTheme}"
+                            Content="{DynamicResource StringManagedFileChooserCancelText}" />
+                    <Button Name="Ok" Command="{Binding Ok}" MinWidth="80"
+                            Content="{DynamicResource StringManagedFileChooserOkText}" />
+                  </StackPanel>
+                </DockPanel>
+              </Grid>
+            </Grid>
+          </m3:ManagedFileChooserRoot>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type dialogs:ManagedFileChooserOverwritePrompt}"
+                  TargetType="dialogs:ManagedFileChooserOverwritePrompt">
+      <Setter Property="MinWidth" Value="270" />
+      <Setter Property="MaxWidth" Value="400" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}"
+                  TextElement.Foreground="{TemplateBinding Foreground}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <StackPanel Spacing="16">
+              <TextBlock Name="Message" TextWrapping="Wrap" m3:MaterialText.Style="{m3:Typography BodyMedium}">
+                <TextBlock.Text>
+                  <MultiBinding>
+                    <MultiBinding.Converter>
+                      <converters:StringFormatConverter />
+                    </MultiBinding.Converter>
+                    <DynamicResource ResourceKey="StringManagedFileChooserOverwritePromptFileAlreadyExistsText" />
+                    <Binding Path="FileName" RelativeSource="{RelativeSource TemplatedParent}" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+              <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                <Button Name="Confirm" IsDefault="True" MinWidth="80"
+                        Content="{DynamicResource StringManagedFileChooserOverwritePromptConfirmText}"
+                        Command="{Binding Confirm, RelativeSource={RelativeSource TemplatedParent}}" />
+                <Button Name="Cancel" IsCancel="True" MinWidth="80"
+                        Theme="{StaticResource MaterialTextButtonTheme}"
+                        Content="{DynamicResource StringManagedFileChooserOverwritePromptCancelText}"
+                        Command="{Binding Cancel, RelativeSource={RelativeSource TemplatedParent}}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

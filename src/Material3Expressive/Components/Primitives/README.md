@@ -27,6 +27,7 @@
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
 | `PopupRoot` | Popup 根模板 |
 | `FlyoutPresenter` | 普通 `Flyout` 的 Material 表面和滚动视口 |
+| `ManagedFileChooser` / `ManagedFileChooserOverwritePrompt` | Avalonia 托管文件选择器与覆写确认 |
 | `EmbeddableControlRoot` | 内嵌根模板 |
 | `ThemeVariantScope` | 继承内容色 `OnSurface` |
 | `SelectableTextBlock` | 选择色 + 复制上下文菜单 |
@@ -122,6 +123,16 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 限制活跃通知数。将过期时间设为 `TimeSpan.Zero` 可禁用自动过期。卡片仍可由用户关闭，
 或通过 `Close`、`CloseAll` 和容量限制关闭。示例见 ControlCatalog 的
 [WindowNotificationManager](../../../../examples/ControlCatalog/Pages/Native/NotificationsDemo.axaml)。
+
+## 托管文件选择器
+
+桌面应用在 `AppBuilder` 上调用 `UseManagedSystemDialogs()` 后，窗口的 `StorageProvider`
+会用 Avalonia 的托管控件打开文件、保存文件和选择文件夹。在应用级加载 `MaterialTheme` 即可为
+选择器和覆写确认应用隐式主题。平台提供的系统文件选择器由系统绘制。ControlCatalog 和 Reply
+继续使用各自的默认平台提供者。
+
+可在应用资源中覆盖 `StringManagedFileChooser…` 字符串。覆写消息模板通过 `{0}`
+插入实际文件名。保存选择器返回选中的路径，应用自行决定何时写入文件。
 
 ## 定制
 

@@ -165,6 +165,7 @@
     <StyleInclude Source="/Components/Primitives/CarouselPage.axaml" />
     <StyleInclude Source="/Components/Primitives/TabbedPage.axaml" />
     <StyleInclude Source="/Components/Primitives/Notifications.axaml" />
+    <StyleInclude Source="/Components/Primitives/ManagedFileChooser.axaml" />
     <StyleInclude Source="/Components/Primitives/RefreshVisualizer.axaml" />
     <StyleInclude Source="/Components/Primitives/TreeViewItem.axaml" />
     <StyleInclude Source="/Components/Primitives/Infrastructure.axaml" />

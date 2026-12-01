@@ -26,6 +26,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `CarouselPage.xaml` | [CarouselPage.axaml](CarouselPage.axaml) | 12.1.5 的原生 Carousel 宿主，复用 Material 页面底色 |
 | `TabbedPage.xaml` | [TabbedPage.axaml](TabbedPage.axaml) | 12.1.5 的原生 TabControl 与前后正文槽，复用 Material 标签头、状态层与分隔线 |
 | `WindowNotificationManager.xaml`、`NotificationCard.xaml` | [Notifications.axaml](Notifications.axaml) | 12.1.5 的原生通知堆叠、内容呈现与关闭契约，使用 Material 配色和排版 |
+| `ManagedFileChooser.xaml` | [ManagedFileChooser.axaml](ManagedFileChooser.axaml) | 12.1.5 的托管文件选择与覆写确认，复用 Material 控件 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -271,6 +272,21 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - Fluent 用顶部色条区分通知类型，Simple 用整卡颜色。Material 用 `SurfaceContainerHigh` 和
   `OnSurface`，色条分别用 `Primary`、`Tertiary`、`Secondary` 和 `Error` 表达信息、成功、警告与错误。
 
+### 托管文件选择器模板契约
+
+- 以 Avalonia tag `12.1.5` 的 `ManagedFileChooser.xaml` 与 `src/Avalonia.Dialogs/` 为依据。
+  `PART_QuickLinks` 保留快捷位置行的逻辑祖先关系，供原生指针处理识别单击导航。
+  `PART_Files` 是 `ListBox`，绑定原生选择集合及模式，沿用虚拟化、键盘选择和预选滚动。
+  文件列表使用原生 `ScrollContentPresenter` 同步响应虚拟化面板的定位请求，滚动条仍由 Material 绘制。
+  这让原生列表在打开时完整显示远离初始视口的预选行，与 12.1.5 的 Fluent 对照一致。
+- 路径、筛选器、隐藏文件、文件名和确认动作绑定原生 ViewModel。列头和列表行共用列宽，
+  由 Material 列表、输入框、选择框及按钮主题呈现。文件大小复用 Avalonia 的格式转换器。
+  `StringManagedFileChooser…` 使用动态资源，应用可以替换默认英文。
+- Avalonia 可自行创建选择器窗口。选择器位于窗口的 `Content` 槽时，模板在子控件挂载前为该窗口建立
+  `AnimationScope`，或沿用已有作用域。作用域随该窗口关闭结束。
+- 托管提供者创建居中的原生 `Flyout`。它提供 Material 浮层表面，确认控件呈现实际文件名，
+  通过原生确认和取消命令完成交互，并保留 `IsDefault` 与 `IsCancel`。
+
 ## 资源映射
 
 | Fluent 资源 | Material Token |
@@ -318,6 +334,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   指针和键盘、纵横排列、RTL、明暗主题及指示器。
 - 窗口通知的无 Fluent 验证见 `NativeNotificationThemeTests`，覆盖实际 AdornerLayer、计时、鼠标、
   显式关闭、容量淘汰、卡片移除与堆叠收缩、明暗渲染及显式主题覆盖。
+- 托管文件选择器的独立宿主见 `ManagedFileChooserThemeTests`。它通过 `UseManagedSystemDialogs()`
+  和窗口的 `StorageProvider` 打开真实的 Avalonia 托管选择器，在临时目录中验证输入和保存结果。
 - 回归入口：
 
 ```powershell
