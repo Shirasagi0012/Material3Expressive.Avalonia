@@ -1,0 +1,196 @@
+<!-- Adapted from Avalonia 12.1.5, src/Avalonia.Themes.Fluent/Controls/NavigationPage.xaml.
+
+     The MIT License (MIT)
+
+     Copyright (c) AvaloniaUI OÜ
+     All Rights Reserved
+
+     Permission is hereby granted, free of charge, to any person obtaining a copy
+     of this software and associated documentation files (the "Software"), to deal
+     in the Software without restriction, including without limitation the rights
+     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the Software is
+     furnished to do so, subject to the following conditions:
+
+     The above copyright notice and this permission notice shall be included in all
+     copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     SOFTWARE.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <Styles.Resources>
+    <StreamGeometry x:Key="NavigationPageMenuIcon">M3,6 H21 V8 H3 Z M3,11 H21 V13 H3 Z M3,16 H21 V18 H3 Z</StreamGeometry>
+
+    <StreamGeometry x:Key="NavigationPageBackIcon">M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z</StreamGeometry>
+
+    <ControlTheme x:Key="MaterialNavigationPageBackButtonTheme" TargetType="Button"
+                  BasedOn="{StaticResource MaterialTextButtonTheme}">
+      <Setter Property="m3:ButtonThemeProperties.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.NavigationIconColor}}" />
+      <Setter Property="MinWidth" Value="48" />
+      <Setter Property="Padding" Value="8,0" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type NavigationPage}" TargetType="NavigationPage">
+      <!-- Transparent keeps the hit-test surface active for the back-swipe gesture edge area. -->
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+      <Setter Property="BarHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.SmallExpandedHeight}}" />
+      <Setter Property="PageTransition">
+        <Setter.Value>
+          <PageSlide Duration="0:0:0.3" Orientation="Horizontal" FillMode="Forward">
+            <PageSlide.SlideInEasing>
+              <SplineEasing X1="0.16" Y1="1" X2="0.3" Y2="1" />
+            </PageSlide.SlideInEasing>
+            <PageSlide.SlideOutEasing>
+              <SplineEasing X1="0.2" Y1="0.85" X2="0.3" Y2="1" />
+            </PageSlide.SlideOutEasing>
+          </PageSlide>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="ModalTransition">
+        <Setter.Value>
+          <PageSlide Duration="0:0:0.25" Orientation="Vertical" FillMode="Forward">
+            <PageSlide.SlideInEasing>
+              <SplineEasing X1="0.16" Y1="1" X2="0.3" Y2="1" />
+            </PageSlide.SlideInEasing>
+            <PageSlide.SlideOutEasing>
+              <SplineEasing X1="0.2" Y1="0.85" X2="0.3" Y2="1" />
+            </PageSlide.SlideOutEasing>
+          </PageSlide>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <!-- ClipToBounds prevents slide animations bleeding outside the control bounds. -->
+          <Panel ClipToBounds="True">
+            <DockPanel>
+              <!-- Reserves nav-bar height in Inset mode. Invisible in Overlay mode. -->
+              <Border Name="PART_NavBarSpacer"
+                      Height="{TemplateBinding EffectiveBarHeight}"
+                      IsVisible="False"
+                      DockPanel.Dock="Top" />
+
+              <ContentPresenter Name="PART_BottomCommandBar"
+                                DockPanel.Dock="Bottom"
+                                HorizontalContentAlignment="Stretch"
+                                Background="{TemplateBinding Background}"
+                                Content="{Binding CurrentPage?.(NavigationPage.BottomCommandBar), RelativeSource={RelativeSource TemplatedParent}, FallbackValue={x:Null}}" />
+
+              <!-- Back and front presenters enable slide transitions without Control recycling. -->
+              <Grid Name="PART_ContentHost"
+                    Background="{TemplateBinding Background}"
+                    ClipToBounds="True">
+                <ContentPresenter Name="PART_PageBackPresenter"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Stretch" />
+                <ContentPresenter Name="PART_PagePresenter"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Stretch" />
+              </Grid>
+            </DockPanel>
+
+            <!-- Navigation bar floats above content (ZIndex=1). -->
+            <Border Name="PART_NavigationBar"
+                    ZIndex="1"
+                    VerticalAlignment="Top"
+                    ClipToBounds="True"
+                    Height="{TemplateBinding EffectiveBarHeight}">
+              <Grid Margin="4,0" ColumnDefinitions="Auto,*,Auto">
+                <Button x:Name="PART_BackButton"
+                        Grid.Column="0"
+                        Theme="{StaticResource MaterialNavigationPageBackButtonTheme}"
+                        IsVisible="{TemplateBinding IsBackButtonEffectivelyVisible}"
+                        VerticalAlignment="Stretch">
+                  <Panel Background="Transparent">
+                    <PathIcon Name="PART_BackButtonDefaultIcon"
+                              Data="{DynamicResource NavigationPageBackIcon}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <ContentPresenter
+                      x:Name="PART_BackButtonContentPresenter"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"/>
+                  </Panel>
+                </Button>
+
+                <ContentPresenter Name="PART_Header"
+                                  Grid.Column="1"
+                                  m3:MaterialText.Style="{m3:Typography TitleLarge}"
+                                  Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.TitleColor}}"
+                                  Content="{Binding CurrentPage?.Header, RelativeSource={RelativeSource TemplatedParent}, FallbackValue={x:Null}}"
+                                  ContentTemplate="{Binding CurrentPage?.HeaderTemplate, RelativeSource={RelativeSource TemplatedParent}, FallbackValue={x:Null}}"
+                                  VerticalAlignment="Center"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch"
+                                  Margin="12,0" />
+
+                <ContentPresenter Name="PART_TopCommandBar"
+                                  Grid.Column="2"
+                                  HorizontalAlignment="Right"
+                                  VerticalContentAlignment="Stretch"
+                                  Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.ActionIconColor}}"
+                                  Content="{Binding CurrentPage?.(NavigationPage.TopCommandBar), RelativeSource={RelativeSource TemplatedParent}, FallbackValue={x:Null}}">
+                  <ContentPresenter.Styles>
+                    <Style Selector="CommandBar">
+                      <Setter Property="Background" Value="Transparent" />
+                      <Setter Property="MinHeight" Value="0" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="VerticalAlignment" Value="Stretch" />
+                    </Style>
+                    <Style Selector="NavigationPage:nav-bar-compact ContentPresenter#PART_TopCommandBar > CommandBar">
+                      <Setter Property="DefaultLabelPosition" Value="Collapsed" />
+                    </Style>
+                  </ContentPresenter.Styles>
+                </ContentPresenter>
+              </Grid>
+            </Border>
+
+            <!-- Nav-bar shadow gradient. Margin.Top is set from code to match EffectiveBarHeight. -->
+            <Border Name="PART_NavBarShadow"
+                    ZIndex="1"
+                    VerticalAlignment="Top"
+                    IsVisible="False"
+                    Height="4"
+                    Opacity="0.05"
+                    IsHitTestVisible="False">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Color="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Shadow}}" Offset="0" />
+                  <GradientStop Color="#00000000" Offset="1" />
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+
+            <!-- Modal overlay: ZIndex=99 holds the static layer during transitions; ZIndex=100 is the animating modal. -->
+            <ContentPresenter Name="PART_ModalBackPresenter"
+                              ZIndex="99"
+                              IsVisible="False"
+                              Background="{TemplateBinding Background}" />
+            <ContentPresenter Name="PART_ModalPresenter"
+                              ZIndex="100"
+                              IsVisible="False"
+                              Background="{TemplateBinding Background}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+
+      <!-- Default nav bar background, overridable via a more-specific style selector -->
+      <Style Selector="^ /template/ Border#PART_NavigationBar">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.ContainerColor}}" />
+      </Style>
+
+      <!-- :nav-bar-inset: spacer reserves nav-bar height so content is pushed below -->
+      <Style Selector="^:nav-bar-inset /template/ Border#PART_NavBarSpacer">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

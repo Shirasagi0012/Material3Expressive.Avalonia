@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.PageNavigationDemo">
+  <UserControl.Resources>
+    <DataTemplate x:Key="TrailDetail">
+      <ContentPage Header="Cedar Loop" Padding="24">
+        <StackPanel Spacing="12">
+          <TextBlock Text="4.8 km · 90 min" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          <TextBlock Text="Start at the north trailhead. Follow Cedar Creek to the footbridge."
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </ContentPage>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <controls:ExampleCard Title="Trail Guide"
+                        AnchorId="page-navigation-trails"
+                        ApiTags="DrawerPage, NavigationPage, PushAsync">
+    <Border ClipToBounds="True" CornerRadius="16"
+            BorderThickness="1" BorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}">
+      <DrawerPage x:Name="TrailDrawer" Header="Trail Guide" DrawerLength="204" Height="252">
+        <DrawerPage.DrawerHeader>
+          <TextBlock Margin="20,20,20,12" Text="Trail Guide"
+                     m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+        </DrawerPage.DrawerHeader>
+        <DrawerPage.Drawer>
+          <StackPanel Margin="12,0" Spacing="4">
+            <Button Theme="{StaticResource MaterialTextButtonTheme}"
+                    Content="Trails" Click="ShowTrails" m3:MaterialButton.Icon="{m3:Symbol Map}" />
+            <Button Theme="{StaticResource MaterialTextButtonTheme}"
+                    Content="Cedar Loop" Click="ShowTrail" m3:MaterialButton.Icon="{m3:Symbol Hiking}" />
+          </StackPanel>
+        </DrawerPage.Drawer>
+
+        <NavigationPage x:Name="TrailNavigation">
+          <ContentPage Header="Trails" Padding="24">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Cedar Loop" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+              <TextBlock Text="4.8 km · 90 min" />
+              <Button x:Name="ViewTrail" Content="View trail" Click="ShowTrail"
+                      m3:MaterialButton.Icon="{m3:Symbol ArrowForward}" />
+            </StackPanel>
+          </ContentPage>
+        </NavigationPage>
+      </DrawerPage>
+    </Border>
+  </controls:ExampleCard>
+</UserControl>

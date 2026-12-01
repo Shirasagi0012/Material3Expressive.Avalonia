@@ -19,6 +19,7 @@
 | `PipsPager` | 原生分页导航，提供 Material 页点和前后按钮 |
 | `SplitView` | 原生可收起的窗格与正文，使用 Material 窗格底色与遮罩 |
 | `ContentPage` | 原生页面内容与上下命令栏，使用 Material 表面与内容色 |
+| `DrawerPage` / `NavigationPage` | 原生抽屉、导航栈和模态页面，复用 Material 窗格与栏样式 |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
@@ -88,6 +89,14 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 给 `RefreshContainer` 内的滚动内容提供有限的视口。处理 `RefreshRequested` 时，异步工作可以通过
 `e.GetDeferral()` 延长刷新状态，并在工作结束时调用 `Complete()`。可使用 `RequestRefresh()` 从按钮发起
 刷新，也可以通过 `Visualizer` 或其 `Content` 自定义外观。参见新版 ControlCatalog 的 Primitives → Refresh。
+
+## 原生页面导航
+
+将 `NavigationPage` 放入 `DrawerPage.Content`，用 `ContentPage` 作为导航栈的根页。
+根页的导航按钮打开抽屉，推入详情后同一位置提供返回操作。抽屉内容与页眉页脚分别通过
+`Drawer`、`DrawerHeader` 和 `DrawerFooter` 设置。可在页面上设置
+`NavigationPage.TopCommandBar` 和 `NavigationPage.BottomCommandBar`，让命令栏随当前页切换。
+示例见 ControlCatalog 的 [Trail Guide](../../../../examples/ControlCatalog/Pages/Native/PageNavigationDemo.axaml)。
 
 ## 窗口模板与弹层宿主
 

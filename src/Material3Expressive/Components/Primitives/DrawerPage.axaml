@@ -1,0 +1,276 @@
+<!-- Adapted from Avalonia 12.1.5, src/Avalonia.Themes.Fluent/Controls/DrawerPage.xaml.
+
+     The MIT License (MIT)
+
+     Copyright (c) AvaloniaUI OÜ
+     All Rights Reserved
+
+     Permission is hereby granted, free of charge, to any person obtaining a copy
+     of this software and associated documentation files (the "Software"), to deal
+     in the Software without restriction, including without limitation the rights
+     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the Software is
+     furnished to do so, subject to the following conditions:
+
+     The above copyright notice and this permission notice shall be included in all
+     copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     SOFTWARE.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <Styles.Resources>
+    <StreamGeometry x:Key="DrawerPaneButtonIcon">M3,6 H21 V8 H3 Z M3,11 H21 V13 H3 Z M3,16 H21 V18 H3 Z</StreamGeometry>
+
+    <ControlTheme x:Key="MaterialDrawerPageToggleTheme" TargetType="ToggleButton"
+                  BasedOn="{StaticResource MaterialFilledToggleButtonTheme}">
+      <Setter Property="Height" Value="48" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.NavigationIconColor}}" />
+      <Setter Property="m3:MaterialButton.Elevation" Value="{x:Null}" />
+      <Setter Property="AutomationProperties.Name" Value="Toggle navigation drawer" />
+      <Setter Property="ToolTip.Tip" Value="Toggle navigation drawer" />
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+StandardIconButton.DisabledContentColor}}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type DrawerPage}" TargetType="DrawerPage">
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+      <Setter Property="BackdropBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Scrim.ContainerColor}}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <SplitView Name="PART_SplitView"
+                     DisplayMode="{TemplateBinding DisplayMode}"
+                     OpenPaneLength="{TemplateBinding DrawerLength}"
+                     CompactPaneLength="{TemplateBinding CompactDrawerLength}"
+                     IsPaneOpen="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+            <SplitView.Styles>
+              <!-- With a drawer backdrop, let it receive the press before SplitView light-dismiss on release. -->
+              <Style Selector="SplitView#PART_SplitView /template/ Rectangle#LightDismissLayer">
+                <Setter Property="IsHitTestVisible"
+                        Value="{ReflectionBinding $parent[DrawerPage].BackdropBrush, Converter={x:Static ObjectConverters.IsNull}}" />
+              </Style>
+            </SplitView.Styles>
+            <SplitView.Pane>
+              <DockPanel>
+                <!-- Compact-mode toggle: visible only in CompactOverlay/CompactInline. -->
+                <ToggleButton Name="PART_CompactPaneToggle"
+                              DockPanel.Dock="Top"
+                              Theme="{StaticResource MaterialDrawerPageToggleTheme}"
+                              IsChecked="{Binding #PART_SplitView.IsPaneOpen, Mode=TwoWay}"
+                              IsVisible="False"
+                              HorizontalAlignment="Left"
+                              Width="{TemplateBinding CompactDrawerLength}"
+                              Height="{TemplateBinding CompactDrawerLength}">
+                  <Panel>
+                    <PathIcon
+                      IsVisible="{Binding DrawerIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}"
+                      Data="{DynamicResource DrawerPaneButtonIcon}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"/>
+                    <ContentPresenter
+                      Name="PART_CompactPaneIconPresenter"
+                      Content="{TemplateBinding DrawerIcon}"
+                      ContentTemplate="{TemplateBinding DrawerIconTemplate}"
+                      IsVisible="{Binding DrawerIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"/>
+                  </Panel>
+                </ToggleButton>
+                <ContentPresenter Name="PART_DrawerHeader"
+                                  DockPanel.Dock="Top"
+                                  Content="{TemplateBinding DrawerHeader}"
+                                  ContentTemplate="{TemplateBinding DrawerHeaderTemplate}"
+                                  Background="{TemplateBinding DrawerHeaderBackground}"
+                                  IsVisible="{TemplateBinding DrawerHeader, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ContentPresenter Name="PART_DrawerFooter"
+                                  DockPanel.Dock="Bottom"
+                                  Content="{TemplateBinding DrawerFooter}"
+                                  ContentTemplate="{TemplateBinding DrawerFooterTemplate}"
+                                  Background="{TemplateBinding DrawerFooterBackground}"
+                                  IsVisible="{TemplateBinding DrawerFooter, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ContentPresenter Name="PART_DrawerPresenter"
+                                  HorizontalContentAlignment="Stretch"
+                                  VerticalContentAlignment="Stretch"
+                                  Content="{TemplateBinding Drawer}"
+                                  ContentTemplate="{TemplateBinding DrawerTemplate}" />
+              </DockPanel>
+            </SplitView.Pane>
+            <Grid HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch">
+              <DockPanel Name="PART_ContentDock">
+                <Border
+                  Name="PART_TopBar"
+                  Padding="4,0"
+                  Height="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.SmallExpandedHeight}}"
+                  Background="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.ContainerColor}}"
+                  DockPanel.Dock="Top">
+                  <DockPanel HorizontalAlignment="Stretch">
+                    <ToggleButton x:Name="PART_PaneButton"
+                                  Theme="{StaticResource MaterialDrawerPageToggleTheme}"
+                                  IsChecked="{Binding #PART_SplitView.IsPaneOpen, Mode=TwoWay}"
+                                  MinWidth="48"
+                                  DockPanel.Dock="Left">
+                      <Panel>
+                        <PathIcon
+                          IsVisible="{Binding DrawerIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}"
+                          Data="{DynamicResource DrawerPaneButtonIcon}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                        <ContentPresenter
+                          Name="PART_PaneIconPresenter"
+                          Content="{TemplateBinding DrawerIcon}"
+                          ContentTemplate="{TemplateBinding DrawerIconTemplate}"
+                          IsVisible="{Binding DrawerIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                      </Panel>
+                    </ToggleButton>
+                    <ContentPresenter x:Name="PART_TitlePresenter"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      VerticalAlignment="Center"
+                                      VerticalContentAlignment="Center"
+                                      m3:MaterialText.Style="{m3:Typography TitleLarge}"
+                                      Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.TitleColor}}"
+                                      Margin="12,0"
+                                      IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </DockPanel>
+                </Border>
+                <Border
+                  Name="PART_BottomBar"
+                  Padding="4,0"
+                  Height="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.SmallExpandedHeight}}"
+                  Background="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.BottomContainerColor}}"
+                  DockPanel.Dock="Bottom"
+                  IsVisible="False">
+                  <DockPanel HorizontalAlignment="Stretch">
+                    <ToggleButton x:Name="PART_BottomPaneButton"
+                                  Theme="{StaticResource MaterialDrawerPageToggleTheme}"
+                                  IsChecked="{Binding #PART_SplitView.IsPaneOpen, Mode=TwoWay}"
+                                  MinWidth="48"
+                                  DockPanel.Dock="Left">
+                      <Panel>
+                        <PathIcon
+                          IsVisible="{Binding DrawerIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}"
+                          Data="{DynamicResource DrawerPaneButtonIcon}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                        <ContentPresenter
+                          Name="PART_BottomPaneIconPresenter"
+                          Content="{TemplateBinding DrawerIcon}"
+                          ContentTemplate="{TemplateBinding DrawerIconTemplate}"
+                          IsVisible="{Binding DrawerIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                      </Panel>
+                    </ToggleButton>
+                    <ContentPresenter x:Name="PART_BottomTitlePresenter"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      VerticalAlignment="Center"
+                                      VerticalContentAlignment="Center"
+                                      m3:MaterialText.Style="{m3:Typography TitleLarge}"
+                                      Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.TitleColor}}"
+                                      Margin="12,0"
+                                      IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </DockPanel>
+                </Border>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  CornerRadius="{TemplateBinding CornerRadius}" />
+              </DockPanel>
+              <Border Name="PART_Backdrop"
+                      Background="{TemplateBinding BackdropBrush}"
+                      IsVisible="False"
+                      IsHitTestVisible="False" />
+            </Grid>
+          </SplitView>
+        </ControlTemplate>
+      </Setter>
+
+      <Style Selector="^:placement-right /template/ ToggleButton#PART_PaneButton">
+        <Setter Property="DockPanel.Dock" Value="Right" />
+      </Style>
+
+      <!-- Bottom placement: swap top bar for bottom bar -->
+      <Style Selector="^:placement-bottom /template/ Border#PART_TopBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^:placement-bottom /template/ Border#PART_BottomBar">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+
+      <!-- Bottom placement + compact modes: pane compact strip provides toggle, hide bottom bar -->
+      <Style Selector="^:placement-bottom[DisplayMode=CompactOverlay] /template/ Border#PART_BottomBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^:placement-bottom[DisplayMode=CompactInline] /template/ Border#PART_BottomBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <!-- Horizontal pane (Bottom/Top): compact toggle must dock Left so drawer content can fill the rest -->
+      <Style Selector="^:placement-bottom /template/ ToggleButton#PART_CompactPaneToggle">
+        <Setter Property="DockPanel.Dock" Value="Left" />
+      </Style>
+      <Style Selector="^:placement-top /template/ ToggleButton#PART_CompactPaneToggle">
+        <Setter Property="DockPanel.Dock" Value="Left" />
+      </Style>
+
+      <Style Selector="^[DrawerBehavior=Locked] /template/ Border#PART_TopBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <Style Selector="^[DrawerBehavior=Disabled] /template/ Border#PART_TopBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <Style Selector="^:detail-is-navpage /template/ Border#PART_TopBar,
+                       ^:detail-is-navpage /template/ Border#PART_BottomBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <Style Selector="^[DisplayMode=CompactOverlay] /template/ Border#PART_TopBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <Style Selector="^[DisplayMode=CompactOverlay] /template/ ToggleButton#PART_CompactPaneToggle">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+
+      <Style Selector="^[DisplayMode=CompactInline] /template/ Border#PART_TopBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <Style Selector="^[DisplayMode=CompactInline] /template/ ToggleButton#PART_CompactPaneToggle">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+
+      <Style Selector="^[IsInNavigationPage=True] /template/ Border#PART_TopBar">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+      <!-- NavigationPage already hosts a hamburger toggle — suppress the compact pane toggle. -->
+      <Style Selector="^:detail-is-navpage /template/ ToggleButton#PART_CompactPaneToggle">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

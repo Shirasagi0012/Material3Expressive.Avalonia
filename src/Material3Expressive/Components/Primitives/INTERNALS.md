@@ -21,6 +21,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `PipsPager.xaml` | [PipsPager.axaml](PipsPager.axaml) | 12.1.5 的页点列表及导航按钮契约，使用 Material 配色 |
 | `SplitView.xaml` | [SplitView.axaml](SplitView.axaml) | 12.1.5 的窗格占位、内容部件、遮罩与尺寸过渡，使用 Material 配色 |
 | `ContentPage.xaml` | [ContentPage.axaml](ContentPage.axaml) | 12.1.5 的正文与命令栏部件，使用 `Surface` 和 `OnSurface` |
+| `DrawerPage.xaml` | [DrawerPage.axaml](DrawerPage.axaml) | 12.1.5 的 SplitView 与抽屉槽位，使用 Material 栏、窗格与遮罩 |
+| `NavigationPage.xaml` | [NavigationPage.axaml](NavigationPage.axaml) | 12.1.5 的导航、命令栏与模态部件，使用 Material 栏与图标 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -86,8 +88,25 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - `Page` 在 `Padding` 或 `SafeAreaPadding` 变化时更新正文。`ContentPage` 在启用自动安全区时逐边取
   两者的较大值，关闭时直接使用 `Padding`。原生控件将结果写入正文部件，两个命令栏沿页面边缘停靠。
 - `NativeContentPageThemeTests` 在纯 Material 环境验证部件及正文的实际边界、动态槽位、键鼠、明暗和本地覆盖。
-  后续验证嵌套页面时，可复用不对称四边的夹具，分别核对宿主传给子页的 `SafeAreaPadding`、
-  正文 presenter 的 `Padding` 和正文在子页内的边界。当前夹具直接设置子页的原生属性。
+
+### DrawerPage 与 NavigationPage 模板契约
+
+- `DrawerPage` 通过 `PART_SplitView` 应用摆放方向、模式、长度和抽屉底色。`IsOpen` 与
+  `IsPaneOpen` 双向绑定。默认遮罩使用 `Comp.Scrim.ContainerColor`，由原生 `PART_Backdrop`
+  处理指针按下。设置遮罩时，内层 SplitView 的透明命中层把按下交给 DrawerPage；
+  清空遮罩后仍由 SplitView 原生的外部释放路径关闭。
+- Avalonia 12.1.5 的外部指针释放先改变 SplitView 的 `IsPaneOpen`，再经双向绑定写回 DrawerPage。
+  `Closing` 取消时，`IsOpen` 保持开启，SplitView 当次仍收起；固定 Fluent 模板可复现相同状态。
+- `NavigationPage` 使用原生前后 presenter 及独立模态 presenter。两种默认 `PageSlide`、
+  导航生命周期、取消和安全区分配由 Avalonia 管理。栏使用 Material 小型 AppBar 的默认高度、
+  排版和配色，保留各页附加的高度、命令栏、自定义返回内容及 Inset/Overlay 布局。
+  短栏的折叠样式放在顶栏 presenter 的作用域，使放入槽中的 `CommandBar` 响应原生
+  `:nav-bar-compact` 状态；固定 Fluent 模板中同一槽位的标签不会折叠。
+- `NavigationPageMenuIcon` 是原生代码按名称查找的 `StreamGeometry`。导航栈根页由原生代码用它创建
+  `PathIcon` 并更新自动化名称。抽屉依据原生 `:detail-is-navpage` 隐藏顶部、底部栏和紧凑开关。
+  固定的 Fluent 模板在底部摆放时仍显示底栏，Material 模板在该方向也消除重复栏。
+- `NativePageNavigationThemeTests` 用 Fluent 对照原生行为，核对安全区、实际 presenter 与正文边界、
+  高度断点、命令栏槽、导航及模态过渡和取消。菜单与返回的图标以 Light/Dark Skia 像素验证。
 
 ### 刷新指示器模板契约
 
