@@ -4,7 +4,16 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 源码来自 [Shirasagi0012/SmoothScroll.Avalonia](https://github.com/Shirasagi0012/SmoothScroll.Avalonia)
 固定提交 `429c3c685a1e630337024c2500a9814b96fcc10c`，对应原 NuGet `12.0.0.1`；
 保留 [MIT 许可证](LICENSE.txt)及[原始使用说明](README.upstream.md)。
-仓内补丁版本为 `12.0.0.2`，通过 ProjectReference 构建，不依赖原制品覆盖或浮动源码。
+源码构建通过 ProjectReference 引用仓内模块。此模块使用 Material3Expressive 名下的包 ID，
+以便独立仓库继续维护原来的包。首发版本为 `12.0.0.2-m3`。
+
+| 项目 | NuGet 包 ID |
+| --- | --- |
+| Controls | `Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll` |
+| Interaction | `Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll.Interaction` |
+
+升级 Material3Expressive 时，新包会随主库恢复。显式引用了独立 SmoothScroll 包的应用，
+应移除相应的旧引用，避免两个版本的同名程序集进入同一个应用。C# 和 XAML 用法沿用现有命名空间。
 
 ## 仓内扩展
 

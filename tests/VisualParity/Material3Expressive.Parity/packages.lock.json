@@ -217,7 +217,7 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.5, )",
-          "Shirasagi0012.ComposeAnimation.Runtime": "[0.4.0, )"
+          "Shirasagi0012.ComposeAnimation.Runtime": "[0.4.1, )"
         }
       },
       "Shirasagi0012.ComposeAnimation.Runtime": {
@@ -230,7 +230,7 @@
       "Shirasagi0012.ComposeAnimation.TestSupport": {
         "type": "Project",
         "dependencies": {
-          "Shirasagi0012.ComposeAnimation.Avalonia": "[0.4.0, )"
+          "Shirasagi0012.ComposeAnimation.Avalonia": "[0.4.1, )"
         }
       },
       "Shirasagi0012.Material3Expressive.Avalonia": {
@@ -238,12 +238,12 @@
         "dependencies": {
           "Avalonia": "[12.1.5, )",
           "PropertyGenerator.Avalonia": "[1.3.1, )",
-          "Shirasagi0012.ComposeAnimation.Avalonia": "[0.4.0, )",
-          "Shirasagi0012.Material3Expressive.Avalonia.Shadow": "[0.0.3, )",
+          "Shirasagi0012.ComposeAnimation.Avalonia": "[0.4.1, )",
+          "Shirasagi0012.Material3Expressive.Avalonia.Shadow": "[0.1.0, )",
+          "Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll": "[12.0.0.2-m3, )",
           "Shirasagi0012.MaterialColorUtilities": "[0.4.0-alpha, )",
           "Shirasagi0012.MaterialShapes": "[0.1.4, )",
-          "Shirasagi0012.MaterialSymbols.Avalonia.Rounded": "[0.1.2-alpha, )",
-          "Shirasagi0012.SmoothScroll.Avalonia": "[12.0.0.2, )"
+          "Shirasagi0012.MaterialSymbols.Avalonia.Rounded": "[0.1.2-alpha, )"
         }
       },
       "Shirasagi0012.Material3Expressive.Avalonia.Shadow": {
@@ -256,6 +256,19 @@
           "SkiaSharp.NativeAssets.WebAssembly": "[4.154.0, )"
         }
       },
+      "Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.5, )",
+          "Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll.Interaction": "[12.0.0.2-m3, )"
+        }
+      },
+      "Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll.Interaction": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.5, )"
+        }
+      },
       "Shirasagi0012.MaterialShapes": {
         "type": "Project",
         "dependencies": {
@@ -263,19 +276,6 @@
         }
       },
       "Shirasagi0012.MaterialTypography.Roboto": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.1.5, )"
-        }
-      },
-      "Shirasagi0012.SmoothScroll.Avalonia": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.1.5, )",
-          "Shirasagi0012.SmoothScroll.Avalonia.Interaction": "[12.0.0.2, )"
-        }
-      },
-      "Shirasagi0012.SmoothScroll.Avalonia.Interaction": {
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.5, )"

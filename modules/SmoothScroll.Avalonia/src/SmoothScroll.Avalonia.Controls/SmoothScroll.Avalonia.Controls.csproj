@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>12.0.0.2</Version>
+    <Version>12.0.0.2-m3</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
@@ -25,13 +25,13 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <PackageId>Shirasagi0012.SmoothScroll.Avalonia</PackageId>
+    <PackageId>Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll</PackageId>
     <Description>A fork adding features needed for Material3Expressive.Avalonia; Scrolling, panning and zooming smoothly in Avalonia</Description>
     <PackageTags>Avalonia;Smooth;Scroll;ScrollView;ScrollViewer;Pan;Zoom;Control;Xaml</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Shirasagi0012/Material3Expressive.Avalonia</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/Shirasagi0012/SmoothScroll.Avalonia</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/Shirasagi0012/Material3Expressive.Avalonia/tree/main/modules/SmoothScroll.Avalonia</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 

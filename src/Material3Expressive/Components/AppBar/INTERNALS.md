@@ -176,9 +176,9 @@ WindowInsets 是物理 left/top/right/bottom Thickness，桌面默认零；Conte
 
 ## 物理正文与合成连接
 
-Material 的 ScrollViewer 主题使用 SmoothScroll presenter，当前以
-[主库项目](../../Material3Expressive.csproj)中的 Shirasagi0012.SmoothScroll.Avalonia 包接入；
-恢复方式与中央版本见[公共接入](../../../../docs/GETTING_STARTED.md)，不沿用旧记录的子模块 ProjectReference 指引。
+Material 的 ScrollViewer 主题使用 SmoothScroll presenter。
+[主库项目](../../Material3Expressive.csproj)通过 ProjectReference 使用[仓内 SmoothScroll 模块](../../../../modules/SmoothScroll.Avalonia/README.md)。
+恢复方式与中央版本见[公共接入](../../../../docs/GETTING_STARTED.md)。
 职责与批准依据见[普通物理滚动与 AppBar 的合成接入](../../../../docs/DECISIONS.md#普通物理滚动与-appbar-的合成接入)。
 
 指针、直接滚轮与惯性帧经过 SmoothScroll 增量入口，按 pre → 正文 → post 分配。

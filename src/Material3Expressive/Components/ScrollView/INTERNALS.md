@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-- **上游依据**：本组件不是 Compose Material3 控件移植，而是为 `Shirasagi0012.SmoothScroll.Avalonia` 的 `ScrollView` 提供 Material 3 主题集成；滚动条外观遵循 [ScrollBar 维护说明](../ScrollBar/INTERNALS.md)
+- **上游依据**：本组件为[仓内 SmoothScroll 模块](../../../../modules/SmoothScroll.Avalonia/README.md)的 `ScrollView` 提供 Material 3 主题集成。滚动条外观遵循 [ScrollBar 维护说明](../ScrollBar/INTERNALS.md)。
 - **职责映射**：
 
 | 职责 | 本地类型 / 资源 | 对应说明 |

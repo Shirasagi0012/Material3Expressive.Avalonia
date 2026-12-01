@@ -48,6 +48,8 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 发布使用 [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
 及 `NuGet/login@v1` 获取临时 API key。首次运行前，在拥有这些包发布权限的 nuget.org 账户中，
 为本 GitHub 仓库配置 Trusted Publishing，工作流文件名填写 `publish-nuget.yml`。
+首次发布[仓内 SmoothScroll 的两个包](../modules/SmoothScroll.Avalonia/README.md)时，
+策略需允许创建这两个包 ID。
 手动运行时的 `nuget_user` 默认为 `Shirasagi0012`，应与配置 Trusted Publishing 的账户一致；
 不需要配置长期 NuGet API key secret。
 

@@ -81,8 +81,8 @@ jobs:
                     Shirasagi0012.MaterialShapes
                     Shirasagi0012.Material3Expressive.Avalonia.Shadow
                     Shirasagi0012.MaterialTypography.Roboto
-                    Shirasagi0012.SmoothScroll.Avalonia.Interaction
-                    Shirasagi0012.SmoothScroll.Avalonia
+                    Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll.Interaction
+                    Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll
                     Shirasagi0012.Material3Expressive.Avalonia
                   )
                   for package in "${packages[@]}"; do

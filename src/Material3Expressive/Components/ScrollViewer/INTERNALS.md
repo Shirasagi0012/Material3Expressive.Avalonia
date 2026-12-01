@@ -9,7 +9,7 @@
 `SmoothScroll.Avalonia.Controls.ScrollViewerPresenter`；原生 API 合约对应项目固定 Avalonia
 12.1.5。SmoothScroll 原 NuGet 12.0.0.1 缺少异步释放事务；2026-11-09 本轮明确授权下，
 从该制品 nuspec 的固定源码提交导入 [仓内模块](../../../../modules/SmoothScroll.Avalonia/README.md)，
-通过 ProjectReference 使用本地补丁 12.0.0.2。固定来源、许可证及新增协议保留在模块目录，
+通过 ProjectReference 使用本地补丁。固定来源、发布包 ID、许可证及新增协议保留在模块目录，
 不回到旧子模块浮动 HEAD。依赖准备只维护在[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 模板必须保留 `PART_HorizontalScrollBar` / `PART_VerticalScrollBar`，让 Avalonia 接入 range、value、
