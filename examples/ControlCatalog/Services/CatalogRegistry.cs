@@ -372,8 +372,8 @@ public sealed class CatalogRegistry
                         SearchKeywords: ["tabs"]),
                     new("native.scroll-viewer", "scroll-viewport", "ScrollViewer / ScrollBar", "Scrolling viewport and bars", AnchorId: "scroll-viewer", IsSharedEntry: true,
                         SearchKeywords: ["scroll"]),
-                    new("native.primitives", "primitives", "Primitives", "GridSplitter, TableView, TreeView, Window, and RefreshContainer",
-                        SearchKeywords: ["gridsplitter", "tableview", "treeview", "window", "refreshcontainer", "refreshvisualizer"])
+                    new("native.primitives", "primitives", "Primitives", "GridSplitter, TableView, TreeView, PipsPager, Window, and RefreshContainer",
+                        SearchKeywords: ["gridsplitter", "tableview", "treeview", "pips pager", "window", "refreshcontainer", "refreshvisualizer"])
                 ]),
                 new("native.feedback", "Menus & Feedback",
                 [

@@ -16,6 +16,7 @@
 | `Carousel` | ScrollViewer + ItemsPresenter，隐藏滚动条 |
 | `TabStrip` / `TabStripItem` | 默认 WrapPanel、原生选择与 Material 标签项外观 |
 | `TabItem` | 原生标题和图标；Material TabControl 统一呈现栏指示器 |
+| `PipsPager` | 原生分页导航，提供 Material 页点和前后按钮 |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
@@ -75,6 +76,10 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 `TabStripItem` 显示 `Content`，`TabItem` 则显示 `Header` 和 `Icon`，其页内容由 `TabControl` 呈现。
 使用 `ItemsPanel` 调整 `TabStrip` 的排列方向，使用 `Theme` 或 `ItemContainerTheme` 自定义标签项。
 选中状态可通过 `SelectedIndex` 或 `SelectedItem` 绑定。参见 ControlCatalog 的 TabControl → Route Schedule。
+
+`PipsPager` 使用 `NumberOfPages`、`MaxVisiblePips` 和从零开始的 `SelectedPageIndex`。
+可设置 `Orientation`，也可用 `PreviousButtonTheme` 和 `NextButtonTheme` 自定义前后按钮。
+参见 ControlCatalog 的 Primitives → Page Selection。
 
 ## 原生刷新
 

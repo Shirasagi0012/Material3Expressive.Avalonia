@@ -18,6 +18,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `Carousel.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
 | `TabStrip.xaml` | [Layout.axaml](Layout.axaml) | 原样（含默认 `ItemsPanel=WrapPanel`） |
 | `TabItem.xaml`、`TabStripItem.xaml` | [TabRow.axaml](../TabRow/TabRow.axaml) | 原生标题/内容契约配合 Material 标签项外观 |
+| `PipsPager.xaml` | [PipsPager.axaml](PipsPager.axaml) | 12.1.5 的页点列表及导航按钮契约，使用 Material 配色 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -49,6 +50,19 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   [TabRow Token 和模板](../TabRow/INTERNALS.md)。TabStripItem 使用全宽下划线，在纵向面板中仍位于
   每项底边。隐式 TabItem 复用命名标题模板，默认使用短指示器，位于横栏标签底边或竖栏标签的
   对应逻辑侧。Material TabControl 继续由栏统一绘制指示器。
+
+### 分页导航模板契约
+
+- Avalonia 12.1.5 的 `PipsPager.cs` 负责选择、页数、按钮边界状态和滚动动画。
+  `PART_PipsPagerList` 绑定原生的 `TemplateSettings.Pips` 与 `SelectedPageIndex`，使用具体
+  `ScrollViewer`、非虚拟 `StackPanel` 和零间距。原生滚动先查找选中容器来计算偏移，
+  因此关闭 ListBox 的 `AutoScrollToSelectedItem`，由分页控件统一定位。默认 ListBox 和
+  ScrollViewer 主题提供裁剪视口，分页模板仅启用当前轴的隐藏滚动条。
+- 固定 AndroidX 的 Wear Material3 `PageIndicator.kt` 提供圆形页点及两级内容色参考。
+  原生分页控件使用 6 DIP 与 10 DIP 区分未选和选中，并采用 `OnSurfaceVariant` 与 `Primary`。
+  导航按钮复用 Material 文字按钮，键盘焦点使用 `Secondary` 描边。
+- `NativePipsPagerThemeTests` 与 Fluent 对照验证横竖方向、RTL、按钮、选中项及裁剪视口。
+  用户缩减页数并移除选中项时，原生列表先回写 `-1`，Avalonia 12.1.5 会将选择重置到第一页。
 
 ### 刷新指示器模板契约
 

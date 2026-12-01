@@ -5,6 +5,18 @@
              xmlns:local="using:ControlCatalog.Pages.Native"
              x:Class="ControlCatalog.Pages.Native.PrimitivesPage">
   <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Page Selection"
+                          AnchorId="primitives-pips-pager"
+                          ApiTags="PipsPager, NumberOfPages, MaxVisiblePips">
+      <StackPanel Spacing="8">
+        <PipsPager NumberOfPages="{Binding #PageCount.Value}" MaxVisiblePips="5"
+                   AutomationProperties.Name="Page selection" />
+        <TextBlock Text="{Binding #PageCount.Value, StringFormat='Pages: {0:0}'}" />
+        <Slider x:Name="PageCount" Minimum="1" Maximum="20" Value="12"
+                TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Number of pages" />
+      </StackPanel>
+    </controls:ExampleCard>
+
     <controls:ExampleCard Title="Resizable Columns"
                           AnchorId="primitives-splitter"
                           Description="With preview enabled, the columns resize when you release the divider."
