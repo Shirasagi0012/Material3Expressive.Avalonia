@@ -14,6 +14,9 @@ internal sealed partial class CommandBarItemLayout : Panel
     public static readonly FuncValueConverter<Color, IBrush> ContentBrushConverter =
         new(static color => new ImmutableSolidColorBrush(color));
 
+    public static IMultiValueConverter OverflowMinHeightConverter { get; } = new FuncMultiValueConverter<object?, object?>(
+        values => values.ToArray() is [var inOverflow, var primary, var overflow] ? inOverflow is true ? overflow : primary : AvaloniaProperty.UnsetValue);
+
     private Button? _owner;
     private SelectionIndicatorAnimation? _selectionAnimation;
 

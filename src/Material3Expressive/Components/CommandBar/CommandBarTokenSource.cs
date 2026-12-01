@@ -17,6 +17,7 @@ public sealed class CommandBarTokenSource : ITokenSource
         [Comp.CommandBar.InlineItemOuterPadding] = 8d,
         [Comp.CommandBar.IndicatorHorizontalInset] = 8d,
         [Comp.CommandBar.IconLabelSpace] = 4d,
+        [Comp.CommandBar.OverflowItemOuterMinHeight] = new TokenRef(Comp.CommandBar.ItemMinHeight),
         [Comp.CommandBar.OverflowIconLabelSpace] = 8d,
         [Comp.CommandBar.ContainerPadding] = new Thickness(4, 0),
         [Comp.CommandBar.ItemWidthBottom] = 76d,

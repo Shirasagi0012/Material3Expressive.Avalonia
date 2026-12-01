@@ -18,6 +18,7 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<double> InlineItemOuterPadding = new("md.comp.command-bar.inline-item-outer-padding");
             public static readonly MaterialTokenKey<double> IndicatorHorizontalInset = new("md.comp.command-bar.indicator-horizontal-inset");
             public static readonly MaterialTokenKey<double> IconLabelSpace = new("md.comp.command-bar.icon-label-space");
+            public static readonly MaterialTokenKey<double> OverflowItemOuterMinHeight = new("md.comp.command-bar.overflow-item-outer-min-height");
             public static readonly MaterialTokenKey<double> OverflowIconLabelSpace = new("md.comp.command-bar.overflow-icon-label-space");
             public static readonly MaterialTokenKey<Thickness> ContainerPadding = new("md.comp.command-bar.container-padding");
             public static readonly MaterialTokenKey<double> ItemWidthBottom = new("md.comp.command-bar.item-width-bottom");

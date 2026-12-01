@@ -37,6 +37,12 @@ leading icon、8 DIP 图文间距、VerticalItemPadding、ItemMargin、VerticalI
 MinimumInteractiveSize。最低/最高 intrinsic 宽度也消费 Menu 的 MinItemWidth / MaxItemWidth，
 弹出容器使用 StandardContainer、VerticalShape、VerticalPadding 和已有 MenuIntrinsicWidth。
 没有图标时隐藏槽，不保留图文间距。实际图标尺寸仍参与布局，不强制缩放调用方的显式图标。
+
+溢出按钮的原生 MinHeight、绘制容器最小高度、内部交互最小高度与内容留白各自参与测量。
+布局复用 Menu 的弹层最小交互高度，原生 MinHeight 在 Standard 引用原有 ItemMinHeight。
+显式启用 Compact 后，默认普通和切换溢出命令的短行占 44 DIP，内容和留白继续决定较高的行。
+业务样式及本地 MinHeight 仍以原有优先级覆盖默认值。更多入口使用主栏布局。
+
 指示器继续按现有尺寸进度从中心展开、按原有透明度淡入；仅将最终圆角从 Full 改为
 Menu.SelectedItemShape。溢出切换项的 ripple 始终使用同一 SelectedItemShape，
 不随 IsChecked 切换圆角，避免水波纹与正在展开/收缩的选中背景不匹配；普通命令使用 ItemShape。
@@ -75,5 +81,6 @@ CommandBarThemeTests 检查三种标签布局、容器尺寸、进入溢出后�
 可设 M3E_COMMAND_BAR_CAPTURE 导出真实 Skia 截图。
 溢出样式回归直接对照真实 Standard MenuItem 的图标、文字、间距及容器尺寸，
 对照主栏与溢出切换项的四条动画采样，检查 Menu 圆角 Token 的动态覆盖与真实鼠标按压像素变化。
+CommandBarOverflowDensityTests 检查打开时切换资源、固定内层视口的行数、相邻命令点击与键盘焦点。
 NavigationSelectionAnimationTests 对照 Bar / Rail 的四条轨迹。
 自动化通过不证明原生桌面焦点轮廓、屏幕阅读器或所有长文本的人工体验已经验收。

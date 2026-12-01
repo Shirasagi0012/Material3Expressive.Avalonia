@@ -36,6 +36,7 @@ public sealed class CompactDensityTokenSource : ITokenSource
         [Comp.GroupBox.ContentPadding] = new Thickness(16, 12),
         [Comp.GroupBox.HeaderBottomSpacing] = 4d,
 
+        [Comp.CommandBar.OverflowItemOuterMinHeight] = 44d,
         [Comp.CommandBar.SeparatorMargin] = new Thickness(4, 8),
 
         [Comp.Dialog.ContentPadding] = new Thickness(20),
