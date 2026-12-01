@@ -16,7 +16,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `Label.xaml` | [Layout.axaml](Layout.axaml) | 去掉 `Padding=3` |
 | `TransitioningContentControl.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
 | `Carousel.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
-| `TabStrip.xaml` | [Layout.axaml](Layout.axaml) | 原样（含默认 `ItemsPanel=WrapPanel`） |
+| `TabStrip.xaml` | [Layout.axaml](Layout.axaml)、[TabStripIndicator.cs](TabStripIndicator.cs) | 原生 `ItemsPresenter` 和默认 `WrapPanel`，栏级下划线 |
 | `TabItem.xaml`、`TabStripItem.xaml` | [TabRow.axaml](../TabRow/TabRow.axaml) | 原生标题/内容契约配合 Material 标签项外观 |
 | `PipsPager.xaml` | [PipsPager.axaml](PipsPager.axaml) | 12.1.5 的页点列表及导航按钮契约，使用 Material 配色 |
 | `SplitView.xaml` | [SplitView.axaml](SplitView.axaml) | 12.1.5 的窗格占位、内容部件、遮罩与尺寸过渡，使用 Material 配色 |
@@ -58,6 +58,10 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   [TabRow Token 和模板](../TabRow/INTERNALS.md)。TabStripItem 使用全宽下划线，在纵向面板中仍位于
   每项底边。隐式 TabItem 复用命名标题模板，默认使用短指示器，位于横栏标签底边或竖栏标签的
   对应逻辑侧。Material TabControl 继续由栏统一绘制指示器。
+- TabStrip 在布局完成后使用实际选中容器的底边。首次定位、水平折行、已选项随布局变更以及
+  虚拟化容器重新生成时直接就位。同一行和纵向单列的选择切换使用 Material 空间弹簧，重定向时保留速度。
+  动画帧只更新指示器覆盖层的变换。覆盖层接管默认项的下划线时暂时抑制其绘制，
+  选中容器缺失、显式自定义主题或移除覆盖层时恢复项主题的绘制。
 
 ### 分页导航模板契约
 

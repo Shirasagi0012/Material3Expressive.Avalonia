@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -113,13 +114,21 @@ public sealed class NativeTabThemeTests
             Press(window, next.Item1, next.Item2);
             Assert.Same(last, strip.SelectedItem);
             Assert.True(last.IsFocused);
+            Advance(clock, 5);
+            var moving = Center(StripIndicator(strip), window);
+            if (vertical)
+                Assert.InRange(moving.Y, start.Y + first.Bounds.Height / 2, end.Y + last.Bounds.Height / 2 - 2);
+            else
+                Assert.InRange(moving.X, Math.Min(start.X, end.X) + 2, Math.Max(start.X, end.X) - 2);
+
             for (var frame = 0; frame < 40; frame++)
                 clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
             Assert.Equal(1f, Assert.Single(last.GetVisualDescendants().OfType<InsetFocusRingPresenter>()).Progress);
             var dark = ReadPixel(window, last, new Point(0.5, last.Bounds.Height / 2));
             Assert.NotEqual(light, dark);
-            Assert.True(ItemIndicator(last).IsEffectivelyVisible);
+            Assert.Equal(0, ItemIndicator(last).Opacity);
             Assert.False(ItemIndicator(disabled).IsEffectivelyVisible);
+            AssertIndicatorAt(strip, last);
 
             window.MouseDown(start, MouseButton.Right);
             window.MouseUp(start, MouseButton.Right);
@@ -128,8 +137,10 @@ public sealed class NativeTabThemeTests
             window.MouseUp(start, MouseButton.Left);
             Layout(window);
             Assert.Same(first, strip.SelectedItem);
-            Assert.True(ItemIndicator(first).IsEffectivelyVisible);
+            Assert.Equal(0, ItemIndicator(first).Opacity);
             Assert.False(ItemIndicator(last).IsEffectivelyVisible);
+            Advance(clock, 40);
+            AssertIndicatorAt(strip, first);
         }
         finally { window.Close(); }
     }
@@ -149,6 +160,7 @@ public sealed class NativeTabThemeTests
         {
             var generated = Assert.IsType<TabStripItem>(strip.ContainerFromIndex(1));
             Assert.Equal("Route Two", Assert.IsType<TextBlock>(generated.Presenter!.Child).Text);
+            AssertIndicatorAt(strip, Assert.IsType<TabStripItem>(strip.ContainerFromIndex(0)));
             var itemTheme = Theme(window, typeof(TabStripItem));
             var containerTheme = new ControlTheme(typeof(TabStripItem)) { BasedOn = itemTheme };
             containerTheme.Setters.Add(new Setter(TemplatedControl.PaddingProperty, new Thickness(22, 0)));
@@ -167,6 +179,151 @@ public sealed class NativeTabThemeTests
             window.MouseUp(point, MouseButton.Left);
             Assert.Equal("Two", strip.SelectedItem);
             Assert.True(ItemIndicator(generated).IsEffectivelyVisible);
+            Assert.Equal(1, ItemIndicator(generated).Opacity);
+            Assert.Equal(0, StripIndicator(strip).Opacity);
+            AssertIndicatorAt(declared, explicitItem);
+            var themedItem = Assert.IsType<TabStripItem>(declared.ContainerFromIndex(1));
+            Click(window, themedItem);
+            Assert.Equal(0, StripIndicator(declared).Opacity);
+            Assert.Equal(1, ItemIndicator(explicitItem).Opacity);
+            Assert.True(ItemIndicator(themedItem).IsEffectivelyVisible);
+            Assert.Equal(1, ItemIndicator(themedItem).Opacity);
+            Click(window, explicitItem);
+            AssertIndicatorAt(declared, explicitItem);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TabStrip_ClickAndBoundSelectionRetargetFromTheRunningPositionAndVelocity()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new TabStripItem { Content = "One", Width = 70 };
+        var middle = new TabStripItem { Content = "Two", Width = 110 };
+        var last = new TabStripItem { Content = "Three", Width = 130 };
+        var selection = new Border { Tag = 0 };
+        var strip = new TabStrip { Items = { first, middle, last } };
+        using var binding = strip.Bind(SelectingItemsControl.SelectedIndexProperty,
+            new Binding(nameof(Control.Tag)) { Source = selection, Mode = BindingMode.TwoWay });
+        var window = Show(strip);
+        try
+        {
+            AssertIndicatorAt(strip, first);
+            var start = BoundsIn(first, strip);
+            var end = BoundsIn(last, strip);
+            Click(window, last);
+            Assert.Equal(2, Assert.IsType<int>(selection.Tag));
+            Assert.Equal(start.Left, BoundsIn(StripIndicator(strip), strip).Left);
+            Advance(clock, 5);
+            var moving = BoundsIn(StripIndicator(strip), strip);
+            Assert.InRange(moving.Left, start.Left + 2, end.Left - 2);
+            Assert.InRange(moving.Width, start.Width + 2, end.Width - 2);
+            IndicatorPixel(window, StripIndicator(strip));
+
+            selection.Tag = 0;
+            Layout(window);
+            Assert.Same(first, strip.SelectedItem);
+            Assert.Equal(moving, BoundsIn(StripIndicator(strip), strip));
+            Advance(clock, 2);
+            // The spring still travels toward the former target briefly after reversal.
+            Assert.True(BoundsIn(StripIndicator(strip), strip).Left > moving.Left);
+            Advance(clock, 60);
+            AssertIndicatorAt(strip, first);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TabStrip_WrapSnapsBetweenRowsAndTracksResizeAndRemount()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new TabStripItem { Content = "One", Width = 80 };
+        var second = new TabStripItem { Content = "Two", Width = 80 };
+        var third = new TabStripItem { Content = "Three", Width = 80 };
+        var fourth = new TabStripItem { Content = "Four", Width = 80 };
+        var strip = new TabStrip { Items = { first, second, third, fourth } };
+        var host = new StackPanel { Children = { strip } };
+        var window = Show(host);
+        try
+        {
+            window.Width = 170;
+            Layout(window);
+            AssertIndicatorAt(strip, first);
+            Assert.Equal(BoundsIn(first, strip).Left, BoundsIn(third, strip).Left);
+            Assert.True(BoundsIn(third, strip).Top > BoundsIn(first, strip).Top);
+            Click(window, third);
+            AssertIndicatorAt(strip, third);
+
+            Click(window, fourth);
+            Advance(clock, 5);
+            Assert.InRange(BoundsIn(StripIndicator(strip), strip).Left, 2, 78);
+            window.Width = 360;
+            Layout(window);
+            AssertIndicatorAt(strip, fourth);
+            Assert.Equal(BoundsIn(first, strip).Top, BoundsIn(fourth, strip).Top);
+
+            Click(window, first);
+            Advance(clock, 5);
+            var indicator = StripIndicator(strip);
+            host.Children.Clear();
+            Layout(window);
+            Assert.Equal(0, indicator.Opacity);
+            Assert.Equal(1, ItemIndicator(first).Opacity);
+            host.Children.Add(strip);
+            Layout(window);
+            AssertIndicatorAt(strip, first);
+
+            var defaultTemplate = strip.Template;
+            strip.Template = new FuncControlTemplate<TabStrip>((_, scope) =>
+                new ItemsPresenter { Name = "PART_ItemsPresenter", ItemsPanel = strip.ItemsPanel }.RegisterInNameScope(scope));
+            Layout(window);
+            Assert.Equal(1, ItemIndicator(first).Opacity);
+            Assert.DoesNotContain(strip.GetTemplateDescendants().OfType<Control>(), part => part.Name == "PART_Indicator");
+            strip.Template = defaultTemplate;
+            Layout(window);
+            AssertIndicatorAt(strip, first);
+
+            window.Width = 90;
+            Layout(window);
+            Assert.Equal(BoundsIn(first, strip).Left, BoundsIn(second, strip).Left);
+            Click(window, second);
+            AssertIndicatorAt(strip, second);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TabStrip_HidesForAnUnrealizedOrEmptySelectionAndSnapsOnRealization()
+    {
+        using var clock = new MotionTestClockScope();
+        var strip = new TabStrip
+        {
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+            AutoScrollToSelectedItem = false,
+            ItemsSource = Enumerable.Range(0, 60).Select(index => $"Route {index}").ToArray(),
+        };
+        var scroll = new ScrollViewer { Content = strip };
+        var window = Show(scroll);
+        try
+        {
+            AssertIndicatorAt(strip, Assert.IsType<TabStripItem>(strip.ContainerFromIndex(0)));
+            strip.SelectedIndex = 50;
+            Layout(window);
+            Assert.Null(strip.ContainerFromIndex(50));
+            Assert.Equal(0, StripIndicator(strip).Opacity);
+
+            strip.ScrollIntoView(50);
+            Layout(window);
+            var realized = Assert.IsType<TabStripItem>(strip.ContainerFromIndex(50));
+            AssertIndicatorAt(strip, realized);
+            Advance(clock, 5);
+            AssertIndicatorAt(strip, realized);
+
+            strip.ItemsSource = Array.Empty<string>();
+            Layout(window);
+            Assert.Equal(-1, strip.SelectedIndex);
+            Assert.Equal(0, StripIndicator(strip).Opacity);
         }
         finally { window.Close(); }
     }
@@ -261,6 +418,36 @@ public sealed class NativeTabThemeTests
 
     private static Control ItemIndicator(Control item) =>
         Assert.Single(item.GetVisualDescendants().OfType<Control>(), part => part.Name == "PART_ItemIndicator");
+
+    private static Control StripIndicator(TabStrip strip) =>
+        Assert.Single(strip.GetTemplateDescendants().OfType<Control>(), part => part.Name == "PART_Indicator");
+
+    private static void AssertIndicatorAt(TabStrip strip, TabStripItem item)
+    {
+        var indicator = StripIndicator(strip);
+        Assert.Equal(1, indicator.Opacity);
+        Assert.Equal(0, ItemIndicator(item).Opacity);
+        var tab = BoundsIn(item, strip);
+        var actual = BoundsIn(indicator, strip);
+        Assert.Equal(new Rect(tab.Left, tab.Bottom - 3, tab.Width, 3), actual);
+    }
+
+    private static Rect BoundsIn(Control item, Visual relativeTo) =>
+        new Rect(item.Bounds.Size).TransformToAABB(item.TransformToVisual(relativeTo)!.Value);
+
+    private static void Advance(MotionTestClockScope clock, int frames)
+    {
+        for (var frame = 0; frame < frames; frame++)
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+    }
+
+    private static void Click(Window window, Control item)
+    {
+        var point = Center(item, window);
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Layout(window);
+    }
 
     private static SKColor IndicatorPixel(Window window, Control indicator)
     {

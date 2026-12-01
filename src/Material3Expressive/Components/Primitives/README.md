@@ -81,7 +81,8 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 `TabStrip` 可直接声明 `TabStripItem`，也可通过 `ItemsSource` 和 `ItemTemplate` 提供项目。
 `TabStripItem` 显示 `Content`，`TabItem` 则显示 `Header` 和 `Icon`，其页内容由 `TabControl` 呈现。
 使用 `ItemsPanel` 调整 `TabStrip` 的排列方向，使用 `Theme` 或 `ItemContainerTheme` 自定义标签项。
-选中状态可通过 `SelectedIndex` 或 `SelectedItem` 绑定。参见 ControlCatalog 的 TabControl → Route Schedule。
+选中状态可通过 `SelectedIndex` 或 `SelectedItem` 绑定。默认主题的全宽下划线在同行或纵向单列的标签间滑动，
+水平折行时直接移到新项。显式自定义项主题可自行绘制选中效果。参见 ControlCatalog 的 TabRow → Route Schedule。
 
 `PipsPager` 使用 `NumberOfPages`、`MaxVisiblePips` 和从零开始的 `SelectedPageIndex`。
 可设置 `Orientation`，也可用 `PreviousButtonTheme` 和 `NextButtonTheme` 自定义前后按钮。

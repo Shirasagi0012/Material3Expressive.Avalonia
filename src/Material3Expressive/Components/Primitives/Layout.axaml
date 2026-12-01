@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
     <!--
         Structural default themes for Avalonia layout/content primitives. The templates
         preserve the Fluent parts contract. HeaderedContentControl and Label use the
@@ -132,8 +133,15 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Padding="{TemplateBinding Padding}">
-                        <ItemsPresenter Name="PART_ItemsPresenter"
-                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        <Panel>
+                            <ItemsPresenter Name="PART_ItemsPresenter"
+                                            ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            <m3:TabStripIndicator IsHitTestVisible="False" ClipToBounds="True"
+                                IndicatorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorAnimation}}">
+                                <TemplatedControl Name="PART_Indicator" Opacity="0"
+                                    Template="{DynamicResource MaterialSecondaryTabIndicator}" />
+                            </m3:TabStripIndicator>
+                        </Panel>
                     </Border>
                 </ControlTemplate>
             </Setter>
