@@ -1,7 +1,7 @@
 # CommandBar 实现说明
 
 这是维护者确认的原生 CommandBar 主题设计，借用固定 NavigationBar 的胶囊与选择动效，
-不是 Compose 同名组件的直接移植。原生逻辑依据当前 Avalonia 12.1.2 的 CommandBar 源码。
+不是 Compose 同名组件的直接移植。原生逻辑依据当前 Avalonia 12.1.5 的 CommandBar 源码。
 
 ## 模板与布局
 
@@ -26,6 +26,11 @@ PressedStateLayerOpacity 也控制 DrawRipples 的透明度，不可为了关闭
 横排图文主命令使用 InlineContentPadding（左右 12、上下 6 DIP），
 根据实际图标/标签尺寸加内边距测量完整胶囊，再在外侧留出每边 4 DIP 的间隔。
 输入原点使用共享控制器的实际 Surface 坐标转换，不复制导航专用的固定偏移。
+
+[Compact](../../../../docs/DECISIONS.md#42-compact-布局密度预设)收紧主栏分隔符的水平 Margin，
+每个分隔符释放 8 DIP。原生溢出估算扣除容器 Padding，按主题的统一命令宽度预估。
+保留容器 Padding 可以维持既有溢出边界，避免把宽标签移入实际裁剪的主栏。
+溢出分隔符仍消费独立的 `OverflowSeparatorMargin`。
 
 溢出项对齐当前 MaterialVerticalMenuItemTheme 的 Standard 排版：LabelLarge、默认 20 DIP
 leading icon、8 DIP 图文间距、VerticalItemPadding、ItemMargin、VerticalItemHeight 与

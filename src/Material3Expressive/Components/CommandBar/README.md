@@ -53,4 +53,7 @@ hover / focus 的填充状态层关闭；共享控制器不把 pressed 绘制成
 横排图文主命令的胶囊内边距默认左右 12、上下 6 DIP，
 可覆盖 `MaterialTokens.Comp.CommandBar.InlineContentPadding`；纯图标和溢出菜单不使用该值。
 
+Compact 将主栏分隔符的左右留白从每侧 8 DIP 缩至 4 DIP。容器留白、主命令和更多按钮的交互尺寸
+沿用同一主题的默认值。
+
 Catalog 的 `CommandBar demo` 同时展示三种主题。实现与验证边界见 [INTERNALS.md](INTERNALS.md)。

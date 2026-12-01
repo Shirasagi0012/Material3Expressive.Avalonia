@@ -10,10 +10,13 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Tokens;
 using MaterialSymbols;
 using System.Runtime.InteropServices;
 using Xunit;
@@ -22,6 +25,69 @@ namespace Material3Expressive.Tests;
 
 public class CommandBarThemeTests
 {
+    [AvaloniaFact]
+    public void CompactPrimarySeparatorRecoversVisibleWidthWithoutChangingCommandSizesOrOverflow()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new CommandBarToggleButton { Label = "Pin", Icon = new MaterialSymbol { Symbol = MaterialSymbolCodepoint.PushPin } };
+        var second = new CommandBarButton { Label = "Copy", Icon = new MaterialSymbol { Symbol = MaterialSymbolCodepoint.ContentCopy } };
+        var separator = new CommandBarSeparator();
+        var secondarySeparator = new CommandBarSeparator();
+        var secondary = new CommandBarButton { Label = "Properties" };
+        var bar = new CommandBar
+        {
+            Width = 165,
+            PrimaryCommands = [first, separator, second],
+            SecondaryCommands = [secondary, secondarySeparator, new CommandBarButton { Label = "Share" }],
+        };
+        var resource = new MaterialResource();
+        bar.Resources.MergedDictionaries.Add(resource);
+        var window = DialogTests.Show(bar, fluent: true);
+        bar.Theme = (ControlTheme)window.FindResource("MaterialCommandBarIconTheme")!;
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var primary = Part<ItemsControl>(bar, "PART_PrimaryCommands");
+            var more = Part<CommandBarButton>(bar, "PART_OverflowButton");
+            double RightEdgeOfSecond() => second.TranslatePoint(new Point(second.Bounds.Width, 0), primary)!.Value.X;
+            Assert.Equal(new Thickness(4, 0), bar.Padding);
+            Assert.Equal(new Thickness(8), separator.Margin);
+            Assert.Equal(new Size(48, 48), first.Bounds.Size);
+            Assert.Equal(new Size(48, 48), second.Bounds.Size);
+            Assert.Equal(new Size(48, 48), more.Bounds.Size);
+            Assert.Equal(48, bar.Bounds.Height);
+            Assert.Equal(4, RightEdgeOfSecond() - primary.Bounds.Width);
+            var initialOverflow = bar.OverflowItems.ToArray();
+
+            resource.Children.Add(new CompactDensityTokenSource());
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(4, 0), bar.Padding);
+            Assert.Equal(new Thickness(4, 8), separator.Margin);
+            Assert.Equal(new Size(48, 48), first.Bounds.Size);
+            Assert.Equal(new Size(48, 48), second.Bounds.Size);
+            Assert.Equal(new Size(48, 48), more.Bounds.Size);
+            Assert.Equal(48, bar.Bounds.Height);
+            Assert.Equal(primary.Bounds.Width, RightEdgeOfSecond());
+            Assert.Equal(initialOverflow, bar.OverflowItems.ToArray());
+
+            using var frame = window.CaptureRenderedFrame();
+            var clicked = false;
+            second.Click += (_, _) => clicked = true;
+            var point = second.TranslatePoint(new Point(47, 24), window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Assert.True(clicked);
+            bar.IsOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(8, 4), secondarySeparator.Margin);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("MaterialCommandBarStackedTheme", false)]
     [InlineData("MaterialCommandBarStackedTheme", true)]
