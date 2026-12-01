@@ -10,5 +10,5 @@
 
 ## 标题有无
 
-本地转换器 `GroupBoxConverters.HasHeader` 把 null 与空字符串视为无标题，隐藏标题 presenter，其 8 DIP 下边距随之不占空间。
+本地转换器 `GroupBoxConverters.HasHeader` 把 null 与空字符串视为无标题，隐藏标题 presenter，其下边距随之不占空间。
 内置 `StringConverters.IsNotNullOrEmpty` 只处理字符串，控件标题会落到 UnsetValue 回退，因此不用它。

@@ -91,6 +91,37 @@ public sealed class GroupBoxThemeTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData("Contact", 12)]
+    [InlineData(null, 8)]
+    public void CompactScopeReducesGroupSpacingAndPreservesChildBounds(string? header, double savedHeight)
+    {
+        var child = new CheckBox { Content = "Updates" };
+        var group = new GroupBox { Header = header, Content = child };
+        var sibling = new GroupBox { Header = header, Content = new CheckBox { Content = "Updates" } };
+        var resource = new MaterialResource();
+        group.Resources.MergedDictionaries.Add(resource);
+        var window = Show(group, sibling);
+        try
+        {
+            var standardHeight = group.Bounds.Height;
+            var childSize = child.Bounds.Size;
+            resource.Children.Add(new CompactDensityTokenSource());
+            Draw(window);
+            Assert.Equal(standardHeight - savedHeight, group.Bounds.Height);
+            Assert.Equal(standardHeight, sibling.Bounds.Height);
+            Assert.Equal(childSize, child.Bounds.Size);
+            group.Padding = new Thickness(16);
+            Draw(window);
+            Assert.Equal(standardHeight - savedHeight + 8, group.Bounds.Height);
+            group.ClearValue(GroupBox.PaddingProperty);
+            resource.Children.Clear();
+            Draw(window);
+            Assert.Equal(standardHeight, group.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void HeaderTypography_DoesNotLeakIntoContent_AndAppStylesWin()
     {
