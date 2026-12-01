@@ -12,6 +12,12 @@
                           AutomationProperties.Name="Departure date" />
     </controls:ExampleCard>
 
+    <controls:ExampleCard Title="Stay Dates"
+                          AnchorId="native-pickers-stay-dates"
+                          ApiTags="Calendar, SelectionMode, SelectedDates">
+      <Calendar SelectionMode="SingleRange" AutomationProperties.Name="Stay dates" />
+    </controls:ExampleCard>
+
     <controls:ExampleCard Title="Wheel Selection"
                           AnchorId="native-pickers-wheels"
                           Description="The wheels commit their selection when the picker is accepted."

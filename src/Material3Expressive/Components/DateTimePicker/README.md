@@ -1,31 +1,35 @@
-# 原生 DatePicker / TimePicker / CalendarDatePicker 主题
+# 原生 Calendar、DatePicker、TimePicker 和 CalendarDatePicker 主题
 
-加载 Material 主题后，Avalonia 这三个控件使用 Material 颜色、字体、形状和状态反馈。
-选择、弹出、键盘和确认仍然由 Avalonia 12.1.2 的原控件负责。
+加载 Material 主题后，这些 Avalonia 控件使用 Material 颜色、字体、形状和状态反馈。
+日期文化、选择、视图切换、键盘、弹出和确认均由 Avalonia 12.1.5 的原生控件处理。
 
-这不是 Compose 的月历、钟面或时间输入。那些入口见
+Compose 移植控件的用法见
 [DatePicker](../DatePicker/README.md) 和 [TimePicker](../TimePicker/README.md)。
 
-## 会保留的行为
+## 基础用法
 
+```xml
+<StackPanel xmlns="https://github.com/avaloniaui" Spacing="16">
+  <Calendar SelectionMode="SingleRange" />
+  <CalendarDatePicker PlaceholderText="输入日期" />
+  <DatePicker DayVisible="False" />
+  <TimePicker UseSeconds="True" MinuteIncrement="5" SecondIncrement="5" />
+</StackPanel>
+```
+
+## 变体与属性
+
+- `Calendar` 支持月、年、十年视图，以及 `SingleDate`、`SingleRange`、`MultipleRange` 和 `None` 选择模式。通过 `SelectedDates` 读取范围，通过 `BlackoutDates` 设置不可选日期。
 - `DatePicker` 仍是年、月、日滚轮。`DayVisible`、`MonthVisible`、`YearVisible`、`MinYear`、`MaxYear` 继续有效。
   弹出层里的修改先留在 Presenter，点接受才写回 `SelectedDate`，取消则恢复原值。
 - `TimePicker` 仍支持 `ClockIdentifier`、`UseSeconds`、`MinuteIncrement` 和 `SecondIncrement`。接受后才写回 `SelectedTime`。
 - `CalendarDatePicker` 仍是文本框加下拉 `Calendar`。选择一天后写回原生的 `SelectedDate`。
 
-```xml
-<StackPanel xmlns="https://github.com/avaloniaui" Spacing="16">
-  <DatePicker DayVisible="False" />
-  <TimePicker UseSeconds="True" MinuteIncrement="5" SecondIncrement="5" />
-  <CalendarDatePicker PlaceholderText="输入日期" />
-</StackPanel>
-```
+## 内容槽与定制
 
-片段假设窗口已经加载 Material 主题。不需要额外附加属性。
+`Calendar`、`CalendarItem`、`CalendarDayButton` 和 `CalendarButton` 都按控件类型查找默认主题。
+可在应用或局部资源中按类型覆盖主题，独立日历和 `CalendarDatePicker` 的弹出日历都遵循该查找规则。
 
-## 外观范围
+## 使用限制与注意事项
 
-主题替换字段按钮、滚轮项、接受和取消按钮、弹出容器，以及日历的日期和年月按钮。
-滚轮列的显隐、循环和步长仍由原生面板决定。主题不改变这些属性的含义。
-
-颜色尽量使用日期和时间 Token。原生滚轮没有一一对应的 Compose 组件，所以验收标准是 Material 外观下原功能仍然完整，而不是宣称它等于 `TimeScroll` 或月历 `DatePicker`。
+示例只需要加载 `MaterialTheme`。新版 Catalog 的 Native Pickers 页面包含独立日期范围选择和下拉日期选择示例。
