@@ -80,9 +80,12 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 
 ### App.axaml
 
-以下示例与 ControlCatalog、Reply 一样，只加载 `MaterialTheme`。
-如果你的应用使用了尚无 Material 模板的 Avalonia 原生控件，可以引用
-`Avalonia.Themes.Fluent` 并在 `MaterialTheme` 之前加载 `<FluentTheme />`，为这些控件提供模板。
+与 ControlCatalog、Reply 一样，在应用级只加载 `MaterialTheme` 即可。它提供 Avalonia 12.1.5
+默认 Fluent 主题所覆盖的原生类型主题，无需引用 `Avalonia.Themes.Fluent`。独立控件包和应用自定义控件
+按各自的文档加载所需样式。
+
+系统文件选择器由平台绘制。应用启用 Avalonia 的[托管文件选择器](../src/Material3Expressive/Components/Primitives/README.md#托管文件选择器)
+时，选择器和覆写确认会使用 `MaterialTheme`。
 
 ```xml
 <Application xmlns="https://github.com/avaloniaui"

@@ -46,7 +46,7 @@
 <ComboBox IsEditable="True" m3:MaterialComboBox.MenuVariant="Baseline" ItemsSource="{Binding Cities}" />
 ```
 
-应用需要先加载基础主题（Catalog 使用 Fluent），再加载 `MaterialTheme`，这样隐式 `ComboBox` 主题才会替换基础主题。
+在应用级加载 `MaterialTheme` 即可启用隐式 `ComboBox` 主题。
 
 ## 字段轮廓
 
