@@ -10,6 +10,8 @@ public sealed class ComboBoxTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.ComboBox.ItemMinimumContainerHeight] = new TokenRef(Comp.Menu.VerticalItemHeight),
+        [Comp.ComboBox.ItemMinimumInteractiveHeight] = new TokenRef(Comp.Menu.MinimumInteractiveSize),
         [Comp.ComboBox.ItemPadding] = new Thickness(16, 0),
         [Comp.ComboBox.ItemLeadingSpacing] = 8d,
     }.ToFrozenDictionary();

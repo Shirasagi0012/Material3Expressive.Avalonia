@@ -355,8 +355,8 @@
       <Setter Property="Template">
         <ControlTemplate>
           <m3:MenuItemChrome MinimumContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinItemWidth}}"
-              MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalItemHeight}}"
-              MinimumInteractiveHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}"
+              MinimumContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ComboBox.ItemMinimumContainerHeight}}"
+              MinimumInteractiveHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ComboBox.ItemMinimumInteractiveHeight}}"
               ShapeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
               TargetBrush="{TemplateBinding Background}" ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
             <m3:MenuItemChrome.Margin>

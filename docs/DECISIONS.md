@@ -589,7 +589,7 @@ BottomSheet 的真实输入证明：视口跟随面板移动后，缓存旧局�
 首批缩减字段最小高度与留白、列表项行高与留白、小型 Button 和 ToggleButton 的视觉尺寸，
 以及 AlertDialog 内容留白。字体排版和最小交互布局继续使用既有资源。
 
-字段最小高度继续由 TextField、ComboBox 和 NumericUpDown 共享。菜单密度后续独立设计。
+字段最小高度继续由 TextField、ComboBox 和 NumericUpDown 共享。桌面显式选择 Compact 时，默认 Expressive ComboBox 弹层使用组件级 Token 缩减选项的绘制和交互占位。[ComboBox 维护说明](../src/Material3Expressive/Components/ComboBox/INTERNALS.md#已接受的差异)
 MenuBar 通过 `Comp.Menu.BarItemHeight` 保有独立的视觉容器高度，该键在默认主题仍引用
 `Comp.ButtonSmall.ContainerHeight`，在 Compact 设为 40 DIP。
 

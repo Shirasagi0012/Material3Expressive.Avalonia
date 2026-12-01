@@ -87,6 +87,7 @@ RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部�
 - 菜单打开期间字段保持聚焦阶段。项在按下时就拿走焦点，选择要等松开；若这时按空字段回落，标签会先缩回中间再回到顶部。Compose 在菜单展开时把焦点留在锚点上，标签同样停在最小化位置
 - 原先直接使用非虚拟的 `Popup.Close()`，选择后立即关闭；本轮修订为在实际关闭前完成退出，见下文。
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
+- 显式选择 `CompactDensityTokenSource` 时，默认 Expressive 选项的绘制与交互最小高度均为 40 DIP。Standard 的两个 `Comp.ComboBox` 键分别以 `TokenRef` 引用 `Comp.Menu.VerticalItemHeight` 和 `Comp.Menu.MinimumInteractiveSize`，保留从选项资源作用域解析 Menu 键的行为。`MenuItemChrome` 按内容增长，继续让支持文字行保有垂直留白。应用可在单个 ComboBox 的资源中覆写两个组件键。
 - 原决定使用 Avalonia 默认放置和翻转，使菜单保持在窗口内。本轮按菜单宽度变体的实测差异修订，依据和接入点见下文“菜单宽度”
 - 内置箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
 - 早期仅支持 Start，以保留最初只读菜单示例的默认锚点。依据本轮授权和两个固定源中相同的 TextFieldDefaults.kt、TextField.kt、OutlinedTextField.kt，现提供 Inside/Cutout 的展开、收起对齐及始终收起开关，Above 使用收起对齐。轮廓缺口在当前标签进度下按收起端对齐单独计算，RTL 由原生布局镜像处理。默认仍与原先的 Start 一致。早期前后缀缺口的接入见下文；基础菜单可通过 MenuVariant 单独选择

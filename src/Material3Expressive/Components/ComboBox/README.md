@@ -134,6 +134,8 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
 
+桌面视图可以在资源中显式启用 Compact。默认 Expressive 选项的最小行高从 48 DIP 降至 40 DIP，内容较高时选项仍会增长。ControlCatalog 的 **Color & Density** 页面可并排查看两种密度。[Compact 接入方式](../../../../docs/GETTING_STARTED.md#compact-布局密度)
+
 两种选项都接受 `MenuAppearance.InteractionSource`。可监听原生指针和焦点事件，
 或向源发送配对的 `Press` / `Release` 来显示反馈。外部反馈不会更改选项或关闭菜单。
 源属于每个选项容器；设为 null 后使用该模板自己的交互源。Catalog 会显示预览选项收到的事件。

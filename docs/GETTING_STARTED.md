@@ -231,9 +231,9 @@ IconButton 保留 `Symbol="Save"` 的专用入口。默认尺寸的继承与布�
 
 ### Compact 布局密度
 
-在应用、窗口或局部视图的资源中合并下面的 `MaterialResource`。Compact 首批覆盖文本字段、
-ComboBox 输入框、数值字段最小高度、列表项、小型 Button 和 ToggleButton，以及 AlertDialog 的内容留白。
-最小交互布局尺寸仍由组件和 `MaterialInteractiveSize.Minimum` 控制。
+在应用、窗口或局部视图的资源中合并下面的 `MaterialResource`。Compact 提供更紧凑的文本字段、
+ComboBox 输入框、数值字段、列表项、小型 Button 和 ToggleButton，以及 AlertDialog 内容留白。
+桌面资源作用域启用 Compact 后，默认 Expressive ComboBox 的选项采用 40 DIP 的绘制与交互最小高度。
 
 ```xml
 <Grid.Resources>

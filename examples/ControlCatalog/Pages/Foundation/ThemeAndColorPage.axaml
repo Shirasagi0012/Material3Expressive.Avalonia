@@ -21,6 +21,16 @@
         <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
                  m3:MaterialTextField.Label="Workspace"
                  Text="examples/ControlCatalog" />
+        <ComboBox m3:MaterialComboBox.Label="Time zone" AutomationProperties.Name="Time zone"
+                  SelectedIndex="0" MaxDropDownHeight="256">
+          <ComboBoxItem>Local time</ComboBoxItem>
+          <ComboBoxItem>UTC</ComboBoxItem>
+          <ComboBoxItem>Los Angeles</ComboBoxItem>
+          <ComboBoxItem>New York</ComboBoxItem>
+          <ComboBoxItem>London</ComboBoxItem>
+          <ComboBoxItem>Taipei</ComboBoxItem>
+          <ComboBoxItem>Tokyo</ComboBoxItem>
+        </ComboBox>
         <StackPanel Spacing="2">
           <m3:SegmentedListItem Content="Appearance"
                                 SupportingContent="Seed color, contrast, and theme"

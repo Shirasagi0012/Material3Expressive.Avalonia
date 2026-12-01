@@ -6,7 +6,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Tokens;
 
-/// <summary>Optional compact layout values for fields, list items, small buttons and alert dialogs.</summary>
+/// <summary>Optional compact layout values for fields, Expressive ComboBox options, list items, small buttons and alert dialogs.</summary>
 public sealed class CompactDensityTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
@@ -14,6 +14,9 @@ public sealed class CompactDensityTokenSource : ITokenSource
         [Comp.TextField.MinimumHeight] = 48d,
         [Comp.TextField.ContentPadding] = new Thickness(16, 12),
         [Comp.TextField.WithLabelContentPadding] = new Thickness(16, 4),
+
+        [Comp.ComboBox.ItemMinimumContainerHeight] = 40d,
+        [Comp.ComboBox.ItemMinimumInteractiveHeight] = 40d,
 
         [Comp.ListItem.OneLineHeight] = 48d,
         [Comp.ListItem.TwoLineHeight] = 64d,
