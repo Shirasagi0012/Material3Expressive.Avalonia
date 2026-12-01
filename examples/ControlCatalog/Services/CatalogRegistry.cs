@@ -112,6 +112,9 @@ public sealed class CatalogRegistry
         Register("divider", "Separator", "Separate neighboring sections or actions.", HeroArtworkKind.Native,
             "Native/SeparatorPage.axaml", "src/Material3Expressive/Components/Divider/README.md",
             _ => new SeparatorPage());
+        Register("content-page", "ContentPage", "Host page content with optional top and bottom command bars.", HeroArtworkKind.Native,
+            "Native/ContentPageDemo.axaml", "src/Material3Expressive/Components/Primitives/README.md",
+            _ => new ContentPageDemo());
         Register("primitives", "Primitives", "Resize panes, present tables, and browse folders using native controls.", HeroArtworkKind.Native,
             "Native/PrimitivesPage.axaml", "src/Material3Expressive/Components/Primitives/README.md",
             _ => new PrimitivesPage());
@@ -372,6 +375,7 @@ public sealed class CatalogRegistry
                         SearchKeywords: ["tabs"]),
                     new("native.scroll-viewer", "scroll-viewport", "ScrollViewer / ScrollBar", "Scrolling viewport and bars", AnchorId: "scroll-viewer", IsSharedEntry: true,
                         SearchKeywords: ["scroll"]),
+                    new("native.content-page", "content-page", "ContentPage", "Page content and command bars"),
                     new("native.primitives", "primitives", "Primitives", "GridSplitter, SplitView, TableView, TreeView, PipsPager, Window, and RefreshContainer",
                         SearchKeywords: ["gridsplitter", "splitview", "tableview", "treeview", "pips pager", "window", "refreshcontainer", "refreshvisualizer"])
                 ]),

@@ -159,6 +159,7 @@
     <StyleInclude Source="/Components/Primitives/Layout.axaml" />
     <StyleInclude Source="/Components/Primitives/PipsPager.axaml" />
     <StyleInclude Source="/Components/Primitives/SplitView.axaml" />
+    <StyleInclude Source="/Components/Primitives/ContentPage.axaml" />
     <StyleInclude Source="/Components/Primitives/RefreshVisualizer.axaml" />
     <StyleInclude Source="/Components/Primitives/TreeViewItem.axaml" />
     <StyleInclude Source="/Components/Primitives/Infrastructure.axaml" />

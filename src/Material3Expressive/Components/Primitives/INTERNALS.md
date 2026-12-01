@@ -20,6 +20,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `TabItem.xaml`、`TabStripItem.xaml` | [TabRow.axaml](../TabRow/TabRow.axaml) | 原生标题/内容契约配合 Material 标签项外观 |
 | `PipsPager.xaml` | [PipsPager.axaml](PipsPager.axaml) | 12.1.5 的页点列表及导航按钮契约，使用 Material 配色 |
 | `SplitView.xaml` | [SplitView.axaml](SplitView.axaml) | 12.1.5 的窗格占位、内容部件、遮罩与尺寸过渡，使用 Material 配色 |
+| `ContentPage.xaml` | [ContentPage.axaml](ContentPage.axaml) | 12.1.5 的正文与命令栏部件，使用 `Surface` 和 `OnSurface` |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -75,6 +76,18 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   遮罩复用 `Comp.Scrim.ContainerColor`。窗格内容保留原生焦点路径。
 - `NativeSplitViewThemeTests` 在纯 Material 窗口中验证布局、尺寸过渡、内容回收、真实输入和明暗渲染，
   并用 Fluent 对照原生布局与输入契约。
+
+### ContentPage 模板契约
+
+- 依据 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
+  `src/Avalonia.Controls/Page/{ContentPage,Page,SafeAreaPaddingExtensions}.cs` 和上表对应模板。
+  `ContentPage.OnApplyTemplate` 要求 `PART_ContentPresenter` 为原生 `ContentPresenter`，并查找
+  可选的上下命令栏部件。`UpdateCommandBars` 更新两栏的内容与可见性，正文部件填充剩余空间。
+- `Page` 在 `Padding` 或 `SafeAreaPadding` 变化时更新正文。`ContentPage` 在启用自动安全区时逐边取
+  两者的较大值，关闭时直接使用 `Padding`。原生控件将结果写入正文部件，两个命令栏沿页面边缘停靠。
+- `NativeContentPageThemeTests` 在纯 Material 环境验证部件及正文的实际边界、动态槽位、键鼠、明暗和本地覆盖。
+  后续验证嵌套页面时，可复用不对称四边的夹具，分别核对宿主传给子页的 `SafeAreaPadding`、
+  正文 presenter 的 `Padding` 和正文在子页内的边界。当前夹具直接设置子页的原生属性。
 
 ### 刷新指示器模板契约
 

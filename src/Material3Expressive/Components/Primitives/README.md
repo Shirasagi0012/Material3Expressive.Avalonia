@@ -18,6 +18,7 @@
 | `TabItem` | 原生标题和图标；Material TabControl 统一呈现栏指示器 |
 | `PipsPager` | 原生分页导航，提供 Material 页点和前后按钮 |
 | `SplitView` | 原生可收起的窗格与正文，使用 Material 窗格底色与遮罩 |
+| `ContentPage` | 原生页面内容与上下命令栏，使用 Material 表面与内容色 |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
@@ -99,6 +100,10 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 - 颜色走 Token：例如覆盖 `MaterialTokens.Sys.Color.Surface` 会同时改变 `Window` 与 `PopupRoot` 背景。
 - 单个控件优先设置其原生属性（如 `GridSplitter.Background`）；需要统一外观时再覆盖对应 sys 颜色。
 - `SplitView` 可通过 `PaneBackground` 和 `Background` 分别定制窗格与底色。示例见 ControlCatalog 的 Primitives → SplitView。
+- `ContentPage` 的 `Content` 与 `ContentTemplate` 呈现正文，`TopCommandBar` 和 `BottomCommandBar` 可直接放置
+  原生 `CommandBar`。默认自动应用安全区，逐边取 `Padding` 与 `SafeAreaPadding` 的较大值作为正文内边距。
+  将 `AutomaticallyApplySafeAreaPadding` 设为 `False` 时，正文使用 `Padding`。可用本地画刷或显式 `Theme` 定制页面。
+  示例见 ControlCatalog 的 Native Controls → ContentPage。
 - `SelectableTextBlock` 的选择色复用 `Comp.FilledTextField.SelectionColor`（`Primary` 40% alpha），
   与 TextField 的选择语义一致；需要单独颜色时设置 `SelectionBrush`。
 
