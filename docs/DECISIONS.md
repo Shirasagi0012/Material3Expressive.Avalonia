@@ -589,9 +589,11 @@ BottomSheet 的真实输入证明：视口跟随面板移动后，缓存旧局�
 首批缩减字段最小高度与留白、列表项行高与留白、小型 Button 和 ToggleButton 的视觉尺寸，
 以及 AlertDialog 内容留白。字体排版和最小交互布局继续使用既有资源。
 
-字段最小高度继续由 TextField、ComboBox 和 NumericUpDown 共享。桌面显式选择 Compact 时，默认 Expressive ComboBox 弹层使用组件级 Token 缩减选项的绘制和交互占位。[ComboBox 维护说明](../src/Material3Expressive/Components/ComboBox/INTERNALS.md#已接受的差异)
-MenuBar 通过 `Comp.Menu.BarItemHeight` 保有独立的视觉容器高度，该键在默认主题仍引用
-`Comp.ButtonSmall.ContainerHeight`，在 Compact 设为 40 DIP。
+Compact 以组件键表达布局职责。Standard 的新键通过 `TokenRef` 保留原有局部覆写关系；引用链中的每一跳从消费控件的资源作用域查找。TextField、ComboBox 闭合字段、NumericUpDown 和 ButtonSpinner 继续复用字段键。
+
+维护者允许桌面显式选择 Compact 时减少弹层选项行的交互占位。默认 Expressive ComboBox 和 AutoCompleteBox 建议行使用各自的 40 DIP 下限。Vertical／Expressive 菜单和 CommandBar 溢出命令共享纵向交互下限 44 DIP。MenuBar 的最小宽度和交互高度仍读取原有 Menu 键，其视觉高度键在 Standard 引用 `Comp.ButtonSmall.ContainerHeight`，在 Compact 取 40 DIP。
+
+GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容器留白收紧布局。维护者选择保留树标题和表格数据行的可点高度，以及原生日期／时间选择器闭合按钮的 56 DIP 下限。[组件与变体覆盖表](COMPACT_DENSITY.md)
 
 ## 43. 状态式文本输入的输出区段样式
 
