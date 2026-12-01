@@ -116,7 +116,8 @@ sealed record FooterArrangement : NavigationRailArrangement
 配置变化时替换排列对象；不在回调内修改控件或启动动画。普通与 Modal 使用同一接口。
 Catalog 的“自定义目的地排列”可切换末项靠底，并同步到模态示例。原有静态成员和 SpacedBy 不需要迁移。
 
-WindowInsets 为物理 Thickness，桌面默认零，RTL 不交换物理边；ContentPadding 为逻辑边，默认顶部 44 DIP。
+`WindowInsets` 为物理 Thickness，桌面默认零，RTL 不交换物理边。`ContentPadding` 为逻辑边，默认顶部 Standard 为 44 DIP，
+Compact 为 32 DIP。Compact 的 Header 间距为 32 DIP，收起时的默认项间距为 2 DIP。模态 Rail 采用同一组默认值。
 Background / Foreground / CornerRadius 控制容器。Item 可分别覆盖 SelectedIconColor、IndicatorColor、
 两种位置的 SelectedTextColorTopIconPosition / SelectedTextColorStartIconPosition，以及未选中和禁用内容色。
 环境 Foreground 不能代替这些状态色；统一定制见[公共 Token 接入](../../../../docs/GETTING_STARTED.md)。

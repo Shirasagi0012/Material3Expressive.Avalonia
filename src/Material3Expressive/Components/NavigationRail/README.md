@@ -73,7 +73,8 @@ Rail 的 `Background` / `Foreground` 控制容器和环境色，Foreground 也�
 动态主题统一定制见[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 `WindowInsets` 是物理 left/top/right/bottom，桌面默认零，RTL 不交换物理边。
-Rail 默认上/下留白各 4 DIP、项间距 4 DIP、Header 到第一项 16 DIP。需要展开布局、横向标签或不同整组排列时，
+Rail 默认上/下留白各 4 DIP。Standard 和 Compact 的项间距分别为 4 和 2 DIP，Header 到第一项分别为 16 和 8 DIP。
+需要展开布局、横向标签或不同整组排列时，
 使用 Wide Rail 的公开入口，不以替换窄 Rail 布局面板模拟。
 
 `NavigationRailItem.InteractionSource` 接受 `MaterialInteractionSource`，null 使用内部源。可以与 TooltipLabel 共享：

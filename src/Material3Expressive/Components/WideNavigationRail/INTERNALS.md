@@ -48,6 +48,8 @@ Wide 和 Modal 共用这一 Item 模板，展开、收起及位置动画期间�
   旧轨迹不会写回新 layout；隐藏 rail 打开后，宽度弹簧从新 layout 的当前目标开始，
   不会因脱离过程中 token 短暂回落到 0 把表面缩到 0 而 scrim 仍淡入。
   默认宽度收起 96、展开至少 220、至多 360 DIP；header 与项内容决定是否继续增宽。
+  Compact 下，默认顶部内容留白和 header 间距各为 32 DIP，收起时项间距为 2 DIP。
+  内联栏和模态弹层消费同组容器 Token，显式 `ContentPadding` 优先于默认顶部留白。
   横向像素取整、保存展开最大宽、反向时的宽度约束和逐项测量顺序按上游保留。
   物理像素转回 Avalonia DIP 时使用原始 double 布局缩放，避免 float 除法误差被默认 LayoutRounding
   再向上取整成额外 1 像素，影响分数缩放下展开/收起动画的项高度、居中位置和排列。

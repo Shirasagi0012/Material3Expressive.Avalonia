@@ -29,8 +29,9 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 ## 布局、反馈与动画
 
 - `NavigationRail.axaml` 组合 MaterialSurface、header、Insets Border 和 ItemsPresenter。
-  `NavigationRailLayout` 保留填满有限高度、80 DIP 最小宽、上下各 4 DIP、item 间距 4 DIP、
-  header 到第一项 16 DIP 的关系。
+  `NavigationRailLayout` 填满有限高度，标准布局的最小宽为 80 DIP，上下各留 4 DIP，项间距为 4 DIP，
+  header 到第一项的间距为 16 DIP。Compact 下默认项间距为 2 DIP，header 间距为 8 DIP。
+  项间距由默认 `ItemsPanel` 消费。自定义面板使用其自身的布局规则。
 - `NavigationRailItemLayout` 翻译 placeIcon / placeLabelAndIcon：独立测量 icon、label、
   动画指示器与完整 ripple 区域；保留实际 icon 尺寸推导 pill、至少 4 DIP 垂直留白、
   受约束布局和按物理像素舍入。selected-only label 在 sizeProgress 为零时不绘制。

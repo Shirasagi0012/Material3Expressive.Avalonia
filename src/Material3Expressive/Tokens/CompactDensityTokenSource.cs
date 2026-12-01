@@ -33,6 +33,12 @@ public sealed class CompactDensityTokenSource : ITokenSource
         [Comp.Menu.BarItemHeight] = 40d,
         [Comp.Menu.PopupItemMinimumInteractiveHeight] = 44d,
 
+        [Comp.NavigationRail.ItemSpacing] = 2d,
+        [Comp.NavigationRail.HeaderItemSpacing] = 8d,
+        [Comp.WideNavigationRail.TopSpace] = 32d,
+        [Comp.WideNavigationRail.HeaderSpace] = 32d,
+        [Comp.WideNavigationRail.CollapsedItemVerticalSpace] = 2d,
+
         [Comp.GroupBox.ContentPadding] = new Thickness(16, 12),
         [Comp.GroupBox.HeaderBottomSpacing] = 4d,
 
