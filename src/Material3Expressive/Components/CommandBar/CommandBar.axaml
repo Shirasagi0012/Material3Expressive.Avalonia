@@ -104,19 +104,20 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="MinHeight">
-          <MultiBinding Converter="{x:Static m3:CommandBarItemLayout.OverflowMinHeightConverter}">
-            <ReflectionBinding Path="IsInOverflow" RelativeSource="{RelativeSource Self}" />
-            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinHeight}" />
-            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+CommandBar.OverflowItemOuterMinHeight}" />
-          </MultiBinding>
-        </Setter>
+        <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinHeight}}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+CommandBar.UnselectedIconColor}}" />
       </ControlTheme>
       <ControlTheme x:Key="{x:Type CommandBarButton}" TargetType="CommandBarButton" BasedOn="{StaticResource MaterialCommandBarItemBaseTheme}">
         <Setter Property="Template" Value="{StaticResource MaterialCommandBarButtonTemplate}" />
+        <Setter Property="MinHeight">
+          <MultiBinding Converter="{x:Static m3:CommandBarItemLayout.OverflowMinHeightConverter}">
+            <Binding x:CompileBindings="True" Path="$self.IsInOverflow" />
+            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinHeight}" />
+            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+CommandBar.OverflowItemOuterMinHeight}" />
+          </MultiBinding>
+        </Setter>
         <Style Selector="^[IsCompact=True][IsInOverflow=False]">
           <Setter Property="ToolTip.Tip" Value="{Binding Label, RelativeSource={RelativeSource Self}}" />
         </Style>
@@ -140,6 +141,13 @@
       </ControlTheme>
       <ControlTheme x:Key="{x:Type CommandBarToggleButton}" TargetType="CommandBarToggleButton" BasedOn="{StaticResource MaterialCommandBarItemBaseTheme}">
         <Setter Property="Template" Value="{StaticResource MaterialCommandBarToggleButtonTemplate}" />
+        <Setter Property="MinHeight">
+          <MultiBinding Converter="{x:Static m3:CommandBarItemLayout.OverflowMinHeightConverter}">
+            <Binding x:CompileBindings="True" Path="$self.IsInOverflow" />
+            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinHeight}" />
+            <m3:Token Key="{x:Static m3:MaterialTokens+Comp+CommandBar.OverflowItemOuterMinHeight}" />
+          </MultiBinding>
+        </Setter>
         <Style Selector="^[IsCompact=True][IsInOverflow=False]">
           <Setter Property="ToolTip.Tip" Value="{Binding Label, RelativeSource={RelativeSource Self}}" />
         </Style>
