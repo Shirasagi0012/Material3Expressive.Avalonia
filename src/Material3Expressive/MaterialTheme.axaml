@@ -50,6 +50,7 @@
                     <m3:FloatingToolbarTokenSource />
                     <m3:TextFieldTokenSource />
                     <m3:ComboBoxTokenSource />
+                    <m3:AutoCompleteBoxTokenSource />
                     <m3:ButtonSpinnerTokenSource />
                     <m3:ChipTokenSource />
                     <m3:TabRowTokenSource />

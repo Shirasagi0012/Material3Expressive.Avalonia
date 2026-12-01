@@ -13,12 +13,18 @@
                  SelectedItem="{Binding Destination}" />
 ```
 
+## 变体与属性
+
 本地数据使用 `ItemsSource`。异步数据使用原生 `AsyncPopulator`，回调接收查询文本和取消令牌。
 `IsTextCompletionEnabled` 控制行内文字补全，`MaxDropDownHeight` 可限制建议弹层的高度。
+启用 Compact 的作用域内，短建议行的最小高度为 40 DIP。较高的候选内容仍可撑高建议行。
 
 ## 内容槽与定制
 
 对象候选可用 `ItemTemplate` 控制建议行内容，用 `ValueMemberBinding` 提供供筛选及填入编辑器的文本。
 `InnerLeftContent` 和 `InnerRightContent` 沿用原生输入内容槽。实例可通过 `Theme` 使用自己的控件主题。
 
+## 使用限制与注意事项
+
 Catalog 示例位于 **Native → Inputs & Selection → AutoCompleteBox**。
+内部机制见 [INTERNALS.md](INTERNALS.md)。

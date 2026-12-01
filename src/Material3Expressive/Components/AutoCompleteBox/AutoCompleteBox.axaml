@@ -57,7 +57,7 @@
                         <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                           <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.Text}}" />
                           <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ItemShape}}" />
-                          <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}" />
+                          <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AutoCompleteBox.SuggestionMinimumHeight}}" />
                           <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineItemPadding}}" />
                           <Setter Property="Margin" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ItemMargin}}" />
                           <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />

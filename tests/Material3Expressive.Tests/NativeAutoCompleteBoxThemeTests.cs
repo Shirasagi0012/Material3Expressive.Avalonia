@@ -290,8 +290,10 @@ public sealed class NativeAutoCompleteBoxThemeTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ExplicitThemeCanSupplyItsOwnTemplate()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplicitThemeCanSupplyItsOwnTemplate(bool compact)
     {
         var template = new FuncControlTemplate<AutoCompleteBox>((_, scope) =>
         {
@@ -306,6 +308,8 @@ public sealed class NativeAutoCompleteBoxThemeTests
                 Setters = { new Setter(TemplatedControl.TemplateProperty, template) },
             },
         };
+        if (compact)
+            AddCompact(box);
         var window = Show(box, fluent: false);
         try
         {
@@ -318,6 +322,222 @@ public sealed class NativeAutoCompleteBoxThemeTests
             Assert.Equal("Ta", box.Text);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OpenSuggestionsRemeasureWithScopedDensityAndKeepStandardMenuOverrides()
+    {
+        var box = DestinationBox();
+        var sibling = DestinationBox();
+        var resources = new MaterialResource();
+        var scope = new StackPanel { Children = { box } };
+        scope.Resources.MergedDictionaries.Add(resources);
+        var window = Show(new StackPanel { Children = { scope, sibling } }, fluent: false);
+        try
+        {
+            var (editor, popup, list) = Parts(box);
+            var editorSize = editor.Bounds.Size;
+            TypeQuery(box, window);
+            AssertRows(list, 48, 5);
+
+            var first = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+            var rowWidth = first.Bounds.Width;
+            var fontSize = first.FontSize;
+            var compact = new CompactDensityTokenSource();
+            var minimum = new MaterialTokenKey<double>("test.suggestion.minimum-height");
+            scope.Resources[MaterialTokens.Comp.Menu.MinimumInteractiveSize] = new TokenRef(minimum);
+            scope.Resources[minimum] = 52d;
+            Layout(window);
+            AssertRows(list, 52, 4);
+
+            box.Resources[minimum] = 54d;
+            Layout(window);
+            AssertRows(list, 54, 4);
+
+            resources.Children.Add(compact);
+            Layout(window);
+            AssertRows(list, 40, 6);
+            Assert.Equal(rowWidth, first.Bounds.Width);
+            Assert.Equal(fontSize, first.FontSize);
+
+            var compactEditorSize = editor.Bounds.Size;
+            box.Resources[MaterialTokens.Comp.AutoCompleteBox.SuggestionMinimumHeight] = 46d;
+            Layout(window);
+            AssertRows(list, 46, 5);
+            Assert.Equal(compactEditorSize, editor.Bounds.Size);
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(popup.IsOpen);
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Assert.True(popup.IsOpen);
+            AssertRows(list, 46, 5);
+
+            box.Resources.Remove(MaterialTokens.Comp.AutoCompleteBox.SuggestionMinimumHeight);
+            Layout(window);
+            AssertRows(list, 40, 6);
+            resources.Children.Remove(compact);
+            Layout(window);
+            AssertRows(list, 54, 4);
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(popup.IsOpen);
+            Assert.Equal(editorSize, editor.Bounds.Size);
+
+            resources.Children.Add(compact);
+            TypeQuery(sibling, window);
+            AssertRows(Parts(sibling).List, 48, 5);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactAdjacentSuggestionsCommitAtTheSharedBoundary(bool touch)
+    {
+        var box = DestinationBox();
+        AddCompact(box);
+        var window = Show(box, fluent: false);
+        try
+        {
+            var (editor, popup, list) = Parts(box);
+            foreach (var (offset, index) in new[] { (-1d, 1), (1d, 2) })
+            {
+                TypeQuery(box, window);
+                Assert.Null(box.SelectedItem);
+                AssertRows(list, 40, 6);
+                var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(2));
+                var root = TopLevel.GetTopLevel(row)!;
+                var point = row.TranslatePoint(new Point(row.Bounds.Width / 2, offset), root)!.Value;
+                if (touch)
+                {
+                    using var tap = root.TouchBegin(point);
+                    Assert.True(popup.IsOpen);
+                    root.TouchEnd(tap, point);
+                }
+                else
+                {
+                    root.MouseMove(point);
+                    root.MouseDown(point, MouseButton.Left);
+                    root.MouseUp(point, MouseButton.Left);
+                }
+                Layout(window);
+                Assert.False(popup.IsOpen);
+                Assert.Equal($"Destination {index + 1}", box.SelectedItem);
+                Assert.Equal(box.SelectedItem, editor.Text);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CompactSuggestionsPreserveNativeKeyboardPreviewCancelAndCommit()
+    {
+        var box = DestinationBox();
+        AddCompact(box);
+        var window = Show(box, fluent: false);
+        try
+        {
+            var (editor, popup, list) = Parts(box);
+            TypeQuery(box, window);
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal("Destination 2", list.SelectedItem);
+            Press(window, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal("Destination 1", editor.Text);
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(popup.IsOpen);
+            Assert.Equal("De", editor.Text);
+            Assert.Null(box.SelectedItem);
+            Assert.True(editor.IsFocused);
+
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Press(window, Key.Enter, PhysicalKey.Enter);
+            Assert.False(popup.IsOpen);
+            Assert.Equal("Destination 1", box.SelectedItem);
+            Assert.Equal(box.SelectedItem, editor.Text);
+            Assert.True(editor.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CompactSuggestionsMeasureWrappedAndSupportingTextAtALargerFontInRtl()
+    {
+        var box = DestinationBox();
+        box.FlowDirection = FlowDirection.RightToLeft;
+        box.ItemTemplate = new FuncDataTemplate<string>((item, _) => new StackPanel
+        {
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = $"{item} with a long label that needs to wrap",
+                    FontSize = 24,
+                    LineHeight = 30,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                new TextBlock { Text = "Supporting details", LineHeight = 24 },
+            },
+        });
+        var window = Show(box, fluent: false);
+        try
+        {
+            TypeQuery(box, window);
+            var (_, _, list) = Parts(box);
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+            var height = row.Bounds.Height;
+            Assert.True(height > 48);
+            AddCompact(box);
+            Layout(window);
+
+            var surface = Assert.Single(row.GetVisualDescendants().OfType<MaterialSurface>());
+            var blocks = row.GetVisualDescendants().OfType<TextBlock>().ToArray();
+            Assert.Equal(FlowDirection.RightToLeft, row.FlowDirection);
+            Assert.Equal(height, row.Bounds.Height);
+            Assert.Equal(height, surface.Bounds.Height);
+            Assert.Equal(24, blocks[0].FontSize);
+            Assert.True(blocks[0].Bounds.Height > blocks[0].LineHeight);
+            Assert.True(blocks[1].TranslatePoint(new Point(0, blocks[1].Bounds.Height), surface)!.Value.Y <= height);
+        }
+        finally { window.Close(); }
+    }
+
+    private static AutoCompleteBox DestinationBox() => new()
+    {
+        Width = 220,
+        MaxDropDownHeight = 244,
+        MinimumPrefixLength = 2,
+        FilterMode = AutoCompleteFilterMode.StartsWith,
+        ItemsSource = Enumerable.Range(1, 12).Select(index => $"Destination {index}").ToArray(),
+    };
+
+    private static void AddCompact(Control scope)
+    {
+        var resources = new MaterialResource();
+        resources.Children.Add(new CompactDensityTokenSource());
+        scope.Resources.MergedDictionaries.Add(resources);
+    }
+
+    private static void TypeQuery(AutoCompleteBox box, Window window)
+    {
+        Assert.True(Editor(box).Focus());
+        Press(window, Key.A, PhysicalKey.A, RawInputModifiers.Control);
+        window.KeyTextInput("De");
+        Layout(window);
+        Assert.True(box.IsDropDownOpen);
+    }
+
+    private static void AssertRows(ListBox list, double height, int count)
+    {
+        var scroll = Assert.IsType<ScrollViewer>(list.Scroll);
+        var viewport = Assert.IsAssignableFrom<Control>(scroll.Presenter);
+        var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+        Assert.Equal(240, scroll.Viewport.Height);
+        Assert.Equal(height, row.Bounds.Height);
+        Assert.Equal(height, Assert.Single(row.GetVisualDescendants().OfType<MaterialSurface>()).Bounds.Height);
+        Assert.Equal(count, viewport.GetVisualDescendants().OfType<ListBoxItem>().Count(item =>
+            item.Bounds.Height > 0 && item.TranslatePoint(default, viewport) is { } origin &&
+            origin.Y >= -.001 && origin.Y + item.Bounds.Height <= viewport.Bounds.Height + .001));
     }
 
     private static (TextBox Editor, Popup Popup, ListBox List) Parts(AutoCompleteBox box)

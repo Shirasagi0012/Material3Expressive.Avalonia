@@ -20,13 +20,17 @@ Material 用于文字字段、建议表面和建议行的外观。
 - 原生 Popup 在窗口内覆盖层定位，可从逻辑起边向下展开或因空间不足向上翻转。
   建议视口在测量前读取锚点两侧较大的可用高度，滚动列表沿用原生 `MaxDropDownHeight` 上限。
   表面承担列表外侧纵向留白，行主题复用 ListBoxItem 的反馈与选择容器。
+- `Comp.AutoCompleteBox.SuggestionMinimumHeight` 控制建议容器的 `MinHeight`，同时决定短行的绘制、布局和命中高度。
+  Standard 通过 `TokenRef` 继续从建议行作用域解析 `Comp.Menu.MinimumInteractiveSize`。模板按内容继续增长。
 
 ## 3. 已确认决定与已知差异
 
 Material 外观复用填充式文字字段和菜单 Token。建议保持原生 Popup 的即时开关，定位限制在当前窗口客户区。
 候选生命周期、取消时序、焦点和文本选择由固定版本 Avalonia 的原生实现决定。
+桌面作用域显式启用 Compact 时，默认建议行使用 40 DIP 的最小高度。见 [Compact 布局密度预设](../../../../docs/DECISIONS.md#42-compact-布局密度预设)。
 
 ## 4. 验证入口
 
 `NativeAutoCompleteBoxThemeTests` 使用 Headless Skia 驱动原生文字、键盘和鼠标输入。
+固定 240 DIP 内层视口时，短建议行由 5 个完整行增至 6 个。
 ControlCatalog 的 **Native → Inputs & Selection → AutoCompleteBox** 提供原生入口。

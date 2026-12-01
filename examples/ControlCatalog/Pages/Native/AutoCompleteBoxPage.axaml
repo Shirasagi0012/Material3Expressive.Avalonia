@@ -7,7 +7,7 @@
     <controls:ExampleCard Title="Find a Destination"
                           AnchorId="destination-suggestions"
                           ApiTags="AutoCompleteBox, FilterMode, MinimumPrefixLength">
-      <AutoCompleteBox MaxWidth="320"
+      <AutoCompleteBox MaxWidth="320" MaxDropDownHeight="244"
                        AutomationProperties.Name="Destination"
                        PlaceholderText="Destination"
                        ItemsSource="{x:Static local:AutoCompleteBoxPage.Destinations}"
