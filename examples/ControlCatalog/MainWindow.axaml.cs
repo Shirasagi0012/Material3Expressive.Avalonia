@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -32,6 +33,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, NavigationDrawerItem> _subNavEntryItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(CatalogChapter Chapter, CatalogNavEntry Entry)> _flatSearchIndex = [];
 
+    private WindowNotificationManager? _notifications;
     private CatalogChapter _currentChapter = null!;
     private CatalogNavEntry _currentEntry = null!;
     private bool _syncingEnvControls;
@@ -69,6 +71,20 @@ public partial class MainWindow : Window
 
         var startEntry = _registry.FindEntry(initialRoute) ?? _registry.DefaultEntry;
         NavigateToEntry(startEntry.EntryId, startEntry.AnchorId);
+    }
+
+    internal WindowNotificationManager Notifications
+    {
+        get
+        {
+            if (_notifications is null)
+            {
+                _notifications = new WindowNotificationManager(this) { Position = NotificationPosition.BottomRight };
+                _notifications.ApplyTemplate();
+            }
+
+            return _notifications;
+        }
     }
 
     private void BuildFlatSearchIndex()

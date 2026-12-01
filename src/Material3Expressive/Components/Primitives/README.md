@@ -21,6 +21,7 @@
 | `ContentPage` | 原生页面内容与上下命令栏，使用 Material 表面与内容色 |
 | `DrawerPage` / `NavigationPage` | 原生抽屉、导航栈和模态页面，复用 Material 窗格与栏样式 |
 | `CarouselPage` / `TabbedPage` | 切换原生子页，分别使用轮播视口与可停靠的 Material 标签栏 |
+| `WindowNotificationManager` / `NotificationCard` | 窗口内通知堆叠及 Material 卡片 |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
@@ -113,6 +114,15 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 `PopupOverlayLayer`。这是 [Dialog 与模态弹层](../../Foundation/Overlays/README.md) 的接入前提：
 自定义 Window 模板必须保留同名部件，否则 `Dialog` 与 `ModalWideNavigationRail` 无法承载。
 
+## 原生窗口通知
+
+窗口模板加载后，可为窗口创建并复用一个 `new WindowNotificationManager(window)`。若创建后立即调用
+`Show`，先调用管理器的 `ApplyTemplate()`，让原生管理器取得通知面板。
+`Show` 接受 `Notification`、字符串或自定义内容。用 `Position` 选择堆叠位置，用 `MaxItems`
+限制活跃通知数。将过期时间设为 `TimeSpan.Zero` 可禁用自动过期。卡片仍可由用户关闭，
+或通过 `Close`、`CloseAll` 和容量限制关闭。示例见 ControlCatalog 的
+[WindowNotificationManager](../../../../examples/ControlCatalog/Pages/Native/NotificationsDemo.axaml)。
+
 ## 定制
 
 - 颜色走 Token：例如覆盖 `MaterialTokens.Sys.Color.Surface` 会同时改变 `Window` 与 `PopupRoot` 背景。
@@ -130,6 +140,5 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 - `Window` 不设置 `FontFamily` / `FontSize`，由 [Typography](../../Foundation/Typography/README.md)
   的 BodyLarge 基线负责，避免覆盖应用排版。
 - `HeaderedContentControl` / `Label` 不保留 Fluent 的 `Padding="3"`，使用 Avalonia 默认值。
-- `WindowNotificationManager` 未纳入：其语义与 [Snackbar](../Snackbar/README.md) 重叠，尚未决定归属。
 - 其余 Fluent 视觉型控件（如 Calendar）
   仍需按 Material3 重做，不在本组。

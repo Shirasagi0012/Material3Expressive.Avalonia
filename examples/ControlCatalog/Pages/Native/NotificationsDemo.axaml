@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:ControlCatalog.Controls"
+             x:Class="ControlCatalog.Pages.Native.NotificationsDemo">
+  <controls:ExampleCard Title="Window notifications" AnchorId="window-notifications">
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button x:Name="ShowTimedButton" Content="Show timed" Click="ShowTimed" />
+      <Button x:Name="ShowPersistentButton" Content="Show persistent" Click="ShowPersistent"
+              Theme="{StaticResource MaterialTonalButtonTheme}" />
+      <Button x:Name="DismissAllButton" Content="Dismiss all" Click="DismissAll"
+              Theme="{StaticResource MaterialTextButtonTheme}" />
+    </WrapPanel>
+  </controls:ExampleCard>
+</UserControl>

@@ -121,6 +121,9 @@ public sealed class CatalogRegistry
         Register("selecting-pages", "CarouselPage & TabbedPage", "", HeroArtworkKind.Native,
             "Native/SelectingPagesDemo.axaml", "src/Material3Expressive/Components/Primitives/README.md",
             _ => new SelectingPagesDemo());
+        Register("notifications", "WindowNotificationManager", "", HeroArtworkKind.Native,
+            "Native/NotificationsDemo.axaml", "src/Material3Expressive/Components/Primitives/README.md",
+            _ => new NotificationsDemo());
         Register("primitives", "Primitives", "Resize panes, present tables, and browse folders using native controls.", HeroArtworkKind.Native,
             "Native/PrimitivesPage.axaml", "src/Material3Expressive/Components/Primitives/README.md",
             _ => new PrimitivesPage());
@@ -393,6 +396,8 @@ public sealed class CatalogRegistry
                     new("native.menu", "menu", "MenuFlyout / Menu", "Context menus and menu bar", AnchorId: "native-menu", IsSharedEntry: true,
                         SearchKeywords: ["contextmenu", "menubar"]),
                     new("native.tooltip", "tooltip", "ToolTip", "Native hover tooltip", AnchorId: "native-tooltip", IsSharedEntry: true),
+                    new("native.notifications", "notifications", "WindowNotificationManager", "",
+                        SearchKeywords: ["notification", "notification card", "toast"]),
                     new("native.progress-bar", "progress-indicator", "ProgressBar", "Native linear progress bar", AnchorId: "progress-bar", IsSharedEntry: true,
                         SearchKeywords: ["progress"])
                 ])

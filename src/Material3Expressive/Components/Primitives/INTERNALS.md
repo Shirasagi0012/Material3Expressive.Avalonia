@@ -25,6 +25,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `NavigationPage.xaml` | [NavigationPage.axaml](NavigationPage.axaml) | 12.1.5 的导航、命令栏与模态部件，使用 Material 栏与图标 |
 | `CarouselPage.xaml` | [CarouselPage.axaml](CarouselPage.axaml) | 12.1.5 的原生 Carousel 宿主，复用 Material 页面底色 |
 | `TabbedPage.xaml` | [TabbedPage.axaml](TabbedPage.axaml) | 12.1.5 的原生 TabControl 与前后正文槽，复用 Material 标签头、状态层与分隔线 |
+| `WindowNotificationManager.xaml`、`NotificationCard.xaml` | [Notifications.axaml](Notifications.axaml) | 12.1.5 的原生通知堆叠、内容呈现与关闭契约，使用 Material 配色和排版 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -259,6 +260,17 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - `TextSelectionHandleThemeTests` 覆盖纯 Material 下的触摸点按、长按、端点拖动、
   RTL 窗口定位和选择层配色。
 
+### 窗口通知模板契约
+
+- 对照 Avalonia tag `12.1.5` 的 Fluent、Simple 模板及 `src/Avalonia.Controls/Notifications/` 下的
+  `WindowNotificationManager.cs` 与 `NotificationCard.cs`。管理器仍安装在窗口的 `AdornerLayer`，
+  用 `PART_Items` 持有原生卡片实例。底部位置反向排列，管理器和堆叠面板的空白区域透传输入。
+- 原生 `Close()` 设置 `IsClosing`。Material 模板淡出期间停止鼠标命中，在末帧设置 `IsClosed`。
+  原生管理器收到 `NotificationClosed` 后执行 `OnClose` 并移除对应卡片。关闭按钮使用
+  `NotificationCard.CloseOnClick`。完全替换默认卡片主题时，自定义主题须在离场完成后设置 `IsClosed`。
+- Fluent 用顶部色条区分通知类型，Simple 用整卡颜色。Material 用 `SurfaceContainerHigh` 和
+  `OnSurface`，色条分别用 `Primary`、`Tertiary`、`Secondary` 和 `Error` 表达信息、成功、警告与错误。
+
 ## 资源映射
 
 | Fluent 资源 | Material Token |
@@ -291,8 +303,6 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - **`TopLevel.SystemBarColor` 不设 Token**：该属性类型是 `SolidColorBrush?`，而 Token 解析结果是
   `Color`，`TokenBindingConverter` 只在目标为 `IBrush` 时转换，直接赋值会在样式应用时抛
   `InvalidCastException`。因此本组不设置 `SystemBarColor`，保留 Avalonia 默认。
-- **跳过 `WindowNotificationManager`**：其语义与 [Snackbar](../Snackbar/README.md) 重叠，
-  归属待维护者决定，本次不搬。
 
 ## 一致性边界与验证
 
@@ -306,6 +316,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   滚动、双向缩进、指针和键盘操作，以及 Header 状态的作用范围。
 - 原生标签项的无 Fluent 验证见 `NativeTabThemeTests`，覆盖内容槽、容器主题优先级、
   指针和键盘、纵横排列、RTL、明暗主题及指示器。
+- 窗口通知的无 Fluent 验证见 `NativeNotificationThemeTests`，覆盖实际 AdornerLayer、计时、鼠标、
+  显式关闭、容量淘汰、卡片移除与堆叠收缩、明暗渲染及显式主题覆盖。
 - 回归入口：
 
 ```powershell
