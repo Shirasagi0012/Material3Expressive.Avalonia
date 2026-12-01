@@ -64,17 +64,16 @@ Avalonia 不允许 Render 内 InvalidateVisual。订阅初始值由当前绘制�
 
 [拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/ProgressIndicator/README.md)记录 2026-10-04 维护者批准四个独立控件表达八种入口，
 并授权添加 MaterialShapes 支撑圆形形状算法。该确认不包含隐式进度平滑、改变振幅门控或
-重新设计上游波形。当前依赖及动画初始化统一见[公共接入](../../../../docs/GETTING_STARTED.md)，
-历史本地 NuGet 版本不作为当前配置。
+重新设计上游波形。依赖及动画初始化见[接入指南](../../../../docs/GETTING_STARTED.md)。
 
 ## 一致性边界与验证
 
-### 公开终点绘制入口（2026-11-09）
+<a id="公开终点绘制入口2026-11-09"></a>
+
+### 公开终点绘制入口
 
 固定两仓 `ProgressIndicator.kt` blob 均为 `dccbe93c001e98857d38ec638ed2a72df6696f44`。
-本轮授权补齐 `ProgressIndicatorDefaults.drawStopIndicator`：此前本地只有内部绘制与替换回调，
-调用方覆盖回调后无法复用上游默认 marker，也不能在其他绘制内容中独立组合。
-新增 `DrawStopIndicator(DrawingContext, Control owner, double stopSize, Color, PenLineCap)`；owner
+`DrawStopIndicator(DrawingContext, Control owner, double stopSize, Color, PenLineCap)` 对应公开的 `ProgressIndicatorDefaults.drawStopIndicator`。owner
 提供 DrawScope 原本包含的当前 size / density / direction，避免再传一份可能不一致的环境参数。
 普通线形默认 stop 同样调用公开入口，波浪 stop 仍保留其随进度裁去重叠部分的独立算法。
 没有破坏现有回调签名或改变动画/automation；原 no-op 隐藏与 null 恢复默认的用法保持有效。
@@ -86,18 +85,11 @@ Avalonia 普通 Control 自动镜像坐标，已有 ProgressIndicator 则 bypass
 HasMirrorTransform 奇偶性后执行上游翻转，结果都在物理正确的逻辑尾端，不抵消显式 RenderTransform。
 
 `ProgressStopIndicatorTests` 以实际像素验证三端帽、两种镜像策略、1x/2x 密度、两方向、限幅、
-零大小、颜色/owner opacity、重挂、窄容器外绘制的清除，以及进度后绘制和不确定模式抑制；
-与既有 Progress 测试共 42 项通过。
+零大小、颜色/owner opacity、重挂、窄容器外绘制的清除，以及进度后绘制和不确定模式抑制。
 双端 `progress-stop-indicator` 直接调用固定公开函数，覆盖独立 Canvas 与复合回调、窄/高/限幅/零尺寸、
 运行时大小/颜色/opacity/方向、卸载重挂、no-op/default/复合回调切换。
 
-`progress-stop-indicator-verified` 完成 42 例 / 68 个采样点：41 equal、1 withinTolerance、
-0 different、0 执行错误，全部重复捕获与额外被动截图稳定；结构化几何精确相等。
-剩余一例是动态 RTL 复合回调中半透明进度端帽边缘的 raster 差异，既有 1x 比较最大通道差为 1，
-没有修改容差。已查看真实双端 PNG；Release Catalog 与捕获端、固定 Gradle 参考端构建通过。
-首轮 `progress-stop-indicator-delivery` 的 4 个 different 保留：原因是夹具使用同名 LightGray，
-但 Core 值为 #CCCCCC，Avalonia 为 #D3D3D3；后来仅将两端输入写为明确的 #CCCCCC 后重新采集，
-未更改生产算法、删除失败用例或修改参考图。真实桌面和非 Skia 后端不在本单元验证范围内。
+真实桌面播放与非 Skia 后端未经这些双端用例验证。
 
 [ProgressIndicatorTests](../../../../tests/Material3Expressive.Tests/ProgressIndicatorTests.cs) 覆盖
 尺寸、automation、Token/显式值优先级、模式默认值、卸载/重挂和兄弟隔离。
@@ -108,10 +100,7 @@ HasMirrorTransform 奇偶性后执行上游翻转，结果都在物理正确的�
 
 动态属性更新在同一逻辑时刻提交两个 waiter batch，分别完成参数重组与新动画起始帧，
 不增加经过时间；常驻动画维持连续 16ms 网格，边界采样不额外发帧。
-旧记录的 Windows 双端结果中结构化事实相等、raster 严格相等或在既有容差内、重复稳定；
-不能外推到真实桌面播放、其他平台、屏幕阅读器或自定义 PathEffect，这些仍未经验证。
-历史统计及环境见固定提交；没有把原始 4× raster 差异消除或重分类。
-以下为复现入口，实际结果需以新生成报告为准：
+屏幕阅读器与任意自定义 PathEffect 也需单独验证。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter "FullyQualifiedName~ProgressIndicatorTests"

@@ -2,7 +2,7 @@
 
 `m3:IconButton` 是以 Material `Symbol` 显示单个动作的 Button 派生控件，提供 Standard、Filled、Tonal、Outlined
 四种主题、五档尺寸与三档宽度。先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
-实现映射及尚未解决的默认值差异见 [INTERNALS](INTERNALS.md)。
+实现映射和验证范围见 [INTERNALS](INTERNALS.md)。
 
 ## 最小示例
 
@@ -64,7 +64,7 @@
 **从旧主题迁移：** 依赖 `Comp.StandardIconButton.*` / `Comp.OutlinedIconButton.*` 颜色 Token 的调用方，
 分别改用 `MaterialVibrantIconButtonTheme` / `MaterialOutlinedVibrantIconButtonTheme`。
 这两个主题保留容器、内容和描边颜色 Token；普通主题不再消费这些颜色槽。
-尺寸和形状 Token 的用法不变。此行为迁移已于 2026-11-03 获维护者确认。
+尺寸和形状 Token 的用法不变。
 
 Standard（含 Vibrant）的波纹和状态层取父级 `TextElement.Foreground`；Filled、Tonal、Outlined
 （含 Vibrant）取按钮当前 `Foreground`，包括用户覆盖和禁用色。比如 Filled 的 `Foreground="Red"`
@@ -131,8 +131,7 @@ private void ChangeFavorite(object? sender, IconCheckedChangeEventArgs e) =>
     ((IconToggleButton)sender!).IsChecked = e.Value;
 ```
 
-使用 ViewModel 绑定时在处理器写回 ViewModel 属性。Outlined toggle 已按获批的颜色构造逻辑实现，
-不复制上游依赖调用顺序的缓存问题，见 [INTERNALS](INTERNALS.md#2026-11-03-颜色与缓存决定)。
+使用 ViewModel 绑定时在处理器写回 ViewModel 属性。Outlined 的选中状态配色见[颜色与缓存决定](INTERNALS.md#颜色与缓存决定)。
 
 默认 Small 不设置 class；一次只选择一档尺寸：
 
@@ -180,7 +179,6 @@ Small 的外层默认至少 48×48，Uniform 容器 40×40；XS 的主题默认 
 预设保持动态 Token 引用；普通 Style 或显式 CornerRadius、PressedCornerRadius、CheckedCornerRadius
 仍优先，显式设置可空目标为 null 可关闭对应形变。移除 morph 会恢复无目标的默认配置。
 
-
 默认按压不变形，`CornerRadius` 配置静止形状，`MaterialButton.PressedCornerRadius` 显式配置按压目标：
 
 ```xml
@@ -200,9 +198,6 @@ Small 的外层默认至少 48×48，Uniform 容器 40×40；XS 的主题默认 
 XS 的 32 DIP 也不是强制尺寸。形状变化不改变内容/尺寸布局。
 圆角方形可用 `square` class，或通过 `CornerRadius` / `ContainerShapeSquare` Token 显式配置。
 `Background`/`Foreground` 调整背景/图标，`BorderBrush`/`BorderThickness` 调整描边。
-普通 Standard 按上游从外层内容环境选状态层/ripple 墨色；普通 Outlined 和 Filled/Tonal/Outlined toggle
-使用有效 Foreground。Vibrant 兼容主题保留状态层颜色 Token，不保证随局部 Foreground 同步。
-配置后应同时检查禁用状态和交互反馈。
 
 主题默认颜色和描边同样可被普通 Style、局部值或绑定覆盖，禁用不会强制替换这些设置；
 需要禁用差异时用自己的状态样式或对应 Token。清除局部值后恢复剩余样式或当前尺寸/状态的主题默认值，
@@ -214,7 +209,7 @@ XS 的 32 DIP 也不是强制尺寸。形状变化不改变内容/尺寸布局�
 - `MaterialButton.Shape / PressedShape` 支持固定路径与切角按压变形，见下例；`IconToggleButton.CheckedShape` 提供第三个选中目标
 - Outlined 默认描边按上游 helper 对所有尺寸使用 Small 的 1 DIP；显式 BorderBrush / BorderThickness 仍可覆盖默认值
 - 模板内部图标按两轴约束分别缩小（例如 20×40 容器获得 20×24 图标盒）；替换模板需自行维护尺寸、形状和反馈接入
-- 默认焦点反馈为状态层；可通过 `MaterialInteraction.FocusFeedback="InsetRing"` 启用共享内缩焦点环，各尺寸/变体尚未独立完成双端焦点环验收
+- 默认焦点反馈为状态层；`MaterialInteraction.FocusFeedback="InsetRing"` 可启用共享内缩焦点环。
 - Material Symbols 字形、镜像策略和真实桌面显示不由向量 parity 用例证明
 
 主题示例见 [Catalog MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml)，工具栏组合见

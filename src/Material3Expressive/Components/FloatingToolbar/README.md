@@ -172,7 +172,7 @@ automation 的 Expand/Collapse 保留独立的强制收起状态；Expand 只清
 Expanded=false 且未启用探索时展开。普通入口 Offset 非零时后代不可聚焦，回到原位后恢复。
 
 真实触屏惯性、辅助技术服务和字体排版尚需桌面验收。几何双端测试不证明实际图标/文字相同；
-旧依赖动画问题的当前范围见 [INTERNALS](INTERNALS.md#历史问题与验证入口)。
+过渡的尺寸和绘制边界见[维护说明](INTERNALS.md#验证入口)。
 完整组合见 [FloatingToolbarDemo](../../../Material3Expressive.Catalog/FloatingToolbarDemo.axaml)。
 
 ## 容器形状

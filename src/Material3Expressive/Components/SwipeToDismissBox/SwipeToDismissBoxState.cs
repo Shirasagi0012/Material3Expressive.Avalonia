@@ -44,7 +44,10 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
 
     /// <summary>Creates the confirmation-based state using the original release/decay behavior.</summary>
+    /// <param name="initialValue">The initial settled, current, and target value.</param>
     /// <param name="renderScaling">Device pixels per DIP captured for the release velocity threshold.</param>
+    /// <param name="confirmValueChange">Returns whether a proposed state change is allowed.</param>
+    /// <param name="positionalThreshold">Maps the distance between anchors in DIP to the low-velocity release threshold in DIP. The default is 56 DIP.</param>
     public SwipeToDismissBoxState(SwipeToDismissBoxValue initialValue, double renderScaling,
         Func<SwipeToDismissBoxValue, bool> confirmValueChange, Func<double, double>? positionalThreshold = null)
         : this(initialValue, positionalThreshold)

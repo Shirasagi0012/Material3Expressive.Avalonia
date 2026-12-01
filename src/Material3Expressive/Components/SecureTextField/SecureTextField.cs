@@ -18,6 +18,8 @@ namespace Material3Expressive.Components;
 public enum TextObfuscationMode
 {
     Visible,
+    /// <summary>Briefly reveals a single UTF-16 unit entered without a remaining selection.</summary>
+    /// <remarks>The reveal lasts 1500 milliseconds. Replacing a character at the same position keeps its original deadline.</remarks>
     RevealLastTyped,
     Hidden,
     /// <summary>The pinned desktop platform does not reveal typed characters.</summary>
@@ -30,6 +32,7 @@ public partial class SecureTextField : TextBox
     public static readonly StyledProperty<TextObfuscationMode> TextObfuscationModeProperty =
         AvaloniaProperty.Register<SecureTextField, TextObfuscationMode>(nameof(TextObfuscationMode), TextObfuscationMode.RevealLastTyped);
 
+    /// <summary>Gets or sets how password text is displayed. The default is <see cref="TextObfuscationMode.RevealLastTyped"/>.</summary>
     public TextObfuscationMode TextObfuscationMode
     {
         get => GetValue(TextObfuscationModeProperty);

@@ -44,6 +44,7 @@ public sealed class SearchBarScrollBehavior : AvaloniaObject
     private AnimationChildScope? _scope;
     private CancellationTokenSource? _settling;
     public SearchBarScrollBehavior() : this(new SearchBarScrollState()) { }
+    /// <param name="state">The application-owned state that stores the app bar offset, its lower limit, and the content offset in DIP.</param>
     /// <param name="snapAnimationSpec">Null uses the mounted app bar's default effects spring.</param>
     /// <param name="flingAnimationSpec">Null uses spline decay at the mounted app bar's density.</param>
     public SearchBarScrollBehavior(SearchBarScrollState state, IAnimationSpec<float>? snapAnimationSpec = null, IDecayAnimationSpec<float>? flingAnimationSpec = null)

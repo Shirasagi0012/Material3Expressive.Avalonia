@@ -19,7 +19,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 下文 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/` 为前缀。
 
 固定 NavigationItem.kt 是本族 Item 的依据，不能换成 Wide Rail 使用的 AnimatedNavigationItem。
-原记录核对两个仓库的 ShortNavigationBar.kt / NavigationItem.kt 分别相同。
+固定两仓的 ShortNavigationBar.kt / NavigationItem.kt 分别相同。
 
 | 上游符号 / 文件 | 本地职责 |
 | --- | --- |
@@ -59,33 +59,33 @@ Item 使用 Button 的事件/命令，但 Enter 与 Space 在 KeyUp 激活；IsS
 `((itemWidth - 56 DIP) / 2, 12 DIP)`；Start 使用原始 Item 坐标，不按实际胶囊或宽图标修正。
 模板替换与卸载取消旧动画；内容固有尺寸失效必须通知 Bar 重新查询，不能只依赖固定槽的 DesiredSize。
 
-共享[反馈/激活边界](../../../../docs/DECISIONS.md#共享交互反馈与键盘激活职责)、
-[桌面焦点](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)与
-[聚合排版](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)按各自决定处理。
+共享[反馈/激活边界](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)、
+[桌面焦点](../../../../docs/DECISIONS.md#16-core-desktop-原生焦点反馈)与
+[聚合排版](../../../../docs/DECISIONS.md#10-聚合-textstyle-与-token-层文字单位换算)按各自决定处理。
 
 ## 已确认适配
 
-以下确认与历史观测依据来自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/ShortNavigationBar/README.md)；不以当前代码反推维护者授权。
-2026-10-03 维护者确认“采用推荐 API 与测量适配”：使用原生 ItemsControl 内容入口、组件局部固有尺寸查询，
-原因是 Avalonia 没有 Compose intrinsic API；范围仅为本族，不建立通用 intrinsic 能力，不统一 Short 与 Wide 的动画模型。
-WindowInsets 是宿主提供的物理 Thickness，桌面为零、RTL 不交换边，嵌套消费现已按下述决定接入。
+Avalonia 缺少 Compose intrinsic API。Short 使用原生 ItemsControl 和本族的固有尺寸查询。
 
-同日确认“采用原生 Width 语义并记录差异”：显式 Width 固定 Bar 宽度，各项仍按排列分配。
+<a id="2026-11-09窗口-insets-消费接入"></a>
+
+固定两端的 `windowInsetsPadding` 由控件的 PaddingScope 实现。模板 Border 只应用未消费部分，逻辑内容继承累计消费值，RTL 在 Border 处转换物理边。`NavigationInsetsTests` 和双端 `navigation-insets` 覆盖祖先更新、清除及嵌套图标。
+
+显式 Width 固定本地 Bar 宽度，各项按排列分配。
 固定 Compose 直接 Modifier.width / fillMaxWidth 会把 minWidth 传给每项，经 constraints.constrain
 放大为整个 Bar 宽度；旧 352 DIP / 3 项场景每项均为 352 DIP 并溢出。
 正常 parity 由外层宿主提供有限最大宽度；`static.upstream.direct-width` 保留真实 different。
 范围仅为容器 Width，不改变 Centered / EqualWeight 整数算法、参考源码、容差或其他组件。
 
-## 历史问题与待核验范围
+<a id="历史问题与待核验范围"></a>
+
+## 一致性边界
 
 固定 NavigationItem.kt 在 IconPosition 改变时切换 mapped/raw source，重建的是 indication。
 本地通过 `ResetSourceIndication` 清除波纹和状态层，不再移除/readd ripple Surface；后者会额外取消 owner 的原生按压。
 保持选择动画与原生按压，松开仍按开始对象配对。`NavigationInteractionSourceTests` 验证该生命周期，
 双端 `navigation-source` 的两种 position 场景及原 `dynamic.position-press` 保留实际逐帧差异检查。
-这不是接受旧额外 hover 差异，也不改变 Width 的已确认适配。
-`navigation-source` 两个 position 场景的 80/128/160/400/800ms 栅格与事实相等；位置变更及释放的事件帧
-仍有属性即时提交差异，未声明严格逐帧相等。重叠波纹的部分 Compose 自检仍不稳定，Avalonia 稳定。
-整族 require-match 至少受已接受 Width 差异影响；应逐项读取结果，不调整容差，也不将所有 different 解释为 Width。
+位置变更或释放的事件帧仍可观察到属性提交差异；Core 的重叠波纹重复捕获存在波动。
 
 内容色直接变化，默认 Foreground 不随自定义 Background 重做 contentColorFor；这是当前默认值关系，
 不要为统一外观擅自改为常规 Bar 的动态内容色绑定。真实文字/Material Symbols 栅格、人工桌面交互及屏幕阅读器未经验收。
@@ -96,7 +96,6 @@ WindowInsets 是宿主提供的物理 Thickness，桌面为零、RTL 不交换�
 
 `NavigationInteractionSourceTests` 覆盖身份配对、禁用、源替换、重挂和键盘输入；双端
 `navigation-source` 覆盖重叠按压、源替换、悬停/焦点交接、RTL 与非标准图标尺寸的映射。
-这些新增路径的结果应从本次报告读取，不由既有导航 suite 的历史记录推定。
 
 ## 验证入口
 
@@ -117,23 +116,3 @@ Catalog 入口为 [MainWindow.axaml](../../../Material3Expressive.Catalog/MainWi
 
 用例覆盖排列、位置、标签、选择、禁用、项数/余数、受限尺寸、颜色、主题、RTL/Insets 和嵌套 Surface；
 动态覆盖反向、按压取消、禁用、完整 hover 区域、位置/排列切换、标签恢复与内容尺寸变化。
-旧完整比较重新采集 Avalonia 与全部 Compose 参考，新增场景做了双端重复捕获与被动截图自检；
-不将新增场景的稳定结论扩大为完整矩阵均做过同样自检。
-
-上述命令与覆盖说明不代表当前修订已执行全量验证。旧测试数量与未跟踪 artifacts 不作为当前验证结果；
-详细历史结果见[固定修订的原记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/ShortNavigationBar/README.md)，复核以跟踪测试和新生成报告为准。
-`run` 执行完成、`self-test` 重复稳定与两端相等是不同结论，必须分别报告。
-
-## 2026-11-09：窗口 Insets 消费接入
-
-原实现直接应用宿主物理 Thickness，以避免在缺少共享能力时猜测 Compose 消费环境。
-本轮维护者已明确授权共享能力与历史决定修订；固定 AndroidX 与 Core 的对应源码均使用
-`windowInsetsPadding(windowInsets)`，现在共享 PaddingScope 能完整表达 subtract、apply、publish。
-控件自身持有消费作用域，模板 Border 只应用剩余 Insets；这样逻辑树中的真实 Item/Icon/Header
-也能继承消费，不会被模板内容边界截断。RTL 只在 Border 适配处转换，存储仍是物理边。
-
-`NavigationInsetsTests` 覆盖三类容器、RTL、祖先更新、清除与嵌套图标；双端新增
-`navigation-insets` 家族覆盖动态输入和真实内容几何。此决定不自动推广到独立弹层中的 ModalWideNavigationRail。
-
-本轮 `navigation-insets-delivery` 的 30 例全部 equal，执行错误为零且重复稳定；
-覆盖 24 静态、6 动态用例。相关行为回归 124/124，整仓构建通过。

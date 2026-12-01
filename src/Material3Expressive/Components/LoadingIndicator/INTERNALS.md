@@ -58,8 +58,7 @@ ContainerShape，是明确的本地扩展；固定上游该入口轮廓固定为
 普通协程延时通过共享 TimeProvider/DelayAsync 接入，原因、授权及适用范围见
 [普通协程延时与动画帧时钟](../../../../docs/DECISIONS.md#普通协程延时与动画帧时钟)。
 DurationScale 或动画帧不能改变这段 delay；确定测试显式推进两条时间轴，Draw/Snapshot 均被动。
-旧验证使用的 0.2.7-alpha 是历史背景，当前依赖安装和初始化见
-[公共接入](../../../../docs/GETTING_STARTED.md)，不要保留相邻仓库本地包的过期指引。
+依赖安装和初始化见[接入指南](../../../../docs/GETTING_STARTED.md)。
 
 ## 一致性边界与验证
 
@@ -73,11 +72,6 @@ automation、模式/列表变更、Token、XAML、延时/帧与清理。
 及 [LoadingIndicatorCases.kt](../../../../tests/VisualParity/reference/src/main/kotlin/cases/LoadingIndicatorCases.kt)
 使用真实公开组件，覆盖默认/自定义形状、区间端点、主题/颜色、RTL、约束、自定义轮廓、
 多轮循环、列表/模式替换、卸载/重挂和稀疏帧。
-
-旧合并记录中结构化事实相等、raster 严格相等或在既定容差内，重复与额外被动截图均稳定。
-当时依赖升级还回归圆/线波浪循环、AppBar 吸附中断、SegmentedButton 反向四个代表场景，
-并非这些组件的全量重验。详细历史数字及环境见固定提交，未跟踪产物不作为永久链接。
-以下为复现入口，实际结果需以新生成报告为准：
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter "FullyQualifiedName~LoadingIndicatorTests"

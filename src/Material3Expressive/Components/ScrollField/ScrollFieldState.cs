@@ -73,6 +73,10 @@ public sealed class ScrollFieldState : AvaloniaObject
     }
     public int TargetOption => _target;
     public bool IsScrollInProgress => _scrolling;
+    /// <summary>Moves to the requested option in the current cycle after the field has been laid out.</summary>
+    /// <param name="option">Zero-based option index, clamped to the available range at the time of the call.</param>
+    /// <param name="cancellationToken">Cancels this request, including its wait for layout.</param>
+    /// <returns>True after positioning, or false when canceled or when a drag or wheel operation owns the field.</returns>
     public async Task<bool> ScrollToOptionAsync(int option, CancellationToken cancellationToken = default)
     {
         VerifyAccess();
@@ -82,6 +86,10 @@ public sealed class ScrollFieldState : AvaloniaObject
         _owner?.UpdateLayout();
         return true;
     }
+    /// <summary>Animates to the requested option in the current cycle. A centered target can complete before layout.</summary>
+    /// <param name="option">Zero-based option index, clamped to the available range at the time of the call.</param>
+    /// <param name="cancellationToken">Cancels this request, including its wait for layout.</param>
+    /// <returns>True when the target is reached. False if user input takes priority or the request is canceled or interrupted.</returns>
     public async Task<bool> AnimateScrollToOptionAsync(int option, CancellationToken cancellationToken = default)
     {
         VerifyAccess();

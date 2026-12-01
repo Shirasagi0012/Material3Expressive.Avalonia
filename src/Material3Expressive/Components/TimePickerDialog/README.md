@@ -127,6 +127,4 @@ private void ChangeMode(object? sender, RoutedEventArgs e)
 
 ## 使用边界
 
-默认标题与两种模式切换辅助组件见上文。
-系统/IME inset 和平台安全窗口选项尚未实现；文字像素、真实输入法、屏幕阅读器模态隔离、
-触屏及多显示器 DPI 切换未经桌面验收。离屏几何结果不证明这些能力。
+两个时间对话框共用当前窗口内的 Dialog 宿主。系统/IME 边距与安全窗口选项的支持范围见 [宿主说明](../../Foundation/Overlays/README.md#当前边界)，本组件的验证入口见 [维护说明](INTERNALS.md#验证入口与边界)。

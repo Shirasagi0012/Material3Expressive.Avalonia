@@ -7,10 +7,7 @@
 
 [ScrollViewer.axaml](ScrollViewer.axaml) 保留原生 owner，`PART_ContentPresenter` 使用
 `SmoothScroll.Avalonia.Controls.ScrollViewerPresenter`；原生 API 合约对应项目固定 Avalonia
-12.1.5。SmoothScroll 原 NuGet 12.0.0.1 缺少异步释放事务；2026-11-09 本轮明确授权下，
-从该制品 nuspec 的固定源码提交导入 [仓内模块](../../../../modules/SmoothScroll.Avalonia/README.md)，
-通过 ProjectReference 使用本地补丁。固定来源、发布包 ID、许可证及新增协议保留在模块目录，
-不回到旧子模块浮动 HEAD。依赖准备只维护在[公共接入](../../../../docs/GETTING_STARTED.md)。
+12.1.5。异步释放事务由 [仓内 SmoothScroll 模块](../../../../modules/SmoothScroll.Avalonia/README.md) 提供，固定来源、协议及许可证见模块说明。依赖准备见[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 模板必须保留 `PART_HorizontalScrollBar` / `PART_VerticalScrollBar`，让 Avalonia 接入 range、value、
 paging、visibility、AllowAutoHide 和 deferred drag。Grid 的 Auto 行列预留可见滚动条厚度；
@@ -49,7 +46,5 @@ PullToRefreshBox 连接时临时贡献 `VerticalTouchSlop=18 DIP`，仅垂直 to
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --filter FullyQualifiedName~ScrollViewerTests
 ```
 
-旧源码与子模块验收的环境及详细数字保留在[拆分前记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/ScrollViewer/README.md)。
-其中旧 SmoothScroll 子模块提交的测试不自动证明当前发布包或最新依赖结果。
 Catalog headless 检查在位置回读及同步布局后验证了交互，不证明动画期间布局坐标逐帧同步；
 真实桌面、触屏/触控笔和屏幕阅读器仍需另行验收。

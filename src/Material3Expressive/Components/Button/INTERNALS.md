@@ -43,12 +43,7 @@ ButtonSizesTokenSource 与各外观 TokenSource 保存基线和 TokenRef；主�
 
 例如 Medium Token → 内部 Padding 候选 → 主题级 `Button.Padding` → 内容布局；用户 Style 设置 Padding
 后切换尺寸仍保持用户配置，清除局部值后按剩余样式与当前 Token 重新合并。
-资源替换、主题变体与重挂载仍从当前消费者环境解析，动画只更新 Surface 呈现值，不修改公开配置。
-`ButtonElevation` 保留为五个确定高度组成的完整值，由主题 MultiBinding 动态组装；它与每实例控制器的
-运行状态分开，未被本次 nullable 配置清理删除。
-
-这一路径按维护者 2026-10-05 确认的配置组织实施；目的仅是让已有条件默认值服从 Avalonia 覆盖机制，
-不改变下文记录的输入、动画、精度及未决上游差异。
+`ButtonElevation` 是含五个高度的完整配置，由主题 MultiBinding 动态组装。动画状态由各按钮的控制器持有。
 
 ## 模板与默认值
 
@@ -180,18 +175,11 @@ indication 换源清空状态层与波纹，但保留形状和高度作用域。
 但保留现有 Expressive 尺寸和 Padding，不因形状入口切换而切换布局。
 范围是五种 Button 主题与四种 IconButton 主题；其他 Surface 调用方不自动套用此选择。
 
-同日确认的 Button 修正还包括上述默认颜色、描边、elevation、帧提交及指针移出取消规则。
-受限内容夹具按 Compose 的 `size` / `requiredSize` 读取实际排列几何，不给组件加布局补偿。
-当时阴影算法延期不等于接受所有阴影差异；后来已接受的范围仅按下列共享决定执行。
+受限内容夹具按 Compose 的 `size` / `requiredSize` 读取实际排列几何。
 
 ### 共享决定索引
 
-本轮依据用户扩大授权重新决定普通 Button 墨色接入。原模板按伪类选择独立 Token，意图保留
-状态色定制，但自定义 Foreground 后反馈仍取默认色。固定两端 Button.kt 向 Surface 传 contentColor，
-Ripple.kt 默认读取 LocalContentColor；新黑色内容用例实际复现白色 ripple。沿用 Toggle/Split 已有的
-Foreground→Surface.StateLayerBrush 模板绑定，删除重复状态 Setter。保留旧 Token 数据定义供显式
-模板样式使用；按有效属性优先级猜测用户是否覆盖会引入隐含分支，也无法表达“内容和墨色独立”，
-不采用。现有独立 StateLayerBrush 入口已经足够，无新 API；使用者迁移示例见 README。
+固定两端 `Button.kt` 向 Surface 传 contentColor，`Ripple.kt` 默认使用 LocalContentColor。普通 Button 的模板将 Foreground 绑定至 Surface.StateLayerBrush。原有独立墨色 Token 可供自定义模板使用；迁移示例见 README。
 
 以下决定由共享文档维护，组件不另行复制或扩大其理由、授权及范围：
 
@@ -200,68 +188,39 @@ Foreground→Surface.StateLayerBrush 模板绑定，删除重复状态 Setter。
 - [最小交互布局与工具栏对齐读数](../../../../docs/DECISIONS.md#最小交互布局与工具栏对齐读数)
 - [聚合 TextStyle 与 Token 层文字单位换算](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 - [Surface 圆角描边](../../../../docs/DECISIONS.md#surface-圆角描边)
-- [本次保留 Tween / Bezier 精度差异](../../../../docs/DECISIONS.md#本次保留-tween--bezier-精度差异)
-- [本次保留阴影坐标接入差异](../../../../docs/DECISIONS.md#本次保留阴影坐标接入差异)
+- [Tween、Bezier 与 Float 弹簧的精度](../../../../docs/DECISIONS.md#19-tweenbezier-与-float-弹簧的精度)
+- [阴影坐标与固定原生曲线分支](../../../../docs/DECISIONS.md#20-阴影坐标接入与固定原生曲线分支)
 
 ## 一致性边界与验证
 
-2026-11-06 本轮依据用户扩大授权，将高度接入既有共享帧提交能力（决定 §26），替代仅等待
-NextFrame 的方案；没有新增组件队列或公开 API。`elevation-commit-three` 的三个 Button 配置/禁用/
-合并场景高度读数全部精确相等且重复稳定；其暴露的自定义 Foreground 墨色差异随后由内容色接入修正。
-`elevation-commit-ink` 九个真实组件场景均图像在原容差内、读数精确一致、重复稳定。
-`button-elevation-frame` 的 elevated.disable 已消除 80/208ms 高度差异；65/193ms 非帧输入后的
-原生 enabled 即时属性/颜色与 Core 重组缓存差异仍精确报告。不能把高度修复当成整个用例通过。
-`ComponentMotionContributionTests` 验证禁用期间底层绑定保持、卸载恢复其最新值及零待处理帧。
-`button-ink-background` 的五种外观在所有实际帧采样中内容颜色精确一致、图像相等或原容差内，
-覆盖半透明颜色替换、清除覆盖、外部 held press 与禁用；全部重复稳定。129/193/257/321ms 的
-非帧修改仍报告原生属性立即更新与 Core 组合缓存的差别，所以五例整体均为 different。
-`ButtonInteractionSourceTests` 还验证旧独立墨色可通过 README 的模板 Style 迁移，并恢复内容色绑定。
-`button-source-current` 对普通、Toggle、Split 共享源的 73 例全量复核为 1 equal、17 withinTolerance、
-55 different，执行错误为零；18 例含 Core 重复/额外截图不稳定。该运行早于后续 Float spring 修正，
-保留换源、非帧属性与其他组件形状的实际失败，不用九个高度场景推论整个按钮族已经一致。
+`ComponentMotionContributionTests` 覆盖禁用时的底层绑定、卸载和帧清理。`ButtonInteractionSourceTests` 检查反馈色覆盖及其恢复。`button` 与 `button-source` 可区分高度提交和非帧 enabled/内容色的变化。
 
 可选 InsetRing 已由 Surface 的独立视觉部件接入；配置与通用维护规则见
 [Interaction](../../Foundation/Interaction/README.md)。默认仍为 Opacity，原生 FocusAdorner 保持关闭。
-RTL 非对称描边曾因纯视觉子层缺少方向继承而与背景反向；已在 Surface 内绑定各层的方向，
-保留公开圆角值与既有描边算法。`button-focus` 同时检查描边、悬停状态层、焦点环和按压轮廓的组合。
+Surface 独立视觉层继承同一方向。`button-focus` 在 RTL 下同时检查描边、悬停层、焦点环与按压轮廓。
 
 ### 未决差异与未经验证项
 
 - `button-source` 的 disable/enable、换源和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
-  Elevated disable 后首个 80ms 采样的阴影高度为 Core 1 / Avalonia 0 DIP；不能归入微小数值精度适配。
-  Toggle 重叠按压取消时另观察到约 0.0000014 DIP 圆角差，结构化事实继续标为 different。
 - 重叠波纹的部分 Compose 重复采集/额外被动截图有单通道差；Avalonia 对应自检稳定。
   因此这些场景未达到稳定双端验收，不修改帧、基线或容差规避。
 
 - 焦点环的五种样式 × 五档尺寸 × 圆形/方圆角、快速反向、键盘按压固定/变形及 RTL 非对称悬停
   已有双端矩阵；任意自定义形状、尺寸和资源动态组合仍未经完整验证
 
-- 既有记录中的属性变更当帧即时更新、替换 pressed shape 后状态层像素差异仍未解决，不能列为已接受偏离
-- `dynamic.repress` 的 Compose 普通重复采集曾出现至多 1 个通道值的像素不稳定；保留为参考采集问题，
-  不以放宽比较器或修改采样掩盖
-- 既有 Button 回归未证明字体场景和真实桌面视觉体验的一致性；本次文档整理也没有补做这些验证
-- 已有动画/布局回归覆盖不等于所有状态、DPI、字体和平台均通过；上游升级后旧结论不会自动升级
+- `button` 的 pressed shape 替换和属性变更当帧需分别比较状态层与几何。字体和真实桌面输入未经该矩阵验证。
 
 ### 已接受的适配或差异
 
-固定/变形形状的本地入口按上面的组件确认执行；Enter 激活时机、所记录的 Tween / Bezier 精度和
-阴影坐标接入差异只在各自共享决定的范围内接受。其他失败不会因为执行了回归而获得授权。
+固定/变形形状沿用组件约定，Enter 激活时机遵循共享键盘决定。数值精度与阴影的验证范围分别见[决定 §19](../../../../docs/DECISIONS.md#19-tweenbezier-与-float-弹簧的精度)及[决定 §20](../../../../docs/DECISIONS.md#20-阴影坐标接入与固定原生曲线分支)。
 
 ### 可追踪的验证入口
 
-`button-focus` 的 70 例、720 个采样已完成（`20261105-042758-7e58b61a`）：48 equal、
-19 withinTolerance、3 different；执行错误为零，双端重复/额外截图均稳定，所有截图在现有门禁内。
-三个 different 是 Filled / Tonal / Elevated 的焦点与悬停组合中 shadowElevation 的精确数值尾差，
-最大约 `5.01e-7` DIP；没有舍入读数或调整容差。该矩阵显式使用相同的 Secondary / OnSecondary
-及 Expressive MotionScheme。RTL 非对称 Outlined 的原描边翻转已修复；历史失败产物保留。
+`button-focus` 给两端提供相同的 Secondary、OnSecondary 及 Expressive MotionScheme，分别检查 shadowElevation 精确数值和图像门禁。
 
 ```powershell
 ./tests/VisualParity/parity.ps1 self-test --family button-focus
 ```
-
-交互源接入后的既有 `button` 191 例复测完成：132 equal、35 withinTolerance、24 different，
-执行错误为零；190 例自检稳定，另 1 例参考捕获不稳定。属性变更当帧、pressed shape 替换、
-Enter 和高度精度等残余仍按上面的边界保留，不从执行完成推导整族一致。
 
 | 范围 | 仓库内入口 |
 | --- | --- |

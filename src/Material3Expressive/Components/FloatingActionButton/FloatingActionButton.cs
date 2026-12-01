@@ -35,7 +35,8 @@ public class FloatingActionButton : Button
     private MaterialInteractionSource? _source;
     private IDisposable? _pendingSourceConnection;
 
-    /// <summary>Optional shared input/feedback stream. External events do not invoke Click.</summary>
+    /// <summary>Gets or sets the feedback stream. External events do not invoke Click.</summary>
+    /// <remarks>Null uses a private stream. While attached, a replacement takes effect at frame commit. Events sent to the new stream before the connection are not replayed.</remarks>
     public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
 
     /// <summary>The icon content shown instead of Content when set.</summary>

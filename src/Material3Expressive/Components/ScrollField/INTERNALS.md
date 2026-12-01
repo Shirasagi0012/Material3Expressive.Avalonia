@@ -46,14 +46,11 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 
 ## 3. 已确认决定与已知差异
 
-本轮维护者明确授权新增组件、API 和必要共享能力。采用独立状态与模板上下文，保留上游数据关系；
-初次引入时没有将 TimeScroll 于 2026-10-11 接受的原生 DateTimePickerPanel 适配扩大到通用字段，也没有迁移该历史调用方。
-2026-11-07 后续批次依据维护者本轮授权让 TimeScroll 复用此字段，原决定理由与模板迁移见 [时间选择器维护说明](../TimePicker/INTERNALS.md)。
+字段拥有独立状态和模板上下文；`TimeScroll` 复用同一字段，依赖旧内部节点的模板迁移见 [时间选择器维护说明](../TimePicker/INTERNALS.md)。
 共享 SnapFling 提取范围见 [共享决定 §30](../../../../docs/DECISIONS.md#30-pager-组件的吸附动画复用)。
-没有破坏性公开 API 调整。
 
 固定 ScrollField.kt 的 rememberScrollFieldState 通过 rememberPagerState 使用 DefaultPagerState.Saver。
-本轮授权增加 CapturePosition / Restore，由应用持有虚拟页与 Float 页内比例。固定 100,000 页数由字段自身提供；
+`CapturePosition` / `Restore` 供应用保存虚拟页和 Float 页内比例。固定 100,000 页数由字段提供；
 业务选项数由重建方提供，因此更换选项数时使用已恢复页对新数量取余。目标、速度及输入所有权属于旧实例。
 双端 scroll-field-restore 使用真实 Compose SaveableStateRegistry 的保存和重建，读取页面标记位置与实际选项。
 
@@ -73,30 +70,12 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 - `ScrollFieldCases.cs` / `.kt`：真实双端自定义几何内容，覆盖明暗、RTL、高度、窄约束、项目数与动画轨迹。
 - `./tests/VisualParity/parity.ps1 self-test --family scroll-field`；默认数字的栅格不在该无文字套件内。
 - `scroll-field-touch`：快速/停顿/小幅/反向真实触摸、拖动中的异步导航与强制定位，LTR/RTL；状态和位置精确一致，首次按压波纹仍有图像差异。
-- `scroll-field-wheel`：单次、小量、大量、合并和反向滚轮，LTR/RTL；10 例结构读数精确一致，图像通过既有容差。
-- `scroll-field-navigation`：方向键、重复按键、鼠标点击当前项/下一项/跨周期项，LTR/RTL；12 例通过既有门禁。
+- `scroll-field-wheel` 检查滚轮事件合并与反向，`scroll-field-navigation` 检查方向键与点击跨周期选项；两者均覆盖 LTR/RTL。
 - `scroll-field-number`：真实默认数字、三种 locale、选中与反向动画；文字内容、字重和 Float 插值逐项检查，栅格差异不作通过处理。
 - Catalog `ScrollFieldDemo` / `--scroll-fields`。
 
-2026-11-06 本轮实际结果（产物位于 `artifacts/visual-parity/runs/`）：
-
-- `20261106-151241-44853ff7`：32 个布局/程序动画用例全部精确相等，包括窄宽约束。
-- `20261106-151030-b2d72215`：12 个键盘/鼠标用例通过，无执行错误且重复稳定。
-- `20261106-151834-63c40789`：10 个滚轮用例通过，包含取消后事件接收的生命周期修正，无执行错误且重复稳定。
-- `20261106-151455-822de2de`：6 个数字用例的文字、字号、字重读数精确一致；图像仍为 different。
-  检查真实两端图像与差分图可见字形边缘差异，没有放宽容差或替换字体来绕过比较。
-- `20261106-150742-8a2df250` 的触摸用例保留首次按压 ripple 相位失败；其中强制定位曾有真实行为偏差，
-  修正后 `20261106-151532-a8b1cc4f` 的 LTR 与 `20261106-152022-c4ca5c59` 的 RTL 读数全部一致，
-  只在首次按压反馈保留图像差异。
-- `20261106-152104-8ab5cc69`：共享吸附提取后的 Carousel fling 21 例全部通过，无执行错误且重复稳定。
-
-解决方案构建成功；控件库全量 2,371 项、ComposeAnimation 974 项、VisualParity 自身 134 项测试通过。
-随后对开始拖动通知中卸载控件的指针捕获补充回归，ScrollField/Carousel 相关 50 项再次通过。
-
 ## 首次放置前的程序导航
 
-原实现要求动画启动前已有页高和挂载动画根，同时允许异步即时导航在未挂载时修改选项。这保证了位移可以按真实页尺寸换算，但遗漏了固定 ScrollFieldState 的挂载前契约。本轮授权按 PagerState.awaitScrollDependencies 修订。状态在调用时以当前虚拟页计算本周期的目标页；首次放置结束后在 UI 调度器上继续，期间可以单独取消某个调用。同步 selectedOption 对应 requestScrollToPage，仍可立刻赋值。动画请求在目标页与偏移已经满足时提前完成。
+`ScrollFieldState` 按 `PagerState.awaitScrollDependencies` 等待首次放置，状态可先请求再指定给字段。放置完成后在 UI 调度器恢复，避免 Arrange 期间修改页面集合。调用与同步赋值的区别见 [ScrollFieldState.cs](ScrollFieldState.cs)。原先在挂载前捕获 InvalidOperationException 的调用方可传入 CancellationToken 并等待结果。
 
-等待属于状态，先请求后指定字段也有效。已开始的运动沿用原有的卸载取消行为；字段替换后在旧状态上新发出的导航等到该状态再次放置。可把未挂载时捕获 InvalidOperationException 的调用方改为传入 CancellationToken 并等待结果。scroll-field-first-layout 用例分别在放置前、放置帧、运动中和结束后采样两端的任务、真实页面坐标及图像。
-
-本轮 `scroll-field-first-layout` 8 例共 128 个采样全部精确相等，重复稳定、执行错误为零；覆盖 LTR/RTL 的即时导航、弹簧动画、取消及同一选项的提前完成。
+`NavigationBeforeMountUsesPlacedPagesAndSupportsIndependentCancellation` 与 `scroll-field-first-layout` 检查放置前、放置帧、运动中及结束后的任务、页面坐标和取消。

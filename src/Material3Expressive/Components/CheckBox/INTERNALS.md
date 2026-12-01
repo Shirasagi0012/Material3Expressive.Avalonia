@@ -67,9 +67,7 @@ null 使用该模板实例的内部源；替换源重建 indication，清除旧 
 维护者同日要求“这是上游 bug，始终按参数画出圆角”。本地始终将 Cap / Join / MiterLimit 写入真实 Paint，
 默认 Miter 不受影响；仅适用于 CheckBox 自定义描边，不构成修复所有上游 bug 的通用授权。
 
-同日维护者选择“本次保留原生范围，记录 null 回调模式未实现（推荐）”。原生控件没有移除
-ToggleProvider 的开关，因此当时未增加独立只显示指示器。
-本轮依据用户扩大授权修订该阶段限制：新增 `CheckBoxDisplay`，继承 TemplatedControl 而非原生 ToggleButton，
+`CheckBoxDisplay` 继承 TemplatedControl，
 复用 CheckBoxIndicator 的全部绘制/动画，主题只保留 padding、requiredSize 与居中。
 对应固定 `CheckboxImpl` 的 `onClick=null` 分支，不创建输入、indication 或 ToggleProvider，也不读取交互最小尺寸。
 `SelectionDisplayLayout` 与 RadioButtonDisplay 共用 requiredSize 的受限居中溢出；不是新的交互层。
@@ -78,21 +76,14 @@ ToggleProvider 的开关，因此当时未增加独立只显示指示器。
 共享反馈与桌面焦点由[键盘职责](../../../../docs/DECISIONS.md)及
 [Core Desktop 焦点](../../../../docs/DECISIONS.md)维护。
 
-此前任意 PathEffect 映射尚未实现。本轮依据用户对缺失 API 的明确授权补齐
-`CheckBoxStroke.PathEffect`：固定 AndroidX/Core `Checkbox.kt` 将 Stroke 直接传入勾号与外框；
+`CheckBoxStroke.PathEffect` 对应固定 `Checkbox.kt` 传给勾号与外框的 Stroke。
 组件本来就在 Skia 物理像素坐标绘制，直接设置 Paint.PathEffect 保留同一语义。
 沿用 ProgressIndicatorStroke 的物理像素、调用者持有资源约定；非 null 效果覆盖 DIP dash 便捷参数，
-不擅自缩放任意效果。原先 Cap/Join 上游 bug 的已接受决定继续有效。
-没有破坏性 API 迁移；null 恢复既有 dash/default 行为，两个 Checkbox 入口共享绘制和状态动画。
+null 恢复 dash/default。交互与展示入口共享绘制和状态动画。
 默认交互控件的焦点轮廓是 24 DIP 反馈区域的 25% 圆角。
 文字栅格、真实辅助技术、完整桌面输入和非 Windows 平台未经双端验收。selection-source 部分 Core 重复捕获出现最大单通道 1 的变化，稳定性门禁保留原始失败。
 
 ## 4. 验证入口
-
-2026-11-09 `checkbox-path-effects-initial` 新增 27 例全部严格相等、执行错误为零且重复/额外截图稳定；
-包含运行时替换效果和中断的真实像素。新增 5 项行为测试通过，Catalog 构建通过。
-
-`selection-display-initial` 双端自检 68 例：65 equal，3 different，零错误，全部重复/额外截图稳定。3 个 Radio 动画用例仅在已确认的负半径幻影点分支有 raster 差异，结构化状态和几何均相等；保留失败与真实图片。
 
 - `SelectionDisplayTests` 检查 null-callback 展示尺寸、自动化操作缺席、父级输入所有权、绑定与动态 Token；双端 `selection-display` 覆盖三态、禁用、主题、RTL、紧约束及反向动画。
 

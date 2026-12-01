@@ -57,8 +57,7 @@ Thickness/Color 直接映射上游参数，不新增公开控件或通用布局�
 几何来自真实布局，截图检查实际线条，配置参数不能冒充绘制读数。
 idle-layout 在不送帧/不绘制时检查最终布局，self-test 另有被动截图。
 
-历史视觉参考只覆盖 Windows x64、density=4；其他 DPI、平台和真实 OS 无障碍客户端未经双端验收。
-以下为复现入口，实际结果需以新生成报告为准；编译通过不等于渲染一致性：
+Windows x64、density=4 的双端证据未覆盖其他 DPI、平台和真实 OS 无障碍客户端。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter "FullyQualifiedName~DividerTests"
@@ -70,4 +69,4 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 
 ## 基线 Divider 兼容主题
 
-原决定省略 deprecated Divider，以避免将旧版一物理像素的布局行为带入 HorizontalDivider / VerticalDivider。本轮经维护者授权扩展入口，在命名 MaterialLegacyDividerTheme 内启用固定 Divider.kt 的 Box 行为。该主题始终水平，hairline 高度为 1/density，其他厚度取整并遵守约束，颜色填满最终实际尺寸。默认主题仍使用原 Canvas drawLine 路径。通过替换 Theme 可以在两种布局规则之间切换，调用方现有附加值和绑定继续使用。双端 legacy-divider 包括亚像素、负厚度、显式高度、RTL、无界宽和运行期主题变化。
+命名主题 `MaterialLegacyDividerTheme` 对应固定 Divider.kt 的水平 Box。hairline 高度为 1/density，其他厚度取整并遵守约束，颜色填满实际尺寸。默认主题使用 Canvas drawLine。切换 Theme 时沿用调用方的附加值和绑定。`legacy-divider` 覆盖亚像素、负厚度、显式高度、RTL、无界宽和运行期主题变化。

@@ -1,225 +1,82 @@
 # VisualParity 已确认的设计决定
 
-本文记录当前有效的框架决定及确认依据。运行与格式版本见 [README](README.md)，
-覆盖与采样规范见 [AUTHORING](AUTHORING.md)，测量与容差算法见 [MEASUREMENTS](MEASUREMENTS.md)。
-组件特有的适配及已接受差异随组件 README 保存，不由本文件扩大范围。
+运行入口和结果格式见 [README](README.md)，用例编写规则见 [AUTHORING](AUTHORING.md)，测量与容差算法见 [MEASUREMENTS](MEASUREMENTS.md)。组件特有的适配、差异和证据记在各组件的 INTERNALS.md。
 
-## 主键指针时间与原生路由（2026-11-05）
+<a id="主键指针时间与原生路由2026-11-05"></a>
 
-本轮依据用户扩大授权重新决定：AvaloniaHost.Input 统一使用共享测试适配器 HeadlessMouseInput，
-通过窗口自身的 MouseDevice/InputRoot/raw-input 路由送入逻辑毫秒时间，与 ComposeHost 的一秒原点相同。
-依据锁定 Avalonia 12.1.5 / `5825bf8` 的 HeadlessWindowImpl：公开鼠标扩展使用 Stopwatch.ElapsedMilliseconds。
-独立 PointerTimeTests 在旧实现要求 1001/1017/1033ms，实得 528/581/582ms；新实现核对精确时间、
-捕获后越界移动、同一指针身份、主键状态与不额外发帧。它不固定速度或组件结果。
-AppBar、Sheet、Swipe、Drawer、Modal Rail 的重复 raw-input 实现归入同一入口；仅测试项目共享源文件，
-不增加产品 API。测试调用为 `new HeadlessMouseInput(window).Send(timeMs, "move", point)`，绘制由夹具显式完成。
-改平台时间源会扩大到整个 Headless 实例，组件各自替换时间则掩盖真实输入，因此均不采用。
-主键 trace 增加实际送入的 pointerTimeMs；旧实际捕获不能靠 recompare 修复，需重新采集。
+## 主键指针时间与原生路由
 
-新 pointer-velocity 双端用例使用真实 draggable / AppBarVerticalGesture，对照两点、三点、反向、
-同时间戳、暂停与内容随拖拽移动。前五种实际释放速度相等；移动内容保留差异：Core 约 -0.000584 DIP/s，
-Avalonia -1250.000732 DIP/s。固定 Core SyntheticEventSender 在布局后重送同时间戳的鼠标 Move，
-isDraggableZeroDeltaConsumptionEnabled 为 true；本地没有对应的场景输入重送协议。
-不向测试或组件补造重复样本来消除此差异，也不把原先墙钟偶然相等当成已验证。
-单个 enabled 策略行为测试改为明确暂停超过 40ms 后释放，隔离其原本要验证的禁用策略；立即释放的失败
-继续由上述真实双端用例及 search-app-bar.dynamic.drag 保留。此决定修复夹具时间，不接受或解决移动内容的速度差异。
+`AvaloniaHost.Input` 使用窗口自身的 MouseDevice、InputRoot 和 raw-input 路由。共享测试适配器 `HeadlessMouseInput` 按与 Compose 相同的一秒原点注入逻辑毫秒，并将实际发送时间记入 `pointerTimeMs`。Headless 的公开鼠标扩展从秒表取时，截图耗时会影响用这些事件计算的速度。需要比较速度的旧墙钟捕获必须重新采集。
+
+输入保留指针身份、主键状态和捕获后的越界投递，绘制和送帧由场景显式安排。[PointerTimeTests](Material3Expressive.Parity.Tests/Capture/PointerTimeTests.cs) 检查时间与路由。[pointer-velocity](Material3Expressive.Parity/Cases/PointerVelocityCases.cs) 比较真实手势的释放值，包含同时间戳、反向、暂停和拖动中内容移位。后者的产品行为见 [AppBar 的鼠标布局更新](../../src/Material3Expressive/Components/AppBar/INTERNALS.md#鼠标拖动期间的布局更新)。
 
 ## 独立用例、C# 定义与冻结配置
 
-决定：C# 是用例定义的唯一来源，普通循环/LINQ 与组件配置类型生成具体 CaseMetadata；JSON 只作为运行产物。
-每个组件维护独立 XxxCases 类，以 suite/scenario 标记执行身份，方法名不参与协议，具体用例 ID 保持稳定。
-原因：避免手写配置与重复场景，不让中央 partial Cases、CaseCatalog 或入口表阻碍组件增长。
-做法：C# 只扫描明确执行程序集，Compose 只扫描 producer 自己的 jar；先校验声明与展开数据，
-再筛选并核对双端场景，捕获前冻结选中 JSON。两端读取同一 config，通过真实 API 构建场景；配置进入元数据哈希及结果。
-每次执行创建新测试类实例，资源在场景内管理。删除手写 JSON 发现、重复配置入口、中央注册表、
-composeEntry/avaloniaEntry、旧 compare 转换及别名，不保留兼容分支。
-范围：用例定义、发现、配置身份和执行，不扩展生产组件能力；覆盖与采样由下方决定约束。
-确认：2026-10-02，维护者先确认统一 C# 定义并冻结配置，再确认独立测试类、场景标记及自动发现。
-后者替代前者的中央组织方式；历次 schema 版本由 README 的当前契约替代，不作为并行支持的格式。
+C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/scenario 标记场景，具体用例 ID 稳定。C# 只扫描指定执行程序集，Compose 只扫描 producer 自己的 jar。校验并筛选后，将所选配置冻结为 JSON。两端用同一份配置调用实际 API，配置参与元数据哈希并写入结果。每次捕获创建独立测试实例，由场景管理资源。这样可以扩充组件用例而无需维护双份矩阵或中央注册表。
 
 ## 覆盖与采样由用例作者负责
 
-决定：静态测试默认覆盖核心外观维度的全部有效组合，其他维度按实现关系和边界补充。
-独立配置和行为展开为用例，观察时刻组织为采样点；测量定义复用、按需选择，可追加诊断读数。
-视觉和行为是判断核心，结构化事实辅助源码调查，不要求 probe 完整或报告自动归因。
-动态采样围绕行为阶段选择，双端输入时间线和观察时刻相同，按需加密并保留有回归价值的采样。
-静态稳态由作者保证；持续动画用手动时钟从第 0 帧安排采集，不引入统一初始化或稳态检测机制。
-范围：用例编写，确立前述定义迁移尚未决定的覆盖与采样原则，不改变测量、比较或门禁。
-确认：2026-10-02，维护者逐项确认覆盖、按需测量、动态采样和作者负责初始状态，并要求写入规范。
+静态用例覆盖核心外观维度的有效组合，其他维度按实现关系和边界选择。作者负责使静态样本达到目标状态，并在持续动画中从第 0 帧安排采样。动态用例共享输入时间线和观察时刻，围绕实际行为阶段取样。按目标选择测量，结构化读数用于定位视觉或行为差异。具体选择见[用例编写](AUTHORING.md#用例粒度与覆盖选择)。
 
 ## Avalonia 采集等待合成完成
 
-决定：AvaloniaHost.Draw 在 Dispatcher 工作和合成批次全部完成后返回，包括渲染回调产生的后续提交；
-不推进手动动画时钟，Snapshot 被动读取，循环上限只用于报错，不允许超限后采集旧画面。
-原因：上一批次的完成回调可能提交新批次，Dispatcher 队列已空不能证明最新位图已生成。
-做法：固定 Avalonia 12.1.2 的 UI 线程 Headless 宿主集中只读检查 Compositor 的待提交与待处理批次，
-使用 Rendered 而非 Processed 判断完成。公开 API 缺少查询入口，不反复 RequestCommit 制造检查批次；
-内部字段不匹配时报错，版本或线程模式升级须重新核验。
-范围：视觉测试宿主的绘制同步，不修改 ComposeAnimation、生产组件或采样时间。
-确认：2026-10-02，维护者同意修复绘制完成判断、局部检查内部状态，并要求实施。
+`AvaloniaHost.Draw` 在 UI 线程排空 Dispatcher 工作，等待合成批次渲染完成，包括完成回调触发的后续提交。Dispatcher 队列为空时仍可能有待渲染批次。宿主只读检查 Compositor 的待提交、待处理批次及其 `Rendered` 状态。主动请求提交会制造新的工作。超过 20 轮或内部字段类型改变即报错，升级 Avalonia 或切换线程模式时需重新核验。
+
+绘制不推进手动时钟，`Snapshot` 只读取最近完成的图像。[AvaloniaCaptureTests](Material3Expressive.Parity.Tests/Capture/AvaloniaCaptureTests.cs) 检查提交后的像素、渲染回调引起的变化和采样时的帧号。
 
 ## Compose 普通延迟与 timeout 共用宿主时间
 
-决定：参考进程在初始化协程与 Skia 前启用 coroutines 1.9.0 的 Main delay 路由；
-`ReferenceTimeoutClock` 仅将固定 Core `FlushCoroutineDispatcher`（以及显式 Main）上下文的
-timeout 转给当前宿主的 TestCoroutineScheduler。后台 IO / Skiko FrameWatcher 继续使用原始
-DefaultExecutor，宿主退出先取消场景任务，再解除测试调度器连接；同一进程只允许一个活动宿主。
-原因：固定 Core 只重写 scheduleResumeAfterDelay，withTimeout / withTimeoutOrNull 的默认
-invokeOnTimeout 原来走墙钟，导致 Tooltip 超时未发生和 ScrollBar 重复捕获不稳定。
-做法：保留 Core 的 trampoline/frame 队列和组件代码，不追加帧；advanceTo 先执行到期任务，
-frame 再发送原有的一批帧等待者。使用固定协程库的内部 DefaultExecutor 仅用于保持后台原始时间源；
-升级 Core 或协程版本时必须核对上下文类型与 DefaultDelay 路径，并运行 hostTest。
-范围：参考测试宿主，不改变生产组件或固定上游版本；不是修改组件动画时长或放宽比较门禁。
-确认：本轮依据用户扩大授权重新决定，替代 Tooltip / ScrollBar 文档中的待定方案。
-独立的真实 FrameRecomposer 测试先复现旧 timeout 不随虚拟时间结束，修复后覆盖普通延迟、
-同期限顺序、取消、被动截图、帧分离、卸载、连续宿主和后台时间隔离；真实组件另做双端 self-test。
+固定 Core 的 `FlushCoroutineDispatcher` 实现普通 delay 调度，timeout 则使用协程库默认的 `invokeOnTimeout`。为使 Tooltip 超时等行为可重复采集，参考进程在初始化协程与 Skia 前启用 coroutines 1.9.0 的 Main delay 路由。`ReferenceTimeoutClock` 将 Compose 调度上下文和显式 Main 的 timeout 转交当前 TestCoroutineScheduler，后台 IO 与 Skiko FrameWatcher 继续使用 DefaultExecutor。
+
+同一进程只允许一个活动宿主。advanceTo 先执行到期任务，frame 再发送一批等待者，退出先取消场景任务再解除调度器连接。升级 Core 或协程库时应核对上下文类型、DefaultDelay 路径，并运行 [ComposeHostTests](reference/src/test/kotlin/ComposeHostTests.kt) 的 `hostTest`，覆盖取消、同期限顺序、被动截图、连续宿主与后台时间隔离。
 
 ## 自包含结果、PNG 与独立报告
 
+用例概览链接到单采样点的 YAML，后者保留双端来源、语义、原值和不可用原因。概览计数表示观测次数。PNG 是唯一持久化像素来源，统一为 sRGB 8-bit straight alpha。C# 生成结果和索引，Vite 插件校验并只读提供文件。报告 Worker 解码 PNG，避免 Canvas 读回丢失精度。前端阈值只影响展示，门禁使用运行时结果。
+
 ### Headless framebuffer 的 alpha 保留
 
-问题：锁定 Avalonia.Headless 12.1.5 的 GetLastRenderedFrame 将 Premul framebuffer 的副本标为 Opaque，
-导致半透明蓝色的原始 (0,0,128,128) 被输出成 (0,0,128,255)，完全透明像素也变为不透明。
-依据是锁定包 nuspec 的 [5825bf8 固定源码](https://github.com/AvaloniaUI/Avalonia/blob/5825bf8c66fba0c11e67c980d8ece6444576bffa/src/Headless/Avalonia.Headless/HeadlessWindowImpl.cs)
-以及独立 Skia Src 绘制、直接读取实际 framebuffer 和 PNG 的失败回归；不依据 TimePicker 目标图倒推颜色。
-决定：本轮依据用户扩大授权重新决定，Snapshot 在 Headless 原始同步锁内复制已完成 framebuffer，
-保留其实际 AlphaFormat，再沿用既有 PNG 规范化。调用仍为 host.Snapshot(...)，不请求 Draw/Frame。
-替代方案：公开 GetLastRenderedFrame 无法保留元数据；事后反推 alpha 会制造事实；升级依赖超出此修复。
-仅在测试宿主内集中检查私有字段类型，布局改变时明确失败并要求复核，不改生产控件或全局合成策略。
-验证：透明、半透明、不透明三例和被动重复采集通过；不透明 Tab 动画的六张原图与修改前逐像素相同。
-影响：含透明像素的 Avalonia 新产物纠正颜色和 alpha。历史 PNG 已丢失 alpha，不能靠 recompare 修复，
-需要重新 capture-actual 或 self-test；参考基线、容差及 straight-sRGBA8 比较规则保持不变。
-
-决定：Agent 按“用例概览 → 自包含的单采样点 YAML”读取结果，不依赖 inspect 查询接口或整包 agent.json。
-公共描述和值合并，保留双端来源、语义差异、原值和不可用原因；概览计数不代表完成百分比。
-PNG 是唯一持久化像素来源，不保存 raster.pixels、diffPixels 或重复 Base64；统一为 sRGB 8-bit straight alpha。
-原因：重复 JSON、像素与报告服务增加存储和往返成本，不提供额外采集信息。
-做法：C# 输出 Markdown、YAML、PNG 与 run/sample 导航摘要；Vue/TypeScript/Vite 按 run → case → sample 浏览。
-Vite 插件只校验并提供只读文件，不执行用例或处理像素；前端 Worker 解码规范 PNG 并诊断，避免 Canvas 读回损失。
-运行时判断仍权威，前端阈值仅影响展示。删除 .NET ReportServer、HTML 模板及 serve/render，不支持旧格式。
-临时采集放入 .work，校验成功且无错误/不稳定时清理；失败证据保留。参考缓存直接读取，重采留在本轮目录，
-不制造永久随机缓存；历史产物由维护者清理。
-范围：结果存储、文件读取和报告，不改变生产控件或双端场景；精确比较语义保持，Raster 容差见下方决定。
-确认：2026-10-02，维护者依次确认两层阅读、PNG 唯一持久化及独立 Vite 体系。
-Vite 替代此前随结果输出 HTML 和 .NET 像素服务的方案，当前公开结果契约替代历史结果 schema 3～7；历史由 Git 保存。
+固定 Avalonia.Headless 的 `GetLastRenderedFrame` 将预乘 framebuffer 的副本标为 Opaque，丢失透明度。测试宿主在原始同步锁内复制已完成 framebuffer，保留其 AlphaFormat 后再规范化为 PNG。私有字段类型改变时采集失败，需要复核。已丢失 alpha 的旧图像须重新采集，重比较无法恢复。依据见 [HeadlessWindowImpl 固定源码](https://github.com/AvaloniaUI/Avalonia/blob/5825bf8c66fba0c11e67c980d8ece6444576bffa/src/Headless/Avalonia.Headless/HeadlessWindowImpl.cs) 和 [FramebufferAlphaTests](Material3Expressive.Parity.Tests/Capture/FramebufferAlphaTests.cs) 中透明、半透明、不透明与被动重复采集的回归。
 
 ## Raster 降采样容差试用
 
-决定：保留固定 4× 捕获与原始精确差分，固定 4×4 sRGBA8 块平均得到 1× 比较数据。
-整图及每个非空配对点布局区域要求最大通道差 ≤20、平均逐像素最大通道差 ≤1（0～255）。
-原始不同但接受的结果单列 withinTolerance，不称 equal；结构化事实与重复性仍精确比较。
---require-match 使用容差，--require-equal 保持严格；报告保留原始与容差证据。
-原因：允许试用排除渲染器抗锯齿边缘微差，同时用区域均值限制大面积偏色，阈值待更多组件验证。
-范围：Raster 比较与报告，替代早期不使用 Raster 容差的限制，不修改生产组件；透明与阴影限制见 MEASUREMENTS。
-确认：2026-10-03，维护者认可 4× 渲染、1× 比较，先试最大差 20、区域平均 0.2；
-NavigationRail 混色验证后明确将区域平均改为 1，最大差仍为 20，不增加逐像素忽略规则。
+保留 4× 原图及其精确差分，按 4×4 块平均得到 1× 图像。整图和每个非空配对布局区域的最大通道差均须 ≤20，逐像素最大通道差的区域平均值均须 ≤1（0～255）。最大差允许边缘的抗锯齿微差，区域均值限制大面积偏色。这是试用阈值，不代表已校准的感知标准。原图不同但满足容差时记为 withinTolerance。结构化事实和重复性仍精确比较。区域和透明像素的处理见[测量约定](MEASUREMENTS.md#raster-容差判定)，回归见 [RasterToleranceTests](Material3Expressive.Parity.Tests/Comparison/RasterToleranceTests.cs)。
 
 ## 独立参考准备与顺序执行
 
-决定：prepare-reference 在单个常驻 JVM 内顺序补齐参考并发布不可变清单；run 固定清单、
-重新采集 Avalonia，不启动 JVM 或隐式补采，配置与参考身份不适用时在采集前报错。
-Avalonia 保持单进程、单 UI 线程，每例独立 fixture、Host 和时钟，不引入进程池、数据库或通用调度框架。
-构建冻结到独立目录，用例、配置、环境与参考身份写入 plan.json；比较消费捕获证据，
-recompare 不把复用证据或旧重复性结论当作本轮执行。结果自包含，逐例原子发布，进度追加 journal，结束生成完整索引。
-环境哈希按运行复用，图像按样本处理，导出不反复回读 YAML；文件校验和 round-trip 测试保证格式完整。
-原因：消除逐例启动和重复处理，以明确执行边界支撑扩容，控制维护复杂度。
-范围：千级视觉测试准备与执行；共享产物库、精细依赖、并行执行和断点续跑延期，按阶段计时后再决定。
-确认：2026-10-03，维护者认可精简方案并要求落地；旧 345 用例 26 分钟为维护者报告，不作为本轮计时证据。
+`prepare-reference` 在一个常驻 JVM 中顺序补齐参考并发布不可变清单。普通 `run` 固定该清单，重新采集 Avalonia。参考身份或配置不匹配时，在采集前报错。Avalonia 在单进程、单 UI 线程执行，每例独立创建 fixture、宿主和时钟。这样既可摊薄启动成本，也保留清晰的用例边界。
 
-## 2026-11-05：输入坐标与基线变更夹具的等价性修复
+构建冻结到独立目录，选中用例、配置、环境与参考身份写入运行计划。用例结果校验后逐例原子发布，追加进度日志，结束时生成完整索引。执行错误或自检不稳定时保留相应的临时证据。`recompare` 只比较已有证据，不沿用旧重复性结论。共享产物库、并行执行与断点续跑属于后续扩展，是否引入须依据分阶段计时。产物和清理范围见[缓存与完整性](README.md#缓存与完整性)。
 
-- Drawer 子按压：Compose 从场景包围框左边取 80 DIP，Avalonia 的局部 TranslatePoint 在 RTL 会镜像此偏移。
-  修复前相同用例 trace 为 x=236 / x=412，图像波纹向相反方向扩展。改为两端都从场景包围框左边取物理偏移，
-  已重跑原 child-press 和新增 state-child-press；没有更改控件、容差或采样时序。
-- RichTooltip 动态显式基线：Avalonia 在同一槽根清除附加属性；参考夹具原来从提供基线的 Layout 分支切换到 Canvas，
-  实际测试了内容节点替换，固定 Core 此时残留旧基线布局。SharedBaseline 场景改为保持 Layout，清空其 alignmentLines map，
-  与本地操作保持相同身份及事实变更。原生 BaselineOffset 静态用例保留原分支；静态无基线尺寸 122 DIP 与清除后的读数一致。
-  原失败报告 `shared-baseline-tooltip` 保留，修复后 `shared-baseline-tooltip-final` 不增加任何帧；两端结构化读数相等。
-以上为本轮依据用户扩大授权修复的夹具问题，不把固定 Core 的节点替换行为或抽屉/滑动锚点异常改写成通过。
+<a id="2026-11-05输入坐标与基线变更夹具的等价性修复"></a>
+<a id="2026-11-06buttongroup-自绘内容的颜色失效"></a>
 
-SnackbarHost 超时交接的夹具随后独立核验：固定 Avalonia 12.1.5 的 TemplatedControl 将 ClipToBounds 默认设为 true，
-空主题 Button 继承它；参考 Canvas 没有裁剪。4096000µs 时两层 alpha/scale 完全相等，但本地 y=73/246 的边缘为白色，
-参考为 (175,160,241)，原始 864 个不同像素全部落在这两条边缘。仅把标记 Button 的 ClipToBounds 显式设为 false 后，
-16 个 Host 场景所有像素及结构事实均 equal（`snackbar-host-unclipped`），重复稳定。
-生产属性绑定修复另在 `snackbar-host-bound` 验证仍 16 equal。该修复保留真实内容与原时序；它不是共享渲染器或阴影算法的改动。
+## 双端夹具的输入与绘制
 
-## 2026-11-06：ButtonGroup 自绘内容的颜色失效
+- Drawer 的子项按压从场景包围框左边取物理偏移，以保持 RTL 下的命中位置。RichTooltip 改变显式基线时保留同一槽根，仅更新 alignment lines，使测试观察基线变化。
+- SnackbarHost 交接中的标记按钮允许越界绘制，与参考 Canvas 的裁剪范围一致。Card 检查非角色容器的环境前景回退时，两端提供相同的外层内容色并分别读取外层与组件颜色。
+- 自绘标记读取继承的 Foreground 时，应将其登记为绘制依赖。Chip 夹具的状态选择器限定为 Chip，以免写入模板后代。这两个条件分别由 [FeedbackFixtureTests](Material3Expressive.Parity.Tests/Cases/FeedbackFixtureTests.cs) 的换色与禁用色回归保护。
 
-本轮依据用户扩大授权修复 Marker 夹具：它在 Render 中读取继承 Foreground，却没有登记 AffectsRender。
-独立 `ButtonGroupMarkerRepaintsInheritedInkWithoutLayoutOrAnimationFrames` 在没有 ButtonGroup、Button、
-波纹或后续动画帧的场景中，把父级红色改成蓝色；修复前像素保持红色，修复后变蓝，几何不变。
-只补登记绘制依赖，未改组件、内容面积、时间线或门禁。原 connected 的 96ms 波纹/背景原本相等，
-内容块颜色过期；`button-group-marker-current` 该帧现逐像素相等。81ms 非帧释放后的组合缓存差异仍保留。
+<a id="2026-11-06scrollfield-数字项目的必要文字覆盖"></a>
 
-Card ambient-color 另确认是宿主输入不等价。`card-ambient-inputs` 直接记录外层与组件实际颜色：
-Core 外层 LocalContentColor 和 Card 内容均为 [0,0,0,255]；Avalonia Window 默认继承 OnSurface，
-外层和内容均为 [29,27,32,255]。两端各自正确保留 ambient，不能修改 ContentColorFor 来消除输入差。
-该场景显式给 Avalonia 宿主黑色前景，组件仍自行走非角色容器的 ambient 回退。`card-ambient-matched`
-的颜色、几何和全部图像精确相等且重复稳定；继续保留实际 ambient/content 读数，未改比较器或隐藏内容。
+## ScrollField 数字项目的必要文字覆盖
 
-Chip 自定义颜色夹具另有选择器范围错误：`:disabled` 没有限定类型，匹配了所有被禁用的模板后代，
-将同一 `#50336699` 背景写入多个 Border。独立回归确认 Chip、Surface 及其有效背景已正确取禁用色，
-但本应透明的四个后代 Border 也收到该色，修复前断言失败；因此不能调整 Surface alpha 或阴影来补偿。
-仅把三条状态选择器限定为 `Is<Chip>()`，保留用户指定的状态颜色、原内容和时序。五种实际 Chip 的
-后代隔离回归通过；原 10 个自定义颜色组合在 `chip-colors-*` 全部逐像素/结构精确相等且重复稳定。
-这些证据与 `chip-spring-all` 的旧五个颜色失败一起保留，不属于重新定义基准或组件行为变更。
-
-## 2026-11-06：ScrollField 数字项目的必要文字覆盖
-
-原规则排除普通组件文字，是为了不把字体、排版和栅格后端差异混进无关组件几何验证；日期与时间选择器已有真实文字例外。
-本轮维护者明确授权修订历史决定。新增公开 ScrollFieldNumber 对应固定 ScrollFieldDefaults.Item，核心功能是本地化数字和选中排版动画，
-非文字替代物无法验证该功能，因此仅把 `scroll-field-number` 纳入真实文字例外。滚动容器、触摸与滚轮套件继续用非文字内容。
-数字内容、实际字号与字重分别读取；文字图像按原容差比较，失败保留且不记为已接受差异。
-参考明确使用固定 Core 的 `Typography(fontFamily=...)` 30-role 构造和 Expressive motion，与本地 token 输入一致；
-无参 Typography 的兼容构造会把 emphasized 映射为普通角色，默认 MaterialTheme motion 为 Standard，不能拿这组不同输入反推产品参数。
-另为 ScrollField 自绘 Marker 禁用 Avalonia 自动镜像，使双端 Canvas 的物理坐标相同；窄宽度仍保留真实越界绘图，不隐藏裁剪问题。
+固定 `ScrollFieldDefaults.Item` 将本地化数字与选中排版作为可见内容。`scroll-field-number` 因此捕获真实数字、字号和字重，参考端使用带 fontFamily 的 30 角色 Typography 和 Expressive motion，保留 emphasized 角色。滚动容器与输入场景使用非文字标记，Canvas 两端均按物理坐标绘制并保留窄宽度下的溢出。见 [ScrollFieldNumberCases](reference/src/main/kotlin/cases/ScrollFieldNumberCases.kt)。
 
 ## SecureTextField 遮蔽呈现的必要文字覆盖
 
-原规则排除普通组件文字，是为了隔离字体排版与栅格后端，原理由保持有效。本轮维护者明确授权修订历史决定，
-新增 `secure-obfuscation` 的目标是默认末字符显示及 1500ms 隐藏，`secure-ime` 检查其真实组合输入状态，必须读取和捕获真实显示字符串。
-因此仅这两个 suite 使用合成的普通/补充字符，绝不从应用或用户数据取密码。两端实际输入相同，记录显示文本、
-原始 UTF-16 长度与焦点；通过公开 cursor color 入口禁用与该目标无关的光标闪烁，保留所有文字和装饰。
-真实文字栅格、禁用状态提交及代码点映射差异继续进入报告，不移动图像、不修改基准或容差。
-新字段已通过实际 shaping 后的 glyph cluster 投影完成默认补充字符的一 mask 显示，读数来自该 shaping 的原显示 runs，
-不把为原生 UTF-16 索引保留的安全占位文本误当作显示内容。键盘文字使用固定 Core 所需的 AWT KEY_TYPED；
-generic KeyDown 的 codePoint 并不触发桌面输入，不能把这类无效注入的空文本作为组件基准。
+`secure-obfuscation`、`secure-ime` 使用合成字符串验证末字符揭示、1500ms 隐藏与组合输入。光标设为透明以隔离闪烁，保留实际显示文字、UTF-16 长度、焦点和整图。Avalonia 从实际 shaping 的显示 runs 读取文字，供原生索引使用的占位文本不能代表显示值。桌面键入使用固定 Core 的 AWT KEY_TYPED。
 
-`secure-ime` 将真实 PlatformContext.startInputMethod 请求交给固定 Core DesktopTextInputService2，
-使用上游 PlatformComponent.Empty 代替 OS 窗口，并发送真实 AWT InputMethodEvent；保留完整 adapter、
-request.editText 和 Foundation input transformation，不以程序 state.edit 模拟 IME。仅通过反射接入固定内部 adapter，
-平台类签名变化时必须重新核对固定源码，不能复制算法或悄悄换成手工事务。Avalonia 使用真实 TextInputMethodClient
-的 SetPreeditText；提交先清除预编辑，再发送原生 TextInput。两端记录实际已提交/组合 UTF-16 长度及显示文字。
-桌面 OS 的外部输入法窗口未参与，不能把这一验证宣称为真实系统 IME 验收。组合期间与取消后的已知差异进入报告，
-不调整字段、图像或容差以隐藏尚未移植的事务分类和原生下划线差异。
+参考夹具将 `PlatformContext.startInputMethod` 交给固定 Core 的 DesktopTextInputService2，经 PlatformComponent.Empty 和 AWT InputMethodEvent 执行实际 adapter 及 Foundation 输入转换。升级时须重新核对反射使用的平台接口。Avalonia 使用 TextInputMethodClient.SetPreeditText，提交时清除预编辑再发送原生 TextInput。此范围仅含程序内客户端，系统输入法窗口需单独验证。见 [Core 夹具](reference/src/main/kotlin/cases/SecureTextFieldImeCases.kt) 与[组件维护说明](../../src/Material3Expressive/Components/SecureTextField/INTERNALS.md)。
 
 ## AppBarOverflowIndicator 描述提示的必要文字覆盖
 
-原不测普通组件文字的理由是隔离字体后端与排版差异，继续有效。2026-11-09 本轮维护者明确授权
-历史决定修订：新增独立 AppBarOverflowIndicator 的公开 description 直接构建 PlainTooltip，
-不能用非文字占位替换后声称验证了该入口。因此仅此 suite 的提示场景保留固定 en-US/Roboto 实际描述，
-记录真实文字与完整截图。纯图标用例继续使用非字体 MoreVert 路径。
-当前 tooltip 栅格与 source 替换时波纹差异，以及八例 Core 的 repeat/extra-image 不稳定均保留，
-不遮蔽、不放宽容差、不把参考不稳定记为组件通过；详细结果见 AppBar INTERNALS。
+固定 `AppBarOverflowIndicator` 使用本地化内容描述构建 PlainTooltip。描述提示场景以 en-US 和 Roboto 捕获真实文字、布局和整图。纯图标场景使用 MoreVert 路径。提示文字、波纹与参考端重复性分别报告，证据入口见[组件维护说明](../../src/Material3Expressive/Components/AppBar/INTERNALS.md)。
 
-## 2026-11-09：合成线程输入事务先于显式动画帧
+<a id="2026-11-09合成线程输入事务先于显式动画帧"></a>
 
-新 PullToRefreshBox 的真实触摸夹具最初在 raw input 后直接调用 AvaloniaHost.Frame：该方法先发送
-动画 waiter batch，再由 Draw 处理合成请求。SmoothScroll 的 input 请求通过 RegisterForSerialization
-进入真实 compositor，数值快照和 pre-fling 回调因此在该帧发送后才抵达 UI。Core 夹具则在输入后
-明确执行 scheduler.runCurrent，再 performFrame；两端事件完成阶段不同。
-原 `pull-box-slop` 报告保留：160ms fraction 相等，但 176ms 本地仍是 1.132773518562317，
-Core 已是 0.9873000383377075；128ms 箭头 alpha 同时存在差异。`pull-box-delivery` 重跑后这两处
-分别恢复精确数值相等和图像门禁内；208ms 的箭头图像差异仍保留，不把所有图像差异归给该顺序。
+## 合成线程输入事务先于显式动画帧
 
-本轮依据维护者授权修复夹具：每笔真实触摸输入后先执行已有 Draw barrier，排空实际合成事务与
-FIFO UI 通知，再按原时间发送原有的一批动画帧。独立 ScrollInputFrameOrderTests 在实际宿主中验证
-movement→release 顺序、Draw 不改变 FrameTime/事件时间，以及释放等待者能收到下一次显式帧。
-不修改生产 pre-fling 协议、上游动画规格、采样时间、比较器或容差，也不提前绕过快照调用刷新行为。
-这延续 Draw 仅排空 dispatcher/layout/composition 而不发送动画帧的原决定；不能把它推广为任意场景
-自动增加前置帧或把真实生产线程延迟声明为已与 Core 完全相同。旧显式 Pull 行为用例不变。
+PullToRefreshBox 中注入的原始触摸事件先进入 SmoothScroll 合成请求队列。Core 在输入后执行 scheduler.runCurrent 再发帧。Avalonia 因此在 raw input 后先执行 Draw，排空合成事务及 FIFO 通知，再按原定时间发送显式动画帧。这个顺序只适用于需要比较同一输入完成阶段的场景。[ScrollInputFrameOrderTests](Material3Expressive.Parity.Tests/Capture/ScrollInputFrameOrderTests.cs) 检查移动、释放和下一帧等待者的先后，以及 Draw 前后的事件时间和帧时间。
 
-同组新夹具还须显式提供 Core lightColorScheme 的 PrimaryContainer/OnPrimaryContainer；
-通用 CaseDefaults 只设置部分颜色，不能假设它已覆盖 Expressive LoadingIndicator 的这两项。
-正文惯性两端都保持默认启用，不以关闭本地惯性换取静态 Offset。原配色/惯性配置不一致的报告保留，
-新报告仍呈现实际原生物理惯性与 Core 的差异，不能把这一输入修正当作更换算法或接受差异。
+PullToRefreshBox 夹具显式提供与 Core 相同的 PrimaryContainer / OnPrimaryContainer，并保留正文滚动惯性，以便比较真实释放轨迹。

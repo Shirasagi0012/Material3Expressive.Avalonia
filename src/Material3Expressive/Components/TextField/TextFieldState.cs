@@ -121,8 +121,9 @@ public sealed class TextFieldBuffer
     }
 
     /// <summary>Applies a display style to [start, end) in the current output buffer, using UTF-16 offsets.</summary>
-    /// <remarks>Only valid inside OutputTransformation. Later styles override earlier ones for the
-    /// properties they specify. Subsequent insertions at the start shift the range; insertions at the end extend it.</remarks>
+    /// <remarks>Later styles override earlier ones for the properties they specify. Inserting at the start shifts the range.
+    /// Inserting inside the range or at its end extends it.</remarks>
+    /// <exception cref="InvalidOperationException">The buffer is outside a <see cref="StateTextField.OutputTransformation"/> callback.</exception>
     public void AddStyle(TextFieldSpanStyle style, int start, int end)
     {
         if (_outputOffsets is null)

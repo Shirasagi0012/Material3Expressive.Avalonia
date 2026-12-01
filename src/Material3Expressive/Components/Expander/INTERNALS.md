@@ -12,8 +12,7 @@
 
 ## 箭头
 
-箭头复用 DropDownButton 的旋转机制。原 `DropDownButtonChevron` 移到 Foundation 并改名为
-[`ChevronRotation`](../../Foundation/Rendering/ChevronRotation.cs)（仅改名与位置，行为不变），由 `AnimatedDouble` 声明动画。
+箭头与 DropDownButton 共用 [`ChevronRotation`](../../Foundation/Rendering/ChevronRotation.cs)，由 `AnimatedDouble` 驱动。
 Expander 把 `ExpandDirection` 经内部附加属性 `ExpanderHeader.Direction` 转给标题，标题主题按方向与 `:checked`
 给出目标角度：Down 0/180，Up 180/0，Left 90/-90，Right -90/90（折叠/展开）。
 

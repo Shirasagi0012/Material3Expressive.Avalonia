@@ -9,7 +9,7 @@ the visual-parity producer. They do not certify that the existing Avalonia
 implementation has already been migrated or visually verified against this target.
 
 Machine-readable pins and source-artifact checksums: [upstream-baseline.json](upstream-baseline.json).
-Current architecture and known gaps: [ARCHITECTURE.md](ARCHITECTURE.md).
+Shared capabilities are described in [ARCHITECTURE.md](ARCHITECTURE.md). Open verification and design questions are indexed in [OPEN_ITEMS.md](OPEN_ITEMS.md).
 Component migration workflow: [PORTING.md](PORTING.md).
 
 ## Selected commits
@@ -27,8 +27,7 @@ repository containing the Gradle plugin, release notes and examples.
 For the producer, pin `org.jetbrains.compose` and the Compose runtime facade, UI,
 foundation, animation, Material3 and Material3 ripple dependencies to `1.13.0-alpha01`.
 The Gradle plugin uses the same release version but belongs to a different repository.
-Material3 must be declared explicitly; do not inherit the previous project's
-`material3:1.12.0-alpha03` dependency. The complete resolved dependency graph, compiler,
+Declare the pinned Material3 version explicitly. The complete resolved dependency graph, compiler,
 JDK and native renderer are recorded by the [producer](../tests/VisualParity/README.md).
 Its compile/runtime graphs use Gradle strict dependency locking and SHA256 artifact verification.
 The JVM runtime facade forwards to `androidx.compose.runtime:runtime-desktop:1.13.0-alpha02`;
@@ -93,15 +92,13 @@ release notes and published sources differ.
 | Scope | Observed difference | Treatment |
 | --- | --- | --- |
 | Material3 commonMain | 245 of 247 files identical. `ColorScheme.kt` uses `buildString` instead of concatenation in `toString()`, including separator differences. | Diagnostic string formatting; do not infer a color-rendering difference from it. |
-| Material3 commonMain | `internal/BasicTooltip.kt` forces `PopupProperties(focusable = false)` in the Core fork; AndroidX forwards the requested `focusable` value. | Explicit platform behavior difference. A desktop reference pass cannot certify Android focus behavior. Decide and document the Avalonia behavior when implementing Tooltip; do not hide the difference with raster tolerance. |
+| Material3 commonMain | `internal/BasicTooltip.kt` forces `PopupProperties(focusable = false)` in the Core fork; AndroidX forwards the requested `focusable` value. | Explicit platform behavior difference. A desktop reference pass cannot certify Android focus behavior. Avalonia follows the Core popup focus behavior. See the [Tooltip contract](../src/Material3Expressive/Components/Tooltip/INTERNALS.md). |
 | Material3 ripple commonMain | All 5 files identical. | Use the common/desktop path for parity. Android's native RippleDrawable remains a separate platform path. |
 | animation-core commonMain | All 37 shared Kotlin files identical; Core adds `internal/Arrays.kt`, a FloatArray binary-search helper. | Record the helper as a fork addition, not an animation-trajectory mismatch. |
 | animation commonMain | 29 of 30 shared files identical. `SharedTransitionScope.kt` only adds a `kotlin.js.JsName` import and annotation. | JavaScript naming adaptation; no changed animation body in this diff. |
 
 These counts cover the listed modules and source sets, not all of AndroidX or all
-platform implementations. The Desktop JAR checks establish source provenance; no
-producer was compiled or rendered during the original baseline selection, and no visual or
-animation parity result is implied.
+platform implementations. The Desktop source JAR checks establish source provenance. Per-scenario comparison of the executable reference and the Avalonia control establishes visual or animation coverage.
 
 ## Reading the pinned sources locally
 
@@ -110,9 +107,7 @@ The existing local repositories are convenient object stores:
 - AndroidX: `D:\source\androidx`
 - Compose Core: `D:\source\compose-multiplatform-core`
 
-Both working trees were switched to their respective pinned commits in detached-HEAD
-mode on 2026-09-30 and verified clean. Before relying on working-tree files in a later
-session, verify HEAD against the pins. Reading the specified commit directly remains reliable:
+Read the pinned Git objects directly. Adjust the local paths for your checkout.
 
 ```powershell
 git -C D:\source\androidx show f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea:compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt
@@ -130,24 +125,18 @@ To reproduce the artifact check, download the source URLs in `upstream-baseline.
 verify their SHA-256 values, then compare the scoped `.kt` entries with `git show` at
 the recorded commit. A source-JAR checksum is not a checksum of the compiled binary.
 
-## Consequences for the current rewrite
+<a id="consequences-for-the-current-rewrite"></a>
 
-The previous source reference was AndroidX `ff0a0a99c4f0cfe95d75d5df615e51d399575922`
-(Material3 alpha25). Keep existing validation claims attached to that historical pin
-until they are rechecked; selecting a new target does not retroactively upgrade them.
+## Interpreting validation from alpha25
 
-A focused source diff from that revision to the new AndroidX pin found:
-
-- `IconButton.kt`, `internal/AnimatedShape.kt`, `internal/Elevation.kt`, and the
-  Material3 ripple common sources are unchanged.
-- `Button.kt` removes a hidden, deprecated `contentPaddingFor(buttonHeight)` overload.
-- The Expressive spring damping/stiffness values are unchanged; their declarations
-  change from `val` to `const val`.
-- There are wider Material3 component and token representation changes. Audit the
-  affected family when migrating it; do not treat all changed token files as changed values.
-- `animation-core/Transition.kt` and `VisibilityThresholds.kt` changed. Reconcile
-  them with the separately versioned ComposeAnimation dependency before claiming
-  full animation parity against the new baseline. This task did not change that dependency.
+Results obtained with AndroidX `ff0a0a99c4f0cfe95d75d5df615e51d399575922`
+(Material3 alpha25) retain that source identity. The alpha27 pin changes component and token
+sources, including the removal of the hidden `contentPaddingFor(buttonHeight)`
+overload. Check the affected family before citing an earlier result for the current target.
+For animation, review the changes in `Transition.kt` and `VisibilityThresholds.kt` alongside
+the in-tree [transition](../modules/ComposeAnimation/ComposeAnimation.Test/TransitionTest.cs)
+and [visibility threshold](../modules/ComposeAnimation/ComposeAnimation.Test/VisibilityThresholdsTest.cs)
+regressions. These tests describe the local contracts.
 
 ## Use and upgrades
 
@@ -157,6 +146,6 @@ A focused source diff from that revision to the new AndroidX pin found:
   divergence from AndroidX must be named, as with Tooltip above.
 - Avoid mixing individual files from current main, alpha25 and this baseline.
 - Upgrade commits, artifact versions, source checksums and this difference record
-  together. Once the producer exists, also update its dependency lock/checksums and
+  together. Update the producer dependency lock and checksums, then
   regenerate Compose reference artifacts. Never accept an Avalonia screenshot as a
   replacement Compose baseline.

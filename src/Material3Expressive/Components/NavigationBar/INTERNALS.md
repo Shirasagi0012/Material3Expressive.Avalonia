@@ -18,7 +18,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 及 [Core NavigationBar.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationBar.kt)。
 下文 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/` 为前缀。
 
-原移植记录核对两个固定仓库的 NavigationBar.kt 相同；Row 分配还对照 Foundation 的
+两个固定仓库的 NavigationBar.kt 相同；Row 分配还对照 Foundation 的
 RowColumnMeasurePolicy 与 Arrangement.SpacedAligned。
 
 | 上游符号 / 文件 | 本地职责 |
@@ -57,29 +57,27 @@ Item 继承 Button，Click / Command 与选择值分离；Enter / Space 松开�
 自动化暴露 TabItem、外部选中状态和选择容器，Select 请求 Click。不要把 ISelectionProvider 的
 CanSelectMultiple=false 误认为控件会强制各项互斥。显示标签时抑制 icon 子树描述，退场标签仍放置期间保留语义。
 
-共享反馈与控件激活边界见[共享交互决定](../../../../docs/DECISIONS.md#共享交互反馈与键盘激活职责)，
-实际焦点/indication 过滤见 [Core Desktop 焦点决定](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)。
+共享反馈与控件激活边界见[共享交互决定](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)，
+实际焦点/indication 过滤见 [Core Desktop 焦点决定](../../../../docs/DECISIONS.md#16-core-desktop-原生焦点反馈)。
 组件不得再建立另一套点击或 ripple 状态；模板替换与 detach 应释放旧动画作用域，重新挂载按当前状态初始化。
 
 ## 已确认适配
 
-以下确认与历史观测依据来自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/NavigationBar/README.md)；不以当前代码反推维护者授权。
-2026-10-03 维护者选择“采用推荐 API 与内部共享适配”：Compose 内容 lambda 映射为内容对象与模板，
-WindowInsets 为宿主提供的物理 Thickness、桌面默认零，保留外部选择和 Row 内容组合。
-这是为 C#/XAML 提供明确内容与状态入口的适配；范围仅为常规 NavigationBar / NavigationBarItem，
-不决定 Short 的 API，不引入应用路由，也不扩展 Wide 的纵向平滑偏离。
+Compose 内容 lambda 映射为内容对象与模板。宿主提供物理 WindowInsets，桌面默认为零。选择由应用控制，内容遵循 Row 的权重布局。
 
-聚合排版、颜色转换与 Surface 职责分别见[排版决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)、
-[颜色转换决定](../../../../docs/DECISIONS.md#composeanimation-颜色转换与原始动画终值)及
-[架构说明](../../../../docs/ARCHITECTURE.md#surface-与交互组合)。当前依赖按中央版本和公共接入恢复，历史包号不作安装指引。
+<a id="2026-11-09窗口-insets-消费接入"></a>
+
+固定两端的 `windowInsetsPadding` 由控件的 PaddingScope 实现。模板 Border 只应用未消费部分，逻辑内容继承累计消费值，RTL 在 Border 处转换物理边。`NavigationInsetsTests` 和双端 `navigation-insets` 覆盖祖先更新、清除及嵌套图标。
+
+<a id="共享选择动画2026-10-15"></a>
+
+### 共享选择动画
+
+Bar 与 Rail 共用 [SelectionIndicatorAnimation](../NavigationBar/SelectionIndicatorAnimation.cs)。四条轨迹以 AfterFrame 提交目标，反向时从最后显示值以零速度重启。模板替换或卸载释放轨迹，重挂按当前状态初始化。颜色到画刷的转换与透明度裁限由呈现端完成。见[动画提交与重启](../../../../docs/DECISIONS.md#25-animatedstate-的提交阶段与取消后重启)。
 
 ## 一致性边界
 
-- 嵌套 Insets 原先未接入；本轮按下述固定上游依据接入共享消费链
-- 旧双端完整自检的结构化事实全部相等，图像在退选、按压中禁用、RTL 按压有容差内差异。
-  退选 16ms 的原始 4× 图有 32 个边缘像素不同，最大通道差 4；另外两项各 2 像素、最大差 1。
-  当时重新采集双端并自检稳定，未修改容差；这是特定采样的历史观测，不是严格像素一致或当前回归结果
-- 真实文字、Material Symbols 栅格、桌面人工操作和屏幕阅读器体验未经该几何 parity 验收
+真实文字、Material Symbols 栅格、桌面人工操作和屏幕阅读器未经几何 parity 验收。
 
 公开 `InteractionSource` 连接已有 MaterialInteractionController，null 使用每实例私有源。
 挂载连接、卸载断开；更换源取消原生 starts 并重建 indication，不重放旧源事件，也不改变外部选择状态。
@@ -88,10 +86,7 @@ WindowInsets 为宿主提供的物理 Thickness、桌面默认零，保留外部
 `NavigationInteractionSourceTests` 覆盖身份配对、禁用、源替换、重挂和键盘输入；双端
 `navigation-source` 覆盖重叠按压、源替换、悬停/焦点交接、RTL 与非标准图标尺寸的映射。
 悬停/焦点交接的事实与图像相等；重叠波纹部分 Compose 自检不稳定，抽查最大单通道差 1，Avalonia 稳定。
-禁用颜色使用 AnimatedState 的 AfterFrame + Restart：固定上游在 SideEffect 提交目标，并在新 animateTo 前取消旧 Job。
-旧报告 128ms alpha 197/165 的提前采样与反向恢复颜色差异已由共享机制修正；
-源事件帧的 enabled/selected 即时读数与 Core 重组缓存仍分别报告，不延迟原生输入来伪造相等。
-本轮依据用户扩大授权重新决定，范围、旧决定及方案比较见 docs/DECISIONS §25。
+源事件帧中的 enabled/selected 属性立即生效，Core 的相应读数要等重组提交。
 
 ## 验证入口
 
@@ -113,36 +108,3 @@ Catalog 入口为 [MainWindow.axaml](../../../Material3Expressive.Catalog/MainWi
 测试覆盖权重/余数、数据模板、实际内容尺寸与约束、七项颜色、内容色继承及 tonal elevation；
 动态用例覆盖选择反向、两种 motion、全矩形 hover、按压/取消/快点、禁用、换主题、键盘和非标准图标按压映射。
 两端调用真实组件，使用同样事件顺序与连续 16ms 帧网格；几何标签/图标用于隔离字体栅格。
-
-上述命令与覆盖说明不代表当前修订已执行全量验证。旧测试数量与未跟踪 artifacts 不作为当前验证结果；
-详细历史结果见[固定修订的原记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/NavigationBar/README.md)，复核以跟踪测试和新生成报告为准。
-`run` 执行完成、`self-test` 重复稳定与两端相等是不同结论，必须分别报告。
-
-## 共享选择动画（2026-10-15）
-
-Bar 与 Rail 使用 [SelectionIndicatorAnimation](../NavigationBar/SelectionIndicatorAnimation.cs)。
-组件负责选择目标颜色、绑定布局进度和将采样应用于模板部件；共享对象只持有四条状态、提交规格与目标并统一释放。
-同类型布局属性通过 `AnimatedState.Bind` 建立 Animation 优先级连接；颜色到画刷和透明度裁限仍由呈现端处理。
-调用方不另建子 Scope，不缓存 pending 标记，也不包装每条轨迹的异步任务。
-
-本次保留原有生命周期：模板替换或 detach 释放整个选择动画身份，重新挂载按当前状态初始化。
-这不同于长期保留 AnimatedState、仅替换输出连接的用法，是当前导航组件已有的重置语义。
-
-原 2026-10-15 决定采用 AnimatedState 默认的帧前提交与速度接续，当时明确未经固定上游中断轨迹验证。
-本轮依据用户扩大授权重新决定：四条轨迹显式采用帧后提交及取消后重启；保留旧动画在提交帧的最后采样，
-新动画清零速度、从下一真实帧计时。动画参数、值连续性、模板释放及属性贡献不变。
-默认 AnimatedState API 的旧行为仍保留，其他消费者不随本决定自动迁移；详细依据见共享决定 §25。
-
-## 2026-11-09：窗口 Insets 消费接入
-
-原实现直接应用宿主物理 Thickness，以避免在缺少共享能力时猜测 Compose 消费环境。
-本轮维护者已明确授权共享能力与历史决定修订；固定 AndroidX 与 Core 的对应源码均使用
-`windowInsetsPadding(windowInsets)`，现在共享 PaddingScope 能完整表达 subtract、apply、publish。
-控件自身持有消费作用域，模板 Border 只应用剩余 Insets；这样逻辑树中的真实 Item/Icon/Header
-也能继承消费，不会被模板内容边界截断。RTL 只在 Border 适配处转换，存储仍是物理边。
-
-`NavigationInsetsTests` 覆盖三类容器、RTL、祖先更新、清除与嵌套图标；双端新增
-`navigation-insets` 家族覆盖动态输入和真实内容几何。此决定不自动推广到独立弹层中的 ModalWideNavigationRail。
-
-本轮 `navigation-insets-delivery` 的 30 例全部 equal，执行错误为零且重复稳定；
-覆盖 24 静态、6 动态用例。相关行为回归 124/124，整仓构建通过。

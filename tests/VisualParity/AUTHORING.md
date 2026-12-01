@@ -30,8 +30,7 @@ Draw 不发送 ComposeAnimation 帧，不推进事件时间；不能用额外 Fr
 
 涉及真实本地化文本时，应在元数据中显式指定语言/地区和字体，并在用例退出时恢复进程语言。
 不能把 JVM 默认语言与 .NET CurrentUICulture 当作天然相同，也不能用主字体哈希代替实际角色的字体配置。
-TimeInput 的错误文本读数曾独立证明中文/SansSerif 与英文/Roboto 的输入混淆；现有用例提供固定输入，
-同时保留 platform-defaults 诊断配置。相同输入下的字体回退、行高与图像差异继续报告，不能靠偏移或改容差消除。
+TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别比较。读数应保留同一输入下的字体回退、行高和图像差异。
 
 用例分为静态和动态两类，组件用例 ID 分别采用 `<component>.static.*` 和
 `<component>.dynamic.*`。分类依据是是否验证随时间发生的变化，不是是否存在用户交互。
@@ -42,35 +41,18 @@ TimeInput 的错误文本读数曾独立证明中文/SansSerif 与英文/Roboto 
 - 确定进度条的固定进度可做静态用例；不确定进度条和环形进度条的持续动画做动态用例，
   不要求进入稳态，也不为归类而人为添加交互。
 
-当前组件视觉一致性用例不包含文字，也不保留必然产生文字差异的辅助用例。
-文字排版、字体配置和栅格化属于当前未覆盖范围，不视为已验证一致或组件已接受的差异。
-必须依赖文字才能成立的场景暂不纳入；已有文字读数能力及其框架自测可以保留。
-本轮维护者授权将真实文字例外扩展到 `text-link`：链接的路径、换行后的空隙和状态样式依赖实际字形布局。两端使用同一段文字与 Roboto，并保留真实图像及差异。
-`state-text-field.styled-output` 通过 Filled、Outlined 和搜索输入的正式入口捕获区段样式。两端读取固定 Roboto 下的实际布局，
-逐个 UTF-16 位置保存字重和颜色，并采集完整截图。带样式的订位码全选复制时，Avalonia 按维护者决定导出原始值，
-固定 Core 导出显示值；`copy` 帧保存两端实测的剪贴板纯文本。原始和显示选区仍单独比较。
-日期与时间选择器例外：数字、月份名和时间读数是组件内容。维护者于 2026-10-11 允许
-`date-picker` 与 `time-picker` 套件用真实文字做双端捕获，不隐藏文字、不放宽容差。
-文字差异与几何、颜色和状态分开阅读；匹配失败不记为已接受的视觉差异。
-2026-11-06 本轮依据维护者对历史决定修订的授权，将例外限定扩展到 `scroll-field-number`：
-该公开数字项目的功能本身是本地化数字与选中排版动画，必须捕获真实文字才能验证。
-其余 ScrollField 几何与输入套件仍用非文字内容；其他组件仍遵守本段。原不测文字的理由继续适用，
-不因扩展覆盖而调整容差或将字体栅格差异记为已接受。
+普通外观与布局场景使用非文字内容，以隔离字体、排版和栅格后端。验证目标本身依赖文字的以下场景保留实际文本、整图和统一容差。文字差异与几何、状态分别阅读。
 
-`secure-obfuscation` 与 `secure-ime` 同样按本轮维护者授权使用真实合成输入文字：末字符揭示、遮蔽符和 Unicode
-映射是该功能本身，不能用几何标记替代。只使用测试合成字符串，不读取应用密码；保留实际显示文字、
-长度、焦点和全图。两端通过公开 API 将光标设为透明，以隔离与目标无关的原生闪烁时钟；文字不隐藏。
-字体栅格和补充字符映射差异仍按原规则报告，不放宽容差；其他安全字段装饰场景保持原非文字规则。
+| 用例 | 必须保留的文字与读数 |
+| --- | --- |
+| `text-link` | 两端用同一段文字与 Roboto 排版，观察链接路径、换行空隙及状态样式。 |
+| `state-text-field` 的 styled-output 场景 | 通过 Filled、Outlined 或搜索输入入口读取实际布局、逐 UTF-16 位置的字重及颜色。全选复制订位码时分别读取两端剪贴板（本地导出原始值，Core 导出显示值），原始与显示选区单独比较。 |
+| `date-picker`、`time-picker` | 捕获日期、月份名和时间读数。 |
+| `scroll-field-number` | 捕获本地化数字与选中排版动画。ScrollField 的滚动几何、触摸与滚轮使用非文字夹具。见[数字项目的覆盖决定](DECISIONS.md#scrollfield-数字项目的必要文字覆盖)。 |
+| `secure-obfuscation`、`secure-ime` | 仅使用合成字符串。捕获显示文字、长度、焦点和全图，两端通过公开 API 设置透明光标以隔离闪烁。范围见[安全输入的覆盖决定](DECISIONS.md#securetextfield-遮蔽呈现的必要文字覆盖)。 |
+| `appbar-overflow-indicator`、`button-group-indicator` | 捕获本地化工具提示。前者固定 en-US 和 Roboto，纯图标场景使用路径。后者覆盖英语与繁体中文。 |
 
-`appbar-overflow-indicator` 的 description tooltip 也是必要文字例外：固定上游公开入口以描述文字
-构建 PlainTooltip，无法用非文字槽验证实际功能。2026-11-09 本轮维护者授权修订后，两端固定 en-US
-和 Roboto，保留真实 tooltip 文字、布局与全图。此例外不扩展至普通图标布局用例；文字栅格、
-波纹与参考端重复不稳定均照实保留，不屏蔽区域、不放宽容差。
-
-同样依据本轮维护者授权，`button-group-indicator` 保留必需的真实本地化工具提示，
-覆盖英语和繁体中文。沿用上述文字场景的固定字体与截图门禁。
-
-场景使用确定尺寸的非文字内容，如矩形、简单矢量图形；不使用字体图标、空字符串、
+其余场景使用确定尺寸的非文字内容，如矩形、简单矢量图形；不使用字体图标、空字符串、
 透明或隐藏文字作为替代。内容通过组件正常入口参与布局；验证前景色时继承组件实际提供的颜色，
 不得在子元素上写死预期颜色。双端使用相同的逻辑尺寸和几何定义。
 空内容仅用于容器、最小尺寸等适合的场景，不作为全部用例的统一夹具。
@@ -307,7 +289,7 @@ Point ID 在样本内唯一，Field 名在 Point 内唯一，双端按身份配�
 - Compose 的 AdvanceTo 同时推进 TestCoroutineScheduler，Compose 调度上下文中的 delay、withTimeout / withTimeoutOrNull 精度均为整毫秒；Skiko 后台任务不接管。Avalonia 的任意 Task.Delay 和框架计时器未虚拟化。
 - Draw 处理布局/渲染而不投递 ComposeAnimation 帧；Snapshot 被动读取已有结果，不 Draw、不 Frame。
 - Sample 同时保存 timeUs 和 frameTimeUs。时间相同不保证输入、注册与动画开始顺序相同，trace 保留操作次序。
-- Avalonia 用 Skia headless、ManualAnimationFrameClock 和 GetLastRenderedFrame；绘制最多处理 20 轮工作，不是全局异步静止证明。
+- Avalonia 使用 Skia headless 和手动帧时钟。Draw 最多处理 20 轮 Dispatcher 与合成批次，超限报错。Snapshot 在原始锁内复制已完成的 framebuffer 并保留 AlphaFormat。见[透明度约定](DECISIONS.md#headless-framebuffer-的-alpha-保留)。
 - ExtraImages 只在作者已定义的非截图采样点增加被动截图，不增加样本、帧或绘制。
 - 关闭窗口后等待动画根清理并检查残留任务；用例/动画/清理异常保留为执行错误。
 

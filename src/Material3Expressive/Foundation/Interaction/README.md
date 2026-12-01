@@ -50,14 +50,12 @@ Surface / Switch 切换焦点模式会重建 indication；CheckBox / RadioButton
 ## 接入范围
 
 交互 Surface 内部承担默认呈现，Button 及复用同一表面的模板不必逐个增加焦点环节点。
-支持矩形、统一圆角与四角不等的圆角矩形；形变时跟随 Surface 当前有效圆角。
+矩形、均匀和非均匀圆角按当前有效圆角绘制。Surface 和搜索字段也能向焦点环呈现器提供显式路径快照。
 Switch 在 track 上绘制环，thumb 的 Surface 仅承担原有 ripple / 状态层。
 CheckBox 显式使用 24 DIP 反馈区域的 25% 圆角，RadioButton 使用该区域的圆形轮廓。
 ListItem / SegmentedListItem 的焦点环使用当前动画轮廓，支持共享的颜色与描边配置。
 
-这不代表所有 Surface 调用方已通过独立的组件视觉验证。导航、菜单、组合控件等仍须按各自
-上游形状、坐标映射及裁剪核对。Slider / RangeSlider 的专用 inset padding 和轨道间距分支
-仍未实现；任意 Path 形状不在当前能力范围。
+Slider / RangeSlider 由拇指核心尺寸向外预留焦点环，并在轨道间距中计入对应端点的焦点 padding。方向、命中盒及自动化边界见 [Slider 维护说明](../../Components/Slider/INTERNALS.md)。其余组合的形状、坐标和裁剪仍按组件验证。
 
 维护职责、验证入口和限制见 [架构说明](../../../../docs/ARCHITECTURE.md)，
 组件特殊结构见 [Surface](../../Components/Surface/INTERNALS.md) 和
@@ -73,9 +71,7 @@ Catalog **Interactive surfaces → Ripple origin and quick taps** 可实际操�
 
 `RippleAnimationTests` 覆盖固定 Core 中间采样、短按、首绘尺寸、取消与生命周期；
 `ripple` 双端套件在真实 ClickableSurface 上读取活动波纹，覆盖非方形、短按、取消、重叠与卸载。
-`ripple-float` 的六例结构化事实全部精确相等，四例图像 equal、两例 withinTolerance，执行错误 0。
-其中重叠例的 Core 额外被动截图仍不稳定，Avalonia 自检稳定；不把两端容差内改记为重复性通过。
-按钮组 connected 的既有布局/像素差异没有由此解决。
+重叠波纹的 Core 被动截图曾出现不可重复的边缘像素，复核需同时读取重复性报告和双端采样。
 
 [InsetFocusRingTests](../../../../tests/Material3Expressive.Tests/InsetFocusRingTests.cs) 检查主题与局部覆盖、
 Desktop 输入模式、快速反向、Source 配对/重建、卸载取消、跟随形变、布局不变及

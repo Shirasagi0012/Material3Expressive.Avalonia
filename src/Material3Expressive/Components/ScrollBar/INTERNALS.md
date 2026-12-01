@@ -25,7 +25,6 @@
 
 `NonInteractiveScrollBar` 独立移植固定 AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 与
 Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的 Material3 `Scrollbar.kt`，两文件相同。
-本次剩余移植任务授权新增非破坏性组件 API；此入口不改变上述原生 ScrollBar 决定。
 
 ## 2. 关键机制与架构契约
 
@@ -64,17 +63,9 @@ ThumbColor 的默认来源与 ThumbOpacity 分开绑定，局部 converter 保�
 ## 3. 已确认决定与已知差异
 
 维护者明确要求原生 ScrollBar 不做 Compose parity tests，因此不能把 headless 通过写成双端像素或交互一致。
-真实桌面、触屏/触控笔与屏幕阅读器未经上述 headless 检查证明。测试来源和历史确认范围保留，
-后续结果需按实际执行范围报告，不能从测试源码或历史确认推定当前通过。
+真实桌面、触屏/笔及屏幕阅读器需分别验证。只读指示的默认期限与滚动续期通过 [虚拟时间](../../../../tests/VisualParity/DECISIONS.md#compose-普通延迟与-timeout-共用宿主时间) 和 `non-interactive-scrollbar` 对照，包括 400 ms 等待、滚动续期和淡出中断。
 
-默认延迟的参考时间源按 [共享测试决定](../../../../tests/VisualParity/DECISIONS.md#compose-普通延迟与-timeout-共用宿主时间)
-接入虚拟时间。固定 Core 未重写 invokeOnTimeout，旧捕获受墙钟影响，不能作为组件淡出期限的证据。
-当前 `timeout-scrollbar-current` 运行的 50 个双端用例全部 equal、重复/额外截图稳定且零执行错误；
-包含 400ms 默认等待、滚动续期、淡出中断、配置重建、内容可滚动性变化、卸载重建以及水平 RTL。
-544ms 保持全 alpha，160ms 最后一次滚动对应 560ms 期限，随后连续帧淡出；真实 4× 原图逐像素相等。
-零延迟用例独立覆盖立即 timeout 分支，仍保留默认延迟用例。未修改生产动画或比较容差。
-
-固定 `Scrollbar.kt` 在绘制时把新的物理 offset 发给容量为 1 的 channel；等待收到事件便重新计算 400 ms 空闲时间。Avalonia 在同一绘制入口记录作用域 `TimeProvider` 的单调时间戳。持续滚动共用一个 fade job，旧期限唤醒时只补等最近观察到的 offset 剩余时间，已进入淡出的动画仍由新滚动取消后立即显现。32 ms 和 160 ms 连续两次滚动时，取消旧期限不再依赖线程池信号先于计时器返回。即使 UI 将两种续体都推迟到 432 ms，新的期限仍是 560 ms。
+固定 `Scrollbar.kt` 在绘制时把新的物理 offset 发给容量为 1 的 channel；等待收到事件便重新计算 400 ms 空闲时间。Avalonia 在同一绘制入口记录作用域 `TimeProvider` 的单调时间戳。持续滚动共用一个 fade job，旧期限唤醒时只补等最近观察到的 offset 剩余时间，已进入淡出的动画仍由新滚动取消后立即显现。
 
 ## 4. 验证入口
 

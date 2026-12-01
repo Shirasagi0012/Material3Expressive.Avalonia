@@ -87,12 +87,11 @@ rg -n -C 8 'cornerRadii:|status: different' "$caseDirectory/samples"
 采样概览来自 `case.yaml` 的 `sampleSummaries`，选中样本才读取详情；趋势和轨迹面板按需读取该用例的全部样本。
 原图直接引用现有 PNG，Worker 只解码当前图像对，完成叠加、差异阈值、精确取色和区域统计。
 切换样本会取消旧请求并丢弃旧 Worker 响应。筛选、字段和采样选择使用路由/query 保存，可刷新或复制地址。
-采集过程不再生成 HTML，不保存浏览器所需的像素副本。Agent 的文件读取方式不受报告应用影响。
 
 ## 运行
 
 当前执行参考支持 Windows x64 与 Linux x64，固定 density=4、fontScale=1。需要 .NET 10、PowerShell、JDK 17+（本机 JDK 25）、
-锁定 Gradle 依赖及项目 README 中的 NuGet 包源凭据。
+锁定的 Gradle 依赖及[仓库配置的 NuGet 包源](../../nuget.config)。
 Linux 使用 PowerShell 7（`pwsh -File tests/VisualParity/parity.ps1 ...`）；脚本通过 `sh` 启动 Unix Gradle wrapper，
 不依赖 wrapper 的可执行位。Linux 即使使用 CPU/offscreen、没有 DISPLAY，Skiko 仍需要系统提供
 libGL、libX11、fontconfig、FreeType（Debian/Ubuntu 对应 `libgl1 libx11-6 libfontconfig1 libfreetype6`）。
@@ -106,7 +105,7 @@ ARM64/macOS 不在此入口支持范围内。Linux 可运行并不表示与 Wind
 
 Avalonia 捕获端通过 ProjectReference 使用仓内 ComposeAnimation.TestSupport，修改动画源码后直接重新构建。
 `Material3Expressive.Parity/packages.lock.json` 记录外部包与仓内项目依赖；变更依赖后用
-`dotnet restore Material3Expressive.slnx --force-evaluate` 更新，不再准备本地 ComposeAnimation 包。
+`dotnet restore Material3Expressive.slnx --force-evaluate` 更新。
 参考源码与制品版本按 [`upstream-baseline.json`](../../docs/upstream-baseline.json) 固定。
 脚本默认以 Release 构建和运行，避免 Debug 的逐像素计算开销；需要调试时可直接用 dotnet 的 Debug 配置。
 YAML 读写使用锁定的 YamlDotNet。以下命令从仓库根目录执行；`<case-id>` 和 `<suite>` 替换为 list 输出的实际身份。
@@ -160,7 +159,7 @@ verify-reference 不自动构建，首次使用前执行 build。test 同时运�
 Avalonia 宿主的 `Draw()` 会处理 Dispatcher 工作以及待提交、待渲染的合成批次，
 包括渲染回调产生的后续提交；队列暂时为空不代表画面已经更新。它不发送动画帧，
 也不等待动画结束；`Snapshot()` 仍只读取已绘制的位图。该完成检查针对当前固定的
-Avalonia 12.1.2 和 UI 线程渲染模式，局部读取 `Compositor` 的内部批次字段；
+[仓库锁定的 Avalonia 版本](../../Directory.Packages.props) 和 UI 线程渲染模式，局部读取 `Compositor` 的内部批次字段；
 升级 Avalonia 或改变渲染线程模式时须重新核验，字段结构不匹配会报错。
 
 Compose 宿主的 `draw()` 在绘制后提交 snapshot 通知，再检查公开的
@@ -175,9 +174,8 @@ Compose 宿主的 `draw()` 在绘制后提交 snapshot 通知，再检查公开�
 
 ### 文件版本
 
-公开结果与 run 索引为 **schema 8**（新增 withinTolerance 与 Raster 容差证据），用例元数据为 **schema 4**（suite/scenario 与必需的对象 config），双端采集协议为 **schema 4**。
-只支持当前格式，不读取旧元数据或旧结果，没有升级、回退或 `compare` 转换入口；旧产物需要重新运行生成。
-旧 `serve` / `render` 命令、HTML 模板及 .NET 报告服务器已删除，不提供兼容入口。
+公开结果与 run 索引为 **schema 8**（含 withinTolerance 与 Raster 容差证据），用例元数据为 **schema 4**（suite/scenario 与必需的对象 config），双端采集协议为 **schema 4**。
+运行器与报告只读取当前格式。旧元数据和结果需重新运行生成。
 case manifest 包含所有权威数据和图像，排除 manifest 本身和派生的 overview.md。
 报告插件校验被请求产物的 schema 和 SHA256；前端校验样本身份，Worker 校验 PNG 尺寸及其像素统计与记录的一致性。
 `run.yaml` 是原子更新的导航索引。运行中只保存计数、阶段累计时间和空 cases；

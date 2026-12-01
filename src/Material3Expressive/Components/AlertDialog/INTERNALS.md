@@ -60,9 +60,7 @@ DialogTokens.ContainerElevation 保留 Level3，但固定 AlertDialogContent
 
 ## 已确认选择
 
-以下组件选择的确认依据来自 [拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/AlertDialog/README.md)，不从现有代码推定授权：
-2026-10-04 维护者批准 `BasicAlertDialog : Dialog`、`AlertDialog : BasicAlertDialog`、正文 Content
-和上述槽 API，以原生尺寸与模板表达接入，尺寸取固定 Core 桌面的默认值。
+维护者确认 `BasicAlertDialog : Dialog`、`AlertDialog : BasicAlertDialog`、正文 `Content` 和上述槽 API，以原生尺寸和模板接入，尺寸取固定 Core 桌面默认值。[确认记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/AlertDialog/README.md)
 
 跨组件宿主、平台宽度/Escape 和退出冻结分别由以下共享决定维护，本文不重复扩大其范围：
 
@@ -77,8 +75,7 @@ DialogTokens.ContainerElevation 保留 Level3，但固定 AlertDialogContent
 未经验证的范围包括文字像素、真实 OS IME、屏幕阅读器隔离、触屏、多显示器 DPI 切换和跨平台冻结。
 Headless 和离屏双端结果不构成真实桌面验收。
 
-**自定义交互尺寸接入决定**：本轮依据用户扩大授权重新决定，采用原建议的环境派生默认值，
-保留 `ActionVerticalSpacing` 有限覆盖值的最终间距语义。Token 默认改为 NaN（自动），
+**动作的垂直间距**取决于交互尺寸。`ActionVerticalSpacing` 为有限值时直接覆盖最终间距，默认 NaN 表示自动。
 模板 MultiBinding 同时观察 Token 和继承的 `MaterialInteractiveSize.Minimum`，按固定两端
 `AlertDialog.kt` 的 `clamp(8 - (minimumInteractiveSize - 40), 0, 8)` 计算默认间距。
 例如 `<m3:AlertDialog m3:MaterialInteractiveSize.Minimum="40" ... />` 为 8 DIP。
@@ -94,10 +91,7 @@ Headless 和离屏双端结果不构成真实桌面验收。
 - [DialogTests](../../../../tests/Material3Expressive.Tests/DialogTests.cs)：Foundation 焦点、退出冻结、重开和卸载；含多倍率快照
 - [AlertDialogCases.cs](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/AlertDialogCases.cs) 与 [AlertDialogCases.kt](../../../../tests/VisualParity/reference/src/main/kotlin/cases/AlertDialogCases.kt)：`alert-dialog` / `basic-alert-dialog`，可选槽、标题字号与行高、主题、约束、RTL、输入和进出场中断
 
-双端用例采用非文字几何，槽颜色读实际内容环境，变更后显式提交重组帧；桌面键盘通过固定 Core
-真实 BackNavigationEventInput，保持输入挂载/清理。旧记录中的合并验收显示 Basic 严格匹配，
-Alert 内容结构化事实相等、部分 raster 在既定容差内，各端重复稳定；这是历史记录，不是本次重跑。
-旧产物未跟踪，历史数字及环境可查上面的固定提交，当前验证应从跟踪用例重新生成：
+双端用例使用几何槽，读取实际内容环境并显式提交重组帧。键盘关闭经固定 Core 的 `BackNavigationEventInput`。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter "FullyQualifiedName~AlertDialogTests|FullyQualifiedName~DialogTests"
@@ -108,11 +102,11 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 运行前按 [VisualParity](../../../../tests/VisualParity/README.md) 准备其参考环境，按
 [公共接入](../../../../docs/GETTING_STARTED.md) 解析当前依赖。这些命令是复现入口，实际结果需以新生成报告为准。
 
-2026-11-05 当前实现的 `dialog-interactive-spacing` 完整 self-test：71 例，63 equal、8 withinTolerance，
-零执行错误，全部重复/额外截图稳定。新增 0/40/44/48/64 DIP × LTR/RTL 和动态 40→44→64→清除场景均 equal；
-真实按钮与继承/局部环境行为测试也通过。已检查双端 40 DIP 堆叠按钮图像及对应间距读数。
+`AlertDialogTests` 和 `alert-dialog` 覆盖堆叠按钮及交互尺寸覆盖的动态更新和清除。
 
-## 显式 Shape 接入（2026-11-08）
+<a id="显式-shape-接入2026-11-08"></a>
+
+## 显式 Shape 接入
 
 固定 AndroidX 对应 Dialog 源码公开 shape；本地普通样式属性直接传给现有 Surface，
 共用其圆角、路径、内容 clip 与轮廓生命周期。未新增弹窗动画、布局或形状缓存。
@@ -120,9 +114,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 默认 null 兼容 CornerRadius，不需要迁移；BasicAlertDialog 的自定义外观职责不变。
 
 `DialogShapeTests` 覆盖四类弹窗的原生动作、配置观察、退出中重开和关闭后重开。
-双端 `dialog-shape` 51 项覆盖切角/圆角/百分比、RTL、约束、进退/中断、主题、槽和模式替换。
-`dialog-shape-verified` 的 51 例全部 equal/withinTolerance，零执行错误、重复截图全部稳定；
-已查看日期弹窗非对称圆角的实际双端图像。未据此扩展真实桌面验收范围。
+双端 `dialog-shape` 覆盖切角、圆角与百分比、RTL、约束、进退与中断、主题和槽替换。
 
 ## 对话框窗格的本地化名称
 

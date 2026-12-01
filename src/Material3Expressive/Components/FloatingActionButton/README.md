@@ -99,10 +99,7 @@ fab.InteractionSource = source;
 label.InteractionSource = source;
 ```
 
-这里 fab 和 label 是现有控件。null 使用内部源，外部事件只驱动波纹、状态层和高度，不执行点击。
-结束事件需引用对应的开始对象。已挂载 FAB 的换源在下一帧末提交，届时重新初始化反馈与高度、取消旧源原生交互；
-同帧多次赋值只连接最后的源，换回原源保留原状态。新源尚未连接时发出的事件不会重放。
-首次挂载直接连接；卸载取消待提交换源。Toggle FAB 与菜单项不提供此入口。
+共享源可驱动波纹、状态层和高度；释放或取消时需引用对应的开始对象。已挂载的 FAB 在帧提交时连接最后设置的源。Toggle FAB 与菜单项不提供此入口。
 Catalog 的 Tooltip 示例包含 Extended FAB 接入。
 
 ## 受控 Toggle 与菜单

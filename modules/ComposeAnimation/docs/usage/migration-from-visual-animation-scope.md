@@ -1,8 +1,6 @@
 # 从 VisualAnimationScope 迁移 · Migration from VisualAnimationScope
 
-本文面向 Material3Expressive 的第 6 阶段迁移（约 40 个组件），以及任何基于 `origin/main@23388bc` 的旧 API 编写的代码。对照表可以逐项机械替换；第 9 节列出替换后行为上会注意到的差异。所有新 API 名称以 `grokbot/anim-foundation` 当前代码为准，示例在 `ComposeAnimation.Test/DocSamples.cs` 中编译（`MigrationSamples`）。
-
-> **⚠ 第 6 阶段注意：`IsEnding` 已不再公开。** M3E 中有 72 处、37 个文件使用 `IsEnding`（多为 `_motion is { IsEnding: false }` 守卫）。按 `Get` 模型通常直接删除守卫；确需判断已保存的 Scope 是否结束时改用 `scope.Lifetime.IsCancellationRequested`。详见第 2 节与第 9 节。
+使用 `VisualAnimationScope` 的代码可按下表迁移到 `AnimationScope`。第 9 节说明作用域重建、取消与帧等待的行为。可编译示例见 [MigrationSamples](../../ComposeAnimation.Test/DocSamples.cs)。
 
 ## 1. 根环境 · Root
 
@@ -63,7 +61,7 @@ private void Animate(float target) => _ = _alpha.AnimateToAsync(AnimationScope.G
 | `new Transition<T>(initial, clock)` / `scope.CreateTransition(initial)` | `new Transition<T>(initial)` / `new Transition<T>(transitionState)` |
 | `new InfiniteTransition(clock)` / `scope.CreateInfiniteTransition()` | `new InfiniteTransition()` |
 
-在 `a6c2173` 时没有替代的静态工厂：`AnimationScopeExtensions` 只保留 `SubscribeValue` 与 `BindAnimatedValue`。
+常见值类型也可以使用 `Animatable.Create(initialValue)`，例如 `Animatable.Create(1f)`。
 
 ## 5. 运行取 Scope 作为第一个参数 · Runs take the scope first
 
@@ -78,7 +76,7 @@ private void Animate(float target) => _ = _alpha.AnimateToAsync(AnimationScope.G
 | `clock.AnimateAsync(…)` / `clock.AnimateDecayAsync(…)`（`SuspendAnimation` 扩展） | `SuspendAnimation.AnimateAsync(scope, …)` / `SuspendAnimation.AnimateDecayAsync(scope, …)` |
 | `await scope.Clock.NextFrameAsync(ct)` | `await scope.NextFrameAsync(ct)` |
 
-`scope` 是 `FrameScope`（Runtime 中的公开抽象基类）；Avalonia 代码传 `AnimationScope`。`SnapToAsync`、`Stop`、`UpdateBounds` 不取 Scope。`AnimateToAsync` 各重载的可选参数是否统一仍在评审中（见待批准列表），本次没有改动。
+`scope` 是 `FrameScope`（Runtime 中的公开抽象基类）；Avalonia 代码传 `AnimationScope`。`SnapToAsync`、`Stop`、`UpdateBounds` 不取 Scope。使用显式 `initialVelocity` 的 `AnimateToAsync` 重载时也要传入 `animationSpec`，可传 `null` 采用默认弹簧。
 
 ## 6. 帧源与测试 · Frame sources and tests
 
@@ -113,6 +111,8 @@ private void Animate(float target) => _ = _alpha.AnimateToAsync(AnimationScope.G
 - **已结束 Scope：** 在已结束的 Scope 上启动运行抛出 `ObjectDisposedException`；状态对象本身仍可使用（用新 Scope 再运行）。
 - **帧等待只能消费一次：** `NextFrameAsync` 返回的 `ValueTask` 只能 await 一次（`ValueTask` 的约定；等待者已池化）。
 
+<a id="附录m3e-调用点统计--appendix-call-sites-in-srcmaterial3expressive"></a>
+
 ## 10. 检查清单 · Checklist
 
 1. 每个 TopLevel：`VisualAnimationScope.Initialize` → `AnimationScope.Initialize`。
@@ -124,38 +124,3 @@ private void Animate(float target) => _ = _alpha.AnimateToAsync(AnimationScope.G
 7. `Animated.DurationScale` → `AnimationScope.DurationScale`。
 8. 测试：`ManualAnimationFrameClock` → `ManualFrameSource`，`TestClock` → `FrameSource`。
 9. 构建、跑 M3E 测试；对照第 9 节检查快照/时序断言。
-
-## 附录：M3E 调用点统计 · Appendix: call sites in `src/Material3Expressive`
-
-只读 grep，`grokbot/anim-foundation@f4b16f1`，`*.cs` 与 `*.axaml`。命令：
-
-```bash
-cd src/Material3Expressive
-rg -c '<pattern>' -g '*.cs' -g '*.axaml' . | awk -F: '{s+=$2} END{print s}'   # 次数
-rg -l '<pattern>' -g '*.cs' -g '*.axaml' . | wc -l                           # 文件数
-```
-
-| 模式 · Pattern | 次数 | 文件 | 节 |
-|---|---|---|---|
-| `VisualAnimationScope\b`（全部） | 109 | 46 | 2 |
-| `VisualAnimationScope\.Create\(` | 41 | 38 | 2 |
-| `VisualAnimationScope\.Initialize` | 0（库内；Catalog 见下） | 0 | 1 |
-| `CreateAnimatable\|CreateTransition\|CreateInfiniteTransition` | 82 | 38 | 4 |
-| `new Transition<` | 1 | 1 | 4 |
-| `new Animatable<` / `new InfiniteTransition(` | 0 / 0 | 0 | 4 |
-| `\.AnimateToAsync\(` | 59 | 37 | 5 |
-| `\.AnimateDecayAsync\(` | 3 | 3 | 5 |
-| `\.RunAsync\(` | 11 | 10 | 5 |
-| `\.AnimateAsync\(`（SuspendAnimation） | 2 | 2 | 5 |
-| `\.Clock\b` | 55 | 41 | 5, 6 |
-| `NextFrameAsync` | 47 | 38 | 5 |
-| `IsEnding` | 72 | 37 | 2 |
-| `CreateChild\(` | 18 | 12 | 3 |
-| `IAnimationFrameClock` | 4 | 2 | 6 |
-| `ManualAnimationFrameClock` / `TestClock` | 0 / 0 | 0 | 6 |
-| `Animated\.DurationScale\|DurationScaleProperty` | 1 | 1 | 7 |
-| `LastError\|ActiveTaskCount\|PendingAnimationCount…` | 0 | 0 | 8 |
-| `AnimationFailed` | 0 | 0 | 8 |
-| `\.Dispose\(\)`（含非动画用途，需人工筛选） | 155 | 57 | 2 |
-
-Material3Expressive.Catalog 中另有 22 个文件使用 `VisualAnimationScope.Initialize`。

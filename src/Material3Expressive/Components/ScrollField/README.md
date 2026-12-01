@@ -28,10 +28,7 @@ if (!await Amount.State.AnimateScrollToOptionAsync(45, cancellationToken)) retur
 await Amount.State.ScrollToOptionAsync(0);
 ```
 
-索引限制在 `0..ItemCount-1`，项目数构造后不变。选项定位在当前循环内，不自动选择跨循环的最短路径。
-新的同优先级操作、用户拖动、状态替换或卸载会取消原动画；两个异步入口返回 `Task<bool>`，完成返回 true，中断或卸载返回 false。
-拖动和滚轮输入的优先级高于两个异步导航方法，此时异步导航返回 false；`SelectedOption` 赋值可取消当前滚动并定位。
-赋值不会松开仍按住的手指，后续触摸位移仍可继续拖动。
+选项定位在当前循环内。需要等待定位或动画完成时使用异步方法，并检查返回值；需要立即打断滚动并定位时设置 `SelectedOption`。手指仍按住时，后续拖动可继续移动。
 
 离开页面前可保存当前虚拟页与页内偏移。重建字段时传入当前选项数，即使保存时仍在滑动，也会从该位置静止显示。位置值可用 System.Text.Json 序列化。
 
@@ -72,7 +69,7 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 ## 使用限制与注意事项
 
 高度必须有限，200 DIP 可完整显示约三项；项目高度可通过 `Comp.ScrollField.ItemHeight` 资源调整。
-同一个状态在同一时间只能挂载到一个字段。可以在窗口显示前发起异步导航，首次放置后才会定位或开始动画。导航等待期间 `SelectedOption`、`TargetOption` 和 `IsScrollInProgress` 保持原值。取消等待会返回 false。动画到已经选中且居中的选项会立即完成。
+同一状态每次只能挂载一个字段。可以在窗口显示前请求导航并传入取消令牌；等待和完成规则见 [ScrollFieldState](ScrollFieldState.cs)。
 
 ```csharp
 var state = new ScrollFieldState(60);
@@ -81,7 +78,6 @@ Amount.State = state;
 await navigation;
 ```
 
-Catalog 的数字字段在窗口构造时请求第 12 项。
 字段的辅助技术范围使用虚拟页面，选项名称通过 `OptionDescription` 提供；模板子节点不重复导出。
 
 桌面鼠标拖拽不是翻页手势。滚轮接收 Avalonia 标准 Delta；原生设备元数据、触控板专用协议及嵌套滚动的当前范围见 [INTERNALS](INTERNALS.md)。

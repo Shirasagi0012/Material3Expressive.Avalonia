@@ -22,7 +22,7 @@
 `Shape` 由两个默认模板绑定到 MaterialSurface，三种派生卡片及模式切换共用相同入口。
 对应固定 Card.kt 的 shape 参数；无状态副本或另一个裁剪节点。动态切角、路径边框、阴影及反馈
 遵循 [Surface 契约](../Surface/INTERNALS.md)和[共享决定 §35](../../../../docs/DECISIONS.md#35-surface-与-card-的显式路径形状)，
-null 保留既有 CornerRadius。此非破坏性扩展在本轮剩余移植自主决策授权内实施。
+null 使用 CornerRadius。
 
 普通模板直接持有 `MaterialSurface#PART_Container`，可点击模板外包 ButtonLayout，默认
 48 DIP 交互布局空间与可见容器分开；内容都由 `PART_ContentPresenter` 呈现。
@@ -46,9 +46,7 @@ Fill=false 的未用空间不重新分配；无界最大高度改用 Column 自�
 Alignment 是 Start/Center/End 逻辑位置，宿主内容以 TopStart 放置。
 
 Avalonia `Measure(Size)` 仅表达最大约束；宿主在自己的 MeasureOverride 中消化分配的最小高度，
-Child 仍按 `0..max` 测量，等价于 Box 默认 `propagateMinConstraints=false`。没有临时写 Child.MinHeight，
-没有新增共享约束协议。2026-11-09 本轮用户明确授权补基础能力与调整 API，批准此显式组合入口。
-原 CardColumn 的引入理由（受限高度下 StackPanel 无限测量）仍有效，无权重的既有直接子项沿用原路径。
+Child 按 `0..max` 测量，对应 Box 默认的 `propagateMinConstraints=false`。无权重直接子项按剩余高度测量。
 
 颜色 Token 经主题绑定提供四个独立有效属性；主题派生颜色后再以普通 Setter 选择当前状态画刷。
 Elevation 是六个非 nullable double 的完整不可变值，主题通过动态 MultiBinding 组装默认组；
@@ -82,17 +80,7 @@ Default，即使后来替换 Elevation 或默认 Token；模式切换/重挂才�
 2026-10-04 维护者选择独立 Card 控件与显式 IsClickable，并批准复用原生 Button 键盘语义，
 Space 松开、Enter 按下激活；同日批准 CardColumn，解决原生 StackPanel 在受限高度下无限测量的差别。
 
-维护者同时接受了指定范围的 Tween/Bezier 数值精度差异。旧样本的默认 hover 约相差 10⁻⁷ DIP，
-自定义高度中断最大约 0.0000022 DIP；截图在容差内，原始 motion 仍 different。
-effect 取消和首帧时序已修复，该许可不覆盖时序偏离。共享数值决定见
-[Tween / Bezier 精度](../../../../docs/DECISIONS.md)，
-Card 的数值适配范围以组件确认记录为准。
-
-历史半透明 `static.custom.elevated.colors.enabled / disabled` 曾有可见阴影差异，维护者此前允许暂缓。
-当前 `card-elevation-current` 已验证这两个场景图像在原容差内；旧失败不再作为当前未解决依据。
-已确认共享阴影坐标适配的范围仅见
-[阴影坐标决定](../../../../docs/DECISIONS.md)，保留实际失败结果。
-
+Tween / Bezier 数值与阴影坐标适配的范围见[共享决定](../../../../docs/DECISIONS.md)。时序偏离须独立判断。
 共享职责还应核对[交互/激活](../../../../docs/DECISIONS.md)、
 [Core 焦点](../../../../docs/DECISIONS.md)与
 [Surface 描边](../../../../docs/DECISIONS.md)，不在组件内建立另一套规则。
@@ -106,35 +94,13 @@ Card 的数值适配范围以组件确认记录为准。
 
 ## 4. 验证入口
 
-2026-11-09 新增 `CardColumnTests` 15 项，连同既有 Card 行为共 43 项通过；Catalog 构建通过。
-双端 `card-column-verified` 30 例为 29 equal、1 different，执行错误零且重复稳定，已检查真实图像。
-包含不等 Float 权重、正/负舍入余数、Fill=false、无界/最小高度、耗尽、RTL、内容与宿主几何及动态更新。
-额外 1x 行为测试发现并修正 RTL 奇数像素居中：先在物理方向四舍五入，再转换为 Avalonia 逻辑位置。
-保留的 `static.fractional-pixel.rtl` 差异来自外层居中：宽 101.25 DIP 时 Compose Card.x=109.5、
-Avalonia Grid 的 Center 使 Card.x=109.25；所有宿主/内容的相对坐标及尺寸一致，整个子树平移 0.25 DIP。
-这是宿主层的真实差异，没有移动截图、放宽容差或更改基准来消除。完整 ColumnScope 的未实现范围仍见上节。
+`CardColumnTests` 与 `card-column` 对照不等权重、舍入余数、Fill=false、无界/最小高度、RTL 和动态更新。`static.fractional-pixel.rtl` 的外层宽度为 101.25 DIP，Core 居中 x=109.5，Avalonia Grid 为 109.25；所有子项局部坐标和尺寸相同。
 
-当前全族 `card-elevation-current` 共 97 例：68 equal、27 withinTolerance、2 different，
-全部重复稳定且无执行错误。剩余为 filled.enter 原生键盘激活时序及 filled.ambient-color 内容色，
-不属于高度或半透明阴影失败；仍保留实际门禁结果。
-后者已通过新增实际 ambient/content 读数定位为夹具的宿主输入不等价：Core 默认黑色、本地 Window
-默认 OnSurface。只统一该场景的环境输入后，`card-ambient-matched` 颜色、几何、图像全部精确相等
-且稳定；组件的 ContentColorFor 没有改动。证据与输入范围见 VisualParity DECISIONS。
-
-2026-11-06 本轮依据用户扩大授权复用共享决定 §19/§26：移除 snap 时临时写普通属性、下一帧
-重连绑定的路径。`elevation-commit-three` 的三个 Card 配置变更/禁用/帧内合并场景与
-`card-elevation-frame` 的 elevated.source-disable 均读数精确相等、图像在既有容差内且重复稳定。
-历史 double 精度许可不再作为这些当前场景的差异依据。`ComponentMotionContributionTests` 与
-`ElevationSourceLifetimeTests` 验证底层动态绑定恢复、模板替换和待提交项清理；无公开 API 迁移。
-
+`ComponentMotionContributionTests` 与 `ElevationSourceLifetimeTests` 检查底层绑定、模板替换和待提交项清理。`card` 的 ambient-color 场景需给两端提供相同的外层内容色。
 - `CardTests` 覆盖普通/可点击模式、子控件输入、命令、布局、颜色、交互源和高度顺序。
 - `ElevationSourceLifetimeTests` 与 `StateLayerTests` 覆盖独立 collector 生命周期和重叠交互中断。
 - 双端 `CardCases.cs` / `CardCases.kt` 的族名为 `card`，包括三种变体的 source-drag、source-replace、source-disable 和 source-mode。
-- 已有结果仍包含精确高度、Enter 时机和半透明阴影差异，复验应分别读取状态、截图与稳定性结果。
-- 2026-11-04 焦点矩阵 `focus-ring` 运行 `20261104-080938-55d3d95b` 的 Card 子集 39 例均稳定、
-  执行错误 0：21 例完全相等、18 例容差内。覆盖三变体的进入/退出/反向、悬浮叠加、尺寸、禁用、
-  Opacity/InsetRing 切换、换源、普通/可点击切换、卸载重挂、深色和自定义环。全族 81 例无超差。
-  `CardTests` 增加焦点与源生命周期行为断言；Catalog **Inset focus ring** 展示三变体。
+- `focus-ring` 覆盖三种卡片的焦点反向、悬浮、禁用、反馈切换、换源、卸载及重挂。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --filter "FullyQualifiedName~CardTests|FullyQualifiedName~ElevationSourceLifetimeTests"
@@ -146,8 +112,8 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ## 子项对齐线
 
-固定两仓 Column.kt、RowColumnImpl.kt 和 RowColumnMeasurePolicy.kt 的对应文件相同。本轮按新增 API 授权为 CardColumn 的直接子项增加 AlignmentLine 和 AlignBy；显式权重宿主也可参与。前者由调用方直接提供已知位置，后者使用测量后的 Size 求线。Avalonia 尚无 Compose 任意子树的命名 AlignmentLine 传播 API，嵌套元素的线应由直接子项提供。原先用 CardColumnItem 解决 Box 的最低高度和子内容独立布局，有其单独用途。
+固定两仓 Column.kt、RowColumnImpl.kt 和 RowColumnMeasurePolicy.kt 的对应文件相同。CardColumn 将直接子项（含显式权重宿主）按各自报告的对齐线排列。嵌套元素的线由直接子项提供。
 
 在物理像素中分别取线前、线后最大范围，连同最大子项宽度决定列宽。布局按共同线减去子项的线定位。负数和越过子项宽度的线均可参与；回调返回 null 对应 AlignmentLine.Unspecified，包括 RTL 下的物理左侧回退。普通行不参与对齐组。变更条目附加属性会重新测量父列。
 
-card-alignment-line 运行 20261128-203917-e6d2d40e 的四例、20 个采样全部严格相等，包含每个子项的实际边框与整图，重复采集稳定。CardColumnTests 18 项通过。
+`card-alignment-line` 与 `CardColumnTests` 对照不同来源的对齐线以及 RTL 下的放置。

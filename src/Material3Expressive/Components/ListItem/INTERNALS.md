@@ -5,7 +5,7 @@
 基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，
 Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
 两端 ListItem.kt、ListItemDefaults.kt、tokens/ListTokens.kt、tokens/ReorderListTokens.kt 在这些版本相同。
-入口位于 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`，仅新 ListItem / SegmentedListItem 的四类重载属于本轮范围。
+入口位于 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`，包括交互重载和基于 headlineContent 的非交互重载。
 桌面输入依据 Core foundation/Clickable.kt 的 CombinedClickableNode，长按时间来自平台 ViewConfiguration（500ms）。
 具名辅助技术动作另核对 Core `ui/ui/src/desktopMain/kotlin/androidx/compose/ui/platform/a11y/ComposeAccessible.kt` 的
 `updateAccessibleActions`：OnLongClick 只有 label 非 null 时进入桌面动作表。
@@ -68,14 +68,12 @@ AnimatedShape 在重定向时将 progress 重设为 0，轮廓可能暂时不动
 
 - 两控件和显式 InteractionMode；受控 IsSelected / IsChecked；多选以 CheckedChangeRequested 回传，外部容器提供分组间距。
 - IsInteractionEnabled 对应上游 enabled，IsEnabled 保留 Avalonia 子树禁用语义。
-- 原先只确认 CornerRadius 六状态形变；任意 Shape 延期的原因是缺少共享路径/裁剪能力。2026-11-08 本轮维护者授权修订该边界，现复用共享 Surface 和 AnimatedCornerRadius，增加六个可选 MaterialShape 属性，每个状态独立覆盖圆角。原有 Shapes / 分组默认和调用方不需要迁移。
-- 原先只把 LongClickLabel 映射 HelpText，并要求使用槽内同命令按钮，因为 Avalonia 没有第二个具名 Invoke 槽。
-  本轮维护者明确授权缺失交互与历史决定修订；现采用已有 BottomSheet 的虚拟动作节点适配方式，补齐桌面具名长按。
-  HelpText 保留，现有属性、事件和命令无迁移；原来额外组合的同命令按钮可继续保留，也可由调用方移除。
+- 六种状态各有可选 MaterialShape，复用共享 Surface 和 AnimatedCornerRadius。默认 Shapes 与分组仍生效。
+- Avalonia 缺少第二个具名 Invoke 槽，使用虚拟动作节点暴露 LongClickLabel，同时保留 HelpText。调用者也可以使用槽内同命令按钮。
   平台差异：UIA 将长按表示为无布局/Tab 停靠点的子按钮；Core 在同一 AccessibleAction 表中追加动作。
   禁用的 UIA 动作保留节点但不执行，沿用本地列表原生自动化规则；固定 Core 原始 semantics lambda 在 disabled 时仍可执行。
   双端记录这一差异，不以读取 disabled 后跳过 Core 调用伪造相等。
-- supporting 多行只自动识别普通文本；复杂模板合并首末基线的限制保留，本轮不新增显式行数属性。
+- supporting 多行只自动识别普通文本；复杂模板的首末基线需要单独提供。
 
 配对交互源、继承最小交互尺寸和内部关闭 tonal 着色的共享决定见 [DECISIONS](../../../../docs/DECISIONS.md)。
 
@@ -106,21 +104,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family focus-ring
 ```
 
-具名长按验证产物：`artifacts/visual-parity/runs/list-item-long-click-actions/summary.md`。
-22 例零执行错误，重复捕获与额外截图全部稳定；14 equal、8 different。
-其中 6 个禁用动作场景只有实际回调计数不同（Core 1、本地 0），图像逐像素相同，属于上节明确的禁用 provider 适配；
-另 2 个模式切换场景的 16/64ms 图像颜色差异仍保留，已检查实际双端原图。所有动作存在性、名称、禁用及选择读数相等。
-相关新旧行为测试 34/34 通过，Catalog 构建成功；这些检查不覆盖真实系统屏幕阅读器。
-
-本轮 `list-item-paths-final` 双端 self-test 完成 137 例，122 equal、15 withinTolerance、0 different、
-执行错误 0；新增 66 例路径状态/动画场景全部匹配且重复稳定。全部 137 例中已有 `dynamic.key-long`
-在 Core 的 time-176000 截图发生重复与额外截图变化，Avalonia 两项自检均稳定，故整组 self-test
-仍返回非零；没有放宽重复性门禁，初始失败与修正后的原始运行均保留。
-
-本轮同时补齐单一 indication 的形状裁剪与 Border.kt 零 inset Clear hairline。RTL 在无 pointer 历史的
-键盘按压初值使用物理左上角；新增行为测试和双端 space 样本核实该映射。任意路径拖动态的初始
-测试输入曾误用两个实例（Core 同一对象）；现两端统一对象身份。外部 Press 的 RTL 坐标也按各框架
-的实际本地坐标约定映射，未改产品行为来迁就用例。
+`list-item` 的 `dynamic.key-long` 在 Core 的 176ms 采样曾出现重复截图波动。RTL 键盘按压在无指针历史时，以物理左上角为初始位置；外部 Press 使用各框架的真实本地坐标。
 
 显式状态形状现同样识别 `RoundedCornerShape`，保存逻辑 DIP/百分比的值快照，
 复用既有状态 owner、配置重置与 CornerShape 混合族中点切换，不以 Generic path 近似圆角。
@@ -129,7 +113,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ## 基线重载的独立入口
 
-最初移植只覆盖新四类重载，以便集中验证交互、动画及分组。此次按维护者对缺失组件和变体的授权补入固定 ListItem.kt 的 headlineContent 重载，两端文件 blob 均为 c535b48f035b4493403193b9557db7f585a0ade9。独立 ContentControl `LegacyListItem` 保留非交互语义，底层 MaterialSurface 处理 tonal 与 shadow elevation，外观取 CornerNone。五槽内容、模板和颜色与新行共享 Avalonia 属性。leading 只提供颜色，排版沿用调用处。
+固定两仓的 ListItem.kt 中，headlineContent 重载以 `LegacyListItem` 对应。独立 ContentControl 保留非交互语义，MaterialSurface 处理 tonal 与 shadow elevation，外观取 CornerNone。五槽内容、模板和颜色与新行共享 Avalonia 属性。leading 仅提供颜色，排版沿用调用处。
 
 LegacyListItemLayout 保留两次判定。先取侧槽最小固有宽度并以剩余宽度测 supporting，高度超过 30 sp 参与预测内边距；正式测量顺序为 leading、trailing、headline、supporting、overline。最终分类使用实际首末基线，尺寸和位置按分类独立计算。两侧各 16 DIP，侧槽自身各留 16 DIP。两行以内垂直留 8 DIP 并分别居中，三行留 12 DIP 并顶部对齐。无限宽返回内容总宽。
 

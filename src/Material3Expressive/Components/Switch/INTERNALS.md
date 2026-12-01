@@ -54,10 +54,8 @@ SwitchThumbLayout 保留最后显示位置与尺寸，等同帧状态更新后�
 ## 已确认的组件选择
 
 确认依据与历史观测保留自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Switch/README.md)。
-以下只保留影响维护判断的决定和边界；旧测试数量、依赖版本及临时报告路径不是当前验证结果。
 
-2026-10-03，维护者先接受保留原生拖动，随后确认直接采用 ToggleSwitch、模板和附加属性。
-最终方案复用原生状态写回、Click/Command 顺序、Enter 按下 / Space 默认松开、3 DIP 拖动阈值和半程选择。
+采用原生 ToggleSwitch、模板与附加属性，保留原生状态写回、Click/Command 顺序、Enter 按下 / Space 默认松开、3 DIP 拖动阈值和半程选择。
 固定 Compose 没有相同 swipe，拖动改变状态也不产生原生 Click/Command；接受仅针对这些具体语义。
 nullable IsChecked / IsThreeState 和原生 Toggle 自动化身份保留，null 外观仍为 unchecked。
 固定 Avalonia 12.1.2 peer 报告 Button + TogglePattern，没有另建 Role.Switch 映射。
@@ -65,12 +63,11 @@ nullable IsChecked / IsThreeState 和原生 Toggle 自动化身份保留，null 
 同日维护者要求“按下瞬间放大继续保持现状，拖动和动画的交接需要补齐”。上面的交接只处理原生拖动，
 不改变普通切换、按压 SnapSpec、释放 spring 或公开 API。
 
-维护者亦选择“本次保留原生范围，记录 null 回调模式未实现（推荐）”，并明确仅交付默认 ripple/focus。
-原生控件没有同时移除输入、48 DIP 槽与 ToggleProvider 的开关；不新增独立只显示控件，
-不能把关闭命中/Focusable/MaterialInteraction 当成完整 null 回调模式。
 共享焦点和键盘边界另见 [DECISIONS](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)。
 
-## 一致性边界与历史观测
+<a id="一致性边界与历史观测"></a>
+
+## 一致性边界
 
 可选 `Focus.InsetRing` 由 SwitchTrack 的独立视觉部件承载，位于轨道普通 outline 之下；
 thumb Surface 的 PresentsFocusRing=False，仍承担原有 ripple/hover。两者订阅同一个 owner，
@@ -82,9 +79,7 @@ thumb Surface 的 PresentsFocusRing=False，仍承担原有 ripple/hover。两�
 内容约束、RTL、切换/反向、禁用、主题、按压中断及原生拖动。拖动检查释放前、释放后未送帧、首帧与收尾，
 并包含端点释放、中途反向、拖出取消与动画后拖动。波纹还覆盖动画后 unchecked 按压、图标与 RTL。
 
-旧记录中波纹同心修复后，静态场景完全相等，动态仍保留原生输入及已确认中心跟随造成的不同；
-原有场景的状态、回调和 thumb 几何未变，共享调用方代表性回归的 YAML/PNG 与此前产物相同。
-这只是当时覆盖范围的观察，不是当前全库或跨平台通过声明。默认/有界 ripple 中心不能随 Switch 改动。
+拇指波纹中心随 presenter 移动；默认及有界波纹仍使用各自的中心规则。
 
 ## 验证入口
 
@@ -103,15 +98,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 ./tests/VisualParity/parity.ps1 self-test --family switch
 ```
 
-`self-test` 重新采集双端并检查重复捕获及额外被动截图的稳定性；执行完成、稳定、
-`withinTolerance` 与严格一致是不同结论。已接受差异仍保留真实参考和精确比较结果，
-不得修改门禁来隐藏差异。复核时记录代码与依赖版本、执行环境和新生成的报告，
-分别说明执行错误、双端差异、稳定性及未覆盖项。
-
 ## 外部源与 ThumbNode 计数
 
-2026-11-03 剩余移植批次授权下增加 `SwitchAppearance.InteractionSource`，沿用原生 ToggleSwitch +
-附加外观 API。null 使用模板实例的本地源；MaterialInteractionController 继续负责原生事件配对及 indication。
+`SwitchAppearance.InteractionSource` 为 null 时使用模板实例的本地源。MaterialInteractionController 负责原生事件配对及 indication。
 ThumbNode.onAttach 的 collector 独立保存有符号 pressCount：每个 Press 加一，Release/Cancel 各减一，
 以 count > 0 决定按压尺寸。它不能改为 controller 聚合 flags 或去重集合。
 
@@ -124,18 +113,10 @@ SwitchInteractionSourceTests 检查重复及未配对事件、禁用、换源的
 双端 switch-source 读取真实 ThumbNode/拇指布局，涵盖 off/on、LTR/RTL、重叠、负计数、换源与禁用。
 Switch 已确认的 ripple 中心跟随决定仍适用，不能为通过双端截图改回固定中心或放宽容差。
 
-2026-11-03 最终换源修正后，`switch-source` 16 例（`20261103-113340-5e7425d9`）全部布局/状态/回调
-事实相等、零捕获错误；16 例截图 different，已实际查看换源后旧源再次按压等图像，保留已确认的
-波纹中心跟随差异。Compose repeat 4 例、extraImages 5 例不稳定，Avalonia 两类检查稳定。
-原有 `switch` 75 例（`20261103-113429-f44f0bfd`）39 equal、11 withinTolerance、25 different，
-双端重复稳定、零捕获错误。原生输入、拖动、属性当帧与中心跟随等差异仍须按对应边界阅读，
-不将执行完成称为全匹配。相关行为测试 96 项通过；Catalog 实际检查了共享源标签和原生鼠标切换。
-
+`switch-source` 中拇指状态与几何读数应与已确认的波纹中心跟随差异分开比较。重叠源事件可能出现 Core 重复截图波动。
 ## 空回调展示变体
 
-2026-11-06 本轮剩余移植的明确授权修订“暂不新增只显示控件”的阶段范围。原理由仍成立：
-原生 ToggleSwitch 无法同时去掉输入、交互槽和 ToggleProvider。因此新增独立的 SwitchDisplay，
-不改动原生入口；无破坏性迁移。SwitchDisplayLayout 保留 requiredSize(52,32) 和居中溢出，
+`SwitchDisplay` 独立于原生 ToggleSwitch，使空回调分支同时省去输入、交互槽和 ToggleProvider。SwitchDisplayLayout 保留 requiredSize(52,32) 和居中溢出。
 SwitchTrack 与 SwitchThumbLayout 复用实际绘制、FastSpatial、按压 Snap 及有符号 pressCount。
 
 固定 AndroidX/Core 的 SwitchImpl 在 onCheckedChange=null 时仍订阅 interactionSource，
@@ -146,8 +127,3 @@ SwitchTrack 与 SwitchThumbLayout 复用实际绘制、FastSpatial、按压 Snap
 
 SwitchDisplayTests 验证父级点击、无交互最小槽/ToggleProvider、紧约束、内容尺寸、共享源、换源、
 禁用、重挂及卸载。双端 selection-display 补充静态、图标、RTL、约束、切换/反向、无输入与共享按压。
-
-本轮 selection-display-aligned 共 102 例：92 equal、3 withinTolerance、7 different，零捕获错误，
-重复和额外被动截图均稳定。其中 Switch 34 例的 4 个共享源按压仍有已记录的涟漪中心跟随差异；
-其余 30 例通过现有门禁。另 3 个 different 属于 RadioButton 已接受的负半径圆点边界。
-实际查看了共享源差异图；未改容差或参考图。Switch 与 Surface 相关行为测试 130 项通过。

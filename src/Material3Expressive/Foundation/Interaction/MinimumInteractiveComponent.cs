@@ -15,6 +15,8 @@ public sealed class MinimumInteractiveComponent : Decorator, IMinimumInteractive
 
     private Point? _lines;
     /// <summary>Left and top alignment lines in DIP. Null until the minimum has been enforced.</summary>
+    /// <remarks>Disabling the minimum preserves the last published lines. Their reported offsets
+    /// continue to account for the parent's current size constraints.</remarks>
     public Point? AlignmentLineOffset => _lines;
     Point? IMinimumInteractiveLayout.MinimumInteractivePadding => _lines;
     private PixelPoint? _cachedLines;

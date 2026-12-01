@@ -2,12 +2,11 @@
 
 `Dialog` 是窗口客户区内的基础模态容器，提供居中内容、遮罩、焦点约束和进出场动画。
 它不包含 Material AlertDialog 的标题、按钮排列、尺寸 Token 或 Surface；这些属于组件层。
-TextField 使用现阶段 Avalonia 的编辑能力，由独立组件负责。
 
 ## 接入
 
 引入 `MaterialTheme`，在可视树中声明 Dialog；声明本身不占布局空间。
-Material 提供标准 Window 默认主题（见 [Others](../../Components/Others/README.md)），其中包含
+Material 提供[标准 Window 默认主题](../../Components/Primitives/README.md)，其中包含
 名为 `PART_VisualLayerManager` 的 VisualLayerManager，Window 应用该模板时即启用内部 PopupOverlayLayer。
 自定义 Window 模板必须保留同名部件；仅在 Content 内放置启用普通 OverlayLayer 的
 VisualLayerManager 不满足此条件。主题另提供 OverlayPopupHost 的内容模板。
@@ -51,12 +50,11 @@ Popup 声明须接入所属控件的逻辑树与可视树，以保留资源继�
 每个组件拥有自己的 Popup。内部 `ModalPresenter` 覆盖客户区，处理焦点、Tab、Escape/Back 和关闭清理，
 不持有组件状态或动画。Dialog 与 ModalWideNavigationRail 复用它；Rail 仍拥有原有 State、拖动及动画。
 Presenter 按实际 PopupOverlayLayer 子项顺序判定最上层模态，不建立全局注册表。
-焦点归属沿子 Popup 的 PlacementTarget 链判断，因此 Dialog 中的 overlay 菜单不会被当作背景夺回焦点。
+焦点归属沿子 Popup 的 PlacementTarget 链判断。Dialog 内打开的 ExposedDropdownMenu 优先接收未被编辑器处理的 Escape/返回。菜单收起后，再次请求才交给所属 Dialog。见 [嵌套关闭回归](../../../../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs)。
 Tab 仍委托 Avalonia 的焦点导航；关闭恢复打开前的有效焦点，关闭较早的兄弟弹层不抢占后开的弹层。
 退出期间保留遮罩和模态输入作用域；卸载立即清理。普通 OverlayLayer 留给 ConnectedAnimation 等视觉覆盖。
 
-2026-10-04，维护者确认独立 Popup、PopupOverlayLayer、无独立窗口、无中央管理器的方向，
-并授权最小 Dialog 与 Modal Rail 迁移。共享决定见 [DECISIONS](../../../../docs/DECISIONS.md)。
+同窗口宿主与组件职责的依据见 [共享决定 §7](../../../../docs/DECISIONS.md#7-dialog-与-popup-的窗口内宿主与模态职责)。
 
 动画与桌面关闭语义依据 `docs/upstream-baseline.json` 固定 Core 的
 `compose/ui/ui/src/skikoMain/kotlin/androidx/compose/ui/window/Dialog.skiko.kt` 及
@@ -65,11 +63,11 @@ Tab 仍委托 Avalonia 的焦点导航；关闭恢复打开前的有效焦点，
 alpha 为 `0.2 + 0.8p`、scale 为 `0.95 + 0.05p`、Y 位移为 `10(1-p)` DIP。
 外部指针主键在遮罩释放时请求关闭；从内容区开始的手势不算外部点击。
 固定 Core 的 Desktop `ComposeSceneMediator` 将未消费的键传给 `BackNavigationEventInput`，
-Escape 在 KeyDown 请求关闭。2026-10-04 维护者批准 Dialog、BasicAlertDialog 和 AlertDialog 对齐此时机；
+Dialog、BasicAlertDialog 和 AlertDialog 在未消费的 Escape KeyDown 请求关闭；
 ModalWideNavigationRail 保留其现有 KeyDown/KeyUp 配对策略。
 
 平台宽度依据固定 Core `ComposeSceneLayerMeasurePolicy.kt`，由内部 DialogLayout 在显式尺寸之前限制可用宽度。
-2026-10-04 维护者批准新增默认启用的 UsePlatformDefaultWidth。已有宽于平台上限的 Dialog 若需保留原宽度，
+`UsePlatformDefaultWidth` 默认启用。宽于平台上限的 Dialog 若需保留原宽度，
 显式设置 UsePlatformDefaultWidth="False"；Material BasicAlertDialog 的 280–560 DIP 默认范围由组件继续应用。
 
 上游退出时冻结 GraphicsLayer；本地使用实际 RenderScaling 下的 RenderTargetBitmap 冻结内容。
@@ -79,7 +77,6 @@ DialogPresenter 局部提供整层透明度合成选项：Avalonia 在子视觉�
 纯色遮罩先将动画 alpha 乘入颜色再量化，与 Core scrimColor 更新顺序一致。
 动画效果在呈现首帧安装，再由下一帧建立起始时间戳；入场中关闭仍消费关闭重组帧再冻结进度。
 重开创建新的入场作用域，旧冻结层和遮罩继续独立退出。卸载或替换模板立即释放全部任务和位图。
-2026-10-04 维护者批准上述首帧与重开行为对齐，并要求修复退出缩放问题。
 不要把基础 Dialog 的桌面动画套到 Rail：Rail 的遮罩、水平运动和拖动仍使用自己的上游逻辑。
 
 ## 当前边界
@@ -95,7 +92,4 @@ DialogPresenter 局部提供整层透明度合成选项：Avalonia 在子视觉�
 退出快照另覆盖 1×、1.25×、1.5×、2×、4× 的完整四象限内容，整层透明度与多次重开卸载均有回归。
 AlertDialog 的验证范围与复现入口见[维护说明](../../Components/AlertDialog/INTERNALS.md#一致性边界与验证)。
 
-本次合并后控件库 670/670、Parity 框架 123/123、Catalog Release 构建通过，包含 Dialog / AlertDialog / Modal Rail 共 51 项回归。
-此前 PopupOverlayLayer 迁移时，Rail 的 94 配置双端重复性稳定，迁移前后 308 张采样图及
-3,898 项结构化值完全一致；Compose 的既有差异保留。这是先前迁移的证据，
-该历史记录不表示后续文档整理重跑了 Rail；复核入口见 [Rail 维护说明](../../Components/WideNavigationRail/INTERNALS.md)。
+Modal Rail 的叠放及滚动验证见 [Rail 维护说明](../../Components/WideNavigationRail/INTERNALS.md)。

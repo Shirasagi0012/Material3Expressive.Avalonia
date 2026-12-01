@@ -76,31 +76,20 @@ Space/Enter 释放激活，失焦/禁用清理待激活键；共享控制器仍�
 ## 已确认的组件选择
 
 确认依据与历史观测保留自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/SegmentedButton/README.md)。
-以下只保留影响维护判断的决定和边界；旧测试数量、依赖版本及临时报告路径不是当前验证结果。
 
 2026-10-04，维护者确认行/按钮 API、外部选择职责、十二槽颜色、原生属性覆盖及组件内部 intrinsic 测量适配。
 十二槽的当前入口按上面的 2026-10-05 配置确认迁到状态 Token / 原生属性，不再保留旧 nullable Colors 对象。
 目的在于保留 Compose 状态所有权和必要布局关系，不增加通用布局或 Shape 框架。
-任意路径/切角 Shape 及外部 hoisted InteractionSource 明确排除该阶段范围，原理由是避免在组件内建立通用 Shape 框架；交互源在下述剩余移植批次补齐。
-2026-11-08 本轮维护者授权修订历史范围：共享 Surface 已有形状、裁剪、路径描边和反馈能力，因此新增 SegmentedButton.Shape 直接消费该能力。
+`SegmentedButton.Shape` 复用共享 Surface 的形状、裁剪、路径描边和反馈。
 null 保留原生 CornerRadius 与行默认，旧调用无需迁移；显式形状不改行布局、选择所有权和图标动画。
 上游 itemShape 的切角端点可用 CutCornerShape 的逻辑四角表达，行的 BaseShape 仍是原圆角便利入口。
 内部 Surface.ShapeLayoutDirection 单独传入按钮的逻辑方向，chrome 继续 LTR，保留原有 physical place 内容布局；不得把整个 Surface 改为 RTL 后再镜像内容。
 
-进入途中反向曾暴露共享 AnimatedVisibility 缺口：Exit.None 缺失 fade/scale 规格时错误用 Snap，
-且缩放中心使用像素 Point/Snap 而非比例坐标 spring。历史确认保留在上面的拆分前组件记录，
-当前共享实现见仓内 [EnterExitMotion](../../../../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/EnterExitMotion.cs)。
-复核 ResetNoSnap 后保留状态改变时重建通道规则；fade/scale fallback stiffness400、scale 阈值 0.002，
-origin 为比例坐标默认 spring、阈值 0.01。组件不复制依赖动画，也不新增公共 API。
-当前 ComposeAnimation 通过仓内 ProjectReference 构建；历史记录中的打包版本不应覆盖现有项目引用。
+共享 [EnterExitMotion](../../../../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/EnterExitMotion.cs) 在状态改变时重建通道；Exit.None 中 fade/scale 的 fallback stiffness 为 400，scale 阈值为 0.002，origin 使用比例坐标默认弹簧，阈值为 0.01。
 
 ## 一致性边界与历史观测
 
 真实桌面、文字 raster 和屏幕阅读器体验未经无字形场景验收。
-旧主线合入记录中，全量双端结构化事实相等、截图在既定容差内且重复捕获稳定，未放宽门禁。
-当时代表性 FAB Default Extended 反向、菜单反向、Medium Toggle 反向和 FilterChip 反向选择回归也稳定，
-但不代表 FAB/Chip 全量验证；依赖升级后的状态应重新采集，不沿用历史通过结论。
-
 双端用例覆盖单/多选、主题/状态、宽高约束、RTL、形状/内容/图标运行时更换、Crossfade、
 选择反向、按压/取消/禁用、键盘释放、部分 content 颜色覆盖及空间 overshoot。
 非文字 marker 仅隔离布局、颜色和图标动效，不能替代真实标签验收。
@@ -121,35 +110,24 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 ./tests/VisualParity/parity.ps1 self-test --family segmented-button
 ```
 
-`self-test` 重新采集双端并检查重复捕获及额外被动截图的稳定性；执行完成、稳定、
-`withinTolerance` 与严格一致是不同结论。已接受差异仍保留真实参考和精确比较结果，
-不得修改门禁来隐藏差异。复核时记录代码与依赖版本、执行环境和新生成的报告，
-分别说明执行错误、双端差异、稳定性及未覆盖项。
+<a id="外部交互源补齐"></a>
 
-## 外部交互源补齐
+## 外部交互源
 
-2026-11-03 剩余移植批次授权新增可选 `InteractionSource`，复用 MaterialInteractionSource/controller。
+`InteractionSource` 使用 MaterialInteractionSource 与共享控制器。
 固定 SegmentedButton.kt 的 interactionCountAsState 以有符号计数累加事件，不使用 bool、身份集合或零下限。
 换源时保留 remember 的计数；旧原生事件在退订前配对取消，新 indication 不重放旧开始事件。
 外部选择职责、原生键盘激活以及 ItemsSource 的同级 ContentPresenter 层级保持原约定。
 卸载重置计数；图标槽 Stop 必须先取消 Transition 循环，再移除动画宿主和释放 CTS，单独 Dispose CTS 不会取消等待帧。
 
 SegmentedButtonInteractionSourceTests 覆盖重叠、未配对结束、换源、模板化 ItemsSource、禁用和原生事件配对。
-2026-11-03 `segmented-button-source` 24 例（运行 `20261103-112456-12bcfe6a`）结构化事实全部相等，
-截图全部 withinTolerance，零执行错误；6 个 count 场景存在 Compose extraImages 不稳定，Avalonia 重复检查稳定。
-不能将此次 self-test 记为全通过。颜色描边与图标栅格的容差未修改；旧失败运行保留为清理缺陷修复前证据。
-随后原有 `segmented-button` 全部 75 例（`20261103-113608-3b8f6809`）完成 self-test：
-2 equal、73 withinTolerance、0 different、0 执行错误，双端两类重复检查全部稳定。
+`segmented-button-source` 检查 count 与 indication，部分 Core 额外截图出现过波动。`segmented-button` 的路径用例覆盖静态切角、百分比、凹路径、RTL 及运行时改形状。
 
-本轮显式路径扩展的 `segmented-paths` 双端 self-test：111 个用例全部通过（2 equal、109 withinTolerance），
-执行错误 0，双端重复及附加截图稳定。覆盖静态切角/百分比/凹路径、RTL、单项/三项及按压、反向、运行时改形状。
+<a id="独立-icon-入口2026-11-09"></a>
 
-## 独立 Icon 入口（2026-11-09）
+## 独立 Icon 入口
 
-本轮依据维护者对缺失 API 与职责调整的明确授权，将已存在的内部 Icon 实现提升为公开
-`SegmentedButtonIcon`；固定 AndroidX / Core 的 `SegmentedButtonDefaults.Icon` 与 `ActiveIcon`
-分支相同。此前仅整颗按钮可以消费该动画，现在自定义组合可直接使用 `IsActive` 与两内容槽。
-默认 SegmentedButton 模板绑定到相同控件，不保留第二套动画实现，也无公开 API 删除或迁移。
+`SegmentedButtonIcon` 对应固定两端的 `SegmentedButtonDefaults.Icon` 与 `ActiveIcon`。默认模板和自定义组合使用同一控件。
 
 保留无 inactive 槽时 `AnimatedVisibility(fadeIn + scaleIn, ExitTransition.None)`，缩放原点为
 物理左下角；有 inactive 槽时使用 Crossfade，稳定布尔状态对象避免反向时重新挂载调用者控件。
@@ -160,28 +138,13 @@ SegmentedButtonInteractionSourceTests 覆盖重叠、未配对结束、换源、
 行为验证入口为 `SegmentedButtonIconTests`，双端为 `segmented-button-icon`，直接调用真实
 `SegmentedButtonDefaults.Icon`，覆盖三种内容分支、初始选中/未选中、方向、尺寸约束、进入退出、
 反向、运行中换内容和卸载重挂；旧 `SegmentedButtonTests` 验证默认模板迁移。
-不同宽度两槽的 RTL 用例还发现共享 AnimatedContent 的重复镜像：ContentSlotPanel 与
-ContentViewport 先用 RTL 算布局坐标，Avalonia Visual 又镜像该子树。按本轮授权修正这两个
-Arrange 的逻辑坐标；原生镜像完成 Start/End 的方向解析，动画变换仍沿用原定义。
-实际调用者 SegmentedButton、PullToRefresh 与 ClockFace 未用反转 alignment 补偿此问题。
-共享回归新增 6 种不同尺寸/Start/End/Center/方向组合，修前仅两项 RTL Start/End 失败，
-修后 AnimatedContent/Crossfade 的 100 项测试通过，三组件的 71 项行为测试通过。
+共享 AnimatedContent 的槽和视口使用逻辑局部坐标，Start/End 的方向解析由 Avalonia 镜像完成。单槽用 LTR 动画宿主维持物理左下缩放原点，内容保留调用方方向。
 
-双端运行 `segmented-button-icon-final` 的 31 例均稳定、执行错误 0：
-12 equal、3 withinTolerance、16 different。15 个静态用例通过；16 个动态用例保留以下未解决差异，
-不能把新增入口或其底层动画记为完全一致，也未修改参考、容差或删除失败用例：
-
+`segmented-button-icon` 在以下动态采样曾测得超差，复验时分别比较自然尺寸与图标区域的颜色。
 - 单槽 Exit.None 在 401000µs 变更提交帧：Compose 仍保留旧内容和自然尺寸，Avalonia 已变为 0×0；416000µs 相等。
 - 单槽与双槽在 65000µs / 145000µs 中途反向后仍有动画像素差异，不能归类为静态栅格差。
 - 无反向双槽在部分采样中也存在 1–2 通道值的颜色差；图标区域平均差超过既定容差，原因尚未完全确认。
 
-不同尺寸 RTL 两槽的错误对齐已消除，初始进入提交帧现严格相等；其余反向差仍保留。
-单槽的物理左下缩放原点由显式 LTR 动画宿主保留，内容 presenter 仍消费调用方方向。
-新增实际变换范围测试验证两方向相同原点，独立入口行为测试最终 6 项通过。
-默认模板的完整 `segmented-button-public-icon-regression` 共 111 例，初次 108 项通过，
-3 个 RTL 单槽用例揭示了原点回归；修复后在 `segmented-button-rtl-final`、
-`segmented-button-path-rtl-final`、`segmented-button-multi-path-rtl-final` 分别重跑并全部
-withinTolerance、稳定且零执行错误。保留初次失败证据，不把分批回归表述为一次全量全通过。
 文字图标、真实桌面与辅助技术未经这些非文字用例验证。
 
 ### 换组时的自动化角色

@@ -49,8 +49,7 @@ NavigationRailItem、NavigationBarItem、ShortNavigationBarItem 和 WideNavigati
 提供上方/末端边界。Avalonia 在祖先 ArrangeOverride 返回后才更新 Bounds，因此内部布局在
 LayoutUpdated 读取最近提供者，边界变化时再安排一次。保持上游物理 ruler 与随后 RTL 相对放置的顺序，
 包括 Start 图标不居中时的行为；这里没有额外裁剪。当前 [TabHeader](../TabRow/TabHeader.cs)
-的 ApplyContentPolicy 也在 Stacked 布局启用 BadgeBounds，Leading/Custom 不启用；
-拆分前“Tab 尚未移植”的说明已不适用于当前源码。
+的 ApplyContentPolicy 仅在 Stacked 布局启用 BadgeBounds。
 组件没有上游动画或主动交互状态，也没有借用 Surface 造成输入阻挡。
 
 BadgedBox 模板的 `PART_Layout` 提供锚点测量基线，`PART_ContentPresenter` / `PART_BadgePresenter` 对应锚点与徽标；
@@ -60,49 +59,22 @@ BadgedBox 模板的 `PART_Layout` 提供锚点测量基线，`PART_ContentPresen
 
 ## 已确认适配与缺口
 
-确认依据来自 [拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Badge/README.md)：
+固定两端 Badge.kt 都发布锚点的 FirstBaseline/LastBaseline，徽标自身的基线不参与。BadgedBox 的模板布局通过共享读取器转发锚点。显式 First / 原生 BaselineOffset 优先，单设 Last 可覆盖自动末基线；margin 只在读取器中加入一次。自定义模板缺少 `PART_Layout` 时，可发布显式基线。接口的范围见[自定义内容的显式文字基线](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
-2026-10-03 维护者确认保留 Avalonia 原生布局，记录 BadgedBox 无法透传 Compose
-FirstBaseline/LastBaseline 的缺口，不新增全库 alignment-line 机制。这项选择局限本次 BadgedBox，
-不是说明当时基线透传已等价实现。
-
-**2026-11-05：本轮依据用户扩大授权重新决定。** 原先为避免全库 alignment-line 框架而推迟，
-现在 Snackbar / RichTooltip 已消费共享 MaterialTextBaseline，实际组合仍丢失 BadgedBox 锚点基线。
-固定两端 Badge.kt 相同，明确发布 anchorPlaceable 的 FirstBaseline/LastBaseline，排除 badgePlaceable。
-在现有读取器增加内部可选提供接口，由 BadgedBox 的真实模板布局转发锚点；不建立树搜索或注册表。
-显式 First / 原生 BaselineOffset 仍优先，Last-only 仍覆盖自动末基线；margin 只在读取器加入一次。
-固定高度时以测量尺寸计算锚点居中偏移，采用 Compose 像素舍入，不读取上次 Arrange 的 Bounds。
-真实 TextBlock、多行、margin、嵌套、ContentTemplate 替换与重挂由行为测试验证；真实 Snackbar /
-RichTooltip 的双端用例直接比较锚点、宿主及首末基线，并验证徽标自身基线变化不影响宿主。
-手工在每个 BadgedBox 上维护覆盖值会随内容变更失效；重建全布局树 AlignmentLine 超出这些调用方
-需要，均未采用。普通用法见 README；无公开 API 删除。自定义模板不含 PART_Layout 时不自动转发，
-仍可发布显式基线。此决定替代以上缺口记录，不追认为 10 月已批准；共享范围见 DECISIONS §24。
-
-同日允许默认穿透、显式开启交互，以原生 IsHitTestVisible 表达，不新增命中属性或机制。
+命中由原生 IsHitTestVisible 控制。
 主题设 False；局部 True 使整个子树参与命中。Compose 背景不消费输入，任意内容中的输入 modifier
 可自动命中，而本地交互内容需显式开启，这是已接受的输入适配。
 
 ## 一致性边界与验证
 
-固定两仓的 Badge.kt 都发布锚点的首末基线。Avalonia 的 ContentPresenter 将锚点居中：
+Avalonia 的 ContentPresenter 将锚点居中。
 测量阶段先按布局密度向上取整槽和容器尺寸，再将高度差的一半对齐至最近物理像素（中点取偶）。
 Layoutable 在该槽的局部坐标上加子项原始上边距并单独取整；嵌套 BadgedBox 时每层使用
 自己的局部原点。布局有效时直接读取实际子项位置。控件将 DIP 原点传到文字/显式基线处再转换为
 消费者使用的物理像素，读取基线不会提前排列应用内容。对应 Avalonia 12.1.5 的
 ContentPresenter.ArrangeOverrideImpl 和 Layoutable.ArrangeCore。
 
-2026-11-05 本轮基线转发验证：`TextBaselineIntegrationTests` 10/10 通过，控件全量 2275/2275 通过。
-新增 `badge-baseline` 双端 16 例（Snackbar / RichTooltip × LTR / RTL × 单层 / 嵌套 × 自然 / 固定高度），
-包含首末基线改变、仅徽标基线改变、清除与恢复。全部布局和基线读数严格相等、图像在原容差内，
-执行错误 0、全部重复稳定；原始细微阴影 raster 仍保留。运行目录 `badge-baseline-verified`。
-原 `badge` 85 例回归（`badge-baseline-regression`）81 equal、4 different，均稳定、零执行错误。
-两个分数像素 RTL 差异见下文；另两个 Leading 宽徽标用例的槽几何相等，但标签被徽标盖住，
-原因是 TabHeader 绘制顺序与 LeadingIconTab 相反，修复见 [TabRow](../TabRow/INTERNALS.md)。
-修复并增加两个宽徽标布局切换用例后，`tab-layer-current` 为 87 例：85 equal、2 different，
-全部稳定、执行错误 0；仅余相同的分数像素 RTL 居中差异。最终控件全量 2279/2279 通过；
-另追加模板撤回/恢复断言，单层/嵌套两例均通过，没有为此前未复现的生命周期问题增加防御代码。
-首轮新夹具漏配 SurfaceContainer / InverseSurface 与嵌套 Badge 的 Error 角色；对照固定
-lightColorScheme 和原有 Snackbar / RichTooltip / BadgeCases 补齐同样输入，未更改组件默认值或容差。
+`TextBaselineIntegrationTests` 检查实际锚点位置、边距和嵌套转发；`badge-baseline` 在 Snackbar / RichTooltip 中比较改变或清除首末基线后的布局，也覆盖只改变徽标的基线。
 基线用例不绘制文字，实际多行字形与模板生命周期由行为测试覆盖，不能宣称字形像素已一致。
 
 基线通过共享读取器向 Snackbar / RichTooltip 转发，不扩展 Avalonia 任意父布局。徽标边界的
@@ -120,18 +92,7 @@ lightColorScheme 和原有 Snackbar / RichTooltip / BadgeCases 补齐同样输�
 方向、内容、锚点尺寸和布局切换；控件测试使用真实文字检查选择、重挂及方向变化后的边界。
 可变 intrinsic 几何服从父最大约束，不以夹具补偿组件位置。
 
-2026-11-05 的 `badge-tab-unclipped` 双端自检共 85 例，83 例严格相等，全部重复稳定且执行错误为零。
-新增 22 例中 20 例严格相等；两个 `badge.dynamic.tab.rtl.*` 使用 80.25 DIP 外层宽度，
-Core 外层居中 x=60，Avalonia x=59.75，子槽随之整体偏移 0.25 DIP；局部边界关系一致。
-这是尚未解决的外层分数像素布局差异，不是已接受的组件偏离，也未用夹具位移或容差规避。
-新用例发现并修复了 Tab 模板裁剪溢出徽标、方向变化未重测槽缓存的问题，机制见
-[TabRow](../TabRow/INTERNALS.md)。原有 63 例仍严格相等。原始结果位于
-`artifacts/visual-parity/runs/badge-tab-unclipped/summary.md`，应通过跟踪用例复现。
-
-旧记录的结构化事实和原始 4× raster 均精确相等，双端重复及额外被动截图稳定；
-它使用非文字夹具，不能据此声明字形一致。历史统计与环境见固定提交，原来的未跟踪产物链接
-改由正式测试复现。以下为复现入口，实际结果需以新生成报告为准：
-
+两个 `badge.dynamic.tab.rtl.*` 用例的外层宽度是 80.25 DIP，Core 居中 x=60，Avalonia x=59.75。子槽整体偏移 0.25 DIP，局部徽标边界相同。该宿主布局差异仍可用双端用例复核。
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter "FullyQualifiedName~BadgeTests"
 ./tests/VisualParity/parity.ps1 self-test --family badge --require-equal

@@ -33,6 +33,8 @@ public class ButtonGroupAction : ButtonGroupItem
         set => SetValue(LabelProperty, value);
     }
 
+    /// <summary>Gets or sets the data used to create the action button and overflow menu icons.</summary>
+    /// <remarks>Each presenter uses <see cref="IconTemplate"/> to create its own visual. A <see cref="Control"/> instance cannot be shared between them.</remarks>
     public object? Icon
     {
         get => GetValue(IconProperty);

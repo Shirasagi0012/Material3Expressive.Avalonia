@@ -31,24 +31,30 @@ public sealed class TimePickerState : INotifyPropertyChanged
     public TimePickerState(TimePickerSavedState saved) : this(saved.Hour, saved.Minute, saved.Is24Hour,
         saved.Selection == TimeSelection.Minute ? TimeSelection.Minute : TimeSelection.Hour) { }
 
+    /// <summary>Saves the committed time, clock format, and selected field. Restoring initializes both drafts from that time.</summary>
     public TimePickerSavedState Save() => new(Hour, Minute, Is24Hour, Selection);
 
     public TimeOnly SelectedTime => _selectedTime;
+    /// <summary>Gets or sets the committed hour from 0 to 23. Assigning it also replaces the hour draft, even for the same hour.</summary>
     public int Hour
     {
         get => _selectedTime.Hour;
         set => SetTime(new TimeOnly(value, Minute), value, MinuteInput);
     }
+    /// <summary>Gets or sets the committed minute from 0 to 59. Assigning it also replaces the minute draft, even for the same minute.</summary>
     public int Minute
     {
         get => _selectedTime.Minute;
         set => SetTime(new TimeOnly(Hour, value), HourInput, value);
     }
+    /// <summary>Gets or sets the hour draft, including the AM/PM offset in 12-hour mode.
+    /// An out-of-range draft is retained while the committed hour stays valid.</summary>
     public int HourInput
     {
         get => _hourInput;
         set => SetTime(ValidHour(value) ? new TimeOnly(value, Minute) : SelectedTime, value, MinuteInput);
     }
+    /// <summary>Gets or sets the minute draft. A value outside 0 to 59 is retained while the committed minute stays valid.</summary>
     public int MinuteInput
     {
         get => _minuteInput;

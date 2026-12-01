@@ -29,7 +29,7 @@
 
 `TextObfuscationMode` 可选 `RevealLastTyped`（默认）、`Hidden`、`Visible`、`System`。
 当前桌面 System 对新输入保持遮蔽。Hidden 总是遮蔽；Visible 显示全部内容；显示模式不开放复制、剪切或自动化读取。
-`PasswordChar` 定义遮蔽字符；新控件以 `TextObfuscationMode` 选择显示方式，不使用继承的 `RevealPassword`。
+`PasswordChar` 定义遮蔽字符；`SecureTextField`以 `TextObfuscationMode` 选择显示方式，不使用继承的 `RevealPassword`。
 
 最后输入只揭示一次增加一个 UTF-16 单元且结束后无选区的用户编辑；一次粘贴多个字符会隐藏正在揭示的字符。
 同一位置的单字符替换沿用原截止时间；新位置输入重新计时。失焦、卸载或切至 Hidden/Visible 清除正在揭示的位置。
@@ -40,14 +40,14 @@ Text、选区、最大长度、只读、撤销/重做仍由原生编辑器拥有
 
 使用 `MaterialTextField.Label`、`LeadingIcon`、`TrailingIcon`、Prefix/Suffix、SupportingText 和各自模板，
 两类外观可继续覆盖 TextField Token 和 Shape。示例中的显示按钮可切换 `TextObfuscationMode.Visible` 与 `RevealLastTyped`。
-新控件始终保留单行、不换行、复制/剪切限制及密码 IME 提示；输入法仍可提交和显示组合输入，无法读取 surrounding text。
+`SecureTextField` 始终保留单行、不换行、复制/剪切限制及密码 IME 提示；输入法仍可提交和显示组合输入，无法读取 surrounding text。
 RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显示一个 UTF-16 单元的预编辑文字。同一位置替换沿用原 1500ms 截止时间。多个单元、取消或清除预编辑立即遮蔽；随后提交的文字按一次新的用户输入处理。Hidden 下组合文字始终遮蔽。
 自动化 Value 读取为空字符串，值变化不发布原文；只读和禁用时拒绝自动化写入。
 
 旧 `<TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}">` 仍兼容，但只提供旧的 Hidden/Visible 原生行为，
 旧样式也会屏蔽输入法的周边文本查询，并允许组合输入。旧路径没有末字符显示，Visible 时原生 automation 仍可读取原文。
 迁移为 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰；将 `RevealPassword` 布尔切换改为显示模式。
-若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。仓内 Catalog 已迁移。
+若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。
 
 ## 桌面返回键动作
 
@@ -70,7 +70,7 @@ MaterialTextField.SetKeyboardActionHandler(Password, (_, action) =>
 
 ## 使用限制与注意事项
 
-新控件按 Unicode 代码点遮蔽，补充字符显示一个遮蔽符；CaretIndex 和选区仍使用原生 UTF-16 索引。
+`SecureTextField` 按 Unicode 代码点遮蔽，补充字符显示一个遮蔽符；CaretIndex 和选区仍使用原生 UTF-16 索引。
 可通过 `InputTransformation` 在密码写入 `Text` 和决定揭示字符前筛选用户编辑。Catalog 的六位 PIN 对键入、粘贴和自动化写入使用同一数字规则。应用直接设置 `Text` 及原生撤销、重做沿用已有编辑行为。
 真实系统输入法、剪贴板、触控及屏幕阅读器客户端未经完整桌面验收。
 TextField 原有的原生编辑、自动高度和标签动画边界同样适用，详见 [INTERNALS.md](INTERNALS.md)。

@@ -102,8 +102,7 @@ Chip/Menu 的外部形状动画通过 SetAnimatedCorners 提供已解析的 DIP 
 Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的路径并集，不参与测量；清空后恢复既有圆角路径。
 它仅供无独立描边/交互的 Tooltip 模板使用，不代表任意形状的边框、波纹或焦点环已经完成；授权和范围见共享决定 §27。
 
-- 剩余移植任务授权范围内新增三个非破坏性组件入口，不改变静态 MaterialSurface。
-  点击/选择/切换各自保留语义：普通 Click/Command、IsSelected + Click、IsChecked + CheckedChangeRequested。
+- 交互入口分别提供 Click/Command、IsSelected + Click、IsChecked + CheckedChangeRequested。
   不建立共享交互控件基类；ClickableSurface 的两个派生类仅表达 Surface 自身重载。
 - 三个入口的内容色复用 ContentColorFor；禁用保留颜色和最小交互留白。48 DIP 来自上游
   LocalMinimumInteractiveComponentSize 默认值，继承环境可覆盖；Surface 没有独立的组件 Token 表。
@@ -129,24 +128,13 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
   同族 Button 快速反向的少量 Core 重复/额外截图也可能不稳定，Avalonia 重复稳定；分别读取 case.yaml，
   不把两端 withinTolerance 等同于参考重复性通过。
 
-固定两端 MaterialShapes.kt 的 RoundedPolygon.toShape 使用由 internal/ShapeUtil.kt 构造的物理方向路径。本轮授权新增 `RoundedPolygonShape`，以已有多边形桥接器按起始角生成三次曲线。源形状或角度变化才重建曲线；每次请求独立返回按目标尺寸缩放和居中的轮廓。保留未归一化输入，不在 RTL 改变多边形朝向。
+固定两端 MaterialShapes.kt 的 RoundedPolygon.toShape 使用 internal/ShapeUtil.kt 构造物理方向路径。`RoundedPolygonShape` 按起始角构造三次曲线，源形状或角度变化时重建。每次请求独立返回按目标尺寸缩放和居中的轮廓。未归一化输入原样传入，RTL 保留多边形的物理朝向。
 
 `polygon-shape` 八例覆盖花形裁剪、扇形缩放和起始角变化、描边卡片、心形按钮按压。6 例在既有容差内，2 个 RTL 扇形用例仍有超差。对比 Card 原图，两端轮廓的物理朝向一致，差异集于弧形描边边缘；同一图形在 Compose 的 LTR/RTL 原图完全相同，Avalonia 两张原图的绿色通道最大差 75。此渲染差异仍保留。
 
 ## 4. 验证入口
 
-2026-11-08 显式形状交付：`material-shape-final` 305 例为 30 equal、267 withinTolerance、8 different，
-零执行错误。八个差异均为上文方向切换描边；9 例参考重复性不稳定（8 个 Button reverse 的 160ms
-及 click.hit.zero 的 176ms），均只发生在 Core，Avalonia 两种重复检查全部稳定。保留原始差异与自检门禁。
-额外 `shape-{radial,conic}-{cut,offset}` 四例为 2 equal、2 withinTolerance，均稳定且无执行错误；
-线性渐变的切角、孔洞与偏移路径已包含在 305 例中。未以这些样本宣称任意自定义画刷和全部 DPI 已验证。
-已查看方向切换、非圆角焦点、孔洞、偏移渐变和 RTL 三状态动画的实际双端截图。
-
-最终整仓 Debug/Release 及 Catalog Release 构建通过；受影响的控件行为回归 318/318 通过。
-全库最终 Debug 运行 2532/2538：5 项 Headless DefaultRenderLoop.Add 清理线程访问异常，
-1 项 NonInteractiveScrollBar 淡出断言失败；这六项所在类隔离重跑 63/63 通过。此结果不能写为全量通过，
-也不足以证明失败与本轮改动无关。日志为 `artifacts/shape-full-tests-final.log` 与
-`artifacts/shape-full-failures-recheck.log`。固定提交、依赖锁、比较容差均未改变。
+`material-shape` 与渐变用例覆盖移动和缩放后的路径、孔洞与渐变起点。真实 GPU 和 DPI 切换需另行验证。
 
 - `MaterialSurfaceTests` 覆盖主题、模板优先级、描边布局、tonal gate、嵌套累积及重挂。
 - `MaterialShapeTests` 覆盖切角归一化、百分比、RTL、真实模板、孔洞 FillRule、快照、命中及生命周期。
@@ -155,39 +143,10 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 - `InteractiveSurfaceTests` 覆盖三个交互入口的自然尺寸、最小留白、描边、内容色、键盘释放/取消、
   受控绑定、automation、命令禁用、源替换与重挂；Catalog `SurfaceDemo` 提供完整接线。
 - `MaterialSurfaceRenderTests` 用 Skia headless 渲染检查阴影、覆盖、圆角和 hairline，`InsetFocusRingTests` 检查反馈缓存与形状重绘。
-- 方向回归覆盖 LTR → RTL → LTR 的非对称描边（均匀及原生非均匀分支）、悬停层与选中覆盖层；
-  `MaterialSurfaceRenderTests` 17 项通过。`surface` 双端 23 例为 10 equal、13 withinTolerance、
-  0 different、零执行错误且重复稳定（`20261105-042829-4912403a`），包含六个新增方向/绘制层用例。
-  Button 的 RTL 非对称按压也在现有门禁内且重复稳定（`20261105-042956-3d2cdb73`）。
+- 方向回归覆盖 LTR → RTL → LTR 的非对称描边（均匀及非均匀分支）、悬停层与选中覆盖层。
 - 双端 `SurfaceCases.cs` / `SurfaceCases.kt` 的族名为 `surface`。共享修改还应选择 Button、Chip、Toggle/Split、ListItem 等实际调用方回归。
-- 2026-11-05 `shadow-contour-current` 在当前实现上新增 24 个静态轮廓用例：6 种尺寸/圆角、
-  1/6 DIP 阴影、实色/透明填充。共 47 例为 10 equal、32 withinTolerance、5 different，
-  零执行错误且全部重复稳定。失败为透明 circle/large/morph/pill 的 1 DIP，以及透明 pill 的 6 DIP；
-  所有几何读数一致。它们直接使用真实 MaterialSurface/Compose Surface，没有动画、输入或模拟阴影。
-  Catalog `SurfaceDemo` 增加相应低高度透明样本，便于在桌面后端观察；该展示不等同于 GPU 验证。
-- 同轮调查固定 Skiko `0.152.0-alpha02` 的 `ShadowUtils.drawShadow`，独立 ambient-only 探针亦出现
-  morph 轮廓内部渐变，本地则没有。物理像素路径替代 DIP+CTM 的实验图像不变；直接采用
-  `SkShadowTessellator::handleQuad` 的非 Ganesh 控制点分支虽令该样本相等，却令整个 Surface 族
-  出现 8 个不同用例，且使既有圆形 ambient 网格测试失败。这不足以证明固定原生构建采用该分支，
-  当时两项实验均撤回；保留 Ganesh 算法及全部门禁。那轮尚未定位的内部渐变不能
-  归入 DECISIONS §20 已接受的坐标栅格差异。实验报告 `shadow-quad-surface`、`chip-shadow-quad`
-  只用于说明当时被否决的单项修改，不再作为当前实现结论。
-- 2026-11-06 本轮依据用户扩大授权重新决定共享阴影接入，详见 DECISIONS §20。
-  独立固定 Skiko 的 quad/control-point 全图比较及 circle/blur fallback 比较确认原生曲线分支，
-  随后同时保留该分支与 Core 的物理像素路径；不增加 alpha、不按高度特判、不调整门禁。
-  修复前 `surface-high-elevation` 的 55 例有 10 different；修复后 `surface-native-curve` 为
-  26 equal、29 withinTolerance、0 different，零执行错误且全部重复稳定，结构化读数全部相等。
-  新增 8 例是 56×56 DIP、16/28 DIP 圆角、16/40 DIP elevation、实色/透明填充，
-  全部在原门禁内；原先 5 个透明低高度失败也全部消除。已查看实际高阴影图像。
-  `SurfaceDemo` 提供相应样本；公开 DIP 用法不变。当前是 raster 验证，GPU/DPI 切换仍需独立验证。
-- 2026-11-04 `interactive-surface` 最终运行 `20261104-081657-a2237b4f`：111 例执行错误 0，
-  92 例像素完全相等、19 例容差内、超差 0；覆盖三个入口的静态颜色/尺寸/描边/阴影与输入/换源/重挂。
-  105 例稳定，6 例 Core 波纹重叠时不稳定：click.keys / keys-reverse、select.keys-reverse、toggle.keys
-  的额外被动截图，以及 click.source / toggle.source 的普通重复捕获，最大单通道变化均为 1。
-  Avalonia 自检均稳定；保留原始截图及不稳定门禁，不以两端比较相等替代重复性通过。
-  Windows Catalog 实际点击、Enter、Space、选择与切换回写已冒烟验证；这不扩大为全部辅助技术验证。
-- `surface-focus` 运行 `20261104-082659-0562d80c`：30 例均稳定、执行错误 0，27 例完全相等、
-  3 例容差内、超差 0；覆盖三个入口的深色/自定义焦点环、反向、禁用、模式切换、换源与重挂。
+- `surface` 的透明/实色容器覆盖低高度与高高度阴影、圆形及变形轮廓。固定 Skiko 原生曲线分支与物理像素路径见[共享阴影决定](../../../../docs/DECISIONS.md)。
+- `interactive-surface` 的键盘重叠和换源波纹另需检查 Core 重复截图。`surface-focus` 检查三个入口的环样式、反向、禁用、换源及重挂。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --filter 'FullyQualifiedName~MaterialSurface|FullyQualifiedName~InteractiveSurfaceTests|FullyQualifiedName~InsetFocusRingTests'
@@ -196,35 +155,23 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family surface-focus
 ```
 
-2026-11-08 补充：ListItem 的单一 indication 在 clip(shape) 内，独立 Surface 焦点 indication 在外。
-焦点呈现器现依据既有 HasSeparateFocusIndication 保留该顺序并绑定正确方向。Ripple Border.kt 在 inset=0
+ListItem 的单一 indication 在 clip(shape) 内，独立 Surface 焦点 indication 在外。焦点呈现器依据 HasSeparateFocusIndication 保留该顺序。Ripple Border.kt 在 inset=0
 仍发出 Clear hairline；仅焦点 PathBorderMask 开启 eraseInset，普通边框不受影响。外部 SetAnimatedCorners
 也可为 ListItem/Menu 的切角提供已求值四角，绘制复用同一路径管线；不增加任意多边形插值。
 
-共享回归 `shape-consumers-regression` 共 309 例：33 equal、268 withinTolerance、8 different，
-零执行错误。8 个 different 均为 card/click/elevated/outlined 的 LTR/RTL resize；独立工作树
-fb5605d 的 `shape-consumers-baseline` 复现完全相同的失败用例和比较分类数量，不将其归为本轮新增。
-当前运行还记录 9 个 Core 重复性不稳定项，保留原始 self-test 结果；不以跨端容差内替代重复性通过。
+<a id="公开逻辑圆角与混合形状2026-11-08"></a>
 
-## 公开逻辑圆角与混合形状（2026-11-08）
+## 公开逻辑圆角与混合形状
 
 RoundedCornerShape 按固定 Foundation RoundedCornerShape.kt/CornerBasedShape.kt 保留逻辑 DIP/百分比，
 不会经过旧 Full=1000 转换。Surface 识别圆角分支并维持 RoundRect 绘制；同族/异族动画由既有
-CornerShape 与 AnimatedCornerRadius 处理，ListItem/Menu 同样保存值快照。原先只公开切角的原因及
-本轮扩展授权见 DECISIONS §35；没有破坏性迁移。默认/显式圆角均不降为 Generic path。
-`RoundedShapeTests` 与形状/Tooltip/InsetRing 相关回归共 277 项通过。
-`rounded-shape-verified` 完成 155 个双端用例，执行错误为零；按钮混合形状的实际双端截图已检查。
-保留 Split 选中事件当帧、列表键盘焦点环等残余差异；反向按压部分 Compose 重复截图不稳定，
-不能把单次匹配声称为重复稳定。首轮错误的图标额外描边输入已改为两端等价配置，旧报告保留。
-RTL 列表新增非对称圆角暴露旧探针读取逻辑 TopLeft 而定义是物理左角；已按实际方向选择对应角。
-最终 `rounded-shape-final` 155 例为 44 equal、77 withinTolerance、34 different，执行错误为零；
-51 静态用例全部通过原门禁。列表 8/12、菜单 9/12、按钮动态 53/60 通过；Split 动态 20 例均仍有差异。
-8 个反向场景仍有 Compose.repeat 在 160ms 的 raster 变化，Avalonia repeat/extraImages 稳定。
-四个原先仅因 RTL 探针失败的列表用例已通过；未更改容差、参考输出或采样时刻。
+CornerShape 与 AnimatedCornerRadius 处理，ListItem/Menu 同样保存值快照。圆角保持 RoundRect；显式形状的范围见共享决定 §35。
+
+`RoundedShapeTests` 和 `rounded-shape` 覆盖混合配置、布局方向及运行中切换。Split 选中事件当帧和列表键盘焦点反馈曾有超差，部分反向按压的 Core 重复截图也有波动。
 
 ## 色调高度环境
 
-2026-11-09 本轮维护者授权补齐 `ColorScheme.kt.LocalTonalElevationEnabled`，新增继承附加属性
+`ColorScheme.kt.LocalTonalElevationEnabled` 对应继承附加属性
 `MaterialTonalElevation.IsEnabled`（默认 true），MaterialSurface 在现有颜色门控处消费。
 AndroidX/Core ColorScheme.kt 仅 toString 实现不同；applyTonalElevation 与环境默认值相同。
 关闭环境只跳过着色，不清零 LocalAbsoluteTonalElevation 对应的内部累计值，也不改变 shadow。

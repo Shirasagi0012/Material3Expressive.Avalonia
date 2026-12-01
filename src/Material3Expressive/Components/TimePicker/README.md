@@ -17,7 +17,7 @@ var state = new TimePickerState(14, 30, is24Hour: false);
 dial.State = input.State = scroll.State = state;
 ```
 
-`state.Hour`、`Minute` 和 `SelectedTime` 始终给出有效时间。输入中的 `HourInput` 是含 AM/PM 偏移的小时数，`MinuteInput` 是分钟数，二者可以越界。确认按钮可绑定 `state.IsInputValid`。设置 `state.Hour` 或 `Minute` 会重置对应草稿，包括重新写入相同值。选中栏和 12/24 小时制也由同一个状态保存。原始按键文本与光标归编辑框所有，重新创建控件时由数值重建显示。Catalog 的 Date and time pickers 页面展示三者共享状态。
+`SelectedTime` 始终表示有效时间，确认按钮可绑定 `state.IsInputValid`。切换模式可保留数值草稿、选中栏和时制；按键原文与光标归编辑框，重建后由数值恢复显示。草稿属性和有效分量的写入规则见 [TimePickerState](TimePickerState.cs)。Catalog 的 Date and time pickers 页面展示三者共享状态。
 
 宿主可用 `state.Save()` 保存整分时间、时制与选中栏，重建时调用 `new TimePickerState(saved)`。恢复时从有效值初始化两个输入栏。
 
@@ -45,7 +45,7 @@ dial.State = input.State = scroll.State = state;
 控件生成的小时、分钟和钟面刻度使用当前区域的数字。例如，埃及阿拉伯语的 05 显示为 `٠٥`，波斯语显示为 `۰۵`。编辑时可输入不同文字系统的十进制数字，原始草稿和选区会保留；重新创建编辑器时，会按当前区域从数值生成文本。小时和分钟选择按钮向自动化客户端提供本地化名称和当前显示值。
 
 12 小时制的上午与下午按钮属于同一个有本地化名称的自动化选择组。辅助技术可查询当前时段，也可直接选择另一个时段。使用侧栏模式按钮的 24 小时制布局仍保留该组，此时没有时段选项。
-换一个控件实例后，未完成的输入不会自动恢复。
+仅绑定 `SelectedTime` 时，新控件从有效时间初始化。需要保留无效的数值草稿时复用同一个 `TimePickerState`。
 
 ## 常用属性
 

@@ -61,13 +61,13 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
 ## 选择、合并和优先级
 
 `MaterialText.Style` 可设置在任何 `StyledElement` 上（TextBlock、面板、控件、ContentPresenter）。
-它不再有自己的继承机制：已指定字段直接写成该元素的 Avalonia 原生属性
+它把已指定字段写入该元素的 Avalonia 原生属性
 （FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment），
 其后由 Avalonia 原生继承传给子孙，与 Compose `ProvideTextStyle` 对应。
 
 - **合并语义：** 部分 Style 只设置其非 null 字段，未指定字段继续从父级继承，
   所以嵌套的 `{FontWeight=Bold}` 保留外层 BodyMedium 的度量。需要替换整个角色时传入完整的角色样式
-  （例如 `{m3:Typography LabelLarge}`）。`TextStyle.Empty` 不再退出继承，它只是不设置任何字段。
+  （例如 `{m3:Typography LabelLarge}`）。`TextStyle.Empty` 使全部字段沿用原生继承值。
 - 应用根（`:is(TopLevel)`，Popup 除外）由 MaterialTheme 设置 BodyLarge 派生基线，显式覆盖
   `LineHeight = double.NaN`，其余字段继续跟随角色资源更新。
 - 字段的 null 表示未指定；`Merge` 仅替换非 null 字段。`FontWeight.Normal`、0 字距、
@@ -107,7 +107,7 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
 
 ## Token 层换算
 
-每个 `MaterialTokens.Sys.TypeScale.<Role>` 增加 `Style` 键；基线通过 `TextStyleRef` 在消费位置
+每个 `MaterialTokens.Sys.TypeScale.<Role>` 都提供 `Style` 键；基线通过 `TextStyleRef` 在消费位置
 组合 Font、Size、Weight、LetterSpacing、LineHeight 五个键。原有 System 标量覆盖继续生效。
 直接覆盖 `.Style` 则替换整个角色，该对象不再自动读取原有标量键。
 
@@ -141,9 +141,7 @@ LabelLarge、LabelLarge、TitleMedium、HeadlineSmall、HeadlineLarge。Button �
 标签通过原生继承获得；`Button.FontSize` 等原生属性按 Avalonia 优先级生效。
 NavigationRail 的标签 Presenter 提供 LabelMedium，图标分支不设置标签的排版默认值。
 
-新增 API：TextStyle、MaterialText.Style（`DefaultStyle` 现为过时别名）、TypographyRole、Typography.GetStyle/CreateBinding、
-两个 XAML 扩展、30 个 System Style 键、5 个 Button LabelTextStyle 键、TextStyleRef、TextUnit 和 FontScale。
-没有新增公开 MaterialTextBlock。原生继承改造删除了 `TextStyleHost`（需维护者批准，见 DECISIONS）。
+旧模板中的 `MaterialText.DefaultStyle` 或 `TextStyleHost` 应改用所在元素的 `MaterialText.Style`。
 
 **行为迁移：** stock Button 主题不再消费旧 Component `LabelTextFont/Size/Weight/Tracking/LineHeight`
 槽。旧键和来源保留供现有自定义主题直接消费；曾通过这些键定制 stock Button 的调用方需改为
@@ -174,7 +172,7 @@ First 单独指定时以同一个值作为末基线，表示单行内容；同�
 BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（包含固定高度的居中偏移），排除徽标槽；
 支持嵌套和显式覆盖，见 [Badge](../../Components/Badge/README.md#文字基线与使用边界)。
 这不是 Compose AlignmentLine 的全布局树实现，不自动搜索任意面板中的文字，也不改变 Badge 的尺寸判断。
-已有原生文字与原生 BaselineOffset 调用无需迁移。新增共享决定及原始推迟原因见 [DECISIONS §24](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
+已有原生文字与原生 BaselineOffset 调用无需迁移。共享契约见 [DECISIONS §24](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
 ### 文字样式边界
 
@@ -184,4 +182,4 @@ TextWrapping、TextTrimming、MaxLines 继续使用控件自身 API。Rich text 
 现有 ButtonContentPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
 
 测试覆盖聚合 API、XAML、资源/主题变化、原生覆盖/恢复、作用域生命周期及 Button/Rail 标签集成。
-当前 VisualParity 组件用例按规范排除文字；非文字组件回归不证明文本像素或完整 Compose TextStyle 一致性。
+使用非文字标记的回归检查布局与动画。允许真实文字的用例还需区分字符串、度量与实际字形像素。

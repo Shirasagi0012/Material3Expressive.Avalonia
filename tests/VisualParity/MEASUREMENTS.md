@@ -3,7 +3,7 @@
 本系统呈现提交的事实与差异，不推断来源、不修复数据；Raster 的容差接受与原始事实完全相等分开记录。
 先读取 `overview.md`，再读取 `samples/<序号>-<ID>.yaml`。完整数据在文件系统中，
 运行与目录结构见 [README](README.md)，编写入口和时钟边界见 [AUTHORING](AUTHORING.md)。
-本文描述结果 schema 8；版本迁移统一见 README。
+本文描述结果 schema 8。兼容范围见[文件版本](README.md#文件版本)。
 
 ## 采样文件
 
@@ -157,7 +157,7 @@ Raster `status`：原始像素相等为 `equal`；原始不同但容差接受为
 withinTolerance → equal，执行错误优先为 error。coverage 单独统计 withinTolerance，不计入 equal。
 结构化字段和重复性自检继续精确比较；`--require-match` 接受容差内结果，`--require-equal` 保持严格。
 
-20 / 1 是本轮试用阈值，不是已校准的感知一致标准；状态不自动证明差异来自抗锯齿。
+20 / 1 是试用阈值，不是已校准的感知一致标准；状态不自动证明差异来自抗锯齿。
 
 ## 用文件工具读取
 

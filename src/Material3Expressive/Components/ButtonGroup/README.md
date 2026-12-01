@@ -82,8 +82,7 @@ Alignment 的 Left/Right 表示逻辑起点/终点；Mirror=False 保留物理�
 
 `MinWidth` 可在运行中绑定或修改，排列和权重分配随之重算；例如
 `<m3:ButtonGroup MinWidth="{Binding MinimumActionsWidth}" HorizontalArrangement="End">…</m3:ButtonGroup>`。
-Catalog 的 **Minimum width** 示例提供滑杆。固定 `Height` / 较大的 `MinHeight` 向自定义内容传播仍有已记录差异，
-目前不要依靠它拉伸所有项目；详情见 [INTERNALS](INTERNALS.md)。
+Catalog 的 **Minimum width** 示例提供滑杆。`Height` / `MinHeight` 约束可见项目的最小高度；内置动作按钮的表面随之延伸。自定义内容可以显式设置高度和垂直对齐以保留自然尺寸。嵌套布局若需在测量阶段接收下限，可使用 ComposeAnimation 的 LookaheadBox。
 
 `Weight` 默认为 NaN，表示按固有宽度分配；正值按权重分享剩余空间。没有有限宽度时，权重项以最小宽度
 为目标分配，和上游相同。`CompressionLimit` 限制该项被邻项压缩的最大 DIP，默认来自 Token（24 DIP）。
@@ -165,12 +164,10 @@ connected 使用原生 ToggleButton，首、中、尾主题只配置圆角；选
 
 ### Arrangement API 迁移
 
-本轮将 `ButtonGroupArrangement` 枚举替换为 `Foundation.MaterialHorizontalArrangement`。
+现有项目可将 `ButtonGroupArrangement` 枚举迁移至 `Foundation.MaterialHorizontalArrangement`。
 原 C# `ButtonGroupArrangement.End` 改为 `MaterialHorizontalArrangement.End`；XAML 的 `"End"` 等标准名称不变。
 旧 `HorizontalArrangement="SpacedBy"`、`Spacing` 和 `SpacingAlignment` 合并为上面的对象语法，
 或 `MaterialHorizontalArrangement.SpacedBy(spacing, alignment)`。
 `Comp.ButtonGroup.Spacing` Token 已合并入 `Comp.ButtonGroup.HorizontalArrangement`，覆盖时提供完整排列对象，
 例如 `group.Resources[MaterialTokens.Comp.ButtonGroup.HorizontalArrangement] = MaterialHorizontalArrangement.SpacedBy(20)`。
 ConnectedButtonGroup.Spacing 不属于此迁移。
-
-设置组的 `MinHeight` 可以统一可见项目的最小高度，内置动作按钮的表面也会随之延伸。自定义内容可按原生对齐方式占用项目空间；需要保留自然尺寸时可以显式设置内容的高度和垂直对齐。嵌套布局若需在测量阶段接收下限，可使用 ComposeAnimation 的 LookaheadBox。

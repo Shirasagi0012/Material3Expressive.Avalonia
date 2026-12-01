@@ -43,8 +43,7 @@ MinimumInteractiveSize。最低/最高 intrinsic 宽度也消费 Menu 的 MinIte
 显式启用 Compact 后，默认普通和切换溢出命令的短行占 44 DIP，内容和留白继续决定较高的行。
 业务样式及本地 MinHeight 仍以原有优先级覆盖默认值。更多入口使用主栏布局。
 
-指示器继续按现有尺寸进度从中心展开、按原有透明度淡入；仅将最终圆角从 Full 改为
-Menu.SelectedItemShape。溢出切换项的 ripple 始终使用同一 SelectedItemShape，
+指示器的形状进度从中心展开，同时播放透明度动画，目标圆角为 Menu.SelectedItemShape。溢出切换项的 ripple 始终使用同一 SelectedItemShape，
 不随 IsChecked 切换圆角，避免水波纹与正在展开/收缩的选中背景不匹配；普通命令使用 ItemShape。
 这是维护者确认的视觉适配：保留 CommandBar 的选择动效，因此不沿用 Menu 的状态圆角切换规则。
 选择和内容颜色仍由 CommandBar Token 提供，不使用菜单的 StandardSelectedContainer 配色。
@@ -58,10 +57,7 @@ Menu.SelectedItemShape。溢出切换项的 ripple 始终使用同一 SelectedIt
 普通命令没有选择轨迹，直接更新内部禁用/普通内容色。
 
 模板布局 detach 时释放订阅和动画身份，重新 attach 按原生当前状态初始化。
-这与 Bar / Rail 的生命周期一致。原 2026-10-15 决定沿用默认帧前提交和速度接续；
-本轮依据用户扩大授权重新决定继续共享导航项的实际轨迹，采用 AfterFrame + Restart，
-按固定 AnimateAsState 的 SideEffect 与取消顺序执行。此变更不修改原生命令激活/溢出语义。
-共享依据见 docs/DECISIONS §25；CommandBar 是本地适配，不声明存在 Compose 同名组件的逐帧验收。
+Bar、Rail 与 CommandBar 切换项共用 AfterFrame + Restart 轨迹，按固定 AnimateAsState 的 SideEffect 与取消顺序执行。CommandBar 保留原生命令激活及溢出语义，属于本地组件适配。
 
 ## 确认与边界
 

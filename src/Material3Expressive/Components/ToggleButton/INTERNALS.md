@@ -65,7 +65,6 @@ Elevation、状态层和 ripple 仍由共享层维护，Surface 内部裁剪而�
 ## 已确认的组件选择
 
 确认依据与历史观测保留自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/ToggleButton/README.md)。
-以下只保留影响维护判断的决定和边界；旧测试数量、依赖版本及临时报告路径不是当前验证结果。
 
 2026-10-04，维护者确认原生 ToggleButton 与附加外观 API：复用原生输入、命令、状态绑定与 automation peer，
 IsChecked 先变更再触发 Click/Command，Enter 按下、Space 默认松开，nullable/三态按本地扩展保留。
@@ -86,13 +85,7 @@ Surface。切角族保留固定 ToggleButton.kt 的 CornerBasedShape 三状态�
 非圆角边框复用共享 PathBorderMask，仍由既有 AnimatedButtonBorder 提供动画线宽/颜色。
 `ToggleSplitButtonTests` 和双端 `material-shape.*.toggle-*` 覆盖四种主题的固定切角、按压、三状态切换、
 RTL 与中途缩放；另验证原生 Click 顺序、清除恢复、配置变更及卸载。Catalog 主窗口提供 Cut toggle。
-旧 4× headless 记录中，静态场景均在既定容差内，动态仍有原生 Enter 及属性/主题/禁用当帧时机差异。
-三个 hover 场景在 64ms 的共享 elevation 残差约 0.0000003–0.0000006 DIP，旧记录明确未认定为已接受；
-不能从[Chip 精度决定](../../../../docs/DECISIONS.md#本次保留-tween--bezier-精度差异)自动扩大授权。
-这些观测应通过既有测试重新采集复查，不能据旧结论宣称当前全部 parity 通过。
-
-合并描边曾新增像素回归，保留非对称轮廓、重叠角半径缩放和切换当帧差异；
-相关共享回归亦不能当作 Button/IconButton/Chip 等全部通过。
+`toggle-button` 的属性/主题/禁用变更与原生 Enter 在事件当帧分别比较。既有 hover 样本在 64ms 报告过微小 elevation 尾差；若复核残差，需使用当前共享高度运算，不能套用其他组件的精度决定。
 非常大的非对称角、运行中约束更换、任意自定义内容组合尚未验证完整 Shape 等价性。
 无字形 marker 不证明字体栅格、系统屏幕阅读器或真实桌面体验一致。
 
@@ -106,10 +99,6 @@ remembered bool、elevation 的 remembered 列表和 indication 分开。替换�
 
 ## 验证入口
 
-交互源接入后的既有 `toggle-button` 104 例复测完成：68 equal、15 withinTolerance、21 different，
-执行错误为零，重复捕获与额外被动截图稳定。different 仍包括 Enter 时机、属性变更当帧及上述 hover 高度微差；
-这不是对未决差异的新接受。
-
 - [控件测试](../../../../tests/Material3Expressive.Tests/ToggleSplitButtonTests.cs)：三形状/尺寸、原生键盘顺序、双向/nullable 绑定、图标色与生命周期，以及 Split 独立按钮和光学布局；[ButtonConfigurationTests](../../../../tests/Material3Expressive.Tests/ButtonConfigurationTests.cs) 检查 Style/局部值优先与描边动画消费模板配置。
 - [Avalonia 双端用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/ToggleButtonCases.cs) /
   [Compose 双端用例](../../../../tests/VisualParity/reference/src/main/kotlin/cases/ToggleButtonCases.kt)
@@ -122,8 +111,3 @@ remembered bool、elevation 的 remembered 列表和 indication 分开。替换�
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter FullyQualifiedName~ToggleSplitButtonTests
 ./tests/VisualParity/parity.ps1 self-test --family toggle-button
 ```
-
-`self-test` 重新采集双端并检查重复捕获及额外被动截图的稳定性；执行完成、稳定、
-`withinTolerance` 与严格一致是不同结论。已接受差异仍保留真实参考和精确比较结果，
-不得修改门禁来隐藏差异。复核时记录代码与依赖版本、执行环境和新生成的报告，
-分别说明执行错误、双端差异、稳定性及未覆盖项。

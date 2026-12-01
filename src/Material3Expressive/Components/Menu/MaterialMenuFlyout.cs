@@ -14,12 +14,13 @@ using MaterialSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 namespace Material3Expressive.Components;
 
 /// <summary>A native menu flyout with Material scale and opacity transitions.</summary>
-/// <remarks>IsOpen is the requested state. IsPresented remains true until the exit transition finishes.</remarks>
 public class MaterialMenuFlyout : MenuFlyout
 {
     public static readonly DirectProperty<MaterialMenuFlyout, bool> IsPresentedProperty =
         AvaloniaProperty.RegisterDirect<MaterialMenuFlyout, bool>(nameof(IsPresented), owner => owner.IsPresented);
     private bool _isPresented;
+    /// <summary>Gets whether the native popup is presented. After an accepted close request, <see cref="FlyoutBase.IsOpen"/> becomes false
+    /// while this property stays true until the exit transition finishes.</summary>
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
 
     private MotionPresenter? _presenter;

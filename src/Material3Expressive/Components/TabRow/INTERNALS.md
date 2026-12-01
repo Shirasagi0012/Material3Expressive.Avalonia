@@ -21,8 +21,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 下文 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/` 为前缀。
 
 还需读取固定 `Tab.kt` 与 `tokens/PrimaryNavigationTabTokens.kt` / `SecondaryNavigationTabTokens.kt`。
-原记录核对两个仓库的 TabRow.kt 和 Tab.kt 相同；旧 deprecated Row 此前未移植。
-2026-11-09 本轮再次逐行比较两固定 TabRow.kt，无差异；依据用户自主补齐组件/变体授权增加 Legacy。
+两仓固定的 TabRow.kt 和 Tab.kt 提供相同的现代与 Legacy 布局分支。
 
 | 上游关键符号 | 本地职责 |
 | --- | --- |
@@ -59,9 +58,9 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 自动滚动保留物理整数位置及 Float 余数累计，用户滚轮/滚动手势会取消正在进行的自动居中。
 手势、滚轮步长和惯性由 Avalonia ScrollViewer 提供。
 
-固定两仓 Foundation Scroll.kt 相同。依据本轮外部状态 API 授权，将原来仅供选中项居中使用的整数物理位置与 Float 余量移入 TabRowScrollState。Primary / Secondary 的 scrollState 形参对应 TabRow.ScrollState 或原生 TabRowAppearance.ScrollState；Legacy 继续采用内部状态。经过视口测量更新 maxValue 与 viewportSize；滚轮或原生偏移变化回写状态。程序动画和选择居中共用 animateScrollBy 的增量消费，实际滚动、跳转和新动画可中断旧任务。替换状态解除旧视口订阅并重新执行首次选择居中，调用方显式提供时钟的动画可在视口外继续；组件发起的居中随挂载释放。
+`TabRowScrollState` 对应固定 Foundation `ScrollState` 的物理像素位置、Float 余额、最大值及视口大小。Primary/Secondary 允许独立行或原生入口提供状态，Legacy 使用内部状态。滚轮与原生偏移变化回写状态；程序动画和选择居中共用增量消费。换源解绑旧视口并按当前选择居中。显式提供时钟的程序动画可在视口外继续，组件发起的居中随挂载释放。
 
-原生手势仍沿用既有输入适配。当时未提供 Foundation 任意 scroll block 或拖动交互源。未测量时 maxValue 为 Int.MaxValue；直接在固定 Core 的 ScrollState 上从 0 跳至该极值，再在恢复的状态上回到 0，Float 运算的实际结果依次为 2147483647 与 -1。这一极端边界保留上游行为。
+未测量时最大值为 `Int.MaxValue`。按固定 Core 的 Float 运算，从 0 跳到极值，恢复状态后返回 0，结果依次为 2147483647 与 -1。
 
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
 指示器模板由 Row 放在动画后的目标矩形内；默认 Primary 高 3、圆角 3，Secondary 高 3、矩形。
@@ -75,19 +74,10 @@ TabRow 的 MaterialSymbol 默认尺寸使用通用 24 DIP，显式尺寸和其�
 Leading 和 Custom 不应意外继承 Stacked 的基线、字体或 BadgeBounds 规则。
 Tab 的 selectable 只有 bounded ripple，不包含内容 clip。两套项目模板因此把无内容的 MaterialSurface
 作为同级反馈覆盖层，内容留在未裁剪的 TabHeader；沿用同一 controller、坐标、墨色与生命周期，
-不更改共享 Surface 的背景/裁剪契约。原先用 Surface 包裹内容会裁掉 Leading 的高徽标，
-也会截掉 Stacked 自定义大图标超出容器的部分。祖先 Row/滚动视口的裁剪保持各自语义。
+保持现有 Surface 的背景和裁剪契约。内容可溢出，祖先 Row 和滚动视口仍可各自裁剪。
 TabHeader 的测量使用 FlowDirection 决定居中取整，方向变化必须重新测量缓存的槽矩形。
 固定 AndroidX/Core `Tab.kt` 内容相同：LeadingIconTab 的 Row 先放 icon，再放 text；
-Stacked 的 TabBaselineLayout 则先 text、后 icon。2026-11-05 当前 Badge 回归暴露 Leading 宽徽标
-覆盖标签的失败：槽几何均相等，但本地沿用 Stacked 的绘制顺序。共享 TabHeader 按布局设置
-标签 presenter 的 ZIndex，保持测量子项顺序和现有内容生命周期；切回 Stacked 恢复原序。
-这是一项等价顺序移植，不改变公共 API 或徽标边界规则，无迁移动作。两种入口、LTR/RTL、
-布局切换、方向反转与重挂的真实像素测试修改前 4/4 失败，修改后通过。
-最终 `tab-layer-family` 的完整 143 例为 135 equal、6 withinTolerance、2 different（上述原生
-按下/方向焦点选择时机），全部重复及额外被动截图稳定、零执行错误。`tab-layer-current` 的
-Badge 组合 87 例为 85 equal、2 different，两个 Leading 宽徽标以及新增布局切换样本严格相等；
-剩余两个差异为已记录的外层分数像素居中。相关控件回归 53/53、最终全量 2279/2279 通过。
+Stacked 的 TabBaselineLayout 先放 text 后放 icon。共享 TabHeader 按布局设置标签 presenter 的 ZIndex，使宽徽标与标签重叠时保留相应绘制顺序。`TabHeader` 和 Badge 组合回归覆盖布局切换、方向反转和重挂。
 
 Avalonia 没有 Compose intrinsic API，TabHeader 查询真实内容后必须按实际约束重新测量，
 避免查询约束污染后续 Arrange。intrinsic 变化、父约束变化与选择变化分别遵循上游更新顺序。
@@ -106,9 +96,7 @@ TabHeader 自身的颜色 Transition 保留，原生 TabItem 的选择时机也�
 
 ## 已确认适配
 
-以下确认与历史观测依据来自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/TabRow/README.md)；不以当前代码反推维护者授权。
-2026-10-04 维护者确认两个入口：独立入口保留应用受控选择；原生入口保留 Avalonia 选择行为。
-这样既支持外部路由，也不重写原生 TabControl 的页面、导航与 automation。
+维护者确认独立入口保留应用受控选择，以支持外部路由；原生入口保留 TabControl 的页面、导航与 automation。
 原生 TabItem 在指针按下和 Directional focus 时选择，Compose Tab 在激活回调时选择；
 `dynamic.press.native` / `dynamic.directional.native` 保留差异。
 范围是两个入口的状态职责与原生输入时机；布局、内容色、指示器动画仍以固定 Compose 为目标，
@@ -136,55 +124,19 @@ Legacy/新版之间切换对应上游替换组合函数，取消旧子作用域�
 
 - 六种 Row 用 Primary/Secondary/Legacy × IsScrollable 表达；自定义指标布局使用模板根 TabIndicatorLayout
 - 原生主题只支持顶部水平 TabStripPlacement；其他方向不在范围内
-- 旧合并自检的静态用例严格相等，动态用例有按压/键盘采样的少量 raster 容差差异（1–4 像素、最大通道差 1），
-  以及上述两个原生输入差异。双端重新采集、重复捕获与额外被动截图稳定，未改容差/遮罩/基线；不是本次验证结果
 - headless 检查真实标准字体与基线，visual parity 使用真实槽中的确定几何标记；两者都不证明真实文字栅格一致
 - 桌面触摸/惯性与原生 PageTransition 实际运行画面仍需人工验证
 
 ## 验证入口
 
-2026-11-09 Legacy 单元：`LegacyTabRowTests` 8 项，加既有 TabRowTests 共 38 项全部通过；
-Catalog 和独立 Release 双端执行器构建通过。`legacy-tab-first` 族 69 例（43 静态、26 动态）
-全部 equal，执行错误零、重复和额外截图稳定。已查看 RTL 自定义分隔线/指示器与动画反向的真实原图。
-覆盖两入口、固定/滚动、LTR/RTL、标签/图标/自定义内容、受限高度、空栏、分数 padding、深色，
-以及选择、中断、内容更新、尺寸改变和初始滚动；没有放宽容差或改写基准。
-既有 `tab-row.dynamic.reverse.primary.fixed` 与 `tab-row.dynamic.reverse.secondary.scrollable`
-分别在 `legacy-modern-fixed-regression` / `legacy-modern-scroll-regression` 重跑，均精确相等且稳定。
-此验证不扩大此前原生按压/方向键选择时机及真实文字栅格的确认范围。
-
+`LegacyTabRowTests` 与 `legacy-tab-row` 覆盖独立/原生入口、固定/滚动、RTL、尺寸约束、选择反转、内容更新及初始居中。
 `TabInteractionSourceTests` 检查两入口的输入身份、选择所有权、禁用、换源及真实模板替换。
 双端 `tab-source` 覆盖 Stacked/Leading/Custom/仅图标/仅标签、RTL、重叠按压、禁用与换源；
 原生按下选择的既有差异仍保留在结果中。
 
-此前 `tab-source` 的 18 个双端用例均完成捕获：6 equal、6 withinTolerance、6 different，执行错误为零。
-禁用/启用及换源仍有属性即时更新与 Core 下一重组帧的差异；受控入口后续帧收敛。
-原生换源用例保留已确认的按下选择时机，因此指示器在 Core release 前已开始移动；800ms 采样收敛。
-部分重叠波纹的 Compose 重复采集或额外截图不稳定，不能将整个新增套件宣称通过稳定性验收。
+禁用/启用和换源后，本地属性即时更新，Core 在下一重组帧提交。受控入口后续帧收敛；原生入口的指示器按已确认的选择时机启动。部分重叠波纹在 Core 重复采集时仍不稳定。
 
-2026-11-05 在修复 Tab 内容溢出裁剪后重新采集 `tab-overlay-source`：18 例中 2 equal、
-2 withinTolerance、14 different，执行错误为零；部分 Core 波纹重复捕获仍不稳定。
-没有用历史结果替代本次结果。为排除模板调整造成回归，在初始提交 `e4342dd` 的独立工作区
-捕获 `tab-source.dynamic.controlled.label.rtl`，其 13 张 Avalonia 原始截图与本次逐像素一致；
-该例的波纹差异在初始代码也存在。此对照仅证明该例，不推断全部波纹差异的原因。
-原始对照保留在 `tab-initial-source` 与 `tab-overlay-source` 运行目录。
-
-固定栏内容增宽在 64ms 曾有时序差异：Core 宽 46，Avalonia 宽 39.5 DIP。
-本轮重新采集 `tab-content-before` 重现，并核对上述两个固定提交的 TabRow.kt（内容相同）：
-TabRowImpl 在布局中 setTabPositions 后立即测量指示器，TabIndicatorOffsetNode 直接启动目标动画，
-没有固定栏 intrinsic 变化专用的第二次等待。本轮依据用户扩大授权重新决定：删除该额外等待，
-保留共享的目标提交边界、弹簧规格和中断速度，不增加补帧或偏移。公开 API 不变，无迁移动作。
-控件回归在修改前固定栏两例失败、滚动栏两例通过；修改后 TabRowTests 24/24 通过。
-
-当前 `tab-content-current` 完整 143 例捕获成功、重复和额外被动截图稳定：135 equal、
-6 withinTolerance、2 different（已确认的原生按下/方向焦点选择时机）。原有三个固定栏内容用例
-现已严格相等；新增 20 例覆盖内容增宽后反向缩窄、同次布局前合并修改、两入口、固定/滚动与 RTL，
-全部严格相等。结构化位置、指示器宽度和实际图像均参与比较，未改容差、时钟或基准。
-
-此前 `tab-overlay-final` 的 123 例全部捕获成功、重复及额外截图稳定：118 例在既有门禁内，
-5 例 different（上述 3 个固定栏内容变更例和 2 个已确认原生输入时机例）。90 个静态例严格相等。
-Badge/Tab 相关控件测试 67/67、控件库全量 2204/2204、整仓 Release 构建通过。
-首次全量测试曾在 ButtonLayoutTests 的清理阶段异常中止；未改测试，全量重跑得到上述通过结果。
-本次增加的 Badge 组合覆盖及剩余分数居中差异见 [Badge 验证](../Badge/INTERNALS.md#一致性边界与验证)。
+固定栏在更新 `TabPosition` 后立即测量指示器，intrinsic 改变与普通布局共用一次目标提交。`TabRowTests` 与 `tab-row` 对照增宽、反向缩窄及同次布局前合并修改。徽标组合及外层分数像素居中的范围见 [Badge 验证](../Badge/INTERNALS.md#一致性边界与验证)。
 
 从仓库根目录执行，环境与结果含义见 [VisualParity](../../../../tests/VisualParity/README.md)：
 
@@ -208,38 +160,20 @@ NativeTabControl_DirectionalFocusRetainsNativeSelection、ContentResize_ReplaysR
 ScrollableRow_UserInputInterruptsCenteringAndDetachCancelsFrames 与真实多行基线。
 双端覆盖四种 Row、两入口、各内容布局、RTL/主题/颜色/内容变化、窄/受限尺寸、模板槽、反向与初始居中。
 
-上述命令与覆盖说明不代表当前修订已执行全量验证。旧测试数量与未跟踪 artifacts 不作为当前验证结果；
-详细历史结果见[固定修订的原记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/TabRow/README.md)，复核以跟踪测试和新生成报告为准。
-`run` 执行完成、`self-test` 重复稳定与两端相等是不同结论，必须分别报告。
+<a id="2026-11-09-指示器宽度策略"></a>
 
-### 2026-11-09 指示器宽度策略
+### 指示器宽度策略
 
-固定 AndroidX/Core TabRow.kt 的 TabIndicatorScope.tabIndicatorOffset 允许独立设置 matchContentSize；
-旧实现将该参数固定为 Variant == Primary，保留了四种默认栏，却限制了自定义 Indicator。
-本轮按用户授权增加 nullable IndicatorMatchContentSize（独立普通属性、原生同名附加属性）；
-null 保留旧默认，显式 true/false 只切换 ContentWidth/Width 目标，沿用原来的 Animatable、取整与滚动定位。
-无需破坏性迁移。默认位移/宽度策略与下述自定义布局入口分别负责自己的动画。
+固定 AndroidX/Core `TabIndicatorScope.tabIndicatorOffset` 允许独立设置 matchContentSize。可空的 `IndicatorMatchContentSize` 在独立行和原生入口分别使用普通和附加属性。null 按 Variant 选择；显式值只切换 ContentWidth/Width 目标，保留默认位移、取整和滚动策略。
 
 行为测试覆盖两入口×固定/滚动、运行时切换/中断/恢复默认、Variant 改变和重挂。
 双端新增 indicator-width 配置覆盖两入口、两 Variant、固定/滚动、LTR/RTL、切换反转与选择反转。
 
-新增宽度策略矩阵发现原生 TabControl 的 AutoScrollToSelectedItem 会在 Material spring 前立即滚动，
-产生 216 DIP 跳变。2026-11-09 在本轮授权范围内将 MaterialTabControlTheme 的该属性设为 false，
-选择滚动统一由已有 UpdateScroll 执行；用户显式覆盖 true 仍可选择 Avalonia 原生滚入行为。
-焦点滚入此前已禁用，本次不修改手势、惯性和方向键选择职责。
-
-
-本轮验证：修改前完整 `tab-indicator-width`（tab-row family）207 例为 201 equal / 6 different，
-其中四个新增原生滚动反转触发上述立即滚动；另两项原有 press.native / direction.native 保留报告。
-修复后独立 `tab-indicator-width-verified` 的新增 64 例全部 equal、执行错误 0、重复稳定，
-包含 32 个静态组合和 32 个宽度切换/反转组合；原始失败报告未覆盖或删除。
+`MaterialTabControlTheme` 将 `AutoScrollToSelectedItem` 设为 false，选中项的滚入由 Material 弹簧执行。应用显式设为 true 可选择原生滚入。
 
 ### 自定义指示器布局
 
-此前 Indicator 只替换默认动画矩形内的绘制，原因是先沿用单一默认位置/宽度 owner，避免增加无实际消费方的布局 API。
-本轮维护者明确授权缺失 API 与历史决定修订；固定 AndroidX/Core 的 `TabIndicatorScope.tabIndicatorLayout`
-及 `TabSamples.kt/FancyAnimatedIndicatorWithModifier` 提供两个边缘独立运动的具体使用场景。
-新增 `TabIndicatorLayout : Decorator` 作为 Indicator 模板根，提供当前位置、选中项、滚动模式及 min/max 约束，
+固定 `TabIndicatorScope.tabIndicatorLayout` 及 `TabSamples.kt/FancyAnimatedIndicatorWithModifier` 允许指示器两个边缘独立运动。`TabIndicatorLayout : Decorator` 作为模板根，提供当前位置、选中项、滚动模式及 min/max 约束，
 由派生类重写测量/排列并拥有动画。它只是组件布局扩展点，不是通用 Compose Layout 或 Modifier 移植。
 
 固定栏传单个 Tab 的固定宽，滚动栏传 0..选中 contentWidth；上游回调的返回尺寸可越界，
@@ -256,22 +190,11 @@ Legacy 继续自己的完整 extent 约束和起点放置，不把新版 TabIndi
 覆盖两入口、固定/滚动、RTL、超约束尺寸、双边弹簧反转及布局期间内容增减；
 Catalog 使用相同上游样例的独立两边 spring。真实文字栅格和桌面手势仍按上面的未验证范围保留。
 
-`tab-custom-layout-current` 的 48 个新用例全部捕获成功且重复/额外截图稳定：44 equal、4 different。
-`TabIndicatorLayoutTests` 的 10 项与既有 TabRow/Legacy 的 38 项行为回归全部通过；Catalog 构建通过。
-32 个静态用例（正常、小于 minWidth、超宽、超高）与 8 个选择反向用例全部逐像素及结构相等。
-滚动栏在边缘仍运动时增减前项内容的四例，在 80/128ms 宽度差 0.5 DIP、480ms 差 0.25 DIP，
-选中项、约束、目标位置及 400/1000ms 的对应终段读数相等。该内容重测/动画重定向的帧次序差异仍未解决，
-没有放宽门禁、改变采样、补偿几何或移除失败场景，不属于已接受差异。
-默认指示器回归 `tab-custom-default-fixed` / `tab-custom-default-scroll` 两例均 equal、稳定、零错误。
-已检查真实双图确认自定义滚动指标能够越过自身布局盒，超约束尺寸仍受外层栏裁剪。
+`tab-indicator-layout` 的滚动栏在指标边缘运动中增减前项内容时，中间帧宽度可差 0.25–0.5 DIP；选中项、约束与终点位置相等。复核应比较内容重测和两边弹簧重定向分别发生在哪一帧。
 
 ### 独立 Primary / Secondary 指示器
 
-固定 AndroidX/Core `TabRowDefaults.PrimaryIndicator` 暴露 width、height、color、shape，
-`SecondaryIndicator` 暴露 height、color。此前只有行模板中的匿名 Border，能换背景与圆角，
-但没有独立入口、任意 Shape，且普通 Height 无法保留 requiredHeight 的受限布局语义。
-按本轮用户对缺失组件/API 的授权，新增 `PrimaryTabIndicator` / `SecondaryTabIndicator`；
-既有行默认模板继续不变，没有破坏性迁移。
+`PrimaryTabIndicator` 对应 `TabRowDefaults.PrimaryIndicator` 的 width、height、color、shape；`SecondaryTabIndicator` 对应 `SecondaryIndicator` 的 height、color。两个组件可以独立使用，也能放进栏模板。
 
 Primary 使用已有 MaterialSurface 与 MaterialShape；`IndicatorWidth` / `IndicatorHeight` 对应 requiredWidth/requiredHeight，
 本地 TabIndicatorSizeLayout 只负责此组件的实际尺寸与报告尺寸分离及物理像素居中余量。
@@ -287,31 +210,14 @@ Secondary 对应 fillMaxWidth().height(height)，填可用宽、受外部高约�
 双端入口 `tab-indicator-defaults` 直接调用固定 Core 的公开 PrimaryIndicator/SecondaryIndicator，
 覆盖默认主题与方向、外部约束/扩大、亚像素取整、零尺寸、透明颜色、切角/百分比/路径及运行时变化。
 
-首轮 `tab-indicator-defaults-current` 为 30 equal / 3 different，均稳定且执行错误 0。
-三个差异来自 Secondary 的 HorizontalAlignment=Stretch 在显式 Width 下被 Avalonia 居中；
-上游 fillMaxWidth 在已受 width modifier 约束后仍从父布局起点放置。
-Secondary 改为起点对齐，其测量仍填可用宽度，修复后 `tab-indicator-defaults-verified` 的 33 例全部 equal、
-全部重复稳定、执行错误 0，原失败报告保留。已查看受限 Primary、RTL 自定义路径、显式宽 Secondary 的实际双图。
-六项新增行为与既有 48 项 Tab 回归、Catalog 构建通过；最后一次对齐修复已跑上述完整双端，新增定位断言也随本轮 2886 项全库测试通过。
-
-滚动状态双端用例 `tab-row-scroll-state-verified` 的 12 例均重复稳定、执行错误 0。
-独立行和原生模板的 LTR/RTL 动画中断四例完全一致。扩宽窗口的四例仅在 33 ms 改宽后、下一帧前不同
-（Core 的视口仍为 960 px，Avalonia 已为 1200 px），48 ms 的布局帧恢复一致。
-运行时换入新状态的四例在选中项重新居中的中间帧不同，96 ms 的示例为 Core 180 px、Avalonia 173 px；
-终点一致。原有选中居中反转回归 10 个采样、599 项观察完全一致。
-
+Secondary 在显式 Width 约束下从逻辑起点放置，对应 `fillMaxWidth` 经 width modifier 约束后的布局。
 
 滚动操作现按固定 Foundation Scroll.kt / DefaultScrollableState 接入 ComposeAnimation 的 MutatorMutex。
 ScrollAsync 把实际消费函数限于当前操作的生命周期；ScrollBy、相对动画和选中居中共用该互斥。
 方向仅由消费量更新；raw delta 保留原有像素舍入和小数余额。模板内的 TabRowScrollPresenter
 先处理仅冒泡的 ScrollGesture，原生 presenter 随后执行位移。手势结束、换状态或卸载会释放用户操作。
 滚轮沿用平台同步处理；此入口不把滚轮包装成可跨帧观察的拖动。拖动事件发布给该状态的 InteractionSource。
-双端 tab-row-scroll-state 的新增 relative、priority 八例在两种宿主、LTR / RTL 下均精确相等。
-原 jump 的视口更新首帧差异仍在；没有改动容差。相对动画、互斥拒绝和中断同时比较位置、方向、
-可滚动边界、运行标志、选中项和标签实际布局。
-原 replace 在替换当次布局及下一帧也有差异，如 LTR 的下一帧位置为 Core 180 px、本地 173 px，
-最终定位相等。该时间线保留双端数据。
-
+`tab-row-scroll-state` 的 relative/priority 用例验证相对动画、拒绝与中断。另两组中间帧有差异：`jump` 在调整窗口尺寸的下个布局帧前读到旧的 Core 视口；`replace` 换入状态并重新居中时，LTR 的下一帧可为 Core 180 px、本地 173 px，两端终点相同。
 
 固定 ScrollState.internalInteractionSource 由 scrollable 使用。TabRowScrollGestureRecognizer
 沿原生识别器转交输入，保留其位移及惯性计算，在基类合并释放/丢失捕获前区分 DragStop 与 DragCancel。

@@ -29,7 +29,7 @@
 DrawingBrush 的 SourceRect/DestinationRect 明确使用实际布局边界，避免内部整数 DIP 的绘制数据包围盒再次缩放小数尺寸。
 Bitmap.Draw 的源矩形实际使用像素，SizedImage 将 IImage DIP 源矩形映射到完整 PixelSize；矢量和自定义 IImage 保留原坐标契约。
 Avalonia 12.1.5 的 DrawingImage.Draw 把目标平移与源平移一起乘以缩放，非零 Fit 偏移因而被再次缩放，
-并被目标矩形裁掉。2026-11-09 本轮维护者授权必要共享修复后，SizedImage 仅对 DrawingImage 将目标平移
+并被目标矩形裁掉。SizedImage 仅对 DrawingImage 将目标平移
 放到外层 DrawingContext，传入原点开始的目标矩形；保留 Viewbox/源坐标变换，不改 Bitmap 或第三方 IImage 接收的 destRect。
 依据是框架 DrawingImage 的 `translate * scale` 与 IImage.Draw 的输出矩形契约；三来源的 Fit、RTL、
 透明重叠和动画均由 toggle-fab-icon 双端覆盖，原 icon 族补充回归。
@@ -41,13 +41,13 @@ DrawingImage.Invalidated 在挂载期订阅，换源/卸载解除，重挂恢复
 
 ## 3. 已确认决定与已知差异
 
-历史 `MaterialIcon` 默认尺寸附加属性类已于 2026-11-03 合并到 MaterialSymbol，理由是只有字体图标消费该提示。本轮授权新增的是 IImage 控件，职责不同；不恢复旧 DefaultSize API，也不撤回旧调用迁移。完整依据见 DECISIONS §3。
+字体图标的继承尺寸提示属于 MaterialSymbol。`MaterialIcon` 使用 IImage，相关迁移与角色见[共享决定](../../../../docs/DECISIONS.md)。
 
-- 本轮维护者授权新增组件与 API：以原生 IImage 统一来源，用 Foreground 与 IsTintEnabled 表达着色及原色，
+- 控件用 Foreground 与 IsTintEnabled 表达着色及原色，
   原生绑定可提供动态颜色，未引入平行 Painter 框架或回调式状态系统。AutoMirror 在控件端表达方向性矢量元数据。
 - 框架适配：Bitmap 固有大小遵循 Avalonia 的 DPI 元数据，Compose BitmapPainter 使用像素固有大小和当前 density。
   两端用例提供等效逻辑尺寸；这不宣称任意缺失 DPI 元数据的素材在两个框架中自然大小相同。
-- 无旧 API 删除或仓内调用迁移。IImage 的可变自定义实现没有公共统一失效事件，调用方负责通知；DrawingImage 原生通知已接入。
+- 可变自定义 IImage 缺少统一失效事件，调用方负责通知；DrawingImage 使用原生通知。
 - 尚未实现完整 Compose Painter API、toolingGraphicsLayer 元数据；未经验证真实平台辅助技术和第三方渲染后端。
   画笔支持是 Avalonia 接入方式，双端 SrcIn 证据针对纯色和透明度，不宣称复杂渐变逐像素一致。
 - 原生 `PathIcon` 的隐式主题用 `Comp.IconButtonSmall.IconSize` 提供 24 × 24 DIP 默认框。

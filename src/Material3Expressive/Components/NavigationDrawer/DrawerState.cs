@@ -37,7 +37,9 @@ public sealed class DrawerState : AvaloniaObject
         _current = _target = _anchorValue = initialValue;
         _confirm = confirmStateChange ?? (_ => true);
     }
+    /// <summary>The last settled value, retained while the drawer animates toward its target.</summary>
     public DrawerValue CurrentValue => _current;
+    /// <summary>The active animation target, or the anchor nearest the current offset. Before the first layout, this defaults to the current anchor.</summary>
     public DrawerValue TargetValue => _target;
     /// <summary>Logical start-axis offset in DIP; NaN before the first layout.</summary>
     public double CurrentOffset => _currentOffset;
@@ -47,7 +49,8 @@ public sealed class DrawerState : AvaloniaObject
     public Task OpenAsync(CancellationToken cancellationToken = default) => Animate(DrawerValue.Open, _velocity, cancellationToken);
     public Task CloseAsync(CancellationToken cancellationToken = default) => Animate(DrawerValue.Closed, _velocity, cancellationToken);
 
-    /// <summary>Animate to an anchor with a caller-specified physical-pixel offset animation.</summary>
+    /// <summary>Animates the mounted drawer to the requested anchor using a physical-pixel offset specification.</summary>
+    /// <remarks>The animation starts with the current velocity. Replacing the operation or detaching its last owner cancels the returned task.</remarks>
     public Task AnimateToAsync(DrawerValue targetValue, IAnimationSpec<float> animationSpec,
         CancellationToken cancellationToken = default)
     {
@@ -55,6 +58,8 @@ public sealed class DrawerState : AvaloniaObject
         return Animate(targetValue, _velocity, cancellationToken, animationSpec);
     }
 
+    /// <summary>Moves immediately to an anchor. May be used before mounting the drawer.</summary>
+    /// <remarks>When anchors exist, the offset changes before confirmation. A veto preserves the last settled value.</remarks>
     public Task SnapToAsync(DrawerValue value, CancellationToken cancellationToken = default)
     {
         Dispatcher.UIThread.VerifyAccess();

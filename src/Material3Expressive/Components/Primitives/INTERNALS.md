@@ -347,5 +347,4 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 dotnet build src/Material3Expressive.Catalog/Material3Expressive.Catalog.csproj
 ```
 
-`Window` 主题新增后，`MaterialTemplate_ProvidesHiddenIndicatorPartWithoutErrors` 等依赖窗口
-`PART_VisualLayerManager` 的既有用例随全量测试一并通过（1447/1447）。
+窗口模板的 `PART_VisualLayerManager` 通过 `MaterialTemplate_ProvidesHiddenIndicatorPartWithoutErrors` 等实际调用方检查。

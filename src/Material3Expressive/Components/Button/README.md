@@ -62,7 +62,7 @@
 
 显式路径的边框要求均匀厚度；自定义路径契约见 [Surface](../Surface/README.md)。
 Catalog 的 Interactive surfaces 窗口提供固定切角、按压变形和快速反向示例。
-本入口接入普通 Button 的五种主题、[IconButton](../IconButton/README.md) 与 [ToggleButton](../ToggleButton/README.md)；SplitButton 尚未接入显式路径。
+本入口适用于普通 Button 的五种主题、[IconButton](../IconButton/README.md) 和 [ToggleButton](../ToggleButton/README.md)。[SplitButton](../SplitButton/README.md) 的主区和副区可分别指定形状。
 
 | 尺寸 | `Classes` | 默认容器最小高度（DIP） |
 | --- | --- | --- |

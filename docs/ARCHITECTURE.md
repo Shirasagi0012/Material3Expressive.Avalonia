@@ -81,7 +81,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 - **角色聚合**：使用 `MaterialText.Style` 指定文字排版角色，按需将字体族、粗细、行高与字号批量投影到目标控件。
 - **应用默认排版**：非 Popup 的 TopLevel 使用 BodyLarge 派生样式，将行高覆盖为自动值，允许普通文字随原生字号变化重新测量。显式角色及组件提供的 Token 行高保持不变，适配边界见 [DECISIONS §40](DECISIONS.md#40-应用默认排版使用自动行高)。
-- **默认值级联**：容器通过 `MaterialText.DefaultStyle` 逐字段向下游提供环境继承，已显式声明的字段优先，未声明字段保留原生继承。
+- **默认值级联**：容器上的 `MaterialText.Style` 只为有值的字段提供原生继承属性。部分样式可覆盖单个字段，清空字段后恢复祖先值。见[排版优先级](../src/Material3Expressive/Foundation/Typography/README.md#选择合并和优先级)。
 - **单位换算**：排版配置统一以设备独立像素存储，比例缩放与相对单位在解析消费点执行换算，不替换原生文本排版引擎。
 - **文字基线**：自定义槽根通过 `MaterialTextBaseline.First/Last` 发布相对自身顶边、排除 Margin 的 DIP 基线，供 Snackbar / RichTooltip 消费；属性不继承，变化使祖先重新测量。共享读取器处理显式值、原生文字、内容呈现器及内部可选提供接口；BadgedBox 通过该接口仅转发锚点的测量基线。显式覆盖优先，不推断任意容器内部布局。用法见 [Typography](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
 
@@ -128,7 +128,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **重组消费的显示值**：`BindFrameCommittedValue` 与 `ScheduleFrameCommit` 共用现有帧末队列，先捕获本批显示值，再执行配置 effect；effect 的写入进入下一批。FAB 高度使用它区分运行时 snap 与已提交显示值，普通直接绘制消费不迁移。不是完整重组或渲染完成屏障。
 - **规格转换**：Token 中的弹簧参数通过规格引用在消费点转换为求值器，支持平滑中断与重定向。
 - **释放保证**：控件从视觉树断开或模板重建时，必须释放关联的子作用域，避免后台时钟泄漏。
-- **帧末目标提交**：`AnimationScope.WaitForFrameEndAsync(ct)` 在帧内调用时等待当前采样批次结束，帧间调用时等待下一批次结束；不额外推进动画帧，随作用域及调用方取消。它不等待布局或渲染，也不提供 Compose 重组运行时。下拉刷新箭头用它合并最新透明度目标，仍由调用方管理目标与中断策略。
+- **帧末目标提交**：`AnimationScope.WaitForFrameEndAsync(ct)` 在帧内调用时等待当前采样批次结束，帧间调用时等待下一批次结束；不额外推进动画帧，随作用域及调用方取消。它不等待布局或渲染，也不提供 Compose 重组运行时。下拉刷新箭头通过下述 AfterFrame 模式提交透明度目标。
 - **保留状态的提交模式**：`AnimatedState.Create(owner, value, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart)` 对应固定上游 animateAsState 的帧末提交及先取消后重启。默认重载保留帧前提交与速度接续。导航选择轨迹和搜索顶栏颜色显式采用新模式；不是统一延迟所有动画，具体边界见 ComposeAnimation 的 animated-state 使用说明。
 - **动画推进与停止**：每窗口共享 FrameClock 通过可复用注册直接采样，Task 仅表示运行结果。替换、调用方取消、Scope 结束分别返回 `Interrupted`、`Canceled`、`ScopeEnded`，真实错误继续报告。顺序流程先检查结果再启动下一步；一次性提交用 `WaitForNextFrameAsync`/`WaitForFrameEndAsync` 的 bool，长时间信号等待用 `WaitForSignalAsync`。帧批次、速度接续和清理先于接管的顺序不变，见决定 32。
 

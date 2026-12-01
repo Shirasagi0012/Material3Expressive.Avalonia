@@ -152,5 +152,4 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 - `Window` 不设置 `FontFamily` / `FontSize`，由 [Typography](../../Foundation/Typography/README.md)
   的 BodyLarge 基线负责，避免覆盖应用排版。
 - `HeaderedContentControl` / `Label` 不保留 Fluent 的 `Padding="3"`，使用 Avalonia 默认值。
-- 其余 Fluent 视觉型控件（如 Calendar）
-  仍需按 Material3 重做，不在本组。
+- 原生 Calendar 与 CalendarDatePicker 的主题和用法见[原生日期与时间控件](../DateTimePicker/README.md)。

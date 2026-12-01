@@ -184,7 +184,7 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 `MenuAppearance.TrailingContent` / `TrailingContentTemplate`。辅助文字使用 BodyMedium，位于标题下方；
 尾部内容最小宽度为 20 DIP，小内容居中。只设置模板也会显示对应槽。
 尾部内容可与原生 InputGesture 和子菜单箭头并存，依次排列；辅助文字存在时项目外边距为 4×2 DIP。
-这些附加属性不改变原生点击、命令、选择和关闭逻辑，Baseline 项不呈现新增槽。
+这些附加属性不改变原生点击、命令、选择和关闭逻辑，Baseline 项只呈现其基础槽。
 
 原生菜单保留 ItemsSource、ItemTemplate、显式 ItemContainerTheme 和 MenuItem.Theme。
 菜单栏可直接组合原生 MenuItem，标签中的下划线定义访问键。
@@ -204,7 +204,7 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。平台系统 inset 和预测返回尚未提供。
 原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的开闭动画仅覆盖顶级弹层，
 子菜单开闭动画及原生 flyout 的组级形变尚未提供。普通 MenuFlyout 保留原有静态弹层。
-菜单栏沿用 Alt 访问键与方向键，当前原生版本的 F10 激活尚未实现。公开菜单栏 keyed 主题仍有待确认，维护状态见内部契约。
+菜单栏沿用 Alt 访问键与方向键，当前原生版本的 F10 激活尚未实现。菜单栏主题的维护状态见 [INTERNALS.md](INTERNALS.md)。
 
 [MenuDemo](../../../Material3Expressive.Catalog/MenuDemo.axaml)展示独立和原生菜单，[MenuBarDemo](../../../Material3Expressive.Catalog/MenuBarDemo.axaml)展示菜单栏。
 内部机制、已确认适配和验证范围见 [INTERNALS.md](INTERNALS.md)。

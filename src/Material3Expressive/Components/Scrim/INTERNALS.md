@@ -24,8 +24,7 @@ null 与透明颜色不同：前者省略自然尺寸、绘制和点击，后者
 
 ## 3. 已确认决定与已知差异
 
-本次剩余移植任务授权非破坏性组件 API 和内部适配，不据此批准其他组件改变手势。
-只接入新 ModalBottomSheet，不重构既有 Dialog、Drawer、Rail 的遮罩职责。
+独立 Scrim 用于 ModalBottomSheet。Dialog、Drawer 和 Rail 保留各自的遮罩与关闭职责。
 尚未实现通用 Compose semantics traversalIndex 投影和布局外初始触摸命中扩张。
 后者应复用共享输入层的触摸目标搜索，而不是在 Scrim 中补发指针事件；例如维持
 `MaterialInteractiveSize.Minimum="48"` 的使用入口并保留鼠标视觉边界、重叠候选距离和绘制顺序。
@@ -42,6 +41,3 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 prepare-reference --family scrim
 ./tests/VisualParity/parity.ps1 run --family scrim --require-equal
 ```
-
-当前 22 个双端场景、39 个采样全部精确相等，无执行错误；自检 `20261104-153253-8fc5a483` 重复及额外截图稳定。
-5 项组件行为测试通过。这不包含真实文字或系统辅助技术验证。

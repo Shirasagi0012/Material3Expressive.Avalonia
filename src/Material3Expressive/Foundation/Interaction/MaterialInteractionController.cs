@@ -229,6 +229,7 @@ internal sealed partial class MaterialInteractionController
     /// <param name="brush">The state layer colour — the content colour, in Material.</param>
     /// <param name="cornerRadius">The container's corners, so the layers follow any morph.</param>
     /// <param name="size">The interaction area: the presenter's own bounds.</param>
+    /// <param name="shape">Optional outline for clipping bounded feedback. Null uses the container's corners.</param>
     internal void DrawLayers(DrawingContext context, IBrush? brush, CornerRadius cornerRadius, Size size, Geometry? shape = null)
     {
         if (brush is null)

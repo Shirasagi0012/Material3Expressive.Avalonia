@@ -16,7 +16,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 及 [Core NavigationDrawer.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationDrawer.kt)。
 下文 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/` 为前缀。
 
-原移植记录核对 NavigationDrawer.kt 两端相同，桌面键盘另对照固定 Core UI。
+两端的 NavigationDrawer.kt 相同，桌面键盘输入另对照固定 Core UI。
 
 | 上游符号 / 文件 | 本地职责 |
 | --- | --- |
@@ -25,7 +25,6 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 | ModalDrawerSheet / DismissibleDrawerSheet 的有/无状态重载、PermanentDrawerSheet | [DrawerSheet.cs](DrawerSheet.cs)：宽度、Insets、过冲补偿、BackRequested |
 | NavigationDrawerItem、NavigationDrawerItemColors | [NavigationDrawerItem.cs](NavigationDrawerItem.cs)：标签/图标/徽标、外部选择、键盘及自动化 |
 | tokens/NavigationDrawerTokens.kt | [NavigationDrawerTokenSource.cs](NavigationDrawerTokenSource.cs)、[组件 Token](../../Tokens/MaterialTokens.Comp.NavigationDrawer.cs) |
-| Core 速度追踪、桌面 slop | 共享 [VelocityTracker](../../Foundation/Input/VelocityTracker.cs)，在组件层提供真实输入历史 |
 
 ## 状态与布局不变量
 
@@ -66,33 +65,21 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 外部事件只驱动反馈，不修改 IsSelected。组件没有额外颜色或形状交互收集器，不复制普通 Button 的 elevation 状态。
 
 共享交互、键盘反馈与焦点规则见
-[激活职责](../../../../docs/DECISIONS.md#共享交互反馈与键盘激活职责)和
-[Core Desktop 焦点](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)。
-文字默认值见[聚合排版决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)。
+[激活职责](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)和
+[Core Desktop 焦点](../../../../docs/DECISIONS.md#16-core-desktop-原生焦点反馈)。
+文字默认值见[聚合排版决定](../../../../docs/DECISIONS.md#10-聚合-textstyle-与-token-层文字单位换算)。
 
 ## 已确认适配
 
-以下确认与历史观测依据来自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/NavigationDrawer/README.md)；不以当前代码反推维护者授权。
-2026-10-04 维护者确认上述内容槽、State、Sheet 和外部选择 API：用 Avalonia 内容/模板表达 Compose lambda，
-保持状态由应用持有，物理 WindowInsets 由宿主传入、默认零，不建立第二套 inset / overlay。
-Modal 仍在本地布局中覆盖，不因名字带 Modal 而套用窗口级 Dialog/Popup 的焦点陷阱。
+应用持有 State，通过内容或模板提供各槽。宿主提供物理 WindowInsets，桌面默认为零；Modal 在树内覆盖，不使用窗口级焦点陷阱。Sheet 消费祖先 Insets，过去自行扣减的调用方应改传完整 Insets。见[物理 Insets 并集](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
 
-本轮维护者明确授权新增能力和必要共享接入，补齐三种 Sheet 的嵌套 Insets 消费。原决定保留宿主提供
-物理 Insets、默认零且不另建 inset 框架的理由；现直接使用已存在的共享能力。旧实现直接把完整 Insets
-作为 Padding，只覆盖孤立 Sheet；没有将重复留白视为已接受差异。公开 API 不变，原先自行扣减祖先
-消费的调用方应改传完整 Insets，仓内 Catalog 提供组合示例。共享规则见 [决定 §38](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
-
-同日确认平台边界：Avalonia BackRequested 没有 predictive-back 连续进度流，因此实现离散 BackRequested
-和抽屉内 Escape KeyUp。该决定保留了 Avalonia 顶层事件的实际边界。本轮按维护者对新增交互和历史决定的授权，另在有状态的 Sheet 上提供宿主进度、取消与完成入口。固定两仓 NavigationDrawer.kt 的内容相同；Core 的 BackHandler.skiko.kt 把 ui-backhandler 的事件流映射为共同的 BackEventCompat。Avalonia 宿主负责提供真实进度，桌面键盘沿用离散入口。
+有状态的 Sheet 接受宿主提供的连续返回进度；桌面 BackRequested 和抽屉内 Escape KeyUp 保持离散处理。固定 Core 的 BackHandler.skiko.kt 将 ui-backhandler 的事件流映射为 BackEventCompat。
 
 `DrawerSheet.BackProgress.cs` 对应 DrawerPredictiveBackState 与 DrawerPredictiveBackHandler，曲线为 (0.1,0.1,0,1)。物理起始边与抽屉一致时最多增长 12 DIP，反侧最多收缩 24 DIP，两者均从高度扣除最多 48 DIP。进度计算和释放弹簧在物理像素空间运行。表面围绕逻辑起边和垂直中心缩放，内容列以末边为轴按 Y/X 补偿，位于 inset 留白外，打开过冲仍在预测形变外层。取消先清形变，随后 finally 关闭抽屉；完成时只有同侧拉伸启动默认 Float 弹簧。已关闭、换状态或卸载时释放残留形变。
 
-Avalonia double 变换矩阵对照 Compose Float，在打开过冲时曾测得约 0.000032 DIP 的原始布局框差异。
-已删除的滑动收尾曾有约 0.000031 DIP 的 Tween 精度差，历史报告保留。
+已接受的精度差异限于打开过冲时 Float 与 Double 变换矩阵产生的微小几何差。原始字段仍按实际结果比较。
 
-范围限于这些数值来源；已核验采样的状态、回调与整数像素摆放不变，raster 通过既有比较。
-SourceProbe 超出精度的字段仍应标为 different，不可把整族宣称严格一致。
-这些是 Drawer 自身记录的确认，不能仅援引其他组件的共享精度决定扩大范围；当前依赖版本由中央文件管理。
+<a id="手势仲裁与生命周期"></a>
 
 ## 指针输入与生命周期
 
@@ -101,15 +88,16 @@ SourceProbe 超出精度的字段仍应标为 different，不可把整族宣称�
 本地只在 Modal 遮罩内跟踪点击。活动指针超出平台点击容差即取消本次点击，释放或捕获丢失结束按压。
 正文和 Sheet 的指针输入由后代控件处理。宿主提供的预测返回仍使用绑定 State 的 Sheet 入口。
 
+<a id="尚未实现与未经验证"></a>
+
+## 换状态与验证边界
+
 换绑 State 时解除旧订阅并绑定新状态。旧状态失去最后一个容器时由 `Detach` 取消动画并保留最后位置。
 焦点等待使用控件子作用域，卸载立即释放等待。模板替换断开旧布局 Owner。
 
-## 尚未实现与未经验证
+真实字体、操作系统触控投递和屏幕阅读器尚未经验证。
 
-宿主提供的连续返回已接入上述状态路径；焦点陷阱与关闭后的焦点恢复仍未实现。
-真实字体排版、系统触摸投递、硬件触摸和屏幕阅读器未经验收。用几何标记替代文字的 parity 不证明真实文字一致。
-
-`navigation-drawer-back` 通过 Core 的真实 NavigationEventInput 驱动 start、progress、cancel 和 complete，覆盖两种抽屉、物理左右边与两种布局方向。运行 `20261129-162532-51c20537` 的 8 例共 104 次采样均重复稳定，返回后的状态、偏移和全部整图在原门禁内。8 例仍因变换后几何的 Float/Double 数值超差标为 different；例如同侧满进度时徽标左边缘相差约 0.000021 DIP。未降低几何门禁。
+<a id="本轮双端验证记录"></a>
 
 ## 验证入口
 
@@ -117,9 +105,6 @@ SourceProbe 超出精度的字段仍应标为 different，不可把整族宣称�
 直接/模板/替换内容、卸载重挂和三种容器内嵌 Scaffold。`navigation-drawer-insets` 双端族以实际三种
 容器和 Sheet 覆盖有无后代消费、父级/Sheet 自身消费、动态替换及 RTL，同时读取 Sheet、内容和标记几何。
 运行 `./tests/VisualParity/parity.ps1 self-test --family navigation-drawer-insets`；实际结果以新生成报告为准。
-`drawer-insets-delivery` 的 36 例、66 个采样均为严格 equal，执行错误为零，重复采集与额外截图稳定；
-已检查实际双端内容替换/RTL 图像。新增行为测试 18/18，既有抽屉及 Sheet 形状回归 51/51 通过。
-该结果只证明上述嵌套布局与消费范围，不扩展到真实系统 Insets 来源、文字或预测返回。
 
 `NavigationDrawerTests` 通过路由输入覆盖鼠标和模拟触摸从正文、Sheet 和模态遮罩起拖，验证正文和
 Sheet 输入完整送达，遮罩拖过后不会关闭。原生 Slider 和 TextBox 继续分别验证轨道拖动与文本选区。
@@ -130,11 +115,11 @@ Sheet 输入完整送达，遮罩拖过后不会关闭。原生 Slider 和 TextB
 固定 Compose 制品的四个 `state` 场景仍会在换绑拖动中的状态时读取未初始化 offset，宜单独运行，
 避免参考进程中断后续用例。子控件按压和消费输入的普通对照仍使用原有标准。
 
+`navigation-drawer-back` 对照两种物理边的连续返回。
+
 `NavigationInteractionSourceTests` 包含 DrawerItem 的外部/原生输入、替换和重挂；
 双端 `navigation-source.dynamic.drawer.*` 覆盖重叠、替换、悬停/焦点、原生换源和无附加槽 RTL。
-这五个用例的当前捕获为 1 equal、2 withinTolerance、2 different，执行错误为零；
-两个换源用例只在换源事件当帧有截图差异，后续帧收敛。重叠及无附加槽 RTL 的 Compose 自检存在像素不稳定，
-其余三例的重复采集与额外被动截图稳定。该结论只覆盖 DrawerItem 交互源，不扩展到抽屉容器的手势或预测返回。
+DrawerItem 在换源事件当帧可能保留不同的波纹图像，重叠按压的固定参考重复捕获存在波动。
 
 从仓库根目录执行，环境与结果含义见 [VisualParity](../../../../tests/VisualParity/README.md)：
 
@@ -154,41 +139,16 @@ ControlCatalog 的 [Drawer 页面](../../../../examples/ControlCatalog/Pages/Sca
 
 测试覆盖三容器、五种 Sheet 入口/重载、槽/选择、主题、RTL/Insets、宽度边界，及开关/反向/重开、
 snap、veto、遮罩、键盘和动态配置。配置变更在下一重组帧读取已提交布局，保留相同事件与送帧历史。
-Catalog 绑定与开关的旧 headless 集成不替代真实系统输入。
 
-当前验证限于上文实际运行的 suite 与字段，不代表所有组件、字体和平台均已验收。旧测试数量不作为当前验证结果；
-详细历史结果见[固定修订的原记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/NavigationDrawer/README.md)，复核以跟踪测试和新生成报告为准。
-`run` 执行完成、`self-test` 重复稳定与两端相等是不同结论，必须分别报告。
+<a id="2026-11-09-显式形状入口"></a>
 
-### 2026-11-09 显式形状入口
+### 显式形状
 
-固定 AndroidX 的 三种 DrawerSheet 重载的 drawerShape 与 NavigationDrawerItem 的 shape 均直接交给 Surface；Core common 的对应入口采用同一语义。
-此前仅暴露 CornerRadius，足以表达默认 Token，但不能表达切角、相对角和任意路径。
-本轮用户授权补齐 API，复用已确认的 MaterialSurface.Shape；没有新增形状框架或改变状态职责。
-Shape 非空优先，null 回退原有 CornerRadius；逻辑方向、可变形状订阅、阴影和裁剪由 Surface 负责。
-动画仍在原有 Surface 层缩放，保留内容反缩放和锚点协议。无破坏性迁移。
-
-`SheetShapeTests` 验证形状突变、运行时替换/清空、锚点不变、模态重开、抽屉方向与项目点击/选择职责。
-原双端族新增静态切角/百分比圆角及动态展开、拖动、切换/恢复；抽屉还覆盖开关反向与项目按压。
-
-### 本轮双端验证记录
-
-`navigation-drawer-shapes` 142 例为 37 equal / 89 withinTolerance / 16 different，执行错误 0、重复稳定。
-新增 32 例原始结果 5 equal / 17 withinTolerance / 10 different；所有 12 静态形状场景通过。
-其中 RTL press 的夹具原先对镜像局部坐标求点，未落在 Core 的同一物理位置，改用 item 物理 AABB 后，
-`drawer-shape-press-modal`、`drawer-shape-press-dismissible` 两例均 withinTolerance、重复稳定，原报告保留。
-剩余新增差异包括 open 的 Float 位移读数以及 shape-change 在 32ms 的 focus 状态
-（Core=false / Avalonia=true；帧图相同），尚未消除，不把稳定捕获称为一致。
-已检查 RTL 模态切角实际双端图；报告路径为 `artifacts/visual-parity/runs/<运行名>/summary.md`。
+三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向；形状切换的事件帧焦点状态仍有差异。
 
 ## 调用方指定的锚点动画
 
-固定 AndroidX 与 Core 的 NavigationDrawer.kt 相同。DrawerState.animateTo(targetValue, anim) 将规格和当前速度传入 anchoredDrag，在锚点变更时以同一规格重新计算。按本轮新增 API 授权公开 AnimateToAsync；使用已有物理像素位移、互斥、确认及布局路径。新入口向等待者报告中断取消，旧的 OpenAsync/CloseAsync 保持原有任务完成约定。
-
-drawer-custom-motion 运行 20261128-205052-6f958c16 的 8 例共 106 个采样，重复稳定，无执行错误。普通延迟 tween 和中途反向的状态、位移与布局完全相同，推开式整图全等，模态整图在原容差内。运行中改变面板宽度后存在帧边界差异：144ms 时 Core 位移为 -270 DIP，本地为 -288 DIP，最终均到达请求的锚点。欠阻尼过冲时，位移相同，内部内容边框仍有约 0.00001 DIP 的变换差异。所有图像通过既有门禁，四个有结构差异的用例保留。46 项 NavigationDrawerTests 通过。
-
-复测 20261128-210611-e8583e49 采用与 BottomSheet、SwipeToDismissBox 一致的布局顺序。活动动画在下一帧先写入位移，再应用本次布局的最后一个宽度和缩放。两种抽屉在 144ms 的实际位移均为 -270 DIP，改宽的 26 个采样全部状态和几何相等。576ms 的选中项底色仍不同，最大通道差 8，项目区域的平均差超过原设门槛，因此两例仍标为 different。欠阻尼弹簧的细微坐标差继续保留。新增行为用例覆盖同一帧两次改宽及动画完成。
-
+固定两端的 DrawerState.animateTo 将调用方的规格和当前速度交给 anchoredDrag。活动动画调整锚点时先采样位移，再采用该帧最后的宽度及密度；`NavigationDrawerTests` 覆盖同帧多次改宽。`drawer-custom-motion` 的改宽用例曾在 576ms 观察到选中项底色超差，欠阻尼过冲仍需单独比较变换几何。
 
 ### 遮罩绘制和关闭操作
 

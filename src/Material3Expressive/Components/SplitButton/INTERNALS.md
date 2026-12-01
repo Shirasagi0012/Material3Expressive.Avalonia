@@ -32,8 +32,7 @@ SplitButtonTokenSource 保存两槽间距和五档形状/尺寸/Padding；颜色
 `Comp.Button.MinimumInteractiveSize`，子区仍显式关闭各自的留白，保留 48 DIP 最小宽语义。
 XS 图标间距经 `Comp.ToggleButton.ExtraSmallIconSpacing` 引用共享 4 DIP Token。
 
-维护者 2026-10-05 确认本轮仅调整配置归属和覆盖机制；光学校正、当前圆角/描边动画与输入状态仍属于
-运行时呈现。不得因统一配置路径把 Split 的保留动画策略改成 Toggle 的配置更换重置策略。
+光学校正、圆角与描边动画以及输入状态由运行时持有。
 
 ## 测量顺序与光学位置
 
@@ -65,7 +64,6 @@ Leading 外侧全圆、内侧小角，Trailing 镜像；按压改变内侧角，
 ## 已确认的组件选择
 
 确认依据与历史观测保留自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/SplitButton/README.md)。
-以下只保留影响维护判断的决定和边界；旧测试数量、依赖版本及临时报告路径不是当前验证结果。
 
 2026-10-04，维护者确认双 Control 槽 API，不复用或继承 Avalonia SplitButton。
 这样父级只承担布局，实际子按钮保留原生命令、事件、焦点、绑定、Flyout 和自动化，不建立转发层。
@@ -82,9 +80,7 @@ Leading 外侧全圆、内侧小角，Trailing 镜像；按压改变内侧角，
 
 ## 一致性边界
 
-原先仅提供圆角，原因是 Surface 尚无可复用路径和切角播放器；这个限制由共享决定 §35 的能力补齐。
-2026-11-08 本轮维护者明确授权自主补齐 API、共享能力与修订历史决定，现将四组主题的两槽接入
-MaterialButton.Shape / PressedShape 和 ToggleButtonAppearance.CheckedShape，无破坏性迁移。
+四组主题的两槽使用 MaterialButton.Shape / PressedShape 和 ToggleButtonAppearance.CheckedShape，共享 Surface 形状与裁剪能力（决定 §35）。
 AndroidX/Core 固定 SplitButton.kt 内容相同。保持 shapes 的默认→pressed→checked 选择：pressed 为 null
 时直接回退默认形状，不能穿透到 checked。圆角/切角配置进入 AnimatedShape，即使其两个可选状态都是 null；
 它也保留光学校正的逐角半高 clamp。含任意路径时直接切换：切角状态用未 clamp 的 CornerBasedShape
@@ -92,12 +88,10 @@ AndroidX/Core 固定 SplitButton.kt 内容相同。保持 shapes 的默认→pre
 形状配置变化仅在动画规格或 corner/generic 入口改变时重建，其他配置保持当前运动；修改非活动目标
 不取消当前动画。该规则属于 Split，未扩大普通 Button/ToggleButton 的配置重置决定。
 
-本轮补入公开 RoundedCornerShape，与切角同族逐角插值、不同族按 Interpolatable.lerp 的中点切换。
+`RoundedCornerShape` 与同族圆角逐角插值，圆角和切角之间按 Interpolatable.lerp 的中点切换。
 配置变更仍保留 Split 自己的 remember/effect 规则；原 CornerRadius 入口继续有效。
 
-旧 4× headless 静态场景在既定容差内；动态仍保留原生 Enter 和属性/主题/禁用当帧时机差异。
-两个 hover 场景在 64ms 的 elevation 约有 0.0000003–0.0000006 DIP 残差，旧记录未将其认定为已接受；
-不能因为 Chip 的精度决定相似就扩大授权。形状/光学位置的旧结论也不替代当前复跑。
+`split-button` 单独采集原生 Enter、属性/主题/禁用变化当帧。既有 hover 样本在 64ms 报告过轻微 elevation 尾差，复验应读取当前算法的精确值。
 
 文字、实际桌面操作、屏幕阅读器、非常大的非对称角值、运行中约束更换，以及任意自定义槽 intrinsic
 行为未由现有无字形 Headless 场景证明。共享描边和其他组件的历史代表性回归范围见
@@ -117,11 +111,7 @@ remembered bool、elevation 的 remembered 列表和 indication 分开。替换�
 非活动配置改变保持动画、活动可观察形状修改及动画作用域清理。`split-button-shape` 双端套件覆盖
 四外观×五尺寸×选中、百分比/RTL/受限布局/禁用/普通副区，以及按压、选中、反向、取消、禁用和配置中断。
 执行入口：`./tests/VisualParity/parity.ps1 self-test -NoRestore --family split-button-shape`。
-当前 `split-shape-verified` 74 例 / 321 个采样全部执行成功且重复/额外截图稳定；静态 49 例全部
-在原门禁内。动态实际路径与光学位置在后续动画帧对齐；仍保留原生选中/禁用更新当帧与 Compose
-重组提交的差异。generic 按压路径也在输入当帧提前切换，下一帧一致；此项尚未接受，不能以稳态相等
-声称完整时序一致。首轮 `split-shape-initial` 保留百分比夹具 Float CornerSize 误选物理像素重载及
-旧选中矩形覆盖层的失败证据；随后两端统一为整数 12% 定义，绘制改用实际路径，未修改门禁。
+`split-button-shape` 的原生选中/禁用更新以及 generic 按压路径可能在事件当帧先于 Core 重组显示，须与后续帧的路径和光学位置分别比较。
 
 ## Avalonia 原生默认主题
 
@@ -139,14 +129,6 @@ Small 分段尺寸和圆角 Token 绘制。父级 `:pressed` 给主区键盘按�
 的 overlay 菜单在 Enter 按下时选中菜单项并还原焦点，Enter 松开到达 SplitButton 时会执行主操作。
 该顺序在两套主题中一致。Material 另有明暗与禁用色、RTL、局部属性和主题覆盖检查。
 
-
-
-Surface 视觉子层方向修正后的 `split-button` 107 例、405 个采样复测完成：50 equal、31 withinTolerance、
-26 different，执行错误为零，重复捕获与额外被动截图稳定（`20261105-042829-b96dfc3b`）。
-新增八例为四种外观的 RTL 选中及 Leading 悬停；选中后的形变/覆盖层采样均在现有画面门禁内，
-四例仍保留 1000µs 赋值当帧的状态/绘制差异，三例悬停仍有高度数值尾差。原有 99 例的状态计数不变。
-其余 different 仍包括 Enter 时机、属性变更当帧及 hover 高度微差；这不是对未决差异的新接受。
-
 - [控件测试](../../../../tests/Material3Expressive.Tests/ToggleSplitButtonTests.cs)：双区独立输入、尾部原生切换、共同布局、窄宽溢出、光学偏移和选中动画中修改非活动形状；同时覆盖 Toggle 生命周期；[ButtonConfigurationTests](../../../../tests/Material3Expressive.Tests/ButtonConfigurationTests.cs) 检查条件默认与用户 Style 优先级。
 - [Avalonia 双端用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/SplitButtonCases.cs) /
   [Compose 双端用例](../../../../tests/VisualParity/reference/src/main/kotlin/cases/SplitButtonCases.kt)
@@ -159,8 +141,3 @@ Surface 视觉子层方向修正后的 `split-button` 107 例、405 个采样复
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter FullyQualifiedName~ToggleSplitButtonTests
 ./tests/VisualParity/parity.ps1 self-test --family split-button
 ```
-
-`self-test` 重新采集双端并检查重复捕获及额外被动截图的稳定性；执行完成、稳定、
-`withinTolerance` 与严格一致是不同结论。已接受差异仍保留真实参考和精确比较结果，
-不得修改门禁来隐藏差异。复核时记录代码与依赖版本、执行环境和新生成的报告，
-分别说明执行错误、双端差异、稳定性及未覆盖项。

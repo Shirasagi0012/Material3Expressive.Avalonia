@@ -76,8 +76,7 @@ Classic 稳态展开时按当前实测整数宽度同步保存值，避免旧动
 固定 elevation 进入/退出算法、Interrupted Visible→Visible 的默认 spring、整数居中及最小交互
 48 DIP 保留为上游/已确认布局算法，不因出现常数而引入额外公共配置。
 
-这些职责与无旧 Defaults 兼容包装按本次组件 Token 架构迁移确认；真实 whole-value
-FloatingActionButtonElevation 保留，正常默认仍由主题的多值绑定动态组装。
+`FloatingActionButtonElevation` 作为完整配置，由主题多值绑定动态组装。
 
 ## 动画、输入与生命周期
 
@@ -117,9 +116,7 @@ Button 命令、焦点与 activation 复用框架；[Enter 的共享适配](../.
 
 ## 显式容器形状
 
-2026-11-08 本轮维护者授权补齐剩余 API 与必要共享能力。固定 AndroidX/Core FloatingActionButton.kt
-一致，普通四尺寸及 Extended 的纯内容/图标文字重载均公开 shape；本地新增 FloatingActionButton.Shape，
-Extended 继承，两个模板直接传至共享 Surface（决定 §35）。此前 CornerRadius 仅能表达圆角，
+固定 AndroidX/Core FloatingActionButton.kt 的普通四尺寸及 Extended 纯内容/图标文字重载均公开 shape。FloatingActionButton.Shape 由 Extended 继承，两个模板传给共享 Surface（决定 §35）。
 现有路径绘制、阴影、裁剪与 indication 能力已足够接入，不引入额外渲染层。默认 null 保留原 API，
 无调用方迁移，不更改高度 collector、可见性或 Expanded 动画。切角是固定参数，展开过程中随实际
 容器尺寸求值，不另加形状插值。固定 Toggle FAB 与菜单项没有公开 shape 参数，不扩大到这两种入口。
@@ -129,15 +126,14 @@ Extended 继承，两个模板直接传至共享 Surface（决定 §35）。此�
 暗色 tonal、收起、展开/反向、按压/取消、悬停与显隐反向。运行：
 `./tests/VisualParity/parity.ps1 self-test -NoRestore --family fab-shape`。
 
-## 已接受暂缺与历史依赖问题
+<a id="已接受暂缺与历史依赖问题"></a>
+
+## 图标着色与平台边界
 
 维护者于 2026-10-04 确认 IconSize / IconColor 绑定入口。Toggle FAB 单独提供 Icon / IconTemplate，
 无图标时仍显示 Content；其默认图标尺寸提示固定为 Default/Medium/Large 24/28/36 DIP，不绑定动画中的 IconSize。
 `IconSize` / `IconColor` 仍是显式 opt-in：调用方可绑定图标尺寸和颜色以复现 animateIcon，不能自动动画任意 Content。
-任意位图或复合内容的整层 SrcIn tint 留作独立基础能力任务；任意内容仍继承环境 Foreground，不把显式图标绑定当作完整 animateIcon。
-
-2026-11-09 本轮维护者授权补齐缺失 API 与必要适配后，图片分支新增 `ToggleFloatingActionButtonIcon`。
-原决定避免对任意 Content 隐式改色的理由继续成立，原 Icon / Content 路径不变。
+`ToggleFloatingActionButtonIcon` 为 IImage 提供整图着色。
 固定两端 `ToggleFloatingActionButtonDefaults.animateIcon` 的 size 函数按 `roundToPx` 形成正方形固定约束，
 color 函数对已录制层执行 SrcIn。本入口消费相同的 CheckedProgress、默认函数和物理取整，
 通过已有 MaterialIcon 对 IImage 的实际绘制 alpha 施加整图 tint；可公开覆盖 Size / Color 函数。
@@ -147,8 +143,7 @@ DrawingImage 的变更沿 MaterialIcon 已有 Invalidated 订阅传播；没有�
 后者仍未实现：Avalonia VisualBrush 不传播任意源子树的绘制失效，公共 Effect 也没有整体颜色滤镜入口；
 不采用持续重录制或静态截图降低动态内容语义。
 
-2026-11-09 本轮授权复核了这一边界，保留上述理由。当前 Avalonia / Avalonia.Skia 12.1.5 的
-NuGet nuspec 均指向 `5825bf8c66fba0c11e67c980d8ece6444576bffa`，调查按该提交读取，未使用 HEAD。
+Avalonia / Avalonia.Skia 12.1.5 对应提交 `5825bf8c66fba0c11e67c980d8ece6444576bffa`。
 其 `VisualBrush` 仅在刷子属性变化时将录制内容标脏，没有订阅任意源子树的 `InvalidateVisual`；
 `IEffect` 标记为不可由客户端实现，效果边界计算与 Skia 后端也只处理 blur / drop-shadow。
 因此公开的效果类型或 VisualBrush 不能直接承接固定上游 `record { drawContent() }` 后的整层颜色滤镜。
@@ -159,60 +154,23 @@ NuGet nuspec 均指向 `5825bf8c66fba0c11e67c980d8ece6444576bffa`，调查按该
 回放。缓存后再缩放或旋转会改变栅格化顺序，现有 FAB 显隐自身就有缩放，不能把此路径视作等价移植。
 跨两个自定义绘制节点开关离屏层还依赖两节点裁剪、访问与异常恢复始终成对，未建立这样的框架契约。
 
-可保持真实子树、原生失效和设备空间绘制顺序的方案，是在同一 Avalonia 基线上新增不可变 SrcIn
-TintEffect、零扩张边界及 Skia SaveLayer 颜色滤镜支持；滤镜层需将继承 opacity 归一后绘制子树，
-恢复时一次应用原 opacity，避免重叠内容被逐项重复调制。UI 线程只提交颜色值，渲染线程处理不可变
-效果与 Skia 资源，不读取 Control。此方案仍需依赖源码改动及双端验证；本轮没有为一个 FAB 入口
-引入整个 Avalonia fork，没有新增公共子树 tint API，也没有把未执行的方案记为通过。
+任意子树的 SrcIn 需要在设备空间回放真实子树、跟踪失效，并在复合后应用继承 opacity。该能力尚缺。
 
 `ToggleFabIconTests` 验证默认尺寸、过渡跟随、自定义函数、密度取整、重挂、底层值恢复及图片语义。
 `toggle-fab-icon` 双端用例覆盖三尺寸、三图片来源、选中态、RTL、受限布局、半透明重叠图像、
 默认/自定义动画反向、图片替换与 DrawingImage 形状变更。
 运行 `./tests/VisualParity/parity.ps1 self-test -NoRestore --family toggle-fab-icon`。
 
-2026-11-09 `toggle-fab-icon-content-cache` 的 32 例全部重复稳定、零执行错误；30 例 withinTolerance，
-所有几何、进度与内容宽度读数相等。2 个原位修改时间线保留真实截图差异：宽度从 20 改成 8 时，
-Core 已重组且读数为 8，但 `animateIcon.drawWithCache` 录制层仍显示旧图；65ms 再触发 checked，
-96ms 起缓存重录制后两端恢复容差内。直接 `MaterialIcon` 的原 32 例全部逐像素相等。
-本轮用户授权下保留既有 MaterialIcon 的 DrawingImage.Invalidated 即时刷新合约，不故意缓存过期图片；
-这项框架接入差异不扩展到其他动画时序，也不把 32 例整体称为视觉验收通过。原失败用例、截图与容差保持不变。
-相关行为测试 71 项通过，Catalog 构建成功；实际屏幕阅读器与真实设备输入未经本单元验证。
-
-原移植修正过 ComposeAnimation spring 预计时长的整数毫秒截断，否则 threshold=1 的菜单 stagger
-会在帧边界多延后一帧。该原因须保留，但旧本地包版本不是当前安装要求，也不能根据依赖升级省略反向/中断回归。
+在 `toggle-fab-icon` 的图片原位变更中，固定 Core 的 drawWithCache 可能在下次重录制前显示旧图。此入口沿用 MaterialIcon 的 DrawingImage.Invalidated 即时刷新约定。菜单 stagger 依赖 spring 预计时长的整数毫秒截断；需覆盖阈值与帧边界。
 
 ## 验证与边界
 
 `FabInteractionSourceTests` 检查普通/Extended 的多 press 身份、最后交互高度、换源重置、原生取消及重挂。
 双端 `fab-source` 覆盖三种内容入口、四尺寸、RTL、重叠及换源；几何和真实截图使用既有 FAB 测量，
 另被动读取双方实际 Surface 阴影高度，不用模拟反馈代替组件。
-`fab-source-frame-commit` 曾确认配置提交修复，但保留 Tween 精度差异。
-随后共享求根与 Float 插值补齐（[决定 §19](../../../../docs/DECISIONS.md#19-tween--bezier-精度历史保留与固定算法补齐)），
-`fab-source-fixed-math` 的 27 例确认数值算法补齐后，仅换源当帧仍有高度差异。
-本轮依据用户扩大授权，换源改为用现有 `ScheduleFrameCommit` 合并连接；它同时切换收集器、取消旧源
-原生交互并重建 indication / elevation，对应上游 `remember(interactionSource)` 与 collector 的重组生命周期。
-只延迟阴影初值会留下状态层/波纹和新源订阅窗口错误，因此没有采用单独延迟显示的替代方案。
-首次挂载仍同步连接；同帧换回原源取消提交，卸载释放待提交句柄，重挂以最新属性初始化。
-公共调用仍为 `fab.InteractionSource = next`；外部使用者不能再依赖 setter 返回时已经连接新源，
-应使用已连接源表达交互，并遵守事件流不重放的契约。
+源替换通过 `ScheduleFrameCommit` 一同更新收集器、旧源原生交互、indication 和 elevation，保留 `remember(interactionSource)` 的生命周期。首次挂载同步连接；同帧换回原源取消提交，卸载释放待提交句柄。
 
-`fab-source-lifecycle` 的 33 例全部结构化读数精确相等，24 withinTolerance / 9 different，执行错误为零。
-新加的 replace-before-frame / replace-revert 验证同帧换源、旧/新/中间源事件和回退原源的实际反馈。
-24 例重复稳定，9 例 Core 重复/额外截图仍不稳定，Avalonia 自检稳定。剩余 9 个不同用例都是高 elevation
-配置场景的阴影绘制，不能记为整个套件通过。
-随后由独立原生探针定位并修复共享曲线分支与物理像素路径（DECISIONS §20）。当前
-`fab-source-native-curve` 为 2 equal、31 withinTolerance、0 different，所有结构化读数精确相等，
-执行错误为零；26 例重复稳定，7 例 Core 重复/额外截图仍不稳定，Avalonia 自检稳定。
-高高度图像失败已消除，重复性门禁仍如实保留，不能将整个 self-test 记为完全通过。
-
-`configuration` 用例在同一 Compose elevation 工厂调用点修改参数。未使用状态高度更新时，两端都保留 hover 动画；
-活动目标变更的旧失败由 `fab-config-current-batch` 重新复现。当前实现 224ms 两端精确为
-39.23287582397461 DIP，240ms 均为 5；配置提交时序与这条路径的数值差异均已修复。
-新增 configuration-interrupt 在 225ms 取消按压，240ms 均从 5 开始，256ms 均为
-5.199723243713379，证明内部 snap 没有被一并延迟。configuration-coalesce 连续换配置只提交最后的 7。
-三种 FAB 内容入口的上述九例均重复稳定，所有高度读数精确相等，不做取整。
-该用例使用 40 DIP 自定义 pressed 高度，旧实现 208ms 的阴影截图超出门禁；共享阴影修正后
-该图像回到既有容差内。微小高度余差与大阴影渲染差异分别定位，未扩大历史微小浮点接受范围。
+`fab-source` 的 replace-before-frame / replace-revert 检查换源前后事件的归属；configuration-interrupt / configuration-coalesce 分别对照配置变更时的中断以及同帧合并。高度读数、阴影图像与重叠波纹的 Core 重复性应分开检查。
 
 [FloatingActionButtonTests](../../../../tests/Material3Expressive.Tests/FloatingActionButtonTests.cs) 覆盖尺寸、
 显隐、状态请求/automation、颜色角色、图标绑定、整数放置、受限菜单焦点、detach / reattach。
@@ -221,9 +179,7 @@ Core 已重组且读数为 8，但 `animateIcon.drawWithCache` 录制层仍显�
 [Avalonia 用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/FloatingActionButtonCases.cs)与
 [Compose 用例](../../../../tests/VisualParity/reference/src/main/kotlin/cases/FloatingActionButtonCases.kt)
 覆盖四尺寸/内容重载、主题、约束、RTL、elevation、输入、展开/反向、Toggle、菜单增项和显隐。
-本次 elevation 生命周期修正后的既有 111 例复测为 2 equal、108 withinTolerance、1 different，
-执行错误为零，重复捕获及额外被动截图稳定。剩余 `dynamic.menu.count` 在 append 事件当帧有结构差异；
-这是阴影修正前的历史运行；本轮当前证据为上述新增配置与换源用例，不追认为全族当前已通过。
+`dynamic.menu.count` 需复核 append 事件提交当帧的菜单项读数。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --filter FullyQualifiedName~FloatingActionButtonTests
@@ -232,20 +188,13 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 run --family floating-action-button --require-match
 ```
 
-拆分前自检记录中 FAB 场景重复采集稳定且位于既定 raster 容差内；这是旧基线环境记录，不自动适用于后续版本。
-附加 `button.dynamic.hover.elevated` 的 Double/Float elevation 精确读数仍有差异，不能算该 Button 用例通过。
-Raster withinTolerance 不等于原始像素相同；几何内容不评价文字栅格，headless 不替代真实桌面验收。
-结果解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
-
-本轮新增 `fab-shape` 69 例（44 静态、25 动态）的双端自检记录在
-`artifacts/visual-parity/runs/fab-shape-verified`：全部执行无错、重复捕获稳定；43 个静态形状在原门槛内，Extended 受限 32×32 场景仍有图像差异。Extended 的 RTL 反向动画与 content/extended 显隐反向的各一帧仍 different，
-属于尚未消除的差异，不视为已接受；原始采样及门槛保持不变。
+几何夹具不覆盖文字栅格。`fab-shape` 留有 Extended 受限 32×32 的图像差异，以及 RTL 展开反向和显隐反向过程中的个别帧；复验应保留受限尺寸及反向采样。结果解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
 
 ## 切换按钮的端点工厂
 
 固定 AndroidX 与 Core 的 FloatingActionButtonMenu.kt 相同。公开五个显式端点工厂，现有主题转换器也消费相同函数。长度沿用 Float 的 Dp lerp，可外推；颜色转换到 Oklab，进度截断在 0–1，再转回 sRGB。无参数、Medium 和 Large 的上游工厂在本地由 Size 与可覆盖主题 Token 提供。显式工厂只持有调用者传入的值。
 
-双端 toggle-fab-endpoints（20261128-211007-e549bfe6）覆盖选中、取消和 65ms 反向，三例共 28 个采样。几何和选中进度相等，全部图像在既有门槛内，重复稳定。
+`toggle-fab-endpoints` 对照选中、取消及 65ms 反向时的几何、进度与图像。
 
 ## 独立显隐布局
 

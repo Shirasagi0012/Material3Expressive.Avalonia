@@ -35,10 +35,7 @@ pseudoclass、elevation、测量及排列使用同一 presence 规则；收起�
 
 ## 已确认适配与职责
 
-依据[拆分前确认记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/FloatingToolbar/README.md)，
-维护者于 2026-10-04 确认共享 ContentControl / 槽 API、主题和 FAB 位置枚举、DIP 滚动状态与显式
-fling、宿主提供触摸探索状态及 automation 适配，并另行确认 IDisposable 展开辅助订阅。
-原因是原生 ScrollViewer 不能提供 Compose nested-scroll 的剩余 fling 回调；不假造自动速度转交。
+组件以 ContentControl 和模板提供普通/FAB 槽，应用持有展开状态，宿主提供触摸探索状态。展开辅助策略返回 IDisposable 订阅。原生 ScrollChanged 不提供剩余 fling 速度，显式 fling 入口供这类宿主使用。
 
 普通入口按 Expanded 隐藏两侧槽，FAB 入口则保留全部占位而只显示 FAB。模板不能把两者简化成
 同一个 IsVisible。默认 padding 为 8、交叉轴最小尺寸 64 DIP；ContainerBetweenSpace 原始 Token
@@ -53,7 +50,7 @@ fling、宿主提供触摸探索状态及 automation 适配，并另行确认 ID
 
 IconButton/FAB 最小交互留白通过内部对齐读数聚合；普通两侧槽使用 FastSpatial，
 `minimumInteractiveBalancedPadding` 使用 DefaultEffects。48 DIP 分配和补齐两轴留白的确认范围见
-[共享决定](../../../../docs/DECISIONS.md#最小交互布局与工具栏对齐读数)。
+[共享决定](../../../../docs/DECISIONS.md#6-最小交互布局与工具栏对齐读数)。
 
 ## 滚动、焦点与生命周期不变量
 
@@ -73,31 +70,20 @@ Touch/pen 使用固定 Core 的 18 DIP slop；新输入取消旧 settling，普�
 非物理/逻辑/双轴来源保留原 ScrollChanged OffsetDelta 兼容观察及显式 OnPostFlingAsync。
 behavior 只能有一个可见 owner，不能共享其运行时状态。
 
-2026-10-04 的显式 fling 决定因原依赖不能交付 nested 剩余速度而成立。2026-11-09 本轮维护者明确授权
-缺失交互、共享能力及历史决定修订，现仓内 SmoothScroll 已提供 pre→正文惯性→post 异步释放，因此仅扩展
-符合上面条件的 ScrollSource。没有删除显式 API；`IsScrollConnected` 让调用方区分两条路径。
-物理正文继续采用共享决定 §18 的原有惯性算法；本连接不宣称它已与 Core 的正文 fling 轨迹一致。
+`IsScrollConnected` 表示是否接入实际参与链。物理正文的惯性遵循[合成滚动决定](../../../../docs/DECISIONS.md#18-普通物理滚动与-appbar-的合成接入)。
 
 展开辅助策略读取应用 Expanded；同步回调后立即读回，其他外部变化在下一次实际滚动前观察。
 通知不改 Expanded、不隐藏整个工具栏；阈值/方向固定在订阅期，释放后才可换配置。
 触摸探索由宿主提供；automation 的 forceCollapse 独立于应用状态，Expand 只清除此标志。
 普通入口 Offset 非零时临时抑制后代焦点，恢复时释放旧属性值而不是强制写默认值。
 
-2026-11-05 阴影高度输出改用共享 `BindAnimatedValue` 的 Float→double 纯投影，补齐已有 Animation
-优先级契约；取消逐帧普通赋值及冗余初值写入。目标仍来自 ExpandedShadowElevation /
-CollapsedShadowElevation，浮点计算、弹簧、目标提交帧不变；卸载时恢复内部 Surface 的底层值。
-`ComponentMotionContributionTests` 覆盖展开→收起→反向和卸载，公开配置及调用方无需迁移。
+阴影高度以 `BindAnimatedValue` 从 Float 投影为 double，并以 Animation 优先级贡献到内部 Surface；卸载后恢复底层值。`ComponentMotionContributionTests` 检查反向和卸载。
 
-当前 `toolbar-animation-contribution` 完整 self-test 共 172 例：164 withinTolerance、8 different，
-零执行错误，全部重复/额外截图稳定。8 例为双向 balanced-padding / 普通 reverse / FAB start、end expand；
-普通反向的 box/size 读数差最多 0.5 DIP，另有 FAB 进入过程 raster 差异。此处如实保留当前失败，
-不以历史同名用例的结果替代当前结论，不增加偏移、补帧或舍入豁免。
+<a id="历史问题与验证入口"></a>
 
-## 历史问题与验证入口
+## 验证入口
 
-早期 ComposeAnimation 0.2.2-alpha 的 Transition 空闲唤醒缺口曾令 FAB 在同一 64ms 输入下
-出现 68 / 73.25 DIP 与重复捕获不稳定。原文记录后续包含唤醒修正的 0.2.7-alpha 全量自检未再观察到，
-包括 balanced-padding 与 FAB reverse；不要据此另建工具栏动画引擎，或把旧版本结果当作当前回归。
+`floating-toolbar` 中 balanced-padding、普通反向及 FAB 展开仍有中途尺寸或栅格差异。
 
 [FloatingToolbarTests](../../../../tests/Material3Expressive.Tests/FloatingToolbarTests.cs) 覆盖 Token/状态、
 占位、对齐、实际 ScrollViewer 消费、订阅释放、拖动、焦点恢复、automation 与 detach。
@@ -113,31 +99,26 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ```
 
 几何夹具使用受父约束的固有尺寸，对应 Modifier.size，不能用强制 Width 溢出来迁就比较。
-旧自检的稳定和 withinTolerance 只表明当时采样范围；真实文字、字体图标和实际桌面显示不在此 suite。
-工具栏内容环境不覆盖子控件显式颜色；IconButton 的 ambient 色/描边等未对齐事实仍见
-[其维护说明](../IconButton/INTERNALS.md)。实体触屏惯性、宿主辅助技术及字体排版尚未经上述回归证明。
+实体触屏惯性、辅助技术客户端和真实文字排版需单独验证。
 报告比较与稳定性的含义见 [VisualParity](../../../../tests/VisualParity/README.md)。
 
 ## 显式容器形状
 
-2026-11-08 本轮授权新增 Shape。固定 AndroidX/Core 的 FloatingToolbar.kt 已逐份核对相同：
+固定 AndroidX/Core 的 FloatingToolbar.kt 内容相同。
 四个工具栏重载的 shape 参与 graphicsLayer 裁剪/阴影与背景，Standard/Vibrant FAB helper 各有独立 shape。
 普通/FAB 两套工具栏模板把 Shape 传至既有 Surface；专用 FAB 模板传递 FloatingActionButton.Shape。
-没有新播放器、布局代理或破坏性迁移，null 继续使用 CornerRadius。
+Shape 为 null 时使用 CornerRadius。
 `ToolbarShapeTests` 验证两轴收起尺寸、百分比重算、切换到直接/模板 FAB、独立形状与重挂；
 `toolbar-shape` 双端套件覆盖两轴/三个位置、圆角/切角/百分比、RTL、受限模板、展开/收起/反向和滚动。
 
-`toolbar-shape-verified` 完成 60 例，零执行错误、全部重复和额外截图稳定。40 个静态用例均通过
-原有 raster 门槛，动态仍保留两轴普通反向的差异；这些不因新增形状被接受。
-具体结构化事实与图像记录保留在对应 case 报告，不放宽门槛。
+<a id="公开过渡工厂2026-11-09"></a>
 
-## 公开过渡工厂（2026-11-09）
+## 公开过渡工厂
 
 固定 AndroidX/Core `FloatingToolbarDefaults.horizontalEnterTransition(Alignment.Horizontal)`、
 `verticalEnterTransition(Alignment.Vertical)`、`horizontalExitTransition(Alignment.Horizontal)`、
 `verticalExitTransition(Alignment.Vertical)` 的实现相同：以 FastSpatial 调用 Expand/Shrink 的对应轴入口。
-此前只能从完整工具栏的内部 FloatingToolbarVisibility 消费；本轮依据维护者明确授权新增四个同名
-Defaults 工厂，返回既有 Enter/ExitTransition，内部工具栏也改为调用它们。
+Defaults 工厂返回 Enter/ExitTransition，内部工具栏复用这些入口。
 
 Compose 的 composable theme/布局环境在本地由显式 `AnimatedVisibility owner`、alignment 和
 `Foundation.Motion.SpringSpec animationSpec` 表达。调用方负责在主题输入变更后重新配置结果，
@@ -145,38 +126,10 @@ Compose 的 composable theme/布局环境在本地由显式 `AnimatedVisibility 
 原 FloatingToolbarSizeSpec 继续提供物理像素 IntSize 投影、0.01px 阈值及 PostExit→Visible 的
 400 stiffness / 1px 回退；其 Vectorize 从 owner 读取当前实际 density 与 segment，避免挂载前
 创建工厂时固化 1x。保持 SpringSpec 身份以接续中断速度。
-无公开 API 删除或仓内调用方迁移要求；原来手写 Expand/Shrink 的应用可以选择使用新工厂。
 
-`FloatingToolbarTransitionTests` 验证挂载前配置、两轴/方向、进入退出与反向、运行时规格替换、
-像素尺寸和卸载清理；新旧 FloatingToolbar 行为测试合计 21 项通过，Catalog 构建通过。
-`floating-toolbar-transition` 双端直接调用固定上游真实工厂，覆盖三种对齐、方向、循环、反向、
-运行中内容/主题替换与卸载重挂。
+`FloatingToolbarTransitionTests` 和 `floating-toolbar-transition` 覆盖两轴对齐、规格替换、循环、反向和重挂。共享 AnimatedVisibility 以 `TargetCommitPhase=AfterFrame` 在本帧采样后提交目标，显隐工厂本身不修改提交模式。效果层在物理 LTR 坐标中裁剪，内容 presenter 继承宿主方向。
 
-首次独立双端运行 `floating-toolbar-transition-public` 34 例为 12 equal / 22 different，
-全部稳定、零执行错误。直接 Visible 进入提前一帧（64ms 纵向尺寸 Core 20 DIP、本地 27.75 DIP）。
-固定 Core AnimatedVisibility(bool) 使用 updateTransition.animateTo，在 composition 更新目标，
-DisposableEffect 的帧循环随后采样；本地默认即时 Visible 则会被同一事件帧的 idle loop 采样。
-本轮授权扩展共享 AnimatedVisibility 的显式 `TargetCommitPhase=AfterFrame`，复用已有根提交队列，
-保持默认即时模式与 Source 状态所有权；工厂不偷偷写入模式。内部工具栏改用该入口并移除自己的
-WaitForNextFrame 延迟，独立用法显式选择 AfterFrame。初始进入的 16ms / 64ms 关键帧现严格相等，
-32ms 父容器居中仍可相差 0.25 DIP，不能据此宣称完整轨迹一致。
-新共享测试覆盖同批合并、捕获后重入、卸载取消、换源及切回即时模式；原模块回归继续通过。
-
-非对称 marker 进一步发现：RTL 横向 Start 的 64ms 两端外框相等，本地却裁掉物理左侧标记。
-固定 Core EnterExitTransition.kt 使用 LayoutDirection.Ltr 与 placeWithLayer；本轮授权把共享
-AnimatedVisibility 模板的效果层设为物理 LTR，内容 presenter 仍绑定宿主方向，保留内容 RTL。
-8 项真实 TransformToVisual 测试先复现 4 个 RTL 失败，修后完整 ComposeAnimation 1010 项、
-FloatingToolbar / SegmentedButton / DatePicker / Expander / SearchBar 实际使用者 163 项全通过。
-此次没有扩展到 AnimatedContent 或 AnimateEnterExit 的其他效果层。
-
-最终 `floating-toolbar-transition-physical` 34 例为 12 equal / 22 different，全部重复与额外截图稳定，
-零执行错误。RTL Start / End 的 64ms、160ms 裁剪 marker 现与 Core 精确相等。动态剩余差异包括
-父级居中的 0.25 DIP、部分返回弹簧样本的 0.25 DIP，以及内容替换时本地重建显隐呈现所产生的跳变
-（横向 65ms Core 41×40、本地 110×28 DIP），反向、主题变更与重挂场景也保留不同判定。
-这些是未对齐范围，不是接受的近似；没有调整比较容差、删除失败用例或替换基准。
-最终 `toolbar-physical-{horizontal,vertical}-{expand,collapse,reverse}` 原组件 6 例回归中，
-4 个展开/收起 withinTolerance，2 个已有反向差异仍为 different；3 个 SegmentedButton RTL 选择与
-单/多选路径反向用例均 withinTolerance。以上全部稳定、零执行错误。
+仍需对照的过渡差异包括父项居中与返回弹簧中间约一个物理像素的差值，以及运行中替换内容时的尺寸跳变。对齐与内容替换应分别复核。
 
 ```powershell
 ./tests/VisualParity/parity.ps1 self-test --family floating-toolbar-transition

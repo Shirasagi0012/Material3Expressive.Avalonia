@@ -13,7 +13,12 @@ public partial class StateTextField
     public static readonly StyledProperty<Action<TextFieldBuffer>?> OutputTransformationProperty =
         AvaloniaProperty.Register<StateTextField, Action<TextFieldBuffer>?>(nameof(OutputTransformation));
 
-    /// <summary>Formats a disposable copy of the current value for presentation. EditingState retains the original text and selection.</summary>
+    /// <summary>Formats a copy of the current text for display. <see cref="EditingState"/> retains the original text and selection.</summary>
+    /// <remarks>
+    /// If the output contains an effective span style, copying and cutting use the source selection
+    /// and the automation value exposes the source text. For an unstyled transformation, these
+    /// operations use the formatted text. The editor's password protections still apply.
+    /// </remarks>
     public Action<TextFieldBuffer>? OutputTransformation
     {
         get => GetValue(OutputTransformationProperty);

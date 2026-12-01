@@ -86,8 +86,7 @@ RichTooltip 按标题、正文、动作顺序分配剩余高度，三槽分别�
 标题和正文保留 alignmentLineOffsetMeasure 顺序，缺失基线按零计算，before/after 依次受剩余空间限制；未指定 after 的零距离仍参与计算。
 动作的最小高度在底部留白之前应用，受限时保持 requiredHeightIn 的居中溢出。
 
-普通 TextBlock、显式原生 BaselineOffset 和 ContentPresenter 可提供基线。2026-11-05 本轮依据用户扩大授权重新决定，
-与 Snackbar 共用 `MaterialTextBaseline` 读取器；自定义槽根的显式 First 优先于原生 BaselineOffset，清除后恢复。
+普通 TextBlock、显式原生 BaselineOffset 和 ContentPresenter 可提供基线；与 Snackbar 共用 `MaterialTextBaseline` 读取器。自定义槽根的显式 First 优先，清除后恢复自动读取。
 共享属性变更会使祖先重新测量，涵盖尺寸不变的基线变化。它是有限范围的显式基线合约，不自动透传任意布局，
 详见 [共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
@@ -98,36 +97,22 @@ Label 调用 BasicTooltipBox 而非 TooltipBox 动画包装，所以显隐立即
 
 ## 3. 已确认决定与已知差异
 
-确认依据为 [拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Tooltip/README.md)：
+- TooltipBox 保留固定 Core 不抢焦点与 HasAction/Tab 的桌面语义。原生 ToolTip 使用原生输入、定位、尺寸和无动画显示，目标是 Material 静态外观。
+- TooltipBox 已接受动画目标提交时机的差异：ComposeAnimation Transition 立即跟随 TargetState，Core 在采样旧动画后的重组帧末提交。该决定只涵盖目标时序。
 
-- 2026-10-04 维护者批准 TooltipBox / TooltipState / 定位 API，范围仅默认无 caret 分支；不公开会被忽略的 CaretShape
-- 同日选择固定 Core 不抢焦点与 HasAction/Tab 的桌面语义；不是已实现可键盘访问提示动作的承诺
-- 同日选择原生 ToolTip 以静态视觉接近为目标，接受原生输入、定位、尺寸和无动画差异；不扩展到 TooltipBox
-- 同日接受 Tooltip 的动画目标提交时序差异：ComposeAnimation Transition 立即跟随 TargetState，Core 在采样旧动画后的重组帧末提交；保留现有共享 API，不加手动同步开关。仅覆盖该目标时序，不接受其他定位或布局偏离
-- 本次剩余移植的非破坏性组件 API 授权包含 `TooltipBox.LongPressDuration`；此入口仅配置该组件的长按等待，不改原生 ToolTip 服务或 TooltipState 的显示时长。
-
-本轮依据用户扩大授权替代上述「仅无 caret」阶段限制：原理由是 Surface 与阴影入口只接受圆角，不能保证路径并集。
-现由 `CaretSize` 提供默认三角形及尺寸变体，`TooltipCaret` 对照 `layoutCaret` / `caretX` 计算六方向、RTL 和窗口边界；
+`CaretSize` 提供默认三角形及尺寸变体，`TooltipCaret` 按 `layoutCaret` / `caretX` 计算六方向、RTL 和窗口边界。
 Surface 内部几何入口将同一并集用于背景和内容裁剪，阴影模块快照保留直线、二次曲线和 conic。
 固定 AndroidX/Core 的 Tooltip.kt 相同。`remember { TooltipScopeImpl(..., positionProvider) }` 无 key，故本地也在挂载时记住
 箭头定位器类型；后续定位器更新只移动弹层。自定义 provider 沿默认上/下规则。RTL 的物理箭头坐标抵消内容树的镜像。
-模板、位置上下文、尺寸和圆角变化会刷新轮廓，清除 CaretSize 恢复圆角路径。没有新增公开任意 Surface Shape API。
-2026-11-08 本轮授权补齐自定义 CaretShape。PlainTooltip / RichTooltip 的委托接收表面 DIP 尺寸与 FlowDirection，返回 PathGeometry；大小、方向、定位或配置改变时重新求值。其公开 invariant 路径表示供 Skia 解析，FillRule 和 Transform 分别保留，不依赖 Avalonia 私有几何后端。调用方路径不会被改写，返回值作为快照；捕获参数改变需替换委托。
-自定义形状优先于 CaretSize，清除后恢复默认三角形；空路径等价于不增加轮廓。闭合路径、曲线和孔洞与表面做真实 union。阴影三次曲线按固定 Skiko 的非 Ganesh 分支及 spot clip 采样补齐；旧拒绝原因与授权记录见 DECISIONS §27。
-这不代表 Surface 的任意形状描边、波纹或焦点环已完成。
+模板、位置上下文、尺寸和圆角变化会刷新轮廓。`CaretShape` 接收表面 DIP 尺寸与 FlowDirection，返回 PathGeometry 快照。公开 invariant 路径表示由 Skia 解析，保留 Transform；闭包参数改变时需替换委托。自定义形状优先于 CaretSize，清除后恢复默认三角形，空路径不增加轮廓。阴影三次曲线使用固定 Skiko 非 Ganesh 分支及 spot clip 采样。
+任意形状的描边、波纹和焦点环归 [Surface](../Surface/INTERNALS.md) 管理；这里验证容器与 caret 的并集。
 
-2026-11-09 本轮维护者授权补齐 PlainTooltip / RichTooltip 的独立容器 `Shape`。此前只有 CornerRadius，
-caret 并集固定使用圆角矩形；这是旧接口能力范围，不是上游对 shape 的限制。固定 AndroidX/Core 的
-`TooltipScope.PlainTooltip` / `RichTooltip` 都接受任意 Shape，`TooltipCaretShape` 将两条轮廓执行 PathOperation.Union。
-新增入口复用 MaterialShape，不另建形状协议：无 caret 直接交给 MaterialSurface.Shape；有 caret 时，
+PlainTooltip / RichTooltip 的独立容器 `Shape` 对应固定两仓的 `TooltipScope.PlainTooltip` / `RichTooltip`。无 caret 时直接将 MaterialShape 交给 MaterialSurface；有 caret 时，
 TooltipCaret 对容器路径快照、抵消 Avalonia RTL 镜像，再与箭头合并，向已有 SetContainerGeometry 提交背景/裁剪与真实路径阴影。
 默认圆角分支继续保留 Skia conic 圆角，不转换为近似多边形。Shape 为 null 回到当前主题圆角。
 容器形状的可观察变更在挂载期间监听；替换、卸载解除旧监听，重新挂载读取当前值。没有后台轮询或新增公共共享抽象。
 路径变更不触发布局尺寸变更；尺寸、方向、定位与形状配置变化重新求解轮廓。
-补充双端同向 EvenOdd 孔洞时发现，固定 `TooltipCaretShape` 对两个输入都通过 `Path().addPath` 复制，
-不会复制源 FillType；其实际并集按默认 NonZero 解释。旧实现为了保留公共路径数据让背景/clip 继承 FillRule，
-但阴影的 SKPathBuilder 已使用 NonZero，造成同一外形各层不一致。本轮按该源码及实际截图修订此处：
-有 caret 的两个快照统一为 NonZero；无 caret 仍由 Surface 保留原 FillRule。调用方原路径和 Transform 不被改写。
+固定 `TooltipCaretShape` 通过 `Path().addPath` 复制输入几何，复制后使用默认 NonZero 填充。有 caret 时两个快照统一为 NonZero；无 caret 时 Surface 保留原 FillRule。调用方原路径和 Transform 不受影响。
 反向轮廓的孔洞继续保留，同向 EvenOdd 轮廓在有 caret 时填满，行为与固定两端一致。
 BadgedBox 已通过共享读取器仅透传锚点基线，
 并由真实 RichTooltip 组合的双端用例验证；任意自定义容器的自动基线透传仍未实现。
@@ -139,16 +124,10 @@ RangeSlider 的 StartThumbInteractionSource / EndThumbInteractionSource 可分�
 
 ## 4. 验证入口
 
-- `TooltipContainerShapeTests` 与既有 Plain/Rich/Caret 相关行为共 36 项通过。新增 `tooltip-container-shape` 双端
-  58 例覆盖切角、百分比圆角、曲线、两种绕向孔洞、箭头填充规则、Plain/Rich、RTL、四方向，以及
-  原位改角/尺寸/方向/caret 开关/换形状/清除；`tooltip-container-shape-final` 为 40 equal、18 withinTolerance，
-  零超差、零执行错误、全部重复稳定，几何读数全等。已检查实际孔洞、曲线、裁剪及阴影截图。
-  同版本旧 `tooltip-shape` 66 例回归为 14 equal、52 withinTolerance（`tooltip-caret-final-regression`），同样零超差且稳定。
-  Catalog 构建通过，新增可见期间修改/清除容器形状示例。初轮 4 个同向孔洞超差报告保留在 `tooltip-container-shape-first`。
-- `TooltipCaretTests` 覆盖路径/内容 clip、动态尺寸与移除、边缘翻转、Label 重新挂载。`tooltip-caret` 的 84 个双端 self-test 全部重复及额外截图稳定、零错误：80 个静态/布局变化用例 equal 或 withinTolerance，4 个 show/interrupt 用例保留既有目标提交时序差异；结构化事实全等。结果为 `artifacts/visual-parity/runs/tooltip-caret-second`，包含六方向 × Plain/Rich × LTR/RTL × 中央/边缘及暗色、高度、尺寸。
+- `TooltipContainerShapeTests`、`tooltip-container-shape` 检查容器的曲线、绕向、RTL、箭头并集、运行中换形状和清除。`TooltipCaretTests`、`tooltip-caret` 检查路径、裁剪、动态尺寸、六方向及边界翻转；show/interrupt 按已确认的目标提交时序解读。
 - `NativeToolTipTests` 检查原生服务和静态主题。
 - `PlainTooltipTests`、`RichTooltipTests` 检查尺寸、槽位、文字角色、基线及 Token 覆盖。RichTooltip 的 density 回归覆盖动态资源、RTL、动作最小高度及槽位切换。
-- 2026-11-05 `shared-baseline-tooltip-final` 完整 rich-tooltip self-test：41 例，1 equal、40 withinTolerance，零执行错误，全部重复/额外截图稳定。新增显式 0/7/32 DIP 及 LTR/RTL 下同根基线 7→3→32→清除的结构化读数均相等；检查了清除后的实际图像。`TextBaselineIntegrationTests` 另验证原生入口优先级、清除恢复、嵌套 presenter Margin/Padding 与尺寸不变时失效。
+- `TextBaselineIntegrationTests` 与 `rich-tooltip` 检查原生/显式基线优先级、嵌套 Margin/Padding、槽尺寸不变时的失效与清除恢复。
 - `TooltipPositionTests`、`TooltipStateTests`、`TooltipBoxTests` 检查定位、互斥、输入、动画与卸载。
 - 手动普通时钟覆盖 500/750ms 长按、时长中途修改、真实捕获转移、短按/禁用/换状态/卸载、1500ms 显示超时与不同优先级，以及释放先于/晚于超时的关闭顺序；检查取消后的计时器和帧等待清理。
 - 双端族为 `plain-tooltip`、`rich-tooltip`、`native-tooltip`、`tooltip-box`。Rich 的 show / interrupt / resize 位于 TooltipBox 族，运动截图按已确认的时序差异单独读取。
@@ -159,33 +138,13 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family tooltip-box
 ```
 
-`tooltip-box` 的 97 个用例执行错误为零且重复/额外截图稳定（`20261104-183945-c09d6a80`）：
-71 equal、2 withinTolerance、24 different。长按新增 9 例：禁用和短按全等；Touch/Pen、持续/非持续及 750ms 覆盖
-在触发时刻的目标状态一致，但当刻 Popup 是否已创建及随后两个过渡截图仍有差异，稳定显示后的样本相等。
-其目标提交差异按前述范围保留，不能把整个族视为视觉验收通过。
-悬停禁用/重新启用、应用接管 × 持续/非持续四例的全部状态读数一致，动画截图仍保留过渡差异。
-两例已触发长按的禁用场景在禁用、释放和随后 Default 请求的采样全等，包括请求未被旧高优先级拒绝；
-实际显示目标按 Core 保留。此项同时有计时器清理及任务取消测试，不能只凭 Popup 仍可见推断请求尚未释放。
-缩放锚点场景的 Core modifier 已改放在 TooltipBox 本身，与本地自身 RenderTransform 对应；
-旧夹具放在包围 TooltipBox 的祖先 Box，测到的是另一种输入。修正后 LTR/RTL 两例均全等，没有改变组件定位算法或比较门禁。
-
-显示超时的参考时间源按 [共享测试决定](../../../../tests/VisualParity/DECISIONS.md#compose-普通延迟与-timeout-共用宿主时间)
-接入虚拟时间；原固定 Core 未重写 invokeOnTimeout，旧报告中的墙钟结果不用于评判组件期限。
-当前 `timeout-tooltip-current` 的 dynamic.timeout 捕获成功且重复稳定：1000µs 发起请求，
-1500000µs 尚未取消，1501000µs 双端均取消 Show 并设置 target=false，最后帧仍为1488000µs，
-1904000µs 均完成退出。全部结构化读数一致，10 个采样中 6 个逐像素相等；
-其余 4 个入场/退出途中截图仍保留本节已确认的目标提交时序差异，没有改容差或补帧。
+`tooltip-box` 比较悬停、长按、焦点、应用接管及禁用。判定请求取消需检查任务及互斥是否释放，显示目标可保持。超时按 [共享测试决定](../../../../tests/VisualParity/DECISIONS.md#compose-普通延迟与-timeout-共用宿主时间) 接入虚拟时间，允许对比没有新动画帧时的期限。
 
 TooltipLabelTests 与 TooltipAnchorTests 覆盖身份、重叠、换源、卸载、持续模式、外部关闭及自身/祖先变换。
-`tooltip-label` 扩充后的 38 个双端用例全部截图逐像素相等、重复稳定、零捕获错误
-（运行 `20261103-142626-64eb60bc`）。其中 34 个用例整体 equal；4 个旋转时间线因锚内容的
-float/double AABB 坐标约 10^-6 DIP 差异被精确比较标为 different，Popup 和内容几何仍相等。
-未对坐标取整或修改门禁。变换时间线包含缩放、平移、旋转、原位修改变换、内容变宽、布局移动、清除变换和重开。
+`tooltip-label` 包含自身及祖先的缩放、平移、旋转、原位变换、布局移动和重开。旋转时锚内容的 Float/Double AABB 坐标有约 10⁻⁶ DIP 差异，Popup 几何和截图可相等。
 
-自定义形状验证：`TooltipCaretTests` 覆盖尺寸/方向回调、调用方路径不变、优先级与回退；阴影模块测试覆盖三次曲线快照。双端 `tooltip-shape` 66 例包含凹形、三次曲线、圆弧、孔洞、空路径、相对尺寸、四方向、RTL、Plain/Rich 与动态尺寸，使用固定 Core 的实际 GenericShape 与 Tooltip。`tooltip-shape-verified` 无超差、无执行错误，全部重复稳定；精确与容差内结果分别保留，不把容差内称为像素完全相等。
+`tooltip-shape` 比较凹形、三次曲线、圆弧、孔洞、空路径与动态尺寸。`TooltipCaretTests` 检查委托优先级、清除和调用方路径不变。
 
 ## 旧版位置策略
 
-固定两仓 Tooltip.kt 中的 rememberPlainTooltipPositionProvider、rememberRichTooltipPositionProvider 和仅接收 spacing 的 rememberTooltipPositionProvider 仍有不同的边缘回退。按本轮新增 API 授权，经由既有 ITooltipPositionProvider 暴露三种行为，使用 Kotlin 整数除法和物理左右语义，允许超出窗口。上述三种 provider 在上游均为匿名类型，其箭头走原有默认上下路径。指定方向的现行定位器与其单独的夹取规则继续适用。
-
-legacy-tooltip-placement 运行 20261128-204616-6a6bbaf1 的 12 例、24 个采样均严格相等，含实际弹层与箭头图像、贴边、分数间距、RTL 和运行中移动及调整尺寸。重复采集稳定。TooltipPositionTests 与 TooltipBoxTests 共 66 项通过。
+固定两仓 Tooltip.kt 中旧版 plain、rich 和仅接收 spacing 的三个位置提供器保有各自的边缘回退。`ITooltipPositionProvider` 复用 Kotlin 整数除法及物理左右语义，允许超出窗口。固定上游的匿名类型使用默认上下箭头；指定方向的定位器使用自己的夹取规则。`legacy-tooltip-placement` 比较边缘、分数间距、RTL、移动与尺寸更新。

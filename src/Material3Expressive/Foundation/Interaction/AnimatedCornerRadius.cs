@@ -79,6 +79,7 @@ public sealed class AnimatedCornerRadius : IDisposable
     /// <summary>Starts morphing towards corners, or reverses if it is the one being left.</summary>
     /// <param name="corners">The corners to head for.</param>
     /// <param name="spec">A spring to switch to; the current one is kept when omitted.</param>
+    /// <param name="cancellationToken">Cancels the animation toward this target.</param>
     public Task AnimateToAsync(CornerRadius corners, SpringSpec? spec = null,
         CancellationToken cancellationToken = default) =>
         AnimateToAsync(new CornerShape.Defined(corners), spec, cancellationToken);

@@ -84,7 +84,6 @@ Avalonia 捕获布局节点后不再把 Thumb 视为 pointer-over，故 SliderTh
 ## 已确认的组件选择
 
 确认依据与历史观测保留自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Slider/README.md)。
-以下只保留影响维护判断的决定和边界；旧测试数量、依赖版本及临时报告路径不是当前验证结果。
 
 2026-10-03，维护者确认“原生 Slider + Material 主题，使用原生交互”，批准移除单值 State/API，
 并明确“不补 ValueChangeFinished”。理由是将数值、输入和框架契约交还单一原生 owner，
@@ -103,13 +102,9 @@ Range 的显式 State 与调用者写回职责、内容模板方案同日获确�
 
 ## 尚未实现与未经验证
 
-本轮依据维护者对缺失变体/API 的明确授权新增独立 LegacySliderTrack 与命名原生主题。
-旧重载的 SliderPositions 只存储绘制 fractions，不承担输入；本地直接观察现有 RangeSliderState 或原生 Slider，
-不重建已移除的单值状态 owner，也不改变 2026-10-03 原生交互决定。无破坏性迁移。
+`LegacySliderTrack` 与命名主题复用原生 Slider 或 RangeSliderState。旧重载的 SliderPositions 只存储绘制 fractions。
 纵向原生主题将相同画法沿轴转置；固定上游旧 Track 本身只有横向，纵向属于沿用本地原生方向适配。
 
-此前延期 InsetRing 的原因是共享 Ripple 尚无配置与呈现能力；该能力现已由其他组件引入。
-2026-11-06 本轮维护者明确授权自主补齐 API、基础能力与修订历史决定，故补齐此分支；保留 2026-10-03 原生单值输入决定。
 AndroidX/Core 固定 Slider.kt 的焦点实现一致。环复用共享呈现器，直接订阅范围端点源；原生单值将原生 Focus/Unfocus、Thumb hover 与 drag 转成内部配对事件，不接管输入。禁用、替换 Thumb 与卸载结束对应活动事件，保留 RippleNode 在 hover/focus 交错中的事件顺序。
 上游 padded box 的核心尺寸扣除及负偏移，在 Avalonia 表达为不变的核心 slot 与外扩 4 DIP 的视觉环；原生 Track 的密度不变，任意自定义 Thumb 模板同样获得环。
 Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动化节点；内容的 hover 命中盒保持核心尺寸。额外 padding 区域的辅助技术边界未验证。
@@ -122,9 +117,7 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 颜色、尺寸、圆角、Centered、自定义 Thumb、程序赋值、键盘/拖动与中断。
 单值已接受的原生差异和不可比较字段仍会被报告，不能把 self-test 执行完成当成全量匹配。
 
-新增 `range-slider-interaction` 的 36 个双端用例中，24 个全等，36 个重复稳定且捕获错误为零
-（`20261103-143939-ffaf59ca`）。12 个存在差异，其中 8 个是 disable / release-jump 的双端点 × LTR/RTL：
-事件身份及顺序、区间值和 Thumb 几何一致，Label 在生命周期边界的呈现帧不同；不是已接受差异。
+`range-slider-interaction` 的 disable / release-jump 场景覆盖两个端点与两个方向。事件身份及顺序、区间值和 Thumb 几何一致，Label 在生命周期边界的呈现帧不同。
 原因定位到源事件与 Compose 重组提交的先后，不能用删除过渡帧或延迟全部事件隐藏。
 后续需进一步核对 TooltipLabel collector 的提交调度；它影响共享 Label 消费者，不仅是 Slider 绘制。
 
@@ -141,13 +134,7 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 空范围/端点、禁用、RTL、半透明叠加及动态状态/颜色/方向/重挂；不以现代 gap=0 作为参考。
 命令：`./tests/VisualParity/parity.ps1 self-test -NoRestore --family legacy-slider-track`。
 原生纵向复用的行为有 headless 覆盖，固定上游没有该旧重载的纵向对照入口；真实桌面输入仍未经验证。
-当前 `legacy-slider-track-verified` 的 52 例、88 个采样全部 equal，原图逐像素相等，
-执行错误为零、重复及额外截图稳定。已检查透明叠加、零长度圆头和动态范围/方向的实际配对图。
-相关行为回归 88 项通过（新增 8 项），Catalog 构建通过；首次失败与修正前的布局回归产物保留。
-
-2026-11-07 本轮授权补齐单值 `SliderAppearance.InteractionSource`。原先将单值交互源保持为模板私有，
-是为了保留 2026-10-03 的原生输入 owner；但这阻止了现有 TooltipLabel 与原生 Slider 的组合。
-现在复用 `SliderThumbPresenter` 观察原生 Focus、`:pressed`、Thumb Drag 和 capture lost，并将配对事件发布到
+`SliderAppearance.InteractionSource` 可与 TooltipLabel 共用。`SliderThumbPresenter` 观察原生 Focus、`:pressed`、Thumb Drag 和 capture lost，将配对事件发布到
 可选公共源，默认 Thumb 直接消费该源。自定义 Thumb 没有接入源时仍由 presenter 转发 hover，避免默认 Thumb 重复发布。
 这次 API 扩展不改变原生数值、捕获、键盘或完成回调决定，不替代外部调用者配对其自发事件。
 禁用、换源和卸载取消本适配器产生的 Press/Drag/Focus；换源不向新源重放原生焦点。
@@ -156,23 +143,14 @@ AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致�
 
 新增 `NativeSliderInteractionTests` 覆盖共享 Label、横纵反馈、不改值、不改原生焦点、源替换、禁用、卸载及事件配对。
 `NativeSliderSourceCases.cs/.kt` 的 12 个双端用例采集外部重叠事件、取消、焦点、换源、禁用及真实拖动的实际图像、值与 Label 呈现。
-`native-slider-source-final` 12 例重复及额外截图稳定、执行错误为零；4 例全等、4 例在既有容差内、4 例 different。
-首轮 `native-slider-source-verified` 保留了夹具纵向默认方向相反的证据；最终夹具显式 bottom-to-top，焦点颜色也显式与主题对应。
-最终 10 个外部源场景的 Slider 布局、值及 Label 显示读数相等；焦点的两例仍有图像差异：
+外部源的布局、值及 Label 读数与真实拖动分别比较。焦点用例揭示紧约束边界：
 固定 48 DIP 横截面约束会使 Core padded Thumb 的核心被压缩，而当前 native Track 核心仍保持 44 DIP，
 其焦点环和轨道间距因而不同。已查看实际原图，并核对固定 SliderImpl 的 padding/onSizeChanged 路径；
 此前较宽松尺寸的环用例通过不代表该约束分支通过。该差异尚未接受。
 真实拖动两例还保留原生 double / Compose Float 值差异，以及 Label 同帧 hover→down 的显示差异：
 本地立即创建 popup，down 的外部点击处理会先关闭它；Core 在重组后才安装 popup，随后拖动仍显示 Label。
 这是上文共享 Label 提交边界的另一条实际证据，不属于已接受的原生 Slider 数值/输入适配。
-新增行为测试 11 项通过，覆盖轨道点击确实产生 Press/Drag，避免仅以空事件列表验证配对。
-
-2026-11-06 新增 InsetRing 的 30 个双端用例全部重复稳定、执行错误为零，所有图像通过既有门禁。
-报告集合为 `artifacts/visual-parity/runs/slider-focus-verified/summary.md`：4 例全等、6 例在容差内、
-12 例含不可比较字段、8 例有结构差异。后两类不能算作严格一致：原生单值回调字段沿用既有不可比较边界；
-8 个原生 RTL 时间线的有序角点随 Avalonia 坐标系镜像，外接矩形和图像一致，实际角点顺序仍保留。
-覆盖进入/退出弹簧、hover 后失焦、焦点模式切换、端点切换、自定义 Thumb/Track、零轨道间隙与反向垂直轨道。
-本轮相关测试 134 项通过，完整控件测试 2334 项通过；不据此消除上文已有 Label 生命周期时序缺口。
+`slider-focus` 对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
 
 - [控件测试](../../../../tests/Material3Expressive.Tests/SliderTests.cs)：原生模板对照输入/事件顺序、绑定、程序/自动化赋值、Token、几何/不规则刻度及完整 Range 状态、自动化、重合/取消手势。
 - [交互源测试](../../../../tests/Material3Expressive.Tests/RangeSliderInteractionTests.cs)：端点配对、重叠身份、生命周期、回调重入、遮挡和 Label 组合。
@@ -188,11 +166,6 @@ AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致�
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter FullyQualifiedName~SliderTests
 ./tests/VisualParity/parity.ps1 self-test --family slider
 ```
-
-`self-test` 重新采集双端并检查重复捕获及额外被动截图的稳定性；执行完成、稳定、
-`withinTolerance` 与严格一致是不同结论。已接受差异仍保留真实参考和精确比较结果，
-不得修改门禁来隐藏差异。复核时记录代码与依赖版本、执行环境和新生成的报告，
-分别说明执行错误、双端差异、稳定性及未覆盖项。
 
 RangeSliderState.Save / Restore 对应固定 Slider.kt 的公开 Saver(steps, valueRange, onValueChangeFinished)。
 它使用已有 SliderRange 并通过状态构造函数恢复，保留先夹紧并排序、初始化不吸附的顺序。

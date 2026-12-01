@@ -46,17 +46,16 @@ FAB 有任一维度为零时不参与 Snackbar 避让。有限约束、零最小
 
 ## 已确认适配与共享边界
 
-以下确认与历史观测依据来自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Scaffold/README.md)；不以当前代码反推维护者授权。
-2026-10-03 维护者确认“采用推荐 API 和共享 ConsumePadding”：lambda 映射为五个内容槽及 DataTemplate，
+Compose lambda 映射为五个内容槽及 DataTemplate。
 ContentPadding 在测量正文前发布，正文由调用方应用 padding；原因是保留 Compose 的内容组合与消费顺序，
 同时使用 Avalonia 原生内容、绑定和布局属性。Scaffold 不实现 Snackbar 队列、FAB 控件或 AppBar 的滚动算法。
 
 Insets 的原因、逐层累加与适用范围统一见
-[Padding 消费决定](../../../../docs/DECISIONS.md#padding-消费向嵌套-scaffold-传播)。
-共享入口只传播已应用 Padding，不自动处理系统栏、IME 或全部 WindowInsets 操作，也不改变旧 Rail/Bar。
+[Padding 消费决定](../../../../docs/DECISIONS.md#4-padding-消费向嵌套-scaffold-传播)。
+系统栏和 IME 的 Insets 由宿主提供。Scaffold 正文按调用方选择应用 Padding。
 Surface 绘制与 ContentColorFor 复用现有 Foundation，不能据此扩展新的容器色匹配规则。
 
-2026-10-06 维护者确认：标准模板内置 PART_ScrollScope。Scaffold 提供宿主及顶/底 ContentPresenter，
+标准模板内置 PART_ScrollScope。Scaffold 提供宿主及顶/底 ContentPresenter，
 Scope 从实际 presenter.Child 取得根 AppBar 和 behavior，包含数据模板生成的栏；用户无需重复声明 Scope。
 重应用模板释放旧 Scope 的宿主与 behavior 引用。五槽测量、遍历和 Padding 发布顺序不变。
 
@@ -71,9 +70,7 @@ AppBar 的合成连接读取本组件真实栏位置、ContentPadding 及 FAB/Sn
 用例覆盖四种 FAB 位置、BottomBar/RTL 组合、槽存在/零尺寸、窄约束、小数取整、叠放、嵌套消费、颜色，
 以及槽/Insets/方向/主题/尺寸动态变更，参考端调用真实 Scaffold。
 
-历史主线回归对整个 Scaffold 矩阵重新采集双端、普通重复与额外被动截图，结构化事实和 raster 严格相等且稳定。
-该记录不证明当前版本已复测，也不证明文字、屏幕阅读器、真实系统 Insets 或 OS/硬件触摸。
-AppBar 的 RawTouch 集成探针只覆盖对应输入接入，不能当作真实硬件验收。
+真实系统 Insets、屏幕阅读器和实体触控需在平台上验证。
 
 ## 验证入口
 
@@ -94,26 +91,16 @@ Catalog 入口为 [MainWindow.axaml](../../../Material3Expressive.Catalog/MainWi
 
 控件测试还覆盖 Padding 发布时机、模板/槽替换、嵌套重挂载、实际命中层级、键盘遍历与自动化树。
 
-上述命令与覆盖说明不代表当前修订已执行全量验证。旧测试数量与未跟踪 artifacts 不作为当前验证结果；
-详细历史结果见[固定修订的原记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Scaffold/README.md)，复核以跟踪测试和新生成报告为准。
-`run` 执行完成、`self-test` 重复稳定与两端相等是不同结论，必须分别报告。
+<a id="自动-insets-容器与消费并集2026-11-09"></a>
 
-## 自动 Insets 容器与消费并集（2026-11-09）
+## 自动 Insets 容器与消费并集
 
-按本轮维护者新增共享能力授权，补齐固定 Foundation `WindowInsetsPadding.kt`：两仓库该文件 blob
-均为 `30732d3638164c8ac6233c4d6d9fa82ecfe2a398`。`MaterialWindowInsetsPadding` 对应
+固定 Foundation 的 `WindowInsetsPadding.kt` 在两端相同。`MaterialWindowInsetsPadding` 对应
 InsetsPaddingModifierNode，继承 Decorator；物理 Insets 减祖先消费后应用，子约束减小、返回尺寸受父约束限制，
 子项放置保留原物理 left/top，即使 Insets 大于可用尺寸。使用现有 PaddingScope 传播而不建立另一棵消费树。
 
 `MaterialWindowInsets.ConsumeInsets` 对应 WindowInsets 重载的 union；既有 ConsumePadding 保留 PaddingValues
 重载的 add 与逻辑方向解析。两者在同一元素上的顺序固定为 add 后 union，其他顺序由嵌套元素表达。
-这是扩展历史“只传播手动 Padding”的范围；原方案限制是缺少 modifier 等价布局宿主，现在由新容器承担该职责，
-没有改变 Scaffold 正文默认不自动 padding 的决定。无破坏性迁移，也不修改未接入消费环境的旧 Rail/Bar。
 
 `WindowInsetsPaddingTests` 覆盖嵌套 max/add、RTL、重挂/换父、超大 Insets 和实际 Scaffold/BottomAppBar；
-相关 31 项测试通过。双端 `window-insets-padding` 保留普通、部分已消费、分数像素、超约束、RTL及动态消费场景。
-
-`window-insets-padding-verified` 20 例全部 equal、零执行错误、重复/额外截图稳定；
-包含动态方向与消费变更、分数物理像素、超大 Insets。首轮夹具正文缺少 fill 输入的失败报告保留在
-`window-insets-padding-delivery`；最终只补齐两端相同的填充输入，没有更改参考控件或容差。
-整仓 Debug 构建通过（`batch6-solution-build-verified.log`）。
+双端 `window-insets-padding` 覆盖祖先消费、动态方向、分数物理像素和超约束布局。

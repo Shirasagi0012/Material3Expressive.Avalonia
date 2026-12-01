@@ -47,22 +47,18 @@ TrailingIcon 使用固定 ArrowDropDown 向量、24×24 viewport 与立即 180°
 
 ## 3. 已确认决定与已知差异
 
-2026-11-06 本轮明确授权下新增独立 Box + Menu API，避免改写原生 ComboBox 的非虚拟关闭及
-选择/输入耦合。现有 ComboBox 入口不迁移、不改变。Popup 的约束和默认位置策略增加内部虚方法，
-用于真实复用同一动画/滚动/输入宿主；没有公开第二套弹层框架。
+独立 Box 与 Menu 分离输入、选择和展开请求。原生 ComboBox 的关闭与选择由框架管理，因此提供另一种组合入口。两种独立菜单复用同一弹层动画、滚动和输入宿主。
 
 桌面 Core 的 accessibility service state 恒为 false，所以 PrimaryEditable / SecondaryEditable
 默认非 focusable，PrimaryNotEditable 可聚焦。移动端 IME/inset、平台弹层安全选项未实现。
-自动化适配由本轮授权决定：容器投影 ComboBox + ExpandCollapse，原生 TextBox 保留编辑接口；
+容器的自动化节点提供 ComboBox 和 ExpandCollapse，原生 TextBox 保留编辑接口；
 不是在每个锚点注入 Compose semantics。所有锚点禁用时容器不发布操作，不隐藏字段子节点。
-真实 OS 辅助技术、触屏、多屏 DPI 和输入法未经本轮验收。非圆角 Shape 仍受共享 Surface 范围限制。
+真实 OS 辅助技术、触屏、多屏 DPI 和输入法仍需实机验证。容器 Shape 由继承的 DropdownMenu 和 Surface 处理。
 
 已观察、尚未消除的差异：程序化展开空字段时，32/64/112/224ms 的标签位置与固定 Core 不同，
 String 和 state 两种 TextField 重载都会复现；初态、稳定态、焦点及菜单尺寸读数一致。
-上游 Box 在 SideEffect 请求焦点，本地原生焦点与现有 TextField 目标提交存在阶段边界，
-尚未证明完整等价，不能只因字段焦点保持已修复而将这四例视为通过。
-默认箭头在属性变更后、下一动画帧前的被动绘制也有提交差异：Core 保留旧方向，本地已翻转；
-下一帧与稳定态一致。没有增加旋转动画或调整容差，此边界仍作为失败用例保留。
+上游 Box 在 SideEffect 请求焦点，本地原生焦点与TextField 目标提交时点与 Core 有差异。`exposed-dropdown-menu` 的真实字段时间线可复查聚焦与标签提交顺序。
+默认箭头在非帧 toggle 后的被动绘制中，本地已翻转而 Core 仍保留旧方向。下一显示帧和稳定态一致。
 
 ## 4. 验证入口
 
@@ -77,16 +73,4 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family exposed-dropdown-icon
 ```
 
-2026-11-06 本轮结果（捕获错误为零，repeat 与 extraImages 全部稳定）：
-
-- `exposed-dropdown-final`：62 例，20 equal、38 withinTolerance、4 different。覆盖两类 primary、
-  LTR/RTL、窗口边缘/完全离屏、显式约束、移动/改宽、自然宽度、外部关闭及动画中断；
-  8 个真实字段场景同时保留 String 与 state 参考重载，4 个展开动画差异见上文。
-- `exposed-default-colors-final`：32 例，16 equal、16 withinTolerance；Filled/Outlined、
-  enabled/disabled、error、light/dark 和 RTL 的默认字段槽位颜色全部通过现有门禁。
-- `exposed-default-icon`：12 例均因非帧 toggle 样本标为 different；初始/下一帧的几何、状态和
-  截图通过，涵盖正反方向、LTR/RTL 和 16/24/48 DIP。已实际检查翻转时两端图像。
-- 行为测试 13 项通过（含嵌套 Box 的鼠标/键盘归属）；此前全库行为测试 2315 项、VisualParity 系统测试 134 项通过；
-  解决方案和 Catalog 构建成功。测试未覆盖真实 OS 辅助技术或 IME。
-- 复用弹层的 `exposed-dropdown-base-regression`：原 `dropdown-menu` 24 例全部通过，
-  14 equal、10 withinTolerance，零错误且全部重复稳定；没有改变原菜单门禁。
+`ExposedDropdownMenuTests.OpenMenuInAnAlertDialogHandlesTheFirstDismissal` 验证可编辑和只读锚点的首次 Escape / 宿主返回先关闭菜单，第二次才应用对话框策略。相邻用例覆盖首帧前按键、活动模态层和已被编辑器处理的 Escape。这些是窗口路由回归；系统返回输入的实机覆盖仍有限。
