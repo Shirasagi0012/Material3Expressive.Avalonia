@@ -45,12 +45,16 @@ internal sealed class TabHeader : Panel
     public static readonly StyledProperty<Color?> SelectedContentColorProperty = AvaloniaProperty.Register<TabHeader, Color?>(nameof(SelectedContentColor));
     public static readonly StyledProperty<Color?> UnselectedContentColorProperty = AvaloniaProperty.Register<TabHeader, Color?>(nameof(UnselectedContentColor));
     public static readonly StyledProperty<TextStyle?> LabelTextStyleProperty = AvaloniaProperty.Register<TabHeader, TextStyle?>(nameof(LabelTextStyle));
+    public static readonly DirectProperty<TabHeader, bool> HasRowIndicatorProperty =
+        AvaloniaProperty.RegisterDirect<TabHeader, bool>(nameof(HasRowIndicator), header => header.HasRowIndicator);
     public bool IsSelected { get => GetValue(IsSelectedProperty); set => SetValue(IsSelectedProperty, value); }
     public TabContentLayout ContentLayout { get => GetValue(ContentLayoutProperty); set => SetValue(ContentLayoutProperty, value); }
     public IBrush? AmbientBrush { get => GetValue(AmbientBrushProperty); set => SetValue(AmbientBrushProperty, value); }
     public Color? SelectedContentColor { get => GetValue(SelectedContentColorProperty); set => SetValue(SelectedContentColorProperty, value); }
     public Color? UnselectedContentColor { get => GetValue(UnselectedContentColorProperty); set => SetValue(UnselectedContentColorProperty, value); }
     public TextStyle? LabelTextStyle { get => GetValue(LabelTextStyleProperty); set => SetValue(LabelTextStyleProperty, value); }
+    private bool _hasRowIndicator;
+    public bool HasRowIndicator => _hasRowIndicator;
     internal Color PaintedContentColor { get; private set; }
     private Color Active => SelectedContentColor ?? (AmbientBrush as ISolidColorBrush)?.Color ?? Colors.Black;
     private Color Inactive => UnselectedContentColor ?? Active;
@@ -98,6 +102,10 @@ internal sealed class TabHeader : Panel
     {
         base.OnAttachedToVisualTree(e);
         _interactionOwner = this.GetVisualAncestors().OfType<Control>().FirstOrDefault(control => control is Tab or TabItem);
+        // An explicit item theme may still be used under the Material TabControl's row indicator.
+        SetAndRaise(HasRowIndicatorProperty, ref _hasRowIndicator,
+            _interactionOwner is TabItem { TabStripPlacement: not null } &&
+            this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome));
         if (_interactionOwner is not null) _interactionOwner.PropertyChanged += OwnerChanged;
         ConnectSource();
         _attachScope = AnimationScope.Get(this).CreateChild("Tab header");

@@ -17,6 +17,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `TransitioningContentControl.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
 | `Carousel.xaml` | [Layout.axaml](Layout.axaml) | 原样 |
 | `TabStrip.xaml` | [Layout.axaml](Layout.axaml) | 原样（含默认 `ItemsPanel=WrapPanel`） |
+| `TabItem.xaml`、`TabStripItem.xaml` | [TabRow.axaml](../TabRow/TabRow.axaml) | 原生标题/内容契约配合 Material 标签项外观 |
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
@@ -36,6 +37,18 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 表格以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
 `src/Avalonia.Controls/TableView*.cs`、`Presenters/TableView*Presenter.cs` 和上表对应 Fluent 模板为依据。
+
+### 原生标签项契约
+
+- 选择、容器生成及键盘事件沿用 Avalonia 12.1.5 的 `TabItem`、`TabStripItem`、`TabStrip` 和
+  `TabControl`。两个标签项均有各自的隐式主题。TabStripItem 保留 `PART_ContentPresenter`，
+  `TabStrip` 仍由原生 `ItemsPanel` 确定布局与方向键路径。
+- 原生标签选择会将方向键触发的 `GotFocus` 标为已处理。两个标签项的 Material 表面仍观察
+  自身的这条焦点通知，使键盘焦点反馈与原生选择同时生效。
+- 颜色、尺寸和排版基于固定 Compose 的 `Tab.kt`、`TabRow.kt` 及既有
+  [TabRow Token 和模板](../TabRow/INTERNALS.md)。TabStripItem 使用全宽下划线，在纵向面板中仍位于
+  每项底边。隐式 TabItem 复用命名标题模板，默认使用短指示器，位于横栏标签底边或竖栏标签的
+  对应逻辑侧。Material TabControl 继续由栏统一绘制指示器。
 
 ### 刷新指示器模板契约
 
@@ -202,8 +215,6 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   `InvalidCastException`。因此本组不设置 `SystemBarColor`，保留 Avalonia 默认。
 - **跳过 `WindowNotificationManager`**：其语义与 [Snackbar](../Snackbar/README.md) 重叠，
   归属待维护者决定，本次不搬。
-- **不搬 `TabStripItem`**：`TabStripItem` 的 Fluent 主题是一整套 `TabItemHeader*` 视觉，
-  不属于"无 Fluent 风格"的纯结构，留待按 Material3 重做。
 
 ## 一致性边界与验证
 
@@ -215,6 +226,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   行虚拟化、双轴滚动、窄列文本省略、主题变体和局部覆盖。
 - 树节点的无 Fluent 验证见 `NativeTreeViewItemThemeTests`，覆盖手写及生成层级、模板和面板覆盖、
   滚动、双向缩进、指针和键盘操作，以及 Header 状态的作用范围。
+- 原生标签项的无 Fluent 验证见 `NativeTabThemeTests`，覆盖内容槽、容器主题优先级、
+  指针和键盘、纵横排列、RTL、明暗主题及指示器。
 - 回归入口：
 
 ```powershell

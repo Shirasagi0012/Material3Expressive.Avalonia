@@ -101,7 +101,8 @@ internal sealed partial class MaterialInteractionController
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
         _owner.PointerCaptureLost += (_, _) => { _pressedPointer = null; EndPress(cancelled: true); };
-        _owner.GotFocus += OnGotFocus;
+        _owner.AddHandler(InputElement.GotFocusEvent, OnGotFocus,
+            RoutingStrategies.Bubble, handledEventsToo: true);
         _owner.AttachedToVisualTree += (_, _) => MaterialInputMode.For(_owner);
         _owner.LostFocus += (_, _) =>
         {
@@ -466,6 +467,9 @@ internal sealed partial class MaterialInteractionController
 
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
+        if (e.Handled && (_presenter?.ObserveHandledFocus != true || !ReferenceEquals(e.Source, _owner)))
+            return;
+
         // Focusable.kt emits FocusInteraction for actual focus, including pointer and
         // programmatic focus. Core's desktop indication filters the same event by input
         // mode; elevation does not. Preserve the decision until the matching unfocus.

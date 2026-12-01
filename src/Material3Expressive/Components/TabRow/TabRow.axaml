@@ -154,7 +154,7 @@
       <Setter Property="Foreground" Value="{Binding ContentColor, RelativeSource={RelativeSource AncestorType=m3:TabRowChrome}}" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Panel Background="Transparent">
+          <Panel Background="{TemplateBinding Background}">
             <m3:TabHeader
                 TabHorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.TabHorizontalPadding}}"
                 LeadingIconLabelSpace="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.LeadingIconLabelSpace}}"
@@ -172,10 +172,80 @@
               <ContentPresenter x:Name="PART_Icon" Content="{TemplateBinding Icon}" ContentTemplate="{TemplateBinding IconTemplate}"
                                 m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IconSize}}" />
             </m3:TabHeader>
-            <m3:MaterialSurface x:Name="PART_Surface" Background="Transparent" IsHitTestVisible="False" />
+            <m3:MaterialSurface x:Name="PART_Surface" Background="Transparent" IsHitTestVisible="False"
+                                ObserveHandledFocus="True" />
+            <Panel x:Name="PART_ItemIndicatorHost" IsVisible="False" IsHitTestVisible="False">
+              <Border x:Name="PART_ItemIndicator" IsVisible="{Binding !#PART_Header.HasRowIndicator}"
+                      Background="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorColor}}"
+                      CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorShape}}"
+                      HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                      Width="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}"
+                      Height="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+            </Panel>
           </Panel>
         </ControlTemplate>
       </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem" BasedOn="{StaticResource MaterialTabItemTheme}">
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryContentColor}}" />
+      <Style Selector="^ /template/ ContentPresenter#PART_Label">
+        <Setter Property="RecognizesAccessKey" Value="True" />
+      </Style>
+      <Style Selector="^:selected /template/ Panel#PART_ItemIndicatorHost">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ Border#PART_ItemIndicator, ^[TabStripPlacement=Right] /template/ Border#PART_ItemIndicator">
+        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ Border#PART_ItemIndicator">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Right] /template/ Border#PART_ItemIndicator">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type TabStripItem}" TargetType="TabStripItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+      <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.ContainerHeight}}" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <m3:MaterialSurface Background="{TemplateBinding Background}"
+                              BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}"
+                              CornerRadius="{TemplateBinding CornerRadius}"
+                              ObserveHandledFocus="True"
+                              StateLayerBrush="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.SecondaryContentColor}}">
+            <Panel>
+              <ContentPresenter x:Name="PART_ContentPresenter"
+                                Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.LabelTextStyle}}" />
+              <TemplatedControl x:Name="PART_ItemIndicator" IsVisible="False" IsHitTestVisible="False"
+                                VerticalAlignment="Bottom" Template="{StaticResource MaterialSecondaryTabIndicator}" />
+            </Panel>
+          </m3:MaterialSurface>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.SecondaryContentColor}}" />
+      </Style>
+      <Style Selector="^:selected /template/ TemplatedControl#PART_ItemIndicator">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.DisabledContentColor}}" />
+      </Style>
     </ControlTheme>
     <ControlTheme x:Key="MaterialTabControlTheme" TargetType="TabControl">
       <Setter Property="AutoScrollToSelectedItem" Value="False" />

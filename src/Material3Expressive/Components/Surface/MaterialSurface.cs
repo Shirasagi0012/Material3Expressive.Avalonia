@@ -138,6 +138,9 @@ public sealed class MaterialSurface : Control, ICustomHitTest
     internal static readonly StyledProperty<bool> PresentsFocusRingProperty =
         AvaloniaProperty.Register<MaterialSurface, bool>(nameof(PresentsFocusRing), true);
     internal bool PresentsFocusRing { get => GetValue(PresentsFocusRingProperty); set => SetValue(PresentsFocusRingProperty, value); }
+
+    // Native tab items handle directional focus to update their selection.
+    internal bool ObserveHandledFocus { get; set; }
     internal static readonly StyledProperty<CornerRadius?> FocusRingCornerRadiusProperty =
         AvaloniaProperty.Register<MaterialSurface, CornerRadius?>(nameof(FocusRingCornerRadius));
     internal CornerRadius? FocusRingCornerRadius { get => GetValue(FocusRingCornerRadiusProperty); set => SetValue(FocusRingCornerRadiusProperty, value); }

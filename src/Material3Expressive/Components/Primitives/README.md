@@ -14,7 +14,8 @@
 | `Label` | 单 ContentPresenter，`RecognizesAccessKey` |
 | `TransitioningContentControl` | 双 ContentPresenter，供原生过渡 |
 | `Carousel` | ScrollViewer + ItemsPresenter，隐藏滚动条 |
-| `TabStrip` | Border + ItemsPresenter，默认 WrapPanel |
+| `TabStrip` / `TabStripItem` | 默认 WrapPanel、原生选择与 Material 标签项外观 |
+| `TabItem` | 原生标题和图标；Material TabControl 统一呈现栏指示器 |
 | `TreeView` / `TreeViewItem` | Material 节点外观、原生分层容器和滚动视口 |
 | `RefreshContainer` / `RefreshVisualizer` | 原生刷新容器及 Material 圆形指示器 |
 | `Window` | 标准窗口模板，含 `PART_VisualLayerManager` |
@@ -27,9 +28,6 @@
 | `GridSplitter` | 分隔条，`OutlineVariant` 底、`Primary` 预览 |
 | `TableView` / `TableViewRow` / `TableViewColumnHeader` | 固定列头、可选行和原生列宽拖动 |
 | `TableViewCell` | 原生内容呈现，默认水平内边距 |
-
-`TabStripItem` 只有 Fluent 的标签页视觉（`TabItemHeader*` 一整套），因此**没有**在这里提供默认
-主题；`TabStrip` 本体是纯结构，已提供。
 
 ## 最小示例
 
@@ -71,6 +69,13 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 `TableView.Padding` 作用于整个表格视口。用自定义行主题时，行的水平内边距应与列头容器一致。
 参见 ControlCatalog 的 Primitives → Table Cells。
 
+## 原生标签
+
+`TabStrip` 可直接声明 `TabStripItem`，也可通过 `ItemsSource` 和 `ItemTemplate` 提供项目。
+`TabStripItem` 显示 `Content`，`TabItem` 则显示 `Header` 和 `Icon`，其页内容由 `TabControl` 呈现。
+使用 `ItemsPanel` 调整 `TabStrip` 的排列方向，使用 `Theme` 或 `ItemContainerTheme` 自定义标签项。
+选中状态可通过 `SelectedIndex` 或 `SelectedItem` 绑定。参见 ControlCatalog 的 TabControl → Route Schedule。
+
 ## 原生刷新
 
 给 `RefreshContainer` 内的滚动内容提供有限的视口。处理 `RefreshRequested` 时，异步工作可以通过
@@ -96,5 +101,5 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
   的 BodyLarge 基线负责，避免覆盖应用排版。
 - `HeaderedContentControl` / `Label` 不保留 Fluent 的 `Padding="3"`，使用 Avalonia 默认值。
 - `WindowNotificationManager` 未纳入：其语义与 [Snackbar](../Snackbar/README.md) 重叠，尚未决定归属。
-- 其余 Fluent 视觉型控件（TabItem、Calendar 等）
+- 其余 Fluent 视觉型控件（如 Calendar）
   仍需按 Material3 重做，不在本组。

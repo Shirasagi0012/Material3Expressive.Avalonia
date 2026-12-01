@@ -5,7 +5,7 @@
              x:Class="ControlCatalog.Pages.Shared.TabRowPage">
   <StackPanel Spacing="22">
     <TextBlock x:Name="NativeHeading"
-               Text="Native TabControl"
+               Text="Native Tabs"
                m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
 
     <controls:ExampleCard Title="Tabbed Content"
@@ -19,6 +19,20 @@
           <SelectableTextBlock Text="Booking BK-1048" Margin="12" />
         </TabItem>
       </TabControl>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Route Schedule"
+                          AnchorId="tabs-strip"
+                          ApiTags="TabStrip, TabStripItem, SelectedIndex">
+      <StackPanel Spacing="8">
+        <TabStrip x:Name="RouteStrip" SelectedIndex="0"
+                  x:DataType="TabStripItem" SelectedValueBinding="{Binding Tag}">
+          <TabStripItem Content="Weekday" Tag="Every 15 minutes" />
+          <TabStripItem Content="Weekend" Tag="Every 30 minutes" />
+          <TabStripItem Content="Holiday" IsEnabled="False" />
+        </TabStrip>
+        <TextBlock Text="{Binding #RouteStrip.SelectedValue}" />
+      </StackPanel>
     </controls:ExampleCard>
 
     <TextBlock x:Name="MaterialHeading"

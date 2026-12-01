@@ -11,7 +11,7 @@ public partial class TabRowPage : UserControl
     {
         InitializeComponent();
 
-        NativeHeading.Tag = new CatalogSectionAnchor("tab-control", "Native TabControl");
+        NativeHeading.Tag = new CatalogSectionAnchor("tab-control", "Native Tabs");
         MaterialHeading.Tag = new CatalogSectionAnchor("material-tab-row", "TabRow");
     }
 

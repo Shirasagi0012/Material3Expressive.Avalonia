@@ -43,6 +43,8 @@ ItemsSource 的模板应真实生成 Tab，不能让外层 ItemsControl 把任�
 原生键盘与 automation、PageTransition。模板内 PART_SelectedContentHost / PART_SelectedContentHost2
 用于原生页面呈现；仅标签栏使用 TabRowChrome 和统一 Indicator，不让页面内容参与标签色动画。
 原生 TabItem.IndicatorTemplate 被统一的 Row Indicator 槽替代。
+隐式 TabItem 复用命名主题的标题结构；它的单项指示器只在栏外或使用其他宿主模板时显示。
+即使容器显式选用隐式 TabItem 主题，Material TabControl 仍由栏绘制一个指示器。
 
 ## 测量、动画与槽
 
