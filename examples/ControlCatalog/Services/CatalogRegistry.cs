@@ -85,6 +85,9 @@ public sealed class CatalogRegistry
         Register("combo-box", "ComboBox", "Choose one item from a dropdown field.", HeroArtworkKind.Native,
             "Native/ComboBoxPage.axaml", "src/Material3Expressive/Components/ComboBox/README.md",
             _ => new ComboBoxPage());
+        Register("auto-complete-box", "AutoCompleteBox", "Complete a text entry from matching suggestions.", HeroArtworkKind.Native,
+            "Native/AutoCompleteBoxPage.axaml", "src/Material3Expressive/Components/AutoCompleteBox/README.md",
+            _ => new AutoCompleteBoxPage());
         Register("numeric-up-down", "NumericUpDown", "Edit a number by typing or stepping through allowed values.", HeroArtworkKind.Native,
             "Native/NumericUpDownPage.axaml", "src/Material3Expressive/Components/NumericUpDown/README.md",
             _ => new NumericUpDownPage());
@@ -346,6 +349,8 @@ public sealed class CatalogRegistry
                         SearchKeywords: ["password", "secure"]),
                     new("native.combo-box", "combo-box", "ComboBox", "Native dropdown selection",
                         SearchKeywords: ["select", "dropdown"]),
+                    new("native.auto-complete-box", "auto-complete-box", "AutoCompleteBox", "Text entry with suggestions",
+                        SearchKeywords: ["autocomplete", "suggestions", "filter"]),
                     new("native.numeric-up-down", "numeric-up-down", "NumericUpDown", "Numeric input and ButtonSpinner",
                         SearchKeywords: ["spinner", "number"]),
                     new("native.checkbox", "checkbox", "CheckBox", "Tri-state check box"),

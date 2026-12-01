@@ -1,0 +1,99 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type AutoCompleteBox}" TargetType="AutoCompleteBox">
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="Foreground" Value="{x:Null}" />
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentPadding}}" />
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledTextField.ContainerShape}}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DataValidationErrors Owner="{TemplateBinding}">
+            <Grid>
+              <!-- AutoCompleteBox synchronizes Text and IsDropDownOpen through the native parts. -->
+              <TextBox Name="PART_TextBox"
+                       PlaceholderText="{TemplateBinding PlaceholderText}"
+                       Classes.placeholderOverride="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Classes.foregroundOverride="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Classes.backgroundOverride="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Classes.borderOverride="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       BorderThickness="{TemplateBinding BorderThickness}"
+                       Padding="{TemplateBinding Padding}"
+                       CornerRadius="{TemplateBinding CornerRadius}"
+                       CaretIndex="{TemplateBinding CaretIndex, Mode=TwoWay}"
+                       ClearSelectionOnLostFocus="{TemplateBinding ClearSelectionOnLostFocus}"
+                       MaxLength="{TemplateBinding MaxLength}"
+                       InnerLeftContent="{TemplateBinding InnerLeftContent}"
+                       InnerRightContent="{TemplateBinding InnerRightContent}"
+                       DataValidationErrors.Errors="{TemplateBinding (DataValidationErrors.Errors)}" />
+
+              <Popup Name="PART_Popup" PlacementTarget="{TemplateBinding}"
+                     Placement="BottomEdgeAlignedLeft"
+                     MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                     MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                     IsLightDismissEnabled="True" ShouldUseOverlayLayer="True" WindowManagerAddShadowHint="False">
+                <Popup.Styles>
+                  <Style Selector="OverlayPopupHost">
+                    <Setter Property="ClipToBounds" Value="False" />
+                  </Style>
+                  <Style Selector="OverlayPopupHost /template/ LayoutTransformControl">
+                    <Setter Property="ClipToBounds" Value="False" />
+                  </Style>
+                </Popup.Styles>
+                <m3:AutoCompleteSuggestionsViewport>
+                  <m3:MaterialSurface Name="PART_SuggestionsContainer"
+                                      Background="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}"
+                                      CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}"
+                                      ShadowElevation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShadowElevation}}"
+                                      Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalPadding}}">
+                    <ListBox Name="PART_SelectingItemsControl"
+                             ItemTemplate="{TemplateBinding ItemTemplate}"
+                             ScrollViewer.IsScrollChainingEnabled="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                      <ListBox.ItemContainerTheme>
+                        <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                          <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.Text}}" />
+                          <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ItemShape}}" />
+                          <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.MinimumInteractiveSize}}" />
+                          <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineItemPadding}}" />
+                          <Setter Property="Margin" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ItemMargin}}" />
+                          <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+                          <Style Selector="^:selected">
+                            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardSelectedContainer}}" />
+                            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardSelectedContent}}" />
+                            <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.SelectedItemShape}}" />
+                          </Style>
+                          <Style Selector="^:disabled">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.DisabledText}}" />
+                            <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ItemShape}}" />
+                          </Style>
+                        </ControlTheme>
+                      </ListBox.ItemContainerTheme>
+                    </ListBox>
+                  </m3:MaterialSurface>
+                </m3:AutoCompleteSuggestionsViewport>
+              </Popup>
+            </Grid>
+          </DataValidationErrors>
+        </ControlTemplate>
+      </Setter>
+      <!-- With no override the TextBox supplies the state-specific Material brushes. -->
+      <Style Selector="^ /template/ TextBox#PART_TextBox.placeholderOverride">
+        <Setter Property="PlaceholderForeground" Value="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}}" />
+      </Style>
+      <Style Selector="^ /template/ TextBox#PART_TextBox.foregroundOverride">
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+      </Style>
+      <Style Selector="^ /template/ TextBox#PART_TextBox.backgroundOverride">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
+      </Style>
+      <Style Selector="^ /template/ TextBox#PART_TextBox.borderOverride">
+        <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

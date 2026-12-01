@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:ControlCatalog.Controls"
+             xmlns:local="using:ControlCatalog.Pages.Native"
+             x:Class="ControlCatalog.Pages.Native.AutoCompleteBoxPage">
+  <StackPanel Spacing="22">
+    <controls:ExampleCard Title="Find a Destination"
+                          AnchorId="destination-suggestions"
+                          ApiTags="AutoCompleteBox, FilterMode, MinimumPrefixLength">
+      <AutoCompleteBox MaxWidth="320"
+                       AutomationProperties.Name="Destination"
+                       PlaceholderText="Destination"
+                       ItemsSource="{x:Static local:AutoCompleteBoxPage.Destinations}"
+                       FilterMode="StartsWith"
+                       MinimumPrefixLength="2" />
+    </controls:ExampleCard>
+  </StackPanel>
+</UserControl>

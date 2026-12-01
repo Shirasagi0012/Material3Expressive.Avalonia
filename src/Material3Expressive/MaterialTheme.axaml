@@ -133,6 +133,7 @@
     <StyleInclude Source="/Components/FloatingActionButton/FloatingActionButton.axaml" />
     <StyleInclude Source="/Components/FloatingToolbar/FloatingToolbar.axaml" />
     <StyleInclude Source="/Components/TextField/TextField.axaml" />
+    <StyleInclude Source="/Components/AutoCompleteBox/AutoCompleteBox.axaml" />
     <StyleInclude Source="/Components/SearchBar/SearchBar.axaml" />
     <StyleInclude Source="/Components/SecureTextField/SecureTextField.axaml" />
     <StyleInclude Source="/Components/NumericUpDown/NumericUpDown.axaml" />

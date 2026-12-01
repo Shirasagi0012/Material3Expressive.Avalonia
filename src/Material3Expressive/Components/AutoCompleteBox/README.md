@@ -1,0 +1,24 @@
+# AutoCompleteBox
+
+`MaterialTheme` 为 Avalonia 原生 `AutoCompleteBox` 提供填充式文字输入和建议列表。
+
+## 基础用法
+
+```xml
+<AutoCompleteBox PlaceholderText="Destination"
+                 ItemsSource="{Binding Destinations}"
+                 FilterMode="StartsWith"
+                 MinimumPrefixLength="2"
+                 Text="{Binding Query}"
+                 SelectedItem="{Binding Destination}" />
+```
+
+本地数据使用 `ItemsSource`。异步数据使用原生 `AsyncPopulator`，回调接收查询文本和取消令牌。
+`IsTextCompletionEnabled` 控制行内文字补全，`MaxDropDownHeight` 可限制建议弹层的高度。
+
+## 内容槽与定制
+
+对象候选可用 `ItemTemplate` 控制建议行内容，用 `ValueMemberBinding` 提供供筛选及填入编辑器的文本。
+`InnerLeftContent` 和 `InnerRightContent` 沿用原生输入内容槽。实例可通过 `Theme` 使用自己的控件主题。
+
+Catalog 示例位于 **Native → Inputs & Selection → AutoCompleteBox**。
