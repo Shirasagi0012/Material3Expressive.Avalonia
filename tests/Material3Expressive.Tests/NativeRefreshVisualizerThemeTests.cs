@@ -38,9 +38,16 @@ public sealed class NativeRefreshVisualizerThemeTests
 
             var root = FindGrid(visualizer, "PART_Root");
             Assert.Equal(80, root.MinHeight);
-            var surface = Assert.IsType<MaterialSurface>(Assert.Single(root.Children));
+            var glyph = Assert.IsType<Avalonia.Controls.Shapes.Path>(Assert.Single(root.Children));
+            Assert.Equal(new Size(16, 16), glyph.Bounds.Size);
+
+            var surface = FindSurface(visualizer);
+            Assert.True(surface.IsVisible);
+            Assert.False(surface.ApplyTonalElevation);
             Assert.Equal(new Size(40, 40), surface.Bounds.Size);
-            Assert.Equal(3, surface.ShadowElevation);
+            Assert.Equal(0, surface.ShadowElevation);
+            Assert.Null(surface.Child);
+            Assert.Equal(1, root.Opacity);
 
             RefreshCompletionDeferral? first = null;
             RefreshCompletionDeferral? second = null;
@@ -54,12 +61,28 @@ public sealed class NativeRefreshVisualizerThemeTests
 
             Assert.Equal(RefreshVisualizerState.Idle, GetState(visualizer));
             visualizer.RequestRefresh();
+            Layout(window);
             Assert.Equal(1, requests);
             Assert.Equal(RefreshVisualizerState.Refreshing, GetState(visualizer));
+            Assert.Equal(3, surface.ShadowElevation);
+            Assert.Equal(0, root.Opacity);
+            var progress = Assert.IsType<CircularProgressIndicator>(surface.Child);
+            Assert.True(progress.IsIndeterminate);
+            Assert.Equal(16, progress.Width);
+            Assert.Equal(16, progress.Height);
+            Assert.Equal(2.5, progress.StrokeWidth);
+            Assert.Equal(ColorOf(visualizer.Foreground), progress.Color);
+
             first!.Complete();
             Assert.Equal(RefreshVisualizerState.Refreshing, GetState(visualizer));
+            Assert.Same(progress, surface.Child);
+
             second!.Complete();
+            Layout(window);
             Assert.Equal(RefreshVisualizerState.Idle, GetState(visualizer));
+            Assert.Equal(0, surface.ShadowElevation);
+            Assert.Null(surface.Child);
+            Assert.Equal(1, root.Opacity);
         }
         finally
         {
@@ -76,8 +99,8 @@ public sealed class NativeRefreshVisualizerThemeTests
         {
             var visualizer = Assert.IsType<RefreshVisualizer>(container.Visualizer);
             var root = FindGrid(visualizer, "PART_Root");
-            var surface = Assert.IsType<MaterialSurface>(Assert.Single(root.Children));
-            var glyph = Assert.IsType<Avalonia.Controls.Shapes.Path>(surface.Child);
+            var surface = FindSurface(visualizer);
+            var glyph = Assert.IsType<Avalonia.Controls.Shapes.Path>(Assert.Single(root.Children));
             var lightBackground = ColorOf(surface.Background);
             var lightForeground = ColorOf(glyph.Fill);
 
@@ -87,14 +110,82 @@ public sealed class NativeRefreshVisualizerThemeTests
             Assert.NotEqual(lightForeground, ColorOf(glyph.Fill));
             Assert.Equal(ColorOf(visualizer.Foreground), ColorOf(glyph.Fill));
 
+            RefreshCompletionDeferral? deferral = null;
+            container.RefreshRequested += (_, e) => deferral = e.GetDeferral();
+            visualizer.RequestRefresh();
+            Layout(window);
+            var progress = Assert.IsType<CircularProgressIndicator>(surface.Child);
+            var darkProgressColor = progress.Color;
+            Assert.Equal(ColorOf(visualizer.Foreground), darkProgressColor);
+
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Layout(window);
+            Assert.NotEqual(darkProgressColor, progress.Color);
+            Assert.Equal(ColorOf(visualizer.Foreground), progress.Color);
+
             visualizer.Foreground = Brushes.Fuchsia;
             Assert.Equal(Brushes.Fuchsia.Color, ColorOf(glyph.Fill));
+            Assert.Equal(Brushes.Fuchsia.Color, progress.Color);
+
+            deferral!.Complete();
+            Layout(window);
+            Assert.Null(surface.Child);
 
             var custom = new Border { Width = 24, Height = 24 };
             visualizer.Content = custom;
             Layout(window);
             Assert.Same(custom, Assert.Single(root.Children));
-            Assert.False(surface.IsAttachedToVisualTree());
+            Assert.False(surface.IsVisible);
+            Assert.Equal(0, surface.ShadowElevation);
+            Assert.Null(surface.Child);
+            Assert.Equal(1, root.Opacity);
+
+            visualizer.RequestRefresh();
+            Layout(window);
+            Assert.False(surface.IsVisible);
+            Assert.Null(surface.Child);
+            Assert.Equal(1, root.Opacity);
+            deferral!.Complete();
+            Layout(window);
+
+            visualizer.ClearValue(ContentControl.ContentProperty);
+            Layout(window);
+            Assert.IsType<Avalonia.Controls.Shapes.Path>(Assert.Single(root.Children));
+            Assert.True(surface.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DetachingWhileRefreshingUnmountsProgressIndicatorAndReattachingRestoresIt()
+    {
+        var container = CreateContainer(PullDirection.TopToBottom);
+        var window = Show(container);
+        try
+        {
+            var visualizer = Assert.IsType<RefreshVisualizer>(container.Visualizer);
+            var surface = FindSurface(visualizer);
+            RefreshCompletionDeferral? deferral = null;
+            container.RefreshRequested += (_, e) => deferral = e.GetDeferral();
+
+            visualizer.RequestRefresh();
+            Layout(window);
+            Assert.IsType<CircularProgressIndicator>(surface.Child);
+
+            window.Content = null;
+            Layout(window);
+            Assert.Null(surface.Child);
+
+            window.Content = container;
+            Layout(window);
+            Assert.IsType<CircularProgressIndicator>(surface.Child);
+
+            deferral!.Complete();
+            Layout(window);
+            Assert.Null(surface.Child);
         }
         finally
         {
@@ -133,6 +224,9 @@ public sealed class NativeRefreshVisualizerThemeTests
 
     private static Grid FindGrid(Control control, string name) =>
         Assert.Single(control.GetVisualDescendants().OfType<Grid>(), grid => grid.Name == name);
+
+    private static MaterialSurface FindSurface(Control control) =>
+        Assert.Single(control.GetVisualDescendants().OfType<MaterialSurface>(), surface => surface.Name == "PART_Surface");
 
     private static RefreshVisualizerState GetState(RefreshVisualizer visualizer) =>
         visualizer.GetValue(RefreshVisualizer.RefreshVisualizerStateProperty);

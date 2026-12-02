@@ -30,7 +30,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `TreeView.xaml` | [Layout.axaml](Layout.axaml) | 原样（背景透明） |
 | `TreeViewItem.xaml` | [TreeViewItem.axaml](TreeViewItem.axaml) | 原生部件配合 Material 行状态 |
 | `RefreshContainer.xaml` | [Layout.axaml](Layout.axaml) | 原生部件，指示器覆盖层裁剪到容器边界 |
-| `RefreshVisualizer.xaml` | [RefreshVisualizer.axaml](RefreshVisualizer.axaml) | 显示区域沿用原生部件，指示器使用 Material 表面 |
+| `RefreshVisualizer.xaml` | [RefreshVisualizer.axaml](RefreshVisualizer.axaml)、[RefreshVisualizerHost.cs](RefreshVisualizerHost.cs) | 静止 Material 表面与刷新进度环，拉动内容沿用原生 `PART_Root` |
 | `PopupRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token，去掉字体设置 |
 | `EmbeddableControlRoot.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 同上 |
 | `ThemeVariantScope.xaml` | [Infrastructure.axaml](Infrastructure.axaml) | 画刷改 Token |
@@ -136,17 +136,27 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 ### 刷新指示器模板契约
 
-- Avalonia 12.1.5 的 `PullToRefresh/RefreshContainer.cs` 决定指示器所在边及拉动轴尺寸，
-  `RefreshVisualizer.cs` 把 `Control` 内容放入 `PART_Root`，并驱动组成层的位置、旋转、透明度和缩放。
+- Avalonia 12.1.5 的 `PullToRefresh/RefreshContainer.cs` 决定指示器所在边及拉动轴尺寸（默认 100 DIP），
+  `RefreshVisualizer.cs` 把 `Control` 内容放入 `PART_Root`，并驱动内容组成层的位置、旋转、透明度和缩放。
   `RefreshRequested`、完成 deferral 及自定义 `Visualizer` 和 `Content` 仍走原生入口。
-- 默认内容在 `MaterialSurface` 中呈现 16 DIP 原生箭头。固定 AndroidX 与 Compose Multiplatform 的
-  `pulltorefresh/PullToRefresh.kt` 中，`PullToRefreshDefaults.Indicator` 使用 40 DIP 圆形表面、
-  `SurfaceContainerHigh`、`OnSurfaceVariant` 和 Level2 阴影；默认内容复用相应的
-  `Comp.PullToRefresh` Token。箭头采用原生的刷新旋转，Compose 则在拉动箭头与不确定进度之间切换。
-  `Foreground` 可显式覆盖箭头画刷，`Background` 保留原生根部件的画刷入口。
+- 固定 AndroidX 与 Compose Multiplatform 的 `pulltorefresh/PullToRefresh.kt` 中，`PullToRefreshDefaults.Indicator`
+  使用 40 DIP 圆形表面、`SurfaceContainerHigh`、`OnSurfaceVariant` 和 Level2 阴影（非 `Idle` 时启用），
+  并在刷新态切换为 16 DIP、`2.5` DIP 线宽的不确定 `CircularProgressIndicator`。
+- 模板通过 [RefreshVisualizerHost.cs](RefreshVisualizerHost.cs) 将静止的 `PART_Surface`（`ApplyTonalElevation = false`）
+  与原生 `PART_Root` 解耦，避免圆形表面与阴影随原生的内容动画一起旋转、变半透明或放大。
+  默认 `Content` 为 16 DIP、与 `CircularProgressIndicator` 线宽一致（`2.5` DIP）的圆弧箭头路径（`Stretch="None"` 保持旋转中心居中）。
+  `RefreshVisualizerHost` 仅观察公开的 `RefreshVisualizerStateProperty`、`ContentProperty` 与 `ForegroundProperty`：
+  使用默认箭头且进入 `Refreshing` 时，将 `PART_Root.Opacity` 置为 `0`（保留 `PART_Root` 尺寸供原生偏移计算），
+  并在 `PART_Surface` 内按需挂载不确定 `CircularProgressIndicator`，离开 `Refreshing` 时卸载以避免空闲帧开销；
+  非 `Idle` 时启用 `Comp.PullToRefresh.Elevation`。替换 `Content` 为自定义控件时隐藏 `PART_Surface`，完整保留原生行为。
+  `Foreground` 可显式覆盖箭头与刷新进度环颜色，`Background` 保留原生根部件的画刷入口。
 - 指示器覆盖层裁剪在宿主边界内，隐藏空闲时已被原生代码移到边界外的默认内容。
   正文沿用独立的 `PART_ContentPresenter`。
-- `NativeRefreshVisualizerThemeTests` 覆盖四个原生方向、deferral、主题变体和内容替换。
+- 已知边界：Avalonia 12.1.5 的 `RefreshInfoProvider`、`InteractionRatio` 与 `PullDirection` 均为 `internal`，
+  原生拉动仍沿用 100 DIP 槽高、线性隐式动画和固定箭头旋转，不做反射或内部状态侵入；
+  需要连续箭头弧长展开、张力曲线、弹簧回弹及与 SmoothScroll 协同的完整 M3/Expressive 下拉刷新请使用 `PullToRefreshBox`。
+- `NativeRefreshVisualizerThemeTests` 覆盖四个原生方向、deferral、空闲/刷新状态下的阴影与 `CircularProgressIndicator` 切换、
+  主题变体、`Foreground` 实时覆盖和自定义 `Content` 替换与恢复。
   `native.primitives` 的 Refresh 示例从按钮发起刷新。Headless 中，独立 Material ScrollViewer
   的触摸拖动可能被 SmoothScroll 的操作捕获；原生滚动呈现器的同一动作可发起刷新。
   实际桌面的触摸、笔和合成器动画仍需验证。
