@@ -12,7 +12,7 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect()
-        .UseWayland()
+        .UseWaylandWithFallback()
 #if DEBUG
         .WithDeveloperTools()
 #endif
