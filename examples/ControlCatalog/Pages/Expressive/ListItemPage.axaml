@@ -15,6 +15,23 @@
       </StackPanel>
     </controls:ExampleCard>
 
+    <controls:ExampleCard Title="Message Actions"
+                          AnchorId="message-actions"
+                          Description="The row toggles the preview, and the star has its own keyboard focus."
+                          ApiTags="m3:ListItem, InteractionMode, TrailingContent, m3:IconToggleButton">
+      <StackPanel Spacing="8">
+        <m3:ListItem Content="Ferry tickets" SupportingContent="Harbor office" LeadingContent="{m3:Symbol Mail}"
+                     InteractionMode="Click" Click="ToggleTicketPreview">
+          <m3:ListItem.TrailingContent>
+            <m3:IconToggleButton x:Name="TicketStar" Symbol="Star" AutomationProperties.Name="Star ferry tickets"
+                                 Theme="{StaticResource MaterialOutlinedIconToggleButtonTheme}"
+                                 CheckedChangeRequested="ChangeTicketStar" />
+          </m3:ListItem.TrailingContent>
+        </m3:ListItem>
+        <TextBlock x:Name="TicketPreview" Text="Board at Pier 4 by 08:15." IsVisible="False" />
+      </StackPanel>
+    </controls:ExampleCard>
+
     <controls:ExampleCard Title="Grouped Selection"
                           AnchorId="grouped-selection"
                           Description="The app commits each requested change and supplies the row’s position within the group."
@@ -25,6 +42,32 @@
                               CheckedChangeRequested="ChangeAlert" />
         <m3:SegmentedListItem Content="Calendar alerts" GroupIndex="1" GroupCount="2"
                               InteractionMode="MultipleSelection" CheckedChangeRequested="ChangeAlert" />
+      </StackPanel>
+    </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Select Travel Notes"
+                          AnchorId="select-travel-notes"
+                          Description="Long-press a row or hold Space to enter or leave selection mode."
+                          ApiTags="m3:ListItem, LongClick, LongClickLabel, InteractionMode, CheckedChangeRequested">
+      <StackPanel Spacing="8">
+        <StackPanel x:Name="Notes">
+          <m3:ListItem x:Name="FerryNote" Content="Ferry crossing" Tag="Walk-on passengers board at Pier 4."
+                       InteractionMode="Click" Click="ReadNote" LongClick="ToggleNoteSelectionMode"
+                       LongClickLabel="Select notes" CheckedChangeRequested="ChangeNoteSelection">
+            <m3:ListItem.TrailingContent>
+              <m3:MaterialSymbol Symbol="Check" IsVisible="{Binding #FerryNote.IsChecked}" />
+            </m3:ListItem.TrailingContent>
+          </m3:ListItem>
+          <m3:ListItem x:Name="TrailNote" Content="Trail directions" Tag="Follow the coast path to the lighthouse."
+                       InteractionMode="Click" Click="ReadNote" LongClick="ToggleNoteSelectionMode"
+                       LongClickLabel="Select notes" CheckedChangeRequested="ChangeNoteSelection">
+            <m3:ListItem.TrailingContent>
+              <m3:MaterialSymbol Symbol="Check" IsVisible="{Binding #TrailNote.IsChecked}" />
+            </m3:ListItem.TrailingContent>
+          </m3:ListItem>
+        </StackPanel>
+        <TextBlock x:Name="NoteStatus" Text="Choose a note to read." TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
     </controls:ExampleCard>
   </StackPanel>

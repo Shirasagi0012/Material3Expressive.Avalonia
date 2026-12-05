@@ -4,10 +4,11 @@
              xmlns:controls="using:ControlCatalog.Controls"
              x:Class="ControlCatalog.Pages.Expressive.DatePickerPage">
   <StackPanel Spacing="22">
-    <controls:ExampleCard Title="Calendar Date"
+    <controls:ExampleCard Title="Weekday Appointments"
                           AnchorId="calendar-date"
-                          ApiTags="m3:DatePicker, SelectedDate, DisplayMode">
-      <m3:DatePicker HorizontalAlignment="Left" />
+                          Description="Weekend dates are disabled in the calendar and show an error when typed."
+                          ApiTags="m3:DatePicker, IsDateSelectable, SelectedDate, DisplayMode">
+      <m3:DatePicker x:Name="AppointmentDate" HorizontalAlignment="Left" />
     </controls:ExampleCard>
 
     <controls:ExampleCard Title="Travel Dates"

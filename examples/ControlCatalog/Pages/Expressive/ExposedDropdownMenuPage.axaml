@@ -25,18 +25,21 @@
       </m3:ExposedDropdownMenuBox>
     </controls:ExampleCard>
 
-    <controls:ExampleCard Title="Editable Anchor"
+    <controls:ExampleCard Title="Filtered Destinations"
                           AnchorId="editable-anchor"
-                          Description="The trailing anchor opens suggestions while the field retains editing focus."
+                          Description="Letters match in order. Try “tp” for Taipei."
                           ApiTags="PrimaryEditable, SecondaryEditable, m3:ExposedDropdownMenuTrailingIcon">
-      <m3:ExposedDropdownMenuBox x:Name="CityMenu" MaxWidth="320" ExpandedChangeRequested="ChangeExpansion">
+      <m3:ExposedDropdownMenuBox x:Name="CityMenu" MaxWidth="320" ExpandedChangeRequested="ChangeCityExpansion">
         <m3:ExposedDropdownMenuBox.Menu>
-          <m3:ExposedDropdownMenu>
-            <m3:DropdownMenuItem Content="Oslo" Click="ChooseCity" />
-            <m3:DropdownMenuItem Content="Taipei" Click="ChooseCity" />
+          <m3:ExposedDropdownMenu x:Name="CitySuggestions" MaxHeight="280">
+            <m3:ExposedDropdownMenu.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <m3:DropdownMenuItem Content="{Binding}" Click="ChooseCity" />
+              </DataTemplate>
+            </m3:ExposedDropdownMenu.ItemTemplate>
           </m3:ExposedDropdownMenu>
         </m3:ExposedDropdownMenuBox.Menu>
-        <TextBox x:Name="City" m3:MaterialTextField.Label="Destination"
+        <TextBox x:Name="City" m3:MaterialTextField.Label="Destination" TextChanged="FilterCities"
                  Theme="{StaticResource MaterialFilledExposedDropdownTextFieldTheme}"
                  m3:ExposedDropdownMenuBox.AnchorType="PrimaryEditable">
           <m3:MaterialTextField.TrailingIcon>

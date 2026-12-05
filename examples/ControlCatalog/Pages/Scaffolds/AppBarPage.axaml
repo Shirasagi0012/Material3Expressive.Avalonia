@@ -6,7 +6,7 @@
   <StackPanel Spacing="22">
     <controls:ExampleCard Title="Sandbox Window"
                           AnchorId="app-bar-window"
-                          Description="A scaffold connects its bars to the body’s main scroll viewer."
+                          Description="Changing the top bar’s scroll behavior returns the trail to its first stop."
                           ApiTags="m3:MediumFlexibleTopAppBar, m3:TopAppBarScrollBehavior, m3:BottomAppBar">
       <Button Content="Open sandbox"
               m3:MaterialButton.Icon="{m3:Symbol OpenInNew}"

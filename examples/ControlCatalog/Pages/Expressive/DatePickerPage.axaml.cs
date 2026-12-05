@@ -12,6 +12,8 @@ public partial class DatePickerPage : UserControl
     public DatePickerPage()
     {
         InitializeComponent();
+        AppointmentDate.IsDateSelectable = static date =>
+            date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
     }
 
     private void OpenCalendar(object? sender, RoutedEventArgs e)

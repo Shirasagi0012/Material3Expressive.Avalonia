@@ -42,5 +42,33 @@
         </m3:TimePickerDialog>
       </StackPanel>
     </controls:ExampleCard>
+
+    <controls:ExampleCard Title="Switchable Vibrant Dialog"
+                          AnchorId="switchable-vibrant-dialog"
+                          Description="The dial and keyboard share a draft until you apply the departure time."
+                          ApiTags="m3:VibrantTimePickerDialog, m3:TimePickerDisplayModeToggle, TimePickerState, IsInputValid">
+      <StackPanel Spacing="12">
+        <Button Content="Set departure" Click="OpenDeparture" />
+        <TextBlock x:Name="Departure" Text="Departure at 14:30" />
+        <m3:VibrantTimePickerDialog x:Name="DepartureDialog" DismissRequested="DismissDeparture">
+          <Grid>
+            <m3:TimePicker x:Name="DepartureDial" Layout="Vertical" Variant="Vibrant"
+                           IsVisible="{Binding !#DepartureInput.IsVisible}" />
+            <m3:TimeInput x:Name="DepartureInput" Variant="Vibrant" IsVisible="False"
+                          State="{Binding #DepartureDial.State}" />
+          </Grid>
+          <m3:VibrantTimePickerDialog.ModeToggleButton>
+            <m3:TimePickerDisplayModeToggle x:Name="DepartureMode" Click="ToggleDepartureMode" />
+          </m3:VibrantTimePickerDialog.ModeToggleButton>
+          <m3:VibrantTimePickerDialog.ConfirmButton>
+            <Button Content="Apply" IsEnabled="{Binding #DepartureDial.State.IsInputValid}"
+                    Theme="{StaticResource MaterialTextButtonTheme}" Click="ApplyDeparture" />
+          </m3:VibrantTimePickerDialog.ConfirmButton>
+          <m3:VibrantTimePickerDialog.DismissButton>
+            <Button Content="Cancel" Theme="{StaticResource MaterialTextButtonTheme}" Click="CancelDeparture" />
+          </m3:VibrantTimePickerDialog.DismissButton>
+        </m3:VibrantTimePickerDialog>
+      </StackPanel>
+    </controls:ExampleCard>
   </StackPanel>
 </UserControl>
