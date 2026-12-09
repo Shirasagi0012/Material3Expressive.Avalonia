@@ -85,20 +85,15 @@ git -C D:\source\compose-multiplatform-core show "$($upstream.composeMultiplatfo
 - 函数过长、存在实际或具体可预见的复用，或具有清晰的独立职责时，考虑提取；不采用固定行数阈值。
 - 接受局部函数；仅服务当前方法的辅助逻辑不必提升为类成员。
 
-## 集合与表达
-
-- 非性能热点默认偏好整齐的 LINQ 链式表达；复杂转换可结合局部函数，复杂度本身不是改写为循环的充分理由。
-- 不因笼统的性能担忧增加样板；存在明确性能约束或其他写法更清楚时可以例外。
-- 不为链式外观改变执行语义或掩盖重要的状态变化。
-
 ## MVVM
 
 - 使用 CommunityToolkit.Mvvm 且工具链支持时，ViewModel 的可观察属性优先采用 `[ObservableProperty]` partial property，让源码直接呈现属性声明。
-- 生成器已能满足需求时，不手写等价的字段、访问器和通知样板；特殊行为可使用扩展机制或手写实现。
-- 此偏好不替代控件自身的 Avalonia 属性机制。
 
-## 失败与结果
+## 版本与发布
 
-- 预期内失败偏好显式状态返回，按需使用 `bool` 或自定义状态枚举，通过输出参数提供结果；失败原因影响调用者处理方式时再区分状态。
-- 不为简单失败处理引入繁琐的通用 Result/Option 包装，也不把所有异常捕获后压缩成 `false`。
-- Union 不自动引入；异步结果表达和异常边界尚无统一偏好，结合具体场景设计。
+各可发布项目在自己的 csproj 中声明包版本；外部依赖版本由相应的中央包配置管理。
+[手动发布工作流](.github/workflows/publish-nuget.yml)构建所选 ref，按各项目版本打包
+ComposeAnimation Runtime/Avalonia/TestSupport、MaterialShapes、Shadow、Roboto 与主库，
+再按依赖顺序推送至 nuget.org。发布使用 NuGet Trusted Publishing，配置见下方接入指南。
+工作流不会从 tag 名推导或统一覆盖这些版本。
+发布包的使用与版本核对见[接入指南](docs/GETTING_STARTED.md#源码接入与发布包)。
