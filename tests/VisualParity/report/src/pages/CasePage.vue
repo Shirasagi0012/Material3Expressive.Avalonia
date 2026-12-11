@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCase } from '../composables/useCase'
-import { useSample } from '../composables/useSample'
+import { useCase, useSample } from '../composables/useCase'
 import { loadSample, fileUrl } from '../data/artifacts'
 import {
   categories,

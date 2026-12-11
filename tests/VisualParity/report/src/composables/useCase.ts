@@ -1,36 +1,60 @@
-import { shallowRef, ref, watch, type ComputedRef } from 'vue'
-import { loadCase, loadEnvironment } from '../data/artifacts'
+import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue'
+import { loadCase, loadEnvironment, loadSample } from '../data/artifacts'
 import type { CaseDocument } from '../data/schema'
-export function useCase(run: ComputedRef<string>, id: ComputedRef<string>) {
-  const testCase = shallowRef<CaseDocument>(),
-    environment = shallowRef<Record<string, Record<string, string> | null>>()
-  const loading = ref(false),
+
+function useArtifact<T>(load: (signal: AbortSignal) => Promise<T> | undefined) {
+  const data = shallowRef<T>(),
+    loading = ref(false),
     error = ref('')
-  watch(
-    [run, id],
-    async (_, __, cleanup) => {
-      const controller = new AbortController()
-      cleanup(() => controller.abort())
+  watchEffect(async (cleanup) => {
+    const controller = new AbortController()
+    cleanup(() => controller.abort())
+    const { signal } = controller
+    data.value = undefined
+    error.value = ''
+    try {
+      const request = load(signal)
+      if (!request) return
       loading.value = true
-      error.value = ''
-      testCase.value = undefined
-      environment.value = undefined
-      try {
-        const [data, env] = await Promise.all([
-          loadCase(run.value, id.value, controller.signal),
-          loadEnvironment(run.value, id.value, controller.signal),
-        ])
-        if (!controller.signal.aborted) {
-          testCase.value = data
-          environment.value = env
-        }
-      } catch (e) {
-        if (!controller.signal.aborted) error.value = String(e)
-      } finally {
-        if (!controller.signal.aborted) loading.value = false
-      }
-    },
-    { immediate: true },
+      const result = await request
+      if (!signal.aborted) data.value = result
+    } catch (e) {
+      if (!signal.aborted) error.value = String(e)
+    } finally {
+      if (!signal.aborted) loading.value = false
+    }
+  })
+  return { data, loading, error }
+}
+
+export function useCase(run: Ref<string>, id: Ref<string>) {
+  const { data, loading, error } = useArtifact((signal) =>
+    Promise.all([
+      loadCase(run.value, id.value, signal),
+      loadEnvironment(run.value, id.value, signal),
+    ]),
   )
-  return { testCase, environment, loading, error }
+  return {
+    testCase: computed(() => data.value?.[0]),
+    environment: computed(() => data.value?.[1]),
+    loading,
+    error,
+  }
+}
+
+export function useSample(
+  run: Ref<string>,
+  testCase: Ref<CaseDocument | undefined>,
+  id: Ref<string>,
+) {
+  const {
+    data: sample,
+    loading,
+    error,
+  } = useArtifact((signal) =>
+    testCase.value && id.value
+      ? loadSample(run.value, testCase.value, id.value, signal)
+      : undefined,
+  )
+  return { sample, loading, error }
 }
