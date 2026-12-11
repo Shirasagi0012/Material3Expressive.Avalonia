@@ -109,6 +109,61 @@ public static class AvaloniaExtensions
         }
     }
 
+    internal static StreamGeometry? FitToBounds(this StreamGeometry geometry, Size availableSize,
+        Stretch stretch, bool center, bool isNormalized)
+    {
+        var sourceBounds = isNormalized ? new Rect(0, 0, 1, 1) : geometry.Bounds;
+        var width = availableSize.Width;
+        var height = availableSize.Height;
+
+        if (width <= 0 || height <= 0)
+            return null;
+
+        if (sourceBounds.Width <= 0 || sourceBounds.Height <= 0)
+            return null;
+
+        var sx = width / sourceBounds.Width;
+        var sy = height / sourceBounds.Height;
+
+        var max = Math.Max(sx, sy);
+        var min = Math.Min(sx, sy);
+
+        var (scaleX, scaleY) = stretch switch
+        {
+            Stretch.None => (1.0, 1.0),
+            Stretch.Fill => (sx, sy),
+            Stretch.UniformToFill => (max, max),
+            _ => (min, min)
+        };
+
+        var scaledWidth = sourceBounds.Width * scaleX;
+        var scaledHeight = sourceBounds.Height * scaleY;
+
+        var translateX = center ? (width - scaledWidth) / 2 : 0;
+        var translateY = center ? (height - scaledHeight) / 2 : 0;
+
+        var children = new Transforms();
+
+        if (sourceBounds.X != 0 || sourceBounds.Y != 0)
+            children.Add(new TranslateTransform(-sourceBounds.X, -sourceBounds.Y));
+
+        if (scaleX != 1 || scaleY != 1)
+            children.Add(new ScaleTransform(scaleX, scaleY));
+
+        if (translateX != 0 || translateY != 0)
+            children.Add(new TranslateTransform(translateX, translateY));
+
+        // Transform the clip and the painted geometry together. Avalonia may copy the
+        // underlying path here, so each view caches the fitted geometry until invalidated.
+        geometry.Transform = children.Count switch
+        {
+            0 => null,
+            1 => children[0],
+            _ => new TransformGroup { Children = children }
+        };
+        return geometry;
+    }
+
     private static void WriteCubics(
         StreamGeometryContext ctx,
         IReadOnlyList<CubicBezier> cubics,
