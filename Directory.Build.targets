@@ -1,0 +1,7 @@
+<Project>
+    <!-- Only the desktop demos that reference DiagnosticsSupport opt in. Apply after
+         their PackageReference items are declared, without adding a transitive reference. -->
+    <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+        <PackageReference Update="AvaloniaUI.DiagnosticsSupport" IncludeAssets="None" PrivateAssets="All" />
+    </ItemGroup>
+</Project>
