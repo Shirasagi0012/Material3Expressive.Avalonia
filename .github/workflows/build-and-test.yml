@@ -16,11 +16,22 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Restore solution
+      - name: Build Release with its own restore
+        run: dotnet build Material3Expressive.slnx -c Release -warnaserror
+      - name: Keep developer tools out of Release
+        shell: pwsh
+        run: |
+          $outputs = Get-ChildItem -Path src,examples,modules,tests -Recurse -File -Include *.deps.json,AvaloniaUI.DiagnosticsSupport*.dll |
+            Where-Object { $_.FullName -match '[\\/]bin[\\/]Release[\\/]' }
+          if (-not $outputs) { throw 'No Release dependency manifests found.' }
+          foreach ($file in $outputs) {
+            if ($file.Extension -eq '.dll' -or (Select-String -LiteralPath $file.FullName -Quiet -SimpleMatch 'AvaloniaUI.DiagnosticsSupport')) {
+              throw "Unexpected diagnostics dependency in $($file.FullName)"
+            }
+          }
+      - name: Restore Debug
         run: dotnet restore Material3Expressive.slnx -warnaserror
       - name: Build Debug
         run: dotnet build Material3Expressive.slnx --no-restore -warnaserror
-      - name: Build Release
-        run: dotnet build Material3Expressive.slnx -c Release --no-restore -warnaserror
       - name: Test solution
         run: dotnet test Material3Expressive.slnx --no-build --no-restore

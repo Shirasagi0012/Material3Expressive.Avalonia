@@ -134,8 +134,8 @@ ControlCatalog 是面向库使用者的**可交互使用手册**，只服务两�
 
 ```bash
 # Debug 与 Release 均须在告警视为错误下 0 Warning / 0 Error 通过
-dotnet build examples/ControlCatalog/ControlCatalog.csproj --no-restore -p:TreatWarningsAsErrors=true
-dotnet build examples/ControlCatalog/ControlCatalog.csproj -c Release --no-restore -p:TreatWarningsAsErrors=true
+dotnet build examples/ControlCatalog/ControlCatalog.csproj -c Release -p:TreatWarningsAsErrors=true
+dotnet build examples/ControlCatalog/ControlCatalog.csproj -p:TreatWarningsAsErrors=true
 
 # 检查入口、共享锚点、搜索及所有页面工厂
 dotnet test tests/Catalog.Tests --filter FullyQualifiedName~CatalogRegistryTests
