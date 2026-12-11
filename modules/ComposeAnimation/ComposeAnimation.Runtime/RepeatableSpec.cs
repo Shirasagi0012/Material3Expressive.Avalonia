@@ -97,12 +97,7 @@ public sealed class InfiniteRepeatableSpec<T> : IAnimationSpec<T>
 
 public sealed class VectorizedRepeatableSpec : IVectorizedFiniteAnimationSpec
 {
-    private readonly int _iterations;
-    private readonly IVectorizedDurationBasedAnimationSpec _animation;
-    private readonly RepeatMode _repeatMode;
-    private readonly TimeSpan _initialOffset;
-
-    private TimeSpan IterationDuration => _animation.Delay + _animation.Duration;
+    private readonly RepeatTimeline _timeline;
 
     public VectorizedRepeatableSpec(
         int iterations,
@@ -113,17 +108,14 @@ public sealed class VectorizedRepeatableSpec : IVectorizedFiniteAnimationSpec
         ArgumentOutOfRangeException.ThrowIfLessThan(iterations, 1);
         ArgumentNullException.ThrowIfNull(animation);
 
-        _iterations = iterations;
-        _animation = animation;
-        _repeatMode = repeatMode;
-        _initialOffset = TimeSpan.FromMilliseconds(initialStartOffset.Value);
+        _timeline = new RepeatTimeline(animation, repeatMode, initialStartOffset, iterations);
     }
 
     public TimeSpan GetDuration(
         ReadOnlySpan<double> initial,
         ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity)
-        => IterationDuration * _iterations - _initialOffset;
+        => _timeline.Duration;
 
     public void GetValue(
         TimeSpan playTime,
@@ -132,16 +124,7 @@ public sealed class VectorizedRepeatableSpec : IVectorizedFiniteAnimationSpec
         ReadOnlySpan<double> initialVelocity,
         Span<double> destination
     )
-    {
-        VectorValidation.Validate(initial, target, initialVelocity, destination.Length);
-        Span<double> startVelocity = stackalloc double[initial.Length];
-        _animation.GetValue(
-            RepetitionPlayTime(playTime),
-            initial,
-            target,
-            GetEffectiveInitialVelocity(playTime, initial, target, initialVelocity, startVelocity),
-            destination);
-    }
+        => _timeline.Sample(playTime, initial, target, initialVelocity, destination, velocity: false);
 
     public void GetVelocity(
         TimeSpan playTime,
@@ -150,55 +133,12 @@ public sealed class VectorizedRepeatableSpec : IVectorizedFiniteAnimationSpec
         ReadOnlySpan<double> initialVelocity,
         Span<double> destination
     )
-    {
-        VectorValidation.Validate(initial, target, initialVelocity, destination.Length);
-        Span<double> startVelocity = stackalloc double[initial.Length];
-        _animation.GetVelocity(
-            RepetitionPlayTime(playTime),
-            initial,
-            target,
-            GetEffectiveInitialVelocity(playTime, initial, target, initialVelocity, startVelocity),
-            destination);
-    }
-
-    private TimeSpan RepetitionPlayTime(TimeSpan playTime)
-    {
-        var postOffset = playTime + _initialOffset;
-        if (postOffset <= TimeSpan.Zero)
-            return TimeSpan.Zero;
-
-        var repeats = Math.Min((long)(postOffset / IterationDuration), _iterations - 1L);
-        return _repeatMode == RepeatMode.Restart || repeats % 2 == 0
-            ? postOffset - IterationDuration * repeats
-            : IterationDuration * (repeats + 1) - postOffset;
-    }
-
-    /// <summary>
-    /// The start velocity of the 2nd and subsequent iterations is the velocity at the end of the
-    /// first iteration, instead of the initial velocity.
-    /// </summary>
-    private ReadOnlySpan<double> GetEffectiveInitialVelocity(
-        TimeSpan playTime,
-        ReadOnlySpan<double> initial,
-        ReadOnlySpan<double> target,
-        ReadOnlySpan<double> initialVelocity,
-        Span<double> startVelocity)
-    {
-        if (playTime + _initialOffset <= IterationDuration)
-            return initialVelocity;
-
-        _animation.GetVelocity(IterationDuration - _initialOffset, initial, target, initialVelocity, startVelocity);
-        return startVelocity;
-    }
+        => _timeline.Sample(playTime, initial, target, initialVelocity, destination, velocity: true);
 }
 
 public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
 {
-    private readonly IVectorizedDurationBasedAnimationSpec _animation;
-    private readonly RepeatMode _repeatMode;
-    private readonly TimeSpan _initialOffset;
-
-    private TimeSpan IterationDuration => _animation.Delay + _animation.Duration;
+    private readonly RepeatTimeline _timeline;
 
     public VectorizedInfiniteRepeatableSpec(
         IVectorizedDurationBasedAnimationSpec animation,
@@ -207,9 +147,7 @@ public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
     {
         ArgumentNullException.ThrowIfNull(animation);
 
-        _animation = animation;
-        _repeatMode = repeatMode;
-        _initialOffset = TimeSpan.FromMilliseconds(initialStartOffset.Value);
+        _timeline = new RepeatTimeline(animation, repeatMode, initialStartOffset);
     }
 
     public bool IsInfinite => true;
@@ -218,7 +156,7 @@ public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
         ReadOnlySpan<double> initial,
         ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity)
-        => TimeSpan.MaxValue;
+        => _timeline.Duration;
 
     public void GetValue(
         TimeSpan playTime,
@@ -227,16 +165,7 @@ public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
         ReadOnlySpan<double> initialVelocity,
         Span<double> destination
     )
-    {
-        VectorValidation.Validate(initial, target, initialVelocity, destination.Length);
-        Span<double> startVelocity = stackalloc double[initial.Length];
-        _animation.GetValue(
-            RepetitionPlayTime(playTime),
-            initial,
-            target,
-            GetEffectiveInitialVelocity(playTime, initial, target, initialVelocity, startVelocity),
-            destination);
-    }
+        => _timeline.Sample(playTime, initial, target, initialVelocity, destination, velocity: false);
 
     public void GetVelocity(
         TimeSpan playTime,
@@ -245,15 +174,40 @@ public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
         ReadOnlySpan<double> initialVelocity,
         Span<double> destination
     )
+        => _timeline.Sample(playTime, initial, target, initialVelocity, destination, velocity: true);
+}
+
+// AndroidX VectorizedAnimationSpec.kt. Both forms use the same local clock.
+// Only a finite animation caps the repetition number at its last iteration.
+internal readonly struct RepeatTimeline(
+    IVectorizedDurationBasedAnimationSpec animation,
+    RepeatMode mode,
+    StartOffset offset,
+    int? iterations = null)
+{
+    private readonly TimeSpan _initialOffset = TimeSpan.FromMilliseconds(offset.Value);
+    private TimeSpan IterationDuration => animation.Delay + animation.Duration;
+
+    internal TimeSpan Duration => iterations is int count
+        ? IterationDuration * count - _initialOffset
+        : TimeSpan.MaxValue;
+
+    internal void Sample(
+        TimeSpan playTime,
+        ReadOnlySpan<double> initial,
+        ReadOnlySpan<double> target,
+        ReadOnlySpan<double> initialVelocity,
+        Span<double> destination,
+        bool velocity)
     {
         VectorValidation.Validate(initial, target, initialVelocity, destination.Length);
         Span<double> startVelocity = stackalloc double[initial.Length];
-        _animation.GetVelocity(
-            RepetitionPlayTime(playTime),
-            initial,
-            target,
-            GetEffectiveInitialVelocity(playTime, initial, target, initialVelocity, startVelocity),
-            destination);
+        var localTime = RepetitionPlayTime(playTime);
+        var effectiveVelocity = GetEffectiveInitialVelocity(playTime, initial, target, initialVelocity, startVelocity);
+        if (velocity)
+            animation.GetVelocity(localTime, initial, target, effectiveVelocity, destination);
+        else
+            animation.GetValue(localTime, initial, target, effectiveVelocity, destination);
     }
 
     private TimeSpan RepetitionPlayTime(TimeSpan playTime)
@@ -263,7 +217,9 @@ public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
             return TimeSpan.Zero;
 
         var repeats = (long)(postOffset / IterationDuration);
-        return _repeatMode == RepeatMode.Restart || repeats % 2 == 0
+        if (iterations is int count)
+            repeats = Math.Min(repeats, count - 1L);
+        return mode == RepeatMode.Restart || repeats % 2 == 0
             ? postOffset - IterationDuration * repeats
             : IterationDuration * (repeats + 1) - postOffset;
     }
@@ -278,7 +234,9 @@ public sealed class VectorizedInfiniteRepeatableSpec : IVectorizedAnimationSpec
         if (playTime + _initialOffset <= IterationDuration)
             return initialVelocity;
 
-        _animation.GetVelocity(IterationDuration - _initialOffset, initial, target, initialVelocity, startVelocity);
+        // The .NET specs both sample the child directly after the first iteration.
+        // AndroidX's finite spec instead re-enters its own getVelocityFromNanos here.
+        animation.GetVelocity(IterationDuration - _initialOffset, initial, target, initialVelocity, startVelocity);
         return startVelocity;
     }
 }
