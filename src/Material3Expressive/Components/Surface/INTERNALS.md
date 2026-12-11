@@ -44,6 +44,10 @@ ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未
 显式无效规格不越过它选择主题默认。资源、主题和挂载位置的更新由绑定传入，状态与动画
 生命周期仍由现有 Surface/controller 负责。
 
+[按钮高度绑定](MaterialSurface.Elevation.cs) 使用交互控制器当前挂载的动画作用域。
+普通按钮与悬浮按钮分别保留自己的高度算法，共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
+更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
+
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
 Toggle/Split 的内部选中覆盖按其额外状态接入。Avalonia Border 的自身 Render 不能覆写，且
 BorderThickness 会改变内容测量，因此描边不能简单移回 `_chrome` 或 Surface 的前置 Render。

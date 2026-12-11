@@ -33,7 +33,7 @@ namespace Material3Expressive.Components;
 /// also presents that control's ripple, state layer, and pressed-corner animation.
 /// </para>
 /// </remarks>
-public sealed class MaterialSurface : Control, ICustomHitTest
+public sealed partial class MaterialSurface : Control, ICustomHitTest
 {
     // Some consumers (DragHandle) clip a shape around a shape-independent ripple().
     // Their path changes must not replace the indication node.
@@ -719,6 +719,10 @@ public sealed class MaterialSurface : Control, ICustomHitTest
 
     internal void ResetMotion()
     {
+        _buttonElevation?.Dispose();
+        _buttonElevation = null;
+        _fabElevation?.Dispose();
+        _fabElevation = null;
         _shapeGeneration++;
         _shapeCommitPending = false;
         _shapeInteractionDeferred = false;
