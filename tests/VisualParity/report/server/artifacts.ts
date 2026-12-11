@@ -3,7 +3,7 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { resolve, relative, isAbsolute, sep } from 'node:path'
 import { parse, stringify } from 'yaml'
 import type { Plugin, ViteDevServer } from 'vite'
-import { resultSchemaVersion } from '../src/data/schema'
+import { resultSchemaVersion } from '../src/data/schema.ts'
 
 export function artifactPlugin(roots: string[]): Plugin {
   // A run key identifies its location, including custom output roots with equal folder names.
