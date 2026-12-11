@@ -1,6 +1,7 @@
-import { computed, effectScope, nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { useCase, useSample } from '../src/composables/useCase'
+import { useSampleHistory } from '../src/composables/useSampleHistory'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -25,23 +26,30 @@ function select() {
     sampleId = ref('one')
   const scope = effectScope()
   onTestFinished(() => scope.stop())
-  const [detail, selection] = scope.run(() => {
-    const key = computed(() => run.value)
-    const detail = useCase(
-      key,
-      computed(() => id.value),
-    )
+  const tab = ref('Details'),
+    navigation = ref('Samples')
+  const [detail, selection, history] = scope.run(() => {
+    const detail = useCase(run, id)
     return [
       detail,
-      useSample(
-        key,
-        detail.testCase,
-        computed(() => sampleId.value),
-      ),
+      useSample(run, detail.testCase, sampleId),
+      useSampleHistory(run, detail.testCase, tab, navigation),
     ] as const
   })!
   const request = (path: string) => requests.get(`/api/runs/${path}`)!
-  return { run, id, sampleId, detail, selection, requests, request, scope }
+  return {
+    run,
+    id,
+    sampleId,
+    detail,
+    selection,
+    history,
+    tab,
+    navigation,
+    requests,
+    request,
+    scope,
+  }
 }
 
 const index = {
@@ -117,4 +125,59 @@ it('keeps only the selected sample and clears stale errors and data on navigatio
   await vi.waitFor(() => expect(detail.error.value).toContain('Case identity'))
   expect(detail.loading.value).toBe(false)
   expect(detail.testCase.value).toBeUndefined()
+})
+
+it('loads history on demand in ordered batches and reuses only the current case', async () => {
+  const { request, requests, sampleId, id, tab, navigation, history, detail } =
+    select()
+  const ids = Array.from({ length: 9 }, (_, i) => 's' + i)
+  const samples = Object.fromEntries(ids.map((key) => [key, key + '.yaml']))
+  sampleId.value = ''
+  request('first/files/cases/a/case.yaml').send({ ...index, samples })
+  request('first/files/cases/a/environment.yaml').send({})
+  await vi.waitFor(() => expect(detail.testCase.value).toBeDefined())
+  expect(requests.size).toBe(2)
+  navigation.value = 'Fields'
+  await nextTick()
+  expect(requests.size).toBe(10)
+  expect(history.historyLoading.value).toBe(true)
+  for (const key of ids.slice(0, 8).reverse())
+    request('first/files/cases/a/' + key + '.yaml').send({
+      ...sample,
+      sample: key,
+    })
+  await vi.waitFor(() => expect(requests.size).toBe(11))
+  const last = request('first/files/cases/a/s8.yaml')
+  last.send({ ...sample, sample: 's8' })
+  await vi.waitFor(() =>
+    expect(history.allSamples.value.map((s) => s.sample)).toEqual(ids),
+  )
+  navigation.value = 'Samples'
+  tab.value = 'Trends'
+  await nextTick()
+  expect(history.historyLoading.value).toBe(false)
+  expect(request('first/files/cases/a/s8.yaml')).toBe(last)
+
+  id.value = 'b'
+  await nextTick()
+  expect(history.allSamples.value).toEqual([])
+  request('first/files/cases/b/case.yaml').send({
+    ...index,
+    metadata: { id: 'b' },
+    samples,
+  })
+  request('first/files/cases/b/environment.yaml').send({})
+  await vi.waitFor(() => expect(history.historyLoading.value).toBe(true))
+  tab.value = 'Details'
+  await nextTick()
+  for (const key of ids.slice(0, 8)) {
+    const pending = request('first/files/cases/b/' + key + '.yaml')
+    expect(pending.signal.aborted).toBe(true)
+    pending.send({ ...sample, case: 'b', sample: key })
+  }
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(request('first/files/cases/b/s8.yaml')).toBeUndefined()
+  expect(history.historyError.value).toBe('')
+  expect(history.historyLoading.value).toBe(false)
+  expect(history.allSamples.value).toEqual([])
 })
