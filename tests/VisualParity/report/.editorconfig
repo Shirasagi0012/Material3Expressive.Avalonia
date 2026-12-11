@@ -1,0 +1,4 @@
+# The Vue report uses two spaces independently of the repository's C# projects.
+[*.{ts,vue,css}]
+indent_size = 2
+tab_width = 2

@@ -123,11 +123,18 @@ export function artifactPlugin(roots: string[]): Plugin {
           const run = parse(bytes.toString('utf8'))
           if (run.state === 'running' && run.progress === 'progress.jsonl') {
             // Ignore a partial trailing append. The fixed-size index publishes the committed count.
-            const journal = await readFile(resolve(directory, 'progress.jsonl'), 'utf8').catch((error) => {
+            const journal = await readFile(
+              resolve(directory, 'progress.jsonl'),
+              'utf8',
+            ).catch((error) => {
               if (error.code === 'ENOENT') return ''
               throw error
             })
-            run.cases = journal.split('\n').slice(0, -1).slice(0, run.completedCases).map((line) => JSON.parse(line))
+            run.cases = journal
+              .split('\n')
+              .slice(0, -1)
+              .slice(0, run.completedCases)
+              .map((line) => JSON.parse(line))
             bytes = Buffer.from(stringify(run))
           }
         }
