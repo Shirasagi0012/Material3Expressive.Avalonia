@@ -23,7 +23,7 @@ internal static class PointExtensions
 
         internal double GetDistance()
         {
-            return Math.Sqrt(p.X * p.X + p.Y * p.Y);
+            return Math.Sqrt(p.GetDistanceSquared());
         }
 
         internal Point GetDirection()
