@@ -2,5 +2,12 @@
     <PropertyGroup>
         <!-- Public API XML documentation is generated, but undocumented members are intentional during the alpha line. -->
         <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+        <!--
+          Material Symbols needs SkiaSharp's variable-font instancing API, which first ships in 4.x.
+          Avalonia 12.1 declares a pre-4.0 dependency range; this repository deliberately runs it
+          against the managed/native version in Directory.Packages.props. Render tests guard this override.
+        -->
+        <NoWarn>$(NoWarn);NU1608</NoWarn>
     </PropertyGroup>
 </Project>
