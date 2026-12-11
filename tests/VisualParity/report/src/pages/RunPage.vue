@@ -1,36 +1,17 @@
 <script setup lang="ts">
 import { computed, shallowRef, ref, watch, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { useRunFilter } from '../composables/useRunFilter'
 import { loadRun } from '../data/artifacts'
 import { coverageStatuses, type Run } from '../data/schema'
 import { coverageLabels, coverageSegments, sumCoverage } from '../data/coverage'
 import StatusBadge from '../components/StatusBadge.vue'
 const route = useRoute(),
-  router = useRouter(),
   run = shallowRef<Run>(),
   error = ref('')
-const query = computed({
-  get: () => (typeof route.query.q === 'string' ? route.query.q : ''),
-  set: (q: string) => {
-    void router.replace({ query: { ...route.query, q: q || undefined } })
-  },
-})
-const suite = computed({
-  get: () => (typeof route.query.suite === 'string' ? route.query.suite : ''),
-  set: (suite: string) => {
-    void router.replace({
-      query: { ...route.query, suite: suite || undefined },
-    })
-  },
-})
-const status = computed({
-  get: () => (typeof route.query.status === 'string' ? route.query.status : ''),
-  set: (status: string) => {
-    void router.replace({
-      query: { ...route.query, status: status || undefined },
-    })
-  },
-})
+const query = useRunFilter('q')
+const suite = useRunFilter('suite')
+const status = useRunFilter('status')
 const id = computed(() => String(route.params.run))
 const totals = computed(() =>
   sumCoverage(run.value?.cases.map((c) => c.coverage) ?? []),

@@ -1,16 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRunFilter } from '../composables/useRunFilter'
 import { listRuns } from '../data/artifacts'
 import type { RunInfo } from '../data/schema'
-const route = useRoute(),
-  router = useRouter()
-const query = computed({
-  get: () => (typeof route.query.q === 'string' ? route.query.q : ''),
-  set: (q: string) => {
-    void router.replace({ query: { ...route.query, q: q || undefined } })
-  },
-})
+const query = useRunFilter('q')
 const runs = ref<RunInfo[]>([]),
   errors = ref<string[]>([]),
   loading = ref(true)
