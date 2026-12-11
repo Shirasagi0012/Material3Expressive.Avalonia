@@ -15,8 +15,8 @@
       <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
       <Setter Property="Template">
         <ControlTemplate>
-          <m3:CheckBoxLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorSize}}"
-                              IndicatorPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorPadding}}">
+          <m3:SelectionRowLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorSize}}"
+                                 IndicatorPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorPadding}}">
             <m3:MaterialSurface x:Name="PART_IndicatorSurface" Background="Transparent"
                                 StateLayerBrush="{TemplateBinding Foreground}" CornerRadius="0" FocusRingCornerRadius="6" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorPadding}}">
               <m3:CheckBoxIndicator IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorSize}}"
@@ -47,11 +47,11 @@
                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                 RecognizesAccessKey="True" TextWrapping="Wrap" />
-          </m3:CheckBoxLayout>
+          </m3:SelectionRowLayout>
         </ControlTemplate>
       </Setter>
       <!-- Like the upstream toggleable Row, native Content makes the whole row interactive. -->
-      <Style Selector="^:not(:empty) /template/ m3|CheckBoxLayout">
+      <Style Selector="^:not(:empty) /template/ m3|SelectionRowLayout">
         <Setter Property="Background" Value="Transparent" />
       </Style>
     </ControlTheme>
