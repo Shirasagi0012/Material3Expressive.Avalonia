@@ -43,7 +43,10 @@ ButtonSizesTokenSource 与各外观 TokenSource 保存基线和 TokenRef；主�
 
 例如 Medium Token → 内部 Padding 候选 → 主题级 `Button.Padding` → 内容布局；用户 Style 设置 Padding
 后切换尺寸仍保持用户配置，清除局部值后按剩余样式与当前 Token 重新合并。
-`ButtonElevation` 是含五个高度的完整配置，由主题 MultiBinding 动态组装。动画状态由各按钮的控制器持有。
+`ButtonElevation` 是含五个高度的完整配置。普通按钮、ToggleButton 和 SplitButton 两槽在主题中选择
+Filled、Tonal 或 Elevated。[ButtonElevationBindingExtension](ButtonElevationBindingExtension.cs)
+按默认、按压、焦点、悬停、禁用顺序组装 MultiBinding，各值仍由消费按钮上的 Token 绑定解析。
+动画状态由各按钮的控制器持有。
 
 ## 模板与默认值
 
