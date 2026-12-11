@@ -6,13 +6,12 @@
  */
 
 using SkiaSharp;
+using static MaterialSkiaShadow.Internal.PolygonGeometry;
 
 namespace MaterialSkiaShadow.Internal;
 
 internal static class SimplePolygonSweep
 {
-    private const float CrossTolerance = 1f / (4096f * 4096f);
-
     public static bool IsConvex(IReadOnlyList<SKPoint> polygon)
     {
         if (polygon.Count < 3)
@@ -131,14 +130,6 @@ internal static class SimplePolygonSweep
 
     private static bool Left(SKPoint first, SKPoint second) =>
         first.X < second.X || (!(first.X > second.X) && first.Y > second.Y);
-    private static SKPoint Subtract(SKPoint first, SKPoint second) => new(first.X - second.X, first.Y - second.Y);
-    private static SKPoint Add(SKPoint first, SKPoint second) => new(first.X + second.X, first.Y + second.Y);
-    private static float Cross(SKPoint first, SKPoint second) => first.X * second.Y - first.Y * second.X;
-    private static int Side(SKPoint origin, SKPoint vector, SKPoint point)
-    {
-        var cross = Cross(vector, Subtract(point, origin));
-        return MathF.Abs(cross) <= CrossTolerance ? 0 : cross > 0 ? 1 : -1;
-    }
 
     private sealed class Edge
     {
@@ -159,11 +150,11 @@ internal static class SimplePolygonSweep
             var otherEnd = Add(origin, vector);
             if (Origin.X < origin.X)
                 return otherEnd.X < end.X
-                    ? Side(Origin, Vector, origin) * Side(Origin, Vector, otherEnd) < 0
-                    : Side(Origin, Vector, origin) * Side(origin, vector, end) > 0;
+                    ? ComputeSide(Origin, Vector, origin) * ComputeSide(Origin, Vector, otherEnd) < 0
+                    : ComputeSide(Origin, Vector, origin) * ComputeSide(origin, vector, end) > 0;
             return end.X < otherEnd.X
-                ? Side(origin, vector, Origin) * Side(origin, vector, end) < 0
-                : Side(origin, vector, Origin) * Side(Origin, Vector, otherEnd) > 0;
+                ? ComputeSide(origin, vector, Origin) * ComputeSide(origin, vector, end) < 0
+                : ComputeSide(origin, vector, Origin) * ComputeSide(Origin, Vector, otherEnd) > 0;
         }
 
         public bool Intersects(Edge edge) => Intersects(edge.Origin, edge.Vector, edge.Index0, edge.Index1);
@@ -241,7 +232,7 @@ internal static class SimplePolygonSweep
                     }
                 }
                 last = direction;
-                var side = Side(current.Origin, current.Vector, current.Index0 == index0 ? end : origin);
+                var side = ComputeSide(current.Origin, current.Vector, current.Index0 == index0 ? end : origin);
                 if (side == 0)
                     return false;
                 direction = side < 0 ? 1 : 0;
@@ -270,7 +261,7 @@ internal static class SimplePolygonSweep
                     found = current;
                     break;
                 }
-                var side = Side(current.Origin, current.Vector, current.Index1 == index1 ? origin : end);
+                var side = ComputeSide(current.Origin, current.Vector, current.Index1 == index1 ? origin : end);
                 if (side == 0)
                     return false;
                 current = current.Children[side < 0 ? 1 : 0];
@@ -312,7 +303,7 @@ internal static class SimplePolygonSweep
                 }
                 else
                 {
-                    var side = Side(current.Origin, current.Vector, current.Index1 == index1 ? origin : end);
+                    var side = ComputeSide(current.Origin, current.Vector, current.Index1 == index1 ? origin : end);
                     if (side == 0)
                         return false;
                     direction = side < 0 ? 1 : 0;

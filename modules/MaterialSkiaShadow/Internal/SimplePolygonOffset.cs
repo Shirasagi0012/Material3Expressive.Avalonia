@@ -4,6 +4,7 @@
  * found in the LICENSE.Skia.txt file.
  */
 using SkiaSharp;
+using static MaterialSkiaShadow.Internal.PolygonGeometry;
 
 namespace MaterialSkiaShadow.Internal;
 
@@ -13,9 +14,6 @@ namespace MaterialSkiaShadow.Internal;
 /// </summary>
 internal static class SimplePolygonOffset
 {
-    private const float NearlyZero = 1f / 4096f;
-    private const float CrossTolerance = NearlyZero * NearlyZero;
-
     public static bool TryCreate(
         IReadOnlyList<SKPoint> input,
         float offset,
@@ -116,7 +114,7 @@ internal static class SimplePolygonOffset
                     previousEdge = goBack;
                 }
                 else if (current.TValue > -float.MaxValue &&
-                         EqualsWithinTolerance(intersection, current.Intersection, 1e-6f))
+                         EqualsWithinTolerance(intersection, current.Intersection, IntersectionTolerance))
                 {
                     break;
                 }
@@ -174,21 +172,20 @@ internal static class SimplePolygonOffset
         if (head < 0 || remaining == 0 || remaining >= ushort.MaxValue)
             return false;
 
-        const float cleanupTolerance = 0.01f;
         polygon.Add(edges[head].Intersection);
         polygonIndices.Add(edges[head].Index);
         currentEdge = edges[head].Next;
         while (currentEdge != head)
         {
             var edge = edges[currentEdge];
-            if (!EqualsWithinTolerance(edge.Intersection, polygon[^1], cleanupTolerance))
+            if (!EqualsWithinTolerance(edge.Intersection, polygon[^1], CleanupTolerance))
             {
                 polygon.Add(edge.Intersection);
                 polygonIndices.Add(edge.Index);
             }
             currentEdge = edge.Next;
         }
-        if (polygon.Count > 1 && EqualsWithinTolerance(polygon[0], polygon[^1], cleanupTolerance))
+        if (polygon.Count > 1 && EqualsWithinTolerance(polygon[0], polygon[^1], CleanupTolerance))
         {
             polygon.RemoveAt(polygon.Count - 1);
             polygonIndices.RemoveAt(polygonIndices.Count - 1);
@@ -270,85 +267,6 @@ internal static class SimplePolygonOffset
             out intersection, out firstParameter, out secondParameter);
     }
 
-    private static bool TryIntersect(
-        SKPoint firstOrigin,
-        SKPoint firstVector,
-        SKPoint secondOrigin,
-        SKPoint secondVector,
-        out SKPoint intersection,
-        out float firstParameter,
-        out float secondParameter)
-    {
-        var delta = Subtract(secondOrigin, firstOrigin);
-        var denominator = Cross(firstVector, secondVector);
-        var denominatorPositive = denominator > 0;
-        float firstNumerator;
-        float secondNumerator;
-        if (MathF.Abs(denominator) <= CrossTolerance)
-        {
-            if (MathF.Abs(Cross(delta, firstVector)) > CrossTolerance ||
-                MathF.Abs(Cross(delta, secondVector)) > CrossTolerance)
-                return Failure(out intersection, out firstParameter, out secondParameter);
-
-            var firstLengthSquared = Dot(firstVector, firstVector);
-            if (!Usable(firstVector, firstLengthSquared))
-            {
-                var secondLengthSquared = Dot(secondVector, secondVector);
-                if (!Usable(secondVector, secondLengthSquared))
-                {
-                    if (!float.IsFinite(delta.X) || !float.IsFinite(delta.Y) || (delta.X == 0 && delta.Y == 0))
-                    {
-                        intersection = firstOrigin;
-                        firstParameter = secondParameter = 0;
-                        return true;
-                    }
-                    return Failure(out intersection, out firstParameter, out secondParameter);
-                }
-                secondNumerator = Dot(secondVector, Multiply(delta, -1));
-                denominator = secondLengthSquared;
-                if (Outside(secondNumerator, denominator, true))
-                    return Failure(out intersection, out firstParameter, out secondParameter);
-                firstNumerator = 0;
-            }
-            else
-            {
-                firstNumerator = Dot(firstVector, delta);
-                denominator = firstLengthSquared;
-                secondNumerator = 0;
-                if (Outside(firstNumerator, denominator, true))
-                {
-                    var secondLengthSquared = Dot(secondVector, secondVector);
-                    if (!Usable(secondVector, secondLengthSquared))
-                        return Failure(out intersection, out firstParameter, out secondParameter);
-                    var old = firstNumerator;
-                    firstNumerator = Dot(firstVector, Add(delta, secondVector));
-                    secondNumerator = denominator;
-                    if (Outside(firstNumerator, denominator, true))
-                    {
-                        if (firstNumerator * old > 0)
-                            return Failure(out intersection, out firstParameter, out secondParameter);
-                        firstNumerator = 0;
-                        secondNumerator = Dot(secondVector, Multiply(delta, -1));
-                        denominator = secondLengthSquared;
-                    }
-                }
-            }
-        }
-        else
-        {
-            firstNumerator = Cross(delta, secondVector);
-            secondNumerator = Cross(delta, firstVector);
-            if (Outside(firstNumerator, denominator, denominatorPositive) ||
-                Outside(secondNumerator, denominator, denominatorPositive))
-                return Failure(out intersection, out firstParameter, out secondParameter);
-        }
-
-        firstParameter = firstNumerator / denominator;
-        secondParameter = secondNumerator / denominator;
-        intersection = Add(firstOrigin, Multiply(firstVector, firstParameter));
-        return true;
-    }
-
     private static float CrossingDistance(Edge first, Edge second)
     {
         var denominator = Cross(first.Vector, second.Vector);
@@ -367,62 +285,6 @@ internal static class SimplePolygonOffset
         if (index == head)
             head = edge.Next == index ? -1 : edge.Next;
     }
-
-    private static int Winding(IReadOnlyList<SKPoint> points)
-    {
-        if (points.Count < 3)
-            return 0;
-        var area = 0f;
-        var previous = Subtract(points[1], points[0]);
-        for (var index = 2; index < points.Count; index++)
-        {
-            var current = Subtract(points[index], points[0]);
-            area += Cross(previous, current);
-            previous = current;
-        }
-        return MathF.Abs(area) <= CrossTolerance ? 0 : area > 0 ? 1 : -1;
-    }
-
-    private static int ComputeSide(SKPoint origin, SKPoint vector, SKPoint point)
-    {
-        var value = Cross(vector, Subtract(point, origin));
-        return MathF.Abs(value) <= CrossTolerance ? 0 : value > 0 ? 1 : -1;
-    }
-
-    private static bool TrySetLength(SKPoint point, float length, out SKPoint result)
-    {
-        var magnitude = Math.Sqrt((double)point.X * point.X + (double)point.Y * point.Y);
-        var scale = length / magnitude;
-        result = new SKPoint((float)(point.X * scale), (float)(point.Y * scale));
-        return float.IsFinite(result.X) && float.IsFinite(result.Y) && (result.X != 0 || result.Y != 0);
-    }
-
-    private static bool Failure(out SKPoint point, out float first, out float second)
-    {
-        point = default;
-        first = second = default;
-        return false;
-    }
-
-    private static bool Outside(float numerator, float denominator, bool positive) =>
-        positive ? numerator < 0 || numerator > denominator : numerator > 0 || numerator < denominator;
-    private static bool Usable(SKPoint vector, float lengthSquared) =>
-        float.IsFinite(vector.X) && float.IsFinite(vector.Y) && lengthSquared != 0;
-    // Despite its name, the no-tolerance SkPointPriv overload tests CanNormalize, which in
-    // the pinned version only rejects non-finite or exactly zero vectors. An epsilon here
-    // changes edge removal and whether low-elevation contours fall back to blur.
-    private static bool EqualsWithinTolerance(SKPoint first, SKPoint second)
-    {
-        var delta = Subtract(first, second);
-        return !float.IsFinite(delta.X) || !float.IsFinite(delta.Y) || (delta.X == 0 && delta.Y == 0);
-    }
-    private static bool EqualsWithinTolerance(SKPoint first, SKPoint second, float tolerance) =>
-        MathF.Abs(first.X - second.X) <= tolerance && MathF.Abs(first.Y - second.Y) <= tolerance;
-    private static float Dot(SKPoint first, SKPoint second) => first.X * second.X + first.Y * second.Y;
-    private static float Cross(SKPoint first, SKPoint second) => first.X * second.Y - first.Y * second.X;
-    private static SKPoint Add(SKPoint first, SKPoint second) => new(first.X + second.X, first.Y + second.Y);
-    private static SKPoint Subtract(SKPoint first, SKPoint second) => new(first.X - second.X, first.Y - second.Y);
-    private static SKPoint Multiply(SKPoint point, float value) => new(point.X * value, point.Y * value);
 
     private sealed class Edge
     {
