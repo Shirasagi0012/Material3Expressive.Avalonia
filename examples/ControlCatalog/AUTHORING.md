@@ -59,7 +59,8 @@ ControlCatalog 是面向库使用者的**可交互使用手册**，只服务两�
 
 ## 3. 五章目录归属与路由规则
 
-所有页面在 [CatalogRegistry.cs](Services/CatalogRegistry.cs) 中统一注册，分离侧栏入口 `EntryId` 与规范页面 `PageId`：
+每章在 `Services/CatalogRegistry.<章节目录名>.cs` 维护分组、入口和页面工厂，例如 [Native](Services/CatalogRegistry.Native.cs) 和 [Expressive](Services/CatalogRegistry.Expressive.cs)。
+[CatalogRegistry](Services/CatalogRegistry.cs) 从章节顺序生成导航和搜索索引。启动参数先匹配入口 `EntryId`，再按 `PageId` 选择目录中第一个入口，忽略大小写。
 
 | 章节 | Rail 标签 | 归属规则 | 页面文件目录 |
 | --- | --- | --- | --- |
@@ -75,7 +76,7 @@ ControlCatalog 是面向库使用者的**可交互使用手册**，只服务两�
 
 - **保持单个共享页面**（放在 `Pages/Shared/`），不要拆成两页或复制示例。
 - 在第 2 章与第 3 章分别注册各自的 `EntryId`，标记 `IsSharedEntry: true`，指向同一个 `PageId`；第 3 章入口通过 `AnchorId` 定位到页内 `m3:` 小节。
-- 在 `Register(...)` 中填写简洁的 `DualEntryGuide`，说明两种入口的选型边界。
+- 在第 3 章用 `Page(...)` 定义页面并填写 `dualEntryGuide`。第 2 章只添加引用同一个页面 ID 常量的 `CatalogNavEntry`，保留原生入口的标签与锚点。
 
 ### 3.2 同场景异构实现
 
@@ -126,7 +127,7 @@ ControlCatalog 是面向库使用者的**可交互使用手册**，只服务两�
 接入步骤：
 
 1. 在对应章节目录新建 `<Name>Page.axaml` 与 `<Name>Page.axaml.cs`（带无参构造函数）。
-2. 在 [CatalogRegistry.cs](Services/CatalogRegistry.cs) 的 `RegisterPages()` 中将对应的 `RegisterPlanned(...)` 替换为 `Register(...)`，补上 `SourcePath` 与 `CreateContent`。
+2. 在所属章节分组中用 `Page(new(...), ...)` 同时声明入口和工厂。默认页标题取入口标签，独立标题用 `title` 指定。源码路径按工厂返回类型的命名空间和类名生成，保持与实际目录一致。
 3. 如涉及独立沙盒窗口，派生 `SandboxWindow` 并在页面卡片中通过 `SandboxWindows.OpenOrActivate` 启动。
 4. 执行编译与冒烟验证：
 
@@ -134,6 +135,9 @@ ControlCatalog 是面向库使用者的**可交互使用手册**，只服务两�
 # Debug 与 Release 均须在告警视为错误下 0 Warning / 0 Error 通过
 dotnet build examples/ControlCatalog/ControlCatalog.csproj --no-restore -p:TreatWarningsAsErrors=true
 dotnet build examples/ControlCatalog/ControlCatalog.csproj -c Release --no-restore -p:TreatWarningsAsErrors=true
+
+# 检查入口、共享锚点、搜索及所有页面工厂
+dotnet test tests/Catalog.Tests --filter FullyQualifiedName~CatalogRegistryTests
 
 # 直达目标入口验证渲染、滚动高亮、明暗/种子色/Compact/RTL 切换
 dotnet run --project examples/ControlCatalog/ControlCatalog.csproj --no-build -- --entry <entry-id>
