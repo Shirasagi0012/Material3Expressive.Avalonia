@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -15,7 +14,6 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
-using Material3Expressive.Foundation.Typography;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 using TextStyle = Material3Expressive.Foundation.Typography.TextStyle;
 
@@ -135,17 +133,8 @@ internal sealed class ComboBoxField : Panel
     private double Lerp(double a, double b, double progress) => Round(a + (b - a) * progress);
     private Color PaintedLabelColor => _labelColor?.Value ?? ColorOf(LabelBrush);
 
-    private double MinimizedLabelLineHeight
-    {
-        get
-        {
-            var height = _floatingLabelStyle.GetValue(TextBlock.LineHeightProperty);
-            if (double.IsFinite(height) && height >= 0) return height;
-            if (double.IsNaN(height) && DefaultMinimizedLabelLineHeight is { } fallback && double.IsFinite(fallback) && fallback >= 0)
-                return fallback;
-            return 0;
-        }
-    }
+    private double MinimizedLabelLineHeight =>
+        TextFieldLabelPresenter.GetMinimizedLineHeight(_floatingLabelStyle, DefaultMinimizedLabelLineHeight);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -274,10 +263,7 @@ internal sealed class ComboBoxField : Panel
 
     private void LabelEndpointChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TextElement.FontFamilyProperty || e.Property == TextElement.FontSizeProperty ||
-            e.Property == TextElement.FontWeightProperty || e.Property == TextElement.FontStyleProperty ||
-            e.Property == TextElement.FontStretchProperty || e.Property == TextElement.LetterSpacingProperty ||
-            e.Property == TextBlock.LineHeightProperty || e.Property == TextBlock.TextAlignmentProperty)
+        if (TextFieldLabelPresenter.IsEndpointProperty(e.Property))
             UpdateSlots();
     }
 
@@ -295,11 +281,7 @@ internal sealed class ComboBoxField : Panel
         _trailingContent.IsVisible = customTrailing;
         _arrow.IsVisible = !customTrailing && MaterialComboBox.GetShowDropDownArrow(_owner);
         _trailing.IsVisible = customTrailing || _arrow.IsVisible;
-        var labelColor = new SolidColorBrush(PaintedLabelColor);
-        var labelStyle = TextFieldLayout.InterpolateLabelStyle(_expandedLabelStyle, _floatingLabelStyle, _labelProgress?.Value ?? LabelTarget)
-            ?? MaterialText.GetStyle(_label) ?? TextStyle.Empty;
-        MaterialText.SetStyle(_label, labelStyle with { Foreground = labelColor });
-        _label.Foreground = labelColor;
+        TextFieldLabelPresenter.ApplyStyle(_label, _expandedLabelStyle, _floatingLabelStyle, LabelProgress, PaintedLabelColor);
         _supporting.IsVisible = _supporting.Content != null;
         var hasPrefix = _prefix.Content != null || _prefix.ContentTemplate != null;
         var hasSuffix = _suffix.Content != null || _suffix.ContentTemplate != null;

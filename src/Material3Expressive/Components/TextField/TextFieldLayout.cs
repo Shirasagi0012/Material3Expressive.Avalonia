@@ -4,7 +4,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -14,9 +13,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
-using Material3Expressive.Foundation.Typography;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
-using TextStyle = Material3Expressive.Foundation.Typography.TextStyle;
 
 namespace Material3Expressive.Components;
 
@@ -207,13 +204,7 @@ internal sealed partial class TextFieldLayout : Panel
         _trailing.Content = useTrailingIcon ? trailingIcon : _owner.InnerRightContent;
         _trailing.ContentTemplate = useTrailingIcon ? trailingIconTemplate : null;
         _placeholder.SetCurrentValue(ContentPresenter.ContentProperty, MaterialTextField.GetPlaceholder(_owner) ?? _owner.PlaceholderText);
-        var labelColor = new SolidColorBrush(PaintedLabelColor);
-        var labelStyle = InterpolateLabelStyle(_expandedLabelStyle, _floatingLabelStyle, LabelProgress)
-            ?? MaterialText.GetStyle(_label) ?? TextStyle.Empty;
-        // Even while invalid metrics hold the previous typography, update the content scope's
-        // color: child TextBlocks consume its Foreground projection above native inheritance.
-        MaterialText.SetStyle(_label, labelStyle with { Foreground = labelColor });
-        _label.Foreground = labelColor;
+        TextFieldLabelPresenter.ApplyStyle(_label, _expandedLabelStyle, _floatingLabelStyle, LabelProgress, PaintedLabelColor);
         _leading.IsVisible = _leading.Content != null || _leading.ContentTemplate != null;
         _trailing.IsVisible = _trailing.Content != null || _trailing.ContentTemplate != null;
         _supporting.IsVisible = _supporting.Content != null;
@@ -229,61 +220,12 @@ internal sealed partial class TextFieldLayout : Panel
 
     private void LabelEndpointChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TextElement.FontFamilyProperty || e.Property == TextElement.FontSizeProperty ||
-            e.Property == TextElement.FontWeightProperty || e.Property == TextElement.FontStyleProperty ||
-            e.Property == TextElement.FontStretchProperty || e.Property == TextElement.LetterSpacingProperty ||
-            e.Property == TextBlock.LineHeightProperty || e.Property == TextBlock.TextAlignmentProperty)
+        if (TextFieldLabelPresenter.IsEndpointProperty(e.Property))
             UpdateSlots();
     }
 
-    // Each endpoint is projected independently by MaterialText, with native Avalonia inheritance
-    // and precedence. Read only these unanimated inputs; native overrides on Label remain above
-    // its interpolated MaterialText.Style and clearing them exposes the current progress immediately.
-    internal static TextStyle? InterpolateLabelStyle(ContentPresenter expanded, ContentPresenter floating, float progress)
-    {
-        var p = Math.Clamp(progress, 0f, 1f);
-        var expandedLineHeight = expanded.GetValue(TextBlock.LineHeightProperty);
-        var floatingLineHeight = floating.GetValue(TextBlock.LineHeightProperty);
-        // NaN is Avalonia's explicit automatic line height; it cannot be numerically interpolated.
-        // Preserve endpoints with the same discrete boundary as Compose lerpTextUnitInheritable.
-        // Infinity is invalid configuration, not automatic line height: keep the previous output
-        // until the inputs recover rather than projecting a non-finite length into text layout.
-        if (double.IsInfinity(expandedLineHeight) || double.IsInfinity(floatingLineHeight))
-            return null;
-        var lineHeight = double.IsNaN(expandedLineHeight) || double.IsNaN(floatingLineHeight)
-            ? p < .5f ? expandedLineHeight : floatingLineHeight
-            : MathUtils.Lerp(expandedLineHeight, floatingLineHeight, p);
-        return new TextStyle
-        {
-            FontSize = MathUtils.Lerp(expanded.FontSize, floating.FontSize, p),
-            LineHeight = lineHeight,
-            LetterSpacing = MathUtils.Lerp(expanded.GetValue(TextElement.LetterSpacingProperty), floating.GetValue(TextElement.LetterSpacingProperty), p),
-            FontWeight = (FontWeight)MathUtils.RoundToInt(MathUtils.Lerp((int)expanded.FontWeight, (int)floating.FontWeight, p)),
-            FontFamily = p < 0.5 ? expanded.FontFamily : floating.FontFamily,
-            FontStyle = p < 0.5 ? expanded.FontStyle : floating.FontStyle,
-            // Avalonia's additional font-stretch field uses the same discrete endpoint boundary.
-            FontStretch = p < 0.5 ? expanded.FontStretch : floating.FontStretch,
-            TextAlignment = (p < 0.5 ? expanded : floating).GetValue(TextBlock.TextAlignmentProperty),
-        };
-    }
-
-    // TextFieldImpl.minimizedLabelHalfHeight uses the small role's line height, with its
-    // dedicated type-scale fallback for an unspecified/automatic height. This geometry value
-    // must not flow back into the typography endpoints. Missing/invalid fallback reserves no
-    // extra space until configuration recovers; it is not a substitute font metric.
-    internal double MinimizedLabelLineHeight
-    {
-        get
-        {
-            var height = _floatingLabelStyle.GetValue(TextBlock.LineHeightProperty);
-            if (double.IsFinite(height) && height >= 0)
-                return height;
-            if (double.IsNaN(height) && DefaultMinimizedLabelLineHeight is { } fallback &&
-                double.IsFinite(fallback) && fallback >= 0)
-                return fallback;
-            return 0;
-        }
-    }
+    internal double MinimizedLabelLineHeight =>
+        TextFieldLabelPresenter.GetMinimizedLineHeight(_floatingLabelStyle, DefaultMinimizedLabelLineHeight);
 
     private void InvalidateDecoration(Size? size = null)
     {
