@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, shallowRef, ref, watch, onUnmounted } from 'vue'
+import { computed, shallowRef, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { createRunPoll } from '../data/runPoll'
 import { useRunFilter } from '../composables/useRunFilter'
 import { loadRun } from '../data/artifacts'
 import { coverageStatuses, type Run } from '../data/schema'
@@ -33,37 +34,27 @@ const visible = computed(
         (!status.value || c.status === status.value),
     ) ?? [],
 )
-let timer: ReturnType<typeof setInterval> | undefined
 watch(
   id,
-  async (_, __, cleanup) => {
-    const controller = new AbortController()
-    cleanup(() => {
-      controller.abort()
-      clearInterval(timer)
-    })
+  async (key, _, cleanup) => {
     run.value = undefined
     error.value = ''
-    let pending = false
-    async function refresh() {
-      if (pending) return
-      pending = true
-      try {
-        const result = await loadRun(id.value, controller.signal)
-        if (!controller.signal.aborted) run.value = result
+    const poll = createRunPoll(
+      (signal) => loadRun(key, signal),
+      (result) => {
+        run.value = result
         error.value = ''
-      } catch (e) {
-        if (!controller.signal.aborted) error.value = String(e)
-      } finally {
-        pending = false
-      }
-    }
-    await refresh()
-    if (!controller.signal.aborted) timer = setInterval(refresh, 5000)
+      },
+      (message) => {
+        error.value = message
+      },
+    )
+    cleanup(poll.stop)
+    await poll.refresh()
+    poll.schedule()
   },
   { immediate: true },
 )
-onUnmounted(() => clearInterval(timer))
 </script>
 <template>
   <main class="suite">
