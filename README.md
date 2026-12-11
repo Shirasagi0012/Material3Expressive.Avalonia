@@ -55,7 +55,8 @@ dotnet run --project src/Material3Expressive.Catalog --no-restore
 
 PR 和 `main` 的 Windows CI 用 .NET 10 构建 Debug、Release，检查 Release 产物不含诊断工具，并运行解决方案内全部测试。
 构建将告警视为错误。控件测试通过固定 Avalonia 平台接口投递带时间戳的原始触摸事件，
-仅该测试项目保留 SDK 的 `AVA3001` 提示。VisualParity 双端捕获的独立运行方式见[测试文档](tests/VisualParity/README.md)。
+仅该测试项目保留 SDK 的 `AVA3001` 提示。CI 还使用 Node.js 24 检查 VisualParity 报告的格式、测试和构建，
+用 .NET 测试输出验证报告的 PNG 比较。双端捕获的独立运行方式见[测试文档](tests/VisualParity/README.md)。
 
 ## 版本与发布
 

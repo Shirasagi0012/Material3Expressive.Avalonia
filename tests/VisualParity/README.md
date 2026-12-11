@@ -252,6 +252,13 @@ npm --prefix tests/VisualParity/report run preview
 ```
 
 `preview` 也启用产物插件，浏览构建后的同一个应用。`dist/` 是应用构建结果，不写入每个 run。
+
+CI 让 .NET 的 `RasterAssetsRemainIndependentAfterCaptureSourcesAreMoved` 测试把两像素用例写入
+`PARITY_REPORT_TEST_EXPORT` 指定的新目录下的 `cases/test.files`。前端测试通过
+`PARITY_REPORT_TEST_RUN` 读取同一根目录。该检查使用正式结果写入器和读图逻辑，无需 JVM。
+本地可直接把 `PARITY_REPORT_TEST_RUN` 指向有成对截图的完整运行目录，执行 `npm --prefix tests/VisualParity/report test`
+复核截图与区域指标。已有运行目录只用于读取，导出变量仅供 .NET 测试生成新用例。
+
 PNG 固定为 sRGB 8-bit straight alpha，取色通过 fast-png 直接解码，Canvas 只负责展示。
 阈值和区域分析是诊断视图，不修改运行时判断；整数超出 JavaScript 安全范围时保留 BigInt，原始值不舍入。
 

@@ -264,7 +264,9 @@ public class ResultFilesTests
         var a = Image("avalonia", actualDirectory, 129);
         var diff = Path.Combine(source, "comparison");
         var comparison = ParityComparison.Run(Metadata, e, a, expectedDirectory, actualDirectory, diff);
-        var directory = Temp();
+        // Let the report tests read the same YAML and PNGs after both capture sources move.
+        var export = Environment.GetEnvironmentVariable("PARITY_REPORT_TEST_EXPORT");
+        var directory = string.IsNullOrWhiteSpace(export) ? Temp() : Path.Combine(export, "cases", Metadata.Id);
         var published = ResultFiles.Write(directory, Metadata, comparison, e, a, expectedDirectory, actualDirectory, diff);
         Directory.Move(source, source + "-unavailable");
         var result = ResultFiles.Read(directory);

@@ -11,8 +11,12 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
+    env:
+      REPORT_FIXTURE: ${{ github.workspace }}/artifacts/ci/report-fixture
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -34,4 +38,20 @@ jobs:
       - name: Build Debug
         run: dotnet build Material3Expressive.slnx --no-restore -warnaserror
       - name: Test solution
+        env:
+          PARITY_REPORT_TEST_EXPORT: ${{ env.REPORT_FIXTURE }}
         run: dotnet test Material3Expressive.slnx --no-build --no-restore
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked report dependencies
+        run: npm --prefix tests/VisualParity/report ci --ignore-scripts --no-audit --no-fund
+      - name: Check report formatting
+        run: npm --prefix tests/VisualParity/report run format:check
+      - name: Test report against .NET output
+        env:
+          PARITY_REPORT_TEST_RUN: ${{ env.REPORT_FIXTURE }}
+        run: npm --prefix tests/VisualParity/report test -- --reporter=verbose
+      - name: Build report
+        run: npm --prefix tests/VisualParity/report run build
