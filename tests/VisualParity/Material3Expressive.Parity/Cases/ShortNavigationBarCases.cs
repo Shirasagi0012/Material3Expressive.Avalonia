@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using BarMarker = Material3Expressive.Parity.NavigationMarker;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -180,8 +181,8 @@ public sealed class ShortNavigationBarCases
                 host.Window.Resources[Sys.Motion.Spring.SpatialDefaultDamping] = 0.9d;
                 host.Window.Resources[Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
             }
-            icon = new BarMarker { PreferredWidth = config.IconWidth, PreferredHeight = config.IconHeight, Icon = true };
-            label = new BarMarker { PreferredWidth = config.LabelWidth, PreferredHeight = config.LabelHeight };
+            icon = new BarMarker(config.IconWidth, config.IconHeight, icon: true);
+            label = new BarMarker(config.LabelWidth, config.LabelHeight);
             Item = new ShortNavigationBarItem { Icon = icon, Label = config.Labels == "none" ? null : label,
                 IconPosition = config.Position == "start" ? NavigationItemIconPosition.Start : NavigationItemIconPosition.Top, IsSelected = config.Selected, IsEnabled = config.Enabled };
             if (config.CustomColors)
@@ -208,12 +209,12 @@ public sealed class ShortNavigationBarCases
                 {
                     bar.Background = config.Container == "primary" ? new SolidColorBrush(Color.Parse("#6750A4")) : Brushes.Magenta;
                     if (config.Container == "override") bar.Foreground = Brushes.Cyan;
-                    bar.Items.Add(contentMarker = new BarMarker { PreferredWidth = 32, PreferredHeight = 16 });
+                    bar.Items.Add(contentMarker = new BarMarker(32, 16));
                 }
                 if (config.Container == "surface") bar.Background = new SolidColorBrush(Color.Parse("#FEF7FF"));
                 for (var index = 0; index < config.Count; index++)
                 {
-                    var item = index == 0 ? Item : new ShortNavigationBarItem { IconPosition = Item.IconPosition, Icon = new BarMarker { PreferredWidth = 24, PreferredHeight = 24, Icon = true } };
+                    var item = index == 0 ? Item : new ShortNavigationBarItem { IconPosition = Item.IconPosition, Icon = new BarMarker(24, 24, icon: true) };
                     bar.Items.Add(item); items.Add(item);
                 }
                 content = config.DirectWidth ? bar : new Border { Width = config.Width, Child = bar };
@@ -253,12 +254,8 @@ public sealed class ShortNavigationBarCases
                     Measurement.Flag("selected", item.IsSelected, definition: "navigation-item.selected", source: "ShortNavigationBarItem.IsSelected"),
                     Measurement.Flag("enabled", item.IsEffectivelyEnabled, definition: "navigation-item.enabled", source: "InputElement.IsEffectivelyEnabled"),
                     .. index == 0 ? new[] { Measurement.Numeric("clicks", clicks, "count", definition: "navigation-item.click-callback-count") } : []]));
-            void Marker(string id, BarMarker marker, string parent = "item")
-            {
-                var brush = (ISolidColorBrush)TextElement.GetForeground(marker)!;
-                points.Add(new(id, id, parent, [.. Geometry(marker), Measurement.Vector("color", "color", [brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A],
-                    "srgba8", "none", "properties", "navigation-item.content-inherited-srgba8", "TextElement.Foreground consumed by BarMarker.Render")]));
-            }
+            void Marker(string id, BarMarker marker, string parent = "item") =>
+                points.Add(marker.Probe(host.Window, id, parent, "TextElement.Foreground consumed by BarMarker.Render"));
             if (items.Count > 0)
             {
                 Marker("icon", icon);
@@ -266,30 +263,6 @@ public sealed class ShortNavigationBarCases
             }
             if (contentMarker is not null) Marker("content", contentMarker, "bar");
             return points.ToArray();
-        }
-    }
-
-    sealed class BarMarker : Control
-    {
-        protected override bool BypassFlowDirectionPolicies => true;
-        public bool Icon { get; init; }
-        public double PreferredWidth { get; init; }
-        public double PreferredHeight { get; set; }
-        public void ResizeHeight(double height) { PreferredHeight = height; InvalidateMeasure(); }
-        // Counterpart of Compose Modifier.size: a preferred size constrained by
-        // the real slot's available space. Avalonia Width would mean required size.
-        protected override Size MeasureOverride(Size availableSize) => new(
-            Math.Min(PreferredWidth, availableSize.Width), Math.Min(PreferredHeight, availableSize.Height));
-        static BarMarker() => AffectsRender<BarMarker>(TextElement.ForegroundProperty);
-        public override void Render(DrawingContext context)
-        {
-            var brush = TextElement.GetForeground(this);
-            if (Icon)
-            {
-                context.DrawRectangle(brush, null, new Rect(0, 0, Bounds.Width / 3, Bounds.Height));
-                context.DrawRectangle(brush, null, new Rect(Bounds.Width / 3, 0, Bounds.Width * 2 / 3, Bounds.Height / 3));
-            }
-            else context.DrawRectangle(brush, null, new Rect(Bounds.Size));
         }
     }
 }

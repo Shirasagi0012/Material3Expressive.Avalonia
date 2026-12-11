@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
@@ -150,7 +149,8 @@ public sealed class ModalWideNavigationRailCases
     {
         private readonly AvaloniaHost _host;
         private readonly ModalWideNavigationRailConfig _config;
-        private readonly Marker _page, _icon, _label;
+        private readonly PageMarker _page;
+        private readonly NavigationMarker _icon, _label;
         private int _clicks;
         public ModalWideNavigationRail Rail { get; }
         public WideNavigationRailItem Item { get; }
@@ -171,8 +171,8 @@ public sealed class ModalWideNavigationRailCases
             });
             // Headless's existing mouse device, through its public runtime property.
             // The normal raw pipeline receives the same logical timestamps as Compose.
-            _icon = new Marker { Icon = true, PreferredWidth = 24, PreferredHeight = 24 };
-            _label = new Marker { PreferredWidth = config.LabelWidth, PreferredHeight = 16 };
+            _icon = new NavigationMarker(24, 24, icon: true);
+            _label = new NavigationMarker(config.LabelWidth, 16);
             Item = new WideNavigationRailItem { Icon = _icon, Label = _label, IsSelected = true };
             if (config.NestedInsets) Item.Icon = new Material3Expressive.Foundation.Rendering.MaterialWindowInsetsPadding
                 { Insets = new Thickness(13, 7, 5, 11), Child = _icon };
@@ -182,8 +182,8 @@ public sealed class ModalWideNavigationRailCases
                 ShouldDismissOnBackPress = config.Action != "escape-no-back", WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
             if (config.Header)
             {
-                Rail.Header = new Marker { PreferredWidth = 48, PreferredHeight = 40 };
-                Rail.ExpandedHeader = new Marker { PreferredWidth = 48, PreferredHeight = 40, Focusable = config.Action.StartsWith("escape"), FocusAdorner = null };
+                Rail.Header = new NavigationMarker(48, 40);
+                Rail.ExpandedHeader = new NavigationMarker(48, 40) { Focusable = config.Action.StartsWith("escape"), FocusAdorner = null };
             }
             if (config.CustomPadding) Rail.ContentPadding = new Thickness(7, 13, 11, 5);
             if (config.Width is { } width) Rail.Width = width;
@@ -198,10 +198,10 @@ public sealed class ModalWideNavigationRailCases
             if (!config.Empty)
             {
                 Rail.Items.Add(Item);
-                Rail.Items.Add(new WideNavigationRailItem { Icon = new Marker { Icon = true, PreferredWidth = 24, PreferredHeight = 24 }, Label = new Marker { PreferredWidth = 48, PreferredHeight = 16 } });
-                Rail.Items.Add(new WideNavigationRailItem { Icon = new Marker { Icon = true, PreferredWidth = 24, PreferredHeight = 24 } });
+                Rail.Items.Add(new WideNavigationRailItem { Icon = new NavigationMarker(24, 24, icon: true), Label = new NavigationMarker(48, 16) });
+                Rail.Items.Add(new WideNavigationRailItem { Icon = new NavigationMarker(24, 24, icon: true) });
             }
-            _page = new Marker { Page = true }; Grid.SetColumn(_page, 1);
+            _page = new PageMarker(); Grid.SetColumn(_page, 1);
             Root = new VisualLayerManager { EnableOverlayLayer = true, Child = new Border { Padding = new Thickness(16),
                 FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
                 Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { Rail, _page } } } };
@@ -235,12 +235,8 @@ public sealed class ModalWideNavigationRailCases
                 Measurement.Flag("isAnimating", Rail.State.IsAnimating, definition: "wide-navigation-rail.state.is-animating")]) };
             if (_config.Empty || !Item.IsEffectivelyVisible || !Item.IsAttachedToVisualTree()) return points.ToArray();
             points.Add(new("item", "navigation-item", null, [.. Geometry(Item), Measurement.Numeric("clicks", _clicks, "count", definition: "navigation-item.click-callback-count")]));
-            void Marker(string id, Control marker)
-            {
-                var color = ((ISolidColorBrush)TextElement.GetForeground(marker)!).Color;
-                points.Add(new(id, id, "item", [.. Geometry(marker), Measurement.Vector("color", "color", [color.R, color.G, color.B, color.A], "srgba8", "none", "properties", "navigation-item.content-inherited-srgba8", "Marker consumed TextElement.Foreground")]));
-            }
-            Marker("icon", _icon); Marker("label", _label);
+            points.Add(_icon.Probe(_host.Window, "icon"));
+            points.Add(_label.Probe(_host.Window, "label"));
             if (_config.ObserveInsets)
             {
                 var consumed = _icon.GetValue(Material3Expressive.Foundation.Rendering.MaterialWindowInsets.ConsumedPaddingProperty);
@@ -250,24 +246,12 @@ public sealed class ModalWideNavigationRailCases
             return points.ToArray();
         }
     }
-    private sealed class Marker : Control
+
+    private sealed class PageMarker : Control
     {
         protected override bool BypassFlowDirectionPolicies => true;
-        public bool Icon { get; init; }
-        public bool Page { get; init; }
-        public double PreferredWidth { get; init; }
-        public double PreferredHeight { get; init; }
-        protected override Size MeasureOverride(Size availableSize) => Page ? default : new(Math.Min(PreferredWidth, availableSize.Width), Math.Min(PreferredHeight, availableSize.Height));
-        static Marker() => AffectsRender<Marker>(TextElement.ForegroundProperty);
-        public override void Render(DrawingContext context)
-        {
-            var brush = Page ? Brush.Parse("#F0F0F0") : TextElement.GetForeground(this);
-            if (Icon)
-            {
-                context.DrawRectangle(brush, null, new Rect(0, 0, Bounds.Width / 3, Bounds.Height));
-                context.DrawRectangle(brush, null, new Rect(Bounds.Width / 3, 0, Bounds.Width * 2 / 3, Bounds.Height / 3));
-            }
-            else context.DrawRectangle(brush, null, new Rect(Bounds.Size));
-        }
+
+        public override void Render(DrawingContext context) =>
+            context.DrawRectangle(Brush.Parse("#F0F0F0"), null, new Rect(Bounds.Size));
     }
 }

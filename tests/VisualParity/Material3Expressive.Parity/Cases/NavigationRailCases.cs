@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using RailMarker = Material3Expressive.Parity.NavigationMarker;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -154,8 +155,8 @@ public sealed class NavigationRailCases
                 host.Window.Resources[Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
                 host.Window.Resources[Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
             }
-            icon = new RailMarker { PreferredWidth = config.IconWidth, PreferredHeight = config.IconHeight, Icon = true };
-            label = new RailMarker { PreferredWidth = config.LabelWidth, PreferredHeight = config.LabelHeight };
+            icon = new RailMarker(config.IconWidth, config.IconHeight, icon: true);
+            label = new RailMarker(config.LabelWidth, config.LabelHeight);
             Item = new NavigationRailItem { Icon = icon, Label = config.Labels == "none" ? null : label,
                 AlwaysShowLabel = config.Labels == "always", IsSelected = config.Selected, IsEnabled = config.Enabled };
             if (config.Width is { } width) Item.Width = width;
@@ -175,13 +176,13 @@ public sealed class NavigationRailCases
                     WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
                 if (config.Container != "default")
                 {
-                    rail.Header = header = new RailMarker { PreferredWidth = 48, PreferredHeight = 40 };
+                    rail.Header = header = new RailMarker(48, 40);
                     rail.Background = config.Container == "primary" ? new SolidColorBrush(Color.Parse("#6750A4")) : Brushes.Magenta;
                     if (config.Container == "override") rail.Foreground = Brushes.Cyan;
                 }
                 rail.Items.Add(Item);
                 // More than one item verifies default Column spacing and horizontal centering.
-                rail.Items.Add(new NavigationRailItem { Icon = new RailMarker { PreferredWidth = 24, PreferredHeight = 24, Icon = true } });
+                rail.Items.Add(new NavigationRailItem { Icon = new RailMarker(24, 24, icon: true) });
                 content = rail;
             }
             content.HorizontalAlignment = HorizontalAlignment.Left; content.VerticalAlignment = VerticalAlignment.Top;
@@ -211,12 +212,8 @@ public sealed class NavigationRailCases
                 Measurement.Flag("selected", Item.IsSelected, definition: "navigation-item.selected", source: "NavigationRailItem.IsSelected"),
                 Measurement.Flag("enabled", Item.IsEffectivelyEnabled, definition: "navigation-item.enabled", source: "InputElement.IsEffectivelyEnabled"),
                 Measurement.Numeric("clicks", clicks, "count", definition: "navigation-item.click-callback-count")]));
-            void Marker(string id, RailMarker marker, string parent = "item")
-            {
-                var brush = (ISolidColorBrush)TextElement.GetForeground(marker)!;
-                points.Add(new(id, id, parent, [.. Geometry(marker), Measurement.Vector("color", "color", [brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A],
-                    "srgba8", "none", "properties", "navigation-item.content-inherited-srgba8", "TextElement.Foreground consumed by RailMarker.Render")]));
-            }
+            void Marker(string id, RailMarker marker, string parent = "item") =>
+                points.Add(marker.Probe(host.Window, id, parent, "TextElement.Foreground consumed by RailMarker.Render"));
             Marker("icon", icon);
             if (header is not null) Marker("header", header, "rail");
             // Selected-only labels are not placed at sizeProgress=0 even after selected=true;
@@ -224,29 +221,6 @@ public sealed class NavigationRailCases
             // remain measurable; static label geometry is measured only when placed.
             if (config.Labels == "always" || config.Action == "none" && config.Labels != "none" && Item.IsSelected) Marker("label", label);
             return points.ToArray();
-        }
-    }
-
-    sealed class RailMarker : Control
-    {
-        protected override bool BypassFlowDirectionPolicies => true;
-        public bool Icon { get; init; }
-        public double PreferredWidth { get; init; }
-        public double PreferredHeight { get; init; }
-        // Counterpart of Compose Modifier.size: a preferred size constrained by
-        // the real slot's available space. Avalonia Width would mean required size.
-        protected override Size MeasureOverride(Size availableSize) => new(
-            Math.Min(PreferredWidth, availableSize.Width), Math.Min(PreferredHeight, availableSize.Height));
-        static RailMarker() => AffectsRender<RailMarker>(TextElement.ForegroundProperty);
-        public override void Render(DrawingContext context)
-        {
-            var brush = TextElement.GetForeground(this);
-            if (Icon)
-            {
-                context.DrawRectangle(brush, null, new Rect(0, 0, Bounds.Width / 3, Bounds.Height));
-                context.DrawRectangle(brush, null, new Rect(Bounds.Width / 3, 0, Bounds.Width * 2 / 3, Bounds.Height / 3));
-            }
-            else context.DrawRectangle(brush, null, new Rect(Bounds.Size));
         }
     }
 }
