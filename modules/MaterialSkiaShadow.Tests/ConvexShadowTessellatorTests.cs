@@ -25,6 +25,33 @@ public sealed class ConvexShadowTessellatorTests
         Assert.Null(mesh);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConcaveRingsWithoutASharedVertexRequestBlurFallback(bool reverse)
+    {
+        SKPoint[] star =
+        [
+            new(8, 0), new(1, 1), new(0, 8), new(-1, 1),
+            new(-8, 0), new(-1, -1), new(0, -8), new(1, -1)
+        ];
+        if (reverse)
+            Array.Reverse(star);
+
+        const float height = 20;
+        var outset = ShadowMetrics.AmbientBlurRadius(height);
+        var inset = outset * ShadowMetrics.AmbientReciprocalAlpha(height) - outset;
+        Assert.True(SimplePolygonOffset.TryCreate(star, inset, out _, out var inner));
+        Assert.True(SimplePolygonOffset.TryCreate(star, -outset, out _, out var outer));
+        Assert.Empty(inner.Intersect(outer));
+
+        using var builder = new SKPathBuilder();
+        builder.AddPoly(star, true);
+        using var path = builder.Detach();
+        Assert.NotNull(ConvexShadowTessellator.MakeAmbient(path, SKMatrix.Identity, 1, transparent: false));
+        Assert.Null(ConvexShadowTessellator.MakeAmbient(path, SKMatrix.Identity, height, transparent: false));
+    }
+
     [Fact]
     public void RoundedRectangleAmbientMeshIsFinite()
     {

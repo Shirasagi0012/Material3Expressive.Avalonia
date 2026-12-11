@@ -304,6 +304,12 @@ internal static class ConvexShadowTessellator
             var maximumUmbraIndex = _path.Count - 1;
             while (penumbraIndices[currentPenumbra] != umbraIndices[currentUmbra])
             {
+                // Skia assumes the rings share a source vertex. Both walks start at their
+                // minimum index, so revisiting a shifted index exhausts the search.
+                // Leave the mesh empty for BuildConcave's normal blur fallback.
+                if (penumbraIndices[currentPenumbra] >= _path.Count || umbraIndices[currentUmbra] >= _path.Count)
+                    return;
+
                 if (penumbraIndices[currentPenumbra] < umbraIndices[currentUmbra])
                 {
                     penumbraIndices[currentPenumbra] += _path.Count;
