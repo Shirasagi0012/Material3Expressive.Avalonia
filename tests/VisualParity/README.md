@@ -104,6 +104,9 @@ ARM64/macOS 不在此入口支持范围内。Linux 可运行并不表示与 Wind
 已显式完成 restore 的环境可以传 `-NoRestore`，跳过脚本的 NuGet restore；它不会跳过构建或 Gradle 的严格校验。
 
 Avalonia 捕获端通过 ProjectReference 使用仓内 ComposeAnimation.TestSupport，修改动画源码后直接重新构建。
+`docked-search-results` 通过[捕获项目](Material3Expressive.Parity/Material3Expressive.Parity.csproj)链接 Catalog 的
+`SearchBarDemo.axaml`、代码后置和 `SearchDemoContent.cs`。两端使用同一份演示源码和编译绑定设置，
+捕获端无需构建整个桌面应用。修改这些文件后用 `DockedSearchFixtureTests` 检查事件绑定，再运行该用例族。
 `Material3Expressive.Parity/packages.lock.json` 记录外部包与仓内项目依赖；变更依赖后用
 `dotnet restore Material3Expressive.slnx --force-evaluate` 更新。
 参考源码与制品版本按 [`upstream-baseline.json`](../../docs/upstream-baseline.json) 固定。
