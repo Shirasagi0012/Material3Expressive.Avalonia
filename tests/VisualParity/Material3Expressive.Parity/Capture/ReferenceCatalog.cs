@@ -5,7 +5,10 @@ namespace Material3Expressive.Parity;
 
 public sealed record ReferenceEntry(string MetadataSha256, string Directory, string ManifestSha256);
 public sealed record ReferenceSnapshot(int SchemaVersion, string Id, string ProducerSha256,
-    Dictionary<string, string> Environment, Dictionary<string, ReferenceEntry> Cases);
+    Dictionary<string, string> Environment, Dictionary<string, ReferenceEntry> Cases)
+{
+    internal const int CurrentSchemaVersion = 1;
+}
 
 // A reference snapshot pins capture bundles. Preparing another snapshot never overwrites an existing bundle.
 public static class ReferenceCatalog
@@ -44,7 +47,7 @@ public static class ReferenceCatalog
 
     public static string[] Problems(string root, ReferenceSnapshot snapshot, string producer, IEnumerable<CaseMetadata> selected)
     {
-        if (snapshot.SchemaVersion != 1 || snapshot.ProducerSha256 != producer)
+        if (snapshot.SchemaVersion != ReferenceSnapshot.CurrentSchemaVersion || snapshot.ProducerSha256 != producer)
             return ["Reference producer/source/environment changed. Run prepare-reference before testing."];
         return selected.Select(m =>
         {
@@ -81,7 +84,8 @@ public static class ReferenceCatalog
         var previous = File.Exists(previousPath ?? Current(root)) ? Load(root, previousPath) : null;
         await using var producer = await ReferenceProducer.Start(root);
         ScenarioDiscovery.RequireReferenceScenarios(selected, producer.Scenarios);
-        var entries = previous is { SchemaVersion: 1 } && previous.ProducerSha256 == producerHash &&
+        var entries = previous is { SchemaVersion: ReferenceSnapshot.CurrentSchemaVersion } &&
+            previous.ProducerSha256 == producerHash &&
             previous.Environment.OrderBy(p => p.Key).SequenceEqual(producer.Environment.OrderBy(p => p.Key))
             ? new Dictionary<string, ReferenceEntry>(previous.Cases) : [];
         var id = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8];
@@ -109,7 +113,8 @@ public static class ReferenceCatalog
         }
         // Source edits during preparation must not be published under an obsolete source fingerprint.
         if (ProducerFingerprint(root) != producerHash) throw new IOException("Reference inputs changed during preparation; captures retained, snapshot not published.");
-        var snapshot = new ReferenceSnapshot(1, id, producerHash, producer.Environment, entries);
+        var snapshot = new ReferenceSnapshot(ReferenceSnapshot.CurrentSchemaVersion, id, producerHash,
+            producer.Environment, entries);
         var path = Path.Combine(library, "snapshots", id + ".json");
         ParityJson.Write(path, snapshot);
         var temporary = Path.Combine(library, "current." + id + ".tmp");

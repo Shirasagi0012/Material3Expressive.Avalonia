@@ -8,10 +8,11 @@ namespace Material3Expressive.Parity;
 public sealed record CaseResult(CaseMetadata Metadata, Comparison Comparison, Capture? Expected, Capture? Actual,
     Dictionary<string, string> Samples, JsonNode? Repeatability);
 
-// Public, self-contained case results. The producer's schema-4 bundles stay in the capture cache.
+// Public, self-contained case results. The producer's raw bundles stay in the capture cache.
 // Every sample owns its facts, descriptors, collection decisions and preceding execution events.
 public static class ResultFiles
 {
+    internal const int SchemaVersion = 8;
     static readonly string[] Categories = ["geometry", "text", "properties", "motion", "mixed"];
     static JsonNode? N<T>(T value) => ResultYaml.Node(value);
     static T Get<T>(JsonNode? node) => node.Deserialize<T>(ParityJson.Options)!;
@@ -114,7 +115,7 @@ public static class ResultFiles
 
             var document = new JsonObject
             {
-                ["schemaVersion"] = 8, ["case"] = metadata.Id, ["sample"] = s.Id, ["status"] = s.Status,
+                ["schemaVersion"] = SchemaVersion, ["case"] = metadata.Id, ["sample"] = s.Id, ["status"] = s.Status,
                 ["present"] = N(new[] { e is null ? null : "compose", a is null ? null : "avalonia" }.OfType<string>().ToArray()),
                 ["timeUs"] = Pair(N(s.ExpectedTimeUs), N(s.ActualTimeUs)),
                 ["frameTimeUs"] = Pair(N(s.ExpectedFrameTimeUs), N(s.ActualFrameTimeUs)),
@@ -142,7 +143,7 @@ public static class ResultFiles
         };
         ResultYaml.Write(Path.Combine(directory, "case.yaml"), new JsonObject
         {
-            ["schemaVersion"] = 8, ["metadata"] = N(metadata), ["status"] = comparison.Status,
+            ["schemaVersion"] = SchemaVersion, ["metadata"] = N(metadata), ["status"] = comparison.Status,
             ["kind"] = comparison.Kind, ["errors"] = N(comparison.Errors), ["samples"] = index,
             ["sampleSummaries"] = N(comparison.Samples.Select(s => new
             {
@@ -213,7 +214,8 @@ public static class ResultFiles
     {
         Verify(directory);
         var document = ResultYaml.Read(Path.Combine(directory, "case.yaml"));
-        if (Get<int>(document["schemaVersion"]) != 8) throw new InvalidDataException("Result schema 8 required.");
+        if (Get<int>(document["schemaVersion"]) != SchemaVersion)
+            throw new InvalidDataException($"Result schema {SchemaVersion} required.");
         var metadata = Get<CaseMetadata>(document["metadata"]);
         metadata.Validate();
         var environment = ResultYaml.Read(Path.Combine(directory, "environment.yaml"));
@@ -225,7 +227,7 @@ public static class ResultFiles
         foreach (var (id, file) in files)
         {
             var s = ResultYaml.Read(Inside(directory, file));
-            if (Get<int>(s["schemaVersion"]) != 8 || Text(s["sample"]) != id || Text(s["case"]) != metadata.Id)
+            if (Get<int>(s["schemaVersion"]) != SchemaVersion || Text(s["sample"]) != id || Text(s["case"]) != metadata.Id)
                 throw new InvalidDataException("Sample identity differs from case index.");
             var points = new List<PointDifference>();
             foreach (var (pid, node) in s["points"]!.AsObject())
@@ -308,11 +310,11 @@ public static class ResultFiles
             }
         }
 
-        Capture? Capture(string side)
+        Capture? ReadCapture(string side)
         {
             if (document["captures"]?[side] is not JsonObject header) return null;
             var order = Get<string[]>(header["sampleOrder"]);
-            var capture = new Capture(4, Text(header["runner"]), Text(header["caseId"]),
+            var capture = new Capture(Capture.CurrentSchemaVersion, Text(header["runner"]), Text(header["caseId"]),
                 Text(header["metadataSha256"]), Text(header["baselineSha256"]), Get<Dictionary<string, string>>(environment[side]),
                 order.Select(id => captures[side].Single(s => s.Id == id)).ToArray(),
                 traces[side].Concat(Get<TraceEvent[]>(header["traceTail"])).OrderBy(t => t.Sequence).ToArray(), Get<string[]>(header["errors"]));
@@ -321,8 +323,8 @@ public static class ResultFiles
                 _ = PixelData.Read(directory, raster);
             return capture;
         }
-        var expectedCapture = Capture("compose");
-        var actualCapture = Capture("avalonia");
+        var expectedCapture = ReadCapture("compose");
+        var actualCapture = ReadCapture("avalonia");
         var environments = ParityComparison.Keys(expectedCapture?.Environment.Keys, actualCapture?.Environment.Keys)
             .Select(key => ParityComparison.Field(key,
                 expectedCapture?.Environment.TryGetValue(key, out var e) == true ? Measurement.Text(key, e) : null,
@@ -394,12 +396,17 @@ public static class ResultFiles
         .Where(p => p is not ("manifest.json" or "overview.md")).Order();
 
     public static void Seal(string directory) => ParityJson.Write(Path.Combine(directory, "manifest.json"),
-        new { schemaVersion = 8, files = Files(directory).ToDictionary(p => p, p => ParityJson.Hash(Inside(directory, p))) });
+        new
+        {
+            schemaVersion = SchemaVersion,
+            files = Files(directory).ToDictionary(p => p, p => ParityJson.Hash(Inside(directory, p)))
+        });
 
     public static void Verify(string directory)
     {
         var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "manifest.json")))!.AsObject();
-        if (Get<int>(manifest["schemaVersion"]) != 8) throw new InvalidDataException("Result manifest schema 8 required.");
+        if (Get<int>(manifest["schemaVersion"]) != SchemaVersion)
+            throw new InvalidDataException($"Result manifest schema {SchemaVersion} required.");
         var files = Get<Dictionary<string, string>>(manifest["files"]);
         if (!files.ContainsKey("case.yaml") || !files.ContainsKey("environment.yaml") || !Files(directory).SequenceEqual(files.Keys.Order()))
             throw new InvalidDataException("Result file set differs from manifest.");

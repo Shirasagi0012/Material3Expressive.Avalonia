@@ -165,9 +165,11 @@ public sealed record Capture(
     string[] Errors
 )
 {
+    internal const int CurrentSchemaVersion = 4;
+
     public void Validate()
     {
-        if (SchemaVersion != 4 || Runner is not ("compose" or "avalonia") || string.IsNullOrWhiteSpace(CaseId))
+        if (SchemaVersion != CurrentSchemaVersion || Runner is not ("compose" or "avalonia") || string.IsNullOrWhiteSpace(CaseId))
             throw new InvalidDataException("Invalid capture identity/schema.");
         if (Samples.Length == 0 && Errors.Length == 0)
             throw new InvalidDataException("A successful entry must submit at least one sample.");

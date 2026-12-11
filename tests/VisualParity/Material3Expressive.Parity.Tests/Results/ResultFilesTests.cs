@@ -180,6 +180,42 @@ public class ResultFilesTests
         Assert.Equal("notCompared", result.Comparison.Samples[0].Status);
     }
 
+    [Theory]
+    [InlineData("case")]
+    [InlineData("sample")]
+    [InlineData("manifest")]
+    public void PublicResultsRequireThePublishedVersionEvenWithCorrectHashes(string part)
+    {
+        var expected = Capture("compose", Sample("initial", 0, Point(Measurement.Numeric("x", 1))));
+        var (directory, result, _) = RoundTrip(expected, expected with { Runner = "avalonia" });
+        var manifestPath = Path.Combine(directory, "manifest.json");
+        var casePath = Path.Combine(directory, "case.yaml");
+        var samplePath = Path.Combine(directory, result.Samples["initial"]);
+        var manifest = ParityJson.Read<JsonObject>(manifestPath);
+        var document = ResultYaml.Read(casePath);
+        var sample = ResultYaml.Read(samplePath);
+
+        // Pin the wire format independently of the production constants.
+        Assert.Equal(8, manifest["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(8, document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(8, sample["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(4, document["metadata"]!["schemaVersion"]!.GetValue<int>());
+        if (part == "manifest")
+        {
+            manifest["schemaVersion"] = 7;
+            ParityJson.Write(manifestPath, manifest);
+        }
+        else
+        {
+            var target = part == "case" ? document : sample;
+            target["schemaVersion"] = 7;
+            ResultYaml.Write(part == "case" ? casePath : samplePath, target);
+            ResultFiles.Seal(directory);
+            ResultFiles.Verify(directory);
+        }
+        Assert.Throws<InvalidDataException>(() => ResultFiles.Read(directory));
+    }
+
     [Fact]
     public void ResultManifestDetectsMutationAndUnexpectedFiles()
     {

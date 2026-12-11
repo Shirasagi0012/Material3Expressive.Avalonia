@@ -6,7 +6,10 @@ using Avalonia.Headless;
 namespace Material3Expressive.Parity;
 
 public sealed record RunPlan(int SchemaVersion, string Command, Dictionary<string, string> RunnerEnvironment,
-    ReferenceSnapshot? Reference, CaseMetadata[] Cases, string? SourceRun);
+    ReferenceSnapshot? Reference, CaseMetadata[] Cases, string? SourceRun)
+{
+    internal const int CurrentSchemaVersion = 1;
+}
 
 public static class Program
 {
@@ -56,7 +59,8 @@ public static class Program
                 ? Path.GetFullPath(Option("--directory") ?? throw new ArgumentException("--directory is required")) : null;
             var scenarios = ScenarioDiscovery.Discover(typeof(Program).Assembly.GetTypes());
             var sourcePlan = sourceRun is null ? null : ParityJson.Read<RunPlan>(Path.Combine(sourceRun, "plan.json"));
-            if (sourcePlan is not null && sourcePlan.SchemaVersion != 1) throw new InvalidDataException("Run plan schema 1 required.");
+            if (sourcePlan is not null && sourcePlan.SchemaVersion != RunPlan.CurrentSchemaVersion)
+                throw new InvalidDataException($"Run plan schema {RunPlan.CurrentSchemaVersion} required.");
             var metadata = sourceRun is null ? ScenarioDiscovery.Expand(scenarios.Values)
                 : sourcePlan!.Cases;
             foreach (var m in metadata) m.Validate();
@@ -89,7 +93,8 @@ public static class Program
             if (Directory.Exists(output)) throw new IOException("Output must be a new directory.");
             Directory.CreateDirectory(output);
             var environment = EnvironmentInfo.Read(root);
-            ParityJson.Write(Path.Combine(output, "plan.json"), new RunPlan(1, command, environment, reference, selected, sourceRun));
+            ParityJson.Write(Path.Combine(output, "plan.json"), new RunPlan(RunPlan.CurrentSchemaVersion, command,
+                environment, reference, selected, sourceRun));
             var run = new RunResults(output, selected.Length, command);
             run.TimingsMs["startup"] = startup.Elapsed.TotalMilliseconds;
             run.Save("running");

@@ -178,6 +178,7 @@ Compose 宿主的 `draw()` 在绘制后提交 snapshot 通知，再检查公开�
 ### 文件版本
 
 公开结果与 run 索引为 **schema 8**（含 withinTolerance 与 Raster 容差证据），用例元数据为 **schema 4**（suite/scenario 与必需的对象 config），双端采集协议为 **schema 4**。
+运行器用 `CaseMetadata`、`Capture` 和 `ResultFiles` 分别管理用例元数据、采集协议和公开结果的版本。
 运行器与报告只读取当前格式。旧元数据和结果需重新运行生成。
 case manifest 包含所有权威数据和图像，排除 manifest 本身和派生的 overview.md。
 报告插件校验被请求产物的 schema 和 SHA256；前端校验样本身份，Worker 校验 PNG 尺寸及其像素统计与记录的一致性。

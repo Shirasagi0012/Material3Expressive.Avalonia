@@ -37,6 +37,7 @@ public class RunResultsTests
         var run = new RunResults(directory, 2, "self-test");
         run.Save("running");
         var index = ResultYaml.Read(Path.Combine(directory, "run.yaml"));
+        Assert.Equal(8, index["schemaVersion"]!.GetValue<int>());
         Assert.Equal("running", index["state"]!.GetValue<string>());
         Assert.Null(index["finishedAt"]);
         Assert.Empty(index["cases"]!.AsArray());

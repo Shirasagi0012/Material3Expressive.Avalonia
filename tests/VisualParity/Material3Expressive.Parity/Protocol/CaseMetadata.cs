@@ -12,8 +12,10 @@ public sealed record CaseMetadata(
     JsonElement Config
 )
 {
+    internal const int CurrentSchemaVersion = 4;
+
     public static CaseMetadata Create<T>(string id, string title, string suite, string scenario, T config)
-        where T : notnull => new(4, id, title, suite, scenario,
+        where T : notnull => new(CurrentSchemaVersion, id, title, suite, scenario,
             JsonSerializer.SerializeToElement(config, ParityJson.Options));
 
     public T ReadConfig<T>() where T : notnull
@@ -34,10 +36,10 @@ public sealed record CaseMetadata(
 
     public void Validate()
     {
-        if (SchemaVersion != 4 || !ValidId(Id) || !ValidId(Suite) || !ValidId(Scenario)
+        if (SchemaVersion != CurrentSchemaVersion || !ValidId(Id) || !ValidId(Suite) || !ValidId(Scenario)
                                || !Id.StartsWith(Suite + ".", StringComparison.Ordinal)
                                || Config.ValueKind != JsonValueKind.Object || string.IsNullOrWhiteSpace(Title))
-            throw new InvalidDataException("Invalid case metadata (schema 4 with suite/scenario and object config required).");
+            throw new InvalidDataException($"Invalid case metadata (schema {CurrentSchemaVersion} with suite/scenario and object config required).");
     }
 }
 
