@@ -37,10 +37,7 @@ public sealed class ScrollMovementRegressionTests
                 host.Tracker.StartInertia(new Point(100, 100), false);
                 break;
             case "CustomAnimation":
-                var animation = host.Compositor.CreateVector3DKeyFrameAnimation();
-                animation.Duration = TimeSpan.FromSeconds(10);
-                animation.InsertKeyFrame(1, new Vector3D(80, 90, 0));
-                host.Tracker.TryUpdatePositionWithAnimation(animation);
+                host.StartAnimation();
                 break;
         }
         host.Tracker.ApplyWheelDelta(new Vector(5, 7), false);
@@ -55,6 +52,64 @@ public sealed class ScrollMovementRegressionTests
             Assert.Equal(7, result.SelfConsumed);
             Assert.Equal(0, result.Remaining);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void WheelAndScaleImpulsesAccumulateOnTheSameInertia(bool interruptAnimation, bool scaleFirst)
+    {
+        using var host = new Host();
+        host.Tracker.MaxScale = 4;
+        if (interruptAnimation) host.StartAnimation();
+
+        // Queue everything in one commit so no decay frame separates the requests.
+        var origin = new Point(10, 20);
+        var wheel = new Vector(5, 7);
+        if (scaleFirst) host.Tracker.AddScaleVelocity(origin, 1.25, true);
+        host.Tracker.ApplyWheelDelta(wheel, true);
+        if (!scaleFirst) host.Tracker.AddScaleVelocity(origin, 1.25, true);
+        host.Tracker.ApplyWheelDelta(wheel, true);
+        host.Tracker.AddScaleVelocity(origin, 1.25, true);
+        host.Render();
+
+        var scaleVelocity = (float)(Math.Log(1.25) / 0.2);
+        Assert.Equal(4, host.Owner.Inertias.Count);
+        var first = host.Owner.Inertias[0];
+        AssertVector(scaleFirst ? default : new Vector3D(20, 28, 0), first.PositionVelocityInPixelsPerSecond);
+        Assert.Equal(scaleFirst ? scaleVelocity : 0f, first.ScaleVelocityInPercentPerSecond);
+        var last = host.Owner.Inertias[^1];
+        AssertVector(new Vector3D(40, 56, 0), last.PositionVelocityInPixelsPerSecond);
+        Assert.Equal(2 * scaleVelocity, last.ScaleVelocityInPercentPerSecond);
+    }
+
+    [AvaloniaFact]
+    public void InvalidScaleLeavesAnimationRunningUntilAValidDirectScaleInterruptsIt()
+    {
+        using var host = new Host();
+        host.Tracker.MaxScale = 2;
+        // The UI mirror gets its first scale from a values notification. Establish it
+        // explicitly so this assertion does not depend on the first animation frame.
+        host.Tracker.TryUpdateScale(1.25, default);
+        host.Render();
+        Assert.Equal(1.25, host.Tracker.Scale);
+        host.StartAnimation();
+        foreach (var factor in new[] { 0, -1, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            host.Tracker.AddScaleVelocity(default, factor, false);
+            host.Tracker.AddScaleVelocity(default, factor, true);
+        }
+        host.Render();
+        Assert.Empty(host.Owner.Inertias);
+        Assert.Equal(0, host.Owner.IdleCount);
+        Assert.Equal(1.25, host.Tracker.Scale);
+
+        host.Tracker.AddScaleVelocity(default, 3, false);
+        host.Render();
+        Assert.Equal(2d, host.Tracker.Scale);
+        Assert.Equal(1, host.Owner.IdleCount);
     }
 
     [AvaloniaTheory]
@@ -181,7 +236,8 @@ public sealed class ScrollMovementRegressionTests
         internal List<InteractionTrackerValuesChangedArgs> Values { get; } = [];
         internal List<InteractionTrackerInertiaStateEnteredArgs> Inertias { get; } = [];
         public void ValuesChanged(InteractionTracker sender, InteractionTrackerValuesChangedArgs args) => Values.Add(args);
-        public void IdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args) { }
+        internal int IdleCount { get; private set; }
+        public void IdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args) => IdleCount++;
         public void InteractingStateEntered(InteractionTracker sender, InteractionTrackerInteractingStateEnteredArgs args) { }
         public void InertiaStateEntered(InteractionTracker sender, InteractionTrackerInertiaStateEnteredArgs args) => Inertias.Add(args);
         public void CustomAnimationStateEntered(InteractionTracker sender, InteractionTrackerCustomAnimationStateEnteredArgs args) { }
@@ -201,6 +257,13 @@ public sealed class ScrollMovementRegressionTests
             Tracker = Compositor.CreateInteractionTracker(Owner);
             Tracker.MaxPosition = new Vector3D(100, 100, 0);
             Render();
+        }
+        internal void StartAnimation()
+        {
+            var animation = Compositor.CreateVector3DKeyFrameAnimation();
+            animation.Duration = TimeSpan.FromSeconds(10);
+            animation.InsertKeyFrame(1, new Vector3D(80, 90, 0));
+            Tracker.TryUpdatePositionWithAnimation(animation);
         }
         internal void Render()
         {

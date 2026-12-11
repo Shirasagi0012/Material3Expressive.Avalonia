@@ -52,14 +52,11 @@ internal sealed class InertiaState : InteractionTrackerState
         base.CancelMovement();
     }
 
-    internal override void AddScaleVelocity(Point origin, double delta, bool useInertia)
+    protected override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
-        if (delta <= 0 || !double.IsFinite(delta))
-            return;
-
         if (useInertia)
         {
-            _handler.AddScaleImpulse(origin, Math.Log(delta) / 0.2);
+            _handler.AddScaleImpulse(origin, GetScaleImpulseVelocity(delta));
             NotifyStateEntered();
         }
         else

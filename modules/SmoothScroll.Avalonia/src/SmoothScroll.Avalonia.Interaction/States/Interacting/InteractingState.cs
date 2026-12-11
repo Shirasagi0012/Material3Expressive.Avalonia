@@ -57,18 +57,17 @@ internal sealed class InteractingState : InteractionTrackerState
         _interactionTracker.NotifyScrollIdle(ScrollMovementSource.Direct);
     }
 
-    internal override void AddScaleVelocity(Point origin, double scaleDelta, bool useInertia)
+    protected override void ApplyScaleDelta(Point origin, double scaleDelta, bool useInertia)
     {
-        if (scaleDelta <= 0 || double.IsNaN(scaleDelta) || double.IsInfinity(scaleDelta))
-            return;
-
         if (useInertia)
         {
             var now = _interactionTracker.Compositor.Clock.Elapsed;
-            var elapsed = _previousScaleTimestamp == default ? 0.2 : Math.Max((now - _previousScaleTimestamp).TotalSeconds, 1.0 / 240.0);
-            var instantaneousVelocity = Math.Log(scaleDelta) / elapsed;
+            var firstSample = _previousScaleTimestamp == default;
+            var instantaneousVelocity = firstSample
+                ? GetScaleImpulseVelocity(scaleDelta)
+                : Math.Log(scaleDelta) / Math.Max((now - _previousScaleTimestamp).TotalSeconds, 1.0 / 240.0);
             _scaleVelocity = Math.Clamp(
-                _previousScaleTimestamp == default ? instantaneousVelocity : (_scaleVelocity * 0.65) + (instantaneousVelocity * 0.35),
+                firstSample ? instantaneousVelocity : (_scaleVelocity * 0.65) + (instantaneousVelocity * 0.35),
                 -8,
                 8);
             _previousScaleTimestamp = now;
@@ -116,24 +115,6 @@ internal sealed class InteractingState : InteractionTrackerState
             _scaleOrigin,
             requestId: 0,
             allowOverscroll: _allowOverscroll));
-    }
-
-    internal override void ApplyWheelDelta(Vector delta, bool useInertia)
-    {
-        if (useInertia)
-        {
-            // Wheel input can arrive before the pointer release reaches the composition thread.
-            _interactionTracker.ChangeState(new InertiaState(
-                _interactionTracker,
-                GetWheelImpulseVelocity(delta),
-                scaleVelocity: 0,
-                scaleOrigin: default,
-                requestId: 0));
-            return;
-        }
-
-        _interactionTracker.ApplyScrollDelta(new Vector3D(delta.X, delta.Y, 0),
-            ScrollMovementSource.Wheel, InteractionTrackerValuesChangedArgs.UserRequestId);
     }
 
     internal override void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId)
