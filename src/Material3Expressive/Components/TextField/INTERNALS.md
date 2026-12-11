@@ -34,7 +34,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
   两者均 null 时回退到原生 `InnerLeftContent` / `InnerRightContent`，SecureTextField 共享同一规则
 - 图标 presenter 外部保留 48 DIP 槽，内部按子控件测得的 DesiredSize 居中排列，避免 ContentPresenter
   将默认 24 DIP MaterialSymbol 拉伸到整槽；按钮等本身首选尺寸为 48 DIP 的内容继续占满交互空间
-- `Phase` 区分聚焦、未聚焦空值、未聚焦非空值。label / placeholder / affix 独立动画，目标在下一共享帧合并；不要用一个 opacity 或仅一张静态截图替代状态转换
+- [TextFieldTransition](TextFieldTransition.cs) 根据聚焦、未聚焦空值、未聚焦非空值三态决定目标与占位符的过渡规格。字段和 ComboBox 分别判定焦点与内容。label / placeholder / affix 独立动画，目标在下一共享帧合并；不要用一个 opacity 或仅一张静态截图替代状态转换
 - `TextFieldLayout.Interaction.cs` 对照固定 `FocusInteraction.collectIsFocusedAsState`、`FocusableNode` 和
   `TextFieldPressGestureFilter.kt`。共享 `MaterialInteractionSource` 的焦点列表以事件身份增删，
   内部 `TextFieldThemeDefaults.IsFocused` 同时驱动主题颜色和装饰动画；外部焦点不调用原生 Focus。

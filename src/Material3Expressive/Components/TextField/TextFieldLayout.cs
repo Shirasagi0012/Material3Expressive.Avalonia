@@ -32,7 +32,7 @@ internal sealed partial class TextFieldLayout : Panel
     private TextFieldContainerMotion? _containerMotion;
     private AnimationChildScope? _attachScope;
     private bool _pending, _pendingIndicatorUpdate;
-    private int _phase;
+    private TextFieldPhase _phase;
     private double _cutoutTop, _aboveHeight, _supportingHeight, _containerHeight;
     private double _editorHeight;
     private Thickness _padding;
@@ -51,9 +51,11 @@ internal sealed partial class TextFieldLayout : Panel
     private bool SingleLine => _owner?.AcceptsReturn != true;
     private bool Outlined => _owner is { } o && MaterialTextField.GetOutlined(o);
     private bool Empty => string.IsNullOrEmpty(_owner is StateTextField editor ? editor.PresentedText : _owner?.Text);
-    private int Phase => _sourceFocused ? 1 : Empty ? 0 : 2;
-    private bool Expanded => HasLabel && !Above && !MaterialTextField.GetAlwaysMinimizeLabel(_owner!);
-    private float LabelTarget => Phase == 0 && Expanded ? 0 : 1;
+    private TextFieldPhase Phase => _sourceFocused
+        ? TextFieldPhase.Focused
+        : Empty ? TextFieldPhase.UnfocusedEmpty : TextFieldPhase.UnfocusedNotEmpty;
+    private bool ShowExpandedLabel => HasLabel && !Above && !MaterialTextField.GetAlwaysMinimizeLabel(_owner!);
+    private float LabelTarget => Phase.LabelProgress(ShowExpandedLabel);
     private float ThicknessTarget => _owner is not { } owner ? 0f :
         (float)((Outlined ? _sourceFocused : _indicatorFocused) && owner.IsEffectivelyEnabled
             ? MaterialTextField.GetFocusedIndicatorThickness(owner)
@@ -90,8 +92,8 @@ internal sealed partial class TextFieldLayout : Panel
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("TextField");
         _phase = Phase;
         _labelProgress = new Animatable<float>(new FloatConverter(), LabelTarget, VisibilityThresholds.Float);
-        _placeholderAlpha = new Animatable<float>(new FloatConverter(), Phase == 1 || Phase == 0 && !Expanded ? 1f : 0f, VisibilityThresholds.Float);
-        _affixAlpha = new Animatable<float>(new FloatConverter(), Phase != 0 || !Expanded ? 1f : 0f, VisibilityThresholds.Float);
+        _placeholderAlpha = new Animatable<float>(new FloatConverter(), _phase.PlaceholderOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
+        _affixAlpha = new Animatable<float>(new FloatConverter(), _phase.AffixOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
         _labelColor = new Animatable<Color>(new ColorConverter(), ColorOf(LabelBrush), default);
         _containerMotion = new TextFieldContainerMotion(motion, _owner.IsEffectivelyEnabled, ThicknessTarget,
             ContainerBrush, IndicatorBrush, () => InvalidateDecoration());
@@ -208,7 +210,7 @@ internal sealed partial class TextFieldLayout : Panel
         _leading.IsVisible = _leading.Content != null || _leading.ContentTemplate != null;
         _trailing.IsVisible = _trailing.Content != null || _trailing.ContentTemplate != null;
         _supporting.IsVisible = _supporting.Content != null;
-        var affix = Math.Clamp(_affixAlpha?.Value ?? (Expanded && Phase == 0 ? 0 : 1), 0, 1);
+        var affix = Math.Clamp(_affixAlpha?.Value ?? Phase.AffixOpacity(ShowExpandedLabel), 0, 1);
         _prefix.IsVisible = _prefix.Content != null && affix > 0;
         _suffix.IsVisible = _suffix.Content != null && affix > 0;
         _prefix.Opacity = _suffix.Opacity = affix;
@@ -249,12 +251,13 @@ internal sealed partial class TextFieldLayout : Panel
             // Node parameters arrive during recomposition; interaction collection below is
             // immediate. Keep this update separate from IndicatorLineNode's focus collector.
             if (_pendingIndicatorUpdate) { _pendingIndicatorUpdate = false; RetargetFilledIndicator(); }
-            var previous = _phase; _phase = Phase;
+            var previous = _phase;
+            _phase = Phase;
             var idleColorChange = previous == _phase && !_labelProgress!.IsRunning && !_labelColor!.IsRunning;
-            Animate(_labelProgress!, LabelTarget, spatial);
-            Animate(_placeholderAlpha!, Phase == 1 || Phase == 0 && !Expanded ? 1 : 0,
-                previous == 0 && Phase == 1 || previous == 2 && Phase == 0 ? slow : fast);
-            Animate(_affixAlpha!, Phase != 0 || !Expanded ? 1 : 0, fast);
+            Animate(_labelProgress!, _phase.LabelProgress(ShowExpandedLabel), spatial);
+            Animate(_placeholderAlpha!, _phase.PlaceholderOpacity(ShowExpandedLabel),
+                previous.PlaceholderAnimationTo(_phase, fast, slow));
+            Animate(_affixAlpha!, _phase.AffixOpacity(ShowExpandedLabel), fast);
             _containerMotion?.Update(Outlined, _owner.IsEffectivelyEnabled, ThicknessTarget,
                 ContainerBrush, IndicatorBrush, spatial, fast);
             var labelColor = ColorOf(LabelBrush);

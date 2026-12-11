@@ -16,7 +16,7 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 | `ExposedDropdownMenu.kt` / `ItemContentPadding` | `ComboBoxItem.Padding` 为 16,0 |
 | `Menu.kt` / `DropdownMenuContent`、`SelectableDropdownMenuItem` | `MaterialSurface` 与 `ComboBoxItem` 主题 |
 | `MenuDefaults.groupStandardContainerColor`、`standaloneGroupShape`、`itemShape` | `Menu.StandardContainer`、`Menu.VerticalShape`、弹出层写回 `ItemShapes` |
-| `TextField` / `OutlinedTextField` 的单行装饰 | `ComboBoxField`，标签插值调用 `TextFieldLabelPresenter.InterpolateStyle` |
+| `TextField` / `OutlinedTextField` 的单行装饰 | `ComboBoxField`，标签插值调用 `TextFieldLabelPresenter.InterpolateStyle`，槽位目标值和占位符过渡使用 [TextFieldTransition](../TextField/TextFieldTransition.cs) |
 
 只读样例把 `ExposedDropdownMenu` 的容器色和形状改成单组 Standard，内容仍进入 `DropdownMenuContent`。
 因此表面内边距是 `Menu.BaselinePadding`（垂直 8），不是 `DropdownMenuGroup` 的 `Menu.VerticalPadding`（垂直 2）。
