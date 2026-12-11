@@ -74,7 +74,14 @@ public sealed record SampleDifference(
     ComparisonIssue? Issue = null
 );
 
-public sealed record Coverage(int Equal, int Different, int NotCompared, int WithinTolerance = 0);
+public sealed record Coverage(int Equal, int Different, int NotCompared, int WithinTolerance = 0)
+{
+    internal static Coverage FromStatuses(string[] statuses) => new(
+        statuses.Count(s => s == "equal"),
+        statuses.Count(s => s == "different"),
+        statuses.Count(s => s == "notCompared"),
+        statuses.Count(s => s == "withinTolerance"));
+}
 
 public sealed record Comparison(
     int SchemaVersion,

@@ -31,6 +31,28 @@ public class ResultFilesTests
     }
 
     [Fact]
+    public void EmptySamplesAndEmptyPointsEachContributeOneUncomparedObservation()
+    {
+        var expected = Capture("compose",
+            Sample("empty", 0),
+            Sample("point-only", 1, Point()),
+            Sample("measured", 2, Point(Measurement.Numeric("width", 40), Measurement.Numeric("height", 20))));
+        var actual = expected with { Runner = "avalonia" };
+        var (_, read, original) = RoundTrip(expected, actual);
+        Assert.Equal(new Coverage(Equal: 2, Different: 0, NotCompared: 2), original.Coverage);
+        Assert.Equal("notCompared", original.Status);
+        Assert.Equal(original.Coverage, read.Comparison.Coverage);
+        Assert.Equal(original.Status, read.Comparison.Status);
+    }
+
+    [Fact]
+    public void CoverageCountsEachRecognizedStatusWithoutCountingExecutionErrors()
+    {
+        var counts = ResultFiles.Counts(["equal", "different", "error", "withinTolerance", "notCompared", "equal"]);
+        Assert.Equal(new Coverage(Equal: 2, Different: 1, NotCompared: 1, WithinTolerance: 1), counts);
+    }
+
+    [Fact]
     public void SampleFilesPreserveValuesDescriptorsAndDifferencesWithoutDuplicatedCaptures()
     {
         var fields = new[]

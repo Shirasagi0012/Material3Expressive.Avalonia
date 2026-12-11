@@ -22,12 +22,7 @@ public static class ResultFiles
         ? pair[side] : node;
     static string Category(FieldDifference f) => f.Expected is { } e && f.Actual is { } a && e.Category != a.Category
         ? "mixed" : (f.Expected ?? f.Actual)!.Category;
-    public static Coverage Counts(IEnumerable<string> statuses)
-    {
-        var all = statuses.ToArray();
-        return new(all.Count(s => s == "equal"), all.Count(s => s == "different"), all.Count(s => s == "notCompared"),
-            all.Count(s => s == "withinTolerance"));
-    }
+    public static Coverage Counts(IEnumerable<string> statuses) => Coverage.FromStatuses(statuses.ToArray());
 
     public static CaseResult Write(string directory, CaseMetadata metadata, Comparison comparison, Capture? expected, Capture? actual,
         string expectedDirectory, string actualDirectory, string diffDirectory, JsonNode? repeatability = null, string? diagnostics = null)
@@ -332,11 +327,8 @@ public static class ResultFiles
             .Select(key => ParityComparison.Field(key,
                 expectedCapture?.Environment.TryGetValue(key, out var e) == true ? Measurement.Text(key, e) : null,
                 actualCapture?.Environment.TryGetValue(key, out var a) == true ? Measurement.Text(key, a) : null)).ToArray();
-        var statuses = samples.SelectMany(s => s.Points.Length == 0 && s.Rasters.Length == 0 ? ["notCompared"]
-            : s.Points.SelectMany(p => p.Fields.Length == 0 ? ["notCompared"] : p.Fields.Select(f => f.Status))
-                .Concat(s.Rasters.Select(r => r.Status)));
-        var comparison = new Comparison(2, metadata.Id, Text(document["status"]), Counts(statuses), samples.ToArray(),
-            Get<string[]>(document["errors"]), environments, Text(document["kind"]));
+        var comparison = ParityComparison.Summarize(metadata.Id, samples.ToArray(), Get<string[]>(document["errors"]),
+            environments, Text(document["kind"]), recordedStatus: Text(document["status"]));
         return new(metadata, comparison, expectedCapture, actualCapture, files, document["repeatability"]?.DeepClone());
     }
 

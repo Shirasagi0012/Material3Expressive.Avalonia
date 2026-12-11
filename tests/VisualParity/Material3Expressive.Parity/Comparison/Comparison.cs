@@ -110,14 +110,20 @@ public static class ParityComparison
                 sampleReason is null ? Status(points.Select(x => x.Status).Concat(rasters.Select(x => x.Status))) : "notCompared", points,
                 rasters, sampleReason, e?.Stage, a?.Stage, e?.FrameTimeUs, a?.FrameTimeUs, sampleIssue);
         }).OrderBy(x => x.ExpectedTimeUs ?? x.ActualTimeUs).ThenBy(x => x.Id).ToArray();
-        var statuses = samples.SelectMany(s => s.Status == "notCompared" && s.Points.Length == 0 && s.Rasters.Length == 0
-            ? ["notCompared"]
-            : s.Points.SelectMany(p => p.Fields.Length == 0 ? ["notCompared"] : p.Fields.Select(f => f.Status))
-                .Concat(s.Rasters.Select(x => x.Status))).ToArray();
-        return new(2, metadata.Id, errors.Count != 0 ? "error" : Status(statuses),
-            new(statuses.Count(x => x == "equal"), statuses.Count(x => x == "different"), statuses.Count(x => x == "notCompared"),
-                statuses.Count(x => x == "withinTolerance")),
-            samples, errors.ToArray(), environments, kind);
+        return Summarize(metadata.Id, samples, errors.ToArray(), environments, kind);
+    }
+
+    internal static Comparison Summarize(string caseId, SampleDifference[] samples, string[] errors,
+        FieldDifference[] environment, string kind, string? recordedStatus = null)
+    {
+        // An empty point or a sample with no observations contributes one notCompared.
+        // Environment differences and execution errors do not count as observations.
+        var statuses = samples.SelectMany(s => s.Points
+            .SelectMany(p => p.Fields.Select(f => f.Status).DefaultIfEmpty("notCompared"))
+            .Concat(s.Rasters.Select(r => r.Status))
+            .DefaultIfEmpty("notCompared")).ToArray();
+        var status = recordedStatus ?? (errors.Length != 0 ? "error" : Status(statuses));
+        return new(2, caseId, status, Coverage.FromStatuses(statuses), samples, errors, environment, kind);
     }
 
     public static IEnumerable<string> Keys(IEnumerable<string>? a, IEnumerable<string>? b) => (a ?? []).Concat(b ?? []).Distinct().Order();
