@@ -186,8 +186,8 @@ public sealed class NavigationSuiteScaffold : ContentControl
                 Kind.None => default,
                 Kind.NavigationBar when Variant == NavigationSuiteVariant.Classic => new Thickness(0, 0, 0, insets.Bottom),
                 _ when Variant == NavigationSuiteVariant.Classic && kind is not (Kind.NavigationRail or Kind.NavigationDrawer) => default,
-                Kind.ShortNavigationBarCompact or Kind.ShortNavigationBarMedium => new Thickness(0, 0, 0, insets.Bottom + 64),
-                Kind.NavigationBar => new Thickness(0, 0, 0, insets.Bottom + 80),
+                Kind.ShortNavigationBarCompact or Kind.ShortNavigationBarMedium => new Thickness(0, 0, 0, insets.Bottom + NavigationSuiteScaffoldDefaults.ShortNavigationBarHeight),
+                Kind.NavigationBar => new Thickness(0, 0, 0, insets.Bottom + NavigationSuiteScaffoldDefaults.TallNavigationBarHeight),
                 _ when FlowDirection == Avalonia.Media.FlowDirection.RightToLeft => new Thickness(0, 0, insets.Right, 0),
                 _ => new Thickness(insets.Left, 0, 0, 0)
             };

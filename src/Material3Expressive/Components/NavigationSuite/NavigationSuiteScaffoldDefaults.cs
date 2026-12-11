@@ -2,6 +2,10 @@ namespace Material3Expressive.Components;
 
 public static class NavigationSuiteScaffoldDefaults
 {
+    // NavigationSuiteScaffold.kt reserves fixed heights, independent of the short bar's theme tokens.
+    internal const double ShortNavigationBarHeight = 64;
+    internal const double TallNavigationBarHeight = 80;
+
     internal static NavigationSuiteType SelectType(NavigationSuiteVariant variant, Avalonia.Controls.TopLevel window, WindowPosture? posture)
     {
         var info = WindowAdaptiveInfo.Calculate(window, posture);
