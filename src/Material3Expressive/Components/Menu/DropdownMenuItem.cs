@@ -43,8 +43,7 @@ public class DropdownMenuItem : Button
     public static readonly StyledProperty<MaterialInteractionSource?> InteractionSourceProperty =
         AvaloniaProperty.Register<DropdownMenuItem, MaterialInteractionSource?>(nameof(InteractionSource));
     public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _connectedSource;
+    private IndicationSourceBinding _indicationSource;
 
     public static readonly StyledProperty<object?> LeadingIconProperty = AvaloniaProperty.Register<DropdownMenuItem, object?>(nameof(LeadingIcon));
     public static readonly StyledProperty<IDataTemplate?> LeadingIconTemplateProperty = AvaloniaProperty.Register<DropdownMenuItem, IDataTemplate?>(nameof(LeadingIconTemplate));
@@ -112,32 +111,21 @@ public class DropdownMenuItem : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         RefreshShape();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        _connectedSource = null;
+        _indicationSource.Disconnect(this);
         _enterPressed = false;
         _shapeMotion?.Dispose(); _shapeMotion = null;
         base.OnDetachedFromVisualTree(e);
     }
-    private void ConnectSource()
-    {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _connectedSource)) return;
-        var replacing = _connectedSource is not null;
-        _connectedSource = source;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
-    }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty)
+            _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (change.Property == ShapeProperty || change.Property == SelectedShapeProperty || change.Property == CornerRadiusProperty
             || change.Property == SelectedCornerRadiusProperty || change.Property == ShapeAnimationProperty) RefreshShape();
         if (change.Property == LeadingIconProperty || change.Property == SelectedLeadingIconProperty

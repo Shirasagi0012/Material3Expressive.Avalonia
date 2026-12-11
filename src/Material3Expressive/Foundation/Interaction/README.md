@@ -39,6 +39,10 @@ MaterialInteraction.SetFocusRingInnerColor(panel, Colors.White);
 首次订阅只观察后续交互，不回放外部 InteractionSource 的旧 starts。
 替换源会结束本控件在旧源上发出的原生交互；保持实际焦点时不向新源补发 Focus，
 后续真正失焦再聚焦才产生新的配对。这对应固定 AndroidX/Core `FocusableNode.update`，不改变实际焦点或输入模式。
+导航项、独立下拉菜单项与 Tab 标题用内部 `IndicationSourceBinding` 保存每个实例的私有源及当前连接。
+首次连接和重新挂载只订阅。换源时先由控制器结束旧输入，再重建反馈。Tab 标题按实际关联的 Tab 或 TabItem
+连接，颜色过渡仍由标题持有。另有形状、高度或键盘激活收集器的组件保留各自取消和重订阅的顺序。
+
 Desktop 焦点过滤计数属于各次订阅，重建或卸载时清除。固定 Core 收到订阅前 Focus 的
 Unfocus 时仍直接递减计数；因此新订阅先收到旧 Unfocus 后，第一个新 Focus 可能被过滤。
 这是固定上游的边界行为，由 `source-old-end` 双端用例保留，不把旧计数带入新订阅来补偿。

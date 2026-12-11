@@ -20,20 +20,7 @@ public class NavigationBarItem : Button
     public static readonly StyledProperty<MaterialInteractionSource?> InteractionSourceProperty =
         AvaloniaProperty.Register<NavigationBarItem, MaterialInteractionSource?>(nameof(InteractionSource));
     public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
-
-    private void ConnectSource()
-    {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        _source = source;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
-    }
+    private IndicationSourceBinding _indicationSource;
 
     public static readonly StyledProperty<object?> IconProperty =
         AvaloniaProperty.Register<NavigationBarItem, object?>(nameof(Icon), null);
@@ -136,7 +123,7 @@ public class NavigationBarItem : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (_layout is not null)
         {
             _layout.PropertyChanged -= MotionConfigurationChanged;
@@ -147,8 +134,7 @@ public class NavigationBarItem : Button
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        _source = null;
+        _indicationSource.Disconnect(this);
         ReleaseMotion();
         _activationKey = null;
         if (_layout is not null)
@@ -159,7 +145,8 @@ public class NavigationBarItem : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty)
+            _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (change.Property == IsSelectedProperty)
         {
             PseudoClasses.Set(":selected", IsSelected);

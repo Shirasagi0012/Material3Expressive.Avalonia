@@ -26,30 +26,17 @@ public class NavigationDrawerItem : Button
         AvaloniaProperty.Register<NavigationDrawerItem, MaterialInteractionSource?>(nameof(InteractionSource));
     /// <summary>Optional shared input/feedback stream. External events do not select or activate the item.</summary>
     public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
+    private IndicationSourceBinding _indicationSource;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        _source = null;
+        _indicationSource.Disconnect(this);
         base.OnDetachedFromVisualTree(e);
-    }
-    private void ConnectSource()
-    {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(_source, source)) return;
-        var replacing = _source is not null;
-        _source = source;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
     }
 
     public static readonly StyledProperty<bool> IsSelectedProperty = AvaloniaProperty.Register<NavigationDrawerItem, bool>(nameof(IsSelected));
@@ -95,7 +82,8 @@ public class NavigationDrawerItem : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty)
+            _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (change.Property == IsSelectedProperty) PseudoClasses.Set(":selected", IsSelected);
         if (change.Property == IsSelectedProperty || change.Property == IconProperty || change.Property == IconTemplateProperty
             || change.Property.PropertyType == typeof(Color)) Refresh();

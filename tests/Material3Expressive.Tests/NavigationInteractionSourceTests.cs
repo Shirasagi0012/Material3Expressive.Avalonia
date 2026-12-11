@@ -83,6 +83,52 @@ public class NavigationInteractionSourceTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }
 
+    [AvaloniaTheory]
+    [InlineData("bar")]
+    [InlineData("rail")]
+    [InlineData("wide")]
+    [InlineData("short")]
+    [InlineData("drawer")]
+    public void ReturningToLocalSource_CancelsTheOldNativePressAndIsolatesOtherOwners(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var shared = new MaterialInteractionSource();
+        var events = new List<MaterialInteractionEvent>();
+        shared.Interaction += events.Add;
+        var first = Create(kind, shared);
+        var second = Create(kind, shared);
+        var window = DialogTests.Show(new StackPanel { Children = { first, second } });
+        try
+        {
+            var pointer = first.TranslatePoint(new Point(24, first.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(pointer);
+            window.MouseDown(pointer, MouseButton.Left);
+            Flush(window);
+            var press = Assert.Single(events.OfType<MaterialInteractionEvent.Press>());
+
+            SetSource(first, shared);
+            Assert.Empty(events.OfType<MaterialInteractionEvent.CancelPress>());
+            SetSource(first, null);
+            Assert.Same(press, Assert.Single(events.OfType<MaterialInteractionEvent.CancelPress>()).Start);
+            window.MouseUp(pointer, MouseButton.Left);
+            Advance(clock, window);
+            Assert.Empty(events.OfType<MaterialInteractionEvent.Release>());
+
+            var external = new MaterialInteractionEvent.Press(new(24, 18));
+            shared.Emit(external);
+            Assert.Equal(0, MaterialInteraction.GetOrCreate(first).RippleCount);
+            Assert.Equal(1, MaterialInteraction.GetOrCreate(second).RippleCount);
+            SetSource(first, shared);
+            Assert.Equal(0, MaterialInteraction.GetOrCreate(first).RippleCount);
+            shared.Emit(new MaterialInteractionEvent.Release(external));
+        }
+        finally
+        {
+            window.Close();
+        }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaFact]
     public void ShortItemPositionChange_RebuildsIndicationWithoutCancellingTheNativePress()
     {
@@ -110,7 +156,7 @@ public class NavigationInteractionSourceTests
         _ => new ShortNavigationBarItem { InteractionSource = source, Icon = new Border { Width = 24, Height = 24 }, Label = new Border { Width = 32, Height = 16 } },
     };
     static bool Selected(Button item) => item switch { WideNavigationRailItem w => w.IsSelected, NavigationDrawerItem d => d.IsSelected, NavigationBarItem b => b.IsSelected, NavigationRailItem r => r.IsSelected, ShortNavigationBarItem s => s.IsSelected, _ => false };
-    static void SetSource(Button item, MaterialInteractionSource source)
+    static void SetSource(Button item, MaterialInteractionSource? source)
     {
         switch (item) { case WideNavigationRailItem w: w.InteractionSource = source; break; case NavigationDrawerItem d: d.InteractionSource = source; break; case NavigationBarItem b: b.InteractionSource = source; break; case NavigationRailItem r: r.InteractionSource = source; break; case ShortNavigationBarItem s: s.InteractionSource = source; break; }
     }
