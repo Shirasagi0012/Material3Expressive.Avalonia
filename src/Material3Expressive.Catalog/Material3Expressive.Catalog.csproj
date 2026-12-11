@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Catalog.Tests" />
         <AvaloniaResource Include="Assets\**"/>
     </ItemGroup>
 

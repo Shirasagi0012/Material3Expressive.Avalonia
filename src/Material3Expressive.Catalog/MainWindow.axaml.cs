@@ -60,56 +60,11 @@ public partial class MainWindow : Window
 
     private void OnIconCheckedChange(object? sender, IconCheckedChangeEventArgs e) => ((IconToggleButton)sender!).IsChecked = e.Value;
 
-    private void OnDateTimePickerDemo(object? sender, RoutedEventArgs e) => new DateTimePickerDemo().Show(this);
-    private void OnSearchBarDemo(object? sender, RoutedEventArgs e) => new SearchBarDemo().Show(this);
-    private void OnExpandedSearchBarDemo(object? sender, RoutedEventArgs e) => new ExpandedSearchBarDemo().Show(this);
-    private void OnSearchBarGapDemo(object? sender, RoutedEventArgs e) => new ExpandedSearchBarDemo(SearchPresentation.Gap).Show(this);
-    private void OnFullScreenSearchDemo(object? sender, RoutedEventArgs e) => new ExpandedSearchBarDemo(SearchPresentation.FullScreen).Show(this);
-    private void OnSearchAppBarDemo(object? sender, RoutedEventArgs e) => new SearchAppBarDemo().Show(this);
-    private void OnContainedSearchDemo(object? sender, RoutedEventArgs e) => new ExpandedSearchBarDemo(SearchPresentation.Contained).Show(this);
-    private void OnCommandBarDemo(object? sender, RoutedEventArgs e) => new CommandBarDemo().Show(this);
-    private void OnCheckBoxStrokeDemo(object? sender, RoutedEventArgs e) => new CheckBoxStrokeDemo().Show(this);
-    private void OnMenuDemo(object? sender, RoutedEventArgs e) => new MenuDemo().Show(this);
-    private void OnIconDemo(object? sender, RoutedEventArgs e) => new IconDemo().Show(this);
-    private void OnTooltipDemo(object? sender, RoutedEventArgs e) => new TooltipDemo().Show(this);
-    private void OnDragHandleDemo(object? sender, RoutedEventArgs e) => new DragHandleDemo().Show(this);
-    private void OnSnackbarDemo(object? sender, RoutedEventArgs e) => new SnackbarDemo().Show(this);
-    private void OnNavigationDrawerDemo(object? sender, RoutedEventArgs e) => new NavigationDrawerDemo().Show(this);
-    private void OnSwipeToDismissDemo(object? sender, RoutedEventArgs e) => new SwipeToDismissDemo().Show(this);
-    private void OnInsetFocusRingDemo(object? sender, RoutedEventArgs e) => new InsetFocusRingDemo().Show(this);
-    private void OnTextFieldDemo(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => new TextFieldDemo().Show(this);
-    private void OnCompactDensityDemo(object? sender, RoutedEventArgs e) => new CompactDensityDemo().Show(this);
-    private void OnComboBoxDemo(object? sender, RoutedEventArgs e) => new ComboBoxDemo().Show(this);
-    private void OnSecureTextFieldDemo(object? sender, RoutedEventArgs e) => new SecureTextFieldDemo().Show(this);
-    private void OnNumericUpDownDemo(object? sender, RoutedEventArgs e) => new NumericUpDownDemo().Show(this);
-    private void OnRepeatButtonDemo(object? sender, RoutedEventArgs e) => new RepeatButtonDemo().Show(this);
-    private void OnHyperlinkButtonDemo(object? sender, RoutedEventArgs e) => new HyperlinkButtonDemo().Show(this);
-    private void OnDropDownButtonDemo(object? sender, RoutedEventArgs e) => new DropDownButtonDemo().Show(this);
-    private void OnButtonGroupDemo(object? sender, RoutedEventArgs e) => new ButtonGroupDemo().Show(this);
-    private void OnSurfaceDemo(object? sender, RoutedEventArgs e) => new SurfaceDemo().Show(this);
     private void OnDisplaySelectionChanged(object? sender, SurfaceCheckedChangeEventArgs e)
     {
         if (sender is ToggleableSurface row) row.IsChecked = e.Value;
     }
-    private void OnGroupBoxDemo(object? sender, RoutedEventArgs e) => new GroupBoxDemo().Show(this);
-    private void OnExpanderDemo(object? sender, RoutedEventArgs e) => new ExpanderDemo().Show(this);
-    private void OnMenuBarDemo(object? sender, RoutedEventArgs e) => new MenuBarDemo().Show(this);
-    private void OnTabRowDemo(object? sender, RoutedEventArgs e) => new TabRowDemo().Show(this);
-    private void OnProgressIndicatorDemo(object? sender, RoutedEventArgs e) => new ProgressIndicatorDemo().Show(this);
-    private void OnLoadingIndicatorDemo(object? sender, RoutedEventArgs e) => new LoadingIndicatorDemo().Show(this);
-    private void OnPullToRefreshDemo(object? sender, RoutedEventArgs e) => new PullToRefreshDemo().Show(this);
-    private void OnCarouselDemo(object? sender, RoutedEventArgs e) => new CarouselDemo().Show(this);
-    private void OnScrollFieldDemo(object? sender, RoutedEventArgs e) => new ScrollFieldDemo().Show(this);
-    private void OnListItemDemo(object? sender, RoutedEventArgs e) => new ListItemDemo().Show(this);
 
-    private void OnFloatingToolbarDemo(object? sender, RoutedEventArgs e) => new FloatingToolbarDemo().Show(this);
-    private void OnScrollBarDemo(object? sender, RoutedEventArgs e) => new ScrollBarDemo().Show(this);
-    private void OnAlertDialogDemo(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => new AlertDialogDemo().Show(this);
-    private void OnPickerDialogDemo(object? sender, RoutedEventArgs e) => new PickerDialogDemo().Show(this);
-    private void OnAdaptivePanesDemo(object? sender, RoutedEventArgs e) => new PaneScaffoldDemo().Show(this);
-    private void OnPaneScenesDemo(object? sender, RoutedEventArgs e) => new PaneScenesDemo().Show(this);
-    private void OnAdaptiveNavigationDemo(object? sender, RoutedEventArgs e) => new AdaptiveNavigationDemo().Show(this);
-    private void OnAppBarDemo(object? sender, RoutedEventArgs e) => new AppBarDemo().Show(this);
     private static readonly bool TraceWideRailLayout = false;
     private readonly RailLayoutTrace? _railLayoutTrace;
     private object? _scaffoldTopBar;

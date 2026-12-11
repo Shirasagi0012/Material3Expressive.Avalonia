@@ -11,5 +11,6 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="../../examples/ControlCatalog/ControlCatalog.csproj" />
+    <ProjectReference Include="../../src/Material3Expressive.Catalog/Material3Expressive.Catalog.csproj" />
   </ItemGroup>
 </Project>
