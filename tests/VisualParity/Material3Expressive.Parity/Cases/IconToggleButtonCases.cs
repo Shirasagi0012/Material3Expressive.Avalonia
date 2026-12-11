@@ -104,26 +104,24 @@ public sealed class IconToggleButtonCases
                  Measurement.Numeric("requests", requests, "count", definition: "icon-toggle.requests")])]));
         Sample("initial"); if (!dynamic) return;
         var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), host.Window)!.Value;
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "input", id); host.Draw(); host.Frame(time); Sample(id); }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "input", id); host.Draw(); host.Frame(time); Sample(id); }
         Change(1000, "down", () => { host.Input("move", center); host.Input("down", center); });
-        Advance(64000); host.Draw(); Sample("pressed");
+        host.AdvanceWithFrames(64000); host.Draw(); Sample("pressed");
         if (config.Action == "width") Change(65000, "pressed-wide", () => button.WidthOption = IconButtonWidthOption.Wide);
         if (config.Action == "disable") Change(65000, "disabled", () => button.IsEnabled = false);
         if (config.Action == "cancel") Change(65000, "drag-out", () => host.Input("move", new Point(4, 4)));
         Change(80000, "up", () => host.Input("up", config.Action == "cancel" ? new Point(4, 4) : center));
         if (config.Action == "reverse")
         {
-            Advance(96000); host.Draw(); Sample("checked-in-flight");
+            host.AdvanceWithFrames(96000); host.Draw(); Sample("checked-in-flight");
             Change(97000, "repress", () => host.Input("down", center));
-            Advance(112000); host.Draw(); Sample("repress-in-flight");
+            host.AdvanceWithFrames(112000); host.Draw(); Sample("repress-in-flight");
             Change(113000, "reverse-up", () => host.Input("up", center));
         }
-        foreach (var time in (config.Action == "reverse" ? new long[] { 128000, 160000, 320000, 800000 } : new long[] { 96000, 160000, 320000, 800000 })) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        foreach (var time in (config.Action == "reverse" ? new long[] { 128000, 160000, 320000, 800000 } : new long[] { 96000, 160000, 320000, 800000 })) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         Change(801000, "leave", () => host.Input("move", new Point(4, 4)));
-        Advance(1200000); host.Draw(); Sample("late");
+        host.AdvanceWithFrames(1200000); host.Draw(); Sample("late");
         if (config.Action == "width")
         {
             Change(1201000, "checked-narrow", () => button.WidthOption = IconButtonWidthOption.Narrow);

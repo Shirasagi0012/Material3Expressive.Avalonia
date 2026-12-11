@@ -34,6 +34,18 @@ public sealed class AvaloniaHost : IAsyncDisposable
     bool hasFrame;
     public long? FrameTimeUs => hasFrame ? (clock.Now.Ticks - 10_000_000) / 10 : null;
 
+    const long FrameIntervalUs = 16_000;
+    internal long NextGridFrameUs => (Math.Max(0, TimeUs) / FrameIntervalUs + 1) * FrameIntervalUs;
+
+    // The grid starts at zero. Event frames between ticks do not shift it, and an explicit
+    // AdvanceTo can skip ticks intentionally (for example, while waiting for a deadline).
+    internal void AdvanceWithFrames(long timeUs)
+    {
+        for (var tick = NextGridFrameUs; tick <= timeUs; tick += FrameIntervalUs)
+            Frame(tick);
+        AdvanceTo(timeUs);
+    }
+
     public void AdvanceTo(long timeUs)
     {
         if (timeUs < TimeUs) throw new InvalidOperationException("Time cannot move backwards.");

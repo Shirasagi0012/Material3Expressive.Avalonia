@@ -77,11 +77,9 @@ public sealed class ListItemCases
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Draw(); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id,id,scene.Measure(), image:id!="time-32000"));
-        long next=16000;
-        void Advance(long time) { while(next<=time) { host.Frame(next);next+=16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach(var time in times) { Advance(time);host.Draw();Sample($"time-{time}"); } }
-        void Change(long time,string id,Action change) { Advance(time);change();writer.Record(time,"mutation",id);host.Draw();host.Frame(time);Sample(id); }
-        void Input(long time,string action,Point p) { Advance(time);host.Input(action,p);host.Draw();host.Frame(time); }
+        void Times(params long[] times) { foreach(var time in times) { host.AdvanceWithFrames(time);host.Draw();Sample($"time-{time}"); } }
+        void Change(long time,string id,Action change) { host.AdvanceWithFrames(time);change();writer.Record(time,"mutation",id);host.Draw();host.Frame(time);Sample(id); }
+        void Input(long time,string action,Point p) { host.AdvanceWithFrames(time);host.Input(action,p);host.Draw();host.Frame(time); }
         var center=scene.Item.TranslatePoint(new Rect(scene.Item.Bounds.Size).Center,host.Window)!.Value;
         Sample("initial");
         switch(config.Action)

@@ -195,13 +195,11 @@ public sealed class MenuCases
         }
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, Measure(), image));
         Sample("initial"); if (!dynamic) return;
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}", time != 32000); } }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}", time != 32000); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(8, 8);
-        void Event(long time, string action, Point point) { Advance(time); host.Input(action, point); host.Draw(); host.Frame(time); }
+        void Event(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); host.Frame(time); }
         void SetIcon(object? value)
         {
             if (item is DropdownMenuItem dropdown) dropdown.LeadingIcon = value;

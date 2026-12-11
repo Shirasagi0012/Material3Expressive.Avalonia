@@ -222,8 +222,6 @@ public sealed class MaterialShapeCases
         }
         host.Mount(new Grid { Background = Brushes.White, [TextElement.ForegroundProperty] = Brushes.Black, Children = { control } });
         host.Frame(-1000); host.Frame(0);
-        var next = 16000L;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             var state = new List<Measurement> { Measurement.Numeric("clicks", clicks, "count", definition: "shape.activation-count") };
@@ -241,15 +239,15 @@ public sealed class MaterialShapeCases
                 AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
              new ProbePoint("state", "state", null, state.ToArray())]));
         }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         void SetChecked(bool value) { if (control is ToggleButton native) native.IsChecked = value; else ((IconToggleButton)control).IsChecked = value; }
         Sample("initial");
         if (c.Action == "toggle-morph")
         {
             Change(1000, "checked", () => SetChecked(true)); Times(16000, 32000);
-            Advance(33000); host.Input("move", new(120, 80)); host.Input("down", new(120, 80)); host.Draw(); Times(48000, 64000);
-            Advance(65000); host.Input("up", new(120, 80)); host.Input("move", new(8, 8)); host.Draw(); Times(80000);
+            host.AdvanceWithFrames(33000); host.Input("move", new(120, 80)); host.Input("down", new(120, 80)); host.Draw(); Times(48000, 64000);
+            host.AdvanceWithFrames(65000); host.Input("up", new(120, 80)); host.Input("move", new(8, 8)); host.Draw(); Times(80000);
             Change(97000, "unchecked", () => SetChecked(false)); Times(112000, 160000, 640000);
         }
         else if (c.Action == "selection")
@@ -261,23 +259,23 @@ public sealed class MaterialShapeCases
         }
         else if (c.Action == "hit")
         {
-            Advance(1000); host.Input("move", new(61, 49)); host.Input("down", new(61, 49)); host.Input("up", new(61, 49)); host.Draw();
+            host.AdvanceWithFrames(1000); host.Input("move", new(61, 49)); host.Input("down", new(61, 49)); host.Input("up", new(61, 49)); host.Draw();
             Times(16000, 160000);
-            Advance(161000); host.Input("move", new(120, 80)); host.Input("down", new(120, 80)); host.Input("up", new(120, 80)); host.Draw();
+            host.AdvanceWithFrames(161000); host.Input("move", new(120, 80)); host.Input("down", new(120, 80)); host.Input("up", new(120, 80)); host.Draw();
             Times(176000, 640000);
         }
         else if (c.Action is "press" or "reverse" or "morph-resize")
         {
-            Advance(1000); host.Input("move", new(120, 80)); host.Input("down", new(120, 80)); host.Draw();
+            host.AdvanceWithFrames(1000); host.Input("move", new(120, 80)); host.Input("down", new(120, 80)); host.Draw();
             Times(16000, 32000);
             if (c.Action == "morph-resize") Change(33000, "morph-resize", () => { control.Width = 88; control.Height = 56; });
             if (c.Action == "reverse")
             {
-                Advance(33000); host.Input("up", new(120, 80)); host.Draw(); Times(48000, 64000);
-                Advance(65000); host.Input("down", new(120, 80)); host.Draw();
+                host.AdvanceWithFrames(33000); host.Input("up", new(120, 80)); host.Draw(); Times(48000, 64000);
+                host.AdvanceWithFrames(65000); host.Input("down", new(120, 80)); host.Draw();
             }
             Times(80000, 160000);
-            Advance(161000); host.Input("up", new(120, 80)); host.Input("move", new(8, 8)); host.Draw();
+            host.AdvanceWithFrames(161000); host.Input("up", new(120, 80)); host.Input("move", new(8, 8)); host.Draw();
             Times(176000, 240000, 640000);
         }
         else if (c.Action == "focus")

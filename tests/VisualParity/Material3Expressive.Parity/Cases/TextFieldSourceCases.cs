@@ -61,13 +61,11 @@ public sealed class TextFieldSourceCases
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure().Where(p => !config.Legacy || p.Id != "motion").Append(
             new ProbePoint("events", "events", null, [Measurement.Text("sequence", string.Join(",", events),
                 definition: "text-field.interactions.paired-sequence")])).ToArray(), image: !native));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
         {
-            Advance(time); action(); writer.Record(time, "source", id); host.Draw(); host.Frame(time); Sample(id);
+            host.AdvanceWithFrames(time); action(); writer.Record(time, "source", id); host.Draw(); host.Frame(time); Sample(id);
         }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         Sample("initial");
         if (config.Action.StartsWith("pointer"))
         {

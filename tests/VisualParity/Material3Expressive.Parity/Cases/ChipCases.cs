@@ -132,13 +132,11 @@ public sealed class ChipCases
         var scene = new ChipScene(host, config); var chip = scene.Chip;
         host.Mount(CaseDefaults.Center(chip)); host.Draw(); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: id != "time-32000"));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         // Apply each external property request through a composition frame before reading it.
         // Draw alone does not run Compose's frame recomposer; sampling there would mix stages.
-        void Mutate(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Event(long time, string action, Point point) { Advance(time); host.Input(action, point); host.Draw(); host.Frame(time); }
+        void Mutate(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Event(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); host.Frame(time); }
         var center = chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(8, 8);
         Sample("initial");
@@ -211,10 +209,10 @@ public sealed class ChipCases
                 Event(1000, "move", center); Sample("hover"); Times(16000, 64000, 160000);
                 Event(161000, "move", outside); Sample("exit"); Times(176000, 240000, 400000); break;
             case "space": case "enter":
-                Advance(1000); chip.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
+                host.AdvanceWithFrames(1000); chip.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
                 var key = config.Action == "space" ? Key.Space : Key.Enter;
-                Advance(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
-                Advance(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000); break;
+                host.AdvanceWithFrames(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000); break;
             default:
                 Event(1000, "move", center); Event(2000, "down", center); Sample("press");
                 if (config.Action is "quick" or "disabled-input" or "request-only")

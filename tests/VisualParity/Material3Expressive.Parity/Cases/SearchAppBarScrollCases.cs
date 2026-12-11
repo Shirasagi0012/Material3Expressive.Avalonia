@@ -67,10 +67,8 @@ public sealed class SearchAppBarScrollCases
             new ProbePoint("scroll", "scroll-state", null,
             [Measurement.Numeric("offset", behavior.State.ScrollOffset, "dip"), Measurement.Numeric("limit", behavior.State.ScrollOffsetLimit, "dip"),
                 Measurement.Numeric("content", behavior.State.ContentOffset, "dip"), Measurement.Numeric("body", viewer.Offset.Y, "dip")]) ]));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "scroll", id); host.Draw(); Sample(id); }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "scroll", id); host.Draw(); Sample(id); }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Delta(double value) => Connection().Tracker!.ApplyVerticalScrollDelta(value);
         Sample("initial");
         Change(1000, "up-20", () => Delta(20)); At(16000);

@@ -99,12 +99,10 @@ public sealed class BottomSheetCases
         var previousCulture = CultureInfo.CurrentUICulture;
         try { CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US"); host.Mount(scene.Root); host.Frame(-1000); host.Frame(0); }
         finally { CultureInfo.CurrentUICulture = previousCulture; }
-        long nextFrame = 16000;
-        void Advance(long t) { while (nextFrame <= t) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(t); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        void Times(params long[] times) { foreach (var t in times) { Advance(t); host.Draw(); Sample($"time-{t}"); } }
-        void Mutate(long t, string id, Action action, bool sample = true) { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); if (sample) Sample(id); }
-        void Input(long t, string action, Point p) { Advance(t); scene.Input(action, p); host.Draw(); }
+        void Times(params long[] times) { foreach (var t in times) { host.AdvanceWithFrames(t); host.Draw(); Sample($"time-{t}"); } }
+        void Mutate(long t, string id, Action action, bool sample = true) { host.AdvanceWithFrames(t); action(); writer.Record(t, "mutation", id); host.Draw(); if (sample) Sample(id); }
+        void Input(long t, string action, Point p) { host.AdvanceWithFrames(t); scene.Input(action, p); host.Draw(); }
         Sample("initial");
         if (c.Action == "back-progress")
         {

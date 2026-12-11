@@ -36,13 +36,11 @@ public sealed class NativeSliderSourceCases
         var label = new TooltipLabel { InteractionSource = source, Content = slider,
             Label = new Border { Width = 40, Height = 24, Background = Brushes.Blue } };
         host.Mount(CaseDefaults.Center(label)); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long at) { while (next <= at) { host.Frame(next); next += 16000; } host.AdvanceTo(at); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new("slider", "slider", null, [.. AvaloniaMeasurements.Geometry(slider, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("value", slider.Value, definition: "slider.actual-value"),
                 Measurement.Flag("label", label.IsPresented, definition: "label.popup.attached")])]));
-        void Change(long at, string id, Action action) { Advance(at); action(); host.Draw(); host.Frame(at); Sample(id); }
+        void Change(long at, string id, Action action) { host.AdvanceWithFrames(at); action(); host.Draw(); host.Frame(at); Sample(id); }
         var press = new MaterialInteractionEvent.Press(default);
         var drag = new MaterialInteractionEvent.DragStart();
         var focus = new MaterialInteractionEvent.Focus();
@@ -55,7 +53,7 @@ public sealed class NativeSliderSourceCases
             else if (c.Action == "pointer") { host.Input("move", point); host.Input("down", point); }
             else source.Emit(press);
         });
-        foreach (var at in new long[] { 16000, 64000, 160000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 16000, 64000, 160000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         Change(161000, "change", () =>
         {
             switch (c.Action)
@@ -68,7 +66,7 @@ public sealed class NativeSliderSourceCases
                 default: source.Emit(drag); source.Emit(new MaterialInteractionEvent.Release(press)); break;
             }
         });
-        foreach (var at in new long[] { 176000, 240000, 320000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 176000, 240000, 320000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         Change(321000, "end", () =>
         {
             if (c.Action == "pointer") { host.Input("up", point + (c.Vertical ? new Vector(0, -24) : new Vector(24, 0))); host.Input("move", new(5, 5)); }
@@ -76,6 +74,6 @@ public sealed class NativeSliderSourceCases
             else if (c.Action == "replace") { old.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(drag); }
             else { source.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(new MaterialInteractionEvent.DragStop(drag)); }
         });
-        foreach (var at in new long[] { 336000, 400000, 640000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 336000, 400000, 640000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
     }
 }

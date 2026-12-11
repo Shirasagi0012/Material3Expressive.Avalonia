@@ -72,15 +72,13 @@ public sealed class AppBarOverflowIndicatorCases
         var press = new MaterialInteractionEvent.Press(new Rect(button.Bounds.Size).Center);
         var hover = new MaterialInteractionEvent.HoverEnter();
         var focus = new MaterialInteractionEvent.Focus();
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
         [new("indicator", "container", null, AvaloniaMeasurements.Geometry(indicator, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
          new("state", "state", null, [Measurement.Flag("showing", indicator.MenuState!.IsShowing, definition: "appbar.menu.showing"),
              Measurement.Flag("originalShowing", initialState.IsShowing, definition: "appbar.menu.originalShowing"),
              Measurement.Flag("enabled", indicator.IsEnabled, definition: "appbar.indicator.enabled")])]));
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "input", id); host.Draw(); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "input", id); host.Draw(); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Click() { host.Input("move", pointer); host.Input("down", pointer); host.Input("up", pointer); host.Input("move", new(8, 8)); }
         Sample("initial"); if (!dynamic) return;
         switch (config.Action)

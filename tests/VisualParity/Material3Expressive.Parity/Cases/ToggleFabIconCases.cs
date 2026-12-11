@@ -68,18 +68,16 @@ public sealed class ToggleFabIconCases
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
         if (c.Constrained) { toggle.Width = 24; toggle.Height = 24; }
         host.Mount(CaseDefaults.Center(toggle)); host.Frame(-1000); host.Frame(0); Sample("initial");
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         if (c.Action != "none")
         {
-            Advance(1000);
+            host.AdvanceWithFrames(1000);
             if (c.Action == "source") icon.Source = bitmap;
             else if (c.Action.StartsWith("drawing")) ((GeometryDrawing)drawing.Children[0]).Geometry = new RectangleGeometry(new Rect(0, 0, 8, 16));
             else toggle.IsChecked = !toggle.IsChecked;
             host.Frame(1000); Sample("changed"); At(16000); At(64000);
-            if (c.Action == "reverse") { Advance(65000); toggle.IsChecked = !toggle.IsChecked; host.Frame(65000); Sample("reversed"); }
-            if (c.Action == "drawing-repaint") { Advance(65000); toggle.IsChecked = true; host.Frame(65000); Sample("repaint"); }
+            if (c.Action == "reverse") { host.AdvanceWithFrames(65000); toggle.IsChecked = !toggle.IsChecked; host.Frame(65000); Sample("reversed"); }
+            if (c.Action == "drawing-repaint") { host.AdvanceWithFrames(65000); toggle.IsChecked = true; host.Frame(65000); Sample("repaint"); }
             At(96000); At(160000); At(320000); At(800000);
         }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,

@@ -53,14 +53,12 @@ public sealed class SearchInputFocusRingCases
         MaterialTextField.SetPlaceholder(field, new Border { Width = 48, Height = 16, Background = Brushes.Blue,
             HorizontalAlignment = HorizontalAlignment.Left });
         host.Mount(CaseDefaults.Center(field)); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long target) { while (next <= target) { host.Frame(next); next += 16000; } host.AdvanceTo(target); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new("input", "search-input", null, AvaloniaMeasurements.Geometry(field, host.Window).Where(m => m.Name is "box" or "size").ToArray())]));
-        void Change(long at, string id, Action action) { Advance(at); action(); host.Draw(); host.Frame(at); Sample(id); }
+        void Change(long at, string id, Action action) { host.AdvanceWithFrames(at); action(); host.Draw(); host.Frame(at); Sample(id); }
         var focus = new MaterialInteractionEvent.Focus();
         Sample("initial"); Change(1000, "focus", () => source.Emit(focus));
-        foreach (var at in new long[] { 16000, 32000, 64000, 96000, 160000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 16000, 32000, 64000, 96000, 160000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         Change(161000, "change", () =>
         {
             switch (c.Action)
@@ -71,9 +69,9 @@ public sealed class SearchInputFocusRingCases
                 default: source.Emit(new MaterialInteractionEvent.Unfocus(focus)); break;
             }
         });
-        foreach (var at in new long[] { 176000, 208000, 240000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 176000, 208000, 240000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         if (c.Action == "reverse") Change(241000, "refocus", () => source.Emit(new MaterialInteractionEvent.Focus()));
         if (c.Action == "mode") Change(241000, "ring-mode", () => MaterialInteraction.SetFocusFeedback(field, FocusFeedback.InsetRing));
-        foreach (var at in new long[] { 256000, 320000, 480000, 800000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 256000, 320000, 480000, 800000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
     }
 }

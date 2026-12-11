@@ -76,8 +76,6 @@ public sealed class ExposedDropdownMenuCases
         var canvas = new Canvas { Background = Brushes.White, Children = { box } };
         Canvas.SetLeft(box, config.X); Canvas.SetTop(box, config.Y);
         host.Mount(canvas); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("state", "state", null,
@@ -92,9 +90,9 @@ public sealed class ExposedDropdownMenuCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         var origin = box.IsExpanded ? 800000L : 0;
-        Advance(origin); host.Draw(); Sample("initial");
-        void Change(long t, string id, Action action) { Advance(origin + t); action(); writer.Record(origin + t, "mutation", id); host.Draw(); host.Frame(origin + t); Sample(id); }
-        void Times(params long[] times) { foreach (var t in times) { Advance(origin + t); host.Draw(); Sample($"time-{t}"); } }
+        host.AdvanceWithFrames(origin); host.Draw(); Sample("initial");
+        void Change(long t, string id, Action action) { host.AdvanceWithFrames(origin + t); action(); writer.Record(origin + t, "mutation", id); host.Draw(); host.Frame(origin + t); Sample(id); }
+        void Times(params long[] times) { foreach (var t in times) { host.AdvanceWithFrames(origin + t); host.Draw(); Sample($"time-{t}"); } }
         switch (config.Action)
         {
             case "show": case "reverse":

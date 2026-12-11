@@ -70,11 +70,9 @@ public sealed class RadioButtonCases
         var scene = new RadioScene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action == "deselection-tail" || id is not ("time-32000" or "time-112000")));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Mutate(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Event(long time, string action, Point point) { Advance(time); host.Input(action, point); host.Draw(); host.Frame(time); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Mutate(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Event(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); host.Frame(time); }
         var radio = scene.Radio;
         Point Center(RadioButton r) => r.TranslatePoint(new Point(r.Bounds.Width / 2, r.Bounds.Height / 2), host.Window)!.Value;
         var center = Center(radio);
@@ -106,10 +104,10 @@ public sealed class RadioButtonCases
                 Event(1000, "move", center); Sample("hover"); Times(16000, 80000);
                 Event(81000, "move", outside); Sample("exit"); Times(96000, 240000, 400000); break;
             case "space": case "enter":
-                Advance(1000); radio.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
+                host.AdvanceWithFrames(1000); radio.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
                 var key = config.Action == "space" ? Key.Space : Key.Enter;
-                Advance(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
-                Advance(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
+                host.AdvanceWithFrames(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
             case "group":
                 var second = Center(scene.Second!);
                 Event(1000, "move", second); Event(2000, "down", second); Event(5000, "up", second); Sample("second-selected"); Times(16000, 64000, 400000);

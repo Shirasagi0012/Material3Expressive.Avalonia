@@ -57,8 +57,6 @@ public sealed class NativeMenuMotionCases
         flyout.Popup.ShouldUseOverlayLayer = true;
         if (config.Baseline) flyout.FlyoutPresenterTheme = (ControlTheme)host.Window.FindResource("MaterialBaselineMenuTheme")!;
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        var next = 16000L;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             var visible = marker.IsAttachedToVisualTree() && marker.IsEffectivelyVisible;
@@ -78,8 +76,8 @@ public sealed class NativeMenuMotionCases
             }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         Change(1000, "open", () => flyout.ShowAt(anchor)); At(16000, 32000, 64000);
         if (config.Action == "reverse")

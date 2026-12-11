@@ -62,11 +62,9 @@ public sealed class DragHandleCases
             [new("handle", "handle", null, [.. AvaloniaMeasurements.Geometry(handle, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("presses", presses, "count", definition: "drag-handle.source.press-count")])]));
         Sample("initial"); if (!dynamic) return;
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "mutation", id); host.Frame(time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         var center = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), host.Window)!.Value;
         switch (config.Mutation)
         {

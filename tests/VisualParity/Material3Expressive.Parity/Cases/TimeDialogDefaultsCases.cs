@@ -57,8 +57,6 @@ public sealed class TimeDialogDefaultsCases
         var clicks = 0; toggle.Click += (_, _) => clicks++;
         host.Mount(new Grid { Background = Brushes.White, Children = { control } }); host.Frame(-1000); host.Frame(0);
         var button = c.Kind == "title" ? null : toggle.GetVisualDescendants().OfType<IconButton>().Single();
-        var next = 16000L;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
         [new ProbePoint("control", "control", null, [.. AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size"),
             Measurement.Text("label", c.Kind == "title" ? title.Text! : AutomationProperties.GetName(button!)!, definition: "time-dialog-defaults.actual-label"),
@@ -68,8 +66,8 @@ public sealed class TimeDialogDefaultsCases
                 Measurement.Numeric("fontWeight", (int)title.FontWeight, "weight", category: "text", definition: "time-dialog-defaults.title-font-weight"),
                 Measurement.Numeric("lineHeight", title.LineHeight, "sp", category: "text", definition: "time-dialog-defaults.title-line-height"),
                 Measurement.Numeric("letterSpacing", title.LetterSpacing, "sp", category: "text", definition: "time-dialog-defaults.title-letter-spacing") } : []])]));
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "mode")
         {

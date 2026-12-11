@@ -56,15 +56,13 @@ public sealed class ElevationCommitCases
         host.Mount(new Grid { Background = Brushes.White, Children = { control } });
         host.Frame(-1000); host.Frame(0);
         var surface = control.GetVisualDescendants().OfType<MaterialSurface>().Single();
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new("container", "container", null,
                 [Measurement.Numeric("shadowElevation", surface.ShadowElevation, "dip", category: "motion", definition: "surface.shadow-elevation")])],
             image: id != "time-32000"));
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         MaterialInteractionEvent active = config.Kind == "button" ? new MaterialInteractionEvent.Press(new Point(52, 24)) : new MaterialInteractionEvent.DragStart();
         Sample("initial"); Change(1000, "active", () => source.Emit(active)); Times(16000, 32000, 64000);
         if (config.Action == "configuration")

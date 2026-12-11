@@ -86,12 +86,10 @@ public sealed class TimeSideControlCases
             }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Input(long time, string action)
         {
-            Advance(time);
+            host.AdvanceWithFrames(time);
             var button = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
             var point = surface.TranslatePoint(new Point(c.Action.EndsWith("edge") ? -3 : 20, 20), host.Window)!.Value;
@@ -112,16 +110,16 @@ public sealed class TimeSideControlCases
         if (c.Action == "none") return;
         if (c.Action == "clock-format")
         {
-            Advance(33000); picker.SetValue(TimePicker.Is24HourProperty, true); host.Draw(); Sample("show-24h");
+            host.AdvanceWithFrames(33000); picker.SetValue(TimePicker.Is24HourProperty, true); host.Draw(); Sample("show-24h");
             Times(64000);
-            Advance(97000); picker.SetValue(TimePicker.Is24HourProperty, false); host.Draw(); Sample("show-12h");
+            host.AdvanceWithFrames(97000); picker.SetValue(TimePicker.Is24HourProperty, false); host.Draw(); Sample("show-12h");
             Times(112000, 320000); return;
         }
         if (c.Action == "remove")
         {
-            Advance(33000); picker.SetValue(TimePicker.ToggleProperty, null); host.Draw(); Sample("removed");
+            host.AdvanceWithFrames(33000); picker.SetValue(TimePicker.ToggleProperty, null); host.Draw(); Sample("removed");
             Times(64000);
-            Advance(97000); picker.SetValue(TimePicker.ToggleProperty, Toggle()); host.Draw(); Sample("restored");
+            host.AdvanceWithFrames(97000); picker.SetValue(TimePicker.ToggleProperty, Toggle()); host.Draw(); Sample("restored");
             Times(112000, 320000); return;
         }
         Input(33000, "down"); Times(64000); Input(97000, "up"); Times(112000, 160000, 320000, 640000);

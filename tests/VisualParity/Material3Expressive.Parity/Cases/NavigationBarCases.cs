@@ -90,17 +90,11 @@ public sealed class NavigationBarCases
         var scene = new BarScene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        long nextFrame = 16000;
-        void Advance(long time)
-        {
-            while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; }
-            host.AdvanceTo(time);
-        }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         // An event frame commits Compose's recomposition and Avalonia's pending target
         // update before sampling. Both ends receive it; the 16ms grid continues unchanged.
-        void Event(long time, string action, Point position) { Advance(time); host.Input(action, position); host.Draw(); host.Frame(time); }
-        void Mutate(long time, string description, Action action) { Advance(time); action(); writer.Record(time, "mutation", description); host.Draw(); host.Frame(time); Sample(description); }
+        void Event(long time, string action, Point position) { host.AdvanceWithFrames(time); host.Input(action, position); host.Draw(); host.Frame(time); }
+        void Mutate(long time, string description, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", description); host.Draw(); host.Frame(time); Sample(description); }
         var center = scene.Item.TranslatePoint(new Point(scene.Item.Bounds.Width / 2, 32), host.Window)!.Value; var outside = new Point(380, 190);
         Sample("initial");
         switch (config.Action)
@@ -125,10 +119,10 @@ public sealed class NavigationBarCases
                 Event(97000, "move", scene.Item.TranslatePoint(new Point(1, 1), host.Window)!.Value); Sample("edge-hover"); Times(160000);
                 Event(161000, "move", outside); Sample("exit"); Times(176000, 400000); break;
             case "space": case "enter":
-                Advance(1000); scene.Item.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
+                host.AdvanceWithFrames(1000); scene.Item.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
                 var key = config.Action == "space" ? Key.Space : Key.Enter;
-                Advance(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
-                Advance(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
+                host.AdvanceWithFrames(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
             default:
                 Event(1000, "move", center); Event(2000, "down", center); Sample("press");
                 if (config.Action is "quick" or "disabled") { Event(5000, "up", center); Sample("early-release"); Times(16000, 80000, 240000, 400000, 800000); break; }

@@ -81,10 +81,8 @@ public sealed class FloatingToolbarCases
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         Sample("initial");
         if (config.Action == "theme")
         {

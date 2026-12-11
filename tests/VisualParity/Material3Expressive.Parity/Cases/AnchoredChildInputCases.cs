@@ -50,12 +50,6 @@ public sealed class AnchoredChildInputCases
         var root = new Border { Background = Brushes.White, FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Child = c.Kind == "swipe" ? swipe : sheet };
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        long nextFrame = 16000;
-        void Advance(long time)
-        {
-            while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
         [new("child", "child", null, [.. AvaloniaMeasurements.Geometry(button, host.Window).Where(m => m.Name is "box" or "size"),
             Measurement.Numeric("clicks", clicks, "count", definition: "child.clicks"),
@@ -64,8 +58,8 @@ public sealed class AnchoredChildInputCases
         var point = button.TranslatePoint(new Point(20, 20), host.Window)!.Value;
         var end = c.NativeThumb ? point + (c.Kind == "sheet" ? new Vector(0, 60) : new Vector(c.Rtl ? -60 : 60, 0)) : point;
         Sample("initial");
-        Advance(1000); host.Input("move", point); host.Input("down", point); host.Draw(); Sample("pressed");
-        Advance(17000);
+        host.AdvanceWithFrames(1000); host.Input("move", point); host.Input("down", point); host.Draw(); Sample("pressed");
+        host.AdvanceWithFrames(17000);
         if (c.NativeThumb) host.Input("move", end);
         else
         {
@@ -73,8 +67,8 @@ public sealed class AnchoredChildInputCases
             writer.Record(17000, "mutation", "disable-parent");
         }
         host.Draw(); Sample("changed");
-        Advance(32000); host.Draw(); Sample("committed");
-        Advance(49000); host.Input("up", end); host.Draw(); Sample("released");
-        Advance(80000); host.Draw(); Sample("settled");
+        host.AdvanceWithFrames(32000); host.Draw(); Sample("committed");
+        host.AdvanceWithFrames(49000); host.Input("up", end); host.Draw(); Sample("released");
+        host.AdvanceWithFrames(80000); host.Draw(); Sample("settled");
     }
 }

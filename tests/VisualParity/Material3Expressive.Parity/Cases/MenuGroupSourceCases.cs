@@ -42,13 +42,11 @@ public sealed class MenuGroupSourceCases
         var content = CaseDefaults.Center(group);
         var root = new Border { Background = Brushes.White, Child = content };
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long t) { while (next <= t) { host.Frame(next); next += 16000; } host.AdvanceTo(t); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("group", "group", null,
             [.. AvaloniaMeasurements.Geometry(group, host.Window).Where(m => m.Name is "box" or "size")])]));
-        void Times(params long[] ts) { foreach (var t in ts) { Advance(t); host.Draw(); Sample($"time-{t}"); } }
+        void Times(params long[] ts) { foreach (var t in ts) { host.AdvanceWithFrames(t); host.Draw(); Sample($"time-{t}"); } }
         void Mutate(long t, string id, Action action, bool sample = true)
-        { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
+        { host.AdvanceWithFrames(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
         var first = new MaterialInteractionEvent.HoverEnter(); var second = new MaterialInteractionEvent.HoverEnter();
         Sample("initial");
         if (c.Action == "native")

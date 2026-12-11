@@ -39,16 +39,14 @@ public sealed class SelectionInteractionSourceCases
         var content = CaseDefaults.Center(control);
         var root = new Border { Background = Brushes.White, Child = content };
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long t) { while (next <= t) { host.Frame(next); next += 16000; } host.AdvanceTo(t); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("control", c.Kind, null,
             [.. AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("state", control.IsChecked switch { true => 1, null => 2, _ => 0 }, "enum", definition: "selection-source.state"),
                 Measurement.Flag("enabled", control.IsEffectivelyEnabled, definition: "selection-source.enabled"),
                 Measurement.Numeric("clicks", clicks, "count", definition: "selection-source.clicks")])]));
-        void Times(params long[] ts) { foreach (var t in ts) { Advance(t); host.Draw(); Sample($"time-{t}"); } }
+        void Times(params long[] ts) { foreach (var t in ts) { host.AdvanceWithFrames(t); host.Draw(); Sample($"time-{t}"); } }
         void Mutate(long t, string id, Action action, bool sample = true)
-        { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
+        { host.AdvanceWithFrames(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
         var press = new MaterialInteractionEvent.Press(new Point(24, 24));
         var second = new MaterialInteractionEvent.Press(new Point(24, 24));
         var hover = new MaterialInteractionEvent.HoverEnter();

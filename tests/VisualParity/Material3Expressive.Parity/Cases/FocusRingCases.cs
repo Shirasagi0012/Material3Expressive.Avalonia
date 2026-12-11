@@ -121,8 +121,6 @@ public sealed class FocusRingCases
         if (control is Chip sourceChip) sourceChip.InteractionSource = source;
         if (control is ClickableSurface sourceSurface) sourceSurface.InteractionSource = source;
         if (config.Action == "source-old-end") MaterialInteraction.GetOrCreate(control).ConnectSource(source);
-        var next = 16000L;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             if (mount.Child is null) { writer.Submit(host.Snapshot(id, id, [])); return; }
@@ -138,10 +136,10 @@ public sealed class FocusRingCases
             }
             writer.Submit(host.Snapshot(id, id, [new ProbePoint("control", "control", null, measurements.ToArray())]));
         }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Mutate(long time, string id, Action change)
         {
-            Advance(time); change(); writer.Record(time, "mutation", id); host.Draw();
+            host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw();
             // These mutations invalidate Compose composition. Send the same explicit frame on
             // both sides before observing the configured component (not a stale composition).
             if (id is "resize" or "disable" or "opacity" or "inset" or "theme" or "replace" or "passive" or "clickable" or "detach" or "remount") host.Frame(time);

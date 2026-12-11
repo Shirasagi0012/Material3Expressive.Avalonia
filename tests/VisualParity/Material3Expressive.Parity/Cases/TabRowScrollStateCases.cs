@@ -30,11 +30,9 @@ public sealed class TabRowScrollStateCases
         host.Mount(scene.Root);
         host.Frame(-1000);
         host.Frame(0);
-        long next = 16000;
         void At(long time, string id, Action? action = null)
         {
-            while (next <= time) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             if (action is not null)
             {
                 action();

@@ -34,12 +34,6 @@ public sealed class RippleCases
         };
         var root = new Grid { Background = Brushes.White, Children = { surface } };
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long time)
-        {
-            while (next <= time) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id)
         {
             var controller = MaterialInteraction.GetOrCreate(surface);
@@ -62,9 +56,9 @@ public sealed class RippleCases
             writer.Submit(host.Snapshot(id, id, points.ToArray(), image: id != "time-32000"));
         }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "interaction", id); host.Draw(); Sample(id); }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "interaction", id); host.Draw(); Sample(id); }
         void Times(params long[] times)
-        { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         var press = new MaterialInteractionEvent.Press(new Point(7.25, 11.5));
         Sample("initial");
         Change(1000, "press", () => source.Emit(press));

@@ -87,15 +87,13 @@ public sealed class AppBarOverflowCases
         var canvas = new Canvas { Background = Brushes.White, Children = { bar } };
         Canvas.SetLeft(bar, 48); Canvas.SetTop(bar, 32);
         host.Mount(canvas); host.Frame(-1000); host.Frame(0);
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
         [new("bar", "container", null, AvaloniaMeasurements.Geometry(bar, host.Window).Where(m => m.Name is "box" or "size").ToArray()),
          new("state", "state", null, [Measurement.Flag("expanded", bar.MenuState.IsShowing, definition: "appbar.menu.showing"),
              Measurement.Numeric("clicks", clicks, "count", definition: "appbar.menu.clicks")])]));
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Click(Control control)
         {
             var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), host.Window)!.Value;

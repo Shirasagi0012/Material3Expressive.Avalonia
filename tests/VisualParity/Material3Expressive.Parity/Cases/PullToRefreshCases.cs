@@ -102,16 +102,14 @@ public sealed class PullToRefreshCases
             if (present) points.Add(new("indicator", "indicator-layout", "state", AvaloniaMeasurements.Geometry(indicator, host.Window).ToArray()));
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
         {
-            Advance(time); action(); writer.Record(time, "mutation", id); host.Draw();
+            host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw();
             // Resolve composition and newly created waiters in both hosts at the same
             // timestamp, as in loading-indicator; these frames do not advance time.
             host.Frame(time); host.Frame(time); Sample(id);
         }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         switch (c.Action)
         {
@@ -134,7 +132,7 @@ public sealed class PullToRefreshCases
             case "conflation":
                 foreach (var (time, fraction) in new[] { (1000L, 1.2f), (2000L, .7f), (3000L, 1.1f) })
                 {
-                    Advance(time); await state.SnapToAsync(fraction); writer.Record(time, "mutation", "distance-before-frame");
+                    host.AdvanceWithFrames(time); await state.SnapToAsync(fraction); writer.Record(time, "mutation", "distance-before-frame");
                     host.Draw(); Sample($"input-{time}");
                 }
                 At(16000, 32000, 64000, 160000, 640000); break;

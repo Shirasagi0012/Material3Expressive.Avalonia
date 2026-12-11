@@ -132,27 +132,21 @@ public sealed class IconButtonCases
         host.Draw(); host.Frame(-1000); host.Frame(0);
         Sample("initial");
         var center = new Point(160, 120); var outside = new Point(8, 8);
-        long nextFrameUs = 16000;
-        void AdvanceTo(long time)
-        {
-            while (nextFrameUs <= time) { host.Frame(nextFrameUs); nextFrameUs += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));
         void SamplesAt(params long[] times)
         {
-            foreach (var time in times) { AdvanceTo(time); host.Draw(); Sample("time-" + time, time != 32000); }
+            foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample("time-" + time, time != 32000); }
         }
-        void Event(long time, string action, Point position) { AdvanceTo(time); host.Input(action, position); host.Draw(); }
+        void Event(long time, string action, Point position) { host.AdvanceWithFrames(time); host.Input(action, position); host.Draw(); }
         void Focus(long time, bool focused)
         {
-            AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             if (focused) scene.Button.Focus(NavigationMethod.Tab); else host.Window.FocusManager?.Focus(null);
             writer.Record(time, "input", focused ? "IconButton.Focus(Tab)" : "FocusManager.Focus(null)"); host.Draw();
         }
         void Key(long time, bool down)
         {
-            AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             var value = config.Action == "space" ? Avalonia.Input.Key.Space : Avalonia.Input.Key.Enter;
             var physical = config.Action == "space" ? PhysicalKey.Space : PhysicalKey.Enter;
             if (down) host.Window.KeyPress(value, RawInputModifiers.None, physical, value == Avalonia.Input.Key.Space ? " " : null);
@@ -163,14 +157,14 @@ public sealed class IconButtonCases
         {
             case "content-ink":
                 Event(1000, "move", center); SamplesAt(16000, 180000);
-                AdvanceTo(181000); scene.Button.Foreground = Brushes.Magenta;
+                host.AdvanceWithFrames(181000); scene.Button.Foreground = Brushes.Magenta;
                 writer.Record(181000, "mutation", "content magenta"); host.Draw(); Sample("content-changed"); SamplesAt(192000, 240000);
                 Event(241000, "down", center); SamplesAt(256000, 320000);
-                AdvanceTo(321000); scene.Button.IsEnabled = false;
+                host.AdvanceWithFrames(321000); scene.Button.IsEnabled = false;
                 writer.Record(321000, "mutation", "disable"); host.Draw(); Sample("disabled"); SamplesAt(336000, 400000);
-                AdvanceTo(401000); scene.Button.ClearValue(IconButton.ForegroundProperty);
+                host.AdvanceWithFrames(401000); scene.Button.ClearValue(IconButton.ForegroundProperty);
                 writer.Record(401000, "mutation", "restore default content"); host.Draw(); Sample("content-restored"); SamplesAt(416000, 560000);
-                Event(561000, "up", center); AdvanceTo(562000); scene.Button.IsEnabled = true;
+                Event(561000, "up", center); host.AdvanceWithFrames(562000); scene.Button.IsEnabled = true;
                 writer.Record(562000, "mutation", "enable"); host.Draw(); SamplesAt(576000, 800000); break;
             case "hover":
                 Event(1000, "move", center); Sample("hover-event"); SamplesAt(16000, 75000, 180000);
@@ -189,19 +183,19 @@ public sealed class IconButtonCases
                 Key(348000, false); Sample("key-up"); SamplesAt(364000, 498000, 700000); break;
             case "ambient-hover":
                 Event(1000, "move", center); SamplesAt(16000, 180000);
-                AdvanceTo(181000); TextElement.SetForeground(host.Window, Brushes.Purple);
+                host.AdvanceWithFrames(181000); TextElement.SetForeground(host.Window, Brushes.Purple);
                 writer.Record(181000, "mutation", "ambient changed while hovered"); host.Draw(); Sample("mutation"); SamplesAt(192000, 400000);
                 Event(401000, "move", outside); SamplesAt(416000, 600000); break;
             case "ambient":
-                AdvanceTo(1000); TextElement.SetForeground(host.Window, Brushes.Purple);
+                host.AdvanceWithFrames(1000); TextElement.SetForeground(host.Window, Brushes.Purple);
                 writer.Record(1000, "mutation", "ambient changed"); host.Draw(); Sample("mutation"); SamplesAt(16000, 400000);
-                AdvanceTo(401000); TextElement.SetForeground(host.Window, new SolidColorBrush(Color.Parse(config.AmbientColor!)));
+                host.AdvanceWithFrames(401000); TextElement.SetForeground(host.Window, new SolidColorBrush(Color.Parse(config.AmbientColor!)));
                 writer.Record(401000, "mutation", "ambient restored"); host.Draw(); Sample("restored"); SamplesAt(416000, 800000); break;
             case "theme": case "size":
-                AdvanceTo(1000);
+                host.AdvanceWithFrames(1000);
                 if (config.Action == "theme") CaseDefaults.SetThemeColors(host, true); else scene.SetSize("large");
                 writer.Record(1000, "mutation", config.Action); host.Draw(); Sample("mutation"); SamplesAt(16000, 400000);
-                AdvanceTo(401000);
+                host.AdvanceWithFrames(401000);
                 if (config.Action == "theme") CaseDefaults.SetThemeColors(host, config.Dark); else scene.SetSize(config.Size);
                 writer.Record(401000, "mutation", config.Action + " restored"); host.Draw(); Sample("restored"); SamplesAt(416000, 800000); break;
             default:
@@ -230,13 +224,13 @@ public sealed class IconButtonCases
                 }
                 if (config.Action == "disable")
                 {
-                    AdvanceTo(76000); scene.Button.IsEnabled = false; writer.Record(76000, "mutation", "enabled=false"); host.Draw(); Sample("disabled-during-press"); SamplesAt(80000, 96000, 225000, 400000);
-                    Event(401000, "up", center); Sample("disabled-release"); AdvanceTo(402000); scene.Button.IsEnabled = true;
+                    host.AdvanceWithFrames(76000); scene.Button.IsEnabled = false; writer.Record(76000, "mutation", "enabled=false"); host.Draw(); Sample("disabled-during-press"); SamplesAt(80000, 96000, 225000, 400000);
+                    Event(401000, "up", center); Sample("disabled-release"); host.AdvanceWithFrames(402000); scene.Button.IsEnabled = true;
                     writer.Record(402000, "mutation", "enabled=true"); host.Draw(); Sample("reenabled"); SamplesAt(418000, 600000); break;
                 }
                 if (config.Action is "clear-shape" or "change-shape")
                 {
-                    AdvanceTo(76000); MaterialButton.SetPressedCornerRadius(scene.Button, config.Action == "clear-shape" ? null : new CornerRadius(14));
+                    host.AdvanceWithFrames(76000); MaterialButton.SetPressedCornerRadius(scene.Button, config.Action == "clear-shape" ? null : new CornerRadius(14));
                     writer.Record(76000, "mutation", config.Action); host.Draw(); Sample("shape-mutation");
                 }
                 SamplesAt(120000, 225000, 400000); Event(401000, "up", center); Sample("release-event"); SamplesAt(416000, 551000, 700000); break;

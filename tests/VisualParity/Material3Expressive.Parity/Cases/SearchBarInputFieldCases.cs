@@ -72,21 +72,19 @@ public sealed class SearchBarInputFieldCases
             writer.Submit(host.Snapshot(id, id, points.ToArray(), image: c.Action == "none"));
         }
         Sample("initial"); if (c.Action == "none") return;
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         Change(1000, "focus", () =>
         {
             if (c.Action == "source-external") { other.Focus(); source.Emit(new MaterialInteractionEvent.Focus()); }
             else field.Focus();
         });
-        Advance(800000); Sample("focused");
+        host.AdvanceWithFrames(800000); Sample("focused");
         if (c.Action == "source-external") Change(800000, "expand", () => field.IsExpanded = true);
         if (c.Action == "source-suppressed") Change(800000, "suppress", () => source.Emit(new MaterialInteractionEvent.Unfocus(nativeFocus!)));
         Change(800000, "collapse", () => field.IsExpanded = false);
         foreach (var time in new long[] { 816000, 864000, 899000, 900000, 912000, 1000000 })
         {
-            Advance(time); Sample($"time-{time}");
+            host.AdvanceWithFrames(time); Sample($"time-{time}");
             if (c.Action == "reverse" && time == 864000) Change(time, "reverse", () => field.IsExpanded = true);
             if (c.Action == "source-replace" && time == 864000)
             {

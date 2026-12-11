@@ -84,13 +84,11 @@ public sealed class ModalWideNavigationRailCases
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         if (config.Action.StartsWith("escape")) { ((Control)scene.Rail.ExpandedHeader!).Focus(NavigationMethod.Tab); host.Draw(); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Mutate(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Mutate(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         void Input(long time, string action, Point point)
         {
-            Advance(time);
+            host.AdvanceWithFrames(time);
             scene.Input(action, point); host.Draw(); host.Frame(time);
         }
         Sample("initial");

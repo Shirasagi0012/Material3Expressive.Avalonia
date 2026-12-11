@@ -71,12 +71,13 @@ public sealed class LoadingIndicatorCases
         await using var host = new AvaloniaHost(writer, 320, 160, new ManualTimeProvider());
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Frame(0);
-        long frame = 0;
         void Advance(long time)
         {
-            if (config.Action != "sparse")
-                while (frame + 16000 <= time) { frame += 16000; host.Frame(frame); }
-            host.AdvanceTo(time); host.Draw();
+            if (config.Action == "sparse")
+                host.AdvanceTo(time);
+            else
+                host.AdvanceWithFrames(time);
+            host.Draw();
         }
         void Sample(long time, string id) { Advance(time); writer.Submit(host.Snapshot(id, id, scene.Measure())); }
         void Change(long time, string id, Action action)

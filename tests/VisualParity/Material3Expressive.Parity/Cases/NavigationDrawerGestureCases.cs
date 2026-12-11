@@ -26,16 +26,10 @@ public sealed class NavigationDrawerGestureCases
         await using var host = new AvaloniaHost(writer, config.HostWidth, 320);
         var scene = new NavigationDrawerCases.Scene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
-        long nextFrame = 16000;
-        void Advance(long time)
-        {
-            while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
         void Input(long time, string action, Point point)
         {
-            Advance(time); scene.Input(action, point);
+            host.AdvanceWithFrames(time); scene.Input(action, point);
             writer.Record(time, "input", $"{action} ({point.X},{point.Y})",
                 new { action, x = point.X, y = point.Y, unit = "dip", space = "scene", pointerType = "mouse",
                     button = action == "move" ? null : "primary" });
@@ -55,7 +49,7 @@ public sealed class NavigationDrawerGestureCases
         Sample("initial");
         Input(1000, "move", origin); Input(2000, "down", origin);
         Input(18000, "move", origin - new Point(40 * sign, 0)); Sample("drag-start");
-        Advance(33000);
+        host.AdvanceWithFrames(33000);
         switch (config.Action)
         {
             case "state": case "state-child-press": scene.ReplaceState(); break;
@@ -63,10 +57,10 @@ public sealed class NavigationDrawerGestureCases
             case "gestures": case "child-press": ((DismissibleNavigationDrawer)scene.Drawer).GesturesEnabled = false; break;
         }
         writer.Record(33000, "mutation", config.Action); host.Draw(); Sample("changed");
-        Advance(48000); host.Draw(); Sample("committed");
+        host.AdvanceWithFrames(48000); host.Draw(); Sample("committed");
         Input(65000, "move", origin - new Point(80 * sign, 0)); Sample("move-after-change");
         Input(90000, "up", origin - new Point(80 * sign, 0)); Sample("release-after-change");
         foreach (var time in new long[] { 96000, 160000, 400000, 800000 })
-        { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
     }
 }
