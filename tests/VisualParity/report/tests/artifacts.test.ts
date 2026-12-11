@@ -103,6 +103,27 @@ it('sees newly completed runs and reports malformed indexes independently', asyn
     state: 'completed',
   })
   expect(index.errors).toHaveLength(1)
+  expect(index.errors[0]).toContain('Run schema 8 required')
+})
+it('rejects an old manifest even when the requested file hash is valid', async () => {
+  const directory = resolve(root, 'second', 'same-name', 'cases', 'test.old')
+  await mkdir(directory)
+  const content = 'schemaVersion: 8\n'
+  await writeFile(resolve(directory, 'case.yaml'), content)
+  await writeFile(
+    resolve(directory, 'manifest.json'),
+    JSON.stringify({
+      schemaVersion: 7,
+      files: {
+        'case.yaml': createHash('sha256').update(content).digest('hex'),
+      },
+    }),
+  )
+  const response = await fetch(
+    `${base}/api/runs/${key}/files/cases/test.old/case.yaml`,
+  )
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ error: 'Result schema 8 required' })
 })
 it('refuses modified case data, private files, traversal and writes', async () => {
   await writeFile(
