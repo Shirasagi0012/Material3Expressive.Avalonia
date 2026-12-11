@@ -59,7 +59,8 @@ ControlCatalog 是面向库使用者的**可交互使用手册**，只服务两�
 
 ## 3. 五章目录归属与路由规则
 
-每章在 `Services/CatalogRegistry.<章节目录名>.cs` 维护分组、入口和页面工厂，例如 [Native](Services/CatalogRegistry.Native.cs) 和 [Expressive](Services/CatalogRegistry.Expressive.cs)。
+每章在 `Services/CatalogRegistry.<章节目录名>.cs` 维护分组和顺序。大多数章节在同一文件登记页面，例如 [Expressive](Services/CatalogRegistry.Expressive.cs)。
+[Native](Services/CatalogRegistry.Native.cs) 的四个分组独立维护入口和工厂，新增页面只改所属分组的 `CatalogRegistry.Native.<分组>.cs`。
 [CatalogRegistry](Services/CatalogRegistry.cs) 从章节顺序生成导航和搜索索引。启动参数先匹配入口 `EntryId`，再按 `PageId` 选择目录中第一个入口，忽略大小写。
 
 | 章节 | Rail 标签 | 归属规则 | 页面文件目录 |
@@ -138,6 +139,9 @@ dotnet build examples/ControlCatalog/ControlCatalog.csproj -c Release --no-resto
 
 # 检查入口、共享锚点、搜索及所有页面工厂
 dotnet test tests/Catalog.Tests --filter FullyQualifiedName~CatalogRegistryTests
+
+# 单独检查一个入口的页面工厂和源码、文档链接
+dotnet test tests/Catalog.Tests --filter "DisplayName~native.auto-complete-box"
 
 # 直达目标入口验证渲染、滚动高亮、明暗/种子色/Compact/RTL 切换
 dotnet run --project examples/ControlCatalog/ControlCatalog.csproj --no-build -- --entry <entry-id>

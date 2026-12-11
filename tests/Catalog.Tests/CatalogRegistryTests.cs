@@ -73,31 +73,35 @@ public sealed class CatalogRegistryTests
         }
     }
 
-    [AvaloniaFact]
-    public void Every_entry_loads_its_declared_page_and_documentation()
+    public static IEnumerable<TheoryDataRow<string>> Entries =>
+        new CatalogRegistry().Chapters
+            .SelectMany(chapter => chapter.Groups)
+            .SelectMany(group => group.Entries)
+            .Select(entry => new TheoryDataRow<string>(entry.EntryId));
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Entries))]
+    public void Every_entry_loads_its_declared_page_and_documentation(string entryId)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(root.FullName, "Material3Expressive.slnx")))
             root = root.Parent ?? throw new DirectoryNotFoundException("Solution root not found.");
 
         var environment = ((ControlCatalog.App)Application.Current!).Environment;
-        var windows = new SandboxWindowManager();
-        foreach (var entry in _registry.Chapters.SelectMany(c => c.Groups).SelectMany(g => g.Entries))
+        var entry = Assert.IsType<CatalogNavEntry>(_registry.FindEntry(entryId));
+        var page = _registry.GetPage(entry.PageId);
+        Assert.True(page.IsImplemented, entry.EntryId);
+        var control = page.CreateContent!(new CatalogPageContext
         {
-            var page = _registry.GetPage(entry.PageId);
-            Assert.True(page.IsImplemented, entry.EntryId);
-            var control = page.CreateContent!(new CatalogPageContext
-            {
-                Page = page,
-                Entry = entry,
-                Environment = environment,
-                SandboxWindows = windows,
-                NavigateToEntry = (_, _) => { },
-                RequestedAnchorId = entry.AnchorId
-            });
-            Assert.Equal(control.GetType().Name, Path.GetFileNameWithoutExtension(page.SourcePath));
-            Assert.True(File.Exists(Path.Combine(root.FullName, page.SourcePath!)), page.SourcePath);
-            Assert.True(File.Exists(Path.Combine(root.FullName, page.DocsPath!)), page.DocsPath);
-        }
+            Page = page,
+            Entry = entry,
+            Environment = environment,
+            SandboxWindows = new SandboxWindowManager(),
+            NavigateToEntry = (_, _) => { },
+            RequestedAnchorId = entry.AnchorId
+        });
+        Assert.Equal(control.GetType().Name, Path.GetFileNameWithoutExtension(page.SourcePath));
+        Assert.True(File.Exists(Path.Combine(root.FullName, page.SourcePath!)), page.SourcePath);
+        Assert.True(File.Exists(Path.Combine(root.FullName, page.DocsPath!)), page.DocsPath);
     }
 }
