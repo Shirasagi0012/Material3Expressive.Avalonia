@@ -2,7 +2,8 @@
 import { computed, shallowRef, ref, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { loadRun } from '../data/artifacts'
-import type { Run } from '../data/schema'
+import { coverageStatuses, type Run } from '../data/schema'
+import { coverageLabels, coverageSegments, sumCoverage } from '../data/coverage'
 import StatusBadge from '../components/StatusBadge.vue'
 const route = useRoute(),
   router = useRouter(),
@@ -32,16 +33,10 @@ const status = computed({
 })
 const id = computed(() => String(route.params.run))
 const totals = computed(() =>
-  run.value?.cases.reduce(
-    (n, c) => ({
-      equal: n.equal + c.coverage.equal,
-      withinTolerance: n.withinTolerance + c.coverage.withinTolerance,
-      different: n.different + c.coverage.different,
-      notCompared: n.notCompared + c.coverage.notCompared,
-      errors: n.errors + c.errors,
-    }),
-    { equal: 0, withinTolerance: 0, different: 0, notCompared: 0, errors: 0 },
-  ),
+  sumCoverage(run.value?.cases.map((c) => c.coverage) ?? []),
+)
+const executionErrors = computed(() =>
+  run.value?.cases.reduce((n, c) => n + c.errors, 0),
 )
 const suites = computed(() =>
   [...new Set(run.value?.cases.map((c) => c.suite) ?? [])].sort(),
@@ -108,19 +103,13 @@ onUnmounted(() => clearInterval(timer))
         <div class="summary-card">
           <span>Cases</span><b>{{ run!.cases.length }}</b>
         </div>
-        <div v-for="(count, key) in totals" :key="key" class="summary-card">
-          <span>{{
-            key === 'notCompared'
-              ? 'Not compared'
-              : key === 'errors'
-                ? 'Execution errors'
-                : key === 'equal'
-                  ? 'Equal'
-                  : key === 'withinTolerance'
-                    ? 'Within tolerance'
-                    : 'Different'
-          }}</span
-          ><b :class="key === 'errors' ? 'error' : key">{{ count }}</b>
+        <div v-for="key in coverageStatuses" :key="key" class="summary-card">
+          <span>{{ coverageLabels[key] }}</span
+          ><b :class="key">{{ totals[key] }}</b>
+        </div>
+        <div class="summary-card">
+          <span>Execution errors</span
+          ><b class="error">{{ executionErrors }}</b>
         </div>
       </div>
       <section class="panel">
@@ -134,10 +123,9 @@ onUnmounted(() => clearInterval(timer))
             <option v-for="s in suites" :key="s">{{ s }}</option></select
           ><select v-model="status" aria-label="Status">
             <option value="">All statuses</option>
-            <option>equal</option>
-            <option>withinTolerance</option>
-            <option>different</option>
-            <option>notCompared</option>
+            <option v-for="key in coverageStatuses" :key="key">
+              {{ key }}
+            </option>
             <option>error</option></select
           ><span>{{ visible.length }} cases</span>
         </div>
@@ -147,10 +135,9 @@ onUnmounted(() => clearInterval(timer))
               <tr>
                 <th>Case</th>
                 <th>Samples</th>
-                <th>Equal</th>
-                <th>Within tolerance</th>
-                <th>Different</th>
-                <th>Not compared</th>
+                <th v-for="key in coverageStatuses" :key="key">
+                  {{ coverageLabels[key] }}
+                </th>
                 <th>Errors</th>
                 <th>Repeatability</th>
               </tr>
@@ -165,37 +152,18 @@ onUnmounted(() => clearInterval(timer))
                   ><small>{{ c.suite }} · {{ c.id }}</small>
                   <div class="coverage-track" aria-hidden="true">
                     <span
-                      v-for="k in [
-                        'equal',
-                        'withinTolerance',
-                        'different',
-                        'notCompared',
-                      ] as const"
-                      :key="k"
-                      :class="k"
-                      :style="{
-                        width:
-                          (c.coverage.equal +
-                          c.coverage.withinTolerance +
-                          c.coverage.different +
-                          c.coverage.notCompared
-                            ? (c.coverage[k] /
-                                (c.coverage.equal +
-                                  c.coverage.withinTolerance +
-                                  c.coverage.different +
-                                  c.coverage.notCompared)) *
-                              100
-                            : 0) + '%',
-                      }"
+                      v-for="{ status, width } in coverageSegments(c.coverage)"
+                      :key="status"
+                      :class="status"
+                      :style="{ width }"
                     ></span>
                   </div>
                   <StatusBadge :status="c.status" />
                 </td>
                 <td>{{ c.samples }}</td>
-                <td>{{ c.coverage.equal }}</td>
-                <td>{{ c.coverage.withinTolerance }}</td>
-                <td>{{ c.coverage.different }}</td>
-                <td>{{ c.coverage.notCompared }}</td>
+                <td v-for="key in coverageStatuses" :key="key">
+                  {{ c.coverage[key] }}
+                </td>
                 <td>{{ c.errors }}</td>
                 <td><StatusBadge :status="c.repeatability" /></td>
               </tr>

@@ -9,20 +9,16 @@ export const categories = [
   'mixed',
 ] as const
 export type Category = (typeof categories)[number]
-export type Status =
-  | 'equal'
-  | 'withinTolerance'
-  | 'different'
-  | 'notCompared'
-  | 'error'
+export const coverageStatuses = [
+  'equal',
+  'withinTolerance',
+  'different',
+  'notCompared',
+] as const
+export type Coverage = Record<(typeof coverageStatuses)[number], number>
+export type Status = keyof Coverage | 'error'
 export type Side = 'compose' | 'avalonia'
 export type Pair<T> = T | { compose: T; avalonia: T }
-export type Coverage = {
-  equal: number
-  withinTolerance: number
-  different: number
-  notCompared: number
-}
 export type Trace = {
   sequence: number
   timeUs: number

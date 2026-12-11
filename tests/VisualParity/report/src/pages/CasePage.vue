@@ -4,7 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCase } from '../composables/useCase'
 import { useSample } from '../composables/useSample'
 import { loadSample, fileUrl } from '../data/artifacts'
-import { fields, format, type Sample, type Trace } from '../data/schema'
+import {
+  categories,
+  fields,
+  format,
+  type Sample,
+  type Trace,
+} from '../data/schema'
+import { coverageLabels, sampleCoverage, sumCoverage } from '../data/coverage'
 import SampleTimeline from '../components/SampleTimeline.vue'
 import MeasurementTable from '../components/MeasurementTable.vue'
 import FieldInspector from '../components/FieldInspector.vue'
@@ -75,47 +82,30 @@ function setNavigation(value: 'Samples' | 'Fields') {
 }
 const pointFields = computed(() => fields(point.value))
 const fieldGroups = computed(() =>
-  ['geometry', 'text', 'properties', 'motion', 'mixed']
+  categories
     .map((category) => ({
       category,
       rows: pointFields.value.filter((f) => f.category === category),
     }))
     .filter((g) => g.rows.length),
 )
+const summaries = computed(() =>
+  testCase.value?.sampleSummaries.map((s) => ({
+    ...s,
+    coverage: sampleCoverage(s),
+  })),
+)
 const visibleSamples = computed(
   () =>
-    testCase.value?.sampleSummaries.filter((s) =>
+    summaries.value?.filter((s) =>
       [s.id, s.stage, s.expectedTimeUs, s.actualTimeUs]
         .join(' ')
         .toLowerCase()
         .includes(navQuery.value.toLowerCase()),
     ) ?? [],
 )
-const sampleCounts = (
-  s: NonNullable<typeof testCase.value>['sampleSummaries'][number],
-) =>
-  Object.values(s.categories).reduce(
-    (n, c) => ({
-      equal: n.equal + c.equal,
-      withinTolerance: n.withinTolerance + c.withinTolerance,
-      different: n.different + c.different,
-      notCompared: n.notCompared + c.notCompared,
-    }),
-    { ...s.rasters },
-  )
-const totals = computed(() =>
-  testCase.value?.sampleSummaries.reduce(
-    (n, s) => {
-      const c = sampleCounts(s)
-      return {
-        equal: n.equal + c.equal,
-        withinTolerance: n.withinTolerance + c.withinTolerance,
-        different: n.different + c.different,
-        notCompared: n.notCompared + c.notCompared,
-      }
-    },
-    { equal: 0, withinTolerance: 0, different: 0, notCompared: 0 },
-  ),
+const totals = computed(
+  () => summaries.value && sumCoverage(summaries.value.map((s) => s.coverage)),
 )
 const rawValue = computed(() =>
   rawMode.value === 'field'
@@ -254,16 +244,7 @@ const environmentKeys = computed(() =>
           :key="status"
           class="chip"
           :class="status"
-          >{{
-            status === 'notCompared'
-              ? 'Not compared'
-              : status === 'different'
-                ? 'Different'
-                : status === 'withinTolerance'
-                  ? 'Within tolerance'
-                  : 'Equal'
-          }}
-          <b>{{ count }}</b></span
+          >{{ coverageLabels[status] }} <b>{{ count }}</b></span
         >
       </div>
       <a
@@ -341,9 +322,9 @@ const environmentKeys = computed(() =>
               ><span class="sample-name">{{ s.id }}</span
               ><small>{{ s.stage }}</small></span
             ><span class="delta-count" :class="s.status"
-              >{{ sampleCounts(s).different
-              }}<small v-if="sampleCounts(s).notCompared"
-                >{{ sampleCounts(s).notCompared }} —</small
+              >{{ s.coverage.different
+              }}<small v-if="s.coverage.notCompared"
+                >{{ s.coverage.notCompared }} —</small
               ></span
             >
           </button>
