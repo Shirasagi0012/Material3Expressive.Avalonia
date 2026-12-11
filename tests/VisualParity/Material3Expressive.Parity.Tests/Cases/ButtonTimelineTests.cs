@@ -307,19 +307,11 @@ public partial class ParityTests
     static async Task<(Capture Capture, string Directory)> CaptureButtonTimeline(string action, bool extraImages = false, bool baseline = false)
         => await CaptureButton(new ButtonConfig(Action: action, Baseline: baseline), extraImages);
 
-    static async Task<(Capture Capture, string Directory)> CaptureButton(ButtonConfig config, bool extraImages = false)
+    static Task<(Capture Capture, string Directory)> CaptureButton(ButtonConfig config, bool extraImages = false)
     {
-        var root = Program.FindRoot();
         var metadata = CaseMetadata.Create("button.fixture", "Button non-text fixture",
             "button", config.Action == "none" ? "static" : "behavior", config);
-        var input = Path.Combine(Temp(), "case.json");
-        ParityJson.Write(input, metadata);
-        var directory = Temp();
-        var writer = new CaptureWriter(metadata, input, directory, root, extraImages);
-        if (config.Action == "none") await new ButtonCases().Static(writer);
-        else await new ButtonCases().Behavior(writer);
-        var capture = writer.Finish();
-        ParityJson.Verify(directory);
-        return (capture, directory);
+        var cases = new ButtonCases();
+        return Actual(config.Action == "none" ? cases.Static : cases.Behavior, extraImages, metadata);
     }
 }
