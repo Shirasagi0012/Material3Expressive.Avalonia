@@ -2,8 +2,10 @@
 
 Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互模块。
 源码来自 [Shirasagi0012/SmoothScroll.Avalonia](https://github.com/Shirasagi0012/SmoothScroll.Avalonia)
-固定提交 `429c3c685a1e630337024c2500a9814b96fcc10c`，对应原 NuGet `12.0.0.1`；
-保留 [MIT 许可证](LICENSE.txt)及[原始使用说明](README.upstream.md)。
+初始版本取自提交 `429c3c685a1e630337024c2500a9814b96fcc10c`，对应原 NuGet `12.0.0.1`。
+模块已移植 [PR #3](https://github.com/Shirasagi0012/SmoothScroll.Avalonia/pull/3)
+截至 `2890a5745fcba77dd992d7fc3430a77576afbeff` 的库和测试改动，包括连续请求的完成通知、
+虚拟列表滚动锚点、延迟挂载与拖动缩放。保留 [MIT 许可证](LICENSE.txt)及[原始使用说明](README.upstream.md)。
 源码构建通过 ProjectReference 引用仓内模块。此模块使用 Material3Expressive 名下的包 ID，
 以便独立仓库继续维护原来的包。首发版本为 `12.0.0.2-m3`。
 

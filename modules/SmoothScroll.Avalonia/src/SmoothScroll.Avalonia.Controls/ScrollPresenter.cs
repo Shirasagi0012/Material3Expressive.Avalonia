@@ -187,7 +187,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private VerticalScrollAttachment? _verticalScrollAttachment;
     private bool _presenterLoaded;
 
-
     /// <summary>
     /// Gets whether content scrolling is delegated to an <see cref="ILogicalScrollable"/> implementation.
     /// </summary>
@@ -643,7 +642,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _presenterLoaded = false;
-        UpdateVerticalScrollAttachment();
         var compositionVisual = GetCompositionVisual();
         // Reattach from the last published viewport, not an unacknowledged request on the detached tracker.
         DisposeInteractionTracker();
@@ -656,7 +654,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     {
         _presenterLoaded = true;
         Initialize();
-        UpdateVerticalScrollAttachment();
         base.OnLoaded(e);
     }
 
@@ -664,6 +661,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     {
         InitializeInteractionTracker();
         EnsureScrollAnimation();
+        UpdateVerticalScrollAttachment();
     }
 
     private void InitializeInteractionTracker()
@@ -684,7 +682,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             {
                 _interactionTracker.MinScale = MinZoomFactor;
                 _interactionTracker.MaxScale = MaxZoomFactor;
-                UpdateInteractionOptions();
                 return;
             }
         }
@@ -694,25 +691,12 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         var initialPosition = new Vector3D(logicalPosition.X, logicalPosition.Y, 0);
         _trackerPosition = logicalPosition;
 
-        _interactionTracker = compositionVisual!.Compositor.CreateInteractionTracker(this);
+        _interactionTracker = compositionVisual.Compositor.CreateInteractionTracker(this);
         _interactionTracker.Position = initialPosition;
         _interactionTracker.Scale = ZoomFactor;
         _interactionTracker.MinScale = MinZoomFactor;
         _interactionTracker.MaxScale = MaxZoomFactor;
         _interactionSource = new InputElementInteractionSource(this, _interactionTracker);
-
-        try
-        {
-            _compositionUpdate = true;
-            _scaleChanged = !MathUtilities.AreClose(ZoomFactor, 1.0);
-        }
-        finally
-        {
-            _compositionUpdate = false;
-            _scaleChanged = false;
-        }
-
-        UpdateInteractionOptions();
     }
 
     private void DisposeInteractionTracker()
@@ -724,6 +708,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         _interactionSource = null;
         _interactionTracker?.Dispose();
         _interactionTracker = null;
+        _inertiaArgs = null;
         _requestId = null;
     }
 
@@ -950,7 +935,9 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         try
         {
             _compositionUpdate = true;
-            SetCurrentValue(OffsetProperty, offset);
+            // A coerced property remembers its original value. Don't let an old anchor
+            // resurface when a filtered list grows again before the next frame.
+            SetCurrentValue(OffsetProperty, ScrollViewer.CoerceOffset(this, offset));
 
             if (_interactionTracker is not null)
             {
@@ -1736,18 +1723,18 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             var changeSource = args.IsUserInitiated ? ScrollChangeSource.User : _changeSource;
             SynchronizeScrollViewOwner(changeSource);
 
-            if (_scroll.CompletesOnChange(args.RequestId))
-                CompleteScrollOperation(ScrollingOperationResult.Completed);
-            if (_zoom.CompletesOnChange(args.RequestId))
-                CompleteZoomOperation(ScrollingOperationResult.Completed);
-            if (changeSource is ScrollChangeSource.User && _interactionState is ScrollingInteractionState.Idle)
-            {
-                CompleteScrollOperation(ScrollingOperationResult.Completed);
-                CompleteZoomOperation(ScrollingOperationResult.Completed);
-            }
-
+            // Consecutive immediate requests stay idle and have no later IdleStateEntered.
             if (_interactionState is ScrollingInteractionState.Idle)
-                _changeSource = ScrollChangeSource.Layout;
+            {
+                var userInput = changeSource is ScrollChangeSource.User;
+                if (_scroll.CompletesOnChange(args.RequestId, userInput))
+                    CompleteScrollOperation(ScrollingOperationResult.Completed);
+                if (_zoom.CompletesOnChange(args.RequestId, userInput))
+                    CompleteZoomOperation(ScrollingOperationResult.Completed);
+
+                if (!HasActiveTrackerRequest)
+                    _changeSource = ScrollChangeSource.Layout;
+            }
         }
 
         if (Dispatcher.UIThread.CheckAccess())
@@ -1772,6 +1759,9 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     {
         _inertiaArgs = null;
         SetInteractionState(ScrollingInteractionState.Idle);
+        // Stopping a previous animation can enqueue idle before the next request is processed.
+        if (args.RequestId > 0 && (args.RequestId < _scroll.RequestId || args.RequestId < _zoom.RequestId))
+            return;
 
         CompleteScrollOperation(_scroll.ResultOnIdle(args.RequestId));
         CompleteZoomOperation(_zoom.ResultOnIdle(args.RequestId));
@@ -2048,22 +2038,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return null;
         return ElementComposition.GetElementVisual(Child);
     }
-
-
-    //public ScrollPropertiesSource GetScrollPropertiesSource() => _scrollPropertiesSource ?? CreateScrollPropertiesSource();
-
-    //private ScrollPropertiesSource CreateScrollPropertiesSource()
-    //{
-    //    if (_scrollPropertiesSource == null &&
-    //        CompositionVisual != null &&
-    //        _interactionTracker != null)
-    //    {
-    //        _scrollPropertiesSource = ScrollPropertiesSource.Create(this, _interactionTracker);
-    //    }
-
-
-    //    return _scrollPropertiesSource;
-    //}
 
 
     /// <summary>

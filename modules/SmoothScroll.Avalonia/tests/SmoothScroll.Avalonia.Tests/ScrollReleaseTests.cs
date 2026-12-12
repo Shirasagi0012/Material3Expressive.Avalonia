@@ -123,6 +123,7 @@ public sealed class ScrollReleaseTests
         });
         host.Tracker.CompleteVerticalScroll();
         host.Render();
+        var idleCountBeforeInterruption = host.Owner.IdleCount;
         switch (interruption)
         {
             case "input": host.Tracker.ApplyVerticalScrollDelta(10); break;
@@ -137,6 +138,8 @@ public sealed class ScrollReleaseTests
         gate.SetResult(0);
         host.Render();
         Assert.Equal(0, participant.IdleCount);
+        // The tracker was already idle while the participant waited for post-fling.
+        Assert.Equal(idleCountBeforeInterruption, host.Owner.IdleCount);
     }
 
     [AvaloniaFact]
@@ -357,6 +360,8 @@ public sealed class ScrollReleaseTests
         host.Render();
         Assert.Empty(host.Owner.InertiaVelocities);
         Assert.Equal(position, host.Tracker.Position);
+        // The interrupted pre-fling never started inertia or left the idle state.
+        Assert.Equal(0, host.Owner.IdleCount);
     }
 
     [AvaloniaFact]
@@ -424,8 +429,9 @@ public sealed class ScrollReleaseTests
     private sealed class Owner : IInteractionTrackerOwner
     {
         internal readonly List<Vector3D> InertiaVelocities = [];
+        internal int IdleCount { get; private set; }
         public void CustomAnimationStateEntered(InteractionTracker sender, InteractionTrackerCustomAnimationStateEnteredArgs args) { }
-        public void IdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args) { }
+        public void IdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args) => IdleCount++;
         public void InteractingStateEntered(InteractionTracker sender, InteractionTrackerInteractingStateEnteredArgs args) { }
         public void RequestIgnored(InteractionTracker sender, InteractionTrackerRequestIgnoredArgs args) { }
         public void ValuesChanged(InteractionTracker sender, InteractionTrackerValuesChangedArgs args) { }
