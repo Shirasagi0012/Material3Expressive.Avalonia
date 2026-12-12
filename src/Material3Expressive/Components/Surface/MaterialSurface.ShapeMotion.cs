@@ -20,6 +20,10 @@ public sealed partial class MaterialSurface
     private CancellationTokenSource? _shapeEffect;
     private Task? _shapeEffectTask;
 
+    // Observation must not initialize an animation or expose its mutable controller.
+    internal (bool IsRunning, double Progress, float Velocity, SpringSpec Spec)? CurrentShapeMotion =>
+        _shapeMorph is { } morph ? (morph.IsRunning, morph.Progress, morph.Velocity, morph.Spec) : null;
+
     // The paths preserve identity. Their corner values must also be captured so
     // an in-place change to a mutable XAML shape invalidates the remembered state.
     private readonly record struct ShapeConfiguration(

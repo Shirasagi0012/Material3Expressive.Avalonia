@@ -1,5 +1,4 @@
 using Avalonia;
-using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
@@ -231,7 +230,8 @@ public sealed class MaterialShapeCases
             if (c.PressedShape == "percent")
             {
                 var surface = control.GetVisualDescendants().OfType<MaterialSurface>().Single();
-                var morph = (AnimatedCornerRadius)typeof(MaterialSurface).GetField("_shapeMorph", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(surface)!;
+                var morph = surface.CurrentShapeMotion
+                    ?? throw new InvalidOperationException("Percentage shape has no active morph.");
                 state.Add(Measurement.Numeric("progress", morph.Progress, "fraction", category: "motion", definition: "shape.morph.progress"));
             }
             writer.Submit(host.Snapshot(id, id,

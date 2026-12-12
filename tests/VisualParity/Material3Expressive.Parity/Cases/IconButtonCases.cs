@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -11,7 +10,6 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Interaction;
-using SkiaSharp;
 
 namespace Material3Expressive.Parity;
 
@@ -307,25 +305,16 @@ public sealed class IconButtonCases
         {
             var surface = Surface;
             var fields = Geometry(surface).ToList();
-            var chrome = (Border)typeof(MaterialSurface).GetField("_chrome", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(surface)!;
-            var radius = chrome.CornerRadius;
-            using var round = new SKRoundRect();
-            round.SetRectRadii(new SKRect(0, 0, (float)surface.Bounds.Width, (float)surface.Bounds.Height),
-                new[] { radius.TopLeft, radius.TopRight, radius.BottomRight, radius.BottomLeft }.Select(r => new SKPoint((float)r, (float)r)).ToArray());
-            var radii = new[] { SKRoundRectCorner.UpperLeft, SKRoundRectCorner.UpperRight, SKRoundRectCorner.LowerRight, SKRoundRectCorner.LowerLeft }
-                .Select(round.GetRadii).SelectMany(r => new[] { (double)r.X, r.Y }).ToArray();
-            var origin = surface.TranslatePoint(default, host.Window)!.Value;
-            if (surface.TranslatePoint(new Point(surface.Bounds.Width, 0), host.Window)!.Value.X < origin.X)
-                radii = [radii[2], radii[3], radii[0], radii[1], radii[6], radii[7], radii[4], radii[5]];
-            fields.Add(Measurement.Vector("cornerRadii", "quad", radii, "dip", "container", "motion", "icon-button.container.normalized-visual-rounded-outline",
-                "derived: cached MaterialSurface chrome Border.CornerRadius; SKRoundRect normalization; actual x-axis reflection", CornerComponents));
+            fields.Add(AvaloniaMeasurements.CornerRadii(surface, host.Window,
+                "icon-button.container.normalized-visual-rounded-outline",
+                "derived: cached MaterialSurface chrome Border.CornerRadius; SKRoundRect normalization; actual x-axis reflection"));
             var buttonFields = Geometry(Button).ToList();
             if (config.Action != "none")
             {
                 buttonFields.Add(Measurement.Flag("enabled", Button.IsEffectivelyEnabled, definition: "icon-button.enabled", source: "IconButton.IsEffectivelyEnabled"));
-                buttonFields.Add(Measurement.Flag("pressed", config.Action.StartsWith("source-") ? Button.SourceIsPressed : Interaction("Pressed"),
+                buttonFields.Add(Measurement.Flag("pressed", config.Action.StartsWith("source-") ? Button.SourceIsPressed : AvaloniaMeasurements.HasInteraction(surface, InteractionState.Pressed),
                     definition: "icon-button.pressed", source: config.Action.StartsWith("source-") ? "IconButton independent source press collector" : "Material interaction controller active Pressed flag"));
-                buttonFields.Add(Measurement.Flag("hovered", Interaction("Hovered"), definition: "icon-button.hovered", source: "Material interaction controller active Hovered flag"));
+                buttonFields.Add(Measurement.Flag("hovered", AvaloniaMeasurements.HasInteraction(surface, InteractionState.Hovered), definition: "icon-button.hovered", source: "Material interaction controller active Hovered flag"));
                 buttonFields.Add(Measurement.Flag("focused", Button.IsFocused, definition: "icon-button.focused", source: "IconButton.IsFocused"));
                 buttonFields.Add(Measurement.Numeric("clickCount", clicks, "count", definition: "icon-button.on-click-count", source: "real IconButton.Click callback"));
             }
@@ -341,12 +330,6 @@ public sealed class IconButtonCases
             }
             return points.ToArray();
             Measurement[] Geometry(Control control) => AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size").ToArray();
-            bool Interaction(string name)
-            {
-                var controller = typeof(MaterialSurface).GetField("_interactionController", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(surface)!;
-                var value = (Enum)controller.GetType().GetProperty("Interaction", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controller)!;
-                return value.HasFlag((Enum)Enum.Parse(value.GetType(), name));
-            }
         }
     }
 
@@ -364,7 +347,6 @@ public sealed class IconButtonCases
                 context.DrawGeometry(Paint, null, Arrow);
         }
     }
-    static readonly string[] CornerComponents = ["topLeft.x", "topLeft.y", "topRight.x", "topRight.y", "bottomRight.x", "bottomRight.y", "bottomLeft.x", "bottomLeft.y"];
 }
 
 [ParitySuite("icon-button-focus")]

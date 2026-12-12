@@ -86,6 +86,13 @@ public partial class ParityTests
         var allImages = await CaptureButtonTimeline("press", extraImages: true);
         Assert.Empty(ordinary.Capture.Errors);
         Assert.Empty(allImages.Capture.Errors);
+        var frames = ordinary.Capture.Samples.Select(sample => sample.Points.Single(p => p.Id == "container")
+            .Measurements.ToDictionary(m => m.Name));
+        Assert.Contains(frames, frame => frame["shapeRunning"].Boolean == true
+            && frame["shapeProgress"].Numbers?.Single() is > 0 and < 1
+            && frame["shapeVelocity"].Numbers?.Single() is > 0
+            && frame["shapeDampingRatio"].Numbers?.Single() is > 0
+            && frame["shapeStiffness"].Numbers?.Single() is > 0);
         Assert.Contains(ordinary.Capture.Samples, sample => sample.Rasters.Length == 0);
         Assert.All(allImages.Capture.Samples, sample => Assert.Single(sample.Rasters));
         Assert.Empty(Program.Stability(ordinary.Directory, allImages.Directory, extraImages: true));

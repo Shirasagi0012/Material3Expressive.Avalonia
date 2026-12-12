@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -12,7 +11,6 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
-using SkiaSharp;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -420,65 +418,42 @@ public sealed class ButtonCases
             var fields = LayoutBounds(surface).ToList();
             if (config.Action != "none" || config.Style == "elevated" || config.Custom is "elevation" or "no-elevation")
                 fields.Add(Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation", source: "MaterialSurface.ShadowElevation consumed by DrawShadow"));
-            var chrome = (Border)typeof(MaterialSurface).GetField("_chrome", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(surface)!;
-            var radius = chrome.CornerRadius;
-            // Native Skia normalization used by the renderer, in container DIP.
-            using var round = new SKRoundRect();
-            round.SetRectRadii(new SKRect(0, 0, (float)surface.Bounds.Width, (float)surface.Bounds.Height),
-                new[] { radius.TopLeft, radius.TopRight, radius.BottomRight, radius.BottomLeft }.Select(r => new SKPoint((float)r, (float)r)).ToArray());
-            var normalized = new[] { SKRoundRectCorner.UpperLeft, SKRoundRectCorner.UpperRight, SKRoundRectCorner.LowerRight, SKRoundRectCorner.LowerLeft }.Select(round.GetRadii).SelectMany(r => new[] { (double)r.X, r.Y }).ToArray();
-            // Report visible physical TL/TR/BR/BL, using the actual surface transform rather
-            // than the requested direction. An RTL boundary can reflect the local x-axis.
-            var origin = surface.TranslatePoint(default, host.Window) ?? throw new InvalidOperationException("Surface is not attached to the capture window.");
-            var xEnd = surface.TranslatePoint(new Point(surface.Bounds.Width, 0), host.Window) ?? throw new InvalidOperationException("Surface is not attached to the capture window.");
-            if (xEnd.X < origin.X)
-                normalized = [normalized[2], normalized[3], normalized[0], normalized[1], normalized[6], normalized[7], normalized[4], normalized[5]];
-            fields.Add(Measurement.Vector("cornerRadii", "quad", normalized, "dip", "container", "motion", "button.container.normalized-visual-rounded-outline", "derived: Border.CornerRadius cached at chrome; SKRoundRect.SetRectRadii normalization; actual Surface.TranslatePoint x-axis reflection mapped to visible physical TL/TR/BR/BL", CornerComponents));
+            fields.Add(AvaloniaMeasurements.CornerRadii(surface, host.Window,
+                "button.container.normalized-visual-rounded-outline",
+                "derived: Border.CornerRadius cached at chrome; SKRoundRect.SetRectRadii normalization; actual Surface.TranslatePoint x-axis reflection mapped to visible physical TL/TR/BR/BL"));
             if (!config.Baseline && config.Morph && config.Action is "press" or "quick" or "cancel" or "drag-back" or "reverse" or "disable" or "shape-change" or "space" or "enter" or "size")
             {
                 // Passive diagnostics: distinguish target registration from the first animation
                 // frame. An uncreated morph has no progress/spec; do not synthesize its values.
-                var morph = typeof(MaterialSurface).GetField("_shapeMorph", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(surface)
-                    as Material3Expressive.Foundation.Interaction.AnimatedCornerRadius;
+                var morph = surface.CurrentShapeMotion;
                 fields.Add(Measurement.Flag("shapeRunning", morph?.IsRunning == true, category: "motion",
                     definition: "button.shape-animation.running", source: "MaterialSurface._shapeMorph?.IsRunning == true"));
-                foreach (var (name, unit, definition) in new[]
-                {
-                    ("shapeProgress", "fraction", "button.shape-animation.interpolation-progress"),
-                    ("shapeVelocity", "fraction/s", "button.shape-animation.interpolation-velocity"),
-                    ("shapeDampingRatio", "ratio", "button.shape-animation.spring-damping-ratio"),
-                    ("shapeStiffness", "stiffness", "button.shape-animation.spring-stiffness")
-                })
-                {
-                    if (morph is null)
-                        fields.Add(Measurement.Unavailable(name, "motion", "number", unit, "none",
+                const string springSource = "AnimatedCornerRadius._spec captured for this morph";
+                AddMotion("shapeProgress", morph?.Progress, "fraction", "button.shape-animation.interpolation-progress",
+                    "AnimatedCornerRadius.Progress");
+                AddMotion("shapeVelocity", morph?.Velocity, "fraction/s", "button.shape-animation.interpolation-velocity",
+                    "AnimatedCornerRadius._progress.Velocity");
+                AddMotion("shapeDampingRatio", morph?.Spec.DampingRatio, "ratio", "button.shape-animation.spring-damping-ratio",
+                    springSource);
+                AddMotion("shapeStiffness", morph?.Spec.Stiffness, "stiffness", "button.shape-animation.spring-stiffness",
+                    springSource);
+
+                void AddMotion(string name, double? value, string unit, string definition, string source) =>
+                    fields.Add(value is { } number
+                        ? Measurement.Numeric(name, number, unit, category: "motion", definition: definition, source: source)
+                        : Measurement.Unavailable(name, "motion", "number", unit, "none",
                             "MaterialSurface has not created a shape morph yet.", definition));
-                    else
-                    {
-                        var spec = (Material3Expressive.Foundation.Motion.SpringSpec)typeof(Material3Expressive.Foundation.Interaction.AnimatedCornerRadius)
-                            .GetField("_spec", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(morph)!;
-                        fields.Add(Measurement.Numeric(name, name switch
-                        {
-                            "shapeProgress" => morph.Progress,
-                            "shapeVelocity" => ((ComposeAnimation.Runtime.Animatable<float>)typeof(Material3Expressive.Foundation.Interaction.AnimatedCornerRadius)
-                                .GetField("_progress", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(morph)!).Velocity,
-                            "shapeDampingRatio" => spec.DampingRatio,
-                            _ => spec.Stiffness
-                        }, unit, category: "motion", definition: definition,
-                            source: name switch { "shapeProgress" => "AnimatedCornerRadius.Progress", "shapeVelocity" => "AnimatedCornerRadius._progress.Velocity", _ => "AnimatedCornerRadius._spec captured for this morph" }));
-                    }
-                }
             }
             var buttonFields = LayoutBounds(Button).ToList();
             if (config.Action is "disable" or "disabled" || !config.Enabled && config.Action != "none")
                 buttonFields.Add(Measurement.Flag("enabled", Button.IsEffectivelyEnabled, definition: "button.enabled", source: "Button.IsEffectivelyEnabled"));
             if (config.Action is "press" or "quick" or "cancel" or "drag-back" or "reverse" or "disable" or "disabled" or "shape-change" or "space" or "enter")
             {
-                buttonFields.Add(Measurement.Flag("pressed", Interaction("Pressed"), definition: "button.pressed", source: "MaterialSurface._interactionController.Interaction active Pressed feedback flag"));
+                buttonFields.Add(Measurement.Flag("pressed", AvaloniaMeasurements.HasInteraction(surface, InteractionState.Pressed), definition: "button.pressed", source: "MaterialSurface._interactionController.Interaction active Pressed feedback flag"));
                 buttonFields.Add(Measurement.Numeric("clickCount", clicks, "count", definition: "button.on-click-count", source: "Button.Click handler"));
             }
             if (config.Action is "hover" or "focus-hover" or "hover-focus" or "press" or "quick" or "cancel" or "drag-back" or "reverse" or "disable" or "disabled" or "shape-change")
-                buttonFields.Add(Measurement.Flag("hovered", Interaction("Hovered"), definition: "button.hovered", source: "MaterialSurface._interactionController.Interaction active Hovered feedback flag"));
+                buttonFields.Add(Measurement.Flag("hovered", AvaloniaMeasurements.HasInteraction(surface, InteractionState.Hovered), definition: "button.hovered", source: "MaterialSurface._interactionController.Interaction active Hovered feedback flag"));
             if (config.Action is "focus" or "focus-reverse" or "focus-hover" or "hover-focus" or "space" or "enter")
                 buttonFields.Add(Measurement.Flag("focused", Button.IsFocused, definition: "button.focused", source: "Button.IsFocused"));
             var points = new List<ProbePoint>
@@ -505,14 +480,6 @@ public sealed class ButtonCases
             // Framework-local axis orientation is not the Button layout contract.
             Measurement[] LayoutBounds(Control control) => AvaloniaMeasurements.Geometry(control, host.Window)
                 .Where(m => m.Name is "box" or "size").ToArray();
-
-            bool Interaction(string name)
-            {
-                var controller = typeof(MaterialSurface).GetField("_interactionController", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(surface)
-                    ?? throw new InvalidOperationException("Button has no Material interaction controller.");
-                var current = (Enum)controller.GetType().GetProperty("Interaction", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
-                return current.HasFlag((Enum)Enum.Parse(current.GetType(), name));
-            }
         }
     }
 
@@ -541,7 +508,6 @@ public sealed class ButtonCases
             else context.DrawRectangle(Paint, null, new Rect(Bounds.Size));
         }
     }
-    static readonly string[] CornerComponents = ["topLeft.x", "topLeft.y", "topRight.x", "topRight.y", "bottomRight.x", "bottomRight.y", "bottomLeft.x", "bottomLeft.y"];
 }
 
 [ParitySuite("button-focus")]

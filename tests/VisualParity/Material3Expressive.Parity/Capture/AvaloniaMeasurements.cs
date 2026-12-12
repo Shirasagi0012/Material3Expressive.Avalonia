@@ -2,6 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Media;
+using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
+using SkiaSharp;
+using static SkiaSharp.SKRoundRectCorner;
 
 namespace Material3Expressive.Parity;
 
@@ -28,6 +32,32 @@ public static class AvaloniaMeasurements
                 "Control.Bounds.Size", ["width", "height"])
         ];
     }
+
+    private static readonly string[] CornerComponents =
+        ["topLeft.x", "topLeft.y", "topRight.x", "topRight.y", "bottomRight.x", "bottomRight.y", "bottomLeft.x", "bottomLeft.y"];
+
+    internal static Measurement CornerRadii(MaterialSurface surface, Window root, string definition, string source)
+    {
+        var radius = surface.EffectiveCornerRadius;
+        // Native Skia normalization used by the renderer, in container DIP.
+        using var round = new SKRoundRect();
+        round.SetRectRadii(new SKRect(0, 0, (float)surface.Bounds.Width, (float)surface.Bounds.Height),
+            new[] { radius.TopLeft, radius.TopRight, radius.BottomRight, radius.BottomLeft }.Select(r => new SKPoint((float)r, (float)r)).ToArray());
+        // Report visible physical TL/TR/BR/BL, using the actual surface transform rather
+        // than the requested direction. An RTL boundary can reflect the local x-axis.
+        var origin = surface.TranslatePoint(default, root) ?? throw new InvalidOperationException("Surface is not attached to the capture window.");
+        var xEnd = surface.TranslatePoint(new Point(surface.Bounds.Width, 0), root) ?? throw new InvalidOperationException("Surface is not attached to the capture window.");
+        SKRoundRectCorner[] order = xEnd.X < origin.X
+            ? [UpperRight, UpperLeft, LowerLeft, LowerRight]
+            : [UpperLeft, UpperRight, LowerRight, LowerLeft];
+        var normalized = order.Select(round.GetRadii).SelectMany(point => new double[] { point.X, point.Y }).ToArray();
+        return Measurement.Vector("cornerRadii", "quad", normalized, "dip", "container", "motion",
+            definition, source, CornerComponents);
+    }
+
+    internal static bool HasInteraction(MaterialSurface surface, InteractionState flag) =>
+        (surface.CurrentInteraction ?? throw new InvalidOperationException("Button has no Material interaction controller."))
+            .HasFlag(flag);
 
     public static ProbePoint Text(string id, string? parentId, TextBlock block, Window root)
     {

@@ -57,6 +57,8 @@ public sealed class AnimatedCornerRadius : IDisposable
 
     /// <summary>The current interpolation fraction.</summary>
     public double Progress => _progress.Value;
+    internal float Velocity => _progress.Velocity;
+    internal SpringSpec Spec => _spec;
 
     /// <summary>The original corners being animated towards.</summary>
     public CornerRadius Target => _requestedTarget is CornerShape.Defined defined ? defined.Corners : _requestedTarget.Resolve(default);
