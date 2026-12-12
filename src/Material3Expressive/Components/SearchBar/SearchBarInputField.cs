@@ -16,7 +16,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>Search input with native editing and optional application-owned search state.</summary>
 /// <remarks>EditingState owns the query and selection. State controls the search presentation.</remarks>
-public class SearchBarInputField : StateTextField
+public partial class SearchBarInputField : StateTextField
 {
     public static readonly AttachedProperty<MaterialShape?> ShapeProperty = MaterialTextField.ShapeProperty;
     /// <summary>Container and keyboard focus-ring outline. Null uses CornerRadius.</summary>
@@ -138,7 +138,7 @@ public class SearchBarInputField : StateTextField
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        _decoration?.SetSearchFocusRing(null, null);
+        _decoration?.SetInsetFocusRing(null, null);
         base.OnApplyTemplate(e);
         _decoration = e.NameScope.Find<TextFieldDecoration>("Decoration");
         UpdateFocusRing();
@@ -151,7 +151,7 @@ public class SearchBarInputField : StateTextField
         _ringCommit = _inputScope?.ScheduleFrameCommit(() => { _ringCommit = null; UpdateFocusRing(); });
     }
 
-    private void UpdateFocusRing() => _decoration?.SetSearchFocusRing(
+    private void UpdateFocusRing() => _decoration?.SetInsetFocusRing(
         _inputScope is not null && State is not null && _inputMode?.IsKeyboard != false
             && MaterialInteraction.GetFocusFeedback(this) == FocusFeedback.InsetRing ? this : null, _source);
 
@@ -308,7 +308,7 @@ public class SearchBarInputField : StateTextField
         if (_inputMode is not null) _inputMode.Changed -= InputModeChanged;
         _inputMode = null;
         _ringCommit?.Dispose(); _ringCommit = null;
-        _decoration?.SetSearchFocusRing(null, null);
+        _decoration?.SetInsetFocusRing(null, null);
         _inputScope?.Dispose(); _inputScope = null;
         AttachState();
         ConnectSource();

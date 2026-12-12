@@ -28,6 +28,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
 ## 实现职责与约束
 
 - 普通字段由原生 `TextBox`、主题和 `MaterialTextField` 附加属性组成。`StateTextField` 复用装饰模板，另由 `TextFieldState` 保存编辑状态。
+- `TextFieldLayout` 通过 `StateTextField.GetSingleLineViewportHeight` 取得可选的编辑视口高度。默认返回空值，保留原生段落测量。装饰层接收焦点环的控件和交互源，输入控件决定何时连接与移除。
 - `TextField.axaml` 保留 `PART_TextPresenter` / `PART_ScrollViewer`，原生控件继续管理选区、IME、撤销重做、剪贴板和滚动；修改模板时必须保留这一合约
 - `TextFieldLayout` 在 attach 时连接 owner、presenter 与内容槽，并创建动画作用域；detach 时释放作用域、订阅和无障碍绑定
 - `LeadingIcon` / `TrailingIcon` 及模板接入 Compose 的前后图标槽；任一新值非 null 时使用新槽，

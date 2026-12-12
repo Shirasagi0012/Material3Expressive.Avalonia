@@ -8,11 +8,12 @@ namespace Material3Expressive.Components;
 
 // After text layout BasicTextField uses the first line's bottom as its single-line viewport.
 // Skiko uses the empty paragraph's alphabetic baseline and the font's unshaped descent.
-internal static class SearchInputLineMetrics
+public partial class SearchBarInputField
 {
-    internal static double? FirstLineHeight(SearchBarInputField field, TextPresenter presenter)
+    internal override double? GetSingleLineViewportHeight(TextPresenter presenter)
     {
-        var projected = field.OutputTransformation is not null && (field.PasswordChar == default || field.RevealPassword);
+        if (!LineLimits.IsSingleLine) return null;
+        var projected = OutputTransformation is not null && (PasswordChar == default || RevealPassword);
         var empty = projected && presenter is SecureTextPresenter editor ? editor.DisplayedText.Length == 0
             : string.IsNullOrEmpty(presenter.Text) && string.IsNullOrEmpty(presenter.PreeditText);
         var face = new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch);

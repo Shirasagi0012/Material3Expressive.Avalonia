@@ -1,6 +1,7 @@
 // Fixed Foundation TextFieldLineLimits.kt. Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -27,6 +28,9 @@ public partial class StateTextField
     public static readonly StyledProperty<TextFieldLineLimits> LineLimitsProperty =
         AvaloniaProperty.Register<StateTextField, TextFieldLineLimits>(nameof(LineLimits), TextFieldLineLimits.Default, validate: x => x is not null);
     public TextFieldLineLimits LineLimits { get => GetValue(LineLimitsProperty); set => SetValue(LineLimitsProperty, value); }
+
+    // Null keeps the native paragraph height, including custom editor layouts.
+    internal virtual double? GetSingleLineViewportHeight(TextPresenter presenter) => null;
 
     private void ApplyLineLimits()
     {
