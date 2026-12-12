@@ -179,6 +179,14 @@ export function fields(point?: Point): FieldRow[] {
       )
     : []
 }
+export function groupFields(rows: readonly FieldRow[]) {
+  return categories
+    .map((category) => ({
+      category,
+      rows: rows.filter((row) => row.category === category),
+    }))
+    .filter((group) => group.rows.length)
+}
 export function value(field: Field, name: Side): unknown {
   return Object.hasOwn(field, 'value') ? field.value : field[name]
 }

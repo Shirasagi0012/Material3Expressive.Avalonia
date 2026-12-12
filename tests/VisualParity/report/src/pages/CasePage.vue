@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCase, useSample } from '../composables/useCase'
 import { useSampleHistory } from '../composables/useSampleHistory'
 import { fileUrl } from '../data/artifacts'
-import { categories, fields, format, type Trace } from '../data/schema'
+import { fields, format, groupFields, type Trace } from '../data/schema'
+import { fieldHistories } from '../data/fieldHistory'
 import { coverageLabels, sampleCoverage, sumCoverage } from '../data/coverage'
 import SampleTimeline from '../components/SampleTimeline.vue'
 import MeasurementTable from '../components/MeasurementTable.vue'
@@ -34,13 +35,14 @@ const pointId = computed(() =>
     : (Object.keys(sample.value?.points ?? {})[0] ?? ''),
 )
 const point = computed(() => sample.value?.points[pointId.value])
+const pointFields = computed(() => fields(point.value))
 const fieldName = computed(() =>
   typeof route.query.field === 'string' && route.query.field.length > 0
     ? route.query.field
-    : (fields(point.value)[0]?.name ?? ''),
+    : (pointFields.value[0]?.name ?? ''),
 )
 const row = computed(() =>
-  fields(point.value).find((r) => r.name === fieldName.value),
+  pointFields.value.find((r) => r.name === fieldName.value),
 )
 const tabs = [
   'Details',
@@ -74,15 +76,7 @@ function setNavigation(value: 'Samples' | 'Fields') {
   navigation.value = value
   navQuery.value = ''
 }
-const pointFields = computed(() => fields(point.value))
-const fieldGroups = computed(() =>
-  categories
-    .map((category) => ({
-      category,
-      rows: pointFields.value.filter((f) => f.category === category),
-    }))
-    .filter((g) => g.rows.length),
-)
+const fieldGroups = computed(() => groupFields(pointFields.value))
 const summaries = computed(() =>
   testCase.value?.sampleSummaries.map((s) => ({
     ...s,
@@ -116,45 +110,11 @@ const { allSamples, historyLoading, historyError } = useSampleHistory(
   tab,
   navigation,
 )
+const allHistories = computed(() => fieldHistories(allSamples.value))
 const histories = computed(() => {
-  const entries = new Map<
-    string,
-    {
-      point: string
-      name: string
-      sample: string
-      status: string
-      different: number
-      notCompared: number
-    }
-  >()
-  for (const s of allSamples.value)
-    for (const [pid, p] of Object.entries(s.points))
-      for (const f of fields(p)) {
-        const key = `${pid}.${f.name}`,
-          old = entries.get(key)
-        if (old) {
-          old.different += f.field.status === 'different' ? 1 : 0
-          old.notCompared += f.field.status === 'notCompared' ? 1 : 0
-        }
-        if (
-          !old ||
-          (old.status !== 'different' && f.field.status === 'different') ||
-          (old.status === 'equal' && f.field.status !== 'equal')
-        )
-          entries.set(key, {
-            point: pid,
-            name: f.name,
-            sample: s.sample,
-            status: f.field.status,
-            different:
-              old?.different ?? (f.field.status === 'different' ? 1 : 0),
-            notCompared:
-              old?.notCompared ?? (f.field.status === 'notCompared' ? 1 : 0),
-          })
-      }
-  return [...entries.values()].filter((f) =>
-    `${f.point}.${f.name}`.toLowerCase().includes(navQuery.value.toLowerCase()),
+  const query = navQuery.value.toLowerCase()
+  return allHistories.value.filter((f) =>
+    `${f.point}.${f.name}`.toLowerCase().includes(query),
   )
 })
 const traces = computed(
@@ -293,7 +253,7 @@ const environmentKeys = computed(() =>
           <p v-if="historyError" class="notice">{{ historyError }}</p>
           <button
             v-for="h in histories"
-            :key="h.point + '/' + h.name"
+            :key="h.key"
             class="history-row"
             :aria-current="pointId === h.point && fieldName === h.name"
             @click="

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import {
   fields,
+  groupFields,
   value,
   side,
   format,
@@ -29,14 +30,7 @@ const visible = computed(() =>
       (equal.value || r.field.status !== 'equal'),
   ),
 )
-const groups = computed(() =>
-  categories
-    .map((category) => ({
-      category,
-      rows: visible.value.filter((r) => r.category === category),
-    }))
-    .filter((g) => g.rows.length),
-)
+const groups = computed(() => groupFields(visible.value))
 </script>
 <template>
   <div class="measurement-body">
