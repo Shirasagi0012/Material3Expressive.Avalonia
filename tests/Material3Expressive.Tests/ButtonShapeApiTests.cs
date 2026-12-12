@@ -101,6 +101,40 @@ public class ButtonShapeApiTests
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
+    [AvaloniaFact]
+    public void MutatingTheRestShapeWhilePressedRekeysTheButtonAtTheSelectedTarget()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(false, out var button);
+        try
+        {
+            var rest = new RoundedCornerShape(16);
+            MaterialButton.SetShape(button, rest);
+            MaterialButton.SetPressedShape(button, new RoundedCornerShape(2));
+            window.UpdateLayout();
+            Advance(2);
+            var surface = Surface(button);
+            ButtonSurfaceState.SetIsPressed(surface, true);
+            Advance(4);
+            Assert.InRange(surface.EffectiveCornerRadius.TopLeft, 2.01, 15.99);
+
+            // Button keys on all shapes, unlike SplitButton's active-target effect.
+            rest.TopStart = new RelativeScalar(9, RelativeUnit.Absolute);
+            Advance(2);
+            Assert.Equal(new CornerRadius(2), surface.EffectiveCornerRadius);
+            ButtonSurfaceState.SetIsPressed(surface, false);
+            Advance(40);
+            Assert.Equal(new CornerRadius(9, 16, 16, 16), surface.EffectiveCornerRadius);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+
+        void Advance(int frames)
+        {
+            for (var i = 0; i < frames; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

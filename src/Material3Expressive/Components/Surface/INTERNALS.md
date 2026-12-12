@@ -36,6 +36,9 @@ API 与历史范围修订见 [共享决定 §35](../../../../docs/DECISIONS.md#3
 Surface 主题将系统 Shadow、Surface、SurfaceTint、EffectsDefault 和四个 state-layer opacity
 Token 绑定到内部配置属性；绘制、形状动画和共享交互控制器只消费属性有效值，不自行解析 Token
 或回退到另一套 Material 常量。ShadowColor 的 null 仍明确表示使用主题 DefaultShadowColor。
+[形状动画](MaterialSurface.ShapeMotion.cs)同时记录普通、按下和选中状态的形状实例与角值，能识别同一实例上的原位修改。
+Button 和 IconButton 按整组形状重建，SplitButton 在动画规格和形状类别不变时保留当前动画，只按所选目标重新定向。
+
 模板的 ButtonSurfaceState.ShapeSpec 是可选的形状规格输入，非 null 时优先于 ShapeAnimation；
 ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未提供规格，不代表另一个默认值。
 在无可用或合法 spring 时不初建形变、不提交新目标；已运行的效果继续使用已捕获的合法规格。
