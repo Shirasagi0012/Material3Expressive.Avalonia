@@ -33,7 +33,7 @@ public static class EnvironmentInfo
             ["runnerDllSha256"] = ParityJson.Hash(typeof(CaptureWriter).Assembly.Location),
             ["applicationBinaries"] = string.Join("\n",
                 Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll", SearchOption.AllDirectories)
-                    .Order().Select(x => Path.GetRelativePath(AppContext.BaseDirectory, x).Replace('\\', '/') + ":" + ParityJson.Hash(x))),
+                    .Order().Select(x => ArtifactFiles.Relative(AppContext.BaseDirectory, x) + ":" + ParityJson.Hash(x))),
             ["dependencyLockSha256"] =
                 ParityJson.Hash(Path.Combine(root, "tests/VisualParity/Material3Expressive.Parity/packages.lock.json")),
             ["dotnet"] = Environment.Version.ToString()

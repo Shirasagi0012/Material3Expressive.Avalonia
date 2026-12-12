@@ -4,12 +4,13 @@ namespace Material3Expressive.Parity;
 
 public static class PixelData
 {
+    internal static string ImagePath(string directory, string image) =>
+        ArtifactFiles.Inside(directory, image, "Pixel path outside bundle.");
+
     // Used at the bundle boundary when the comparison will decode the PNG once.
     public static void Validate(string directory, RasterObservation raster)
     {
-        var path = Path.GetFullPath(Path.Combine(directory, raster.Image));
-        if (!path.StartsWith(Path.GetFullPath(directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Pixel path outside bundle.");
+        var path = ImagePath(directory, raster.Image);
         using var stream = File.OpenRead(path);
         using var codec = SKCodec.Create(stream) ?? throw new InvalidDataException("Invalid PNG.");
         if (codec.EncodedFormat != SKEncodedImageFormat.Png || codec.Info.Width != raster.Width || codec.Info.Height != raster.Height)
@@ -33,7 +34,7 @@ public static class PixelData
 
     public static RasterObservation FromPng(string directory, string id, string image)
     {
-        var path = Path.Combine(directory, image);
+        var path = ImagePath(directory, image);
         var decoded = DecodePng(path);
         // Persist the comparison pixels themselves: sRGB, 8 bit, straight alpha.
         // A raw PNG decoder in the browser must not need ICC/gamma conversion.
@@ -48,9 +49,7 @@ public static class PixelData
 
     public static byte[] Read(string directory, RasterObservation raster)
     {
-        var path = Path.GetFullPath(Path.Combine(directory, raster.Image));
-        if (!path.StartsWith(Path.GetFullPath(directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Pixel path outside bundle.");
+        var path = ImagePath(directory, raster.Image);
         var decoded = DecodePng(path);
         if (decoded.Width != raster.Width || decoded.Height != raster.Height)
             throw new InvalidDataException("PNG dimensions differ from observations.");

@@ -172,7 +172,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
             var path = $"images/{id}.png";
             Directory.CreateDirectory(Path.Combine(writer.Output, "images"));
             using var bitmap = CopyLastRenderedFrame();
-            using (var stream = File.Create(Path.Combine(writer.Output, path))) bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+            using (var stream = File.Create(PixelData.ImagePath(writer.Output, path))) bitmap.Save(stream, PngBitmapEncoderOptions.Default);
             rasters = [PixelData.FromPng(writer.Output, "full", path)];
             writer.Record(TimeUs, "capture", "passive framebuffer copy preserving alpha format; no draw/frame");
         }

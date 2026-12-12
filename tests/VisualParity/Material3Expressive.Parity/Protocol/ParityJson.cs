@@ -39,9 +39,8 @@ public static class ParityJson
 
     public static void Seal(string directory, string runner, Dictionary<string, string> environment)
     {
-        var files = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-            .Where(x => Path.GetFullPath(x) != Path.Combine(Path.GetFullPath(directory), "manifest.json"))
-            .Order().ToDictionary(x => Path.GetRelativePath(directory, x).Replace('\\', '/'), Hash);
+        var files = ArtifactFiles.Content(directory)
+            .Order().ToDictionary(x => ArtifactFiles.Relative(directory, x), Hash);
         Write(Path.Combine(directory, "manifest.json"), new ArtifactManifest(Capture.CurrentSchemaVersion, runner, files, environment));
     }
 
@@ -50,17 +49,16 @@ public static class ParityJson
         var manifest = Read<ArtifactManifest>(Path.Combine(directory, "manifest.json"));
         if (manifest.SchemaVersion != Capture.CurrentSchemaVersion || !manifest.Files.ContainsKey("observations.json"))
             throw new InvalidDataException("Invalid artifact manifest.");
-        var actualFiles = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-            .Where(x => Path.GetFullPath(x) != Path.Combine(Path.GetFullPath(directory), "manifest.json"))
-            .Select(x => Path.GetRelativePath(directory, x).Replace('\\', '/')).Order();
+        var actualFiles = ArtifactFiles.Content(directory)
+            .Select(x => ArtifactFiles.Relative(directory, x)).Order();
         if (!actualFiles.SequenceEqual(manifest.Files.Keys.Order()))
             throw new InvalidDataException("Artifact file set differs from manifest.");
         foreach (var (relative, hash) in manifest.Files)
         {
-            var path = Path.GetFullPath(Path.Combine(directory, relative));
-            if (!path.StartsWith(Path.GetFullPath(directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || !File.Exists(path) || Hash(path) != hash)
-                throw new InvalidDataException($"Artifact missing, modified or outside bundle: {relative}");
+            var error = $"Artifact missing, modified or outside bundle: {relative}";
+            var path = ArtifactFiles.Inside(directory, relative, error);
+            if (!File.Exists(path) || Hash(path) != hash)
+                throw new InvalidDataException(error);
         }
 
         var capture = Read<Capture>(Path.Combine(directory, "observations.json"));

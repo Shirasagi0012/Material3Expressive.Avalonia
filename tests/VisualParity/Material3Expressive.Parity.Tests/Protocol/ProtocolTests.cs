@@ -37,6 +37,41 @@ public partial class ParityTests
     }
 
     [Fact]
+    public void BundlePathsRejectSiblingPrefixesBeforeOpeningOrRewritingImages()
+    {
+        var root = Temp();
+        var bundle = Path.Combine(root, "capture");
+        var image = new RasterObservation("full", "../capture-old/image.png", 1, 1);
+        Assert.Throws<InvalidDataException>(() => PixelData.Validate(bundle, image));
+        Assert.Throws<InvalidDataException>(() => PixelData.Read(bundle, image));
+        Assert.Throws<InvalidDataException>(() => PixelData.FromPng(bundle, image.Id, image.Image));
+
+        var entry = new ReferenceEntry("metadata", "../references-old/a", "manifest");
+        Assert.Throws<InvalidDataException>(() => ReferenceCatalog.CaptureDirectory(root, entry));
+        Assert.Equal(Path.Combine(root, "artifacts", "visual-parity", "references", "captures", "a"),
+            ReferenceCatalog.CaptureDirectory(root, entry with { Directory = "captures/a" }));
+    }
+
+    [Fact]
+    public void CaptureManifestIncludesOverviewAndNestedManifestsWhenResealed()
+    {
+        var directory = Temp();
+        var capture = Capture("avalonia", Point());
+        ParityJson.Write(Path.Combine(directory, "observations.json"), capture);
+        ParityJson.Write(Path.Combine(directory, "nested", "manifest.json"), new { id = 1 });
+        File.WriteAllText(Path.Combine(directory, "overview.md"), "part of capture");
+
+        ParityJson.Seal(directory, capture.Runner, capture.Environment);
+        var path = Path.Combine(directory, "manifest.json");
+        var original = File.ReadAllBytes(path);
+        ParityJson.Seal(directory, capture.Runner, capture.Environment);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        var manifest = ParityJson.Read<ArtifactManifest>(path);
+        Assert.Equal(["nested/manifest.json", "observations.json", "overview.md"], manifest.Files.Keys);
+        ParityJson.Verify(directory + Path.DirectorySeparatorChar);
+    }
+
+    [Fact]
     public void ManifestRejectsTamperedOrAddedFiles()
     {
         var d = Temp(); var c = Capture("compose", Point()); ParityJson.Write(Path.Combine(d, "observations.json"), c); ParityJson.Seal(d, c.Runner, c.Environment); ParityJson.Verify(d);

@@ -9,7 +9,7 @@ public static class BuildSnapshot
     {
         if (!Directory.Exists(source)) throw new DirectoryNotFoundException("Build the producer first: " + source);
         var files = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal).ToDictionary(p => Path.GetRelativePath(source, p).Replace('\\', '/'), ParityJson.Hash);
+            .Order(StringComparer.Ordinal).ToDictionary(p => ArtifactFiles.Relative(source, p), ParityJson.Hash);
         var directory = Path.Combine(root, "artifacts/visual-parity/builds", kind, ParityJson.HashValue(files));
         if (Directory.Exists(directory))
         {

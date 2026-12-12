@@ -28,7 +28,7 @@ public static class ReferenceCatalog
                 "gradle/verification-metadata.xml", "gradle/wrapper/gradle-wrapper.properties" }.Select(p => Path.Combine(reference, p)))
             .Concat(new[] { "docs/upstream-baseline.json", "modules/MaterialTypography.Roboto/Assets/Roboto-Regular.ttf",
                 "modules/MaterialTypography.Roboto/Assets/Roboto-Medium.ttf", "modules/MaterialTypography.Roboto/Assets/Roboto-Bold.ttf" }.Select(p => Path.Combine(root, p)))
-            .Order(StringComparer.Ordinal).ToDictionary(p => Path.GetRelativePath(root, p).Replace('\\', '/'), ParityJson.Hash);
+            .Order(StringComparer.Ordinal).ToDictionary(p => ArtifactFiles.Relative(root, p), ParityJson.Hash);
         return ParityJson.HashValue(new { files, density = AvaloniaHost.RenderScale,
             platform = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString() });
     }
@@ -36,14 +36,8 @@ public static class ReferenceCatalog
     public static ReferenceSnapshot Load(string root, string? path = null) =>
         ParityJson.Read<ReferenceSnapshot>(path ?? Current(root));
 
-    public static string CaptureDirectory(string root, ReferenceEntry entry)
-    {
-        var parent = Path.GetFullPath(DirectoryFor(root));
-        var path = Path.GetFullPath(Path.Combine(parent, entry.Directory));
-        if (!path.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Reference capture outside reference library.");
-        return path;
-    }
+    public static string CaptureDirectory(string root, ReferenceEntry entry) =>
+        ArtifactFiles.Inside(DirectoryFor(root), entry.Directory, "Reference capture outside reference library.");
 
     public static string[] Problems(string root, ReferenceSnapshot snapshot, string producer, IEnumerable<CaseMetadata> selected)
     {

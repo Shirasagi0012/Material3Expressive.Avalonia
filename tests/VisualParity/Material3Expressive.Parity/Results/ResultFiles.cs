@@ -383,17 +383,12 @@ public static class ResultFiles
     public static string Escape(string value) => value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
         .Replace("|", "&#124;").Replace("\r", "").Replace("\n", "<br>");
 
-    static string Inside(string directory, string relative)
-    {
-        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
-        var path = Path.GetFullPath(Path.Combine(directory, relative));
-        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Path outside result directory.");
-        return path;
-    }
+    static string Inside(string directory, string relative) =>
+        ArtifactFiles.Inside(directory, relative, "Path outside result directory.");
 
-    static IEnumerable<string> Files(string directory) => Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-        .Select(p => Path.GetRelativePath(directory, p).Replace('\\', '/'))
-        .Where(p => p is not ("manifest.json" or "overview.md")).Order();
+    static IEnumerable<string> Files(string directory) => ArtifactFiles.Content(directory)
+        .Select(p => ArtifactFiles.Relative(directory, p))
+        .Where(p => p != "overview.md").Order();
 
     public static void Seal(string directory) => ParityJson.Write(Path.Combine(directory, "manifest.json"),
         new

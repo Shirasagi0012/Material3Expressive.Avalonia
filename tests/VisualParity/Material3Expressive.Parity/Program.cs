@@ -204,7 +204,7 @@ public static class Program
                 {
                     var staging = Path.Combine(directory, "published");
                     var value = ResultFiles.Write(staging, m, comparison, expected, actual, expectedDirectory, actualDirectory,
-                        directory, repeatability, keepDiagnostics ? Path.GetRelativePath(resultDirectory, directory).Replace('\\', '/') : null);
+                        directory, repeatability, keepDiagnostics ? ArtifactFiles.Relative(resultDirectory, directory) : null);
                     Directory.CreateDirectory(Path.GetDirectoryName(resultDirectory)!);
                     // Windows readers can briefly deny renaming a freshly written result tree.
                     // Retry publication only; capture/comparison errors and persistent locks still fail.

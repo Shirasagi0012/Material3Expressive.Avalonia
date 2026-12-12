@@ -209,7 +209,7 @@ public static class ParityComparison
 
         var image = $"diff/{sampleId}-{id}.png";
         Directory.CreateDirectory(Path.Combine(output, "diff"));
-        using (var data = bitmap.Encode(SKEncodedImageFormat.Png, 100)) File.WriteAllBytes(Path.Combine(output, image), data.ToArray());
+        using (var data = bitmap.Encode(SKEncodedImageFormat.Png, 100)) File.WriteAllBytes(PixelData.ImagePath(output, image), data.ToArray());
         var exactStatus = metrics.DifferentPixels == 0 ? "equal" : "different";
         // Only the fixed 4x capture contract can use this tolerance. Other inputs retain exact comparison.
         var tolerance = density == 4 && er.Width % 4 == 0 && er.Height % 4 == 0

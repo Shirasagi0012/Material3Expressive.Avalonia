@@ -221,6 +221,8 @@ public class ResultFilesTests
     {
         var capture = Capture("compose", Sample("initial", 0, Point(Measurement.Numeric("x", 1))));
         var (directory, result, _) = RoundTrip(capture, capture with { Runner = "avalonia" });
+        File.AppendAllText(Path.Combine(directory, "overview.md"), "review note");
+        ResultFiles.Verify(directory);
         File.AppendAllText(Path.Combine(directory, result.Samples["initial"]), "# changed\n");
         Assert.Throws<InvalidDataException>(() => ResultFiles.Read(directory));
         ResultFiles.Seal(directory);
