@@ -1,0 +1,83 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Material3Expressive.Catalog;
+using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
+using Xunit;
+
+namespace Catalog.Tests;
+
+public sealed class InlineDemoTests
+{
+    [AvaloniaFact]
+    public void Replacing_fab_source_keeps_the_other_hover_preview_and_pairs_each_exit()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Show();
+            var fab = window.FindControl<FloatingActionButton>("DemoElevationFab")!;
+            var selection = (MaterialInteractionSource)window.Resources["SelectionPreviewSource"]!;
+            var selectionEvents = new List<MaterialInteractionEvent>();
+            var fabEvents = new List<MaterialInteractionEvent>();
+            selection.Interaction += selectionEvents.Add;
+            fab.InteractionSource!.Interaction += fabEvents.Add;
+            Click(window, "Toggle hover preview");
+            Click(window, "Hold / release hover");
+            Click(window, "Replace interaction source");
+            var replacement = new List<MaterialInteractionEvent>();
+            fab.InteractionSource!.Interaction += replacement.Add;
+            Click(window, "Hold / release hover");
+            Click(window, "Toggle hover preview");
+            Click(window, "Hold / release hover");
+
+            Assert.IsType<MaterialInteractionEvent.HoverEnter>(Assert.Single(fabEvents));
+            CheckPair(selectionEvents);
+            CheckPair(replacement);
+
+            static void CheckPair(List<MaterialInteractionEvent> events)
+            {
+                Assert.Equal(2, events.Count);
+                var start = Assert.IsType<MaterialInteractionEvent.HoverEnter>(events[0]);
+                Assert.Same(start, Assert.IsType<MaterialInteractionEvent.HoverExit>(events[1]).Start);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Navigation_selection_and_scaffold_slots_stay_local_to_their_examples()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Show();
+            var scaffold = window.FindControl<Scaffold>("DemoScaffold")!;
+            var top = scaffold.TopBar;
+            var bottom = scaffold.BottomBar;
+            Assert.NotNull(top);
+            Assert.NotNull(bottom);
+            Click(window, "Bars");
+            Assert.Null(scaffold.TopBar);
+            Assert.Null(scaffold.BottomBar);
+
+            var wide = window.FindControl<WideNavigationRail>("DemoWideNavigationRail")!;
+            var modal = window.FindControl<ModalWideNavigationRail>("DemoNavigationRail")!;
+            var destinations = wide.Items.OfType<WideNavigationRailItem>().ToArray();
+            destinations[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(destinations[1], Assert.Single(destinations, item => item.IsSelected));
+            Assert.True(modal.Items.OfType<WideNavigationRailItem>().First().IsSelected);
+
+            Click(window, "Bars");
+            Assert.Same(top, scaffold.TopBar);
+            Assert.Same(bottom, scaffold.BottomBar);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Click(MainWindow window, string caption) =>
+        window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, caption))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+}

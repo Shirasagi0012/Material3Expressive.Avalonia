@@ -140,7 +140,7 @@ Wide Item 的 SaveLayer alpha 合成与固定 Skiko ModulateAlpha 逐次 paint �
 ## 跟踪诊断入口
 
 [RailLayoutTrace.cs](../../../Material3Expressive.Catalog/RailLayoutTrace.cs)保留布局诊断，
-[MainWindow.axaml.cs](../../../Material3Expressive.Catalog/MainWindow.axaml.cs) 中的 TraceWideRailLayout 默认关闭。临时开启后可在 Catalog 展开/收起并读取记录。
+[MainWindow.Navigation.cs](../../../Material3Expressive.Catalog/MainWindow.Navigation.cs) 中的 TraceWideRailLayout 默认关闭。临时开启后可在 Catalog 展开/收起并读取记录。
 它在动画结束后将 JSONL 写入系统临时目录的 Material3Expressive/rail-layout-traces，并打印 `RailTrace saved:`。
 
 记录横轴为目标改变后的 Stopwatch 时间、序号为布局观察次数，不是屏幕呈现帧号；坐标是客户区物理像素。
