@@ -128,7 +128,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
         DateOnly date = owner.GetValue(DatePicker.DisplayedMonthProperty)
          ?? Selection.Start ?? DateOnly.FromDateTime(DateTime.Now);
-        _month = new DateOnly(Math.Clamp(date.Year, FirstYear, LastYear), date.Month, 1);
+        _month = ClampMonth(date);
         if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
 
         Build();
@@ -159,8 +159,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         }
         else if (property == DatePicker.DisplayedMonthProperty)
         {
-            if (owner.GetValue(DatePicker.DisplayedMonthProperty) is var (year, month, _))
-                _month = new DateOnly(Math.Clamp(year, FirstYear, LastYear), month, 1);
+            if (owner.GetValue(DatePicker.DisplayedMonthProperty) is { } date)
+                _month = ClampMonth(date);
 
             // Replacing the whole entry tears down its enter/exit scope. The month grid can change in place.
             if (!range && _calendar is { } && Mode == DatePickerDisplayMode.Picker)
@@ -202,7 +202,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
               || property == DatePicker.IsDateSelectableProperty
               || property == DatePicker.IsYearSelectableProperty)
         {
-            _month = new DateOnly(Math.Clamp(_month.Year, FirstYear, LastYear), _month.Month, 1);
+            _month = ClampMonth(_month);
             NormalizeSelection();
             Build();
         }
@@ -216,15 +216,13 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             UpdateHeader();
     }
 
+    private DateOnly ClampMonth(DateOnly date) => new(Math.Clamp(date.Year, FirstYear, LastYear), date.Month, 1);
+
     private void NormalizeSelection()
     {
-        DateRange value = Selection;
-
-        DateOnly? Valid(DateOnly? date) => date is { } d && d.Year >= FirstYear && d.Year <= LastYear ? date : null;
-
-        value = new DateRange(Valid(value.Start), Valid(value.End));
-        if (range && (value.Start is null || value.End < value.Start)) value = default;
-        if (value != Selection) WriteSelection(value);
+        var current = Selection;
+        var value = DatePickerStateBase.NormalizeSelection(current, FirstYear, LastYear);
+        if (value != current) WriteSelection(value);
     }
 
     private void WriteSelection(DateRange value)

@@ -108,6 +108,32 @@ public class DatePickerStateTests
     }
 
     [AvaloniaFact]
+    public void DirectRangeBindingAndSharedStateNormalizeTheSameEndpoints()
+    {
+        var picker = new DateRangePicker { MinYear = 2024, MaxYear = 2025, DisplayedMonth = May };
+        var state = new DateRangePickerState(default, May, 2024, 2025);
+        var window = DialogTests.Show(picker);
+        try
+        {
+            Check(new(LeapDay, LeapDay), new(LeapDay, LeapDay));
+            Check(new(LeapDay, new DateOnly(2023, 12, 31)), new(LeapDay, null));
+            Check(new(LeapDay, LeapDay.AddDays(-1)), default);
+            Check(new(LeapDay, May), new(LeapDay, May));
+            Check(new(new DateOnly(2023, 12, 31), May), default);
+            Check(new(null, May), default);
+        }
+        finally { window.Close(); }
+
+        void Check(DateRange requested, DateRange expected)
+        {
+            picker.SelectedRange = requested;
+            state.SelectedRange = requested;
+            Assert.Equal(expected, picker.SelectedRange);
+            Assert.Equal(expected, state.SelectedRange);
+        }
+    }
+
+    [AvaloniaFact]
     public void TwoPickersObserveCalendarSelectionNavigationModeAndReplacement()
     {
         using var clock = new MotionTestClockScope();

@@ -79,8 +79,20 @@ public abstract class DatePickerStateBase : INotifyPropertyChanged
     }
 
     internal abstract DateOnly? SelectionStart { get; }
-    private protected DateOnly? WithinYears(DateOnly? date) =>
-        date is { } d && d.Year >= MinYear && d.Year <= MaxYear ? d : null;
+    private protected DateOnly? WithinYears(DateOnly? date) => WithinYears(date, MinYear, MaxYear);
+
+    private static DateOnly? WithinYears(DateOnly? date, int minYear, int maxYear) =>
+        date is { } d && d.Year >= minYear && d.Year <= maxYear ? d : null;
+
+    // DateRangePickerStateImpl.setSelection checks bounds before ordering. An out-of-range
+    // end leaves the start selected, while a missing start invalidates both endpoints.
+    internal static DateRange NormalizeSelection(DateRange value, int minYear, int maxYear)
+    {
+        var start = WithinYears(value.Start, minYear, maxYear);
+        var end = WithinYears(value.End, minYear, maxYear);
+        return start is null || end < start ? default : new DateRange(start, end);
+    }
+
     private static DateOnly Month(DateOnly date) => new(date.Year, date.Month, 1);
     public event PropertyChangedEventHandler? PropertyChanged;
     private protected void Changed([CallerMemberName] string? name = null) =>
@@ -128,9 +140,7 @@ public sealed class DateRangePickerState : DatePickerStateBase
         get => _selectedRange;
         set
         {
-            var start = WithinYears(value.Start);
-            var end = WithinYears(value.End);
-            var selection = start is null || end < start ? default : new DateRange(start, end);
+            var selection = NormalizeSelection(value, MinYear, MaxYear);
             if (_selectedRange == selection) return;
             _selectedRange = selection;
             Changed();

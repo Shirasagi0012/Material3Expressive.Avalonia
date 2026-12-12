@@ -92,7 +92,7 @@ internal sealed partial class DateEntryController : IWeakEventSubscriber<Propert
         }
         if (property is null)
         {
-            _month = new DateOnly(Math.Clamp(state.DisplayedMonth.Year, FirstYear, LastYear), state.DisplayedMonth.Month, 1);
+            _month = ClampMonth(state.DisplayedMonth);
             _years = false;
             if (_body is not null && !_updating) Build();
         }
