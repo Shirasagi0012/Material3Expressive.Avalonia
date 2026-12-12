@@ -106,9 +106,7 @@ public class NavigationRailItem : Button
         if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
         _layout = e.NameScope.Find<NavigationRailItemLayout>("PART_Layout");
         if (_layout is not null) _layout.PropertyChanged += MotionConfigurationChanged;
-        _icon = e.NameScope.Find<ContentPresenter>("PART_Icon");
-        _label = e.NameScope.Find<ContentPresenter>("PART_Label");
-        _indicator = e.NameScope.Find<Border>("PART_Indicator");
+        (_icon, _label, _indicator) = NavigationItemPresenters.Find(e.NameScope);
         if (_indicator is not null) _indicator.Background = new SolidColorBrush(IndicatorColor);
         InitializeMotion();
     }
@@ -171,42 +169,7 @@ public class NavigationRailItem : Button
         // These connections belong to this template's animation identity and are released with it.
         animation.IndicatorOpacity.Bind(layout, NavigationRailItemLayout.AlphaProgressProperty);
         animation.IndicatorSize.Bind(layout, NavigationRailItemLayout.SizeProgressProperty);
-        var labelWasPlaced = animation.IndicatorSize.Value > 0;
-        animation.IndicatorOpacity.ValueChanged += ApplyIndicatorOpacity;
-        animation.IndicatorSize.ValueChanged += OnIndicatorSizeChanged;
-        animation.IconColor.ValueChanged += ApplyIconColor;
-        animation.TextColor.ValueChanged += ApplyTextColor;
-
-        ApplyIndicatorOpacity(animation.IndicatorOpacity.Value);
-        ApplyIconColor(animation.IconColor.Value);
-        ApplyTextColor(animation.TextColor.Value);
-        UpdateIconSemantics();
-
-        void ApplyIndicatorOpacity(float opacity)
-        {
-            if (_indicator is not null)
-                _indicator.Opacity = Math.Clamp(opacity, 0, 1);
-        }
-
-        void OnIndicatorSizeChanged(float progress)
-        {
-            var labelIsPlaced = progress > 0;
-            if (labelWasPlaced != labelIsPlaced)
-                _peer?.RefreshChildren();
-            labelWasPlaced = labelIsPlaced;
-        }
-
-        void ApplyIconColor(Color color)
-        {
-            if (_icon is not null)
-                _icon.Foreground = new SolidColorBrush(color);
-        }
-
-        void ApplyTextColor(Color color)
-        {
-            if (_label is not null)
-                _label.Foreground = new SolidColorBrush(color);
-        }
+        NavigationItemPresenters.Bind(animation, () => (_icon, _label, _indicator), UpdateIconSemantics);
     }
 
     private void ReleaseMotion()
@@ -244,17 +207,9 @@ public class NavigationRailItem : Button
         public void AddToSelection() => Invoke();
         // Upstream selectable exposes a click action, not an independent deselection action.
         public void RemoveFromSelection() { }
-        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
-        {
-            var clearIcon = owner.Label is not null && (owner.AlwaysShowLabel || owner.IsSelected);
-            var labelPlaced = owner.Label is not null && (owner.AlwaysShowLabel || owner._layout?.SizeProgress > 0);
-            // Deselection restores icon semantics immediately, while the label remains
-            // placed (and semantic) until its outgoing size animation reaches zero.
-            return new[] { clearIcon ? null : owner._icon, labelPlaced ? owner._label : null }
-                .OfType<ContentPresenter>()
-                .SelectMany(presenter => ControlAutomationPeer.CreatePeerForElement(presenter)?.GetChildren() ?? [])
-                .ToArray();
-        }
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() =>
+            NavigationItemPresenters.GetAutomationChildren(owner._icon, owner._label,
+                owner.Label is not null, owner.AlwaysShowLabel, owner.IsSelected, owner._layout?.SizeProgress);
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
         protected override string GetClassNameCore() => nameof(NavigationRailItem);
         protected override string? GetNameCore() =>
