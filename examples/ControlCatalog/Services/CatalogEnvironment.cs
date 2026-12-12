@@ -24,6 +24,9 @@ public sealed class CatalogEnvironment
         new("Magenta Rose", Color.Parse("#A83279"))
     ];
 
+    internal static readonly IReadOnlyList<(string Label, double Level)> ContrastPresets =
+        [("Standard", 0.0), ("Medium", 0.5), ("High", 1.0)];
+
     private readonly ColorScheme _colorScheme = new();
     private readonly CompactDensityTokenSource _compactDensity = new();
     private Application? _application;

@@ -21,6 +21,12 @@ public partial class ThemeAndColorPage : UserControl
     {
         _environment = environment;
         InitializeComponent();
+        foreach (var (label, level) in CatalogEnvironment.ContrastPresets)
+        {
+            var chip = new FilterChip { Content = label, Tag = level };
+            chip.Click += OnContrastChanged;
+            ContrastChipsPanel.Children.Add(chip);
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

@@ -92,17 +92,7 @@
 
         <StackPanel Spacing="8">
           <TextBlock Text="Contrast" m3:MaterialText.Style="{m3:Typography LabelLarge}" />
-          <WrapPanel x:Name="ContrastChipsPanel" ItemSpacing="8" LineSpacing="8">
-            <m3:FilterChip Content="Standard" Click="OnContrastChanged">
-              <m3:FilterChip.Tag><x:Double>0</x:Double></m3:FilterChip.Tag>
-            </m3:FilterChip>
-            <m3:FilterChip Content="Medium" Click="OnContrastChanged">
-              <m3:FilterChip.Tag><x:Double>0.5</x:Double></m3:FilterChip.Tag>
-            </m3:FilterChip>
-            <m3:FilterChip Content="High" Click="OnContrastChanged">
-              <m3:FilterChip.Tag><x:Double>1</x:Double></m3:FilterChip.Tag>
-            </m3:FilterChip>
-          </WrapPanel>
+          <WrapPanel x:Name="ContrastChipsPanel" ItemSpacing="8" LineSpacing="8" />
         </StackPanel>
 
         <WrapPanel ItemSpacing="12" LineSpacing="10">
