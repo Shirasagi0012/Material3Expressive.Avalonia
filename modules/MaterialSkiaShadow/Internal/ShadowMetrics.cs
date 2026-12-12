@@ -37,39 +37,6 @@ internal static class ShadowMetrics
             new SKPoint(-zRatio * lightX, -zRatio * lightY));
     }
 
-    public static SKRect GetLocalBounds(
-        SKRect pathBounds,
-        float elevationPx,
-        SKPoint deviceLightPosition,
-        float lightZ,
-        float lightRadius,
-        float deviceScale)
-    {
-        var inverseScale = 1f / deviceScale;
-        var ambientBlur = AmbientBlurRadius(elevationPx) * inverseScale;
-        var spot = GetSpotParameters(
-            elevationPx,
-            deviceLightPosition.X,
-            deviceLightPosition.Y,
-            lightZ,
-            lightRadius);
-
-        var ambient = pathBounds;
-        ambient.Inflate(ambientBlur, ambientBlur);
-
-        var spotBounds = new SKRect(
-            pathBounds.Left * spot.Scale,
-            pathBounds.Top * spot.Scale,
-            pathBounds.Right * spot.Scale,
-            pathBounds.Bottom * spot.Scale);
-        spotBounds.Offset(spot.Translation.X * inverseScale, spot.Translation.Y * inverseScale);
-        spotBounds.Inflate(spot.Radius * inverseScale, spot.Radius * inverseScale);
-
-        var result = SKRect.Union(ambient, spotBounds);
-        result.Inflate(1f, 1f);
-        return result;
-    }
-
     private static float DivideAndPin(float numerator, float denominator, float min, float max)
     {
         var result = numerator / denominator;

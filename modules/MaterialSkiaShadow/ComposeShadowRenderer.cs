@@ -33,15 +33,12 @@ public static class ComposeShadowRenderer
             ?? throw new InvalidOperationException("A Compose shadow can only be drawn by a visual attached to a TopLevel.");
         var lighting = ComposeShadowLighting.ForViewport(topLevel.ClientSize, topLevel.RenderScaling);
 
-        // ICustomDrawOperation.Bounds participates in Avalonia's retained subtree bounds and
-        // old/new dirty-region calculation. Keep it local to the owner: using a translated
-        // TopLevel-sized rectangle here makes an ancestor scale/opacity layer damage the wrong
-        // strips, leaving newly exposed or removed out-of-bounds shadow pixels stale.
-        //
-        var operationBounds = GetOperationBounds(shape, parameters);
-        context.Custom(new ShadowDrawOperation(operationBounds, shape, parameters, lighting, topLevel.RenderScaling));
+        context.Custom(new ShadowDrawOperation(shape, parameters, lighting, topLevel.RenderScaling));
     }
 
+    // Avalonia uses these bounds for retained subtrees and old/new dirty regions.
+    // A translated TopLevel-sized rectangle can leave stale strips under a scaled or
+    // translucent ancestor. Keep the shadow support in the owner's local DIP space.
     internal static Rect GetOperationBounds(
         ComposeShadowShape shape,
         ComposeShadowParameters parameters) =>
@@ -58,13 +55,12 @@ public static class ComposeShadowRenderer
         private readonly double _renderScaling;
 
         public ShadowDrawOperation(
-            Rect bounds,
             ComposeShadowShape shape,
             ComposeShadowParameters parameters,
             ComposeShadowLighting lighting,
             double renderScaling)
         {
-            Bounds = bounds;
+            Bounds = GetOperationBounds(shape, parameters);
             _shape = shape;
             _parameters = parameters;
             _lighting = lighting;

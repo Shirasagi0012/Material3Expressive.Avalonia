@@ -112,5 +112,9 @@ public sealed class ComposeShadowContractTests
             ComposeShadowParameters.Material(6, Colors.Black));
 
         Assert.Equal(new Rect(-24, -24, 368, 96), bounds);
+
+        var translated = ComposeShadowShape.Rectangle(new Rect(7.5, -3.25, 28, 10));
+        Assert.Equal(new Rect(1.5, -9.25, 40, 22), ComposeShadowRenderer.GetOperationBounds(
+            translated, ComposeShadowParameters.Material(1.5, Colors.Black)));
     }
 }
