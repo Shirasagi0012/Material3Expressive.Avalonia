@@ -44,7 +44,9 @@ ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未
 显式无效规格不越过它选择主题默认。资源、主题和挂载位置的更新由绑定传入，状态与动画
 生命周期仍由现有 Surface/controller 负责。
 
-[按钮高度绑定](MaterialSurface.Elevation.cs) 使用交互控制器当前挂载的动画作用域。
+Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteractionPresenter.cs) 提供模板坐标、实时状态层透明度、波纹镜像和绘制回调。
+控制器持有挂载租约，替换呈现器时先重置旧呈现器的动效，再释放动画作用域。
+[按钮高度绑定](MaterialSurface.Elevation.cs) 在呈现器侧识别按钮配置属性，使用交互控制器当前挂载的动画作用域。
 普通按钮与悬浮按钮分别保留自己的高度算法，共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
 更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
 
@@ -162,7 +164,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family surface-focus
 ```
 
-ListItem 的单一 indication 在 clip(shape) 内，独立 Surface 焦点 indication 在外。焦点呈现器依据 HasSeparateFocusIndication 保留该顺序。Ripple Border.kt 在 inset=0
+ListItem 的单一 indication 在 clip(shape) 内，独立 Surface 焦点 indication 在外。ListItem 实现 ISharedFocusIndication，使控制器在挂载模板前就能确定 HasSeparateFocusIndication，焦点呈现器据此保留该顺序。Ripple Border.kt 在 inset=0
 仍发出 Clear hairline；仅焦点 PathBorderMask 开启 eraseInset，普通边框不受影响。外部 SetAnimatedCorners
 也可为 ListItem/Menu 的切角提供已求值四角，绘制复用同一路径管线；不增加任意多边形插值。
 

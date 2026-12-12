@@ -33,7 +33,7 @@ namespace Material3Expressive.Components;
 /// also presents that control's ripple, state layer, and pressed-corner animation.
 /// </para>
 /// </remarks>
-public sealed partial class MaterialSurface : Control, ICustomHitTest
+public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteractionPresenter
 {
     // Some consumers (DragHandle) clip a shape around a shape-independent ripple().
     // Their path changes must not replace the indication node.
@@ -638,18 +638,32 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest
         _interactionController = null;
     }
 
+    Control IInteractionPresenter.Visual => this;
+    bool IInteractionPresenter.ObserveHandledFocus => ObserveHandledFocus;
+    bool IInteractionPresenter.IsRippleMirrored => Shape is not null && TopLevel.GetTopLevel(this) is { } root
+        && this.TransformToVisual(root) is { M11: < 0 };
+
+    double IInteractionPresenter.StateLayerOpacity(InteractionState interaction) => interaction switch
+    {
+        InteractionState.Hovered => HoverStateLayerOpacity,
+        InteractionState.Focused => FocusStateLayerOpacity,
+        InteractionState.Pressed => PressedStateLayerOpacity,
+        InteractionState.Dragged => DraggedStateLayerOpacity,
+        _ => 0
+    };
+
     /// <summary>Refreshes the interaction overlay.</summary>
-    internal void OnInteractionFrame() => _interactionOverlay.InvalidateVisual();
+    void IInteractionPresenter.OnInteractionFrame() => _interactionOverlay.InvalidateVisual();
 
     /// <summary>Updates the pressed shape when the interaction state changes.</summary>
-    internal void OnInteractionChanged(InteractionState state)
+    void IInteractionPresenter.OnInteractionChanged()
     {
         _shapeInteractionDeferred = false;
         QueueShapeMorph();
         UpdateInteractionVisuals();
     }
 
-    internal void DeferShapeInteraction() => _shapeInteractionDeferred = true;
+    void IInteractionPresenter.DeferShapeInteraction() => _shapeInteractionDeferred = true;
 
     internal void OnButtonStateChanged()
     {
@@ -716,7 +730,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest
         _outline.CornerRadius = EffectiveCornerRadius;
     }
 
-    internal void ResetMotion()
+    void IInteractionPresenter.ResetMotion()
     {
         _buttonElevation?.Dispose();
         _buttonElevation = null;

@@ -1,7 +1,9 @@
 using Avalonia.Controls;
-using Material3Expressive.Components;
 
 namespace Material3Expressive.Foundation.Interaction;
+
+// The owner determines this even before a template or a presenter has been attached.
+internal interface ISharedFocusIndication { }
 
 internal sealed partial class MaterialInteractionController
 {
@@ -16,7 +18,7 @@ internal sealed partial class MaterialInteractionController
 
     // Checkbox.kt, RadioButton.kt and ListItem.kt keep one ripple node across focus-theme changes.
     // Surface/Switch instead add a focus-only indication and replace the clickable ripple.
-    internal bool HasSeparateFocusIndication => _owner is not (CheckBox or RadioButton or ListItem);
+    internal bool HasSeparateFocusIndication => _owner is not (CheckBox or RadioButton or ISharedFocusIndication);
 
     private void ResetRippleForFocusFeedback()
     {

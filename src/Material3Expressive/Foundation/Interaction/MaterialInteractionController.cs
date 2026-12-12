@@ -10,7 +10,6 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
-using Material3Expressive.Components;
 
 namespace Material3Expressive.Foundation.Interaction;
 
@@ -45,7 +44,7 @@ internal sealed partial class MaterialInteractionController
 
     private Animatable<float>? _stateLayerAlpha;
     private IDisposable? _stateLayerSubscription;
-    private MaterialSurface? _presenter;
+    private IInteractionPresenter? _presenter;
     private InteractionState _interaction;
     private InteractionState _shownInteraction;
     private MaterialInteractionEvent? _shownSourceInteraction;
@@ -121,10 +120,10 @@ internal sealed partial class MaterialInteractionController
                 }
                 NotifyInteractionChanged(deferShape: !IsEnabled);
             }
-            else if (_presenter is not null && MaterialSurface.AffectsButtonElevation(change.Property))
-                _presenter.UpdateButtonElevation(_owner, this, updateInteraction: _source is null);
             else if (change.Property == MaterialInteraction.FocusFeedbackProperty)
                 ResetRippleForFocusFeedback();
+            else
+                _presenter?.UpdateElevation(_owner, this, updateInteraction: _source is null, change.Property);
         };
     }
 
@@ -140,8 +139,9 @@ internal sealed partial class MaterialInteractionController
     internal event Action? Changed;
     internal bool IsEnabled => _owner.IsEffectivelyEnabled && MaterialInteraction.GetIsInteractive(_owner);
 
+    internal Control? Presenter => _presenter?.Visual;
+
     /// <summary>The state layer's current opacity, mid-fade included.</summary>
-    internal MaterialSurface? Presenter => _presenter;
     internal double StateLayerOpacity => _stateLayerAlpha?.Value ?? 0;
 
     /// <summary>How many ripples are currently alive (test observation point).</summary>
@@ -173,7 +173,7 @@ internal sealed partial class MaterialInteractionController
     /// detaches it. A second attach replaces the first; a disposed lease stops its surface from
     /// drawing controller state (template-replacement protection).
     /// </summary>
-    internal IDisposable Attach(MaterialSurface presenter)
+    internal IDisposable Attach(IInteractionPresenter presenter)
     {
         ArgumentNullException.ThrowIfNull(presenter);
         if (_presenter is not null && !ReferenceEquals(_presenter, presenter))
@@ -192,7 +192,7 @@ internal sealed partial class MaterialInteractionController
         return new PresenterLease(this, presenter);
     }
 
-    private void Detach(MaterialSurface presenter)
+    private void Detach(IInteractionPresenter presenter)
     {
         if (ReferenceEquals(_presenter, presenter))
         {
@@ -310,11 +310,11 @@ internal sealed partial class MaterialInteractionController
 
         var presenter = _presenter;
         if (presenter is null || Motion is not { } motion || motion.Lifetime.IsCancellationRequested
-            || presenter.Bounds.Width <= 0 || presenter.Bounds.Height <= 0)
+            || presenter.Visual.Bounds.Width <= 0 || presenter.Visual.Bounds.Height <= 0)
             return;
 
         // The press point is in owner coordinates; the ripple works in presenter-local ones.
-        var local = PressPositionMapper?.Invoke(origin) ?? (_owner.TranslatePoint(origin, presenter) ?? origin);
+        var local = PressPositionMapper?.Invoke(origin) ?? (_owner.TranslatePoint(origin, presenter.Visual) ?? origin);
 
         // CommonRipple finishes every older animation before adding a new press. This matters for
         // rapid taps: the old wave is allowed to complete while the new one starts independently.
@@ -323,11 +323,11 @@ internal sealed partial class MaterialInteractionController
 
         var ripple = new RippleAnimation(
             local,
-            presenter.Bounds.Size,
+            presenter.Visual.Bounds.Size,
             motion,
             IsRippleBounded,
             RippleRadius,
-            (float)Avalonia.Layout.LayoutHelper.GetLayoutScale(presenter));
+            (float)Avalonia.Layout.LayoutHelper.GetLayoutScale(presenter.Visual));
         _ripples.Add(ripple);
         _ = ripple.Motion.Launch(async ct =>
         {
@@ -433,7 +433,7 @@ internal sealed partial class MaterialInteractionController
         // is the Surface container, not its outer minimum-interactive allocation. Mapped
         // sources (navigation items) instead originate in the owner before their mapping.
         // Pointer input replaces this zero with the last observed clickable bounds' centre.
-        var origin = _keyboardPressCenter ?? (PressPositionMapper is null && _presenter is { } surface
+        var origin = _keyboardPressCenter ?? (PressPositionMapper is null && Presenter is { } surface
             // Compose's zero is physical top-left even in RTL. Avalonia mirrors the local
             // drawing axes, so its equivalent is the right edge of the RTL presenter.
             ? surface.TranslatePoint(surface.FlowDirection == FlowDirection.RightToLeft
@@ -556,7 +556,7 @@ internal sealed partial class MaterialInteractionController
     {
         Changed?.Invoke();
         // Starting a ripple can notify before a source event has finished processing.
-        _presenter?.UpdateButtonElevation(_owner, this, updateInteraction: sourceEvent || _source is null);
+        _presenter?.UpdateElevation(_owner, this, updateInteraction: sourceEvent || _source is null);
         // Disabling or replacing a source cancels Clickable's press during composition. Its shape
         // observer invalidates the following composition, unlike cancellation by a pointer event.
         if (deferShape && Motion is { } motion && !motion.Lifetime.IsCancellationRequested)
@@ -569,11 +569,11 @@ internal sealed partial class MaterialInteractionController
                 // invalidated composition, as Core's frame recomposer does after sendFrame.
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (!ct.IsCancellationRequested) _presenter?.OnInteractionChanged(_interaction);
+                    if (!ct.IsCancellationRequested) _presenter?.OnInteractionChanged();
                 }, DispatcherPriority.Background);
             }, "Disabled shape interaction");
         }
-        else _presenter?.OnInteractionChanged(_interaction);
+        else _presenter?.OnInteractionChanged();
     }
 
     internal void UpdateStateLayerConfiguration()
@@ -582,15 +582,9 @@ internal sealed partial class MaterialInteractionController
         _presenter?.OnInteractionFrame();
     }
 
-    private double OpacityFor(InteractionState interaction) => interaction switch
-    {
-        InteractionState.Hovered => _presenter?.HoverStateLayerOpacity ?? 0,
-        InteractionState.Focused => MaterialInteraction.GetFocusFeedback(_owner) == FocusFeedback.InsetRing
-            ? 0 : _presenter?.FocusStateLayerOpacity ?? 0,
-        InteractionState.Pressed => _presenter?.PressedStateLayerOpacity ?? 0,
-        InteractionState.Dragged => _presenter?.DraggedStateLayerOpacity ?? 0,
-        _ => 0
-    };
+    private double OpacityFor(InteractionState interaction) =>
+        interaction == InteractionState.Focused && MaterialInteraction.GetFocusFeedback(_owner) == FocusFeedback.InsetRing
+            ? 0 : _presenter?.StateLayerOpacity(interaction) ?? 0;
 
     private void UpdateStateLayer()
     {
@@ -648,8 +642,7 @@ internal sealed partial class MaterialInteractionController
 
     private void DrawRipples(DrawingContext context, IBrush brush, Size size)
     {
-        var mirrored = _presenter is { Shape: not null } presenter && TopLevel.GetTopLevel(presenter) is { } root
-            && presenter.TransformToVisual(root) is { M11: < 0 };
+        var mirrored = _presenter?.IsRippleMirrored == true;
         foreach (var ripple in _ripples)
             ripple.Draw(context, brush, OpacityFor(InteractionState.Pressed), size, RippleFollowsPresenterCenter, mirrored);
     }
@@ -689,10 +682,10 @@ internal sealed partial class MaterialInteractionController
     private sealed class PresenterLease : IDisposable
     {
         private readonly MaterialInteractionController _controller;
-        private readonly MaterialSurface _presenter;
+        private readonly IInteractionPresenter _presenter;
         private bool _disposed;
 
-        internal PresenterLease(MaterialInteractionController controller, MaterialSurface presenter)
+        internal PresenterLease(MaterialInteractionController controller, IInteractionPresenter presenter)
         {
             _controller = controller;
             _presenter = presenter;

@@ -29,7 +29,7 @@ public sealed record ListItemShapes(CornerRadius Shape, CornerRadius SelectedSha
     public ListItemShapes() : this(new(4), new(16), new(16), new(16), new(12), new(16)) { }
 }
 
-public class ListItem : Button
+public class ListItem : Button, ISharedFocusIndication
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = AvaloniaProperty.Register<ListItem, MaterialShape?>(nameof(Shape));
     public static readonly StyledProperty<MaterialShape?> SelectedShapeProperty = AvaloniaProperty.Register<ListItem, MaterialShape?>(nameof(SelectedShape));

@@ -11,11 +11,12 @@ public sealed partial class MaterialSurface
     private ButtonElevationController? _buttonElevation;
     private FloatingActionButtonElevationController? _fabElevation;
 
-    internal static bool AffectsButtonElevation(AvaloniaProperty property) =>
-        property == MaterialButton.ElevationProperty || property == FloatingActionButton.ElevationProperty;
-
-    internal void UpdateButtonElevation(Control owner, MaterialInteractionController controller, bool updateInteraction)
+    void IInteractionPresenter.UpdateElevation(Control owner, MaterialInteractionController controller,
+        bool updateInteraction, AvaloniaProperty? changedProperty)
     {
+        if (changedProperty is not null && changedProperty != MaterialButton.ElevationProperty
+            && changedProperty != FloatingActionButton.ElevationProperty) return;
+
         var motion = controller.Motion;
         if (owner is FloatingActionButton fab)
         {

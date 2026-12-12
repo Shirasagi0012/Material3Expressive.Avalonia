@@ -20,6 +20,15 @@ namespace Material3Expressive.Tests;
 public class InsetFocusRingTests
 {
     [AvaloniaFact]
+    public void FocusIndicationPolicyIsKnownBeforeTheTemplateAttaches()
+    {
+        Assert.True(MaterialInteraction.GetOrCreate(new Button()).HasSeparateFocusIndication);
+        Assert.False(MaterialInteraction.GetOrCreate(new CheckBox()).HasSeparateFocusIndication);
+        Assert.False(MaterialInteraction.GetOrCreate(new RadioButton()).HasSeparateFocusIndication);
+        Assert.False(MaterialInteraction.GetOrCreate(new ListItem()).HasSeparateFocusIndication);
+    }
+
+    [AvaloniaFact]
     public void ListItemShapeRetargetRefreshesCachedRingPaletteBeforeOutlineMoves()
     {
         using var clock = new MotionTestClockScope();
