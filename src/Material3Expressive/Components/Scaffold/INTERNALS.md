@@ -29,6 +29,8 @@ ContentPadding、已消费 Insets、槽存在性和实际位置属于运行状�
   顶/底槽存在时使用实际槽高度，零高度槽也替换对应 Insets；空槽使用剩余 Insets。
 - FAB 的 Start / Center / End / EndOverlay、16 DIP 留白、RTL 物理坐标以及 Snackbar 避让直接对应上游。
   FAB 任一测量维度为零时不参与避让；EndOverlay 的底部距离使用 Insets，不使用 BottomBar 高度。
+  ScaffoldLayout 也给出滚动合成时随底栏移动的槽。EndOverlay 模式下，有 FAB 时 Snackbar 随 FAB，
+  无 FAB 时仍随底栏。布局判定沿用取整后的物理像素，实时合成沿用呈现器的 DIP 期望尺寸。
 - 绘制顺序为正文 → TopBar → Snackbar → BottomBar → FAB；模板树顺序保留
   TopBar → 正文 → Snackbar → FAB → BottomBar 的键盘遍历。Scaffold 是不合并子内容的无障碍 Group。
 - MaterialSurface 承担实际绘制与裁剪；Background 默认引用 Sys.Color.Background，Foreground

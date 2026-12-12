@@ -341,27 +341,14 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
                 "Size",
                 $"Vector2({N(visual.Bounds.Width)}, Max(0, {N(visual.Bounds.Height)} + {heightDelta}))");
 
-        if (_bars.Bottom is { })
-            _visuals.Bind(_bars.Bottom, "Translation", $"Vector3(0, offsets.Value.Y - {N(bottom)}, 0)");
-        var layout = _bars.Host.GetVisualDescendants()
-            .OfType<ScaffoldLayout>()
-            .FirstOrDefault();
-        if (layout is { })
+        var bottomTranslation = $"Vector3(0, offsets.Value.Y - {N(bottom)}, 0)";
+        if (_bars.Bottom is { } bottomBar)
+            _visuals.Bind(bottomBar, "Translation", bottomTranslation);
+        var layout = _bars.Host.GetVisualDescendants().OfType<ScaffoldLayout>().FirstOrDefault();
+        if (layout is not null)
         {
-            // Scaffold places FAB/snackbar above the bottom bar. Their visual positions follow
-            // the same live bar height until the next real arrange replaces this baseline.
-            var slots = layout.Children.OfType<ContentPresenter>().ToArray();
-            var fab = slots.FirstOrDefault(slot => slot.Name == "PART_FloatingActionButton");
-            var hasFab = fab is { DesiredSize.Width: > 0, DesiredSize.Height: > 0 };
-            foreach (var slot in slots.Where(slot => slot.Name is "PART_SnackbarHost" or "PART_FloatingActionButton"))
-            {
-                var follows = _bars.Host.FloatingActionButtonPosition != FabPosition.EndOverlay ||
-                              slot.Name == "PART_SnackbarHost" && !hasFab;
-                _visuals.Bind(
-                    slot,
-                    "Translation",
-                    follows ? $"Vector3(0, offsets.Value.Y - {N(bottom)}, 0)" : "Vector3(0, 0, 0)");
-            }
+            foreach (var (slot, follows) in layout.BottomBarOverlays())
+                _visuals.Bind(slot, "Translation", follows ? bottomTranslation : "Vector3(0, 0, 0)");
         }
     }
 

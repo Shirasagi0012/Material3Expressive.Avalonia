@@ -111,6 +111,39 @@ public class ScaffoldTests
     }
 
     [AvaloniaFact]
+    public void OverlayFollowPolicyTracksFabPlacementAndLossOfOneDimension()
+    {
+        var fab = new Border { Width = 48, Height = 48 };
+        var scaffold = new Scaffold
+        {
+            FloatingActionButton = fab,
+            FloatingActionButtonPosition = FabPosition.End,
+            SnackbarHost = new Border { Width = 120, Height = 24 },
+            BottomBar = new Border { Height = 32 }
+        };
+        var window = Show(scaffold);
+        try
+        {
+            var layout = Assert.Single(scaffold.GetVisualDescendants().OfType<ScaffoldLayout>());
+            Check(snackbarFollows: true, fabFollows: true);
+            scaffold.FloatingActionButtonPosition = FabPosition.EndOverlay;
+            Check(snackbarFollows: false, fabFollows: false);
+            fab.Width = 0;
+            Check(snackbarFollows: true, fabFollows: false);
+
+            void Check(bool snackbarFollows, bool fabFollows)
+            {
+                window.UpdateLayout();
+                var slots = layout.BottomBarOverlays().ToDictionary(entry => entry.Slot.Name!, entry => entry.FollowsBottomBar);
+                Assert.Equal(2, slots.Count);
+                Assert.Equal(snackbarFollows, slots["PART_SnackbarHost"]);
+                Assert.Equal(fabFollows, slots["PART_FloatingActionButton"]);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void NestedConsumption_AddsPadding_ClampsExclusion_AndFollowsReparenting()
     {
         var inner = new Scaffold { ContentWindowInsets = new Thickness(20, 30, 40, 50) };
