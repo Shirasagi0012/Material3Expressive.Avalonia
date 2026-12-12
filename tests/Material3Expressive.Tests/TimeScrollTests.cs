@@ -243,6 +243,27 @@ public class TimeScrollTests
     }
 
     [AvaloniaFact]
+    public void PendingTwelveHourSelectionReadsThePeriodAtFrameCommit()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TimePickerState(2, 30, false);
+        var picker = new TimeScroll { State = state };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            Hour(picker).State!.SelectedOption = 11;
+            Assert.Equal(2, state.Hour);
+            state.Hour = 14;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal(new TimeOnly(12, 30), state.SelectedTime);
+            Assert.Equal(11, Hour(picker).State!.SelectedOption);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DetachedPendingSelectionCannotOverwriteNewTimeAndReattachResynchronizes()
     {
         using var clock = new MotionTestClockScope();

@@ -12,7 +12,7 @@
 | --- | --- |
 | `TimePicker`、钟面、`AnalogTimePickerState` | [TimePicker.cs](TimePicker.cs)、[ClockFace.cs](ClockFace.cs) |
 | `TimeInput`、`timeInputOnChange`、小时/分钟合法性 | [TimeInput.cs](TimeInput.cs)、[TimeEntryController.Input.cs](TimeEntryController.Input.cs)、[TimePickerState.cs](TimePickerState.cs) |
-| `TimeScroll` | [TimeScroll.cs](TimeScroll.cs)、`TimeEntryController`，直接组合共享 `ScrollField` |
+| `TimeScroll` | [TimeScroll.cs](TimeScroll.cs)、[TimeEntryController.Scroll.cs](TimeEntryController.Scroll.cs)，直接组合共享 `ScrollField` |
 | `ScrollField.kt` / `ScrollFieldDefaults.Item` | [ScrollField](../ScrollField/ScrollField.cs) / [ScrollFieldNumber](../ScrollField/ScrollFieldNumber.cs)，分页、输入和数字动画 |
 | `TimePickerTokens`、`TimeInputTokens` | [TimePickerTokenSource.cs](TimePickerTokenSource.cs)、[TimeInputTokenSource.cs](TimeInputTokenSource.cs) |
 | 布局、变体、当前字段 | [TimePickerOptions.cs](TimePickerOptions.cs) |

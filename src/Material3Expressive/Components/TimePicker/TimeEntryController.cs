@@ -5,13 +5,10 @@ using System.ComponentModel;
 using System.Globalization;
 using Avalonia.Utilities;
 using Avalonia.Data;
-using Avalonia.Controls.Templates;
-using ComposeAnimation;
 using Avalonia.Data.Converters;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -19,7 +16,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 
 namespace Material3Expressive.Components;
 
@@ -36,8 +32,6 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
     private TopLevel? _window;
     private bool _horizontal, _portrait, _updating, _input, _watchingWindow;
     private TimeOnly? _lastValue;
-    private readonly IDisposable?[] _scrollToTime = new IDisposable?[2];
-    private readonly IDisposable?[] _timeToScroll = new IDisposable?[2];
     internal TimePickerState? SharedState => _state;
     internal TimeOnly Value => owner.GetValue(TimePicker.SelectedTimeProperty);
     internal bool Is24Hour => owner.GetValue(TimePicker.Is24HourProperty);
@@ -301,52 +295,8 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                         BuildInputColumn(column, index, width, fieldHeight);
                         break;
                     case TimeEntryKind.Scroll:
-                    {
-                        var clock24 = Is24Hour;
-                        var offset = i == 0 && !clock24 ? 1 : 0;
-                        var state = new ScrollFieldState(i == 0 ? clock24 ? 24 : 12 : 60,
-                            i == 0 ? HourForDisplay - offset : Value.Minute);
-                        var field = new ScrollField {
-                            Name = i == 0 ? "PART_HourScroll" : "PART_MinuteScroll",
-                            State = state, FlowDirection = FlowDirection.LeftToRight,
-                            OptionDescription = option => DateTimeStrings.DescribeTimeNumber(option + offset, index == 0, clock24)
-                        };
-                        // Twelve-hour options are 0..11, while their visible labels are 1..12.
-                        if (offset != 0)
-                            field.ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) => new ScrollFieldNumber {
-                                Index = item!.Index + offset,
-                                [!ScrollFieldNumber.IsSelectedProperty] = item[!ScrollFieldItem.IsSelectedProperty],
-                                [!ScrollFieldNumber.SelectedContentColorProperty] = field[!ScrollField.SelectedContentColorProperty],
-                                [!ScrollFieldNumber.UnselectedContentColorProperty] = field[!ScrollField.UnselectedContentColorProperty]
-                            });
-                        BindDimension(field, ScrollField.ItemHeightProperty, Comp.TimeScroll.ItemHeight);
-                        BindDimension(field, Control.WidthProperty, width);
-                        BindDimension(field, Control.HeightProperty, fieldHeight);
-                        field.Classes.Add("time-scroll");
-                        AutomationProperties.SetName(field,
-                            DateTimeStrings.Get(i == 0 ? "TimePickerHourSelection" : "TimePickerMinuteSelection"));
-                        state.PropertyChanged += (_, change) => {
-                            if (change.Property != ScrollFieldState.SelectedOptionProperty
-                                || _fields[index] != field || !owner.IsAttachedToVisualTree()) return;
-                            var selected = index == 0 ? clock24 ? state.SelectedOption
-                                : (state.SelectedOption + 1) % 12 + (IsPm ? 12 : 0) : state.SelectedOption;
-                            // A programmatic scroll to the current time has no write to perform.
-                            // Do not retain an obsolete echo until the following frame.
-                            if (selected == (index == 0 ? Value.Hour : Value.Minute)) return;
-                            _scrollToTime[index]?.Dispose();
-                            // LaunchedEffect(selectedOption): publish at the composition boundary,
-                            // not while Pager is updating its page and offset together.
-                            _scrollToTime[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
-                                _scrollToTime[index] = null;
-                                if (index == 0) SetHour(clock24 ? state.SelectedOption
-                                    : (state.SelectedOption + 1) % 12 + (IsPm ? 12 : 0));
-                                else SetMinute(state.SelectedOption);
-                            });
-                        };
-                        _fields[i] = field;
-                        column.Children.Add(field);
+                        BuildScrollColumn(column, index, width, fieldHeight);
                         break;
-                    }
                     case TimeEntryKind.Dial:
                     default:
                     {
@@ -559,35 +509,5 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
         }
 
         SetValidity();
-    }
-
-    private void CancelScrollEffects()
-    {
-        for (var i = 0; i < 2; i++)
-        {
-            _scrollToTime[i]?.Dispose(); _scrollToTime[i] = null;
-            _timeToScroll[i]?.Dispose(); _timeToScroll[i] = null;
-        }
-    }
-
-    private void QueueTimeToScroll(int index, bool initial = false)
-    {
-        if (_fields[index] is not ScrollField { State: { } state } || !owner.IsAttachedToVisualTree()) return;
-        _timeToScroll[index]?.Dispose();
-        _timeToScroll[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
-            _timeToScroll[index] = null;
-            if (initial && _state is { } shared)
-            {
-                // The selectedOption effect also runs on first composition.
-                if (index == 0) shared.Hour = Is24Hour ? state.SelectedOption
-                    : (state.SelectedOption + 1) % 12 + (IsPm ? 12 : 0);
-                else shared.Minute = state.SelectedOption;
-            }
-            var option = index == 0 ? Is24Hour ? Value.Hour : HourForDisplay - 1 : Value.Minute;
-            // Keep TimeScrollImpl's asymmetry. Hour always requests a default-priority
-            // scroll (rejected during a user drag); minute explicitly excludes scrolling.
-            if (index == 0 || state.SelectedOption != option && !state.IsScrollInProgress)
-                _ = state.ScrollToOptionAsync(option);
-        });
     }
 }
