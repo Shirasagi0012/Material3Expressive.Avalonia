@@ -72,15 +72,14 @@ class AppBarOverflowIndicatorCases {
             }
             val press=PressInteraction.Press(pressPosition)
             val hover=HoverInteraction.Enter();val focus=FocusInteraction.Focus()
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(
                 ProbePoint("indicator","container",null,indicator.geometry().filter{it.name=="box"||it.name=="size"}),
                 ProbePoint("state","state",null,listOf(flag("showing",state.isShowing,definition="appbar.menu.showing"),
                     flag("originalShowing",original.isShowing,definition="appbar.menu.originalShowing"),
                     flag("enabled",enabled,definition="appbar.indicator.enabled"))))))
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"input",id);host.draw();sample(id)}
-            fun times(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"input",id);host.draw();sample(id)}
+            fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun click(){host.input("move",pointer);host.input("down",pointer);host.input("up",pointer);host.input("move",Offset(8f,8f))}
             fun emit(interaction:Interaction){check(source.tryEmit(interaction))}
             sample("initial");if(!dynamic)return

@@ -238,7 +238,7 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
 
             var vtx = vertices[ix];
             var nextVtx = vertices[(ix + 1) % n];
-            var sideSize = Utils.Distance(vtx.X - nextVtx.X, vtx.Y - nextVtx.Y);
+            var sideSize = (vtx - nextVtx).GetDistance();
 
             if (expectedRoundCut > sideSize)
                 cutAdjusts[ix] = (sideSize / expectedRoundCut, 0);
@@ -350,9 +350,9 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
         double maxDistSquared = 0;
         foreach (var cubic in _cubics)
         {
-            var anchorDistance = Utils.DistanceSquared(cubic.Anchor0 - Center);
+            var anchorDistance = (cubic.Anchor0 - Center).GetDistanceSquared();
             var middlePoint = cubic.PointOnCurve(0.5);
-            var middleDistance = Utils.DistanceSquared(middlePoint - Center);
+            var middleDistance = (middlePoint - Center).GetDistanceSquared();
             maxDistSquared = Math.Max(maxDistSquared, Math.Max(anchorDistance, middleDistance));
         }
 
@@ -590,7 +590,7 @@ file sealed class RoundedCorner
                     (circleSegmentIntersection.Y + otherCircleSegmentIntersection.Y) / 2),
                 actualSmoothingValues);
 
-        var curveEnd = circleCenter + Utils.DirectionVector(p.X - circleCenter.X, p.Y - circleCenter.Y) * actualR;
+        var curveEnd = circleCenter + (p - circleCenter).GetDirection() * actualR;
 
         var circleTangent = (curveEnd - circleCenter).Rotate90();
         var anchorEnd = LineIntersection(sideStart, sideDirection, curveEnd, circleTangent) ??

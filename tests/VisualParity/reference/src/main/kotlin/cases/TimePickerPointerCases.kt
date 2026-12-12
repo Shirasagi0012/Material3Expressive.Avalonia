@@ -73,10 +73,9 @@ class TimePickerPointerCases {
                     number("labelCount",labels.size.toDouble(),"count",definition="time-picker.composed-label-count"),
                     text("selectedTicks",selected,definition="time-picker.selector.selected-ticks"))))))
             }
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
-            fun input(time:Long,action:String,x:Float,y:Float){advance(time);host.input(action,coordinates.localToWindow(Offset(x,y)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat());host.draw();sample("$action-$time")}
-            fun times(vararg values:Long){values.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun input(time:Long,action:String,x:Float,y:Float){frameGrid.advanceTo(time);host.input(action,coordinates.localToWindow(Offset(x,y)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat());host.draw();sample("$action-$time")}
+            fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             if(c.action=="period") {
                 fun toggles(layout:Any):List<Any> {
@@ -87,7 +86,7 @@ class TimePickerPointerCases {
                 }
                 val pm=checkNotNull(field(toggles(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))).last(),"coordinator")) as LayoutCoordinates
                 fun periodInput(time:Long,action:String) {
-                    advance(time);host.input(action,pm.localToWindow(Offset(pm.size.width/2f,pm.size.height/2f))/ComposeHost.RenderScale.toFloat())
+                    frameGrid.advanceTo(time);host.input(action,pm.localToWindow(Offset(pm.size.width/2f,pm.size.height/2f))/ComposeHost.RenderScale.toFloat())
                     host.draw();sample("$action-$time")
                 }
                 periodInput(33000,"down");times(64000);periodInput(97000,"up")
@@ -95,7 +94,7 @@ class TimePickerPointerCases {
                 periodInput(657000,"down");periodInput(689000,"up");times(800000,1024000)
                 return
             }
-            if(c.action in listOf("reject","field-transition")) {advance(1000);state.hour=0;state.minute=30;state.selection=TimePickerSelectionMode.Minute;host.draw();times(16000,32000)}
+            if(c.action in listOf("reject","field-transition")) {frameGrid.advanceTo(1000);state.hour=0;state.minute=30;state.selection=TimePickerSelectionMode.Minute;host.draw();times(16000,32000)}
             input(33000,"down",229f,128f)
             if(c.action in listOf("drag","minute-drag","rings","release-jump")) {
                 input(49000,"move",if(c.action=="rings")197f else 228f,if(c.action=="rings")128f else 140f)
@@ -106,8 +105,8 @@ class TimePickerPointerCases {
             input(97000,"up",if(stationaryRelease)200f else 229f,if(stationaryRelease)200f else 128f);times(112000,160000)
             if(c.action=="interrupt"){input(177000,"down",128f,229f);input(193000,"up",128f,229f)}
             if(c.action=="selection-reverse") {
-                advance(177000);state.selection=TimePickerSelectionMode.Minute;host.draw();sample("select-minute");times(208000)
-                advance(225000);state.selection=TimePickerSelectionMode.Hour;host.draw();sample("select-hour")
+                frameGrid.advanceTo(177000);state.selection=TimePickerSelectionMode.Minute;host.draw();sample("select-minute");times(208000)
+                frameGrid.advanceTo(225000);state.selection=TimePickerSelectionMode.Hour;host.draw();sample("select-hour")
             }else times(208000)
             times(320000,480000,640000,800000,1024000)
         }

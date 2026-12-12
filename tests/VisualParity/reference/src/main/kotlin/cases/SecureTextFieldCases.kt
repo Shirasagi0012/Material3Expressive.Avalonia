@@ -40,17 +40,16 @@ class SecureTextFieldCases {
             // Focused native carets use unrelated platform clocks. Compare decoration geometry and
             // actual label progress here; static/state cases retain full, unmodified raster captures.
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=config.action in listOf("error","theme")))
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) { host.frame(next); next+=16000 }; host.advanceTo(time) }
-            fun change(time:Long,id:String,action:()->Unit) { advance(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
             sample("initial")
             change(1000,"start") {
                 when(config.action) { "error" -> scene.error=true; "theme" -> scene.dark=true; else -> scene.requester.requestFocus() }
             }
-            listOf(16000L,32000L,64000L).forEach { advance(it); sample("time-$it") }
+            listOf(16000L,32000L,64000L).forEach { frameGrid.advanceTo(it); sample("time-$it") }
             if(config.action=="reverse") change(65000,"reverse") { scene.focusManager.clearFocus() }
             if(config.action=="disable") change(65000,"disable") { scene.enabled=false }
-            listOf(96000L,160000L,240000L,400000L,800000L).forEach { advance(it); sample("time-$it") }
+            listOf(96000L,160000L,240000L,400000L,800000L).forEach { frameGrid.advanceTo(it); sample("time-$it") }
         }
     }
 
@@ -61,13 +60,12 @@ class SecureTextFieldCases {
             val scene=FieldScene(config)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=false))
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) { host.frame(next); next+=16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             scene.requester.requestFocus(); host.draw(); host.frame(1000)
-            advance(800000); sample("focused-800000")
+            frameGrid.advanceTo(800000); sample("focused-800000")
             scene.focusManager.clearFocus(); writer.record(800000,"mutation","blur"); host.draw(); host.frame(800000)
             listOf(816000L,864000L,928000L,960000L,976000L,1008000L,1040000L,1200000L,1600000L).forEach {
-                advance(it); sample("time-$it")
+                frameGrid.advanceTo(it); sample("time-$it")
                 if(config.action=="refocus" && it==976000L) {
                     scene.requester.requestFocus(); writer.record(it,"mutation","refocus"); host.draw(); host.frame(it)
                 }

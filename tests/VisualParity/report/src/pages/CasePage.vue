@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCase } from '../composables/useCase'
-import { useSample } from '../composables/useSample'
-import { loadSample, fileUrl } from '../data/artifacts'
-import { fields, format, type Sample, type Trace } from '../data/schema'
+import { useCase, useSample } from '../composables/useCase'
+import { useSampleHistory } from '../composables/useSampleHistory'
+import { fileUrl } from '../data/artifacts'
+import { categories, fields, format, type Trace } from '../data/schema'
+import { coverageLabels, sampleCoverage, sumCoverage } from '../data/coverage'
 import SampleTimeline from '../components/SampleTimeline.vue'
 import MeasurementTable from '../components/MeasurementTable.vue'
 import FieldInspector from '../components/FieldInspector.vue'
@@ -75,47 +76,30 @@ function setNavigation(value: 'Samples' | 'Fields') {
 }
 const pointFields = computed(() => fields(point.value))
 const fieldGroups = computed(() =>
-  ['geometry', 'text', 'properties', 'motion', 'mixed']
+  categories
     .map((category) => ({
       category,
       rows: pointFields.value.filter((f) => f.category === category),
     }))
     .filter((g) => g.rows.length),
 )
+const summaries = computed(() =>
+  testCase.value?.sampleSummaries.map((s) => ({
+    ...s,
+    coverage: sampleCoverage(s),
+  })),
+)
 const visibleSamples = computed(
   () =>
-    testCase.value?.sampleSummaries.filter((s) =>
+    summaries.value?.filter((s) =>
       [s.id, s.stage, s.expectedTimeUs, s.actualTimeUs]
         .join(' ')
         .toLowerCase()
         .includes(navQuery.value.toLowerCase()),
     ) ?? [],
 )
-const sampleCounts = (
-  s: NonNullable<typeof testCase.value>['sampleSummaries'][number],
-) =>
-  Object.values(s.categories).reduce(
-    (n, c) => ({
-      equal: n.equal + c.equal,
-      withinTolerance: n.withinTolerance + c.withinTolerance,
-      different: n.different + c.different,
-      notCompared: n.notCompared + c.notCompared,
-    }),
-    { ...s.rasters },
-  )
-const totals = computed(() =>
-  testCase.value?.sampleSummaries.reduce(
-    (n, s) => {
-      const c = sampleCounts(s)
-      return {
-        equal: n.equal + c.equal,
-        withinTolerance: n.withinTolerance + c.withinTolerance,
-        different: n.different + c.different,
-        notCompared: n.notCompared + c.notCompared,
-      }
-    },
-    { equal: 0, withinTolerance: 0, different: 0, notCompared: 0 },
-  ),
+const totals = computed(
+  () => summaries.value && sumCoverage(summaries.value.map((s) => s.coverage)),
 )
 const rawValue = computed(() =>
   rawMode.value === 'field'
@@ -126,50 +110,12 @@ const rawValue = computed(() =>
         ? testCase.value
         : sample.value,
 )
-const allSamples = shallowRef<Sample[]>([]),
-  historyLoading = ref(false),
-  historyError = ref('')
-watch(
-  [testCase, tab, navigation],
-  async (_, __, cleanup) => {
-    if (
-      !testCase.value ||
-      (!['Trends', 'Trace'].includes(tab.value) &&
-        navigation.value !== 'Fields') ||
-      allSamples.value.length === Object.keys(testCase.value.samples).length
-    )
-      return
-    const controller = new AbortController()
-    cleanup(() => controller.abort())
-    historyLoading.value = true
-    historyError.value = ''
-    const ids = Object.keys(testCase.value.samples),
-      result: Sample[] = []
-    try {
-      for (let i = 0; i < ids.length; i += 8)
-        result.push(
-          ...(await Promise.all(
-            ids
-              .slice(i, i + 8)
-              .map((id) =>
-                loadSample(run.value, testCase.value!, id, controller.signal),
-              ),
-          )),
-        )
-      if (!controller.signal.aborted) allSamples.value = result
-    } catch (e) {
-      if (!controller.signal.aborted) historyError.value = String(e)
-    } finally {
-      if (!controller.signal.aborted) historyLoading.value = false
-    }
-  },
-  { immediate: true },
+const { allSamples, historyLoading, historyError } = useSampleHistory(
+  run,
+  testCase,
+  tab,
+  navigation,
 )
-watch([run, caseId], () => {
-  allSamples.value = []
-  historyError.value = ''
-  historyLoading.value = false
-})
 const histories = computed(() => {
   const entries = new Map<
     string,
@@ -254,16 +200,7 @@ const environmentKeys = computed(() =>
           :key="status"
           class="chip"
           :class="status"
-          >{{
-            status === 'notCompared'
-              ? 'Not compared'
-              : status === 'different'
-                ? 'Different'
-                : status === 'withinTolerance'
-                  ? 'Within tolerance'
-                  : 'Equal'
-          }}
-          <b>{{ count }}</b></span
+          >{{ coverageLabels[status] }} <b>{{ count }}</b></span
         >
       </div>
       <a
@@ -341,9 +278,9 @@ const environmentKeys = computed(() =>
               ><span class="sample-name">{{ s.id }}</span
               ><small>{{ s.stage }}</small></span
             ><span class="delta-count" :class="s.status"
-              >{{ sampleCounts(s).different
-              }}<small v-if="sampleCounts(s).notCompared"
-                >{{ sampleCounts(s).notCompared }} —</small
+              >{{ s.coverage.different
+              }}<small v-if="s.coverage.notCompared"
+                >{{ s.coverage.notCompared }} —</small
               ></span
             >
           </button>

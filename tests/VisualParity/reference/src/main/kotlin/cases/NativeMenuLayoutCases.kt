@@ -63,14 +63,13 @@ class NativeMenuLayoutCases {
             }
             sample("initial")
             if(dynamic) {
-                var next=16000L
-                fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-                fun times(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+                val frameGrid = FrameGrid(host)
+                fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
                 val coords=checkNotNull(item.coordinates)
                 val center=coords.localToRoot(Offset(coords.size.width/2f,coords.size.height/2f))/ComposeHost.RenderScale.toFloat()
-                advance(1000);host.input("move",center);host.draw()
-                advance(2000);host.input("down",center);host.draw();sample("pressed");times(16000,32000,48000,64000)
-                advance(65000);host.input("up",center);host.draw();sample("released");times(80000,240000,400000)
+                frameGrid.advanceTo(1000);host.input("move",center);host.draw()
+                frameGrid.advanceTo(2000);host.input("down",center);host.draw();sample("pressed");times(16000,32000,48000,64000)
+                frameGrid.advanceTo(65000);host.input("up",center);host.draw();sample("released");times(80000,240000,400000)
             }
         }
     }

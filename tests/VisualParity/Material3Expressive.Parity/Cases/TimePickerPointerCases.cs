@@ -73,21 +73,19 @@ public sealed class TimePickerPointerCases
             Measurement.Numeric("labelCount", labels.Length, "count", definition: "time-picker.composed-label-count"),
             Measurement.Text("selectedTicks", string.Join(",", selected), definition: "time-picker.selector.selected-ticks")]) ]));
         }
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Input(long time, string action, double x, double y)
         {
-            Advance(time); host.Input(action, dial.TranslatePoint(new Point(x, y), host.Window)!.Value);
+            host.AdvanceWithFrames(time); host.Input(action, dial.TranslatePoint(new Point(x, y), host.Window)!.Value);
             host.Draw(); Sample($"{action}-{time}");
         }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "period")
         {
             var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             void PeriodInput(long time, string action)
             {
-                Advance(time); host.Input(action, pm.TranslatePoint(new Point(pm.Bounds.Width / 2, pm.Bounds.Height / 2), host.Window)!.Value);
+                host.AdvanceWithFrames(time); host.Input(action, pm.TranslatePoint(new Point(pm.Bounds.Width / 2, pm.Bounds.Height / 2), host.Window)!.Value);
                 host.Draw(); Sample($"{action}-{time}");
             }
             PeriodInput(33000, "down"); Times(64000); PeriodInput(97000, "up");
@@ -97,7 +95,7 @@ public sealed class TimePickerPointerCases
         }
         if (c.Action is "reject" or "field-transition")
         {
-            Advance(1000); picker.SelectedTime = new(0, 30); picker.Selection = TimeSelection.Minute; host.Draw();
+            host.AdvanceWithFrames(1000); picker.SelectedTime = new(0, 30); picker.Selection = TimeSelection.Minute; host.Draw();
             Times(16000, 32000);
         }
         Input(33000, "down", 229, 128);
@@ -117,9 +115,9 @@ public sealed class TimePickerPointerCases
         }
         if (c.Action == "selection-reverse")
         {
-            Advance(177000); picker.Selection = TimeSelection.Minute; host.Draw(); Sample("select-minute");
+            host.AdvanceWithFrames(177000); picker.Selection = TimeSelection.Minute; host.Draw(); Sample("select-minute");
             Times(208000);
-            Advance(225000); picker.Selection = TimeSelection.Hour; host.Draw(); Sample("select-hour");
+            host.AdvanceWithFrames(225000); picker.Selection = TimeSelection.Hour; host.Draw(); Sample("select-hour");
         }
         else Times(208000);
         Times(320000, 480000, 640000, 800000, 1024000);

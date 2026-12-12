@@ -7,6 +7,12 @@ using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
+// A wrapper supplies the actual item and the space above it in physical pixels.
+internal interface IShortNavigationBarItemHost
+{
+    (ShortNavigationBarItem? Item, int Top) GetItemForMeasure(double scale);
+}
+
 // ShortNavigationBar.kt: EqualWeightContentMeasurePolicy / CenteredContentMeasurePolicy.
 internal sealed class ShortNavigationBarItemsPanel : Panel
 {
@@ -33,8 +39,9 @@ internal sealed class ShortNavigationBarItemsPanel : Panel
         var items = Children.Select(child =>
         {
             var content = child is ContentPresenter presenter ? presenter.Child : child;
-            return content is NavigationSuiteItem suite ? (Item: suite.ShortItem, Top: suite.TopPaddingPixels(scale)) :
-                (Item: content as ShortNavigationBarItem, Top: 0);
+            return content is IShortNavigationBarItemHost host
+                ? host.GetItemForMeasure(scale)
+                : (Item: content as ShortNavigationBarItem, Top: 0);
         }).ToArray();
         if (!double.IsFinite(availableSize.Width))
         {

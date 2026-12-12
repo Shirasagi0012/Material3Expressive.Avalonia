@@ -1,4 +1,6 @@
 import { parse } from 'yaml'
+
+export const resultSchemaVersion = 8
 export const categories = [
   'geometry',
   'text',
@@ -7,20 +9,16 @@ export const categories = [
   'mixed',
 ] as const
 export type Category = (typeof categories)[number]
-export type Status =
-  | 'equal'
-  | 'withinTolerance'
-  | 'different'
-  | 'notCompared'
-  | 'error'
+export const coverageStatuses = [
+  'equal',
+  'withinTolerance',
+  'different',
+  'notCompared',
+] as const
+export type Coverage = Record<(typeof coverageStatuses)[number], number>
+export type Status = keyof Coverage | 'error'
 export type Side = 'compose' | 'avalonia'
 export type Pair<T> = T | { compose: T; avalonia: T }
-export type Coverage = {
-  equal: number
-  withinTolerance: number
-  different: number
-  notCompared: number
-}
 export type Trace = {
   sequence: number
   timeUs: number
@@ -50,7 +48,7 @@ export type CaseEntry = {
   repeatability: string
 }
 export type Run = {
-  schemaVersion: 8
+  schemaVersion: typeof resultSchemaVersion
   key: string
   id: string
   command: string
@@ -62,7 +60,7 @@ export type Run = {
 }
 export type RunInfo = Omit<Run, 'cases'> & { completedCases: number }
 export type CaseDocument = {
-  schemaVersion: 8
+  schemaVersion: typeof resultSchemaVersion
   metadata: {
     id: string
     title: string
@@ -149,7 +147,7 @@ export type ToleranceRegion = {
   accepted: boolean
 }
 export type Sample = {
-  schemaVersion: 8
+  schemaVersion: typeof resultSchemaVersion
   case: string
   sample: string
   status: Status
@@ -205,9 +203,9 @@ export function document<T extends { schemaVersion: number }>(
   source: string,
 ): T {
   const result = parseYaml<T>(source)
-  if (!result || result.schemaVersion !== 8)
+  if (!result || result.schemaVersion !== resultSchemaVersion)
     throw new Error(
-      'Result schema 8 required. Run the tests again to generate current results.',
+      `Result schema ${resultSchemaVersion} required. Run the tests again to generate current results.`,
     )
   return result
 }

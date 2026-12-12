@@ -18,8 +18,8 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | `ToggleButton`、`FilledTonalToggleButton`、`ElevatedToggleButton`、`OutlinedToggleButton` | [ToggleButton.axaml](ToggleButton.axaml) 四种原生主题 |
 | `ToggleButtonColors`、checked/pressed shapes | [ToggleButtonAppearance.cs](ToggleButtonAppearance.cs)、[ToggleButtonTokenSource.cs](ToggleButtonTokenSource.cs) |
 | `ButtonDefaults.iconSizeFor` / `iconSpacingFor` | [共享 ButtonContentRow](../Button/ButtonContentRow.cs)，标签复用 ButtonContentPresenter |
-| `shapeByInteraction` / `rememberAnimatedShape` | [ButtonSurfaceState.cs](ButtonSurfaceState.cs) 将三形状状态输入共享 MaterialSurface / AnimatedCornerRadius |
-| `animateBorderStrokeAsState` | [AnimatedButtonBorder.cs](AnimatedButtonBorder.cs) 连接共享 SurfaceOutline |
+| `shapeByInteraction` / `rememberAnimatedShape` | [ButtonSurfaceState.cs](../Surface/ButtonSurfaceState.cs) 将三形状状态输入共享 MaterialSurface / AnimatedCornerRadius |
+| `animateBorderStrokeAsState` | [AnimatedButtonBorder.cs](../Surface/AnimatedButtonBorder.cs) 连接共享 SurfaceOutline |
 
 ## 配置流与完整值
 

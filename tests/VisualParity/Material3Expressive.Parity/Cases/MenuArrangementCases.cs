@@ -90,10 +90,8 @@ public sealed class MenuArrangementCases
         ], true));
         Sample("initial");
         if (!dynamic) return;
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Change(long time, string id, Action action) { Advance(time); action(); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); host.Draw(); host.Frame(time); Sample(id); }
         void Select(bool value)
         {
             if (item is MenuItem native) native.IsChecked = value;
@@ -116,9 +114,9 @@ public sealed class MenuArrangementCases
                 Change(97000, "remove-leading", () => { Leading(false); dropdown.SelectedLeadingIcon = null; }); Times(112000); break;
             case "press":
                 var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), host.Window)!.Value;
-                Advance(1000); host.Input("move", center); host.Draw(); host.Frame(1000);
-                Advance(2000); host.Input("down", center); host.Draw(); host.Frame(2000); Sample("pressed"); Times(16000, 64000);
-                Advance(65000); host.Input("up", center); host.Draw(); host.Frame(65000); Sample("released"); Times(80000, 240000, 400000); break;
+                host.AdvanceWithFrames(1000); host.Input("move", center); host.Draw(); host.Frame(1000);
+                host.AdvanceWithFrames(2000); host.Input("down", center); host.Draw(); host.Frame(2000); Sample("pressed"); Times(16000, 64000);
+                host.AdvanceWithFrames(65000); host.Input("up", center); host.Draw(); host.Frame(65000); Sample("released"); Times(80000, 240000, 400000); break;
         }
     }
     private sealed class Marker(double width, double height) : Control

@@ -44,6 +44,10 @@ ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未
 显式无效规格不越过它选择主题默认。资源、主题和挂载位置的更新由绑定传入，状态与动画
 生命周期仍由现有 Surface/controller 负责。
 
+[按钮高度绑定](MaterialSurface.Elevation.cs) 使用交互控制器当前挂载的动画作用域。
+普通按钮与悬浮按钮分别保留自己的高度算法，共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
+更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
+
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
 Toggle/Split 的内部选中覆盖按其额外状态接入。Avalonia Border 的自身 Render 不能覆写，且
 BorderThickness 会改变内容测量，因此描边不能简单移回 `_chrome` 或 Surface 的前置 Render。
@@ -70,7 +74,10 @@ attach 接入 owner 的控制器。独立 Surface 不注册一套输入状态机
 
 按压形状、选中形状、静止形状依次选择目标，形状更新在共享时钟帧合并。取消旧 effect 后再启动
 下一目标，保留速度和上游记忆键规则；Button 与 Split 的配置更新策略并不完全相同。
-IconButton 通过内部 ButtonSurfaceState.IsPressed 传入独立的 source collector；未提供时仍读取 controller。
+Button、IconButton、ToggleButton 和 SplitButton 模板通过 [ButtonSurfaceState](ButtonSurfaceState.cs) 向表面传入状态。
+路径和圆角都优先读取模板的 `IsPressed`，显式的 `false` 同样有效。仅在值为空时使用交互控制器。
+两条路径保留各自缺少按压目标时的处理。路径回到默认形状，圆角仍可使用选中半径。
+[AnimatedButtonBorder](AnimatedButtonBorder.cs) 由表面在动画作用域内创建，向同一 `SurfaceOutline` 提交笔画宽度和颜色。
 其换源重建 indication 时使用现有控制器的保留 Surface motion 选项，不能连带取消记忆中的形变。
 IconButton 形状实例重建还会使 ripple 的 focusRingShape 身份改变，须清除旧 indication；首次配置和
 每帧形变采样不会触发这次清理，详见该组件的 [生命周期说明](../IconButton/INTERNALS.md#外部交互源与形变生命周期)。

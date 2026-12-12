@@ -169,32 +169,22 @@ public sealed class ButtonCases
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));
         void Event(long time, string action, Point position)
         {
-            AdvanceTo(time); host.Input(action, position); host.Draw();
+            host.AdvanceWithFrames(time); host.Input(action, position); host.Draw();
         }
         // A fixed 16ms frame grid is independent of the observation and input times.
         // At a grid-time input, deliver that frame first; Snapshot never adds a frame.
-        long nextFrameUs = 16_000;
-        void AdvanceTo(long time)
-        {
-            while (nextFrameUs <= time)
-            {
-                host.Frame(nextFrameUs);
-                nextFrameUs += 16_000;
-            }
-            host.AdvanceTo(time);
-        }
         void SamplesAt(params long[] times)
         {
             foreach (var time in times)
             {
-                AdvanceTo(time);
+                host.AdvanceWithFrames(time);
                 host.Draw();
                 Sample("time-" + time, time is not (32000 or 450000 or 92000));
             }
         }
         void Focus(long time, bool focused)
         {
-            AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             if (focused) scene.Button.Focus(NavigationMethod.Tab);
             else host.Window.FocusManager?.Focus(null);
             writer.Record(time, "input", focused ? "Button.Focus(Tab)" : "FocusManager.Focus(null)");
@@ -202,7 +192,7 @@ public sealed class ButtonCases
         }
         void Key(long time, string key, bool down)
         {
-            AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             var value = key == "space" ? Avalonia.Input.Key.Space : Avalonia.Input.Key.Enter;
             var physical = key == "space" ? PhysicalKey.Space : PhysicalKey.Enter;
             if (down) host.Window.KeyPress(value, RawInputModifiers.None, physical, key == "space" ? " " : null);
@@ -244,13 +234,13 @@ public sealed class ButtonCases
             case "theme":
             case "size":
             case "content":
-                AdvanceTo(1000);
+                host.AdvanceWithFrames(1000);
                 if (config.Action == "theme") scene.SetTheme(true);
                 if (config.Action == "size") scene.SetSize("large");
                 if (config.Action == "content") scene.SetContentWidth(64);
                 writer.Record(1000, "mutation", config.Action);
                 host.Draw(); Sample("mutation"); SamplesAt(16000, 400000);
-                AdvanceTo(401000);
+                host.AdvanceWithFrames(401000);
                 if (config.Action == "theme") scene.SetTheme(false);
                 if (config.Action == "size") scene.SetSize("small");
                 if (config.Action == "content") scene.SetContentWidth(32);
@@ -291,15 +281,15 @@ public sealed class ButtonCases
                 }
                 if (config.Action == "disable")
                 {
-                    AdvanceTo(76000); scene.Button.IsEnabled = false; writer.Record(76000, "mutation", "enabled=false");
+                    host.AdvanceWithFrames(76000); scene.Button.IsEnabled = false; writer.Record(76000, "mutation", "enabled=false");
                     host.Draw(); Sample("disabled-during-press"); SamplesAt(80000, 92000, 96000, 112000, 128000, 225000, 400000);
                     Event(401000, "up", center); Sample("disabled-release");
-                    AdvanceTo(402000); scene.Button.IsEnabled = true; writer.Record(402000, "mutation", "enabled=true");
+                    host.AdvanceWithFrames(402000); scene.Button.IsEnabled = true; writer.Record(402000, "mutation", "enabled=true");
                     host.Draw(); Sample("reenabled"); SamplesAt(418000, 600000); break;
                 }
                 if (config.Action == "shape-change")
                 {
-                    AdvanceTo(76000); MaterialButton.SetPressedCornerRadius(scene.Button, new CornerRadius(14));
+                    host.AdvanceWithFrames(76000); MaterialButton.SetPressedCornerRadius(scene.Button, new CornerRadius(14));
                     writer.Record(76000, "mutation", "pressedShape=14dip"); host.Draw(); Sample("third-shape");
                 }
                 SamplesAt(120000, 225000, 400000);

@@ -45,10 +45,9 @@ class ButtonSourceCases {
             }
             host.mount(content);host.draw();host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,measure()))
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"source",id);host.draw();sample(id)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"source",id);host.draw();sample(id)}
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             sample("initial")
             // Interaction positions use the measured clickable container's physical pixels.
             var coordinator:Any?=checkNotNull(probe.coordinates)
@@ -69,8 +68,8 @@ class ButtonSourceCases {
             if(c.action=="native-replace") {
                 val coordinates=checkNotNull(probe.coordinates)
                 val pointer=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
-                fun input(time:Long,id:String,action:String){advance(time);host.input(action,pointer);writer.record(time,"source",id);host.draw();sample(id)}
-                advance(1000);host.input("move",pointer);input(1000,"native-press","down");at(16000);at(64000)
+                fun input(time:Long,id:String,action:String){frameGrid.advanceTo(time);host.input(action,pointer);writer.record(time,"source",id);host.draw();sample(id)}
+                frameGrid.advanceTo(1000);host.input("move",pointer);input(1000,"native-press","down");at(16000);at(64000)
                 change(65000,"replace"){setSource(MutableInteractionSource())};at(80000);at(128000)
                 input(129000,"native-release","up");at(160000);at(400000)
                 input(401000,"new-press","down");at(480000)

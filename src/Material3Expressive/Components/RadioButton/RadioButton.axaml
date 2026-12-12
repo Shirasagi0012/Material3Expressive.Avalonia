@@ -15,8 +15,8 @@
       <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
       <Setter Property="Template">
         <ControlTemplate>
-          <m3:RadioButtonLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
-                              IndicatorPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
+          <m3:SelectionRowLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
+                                 IndicatorPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
             <m3:MaterialSurface x:Name="PART_IndicatorSurface" Background="Transparent"
                                 StateLayerBrush="{TemplateBinding Foreground}" CornerRadius="0" FocusRingCornerRadius="12" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
               <m3:RadioButtonIndicator IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
@@ -35,11 +35,11 @@
                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                 RecognizesAccessKey="True" TextWrapping="Wrap" />
-          </m3:RadioButtonLayout>
+          </m3:SelectionRowLayout>
         </ControlTemplate>
       </Setter>
       <!-- Like the upstream selectable Row, native Content makes the whole row interactive. -->
-      <Style Selector="^:not(:empty) /template/ m3|RadioButtonLayout">
+      <Style Selector="^:not(:empty) /template/ m3|SelectionRowLayout">
         <Setter Property="Background" Value="Transparent" />
       </Style>
     </ControlTheme>

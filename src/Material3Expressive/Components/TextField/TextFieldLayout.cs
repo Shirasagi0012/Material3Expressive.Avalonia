@@ -4,7 +4,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -14,9 +13,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
-using Material3Expressive.Foundation.Typography;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
-using TextStyle = Material3Expressive.Foundation.Typography.TextStyle;
 
 namespace Material3Expressive.Components;
 
@@ -35,7 +32,7 @@ internal sealed partial class TextFieldLayout : Panel
     private TextFieldContainerMotion? _containerMotion;
     private AnimationChildScope? _attachScope;
     private bool _pending, _pendingIndicatorUpdate;
-    private int _phase;
+    private TextFieldPhase _phase;
     private double _cutoutTop, _aboveHeight, _supportingHeight, _containerHeight;
     private double _editorHeight;
     private Thickness _padding;
@@ -54,9 +51,11 @@ internal sealed partial class TextFieldLayout : Panel
     private bool SingleLine => _owner?.AcceptsReturn != true;
     private bool Outlined => _owner is { } o && MaterialTextField.GetOutlined(o);
     private bool Empty => string.IsNullOrEmpty(_owner is StateTextField editor ? editor.PresentedText : _owner?.Text);
-    private int Phase => _sourceFocused ? 1 : Empty ? 0 : 2;
-    private bool Expanded => HasLabel && !Above && !MaterialTextField.GetAlwaysMinimizeLabel(_owner!);
-    private float LabelTarget => Phase == 0 && Expanded ? 0 : 1;
+    private TextFieldPhase Phase => _sourceFocused
+        ? TextFieldPhase.Focused
+        : Empty ? TextFieldPhase.UnfocusedEmpty : TextFieldPhase.UnfocusedNotEmpty;
+    private bool ShowExpandedLabel => HasLabel && !Above && !MaterialTextField.GetAlwaysMinimizeLabel(_owner!);
+    private float LabelTarget => Phase.LabelProgress(ShowExpandedLabel);
     private float ThicknessTarget => _owner is not { } owner ? 0f :
         (float)((Outlined ? _sourceFocused : _indicatorFocused) && owner.IsEffectivelyEnabled
             ? MaterialTextField.GetFocusedIndicatorThickness(owner)
@@ -93,8 +92,8 @@ internal sealed partial class TextFieldLayout : Panel
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("TextField");
         _phase = Phase;
         _labelProgress = new Animatable<float>(new FloatConverter(), LabelTarget, VisibilityThresholds.Float);
-        _placeholderAlpha = new Animatable<float>(new FloatConverter(), Phase == 1 || Phase == 0 && !Expanded ? 1f : 0f, VisibilityThresholds.Float);
-        _affixAlpha = new Animatable<float>(new FloatConverter(), Phase != 0 || !Expanded ? 1f : 0f, VisibilityThresholds.Float);
+        _placeholderAlpha = new Animatable<float>(new FloatConverter(), _phase.PlaceholderOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
+        _affixAlpha = new Animatable<float>(new FloatConverter(), _phase.AffixOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
         _labelColor = new Animatable<Color>(new ColorConverter(), ColorOf(LabelBrush), default);
         _containerMotion = new TextFieldContainerMotion(motion, _owner.IsEffectivelyEnabled, ThicknessTarget,
             ContainerBrush, IndicatorBrush, () => InvalidateDecoration());
@@ -207,17 +206,11 @@ internal sealed partial class TextFieldLayout : Panel
         _trailing.Content = useTrailingIcon ? trailingIcon : _owner.InnerRightContent;
         _trailing.ContentTemplate = useTrailingIcon ? trailingIconTemplate : null;
         _placeholder.SetCurrentValue(ContentPresenter.ContentProperty, MaterialTextField.GetPlaceholder(_owner) ?? _owner.PlaceholderText);
-        var labelColor = new SolidColorBrush(PaintedLabelColor);
-        var labelStyle = InterpolateLabelStyle(_expandedLabelStyle, _floatingLabelStyle, LabelProgress)
-            ?? MaterialText.GetStyle(_label) ?? TextStyle.Empty;
-        // Even while invalid metrics hold the previous typography, update the content scope's
-        // color: child TextBlocks consume its Foreground projection above native inheritance.
-        MaterialText.SetStyle(_label, labelStyle with { Foreground = labelColor });
-        _label.Foreground = labelColor;
+        TextFieldLabelPresenter.ApplyStyle(_label, _expandedLabelStyle, _floatingLabelStyle, LabelProgress, PaintedLabelColor);
         _leading.IsVisible = _leading.Content != null || _leading.ContentTemplate != null;
         _trailing.IsVisible = _trailing.Content != null || _trailing.ContentTemplate != null;
         _supporting.IsVisible = _supporting.Content != null;
-        var affix = Math.Clamp(_affixAlpha?.Value ?? (Expanded && Phase == 0 ? 0 : 1), 0, 1);
+        var affix = Math.Clamp(_affixAlpha?.Value ?? Phase.AffixOpacity(ShowExpandedLabel), 0, 1);
         _prefix.IsVisible = _prefix.Content != null && affix > 0;
         _suffix.IsVisible = _suffix.Content != null && affix > 0;
         _prefix.Opacity = _suffix.Opacity = affix;
@@ -229,61 +222,12 @@ internal sealed partial class TextFieldLayout : Panel
 
     private void LabelEndpointChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TextElement.FontFamilyProperty || e.Property == TextElement.FontSizeProperty ||
-            e.Property == TextElement.FontWeightProperty || e.Property == TextElement.FontStyleProperty ||
-            e.Property == TextElement.FontStretchProperty || e.Property == TextElement.LetterSpacingProperty ||
-            e.Property == TextBlock.LineHeightProperty || e.Property == TextBlock.TextAlignmentProperty)
+        if (TextFieldLabelPresenter.IsEndpointProperty(e.Property))
             UpdateSlots();
     }
 
-    // Each endpoint is projected independently by MaterialText, with native Avalonia inheritance
-    // and precedence. Read only these unanimated inputs; native overrides on Label remain above
-    // its interpolated MaterialText.Style and clearing them exposes the current progress immediately.
-    internal static TextStyle? InterpolateLabelStyle(ContentPresenter expanded, ContentPresenter floating, float progress)
-    {
-        var p = Math.Clamp(progress, 0f, 1f);
-        var expandedLineHeight = expanded.GetValue(TextBlock.LineHeightProperty);
-        var floatingLineHeight = floating.GetValue(TextBlock.LineHeightProperty);
-        // NaN is Avalonia's explicit automatic line height; it cannot be numerically interpolated.
-        // Preserve endpoints with the same discrete boundary as Compose lerpTextUnitInheritable.
-        // Infinity is invalid configuration, not automatic line height: keep the previous output
-        // until the inputs recover rather than projecting a non-finite length into text layout.
-        if (double.IsInfinity(expandedLineHeight) || double.IsInfinity(floatingLineHeight))
-            return null;
-        var lineHeight = double.IsNaN(expandedLineHeight) || double.IsNaN(floatingLineHeight)
-            ? p < .5f ? expandedLineHeight : floatingLineHeight
-            : MathUtils.Lerp(expandedLineHeight, floatingLineHeight, p);
-        return new TextStyle
-        {
-            FontSize = MathUtils.Lerp(expanded.FontSize, floating.FontSize, p),
-            LineHeight = lineHeight,
-            LetterSpacing = MathUtils.Lerp(expanded.GetValue(TextElement.LetterSpacingProperty), floating.GetValue(TextElement.LetterSpacingProperty), p),
-            FontWeight = (FontWeight)MathUtils.RoundToInt(MathUtils.Lerp((int)expanded.FontWeight, (int)floating.FontWeight, p)),
-            FontFamily = p < 0.5 ? expanded.FontFamily : floating.FontFamily,
-            FontStyle = p < 0.5 ? expanded.FontStyle : floating.FontStyle,
-            // Avalonia's additional font-stretch field uses the same discrete endpoint boundary.
-            FontStretch = p < 0.5 ? expanded.FontStretch : floating.FontStretch,
-            TextAlignment = (p < 0.5 ? expanded : floating).GetValue(TextBlock.TextAlignmentProperty),
-        };
-    }
-
-    // TextFieldImpl.minimizedLabelHalfHeight uses the small role's line height, with its
-    // dedicated type-scale fallback for an unspecified/automatic height. This geometry value
-    // must not flow back into the typography endpoints. Missing/invalid fallback reserves no
-    // extra space until configuration recovers; it is not a substitute font metric.
-    internal double MinimizedLabelLineHeight
-    {
-        get
-        {
-            var height = _floatingLabelStyle.GetValue(TextBlock.LineHeightProperty);
-            if (double.IsFinite(height) && height >= 0)
-                return height;
-            if (double.IsNaN(height) && DefaultMinimizedLabelLineHeight is { } fallback &&
-                double.IsFinite(fallback) && fallback >= 0)
-                return fallback;
-            return 0;
-        }
-    }
+    internal double MinimizedLabelLineHeight =>
+        TextFieldLabelPresenter.GetMinimizedLineHeight(_floatingLabelStyle, DefaultMinimizedLabelLineHeight);
 
     private void InvalidateDecoration(Size? size = null)
     {
@@ -307,12 +251,13 @@ internal sealed partial class TextFieldLayout : Panel
             // Node parameters arrive during recomposition; interaction collection below is
             // immediate. Keep this update separate from IndicatorLineNode's focus collector.
             if (_pendingIndicatorUpdate) { _pendingIndicatorUpdate = false; RetargetFilledIndicator(); }
-            var previous = _phase; _phase = Phase;
+            var previous = _phase;
+            _phase = Phase;
             var idleColorChange = previous == _phase && !_labelProgress!.IsRunning && !_labelColor!.IsRunning;
-            Animate(_labelProgress!, LabelTarget, spatial);
-            Animate(_placeholderAlpha!, Phase == 1 || Phase == 0 && !Expanded ? 1 : 0,
-                previous == 0 && Phase == 1 || previous == 2 && Phase == 0 ? slow : fast);
-            Animate(_affixAlpha!, Phase != 0 || !Expanded ? 1 : 0, fast);
+            Animate(_labelProgress!, _phase.LabelProgress(ShowExpandedLabel), spatial);
+            Animate(_placeholderAlpha!, _phase.PlaceholderOpacity(ShowExpandedLabel),
+                previous.PlaceholderAnimationTo(_phase, fast, slow));
+            Animate(_affixAlpha!, _phase.AffixOpacity(ShowExpandedLabel), fast);
             _containerMotion?.Update(Outlined, _owner.IsEffectivelyEnabled, ThicknessTarget,
                 ContainerBrush, IndicatorBrush, spatial, fast);
             var labelColor = ColorOf(LabelBrush);
@@ -387,8 +332,7 @@ internal sealed partial class TextFieldLayout : Panel
         Measure(_editor, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         Measure(_placeholder, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         _editorHeight = _editor.DesiredSize.Height;
-        if (_owner is SearchBarInputField { LineLimits.IsSingleLine: true } search &&
-            SearchInputLineMetrics.FirstLineHeight(search, _text) is { } firstLine)
+        if (_owner is StateTextField field && field.GetSingleLineViewportHeight(_text) is { } firstLine)
         {
             // Only replace the native paragraph contribution. Larger explicit editor chrome
             // or a custom minimum can still determine the slot height.

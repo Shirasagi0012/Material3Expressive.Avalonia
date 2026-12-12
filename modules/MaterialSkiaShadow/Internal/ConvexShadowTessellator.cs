@@ -11,6 +11,7 @@
  */
 
 using SkiaSharp;
+using static MaterialSkiaShadow.Internal.PolygonGeometry;
 
 namespace MaterialSkiaShadow.Internal;
 
@@ -129,7 +130,6 @@ internal static class ConvexShadowTessellator
 
     private sealed class Builder
     {
-        private const float NearlyZero = 1f / 4096f;
         private static readonly SKColor PenumbraColor = SKColors.Transparent;
         private static readonly SKColor UmbraColor = SKColors.Black;
 
@@ -304,6 +304,12 @@ internal static class ConvexShadowTessellator
             var maximumUmbraIndex = _path.Count - 1;
             while (penumbraIndices[currentPenumbra] != umbraIndices[currentUmbra])
             {
+                // Skia assumes the rings share a source vertex. Both walks start at their
+                // minimum index, so revisiting a shifted index exhausts the search.
+                // Leave the mesh empty for BuildConcave's normal blur fallback.
+                if (penumbraIndices[currentPenumbra] >= _path.Count || umbraIndices[currentUmbra] >= _path.Count)
+                    return;
+
                 if (penumbraIndices[currentPenumbra] < umbraIndices[currentUmbra])
                 {
                     penumbraIndices[currentPenumbra] += _path.Count;
@@ -666,10 +672,9 @@ internal static class ConvexShadowTessellator
                 return true;
             }
 
-            var windingArea = SignedArea(polygon);
-            if (MathF.Abs(windingArea) <= NearlyZero * NearlyZero)
+            var winding = Winding(polygon);
+            if (winding == 0)
                 return false;
-            var winding = windingArea > 0 ? 1 : -1;
             var edges = new InsetEdge[polygon.Count];
             for (var index = 0; index < edges.Length; index++)
                 edges[index] = new InsetEdge();
@@ -714,7 +719,8 @@ internal static class ConvexShadowTessellator
 
                 var previousEdge = edges[previous];
                 var currentEdge = edges[current];
-                if (TryComputeSegmentIntersection(previousEdge, currentEdge, out var intersection, out var s, out var t))
+                if (TryIntersect(previousEdge.Origin, previousEdge.Vector, currentEdge.Origin, currentEdge.Vector,
+                        out var intersection, out var s, out var t))
                 {
                     if (s < previousEdge.TValue)
                     {
@@ -724,7 +730,7 @@ internal static class ConvexShadowTessellator
                         previous = goBackTo;
                     }
                     else if (currentEdge.TValue > -float.MaxValue &&
-                             EqualsWithinTolerance(intersection, currentEdge.Intersection, 1e-6f))
+                             EqualsWithinTolerance(intersection, currentEdge.Intersection, IntersectionTolerance))
                     {
                         break;
                     }
@@ -763,133 +769,20 @@ internal static class ConvexShadowTessellator
             if (head < 0)
                 return false;
 
-            const float cleanupTolerance = 0.01f;
             result.Capacity = Math.Max(result.Capacity, Math.Max(0, insetVertexCount));
             result.Add(edges[head].Intersection);
             current = edges[head].Next;
             while (current != head)
             {
                 var intersection = edges[current].Intersection;
-                if (!EqualsWithinTolerance(intersection, result[^1], cleanupTolerance))
+                if (!EqualsWithinTolerance(intersection, result[^1], CleanupTolerance))
                     result.Add(intersection);
                 current = edges[current].Next;
             }
 
-            if (result.Count > 1 && EqualsWithinTolerance(result[0], result[^1], cleanupTolerance))
+            if (result.Count > 1 && EqualsWithinTolerance(result[0], result[^1], CleanupTolerance))
                 result.RemoveAt(result.Count - 1);
             return SimplePolygonSweep.IsConvex(result);
-        }
-
-        private static bool TryComputeSegmentIntersection(
-            InsetEdge first,
-            InsetEdge second,
-            out SKPoint intersection,
-            out float firstParameter,
-            out float secondParameter)
-        {
-            const float crossTolerance = NearlyZero * NearlyZero;
-            var firstVector = first.Vector;
-            var secondVector = second.Vector;
-            var delta = Subtract(second.Origin, first.Origin);
-            var denominator = Cross(firstVector, secondVector);
-            var denominatorPositive = denominator > 0;
-            float firstNumerator;
-            float secondNumerator;
-
-            if (MathF.Abs(denominator) <= crossTolerance)
-            {
-                if (MathF.Abs(Cross(delta, firstVector)) > crossTolerance ||
-                    MathF.Abs(Cross(delta, secondVector)) > crossTolerance)
-                    return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-
-                var firstLengthSquared = Dot(firstVector, firstVector);
-                if (!IsUsableVector(firstVector, firstLengthSquared))
-                {
-                    var secondLengthSquared = Dot(secondVector, secondVector);
-                    if (!IsUsableVector(secondVector, secondLengthSquared))
-                    {
-                        if (!float.IsFinite(delta.X) || !float.IsFinite(delta.Y) ||
-                            (delta.X == 0 && delta.Y == 0))
-                        {
-                            intersection = first.Origin;
-                            firstParameter = 0;
-                            secondParameter = 0;
-                            return true;
-                        }
-                        return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-                    }
-
-                    secondNumerator = Dot(secondVector, Multiply(delta, -1));
-                    denominator = secondLengthSquared;
-                    if (OutsideInterval(secondNumerator, denominator, true))
-                        return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-                    firstNumerator = 0;
-                }
-                else
-                {
-                    firstNumerator = Dot(firstVector, delta);
-                    denominator = firstLengthSquared;
-                    secondNumerator = 0;
-                    if (OutsideInterval(firstNumerator, denominator, true))
-                    {
-                        var secondLengthSquared = Dot(secondVector, secondVector);
-                        if (!IsUsableVector(secondVector, secondLengthSquared))
-                            return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-
-                        var oldFirstNumerator = firstNumerator;
-                        firstNumerator = Dot(firstVector, Add(delta, secondVector));
-                        secondNumerator = denominator;
-                        if (OutsideInterval(firstNumerator, denominator, true))
-                        {
-                            if (firstNumerator * oldFirstNumerator > 0)
-                                return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-                            firstNumerator = 0;
-                            secondNumerator = Dot(secondVector, Multiply(delta, -1));
-                            denominator = secondLengthSquared;
-                        }
-                    }
-                }
-            }
-            else
-            {
-                firstNumerator = Cross(delta, secondVector);
-                if (OutsideInterval(firstNumerator, denominator, denominatorPositive))
-                    return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-                secondNumerator = Cross(delta, firstVector);
-                if (OutsideInterval(secondNumerator, denominator, denominatorPositive))
-                    return IntersectionFailure(out intersection, out firstParameter, out secondParameter);
-            }
-
-            firstParameter = firstNumerator / denominator;
-            secondParameter = secondNumerator / denominator;
-            intersection = Add(first.Origin, Multiply(firstVector, firstParameter));
-            return true;
-        }
-
-        private static bool IntersectionFailure(
-            out SKPoint intersection,
-            out float firstParameter,
-            out float secondParameter)
-        {
-            intersection = default;
-            firstParameter = default;
-            secondParameter = default;
-            return false;
-        }
-
-        private static bool OutsideInterval(float numerator, float denominator, bool denominatorPositive) =>
-            denominatorPositive
-                ? numerator < 0 || numerator > denominator
-                : numerator > 0 || numerator < denominator;
-
-        private static bool IsUsableVector(SKPoint vector, float lengthSquared) =>
-            float.IsFinite(vector.X) && float.IsFinite(vector.Y) && lengthSquared != 0;
-
-        private static int ComputeSide(SKPoint origin, SKPoint vector, SKPoint point)
-        {
-            var perpendicular = Cross(vector, Subtract(point, origin));
-            const float crossTolerance = NearlyZero * NearlyZero;
-            return MathF.Abs(perpendicular) <= crossTolerance ? 0 : perpendicular > 0 ? 1 : -1;
         }
 
         private static void RemoveInsetEdge(InsetEdge[] edges, int index, ref int head)
@@ -911,45 +804,10 @@ internal static class ConvexShadowTessellator
             public int Next;
         }
 
-        private static float SignedArea(List<SKPoint> points)
-        {
-            var area = 0f;
-            var origin = points[0];
-            var previous = Subtract(points[1], origin);
-            for (var index = 2; index < points.Count; index++)
-            {
-                var current = Subtract(points[index], origin);
-                area += Cross(previous, current);
-                previous = current;
-            }
-            return area;
-        }
-
         private static bool TryComputeNormal(SKPoint first, SKPoint second, float direction, out SKPoint normal)
         {
             normal = new SKPoint((first.Y - second.Y) * direction, (second.X - first.X) * direction);
             return TrySetLength(normal, 1f, out normal);
-        }
-
-        // SkPoint::setLength deliberately performs its magnitude and scale calculations in double
-        // even for ordinary finite float inputs. Keeping this behavior matters because the
-        // resulting float normals are used directly as shadow-mesh vertex positions.
-        private static bool TrySetLength(SKPoint point, float length, out SKPoint result)
-        {
-            var x = (double)point.X;
-            var y = (double)point.Y;
-            var magnitude = Math.Sqrt(x * x + y * y);
-            var scale = length / magnitude;
-            var resultX = (float)(point.X * scale);
-            var resultY = (float)(point.Y * scale);
-            if (!float.IsFinite(resultX) || !float.IsFinite(resultY) || (resultX == 0 && resultY == 0))
-            {
-                result = default;
-                return false;
-            }
-
-            result = new SKPoint(resultX, resultY);
-            return true;
         }
 
         private static float DistanceToSegmentSquared(SKPoint point, SKPoint first, SKPoint second)
@@ -968,25 +826,10 @@ internal static class ConvexShadowTessellator
             result *= determinant;
             return float.IsFinite(result) ? result : Dot(toPoint, toPoint);
         }
-
-        private static bool Duplicate(SKPoint first, SKPoint second) =>
-            DistanceSquared(first, second) < (1f / 16f) * (1f / 16f);
-
-        private static bool EqualsWithinTolerance(SKPoint first, SKPoint second, float tolerance) =>
-            MathF.Abs(first.X - second.X) <= tolerance && MathF.Abs(first.Y - second.Y) <= tolerance;
-
-        private static bool NearlyEqualZero(float value) => MathF.Abs(value) <= NearlyZero;
-        private static float DistanceSquared(SKPoint first, SKPoint second) => Dot(Subtract(first, second), Subtract(first, second));
-        private static float Dot(SKPoint first, SKPoint second) => first.X * second.X + first.Y * second.Y;
-        private static float Cross(SKPoint first, SKPoint second) => first.X * second.Y - first.Y * second.X;
-        private static SKPoint Add(SKPoint first, SKPoint second) => new(first.X + second.X, first.Y + second.Y);
-        private static SKPoint Subtract(SKPoint first, SKPoint second) => new(first.X - second.X, first.Y - second.Y);
-        private static SKPoint Multiply(SKPoint point, float value) => new(point.X * value, point.Y * value);
     }
 
     private sealed class PathPolygon
     {
-        private const float NearlyZero = 1f / 4096f;
         private const float ConicTolerance = 0.25f;
 
         private float _area;
@@ -1230,17 +1073,16 @@ internal static class ConvexShadowTessellator
             if (Clip.Count == 0 || !Duplicate(point, Clip[^1]))
                 Clip.Add(point);
         }
-
-        private static bool Duplicate(SKPoint first, SKPoint second)
-        {
-            var delta = Subtract(first, second);
-            return Dot(delta, delta) < (1f / 16f) * (1f / 16f);
-        }
-
-        private static bool NearlyEqualZero(float value) => MathF.Abs(value) <= NearlyZero;
-        private static float Dot(SKPoint first, SKPoint second) => first.X * second.X + first.Y * second.Y;
-        private static float Cross(SKPoint first, SKPoint second) => first.X * second.Y - first.Y * second.X;
-        private static SKPoint Subtract(SKPoint first, SKPoint second) => new(first.X - second.X, first.Y - second.Y);
-
     }
+
+    private static bool Duplicate(SKPoint first, SKPoint second) =>
+        DistanceSquared(first, second) < (1f / 16f) * (1f / 16f);
+
+    private static float DistanceSquared(SKPoint first, SKPoint second)
+    {
+        var delta = Subtract(first, second);
+        return Dot(delta, delta);
+    }
+
+    private static bool NearlyEqualZero(float value) => MathF.Abs(value) <= NearlyZero;
 }

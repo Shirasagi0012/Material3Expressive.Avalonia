@@ -41,13 +41,12 @@ class SearchInputFocusRingCases {
                     }
                 }
             };host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(target:Long){while(next<=target){host.frame(next);next+=16000};host.advanceTo(target)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String){writer.submit(host.snapshot(id,id,listOf(ProbePoint("input","search-input",null,input.geometry().filter{it.name in listOf("box","size")}))))}
-            fun change(at:Long,id:String,action:()->Unit){advance(at);action();host.draw();host.frame(at);sample(id)}
+            fun change(at:Long,id:String,action:()->Unit){frameGrid.advanceTo(at);action();host.draw();host.frame(at);sample(id)}
             val focus=FocusInteraction.Focus()
             sample("initial");change(1000,"focus"){source.tryEmit(focus)}
-            listOf(16000L,32000L,64000L,96000L,160000L).forEach{advance(it);sample("time-$it")}
+            listOf(16000L,32000L,64000L,96000L,160000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
             change(161000,"change"){
                 when(c.action){
                     "mode"->inset=false
@@ -56,10 +55,10 @@ class SearchInputFocusRingCases {
                     else->source.tryEmit(FocusInteraction.Unfocus(focus))
                 }
             }
-            listOf(176000L,208000L,240000L).forEach{advance(it);sample("time-$it")}
+            listOf(176000L,208000L,240000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
             if(c.action=="reverse")change(241000,"refocus"){source.tryEmit(FocusInteraction.Focus())}
             if(c.action=="mode")change(241000,"ring-mode"){inset=true}
-            listOf(256000L,320000L,480000L,800000L).forEach{advance(it);sample("time-$it")}
+            listOf(256000L,320000L,480000L,800000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
         }
     }
 }

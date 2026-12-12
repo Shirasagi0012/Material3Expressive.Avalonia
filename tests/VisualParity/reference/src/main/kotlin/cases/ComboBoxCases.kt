@@ -39,9 +39,7 @@ class ComboBoxCases {
             host.frame(-1000)
             host.frame(0)
             if (menu) {
-                var next = 16000L
-                while (next <= 800000L) { host.frame(next); next += 16000 }
-                host.advanceTo(800000)
+                FrameGrid(host).advanceTo(800000)
             }
             writer.submit(host.snapshot("initial", "initial", scene.measure()))
         }
@@ -56,10 +54,9 @@ class ComboBoxCases {
             host.frame(-1000)
             host.frame(0)
             fun sample(id: String) = writer.submit(host.snapshot(id, id, scene.measure(), image = config.action == "error" || config.action == "theme" || config.expandedAlign != "Start" || config.affixes != "none" || config.shape != "none" || config.trailing != "arrow" || config.scopeLabel))
-            var next = 16000L
-            fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun change(time: Long, id: String, action: () -> Unit) {
-                advance(time); action(); writer.record(time, "mutation", id); host.draw(); host.frame(time); sample(id)
+                frameGrid.advanceTo(time); action(); writer.record(time, "mutation", id); host.draw(); host.frame(time); sample(id)
             }
             sample("initial")
             change(1000, "start") {
@@ -70,10 +67,10 @@ class ComboBoxCases {
                     else -> scene.requester.requestFocus()
                 }
             }
-            listOf(16000L, 32000L, 64000L).forEach { advance(it); sample("time-$it") }
+            listOf(16000L, 32000L, 64000L).forEach { frameGrid.advanceTo(it); sample("time-$it") }
             if (config.action == "reverse") change(65000, "reverse") { scene.focusManager.clearFocus() }
             if (config.action == "disable") change(65000, "disable") { scene.enabled = false }
-            listOf(96000L, 160000L, 240000L, 400000L, 800000L).forEach { advance(it); sample("time-$it") }
+            listOf(96000L, 160000L, 240000L, 400000L, 800000L).forEach { frameGrid.advanceTo(it); sample("time-$it") }
         }
     }
 
@@ -254,7 +251,7 @@ class ComboBoxMenuMotionCases {
             host.mount { scene.Content() }
             host.frame(-1000)
             host.frame(0)
-            var nextFrame = 16000L
+            val frameGrid = FrameGrid(host)
             fun sample(id: String) {
                 val presented = scene.menuProbe.coordinates?.isAttached == true
                 val points = mutableListOf(ProbePoint("state", "state", null, listOf(
@@ -264,8 +261,7 @@ class ComboBoxMenuMotionCases {
                 writer.submit(host.snapshot(id, id, points))
             }
             fun at(time: Long, id: String, expanded: Boolean? = null) {
-                while (nextFrame <= time) { host.frame(nextFrame); nextFrame += 16000 }
-                host.advanceTo(time)
+                frameGrid.advanceTo(time)
                 if (expanded != null) {
                     scene.expanded = expanded
                     writer.record(time, "mutation", id)

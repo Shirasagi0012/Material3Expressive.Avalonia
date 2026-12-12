@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { coverageLabels } from '../data/coverage'
+
 defineProps<{ status: string }>()
 const labels: Record<string, string> = {
-  equal: 'Equal',
-  withinTolerance: 'Within tolerance',
-  different: 'Different',
-  notCompared: 'Not compared',
+  ...coverageLabels,
   error: 'Error',
   stable: 'Stable',
   unstable: 'Unstable',

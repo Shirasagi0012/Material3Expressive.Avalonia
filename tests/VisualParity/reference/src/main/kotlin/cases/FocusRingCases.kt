@@ -119,8 +119,7 @@ class FocusRingCases {
                 }
             }
             host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) { host.frame(next);next+=16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String) {
                 if(!mounted) { writer.submit(host.snapshot(id,id,emptyList()));return }
                 val fields=probe.geometry().filter { it.name=="box" || it.name=="size" }.toMutableList()
@@ -141,9 +140,9 @@ class FocusRingCases {
                     definition="focus-ring.current-theme.secondary",source="MaterialTheme.colorScheme.secondary read during actual composition")
                 writer.submit(host.snapshot(id,id,listOf(ProbePoint("control","control",null,fields))))
             }
-            fun times(vararg times:Long) { times.forEach { advance(it);host.draw();sample("time-$it") } }
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it);host.draw();sample("time-$it") } }
             fun mutate(time:Long,id:String,change:()->Unit) {
-                advance(time);change();writer.record(time,"mutation",id);host.draw()
+                frameGrid.advanceTo(time);change();writer.record(time,"mutation",id);host.draw()
                 if(id in listOf("resize","disable","opacity","inset","theme","replace","passive","clickable","detach","remount")) host.frame(time)
                 sample(id)
             }

@@ -45,8 +45,6 @@ internal sealed partial class MaterialInteractionController
 
     private Animatable<float>? _stateLayerAlpha;
     private IDisposable? _stateLayerSubscription;
-    private ButtonElevationController? _buttonElevation;
-    private FloatingActionButtonElevationController? _fabElevation;
     private MaterialSurface? _presenter;
     private InteractionState _interaction;
     private InteractionState _shownInteraction;
@@ -123,8 +121,8 @@ internal sealed partial class MaterialInteractionController
                 }
                 NotifyInteractionChanged(deferShape: !IsEnabled);
             }
-            else if (change.Property == MaterialButton.ElevationProperty || change.Property == FloatingActionButton.ElevationProperty)
-                UpdateButtonElevation();
+            else if (_presenter is not null && MaterialSurface.AffectsButtonElevation(change.Property))
+                _presenter.UpdateButtonElevation(_owner, this, updateInteraction: _source is null);
             else if (change.Property == MaterialInteraction.FocusFeedbackProperty)
                 ResetRippleForFocusFeedback();
         };
@@ -137,6 +135,8 @@ internal sealed partial class MaterialInteractionController
     internal InteractionState Interaction => _interaction;
     // Chip.kt chooses the last active interaction, retaining its outgoing identity.
     internal InteractionState LastInteraction => _interactions.LastOrDefault();
+    internal InteractionState LastPressHoverOrFocus => _interactions.LastOrDefault(state => state is
+        InteractionState.Pressed or InteractionState.Hovered or InteractionState.Focused);
     internal event Action? Changed;
     internal bool IsEnabled => _owner.IsEffectivelyEnabled && MaterialInteraction.GetIsInteractive(_owner);
 
@@ -204,10 +204,6 @@ internal sealed partial class MaterialInteractionController
 
     private void ResetAnimations()
     {
-        _buttonElevation?.Dispose();
-        _buttonElevation = null;
-        _fabElevation?.Dispose();
-        _fabElevation = null;
         _presenter?.ResetMotion();
         var motion = _motion;
         _motion = null;
@@ -559,7 +555,8 @@ internal sealed partial class MaterialInteractionController
     internal void NotifyInteractionChanged(bool deferShape = false, bool sourceEvent = false)
     {
         Changed?.Invoke();
-        UpdateButtonElevation(sourceEvent);
+        // Starting a ripple can notify before a source event has finished processing.
+        _presenter?.UpdateButtonElevation(_owner, this, updateInteraction: sourceEvent || _source is null);
         // Disabling or replacing a source cancels Clickable's press during composition. Its shape
         // observer invalidates the following composition, unlike cancellation by a pointer event.
         if (deferShape && Motion is { } motion && !motion.Lifetime.IsCancellationRequested)
@@ -577,48 +574,6 @@ internal sealed partial class MaterialInteractionController
             }, "Disabled shape interaction");
         }
         else _presenter?.OnInteractionChanged(_interaction);
-    }
-
-    private void UpdateButtonElevation(bool sourceEvent = false)
-    {
-        if (_owner is FloatingActionButton fab)
-        {
-            if (_presenter is null || _motion is null || _motion.Lifetime.IsCancellationRequested) return;
-            if (fab.Elevation is not { } elevation)
-            {
-                _fabElevation?.Dispose();
-                _fabElevation = null;
-                return;
-            }
-            var fabInteraction = _interactions.LastOrDefault(state => state is
-                InteractionState.Pressed or InteractionState.Hovered or InteractionState.Focused);
-            if (_fabElevation is null)
-                _fabElevation = new FloatingActionButtonElevationController(_presenter, _motion, elevation, fabInteraction);
-            else
-            {
-                _fabElevation.UpdateConfiguration(elevation);
-                // Source input may notify while building a ripple too. Only the completed
-                // event updates FAB's collector; ordinary property changes are not events.
-                if (sourceEvent || _source is null) _fabElevation.UpdateInteraction(fabInteraction);
-            }
-            return;
-        }
-        if (_owner is not Button button || MaterialButton.GetElevation(button) is not { } values)
-        {
-            _buttonElevation?.Dispose();
-            _buttonElevation = null;
-            return;
-        }
-        if (_presenter is null || _motion is null || _motion.Lifetime.IsCancellationRequested)
-            return;
-
-        // Button.kt collects only press, hover, and focus; drag belongs to other components.
-        var interaction = button.GetValue(ButtonInteraction.ElevationInteractionProperty)
-            ?? _interactions.LastOrDefault(state => state is
-                InteractionState.Pressed or InteractionState.Hovered or InteractionState.Focused);
-        _buttonElevation ??= new ButtonElevationController(_presenter, _motion,
-            ButtonElevationController.Target(values, interaction, IsEnabled));
-        _buttonElevation.Update(values, interaction, IsEnabled);
     }
 
     internal void UpdateStateLayerConfiguration()

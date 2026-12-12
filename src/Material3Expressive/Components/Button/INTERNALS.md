@@ -21,7 +21,7 @@
 | `Button.kt`：可选 Icon/label 排列及 `ButtonDefaults.iconSizeFor` / `iconSpacingFor` | [MaterialButton.Icon / IconTemplate](Button.cs)、[ButtonContentRow](ButtonContentRow.cs)；IconButton 的专用 Symbol 入口不由此 API 替代 |
 | `tokens/ButtonXSmallTokens.kt`、`ButtonSmallTokens.kt`、`ButtonMediumTokens.kt`、`ButtonLargeTokens.kt`、`ButtonXLargeTokens.kt`；`tokens/FilledButtonTokens.kt`、`ElevatedButtonTokens.kt`、`FilledTonalButtonTokens.kt`、`OutlinedButtonTokens.kt`、`TextButtonTokens.kt` | 原始尺寸/外观关系保存在上述 TokenSource；Composable 的默认值修正另行保留，不用原始 Token 覆盖 |
 | `Button.kt` 的 `defaultMinSize`，`Surface.kt` / `InteractiveComponentSize.kt` 的 `minimumInteractiveComponentSize` | [ButtonLayout](ButtonLayout.cs)：容器默认尺寸、外层交互留白及像素取整；[MinimumInteractiveAlignment](../../Foundation/MinimumInteractiveAlignment.cs) 暴露内部对齐读数 |
-| `Button.kt` 的 `ButtonElevation`，`internal/Elevation.kt` 的 `animateElevation` | [ButtonElevation / ButtonElevationController](Button.cs)，经 [MaterialInteractionController](../../Foundation/Interaction/MaterialInteractionController.cs) 连接每个 Surface |
+| `Button.kt` 的 `ButtonElevation`，`internal/Elevation.kt` 的 `animateElevation` | [ButtonElevation / ButtonElevationController](Button.cs)，由 [Surface 高度绑定](../Surface/MaterialSurface.Elevation.cs) 接入 [MaterialInteractionController](../../Foundation/Interaction/MaterialInteractionController.cs) |
 | `Button.kt` 的固定 `shape` / 变形 `shapes` 入口、`shapeByInteraction`，`internal/AnimatedShape.kt` 的 `rememberAnimatedShape` / `AnimatedShape` | `MaterialButton.PressedCornerRadius` → [MaterialSurface](../Surface/MaterialSurface.cs) → [AnimatedCornerRadius](../../Foundation/Interaction/AnimatedCornerRadius.cs) |
 | [Button.kt（Core 固定提交）](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt) 及桌面 focus / indication 分支 | 共享控制器、[MaterialInputMode](../../Foundation/Interaction/MaterialInputMode.cs)；平台差异按[已确认决定](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)处理 |
 
@@ -43,7 +43,10 @@ ButtonSizesTokenSource 与各外观 TokenSource 保存基线和 TokenRef；主�
 
 例如 Medium Token → 内部 Padding 候选 → 主题级 `Button.Padding` → 内容布局；用户 Style 设置 Padding
 后切换尺寸仍保持用户配置，清除局部值后按剩余样式与当前 Token 重新合并。
-`ButtonElevation` 是含五个高度的完整配置，由主题 MultiBinding 动态组装。动画状态由各按钮的控制器持有。
+`ButtonElevation` 是含五个高度的完整配置。普通按钮、ToggleButton 和 SplitButton 两槽在主题中选择
+Filled、Tonal 或 Elevated。[ButtonElevationBindingExtension](ButtonElevationBindingExtension.cs)
+按默认、按压、焦点、悬停、禁用顺序组装 MultiBinding，各值仍由消费按钮上的 Token 绑定解析。
+动画状态由各按钮的控制器持有。
 
 ## 模板与默认值
 

@@ -52,12 +52,10 @@ public sealed class SwipeToDismissBoxCases
         var c = writer.Metadata.ReadConfig<SwipeToDismissConfig>();
         await using var host = new AvaloniaHost(writer, 520, 160);
         var scene = new Scene(host, c); host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
-        long nextFrame = 16000;
-        void Advance(long t) { while (nextFrame <= t) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(t); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        void Times(params long[] times) { foreach (var t in times) { Advance(t); host.Draw(); Sample($"time-{t}"); } }
-        void Mutate(long t, string id, Action action, bool sample = true) { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); if (sample) Sample(id); }
-        void Input(long t, string action, Point p) { Advance(t); scene.Input(action, p); host.Draw(); }
+        void Times(params long[] times) { foreach (var t in times) { host.AdvanceWithFrames(t); host.Draw(); Sample($"time-{t}"); } }
+        void Mutate(long t, string id, Action action, bool sample = true) { host.AdvanceWithFrames(t); action(); writer.Record(t, "mutation", id); host.Draw(); if (sample) Sample(id); }
+        void Input(long t, string action, Point p) { host.AdvanceWithFrames(t); scene.Input(action, p); host.Draw(); }
         Sample("initial");
         if (c.Action is "dismiss" or "dismiss-end" or "reset" or "reverse" or "resize" or "remove-anchor" or "remove-end-anchor" or "drag-interrupt")
         {

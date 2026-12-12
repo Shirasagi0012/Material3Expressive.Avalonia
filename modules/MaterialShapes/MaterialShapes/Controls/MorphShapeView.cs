@@ -142,32 +142,10 @@ public class MorphShapeView : Decorator
     private void UpdateGeometry()
     {
         var morph = Morph;
-        if (morph is null || _lastSize.Width <= 0 || _lastSize.Height <= 0)
-        {
-            _geometryCache = null;
-            Clip = null;
-            InvalidateVisual();
-            return;
-        }
-
-        var geometry = morph.ToGeometry(Progress);
-
-        var sourceBounds = IsShapeNormalized
-            ? new Rect(0, 0, 1, 1)
-            : geometry.Bounds;
-
-        if (sourceBounds.Width <= 0 || sourceBounds.Height <= 0)
-        {
-            _geometryCache = null;
-            Clip = null;
-            InvalidateVisual();
-            return;
-        }
-
-        geometry.Transform = Utils.CreateFitTransform(sourceBounds, _lastSize, Stretch, Center);
-
-        _geometryCache = geometry;
-        Clip = geometry;
+        _geometryCache = morph is null || _lastSize.Width <= 0 || _lastSize.Height <= 0
+            ? null
+            : morph.ToGeometry(Progress).FitToBounds(_lastSize, Stretch, Center, IsShapeNormalized);
+        Clip = _geometryCache;
         InvalidateVisual();
     }
 

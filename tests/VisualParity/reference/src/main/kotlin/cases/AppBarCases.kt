@@ -44,12 +44,11 @@ class AppBarCases {
             val c=writer.readConfig<AppBarConfig>(); val scene=Scene(c)
             host.mount { scene.Content() }; scene.setFraction(); host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(true),image))
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) { host.frame(next); next+=16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             // Recompose the changed configuration before placing/drawing the frame,
             // matching Avalonia's property application at the same event time.
-            fun change(time:Long,id:String,action:()->Unit) { advance(time); action(); writer.record(time,"mutation",id); host.frame(time); sample(id) }
-            fun times(vararg values:Long) { for(time in values) { advance(time); host.draw(); sample("time-$time") } }
+            fun change(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time); action(); writer.record(time,"mutation",id); host.frame(time); sample(id) }
+            fun times(vararg values:Long) { for(time in values) { frameGrid.advanceTo(time); host.draw(); sample("time-$time") } }
             sample("initial")
             when(c.action) {
                 "arrangement" -> {
@@ -87,14 +86,14 @@ class AppBarCases {
                 }
                 "drag", "drag-fling" -> {
                     val origin=Offset(300f,if(c.variant=="bottom") 70f else 100f)
-                    fun input(time:Long,action:String,point:Offset) { advance(time); host.input(action,point); host.frame(time); sample("$action-$time") }
+                    fun input(time:Long,action:String,point:Offset) { frameGrid.advanceTo(time); host.input(action,point); host.frame(time); sample("$action-$time") }
                     input(2000,"down",origin); input(18000,"move",origin+Offset(0f,-12f)); input(34000,"move",origin+Offset(0f,-28f))
                     if(c.action=="drag-fling") input(50000,"move",origin+Offset(0f,-44f))
                     input(if(c.action=="drag") 90000 else 51000,"up",origin+Offset(0f,if(c.action=="drag") -28f else -44f))
                     times(96000,160000,240000,400000,800000)
                 }
             }
-            advance(900000); sample("idle",false)
+            frameGrid.advanceTo(900000); sample("idle",false)
         }
     }
     private fun desktopContext():PlatformContext {

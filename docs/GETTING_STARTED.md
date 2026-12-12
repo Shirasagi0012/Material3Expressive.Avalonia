@@ -7,8 +7,10 @@
 
 需要 .NET 10 SDK；VisualParity 脚本另需 PowerShell。
 Avalonia、SkiaSharp 与外部依赖的版本见根目录 [Directory.Packages.props](../Directory.Packages.props)，
-包源配置见 [nuget.config](../nuget.config)。仓内模块保留各自的项目及中央包配置，
-不要只升级其中一个包而忽略原生渲染依赖。
+包源配置见 [nuget.config](../nuget.config)。仓内项目共用根目录的中央包版本。升级时同步核对
+`AvaloniaPackageVersion`、`SkiaSharpPackageVersion`、原生渲染资产和 VisualParity 锁文件。
+ComposeAnimation 和 MaterialShapes 仍可在仓库中单独构建各自的解决方案，
+其测试项目通过 `VersionOverride` 保留独立的测试工具版本。
 
 ```powershell
 git clone https://github.com/Shirasagi0012/Material3Expressive.Avalonia.git

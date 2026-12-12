@@ -32,10 +32,9 @@ class FabSourceCases {
                         source="derived: Surface GraphicsLayerOwnerLayer.graphicsLayer.shadowElevation / density"))}
                 writer.submit(host.snapshot(id,id,points))
             }
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"source",id);host.draw();sample(id)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"source",id);host.draw();sample(id)}
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             sample("initial")
             // Press coordinates are local to Surface's clickable node, inside minimum-interactive padding.
             var coordinator:Any?=checkNotNull(scene.buttonProbe.coordinates)
@@ -57,8 +56,8 @@ class FabSourceCases {
             if(c.action=="native-replace") {
                 val coordinates=checkNotNull(scene.probe.coordinates)
                 val pointer=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
-                fun input(time:Long,id:String,action:String){advance(time);host.input(action,pointer);writer.record(time,"source",id);host.draw();sample(id)}
-                advance(1000);host.input("move",pointer);input(1000,"native-press","down");at(16000);at(64000)
+                fun input(time:Long,id:String,action:String){frameGrid.advanceTo(time);host.input(action,pointer);writer.record(time,"source",id);host.draw();sample(id)}
+                frameGrid.advanceTo(1000);host.input("move",pointer);input(1000,"native-press","down");at(16000);at(64000)
                 change(65000,"replace"){scene.interactions=MutableInteractionSource()};at(80000);at(128000)
                 input(129000,"native-release","up");at(160000);at(400000);at(800000);return
             }

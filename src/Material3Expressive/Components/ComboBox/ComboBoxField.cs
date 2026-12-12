@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -15,7 +14,6 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
-using Material3Expressive.Foundation.Typography;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 using TextStyle = Material3Expressive.Foundation.Typography.TextStyle;
 
@@ -107,7 +105,7 @@ internal sealed class ComboBoxField : Panel
     private Animatable<float>? _labelProgress, _placeholderAlpha, _thickness;
     private Animatable<Color>? _labelColor, _containerColor, _indicatorColor;
     private bool _pending;
-    private int _phase;
+    private TextFieldPhase _phase;
     private double _cutoutTop, _aboveHeight, _supportingHeight, _containerHeight;
     private Thickness _padding;
     private Rect _containerBounds, _cutout;
@@ -125,9 +123,11 @@ internal sealed class ComboBoxField : Panel
     // committed; dropping to the empty phase there sends the label to the center and back.
     private bool InputFocused => _owner is { IsFocused: true } || _owner?.IsDropDownOpen == true
         || _owner?.IsKeyboardFocusWithin == true && _owner.IsEditable;
-    private int Phase => _owner is { IsEffectivelyEnabled: true } && InputFocused ? 1 : HasValue ? 2 : 0;
-    private bool Expanded => HasLabel && !Above && !MaterialComboBox.GetAlwaysMinimizeLabel(_owner!);
-    private float LabelTarget => Phase == 0 && Expanded ? 0 : 1;
+    private TextFieldPhase Phase => _owner is { IsEffectivelyEnabled: true } && InputFocused
+        ? TextFieldPhase.Focused
+        : HasValue ? TextFieldPhase.UnfocusedNotEmpty : TextFieldPhase.UnfocusedEmpty;
+    private bool ShowExpandedLabel => HasLabel && !Above && !MaterialComboBox.GetAlwaysMinimizeLabel(_owner!);
+    private float LabelTarget => Phase.LabelProgress(ShowExpandedLabel);
     internal float LabelProgress => _labelProgress?.Value ?? LabelTarget;
     private float ThicknessTarget => _owner is { IsEffectivelyEnabled: true } && InputFocused ? 2 : 1;
     private double Scale => LayoutHelper.GetLayoutScale(this);
@@ -135,17 +135,8 @@ internal sealed class ComboBoxField : Panel
     private double Lerp(double a, double b, double progress) => Round(a + (b - a) * progress);
     private Color PaintedLabelColor => _labelColor?.Value ?? ColorOf(LabelBrush);
 
-    private double MinimizedLabelLineHeight
-    {
-        get
-        {
-            var height = _floatingLabelStyle.GetValue(TextBlock.LineHeightProperty);
-            if (double.IsFinite(height) && height >= 0) return height;
-            if (double.IsNaN(height) && DefaultMinimizedLabelLineHeight is { } fallback && double.IsFinite(fallback) && fallback >= 0)
-                return fallback;
-            return 0;
-        }
-    }
+    private double MinimizedLabelLineHeight =>
+        TextFieldLabelPresenter.GetMinimizedLineHeight(_floatingLabelStyle, DefaultMinimizedLabelLineHeight);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -176,7 +167,7 @@ internal sealed class ComboBoxField : Panel
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("ComboBox");
         _phase = Phase;
         _labelProgress = new Animatable<float>(new FloatConverter(), LabelTarget, VisibilityThresholds.Float);
-        _placeholderAlpha = new Animatable<float>(new FloatConverter(), Phase == 1 || Phase == 0 && !Expanded ? 1f : 0f, VisibilityThresholds.Float);
+        _placeholderAlpha = new Animatable<float>(new FloatConverter(), _phase.PlaceholderOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
         _thickness = new Animatable<float>(new FloatConverter(), ThicknessTarget, VisibilityThresholds.Float);
         _labelColor = new Animatable<Color>(new ColorConverter(), ColorOf(LabelBrush), default);
         _containerColor = new Animatable<Color>(new ColorConverter(), ColorOf(ContainerBrush), default);
@@ -274,10 +265,7 @@ internal sealed class ComboBoxField : Panel
 
     private void LabelEndpointChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TextElement.FontFamilyProperty || e.Property == TextElement.FontSizeProperty ||
-            e.Property == TextElement.FontWeightProperty || e.Property == TextElement.FontStyleProperty ||
-            e.Property == TextElement.FontStretchProperty || e.Property == TextElement.LetterSpacingProperty ||
-            e.Property == TextBlock.LineHeightProperty || e.Property == TextBlock.TextAlignmentProperty)
+        if (TextFieldLabelPresenter.IsEndpointProperty(e.Property))
             UpdateSlots();
     }
 
@@ -295,11 +283,7 @@ internal sealed class ComboBoxField : Panel
         _trailingContent.IsVisible = customTrailing;
         _arrow.IsVisible = !customTrailing && MaterialComboBox.GetShowDropDownArrow(_owner);
         _trailing.IsVisible = customTrailing || _arrow.IsVisible;
-        var labelColor = new SolidColorBrush(PaintedLabelColor);
-        var labelStyle = TextFieldLayout.InterpolateLabelStyle(_expandedLabelStyle, _floatingLabelStyle, _labelProgress?.Value ?? LabelTarget)
-            ?? MaterialText.GetStyle(_label) ?? TextStyle.Empty;
-        MaterialText.SetStyle(_label, labelStyle with { Foreground = labelColor });
-        _label.Foreground = labelColor;
+        TextFieldLabelPresenter.ApplyStyle(_label, _expandedLabelStyle, _floatingLabelStyle, LabelProgress, PaintedLabelColor);
         _supporting.IsVisible = _supporting.Content != null;
         var hasPrefix = _prefix.Content != null || _prefix.ContentTemplate != null;
         var hasSuffix = _suffix.Content != null || _suffix.ContentTemplate != null;
@@ -308,7 +292,7 @@ internal sealed class ComboBoxField : Panel
             if (_affixMotion is null && _attachScope is { } parent)
             {
                 _affixMotion = parent.CreateChild("ComboBox affixes");
-                _affixAlpha = new Animatable<float>(new FloatConverter(), Phase == 0 && Expanded ? 0f : 1f, VisibilityThresholds.Float);
+                _affixAlpha = new Animatable<float>(new FloatConverter(), Phase.AffixOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
                 _affixMotion.SubscribeValue(_affixAlpha, _ => UpdateSlots());
             }
         }
@@ -361,13 +345,14 @@ internal sealed class ComboBoxField : Panel
             if (!await motion.WaitForNextFrameAsync(ct)) return; _pending = false;
             if (_owner is null) return;
             if (SpatialAnimation is not { } spatial || FastEffectsAnimation is not { } fast || SlowEffectsAnimation is not { } slow) return;
-            var previous = _phase; _phase = Phase;
+            var previous = _phase;
+            _phase = Phase;
             var idleColorChange = previous == _phase && !_labelProgress!.IsRunning && !_labelColor!.IsRunning;
-            Animate(_labelProgress!, LabelTarget, spatial);
-            Animate(_placeholderAlpha!, Phase == 1 || Phase == 0 && !Expanded ? 1 : 0,
-                previous == 0 && Phase == 1 || previous == 2 && Phase == 0 ? slow : fast);
+            Animate(_labelProgress!, _phase.LabelProgress(ShowExpandedLabel), spatial);
+            Animate(_placeholderAlpha!, _phase.PlaceholderOpacity(ShowExpandedLabel),
+                previous.PlaceholderAnimationTo(_phase, fast, slow));
             if (_affixAlpha is { } affix && _affixMotion is { } affixMotion)
-                Animate(affix, Phase == 0 && Expanded ? 0 : 1, fast, scope: affixMotion);
+                Animate(affix, _phase.AffixOpacity(ShowExpandedLabel), fast, scope: affixMotion);
             Animate(_thickness!, ThicknessTarget, spatial, !_owner.IsEffectivelyEnabled);
             AnimateColor(_labelColor!, ColorOf(LabelBrush), false);
             AnimateColor(_containerColor!, ColorOf(ContainerBrush), false);

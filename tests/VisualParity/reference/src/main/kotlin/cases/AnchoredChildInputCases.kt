@@ -58,11 +58,7 @@ class AnchoredChildInputCases {
                 }
             }
             host.frame(-1000); host.frame(0)
-            var nextFrame=16000L
-            fun advance(time:Long) {
-                while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }
-                host.advanceTo(time)
-            }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(
                 ProbePoint("child","child",null,child.geometry().filter { it.name in listOf("box","size") }+listOf(
                     number("clicks",clicks.toDouble(),"count",definition="child.clicks"),
@@ -72,14 +68,14 @@ class AnchoredChildInputCases {
             val point=Offset(box[0].toFloat()+20f,box[1].toFloat()+20f)
             val end=if(c.nativeThumb) point+(if(c.kind=="sheet") Offset(0f,60f) else Offset(if(c.rtl)-60f else 60f,0f)) else point
             sample("initial")
-            advance(1000); host.input("move",point); host.input("down",point); host.draw(); sample("pressed")
-            advance(17000)
+            frameGrid.advanceTo(1000); host.input("move",point); host.input("down",point); host.draw(); sample("pressed")
+            frameGrid.advanceTo(17000)
             if(c.nativeThumb) host.input("move",end)
             else { gestures=false; writer.record(17000,"mutation","disable-parent") }
             host.scheduler.runCurrent(); host.draw(); sample("changed")
-            advance(32000); host.draw(); sample("committed")
-            advance(49000); host.input("up",end); host.draw(); sample("released")
-            advance(80000); host.draw(); sample("settled")
+            frameGrid.advanceTo(32000); host.draw(); sample("committed")
+            frameGrid.advanceTo(49000); host.input("up",end); host.draw(); sample("released")
+            frameGrid.advanceTo(80000); host.draw(); sample("settled")
         }
     }
 }

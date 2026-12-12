@@ -84,11 +84,9 @@ public sealed class TextFieldContainerCases
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new ProbePoint("container", "text-field-container", null, AvaloniaMeasurements.Geometry(field, host.Window)
                 .Where(m => m.Name is "box" or "size").ToArray())]));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         var first = new MaterialInteractionEvent.Focus();
         var second = new MaterialInteractionEvent.Focus();
         Sample("initial");

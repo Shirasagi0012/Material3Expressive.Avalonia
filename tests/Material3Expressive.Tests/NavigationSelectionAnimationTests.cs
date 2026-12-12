@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -75,6 +77,50 @@ public class NavigationSelectionAnimationTests
             window.Close();
         }
 
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacingTemplateDuringSelectionRebindsOnlyCurrentPresenters(bool rail)
+    {
+        using var clock = new MotionTestClockScope();
+        Button item = rail ? new NavigationRailItem { Label = "Home" } : new NavigationBarItem { Label = "Home" };
+        var selected = rail ? NavigationRailItem.IsSelectedProperty : NavigationBarItem.IsSelectedProperty;
+        var iconColor = rail ? NavigationRailItem.SelectedIconColorProperty : NavigationBarItem.SelectedIconColorProperty;
+        var indicatorColor = rail ? NavigationRailItem.IndicatorColorProperty : NavigationBarItem.IndicatorColorProperty;
+        var window = DialogTests.Show(item);
+        try
+        {
+            Border Indicator() => item.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Indicator");
+            var original = Indicator();
+            clock.SendFrame(TimeSpan.FromSeconds(1));
+            item.SetValue(selected, true);
+            for (var i = 0; i < 5; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.InRange(original.Opacity, 0.001, 0.999);
+
+            item.Template = new FuncControlTemplate<Button>((_, _) => new Border());
+            item.ApplyTemplate();
+            window.UpdateLayout();
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(0, clock.PendingFrameCount);
+            var oldBrush = original.Background;
+            item.SetValue(iconColor, Colors.Red);
+            item.SetValue(indicatorColor, Colors.Green);
+            item.ClearValue(TemplatedControl.TemplateProperty);
+            item.ApplyTemplate();
+            window.UpdateLayout();
+
+            var replacement = Indicator();
+            Assert.NotSame(original, replacement);
+            Assert.Same(oldBrush, original.Background);
+            Assert.Equal(1, replacement.Opacity);
+            Assert.Equal(Colors.Green, Assert.IsAssignableFrom<ISolidColorBrush>(replacement.Background).Color);
+            Assert.Equal(Colors.Red, ColorOf(item, "PART_Icon"));
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
     }
 

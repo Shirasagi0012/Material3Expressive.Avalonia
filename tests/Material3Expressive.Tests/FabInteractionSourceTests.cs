@@ -40,6 +40,47 @@ public class FabInteractionSourceTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacingPresenterTransfersElevationAndIgnoresAStaleLease(bool extended)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var fab = Create(extended, source);
+        var window = DialogTests.Show(new Grid { Children = { fab } });
+        var controller = MaterialInteraction.GetOrCreate(fab);
+        var original = Assert.IsType<MaterialSurface>(controller.Presenter);
+        original.ShadowElevation = 12;
+        source.Emit(new MaterialInteractionEvent.HoverEnter());
+        source.Emit(new MaterialInteractionEvent.DragStart());
+        Advance(clock, window);
+        Assert.Equal(9, original.ShadowElevation);
+
+        var first = new MaterialSurface { ShadowElevation = 13 };
+        var second = new MaterialSurface { ShadowElevation = 14 };
+        var stale = controller.Attach(first);
+        Advance(clock, window);
+        Assert.Equal(12, original.ShadowElevation);
+        Assert.Equal(9, first.ShadowElevation);
+
+        fab.Elevation = new(1, 3, 5, 7);
+        using var active = controller.Attach(second);
+        stale.Dispose();
+        Advance(clock, window);
+        Assert.Equal(13, first.ShadowElevation);
+        Assert.Equal(7, second.ShadowElevation);
+
+        source.Emit(new MaterialInteractionEvent.Press(new(10, 10)));
+        Advance(clock, window);
+        Assert.Equal(3, second.ShadowElevation);
+        active.Dispose();
+        Assert.Equal(14, second.ShadowElevation);
+        Assert.Null(controller.Presenter);
+        window.Close();
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaFact]
     public void PendingConfigurationCoalescesAndDetachRestoresUnderlyingElevation()
     {

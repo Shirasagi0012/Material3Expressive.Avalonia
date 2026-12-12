@@ -90,34 +90,11 @@ public class MaterialShapeView : Decorator
 
     private void UpdateGeometry()
     {
-        if (Shape is null || _lastSize.Width <= 0 || _lastSize.Height <= 0)
-        {
-            _geometryCache = null;
-            Clip = null;
-            InvalidateVisual();
-            return;
-        }
-
-        var geometry = Shape.ToGeometry();
-
-        var sourceBounds = IsShapeNormalized
-            ? new Rect(0, 0, 1, 1)
-            : geometry.Bounds;
-
-        if (sourceBounds.Width <= 0 || sourceBounds.Height <= 0)
-        {
-            _geometryCache = null;
-            Clip = null;
-            InvalidateVisual();
-            return;
-        }
-
-        // TODO (Perf): This will copy the inner SKPath of geometry. Not sure if it will cause a larger amount of unmanaged memory usage.
-        // It might be better to do transform when doing conversion to StreamGeometry.
-        geometry.Transform = Utils.CreateFitTransform(sourceBounds, _lastSize, Stretch, Center);
-
-        _geometryCache = geometry;
-        Clip = geometry;
+        var shape = Shape;
+        _geometryCache = shape is null || _lastSize.Width <= 0 || _lastSize.Height <= 0
+            ? null
+            : shape.ToGeometry().FitToBounds(_lastSize, Stretch, Center, IsShapeNormalized);
+        Clip = _geometryCache;
         InvalidateVisual();
     }
 }

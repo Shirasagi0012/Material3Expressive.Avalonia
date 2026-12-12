@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -118,16 +117,14 @@ public sealed class WideNavigationRailCases
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Mutate(long time, string description, Action action)
         {
-            Advance(time); action(); writer.Record(time, "mutation", description); host.Draw(); host.Frame(time); Sample(description);
+            host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", description); host.Draw(); host.Frame(time); Sample(description);
         }
         var center = scene.Item.TranslatePoint(new Point(scene.Item.Bounds.Width / 2, scene.Item.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(500, 340);
-        void Event(long time, string action, Point position) { Advance(time); host.Input(action, position); host.Draw(); host.Frame(time); }
+        void Event(long time, string action, Point position) { host.AdvanceWithFrames(time); host.Input(action, position); host.Draw(); host.Frame(time); }
         Sample("initial");
         switch (config.Action)
         {
@@ -160,10 +157,10 @@ public sealed class WideNavigationRailCases
                 Event(97000, "move", scene.Item.TranslatePoint(new Point(1, 1), host.Window)!.Value); Sample("edge-hover"); Times(160000);
                 Event(161000, "move", outside); Sample("exit"); Times(176000, 400000); break;
             case "space": case "enter":
-                Advance(1000); scene.Item.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
+                host.AdvanceWithFrames(1000); scene.Item.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
                 var key = config.Action == "space" ? Key.Space : Key.Enter;
-                Advance(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
-                Advance(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
+                host.AdvanceWithFrames(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
             default:
                 Event(1000, "move", center); Event(2000, "down", center); Sample("press");
                 if (config.Action is "quick" or "disabled") { Event(5000, "up", center); Sample("early-release"); Times(16000, 80000, 240000, 400000, 800000); break; }
@@ -180,7 +177,7 @@ public sealed class WideNavigationRailCases
     {
         private readonly AvaloniaHost _host;
         private readonly WideNavigationRailConfig _config;
-        private readonly Marker _icon, _label;
+        private readonly NavigationMarker _icon, _label;
         private int _clicks;
         public WideNavigationRailItem Item { get; }
         public WideNavigationRail? Rail { get; }
@@ -197,8 +194,8 @@ public sealed class WideNavigationRailCases
             }
             var initial = config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed;
             State = config.Action == "external-reverse" ? new ImmediateRailState(initial) : new WideNavigationRailState(initial);
-            _icon = new Marker { Icon = true, PreferredWidth = config.IconWidth, PreferredHeight = config.IconHeight };
-            _label = new Marker { PreferredWidth = config.LabelWidth, PreferredHeight = config.LabelHeight };
+            _icon = new NavigationMarker(config.IconWidth, config.IconHeight, icon: true);
+            _label = new NavigationMarker(config.LabelWidth, config.LabelHeight);
             Item = new WideNavigationRailItem { Icon = _icon, Label = config.Label ? _label : null,
                 IsSelected = config.Selected, IsEnabled = config.Enabled };
             if (config.Standalone) Item.RailExpanded = config.Expanded;
@@ -222,7 +219,7 @@ public sealed class WideNavigationRailCases
             if (!config.Standalone)
             {
                 Rail = new WideNavigationRail { Shape = BottomSheetCases.ResolveShape(config.Shape), State = State, Arrangement = Arrange(config.Arrangement),
-                    Header = config.Header ? new Marker { PreferredWidth = config.HeaderWidth, PreferredHeight = config.HeaderHeight } : null,
+                    Header = config.Header ? new NavigationMarker(config.HeaderWidth, config.HeaderHeight) : null,
                     WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
                 if (config.CustomPadding) Rail.ContentPadding = new Thickness(7, 13, 11, 5);
                 if (!config.Empty)
@@ -230,8 +227,8 @@ public sealed class WideNavigationRailCases
                     Rail.Items.Add(Item);
                     if (!config.SingleItem)
                     {
-                        Rail.Items.Add(new WideNavigationRailItem { Icon = new Marker { Icon = true, PreferredWidth = 24, PreferredHeight = 24 }, Label = new Marker { PreferredWidth = config.SecondLabelWidth, PreferredHeight = 16 } });
-                        Rail.Items.Add(new WideNavigationRailItem { Icon = new Marker { Icon = true, PreferredWidth = 24, PreferredHeight = 24 } });
+                        Rail.Items.Add(new WideNavigationRailItem { Icon = new NavigationMarker(24, 24, icon: true), Label = new NavigationMarker(config.SecondLabelWidth, 16) });
+                        Rail.Items.Add(new WideNavigationRailItem { Icon = new NavigationMarker(24, 24, icon: true) });
                     }
                 }
                 content = Rail;
@@ -269,34 +266,9 @@ public sealed class WideNavigationRailCases
                 Measurement.Flag("selected", Item.IsSelected, definition: "navigation-item.selected"),
                 Measurement.Flag("enabled", Item.IsEffectivelyEnabled, definition: "navigation-item.enabled"),
                 Measurement.Numeric("clicks", _clicks, "count", definition: "navigation-item.click-callback-count")]));
-            void Content(string id, Marker marker)
-            {
-                var color = ((ISolidColorBrush)TextElement.GetForeground(marker)!).Color;
-                points.Add(new(id, id, "item", [.. Geometry(marker),
-                    Measurement.Vector("color", "color", [color.R, color.G, color.B, color.A], "srgba8", "none", "properties", "navigation-item.content-inherited-srgba8", "Marker consumed TextElement.Foreground")]));
-            }
-            Content("icon", _icon);
-            if (_config.Label) Content("label", _label);
+            points.Add(_icon.Probe(_host.Window, "icon"));
+            if (_config.Label) points.Add(_label.Probe(_host.Window, "label"));
             return points.ToArray();
-        }
-    }
-    private sealed class Marker : Control
-    {
-        protected override bool BypassFlowDirectionPolicies => true;
-        public bool Icon { get; init; }
-        public double PreferredWidth { get; init; }
-        public double PreferredHeight { get; init; }
-        protected override Size MeasureOverride(Size availableSize) => new(Math.Min(PreferredWidth, availableSize.Width), Math.Min(PreferredHeight, availableSize.Height));
-        static Marker() => AffectsRender<Marker>(TextElement.ForegroundProperty);
-        public override void Render(DrawingContext context)
-        {
-            var brush = TextElement.GetForeground(this);
-            if (Icon)
-            {
-                context.DrawRectangle(brush, null, new Rect(0, 0, Bounds.Width / 3, Bounds.Height));
-                context.DrawRectangle(brush, null, new Rect(Bounds.Width / 3, 0, Bounds.Width * 2 / 3, Bounds.Height / 3));
-            }
-            else context.DrawRectangle(brush, null, new Rect(Bounds.Size));
         }
     }
 }

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { resolve, relative, isAbsolute, sep } from 'node:path'
-import { parse } from 'yaml'
-import { stringify } from 'yaml'
+import { parse, stringify } from 'yaml'
 import type { Plugin, ViteDevServer } from 'vite'
+import { resultSchemaVersion } from '../src/data/schema.ts'
 
 export function artifactPlugin(roots: string[]): Plugin {
   // A run key identifies its location, including custom output roots with equal folder names.
@@ -37,11 +37,11 @@ export function artifactPlugin(roots: string[]): Plugin {
           if (source === null) continue
           const run = parse(source) as Record<string, unknown>
           if (
-            run?.schemaVersion !== 8 ||
+            run?.schemaVersion !== resultSchemaVersion ||
             typeof run.id !== 'string' ||
             !Array.isArray(run.cases)
           )
-            throw new Error('Run schema 8 required')
+            throw new Error(`Run schema ${resultSchemaVersion} required`)
           const key = createHash('sha256')
             .update(directory)
             .digest('hex')
@@ -123,11 +123,18 @@ export function artifactPlugin(roots: string[]): Plugin {
           const run = parse(bytes.toString('utf8'))
           if (run.state === 'running' && run.progress === 'progress.jsonl') {
             // Ignore a partial trailing append. The fixed-size index publishes the committed count.
-            const journal = await readFile(resolve(directory, 'progress.jsonl'), 'utf8').catch((error) => {
+            const journal = await readFile(
+              resolve(directory, 'progress.jsonl'),
+              'utf8',
+            ).catch((error) => {
               if (error.code === 'ENOENT') return ''
               throw error
             })
-            run.cases = journal.split('\n').slice(0, -1).slice(0, run.completedCases).map((line) => JSON.parse(line))
+            run.cases = journal
+              .split('\n')
+              .slice(0, -1)
+              .slice(0, run.completedCases)
+              .map((line) => JSON.parse(line))
             bytes = Buffer.from(stringify(run))
           }
         }
@@ -138,8 +145,8 @@ export function artifactPlugin(roots: string[]): Plugin {
           const manifest = JSON.parse(
             await readFile(resolve(caseDirectory, 'manifest.json'), 'utf8'),
           )
-          if (manifest.schemaVersion !== 8)
-            throw new Error('Result schema 8 required')
+          if (manifest.schemaVersion !== resultSchemaVersion)
+            throw new Error(`Result schema ${resultSchemaVersion} required`)
           const name = parts.slice(2).join('/')
           if (
             name !== 'manifest.json' &&

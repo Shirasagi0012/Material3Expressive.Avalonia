@@ -12,7 +12,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | --- | --- |
 | 公开 `RadioButton` / `RadioButtonImpl` | [RadioButton.axaml](RadioButton.axaml) 原生主题 |
 | `RadioButtonColors`、`RadioButtonDefaults`、`RadioButtonTokens` v0_117 | [RadioButtonAppearance.cs](RadioButtonAppearance.cs)、[RadioButtonTokenSource.cs](RadioButtonTokenSource.cs)、[Token 入口](../../Tokens/MaterialTokens.Comp.RadioButton.cs) |
-| requiredSize、padding 与 minimumInteractiveComponentSize | [RadioButtonLayout.cs](RadioButtonLayout.cs) |
+| requiredSize、padding 与 minimumInteractiveComponentSize | [SelectionRowLayout.cs](../../Foundation/Interaction/SelectionRowLayout.cs) |
 | dotRadius / color 的 animateAsState 与圆环绘制 | [RadioButtonIndicator.cs](RadioButtonIndicator.cs) |
 
 内部 StyleableRadioButton 不属于此处公开 API 的移植范围。
@@ -27,7 +27,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 
 指示器画布 20 DIP，外留白 2 DIP，默认布局槽 48 DIP；外圈中心线半径 9 DIP、描边 2 DIP。
 选中 dotRadius 动画目标为 6 DIP，实际填充半径减去半个描边即 1 DIP。
-RadioButtonLayout 保留 requiredSize 的受限居中计算，没有将 48 DIP 强写为 owner MinWidth/MinHeight。
+`SelectionRowLayout` 保留 requiredSize 的受限居中计算，没有将 48 DIP 强写为 owner MinWidth/MinHeight。
 可选 Content 是本地组合，对应上游 RadioGroupSample 在整行使用 selectable 的方式；
 透明根布局仅在有 Content 时让整行命中。RTL 由 Avalonia 镜像内容行。
 

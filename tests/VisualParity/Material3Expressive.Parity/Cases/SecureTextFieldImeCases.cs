@@ -50,12 +50,6 @@ public sealed class SecureTextFieldImeCases
         field.RaiseEvent(request);
         var client = request.Client ?? throw new InvalidOperationException("Secure field did not open its native IME client.");
         var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
-        long next = 16000;
-        void Advance(long time)
-        {
-            while (next <= time) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("field", "secure-field", null, [
             Measurement.Text("display", presenter.DisplayedText, "text", "secure-field.displayed-text"),
             Measurement.Numeric("committed-length", field.Text?.Length ?? 0, "utf16", definition: "secure-field.committed-length"),
@@ -67,8 +61,8 @@ public sealed class SecureTextFieldImeCases
             writer.Record(host.TimeUs, "ime", $"composing={value?.Length ?? 0}");
             host.Draw(); host.Frame(host.TimeUs);
         }
-        Advance(16000); host.Window.KeyTextInput("d"); host.Draw(); host.Frame(16000); Sample("typed-before-composition");
-        Advance(516000);
+        host.AdvanceWithFrames(16000); host.Window.KeyTextInput("d"); host.Draw(); host.Frame(16000); Sample("typed-before-composition");
+        host.AdvanceWithFrames(516000);
         for (var i = 0; i < 4; i++)
         {
             host.Window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.None, null);
@@ -76,9 +70,9 @@ public sealed class SecureTextFieldImeCases
         }
         if (field.CaretIndex != 0) throw new InvalidOperationException("Native keyboard did not move before the revealed character.");
         Preedit("x"); Sample("preedit-before-reveal");
-        Advance(716000); Preedit("😀"); Sample("preedit-supplementary");
-        Advance(916000); Preedit("yz"); Sample("preedit-multiple");
-        Advance(1116000); Preedit(null);
+        host.AdvanceWithFrames(716000); Preedit("😀"); Sample("preedit-supplementary");
+        host.AdvanceWithFrames(916000); Preedit("yz"); Sample("preedit-multiple");
+        host.AdvanceWithFrames(1116000); Preedit(null);
         if (config.Finish == "commit")
         {
             writer.Record(1116000, "ime", "commit utf16=1 through native TextInput");
@@ -87,7 +81,7 @@ public sealed class SecureTextFieldImeCases
         host.Draw(); host.Frame(1116000); Sample($"composition-{config.Finish}");
         foreach (var time in new long[] { 1515000, 1516000, 2615000, 2616000 })
         {
-            Advance(time); host.Draw(); Sample($"time-{time}");
+            host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}");
         }
     }
 }

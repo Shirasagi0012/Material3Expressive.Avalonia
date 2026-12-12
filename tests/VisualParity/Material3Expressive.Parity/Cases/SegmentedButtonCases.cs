@@ -84,14 +84,12 @@ public sealed class SegmentedButtonCases
         var c = writer.Metadata.ReadConfig<SegmentedButtonConfig>();
         await using var host = new AvaloniaHost(writer, 520, 208); var s = new Scene(host, c);
         host.Mount(CaseDefaults.Center(s.Row)); host.Frame(-1000); host.Frame(0);
-        var nextFrame = 16000L;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, s.Measure(), image: id != "time-32000"));
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         // Event frames commit Compose recomposition before reading state; both ends receive
         // these frames in addition to the unchanged continuous 16ms grid.
-        void Mutate(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Input(long time, string action, Point point) { Advance(time); host.Input(action, point); host.Draw(); host.Frame(time); }
+        void Mutate(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Input(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); host.Frame(time); }
         var item = s.Items[0]; var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(515, 203); Sample("initial");
         switch (c.Action)
@@ -115,10 +113,10 @@ public sealed class SegmentedButtonCases
                 Mutate(1000, "icon", () => item.InactiveIcon = new Marker { PreferredSize = new Size(24, 18) }); Times(16000, 400000);
                 Mutate(401000, "remove-icon", () => item.InactiveIcon = null); Times(416000, 800000); break;
             case "space": case "enter":
-                Advance(1000); item.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
+                host.AdvanceWithFrames(1000); item.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
                 var key = c.Action == "space" ? Key.Space : Key.Enter;
-                Advance(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); Sample("key-down"); Times(96000, 160000);
-                Advance(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); Sample("key-up"); Times(176000, 400000); break;
+                host.AdvanceWithFrames(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); Sample("key-down"); Times(96000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); Sample("key-up"); Times(176000, 400000); break;
             case "hover": Input(1000, "move", center); Sample("hover"); Times(16000, 64000, 160000); Input(161000, "move", outside); Sample("exit"); Times(176000, 400000); break;
             default:
                 Input(1000, "move", center); Input(2000, "down", center); Sample("press");

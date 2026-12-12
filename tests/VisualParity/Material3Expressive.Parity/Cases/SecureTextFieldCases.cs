@@ -69,14 +69,12 @@ public sealed class SecureTextFieldCases
         var scene = new FieldScene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: false));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         scene.Box.Focus(); host.Draw(); host.Frame(1000);
-        Advance(800000); Sample("focused-800000");
+        host.AdvanceWithFrames(800000); Sample("focused-800000");
         scene.FocusTarget.Focus(); writer.Record(800000, "mutation", "blur"); host.Draw(); host.Frame(800000);
         foreach (var time in new long[] { 816000, 864000, 928000, 960000, 976000, 1008000, 1040000, 1200000, 1600000 })
         {
-            Advance(time); Sample($"time-{time}");
+            host.AdvanceWithFrames(time); Sample($"time-{time}");
             if (config.Action == "refocus" && time == 976000)
             {
                 scene.Box.Focus(); writer.Record(time, "mutation", "refocus"); host.Draw(); host.Frame(time);
@@ -105,9 +103,7 @@ public sealed class SecureTextFieldCases
         // Native caret blink uses the platform timer, not the decoration clock. Focus cases observe
         // actual slot geometry/progress; raster is covered by unfocused appearance/state cases.
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme"));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         Sample("initial");
         Change(1000, "start", () =>
         {
@@ -115,10 +111,10 @@ public sealed class SecureTextFieldCases
             else if (config.Action == "theme") scene.Theme(true);
             else scene.Box.Focus();
         });
-        foreach (var time in new long[] { 16000, 32000, 64000 }) { Advance(time); Sample($"time-{time}"); }
+        foreach (var time in new long[] { 16000, 32000, 64000 }) { host.AdvanceWithFrames(time); Sample($"time-{time}"); }
         if (config.Action == "reverse") Change(65000, "reverse", () => scene.FocusTarget.Focus());
         if (config.Action == "disable") Change(65000, "disable", () => scene.Box.IsEnabled = false);
-        foreach (var time in new long[] { 96000, 160000, 240000, 400000, 800000 }) { Advance(time); Sample($"time-{time}"); }
+        foreach (var time in new long[] { 96000, 160000, 240000, 400000, 800000 }) { host.AdvanceWithFrames(time); Sample($"time-{time}"); }
     }
 
     sealed class FieldScene

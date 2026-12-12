@@ -52,11 +52,9 @@ public sealed class FloatingToolbarTransitionCases
         await using var host = new AvaloniaHost(writer, 180, 120);
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: id != "time-32000"));
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         Sample("initial");
         Change(1000, "visible", () => scene.Visibility.Visible = true); Times(16000, 32000, 64000);
         if (config.Action == "reverse")

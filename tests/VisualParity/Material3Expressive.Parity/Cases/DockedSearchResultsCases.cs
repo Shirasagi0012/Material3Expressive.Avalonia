@@ -47,11 +47,9 @@ public sealed class DockedSearchResultsCases
                     Measurement.Text("query", field.Text ?? "", "text", "search-results.query")])
             ]));
         }
-        long frame = 16000;
         void At(long time, Action? action = null, string? id = null)
         {
-            while (frame <= time) { host.Frame(frame); frame += 16000; }
-            host.AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             action?.Invoke();
             host.Draw();
             Sample(id ?? $"time-{time}");

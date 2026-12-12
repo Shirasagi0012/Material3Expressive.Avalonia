@@ -26,30 +26,17 @@ public class NavigationDrawerItem : Button
         AvaloniaProperty.Register<NavigationDrawerItem, MaterialInteractionSource?>(nameof(InteractionSource));
     /// <summary>Optional shared input/feedback stream. External events do not select or activate the item.</summary>
     public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
+    private IndicationSourceBinding _indicationSource;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        _source = null;
+        _indicationSource.Disconnect(this);
         base.OnDetachedFromVisualTree(e);
-    }
-    private void ConnectSource()
-    {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(_source, source)) return;
-        var replacing = _source is not null;
-        _source = source;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
     }
 
     public static readonly StyledProperty<bool> IsSelectedProperty = AvaloniaProperty.Register<NavigationDrawerItem, bool>(nameof(IsSelected));
@@ -80,9 +67,8 @@ public class NavigationDrawerItem : Button
     public Color UnselectedBadgeColor { get => GetValue(UnselectedBadgeColorProperty); set => SetValue(UnselectedBadgeColorProperty, value); }
     private MaterialSurface? _surface;
     private ContentPresenter? _icon, _label, _badge;
-    private Key? _activationKey;
-    private bool _suppressClick;
-    public NavigationDrawerItem() => LostFocus += (_, _) => _activationKey = null;
+    private SelectableKeyActivation _activation;
+    public NavigationDrawerItem() => LostFocus += (_, _) => _activation.Cancel();
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -95,7 +81,8 @@ public class NavigationDrawerItem : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty)
+            _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (change.Property == IsSelectedProperty) PseudoClasses.Set(":selected", IsSelected);
         if (change.Property == IsSelectedProperty || change.Property == IconProperty || change.Property == IconTemplateProperty
             || change.Property.PropertyType == typeof(Color)) Refresh();
@@ -114,30 +101,14 @@ public class NavigationDrawerItem : Button
         if (_label is not null) _label.Foreground = new SolidColorBrush(IsSelected ? SelectedTextColor : UnselectedTextColor);
         if (_badge is not null) _badge.Foreground = new SolidColorBrush(IsSelected ? SelectedBadgeColor : UnselectedBadgeColor);
     }
-    protected override void OnKeyDown(KeyEventArgs e)
+
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
+    protected override void OnClick()
     {
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key; _suppressClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressClick = false; }
-            e.Handled = true; return;
-        }
-        base.OnKeyDown(e);
+        if (!_activation.SuppressClick) base.OnClick();
     }
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null; _suppressClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressClick = false; }
-            e.Handled = true; if (invoke) OnClick(); return;
-        }
-        base.OnKeyUp(e);
-    }
-    protected override void OnClick() { if (!_suppressClick) base.OnClick(); }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new ItemPeer(this);
     private sealed class ItemPeer(NavigationDrawerItem owner) : ButtonAutomationPeer(owner), ISelectionItemProvider
     {

@@ -67,10 +67,8 @@ public sealed class TimeScrollCases
             }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
         Change(1000, "select-nine", () => picker.SelectedTime = new(9, 30));

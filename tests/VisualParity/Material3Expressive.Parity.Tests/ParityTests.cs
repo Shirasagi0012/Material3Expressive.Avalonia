@@ -10,11 +10,16 @@ public partial class ParityTests
         [new("initial", 0, "mounted", points, [])], [], []);
     static ProbePoint Point(params Measurement[] fields) => new("target", "container", null, fields);
     static Comparison Compare(Capture e, Capture a) => ParityComparison.Run(Metadata, e, a, "", "", Temp());
-    static async Task<(Capture Capture, string Directory)> Actual(Func<CaptureWriter, Task> execute, bool extra = false)
+    static async Task<(Capture Capture, string Directory)> Actual(
+        Func<CaptureWriter, Task> execute, bool extra = false, CaseMetadata? metadata = null)
     {
-        var root = Program.FindRoot(); var m = Metadata;
-        var input = Path.Combine(Temp(), "case.json"); ParityJson.Write(input, m); var d = Temp();
-        var writer = new CaptureWriter(ParityJson.Read<CaseMetadata>(input), input, d, root, extra);
-        await execute(writer); var capture = writer.Finish(); ParityJson.Verify(d); return (capture, d);
+        var input = Path.Combine(Temp(), "case.json");
+        var directory = Temp();
+        ParityJson.Write(input, metadata ?? Metadata);
+        var writer = new CaptureWriter(ParityJson.Read<CaseMetadata>(input), input, directory, Program.FindRoot(), extra);
+        await execute(writer);
+        var capture = writer.Finish();
+        ParityJson.Verify(directory);
+        return (capture, directory);
     }
 }

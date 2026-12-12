@@ -41,15 +41,7 @@
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FilledToggleButton.CheckedContentColor}" />
         </MultiBinding>
       </Setter>
-      <Setter Property="m3:MaterialButton.Elevation">
-        <MultiBinding Converter="{x:Static m3:ButtonElevation.FromValues}">
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FilledButton.ContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FilledButton.PressedContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FilledButton.FocusedContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FilledButton.HoveredContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FilledButton.DisabledContainerElevation}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="m3:MaterialButton.Elevation" Value="{m3:ButtonElevationBinding Filled}" />
       <Setter Property="Template">
         <ControlTemplate>
           <m3:ButtonLayout CollectButtonInteractions="True" Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}" HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}" ContainerMinWidth="0" ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.ContainerHeight}}">
@@ -141,15 +133,7 @@
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TonalToggleButton.CheckedContentColor}" />
         </MultiBinding>
       </Setter>
-      <Setter Property="m3:MaterialButton.Elevation">
-        <MultiBinding Converter="{x:Static m3:ButtonElevation.FromValues}">
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TonalButton.ContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TonalButton.PressedContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TonalButton.FocusedContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TonalButton.HoveredContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TonalButton.DisabledContainerElevation}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="m3:MaterialButton.Elevation" Value="{m3:ButtonElevationBinding Tonal}" />
     </ControlTheme>
     <ControlTheme x:Key="MaterialElevatedToggleButtonTheme" TargetType="ToggleButton" BasedOn="{StaticResource MaterialFilledToggleButtonTheme}">
       <Setter Property="Background">
@@ -172,15 +156,7 @@
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedToggleButton.CheckedContentColor}" />
         </MultiBinding>
       </Setter>
-      <Setter Property="m3:MaterialButton.Elevation">
-        <MultiBinding Converter="{x:Static m3:ButtonElevation.FromValues}">
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedButton.ContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedButton.PressedContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedButton.FocusedContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedButton.HoveredContainerElevation}" />
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedButton.DisabledContainerElevation}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="m3:MaterialButton.Elevation" Value="{m3:ButtonElevationBinding Elevated}" />
     </ControlTheme>
     <ControlTheme x:Key="MaterialOutlinedToggleButtonTheme" TargetType="ToggleButton" BasedOn="{StaticResource MaterialFilledToggleButtonTheme}">
       <Setter Property="Background">

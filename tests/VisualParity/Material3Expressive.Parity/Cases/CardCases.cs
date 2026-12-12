@@ -88,11 +88,9 @@ public sealed class CardCases
         var scene = new CardScene(host, config); var card = scene.Card;
         host.Mount(CaseDefaults.Center(card)); host.Draw(); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: id != "time-32000"));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Mutate(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Event(long time, string action, Point point) { Advance(time); host.Input(action, point); host.Draw(); host.Frame(time); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Mutate(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Event(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); host.Frame(time); }
         var center = card.TranslatePoint(new Point(card.Bounds.Width / 2, card.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(8, 8); Sample("initial");
         switch (config.Action)
@@ -141,9 +139,9 @@ public sealed class CardCases
                 Event(1000, "move", childCenter); Event(2000, "down", childCenter); Sample("child-press"); Times(16000, 64000);
                 Event(65000, "up", childCenter); Sample("child-release"); Times(80000, 240000, 400000); break;
             case "nested-space":
-                Advance(1000); scene.Child!.Focus(NavigationMethod.Tab); host.Draw(); host.Frame(1000); Sample("child-focus"); Times(16000, 160000);
-                Advance(161000); host.Window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("child-key-down"); Times(176000, 240000);
-                Advance(241000); host.Window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(241000); Sample("child-key-up"); Times(256000, 400000); break;
+                host.AdvanceWithFrames(1000); scene.Child!.Focus(NavigationMethod.Tab); host.Draw(); host.Frame(1000); Sample("child-focus"); Times(16000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("child-key-down"); Times(176000, 240000);
+                host.AdvanceWithFrames(241000); host.Window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(241000); Sample("child-key-up"); Times(256000, 400000); break;
             case "theme":
                 Mutate(1000, "dark", () => SetColors(host, true)); Times(16000, 80000, 400000); break;
             case "colors":
@@ -161,12 +159,12 @@ public sealed class CardCases
                 Times(48000, 160000); Mutate(161000, "clickable", () => card.IsClickable = true);
                 Event(161500, "move", center); Event(162000, "down", center); Event(163000, "up", center); Sample("clicked"); Times(176000, 400000); break;
             case "space": case "enter":
-                Advance(1000); card.Focus(NavigationMethod.Tab); host.Draw(); host.Frame(1000); Sample("focus"); Times(16000, 64000, 160000);
+                host.AdvanceWithFrames(1000); card.Focus(NavigationMethod.Tab); host.Draw(); host.Frame(1000); Sample("focus"); Times(16000, 64000, 160000);
                 var key = config.Action == "space" ? Key.Space : Key.Enter;
-                Advance(161000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-down"); Times(176000, 240000);
-                Advance(241000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(241000); Sample("key-up"); Times(256000, 400000); break;
+                host.AdvanceWithFrames(161000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-down"); Times(176000, 240000);
+                host.AdvanceWithFrames(241000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(241000); Sample("key-up"); Times(256000, 400000); break;
             case "hover": case "reverse-hover": case "focus-hover":
-                if (config.Action == "focus-hover") { Advance(1000); card.Focus(NavigationMethod.Tab); host.Draw(); host.Frame(1000); Sample("focus"); Times(16000, 160000); }
+                if (config.Action == "focus-hover") { host.AdvanceWithFrames(1000); card.Focus(NavigationMethod.Tab); host.Draw(); host.Frame(1000); Sample("focus"); Times(16000, 160000); }
                 var start = config.Action == "focus-hover" ? 161000 : 1000;
                 Event(start, "move", center); Sample("hover"); Times(start + 15000, start + 63000);
                 Event(start + (config.Action == "reverse-hover" ? 65000 : 161000), "move", outside); Sample("exit");

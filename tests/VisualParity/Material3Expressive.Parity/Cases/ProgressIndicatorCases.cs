@@ -87,11 +87,10 @@ public sealed class ProgressIndicatorCases
         await using var host = new AvaloniaHost(writer, 320, 160);
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Frame(0);
-        long frame = 0;
         void Advance(long time)
         {
-            while (frame + 16000 <= time) { frame += 16000; host.Frame(frame); }
-            host.AdvanceTo(time); host.Draw();
+            host.AdvanceWithFrames(time);
+            host.Draw();
         }
         void Sample(long time, string id, bool image = true)
         { Advance(time); writer.Submit(host.Snapshot(id, id, scene.Measure(), image)); }

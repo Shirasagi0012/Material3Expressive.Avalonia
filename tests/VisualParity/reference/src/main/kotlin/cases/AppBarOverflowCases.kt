@@ -55,14 +55,13 @@ class AppBarOverflowCases {
                 }
             }
             host.frame(-1000);host.frame(0)
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(
                 ProbePoint("bar","container",null,bar.geometry().filter{it.name=="box"||it.name=="size"}),
                 ProbePoint("state","state",null,listOf(flag("expanded",menu.isShowing,definition="appbar.menu.showing"),
                     number("clicks",clicks.toDouble(),"count",definition="appbar.menu.clicks"))))))
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
-            fun times(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun click(probe:Probe){val coordinates=checkNotNull(probe.coordinates)
                 val center=coordinates.localToWindow(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
                 host.input("move",center);host.input("down",center);host.input("up",center)}

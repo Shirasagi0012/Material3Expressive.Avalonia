@@ -85,8 +85,6 @@ public sealed class InteractiveSurfaceCases
         var parent = new Grid { Background = Brushes.White, Children = { surface } };
         surface.HorizontalAlignment = HorizontalAlignment.Center; surface.VerticalAlignment = VerticalAlignment.Center;
         host.Mount(parent); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("state", "state", null,
@@ -101,9 +99,9 @@ public sealed class InteractiveSurfaceCases
             writer.Submit(host.Snapshot(id, id, points.ToArray(), image: id != "time-32000"));
         }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Input(long time, string operation, Point position) { Advance(time); host.Input(operation, position); host.Draw(); }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Input(long time, string operation, Point position) { host.AdvanceWithFrames(time); host.Input(operation, position); host.Draw(); }
         var center = surface.TranslatePoint(new Rect(surface.Bounds.Size).Center, host.Window)!.Value;
         var outside = new Point(8, 8);
         Sample("initial"); if (!dynamic) return;

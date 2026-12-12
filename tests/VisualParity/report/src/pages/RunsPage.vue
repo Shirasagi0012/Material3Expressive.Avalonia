@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { createRunPoll } from '../data/runPoll'
+import { useRunFilter } from '../composables/useRunFilter'
 import { listRuns } from '../data/artifacts'
 import type { RunInfo } from '../data/schema'
-const route = useRoute(),
-  router = useRouter()
-const query = computed({
-  get: () => (typeof route.query.q === 'string' ? route.query.q : ''),
-  set: (q: string) => {
-    void router.replace({ query: { ...route.query, q: q || undefined } })
-  },
-})
+const query = useRunFilter('q')
 const runs = ref<RunInfo[]>([]),
   errors = ref<string[]>([]),
   loading = ref(true)
@@ -19,31 +13,23 @@ const visible = computed(() =>
     `${r.id} ${r.command}`.toLowerCase().includes(query.value.toLowerCase()),
   ),
 )
-let timer: ReturnType<typeof setInterval>,
-  controller = new AbortController(),
-  pending = false
-async function refresh() {
-  if (pending) return
-  pending = true
-  try {
-    const result = await listRuns(controller.signal)
+const { refresh, schedule, stop } = createRunPoll(
+  listRuns,
+  (result) => {
     runs.value = result.runs
     errors.value = result.errors
-  } catch (error) {
-    if (!controller.signal.aborted) errors.value = [String(error)]
-  } finally {
     loading.value = false
-    pending = false
-  }
-}
+  },
+  (message) => {
+    errors.value = [message]
+    loading.value = false
+  },
+)
 onMounted(() => {
   void refresh()
-  timer = setInterval(refresh, 5000)
+  schedule()
 })
-onUnmounted(() => {
-  clearInterval(timer)
-  controller.abort()
-})
+onUnmounted(stop)
 </script>
 <template>
   <main class="suite">

@@ -103,4 +103,53 @@ public class RepeatableSpecTest
         Assert.Throws<ArgumentOutOfRangeException>(
             () => new RepeatableSpec<double>(0, Tween(600)));
     }
+
+    [Theory]
+    [InlineData(RepeatMode.Restart, 10, 0, 10, 10, 7)]
+    [InlineData(RepeatMode.Restart, 10, 90, 0, 0, 7)]
+    [InlineData(RepeatMode.Reverse, 10, 90, 100, 100, 7)]
+    [InlineData(RepeatMode.Reverse, 10, 91, 99, 99, 97)]
+    [InlineData(RepeatMode.Restart, 10, 190, 100, 0, 97)]
+    [InlineData(RepeatMode.Reverse, 10, 190, 0, 0, 97)]
+    [InlineData(RepeatMode.Restart, -10, 5, 0, 0, 7)]
+    [InlineData(RepeatMode.Restart, -10, 111, 1, 1, 117)]
+    public void RepeatedVectorsKeepTheirClockAndVelocityAtIterationBoundaries(
+        RepeatMode mode, int offsetMs, int playMs, double finiteMs, double infiniteMs, double startVelocity)
+    {
+        var offset = new StartOffset(Math.Abs(offsetMs), offsetMs < 0 ? StartOffsetType.Delay : StartOffsetType.FastForward);
+        var cycle = new ProbeSpec();
+        Check(new VectorizedRepeatableSpec(2, cycle, mode, offset), finiteMs);
+        Check(new VectorizedInfiniteRepeatableSpec(cycle, mode, offset), infiniteMs);
+
+        void Check(IVectorizedAnimationSpec spec, double expectedMs)
+        {
+            var time = TimeSpan.FromMilliseconds(playMs);
+            var result = new double[2];
+            spec.GetValue(time, [0, 1], [20, 30], [6, 7], result);
+            Assert.Equal([expectedMs, startVelocity], result);
+            spec.GetVelocity(time, [0, 1], [20, 30], [6, 7], result);
+            Assert.Equal([-expectedMs, startVelocity + expectedMs], result);
+        }
+    }
+
+    // Expose the child clock and the velocity it receives. A linear tween ignores initial velocity.
+    private sealed class ProbeSpec : IVectorizedDurationBasedAnimationSpec
+    {
+        public TimeSpan Delay => TimeSpan.FromMilliseconds(20);
+        public TimeSpan Duration => TimeSpan.FromMilliseconds(80);
+
+        public void GetValue(TimeSpan playTime, ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
+            ReadOnlySpan<double> initialVelocity, Span<double> destination)
+        {
+            destination[0] = playTime.TotalMilliseconds;
+            destination[1] = initialVelocity[1];
+        }
+
+        public void GetVelocity(TimeSpan playTime, ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
+            ReadOnlySpan<double> initialVelocity, Span<double> destination)
+        {
+            destination[0] = -playTime.TotalMilliseconds;
+            destination[1] = initialVelocity[1] + playTime.TotalMilliseconds;
+        }
+    }
 }

@@ -31,10 +31,9 @@ import kotlinx.serialization.Serializable
             val s=Scene(config);host.mount {s.Content()};host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,s.measure()))
             sample("initial");if(!dynamic)return
-            var nextFrame=16000L
-            fun advance(time:Long) {while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.frame(time);sample(id)}
-            fun times(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.frame(time);sample(id)}
+            fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             val c=checkNotNull(s.probe.coordinates)
             val center=c.localToWindow(Offset(c.size.width/2f,c.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val source=s.source

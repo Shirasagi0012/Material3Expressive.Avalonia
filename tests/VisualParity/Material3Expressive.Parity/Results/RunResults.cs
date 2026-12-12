@@ -40,7 +40,7 @@ public sealed class RunResults(string directory, int selectedCases, string comma
             ? File.ReadLines(Path.Combine(directory, "progress.jsonl")).Select(line => JsonNode.Parse(line)!).ToArray() : [];
         ResultYaml.Write(temporary, ResultYaml.Node(new
         {
-            schemaVersion = 8, id = new DirectoryInfo(directory).Name, command, state, startedAt,
+            schemaVersion = ResultFiles.SchemaVersion, id = new DirectoryInfo(directory).Name, command, state, startedAt,
             finishedAt = state == "completed" ? (DateTimeOffset?)DateTimeOffset.UtcNow : null,
             selectedCases, completedCases = completed, progress = "progress.jsonl", timingsMs = TimingsMs, cases
         })!);

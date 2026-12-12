@@ -54,12 +54,11 @@ class NavigationDrawerCases {
                 host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyDown)); host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyUp)); host.scheduler.runCurrent()
             }
             host.draw()
-            var nextFrame=16000L
-            fun advance(t:Long) { while(nextFrame<=t) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(t) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            fun times(vararg ts:Long) { ts.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { advance(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
-            fun input(t:Long,action:String,p:Offset) { advance(t); host.input(action,p); host.draw() }
+            fun times(vararg ts:Long) { ts.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { frameGrid.advanceTo(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
+            fun input(t:Long,action:String,p:Offset) { frameGrid.advanceTo(t); host.input(action,p); host.draw() }
             sample("initial")
             when(c.action) {
                 "custom-tween","custom-reverse","custom-resize","custom-spring" -> {

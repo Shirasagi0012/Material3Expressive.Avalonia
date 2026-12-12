@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -15,6 +16,47 @@ namespace Material3Expressive.Tests;
 
 public class SelectionDensityTokenTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InteractiveSelectionCentersBeforeClampingAndOnlyReservesPaddingForContent(bool radio)
+    {
+        using var clock = new MotionTestClockScope();
+        ToggleButton control = radio ? new RadioButton() : new CheckBox();
+        control.Padding = new Thickness(3, 5, 7, 9);
+        MaterialInteractiveSize.SetMinimum(control, 49);
+        var window = Show(control);
+        try
+        {
+            var surface = control.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            var row = Assert.IsAssignableFrom<Panel>(surface.GetVisualParent());
+            Assert.Equal(new Size(49, 49), control.Bounds.Size);
+            Assert.Null(row.Background);
+
+            // Rounding inside 49 and then truncating the constrained offset gives
+            // (6, 7). Centering in the final space in one step would give (5, 6).
+            control.Width = 34;
+            control.Height = 36;
+            window.UpdateLayout();
+            Assert.Equal(new Rect(6, 7, 24, 24), surface.Bounds);
+
+            control.ClearValue(Layoutable.WidthProperty);
+            control.ClearValue(Layoutable.HeightProperty);
+            control.Content = new Border { Width = 31, Height = 44 };
+            window.UpdateLayout();
+            Assert.Equal(new Size(90, 58), control.Bounds.Size);
+            Assert.NotNull(row.Background);
+            MaterialInteractiveSize.SetMinimum(control, 0);
+            window.UpdateLayout();
+            Assert.Equal(new Size(65, 58), control.Bounds.Size);
+            control.Content = null;
+            window.UpdateLayout();
+            Assert.Equal(new Size(24, 24), control.Bounds.Size);
+            Assert.Null(row.Background);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

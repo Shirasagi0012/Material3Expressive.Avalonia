@@ -29,13 +29,13 @@ public class TextFieldTypographyTests
         var floating = fixture.Endpoint("FloatingLabelStyle");
         Assert.Equal(16, expanded.FontSize);
         Assert.Equal(12, floating.FontSize);
-        var middle = TextFieldLayout.InterpolateLabelStyle(expanded, floating, .5f)!;
+        var middle = TextFieldLabelPresenter.InterpolateStyle(expanded, floating, .5f)!;
         Assert.Equal(14, middle.FontSize);
         Assert.Equal(20, middle.LineHeight);
         Assert.Equal(.45, middle.LetterSpacing!.Value, 10);
         Assert.Equal(FontWeight.Normal, middle.FontWeight);
-        Assert.Equal(16, TextFieldLayout.InterpolateLabelStyle(expanded, floating, -.5f)!.FontSize);
-        Assert.Equal(12, TextFieldLayout.InterpolateLabelStyle(expanded, floating, 1.5f)!.FontSize);
+        Assert.Equal(16, TextFieldLabelPresenter.InterpolateStyle(expanded, floating, -.5f)!.FontSize);
+        Assert.Equal(12, TextFieldLabelPresenter.InterpolateStyle(expanded, floating, 1.5f)!.FontSize);
         Assert.False(expanded.IsVisible); Assert.False(floating.IsVisible);
         Assert.Null(expanded.Content); Assert.Null(floating.Content);
         Assert.Equal(default, expanded.DesiredSize); Assert.Equal(default, floating.DesiredSize);
@@ -63,7 +63,7 @@ public class TextFieldTypographyTests
         var expectedStyle = progress < .5f ? FontStyle.Normal : FontStyle.Italic;
         var expectedStretch = progress < .5f ? FontStretch.Condensed : FontStretch.Expanded;
         var expectedAlignment = progress < .5f ? TextAlignment.Left : TextAlignment.Right;
-        var output = TextFieldLayout.InterpolateLabelStyle(expanded, floating, progress)!;
+        var output = TextFieldLabelPresenter.InterpolateStyle(expanded, floating, progress)!;
         Assert.Equal(expectedStyle, output.FontStyle);
         Assert.Equal(expectedStretch, output.FontStretch);
         Assert.Equal(expectedAlignment, output.TextAlignment);
@@ -74,7 +74,7 @@ public class TextFieldTypographyTests
         label.FontStyle = FontStyle.Oblique;
         label.FontStretch = FontStretch.UltraCondensed;
         label.SetValue(TextBlock.TextAlignmentProperty, TextAlignment.Center);
-        MaterialText.SetStyle(label, TextFieldLayout.InterpolateLabelStyle(expanded, floating, progress));
+        MaterialText.SetStyle(label, TextFieldLabelPresenter.InterpolateStyle(expanded, floating, progress));
         Assert.Equal(FontStyle.Oblique, label.FontStyle);
         Assert.Equal(FontStretch.UltraCondensed, label.FontStretch);
         Assert.Equal(TextAlignment.Center, label.GetValue(TextBlock.TextAlignmentProperty));
@@ -105,7 +105,7 @@ public class TextFieldTypographyTests
         Assert.Equal(31, floating.GetValue(TextBlock.LineHeightProperty));
         Assert.Equal(2, floating.GetValue(TextElement.LetterSpacingProperty));
         Assert.Equal(FontWeight.Bold, floating.FontWeight);
-        var middle = TextFieldLayout.InterpolateLabelStyle(expanded, floating, .5f)!;
+        var middle = TextFieldLabelPresenter.InterpolateStyle(expanded, floating, .5f)!;
         Assert.Equal(18, middle.FontSize);
         Assert.Equal(27.5, middle.LineHeight);
         Assert.Equal(1.25, middle.LetterSpacing);
@@ -134,14 +134,14 @@ public class TextFieldTypographyTests
         label.Styles.Add(native); label.ApplyStyling();
         for (var i = 0; i < 5; i++)
         {
-            var output = TextFieldLayout.InterpolateLabelStyle(expanded, floating, .5f)!;
+            var output = TextFieldLabelPresenter.InterpolateStyle(expanded, floating, .5f)!;
             Assert.Equal(16, output.FontSize);
             MaterialText.SetStyle(label, output);
             Assert.Equal(26, label.FontSize);
             Assert.Equal(20, expanded.FontSize);
         }
         label.FontSize = 28;
-        MaterialText.SetStyle(label, TextFieldLayout.InterpolateLabelStyle(expanded, floating, .75f));
+        MaterialText.SetStyle(label, TextFieldLabelPresenter.InterpolateStyle(expanded, floating, .75f));
         Assert.Equal(28, label.FontSize);
         label.ClearValue(ContentPresenter.FontSizeProperty);
         Assert.Equal(26, label.FontSize);
@@ -150,7 +150,7 @@ public class TextFieldTypographyTests
         var source = new Border { Tag = 35d };
         using (label.Bind(ContentPresenter.FontSizeProperty, new Binding(nameof(Control.Tag)) { Source = source }))
         {
-            MaterialText.SetStyle(label, TextFieldLayout.InterpolateLabelStyle(expanded, floating, .5f));
+            MaterialText.SetStyle(label, TextFieldLabelPresenter.InterpolateStyle(expanded, floating, .5f));
             Assert.Equal(35, label.FontSize);
             source.Tag = 36d; Assert.Equal(36, label.FontSize);
         }
@@ -236,7 +236,7 @@ public class TextFieldTypographyTests
         var expanded = new ContentPresenter(); var floating = new ContentPresenter();
         expanded.SetValue(TextBlock.LineHeightProperty, from);
         floating.SetValue(TextBlock.LineHeightProperty, to);
-        var actual = TextFieldLayout.InterpolateLabelStyle(expanded, floating, progress)!.LineHeight!.Value;
+        var actual = TextFieldLabelPresenter.InterpolateStyle(expanded, floating, progress)!.LineHeight!.Value;
         if (double.IsNaN(expected)) Assert.True(double.IsNaN(actual));
         else Assert.Equal(expected, actual, 5);
     }
@@ -283,8 +283,8 @@ public class TextFieldTypographyTests
         var label = fixture.Endpoint("Label");
         var validOutput = MaterialText.GetStyle(label);
         floating.SetValue(TextBlock.LineHeightProperty, double.PositiveInfinity);
-        Assert.Null(TextFieldLayout.InterpolateLabelStyle(expanded, floating, 0));
-        Assert.Null(TextFieldLayout.InterpolateLabelStyle(expanded, floating, .5f));
+        Assert.Null(TextFieldLabelPresenter.InterpolateStyle(expanded, floating, 0));
+        Assert.Null(TextFieldLabelPresenter.InterpolateStyle(expanded, floating, .5f));
         Assert.Equal(0, fixture.Layout.MinimizedLabelLineHeight);
         Assert.Equal(validOutput! with { Foreground = null },
             MaterialText.GetStyle(label)! with { Foreground = null });

@@ -42,13 +42,13 @@ public static class ParityJson
         var files = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
             .Where(x => Path.GetFullPath(x) != Path.Combine(Path.GetFullPath(directory), "manifest.json"))
             .Order().ToDictionary(x => Path.GetRelativePath(directory, x).Replace('\\', '/'), Hash);
-        Write(Path.Combine(directory, "manifest.json"), new ArtifactManifest(4, runner, files, environment));
+        Write(Path.Combine(directory, "manifest.json"), new ArtifactManifest(Capture.CurrentSchemaVersion, runner, files, environment));
     }
 
     public static Capture Verify(string directory, bool decodePixels = true)
     {
         var manifest = Read<ArtifactManifest>(Path.Combine(directory, "manifest.json"));
-        if (manifest.SchemaVersion != 4 || !manifest.Files.ContainsKey("observations.json"))
+        if (manifest.SchemaVersion != Capture.CurrentSchemaVersion || !manifest.Files.ContainsKey("observations.json"))
             throw new InvalidDataException("Invalid artifact manifest.");
         var actualFiles = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
             .Where(x => Path.GetFullPath(x) != Path.Combine(Path.GetFullPath(directory), "manifest.json"))

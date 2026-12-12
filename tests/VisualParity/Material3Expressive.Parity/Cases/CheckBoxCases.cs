@@ -82,11 +82,9 @@ public sealed class CheckBoxCases
         var scene = new CheckScene(host, config);
         host.Mount(CaseDefaults.Center(scene.CheckBox)); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Mutate(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Event(long time, string action, Point point) { Advance(time); host.Input(action, point); host.Draw(); host.Frame(time); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Mutate(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Event(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); host.Frame(time); }
         var box = scene.CheckBox;
         var center = box.TranslatePoint(new Point(box.Bounds.Width / 2, box.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(155, 123);
@@ -109,10 +107,10 @@ public sealed class CheckBoxCases
                 Event(1000, "move", center); Sample("hover"); Times(16000, 80000);
                 Event(81000, "move", outside); Sample("exit"); Times(96000, 240000, 400000); break;
             case "space": case "enter":
-                Advance(1000); box.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
+                host.AdvanceWithFrames(1000); box.Focus(NavigationMethod.Tab); host.Draw(); Sample("focus"); Times(16000, 80000);
                 var key = config.Action == "space" ? Key.Space : Key.Enter;
-                Advance(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
-                Advance(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
+                host.AdvanceWithFrames(81000); host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(81000); Sample("key-down"); Times(96000, 160000);
+                host.AdvanceWithFrames(161000); host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null); host.Draw(); host.Frame(161000); Sample("key-up"); Times(176000, 400000, 800000); break;
             default:
                 Event(1000, "move", center); Event(2000, "down", center); Sample("press");
                 if (config.Action is "quick" or "disabled-input") { Event(5000, "up", center); Sample("release"); Times(16000, 80000, 240000, 400000, 800000); break; }

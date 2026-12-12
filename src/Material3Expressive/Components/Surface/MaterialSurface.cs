@@ -33,7 +33,7 @@ namespace Material3Expressive.Components;
 /// also presents that control's ripple, state layer, and pressed-corner animation.
 /// </para>
 /// </remarks>
-public sealed class MaterialSurface : Control, ICustomHitTest
+public sealed partial class MaterialSurface : Control, ICustomHitTest
 {
     // Some consumers (DragHandle) clip a shape around a shape-independent ripple().
     // Their path changes must not replace the indication node.
@@ -191,8 +191,10 @@ public sealed class MaterialSurface : Control, ICustomHitTest
     private bool CanMorphCorners => Shape is CutCornerShape or RoundedCornerShape
         && (PressedShape is not null || CheckedShape is not null || ButtonSurfaceState.GetSplitOuterCorners(this))
         && (PressedShape is null or CutCornerShape or RoundedCornerShape) && (CheckedShape is null or CutCornerShape or RoundedCornerShape);
+    private bool IsShapePressed =>
+        (ButtonSurfaceState.GetIsPressed(this) ?? _interactionController?.Interaction.HasFlag(InteractionState.Pressed)) == true;
     private MaterialShape? SelectedPath => Shape is null ? null
-        : (ButtonSurfaceState.GetIsPressed(this) ?? _interactionController?.Interaction.HasFlag(InteractionState.Pressed)) == true
+        : IsShapePressed
             ? PressedShape ?? Shape
             : ButtonSurfaceState.GetIsChecked(this) == true && CheckedShape is { } selected ? selected : Shape;
     private bool UsesRoundOutline => Shape is not null && (CanMorphCorners && _shapeMorph is { } morph
@@ -435,8 +437,7 @@ public sealed class MaterialSurface : Control, ICustomHitTest
         {
             if (CornerShape.FromMaterialShape(SelectedPath) is { } cornerShape) return cornerShape;
             var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : .5f;
-            if ((ButtonSurfaceState.GetIsPressed(this) ?? _interactionController?.Interaction.HasFlag(InteractionState.Pressed)) == true
-                && PressedCornerRadius is { } pressed)
+            if (IsShapePressed && PressedCornerRadius is { } pressed)
                 return new CornerShape.Defined(pressed, fullFraction);
             if (ButtonSurfaceState.GetIsChecked(this) == true && ButtonSurfaceState.GetCheckedCornerRadius(this) is { } selected)
                 return new CornerShape.Defined(selected);
@@ -691,9 +692,7 @@ public sealed class MaterialSurface : Control, ICustomHitTest
         }
     }
 
-    internal void OnBorderAnimationConfigurationChanged() => UpdateButtonBorder();
-
-    private void UpdateButtonBorder()
+    internal void UpdateButtonBorder()
     {
         if (ButtonSurfaceState.GetAnimateBorder(this) && _interactionController?.Motion is { } motion
             && !motion.Lifetime.IsCancellationRequested)
@@ -719,6 +718,10 @@ public sealed class MaterialSurface : Control, ICustomHitTest
 
     internal void ResetMotion()
     {
+        _buttonElevation?.Dispose();
+        _buttonElevation = null;
+        _fabElevation?.Dispose();
+        _fabElevation = null;
         _shapeGeneration++;
         _shapeCommitPending = false;
         _shapeInteractionDeferred = false;

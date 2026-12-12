@@ -45,14 +45,13 @@ class TabRowCases {
         ComposeHost(writer,384,180).use { host ->
             val scene=TabScene(config); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(time) }
-            fun times(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun mutate(time:Long,id:String,action:()->Unit) { advance(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun mutate(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
             val target=checkNotNull(scene.tabs[minOf(1,config.count-1)].coordinates)
             val center=target.localToRoot(Offset(target.size.width/2f,target.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(380f,175f)
-            fun input(time:Long,action:String,position:Offset) { advance(time); host.input(action,position); host.draw(); host.frame(time) }
+            fun input(time:Long,action:String,position:Offset) { frameGrid.advanceTo(time); host.input(action,position); host.draw(); host.frame(time) }
             sample("initial")
             when(config.action) {
                 "indicator-width" -> {
@@ -90,10 +89,10 @@ class TabRowCases {
                     mutate(65000,"coalesced-reversal") { scene.firstLabelWidth=24.0; scene.firstLabelWidth=90.0 }; times(80000,96000,128000,400000,1000000)
                 }
                 "space", "enter", "directional" -> {
-                    advance(1000); scene.requester.requestFocus(); host.draw(); sample("focus"); times(16000,80000)
+                    frameGrid.advanceTo(1000); scene.requester.requestFocus(); host.draw(); sample("focus"); times(16000,80000)
                     val key=when(config.action) { "space" -> Key.Spacebar; "directional" -> Key.DirectionRight; else -> Key.Enter }
-                    advance(81000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)); host.scheduler.runCurrent(); host.draw(); host.frame(81000); sample("key-down"); times(96000,160000)
-                    advance(161000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw(); host.frame(161000); sample("key-up"); times(176000,400000,1000000)
+                    frameGrid.advanceTo(81000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)); host.scheduler.runCurrent(); host.draw(); host.frame(81000); sample("key-down"); times(96000,160000)
+                    frameGrid.advanceTo(161000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw(); host.frame(161000); sample("key-up"); times(176000,400000,1000000)
                 }
                 "hover" -> {
                     input(1000,"move",center); sample("hover"); times(16000,80000)
@@ -112,7 +111,7 @@ class TabRowCases {
                     }
                 }
             }
-            advance(1100000); host.draw(); sample("passive-late",false)
+            frameGrid.advanceTo(1100000); host.draw(); sample("passive-late",false)
         }
     }
     internal class TabScene(val config:TabRowConfig) {

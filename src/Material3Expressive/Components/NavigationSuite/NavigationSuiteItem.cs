@@ -25,7 +25,7 @@ public sealed record NavigationSuiteItemColors(NavigationItemColors? NavigationB
     NavigationItemColors? NavigationRail = null, NavigationDrawerItemColors? NavigationDrawer = null);
 
 /// <summary>A controlled Material navigation destination which presents the actual button for its navigation type.</summary>
-public sealed class NavigationSuiteItem : Decorator
+public sealed class NavigationSuiteItem : Decorator, IShortNavigationBarItemHost
 {
     public static readonly StyledProperty<object?> IconProperty =
         AvaloniaProperty.Register<NavigationSuiteItem, object?>(nameof(Icon));
@@ -97,8 +97,11 @@ public sealed class NavigationSuiteItem : Decorator
     private bool _classic;
     private readonly TextBlock _emptyLabel = new() { Text = "" };
 
-    internal ShortNavigationBarItem? ShortItem => Child as ShortNavigationBarItem;
-    internal int TopPaddingPixels(double scale) => _kind == SuiteType.NavigationBar ? Foundation.MathUtils.DipToPx(8, scale) : 0;
+    private const double TallBarItemTopPadding = 8;
+
+    (ShortNavigationBarItem? Item, int Top) IShortNavigationBarItemHost.GetItemForMeasure(double scale) =>
+        (Child as ShortNavigationBarItem, _kind == SuiteType.NavigationBar
+            ? Foundation.MathUtils.DipToPx(TallBarItemTopPadding, scale) : 0);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -180,7 +183,7 @@ public sealed class NavigationSuiteItem : Decorator
         {
             SuiteType.ShortNavigationBarCompact or SuiteType.ShortNavigationBarMedium => new ShortNavigationBarItem(),
             SuiteType.NavigationBar when classic => new NavigationBarItem(),
-            SuiteType.NavigationBar => new ShortNavigationBarItem { Margin = new Thickness(0, 8, 0, 0), Classes = { "suite-traditional" } },
+            SuiteType.NavigationBar => new ShortNavigationBarItem { Margin = new Thickness(0, TallBarItemTopPadding, 0, 0), Classes = { "suite-traditional" } },
             SuiteType.WideNavigationRailCollapsed or SuiteType.WideNavigationRailExpanded => new WideNavigationRailItem(),
             SuiteType.NavigationRail => new NavigationRailItem(),
             SuiteType.NavigationDrawer => new NavigationDrawerItem(),

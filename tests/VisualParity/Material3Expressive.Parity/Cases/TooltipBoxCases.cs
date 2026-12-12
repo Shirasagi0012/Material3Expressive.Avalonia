@@ -170,11 +170,9 @@ public sealed class TooltipBoxCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         Sample("initial"); if (!dynamic) return;
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Show() => _ = state.ShowAsync(MutatePriority.UserInput);
         var center = anchor.TranslatePoint(new Point(12, 12), host.Window)!.Value;
         using var pointer = new Pointer(Pointer.GetNextFreeId(), Enum.Parse<PointerType>(config.PointerKind), true);

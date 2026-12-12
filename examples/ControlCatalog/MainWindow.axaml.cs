@@ -31,11 +31,9 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, NavigationRailItem> _railItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _groupExpansion = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavigationDrawerItem> _subNavEntryItems = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<(CatalogChapter Chapter, CatalogNavEntry Entry)> _flatSearchIndex = [];
 
     private WindowNotificationManager? _notifications;
     private CatalogChapter _currentChapter = null!;
-    private CatalogNavEntry _currentEntry = null!;
     private bool _syncingEnvControls;
 
     public MainWindow() : this(new CatalogEnvironment())
@@ -64,7 +62,6 @@ public partial class MainWindow : Window
             Children = { new CompactDrawerMetricsTokenSource() }
         });
 
-        BuildFlatSearchIndex();
         BuildRail();
         BuildEnvironmentDialogControls();
         SyncEnvironment();
@@ -84,20 +81,6 @@ public partial class MainWindow : Window
             }
 
             return _notifications;
-        }
-    }
-
-    private void BuildFlatSearchIndex()
-    {
-        _flatSearchIndex.Clear();
-        foreach (var chapter in _registry.Chapters)
-        {
-            foreach (var group in chapter.Groups)
-            {
-                _groupExpansion[group.Id] = group.IsExpandedByDefault;
-                foreach (var entry in group.Entries)
-                    _flatSearchIndex.Add((chapter, entry));
-            }
         }
     }
 
@@ -144,7 +127,6 @@ public partial class MainWindow : Window
         var chapterChanged = _currentChapter?.Id != chapter.Id;
 
         _currentChapter = chapter;
-        _currentEntry = entry;
 
         foreach (var (id, railItem) in _railItems)
             railItem.IsSelected = string.Equals(id, chapter.Id, StringComparison.OrdinalIgnoreCase);
@@ -185,7 +167,7 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            var expanded = _groupExpansion.GetValueOrDefault(group.Id, true);
+            var expanded = _groupExpansion.GetValueOrDefault(group.Id, group.IsExpandedByDefault);
             var groupContainer = new StackPanel { Spacing = 0 };
 
             var itemsPanel = new StackPanel
@@ -357,21 +339,7 @@ public partial class MainWindow : Window
     private void RebuildSearchResults(string query)
     {
         SearchResultsPanel.Children.Clear();
-        var trimmed = query.Trim();
-
-        var matches = _flatSearchIndex
-            .Where(item =>
-            {
-                if (string.IsNullOrEmpty(trimmed))
-                    return _registry.GetPage(item.Entry.PageId).IsImplemented;
-
-                return item.Entry.Label.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-                    || item.Entry.Summary.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-                    || item.Chapter.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-                    || (item.Entry.SearchKeywords?.Any(k => k.Contains(trimmed, StringComparison.OrdinalIgnoreCase)) ?? false);
-            })
-            .Take(16)
-            .ToList();
+        var matches = _registry.Search(query).Take(16).ToList();
 
         if (matches.Count == 0)
         {

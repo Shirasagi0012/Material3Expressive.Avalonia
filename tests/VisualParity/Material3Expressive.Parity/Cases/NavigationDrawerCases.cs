@@ -88,12 +88,10 @@ public sealed class NavigationDrawerCases
         var scene = new Scene(host, config); host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         if (config.Action is "escape" or "keyboard") scene.Item.Focus(NavigationMethod.Tab);
         host.Draw();
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Mutate(long time, string id, Action action, bool sample = true) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); if (sample) Sample(id); }
-        void Input(long time, string action, Point p) { Advance(time); scene.Input(action, p); host.Draw(); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Mutate(long time, string id, Action action, bool sample = true) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); if (sample) Sample(id); }
+        void Input(long time, string action, Point p) { host.AdvanceWithFrames(time); scene.Input(action, p); host.Draw(); }
         Sample("initial");
         switch (config.Action)
         {

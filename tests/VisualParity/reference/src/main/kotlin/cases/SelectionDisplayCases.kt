@@ -49,10 +49,9 @@ class SelectionDisplayCases {
             host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(ProbePoint("indicator","indicator",null,
                 probe.geometry().filter{it.name=="box"||it.name=="size"}+text("state",state,definition="selection.display.state")))))
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
-            fun times(vararg values:Long){values.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             if(config.action=="none")return
             if(config.action=="source") {

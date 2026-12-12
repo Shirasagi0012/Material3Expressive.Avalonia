@@ -66,9 +66,7 @@ public sealed class StateSearchInputCases
                 Measurement.Numeric("length", field.Text?.Length ?? 0, "count", definition: "search-input.length")])
         ], image: c.Action == "none")); // Native carets have a separate platform clock.
         Sample("initial"); if (c.Action == "none") return;
-        long next = 16000;
-        void Advance(long target) { while (next <= target) { host.Frame(next); next += 16000; } host.AdvanceTo(target); }
-        void Change(long at, string id, Action action) { Advance(at); action(); host.Draw(); host.Frame(at); Sample(id); }
+        void Change(long at, string id, Action action) { host.AdvanceWithFrames(at); action(); host.Draw(); host.Frame(at); Sample(id); }
         void Key() => host.Window.KeyPress(Avalonia.Input.Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
         Change(1000, "focus", () => field.Focus(NavigationMethod.Tab));
         if (c.InitiallyExpanded) Change(2000, "seed-collapse", () => _ = state.SnapToAsync(0));
@@ -89,13 +87,13 @@ public sealed class StateSearchInputCases
             }
         });
         if (c.Action is "click" or "collapse-pointer" or "reverse") Change(97000, "release", () => host.Input("up", new(60, 40)));
-        foreach (var at in new long[] { 112000, 160000, 240000, 400000, 800000 }) { Advance(at); Sample($"time-{at}"); }
+        foreach (var at in new long[] { 112000, 160000, 240000, 400000, 800000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         if (c.Action == "down" && c.Enabled) Change(801000, "suggestions", Key);
         if (c.Action.StartsWith("collapse-", StringComparison.Ordinal) || c.Action == "reverse")
         {
             Change(801000, "collapse", () => _ = state.AnimateToCollapsedAsync());
             if (c.Action == "reverse") Change(881000, "reverse", () => _ = state.AnimateToExpandedAsync());
-            foreach (var at in new long[] { 896000, 1008000, 1200000, 1600000, 1800000 }) { Advance(at); Sample($"time-{at}"); }
+            foreach (var at in new long[] { 896000, 1008000, 1200000, 1600000, 1800000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         }
     }
 

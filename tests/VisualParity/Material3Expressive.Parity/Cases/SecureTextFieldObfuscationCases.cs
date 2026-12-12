@@ -65,12 +65,6 @@ public sealed class SecureTextFieldObfuscationCases
             }));
         host.Mount(new Grid { Children = { other, field } }); host.Frame(0);
         field.Focus(); host.Draw(); host.Frame(0);
-        long next = 16000;
-        void Advance(long time)
-        {
-            while (next <= time) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id)
         {
             var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
@@ -88,16 +82,16 @@ public sealed class SecureTextFieldObfuscationCases
             foreach (var (name, input) in new[] { ("one", "1"), ("reject-letter", "x"), ("two", "2"),
                 ("insert-four", "3456"), ("reject-seventh", "7"), ("replace-selection", "9") })
             {
-                Advance(time += 16000);
+                host.AdvanceWithFrames(time += 16000);
                 if (name == "replace-selection") field.SelectAll();
                 host.Window.KeyTextInput(input);
                 host.Draw(); host.Frame(time); Sample(name);
             }
-            Advance(time + 1500000); host.Draw(); Sample("hidden");
+            host.AdvanceWithFrames(time + 1500000); host.Draw(); Sample("hidden");
             return;
         }
-        Advance(16000); host.Window.KeyTextInput("a"); host.Draw(); host.Frame(16000); Sample("first-input");
-        Advance(516000);
+        host.AdvanceWithFrames(16000); host.Window.KeyTextInput("a"); host.Draw(); host.Frame(16000); Sample("first-input");
+        host.AdvanceWithFrames(516000);
         switch (config.Action)
         {
             case "replacement": field.SelectAll(); host.Window.KeyTextInput("b"); break;
@@ -112,7 +106,7 @@ public sealed class SecureTextFieldObfuscationCases
         writer.Record(516000, "input", config.Action); host.Draw(); host.Frame(516000); Sample("second-input");
         foreach (var time in new long[] { 532000, 1515000, 1516000, 2015000, 2016000 })
         {
-            Advance(time); host.Draw(); Sample($"time-{time}");
+            host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}");
         }
     }
 }

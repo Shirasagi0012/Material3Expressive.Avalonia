@@ -95,10 +95,8 @@ public sealed class AppBarWithSearchCases
             if (c.Actions) points.Add(new("action", "action-slot", "app-bar", AvaloniaMeasurements.Geometry(action, host.Window).ToArray()));
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
         if (c.Action == "scroll")

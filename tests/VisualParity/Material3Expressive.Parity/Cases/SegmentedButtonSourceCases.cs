@@ -27,12 +27,11 @@ public sealed class SegmentedButtonSourceCases
         var source = new MaterialInteractionSource(); scene.Items[0].InteractionSource = source;
         host.Mount(CaseDefaults.Center(scene.Row)); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
-        Sample("initial"); long time = 0, next = 16000;
+        Sample("initial"); long time = 0;
         void Change(string id, Action action)
         {
             time += 64000;
-            while (next <= time) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(time); action(); writer.Record(time, "source", id); host.Draw(); host.Frame(time); Sample(id);
+            host.AdvanceWithFrames(time); action(); writer.Record(time, "source", id); host.Draw(); host.Frame(time); Sample(id);
         }
         var center = new Rect(scene.Items[0].Bounds.Size).Center;
         var press = new MaterialInteractionEvent.Press(center); var second = new MaterialInteractionEvent.Press(center);

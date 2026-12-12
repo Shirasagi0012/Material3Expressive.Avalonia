@@ -13,10 +13,10 @@ class SegmentedButtonSourceCases {
             val scene=SegmentedButtonCases.Scene(config)
             host.mount{scene.Content()};host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            sample("initial");var time=0L;var next=16000L
+            sample("initial");var time=0L;val frameGrid = FrameGrid(host)
             fun change(id:String,action:()->Unit) {
-                time+=64000;while(next<=time){host.frame(next);next+=16000}
-                host.advanceTo(time);action();writer.record(time,"source",id);host.draw();host.frame(time);sample(id)
+                time+=64000
+                frameGrid.advanceTo(time);action();writer.record(time,"source",id);host.draw();host.frame(time);sample(id)
             }
             var coordinator:Any?=checkNotNull(scene.items[0].coordinates);var center=Offset.Zero
             while(coordinator!=null) {

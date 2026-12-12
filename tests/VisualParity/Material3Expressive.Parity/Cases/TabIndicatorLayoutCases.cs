@@ -48,10 +48,8 @@ public sealed class TabIndicatorLayoutCases
         var config = writer.Metadata.ReadConfig<TabIndicatorLayoutConfig>(); var (scene, indicator) = Create(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, Measure(host, indicator), image));
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         Sample("initial");
         if (config.Action == "reverse")
         {
@@ -64,7 +62,7 @@ public sealed class TabIndicatorLayoutCases
             Change(65000, "grow-first", () => scene.Labels[0].PreferredWidth = 112); Times(80000, 128000, 400000);
             Change(401000, "shrink-first", () => scene.Labels[0].PreferredWidth = 24); Times(416000, 480000, 1000000);
         }
-        Advance(1100000); host.Draw(); Sample("passive-late", false);
+        host.AdvanceWithFrames(1100000); host.Draw(); Sample("passive-late", false);
     }
     private static (TabRowCases.TabScene Scene, LayoutIndicator Indicator) Create(AvaloniaHost host, TabIndicatorLayoutConfig config)
     {

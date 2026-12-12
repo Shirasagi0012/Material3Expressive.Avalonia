@@ -53,8 +53,7 @@ class SecureTextFieldObfuscationCases {
                     }
                 }
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
-            var next=16000L
-            fun advance(time:Long) {while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun semantics(node:Any):List<SemanticsConfiguration> {
                 val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
                 val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
@@ -83,16 +82,16 @@ class SecureTextFieldObfuscationCases {
                 var time=0L
                 for((name,input) in listOf("one" to "1","reject-letter" to "x","two" to "2",
                     "insert-four" to "3456","reject-seventh" to "7","replace-selection" to "9")){
-                    time+=16000;advance(time)
+                    time+=16000;frameGrid.advanceTo(time)
                     if(name=="replace-selection")state.edit{selection=TextRange(0,length)}
                     if(input.length==1)type(input.single()) else insert(input)
                     host.draw();host.frame(time);sample(name)
                 }
-                advance(time+1500000);host.draw();sample("hidden")
+                frameGrid.advanceTo(time+1500000);host.draw();sample("hidden")
                 return@use
             }
-            advance(16000);type('a');host.draw();host.frame(16000);sample("first-input")
-            advance(516000)
+            frameGrid.advanceTo(16000);type('a');host.draw();host.frame(16000);sample("first-input")
+            frameGrid.advanceTo(516000)
             when(c.action) {
                 "replacement"->{state.edit{selection=TextRange(0,length)};type('b')}
                 "multi"->insert("cd")
@@ -104,7 +103,7 @@ class SecureTextFieldObfuscationCases {
                 else->type('b')
             }
             writer.record(516000,"input",c.action);host.draw();host.frame(516000);sample("second-input")
-            listOf(532000L,1515000L,1516000L,2015000L,2016000L).forEach{advance(it);host.draw();sample("time-$it")}
+            listOf(532000L,1515000L,1516000L,2015000L,2016000L).forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}
         }
     }
 }

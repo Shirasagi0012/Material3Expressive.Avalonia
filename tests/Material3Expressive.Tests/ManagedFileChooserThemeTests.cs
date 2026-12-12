@@ -71,10 +71,15 @@ public sealed class ManagedFileChooserThemeTests
         Click(picker, filter);
         Assert.True(filter.IsDropDownOpen);
         Press(picker, Key.Down, PhysicalKey.ArrowDown);
+        var popup = Part<Popup>(filter, "PART_Popup");
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        popup.Closed += (_, _) => closed.SetResult();
         Press(picker, Key.Enter, PhysicalKey.Enter);
         Assert.Equal("All", filter.SelectedItem?.ToString());
         Assert.Contains("other.log", Names(files));
 
+        // The dismiss overlay still intercepts clicks during the filter's exit animation.
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
         Click(picker, Row(quickLinks, "Fixture volume"));
         Assert.Equal(folder, location.Text);
         Click(picker, location);

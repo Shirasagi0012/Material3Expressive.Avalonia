@@ -31,6 +31,28 @@ public class ResultFilesTests
     }
 
     [Fact]
+    public void EmptySamplesAndEmptyPointsEachContributeOneUncomparedObservation()
+    {
+        var expected = Capture("compose",
+            Sample("empty", 0),
+            Sample("point-only", 1, Point()),
+            Sample("measured", 2, Point(Measurement.Numeric("width", 40), Measurement.Numeric("height", 20))));
+        var actual = expected with { Runner = "avalonia" };
+        var (_, read, original) = RoundTrip(expected, actual);
+        Assert.Equal(new Coverage(Equal: 2, Different: 0, NotCompared: 2), original.Coverage);
+        Assert.Equal("notCompared", original.Status);
+        Assert.Equal(original.Coverage, read.Comparison.Coverage);
+        Assert.Equal(original.Status, read.Comparison.Status);
+    }
+
+    [Fact]
+    public void CoverageCountsEachRecognizedStatusWithoutCountingExecutionErrors()
+    {
+        var counts = ResultFiles.Counts(["equal", "different", "error", "withinTolerance", "notCompared", "equal"]);
+        Assert.Equal(new Coverage(Equal: 2, Different: 1, NotCompared: 1, WithinTolerance: 1), counts);
+    }
+
+    [Fact]
     public void SampleFilesPreserveValuesDescriptorsAndDifferencesWithoutDuplicatedCaptures()
     {
         var fields = new[]
@@ -158,6 +180,42 @@ public class ResultFilesTests
         Assert.Equal("notCompared", result.Comparison.Samples[0].Status);
     }
 
+    [Theory]
+    [InlineData("case")]
+    [InlineData("sample")]
+    [InlineData("manifest")]
+    public void PublicResultsRequireThePublishedVersionEvenWithCorrectHashes(string part)
+    {
+        var expected = Capture("compose", Sample("initial", 0, Point(Measurement.Numeric("x", 1))));
+        var (directory, result, _) = RoundTrip(expected, expected with { Runner = "avalonia" });
+        var manifestPath = Path.Combine(directory, "manifest.json");
+        var casePath = Path.Combine(directory, "case.yaml");
+        var samplePath = Path.Combine(directory, result.Samples["initial"]);
+        var manifest = ParityJson.Read<JsonObject>(manifestPath);
+        var document = ResultYaml.Read(casePath);
+        var sample = ResultYaml.Read(samplePath);
+
+        // Pin the wire format independently of the production constants.
+        Assert.Equal(8, manifest["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(8, document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(8, sample["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(4, document["metadata"]!["schemaVersion"]!.GetValue<int>());
+        if (part == "manifest")
+        {
+            manifest["schemaVersion"] = 7;
+            ParityJson.Write(manifestPath, manifest);
+        }
+        else
+        {
+            var target = part == "case" ? document : sample;
+            target["schemaVersion"] = 7;
+            ResultYaml.Write(part == "case" ? casePath : samplePath, target);
+            ResultFiles.Seal(directory);
+            ResultFiles.Verify(directory);
+        }
+        Assert.Throws<InvalidDataException>(() => ResultFiles.Read(directory));
+    }
+
     [Fact]
     public void ResultManifestDetectsMutationAndUnexpectedFiles()
     {
@@ -206,7 +264,9 @@ public class ResultFilesTests
         var a = Image("avalonia", actualDirectory, 129);
         var diff = Path.Combine(source, "comparison");
         var comparison = ParityComparison.Run(Metadata, e, a, expectedDirectory, actualDirectory, diff);
-        var directory = Temp();
+        // Let the report tests read the same YAML and PNGs after both capture sources move.
+        var export = Environment.GetEnvironmentVariable("PARITY_REPORT_TEST_EXPORT");
+        var directory = string.IsNullOrWhiteSpace(export) ? Temp() : Path.Combine(export, "cases", Metadata.Id);
         var published = ResultFiles.Write(directory, Metadata, comparison, e, a, expectedDirectory, actualDirectory, diff);
         Directory.Move(source, source + "-unavailable");
         var result = ResultFiles.Read(directory);

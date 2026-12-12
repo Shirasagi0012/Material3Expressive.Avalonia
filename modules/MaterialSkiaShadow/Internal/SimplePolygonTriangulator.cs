@@ -6,6 +6,7 @@
  */
 
 using SkiaSharp;
+using static MaterialSkiaShadow.Internal.PolygonGeometry;
 
 namespace MaterialSkiaShadow.Internal;
 
@@ -16,8 +17,6 @@ internal static class SimplePolygonTriangulator
         if (points.Count < 3 || points.Count >= ushort.MaxValue)
             return false;
         var bounds = new SKRect(points[0].X, points[0].Y, points[0].X, points[0].Y);
-        var area = 0f;
-        var previousVector = Subtract(points[1], points[0]);
         for (var index = 0; index < points.Count; index++)
         {
             var point = points[index];
@@ -27,18 +26,10 @@ internal static class SimplePolygonTriangulator
             bounds.Top = MathF.Min(bounds.Top, point.Y);
             bounds.Right = MathF.Max(bounds.Right, point.X);
             bounds.Bottom = MathF.Max(bounds.Bottom, point.Y);
-            if (index >= 2)
-            {
-                var vector = Subtract(point, points[0]);
-                area += Cross(previousVector, vector);
-                previousVector = vector;
-            }
         }
-        const float nearlyZero = 1f / 4096f;
-        const float crossTolerance = nearlyZero * nearlyZero;
-        if (MathF.Abs(area) <= crossTolerance)
+        var winding = Winding(points);
+        if (winding == 0)
             return false;
-        var winding = area > 0 ? 1 : -1;
         if (!float.IsFinite(bounds.Width) || !float.IsFinite(bounds.Height))
             return false;
         var horizontal = MathF.Sqrt(points.Count * bounds.Width / bounds.Height);
@@ -69,7 +60,7 @@ internal static class SimplePolygonTriangulator
             next[index] = (index + 1) % points.Count;
             reflex[index] = winding * Cross(
                 Subtract(points[index], points[previous[index]]),
-                Subtract(points[next[index]], points[index])) <= crossTolerance;
+                Subtract(points[next[index]], points[index])) <= CrossTolerance;
             nodes[index] = new LinkedListNode<int>(index);
         }
         for (var index = 0; index < points.Count; index++)
@@ -86,7 +77,7 @@ internal static class SimplePolygonTriangulator
         {
             if (reflex[index] && winding * Cross(
                     Subtract(points[index], points[previous[index]]),
-                    Subtract(points[next[index]], points[index])) > crossTolerance)
+                    Subtract(points[next[index]], points[index])) > CrossTolerance)
             {
                 reflex[index] = false;
                 cells[Hash(index)].Remove(nodes[index]);
@@ -154,12 +145,8 @@ internal static class SimplePolygonTriangulator
         var v0 = Subtract(second, first);
         var v1 = Subtract(third, second);
         var normal = Cross(v0, v1);
-        const float tolerance = 1f / 4096f;
-        return normal * Cross(v0, Subtract(point, first)) >= tolerance &&
-               normal * Cross(v1, Subtract(point, second)) >= tolerance &&
-               normal * Cross(Subtract(first, third), Subtract(point, third)) >= tolerance;
+        return normal * Cross(v0, Subtract(point, first)) >= NearlyZero &&
+               normal * Cross(v1, Subtract(point, second)) >= NearlyZero &&
+               normal * Cross(Subtract(first, third), Subtract(point, third)) >= NearlyZero;
     }
-
-    private static SKPoint Subtract(SKPoint first, SKPoint second) => new(first.X - second.X, first.Y - second.Y);
-    private static float Cross(SKPoint first, SKPoint second) => first.X * second.Y - first.Y * second.X;
 }

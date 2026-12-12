@@ -29,7 +29,7 @@ public sealed class CaptureWriter(
 
     public Capture Finish()
     {
-        var capture = new Capture(4, "avalonia", Metadata.Id, ParityJson.Hash(input),
+        var capture = new Capture(Capture.CurrentSchemaVersion, "avalonia", Metadata.Id, ParityJson.Hash(input),
             ParityJson.Hash(Path.Combine(root, "docs/upstream-baseline.json")),
             environment is null ? EnvironmentInfo.Read(root) : new(environment),
             samples.ToArray(), trace.ToArray(), Errors.ToArray());

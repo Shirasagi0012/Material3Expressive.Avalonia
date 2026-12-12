@@ -29,8 +29,6 @@ public sealed class ButtonInkCases
         button.Theme = (ControlTheme)host.Window.FindResource($"Material{config.Style}ButtonTheme")!;
         MaterialButton.SetInteractionSource(button, source);
         host.Mount(CaseDefaults.Center(button)); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             var brush = (ISolidColorBrush)marker.Paint!;
@@ -38,8 +36,8 @@ public sealed class ButtonInkCases
                 [Measurement.Vector("color", "color", [brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A],
                     "srgba8", "none", "properties", "button.content.painted-solid-srgba8")])]));
         }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         var hover = new MaterialInteractionEvent.HoverEnter();
         var press = new MaterialInteractionEvent.Press(new Point(52, 24));
         Sample("initial"); Change(1000, "hover", () => source.Emit(hover)); At(16000); At(64000);

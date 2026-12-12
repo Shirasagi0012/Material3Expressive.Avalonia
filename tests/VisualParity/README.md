@@ -104,6 +104,9 @@ ARM64/macOS 不在此入口支持范围内。Linux 可运行并不表示与 Wind
 已显式完成 restore 的环境可以传 `-NoRestore`，跳过脚本的 NuGet restore；它不会跳过构建或 Gradle 的严格校验。
 
 Avalonia 捕获端通过 ProjectReference 使用仓内 ComposeAnimation.TestSupport，修改动画源码后直接重新构建。
+`docked-search-results` 通过[捕获项目](Material3Expressive.Parity/Material3Expressive.Parity.csproj)链接 Catalog 的
+`SearchBarDemo.axaml`、代码后置和 `SearchDemoContent.cs`。两端使用同一份演示源码和编译绑定设置，
+捕获端无需构建整个桌面应用。修改这些文件后用 `DockedSearchFixtureTests` 检查事件绑定，再运行该用例族。
 `Material3Expressive.Parity/packages.lock.json` 记录外部包与仓内项目依赖；变更依赖后用
 `dotnet restore Material3Expressive.slnx --force-evaluate` 更新。
 参考源码与制品版本按 [`upstream-baseline.json`](../../docs/upstream-baseline.json) 固定。
@@ -175,6 +178,7 @@ Compose 宿主的 `draw()` 在绘制后提交 snapshot 通知，再检查公开�
 ### 文件版本
 
 公开结果与 run 索引为 **schema 8**（含 withinTolerance 与 Raster 容差证据），用例元数据为 **schema 4**（suite/scenario 与必需的对象 config），双端采集协议为 **schema 4**。
+运行器用 `CaseMetadata`、`Capture` 和 `ResultFiles` 分别管理用例元数据、采集协议和公开结果的版本。
 运行器与报告只读取当前格式。旧元数据和结果需重新运行生成。
 case manifest 包含所有权威数据和图像，排除 manifest 本身和派生的 overview.md。
 报告插件校验被请求产物的 schema 和 SHA256；前端校验样本身份，Worker 校验 PNG 尺寸及其像素统计与记录的一致性。
@@ -225,6 +229,21 @@ C# 控件库的实现和 DLL 不参与 Compose 参考身份；配置按冻结的
 comparison、export、selfTest（适用时）、total；run 另记录 startup 和执行 wall。
 外层脚本构建及首次冻结构建的开销不包含在执行 wall 内。当前没有自动重试、断点续跑、分布式调度或共享结果库。
 
+### 排查构建快照
+
+Windows 上加载 `libHarfBuzzSharp` 时报 `0x800700CE`，可先检查冻结目录下本机库的完整路径。
+若路径过长，换到根路径较短的工作树重试。调整 `--output` 不会缩短构建快照的路径。
+
+相同 Kotlin 源码经增量编译和全量编译后，生成的类文件可能不同。
+核对参考身份时可比较清单中 `environment.runnerJarSha256` 的值。
+如需排除增量编译的影响，可在 `tests/VisualParity/reference` 执行以下命令，Linux 将 `./gradlew.bat` 换成 `sh ./gradlew`。
+
+```powershell
+./gradlew.bat hostTest installDist --rerun-tasks --no-build-cache '-Pkotlin.incremental=false' --dependency-verification strict
+```
+
+回到仓库根目录后，按原筛选条件重新运行 `prepare-reference`。参考是否可复用仍由工具按实际产物校验。
+
 ## 报告应用
 
 默认只枚举 `artifacts/visual-parity/runs/` 的直接子目录，且必须有当前版本的 `run.yaml`。
@@ -248,6 +267,13 @@ npm --prefix tests/VisualParity/report run preview
 ```
 
 `preview` 也启用产物插件，浏览构建后的同一个应用。`dist/` 是应用构建结果，不写入每个 run。
+
+CI 让 .NET 的 `RasterAssetsRemainIndependentAfterCaptureSourcesAreMoved` 测试把两像素用例写入
+`PARITY_REPORT_TEST_EXPORT` 指定的新目录下的 `cases/test.files`。前端测试通过
+`PARITY_REPORT_TEST_RUN` 读取同一根目录。该检查使用正式结果写入器和读图逻辑，无需 JVM。
+本地可直接把 `PARITY_REPORT_TEST_RUN` 指向有成对截图的完整运行目录，执行 `npm --prefix tests/VisualParity/report test`
+复核截图与区域指标。已有运行目录只用于读取，导出变量仅供 .NET 测试生成新用例。
+
 PNG 固定为 sRGB 8-bit straight alpha，取色通过 fast-png 直接解码，Canvas 只负责展示。
 阈值和区域分析是诊断视图，不修改运行时判断；整数超出 JavaScript 安全范围时保留 BigInt，原始值不舍入。
 

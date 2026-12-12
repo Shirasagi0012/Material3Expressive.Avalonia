@@ -50,10 +50,8 @@ public sealed class CheckBoxPathEffectCases
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new ProbePoint("checkbox", "checkbox", null,
             [.. AvaloniaMeasurements.Geometry(box, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("state", box.IsChecked switch { false => 0, true => 1, null => 2 }, "enum", definition: "checkbox.toggle-state")]) ]));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
-        void Change(long time, string id, Action change) { Advance(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         Sample("initial");
         if (config.Action == "none") return;
         if (config.Action == "replace")

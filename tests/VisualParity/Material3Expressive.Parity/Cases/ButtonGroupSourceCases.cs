@@ -36,12 +36,6 @@ public sealed class ButtonGroupSourceCases
         var canvas = new Canvas { Background = Brushes.White, Children = { group } };
         Canvas.SetLeft(group, 32); Canvas.SetTop(group, 32);
         host.Mount(canvas); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long time)
-        {
-            while (next <= time) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id)
         {
             var points = new List<ProbePoint>();
@@ -57,11 +51,11 @@ public sealed class ButtonGroupSourceCases
         }
         void Change(long time, string id, Action action)
         {
-            Advance(time); action(); writer.Record(time, "source", id); host.Draw(); host.Frame(time); Sample(id);
+            host.AdvanceWithFrames(time); action(); writer.Record(time, "source", id); host.Draw(); host.Frame(time); Sample(id);
         }
         void Times(params long[] times)
         {
-            foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+            foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         }
         var press = new MaterialInteractionEvent.Press(default);
         var second = new MaterialInteractionEvent.Press(default);

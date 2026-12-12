@@ -90,13 +90,11 @@ public sealed class NativeMenuLayoutCases
         ProbePoint Geometry(string id, Control control) => new(id, id, null,
             AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size").ToArray());
         Sample("initial"); if (!dynamic) return;
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), host.Window)!.Value;
-        Advance(1000); host.Input("move", center); host.Draw();
-        Advance(2000); host.Input("down", center); host.Draw(); Sample("pressed"); Times(16000, 32000, 48000, 64000);
-        Advance(65000); host.Input("up", center); host.Draw(); Sample("released"); Times(80000, 240000, 400000);
+        host.AdvanceWithFrames(1000); host.Input("move", center); host.Draw();
+        host.AdvanceWithFrames(2000); host.Input("down", center); host.Draw(); Sample("pressed"); Times(16000, 32000, 48000, 64000);
+        host.AdvanceWithFrames(65000); host.Input("up", center); host.Draw(); Sample("released"); Times(80000, 240000, 400000);
     }
 
     // A geometric icon consumes the same inherited size hint as MaterialSymbol, avoiding font rasterization.

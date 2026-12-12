@@ -85,8 +85,7 @@ class InteractiveSurfaceCases {
                 }
             }
             host.frame(-1000); host.frame(0)
-            var next = 16000L
-            fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id: String) {
                 val points = mutableListOf(ProbePoint("state", "state", null, listOf(
                     number("clicks", clicks.toDouble(), "count", definition = "surface.activation-count"),
@@ -99,10 +98,10 @@ class InteractiveSurfaceCases {
                 writer.submit(host.snapshot(id, id, points, image = id != "time-32000"))
             }
             fun change(time: Long, id: String, action: () -> Unit) {
-                advance(time); action(); writer.record(time, "mutation", id); host.draw(); host.frame(time); sample(id)
+                frameGrid.advanceTo(time); action(); writer.record(time, "mutation", id); host.draw(); host.frame(time); sample(id)
             }
-            fun times(vararg times: Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun input(time: Long, operation: String, position: Offset) { advance(time); host.input(operation, position); host.draw() }
+            fun times(vararg times: Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun input(time: Long, operation: String, position: Offset) { frameGrid.advanceTo(time); host.input(operation, position); host.draw() }
             val center = Offset(120f, 80f)
             val outside = Offset(8f, 8f)
             sample("initial"); if (!dynamic) return

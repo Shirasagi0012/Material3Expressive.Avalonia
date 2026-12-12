@@ -20,20 +20,7 @@ public class NavigationBarItem : Button
     public static readonly StyledProperty<MaterialInteractionSource?> InteractionSourceProperty =
         AvaloniaProperty.Register<NavigationBarItem, MaterialInteractionSource?>(nameof(InteractionSource));
     public MaterialInteractionSource? InteractionSource { get => GetValue(InteractionSourceProperty); set => SetValue(InteractionSourceProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
-
-    private void ConnectSource()
-    {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        _source = source;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
-    }
+    private IndicationSourceBinding _indicationSource;
 
     public static readonly StyledProperty<object?> IconProperty =
         AvaloniaProperty.Register<NavigationBarItem, object?>(nameof(Icon), null);
@@ -93,8 +80,7 @@ public class NavigationBarItem : Button
     private ContentPresenter? _label;
     private Border? _indicator;
     private NavigationBarItemAutomationPeer? _peer;
-    private Key? _activationKey;
-    private bool _suppressKeyboardClick;
+    private SelectableKeyActivation _activation;
 
     public NavigationBarItem()
     {
@@ -108,7 +94,7 @@ public class NavigationBarItem : Button
             var itemWidth = Foundation.MathUtils.DipToPx((float)Bounds.Width, (float)scale);
             return new Point(origin.X - (itemWidth - indicatorWidth) / (2 * scale), origin.Y - 12);
         };
-        LostFocus += (_, _) => _activationKey = null;
+        LostFocus += (_, _) => _activation.Cancel();
     }
 
     protected override Type StyleKeyOverride => typeof(NavigationBarItem);
@@ -126,9 +112,7 @@ public class NavigationBarItem : Button
         if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
         _layout = e.NameScope.Find<NavigationBarItemLayout>("PART_Layout");
         if (_layout is not null) _layout.PropertyChanged += MotionConfigurationChanged;
-        _icon = e.NameScope.Find<ContentPresenter>("PART_Icon");
-        _label = e.NameScope.Find<ContentPresenter>("PART_Label");
-        _indicator = e.NameScope.Find<Border>("PART_Indicator");
+        (_icon, _label, _indicator) = NavigationItemPresenters.Find(e.NameScope);
         if (_indicator is not null) _indicator.Background = new SolidColorBrush(IndicatorColor);
         InitializeMotion();
     }
@@ -136,7 +120,7 @@ public class NavigationBarItem : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (_layout is not null)
         {
             _layout.PropertyChanged -= MotionConfigurationChanged;
@@ -147,10 +131,9 @@ public class NavigationBarItem : Button
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        _source = null;
+        _indicationSource.Disconnect(this);
         ReleaseMotion();
-        _activationKey = null;
+        _activation.Cancel();
         if (_layout is not null)
             _layout.PropertyChanged -= MotionConfigurationChanged;
         base.OnDetachedFromVisualTree(e);
@@ -159,7 +142,8 @@ public class NavigationBarItem : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty)
+            _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
         if (change.Property == IsSelectedProperty)
         {
             PseudoClasses.Set(":selected", IsSelected);
@@ -191,42 +175,7 @@ public class NavigationBarItem : Button
         // These connections belong to this template's animation identity and are released with it.
         animation.IndicatorOpacity.Bind(layout, NavigationBarItemLayout.AlphaProgressProperty);
         animation.IndicatorSize.Bind(layout, NavigationBarItemLayout.SizeProgressProperty);
-        var labelWasPlaced = animation.IndicatorSize.Value > 0;
-        animation.IndicatorOpacity.ValueChanged += ApplyIndicatorOpacity;
-        animation.IndicatorSize.ValueChanged += OnIndicatorSizeChanged;
-        animation.IconColor.ValueChanged += ApplyIconColor;
-        animation.TextColor.ValueChanged += ApplyTextColor;
-
-        ApplyIndicatorOpacity(animation.IndicatorOpacity.Value);
-        ApplyIconColor(animation.IconColor.Value);
-        ApplyTextColor(animation.TextColor.Value);
-        UpdateIconSemantics();
-
-        void ApplyIndicatorOpacity(float opacity)
-        {
-            if (_indicator is not null)
-                _indicator.Opacity = Math.Clamp(opacity, 0, 1);
-        }
-
-        void OnIndicatorSizeChanged(float progress)
-        {
-            var labelIsPlaced = progress > 0;
-            if (labelWasPlaced != labelIsPlaced)
-                _peer?.RefreshChildren();
-            labelWasPlaced = labelIsPlaced;
-        }
-
-        void ApplyIconColor(Color color)
-        {
-            if (_icon is not null)
-                _icon.Foreground = new SolidColorBrush(color);
-        }
-
-        void ApplyTextColor(Color color)
-        {
-            if (_label is not null)
-                _label.Foreground = new SolidColorBrush(color);
-        }
+        NavigationItemPresenters.Bind(animation, () => (_icon, _label, _indicator), UpdateIconSemantics);
     }
 
     private void ReleaseMotion()
@@ -248,43 +197,11 @@ public class NavigationBarItem : Button
 
     protected override AutomationPeer OnCreateAutomationPeer() => _peer = new NavigationBarItemAutomationPeer(this);
 
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        // Compose selectable invokes on key-up for both activation keys; Avalonia
-        // Button invokes Enter on key-down. Keep the upstream press/release order.
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key;
-            // Reuse Button's Space path to maintain its read-only IsPressed state.
-            // The shared controller already received the original physical key event.
-            _suppressKeyboardClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            return;
-        }
-        base.OnKeyDown(e);
-    }
-
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null;
-            _suppressKeyboardClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            if (invoke) OnClick();
-            return;
-        }
-        base.OnKeyUp(e);
-    }
-
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
     protected override void OnClick()
     {
-        if (!_suppressKeyboardClick) base.OnClick();
+        if (!_activation.SuppressClick) base.OnClick();
     }
 
     private sealed class NavigationBarItemAutomationPeer(NavigationBarItem owner) : ButtonAutomationPeer(owner), ISelectionItemProvider
@@ -296,17 +213,9 @@ public class NavigationBarItem : Button
         public void AddToSelection() => Invoke();
         // Upstream selectable exposes a click action, not an independent deselection action.
         public void RemoveFromSelection() { }
-        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
-        {
-            var clearIcon = owner.Label is not null && (owner.AlwaysShowLabel || owner.IsSelected);
-            var labelPlaced = owner.Label is not null && (owner.AlwaysShowLabel || owner._layout?.SizeProgress > 0);
-            // Deselection restores icon semantics immediately, while the label remains
-            // placed (and semantic) until its outgoing size animation reaches zero.
-            return new[] { clearIcon ? null : owner._icon, labelPlaced ? owner._label : null }
-                .OfType<ContentPresenter>()
-                .SelectMany(presenter => ControlAutomationPeer.CreatePeerForElement(presenter)?.GetChildren() ?? [])
-                .ToArray();
-        }
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() =>
+            NavigationItemPresenters.GetAutomationChildren(owner._icon, owner._label,
+                owner.Label is not null, owner.AlwaysShowLabel, owner.IsSelected, owner._layout?.SizeProgress);
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
         protected override string GetClassNameCore() => nameof(NavigationBarItem);
         protected override string? GetNameCore() =>

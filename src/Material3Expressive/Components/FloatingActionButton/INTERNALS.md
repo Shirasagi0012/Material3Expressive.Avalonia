@@ -83,7 +83,7 @@ Classic 稳态展开时按当前实测整数宽度同步保存值，避免旧动
 Elevation 记录最后一个实际 press/focus/hover，而非仅从相同高度倒推状态。
 Tonal elevation 固定使用配置 Default；更换配置只在当前交互的目标高度改变时 snap，
 仅修改其他状态的高度不会提前结束正在运行的动画。
-动画优先级绑定随 scope 释放，不能让多个 FAB 共用运行状态。
+[Surface 高度绑定](../Surface/MaterialSurface.Elevation.cs) 随挂载作用域释放，不能让多个 FAB 共用运行状态。
 交互流直接启动 elevation 动画，不额外排队一个重组帧；elevation 配置变更独立进入帧末提交。
 运行值使用 Float Animatable，端点与中断值按 Dp 存储；共享 easing 求解器的精度边界保持不变。
 `BindFrameCommittedValue` 先捕获本批显示高度，再执行 `ScheduleFrameCommit` 中的配置更新。

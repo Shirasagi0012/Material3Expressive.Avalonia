@@ -107,15 +107,14 @@ class ToggleFabIconCases {
                 ProbePoint("fab","fab",null,fab.geometry().filter {it.name=="box"||it.name=="size"}+number("checkedProgress",progressReader().toDouble(),"ratio",category="motion",definition="fab.checked-progress")),
                 ProbePoint("icon","icon","fab",icon.geometry().filter {it.name=="box"||it.name=="size"}+number("drawingWidth",drawingWidthReader().toDouble(),"dip",definition="icon.source.red-rectangle-width")))))
             sample("initial")
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             if(c.action!="none") {
-                advance(1000)
+                frameGrid.advanceTo(1000)
                 when(c.action){"source"->source="bitmap";"drawing","drawing-repaint"->narrow=true;else->checked=!checked}
                 host.frame(1000);sample("changed");at(16000);at(64000)
-                if(c.action=="reverse"){advance(65000);checked=!checked;host.frame(65000);sample("reversed")}
-                if(c.action=="drawing-repaint"){advance(65000);checked=true;host.frame(65000);sample("repaint")}
+                if(c.action=="reverse"){frameGrid.advanceTo(65000);checked=!checked;host.frame(65000);sample("reversed")}
+                if(c.action=="drawing-repaint"){frameGrid.advanceTo(65000);checked=true;host.frame(65000);sample("repaint")}
                 at(96000);at(160000);at(320000);at(800000)
             }
         }

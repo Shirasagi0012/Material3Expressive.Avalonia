@@ -39,10 +39,8 @@ public sealed class FabSourceCases
                     definition: "fab.shadow-elevation", source: "MaterialSurface.ShadowElevation consumed by DrawShadow")] };
             writer.Submit(host.Snapshot(id, id, points));
         }
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "source", id); host.Draw(); Sample(id); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "source", id); host.Draw(); Sample(id); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         Sample("initial");
         var center = new Rect(fab.Bounds.Size).Center;
         var first = new MaterialInteractionEvent.Press(center); var second = new MaterialInteractionEvent.Press(center);

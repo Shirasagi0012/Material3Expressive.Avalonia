@@ -84,16 +84,14 @@ public sealed class ListItemLongClickCases
                 Measurement.Flag("selected", item.Selected, definition: "list-item.selected")])];
         }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, Measure()));
-        var next = 16000L;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action mutation)
         {
-            Advance(time);
+            host.AdvanceWithFrames(time);
             mutation();
             writer.Record(time, "mutation", id);
             host.Draw();
         }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         void Invoke() { if (Action() is IInvokeProvider action) action.Invoke(); }
         Sample("initial");
         // Invoke the actual provider even for a disabled row. Core's raw semantics callback

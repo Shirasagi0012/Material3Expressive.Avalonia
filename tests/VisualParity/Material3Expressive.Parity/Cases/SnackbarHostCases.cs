@@ -45,12 +45,6 @@ public sealed class SnackbarHostCases
         var root = new Canvas { Background = Brushes.White, FlowDirection = FlowDirection.LeftToRight, Children = { snackbarHost } };
         Canvas.SetLeft(snackbarHost, 16); Canvas.SetTop(snackbarHost, 16);
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        long nextFrame = 16000;
-        void Advance(long time)
-        {
-            while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; }
-            host.AdvanceTo(time);
-        }
         void Sample(string id)
         {
             var layers = snackbarHost.GetVisualDescendants().OfType<ContentPresenter>()
@@ -70,12 +64,11 @@ public sealed class SnackbarHostCases
                     Measurement.Numeric("scale", layer.RenderTransform!.Value.M11, "ratio", category: "motion")]));
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Wait(long time, string id)
         {
             host.AdvanceTo(time); host.Draw(); Sample(id);
-            nextFrame = (time / 16000 + 1) * 16000;
         }
         void Show(string message, CancellationToken token) => tasks.Add(snackbarHost.State.ShowSnackbarAsync(message,
             config.Action == "timeout-policy-text" ? null : "action", duration: config.Action.StartsWith("timeout")
@@ -112,13 +105,13 @@ public sealed class SnackbarHostCases
                 }
                 Wait(deadline - 1000, "before-deadline");
                 Wait(deadline, "deadline-no-frame");
-                var commit = nextFrame;
+                var commit = host.NextGridFrameUs;
                 Times(commit, commit + 16000, commit + 64000, commit + 400000);
                 if (config.Action == "timeout-queue")
                 {
                     Wait(commit + 3999000, "second-before-deadline");
                     Wait(commit + 4000000, "second-deadline-no-frame");
-                    Times(nextFrame, nextFrame + 400000);
+                    Times(host.NextGridFrameUs, host.NextGridFrameUs + 400000);
                 }
             }
             else if (config.Action == "interrupt")

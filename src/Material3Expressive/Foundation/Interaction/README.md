@@ -39,6 +39,10 @@ MaterialInteraction.SetFocusRingInnerColor(panel, Colors.White);
 首次订阅只观察后续交互，不回放外部 InteractionSource 的旧 starts。
 替换源会结束本控件在旧源上发出的原生交互；保持实际焦点时不向新源补发 Focus，
 后续真正失焦再聚焦才产生新的配对。这对应固定 AndroidX/Core `FocusableNode.update`，不改变实际焦点或输入模式。
+导航项、独立下拉菜单项与 Tab 标题用内部 `IndicationSourceBinding` 保存每个实例的私有源及当前连接。
+首次连接和重新挂载只订阅。换源时先由控制器结束旧输入，再重建反馈。Tab 标题按实际关联的 Tab 或 TabItem
+连接，颜色过渡仍由标题持有。另有形状、高度或键盘激活收集器的组件保留各自取消和重订阅的顺序。
+
 Desktop 焦点过滤计数属于各次订阅，重建或卸载时清除。固定 Core 收到订阅前 Focus 的
 Unfocus 时仍直接递减计数；因此新订阅先收到旧 Unfocus 后，第一个新 Focus 可能被过滤。
 这是固定上游的边界行为，由 `source-old-end` 双端用例保留，不把旧计数带入新订阅来补偿。
@@ -60,6 +64,20 @@ Slider / RangeSlider 由拇指核心尺寸向外预留焦点环，并在轨道�
 维护职责、验证入口和限制见 [架构说明](../../../../docs/ARCHITECTURE.md)，
 组件特殊结构见 [Surface](../../Components/Surface/INTERNALS.md) 和
 [Switch](../../Components/Switch/INTERNALS.md)。
+
+## 选择项的键盘激活
+
+按[反馈与激活的职责划分](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)，
+`MaterialInteractionController` 只观察物理按键并维护反馈。五种导航项、`Tab` 和
+`SegmentedButton` 各自持有一个 [SelectableKeyActivation](SelectableKeyActivation.cs) 字段，
+直接在按键重写中调用它。原生 Button 按下 Enter 就会点击，因此这些控件借用 Space 路径维护
+`IsPressed`，在转发期间抑制原生点击，匹配的键释放且仍聚焦、可用时才调用自己的 `OnClick`。
+失焦、卸载和禁用时的取消条件仍由各控件决定。
+
+现有选择项只记住第一个激活键，释放任一激活键就清空记录。固定版本 Compose 的
+`Clickable.kt` 按键码分别跟踪，这是同时按住 Enter 和 Space 时的既有差异。
+`ClickableSurface` 有独立的多键处理，普通 Button 保留原生行为。交错按键和失焦由
+[SelectableKeyActivationTests](../../../../tests/Material3Expressive.Tests/SelectableKeyActivationTests.cs) 覆盖。
 
 ## 验证入口
 

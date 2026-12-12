@@ -33,11 +33,9 @@ public sealed class IconButtonSourceCases
         host.Draw(); host.Frame(-1000); host.Frame(0);
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
         Sample("initial");
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
-        { Advance(time); action(); writer.Record(time, "source", id); host.Draw(); Sample(id); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
+        { host.AdvanceWithFrames(time); action(); writer.Record(time, "source", id); host.Draw(); Sample(id); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         // The local source uses owner-local DIP. Core uses clickable-local pixels; both emit at
         // the measured visual center, without rewriting any resulting geometry or ripple.
         var center = new Rect(scene.Button.Bounds.Size).Center;

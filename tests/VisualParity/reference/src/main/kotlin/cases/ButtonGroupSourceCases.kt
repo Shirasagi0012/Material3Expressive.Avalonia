@@ -49,11 +49,7 @@ class ButtonGroupSourceCases {
                 }
             }
             host.frame(-1000); host.frame(0)
-            var next = 16000L
-            fun advance(time: Long) {
-                while (next <= time) { host.frame(next); next += 16000 }
-                host.advanceTo(time)
-            }
+            val frameGrid = FrameGrid(host)
             fun sample(id: String) {
                 val points = mutableListOf<ProbePoint>()
                 if (attached) {
@@ -65,10 +61,10 @@ class ButtonGroupSourceCases {
                 writer.submit(host.snapshot(id, id, points, image = id != "time-32000"))
             }
             fun change(time: Long, id: String, action: () -> Unit) {
-                advance(time); action(); writer.record(time, "source", id); host.draw(); host.frame(time); sample(id)
+                frameGrid.advanceTo(time); action(); writer.record(time, "source", id); host.draw(); host.frame(time); sample(id)
             }
             fun times(vararg times: Long) {
-                times.forEach { advance(it); host.draw(); sample("time-$it") }
+                times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") }
             }
             val press = PressInteraction.Press(Offset.Zero)
             val second = PressInteraction.Press(Offset.Zero)

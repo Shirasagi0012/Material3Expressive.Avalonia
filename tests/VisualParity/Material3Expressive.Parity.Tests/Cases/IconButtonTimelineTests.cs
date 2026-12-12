@@ -73,13 +73,10 @@ public partial class ParityTests
     static double[] Radii(Sample sample) => sample.Points.Single(p => p.Id == "container")
         .Measurements.Single(m => m.Name == "cornerRadii").Numbers!;
 
-    static async Task<(Capture Capture, string Directory)> CaptureIconButton(IconButtonConfig config, bool extraImages = false)
+    static Task<(Capture Capture, string Directory)> CaptureIconButton(IconButtonConfig config, bool extraImages = false)
     {
-        var root = Program.FindRoot();
         var metadata = CaseMetadata.Create("icon-button.fixture", "IconButton vector fixture", "icon-button", config.Action == "none" ? "static" : "behavior", config);
-        var input = Path.Combine(Temp(), "case.json"); ParityJson.Write(input, metadata);
-        var directory = Temp(); var writer = new CaptureWriter(metadata, input, directory, root, extraImages);
-        if (config.Action == "none") await new IconButtonCases().Static(writer); else await new IconButtonCases().Behavior(writer);
-        var capture = writer.Finish(); ParityJson.Verify(directory); return (capture, directory);
+        var cases = new IconButtonCases();
+        return Actual(config.Action == "none" ? cases.Static : cases.Behavior, extraImages, metadata);
     }
 }

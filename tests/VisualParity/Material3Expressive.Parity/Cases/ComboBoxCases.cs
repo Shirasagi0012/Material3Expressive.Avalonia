@@ -79,9 +79,7 @@ public sealed class ComboBoxCases
         if (menu)
         {
             // Observe both opened menus after the same enter-transition timeline.
-            long next = 16000;
-            while (next <= 800000) { host.Frame(next); next += 16000; }
-            host.AdvanceTo(800000);
+            host.AdvanceWithFrames(800000);
         }
         writer.Submit(host.Snapshot("initial", "initial", scene.Measure()));
     }
@@ -98,11 +96,9 @@ public sealed class ComboBoxCases
         // Focus can move a platform caret on the editable path. These cases stay non-editable;
         // error and theme keep raster, and the others record geometry and label progress.
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: config.Action is "error" or "theme" || config.ExpandedAlign != "Start" || config.Affixes != "none" || config.Shape != "none" || config.Trailing != "arrow" || config.ScopeLabel));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action change)
         {
-            Advance(time);
+            host.AdvanceWithFrames(time);
             change();
             writer.Record(time, "mutation", id);
             host.Draw();
@@ -117,10 +113,10 @@ public sealed class ComboBoxCases
             else if (config.Action == "shape") MaterialComboBox.SetShape(scene.Box, MaterialShapeCases.CreateShape("percent"));
             else scene.Box.Focus();
         });
-        foreach (var time in new long[] { 16000, 32000, 64000 }) { Advance(time); Sample($"time-{time}"); }
+        foreach (var time in new long[] { 16000, 32000, 64000 }) { host.AdvanceWithFrames(time); Sample($"time-{time}"); }
         if (config.Action == "reverse") Change(65000, "reverse", () => scene.FocusTarget.Focus());
         if (config.Action == "disable") Change(65000, "disable", () => scene.Box.IsEnabled = false);
-        foreach (var time in new long[] { 96000, 160000, 240000, 400000, 800000 }) { Advance(time); Sample($"time-{time}"); }
+        foreach (var time in new long[] { 96000, 160000, 240000, 400000, 800000 }) { host.AdvanceWithFrames(time); Sample($"time-{time}"); }
     }
 
     internal static void InstallOverlay(AvaloniaHost host)
@@ -381,7 +377,6 @@ public sealed class ComboBoxMenuMotionCases
         host.Frame(-1000);
         host.Frame(0);
         var popup = scene.Box.GetVisualDescendants().OfType<Popup>().Single();
-        long nextFrame = 16000;
         void Sample(string id)
         {
             var layer = popup.Child!;
@@ -395,8 +390,7 @@ public sealed class ComboBoxMenuMotionCases
         }
         void At(long time, string id, bool? expanded = null)
         {
-            while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; }
-            host.AdvanceTo(time);
+            host.AdvanceWithFrames(time);
             if (expanded is { } open)
             {
                 scene.Box.IsDropDownOpen = open;

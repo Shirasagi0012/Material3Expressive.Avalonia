@@ -114,13 +114,11 @@ public sealed class AppBarCases
         var c = writer.Metadata.ReadConfig<AppBarConfig>(); var scene = new Scene(host, c);
         host.Mount(scene.Scope); scene.SetFraction(); host.Frame(0);
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(true), image));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         // Apply the mutation before the composition/animation frame, then place/draw it.
         // A pre-frame Draw would apply Avalonia properties immediately while Compose
         // configuration still awaited this frame's recomposition.
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Frame(time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Frame(time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         switch (c.Action)
         {
@@ -163,7 +161,7 @@ public sealed class AppBarCases
                 var origin = new Point(300, c.Variant == "bottom" ? 70 : 100);
                 void Input(long time, string action, Point point)
                 {
-                    Advance(time); scene.Input(action, point); writer.Record(time, "input", $"{action} ({point.X},{point.Y})");
+                    host.AdvanceWithFrames(time); scene.Input(action, point); writer.Record(time, "input", $"{action} ({point.X},{point.Y})");
                     host.Frame(time); Sample($"{action}-{time}");
                 }
                 Input(2000, "down", origin); Input(18000, "move", origin + new Point(0, -12)); Input(34000, "move", origin + new Point(0, -28));
@@ -171,7 +169,7 @@ public sealed class AppBarCases
                 Input(c.Action == "drag" ? 90000 : 51000, "up", origin + new Point(0, c.Action == "drag" ? -28 : -44));
                 Times(96000, 160000, 240000, 400000, 800000); break;
         }
-        Advance(900000); Sample("idle", false);
+        host.AdvanceWithFrames(900000); Sample("idle", false);
     }
     private static MaterialHorizontalArrangement ResolveArrangement(string name, double spacing) => name switch
     {

@@ -75,6 +75,11 @@ Compose 内容 lambda 映射为内容对象与模板。宿主提供物理 Window
 
 Bar 与 Rail 共用 [SelectionIndicatorAnimation](../NavigationBar/SelectionIndicatorAnimation.cs)。四条轨迹以 AfterFrame 提交目标，反向时从最后显示值以零速度重启。模板替换或卸载释放轨迹，重挂按当前状态初始化。颜色到画刷的转换与透明度裁限由呈现端完成。见[动画提交与重启](../../../../docs/DECISIONS.md#25-animatedstate-的提交阶段与取消后重启)。
 
+两者由 [NavigationItemPresenters](NavigationItemPresenters.cs) 统一查找模板部件、连接呈现更新并筛选可访问子项。
+布局分别绑定尺寸与透明度进度。取消选中时立即恢复图标语义，退场标签在尺寸进度大于零时仍保留语义。
+[NavigationSelectionAnimationTests](../../../../tests/Material3Expressive.Tests/NavigationSelectionAnimationTests.cs)
+覆盖反向、禁用和动画中途替换模板。
+
 ## 一致性边界
 
 真实文字、Material Symbols 栅格、桌面人工操作和屏幕阅读器未经几何 parity 验收。

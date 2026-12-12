@@ -45,10 +45,9 @@ class PullToRefreshScrollCases {
                 number("fraction",state.distanceFraction.toDouble(),"fraction"),number("consumed",consumed.toDouble(),"dip"),
                 number("velocity",velocity.toDouble(),"dip/s"),number("requests",requests.toDouble(),"count"),flag("animating",state.isAnimating),
                 flag("completed",completed),flag("canceled",canceled),flag("refreshing",refreshing))))))}
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);host.frame(time);sample(id)}
-            fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);host.frame(time);sample(id)}
+            fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             if(c.action=="programmatic"){
                 change(1000,"start"){refreshing=true};at(16000,48000,160000,640000)

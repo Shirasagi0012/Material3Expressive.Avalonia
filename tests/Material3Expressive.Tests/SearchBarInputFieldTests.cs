@@ -22,6 +22,27 @@ namespace Material3Expressive.Tests;
 
 public class SearchBarInputFieldTests
 {
+    [AvaloniaFact]
+    public void SwitchingLineLimitsUsesTheSearchViewportOnlyForSingleLine()
+    {
+        using var host = new Host();
+        host.Window.SetRenderScaling(4);
+        var field = host.Field;
+        field.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+        field.FontSize = 16;
+        field.LineHeight = 24;
+        host.Draw();
+        Assert.Equal(57.5, field.Bounds.Height);
+
+        field.LineLimits = TextFieldLineLimits.MultiLine();
+        host.Draw();
+        Assert.Equal(56, field.Bounds.Height);
+
+        field.LineLimits = TextFieldLineLimits.SingleLine;
+        host.Draw();
+        Assert.Equal(57.5, field.Bounds.Height);
+    }
+
     [AvaloniaTheory]
     [InlineData(1, 25)]
     [InlineData(1.25, 32)]

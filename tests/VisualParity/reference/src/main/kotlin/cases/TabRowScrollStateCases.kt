@@ -28,10 +28,9 @@ class TabRowScrollStateCases {
             }
             host.frame(-1000)
             host.frame(0)
-            var next = 16000L
+            val frameGrid = FrameGrid(host)
             fun at(time: Long, id: String, action: (() -> Unit)? = null) {
-                while (next <= time) { host.frame(next); next += 16000 }
-                host.advanceTo(time)
+                frameGrid.advanceTo(time)
                 if (action != null) {
                     action()
                     writer.record(time, "mutation", id)

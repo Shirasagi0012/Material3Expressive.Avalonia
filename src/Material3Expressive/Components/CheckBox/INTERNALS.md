@@ -12,7 +12,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | --- | --- |
 | `Checkbox` / `TriStateCheckbox`、`CheckboxImpl` | [CheckBox.axaml](CheckBox.axaml) 隐式原生主题 |
 | `CheckboxColors`、`CheckboxDefaults` 与 Checkbox Token | [CheckBoxAppearance.cs](CheckBoxAppearance.cs)、[CheckBoxTokenSource.cs](CheckBoxTokenSource.cs)、[Token 入口](../../Tokens/MaterialTokens.Comp.CheckBox.cs) |
-| `minimumInteractiveComponentSize`、padding、requiredSize | [CheckBoxLayout.cs](CheckBoxLayout.cs) 区分指示器与可选内容 |
+| `minimumInteractiveComponentSize`、padding、requiredSize | [SelectionRowLayout.cs](../../Foundation/Interaction/SelectionRowLayout.cs) 区分指示器与可选内容 |
 | `CheckboxImpl` 的 Transition、勾号路径与绘制分支 | [CheckBoxIndicator.cs](CheckBoxIndicator.cs)；Skia 绘制与 VisualAnimationScope 生命周期 |
 | Core `CanvasDrawScope` / `SkiaBackedPaint` | 指示器中 Float 物理像素路径、Stroke 的实际 Paint 配置 |
 
@@ -31,7 +31,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 默认描边按 `floor(2 * density)` 取物理像素宽度，显式 Stroke 则将 DIP 直接乘 density；
 Dashes / DashOffset 也是绝对 DIP，不是 Avalonia Pen 的笔宽倍数。
 
-CheckBoxLayout 的受限居中先按正常 48 DIP 槽舍入，再对受约束偏移截断，不能合并为一次连续计算。
+`SelectionRowLayout` 的受限居中先按正常 48 DIP 槽舍入，再对受约束偏移截断，不能合并为一次连续计算。
 有 Content 时透明根布局让整行参与命中；无 Content 时只保留默认 24×24 DIP 指示器命中区域。
 该组合对应上游 `CheckboxWithTextSample` 把 toggleable 放在外层行上的用法，
 不意味着 Checkbox Composable 自带标签槽。RTL 镜像内容行，指示器绕过自动镜像以保留勾号方向。

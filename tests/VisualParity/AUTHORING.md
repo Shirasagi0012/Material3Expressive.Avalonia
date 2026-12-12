@@ -28,6 +28,19 @@ Input 本身不发送动画帧、不主动绘制，场景继续显式调用 Draw
 Draw 不发送 ComposeAnimation 帧，不推进事件时间；不能用额外 Frame、时间偏移或直接调用组件回调代替。
 该顺序由独立 `ScrollInputFrameOrderTests` 验证；输入发生前后本就分属不同帧的场景仍保留自己的明确顺序。
 
+Avalonia 场景需要从零点起每 16 ms 送一帧时，用 `host.AdvanceWithFrames(timeUs)`。
+它发送当前逻辑时间之后、目标时间以内的整点帧，再调用 `AdvanceTo(timeUs)`。
+例如从 0 推进到 75 ms 会依次送出 16、32、48、64 ms 的帧，逻辑时间停在 75 ms。
+额外的事件帧仍由场景显式发送。只推进逻辑时间或刻意跳过一段帧时用 `AdvanceTo`，
+下次补帧从当前逻辑时间之后的第一个整点开始。
+
+Compose 场景按同一节奏补帧时，在场景开始处创建一次 `val frameGrid = FrameGrid(host)`，
+各阶段复用 `frameGrid.advanceTo(timeUs)`。它从 16 ms 开始记录下一个整点，
+显式调用 `host.frame(...)` 只发送事件帧，保留场景原本的送帧顺序。
+需要整段等待且不补发中间帧时，先用 `host.advanceTo(timeUs)` 推进逻辑时间，
+在下一次补帧前调用 `frameGrid.skipElapsedFrames()`，用法见 SnackbarHostCases。
+稀疏采样和自行控制帧序列的场景继续直接操作宿主。
+
 涉及真实本地化文本时，应在元数据中显式指定语言/地区和字体，并在用例退出时恢复进程语言。
 不能把 JVM 默认语言与 .NET CurrentUICulture 当作天然相同，也不能用主字体哈希代替实际角色的字体配置。
 TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别比较。读数应保留同一输入下的字体回退、行高和图像差异。

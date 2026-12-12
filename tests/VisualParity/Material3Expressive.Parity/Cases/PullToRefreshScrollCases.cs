@@ -49,13 +49,11 @@ public sealed class PullToRefreshScrollCases
             Measurement.Numeric("requests", requests, "count"), Measurement.Flag("animating", state.IsAnimating),
             Measurement.Flag("completed", completed), Measurement.Flag("canceled", canceled),
             Measurement.Flag("refreshing", indicator.IsRefreshing)])]));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
         void Change(long time, string id, Action action)
         {
-            Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); host.Frame(time); Sample(id);
+            host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); host.Frame(time); Sample(id);
         }
-        void At(params long[] times) { foreach (var time in times) { Advance(time); host.Draw(); Sample($"time-{time}"); } }
+        void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "programmatic")
         {

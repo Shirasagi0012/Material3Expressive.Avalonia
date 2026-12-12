@@ -14,6 +14,23 @@ fun main() {
     verifyNativeShadowCurves()
     val writer = CaptureWriter(CaseMetadata(4, "host.clock", "Host clock", "host", "clock", JsonObject(emptyMap())),
         File("unused-input"), File("unused-output"), File("."))
+    ComposeHost(writer, 16, 16).use { host ->
+        host.mount { }
+        host.frame(0)
+        val frameGrid = FrameGrid(host)
+        frameGrid.advanceTo(16_000)
+        host.frame(16_000)
+        host.frame(17_000)
+        frameGrid.advanceTo(75_000)
+        check(host.timeUs == 75_000L && host.frameTimeUs == 64_000L)
+        host.advanceTo(4_016_000)
+        frameGrid.skipElapsedFrames()
+        frameGrid.advanceTo(4_033_000)
+        val frames = writer.trace.filter { it.operation == "frame" }.map { it.timeUs }
+        check(frames == listOf(0L, 16_000, 16_000, 17_000, 32_000, 48_000, 64_000, 4_032_000)) {
+            "Unexpected frames after event and deadline: $frames"
+        }
+    }
     val events = mutableListOf<String>()
     var previous: ComposeHost? = null
     repeat(2) {

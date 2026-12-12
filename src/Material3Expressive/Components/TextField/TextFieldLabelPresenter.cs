@@ -1,7 +1,14 @@
+// Portions translated from AndroidX TextFieldImpl.kt / OutlinedTextField.kt.
+// Copyright The Android Open Source Project. Apache-2.0. Baseline: docs/upstream-baseline.json.
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Typography;
+using TextStyle = Material3Expressive.Foundation.Typography.TextStyle;
 
 namespace Material3Expressive.Components;
 
@@ -9,6 +16,67 @@ namespace Material3Expressive.Components;
 // presenter uses midpoint-to-even, observable while the label's minimum line height animates.
 internal sealed class TextFieldLabelPresenter : ContentPresenter
 {
+    internal static bool IsEndpointProperty(AvaloniaProperty property) =>
+        property == TextElement.FontFamilyProperty || property == TextElement.FontSizeProperty ||
+        property == TextElement.FontWeightProperty || property == TextElement.FontStyleProperty ||
+        property == TextElement.FontStretchProperty || property == TextElement.LetterSpacingProperty ||
+        property == TextBlock.LineHeightProperty || property == TextBlock.TextAlignmentProperty;
+
+    internal static void ApplyStyle(ContentPresenter label, ContentPresenter expanded, ContentPresenter floating,
+        float progress, Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        var style = InterpolateStyle(expanded, floating, progress) ?? MaterialText.GetStyle(label) ?? TextStyle.Empty;
+        // Even while invalid metrics hold the previous typography, update the content scope's
+        // color: child TextBlocks consume its Foreground projection above native inheritance.
+        MaterialText.SetStyle(label, style with { Foreground = brush });
+        label.Foreground = brush;
+    }
+
+    // Each endpoint is projected independently by MaterialText, with native Avalonia inheritance
+    // and precedence. Read only these unanimated inputs; native overrides on Label remain above
+    // its interpolated MaterialText.Style and clearing them exposes the current progress immediately.
+    internal static TextStyle? InterpolateStyle(ContentPresenter expanded, ContentPresenter floating, float progress)
+    {
+        var p = Math.Clamp(progress, 0f, 1f);
+        var expandedLineHeight = expanded.GetValue(TextBlock.LineHeightProperty);
+        var floatingLineHeight = floating.GetValue(TextBlock.LineHeightProperty);
+        // NaN is Avalonia's explicit automatic line height; it cannot be numerically interpolated.
+        // Preserve endpoints with the same discrete boundary as Compose lerpTextUnitInheritable.
+        // Infinity is invalid configuration, not automatic line height: keep the previous output
+        // until the inputs recover rather than projecting a non-finite length into text layout.
+        if (double.IsInfinity(expandedLineHeight) || double.IsInfinity(floatingLineHeight))
+            return null;
+        var lineHeight = double.IsNaN(expandedLineHeight) || double.IsNaN(floatingLineHeight)
+            ? p < .5f ? expandedLineHeight : floatingLineHeight
+            : MathUtils.Lerp(expandedLineHeight, floatingLineHeight, p);
+        return new TextStyle
+        {
+            FontSize = MathUtils.Lerp(expanded.FontSize, floating.FontSize, p),
+            LineHeight = lineHeight,
+            LetterSpacing = MathUtils.Lerp(expanded.GetValue(TextElement.LetterSpacingProperty), floating.GetValue(TextElement.LetterSpacingProperty), p),
+            FontWeight = (FontWeight)MathUtils.RoundToInt(MathUtils.Lerp((int)expanded.FontWeight, (int)floating.FontWeight, p)),
+            FontFamily = p < 0.5 ? expanded.FontFamily : floating.FontFamily,
+            FontStyle = p < 0.5 ? expanded.FontStyle : floating.FontStyle,
+            // Avalonia's additional font-stretch field uses the same discrete endpoint boundary.
+            FontStretch = p < 0.5 ? expanded.FontStretch : floating.FontStretch,
+            TextAlignment = (p < 0.5 ? expanded : floating).GetValue(TextBlock.TextAlignmentProperty),
+        };
+    }
+
+    // TextFieldImpl.minimizedLabelHalfHeight uses the small role's line height, with its
+    // dedicated type-scale fallback for an unspecified/automatic height. This geometry value
+    // must not flow back into the typography endpoints. Missing/invalid fallback reserves no
+    // extra space until configuration recovers; it is not a substitute font metric.
+    internal static double GetMinimizedLineHeight(ContentPresenter floating, double? defaultHeight)
+    {
+        var height = floating.GetValue(TextBlock.LineHeightProperty);
+        if (double.IsFinite(height) && height >= 0) return height;
+        if (double.IsNaN(height) && defaultHeight is { } fallback && double.IsFinite(fallback) && fallback >= 0)
+            return fallback;
+        return 0;
+    }
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         var result = base.ArrangeOverride(finalSize);

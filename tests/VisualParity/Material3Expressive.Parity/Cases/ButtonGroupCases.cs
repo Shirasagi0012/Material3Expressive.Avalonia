@@ -184,17 +184,6 @@ public sealed class ButtonGroupCases
         host.Frame(-1000);
         host.Frame(0);
 
-        long nextFrame = 16000;
-        void Advance(long time)
-        {
-            while (nextFrame <= time)
-            {
-                host.Frame(nextFrame);
-                nextFrame += 16000;
-            }
-            host.AdvanceTo(time);
-        }
-
         void Sample(string id)
         {
             var points = new List<ProbePoint>
@@ -224,7 +213,7 @@ public sealed class ButtonGroupCases
         {
             foreach (var time in times)
             {
-                Advance(time);
+                host.AdvanceWithFrames(time);
                 host.Draw();
                 Sample($"time-{time}");
             }
@@ -232,7 +221,7 @@ public sealed class ButtonGroupCases
 
         void Mutate(long time, string id, Action action)
         {
-            Advance(time);
+            host.AdvanceWithFrames(time);
             action();
             writer.Record(time, "mutation", id);
             host.Draw();
@@ -300,7 +289,7 @@ public sealed class ButtonGroupCases
         var center = Center(pressedButton);
         void Input(long time, string operation, Point point)
         {
-            Advance(time);
+            host.AdvanceWithFrames(time);
             host.Input(operation, point);
             host.Draw();
         }

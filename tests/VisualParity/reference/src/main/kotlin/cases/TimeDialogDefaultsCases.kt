@@ -49,8 +49,7 @@ class TimeDialogDefaultsCases {
                     val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
                     return listOfNotNull(own)+children.flatMap {semantics(checkNotNull(it))}
                 }
-                var next=16000L
-                fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
+                val frameGrid = FrameGrid(host)
                 fun sample(id:String) {
                     val all=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
                     val label=if(c.kind=="title")all.firstNotNullOf{it.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text}
@@ -67,8 +66,8 @@ class TimeDialogDefaultsCases {
                     writer.submit(host.snapshot(id,id,listOf(ProbePoint("control","control",null,probe.geometry().filter{it.name=="box"||it.name=="size"}+listOf(
                         text("label",label,definition="time-dialog-defaults.actual-label"),number("clicks",clicks.toDouble(),"count",definition="time-dialog-defaults.click-count"))+typography))))
                 }
-                fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
-                fun times(vararg values:Long){values.forEach{advance(it);host.draw();sample("time-$it")}}
+                fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+                fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
                 sample("initial")
                 when(c.action) {
                     "mode"->{change(1000,"input"){mode=TimePickerDisplayMode.Input};times(16000);change(17000,"scroll"){mode=TimePickerDisplayMode.Scroll};times(32000);change(33000,"picker"){mode=TimePickerDisplayMode.Picker};times(48000)}

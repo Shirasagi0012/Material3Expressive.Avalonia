@@ -110,8 +110,6 @@ public sealed class DropdownMenuCases
         Canvas.SetLeft(anchor, config.X); Canvas.SetTop(anchor, config.Y);
         menu.IsOpen = config.Action is not ("show" or "reverse");
         host.Mount(canvas); host.Frame(-1000); host.Frame(0);
-        long nextFrame = 16000;
-        void Advance(long time) { while (nextFrame <= time) { host.Frame(nextFrame); nextFrame += 16000; } host.AdvanceTo(time); }
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("state", "state", null,
@@ -139,11 +137,11 @@ public sealed class DropdownMenuCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         var origin = menu.IsOpen ? 800000L : 0;
-        Advance(origin); host.Draw(); Sample("initial");
+        host.AdvanceWithFrames(origin); host.Draw(); Sample("initial");
         if (!dynamic) return;
         void Change(long time, string id, Action action)
-        { Advance(origin + time); action(); writer.Record(origin + time, "mutation", id); host.Draw(); host.Frame(origin + time); Sample(id); }
-        void Times(params long[] times) { foreach (var time in times) { Advance(origin + time); host.Draw(); Sample($"time-{time}"); } }
+        { host.AdvanceWithFrames(origin + time); action(); writer.Record(origin + time, "mutation", id); host.Draw(); host.Frame(origin + time); Sample(id); }
+        void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(origin + time); host.Draw(); Sample($"time-{time}"); } }
         switch (config.Action)
         {
             case "shape-change":

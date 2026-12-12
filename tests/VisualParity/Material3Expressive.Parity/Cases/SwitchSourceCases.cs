@@ -26,10 +26,9 @@ public sealed class SwitchSourceCases
         var source=new MaterialInteractionSource(); SwitchAppearance.SetInteractionSource(scene.Switch,source);
         host.Mount(CaseDefaults.Center(scene.Switch)); host.Frame(-1000); host.Frame(0);
         void Sample(string id)=>writer.Submit(host.Snapshot(id,id,scene.Measure()));
-        Sample("initial"); long next=16000;
-        void Advance(long time){while(next<=time){host.Frame(next);next+=16000;}host.AdvanceTo(time);}
-        void At(long time){Advance(time);host.Draw();Sample($"time-{time}");}
-        void Change(long time,string id,Action action){Advance(time);action();writer.Record(time,"source",id);host.Draw();host.Frame(time);Sample(id);}
+        Sample("initial");
+        void At(long time){host.AdvanceWithFrames(time);host.Draw();Sample($"time-{time}");}
+        void Change(long time,string id,Action action){host.AdvanceWithFrames(time);action();writer.Record(time,"source",id);host.Draw();host.Frame(time);Sample(id);}
         var first=new MaterialInteractionEvent.Press(new Point(26,24));
         var second=new MaterialInteractionEvent.Press(new Point(26,24));
         Change(1000,"press",()=>source.Emit(first)); At(16000); At(64000);

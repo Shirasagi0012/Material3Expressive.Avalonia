@@ -97,13 +97,11 @@ public sealed class FloatingActionButtonCases
         var scene = new FabScene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));
-        long next = 16000;
-        void Advance(long time) { while (next <= time) { host.Frame(next); next += 16000; } host.AdvanceTo(time); }
-        void At(long time) { Advance(time); host.Draw(); Sample($"time-{time}"); }
-        void Change(long time, string id, Action action) { Advance(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
+        void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
+        void Change(long time, string id, Action action) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); host.Frame(time); Sample(id); }
         var target = scene.ClickTarget;
         var center = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), host.Window)!.Value;
-        void Input(long time, string operation, Point point) { Advance(time); host.Input(operation, point); host.Draw(); host.Frame(time); Sample($"{operation}-{time}"); }
+        void Input(long time, string operation, Point point) { host.AdvanceWithFrames(time); host.Input(operation, point); host.Draw(); host.Frame(time); Sample($"{operation}-{time}"); }
         Sample("initial");
         switch (config.Action)
         {

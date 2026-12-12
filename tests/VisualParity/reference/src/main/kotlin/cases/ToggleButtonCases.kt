@@ -41,12 +41,11 @@ class ToggleButtonCases {
         val c=writer.readConfig<ToggleButtonConfig>()
         ComposeHost(writer,420,208).use { host ->
             val s=Scene(c); host.mount { s.Content() }; host.frame(-1000); host.frame(0)
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,s.measure(),image=id!="time-32000"))
-            fun times(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun mutate(time:Long,id:String,change:()->Unit) { advance(time); change(); writer.record(time,"mutation",id); host.draw(); sample(id) }
-            fun input(time:Long,action:String,point:Offset) { advance(time); host.input(action,point); host.draw() }
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun mutate(time:Long,id:String,change:()->Unit) { frameGrid.advanceTo(time); change(); writer.record(time,"mutation",id); host.draw(); sample(id) }
+            fun input(time:Long,action:String,point:Offset) { frameGrid.advanceTo(time); host.input(action,point); host.draw() }
             val coordinates=checkNotNull(s.button.coordinates)
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(415f,203f); sample("initial")
@@ -61,10 +60,10 @@ class ToggleButtonCases {
                 }
                 "theme" -> { mutate(1000,"dark") { s.dark=true }; times(16000,400000) }
                 "space","enter" -> {
-                    advance(1000); s.requester.requestFocus(); host.scheduler.runCurrent(); host.draw(); sample("focus"); times(16000,80000)
+                    frameGrid.advanceTo(1000); s.requester.requestFocus(); host.scheduler.runCurrent(); host.draw(); sample("focus"); times(16000,80000)
                     val key=if(c.action=="space") Key.Spacebar else Key.Enter
-                    advance(81000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)); host.scheduler.runCurrent(); host.draw(); sample("key-down"); times(96000,160000)
-                    advance(161000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw(); sample("key-up"); times(176000,400000)
+                    frameGrid.advanceTo(81000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)); host.scheduler.runCurrent(); host.draw(); sample("key-down"); times(96000,160000)
+                    frameGrid.advanceTo(161000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw(); sample("key-up"); times(176000,400000)
                 }
                 "hover" -> { input(1000,"move",center); sample("hover"); times(16000,64000,160000); input(161000,"move",outside); sample("exit"); times(176000,400000) }
                 else -> {

@@ -11,10 +11,13 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Tokens;
 using Xunit;
+using Comp = Material3Expressive.Tokens.MaterialTokens.Comp;
 using System.ComponentModel;
 using Split = Material3Expressive.Components.SplitButton;
 
@@ -98,6 +101,55 @@ public class ToggleSplitButtonTests
         window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
         Assert.Single(states);
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Filled", typeof(Comp.FilledButton))]
+    [InlineData("Tonal", typeof(Comp.TonalButton))]
+    [InlineData("Elevated", typeof(Comp.ElevatedButton))]
+    public void ButtonThemesResolveEachElevationFromTheConsumingControl(string variant, Type tokens)
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new Button();
+        var toggle = new ToggleButton();
+        var leading = new Button();
+        var trailing = new ToggleButton();
+        var split = new Split { LeadingButton = leading, TrailingButton = trailing };
+        var window = Show(new StackPanel { Children = { button, toggle, split } });
+        try
+        {
+            Button[] buttons = [button, toggle, leading, trailing];
+            button.Theme = Theme("Button");
+            toggle.Theme = Theme("ToggleButton");
+            leading.Theme = Theme("SplitButtonLeading");
+            trailing.Theme = Theme("SplitButtonTrailing");
+
+            var rest = Key("ContainerElevation");
+            window.Resources[rest] = 1d;
+            window.Resources[Key("PressedContainerElevation")] = 2d;
+            window.Resources[Key("FocusedContainerElevation")] = 3d;
+            window.Resources[Key("HoveredContainerElevation")] = 4d;
+            window.Resources[Key("DisabledContainerElevation")] = 5d;
+            var expected = new ButtonElevation { Default = 1, Pressed = 2, Focused = 3, Hovered = 4, Disabled = 5 };
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.All(buttons, b => Assert.Equal(expected, MaterialButton.GetElevation(b)));
+
+            foreach (var (owner, index) in buttons.Select((b, i) => (b, i)))
+                owner.Resources.ThemeDictionaries[ThemeVariant.Dark] = new ResourceDictionary { [rest] = 6d + index };
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            Dispatcher.UIThread.RunJobs();
+            Assert.All(buttons, (b, i) => Assert.Equal(expected with { Default = 6d + i }, MaterialButton.GetElevation(b)));
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            Assert.All(buttons, b => Assert.Equal(expected, MaterialButton.GetElevation(b)));
+
+            MaterialTokenKey<double> Key(string name) =>
+                Assert.IsType<MaterialTokenKey<double>>(tokens.GetField(name)?.GetValue(null));
+            ControlTheme Theme(string part) =>
+                Assert.IsType<ControlTheme>(window.FindResource($"Material{variant}{part}Theme"));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

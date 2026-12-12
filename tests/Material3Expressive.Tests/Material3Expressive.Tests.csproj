@@ -29,4 +29,13 @@
         <Compile Include="../Shared/Input/*.cs" Link="TestSupport/Input/%(Filename)%(Extension)" />
     </ItemGroup>
 
+    <!-- Compiled style includes lose their source paths. Keep the entry point and
+         the style inventory in the tests without depending on checkout paths. -->
+    <ItemGroup>
+        <EmbeddedResource Include="../../src/Material3Expressive/MaterialTheme.axaml" LogicalName="MaterialTheme.axaml" />
+        <ThemeStyle Include="../../src/Material3Expressive/Components/**/*.axaml" Source="/Components/%(RecursiveDir)%(Filename)%(Extension)" />
+        <ThemeStyle Include="../../src/Material3Expressive/Foundation/**/*.axaml" Source="/Foundation/%(RecursiveDir)%(Filename)%(Extension)" />
+        <AssemblyMetadata Include="ThemeStyles" Value="@(ThemeStyle->'%(Source)')" />
+    </ItemGroup>
+
 </Project>

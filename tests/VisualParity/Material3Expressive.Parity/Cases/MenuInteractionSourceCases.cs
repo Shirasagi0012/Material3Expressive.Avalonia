@@ -68,17 +68,15 @@ public sealed class MenuInteractionSourceCases
         var root = new Border { Background = Brushes.White, Child = content };
         TextElement.SetForeground(root, new SolidColorBrush(Color.Parse("#1D1B20")));
         host.Mount(root); host.Frame(-1000); host.Frame(0);
-        long next = 16000;
-        void Advance(long t) { while (next <= t) { host.Frame(next); next += 16000; } host.AdvanceTo(t); }
         bool Selected() => control switch { MenuItem native => native.IsChecked, ComboBoxItem option => option.IsSelected, _ => ((DropdownMenuItem)control).Selected };
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("control", c.Kind, null,
             [.. AvaloniaMeasurements.Geometry(allocation, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("state", Selected() ? 1 : 0, "enum", definition: "menu-source.state"),
                 Measurement.Flag("enabled", control.IsEffectivelyEnabled, definition: "menu-source.enabled"),
                 Measurement.Numeric("clicks", clicks, "count", definition: "menu-source.clicks")])]));
-        void Times(params long[] ts) { foreach (var t in ts) { Advance(t); host.Draw(); Sample($"time-{t}"); } }
+        void Times(params long[] ts) { foreach (var t in ts) { host.AdvanceWithFrames(t); host.Draw(); Sample($"time-{t}"); } }
         void Mutate(long t, string id, Action action, bool sample = true)
-        { Advance(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
+        { host.AdvanceWithFrames(t); action(); writer.Record(t, "mutation", id); host.Draw(); host.Frame(t); if (sample) Sample(id); }
         // Compose Press is indication-local. ComboBoxItem includes the chrome margin in
         // its Bounds, so translate the reference surface point into the public owner's space.
         var origin = c.Kind == "combo-expressive"

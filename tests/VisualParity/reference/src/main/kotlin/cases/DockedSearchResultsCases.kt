@@ -64,10 +64,9 @@ class DockedSearchResultsCases {
                     number("rows", rows.values.count { it.coordinates?.isAttached == true }.toDouble(), "count", definition = "search-results.presented-suggestions"),
                     text("query", query, "text", "search-results.query")))
             )))
-            var frame = 16000L
+            val frameGrid = FrameGrid(host)
             fun at(time: Long, id: String = "time-$time", action: () -> Unit = {}) {
-                while (frame <= time) { host.frame(frame); frame += 16000 }
-                host.advanceTo(time)
+                frameGrid.advanceTo(time)
                 action()
                 host.draw()
                 sample(id)

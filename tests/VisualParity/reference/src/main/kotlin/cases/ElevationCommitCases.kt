@@ -54,8 +54,7 @@ class ElevationCommitCases {
                 }
             }
             host.frame(-1000); host.frame(0)
-            var next = 16000L
-            fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id: String) {
                 var coordinator: Any? = probe.coordinates
                 var elevation = 0.0
@@ -71,9 +70,9 @@ class ElevationCommitCases {
                     image = id != "time-32000"))
             }
             fun change(time: Long, id: String, action: () -> Unit) {
-                advance(time); action(); writer.record(time, "mutation", id); host.scheduler.runCurrent(); host.draw(); sample(id)
+                frameGrid.advanceTo(time); action(); writer.record(time, "mutation", id); host.scheduler.runCurrent(); host.draw(); sample(id)
             }
-            fun times(vararg values: Long) { for (time in values) { advance(time); host.draw(); sample("time-$time") } }
+            fun times(vararg values: Long) { for (time in values) { frameGrid.advanceTo(time); host.draw(); sample("time-$time") } }
             val active: Interaction = if (config.kind == "button") PressInteraction.Press(Offset(52f, 24f) * ComposeHost.RenderScale.toFloat()) else DragInteraction.Start()
             sample("initial"); change(1000, "active") { source.tryEmit(active) }; times(16000, 32000, 64000)
             when (config.action) {

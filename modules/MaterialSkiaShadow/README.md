@@ -28,6 +28,10 @@ every raster backend lacks Ganesh. The analytic GPU branch above is separate.
 
 Multiple contours use the existing whole-path blur fallback: the pinned native tessellator rejects a second Move verb. Cubic contours retain both controls and their endpoint. As with quadratics, the locked Skiko non-Ganesh branch uses control points followed by the endpoint for its shadow polygon; spot clipping uses the native 5/16 and 11/16 samples. Perspective, tilted Z planes, directional lights and non-Skia backends remain outside the supported contract. Path inputs are local DIP, just like rounded rectangles.
 
+The pinned stitcher assumes both offset rings of a concave contour retain a common source
+vertex. A narrow star can lose all such vertices. The managed search stops after one traversal
+of either ring and uses the existing blur fallback when no common starting vertex exists.
+
 ## Source and framework adaptation
 
 The algorithms are pinned to Skia m150 commit `1f14f1166a847cb0e148f981600bf1e3e6ca6e46`,

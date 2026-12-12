@@ -11,7 +11,7 @@ internal sealed class TextFieldDecoration : Control
 {
     private readonly SurfaceOutline _outline = new() { IsHitTestVisible = false, UseHairline = true };
     private Rect _container;
-    private InsetFocusRingPresenter? _searchFocusRing;
+    private InsetFocusRingPresenter? _insetFocusRing;
     private CornerRadius _corners, _nativeCorners;
     private IBrush? _background;
     private double _thickness;
@@ -26,27 +26,27 @@ internal sealed class TextFieldDecoration : Control
         VisualChildren.Add(_outline);
     }
 
-    internal void SetSearchFocusRing(SearchBarInputField? owner, MaterialInteractionSource? source)
+    internal void SetInsetFocusRing(Control? owner, MaterialInteractionSource? source)
     {
         if (owner is null || source is null)
         {
-            if (_searchFocusRing is null) return;
-            _searchFocusRing.Disconnect();
-            VisualChildren.Remove(_searchFocusRing);
-            _searchFocusRing = null;
+            if (_insetFocusRing is null) return;
+            _insetFocusRing.Disconnect();
+            VisualChildren.Remove(_insetFocusRing);
+            _insetFocusRing = null;
         }
         else
         {
-            if (_searchFocusRing is null)
+            if (_insetFocusRing is null)
             {
-                _searchFocusRing = new InsetFocusRingPresenter();
-                VisualChildren.Add(_searchFocusRing);
+                _insetFocusRing = new InsetFocusRingPresenter();
+                VisualChildren.Add(_insetFocusRing);
                 InvalidateMeasure();
             }
-            _searchFocusRing.Connect(owner, source);
-            _searchFocusRing.Corners = _corners;
-            _searchFocusRing.ShapePath = _shape;
-            _searchFocusRing.FlowDirection = _logicalShape ? FlowDirection : FlowDirection.LeftToRight;
+            _insetFocusRing.Connect(owner, source);
+            _insetFocusRing.Corners = _corners;
+            _insetFocusRing.ShapePath = _shape;
+            _insetFocusRing.FlowDirection = _logicalShape ? FlowDirection : FlowDirection.LeftToRight;
         }
     }
 
@@ -76,11 +76,11 @@ internal sealed class TextFieldDecoration : Control
         _outline.CornerRadius = _corners;
         _outline.ShapePath = _shape;
         _outline.FlowDirection = _logicalShape ? FlowDirection : FlowDirection.LeftToRight;
-        if (_searchFocusRing is not null)
+        if (_insetFocusRing is not null)
         {
-            _searchFocusRing.Corners = _corners;
-            _searchFocusRing.ShapePath = _shape;
-            _searchFocusRing.FlowDirection = _outline.FlowDirection;
+            _insetFocusRing.Corners = _corners;
+            _insetFocusRing.ShapePath = _shape;
+            _insetFocusRing.FlowDirection = _outline.FlowDirection;
         }
         var clip = new GeometryGroup { FillRule = FillRule.EvenOdd };
         // A Generic outline can extend beyond the container. The label cutout must
@@ -94,8 +94,8 @@ internal sealed class TextFieldDecoration : Control
         InvalidateVisual();
     }
 
-    protected override Size MeasureOverride(Size availableSize) { _outline.Measure(availableSize); _searchFocusRing?.Measure(availableSize); return default; }
-    protected override Size ArrangeOverride(Size finalSize) { _outline.Arrange(_container); _searchFocusRing?.Arrange(_container); return finalSize; }
+    protected override Size MeasureOverride(Size availableSize) { _outline.Measure(availableSize); _insetFocusRing?.Measure(availableSize); return default; }
+    protected override Size ArrangeOverride(Size finalSize) { _outline.Arrange(_container); _insetFocusRing?.Arrange(_container); return finalSize; }
     public override void Render(DrawingContext context)
     {
         var container = new RoundedRect(_container, _nativeCorners);

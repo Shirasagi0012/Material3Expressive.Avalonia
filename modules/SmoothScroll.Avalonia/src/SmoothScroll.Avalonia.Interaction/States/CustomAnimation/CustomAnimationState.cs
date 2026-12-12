@@ -50,35 +50,14 @@ internal sealed class CustomAnimationState : InteractionTrackerState
         base.CancelMovement();
     }
 
-    internal override void AddScaleVelocity(Point origin, double delta, bool useInertia)
+    protected override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
-        if (delta <= 0 || !double.IsFinite(delta))
-            return;
-
         _animationHandler.Stop();
-        if (useInertia)
-        {
-            _interactionTracker.ChangeState(new InertiaState(
-                _interactionTracker,
-                default,
-                Math.Log(delta) / 0.2,
-                origin,
-                requestId: 0));
-        }
-        else
-        {
-            var scale = Math.Clamp(
-                _interactionTracker.Scale * delta,
-                _interactionTracker.MinScale,
-                _interactionTracker.MaxScale);
-            _interactionTracker.SetScale(
-                scale,
-                new Vector3D(origin.X, origin.Y, 0),
-                InteractionTrackerValuesChangedArgs.UserRequestId);
+        base.ApplyScaleDelta(origin, delta, useInertia);
+        if (!useInertia)
             _interactionTracker.ChangeState(new IdleState(
                 _interactionTracker,
                 InteractionTrackerValuesChangedArgs.UserRequestId));
-        }
     }
 
     internal override void ApplyManipulationDelta(Vector translationDelta)
@@ -99,24 +78,11 @@ internal sealed class CustomAnimationState : InteractionTrackerState
     internal override void ApplyWheelDelta(Vector delta, bool useInertia)
     {
         _animationHandler.Stop();
-        if (useInertia)
-        {
-            var velocity = delta / 0.25;
-            _interactionTracker.ChangeState(new InertiaState(
-                _interactionTracker,
-                new Vector3D(velocity.X, velocity.Y, 0),
-                0,
-                default,
-                requestId: 0));
-        }
-        else
-        {
-            _interactionTracker.ApplyScrollDelta(new Vector3D(delta.X, delta.Y, 0),
-                ScrollMovementSource.Wheel, InteractionTrackerValuesChangedArgs.UserRequestId);
+        base.ApplyWheelDelta(delta, useInertia);
+        if (!useInertia)
             _interactionTracker.ChangeState(new IdleState(
                 _interactionTracker,
                 InteractionTrackerValuesChangedArgs.UserRequestId));
-        }
     }
 
     internal override void StartAnimation(

@@ -292,7 +292,7 @@ var pulse = infinite.AnimateDouble(0, 100,
 
 - **`Vectorize` 的调用时机**：每次（重）配置动画都会调用（`TargetBasedAnimation<T>` 构造时），不是一次性缓存。外观层只存配置；每次动画的状态放进向量化实例。
 - **可重入性**：同一规格实例会被多个动画、多个维度共享（`VectorizedFloatAnimationSpec(IFloatAnimationSpec)` 就是全维度共用同一标量实例）。内置规格在调用之间不保留任何每动画状态——每次调用的结果完全由入参决定（`FloatSpringSpec` 内部虽有可变字段，但每次调用都被完整重写）。你的实现也应如此。采样始终发生在帧时钟所属线程，顺序调用是安全的；自行跨线程使用需自行同步。
-- **性能**：`GetValue`/`GetVelocity` 每帧每维度都会调用。结果写入 `destination`，需要临时缓冲时用 `stackalloc`（参考 `VectorizedRepeatableSpec`）；`Span<double>` 参数不能被捕获到 lambda 或跨 `await` 使用。向量维度很小（1～4 维），逐维度循环即可。
+- **性能**：`GetValue`/`GetVelocity` 每帧每维度都会调用。结果写入 `destination`，需要临时缓冲时用 `stackalloc`（参考 `RepeatableSpec.cs` 内的 `RepeatTimeline.Sample`）；`Span<double>` 参数不能被捕获到 lambda 或跨 `await` 使用。向量维度很小（1～4 维），逐维度循环即可。
 - **有限性约束**：`Transition` 的子动画必须有限——向量化规格 `IsInfinite == true` 会在注册时抛 `ArgumentException`；`InfiniteTransition` 则只接受 `InfiniteRepeatableSpec<T>`（其内层动画必须是 `IDurationBasedAnimationSpec<T>`，且时长与延迟不能同时为 0）。
 - **`GetEndVelocity` 语义**：它决定动画正常结束时交给下一支动画的起始速度。曲线类规格用默认实现（终点瞬时速度）即可；物理类规格应覆写为 0，与 `FloatSpringSpec`/`VectorizedSpringSpec` 保持一致，否则结束瞬间会多出一段残余速度。
 - **维度校验**：内置实现用程序集内部的 `VectorValidation` 校验输入/目的地维度；程序集外的实现若直接写向量层接口，请自行检查 `destination.Length` 与各输入长度一致（`VectorizedFloatAnimationSpec` 桥接层已代做）。

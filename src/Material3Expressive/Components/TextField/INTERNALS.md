@@ -28,13 +28,14 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
 ## 实现职责与约束
 
 - 普通字段由原生 `TextBox`、主题和 `MaterialTextField` 附加属性组成。`StateTextField` 复用装饰模板，另由 `TextFieldState` 保存编辑状态。
+- `TextFieldLayout` 通过 `StateTextField.GetSingleLineViewportHeight` 取得可选的编辑视口高度。默认返回空值，保留原生段落测量。装饰层接收焦点环的控件和交互源，输入控件决定何时连接与移除。
 - `TextField.axaml` 保留 `PART_TextPresenter` / `PART_ScrollViewer`，原生控件继续管理选区、IME、撤销重做、剪贴板和滚动；修改模板时必须保留这一合约
 - `TextFieldLayout` 在 attach 时连接 owner、presenter 与内容槽，并创建动画作用域；detach 时释放作用域、订阅和无障碍绑定
 - `LeadingIcon` / `TrailingIcon` 及模板接入 Compose 的前后图标槽；任一新值非 null 时使用新槽，
   两者均 null 时回退到原生 `InnerLeftContent` / `InnerRightContent`，SecureTextField 共享同一规则
 - 图标 presenter 外部保留 48 DIP 槽，内部按子控件测得的 DesiredSize 居中排列，避免 ContentPresenter
   将默认 24 DIP MaterialSymbol 拉伸到整槽；按钮等本身首选尺寸为 48 DIP 的内容继续占满交互空间
-- `Phase` 区分聚焦、未聚焦空值、未聚焦非空值。label / placeholder / affix 独立动画，目标在下一共享帧合并；不要用一个 opacity 或仅一张静态截图替代状态转换
+- [TextFieldTransition](TextFieldTransition.cs) 根据聚焦、未聚焦空值、未聚焦非空值三态决定目标与占位符的过渡规格。字段和 ComboBox 分别判定焦点与内容。label / placeholder / affix 独立动画，目标在下一共享帧合并；不要用一个 opacity 或仅一张静态截图替代状态转换
 - `TextFieldLayout.Interaction.cs` 对照固定 `FocusInteraction.collectIsFocusedAsState`、`FocusableNode` 和
   `TextFieldPressGestureFilter.kt`。共享 `MaterialInteractionSource` 的焦点列表以事件身份增删，
   内部 `TextFieldThemeDefaults.IsFocused` 同时驱动主题颜色和装饰动画；外部焦点不调用原生 Focus。

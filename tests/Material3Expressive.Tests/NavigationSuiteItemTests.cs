@@ -12,6 +12,41 @@ namespace Material3Expressive.Tests;
 
 public class NavigationSuiteItemTests
 {
+    [AvaloniaTheory]
+    [InlineData(ShortNavigationBarArrangement.EqualWeight)]
+    [InlineData(ShortNavigationBarArrangement.Centered)]
+    public void TallBarMeasuresAndAllocatesTheWrappedItemWithOneTopInset(ShortNavigationBarArrangement arrangement)
+    {
+        using var clock = new MotionTestClockScope();
+        var label = new Border { Width = 16, Height = 16 };
+        var destination = new NavigationSuiteItem { Icon = new Border { Width = 24, Height = 24 }, Label = label };
+        var suite = new NavigationSuite { NavigationSuiteType = NavigationSuiteType.NavigationBar, Items = { destination } };
+        var window = DialogTests.Show(new StackPanel { Children = { suite } });
+        try
+        {
+            var bar = Assert.IsType<ShortNavigationBar>(suite.Child);
+            bar.Arrangement = arrangement;
+            window.UpdateLayout();
+            var item = Assert.IsType<ShortNavigationBarItem>(destination.Child);
+            Assert.Equal(80, bar.Bounds.Height);
+            Assert.Equal(8, item.Bounds.Y);
+            Assert.Equal(72, item.Bounds.Height);
+
+            label.Height = 48;
+            window.UpdateLayout();
+            Assert.Equal(104, bar.Bounds.Height);
+            Assert.Equal(96, item.Bounds.Height);
+
+            suite.NavigationSuiteType = NavigationSuiteType.ShortNavigationBarCompact;
+            window.UpdateLayout();
+            var compact = Assert.IsType<ShortNavigationBarItem>(destination.Child);
+            Assert.Equal(0, compact.Bounds.Y);
+            Assert.Equal(96, compact.Bounds.Height);
+            Assert.Equal(96, Assert.IsType<ShortNavigationBar>(suite.Child).Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ReusesSameFamilyAndMovesControlSlotsAcrossBadgeAndDrawer()
     {

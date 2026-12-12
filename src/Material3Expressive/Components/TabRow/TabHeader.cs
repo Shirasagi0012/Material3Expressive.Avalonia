@@ -73,8 +73,7 @@ internal sealed class TabHeader : Panel
     private ContentPresenter Icon => (ContentPresenter)Children[1];
     private bool HasLabel => Label.Content is not null;
     private bool HasIcon => ContentLayout != TabContentLayout.Custom && (Icon.Content is not null || Icon.ContentTemplate is not null);
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
+    private IndicationSourceBinding _indicationSource;
     private Control? _interactionOwner;
 
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
@@ -84,14 +83,8 @@ internal sealed class TabHeader : Panel
     private void ConnectSource()
     {
         if (_interactionOwner is not { } owner) return;
-        var source = TabAppearance.GetInteractionSource(owner) ?? _localSource;
-        if (ReferenceEquals(_source, source)) return;
-        var replacing = _source is not null;
-        _source = source;
-        var controller = MaterialInteraction.GetOrCreate(owner);
-        controller.ConnectSource(source);
-        // Tab's content-color Transition belongs to this header, outside indication.
-        if (replacing) controller.ResetSourceIndication();
+        // The header's content-color transition lives outside the indication.
+        _indicationSource.Connect(owner, TabAppearance.GetInteractionSource(owner));
     }
 
     static TabHeader() => AffectsMeasure<TabHeader>(ContentLayoutProperty, FlowDirectionProperty, ContainerHeightProperty, LargeContainerHeightProperty, TabHorizontalPaddingProperty, UseIntrinsicWidthProperty, LeadingIconLabelSpaceProperty, StackedIconLabelSpaceProperty, SingleLineBaselineOffsetProperty, MultiLineBaselineOffsetProperty, BaselineExtraOffsetProperty);
@@ -123,9 +116,9 @@ internal sealed class TabHeader : Panel
         if (_interactionOwner is not null)
         {
             _interactionOwner.PropertyChanged -= OwnerChanged;
-            MaterialInteraction.GetOrCreate(_interactionOwner).ConnectSource(null);
+            _indicationSource.Disconnect(_interactionOwner);
         }
-        _interactionOwner = null; _source = null;
+        _interactionOwner = null;
         Label.PropertyChanged -= SlotChanged;
         Icon.PropertyChanged -= SlotChanged;
         if (_transition is not null) _transition.PropertyChanged -= TransitionChanged;

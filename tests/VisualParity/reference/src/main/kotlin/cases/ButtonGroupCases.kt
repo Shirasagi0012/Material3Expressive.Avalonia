@@ -148,14 +148,7 @@ class ButtonGroupCases {
             host.frame(-1000)
             host.frame(0)
 
-            var nextFrame = 16000L
-            fun advance(time: Long) {
-                while (nextFrame <= time) {
-                    host.frame(nextFrame)
-                    nextFrame += 16000
-                }
-                host.advanceTo(time)
-            }
+            val frameGrid = FrameGrid(host)
 
             fun sample(id: String) {
                 val points = mutableListOf(
@@ -178,11 +171,11 @@ class ButtonGroupCases {
             }
 
             fun times(vararg times: Long) {
-                times.forEach { time -> advance(time); host.draw(); sample("time-$time") }
+                times.forEach { time -> frameGrid.advanceTo(time); host.draw(); sample("time-$time") }
             }
 
             fun mutate(time: Long, id: String, action: () -> Unit) {
-                advance(time)
+                frameGrid.advanceTo(time)
                 action()
                 writer.record(time, "mutation", id)
                 host.draw()
@@ -240,7 +233,7 @@ class ButtonGroupCases {
 
             val pressCenter = center(items[config.pressIndex])
             fun input(time: Long, operation: String, point: Offset) {
-                advance(time)
+                frameGrid.advanceTo(time)
                 host.input(operation, point)
                 host.draw()
             }
