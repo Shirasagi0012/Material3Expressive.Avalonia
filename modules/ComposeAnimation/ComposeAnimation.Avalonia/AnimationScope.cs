@@ -365,7 +365,7 @@ public class AnimationScope : FrameScope
             if (Lifetime.IsCancellationRequested || cancellationToken.IsCancellationRequested) return false;
             if (!_frameClock.IsDispatchingFrame)
             {
-                var frame = new ClockAnimation(this, cancellationToken, () => AnimationEndReason.Canceled,
+                var frame = new ClockAnimation(this, cancellationToken,
                     (_, run) => run.Finish(), _ => { });
                 frame.Start();
                 if (await frame.Completion != AnimationEndReason.Finished) return false;

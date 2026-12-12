@@ -55,7 +55,6 @@ public class ClockDrivenAnimationTest
             string? cleanupContext = null;
             var expected = new InvalidOperationException("sample failure");
             var driver = new ClockAnimation(window.AnimationRoot, cancellation.Token,
-                () => AnimationEndReason.Canceled,
                 (_, active) =>
                 {
                     context.Value = "sample";
@@ -95,7 +94,6 @@ public class ClockDrivenAnimationTest
             var sampleValue = 0;
             var cleanupValue = 0;
             var driver = new ClockAnimation(window.AnimationRoot, default,
-                () => AnimationEndReason.Canceled,
                 (_, active) => { sampleValue = ++context.Value; active.Finish(); },
                 _ => cleanupValue = context.Value);
             driver.Start(initialize: () => context.Value = 1);
@@ -123,7 +121,6 @@ public class ClockDrivenAnimationTest
             var initializationError = new InvalidOperationException("initialization failed");
             var cleanupError = new InvalidOperationException("cleanup failed");
             var driver = new ClockAnimation(window.AnimationRoot, cancellation.Token,
-                () => AnimationEndReason.Canceled,
                 (_, _) => order.Add("unexpected sample"),
                 _ =>
                 {
@@ -185,6 +182,31 @@ public class ClockDrivenAnimationTest
         Assert.Same(error, result.Exception!.InnerException);
         Assert.Null(mutex.CurrentCompletion);
     }
+
+    [Fact]
+    public Task ReplacingARunAndCancelingItsCallerHaveDistinctStopReasons() => OnUi(async () =>
+    {
+        using var source = new ManualFrameSource();
+        var window = new AnimationTestWindow(source);
+        try
+        {
+            using var scope = window.AnimationRoot.CreateChild();
+            using var transition = new Transition<bool>(false);
+            using var cancellation = new CancellationTokenSource();
+            var first = transition.RunAsync(scope, cancellation.Token);
+            var second = transition.RunAsync(scope, cancellation.Token);
+            Assert.Equal(AnimationEndReason.Interrupted, await first);
+            cancellation.Cancel();
+            Assert.Equal(AnimationEndReason.Canceled, await second);
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
+            var last = transition.RunAsync(scope, linked.Token);
+            scope.Dispose();
+            Assert.Equal(AnimationEndReason.ScopeEnded, await last);
+            Assert.True(linked.IsCancellationRequested);
+        }
+        finally { window.Close(); }
+    });
 
     [Fact]
     public Task AlreadyStoppedInfiniteRun_DoesNotSnapAtZeroScale() => OnUi(async () =>

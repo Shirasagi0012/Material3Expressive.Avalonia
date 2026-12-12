@@ -213,7 +213,7 @@ public static class SuspendAnimation
         scope.VerifyAccess();
         AnimationRun<T>? run = null;
         var clock = new PlayTimeAccumulator();
-        var driver = new ClockAnimation(scope, cancellationToken, () => AnimationEndReason.Canceled,
+        var driver = new ClockAnimation(scope, cancellationToken,
             (frame, active) =>
             {
                 run ??= CreateRun(state, animation, frame);

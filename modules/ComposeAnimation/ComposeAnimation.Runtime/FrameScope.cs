@@ -37,7 +37,7 @@ public abstract class FrameScope : IFrameWaitProvider
         var wait = new FrameCommitWait();
         Track(() =>
         {
-            var run = new ClockAnimation(this, cancellationToken, () => AnimationEndReason.Canceled,
+            var run = new ClockAnimation(this, cancellationToken,
                 (_, active) => active.Finish(), _ => { }, wait.Complete);
             run.Start();
             return run.Completion;
@@ -55,7 +55,7 @@ public abstract class FrameScope : IFrameWaitProvider
         VerifyAccess();
         return Track(() =>
         {
-            var run = new ClockAnimation(this, cancellationToken, () => AnimationEndReason.Canceled,
+            var run = new ClockAnimation(this, cancellationToken,
                 (frame, active) => { if (onFrame(frame)) active.RequestFrame(); else active.Finish(); }, _ => { });
             run.Start();
             return run.Completion;

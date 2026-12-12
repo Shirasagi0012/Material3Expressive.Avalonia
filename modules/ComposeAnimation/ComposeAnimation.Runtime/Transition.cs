@@ -207,15 +207,13 @@ public abstract class Transition : ObservableObject, IDisposable
         scope.VerifyAccess();
         if (ParentTransition is not null) throw new InvalidOperationException("A child uses its parent's frame loop.");
         return scope.Track(() => _runMutex.MutateAsync(token => StartRun(scope, cancellationToken, token),
-            MutatePriority.Default, cancellationToken, () => scope.IsEnding ? AnimationEndReason.ScopeEnded
-                : cancellationToken.IsCancellationRequested ? AnimationEndReason.Canceled : AnimationEndReason.Interrupted));
+            MutatePriority.Default, cancellationToken, () => ClockAnimation.StopReason(scope.IsEnding, cancellationToken)));
     }
 
     private Task<AnimationEndReason> StartRun(FrameScope scope, CancellationToken caller, CancellationToken token)
     {
         ClockAnimation? driver = null;
-        driver = new ClockAnimation(scope, token,
-            () => caller.IsCancellationRequested ? AnimationEndReason.Canceled : AnimationEndReason.Interrupted,
+        driver = new ClockAnimation(scope, caller,
             (frame, active) =>
             {
                 if (!IsSeeking && !_disposed) OnFrame(frame, scope.EffectiveDurationScale);
@@ -230,7 +228,7 @@ public abstract class Transition : ObservableObject, IDisposable
                     _startTime = AnimationConstants.UnspecifiedTime;
                     SetRunningRecursively(false);
                 });
-            });
+            }, mutationToken: token);
         _activeLoop = driver;
         driver.Start(requestFrame: HasWork);
         return driver.Completion;

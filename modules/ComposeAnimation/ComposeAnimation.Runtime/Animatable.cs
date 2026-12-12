@@ -211,8 +211,7 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
             mutationToken => RunAnimationCoreAsync(scope, animation, initialVelocity, block, startTime, cancellationToken, mutationToken),
             priority,
             cancellationToken, () => new AnimationResult<T>(_internalState.Copy(),
-                scope.IsEnding ? AnimationEndReason.ScopeEnded : cancellationToken.IsCancellationRequested
-                    ? AnimationEndReason.Canceled : AnimationEndReason.Interrupted));
+                ClockAnimation.StopReason(scope.IsEnding, cancellationToken)));
     }
 
     private Task<AnimationResult<T>> RunAnimationCoreAsync(
@@ -226,8 +225,7 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     )
     {
         AnimationResult<T> Stopped(AnimationState<T>? state = null) => new(state ?? _internalState.Copy(),
-            scope.IsEnding ? AnimationEndReason.ScopeEnded : cancellationToken.IsCancellationRequested
-                ? AnimationEndReason.Canceled : AnimationEndReason.Interrupted);
+            ClockAnimation.StopReason(scope.IsEnding, cancellationToken));
         // The run's one token: caller, scope lifetime and mutex (a newer run in any scope).
         var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, scope.Lifetime, mutexToken);
         var mutationToken = linked.Token;

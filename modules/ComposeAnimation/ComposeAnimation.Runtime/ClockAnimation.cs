@@ -11,7 +11,7 @@ internal sealed class ClockAnimation
 {
     private readonly FrameScope _scope;
     private readonly CancellationToken _stopToken;
-    private readonly Func<AnimationEndReason> _stopReason;
+    private readonly CancellationToken _callerToken;
     private readonly Action<TimeSpan, ClockAnimation> _sample;
     private readonly Action<AnimationEndReason> _cleanup;
     private readonly Action<AnimationEndReason, Exception?>? _onCompleted;
@@ -23,13 +23,13 @@ internal sealed class ClockAnimation
     private AnimationEndReason? _ending;
     private bool _sampling, _ended;
 
-    internal ClockAnimation(FrameScope scope, CancellationToken stopToken,
-        Func<AnimationEndReason> stopReason, Action<TimeSpan, ClockAnimation> sample,
-        Action<AnimationEndReason> cleanup, Action<AnimationEndReason, Exception?>? onCompleted = null)
+    internal ClockAnimation(FrameScope scope, CancellationToken callerToken,
+        Action<TimeSpan, ClockAnimation> sample, Action<AnimationEndReason> cleanup,
+        Action<AnimationEndReason, Exception?>? onCompleted = null, CancellationToken? mutationToken = null)
     {
         _scope = scope;
-        _stopToken = stopToken;
-        _stopReason = stopReason;
+        _callerToken = callerToken;
+        _stopToken = mutationToken ?? callerToken;
         _sample = sample;
         _cleanup = cleanup;
         _onCompleted = onCompleted;
@@ -75,6 +75,12 @@ internal sealed class ClockAnimation
         if (!_sampling) End(_ending.Value, null);
     }
 
+    // The mutex token also fires on replacement. Only the original caller token identifies
+    // caller cancellation, and scope shutdown takes precedence even before the run starts.
+    internal static AnimationEndReason StopReason(bool scopeEnding, CancellationToken caller) =>
+        scopeEnding ? AnimationEndReason.ScopeEnded :
+        caller.IsCancellationRequested ? AnimationEndReason.Canceled : AnimationEndReason.Interrupted;
+
     private void RequestStop()
     {
         if (!Dispatcher.UIThread.CheckAccess())
@@ -83,8 +89,7 @@ internal sealed class ClockAnimation
             return;
         }
         if (_ended) return;
-        Finish(_scope.IsEnding || _scope.Lifetime.IsCancellationRequested
-            ? AnimationEndReason.ScopeEnded : _stopReason());
+        Finish(StopReason(_scope.IsEnding || _scope.Lifetime.IsCancellationRequested, _callerToken));
     }
 
     private void Sample(TimeSpan frame)
