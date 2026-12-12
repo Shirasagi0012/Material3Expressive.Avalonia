@@ -131,6 +131,13 @@ internal sealed class ButtonGroupSlot : ContentPresenter
     internal static readonly AttachedProperty<double> ContentMinimumHeightProperty =
         AvaloniaProperty.RegisterAttached<ButtonGroupSlot, Control, double>("ContentMinimumHeight", inherits: true);
 
+    static ButtonGroupSlot()
+    {
+        AffectsMeasure<ButtonGroupItem>(ContentMinimumHeightProperty);
+        AffectsMeasure<ButtonGroupContentPresenter>(ContentMinimumHeightProperty);
+        AffectsMeasure<ButtonLayout>(ContentMinimumHeightProperty);
+    }
+
     internal double ContentMinimumHeight
     {
         get => GetValue(ContentMinimumHeightProperty);

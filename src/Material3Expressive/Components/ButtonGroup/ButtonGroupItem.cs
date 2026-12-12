@@ -21,8 +21,6 @@ public abstract class ButtonGroupItem : ContentControl
 
     private ButtonGroupWidthMotion? _widthMotion;
 
-    static ButtonGroupItem() => AffectsMeasure<ButtonGroupItem>(ButtonGroupSlot.ContentMinimumHeightProperty);
-
     protected override Size MeasureOverride(Size availableSize)
     {
         var natural = base.MeasureOverride(availableSize);

@@ -10,15 +10,14 @@ namespace Material3Expressive.Components;
 
 // The default custom-item template contributes no padding or border. Participating
 // layouts receive the lower bound in measurement; other controls use native layout.
-internal sealed class ButtonGroupContentPresenter : ContentPresenter
+internal sealed class ButtonGroupContentPresenter : ContentPresenter, IButtonHeightHost
 {
-    static ButtonGroupContentPresenter() =>
-        AffectsMeasure<ButtonGroupContentPresenter>(ButtonGroupSlot.ContentMinimumHeightProperty);
+    public double ButtonMinimumHeight => GetValue(ButtonGroupSlot.ContentMinimumHeightProperty);
 
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Child is not ILookaheadConstrainedLayoutNode) return base.MeasureOverride(availableSize);
-        var minimum = Math.Min(GetValue(ButtonGroupSlot.ContentMinimumHeightProperty), availableSize.Height);
+        var minimum = Math.Min(ButtonMinimumHeight, availableSize.Height);
         if (minimum == 0) return LookaheadMeasure.Measure(Child, availableSize);
         return LookaheadMeasure.Measure(Child, new LookaheadConstraints(0, availableSize.Width, minimum, availableSize.Height));
     }

@@ -146,6 +146,38 @@ public class ButtonGroupTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void GroupMinimumOnlyReachesDirectButtonTemplatesAndClearsWithTheGroup()
+    {
+        using var clock = new MotionTestClockScope();
+        var direct = new Button { Content = "Edit", VerticalAlignment = VerticalAlignment.Center };
+        var nested = new Button { Content = "Save", VerticalAlignment = VerticalAlignment.Center };
+        var group = new ButtonGroup { MaxWidth = 600 };
+        group.Items.Add(new ButtonGroupCustomItem { Content = direct });
+        group.Items.Add(new ButtonGroupCustomItem { Content = new Border { Child = nested } });
+        var window = DialogTests.Show(new Canvas { Children = { group } });
+        try
+        {
+            Flush(window);
+            var natural = Height(direct);
+            Assert.Equal(natural, Height(nested));
+            Assert.True(natural < 64);
+
+            group.MinHeight = 64;
+            Flush(window);
+            Assert.Equal(64, Height(direct));
+            Assert.Equal(natural, Height(nested));
+
+            group.MinHeight = 0;
+            Flush(window);
+            Assert.Equal(natural, Height(direct));
+            Assert.Equal(natural, Height(nested));
+        }
+        finally { window.Close(); }
+
+        static double Height(Button button) => button.GetVisualDescendants().OfType<ButtonLayout>().Single().Child!.Bounds.Height;
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

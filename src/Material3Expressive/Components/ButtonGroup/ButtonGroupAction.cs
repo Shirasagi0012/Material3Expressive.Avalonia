@@ -9,8 +9,10 @@ using Avalonia.Interactivity;
 
 namespace Material3Expressive.Components;
 
-public class ButtonGroupAction : ButtonGroupItem
+public class ButtonGroupAction : ButtonGroupItem, IButtonHeightHost
 {
+    double IButtonHeightHost.ButtonMinimumHeight => GetValue(ButtonGroupSlot.ContentMinimumHeightProperty);
+
     public static readonly StyledProperty<string?> LabelProperty =
         AvaloniaProperty.Register<ButtonGroupAction, string?>(nameof(Label));
     public static readonly StyledProperty<object?> IconProperty =

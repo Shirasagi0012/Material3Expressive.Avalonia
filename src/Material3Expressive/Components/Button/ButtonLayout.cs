@@ -7,6 +7,13 @@ using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
+// Only an immediate content host can impose a lower bound on the button's surface.
+// A nested button still uses its own template and sizing constraints.
+internal interface IButtonHeightHost
+{
+    double ButtonMinimumHeight { get; }
+}
+
 // Button.kt's defaultMinSize inside Surface.kt's minimumInteractiveComponentSize.
 // Avalonia exposes maximum space to MeasureOverride, so template bindings carry the
 // owner's explicit dimensions/minima separately from the default container size.
@@ -59,7 +66,7 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         }
     }
 
-    static ButtonLayout() => AffectsMeasure<ButtonLayout>(ContainerMinHeightProperty, ContainerMinWidthProperty, MinimumInteractiveSizeProperty, MaterialInteractiveSize.MinimumProperty, IsMinimumInteractiveSizeEnabledProperty, ButtonGroupSlot.ContentMinimumHeightProperty);
+    static ButtonLayout() => AffectsMeasure<ButtonLayout>(ContainerMinHeightProperty, ContainerMinWidthProperty, MinimumInteractiveSizeProperty, MaterialInteractiveSize.MinimumProperty, IsMinimumInteractiveSizeEnabledProperty);
 
     public double ContainerMinHeight
     {
@@ -74,10 +81,12 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         var scale = LayoutHelper.GetLayoutScale(this);
         var minimumWidth = MinWidth > 0 ? MinWidth : Math.Min(MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinWidth, scale), scale), availableSize.Width);
         var minimumHeight = MinHeight > 0 ? MinHeight : Math.Min(MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinHeight, scale), scale), availableSize.Height);
-        var groupMinimum = GetValue(ButtonGroupSlot.ContentMinimumHeightProperty);
-        if (groupMinimum > 0 && TemplatedParent is Control button &&
-            button.GetVisualParent() is ButtonGroupAction or ButtonGroupContentPresenter)
-            minimumHeight = Math.Max(minimumHeight, Math.Min(groupMinimum, availableSize.Height));
+        if (TemplatedParent is Control button && button.GetVisualParent() is IButtonHeightHost host)
+        {
+            var hostMinimum = host.ButtonMinimumHeight;
+            if (hostMinimum > 0)
+                minimumHeight = Math.Max(minimumHeight, Math.Min(hostMinimum, availableSize.Height));
+        }
         _containerSize = new Size(
             double.IsNaN(Width) ? Math.Max(content.Width, minimumWidth) : availableSize.Width,
             double.IsNaN(Height) ? Math.Max(content.Height, minimumHeight) : availableSize.Height);
