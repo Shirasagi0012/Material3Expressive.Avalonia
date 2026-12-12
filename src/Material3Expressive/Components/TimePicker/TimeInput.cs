@@ -44,7 +44,7 @@ public class TimeInput : TemplatedControl
     public TimeInput()
     {
         Controller = new TimeEntryController(this, TimeEntryKind.Input);
-        SetCurrentValue(Is24HourProperty, !System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('t'));
+        SetCurrentValue(Is24HourProperty, TimePickerState.DefaultIs24Hour);
 
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e) { base.OnApplyTemplate(e); Controller.Attach(e.NameScope); }

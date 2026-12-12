@@ -17,7 +17,9 @@ public sealed class TimePickerState : INotifyPropertyChanged
     private bool _is24Hour;
     private TimeSelection _selection;
 
-    public TimePickerState() : this(0, 0, !CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('t')) { }
+    internal static bool DefaultIs24Hour => !CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('t');
+
+    public TimePickerState() : this(0, 0, DefaultIs24Hour) { }
 
     public TimePickerState(int hour, int minute, bool is24Hour, TimeSelection selection = TimeSelection.Hour)
     {
@@ -52,13 +54,13 @@ public sealed class TimePickerState : INotifyPropertyChanged
     public int HourInput
     {
         get => _hourInput;
-        set => SetTime(ValidHour(value) ? new TimeOnly(value, Minute) : SelectedTime, value, MinuteInput);
+        set => SetTime(IsValidHour(value, Is24Hour, IsPm) ? new TimeOnly(value, Minute) : SelectedTime, value, MinuteInput);
     }
     /// <summary>Gets or sets the minute draft. A value outside 0 to 59 is retained while the committed minute stays valid.</summary>
     public int MinuteInput
     {
         get => _minuteInput;
-        set => SetTime(value is >= 0 and <= 59 ? new TimeOnly(Hour, value) : SelectedTime, HourInput, value);
+        set => SetTime(IsValidMinute(value) ? new TimeOnly(Hour, value) : SelectedTime, HourInput, value);
     }
     public bool Is24Hour
     {
@@ -83,12 +85,15 @@ public sealed class TimePickerState : INotifyPropertyChanged
         }
     }
     public bool IsPm => Hour >= 12;
-    public bool IsHourInputValid => ValidHour(HourInput);
-    public bool IsMinuteInputValid => MinuteInput is >= 0 and <= 59;
+    public bool IsHourInputValid => IsValidHour(HourInput, Is24Hour, IsPm);
+    public bool IsMinuteInputValid => IsValidMinute(MinuteInput);
     public bool IsInputValid => IsHourInputValid && IsMinuteInputValid;
 
-    private bool ValidHour(int hour) => Is24Hour ? hour is >= 0 and <= 23
-        : IsPm ? hour is >= 12 and <= 23 : hour is >= 0 and <= 11;
+    // Both direct controls and shared state validate the absolute draft after mapping AM/PM.
+    internal static bool IsValidHour(int hour, bool is24Hour, bool isPm) => is24Hour ? hour is >= 0 and <= 23
+        : isPm ? hour is >= 12 and <= 23 : hour is >= 0 and <= 11;
+
+    internal static bool IsValidMinute(int minute) => minute is >= 0 and <= 59;
 
     internal void SetSelectedTime(TimeOnly time) => SetTime(time,
         time.Hour == Hour ? HourInput : time.Hour, time.Minute == Minute ? MinuteInput : time.Minute);

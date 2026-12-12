@@ -298,6 +298,38 @@ public sealed class TimeInputEditingTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RebuildingTheEditorPreservesTheTypedPmDraftAndRecoveringCommitsNoon(bool shared)
+    {
+        var picker = new TimeInput { SelectedTime = new(14, 30), Is24Hour = false, TouchExplorationEnabled = true };
+        if (shared) picker.State = new TimePickerState(14, 30, false);
+        var window = Show(picker);
+        try
+        {
+            var original = Editor(picker);
+            original.Text = "１３";
+            Flush(window);
+            Assert.False(picker.IsInputValid);
+            Assert.Equal(new TimeOnly(14, 30), picker.SelectedTime);
+            if (shared) Assert.Equal(25, picker.State!.HourInput);
+
+            picker.Variant = TimePickerVariant.Vibrant;
+            Flush(window);
+            var rebuilt = Editor(picker);
+            Assert.NotSame(original, rebuilt);
+            Assert.Equal("１３", rebuilt.Text);
+            Assert.True(MaterialTextField.GetIsError(rebuilt));
+            rebuilt.Text = "１２";
+            Flush(window);
+            Assert.True(picker.IsInputValid);
+            Assert.Equal(new TimeOnly(12, 30), picker.SelectedTime);
+            if (shared) Assert.Equal(12, picker.State!.HourInput);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void InvalidNegativeSelectorKeepsTwoDigitsInAdditionToTheSign()
     {

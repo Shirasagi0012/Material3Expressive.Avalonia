@@ -16,31 +16,21 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Material3Expressive.Components;
 
-internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind kind) : IWeakEventSubscriber<PropertyChangedEventArgs>
+internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEntryKind kind) : IWeakEventSubscriber<PropertyChangedEventArgs>
 {
-    private static readonly AttachedProperty<string?> EditorNameProperty =
-        AvaloniaProperty.RegisterAttached<TimeInput, TextBox, string?>("EditorName");
     private TimePickerState? _state;
     private bool _reflectingState, _stateFormat;
     private TimeSelection _stateSelection;
     private Panel? _body;
     private ContentPresenter? _togglePresenter;
     private readonly Control?[] _fields = new Control?[2];
-    private readonly TimeSelectorButton?[] _inputSelectors = new TimeSelectorButton?[2];
-    private readonly TextBlock?[] _supportingLabels = new TextBlock?[2];
-    private readonly string[] _text = new string[2];
-    private readonly int[] _inputValues = new int[2];
-    private readonly (int Start, int End)[] _inputSelections = new (int, int)[2];
-    private readonly bool[] _valid = [true, true];
     private readonly TimePeriodButton?[] _periods = new TimePeriodButton?[2];
     private ClockFace? _clock;
     private TopLevel? _window;
@@ -60,7 +50,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
     private bool Vibrant =>
         kind == TimeEntryKind.Scroll || owner.GetValue(TimePicker.VariantProperty) == TimePickerVariant.Vibrant;
 
-    private int HourForDisplay => Is24Hour ? Value.Hour : Value.Hour % 12 == 0 ? 12 : Value.Hour % 12;
+    internal int HourForDisplay => Is24Hour ? Value.Hour : Value.Hour % 12 == 0 ? 12 : Value.Hour % 12;
 
     internal void Attach(INameScope scope)
     {
@@ -120,8 +110,11 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             }
             else
             {
-                Array.Clear(_text);
-                Array.Fill(_valid, true);
+                foreach (var draft in _drafts)
+                {
+                    draft.Text = null;
+                    draft.IsValid = true;
+                }
                 Update(true);
             }
             return;
@@ -172,14 +165,11 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
         {
             var number = i == 0 ? state.HourInput : state.MinuteInput;
             var valid = i == 0 ? state.IsHourInputValid : state.IsMinuteInputValid;
-            if (!_input && (replaced || _inputValues[i] != number || _valid[i] != valid || i == 0 && formatChanged))
-            {
-                var display = i == 0 && valid ? HourForDisplay : number;
-                _text[i] = DateTimeStrings.FormatNumber(display, 2);
-                _inputSelections[i] = default;
-            }
-            _inputValues[i] = number;
-            _valid[i] = valid;
+            var draft = _drafts[i];
+            if (!_input && (replaced || draft.Number != number || draft.IsValid != valid || i == 0 && formatChanged))
+                draft.ResetText(i == 0 && valid ? HourForDisplay : number);
+            draft.Number = number;
+            draft.IsValid = valid;
         }
 
         if (formatChanged && _body is not null) Build();
@@ -205,7 +195,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
 
     private void SelectPeriod(int period)
     {
-        if (_valid[0] && IsPm != (period == 1)) SetHour(Value.Hour % 12 + period * 12);
+        if (_drafts[0].IsValid && IsPm != (period == 1)) SetHour(Value.Hour % 12 + period * 12);
     }
 
     internal void LeaveDial(bool backwards)
@@ -308,76 +298,8 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                 switch (kind)
                 {
                     case TimeEntryKind.Input:
-                    {
-                        // Fill the editor viewport and center the text within it. Centering a narrow
-                        // presenter instead loses its layout offset to SmoothScroll's composition translation.
-                        var field = new TextBox {
-                            Name = i == 0 ? "PART_HourInput" : "PART_MinuteInput", MinWidth = 0,
-                            Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                            VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
-                        };
-                        BindDimension(field, Control.WidthProperty, width);
-                        TextInputOptions.SetContentType(field, TextInputContentType.Digits);
-                        TextInputOptions.SetReturnKeyType(field, index == 0 ? TextInputReturnKeyType.Next : TextInputReturnKeyType.Done);
-                        BindDimension(field, Control.HeightProperty, fieldHeight);
-                        field[!MaterialTextField.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
-                        field.Classes.Add("time-field");
-                        field.Classes.Set("vibrant", Vibrant);
-                        field.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimeInputFieldTheme"));
-                        field.Bind(TextBox.CaretBrushProperty, new MultiBinding {
-                            Bindings = { new Binding { Source = field }, new DynamicResourceExtension(Sys.Color.Primary) },
-                            Converter = new TimeInputCaretBrushConverter()
-                        });
-                        field.GotFocus += (_, _) => {
-                            Select((TimeSelection)index);
-                        };
-                        field.TextChanged += (_, _) => InputChanged(field, index);
-                        field.PropertyChanged += (_, e) => {
-                            // Selection-only changes are accepted by timeInputOnChange too.
-                            // Keep the previous range until a replacement is accepted.
-                            if (!_updating && field.Text == _text[index]
-                                && (e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty))
-                                _inputSelections[index] = (field.SelectionStart, field.SelectionEnd);
-                        };
-                        field.KeyDown += (_, e) => {
-                            // shouldSwitchFocusToMinute: a further digit at the end of a
-                            // complete, valid hour belongs to the minute editor.
-                            if (index == 0 && _valid[0] && field.SelectionStart == 2 && field.Text?.Length == 2
-                                && e.KeySymbol is { Length: 1 } symbol && symbol[0] is >= '0' and <= '9'
-                                && TryParseInputNumber(field.Text, out var hour)
-                                && (Is24Hour ? hour is >= 0 and <= 23 : hour is >= 1 and <= 12))
-                            {
-                                Select(TimeSelection.Minute);
-                                _fields[1]?.Focus();
-                            }
-                            if (e.Key == Key.Enter)
-                            {
-                                if (index == 0 && _valid[0])
-                                {
-                                    Select(TimeSelection.Minute);
-                                    _fields[1]?.Focus();
-                                }
-
-                                e.Handled = true;
-                            }
-
-                        };
-                        field.SetValue(EditorNameProperty, EditorName(i));
-                        field.Bind(AutomationProperties.NameProperty, field.GetObservable(EditorNameProperty), BindingPriority.Template);
-                        _fields[i] = field;
-                        // TimePickerTextField retains its editor but only exposes it for the
-                        // selected field. The other field is a clickable TimeSelector.
-                        var selector = new TimeSelectorButton { Name = i == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector" };
-                        BindDimension(selector, Control.WidthProperty, width);
-                        BindDimension(selector, Control.HeightProperty, fieldHeight);
-                        selector[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
-                        selector.Classes.Set("vibrant", Vibrant);
-                        selector.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimeInputSelectorTheme"));
-                        selector.Click += (_, _) => Select((TimeSelection)index);
-                        _inputSelectors[i] = selector;
-                        column.Children.Add(new Grid { Children = { field, selector } });
+                        BuildInputColumn(column, index, width, fieldHeight);
                         break;
-                    }
                     case TimeEntryKind.Scroll:
                     {
                         var clock24 = Is24Hour;
@@ -453,22 +375,6 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                         column.Children.Add(button);
                         break;
                     }
-                }
-
-                if (kind == TimeEntryKind.Input)
-                {
-                    var label = new MaterialTextBlock {
-                        MinLines = 2,
-                        Text = DateTimeStrings.Get(i == 0 ? "TimePickerHour" : "TimePickerMinute"),
-                        Name = i == 0 ? "PART_HourSupportingText" : "PART_MinuteSupportingText",
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        TextWrapping = TextWrapping.Wrap
-                    };
-                    BindDimension(label, Control.WidthProperty, width);
-                    BindDimension(label, Control.MarginProperty, x => new Thickness(0, x[0], 0, 0), Comp.TimeInput.SupportingTextTopSpacing);
-                    label.Classes.Add("time-support");
-                    _supportingLabels[i] = label;
-                    column.Children.Add(label);
                 }
 
                 numbers.Children.Add(column);
@@ -581,17 +487,6 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
         if (kind == TimeEntryKind.Input) FocusSelectedInput();
     }
 
-    private void FocusSelectedInput()
-    {
-        var field = _fields[(int)Selection];
-        // LaunchedEffect(selection) runs once the selected editor is composed. The
-        // corresponding native focus request must wait until it is in the visual tree.
-        Dispatcher.UIThread.Post(() => {
-            if (field == _fields[(int)Selection] && field is { IsEffectivelyVisible: true }
-                && field.IsAttachedToVisualTree()) field.Focus();
-        }, DispatcherPriority.Loaded);
-    }
-
     internal static void BindDimension(Control target, AvaloniaProperty property, MaterialTokenKey<double> key) =>
         BindDimension(target, property, x => x[0], key);
 
@@ -622,25 +517,6 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
         }
     }
 
-    private sealed class TimeInputCaretBrushConverter : IMultiValueConverter
-    {
-        public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
-        {
-            var value = new TokenBindingConverter(Sys.Color.Primary, null, null).Convert(values, typeof(Color), null, culture);
-            if (value is not Color color) return AvaloniaProperty.UnsetValue;
-            // TimePickerTextField uses primary even in the error state, with the
-            // first and last 10% of the native caret painted transparently.
-            return new LinearGradientBrush {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = new GradientStops {
-                    new(Colors.Transparent, 0), new(Colors.Transparent, .1), new(color, .1),
-                    new(color, .9), new(Colors.Transparent, .9), new(Colors.Transparent, 1)
-                }
-            };
-        }
-    }
-
     private void Update(bool syncInputs = false)
     {
         if (_updating) return;
@@ -653,20 +529,7 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
                 switch (_fields[i])
                 {
                     case TextBox box when !_input:
-                        var valueChanged = _lastValue is not { } previous
-                            || (i == 0 ? previous.Hour != Value.Hour : previous.Minute != Value.Minute);
-                        if (syncInputs && valueChanged || _text[i] is null)
-                        {
-                            _text[i] = DateTimeStrings.FormatNumber(n, 2);
-                            _inputValues[i] = i == 0 ? Value.Hour : Value.Minute;
-                            _inputSelections[i] = default;
-                            _valid[i] = true;
-                        }
-
-                        box.Text = _text[i];
-                        box.SelectionStart = Math.Min(_inputSelections[i].Start, box.Text?.Length ?? 0);
-                        box.SelectionEnd = Math.Min(_inputSelections[i].End, box.Text?.Length ?? 0);
-                        MaterialTextField.SetIsError(box, !_valid[i]);
+                        UpdateInput(box, i, n, syncInputs);
                         break;
                     case TimeSelectorButton button:
                         button.UpdateValue(n, i == 0, Is24Hour);
@@ -726,119 +589,5 @@ internal sealed class TimeEntryController(TemplatedControl owner, TimeEntryKind 
             if (index == 0 || state.SelectedOption != option && !state.IsScrollInProgress)
                 _ = state.ScrollToOptionAsync(option);
         });
-    }
-
-    private static bool TryParseInputNumber(string text, out int number)
-    {
-        // Kotlin/JVM digitOf accepts Unicode decimal digits; .NET Int32.TryParse
-        // accepts ASCII digits only, even when the culture advertises native digits.
-        var digits = DateTimeStrings.NormalizeDigits(text);
-        return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
-    }
-
-    private void InputChanged(TextBox field, int index)
-    {
-        // A 12/24-hour or template switch can replace the field before its
-        // posted TextChanged event is delivered.
-        if (_updating || _fields[index] != field) return;
-        string text = field.Text ?? "";
-        string old = _text[index] ?? "";
-        if (text == old) return;
-        // Preserve timeInputOnChange's overwrite-at-start branch before parsing.
-        // The value is parsed before the text is reduced; leading zeros and a sign
-        // are therefore not interchangeable with a blanket two-character limit.
-        string parsedText = text.Length == 3 && field.SelectionStart == 1 ? text[..1] : text;
-        int number = 0;
-        if (parsedText.Length > 0 && (!TryParseInputNumber(parsedText, out number) || number > 99))
-        {
-            var selection = _inputSelections[index];
-            _updating = true;
-            try { field.Text = old; field.SelectionStart = selection.Start; field.SelectionEnd = selection.End; }
-            finally { _updating = false; }
-            return;
-        }
-
-        _text[index] = text.Length <= 2 ? text : text[..1];
-        _input = true;
-        try
-        {
-            if (index == 0)
-            {
-                int hour = number == 12 && IsPm ? 12 : number == 12 && !Is24Hour ? 0 : number + (!Is24Hour && IsPm ? 12 : 0);
-                _inputValues[0] = hour;
-                _valid[0] = Is24Hour ? hour is >= 0 and <= 23 : IsPm ? hour is >= 12 and <= 23 : hour is >= 0 and <= 11;
-                if (_state is { } state) state.HourInput = hour;
-                else if (_valid[0]) SetHour(hour);
-                if (_valid[0] && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
-                     || (!Is24Hour && number is >= 2 and <= 9 && text.Length >= old.Length)))
-                {
-                    Select(TimeSelection.Minute);
-                    _fields[1]?.Focus();
-                }
-            }
-            else
-            {
-                _inputValues[1] = number;
-                _valid[1] = number is >= 0 and <= 59;
-                if (_state is { } state) state.MinuteInput = number;
-                else if (_valid[1]) SetMinute(number);
-            }
-
-            SetValidity();
-            if (field.Text != _text[index])
-            {
-                var start = Math.Min(field.SelectionStart, _text[index].Length);
-                var end = Math.Min(field.SelectionEnd, _text[index].Length);
-                _updating = true;
-                try { field.Text = _text[index]; field.SelectionStart = start; field.SelectionEnd = end; }
-                finally { _updating = false; }
-            }
-            _inputSelections[index] = (field.SelectionStart, field.SelectionEnd);
-        }
-        finally
-        {
-            _input = false;
-        }
-    }
-
-    private static string EditorName(int index) =>
-        DateTimeStrings.Get(index == 0 ? "TimePickerHourTextField" : "TimePickerMinuteTextField");
-
-    private void SetValidity()
-    {
-        for (var i = 0; i < 2; i++)
-        {
-            if (_inputSelectors[i] is { } selector && _fields[i] is TextBox field)
-            {
-                MaterialTextField.SetIsError(field, !_valid[i]);
-                MaterialTextField.SetErrorMessage(field, _valid[i] ? "" : DateTimeStrings.Get(i == 0
-                    ? Is24Hour ? "TimePicker24HourError" : "TimePickerHourError" : "TimePickerMinuteError"));
-                var selected = (int)Selection == i;
-                if (selected && !field.IsVisible) field.SetValue(EditorNameProperty, EditorName(i));
-                field.IsVisible = selected;
-                selector.IsSelected = field.IsVisible;
-                selector.IsVisible = !field.IsVisible;
-                selector.Classes.Set("invalid", !_valid[i]);
-                var value = i == 0 ? HourForDisplay : Value.Minute;
-                if (!_valid[i]) value = _inputValues[i];
-                selector.UpdateValue(value, i == 0, Is24Hour);
-            }
-            if (_supportingLabels[i] is { } label)
-            {
-                label.IsVisible = !Vibrant || !_valid[i];
-                label.Classes.Set("invalid", !_valid[i]);
-                label.Text = DateTimeStrings.Get(_valid[i] ? i == 0 ? "TimePickerHour" : "TimePickerMinute"
-                    : i == 0 ? Is24Hour ? "TimePicker24HourError" : "TimePickerHourError" : "TimePickerMinuteError");
-                AutomationProperties.SetAccessibilityView(label, _valid[i] ? AccessibilityView.Raw : AccessibilityView.Content);
-                AutomationProperties.SetLiveSetting(label, _valid[i] ? AutomationLiveSetting.Off : AutomationLiveSetting.Polite);
-            }
-        }
-        bool valid = _valid[0] && _valid[1];
-        switch (owner)
-        {
-            case TimeInput c: c.SetInputValid(valid); break;
-            case TimePicker c: c.SetInputValid(valid); break;
-            case TimeScroll c: c.SetInputValid(valid); break;
-        }
     }
 }

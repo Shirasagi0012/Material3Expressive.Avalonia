@@ -11,14 +11,15 @@
 | 上游 | 本地 |
 | --- | --- |
 | `TimePicker`、钟面、`AnalogTimePickerState` | [TimePicker.cs](TimePicker.cs)、[ClockFace.cs](ClockFace.cs) |
-| `TimeInput`、`timeInputOnChange`、小时/分钟合法性 | [TimeInput.cs](TimeInput.cs)、[TimeEntryController.cs](TimeEntryController.cs) |
+| `TimeInput`、`timeInputOnChange`、小时/分钟合法性 | [TimeInput.cs](TimeInput.cs)、[TimeEntryController.Input.cs](TimeEntryController.Input.cs)、[TimePickerState.cs](TimePickerState.cs) |
 | `TimeScroll` | [TimeScroll.cs](TimeScroll.cs)、`TimeEntryController`，直接组合共享 `ScrollField` |
 | `ScrollField.kt` / `ScrollFieldDefaults.Item` | [ScrollField](../ScrollField/ScrollField.cs) / [ScrollFieldNumber](../ScrollField/ScrollFieldNumber.cs)，分页、输入和数字动画 |
 | `TimePickerTokens`、`TimeInputTokens` | [TimePickerTokenSource.cs](TimePickerTokenSource.cs)、[TimeInputTokenSource.cs](TimeInputTokenSource.cs) |
 | 布局、变体、当前字段 | [TimePickerOptions.cs](TimePickerOptions.cs) |
 | `SideControlColumn` / `SideControlItem` | [TimeSideControlLayout.cs](TimeSideControlLayout.cs)、`MaterialTimePeriodTheme.side-control` |
 
-三个控件各自持有 `TimeEntryController`。直接绑定 `SelectedTime` 交换整分有效时间，可选的 [TimePickerState](TimePickerState.cs) 另存输入分量、时制和选择。控件弱订阅共享状态，换源时解除旧订阅。应用通过控件更新有效时间时，只写实际变化的分量，未变分量保留草稿和选区。
+三个控件各自持有 [TimeEntryController](TimeEntryController.cs)。直接绑定 `SelectedTime` 交换整分有效时间，可选的 [TimePickerState](TimePickerState.cs) 另存输入分量、时制和选择。控件弱订阅共享状态，换源时解除旧订阅。应用通过控件更新有效时间时，只写实际变化的分量，未变分量保留草稿和选区。
+直接绑定与共享状态使用同一组绝对小时和分钟校验。时段换算在校验之前，键盘连续输入时的焦点切换单独判断显示小时。每个字段的原始数字文本和选区由本地 InputDraft 保留，不能从共享数值反推。
 时间输入字段在派生 TextField 主题中设置 `MaterialText.Style`：Standard 使用 TimeInput 的 DisplayMedium，Vibrant 使用 DisplayLarge，并由原生继承传给 TextPresenter，以派生主题覆盖基础 TextField 的 BodyLarge 角色。
 字段的 `HorizontalContentAlignment` 使用 `Stretch`，由 `TextAlignment.Center` 在完整编辑视口内居中文字。若把窄 TextPresenter 本身设为 `Center`，SmoothScroll 12.0.0 的合成平移会抵消其布局居中位移，出现布局坐标居中但实际数字靠左的情况；回归检查同时读取实际渲染像素。
 `IsInputValid` 供宿主控制确认动作。即使小时草稿无效，时段按钮也保留焦点、选中外观和自动化入口；回调只在小时有效且时段改变时写值。

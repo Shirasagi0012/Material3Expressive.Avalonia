@@ -90,7 +90,7 @@ internal sealed partial class ClockFace : Control
             var closest = (int)Math.Round(_controller.Value.Minute / 5d, MidpointRounding.AwayFromZero) * 5 % 60;
             return value == closest;
         }
-        return _controller.Is24Hour ? value == _controller.Value.Hour : value == (_controller.Value.Hour % 12 == 0 ? 12 : _controller.Value.Hour % 12);
+        return value == _controller.HourForDisplay;
     }
     private float SelectorRadius => (float)HandleSize / 2 * (float)Bounds.Width / 256;
     private Point SelectorPosition

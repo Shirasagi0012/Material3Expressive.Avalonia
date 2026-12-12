@@ -35,7 +35,7 @@ public class TimeScroll : TemplatedControl
     public TimeScroll()
     {
         Controller = new TimeEntryController(this, TimeEntryKind.Scroll);
-        SetCurrentValue(Is24HourProperty, !System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('t'));
+        SetCurrentValue(Is24HourProperty, TimePickerState.DefaultIs24Hour);
         SetCurrentValue(VariantProperty, TimePickerVariant.Vibrant);
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e) { base.OnApplyTemplate(e); Controller.Attach(e.NameScope); }
