@@ -141,13 +141,15 @@ public class PickerRegressionTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en-US", false)]
-    [InlineData("de-DE", false)]
-    [InlineData("zh-CN", false)]
-    [InlineData("en-US", true)]
-    [InlineData("de-DE", true)]
-    public void DateInput_DisplaysCultureDelimitersForSingleAndRange(string cultureName, bool range)
+    [InlineData("en-US", "02/29/2024", null)]
+    [InlineData("de-DE", "29.02.2024", null)]
+    [InlineData("zh-CN", "2024/02/29", null)]
+    [InlineData("en-US", "02/29/2024", "03/01/2024")]
+    [InlineData("de-DE", "29.02.2024", "01.03.2024")]
+    [InlineData("sv-SE", "2024-02-29", "2024-03-01")]
+    public void DateInput_DisplaysCultureDelimitersForSingleAndRange(string cultureName, string start, string? end)
     {
+        bool range = end is not null;
         var culture = CultureInfo.GetCultureInfo(cultureName);
         var date = new DateOnly(2024, 2, 29);
         TemplatedControl picker = range ? new DateRangePicker { SelectedRange = new(date, date.AddDays(1)) }
@@ -158,10 +160,9 @@ public class PickerRegressionTests
         try
         {
             var fields = picker.GetVisualDescendants().OfType<TextBox>().ToArray();
-            var pattern = DateEntryController.InputPattern(culture);
             Assert.Equal(range ? 2 : 1, fields.Length);
-            Assert.Equal(date.ToString(pattern, culture), fields[0].Text);
-            if (range) Assert.Equal(date.AddDays(1).ToString(pattern, culture), fields[1].Text);
+            Assert.Equal(start, fields[0].Text);
+            if (range) Assert.Equal(end, fields[1].Text);
         }
         finally { window.Close(); }
     }

@@ -11,7 +11,7 @@
 
 | 上游                                                    | 本地                                                                                                                                              |
 |---------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| `DatePicker`、`DateInput`、`SwitchableDateEntryContent` | [DatePicker.cs](DatePicker.cs)、[DateEntryController.cs](DateEntryController.cs)、[DateEntryContent.cs](DateEntryContent.cs)                      |
+| `DatePicker`、`DateInput`、`SwitchableDateEntryContent` | [DatePicker.cs](DatePicker.cs)、[DateEntryController.cs](DateEntryController.cs)、[日期编辑与格式](DateEntryController.Input.cs)、[DateEntryContent.cs](DateEntryContent.cs)                      |
 | `DateRangePicker`、`DateRangeInput`、`setSelection`     | [DateRangePicker.cs](DateRangePicker.cs)、[DateRange.cs](DateRange.cs)                                                                            |
 | 月网格、范围底色                                        | `DateMonthPanel`                                                                                                                                  |
 | `VerticalMonthsList`、Core `DefaultFlingBehavior`、`ContentInViewNode` | `DateRangeMonthList`：按实际月份高度虚拟化、纵向 spline 惯性、焦点滚入 |

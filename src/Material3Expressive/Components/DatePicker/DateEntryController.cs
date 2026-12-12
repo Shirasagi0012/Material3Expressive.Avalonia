@@ -2,8 +2,6 @@
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 
 using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -13,7 +11,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
-using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -73,7 +70,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
     private readonly Control _defaultHeadline = range ? new DateRangePickerHeadline() : new DatePickerHeadline();
     private IDisposable? _titleColorBinding, _headlineColorBinding;
     private Button? _toggle;
-    private bool _updating, _writingInput, _years;
+    private bool _updating, _years;
     private DateOnly _month;
     private readonly List<WeakReference<DateMonthPanel>> _months = [];
     private StackPanel? _calendar;
@@ -82,7 +79,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
     private Button? _monthButton;
     private DatePickerLazyColumn? _yearRows;
     private AnimatedVisibility? _yearPane;
-    private readonly List<TextBox> _inputs = [];
 
     private DateRange Selection => owner switch {
         DateRangePicker picker => picker.SelectedRange,
@@ -188,13 +184,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             if (_rangeList is not null)
                 foreach (var label in _rangeList.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("date-month-title")))
                     if (label.Tag is DateOnly month) label.Text = FormatMonth(month);
-            foreach (var box in _inputs.OfType<DateInputTextBox>())
-                if (box.RejectedDate is DateOnly invalidDate)
-                {
-                    var error = Text("DateInputInvalidNotAllowed", FormatDate(invalidDate) ?? "null");
-                    MaterialTextField.SetSupportingText(box, error);
-                    MaterialTextField.SetErrorMessage(box, error);
-                }
+            RefreshRejectedDates();
         }
         else if (property == DatePicker.CultureProperty
               || property == DatePicker.MinYearProperty
@@ -679,154 +669,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, month);
     }
 
-    internal bool TryFocusInput() => Mode == DatePickerDisplayMode.Input &&
-        _inputs.FirstOrDefault() is { } field && field.IsAttachedToVisualTree() && field.Focus();
-
-    private void BuildInputs()
-    {
-        var row = new StackPanel {
-            Orientation = range ? Orientation.Horizontal : Orientation.Vertical
-        };
-        BindToken(row, StackPanel.SpacingProperty, Comp.DatePickerModal.InputSpacing);
-        BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.InputMargin);
-        string pattern = InputPattern(Culture);
-        string digits = DigitPattern(pattern);
-        for (int index = 0; index < (range ? 2 : 1); index++)
-        {
-            int fieldIndex = index;
-            var box = new DateInputTextBox(pattern, fieldIndex == 0 ? () => owner.GetValue(DatePicker.AutoFocusInputProperty) : null) {
-                Name = range ? index == 0 ? "PART_StartInput" : "PART_EndInput" : "PART_DateInput",
-                MinWidth = 0, MaxLength = pattern.Length, VerticalAlignment = VerticalAlignment.Top
-            };
-            BindToken(box, Layoutable.WidthProperty, range ? Comp.DatePickerModal.RangeInputWidth : Comp.DatePickerModal.SingleInputWidth);
-            TextInputOptions.SetContentType(box, TextInputContentType.Digits);
-            TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Done);
-            TextInputOptions.SetShowSuggestions(box, false);
-            box.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialOutlinedTextFieldTheme"));
-            MaterialTextField.SetLabel(box,
-                Text(range ? index == 0 ? "DateRangePickerStartHeadline" : "DateRangePickerEndHeadline" : "DateInputLabel"));
-            box.PlaceholderText = pattern.ToUpperInvariant();
-            box.AddHandler(InputElement.KeyDownEvent, (_, e) => {
-                // Separators belong to the display. Native deletion must also remove a digit,
-                // otherwise formatting would put a just-deleted separator straight back.
-                if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0
-                 || box.SelectionStart != box.SelectionEnd || box.Text is not { } text) return;
-                int caret = box.CaretIndex;
-                if (e.Key == Key.Back && caret > 0 && !Char.IsDigit(text[caret - 1]))
-                {
-                    box.SelectionStart = Math.Max(0, caret - 2);
-                    box.SelectionEnd = caret;
-                }
-                else if (e.Key == Key.Delete && caret < text.Length && !Char.IsDigit(text[caret]))
-                {
-                    box.SelectionStart = caret;
-                    box.SelectionEnd = Math.Min(text.Length, caret + 2);
-                }
-            }, RoutingStrategies.Tunnel);
-            box.TextChanged += (_, _) => InputChanged(box, fieldIndex, pattern, digits);
-            _inputs.Add(box);
-            row.Children.Add(box);
-        }
-
-        _body!.Children.Add(row);
-        UpdateInputs();
-    }
-
-    internal static string InputPattern(CultureInfo culture)
-    {
-        string pattern = DesktopDateFormat.GetCalendarFormat(culture).ShortDatePattern;
-        char[] order = Regex.Matches(pattern, "[dMy]+")
-           .Select(m => m.Value[0])
-           .Where(c => c is 'd' or 'M' or 'y')
-           .Distinct()
-           .ToArray();
-        string separator = pattern.Contains('.') ? "." : pattern.Contains('-') ? "-" : "/";
-        return String.Join(separator, order.Select(c => c == 'y' ? "yyyy" : c == 'M' ? "MM" : "dd"));
-    }
-
-    private static string DigitPattern(string pattern) => Regex.Replace(pattern, "[^dMy]", "");
-
-    private void UpdateInputs()
-    {
-        _writingInput = true;
-        try
-        {
-            string pattern = InputPattern(Culture);
-            string digits = DigitPattern(pattern);
-            for (int i = 0; i < _inputs.Count; i++)
-            {
-                string text = (i == 0 ? Selection.Start : Selection.End)?.ToString(digits, DesktopDateFormat.GetCalendarFormat(Culture)) ?? "";
-                _inputs[i].Text = FormatInput(DateTimeStrings.LocalizeDigits(text, Culture), pattern);
-                _inputs[i].CaretIndex = _inputs[i].Text!.Length;
-            }
-        }
-        finally
-        {
-            _writingInput = false;
-        }
-    }
-
-    private static string FormatInput(string digits, string pattern)
-    {
-        var result = new StringBuilder(pattern.Length);
-        int index = 0;
-        foreach (char c in pattern)
-        {
-            if (c is 'd' or 'M' or 'y')
-            {
-                if (index == digits.Length) break;
-                result.Append(digits[index++]);
-            }
-            else
-                result.Append(c);
-        }
-
-        return result.ToString();
-    }
-
-    private void InputChanged(DateInputTextBox box, int index, string pattern, string digits)
-    {
-        // TextBox posts TextChanged. A state or mode switch can retire this editor
-        // before its notification arrives, even while the outgoing view is visible.
-        if (_writingInput || _updating || index >= _inputs.Count || _inputs[index] != box) return;
-        box.MapEditPositions();
-        string displayText = box.Text ?? "";
-        string text = new(displayText.Where(Char.IsDigit).ToArray());
-        DateOnly? parsed = null;
-        string? error = null;
-        box.RejectedDate = null;
-        if (text.Length == 0 || text.Length < digits.Length) error = null;
-        else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), digits, DesktopDateFormat.GetCalendarFormat(Culture), DateTimeStyles.None, out DateOnly date))
-            error = Text("DateInputInvalidForPattern", pattern.ToUpperInvariant());
-        else if (date.Year < FirstYear || date.Year > LastYear)
-            error = Text("DateInputInvalidYearRange",
-                DateTimeStrings.LocalizeDigits(FirstYear.ToString(Culture), Culture),
-                DateTimeStrings.LocalizeDigits(LastYear.ToString(Culture), Culture));
-        else if (!Selectable(date))
-        {
-            box.RejectedDate = date;
-            error = Text("DateInputInvalidNotAllowed", FormatDate(date) ?? "null");
-        }
-        else if (range && ((index == 0 && Selection.End is { } end && date > end) ||
-                     (index == 1 && Selection.Start is { } start && date < start)))
-            error = Text("DateRangeInputInvalidRangeInput");
-        else parsed = date;
-        MaterialTextField.SetIsError(box, error is { });
-        MaterialTextField.SetSupportingText(box, error);
-        MaterialTextField.SetErrorMessage(box, error ?? "");
-        _writingInput = true;
-        try
-        {
-            WriteSelection(index == 0
-                ? new DateRange(text.Length == digits.Length ? parsed : null, Selection.End)
-                : new DateRange(Selection.Start, text.Length == digits.Length ? parsed : null));
-        }
-        finally
-        {
-            _writingInput = false;
-        }
-    }
-
     private static Button Button(object text, Action click)
     {
         var button = new Button { Content = text };
@@ -836,77 +678,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTextButtonTheme"));
         button.Click += (_, _) => click();
         return button;
-    }
-
-    // TextBox has no VisualTransformation. Coerce the displayed text inside its existing edit
-    // operation, before base.CoerceText snapshots it, so inserting delimiters does not clear undo.
-    private sealed class DateInputTextBox(string pattern, Func<bool>? autoFocus) : TextBox
-    {
-        internal DateOnly? RejectedDate { get; set; }
-        private string? _unformatted;
-        private readonly char _delimiter = pattern.First(c => c is not ('d' or 'M' or 'y'));
-        private readonly int _digitCount = pattern.Count(c => c is 'd' or 'M' or 'y');
-        protected override Type StyleKeyOverride => typeof(TextBox);
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            if (!MaterialTextField.HandleReturnKey(this, e)) base.OnKeyDown(e);
-        }
-
-        private AnimationChildScope? _focusScope;
-        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-        {
-            base.OnAttachedToVisualTree(e);
-            if (autoFocus?.Invoke() != true) return;
-            var scope = _focusScope = AnimationScope.Get(this).CreateChild("Date input focus");
-            // DateInputTextField's LaunchedEffect(Unit) uses an unscaled coroutine delay.
-            _ = scope.Launch(async token => {
-                if (await scope.DelayAsync(TimeSpan.FromMilliseconds(300), token)) Focus();
-            });
-        }
-
-        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-        {
-            _focusScope?.Dispose();
-            _focusScope = null;
-            base.OnDetachedFromVisualTree(e);
-        }
-
-        protected override string? CoerceText(string? value)
-        {
-            string input = value ?? "";
-            string digits = new(input.Where(Char.IsDigit).ToArray());
-            if (digits.Length > _digitCount || input.Any(c => !Char.IsDigit(c) && c != _delimiter))
-            {
-                _unformatted = null;
-                return base.CoerceText(Text);
-            }
-
-            string formatted = FormatInput(digits, pattern);
-            _unformatted = input == formatted ? null : input;
-            return base.CoerceText(formatted);
-        }
-
-        internal void MapEditPositions()
-        {
-            if (_unformatted is not { } input) return;
-            _unformatted = null;
-            int first = pattern.IndexOf(_delimiter);
-            int second = pattern.LastIndexOf(_delimiter);
-
-            int Map(int offset)
-            {
-                int original = input.Take(offset).Count(Char.IsDigit);
-                return Math.Min(Text?.Length ?? 0, original < first ? original : original < second ? original + 1 : original + 2);
-            }
-
-            int caret = Map(CaretIndex);
-            int start = Map(SelectionStart);
-            int end = Map(SelectionEnd);
-            CaretIndex = caret;
-            SelectionStart = start;
-            SelectionEnd = end;
-        }
     }
 }
 
