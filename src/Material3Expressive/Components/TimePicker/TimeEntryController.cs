@@ -2,11 +2,9 @@
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 
 using System.ComponentModel;
-using System.Globalization;
 using Avalonia.Utilities;
-using Avalonia.Data;
-using Avalonia.Data.Converters;
 using Material3Expressive.Foundation.Tokens;
+using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Avalonia;
 using Avalonia.Controls;
@@ -435,36 +433,6 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
 
         Update();
         if (kind == TimeEntryKind.Input) FocusSelectedInput();
-    }
-
-    internal static void BindDimension(Control target, AvaloniaProperty property, MaterialTokenKey<double> key) =>
-        BindDimension(target, property, x => x[0], key);
-
-    internal static void BindDimension(Control target, AvaloniaProperty property,
-        Func<double[], object> project, params MaterialTokenKey<double>[] keys)
-    {
-        var binding = new MultiBinding {
-            Priority = BindingPriority.LocalValue,
-            Converter = new DimensionConverter(keys, project)
-        };
-        binding.Bindings.Add(new Binding { RelativeSource = new RelativeSource(RelativeSourceMode.Self) });
-        foreach (var key in keys) binding.Bindings.Add(new DynamicResourceExtension(key));
-        target.Bind(property, binding);
-    }
-
-    private sealed class DimensionConverter(MaterialTokenKey<double>[] keys, Func<double[], object> project) : IMultiValueConverter
-    {
-        public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
-        {
-            var resolved = new double[keys.Length];
-            for (int i = 0; i < keys.Length; i++)
-            {
-                var value = new TokenBindingConverter(keys[i], null, null).Convert(values, typeof(double), null, culture);
-                if (value is not double number) return AvaloniaProperty.UnsetValue;
-                resolved[i] = number;
-            }
-            return project(resolved);
-        }
     }
 
     private void Update(bool syncInputs = false)

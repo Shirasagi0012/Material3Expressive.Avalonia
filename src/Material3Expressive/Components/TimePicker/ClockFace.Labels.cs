@@ -10,6 +10,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Interaction;
+using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Spring = Material3Expressive.Foundation.Motion.SpringSpec;
 
@@ -143,8 +144,8 @@ internal sealed partial class ClockFace
             {
                 var button = new ClockLabel { Padding = new(0) };
                 MaterialInteraction.GetOrCreate(button).RippleRadius = 24;
-                TimeEntryController.BindDimension(button, WidthProperty, Comp.TimePicker.ClockDialLabelContainerSize);
-                TimeEntryController.BindDimension(button, HeightProperty, Comp.TimePicker.ClockDialLabelContainerSize);
+                BindDimension(button, WidthProperty, Comp.TimePicker.ClockDialLabelContainerSize);
+                BindDimension(button, HeightProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialClockLabelTheme"));
                 button.Click += (_, _) =>
                 {

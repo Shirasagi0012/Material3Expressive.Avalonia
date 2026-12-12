@@ -15,6 +15,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Tokens;
+using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Components;

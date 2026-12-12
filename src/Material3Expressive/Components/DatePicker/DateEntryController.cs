@@ -20,6 +20,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
+using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Components;
@@ -46,20 +47,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                     ? new GridLength(size) : AvaloniaProperty.UnsetValue),
             Bindings = { host.GetResourceObservable(key).ToBinding() }
         });
-    }
-
-    // Resolve at each consuming element; the resource binding only signals invalidation.
-    private static void BindToken(StyledElement target, AvaloniaProperty property, MaterialTokenKey key)
-    {
-        var binding = new MultiBinding {
-            Priority = BindingPriority.LocalValue,
-            Converter = new TokenBindingConverter(key, null, null),
-            Bindings = {
-                new Binding { RelativeSource = new RelativeSource(RelativeSourceMode.Self) },
-                new DynamicResourceExtension(key)
-            }
-        };
-        target.Bind(property, binding);
     }
 
     private Panel? _body;

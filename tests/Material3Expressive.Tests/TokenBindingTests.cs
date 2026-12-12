@@ -61,6 +61,34 @@ public class TokenBindingTests
         Assert.IsType<ImmutableSolidColorBrush>(button.Background).Color;
 
     [AvaloniaFact]
+    public void LocalDimensionsRequireAllValuesAndResolveAliasesAtTheConsumer()
+    {
+        var width = new MaterialTokenKey<double>("test.width");
+        var inset = new MaterialTokenKey<double>("test.inset");
+        var alias = new MaterialTokenKey<double>("test.inset-alias");
+        var extras = new TestTokenSource();
+        extras.Set(width, 70d);
+        extras.Set(alias, new TokenRef(inset));
+        var window = ShowWindow(new ColorScheme(), extras, out var button);
+        try
+        {
+            LocalTokenBinding.BindDimension(button, Button.WidthProperty, values => values[0] - 2 * values[1], width, alias);
+            Assert.True(double.IsNaN(button.Width));
+            button.Resources[inset] = "4";
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(double.IsNaN(button.Width));
+
+            button.Resources[inset] = 4d;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(62, button.Width);
+            extras.Set(width, 80d);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(72, button.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Token_ResolvesSchemeColor_AsImmutableBrush()
     {
         ShowWindow(new ColorScheme(), new TestTokenSource(), out var button);

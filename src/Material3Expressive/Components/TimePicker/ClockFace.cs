@@ -1,6 +1,7 @@
 // Portions translated from AndroidX TimePicker.kt / AnalogTimePickerState / ClockDialNode.
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 using Avalonia;
+using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -52,10 +53,10 @@ internal sealed partial class ClockFace : Control
         _controller=controller;FlowDirection=FlowDirection.LeftToRight;
         _selectorOverlay = new ClockSelectorOverlay(this) { IsHitTestVisible = false };
         VisualChildren.Add(_selectorOverlay);
-        TimeEntryController.BindDimension(this, DialSizeProperty, Comp.TimePicker.ClockDialContainerSize);
-        TimeEntryController.BindDimension(this, LabelSizeProperty, Comp.TimePicker.ClockDialLabelContainerSize);
-        TimeEntryController.BindDimension(this, CenterSizeProperty, Comp.TimePicker.ClockDialSelectorCenterContainerSize);
-        TimeEntryController.BindDimension(this, HandleSizeProperty, Comp.TimePicker.ClockDialSelectorHandleContainerSize);
+        BindDimension(this, DialSizeProperty, Comp.TimePicker.ClockDialContainerSize);
+        BindDimension(this, LabelSizeProperty, Comp.TimePicker.ClockDialLabelContainerSize);
+        BindDimension(this, CenterSizeProperty, Comp.TimePicker.ClockDialSelectorCenterContainerSize);
+        BindDimension(this, HandleSizeProperty, Comp.TimePicker.ClockDialSelectorHandleContainerSize);
         AutomationProperties.SetName(this,"Time selection dial");
         AddHandler(PointerPressedEvent,Pressed,RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent,Moved,RoutingStrategies.Tunnel);
