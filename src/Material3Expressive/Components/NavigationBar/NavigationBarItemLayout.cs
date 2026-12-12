@@ -6,42 +6,17 @@ using Material3Expressive.Foundation;
 namespace Material3Expressive.Components;
 
 // NavigationBar.kt: NavigationBarItemLayout, placeIcon and placeLabelAndIcon.
-internal sealed class NavigationBarItemLayout : Panel
+internal sealed class NavigationBarItemLayout : NavigationItemLayout
 {
-    public static readonly StyledProperty<Foundation.Motion.SpringSpec> EffectsAnimationProperty = AvaloniaProperty.Register<NavigationBarItemLayout, Foundation.Motion.SpringSpec>(nameof(EffectsAnimation));
-    public Foundation.Motion.SpringSpec EffectsAnimation { get => GetValue(EffectsAnimationProperty); set => SetValue(EffectsAnimationProperty, value); }
-    public static readonly StyledProperty<Foundation.Motion.SpringSpec> IndicatorSizeAnimationProperty = AvaloniaProperty.Register<NavigationBarItemLayout, Foundation.Motion.SpringSpec>(nameof(IndicatorSizeAnimation));
-    public Foundation.Motion.SpringSpec IndicatorSizeAnimation { get => GetValue(IndicatorSizeAnimationProperty); set => SetValue(IndicatorSizeAnimationProperty, value); }
-    public static readonly StyledProperty<bool> HasLabelProperty = AvaloniaProperty.Register<NavigationBarItemLayout, bool>(nameof(HasLabel));
-    public static readonly StyledProperty<bool> AlwaysShowLabelProperty = AvaloniaProperty.Register<NavigationBarItemLayout, bool>(nameof(AlwaysShowLabel), true);
-    public static readonly StyledProperty<float> AlphaProgressProperty = AvaloniaProperty.Register<NavigationBarItemLayout, float>(nameof(AlphaProgress));
-    public static readonly StyledProperty<float> SizeProgressProperty = AvaloniaProperty.Register<NavigationBarItemLayout, float>(nameof(SizeProgress));
     public static readonly StyledProperty<double> ItemMinHeightProperty = AvaloniaProperty.Register<NavigationBarItemLayout, double>(nameof(ItemMinHeight));
-    public static readonly StyledProperty<double> IndicatorWidthProperty = AvaloniaProperty.Register<NavigationBarItemLayout, double>(nameof(IndicatorWidth));
-    public static readonly StyledProperty<double> IndicatorHeightProperty = AvaloniaProperty.Register<NavigationBarItemLayout, double>(nameof(IndicatorHeight));
-    public static readonly StyledProperty<double> IconSizeProperty = AvaloniaProperty.Register<NavigationBarItemLayout, double>(nameof(IconSize));
-    public static readonly StyledProperty<CornerRadius> IndicatorShapeProperty = AvaloniaProperty.Register<NavigationBarItemLayout, CornerRadius>(nameof(IndicatorShape));
-    public static readonly StyledProperty<double> IndicatorLabelSpacingProperty = AvaloniaProperty.Register<NavigationBarItemLayout, double>(nameof(IndicatorLabelSpacing), 4d);
-    public double IndicatorLabelSpacing { get => GetValue(IndicatorLabelSpacingProperty); set => SetValue(IndicatorLabelSpacingProperty, value); }
+    public double ItemMinHeight { get => GetValue(ItemMinHeightProperty); set => SetValue(ItemMinHeightProperty, value); }
+
     public static readonly StyledProperty<double> UnboundedItemHorizontalPaddingProperty = AvaloniaProperty.Register<NavigationBarItemLayout, double>(nameof(UnboundedItemHorizontalPadding), 44d);
     public double UnboundedItemHorizontalPadding { get => GetValue(UnboundedItemHorizontalPaddingProperty); set => SetValue(UnboundedItemHorizontalPaddingProperty, value); }
+
     private int _layoutHeight;
 
-    public bool HasLabel { get => GetValue(HasLabelProperty); set => SetValue(HasLabelProperty, value); }
-    public bool AlwaysShowLabel { get => GetValue(AlwaysShowLabelProperty); set => SetValue(AlwaysShowLabelProperty, value); }
-    public float AlphaProgress { get => GetValue(AlphaProgressProperty); set => SetValue(AlphaProgressProperty, value); }
-    public float SizeProgress { get => GetValue(SizeProgressProperty); set => SetValue(SizeProgressProperty, value); }
-    public double ItemMinHeight { get => GetValue(ItemMinHeightProperty); set => SetValue(ItemMinHeightProperty, value); }
-    public double IndicatorWidth { get => GetValue(IndicatorWidthProperty); set => SetValue(IndicatorWidthProperty, value); }
-    public double IndicatorHeight { get => GetValue(IndicatorHeightProperty); set => SetValue(IndicatorHeightProperty, value); }
-    public double IconSize { get => GetValue(IconSizeProperty); set => SetValue(IconSizeProperty, value); }
-    public CornerRadius IndicatorShape { get => GetValue(IndicatorShapeProperty); set => SetValue(IndicatorShapeProperty, value); }
-
-    static NavigationBarItemLayout()
-    {
-        AffectsMeasure<NavigationBarItemLayout>(HasLabelProperty, IndicatorLabelSpacingProperty, UnboundedItemHorizontalPaddingProperty, ItemMinHeightProperty, IndicatorWidthProperty, IndicatorHeightProperty, IconSizeProperty, SizeProgressProperty);
-        AffectsArrange<NavigationBarItemLayout>(AlwaysShowLabelProperty, AlphaProgressProperty, IndicatorShapeProperty);
-    }
+    static NavigationBarItemLayout() => AffectsMeasure<NavigationBarItemLayout>(UnboundedItemHorizontalPaddingProperty, ItemMinHeightProperty);
 
     protected override Size MeasureOverride(Size availableSize)
     {

@@ -80,6 +80,39 @@ public class NavigationSelectionAnimationTests
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
+    [AvaloniaFact]
+    public void BarAndRail_InvalidateTheirOwnIndicatorGeometryAndRetainIndependentTargets()
+    {
+        using var clock = new MotionTestClockScope();
+        var bar = new NavigationBarItem { Label = "Bar", Icon = new Border { Width = 24, Height = 24 }, IsSelected = true };
+        var rail = new NavigationRailItem { Label = "Rail", Icon = new Border { Width = 24, Height = 24 }, IsSelected = true };
+        var window = DialogTests.Show(new StackPanel { Children = { bar, rail } });
+        try
+        {
+            var bottom = bar.GetVisualDescendants().OfType<NavigationBarItemLayout>().Single();
+            var side = rail.GetVisualDescendants().OfType<NavigationRailItemLayout>().Single();
+            var originalRailWidth = side.Children[0].Bounds.Width;
+            bottom.IndicatorWidth = 68;
+            Assert.False(bottom.IsMeasureValid);
+            Assert.True(side.IsMeasureValid);
+            window.UpdateLayout();
+            Assert.Equal(68, bottom.Children[0].Bounds.Width);
+            Assert.Equal(originalRailWidth, side.Children[0].Bounds.Width);
+
+            side.IndicatorWidth = 42;
+            bar.IsSelected = false;
+            for (var i = 0; i < 100; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(0, bottom.SizeProgress);
+            Assert.Equal(1, side.SizeProgress);
+            Assert.Equal(42, side.Children[0].Bounds.Width);
+            Assert.Equal(68, bottom.IndicatorWidth);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

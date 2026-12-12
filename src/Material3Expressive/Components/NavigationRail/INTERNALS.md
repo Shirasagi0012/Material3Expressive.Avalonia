@@ -41,6 +41,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
   EffectsDefault 控制颜色与透明度，SpatialFast 控制尺寸；尺寸只下限裁到零，保留过冲。
   目标合并、反向中断与 Scope 连接由 AnimatedState 管理；不再由组件手动等帧或启动动画任务。
   detach / 模板替换释放作用域，重挂载按当前目标初始化。
+  与普通 Bar 共用[布局属性和模板订阅](../NavigationBar/INTERNALS.md#共享选择动画)。Rail 自行测量与放置，并按最小宽度映射按压位置。
 - 复用共享 ripple 与状态层。MappedInteractionSource 按 token 宽度差映射 `(12, 0)`，
   不减去实际 pill 位置。无标签的 pill/ripple 为圆形；有标签使用 ActiveIndicatorShape。
   透明度在独立合成层处理，避免把 graphicsLayer alpha 提前量化进背景或标签画刷。

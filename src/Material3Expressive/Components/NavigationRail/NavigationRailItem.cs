@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -74,62 +73,42 @@ public class NavigationRailItem : Button
         AvaloniaProperty.Register<NavigationRailItem, Color>(nameof(DisabledTextColor), default);
     public Color DisabledTextColor { get => GetValue(DisabledTextColorProperty); set => SetValue(DisabledTextColorProperty, value); }
 
-    private SelectionIndicatorAnimation? _selectionAnimation;
-    private NavigationRailItemLayout? _layout;
-    private ContentPresenter? _icon;
-    private ContentPresenter? _label;
-    private Border? _indicator;
+    private readonly NavigationItemPresenters<NavigationRailItemLayout> _presenters;
     private NavigationRailItemAutomationPeer? _peer;
     private SelectableKeyActivation _activation;
 
     public NavigationRailItem()
     {
+        _presenters = new(this, () => (IsSelected, IconTarget, TextTarget), UpdateIconSemantics);
         // MappedInteractionSource uses the token widths, not actual item/ripple positions.
         // Its vertical delta is zero even when the pill has moved with the icon.
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
-            _layout is { } layout ? new Point(origin.X - (layout.ItemMinWidth - layout.IndicatorWidth) / 2, origin.Y) : origin;
+            _presenters.Layout is { } layout ? new Point(origin.X - (layout.ItemMinWidth - layout.IndicatorWidth) / 2, origin.Y) : origin;
         LostFocus += (_, _) => _activation.Cancel();
     }
 
     protected override Type StyleKeyOverride => typeof(NavigationRailItem);
 
-    private void MotionConfigurationChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
-    {
-        if (change.Property == NavigationRailItemLayout.EffectsAnimationProperty || change.Property == NavigationRailItemLayout.IndicatorSizeAnimationProperty)
-            UpdateTargets();
-    }
-
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        ReleaseMotion();
+        _presenters.ReleaseMotion();
         base.OnApplyTemplate(e);
-        if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
-        _layout = e.NameScope.Find<NavigationRailItemLayout>("PART_Layout");
-        if (_layout is not null) _layout.PropertyChanged += MotionConfigurationChanged;
-        (_icon, _label, _indicator) = NavigationItemPresenters.Find(e.NameScope);
-        if (_indicator is not null) _indicator.Background = new SolidColorBrush(IndicatorColor);
-        InitializeMotion();
+        _presenters.ApplyTemplate(e.NameScope, IndicatorColor);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _indicationSource.ConnectIfAttached(this, InteractionSourceProperty);
-        if (_layout is not null)
-        {
-            _layout.PropertyChanged -= MotionConfigurationChanged;
-            _layout.PropertyChanged += MotionConfigurationChanged;
-        }
-        InitializeMotion();
+        _presenters.Attach();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _indicationSource.Disconnect(this);
-        ReleaseMotion();
+        _presenters.ReleaseMotion();
         _activation.Cancel();
-        if (_layout is not null)
-            _layout.PropertyChanged -= MotionConfigurationChanged;
+        _presenters.DisconnectLayout();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -148,46 +127,17 @@ public class NavigationRailItem : Button
             || change.Property == SelectedIconColorProperty || change.Property == SelectedTextColorProperty
             || change.Property == UnselectedIconColorProperty || change.Property == UnselectedTextColorProperty
             || change.Property == DisabledIconColorProperty || change.Property == DisabledTextColorProperty)
-            UpdateTargets();
+            _presenters.UpdateTargets();
         if (change.Property == IsSelectedProperty || change.Property == AlwaysShowLabelProperty || change.Property == LabelProperty)
             UpdateIconSemantics();
-        if (change.Property == IndicatorColorProperty && _indicator is not null)
-            _indicator.Background = new SolidColorBrush(IndicatorColor);
+        if (change.Property == IndicatorColorProperty)
+            _presenters.SetIndicatorColor(IndicatorColor);
     }
 
     private Color IconTarget => !IsEffectivelyEnabled ? DisabledIconColor : IsSelected ? SelectedIconColor : UnselectedIconColor;
     private Color TextTarget => !IsEffectivelyEnabled ? DisabledTextColor : IsSelected ? SelectedTextColor : UnselectedTextColor;
 
-    private void InitializeMotion()
-    {
-        if (_layout is not { } layout || !this.IsAttachedToVisualTree() || _selectionAnimation is not null)
-            return;
-
-        var animation = new SelectionIndicatorAnimation(this, IsSelected, IconTarget, TextTarget);
-        _selectionAnimation = animation;
-
-        // These connections belong to this template's animation identity and are released with it.
-        animation.IndicatorOpacity.Bind(layout, NavigationRailItemLayout.AlphaProgressProperty);
-        animation.IndicatorSize.Bind(layout, NavigationRailItemLayout.SizeProgressProperty);
-        NavigationItemPresenters.Bind(animation, () => (_icon, _label, _indicator), UpdateIconSemantics);
-    }
-
-    private void ReleaseMotion()
-    {
-        _selectionAnimation?.Dispose();
-        _selectionAnimation = null;
-    }
-
     private void UpdateIconSemantics() => _peer?.RefreshChildren();
-
-    private void UpdateTargets()
-    {
-        if (_layout is not { } layout)
-            return;
-
-        _selectionAnimation?.UpdateTargets(
-            IsSelected, IconTarget, TextTarget, layout.EffectsAnimation, layout.IndicatorSizeAnimation);
-    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => _peer = new NavigationRailItemAutomationPeer(this);
 
@@ -208,8 +158,7 @@ public class NavigationRailItem : Button
         // Upstream selectable exposes a click action, not an independent deselection action.
         public void RemoveFromSelection() { }
         protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() =>
-            NavigationItemPresenters.GetAutomationChildren(owner._icon, owner._label,
-                owner.Label is not null, owner.AlwaysShowLabel, owner.IsSelected, owner._layout?.SizeProgress);
+            owner._presenters.GetAutomationChildren(owner.Label is not null, owner.AlwaysShowLabel, owner.IsSelected);
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
         protected override string GetClassNameCore() => nameof(NavigationRailItem);
         protected override string? GetNameCore() =>
