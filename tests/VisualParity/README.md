@@ -229,6 +229,21 @@ C# 控件库的实现和 DLL 不参与 Compose 参考身份；配置按冻结的
 comparison、export、selfTest（适用时）、total；run 另记录 startup 和执行 wall。
 外层脚本构建及首次冻结构建的开销不包含在执行 wall 内。当前没有自动重试、断点续跑、分布式调度或共享结果库。
 
+### 排查构建快照
+
+Windows 上加载 `libHarfBuzzSharp` 时报 `0x800700CE`，可先检查冻结目录下本机库的完整路径。
+若路径过长，换到根路径较短的工作树重试。调整 `--output` 不会缩短构建快照的路径。
+
+相同 Kotlin 源码经增量编译和全量编译后，生成的类文件可能不同。
+核对参考身份时可比较清单中 `environment.runnerJarSha256` 的值。
+如需排除增量编译的影响，可在 `tests/VisualParity/reference` 执行以下命令，Linux 将 `./gradlew.bat` 换成 `sh ./gradlew`。
+
+```powershell
+./gradlew.bat hostTest installDist --rerun-tasks --no-build-cache '-Pkotlin.incremental=false' --dependency-verification strict
+```
+
+回到仓库根目录后，按原筛选条件重新运行 `prepare-reference`。参考是否可复用仍由工具按实际产物校验。
+
 ## 报告应用
 
 默认只枚举 `artifacts/visual-parity/runs/` 的直接子目录，且必须有当前版本的 `run.yaml`。
