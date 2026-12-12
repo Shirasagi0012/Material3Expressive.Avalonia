@@ -864,7 +864,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     /// </remarks>
     public int ZoomTo(double zoomFactor, Point? centerPoint, bool isAnimated = true)
     {
-        ValidateZoomCenter(centerPoint);
+        ScrollGeometry.ValidateZoomCenter(centerPoint);
 
         if (ScrollPresenter is null)
             return SetZoomFactor(zoomFactor, ScrollChangeSource.Programmatic);
@@ -907,7 +907,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     /// <inheritdoc cref="ZoomTo(double, Point?, bool)"/>
     public int ZoomBy(double zoomFactorDelta, Point? centerPoint, bool isAnimated = true)
     {
-        ValidateZoomCenter(centerPoint);
+        ScrollGeometry.ValidateZoomCenter(centerPoint);
 
         if (ScrollPresenter is null)
             return SetZoomFactor(ZoomFactor + zoomFactorDelta, ScrollChangeSource.Programmatic);
@@ -1264,8 +1264,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
         property == MinZoomFactorProperty
         || property == MaxZoomFactorProperty
         || property == IsZoomEnabledProperty
-        || property == HorizontalScrollModeProperty
-        || property == VerticalScrollModeProperty
+        || IsScrollModeProperty(property)
         || property == HorizontalAnchorRatioProperty
         || property == VerticalAnchorRatioProperty
         || property == IsHorizontalMeasureInfiniteProperty
@@ -1316,26 +1315,19 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     {
         var view = (ScrollView)sender;
         if (view.Viewport == default || view.Extent == default)
-            return new Vector(CoerceFinite(value.X), CoerceFinite(value.Y));
+            return new Vector(FiniteNonNegative(value.X), FiniteNonNegative(value.Y));
 
         return new Vector(
-            Math.Clamp(CoerceFinite(value.X), 0, view.ScrollBarMaximum.X),
-            Math.Clamp(CoerceFinite(value.Y), 0, view.ScrollBarMaximum.Y));
+            Math.Clamp(FiniteNonNegative(value.X), 0, view.ScrollBarMaximum.X),
+            Math.Clamp(FiniteNonNegative(value.Y), 0, view.ScrollBarMaximum.Y));
     }
 
-    private static double CoerceFinite(double value) => double.IsFinite(value) ? Math.Max(value, 0) : 0;
+    private static double FiniteNonNegative(double value) => double.IsFinite(value) ? Math.Max(value, 0) : 0;
 
-    private static double CoerceNonNegative(AvaloniaObject sender, double value) =>
-        double.IsFinite(value) ? Math.Max(value, 0) : 0;
+    private static double CoerceNonNegative(AvaloniaObject sender, double value) => FiniteNonNegative(value);
 
     private static double CoerceAnchorRatio(AvaloniaObject sender, double value) =>
         double.IsNaN(value) ? value : Math.Clamp(value, 0, 1);
-
-    private static void ValidateZoomCenter(Point? centerPoint)
-    {
-        if (centerPoint is { } point && (!double.IsFinite(point.X) || !double.IsFinite(point.Y)))
-            throw new ArgumentOutOfRangeException(nameof(centerPoint), centerPoint, "The zoom center must be finite.");
-    }
 
     private static double CoercePositive(AvaloniaObject sender, double value) =>
         double.IsFinite(value) && value > 0 ? value : 1;

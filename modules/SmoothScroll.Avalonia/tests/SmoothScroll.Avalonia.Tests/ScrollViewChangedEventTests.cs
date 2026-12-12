@@ -7,6 +7,32 @@ namespace SmoothScroll.Avalonia.Tests;
 public sealed class ScrollViewChangedEventTests
 {
     [AvaloniaFact]
+    public void CompletionClearsOwnershipBeforeReentrancyAndIgnoresStaleIds()
+    {
+        var view = new ScrollView();
+        var first = view.BeginScrollOperation(default, new Vector(0, 10), false, ScrollChangeSource.User);
+        var zoom = view.BeginZoomOperation(1, 2, null, false, ScrollChangeSource.Programmatic);
+        var replacement = ScrollView.NoCorrelationId;
+        var completed = new List<int>();
+        view.ScrollCompleted += (_, args) =>
+        {
+            Assert.False(view.IsScrollOperationActive(args.CorrelationId));
+            completed.Add(args.CorrelationId);
+            if (args.CorrelationId == first)
+                replacement = view.BeginScrollOperation(default, new Vector(0, 20), false, ScrollChangeSource.Programmatic);
+        };
+
+        view.CompleteScrollOperation(first, ScrollingOperationResult.Completed);
+        view.CompleteScrollOperation(first, ScrollingOperationResult.Interrupted);
+        view.CompleteZoomOperation(first, ScrollingOperationResult.Ignored);
+        Assert.True(view.IsScrollOperationActive(replacement));
+        Assert.True(view.IsZoomOperationActive(zoom));
+        view.InterruptOperations();
+        Assert.Equal([first, replacement], completed);
+        Assert.False(view.IsZoomOperationActive(zoom));
+    }
+
+    [AvaloniaFact]
     public void OffsetAssignmentIsProgrammatic()
     {
         var view = new ScrollView();

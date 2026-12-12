@@ -5,6 +5,12 @@ namespace SmoothScroll.Avalonia.Controls;
 
 internal static class ScrollGeometry
 {
+    public static void ValidateZoomCenter(Point? centerPoint)
+    {
+        if (centerPoint is { } point && (!double.IsFinite(point.X) || !double.IsFinite(point.Y)))
+            throw new ArgumentOutOfRangeException(nameof(centerPoint), centerPoint, "The zoom center must be finite.");
+    }
+
     public static (double Minimum, double Maximum) CalculateAxisRange(
         double scaledExtent,
         double viewport,
@@ -14,13 +20,8 @@ internal static class ScrollGeometry
     public static Vector ToTrackerPosition(
         Vector offset,
         Vector minimum,
-        Vector maximum)
-    {
-        var position = offset + minimum;
-        return new Vector(
-            Math.Clamp(position.X, minimum.X, maximum.X),
-            Math.Clamp(position.Y, minimum.Y, maximum.Y));
-    }
+        Vector maximum) =>
+        ClampTrackerPosition(offset + minimum, minimum, maximum);
 
     public static Vector FromTrackerPosition(
         Vector position,

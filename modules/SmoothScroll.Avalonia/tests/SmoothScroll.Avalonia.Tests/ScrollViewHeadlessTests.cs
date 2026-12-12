@@ -780,6 +780,12 @@ public sealed class ScrollViewHeadlessTests
             view.ZoomTo(2, new Point(double.NaN, 0), isAnimated: false));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             view.ZoomBy(1, new Point(0, double.PositiveInfinity), isAnimated: false));
+
+        var presenter = new ScrollPresenter();
+        Assert.Equal("centerPoint", Assert.Throws<ArgumentOutOfRangeException>(() =>
+            presenter.ZoomTo(2, new Point(0, double.NaN), isAnimated: false)).ParamName);
+        Assert.Equal("centerPoint", Assert.Throws<ArgumentOutOfRangeException>(() =>
+            presenter.ZoomBy(1, new Point(double.NegativeInfinity, 0), isAnimated: false)).ParamName);
     }
 
     [AvaloniaFact]
