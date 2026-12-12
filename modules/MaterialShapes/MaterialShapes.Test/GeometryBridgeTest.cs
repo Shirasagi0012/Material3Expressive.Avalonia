@@ -9,6 +9,25 @@ namespace MaterialShapes.Test;
 public class GeometryBridgeTest
 {
     [Fact]
+    public void CatalogEntriesCacheTheirOwnNormalizedPolygons()
+    {
+        var entries = typeof(MaterialShapeCatalog).GetProperties()
+            .Where(property => property.PropertyType == typeof(RoundedPolygon));
+        var seen = new HashSet<RoundedPolygon>(ReferenceEqualityComparer.Instance);
+        Assert.All(entries, property =>
+        {
+            var polygon = Assert.IsType<RoundedPolygon>(property.GetValue(null));
+            Assert.Same(polygon, property.GetValue(null));
+            Assert.True(seen.Add(polygon), property.Name);
+            var bounds = polygon.CalculateBounds();
+            Assert.Equal(1, Math.Max(bounds.Width, bounds.Height), 6);
+            Assert.Equal(0.5, bounds.Center.X, 6);
+            Assert.Equal(0.5, bounds.Center.Y, 6);
+        });
+        Assert.NotEmpty(seen);
+    }
+
+    [Fact]
     public void OvalMatchesTheUpstreamCatalogGeometry()
     {
         var oval = MaterialShapeCatalog.Oval;

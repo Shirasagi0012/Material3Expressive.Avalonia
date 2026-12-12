@@ -33,77 +33,41 @@ public static class MaterialShapeCatalog
     private static readonly Matrix RotateNeg90 = CreateRotationDegrees(-90);
     private static readonly Matrix RotateNeg135 = CreateRotationDegrees(-135);
 
-    private static RoundedPolygon? _circle;
-    private static RoundedPolygon? _square;
-    private static RoundedPolygon? _slanted;
-    private static RoundedPolygon? _arch;
-    private static RoundedPolygon? _fan;
-    private static RoundedPolygon? _arrow;
-    private static RoundedPolygon? _semiCircle;
-    private static RoundedPolygon? _oval;
-    private static RoundedPolygon? _pill;
-    private static RoundedPolygon? _triangle;
-    private static RoundedPolygon? _diamond;
-    private static RoundedPolygon? _clamShell;
-    private static RoundedPolygon? _pentagon;
-    private static RoundedPolygon? _gem;
-    private static RoundedPolygon? _verySunny;
-    private static RoundedPolygon? _sunny;
-    private static RoundedPolygon? _cookie4Sided;
-    private static RoundedPolygon? _cookie6Sided;
-    private static RoundedPolygon? _cookie7Sided;
-    private static RoundedPolygon? _cookie9Sided;
-    private static RoundedPolygon? _cookie12Sided;
-    private static RoundedPolygon? _ghostish;
-    private static RoundedPolygon? _clover4Leaf;
-    private static RoundedPolygon? _clover8Leaf;
-    private static RoundedPolygon? _burst;
-    private static RoundedPolygon? _softBurst;
-    private static RoundedPolygon? _boom;
-    private static RoundedPolygon? _softBoom;
-    private static RoundedPolygon? _flower;
-    private static RoundedPolygon? _puffy;
-    private static RoundedPolygon? _puffyDiamond;
-    private static RoundedPolygon? _pixelCircle;
-    private static RoundedPolygon? _pixelTriangle;
-    private static RoundedPolygon? _bun;
-    private static RoundedPolygon? _heart;
-
-    public static RoundedPolygon Circle => _circle ??= CirclePolygon().Normalized();
-    public static RoundedPolygon Square => _square ??= SquarePolygon().Normalized();
-    public static RoundedPolygon Slanted => _slanted ??= SlantedPolygon().Normalized();
-    public static RoundedPolygon Arch => _arch ??= ArchPolygon().Normalized();
-    public static RoundedPolygon Fan => _fan ??= FanPolygon().Normalized();
-    public static RoundedPolygon Arrow => _arrow ??= ArrowPolygon().Normalized();
-    public static RoundedPolygon SemiCircle => _semiCircle ??= SemiCirclePolygon().Normalized();
-    public static RoundedPolygon Oval => _oval ??= OvalPolygon().Normalized();
-    public static RoundedPolygon Pill => _pill ??= PillPolygon().Normalized();
-    public static RoundedPolygon Triangle => _triangle ??= TrianglePolygon().Normalized();
-    public static RoundedPolygon Diamond => _diamond ??= DiamondPolygon().Normalized();
-    public static RoundedPolygon ClamShell => _clamShell ??= ClamShellPolygon().Normalized();
-    public static RoundedPolygon Pentagon => _pentagon ??= PentagonPolygon().Normalized();
-    public static RoundedPolygon Gem => _gem ??= GemPolygon().Normalized();
-    public static RoundedPolygon Sunny => _sunny ??= SunnyPolygon().Normalized();
-    public static RoundedPolygon VerySunny => _verySunny ??= VerySunnyPolygon().Normalized();
-    public static RoundedPolygon Cookie4Sided => _cookie4Sided ??= Cookie4Polygon().Normalized();
-    public static RoundedPolygon Cookie6Sided => _cookie6Sided ??= Cookie6Polygon().Normalized();
-    public static RoundedPolygon Cookie7Sided => _cookie7Sided ??= Cookie7Polygon().Normalized();
-    public static RoundedPolygon Cookie9Sided => _cookie9Sided ??= Cookie9Polygon().Normalized();
-    public static RoundedPolygon Cookie12Sided => _cookie12Sided ??= Cookie12Polygon().Normalized();
-    public static RoundedPolygon Ghostish => _ghostish ??= GhostishPolygon().Normalized();
-    public static RoundedPolygon Clover4Leaf => _clover4Leaf ??= Clover4Polygon().Normalized();
-    public static RoundedPolygon Clover8Leaf => _clover8Leaf ??= Clover8Polygon().Normalized();
-    public static RoundedPolygon Burst => _burst ??= BurstPolygon().Normalized();
-    public static RoundedPolygon SoftBurst => _softBurst ??= SoftBurstPolygon().Normalized();
-    public static RoundedPolygon Boom => _boom ??= BoomPolygon().Normalized();
-    public static RoundedPolygon SoftBoom => _softBoom ??= SoftBoomPolygon().Normalized();
-    public static RoundedPolygon Flower => _flower ??= FlowerPolygon().Normalized();
-    public static RoundedPolygon Puffy => _puffy ??= PuffyPolygon().Normalized();
-    public static RoundedPolygon PuffyDiamond => _puffyDiamond ??= PuffyDiamondPolygon().Normalized();
-    public static RoundedPolygon PixelCircle => _pixelCircle ??= PixelCirclePolygon().Normalized();
-    public static RoundedPolygon PixelTriangle => _pixelTriangle ??= PixelTrianglePolygon().Normalized();
-    public static RoundedPolygon Bun => _bun ??= BunPolygon().Normalized();
-    public static RoundedPolygon Heart => _heart ??= HeartPolygon().Normalized();
+    public static RoundedPolygon Circle { get => field ??= CirclePolygon().Normalized(); }
+    public static RoundedPolygon Square { get => field ??= SquarePolygon().Normalized(); }
+    public static RoundedPolygon Slanted { get => field ??= SlantedPolygon().Normalized(); }
+    public static RoundedPolygon Arch { get => field ??= ArchPolygon().Normalized(); }
+    public static RoundedPolygon Fan { get => field ??= FanPolygon().Normalized(); }
+    public static RoundedPolygon Arrow { get => field ??= ArrowPolygon().Normalized(); }
+    public static RoundedPolygon SemiCircle { get => field ??= SemiCirclePolygon().Normalized(); }
+    public static RoundedPolygon Oval { get => field ??= OvalPolygon().Normalized(); }
+    public static RoundedPolygon Pill { get => field ??= PillPolygon().Normalized(); }
+    public static RoundedPolygon Triangle { get => field ??= TrianglePolygon().Normalized(); }
+    public static RoundedPolygon Diamond { get => field ??= DiamondPolygon().Normalized(); }
+    public static RoundedPolygon ClamShell { get => field ??= ClamShellPolygon().Normalized(); }
+    public static RoundedPolygon Pentagon { get => field ??= PentagonPolygon().Normalized(); }
+    public static RoundedPolygon Gem { get => field ??= GemPolygon().Normalized(); }
+    public static RoundedPolygon Sunny { get => field ??= SunnyPolygon().Normalized(); }
+    public static RoundedPolygon VerySunny { get => field ??= VerySunnyPolygon().Normalized(); }
+    public static RoundedPolygon Cookie4Sided { get => field ??= Cookie4Polygon().Normalized(); }
+    public static RoundedPolygon Cookie6Sided { get => field ??= Cookie6Polygon().Normalized(); }
+    public static RoundedPolygon Cookie7Sided { get => field ??= Cookie7Polygon().Normalized(); }
+    public static RoundedPolygon Cookie9Sided { get => field ??= Cookie9Polygon().Normalized(); }
+    public static RoundedPolygon Cookie12Sided { get => field ??= Cookie12Polygon().Normalized(); }
+    public static RoundedPolygon Ghostish { get => field ??= GhostishPolygon().Normalized(); }
+    public static RoundedPolygon Clover4Leaf { get => field ??= Clover4Polygon().Normalized(); }
+    public static RoundedPolygon Clover8Leaf { get => field ??= Clover8Polygon().Normalized(); }
+    public static RoundedPolygon Burst { get => field ??= BurstPolygon().Normalized(); }
+    public static RoundedPolygon SoftBurst { get => field ??= SoftBurstPolygon().Normalized(); }
+    public static RoundedPolygon Boom { get => field ??= BoomPolygon().Normalized(); }
+    public static RoundedPolygon SoftBoom { get => field ??= SoftBoomPolygon().Normalized(); }
+    public static RoundedPolygon Flower { get => field ??= FlowerPolygon().Normalized(); }
+    public static RoundedPolygon Puffy { get => field ??= PuffyPolygon().Normalized(); }
+    public static RoundedPolygon PuffyDiamond { get => field ??= PuffyDiamondPolygon().Normalized(); }
+    public static RoundedPolygon PixelCircle { get => field ??= PixelCirclePolygon().Normalized(); }
+    public static RoundedPolygon PixelTriangle { get => field ??= PixelTrianglePolygon().Normalized(); }
+    public static RoundedPolygon Bun { get => field ??= BunPolygon().Normalized(); }
+    public static RoundedPolygon Heart { get => field ??= HeartPolygon().Normalized(); }
 
     internal static RoundedPolygon CirclePolygon(int numVertices = 10)
     {
