@@ -42,15 +42,14 @@ public sealed class SegmentedButton : Button
     private SegmentedButtonContentLayout? _layout;
     private SegmentedButtonIcon? _icon;
     private MaterialSurface? _surface;
-    private Key? _activationKey;
-    private bool _suppressKeyboardClick;
+    private SelectableKeyActivation _activation;
     private readonly MaterialInteractionSource _localSource = new();
     private MaterialInteractionSource? _source;
     private int _interactionCount;
     internal SegmentedButtonRow? Row => this.GetVisualAncestors().OfType<SegmentedButtonRow>().FirstOrDefault();
     public SegmentedButton()
     {
-        LostFocus += (_, _) => _activationKey = null;
+        LostFocus += (_, _) => _activation.Cancel();
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -73,7 +72,7 @@ public sealed class SegmentedButton : Button
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         (ControlAutomationPeer.FromElement(this) as SegmentPeer)?.SetSelectionRow(null);
-        _activationKey = null;
+        _activation.Cancel();
         MaterialInteraction.GetOrCreate(this).ConnectSource(null);
         if (_source is not null) _source.Interaction -= ReceiveInteraction;
         _source = null; _interactionCount = 0;
@@ -89,7 +88,7 @@ public sealed class SegmentedButton : Button
             PseudoClasses.Set(":selected", IsSelected);
             (ControlAutomationPeer.FromElement(this) as SegmentPeer)?.SelectionChanged(change.GetOldValue<bool>(), IsSelected);
         }
-        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activationKey = null;
+        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activation.Cancel();
         if (change.Property == TemplateProperty)
         {
             _layout?.Stop(); _icon?.Stop(); _layout = null; _icon = null;
@@ -120,33 +119,14 @@ public sealed class SegmentedButton : Button
         _surface.CornerRadius = new((float)c.TopLeft * leftScale, (float)c.TopRight * rightScale,
             (float)c.BottomRight * rightScale, (float)c.BottomLeft * leftScale);
     }
-    protected override void OnKeyDown(KeyEventArgs e)
+
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
+    protected override void OnClick()
     {
-        // Compose's desktop clickable invokes on release for both activation keys.
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key; _suppressKeyboardClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true; return;
-        }
-        base.OnKeyDown(e);
+        if (!_activation.SuppressClick) base.OnClick();
     }
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null; _suppressKeyboardClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            if (invoke) OnClick();
-            return;
-        }
-        base.OnKeyUp(e);
-    }
-    protected override void OnClick() { if (!_suppressKeyboardClick) base.OnClick(); }
+
     private void Refresh()
     {
         RefreshZIndex();

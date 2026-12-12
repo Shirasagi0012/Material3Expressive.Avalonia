@@ -80,8 +80,7 @@ public class NavigationRailItem : Button
     private ContentPresenter? _label;
     private Border? _indicator;
     private NavigationRailItemAutomationPeer? _peer;
-    private Key? _activationKey;
-    private bool _suppressKeyboardClick;
+    private SelectableKeyActivation _activation;
 
     public NavigationRailItem()
     {
@@ -89,7 +88,7 @@ public class NavigationRailItem : Button
         // Its vertical delta is zero even when the pill has moved with the icon.
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
             _layout is { } layout ? new Point(origin.X - (layout.ItemMinWidth - layout.IndicatorWidth) / 2, origin.Y) : origin;
-        LostFocus += (_, _) => _activationKey = null;
+        LostFocus += (_, _) => _activation.Cancel();
     }
 
     protected override Type StyleKeyOverride => typeof(NavigationRailItem);
@@ -130,7 +129,7 @@ public class NavigationRailItem : Button
     {
         _indicationSource.Disconnect(this);
         ReleaseMotion();
-        _activationKey = null;
+        _activation.Cancel();
         if (_layout is not null)
             _layout.PropertyChanged -= MotionConfigurationChanged;
         base.OnDetachedFromVisualTree(e);
@@ -229,43 +228,11 @@ public class NavigationRailItem : Button
 
     protected override AutomationPeer OnCreateAutomationPeer() => _peer = new NavigationRailItemAutomationPeer(this);
 
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        // Compose selectable invokes on key-up for both activation keys; Avalonia
-        // Button invokes Enter on key-down. Keep the upstream press/release order.
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key;
-            // Reuse Button's Space path to maintain its read-only IsPressed state.
-            // The shared controller already received the original physical key event.
-            _suppressKeyboardClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            return;
-        }
-        base.OnKeyDown(e);
-    }
-
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null;
-            _suppressKeyboardClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            if (invoke) OnClick();
-            return;
-        }
-        base.OnKeyUp(e);
-    }
-
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
     protected override void OnClick()
     {
-        if (!_suppressKeyboardClick) base.OnClick();
+        if (!_activation.SuppressClick) base.OnClick();
     }
 
     private sealed class NavigationRailItemAutomationPeer(NavigationRailItem owner) : ButtonAutomationPeer(owner), ISelectionItemProvider

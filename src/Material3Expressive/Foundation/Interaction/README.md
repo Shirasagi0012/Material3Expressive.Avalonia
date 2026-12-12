@@ -65,6 +65,20 @@ Slider / RangeSlider 由拇指核心尺寸向外预留焦点环，并在轨道�
 组件特殊结构见 [Surface](../../Components/Surface/INTERNALS.md) 和
 [Switch](../../Components/Switch/INTERNALS.md)。
 
+## 选择项的键盘激活
+
+按[反馈与激活的职责划分](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)，
+`MaterialInteractionController` 只观察物理按键并维护反馈。五种导航项、`Tab` 和
+`SegmentedButton` 各自持有一个 [SelectableKeyActivation](SelectableKeyActivation.cs) 字段，
+直接在按键重写中调用它。原生 Button 按下 Enter 就会点击，因此这些控件借用 Space 路径维护
+`IsPressed`，在转发期间抑制原生点击，匹配的键释放且仍聚焦、可用时才调用自己的 `OnClick`。
+失焦、卸载和禁用时的取消条件仍由各控件决定。
+
+现有选择项只记住第一个激活键，释放任一激活键就清空记录。固定版本 Compose 的
+`Clickable.kt` 按键码分别跟踪，这是同时按住 Enter 和 Space 时的既有差异。
+`ClickableSurface` 有独立的多键处理，普通 Button 保留原生行为。交错按键和失焦由
+[SelectableKeyActivationTests](../../../../tests/Material3Expressive.Tests/SelectableKeyActivationTests.cs) 覆盖。
+
 ## 验证入口
 
 按压波纹复用同一个交互源及子动画作用域。短按先完成扩张再淡出；新按压要求旧波纹结束，

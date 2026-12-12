@@ -67,9 +67,8 @@ public class NavigationDrawerItem : Button
     public Color UnselectedBadgeColor { get => GetValue(UnselectedBadgeColorProperty); set => SetValue(UnselectedBadgeColorProperty, value); }
     private MaterialSurface? _surface;
     private ContentPresenter? _icon, _label, _badge;
-    private Key? _activationKey;
-    private bool _suppressClick;
-    public NavigationDrawerItem() => LostFocus += (_, _) => _activationKey = null;
+    private SelectableKeyActivation _activation;
+    public NavigationDrawerItem() => LostFocus += (_, _) => _activation.Cancel();
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -102,30 +101,14 @@ public class NavigationDrawerItem : Button
         if (_label is not null) _label.Foreground = new SolidColorBrush(IsSelected ? SelectedTextColor : UnselectedTextColor);
         if (_badge is not null) _badge.Foreground = new SolidColorBrush(IsSelected ? SelectedBadgeColor : UnselectedBadgeColor);
     }
-    protected override void OnKeyDown(KeyEventArgs e)
+
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
+    protected override void OnClick()
     {
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key; _suppressClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressClick = false; }
-            e.Handled = true; return;
-        }
-        base.OnKeyDown(e);
+        if (!_activation.SuppressClick) base.OnClick();
     }
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null; _suppressClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressClick = false; }
-            e.Handled = true; if (invoke) OnClick(); return;
-        }
-        base.OnKeyUp(e);
-    }
-    protected override void OnClick() { if (!_suppressClick) base.OnClick(); }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new ItemPeer(this);
     private sealed class ItemPeer(NavigationDrawerItem owner) : ButtonAutomationPeer(owner), ISelectionItemProvider
     {

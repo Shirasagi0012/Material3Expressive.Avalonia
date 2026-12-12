@@ -29,10 +29,9 @@ public class Tab : Avalonia.Controls.Button
     public TabContentLayout ContentLayout { get => GetValue(ContentLayoutProperty); set => SetValue(ContentLayoutProperty, value); }
     public Color? SelectedContentColor { get => GetValue(SelectedContentColorProperty); set => SetValue(SelectedContentColorProperty, value); }
     public Color? UnselectedContentColor { get => GetValue(UnselectedContentColorProperty); set => SetValue(UnselectedContentColorProperty, value); }
-    private Key? _activationKey;
-    private bool _suppressKeyboardClick;
+    private SelectableKeyActivation _activation;
 
-    public Tab() => LostFocus += (_, _) => _activationKey = null;
+    public Tab() => LostFocus += (_, _) => _activation.Cancel();
     protected override Type StyleKeyOverride => typeof(Tab);
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -43,35 +42,16 @@ public class Tab : Avalonia.Controls.Button
             (ControlAutomationPeer.CreatePeerForElement(this) as TabAutomationPeer)?.RaisePropertyChangedEvent(
                 SelectionItemPatternIdentifiers.IsSelectedProperty, change.OldValue, change.NewValue);
         }
-        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activationKey = null;
+        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activation.Cancel();
     }
-    protected override void OnKeyDown(KeyEventArgs e)
+
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
+    protected override void OnClick()
     {
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key;
-            _suppressKeyboardClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-        }
-        else base.OnKeyDown(e);
+        if (!_activation.SuppressClick) base.OnClick();
     }
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null;
-            _suppressKeyboardClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            if (invoke) OnClick();
-        }
-        else base.OnKeyUp(e);
-    }
-    protected override void OnClick() { if (!_suppressKeyboardClick) base.OnClick(); }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new TabAutomationPeer(this);
     private sealed class TabAutomationPeer(Tab owner) : ButtonAutomationPeer(owner), ISelectionItemProvider
     {

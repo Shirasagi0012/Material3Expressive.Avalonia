@@ -97,8 +97,7 @@ public class WideNavigationRailItem : Button
     private MaterialSurface? _ripple;
     private bool _indicationTop;
     private WideNavigationRailItemAutomationPeer? _peer;
-    private bool _suppressKeyboardClick;
-    private Key? _activationKey;
+    private SelectableKeyActivation _activation;
 
     public WideNavigationRailItem()
     {
@@ -112,7 +111,7 @@ public class WideNavigationRailItem : Button
             var indicatorWidth = MathUtils.DipToPx((float)_layout.ActiveIndicatorWidth, density) / density;
             return new Point(origin.X - (Bounds.Width - indicatorWidth) / 2, origin.Y - 12);
         };
-        LostFocus += (_, _) => _activationKey = null;
+        LostFocus += (_, _) => _activation.Cancel();
     }
     protected override Type StyleKeyOverride => typeof(WideNavigationRailItem);
     private Color IconTarget => !IsEffectivelyEnabled ? DisabledIconColor : IsSelected ? SelectedIconColor : UnselectedIconColor;
@@ -156,7 +155,7 @@ public class WideNavigationRailItem : Button
         }
         _indicationSource.Disconnect(this);
         ReleaseMotion();
-        _activationKey = null;
+        _activation.Cancel();
         if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
         base.OnDetachedFromVisualTree(e);
     }
@@ -288,34 +287,13 @@ public class WideNavigationRailItem : Button
         _label.SetCurrentValue(MaterialText.StyleProperty, style);
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
+    protected override void OnClick()
     {
-        // Same approved selectable adaptation as regular NavigationRailItem: click on
-        // key-up for both activation keys, preserving Button's pressed state.
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKey ??= e.Key; _suppressKeyboardClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true; return;
-        }
-        base.OnKeyDown(e);
+        if (!_activation.SuppressClick) base.OnClick();
     }
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            var invoke = _activationKey == e.Key && IsFocused && IsEffectivelyEnabled;
-            _activationKey = null; _suppressKeyboardClick = true;
-            try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            if (invoke) OnClick();
-            return;
-        }
-        base.OnKeyUp(e);
-    }
-    protected override void OnClick() { if (!_suppressKeyboardClick) base.OnClick(); }
+
     protected override AutomationPeer OnCreateAutomationPeer() => _peer = new WideNavigationRailItemAutomationPeer(this);
 
     private sealed class WideNavigationRailItemAutomationPeer(WideNavigationRailItem owner) : ButtonAutomationPeer(owner), ISelectionItemProvider
