@@ -36,22 +36,29 @@ jobs:
 
             - name: Pack all libraries with their project versions
               shell: bash
+              env:
+                  # Project and allowed package ID, in dependency order. Keep the list
+                  # in the workflow so build output cannot add a package to the push.
+                  PACKAGE_PLAN: &package_plan |-
+                      modules/ComposeAnimation/ComposeAnimation.Runtime/ComposeAnimation.Runtime.csproj Shirasagi0012.ComposeAnimation.Runtime
+                      modules/ComposeAnimation/ComposeAnimation.Avalonia/ComposeAnimation.Avalonia.csproj Shirasagi0012.ComposeAnimation.Avalonia
+                      modules/ComposeAnimation/ComposeAnimation.TestSupport/ComposeAnimation.TestSupport.csproj Shirasagi0012.ComposeAnimation.TestSupport
+                      modules/MaterialShapes/MaterialShapes/MaterialShapes.csproj Shirasagi0012.MaterialShapes
+                      modules/MaterialSkiaShadow/MaterialSkiaShadow.csproj Shirasagi0012.Material3Expressive.Avalonia.Shadow
+                      modules/MaterialTypography.Roboto/MaterialTypography.Roboto.csproj Shirasagi0012.MaterialTypography.Roboto
+                      modules/SmoothScroll.Avalonia/src/SmoothScroll.Avalonia.Interaction/SmoothScroll.Avalonia.Interaction.csproj Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll.Interaction
+                      modules/SmoothScroll.Avalonia/src/SmoothScroll.Avalonia.Controls/SmoothScroll.Avalonia.Controls.csproj Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll
+                      src/Material3Expressive/Material3Expressive.csproj Shirasagi0012.Material3Expressive.Avalonia
               run: |
                   set -euo pipefail
-                  projects=(
-                    modules/ComposeAnimation/ComposeAnimation.Runtime/ComposeAnimation.Runtime.csproj
-                    modules/ComposeAnimation/ComposeAnimation.Avalonia/ComposeAnimation.Avalonia.csproj
-                    modules/ComposeAnimation/ComposeAnimation.TestSupport/ComposeAnimation.TestSupport.csproj
-                    modules/MaterialShapes/MaterialShapes/MaterialShapes.csproj
-                    modules/MaterialSkiaShadow/MaterialSkiaShadow.csproj
-                    modules/MaterialTypography.Roboto/MaterialTypography.Roboto.csproj
-                    modules/SmoothScroll.Avalonia/src/SmoothScroll.Avalonia.Interaction/SmoothScroll.Avalonia.Interaction.csproj
-                    modules/SmoothScroll.Avalonia/src/SmoothScroll.Avalonia.Controls/SmoothScroll.Avalonia.Controls.csproj
-                    src/Material3Expressive/Material3Expressive.csproj
-                  )
-                  for project in "${projects[@]}"; do
-                    dotnet pack "$project" --configuration Release --output "$PACKAGE_OUTPUT_DIR"
-                  done
+                  while read -r project package; do
+                    dotnet pack "$project" --configuration Release --output "$PACKAGE_OUTPUT_DIR" </dev/null
+                    outputs=("$PACKAGE_OUTPUT_DIR/$package".[0-9]*.nupkg)
+                    if [[ ! -f "${outputs[0]}" ]]; then
+                      echo "Expected $project to produce $package" >&2
+                      exit 1
+                    fi
+                  done <<< "$PACKAGE_PLAN"
 
             - name: Upload package artifacts
               uses: actions/upload-artifact@v4
@@ -71,24 +78,14 @@ jobs:
             - name: Push packages in dependency order
               shell: bash
               env:
+                  PACKAGE_PLAN: *package_plan
                   NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
               run: |
                   set -euo pipefail
-                  packages=(
-                    Shirasagi0012.ComposeAnimation.Runtime
-                    Shirasagi0012.ComposeAnimation.Avalonia
-                    Shirasagi0012.ComposeAnimation.TestSupport
-                    Shirasagi0012.MaterialShapes
-                    Shirasagi0012.Material3Expressive.Avalonia.Shadow
-                    Shirasagi0012.MaterialTypography.Roboto
-                    Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll.Interaction
-                    Shirasagi0012.Material3Expressive.Avalonia.SmoothScroll
-                    Shirasagi0012.Material3Expressive.Avalonia
-                  )
-                  for package in "${packages[@]}"; do
+                  while read -r _ package; do
                     for package_file in "$PACKAGE_OUTPUT_DIR/$package".[0-9]*.nupkg; do
                       dotnet nuget push "$package_file" \
                         --source "$NUGET_SOURCE" --api-key "$NUGET_API_KEY" \
-                        --skip-duplicate
+                        --skip-duplicate </dev/null
                     done
-                  done
+                  done <<< "$PACKAGE_PLAN"
