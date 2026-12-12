@@ -8,7 +8,7 @@
 | --- | --- |
 | Material3 `SecureTextField.kt`：Filled/Outlined 安全字段、默认 RevealLastTyped | `SecureTextField`、两个既有安全主题 |
 | Foundation `text/BasicSecureTextField.kt`：`PasswordInputTransformation` / `SecureTextFieldController` | `SecureTextField.ApplyUserChange`、1500ms scope delay、失焦清理 |
-| Foundation `text/input/TextObfuscationMode.kt` | `TextObfuscationMode`；内部 `SecureTextPresenter` 负责呈现 |
+| Foundation `text/input/TextObfuscationMode.kt` | `TextObfuscationMode`；[遮挡与揭示状态](SecureTextField.Obfuscation.cs)决定可见文字和 UTF-16 映射，[共享呈现器](../TextField/SecureTextPresenter.cs)负责排版 |
 | Core `skikoMain/.../BasicSecureTextField.skiko.kt` 的 `SplitVisibilitySettings(false,false)` | System 新输入不揭示，RevealLastTyped 仍允许 |
 | DisableCutCopy、password semantics、secure IME | 既有附加限制 + 专用 automation peer + `SecureTextInputMethodClient` |
 | TextField 装饰、布局与动画 | 继续复用 [TextField](../TextField/INTERNALS.md)，仅共享模板的 TextPresenter 改为兼容派生类型 |

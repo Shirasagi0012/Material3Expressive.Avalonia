@@ -326,6 +326,28 @@ public sealed class SecureTextObfuscationTests
     }
 
     [AvaloniaFact]
+    public void PreeditAfterSurrogateOnlyExposesCompositionInProjectedRuns()
+    {
+        using var scene = new Scene();
+        scene.Field.Text = "😀ab";
+        scene.Field.CaretIndex = 2;
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        scene.Field.RaiseEvent(request);
+        request.Client!.SetPreeditText("x", 1);
+
+        Assert.Equal("•x••", scene.Display);
+        var presenter = scene.Field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        string RunText() => string.Concat(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns)
+            .Select(run => run.Text.ToString()));
+        Assert.Equal("••x••", RunText());
+        scene.Advance(1500);
+        Assert.Equal("••••", scene.Display);
+        Assert.Equal("•••••", RunText());
+        Assert.Equal("😀ab", scene.Field.Text);
+        Assert.Equal(string.Empty, request.Client.SurroundingText);
+    }
+
+    [AvaloniaFact]
     public void PreeditReplacementKeepsDeadlineAndCommitAfterClearStartsAnother()
     {
         using var scene = new Scene();

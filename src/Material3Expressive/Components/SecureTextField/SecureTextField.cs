@@ -10,7 +10,6 @@ using Avalonia.Input.Platform;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Logging;
-using ComposeAnimation;
 using System.Runtime.InteropServices;
 
 namespace Material3Expressive.Components;
@@ -40,11 +39,6 @@ public partial class SecureTextField : TextBox
     }
 
     private SecureTextPresenter? _presenter;
-    private AnimationChildScope? _revealScope;
-    private CancellationTokenSource? _hideCancellation;
-    private int _revealIndex = -1;
-    internal int RevealIndex => _revealIndex;
-    internal bool RevealingPreedit { get; private set; }
 
     static SecureTextField()
     {
@@ -122,62 +116,6 @@ public partial class SecureTextField : TextBox
             FilterSelection(originalSelection);
     }
 
-    internal void PreeditChanged(string? text)
-    {
-        if (_suppressPreeditReveal || !IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
-            HideRevealedCharacter();
-        else ApplyUserChange(CaretIndex, preedit: true);
-    }
-
-    private void ApplyUserChange(int insertion, bool preedit = false)
-    {
-        if (insertion < 0 || TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
-        {
-            HideRevealedCharacter();
-            return;
-        }
-        // Upstream deliberately leaves the deadline unchanged for replacement at the
-        // same insertion index; it is not a debounce of every TextChanged notification.
-        RevealingPreedit = preedit;
-        if (_revealIndex == insertion)
-        {
-            _presenter?.RefreshDisplay();
-            return;
-        }
-        CancelHide();
-        _revealIndex = insertion;
-        _presenter?.RefreshDisplay();
-        if (_revealScope is null)
-        {
-            HideRevealedCharacter();
-            return;
-        }
-        var cancellation = _hideCancellation = new CancellationTokenSource();
-        var scope = _revealScope;
-        _ = scope.Launch(async _ =>
-        {
-            if (await scope.DelayAsync(TimeSpan.FromMilliseconds(1500), cancellation.Token)
-                && ReferenceEquals(_hideCancellation, cancellation)) HideRevealedCharacter();
-        }, "SecureTextField.HideLastTyped");
-    }
-
-    private void HideRevealedCharacter()
-    {
-        CancelHide();
-        RevealingPreedit = false;
-        if (_revealIndex == -1) return;
-        _revealIndex = -1;
-        _presenter?.RefreshDisplay();
-    }
-
-    private void CancelHide()
-    {
-        var cancellation = _hideCancellation;
-        _hideCancellation = null;
-        cancellation?.Cancel();
-        cancellation?.Dispose();
-    }
-
     private async void PasteSecure(RoutedEventArgs e)
     {
         if (e.Handled) return;
@@ -206,37 +144,6 @@ public partial class SecureTextField : TextBox
         }
         public void OnCompleted() { }
         public void OnError(Exception error) => throw error;
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == TextObfuscationModeProperty)
-        {
-            if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
-                HideRevealedCharacter();
-            _presenter?.RefreshDisplay();
-        }
-    }
-
-    protected override void OnLostFocus(FocusChangedEventArgs e)
-    {
-        HideRevealedCharacter();
-        base.OnLostFocus(e);
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _revealScope = AnimationScope.Get(this).CreateChild("SecureTextField.Reveal");
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        HideRevealedCharacter();
-        _revealScope?.Dispose();
-        _revealScope = null;
-        base.OnDetachedFromVisualTree(e);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new SecureTextFieldAutomationPeer(this);

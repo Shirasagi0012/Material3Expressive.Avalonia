@@ -1,0 +1,161 @@
+using Avalonia.Controls.Presenters;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Utilities;
+
+namespace Material3Expressive.Components;
+
+// The shared TextField template uses native layout unless password, line or output projection is needed.
+internal sealed partial class SecureTextPresenter : TextPresenter
+{
+    protected override Type StyleKeyOverride => typeof(TextPresenter);
+    internal void RefreshDisplay() => InvalidateTextLayout();
+    internal string DisplayedText { get { _ = TextLayout; return _displayedText; } }
+    private string _displayedText = string.Empty;
+    private TextFieldState? _projectionState;
+    private Action<TextFieldBuffer>? _projectionOutput;
+    private bool _projectSingleLine;
+
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property == PreeditTextProperty && TemplatedParent is SecureTextField owner)
+            owner.PreeditChanged(PreeditText);
+        base.OnPropertyChanged(change);
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        _projectionState = null;
+        RefreshDisplay();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override TextLayout CreateTextLayout()
+    {
+        var owner = TemplatedParent as SecureTextField;
+        var outputField = TemplatedParent as StateTextField;
+        if (outputField?.OutputTransformation is null || PasswordChar != default && !RevealPassword) outputField = null;
+        // BasicTextField remembers the transformation by editing state. LineLimits
+        // immediately changes layout and input, but is not itself a remember key.
+        if (TemplatedParent is StateTextField field && (!ReferenceEquals(_projectionState, field.EditingState)
+            || _projectionOutput != field.OutputTransformation))
+        {
+            _projectionState = field.EditingState;
+            _projectionOutput = field.OutputTransformation;
+            _projectSingleLine = field.LineLimits.IsSingleLine;
+        }
+        var hasLineBreaks = _projectionState is not null && (PasswordChar == default || RevealPassword)
+            && ((Text?.IndexOfAny(['\r', '\n']) ?? -1) >= 0 || (PreeditText?.IndexOfAny(['\r', '\n']) ?? -1) >= 0);
+        var projectBreaks = hasLineBreaks && _projectSingleLine;
+        var limitToFirstLine = hasLineBreaks && TemplatedParent is StateTextField { LineLimits.IsSingleLine: true };
+        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine) return base.CreateTextLayout();
+        using var native = base.CreateTextLayout();
+        var source = Text ?? string.Empty;
+        if (!string.IsNullOrEmpty(PreeditText)) source = source.Insert(CaretIndex, PreeditText);
+        var text = source;
+        OutputOffsetMapping? outputMap = null;
+        IReadOnlyList<TextFieldStyleRange> styles = [];
+        if (outputField is not null)
+        {
+            (text, outputMap, styles) = outputField.FormatOutput(source,
+                new(Math.Clamp(SelectionStart, 0, source.Length), Math.Clamp(SelectionEnd, 0, source.Length)));
+            hasLineBreaks = text.IndexOfAny(['\r', '\n']) >= 0;
+            projectBreaks = hasLineBreaks && _projectSingleLine;
+            limitToFirstLine = hasLineBreaks && outputField.LineLimits.IsSingleLine;
+        }
+        List<int>? passwordOffsets = null;
+        if (projectBreaks)
+        {
+            text = text.Replace('\r', '\uFEFF').Replace('\n', ' ');
+        }
+        else if (limitToFirstLine)
+        {
+            // Avalonia adds an empty line after a final line break even with
+            // maxLines=1. Shape only the visible prefix; its indices are unchanged.
+            text = text[..text.IndexOfAny(['\r', '\n'])];
+        }
+        else if (owner is not null)
+            (text, passwordOffsets) = owner.ProjectPassword(source, CaretIndex, PreeditText);
+
+        int ToDisplay(int index)
+        {
+            if (outputMap is not null) return Math.Min(text.Length, outputField!.DisplayOffset(outputMap, index));
+            if (passwordOffsets is null) return Math.Clamp(index, 0, text.Length);
+            var match = passwordOffsets.BinarySearch(Math.Clamp(index, 0, passwordOffsets[^1]));
+            return match >= 0 ? match : ~match;
+        }
+        var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        ValueSpan<TextRunProperties>? editingOverlay = null;
+        if (!string.IsNullOrEmpty(PreeditText) && owner?.TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
+            editingOverlay = new(ToDisplay(CaretIndex), ToDisplay(CaretIndex + PreeditText.Length) - ToDisplay(CaretIndex), new GenericTextRunProperties(typeface,
+                FontSize, TextDecorations.Underline, Foreground, fontFeatures: FontFeatures));
+        else if (string.IsNullOrEmpty(PreeditText) && ShowSelectionHighlight && SelectionStart != SelectionEnd && SelectionForegroundBrush is { } selection)
+            editingOverlay = new(ToDisplay(Math.Min(SelectionStart, SelectionEnd)), Math.Abs(ToDisplay(SelectionStart) - ToDisplay(SelectionEnd)),
+                new GenericTextRunProperties(typeface, FontSize, foregroundBrush: selection, fontFeatures: FontFeatures));
+        IReadOnlyList<ValueSpan<TextRunProperties>>? overrides = styles.Count > 0
+            ? CreateOutputRuns(text.Length, typeface, styles, editingOverlay)
+            : editingOverlay is { } overlay ? [overlay] : null;
+        var split = styles.Count > 0 ? StyledOutputTextSource.FindCuts(text, overrides!, typeface.Weight) : null;
+        var alternate = split.HasValue ? new string(text.AsSpan()) : null;
+        var maxWidth = native.MaxWidth;
+        var maxHeight = native.MaxHeight;
+        TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs)
+        {
+            if (split is { } boundary)
+            {
+                var defaults = new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures);
+                var paragraph = new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
+                    defaults, TextWrapping, LineHeight, 0, LetterSpacing);
+                return new TextLayout(new StyledOutputTextSource(text, alternate!, defaults, runs!, boundary.Cuts), paragraph,
+                    maxWidth: maxWidth, maxHeight: maxHeight, maxLines: limitToFirstLine ? 1 : 0);
+            }
+            return new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
+                flowDirection: FlowDirection, maxWidth: maxWidth, maxHeight: maxHeight,
+                maxLines: limitToFirstLine ? 1 : 0, lineHeight: LineHeight, letterSpacing: LetterSpacing,
+                fontFeatures: FontFeatures, textStyleOverrides: runs);
+        }
+        var visual = Layout(overrides);
+        if (styles.Any(range => range.Style.FontWeight.HasValue) &&
+            ResolveFallbackWeights(visual, text, alternate, typeface, overrides!) is { } corrected)
+        {
+            visual.Dispose();
+            visual = Layout(corrected);
+        }
+        if (outputMap is not null)
+        {
+            _displayedText = text;
+            OutputGlyphPaint? paint = null;
+            if (styles.Any(range => range.Style.Foreground.HasValue))
+            {
+                var selection = editingOverlay is { Value.TextDecorations: null } ? editingOverlay : null;
+                var colors = selection.HasValue ? CreateOutputRuns(text.Length, typeface, styles, null) : overrides!;
+                // The unformatted native line can certify SkParagraph's single-run fast
+                // path even if the formatter subsequently creates several foreground runs.
+                bool SingleRun(TextLayout layout) => layout.TextLines is [{ TextRuns: [ShapedTextRun run] }] &&
+                    run.Text.Span.SequenceEqual(text);
+                var uniform = !text.Any(char.IsWhiteSpace) &&
+                    styles.All(range => !range.Style.FontWeight.HasValue || range.Style.FontWeight == typeface.Weight);
+                var singleShape = uniform && SingleRun(native);
+                paint = new OutputGlyphPaint(text, alternate, Foreground, colors, selection, LineHeight, singleShape,
+                    uniform && !singleShape && source != text ? MeasureFormattedShape : null);
+                bool MeasureFormattedShape()
+                {
+                    using var plain = Layout(null);
+                    return SingleRun(plain);
+                }
+            }
+            OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length, split?.Clusters, paint);
+            return visual;
+        }
+        // Read the shaped display runs before any password cluster projection. The
+        // formatter adds a synthetic space only to obtain empty-line metrics.
+        _displayedText = text.Length == 0 ? string.Empty
+            : string.Concat(visual.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+        if (passwordOffsets is null || source.Length == text.Length) return visual;
+        using (visual)
+            return SecureTextSource.Project(visual, text, passwordOffsets,
+                new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
+                    new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures),
+                    TextWrapping, LineHeight, 0, LetterSpacing));
+    }
+}

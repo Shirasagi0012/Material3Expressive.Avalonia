@@ -284,6 +284,8 @@ Home、End 及带 Shift 或文档修饰键的移动使用实际显示行或文�
 
 ### 输出转换的字符样式
 
+[共享呈现器](SecureTextPresenter.cs)在同一次布局中使用输出文字、位置映射与样式。[样式区间处理](SecureTextPresenter.Output.cs)负责叠加区间、输入法下划线、选区前景和字体回退。密码字段的揭示状态与遮挡规则见 [SecureTextField](../SecureTextField/INTERNALS.md)。
+
 固定两仓 `TextFieldBuffer.kt` 在当前输出字符串上表示样式区间，默认使用 `ExpandPolicy.AtEnd`。区间起点插入字符时整个区间后移，内部及终点插入时扩展；覆盖整个区间的替换先移除旧样式。纯样式变更可以进入 `Changes`，字符位置映射只记录实际编辑。保存的草稿、撤销和重做不携带样式，呈现器根据当前输出回调重建。缓存的字符串、区间及映射属于同一次回调的结果。
 
 `TextFieldBuffer.AddStyle` 在显示文本的 UTF-16 区间叠加字重与纯色前景。关于导出原文的选择见[共享决定](../../../../docs/DECISIONS.md)。Filled、Outlined 与搜索输入使用同一份塑形后的布局绘图、定位光标与指针，密码遮蔽使用独立路径。

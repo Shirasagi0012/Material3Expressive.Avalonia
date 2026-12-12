@@ -18,16 +18,11 @@ internal sealed class SecureTextSource : ITextSource
     private SecureTextSource(Run[] runs) => _runs = runs;
 
     internal static TextLayout Project(TextLayout visualLayout, string visualText,
-        IReadOnlyList<int> visualToSourceOffsets, TextParagraphProperties paragraphProperties,
-        out string displayedText)
+        IReadOnlyList<int> visualToSourceOffsets, TextParagraphProperties paragraphProperties)
     {
         if (visualToSourceOffsets.Count != visualText.Length + 1 || visualToSourceOffsets[0] != 0)
             throw new ArgumentException("Each display UTF-16 boundary needs its source offset.", nameof(visualToSourceOffsets));
 
-        // This is also the diagnostic display value: it comes from the actual shaped
-        // runs before projection, rather than from another prediction of obfuscation.
-        displayedText = string.Concat(visualLayout.TextLines.SelectMany(line => line.TextRuns)
-            .Select(run => run.Text.ToString()));
         var expanded = new char[visualToSourceOffsets[^1]];
         for (var index = 0; index < visualText.Length; index++)
         {
