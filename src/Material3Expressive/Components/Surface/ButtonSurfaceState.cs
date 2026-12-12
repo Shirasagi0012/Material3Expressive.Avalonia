@@ -47,8 +47,8 @@ internal static class ButtonSurfaceState
         IsCheckedProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnButtonStateChanged());
         CheckedCornerRadiusProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnButtonStateChanged());
         ShapeSpecProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnButtonStateChanged());
-        BorderWidthAnimationProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnBorderAnimationConfigurationChanged());
-        BorderColorAnimationProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnBorderAnimationConfigurationChanged());
+        BorderWidthAnimationProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.UpdateButtonBorder());
+        BorderColorAnimationProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.UpdateButtonBorder());
         ResetOnShapeChangeProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnButtonStateChanged());
         CheckedOverlayOpacityProperty.Changed.AddClassHandler<MaterialSurface>((s, _) => s.OnButtonStateChanged());
     }

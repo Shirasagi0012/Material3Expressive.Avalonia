@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Motion;
+using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -16,6 +17,48 @@ namespace Material3Expressive.Tests;
 public sealed class SurfaceConfigurationReadinessTests
 {
     private static TokenRef MissingSpring() => new(new MaterialTokenKey<SpringSpec>("test.surface.missing-spring"));
+
+    [AvaloniaTheory]
+    [InlineData(false, 4, 12)]
+    [InlineData(true, 6, 14)]
+    public void ExplicitPressOverridesTheControllerForBothShapeInputs(bool useShape, double pressed, double selected)
+    {
+        using var clock = new MotionTestClockScope();
+        var button = CreateButton();
+        var window = Show(button);
+        try
+        {
+            var surface = Surface(button);
+            if (useShape)
+            {
+                surface.Shape = new RoundedCornerShape(18);
+                surface.PressedShape = new RoundedCornerShape(6);
+                surface.CheckedShape = new RoundedCornerShape(14);
+            }
+            else ButtonSurfaceState.SetCheckedCornerRadius(surface, new CornerRadius(12));
+
+            ButtonSurfaceState.SetIsChecked(surface, true);
+            var controller = MaterialInteraction.GetOrCreate(button);
+            controller.StartPress(new Point(20, 20));
+            Check(false, selected);
+            Check(null, pressed);
+            controller.EndPress();
+            Check(true, pressed);
+            Check(null, selected);
+            if (useShape) surface.PressedShape = null;
+            else surface.PressedCornerRadius = null;
+            Check(true, useShape ? 18 : selected);
+            Assert.Null(MotionTestClockScope.Error(button));
+
+            void Check(bool? input, double expected)
+            {
+                ButtonSurfaceState.SetIsPressed(surface, input);
+                Advance(clock, window, 100);
+                Assert.Equal(expected, surface.EffectiveCornerRadius.TopLeft, 6);
+            }
+        }
+        finally { window.Close(); }
+    }
 
     [AvaloniaFact]
     public void MissingShapeSpec_WaitsAndRecoversTheCurrentPressedOrCheckedTarget()
