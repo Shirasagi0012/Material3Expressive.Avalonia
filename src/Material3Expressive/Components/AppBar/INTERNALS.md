@@ -141,6 +141,10 @@ WindowInsets 是物理 left/top/right/bottom Thickness，桌面默认零；Conte
 
 ## 物理正文与合成连接
 
+Scaffold 暴露模板实际生成的顶栏和底栏。AppBarScrollScope 只选择所属正文中的唯一主视口，
+PresentedAppBars 记录连接对应的 Scaffold 和实际栏控件，复用行为对象时也能发现控件替换。
+控件的模板可独立更新，连接另行检查当前顶栏和搜索栏的呈现器。
+
 Material 的 ScrollViewer 主题使用 SmoothScroll presenter。
 [主库项目](../../Material3Expressive.csproj)通过 ProjectReference 使用[仓内 SmoothScroll 模块](../../../../modules/SmoothScroll.Avalonia/README.md)。
 恢复方式与中央版本见[公共接入](../../../../docs/GETTING_STARTED.md)。

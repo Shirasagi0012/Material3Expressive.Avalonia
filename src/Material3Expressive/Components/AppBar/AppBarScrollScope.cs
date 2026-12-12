@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 using SmoothScroll.Avalonia.Controls;
@@ -58,13 +57,14 @@ public partial class AppBarScrollScope : Decorator
     {
         if (Host is not { } scaffold)
             return;
-        SetCurrentValue(TopScrollBehaviorProperty, scaffold.PresentedTopBar?.ScrollBehavior);
-        SetCurrentValue(BottomScrollBehaviorProperty, scaffold.PresentedBottomBar?.ScrollBehavior);
-        SetCurrentValue(SearchScrollBehaviorProperty, scaffold.PresentedSearchBar?.ScrollBehavior);
+        var bars = new PresentedAppBars(scaffold);
+        SetCurrentValue(TopScrollBehaviorProperty, bars.Top?.ScrollBehavior);
+        SetCurrentValue(BottomScrollBehaviorProperty, bars.Bottom?.ScrollBehavior);
+        SetCurrentValue(SearchScrollBehaviorProperty, bars.Search?.ScrollBehavior);
     }
 
     private ScrollViewer? _mainViewer;
-    private AppBarSmoothScrollConnection? _connection;
+    internal AppBarSmoothScrollConnection? Connection { get; private set; }
     private readonly HashSet<CancellationTokenSource> _runs = [];
     private bool _scanning;
     private bool _isAttached;
@@ -144,13 +144,9 @@ public partial class AppBarScrollScope : Decorator
                 .Where(viewer =>
                 {
                     var ancestors = viewer.GetVisualAncestors().ToArray();
-                    return ancestors.FirstOrDefault(ancestor => ancestor is AppBarScrollScope) == this &&
-                           !ancestors.Any(ancestor => ancestor is ScrollViewer) &&
-                           ancestors.Any(ancestor => ancestor is ContentPresenter
-                           {
-                               Name: "PART_ContentPresenter",
-                               TemplatedParent: Scaffold,
-                           } presenter && (Host is null || presenter.TemplatedParent == Host));
+                    return ancestors.OfType<AppBarScrollScope>().FirstOrDefault() == this &&
+                           !ancestors.OfType<ScrollViewer>().Any() &&
+                           ancestors.Any(ancestor => Scaffold.IsBodyPresenter(ancestor, Host));
                 })
                 .Take(2)
                 .ToArray();
@@ -180,18 +176,19 @@ public partial class AppBarScrollScope : Decorator
             var presenter = viewer.GetVisualDescendants()
                 .OfType<ScrollViewerPresenter>()
                 .FirstOrDefault(presenter => presenter.TemplatedParent == viewer);
+            var bars = new PresentedAppBars(scaffold);
             if (presenter is not { IsPhysicalScrollActive: true } ||
-                !AppBarSmoothScrollConnection.IsSupported(this, viewer))
+                !AppBarSmoothScrollConnection.IsSupported(this, viewer, bars))
             {
                 Disconnect();
                 return;
             }
 
-            if (_connection is { } && !_connection.Matches(presenter))
+            if (Connection is { } && !Connection.Matches(presenter, bars))
                 Disconnect();
 
-            _connection ??= new(this, viewer, presenter);
-            _connection.Update();
+            Connection ??= new(this, viewer, presenter, bars);
+            Connection.Update();
         }
         finally
         {
@@ -207,8 +204,8 @@ public partial class AppBarScrollScope : Decorator
 
     private void Disconnect()
     {
-        _connection?.Dispose();
-        _connection = null;
+        Connection?.Dispose();
+        Connection = null;
     }
 
     /// <summary>Cancel scope-managed content inertia, bar flings and snaps. Independent nested
@@ -216,7 +213,7 @@ public partial class AppBarScrollScope : Decorator
     public void Interrupt()
     {
         InterruptUiAnimations();
-        _connection?.Interrupt();
+        Connection?.Interrupt();
     }
 
     internal void InterruptUiAnimations()
@@ -228,4 +225,16 @@ public partial class AppBarScrollScope : Decorator
 
     internal void Register(CancellationTokenSource run) => _runs.Add(run);
     internal void Unregister(CancellationTokenSource run) => _runs.Remove(run);
+}
+
+// Observe the actual template children, including those built by data templates.
+// Bar identity is part of the connection. Chrome identity can change independently.
+internal readonly record struct PresentedAppBars(Scaffold Host)
+{
+    internal TopAppBar? Top { get; } = Host.PresentedTopBar as TopAppBar;
+    internal BottomAppBar? Bottom { get; } = Host.PresentedBottomBar as BottomAppBar;
+    internal AppBarWithSearch? Search { get; } = Host.PresentedTopBar as AppBarWithSearch;
+
+    internal AppBarTopChrome? TopChrome => Top?.GetVisualDescendants().OfType<AppBarTopChrome>().FirstOrDefault();
+    internal AppBarWithSearchLayout? SearchLayout => Search?.GetVisualDescendants().OfType<AppBarWithSearchLayout>().FirstOrDefault();
 }

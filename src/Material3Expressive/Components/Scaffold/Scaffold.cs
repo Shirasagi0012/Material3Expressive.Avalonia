@@ -54,9 +54,12 @@ public class Scaffold : ContentControl
     private AppBarScrollScope? _scrollScope;
     private ContentPresenter? _topPresenter, _bottomPresenter;
 
-    internal TopAppBar? PresentedTopBar => _topPresenter?.Child as TopAppBar;
-    internal AppBarWithSearch? PresentedSearchBar => _topPresenter?.Child as AppBarWithSearch;
-    internal BottomAppBar? PresentedBottomBar => _bottomPresenter?.Child as BottomAppBar;
+    internal Control? PresentedTopBar => _topPresenter?.Child;
+    internal Control? PresentedBottomBar => _bottomPresenter?.Child;
+
+    internal static bool IsBodyPresenter(Visual visual, Scaffold? host) =>
+        visual is ContentPresenter { Name: "PART_ContentPresenter", TemplatedParent: Scaffold owner }
+        && (host is null || owner == host);
 
     // Clear ContentControl's single-presenter fallback; Scaffold requires its five-slot template.
     static Scaffold() => TemplateProperty.OverrideDefaultValue<Scaffold>(null);

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -24,14 +23,6 @@ namespace Material3Expressive.Tests;
 
 public class AppBarSmoothScrollTests
 {
-    private static readonly FieldInfo ScopeConnectionField = typeof(AppBarScrollScope)
-        .GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)
-        ?? throw new MissingFieldException(typeof(AppBarScrollScope).FullName, "_connection");
-
-    private static readonly FieldInfo ConnectionViewerField = typeof(AppBarSmoothScrollConnection)
-        .GetField("_viewer", BindingFlags.Instance | BindingFlags.NonPublic)
-        ?? throw new MissingFieldException(typeof(AppBarSmoothScrollConnection).FullName, "_viewer");
-
     [AvaloniaTheory]
     [InlineData("Pinned", true)]
     [InlineData("EnterAlways", true)]
@@ -970,6 +961,34 @@ public class AppBarSmoothScrollTests
     }
 
     [AvaloniaFact]
+    public void ReplacingBottomBarWithSameBehavior_RebindsCompositionToTheNewControl()
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show(1200);
+        try
+        {
+            var first = Assert.IsType<AppBarSmoothScrollConnection>(scene.Scope.Connection);
+            var behavior = scene.BottomBar.ScrollBehavior;
+            Assert.Throws<InvalidOperationException>(() => new BottomAppBar { ScrollBehavior = behavior });
+            // Transfer ownership before the next layout. The scope still observes the same behavior.
+            scene.BottomBar.ScrollBehavior = null;
+            var replacement = new BottomAppBar { ScrollBehavior = behavior };
+            scene.Screen.BottomBar = replacement;
+            Render(scene.Window);
+
+            Assert.False(first.IsConnected);
+            Assert.Same(replacement, scene.Screen.PresentedBottomBar);
+            Assert.Same(behavior, scene.Scope.BottomScrollBehavior);
+            var next = Assert.IsType<AppBarSmoothScrollConnection>(GetSmoothConnection(scene.Scope, scene.Viewer));
+            Assert.NotSame(first, next);
+            Assert.True(next.IsConnected);
+            Wheel(scene, -1);
+            Assert.True(scene.Bottom.HeightOffset < 0);
+        }
+        finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void TemplateGeneratedBars_AutomaticallySupplyTheirBehaviors()
     {
         using var clock = new MotionTestClockScope();
@@ -1062,13 +1081,8 @@ public class AppBarSmoothScrollTests
 
     // Connection identity and disposal are lifecycle assertions. Keep private-field access
     // here so production types do not need a query API solely for these tests.
-    private static AppBarSmoothScrollConnection? GetSmoothConnection(AppBarScrollScope scope, ScrollViewer viewer)
-    {
-        var connection = (AppBarSmoothScrollConnection?)ScopeConnectionField.GetValue(scope);
-        return connection is not null && ReferenceEquals(ConnectionViewerField.GetValue(connection), viewer)
-            ? connection
-            : null;
-    }
+    private static AppBarSmoothScrollConnection? GetSmoothConnection(AppBarScrollScope scope, ScrollViewer viewer) =>
+        scope.Connection is { } connection && ReferenceEquals(connection.Viewer, viewer) ? connection : null;
 
     private static void Wheel(Scene scene, double delta)
     {

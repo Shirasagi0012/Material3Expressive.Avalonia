@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -57,8 +56,7 @@ public sealed class SearchAppBarScrollCases
         AppBarSmoothScrollConnection Connection()
         {
             var scope = screen.GetVisualDescendants().OfType<AppBarScrollScope>().Single();
-            return (AppBarSmoothScrollConnection?)typeof(AppBarScrollScope)
-                .GetField("_connection", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(scope)
+            return scope.Connection
                 ?? throw new InvalidOperationException("The search main viewport did not connect.");
         }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -130,8 +129,7 @@ public class SearchAppBarScrollConnectionTests
     private static AppBarSmoothScrollConnection? Connection(Scaffold scaffold)
     {
         var scope = scaffold.GetVisualDescendants().OfType<AppBarScrollScope>().Single();
-        return (AppBarSmoothScrollConnection?)typeof(AppBarScrollScope)
-            .GetField("_connection", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(scope);
+        return scope.Connection;
     }
 
     private static (MotionTestWindow Window, Scaffold Screen, ScrollViewer Viewer, AppBarWithSearch Bar, SearchBarScrollBehavior Behavior) Show(bool reverse = false)

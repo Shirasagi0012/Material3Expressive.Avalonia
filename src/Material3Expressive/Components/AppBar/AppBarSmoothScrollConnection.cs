@@ -20,14 +20,10 @@ namespace Material3Expressive.Components;
 internal sealed class AppBarSmoothScrollConnection : IDisposable
 {
     private readonly AppBarScrollScope _scope;
-    private readonly ScrollViewer _viewer;
     private readonly ScrollViewerPresenter _presenter;
-    private readonly Scaffold _scaffold;
-    private readonly TopAppBar? _top;
-    private readonly AppBarWithSearch? _search;
+    private readonly PresentedAppBars _bars;
     private readonly SearchBarScrollBehavior? _searchBehavior;
     private readonly SearchBarScrollState? _searchState;
-    private readonly BottomAppBar? _bottom;
     private readonly TopAppBarScrollBehavior? _topBehavior;
     private readonly BottomAppBarScrollBehavior? _bottomBehavior;
     private readonly TopAppBarState? _topState;
@@ -43,58 +39,44 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
     private AppBarScrollConfiguration? _configuration;
     private bool _mirroring, _disposed;
     private long _generation, _lastSequence;
+    internal ScrollViewer Viewer { get; }
     internal AppBarScrollSnapshot LastSnapshot { get; private set; }
     internal bool IsConnected => _tracker is { };
     internal InteractionTracker? Tracker => _tracker;
 
-    internal bool Matches(ScrollViewerPresenter presenter) =>
+    internal bool Matches(ScrollViewerPresenter presenter, PresentedAppBars bars) =>
         ReferenceEquals(_presenter, presenter) &&
         _scope.TopScrollBehavior == _topBehavior &&
         _scope.BottomScrollBehavior == _bottomBehavior &&
         _scope.SearchScrollBehavior == _searchBehavior &&
         ReferenceEquals(_topState, _topBehavior?.State) &&
         ReferenceEquals(_bottomState, _bottomBehavior?.State) &&
-        ReferenceEquals(_top, _scaffold.PresentedTopBar) &&
-        ReferenceEquals(_search, _scaffold.PresentedSearchBar) &&
-        ReferenceEquals(_bottom, _scaffold.PresentedBottomBar) &&
-        (_tracker is null || ReferenceEquals(
-            _topChrome,
-            _top?.GetVisualDescendants().OfType<AppBarTopChrome>().FirstOrDefault())) &&
-        (_tracker is null || ReferenceEquals(_searchLayout,
-            _search?.GetVisualDescendants().OfType<AppBarWithSearchLayout>().FirstOrDefault()));
+        _bars == bars &&
+        (_tracker is null || ReferenceEquals(_topChrome, bars.TopChrome) && ReferenceEquals(_searchLayout, bars.SearchLayout));
 
-    internal static bool IsSupported(AppBarScrollScope scope, ScrollViewer viewer)
+    internal static bool IsSupported(AppBarScrollScope scope, ScrollViewer viewer, PresentedAppBars bars)
     {
         // The tracker participant owns the live range. Native snap retargeting
         // is not composable with that range yet; leave the native presenter unmodified.
         if (viewer.VerticalSnapPointsType != Avalonia.Controls.Primitives.SnapPointsType.None ||
             viewer.HorizontalSnapPointsType != Avalonia.Controls.Primitives.SnapPointsType.None)
             return false;
-        var scaffold = scope.Host ?? viewer.GetVisualAncestors().OfType<Scaffold>().FirstOrDefault();
-        if (scaffold is null || viewer.GetVisualAncestors().OfType<AppBarScrollScope>().FirstOrDefault() != scope)
-            return false;
         if (viewer.RenderTransform is { })
             return false;
-        if (viewer.GetVisualAncestors().OfType<ScrollViewer>().Any())
-            return false;
-        if (scope.TopScrollBehavior is { } && scaffold.PresentedTopBar is not TopAppBar)
-            return false;
-        if (scope.BottomScrollBehavior is { } && scaffold.PresentedBottomBar is not BottomAppBar)
+
+        // Top and bottom must agree even when a behavior is missing. A search bar
+        // participates only when a search behavior was requested by the scope.
+        if (bars.Top?.ScrollBehavior != scope.TopScrollBehavior ||
+            bars.Bottom?.ScrollBehavior != scope.BottomScrollBehavior)
             return false;
         if (scope.SearchScrollBehavior is { } search &&
-            (scaffold.PresentedSearchBar?.ScrollBehavior != search || scope.TopScrollBehavior is not null))
-            return false;
-        if (scaffold.PresentedTopBar is TopAppBar top && top.ScrollBehavior != scope.TopScrollBehavior)
-            return false;
-        if (scaffold.PresentedBottomBar is BottomAppBar bottom && bottom.ScrollBehavior != scope.BottomScrollBehavior)
+            (bars.Search?.ScrollBehavior != search || scope.TopScrollBehavior is not null))
             return false;
         if (scope.TopScrollBehavior is null && scope.BottomScrollBehavior is null && scope.SearchScrollBehavior is null)
             return false;
-        if (scaffold.PresentedTopBar is TopAppBar actualTop && actualTop.IsArrangeValid &&
-            !actualTop.GetVisualDescendants().OfType<AppBarTopChrome>().Any())
+        if (bars.Top is { IsArrangeValid: true } && bars.TopChrome is null)
             return false;
-        if (scaffold.PresentedSearchBar is AppBarWithSearch actualSearch && actualSearch.IsArrangeValid &&
-            !actualSearch.GetVisualDescendants().OfType<AppBarWithSearchLayout>().Any())
+        if (bars.Search is { IsArrangeValid: true } && bars.SearchLayout is null)
             return false;
 
         var content = viewer.GetVisualDescendants()
@@ -106,6 +88,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         // Only the documented fill-size body with Scaffold.ContentPadding follows bar geometry.
         // A fixed viewport, an overlay body or a caller's extra layout must keep native layout.
         // Read layout Bounds, not TranslatePoint: that can include asynchronous compositor motion.
+        var scaffold = bars.Host;
         if (viewer.IsArrangeValid && scaffold.Bounds.Height > 0)
         {
             var y = viewer.Bounds.Y;
@@ -130,17 +113,14 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
     }
 
     internal AppBarSmoothScrollConnection(AppBarScrollScope scope, ScrollViewer viewer,
-        ScrollViewerPresenter presenter)
+        ScrollViewerPresenter presenter, PresentedAppBars bars)
     {
         _scope = scope;
-        _viewer = viewer;
+        Viewer = viewer;
         _presenter = presenter;
-        _scaffold = scope.Host ?? viewer.GetVisualAncestors().OfType<Scaffold>().First();
-        _top = _scaffold.PresentedTopBar;
-        _search = _scaffold.PresentedSearchBar;
+        _bars = bars;
         _searchBehavior = scope.SearchScrollBehavior;
         _searchState = _searchBehavior?.State;
-        _bottom = _scaffold.PresentedBottomBar;
         _topBehavior = scope.TopScrollBehavior;
         _bottomBehavior = scope.BottomScrollBehavior;
         _topState = _topBehavior?.State;
@@ -151,9 +131,9 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             _searchState.PropertyChanged += StateChanged;
         if (_bottomState is { })
             _bottomState.PropertyChanged += StateChanged;
-        _viewer.PropertyChanged += ViewerChanged;
-        _viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
-        _viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
+        Viewer.PropertyChanged += ViewerChanged;
+        Viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
+        Viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         _registration = MaterialScrollCoordinator.Register(presenter, scope, Attach, ownsBounds: true);
     }
 
@@ -167,8 +147,8 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         _appearance = CompositionVector3Output.Create(tracker.Compositor);
         _color = CompositionColorOutput.Create(tracker.Compositor);
         _visuals = new(_offsets, _appearance, _color);
-        _topChrome = _top?.GetVisualDescendants().OfType<AppBarTopChrome>().FirstOrDefault();
-        _searchLayout = _search?.GetVisualDescendants().OfType<AppBarWithSearchLayout>().FirstOrDefault();
+        _topChrome = _bars.TopChrome;
+        _searchLayout = _bars.SearchLayout;
         _topChrome?.SetComposition(_offsets, _appearance, _color);
         var config = ReadConfiguration(refreshGeometry: true);
         _configuration = config;
@@ -216,7 +196,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
     {
         if (change.Property == ScrollViewer.OffsetProperty)
         {
-            _topBehavior?.UpdateContentAtStart(_viewer.Offset.Y == 0);
+            _topBehavior?.UpdateContentAtStart(Viewer.Offset.Y == 0);
             UpdateConfiguration();
         }
     }
@@ -256,7 +236,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
 
     private AppBarScrollSnapshot ReadState()
     {
-        var density = LayoutHelper.GetLayoutScale(_viewer);
+        var density = LayoutHelper.GetLayoutScale(Viewer);
         return new(
             _generation,
             0,
@@ -264,14 +244,14 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             -(_bottomState?.HeightOffset ?? 0) / density,
             _searchState?.ContentOffset ?? (_topState?.ContentOffset ?? 0) / density,
             (_bottomState?.ContentOffset ?? 0) / density,
-            _viewer.Offset.Y,
-            _viewer.Viewport.Height);
+            Viewer.Offset.Y,
+            Viewer.Viewport.Height);
     }
 
     private AppBarScrollConfiguration ReadConfiguration(bool refreshGeometry = false)
     {
-        _topBehavior?.UpdateContentAtStart(_viewer.Offset.Y == 0);
-        var density = LayoutHelper.GetLayoutScale(_viewer);
+        _topBehavior?.UpdateContentAtStart(Viewer.Offset.Y == 0);
+        var density = LayoutHelper.GetLayoutScale(Viewer);
         double Range(float? value) => value is > -1_000_000 and <= 0 ? -value.Value / density : 0;
         double Hidden(float? value) => -MathUtils.RoundToInt(value ?? 0) / density;
         var colors = _topChrome?.GetCompositionColors() ?? (Colors.Transparent, Colors.Transparent, false);
@@ -283,7 +263,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
                 chrome.ContainerColorAnimation.Stiffness,
                 .01f)
             : default;
-        var bottomHidden = _bottom?.TouchExplorationEnabled == true ? 0 : Hidden(_bottomState?.HeightOffset);
+        var bottomHidden = _bars.Bottom?.TouchExplorationEnabled == true ? 0 : Hidden(_bottomState?.HeightOffset);
         return new(
             _searchBehavior is null ? _topBehavior?.Mode : TopAppBarScrollMode.EnterAlways,
             _searchState is { } searchState ? Math.Max(0, -searchState.ScrollOffsetLimit) : Range(_topState?.HeightOffsetLimit),
@@ -291,7 +271,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             density,
             _searchBehavior?.CanScroll ?? _topBehavior?.CanScroll ?? false,
             _bottomBehavior?.CanScroll ?? false,
-            _bottom?.TouchExplorationEnabled ?? false,
+            _bars.Bottom?.TouchExplorationEnabled ?? false,
             _topState?.IsScrollingContentAtStart ?? true,
             colors.Item3,
             colors.Item1,
@@ -328,12 +308,12 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
 
     internal void Update()
     {
-        if (_tracker is null || _visuals is null || _disposed || !_viewer.IsArrangeValid)
+        if (_tracker is null || _visuals is null || _disposed || !Viewer.IsArrangeValid)
             return;
         UpdateConfiguration(refreshGeometry: true);
-        var density = LayoutHelper.GetLayoutScale(_viewer);
+        var density = LayoutHelper.GetLayoutScale(Viewer);
         var top = TopHidden(density);
-        var bottom = _bottom?.TouchExplorationEnabled == true
+        var bottom = _bars.Bottom?.TouchExplorationEnabled == true
             ? 0
             : -MathUtils.RoundToInt(_bottomState?.HeightOffset ?? 0) / density;
         string N(double n) => AppBarCompositionVisuals.Number(n);
@@ -344,26 +324,26 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             // clipped box. The UI layout remains the baseline for each committed batch.
             _visuals.Bind(searchSurface, "Translation", $"Vector3(0, {N(top)} - offsets.Value.X, 0)");
             foreach (var visual in searchSurface.GetVisualAncestors().OfType<Control>()
-                         .TakeWhile(control => control is not ScaffoldLayout && control != _scaffold))
+                         .TakeWhile(control => control is not ScaffoldLayout && control != _bars.Host))
                 _visuals.Bind(visual, "Size",
                     $"Vector2({N(visual.Bounds.Width)}, Max(0, {N(visual.Bounds.Height + top)} - offsets.Value.X))");
         }
-        _visuals.Bind(_viewer, "Translation", $"Vector3(0, {N(top)} - offsets.Value.X, 0)");
+        _visuals.Bind(Viewer, "Translation", $"Vector3(0, {N(top)} - offsets.Value.X, 0)");
         // Every clipping viewport inside the stock template must expand together. Content itself
         // keeps SmoothScroll's transform; no AppBar displacement is added to the scroll Offset.
-        foreach (var visual in new Control[] { _viewer }
+        foreach (var visual in new Control[] { Viewer }
                      .Concat(_presenter.GetVisualAncestors()
                          .OfType<Control>()
-                         .TakeWhile(control => control != _viewer))
+                         .TakeWhile(control => control != Viewer))
                      .Append(_presenter))
             _visuals.Bind(
                 visual,
                 "Size",
                 $"Vector2({N(visual.Bounds.Width)}, Max(0, {N(visual.Bounds.Height)} + {heightDelta}))");
 
-        if (_bottom is { })
-            _visuals.Bind(_bottom, "Translation", $"Vector3(0, offsets.Value.Y - {N(bottom)}, 0)");
-        var layout = _scaffold.GetVisualDescendants()
+        if (_bars.Bottom is { })
+            _visuals.Bind(_bars.Bottom, "Translation", $"Vector3(0, offsets.Value.Y - {N(bottom)}, 0)");
+        var layout = _bars.Host.GetVisualDescendants()
             .OfType<ScaffoldLayout>()
             .FirstOrDefault();
         if (layout is { })
@@ -375,7 +355,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             var hasFab = fab is { DesiredSize.Width: > 0, DesiredSize.Height: > 0 };
             foreach (var slot in slots.Where(slot => slot.Name is "PART_SnackbarHost" or "PART_FloatingActionButton"))
             {
-                var follows = _scaffold.FloatingActionButtonPosition != FabPosition.EndOverlay ||
+                var follows = _bars.Host.FloatingActionButtonPosition != FabPosition.EndOverlay ||
                               slot.Name == "PART_SnackbarHost" && !hasFab;
                 _visuals.Bind(
                     slot,
@@ -391,7 +371,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             return;
         _lastSequence = snapshot.Sequence;
         LastSnapshot = snapshot;
-        var density = LayoutHelper.GetLayoutScale(_viewer);
+        var density = LayoutHelper.GetLayoutScale(Viewer);
         _mirroring = true;
         try
         {
@@ -443,7 +423,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         _configuration = null;
         _lastSequence = 0;
         _topBehavior?.UpdateContentAtStart(true);
-        _viewer.InvalidateArrange();
+        Viewer.InvalidateArrange();
     }
 
     public void Dispose()
@@ -451,9 +431,9 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         if (_disposed)
             return;
         _disposed = true;
-        _viewer.RemoveHandler(InputElement.PointerPressedEvent, BeforeInput);
-        _viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, BeforeInput);
-        _viewer.PropertyChanged -= ViewerChanged;
+        Viewer.RemoveHandler(InputElement.PointerPressedEvent, BeforeInput);
+        Viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, BeforeInput);
+        Viewer.PropertyChanged -= ViewerChanged;
         if (_topState is { })
             _topState.PropertyChanged -= StateChanged;
         if (_searchState is { })
