@@ -2,8 +2,14 @@ import { readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodePixels, metrics, pixel, renderPair } from '../src/imaging/pixels'
-import { sampleDocument, side, type CaseDocument } from '../src/data/schema'
-import { document } from '../src/data/schema'
+import {
+  categories,
+  coverageStatuses,
+  document,
+  sampleDocument,
+  side,
+  type CaseDocument,
+} from '../src/data/schema'
 
 describe('straight sRGBA8 pixels', () => {
   it('preserves transparent RGB and partial alpha without canvas round trips', async () => {
@@ -65,6 +71,15 @@ describe.skipIf(!process.env.PARITY_REPORT_TEST_RUN)(
         const index = document<CaseDocument>(
           await readFile(resolve(dir, 'case.yaml'), 'utf8'),
         )
+        // Read the producer's keys, including empty categories that have no fields in this fixture.
+        for (const summary of index.sampleSummaries) {
+          expect(Object.keys(summary.categories).sort()).toEqual(
+            [...categories].sort(),
+          )
+          expect(Object.keys(summary.rasters).sort()).toEqual(
+            [...coverageStatuses].sort(),
+          )
+        }
         for (const [id, path] of Object.entries(index.samples)) {
           const sample = sampleDocument(
             await readFile(resolve(dir, path), 'utf8'),

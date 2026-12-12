@@ -43,16 +43,26 @@ public sealed record Measurement(
     ) =>
         new(name, category, kind, unit, space, definition ?? name, source, Numbers: values, Components: components);
 
-    // Defaults are protocol conventions, not guesses based on field names. Override e.g. size with width/height.
-    public string[] ComponentNames() => Components ?? (Definition == "layout.box.local-size" && Kind == "point"
-        ? ["width", "height"]
-        : Kind switch
-        {
-            "number" => ["value"], "point" => ["x", "y"], "range" => ["start", "endExclusive"],
-            "rect" => ["x", "y", "width", "height"], "color" => ["r", "g", "b", "a"],
-            "quad" => ["p0.x", "p0.y", "p1.x", "p1.y", "p2.x", "p2.y", "p3.x", "p3.y"],
-            "matrix" => ["m11", "m12", "m21", "m22", "m31", "m32"], _ => []
-        });
+    internal static IReadOnlyList<string> Categories { get; } = ["geometry", "text", "properties", "motion"];
+
+    // The protocol fixes the arity even when a reader supplies more specific component names.
+    private static readonly Dictionary<string, string[]> NumericComponents = new(StringComparer.Ordinal)
+    {
+        ["number"] = ["value"],
+        ["point"] = ["x", "y"],
+        ["range"] = ["start", "endExclusive"],
+        ["rect"] = ["x", "y", "width", "height"],
+        ["color"] = ["r", "g", "b", "a"],
+        ["quad"] = ["p0.x", "p0.y", "p1.x", "p1.y", "p2.x", "p2.y", "p3.x", "p3.y"],
+        ["matrix"] = ["m11", "m12", "m21", "m22", "m31", "m32"]
+    };
+
+    public string[] ComponentNames()
+    {
+        if (Components is not null) return Components;
+        if (Definition == "layout.box.local-size" && Kind == "point") return ["width", "height"];
+        return Kind is not null && NumericComponents.TryGetValue(Kind, out var names) ? [.. names] : [];
+    }
 
     public static Measurement Text(
         string name,
@@ -85,22 +95,15 @@ public sealed record Measurement(
     public void Validate()
     {
         if (new[] { Name, Category, Unit, Space, Definition, Source }.Any(string.IsNullOrWhiteSpace)
-            || Category is not ("geometry" or "text" or "properties" or "motion")
+            || !Categories.Contains(Category)
             || Status is not ("measured" or "missing" or "unsupported" or "error"))
             throw new InvalidDataException("Invalid measurement descriptor.");
         var arity = Kind switch
         {
-            "number" => 1,
-            "point" or "range" => 2,
-            "rect" or "color" => 4,
-            "matrix" => 6,
-            "quad" => 8,
-            "string" => -1,
-            "strings" => -2,
-            "boolean" => -3,
-            _ => 0
+            "string" or "strings" or "boolean" => 0,
+            not null when NumericComponents.TryGetValue(Kind, out var names) => names.Length,
+            _ => throw new InvalidDataException("Unknown measurement kind.")
         };
-        if (arity == 0) throw new InvalidDataException("Unknown measurement kind.");
         if (Components is not null && (arity < 1 || Components.Length != arity
                                                  || Components.Any(string.IsNullOrWhiteSpace) || Components.Distinct().Count() != arity))
             throw new InvalidDataException("Numeric component names must match the arity and be unique.");
@@ -109,14 +112,14 @@ public sealed record Measurement(
             if (string.IsNullOrWhiteSpace(Reason) || Numbers is not null || Strings is not null || Boolean is not null)
                 throw new InvalidDataException("Unavailable facts require a reason and no value.");
         }
-        else if (arity == -3)
+        else if (Kind == "boolean")
         {
             if (Boolean is null || Numbers is not null || Strings is not null)
                 throw new InvalidDataException("Invalid boolean measurement.");
         }
         else if (Boolean is not null || (arity > 0
                      ? Numbers is null || Numbers.Length != arity || Numbers.Any(x => !double.IsFinite(x)) || Strings is not null
-                     : Strings is null || arity == -1 && Strings.Length != 1 || Numbers is not null))
+                     : Strings is null || Kind == "string" && Strings.Length != 1 || Numbers is not null))
             throw new InvalidDataException("Invalid measurement value.");
     }
 }

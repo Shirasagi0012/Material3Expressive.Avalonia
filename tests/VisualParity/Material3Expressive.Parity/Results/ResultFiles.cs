@@ -10,10 +10,9 @@ public sealed record CaseResult(CaseMetadata Metadata, Comparison Comparison, Ca
 
 // Public, self-contained case results. The producer's raw bundles stay in the capture cache.
 // Every sample owns its facts, descriptors, collection decisions and preceding execution events.
-public static class ResultFiles
+public static partial class ResultFiles
 {
     internal const int SchemaVersion = 8;
-    static readonly string[] Categories = ["geometry", "text", "properties", "motion", "mixed"];
     static JsonNode? N<T>(T value) => ResultYaml.Node(value);
     static T Get<T>(JsonNode? node) => node.Deserialize<T>(ParityJson.Options)!;
     static string Text(JsonNode? node) => node?.GetValue<string>() ?? throw new InvalidDataException("Missing string.");
@@ -21,8 +20,6 @@ public static class ResultFiles
         ? e?.DeepClone() : new JsonObject { ["compose"] = e?.DeepClone(), ["avalonia"] = a?.DeepClone() };
     static JsonNode? Side(JsonNode? node, string side) => node is JsonObject pair && pair.ContainsKey("compose")
         ? pair[side] : node;
-    static string Category(FieldDifference f) => f.Expected is { } e && f.Actual is { } a && e.Category != a.Category
-        ? "mixed" : (f.Expected ?? f.Actual)!.Category;
     public static Coverage Counts(IEnumerable<string> statuses) => Coverage.FromStatuses(statuses.ToArray());
 
     public static CaseResult Write(string directory, CaseMetadata metadata, Comparison comparison, Capture? expected, Capture? actual,
@@ -79,7 +76,7 @@ public static class ResultFiles
                 foreach (var group in p.Fields.GroupBy(Category))
                 {
                     var fields = new JsonObject();
-                    foreach (var f in group) fields[f.Name] = Field(f, group.Key);
+                    foreach (var f in group) fields[f.Name] = WriteField(f, group.Key);
                     point[group.Key] = fields;
                 }
                 points[p.Id] = point;
@@ -177,39 +174,6 @@ public static class ResultFiles
         return result;
     }
 
-    static JsonObject Field(FieldDifference f, string category)
-    {
-        var result = new JsonObject { ["status"] = f.Status };
-        var e = f.Expected;
-        var a = f.Actual;
-        if (category == "mixed") result["category"] = Pair(N(e?.Category), N(a?.Category));
-        result["kind"] = Pair(N(e?.Kind), N(a?.Kind));
-        result["unit"] = Pair(N(e?.Unit), N(a?.Unit));
-        result["space"] = Pair(N(e?.Space), N(a?.Space));
-        result["definition"] = Pair(N(e?.Definition), N(a?.Definition));
-        if ((e?.ComponentNames().Length ?? 0) + (a?.ComponentNames().Length ?? 0) > 0)
-            result["components"] = Pair(N(e?.ComponentNames()), N(a?.ComponentNames()));
-        result["source"] = Pair(N(e?.Source), N(a?.Source));
-        if (e is { Status: "measured", Reason: not null } || a is { Status: "measured", Reason: not null })
-            result["measurementReason"] = Pair(N(e?.Reason), N(a?.Reason));
-
-        JsonNode? Value(Measurement? m) => m is null ? new JsonObject { ["status"] = "absent" }
-            : m.Status != "measured" ? new JsonObject { ["status"] = m.Status, ["reason"] = m.Reason }
-            : m.Kind switch
-            {
-                "number" => N(m.Numbers![0]), "string" => N(m.Strings![0]), "strings" => N(m.Strings),
-                "boolean" => N(m.Boolean), _ => N(m.Numbers)
-            };
-        var ev = Value(e);
-        var av = Value(a);
-        if (JsonNode.DeepEquals(ev, av)) result["value"] = ev;
-        else { result["compose"] = ev; result["avalonia"] = av; }
-        if (f.Delta is not null && f.Status != "equal") result["delta"] = f.Delta.Length == 1 ? N(f.Delta[0]) : N(f.Delta);
-        if (f.Issue is not null) result["issue"] = N(f.Issue);
-        if (f.Reason is not null) result["reason"] = f.Reason;
-        return result;
-    }
-
     public static CaseResult Read(string directory)
     {
         Verify(directory);
@@ -238,33 +202,7 @@ public static class ResultFiles
                 {
                     if (p[category] is not JsonObject group) continue;
                     foreach (var (name, fieldNode) in group)
-                    {
-                        var field = fieldNode!.AsObject();
-                        Measurement? ReadField(string side)
-                        {
-                            var value = field.ContainsKey("value") ? field["value"] : field[side];
-                            var status = value is JsonObject unavailable ? Text(unavailable["status"]) : "measured";
-                            if (status == "absent") return null;
-                            string Property(string key) => Text(Side(field[key], side));
-                            var kind = Property("kind");
-                            var numbers = status != "measured" || kind is "string" or "strings" or "boolean" ? null
-                                : kind == "number" ? new[] { Get<double>(value) } : Get<double[]>(value);
-                            return new(name, category == "mixed" ? Property("category") : category, kind,
-                                Property("unit"), Property("space"), Property("definition"), Property("source"), status,
-                                Numbers: numbers, Strings: status != "measured" ? null : kind == "string" ? [Text(value)]
-                                    : kind == "strings" ? Get<string[]>(value) : null,
-                                Reason: status == "measured" ? Side(field["measurementReason"], side)?.GetValue<string>() : Text(value!["reason"]),
-                                Boolean: status == "measured" && kind == "boolean" ? Get<bool>(value) : null,
-                                Components: Side(field["components"], side) is { } components ? Get<string[]>(components) : null);
-                        }
-                        var e = ReadField("compose");
-                        var a = ReadField("avalonia");
-                        var status = Text(field["status"]);
-                        double[]? delta = field["delta"] is { } d ? d is JsonArray ? Get<double[]>(d) : [Get<double>(d)]
-                            : status == "equal" && e?.Numbers is { } numbers ? new double[numbers.Length] : null;
-                        fields.Add(new(name, status, e, a, delta, field["reason"]?.GetValue<string>(),
-                            Get<ComparisonIssue?>(field["issue"])));
-                    }
+                        fields.Add(ReadField(name, category, fieldNode!.AsObject()));
                 }
                 var er = Side(p["role"], "compose")?.GetValue<string>();
                 var ar = Side(p["role"], "avalonia")?.GetValue<string>();

@@ -7,6 +7,29 @@ namespace Material3Expressive.Parity.Tests;
 
 public partial class ParityTests
 {
+    [Theory]
+    [InlineData("number", "value")]
+    [InlineData("point", "x,y")]
+    [InlineData("range", "start,endExclusive")]
+    [InlineData("rect", "x,y,width,height")]
+    [InlineData("color", "r,g,b,a")]
+    [InlineData("matrix", "m11,m12,m21,m22,m31,m32")]
+    [InlineData("quad", "p0.x,p0.y,p1.x,p1.y,p2.x,p2.y,p3.x,p3.y")]
+    public void NumericDefinitionsFixArityEvenWithCustomNames(string kind, string componentNames)
+    {
+        var expected = componentNames.Split(',');
+        var field = Measurement.Vector("value", kind, new double[expected.Length], "dip", "local", "geometry");
+        field.Validate();
+        var names = field.ComponentNames();
+        names[0] = "custom";
+        Assert.Equal(expected, field.ComponentNames());
+        (field with { Components = names }).Validate();
+
+        var longer = field with { Numbers = new double[names.Length + 1], Components = [.. names, "extra"] };
+        Assert.Throws<InvalidDataException>(longer.Validate);
+        Assert.Throws<InvalidDataException>((field with { Category = "mixed" }).Validate);
+    }
+
     [Fact]
     public void NumericComponentMeaningParticipatesInPairing()
     {
