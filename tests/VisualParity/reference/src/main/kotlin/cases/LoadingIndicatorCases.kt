@@ -40,11 +40,11 @@ class LoadingIndicatorCases {
         ComposeHost(writer,320,160).use { host ->
             val scene=Scene(config)
             host.mount { scene.Content() }; host.frame(0)
-            var frame=0L
+            val frameGrid = FrameGrid(host)
             fun advance(time:Long) {
-                if(config.action!="sparse")
-                    while(frame+16000<=time) { frame+=16000; host.frame(frame) }
-                host.advanceTo(time); host.draw()
+                if (config.action == "sparse") host.advanceTo(time)
+                else frameGrid.advanceTo(time)
+                host.draw()
             }
             fun sample(time:Long,id:String) { advance(time); writer.submit(host.snapshot(id,id,scene.measure())) }
             fun change(time:Long,id:String,action:()->Unit) {

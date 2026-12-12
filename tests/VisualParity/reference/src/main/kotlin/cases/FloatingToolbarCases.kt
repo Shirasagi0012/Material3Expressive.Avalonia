@@ -40,10 +40,9 @@ class FloatingToolbarCases {
         ComposeHost(writer,400,440).use {host ->
             val scene=Scene(config);host.mount {scene.Content()};host.frame(-1000);host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
-            var next=16000L
-            fun advance(time:Long) {while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun at(time:Long) {advance(time);host.draw();sample("time-$time")}
-            fun change(time:Long,id:String,action:()->Unit) {advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            val frameGrid = FrameGrid(host)
+            fun at(time:Long) {frameGrid.advanceTo(time);host.draw();sample("time-$time")}
+            fun change(time:Long,id:String,action:()->Unit) {frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
             sample("initial")
             if(config.action=="theme") {
                 change(1000,"dark"){scene.dark=true};at(64000)

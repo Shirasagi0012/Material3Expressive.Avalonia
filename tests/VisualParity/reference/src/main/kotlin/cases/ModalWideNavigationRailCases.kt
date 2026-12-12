@@ -48,11 +48,10 @@ class ModalWideNavigationRailCases {
             val scene=Scene(config,host)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(time) }
-            fun times(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun mutate(time:Long,id:String,action:()->Unit) { advance(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
-            fun input(time:Long,action:String,point:Offset) { advance(time); host.input(action,point); host.draw(); host.frame(time) }
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun mutate(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
+            fun input(time:Long,action:String,point:Offset) { frameGrid.advanceTo(time); host.input(action,point); host.draw(); host.frame(time) }
             if(config.action.startsWith("escape")) {
                 host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyDown)); host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw()
             }

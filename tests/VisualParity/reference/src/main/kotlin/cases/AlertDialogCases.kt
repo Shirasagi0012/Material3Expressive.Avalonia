@@ -60,16 +60,12 @@ private suspend fun captureAlertDialog(writer:CaptureWriter,dynamic:Boolean) {
         fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
         sample("initial")
         if(!dynamic) return
-        var nextFrame=16000L
-        fun advance(time:Long) {
-            while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }
-            host.advanceTo(time)
-        }
+        val frameGrid = FrameGrid(host)
         fun change(time:Long,id:String,action:()->Unit) {
-            advance(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id)
+            frameGrid.advanceTo(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id)
         }
         fun times(vararg times:Long) {
-            times.forEach { advance(it); host.draw(); sample("time-$it") }
+            times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") }
         }
         when(config.action) {
             "minimum" -> {

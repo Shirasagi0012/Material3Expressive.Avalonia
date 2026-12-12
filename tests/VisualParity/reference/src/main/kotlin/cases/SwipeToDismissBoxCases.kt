@@ -38,12 +38,11 @@ class SwipeToDismissBoxCases {
         val c=writer.readConfig<SwipeToDismissConfig>()
         ComposeHost(writer,520,160,desktopContext()).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
-            var nextFrame=16000L
-            fun advance(t:Long) { while(nextFrame<=t) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(t) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            fun times(vararg ts:Long) { ts.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { advance(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
-            fun input(t:Long,action:String,p:Offset) { advance(t); host.input(action,p); host.draw() }
+            fun times(vararg ts:Long) { ts.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { frameGrid.advanceTo(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
+            fun input(t:Long,action:String,p:Offset) { frameGrid.advanceTo(t); host.input(action,p); host.draw() }
             sample("initial")
             if(c.action in listOf("dismiss","dismiss-end","reset","reverse","resize","remove-anchor","remove-end-anchor","drag-interrupt")) {
                 mutate(1000,"state-change") { scene.scope.launch {

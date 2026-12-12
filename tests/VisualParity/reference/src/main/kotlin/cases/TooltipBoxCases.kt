@@ -40,10 +40,9 @@ import kotlinx.serialization.Serializable
             host.mount {scene.Content()};host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
             sample("initial");if(!dynamic)return
-            var nextFrame=16000L
-            fun advance(time:Long) {while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
-            fun times(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun show(){scene.scope.launch {scene.state.show(MutatePriority.UserInput)}}
             val center=checkNotNull(scene.anchor.coordinates).localToWindow(Offset(12f,12f)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat()
             fun touch(down:Boolean) {

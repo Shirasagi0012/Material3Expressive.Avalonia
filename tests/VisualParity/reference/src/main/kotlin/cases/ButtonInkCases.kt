@@ -53,16 +53,15 @@ class ButtonInkCases {
                 }
             }
             host.frame(-1000); host.frame(0)
-            var next = 16000L
-            fun advance(time: Long) { while(next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id: String) {
                 val argb = painted.toArgb()
                 writer.submit(host.snapshot(id, id, listOf(ProbePoint("content", "content", null,
                     listOf(vector("color", "color", listOf((argb ushr 16 and 255).toDouble(), (argb ushr 8 and 255).toDouble(),
                         (argb and 255).toDouble(), (argb ushr 24).toDouble()), "srgba8", "none", "properties", "button.content.painted-solid-srgba8"))))))
             }
-            fun change(time: Long, id: String, action: () -> Unit) { advance(time); action(); writer.record(time, "mutation", id); host.draw(); sample(id) }
-            fun at(time: Long) { advance(time); host.draw(); sample("time-$time") }
+            fun change(time: Long, id: String, action: () -> Unit) { frameGrid.advanceTo(time); action(); writer.record(time, "mutation", id); host.draw(); sample(id) }
+            fun at(time: Long) { frameGrid.advanceTo(time); host.draw(); sample("time-$time") }
             val hover = HoverInteraction.Enter()
             val press = PressInteraction.Press(Offset(52f, 24f) * ComposeHost.RenderScale.toFloat())
             sample("initial"); change(1000, "hover") { source.tryEmit(hover) }; at(16000); at(64000)

@@ -33,19 +33,18 @@ class NativeSliderSourceCases {
                     }
                 }
             };host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(at:Long){while(next<=at){host.frame(next);next+=16000};host.advanceTo(at)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(ProbePoint("slider","slider",null,
                 slider.geometry().filter{it.name in listOf("box","size")}+listOf(
                     number("value",state.value.toDouble(),definition="slider.actual-value"),
                     flag("label",label.coordinates?.isAttached==true,definition="label.popup.attached"))))))
-            fun change(at:Long,id:String,action:()->Unit){advance(at);action();host.draw();host.frame(at);sample(id)}
+            fun change(at:Long,id:String,action:()->Unit){frameGrid.advanceTo(at);action();host.draw();host.frame(at);sample(id)}
             val press=PressInteraction.Press(Offset.Zero);val drag=DragInteraction.Start();val focus=FocusInteraction.Focus();val old=source
             val point=if(c.vertical)Offset(180f,239f)else Offset(121f,180f)
             sample("initial");change(1000,"start"){
                 when(c.action){"focus"->source.tryEmit(focus);"pointer"->{host.input("move",point);host.input("down",point)};else->source.tryEmit(press)}
             }
-            listOf(16000L,64000L,160000L).forEach{advance(it);sample("time-$it")}
+            listOf(16000L,64000L,160000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
             change(161000,"change"){
                 when(c.action){
                     "focus"->source.tryEmit(FocusInteraction.Unfocus(focus))
@@ -56,7 +55,7 @@ class NativeSliderSourceCases {
                     else->{source.tryEmit(drag);source.tryEmit(PressInteraction.Release(press))}
                 }
             }
-            listOf(176000L,240000L,320000L).forEach{advance(it);sample("time-$it")}
+            listOf(176000L,240000L,320000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
             change(321000,"end"){
                 when(c.action){
                     "pointer"->{host.input("up",point+if(c.vertical)Offset(0f,-24f)else Offset(24f,0f));host.input("move",Offset(5f,5f))}
@@ -65,7 +64,7 @@ class NativeSliderSourceCases {
                     else->{source.tryEmit(PressInteraction.Release(press));source.tryEmit(DragInteraction.Stop(drag))}
                 }
             }
-            listOf(336000L,400000L,640000L).forEach{advance(it);sample("time-$it")}
+            listOf(336000L,400000L,640000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
         }
     }
 }

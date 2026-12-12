@@ -69,10 +69,9 @@ class MenuArrangementCases {
                 ProbePoint("content","content",null,contentProbe.geometry().filter{it.name=="box" || it.name=="size"}),
                 ProbePoint("item","item",null,listOf(number("clicks",clicks.toDouble(),"count",definition="menu.click-count")))),true))
             sample("initial");if(!dynamic)return
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun times(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();host.draw();host.frame(time);sample(id)}
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();host.draw();host.frame(time);sample(id)}
             when(config.action){
                 "selection"->{
                     change(1000,"selected"){selected=true};times(16000,32000,64000)
@@ -92,9 +91,9 @@ class MenuArrangementCases {
                 "press"->{
                     val c=checkNotNull(itemProbe.coordinates)
                     val center=c.localToRoot(Offset(c.size.width/2f,c.size.height/2f))/ComposeHost.RenderScale.toFloat()
-                    advance(1000);host.input("move",center);host.draw();host.frame(1000)
-                    advance(2000);host.input("down",center);host.draw();host.frame(2000);sample("pressed");times(16000,64000)
-                    advance(65000);host.input("up",center);host.draw();host.frame(65000);sample("released");times(80000,240000,400000)
+                    frameGrid.advanceTo(1000);host.input("move",center);host.draw();host.frame(1000)
+                    frameGrid.advanceTo(2000);host.input("down",center);host.draw();host.frame(2000);sample("pressed");times(16000,64000)
+                    frameGrid.advanceTo(65000);host.input("up",center);host.draw();host.frame(65000);sample("released");times(80000,240000,400000)
                 }
             }
         }

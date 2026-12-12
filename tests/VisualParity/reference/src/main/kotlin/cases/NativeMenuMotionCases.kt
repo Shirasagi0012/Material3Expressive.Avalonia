@@ -93,10 +93,9 @@ class NativeMenuMotionCases {
                 }
                 writer.submit(host.snapshot(id,id,points))
             }
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.scheduler.runCurrent();host.draw()}
-            fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.scheduler.runCurrent();host.draw()}
+            fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             change(1000,"open"){expanded=true};at(16000,32000,64000)
             if(config.action=="reverse") {

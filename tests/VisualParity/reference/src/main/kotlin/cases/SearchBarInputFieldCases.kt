@@ -63,19 +63,18 @@ class SearchBarInputFieldCases {
                 writer.submit(host.snapshot(id,id,points,image=c.action=="none"))
             }
             sample("initial");if(c.action=="none")return
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
             change(1000,"focus"){
                 if(c.action=="source-external"){otherRequester.requestFocus();source.tryEmit(FocusInteraction.Focus())}
                 else requester.requestFocus()
             }
-            advance(800000);sample("focused")
+            frameGrid.advanceTo(800000);sample("focused")
             if(c.action=="source-external")change(800000,"expand"){expanded=true}
             if(c.action=="source-suppressed")change(800000,"suppress"){source.tryEmit(FocusInteraction.Unfocus(nativeFocus!!))}
             change(800000,"collapse"){expanded=false}
             listOf(816000L,864000L,899000L,900000L,912000L,1000000L).forEach {
-                advance(it);sample("time-$it")
+                frameGrid.advanceTo(it);sample("time-$it")
                 if(c.action=="reverse"&&it==864000L)change(it,"reverse"){expanded=true}
                 if(c.action=="source-replace"&&it==864000L){
                     change(it,"replace"){source=MutableInteractionSource()}

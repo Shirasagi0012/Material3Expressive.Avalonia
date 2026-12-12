@@ -36,11 +36,10 @@ class FloatingToolbarTransitionCases {
         val config=writer.readConfig<FloatingToolbarTransitionConfig>()
         ComposeHost(writer,180,120).use { host ->
             val scene=Scene(config);host.mount { scene.Content() };host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) { host.frame(next);next+=16000 };host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=id!="time-32000"))
-            fun times(vararg times:Long) { times.forEach { advance(it);host.draw();sample("time-$it") } }
-            fun change(time:Long,id:String,change:()->Unit) { advance(time);change();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it);host.draw();sample("time-$it") } }
+            fun change(time:Long,id:String,change:()->Unit) { frameGrid.advanceTo(time);change();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
             sample("initial");change(1000,"visible"){scene.visible=true};times(16000,32000,64000)
             when(config.action) {
                 "reverse" -> {

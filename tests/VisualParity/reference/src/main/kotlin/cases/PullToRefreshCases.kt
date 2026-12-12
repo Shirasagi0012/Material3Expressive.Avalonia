@@ -70,21 +70,20 @@ class PullToRefreshCases {
                 if(mounted)points.add(ProbePoint("indicator","indicator-layout","state",indicator.geometry()))
                 writer.submit(host.snapshot(id,id,points))
             }
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun change(time:Long,id:String,action:()->Unit){
-                advance(time);action();writer.record(time,"mutation",id);host.draw()
+                frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw()
                 // Match both hosts' composition and newly created waiter batches without advancing time.
                 host.frame(time);host.frame(time);sample(id)
             }
-            fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             when(c.action) {
                 "external-replace" -> {
                     change(1000,"new-state"){state=ExternalPullState(.6f)};at(16000,64000)
                     change(65000,"overshoot"){scope.launch{state.snapTo(1.5f)}};at(80000,160000)
                     change(161000,"detached"){present=false}
-                    advance(177000);state.snapTo(.9f);writer.record(177000,"mutation","external-update");host.draw();host.frame(177000);host.frame(177000);sample("external-update")
+                    frameGrid.advanceTo(177000);state.snapTo(.9f);writer.record(177000,"mutation","external-update");host.draw();host.frame(177000);host.frame(177000);sample("external-update")
                     change(193000,"reattach"){present=true};at(208000,400000)
                 }
                 "bounce" -> {
@@ -101,7 +100,7 @@ class PullToRefreshCases {
                 }
                 "conflation" -> {
                     listOf(1000L to 1.2f,2000L to .7f,3000L to 1.1f).forEach{(time,fraction)->
-                        advance(time);state.snapTo(fraction);writer.record(time,"mutation","distance-before-frame")
+                        frameGrid.advanceTo(time);state.snapTo(fraction);writer.record(time,"mutation","distance-before-frame")
                         host.draw();sample("input-$time")
                     }
                     at(16000,32000,64000,160000,640000)

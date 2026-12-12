@@ -45,16 +45,15 @@ class FloatingActionButtonCases {
             val scene=FabScene(config)
             host.mount { scene.Content() };host.frame(-1000);host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) {host.frame(next);next+=16000};host.advanceTo(time) }
-            fun at(time:Long) {advance(time);host.draw();sample("time-$time")}
-            fun change(time:Long,id:String,action:()->Unit) {advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            val frameGrid = FrameGrid(host)
+            fun at(time:Long) {frameGrid.advanceTo(time);host.draw();sample("time-$time")}
+            fun change(time:Long,id:String,action:()->Unit) {frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
             val target=if(config.kind=="menu"&&config.action=="press") scene.itemProbe else scene.probe
             // State/visibility scenarios do not send pointer input; an initially hidden FAB
             // has no placed content coordinates, so it must not require a pointer target.
             val coordinates=target.coordinates
             val center=if(coordinates!=null)coordinates.localToRoot(androidx.compose.ui.geometry.Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat() else androidx.compose.ui.geometry.Offset.Zero
-            fun input(time:Long,operation:String,point:androidx.compose.ui.geometry.Offset) {advance(time);host.input(operation,point);host.draw();host.frame(time);sample("$operation-$time")}
+            fun input(time:Long,operation:String,point:androidx.compose.ui.geometry.Offset) {frameGrid.advanceTo(time);host.input(operation,point);host.draw();host.frame(time);sample("$operation-$time")}
             sample("initial")
             when(config.action) {
                 "expand","collapse","reverse","check","uncheck" -> {

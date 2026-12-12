@@ -30,11 +30,10 @@ class SegmentedButtonIconCases {
         val config=writer.readConfig<SegmentedButtonIconConfig>()
         ComposeHost(writer,180,100).use { host ->
             val scene=Scene(config); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=id!="time-32000"))
-            fun times(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun change(time:Long,id:String,action:()->Unit) { advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun change(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
             sample("initial")
             change(1000,"active"){scene.active=true};times(16000,32000,64000)
             when(config.action) {

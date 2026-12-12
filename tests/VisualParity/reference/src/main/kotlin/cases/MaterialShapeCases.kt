@@ -180,8 +180,7 @@ class MaterialShapeCases {
                 }
             }
             host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(time:Long) {while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String) {
                 val state=mutableListOf(number("clicks",clicks.toDouble(),"count",definition="shape.activation-count"))
                 if(c.kind.startsWith("toggle-") || c.kind.contains("icon-toggle")) state+=flag("checked",selected,definition="shape.checked-state")
@@ -200,14 +199,14 @@ class MaterialShapeCases {
                 ProbePoint("container","container",null,probe.geometry().filter{it.name in setOf("box","size")}),
                 ProbePoint("state","state",null,state))))
             }
-            fun times(vararg values:Long) {values.forEach{advance(it);host.draw();sample("time-$it")}}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            fun times(vararg values:Long) {values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
             sample("initial")
             when(c.action) {
                 "toggle-morph" -> {
                     change(1000,"checked"){selected=true};times(16000,32000)
-                    advance(33000);host.input("move",Offset(120f,80f));host.input("down",Offset(120f,80f));host.draw();times(48000,64000)
-                    advance(65000);host.input("up",Offset(120f,80f));host.input("move",Offset(8f,8f));host.draw();times(80000)
+                    frameGrid.advanceTo(33000);host.input("move",Offset(120f,80f));host.input("down",Offset(120f,80f));host.draw();times(48000,64000)
+                    frameGrid.advanceTo(65000);host.input("up",Offset(120f,80f));host.input("move",Offset(8f,8f));host.draw();times(80000)
                     change(97000,"unchecked"){selected=false};times(112000,160000,640000)
                 }
                 "selection" -> {
@@ -215,21 +214,21 @@ class MaterialShapeCases {
                     change(161000,"deselect"){selected=false}; times(176000,640000)
                 }
                 "hit" -> {
-                    advance(1000);host.input("move",Offset(61f,49f));host.input("down",Offset(61f,49f));host.input("up",Offset(61f,49f));host.draw()
+                    frameGrid.advanceTo(1000);host.input("move",Offset(61f,49f));host.input("down",Offset(61f,49f));host.input("up",Offset(61f,49f));host.draw()
                     times(16000,160000)
-                    advance(161000);host.input("move",Offset(120f,80f));host.input("down",Offset(120f,80f));host.input("up",Offset(120f,80f));host.draw()
+                    frameGrid.advanceTo(161000);host.input("move",Offset(120f,80f));host.input("down",Offset(120f,80f));host.input("up",Offset(120f,80f));host.draw()
                     times(176000,640000)
                 }
                 "press","reverse","morph-resize" -> {
-                    advance(1000);host.input("move",Offset(120f,80f));host.input("down",Offset(120f,80f));host.draw()
+                    frameGrid.advanceTo(1000);host.input("move",Offset(120f,80f));host.input("down",Offset(120f,80f));host.draw()
                     times(16000,32000)
                     if(c.action=="morph-resize") change(33000,"morph-resize"){width=88f;height=56f}
                     if(c.action=="reverse") {
-                        advance(33000);host.input("up",Offset(120f,80f));host.draw();times(48000,64000)
-                        advance(65000);host.input("down",Offset(120f,80f));host.draw()
+                        frameGrid.advanceTo(33000);host.input("up",Offset(120f,80f));host.draw();times(48000,64000)
+                        frameGrid.advanceTo(65000);host.input("down",Offset(120f,80f));host.draw()
                     }
                     times(80000,160000)
-                    advance(161000);host.input("up",Offset(120f,80f));host.input("move",Offset(8f,8f));host.draw()
+                    frameGrid.advanceTo(161000);host.input("up",Offset(120f,80f));host.input("move",Offset(8f,8f));host.draw()
                     times(176000,240000,640000)
                 }
                 "focus" -> {

@@ -34,8 +34,7 @@ class RippleCases {
                 }
             }
             host.frame(-1000); host.frame(0)
-            var next = 16000L
-            fun advance(time: Long) { while (next <= time) { host.frame(next); next += 16000 }; host.advanceTo(time) }
+            val frameGrid = FrameGrid(host)
             fun sample(id: String) {
                 val ripples = mutableListOf<Any>()
                 if (attached) {
@@ -77,9 +76,9 @@ class RippleCases {
                 writer.submit(host.snapshot(id, id, points, image = id != "time-32000"))
             }
             fun change(time: Long, id: String, action: () -> Unit) {
-                advance(time); action(); writer.record(time, "interaction", id); host.scheduler.runCurrent(); host.draw(); sample(id)
+                frameGrid.advanceTo(time); action(); writer.record(time, "interaction", id); host.scheduler.runCurrent(); host.draw(); sample(id)
             }
-            fun times(vararg values: Long) { for (time in values) { advance(time); host.draw(); sample("time-$time") } }
+            fun times(vararg values: Long) { for (time in values) { frameGrid.advanceTo(time); host.draw(); sample("time-$time") } }
             val press = PressInteraction.Press(Offset(7.25f, 11.5f) * ComposeHost.RenderScale.toFloat())
             sample("initial")
             change(1000, "press") { source.tryEmit(press) }

@@ -41,10 +41,9 @@ import kotlinx.serialization.Serializable
             val s=Scene(config);host.mount {s.Content()};host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,s.measure()))
             sample("initial");if(!dynamic) return
-            var nextFrame=16000L
-            fun advance(time:Long) {while(nextFrame<=time) {host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit) {advance(time);action();writer.record(time,"mutation",id);host.frame(time);host.draw();sample(id)}
-            fun times(vararg times:Long) {times.forEach {advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit) {frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.frame(time);host.draw();sample(id)}
+            fun times(vararg times:Long) {times.forEach {frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             when(config.mutation) {
                 "shape"->{change(1000,"percent"){s.path="percent"};change(2000,"new-line"){s.newLine=true};change(3000,"generic"){s.path="generic"};change(4000,"clear"){s.path="none"}}
                 "baseline" -> {change(1000,"first") {s.firstBaseline=14.0};change(2000,"single-line") {s.lastBaseline=14.0};change(3000,"clear") {s.firstBaseline=null;s.lastBaseline=null}}

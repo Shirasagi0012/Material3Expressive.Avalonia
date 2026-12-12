@@ -52,22 +52,18 @@ class IconButtonCases {
             fun sample(id:String,image:Boolean=true) = writer.submit(host.snapshot(id,id,scene.measure(),image))
             sample("initial")
             val center=Offset(160f,120f); val outside=Offset(8f,8f)
-            var nextFrameUs=16000L
-            suspend fun advanceTo(time:Long) {
-                while(nextFrameUs<=time) { host.frame(nextFrameUs); nextFrameUs+=16000 }
-                host.advanceTo(time)
-            }
+            val frameGrid = FrameGrid(host)
             suspend fun samplesAt(vararg times:Long) {
-                for(time in times) { advanceTo(time); host.draw(); sample("time-"+time,time!=32000L) }
+                for(time in times) { frameGrid.advanceTo(time); host.draw(); sample("time-"+time,time!=32000L) }
             }
-            suspend fun event(time:Long,action:String,position:Offset) { advanceTo(time); host.input(action,position); host.draw() }
+            suspend fun event(time:Long,action:String,position:Offset) { frameGrid.advanceTo(time); host.input(action,position); host.draw() }
             suspend fun focus(time:Long,focused:Boolean) {
-                advanceTo(time)
+                frameGrid.advanceTo(time)
                 if(focused) scene.requester.requestFocus() else scene.focusManager!!.clearFocus(force=true)
                 writer.record(time,"input",if(focused) "FocusRequester.requestFocus" else "FocusManager.clearFocus"); host.draw()
             }
             suspend fun key(time:Long,down:Boolean) {
-                advanceTo(time)
+                frameGrid.advanceTo(time)
                 host.scene.sendKeyEvent(KeyEvent(if(config.action=="space") Key.Spacebar else Key.Enter,if(down) KeyEventType.KeyDown else KeyEventType.KeyUp))
                 host.scheduler.runCurrent()
                 writer.record(time,"input","key ${config.action} ${if(down) "down" else "up"}"); host.draw()
@@ -94,33 +90,33 @@ class IconButtonCases {
                 }
                 "content-ink" -> {
                     event(1000,"move",center); samplesAt(16000,180000)
-                    advanceTo(181000); scene.contentColor=Color.Magenta
+                    frameGrid.advanceTo(181000); scene.contentColor=Color.Magenta
                     writer.record(181000,"mutation","content magenta"); host.draw(); sample("content-changed"); samplesAt(192000,240000)
                     event(241000,"down",center); samplesAt(256000,320000)
-                    advanceTo(321000); scene.enabled=false
+                    frameGrid.advanceTo(321000); scene.enabled=false
                     writer.record(321000,"mutation","disable"); host.draw(); sample("disabled"); samplesAt(336000,400000)
-                    advanceTo(401000); scene.contentColor=null
+                    frameGrid.advanceTo(401000); scene.contentColor=null
                     writer.record(401000,"mutation","restore default content"); host.draw(); sample("content-restored"); samplesAt(416000,560000)
-                    event(561000,"up",center); advanceTo(562000); scene.enabled=true
+                    event(561000,"up",center); frameGrid.advanceTo(562000); scene.enabled=true
                     writer.record(562000,"mutation","enable"); host.draw(); samplesAt(576000,800000)
                 }
                 "ambient-hover" -> {
                     event(1000,"move",center); samplesAt(16000,180000)
-                    advanceTo(181000); scene.ambientColor="#800080"
+                    frameGrid.advanceTo(181000); scene.ambientColor="#800080"
                     writer.record(181000,"mutation","ambient changed while hovered"); host.draw(); sample("mutation"); samplesAt(192000,400000)
                     event(401000,"move",outside); samplesAt(416000,600000)
                 }
                 "ambient" -> {
-                    advanceTo(1000); scene.ambientColor="#800080"
+                    frameGrid.advanceTo(1000); scene.ambientColor="#800080"
                     writer.record(1000,"mutation","ambient changed"); host.draw(); sample("mutation"); samplesAt(16000,400000)
-                    advanceTo(401000); scene.ambientColor=config.ambientColor
+                    frameGrid.advanceTo(401000); scene.ambientColor=config.ambientColor
                     writer.record(401000,"mutation","ambient restored"); host.draw(); sample("restored"); samplesAt(416000,800000)
                 }
                 "theme", "size" -> {
-                    advanceTo(1000)
+                    frameGrid.advanceTo(1000)
                     if(config.action=="theme") scene.dark=true else scene.size="large"
                     writer.record(1000,"mutation",config.action); host.draw(); sample("mutation"); samplesAt(16000,400000)
-                    advanceTo(401000)
+                    frameGrid.advanceTo(401000)
                     if(config.action=="theme") scene.dark=config.dark else scene.size=config.size
                     writer.record(401000,"mutation",config.action+" restored"); host.draw(); sample("restored"); samplesAt(416000,800000)
                 }
@@ -148,13 +144,13 @@ class IconButtonCases {
                                     event(226000,"up",center); sample("inside-release"); samplesAt(242000,600000)
                                 }
                                 "disable" -> {
-                                    advanceTo(76000); scene.enabled=false; writer.record(76000,"mutation","enabled=false"); host.draw(); sample("disabled-during-press"); samplesAt(80000,96000,225000,400000)
-                                    event(401000,"up",center); sample("disabled-release"); advanceTo(402000); scene.enabled=true
+                                    frameGrid.advanceTo(76000); scene.enabled=false; writer.record(76000,"mutation","enabled=false"); host.draw(); sample("disabled-during-press"); samplesAt(80000,96000,225000,400000)
+                                    event(401000,"up",center); sample("disabled-release"); frameGrid.advanceTo(402000); scene.enabled=true
                                     writer.record(402000,"mutation","enabled=true"); host.draw(); sample("reenabled"); samplesAt(418000,600000)
                                 }
                                 else -> {
                                     if(config.action in listOf("clear-shape","change-shape")) {
-                                        advanceTo(76000); scene.pressedRadius=if(config.action=="clear-shape") null else 14.0
+                                        frameGrid.advanceTo(76000); scene.pressedRadius=if(config.action=="clear-shape") null else 14.0
                                         writer.record(76000,"mutation",config.action); host.draw(); sample("shape-mutation")
                                     }
                                     samplesAt(120000,225000,400000); event(401000,"up",center); sample("release-event"); samplesAt(416000,551000,700000)

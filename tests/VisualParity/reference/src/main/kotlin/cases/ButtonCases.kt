@@ -57,23 +57,19 @@ class ButtonCases {
             host.draw(); host.frame(-1000); host.frame(0)
             fun sample(id:String,image:Boolean=true) = writer.submit(host.snapshot(id,id,state.measure(),image))
             // Same absolute 16ms frame grid as Avalonia; sampling does not add frames.
-            var nextFrameUs=16000L
-            fun advanceTo(time:Long) {
-                while(nextFrameUs<=time) { host.frame(nextFrameUs); nextFrameUs+=16000L }
-                host.advanceTo(time)
-            }
-            fun event(time:Long,action:String,position:Offset) { advanceTo(time); host.input(action,position); host.draw() }
+            val frameGrid = FrameGrid(host)
+            fun event(time:Long,action:String,position:Offset) { frameGrid.advanceTo(time); host.input(action,position); host.draw() }
             fun samplesAt(vararg times:Long) {
-                times.forEach { advanceTo(it); host.draw(); sample("time-$it",it !in listOf(32000L,450000L,92000L)) }
+                times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it",it !in listOf(32000L,450000L,92000L)) }
             }
             fun focus(time:Long,focused:Boolean) {
-                advanceTo(time)
+                frameGrid.advanceTo(time)
                 if(focused) state.requester.requestFocus() else checkNotNull(state.focusManager).clearFocus(force=true)
                 writer.record(time,"input",if(focused) "FocusRequester.requestFocus" else "FocusManager.clearFocus")
                 host.draw()
             }
             fun key(time:Long,key:String,down:Boolean) {
-                advanceTo(time)
+                frameGrid.advanceTo(time)
                 host.scene.sendKeyEvent(KeyEvent(if(key=="space") Key.Spacebar else Key.Enter,if(down) KeyEventType.KeyDown else KeyEventType.KeyUp))
                 host.scheduler.runCurrent(); writer.record(time,"input","key $key ${if(down) "down" else "up"}"); host.draw()
             }
@@ -110,10 +106,10 @@ class ButtonCases {
                     key(348000,config.action,false); sample("key-up"); samplesAt(364000,498000,700000)
                 }
                 "theme", "size", "content" -> {
-                    advanceTo(1000)
+                    frameGrid.advanceTo(1000)
                     when(config.action) { "theme" -> state.dark=true; "size" -> state.size="large"; "content" -> state.contentWidth=64.0 }
                     writer.record(1000,"mutation",config.action); host.draw(); sample("mutation"); samplesAt(16000,400000)
-                    advanceTo(401000)
+                    frameGrid.advanceTo(401000)
                     when(config.action) { "theme" -> state.dark=false; "size" -> state.size="small"; "content" -> state.contentWidth=32.0 }
                     writer.record(401000,"mutation",config.action+" restored"); host.draw(); sample("restored"); samplesAt(416000,800000)
                 }
@@ -146,14 +142,14 @@ class ButtonCases {
                                     event(226000,"up",center); sample("inside-release"); samplesAt(242000,376000,600000)
                                 }
                                 "disable" -> {
-                                    advanceTo(76000); state.enabled=false; writer.record(76000,"mutation","enabled=false")
+                                    frameGrid.advanceTo(76000); state.enabled=false; writer.record(76000,"mutation","enabled=false")
                                     host.draw(); sample("disabled-during-press"); samplesAt(80000,92000,96000,112000,128000,225000,400000)
-                                    event(401000,"up",center); sample("disabled-release"); advanceTo(402000); state.enabled=true; writer.record(402000,"mutation","enabled=true")
+                                    event(401000,"up",center); sample("disabled-release"); frameGrid.advanceTo(402000); state.enabled=true; writer.record(402000,"mutation","enabled=true")
                                     host.draw(); sample("reenabled"); samplesAt(418000,600000)
                                 }
                                 else -> {
                                     if(config.action=="shape-change") {
-                                        advanceTo(76000); state.pressedRadius=14; writer.record(76000,"mutation","pressedShape=14dip")
+                                        frameGrid.advanceTo(76000); state.pressedRadius=14; writer.record(76000,"mutation","pressedShape=14dip")
                                         host.draw(); sample("third-shape")
                                     }
                                     samplesAt(120000,225000,400000); event(401000,"up",center); sample("release-event"); samplesAt(416000,450000,551000,700000)

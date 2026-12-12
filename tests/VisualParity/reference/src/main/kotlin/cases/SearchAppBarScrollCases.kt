@@ -56,10 +56,9 @@ class SearchAppBarScrollCases {
                         number("limit",(state.scrollOffsetLimit/ComposeHost.RenderScale).toDouble(),"dip"),
                         number("content",(state.contentOffset/ComposeHost.RenderScale).toDouble(),"dip"),number("body",scroll.value.toDouble()/ComposeHost.RenderScale,"dip"))))))
             }
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,change:()->Unit){advance(time);change();writer.record(time,"scroll",id);host.scheduler.runCurrent();host.draw();sample(id)}
-            fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,change:()->Unit){frameGrid.advanceTo(time);change();writer.record(time,"scroll",id);host.scheduler.runCurrent();host.draw();sample(id)}
+            fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun delta(value:Float){
                 val available=Offset(0f,-value*ComposeHost.RenderScale)
                 val pre=dispatcher.dispatchPreScroll(available,NestedScrollSource.UserInput)

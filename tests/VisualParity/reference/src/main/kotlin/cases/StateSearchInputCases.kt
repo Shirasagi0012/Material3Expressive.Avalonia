@@ -64,9 +64,8 @@ class StateSearchInputCases {
                     number("length",text.text.length.toDouble(),"count",definition="search-input.length")))
             ),image=c.action=="none")) }
             sample("initial");if(c.action=="none")return
-            var next=16000L
-            fun advance(target:Long){while(next<=target){host.frame(next);next+=16000};host.advanceTo(target)}
-            fun change(at:Long,id:String,action:()->Unit){advance(at);action();host.draw();host.frame(at);sample(id)}
+            val frameGrid = FrameGrid(host)
+            fun change(at:Long,id:String,action:()->Unit){frameGrid.advanceTo(at);action();host.draw();host.frame(at);sample(id)}
             fun key(){host.scene.sendKeyEvent(KeyEvent(Key.DirectionDown,KeyEventType.KeyDown));host.scheduler.runCurrent()}
             change(1000,"focus"){if(c.enabled)requester.requestFocus()}
             if(c.initiallyExpanded)change(2000,"seed-collapse"){scope.launch{state.snapTo(0f)}}
@@ -85,12 +84,12 @@ class StateSearchInputCases {
                 }
             }
             if(c.action in listOf("click","collapse-pointer","reverse"))change(97000,"release"){host.input("up",Offset(60f,40f))}
-            listOf(112000L,160000L,240000L,400000L,800000L).forEach{advance(it);sample("time-$it")}
+            listOf(112000L,160000L,240000L,400000L,800000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
             if(c.action=="down"&&c.enabled)change(801000,"suggestions"){key()}
             if(c.action.startsWith("collapse-")||c.action=="reverse"){
                 change(801000,"collapse"){scope.launch{state.animateToCollapsed()}}
                 if(c.action=="reverse")change(881000,"reverse"){scope.launch{state.animateToExpanded()}}
-                listOf(896000L,1008000L,1200000L,1600000L,1800000L).forEach{advance(it);sample("time-$it")}
+                listOf(896000L,1008000L,1200000L,1600000L,1800000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
             }
         }
     }

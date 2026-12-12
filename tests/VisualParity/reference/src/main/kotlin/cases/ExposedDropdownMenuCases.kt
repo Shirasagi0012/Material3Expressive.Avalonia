@@ -59,8 +59,7 @@ class ExposedDropdownMenuCases {
                 }
             }
             host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(t:Long){while(next<=t){host.frame(next);next+=16000};host.advanceTo(t)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String) {
                 val presented=menu.coordinates?.isAttached==true
                 val points=mutableListOf(ProbePoint("state","state",null,listOf(flag("expanded",expanded,definition="exposed.expanded"),
@@ -74,9 +73,9 @@ class ExposedDropdownMenuCases {
                 writer.submit(host.snapshot(id,id,points))
             }
             val origin=if(expanded)800000L else 0L
-            advance(origin);host.draw();sample("initial")
-            fun change(t:Long,id:String,action:()->Unit){advance(origin+t);action();writer.record(origin+t,"mutation",id);host.draw();host.frame(origin+t);sample(id)}
-            fun times(vararg values:Long){values.forEach{advance(origin+it);host.draw();sample("time-$it")}}
+            frameGrid.advanceTo(origin);host.draw();sample("initial")
+            fun change(t:Long,id:String,action:()->Unit){frameGrid.advanceTo(origin+t);action();writer.record(origin+t,"mutation",id);host.draw();host.frame(origin+t);sample(id)}
+            fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(origin+it);host.draw();sample("time-$it")}}
             when(config.action) {
                 "show","reverse"->{change(1000,"open"){expanded=true};times(16000,32000,64000)
                     if(config.action=="reverse"){change(65000,"close"){expanded=false};times(80000,96000);change(97000,"reopen"){expanded=true}}

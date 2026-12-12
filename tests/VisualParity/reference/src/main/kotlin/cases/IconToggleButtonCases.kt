@@ -88,25 +88,24 @@ class IconToggleButtonCases {
                 ProbePoint("button","container",null,button.geometry().filter{it.name=="box"||it.name=="size"}),
                 ProbePoint("state","state",null,listOf(flag("checked",selected,definition="icon-toggle.checked"),number("requests",requests.toDouble(),"count",definition="icon-toggle.requests"))))))
             sample("initial");if(!dynamic)return
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"input",id);host.draw();host.frame(time);sample(id)}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"input",id);host.draw();host.frame(time);sample(id)}
             val center=Offset(140f,110f)
             change(1000,"down"){host.input("move",center);host.input("down",center)}
-            advance(64000);host.draw();sample("pressed")
+            frameGrid.advanceTo(64000);host.draw();sample("pressed")
             if(config.action=="width")change(65000,"pressed-wide"){widthOption="wide"}
             if(config.action=="disable")change(65000,"disabled"){enabled=false}
             if(config.action=="cancel")change(65000,"drag-out"){host.input("move",Offset(4f,4f))}
             change(80000,"up"){host.input("up",if(config.action=="cancel")Offset(4f,4f) else center)}
             if(config.action=="reverse") {
-                advance(96000);host.draw();sample("checked-in-flight")
+                frameGrid.advanceTo(96000);host.draw();sample("checked-in-flight")
                 change(97000,"repress"){host.input("down",center)}
-                advance(112000);host.draw();sample("repress-in-flight")
+                frameGrid.advanceTo(112000);host.draw();sample("repress-in-flight")
                 change(113000,"reverse-up"){host.input("up",center)}
             }
-            (if(config.action=="reverse")listOf(128000L,160000L,320000L,800000L)else listOf(96000L,160000L,320000L,800000L)).forEach{advance(it);host.draw();sample("time-$it")}
+            (if(config.action=="reverse")listOf(128000L,160000L,320000L,800000L)else listOf(96000L,160000L,320000L,800000L)).forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}
             change(801000,"leave"){host.input("move",Offset(4f,4f))}
-            advance(1200000);host.draw();sample("late")
+            frameGrid.advanceTo(1200000);host.draw();sample("late")
             if(config.action=="width") {
                 change(1201000,"checked-narrow"){widthOption="narrow"}
                 change(1202000,"restore-uniform"){widthOption="uniform"}

@@ -53,10 +53,9 @@ class CheckBoxPathEffectCases {
                         ToggleableState.Off -> 0.0; ToggleableState.On -> 1.0; ToggleableState.Indeterminate -> 2.0
                     },"enum",definition="checkbox.toggle-state")))))
             }
-            var next=16000L
-            fun advance(time:Long) { while(next<=time) { host.frame(next); next+=16000 }; host.advanceTo(time) }
-            fun at(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun change(time:Long,id:String,action:()->Unit) { advance(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
+            val frameGrid = FrameGrid(host)
+            fun at(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun change(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time); action(); writer.record(time,"mutation",id); host.draw(); host.frame(time); sample(id) }
             sample("initial")
             if(config.action=="none") return
             if(config.action=="replace") {

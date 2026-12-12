@@ -39,14 +39,13 @@ class MenuCases {
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
             sample("initial"); if(!dynamic) return
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame);nextFrame+=16000 };host.advanceTo(time) }
-            fun times(vararg times:Long) { times.forEach { advance(it);host.draw();sample("time-$it",it!=32000L) } }
-            fun change(time:Long,id:String,action:()->Unit) { advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it);host.draw();sample("time-$it",it!=32000L) } }
+            fun change(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
             val coordinates=checkNotNull(scene.itemProbe.coordinates)
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(8f,8f)
-            fun event(time:Long,action:String,point:Offset) { advance(time);host.input(action,point);host.draw();host.frame(time) }
+            fun event(time:Long,action:String,point:Offset) { frameGrid.advanceTo(time);host.input(action,point);host.draw();host.frame(time) }
             when(config.action) {
                 "baseline-slots" -> {
                     change(1000,"add-leading"){scene.hasIcon=true}

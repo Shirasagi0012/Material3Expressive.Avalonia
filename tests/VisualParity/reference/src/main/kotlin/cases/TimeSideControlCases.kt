@@ -78,11 +78,10 @@ class TimeSideControlCases {
                 }
                 writer.submit(host.snapshot(id,id,points))
             }
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
-            fun times(vararg values:Long){values.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun input(time:Long,action:String) {
-                advance(time)
+                frameGrid.advanceTo(time)
                 val coords=coordinates(periodNodes().last())
                 val point=Offset(if(c.action.endsWith("edge"))-3f*ComposeHost.RenderScale else coords.size.width/2f,coords.size.height/2f)
                 val position=coords.localToWindow(point)
@@ -96,13 +95,13 @@ class TimeSideControlCases {
             sample("initial")
             if(c.action=="none")return
             if(c.action=="clock-format") {
-                advance(33000);state=TimePickerState(state.hour,state.minute,true);host.draw();sample("show-24h");times(64000)
-                advance(97000);state=TimePickerState(state.hour,state.minute,false);host.draw();sample("show-12h");times(112000,320000)
+                frameGrid.advanceTo(33000);state=TimePickerState(state.hour,state.minute,true);host.draw();sample("show-24h");times(64000)
+                frameGrid.advanceTo(97000);state=TimePickerState(state.hour,state.minute,false);host.draw();sample("show-12h");times(112000,320000)
                 return
             }
             if(c.action=="remove") {
-                advance(33000);showToggle=false;host.draw();sample("removed");times(64000)
-                advance(97000);showToggle=true;host.draw();sample("restored");times(112000,320000);return
+                frameGrid.advanceTo(33000);showToggle=false;host.draw();sample("removed");times(64000)
+                frameGrid.advanceTo(97000);showToggle=true;host.draw();sample("restored");times(112000,320000);return
             }
             input(33000,"down");times(64000);input(97000,"up");times(112000,160000,320000,640000)
             input(657000,"down");input(689000,"up");times(800000,1024000)

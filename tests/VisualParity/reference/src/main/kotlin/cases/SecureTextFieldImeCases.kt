@@ -63,8 +63,7 @@ class SecureTextFieldImeCases {
                 }
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
             checkNotNull(activeRequest){"Secure field did not open its real platform IME session."}
-            var next=16000L
-            fun advance(time:Long) {while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String) {
                 val composition=checkNotNull(activeRequest).state.composition?.length?:0
                 writer.submit(host.snapshot(id,id,listOf(ProbePoint("field","secure-field",null,listOf(
@@ -82,25 +81,25 @@ class SecureTextFieldImeCases {
                 host.scheduler.runCurrent();writer.record(host.timeUs,"ime","committed=$committed; composing=${(value?.length?:0)-committed}")
                 host.draw();host.frame(host.timeUs)
             }
-            advance(16000)
+            frameGrid.advanceTo(16000)
             val typed=java.awt.event.KeyEvent(Canvas(),java.awt.event.KeyEvent.KEY_TYPED,1016,0,
                 java.awt.event.KeyEvent.VK_UNDEFINED,'d')
             host.scene.sendKeyEvent(KeyEvent(Key.Unknown,KeyEventType.Unknown,codePoint='d'.code,nativeEvent=typed))
             host.scheduler.runCurrent();host.draw();host.frame(16000);sample("typed-before-composition")
-            advance(516000)
+            frameGrid.advanceTo(516000)
             repeat(4) {
                 host.scene.sendKeyEvent(KeyEvent(Key.DirectionLeft,KeyEventType.KeyDown))
                 host.scene.sendKeyEvent(KeyEvent(Key.DirectionLeft,KeyEventType.KeyUp))
             }
             host.scheduler.runCurrent();check(state.selection==TextRange(0))
             ime("x",0);sample("preedit-before-reveal")
-            advance(716000);ime("😀",0);sample("preedit-supplementary")
-            advance(916000);ime("yz",0);sample("preedit-multiple")
-            advance(1116000)
+            frameGrid.advanceTo(716000);ime("😀",0);sample("preedit-supplementary")
+            frameGrid.advanceTo(916000);ime("yz",0);sample("preedit-multiple")
+            frameGrid.advanceTo(1116000)
             if(c.finish=="commit")ime("z",1) else ime(null,0)
             sample("composition-${c.finish}")
             for(time in listOf(1515000L,1516000L,2615000L,2616000L)) {
-                advance(time);host.draw();sample("time-$time")
+                frameGrid.advanceTo(time);host.draw();sample("time-$time")
             }
         }
     }

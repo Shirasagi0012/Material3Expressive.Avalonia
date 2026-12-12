@@ -12,10 +12,9 @@ class SwitchSourceCases {
             val scene=SwitchCases.SwitchScene(config)
             host.mount { scene.Content() };host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            sample("initial");var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"source",id);host.draw();host.frame(time);sample(id)}
+            sample("initial");val frameGrid = FrameGrid(host)
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"source",id);host.draw();host.frame(time);sample(id)}
             // Unbounded Switch ripple ignores the source position and uses the thumb center.
             val first=PressInteraction.Press(Offset.Zero);val second=PressInteraction.Press(Offset.Zero)
             fun emit(value:Interaction){check(scene.source.tryEmit(value))}

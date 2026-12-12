@@ -39,10 +39,9 @@ class TextFieldSourceCases {
             val native=c.action.startsWith("native")||c.action.startsWith("pointer")
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()+ProbePoint("events","events",null,
                 listOf(text("sequence",events.joinToString(","),definition="text-field.interactions.paired-sequence"))),image=!native))
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"source",id);host.draw();host.frame(time);sample(id)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"source",id);host.draw();host.frame(time);sample(id)}
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             fun emit(interaction:Interaction){check(source.tryEmit(interaction))}
             sample("initial")
             if(c.action.startsWith("pointer")){

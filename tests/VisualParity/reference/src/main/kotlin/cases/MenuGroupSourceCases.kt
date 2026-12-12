@@ -42,11 +42,10 @@ class MenuGroupSourceCases {
                 }
             }
             host.frame(-1000);host.frame(0)
-            var next=16000L
-            fun advance(t:Long){while(next<=t){host.frame(next);next+=16000};host.advanceTo(t)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(ProbePoint("group","group",null,probe.geometry().filter{it.name in listOf("box","size")}))))
-            fun times(vararg ts:Long){ts.forEach{advance(it);host.draw();sample("time-$it")}}
-            fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit){advance(t);action();writer.record(t,"mutation",id);host.draw();host.frame(t);if(sampleNow)sample(id)}
+            fun times(vararg ts:Long){ts.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
+            fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit){frameGrid.advanceTo(t);action();writer.record(t,"mutation",id);host.draw();host.frame(t);if(sampleNow)sample(id)}
             val first=HoverInteraction.Enter();val second=HoverInteraction.Enter()
             sample("initial")
             if(c.action=="native") {

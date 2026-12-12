@@ -62,10 +62,9 @@ class TextFieldContainerCases {
             };host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(ProbePoint("container","text-field-container",null,
                 probe.geometry().filter { it.name=="box"||it.name=="size" }))))
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             val first=FocusInteraction.Focus();val second=FocusInteraction.Focus()
             sample("initial");change(1000,"focus"){source.tryEmit(first)}
             at(16000);at(32000);at(64000)

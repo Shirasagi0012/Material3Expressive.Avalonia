@@ -46,16 +46,12 @@ class NavigationBarCases {
             val scene=BarScene(config)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            var nextFrame=16000L
-            fun advance(time:Long) {
-                while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }
-                host.advanceTo(time)
-            }
-            fun times(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
             // Same explicit event frame and continuing 16ms grid as Avalonia. This samples
             // applied selectable semantics, rather than stale pre-recomposition semantics.
-            fun event(time:Long,action:String,position:Offset) { advance(time); host.input(action,position); host.draw(); host.frame(time) }
-            fun mutate(time:Long,description:String,action:()->Unit) { advance(time); action(); writer.record(time,"mutation",description); host.draw(); host.frame(time); sample(description) }
+            fun event(time:Long,action:String,position:Offset) { frameGrid.advanceTo(time); host.input(action,position); host.draw(); host.frame(time) }
+            fun mutate(time:Long,description:String,action:()->Unit) { frameGrid.advanceTo(time); action(); writer.record(time,"mutation",description); host.draw(); host.frame(time); sample(description) }
             val coordinates=checkNotNull(scene.item.coordinates)
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,32f*ComposeHost.RenderScale))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(380f,190f)
@@ -85,10 +81,10 @@ class NavigationBarCases {
                     event(161000,"move",outside); sample("exit"); times(176000,400000)
                 }
                 "space", "enter" -> {
-                    advance(1000); scene.requester.requestFocus(); host.draw(); sample("focus"); times(16000,80000)
+                    frameGrid.advanceTo(1000); scene.requester.requestFocus(); host.draw(); sample("focus"); times(16000,80000)
                     val key=if(config.action=="space") Key.Spacebar else Key.Enter
-                    advance(81000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)); host.scheduler.runCurrent(); host.draw(); host.frame(81000); sample("key-down"); times(96000,160000)
-                    advance(161000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw(); host.frame(161000); sample("key-up"); times(176000,400000,800000)
+                    frameGrid.advanceTo(81000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)); host.scheduler.runCurrent(); host.draw(); host.frame(81000); sample("key-down"); times(96000,160000)
+                    frameGrid.advanceTo(161000); host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)); host.scheduler.runCurrent(); host.draw(); host.frame(161000); sample("key-up"); times(176000,400000,800000)
                 }
                 else -> {
                     event(1000,"move",center); event(2000,"down",center); sample("press")

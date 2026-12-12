@@ -80,10 +80,9 @@ class AppBarWithSearchCases {
                 if(c.actions)points.add(ProbePoint("action","action-slot","app-bar",action.geometry()))
                 writer.submit(host.snapshot(id,id,points))
             }
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,change:()->Unit){advance(time);change();writer.record(time,"mutation",id);host.scheduler.runCurrent();host.draw();sample(id)}
-            fun at(vararg times:Long){times.forEach{advance(it);host.draw();sample("time-$it")}}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,change:()->Unit){frameGrid.advanceTo(time);change();writer.record(time,"mutation",id);host.scheduler.runCurrent();host.draw();sample(id)}
+            fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun pre(y:Float):Float=behavior.nestedScrollConnection.onPreScroll(Offset(0f,y*ComposeHost.RenderScale),NestedScrollSource.UserInput).y/ComposeHost.RenderScale
             fun post(used:Float,y:Float):Float=behavior.nestedScrollConnection.onPostScroll(Offset(0f,used*ComposeHost.RenderScale),Offset(0f,y*ComposeHost.RenderScale),NestedScrollSource.UserInput).y/ComposeHost.RenderScale
             sample("initial")

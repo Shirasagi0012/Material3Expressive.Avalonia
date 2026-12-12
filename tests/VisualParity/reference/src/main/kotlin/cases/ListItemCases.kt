@@ -46,11 +46,10 @@ class ListItemCases {
             val scene=Scene(config)
             host.mount {scene.Content()};host.draw();host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=id!="time-32000"))
-            var next=16000L
-            fun advance(time:Long) {while(next<=time) {host.frame(next);next+=16000};host.advanceTo(time)}
-            fun times(vararg times:Long) {times.forEach {advance(it);host.draw();sample("time-$it")}}
-            fun change(time:Long,id:String,action:()->Unit) {advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
-            fun input(time:Long,action:String,p:Offset) {advance(time);host.input(action,p);host.draw();host.frame(time)}
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) {times.forEach {frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
+            fun change(time:Long,id:String,action:()->Unit) {frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id)}
+            fun input(time:Long,action:String,p:Offset) {frameGrid.advanceTo(time);host.input(action,p);host.draw();host.frame(time)}
             val coordinates=checkNotNull(scene.probe.coordinates)
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             sample("initial")

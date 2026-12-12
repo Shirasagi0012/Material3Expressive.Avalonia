@@ -27,12 +27,11 @@ import kotlinx.serialization.Serializable
         ComposeHost(writer,192,128).use {host ->
             val scene=Scene(config,host.scope)
             host.mount {scene.Content()}; host.frame(-1000);host.frame(0)
-            var nextFrame=16000L
-            fun advance(time:Long) {while(nextFrame<=time) {host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            fun change(time:Long,id:String,action:()->Unit) {advance(time);action();writer.record(time,"mutation",id);host.draw();sample(id)}
-            fun wait(time:Long,id:String) {host.advanceTo(time);host.draw();sample(id);nextFrame=(time/16000+1)*16000}
-            fun times(vararg times:Long) {times.forEach {advance(it);host.draw();sample("time-$it")}}
+            fun change(time:Long,id:String,action:()->Unit) {frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();sample(id)}
+            fun wait(time:Long,id:String) {host.advanceTo(time);host.draw();sample(id);frameGrid.skipElapsedFrames()}
+            fun times(vararg times:Long) {times.forEach {frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             try {
                 change(1000,"show-first") {scene.show("first")}
@@ -59,12 +58,12 @@ import kotlinx.serialization.Serializable
                     }
                     wait(deadline-1000,"before-deadline")
                     wait(deadline,"deadline-no-frame")
-                    val commit=nextFrame
+                    val commit=frameGrid.nextFrameUs
                     times(commit,commit+16000,commit+64000,commit+400000)
                     if(config.action=="timeout-queue") {
                         wait(commit+3999000,"second-before-deadline")
                         wait(commit+4000000,"second-deadline-no-frame")
-                        times(nextFrame,nextFrame+400000)
+                        times(frameGrid.nextFrameUs,frameGrid.nextFrameUs+400000)
                     }
                 } else if(config.action=="interrupt") {
                     times(16000,32000,64000)

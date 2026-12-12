@@ -26,13 +26,12 @@ class DropdownMenuCases {
         ComposeHost(writer,320,240).use {host ->
             val scene=Scene(config)
             host.mount {scene.Content()};host.frame(-1000);host.frame(0)
-            var nextFrame=16000L
-            fun advance(time:Long){while(nextFrame<=time){host.frame(nextFrame);nextFrame+=16000};host.advanceTo(time)}
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
             val origin=if(scene.expanded)800000L else 0L
-            advance(origin);host.draw();sample("initial");if(!dynamic)return
-            fun change(time:Long,id:String,action:()->Unit){advance(origin+time);action();writer.record(origin+time,"mutation",id);host.draw();host.frame(origin+time);sample(id)}
-            fun times(vararg times:Long){times.forEach{advance(origin+it);host.draw();sample("time-$it")}}
+            frameGrid.advanceTo(origin);host.draw();sample("initial");if(!dynamic)return
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(origin+time);action();writer.record(origin+time,"mutation",id);host.draw();host.frame(origin+time);sample(id)}
+            fun times(vararg times:Long){times.forEach{frameGrid.advanceTo(origin+it);host.draw();sample("time-$it")}}
             when(config.action){
                 "shape-change"->{
                     change(1000,"generic"){scene.path="generic"};times(16000)

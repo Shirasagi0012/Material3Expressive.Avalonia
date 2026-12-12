@@ -42,11 +42,10 @@ class CardCases {
             val scene=CardScene(config)
             host.mount { scene.Content() }; host.draw(); host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=id!="time-32000"))
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame);nextFrame+=16000 };host.advanceTo(time) }
-            fun times(vararg times:Long) { times.forEach { advance(it);host.draw();sample("time-$it") } }
-            fun mutate(time:Long,id:String,change:()->Unit) { advance(time);change();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
-            fun event(time:Long,action:String,point:Offset) { advance(time);host.input(action,point);host.draw();host.frame(time) }
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it);host.draw();sample("time-$it") } }
+            fun mutate(time:Long,id:String,change:()->Unit) { frameGrid.advanceTo(time);change();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
+            fun event(time:Long,action:String,point:Offset) { frameGrid.advanceTo(time);host.input(action,point);host.draw();host.frame(time) }
             val coordinates=checkNotNull(scene.probe.coordinates)
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(8f,8f);sample("initial")
@@ -89,9 +88,9 @@ class CardCases {
                     event(65000,"up",childCenter);sample("child-release");times(80000,240000,400000)
                 }
                 "nested-space" -> {
-                    advance(1000);scene.childRequester.requestFocus();host.draw();host.frame(1000);sample("child-focus");times(16000,160000)
-                    advance(161000);host.scene.sendKeyEvent(KeyEvent(Key.Spacebar,KeyEventType.KeyDown));host.scheduler.runCurrent();host.draw();host.frame(161000);sample("child-key-down");times(176000,240000)
-                    advance(241000);host.scene.sendKeyEvent(KeyEvent(Key.Spacebar,KeyEventType.KeyUp));host.scheduler.runCurrent();host.draw();host.frame(241000);sample("child-key-up");times(256000,400000)
+                    frameGrid.advanceTo(1000);scene.childRequester.requestFocus();host.draw();host.frame(1000);sample("child-focus");times(16000,160000)
+                    frameGrid.advanceTo(161000);host.scene.sendKeyEvent(KeyEvent(Key.Spacebar,KeyEventType.KeyDown));host.scheduler.runCurrent();host.draw();host.frame(161000);sample("child-key-down");times(176000,240000)
+                    frameGrid.advanceTo(241000);host.scene.sendKeyEvent(KeyEvent(Key.Spacebar,KeyEventType.KeyUp));host.scheduler.runCurrent();host.draw();host.frame(241000);sample("child-key-up");times(256000,400000)
                 }
                 "theme" -> { mutate(1000,"dark") {scene.dark=true};times(16000,80000,400000) }
                 "colors" -> { mutate(1000,"custom") {scene.customColors=true};times(16000,64000);mutate(65000,"restore") {scene.customColors=false};times(80000,240000) }
@@ -106,13 +105,13 @@ class CardCases {
                     event(161500,"move",center);event(162000,"down",center);event(163000,"up",center);sample("clicked");times(176000,400000)
                 }
                 "space","enter" -> {
-                    advance(1000);scene.requester.requestFocus();host.draw();host.frame(1000);sample("focus");times(16000,64000,160000)
+                    frameGrid.advanceTo(1000);scene.requester.requestFocus();host.draw();host.frame(1000);sample("focus");times(16000,64000,160000)
                     val key=if(config.action=="space") Key.Spacebar else Key.Enter
-                    advance(161000);host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown));host.scheduler.runCurrent();host.draw();host.frame(161000);sample("key-down");times(176000,240000)
-                    advance(241000);host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp));host.scheduler.runCurrent();host.draw();host.frame(241000);sample("key-up");times(256000,400000)
+                    frameGrid.advanceTo(161000);host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown));host.scheduler.runCurrent();host.draw();host.frame(161000);sample("key-down");times(176000,240000)
+                    frameGrid.advanceTo(241000);host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp));host.scheduler.runCurrent();host.draw();host.frame(241000);sample("key-up");times(256000,400000)
                 }
                 "hover","reverse-hover","focus-hover" -> {
-                    if(config.action=="focus-hover") {advance(1000);scene.requester.requestFocus();host.draw();host.frame(1000);sample("focus");times(16000,160000)}
+                    if(config.action=="focus-hover") {frameGrid.advanceTo(1000);scene.requester.requestFocus();host.draw();host.frame(1000);sample("focus");times(16000,160000)}
                     val start=if(config.action=="focus-hover") 161000L else 1000L
                     event(start,"move",center);sample("hover");times(start+15000,start+63000)
                     event(start+(if(config.action=="reverse-hover") 65000 else 161000),"move",outside);sample("exit")

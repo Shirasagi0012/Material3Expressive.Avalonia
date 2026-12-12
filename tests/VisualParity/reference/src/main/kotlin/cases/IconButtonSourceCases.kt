@@ -13,10 +13,9 @@ class IconButtonSourceCases {
             host.mount { scene.Content() };host.draw();host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
             sample("initial")
-            var next=16000L
-            fun advance(time:Long){while(next<=time){host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,action:()->Unit){advance(time);action();writer.record(time,"source",id);host.draw();sample(id)}
-            fun at(time:Long){advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,action:()->Unit){frameGrid.advanceTo(time);action();writer.record(time,"source",id);host.draw();sample(id)}
+            fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             // Source positions are clickable-local physical pixels in Compose. The default
             // small container is 40dp; use its measured center via the real clipped coordinator.
             var coordinator:Any?=checkNotNull(scene.container.coordinates)
@@ -38,8 +37,8 @@ class IconButtonSourceCases {
             if(config.action=="source-native-replace") {
                 val coordinates=checkNotNull(scene.container.coordinates)
                 val pointer=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
-                suspend fun input(time:Long,id:String,action:String){advance(time);host.input(action,pointer);writer.record(time,"source",id);host.draw();sample(id)}
-                advance(1000);host.input("move",pointer);input(1000,"native-press","down");at(16000);at(64000)
+                suspend fun input(time:Long,id:String,action:String){frameGrid.advanceTo(time);host.input(action,pointer);writer.record(time,"source",id);host.draw();sample(id)}
+                frameGrid.advanceTo(1000);host.input("move",pointer);input(1000,"native-press","down");at(16000);at(64000)
                 change(65000,"replace"){scene.interactions=MutableInteractionSource()};at(80000);at(128000)
                 input(129000,"native-release","up");at(160000);at(400000)
                 input(401000,"new-native-press","down");at(480000)

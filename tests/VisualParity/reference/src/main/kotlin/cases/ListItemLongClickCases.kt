@@ -80,10 +80,9 @@ class ListItemLongClickCases {
                     flag("selected",selected && mode in listOf("single","multiple"),definition="list-item.selected"))))
             }
             fun sample(id:String)=writer.submit(host.snapshot(id,id,measure()))
-            var next=16000L
-            fun advance(time:Long) {while(next<=time) {host.frame(next);next+=16000};host.advanceTo(time)}
-            fun change(time:Long,id:String,mutation:()->Unit) {advance(time);mutation();writer.record(time,"mutation",id);host.scheduler.runCurrent();host.draw()}
-            fun at(time:Long) {advance(time);host.draw();sample("time-$time")}
+            val frameGrid = FrameGrid(host)
+            fun change(time:Long,id:String,mutation:()->Unit) {frameGrid.advanceTo(time);mutation();writer.record(time,"mutation",id);host.scheduler.runCurrent();host.draw()}
+            fun at(time:Long) {frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             fun invoke() {actionConfig()?.getOrNull(SemanticsActions.OnLongClick)?.action?.invoke()}
             sample("initial")
             // Deliberately retain the disabled raw-semantics versus native-provider difference.

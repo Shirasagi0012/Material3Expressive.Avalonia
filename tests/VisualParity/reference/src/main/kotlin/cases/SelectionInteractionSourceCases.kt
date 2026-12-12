@@ -23,12 +23,11 @@ class SelectionInteractionSourceCases {
         val c=writer.readConfig<SelectionSourceConfig>()
         ComposeHost(writer,160,128).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
-            var next=16000L
-            fun advance(t:Long) { while(next<=t) { host.frame(next);next+=16000 };host.advanceTo(t) }
+            val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
-            fun times(vararg ts:Long) { ts.forEach { advance(it);host.draw();sample("time-$it") } }
+            fun times(vararg ts:Long) { ts.forEach { frameGrid.advanceTo(it);host.draw();sample("time-$it") } }
             fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) {
-                advance(t);action();writer.record(t,"mutation",id);host.draw();host.frame(t);if(sampleNow)sample(id)
+                frameGrid.advanceTo(t);action();writer.record(t,"mutation",id);host.draw();host.frame(t);if(sampleNow)sample(id)
             }
             var source=checkNotNull(scene.source)
             val press=PressInteraction.Press(Offset(12f,12f)*ComposeHost.RenderScale.toFloat())

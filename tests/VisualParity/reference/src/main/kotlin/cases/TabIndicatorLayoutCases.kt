@@ -39,10 +39,9 @@ class TabIndicatorLayoutCases {
             val config=writer.readConfig<TabIndicatorLayoutConfig>(); val scene=Scene(config)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
-            var nextFrame=16000L
-            fun advance(time:Long) { while(nextFrame<=time) { host.frame(nextFrame); nextFrame+=16000 }; host.advanceTo(time) }
-            fun times(vararg times:Long) { times.forEach { advance(it); host.draw(); sample("time-$it") } }
-            fun change(time:Long,id:String,action:()->Unit) { advance(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
+            val frameGrid = FrameGrid(host)
+            fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
+            fun change(time:Long,id:String,action:()->Unit) { frameGrid.advanceTo(time);action();writer.record(time,"mutation",id);host.draw();host.frame(time);sample(id) }
             sample("initial")
             if(config.action=="reverse") {
                 change(1000,"last") { scene.selected=4 }; times(16000,32000,64000)
@@ -52,7 +51,7 @@ class TabIndicatorLayoutCases {
                 change(65000,"grow-first") { scene.firstWidth=112.0 }; times(80000,128000,400000)
                 change(401000,"shrink-first") { scene.firstWidth=24.0 }; times(416000,480000,1000000)
             }
-            advance(1100000);host.draw();sample("passive-late",false)
+            frameGrid.advanceTo(1100000);host.draw();sample("passive-late",false)
         }
     }
     private class Scene(val config:TabIndicatorLayoutConfig) {
