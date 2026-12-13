@@ -247,6 +247,23 @@ await Animated.SnapToTargetAsync(border, Visual.OpacityProperty);
 
 属性吸附立即结束当前贡献并读取实际基础目标，即使目标未变也结束。声明、Spec、普通绑定和样式保持原样，未来目标变化继续按声明播放。
 
+## 拦截无限动画
+
+在首次使用前设置 `root.InfiniteAnimationPolicy`。子作用域默认继承，设置独立策略只影响该子树，
+赋回 `null` 恢复继承。策略在 UI 线程上调用，可以用作用域提供的取消令牌异步等待，
+再调用并等待一次 `next()`。直接返回会跳过操作，正在等待该帧的运行报告 `Interrupted`。
+取消调用方和结束作用域仍分别报告 `Canceled` 与 `ScopeEnded`。其他异常仍由运行任务报告。
+
+```csharp
+// 静态截图中跳过无限效果，有限动画照常运行。
+root.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
+```
+
+`InfiniteTransition` 和无限规格的 `Animatable` 在每次请求帧时读取策略。
+`RunInfiniteOperationAsync` 可包住由多个有限动画和普通延时构成的无限效果入口，
+例如 LoadingIndicator 在启动形变与旋转之前执行一次。已被跳过的效果需要重新启动。
+未安装策略时仍由共享时钟直接采样。倍率、普通延时和普通 `NextFrameAsync` 不经过拦截。
+
 ## 测试支持
 
 测试项目通过 NuGet 引用同版本的 `ComposeAnimation.TestSupport` 包：

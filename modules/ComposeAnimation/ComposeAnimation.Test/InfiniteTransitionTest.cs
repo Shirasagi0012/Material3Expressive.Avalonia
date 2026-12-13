@@ -23,6 +23,96 @@ public class InfiniteTransitionTest
     private static Task WaitForNoPendingFrame(ManualFrameSource clock) => WaitUntilAsync(() => clock.PendingFrameCount == 0);
 
     [Fact]
+    public Task PolicyWrapsEachInfiniteRequestAndCanEndTheLoop() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var root = window.AnimationRoot;
+            var trace = new List<string>();
+            var calls = 0;
+            root.InfiniteAnimationPolicy = async (next, _) =>
+            {
+                if (++calls == 3) return;
+                trace.Add("before");
+                await next();
+                trace.Add("after");
+            };
+            using var child = root.CreateChild();
+            using var transition = new InfiniteTransition();
+            var value = transition.AnimateDouble(0, 100, Repeat(Tween<double>(1000)));
+            var run = transition.RunAsync(child);
+            clock.PumpTo(Ms(0));
+            clock.PumpTo(Ms(250));
+            Assert.Equal(AnimationEndReason.Interrupted, await run.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.Equal(25, value.Value, 8);
+            Assert.Equal(["before", "after", "before", "after"], trace);
+            Assert.Equal(3, calls);
+            Assert.Equal(0, clock.PendingFrameCount);
+            var finite = new Animatable<double>(new DoubleConverter(), 0);
+            var finiteRun = finite.AnimateToAsync(child, 1, Tween<double>(100));
+            clock.PumpTo(Ms(260)); clock.PumpTo(Ms(360));
+            Assert.Equal(AnimationEndReason.Finished, (await finiteRun).EndReason);
+            Assert.Equal(3, calls);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task PolicySuspensionCancelsWithoutLeavingAFrameOrRestarting() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var root = window.AnimationRoot;
+            var entered = new TaskCompletionSource();
+            var canceled = new TaskCompletionSource();
+            root.InfiniteAnimationPolicy = async (next, token) =>
+            {
+                entered.SetResult();
+                try { await Task.Delay(Timeout.Infinite, token); }
+                finally { canceled.SetResult(); }
+                await next();
+            };
+            using var stop = new CancellationTokenSource();
+            var value = new Animatable<double>(new DoubleConverter(), 0);
+            var task = value.AnimateToAsync(root, 10, Repeat(Tween<double>()), cancellationToken: stop.Token);
+            Assert.True(entered.Task.IsCompleted);
+            Assert.Equal(0, clock.PendingFrameCount);
+            stop.Cancel();
+            Assert.Equal(AnimationEndReason.Canceled, (await task).EndReason);
+            await canceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Equal(0, clock.PendingFrameCount);
+            Assert.False(value.IsRunning);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task PolicyFailureIsObservableAndChildPolicyCanBeCleared() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var root = window.AnimationRoot;
+            var failure = new InvalidOperationException("policy");
+            root.InfiniteAnimationPolicy = (_, _) => throw failure;
+            using var child = root.CreateChild();
+            child.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
+            using var transition = new InfiniteTransition();
+            transition.AnimateDouble(0, 1, Repeat(Tween<double>()));
+            Assert.Equal(AnimationEndReason.Interrupted, await transition.RunAsync(child));
+            child.InfiniteAnimationPolicy = null;
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => transition.RunAsync(child)));
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void Restart_SamplesAgainstTheSameInfiniteSpec()
     {
         var spec = Repeat(Tween<double>(1000));

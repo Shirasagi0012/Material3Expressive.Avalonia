@@ -102,6 +102,38 @@ public sealed class LoadingIndicatorTests
         Assert.Same(indicator.Polygons, indicator.EffectivePolygons);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InheritedPolicyCanSkipBothLoopsAndLaterObserveRotationFrames(bool contained)
+    {
+        var indicator = Create(contained);
+        indicator.IsIndeterminate = false;
+        using var host = new Host(indicator);
+        var calls = 0;
+        host.Window.AnimationRoot.InfiniteAnimationPolicy = (_, _) => { calls++; return Task.CompletedTask; };
+        indicator.IsIndeterminate = true;
+        host.Advance(64);
+        Assert.Equal(1, calls);
+        Assert.Equal(0, indicator.GlobalRotation);
+        Assert.Equal(0, indicator.MorphProgress);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        indicator.IsIndeterminate = false;
+        host.Window.AnimationRoot.InfiniteAnimationPolicy = (next, _) => { calls++; return next(); };
+        indicator.IsIndeterminate = true;
+        host.Advance(144);
+        Assert.True(calls > 3);
+        Assert.True(indicator.GlobalRotation > 0);
+        Assert.True(indicator.MorphProgress > 0);
+        indicator.Polygons = LoadingIndicatorDefaults.DeterminateIndicatorPolygons;
+        indicator.IsIndeterminate = false;
+        host.Advance(176);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+        Assert.Equal(0, indicator.GlobalRotation);
+    }
+
     [AvaloniaFact]
     public void Delay_DoesNotAdvanceMorphWithoutAnimationFrames()
     {

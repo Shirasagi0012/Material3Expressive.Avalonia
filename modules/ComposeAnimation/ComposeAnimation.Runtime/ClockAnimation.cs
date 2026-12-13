@@ -22,12 +22,16 @@ internal sealed class ClockAnimation
     private CancellationTokenRegistration _lifetimeRegistration, _stopRegistration;
     private AnimationEndReason? _ending;
     private bool _sampling, _ended;
+    private readonly bool _infinite;
+    private bool _inPolicy, _requestAfterPolicy;
 
     internal ClockAnimation(FrameScope scope, CancellationToken callerToken,
         Action<TimeSpan, ClockAnimation> sample, Action<AnimationEndReason> cleanup,
-        Action<AnimationEndReason, Exception?>? onCompleted = null, CancellationToken? mutationToken = null)
+        Action<AnimationEndReason, Exception?>? onCompleted = null, CancellationToken? mutationToken = null,
+        bool infinite = false)
     {
         _scope = scope;
+        _infinite = infinite;
         _callerToken = callerToken;
         _stopToken = mutationToken ?? callerToken;
         _sample = sample;
@@ -65,7 +69,39 @@ internal sealed class ClockAnimation
     internal void RequestFrame()
     {
         if (IsStopping) { RequestStop(); return; }
-        _frames.Request();
+        if (_inPolicy) _requestAfterPolicy = true;
+        else if (_infinite && _scope.InfiniteAnimationPolicy is not null) _ = RequestPolicyFrameAsync();
+        else _frames.Request();
+    }
+
+    // Only an installed policy needs an awaitable frame. Keep wake-ups coalesced while a
+    // policy delays the request, and let it finish observing the sample before requesting again.
+    private async Task RequestPolicyFrameAsync()
+    {
+        _inPolicy = true;
+        try
+        {
+            do
+            {
+                _requestAfterPolicy = false;
+                if (!await _scope.RunInfiniteOperationAsync(SampleNextFrameAsync, _stopToken))
+                {
+                    RequestStop();
+                    return;
+                }
+            } while (_requestAfterPolicy && !IsStopping && _scope.InfiniteAnimationPolicy is not null);
+        }
+        catch (OperationCanceledException) { RequestStop(); return; }
+        catch (Exception error) { End(AnimationEndReason.Interrupted, error); return; }
+        finally { _inPolicy = false; }
+        if (_requestAfterPolicy && !IsStopping) RequestFrame();
+
+        async Task SampleNextFrameAsync()
+        {
+            var frame = await _scope.NextFrameAsync(_stopToken);
+            _requestAfterPolicy = false;
+            Sample(frame);
+        }
     }
 
     internal void Finish(AnimationEndReason reason = AnimationEndReason.Finished)

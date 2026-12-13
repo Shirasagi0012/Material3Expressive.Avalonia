@@ -1,6 +1,13 @@
 namespace ComposeAnimation.Runtime;
 
 /// <summary>
+/// Intercepts one infinite effect or frame request. Await <paramref name="operation"/> once on the
+/// owning UI thread to proceed, or return without invoking it to stop this operation. A delayed
+/// policy should observe <paramref name="cancellationToken"/> when waiting.
+/// </summary>
+public delegate Task InfiniteAnimationPolicy(Func<Task> operation, CancellationToken cancellationToken);
+
+/// <summary>
 /// Where an animation run executes: the scope supplies its frames, lifetime and duration scale.
 /// Runtime state objects (<see cref="Animatable{T}"/>, transitions) hold state only; each
 /// run names the scope it runs in. The only implementation is ComposeAnimation's
@@ -19,6 +26,44 @@ public abstract class FrameScope : IFrameWaitProvider
     /// snaps runs to their end.
     /// </summary>
     public abstract double DurationScale { get; set; }
+
+    /// <summary>Optional policy inherited by child scopes. Set to null to inherit again.</summary>
+    public abstract InfiniteAnimationPolicy? InfiniteAnimationPolicy { get; set; }
+
+    /// <summary>
+    /// Runs an infinite effect through the scope policy. Returns false when the policy skips the
+    /// operation or the request is canceled. The callback must use the scope for its own work.
+    /// </summary>
+    public async Task<bool> RunInfiniteOperationAsync(Func<Task> operation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        VerifyAccess();
+        if (cancellationToken.IsCancellationRequested) return false;
+        if (InfiniteAnimationPolicy is not { } policy)
+        {
+            await operation();
+            return true;
+        }
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Lifetime, cancellationToken);
+        var token = stop.Token;
+        var open = true;
+        var invoked = false;
+        try
+        {
+            await policy(() =>
+            {
+                if (!open || invoked) throw new InvalidOperationException("An infinite operation can only run once within its policy.");
+                token.ThrowIfCancellationRequested();
+                VerifyAccess();
+                invoked = true;
+                return operation();
+            }, token);
+            return invoked && !token.IsCancellationRequested;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        finally { open = false; }
+    }
 
     /// <summary>
     /// Waits for the window's next frame. Cancelled by <paramref name="cancellationToken"/> or when

@@ -421,3 +421,11 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 维护者批准 Filled、Outlined 及 Search 在 `OutputTransformation` 内共用 `TextFieldBuffer.AddStyle(TextFieldSpanStyle style, int start, int end)`。支持可空字重与纯色前景，区段使用显示文本的 UTF-16 下标。样式属于每次格式化的结果，草稿和撤销历史只保存源文本。
 
 带有效区段的转换按源选区复制和剪切，并向自动化 Value 提供源文本。既有无样式转换继续导出显示值。固定桌面 Core 的复制取显示选区，项目选择使带样式的预订编号可直接用于应用绑定、剪贴板和自动化。边界规则与上下游依据见 [TextField 的实现记录](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式)。
+
+## 44. 无限效果与无限帧的策略入口
+
+本轮授权决定。固定 UI `InfiniteAnimationPolicy.kt`、动画核心 `SuspendAnimation.kt` 及
+`InfiniteTransition.kt` 拦截无限帧，Material3 `LoadingIndicator.kt` 还拦截两条任务的启动。
+原先只用 DurationScale 无法同时跳过形变、普通延时和旋转。策略随现有 FrameScope 继承，
+可异步观察、推迟或跳过操作。有策略时才为帧使用可等待入口，默认保留 §32 的直接采样。
+不配置策略即可沿用原行为。签名、取消和用法见[动画模块](../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画)。

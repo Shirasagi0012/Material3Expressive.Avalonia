@@ -171,6 +171,13 @@ public class AnimationScope : FrameScope
 
     public event EventHandler<AnimationFailureEventArgs>? AnimationFailed;
 
+    /// <inheritdoc/>
+    public override InfiniteAnimationPolicy? InfiniteAnimationPolicy
+    {
+        get => field ?? _parent?.InfiniteAnimationPolicy;
+        set { VerifyActive(); field = value; }
+    }
+
     /// <summary>
     /// Inherited playback duration multiplier, multiplied by the host's attached
     /// <see cref="DurationScaleProperty"/>. Raw frame timestamps are unchanged. A value set here on a

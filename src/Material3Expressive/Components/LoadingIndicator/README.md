@@ -59,7 +59,8 @@ indicator.ContainerShape = (size, direction) => new EllipseGeometry(new Rect(siz
 语义范围不额外扩大。
 
 无容器颜色的版本也能自定义 CornerRadius/ContainerShape，这是已确认的本地接口扩展。
-没有 Compose InfiniteAnimationPolicy 自定义拦截入口；常规动画与 DurationScale 仍由共享动画环境管理。
+需要静止截图时，在挂载前设置 `AnimationScope.GetRoot(window).InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;`。
+它会跳过不确定模式的形变和旋转，确定模式仍显示给定进度。恢复策略后重新挂载或重新进入不确定模式启动动画。
 实际桌面播放、辅助技术客户端和任意用户 polygon/geometry 未经过全面验证。
 完整示例见 [LoadingIndicatorDemo](../../../Material3Expressive.Catalog/LoadingIndicatorDemo.axaml)，
 算法、延时与回归范围见 [INTERNALS](INTERNALS.md#一致性边界与验证)。
