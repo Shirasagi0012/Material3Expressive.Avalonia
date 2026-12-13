@@ -272,6 +272,15 @@ public sealed class SliderTrack : Control
     private Avalonia.Controls.Slider? _nativeOwner;
     private RangeSlider? _rangeOwner;
     private INotifyCollectionChanged? _ticks;
+    internal float NativeThumbExtent
+    {
+        get
+        {
+            var thumb = _nativeOwner?.GetVisualDescendants().OfType<MaterialSliderTrack>().FirstOrDefault()?.Thumb;
+            var scale = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+            return (float)(Vertical ? thumb?.Bounds.Height ?? 0 : thumb?.Bounds.Width ?? 0) * scale;
+        }
+    }
     internal bool Vertical => _nativeOwner?.Orientation == Orientation.Vertical;
     internal float[] TickFractions => State is RangeSliderState range ? range.TickFractions
         : _nativeOwner is { } owner ? SliderAppearance.TickFractions(owner) : [];
@@ -364,8 +373,7 @@ public sealed class SliderTrack : Control
         bool Endpoint(float fraction) => fraction == 0 || fraction == 1;
         float Position(float fraction) => ticks.Length > 0 && !Endpoint(fraction) ? (length - corner * 2) * fraction + corner : length * fraction;
         var valueStart = Position(fractionStart); var valueEnd = Position(fractionEnd); var center = length / 2;
-        var nativeThumb = owner?.GetVisualDescendants().OfType<MaterialSliderTrack>().FirstOrDefault()?.Thumb;
-        var nativeExtent = (float)(vertical ? nativeThumb?.Bounds.Height ?? 0 : nativeThumb?.Bounds.Width ?? 0) * scale;
+        var nativeExtent = range is null ? NativeThumbExtent : 0;
         var startThumb = range is not null ? range.StartThumbWidth : centered && fractionEnd <= 0.5f ? nativeExtent : 0;
         var endThumb = range is not null ? range.EndThumbWidth : !centered || fractionEnd >= 0.5f ? nativeExtent : 0;
         var startSpacing = (centered || range is not null) ? (float)ThumbTrackGapSize * scale : 0;

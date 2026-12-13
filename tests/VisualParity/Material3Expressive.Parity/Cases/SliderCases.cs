@@ -102,6 +102,8 @@ public sealed class SliderCases
         yield return Data("focus.horizontal.custom", new(CustomThumbs: true, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.vertical.custom", new("vertical", CustomThumbs: true, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.range.custom", new("range", CustomThumbs: true, Action: "focus-ring", FocusRing: true));
+        yield return Data("focus.range.tight", new("range", CrossSize: 48, Action: "focus-ring", FocusRing: true));
+        yield return Data("focus.range.tight-custom", new("range", CrossSize: 48, CustomThumbs: true, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.range.zero-gap", new("range", Gap: 0, Steps: 3, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.horizontal.centered", new(Centered: true, Value: .25f, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.vertical.reverse", new("vertical", TopToBottom: false, Action: "focus-ring", FocusRing: true));

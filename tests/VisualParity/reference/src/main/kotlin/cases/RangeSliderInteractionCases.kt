@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.*
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.launch
 
-@Serializable data class RangeSliderInteractionConfig(val action:String="drag",val start:Boolean=true,val rtl:Boolean=false)
+@Serializable data class RangeSliderInteractionConfig(val action:String="drag",val start:Boolean=true,val rtl:Boolean=false,val probeFrames:Boolean=false)
 @Serializable data class RangeSliderLocaleConfig(val locale:String)
 
 @ParitySuite("range-slider-interaction")
@@ -60,7 +60,15 @@ class RangeSliderInteractionCases {
             observe(0);observe(1);host.mount{s.Content()};host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,s.measure()))
             var time=0L
-            fun change(id:String,action:()->Unit) { time+=16000;host.advanceTo(time);action();host.draw();host.frame(time);sample(id) }
+            fun change(id:String,action:()->Unit) {
+                time+=16000;host.advanceTo(time);action();host.draw()
+                val probe=c.probeFrames && id in listOf("disable","release","focused-source")
+                if(probe) sample("$id-requested")
+                host.frame(time);sample(id)
+                if(probe) {
+                    time+=16000;host.advanceTo(time);host.frame(time);sample("$id-next")
+                }
+            }
             val index=if(c.start)0 else 1
             val coordinates=checkNotNull(s.thumbs[index].coordinates)
             val point=coordinates.localToWindow(Offset(2f,22f)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat()
