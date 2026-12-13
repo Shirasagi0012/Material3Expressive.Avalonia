@@ -129,8 +129,8 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 - 本轮授权将有间隙搜索的 AnimatedVisibility 目标改为 AfterFrame。旧值立即开始 slideOut，固定制品 1088ms 的结果顶边为 76.5 DIP，本地为 72 DIP。改后 `search-bar-gap.dynamic.gap-default.open-close` 和 reverse 的位置一致，图像达到原门限。普通弹层阴影另验。
 - `AppBarWithSearch` 的可见性请求由 SearchBarState 统一计算。原来直接写 Opacity。两端固定源码把 alpha 作为组合中的修饰符，关闭请求发生后，下次提交才应更新图层。程序状态与透明度分别验证。卸载撤销提交，当前批次按最后目标写入。
 - 本轮授权保留与组合顺序无关的隐藏行为。`search-app-bar.expansion.contained.ltr.open-close` 先组合应用栏，后设置全屏标记。在 1040 和 1088ms，Core 的 `search-visible` 为 false，`search-layer-alpha` 却为 1，后者还能从像素看到胶囊。预先设置标记的诊断和正式 `popup-first` 变体均使该层透明，后者 18 个样本双端精确一致。保留原用例及其差异，不重现参考端对首次读取顺序的依赖。
-- `search-bar-gap.dynamic.anchor` 的 move 和 resize-input 在送帧前有差异，16/32ms 的几何已一致。保留 Avalonia 原生 Margin、布局和命中的同步更新。RTL 有罩样本两端实际边界一致，镜像坐标系使原始角点顺序不同。保留四角的独立变换测量。
-- 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。RTL 下镜像的角点枚举顺序也须与物理外框和图像分开解读。
+- `search-bar-gap.dynamic.anchor` 的 move 和 resize-input 在送帧前有差异，16/32ms 的几何已一致。保留 Avalonia 原生 Margin、布局和命中的同步更新。RTL 有罩与无遮罩定向样本的边界和四角均相同。
+- 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。四角保留独立变换测量，按[有序四角](../../../../tests/VisualParity/DECISIONS.md#rtl-几何的有序四角本轮授权)转换物理坐标。
 
 <a id="2026-11-08-路径形状增量"></a>
 
