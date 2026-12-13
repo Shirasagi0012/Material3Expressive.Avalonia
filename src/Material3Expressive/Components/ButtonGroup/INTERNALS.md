@@ -32,7 +32,21 @@ Group 继续拥有自己的状态。禁用只传给按钮，工具提示仍可�
 `Description` 覆盖仍优先，若需回退可整批还原原资源、项目项和转换器。
 
 `ButtonGroupTests` 覆盖状态替换、真实点击、禁用颜色、源、轮廓及译文恢复。
-`button-group-indicator` 对照布局、开闭状态及状态转换图像。禁用悬停时两端均显示 Tooltip，图中文字栅格不同；其余悬停/按压过渡差异尚未定位。
+`button-group-indicator` 观测布局、开闭状态、真实无障碍名称和状态转换图像。
+本轮授权保留 Avalonia 按 UI 语言选择回退字体。固定 Core 的 SkikoParagraphBuilder 配置字体及字重，
+没有将界面语言传给 Skia 的段落文字样式。Avalonia 12.1.5 的 FontManagerImpl 在无显式文化时
+使用 CurrentUICulture。在本机 Windows 上，两端独立调用 Skia 的字符匹配都得到以下结果。
+
+| 回退语言 | 字符 `更` 的匹配 |
+| --- | --- |
+| 未指定 | Microsoft YaHei UI |
+| zh-TW | Microsoft JhengHei UI |
+
+原 `dynamic.disabled-cut` 的文本是 `更多選項`，实测本地字形用 Microsoft JhengHei UI。
+320 ms、464 ms 仍有字形差异。新增 `dynamic.disabled-cut.unlocalized-fallback` 只在测试中把
+Skia 无语言标签的匹配追加到同一 Roboto 主字体。保持 zh-TW、整图和容差，6 个样本均在容差内。
+3 组英文各 6 个样本在容差内，5 组的布局、名称及菜单开闭读数都一致。
+产品代码保留地区字形，应用可在主题中给 BodySmall 指定字体序列。删去补充探针即可回退，不影响原用例。
 
 配置路径只有 `TokenSource → XAML 主题绑定 → Avalonia 属性 → 布局/动画/绘制`。
 例如默认 SpacedBy(12) 经 Comp.ButtonGroup.HorizontalArrangement 绑定到同名属性，布局将其 Spacing 按物理像素取整。
