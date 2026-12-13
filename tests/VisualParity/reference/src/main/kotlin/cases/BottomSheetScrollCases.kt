@@ -27,16 +27,7 @@ class BottomSheetScrollCases {
             positionalThreshold={56f*ComposeHost.RenderScale},velocityThreshold={125f*ComposeHost.RenderScale},confirmValueChange={true})
         val scroll=ScrollState(if(c.action=="fling-down")80*ComposeHost.RenderScale else 0)
         var present by mutableStateOf(true)
-        val context=object:PlatformContext by PlatformContext.Empty() {
-            override val windowInfo=object:WindowInfo by PlatformContext.Empty().windowInfo {
-                override val containerSize=IntSize(240*ComposeHost.RenderScale,480*ComposeHost.RenderScale)
-                override val isWindowFocused=true
-            }
-            override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,240,480,context).use { host ->
+        ComposeHost(writer,240,480).use { host ->
             val enabled=c.action!="disabled"
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {

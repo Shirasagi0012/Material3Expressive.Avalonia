@@ -15,9 +15,6 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -35,7 +32,7 @@ class ModalWideNavigationRailCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
         val config=writer.readConfig<ModalWideNavigationRailConfig>()
-        ComposeHost(writer,520,360,desktopContext()).use { host ->
+        ComposeHost(writer,520,360).use { host ->
             val scene=Scene(config,host)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
@@ -44,7 +41,7 @@ class ModalWideNavigationRailCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val config=writer.readConfig<ModalWideNavigationRailConfig>()
-        ComposeHost(writer,520,360,desktopContext()).use { host ->
+        ComposeHost(writer,520,360).use { host ->
             val scene=Scene(config,host)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
@@ -208,21 +205,6 @@ class ModalWideNavigationRailCases {
         }
     }
     companion object {
-        private fun desktopContext():PlatformContext {
-            // Supply the window environment normally provided by ComposeSceneMediator:
-            // full client pixels, window focus, and density-scaled 18dp touch slop.
-            // Dialog's scene layers use the same platform context as the root owner.
-            val empty:PlatformContext=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(520*ComposeHost.RenderScale,360*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
-        }
         private fun arrange(value:String):Arrangement.Vertical=when(value) {
             "custom-inset"->CustomRailArrangement(false); "custom-reverse"->CustomRailArrangement(true);
             "center"->Arrangement.Center; "bottom"->Arrangement.Bottom; "space-between"->Arrangement.SpaceBetween;

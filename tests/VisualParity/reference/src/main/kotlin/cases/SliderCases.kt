@@ -14,8 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -36,15 +34,7 @@ class SliderCases {
     suspend fun focus(writer:CaptureWriter) = capture(writer)
     private suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<SliderConfig>()
-        // Desktop's ComposeSceneMediator supplies density-scaled 18dp touch slop.
-        // PlatformContext.Empty has an unscaled pixel default, inappropriate at 4x.
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,320,320,desktop).use { host ->
+        ComposeHost(writer,320,320).use { host ->
             val s=SliderScene(c)
             host.mount { s.Content() }; host.frame(0)
             fun sample(id:String) { writer.submit(host.snapshot(id,id,s.measure())) }

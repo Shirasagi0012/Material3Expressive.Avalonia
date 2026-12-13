@@ -25,9 +25,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
@@ -50,11 +47,6 @@ class CarouselCases {
         val resize=c.action.startsWith("focus-shrink") || c.action=="focus-grow"
         ComposeHost(writer,if(resize)480 else 400,180).use { host ->
             val d=ComposeHost.RenderScale.toFloat()
-            // Fixed Core ComposeSceneMediator.DesktopViewConfiguration converts 18.dp to px.
-            // An offscreen scene otherwise inherits the density-independent empty context's 18px.
-            val desktopViewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18*d
-            }
             val state=CarouselState(currentItem=c.item) { c.count }
             val pager=CarouselState::class.java.getDeclaredField("pagerState").apply { isAccessible=true }.get(state)
             val scrollOffset=PagerState::class.java.getDeclaredMethod("calculateScrollOffset").apply { isAccessible=true }
@@ -77,8 +69,7 @@ class CarouselCases {
                 focusManager=LocalFocusManager.current
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
-                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            LocalViewConfiguration provides desktopViewConfiguration) {
+                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             fling=when(c.mode) {
                                 "SingleAdvance" -> CarouselDefaults.singleAdvanceFlingBehavior(state)
                                 "MultiBrowse" -> CarouselDefaults.multiBrowseFlingBehavior(state)

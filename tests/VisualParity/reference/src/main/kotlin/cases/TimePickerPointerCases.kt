@@ -23,13 +23,7 @@ class TimePickerPointerCases {
         val state=TimePickerState(0,if(c.action=="field-transition")30 else 0,c.clock24)
         if(c.action.startsWith("minute"))state.selection=TimePickerSelectionMode.Minute
         val probe=Probe()
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,if(c.horizontal)700 else 360,480,desktop).use { host ->
+        ComposeHost(writer,if(c.horizontal)700 else 360,480).use { host ->
             host.mount {
                 val family=remember { CaseDefaults.font(writer) }
                 val typography=Typography().let { if(c.fixedInputs) it.copy(

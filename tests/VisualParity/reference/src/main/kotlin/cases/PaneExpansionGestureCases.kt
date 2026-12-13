@@ -20,17 +20,10 @@ class PaneExpansionGestureCases {
     @ParityScenario("drag")
     suspend fun capture(writer: CaptureWriter) {
         val config=writer.readConfig<PaneGestureConfig>()
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-                override val maximumFlingVelocity=8000f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,320,140,desktop).use { host ->
+        ComposeHost(writer,320,140).use { host ->
             val probe=Probe()
             val anchors=listOf(PaneExpansionAnchor.Proportion(.5f),PaneExpansionAnchor.Offset.fromEnd(40.dp),PaneExpansionAnchor.Offset.fromStart(40.dp))
-            val anchored=config.mode=="anchors"
+            val anchored=config.mode=="anchors" || config.mode=="fast"
             val custom = config.mode in listOf("action", "describe")
             var clicks = 0
             var deltaCount = 0
@@ -70,7 +63,7 @@ class PaneExpansionGestureCases {
                 val time=frame*16000L
                 host.advanceTo(time)
                 val sign=if(config.rtl) -1 else 1
-                val end=if(config.mode=="edge") 159 else 62
+                val end=if(config.mode=="edge" || config.mode=="fast") 159 else 62
                 fun point(distance:Int)=Offset((160+distance*sign).toFloat(),70f)
                 if (custom && frame in 1..2) {
                     if (frame == 1) { host.input("move",point(0)); host.input("down",point(0)) }

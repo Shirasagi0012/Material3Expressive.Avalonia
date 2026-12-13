@@ -8,7 +8,7 @@ class NavigationDrawerGestureCases {
     @ParityScenario("interruption")
     suspend fun interruption(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
-        ComposeHost(writer,c.hostWidth,320,NavigationDrawerCases.desktopContext(c.hostWidth)).use { host ->
+        ComposeHost(writer,c.hostWidth,320).use { host ->
             val scene=NavigationDrawerCases.Scene(c)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             val frameGrid = FrameGrid(host)

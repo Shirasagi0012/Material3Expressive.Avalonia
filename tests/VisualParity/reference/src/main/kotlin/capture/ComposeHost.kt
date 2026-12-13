@@ -14,6 +14,12 @@ import kotlinx.coroutines.test.*
 import org.jetbrains.skia.*
 import java.io.File
 import kotlinx.serialization.json.*
+// Fixed ComposeSceneMediator.desktop.kt changes just the slop. PlatformContext.Empty
+// uses raw pixels. Keep the platform's velocity limit and any explicit test configuration.
+private object DesktopViewConfiguration : ViewConfiguration by PlatformContext.DefaultViewConfiguration {
+    override val touchSlop = 18f * ComposeHost.RenderScale
+}
+
 class ComposeHost(val writer:CaptureWriter, width:Int=240, height:Int=160, platformContext:PlatformContext=PlatformContext.Empty()):AutoCloseable {
     companion object { const val RenderScale=4 }
     val scheduler=TestCoroutineScheduler()
@@ -42,11 +48,16 @@ class ComposeHost(val writer:CaptureWriter, width:Int=240, height:Int=160, platf
         // Empty has a zero WindowInfo.containerSize. Scene size controls layout but does
         // not populate WindowInfo; Core uses it separately for desktop shadow lighting.
         // Preserve explicit caller window environments (including popup/dialog contexts).
-        val context=if(platformContext.windowInfo.containerSize==IntSize.Zero) object:PlatformContext by platformContext {
-            override val windowInfo=object:WindowInfo by platformContext.windowInfo {
-                override val containerSize=IntSize(surface.width,surface.height)
-            }
-        } else platformContext
+        val context = object : PlatformContext by platformContext {
+            override val viewConfiguration =
+                if (platformContext.viewConfiguration === PlatformContext.DefaultViewConfiguration) DesktopViewConfiguration
+                else platformContext.viewConfiguration
+            override val windowInfo = if (platformContext.windowInfo.containerSize == IntSize.Zero) {
+                object : WindowInfo by platformContext.windowInfo {
+                    override val containerSize = IntSize(surface.width, surface.height)
+                }
+            } else platformContext.windowInfo
+        }
         scene=CanvasLayersComposeScene(recomposer,Density(RenderScale.toFloat()),size=IntSize(surface.width,surface.height),platformContext=context)
         } catch (error: Throwable) {
             scope.cancel(); surface.close(); ReferenceTimeoutClock.detach()

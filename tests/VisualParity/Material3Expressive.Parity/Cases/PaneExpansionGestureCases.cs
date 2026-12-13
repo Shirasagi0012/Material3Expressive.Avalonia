@@ -12,7 +12,7 @@ public sealed class PaneExpansionGestureCases
 {
     public static IEnumerable<CaseData<PaneGestureConfig>> Configurations()
     {
-        foreach (var mode in new[] { "free", "anchors", "edge", "consume", "action", "describe" })
+        foreach (var mode in new[] { "free", "anchors", "fast", "edge", "consume", "action", "describe" })
         foreach (var rtl in new[] { false, true })
             yield return new($"{mode}.{(rtl ? "rtl" : "ltr")}", "Pointer drag, edge target and release velocity", new(mode, rtl));
     }
@@ -23,7 +23,7 @@ public sealed class PaneExpansionGestureCases
         var config = writer.Metadata.ReadConfig<PaneGestureConfig>();
         await using var host = new AvaloniaHost(writer, 320, 140);
         PaneExpansionAnchor[] anchors = [new PaneExpansionAnchor.Proportion(.5f), PaneExpansionAnchor.FromEnd(40), PaneExpansionAnchor.FromStart(40)];
-        var anchored = config.Mode == "anchors";
+        var anchored = config.Mode is "anchors" or "fast";
         var deltaCount = 0;
         var lastDelta = 0f;
         var state = new PaneExpansionState(anchored ? anchors : [], anchored ? 0 : -1,
@@ -50,7 +50,7 @@ public sealed class PaneExpansionGestureCases
             var time = frame * 16000;
             host.AdvanceTo(time);
             var sign = config.Rtl ? -1 : 1;
-            var end = config.Mode == "edge" ? 159 : 62;
+            var end = config.Mode is "edge" or "fast" ? 159 : 62;
             if (custom && frame is 1 or 2)
             {
                 if (frame == 1) { host.Input("move", new Point(160,70)); host.Input("down", new Point(160,70)); }

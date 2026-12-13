@@ -28,12 +28,7 @@ class FloatingToolbarScrollCases {
         val scroll=ScrollState((if(c.action=="fling-up")840 else if(c.action=="fling-down")40 else 0)*ComposeHost.RenderScale)
         var connected by mutableStateOf(true)
         var present by mutableStateOf(true)
-        val context=object:PlatformContext by PlatformContext.Empty() {
-            override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18f*d
-            }
-        }
-        ComposeHost(writer,280,320,context).use { host ->
+        ComposeHost(writer,280,320).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {

@@ -123,11 +123,10 @@ public sealed partial class PaneExpansionDragHandle : Border
     {
         base.OnPointerReleased(e);
         if (_pointer != e.Pointer) return;
-        var limit = (float)(8000 * LayoutHelper.GetLayoutScale(this));
         var click = _clicking && new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget)) ? Semantics?.OnClick : null;
         EndClick(click is null);
         e.Handled |= _start is not null || click is not null;
-        Finish(false, Math.Clamp(_velocity.Calculate(e.Timestamp), -limit, limit), true);
+        Finish(false, _velocity.Calculate(e.Timestamp), true);
         click?.Invoke();
     }
 

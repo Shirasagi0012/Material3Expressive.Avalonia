@@ -33,6 +33,8 @@
 `Draggable.kt` 及 `Lsq2VelocityTracker` 也会接收这一采样。现在只在分隔手柄捕获鼠标且实际换位后向速度跟踪器和
 `consumeDragDelta` 提供这一零位移，不合成路由事件，触摸与笔不补。应用的预消费回调应对 0 返回 0。
 本机 4× 的 LTR 探针释放后第 16 ms 请求量由 113.09435 px 变为 112.767876 px，跨过 0.5 px 剩余量阈值，当帧切到锚点 1。
+固定桌面 `ViewConfiguration.maximumFlingVelocity` 沿用 Float.MAX_VALUE。原夹具与库额外仿照 Android 设了 8000 DIP/s 上限。
+本轮授权下删除该上限，`fast` 用例把释放首个请求量从 0.657931 px 校正到 0.695345 px。若应用想限制快速手势可在预消费回调中限制实际位移，完整回退需恢复手柄和夹具两处上限。
 复用 ScrollDecay 的未缩放帧对应 AbstractScrollableNode.kt 的 DefaultScrollMotionDurationScale，吸附仍用原弹簧。
 `pane-expansion-gesture` 两方向锚点、部分消费、自由、贴边和自定义动作共 72 帧，消费次数、末次请求量、锚点、几何及图像全等。
 回退可还原此手柄与状态的提交，保留帧探针。触控／笔实机输入需单独验证。
@@ -61,7 +63,8 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 
 AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本地按 AndroidX 提供 Shape；双端手柄场景使用两端共有的默认矩形，自定义外形尚未双端验证。
 
-锚定及方向组合的 `pane-resize` 在弹簧中途存在单物理像素的位置差，阴影与手柄状态层也需比较。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。
+`pane-resize` 在 4× 下的单像素漂移源于空平台的固定 18px 阈值。改用桌面 18 DIP 后，首个回调从 31.875px 变为 31.5px，
+与原生手柄一致。两方向及底部场景共 48 帧，原始 Float、模式与几何一致，阴影等栅格在原容差内。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。
 
 ### 按窗格组合保存分隔位置
 

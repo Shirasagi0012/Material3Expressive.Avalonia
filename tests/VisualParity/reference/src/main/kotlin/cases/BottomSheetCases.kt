@@ -34,7 +34,7 @@ class BottomSheetCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) = withEnglishLocale {
         val c=writer.readConfig<BottomSheetConfig>()
-        ComposeHost(writer,720,480,desktopContext()).use { host ->
+        ComposeHost(writer,720,480).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
         }
@@ -42,7 +42,7 @@ class BottomSheetCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) = withEnglishLocale {
         val c=writer.readConfig<BottomSheetConfig>()
-        val context=desktopContext()
+        val context = PlatformContext.Empty()
         ComposeHost(writer,720,480,context).use { host ->
             val navigationInput=BackNavigationEventInput()
             val dispatcher=context.architectureComponentsOwner.navigationEventDispatcherOwner.navigationEventDispatcher
@@ -208,16 +208,6 @@ class BottomSheetCases {
             val previous=java.util.Locale.getDefault()
             try { java.util.Locale.setDefault(java.util.Locale.US); block() }
             finally { java.util.Locale.setDefault(previous) }
-        }
-        private fun desktopContext():PlatformContext {
-            val empty=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(720*ComposeHost.RenderScale,480*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration { override val touchSlop=18f*ComposeHost.RenderScale }
-            }
         }
     }
 }

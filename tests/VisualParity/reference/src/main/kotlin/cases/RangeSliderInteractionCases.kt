@@ -14,8 +14,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.semantics.*
 import kotlinx.serialization.Serializable
@@ -60,13 +58,7 @@ class RangeSliderInteractionCases {
 
     @ParityScenario("interaction") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<RangeSliderInteractionConfig>()
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,320,192,desktop).use { host ->
+        ComposeHost(writer,320,192).use { host ->
             val s=Scene(c)
             fun observe(index:Int) { val source=s.sources[index];host.scope.launch { source.interactions.collect { s.logs[index].receive(it) } } }
             observe(0);observe(1);host.mount{s.Content()};host.frame(0)
