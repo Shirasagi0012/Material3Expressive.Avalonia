@@ -293,6 +293,36 @@ public class ScrollFieldTests
         window.Close();
     }
     [AvaloniaFact]
+    public void ReplacementWhileDetachedRebuildsOptionsEvenAtTheSameVirtualPage()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new ScrollFieldState(4, 0);
+        var next = new ScrollFieldState(3, 2);
+        Assert.Equal(first.CurrentPage, next.CurrentPage);
+        var field = new ScrollField { State = first, Width = 120, Height = 160 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            window.Content = null;
+            field.State = next;
+            window.Content = field;
+            Flush(window);
+
+            var panel = field.GetVisualDescendants().OfType<ScrollFieldPanel>().Single();
+            var pages = panel.Children.Cast<ClickableSurface>().ToArray();
+            Assert.Equal(2, pages.Select(p => (ScrollFieldNumber)p.Content!).Single(n => n.IsSelected).Index);
+            var following = pages.Single(p => ((ScrollFieldNumber)p.Content!).Index == 0);
+            ControlAutomationPeer.CreatePeerForElement(following)!.GetProvider<IInvokeProvider>()!.Invoke();
+            Assert.Equal(next.CurrentPage - 2, next.TargetPage);
+            Advance(clock, window, 0, 800);
+            Assert.Equal(0, next.SelectedOption);
+            Assert.Equal(0, first.SelectedOption);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void StateReplacementAndDetachCancelOnlyOwnedAnimation()
     {
         using var clock = new MotionTestClockScope();

@@ -111,10 +111,17 @@ public partial class ScrollField : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == StateProperty && this.IsAttachedToVisualTree())
+        if (change.Property == StateProperty)
         {
-            CancelPointer(); DetachState(change.GetOldValue<ScrollFieldState?>());
-            _panel?.ClearPages(); AttachState(State);
+            if (this.IsAttachedToVisualTree())
+            {
+                CancelPointer();
+                DetachState(change.GetOldValue<ScrollFieldState?>());
+            }
+            // Detached panels retain their realized pages. Their option indices
+            // and click handlers both belong to the state that created them.
+            _panel?.ClearPages();
+            if (this.IsAttachedToVisualTree()) AttachState(State);
         }
         if (change.Property == SavedStateProperty && this.IsAttachedToVisualTree() &&
             State is { } state && SavedState is { } saved)
