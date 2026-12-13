@@ -95,6 +95,9 @@
 | 列表长按、按住换模式和重选 | `1888c92f`、`a247e9d6` 撤销旧激活，下一组合帧按实际模式重建呈现，旧自动化入口会复查。30 项定向通过，15 个轨迹 169 次采样，147 张图全等、19 张在容差内。`18fc66cc` 清除六路颜色的平行缓存，13 项通过，复查 50 个样本。[ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md#切换交互模式本轮授权) |
 | 列表空格焦点层与非对称描边 | `d61c7702` 直接从 Skia 圆角轮廓取差集。此前 6 帧超差，复查双向 48 张图均在原门槛内，含 24 张全等。14 项定向通过。软件回退验证到位图，第三方后端合成仍开放。[Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md#非对称圆角描边本轮授权) |
 | 本轮复查的选中覆盖与画刷 | `c760f777` 限定上一帧快照的拥有者，直接使用 Surface 时仍响应选中属性。Split 的 15 张图全等，3 处帧间原生属性保留即时值。`aff4a305` 统一监听可变纯色，原地改色时修复色调门控、覆盖、遮罩，移除时钟和导航栏的重复订阅。先复现 3 处失效，修复后 12 项通过。[接入规则](ARCHITECTURE.md#颜色图标与阴影) |
+| 通用描边换向 | `4d97e9d9` 对照固定版本的节点遍历。方向变化未传到 Core 的缓存委托，尺寸变化则会。8 条轨迹 56 帧，仅 8 帧换向超差。两组像素断言证实本地在尺寸不变时也与背景和裁剪同步，本轮决定保留并在上游升级后复查。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
+| RTL 多边形弧形边缘 | `a086aa28` 对真实布局镜像作物理换算，统一焦点环与普通路径描边的图像定位和缓存。23 项通过，15 组双端 20 张图全等、50 张在原容差内。本地扇形 8 对 LTR/RTL 图最大通道差从 104 降到 0。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md#通用路径的物理像素本轮授权) |
+| 零宽、半透明与可变渐变描边 | `09583fdc` 先用固定 ToggleButton 证明旧预期有误。`d3f3f72f` 修正零宽和动画透明度，12 项通过，3 个新用例全等。7 组共 29 张图全等、1 张容差内、4 处帧间布尔读数保留差异。`ef5d5c83` 修正偏移渐变的原地更新，16 项通过，保留 Outlined 文本框一像素细线。[迁移](../src/Material3Expressive/Components/ToggleButton/README.md#自定义描边本轮授权) |
 
 ### 两条独立修改路径
 
@@ -110,7 +113,7 @@
 | 场景 | 证据与下一步 |
 | --- | --- |
 | **滑块的状态反馈** | Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
-| **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
+| **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
 
