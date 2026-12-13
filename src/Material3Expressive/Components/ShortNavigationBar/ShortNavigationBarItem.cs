@@ -7,7 +7,6 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -82,14 +81,9 @@ public class ShortNavigationBarItem : Button
     public ShortNavigationBarItem()
     {
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
-        {
-            if (IconPosition != NavigationItemIconPosition.Top) return origin;
-            var scale = LayoutHelper.GetLayoutScale(this);
-            if (_layout is null) return origin;
-            var indicatorWidth = MathUtils.DipToPx((float)_layout.IndicatorWidth, (float)scale);
-            var itemWidth = MathUtils.DipToPx((float)Bounds.Width, (float)scale);
-            return new Point(origin.X - (itemWidth - indicatorWidth) / (2 * scale), origin.Y - 12);
-        };
+            IconPosition == NavigationItemIconPosition.Top && _layout is { } layout
+                ? NavigationItemPress.TopIcon(this, origin, layout.IndicatorWidth)
+                : origin;
         LostFocus += (_, _) => _activation.Cancel();
     }
     protected override Type StyleKeyOverride => typeof(ShortNavigationBarItem);

@@ -87,6 +87,27 @@ public class NavigationTokenConfigurationTests
     }
 
     [AvaloniaFact]
+    public void RegularRailRoundsBothSourceWidthsBeforeComputingTheRippleOffset()
+    {
+        var item = new NavigationRailItem { Icon = Icon(), Width = 120 };
+        using var clock = new MotionTestClockScope();
+        var window = Show(item);
+        try
+        {
+            window.SetRenderScaling(1.25);
+            var layout = Part<NavigationRailItemLayout>(item);
+            layout.ItemMinWidth = 81.3;
+            layout.IndicatorWidth = 55.2;
+            Flush(window);
+            // NavigationRail.kt first rounds each token (102px and 69px).
+            var position = MaterialInteraction.GetOrCreate(item).PressPositionMapper!(new Point(50, 17));
+            Assert.Equal(36.8, position.X, 6);
+            Assert.Equal(17, position.Y);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void NavigationMotion_TracksSystemReferencesAndComponentOverrides()
     {
         var item = new NavigationRailItem { Icon = Icon(), Label = Label() };

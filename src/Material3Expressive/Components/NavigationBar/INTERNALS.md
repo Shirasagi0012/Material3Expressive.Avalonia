@@ -73,10 +73,10 @@ Compose 内容 lambda 映射为内容对象与模板。宿主提供物理 Window
 
 ### 共享选择动画
 
-Bar 与 Rail 共用 [SelectionIndicatorAnimation](../NavigationBar/SelectionIndicatorAnimation.cs)。四条轨迹以 AfterFrame 提交目标，反向时从最后显示值以零速度重启。模板替换或卸载释放轨迹，重挂按当前状态初始化。颜色到画刷的转换与透明度裁限由呈现端完成。见[动画提交与重启](../../../../docs/DECISIONS.md#25-animatedstate-的提交阶段与取消后重启)。
+Bar 与 Rail 共用 [SelectionIndicatorAnimation](../NavigationItem/SelectionIndicatorAnimation.cs)。四条轨迹以 AfterFrame 提交目标，反向时从最后显示值以零速度重启。模板替换或卸载释放轨迹，重挂按当前状态初始化。颜色到画刷的转换与透明度裁限由呈现端完成。见[动画提交与重启](../../../../docs/DECISIONS.md#25-animatedstate-的提交阶段与取消后重启)。
 
-普通 Bar 与 Rail 的内部布局从 [NavigationItemLayout](NavigationItemLayout.cs) 继承标签、指示器和动画属性及失效规则。
-每个 Item 的 [NavigationItemPresenters](NavigationItemPresenters.cs) 持有当前模板部件，连接布局配置和四条动画，按部件可见性筛选可访问子项。
+普通 Bar 与 Rail 的内部布局从 [NavigationItemLayout](../NavigationItem/NavigationItemLayout.cs) 继承标签、指示器和动画属性及失效规则。
+每个 Item 的 [NavigationItemPresenters](../NavigationItem/NavigationItemPresenters.cs) 持有当前模板部件，连接布局配置和四条动画，按部件可见性筛选可访问子项。
 取消选中时立即恢复图标语义，退场标签在尺寸进度大于零时仍保留语义。
 两种布局各自计算约束和放置坐标。按压映射分别取 Bar 实测宽度和 Rail 最小宽度。
 [NavigationSelectionAnimationTests](../../../../tests/Material3Expressive.Tests/NavigationSelectionAnimationTests.cs)
