@@ -60,7 +60,7 @@
                 Shape="{TemplateBinding Shape}" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" StateLayerBrush="{TemplateBinding Foreground}"
                 TextElement.Foreground="{TemplateBinding Foreground}">
-              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+              <m3:ConstrainedContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                   ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -79,7 +79,7 @@
                 Shape="{TemplateBinding Shape}" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" StateLayerBrush="{TemplateBinding Foreground}"
                 TextElement.Foreground="{TemplateBinding Foreground}">
-              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+              <m3:ConstrainedContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                   ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />

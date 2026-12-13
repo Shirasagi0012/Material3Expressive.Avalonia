@@ -32,6 +32,7 @@ public sealed class MinimumInteractiveComponent : Decorator, IMinimumInteractive
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        ChildConstraints.Apply(Child, availableSize, padding: Padding);
         var childSize = base.MeasureOverride(availableSize);
         var scale = LayoutHelper.GetLayoutScale(this);
         var width = MathUtils.DipToPx(childSize.Width, scale);

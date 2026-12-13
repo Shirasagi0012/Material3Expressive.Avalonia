@@ -45,8 +45,10 @@ Fill=false 的未用空间不重新分配；无界最大高度改用 Column 自�
 默认 Weight=NaN 表达无 modifier，与已有 ButtonGroupItem API 一致；正无穷按上游转为 Float.MaxValue。
 Alignment 是 Start/Center/End 逻辑位置，宿主内容以 TopStart 放置。
 
-Avalonia `Measure(Size)` 仅表达最大约束；宿主在自己的 MeasureOverride 中消化分配的最小高度，
-Child 按 `0..max` 测量，对应 Box 默认的 `propagateMinConstraints=false`。无权重直接子项按剩余高度测量。
+Avalonia `Measure(Size)` 仅表达最大约束。本轮授权用[共享约束](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)
+把 Fill 的最小高度留在宿主，删除再存一份分配量及其重置逻辑。Child 按 `0..max` 测量，
+对应 Box 默认的 `propagateMinConstraints=false`。无权重直接子项按剩余高度测量。
+原生单一 Content 保留 ContentAlignment，仅传递可用上限。
 
 颜色 Token 经主题绑定提供四个独立有效属性；主题派生颜色后再以普通 Setter 选择当前状态画刷。
 Elevation 是六个非 nullable double 的完整不可变值，主题通过动态 MultiBinding 组装默认组；

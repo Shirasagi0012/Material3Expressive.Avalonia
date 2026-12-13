@@ -29,7 +29,7 @@ public sealed class ContentConstraintCases
         {
             "surface" => new MaterialSurface { Child = child, Background = Brushes.White },
             "clickable" => new ClickableSurface { Content = child, Background = Brushes.White },
-            "card" => new Card { Content = new CardColumn { Children = { child } }, Background = Brushes.White },
+            "card" => new Card { Content = new CardColumn { Children = { child } }, CornerRadius = default, Background = Brushes.White },
             _ => throw new ArgumentOutOfRangeException()
         };
         owner.Width = 120;

@@ -53,6 +53,12 @@ public sealed class CardColumn : Panel
         return new Size(Math.Max(width, (_beforeLine + (double)after) / scale), height);
     }
 
+    private static void MeasureItem(Control child, Size available, double minimumHeight = 0)
+    {
+        ChildConstraints.Apply(child, available, new Size(0, minimumHeight));
+        child.Measure(available);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (!Children.OfType<CardColumnItem>().Any(item => item.IsVisible && item.Weight > 0))
@@ -62,8 +68,7 @@ public sealed class CardColumn : Panel
             foreach (var child in Children)
             {
                 var available = new Size(availableSize.Width, Math.Max(0, availableSize.Height - height));
-                if (child is CardColumnItem item) item.MeasureInColumn(available, 0);
-                else child.Measure(available);
+                MeasureItem(child, available);
                 height += child.DesiredSize.Height;
                 naturalWidth = Math.Max(naturalWidth, child.DesiredSize.Width);
             }
@@ -86,8 +91,7 @@ public sealed class CardColumn : Panel
             }
             var available = new Size(availableSize.Width, maxHeight == int.MaxValue
                 ? double.PositiveInfinity : Math.Max(0, maxHeight - fixedHeight) / scale);
-            if (child is CardColumnItem unweighted) unweighted.MeasureInColumn(available, 0);
-            else child.Measure(available);
+            MeasureItem(child, available);
             fixedHeight += Px(child.DesiredSize.Height);
             width = Math.Max(width, child.DesiredSize.Width);
         }
@@ -107,7 +111,7 @@ public sealed class CardColumn : Panel
                 remainder -= correction;
                 var allocation = Math.Max(0, sizes[i] + correction) / scale;
                 var item = weighted[i];
-                item.MeasureInColumn(new Size(availableSize.Width, allocation), item.Fill ? allocation : 0);
+                MeasureItem(item, new Size(availableSize.Width, allocation), item.Fill ? allocation : 0);
                 weightedHeight += Px(item.DesiredSize.Height);
                 width = Math.Max(width, item.DesiredSize.Width);
             }

@@ -35,7 +35,10 @@
                                 BorderThickness="{TemplateBinding BorderThickness}" StateLayerBrush="{TemplateBinding Foreground}"
                                 TextElement.Foreground="{TemplateBinding Foreground}"
                                 TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}">
-              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+              <m3:ConstrainedContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
+                                MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
+                                MaxWidth="{TemplateBinding MaxWidth}" MaxHeight="{TemplateBinding MaxHeight}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />

@@ -653,3 +653,19 @@ ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDe
 
 调用方若按位移累计业务数据，应容许首个增量为 0，不能据此推断未起拖。无需改属性或接线。
 回退此批可恢复旧起点、速度样本和分散常量，双端捕获的桌面环境保持不变。
+
+## 66. 直接内容的尺寸约束（本轮授权）
+
+过去依赖原生 Stretch 和 DesiredSize，避免改写子项设置。Avalonia 12.1.5 的 `Layoutable.ArrangeCore`
+会再用显式宽高，DesiredSize 已被截小也会溢出。[双端用例](../tests/VisualParity/Material3Expressive.Parity/Cases/ContentConstraintCases.cs)
+验证固定 Core 的 32×24 内容在 120×64 的 Surface 中变成 120×64，在 Card 的 Column 中仍为 32×24。
+上限收至 28×20 时两者都缩小。旧最小交互夹具的 38.5 DIP 子项也应服从 29 DIP 的上限。
+
+[ChildConstraints](../src/Material3Expressive/Foundation/ChildConstraints.cs) 在直属父子关系内只为冲突的最小值或最大值
+提供可撤销的 Animation 优先级值。宽高绑定和本地值保留，即使 DesiredSize 没变，宽高与边距改变也会重新计算。
+移出当前父级时释放。覆盖中的同一 Min/Max 属性遵循 Avalonia 优先级，低优先级变化可能到再次测量或撤销时才可见。
+此机制只接入独立 Surface、交互表面、Card 的内容呈现器、CardColumn、权重宿主及 MinimumInteractiveComponent。
+最小交互留白不放大内容。其他模板、第三方容器、主动使用 RenderTransform 的越界绘制保留自己的策略。
+
+直接内容依赖旧的居中效果时，增加一个自主管理对齐的容器，交互表面也可指定内容对齐。
+需要超宽内容时加滚动容器。回退本批恢复原生溢出和 CardColumnItem 的内部高度缓存，调用方的原始尺寸无需还原。

@@ -128,10 +128,11 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
   卸载断开源；外部事件不产生业务操作。模板绘制部分继续由 MaterialSurface 自身释放。
 - 自定义路径 Shape 已接入，完整 Compose semantics 尚未实现。UIA 通过 Custom 类型和 Invoke/SelectionItem/Toggle
   表达上游未指定 role 的语义；屏幕阅读器实际表现未经验证。
-- 原生 ContentPresenter 可以传播 Stretch 分配，但不能令任意显式 Width/Height 子控件服从 Compose
-  Box 的最小约束。该边界不是已接受的语义等价：推荐先明确全库父级最小约束传递能力，
-  不在 Surface 内改写调用者的尺寸属性。例如 Width=120 的 Surface 内部 Width=32 的子节点，
-  Avalonia 保留 32，Compose Modifier.size(32.dp) 在紧约束下可成为 120；变更会影响其他内容容器，待维护者决定。
+- 本轮授权按固定 `Surface.kt` 的 `Box(propagateMinConstraints = true)` 传递内容约束，
+  见[共享决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
+  独立表面处理直接子项。组件模板中作为绘制零件的 MaterialSurface 不接管宿主布局。
+  交互式表面的默认模板把拥有者的实际宽高和上下限绑定给呈现器，最小交互留白留在外层。
+  只有 Stretch 轴传播下限，其余对齐仍允许小内容。
 - 非均匀 Thickness 描边沿用原生绘制。
 - 既有阴影坐标与栅格差异按共享决定的特定范围保留。
 - 各真实桌面后端、设备 DPI 切换和全部调用方组合的视觉一致性未经验证。

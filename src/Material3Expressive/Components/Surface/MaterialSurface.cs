@@ -477,6 +477,10 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // A component template supplies its own content policy. A standalone Surface
+        // is the upstream Box(propagateMinConstraints = true).
+        if (TemplatedParent is null)
+            ChildConstraints.Apply(Child, availableSize, LayoutHelper.ApplyLayoutConstraints(this, default), Padding);
         _chrome.Measure(availableSize);
         var desired = _chrome.DesiredSize;
         _interactionOverlay.Measure(desired);
