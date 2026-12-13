@@ -85,6 +85,9 @@
 | 表盘节点、指针与作用域 | `bbb852c4` 显式结束仍挂载的测试作用域时，父级先排队，10 项通过。`6dcea9fc` 删除独立标签动画循环，17 项与角度调度复查 9 项通过，反向切换时 48 个标签恢复到参考的 24 个。`5662195a` 补齐鼠标松开前位移，表盘及 RangeSlider 先复现再修复，17 项通过。固定 Core 新场景精确重放旧分钟测试的 16 → 30，含正常拖动和方向切换的 78 个采样时间、角度及刻度均相同。区间滑块的标签显隐仍单列。 |
 | 表盘颜色、刻度反馈和输入高度 | `642ebf1c` 聚焦反馈和选中色按固定 ClockText 接入，13 项与 2 项分隔拖柄回归通过。颜色随刻度提交，UIA 仍即时。`8fe775e2` 并测原生、投影和实排高度后修正探针，中、英、阿萨姆语为 32.5、32、50.25 DIP。`d45cede1` 自动标签采用物理居中，12 项通过，表头文字平移归零，首帧通道差从 221 降至 17。键盘套件还含不同默认色和字形，字体声明仍不可比。[表盘证据](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
 | 徽标与卡片列的分数像素居中 | `c683c775` 两组件内部坐标原本一致。共享测试宿主改用 MaterialCenter 后修复 RTL 整组 0.25 DIP 偏移。检查 58 处调用，迁移 3 处 Grid 假定。矩形与 Chip 夹具 6 项通过，双向徽标、卡片列和 3 个受影响的重挂及配色用例 28 帧全等。[迁移](../tests/VisualParity/AUTHORING.md) |
+| Surface、Card 与最小交互尺寸 | `89c173fd` 补上显式尺寸的真实双端探针，`8786d532` 让 Surface 直接内容遵守上下限，Card 列与最小交互尺寸容器只限制可用上限。移除权重宿主的重复高度缓存。32 项定向通过，双向紧约束、放宽和重新分配等 19 例 65 个样本全等。[规则与迁移](DECISIONS.md#66-直接内容的尺寸约束本轮授权) · [绑定与重挂](../tests/Material3Expressive.Tests/ContentConstraintTests.cs) |
+| 按钮模板的内部上限 | `2393b0f1` 复现 5 种按钮在 78×50 空间里仍按 124×68 绘制。13 处模板改由布局根绑定实际尺寸、上下限，去掉重复声明。17 + 16 项定向通过，7 个场景 15 个样本全等。[分层边界](../tests/Material3Expressive.Tests/ButtonLayoutConstraintTests.cs) |
+| ButtonGroup 分配与桌面描述 | `7ebdbbad` 在外框相同的项目上证实根控件的 24 与 64 高度差。`1e282672` 直接传约束，删除继承属性及按钮反查接口。复现取消权重后卡在 53 的问题，补验 21、74、12 的连续变化。13 项通过，4 个显式内容及最大高度、权重、溢出回归均对齐。`398d79fb` 消除单独的地区回退规则，7 张译表与固定 Core 核对，8 项通过。按压反馈和字形另查。[迁移](../src/Material3Expressive/Components/ButtonGroup/README.md) |
 
 ### 两条独立修改路径
 
@@ -100,7 +103,7 @@
 | 场景 | 证据与下一步 |
 | --- | --- |
 | **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
-| **尺寸约束、轮廓与基线** | Surface/Card 及 MinimumInteractiveComponent 中的显式宽度在紧约束下可与 Core 不同，调整会影响其他内容容器。Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[最小尺寸夹具](../tests/VisualParity/Material3Expressive.Parity/Cases/MinimumInteractiveComponentCases.cs) · [Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md) · [Card](../src/Material3Expressive/Components/Card/INTERNALS.md) · [FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
+| **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
 
