@@ -66,7 +66,7 @@ public partial class AppBarScrollScope
         foreach (var scope in scopes)
         {
             scope.InterruptUiAnimations();
-            scope.Register(run);
+            ((IAppBarDragScope)scope).Register(run);
         }
         try
         {
@@ -101,7 +101,7 @@ public partial class AppBarScrollScope
         }
         finally
         {
-            foreach (var scope in scopes) scope.Unregister(run);
+            foreach (IAppBarDragScope scope in scopes) scope.Unregister(run);
         }
     }
 }

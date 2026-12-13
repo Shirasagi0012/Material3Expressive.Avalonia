@@ -6,7 +6,8 @@
 
 ## 整体分层与目录职责
 
-系统采用单向依赖结构，职责划分如下：
+组件之间按实际职责单向依赖。宿主负责组合它知道的子组件，公共呈现器接收配置和局部行为，基础层不能依赖具体组件。
+`dotnet test tests/Material3Expressive.Tests --filter FullyQualifiedName~ComponentDependencyTests` 从已编译程序集的类型引用和 PDB 源路径检查反向依赖及环，失败信息列出每条边的类型。范围是有源码定位的 C# 类型，纯声明、资源键、反射、XAML 模板与外部消费者仍需查调用方和对应夹具。见 [本轮边界决定](DECISIONS.md#46-组件依赖与滚动宿主)。
 
 | 位置 | 核心职责 |
 | --- | --- |

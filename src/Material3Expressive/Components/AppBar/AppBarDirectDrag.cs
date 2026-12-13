@@ -7,6 +7,15 @@ using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
 
+// Direct gestures can interrupt a containing scroll and register their own settle,
+// without knowing how the containing screen discovers bars or draws its content.
+internal interface IAppBarDragScope
+{
+    void Interrupt();
+    void Register(CancellationTokenSource run);
+    void Unregister(CancellationTokenSource run);
+}
+
 // Both AppBar.kt draggable blocks update heightOffset directly, then run the same settle path.
 internal sealed class AppBarDirectDrag : IDisposable
 {
@@ -27,7 +36,7 @@ internal sealed class AppBarDirectDrag : IDisposable
             () =>
             {
                 _run?.Cancel();
-                foreach (var scope in owner.GetVisualAncestors().OfType<AppBarScrollScope>())
+                foreach (var scope in owner.GetVisualAncestors().OfType<IAppBarDragScope>())
                     scope.Interrupt();
             },
             (delta, _) =>
@@ -49,7 +58,7 @@ internal sealed class AppBarDirectDrag : IDisposable
                 _run = new CancellationTokenSource();
                 var run = _run;
                 var scopes = owner.GetVisualAncestors()
-                    .OfType<AppBarScrollScope>()
+                    .OfType<IAppBarDragScope>()
                     .ToArray();
                 foreach (var scope in scopes)
                     scope.Register(run);

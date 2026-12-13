@@ -46,7 +46,7 @@ internal sealed class AppBarWithSearchLayout : Decorator
         _color.ValueChanged += Paint;
         Paint(_color.Value);
         _gesture = new AppBarVerticalGesture(() => _behavior?.DirectDragEnabled == true,
-            () => { _behavior?.Interrupt(); this.FindAncestorOfType<AppBarScrollScope>()?.Interrupt(); },
+            () => { _behavior?.Interrupt(); this.GetVisualAncestors().OfType<IAppBarDragScope>().FirstOrDefault()?.Interrupt(); },
             (delta, _) => { if (_behavior is not { } behavior) return default; var before = behavior.State.ScrollOffset; behavior.State.ScrollOffset += delta; return new Vector(0, behavior.State.ScrollOffset - before); },
             (velocity, gestureId, cancelled) => { if (_behavior is { } behavior && _scope is { } scope) _ = scope.Launch(ct => behavior.SettleAsync(cancelled ? 0 : velocity, ct), "Search app bar drag settle"); }, directDrag: true);
         GestureRecognizers.Add(_gesture);

@@ -7,7 +7,7 @@ using SmoothScroll.Avalonia.Controls;
 namespace Material3Expressive.Components;
 
 /// <summary>Connects a screen's main SmoothScroll viewport to its AppBars. Embedded viewports scroll independently.</summary>
-public partial class AppBarScrollScope : Decorator
+public partial class AppBarScrollScope : Decorator, IAppBarDragScope
 {
     public static readonly StyledProperty<TopAppBarScrollBehavior?> TopScrollBehaviorProperty =
         AvaloniaProperty.Register<AppBarScrollScope, TopAppBarScrollBehavior?>(nameof(TopScrollBehavior));
@@ -223,8 +223,8 @@ public partial class AppBarScrollScope : Decorator
             run.Cancel();
     }
 
-    internal void Register(CancellationTokenSource run) => _runs.Add(run);
-    internal void Unregister(CancellationTokenSource run) => _runs.Remove(run);
+    void IAppBarDragScope.Register(CancellationTokenSource run) => _runs.Add(run);
+    void IAppBarDragScope.Unregister(CancellationTokenSource run) => _runs.Remove(run);
 }
 
 // Observe the actual template children, including those built by data templates.
