@@ -4,7 +4,7 @@
 
 ## 基础用法
 
-完成公共主题和动画初始化后，给字段有限高度，并在代码或 ViewModel 中创建状态：
+加载公共主题后，给字段有限高度，并在代码或 ViewModel 中创建状态：
 
 ```xml
 <m3:ScrollField xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"

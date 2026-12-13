@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 
@@ -15,7 +14,6 @@ public partial class TextFieldDemo : Window
     private MaterialInteractionEvent.Focus? _previewFocus;
     public TextFieldDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         StateEditor.LineLimits = StatePreview.LineLimits = TextFieldLineLimits.MultiLine(2, 4);
         BookingCode.LineLimits = TextFieldLineLimits.SingleLine;

@@ -18,8 +18,8 @@
                               LeadingContent="{m3:Symbol Article}"
                               GroupIndex="1"
                               GroupCount="3" />
-        <m3:SegmentedListItem Content="Initialize AnimationScope per Window"
-                              SupportingContent="Call AnimationScope.Initialize(this) before InitializeComponent()."
+        <m3:SegmentedListItem Content="Use the shared animation clock"
+                              SupportingContent="Each window creates its clock on demand. Initialize early only for a custom clock."
                               LeadingContent="{m3:Symbol Settings}"
                               GroupIndex="2"
                               GroupCount="3" />

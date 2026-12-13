@@ -58,7 +58,7 @@
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
       <Setter Property="Template" x:DataType="dialogModels:ManagedFileChooserViewModel">
         <ControlTemplate>
-          <m3:ManagedFileChooserRoot Background="{TemplateBinding Background}"
+          <Border Background="{TemplateBinding Background}"
                                     TextElement.Foreground="{TemplateBinding Foreground}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
@@ -221,7 +221,7 @@
                 </DockPanel>
               </Grid>
             </Grid>
-          </m3:ManagedFileChooserRoot>
+          </Border>
         </ControlTemplate>
       </Setter>
     </ControlTheme>

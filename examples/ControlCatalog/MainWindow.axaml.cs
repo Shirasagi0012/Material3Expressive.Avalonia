@@ -4,7 +4,6 @@ using Avalonia.Controls.Notifications;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using ControlCatalog.Models;
 using ControlCatalog.Pages;
 using ControlCatalog.Services;
@@ -35,7 +34,6 @@ public partial class MainWindow : Window
 
     public MainWindow(CatalogEnvironment environment, string? initialRoute = null)
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
 
         _environment = environment;

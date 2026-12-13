@@ -33,7 +33,6 @@ public partial class CarouselDemo : Window
     }
     public CarouselDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         // Masking consumes UI layout coordinates. These viewports deliberately use the native
         // physical presenter; the global SmoothScroll theme moves visuals on the compositor.

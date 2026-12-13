@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Typography;
 
@@ -17,7 +16,6 @@ public partial class SnackbarDemo : Window
 
     public SnackbarDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         CompositeMessage.LayoutUpdated += (_, _) =>
         {

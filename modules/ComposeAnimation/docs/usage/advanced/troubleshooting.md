@@ -25,9 +25,9 @@ if (result.EndReason != AnimationEndReason.Finished) return;
 
 **症状**：设置了 `Animated.Properties` 或内容切换没有动画效果，也看不到异常。
 
-**原因**：未初始化根环境、规格失败或帧源失败。
+**原因**：控件尚未挂载、规格失败或帧源失败。
 
-**解决**：在加载 XAML 或设置 Content 前调用 `AnimationScope.Initialize`，保存根 Scope 并监听 `AnimationFailed`：
+**解决**：确认控件已挂载。用 `AnimationScope.GetRoot(window)` 取得根 Scope 并监听 `AnimationFailed`：
 
 ```csharp
 root.AnimationFailed += (_, failure) => Log(failure.Host, failure.OperationLabel, failure.Exception);

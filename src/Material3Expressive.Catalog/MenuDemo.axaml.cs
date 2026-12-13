@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Interaction;
@@ -22,7 +21,7 @@ public partial class MenuDemo : Window
     }
     public MenuDemo()
     {
-        AnimationScope.Initialize(this); InitializeComponent();
+        InitializeComponent();
         FirstGroup.Shapes = MenuDefaults.GroupShape(0, 2); LastGroup.Shapes = MenuDefaults.GroupShape(1, 2);
         ReadOnlyItem.Shapes = NameItem.Shapes = MenuDefaults.ItemShape(0, 2);
         DetailsItem.Shapes = DateItem.Shapes = MenuDefaults.ItemShape(1, 2);

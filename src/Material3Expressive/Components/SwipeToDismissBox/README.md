@@ -1,7 +1,7 @@
 # SwipeToDismissBox
 
 横向拖动前景以露出固定背景。组件只报告消除完成，不自动从集合移除内容。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，每个窗口需有动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 实现及验证边界见 [INTERNALS](INTERNALS.md)。
 
 ## 基础用法

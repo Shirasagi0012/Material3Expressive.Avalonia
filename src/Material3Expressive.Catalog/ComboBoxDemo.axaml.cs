@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 
@@ -14,7 +13,6 @@ public partial class ComboBoxDemo : Window
 {
     public ComboBoxDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         var optionSource = new MaterialInteractionSource();
         MenuAppearance.SetInteractionSource(SelectionPreview, optionSource);

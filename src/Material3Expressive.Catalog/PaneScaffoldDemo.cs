@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
@@ -19,7 +18,6 @@ public partial class PaneScaffoldDemo : Window
 
     public PaneScaffoldDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         var windowEdges = new PaneMarginRuler();
         foreach (var pane in new[] { Mail.ListPane, Mail.DetailPane, Mail.ExtraPane, Trip.MainPane, Trip.SupportingPane })

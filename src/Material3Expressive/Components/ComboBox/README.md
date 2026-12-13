@@ -3,7 +3,7 @@
 在原生 Avalonia `ComboBox` 上提供 Material Filled / Outlined 外观，以及只读 Exposed Dropdown Menu 的单组菜单。
 选择、文本匹配、键盘、滚轮和自动化仍由 `ComboBox` 管理。
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题、字体和窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题和字体。
 实现与移植依据见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例

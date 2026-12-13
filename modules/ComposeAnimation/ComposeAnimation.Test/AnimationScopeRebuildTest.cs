@@ -346,7 +346,7 @@ public sealed class AnimationScopeRebuildTest
     });
 
     [Fact]
-    public Task GetRoot_ReturnsTheExistingRoot_WithoutCreatingOrReparenting() => OnUi(() =>
+    public Task GetRoot_ReusesAnExplicitRoot_WithoutCreatingAControlScopeOrReparenting() => OnUi(() =>
     {
         var control = new Border();
         var window = Show(new StackPanel { Children = { control } });
@@ -359,7 +359,10 @@ public sealed class AnimationScopeRebuildTest
         Assert.Same(root, AnimationScope.Get(control).Diagnostics.Parent);
         using var shared = root.CreateChild("Shared");
         Assert.Same(root, shared.Diagnostics.Parent);
-        Assert.Throws<InvalidOperationException>(() => AnimationScope.GetRoot(new Window()));
+        var other = new Window();
+        Assert.NotSame(root, AnimationScope.GetRoot(other));
+        Assert.Null(other.GetValue(AnimationScope.ScopeProperty));
+        other.Close();
         window.Close();
     });
 

@@ -137,7 +137,7 @@ border.Animate(new AnimatedDouble
 
 ### 根环境、调速与吸附
 
-在窗口加载 XAML 或设置 Content 之前调用 `AnimationScope.Initialize(window, myClock)`；省略 myClock 使用默认 UI 帧源。同根所有消费者自动共享按需请求，不支持运行中换钟。
+使用自定义帧源时，在窗口加载 XAML 或设置 Content 之前调用 `AnimationScope.Initialize(window, myClock)`。默认 UI 帧源按需创建。同根所有消费者自动共享按需请求，不支持运行中换钟。
 
 `AnimationScope.SetDurationScale(demo, 4)` 让该子树以 0.25× 播放，根时间戳保持原值。`await Animated.SnapToTargetAsync(border, Visual.OpacityProperty)` 立即结束当前属性动画并释放其贡献，直接显示当前基础目标；不修改声明、Spec、底层绑定或样式。同目标也会立即结束，之后的目标变化仍按声明播放。
 

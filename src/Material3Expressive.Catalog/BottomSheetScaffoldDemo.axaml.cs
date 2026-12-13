@@ -8,7 +8,7 @@ namespace Material3Expressive.Catalog;
 
 public partial class BottomSheetScaffoldDemo : Window
 {
-    public BottomSheetScaffoldDemo() { AnimationScope.Initialize(this); InitializeComponent(); }
+    public BottomSheetScaffoldDemo() { InitializeComponent(); }
     private async void OnExpand(object? sender, RoutedEventArgs e) => await Run(Scaffold.State.BottomSheetState.ExpandAsync());
     private async void OnCollapse(object? sender, RoutedEventArgs e) => await Run(Scaffold.State.BottomSheetState.PartialExpandAsync());
     private async void OnSnackbar(object? sender, RoutedEventArgs e) => await Run(Scaffold.State.SnackbarHostState.ShowSnackbarAsync("A place was saved.", cancellationToken: AnimationScope.Get(this).Lifetime));

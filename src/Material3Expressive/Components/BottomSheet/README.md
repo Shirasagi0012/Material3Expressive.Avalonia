@@ -1,7 +1,7 @@
 # BottomSheet
 
 底部面板提供隐藏、部分展开和展开三个状态。`BottomSheet` 在树内呈现，`BottomSheetScaffold` 组合常驻面板与页面，`ModalBottomSheet` 在窗口覆盖层中提供模态面板、遮罩与焦点约束。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，窗口需要动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 基础用法
 

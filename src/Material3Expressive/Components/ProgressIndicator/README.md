@@ -3,7 +3,7 @@
 四个库控件分别提供普通/波浪、线形/圆形进度：`LinearProgressIndicator`、
 `CircularProgressIndicator`、`LinearWavyProgressIndicator`、`CircularWavyProgressIndicator`。
 每个都支持确定和不确定模式，不使用原生 ProgressBar 的 Theme 切换变体。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括窗口加载内容前的动画初始化。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 维护与算法边界见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例

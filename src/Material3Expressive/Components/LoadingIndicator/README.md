@@ -2,7 +2,7 @@
 
 `LoadingIndicator` 用不断变化的形状表达加载状态；`ContainedLoadingIndicator` 另带容器背景。
 两者是库控件，默认不确定模式，也可让 0～1 进度直接控制形状。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，在窗口加载内容前初始化动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 机制与移植说明见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例

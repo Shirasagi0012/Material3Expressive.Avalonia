@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using SkiaSharp;
 
@@ -14,7 +13,7 @@ public partial class CheckBoxStrokeDemo : Window
     private readonly List<SKPathEffect> _effects = [];
     public CheckBoxStrokeDemo()
     {
-        AnimationScope.Initialize(this); InitializeComponent();
+        InitializeComponent();
         Opened += (_, _) => UpdateEffects();
         PropertyChanged += (_, e) => { if (e.Property.Name == nameof(RenderScaling) && IsVisible) UpdateEffects(); };
         Closed += (_, _) => { foreach (var effect in _effects) effect.Dispose(); _effects.Clear(); };

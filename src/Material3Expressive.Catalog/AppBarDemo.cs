@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using MaterialSymbols;
@@ -32,7 +31,6 @@ public sealed class AppBarDemo : Window
     public AppBarDemo()
     {
         Title = "AppBar"; Width = 820; Height = 680;
-        AnimationScope.Initialize(this);
         var body = new Border { Child = _bodyScroll };
         body.Bind(Border.WidthProperty, new Avalonia.Data.Binding("Bounds.Width") { Source = _screen });
         body.Bind(Border.HeightProperty, new Avalonia.Data.Binding("Bounds.Height") { Source = _screen });

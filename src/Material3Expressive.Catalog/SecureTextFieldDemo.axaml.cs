@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -12,7 +11,6 @@ public partial class SecureTextFieldDemo : Window
 {
     public SecureTextFieldDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         SixDigitPin.InputTransformation = TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
         {

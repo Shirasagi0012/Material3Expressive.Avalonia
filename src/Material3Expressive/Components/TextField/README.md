@@ -3,7 +3,7 @@
 在原生 Avalonia `TextBox` 上提供 Material Filled / Outlined 外观、浮动标签和内容槽。
 文本、选区、撤销重做和输入法仍由 `TextBox` 管理，无需改用新的编辑控件。
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题、字体和窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题和字体。
 实现与移植依据见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例

@@ -4,7 +4,7 @@
 
 ## 基础用法
 
-加载 `MaterialTheme`，窗口按项目约定初始化动画作用域后使用：
+先加载 `MaterialTheme`。
 
 ```xml
 <m3:DockedSearchBar xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
@@ -170,7 +170,7 @@ Catalog 搜索弹层示例提供“切角 / 默认形状”切换。若需整次
 
 全屏的 `WindowInsets` 为物理左/上/右/下安全边距，桌面默认零；排除祖先已经消费的边距，再把消费结果传递给嵌套内容。顶部边距随进度插值，左右和底部边距保留上游布局顺序。全屏内的空白区域不会触发外部关闭。contained 表面默认 SurfaceContainerLow，输入颜色由输入槽配置。
 
-`new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到已初始化动画作用域的窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。
+`new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。
 
 `CreateWithGap(initialValue)` 改用 DefaultSpatial 展开、FastSpatial 收起，内容进入为 50ms 延迟后的 100ms 淡入，退出为 100ms 淡出；`CreateContained(initialValue)` 的主进度两个方向均为 FastSpatial。两个工厂的运动配置继续响应主题 Token。
 

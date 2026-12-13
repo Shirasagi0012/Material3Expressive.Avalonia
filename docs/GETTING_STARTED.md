@@ -173,12 +173,13 @@ internal static class Program
 
 ### MainWindow.axaml.cs
 
-每个 TopLevel 窗口在加载 XAML 或内容前初始化动画作用域。不要把下面的调用遗漏为纯主题配置，
-也不要为每个 Button / TextBox 各建根作用域。
+普通窗口首次使用动效时自动建立共享时钟。已在加载内容前调用 `AnimationScope.Initialize(this)` 的应用可以保留原调用。
+需要自定义帧源或延时调度器时，在加载 XAML 或设置内容前调用一次 `AnimationScope.Initialize(this, source, timeProvider)`。
+首次使用后无法换钟。需要订阅错误或配置策略时使用 `AnimationScope.GetRoot(this)`，
+它也会按需初始化，不能再用异常探测是否已有时钟。
 
 ```csharp
 using Avalonia.Controls;
-using ComposeAnimation;
 
 namespace HelloMaterial;
 
@@ -186,7 +187,6 @@ public partial class MainWindow : Window
 {
     public MainWindow()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
 }

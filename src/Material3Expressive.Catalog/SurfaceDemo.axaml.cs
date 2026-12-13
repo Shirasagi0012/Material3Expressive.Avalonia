@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -10,7 +9,6 @@ public partial class SurfaceDemo : Window
     private int _opens;
     public SurfaceDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         CutRtl.IsCheckedChanged += (_, _) => CutExamples.FlowDirection = CutRtl.IsChecked == true
             ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight;
