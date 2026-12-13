@@ -20,7 +20,8 @@ data class ButtonGroupConfig(
     val arrangement: String = "SpacedBy", val weights: String = "none", val alignment: String = "Top",
     val content: String = "blocks", val action: String = "none", val pressIndex: Int = 1,
     val ratio: Double = .15, val compression: Double = 24.0, val checked: Boolean = false, val spacingAlignment: String = "Left",
-    val groupHeight:Int=-1,val minimumHeight:Int=0,val maximumHeight:Int=-1,val unboundedWidth:Boolean=false
+    val groupHeight:Int=-1,val minimumHeight:Int=0,val maximumHeight:Int=-1,val unboundedWidth:Boolean=false,
+    val explicitBounds: Boolean = false
 )
 
 @ParitySuite("button-group")
@@ -105,7 +106,8 @@ class ButtonGroupCases {
                                             modifier = modifier.then(items[index].modifier())
 
                                             if (config.content == "blocks") {
-                                                Box(modifier.size(size.first.dp, size.second.dp).background(Color.Blue))
+                                                val marker = if (config.explicitBounds) contentMarkers[index].modifier() else Modifier
+                                                Box(modifier.size(size.first.dp, size.second.dp).then(marker).background(Color.Blue))
                                             } else {
                                                 val content: @Composable RowScope.() -> Unit = {
                                                     Box(Modifier.size(listOf(32, 48, 24)[index].dp, 16.dp)
@@ -161,7 +163,7 @@ class ButtonGroupCases {
                     items.forEachIndexed { index, probe ->
                         if (probe.coordinates != null) {
                             points.add(ProbePoint("item-$index", "item", "group", probe.geometry().filter { it.name == "box" || it.name == "size" }))
-                            if (config.content != "blocks")
+                            if (config.content != "blocks" || config.explicitBounds)
                                 points.add(ProbePoint("content-$index", "content", "item-$index", contentMarkers[index].geometry()
                                     .filter { it.name == "box" || it.name == "size" }))
                         }
