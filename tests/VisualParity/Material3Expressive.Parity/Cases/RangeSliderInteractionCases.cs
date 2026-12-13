@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -57,8 +58,7 @@ public sealed class RangeSliderInteractionCases
         var c = writer.Metadata.ReadConfig<RangeSliderInteractionConfig>();
         await using var host = new AvaloniaHost(writer, 320, 192);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseSurface] = Color.Parse("#322F35");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse("#FEF7FF");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.InverseSurface, Sys.Color.Surface);
         var sources = new[] { new MaterialInteractionSource(), new MaterialInteractionSource() };
         var logs = new[] { new EventLog(), new EventLog() };
         for (int i = 0; i < 2; i++) sources[i].Interaction += logs[i].Receive;

@@ -12,6 +12,7 @@ using Material3Expressive.TestSupport;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Tokens;
 using ComposeAnimation;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -222,8 +223,7 @@ public sealed class AppBarCases
             _host = host; _config = config;
             CaseDefaults.SetThemeColors(host, config.Dark);
             host.Window.Resources[MaterialTokens.Sys.Color.Surface] = Color.Parse(config.Dark ? "#141218" : "#FFF7FF");
-            host.Window.Resources[MaterialTokens.Sys.Color.SurfaceContainer] = Color.Parse(config.Dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[MaterialTokens.Sys.Color.SurfaceTint] = Color.Parse(config.Dark ? "#D0BCFF" : "#6750A4");
+            CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceContainer, Sys.Color.SurfaceTint);
             var bottom = config.Variant is "bottom" or "flexibleBottom";
             if (bottom)
             {

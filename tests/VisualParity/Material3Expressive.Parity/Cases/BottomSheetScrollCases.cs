@@ -29,8 +29,7 @@ public sealed class BottomSheetScrollCases
         var c = writer.Metadata.ReadConfig<BottomSheetScrollConfig>();
         await using var host = new AvaloniaHost(writer, 240, 480, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerLow] = Color.Parse("#F7F2FA");
-        host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse("#49454F");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerLow, Sys.Color.OnSurfaceVariant);
         host.Window.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var state = new SheetState(c.Action == "fling-down" ? SheetValue.Expanded : SheetValue.PartiallyExpanded);
         var viewer = new ScrollViewer

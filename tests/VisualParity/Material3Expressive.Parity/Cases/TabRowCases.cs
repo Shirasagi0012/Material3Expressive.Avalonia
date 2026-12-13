@@ -224,7 +224,7 @@ public sealed class TabRowCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Surface);
         }
         public ProbePoint[] Measure()
         {

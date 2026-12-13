@@ -222,9 +222,8 @@ public sealed class ListItemCases
     internal static void SetColors(AvaloniaHost host,bool dark)
     {
         CaseDefaults.SetThemeColors(host,dark);
-        host.Window.Resources[Sys.Color.Surface]=Color.Parse(dark?"#141218":"#FEF7FF");
-        host.Window.Resources[Sys.Color.TertiaryContainer]=Color.Parse(dark?"#633B48":"#FFD8E4");
-        host.Window.Resources[Sys.Color.OnTertiaryContainer]=Color.Parse(dark?"#FFD8E4":"#31111D");
+        CaseDefaults.SetColorRoles(host, dark,
+            Sys.Color.Surface, Sys.Color.TertiaryContainer, Sys.Color.OnTertiaryContainer);
     }
     internal sealed class Marker(Size size):Control
     {

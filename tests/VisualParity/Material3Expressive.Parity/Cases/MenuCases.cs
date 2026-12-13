@@ -248,11 +248,9 @@ public sealed class MenuCases
     internal static void SetColors(AvaloniaHost host, bool dark)
     {
         CaseDefaults.SetThemeColors(host, dark);
-        host.Window.Resources[Sys.Color.Tertiary] = Color.Parse(dark ? "#EFB8C8" : "#7D5260");
-        host.Window.Resources[Sys.Color.OnTertiary] = Color.Parse(dark ? "#492532" : "#FFFFFF");
-        host.Window.Resources[Sys.Color.TertiaryContainer] = Color.Parse(dark ? "#633B48" : "#FFD8E4");
-        host.Window.Resources[Sys.Color.OnTertiaryContainer] = Color.Parse(dark ? "#FFD8E4" : "#31111D");
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
+        CaseDefaults.SetColorRoles(host, dark,
+            Sys.Color.Tertiary, Sys.Color.OnTertiary, Sys.Color.TertiaryContainer,
+            Sys.Color.OnTertiaryContainer, Sys.Color.SurfaceContainer);
     }
     private sealed class MenuNotchedShape : MaterialShape
     {

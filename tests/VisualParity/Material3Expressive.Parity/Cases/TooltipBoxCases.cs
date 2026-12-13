@@ -90,10 +90,9 @@ public sealed class TooltipBoxCases
             names.Register(layers.Name, layers); return layers;
         });
         CaseDefaults.SetThemeColors(host, config.Dark);
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         host.Window.Resources[Sys.Color.Shadow] = Colors.Black;
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(config.Dark ? "#211F26" : "#F3EDF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceContainer);
         var initiallyVisible = !dynamic || config.Action is "outside" or "request" or "resize";
         using var state = new TooltipState(initiallyVisible, config.Persistent, new MutatorMutex());
         // Isolate the long-press recognizer from native pointer-to-keyboard focus.

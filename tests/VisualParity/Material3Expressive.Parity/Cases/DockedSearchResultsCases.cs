@@ -26,8 +26,7 @@ public sealed class DockedSearchResultsCases
     {
         await using var host = new AvaloniaHost(writer, 420, 600);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse("#ECE6F0");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline);
         var demo = new SearchBarDemo();
         var bar = demo.FindControl<DockedSearchBar>("Search")!;
         var field = (SearchBarInputField)bar.InputField!;

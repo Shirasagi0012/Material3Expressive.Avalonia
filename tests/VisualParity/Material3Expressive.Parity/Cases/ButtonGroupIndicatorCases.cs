@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -34,8 +35,7 @@ public sealed class ButtonGroupIndicatorCases
             await using var host = new AvaloniaHost(writer, 200, 144, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
             CaseDefaults.SetThemeColors(host, false);
             host.Window.Resources[Tokens.MaterialTokens.Sys.TypeScale.BodySmall.Font] = new FontFamily($"fonts:{config.Font}#{config.Font}");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.InverseSurface] = Color.Parse("#322F35");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.InverseOnSurface] = Color.Parse("#F5EFF7");
+            CaseDefaults.SetColorRoles(host, false, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
             var state = new ButtonGroupMenuState();
             var indicator = new ButtonGroupOverflowIndicator { MenuState = state, IsEnabled = config.Enabled };
             if (config.Customized)

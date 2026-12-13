@@ -160,7 +160,7 @@ public sealed class ComboBoxCases
                 if (config.Action == "menu-tonal")
                 {
                     host.Window.Resources[Sys.Color.Surface] = background;
-                    host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(config.Dark ? "#D0BCFF" : "#6750A4");
+                    CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceTint);
                 }
                 MaterialComboBox.SetMenuBackground(Box, new SolidColorBrush(background));
                 MaterialComboBox.SetMenuBorderBrush(Box, Brushes.Blue);
@@ -228,9 +228,7 @@ public sealed class ComboBoxCases
         public void Theme(bool dark)
         {
             MenuCases.SetColors(host, dark);
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse(dark ? "#36343B" : "#E6E0E9");
-            host.Window.Resources[Sys.Color.Error] = Color.Parse(dark ? "#F2B8B5" : "#B3261E");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest, Sys.Color.Error);
         }
 
         public ProbePoint[] Measure()

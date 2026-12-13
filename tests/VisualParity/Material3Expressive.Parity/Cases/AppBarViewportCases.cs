@@ -5,6 +5,7 @@ using Avalonia.Media;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Tokens;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -30,7 +31,7 @@ public sealed class AppBarViewportCases
         var c = writer.Metadata.ReadConfig<AppBarViewportConfig>();
         await using var host = new AvaloniaHost(writer, 320, 300, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[MaterialTokens.Sys.Color.SurfaceContainer] = Color.Parse("#F3EDF7");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainer);
         var top = new TopAppBarScrollBehavior(c.Mode switch
         {
             "pinned" => TopAppBarScrollMode.Pinned, "enter" => TopAppBarScrollMode.EnterAlways,

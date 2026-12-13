@@ -72,6 +72,14 @@ TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别
 不得在子元素上写死预期颜色。双端使用相同的逻辑尺寸和几何定义。
 空内容仅用于容器、最小尺寸等适合的场景，不作为全部用例的统一夹具。
 
+固定的桌面 `lightColorScheme()` / `darkColorScheme()` 输入取自
+[CaseDefaults.Palette.g.cs](Material3Expressive.Parity/Cases/CaseDefaults.Palette.g.cs)。
+`CaseDefaults.SetThemeColors(host, dark)` 设置主题和通用角色。指定额外角色时例如
+`CaseDefaults.SetColorRoles(host, dark, Sys.Color.Surface, Sys.Color.Outline)`。
+仅固定参考也使用这些输入的角色。自定义配色仍在各用例定义，测量平台主题时保留原角色。
+参考端使用默认 `surfaceTint = primary`，显式覆盖 primary 时同步检查其依赖项。
+[生成与核验](DECISIONS.md#桌面默认配色本轮授权)不需要运行截图。
+
 固定尺寸用于排除与目标无关的测量依赖，不得固定正在验证的结果：
 
 | 验证目标 | 构造要求 |

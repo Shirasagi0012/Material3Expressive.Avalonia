@@ -28,8 +28,7 @@ public class InlineSearchBarCases
         var config = writer.Metadata.ReadConfig<InlineSearchBarConfig>();
         await using var host = new AvaloniaHost(writer, 320, 224);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse("#ECE6F0");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline);
         var input = new Border { MinWidth = 120, Height = 40, Child = new Border { Width = 16, Height = 12, Background = Brushes.Magenta,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0) } };
         var results = new Border { Height = 58, Background = Brushes.Blue };

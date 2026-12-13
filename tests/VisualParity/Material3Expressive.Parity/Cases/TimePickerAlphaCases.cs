@@ -33,7 +33,7 @@ public sealed class TimePickerAlphaCases
         await using var host = new AvaloniaHost(writer, 360, 480);
         CaseDefaults.SetThemeColors(host, false);
         CaseDefaults.SetPrimaryContainerColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest);
         host.Window.Resources[Comp.TimePicker.ClockDialUnselectedLabelTextColor] = Colors.Red;
         var picker = new TimePicker { SelectedTime = new(0, 0), Is24Hour = false, Margin = new Thickness(16), Opacity = c.ParentAlpha };
         var root = new StackPanel { Background = Brushes.White, Children = { picker } };

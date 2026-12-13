@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -31,8 +32,7 @@ public sealed class MenuInteractionSourceCases
         var c = writer.Metadata.ReadConfig<MenuSourceConfig>();
         await using var host = new AvaloniaHost(writer, 240, 128);
         MenuCases.SetColors(host, false);
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurfaceVariant] = Color.Parse("#49454F");
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse("#1D1B20");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.OnSurfaceVariant, Sys.Color.OnSurface);
         Control control = c.Kind switch
         {
             "combo-baseline" => new ComboBoxItem { Theme = (ControlTheme)host.Window.FindResource("MaterialBaselineComboBoxItemTheme")! },

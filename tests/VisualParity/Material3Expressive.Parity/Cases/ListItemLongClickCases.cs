@@ -34,9 +34,8 @@ public sealed class ListItemLongClickCases
         var config = writer.Metadata.ReadConfig<ListItemLongClickConfig>();
         await using var host = new AvaloniaHost(writer, 320, 180);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.Surface] = Color.Parse("#FEF7FF");
-        host.Window.Resources[Sys.Color.TertiaryContainer] = Color.Parse("#FFD8E4");
-        host.Window.Resources[Sys.Color.OnTertiaryContainer] = Color.Parse("#31111D");
+        CaseDefaults.SetColorRoles(host, false,
+            Sys.Color.Surface, Sys.Color.TertiaryContainer, Sys.Color.OnTertiaryContainer);
         ListItem item = config.Segmented ? new SegmentedListItem() : new ListItem();
         item.Width = 280;
         item.HorizontalAlignment = HorizontalAlignment.Center;

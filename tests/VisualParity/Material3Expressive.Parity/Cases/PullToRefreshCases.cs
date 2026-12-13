@@ -59,9 +59,8 @@ public sealed class PullToRefreshCases
         var c = writer.Metadata.ReadConfig<PullToRefreshConfig>();
         await using var host = new AvaloniaHost(writer, 240, 320, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(c.Dark ? "#4F378B" : "#EADDFF");
-        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(c.Dark ? "#EADDFF" : "#21005D");
+        CaseDefaults.SetColorRoles(host, c.Dark,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.PrimaryContainer, Sys.Color.OnPrimaryContainer);
         IPullToRefreshState state = c.ExternalState ? new ExternalPullState((float)c.Fraction)
             : c.CustomMotion ? new CustomPullMotionState() : new PullToRefreshState((float)c.Fraction);
         PullToRefreshIndicatorBox indicator = c.Kind switch

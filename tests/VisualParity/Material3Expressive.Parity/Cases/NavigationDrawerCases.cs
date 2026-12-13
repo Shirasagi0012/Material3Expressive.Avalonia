@@ -217,12 +217,9 @@ public sealed class NavigationDrawerCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(_host, dark);
-            _host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            _host.Window.Resources[Sys.Color.SurfaceContainerLow] = Color.Parse(dark ? "#1D1B20" : "#F7F2FA");
-            _host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            _host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            _host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            _host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
+            CaseDefaults.SetColorRoles(_host, dark,
+                Sys.Color.Surface, Sys.Color.SurfaceContainerLow, Sys.Color.OnSurface,
+                Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer, Sys.Color.OnSurfaceVariant);
         }
         public ProbePoint[] Measure()
         {

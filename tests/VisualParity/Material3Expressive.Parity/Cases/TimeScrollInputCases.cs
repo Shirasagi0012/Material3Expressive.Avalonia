@@ -35,8 +35,7 @@ public sealed class TimeScrollInputCases
         var c = writer.Metadata.ReadConfig<TimeScrollInputConfig>();
         await using var host = new AvaloniaHost(writer, 420, 240, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
-        host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Colors.White;
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Outline, Sys.Color.SurfaceContainerLowest);
         if (c.FixedPeriodColors) CaseDefaults.SetPrimaryContainerColors(host, false);
         var picker = new TimeScroll { Is24Hour = c.Clock24, SelectedTime = new(23, 59), Margin = new Thickness(16),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,

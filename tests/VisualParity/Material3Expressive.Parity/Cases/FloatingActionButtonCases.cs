@@ -226,10 +226,9 @@ public sealed class FloatingActionButtonCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(dark ? "#4F378B" : "#EADDFF");
-            host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(dark ? "#EADDFF" : "#21005D");
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.PrimaryContainer, Sys.Color.OnPrimaryContainer, Sys.Color.Surface,
+                Sys.Color.SurfaceTint);
         }
         public ProbePoint[] Measure()
         {

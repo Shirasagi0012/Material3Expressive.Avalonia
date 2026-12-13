@@ -35,8 +35,7 @@ public sealed class DockedSearchBarCases
         var c = writer.Metadata.ReadConfig<DockedSearchBarConfig>();
         await using var host = new AvaloniaHost(writer, c.HostWidth, c.HostHeight);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse(c.Dark ? "#938F99" : "#79747E");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline);
         var input = new Border { Height = 56, Child = new Border { Width = 24, Height = 24, Margin = new Thickness(16, 0),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Magenta } };
         var content = new ResultsMarker { PreferredHeight = c.ContentHeight };

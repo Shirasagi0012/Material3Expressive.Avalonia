@@ -101,3 +101,14 @@ Avalonia 12.1.5 在相邻视觉对象镜像策略不同时设置 HasMirrorTransf
 `dynamic.remeasure` 在两端都直接修改已挂载子项测量时读取的值。过去 C# 两例都走第二条路径。
 工具栏侧项同样复用实际模板的固定内容槽，与 Core 的组合作用域保持一致。
 输入时刻、取样、图像和测量标准不变。直接替换整个 AnimatedVisibility.Content 的释放语义由动画模块单测验证。
+
+## 桌面默认配色（本轮授权）
+
+此前 82 个文件分别复制固定明暗值。以固定 Core 的 ColorScheme.kt 形参默认值为准，
+依次展开 ColorLightTokens、ColorDarkTokens 和 PaletteTokens。固定 AndroidX 与 Core 的
+47 组令牌引用相同，另有 SurfaceTint 引用 Primary。生成的 48 对颜色只供应视觉试件。
+每个场景仍持有取哪些角色、何时写入和自定义哪些颜色的决定。未选择的角色沿用原本的来源。
+
+在仓库根目录执行 `./scripts/SyncParityColors.ps1 -CoreRepo D:\source\compose-multiplatform-core`
+核对已签入的表。核实升级后才加 `-Update`。普通运行不访问上游。新增用例直接使用
+[按角色赋值](AUTHORING.md)入口。回退时按每个调用点的顺序重新展开所属角色的明暗字面量。

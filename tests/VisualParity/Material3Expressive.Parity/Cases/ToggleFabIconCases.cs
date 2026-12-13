@@ -43,8 +43,7 @@ public sealed class ToggleFabIconCases
         var c = writer.Metadata.ReadConfig<ToggleFabIconConfig>();
         await using var host = new AvaloniaHost(writer, 200, 180);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.PrimaryContainer] = Color.Parse("#EADDFF");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnPrimaryContainer] = Color.Parse("#21005D");
+        CaseDefaults.SetPrimaryContainerColors(host, false);
         var drawing = new DrawingGroup();
         drawing.Children.Add(new GeometryDrawing { Brush = Brushes.Red, Geometry = new RectangleGeometry(new Rect(0, 0, 20, 16)) });
         drawing.Children.Add(new GeometryDrawing { Brush = new SolidColorBrush(Color.FromArgb(128, 0, 0, 255)), Geometry = new RectangleGeometry(new Rect(12, 0, 20, 8)) });

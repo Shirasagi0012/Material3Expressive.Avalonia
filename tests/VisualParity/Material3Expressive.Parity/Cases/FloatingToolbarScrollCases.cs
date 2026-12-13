@@ -33,8 +33,7 @@ public sealed class FloatingToolbarScrollCases
         var c = writer.Metadata.ReadConfig<FloatingToolbarScrollConfig>();
         await using var host = new AvaloniaHost(writer, 280, 320, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse("#F3EDF7");
-        host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse("#49454F");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainer, Sys.Color.OnSurfaceVariant);
         host.Window.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var viewer = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, IsScrollInertiaEnabled = true,

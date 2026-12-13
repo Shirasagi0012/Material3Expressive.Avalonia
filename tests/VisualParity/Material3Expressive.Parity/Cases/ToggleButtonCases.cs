@@ -138,11 +138,9 @@ public sealed class ToggleButtonCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            host.Window.Resources[Sys.Color.OnSecondary] = Color.Parse(dark ? "#332D41" : "#FFFFFF");
-            host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(dark ? "#E6E0E9" : "#322F35");
-            host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(dark ? "#322F35" : "#F5EFF7");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.SurfaceContainer, Sys.Color.Secondary, Sys.Color.OnSecondary,
+                Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         }
         public ProbePoint[] Measure()
         {

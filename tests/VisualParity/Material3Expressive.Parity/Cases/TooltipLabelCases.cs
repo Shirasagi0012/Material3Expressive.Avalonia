@@ -46,8 +46,7 @@ public sealed class TooltipLabelCases
         var config = writer.Metadata.ReadConfig<TooltipLabelConfig>();
         await using var host = new AvaloniaHost(writer, 256, 192);
         CaseDefaults.SetThemeColors(host, config.Dark);
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         var source = new MaterialInteractionSource();
         var marker = new Marker { PreferredSize = new Size(config.ContentWidth, config.ContentHeight) };
         var tip = new PlainTooltip { Content = marker };

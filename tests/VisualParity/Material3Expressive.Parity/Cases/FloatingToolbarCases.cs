@@ -153,11 +153,9 @@ public sealed class FloatingToolbarCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(dark ? "#4F378B" : "#EADDFF");
-            host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(dark ? "#EADDFF" : "#21005D");
-            host.Window.Resources[Sys.Color.TertiaryContainer] = Color.Parse(dark ? "#633B48" : "#FFD8E4");
-            host.Window.Resources[Sys.Color.OnTertiaryContainer] = Color.Parse(dark ? "#FFD8E4" : "#31111D");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.SurfaceContainer, Sys.Color.PrimaryContainer, Sys.Color.OnPrimaryContainer,
+                Sys.Color.TertiaryContainer, Sys.Color.OnTertiaryContainer);
         }
         public ProbePoint[] Measure()
         {

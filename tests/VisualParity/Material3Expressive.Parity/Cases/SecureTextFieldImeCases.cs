@@ -35,9 +35,7 @@ public sealed class SecureTextFieldImeCases
         var config = writer.Metadata.ReadConfig<SecureImeConfig>();
         await using var host = new AvaloniaHost(writer, 360, 160, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
-        host.Window.Resources[Sys.Color.Error] = Color.Parse("#B3261E");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest, Sys.Color.Error);
         var field = new SecureTextField
         {
             Text = "abc", Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
