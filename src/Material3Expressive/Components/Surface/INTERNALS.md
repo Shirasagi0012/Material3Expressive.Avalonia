@@ -56,7 +56,10 @@ Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteraction
 更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
 
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
-Toggle/Split 的内部选中覆盖按其额外状态接入。Avalonia Border 的自身 Render 不能覆写，且
+Toggle/Split 的内部选中覆盖按其额外状态接入。仅接入 ButtonInteraction 的切换按钮使用上一提交帧的选中值。
+Split 的 :checked 样式可早于 IsCheckedChanged 写入目标形状，不能等到事件发出后才冻结覆盖层。
+未接入该收集器或已经解绑时直接读取 ButtonSurfaceState.IsChecked。
+Avalonia Border 的自身 Render 不能覆写，且
 BorderThickness 会改变内容测量，因此描边不能简单移回 `_chrome` 或 Surface 的前置 Render。
 
 `_chrome` 承担 Child 的逻辑继承关系、Padding、测量和排列，Background 保持为空；

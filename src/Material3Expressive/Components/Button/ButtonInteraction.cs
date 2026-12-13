@@ -142,6 +142,7 @@ internal sealed class ButtonInteraction : IDisposable
         if (_owner is ToggleButton toggle)
             toggle.RemoveHandler(ToggleButton.IsCheckedChangedEvent, CheckedChanged);
         ReleaseSelection();
+        if (_owner is ToggleButton) _surface?.CommitCheckedOverlay(null);
         _controller.ConnectSource(null);
         if (_source is not null) _source.Interaction -= ReceiveInteraction;
         _source = null;

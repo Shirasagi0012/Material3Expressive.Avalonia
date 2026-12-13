@@ -143,7 +143,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private MaterialInteractionController? _interactionController;
     private IDisposable? _interactionAttachment;
     private CheckedOverlay? _checkedOverlay;
-    private bool _showCheckedOverlay;
+    private bool? _committedSelection;
     private AnimatedButtonBorder? _animatedBorder;
     private double _absoluteTonalElevation;
     private Size _shapeSize;
@@ -655,16 +655,19 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     // The native :checked style is the shape animation's target. The overlaid ink
     // belongs to the committed selection and must not delay that target by a frame.
-    internal void CommitCheckedOverlay(bool visible)
+    // Only an attached toggle template owns that snapshot. Direct consumers
+    // (and released templates) keep reading the attached property immediately.
+    internal void CommitCheckedOverlay(bool? visible)
     {
-        if (_showCheckedOverlay == visible) return;
-        _showCheckedOverlay = visible;
+        if (_committedSelection == visible) return;
+        _committedSelection = visible;
         UpdateCheckedOverlay();
     }
 
     private void UpdateCheckedOverlay()
     {
-        var opacity = _showCheckedOverlay ? ButtonSurfaceState.GetCheckedOverlayOpacity(this) : 0;
+        var selected = _committedSelection ?? ButtonSurfaceState.GetIsChecked(this);
+        var opacity = selected == true ? ButtonSurfaceState.GetCheckedOverlayOpacity(this) : 0;
         if (_checkedOverlay is null && opacity > 0)
         {
             _checkedOverlay = new CheckedOverlay
