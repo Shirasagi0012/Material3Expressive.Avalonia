@@ -286,11 +286,8 @@ public class AppBarSmoothScrollTests
     {
         using var clock = new MotionTestClockScope();
         var scene = Show(1200);
-        using var touch = new TouchDevice();
-        void Send(ulong time, RawPointerEventType type, double y) => scene.Window.PlatformImpl!.Input!(
-            new RawTouchEventArgs(touch, time,
-                (IInputRoot)scene.Window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(scene.Window.PlatformImpl)!,
-                type, new Point(250, y), RawInputModifiers.None, 1));
+        using var touch = new HeadlessTouchInput(scene.Window);
+        void Send(ulong time, RawPointerEventType type, double y) => touch.Send(time, type, new Point(250, y));
         try
         {
             var hit = scene.Window.InputHitTest(new Point(250, 90));
@@ -765,11 +762,8 @@ public class AppBarSmoothScrollTests
         scene.Window.SetRenderScaling(density);
         scene.Viewer.IsScrollInertiaEnabled = true;
         Render(scene.Window);
-        using var touch = new TouchDevice();
-        void Send(ulong time, RawPointerEventType type, double y) => scene.Window.PlatformImpl!.Input!(
-            new RawTouchEventArgs(touch, time,
-                (IInputRoot)scene.Window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(scene.Window.PlatformImpl)!,
-                type, new Point(60, y), RawInputModifiers.None, 1));
+        using var touch = new HeadlessTouchInput(scene.Window);
+        void Send(ulong time, RawPointerEventType type, double y) => touch.Send(time, type, new Point(60, y));
         try
         {
             var start = scene.Viewer.TranslatePoint(new Point(60, 150), scene.Window)!.Value.Y;

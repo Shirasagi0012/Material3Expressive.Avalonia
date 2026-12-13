@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -29,6 +30,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
     readonly ManualFrameSource clock = new(Dispatcher.UIThread.VerifyAccess);
     readonly ManualTimeProvider? delayTime;
     readonly HeadlessMouseInput mouseInput;
+    HeadlessTouchInput? touchInput;
     public AnimationTestWindow Window { get; }
     public long TimeUs { get; private set; } = -2000;
     bool hasFrame;
@@ -150,9 +152,17 @@ public sealed class AvaloniaHost : IAsyncDisposable
         return field;
     }
 
+    // Match ComposeHost's scene origin. A raw injection must not introduce a
+    // dispatcher drain between events that the scenario groups in one mutation.
+    ulong PointerTimeMs => checked((ulong)(1000 + Math.Max(0, TimeUs) / 1000));
+    public void SendTouch(RawPointerEventType type, Point position, long pointerId = 1) =>
+        (touchInput ??= new(Window)).Send(PointerTimeMs, type, position, pointerId);
+    public void SendWheel(Point position, Vector delta) => mouseInput.Wheel(PointerTimeMs, position, delta);
+    public void SendMouse(string operation, Point position) => mouseInput.Send(PointerTimeMs, operation, position);
+
     public void Input(string operation, Point position)
     {
-        var pointerTimeMs = checked((ulong)(1000 + Math.Max(0, TimeUs) / 1000));
+        var pointerTimeMs = PointerTimeMs;
         mouseInput.Send(pointerTimeMs, operation, position);
         Dispatcher.UIThread.RunJobs();
 
@@ -214,6 +224,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        touchInput?.Dispose();
         Window.Close();
         try
         {

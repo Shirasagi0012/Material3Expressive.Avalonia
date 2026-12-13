@@ -60,6 +60,13 @@
 | 嵌套的位移、释放及归位 | `6eed63d8` 修复同一笔 60 px 输入丢失 43 px 的问题，`866623c5` 处理父级分页的预消费、惯性中断、零速归位。14 项和 4 项定向通过。`3e172c8f` 另验日历末月纵向和横向两方向的 120 + 44 px。保留各自的布局，理由见[滚轮选择器](../src/Material3Expressive/Components/ScrollField/INTERNALS.md)。 |
 | 跨组件滚动接线 | `f17d68de` 复用应用栏、浮动工具栏、面板和下拉刷新的行为。7 项定向通过，包含 2 倍密度下搜索栏跨界整笔消费。[接入和回退](DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。另复查触摸、平移、滚轮和用户取消的 5 例 141 帧，2 例全等，其余达到原阈值。 |
 | MultiAspect 的可见项、平滑遮罩与示例 | `7dd9b132` 的两种间距边界双端全等。`a4fad99c`、`ecdd1353`、`c27d8a82`、`33a5dc51` 在物理合成帧同步位置、裁剪与视差，覆盖独立解绑、命中和恢复。`70d48412`、`6b411366` 共享轮廓与着色，9 组原生和平滑快照逐字节相等，加 3 项形状回归通过。`8587458e` 的 4 个 smooth 双端用例共 24 帧全部读数相同，12 帧图像全等，12 帧原容差内。`b74db02d` 的三个 Catalog 示例均通过窗口实测。任意 UI 形状和画刷的物理位置快照及回退见[决定 58](DECISIONS.md#58-物理滚动的同步遮罩本轮授权)。 |
+| 测试入口与事件时间 | `ac38eeff` 收回分散在 12 个控件测试及 12 个捕获文件的 Headless 原始输入接线。12 项控件输入和 2 项时钟测试通过，覆盖真实捕获、相同时间戳、越界和取消。`1779687f` 两端从当前场景时间推导毫秒。搜索滚轮、确认对话框全等，滚轮列表和 Tab 拖动在原容差内，时间侧栏仍有上列已说明的 97 ms 选择差。 |
+| 小型 Scrim 的首次触摸、移动和遍历 | `33c7f23b` 复用时段按钮命中搜索，首次触摸的 24 DIP 边缘及父级消费在修改前失败。25 项通过，6 个双端用例 20 帧全等。`f864e069` 用实际模板顺序表达固定 traversalIndex，5 项面板顺序、外部点击与 Escape 回归通过。独立宿主的接线见 [Scrim](../src/Material3Expressive/Components/Scrim/README.md)。真实辅助技术、物理设备仍需另验。 |
+| BottomSheet 中断与越界伸缩 | `7e0ec4b4` 两个层按各自高度共享拉伸算法，5 项回归通过。5 个双端场景 44 帧 offset 全部一致，普通 reverse 全等。两种 expand 的 5 帧实际图像相同，原生矩阵包围盒仍严格不同。用实测比例和顶点按 Core 运算复现坐标，保留原生 Double 合成及原始 different 结果。[取舍和重审条件](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
+| 默认标签与范围日历 | `f76096f8` 让 9 个使用方从 Text 获取共有的字符串模板，13 项通过。`7fcfe3c4` 统一日期标签度量和范围副标题色，恢复父列 12 DIP 边距，24 项通过。固定字体的中文范围和英语标题通过原阈值，宽窄与 RTL 导航测量相同，副标题原 48 px 偏移消除。栅格仍有字形边缘差异。[迁移](../src/Material3Expressive/Components/DatePicker/README.md#内容槽与定制) |
+| 年份与日期的悬停、按压与聚焦 | `79a5cab2` 在 DateCell 模板按容器动画的实色解析反馈，2 项先失败、5 项通过。年份滚轮两方向各 6 帧测量一致，1664 ms 原先空白处可见悬停。保留本地环境色和键盘可见焦点，整图仍不同。[像素记录](../src/Material3Expressive/Components/DatePicker/INTERNALS.md#日期与年份的反馈色本轮授权) |
+| Tab 指示器与滚动换绑 | `7b55ae34` 将原状态立即隔离、在下一帧发布新视口，3 项先失败、13 项通过。`c31cce2a` 双端直接使用 Catalog 双边弹簧，内容重测在帧末更新，选择仍直接响应。消除 6 帧 0.25–0.5 DIP 和 4 帧换绑误差。10 个场景 74 样本逐项相同。[迁移](../src/Material3Expressive/Components/TabRow/README.md) |
+| 交互源换绑与应用栏 | `77ec4f9c` 把 FAB 和 IconButton 的帧末换绑放在同一入口，保留未结束按压，旧来源解绑后不再发出事件，替换前的新热流事件不回放。先失败 2 项，修后 20 项通过。IconButton 78 样本相同，AppBar 两方向 30 样本在原容差内。记录热流和记忆状态的[区别](DECISIONS.md#60-交互源换绑的提交时机本轮授权)。 |
 
 ### 两条独立修改路径
 
@@ -74,8 +81,8 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **导航、工具栏与指示器** | `tab-indicator-layout` 和 `tab-row-scroll-state` 比较重定向、替换状态后的中间帧。AppBar 的溢出提示换源、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[TabRow](../src/Material3Expressive/Components/TabRow/INTERNALS.md) · [AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
-| **窗格返回、锚点释放与面板缩放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。BottomSheet 的中断 offset 与越界缩放保留 Float/Double 的严格数值差。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) · [BottomSheet](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
+| **导航、工具栏与指示器** | AppBar 禁用按钮提示的退出帧、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
+| **窗格返回与锚点释放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) |
 | **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，SegmentedButtonIcon 的 Exit.None 尺寸及反向 Crossfade，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [SegmentedButton](../src/Material3Expressive/Components/SegmentedButton/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
 | **尺寸约束、轮廓与基线** | Surface/Card 及 MinimumInteractiveComponent 中的显式宽度在紧约束下可与 Core 不同，调整会影响其他内容容器。Badge、CardColumn 的分数像素居中，Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[最小尺寸夹具](../tests/VisualParity/Material3Expressive.Parity/Cases/MinimumInteractiveComponentCases.cs) · [Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md) · [Card](../src/Material3Expressive/Components/Card/INTERNALS.md) · [Badge](../src/Material3Expressive/Components/Badge/INTERNALS.md) · [FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
@@ -83,7 +90,6 @@
 
 | 范围 | 待确认的边界 |
 | --- | --- |
-| 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 | 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 | 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |

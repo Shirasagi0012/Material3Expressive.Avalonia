@@ -25,7 +25,10 @@ public class IconButtonInteractionSourceTests
         source.Emit(new MaterialInteractionEvent.HoverEnter());
         for (var i = 0; i < 3; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
         Assert.True(controller.StateLayerOpacity > 0);
+        var previous = controller.StateLayerOpacity;
         button.InteractionSource = next; Flush(window);
+        Assert.Equal(previous, controller.StateLayerOpacity);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         Assert.Equal(0, controller.StateLayerOpacity);
         Advance(clock, window); Assert.Equal(0, controller.StateLayerOpacity);
         next.Emit(new MaterialInteractionEvent.HoverEnter()); Advance(clock, window);
@@ -124,13 +127,52 @@ public class IconButtonInteractionSourceTests
         first.Emit(new MaterialInteractionEvent.Press(new Point(24, 24))); Advance(clock, window);
         Assert.True(button.SourceIsPressed); Assert.Equal(1, controller.RippleCount);
         button.InteractionSource = second; Flush(window);
+        // The current indication remains painted until composition applies the
+        // new source. Hot events sent before collection starts are not replayed.
+        Assert.Equal(1, controller.RippleCount);
+        second.Emit(new MaterialInteractionEvent.Press(new Point(8, 8)));
+        Assert.Equal(1, controller.RippleCount);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         Assert.True(button.SourceIsPressed); Assert.Equal(0, controller.RippleCount);
         first.Emit(new MaterialInteractionEvent.HoverEnter()); Assert.True(button.SourceIsPressed);
         second.Emit(new MaterialInteractionEvent.HoverEnter()); Assert.False(button.SourceIsPressed);
         second.Emit(new MaterialInteractionEvent.Press(new Point(24, 24))); Assert.True(button.SourceIsPressed);
         button.InteractionSource = null; Flush(window); Assert.True(button.SourceIsPressed);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         var center = button.TranslatePoint(new Point(24, 24), window)!.Value;
         window.MouseMove(center); Flush(window); Assert.False(button.SourceIsPressed);
+    }
+
+    [AvaloniaFact]
+    public void SourceReplacementCoalescesAndDetachCancelsAPendingCommit()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new MaterialInteractionSource();
+        var second = new MaterialInteractionSource();
+        var button = new IconButton { InteractionSource = first };
+        var root = new Grid { Children = { button } };
+        var window = DialogTests.Show(root);
+        try
+        {
+            var controller = MaterialInteraction.GetOrCreate(button);
+            first.Emit(new MaterialInteractionEvent.Press(new Point(24, 24)));
+            button.InteractionSource = second;
+            button.InteractionSource = first;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
+            Assert.Equal(1, controller.RippleCount);
+            button.InteractionSource = second;
+            root.Children.Clear(); Flush(window);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
+            second.Emit(new MaterialInteractionEvent.Press(new Point(24, 24)));
+            Assert.False(button.SourceIsPressed);
+            Assert.Equal(0, controller.RippleCount);
+            root.Children.Add(button); Flush(window);
+            second.Emit(new MaterialInteractionEvent.Press(new Point(24, 24)));
+            Assert.True(button.SourceIsPressed);
+            Assert.Equal(1, controller.RippleCount);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
     }
 
     [AvaloniaFact]

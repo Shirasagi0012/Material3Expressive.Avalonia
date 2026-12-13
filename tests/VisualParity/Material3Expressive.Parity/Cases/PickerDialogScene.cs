@@ -6,7 +6,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -20,7 +19,6 @@ internal sealed class PickerDialogScene
     readonly AvaloniaHost host;
     readonly PickerDialogConfig config;
     readonly Dictionary<string, Marker> markers = new();
-    readonly IMouseDevice mouse;
     int requests, confirms, dismisses, toggles;
     public Dialog Dialog { get; }
     public Control Root { get; }
@@ -38,7 +36,6 @@ internal sealed class PickerDialogScene
             var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
             scope.Register(layers.Name, layers); return layers;
         });
-        mouse = (IMouseDevice)host.Window.PlatformImpl!.GetType().GetProperty("MouseDevice")!.GetValue(host.Window.PlatformImpl)!;
         Dialog = config.Date ? new DatePickerDialog() : config.Vibrant ? new VibrantTimePickerDialog() : new TimePickerDialog();
         if (config.Shape != "default")
         {
@@ -143,17 +140,6 @@ internal sealed class PickerDialogScene
         return points.ToArray();
     }
 
-    void Input(string action, Point point)
-    {
-        // Dialog opening changes focus and releases capture. Use the existing headless device
-        // (rather than creating another mouse); provide the same logical time as Compose.
-        var type = action switch { "down" => RawPointerEventType.LeftButtonDown, "up" => RawPointerEventType.LeftButtonUp, _ => RawPointerEventType.Move };
-        var platform = host.Window.PlatformImpl!;
-        var raw = (RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), mouse,
-            (ulong)(1000 + host.TimeUs / 1000), platform.GetType().GetProperty("InputRoot")!.GetValue(platform), type, point, RawInputModifiers.None)!;
-        ((Action<RawInputEventArgs>)platform.GetType().GetProperty("Input")!.GetValue(platform)!)(raw);
-    }
-
     public static async Task Capture(CaptureWriter writer, bool dynamic)
     {
         var config = writer.Metadata.ReadConfig<PickerDialogConfig>();
@@ -198,8 +184,8 @@ internal sealed class PickerDialogScene
             case "toggle":
                 var point = config.Action == "outside" ? new Point(10, 10) :
                     scene.markers[config.Action].TranslatePoint(new Point(20, 20), host.Window)!.Value;
-                Change(1000, "down", () => { scene.Input("move", point); scene.Input("down", point); });
-                Change(2000, "up", () => scene.Input("up", point)); break;
+                Change(1000, "down", () => { host.SendMouse("move", point); host.SendMouse("down", point); });
+                Change(2000, "up", () => host.SendMouse("up", point)); break;
             case "transition":
                 Change(1000, "open", () => scene.Dialog.IsOpen = true);
                 Times(16000, 32000, 64000, 112000, 208000, 224000);

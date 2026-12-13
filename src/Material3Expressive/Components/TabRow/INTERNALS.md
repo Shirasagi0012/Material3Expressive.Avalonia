@@ -60,6 +60,14 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 
 `TabRowScrollState` 对应固定 Foundation `ScrollState` 的物理像素位置、Float 余额、最大值及视口大小。Primary/Secondary 允许独立行或原生入口提供状态，Legacy 使用内部状态。滚轮与原生偏移变化回写状态；程序动画和选择居中共用增量消费。换源解绑旧视口并按当前选择居中。显式提供时钟的程序动画可在视口外继续，组件发起的居中随挂载释放。
 
+本轮授权修正状态替换的提交顺序。原先换绑直接使测量失效，手动布局会在无帧时将新状态写入视口，
+并提前启动居中。固定两仓的 `ScrollableTabData` 按 scrollState 和 coroutineScope 记忆。
+`tab-row-scroll-state.replace` 的 Core 在 65 ms 无帧重绘时仍显示旧标签位置，新状态视口为 0，
+96 ms 位置仍为 180 px，旧本地已移动至 173 px。现在断开原生手势及旧视口后，由挂载域在帧末安排一次排列。
+同帧连续替换只给最后的对象发布指标，卸载或改 Legacy 时取消待提交布局。
+`HoistedPositionTracksNativeViewportAndReplacesStateWithoutChangingSelection` 在原同步位置断言前增加
+明确的无帧和提交帧断言。需要同步操作的迁移入口见 [README](README.md)。
+
 未测量时最大值为 `Int.MaxValue`。按固定 Core 的 Float 运算，从 0 跳到极值，恢复状态后返回 0，结果依次为 2147483647 与 -1。
 
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
@@ -190,7 +198,11 @@ Legacy 继续自己的完整 extent 约束和起点放置，不把新版 TabIndi
 覆盖两入口、固定/滚动、RTL、超约束尺寸、双边弹簧反转及布局期间内容增减；
 Catalog 使用相同上游样例的独立两边 spring。真实文字栅格和桌面手势仍按上面的未验证范围保留。
 
-`tab-indicator-layout` 的滚动栏在指标边缘运动中增减前项内容时，中间帧宽度可差 0.25–0.5 DIP；选中项、约束与终点位置相等。复核应比较内容重测和两边弹簧重定向分别发生在哪一帧。
+本轮授权将 `tab-indicator-layout` 的动态夹具改为直接编译 [Catalog 的示例](../../../Material3Expressive.Catalog/ElasticTabIndicator.cs)，
+删除自定义指示器的重复弹簧实现。固定示例直接在测量 lambda 中读选中索引，而子项尺寸来自内容重组。
+因此选择变化直接重定向，同一选择下的尺寸变化等当帧旧弹簧采样后再交给两个边缘。以 65 ms 增宽为例，
+80 ms 的宽度从 149 DIP 恢复到 Core 的 148.5 DIP。LTR 与 RTL 增减宽、反向和三种越界布局共 53 个样本
+逐项相同。自定义模板仍自行决定提交时机。
 
 ### 独立 Primary / Secondary 指示器
 

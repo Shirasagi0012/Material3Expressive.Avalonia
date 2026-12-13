@@ -116,7 +116,7 @@
                                   CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}" StateLayerBrush="{TemplateBinding Foreground}"
                                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                 <m3:FloatingToolbarFabContentLayout>
-                  <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                  <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                       Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" />
                 </m3:FloatingToolbarFabContentLayout>
               </m3:MaterialSurface>

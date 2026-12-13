@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Tokens;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
 
@@ -18,6 +19,39 @@ namespace Material3Expressive.Tests;
 
 public class DatePickerHeaderContentTests
 {
+    [AvaloniaFact]
+    public void DefaultRangeLabelsShareMaterialMetricsAndObserveTheMonthSubheadColor()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DateRangePicker { DisplayedMonth = new(2024, 2, 1) };
+        var color = MaterialTokens.Comp.DatePickerModal.RangeSelectionMonthSubheadColor;
+        picker.Resources[color] = Colors.Teal;
+        var window = Show(picker);
+        try
+        {
+            var labels = picker.GetVisualDescendants().OfType<TextBlock>().ToArray();
+            var title = Assert.Single(labels.OfType<DateRangePickerTitle>());
+            Assert.False(title.UseNativeLineMetrics);
+            var months = labels.OfType<DateRangeMonthHeading>().ToArray();
+            Assert.NotEmpty(months);
+            var list = Assert.Single(picker.GetVisualDescendants().OfType<DateRangeMonthList>());
+            Assert.Equal(12, list.TranslatePoint(default, picker)!.Value.X);
+            Assert.Equal(36, months[0].TranslatePoint(default, picker)!.Value.X);
+            Assert.Equal(picker.Bounds.Width - 24, list.Bounds.Width);
+            Assert.All(months, month => Assert.Equal(Colors.Teal, Assert.IsAssignableFrom<ISolidColorBrush>(month.Foreground).Color));
+            var firstDay = picker.GetVisualDescendants().OfType<DateCellButton>().First();
+            var day = Assert.Single(firstDay.GetVisualDescendants().OfType<MaterialTextBlock>());
+            Assert.Equal(firstDay.Content, day.Text);
+            picker.Resources[color] = Colors.Purple;
+            picker.Resources[MaterialTokens.Comp.DatePickerModal.CalendarHorizontalPadding] = new Thickness(8, 0);
+            Flush(window);
+            Assert.Equal(32, months[0].TranslatePoint(default, picker)!.Value.X);
+            Assert.Equal(picker.Bounds.Width - 16, list.Bounds.Width);
+            Assert.All(months, month => Assert.Equal(Colors.Purple, Assert.IsAssignableFrom<ISolidColorBrush>(month.Foreground).Color));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("ar-EG", "السبت، ١٠ فبراير ٢٠٢٤")]
     [InlineData("th-TH", "วันเสาร์ที่ 10 กุมภาพันธ์ ค.ศ. 2024")]

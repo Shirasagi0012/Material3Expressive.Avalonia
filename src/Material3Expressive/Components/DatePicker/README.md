@@ -101,6 +101,13 @@ Catalog 的 “Custom date format” 按钮展示单日和范围入口。
 </StackPanel>
 ```
 
+本轮授权将默认标题和日期标签统一到 Material 文本度量。`DatePickerTitle`、`DateRangePickerTitle` 和
+`DatePickerHeadline` 通过 `MaterialTextBlock` 继续继承 `TextBlock`，原样式键和模板入口保留。
+依赖原生行高或基线的独立标题可以设置 `UseNativeLineMetrics="True"`，完整日历仍可传入自己的标题模板。
+范围月历的月份标题现在读取 `Comp.DatePickerModal.RangeSelectionMonthSubheadColor`，可用它覆盖文字色。
+月份标题随列表内缩，默认从起始侧 36 DIP 开始。若曾手工补上遗漏的 12 DIP，请从
+`RangeMonthTitleMargin` 的起始侧去掉这部分。要恢复原位置，可把默认的 24 DIP 调成 12 DIP。
+
 这些内容不附加外层 Padding 或固定标题字号，排版由容器提供；`Foreground` 可覆盖默认标题颜色。
 单日大标题只显示一行，范围使用三个独立文本槽，以 4 DIP 间距排列“起点 / - / 终点”，受限宽度内分别换行。
 大标题提供 polite live region；范围朗读为一个合并描述，不重复朗读分隔符。
@@ -158,6 +165,10 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 点击月份文字或下拉箭头打开年份面板。再次点击可回到日期面板，辅助技术会读出当前可执行的操作。月份文字支持礼貌播报。左右翻月按钮在 RTL 下镜像；悬停、键盘聚焦或长按会显示本地化提示。年份展开时这两个操作及其提示退出。
 
 ## 选择颜色与动效
+
+本轮授权补上日期与年份的悬停、聚焦和按压反馈。未选中单元使用选择器的 `Foreground` 作为环境色，
+选中背景匹配主题色时使用它的对应内容色。自定义主题如需撤回反馈，可在日期单元模板内将
+`MaterialSurface.StateLayerBrush` 设为透明。
 
 改变 `SelectedDate`、`SelectedRange` 或在年份面板打开时改变 `DisplayedMonth`，已呈现的单元会按 Material 动效更新。年份的文字和底色分别过渡；范围内日期立即换色。禁用日期的选中文字和填充分开合成。Catalog 的 “Change selected day” 可反复切换选中日期。
 

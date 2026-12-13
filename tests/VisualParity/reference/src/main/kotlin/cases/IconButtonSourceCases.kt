@@ -45,6 +45,14 @@ class IconButtonSourceCases {
                 input(481000,"new-native-release","up");at(800000)
                 return
             }
+            if(config.action=="source-hover-replace") {
+                change(1000,"hover"){emit(hover)};at(16000);at(64000)
+                change(65000,"replace"){scene.interactions=MutableInteractionSource()}
+                change(66000,"early-press"){emit(first)};at(80000);at(128000)
+                change(129000,"new-hover"){emit(HoverInteraction.Enter())}
+                at(160000);at(400000)
+                return
+            }
             if(config.action=="source-hover") {
                 val other=HoverInteraction.Enter()
                 change(1000,"hover"){emit(hover)};at(16000);at(64000)

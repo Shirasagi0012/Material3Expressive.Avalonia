@@ -91,8 +91,13 @@ internal sealed class TabRowChrome : Panel
         if (e.Property == TabRowAppearance.VariantProperty &&
             (e.GetOldValue<TabRowVariant>() == TabRowVariant.Legacy || e.GetNewValue<TabRowVariant>() == TabRowVariant.Legacy))
             Content.ResetVariantMotion();
+        if (e.Property == TabRowAppearance.ScrollStateProperty)
+        {
+            if (!Legacy) Content.ReplaceScrollState();
+            return;
+        }
         if (e.Property == TabRow.SelectedIndexProperty || e.Property == SelectingItemsControl.SelectedIndexProperty ||
-            e.Property == TabRowAppearance.ScrollStateProperty || e.Property == TabRowAppearance.IndicatorProperty ||
+            e.Property == TabRowAppearance.IndicatorProperty ||
             e.Property == TabRowAppearance.IndicatorMatchContentSizeProperty || e.Property == TabRowAppearance.VariantProperty || e.Property == TabRowAppearance.IsScrollableProperty ||
             e.Property == TabRowAppearance.EdgePaddingProperty || e.Property == TabRowAppearance.MinTabWidthProperty)
         {
@@ -233,6 +238,7 @@ internal sealed class TabRowContent : Panel
 
     private Animatable<float>? _offset, _width;
     private TabRowScrollState? _scrollState, _internalScrollState;
+    private IDisposable? _pendingScrollState;
     private AnimationChildScope? _attachScope;
     private AnimationChildScope? _indicatorScope;
     private int? _selectedForScroll;
@@ -265,6 +271,8 @@ internal sealed class TabRowContent : Panel
     private void ClearMotion()
     {
         ClearIndicatorMotion();
+        _pendingScrollState?.Dispose();
+        _pendingScrollState = null;
         SetScrollState(null);
         _internalScrollState = null;
         _attachScope?.Dispose(); _attachScope = null;
@@ -414,6 +422,20 @@ internal sealed class TabRowContent : Panel
         chrome.Indicator.Arrange(new Rect(center + MathUtils.DipToPx(IndicatorOffset, (float)scale) / scale - chrome.Scroller.Offset.X,
             dy + LayoutHeight - chrome.Indicator.DesiredSize.Height, width, chrome.Indicator.DesiredSize.Height));
     }
+    internal void ReplaceScrollState()
+    {
+        if (_scrollState is null || _attachScope is not { } scope || scope.Lifetime.IsCancellationRequested) return;
+        // remember(scrollState, coroutineScope) replaces ScrollableTabData at the
+        // next composition. Disconnect the old input immediately, retain the
+        // painted offset and read only the final replacement at layout.
+        _pendingScrollState = scope.ScheduleFrameCommit(() =>
+        {
+            _pendingScrollState = null;
+            Chrome.InvalidateArrange();
+        });
+        SetScrollState(null);
+    }
+
     private void SetScrollState(TabRowScrollState? state)
     {
         if (ReferenceEquals(_scrollState, state)) return;
@@ -441,6 +463,7 @@ internal sealed class TabRowContent : Panel
     internal void UpdateScroll()
     {
         var chrome = Chrome;
+        if (_pendingScrollState is not null) return;
         if (!chrome.Scrollable || chrome.Owner is null)
         {
             SetScrollState(null);
@@ -493,11 +516,11 @@ internal sealed class TabRowContent : Panel
     private TaskCompletionSource? _gestureEnd;
     private bool _gestureAccepted;
     private (MaterialInteractionSource Source, MaterialInteractionEvent.DragStart Start)? _activeDrag;
-    internal bool PreventsUserInput => _scrollState?.PreventsUserInput == true;
+    internal bool PreventsUserInput => _pendingScrollState is not null || _scrollState?.PreventsUserInput == true;
 
     internal bool AcceptNativeGesture(int id)
     {
-        if (_scrollState is not { } state) return true;
+        if (_scrollState is not { } state) return _pendingScrollState is null;
         if (_gestureId == id) return _gestureAccepted && !PreventsUserInput;
         EndNativeGesture(cancelled: true);
         _gestureId = id;

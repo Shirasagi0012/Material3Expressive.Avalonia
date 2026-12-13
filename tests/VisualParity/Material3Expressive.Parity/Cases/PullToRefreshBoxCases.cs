@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -63,10 +62,6 @@ public sealed class PullToRefreshBoxCases
         var root = new Grid { Children = { box } };
         host.Mount(root); host.Frame(0);
         if (c.Action == "body") { viewer.Offset = new Vector(0, 240); host.Draw(); }
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var inputRoot = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new ProbePoint("pull", "pull-refresh-box", null,
                 [Measurement.Numeric("fraction", state.DistanceFraction, "fraction"),
@@ -91,8 +86,7 @@ public sealed class PullToRefreshBoxCases
                 var type = time == 16000 ? RawPointerEventType.TouchBegin :
                     time == 160000 ? c.Action == "cancel" ? RawPointerEventType.TouchCancel : RawPointerEventType.TouchEnd
                     : RawPointerEventType.TouchUpdate;
-                input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch,
-                    (ulong)(1000 + time / 1000), inputRoot, type, new Point(60, y), RawInputModifiers.None, 1L)!);
+                host.SendTouch(type, new Point(60, y));
                 writer.Record(time, "input", $"touch {type} (60,{y})");
                 // Core runs the input coroutine queue before performFrame. Drain the
                 // real compositor input/snapshot/release queue before our frame too;

@@ -113,10 +113,6 @@ public sealed class DatePickerCases
         {
             for(long t=16000;t<=512000;t+=16000) host.Frame(t);
             Sample("calendar-ready");
-            using var touch = Activator.CreateInstance<TouchDevice>();
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
             // Avalonia mirrors local coordinates in RTL; local (0,0) can be the physical
             // right edge. Raw touch input uses the same physical left/top origin as Core.
             var cornerA = picker.TranslatePoint(default,host.Window)!.Value;
@@ -135,7 +131,7 @@ public sealed class DatePickerCases
                         var point=origin+new Vector(200+(c.Rtl?distance:-distance),300);
                         var type=t==0?RawPointerEventType.TouchBegin:t==release?RawPointerEventType.TouchEnd:RawPointerEventType.TouchUpdate;
                         var hit=host.Window.InputHitTest(point);
-                        input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs),touch,(ulong)(1600+t/1000),root,type,point,RawInputModifiers.None,1L)!);
+                        host.SendTouch(type, point);
                         var strip=picker.GetVisualDescendants().OfType<DateMonthStrip>().Single();
                         writer.Record(600000+t,"touch-input",$"{type}; hit={hit?.GetType().Name}; offset={strip.ScrollOffset}; scrolling={strip.IsScrollInProgress}");
                     }

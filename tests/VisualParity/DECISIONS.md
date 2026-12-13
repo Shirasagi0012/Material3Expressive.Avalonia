@@ -8,6 +8,8 @@
 
 `AvaloniaHost.Input` 使用窗口自身的 MouseDevice、InputRoot 和 raw-input 路由。共享测试适配器 `HeadlessMouseInput` 按与 Compose 相同的一秒原点注入逻辑毫秒，并将实际发送时间记入 `pointerTimeMs`。Headless 的公开鼠标扩展从秒表取时，截图耗时会影响用这些事件计算的速度。需要比较速度的旧墙钟捕获必须重新采集。
 
+本轮授权下，触摸和滚轮也由两端宿主提供事件时间。旧场景自行反射构造原始事件，日期的 600 ms 前导帧要手工折进时间原点，年份网格和搜索弹层仍有墙钟输入。现由宿主从当前场景时间计算，组件只指定输入类型、位置与方向。保留对话框同一时刻 move 和 down 之间不排空调度器的顺序。历史墙钟样本只能用于对照，回退时应同时恢复两端的时间换算和场景接线。
+
 输入保留指针身份、主键状态和捕获后的越界投递，绘制和送帧由场景显式安排。[PointerTimeTests](Material3Expressive.Parity.Tests/Capture/PointerTimeTests.cs) 检查时间与路由。[pointer-velocity](Material3Expressive.Parity/Cases/PointerVelocityCases.cs) 比较真实手势的释放值，包含同时间戳、反向、暂停和拖动中内容移位。后者的产品行为见 [AppBar 的鼠标布局更新](../../src/Material3Expressive/Components/AppBar/INTERNALS.md#鼠标拖动期间的布局更新)。
 
 ## 独立用例、C# 定义与冻结配置

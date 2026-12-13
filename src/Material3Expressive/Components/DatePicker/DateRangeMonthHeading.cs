@@ -7,7 +7,7 @@ using Avalonia.Controls;
 namespace Material3Expressive.Components;
 
 internal sealed class DateRangeMonthHeading(Func<int, bool> scroll, Func<int, bool> canScroll,
-    Func<CultureInfo> culture) : TextBlock
+    Func<CultureInfo> culture) : MaterialTextBlock
 {
     protected override Type StyleKeyOverride => typeof(TextBlock);
     protected override AutomationPeer OnCreateAutomationPeer() => new HeadingPeer(this);

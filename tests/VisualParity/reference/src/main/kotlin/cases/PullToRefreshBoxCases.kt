@@ -79,7 +79,7 @@ class PullToRefreshBoxCases {
                 if(y>=0) {
                     val type=if(time==16000L)PointerEventType.Press else if(time==160000L)PointerEventType.Release else PointerEventType.Move
                     if(time==160000L && c.action=="cancel") host.scene.cancelPointerInput()
-                    else host.scene.sendPointerEvent(type,Offset(60*d,y*d),timeMillis=1000+time/1000,type=PointerType.Touch)
+                    else host.sendTouchPx(type, Offset(60*d,y*d))
                     host.scheduler.runCurrent();writer.record(time,"input",if(time==160000L && c.action=="cancel")"touch cancel" else "touch $type (60,$y)")
                 }
                 if(time==208000L && c.action in listOf("detach","detach-commit")){present=false;writer.record(time,"mutation","detach box")}

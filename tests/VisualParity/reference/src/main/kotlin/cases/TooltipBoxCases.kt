@@ -47,7 +47,7 @@ import kotlinx.serialization.Serializable
             val center=checkNotNull(scene.anchor.coordinates).localToWindow(Offset(12f,12f)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat()
             fun touch(down:Boolean) {
                 host.scene.sendPointerEvent(if(down)PointerEventType.Press else PointerEventType.Release,
-                    center*ComposeHost.RenderScale.toFloat(),timeMillis=1000+host.timeUs/1000,
+                    center*ComposeHost.RenderScale.toFloat(),timeMillis=host.pointerTimeMs,
                     type=if(config.pointerKind=="Pen")PointerType.Stylus else PointerType.Touch)
                 host.scheduler.runCurrent()
             }

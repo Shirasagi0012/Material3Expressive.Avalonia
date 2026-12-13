@@ -60,6 +60,44 @@ public class TabRowTests
     }
 
     [AvaloniaFact]
+    public void ReplacingScrollStateCoalescesAndDetachDoesNotPublishAStaleViewport()
+    {
+        using var clock = new MotionTestClockScope();
+        var row = new TabRow { IsScrollable = true, Width = 220 };
+        for (var i = 0; i < 6; i++) row.Items.Add(new Tab { Content = $"Option {i}" });
+        var window = Show(row);
+        try
+        {
+            var viewer = row.GetVisualDescendants().OfType<TabRowChrome>().Single().Scroller;
+            var discarded = new TabRowScrollState(40);
+            row.ScrollState = discarded;
+            window.UpdateLayout();
+            var current = new TabRowScrollState(120);
+            row.ScrollState = current;
+            window.UpdateLayout();
+            Assert.Equal(0, viewer.Offset.X);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(0, discarded.ViewportSize);
+            Assert.Equal(220, current.ViewportSize);
+            Assert.Equal(120, viewer.Offset.X);
+            var detached = new TabRowScrollState(60);
+            row.ScrollState = detached;
+            window.UpdateLayout();
+            var root = window.Content;
+            window.Content = null;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(0, detached.ViewportSize);
+            Assert.Equal(0, clock.PendingFrameCount);
+            window.Content = root;
+            window.UpdateLayout();
+            Assert.Equal(220, detached.ViewportSize);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task ScopedScrollArbitratesPrioritiesAndReportsConsumption()
     {
         var state = new TabRowScrollState();
@@ -174,6 +212,17 @@ public class TabRowTests
             var replacement = new TabRowScrollState(64);
             TabRowAppearance.SetScrollState(row, replacement);
             window.UpdateLayout();
+            // ScrollableTabData is keyed by the state object. A draw without the
+            // next composition frame must not publish the new viewport yet.
+            Assert.Equal(120, viewer.Offset.X);
+            Assert.Equal(0, replacement.ViewportSize);
+            Assert.Equal(int.MaxValue, replacement.MaxValue);
+            Assert.False(replacement.IsScrollInProgress);
+            state.ScrollTo(142);
+            Assert.Equal(120, viewer.Offset.X);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(240, replacement.ViewportSize);
             Assert.Equal(64, viewer.Offset.X);
             state.ScrollTo(150);
             Assert.Equal(64, viewer.Offset.X);

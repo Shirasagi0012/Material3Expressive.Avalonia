@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.unit.*
@@ -144,7 +143,7 @@ class ScrollFieldCases {
                     if(time==16000L || c.action=="wheel-burst" && (time==32000L || time==48000L) || c.action=="wheel-reverse" && time==48000L) {
                         var delta=when(c.action) { "wheel-small"->.1f;"wheel-large"->12f;else->3f }
                         if(c.action=="wheel-reverse" && time==48000L)delta=-6f
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,Offset(84*d,124*d),scrollDelta=Offset(0f,delta),timeMillis=1000+time/1000)
+                        host.sendWheelPx(Offset(84*d,124*d), Offset(0f,delta))
                         host.scheduler.runCurrent();writer.record(time,"input","wheel $delta")
                     }
                     host.frame(time)
@@ -171,7 +170,7 @@ class ScrollFieldCases {
                         if(c.action=="touch-backward")distance=-distance
                         val point=Offset(84*d,((124-distance)*d).toFloat())
                         val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                        host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                        host.sendTouchPx(type, point)
                         host.scheduler.runCurrent();writer.record(time,"input","touch $type ($point)")
                     }
                     host.frame(time)

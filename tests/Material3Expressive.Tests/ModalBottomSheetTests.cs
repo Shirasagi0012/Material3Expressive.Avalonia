@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -80,6 +81,32 @@ public class ModalBottomSheetTests
         }
         finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void SheetPrecedesScrimInAutomationWhileTheScrimStaysBehindForInput()
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = Create(SheetValue.Expanded);
+        sheet.IsOpen = true;
+        var window = DialogTests.Show(sheet, 600);
+        try
+        {
+            Advance(clock, window);
+            using var frame = window.CaptureRenderedFrame();
+            var presenter = Assert.IsType<ModalBottomSheetPresenter>(window.FocusManager!.GetFocusedElement());
+            var scrim = Assert.Single(presenter.Children.OfType<Scrim>());
+            var peers = ControlAutomationPeer.CreatePeerForElement(presenter)!.GetChildren();
+            Assert.Collection(peers,
+                first => Assert.Same(ControlAutomationPeer.CreatePeerForElement(sheet.PresentedSheet!), first),
+                second => Assert.Same(ControlAutomationPeer.CreatePeerForElement(scrim), second));
+            Assert.True(peers[1].IsControlElement());
+            Assert.Same(scrim, window.InputHitTest(new Point(40, 40)));
+            Assert.NotSame(scrim, window.InputHitTest(new Point(260, 400)));
+            sheet.ShouldDismissOnClickOutside = false;
+            Assert.False(peers[1].IsControlElement());
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

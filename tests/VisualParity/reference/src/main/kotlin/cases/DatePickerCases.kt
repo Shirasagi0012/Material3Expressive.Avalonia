@@ -119,7 +119,7 @@ class DatePickerCases {
                             if(t==release)distance=120
                             val point=(origin+Offset(200f+(if(c.rtl)distance else -distance),300f))*d
                             val type=if(t==0L)PointerEventType.Press else if(t==release)PointerEventType.Release else PointerEventType.Move
-                            host.scene.sendPointerEvent(type,point,timeMillis=1600+t/1000,type=PointerType.Touch)
+                            host.sendTouchPx(type, point)
                             host.scheduler.runCurrent()
                         }
                     } else if(t==0L) {

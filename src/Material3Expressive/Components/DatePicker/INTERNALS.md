@@ -107,8 +107,10 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 
 ## 尚未实现或未验证
 
-- 两类月份列表与年份网格都缺少跨组件触摸 nested scroll、通用预取和平台 overscroll。
-- 日期与年份的整图仍有字形、图标和月份标签边距差异。无障碍遍历和各区域输入格式需分别核对。确定性对照应同时提供系统 Locale（动作语言）和状态的 locale（日期格式）。
+- 本轮授权保留桌面日历按需实现。固定 Core 的 `PrefetchScheduler.skiko.kt` 委托给
+  `PlatformContext.skiko.kt`，桌面默认 `NoOpPlatformPrefetchScheduler`，`Overscroll.desktop.kt` 的两个入口均返回 null。
+  日期没有开放页模板或预取策略，提前生成日期按钮会提前调用应用的可选日期谓词。按 §57 将未消费的输入交给父级，保留实际可见、焦点和下一次导航所需的月份与年份。
+- 日期与年份的整图仍有字形和图标差异。无障碍遍历和各区域输入格式需分别核对。确定性对照应同时提供系统 Locale（动作语言）和状态的 locale（日期格式）。
 
 ## 验证入口
 
@@ -182,6 +184,32 @@ DayOfWeek.NARROW 和 FULL，沿用 `scripts/ExportDesktopDates.java --check`。�
 跨行从起点画到右边缘、从左边缘画到终点，跨月份按上游各保留半个间距。Avalonia 自行镜像整个面板。
 `DayGridKeepsSevenColumnsSixRowsAndUsesIndependentCellDimensions` 保留原先格宽与行高的断言，
 改正旧测试在换行处预留 2 DIP、用标签布局间距代替选区公式的预期。
+
+## 日期与年份的反馈色（本轮授权）
+
+固定 Day 和 Year 分别设置 Text 的颜色，外面的可选 Surface 仍取 `contentColorFor(containerColor)`。
+旧主题仅打开交互，Surface 没有状态层画刷，导致即使 Hover 已进入也没有反馈。两种模板共用
+`MaterialDateDayTheme` 的状态层样式。观察动画画刷的 Color，在背景无法映射到角色时回退到
+单元外层的环境色，保留日期文字独立动画。`DateCellColorTests` 验证年、日、换色与取消选择。
+
+在 `date-year-grid.wheel.ltr/rtl` 的 1664 ms 样本，(190,304) DIP 处的悬停从完全缺失变为
+Core #D9D4DD / 本地 #DBD6E0。Core 裸根提供黑色，本地默认使用选择器 OnSurface，延续桌面环境色约定。
+本地打开年份后可立即按方向键，首个获得焦点的选中年份现在也绘制焦点层。Core 该次没有自动聚焦，
+所以焦点层所在区域仍有明显差异。保留可见焦点和原比较结果。
+
+## 日历文字与范围标题（本轮授权）
+
+`DatePicker.kt` 的 Day、Year 和 WeekDays 使用居中的 Text。原生日历模板采用 TextBlock 的行高、
+对齐与默认抗锯齿，文字会偏离同字号 Material 组件。默认标题、月份、日期和年份使用
+`MaterialTextBlock` 的物理行度量与灰度抗锯齿。字符串回收、模板优先级由 Text 目录的
+`MaterialLabelPresenter` 统一。应用提供的控件和标题模板保持原路径。
+独立标题可设置 `UseNativeLineMetrics`。相同 Roboto 的英语单日和中文范围标题落入原视觉阈值。
+
+范围月份标题原来仅计算自身的 24 DIP，省略了父列 12 DIP 的水平边距，并且未使用已有的
+`RangeSelectionMonthSubheadColor`。两份固定 `DateRangePicker.kt` 的 DateRangePickerContent
+将间距放在整列，VerticalMonthsList 内另加 CalendarMonthSubheadPadding。依此把星期、列表及日期网格
+的外边距收至整列，标题跟随列表，滚动命中范围同步缩窄。`DatePickerHeaderContentTests`
+逐项检查起点、宽度与运行中覆盖。原先为补偿标题而调大的 `RangeMonthTitleMargin` 应撤销。
 
 ## 月份导航菜单和提示
 

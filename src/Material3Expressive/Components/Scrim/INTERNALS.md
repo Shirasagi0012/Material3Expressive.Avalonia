@@ -25,11 +25,11 @@ null 与透明颜色不同：前者省略自然尺寸、绘制和点击，后者
 ## 3. 已确认决定与已知差异
 
 独立 Scrim 用于 ModalBottomSheet。Dialog、Drawer 和 Rail 保留各自的遮罩与关闭职责。
-尚未实现通用 Compose semantics traversalIndex 投影和布局外初始触摸命中扩张。
-后者应复用共享输入层的触摸目标搜索，而不是在 Scrim 中补发指针事件；例如维持
-`MaterialInteractiveSize.Minimum="48"` 的使用入口并保留鼠标视觉边界、重叠候选距离和绘制顺序。
-这涉及共享输入协议的能力扩展，待维护者决定，不能由本组件的 48 DIP 手势取消边界推断初始命中也已实现。
-未经验证：多指、真实触屏/笔、祖先在事件冒泡后消费移动的仲裁、OS 屏幕阅读器以及非 Windows 平台。
+本轮授权下接入[共享触摸命中](../../../../docs/DECISIONS.md#59-小型控件的首次触摸本轮授权)。原先只有按下后的移动允许触点留在 48 DIP 内。固定 Core 的 20 DIP 遮罩在中心外 24 DIP 接受按下，25 DIP 不接受。两处现在共用 TouchBounds。由 RoutedEvent.RouteFinished 在冒泡结束时检查移动是否已被消费，对应 TapGestureDetector.kt 的 Final 检查。观察者无实例状态，不保留控件。
+
+固定版 Scrim 设置 traversalIndex=1，ModalBottomSheet 使用独立的遍历组。Avalonia 12.1.5 的 ControlAutomationPeer 从父级视觉子项顺序构造自动化树，没有等价的子级排序属性。本轮授权下直接在消费方按遍历顺序声明子项，绘制顺序由 ZIndex 保持。独立使用时由父容器决定顺序，不能改变任意第三方父级的自动化树。未引入通用排序属性。
+
+验证覆盖 20 DIP 目标、同距与异距重叠、直接按钮优先、祖先裁剪、捕获取消、双指释放与祖先消费。新增四个小尺寸用例及原有 tap、outside-return 双端 20 帧全等。真实触屏、笔、OS 屏幕阅读器与其他平台尚未实测。
 
 ## 4. 验证入口
 

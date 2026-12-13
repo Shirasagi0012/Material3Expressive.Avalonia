@@ -61,7 +61,7 @@
                     IsVisible="{TemplateBinding ShowSelectionIcon}" FlowDirection="{TemplateBinding FlowDirection}"
                     ActiveContent="{TemplateBinding ActiveIcon}" InactiveContent="{TemplateBinding InactiveIcon}"
                     ActiveContentTemplate="{TemplateBinding ActiveIconTemplate}" InactiveContentTemplate="{TemplateBinding InactiveIconTemplate}" />
-                <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           TextWrapping="Wrap" FlowDirection="{TemplateBinding FlowDirection}" />
               </m3:SegmentedButtonContentLayout>
             </Border>

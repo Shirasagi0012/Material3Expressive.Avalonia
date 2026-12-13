@@ -175,10 +175,10 @@ public sealed class ExpandedSearchBarCases
         if (c.Action == "outside-wheel")
         {
             var point = new Point(c.HostWidth - 4, c.HostHeight - 4);
-            Change(1000, "wheel", () => { host.Input("move", point); host.Window.MouseWheel(point, new Vector(0, -1)); });
+            Change(1000, "wheel", () => { host.Input("move", point); host.SendWheel(point, new Vector(0, -1)); });
             Change(17000, "toggle", () => popup.ConsumePointerInputOutside = !c.ConsumeOutside);
             At(32000);
-            Change(33000, "second-wheel", () => host.Window.MouseWheel(point, new Vector(0, 1)));
+            Change(33000, "second-wheel", () => host.SendWheel(point, new Vector(0, 1)));
             At(64000);
             return;
         }

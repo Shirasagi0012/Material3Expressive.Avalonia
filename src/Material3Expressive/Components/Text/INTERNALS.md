@@ -15,6 +15,12 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 `MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎，完整 `AnnotatedString` 和 Compose 的逐字符 `TextLayoutResult` 读数仍有缺口。
 
+### 字符串内容的默认标签（本轮授权）
+
+[MaterialLabelPresenter](MaterialLabelPresenter.cs) 原位于 Button。Chip、Snackbar、浮动工具栏等已直接使用这一字符串回退，标签本身只需要 MaterialTextBlock 与 Avalonia 的模板查找。现在文字组件维护唯一实现。调用方继续决定文本角色、宽高约束、图标和槽位排列。
+
+只有没有匹配模板且不识别访问键的字符串才获得自动标签。保留宿主提供的模板和 Control，数据回收时跟随 DataContext。软换行后段落占用给定宽度，硬换行仍取固有宽度。内部类型改名，主题键仍为 ContentPresenter，所有 PART 名称保持原样。回退可按本提交反向迁移内部类型与模板引用，外部公开 API 不变。
+
 ## 4. 验证入口
 
 `MaterialTextBlockTests` 覆盖布局和参数变化，`TimeInputPresentationTests` 覆盖实际时间输入提示。

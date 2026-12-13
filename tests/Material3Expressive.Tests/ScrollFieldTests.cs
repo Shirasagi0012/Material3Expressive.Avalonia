@@ -19,6 +19,7 @@ using ComposeAnimation.TestSupport;
 using Material3Expressive.Foundation.Input;
 using System.Globalization;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -348,15 +349,10 @@ public class ScrollFieldTests
         var field = new ScrollField { State = state, Width = 120, Height = 200, InteractionSource = source };
         var window = Show(field); clock.SendFrame(TimeSpan.Zero);
         using (window.CaptureRenderedFrame()) { }
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(window)!;
-        var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
+        using var touch = new HeadlessTouchInput(window);
         void Send(RawPointerEventType type, ulong time, double y)
         {
-            input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, time, root,
-                type, new Point(60, y), RawInputModifiers.None, 1L)!);
+            touch.Send(time, type, new Point(60, y));
             Flush(window);
         }
         Send(RawPointerEventType.TouchBegin, 1000, 100);

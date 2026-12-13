@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.ViewConfiguration
 
@@ -53,7 +52,7 @@ class TabRowDragSourceCases {
                 host.advanceTo(time)
                 val point = Offset(170f + (if(c.rtl) distance else -distance),40f) * ComposeHost.RenderScale.toFloat()
                 if(id == "end" && c.action == "cancel") host.scene.cancelPointerInput()
-                else host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                else host.sendTouchPx(type, point)
                 writer.record(time,"input",id)
                 host.frame(time); sample(id)
             }

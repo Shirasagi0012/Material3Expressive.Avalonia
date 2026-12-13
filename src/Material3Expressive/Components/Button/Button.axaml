@@ -80,7 +80,7 @@
                                    IconSpacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.IconLabelSpace}}">
                 <!-- Keep the label presenter first for existing template consumers and preserve
                      its full allocation when no icon is set. -->
-                <m3:ButtonContentPresenter x:Name="PART_ContentPresenter"
+                <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter"
                                            Content="{TemplateBinding Content}"
                                            ContentTemplate="{TemplateBinding ContentTemplate}"
                                            Padding="{TemplateBinding Padding}"

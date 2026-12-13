@@ -89,6 +89,11 @@ position.ScrollTo(0);
 
 `Value`、`MaxValue`、`ViewportSize` 使用物理像素，RTL 从逻辑起点计数。程序动画使用调用方的帧作用域，可传入自定义规格与 CancellationToken；正常结束返回 true，中断返回 false。`ScrollTo` 同步返回实际消耗的像素数。保存 Value 后可用 `new TabRowScrollState(value)` 恢复；初次布局和切换选中项仍遵循标签栏的居中规则。Legacy 的滚动状态由栏内部持有。
 
+本轮授权调整了已挂载滚动栏的 `ScrollState` 换绑时机。原状态立即停止控制视口，最后一次赋值在
+下一个动画帧后的布局中生效。同一帧只调用 `UpdateLayout()` 不会提前填入新状态的视口与上限。
+需要在换绑后按真实宽度定位的应用可在 `MetricsChanged` 中检查 `ViewportSize > 0`。
+只需同步改位置的场景请保留原状态并调用 `ScrollTo`，初次挂载的布局仍同步发布指标。
+
 `ScrollByAsync` / `AnimateScrollByAsync` 接受相对物理像素距离并返回实际消耗量。
 `CanScrollForward`、`CanScrollBackward`、`LastScrolledForward`、`LastScrolledBackward`
 和 `IsScrollInProgress` 可绑定，用于导航按钮或滚动提示。原始增量 `DispatchRawDelta` 绕过互斥与方向记录。

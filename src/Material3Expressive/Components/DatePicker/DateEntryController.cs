@@ -18,6 +18,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
@@ -328,7 +329,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         var rowCount = (lastYear - firstYear) / DateYearRow.Columns + 1;
         int InitialRow() => Math.Max(0, _month.Year - firstYear - DateYearRow.Columns) / DateYearRow.Columns;
         var yearDivider = new Separator { Focusable = true };
-        var label = new TextBlock { Text = FormatMonth(_month), VerticalAlignment = VerticalAlignment.Center };
+        var label = new MaterialTextBlock { Text = FormatMonth(_month), VerticalAlignment = VerticalAlignment.Center };
+        TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);
         AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Polite);
         BindToken(label, TextBlock.ForegroundProperty, Sys.Color.OnSurfaceVariant);
         var caret = NavigationIcon("MaterialDateDropDownIcon", false);
@@ -548,6 +550,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
     private void BuildRange()
     {
         var content = new DateRangeCalendarPanel { RowDefinitions = new RowDefinitions("Auto,*") };
+        // DateRangePickerContent pads the whole column, including the list and its month headings.
+        BindToken(content, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         Control weekdays = WeekDays();
         content.Children.Add(weekdays);
         BindGridLengthToken(content.RowDefinitions[0], RowDefinition.HeightProperty,
@@ -557,6 +561,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             var panel = new StackPanel();
             var label = new DateRangeMonthHeading(ScrollRangeMonth, CanScrollRangeMonth, () => Culture)
                 { Text = FormatMonth(date), Tag = date };
+            TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);
+            BindToken(label, TextBlock.ForegroundProperty, Comp.DatePickerModal.RangeSelectionMonthSubheadColor);
             BindToken(label, Layoutable.MarginProperty, Comp.DatePickerModal.RangeMonthTitleMargin);
             label.Classes.Add("date-month-title");
             panel.Children.Add(label);
@@ -612,18 +618,20 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         var row = new DateWeekdayRow();
         BindToken(row, DateWeekdayRow.DayCellWidthProperty, Comp.DatePickerModal.DayCellWidth);
         BindToken(row, Layoutable.HeightProperty, Comp.DatePickerModal.WeekdayRowHeight);
-        BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
+        if (!range) BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         var week = DesktopDateFormat.WeekFor(Culture);
         for (int day = 0; day < 7; day++)
         {
             var index = (week.First + day) % 7;
             var text = new MaterialTextBlock {
-                Text = week.Narrow[index], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                Text = week.Narrow[index], TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
+            TextOptions.SetTextRenderingMode(text, TextRenderingMode.Antialias);
             AutomationProperties.SetName(text, week.Full[index]);
             BindToken(text, TextBlock.ForegroundProperty, Comp.DatePickerModal.WeekdaysLabelTextColor);
             text.Classes.Add("date-weekday");
-            row.Children.Add(text);
+            row.Children.Add(new MaterialCenter { Child = text });
         }
 
         return row;
@@ -635,9 +643,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             range ? null : () => _nextMonth?.Focus(NavigationMethod.Tab, KeyModifiers.Shift),
             range ? null : () => _monthStrip?.IsScrollInProgress == true,
             date => FormatDate(date, true) ?? "");
-        // Single months share one padded strip. In the range list only the grid,
-        // not the entire scrolling viewport or the month heading, owns this padding.
-        if (range) BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         panel.UpdateSelection(Selection);
         _months.RemoveAll(reference => !reference.TryGetTarget(out _));
         _months.Add(new WeakReference<DateMonthPanel>(panel));

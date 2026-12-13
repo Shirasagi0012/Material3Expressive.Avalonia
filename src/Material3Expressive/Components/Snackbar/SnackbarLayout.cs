@@ -159,7 +159,7 @@ internal sealed class SnackbarLayout : Panel
         else if (control is Grid grid && grid.Children.Where(c => c.IsVisible).ToArray() is [var only])
             automatic = Offset(Baselines(only, scale), Px(grid.Margin.Top));
         else if (control is Button button && button.GetVisualDescendants().OfType<ButtonLayout>().FirstOrDefault() is { } layout
-            && button.GetVisualDescendants().OfType<ButtonContentPresenter>().FirstOrDefault() is { Child: TextBlock } label)
+            && button.GetVisualDescendants().OfType<MaterialLabelPresenter>().FirstOrDefault() is { Child: TextBlock } label)
         {
             var pair = Baselines(label, scale);
             var height = Px(button.DesiredSize.Height - button.Margin.Top - button.Margin.Bottom);

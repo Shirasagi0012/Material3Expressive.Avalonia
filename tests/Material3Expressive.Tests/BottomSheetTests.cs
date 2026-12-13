@@ -157,6 +157,79 @@ public class BottomSheetTests
     }
 
     [AvaloniaFact]
+    public void ReverseCarriesTheSampledFloatVelocityIntoTheNextSpring()
+    {
+        // Fixed Core bottom-sheet.dynamic.reverse and modal.reverse, density 4.
+        using var clock = new MotionTestClockScope();
+        var sheet = new BottomSheet { Content = new Border { Height = 320 } };
+        var window = DialogTests.Show(sheet, 480);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            clock.SendFrame(TimeSpan.Zero);
+            var show = sheet.State.ShowAsync();
+            Advance(clock, window, 6);
+            Assert.Equal(354.8744201660156, sheet.State.CurrentOffset);
+            var hide = sheet.State.HideAsync();
+            Assert.Equal(354.8744201660156, sheet.State.CurrentOffset);
+            Advance(clock, window, 6);
+            Assert.Equal(473.60418701171875, sheet.State.CurrentOffset);
+            Advance(clock, window, 8);
+            Assert.Equal(479.99432373046875, sheet.State.CurrentOffset);
+            Advance(clock, window, 6);
+            Assert.Equal(480, sheet.State.CurrentOffset);
+            Assert.True(show.IsCompletedSuccessfully);
+            Assert.True(hide.IsCompletedSuccessfully);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 110.37732696533203, 369.6226806640625, 158.5, 320)]
+    [InlineData(true, 108.04473876953125, 371.95526123046875, 156, 319.9999694824219)]
+    public void OverflowLayersReproduceCoreCoordinatesBeforeDoubleMatrixComposition(
+        bool scaffold, double offset, double sheetHeight, double top, double bodyHeight)
+    {
+        // Fixed Core bottom-sheet.dynamic.[scaffold.]expand at 320 ms.
+        using var clock = new MotionTestClockScope();
+        var content = new Border { Height = 320 };
+        Control owner = scaffold
+            ? new BottomSheetScaffold { SheetContent = content, SheetPeekHeight = 56 }
+            : new BottomSheet { State = new(SheetValue.PartiallyExpanded), Content = content };
+        var window = DialogTests.Show(owner, 480);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            clock.SendFrame(TimeSpan.Zero);
+            var sheet = owner as BottomSheet ?? owner.GetVisualDescendants().OfType<BottomSheet>().Single();
+            _ = sheet.State.ExpandAsync();
+            Advance(clock, window, 20);
+            Assert.Equal(offset, sheet.State.CurrentOffset);
+            var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
+            var column = ((Border)surface.Child!).Child!;
+            var up = surface.RenderTransform!.Value.M22;
+            var down = column.RenderTransform!.Value.M22;
+            Assert.Equal((double)(float)up, up);
+            Assert.Equal((double)(float)down, down);
+            // Map actual local vertices through the actual layers. Compose
+            // transforms a Float point at each layer. Keep the independent
+            // parity probe on Avalonia's native double-precision TranslatePoint.
+            var origin = (float)surface.Bounds.Y * 4;
+            float Outer(float px) => (origin + px * (float)up) / 4;
+            var first = content.TranslatePoint(default, column)!.Value;
+            var last = content.TranslatePoint(new Point(0, content.Bounds.Height), column)!.Value;
+            float Body(Point point) => Outer((float)point.Y * 4 * (float)down);
+            Assert.Equal(sheetHeight, Outer((float)surface.Bounds.Height * 4) - surface.Bounds.Y);
+            Assert.Equal(top, Body(first));
+            Assert.Equal(bodyHeight, Body(last) - (double)Body(first));
+            Assert.Equal(down * up, content.TransformToVisual(window)!.Value.M22);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ShowHideReversalRetainsPositionAndCancelsOldMutation()
     {
         using var clock = new MotionTestClockScope();

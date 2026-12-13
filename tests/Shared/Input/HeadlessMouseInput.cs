@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
-using Avalonia.Threading;
 
 namespace Material3Expressive.TestSupport;
 
@@ -16,21 +14,15 @@ internal sealed class HeadlessMouseInput(TopLevel window)
 
     public void Send(ulong timestampMs, string action, Point position)
     {
-        Dispatcher.UIThread.VerifyAccess();
         var type = action switch
         {
             "down" => RawPointerEventType.LeftButtonDown,
             "up" => RawPointerEventType.LeftButtonUp,
             "move" => RawPointerEventType.Move,
-            _ => throw new ArgumentException("Expected down, up or move.", nameof(action))
+            "cancel" => RawPointerEventType.CancelCapture,
+            _ => throw new ArgumentException("Expected down, up, move or cancel.", nameof(action))
         };
-        var platform = window.PlatformImpl;
-        if (platform?.GetType().FullName != "Avalonia.Headless.HeadlessWindowImpl" ||
-            platform.GetType().GetProperty("MouseDevice")?.GetValue(platform) is not IMouseDevice mouse ||
-            platform.GetType().GetProperty("InputRoot")?.GetValue(platform) is not IInputRoot root ||
-            platform.GetType().GetProperty("Input")?.GetValue(platform) is not Action<RawInputEventArgs> input)
-            throw new NotSupportedException($"Review the pinned Headless input adapter for {typeof(AvaloniaHeadlessPlatform).Assembly.GetName().Version}.");
-
+        var (root, input, mouse) = HeadlessInput.Target(window);
         // RawPointerEventArgs is a version-sensitive API; keep its construction here,
         // rather than enabling private API access across all parity component scenarios.
         var raw = (RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), mouse,
@@ -38,6 +30,13 @@ internal sealed class HeadlessMouseInput(TopLevel window)
             action == "move" && _pressed ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None)!;
         input(raw);
         if (action == "down") _pressed = true;
-        else if (action == "up") _pressed = false;
+        else if (action is "up" or "cancel") _pressed = false;
+    }
+
+    public void Wheel(ulong timestampMs, Point position, Vector delta)
+    {
+        var (root, send, mouse) = HeadlessInput.Target(window);
+        send((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse,
+            timestampMs, root, position, delta, RawInputModifiers.None)!);
     }
 }

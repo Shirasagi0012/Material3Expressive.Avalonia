@@ -49,7 +49,7 @@
                                 Shape="{TemplateBinding m3:MaterialButton.Shape}" PressedShape="{TemplateBinding m3:MaterialButton.PressedShape}" CheckedShape="{TemplateBinding m3:ToggleButtonAppearance.CheckedShape}">
               <m3:ButtonContentRow IconSize="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.IconSize}}" IconSpacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.IconLabelSpace}}">
                 <ContentPresenter x:Name="PART_IconPresenter" Content="{TemplateBinding m3:MaterialButton.Icon}" ContentTemplate="{TemplateBinding m3:MaterialButton.IconTemplate}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.IconSize}}" />
-                <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" TextWrapping="{TemplateBinding TextBlock.TextWrapping}" />
+                <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" TextWrapping="{TemplateBinding TextBlock.TextWrapping}" />
               </m3:ButtonContentRow>
             </m3:MaterialSurface>
           </m3:ButtonLayout>

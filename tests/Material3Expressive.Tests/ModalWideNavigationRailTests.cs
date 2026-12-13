@@ -20,6 +20,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -678,17 +679,13 @@ public class ModalWideNavigationRailTests
             // the overlay before injecting input; do not depend on the wall-clock render timer.
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var device = (IMouseDevice)window.PlatformImpl!.GetType().GetProperty("MouseDevice")!.GetValue(window.PlatformImpl)!;
-            var input = (Action<RawInputEventArgs>)window.PlatformImpl.GetType().GetProperty("Input")!.GetValue(window.PlatformImpl)!;
+            var mouse = new HeadlessMouseInput(window);
             var origin = new Point(rtl ? 410 : 110, 220); var sign = rtl ? -1 : 1;
-            var root = window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl);
-            void Send(ulong time, RawPointerEventType type, Point point) => input((RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), device, time, root, type, point,
-                type == RawPointerEventType.Move ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None)!);
-            Send(100, RawPointerEventType.LeftButtonDown, origin);
-            Send(116, RawPointerEventType.Move, origin + new Point(-20 * sign, 0));
-            Send(132, RawPointerEventType.Move, origin + new Point(-distance * sign, 0));
+            mouse.Send(100, "down", origin);
+            mouse.Send(116, "move", origin + new Point(-20 * sign, 0));
+            mouse.Send(132, "move", origin + new Point(-distance * sign, 0));
             Assert.InRange(rail.ModalOffset, -(float)distance, -(float)distance + 1);
-            Send(fling ? 133ul : 180ul, RawPointerEventType.LeftButtonUp, origin + new Point(-distance * sign, 0));
+            mouse.Send(fling ? 133ul : 180ul, "up", origin + new Point(-distance * sign, 0));
             Advance(clock, window);
             Assert.Equal(!closes, rail.IsModalVisible); Assert.Equal(closes ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded, rail.State.TargetValue);
             // The new anchored mutation cancels the fling's awaited outer animation.
@@ -712,16 +709,12 @@ public class ModalWideNavigationRailTests
             // the overlay before injecting input; do not depend on the wall-clock render timer.
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var device = (IMouseDevice)window.PlatformImpl!.GetType().GetProperty("MouseDevice")!.GetValue(window.PlatformImpl)!;
-            var input = (Action<RawInputEventArgs>)window.PlatformImpl.GetType().GetProperty("Input")!.GetValue(window.PlatformImpl)!;
-            var root = window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl);
+            var mouse = new HeadlessMouseInput(window);
             var origin = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
-            void Send(ulong time, RawPointerEventType type, Point point) => input((RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), device, time, root, type, point,
-                type == RawPointerEventType.Move ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None)!);
-            Send(100, RawPointerEventType.LeftButtonDown, origin);
-            Send(116, RawPointerEventType.Move, origin - new Point(160, 0));
+            mouse.Send(100, "down", origin);
+            mouse.Send(116, "move", origin - new Point(160, 0));
             Assert.True(rail.ModalOffset < -150);
-            Send(132, RawPointerEventType.CancelCapture, origin - new Point(160, 0));
+            mouse.Send(132, "cancel", origin - new Point(160, 0));
             Advance(clock, window);
             Assert.Equal(0, clicks); Assert.False(item.IsPressed); Assert.False(rail.IsModalVisible);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);

@@ -17,6 +17,10 @@
         <ProjectReference Include="../../../modules/MaterialTypography.Roboto/MaterialTypography.Roboto.csproj"/>
         <Compile Include="../../Shared/Input/*.cs" Link="TestSupport/Input/%(Filename)%(Extension)" />
     </ItemGroup>
+    <!-- Exercise the catalog's two-edge animation directly, with a probe child. -->
+    <ItemGroup>
+        <Compile Include="../../../src/Material3Expressive.Catalog/ElasticTabIndicator.cs" Link="ElasticTabIndicator.cs" />
+    </ItemGroup>
     <!-- DockedSearchResultsCases exercises the live demo and its handlers. Compile just this
          fixture with the same XAML binding mode, without packaging the desktop app. -->
     <ItemGroup>

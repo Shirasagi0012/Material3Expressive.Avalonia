@@ -14,6 +14,7 @@ using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -37,7 +38,7 @@ public class DateMonthScrollTests
             for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
             Assert.Equal(rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, strip.FlowDirection);
             using (window.CaptureRenderedFrame()) { }
-            using var touch = new TouchDevice();
+            using var touch = new HeadlessTouchInput(window);
             var day = picker.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Tag, new DateOnly(2024, 2, 7)));
             var origin = day.TranslatePoint(new Point(day.Bounds.Width / 2, day.Bounds.Height / 2), window)!.Value;
             Send(100, RawPointerEventType.TouchBegin, 0);
@@ -53,9 +54,7 @@ public class DateMonthScrollTests
             Assert.Null(picker.SelectedDate); // Taking the drag cancels the pressed day's click.
             void Send(ulong time, RawPointerEventType type, double distance)
             {
-                window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time,
-                    (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-                    type, origin + new Vector(rtl ? distance : -distance, 0), RawInputModifiers.None, 1));
+                touch.Send(time, type, origin + new Vector(rtl ? distance : -distance, 0));
                 clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Flush(window);

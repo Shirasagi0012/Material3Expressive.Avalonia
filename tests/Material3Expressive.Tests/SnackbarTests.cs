@@ -101,7 +101,7 @@ public class SnackbarTests
             text.Text = "Saved"; Flush(window); Assert.Equal(48, snackbar.Bounds.Height);
             snackbar.Content = "A longer message that wraps onto several lines at a narrow width.";
             snackbar.Width = 160; Flush(window);
-            var label = Part<ButtonContentPresenter>(snackbar, "PART_ContentPresenter").Child as TextBlock;
+            var label = Part<MaterialLabelPresenter>(snackbar, "PART_ContentPresenter").Child as TextBlock;
             Assert.NotNull(label); Assert.True(label.TextLayout.TextLines.Count > 1);
             Assert.True(snackbar.Bounds.Height >= 68);
             Assert.Equal(30, label.TranslatePoint(default, snackbar)!.Value.Y + label.TextLayout.TextLines[0].Baseline, 0);
@@ -161,10 +161,10 @@ public class SnackbarTests
             var surface = Part<MaterialSurface>(snackbar, "PART_Container");
             Assert.Equal(new Point(12, 12), surface.TranslatePoint(default, snackbar));
             Assert.Equal(72, snackbar.Bounds.Height);
-            Assert.Equal("Saved", Part<ButtonContentPresenter>(snackbar, "PART_ContentPresenter").Content);
-            var message = (TextBlock)Part<ButtonContentPresenter>(snackbar, "PART_ContentPresenter").Child!;
+            Assert.Equal("Saved", Part<MaterialLabelPresenter>(snackbar, "PART_ContentPresenter").Content);
+            var message = (TextBlock)Part<MaterialLabelPresenter>(snackbar, "PART_ContentPresenter").Child!;
             var actionButton = Part<Button>(snackbar, "PART_DataAction");
-            var actionLabel = (TextBlock)Part<ButtonContentPresenter>(actionButton, "PART_ContentPresenter").Child!;
+            var actionLabel = (TextBlock)Part<MaterialLabelPresenter>(actionButton, "PART_ContentPresenter").Child!;
             Assert.Equal(message.TranslatePoint(default, snackbar)!.Value.Y + message.TextLayout.TextLines[0].Baseline,
                 actionLabel.TranslatePoint(default, snackbar)!.Value.Y + actionLabel.TextLayout.TextLines[0].Baseline, 0);
             var close = Part<IconButton>(snackbar, "PART_DataDismiss");
@@ -200,11 +200,11 @@ public class SnackbarTests
         {
             Assert.True(Part<Grid>(snackbar, "PART_Action").IsVisible); Assert.True(Part<Grid>(snackbar, "PART_Dismiss").IsVisible);
             snackbar.Data = second; Flush(window);
-            Assert.Equal("two", Part<ButtonContentPresenter>(snackbar, "PART_ContentPresenter").Content);
+            Assert.Equal("two", Part<MaterialLabelPresenter>(snackbar, "PART_ContentPresenter").Content);
             Assert.False(Part<Grid>(snackbar, "PART_Action").IsVisible); Assert.False(Part<Grid>(snackbar, "PART_Dismiss").IsVisible);
             snackbar.ContentTemplate = new FuncDataTemplate<object>((_, _) => new Marker(36, 10));
             snackbar.ActionTemplate = new FuncDataTemplate<object>((_, _) => new Marker(48, 20)); Flush(window);
-            Assert.IsType<Marker>(Part<ButtonContentPresenter>(snackbar, "PART_ContentPresenter").Child);
+            Assert.IsType<Marker>(Part<MaterialLabelPresenter>(snackbar, "PART_ContentPresenter").Child);
             Assert.True(Part<Grid>(snackbar, "PART_Action").IsVisible);
             snackbar.Data = null; Flush(window); Assert.Equal(48, snackbar.Bounds.Height);
             Assert.Equal(0, first.Actions); Assert.Equal(0, first.Dismissals);

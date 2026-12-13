@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
@@ -272,7 +271,7 @@ class CarouselCases {
                         if(c.action=="wheel-start-bound")delta=-3f
                         if(c.rtl)delta=-delta
                         val vector=if(c.action=="wheel-vertical")Offset(0f,3f) else Offset(delta,0f)
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,Offset(184*d,84*d),scrollDelta=vector,timeMillis=1000+time/1000)
+                        host.sendWheelPx(Offset(184*d,84*d), vector)
                         host.scheduler.runCurrent();writer.record(time,"input","wheel $vector")
                     }
                     host.frame(time)
@@ -297,7 +296,7 @@ class CarouselCases {
                         if(time==release)distance=120
                         val point=Offset((24+200+(if(c.rtl)distance else -distance))*d,84*d)
                         val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                        host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                        host.sendTouchPx(type, point)
                         host.scheduler.runCurrent();writer.record(time,"input","touch $type ($point)")
                     }
                     if(disable)host.draw() else host.frame(time)

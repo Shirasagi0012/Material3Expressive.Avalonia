@@ -201,3 +201,9 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 固定 AndroidX 与 Core 的 FloatingActionButton.kt 共享同一份 FabVisibleNode。FloatingActionButtonVisibility 提供相当于外层 animateFloatingActionButton 的内容宿主。普通 FAB、Extended FAB、Toolbar 内 FAB 和新宿主共用 FabVisibilityLayout，通过模板所有者读取同一组 Avalonia 属性。完全透明时跳过内容测量并隐藏模板图层，重新出现时恢复布局和输入。转换围绕 1 像素锚点按物理像素取整，水平逻辑方向沿用布局镜像。进行中的规格或对齐更新会重新提交当前目标。
 
 自定义子控件的本地值由内部 ContentPresenter 隔离。显式 null 规格继续采用本组件已有的等待语义；清除本地值恢复主题规格。双端 fab-visibility 家族使用普通双层色块，采样显隐、途中反向和规格／枢轴改变。
+
+### 换绑时机
+
+本轮授权把现有的按帧合并、回到旧来源时撤销和卸载清理交给
+[FrameInteractionSource](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。
+FAB 仍在来源真正更换时重建 elevation 逻辑，普通按压和 hover 不等待下次换绑。
