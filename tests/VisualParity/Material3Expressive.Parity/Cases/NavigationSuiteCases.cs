@@ -4,10 +4,11 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record NavigationSuiteConfig(string Kind, bool Rtl);
+public sealed record NavigationSuiteConfig(string Kind, bool Rtl, bool FixedInputs = false);
 
 [ParitySuite("navigation-suite")]
 public sealed class NavigationSuiteCases
@@ -15,8 +16,13 @@ public sealed class NavigationSuiteCases
     public static IEnumerable<CaseData<NavigationSuiteConfig>> Configurations()
     {
         foreach (var kind in Enum.GetValues<NavigationSuiteType>().Where(k => k != NavigationSuiteType.None))
-            yield return new(kind.ToString().ToLowerInvariant(), "Present destinations, arrange and replace the navigation host",
-                new(kind.ToString(), kind is NavigationSuiteType.ShortNavigationBarMedium or NavigationSuiteType.WideNavigationRailExpanded or NavigationSuiteType.NavigationDrawer));
+        {
+            var config = new NavigationSuiteConfig(kind.ToString(),
+                kind is NavigationSuiteType.ShortNavigationBarMedium or NavigationSuiteType.WideNavigationRailExpanded or NavigationSuiteType.NavigationDrawer);
+            var name = kind.ToString().ToLowerInvariant();
+            yield return new(name, "Present destinations, arrange and replace the navigation host", config);
+            yield return new(name + ".fixed", "Matched stock container colors and custom overrides", config with { FixedInputs = true });
+        }
     }
 
     [ParityScenario("container", Data = nameof(Configurations))]
@@ -26,6 +32,7 @@ public sealed class NavigationSuiteCases
         var initial = Enum.Parse<NavigationSuiteType>(c.Kind);
         await using var host = new AvaloniaHost(writer, 344, 239);
         CaseDefaults.SetThemeColors(host, false);
+        if (c.FixedInputs) CaseDefaults.SetColorRoles(host, false, Sys.Color.Surface, Sys.Color.SurfaceContainer);
         var header = new Border { Width = 43, Height = 31, Background = Brushes.Red };
         var suite = new NavigationSuite { NavigationSuiteType = initial, PrimaryActionContent = header,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };

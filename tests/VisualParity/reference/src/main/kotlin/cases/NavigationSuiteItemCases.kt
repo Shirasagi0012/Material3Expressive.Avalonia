@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class NavigationSuiteItemConfig(val kind: String, val rtl: Boolean, val custom: Boolean)
+@Serializable data class NavigationSuiteItemConfig(val kind: String, val rtl: Boolean, val custom: Boolean, val fixedInputs: Boolean = false)
 
 @ParitySuite("navigation-suite-item")
 class NavigationSuiteItemCases {
@@ -39,7 +39,10 @@ class NavigationSuiteItemCases {
             val badge = Probe()
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
-                    CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    CompositionLocalProvider(
+                        LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                        LocalContentColor provides if(c.fixedInputs) Color(0xff008080) else LocalContentColor.current,
+                    ) {
                         Box(Modifier.fillMaxSize().background(Color.White)) {
                             NavigationSuiteItem(selected=selected,onClick={clicks++;selected=!selected},
                                 icon={Box(icon.modifier().size(24.dp).background(Color.Blue))},

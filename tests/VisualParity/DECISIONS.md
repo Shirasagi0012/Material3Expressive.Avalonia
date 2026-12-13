@@ -112,3 +112,9 @@ Avalonia 12.1.5 在相邻视觉对象镜像策略不同时设置 HasMirrorTransf
 在仓库根目录执行 `./scripts/SyncParityColors.ps1 -CoreRepo D:\source\compose-multiplatform-core`
 核对已签入的表。核实升级后才加 `-Update`。普通运行不访问上游。新增用例直接使用
 [按角色赋值](AUTHORING.md)入口。回退时按每个调用点的顺序重新展开所属角色的明暗字面量。
+
+导航的常规 `navigation-suite` 和 `navigation-suite-item` 保持原平台配色。
+每个类型另有 `.fixed` 版本。前者使用固定的 Surface 和 SurfaceContainer。后者在两个宿主父级
+提供相同的青色环境色，反馈照常从实际呈现层继承。来自 Core MaterialTheme 的根内容色为
+LocalContentColor 默认黑色，本地主题为 OnSurface。切换类型、指针、选中、禁用、徽章与所有读数
+均保持一致。平台用例和相同输入的用例分别报告。
