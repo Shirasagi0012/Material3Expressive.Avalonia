@@ -149,6 +149,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private Size _shapeSize;
     private CornerRadius? _animatedCorners;
     private IBrush? _effectiveBackground;
+    private SolidBrushObserver? _backgroundInk, _stateInk;
     private Geometry? _containerGeometry;
     private ComposeShadowShape? _containerShadowShape;
     private MaterialShape? _observedShape;
@@ -525,6 +526,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         if (change.Property == ApplyTonalElevationProperty || change.Property == MaterialTonalElevation.IsEnabledProperty || change.Property == BackgroundProperty || change.Property == TonalSurfaceColorProperty
             || change.Property == TonalSurfaceTintColorProperty)
         {
+            if (change.Property == BackgroundProperty)
+                SolidBrushObserver.Track(ref _backgroundInk, Background, UpdateEffectiveBackground);
             UpdateEffectiveBackground();
         }
         else if (change.Property == TonalElevationProperty
@@ -556,8 +559,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else if (change.Property == StateLayerBrushProperty)
         {
-            _interactionOverlay.InvalidateVisual();
-            UpdateCheckedOverlay();
+            SolidBrushObserver.Track(ref _stateInk, StateLayerBrush, UpdateStateInk);
+            UpdateStateInk();
         }
         else if (change.Property == BorderBrushProperty || change.Property == BorderThicknessProperty)
         {
@@ -645,6 +648,12 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     }
 
     void IInteractionPresenter.DeferShapeInteraction() => _shapeInteractionDeferred = true;
+
+    private void UpdateStateInk()
+    {
+        _interactionOverlay.InvalidateVisual();
+        UpdateCheckedOverlay();
+    }
 
     internal void OnButtonStateChanged()
     {

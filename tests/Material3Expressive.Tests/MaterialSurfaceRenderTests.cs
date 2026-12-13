@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Baseline;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using Xunit;
@@ -95,6 +96,31 @@ public class MaterialSurfaceRenderTests
             Assert.Equal((0, 0, 255), PixelAt(frame, 86, 136));
             Assert.Equal((255, 0, 0), PixelAt(frame, 160, 121));
             Assert.Equal((0, 0, 255), PixelAt(frame, 160, 123));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ModulatedPaintRepaintsAfterMutableBrushEdits(bool scrim)
+    {
+        var brush = new SolidColorBrush(Colors.Red);
+        var surface = ProbeSurface();
+        surface.StateLayerBrush = brush;
+        ButtonSurfaceState.SetCheckedOverlayOpacity(surface, 0.5);
+        ButtonSurfaceState.SetIsChecked(surface, true);
+        var window = Show(scrim ? new DialogScrim { Background = brush, PaintOpacity = .5f } : surface);
+        try
+        {
+            using var before = window.CaptureRenderedFrame()!;
+            Assert.Equal((255, 127, 127), PixelAt(before, 80, 80));
+            brush.Color = Colors.Blue;
+            using var after = window.CaptureRenderedFrame()!;
+            Assert.Equal((127, 127, 255), PixelAt(after, 80, 80));
+            brush.Opacity = .5;
+            using var dim = window.CaptureRenderedFrame()!;
+            Assert.Equal((191, 191, 255), PixelAt(dim, 80, 80));
         }
         finally { window.Close(); }
     }

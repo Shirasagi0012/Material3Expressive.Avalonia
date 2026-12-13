@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
+using Material3Expressive.Foundation.Rendering;
 using SkiaSharp;
 
 namespace Material3Expressive.Components;
@@ -28,8 +29,7 @@ internal sealed partial class ClockFace
     private sealed class ClockSelectorOverlay : Control
     {
         private readonly ClockFace _owner;
-        private AvaloniaObject[] _brushes = [];
-        private bool _attached;
+        private SolidBrushObserver? _selectorInk, _textInk;
         static ClockSelectorOverlay() => AffectsRender<ClockSelectorOverlay>(SelectorBrushProperty, SelectedTextBrushProperty,
             CenterSizeProperty, HandleSizeProperty, TrackWidthProperty);
         public ClockSelectorOverlay(ClockFace owner)
@@ -41,25 +41,14 @@ internal sealed partial class ClockFace
                 this.Bind(property, owner.GetObservable(property));
         }
         public override void Render(DrawingContext context) => _owner.DrawSelector(context, beforeContent: false);
-        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-        { base.OnAttachedToVisualTree(e); _attached = true; ObserveBrushes(); }
-        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-        { _attached = false; ObserveBrushes(); base.OnDetachedFromVisualTree(e); }
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
-            if (change.Property == SelectorBrushProperty || change.Property == SelectedTextBrushProperty) ObserveBrushes();
+            if (change.Property == SelectorBrushProperty)
+                SolidBrushObserver.Track(ref _selectorInk, GetValue(SelectorBrushProperty), InvalidateVisual);
+            if (change.Property == SelectedTextBrushProperty)
+                SolidBrushObserver.Track(ref _textInk, GetValue(SelectedTextBrushProperty), InvalidateVisual);
         }
-        private void ObserveBrushes()
-        {
-            foreach (var brush in _brushes) brush.PropertyChanged -= BrushChanged;
-            // Mutable brushes are compositor resources in Avalonia. Our draw operation stores
-            // scalar snapshots, so those resource updates must also invalidate its render list.
-            _brushes = _attached ? new[] { GetValue(SelectorBrushProperty), GetValue(SelectedTextBrushProperty) }
-                .OfType<AvaloniaObject>().Distinct().ToArray() : [];
-            foreach (var brush in _brushes) brush.PropertyChanged += BrushChanged;
-        }
-        private void BrushChanged(object? sender, AvaloniaPropertyChangedEventArgs e) => InvalidateVisual();
     }
 
     private sealed class SelectorDrawOperation(Size size, float scale, Point position, float radius,

@@ -77,6 +77,8 @@ Tonal elevation 在 `_chrome` 上传递累积值，当前 Surface 读取祖先�
 着色门槛是纯色画刷的 Color 与当前 Surface Token 精确相等；Background 属性本身不被改写，
 只换实际绘制画刷。主题、资源、父级与 elevation 变化需重新解析；阴影高度不参与累加。
 着色 alpha 为 `((4.5 * log(elevation + 1)) + 2) / 100`，颜色合成保留画刷 Opacity。
+本轮授权将可变纯色画刷的原地变化纳入着色判定。背景色改变时可进入或退出着色，
+状态层与选中覆盖重新读取当前颜色和透明度。替换画刷时解除旧弱订阅。
 
 仅当 TemplatedParent 是启用 `MaterialInteraction.IsInteractive` 的 Control 时，Surface 才在
 attach 接入 owner 的控制器。独立 Surface 不注册一套输入状态机。detach 释放 attachment，

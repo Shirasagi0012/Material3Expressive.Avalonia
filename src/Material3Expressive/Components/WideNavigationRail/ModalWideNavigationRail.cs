@@ -12,7 +12,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.Utilities;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
@@ -675,10 +674,9 @@ internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
     }
 }
 
-internal sealed class ModalWideNavigationRailScrim : Border, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>
+internal sealed class ModalWideNavigationRailScrim : Border
 {
     internal ModalWideNavigationRail? Owner;
-    private SolidColorBrush? _mutableBrush;
 
     internal void UpdatePaint(DialogScrim paint, IBrush? brush, float alpha)
     {
@@ -686,19 +684,6 @@ internal sealed class ModalWideNavigationRailScrim : Border, IWeakEventSubscribe
         // A null background must keep the same hit geometry as an unpainted Border.
         Background = brush is null ? null : Brushes.Transparent;
         paint.PaintOpacity = alpha;
-
-        // DialogScrim records a modulated color. In-place edits to a mutable solid brush
-        // must redraw even when the modal's spring has already settled.
-        var mutable = brush as SolidColorBrush;
-        if (ReferenceEquals(_mutableBrush, mutable)) return;
-        if (_mutableBrush is not null) WeakEvents.AvaloniaPropertyChanged.Unsubscribe(_mutableBrush, this);
-        _mutableBrush = mutable;
-        if (mutable is not null) WeakEvents.AvaloniaPropertyChanged.Subscribe(mutable, this);
-    }
-    void IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, AvaloniaPropertyChangedEventArgs e)
-    {
-        if ((e.Property == SolidColorBrush.ColorProperty || e.Property == Brush.OpacityProperty) && Child is DialogScrim paint)
-            paint.InvalidateVisual();
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
