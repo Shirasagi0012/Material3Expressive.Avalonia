@@ -188,7 +188,21 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 run --family floating-action-button --require-match
 ```
 
-几何夹具不覆盖文字栅格。`fab-shape` 留有 Extended 受限 32×32 的图像差异，以及 RTL 展开反向和显隐反向过程中的个别帧；复验应保留受限尺寸及反向采样。结果解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
+几何夹具不覆盖文字栅格。结果解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
+
+### 扩展按钮的内容约束与物理起点（本轮授权）
+
+旧实现仅限制槽的 DesiredSize，显式宽高的控件仍按原值排列。固定 FloatingActionButton.kt 先减去边距，
+Row 再按图标、Spacer、标签的顺序分配空间。现在用 [ChildConstraints](../../Foundation/ChildConstraints.cs)
+约束实际内容并保留调用方属性。32 DIP 下默认图标与标签宽度均为 0，84 DIP 下分别为 24 与 12。
+Expressive 版先按无界宽度取得自然尺寸作为动画终点，再按实际约束测量内部行。参考版使用 maxIntrinsicWidth，
+自定义 Avalonia 控件若对无限宽度与自然宽度有不同处理需单独验证。物理起点按 place(0, 0) 与越界整数居中换算。
+
+固定 EnterExitTransition.kt 用 LayoutDirection.Ltr 计算展开对齐，内部 Row 仍遵循本地文本方向。
+原先镜像了整个标签并持续裁剪，造成 RTL 反向错误和显隐缩放边缘缺失。现在仅在经典尺寸动画中裁剪，
+RTL 保持标签行物理左侧。共享 MaterialCenter 修复了原夹具自身的半像素取整方向。
+`fab-shape.static.slots.*` 和 `dynamic.slots.*` 分别检查内部图标与标签。连同原始受限、反向与对照样本共 66 张图在原容差内，
+插槽几何一致。可独立回退布局提交以恢复旧的测量和裁剪，保留探针。
 
 ## 切换按钮的端点工厂
 

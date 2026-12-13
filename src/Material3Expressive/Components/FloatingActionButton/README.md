@@ -46,6 +46,10 @@ Large 36 DIP，`MaterialSymbol.DefaultSize` 提示由图标实现消费，显式
 Extended FAB 继承基类的 `Icon` / `IconTemplate` 属性，不另建一份图标状态。不设置图标时采用纯内容入口；
 提供 Icon 或 IconTemplate 后，`Expanded` 控制图标+文字入口的展开/收起。Content / ContentTemplate、
 Icon / IconTemplate 均支持普通数据和模板。字符串采用相应尺寸排版。
+
+本轮授权调整了受限宽度与 RTL 动画。空间不足时依次为图标、间距、标签分配剩余宽度，
+显式设置子项尺寸也可能被压缩到零。放宽布局或更换内容会释放临时限制。希望图标完整可见时，
+可让按钮自动测量，或预留两侧边距和图标所需宽度。默认尺寸收起、展开时，标签行从物理左侧裁剪。
 `Background`、`Foreground`、`CornerRadius`、`Command` / `CommandParameter`、Click 和 IsEnabled
 使用按钮入口。绑定 Command 时 DataContext 需提供相应 ICommand；事件需在视图中实现处理器。
 

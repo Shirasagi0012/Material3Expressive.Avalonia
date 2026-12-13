@@ -15,7 +15,7 @@ public sealed class FabShapeCases
             yield return new($"static.{kind}.rtl", "Logical corner direction", new(kind, Rtl: true, Shape: "cut"));
             yield return new($"static.{kind}.constrained", "Constrained outline and content clip", new(kind, Width: 32, Height: 32, Shape: "percent"));
         }
-        foreach (var (size, width, height, rtl) in new[] { ("default", 32, 32, false), ("default", 84, 32, true), ("large", 80, 44, false) })
+        foreach (var (size, width, height, rtl) in new[] { ("default", 32, 32, false), ("default", 84, 32, true), ("large", 80, 44, false), ("large", 81, 44, true) })
             yield return new($"static.slots.{size}.{width}", "Icon and label under constrained width",
                 new("extended", size, Width: width, Height: height, Rtl: rtl, Shape: "percent", InspectSlots: true));
         yield return new("static.extended.collapsed", "Collapsed extended shape", new("extended", Expanded: false, Shape: "percent"));
@@ -34,6 +34,8 @@ public sealed class FabShapeCases
                 new(kind, Action: action, Shape: action == "cancel" ? "generic" : "cut"));
         yield return new("dynamic.slots.rtl", "Label coordinates during RTL interruption",
             new("extended", Rtl: true, Action: "reverse", Shape: "percent", InspectSlots: true));
+        yield return new("dynamic.slots.expressive-rtl", "Absolute placement during expressive width animation",
+            new("extended", "medium", Rtl: true, Action: "reverse", Shape: "percent", InspectSlots: true));
         yield return new("dynamic.extended.rtl", "RTL extended path animation", new("extended", Rtl: true, Action: "reverse", Shape: "percent"));
     }
 

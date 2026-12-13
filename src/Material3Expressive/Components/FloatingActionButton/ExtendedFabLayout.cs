@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -46,7 +47,7 @@ internal sealed class ExtendedFabLayout : Panel
     private bool _fullyCollapsed;
     private bool _classicCurrentExpanded;
     private bool _pending, _needsTransition;
-    private double _iconWidth, _labelWidth, _rowWidth, _rowHeight;
+    private double _iconWidth, _labelWidth, _rowWidth, _rowHeight, _measuredRowWidth;
     internal float WidthProgress => _width?.Value ?? (_owner?.Expanded != false ? 1 : 0);
     internal float LabelAlpha => _alpha?.Value ?? (_owner?.Expanded != false ? 1 : 0);
     static ExtendedFabLayout() => AffectsMeasure<ExtendedFabLayout>(MinimumSizeProperty, LeadingSpaceProperty, TrailingSpaceProperty, IconLabelSpaceProperty, MinimumWidthProperty, CollapsedMinimumWidthProperty, IconLeadingSpaceProperty);
@@ -168,6 +169,16 @@ internal sealed class ExtendedFabLayout : Panel
         _classicWidthTask = _classicAlphaTask = null;
         InvalidateMeasure();
     }
+    internal static void MeasureSlot(Control? slot, Size available)
+    {
+        if (slot is ContentPresenter presenter)
+        {
+            presenter.ApplyTemplate();
+            ChildConstraints.Apply(presenter.Child, available, padding: presenter.Padding);
+        }
+        slot?.Measure(available);
+    }
+
     protected override Size MeasureOverride(Size available)
     {
         if (Children.Count < 2) return default;
@@ -179,9 +190,24 @@ internal sealed class ExtendedFabLayout : Panel
         var expanded = _owner?.Expanded != false;
         var start = classic && hasIcon ? (expanded ? IconLeadingSpace : 0) : LeadingSpace;
         var end = classic && hasIcon ? (expanded ? TrailingSpace : 0) : TrailingSpace;
-        var gap = IconLabelSpace;
-        if (label is FabLabelClip clip) clip.Gap = hasIcon ? gap : 0;
-        icon.Measure(new Size(Math.Max(0, available.Width - start - end), available.Height));
+        if (label is FabLabelClip clip)
+        {
+            clip.Gap = hasIcon ? IconLabelSpace : 0;
+            clip.ClipToBounds = classic && hasIcon && _classicTransitionActive;
+        }
+
+        // The expressive layout lerps to maxIntrinsicWidth before measuring the
+        // row under real constraints. The two widths differ during interruption
+        // and when a parent is narrower than the expanded content.
+        var expandedWidth = 0d;
+        if (hasIcon && !classic)
+        {
+            var intrinsic = new Size(double.PositiveInfinity, available.Height);
+            MeasureSlot(icon, intrinsic);
+            label.Measure(intrinsic);
+            expandedWidth = Math.Max(MinimumSize, start + end + icon.DesiredSize.Width + label.DesiredSize.Width);
+        }
+        MeasureSlot(icon, new Size(Math.Max(0, available.Width - start - end), available.Height));
         _iconWidth = hasIcon ? icon.DesiredSize.Width : 0;
         label.Measure(new Size(Math.Max(0, available.Width - start - end - _iconWidth), available.Height));
         _labelWidth = label.DesiredSize.Width;
@@ -227,7 +253,7 @@ internal sealed class ExtendedFabLayout : Panel
             _rowWidth = Math.Max(expanded ? MinimumWidth : CollapsedMinimumWidth, start + end + _iconWidth + MathUtils.PxToDip(MathUtils.RoundToInt(Math.Max(0, _classicWidth?.Value ?? 0)), scale));
         else
         {
-            var expandedWidth = Math.Max(MinimumSize, start + end + _iconWidth + labelExtent);
+            _measuredRowWidth = Math.Min(available.Width, Math.Max(MinimumSize, start + end + _iconWidth + labelExtent));
             _rowWidth = MathUtils.PxToDip(MathUtils.LerpRoundToInt(MathUtils.DipToPx(MinimumSize, scale), MathUtils.DipToPx(expandedWidth, scale), WidthProgress), scale);
         }
         return new Size(Math.Min(_rowWidth, available.Width), Math.Min(_rowHeight, available.Height));
@@ -243,11 +269,19 @@ internal sealed class ExtendedFabLayout : Panel
         if (!hasIcon) x = (final.Width - _labelWidth) / 2;
         var density = LayoutHelper.GetLayoutScale(this);
         x = MathUtils.RoundToInt(x * density) / density;
-        // Avalonia mirrors the visual subtree for FlowDirection; use logical positions.
-        Children[0].Arrange(new Rect(x, (final.Height - Children[0].DesiredSize.Height) / 2, _iconWidth, Children[0].DesiredSize.Height));
+        if (hasIcon && !classic)
+        {
+            // LayoutModifierNode places the measured row with absolute place(0,0).
+            // Compose centers a size outside the constraints by integer division.
+            var offset = (MathUtils.DipToPx(final.Width, density) - MathUtils.DipToPx(_rowWidth, density)) / 2 / density;
+            x += this.HasMirroredCoordinates() ? final.Width - _measuredRowWidth - offset : offset;
+        }
+        Children[0].Arrange(new Rect(x, MathUtils.CenterOffset(final.Height, Children[0].DesiredSize.Height, density),
+            _iconWidth, Children[0].DesiredSize.Height));
         var labelX = hasIcon ? x + _iconWidth : x;
         Children[1].Opacity = hasIcon ? Math.Clamp(LabelAlpha, 0, 1) : 1;
-        Children[1].Arrange(new Rect(labelX, (final.Height - Children[1].DesiredSize.Height) / 2, labelWidth, Children[1].DesiredSize.Height));
+        Children[1].Arrange(new Rect(labelX, MathUtils.CenterOffset(final.Height, Children[1].DesiredSize.Height, density),
+            labelWidth, Children[1].DesiredSize.Height));
         return final;
     }
 
@@ -276,16 +310,20 @@ internal sealed class FabLabelClip : Decorator
         }
     }
     private double _contentWidth;
-    public FabLabelClip() => ClipToBounds = true;
+    private double _measuredGap;
     protected override Size MeasureOverride(Size available)
     {
-        Child?.Measure(new Size(Math.Max(0, available.Width - Gap), available.Height));
+        _measuredGap = Math.Min(available.Width, Gap);
+        ExtendedFabLayout.MeasureSlot(Child, new Size(available.Width - _measuredGap, available.Height));
         var size = Child?.DesiredSize ?? default; _contentWidth = size.Width;
-        return new Size(size.Width + Gap, size.Height);
+        return new Size(size.Width + _measuredGap, size.Height);
     }
     protected override Size ArrangeOverride(Size final)
     {
-        Child?.Arrange(new Rect(Gap, 0, _contentWidth, final.Height));
+        // EnterExitTransition aligns the full row with LayoutDirection.Ltr even
+        // for RTL. The spacer itself still belongs on the row's logical start.
+        var x = this.HasMirroredCoordinates() ? final.Width - _contentWidth : _measuredGap;
+        Child?.Arrange(new Rect(x, 0, _contentWidth, final.Height));
         return final;
     }
 }
