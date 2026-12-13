@@ -1,11 +1,9 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,6 +12,7 @@ using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Styles;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -301,16 +300,6 @@ public class InsetFocusRingTests
             Assert.Equal(new CornerRadius(24, 8, 0, 16), surface.GetVisualDescendants().OfType<InsetFocusRingPresenter>().Single().Corners);
         }
         finally { window.Close(); }
-    }
-
-    private static (int R, int G, int B) PixelAt(WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
     }
 
     [AvaloniaFact]

@@ -17,6 +17,7 @@ using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Material3Expressive.Styles;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -293,16 +294,6 @@ public sealed class ProgressBarThemeTests
         var error = Assert.Throws<KeyNotFoundException>(window.Show);
         Assert.Contains("PART_Indicator", error.Message);
         window.Close();
-    }
-
-    static (int R, int G, int B) PixelAt(Avalonia.Media.Imaging.WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, buffer.RowBytes);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
     }
 
     static LinearProgressIndicator Indicator(ProgressBar bar) =>
