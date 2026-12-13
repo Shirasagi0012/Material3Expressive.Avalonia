@@ -15,7 +15,7 @@ namespace Material3Expressive.Components;
 /// <summary>Applies pull-to-refresh input to scrollable content without adding an indicator.</summary>
 /// <remarks>Automatically connects the unique physical Material ScrollViewer in its content.
 /// RefreshEnabled gates pulling independently of the enabled state of the content.</remarks>
-public class PullToRefreshHost : ContentControl, IPullToRefreshScrollHost
+public class PullToRefreshHost : ContentControl, IPullToRefreshScrollHost, IMaterialNestedScrollConnection
 {
     public static readonly StyledProperty<IPullToRefreshState?> StateProperty =
         AvaloniaProperty.Register<PullToRefreshHost, IPullToRefreshState?>(nameof(State));
@@ -47,6 +47,24 @@ public class PullToRefreshHost : ContentControl, IPullToRefreshScrollHost
     Control IPullToRefreshScrollHost.Control => this;
     IPullToRefreshState IPullToRefreshScrollHost.EffectiveState => ActualState;
     internal PullToRefreshScrollBehavior ScrollBehavior => _behavior;
+
+    float IMaterialNestedScrollConnection.OnPreScroll(Orientation axis, float available, bool isUserInput)
+    {
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        return _attachedState is not null && axis == Orientation.Vertical ? _behavior.OnPreScroll(available / scale, isUserInput) * scale : 0;
+    }
+
+    float IMaterialNestedScrollConnection.OnPostScroll(Orientation axis, float consumed, float available, bool isUserInput)
+    {
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        return _attachedState is not null && axis == Orientation.Vertical ? _behavior.OnPostScroll(available / scale, isUserInput) * scale : 0;
+    }
+
+    async Task<float> IMaterialNestedScrollConnection.OnPreFlingAsync(Orientation axis, float available, CancellationToken token)
+    {
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        return _attachedState is not null && axis == Orientation.Vertical ? await _behavior.OnPreFlingAsync(available / scale, token) * scale : 0;
+    }
 
     static PullToRefreshHost()
     {

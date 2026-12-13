@@ -145,6 +145,12 @@ OffsetLimit、Offset、ContentOffset 的单位是 DIP，速度是 DIP/s，向上
 逻辑滚动、双轴或其他原生模板保留原来的 `OffsetDelta` 观察，不提供自动释放吸附；此时 `IsScrollConnected=False`。
 自定义宿主在已挂载工具栏上调用 `await behavior.OnPostFlingAsync(remainingVelocity)`，没有剩余速度可传 0。
 手动输入距离时用 OnPostScroll，避免与 ScrollSource 对同一距离重复报告。
+
+对于滚轮选择器或日历纵列，把上述同一个 `behavior` 挂在正文的父级，保留 `toolbar.ScrollSource` 为空。挂载工具栏后即可观察正文消费的部分。换源时将旧连接设回 null。
+
+```csharp
+Material3Expressive.Foundation.Input.MaterialScrollInput.SetNestedScrollConnection(bodyParent, behavior);
+```
 新内容拖动、替换来源或行为、启用触摸探索及卸载会取消旧吸附。默认普通滚轮沿用平台策略，不额外制造触摸释放。
 
 只想根据阈值改变 Expanded 时，可使用独立展开辅助订阅：

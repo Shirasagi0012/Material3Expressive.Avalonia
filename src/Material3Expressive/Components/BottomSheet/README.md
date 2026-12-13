@@ -145,7 +145,8 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 反向时正文先回到顶部，剩余位移收起面板。释放后按实际剩余速度执行面板吸附；关闭
 `GesturesEnabled` / `SheetSwipeEnabled` 只禁止面板消费，正文仍可滚动。
 正文的水平滚动须设为 `Disabled`；逻辑滚动、双轴及多个并列主视口不自动连接。
-树内 `BottomSheet.IsScrollConnected` 可查询接线状态，替换内容、状态及卸载时自动重接或释放。
+树内 `BottomSheet.IsScrollConnected` 可查询物理视口的接线状态，替换内容、状态及卸载时自动重接或释放。
+滚轮选择器和日历纵列也会[自动分发](../../Foundation/Input/README.md#嵌套滚动)到面板，受同一 `AutoConnectScroll` 和手势开关控制。
 
 ```xml
 <m3:BottomSheet>

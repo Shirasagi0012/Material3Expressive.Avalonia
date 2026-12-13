@@ -297,6 +297,8 @@ Catalog 的 AppBar 窗口提供普通/Flexible 底栏及双行顶栏的父级 In
 
 ## 自定义视口联动
 
+滚轮选择器和日历纵列会自动把[嵌套滚动](../../Foundation/Input/README.md#嵌套滚动)交给祖先 `AppBarScrollScope`，已有手动接线时可在来源上关闭 `MaterialScrollInput.NestedScrollEnabled`。
+
 把正文与栏放入 `AppBarScrollScope`，将栏实际使用的同一个 behavior 设给 TopScrollBehavior、BottomScrollBehavior 或 SearchScrollBehavior。自定义视口在收到输入时传入物理像素位移，正 Y 表示内容向下移动。回调接收父级预消费后的位移，返回正文实际消费的量。返回值是整个链的总消费。
 
 ```csharp

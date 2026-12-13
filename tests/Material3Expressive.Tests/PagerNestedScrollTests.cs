@@ -183,6 +183,124 @@ public class PagerNestedScrollTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void SearchConsumesBeforeTheFieldAndTheSiblingToolbarOnlySeesTheBodyAtDensityTwo()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(60, 20);
+        var field = new ScrollField { State = state, Height = 200, Width = 120 };
+        var search = new SearchBarScrollState(-64, 0, 0);
+        var scope = new AppBarScrollScope { Child = field, SearchScrollBehavior = new(search) };
+        var behavior = FloatingToolbarDefaults.ExitAlwaysScrollBehavior(FloatingToolbarExitDirection.Bottom);
+        var toolbar = new HorizontalFloatingToolbar
+        {
+            Content = new Border { Width = 48, Height = 48 }, ScrollBehavior = behavior
+        };
+        var host = new Grid { Children = { scope, toolbar } };
+        MaterialScrollInput.SetNestedScrollConnection(host, behavior);
+        var window = Show(host);
+        try
+        {
+            window.SetRenderScaling(2);
+            Render(window);
+            clock.SendFrame(TimeSpan.Zero);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 30), 10)));
+            Render(window);
+            Assert.Equal(-30, search.ScrollOffset);
+            Assert.Equal(0, state.OffsetFraction);
+            Assert.Equal(0, behavior.State.ContentOffset);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 44), 26)));
+            Render(window);
+            // SearchBar.kt consumes the whole crossing event as long as the clamped
+            // offset changed. Only the next move reaches the field.
+            Assert.Equal(-64, search.ScrollOffset);
+            Assert.Equal(0, state.OffsetFraction);
+            Assert.Equal(0, behavior.State.ContentOffset);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 10), 42)));
+            Render(window);
+            Assert.Equal(20, Math.Round(state.PageSize * state.OffsetFraction));
+            Assert.Equal(-10, behavior.State.ContentOffset);
+            Assert.Equal(-10, behavior.State.Offset);
+            // Isolate the toolbar for the field's reverse snap.
+            scope.SearchScrollBehavior!.CanScroll = false;
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.End, new(default, 150)));
+            for (var i = 0; i < 110; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(0, state.OffsetFraction);
+            Assert.Equal(0, behavior.State.Offset);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SheetConsumesVerticalPanBeforeTheFieldUntilGesturesOrAutomaticHandlingAreDisabled()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(60, 20);
+        var field = new ScrollField { State = state, Height = 180, Width = 120 };
+        var sheet = new BottomSheet
+        {
+            State = new SheetState(SheetValue.PartiallyExpanded),
+            Content = new StackPanel { Height = 210, Children = { field } }
+        };
+        var window = Show(sheet);
+        try
+        {
+            window.SetRenderScaling(2);
+            Render(window);
+            clock.SendFrame(TimeSpan.Zero);
+            var offset = sheet.State.CurrentOffset;
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 12), 10)));
+            Render(window);
+            Assert.Equal(offset - 12, sheet.State.CurrentOffset);
+            Assert.Equal(0, state.OffsetFraction);
+            sheet.GesturesEnabled = false;
+            MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 6), 26));
+            Render(window);
+            Assert.Equal(12, Math.Round(state.OffsetFraction * state.PageSize));
+            sheet.AutoConnectScroll = false;
+            sheet.GesturesEnabled = true;
+            MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 6), 42));
+            Render(window);
+            Assert.Equal(offset - 12, sheet.State.CurrentOffset);
+            Assert.Equal(24, Math.Round(state.OffsetFraction * state.PageSize));
+            MaterialScrollInput.RaisePan(field, 1, PanPhase.End, new(default, 150));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PullHostReceivesOnlyTheExcessPastTheFirstPageAndRefreshesOnceOnRelease()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = ScrollFieldState.Restore(7, new(0, .25f));
+        var field = new ScrollField { State = state, Height = 200, Width = 120 };
+        var host = new PullToRefreshHost { Content = field, RefreshThreshold = 60 };
+        var count = 0;
+        host.RefreshRequested += (_, _) => count++;
+        var window = Show(host);
+        try
+        {
+            window.SetRenderScaling(2);
+            Render(window);
+            clock.SendFrame(TimeSpan.Zero);
+            var initial = Math.Round(state.PageSize * .25);
+            Assert.True(initial > 0);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, -200), 10)));
+            Render(window);
+            Assert.Equal(0, state.OffsetFraction);
+            Assert.Equal(400 - initial, host.ScrollBehavior.DistancePulled);
+            Assert.True(host.ActualState.DistanceFraction > 1);
+            Assert.Equal(0, count);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.End, new(default, 150)));
+            for (var i = 0; i < 110; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(1, count);
+            Assert.Equal(0, host.ActualState.DistanceFraction);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     private sealed class Trace(string name, float pre, float post, List<string> calls) : IMaterialNestedScrollConnection
     {
         public float OnPreScroll(Orientation axis, float available, bool isUserInput)

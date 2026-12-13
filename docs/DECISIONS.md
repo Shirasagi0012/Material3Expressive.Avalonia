@@ -545,4 +545,6 @@ Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，�
 
 作为父级时，经典轮播和滚轮选择器按固定 `Pager.kt` 的 `DefaultPagerNestedScrollConnection` 处理未吸附的页面。用户输入先在相邻吸附点之间消费，子项剩余位移由空闲分页器接收。惯性触边会取消该次滚动。父级消耗同轴余速，只以零速执行自己的吸附。禁用手势时不接收。方向、余量与禁用条件见 [PagerNestedScrollTests](../tests/Material3Expressive.Tests/PagerNestedScrollTests.cs)。
 
+应用栏作用域、底部面板与下拉刷新直接接收纵向分发。由现有行为决定各自的预消费、后消费和吸附，自动分发只在边界换算单位。固定 AndroidX/Core `SearchBar.kt` 在非反转布局中只要截断后的偏移发生变化就消费整笔，下一笔才进入正文，区别于按实际位移消费的底部面板。与正文并列的浮动工具栏由应用在合适的父级显式接入。各组件原有的 `IsScrollConnected` 仍只反映物理视口接线。
+
 物理 `ScrollViewer` 可通过现有 Offset 属性接收剩余量，其原生滚动与其他物理视口间的既有关系不变。按行等逻辑单位滚动的视口没有通用的物理换算，需提供自己的连接。日历纵列与接收余速的物理视口共用 [默认衰减](../src/Material3Expressive/Foundation/Input/ScrollDecay.cs)。原有调用方无需迁移。回退到本控件独立消费可在控件或祖先上设置 `MaterialScrollInput.NestedScrollEnabled="False"`。示例见[桌面输入](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)。
