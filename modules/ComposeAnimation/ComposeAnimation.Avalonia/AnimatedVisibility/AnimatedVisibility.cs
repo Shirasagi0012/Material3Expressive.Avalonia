@@ -165,7 +165,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
-        CancelTargetCommit();
+        _targetCommit?.Cancel();
         SynchronizePresentation();
         LookaheadLayout.Forget(this);
         base.OnDetachedFromVisualTree(e);
@@ -215,7 +215,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     // from its stored play time. Detach is handled by OnDetachedFromVisualTree.
     void IAnimationScopeHost.OnScopeChanged(AnimationScopeChangedEventArgs e)
     {
-        CancelTargetCommit();
+        _targetCommit?.Cancel();
         _animationScopeBinding.Handle(e,
             onResume: animationScope => {
                 if (_visibilityConnection is not { } connection || connection.Transition.IsDisposed) return false;
@@ -296,7 +296,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
                 if (scope is { IsDisposed: false })
                 {
                     Transition<EnterExitState> transition = scope.Transition;
-                    bool idle = !_targetCommitQueued && !parent.HasPendingTargetState
+                    bool idle = _targetCommit?.Pending != true && !parent.HasPendingTargetState
                      && scope.IsInitialLayoutReady
                      && transition is { IsPreparing: false, IsRunning: false }
                      && transition.CurrentState == transition.TargetState
@@ -308,7 +308,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
                         EndPresentation();
                     SetAndRaise(IsIdleProperty, ref _isIdle, idle && !parent.IsSeeking);
                 }
-                else SetAndRaise(IsIdleProperty, ref _isIdle, !_targetCommitQueued);
+                else SetAndRaise(IsIdleProperty, ref _isIdle, _targetCommit?.Pending != true);
             }
         }
         catch (Exception error)
@@ -390,7 +390,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
     private void DisconnectVisibilitySource()
     {
-        CancelTargetCommit();
+        _targetCommit?.Cancel();
         _animationScopeBinding.Reset();
         VisibilityConnection? connection = _visibilityConnection;
         _visibilityConnection = null;

@@ -279,6 +279,7 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 固定两端 `AnimateAsState.kt` 经 SideEffect 提交目标，`restartAnimation` 先取消旧 Job，清理速度与上一帧时间，再开始下一次 animateTo。保留这两个独立步骤才能重现反向轨迹。
 
 - `AnimatedState` 默认使用 BeforeFrame 和 Continue。选择 AfterFrame 和 Restart 时，根帧末队列让旧动画完成本批采样，待取消清理后从新帧计时。导航栏／导轨及 CommandBar 的选择轨迹、搜索顶栏容器颜色和下拉箭头阈值透明度使用这一组合。下拉距离自身仍用可中断弹簧。
+- 本轮授权将本地提交阶段扩展到 `AnimatedContent` 与 `Crossfade` 的 Content。与 `AnimatedVisibility` 共用 `FrameTarget<T>` 捕获与撤销规则，同一键的内容替换也按选定阶段提交。旧调用保持默认，迁移与回退见 [AnimatedContent](../modules/ComposeAnimation/docs/usage/components/animated-content.md)。
 - `AnimatedVisibility.TargetCommitPhase` 只控制本地 Visible 请求。默认 BeforeFrame 即时提交，FloatingToolbar 显式使用 AfterFrame 合并本批请求，以对应 Core 布尔显隐组合的目标提交。显式 Source 仍拥有目标和时钟。帧末重入进入下一批，卸载或换源撤销排队的请求。
 - 现有构造函数和工厂维持默认时序。原生 enabled 在非帧时刻可立即观察，Core 重组值按提交更新。两种读数在双端结果中分别保留。[导航选择回归](../tests/Material3Expressive.Tests/NavigationSelectionAnimationTests.cs) · [工具栏显隐回归](../tests/Material3Expressive.Tests/FloatingToolbarTransitionTests.cs)
 

@@ -231,6 +231,34 @@ public class AnimatedContentTest
     });
 
     [Fact]
+    public Task LocalContentWaitsForCommitAcrossRemeasureAndSupportsSameKeyAndNull() => OnUi(() =>
+    {
+        var first = new Border { Tag = "A", Width = 30, Height = 12 };
+        var replacement = new Border { Tag = "A", Width = 60, Height = 12 };
+        var host = Host(first);
+        host.ContentKeySelector = value => (value as Control)?.Tag;
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = replacement;
+        host.ContentTransform = LinearFade();
+        first.Width = 45;
+        f.Layout();
+        Assert.Same(first, host.TargetContent);
+        Assert.Null(replacement.GetVisualParent());
+        f.Step(16);
+        Assert.Same(replacement, host.TargetContent);
+        Assert.Null(first.GetVisualParent());
+        Assert.Single(Slots(host));
+        host.Content = null;
+        Assert.Same(replacement, host.TargetContent);
+        f.Step(16);
+        Assert.Null(host.TargetContent);
+        f.Finish();
+        Assert.Null(replacement.GetVisualParent());
+    });
+
+    [Fact]
     public Task TransitionSpecIsResolvedOnceForEachNewTarget() => OnUi(() =>
     {
         var host = Host("A");

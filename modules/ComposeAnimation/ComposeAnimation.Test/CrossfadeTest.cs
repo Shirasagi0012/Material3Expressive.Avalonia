@@ -99,6 +99,84 @@ public class CrossfadeTest
     });
 
     [Fact]
+    public Task AfterFrameReversalSamplesTheOutgoingSegmentAndPreservesBothSlots() => OnUi(() =>
+    {
+        var host = Host();
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = "unused";
+        host.Content = "B";
+        f.Layout();
+        Assert.False(host.IsIdle);
+        Assert.Equal("A", host.TargetContent);
+        Assert.Single(Slots(host));
+        f.Step(16);
+        Assert.Equal("B", host.TargetContent);
+        var pair = Slots(host).ToArray();
+        Assert.Equal(new object?[] { "A", "B" }, pair.Select(s => s.State));
+        f.Step(16);
+        f.Step(60);
+        Assert.Equal(.2, pair[1].Layer.Surface.Opacity, 5);
+        host.Content = "A";
+        f.Step(30);
+        Assert.Equal(.3, pair[1].Layer.Surface.Opacity, 5);
+        Assert.Equal("A", host.TargetContent);
+        Assert.Equal(pair, Slots(host));
+        f.Finish();
+        Assert.Same(pair[0], Assert.Single(Slots(host)));
+    });
+
+    [Fact]
+    public Task AfterFrameSeparatesCapturedChangesFromNewWritesAndCancelsOnDetach() => OnUi(() =>
+    {
+        var host = Host();
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = "B";
+        host.Content = "A";
+        Assert.True(host.IsIdle);
+        Assert.Equal(0, f.Frames.PendingFrameCount);
+        using var effect = ((AnimationTestWindow)f.Window).AnimationRoot.ScheduleFrameCommit(() => host.Content = "A");
+        host.Content = "B";
+        f.Step(16);
+        Assert.Equal("B", host.TargetContent);
+        f.Step(16);
+        Assert.Equal("A", host.TargetContent);
+        f.Finish();
+        host.Content = "C";
+        f.Window.Content = null;
+        f.Layout();
+        Assert.Equal(0, f.Frames.PendingFrameCount);
+        f.Window.Content = host;
+        f.Layout();
+        Assert.Equal("C", host.TargetContent);
+    });
+
+    [Fact]
+    public Task ExternalSourceAndImmediateModeBypassLocalCommits() => OnUi(() =>
+    {
+        var host = Host();
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = "pending";
+        var state = new MutableTransitionState<string>("B");
+        host.Source = ContentSource.From(state, x => x);
+        state.TargetState = "C";
+        Assert.Equal("C", host.TargetContent);
+        f.Step(16);
+        Assert.Equal("C", host.TargetContent);
+        host.Source = null;
+        Assert.Equal("pending", host.TargetContent);
+        host.Content = "A";
+        host.TargetCommitPhase = AnimationCommitPhase.BeforeFrame;
+        Assert.Equal("A", host.TargetContent);
+        f.Finish();
+    });
+
+    [Fact]
     public Task Reverse_PreservesPaintOrderAndTargetsTheExistingSlot() => OnUi(() =>
     {
         using var fixture = new Fixture(Host());

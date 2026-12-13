@@ -51,7 +51,8 @@ public partial class MainWindow : Window
 
 | 成员 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `Content` | `object?`（继承自 `ContentControl`） | `null` | 目标状态，赋值即触发过渡 |
+| `Content` | `object?`（继承自 `ContentControl`） | `null` | 目标状态，默认赋值即触发过渡 |
+| `TargetCommitPhase` | `AnimationCommitPhase` | `BeforeFrame` | `AfterFrame` 在本帧动画采样完成后才提交新的本地内容。外部 `Source` 保留自己的时序 |
 | `ContentTransform` | `ContentTransform?` | `null`（回落到 fade-through） | 固定的过渡定义 |
 | `TransitionSpec` | `Func<IAnimatedContentTransitionScope, ContentTransform>?` | `null` | 仅 C#；按初始/目标状态动态决定过渡，优先于 `ContentTransform` |
 | `ContentKeySelector` | `Func<object?, object?>?` | `null` | 仅 C#；自定义状态相等键，键相同则不触发过渡 |
@@ -91,6 +92,12 @@ public partial class MainWindow : Window
 工厂方法 `CrossfadeTransforms.CreateTransform(spec)` 可在自定义场景复用同一变换。
 
 ### IAnimatedContentTransitionScope
+
+本轮授权增加与 `AnimatedVisibility` 共用的提交阶段。原先组件为避免反向时丢失旧段最后一次采样，各自取消并重启帧循环。
+现在可写 `new Crossfade { Content = initial, TargetCommitPhase = AnimationCommitPhase.AfterFrame }`，
+后续直接设置 `Content`。帧内合并请求，已捕获批次产生的写入留到下一帧。
+`TargetContent` 为当前提交值，有待处理请求时 `IsIdle` 为假。子控件重测照常进行。
+旧调用无需迁移。需要恢复同步行为时删除阶段设置，或显式设为 `BeforeFrame`。
 
 本轮授权下，普通 `Content` 改变时，切换段通过 `Transition.TargetChanging` 解析一次。
 之前内容属性和过渡回调对同一批旧槽做两次相同计算。固定 `AnimatedContent.kt` 分别为根与槽构造变换，
