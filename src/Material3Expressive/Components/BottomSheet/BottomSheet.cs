@@ -14,6 +14,7 @@ using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 
 using Material3Expressive.Foundation.Rendering;
 
@@ -201,7 +202,8 @@ public partial class BottomSheet : ContentControl
         if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         // The physical child owns touch slop, capture and velocity. Its nested connection
         // moves the sheet before/after body consumption; do not run a second parent drag.
-        if (e.Pointer.Type is PointerType.Touch or PointerType.Pen && _scrollConnection?.Contains(e.Source) == true) return;
+        if (e.Pointer.Type is PointerType.Touch or PointerType.Pen &&
+            (_scrollConnection?.Contains(e.Source) == true || IScrollGestureSource.IsReserved(this, e.Source, Orientation.Vertical))) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(_topLevel);
         _velocity.Reset(); _velocity.Add(e.Timestamp, (float)(_down.Y * LayoutHelper.GetLayoutScale(this)));
         if (State.IsAnimationRunning) StartDrag(e);

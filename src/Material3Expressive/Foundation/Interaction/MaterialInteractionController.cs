@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using SmoothScroll.Avalonia.Interaction;
 
 namespace Material3Expressive.Foundation.Interaction;
 
@@ -433,7 +434,14 @@ internal sealed partial class MaterialInteractionController
         EndPress(cancelled: true);
         if (e.Pointer.Captured is Visual captured
             && (ReferenceEquals(captured, _owner) || _owner.IsVisualAncestorOf(captured)))
-            e.Pointer.Capture(null);
+        {
+            // Capture(null) would also send capture loss to the pending pager
+            // when leaving a button before reaching the pager's touch slop.
+            var pending = e.Pointer.Type == PointerType.Mouse ? null : _owner.GetVisualAncestors()
+                .OfType<InputElement>()
+                .FirstOrDefault(element => element is IScrollGestureSource source && source.IsWaitingForDrag(e.Pointer));
+            e.Pointer.Capture(pending);
+        }
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)

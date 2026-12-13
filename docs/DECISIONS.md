@@ -530,3 +530,9 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 固定 Core 的 `TrackpadScrollingLogic.kt` 与 `MouseWheelScrollingLogic.kt` 共用输入优先级和差分速度。Pan 有确定的起止边界，零位移起点不抢占子项，跨越 50ms 仍保持输入所有权。位移直接按密度换算，按历史顺序进入同一主轴队列，松开时移交惯性和吸附。普通日历纵列只为平移和拖动追加惯性。
 
 Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，且原生识别器有自己的惯性。用动画根单调时钟补时间，观察到 `ScrollGestureInertiaStarting` 后继续接收平台位移，到 End 只做零速吸附。原生提供精确时间和历史事件的宿主用 [RaisePan](../src/Material3Expressive/Foundation/Input/README.md#触控板平移) 保留隧道和冒泡两阶段。换绑、卸载、禁用、取消或明确接管均终止旧手势。已取消手势的迟到结束事件不应重新开始滚动。仅给出滚轮的驱动仍走 §33，不猜测手势类型。要恢复此前的自定义手势处理，宿主停止转发 Pan 并在子级处理自己的 ScrollGesture。
+
+## 56. 滚动祖先的指针归属（本轮授权）
+
+原有 SmoothScroll 用 `IScrollable` 识别已取得捕获的子滚动器，分页控件没有适合该接口的二维范围。父级若更早达到自己的起拖阈值，或者在分页已起拖后重新捕获，都会丢失部分位移。现在由 [IScrollGestureSource](../modules/SmoothScroll.Avalonia/README.md#仓内扩展) 在按下时保留有效方向。同一手势由最内层有效识别器计算阈值，父级接收未用位移。未实现此接口的第三方控件保留旧路径。
+
+指针越出可点击子项时，交互控制器仍取消点击和波纹。原先释放捕获会在尚未达到 18 DIP 时同时通知所有祖先丢失捕获。现有等待同一触摸或笔指针的最近滚动祖先时把捕获移给它，鼠标不变。回退时可撤销本批接口及其四个实现，代价是重新出现跨子项拖动中断。检查 `PagerNestedScrollTests` 的小步、大步与正交拖动。

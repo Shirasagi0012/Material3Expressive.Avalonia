@@ -10,13 +10,17 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
 /// <summary>A cyclic, vertically paged selection field. Give the field a finite height.</summary>
-public partial class ScrollField : TemplatedControl
+public partial class ScrollField : TemplatedControl, IScrollGestureSource
 {
+    bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
+    Orientation? IScrollGestureSource.GestureAxis => IsEffectivelyEnabled && State is { PageSize: > 0 } ? Orientation.Vertical : null;
+
     public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
         AvaloniaProperty.Register<ScrollField, PagerSaveState?>(nameof(SavedState));
     /// <summary>Optional application-owned state. Restore the saved page when supplied and
@@ -168,6 +172,7 @@ public partial class ScrollField : TemplatedControl
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || State is not { PageSize: > 0 } state || !IsEffectivelyEnabled) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Vertical)) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(Avalonia.Controls.TopLevel.GetTopLevel(this));
         _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.Y * state.Density);
         if (state.IsScrollInProgress) StartDrag(e);

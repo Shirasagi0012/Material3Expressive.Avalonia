@@ -1,19 +1,25 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
 /// <summary>A controlled horizontal keyline carousel with multi-browse, uncontained and centered hero arrangements.</summary>
-public partial class HorizontalCarousel : ItemsControl
+public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
 {
+    bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
+    Orientation? IScrollGestureSource.GestureAxis => CanDrag ? Orientation.Horizontal : null;
+
     public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
         AvaloniaProperty.Register<HorizontalCarousel, PagerSaveState?>(nameof(SavedState));
     /// <summary>Optional application-owned state. Restore the saved page when supplied and

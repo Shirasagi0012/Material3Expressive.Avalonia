@@ -19,6 +19,8 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 ## 仓内扩展
 
+分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。
+
 `InteractionTracker.ConfigureVerticalScroll(factory, canConsumeAtBoundary, preFling)`
 增加可选异步释放回调。距离为 DIP、速度为 DIP/s，正 Y 增加滚动 Offset。
 回调在 UI 线程接收可用纵向速度，返回其消费量；不得超过可用量或改变符号。

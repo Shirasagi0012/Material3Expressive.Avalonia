@@ -3,18 +3,23 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 
 namespace Material3Expressive.Components;
 
 // Equal-width months need only the visible month and its neighbour. Keep the first item's
 // index and physical offset separately so even the full DateOnly range retains pixel precision.
-internal sealed class DateMonthStrip : Panel
+internal sealed class DateMonthStrip : Panel, IScrollGestureSource
 {
+    bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
+    Orientation? IScrollGestureSource.GestureAxis => IsEffectivelyEnabled && _width > 0 ? Orientation.Horizontal : null;
+
     protected override bool BypassFlowDirectionPolicies => true;
     private readonly DateOnly _first;
     private readonly int _count;
@@ -234,8 +239,9 @@ internal sealed class DateMonthStrip : Panel
 
     private void Down(object? sender, PointerPressedEventArgs e)
     {
-        // Core Scrollable excludes mouse-button dragging. Trackpads enter through wheel events.
+        // Core Scrollable excludes mouse-button dragging. Trackpads enter through pan or wheel events.
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || !IsEffectivelyEnabled) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Horizontal)) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(null);
         _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.X * Density);
         if (IsScrollInProgress) StartDrag(e);

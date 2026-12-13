@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -89,6 +91,7 @@ public partial class HorizontalCarousel
         // Core AbstractScrollableNode.CanDragCalculation excludes the mouse. Mouse-wheel and
         // trackpad streams are separate platform protocols, not mouse button drags.
         if (!CanDrag || _pointer is not null || e.Pointer.Type == PointerType.Mouse) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Horizontal)) return;
         _pointer = e.Pointer;
         _down = _last = e.GetPosition(TopLevel.GetTopLevel(this));
         _velocity.Reset();

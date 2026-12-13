@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Platform;
 using Avalonia.Utilities;
 using Avalonia.VisualTree;
@@ -42,6 +43,7 @@ public sealed class InputElementInteractionSource : IDisposable
     private readonly InputElement _inputElement;
     private readonly double _manipulationStartDistance;
     private IPointer? _firstContact;
+    private bool _reservedX, _reservedY;
     private Point _firstPosition;
     private IPointer? _secondContact;
     private Point _secondPosition;
@@ -311,6 +313,10 @@ public sealed class InputElementInteractionSource : IDisposable
         }
 
         _firstContact = e.Pointer;
+        // A child can have a larger touch slop than this presenter. Remember
+        // the hit path before either recognizer decides to capture.
+        _reservedX = IScrollGestureSource.IsReserved(_inputElement, e.Source, Orientation.Horizontal);
+        _reservedY = IScrollGestureSource.IsReserved(_inputElement, e.Source, Orientation.Vertical);
         _activeDragAction = action;
         _activeModifiers = e.KeyModifiers;
         _pressedPosition = position;
@@ -622,8 +628,8 @@ public sealed class InputElementInteractionSource : IDisposable
             return true;
 
         UpdateChainingTarget();
-        var xDistance = PositionXSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.X);
-        var yDistance = PositionYSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.Y);
+        var xDistance = _reservedX || PositionXSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.X);
+        var yDistance = _reservedY || PositionYSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.Y);
 
         if (xDistance > 0
             && IsAtBoundaryForChaining(
@@ -808,7 +814,7 @@ public sealed class InputElementInteractionSource : IDisposable
 
     private bool IsClaimedByDescendantScrollable(IPointer pointer) =>
         pointer.Captured is Visual captured
-        && captured is IScrollable
+        && captured is IScrollable or IScrollGestureSource
         && _inputElement is Visual input
         && !ReferenceEquals(captured, input)
         && input.IsVisualAncestorOf(captured);

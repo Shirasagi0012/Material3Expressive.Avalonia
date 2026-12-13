@@ -4,18 +4,23 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 
 namespace Material3Expressive.Components;
 
 // A viewport of measured calendar rows: one variable-height month or one three-column year row.
-internal class DatePickerLazyColumn : Panel
+internal class DatePickerLazyColumn : Panel, IScrollGestureSource
 {
+    bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
+    Orientation? IScrollGestureSource.GestureAxis => IsEffectivelyEnabled && _viewport > 0 ? Orientation.Vertical : null;
+
     private readonly int _count;
     private readonly Func<int, Control> _create;
     private readonly Action<int>? _changed;
@@ -380,6 +385,7 @@ internal class DatePickerLazyColumn : Panel
     private void Down(object? sender, PointerPressedEventArgs e)
     {
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || !IsEffectivelyEnabled) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Vertical)) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(null);
         _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.Y * Density);
         if (IsScrollInProgress) StartDrag(e);
