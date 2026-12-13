@@ -287,7 +287,7 @@ class ButtonCases {
             val buttonFields=layoutBounds(container).toMutableList()
             if(config.action in listOf("disable","disabled") || !config.enabled && config.action!="none") {
                 val layoutNode=checkNotNull(field(checkNotNull(container.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(layoutNode,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(layoutNode))
                 buttonFields+=flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="button.enabled",source="LayoutNode cached SemanticsConfiguration Disabled key from real clickable")
             }
             if(config.action in listOf("press","quick","cancel","drag-back","reverse","disable","disabled","shape-change","space","enter")) {

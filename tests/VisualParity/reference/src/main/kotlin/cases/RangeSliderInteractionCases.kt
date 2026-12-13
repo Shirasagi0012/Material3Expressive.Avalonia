@@ -37,12 +37,8 @@ class RangeSliderInteractionCases {
                         RangeSlider(state=state,modifier=probe.modifier())
                     }
                 } };host.frame(0)
-                fun endpoints(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                    return listOfNotNull(own?.takeIf { it.contains(SemanticsActions.SetProgress) })+children.flatMap { endpoints(checkNotNull(it)) }
-                }
-                fun thumbs()=endpoints(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                fun thumbs()=semanticsUnder(probe.coordinates)
+                    .filter { it.contains(SemanticsActions.SetProgress) }
                     .sortedBy { it[SemanticsProperties.ProgressBarRangeInfo].current }.also { check(it.size==2) }
                 fun sample(id:String)=writer.submit(host.snapshot(id,id,thumbs().mapIndexed { index, thumb ->
                     ProbePoint(if(index==0)"start" else "end","slider-thumb",null,listOf(

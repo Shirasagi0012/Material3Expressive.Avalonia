@@ -40,12 +40,10 @@ class DateRangeKeyboardCases {
                 };host.frame(0)
                 for(t in 16000L..512000L step 16000L)host.frame(t)
                 fun root()=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                fun children(node:Any)=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                fun semantics(node:Any)=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
                 fun find(node:Any, predicate:(SemanticsConfiguration)->Boolean):SemanticsConfiguration? {
-                    val own=semantics(node)
+                    val own=cachedSemantics(node)
                     if(own!=null && predicate(own))return own
-                    return children(node).firstNotNullOfOrNull{find(checkNotNull(it),predicate)}
+                    return layoutChildren(node).firstNotNullOfOrNull{find(it,predicate)}
                 }
                 fun focusDate(time:Long) {
                     host.advanceTo(time)

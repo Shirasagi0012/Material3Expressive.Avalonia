@@ -43,11 +43,10 @@ class TimePickerKeyboardCases {
                 }
             };host.frame(0)
             fun focusedTick(node:Any):Float? {
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(node)
                 if(semantics?.getOrElse(SemanticsProperties.Focused){false}==true)
                     return semantics.getOrElse(SemanticsProperties.TraversalIndex){0f}
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount==0 }.invoke(node) as List<*>
-                return children.firstNotNullOfOrNull { focusedTick(checkNotNull(it)) }
+                return layoutChildren(node).firstNotNullOfOrNull(::focusedTick)
             }
             fun sample(id:String) {
                 val root=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
@@ -61,11 +60,10 @@ class TimePickerKeyboardCases {
                 if (c.culture != null && id in listOf("initial", "settled")) {
                     val descriptions = sortedMapOf<Int,String>()
                     fun collect(node:Any, ancestorTick:Int?) {
-                        val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                        val own=cachedSemantics(node)
                         val tick=own?.getOrNull(SemanticsProperties.TraversalIndex)?.toInt() ?: ancestorTick
                         if(tick != null && tick > 0) own?.getOrNull(SemanticsProperties.ContentDescription)?.singleOrNull()?.let { descriptions[tick]=it }
-                        val children=node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount==0 }.invoke(node) as List<*>
-                        children.forEach { collect(checkNotNull(it),tick) }
+                        layoutChildren(node).forEach { collect(it,tick) }
                     }
                     collect(root,null)
                     check(descriptions.size == if (state.selection == TimePickerSelectionMode.Hour && c.clock24) 24 else 12)

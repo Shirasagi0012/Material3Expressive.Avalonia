@@ -49,10 +49,9 @@ class DateInputFocusCases {
                 host.frame(0)
                 fun fields(): List<SemanticsConfiguration> {
                     fun read(layout: Any): List<SemanticsConfiguration> {
-                        val own = field(layout, "_semanticsConfiguration") as SemanticsConfiguration?
+                        val own = cachedSemantics(layout)
                         if (own?.contains(SemanticsProperties.EditableText) == true) return listOf(own)
-                        val children = layout.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }.invoke(layout) as List<*>
-                        return children.flatMap { read(checkNotNull(it)) }
+                        return layoutChildren(layout).flatMap(::read)
                     }
                     return if (attached) read(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))) else emptyList()
                 }

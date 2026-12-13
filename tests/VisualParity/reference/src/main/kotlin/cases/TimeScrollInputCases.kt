@@ -41,10 +41,9 @@ class TimeScrollInputCases {
                 }
             };host.frame(0)
             fun fields(node:Any):List<Any> {
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(node)
                 val own=if(semantics?.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!=null)listOf(node) else emptyList()
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                return own+children.flatMap{fields(checkNotNull(it))}
+                return own+layoutChildren(node).flatMap(::fields)
             }
             fun coordinates(node:Any)=field(checkNotNull(field(node,"nodes")),"innerCoordinator") as LayoutCoordinates
             fun active():Any=fields(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
@@ -52,7 +51,7 @@ class TimeScrollInputCases {
             val coordinate=coordinates(active())
             val center=coordinate.localToRoot(Offset(coordinate.size.width/2f,coordinate.size.height/2f))
             fun labels(node:Any, count:Iterator<Int>):List<ProbePoint> {
-                val config=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val config=cachedSemantics(node)
                 val layouts=mutableListOf<TextLayoutResult>()
                 config?.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
                 val own=layouts.filter { it.layoutInput.text.text.none(Char::isDigit) }.map { layout ->
@@ -65,12 +64,11 @@ class TimeScrollInputCases {
                             number("weight",(style.fontWeight?.weight?:400).toDouble(),"weight",category="text",definition="time.label.weight"),
                             number("fontSize",style.fontSize.value.toDouble(),"sp",category="text",definition="time.label.font-size")))
                 }
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                return own+children.flatMap { labels(checkNotNull(it), count) }
+                return own+layoutChildren(node).flatMap { labels(it, count) }
             }
             fun sample(id:String) {
                 val field=active()
-                val semantics=parity.field(field,"_semanticsConfiguration") as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(field))
                 writer.submit(host.snapshot(id,id,listOf(
                     ProbePoint("picker","time-scroll",null,listOf(
                         number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),

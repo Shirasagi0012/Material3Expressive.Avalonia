@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.*
@@ -169,7 +168,7 @@ class SegmentedButtonCases {
             val result=mutableListOf(ProbePoint("row","row",null,bounds(row)))
             items.forEachIndexed { i,probe ->
                 val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 val active=if(c.multi) semantics[SemanticsProperties.ToggleableState]==ToggleableState.On else semantics[SemanticsProperties.Selected]
                 val stacking=if(c.action.startsWith("source-")) listOf(number("zIndex",
                     (node.javaClass.getDeclaredMethod("getZIndex").apply{isAccessible=true}.invoke(node) as Float).toDouble(),

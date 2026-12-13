@@ -44,7 +44,7 @@ class DateMonthNavigationCases {
                 fun descriptions(): Map<String, LayoutCoordinates> {
                     val result = mutableMapOf<String, LayoutCoordinates>()
                     fun read(layout: Any) {
-                        val semantics = field(layout, "_semanticsConfiguration") as SemanticsConfiguration?
+                        val semantics = cachedSemantics(layout)
                         semantics?.getOrNull(SemanticsProperties.ContentDescription)?.forEach {
                             result[it] = layout.javaClass.getMethod("getCoordinates").invoke(layout) as LayoutCoordinates
                         }
@@ -52,8 +52,7 @@ class DateMonthNavigationCases {
                             if (it.text.contains("February ") && it.text.endsWith(", 2024"))
                                 result[it.text] = layout.javaClass.getMethod("getCoordinates").invoke(layout) as LayoutCoordinates
                         }
-                        val kids = layout.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }.invoke(layout) as List<*>
-                        kids.forEach { read(checkNotNull(it)) }
+                        layoutChildren(layout).forEach(::read)
                     }
                     read(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")))
                     return result

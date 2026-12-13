@@ -43,17 +43,15 @@ class TimePickerPointerCases {
             fun findDial(layout:Any):Any? {
                 val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
                 generateSequence(head){field(it,"child")}.firstOrNull { it.javaClass.simpleName=="ClockDialNode" }?.let{return it}
-                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                return children.firstNotNullOfOrNull { findDial(checkNotNull(it)) }
+                return layoutChildren(layout).firstNotNullOfOrNull(::findDial)
             }
             val dial=checkNotNull(findDial(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))
             val coordinates=checkNotNull(field(dial,"coordinator")) as LayoutCoordinates
             val analog=checkNotNull(field(dial,"state"))
             fun labels(node:Any):List<SemanticsConfiguration> {
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(node)
                 val own=if(semantics?.contains(SemanticsProperties.TraversalIndex)==true)listOf(semantics)else emptyList()
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                return own+children.flatMap { labels(checkNotNull(it)) }
+                return own+layoutChildren(node).flatMap(::labels)
             }
             fun sample(id:String) {
                 val labels=labels(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
@@ -75,8 +73,7 @@ class TimePickerPointerCases {
                 fun toggles(layout:Any):List<Any> {
                     val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
                     val own=generateSequence(head){field(it,"child")}.filter { it.javaClass.simpleName=="ToggleableNode" }.toList()
-                    val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                    return own+children.flatMap { toggles(checkNotNull(it)) }
+                    return own+layoutChildren(layout).flatMap(::toggles)
                 }
                 val pm=checkNotNull(field(toggles(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))).last(),"coordinator")) as LayoutCoordinates
                 fun periodInput(time:Long,action:String) {

@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.*
@@ -114,7 +113,7 @@ class ToggleButtonCases {
         fun measure():List<ProbePoint> {
             val root=checkNotNull(button.coordinates)
             val node=checkNotNull(field(root,"layoutNode"))
-            val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(node))
             // Passive reads of the actual RippleNode Animatable; do not invoke draw or sample time.
             val visited=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any,Boolean>())
             fun optionalField(current:Any,name:String):Any? = runCatching { field(current,name) }.getOrNull()

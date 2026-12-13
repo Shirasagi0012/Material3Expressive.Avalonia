@@ -74,13 +74,8 @@ class BottomSheetCases {
                 } finally { dispatcher.removeInput(input) }
             } else if(c.action.startsWith("semantics-")) {
                 mutate(1000,"semantic-action",false) {
-                    fun semantics(node:Any):List<SemanticsConfiguration> {
-                        val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                        val children=node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount==0 }.invoke(node) as List<*>
-                        return listOfNotNull(own)+children.flatMap { semantics(checkNotNull(it)) }
-                    }
                     val coordinates=if(c.scaffold) checkNotNull(scene.content.coordinates).parentLayoutCoordinates!!.parentLayoutCoordinates!! else checkNotNull(scene.sheet.coordinates)
-                    val configs=semantics(checkNotNull(field(coordinates,"layoutNode")))
+                    val configs=semanticsUnder(coordinates)
                     val key=if(c.action.contains("expand"))SemanticsActions.Expand else if(c.action.contains("collapse"))SemanticsActions.Collapse else SemanticsActions.Dismiss
                     configs.firstOrNull { it.contains(key) }?.get(key)?.action?.invoke()
                 }; times(16000,64000,192000,416000,800000)

@@ -56,12 +56,7 @@ class SecureTextFieldObfuscationCases {
                 }
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
             val frameGrid = FrameGrid(host)
-            fun semantics(node:Any):List<SemanticsConfiguration> {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                return listOfNotNull(own)+children.flatMap{semantics(checkNotNull(it))}
-            }
-            fun all()=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+            fun all()=semanticsUnder(probe.coordinates)
             fun type(character:Char) {
                 // Fixed desktop Foundation recognizes text only from AWT KEY_TYPED;
                 // a generic codePoint KeyDown is a navigation event, not text input.

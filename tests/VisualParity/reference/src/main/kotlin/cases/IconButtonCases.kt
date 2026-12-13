@@ -279,7 +279,7 @@ class IconButtonCases {
             val buttonFields=layoutBounds(container).toMutableList()
             if(config.action!="none") {
                 val node=checkNotNull(field(checkNotNull(container.coordinates),"layoutNode"))
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 buttonFields+=flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="icon-button.enabled",source="cached LayoutNode clickable SemanticsConfiguration Disabled key")
                 buttonFields+=flag("pressed",pressed,definition="icon-button.pressed",source="remembered press collector updated by the current MutableInteractionSource")
                 buttonFields+=flag("hovered",hovered,definition="icon-button.hovered",source="actual MutableInteractionSource active HoverInteraction set")

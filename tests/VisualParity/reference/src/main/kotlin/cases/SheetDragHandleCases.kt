@@ -47,7 +47,7 @@ class SheetDragHandleCases {
                 }
                 fun sample(id: String) {
                     val node = checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))
-                    val semantics = field(node, "_semanticsConfiguration") as SemanticsConfiguration
+                    val semantics = checkNotNull(cachedSemantics(node))
                     val description = semantics[SemanticsProperties.ContentDescription].single()
                     writer.submit(host.snapshot(id, id, listOf(ProbePoint("handle", "grip", null,
                         probe.geometry().filter { it.name == "box" || it.name == "size" } +

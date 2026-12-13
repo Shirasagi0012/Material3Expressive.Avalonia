@@ -45,13 +45,8 @@ class DateFormatterCases {
                         }
                     }
                 };host.frame(0)
-                fun semantics(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap{semantics(checkNotNull(it))}
-                }
                 fun sample(id:String) {
-                    val all=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                    val all=semanticsUnder(probe.coordinates)
                     val headline=all.first{it.getOrNull(SemanticsProperties.LiveRegion)==LiveRegionMode.Polite && it.contains(SemanticsProperties.ContentDescription)}
                     fun day(value:Long?)=if(value==null)-1.0 else (value/86400000+719162).toDouble()
                     writer.submit(host.snapshot(id,id,listOf(ProbePoint("picker","picker",null,listOf(
