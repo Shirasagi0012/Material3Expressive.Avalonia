@@ -16,6 +16,7 @@
  */
 
 using System.Collections.Specialized;
+using ComposeAnimation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -67,10 +68,34 @@ public sealed class SliderThumb : Control
     private Avalonia.Input.PointerEventArgs? _lastPointer;
     private bool _hoverReset;
     private bool _hoverAwaitExit;
+    private IDisposable? _rehit;
 
     public SliderThumb()
     {
-        LayoutUpdated += (_, _) => { if (_lastPointer is { } pointer) UpdateCapturedHover(pointer); };
+        LayoutUpdated += (_, _) =>
+        {
+            if (_lastPointer is { } pointer)
+                UpdateCapturedHover(pointer, fromLayout: pointer.Pointer.Type == PointerType.Mouse);
+        };
+    }
+
+    private void CancelRehit()
+    {
+        _rehit?.Dispose();
+        _rehit = null;
+    }
+
+    private void Rehit()
+    {
+        _rehit = null;
+        if (_lastPointer is { } pointer) UpdateCapturedHover(pointer);
+    }
+
+    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
+    {
+        if (_rehit is null || e.NewScope is not { } scope) return;
+        CancelRehit();
+        _rehit = scope.ScheduleFrameCommit(Rehit);
     }
 
     private void ConnectSource(bool clearEvents = true)
@@ -96,6 +121,7 @@ public sealed class SliderThumb : Control
     internal void EndHover(bool waitForExit = false)
     {
         if (waitForExit && _hover is not null) _hoverAwaitExit = true;
+        CancelRehit();
         _lastPointer = null;
         _hoverReset = true;
         var hover = _hover; _hover = null;
@@ -104,6 +130,13 @@ public sealed class SliderThumb : Control
     protected override void OnPointerEntered(Avalonia.Input.PointerEventArgs e)
     {
         base.OnPointerEntered(e);
+        // PointerOverPreProcessor.SceneInvalidated also sends enter, without a
+        // matching mouse move. Real moves are handled immediately in the tunnel.
+        if (_lastPointer is { } last && e.Pointer.Type == PointerType.Mouse)
+        {
+            UpdateCapturedHover(last, fromLayout: true);
+            return;
+        }
         if (!_hoverReset && !_hoverAwaitExit && _source is not null && _hover is null)
         {
             var hover = _hover = new();
@@ -122,11 +155,15 @@ public sealed class SliderThumb : Control
     }
     private void ObservePointer(object? sender, Avalonia.Input.PointerEventArgs e)
     {
-        _hoverReset = false;
+        CancelRehit();
         _lastPointer = e;
+        // A stationary release alone does not re-enter a disabled thumb. A
+        // subsequent layout or actual move may still establish a new hover.
+        if (_hoverReset && !IsEffectivelyEnabled && e is PointerReleasedEventArgs { Pointer.Type: PointerType.Mouse }) return;
+        _hoverReset = false;
         UpdateCapturedHover(e);
     }
-    private void UpdateCapturedHover(Avalonia.Input.PointerEventArgs e)
+    private void UpdateCapturedHover(Avalonia.Input.PointerEventArgs e, bool fromLayout = false)
     {
         if (!this.IsAttachedToVisualTree()) return;
         var inside = new Rect(Bounds.Size).Contains(e.GetPosition(this));
@@ -147,6 +184,13 @@ public sealed class SliderThumb : Control
         }
         else if (!_hoverAwaitExit && _hover is null && _source is not null)
         {
+            // Core's SyntheticEventSender re-hits the last mouse position after
+            // layout. A Label observing this enter composes in the following frame.
+            if (fromLayout && IsEffectivelyEnabled)
+            {
+                _rehit ??= AnimationScope.Get(this).ScheduleFrameCommit(Rehit);
+                return;
+            }
             var hover = _hover = new();
             _source.Emit(hover);
         }
@@ -167,6 +211,7 @@ public sealed class SliderThumb : Control
     {
         base.OnAttachedToVisualTree(e);
         ConnectSource();
+        AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
         _hoverRoot = TopLevel.GetTopLevel(this);
         _hoverRoot?.AddHandler(PointerMovedEvent, ObservePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         _hoverRoot?.AddHandler(PointerReleasedEvent, ObservePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
@@ -186,6 +231,7 @@ public sealed class SliderThumb : Control
             owner.Classes.CollectionChanged -= NativeClassesChanged;
         }
         _nativeOwner = null;
+        AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         _hoverRoot?.RemoveHandler(PointerMovedEvent, ObservePointer);
         _hoverRoot?.RemoveHandler(PointerReleasedEvent, ObservePointer);
         _hoverRoot = null;

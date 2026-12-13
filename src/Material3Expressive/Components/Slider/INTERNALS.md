@@ -73,6 +73,11 @@ Thumb 可能继续缩小；双端 `source` 用例验证这一现象。本地保�
 Avalonia 捕获布局节点后不再把 Thumb 视为 pointer-over，故 SliderThumb 在捕获期间重算自己的
 布局盒命中，并在布局后更新移动 Thumb 的 hover。非捕获场景仍检查实际视觉命中、遮挡及裁剪；
 顶层观察者在卸载时释放。固定上游 Thumb 的 hoverable 不随 enabled 关闭。
+本轮授权区分实际鼠标移动和布局后的重新命中。原先 LayoutUpdated 与 Avalonia 的
+PointerOverPreProcessor.SceneInvalidated 都会立刻补发 Enter，导致 Label 提前挂载。
+现在两者合并到一次帧提交，新的移动、离开、换源或卸载撤销待处理检查。
+这对应固定 Core SyntheticEventSender 在重新布局后按最后位置补 Move 的顺序。
+禁用时原地松开本身不重入悬停，真实移动与布局更新仍会重算。回退可恢复同步的布局命中检查。
 
 两端 presenter 独立聚焦并提供 IRangeValueProvider，父级为 Group；自动化边界沿轴扩展 10 DIP。
 端点名称优先使用呈现器或自定义 Thumb 的 AutomationProperties.Name，其次按当前界面语言查找固定 Core 的 SliderRangeStart / SliderRangeEnd。SliderStrings.json 逐项来自固定 Core 的 skikoMain/material3/l10n，使用共享 MaterialTranslations 的地区、语言及英文回退规则。旧实现的双端记录 `20261130-065030-8e75a0c1` 显示简体中文界面仍返回英文。英文、简体中文、香港繁体及波斯语的 endpoint-names 用例从实际语义节点读取两个名称，并通过 SetProgress 更新下限后再次核对名称与取值。

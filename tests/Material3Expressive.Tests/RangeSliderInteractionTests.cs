@@ -186,6 +186,39 @@ public class RangeSliderInteractionTests
     }
 
     [AvaloniaFact]
+    public void ReleasingAtANewPositionRehitsTheMovedThumbBeforeTheNextLabelComposition()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource(); var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        var thumb = new SliderThumb { Width = 4, Height = 44, InteractionSource = source };
+        var label = new TooltipLabel { InteractionSource = source, Content = thumb, Label = new PlainTooltip { Content = "value" } };
+        var slider = new RangeSlider { Width = 280, RangeStart = .25f, RangeEnd = .75f,
+            StartThumbInteractionSource = source, StartThumb = label };
+        var window = DialogTests.Show(new StackPanel { Margin = new Thickness(40), Children = { slider } });
+        void Frame() { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+        try
+        {
+            var point = thumb.TranslatePoint(new Point(2, 22), window)!.Value;
+            window.MouseMove(point); Frame();
+            Assert.True(label.IsPresented);
+            window.MouseDown(point, MouseButton.Left); Frame();
+            Assert.False(label.IsPresented);
+            var destination = point + new Vector(24, 0);
+            window.MouseUp(destination, MouseButton.Left); Flush(window);
+            Assert.Single(events.OfType<MaterialInteractionEvent.HoverEnter>());
+            Assert.Single(events.OfType<MaterialInteractionEvent.DragStop>());
+            Frame();
+            Assert.Equal(2, events.OfType<MaterialInteractionEvent.HoverEnter>().Count());
+            Assert.False(label.IsPresented);
+            Frame();
+            Assert.True(label.IsPresented);
+            Assert.Equal(destination, thumb.TranslatePoint(new Point(2, 22), window)!.Value);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ThumbHoverRespectsOcclusion_AndDetachDoesNotReplayExternalFeedback()
     {
         using var clock = new MotionTestClockScope();
