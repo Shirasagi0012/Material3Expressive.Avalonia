@@ -153,6 +153,9 @@ verify-reference 不自动构建，首次使用前执行 build。test 同时运�
 
 `self-test` 不读取参考缓存，在同一常驻 JVM 中实际执行两端重复捕获和额外被动截图检查，结果保存到 `case.yaml` 的 repeatability，
 不稳定返回 2。普通 run 不自动重复捕获。自检稳定不表示组件一致。
+本轮授权在同端、同尺寸图像不一致时附上原图变化像素数、RGBA 各通道绝对差峰值和差异区域
+`[x,y,width,height]`（物理像素）。`repeatability.results` 仍是字符串数组，读取工具按图像标识后的
+可选括号解析，旧日志仍可读。任一通道只差 1 也会标为不稳定，不使用双端比较的容差。
 
 `run`、`self-test`、`capture-actual` 均固定使用双端真实 4× DPI 渲染，无倍率选项：
 320×240 DIP 的场景生成 1280×960 PNG，保留原始图和精确差分。Raster 另外用固定 4×4 块平均得到
