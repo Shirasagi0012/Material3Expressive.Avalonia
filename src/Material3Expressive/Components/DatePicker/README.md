@@ -172,3 +172,14 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 `YearRowSpacing`（Thickness 的 Bottom）设置行距。原 `YearGridWidth`、`YearGridVerticalMargin`、`YearCellWidth`、`YearCellHeight` 已移除。
 月历与年份面板尚未提供跨组件嵌套滚动协议。
 视觉比较允许真实日期文字，但文字或像素不一致不代表已经接受为正确外观。维护说明见 [INTERNALS.md](INTERNALS.md)。
+
+### 历法与地区覆盖
+
+本轮授权调整默认格式，`CultureInfo.GetCultureInfo("ja-JP-u-ca-japanese")` 现在产生和历日期标题及月份导航。
+支持显式 `buddhist`、`roc`、`islamic-umalqura` 和 `rg` 地区覆盖。标题和详细描述按参考 JDK 显示，
+区域格式为空时使用同历法的上级语言格式，未知历法或超出支持期的日期回到当地公历格式。月份导航遵循独立的桌面格式规则。
+选中日期和年份范围仍用公历 DateOnly。纯数字输入按参考地区组织字段，佛历用佛历年份，
+和历输入用四位公历年，避免丢失纪元。
+
+升级时，依赖旧标题或年月文字的应用可通过 DateFormatter 固定格式。按日期值读写数据，
+避免解析展示文本。需要旧数字输入顺序时显式提供原地区的 Culture，完整回退可撤销本次日期格式提交。

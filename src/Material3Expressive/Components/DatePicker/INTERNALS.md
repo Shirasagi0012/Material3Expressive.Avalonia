@@ -195,10 +195,25 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 
 默认已选日期使用固定 Core 的本地化 MEDIUM 格式；单日、范围端点及禁选日期错误共用同一入口。自定义 DateFormatter 优先，其 null 和空字符串结果分别按调用位置处理。
 
-.NET 没有公开 MEDIUM 格式。[导出工具](../../../../scripts/ExportDesktopDates.java) 从参考 JDK 的 CLDR 47 导出 ISO 日期的格式、数字和月份，按相同格式合并区域，嵌入控件库。运行时无需 JDK。授权文本随 NuGet 包收录于 licenses/DesktopDates.md。普通区域按完整语言标记和父级查找，指定数字系统时读取 CultureInfo 的数字；显式非 ISO 历法或区域覆盖扩展仍按基础区域的 ISO 格式回退，例如 ja-JP-u-ca-japanese 的纪年与 JDK 有差异。
+本轮授权用[参考 JDK 导出工具](../../../../scripts/ExportDesktopDates.java)统一两条日期路径。旧 ISO 表未读取
+Unicode 地区覆盖和显式历法；.NET 的 Y 格式也会重排年月或多加纪元。固定 Core 的
+`PlatformDateFormat.desktop.kt` 对默认大标题和朗读描述用 `DateTimeFormatter.localizedBy` 的 MEDIUM
+和 FULL，对导航与输入使用 `LegacyCalendarModelImpl`。年月使用 LLLL yyyy，数字输入的字段顺序来自 SHORT。
+两者按同一有效地区查表，各自选择历法。显示时按日本纪元起日、佛历偏移、民国纪年前后和
+乌姆古拉月首换算，公历星期不变。固定 JDK 对 fr-BE 的和历两种格式都返回空串，
+fr-CH 民国历仅 MEDIUM 为空。本轮授权逐样式跳过这些空区域模式，沿地区父链保留语言和历法，
+避免当前选择和读屏描述丢失。Galician 非 ISO 的 FULL 使用周所属年份。JDK 没有该历法或
+日期超出其定义域时使用基础区域的 ISO 显示，保留数字系统。日历网格与选中值仍为 DateOnly。
 
-默认详细描述使用 FULL，在同一 ISO 日期上选择本地化星期、月份、纪元与数字。`date-header` 比较标题、大标题、详细描述和真实排版；字符串一致时非拉丁文字仍可出现行高与字形差异。
+在仓库根用参考 JDK 执行 `java scripts/ExportDesktopDates.java --check` 核验 CLDR 47 的六张表。
+去掉参数才会更新。运行时不调用 JDK，扩展历法表按需读入。授权文本随 NuGet 包收录于 licenses/DesktopDates.md。
+`DateTimeEntryTests` 覆盖日语改元、民国前、佛历、乌姆古拉历的 1900/2100 边界、地区与周所属年。
+`date-header` 跟踪标题、详细描述和排版；非拉丁文字在不同平台仍可能有字形及行高差异。
 
 日期输入在解析时归一化 Unicode 十进制数字，编辑器保留用户实际键入的字符。默认选择、月历日数、年份网格、年份导航描述和年份范围错误按区域显示数字。ar-EG 在单日及范围两个端点的双端自动化写入中得到相同的草稿和选中日期；重复采集中输入时的部分光标截图仍会变化。
 
-桌面 Core 的数字输入通过 `KotlinxDatetimeCalendarModel`、`PlatformDateFormat.desktop.kt` 委托 JDK `SimpleDateFormat`。普通 ar-SA、fa-IR 使用公历与区域数字。遇到 .NET 的 Persian、Hijri 或 UmAlQura 日历时，控制器改用区域公历信息格式化月份及解析单日/范围输入；显式 `u-ca-*` 回到基础区域，保留请求的数字系统。其他区域保留其输入字段顺序、分隔符与纪元，包括 th-TH 的佛历输入。Android 的 java.time 和 legacy 分支单独对待。
+桌面 Core 的数字输入委托 JDK SimpleDateFormat。普通 ar-SA、fa-IR 采用公历与区域数字。
+th-TH 默认和显式佛历使用佛历数字年份。本轮授权保留八位编辑器的公历年份用于和历输入。
+固定 JDK 的日语 yyyy 在 2019-05-01 生成「元」且不带纪元，无法在八位纯数字里往返。
+本地继续把 2019 写作四位数字。两种入口共用同一规则，避免误改用户日期。
+Android 的 java.time 和 legacy 分支单独对待。

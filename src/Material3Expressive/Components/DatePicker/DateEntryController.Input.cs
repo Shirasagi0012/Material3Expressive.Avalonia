@@ -84,7 +84,7 @@ internal sealed partial class DateEntryController
             for (int i = 0; i < _inputs.Count; i++)
             {
                 var date = i == 0 ? Selection.Start : Selection.End;
-                string text = date?.ToString(format.Digits, DesktopDateFormat.GetCalendarFormat(Culture)) ?? "";
+                string text = date?.ToString(format.Digits, format.CalendarFormat) ?? "";
                 _inputs[i].Text = format.Format(DateTimeStrings.LocalizeDigits(text, Culture));
                 _inputs[i].CaretIndex = _inputs[i].Text!.Length;
             }
@@ -121,7 +121,7 @@ internal sealed partial class DateEntryController
         box.RejectedDate = null;
         if (text.Length == 0 || text.Length < format.Digits.Length) error = null;
         else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), format.Digits,
-                     DesktopDateFormat.GetCalendarFormat(Culture), DateTimeStyles.None, out DateOnly date))
+                     format.CalendarFormat, DateTimeStyles.None, out DateOnly date))
             error = Text("DateInputInvalidForPattern", format.Pattern.ToUpperInvariant());
         else if (date.Year < FirstYear || date.Year > LastYear)
             error = Text("DateInputInvalidYearRange",
@@ -156,9 +156,12 @@ internal sealed partial class DateEntryController
         internal string Pattern { get; }
         internal string Digits { get; }
 
+        internal DateTimeFormatInfo CalendarFormat { get; }
+
         internal DateInputFormat(CultureInfo culture)
         {
-            string pattern = DesktopDateFormat.GetCalendarFormat(culture).ShortDatePattern;
+            var (pattern, calendarFormat) = DesktopDateFormat.NumericInput(culture);
+            CalendarFormat = calendarFormat;
             var delimiter = pattern.Contains('.') ? '.' : pattern.Contains('-') ? '-' : '/';
             var fields = Regex.Matches(pattern, "[dMy]+")
                 .Select(m => m.Value[0])

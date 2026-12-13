@@ -1,0 +1,277 @@
+kgp kgp-BR kgp-Latn-BR	1-Kysã|2-Kysã|3-Kysã|4-Kysã|5-Kysã|6-Kysã|7-Kysã|8-Kysã|9-Kysã|10-Kysã|11-Kysã|12-Kysã	dd/MM/y	gregory
+zh-HK zh-Hant-HK zh-Hant-MO zh-MO	1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月	d/M/y	gregory
+yue yue-CN yue-HK yue-Hant yue-Hant-CN yue-Hant-HK yue-Hant-MO zh-Hant zh-Hant-MY zh-Hant-TW zh-TW	1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月	y/M/d	gregory
+ja ja-JP ja-Jpan-JP	1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月	y/MM/dd	gregory
+ko ko-CN ko-KP ko-KR ko-Kore-KR	1월|2월|3월|4월|5월|6월|7월|8월|9월|10월|11월|12월	yy. M. d.	gregory
+gaa gaa-GH gaa-Latn-GH	Aharabata|Oflɔ|Otsokrikri|Abɛibe|Agbiɛnaa|Otukwajaŋ|Maawɛ|Manyawale|Gbo|Antɔŋ|Alemle|Afuabe	y-MM-dd	gregory
+gd gd-GB gd-Latn-GB	Am Faoilleach|An Gearran|Am Màrt|An Giblean|An Cèitean|An t-Ògmhios|An t-Iuchar|An Lùnastal|An t-Sultain|An Dàmhair|An t-Samhain|An Dùbhlachd	dd/MM/y	gregory
+om om-ET om-KE om-Latn-ET	Amajjii|Guraandhala|Bitootessa|Eebila|Caamsaa|Waxabajjii|Adoolessa|Hagayya|Fulbaana|Onkoloolessa|Sadaasa|Mudde	M/d/yy	gregory
+guz guz-KE guz-Latn-KE	Chanuari|Feburari|Machi|Apiriri|Mei|Juni|Chulai|Agosti|Septemba|Okitoba|Nobemba|Disemba	dd/MM/y	gregory
+lu lu-CD lu-Latn-CD	Ciongo|Lùishi|Lusòlo|Mùuyà|Lumùngùlù|Lufuimi|Kabàlàshìpù|Lùshìkà|Lutongolo|Lungùdi|Kaswèkèsè|Ciswà	d/M/y	gregory
+luo luo-KE luo-Latn-KE	Dwe mar Achiel|Dwe mar Ariyo|Dwe mar Adek|Dwe mar Ang’wen|Dwe mar Abich|Dwe mar Auchiel|Dwe mar Abiriyo|Dwe mar Aboro|Dwe mar Ochiko|Dwe mar Apar|Dwe mar gi achiel|Dwe mar Apar gi ariyo	dd/MM/y	gregory
+ga ga-GB ga-IE ga-Latn-IE	Eanáir|Feabhra|Márta|Aibreán|Bealtaine|Meitheamh|Iúil|Lúnasa|Meán Fómhair|Deireadh Fómhair|Samhain|Nollaig	dd/MM/y	gregory
+es-UY qu qu-BO qu-EC qu-Latn-PE qu-PE	Enero|Febrero|Marzo|Abril|Mayo|Junio|Julio|Agosto|Setiembre|Octubre|Noviembre|Diciembre	d/M/yy	gregory
+es-PE	Enero|Febrero|Marzo|Abril|Mayo|Junio|Julio|Agosto|Setiembre|Octubre|Noviembre|Diciembre	d/MM/yy	gregory
+ceb ceb-Latn-PH ceb-PH	Enero|Pebrero|Marso|Abril|Mayo|Hunyo|Hulyo|Agosto|Septyembre|Oktubre|Nobyembre|Disyembre	M/d/yy	gregory
+fil fil-Latn-PH fil-PH	Enero|Pebrero|Marso|Abril|Mayo|Hunyo|Hulyo|Agosto|Setyembre|Oktubre|Nobyembre|Disyembre	M/d/yy	gregory
+tn tn-BW tn-Latn-ZA tn-ZA	Ferikgong|Tlhakole|Mopitlo|Moranang|Motsheganang|Seetebosigo|Phukwi|Phatwe|Lwetse|Diphalane|Ngwanatsele|Sedimonthole	y-MM-dd	gregory
+mua mua-CM mua-Latn-CM	Fĩi Loo|Cokcwaklaŋne|Cokcwaklii|Fĩi Marfoo|Madǝǝuutǝbijaŋ|Mamǝŋgwãafahbii|Mamǝŋgwãalii|Madǝmbii|Fĩi Dǝɓlii|Fĩi Mundaŋ|Fĩi Gwahlle|Fĩi Yuru	d/M/y	gregory
+br br-FR br-Latn-FR	Genver|Cʼhwevrer|Meurzh|Ebrel|Mae|Mezheven|Gouere|Eost|Gwengolo|Here|Du|Kerzu	dd/MM/y	gregory
+mi mi-Latn-NZ mi-NZ	Hānuere|Pēpuere|Māehe|Āperira|Mei|Hune|Hūrae|Ākuhata|Hepetema|Oketopa|Noema|Tīhema	dd-MM-y	gregory
+haw haw-Latn-US haw-US	Ianuali|Pepeluali|Malaki|ʻApelila|Mei|Iune|Iulai|ʻAukake|Kepakemapa|ʻOkakopa|Nowemapa|Kekemapa	d/M/yy	gregory
+cy cy-GB cy-Latn-GB	Ionawr|Chwefror|Mawrth|Ebrill|Mai|Mehefin|Gorffennaf|Awst|Medi|Hydref|Tachwedd|Rhagfyr	dd/MM/yy	gregory
+ha ha-GH ha-Latn-NG ha-NE ha-NG	Janairu|Faburairu|Maris|Afirilu|Mayu|Yuni|Yuli|Agusta|Satumba|Oktoba|Nuwamba|Disamba	d/M/yy	gregory
+seh seh-Latn-MZ seh-MZ	Janeiro|Fevreiro|Marco|Abril|Maio|Junho|Julho|Augusto|Setembro|Otubro|Novembro|Decembro	d/M/y	gregory
+kea kea-CV kea-Latn-CV	Janeru|Febreru|Marsu|Abril|Maiu|Junhu|Julhu|Agostu|Setenbru|Otubru|Nuvenbru|Dizenbru	dd/MM/y	gregory
+kok-Latn kok-Latn-IN	Janer|Febrer|Mars|Abril|Mai|Jun|Julai|Agost|Setembr|Otubr|Novembr|Dezembr	d-M-yy	gregory
+nso nso-Latn-ZA nso-ZA	Janeware|Febereware|Matšhe|Aporele|Mei|June|Julae|Agosetose|Setemere|Oktobore|Nofemere|Disemere	y-MM-dd	gregory
+so so-DJ so-ET so-KE so-Latn-SO so-SO	Jannaayo|Febraayo|Maarso|Abriil|Maayo|Juun|Luulyo|Ogosto|Sebteembar|Oktoobar|Noofeembar|Diseembar	dd/MM/yy	gregory
+mt mt-Latn-MT mt-MT	Jannar|Frar|Marzu|April|Mejju|Ġunju|Lulju|Awwissu|Settembru|Ottubru|Novembru|Diċembru	dd/MM/y	gregory
+fy fy-Latn-NL fy-NL	Jannewaris|Febrewaris|Maart|April|Maaie|Juny|July|Augustus|Septimber|Oktober|Novimber|Desimber	dd-MM-yy	gregory
+ksh ksh-DE ksh-Latn-DE	Jannewa|Fäbrowa|Määz|Aprell|Mai|Juuni|Juuli|Oujoß|Septämber|Oktohber|Novämber|Dezämber	d. M. y	gregory
+mg mg-Latn-MG mg-MG	Janoary|Febroary|Martsa|Aprily|Mey|Jona|Jolay|Aogositra|Septambra|Oktobra|Novambra|Desambra	y-MM-dd	gregory
+nds nds-DE nds-Latn-DE nds-NL	Januaar|Februaar|März|April|Mai|Juni|Juli|August|September|Oktover|November|Dezember	y-MM-dd	gregory
+ksb ksb-Latn-TZ ksb-TZ	Januali|Febluali|Machi|Aplili|Mei|Juni|Julai|Agosti|Septemba|Oktoba|Novemba|Desemba	dd/MM/y	gregory
+pis pis-Latn-SB pis-SB	Januare|Febuare|Mas|Eprel|Mei|Jun|Julae|Ogus|Septemba|Oktoba|Novemba|Disemba	y-MM-dd	gregory
+af af-Latn-ZA af-NA af-ZA	Januarie|Februarie|Maart|April|Mei|Junie|Julie|Augustus|September|Oktober|November|Desember	y-MM-dd	gregory
+asa asa-Latn-TZ asa-TZ luy luy-KE luy-Latn-KE sw sw-CD sw-KE sw-Latn-TZ sw-TZ sw-UG	Januari|Februari|Machi|Aprili|Mei|Juni|Julai|Agosti|Septemba|Oktoba|Novemba|Desemba	dd/MM/y	gregory
+jmc jmc-Latn-TZ jmc-TZ rwk rwk-Latn-TZ rwk-TZ vun vun-Latn-TZ vun-TZ	Januari|Februari|Machi|Aprilyi|Mei|Junyi|Julyai|Agusti|Septemba|Oktoba|Novemba|Desemba	dd/MM/y	gregory
+bem bem-Latn-ZM bem-ZM	Januari|Februari|Machi|Epreo|Mei|Juni|Julai|Ogasti|Septemba|Oktoba|Novemba|Disemba	dd/MM/y	gregory
+ms ms-BN ms-Latn-MY ms-MY ms-SG	Januari|Februari|Mac|April|Mei|Jun|Julai|Ogos|September|Oktober|November|Disember	d/MM/yy	gregory
+ms-ID	Januari|Februari|Mac|April|Mei|Jun|Julai|Ogos|September|Oktober|November|Disember	dd/MM/yy	gregory
+jv jv-ID jv-Latn-ID	Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember	dd-MM-y	gregory
+id id-ID id-Latn-ID	Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember	dd/MM/yy	gregory
+su su-ID su-Latn su-Latn-ID	Januari|Pébruari|Maret|April|Méi|Juni|Juli|Agustus|Séptémber|Oktober|Nopémber|Désémber	d/M/yy	gregory
+eo eo-001 eo-Latn-001	Januaro|Februaro|Marto|Aprilo|Majo|Junio|Julio|Aŭgusto|Septembro|Oktobro|Novembro|Decembro	yy-MM-dd	gregory
+en en-AS en-BI en-GU en-Latn-US en-MH en-MP en-PH en-PR en-UM en-US en-US-POSIX en-VI	January|February|March|April|May|June|July|August|September|October|November|December	M/d/yy	gregory
+en-MV	January|February|March|April|May|June|July|August|September|October|November|December	d-M-yy	gregory
+en-HK en-ZW	January|February|March|April|May|June|July|August|September|October|November|December	d/M/y	gregory
+en-AU en-SG	January|February|March|April|May|June|July|August|September|October|November|December	d/M/yy	gregory
+en-CH	January|February|March|April|May|June|July|August|September|October|November|December	dd.MM.y	gregory
+en-001 en-150 en-AE en-AG en-AI en-AT en-BB en-BM en-BS en-CC en-CK en-CM en-CX en-CY en-CZ en-DE en-DG en-DK en-DM en-ER en-ES en-FI en-FJ en-FK en-FM en-FR en-GB en-GD en-GG en-GH en-GI en-GM en-GS en-GY en-HU en-ID en-IE en-IL en-IM en-IO en-IT en-JE en-JM en-KE en-KI en-KN en-KY en-LC en-LR en-LS en-MG en-MO en-MS en-MT en-MU en-MW en-MY en-NA en-NF en-NG en-NL en-NO en-NR en-NU en-NZ en-PG en-PK en-PL en-PN en-PT en-PW en-RO en-RW en-SB en-SC en-SD en-SH en-SI en-SK en-SL en-SS en-SX en-SZ en-TC en-TK en-TO en-TT en-TV en-TZ en-UG en-VC en-VG en-VU en-WS en-ZM hi-Latn hi-Latn-IN	January|February|March|April|May|June|July|August|September|October|November|December	dd/MM/y	gregory
+en-BE en-BW en-BZ en-IN	January|February|March|April|May|June|July|August|September|October|November|December	dd/MM/yy	gregory
+en-CA en-SE	January|February|March|April|May|June|July|August|September|October|November|December	y-MM-dd	gregory
+en-ZA	January|February|March|April|May|June|July|August|September|October|November|December	y/MM/dd	gregory
+lb lb-LU lb-Latn-LU	Januar|Februar|Mäerz|Abrëll|Mee|Juni|Juli|August|September|Oktober|November|Dezember	dd.MM.yy	gregory
+gsw gsw-CH gsw-FR gsw-LI gsw-Latn-CH	Januar|Februar|März|April|Mai|Juni|Juli|Auguscht|Septämber|Oktoober|Novämber|Dezämber	dd.MM.yy	gregory
+de de-BE de-CH de-DE de-LI de-LU de-Latn-DE	Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember	dd.MM.yy	gregory
+mer mer-KE mer-Latn-KE	Januarĩ|Feburuarĩ|Machi|Ĩpurũ|Mĩĩ|Njuni|Njuraĩ|Agasti|Septemba|Oktũba|Novemba|Dicemba	dd/MM/y	gregory
+zu zu-Latn-ZA zu-ZA	Januwari|Februwari|Mashi|Ephreli|Meyi|Juni|Julayi|Agasti|Septhemba|Okthoba|Novemba|Disemba	M/d/yy	gregory
+lg lg-Latn-UG lg-UG xog xog-Latn-UG xog-UG	Janwaliyo|Febwaliyo|Marisi|Apuli|Maayi|Juuni|Julaayi|Agusito|Sebuttemba|Okitobba|Novemba|Desemba	dd/MM/y	gregory
+bal-Latn bal-Latn-PK	Janwari|Parwari|Márch|Aprél|Mai|Jun|Jólái|Agast|Satambar|Aktubar|Nawambar|Dasambar	d/M/yy	gregory
+xh xh-Latn-ZA xh-ZA	Janyuwari|Februwari|Matshi|Epreli|Meyi|Juni|Julayi|Agasti|Septemba|Okthoba|Novemba|Disemba	M/d/yy	gregory
+vai-Latn vai-Latn-LR	Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec	dd/MM/y	gregory
+ann ann-Latn-NG ann-NG frr frr-DE frr-Latn-DE mdf mdf-Cyrl-RU mdf-RU sms sms-FI sms-Latn-FI und zh-Latn zh-Latn-CN	Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec	y-MM-dd	gregory
+wae wae-CH wae-Latn-CH	Jenner|Hornig|Märze|Abrille|Meije|Bráčet|Heiwet|Öigšte|Herbštmánet|Wímánet|Wintermánet|Chrištmánet	y-MM-dd	gregory
+ig ig-Latn-NG ig-NG	Jenụwarị|Febrụwarị|Maachị|Epreel|Mee|Jun|Julaị|Ọgọọst|Septemba|Ọktoba|Novemba|Disemba	d/M/yy	gregory
+gv gv-IM gv-Latn-IM	Jerrey-geuree|Toshiaght-arree|Mayrnt|Averil|Boaldyn|Mean-souree|Jerrey-souree|Luanistyn|Mean-fouyir|Jerrey-fouyir|Mee Houney|Mee ny Nollick	y-MM-dd	gregory
+de-AT de-IT	Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember	dd.MM.yy	gregory
+pcm pcm-Latn-NG pcm-NG	Jénúári|Fẹ́búári|Mach|Éprel|Mee|Jun|Julai|Ọgọst|Sẹptẹ́mba|Ọktóba|Nọvẹ́mba|Disẹ́mba	dd/MM/y	gregory
+bas bas-CM bas-Latn-CM	Kɔndɔŋ|Màcɛ̂l|Màtùmb|Màtop|M̀puyɛ|Hìlòndɛ̀|Njèbà|Hìkaŋ|Dìpɔ̀s|Bìòôm|Màyɛsèp|Lìbuy li ńyèe	d/M/y	gregory
+lag lag-Latn-TZ lag-TZ	Kʉfúngatɨ|Kʉnaanɨ|Kʉkeenda|Kwiikumi|Kwiinyambála|Kwiidwaata|Kʉmʉʉnchɨ|Kʉvɨɨrɨ|Kʉsaatʉ|Kwiinyi|Kʉsaano|Kʉsasatʉ	dd/MM/y	gregory
+saq saq-KE saq-Latn-KE	Lapa le obo|Lapa le waare|Lapa le okuni|Lapa le ong’wan|Lapa le imet|Lapa le ile|Lapa le sapa|Lapa le isiet|Lapa le saal|Lapa le tomon|Lapa le tomon obo|Lapa le tomon waare	dd/MM/y	gregory
+dav dav-KE dav-Latn-KE	Mori ghwa imbiri|Mori ghwa kawi|Mori ghwa kadadu|Mori ghwa kana|Mori ghwa kasanu|Mori ghwa karandadu|Mori ghwa mfungade|Mori ghwa wunyanya|Mori ghwa ikenda|Mori ghwa ikumi|Mori ghwa ikumi na imweri|Mori ghwa ikumi na iwi	dd/MM/y	gregory
+kln kln-KE kln-Latn-KE	Mulgul|Ng’atyaato|Kiptaamo|Iwootkuut|Mamuut|Paagi|Ng’eiyeet|Rooptui|Bureet|Epeeso|Kipsuunde ne taai|Kipsuunde nebo aeng’	dd/MM/y	gregory
+sbp sbp-Latn-TZ sbp-TZ	Mupalangulwa|Mwitope|Mushende|Munyi|Mushende Magali|Mujimbi|Mushipepo|Mupuguto|Munyense|Mokhu|Musongandembwe|Muhaano	dd/MM/y	gregory
+rw rw-Latn-RW rw-RW	Mutarama|Gashyantare|Werurwe|Mata|Gicurasi|Kamena|Nyakanga|Kanama|Nzeri|Ukwakira|Ugushyingo|Ukuboza	y-MM-dd	gregory
+kam kam-KE kam-Latn-KE	Mwai wa mbee|Mwai wa kelĩ|Mwai wa katatũ|Mwai wa kana|Mwai wa katano|Mwai wa thanthatũ|Mwai wa muonza|Mwai wa nyaanya|Mwai wa kenda|Mwai wa ĩkumi|Mwai wa ĩkumi na ĩmwe|Mwai wa ĩkumi na ilĩ	dd/MM/y	gregory
+kde kde-Latn-TZ kde-TZ	Mwedi Ntandi|Mwedi wa Pili|Mwedi wa Tatu|Mwedi wa Nchechi|Mwedi wa Nnyano|Mwedi wa Nnyano na Umo|Mwedi wa Nnyano na Mivili|Mwedi wa Nnyano na Mitatu|Mwedi wa Nnyano na Nchechi|Mwedi wa Nnyano na Nnyano|Mwedi wa Nnyano na Nnyano na U|Mwedi wa Nnyano na Nnyano na M	dd/MM/y	gregory
+rof rof-Latn-TZ rof-TZ	Mweri wa kwanza|Mweri wa kaili|Mweri wa katatu|Mweri wa kaana|Mweri wa tanu|Mweri wa sita|Mweri wa saba|Mweri wa nane|Mweri wa tisa|Mweri wa ikumi|Mweri wa ikumi na moja|Mweri wa ikumi na mbili	dd/MM/y	gregory
+ebu ebu-KE ebu-Latn-KE	Mweri wa mbere|Mweri wa kaĩri|Mweri wa kathatũ|Mweri wa kana|Mweri wa gatano|Mweri wa gatantatũ|Mweri wa mũgwanja|Mweri wa kanana|Mweri wa kenda|Mweri wa ikũmi|Mweri wa ikũmi na ũmwe|Mweri wa ikũmi na Kaĩrĩ	dd/MM/y	gregory
+mgh mgh-Latn-MZ mgh-MZ	Mweri wo kwanza|Mweri wo unayeli|Mweri wo uneraru|Mweri wo unecheshe|Mweri wo unethanu|Mweri wo thanu na mocha|Mweri wo saba|Mweri wo nane|Mweri wo tisa|Mweri wo kumi|Mweri wo kumi na moja|Mweri wo kumi na yel’li	dd/MM/y	gregory
+sn sn-Latn-ZW sn-ZW	Ndira|Kukadzi|Kurume|Kubvumbi|Chivabvu|Chikumi|Chikunguru|Nyamavhuvhu|Gunyana|Gumiguru|Mbudzi|Zvita	y-MM-dd	gregory
+jgo jgo-CM jgo-Latn-CM	Nduŋmbi Saŋ|Pɛsaŋ Pɛ́pá|Pɛsaŋ Pɛ́tát|Pɛsaŋ Pɛ́nɛ́kwa|Pɛsaŋ Pataa|Pɛsaŋ Pɛ́nɛ́ntúkú|Pɛsaŋ Saambá|Pɛsaŋ Pɛ́nɛ́fɔm|Pɛsaŋ Pɛ́nɛ́pfúꞋú|Pɛsaŋ Nɛgɛ́m|Pɛsaŋ Ntsɔ̌pmɔ́|Pɛsaŋ Ntsɔ̌ppá	y-MM-dd	gregory
+ki ki-KE ki-Latn-KE	Njenuarĩ|Mwere wa kerĩ|Mwere wa gatatũ|Mwere wa kana|Mwere wa gatano|Mwere wa gatandatũ|Mwere wa mũgwanja|Mwere wa kanana|Mwere wa kenda|Mwere wa ikũmi|Mwere wa ikũmi na ũmwe|Ndithemba	dd/MM/y	gregory
+sg sg-CF sg-Latn-CF	Nyenye|Fulundïgi|Mbängü|Ngubùe|Bêläwü|Föndo|Lengua|Kükürü|Mvuka|Ngberere|Nabändüru|Kakauka	d/M/y	gregory
+rn rn-BI rn-Latn-BI	Nzero|Ruhuhuma|Ntwarante|Ndamukiza|Rusama|Ruheshi|Mukakaro|Nyandagaro|Nyakanga|Gitugutu|Munyonyo|Kigarama	d/M/y	gregory
+tr tr-CY tr-Latn-TR tr-TR	Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık	d.MM.y	gregory
+cgg cgg-Latn-UG cgg-UG nyn nyn-Latn-UG nyn-UG	Okwokubanza|Okwakabiri|Okwakashatu|Okwakana|Okwakataana|Okwamukaaga|Okwamushanju|Okwamunaana|Okwamwenda|Okwaikumi|Okwaikumi na kumwe|Okwaikumi na ibiri	dd/MM/y	gregory
+mas mas-KE mas-Latn-KE mas-TZ	Oladalʉ́|Arát|Ɔɛnɨ́ɔɨŋɔk|Olodoyíóríê inkókúâ|Oloilépūnyīē inkókúâ|Kújúɔrɔk|Mórusásin|Ɔlɔ́ɨ́bɔ́rárɛ|Kúshîn|Olgísan|Pʉshʉ́ka|Ntʉ́ŋʉ́s	dd/MM/y	gregory
+teo teo-KE teo-Latn-UG teo-UG	Orara|Omuk|Okwamg’|Odung’el|Omaruk|Omodok’king’ol|Ojola|Opedel|Osokosokoma|Otibar|Olabor|Opoo	dd/MM/y	gregory
+yo-BJ	Oshù Shɛ́rɛ́|Oshù Èrèlè|Oshù Ɛrɛ̀nà|Oshù Ìgbé|Oshù Ɛ̀bibi|Oshù Òkúdu|Oshù Agɛmɔ|Oshù Ògún|Oshù Owewe|Oshù Ɔ̀wàrà|Oshù Bélú|Oshù Ɔ̀pɛ̀	d/M/y	gregory
+yo yo-Latn-NG yo-NG	Oṣù Ṣẹ́rẹ́|Oṣù Èrèlè|Oṣù Ẹrẹ̀nà|Oṣù Ìgbé|Oṣù Ẹ̀bibi|Oṣù Òkúdu|Oṣù Agẹmọ|Oṣù Ògún|Oṣù Owewe|Oṣù Ọ̀wàrà|Oṣù Bélú|Oṣù Ọ̀pẹ̀	d/M/y	gregory
+st st-LS st-Latn-ZA st-ZA	Pherekgong|Hlakola|Hlakubele|Mmesa|Motsheanong|Phupjane|Phupu|Phato|Lwetse|Mphalane|Pudungwana|Tshitwe	y-MM-dd	gregory
+wo wo-Latn-SN wo-SN	Samwiyee|Fewriyee|Mars|Awril|Mee|Suwe|Sulet|Ut|Sàttumbar|Oktoobar|Nowàmbar|Desàmbar	dd-MM-y	gregory
+dyo dyo-Latn-SN dyo-SN	Sanvie|Fébirie|Mars|Aburil|Mee|Sueŋ|Súuyee|Ut|Settembar|Oktobar|Novembar|Disambar	d/M/y	gregory
+to to-Latn-TO to-TO	Sānuali|Fēpueli|Maʻasi|ʻEpeleli|Mē|Sune|Siulai|ʻAokosi|Sepitema|ʻOkatopa|Nōvema|Tīsema	d/M/yy	gregory
+vi vi-Latn-VN vi-VN	Tháng 1|Tháng 2|Tháng 3|Tháng 4|Tháng 5|Tháng 6|Tháng 7|Tháng 8|Tháng 9|Tháng 10|Tháng 11|Tháng 12	d/M/yy	gregory
+nus nus-Latn-SS nus-SS	Tiop thar pɛt|Pɛt|Duɔ̱ɔ̱ŋ|Guak|Duät|Kornyoot|Pay yie̱tni|Tho̱o̱r|Tɛɛr|Laath|Kur|Tio̱p in di̱i̱t	d/MM/y	gregory
+lkt lkt-Latn-US lkt-US	Wiótheȟika Wí|Thiyóȟeyuŋka Wí|Ištáwičhayazaŋ Wí|Pȟežítȟo Wí|Čhaŋwápetȟo Wí|Wípazukȟa-wašté Wí|Čhaŋpȟásapa Wí|Wasútȟuŋ Wí|Čhaŋwápeǧi Wí|Čhaŋwápe-kasná Wí|Waníyetu Wí|Tȟahékapšuŋ Wí	M/d/yy	gregory
+uz uz-AF uz-Latn uz-Latn-UZ uz-UZ	Yanvar|Fevral|Mart|Aprel|May|Iyun|Iyul|Avgust|Sentabr|Oktabr|Noyabr|Dekabr	dd/MM/yy	gregory
+kab kab-DZ kab-Latn-DZ	Yennayer|Fuṛar|Meɣres|Yebrir|Mayyu|Yunyu|Yulyu|Ɣuct|Ctembeṛ|Tubeṛ|Nunembeṛ|Duǧembeṛ	d/M/y	gregory
+tzm tzm-Latn-MA tzm-MA	Yennayer|Yebrayer|Mars|Ibrir|Mayyu|Yunyu|Yulyuz|Ɣuct|Cutanbir|Kṭuber|Nwanbir|Dujanbir	dd/MM/y	gregory
+fur fur-IT fur-Latn-IT	Zenâr|Fevrâr|Març|Avrîl|Mai|Jugn|Lui|Avost|Setembar|Otubar|Novembar|Dicembar	dd/MM/yy	gregory
+nd nd-Latn-ZW nd-ZW	Zibandlela|Nhlolanja|Mbimbitho|Mabasa|Nkwenkwezi|Nhlangula|Ntulikazi|Ncwabakazi|Mpandula|Mfumfu|Lwezi|Mpalakazi	dd/MM/y	gregory
+oc oc-ES oc-FR oc-Latn-FR	de genièr|de febrièr|de març|d’abril|de mai|de junh|de julhet|d’agost|de setembre|d’octòbre|de novembre|de decembre	y-MM-dd	gregory
+lij lij-IT lij-Latn-IT	de zenâ|de frevâ|de marso|d’arvî|de mazzo|de zugno|de luggio|d’agosto|de settembre|d’ottobre|de novembre|de dexembre	y-MM-dd	gregory
+dua dua-CM dua-Latn-CM	dimɔ́di|ŋgɔndɛ|sɔŋɛ|diɓáɓá|emiasele|esɔpɛsɔpɛ|madiɓɛ́díɓɛ́|diŋgindi|nyɛtɛki|mayésɛ́|tiníní|eláŋgɛ́	d/M/y	gregory
+ee ee-GH ee-Latn-GH ee-TG	dzove|dzodze|tedoxe|afɔfĩe|dame|masa|siamlɔm|deasiamime|anyɔnyɔ|kele|adeɛmekpɔxe|dzome	M/d/yy	gregory
+es-PA es-PR	enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre	MM/dd/yy	gregory
+es-US	enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre	d/M/y	gregory
+es es-419 es-AR es-BO es-BR es-BZ es-CR es-CU es-DO es-EA es-EC es-ES es-GQ es-HN es-IC es-Latn-ES es-NI es-PH es-PY es-SV es-VE	enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre	d/M/yy	gregory
+es-CO es-GT	enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre	d/MM/yy	gregory
+es-CL	enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre	dd-MM-yy	gregory
+es-MX	enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre	dd/MM/yy	gregory
+ca ca-AD ca-ES ca-ES-VALENCIA ca-FR ca-IT ca-Latn-ES	gener|febrer|març|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre	d/M/yy	gregory
+it-CH	gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre	dd.MM.yy	gregory
+it it-IT it-Latn-IT it-SM it-VA	gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre	dd/MM/yy	gregory
+sc sc-IT sc-Latn-IT	ghennàrgiu|freàrgiu|martzu|abrile|maju|làmpadas|trìulas|austu|cabudanni|santugaine|santandria|nadale	dd/MM/y	gregory
+ro ro-Latn-RO ro-MD ro-RO	ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie	dd.MM.y	gregory
+mgo mgo-CM mgo-Latn-CM	iməg mbegtug|imeg àbùbì|imeg mbəŋchubi|iməg ngwə̀t|iməg fog|iməg ichiibɔd|iməg àdùmbə̀ŋ|iməg ichika|iməg kud|iməg tèsiʼe|iməg zò|iməg krizmed	y-MM-dd	gregory
+shi-Latn shi-Latn-MA	innayr|bṛayṛ|maṛṣ|ibrir|mayyu|yunyu|yulyuz|ɣuct|cutanbir|ktubr|nuwanbir|dujanbir	d/M/y	gregory
+et et-EE et-Latn-EE	jaanuar|veebruar|märts|aprill|mai|juuni|juuli|august|september|oktoober|november|detsember	dd.MM.yy	gregory
+sq sq-AL sq-Latn-AL sq-MK sq-XK	janar|shkurt|mars|prill|maj|qershor|korrik|gusht|shtator|tetor|nëntor|dhjetor	d.M.yy	gregory
+pt pt-BR pt-Latn-BR	janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro	dd/MM/y	gregory
+pt-AO pt-CH pt-CV pt-GQ pt-GW pt-LU pt-MO pt-MZ pt-PT pt-ST pt-TL	janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro	dd/MM/yy	gregory
+vmw vmw-Latn-MZ vmw-MZ	janeiru|fevereiru|marsu|abril|maiu|junyu|julyu|agostu|setembru|outubru|novembru|dezembru	y-MM-dd	gregory
+kl kl-GL kl-Latn-GL	januaari|februaari|marsi|apriili|maaji|juuni|juuli|aggusti|septembari|oktobari|novembari|decembari	y-MM-dd	gregory
+ia ia-001 ia-Latn-001	januario|februario|martio|april|maio|junio|julio|augusto|septembre|octobre|novembre|decembre	dd-MM-y	gregory
+nl-BE	januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december	d/MM/y	gregory
+nl nl-AW nl-BQ nl-CW nl-Latn-NL nl-NL nl-SR nl-SX	januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december	dd-MM-y	gregory
+sv sv-AX sv-FI sv-Latn-SE sv-SE	januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december	y-MM-dd	gregory
+sl sl-Latn-SI sl-SI	januar|februar|marec|april|maj|junij|julij|avgust|september|oktober|november|december	d. M. yy	gregory
+nb nb-Latn-NO nb-NO nb-SJ nn nn-Latn-NO nn-NO no no-Latn-NO no-NO	januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember	dd.MM.y	gregory
+fo fo-DK fo-FO fo-Latn-FO	januar|februar|mars|apríl|mai|juni|juli|august|september|oktober|november|desember	dd.MM.yy	gregory
+ie ie-EE ie-Latn-EE	januar|februar|marte|april|may|junio|julí|august|septembre|octobre|novembre|decembre	d.M.yy	gregory
+da da-DK da-GL da-Latn-DK	januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december	dd.MM.y	gregory
+bs bs-BA bs-Latn bs-Latn-BA	januar|februar|mart|april|maj|juni|juli|august|septembar|oktobar|novembar|decembar	d. M. y.	gregory
+sr-Latn sr-Latn-BA sr-Latn-ME sr-Latn-RS sr-Latn-XK	januar|februar|mart|april|maj|jun|jul|avgust|septembar|oktobar|novembar|decembar	d. M. y.	gregory
+dsb dsb-DE dsb-Latn-DE	januar|februar|měrc|apryl|maj|junij|julij|awgust|september|oktober|nowember|december	d.M.yy	gregory
+hsb hsb-DE hsb-Latn-DE	januar|februar|měrc|apryl|meja|junij|julij|awgust|september|oktober|nowember|december	d.M.yy	gregory
+sk sk-Latn-SK sk-SK	január|február|marec|apríl|máj|jún|júl|august|september|október|november|december	d. M. y	gregory
+hu hu-HU hu-Latn-HU	január|február|március|április|május|június|július|augusztus|szeptember|október|november|december	y. MM. dd.	gregory
+fr-BE	janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre	d/MM/yy	gregory
+fr-CH	janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre	dd.MM.yy	gregory
+fr fr-BF fr-BI fr-BJ fr-BL fr-CD fr-CF fr-CG fr-CI fr-CM fr-DJ fr-DZ fr-FR fr-GA fr-GF fr-GN fr-GP fr-GQ fr-HT fr-KM fr-LU fr-Latn-FR fr-MA fr-MC fr-MF fr-MG fr-ML fr-MQ fr-MR fr-MU fr-NC fr-NE fr-PF fr-PM fr-RE fr-RW fr-SC fr-SN fr-SY fr-TD fr-TG fr-TN fr-VU fr-WF fr-YT ht ht-HT ht-Latn-HT	janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre	dd/MM/y	gregory
+fr-CA	janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre	y-MM-dd	gregory
+lv lv-LV lv-Latn-LV	janvāris|februāris|marts|aprīlis|maijs|jūnijs|jūlijs|augusts|septembris|oktobris|novembris|decembris	dd.MM.yy	gregory
+is is-IS is-Latn-IS	janúar|febrúar|mars|apríl|maí|júní|júlí|ágúst|september|október|nóvember|desember	d.M.y	gregory
+vec vec-IT vec-Latn-IT	jenaro|febraro|marso|aprile|majo|jugno|lujo|agosto|setenbre|otobre|novenbre|dezenbre	dd/MM/yy	gregory
+cs cs-CZ cs-Latn-CZ	leden|únor|březen|duben|květen|červen|červenec|srpen|září|říjen|listopad|prosinec	dd.MM.yy	gregory
+kw kw-GB kw-Latn-GB	mis Genver|mis Hwevrer|mis Meurth|mis Ebrel|mis Me|mis Metheven|mis Gortheren|mis Est|mis Gwynngala|mis Hedra|mis Du|mis Kevardhu	y-MM-dd	gregory
+tok tok-001 tok-Latn-001	mun #1|mun #2|mun #3|mun #4|mun #5|mun #6|mun #7|mun #8|mun #9|mun #10|mun #11|mun #12	y-MM-dd	gregory
+za za-CN za-Latn-CN	ndwenit|ndwenngeih|ndwensam|ndwenseiq|ndwenngux|ndwenloeg|ndwencaet|ndwenbet|ndwengouj|ndwencib|ndwencib’it|ndwencibngeih	y-MM-dd	gregory
+agq agq-CM agq-Latn-CM	ndzɔ̀ŋɔ̀nùm|ndzɔ̀ŋɔ̀kƗ̀zùʔ|ndzɔ̀ŋɔ̀tƗ̀dʉ̀ghà|ndzɔ̀ŋɔ̀tǎafʉ̄ghā|ndzɔ̀ŋèsèe|ndzɔ̀ŋɔ̀nzùghò|ndzɔ̀ŋɔ̀dùmlo|ndzɔ̀ŋɔ̀kwîfɔ̀e|ndzɔ̀ŋɔ̀tƗ̀fʉ̀ghàdzughù|ndzɔ̀ŋɔ̀ghǔuwelɔ̀m|ndzɔ̀ŋɔ̀chwaʔàkaa wo|ndzɔ̀ŋèfwòo	d/M/y	gregory
+nmg nmg-CM nmg-Latn-CM	ngwɛn matáhra|ngwɛn ńmba|ngwɛn ńlal|ngwɛn ńna|ngwɛn ńtan|ngwɛn ńtuó|ngwɛn hɛmbuɛrí|ngwɛn lɔmbi|ngwɛn rɛbvuâ|ngwɛn wum|ngwɛn wum navǔr|krísimin	d/M/y	gregory
+ewo ewo-CM ewo-Latn-CM	ngɔn osú|ngɔn bɛ̌|ngɔn lála|ngɔn nyina|ngɔn tána|ngɔn saməna|ngɔn zamgbála|ngɔn mwom|ngɔn ebulú|ngɔn awóm|ngɔn awóm ai dziá|ngɔn awóm ai bɛ̌	d/M/y	gregory
+se-FI	ođđajagemánnu|guovvamánnu|njukčamánnu|cuoŋománnu|miessemánnu|geassemánnu|suoidnemánnu|borgemánnu|čakčamánnu|golggotmánnu|skábmamánnu|juovlamánnu	dd.MM.y	gregory
+se se-Latn-NO se-NO se-SE	ođđajagemánnu|guovvamánnu|njukčamánnu|cuoŋománnu|miessemánnu|geassemánnu|suoidnemánnu|borgemánnu|čakčamánnu|golggotmánnu|skábmamánnu|juovlamánnu	y-MM-dd	gregory
+bez bez-Latn-TZ bez-TZ	pa mwedzi gwa hutala|pa mwedzi gwa wuvili|pa mwedzi gwa wudatu|pa mwedzi gwa wutai|pa mwedzi gwa wuhanu|pa mwedzi gwa sita|pa mwedzi gwa saba|pa mwedzi gwa nane|pa mwedzi gwa tisa|pa mwedzi gwa kumi|pa mwedzi gwa kumi na moja|pa mwedzi gwa kumi na mbili	dd/MM/y	gregory
+kkj kkj-CM kkj-Latn-CM	pamba|wanja|mbiyɔ mɛndoŋgɔ|Nyɔlɔmbɔŋgɔ|Mɔnɔ ŋgbanja|Nyaŋgwɛ ŋgbanja|kuŋgwɛ|fɛ|njapi|nyukul|M11|ɓulɓusɛ	dd/MM y	gregory
+yav yav-CM yav-Latn-CM	pikítíkítie, oólí ú kutúan|siɛyɛ́, oóli ú kándíɛ|ɔnsúmbɔl, oóli ú kátátúɛ|mesiŋ, oóli ú kénie|ensil, oóli ú kátánuɛ|ɔsɔn|efute|pisuyú|imɛŋ i puɔs|imɛŋ i putúk,oóli ú kátíɛ|makandikɛ|pilɔndɔ́	d/M/y	gregory
+kxv kxv-IN kxv-Latn kxv-Latn-IN	pusu lenju|maha lenju|pagu lenju|hire lenju|bese lenju|jaṭṭa lenju|aasaḍi lenju|srabĩ lenju|bado lenju|dasara lenju|divi lenju|pande lenju	d/M/yy	gregory
+ku ku-Latn-TR ku-TR	rêbendan|sibat|adar|nîsan|gulan|hezîran|tîrmeh|tebax|îlon|cotmeh|mijdar|berfanbar	dd.MM.y	gregory
+lt lt-LT lt-Latn-LT	sausis|vasaris|kovas|balandis|gegužė|birželis|liepa|rugpjūtis|rugsėjis|spalis|lapkritis|gruodis	y-MM-dd	gregory
+nnh nnh-CM nnh-Latn-CM	saŋ tsetsɛ̀ɛ lùm|saŋ kàg ngwóŋ|saŋ lepyè shúm|saŋ cÿó|saŋ tsɛ̀ɛ cÿó|saŋ njÿoláʼ|saŋ tyɛ̀b tyɛ̀b mbʉ̀ŋ|saŋ mbʉ̀ŋ|saŋ ngwɔ̀ʼ mbÿɛ|saŋ tàŋa tsetsáʼ|saŋ mejwoŋó|saŋ lùm	dd/MM/yy	gregory
+rm rm-CH rm-Latn-CH	schaner|favrer|mars|avrigl|matg|zercladur|fanadur|avust|settember|october|november|december	dd-MM-yy	gregory
+lmo lmo-IT lmo-Latn-IT	sginer|fevrer|marz|avril|masg|sgiugn|luj|avost|setember|otover|november|dicember	y-MM-dd	gregory
+ff ff-GN ff-Latn ff-Latn-BF ff-Latn-CM ff-Latn-GH ff-Latn-GM ff-Latn-GN ff-Latn-GW ff-Latn-LR ff-Latn-MR ff-Latn-NE ff-Latn-NG ff-Latn-SL ff-Latn-SN ff-SN	siilo|colte|mbooy|seeɗto|duujal|korse|morso|juko|siilto|yarkomaa|jolal|bowte	d/M/y	gregory
+hr-BA	siječanj|veljača|ožujak|travanj|svibanj|lipanj|srpanj|kolovoz|rujan|listopad|studeni|prosinac	d. M. yy.	gregory
+hr hr-HR hr-Latn-HR	siječanj|veljača|ožujak|travanj|svibanj|lipanj|srpanj|kolovoz|rujan|listopad|studeni|prosinac	dd. MM. y.	gregory
+pl pl-Latn-PL pl-PL	styczeń|luty|marzec|kwiecień|maj|czerwiec|lipiec|sierpień|wrzesień|październik|listopad|grudzień	d.MM.y	gregory
+szl szl-Latn-PL szl-PL	stycznia|lutego|marca|kwietnia|moja|czyrwca|lipca|siyrpnia|września|października|listopada|grudnia	y-MM-dd	gregory
+ln ln-AO ln-CD ln-CF ln-CG ln-Latn-CD	sánzá ya yambo|sánzá ya míbalé|sánzá ya mísáto|sánzá ya mínei|sánzá ya mítáno|sánzá ya motóbá|sánzá ya nsambo|sánzá ya mwambe|sánzá ya libwa|sánzá ya zómi|sánzá ya zómi na mɔ̌kɔ́|sánzá ya zómi na míbalé	d/M/y	gregory
+fi fi-FI fi-Latn-FI	tammikuu|helmikuu|maaliskuu|huhtikuu|toukokuu|kesäkuu|heinäkuu|elokuu|syyskuu|lokakuu|marraskuu|joulukuu	d.M.y	gregory
+eu eu-ES eu-Latn-ES	urtarrila|otsaila|martxoa|apirila|maiatza|ekaina|uztaila|abuztua|iraila|urria|azaroa|abendua	yy/M/d	gregory
+smn smn-FI smn-Latn-FI	uđđâivemáánu|kuovâmáánu|njuhčâmáánu|cuáŋuimáánu|vyesimáánu|kesimáánu|syeinimáánu|porgemáánu|čohčâmáánu|roovvâdmáánu|skammâmáánu|juovlâmáánu	d.M.y	gregory
+gl gl-ES gl-Latn-ES	xaneiro|febreiro|marzo|abril|maio|xuño|xullo|agosto|setembro|outubro|novembro|decembro	dd/MM/yy	gregory
+ast ast-ES ast-Latn-ES	xineru|febreru|marzu|abril|mayu|xunu|xunetu|agostu|setiembre|ochobre|payares|avientu	d/M/yy	gregory
+az az-AZ az-Latn az-Latn-AZ	yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr	dd.MM.yy	gregory
+yrl yrl-BR yrl-CO yrl-Latn-BR yrl-VE	yepé|mukũi|musapíri|irũdí|pú|pú-yepé|pú-mukũi|pú-musapíri|pú-irũdí|yepé-putimaã|yepé-yepé|yepé-mukũi	dd/MM/y	gregory
+mfe mfe-Latn-MU mfe-MU	zanvie|fevriye|mars|avril|me|zin|zilye|out|septam|oktob|novam|desam	d/M/y	gregory
+bm bm-Latn-ML bm-ML	zanwuye|feburuye|marisi|awirili|mɛ|zuwɛn|zuluye|uti|sɛtanburu|ɔkutɔburu|nowanburu|desanburu	d/M/y	gregory
+tk tk-Latn-TM tk-TM	Ýanwar|Fewral|Mart|Aprel|Maý|Iýun|Iýul|Awgust|Sentýabr|Oktýabr|Noýabr|Dekabr	dd.MM.y	gregory
+ksf ksf-CM ksf-Latn-CM	ŋwíí a ntɔ́ntɔ|ŋwíí akǝ bɛ́ɛ|ŋwíí akǝ ráá|ŋwíí akǝ nin|ŋwíí akǝ táan|ŋwíí akǝ táafɔk|ŋwíí akǝ táabɛɛ|ŋwíí akǝ táaraa|ŋwíí akǝ táanin|ŋwíí akǝ ntɛk|ŋwíí akǝ ntɛk di bɔ́k|ŋwíí akǝ ntɛk di bɛ́ɛ	d/M/y	gregory
+dje dje-Latn-NE dje-NE khq khq-Latn-ML khq-ML ses ses-Latn-ML ses-ML twq twq-Latn-NE twq-NE	Žanwiye|Feewiriye|Marsi|Awiril|Me|Žuweŋ|Žuyye|Ut|Sektanbur|Oktoobur|Noowanbur|Deesanbur	d/M/y	gregory
+ak ak-GH ak-Latn-GH	Ɔpɛpɔn|Ɔgyefoɔ|Ɔbɛnem|Oforisuo|Kɔtɔnimma|Ayɛwohomumu|Kutawonsa|Ɔsanaa|Ɛbɔ|Ahinime|Obubuo|Ɔpɛnimma	M/d/yy	gregory
+naq naq-Latn-NA naq-NA	ǃKhanni|ǃKhanǀgôab|ǀKhuuǁkhâb|ǃHôaǂkhaib|ǃKhaitsâb|Gamaǀaeb|ǂKhoesaob|Aoǁkhuumûǁkhâb|Taraǀkhuumûǁkhâb|ǂNûǁnâiseb|ǀHooǂgaeb|Hôasoreǁkhâb	dd/MM/y	gregory
+blo blo-BJ blo-Latn-BJ	ɩjikawǝrka kaŋɔrɔ|ɩjikpaka kaŋɔrɔ|arɛ́cika kaŋɔrɔ|njɩbɔ nɖʊka kaŋɔrɔ|acafʊnɖuka kaŋɔrɔ|anɔɔɖuka kaŋɔrɔ|alàlaka kaŋɔrɔ|ɩjikǝuka kaŋɔrɔ|abofʊmka kaŋɔrɔ|ɩjicimka kaŋɔrɔ|acapomka kaŋɔrɔ|anɔɔbʊnka kaŋɔrɔ	M/d/y	gregory
+el el-CY el-GR el-Grek-GR el-POLYTON	Ιανουάριος|Φεβρουάριος|Μάρτιος|Απρίλιος|Μάιος|Ιούνιος|Ιούλιος|Αύγουστος|Σεπτέμβριος|Οκτώβριος|Νοέμβριος|Δεκέμβριος	d/M/yy	gregory
+az-Cyrl az-Cyrl-AZ	Јанвар|Феврал|Март|Апрел|Май|Ијун|Ијул|Август|Сентјабр|Октјабр|Нојабр|Декабр	dd.MM.yy	gregory
+mn mn-Cyrl-MN mn-MN	Нэгдүгээр сар|Хоёрдугаар сар|Гуравдугаар сар|Дөрөвдүгээр сар|Тавдугаар сар|Зургаадугаар сар|Долоодугаар сар|Наймдугаар сар|Есдүгээр сар|Аравдугаар сар|Арван нэгдүгээр сар|Арван хоёрдугаар сар	y.MM.dd	gregory
+tg tg-Cyrl-TJ tg-TJ	Январ|Феврал|Март|Апрел|Май|Июн|Июл|Август|Сентябр|Октябр|Ноябр|Декабр	dd/MM/yy	gregory
+ky ky-Cyrl-KG ky-KG	Январь|Февраль|Март|Апрель|Май|Июнь|Июль|Август|Сентябрь|Октябрь|Ноябрь|Декабрь	d/M/yy	gregory
+os os-Cyrl-GE os-GE os-RU	Январь|Февраль|Мартъи|Апрель|Май|Июнь|Июль|Август|Сентябрь|Октябрь|Ноябрь|Декабрь	dd.MM.yy	gregory
+tt tt-Cyrl-RU tt-RU	гыйнвар|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь	dd.MM.y	gregory
+cv cv-Cyrl-RU cv-RU	кӑрлач|нарӑс|пуш|ака|ҫу|ҫӗртме|утӑ|ҫурла|авӑн|юпа|чӳк|раштав	dd.MM.y	gregory
+be be-BY be-Cyrl-BY be-TARASK	студзень|люты|сакавік|красавік|май|чэрвень|ліпень|жнівень|верасень|кастрычнік|лістапад|снежань	d.MM.yy	gregory
+uk uk-Cyrl-UA uk-UA	січень|лютий|березень|квітень|травень|червень|липень|серпень|вересень|жовтень|листопад|грудень	dd.MM.yy	gregory
+sah sah-Cyrl-RU sah-RU	тохсунньу|олунньу|кулун тутар|муус устар|ыам ыйа|бэс ыйа|от ыйа|атырдьых ыйа|балаҕан ыйа|алтынньы|сэтинньи|ахсынньы	yy/M/d	gregory
+uz-Cyrl uz-Cyrl-UZ	январ|феврал|март|апрел|май|июн|июл|август|сентябр|октябр|ноябр|декабр	dd/MM/yy	gregory
+ru ru-BY ru-Cyrl-RU ru-KG ru-KZ ru-MD ru-RU ru-UA	январь|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь	dd.MM.y	gregory
+ce ce-Cyrl-RU ce-RU	январь|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь	y-MM-dd	gregory
+bg bg-BG bg-Cyrl-BG	януари|февруари|март|април|май|юни|юли|август|септември|октомври|ноември|декември	d.MM.yy 'г'.	gregory
+sr sr-BA sr-CS sr-Cyrl sr-Cyrl-BA sr-Cyrl-ME sr-Cyrl-RS sr-Cyrl-XK sr-ME sr-RS	јануар|фебруар|март|април|мај|јун|јул|август|септембар|октобар|новембар|децембар	d. M. y.	gregory
+bs-Cyrl bs-Cyrl-BA	јануар|фебруар|март|април|мај|јуни|јули|аугуст|септембар|октобар|новембар|децембар	d.M.yy.	gregory
+mk mk-Cyrl-MK mk-MK	јануари|февруари|март|април|мај|јуни|јули|август|септември|октомври|ноември|декември	d.M.yy	gregory
+kk kk-Cyrl kk-Cyrl-KZ kk-KZ	Қаңтар|Ақпан|Наурыз|Сәуір|Мамыр|Маусым|Шілде|Тамыз|Қыркүйек|Қазан|Қараша|Желтоқсан	dd.MM.yy	gregory
+hy hy-AM hy-Armn-AM	հունվար|փետրվար|մարտ|ապրիլ|մայիս|հունիս|հուլիս|օգոստոս|սեպտեմբեր|հոկտեմբեր|նոյեմբեր|դեկտեմբեր	dd.MM.yy	gregory
+yi yi-Hebr-UA yi-UA	יאַנואַר|פֿעברואַר|מערץ|אַפּריל|מיי|יוני|יולי|אויגוסט|סעפּטעמבער|אקטאבער|נאוועמבער|דעצעמבער	dd/MM/yy	gregory
+he he-Hebr-IL he-IL	ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר	d.M.y	gregory
+ar-DZ ar-TN	جانفي|فيفري|مارس|أفريل|ماي|جوان|جويلية|أوت|سبتمبر|أكتوبر|نوفمبر|ديسمبر	d‏/M‏/y	gregory
+lrc lrc-Arab-IR lrc-IQ lrc-IR	جانڤیە|فئڤریە|مارس|آڤریل|مئی|جوٙأن|جوٙلا|آگوست|سئپتامر|ئوکتوڤر|نوڤامر|دئسامر	y-MM-dd	gregory
+ks ks-Arab ks-Arab-IN ks-IN	جنؤری|فرؤری|مارٕچ|اپریل|مئی|جوٗن|جوٗلایی|اگست|ستمبر|اکتوٗبر|نومبر|دسمبر	M/d/yy	gregory
+sd sd-Arab sd-Arab-PK sd-IN sd-PK	جنوري|فيبروري|مارچ|اپريل|مئي|جون|جولاءِ|آگسٽ|سيپٽمبر|آڪٽوبر|نومبر|ڊسمبر	y-MM-dd	gregory
+ps ps-AF ps-Arab-AF ps-PK	جنوري|فېبروري|مارچ|اپریل|مۍ|جون|جولای|اګست|سپتمبر|اکتوبر|نومبر|دسمبر	y/M/d	gregory
+uz-Arab uz-Arab-AF	جنوری|فبروری|مارچ|اپریل|می|جون|جولای|اگست|سپتمبر|اکتوبر|نومبر|دسمبر	y-MM-dd	gregory
+fa-AF	جنوری|فبروری|مارچ|اپریل|می|جون|جولای|اگست|سپتمبر|اکتوبر|نومبر|دسمبر	y/M/d	gregory
+pa-Arab pa-Arab-PK	جنوری|فروری|مارچ|اپریل|مئ|جون|جولائی|اگست|ستمبر|اکتوبر|نومبر|دسمبر	dd/MM/y	gregory
+ur ur-Arab-PK ur-IN ur-PK	جنوری|فروری|مارچ|اپریل|مئی|جون|جولائی|اگست|ستمبر|اکتوبر|نومبر|دسمبر	d/M/yy	gregory
+ar-IQ ar-JO ar-LB ar-PS ar-SY	كانون الثاني|شباط|آذار|نيسان|أيار|حزيران|تموز|آب|أيلول|تشرين الأول|تشرين الثاني|كانون الأول	d‏/M‏/y	gregory
+ug ug-Arab-CN ug-CN	يانۋار|فېۋرال|مارت|ئاپرېل|ماي|ئىيۇن|ئىيۇل|ئاۋغۇست|سېنتەبىر|ئۆكتەبىر|نويابىر|دېكابىر	y-MM-dd	gregory
+ar-MA	يناير|فبراير|مارس|أبريل|ماي|يونيو|يوليوز|غشت|شتنبر|أكتوبر|نونبر|دجنبر	d‏/M‏/y	gregory
+ar ar-001 ar-AE ar-Arab-EG ar-BH ar-DJ ar-EG ar-EH ar-ER ar-IL ar-KM ar-KW ar-LY ar-OM ar-QA ar-SA ar-SD ar-SO ar-SS ar-TD ar-YE	يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر	d‏/M‏/y	gregory
+ar-MR	يناير|فبراير|مارس|إبريل|مايو|يونيو|يوليو|أغشت|شتمبر|أكتوبر|نوفمبر|دجمبر	d‏/M‏/y	gregory
+mzn mzn-Arab-IR mzn-IR	ژانویه|فوریه|مارس|آوریل|مه|ژوئن|ژوئیه|اوت|سپتامبر|اکتبر|نوامبر|دسامبر	y-MM-dd	gregory
+fa fa-Arab-IR fa-IR	ژانویه|فوریه|مارس|آوریل|مه|ژوئن|ژوئیه|اوت|سپتامبر|اکتبر|نوامبر|دسامبر	y/M/d	gregory
+ckb ckb-Arab-IQ ckb-IQ ckb-IR	کانوونی دووەم|شوبات|ئازار|نیسان|ئایار|حوزەیران|تەمووز|ئاب|ئەیلوول|تشرینی یەکەم|تشرینی دووەم|کانونی یەکەم	y-MM-dd	gregory
+syr syr-IQ syr-SY syr-Syrc-IQ	ܟܢܘܢ ܐܚܪܝܐ|ܫܒܛ|ܐܕܪ|ܢܝܣܢ|ܐܝܪ|ܚܙܝܪܢ|ܬܡܘܙ|ܐܒ|ܐܝܠܘܠ|ܬܫܪܝܢ ܩܕܡܝܐ|ܬܫܪܝܢ ܐܚܪܝܐ|ܟܢܘܢ ܩܕܡܝܐ	d-MM-y	gregory
+nqo nqo-GN nqo-Nkoo-GN	ߓߌ߲ߠߊߥߎߟߋ߲|ߞߏ߲ߞߏߜߍ|ߕߙߊߓߊ|ߞߏ߲ߞߏߘߌ߬ߓߌ|ߘߓߊ߬ߕߊ|ߥߊ߬ߛߌ߬ߥߙߊ|ߞߊ߬ߙߌߝߐ߭|ߘߓߊ߬ߓߌߟߊ|ߕߎߟߊߝߌ߲|ߞߏ߲ߓߌߕߌ߮|ߣߍߣߍߓߊ|ߞߏߟߌ߲ߞߏߟߌ߲	y-MM-dd	gregory
+mai mai-Deva-IN mai-IN	जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर	d/M/yy	gregory
+bho bho-Deva-IN bho-IN raj raj-Deva-IN raj-IN	जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितम्बर|अक्टूबर|नवंबर|दिसंबर	y-MM-dd	gregory
+bgc bgc-Deva-IN bgc-IN	जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितम्बर|अक्टूबर|नवम्बर|दिसंबर	y-MM-dd	gregory
+doi doi-Deva-IN doi-IN	जनवरी|फरवरी|मार्च|अप्रैल|मेई|जून|जुलाई|अगस्त|सितंबर|अक्तूबर|नवंबर|दिसंबर	d/M/yy	gregory
+ks-Deva ks-Deva-IN	जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सतुंबर|अकतुम्बर|नवूमबर|दसूमबर	d/M/yy	gregory
+hi hi-Deva-IN hi-IN	जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर	d/M/yy	gregory
+xnr xnr-Deva-IN xnr-IN	जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्तूबर|नवंबर|दिसंबर	d/M/yy	gregory
+sd-Deva sd-Deva-IN	जनवरी|फेबरवरी|मार्चु|अप्रेल|मई|जून|जुलाई|आगस्ट|सप्टेंबर|ऑक्टोबर|नवंबर|डिसंबर	M/d/yy	gregory
+ne ne-Deva-NP ne-IN ne-NP	जनवरी|फेब्रुअरी|मार्च|अप्रिल|मे|जुन|जुलाई|अगस्ट|सेप्टेम्बर|अक्टोबर|नोभेम्बर|डिसेम्बर	yy/M/d	gregory
+sa sa-Deva-IN sa-IN	जनवरीमासः|फरवरीमासः|मार्चमासः|अप्रैलमासः|मईमासः|जूनमासः|जुलाईमासः|अगस्तमासः|सितंबरमासः|अक्तूबरमासः|नवंबरमासः|दिसंबरमासः	d/M/yy	gregory
+brx brx-Deva-IN brx-IN	जानुवारी|फेब्रूवारी|मार्च|एप्रिल|मे|जुन|जुलाई|आगष्ट|सेप्थेम्बर|अक्ट’बर|नवेम्बर|डिसेम्बर	dd-MM-y	gregory
+mr mr-Deva-IN mr-IN	जानेवारी|फेब्रुवारी|मार्च|एप्रिल|मे|जून|जुलै|ऑगस्ट|सप्टेंबर|ऑक्टोबर|नोव्हेंबर|डिसेंबर	d/M/yy	gregory
+kok kok-Deva kok-Deva-IN kok-IN	जानेवारी|फेब्रुवारी|मार्च|एप्रील|मे|जून|जुलय|ऑगस्ट|सप्टेंबर|ऑक्टोबर|नोव्हेंबर|डिसेंबर	d-M-yy	gregory
+kxv-Deva kxv-Deva-IN	पुसु लेञ्जु|माहाका लेञ्जु|पागुणी लेञ्जु|हिरे लेञ्जु|बेसे लेञ्जु|जाटा लेञ्जु|आसाड़ी लेञ्जु|स्राबाँ लेञ्जु|बोदो लेञ्जु|दसारा लेञ्जु|दिवी लेञ्जु|पान्डे लेञ्जु	d/M/yy	gregory
+bn bn-BD bn-Beng-BD bn-IN	জানুয়ারী|ফেব্রুয়ারী|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর	d/M/yy	gregory
+mni mni-Beng mni-Beng-IN mni-IN	জানুৱারি|ফেব্রুৱারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|ওগষ্ট|সেপ্টেম্বর|ওক্টোবর|নবেম্বর|ডিসেম্বর	d/M/yy	gregory
+as as-Beng-IN as-IN	জানুৱাৰী|ফেব্ৰুৱাৰী|মাৰ্চ|এপ্ৰিল|মে’|জুন|জুলাই|আগষ্ট|ছেপ্তেম্বৰ|অক্টোবৰ|নৱেম্বৰ|ডিচেম্বৰ	d-M-y	gregory
+pa pa-Guru pa-Guru-IN pa-IN pa-PK	ਜਨਵਰੀ|ਫ਼ਰਵਰੀ|ਮਾਰਚ|ਅਪ੍ਰੈਲ|ਮਈ|ਜੂਨ|ਜੁਲਾਈ|ਅਗਸਤ|ਸਤੰਬਰ|ਅਕਤੂਬਰ|ਨਵੰਬਰ|ਦਸੰਬਰ	d/M/yy	gregory
+gu gu-Gujr-IN gu-IN	જાન્યુઆરી|ફેબ્રુઆરી|માર્ચ|એપ્રિલ|મે|જૂન|જુલાઈ|ઑગસ્ટ|સપ્ટેમ્બર|ઑક્ટોબર|નવેમ્બર|ડિસેમ્બર	d/M/yy	gregory
+or or-IN or-Orya-IN	ଜାନୁଆରୀ|ଫେବୃଆରୀ|ମାର୍ଚ୍ଚ|ଅପ୍ରେଲ|ମଇ|ଜୁନ|ଜୁଲାଇ|ଅଗଷ୍ଟ|ସେପ୍ଟେମ୍ବର|ଅକ୍ଟୋବର|ନଭେମ୍ବର|ଡିସେମ୍ବର	M/d/yy	gregory
+kxv-Orya kxv-Orya-IN	ପୁସୁ ଲେଞ୍ଜୁ|ମାହାକା ଲେଞ୍ଜୁ|ପାଗୁଣି ଲେଞ୍ଜୁ|ହିରେ ଲେଞ୍ଜୁ|ବେସେ ଲେଞ୍ଜୁ|ଜାଟା ଲେଞ୍ଜୁ|ଆସାଡ଼ି ଲେଞ୍ଜୁ|ସ୍ରାବାଁ ଲେଞ୍ଜୁ|ବଦ ଲେଞ୍ଜୁ|ଦାସାରା ଲେଞ୍ଜୁ|ଦିୱିଡ଼ି ଲେଞ୍ଜୁ|ପାଣ୍ଡେ ଲେଞ୍ଜୁ	d/M/yy	gregory
+ta ta-IN ta-LK ta-MY ta-SG ta-Taml-IN	ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|மே|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்	d/M/yy	gregory
+te te-IN te-Telu-IN	జనవరి|ఫిబ్రవరి|మార్చి|ఏప్రిల్|మే|జూన్|జులై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్	dd-MM-yy	gregory
+kxv-Telu kxv-Telu-IN	మాగ|గుండు|హిరెఇ|బెసెకి|లండి|రాత|బాన్దపాణా|బార్సి|అస్ర|దివెడి|పాండు|పుసు	d/M/yy	gregory
+kn kn-IN kn-Knda-IN	ಜನವರಿ|ಫೆಬ್ರವರಿ|ಮಾರ್ಚ್|ಏಪ್ರಿಲ್|ಮೇ|ಜೂನ್|ಜುಲೈ|ಆಗಸ್ಟ್|ಸೆಪ್ಟೆಂಬರ್|ಅಕ್ಟೋಬರ್|ನವೆಂಬರ್|ಡಿಸೆಂಬರ್	d/M/yy	gregory
+ml ml-IN ml-Mlym-IN	ജനുവരി|ഫെബ്രുവരി|മാർച്ച്|ഏപ്രിൽ|മേയ്|ജൂൺ|ജൂലൈ|ഓഗസ്റ്റ്|സെപ്റ്റംബർ|ഒക്‌ടോബർ|നവംബർ|ഡിസംബർ	d/M/yy	gregory
+si si-LK si-Sinh-LK	ජනවාරි|පෙබරවාරි|මාර්තු|අප්‍රේල්|මැයි|ජූනි|ජූලි|අගෝස්තු|සැප්තැම්බර්|ඔක්තෝබර්|නොවැම්බර්|දෙසැම්බර්	y-MM-dd	gregory
+th-TH th-Thai-TH	มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม	d/M/yy	buddhist
+th	มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม	d/M/yy	gregory
+lo lo-LA lo-Laoo-LA	ມັງກອນ|ກຸມພາ|ມີນາ|ເມສາ|ພຶດສະພາ|ມິຖຸນາ|ກໍລະກົດ|ສິງຫາ|ກັນຍາ|ຕຸລາ|ພະຈິກ|ທັນວາ	d/M/y	gregory
+bo bo-CN bo-IN bo-Tibt-CN	ཟླ་བ་དང་པོ་|ཟླ་བ་གཉིས་པ་|ཟླ་བ་གསུམ་པ་|ཟླ་བ་བཞི་པ་|ཟླ་བ་ལྔ་པ་|ཟླ་བ་དྲུག་པ་|ཟླ་བ་བདུན་པ་|ཟླ་བ་བརྒྱད་པ་|ཟླ་བ་དགུ་པ་|ཟླ་བ་བཅུ་པ་|ཟླ་བ་བཅུ་གཅིག་པ་|ཟླ་བ་བཅུ་གཉིས་པ་	y-MM-dd	gregory
+dz dz-BT dz-Tibt-BT	སྤྱི་ཟླ་དངཔ་|སྤྱི་ཟླ་གཉིས་པ་|སྤྱི་ཟླ་གསུམ་པ་|སྤྱི་ཟླ་བཞི་པ|སྤྱི་ཟླ་ལྔ་པ་|སྤྱི་ཟླ་དྲུག་པ|སྤྱི་ཟླ་བདུན་པ་|སྤྱི་ཟླ་བརྒྱད་པ་|སྤྱི་ཟླ་དགུ་པ་|སྤྱི་ཟླ་བཅུ་པ་|སྤྱི་ཟླ་བཅུ་གཅིག་པ་|སྤྱི་ཟླ་བཅུ་གཉིས་པ་	y-MM-dd	gregory
+my my-MM my-Mymr-MM	ဇန်နဝါရီ|ဖေဖော်ဝါရီ|မတ်|ဧပြီ|မေ|ဇွန်|ဇူလိုင်|ဩဂုတ်|စက်တင်ဘာ|အောက်တိုဘာ|နိုဝင်ဘာ|ဒီဇင်ဘာ	d/M/yy	gregory
+ka ka-GE ka-Geor-GE	იანვარი|თებერვალი|მარტი|აპრილი|მაისი|ივნისი|ივლისი|აგვისტო|სექტემბერი|ოქტომბერი|ნოემბერი|დეკემბერი	dd.MM.yy	gregory
+am am-ET am-Ethi-ET	ጃንዋሪ|ፌብሩዋሪ|ማርች|ኤፕሪል|ሜይ|ጁን|ጁላይ|ኦገስት|ሴፕቴምበር|ኦክቶበር|ኖቬምበር|ዲሴምበር	dd/MM/y	gregory
+ti ti-ER ti-ET ti-Ethi-ET	ጥሪ|ለካቲት|መጋቢት|ሚያዝያ|ጉንበት|ሰነ|ሓምለ|ነሓሰ|መስከረም|ጥቅምቲ|ሕዳር|ታሕሳስ	M/d/yy	gregory
+chr chr-Cher-US chr-US	ᎤᏃᎸᏔᏅ|ᎧᎦᎵ|ᎠᏅᏱ|ᎧᏬᏂ|ᎠᏂᏍᎬᏘ|ᏕᎭᎷᏱ|ᎫᏰᏉᏂ|ᎦᎶᏂ|ᏚᎵᏍᏗ|ᏚᏂᏅᏗ|ᏅᏓᏕᏆ|ᎥᏍᎩᏱ	M/d/yy	gregory
+csw csw-CA csw-Cans-CA	ᐅᒉᒥᑮᓯᑳᐏᐲᓯᒼ|ᐸᐚᐦᒐᑭᓇᓰᐢ|ᒥᑭᓯᐏᐲᓯᒼ|ᓂᐢᑭᐲᓯᒼ|ᐊᓃᑭᐲᓯᒼ|ᐚᐏᐲᓯᒼ|ᐹᐢᑲᐦᐋᐏᐲᓯᒼ|ᐅᐸᐦᐅᐏᐲᓯᒼ|ᓄᒌᑐᐏᐲᓯᒼ|ᐱᓈᐢᑯᐏᐲᓯᒼ|ᐋᕽᐘᑎᓄᐏᐲᓯᒼ|ᒪᑯᓭᑮᓭᑳᐏᐲᓯᒼ	y-MM-dd	gregory
+km km-KH km-Khmr-KH	មករា|កុម្ភៈ|មីនា|មេសា|ឧសភា|មិថុនា|កក្កដា|សីហា|កញ្ញា|តុលា|វិច្ឆិកា|ធ្នូ	d/M/yy	gregory
+sat sat-IN sat-Olck sat-Olck-IN	ᱡᱟᱱᱣᱟᱨᱤ|ᱯᱷᱟᱨᱣᱟᱨᱤ|ᱢᱟᱨᱪ|ᱟᱯᱨᱮᱞ|ᱢᱮ|ᱡᱩᱱ|ᱡᱩᱞᱟᱭ|ᱟᱜᱟᱥᱛ|ᱥᱮᱯᱴᱮᱢᱵᱟᱨ|ᱚᱠᱴᱚᱵᱟᱨ|ᱱᱟᱣᱟᱢᱵᱟᱨ|ᱫᱤᱥᱟᱢᱵᱟᱨ	d/M/yy	gregory
+shi shi-MA shi-Tfng shi-Tfng-MA zgh zgh-MA zgh-Tfng-MA	ⵉⵏⵏⴰⵢⵔ|ⴱⵕⴰⵢⵕ|ⵎⴰⵕⵚ|ⵉⴱⵔⵉⵔ|ⵎⴰⵢⵢⵓ|ⵢⵓⵏⵢⵓ|ⵢⵓⵍⵢⵓⵣ|ⵖⵓⵛⵜ|ⵛⵓⵜⴰⵏⴱⵉⵔ|ⴽⵜⵓⴱⵔ|ⵏⵓⵡⴰⵏⴱⵉⵔ|ⴷⵓⵊⴰⵏⴱⵉⵔ	d/M/y	gregory
+zh-Hans-HK zh-Hans-MO	一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	d/M/yy	gregory
+zh-Hans-SG zh-SG	一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	dd/MM/yy	gregory
+yue-Hans yue-Hans-CN zh zh-CN zh-Hans zh-Hans-CN zh-Hans-MY	一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月	y/M/d	gregory
+ii ii-CN ii-Yiii-CN	ꋍꆪ|ꑍꆪ|ꌕꆪ|ꇖꆪ|ꉬꆪ|ꃘꆪ|ꏃꆪ|ꉆꆪ|ꈬꆪ|ꊰꆪ|ꊯꊪꆪ|ꊰꑋꆪ	y-MM-dd	gregory
+vai vai-LR vai-Vaii vai-Vaii-LR	ꖨꖕ ꕪꕴ ꔞꔀꕮꕊ|ꕒꕡꖝꖕ|ꕾꖺ|ꖢꖕ|ꖑꕱ|ꖱꘋ|ꖱꕞꔤ|ꗛꔕ|ꕢꕌ|ꕭꖃ|ꔞꘋꕔꕿ ꕸꖃꗏ|ꖨꖕ ꕪꕴ ꗏꖺꕮꕊ	dd/MM/y	gregory
+ccp ccp-BD ccp-Cakm-BD ccp-IN	𑄎𑄚𑄪𑄠𑄢𑄨|𑄜𑄬𑄛𑄴𑄝𑄳𑄢𑄪𑄠𑄢𑄨|𑄟𑄢𑄴𑄌𑄧|𑄃𑄬𑄛𑄳𑄢𑄨𑄣𑄴|𑄟𑄬|𑄎𑄪𑄚𑄴|𑄎𑄪𑄣𑄭|𑄃𑄉𑄧𑄌𑄴𑄑𑄴|𑄥𑄬𑄛𑄴𑄑𑄬𑄟𑄴𑄝𑄧𑄢𑄴|𑄃𑄧𑄇𑄴𑄑𑄮𑄝𑄧𑄢𑄴|𑄚𑄧𑄞𑄬𑄟𑄴𑄝𑄧𑄢𑄴|𑄓𑄨𑄥𑄬𑄟𑄴𑄝𑄧𑄢𑄴	d/M/yy	gregory
+ff-Adlm ff-Adlm-BF ff-Adlm-CM ff-Adlm-GH ff-Adlm-GM ff-Adlm-GN ff-Adlm-GW ff-Adlm-LR ff-Adlm-MR ff-Adlm-NE ff-Adlm-NG ff-Adlm-SL ff-Adlm-SN	𞤅𞤭𞥅𞤤𞤮|𞤕𞤮𞤤𞤼𞤮|𞤐𞤦𞤮𞥅𞤴𞤮|𞤅𞤫𞥅𞤼𞤮|𞤁𞤵𞥅𞤶𞤮|𞤑𞤮𞤪𞤧𞤮|𞤃𞤮𞤪𞤧𞤮|𞤔𞤵𞤳𞤮|𞤅𞤭𞤤𞤼𞤮|𞤒𞤢𞤪𞤳𞤮|𞤔𞤮𞤤𞤮|𞤄𞤮𞤱𞤼𞤮	d-M-y	gregory
