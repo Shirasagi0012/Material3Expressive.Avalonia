@@ -16,6 +16,11 @@ internal static class VisualCoordinates
         return mirrored;
     }
 
+    /// <summary>Convert a local point between native and physical axes. The
+    /// reflection is its own inverse, including for origins outside the bounds.</summary>
+    internal static Point ReflectLayoutMirror(this Visual visual, Point point)
+        => visual.HasMirroredCoordinates() ? new Point(visual.Bounds.Width - point.X, point.Y) : point;
+
     /// <summary>Map the physical top left into an ancestor measured from its physical left edge.</summary>
     internal static Point? PhysicalOriginIn(this Visual visual, Visual ancestor)
     {

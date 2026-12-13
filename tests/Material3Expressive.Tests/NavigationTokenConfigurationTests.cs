@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -48,6 +50,38 @@ public class NavigationTokenConfigurationTests
             Flush(window);
             var mapped = MaterialInteraction.GetOrCreate(item).PressPositionMapper!(new Point(60, 20));
             Assert.Equal(new Point(family == 0 ? 40 : 60 - (item.Bounds.Width - 100) / 2, family == 0 ? 20 : 8), mapped);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void NavigationPressMapping_ReceivesPhysicalCoordinatesBeforeApplyingAnyOffset(bool wide, bool rtl)
+    {
+        Button item = wide
+            ? new WideNavigationRailItem { Icon = Icon(), Label = Label(), IconPosition = NavigationItemIconPosition.Start }
+            : new ShortNavigationBarItem { Icon = Icon(), Label = Label(), IconPosition = NavigationItemIconPosition.Start };
+        item.Width = 180;
+        item.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        using var clock = new MotionTestClockScope();
+        var window = Show(item);
+        try
+        {
+            var input = MaterialInteraction.GetOrCreate(item);
+            var map = input.PressPositionMapper!;
+            var points = new List<Point>();
+            input.PressPositionMapper = p => { points.Add(p); return map(p); };
+            item.Focus(NavigationMethod.Tab);
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+            var local = new Point(rtl ? item.Bounds.Width - 25 : 25, 20);
+            var screen = item.TranslatePoint(local, window)!.Value;
+            window.MouseDown(screen, MouseButton.Left);
+            window.MouseUp(screen, MouseButton.Left);
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.Equal([default, new Point(25, 20), new Rect(item.Bounds.Size).Center], points);
         }
         finally { window.Close(); }
     }

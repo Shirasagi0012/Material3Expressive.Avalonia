@@ -93,7 +93,9 @@ ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹
 [VisualCoordinates](../src/Material3Expressive/Foundation/VisualCoordinates.cs) 沿视觉树累计 Avalonia 实际引入的镜像。
 `HasMirroredCoordinates` 判断本地 X 轴相对指定祖先的方向，默认沿到根。`PhysicalOriginIn` 将视觉对象
 物理左上角变换到祖先，从祖先物理左侧起算，包含应用设置的 RenderTransform。起点与控件实际大小分开处理。
-只有需要固定 Compose 的物理坐标时才转换。Tooltip 等需要跳过锚点自身变换的场景从父级选起点。
+`ReflectLayoutMirror` 在同一控件的本地坐标和物理坐标间双向转换，可保留边界外的按压原点。
+交互控制器向组件的 `PressPositionMapper` 提供物理坐标，返回值按实际反馈宿主宽度再换回本地坐标。
+普通反馈仍用 TranslatePoint 直接跨控件映射。只有需要固定 Compose 的物理坐标时才转换。Tooltip 等需要跳过锚点自身变换的场景从父级选起点。
 窗口切换、FlowDirection 变更及原生坐标策略的例外不能通过读取一个 RTL 标志推断，见[决定 63](DECISIONS.md#63-镜像与滚动退出位置本轮授权)。
 
 ## 横向内容排列
@@ -162,14 +164,6 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **保留状态的提交模式**：`AnimatedState.Create(owner, value, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart)` 对应固定上游 animateAsState 的帧末提交及先取消后重启。默认重载保留帧前提交与速度接续。导航选择轨迹和搜索顶栏颜色显式采用新模式；不是统一延迟所有动画，具体边界见 ComposeAnimation 的 animated-state 使用说明。
 - **动画推进与停止**：每窗口共享 FrameClock 通过可复用注册直接采样，Task 仅表示运行结果。替换、调用方取消、Scope 结束分别返回 `Interrupted`、`Canceled`、`ScopeEnded`，真实错误继续报告。顺序流程先检查结果再启动下一步；一次性提交用 `WaitForNextFrameAsync`/`WaitForFrameEndAsync` 的 bool，长时间信号等待用 `WaitForSignalAsync`。帧批次、速度接续和清理先于接管的顺序不变，见决定 32。
 
----
-
-## 弹层与滚动体系
-
-- **弹层宿主**：模态弹窗通过顶层窗口的 `PART_VisualLayerManager` 接入统一的覆盖图层，共享遮罩与输入阻挡行为。
-- **平滑滚动**：为滚动容器提供物理惯性支持，滚动条与视口测量保留原生行为，通过统一的增量接入点处理位移积分。
-- **视口联动**：应用栏和搜索顶栏通过同一滚动作用域与主物理滚动视口协同，共享动态范围和合成输出。搜索保留整笔预滚动消费与反向布局分支，普通应用栏沿用实际位移消费；Scaffold 只连接正文中唯一的主视口。具体接入范围见决定 18。
-
 ### 动画中的应用内容槽
 
 固定 Core 在组合时读取应用状态，在测量时读取布局状态。布尔显隐只控制可见目标的提交。
@@ -178,3 +172,11 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 替换现有 Control 时立即释放旧视觉对象，暂存原测量值并遵守新约束，帧末失效测量。
 首次挂载、换动画作用域或空闲时直接使用当前值，卸载取消排队。
 现有子项触发的重测保持即时。普通内容容器无须使用此入口。
+
+---
+
+## 弹层与滚动体系
+
+- **弹层宿主**：模态弹窗通过顶层窗口的 `PART_VisualLayerManager` 接入统一的覆盖图层，共享遮罩与输入阻挡行为。
+- **平滑滚动**：为滚动容器提供物理惯性支持，滚动条与视口测量保留原生行为，通过统一的增量接入点处理位移积分。
+- **视口联动**：应用栏和搜索顶栏通过同一滚动作用域与主物理滚动视口协同，共享动态范围和合成输出。搜索保留整笔预滚动消费与反向布局分支，普通应用栏沿用实际位移消费；Scaffold 只连接正文中唯一的主视口。具体接入范围见决定 18。

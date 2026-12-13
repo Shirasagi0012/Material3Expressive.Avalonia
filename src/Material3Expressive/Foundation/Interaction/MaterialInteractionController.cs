@@ -338,8 +338,12 @@ internal sealed partial class MaterialInteractionController
             || presenter.Visual.Bounds.Width <= 0 || presenter.Visual.Bounds.Height <= 0)
             return;
 
-        // The press point is in owner coordinates; the ripple works in presenter-local ones.
-        var local = PressPositionMapper?.Invoke(origin) ?? (_owner.TranslatePoint(origin, presenter.Visual) ?? origin);
+        // MappedInteractionSource works in physical coordinates on both sides.
+        // In RTL the owner and the indicator can have different widths, even
+        // when both are mirrored and the source applies no offset.
+        var local = PressPositionMapper is { } map
+            ? presenter.Visual.ReflectLayoutMirror(map(_owner.ReflectLayoutMirror(origin)))
+            : _owner.TranslatePoint(origin, presenter.Visual) ?? origin;
 
         // CommonRipple finishes every older animation before adding a new press. This matters for
         // rapid taps: the old wave is allowed to complete while the new one starts independently.
@@ -468,11 +472,9 @@ internal sealed partial class MaterialInteractionController
         // is the Surface container, not its outer minimum-interactive allocation. Mapped
         // sources (navigation items) instead originate in the owner before their mapping.
         // Pointer input replaces this zero with the last observed clickable bounds' centre.
-        var origin = _keyboardPressCenter ?? (PressPositionMapper is null && Presenter is { } surface
-            // Compose's zero is physical top-left even in RTL. Avalonia mirrors the local
-            // drawing axes, so its equivalent is the right edge of the RTL presenter.
-            ? surface.TranslatePoint(surface.FlowDirection == FlowDirection.RightToLeft
-                ? new Point(surface.Bounds.Width, 0) : default, _owner) ?? default : default);
+        var clickable = PressPositionMapper is null && Presenter is { } surface ? surface : _owner;
+        var origin = _keyboardPressCenter ??
+            clickable.TranslatePoint(clickable.ReflectLayoutMirror(default), _owner) ?? default;
         if (_source is not null)
         {
             if (IsEnabled && !_nativeKeyPresses.ContainsKey(e.Key))
