@@ -225,4 +225,4 @@ Closing 在请求退出时触发且可取消；Closed 在最终拆卸触发。�
 ### 离屏边缘（本轮授权）
 
 DropdownMenuPopup 和 MaterialMenuFlyout 的独立呈现层采用[共享裁剪](../../../../docs/DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
-轴心仍由组件决定。双端 baseline.reverse 12 张 4× 截图完全相同。原生窗口仍受宿主边界约束。
+轴心仍由组件决定。双端 baseline.reverse 12 张 4× 截图完全相同。窗口内主层使用 OverlayOverflowStyle，允许短暂超过原始尺寸。系统独立窗口仍受宿主边界约束。

@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
 
@@ -17,12 +17,7 @@ internal sealed class ComboBoxPopupChrome : Panel
         _owner = TemplatedParent as ComboBox;
         if (_owner == null) return;
         var popup = _owner.GetTemplateDescendants().OfType<Popup>().FirstOrDefault(p => p.Name == "PART_Popup");
-        if (popup != null && !popup.Styles.OfType<Style>().Any(style => style.Setters.OfType<Setter>().Any(setter => setter.Property == Visual.ClipToBoundsProperty)))
-        {
-            popup.Styles.Add(new Style(s => s.OfType<OverlayPopupHost>()) { Setters = { new Setter(Visual.ClipToBoundsProperty, false) } });
-            popup.Styles.Add(new Style(s => s.OfType<OverlayPopupHost>().Template().OfType<LayoutTransformControl>())
-                { Setters = { new Setter(Visual.ClipToBoundsProperty, false) } });
-        }
+        if (popup is not null) OverlayOverflowStyle.Install(popup);
         _owner.LayoutUpdated += UpdateAvailableHeight;
         UpdateAvailableHeight(null, EventArgs.Empty);
         _owner.ContainerPrepared += OnPrepared;

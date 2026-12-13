@@ -720,3 +720,8 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 私有模板层已有显式 Clip 时保留其形状和原生矩形约束，不覆盖用户的路径。
 两组复查均逐像素相等。若需回退可逐个入口撤销绑定，菜单恢复原 ClipToBounds 判定。
 此处只覆盖像素对齐布局、整体合成与按帧替换的正比例缩放，不推广到 ModulateAlpha、任意旋转或多重嵌套变换。
+
+外层的 `OverlayPopupHost` 和 `LayoutTransformControl` 独立裁剪，原生菜单虽无阴影仍会截断弹簧放大。
+4× 的 RTL Baseline 在 160 ms 放大到 1.017953 时有 4164 个像素的通道差超过 4，开放两层包装后归零。
+[OverlayOverflowStyle](../src/Material3Expressive/Foundation/Overlays/OverlayOverflowStyle.cs) 供 XAML 与 C# 共同使用，
+只改窗口内弹层，不改变系统 PopupRoot 的窗口边界。回退时可以在 Popup.Styles 单独恢复所需的裁剪。

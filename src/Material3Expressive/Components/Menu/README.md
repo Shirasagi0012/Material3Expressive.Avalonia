@@ -238,3 +238,6 @@ Catalog Standard 的 Read only 项展示切角选中动画。
 
 本轮授权修正了 DropdownMenuPopup 和 MaterialMenuFlyout 淡入淡出时的像素边界。需要始终显示的阴影或装饰应在内容内留出空间。
 完全不透明时撤销这层临时裁剪。已有自定义 Clip 仍生效。
+
+本轮授权让窗口内 MaterialMenuFlyout 的弹簧放大部分完整显示。需要原有硬边界时，在
+`flyout.Popup.Styles` 中显式为 `OverlayPopupHost` 设置 `ClipToBounds=True`。系统独立窗口仍受其客户区限制。

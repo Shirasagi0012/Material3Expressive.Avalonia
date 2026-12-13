@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
@@ -19,6 +20,34 @@ namespace Material3Expressive.Tests;
 
 public class NativeMenuMotionTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public void BothPopupWrappersAllowOvershootUnlessTheCallerClipsTheHost(bool clipHost)
+    {
+        using var clock = new MotionTestClockScope();
+        var flyout = new MaterialMenuFlyout { Items = { new MenuItem { Header = "Open" } } };
+        if (clipHost)
+            flyout.Popup.Styles.Add(new Style(s => s.OfType<OverlayPopupHost>())
+                { Setters = { new Setter(Visual.ClipToBoundsProperty, true) } });
+        var (window, anchor) = Show(flyout);
+        try
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                flyout.ShowAt(anchor);
+                Frames(clock, window, 5);
+                var ancestors = flyout.Popup.Child!.GetVisualAncestors().ToArray();
+                Assert.Equal(clipHost, ancestors.OfType<OverlayPopupHost>().Single().ClipToBounds);
+                Assert.False(ancestors.OfType<LayoutTransformControl>().Single().ClipToBounds);
+                Assert.Single(flyout.Popup.Styles.OfType<Foundation.Overlays.OverlayOverflowStyle>());
+                flyout.Hide();
+                Frames(clock, window, 45);
+                Assert.False(flyout.IsPresented);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)] [InlineData(true)]
     public void OpenCloseAndSameAnchorReopenPreserveNativePresentationUntilExitCompletes(bool baseline)

@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 using MaterialSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 
@@ -34,6 +35,7 @@ public class MaterialMenuFlyout : MenuFlyout
 
     protected override Control CreatePresenter()
     {
+        OverlayOverflowStyle.Install(Popup);
         _presenter = new MotionPresenter(this)
         {
             ItemsSource = Items,

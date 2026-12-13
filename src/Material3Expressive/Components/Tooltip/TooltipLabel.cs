@@ -13,11 +13,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
 
@@ -68,10 +68,7 @@ public class TooltipLabel : ContentControl
             TakesFocusFromNativeControl = false, Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = PlacePopup
         };
-        _popup.Styles.Add(new Style(selector => selector.OfType<OverlayPopupHost>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
-        _popup.Styles.Add(new Style(selector => selector.OfType<OverlayPopupHost>().Template().OfType<LayoutTransformControl>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
+        OverlayOverflowStyle.Install(_popup);
         LogicalChildren.Add(_popup);
         _presenter.Bind(ContentPresenter.ContentProperty, this.GetObservable(LabelProperty));
         _presenter.Bind(ContentPresenter.ContentTemplateProperty, this.GetObservable(LabelTemplateProperty));
