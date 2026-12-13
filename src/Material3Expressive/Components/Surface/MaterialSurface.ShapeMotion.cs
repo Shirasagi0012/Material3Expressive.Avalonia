@@ -146,9 +146,8 @@ public sealed partial class MaterialSurface
 
     private void RecreateShapeMorph(AnimationScope motion, SpringSpec spec)
     {
-        // IconButton passes the shape instance to ripple(focusRingShape = shape). Replacing
-        // AnimatedShape also replaces that indication node; ongoing interactions are not replayed.
-        if (_shapeConfigurationInitialized && TemplatedParent is IconButton)
+        // Replacing a shape-bound indication does not replay ongoing interactions.
+        if (_shapeConfigurationInitialized && TemplatedParent?.GetValue(ButtonSurfaceState.ShapeIndicationProperty) == true)
             _interactionController?.ResetSourceIndication(preserveSurfaceMotion: true);
         _shapeConfigurationInitialized = true;
         _shapeMorph?.Dispose();

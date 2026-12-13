@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
@@ -8,7 +9,21 @@ using Material3Expressive.Foundation.Interaction;
 namespace Material3Expressive.Components;
 
 public sealed record FloatingActionButtonElevation(double Default, double Pressed, double Focused, double Hovered)
+    : ISurfaceElevation
 {
+    IDisposable ISurfaceElevation.Update(MaterialSurface surface, Control owner, MaterialInteractionController interaction,
+        bool updateInteraction, IDisposable? playback)
+    {
+        var target = interaction.LastPressHoverOrFocus;
+        if (playback is null)
+            return new FloatingActionButtonElevationController(surface, interaction.Motion!, this, target);
+        var motion = (FloatingActionButtonElevationController)playback;
+        // The FAB updates its interaction collector independently of its configuration.
+        motion.UpdateConfiguration(this);
+        if (updateInteraction) motion.UpdateInteraction(target);
+        return motion;
+    }
+
     public static IMultiValueConverter FromValues { get; } = new ElevationConverter();
     private sealed class ElevationConverter : IMultiValueConverter
     {

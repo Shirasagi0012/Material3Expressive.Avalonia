@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Material3Expressive.Foundation.Motion;
 
@@ -7,6 +8,10 @@ namespace Material3Expressive.Components;
 // Template-only inputs to the existing Surface shape engine. No extra input or ripple mechanism.
 internal static class ButtonSurfaceState
 {
+    // Host policy: does replacing an animated shape also replace its indication node?
+    internal static readonly AttachedProperty<bool> ShapeIndicationProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("ShapeIndication", typeof(ButtonSurfaceState));
+
     // Optional independently collected press state. Null keeps the existing controller aggregate.
     public static readonly AttachedProperty<bool?> IsPressedProperty = AvaloniaProperty.RegisterAttached<MaterialSurface, bool?>("IsPressed", typeof(ButtonSurfaceState));
     public static bool? GetIsPressed(MaterialSurface owner) => owner.GetValue(IsPressedProperty);

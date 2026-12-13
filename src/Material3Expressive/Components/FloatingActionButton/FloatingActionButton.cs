@@ -15,6 +15,9 @@ public enum FloatingActionButtonSize { Default, Small, Medium, Large }
 /// <summary>A Material FAB. Content is centered without imposing an icon size.</summary>
 public class FloatingActionButton : Button
 {
+    static FloatingActionButton() =>
+        MaterialSurface.ElevationSourceProperty.OverrideDefaultValue<FloatingActionButton>(ElevationProperty);
+
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<FloatingActionButton>();
     /// <summary>Optional container outline; null uses CornerRadius. Extended FAB inherits this shape.</summary>
     public MaterialShape? Shape { get => GetValue(ShapeProperty); set => SetValue(ShapeProperty, value); }
