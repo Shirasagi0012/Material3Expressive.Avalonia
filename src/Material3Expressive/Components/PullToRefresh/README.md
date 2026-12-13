@@ -174,8 +174,15 @@ behavior.RefreshRequested += (_, _) => Indicator.IsRefreshing = true;
 var preConsumed = behavior.OnPreScroll(availableY, isUserInput);
 // 将 availableY - preConsumed 交给滚动子项；把其剩余量送入 post：
 var postConsumed = behavior.OnPostScroll(childRemainingY, isUserInput);
-var consumedVelocity = await behavior.OnPreFlingAsync(availableVelocityY);
-// 将 availableVelocityY - consumedVelocity 交给后续参与者。
+try
+{
+    var consumedVelocity = await behavior.OnPreFlingAsync(availableVelocityY);
+    // 将 availableVelocityY - consumedVelocity 交给后续参与者。
+}
+catch (OperationCanceledException)
+{
+    // 新动作已经接管滚动，本次释放到此结束。
+}
 // 业务刷新完成后设为 false，behavior 自动执行隐藏弹簧：
 Indicator.IsRefreshing = false;
 ```
@@ -196,5 +203,12 @@ behavior 只能连接一个挂载的指示器；挂载时根据 `IsRefreshing` �
 Catalog 同时提供真实触摸自动容器、距离滑块和显式 pre/post/release 按钮示例。
 
 动画需在指示器挂载后调用；构造初值或 `SnapToAsync` 可在挂载前使用。操作被新动画、Snap、取消令牌或最后一个消费者卸载中断时，任务取消，保留当前距离。同一 State 可供同窗口的多个指示器使用，不能跨窗口同时使用。
+
+距离快照可由页面状态宿主保存。用 `float saved = state.Save()` 记录当前值，以
+`PullToRefreshState.Restore(saved)` 重建。恢复不重放事件或速度，独立指示器可直接显示快照。
+带滚动策略的宿主首次挂载仍按 `IsRefreshing` 初始化距离，业务刷新标记由应用另存。
+
+本轮授权修复了中断任务可能误报成功的情况。直接等待距离动画、Snap 或释放的调用方应像上例一样处理取消。
+原有返回类型不变，外部状态即使忽略取消并迟到返回，旧释放也不会再报告已消费。
 
 圆箭头需要 Skia 后端。内部映射、未实现范围和实际双端结果见 [INTERNALS.md](INTERNALS.md)。

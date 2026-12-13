@@ -62,23 +62,27 @@ public class PullToRefreshTests
         Assert.True(state.DistanceFraction > 1); // Same high-bouncy spring as the pinned sample.
         Assert.True(state.IsAnimating);
         var beforeReverse = state.DistanceFraction;
+        var restored = PullToRefreshState.Restore(state.Save());
+        Assert.Equal(beforeReverse, restored.DistanceFraction);
+        Assert.False(restored.IsAnimating);
         var hide = state.AnimateToHiddenAsync();
         Assert.Equal(beforeReverse, state.DistanceFraction);
         Frames(clock, window, 160, 192);
-        await expand;
-        Assert.True(expand.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => expand);
+        Assert.True(expand.IsCanceled);
         await state.SnapToAsync(1.5f); Flush(window);
-        await hide;
-        Assert.True(hide.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hide);
+        Assert.True(hide.IsCanceled);
         Assert.Equal(1.5f, state.DistanceFraction);
         Assert.False(state.IsAnimating);
         Assert.Equal(80, Layout(indicator).TranslationY);
+        Assert.Equal(beforeReverse, restored.DistanceFraction);
         using var cancellation = new CancellationTokenSource();
         var pending = state.AnimateToHiddenAsync(cancellation.Token);
         Frames(clock, window, 208, 240);
         cancellation.Cancel(); Flush(window);
-        await pending;
-        Assert.True(pending.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.True(pending.IsCanceled);
         var retained = state.DistanceFraction;
         Frames(clock, window, 256, 640);
         Assert.Equal(retained, state.DistanceFraction);
@@ -101,8 +105,8 @@ public class PullToRefreshTests
         Assert.True(state.IsAnimating);
         Frames(clock, window, 64, 80);
         panel.Children.Remove(second); Flush(window);
-        await pending;
-        Assert.True(pending.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.True(pending.IsCanceled);
         Assert.False(state.IsAnimating);
         Assert.Equal(0, clock.PendingFrameCount);
         var retained = state.DistanceFraction;
@@ -170,7 +174,7 @@ public class PullToRefreshTests
         Assert.False(state.IsAnimating);
         await Assert.ThrowsAsync<InvalidOperationException>(() => state.AnimateToThresholdAsync());
         using var canceled = new CancellationTokenSource(); canceled.Cancel();
-        await state.SnapToAsync(.5f, canceled.Token);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => state.SnapToAsync(.5f, canceled.Token));
         Assert.Equal(2.25f, state.DistanceFraction);
     }
 
@@ -212,11 +216,11 @@ public class PullToRefreshTests
         var hide = state.AnimateToHiddenAsync();
         Assert.Equal(partial, state.DistanceFraction);
         Frames(clock, window, 96, 128);
-        await expand;
-        Assert.True(expand.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => expand);
+        Assert.True(expand.IsCanceled);
         window.Content = null; Flush(window);
-        await hide;
-        Assert.True(hide.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hide);
+        Assert.True(hide.IsCanceled);
         var retained = state.DistanceFraction;
         Assert.False(state.IsAnimating);
         Assert.Equal(0, clock.PendingFrameCount);
@@ -243,8 +247,8 @@ public class PullToRefreshTests
         Assert.Equal(120, Layout(first).TranslationY);
         Assert.True(state.IsAnimating);
         panel.Children.Remove(second); Flush(window);
-        await pending;
-        Assert.True(pending.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.True(pending.IsCanceled);
         Assert.False(state.IsAnimating);
         await state.SnapToAsync(0); Flush(window);
         Assert.Equal(120, Layout(first).TranslationY);

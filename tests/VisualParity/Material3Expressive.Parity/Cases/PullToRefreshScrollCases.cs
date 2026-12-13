@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -19,6 +20,7 @@ public sealed class PullToRefreshScrollCases
         yield return new("fractional-threshold", "threshold rounds at actual density", new(Drag: 121, Threshold: 60.3));
         foreach (var action in new[] { "pre-post", "side-effect", "disabled", "callback", "programmatic", "detach" })
             yield return new(action, action, new(action));
+        yield return new("detach-commit", "Remove at the recomposition boundary", new("detach-commit"));
         foreach (var action in new[] { "release", "callback", "programmatic" })
             yield return new($"custom-motion.{action}", "scroll behavior dispatches custom state operations", new(action, CustomMotion: true));
     }
@@ -74,6 +76,8 @@ public sealed class PullToRefreshScrollCases
         }
         Change(161000, "release", () => _ = Release()); At(176000, 208000);
         if (c.Action == "detach") Change(209000, "detach", () => root.Children.Clear());
+        if (c.Action == "detach-commit") Change(209000, "detach", () =>
+            host.Window.AnimationRoot.ScheduleFrameCommit(root.Children.Clear));
         At(240000, 400000, 800000);
         if (c.Action == "callback")
         {

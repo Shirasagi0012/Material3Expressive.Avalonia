@@ -140,7 +140,8 @@ public sealed class PullToRefreshScrollBehavior
         if (!IsCurrent(generation, state)) return 0;
         var consumed = _distancePulled == 0 || availableY < 0 ? 0 : availableY;
         await AnimateAsync(state, generation, false, linked.Token);
-        if (IsCurrent(generation, state)) _distancePulled = 0;
+        // External implementations may complete successfully after cancellation.
+        linked.Token.ThrowIfCancellationRequested();
         return consumed;
     }
     private async Task AnimateAsync(IPullToRefreshState state, long generation, bool refreshing,

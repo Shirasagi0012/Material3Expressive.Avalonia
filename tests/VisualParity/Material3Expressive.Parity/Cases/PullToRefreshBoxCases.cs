@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Media;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -95,6 +96,11 @@ public sealed class PullToRefreshBoxCases
                 host.Draw();
             }
             if (time == 208000 && c.Action == "detach") { root.Children.Clear(); writer.Record(time, "mutation", "detach box"); }
+            if (time == 208000 && c.Action == "detach-commit")
+            {
+                host.Window.AnimationRoot.ScheduleFrameCommit(root.Children.Clear);
+                writer.Record(time, "mutation", "request removal at frame commit");
+            }
             if (time == 800000 && c.Action == "refresh")
             {
                 box.IsRefreshing = false;
@@ -116,6 +122,7 @@ public sealed class PullToRefreshHostCases
         foreach (var action in new[] { "release", "refresh", "reverse", "disabled", "body", "detach", "cancel" })
             yield return new(action, "Pull on scrollable content without mounting an indicator",
                 new(action, HostOnly: true));
+        yield return new("detach-commit", "Remove at the recomposition boundary", new("detach-commit", HostOnly: true));
     }
 
     [ParityScenario("touch", Data = nameof(Configurations))]

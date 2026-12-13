@@ -36,25 +36,34 @@ public class PullToRefreshState : AvaloniaObject, IPullToRefreshState
 
     public float DistanceFraction => _distanceFraction;
     public new bool IsAnimating => _isAnimating;
+    /// <summary>Saves only the current distance, including overshoot. Owners, velocity and running jobs are transient.</summary>
+    public float Save() => DistanceFraction;
+    public static PullToRefreshState Restore(float distanceFraction) => new(distanceFraction);
+
     public virtual Task AnimateToThresholdAsync(CancellationToken cancellationToken = default) => AnimateToAsync(1, cancellationToken: cancellationToken);
     public virtual Task AnimateToHiddenAsync(CancellationToken cancellationToken = default) => AnimateToAsync(0, cancellationToken: cancellationToken);
-    public virtual Task SnapToAsync(float distanceFraction, CancellationToken cancellationToken = default)
+    public virtual async Task SnapToAsync(float distanceFraction, CancellationToken cancellationToken = default)
     {
         Dispatcher.UIThread.VerifyAccess();
-        return _animation.SnapToAsync(distanceFraction, cancellationToken);
+        if (!await _animation.SnapToAsync(distanceFraction, cancellationToken))
+            throw new OperationCanceledException(cancellationToken);
     }
 
     /// <summary>Animates the shared distance using a custom specification, preserving velocity, notifications and mounted-consumer lifetime.</summary>
     /// <remarks>Derived states can override the threshold/hidden operations to select their own motion.
     /// A null specification uses the same default spring as the standard state.</remarks>
-    protected Task AnimateToAsync(float target, IFiniteAnimationSpec<float>? animationSpec = null,
+    protected async Task AnimateToAsync(float target, IFiniteAnimationSpec<float>? animationSpec = null,
         CancellationToken cancellationToken = default)
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         var scope = _scope is { } active && !active.Lifetime.IsCancellationRequested ? active
             : throw new InvalidOperationException("Mount a pull-to-refresh host or indicator before animating its state. Use SnapToAsync to set an initial distance.");
-        return _animation.AnimateToAsync(scope, target, animationSpec, cancellationToken: cancellationToken);
+        // Animatable reports interruption as data. This suspend-style API returns
+        // Task, so dropping the result would acknowledge a canceled pre-fling.
+        var result = await _animation.AnimateToAsync(scope, target, animationSpec, cancellationToken: cancellationToken);
+        if (result.EndReason is AnimationEndReason.Interrupted or AnimationEndReason.Canceled or AnimationEndReason.ScopeEnded)
+            throw new OperationCanceledException(cancellationToken);
     }
 
     internal void Attach(Control owner)
