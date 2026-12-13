@@ -344,6 +344,47 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
+    public void ShrinkingNumberRestoresTheSamePixelsAsItsOriginalFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new ScrollFieldNumber
+        {
+            Index = 7, FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            SelectedContentColor = Colors.Black, UnselectedContentColor = Colors.Blue
+        };
+        var host = new Material3Expressive.Foundation.MaterialCenter
+        {
+            Width = 200, Height = 120, Child = item
+        };
+        var window = Show(host);
+        try
+        {
+            window.Width = 200; window.Height = 120; window.SetRenderScaling(4);
+            Flush(window);
+            clock.SendFrame(TimeSpan.Zero);
+            byte[] Capture()
+            {
+                using var frame = window.CaptureRenderedFrame()!;
+                using var pixels = frame.Lock();
+                var data = new byte[pixels.RowBytes * pixels.Size.Height];
+                System.Runtime.InteropServices.Marshal.Copy(pixels.Address, data, 0, data.Length);
+                return data;
+            }
+            var rest = Capture();
+            item.IsSelected = true;
+            for (var ms = 16; ms <= 640; ms += 16)
+            {
+                if (ms == 80) item.IsSelected = false;
+                clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window);
+                if (ms == 80) Assert.False(Capture().AsSpan().SequenceEqual(rest));
+                else if (ms == 640) Assert.True(Capture().AsSpan().SequenceEqual(rest));
+                else window.CaptureRenderedFrame()?.Dispose();
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void NumberItemLocalizesDigitsAndReversesItsSelectionAnimation()
     {
         using var clock = new MotionTestClockScope();

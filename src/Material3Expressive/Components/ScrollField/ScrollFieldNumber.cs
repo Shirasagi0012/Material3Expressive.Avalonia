@@ -14,6 +14,17 @@ namespace Material3Expressive.Components;
 /// <summary>The animated, localized numeric item used by <see cref="ScrollField"/>.</summary>
 public sealed class ScrollFieldNumber : MaterialTextBlock
 {
+    public ScrollFieldNumber() => TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+
+    protected override void RenderTextLayout(DrawingContext context, Point origin)
+    {
+        // GlyphRunImpl estimates ink at unscaled size with subpixel edging.
+        // The 4x, antialiased outline can extend past it. Include the line box in
+        // the retained drawing so a shrinking number invalidates its old edges.
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        base.RenderTextLayout(context, origin);
+    }
+
     protected override Type StyleKeyOverride => typeof(ScrollFieldNumber);
     public static readonly StyledProperty<int> IndexProperty = AvaloniaProperty.Register<ScrollFieldNumber, int>(nameof(Index));
     public static readonly StyledProperty<bool> IsSelectedProperty = AvaloniaProperty.Register<ScrollFieldNumber, bool>(nameof(IsSelected));
@@ -76,7 +87,7 @@ public sealed class ScrollFieldNumber : MaterialTextBlock
         // multiplying the integer delta. The font collection chooses the face.
         var start = (int)(from.FontWeight ?? FontWeight.Normal);
         var end = (int)(to.FontWeight ?? FontWeight.Normal);
-        var weight = start + (int)Math.Floor((end - start) * (double)p + .5);
+        var weight = MathUtils.LerpRoundToInt(start, end, p);
         // MaterialText.Style is an aggregate animation contribution, not a replacement
         // for the caller's underlying typography. Dispose it on detach.
         var style = discrete with

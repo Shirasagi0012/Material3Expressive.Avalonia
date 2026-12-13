@@ -21,7 +21,7 @@ public partial class MaterialTextBlock
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
     private bool Centered => MaterialText.GetStyle(this)?.LineHeight is not null;
-    private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline)
+    private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline)
     {
         public double Bottom => Top + Height;
     }
@@ -46,6 +46,23 @@ public partial class MaterialTextBlock
             // Like SkikoParagraph, impose MaxLines first. Clip is a paint constraint.
             _constraint = original.WithHeight(double.PositiveInfinity);
             var layout = base.CreateTextLayout(text);
+            var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+            var overrides = !empty && _textRuns is not { Count: > 0 } && text is not null
+                ? FallbackWeights.Resolve(layout, text, null, typeface, [])
+                : null;
+            if (overrides is not null)
+            {
+                layout.Dispose();
+                layout = LayoutWithFallback();
+            }
+            TextLayout LayoutWithFallback()
+            {
+                var size = GetMaxSizeFromConstraint();
+                return new TextLayout(text, typeface, FontSize, Foreground,
+                    IsMeasureValid ? TextAlignment : TextAlignment.Left, TextWrapping, TextTrimming,
+                    TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
+                    FontFeatures, overrides);
+            }
             var boxes = MeasureLines(layout, scale, empty);
             if (boxes is null && double.IsFinite(original.Height))
             {
@@ -59,7 +76,7 @@ public partial class MaterialTextBlock
                 // Let Avalonia collapse its own last visible line at the equivalent native boundary.
                 _constraint = original.WithHeight(boxes[count].NativeTop);
                 layout.Dispose();
-                layout = base.CreateTextLayout(text);
+                layout = overrides is null ? base.CreateTextLayout(text) : LayoutWithFallback();
                 boxes = MeasureLines(layout, scale, empty);
             }
             _boxes = boxes;
@@ -110,7 +127,10 @@ public partial class MaterialTextBlock
             var height = Math.Floor((double)ascent + descent + .5);
             // Empty paragraphs expose alphabeticBaseline without rounding.
             var baseline = empty ? defaultA + extra : (float)(height - descent);
-            boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale);
+            // SkParagraph draws at the rounded alphabetic baseline. Its public
+            // line metric is rounded height minus descent, which can differ by a pixel.
+            var drawBaseline = centeredHeight ? MathUtils.RoundToInt(ascent) : baseline;
+            boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale);
             top += height / scale;
             nativeTop += line.Height;
 
@@ -174,7 +194,7 @@ public partial class MaterialTextBlock
         {
             var line = TextLayout.TextLines[i];
             var box = _boxes[i];
-            line.Draw(context, new Point(origin.X, y + box.Top + box.Baseline - line.Baseline));
+            line.Draw(context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
         }
     }
 

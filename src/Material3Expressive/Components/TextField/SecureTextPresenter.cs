@@ -2,6 +2,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
+using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
@@ -124,7 +125,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         }
         var visual = Layout(overrides);
         if (styles.Any(range => range.Style.FontWeight.HasValue) &&
-            ResolveFallbackWeights(visual, text, alternate, typeface, overrides!) is { } corrected)
+            FallbackWeights.Resolve(visual, text, alternate, typeface, overrides!) is { } corrected)
         {
             visual.Dispose();
             visual = Layout(corrected);

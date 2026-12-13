@@ -41,6 +41,31 @@ public class MaterialTextBlockTests
     }
 
     [AvaloniaFact]
+    public void NumericFallbackRechecksTheSystemFaceAfterAnIntermediateWeight()
+    {
+        var block = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto, Roboto, $Default"),
+            Text = "۰۷", FontSize = 57
+        };
+        foreach (var weight in new[] { 400, 450, 499, 500, 400 })
+        {
+            block.FontWeight = (FontWeight)weight;
+            block.Measure(Size.Infinity);
+            var run = block.TextLayout.TextLines[0].TextRuns.OfType<Avalonia.Media.TextFormatting.ShapedTextRun>().First();
+            var actual = run.ShapedBuffer.GlyphTypeface;
+            using var style = new SkiaSharp.SKFontStyle(weight, 5, SkiaSharp.SKFontStyleSlant.Upright);
+            // The installed fallback family varies by platform. Match against its
+            // available faces, independently of Avalonia's script-bucket cache.
+            var fallback = run.Properties!.Typeface.FontFamily;
+            using var expected = SkiaSharp.SKFontManager.Default.MatchFamily(fallback.Name, style);
+            Assert.True(expected is not null && expected.FontWeight == (int)actual.Weight,
+                $"Request {weight} resolved to {actual.FamilyName} {(int)actual.Weight}. " +
+                $"Source {fallback}, system match {expected?.FamilyName} {expected?.FontWeight}.");
+        }
+    }
+
+    [AvaloniaFact]
     public void CenteredBoxRoundsOddPixelRemaindersTowardThePositiveAxis()
     {
         var content = new Border { Width = 9, Height = 13 };

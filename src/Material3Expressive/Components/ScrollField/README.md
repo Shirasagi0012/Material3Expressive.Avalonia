@@ -60,7 +60,7 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 
 `ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 驱动排版与颜色过渡。
 
-本轮授权恢复过渡期间的整数字重。不要再通过字重判断选中状态，请读 `IsSelected`。需要旧的立即切换效果时可把原生 `FontWeight` 绑定到该状态，分别返回 `Normal` 或 `Medium`。内置字体按 [Roboto 规则](../../../../modules/MaterialTypography.Roboto/README.md) 选择物理字形，自定义字体由各自的字体集合解析。
+本轮授权恢复过渡期间的整数字重。不要再通过字重判断选中状态，请读 `IsSelected`。需要旧的立即切换效果时可把原生 `FontWeight` 绑定到该状态，分别返回 `Normal` 或 `Medium`。内置字体按 [Roboto 规则](../../../../modules/MaterialTypography.Roboto/README.md) 选择物理字形，自定义字体由各自的字体集合解析。数字默认使用固定 Core 的灰度抗锯齿，应用可用 `TextOptions.SetTextRenderingMode` 覆盖。
 `Index` 是显示数值，可以与选项索引不同，例如模板可以把索引转换为年份。默认使用当前 Culture 的数字符号，不分组，至少两位。
 
 ```xml

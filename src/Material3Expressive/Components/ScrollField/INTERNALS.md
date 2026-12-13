@@ -60,7 +60,7 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 
 尚未实现：原生滚轮设备元数据、触控板 Pan/惯性专用协议、跨组件 nested scroll、通用 Pager API、自动状态保存与恢复。
 未经验证：实体触摸、非 Windows 滚轮及操作系统辅助技术客户端。
-已观察到而未接受的差异：数字文字的排版/字体栅格。对应真实双端失败用例保留。首次按压的 `touch-fast.ltr`、`touch-backward.ltr` 和 `touch-small.rtl` 已逐帧相同。
+本轮授权依据 [回退字重和绘制](../../../../docs/DECISIONS.md#52-系统回退字体与数字绘制本轮授权) 修正数字行框、物理字重和缩小时的墨迹残留。`en-us.reverse`、`ar-eg.reverse` 和 `fa-ir.select` 共 51 个样本的 408 项文字观测一致，图像在原容差内。首次按压的 `touch-fast.ltr`、`touch-backward.ltr` 和 `touch-small.rtl` 已逐帧相同。
 程序赋值的即时布局与 Compose 请求重测/重组的提交边界可能产生差异；双端用例保留请求后的立即采样。
 未为这些范围接受近似效果或改变比较容差。
 
@@ -69,7 +69,7 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 - `tests/Material3Expressive.Tests/ScrollFieldTests.cs`：状态、虚拟化、方向键、反向/取消、模板、周期边界、自动化与生命周期。
 - `ScrollFieldCases.cs` / `.kt`：真实双端自定义几何内容，覆盖明暗、RTL、高度、窄约束、项目数与动画轨迹。
 - `./tests/VisualParity/parity.ps1 self-test --family scroll-field`；默认数字的栅格不在该无文字套件内。
-- `scroll-field-touch`：快速/停顿/小幅/反向真实触摸、拖动中的异步导航与强制定位，LTR/RTL；状态和位置精确一致，首次按压波纹仍有图像差异。
+- `scroll-field-touch`：快速/停顿/小幅/反向真实触摸、拖动中的异步导航与强制定位，LTR/RTL；首次按压通过惰性创建的指示器延迟到放置后生效，重复按压沿用同一指示器。
 - `scroll-field-wheel` 检查滚轮事件合并与反向，`scroll-field-navigation` 检查方向键与点击跨周期选项；两者均覆盖 LTR/RTL。
 - `scroll-field-number`：真实默认数字、三种 locale、选中与反向动画；文字内容、字重和 Float 插值逐项检查，栅格差异不作通过处理。
 - Catalog `ScrollFieldDemo` / `--scroll-fields`。

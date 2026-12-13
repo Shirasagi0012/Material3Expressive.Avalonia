@@ -503,3 +503,11 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 旧的数字项目直接切换字重，避免 Avalonia 12.1.5 把 499 解析到 Bold。用实际字库重现错误后，将字形选择移到持有三份静态文件的 [RobotoFontCollection](../modules/MaterialTypography.Roboto/RobotoFontCollection.cs)。固定 Core 的 `FontMatcher.kt` 对 400、500、700 三档先向 500 查找中间值，超过 500 时向上查找。只覆盖这个集合的 Roboto 名称。新增实体字重时同步更新 [边界测试](../tests/Material3Expressive.Tests/RobotoWeightTests.cs)，不改变系统字体和其他集合的匹配。
 
 [ScrollFieldNumber](../src/Material3Expressive/Components/ScrollField/README.md) 与 TimeScroll 恢复 `ScrollFieldDefaults.Item` 的连续插值。使用内嵌字体并请求非标准字重的外部调用方也会看到正确的 Medium 或 Bold。原先依赖具体静态文件时可直接指定 400、500 或 700。回退此批同时恢复数字项目的离散策略和 Avalonia 默认字形搜索。保留真实过渡字重与物理字形两套断言。
+
+## 52. 系统回退字体与数字绘制（本轮授权）
+
+Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹配的升级，`BuildTypefaceWithSynthesis` 可以把先前的相邻字形缓存为请求字重。固定 Core 的 Skiko 会在当前系统字体家族中重新查找最佳匹配。Windows 的 Segoe UI 在连续请求 400、450、499、500 时最后应取 600，曾仍取 400。
+
+[FallbackWeights](../src/Material3Expressive/Foundation/Typography/FallbackWeights.cs) 复用原编辑器基于可见区间纠正字形的处理。保留显示字符串、覆盖样式和实际字体家族，只有系统字体向 Skia 请求匹配的物理字重。内嵌字体由各自集合处理，普通纯文本也能按同样的规则重排。外部调用方可显式指定所需字体家族和物理字重。需要保留原生 `MaterialTextBlock` 排版时用 `UseNativeLineMetrics`。回退此批恢复原编辑器专用解析和原生回退规则。
+
+固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。数字启用该选项并将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
