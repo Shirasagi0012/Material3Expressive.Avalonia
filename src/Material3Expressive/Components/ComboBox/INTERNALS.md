@@ -95,9 +95,11 @@ Expressive 默认采用 `ExposedDropdownMenuSample` 的单组 Standard。`MenuAp
 
 `ComboBoxPopup` 以局部 `UnsafeAccessor` 订阅 Avalonia 12.1.5 `Popup.CloseCore` 的可取消通知，退出结束后才移除项目树。选项、Escape 和外部点击仍走原生路由。`IsDropDownOpen` 表示请求，`DropDownClosed` 在实际移除后触发。依赖即时通知的调用方可观察 `IsDropDownOpen` 或 `SelectionChanged`，释放已呈现资源时使用 `DropDownClosed`。升级 Avalonia 时需复验该内部入口。
 
-缩放和透明度共用 Menu 的两轨 Transition 和 Token。在同一帧提交目标并按固定外层 currentState/target 守卫决定内容是否出现；中途重开保留仍在运行的过渡。布局位置提供者直接用锚点与菜单的物理交集给出缩放原点，RTL 转回局部坐标。卸载直接释放 Popup、动画和订阅。
+缩放和透明度共用 [NativeMenuMotion](../Menu/NativeMenuMotion.cs) 的两轨 Transition 和 Token。在同一帧提交目标并按固定外层 currentState/target 守卫决定内容是否出现；中途重开保留仍在运行的过渡。布局位置提供者直接用锚点与菜单的物理交集给出缩放原点，RTL 转回局部坐标。卸载直接释放 Popup、动画和订阅。
 
-`combo-box-menu-motion` 比较实际呈现标志及中间帧几何。程序打开和关闭后，Core 字段保持焦点，原生只读 ComboBox 在此场景没有焦点，终态标签和指示线因此不同。
+`combo-box-menu-motion` 比较实际呈现标志及中间帧几何。程序打开和关闭后，Core 字段保持焦点，原生只读 ComboBox 在此场景没有焦点，终态标签和指示线因此不同。固定的 ExposedDropdownMenu 使用 SideEffect 请求锚点焦点，Avalonia 12.1.5 的 ComboBox.PopupOpened 只尝试聚焦已选项。本轮授权保留原生焦点，避免程序打开无选择的下拉框时将焦点从其他输入控件移走。显式调用 Focus 可请求聚焦。
+
+本轮授权将透明度处理移到实际父层。旧版在子层配置，合成器进入该层时已经决定逐项混色。4× 的 open-close.below-ltr 进入和退出时，Y ≥ 128 DIP 区域有 30985 和 32809 个像素的最大通道差超过 4。修复后该区全程最大通道差 1。反向首帧的阴影仍有通道差 7，未计为完整一致。回退可仅对该模板恢复旧的子层设置。
 
 ## 验证
 

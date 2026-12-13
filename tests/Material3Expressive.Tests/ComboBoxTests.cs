@@ -742,6 +742,8 @@ public class ComboBoxTests
             Settle(clock, window);
             var popup = box.GetVisualDescendants().OfType<Popup>().Single();
             var layer = popup.Child!;
+            var parent = layer.GetVisualParent()!;
+            Assert.True(RenderOptions.GetRequiresFullOpacityHandling(parent));
             var item = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(1));
             var point = item.TranslatePoint(new Point(30, item.Bounds.Height / 2), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
@@ -763,6 +765,7 @@ public class ComboBoxTests
             Dispatcher.UIThread.RunJobs();
             Assert.False(popup.IsOpen);
             Assert.Equal(1, closed);
+            Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(parent));
         }
         finally { window.Close(); }
     }

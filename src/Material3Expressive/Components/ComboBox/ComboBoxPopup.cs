@@ -6,10 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
-using ComposeAnimation;
-using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
@@ -22,9 +19,8 @@ internal sealed class ComboBoxPopup : Popup
     public bool RequestedOpen { get => GetValue(RequestedOpenProperty); set => SetValue(RequestedOpenProperty, value); }
     protected override Type StyleKeyOverride => typeof(Popup);
 
-    private AnimationChildScope? _scope, _appearance;
-    private MutableTransitionState<bool>? _state;
-    private bool _pending, _closing;
+    private NativeMenuMotion? _motion;
+    private bool _closing;
 
     public ComboBoxPopup()
     {
@@ -44,72 +40,22 @@ internal sealed class ComboBoxPopup : Popup
         base.OnPropertyChanged(change);
         if (change.Property != RequestedOpenProperty) return;
         if (RequestedOpen && !IsOpen) Open();
-        else if (!RequestedOpen && _scope is null) Close();
-        else QueueTarget();
+        else if (!RequestedOpen && _motion is null) Close();
+        else _motion?.QueueTarget();
     }
 
     private void OnOpened(object? sender, EventArgs e)
     {
-        _state = new(false);
-        _scope = AnimationScope.Get((Control)TemplatedParent!).CreateChild("ComboBox menu");
-        QueueTarget();
+        _motion = new NativeMenuMotion((Control)TemplatedParent!, Child!, () => RequestedOpen, FinishClose, nativePlacement: false);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_closing || _scope is null || !this.IsAttachedToVisualTree()) return;
+        if (_closing || _motion is null || !this.IsAttachedToVisualTree()) return;
         e.Cancel = true;
         if (!IsOpen) SetCurrentValue(IsOpenProperty, true);
         SetCurrentValue(RequestedOpenProperty, false);
-        QueueTarget();
-    }
-
-    private void QueueTarget()
-    {
-        if (_pending || _scope is not { } scope || scope.Lifetime.IsCancellationRequested) return;
-        _pending = true;
-        _ = scope.Launch(async ct =>
-        {
-            if (!await scope.WaitForNextFrameAsync(ct)) return;
-            _pending = false;
-            UpdateTarget();
-        }, "ComboBox menu composition");
-    }
-
-    private void UpdateTarget()
-    {
-        if (_state is not { } state || _scope is not { } scope || Child is not { } layer) return;
-        if (!(state.CurrentState || RequestedOpen))
-        {
-            // The outer composable removes the transition before setting its new target.
-            var removed = _appearance is not null;
-            state.PropertyChanged -= TransitionChanged;
-            _appearance?.Dispose();
-            _appearance = null;
-            layer.IsVisible = false;
-            state.TargetState = false;
-            if (removed && state.CurrentState) QueueTarget();
-            else FinishClose();
-            return;
-        }
-
-        state.TargetState = RequestedOpen;
-        if (_appearance is not null) return;
-        var motion = _appearance = scope.CreateChild("ComboBox menu appearance");
-        layer.IsVisible = true;
-        var transition = new Transition<bool>(state, "DropDownMenu");
-        NativeMenuMotion.BindAppearance(transition, motion, layer);
-        state.PropertyChanged += TransitionChanged;
-        _ = motion.Launch(ct => transition.RunAsync(motion, ct));
-    }
-
-    private void TransitionChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (_state is { CurrentState: false, TargetState: false, IsIdle: true } state)
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!RequestedOpen && ReferenceEquals(state, _state) && state.IsIdle) FinishClose();
-            });
+        _motion?.QueueTarget();
     }
 
     private void FinishClose()
@@ -121,12 +67,8 @@ internal sealed class ComboBoxPopup : Popup
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        if (_state is { } state) state.PropertyChanged -= TransitionChanged;
-        _state = null;
-        _scope?.Dispose();
-        _scope = _appearance = null;
-        _pending = false;
-        if (Child is { } layer) layer.IsVisible = true;
+        _motion?.Dispose();
+        _motion = null;
         if (RequestedOpen) SetCurrentValue(RequestedOpenProperty, false);
     }
 

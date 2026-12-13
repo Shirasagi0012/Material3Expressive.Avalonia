@@ -219,6 +219,8 @@ alpha 0→1 使用 ColorAnimation（FastEffects），默认可见阈值均为 .0
 Avalonia 12.1.5 在派发 DetachedFromVisualTree 时仍可能报告锚点已挂载。因此在原生 Popup
 安装关闭处理器之前订阅本次锚点的卸载事件，同步结束呈现。关闭完成或打开被取消时解除订阅。
 
+`NativeMenuMotion` 由一次原生弹层呈现持有，统一处理帧提交、缩放、透明度、父层合成与中断后的可见性和焦点。宿主提供当前请求和退出完成回调。MenuFlyout 的 Opening/Closing 与换锚点规则留在 Flyout，ComboBox 的请求、选项关闭与定位留在 ComboBoxPopup。普通原生定位根据实际弹层与锚点求交，定制定位使用已有的位置提供者。
+
 固定 Menu.kt 外层 MutableTransitionState 与内部 Transition 生命周期分离：进入尚未提交 CurrentState 时关闭，
 先移除内部 Transition，onDisposed 提交前一目标，再于下一帧重建退出。本地保留这一状态顺序和内容可见性；
 这一帧只隐藏 Presenter，保留底层 Popup 和关闭订阅。本轮授权修正了焦点恢复。
