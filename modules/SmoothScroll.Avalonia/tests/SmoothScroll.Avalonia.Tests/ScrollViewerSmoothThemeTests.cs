@@ -124,7 +124,14 @@ public sealed class ScrollViewerSmoothThemeTests
             presenter.ScrollTo(new(30, 0), isAnimated: false);
             // Moving 30 moves the viewport, and independently translates the child by -30.
             AssertStrip(20, 60);
+            Assert.Equal(new Vector(30, 0), presenter.CompositionPosition);
+            mask.Clip = new RectangleGeometry(new Rect(35, 0, 40, 60));
+            AssertStrip(20, 60);
+            Assert.NotSame(content, window.InputHitTest(new Point(50, 30)));
+            Assert.Same(content, window.InputHitTest(new Point(30, 30)));
             binding.Dispose();
+            AssertStrip(5, 45);
+            mask.Clip = null;
             AssertStrip(0, 90);
         }
         finally { window.Close(); }

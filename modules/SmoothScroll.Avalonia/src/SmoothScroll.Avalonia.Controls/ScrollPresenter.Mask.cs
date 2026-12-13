@@ -16,6 +16,10 @@ public partial class ScrollPresenter
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "OnFieldsDeserialized")]
     private static extern void InvalidateFields(ServerCompositionVisual visual, CompositionVisualChangedFields fields);
 
+    /// <summary>The last physical tracker position known to the UI, including alignment
+    /// underflow and overscroll. Null for a detached presenter or a logical scroll.</summary>
+    public Vector? CompositionPosition => _interactionTracker is null || IsLogicalScrollActive ? null : _trackerPosition;
+
     /// <summary>
     /// Attaches a scroll-dependent clip and an inner parallax translation to two dedicated
     /// visuals. Returns null until a physical presenter and both visuals are attached.
@@ -24,7 +28,8 @@ public partial class ScrollPresenter
     /// Register and dispose on the UI thread. Capture immutable inputs only. Both callbacks
     /// run on the compositor, with physical tracker position in DIP and the current zoom.
     /// The projection returns local clip bounds and content displacement. Draw the outline
-    /// in mask coordinates. The two visuals must not have other clip or translation writers.
+    /// in mask coordinates. The UI Clip may mirror the last layout for hit testing.
+    /// Reserve the content visual's composition Translation for this binding.
     /// Dispose before recycling the visuals or replacing their binding.
     /// </remarks>
     public IDisposable? TryBindScrollMask(Visual mask, Visual content,
@@ -63,16 +68,29 @@ public partial class ScrollPresenter
             }
             SetTranslation(translation);
         });
+        mask.PropertyChanged += MaskChanged;
         return Disposable.Create(() =>
         {
+            mask.PropertyChanged -= MaskChanged;
             subscription.Dispose();
+            var original = mask.Clip?.PlatformImpl;
             compositor.PostServerJob(() =>
             {
                 // A UI clip arriving in the same batch takes precedence over cleanup.
-                if (clip is not null && ReferenceEquals(clipTarget.Clip, clip)) SetClip(null);
+                if (clip is not null && ReferenceEquals(clipTarget.Clip, clip)) SetClip(original);
                 SetTranslation(default);
             });
         });
+
+        void MaskChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            // CompositionTarget.TryHitTest reads the UI-side clip. When a new
+            // snapshot is published, retain the current compositor position for paint.
+            if (e.Property == ClipProperty) compositor.PostServerJob(() =>
+            {
+                if (clip is not null && !ReferenceEquals(clipTarget.Clip, clip)) SetClip(clip);
+            });
+        }
 
         void SetClip(IGeometryImpl? value)
         {
