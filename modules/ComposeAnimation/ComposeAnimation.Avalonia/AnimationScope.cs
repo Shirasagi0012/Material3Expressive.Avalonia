@@ -496,6 +496,11 @@ public class AnimationScope : FrameScope
                 if (ReferenceEquals(scope, this))
                     throw new InvalidOperationException("An animation operation cannot await disposal of its own scope or an ancestor.");
         }
+        // An explicit end of an attached owner models a rebuild. Enqueue the
+        // owner before its descendants, even when the fallback drain wins the
+        // race with Get. Otherwise the children observe a terminal parent.
+        if (_kind == Kind.Owned && !_ending && TopLevel.GetTopLevel(Host) is not null)
+            MarkStale();
         End();
         return _ended.Task;
     }
