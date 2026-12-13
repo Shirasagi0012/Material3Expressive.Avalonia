@@ -566,3 +566,17 @@ Avalonia 12.1.5 没有可动画的 Clip setter。直接设置服务器属性后�
 既有时段按钮已预留布局空间。Scrim 没有这份空间，短边小于 48 DIP 时原先只能在矩形内开始手势。Avalonia 12.1.5 的 CompositionDrawListVisual 遇到 ICustomHitTest 时允许在自身布局矩形外查询。由[共享搜索](../src/Material3Expressive/Foundation/Input/ReservedTouchTarget.cs)只在本窗口原始 TouchBegin 时开启这次额外查询。使用渲染树实际顺序、可见性和祖先裁剪，已有按钮、已登记控件及独立的可聚焦输入目标优先。后续消息由原生触摸设备投递。不会在其他组件上自动扩张。
 
 Scrim 复用同一矩形判断首次触摸与移动。旧调用可通过 `ExpandTouchTarget="False"` 保留只从绘制区域开始。时段按钮继续使用自己的预留区与表面，没有迁移要求。升级 Avalonia 需复查 PreProcess 顺序、ICustomHitTest 的层次裁剪以及 TouchDevice 的捕获目标。边缘、排序和取消测试见 [ScrimTests](../tests/Material3Expressive.Tests/ScrimTests.cs) 与 [TimeSideControlTests](../tests/Material3Expressive.Tests/TimeSideControlTests.cs)。
+
+## 60. 交互源换绑的提交时机（本轮授权）
+
+IconButton 和 FAB 的原生输入、外部交互和 indication 均以 Compose 组合连接。旧实现中 FAB 帧末替换，
+IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的按压中换绑样本在 65 ms
+无帧重绘仍有原波纹，首次提交帧才消失。原生按压和 Hover 同样到该帧才取消。统一使用
+[FrameInteractionSource](../src/Material3Expressive/Foundation/Interaction/FrameInteractionSource.cs)，
+首挂立即连接，之后合并帧间赋值，卸载取消提交。普通输入事件仍直接分发。若必须在同一个操作中发出反馈，
+调用方应复用之前已连接的源，或在换绑提交后再发出事件。
+
+该能力只管理订阅切换。IconButton 先让形状观察者接收旧原生按压的取消，再替换 indication，
+保留形变和外部按压观察者的记忆。FAB 保持原有按来源重建 elevation 的规则。未将纯 indication、
+拖动所有权或业务状态替换改成延迟操作。回退时保留 FAB 的提交约定，只需将 IconButton 的
+属性变化恢复为同步换绑，并恢复原生取消的单独延迟。

@@ -2,8 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.VisualTree;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
@@ -34,9 +32,7 @@ public class FloatingActionButton : Button
     public static readonly StyledProperty<IFiniteAnimationSpec<float>?> VisibilityAlphaSpecProperty = AvaloniaProperty.Register<FloatingActionButton, IFiniteAnimationSpec<float>?>(nameof(VisibilityAlphaSpec));
 
     private FabIconContentLayout? _iconContentLayout;
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
-    private IDisposable? _pendingSourceConnection;
+    private FrameInteractionSource? _source;
 
     /// <summary>Gets or sets the feedback stream. External events do not invoke Click.</summary>
     /// <remarks>Null uses a private stream. While attached, a replacement takes effect at frame commit. Events sent to the new stream before the connection are not replayed.</remarks>
@@ -61,45 +57,20 @@ public class FloatingActionButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        (_source ??= new(this, InteractionSourceProperty, ChangeSource)).Attach();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _pendingSourceConnection?.Dispose();
-        _pendingSourceConnection = null;
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        _source = null;
+        _source?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void ConnectSource(bool commit = false)
+    private void ChangeSource(MaterialInteractionSource? previous, MaterialInteractionSource? source)
     {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(_source, source))
-        {
-            _pendingSourceConnection?.Dispose();
-            _pendingSourceConnection = null;
-            return;
-        }
-        if (_source is not null && !commit)
-        {
-            // remember(interactionSource), its collector and the indication node change
-            // together in composition. Keep the old connection until that commit; events
-            // emitted into an as-yet unobserved new source are not replayed.
-            _pendingSourceConnection ??= AnimationScope.Get(this).ScheduleFrameCommit(() =>
-            {
-                _pendingSourceConnection = null;
-                ConnectSource(commit: true);
-            });
-            return;
-        }
-        var replacing = _source is not null;
-        _source = source;
         var controller = MaterialInteraction.GetOrCreate(this);
         controller.ConnectSource(source);
-        if (replacing)
+        if (previous is not null && source is not null)
         {
             // FAB remembers its elevation animatable by source, unlike ordinary Button.
             controller.ResetSourceIndication();
@@ -117,7 +88,7 @@ public class FloatingActionButton : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty) _source?.Update();
         if (change.Property == IconProperty || change.Property == IconTemplateProperty)
             _iconContentLayout?.InvalidateMeasure();
         if (change.Property == SizeProperty)

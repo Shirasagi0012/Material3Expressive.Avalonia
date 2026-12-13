@@ -592,8 +592,8 @@ internal sealed partial class MaterialInteractionController
         Changed?.Invoke();
         // Starting a ripple can notify before a source event has finished processing.
         _presenter?.UpdateElevation(_owner, this, updateInteraction: sourceEvent || _source is null);
-        // Disabling or replacing a source cancels Clickable's press during composition. Its shape
-        // observer invalidates the following composition, unlike cancellation by a pointer event.
+        // Disabling cancels Clickable's press during composition. Its shape observer
+        // invalidates the following composition, unlike cancellation by a pointer event.
         if (deferShape && Motion is { } motion && !motion.Lifetime.IsCancellationRequested)
         {
             _presenter?.DeferShapeInteraction();

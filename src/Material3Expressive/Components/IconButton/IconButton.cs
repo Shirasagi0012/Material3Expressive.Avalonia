@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using MaterialSymbols;
@@ -37,9 +36,8 @@ public class IconButton : Button
     internal static readonly StyledProperty<bool> SourceIsPressedProperty =
         AvaloniaProperty.Register<IconButton, bool>(nameof(SourceIsPressed));
     internal bool SourceIsPressed { get => GetValue(SourceIsPressedProperty); private set => SetValue(SourceIsPressedProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
-    private MaterialInteractionSource? _source;
+    private FrameInteractionSource? _source;
     private bool _usesAnimatedShape;
 
     private void UpdateShapeCollection()
@@ -59,16 +57,12 @@ public class IconButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        (_source ??= new(this, InteractionSourceProperty, ChangeSource)).Attach();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = null;
-        _presses.Clear();
-        SourceIsPressed = false;
+        _source?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -81,29 +75,28 @@ public class IconButton : Button
             || change.Property == IconToggleButton.CheckedShapeProperty)
             UpdateShapeCollection();
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty) _source?.Update();
         if (change.Property == ContentProperty || change.Property == ContentTemplateProperty)
             PseudoClasses.Set(":has-custom-content", Content is not null || ContentTemplate is not null);
     }
 
-    private void ConnectSource()
+    private void ChangeSource(MaterialInteractionSource? previous, MaterialInteractionSource? source)
     {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        var cancelsNativePress = replacing && IsPressed;
+        var replacing = previous is not null;
         var controller = MaterialInteraction.GetOrCreate(this);
+        // Let the existing shape collector see the native cancellation before
+        // disconnecting it. Its remembered bool survives replacement only.
         controller.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = source;
+        if (previous is not null) previous.Interaction -= ReceiveInteraction;
         _presses.Clear();
+        if (source is null)
+        {
+            SourceIsPressed = false;
+            return;
+        }
         source.Interaction += ReceiveInteraction;
         controller.ConnectSource(source);
         if (replacing) controller.ResetSourceIndication(preserveSurfaceMotion: true);
-        // Clickable disposes its native Press while applying the new source in composition.
-        // As with disabling, the shape observer commits that cancellation in the following frame.
-        if (cancelsNativePress) controller.NotifyInteractionChanged(deferShape: true);
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)

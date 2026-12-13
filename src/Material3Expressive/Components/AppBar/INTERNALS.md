@@ -18,7 +18,8 @@ Shape 与 InteractionSource 转发已有能力；四个可空颜色属性表达 
 因此该非交互包装层的 IsEnabledCore 保持 true，并将 IsEnabled 显式转交按钮；颜色读取按钮实际启用状态。
 包装层无激活动作，真实按钮提供 disabled 自动化语义；祖先禁用仍按 Avalonia 继承禁用整个组合。
 
-`Description` 可覆盖默认英文提示。`AppBarOverflowIndicatorTests` 和 `appbar-overflow-indicator` 检查禁用、四通道颜色、模板及交互源替换。真实提示文字的栅格、换源当帧的旧波纹仍有差异，部分 Core 点击场景的重复捕获存在波动。
+`Description` 可覆盖默认英文提示。`AppBarOverflowIndicatorTests` 和 `appbar-overflow-indicator` 检查禁用、四通道颜色、模板及交互源替换。按[交互源换绑决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)，
+内层 IconButton 现在保留换源当帧的旧波纹。真实提示文字和 Core 点击的重复性单独核对。
 
 固定基线的 AppBarRow.kt、AppBarColumn.kt、AppBarDsl.kt 在 AndroidX 与 Core 的 Git blob
 逐一相同。`AppBarOverflowLayout` / `AppBarItemsPanel` 对应 `OverflowMeasurePolicy`：
