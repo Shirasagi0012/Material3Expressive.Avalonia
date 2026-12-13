@@ -99,7 +99,7 @@ public abstract class LoadingIndicatorBase : Control
     {
         effect?.Dispose(); effect = null;
         // Selecting the other Compose overload replaces its remembered state.
-        polygonUpdate = null;
+        polygonUpdate?.Dispose(); polygonUpdate = null;
         activePolygons = EffectivePolygons;
         morphProgress = globalRotation = null;
         MorphIndex = 0; MorphProgress = GlobalRotation = 0; RotationTarget = 90;
@@ -120,6 +120,22 @@ public abstract class LoadingIndicatorBase : Control
         if (!IsIndeterminate || !this.IsAttachedToVisualTree() || _attachScope is not { } motion
             || motion.Lifetime.IsCancellationRequested) return;
         var scope = effect = motion.CreateChild("Loading indicator polygon sequence");
+        _ = scope.Launch(async ct =>
+        {
+            try
+            {
+                await scope.RunInfiniteOperationAsync(() =>
+                {
+                    StartIndeterminateAnimations(scope);
+                    return Task.CompletedTask;
+                }, ct);
+            }
+            catch { scope.Dispose(); throw; }
+        }, "Loading indicator infinite effect");
+    }
+
+    void StartIndeterminateAnimations(AnimationChildScope scope)
+    {
         var progress = morphProgress!;
         var rotation = globalRotation!;
         var count = (activePolygons ?? EffectivePolygons).Count;

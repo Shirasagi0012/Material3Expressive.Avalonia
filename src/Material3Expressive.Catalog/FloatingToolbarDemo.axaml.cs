@@ -14,7 +14,6 @@ public partial class FloatingToolbarDemo : Window
     public MaterialSpring TransitionSpring { get => GetValue(TransitionSpringProperty); set => SetValue(TransitionSpringProperty, value); }
     public FloatingToolbarDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         UpdateTransitions();
         ScrollingToolbar.ScrollBehavior = FloatingToolbarDefaults.ExitAlwaysScrollBehavior(FloatingToolbarExitDirection.Bottom);

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Data.Converters;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -16,7 +15,6 @@ public partial class ScrollFieldDemo : Window
 
     public ScrollFieldDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         Numbers.State = new ScrollFieldState(60);
         _ = Numbers.State.ScrollToOptionAsync(12);

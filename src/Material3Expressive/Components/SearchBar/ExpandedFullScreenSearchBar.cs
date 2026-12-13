@@ -37,7 +37,7 @@ public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WindowInsetsProperty || change.Property == CornerRadiusProperty ||
+        if (change.Property == WindowInsetsProperty || change.Property == CornerRadiusProperty || change.Property == ShapeProperty ||
             change.Property == MaterialWindowInsets.ConsumedPaddingProperty || change.Property == FlowDirectionProperty)
             _layout?.InvalidateMeasure();
     }

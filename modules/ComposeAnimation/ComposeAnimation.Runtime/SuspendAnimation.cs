@@ -229,7 +229,7 @@ public static class SuspendAnimation
                 if (run is null || reason == AnimationEndReason.Finished) return;
                 run.IsRunning = false;
                 if (run.LastFrameTime == state.LastFrameTime) state.IsRunning = false;
-            });
+            }, infinite: animation.IsInfinite);
         driver.Start(initialFrame: AnimationConstants.IsUnspecified(startTime) ? null : startTime);
         return driver.Completion;
     }

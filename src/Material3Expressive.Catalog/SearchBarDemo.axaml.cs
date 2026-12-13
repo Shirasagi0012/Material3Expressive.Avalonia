@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Catalog;
@@ -16,7 +15,6 @@ public partial class SearchBarDemo : Window
     private static readonly string[] Components = ["Button", "Card", "DatePicker", "DockedSearchBar", "ListItem", "NavigationRail", "Slider", "TextField", "TimeScroll"];
     public SearchBarDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         Search.Resources["SearchSuggestionTemplate"] = new FuncDataTemplate<string>((name, _) =>
             SearchDemoContent.Suggestion(name, Select));

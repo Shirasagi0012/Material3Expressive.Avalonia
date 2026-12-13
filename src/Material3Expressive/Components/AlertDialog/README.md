@@ -3,7 +3,7 @@
 `AlertDialog` 用于需要用户确认或取消的模态提示，提供图标、标题、正文和动作槽；
 `BasicAlertDialog` 只提供对话框尺寸与宿主，外观由内容自行组合。它们都是库控件，
 继承 [Foundation Dialog](../../Foundation/Overlays/README.md)，不占声明处的布局空间。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括 Window 加载内容前的动画初始化。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 维护与移植说明见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
@@ -34,7 +34,6 @@
 ```csharp
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Foundation.Overlays;
 
 namespace ComponentExamples;
@@ -43,7 +42,6 @@ public partial class DialogExample : Window
 {
     public DialogExample()
     {
-        VisualAnimationScope.Initialize(this);
         InitializeComponent();
     }
 

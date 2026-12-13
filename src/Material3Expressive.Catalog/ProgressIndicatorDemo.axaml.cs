@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -10,7 +9,6 @@ public partial class ProgressIndicatorDemo : Window
 {
     public ProgressIndicatorDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         ComposedStop.DrawStopIndicator = (context, _) =>
         {

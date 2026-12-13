@@ -49,8 +49,9 @@ ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未
 
 Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteractionPresenter.cs) 提供模板坐标、实时状态层透明度、波纹镜像和绘制回调。
 控制器持有挂载租约，替换呈现器时先重置旧呈现器的动效，再释放动画作用域。
-[按钮高度绑定](MaterialSurface.Elevation.cs) 在呈现器侧识别按钮配置属性，使用交互控制器当前挂载的动画作用域。
-普通按钮与悬浮按钮分别保留自己的高度算法，共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
+本轮授权将 [高度绑定](MaterialSurface.Elevation.cs) 改为由宿主通过 Avalonia 属性元数据指定配置来源。
+[普通按钮](../Button/Button.cs) 与 [悬浮按钮](../FloatingActionButton/FloatingActionButtonElevation.cs) 各自实现 `ISurfaceElevation`，负责选择交互、判定是否更新配置和维护动画。两者共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
+表面只读取当前宿主声明的属性并持有本次挂载的播放对象。更具体的宿主声明优先，即使配置是空值也不会转用基类策略。这样自定义模板仍可用自己的静态表面高度，且无需重复绑定或同步配置副本。
 更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
 
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
@@ -84,8 +85,9 @@ Button、IconButton、ToggleButton 和 SplitButton 模板通过 [ButtonSurfaceSt
 两条路径保留各自缺少按压目标时的处理。路径回到默认形状，圆角仍可使用选中半径。
 [AnimatedButtonBorder](AnimatedButtonBorder.cs) 由表面在动画作用域内创建，向同一 `SurfaceOutline` 提交笔画宽度和颜色。
 其换源重建 indication 时使用现有控制器的保留 Surface motion 选项，不能连带取消记忆中的形变。
-IconButton 形状实例重建还会使 ripple 的 focusRingShape 身份改变，须清除旧 indication；首次配置和
+IconButton 通过宿主属性元数据声明形状实例重建还会使 ripple 的 focusRingShape 身份改变，须清除旧 indication；首次配置和
 每帧形变采样不会触发这次清理，详见该组件的 [生命周期说明](../IconButton/INTERNALS.md#外部交互源与形变生命周期)。
+分裂按钮模板已声明使用全宽外角。其子布局需要未经归一化的圆角，形变时沿用这一条件重新排列，无需识别具体子控件。
 背景、描边、阴影、ripple clip 必须共用实际圆角；尺寸变化与 spring 过冲还要归一化轮廓。
 静态目标同样参与归一化，不再依赖是否存在形状动画。内部 CornerShape.Defined 将公开 CornerRadius
 中精确的 1000 值按既有 Full 约定解析为 50%，普通数值保持 DIP；Split 的静止/按压 Full 为 100%，

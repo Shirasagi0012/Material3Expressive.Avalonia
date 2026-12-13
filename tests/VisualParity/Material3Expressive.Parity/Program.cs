@@ -19,18 +19,20 @@ public static class Program
         {
             var root = FindRoot();
             var command = args.FirstOrDefault() ?? "help";
+            var cases = new HashSet<string>(StringComparer.Ordinal);
+            var options = new Dictionary<string, string>(StringComparer.Ordinal);
             for (var i = 1; i < args.Length; i++)
             {
-                if (args[i] is "--refresh-reference" or "--require-equal" or "--require-match") continue;
-                if (args[i] is not ("--case" or "--family" or "--output" or "--directory" or "--reference"))
-                    throw new ArgumentException("Unknown argument: " + args[i]);
-                if (++i >= args.Length || args[i].StartsWith("--")) throw new ArgumentException("Missing option value.");
+                var key = args[i];
+                if (key is "--refresh-reference" or "--require-equal" or "--require-match") continue;
+                if (key is not ("--case" or "--family" or "--output" or "--directory" or "--reference"))
+                    throw new ArgumentException("Unknown argument: " + key);
+                if (++i >= args.Length || args[i].StartsWith("--") || string.IsNullOrWhiteSpace(args[i]))
+                    throw new ArgumentException("Missing value for " + key);
+                if (key == "--case") cases.Add(args[i]);
+                else if (!options.TryAdd(key, args[i])) throw new ArgumentException("Duplicate option: " + key);
             }
-            string? Option(string key)
-            {
-                var i = Array.IndexOf(args, key);
-                return i < 0 ? null : args[i + 1];
-            }
+            string? Option(string key) => options.GetValueOrDefault(key);
             if (args.Contains("--refresh-reference") && command != "prepare-reference")
                 throw new ArgumentException("--refresh-reference belongs to prepare-reference. Ordinary run only consumes prepared references.");
             if (command == "verify-reference")
@@ -43,9 +45,9 @@ public static class Program
             }
             if (command is not ("list" or "prepare-reference" or "run" or "self-test" or "capture-actual" or "recompare"))
             {
-                Console.WriteLine("parity prepare-reference [--case ID|--family FAMILY] [--refresh-reference]\n" +
-                    "parity run [--case ID|--family FAMILY] [--reference SNAPSHOT.json] [--output NEW-DIRECTORY]\n" +
-                    "parity list|self-test|capture-actual [--case ID|--family FAMILY] [--output NEW-DIRECTORY]\n" +
+                Console.WriteLine("parity prepare-reference [--case ID ...] [--family FAMILY] [--refresh-reference]\n" +
+                    "parity run [--case ID ...] [--family FAMILY] [--reference SNAPSHOT.json] [--output NEW-DIRECTORY]\n" +
+                    "parity list|self-test|capture-actual [--case ID ...] [--family FAMILY] [--output NEW-DIRECTORY]\n" +
                     "parity recompare --directory RUN [--output NEW-DIRECTORY]\n" +
                     "parity verify-reference --directory CAPTURE\n" +
                     "run/recompare support --require-match and --require-equal. Read overview.md and samples/*.yaml directly.");
@@ -65,9 +67,7 @@ public static class Program
                 : sourcePlan!.Cases;
             foreach (var m in metadata) m.Validate();
             if (metadata.Select(m => m.Id).Distinct().Count() != metadata.Length) throw new InvalidDataException("Duplicate case in run plan.");
-            var selected = metadata.Where(m => Option("--case") is not { } id || m.Id == id)
-                .Where(m => Option("--family") is not { } family || m.Suite == family).ToArray();
-            if (selected.Length == 0) throw new ArgumentException("No cases matched.");
+            var selected = ScenarioDiscovery.Select(metadata, cases, Option("--family"));
             if (command == "list")
             {
                 foreach (var m in selected) Console.WriteLine($"{m.Id,-30} {m.Suite} / {m.Scenario}");
@@ -254,7 +254,7 @@ public static class Program
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException("Run from inside Material3ExpressiveRefactor.");
+        throw new DirectoryNotFoundException("Run from inside the Material3Expressive repository.");
     }
 
     public static string[] Stability(string first, string second, bool extraImages = false)

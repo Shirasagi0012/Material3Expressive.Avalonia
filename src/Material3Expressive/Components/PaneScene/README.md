@@ -30,7 +30,7 @@ var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
 Display.Scene = strategy.CalculateScene(stack);
 ```
 
-当窗口配置或返回栈改变时重新计算场景。准备动画的窗口需在初始化时调用 `AnimationScope.Initialize(this)`。
+当窗口配置或返回栈改变时重新计算场景。
 
 ## 变体与属性
 

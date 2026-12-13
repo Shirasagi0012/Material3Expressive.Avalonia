@@ -96,6 +96,8 @@ transition.UpdateTarget(2);
 
 运行中的动画被重定向时不会跳变：新动画保留当前值与速度向量继续。若新段选出的规格不是弹簧（`SpringSpec<TValue>`），运行时会改用一支中断弹簧（可见性阈值取自 `VisibilityThresholds.For(converter)`）来完成这次接力；若新规格本身是弹簧则直接使用它。这也是 tween 被打断时不会突兀折返的原因。
 
+本轮授权修正了起始延迟包装的结束速度。原实现转发给子规格，弹簧会返回零。固定 `StartDelayVectorizedAnimationSpec` 沿用接口默认算法，在总时长处采样，因而运行中重定向的弹簧可能留下少量末速度，影响之后的重定向。直接启动的弹簧仍然归零。签名和用法不变。应用若必须从静止开始，可在新一段显式提供零初速度。回退只需恢复包装层的 `GetEndVelocity` 转发。详见 `TransitionBoundaryTest.StartDelay_*`。
+
 速度可从动画状态上读取：`Velocity`（转换为 `TValue`）与 `VelocityVector`（`ReadOnlySpan<double>`，保留 `int`、`Color` 等转换器的未舍入精度）。
 
 ### 目标值与规格的求值时机

@@ -5,27 +5,17 @@ using System.Text;
 
 namespace Material3Expressive.Components;
 
-public partial class SecureTextField
+public partial class SecureTextField : IPasswordProjection
 {
     private AnimationChildScope? _revealScope;
     private CancellationTokenSource? _hideCancellation;
     private int _revealIndex = -1;
     private bool _revealingPreedit;
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == TextObfuscationModeProperty)
-        {
-            if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
-                HideRevealedCharacter();
-            _presenter?.RefreshDisplay();
-        }
-    }
-
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         HideRevealedCharacter();
+        _keyboardRequested = false;
         base.OnLostFocus(e);
     }
 
@@ -37,13 +27,18 @@ public partial class SecureTextField
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        ++_inputEpoch;
+        _keyboardRequested = false;
+        _reportedLayout = null;
         HideRevealedCharacter();
         _revealScope?.Dispose();
         _revealScope = null;
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal void PreeditChanged(string? text)
+    bool IPasswordProjection.UnderlinePreedit => TextObfuscationMode != TextObfuscationMode.RevealLastTyped;
+
+    void IPasswordProjection.PreeditChanged(string? text)
     {
         if (_suppressPreeditReveal || !IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
             HideRevealedCharacter();
@@ -101,7 +96,7 @@ public partial class SecureTextField
 
     // The presenter supplies its composition and caret together with the composed text.
     // A mask represents one code point. Record the UTF-16 source boundary of each display unit.
-    internal (string Text, List<int>? Offsets) ProjectPassword(string source, int caretIndex, string? preeditText)
+    (string Text, List<int>? Offsets) IPasswordProjection.ProjectPassword(string source, int caretIndex, string? preeditText)
     {
         if (TextObfuscationMode == TextObfuscationMode.Visible) return (source, null);
         var offsets = new List<int> { 0 };

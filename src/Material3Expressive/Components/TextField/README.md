@@ -3,7 +3,7 @@
 在原生 Avalonia `TextBox` 上提供 Material Filled / Outlined 外观、浮动标签和内容槽。
 文本、选区、撤销重做和输入法仍由 `TextBox` 管理，无需改用新的编辑控件。
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题、字体和窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题和字体。
 实现与移植依据见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
@@ -222,6 +222,8 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 
 ## 单行输入提交
 
+宿主直接收到 IME 动作时可用 `MaterialTextField.PerformKeyboardAction(field, action)` 触发一次提交并取得处理结果。若平台已合成为 Enter，不需要重复调用。
+
 为 Filled 或 Outlined 原生 TextBox 配置 Avalonia 的 `TextInputOptions.ReturnKeyType`。Next 和 Previous 默认移动焦点，Done 在桌面消费 Enter 并保留焦点。订阅 Go、Send 或 Search 可以直接执行应用动作。未配置处理器且没有默认动作时，按键继续冒泡。
 
 ```csharp
@@ -271,6 +273,8 @@ editor.OutputTransformation = buffer =>
 输入 `ABC123` 后会显示 `ABC-123`。保存、搜索提交、绑定的 `Text` 和共享草稿使用原文。应用设置选区时使用原文的 UTF-16 下标。点击或移动光标时，整段插入的分隔符只有两个可停留的边缘。这个只插入分隔符的示例会复制选区中的显示分隔符。输出回调的选区修改会被丢弃，修改实际选区可使用 `EditingState.Edit`。多个字段可以共享草稿并分别设置输出格式。
 
 #### 给部分显示文本设置样式
+
+建议按完整 Unicode 标量选择样式范围。只给 emoji 的半个代理对设置样式时，编辑器仍保留完整字符，点击和删除结果可能与桌面 Compose 不同。
 
 在同一个输出回调中调用 `AddStyle`，可以给当前显示文本的 UTF-16 半开区间设置字重和纯色前景。例如，Catalog 的订位码保留原文 `ABC123`，显示为 `ABC-`**`123`**。
 
@@ -343,3 +347,7 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 ```
 
 单行编辑器水平滚动。粘贴多行文本时，模型保留原文与 UTF-16 选区，显示时 LF 变为空格，CR 变为零宽字符。多行编辑器使用 Enter 插入换行。运行时切换行数会立即改变键盘与布局行为。与固定 Compose 一样，同一个编辑状态已建立的换行显示转换保留到更换编辑状态或重新挂载。Catalog 的草稿和预订编号分别演示两种配置。
+
+### 单行高度迁移（本轮授权）
+
+自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。

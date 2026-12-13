@@ -6,7 +6,8 @@
 
 ## 整体分层与目录职责
 
-系统采用单向依赖结构，职责划分如下：
+组件之间按实际职责单向依赖。宿主负责组合它知道的子组件，公共呈现器接收配置和局部行为，基础层不能依赖具体组件。
+`dotnet test tests/Material3Expressive.Tests --filter FullyQualifiedName~ComponentDependencyTests` 从已编译程序集的类型引用和 PDB 源路径检查反向依赖及环，失败信息列出每条边的类型。范围是有源码定位的 C# 类型，纯声明、资源键、反射、XAML 模板与外部消费者仍需查调用方和对应夹具。见 [本轮边界决定](DECISIONS.md#46-组件依赖与滚动宿主)。
 
 | 位置 | 核心职责 |
 | --- | --- |
@@ -124,11 +125,12 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 动画系统统一接入底层动画引擎：
 
-- **作用域生命周期**：每个顶层窗口在初始化时调用 `AnimationScope.Initialize(topLevel)` 建立根时钟；控件通过 `AnimationScope.Get(owner)` 接入，并通过 `CreateChild(...)` 为独立动效派生子作用域。
+- **作用域生命周期**：普通窗口按需建立唯一根时钟，自定义时钟通过 `AnimationScope.Initialize(topLevel, source)` 在首次使用前注入；控件通过 `AnimationScope.Get(owner)` 接入，并通过 `CreateChild(...)` 为独立动效派生子作用域。
 - **属性输出**：`scope.BindAnimatedValue(target, property, source)` 以 Animation 优先级贡献采样；源/目标类型不同时使用带纯 `project` 的重载。释放恢复底层值。`SubscribeValue` 适用于绘制失效或普通运行时字段，不用它直接覆写动画目标的 Avalonia 属性。
 - **重组消费的显示值**：`BindFrameCommittedValue` 与 `ScheduleFrameCommit` 共用现有帧末队列，先捕获本批显示值，再执行配置 effect；effect 的写入进入下一批。FAB 高度使用它区分运行时 snap 与已提交显示值，普通直接绘制消费不迁移。不是完整重组或渲染完成屏障。
 - **规格转换**：Token 中的弹簧参数通过规格引用在消费点转换为求值器，支持平滑中断与重定向。
 - **释放保证**：控件从视觉树断开或模板重建时，必须释放关联的子作用域，避免后台时钟泄漏。
+- **无限动画拦截**：`FrameScope.InfiniteAnimationPolicy` 按作用域继承，覆盖 `InfiniteTransition` 和无限规格的帧请求。由多个任务组成的无限效果在发起处用 `RunInfiniteOperationAsync` 包裹，见[拦截无限动画](../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画)。
 - **帧末目标提交**：`AnimationScope.WaitForFrameEndAsync(ct)` 在帧内调用时等待当前采样批次结束，帧间调用时等待下一批次结束；不额外推进动画帧，随作用域及调用方取消。它不等待布局或渲染，也不提供 Compose 重组运行时。下拉刷新箭头通过下述 AfterFrame 模式提交透明度目标。
 - **保留状态的提交模式**：`AnimatedState.Create(owner, value, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart)` 对应固定上游 animateAsState 的帧末提交及先取消后重启。默认重载保留帧前提交与速度接续。导航选择轨迹和搜索顶栏颜色显式采用新模式；不是统一延迟所有动画，具体边界见 ComposeAnimation 的 animated-state 使用说明。
 - **动画推进与停止**：每窗口共享 FrameClock 通过可复用注册直接采样，Task 仅表示运行结果。替换、调用方取消、Scope 结束分别返回 `Interrupted`、`Canceled`、`ScopeEnded`，真实错误继续报告。顺序流程先检查结果再启动下一步；一次性提交用 `WaitForNextFrameAsync`/`WaitForFrameEndAsync` 的 bool，长时间信号等待用 `WaitForSignalAsync`。帧批次、速度接续和清理先于接管的顺序不变，见决定 32。

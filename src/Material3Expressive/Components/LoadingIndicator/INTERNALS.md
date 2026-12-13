@@ -62,8 +62,9 @@ DurationScale 或动画帧不能改变这段 delay；确定测试显式推进两
 
 ## 一致性边界与验证
 
-尚未提供 Compose InfiniteAnimationPolicy 的平台协程上下文拦截入口；现有 DurationScale
-继续由共享环境处理。实际桌面播放、辅助技术客户端、任意用户 polygon/geometry 未全面验证，
+**本轮授权决定**　固定 `LoadingIndicator.kt` 的 `onInfiniteOperation` 在形变和旋转两个任务启动前包裹一次。
+由 effect 的 [FrameScope 策略](../../../../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画) 提供上下文，
+全局旋转的无限帧请求另行经过同一策略。切换模式还要取消尚未提交的新多边形列表。实际桌面播放、辅助技术客户端、任意用户 polygon/geometry 未全面验证，
 不能把默认路径测试推广到所有输入。
 
 [LoadingIndicatorTests](../../../../tests/Material3Expressive.Tests/LoadingIndicatorTests.cs) 覆盖尺寸、

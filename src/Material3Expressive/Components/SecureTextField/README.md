@@ -19,6 +19,27 @@
 假设 DataContext 提供可写 Password；编译绑定需提供对应 `x:DataType`。
 默认 Filled 外观，最后输入的单个字符显示 1500ms，其他字符以 `•` 遮蔽。
 
+## 由应用持有编辑状态
+
+需要跨模板保留选区或由应用撤销时，可以传入一个专用的 `TextFieldState`。未设置时原有 `Text` 绑定和原生撤销保持可用。只选择一种数据源。
+
+```csharp
+var pin = new TextFieldState();
+var field = new SecureTextField
+{
+    EditingState = pin,
+    TextObfuscationMode = TextObfuscationMode.Hidden,
+    InputTransformation = TextFieldInputTransformation.MaxLength(6)
+};
+field.EditingState = null; // 退出该账号并清空控件
+pin.ClearText();
+pin.UndoState.ClearHistory();
+```
+
+`EditingState` 及其撤销记录含有明文。不要把状态传给普通文本框，不要保存快照、记录日志或写入应用恢复数据。移除绑定只清空控件，调用方仍负责清理持有的状态。清理无法保证运行时已经回收旧字符串。
+
+外部状态拥有已提交的文本、带方向的选区和撤销栈。调用 `field.Undo()`、`field.Redo()` 或 `pin.UndoState`，避免通过基类 `TextBox` 调用非虚的撤销方法。换用其他状态会清除当前组合输入和揭示。设为 `null` 后恢复原生撤销及原来的 `UndoLimit`。
+
 ## 变体与属性
 
 ```xml
@@ -49,6 +70,21 @@ RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显�
 迁移为 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰；将 `RevealPassword` 布尔切换改为显示模式。
 若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。
 
+## 键盘与排版
+
+键盘选项使用 Avalonia 的 `TextInputOptions`。默认提示密码键盘，数字 PIN 可设置 `ContentType="Pin"`。其他类型回落到 Password。键盘提示不限制应用粘贴或程序写入，请用 `InputTransformation` 检查数字规则。
+
+```xml
+<m3:SecureTextField xmlns:input="using:Avalonia.Input.TextInput"
+                    input:TextInputOptions.ContentType="Pin"
+                    input:TextInputOptions.ReturnKeyType="Done"
+                    ShowKeyboardOnFocus="False" />
+```
+
+可用 `TextInputOptions.SetLocaleHints(field, ["zh-CN"])` 指定输入语言。控件始终使用单行、敏感输入、关闭建议和自动大写。设置 `ShowKeyboardOnFocus="False"` 后，焦点本身不会建立 IME 客户端。点按或在聚焦后调用 `field.RequestKeyboard()` 可激活本次输入，失焦后恢复延迟。平台不一定显示软键盘。只通过系统键盘输入的应用通常应使用默认值。
+
+在 `TextLayoutChanged` 回调中，可用 `args.Size`、`args.FirstBaseline` 和 `args.Layout` 检查呈现器的实际布局。布局只供回调内同步读取。它可能包含当前可见字符，勿缓存或记录。遮蔽补充字符时，单个遮蔽字形仍可占两个原文 UTF-16 单元。
+
 ## 桌面返回键动作
 
 用 Avalonia 的 `TextInputOptions.ReturnKeyType` 配置两种外观。Next / Previous 默认移动焦点，Done 消费 Enter 并保留焦点。Go / Send / Search 可由应用订阅；未订阅时允许父级继续处理。Default / Return 不触发自定义回调。处理器中可按需调用 `PerformDefaultAction()` 继续默认操作。
@@ -66,7 +102,7 @@ MaterialTextField.SetKeyboardActionHandler(Password, (_, action) =>
 });
 ```
 
-只读输入框保留原生按键路由。动作事件只提供动作类型。Catalog 的两个密码框演示 Enter 移动焦点及提交反馈。
+只读输入框保留原生按键路由。动作事件只提供动作类型。宿主直接收到 IME 动作时可调用 `MaterialTextField.PerformKeyboardAction(field, action)` 并读取是否已处理。平台已经合成为 Enter 时无需再次派发。Catalog 的两个密码框演示 Enter 移动焦点及提交反馈。
 
 ## 使用限制与注意事项
 
@@ -78,3 +114,7 @@ TextField 原有的原生编辑、自动高度和标签动画边界同样适用�
 
 运行 `dotnet run --project src/Material3Expressive.Catalog -- --secure-text-fields` 查看
 [Catalog 示例](../../../Material3Expressive.Catalog/SecureTextFieldDemo.axaml)。
+
+### 单行高度迁移（本轮授权）
+
+自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。

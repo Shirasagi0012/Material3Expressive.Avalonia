@@ -1,7 +1,7 @@
 # Menu
 
 库提供独立 DropdownMenu / DropdownMenuPopup、带开闭动画的 MaterialMenuFlyout，以及 Avalonia 原生 ContextMenu / MenuFlyout / Menu 的 Material 主题。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)并初始化窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 基础用法
 

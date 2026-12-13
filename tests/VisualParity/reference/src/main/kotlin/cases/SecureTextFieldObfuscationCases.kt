@@ -33,7 +33,9 @@ class SecureTextFieldObfuscationCases {
             })
             var enabled by mutableStateOf(true)
             var layout:TextLayoutResult?=null
-            val filter = if (c.action == "pin") InputTransformation.maxLength(6).then(InputTransformation {
+            // Both native and state-backed Avalonia cases share this TextFieldState reference.
+            val pin = c.action == "pin" || c.action == "state-pin"
+            val filter = if (pin) InputTransformation.maxLength(6).then(InputTransformation {
                 if (!asCharSequence().all { it in '0'..'9' }) revertAllChanges()
             }) else null
             host.mount {
@@ -78,7 +80,7 @@ class SecureTextFieldObfuscationCases {
                     number("length",state.text.length.toDouble(),"utf16",definition="secure-field.input-length"),
                     flag("focused",all().any{it.getOrElse(SemanticsProperties.Focused){false}},definition="secure-field.focused"))))))
             }
-            if(c.action=="pin"){
+            if(pin){
                 var time=0L
                 for((name,input) in listOf("one" to "1","reject-letter" to "x","two" to "2",
                     "insert-four" to "3456","reject-seventh" to "7","replace-selection" to "9")){

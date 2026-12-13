@@ -61,8 +61,8 @@ Surface 绘制与 ContentColorFor 复用现有 Foundation，不能据此扩展�
 Scope 从实际 presenter.Child 取得根 AppBar 和 behavior，包含数据模板生成的栏；用户无需重复声明 Scope。
 重应用模板释放旧 Scope 的宿主与 behavior 引用。五槽测量、遍历和 Padding 发布顺序不变。
 
-AppBar 的合成连接读取本组件真实栏位置、ContentPadding 及 FAB/Snackbar 位置；
-它属于 [AppBar 接入](../AppBar/INTERNALS.md)，不是 Scaffold 自己的动画。
+本轮授权将 [主视口选择](Scrolling/AppBarScrollScope.cs)、[嵌套分发](Scrolling/AppBarScrollScope.Dispatch.cs)、[合成连接](Scrolling/AppBarSmoothScrollConnection.cs) 和 [滚动参与者](Scrolling/AppBarScrollParticipant.cs) 归到宿主。它们一起读取实际栏位、ContentPadding、FAB/Snackbar 位置和主视口约束。
+栏的几何、运动参数与消费规则仍归 [AppBar](../AppBar/INTERNALS.md) 和 [SearchBar](../SearchBar/INTERNALS.md)。显式创建的 AppBarScrollScope 同样可独立使用。
 更改正文结构、测量发布时机或槽位移时应同时运行 AppBarCompositionTests / AppBarSmoothScrollTests。
 
 ## 验证范围与限制

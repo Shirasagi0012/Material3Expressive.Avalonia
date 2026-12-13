@@ -2,7 +2,7 @@
 
 `Snackbar` 显示简短消息和可选动作；`SnackbarHost` 结合 `SnackbarHostState` 排队、计时并呈现消息。
 它们是库控件，不是原生通知服务。先完成[公共接入](../../../../docs/GETTING_STARTED.md)，
-在 Window 加载内容前初始化动画作用域。维护说明见 [INTERNALS.md](INTERNALS.md)。
+维护说明见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
 

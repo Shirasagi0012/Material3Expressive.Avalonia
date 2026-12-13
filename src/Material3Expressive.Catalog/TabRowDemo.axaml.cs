@@ -13,7 +13,6 @@ public partial class TabRowDemo : Window
 {
     public TabRowDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         AlbumTabs.ScrollState!.InteractionSource.Interaction += interaction =>
             AlbumDragStatus.Text = interaction switch

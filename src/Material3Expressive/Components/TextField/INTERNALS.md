@@ -28,7 +28,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
 ## 实现职责与约束
 
 - 普通字段由原生 `TextBox`、主题和 `MaterialTextField` 附加属性组成。`StateTextField` 复用装饰模板，另由 `TextFieldState` 保存编辑状态。
-- `TextFieldLayout` 通过 `StateTextField.GetSingleLineViewportHeight` 取得可选的编辑视口高度。默认返回空值，保留原生段落测量。装饰层接收焦点环的控件和交互源，输入控件决定何时连接与移除。
+- `TextFieldLayout` 统一计算单行编辑视口。装饰层接收焦点环的控件和交互源，输入控件决定何时连接与移除。
 - `TextField.axaml` 保留 `PART_TextPresenter` / `PART_ScrollViewer`，原生控件继续管理选区、IME、撤销重做、剪贴板和滚动；修改模板时必须保留这一合约
 - `TextFieldLayout` 在 attach 时连接 owner、presenter 与内容槽，并创建动画作用域；detach 时释放作用域、订阅和无障碍绑定
 - `LeadingIcon` / `TrailingIcon` 及模板接入 Compose 的前后图标槽；任一新值非 null 时使用新槽，
@@ -160,8 +160,8 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 
 这样可以避免空字段在失焦回落途中仅因字号外推而增高。两个后端的空编辑行本身存在度量差异。
 
-同一限制也影响正向过冲：`dynamic.focus.*` 在 160000 µs 的标签/内容几何会与未限制尺寸的
-Compose 不同。内容真正变化时仍重新测量，不冻结布局，不保证任意自定义内容恒高。
+本轮授权下将坐标取整与测量分开。标签容器和内部内容各自居中、取整，编辑器、前后缀和占位符使用同一过冲坐标。
+`dynamic.focus.*` 的 160000 µs 样本已对齐。内容真正变化时仍重新测量，不冻结布局，不保证任意自定义内容恒高。
 回归入口为 `EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots` 和
 `BlurRefocusPreservesContentDrivenSizeAndTypographyBounds`。
 
@@ -222,7 +222,19 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 固定 CommonDecorationBox 暴露的 TextFieldLabelScope 从现有 labelProgress 状态读取原始 Float。模板仅向标签 presenter 写入继承属性 LabelMinimizedProgress，数据上下文仍是调用方传入的标签对象。没有标签时和作用域外的默认值为 1；解除模板连接时清除旧值。双端 text-field-label-scope 将公开值用于标签图形宽度，覆盖三种位置、重叠焦点、反向和源替换。普通字段用例也从标签内容读取该属性。
 
-`text-field-label-scope` 中，连续反向的中间进度仍有差异，两端最终到达同一端点。
+本轮授权下按 `TextFieldImpl.kt` 的 `updateTransition(inputState)` 让标签、占位符和前后缀共享相位。
+原先三个独立的 Animatable 在到达端点时没有保留中断过渡中延迟子动画的终点速度，下一次失焦的曲线随之偏离。
+`text-field-label-scope.{inside,cutout}.reverse` 的 30 个样本中，进度、槽位与事件已对齐。
+外部焦点事件只改变装饰，真实键盘焦点才在 Avalonia 编辑器中画光标。保留该输入边界，因此部分图像仍有差异。
+原生聚焦和反向四例的 42 个样本完整相同。无调用方迁移，若需恢复旧中断曲线可单独回退本次布局改动。
+
+## 单行编辑视口（本轮授权）
+
+固定 AndroidX 与 Core 的 `TextFieldTextLayoutModifier.kt` 用实际首行 `getLineBottom(0)` 防止单行字形裁切。Core 的 `SkikoParagraph.nonAndroid.kt` 取基线与下降部之和并向下取整。
+原先仅搜索框按这个值保留高度，普通、状态和安全字段都按原生行高。相同字体、字号和行限制下的空编辑器因此少了一段下降部。
+
+[视口计算](TextFieldLayout.Metrics.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体保留原生度量。
+只替换原生段落对高度的贡献，仍遵守内容最小值、父级紧约束和更大的自定义槽。回退时可单独撤销本批，恢复只由搜索框提供的内部覆盖。
 
 ## 单行键盘动作
 
@@ -304,4 +316,10 @@ Avalonia 的 `FormattedTextSource` 会把区段长度向上取整到整个字素
 
 Avalonia 12.1.5 的窗口合成器会把普通矩形裁剪记录为开启抗锯齿的圆角矩形。这里在局部绘制命令中回放原生字形及装饰，由即时绘图上下文施加矩形裁剪。竖向裁剪考虑了字体的升部、降部与指定行高，例如设置较小行高时，只有位于裁剪盒内的墨迹会参与局部着色。使用字体回退的完整单行读取实际塑形字体的 Skia 度量。这样，即使字体的彩色图层高于 Avalonia 文本行报告的升部，切换前景仍保留图层边缘及其原有透明度。多行或混合排版中，无法确定参考裁剪范围的片段沿用原生绘制。同一字形段使用相对渐变等应用笔刷时也沿用原生绘制，保留笔刷的坐标。
 
-若字体将两个组合标记绘成多个字形，而 Avalonia 对这些字形只提供同一个来源索引，就无法从该索引判断某个标记对应的具体字形。固定桌面 Core 有时保留这项信息，例如 Segoe UI 中的组合锐音加分音符。此类边界沿用原生绘制，避免把底字误染。只给一个代理单元设置样式时，固定 Core 还可能产生未配对的 UTF-16 单元。Avalonia 在点击、键入、删除或复制时均保持完整标量。
+### 簇内着色和标量边界（本轮授权）
+
+原实现遇到多个字形共享同一来源索引时跳过整个 run 的着色，避免误染底字。固定桌面 Core 在 Roboto 的 `Ae\u0301\u0308B` 上会分别给 é 的右侧和独立的分音符着色。现在仅在遇到此类前景边界时，[OutputGlyphPaint](OutputGlyphPaint.cs) 用同一字体表、上下文、方向、语言与特性请求 HarfBuzz 的 `MonotoneCharacters` 映射。字形数量和每个编号均相同才采用其来源索引，保留原生 glyph、偏移和 advance。无法核对时回到原生绘制。Avalonia 12.1.5 Skia 的 `RestoreCanvas` 在退出裁剪后清空变换缓存，每个着色片段要单独恢复逻辑坐标，避免直接绘入带 DPI 的位图时后续标记重复缩放。回退可以移除字符映射并恢复跳过歧义片段，代价是多个标记的颜色再次丢失。
+
+`state-text-field.cluster-edit.{filled,search}.{high,low,marks}` 比较同一场景坐标的点击、Delete 及原始 UTF-16 单元。对 `A😀B` 的高或低代理单元单独设样式，在 (71, 72) 两边都选中位置 1，删除得到 AB。在 (79, 72) Core 选中 2，删除后为 `0041 d83d 0042`，留下未配对的高代理。Avalonia 选中 3，得到 `0041 d83d de00`。为保护编辑与剪贴板数据，保留本地完整标量，拒绝复现截断。样式、字宽和光标差异继续出现在报告中。应用以整个标量为范围即可避开此分歧。
+
+两个组合标记的选区和删除结果相同。报告的 `stylePerUtf16` 分别来自 Core 的输入样式与原生 TextRun，后者不包含二次绘制的前景，需同时检查实际墨迹。原生行基线与跨后端抗锯齿不宣称逐像素一致。[透明度与分色回归](../../../../tests/Material3Expressive.Tests/OutputClusterForegroundTests.cs) 逐像素对照同一原文的三份原生纯色图，避免把前景色对字体边缘透明度的影响当成位移。

@@ -5,7 +5,7 @@
 
 ## 基础用法
 
-加载 MaterialTheme 并初始化窗口动画作用域后，在有限高度中包裹一个纵向 ScrollViewer：
+加载 MaterialTheme 后，在有限高度中包裹一个纵向 ScrollViewer：
 
 ```xml
 <m3:PullToRefreshBox xmlns="https://github.com/avaloniaui"

@@ -24,7 +24,6 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
     private IDisposable? _shape, _alpha, _surfaceAlpha;
     private IDisposable? _pathContribution;
     private FullScreenSearchShape? _transitionShape;
-    private bool _shapeRemembered;
     private double _shapeDensity;
     protected override bool BypassFlowDirectionPolicies => true;
     static FullScreenSearchBarLayout() => AffectsMeasure<FullScreenSearchBarLayout>(DefaultInputWidthProperty, DefaultInputHeightProperty, VerticalPaddingProperty, InputHorizontalPaddingProperty, InputTopPaddingProperty);
@@ -75,13 +74,14 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
             (offsetY + topPadding) / scale, inputWidth / scale, collapsedHeight / scale);
         _contentBounds = new Rect(offsetX / scale, (offsetY + topPadding + collapsedHeight + bottomPadding) / scale,
             width / scale, content.DesiredSize.Height);
-        // remember(density, fullScreenShape) intentionally captures collapsedShape, while
-        // the input's separate template binding always uses the current collapsed shape.
-        if (!_shapeRemembered || _shapeDensity != scale)
+        // Core rebuilds the dialog subtree when switching between the default and an
+        // explicit shape. Within the explicit branch it remembers the original outline.
+        // Recapture just the outline here so the native editor and focus stay attached.
+        if (_shapeDensity != scale || (_transitionShape is null) != (owner.Shape is null))
         {
             _transitionShape?.Dispose();
             _transitionShape = owner.Shape is { } collapsedShape ? new FullScreenSearchShape(collapsedShape) : null;
-            _shapeRemembered = true; _shapeDensity = scale;
+            _shapeDensity = scale;
             _pathContribution?.Dispose();
             _pathContribution = surface.SetValue(MaterialSurface.ShapeProperty, _transitionShape, BindingPriority.Animation);
         }
@@ -108,7 +108,7 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         _shape?.Dispose(); _shape = null; _alpha?.Dispose(); _alpha = null;
         _surfaceAlpha?.Dispose(); _surfaceAlpha = null;
         _pathContribution?.Dispose(); _pathContribution = null;
-        _transitionShape?.Dispose(); _transitionShape = null; _shapeRemembered = false;
+        _transitionShape?.Dispose(); _transitionShape = null; _shapeDensity = 0;
         base.OnDetachedFromVisualTree(e);
     }
 }

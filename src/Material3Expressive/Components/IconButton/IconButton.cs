@@ -19,6 +19,9 @@ namespace Material3Expressive.Components;
 /// </summary>
 public class IconButton : Button
 {
+    // IconButton.kt passes the shape itself to ripple(focusRingShape = shape).
+    static IconButton() => ButtonSurfaceState.ShapeIndicationProperty.OverrideDefaultValue<IconButton>(true);
+
     /// <summary>An optional shared stream for observing input and emitting feedback interactions.</summary>
     public static readonly StyledProperty<MaterialInteractionSource?> InteractionSourceProperty =
         AvaloniaProperty.Register<IconButton, MaterialInteractionSource?>(nameof(InteractionSource));

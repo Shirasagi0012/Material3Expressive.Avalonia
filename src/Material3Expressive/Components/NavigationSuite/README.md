@@ -50,4 +50,4 @@
 
 ## 使用限制与注意事项
 
-布局需要有限宽高。承载动画的窗口在初始化控件前调用 `AnimationScope.Initialize(this)`。Catalog 的 **Adaptive navigation** 窗口支持调整窗口、手动切换类型、目的地和颜色以及显示或隐藏导航。移植机制与双端验证见 [INTERNALS.md](INTERNALS.md)。
+布局需要有限宽高。Catalog 的 **Adaptive navigation** 窗口支持调整窗口、手动切换类型、目的地和颜色以及显示或隐藏导航。移植机制与双端验证见 [INTERNALS.md](INTERNALS.md)。

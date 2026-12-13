@@ -4,12 +4,13 @@ Scope 管理直接动画、任务、值订阅和动画属性贡献。Material �
 
 ## 建立根环境
 
-在 UI 线程、加载 XAML 或设置 Content **之前**初始化，每个应用 TopLevel 仅一次：
+普通窗口在 UI 线程首次调用 `Get` 或 `GetRoot` 时按需建立环境。需要在加载内容前监听错误时可以提前取得根。
+自定义帧源或延时调度器仍需在首次使用前显式初始化一次。
 
 ```csharp
 public MainWindow()
 {
-    var root = AnimationScope.Initialize(this);
+    var root = AnimationScope.GetRoot(this);
     root.AnimationFailed += (_, failure) =>
         logger.LogError(failure.Exception, "{Host}: {Operation}",
             failure.Host.GetType().Name, failure.OperationLabel);
@@ -21,7 +22,7 @@ public MainWindow()
 
 ### 窗口生命周期的 Scope：`GetRoot`
 
-多个控件共享、需要在某个使用者脱离后继续存在的状态（例如抽屉或导航栏的共享状态），用 `AnimationScope.GetRoot(topLevel)` 取得 `Initialize` 创建的窗口根 Scope，再在其上 `CreateChild("…")`。`GetRoot` 不创建 Scope、不写继承属性，窗口中其他控件 Scope 的父级不受影响；TopLevel 未初始化时抛 `InvalidOperationException`。**不要**对 TopLevel 调用 `Get`：那会在 TopLevel 上创建一个控件 Scope，并让窗口中之后的所有控件 Scope 挂到它下面。
+多个控件共享、需要在某个使用者脱离后继续存在的状态（例如抽屉或导航栏的共享状态），用 `AnimationScope.GetRoot(topLevel)` 取得窗口根 Scope，再在其上 `CreateChild("…")`。`GetRoot` 不创建控件 Scope、不写继承属性，窗口中其他控件 Scope 的父级不受影响。PopupRoot 使用共享所有者时钟的弹层作用域。**不要**对 TopLevel 调用 `Get`：那会在 TopLevel 上创建一个控件 Scope，并让窗口中之后的所有控件 Scope 挂到它下面。
 
 ## 控件与 Scope 归属
 
@@ -160,7 +161,7 @@ Scope 树：
 
 ```mermaid
 flowchart TD
-    Root["窗口根 (Initialize)"] --> A["Get(panel)"]
+    Root["窗口根（首次取用或 Initialize）"] --> A["Get(panel)"]
     A --> B["Get(button)"]
     B --> C["CreateChild(#quot;Ripple#quot;)"]
     B --> P["Get(flyout 内容)<br/>父级为所有者 Scope（D15）"]
@@ -246,6 +247,23 @@ await Animated.SnapToTargetAsync(border, Visual.OpacityProperty);
 ```
 
 属性吸附立即结束当前贡献并读取实际基础目标，即使目标未变也结束。声明、Spec、普通绑定和样式保持原样，未来目标变化继续按声明播放。
+
+## 拦截无限动画
+
+在首次使用前设置 `root.InfiniteAnimationPolicy`。子作用域默认继承，设置独立策略只影响该子树，
+赋回 `null` 恢复继承。策略在 UI 线程上调用，可以用作用域提供的取消令牌异步等待，
+再调用并等待一次 `next()`。直接返回会跳过操作，正在等待该帧的运行报告 `Interrupted`。
+取消调用方和结束作用域仍分别报告 `Canceled` 与 `ScopeEnded`。其他异常仍由运行任务报告。
+
+```csharp
+// 静态截图中跳过无限效果，有限动画照常运行。
+root.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
+```
+
+`InfiniteTransition` 和无限规格的 `Animatable` 在每次请求帧时读取策略。
+`RunInfiniteOperationAsync` 可包住由多个有限动画和普通延时构成的无限效果入口，
+例如 LoadingIndicator 在启动形变与旋转之前执行一次。已被跳过的效果需要重新启动。
+未安装策略时仍由共享时钟直接采样。倍率、普通延时和普通 `NextFrameAsync` 不经过拦截。
 
 ## 测试支持
 

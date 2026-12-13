@@ -2,7 +2,6 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using SmoothScroll.Avalonia.Controls;
 using SmoothScroll.Avalonia.Interaction;
 
@@ -12,7 +11,6 @@ public partial class ScrollBarDemo : Window
 {
     public ScrollBarDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         CanvasViewer.GestureBindings[new ScrollGesture(ScrollInputGesture.MouseLeftDrag)] = ScrollGestureAction.Pan;
         CanvasViewer.ZoomChanged += OnCanvasZoomChanged;

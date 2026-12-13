@@ -3,12 +3,64 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Typography;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class MaterialTextBlockTests
 {
+    [AvaloniaFact]
+    public void TrimmedEdgesKeepEveryLineOnArrangeAndNativeMetricsAreReversible()
+    {
+        var block = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LineHeight = 24, MinLines = 3, Text = "One", Padding = new Thickness(3),
+        };
+        MaterialTextLayoutEventArgs? result = null;
+        block.TextLayoutChanged += (_, e) => result = e;
+        block.Measure(Size.Infinity);
+        // The pinned SkParagraph Roboto probe at 1x: first + last = 19, two lines = 43.
+        Assert.Equal(73, block.DesiredSize.Height);
+        Assert.Equal(67, result!.Size.Height);
+        Assert.Equal(15, result.FirstBaseline);
+        block.Text = "One\nTwo\nThree\nFour";
+        block.Measure(Size.Infinity);
+        Assert.Equal(97, block.DesiredSize.Height);
+        block.Arrange(new Rect(block.DesiredSize));
+        Assert.Equal(4, block.TextLayout.TextLines.Count);
+        Assert.Equal(87, result!.LastBaseline);
+        Assert.Equal(91, block.ParagraphHeight);
+        block.UseNativeLineMetrics = true;
+        block.Measure(Size.Infinity);
+        Assert.Equal(102, block.DesiredSize.Height);
+        block.UseNativeLineMetrics = false;
+        block.Measure(Size.Infinity);
+        Assert.Equal(97, block.DesiredSize.Height);
+    }
+
+    [AvaloniaFact]
+    public void ThemeLineHeightKeepsTheCenteredLineAndFixedParentOffsetsTheBaseline()
+    {
+        var block = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LineHeight = 24, MinLines = 3, Text = "Hi", Height = 120,
+        };
+        block.Measure(Size.Infinity);
+        var bounds = block.ToDisplayBounds(block.TextLayout.HitTestTextRange(0, 2).Single());
+        Assert.Equal(26, bounds.Y); // (120 - 67) / 2, truncated by Placeable
+        Assert.Equal(19, bounds.Height);
+        Assert.Equal((41, 41), MaterialTextBaseline.Read(block, 1));
+        MaterialText.SetStyle(block, new TextStyle { LineHeight = 24 });
+        block.Measure(Size.Infinity);
+        bounds = block.ToDisplayBounds(block.TextLayout.HitTestTextRange(0, 2).Single());
+        Assert.Equal(24, bounds.Y);
+        Assert.Equal(24, bounds.Height);
+        Assert.Equal((42, 42), MaterialTextBaseline.Read(block, 1));
+    }
+
     [AvaloniaFact]
     public void LayoutCallbackUsesOnlyTheFinalAutoSizeAndRetainsScalarResults()
     {
@@ -47,15 +99,22 @@ public class MaterialTextBlockTests
         Assert.False(first.IsLastLineEllipsized);
     }
 
-    [AvaloniaFact]
-    public void MinimumLinesSetTheReportedParagraphHeightInsideAFixedHeightControl()
+    [AvaloniaTheory]
+    [InlineData(true, 72)]
+    [InlineData(false, 67)]
+    public void MinimumLinesSetTheReportedParagraphHeightInsideAFixedHeightControl(bool native, double expected)
     {
-        var block = new MaterialTextBlock { Text = "x", Height = 120, LineHeight = 24, MinLines = 3 };
+        var block = new MaterialTextBlock { Text = "x", Height = 120, LineHeight = 24, MinLines = 3, UseNativeLineMetrics = native };
+        if (!native)
+        {
+            block.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+            block.FontSize = 16;
+        }
         MaterialTextLayoutEventArgs? result = null;
         block.TextLayoutChanged += (_, e) => result = e;
         block.Measure(Size.Infinity);
         Assert.Equal(120, block.DesiredSize.Height);
-        Assert.Equal(72, result!.Size.Height);
+        Assert.Equal(expected, result!.Size.Height);
         Assert.Equal(1, result.LineCount);
     }
 
@@ -78,15 +137,23 @@ public class MaterialTextBlockTests
         Assert.Equal("x", block.Text);
     }
 
-    [AvaloniaFact]
-    public void ContentCanExceedMinimumAndParentCanConstrainIt()
+    [AvaloniaTheory]
+    [InlineData(true, 78, 102)]
+    [InlineData(false, 73, 97)]
+    public void ContentCanExceedMinimumAndParentCanConstrainIt(bool native, double minimum, double fourLines)
     {
-        var block = new MaterialTextBlock { MinLines = 3, LineHeight = 24, Text = "x", Padding = new Thickness(3) };
+        var block = new MaterialTextBlock { MinLines = 3, LineHeight = 24, Text = "x", Padding = new Thickness(3),
+            UseNativeLineMetrics = native };
+        if (!native)
+        {
+            block.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+            block.FontSize = 16;
+        }
         block.Measure(Size.Infinity);
-        Assert.Equal(78, block.DesiredSize.Height);
+        Assert.Equal(minimum, block.DesiredSize.Height);
         block.Text = "a\nb\nc\nd";
         block.Measure(Size.Infinity);
-        Assert.Equal(102, block.DesiredSize.Height);
+        Assert.Equal(fourLines, block.DesiredSize.Height);
         block.Measure(new Size(100, 41));
         Assert.Equal(41, block.DesiredSize.Height);
         block.MaxLines = 2;

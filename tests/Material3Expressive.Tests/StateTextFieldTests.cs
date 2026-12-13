@@ -176,6 +176,29 @@ public class StateTextFieldTests
     }
 
     [AvaloniaFact]
+    public void SecureInputClientDoesNotExposeStateOrAcceptSelectionWrites()
+    {
+        var state = new TextFieldState("protected", new(4, 1));
+        var field = new StateTextField { EditingState = state };
+        MaterialSecureTextField.SetIsSecure(field, true);
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            var client = Assert.IsAssignableFrom<TextInputMethodClient>(request.Client);
+            Assert.False(client.SupportsSurroundingText);
+            Assert.Empty(client.SurroundingText);
+            Assert.Equal(default, client.Selection);
+            var before = state.Selection;
+            client.Selection = new(7, 5);
+            Assert.Equal(before, state.Selection);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ImeSelectionAndSelectAllUseOneUserEdit()
     {
         var state = new TextFieldState("abcdef", new(1, 2));

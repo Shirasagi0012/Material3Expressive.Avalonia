@@ -421,3 +421,32 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 维护者批准 Filled、Outlined 及 Search 在 `OutputTransformation` 内共用 `TextFieldBuffer.AddStyle(TextFieldSpanStyle style, int start, int end)`。支持可空字重与纯色前景，区段使用显示文本的 UTF-16 下标。样式属于每次格式化的结果，草稿和撤销历史只保存源文本。
 
 带有效区段的转换按源选区复制和剪切，并向自动化 Value 提供源文本。既有无样式转换继续导出显示值。固定桌面 Core 的复制取显示选区，项目选择使带样式的预订编号可直接用于应用绑定、剪贴板和自动化。边界规则与上下游依据见 [TextField 的实现记录](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式)。
+
+## 44. 无限效果与无限帧的策略入口
+
+本轮授权决定。固定 UI `InfiniteAnimationPolicy.kt`、动画核心 `SuspendAnimation.kt` 及
+`InfiniteTransition.kt` 拦截无限帧，Material3 `LoadingIndicator.kt` 还拦截两条任务的启动。
+原先只用 DurationScale 无法同时跳过形变、普通延时和旋转。策略随现有 FrameScope 继承，
+可异步观察、推迟或跳过操作。有策略时才为帧使用可等待入口，默认保留 §32 的直接采样。
+不配置策略即可沿用原行为。签名、取消和用法见[动画模块](../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画)。
+
+## 45. 默认窗口动画环境按需建立
+
+本轮授权决定。原先要求所有窗口在加载内容前初始化，避免默认时钟抢在注入时钟前启动。
+应用的多个窗口都在重复这一调用，框架创建的文件选择器甚至需要模板探测缺少时钟的异常。
+普通 TopLevel 首次 `Get` 或 `GetRoot` 现在按需创建唯一环境，弹层沿用所有者时钟。
+显式注入、关闭后的取消、未挂载时拒绝取用、重复初始化报错均保留。可在加载内容前继续显式初始化，
+依赖异常探测的调用方直接改为 `GetRoot`，见[接入说明](GETTING_STARTED.md#mainwindowaxamlcs)。
+
+保留控件作用域按最近祖先继承倍率、策略和取消的契约。仅凭同窗口移动就取消父子关系，
+会失去已配置的子树策略，且改变 Lookahead 和弹层生命周期。共享业务状态继续从窗口根创建独立子作用域。
+
+## 46. 组件依赖与滚动宿主
+
+本轮授权。原先为复用模板、手势和输入路径，较底层的组件会识别特定消费者。起点的程序集引用形成三组环，扩展一个消费者会同时改动提供方与使用方。固定上游中，按钮高度和点击反馈由各组件配置，Surface 绘制传入的高度。嵌套分发的接入点需要了解当前宿主的实际栏和正文。
+
+- [Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md) 读取宿主选定的配置属性，持有本次挂载的动画。普通按钮与 FAB 的高度算法保持独立。更具体的宿主声明优先，移除配置后恢复模板值。
+- [Scaffold](../src/Material3Expressive/Components/Scaffold/INTERNALS.md) 组合应用栏、搜索栏和正文。栏的直接拖动只通过 `IAppBarDragScope` 中断、登记和清理。外层至内层预消费、正文、内层至外层后消费顺序不变。命名空间、公开类型和模板部件名不变。
+- [TextField](../src/Material3Expressive/Components/TextField/INTERNALS.md) 使用编辑客户端和显示投影能力，密码框持有敏感状态和揭示策略。共享单行视口只读取排版所需的度量。
+
+上述方向分别由组件本身提供，无需维护全局组件映射。公开接线不需迁移。需要回退时分别撤销对应批次，保留其行为回归。恢复旧的依赖方向会再次触发组件依赖检查。

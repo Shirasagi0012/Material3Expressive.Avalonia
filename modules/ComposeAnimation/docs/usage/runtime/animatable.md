@@ -56,9 +56,9 @@ if (result.EndReason == AnimationEndReason.Finished)
 
 | 成员 | 签名 | 说明 |
 |---|---|---|
-| `AnimateToAsync` | `Task<AnimationResult<T>> AnimateToAsync(T targetValue, IAnimationSpec<T>? animationSpec = null, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从当前值动画到目标值；`animationSpec` 缺省为弹簧。`block` 每帧回调，参数即 `Animatable<T>` 本身，可读 `Value`/`Velocity` |
-| `AnimateToAsync`（带初速） | `Task<AnimationResult<T>> AnimateToAsync(T targetValue, IAnimationSpec<T>? animationSpec, T initialVelocity, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 显式指定初始速度的重载（此重载中 `animationSpec` 不可省略） |
-| `AnimateDecayAsync` | `Task<AnimationResult<T>> AnimateDecayAsync(T initialVelocity, IDecayAnimationSpec<T> animationSpec, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从初速度开始衰减直至静止，常用于 fling 手势之后；规格见 [动画规格](./animation-specs.md) |
+| `AnimateToAsync` | `Task<AnimationResult<T>> AnimateToAsync(FrameScope scope, T targetValue, IAnimationSpec<T>? animationSpec = null, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从当前值动画到目标值；`animationSpec` 缺省为弹簧。`block` 每帧回调，参数即 `Animatable<T>` 本身，可读 `Value`/`Velocity` |
+| `AnimateToAsync`（带初速） | `Task<AnimationResult<T>> AnimateToAsync(FrameScope scope, T targetValue, IAnimationSpec<T>? animationSpec, T initialVelocity, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 显式指定初始速度的重载（此重载中 `animationSpec` 不可省略） |
+| `AnimateDecayAsync` | `Task<AnimationResult<T>> AnimateDecayAsync(FrameScope scope, T initialVelocity, IDecayAnimationSpec<T> animationSpec, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从初速度开始衰减直至静止，常用于 fling 手势之后；规格见 [动画规格](./animation-specs.md) |
 | `SnapToAsync` | `Task<bool> SnapToAsync(T targetValue, CancellationToken cancellationToken = default)` | 取消在途动画并立即设值；设了边界时先夹取 |
 | `Stop` | `void Stop()` | 原地取消在途动画（不跳到目标），立即返回；是取消信号而非变更，**可以在帧回调中调用** |
 | `StopAsync` | `Task StopAsync()` | 取消并等待动画完全回卷；**不要在帧回调里调用**（会等待自身） |

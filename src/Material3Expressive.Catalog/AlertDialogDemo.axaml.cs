@@ -1,13 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Catalog;
 
 public partial class AlertDialogDemo : Window
 {
-    public AlertDialogDemo() { AnimationScope.Initialize(this); InitializeComponent(); }
+    public AlertDialogDemo() { InitializeComponent(); }
     private void OnOpenAlert(object? sender, RoutedEventArgs e) => Alert.IsOpen = true;
     private void OnOpenCompact(object? sender, RoutedEventArgs e) => Compact.IsOpen = true;
     private void OnCloseCompact(object? sender, RoutedEventArgs e) => Compact.IsOpen = false;

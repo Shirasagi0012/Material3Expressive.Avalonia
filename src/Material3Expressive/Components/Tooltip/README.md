@@ -4,7 +4,7 @@
 
 ## 基础用法
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，在窗口加载内容前初始化动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ```xml
 <StackPanel xmlns="https://github.com/avaloniaui"

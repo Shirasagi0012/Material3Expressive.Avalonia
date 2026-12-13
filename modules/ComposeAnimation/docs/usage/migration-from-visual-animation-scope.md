@@ -115,7 +115,7 @@ private void Animate(float target) => _ = _alpha.AnimateToAsync(AnimationScope.G
 
 ## 10. 检查清单 · Checklist
 
-1. 每个 TopLevel：`VisualAnimationScope.Initialize` → `AnimationScope.Initialize`。
+1. 默认时钟可删除 `VisualAnimationScope.Initialize`。使用自定义时钟时改为首次使用前调用 `AnimationScope.Initialize`。
 2. 删除 `VisualAnimationScope? _motion` 字段及附着/脱离中的 `Create`/`Dispose`；在使用处 `AnimationScope.Get(this)`。
 3. `CreateAnimatable/CreateTransition/CreateInfiniteTransition` → 构造函数（第 4 节），状态对象改为字段初始化。
 4. 每个运行调用加 Scope 第一参数（第 5 节）；`motion.Clock.NextFrameAsync` → `scope.NextFrameAsync`。

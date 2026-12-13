@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Reply;
@@ -13,7 +12,6 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         DataContext = _viewModel;
         Closed += (_, _) => _viewModel.Dispose();

@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Collections.Immutable;
 using System.Text;
 using Avalonia.Input.TextInput;
+using Avalonia.Utilities;
 
 namespace Material3Expressive.Components;
 
@@ -53,6 +54,49 @@ public sealed class TextFieldState : INotifyPropertyChanged
             Commit(buffer, allowMerge: false);
         }
         finally { Volatile.Write(ref _editing, 0); }
+    }
+
+    internal void Subscribe(IWeakEventSubscriber<PropertyChangedEventArgs> subscriber)
+    {
+        WeakEvents.ThreadSafePropertyChanged.Subscribe(this, subscriber);
+        WeakEvents.ThreadSafePropertyChanged.Subscribe(UndoState, subscriber);
+    }
+
+    internal void Unsubscribe(IWeakEventSubscriber<PropertyChangedEventArgs> subscriber)
+    {
+        WeakEvents.ThreadSafePropertyChanged.Unsubscribe(this, subscriber);
+        WeakEvents.ThreadSafePropertyChanged.Unsubscribe(UndoState, subscriber);
+    }
+
+    internal void CommitNativeValue(string text, TextSelection selection, bool allowMerge)
+    {
+        if (Text == text) Publish(text, selection);
+        else Commit(NativeEditBuffer(text, selection), allowMerge);
+    }
+
+    internal TextFieldBuffer NativeEditBuffer(string text, TextSelection range)
+    {
+        var buffer = new TextFieldBuffer(Text, Selection);
+        var removed = Text.Length - text.Length;
+        // A native deletion leaves its cursor at the deletion start. With repeated
+        // characters, a prefix/suffix diff alone would report the wrong occurrence.
+        if (removed > 0 && range.Start == range.End &&
+            Text.AsSpan(0, range.End).SequenceEqual(text.AsSpan(0, range.End)) &&
+            Text.AsSpan(range.End + removed).SequenceEqual(text.AsSpan(range.End)))
+            buffer.Delete(range.End, range.End + removed);
+        else
+        {
+            var left = Math.Min(buffer.OriginalSelection.Start, buffer.OriginalSelection.End);
+            var right = Math.Max(buffer.OriginalSelection.Start, buffer.OriginalSelection.End);
+            if (text != buffer.OriginalText && range.Start == range.End && range.End >= left &&
+                text.Length - range.End == buffer.OriginalText.Length - right &&
+                text.AsSpan(0, left).SequenceEqual(buffer.OriginalText.AsSpan(0, left)) &&
+                text.AsSpan(range.End).SequenceEqual(buffer.OriginalText.AsSpan(right)))
+                buffer.Replace(left, right, text[left..range.End]);
+            else buffer.SetTextIfChanged(text);
+        }
+        buffer.Selection = range;
+        return buffer;
     }
 
     internal void Commit(TextFieldBuffer buffer, bool allowMerge)

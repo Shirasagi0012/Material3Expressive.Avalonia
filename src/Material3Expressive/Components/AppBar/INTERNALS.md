@@ -80,9 +80,9 @@ AppBarOverflowCases（appbar-overflow）和 IconToggleButtonCases（icon-toggle-
 | BottomAppBar、FlexibleBottomAppBar | [BottomAppBar.cs](BottomAppBar.cs)、[AppBarBottomLayout.cs](AppBarBottomLayout.cs)：动作/FAB/自定义内容、排列与隐藏布局 |
 | TopAppBarState / BottomAppBarState、行为配置基线 | [AppBarState.cs](AppBarState.cs)、[AppBarTokenSource.cs](AppBarTokenSource.cs)、[组件 Token](../../Tokens/MaterialTokens.Comp.AppBar.cs) |
 | ScrollBehavior、settleAppBar | [AppBarScrollBehavior.cs](AppBarScrollBehavior.cs)、[AppBarDirectDrag.cs](AppBarDirectDrag.cs)、[AppBarVerticalGesture.cs](AppBarVerticalGesture.cs) |
-| nestedScrollConnection、显式嵌套分发 | [自定义正文分发](AppBarScrollScope.Dispatch.cs)、[栏消费逻辑](AppBarScrollBehavior.cs) |
-| 本地原生滚动接入 | [AppBarScrollScope.cs](AppBarScrollScope.cs)、[AppBarSmoothScrollConnection.cs](AppBarSmoothScrollConnection.cs)：主视口筛选、接入/释放与布局衔接 |
-| 本地合成参与者 | [AppBarScrollParticipant.cs](AppBarScrollParticipant.cs)、[AppBarCompositionVisuals.cs](AppBarCompositionVisuals.cs)：DIP 事务与物理状态桥接、合成输出 |
+| nestedScrollConnection、显式嵌套分发 | [自定义正文分发](../Scaffold/Scrolling/AppBarScrollScope.Dispatch.cs)、[栏消费逻辑](AppBarScrollBehavior.cs) |
+| 本地原生滚动接入 | [AppBarScrollScope.cs](../Scaffold/Scrolling/AppBarScrollScope.cs)、[AppBarSmoothScrollConnection.cs](../Scaffold/Scrolling/AppBarSmoothScrollConnection.cs)：主视口筛选、接入/释放与布局衔接 |
+| 本地合成参与者 | [AppBarScrollParticipant.cs](../Scaffold/Scrolling/AppBarScrollParticipant.cs)、[AppBarCompositionVisuals.cs](AppBarCompositionVisuals.cs)：DIP 事务与物理状态桥接、合成输出 |
 
 <a id="配置组织试点2026-10-05"></a>
 

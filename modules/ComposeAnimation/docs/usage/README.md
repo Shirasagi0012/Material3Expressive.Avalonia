@@ -50,10 +50,9 @@ xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
 ```
 
 ```csharp
-// Window 构造函数：必须在 InitializeComponent 之前建立根环境
+// 使用默认帧源时，窗口按需建立根环境。
 public MainWindow()
 {
-    AnimationScope.Initialize(this);
     InitializeComponent();
 }
 

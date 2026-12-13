@@ -83,7 +83,8 @@ public sealed class TextLinkHost : Control
         var padding = paragraph.UseLayoutRounding
             ? LayoutHelper.RoundLayoutThickness(paragraph.Padding, LayoutHelper.GetLayoutScale(paragraph))
             : paragraph.Padding;
-        var overflow = Math.Min(0, paragraph.Bounds.Height - layout.Height);
+        var material = paragraph as MaterialTextBlock;
+        var overflow = Math.Min(0, paragraph.Bounds.Height - (material?.ParagraphHeight ?? layout.Height));
         var top = padding.Top + (paragraph.VerticalAlignment switch
         {
             VerticalAlignment.Center => overflow / 2,
@@ -121,7 +122,7 @@ public sealed class TextLinkHost : Control
                 var end = Math.Min(visibleEnd, position);
                 if (end <= start) continue;
                 var regions = layout.HitTestTextRange(start, end - start)
-                    .Select(r => r.Translate(origin).Intersect(new Rect(paragraph.Bounds.Size)).TransformToAABB(matrix))
+                    .Select(r => (material?.ToDisplayBounds(r) ?? r).Translate(origin).Intersect(new Rect(paragraph.Bounds.Size)).TransformToAABB(matrix))
                     .Where(r => r.Width > 0 && r.Height > 0).ToArray();
                 if (regions.Length == 0) continue;
                 visible.Add(link);

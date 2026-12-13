@@ -1,6 +1,5 @@
 using System;
 using Avalonia.Controls;
-using ComposeAnimation;
 
 namespace Material3Expressive.Catalog;
 
@@ -10,7 +9,6 @@ public partial class NumericUpDownDemo : Window
 
     public NumericUpDownDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
 

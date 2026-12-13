@@ -27,7 +27,8 @@ internal sealed partial class TextFieldLayout
         ReplaceInteractionSource();
         _owner!.GotFocus += NativeGotFocus;
         _owner.LostFocus += NativeLostFocus;
-        if (_owner is not SecureTextField) _owner.KeyDown += ReturnKeyDown;
+        // Editors may already consume Enter in their class handler. Only unhandled keys reach this route.
+        _owner.KeyDown += ReturnKeyDown;
         _owner.PropertyChanged += PopupFocusChanged;
         _owner.AddHandler(InputElement.PointerPressedEvent, NativePointerPressed, RoutingStrategies.Bubble, true);
         _owner.AddHandler(InputElement.PointerReleasedEvent, NativePointerReleased, RoutingStrategies.Tunnel, true);

@@ -4,7 +4,7 @@
 
 ## 基础用法
 
-加载 `MaterialTheme`，窗口按项目约定初始化动画作用域后使用：
+先加载 `MaterialTheme`。
 
 ```xml
 <m3:DockedSearchBar xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
@@ -141,13 +141,10 @@ null 使用原有 `CornerRadius`。`AppBarWithSearch.Shape` 定义内部搜索�
 </m3:SearchBar>
 ```
 
-全屏两种变体把 `Shape` 作为收起形状：输入裁剪始终跟随当前 Shape，动画表面在进度小于 0.5
-使用本次打开时记住的 Shape，达到 0.5 切换为矩形。运行中替换 Shape 不更新这个已记住的表面；
-关闭重开或密度变化后重新捕获。即使显式设置 50% 圆角，也按自定义形状分支处理；
-只有默认 Full 形状按上游从 28 DIP 连续收为矩形。Catalog 各搜索弹层示例提供“切角 / 默认形状”切换。
-
-已知边界：打开期间从默认 Shape 切为自定义 Shape，固定 Core 的表面更新与上述本地记忆行为仍有差异；
-关闭后设置并重新打开可重新捕获。切角之间的替换已验证；此默认到自定义的运行中迁移尚未达到双端一致。
+全屏两种变体都用当前 `Shape` 裁剪输入。动画表面在默认与显式形状之间切换时同步更新，
+输入焦点不变。两种显式形状之间替换时，表面继续使用进入显式分支时的轮廓，重开或密度变化后重新取得。
+显式形状（包括 50% 圆角）在进度达到 0.5 时切换为矩形。默认 Full 从 28 DIP 连续收为矩形。
+Catalog 搜索弹层示例提供“切角 / 默认形状”切换。若需整次打开沿用默认外观，可在关闭后再设置 `Shape`。
 
 `MaterialInteraction.FocusFeedback="InsetRing"` 为新版输入启用键盘内缩焦点环；可继承容器配置，圆角跟随输入的 `CornerRadius`，描边颜色和尺寸沿用共享焦点环配置。Catalog 搜索弹层示例可切换焦点反馈。
 
@@ -173,7 +170,7 @@ null 使用原有 `CornerRadius`。`AppBarWithSearch.Shape` 定义内部搜索�
 
 全屏的 `WindowInsets` 为物理左/上/右/下安全边距，桌面默认零；排除祖先已经消费的边距，再把消费结果传递给嵌套内容。顶部边距随进度插值，左右和底部边距保留上游布局顺序。全屏内的空白区域不会触发外部关闭。contained 表面默认 SurfaceContainerLow，输入颜色由输入槽配置。
 
-`new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到已初始化动画作用域的窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。
+`new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。
 
 `CreateWithGap(initialValue)` 改用 DefaultSpatial 展开、FastSpatial 收起，内容进入为 50ms 延迟后的 100ms 淡入，退出为 100ms 淡出；`CreateContained(initialValue)` 的主进度两个方向均为 FastSpatial。两个工厂的运动配置继续响应主题 Token。
 

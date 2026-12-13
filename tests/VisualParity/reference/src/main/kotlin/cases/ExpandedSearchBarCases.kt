@@ -216,9 +216,9 @@ class ExpandedSearchBarCases {
                     at(272000,368000,544000)
                     return
                 }
-                if(c.action=="replace-shape") {
+                if(c.action=="replace-shape" || c.action=="reset-shape") {
                     change(1000,"partial"){scope.launch{state.snapTo(.25f)}};at(16000)
-                    change(17000,"replace-shape"){shapeKind="percent"};at(32000)
+                    change(17000,c.action){shapeKind=if(c.action=="reset-shape")"none" else "percent"};at(32000)
                     change(33000,"half"){scope.launch{state.snapTo(.5f)}};at(48000)
                     change(49000,"reverse"){scope.launch{state.snapTo(.25f)}};at(64000)
                     change(65000,"close"){scope.launch{state.snapTo(0f)}};at(80000)

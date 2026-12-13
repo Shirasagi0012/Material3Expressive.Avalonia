@@ -53,7 +53,7 @@ public sealed class AnimationScopeChangedEventArgs : RoutedEventArgs
 
 /// <summary>
 /// Owns animation work, samples and children within a fixed TopLevel environment. Obtain a
-/// control's scope with <see cref="Get"/>; the window root comes from <see cref="Initialize(TopLevel, IFrameSource?)"/>.
+/// control's scope with <see cref="Get"/>; obtain the shared root with <see cref="GetRoot"/>.
 /// </summary>
 public class AnimationScope : FrameScope
 {
@@ -61,7 +61,7 @@ public class AnimationScope : FrameScope
     /// How a scope is created and what ends it.
     /// <code>
     /// Kind       created by                  parent              ends on                          rebuilt by drain
-    /// Root       Initialize                  none                window Closed                    no
+    /// Root       Resolve or Initialize       none                window Closed                    no
     /// PopupRoot  Resolve (popup TopLevel)    parent TopLevel's   popup Closed / visual detach     no
     /// Owned      Get                         ancestor or root    drain (detach/move), parent end  yes (stale -> Kept/Replaced/Ended/Superseded/Deferred)
     /// Child      CreateChild                 creating scope      Dispose, parent end              no
@@ -171,6 +171,13 @@ public class AnimationScope : FrameScope
 
     public event EventHandler<AnimationFailureEventArgs>? AnimationFailed;
 
+    /// <inheritdoc/>
+    public override InfiniteAnimationPolicy? InfiniteAnimationPolicy
+    {
+        get => field ?? _parent?.InfiniteAnimationPolicy;
+        set { VerifyActive(); field = value; }
+    }
+
     /// <summary>
     /// Inherited playback duration multiplier, multiplied by the host's attached
     /// <see cref="DurationScaleProperty"/>. Raw frame timestamps are unchanged. A value set here on a
@@ -210,20 +217,16 @@ public class AnimationScope : FrameScope
     }
 
     /// <summary>
-    /// Returns the existing root scope that <see cref="Initialize(TopLevel, IFrameSource?)"/> created
-    /// for <paramref name="host"/>: a window-lifetime scope that survives any one control detaching
-    /// and ends when the TopLevel closes. It creates no scope and writes no inherited property, so
-    /// unlike <see cref="Get"/> on a TopLevel it does not reparent the window's control scopes. Use
-    /// <see cref="CreateChild"/> on it for state shared by several consumers. Throws
-    /// <see cref="InvalidOperationException"/> when <paramref name="host"/> has no environment.
+    /// Returns the shared environment without creating a control-owned scope or changing
+    /// descendants' parent scopes. Ordinary windows get a default environment on first access.
+    /// To provide a custom source, call <see cref="Initialize(TopLevel, IFrameSource?)"/> before
+    /// loading content. Popups share the owner's clock and end with their own presentation.
     /// </summary>
     public static AnimationScope GetRoot(TopLevel host)
     {
         ArgumentNullException.ThrowIfNull(host);
         Dispatcher.UIThread.VerifyAccess();
-        return Roots.TryGetValue(host, out var root) && root._kind == Kind.Root
-            ? root
-            : throw new InvalidOperationException("This TopLevel has no animation environment; call AnimationScope.Initialize first.");
+        return Resolve(host);
     }
 
     /// <summary>
@@ -532,7 +535,9 @@ public class AnimationScope : FrameScope
             host.Closed += root.OnClosed;
             return root;
         }
-        throw new InvalidOperationException("Call AnimationScope.Initialize(topLevel, clock) before loading or setting its content.");
+        if (host is PopupRoot)
+            throw new InvalidOperationException("A popup must have an owner before it can share an animation environment.");
+        return Initialize(host);
     }
 
     // ---- Stale marking, drain and rebuild -------------------------------------------------------

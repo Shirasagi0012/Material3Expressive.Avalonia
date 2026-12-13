@@ -128,22 +128,30 @@ public class StyledClusterEditingTests
     }
 
     [AvaloniaTheory]
-    [InlineData(1, 2)]
-    [InlineData(2, 3)]
-    public async Task AStyleOnOneSurrogateKeepsTheEmojiIntactForPointerKeyboardAndClipboard(int start, int end)
+    [InlineData(1, 2, false)]
+    [InlineData(2, 3, false)]
+    [InlineData(1, 2, true)]
+    [InlineData(2, 3, true)]
+    public async Task AStyleOnOneSurrogateKeepsTheEmojiIntactForPointerKeyboardAndClipboard(int start, int end, bool search)
     {
         using var clock = new MotionTestClockScope();
         const string text = "A😀B";
-        var field = new StateTextField { EditingState = new TextFieldState(text), OutputTransformation = b =>
+        StateTextField field = search ? new SearchBarInputField { State = new SearchBarState() } : new StateTextField();
+        field.EditingState = new TextFieldState(text);
+        field.OutputTransformation = b =>
         {
             if (b.Length >= end) b.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = Colors.Red }, start, end);
-        }};
+        };
         var window = DialogTests.Show(field);
         try
         {
             field.Focus();
             ClickTrailingHalf(window, field, 1, 3);
             Assert.Equal(new TextSelection(3, 3), field.EditingState.Selection);
+            Press(window, Key.Delete, PhysicalKey.Delete);
+            Assert.Equal("A😀", field.Text);
+            Press(window, Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
+            Assert.Equal((text, new TextSelection(3, 3)), (field.Text, field.EditingState.Selection));
             Press(window, Key.Left, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
             Assert.Equal(new TextSelection(3, 1), field.EditingState.Selection);
             Press(window, Key.C, PhysicalKey.C, RawInputModifiers.Control);

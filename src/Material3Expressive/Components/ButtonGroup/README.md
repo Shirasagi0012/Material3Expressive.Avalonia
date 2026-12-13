@@ -5,7 +5,7 @@
 
 ## 基本使用
 
-在已加载 Material 主题、初始化窗口动画作用域的应用中：
+在已加载 Material 主题的应用中：
 
 ```xml
 <UserControl xmlns="https://github.com/avaloniaui"

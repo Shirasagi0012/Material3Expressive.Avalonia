@@ -139,14 +139,8 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     )
     {
         VerifyRun(scope);
-        var initialVelocity = AnimationVector.From(_internalState.VelocityVector);
-        var animation = new TargetBasedAnimation<T>(
-            animationSpec ?? _defaultSpringSpec,
-            _converter,
-            Value,
-            targetValue,
-            initialVelocityVector: initialVelocity);
-        return scope.Track(() => RunAnimationAsync(scope, animation, initialVelocity, block, priority, cancellationToken));
+        return RunTargetAsync(scope, targetValue, animationSpec, AnimationVector.From(_internalState.VelocityVector),
+            block, priority, cancellationToken);
     }
 
     /// <summary>Starts an animation with an explicitly supplied initial velocity.</summary>
@@ -161,15 +155,21 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     )
     {
         VerifyRun(scope);
-        var initialVelocityVector = new AnimationVector(_converter.Dimension);
-        _converter.To(initialVelocity, initialVelocityVector.AsSpan());
-        var anim = new TargetBasedAnimation<T>(
-            animationSpec ?? _defaultSpringSpec,
-            _converter,
-            Value,
-            targetValue,
-            initialVelocity);
-        return scope.Track(() => RunAnimationAsync(scope, anim, initialVelocityVector, block, priority, cancellationToken));
+        return RunTargetAsync(scope, targetValue, animationSpec, ToVector(initialVelocity), block, priority, cancellationToken);
+    }
+
+    private Task<AnimationResult<T>> RunTargetAsync(
+        FrameScope scope,
+        T targetValue,
+        IAnimationSpec<T>? animationSpec,
+        AnimationVector initialVelocity,
+        Action<Animatable<T>>? block,
+        MutatePriority priority,
+        CancellationToken cancellationToken)
+    {
+        var animation = new TargetBasedAnimation<T>(animationSpec ?? _defaultSpringSpec, _converter,
+            Value, targetValue, initialVelocityVector: initialVelocity);
+        return scope.Track(() => RunAnimationAsync(scope, animation, initialVelocity, block, priority, cancellationToken));
     }
 
     /// <summary>
@@ -188,9 +188,8 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     {
         VerifyRun(scope);
         ArgumentNullException.ThrowIfNull(animationSpec);
-        var initialVelocityVector = new AnimationVector(_converter.Dimension);
-        _converter.To(initialVelocity, initialVelocityVector.AsSpan());
-        var anim = new DecayAnimation<T>(animationSpec, _converter, Value, initialVelocity);
+        var initialVelocityVector = ToVector(initialVelocity);
+        var anim = new DecayAnimation<T>(animationSpec, _converter, Value, initialVelocityVector: initialVelocityVector);
         return scope.Track(() => RunAnimationAsync(scope, anim, initialVelocityVector, block, priority, cancellationToken));
     }
 

@@ -75,7 +75,7 @@ Row 支持 RTL 的逻辑起点，Column 从上到下、横向对齐逻辑起点�
 
 本目录提供库控件 `TopAppBar` 及六种顶部变体、`BottomAppBar` / `FlexibleBottomAppBar`，
 以及可选的滚动状态和 `AppBarScrollScope`。栏内按钮仍使用普通事件和命令。
-首次使用请完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题及 TopLevel 动画初始化。
+首次使用请完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 最小示例
 

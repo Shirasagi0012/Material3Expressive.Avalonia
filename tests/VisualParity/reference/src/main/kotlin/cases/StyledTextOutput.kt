@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.*
@@ -19,7 +20,7 @@ import androidx.compose.ui.unit.*
 import java.awt.datatransfer.DataFlavor
 import kotlinx.serialization.Serializable
 
-@Serializable data class StyledOutputConfig(val kind: String)
+@Serializable data class StyledOutputConfig(val kind: String, val cluster: String? = null)
 
 internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
     val c = writer.readConfig<StyledOutputConfig>()
@@ -90,8 +91,40 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
                 number("lineWidth", (layout.getLineRight(0) - layout.getLineLeft(0)) / scale, definition = "text.advance-width"),
                 number("baseline", layout.firstBaseline / scale, definition = "text.first-baseline")
             )
+            if (c.cluster != null) readings.add(text("codeUnits", state.text.toString().toCharArray()
+                .joinToString(" ") { it.code.toString(16).padStart(4, '0') }, "text", "editor.utf16-units"))
             if (copied != null) readings.add(text("clipboard", copied, "text", "clipboard.plain-text"))
             writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", "editor", null, readings))))
+        }
+        if (c.cluster != null) {
+            val original = if (c.cluster == "marks") "Ae\u0301\u0308B" else "A😀B"
+            state.setTextAndPlaceCursorAtEnd(original)
+            output = OutputTransformation {
+                if (asCharSequence().toString() != original) return@OutputTransformation
+                if (c.cluster == "marks") {
+                    addStyle(SpanStyle(color = red), 2, 3)
+                    addStyle(SpanStyle(color = blue), 3, 4)
+                } else {
+                    val start = if (c.cluster == "high") 1 else 2
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = red), start, start + 1)
+                }
+            }
+            sample("styled", 0)
+            for ((time, x) in listOf(16000L to 71, 640000L to 79)) {
+                host.advanceTo(time)
+                state.setTextAndPlaceCursorAtEnd(original)
+                host.draw()
+                val point = Offset(x.toFloat(), 72f)
+                host.input("move", point)
+                host.input("down", point)
+                host.input("up", point)
+                sample("click-$x", time)
+                host.advanceTo(time + 16000)
+                host.scene.sendKeyEvent(KeyEvent(Key.Delete, KeyEventType.KeyDown))
+                host.scene.sendKeyEvent(KeyEvent(Key.Delete, KeyEventType.KeyUp))
+                sample("delete-$x", time + 16000)
+            }
+            return
         }
         sample("plain-code", 0)
         host.advanceTo(16000)

@@ -710,10 +710,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     void IInteractionPresenter.ResetMotion()
     {
-        _buttonElevation?.Dispose();
-        _buttonElevation = null;
-        _fabElevation?.Dispose();
-        _fabElevation = null;
+        _elevationPlayback?.Dispose();
+        _elevationPlayback = null;
         ResetShapeMotion();
         _animatedBorder?.Dispose();
         _animatedBorder = null;
@@ -775,7 +773,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
             cornerRadius = new(cornerRadius.TopRight, cornerRadius.TopLeft, cornerRadius.BottomLeft, cornerRadius.BottomRight);
         // Optical centering consumes unnormalized corners: they can change even while the
         // painted outline remains at its size limit.
-        if (Child is SplitButtonOpticalLayout optical) optical.InvalidateArrange();
+        if (ButtonSurfaceState.GetSplitOuterCorners(this)) Child?.InvalidateArrange();
         if (_chrome.CornerRadius == cornerRadius)
             return false;
 

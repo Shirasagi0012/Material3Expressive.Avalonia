@@ -27,6 +27,22 @@ public class TransitionBoundaryTest
     }
 
     [Fact]
+    public void StartDelay_SamplesTerminalVelocityAtDurationInsteadOfSnappingTheWrappedSpring()
+    {
+        var spring = new SpringSpec<float>(.6f, 800, .01f);
+        var direct = new TargetBasedAnimation<float>(spring, new FloatConverter(), 0, 1, 0);
+        var delayed = new TargetBasedAnimation<float>(
+            new StartDelayAnimationSpec<float>(spring, Ms(49)), new FloatConverter(), 0, 1, 0);
+
+        // Fixed Core StartDelayVectorizedAnimationSpec inherits the vector default.
+        // The underlying FloatSpringSpec separately overrides its end velocity to zero.
+        Assert.Equal(Ms(333), delayed.Duration);
+        Assert.Equal(0, direct.GetVelocity(direct.Duration));
+        Assert.Equal(.040660225f, delayed.GetVelocity(delayed.Duration), 6);
+        Assert.Equal(delayed.GetVelocity(delayed.Duration), delayed.GetVelocity(Ms(800)));
+    }
+
+    [Fact]
     public void FiniteSpecs_DispatchThroughBothInterfaces()
     {
         IFiniteAnimationSpec<double>[] specs =

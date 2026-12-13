@@ -49,35 +49,10 @@ public partial class StateTextField
         var text = Text ?? string.Empty;
         var range = new TextSelection(SelectionStart, SelectionEnd);
         if (text == EditingState.Text && range == EditingState.Selection) return;
-        var buffer = NativeEditBuffer(text, range);
+        var buffer = EditingState.NativeEditBuffer(text, range);
         var nativeChangedText = text != EditingState.Text;
         try { CommitUserEdit(buffer, nativeChangedText); }
         catch { ApplyValue(EditingState.Text, EditingState.Selection, correctNativeEdit: true); throw; }
-    }
-
-    private TextFieldBuffer NativeEditBuffer(string text, TextSelection range)
-    {
-        var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
-        var removed = EditingState.Text.Length - text.Length;
-        // A native deletion leaves its cursor at the deletion start. With repeated
-        // characters, a prefix/suffix diff alone would report the wrong occurrence.
-        if (removed > 0 && range.Start == range.End &&
-            EditingState.Text.AsSpan(0, range.End).SequenceEqual(text.AsSpan(0, range.End)) &&
-            EditingState.Text.AsSpan(range.End + removed).SequenceEqual(text.AsSpan(range.End)))
-            buffer.Delete(range.End, range.End + removed);
-        else
-        {
-            var left = Math.Min(buffer.OriginalSelection.Start, buffer.OriginalSelection.End);
-            var right = Math.Max(buffer.OriginalSelection.Start, buffer.OriginalSelection.End);
-            if (text != buffer.OriginalText && range.Start == range.End && range.End >= left &&
-                text.Length - range.End == buffer.OriginalText.Length - right &&
-                text.AsSpan(0, left).SequenceEqual(buffer.OriginalText.AsSpan(0, left)) &&
-                text.AsSpan(range.End).SequenceEqual(buffer.OriginalText.AsSpan(right)))
-                buffer.Replace(left, right, text[left..range.End]);
-            else buffer.SetTextIfChanged(text);
-        }
-        buffer.Selection = range;
-        return buffer;
     }
 
     private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)

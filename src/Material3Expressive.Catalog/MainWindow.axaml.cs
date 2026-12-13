@@ -1,4 +1,3 @@
-using ComposeAnimation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -14,7 +13,6 @@ public partial class MainWindow : Window
 {
     public MainWindow()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         InitializeScaffold();
         InitializeRailDiagnostics();

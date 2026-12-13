@@ -1,7 +1,6 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 
@@ -19,7 +18,6 @@ public partial class PickerDialogDemo : Window
 
     public PickerDialogDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         _range = new(_date, _date?.AddDays(7));
         ShowCommitted();

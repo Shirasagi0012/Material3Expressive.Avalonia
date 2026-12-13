@@ -25,8 +25,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         {
             ArgumentNullException.ThrowIfNull(value);
             if (value == _state) return;
-            WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state, this);
-            WeakEvents.ThreadSafePropertyChanged.Unsubscribe(_state.UndoState, this);
+            _state.Unsubscribe(this);
             SetAndRaise(EditingStateProperty, ref _state, value);
             InvalidateOutput();
             SubscribeState();
@@ -53,8 +52,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
 
     private void SubscribeState()
     {
-        WeakEvents.ThreadSafePropertyChanged.Subscribe(_state, this);
-        WeakEvents.ThreadSafePropertyChanged.Subscribe(_state.UndoState, this);
+        _state.Subscribe(this);
         UpdateHistoryAvailability();
     }
 
@@ -107,11 +105,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
     private void CommitNativeValue(bool allowMerge = false)
     {
         if (_applying || _nativeChange != 0 || _state is null) return;
-        var text = Text ?? string.Empty;
-        var selection = new TextSelection(SelectionStart, SelectionEnd);
-        if (_state.Text == text) { _state.Publish(text, selection); return; }
-        var buffer = NativeEditBuffer(text, selection);
-        _state.Commit(buffer, allowMerge);
+        _state.CommitNativeValue(Text ?? string.Empty, new(SelectionStart, SelectionEnd), allowMerge);
     }
 
     // Native editing updates Text, caret and the two endpoints separately inside one input event.

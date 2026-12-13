@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 
 namespace Material3Expressive.Catalog;
 
@@ -12,7 +11,6 @@ public partial class ButtonGroupDemo : Window
 {
     public ButtonGroupDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
 

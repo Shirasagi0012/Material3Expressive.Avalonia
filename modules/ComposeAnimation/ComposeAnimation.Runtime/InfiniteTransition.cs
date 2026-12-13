@@ -135,7 +135,7 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
                     SetRunning(false);
                     Notify(nameof(PlayTime));
                 });
-            }, mutationToken: token);
+            }, mutationToken: token, infinite: true);
         _activeLoop = driver;
         playback = scope.RegisterPlaybackChanged(this, static animation => animation.WakeLoop());
         var zeroScale = EffectiveDurationScale(scope.EffectiveDurationScale) == 0;

@@ -1,7 +1,7 @@
 # ListItem / SegmentedListItem
 
 两个库内控件提供普通列表行和带分组圆角的列表行。
-先按[公共接入](../../../../docs/GETTING_STARTED.md)安装 MaterialTheme、字体和 TopLevel 动画作用域。
+先按[公共接入](../../../../docs/GETTING_STARTED.md)安装 MaterialTheme 和字体。
 
 ## 基础用法
 

@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 
 namespace Material3Expressive.Catalog;
 
@@ -8,7 +7,6 @@ public partial class CommandBarDemo : Window
 {
     public CommandBarDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
 

@@ -1,7 +1,7 @@
 # ExposedDropdownMenu
 
 独立的字段下拉菜单组合。输入文本、选择结果和展开状态由应用分别管理，支持可编辑和只读字段。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)并初始化窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 基础用法
 

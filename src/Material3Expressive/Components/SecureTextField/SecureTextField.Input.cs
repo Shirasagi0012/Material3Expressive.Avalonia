@@ -22,6 +22,13 @@ public partial class SecureTextField
 
     private bool _suppressPreeditReveal;
 
+    private bool TransformInput(TextFieldBuffer buffer)
+    {
+        var epoch = _inputEpoch;
+        InputTransformation!.TransformInput(buffer);
+        return epoch == _inputEpoch;
+    }
+
     private void FilterReplacement(string? input, int start, int end, bool allowEmpty = false)
     {
         var replacement = MaterialTextField.SanitizeInputText(this, input) ?? string.Empty;
@@ -33,7 +40,7 @@ public partial class SecureTextField
         buffer.Replace(start, end, replacement);
         buffer.Selection = new(start + replacement.Length, start + replacement.Length);
         var proposed = buffer.ToString();
-        InputTransformation!.TransformInput(buffer);
+        if (!TransformInput(buffer)) return;
         if (replacement.Length > 0 && buffer.ToString() == proposed)
         {
             // Keep the native typing and paste undo groups when the filter accepts the text.
@@ -63,6 +70,7 @@ public partial class SecureTextField
 
     internal bool FilterPreedit(TextInputMethodClient inner, string text, int? cursor)
     {
+        using var edit = new NativeEdit(this);
         if (IsReadOnly || !IsEffectivelyEnabled) return false;
         var committed = Text ?? string.Empty;
         var previous = _presenter?.PreeditText ?? string.Empty;
@@ -82,7 +90,7 @@ public partial class SecureTextField
         var next = start + Math.Clamp(cursor ?? text.Length, 0, text.Length);
         buffer.Selection = new(next, next);
         var proposed = buffer.ToString();
-        InputTransformation!.TransformInput(buffer);
+        if (!TransformInput(buffer)) return true;
         if (buffer.ToString() == proposed && buffer.Selection == new TextSelection(next, next))
         {
             _suppressPreeditReveal = buffer.Changes.Count != 1 || buffer.Changes[0].Range != new TextSelection(start, start + 1);
@@ -131,7 +139,7 @@ public partial class SecureTextField
         var buffer = new TextFieldBuffer(Text ?? string.Empty, original);
         buffer.Delete(start, end);
         buffer.Selection = new(start, start);
-        InputTransformation!.TransformInput(buffer);
+        if (!TransformInput(buffer)) return;
         CommitFilteredInput(buffer);
     }
 
@@ -148,17 +156,26 @@ public partial class SecureTextField
         _presenter?.MoveCaretToTextPosition(selection.End);
     }
 
-    internal void FilterSelection(TextSelection original)
+    internal void SelectAllFromIme(TextInputMethodClient inner)
+    {
+        using var edit = new NativeEdit(this);
+        var original = new TextSelection(SelectionStart, SelectionEnd);
+        inner.ExecuteContextMenuAction(ContextMenuAction.SelectAll);
+        FilterSelection(original);
+    }
+
+    private void FilterSelection(TextSelection original)
     {
         var next = new TextSelection(SelectionStart, SelectionEnd);
-        if (InputTransformation is not { } filter || IsReadOnly || original == next) return;
+        if (InputTransformation is null || IsReadOnly || original == next) return;
         var buffer = new TextFieldBuffer(Text ?? string.Empty, original) { Selection = next };
-        filter.TransformInput(buffer);
+        if (!TransformInput(buffer)) return;
         CommitFilteredInput(buffer);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        using var edit = new NativeEdit(this);
         var original = new TextSelection(SelectionStart, SelectionEnd);
         base.OnPointerPressed(e);
         FilterSelection(original);
@@ -166,6 +183,7 @@ public partial class SecureTextField
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        using var edit = new NativeEdit(this);
         var original = new TextSelection(SelectionStart, SelectionEnd);
         base.OnPointerMoved(e);
         FilterSelection(original);
@@ -173,6 +191,7 @@ public partial class SecureTextField
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        using var edit = new NativeEdit(this);
         var original = new TextSelection(SelectionStart, SelectionEnd);
         base.OnPointerReleased(e);
         FilterSelection(original);

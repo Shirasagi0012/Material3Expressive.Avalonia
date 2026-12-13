@@ -136,17 +136,20 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 
 搜索表面与输入装饰复用 `MaterialSurface` 和 `TextFieldDecoration`。间隙弹层的 `DropdownShape` 和主 `Shape` 各自独立。
 
-固定 AndroidX/Core `FullScreenSearchBarLayout` 的 GenericShape 仅记住 density/fullScreenShape，
-所以 FullScreenSearchShape 捕获首次 collapsedShape；输入仍用当前绑定。包装路径强制 NonZero，
-保持 Path.addOutline 的填充规则，.5 前后直接切换轮廓，不对任意形状作近似 morph。离屏卸载释放
-捕获对象订阅和动画优先级贡献，重开按新形状重新创建。显式 RoundedCornerShape(50%) 不能替代
-上游 CircleShape 单例身份。默认 legacy CornerRadius 的既有行为继续保留。
+**本轮授权决定**　固定 AndroidX/Core `FullScreenSearchBarLayout` 在同一组合中仅按 density/fullScreenShape
+记忆 GenericShape。原实现把组合寿命等同于整次打开。固定 Core 的动态用例中，读取布局节点和表面
+`lastShape` 身份可见，默认切显式时两者均重建，显式切显式只更新输入裁剪。Avalonia 以默认/显式分支、
+密度和挂载为轮廓的有效期，仅替换轮廓并释放旧订阅，避免重建编辑器夺走焦点。
+显式路径按 Path.addOutline 使用 NonZero，进度达到 .5 切换为矩形。默认 CircleShape 仍走连续半径，
+显式 RoundedCornerShape(50%) 不替代该单例。需要保留整次打开的外观时，关闭后再传新形状。
 
 输入焦点环复用 TextFieldDecoration 当前几何；visual-only 环在显式 Shape 下同步 FlowDirection，使用与背景
 相同的本地路径坐标；legacy CornerRadius 保留物理角语义。装饰的标签缺口裁剪覆盖实际路径范围，
 不截掉超出容器的 Generic 焦点环。非圆角输入背景不裁剪原生编辑器；容器输入槽的 clip 仍由各搜索模板负责。
 
-`search-shape` 的 `dynamic.full.default-to-shape` 与 `dynamic.contained.default-to-shape` 在展开后把默认 Circle 换为切角。Core 在后续稳定帧更新外层路径，Avalonia 要关闭重开才采用新形状。预读默认 getter 的对照同样复现；固定源码的 remember 键与发布字节码一致，仍需查明造成重建的生命周期。RTL 的 curve/hole 焦点环也可见轮廓边缘或孔洞像素差异。
+`search-shape.dynamic.{full,contained}` 中 default-to-shape、shape-to-default 和 replace-shape 的
+32/64/96 ms 采样均严格相等。非帧时刻的打开、换形、关闭与重开立即读数仍有同步提交差异，
+Core 此时仍保留上帧图像或节点，Avalonia 已响应原生属性变化。RTL 的 curve/hole 焦点环也可见轮廓边缘或孔洞像素差异。
 
 ## 布尔状态的原位全屏变体
 
@@ -180,9 +183,9 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 固定 AndroidX `SearchBarDefaults.InputField` 把编辑样式传给 BasicTextField，Decoration 为占位、前后缀提供 BodyLarge 和相应的 FilledTextField 颜色。`search-anchor` 使用共享 Roboto 对照装饰与编辑器。
 
-Core `TextFieldTextLayoutModifier` 用首行 `getLineBottom(0)` 更新单行视口。`SearchBarInputField` 在 [视口测量](SearchBarInputField.Metrics.cs) 中提供这个高度，多行和无法确定首行高度的情况保留原生测量。空段落使用基线和原始字体下降部，将指定行高与字号差的一半分给下降部。搜索装饰为显示为空的编辑器保留相应空间，独立居中占位和前后缀。缺少字体数据或使用带 MVAR 的可变字体时采用原生测量。
+搜索输入使用 [TextField 共享单行视口](../TextField/INTERNALS.md#单行编辑视口本轮授权)。搜索装饰为显示为空的编辑器保留相应空间，独立居中占位和前后缀。
 
-无空白的单字型、单字形段查询可使用固定 SkParagraph 的快速路径。段落和字形段使用不同取整的行距，段落取各自最大的上升部和下降部。混合字型、多段或含空白的文本沿用原生度量。RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)
+RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)
 
 两个全屏模板按固定 `Constraints.fixed(paddedInputFieldWidth, collapsedHeight)` 拉伸直接输入子项，收起锚点和独立输入保留首选宽度。全屏与停靠套件的 `static.real-*` 用例对照实际编辑器。
 

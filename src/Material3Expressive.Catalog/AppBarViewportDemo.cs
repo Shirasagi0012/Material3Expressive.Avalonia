@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -15,7 +14,6 @@ internal sealed class AppBarViewportDemo : Window
         Title = "App bars with a custom viewport";
         Width = 480;
         Height = 440;
-        AnimationScope.Initialize(this);
         var top = new TopAppBarScrollBehavior(TopAppBarScrollMode.ExitUntilCollapsed);
         var bottom = new BottomAppBarScrollBehavior();
         var topBar = new MediumTopAppBar { Title = "Custom viewport", ScrollBehavior = top };

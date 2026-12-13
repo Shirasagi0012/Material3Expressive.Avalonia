@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia;
@@ -6,6 +7,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Utilities;
 using Material3Expressive.Foundation.Typography;
+using HB = HarfBuzzSharp;
 
 namespace Material3Expressive.Components;
 
@@ -54,10 +56,13 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
             if (ranges.Any(range => range.Brush is not (ISolidColorBrush or null))) continue;
             if (!run.ShapedBuffer.IsLeftToRight) ranges.Reverse();
             var clusters = GetClusters(run, start, length);
-            // Avalonia can put multiple glyphs under one cluster index where SkParagraph
-            // retains a separate source index for an individual mark. Do not guess which
-            // glyph owns the requested color and paint the base by mistake.
-            if (ranges.Any(range => Ambiguous(range.Start) || Ambiguous(range.End))) continue;
+            // A grapheme cluster may hide the source offset of a second combining mark.
+            // Recover character clusters for paint only. Keep native caret and glyph geometry.
+            if (ranges.Any(range => Ambiguous(range.Start) || Ambiguous(range.End)))
+            {
+                if (CharacterOffsets(run, start, length) is not { } offsets) continue;
+                clusters = GetClusters(run, start, length, offsets);
+            }
             var slices = new List<Slice>(ranges.Count);
             var cutsGlyph = ranges.Any(range => At(clusters, range.Start).Start != range.Start ||
                 At(clusters, range.End - 1).End != range.End);
@@ -212,22 +217,66 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
         return null;
     }
 
+    // Use the same face tables, context, direction, language and features as Avalonia
+    // 12.1.5 HarfBuzzTextShaper. Only take finer offsets when every glyph agrees.
+    private int[]? CharacterOffsets(ShapedTextRun run, int start, int length)
+    {
+        var shaped = run.ShapedBuffer;
+        var typeface = shaped.GlyphTypeface;
+        using var face = new HB.Face(ReadTable) { UnitsPerEm = typeface.Metrics.DesignEmHeight };
+        using var font = new HB.Font(face);
+        font.SetFunctionsOpenType();
+        using var language = new HB.Language(run.Properties.CultureInfo ?? CultureInfo.CurrentCulture);
+        using var buffer = new HB.Buffer { ClusterLevel = HB.ClusterLevel.MonotoneCharacters };
+        buffer.AddUtf16(text, start, length);
+        buffer.GuessSegmentProperties();
+        buffer.Direction = shaped.IsLeftToRight ? HB.Direction.LeftToRight : HB.Direction.RightToLeft;
+        buffer.Language = language;
+        var features = run.Properties.FontFeatures?.Select(f => new HB.Feature(HB.Tag.Parse(f.Tag),
+            (uint)f.Value, (uint)f.Start, (uint)f.End)).ToArray();
+        font.Shape(buffer, features ?? []);
+        var glyphs = buffer.GetGlyphInfoSpan();
+        if (glyphs.Length != shaped.Length) return null;
+        var offsets = new int[glyphs.Length];
+        for (var i = 0; i < glyphs.Length; i++)
+        {
+            if (glyphs[i].Codepoint != shaped[i].GlyphIndex) return null;
+            var offset = (int)glyphs[i].Cluster;
+            if (offset < start || offset >= start + length) return null;
+            offsets[i] = offset;
+        }
+        return offsets;
+
+        HB.Blob? ReadTable(HB.Face _, HB.Tag tag)
+        {
+            if (!typeface.PlatformTypeface.TryGetTable((uint)tag, out var table)) return null;
+            if (!MemoryMarshal.TryGetArray(table, out var bytes)) bytes = table.ToArray();
+            var handle = GCHandle.Alloc(bytes.Array, GCHandleType.Pinned);
+            try
+            {
+                return new HB.Blob(handle.AddrOfPinnedObject() + bytes.Offset, bytes.Count, HB.MemoryMode.Duplicate);
+            }
+            finally { handle.Free(); }
+        }
+    }
+
     // Keep every glyph sharing a HarfBuzz cluster (including zero-advance marks).
     // Avalonia exposes these in visual order. Index them in source order for both directions.
-    private static List<Cluster> GetClusters(ShapedTextRun run, int start, int length)
+    private static List<Cluster> GetClusters(ShapedTextRun run, int start, int length, int[]? offsets = null)
     {
         var buffer = run.ShapedBuffer;
         var firstCluster = run.GlyphRun.Metrics.FirstCluster;
+        int Offset(int index) => offsets?[index] ?? start + buffer[index].GlyphCluster - firstCluster;
         List<Cluster> clusters = [];
         var x = 0d;
         for (var i = 0; i < buffer.Length;)
         {
             var glyph = i;
-            var cluster = buffer[i].GlyphCluster;
+            var cluster = Offset(i);
             var left = x;
             do x += buffer[i++].GlyphAdvance;
-            while (i < buffer.Length && buffer[i].GlyphCluster == cluster);
-            clusters.Add(new(start + cluster - firstCluster, 0, glyph, i, left, x));
+            while (i < buffer.Length && Offset(i) == cluster);
+            clusters.Add(new(cluster, 0, glyph, i, left, x));
         }
         if (!buffer.IsLeftToRight) clusters.Reverse();
         for (var i = 0; i < clusters.Count; i++)
@@ -268,9 +317,12 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
             var position = new Point(x, origin.Y + line.Baseline - run.Baseline);
             if (run is ShapedTextRun shaped && paints.TryGetValue(shaped, out var slices))
             {
-                using (context.PushTransform(Matrix.CreateTranslation(position)))
                 foreach (var slice in slices)
                 {
+                    // Skia 12.1.5 invalidates its logical transform cache when a clip
+                    // is popped. Restore the DIP matrix before the next glyph run,
+                    // otherwise a scaled bitmap applies the DPI transform twice.
+                    using var translation = context.PushTransform(Matrix.CreateTranslation(position));
                     var glyphOrigin = new Point(slice.X, 0);
                     if (slice.Clip is { } clip)
                     {

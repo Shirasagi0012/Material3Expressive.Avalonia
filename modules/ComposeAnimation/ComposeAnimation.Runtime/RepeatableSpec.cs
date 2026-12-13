@@ -213,10 +213,10 @@ internal readonly struct RepeatTimeline(
     private TimeSpan RepetitionPlayTime(TimeSpan playTime)
     {
         var postOffset = playTime + _initialOffset;
-        if (postOffset <= TimeSpan.Zero)
+        if (postOffset <= TimeSpan.Zero || IterationDuration == TimeSpan.Zero)
             return TimeSpan.Zero;
 
-        var repeats = (long)(postOffset / IterationDuration);
+        var repeats = postOffset.Ticks / IterationDuration.Ticks;
         if (iterations is int count)
             repeats = Math.Min(repeats, count - 1L);
         return mode == RepeatMode.Restart || repeats % 2 == 0
@@ -231,12 +231,17 @@ internal readonly struct RepeatTimeline(
         ReadOnlySpan<double> initialVelocity,
         Span<double> startVelocity)
     {
-        if (playTime + _initialOffset <= IterationDuration)
+        if (IterationDuration == TimeSpan.Zero || playTime + _initialOffset <= IterationDuration)
             return initialVelocity;
 
-        // The .NET specs both sample the child directly after the first iteration.
-        // AndroidX's finite spec instead re-enters its own getVelocityFromNanos here.
-        animation.GetVelocity(IterationDuration - _initialOffset, initial, target, initialVelocity, startVelocity);
+        var firstEnd = IterationDuration - _initialOffset;
+        if (iterations is null)
+            animation.GetVelocity(firstEnd, initial, target, initialVelocity, startVelocity);
+        else
+            // VectorizedRepeatableSpec re-enters getVelocityFromNanos(firstEnd, start,
+            // startVelocity, end). At exactly firstEnd the strict guard above terminates
+            // recursion. Preserve both the mapped clock and the upstream argument order.
+            animation.GetVelocity(RepetitionPlayTime(firstEnd), initial, initialVelocity, target, startVelocity);
         return startVelocity;
     }
 }
