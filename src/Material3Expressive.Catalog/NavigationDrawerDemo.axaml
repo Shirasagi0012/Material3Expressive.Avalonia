@@ -7,11 +7,11 @@
       <Button Content="LTR / RTL" Click="ToggleDirection" />
       <Button Content="Replace drawer states" Click="ReplaceStates" />
       <CheckBox x:Name="CustomMotion" Content="480 ms linear motion" />
-      <CheckBox x:Name="ScrimDismiss" Content="Click scrim to close modal drawer" IsChecked="True" />
+      <CheckBox x:Name="DrawerGestures" Content="Swipes and scrim dismissal" IsChecked="True" />
     </StackPanel>
     <TabControl Grid.Row="1">
       <TabItem Header="Modal">
-        <m3:ModalNavigationDrawer x:Name="Modal" GesturesEnabled="{Binding IsChecked, ElementName=ScrimDismiss}">
+        <m3:ModalNavigationDrawer x:Name="Modal" GesturesEnabled="{Binding IsChecked, ElementName=DrawerGestures}">
           <m3:ModalNavigationDrawer.DrawerContent>
             <m3:ModalDrawerSheet x:Name="ModalSheet" State="{Binding State, ElementName=Modal}">
               <m3:ModalDrawerSheet.Shape><m3:CutCornerShape TopEnd="36" BottomEnd="16" /></m3:ModalDrawerSheet.Shape>

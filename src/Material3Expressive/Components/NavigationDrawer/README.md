@@ -133,9 +133,12 @@ label.InteractionSource = source;
 外部事件只驱动反馈，不请求导航或改变 IsSelected。结束事件须引用开始对象；更换源清除旧反馈，不重放事件。
 Catalog 的 Tooltip 示例包含此接入。
 
-Modal 和 Dismissible 暂停滑动开合，按住正文、Sheet 或遮罩拖动不会改变抽屉位置。按下正在移动的 Sheet
-也不会接管动画。可以通过按钮调用 `State.OpenAsync()`、`State.CloseAsync()` 等方法开关抽屉。
-Modal 还可点击遮罩关闭。`GesturesEnabled` 默认是 `True`，目前只控制模态遮罩的点击及其无障碍关闭动作。
+本轮授权恢复了 Modal 和 Dismissible 的水平拖动。默认可从正文或 Sheet 的空白处起拖，
+在移动中的 Sheet 上按下可接管动画。Modal 遮罩支持点击和滑动关闭。滑块、文本选区、按钮
+和已消费移动的内容优先处理自己的输入。
+
+升级时如需保持之前仅允许遮罩点击的行为，设置 `IsSwipeEnabled="False"`。
+`GesturesEnabled="False"` 同时关闭滑动和遮罩关闭动作。两者默认都为 `True`。
 程序化开关、键盘关闭和窗格自身的无障碍关闭独立于此设置。
 
 可以在动画中替换 `State`，例如 `Drawer.State = new DrawerState(DrawerValue.Open)`。

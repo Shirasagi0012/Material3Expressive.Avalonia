@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -20,7 +21,9 @@ public sealed class DrawerState : AvaloniaObject
 
     private DrawerValue _current, _target, _anchorValue;
     private double _currentOffset = double.NaN;
-    private bool _running;
+    private bool _running, _dragging;
+    private HorizontalDrag? _input;
+    private static readonly IDecayAnimationSpec<float> Decay = DecayAnimationSpec.ExponentialDecay<float>();
     private Control? _owner;
     private readonly HashSet<Control> _owners = [];
     private AnimationChildScope? _scope;
@@ -121,7 +124,7 @@ public sealed class DrawerState : AvaloniaObject
         if (_closed == closed && _density == density) return;
         _closed = closed; _density = density;
         var target = float.IsNaN(_offset) ? TargetValue : Closest(_offset);
-        if (_mutation is not null)
+        if (_mutation is not null || _dragging)
         {
             _animationTarget = target;
             _restart?.Cancel();
@@ -129,10 +132,58 @@ public sealed class DrawerState : AvaloniaObject
         else { UpdateOffset(Position(target)); SetSettled(target); }
         Refresh();
     }
+    internal void BeginDrag(HorizontalDrag? input = null)
+    {
+        CancelMutation();
+        _dragging = true;
+        _input = input;
+    }
+
+    internal void DragBy(float delta)
+    {
+        UpdateOffset(Math.Clamp(_offset + delta, _closed, 0));
+        Refresh();
+    }
+
+    internal void CancelDrag()
+    {
+        _input = null;
+        _dragging = false;
+        _animationTarget = null;
+        Refresh();
+    }
+
+    internal Task EndDrag(float velocity)
+    {
+        CancelDrag();
+        var closest = Closest(_offset);
+        if (Math.Abs(_offset - Position(closest)) < .5f && Confirm(closest)) SetSettled(closest);
+        var previous = _anchorValue;
+        var target = ComputeTarget(velocity);
+        return Animate(Confirm(target) ? target : previous, velocity, default, settle: true);
+    }
+
+    private DrawerValue ComputeTarget(float velocity)
+    {
+        if (velocity == 0) return Closest(_offset);
+        if (_offset <= _closed) return DrawerValue.Closed;
+        if (_offset >= 0) return DrawerValue.Open;
+        if (Math.Abs(velocity) >= 400 * _density) return velocity > 0 ? DrawerValue.Open : DrawerValue.Closed;
+        // The half-distance tie is resolved in the direction of travel.
+        return _offset > _closed / 2 || (_offset == _closed / 2 && velocity > 0) ? DrawerValue.Open : DrawerValue.Closed;
+    }
+
+    private static bool CanDecayTo(float initial, float velocity, float target)
+    {
+        if (velocity == 0 || velocity * (target - initial) < 0) return false;
+        var projected = Decay.CalculateTargetValue(initial, velocity);
+        return velocity > 0 ? projected >= target : projected <= target;
+    }
+
     private float Position(DrawerValue value) => value == DrawerValue.Open ? 0 : _closed;
     private DrawerValue Closest(float offset) => Math.Abs(offset - _closed) < Math.Abs(offset) ? DrawerValue.Closed : DrawerValue.Open;
     private Task Animate(DrawerValue value, float velocity, CancellationToken cancellationToken,
-        IAnimationSpec<float>? animationSpec = null)
+        IAnimationSpec<float>? animationSpec = null, bool settle = false)
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
@@ -157,8 +208,23 @@ public sealed class DrawerState : AvaloniaObject
                     var animation = new AnimationState<float>(new FloatConverter(), initial, AnimationVector.From([velocity]));
                     try
                     {
-                        var spec = animationSpec ?? Spring(latest);
-                        await SuspendAnimation.AnimateToAsync(scope, animation, target, spec, block: frame => { UpdateOffset(frame.Value, frame.Velocity); Refresh(); }, cancellationToken: restart.Token);
+                        if (settle && initial != target && CanDecayTo(initial, velocity, target))
+                        {
+                            var previous = initial;
+                            await SuspendAnimation.AnimateDecayAsync(scope, animation, Decay, block: frame =>
+                            {
+                                var crossed = frame.Value < target && previous > target || frame.Value > target && previous < target;
+                                UpdateOffset(crossed ? target : frame.Value, frame.Velocity);
+                                previous = _offset; Refresh();
+                                if (crossed) frame.CancelAnimation();
+                            }, cancellationToken: restart.Token);
+                        }
+                        else if (!settle || initial != target)
+                        {
+                            // NavigationDrawer.kt captures this tween in the anchored state constructor.
+                            IAnimationSpec<float> spec = settle ? new TweenSpec<float>(TimeSpan.FromMilliseconds(256)) : animationSpec ?? Spring(latest);
+                            await SuspendAnimation.AnimateToAsync(scope, animation, target, spec, block: frame => { UpdateOffset(frame.Value, frame.Velocity); Refresh(); }, cancellationToken: restart.Token);
+                        }
                         if (mutation.IsCancellationRequested || scope.Lifetime.IsCancellationRequested) return;
                         if (restart.IsCancellationRequested) { velocity = _velocity; continue; }
                         if (Confirm(value)) { UpdateOffset(Position(value), _velocity); SetSettled(value); }
@@ -203,6 +269,9 @@ public sealed class DrawerState : AvaloniaObject
     }
     private void CancelMutation()
     {
+        _input?.Release();
+        _input = null;
+        _dragging = false;
         _mutation?.Cancel(); _mutation = null; _animationTarget = null;
         Refresh();
     }
