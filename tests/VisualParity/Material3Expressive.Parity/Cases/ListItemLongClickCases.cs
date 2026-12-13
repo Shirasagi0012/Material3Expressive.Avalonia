@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -23,6 +25,8 @@ public sealed class ListItemLongClickCases
             foreach (var mode in new[] { "click", "single", "multiple" })
             foreach (var action in new[] { "invoke", "disabled" })
                 yield return new($"dynamic.{kind}.{mode}.{action}", "Invoke the named accessibility long-click action", new(segmented, mode, action));
+            yield return new($"dynamic.{kind}.held-mode-change", "Switch to checked selection during a pointer hold",
+                new(segmented, "click", "held-mode-change"));
             foreach (var action in new[] { "lifecycle", "mode-change", "no-label", "no-handler", "passive" })
                 yield return new($"dynamic.{kind}.{action}", "Named long-click availability and callback changes", new(segmented, "click", action));
         }
@@ -32,7 +36,8 @@ public sealed class ListItemLongClickCases
     public async Task Behavior(CaptureWriter writer)
     {
         var config = writer.Metadata.ReadConfig<ListItemLongClickConfig>();
-        await using var host = new AvaloniaHost(writer, 320, 180);
+        await using var host = new AvaloniaHost(writer, 320, 180, config.Action == "held-mode-change"
+            ? new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess) : null);
         CaseDefaults.SetThemeColors(host, false);
         CaseDefaults.SetColorRoles(host, false,
             Sys.Color.Surface, Sys.Color.TertiaryContainer, Sys.Color.OnTertiaryContainer);
@@ -55,7 +60,7 @@ public sealed class ListItemLongClickCases
         EventHandler callback = (_, _) =>
         {
             longClicks++;
-            if (config.Action == "mode-change")
+            if (config.Action is "mode-change" or "held-mode-change")
             {
                 item.InteractionMode = ListItemInteractionMode.MultipleSelection;
                 item.IsChecked = true;
@@ -93,6 +98,21 @@ public sealed class ListItemLongClickCases
         void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         void Invoke() { if (Action() is IInvokeProvider action) action.Invoke(); }
         Sample("initial");
+        if (config.Action == "held-mode-change")
+        {
+            void Input(long time, string action)
+            {
+                host.AdvanceWithFrames(time);
+                host.Input(action, new Point(160, 90));
+                host.Draw();
+                host.Frame(time);
+            }
+            Input(1000, "move"); Input(2000, "down");
+            At(16000); At(496000); At(501000); At(502000); At(512000); At(544000);
+            Input(545000, "up"); At(560000); At(720000);
+            Input(721000, "down"); Input(737000, "up"); At(752000); At(1152000);
+            return;
+        }
         // Invoke the actual provider even for a disabled row. Core's raw semantics callback
         // does not guard Disabled; the native provider does. Keep this difference observable.
         Change(1000, "invoke-long-click", Invoke);

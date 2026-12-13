@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,7 @@ class ListItemLongClickCases {
             var longClicks=0
             var clicks=0
             var requests=0
-            val callback:()->Unit={longClicks++; if(config.action=="mode-change") {mode="multiple";selected=true}}
+            val callback:()->Unit={longClicks++; if(config.action=="mode-change" || config.action=="held-mode-change") {mode="multiple";selected=true}}
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
@@ -80,6 +81,19 @@ class ListItemLongClickCases {
             fun at(time:Long) {frameGrid.advanceTo(time);host.draw();sample("time-$time")}
             fun invoke() {actionConfig()?.getOrNull(SemanticsActions.OnLongClick)?.action?.invoke()}
             sample("initial")
+            if (config.action == "held-mode-change") {
+                fun input(time: Long, action: String) {
+                    frameGrid.advanceTo(time)
+                    host.input(action, Offset(160f, 90f))
+                    host.draw()
+                    host.frame(time)
+                }
+                input(1000,"move"); input(2000,"down")
+                at(16000); at(496000); at(501000); at(502000); at(512000); at(544000)
+                input(545000,"up"); at(560000); at(720000)
+                input(721000,"down"); input(737000,"up"); at(752000); at(1152000)
+                return@use
+            }
             // Deliberately retain the disabled raw-semantics versus native-provider difference.
             change(1000,"invoke-long-click",::invoke)
             at(16000);at(64000);at(160000)
