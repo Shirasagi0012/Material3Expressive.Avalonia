@@ -22,13 +22,27 @@
 | 延迟过渡的终点速度 | `6030e7a6` 按固定 JVM 参考确认，49 ms 延迟的弹簧在终点采样得到 0.040660225，原实现错误复用普通弹簧的零速度。新增回归先失败，修复后相关 5 项通过。 |
 | 输入框标签反向与过冲 | `4ec7887f` 改为同一个相位过渡，区分测量与坐标取整。17 项定向回归通过。原生聚焦和反向 42 帧完全相同，外部焦点连续反向 30 帧的全部测量值相同。保留只有原生焦点显示光标的边界，不能由注入焦点触发真正的编辑交互。 |
 | 禁用时的装饰 | `4ec7887f` 一并回查 `text-field-indicator-line.{disable,reverse}`，在原容差内。保留 [AndroidX 的连续装饰回落](../src/Material3Expressive/Components/TextField/INTERNALS.md)，不模拟 Core 桌面菜单分支重新挂载编辑器。禁用时标签等 4 个中间样本不同，静态禁用和回落终点一致。 |
+| 空编辑行与换行约定 | `4644e9b6` 删除搜索专用的单行视口覆盖，复用到普通、状态式和密码框。3 项先失败，修复后 28 项通过。Roboto 下 `secure-keyboard-action.{next.delegate,done.replace}` 和 `text-field-keyboard-action.next.delegate` 的 12 帧在原容差内。默认系统字体与本地 Roboto 的初始高度仍为 58.5 / 57.5 DIP，保留各自的字体选择。Windows 原生多行 Enter 沿用 `TextBox.NewLine` 的 CRLF，状态框已默认 LF。见 [迁移](../src/Material3Expressive/Components/TextField/README.md#单行高度迁移本轮授权)。 |
+| 段落与最小行数 | `3f5754ed` 使用物理字体度量和首尾行裁剪，保持 Material 角色的行距。原生模式保留旧断言，另用固定 Skiko 1 倍与 4 倍测量校验新默认值。18 项定向回归通过，`material-text-lines` 六例 12 帧均在原容差内。回调中首末基线、行数和高度相同。固定高度内首行墨迹纵坐标均为 14.25 DIP，字形边缘仍有横向子像素差异。见 [迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。 |
+| 自动字号与省略 | `3f5754ed` 修复原生折叠仍报告完整源长度时漏报溢出，4 项复验通过。`text-auto-size.custom.ellipsis` 的三档试排溢出标志一致。固定 Core `SkikoParagraph.isLineEllipsized` 恒为 false，保留本地实际省略状态及窄宽度下较小字号。[取舍](../src/Material3Expressive/Components/Text/INTERNALS.md#自定义选择策略) |
+| 表面和按钮的双向依赖 | `96160aa9` 由按钮宿主指定高度配置，Surface 只持有当次挂载的播放对象。24 项回归通过，覆盖自定义模板、空配置、旧挂载释放、形变和光学居中。[职责](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
+| 应用栏、搜索栏和 Scaffold 的环 | `380a3ded` 把主视口和栏的组合归到 Scaffold。新增 `ComponentDependencyTests` 先报告 AppBar → SearchBar → AppBar，修复后含此检查的 15 项通过。当前检查可定位的编译类型不再有组件间环或 Foundation 到组件的反向引用。[范围与入口](ARCHITECTURE.md#整体分层与目录职责) |
+
+### 两条独立修改路径
+
+| 真实需求 | 起点的同步点 | 本轮修改与独立验证 |
+| --- | --- | --- |
+| 普通新窗口与 Popup 可直接使用动效 | 每个示例或入口要先配置时钟，文件选择器还要捕获未初始化异常 | `19feeb16` 已删除 52 个初始化点。普通窗口由 ComposeAnimation 的根解析器兜底，新窗口不用改动画模块。定制时钟仍需宿主在首次使用前注入。已实测作用域、Catalog 和选择器，示例其余入口只查了引用。 |
+| PIN 输入更换账号且不携带上个账号的撤销和预编辑 | 密码投影与普通编辑器互相识别具体类型，公开输入状态只接到普通框 | `8ecfc6be` 隔离投影，`27533dcb` 实际接入状态和 PIN 示例，已实测切换、剪贴板、IME 客户端及 PIN 双端。继续调整密码策略只需安全框及其测试。更改共同的偏移或输入协议才需同时验证普通框。 |
+
+两项实现不要求共同编辑中央注册表或公共枚举。上表包含实际改动和验证，后续新增窗口或调整密码策略的路径为静态推演。两者同批发布仍会共同更新本清单。只有新增默认样式、令牌源、包版本或测试依赖时才涉及相应装配文件。
 
 ## 已观察到的行为差异
 
 | 场景 | 证据与下一步 |
 | --- | --- |
 | **展开中的搜索窗口** | `search-shape.dynamic` 的 partial、替换、关闭、重开等未送帧样本仍有差异，需区分属性生效和绘制提交。另查 `search-app-bar` 的 contained 关闭帧，进度相同时 Core 仍可能多画一帧胶囊。ExposedDropdownMenu 的程序展开另有标签／箭头中间帧差异。[下拉字段](../src/Material3Expressive/Components/ExposedDropdownMenu/INTERNALS.md) · [形状与弹层用例](../src/Material3Expressive/Components/SearchBar/INTERNALS.md) |
-| **文字度量、输入装饰与日期时间** | `material-text-lines` 的行数相同，首尾行裁剪及总高度可不同；TextField 空编辑行需按字体和行限制核对。TimeInput 切区前已有的错误文案在两端刷新时机不同。Text 自动字号另有末行省略标志差异。日期用例需分别核对年份列表初始焦点、月份标签几何及显式非 ISO 历法回退；时间侧栏比较 RTL 四角和释放帧的选择状态。[Text](../src/Material3Expressive/Components/Text/INTERNALS.md) · [TextField](../src/Material3Expressive/Components/TextField/INTERNALS.md) · [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) · [TimePicker](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
+| **日期时间** | TimeInput 切区前已有的错误文案在两端刷新时机不同。日期用例需分别核对年份列表初始焦点、月份标签几何及显式非 ISO 历法回退；时间侧栏比较 RTL 四角和释放帧的选择状态。[DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) · [TimePicker](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
 | **滚动释放和反向** | PullToRefresh 回弹中卸载的末值、刷新切换的 Crossfade，以及自动宿主正文惯性需分别比较状态、图层和重复捕获。Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[PullToRefresh](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | **导航、工具栏与指示器** | `tab-indicator-layout` 和 `tab-row-scroll-state` 比较重定向、替换状态后的中间帧。AppBar 的溢出提示换源、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[TabRow](../src/Material3Expressive/Components/TabRow/INTERNALS.md) · [AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
 | **窗格返回、锚点释放与面板缩放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。BottomSheet 的中断 offset 与越界缩放保留 Float/Double 的严格数值差。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) · [BottomSheet](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
