@@ -592,3 +592,11 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 都立即同步，调用方仍能立刻读取 TargetState。运行结束恢复同步并释放调度器，保持 D19 的状态
 与作用域分离。带有 MutableTransitionState 的宿主可按需选用，回退改回 RunAsync。
 普通绑定和其他过渡无须迁移。
+
+## 62. 显隐尺寸的像素投影与提交（本轮授权）
+
+旧投影只挂在工具栏指定的弹簧上。固定 `EnterExitTransition.kt` 的返回段由框架另选弹簧，
+而 `VectorConverters.kt` 在每段都产生 IntSize。现由 [AnimatedVisibility](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#尺寸采样与槽内容替换本轮授权)
+在启用布局取整时统一处理采样，保留速度向量和调用方自定义规格。已选择 AfterFrame 的本地显隐
+对在途尺寸也在本帧采样后才重定向，避免提前 1ms 更改目标。直接替换宿主 Content 仍释放旧作用域。
+回退及外部调用见上述使用说明。

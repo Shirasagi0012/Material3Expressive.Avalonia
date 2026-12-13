@@ -3,7 +3,6 @@ using Avalonia.Layout;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
-using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -71,34 +70,16 @@ internal sealed class FloatingToolbarVisibility : AnimatedVisibility
     }
 }
 
-// AnimatedVisibility exposes Size (DIP), whereas Compose's size channel converts its
-// sampled vector to IntSize (physical pixels). Keep the shared spring and round only
-// the projection, including the sampled start used for an interrupted transition.
+// A factory can run while detached. Read density when configuring the actual spring.
+// Material passes a spec without an explicit threshold (0.01 physical pixels).
+// EnterExitMotion owns IntSize projection and the separate PostExit -> Visible spring.
 internal sealed class FloatingToolbarSizeSpec(double damping, double stiffness, AnimatedVisibility owner)
     : SpringSpec<Size>((float)damping, (float)stiffness), IFiniteAnimationSpec<Size>
 {
-    // Keep the SpringSpec identity so Transition carries its velocity on interruption.
-    // Material3's supplied motion spec has no IntSize visibility threshold: it uses
-    // the vector spring's default 0.01 physical pixels, rather than expandIn's 1px default.
-    // EnterExitTransition.sizeTransitionSpec uses its default 400 spring for PostExit -> Visible.
     public new IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<Size> converter)
     {
-        // Factories can run before attachment; density and the transition segment belong to
-        // the actual visibility host and must be read when its size animation is configured.
-        var density = LayoutHelper.GetLayoutScale(owner);
-        var returning = owner.Scope?.Transition.Segment.InitialState == EnterExitState.PostExit
-            && owner.Scope.Transition.Segment.TargetState == EnterExitState.Visible;
-        var spring = returning
-            ? new SpringSpec<Size>(stiffness: 400, visibilityThreshold: new Size(1 / density, 1 / density))
-            : new SpringSpec<Size>(DampingRatio, Stiffness, new Size(.01 / density, .01 / density));
-        return new PixelProjection(spring.Vectorize(converter), density);
-    }
-    private sealed class PixelProjection(IVectorizedFiniteAnimationSpec spec, double density) : IVectorizedFiniteAnimationSpec
-    {
-        public TimeSpan GetDuration(ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity) => spec.GetDuration(initial, target, velocity);
-        public void GetValue(TimeSpan time, ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity, Span<double> destination)
-        { spec.GetValue(time, initial, target, velocity, destination); for (var i = 0; i < destination.Length; i++) destination[i] = MathUtils.RoundToInt((float)(destination[i] * density)) / density; }
-        public void GetVelocity(TimeSpan time, ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity, Span<double> destination) => spec.GetVelocity(time, initial, target, velocity, destination);
-        public void GetEndVelocity(ReadOnlySpan<double> initial, ReadOnlySpan<double> target, ReadOnlySpan<double> velocity, Span<double> destination) => spec.GetEndVelocity(initial, target, velocity, destination);
+        var threshold = Spring.DefaultDisplacementThreshold / LayoutHelper.GetLayoutScale(owner);
+        return new SpringSpec<Size>(DampingRatio, Stiffness, new Size(threshold, threshold))
+            { UseFloatPrecision = true }.Vectorize(converter);
     }
 }

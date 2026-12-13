@@ -7,7 +7,8 @@ public partial class AnimatedVisibility : IAnimatedStateCommit
     public static readonly StyledProperty<AnimationCommitPhase> TargetCommitPhaseProperty =
         AvaloniaProperty.Register<AnimatedVisibility, AnimationCommitPhase>(nameof(TargetCommitPhase));
 
-    /// <summary>Controls commits of the local Visible target. External Source transitions retain their own timing.</summary>
+    /// <summary>Controls commits of the local Visible target and content resizes during an
+    /// active size transition. External Source transitions retain their own timing.</summary>
     public AnimationCommitPhase TargetCommitPhase
     {
         get => GetValue(TargetCommitPhaseProperty);

@@ -84,7 +84,7 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
         Motion?.ConfigureAnimations(
             MeasuredContentSize,
             targetContentSize: context.TryGetTarget(Surface, out LookaheadLayoutResult target) ? target.DesiredSize : null,
-            LayoutHelper.GetLayoutScale(this));
+            LayoutHelper.GetLayoutScale(this), UseLayoutRounding);
 
         return context.Layout(
             size: constraints.Constrain(Motion?.GetAnimatedSize(MeasuredContentSize) ?? MeasuredContentSize),

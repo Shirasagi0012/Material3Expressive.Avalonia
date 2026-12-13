@@ -225,6 +225,19 @@ host.Source = VisibilitySource.From(pageTransition, page => page == Page.Details
 
 收起时目标布局立即移除宿主的外层占位，实际布局继续展开/收缩动画；退出内容的完整目标几何仍保留到呈现结束。宿主自己的 Margin/最小尺寸不会留下目标占位，需要保留空间时在外部容器设置尺寸。原生内容需要 Boundary，不能通过把整个 AnimatedVisibility 包在 Boundary 中获得内部元素预测。
 
+### 尺寸采样与槽内容替换（本轮授权）
+
+固定 `VectorConverters.kt` 先将采样尺寸转为非负的物理 IntSize，打断时也从这个值出发。
+旧版只在布局末尾取整，反向时可多一像素。现在启用 `UseLayoutRounding` 时，尺寸通道先取整，
+再由 `EnterExitTransition.kt` 对齐内部内容。速度向量保持连续。PostExit 返回 Visible 的
+默认尺寸弹簧使用 stiffness 400、阈值 1px。普通 `SizeConverter` 及其他 Size 动画仍使用连续 DIP。
+需要连续尺寸时，将目标视图的 `UseLayoutRounding` 设为 false。
+
+本地 `TargetCommitPhase=AfterFrame` 也让在途尺寸动画先采样旧目标，再接受本帧最后一次内容尺寸变化。
+初次测量、外部 Source、手动 seek 和默认 BeforeFrame 仍即时处理。需要更换槽内容并延续过渡时，
+保持宿主的 Content 为同一个 ContentPresenter，只换其 Content。直接替换宿主的 Content 会释放原作用域。
+回退时用 BeforeFrame 恢复即时重定向，或回退本批次恢复旧版布局与尺寸弹簧。
+
 控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。此支持不包含 MutableTransform/veil 等手动效果交接能力。
 
 ### 显隐与动画

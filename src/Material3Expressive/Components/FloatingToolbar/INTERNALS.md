@@ -83,7 +83,7 @@ behavior 只能有一个可见 owner，不能共享其运行时状态。
 
 ## 验证入口
 
-`floating-toolbar` 中 balanced-padding、普通反向及 FAB 展开仍有中途尺寸或栅格差异。
+`floating-toolbar` 中 balanced-padding、普通反向、横向 FAB 和模板 FAB 反向的定向样本在原容差内。
 
 [FloatingToolbarTests](../../../../tests/Material3Expressive.Tests/FloatingToolbarTests.cs) 覆盖 Token/状态、
 占位、对齐、实际 ScrollViewer 消费、订阅释放、拖动、焦点恢复、automation 与 detach。
@@ -123,13 +123,17 @@ Defaults 工厂返回 Enter/ExitTransition，内部工具栏复用这些入口�
 Compose 的 composable theme/布局环境在本地由显式 `AnimatedVisibility owner`、alignment 和
 `Foundation.Motion.SpringSpec animationSpec` 表达。调用方负责在主题输入变更后重新配置结果，
 不把一次性 Token 读取伪装成动态主题，也不新增 Visibility 包装控件或动画循环。
-原 FloatingToolbarSizeSpec 继续提供物理像素 IntSize 投影、0.01px 阈值及 PostExit→Visible 的
-400 stiffness / 1px 回退；其 Vectorize 从 owner 读取当前实际 density 与 segment，避免挂载前
-创建工厂时固化 1x。保持 SpringSpec 身份以接续中断速度。
+本轮授权将物理像素 IntSize 投影和 PostExit→Visible 的 400 stiffness / 1px 返回弹簧交给
+[EnterExitMotion](../../../../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#尺寸采样与槽内容替换本轮授权)。
+之前 FloatingToolbarSizeSpec 中的返回分支在共享层选默认弹簧时不会执行。现在它只在 Vectorize 时
+根据实际 density 设置常规 0.01px 阈值，保持 SpringSpec 身份以接续中断速度。
 
 `FloatingToolbarTransitionTests` 和 `floating-toolbar-transition` 覆盖两轴对齐、规格替换、循环、反向和重挂。共享 AnimatedVisibility 以 `TargetCommitPhase=AfterFrame` 在本帧采样后提交目标，显隐工厂本身不修改提交模式。效果层在物理 LTR 坐标中裁剪，内容 presenter 继承宿主方向。
 
-仍需对照的过渡差异包括父项居中与返回弹簧中间约一个物理像素的差值，以及运行中替换内容时的尺寸跳变。对齐与内容替换应分别复核。
+Core 在同一个 AnimatedVisibility 槽更新内容尺寸。本地工具栏模板也一直保留 ContentPresenter。
+旧对照却直接换掉了 AnimatedVisibility.Content，导致重建整个作用域。双端改用实际槽结构及
+MaterialCenter 父级，继续比较相同节点、替换时间与每个尺寸。独立测试另查真实工具栏更换侧项时的
+旧视觉对象释放、新内容挂载、作用域和动画延续。动态替换与反向、居中、重挂场景均已通过原标准。
 
 ```powershell
 ./tests/VisualParity/parity.ps1 self-test --family floating-toolbar-transition

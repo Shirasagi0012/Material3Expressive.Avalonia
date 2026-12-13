@@ -313,6 +313,42 @@ public sealed class FloatingToolbarTests
     }
     [AvaloniaTheory]
     [InlineData(true)] [InlineData(false)]
+    public void ReplacingAnEnteringSideRetainsTheTransitionAndReleasesOnlyTheOldContent(bool horizontal)
+    {
+        using var clock = new MotionTestClockScope();
+        FloatingToolbar toolbar = horizontal ? new HorizontalFloatingToolbar() : new VerticalFloatingToolbar();
+        toolbar.Expanded = false;
+        toolbar.Content = new Border { Width = 48, Height = 48 };
+        var old = new Border { Width = 80, Height = 40 };
+        toolbar.LeadingContent = old;
+        var window = Show(toolbar);
+        try
+        {
+            toolbar.Expanded = true;
+            Frames(clock, window, 5);
+            var side = toolbar.GetVisualDescendants().OfType<FloatingToolbarVisibility>().Single(item => item.Leading);
+            var scope = side.Scope;
+            Assert.NotNull(scope);
+            var before = side.DesiredSize;
+            Assert.InRange(horizontal ? before.Width : before.Height, 1, horizontal ? 79 : 39);
+            var next = new Border { Width = 110, Height = 28 };
+            toolbar.LeadingContent = next;
+            window.UpdateLayout();
+            Assert.Same(scope, side.Scope);
+            Assert.Equal(before, side.DesiredSize);
+            Assert.False(old.IsAttachedToVisualTree());
+            Assert.True(next.IsAttachedToVisualTree());
+            Frames(clock, window);
+            Assert.Equal(new Size(110, 28), side.DesiredSize);
+            Assert.True(side.IsIdle);
+            Assert.Null(MotionTestClockScope.Error(toolbar));
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)] [InlineData(false)]
     public async Task FabOverloadRetainsAllocationAndResizesFab(bool horizontal)
     {
         using var clock = new MotionTestClockScope();
@@ -365,7 +401,14 @@ public sealed class FloatingToolbarTests
         Assert.Equal(98, toolbar.Bounds.Width);
         window.Close();
     }
-    private static void Frames(MotionTestClockScope clock, Window window) { for (var i = 0; i < 80; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); } }
+    private static void Frames(MotionTestClockScope clock, Window window, int count = 80)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+        }
+    }
     private static MotionTestWindow Show(Control control)
     {
         var window = new MotionTestWindow { Width = 360, Height = 400 };

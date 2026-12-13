@@ -837,6 +837,59 @@ public class AnimatedVisibilityTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 3.3)]
+    public Task SizeSampleIsTheNextSegmentsInitialSize(bool round, double expected) => OnUi(() =>
+    {
+        var host = Host(false);
+        host.UseLayoutRounding = round;
+        ((Border)host.Content!).Width = 11;
+        host.Enter = new ExpandHorizontally { Spec = Tween<Size>() };
+        host.Exit = new ShrinkHorizontally { Spec = Tween<Size>() };
+        using var fixture = new Fixture(host);
+        host.Visible = true;
+        fixture.Step(1);
+        fixture.Step(30);
+        var size = host.Scope!.Transition.Animations.OfType<Transition<EnterExitState>.TransitionAnimationState<Size>>().Single();
+        // VectorConverters.kt: IntSize rounds 11 * .3 to 3 *before* the next target is read.
+        Assert.Equal(expected, size.Value.Width, 5);
+        Assert.Equal(expected, host.DesiredSize.Width, 5);
+        Assert.Equal(110, size.VelocityVector[0], 2);
+        host.Visible = false;
+        fixture.Layout();
+        Assert.Equal(expected, size.Animation.InitialValue.Width, 5);
+    });
+
+    [Fact]
+    public Task FrameCommittedSizeSamplesThePreviousTargetBeforeReplacingTheSlot() => OnUi(() =>
+    {
+        var host = Host(false);
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        host.Enter = new ExpandHorizontally { Spec = Tween<Size>() };
+        var slot = new Decorator { Child = new Border { Width = 100, Height = 80 } };
+        host.Content = slot;
+        using var f = new Fixture(host);
+        host.Visible = true;
+        f.Step(1);  // publish visibility
+        f.Step(16); // first animation sample
+        f.Step(30);
+        var scope = host.Scope!;
+        var size = scope.Transition.Animations.OfType<Transition<EnterExitState>.TransitionAnimationState<Size>>().Single();
+        Assert.Equal(30, size.Value.Width);
+        slot.Child = new Border { Width = 160, Height = 60 };
+        f.Layout();
+        slot.Child = new Border { Width = 140, Height = 40 };
+        f.Layout();
+        Assert.Equal(new Size(100, 80), size.TargetValue);
+        f.Step(10);
+        Assert.Same(scope, host.Scope);
+        Assert.Equal(new Size(40, 80), size.Value);
+        Assert.Equal(new Size(140, 40), size.TargetValue);
+        f.Finish();
+        Assert.Equal(new Size(140, 40), host.DesiredSize);
+    });
+
     [Fact]
     public Task ResizingWhileEntering_RetargetsFullSizeAndEndsAtNewSize() => OnUi(() =>
     {

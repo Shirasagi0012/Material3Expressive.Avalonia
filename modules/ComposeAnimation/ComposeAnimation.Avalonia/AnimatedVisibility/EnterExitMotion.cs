@@ -15,6 +15,7 @@ internal sealed class EnterExitMotion : IDisposable
     private readonly Transition<EnterExitState>.DeferredAnimation<double> _scaleAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Point> _transformOriginAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Vector> _slideOffsetAnimation;
+    private readonly SizeConverter _sizeConverter = new();
     private readonly Transition<EnterExitState>.DeferredAnimation<Size> _sizeAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Vector> _alignmentOffsetAnimation;
     private readonly HashSet<INotifyPropertyChanged> _observedAnimations = [];
@@ -32,7 +33,10 @@ internal sealed class EnterExitMotion : IDisposable
     private EnterExitEffects _activeExit = new();
     private IFiniteAnimationSpec<double>? _alphaSpecOverride;
     private TransitionPreparationLease? _configurationPreparation;
+    private readonly AnimatedVisibility? _host;
     private Size _referenceContentSize;
+    private Size _pendingContentSize;
+    private IDisposable? _sizeCommit;
     private VisibilityAlignment? _currentAlignment;
     private (EnterExitState Current, EnterExitState Target, bool Seeking, bool Pending, EnterExitState PendingState) _phase;
     private bool _effectsDirty = true;
@@ -54,15 +58,16 @@ internal sealed class EnterExitMotion : IDisposable
     internal event Action? ArrangeInvalidated;
     internal event Action? VisualInvalidated;
 
-    internal EnterExitMotion(AnimatedVisibilityScope scope, string? label)
+    internal EnterExitMotion(AnimatedVisibilityScope scope, string? label, AnimatedVisibility? host = null)
     {
+        _host = host;
         Scope = scope;
         label ??= "Visibility";
         _opacityAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} alpha");
         _scaleAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} scale");
         _transformOriginAnimation = Transition.CreateDeferredAnimation(new PointConverter(), $"{label} origin");
         _slideOffsetAnimation = Transition.CreateDeferredAnimation(new VectorConverter(), $"{label} offset");
-        _sizeAnimation = Transition.CreateDeferredAnimation(new SizeConverter(), $"{label} size");
+        _sizeAnimation = Transition.CreateDeferredAnimation(_sizeConverter, $"{label} size");
         _alignmentOffsetAnimation = Transition.CreateDeferredAnimation(new VectorConverter(), $"{label} alignment offset");
         _scopeRegistration = scope.Own(this);
         _phase = ReadPhase();
@@ -118,10 +123,31 @@ internal sealed class EnterExitMotion : IDisposable
         }
     }
 
-    internal void ConfigureAnimations(Size measuredContentSize, Size? targetContentSize, double layoutScale)
+    internal void ConfigureAnimations(Size measuredContentSize, Size? targetContentSize, double layoutScale,
+        bool useLayoutRounding)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _referenceContentSize = targetContentSize ?? measuredContentSize;
+        _sizeConverter.LayoutScale = useLayoutRounding ? layoutScale : 0;
+        var nextSize = targetContentSize ?? measuredContentSize;
+        // The retained enter/exit node samples its previous target before a
+        // recomposed slot can retarget it. Keep measuring the new child now.
+        if (_host is { TargetCommitPhase: AnimationCommitPhase.AfterFrame, Source: null }
+            && _size is not null && ChangesSize && Transition.IsRunning && !Transition.IsSeeking
+            && nextSize != _referenceContentSize)
+        {
+            _pendingContentSize = nextSize;
+            _sizeCommit ??= AnimationScope.Get(_host).ScheduleFrameCommit(() =>
+            {
+                _sizeCommit = null;
+                _referenceContentSize = _pendingContentSize;
+                MeasureInvalidated?.Invoke();
+            });
+        }
+        else
+        {
+            CancelSizeCommit();
+            _referenceContentSize = nextSize;
+        }
         UpdateActiveEffects();
 
         if (Transition.CurrentState == Transition.TargetState) _currentAlignment = null;
@@ -175,7 +201,9 @@ internal sealed class EnterExitMotion : IDisposable
                 ? new SnapSpec<Size>()
                 : (IsEntering(segment) ? _activeEnter.ChangeSize?.Spec
                     : IsExiting(segment) ? _activeExit.ChangeSize?.Spec
-                    : null) ?? EnterExitEffects.Spring<Size>(), SizeByState));
+                    : null) ?? new SpringSpec<Size>(stiffness: Spring.StiffnessMediumLow,
+                        visibilityThreshold: new Size(1 / layoutScale, 1 / layoutScale))
+                        { UseFloatPrecision = true }, SizeByState));
 
         _alignmentOffset =
             Observe(_alignmentOffsetAnimation.Animate(_ => EnterExitEffects.Spring<Vector>(), AlignmentOffsetByState));
@@ -252,8 +280,7 @@ internal sealed class EnterExitMotion : IDisposable
             Alignment is not { } target || current == target || _activeExit.ChangeSize is not { } changeSize)
             return default;
         Size endSize = changeSize.Size(_referenceContentSize);
-        return Align(_referenceContentSize, endSize, target, FlowDirection.LeftToRight) -
-            Align(_referenceContentSize, endSize, current, FlowDirection.LeftToRight);
+        return AlignedPosition(endSize, target) - AlignedPosition(endSize, current);
     }
 
     private Point OriginFraction(RelativePoint origin)
@@ -274,8 +301,17 @@ internal sealed class EnterExitMotion : IDisposable
 
     internal Point GetContentOffset(Size layoutSize)
         => (ChangesSize && _currentAlignment is { } alignment
-                ? Align(_referenceContentSize, layoutSize, alignment, FlowDirection.LeftToRight) : default)
+                ? AlignedPosition(layoutSize, alignment) : default)
           + (_alignmentOffset?.Value ?? default);
+
+    private Point AlignedPosition(Size layoutSize, VisibilityAlignment alignment)
+    {
+        var point = Align(_referenceContentSize, layoutSize, alignment, FlowDirection.LeftToRight);
+        var scale = _sizeConverter.LayoutScale;
+        // BiasAlignment resolves each physical half-pixel towards positive infinity.
+        return scale > 0 ? new Point(Math.Floor(point.X * scale + .5) / scale,
+            Math.Floor(point.Y * scale + .5) / scale) : point;
+    }
 
     internal Point AlignmentOffset(Size available, Size full, FlowDirection flowDirection)
         => ChangesSize ? Align(full, available, _currentAlignment ?? Alignment ?? VisibilityAlignment.TopStart, flowDirection)
@@ -321,10 +357,17 @@ internal sealed class EnterExitMotion : IDisposable
         else VisualInvalidated?.Invoke();
     }
 
+    internal void CancelSizeCommit()
+    {
+        _sizeCommit?.Dispose();
+        _sizeCommit = null;
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        CancelSizeCommit();
         Transition.TargetChanging -= PrepareConfiguration;
         Transition.PhaseChanged -= PhaseChanged;
         Transition.AnimationsReconfiguring -= UpdateActiveEffects;
