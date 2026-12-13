@@ -94,7 +94,7 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == UseNativeLineMetricsProperty || change.Property == MaterialText.StyleProperty)
+        if (change.Property == UseNativeLineMetricsProperty || change.Property == MaterialText.ProjectedLineHeightProperty)
             InvalidateTextLayout();
         if (change.Property == AutoSizeProperty && AutoSize is null)
         {

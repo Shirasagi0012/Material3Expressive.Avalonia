@@ -66,6 +66,34 @@ public class MaterialTextBlockTests
     }
 
     [AvaloniaFact]
+    public void InheritedRoleKeepsTheLineHeightPolicyAndWithdrawsItOnReparenting()
+    {
+        var label = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, Text = "AM"
+        };
+        var parent = new Border { Child = label };
+        MaterialText.SetStyle(parent, new TextStyle { LineHeight = 32 });
+        parent.Measure(Size.Infinity);
+        Assert.Equal(32, label.LineHeight);
+        Assert.Equal(32, label.ParagraphHeight);
+        label.LineHeight = 29; // a standalone native line height uses Trim.Both
+        Assert.Equal(29, label.LineHeight);
+        label.Measure(Size.Infinity);
+        Assert.Equal(19, label.ParagraphHeight);
+        label.ClearValue(TextBlock.LineHeightProperty);
+        label.Measure(Size.Infinity);
+        Assert.Equal(32, label.ParagraphHeight);
+        parent.Child = null;
+        var other = new Border { Child = label };
+        TextBlock.SetLineHeight(other, 32);
+        other.Measure(Size.Infinity);
+        Assert.Equal(32, label.LineHeight);
+        Assert.Equal(19, label.ParagraphHeight);
+    }
+
+    [AvaloniaFact]
     public void CenteredBoxRoundsOddPixelRemaindersTowardThePositiveAxis()
     {
         var content = new Border { Width = 9, Height = 13 };

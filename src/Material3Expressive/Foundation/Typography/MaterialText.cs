@@ -26,6 +26,12 @@ public sealed class MaterialText : AvaloniaObject
     public static readonly AttachedProperty<TextStyle?> StyleProperty =
         AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, TextStyle?>("Style");
 
+    // The aggregate itself is local. Its height and the line-height policy travel
+    // together through the same inheritance chain, including ContentPresenter.
+    internal static readonly AttachedProperty<double> ProjectedLineHeightProperty =
+        AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, double>(
+            "ProjectedLineHeight", double.NaN, inherits: true);
+
     private static readonly AttachedProperty<Projection?> ProjectionProperty =
         AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, Projection?>("Projection");
 
@@ -71,6 +77,7 @@ public sealed class MaterialText : AvaloniaObject
             new(owner, TextElement.LetterSpacingProperty, s => s.LetterSpacing),
             new(owner, TextElement.FontFeaturesProperty, s => s.FontFeatures),
             new(owner, TextBlock.LineHeightProperty, s => s.LineHeight),
+            new(owner, ProjectedLineHeightProperty, s => s.LineHeight),
             new(owner, TextBlock.TextAlignmentProperty, s => s.TextAlignment),
             new(owner, TextElement.ForegroundProperty, s => s.Foreground),
         ];

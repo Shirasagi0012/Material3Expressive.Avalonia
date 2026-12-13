@@ -517,3 +517,9 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 原有手动快照已包含逻辑位置，但每次页面重建都要求业务代码订阅、保存并重新应用。固定 `CarouselState.Saver` 和 `DefaultPagerState.Saver` 的持久数据只有页码、Float 页内比例和当时的页数。恢复后由当前项目数或循环的 100,000 页取代原计数。
 
 [PagerSaveState](../src/Material3Expressive/Foundation/Input/PagerSaveState.cs) 由应用持有。给 [Carousel](../src/Material3Expressive/Components/Carousel/README.md) 或 [ScrollField](../src/Material3Expressive/Components/ScrollField/README.md) 的 `SavedState` 属性赋值即启用自动保存，计数为零代表尚无有效快照。不同页面使用各自的保存对象。控制器和模板不得保存用户输入、数据项、焦点、指针和运动速度到这个对象。应用负责决定保存位置和是否跨进程持久化。未设置属性的调用方保持原有行为。回退或禁用时使用原 `CapturePosition` 与对应的恢复接口，原有 JSON 格式不变。
+
+## 54. 排版角色的行距继承（本轮授权）
+
+之前用控件自身的 `MaterialText.Style` 区分指定排版角色和独立行高。固定 `Button.kt`、`ToggleButton.kt` 经 `ProvideContentColorTextStyle` 为后代提供同一角色。原本地标签可以继承 24 DIP 行高，但会裁掉行距。中文时段标签的 4 倍图在固定桌面端需要 24.5 DIP，原本地排版只保留 20.25 DIP。
+
+[MaterialText](../src/Material3Expressive/Foundation/Typography/MaterialText.cs) 将角色所指定的行高一并传递。只有与生效行高相同的投影才参与居中策略。控件的独立设置、重新挂载和继承撤销仍由原生优先级处理。自动按钮标签沿用普通文字的裁剪、回退和基线。回退可恢复原生标签及本地样式判定。按需保留原生行高见[文字迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。

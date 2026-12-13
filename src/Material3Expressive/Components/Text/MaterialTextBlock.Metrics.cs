@@ -20,7 +20,7 @@ public partial class MaterialTextBlock
     }
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
-    private bool Centered => MaterialText.GetStyle(this)?.LineHeight is not null;
+    private bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
     private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline)
     {
         public double Bottom => Top + Height;

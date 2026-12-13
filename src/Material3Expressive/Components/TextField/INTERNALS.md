@@ -97,7 +97,7 @@ ComboBox 的独立字段模板消费同一组适用的尺寸与间距，NumericU
 标签先独立求出展开和浮起两个端点的有效排版，再插值。稀疏字段通过 [Typography](../../Foundation/Typography/README.md) 的 DefaultStyle 合并规则取得，属于 Avalonia 的稀疏输入适配。
 
 模板为每个 TextBox 保留两个无内容的 ContentPresenter，与可见 Label 同级，分别通过
-MaterialText.DefaultStyle 消费 LargeTextStyle / SmallTextStyle。它们复用同一资源、主题、
+MaterialText.Style 消费 LargeTextStyle / SmallTextStyle。它们复用同一资源、主题、
 字体缩放和父级内容环境；缺字段经共享投影与 Avalonia 原生属性优先级得到最终值。
 每个部件只创建一次，挂载时订阅有效文字属性变化，分离时解除订阅；不逐帧创建端点。
 两者固定 IsVisible=false，不测量、排列、命中或加入辅助技术遍历，不复制标签内容。

@@ -199,8 +199,10 @@ M3 没有下拉按钮。原生 `DropDownButton` 未指定 `Theme` 时是 Filled 
 `MaterialSymbol.DefaultSize` 是可由图标实现消费的尺寸提示；显式 `Width` / `Height` 优先，任意控件内容不会被强制缩放。
 只设置图标时不会额外加入标签间距。图标槽不改变默认 `Padding`，也不从任意 `Content` 推断图标。
 需要完全自定义省略号或排列时，仍可把图标和文字组合为普通 `Content`。文字默认值通过
-`MaterialText.DefaultStyle` 传给内容，显式文字设置仍可覆盖；
+`MaterialText.Style` 传给内容，显式文字设置仍可覆盖；
 更多排版用法见 [Typography](../../Foundation/Typography/README.md)。
+
+本轮授权将自动字符串标签改为 `MaterialTextBlock`，按实际字体保留排版角色的行距。依赖原生文字行高或抗锯齿的调用方可直接传入 `TextBlock`，或提供 `ContentTemplate`。显式内容和应用自定义模板仍按原方式显示。
 
 ## 默认值与接入
 

@@ -16,7 +16,8 @@ internal sealed class ButtonContentPresenter : ContentPresenter
         data => data is string && this.FindDataTemplate(data) is null,
         (_, _) =>
         {
-            var label = new ButtonLabel { ClipToBounds = true };
+            var label = new MaterialTextBlock { ClipToBounds = true };
+            TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);
             label.Bind(TextBlock.TextProperty, new Binding(nameof(DataContext)) { Source = label });
             return label;
         }, supportsRecycling: true);
@@ -51,27 +52,10 @@ internal sealed class ButtonContentPresenter : ContentPresenter
         // TextBlock instead reports its longest formatted line, which would re-center
         // the paragraph. Apply this only to the automatic string label, preserving
         // caller-supplied controls/templates and intrinsic width for hard line breaks.
-        if (ReferenceEquals(ContentTemplate, AutomaticLabelTemplate) && Child is ButtonLabel label
+        if (ReferenceEquals(ContentTemplate, AutomaticLabelTemplate) && Child is MaterialTextBlock label
             && double.IsFinite(availableSize.Width)
             && label.TextLayout.TextLines.Any(line => line.TextLineBreak?.IsSplit == true))
             return desired.WithWidth(availableSize.Width);
         return desired;
-    }
-
-    private sealed class ButtonLabel : TextBlock
-    {
-        protected override Type StyleKeyOverride => typeof(TextBlock);
-
-        // ParagraphLayoutCache/SkikoParagraph keep every line for overflow=Clip;
-        // only ellipsis limits paragraph height. Avalonia's outer MeasureCore
-        // still constrains DesiredSize; Bounds/ClipToBounds constrain the draw.
-        protected override Size MeasureOverride(Size availableSize) => base.MeasureOverride(
-            TextTrimming == TextTrimming.None ? availableSize.WithHeight(double.PositiveInfinity) : availableSize);
-
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            base.ArrangeOverride(TextTrimming == TextTrimming.None ? finalSize.WithHeight(double.PositiveInfinity) : finalSize);
-            return finalSize;
-        }
     }
 }

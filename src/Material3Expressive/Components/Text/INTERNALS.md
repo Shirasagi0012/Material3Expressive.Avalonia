@@ -22,7 +22,7 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 ### 行高与命中（本轮授权）
 
-原实现用 Avalonia 每行的整段行高估计下限，首尾行也各含完整行距。固定 Core 的 `SkikoParagraphBuilder.nonAndroid.kt` 与 `SkikoParagraph.nonAndroid.kt` 按行高样式分配上升部、下降部。默认 `Proportional / Trim.Both`，Material3 `tokens/TypographyTokens.kt` 的 `DefaultLineHeightStyle` 为 `Center / Trim.None`。行高不超过字号时，Core 强制使用外侧字体度量。按 `MaterialText.Style` 是否指定行高区分角色样式和单独行高。独立样式如需精确保留桌面行为可用 [兼容开关](README.md#行距迁移本轮授权)。
+原实现用 Avalonia 每行的整段行高估计下限，首尾行也各含完整行距。固定 Core 的 `SkikoParagraphBuilder.nonAndroid.kt` 与 `SkikoParagraph.nonAndroid.kt` 按行高样式分配上升部、下降部。默认 `Proportional / Trim.Both`，Material3 `tokens/TypographyTokens.kt` 的 `DefaultLineHeightStyle` 为 `Center / Trim.None`。行高不超过字号时，Core 强制使用外侧字体度量。按 `MaterialText.Style` 是否投影了当前行高区分角色样式和单独行高。`MaterialText.Style` 本身不继承。随行高一起投影的 `ProjectedLineHeight` 使用同一属性继承路径，因此父项提供排版、子项只改字重时也保留两端行距。撤销投影或重新挂载后即使行高值相同也会重新求取排版策略。独立样式如需精确保留桌面行为可用 [兼容开关](README.md#行距迁移本轮授权)。
 
 [段落度量](MaterialTextBlock.Metrics.cs) 在原生分行和字体回退之后取同一字体的 Skia 度量。在居中且两端保留行距时，先从段落默认字体的自然行高（物理像素取整）分配上下间距，再与未取整的各字形段上升部、下降部分别取大。仅累计实际字形会漏掉整行都使用回退字体时的主字体下降部。每行在物理像素中独立取整，基线以 Float 交给布局回调。
 固定 Skiko 的绘制原点以实际 ascent 取整，向布局报告的基线用取整行高减 descent。197.366px 的 Roboto Medium 返回 181.414px 而墨迹使用 182px。203.991px 的阿拉伯语数字返回 200.507px 而墨迹使用 200px。两处都保留实际差别。
