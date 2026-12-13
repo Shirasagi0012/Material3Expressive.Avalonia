@@ -215,7 +215,11 @@ Avalonia 12.1.5 在派发 DetachedFromVisualTree 时仍可能报告锚点已挂�
 
 固定 Menu.kt 外层 MutableTransitionState 与内部 Transition 生命周期分离：进入尚未提交 CurrentState 时关闭，
 先移除内部 Transition，onDisposed 提交前一目标，再于下一帧重建退出。本地保留这一状态顺序和内容可见性；
-为保持原生焦点和关闭订阅，这一帧只隐藏 Presenter，保留底层 Popup。
+这一帧只隐藏 Presenter，保留底层 Popup 和关闭订阅。本轮授权修正了焦点恢复。
+原来认为保留 Popup 足以保留焦点，真实按键回归表明隐藏 Presenter 仍会清空焦点，
+导致原项目只剩 :selected 高亮，隔一帧或两帧重开后 Enter 无法执行命令。
+隐藏前仅记下该呈现器中的焦点元素。同锚点重开时，仅在元素仍在此树且焦点空缺时恢复，
+关闭或换锚点时清除。若有应用依赖失焦，可在关闭时主动聚焦其他控件。撤销记录与恢复分支即可回退。
 Closing 在请求退出时触发且可取消；Closed 在最终拆卸触发。反向时 Opening 再次触发，Opened 不重复报告尚未拆卸的 Popup。
 
 `NativeMenuMotionTests` 用窗口内 Popup、手动帧时钟和原生输入检查 Baseline / Vertical 的退出反向、命令、Escape、外部点击、取消关闭、原生勾选、换锚点与卸载。`native-menu-motion` 双端采集层 alpha / scale、内容几何与输入结果。

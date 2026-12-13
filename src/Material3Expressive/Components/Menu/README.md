@@ -72,7 +72,9 @@ private void Copy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 `Hide()` 和 `IsOpen` 绑定。`IsOpen` 表达目标状态；只读 `IsPresented` 在退出完成前保持 true。
 退出中向同一锚点 `ShowAt` 或将 `IsOpen` 设为 true 会反向进入；向另一个锚点 `ShowAt` 会结束旧呈现，
 再从新锚点进入。`Closing` 可取消关闭，`Closed` 在退出完成后触发；锚点卸载立即释放弹层。
-无需修改菜单项目、命令或选择模型；从原生 `MenuFlyout` 迁移仅需更换 flyout 类型。
+无需修改菜单项目、命令或选择模型。从原生 `MenuFlyout` 迁移仅需更换 flyout 类型。
+本轮授权修正了入场中关闭又重开的焦点丢失。同一锚点反向打开时，键盘可继续操作先前聚焦的项目。
+关闭时若已把焦点移到其他控件，菜单不会夺回焦点。
 `Opening` 会在退出中重开时触发，`Opened` 只表示实际弹层建立，不随同一弹层的反向过渡再次触发。
 原生项目的业务选择使用 IsChecked，IsSelected 表达导航位置。InputGesture、Command、StaysOpenOnClick 和 GroupName 遵循原生语义。
 Vertical 项的 CheckBox / Radio 在未提供 Icon 时会展开、淡入选中勾，取消选择时反向退出；快速切换保留正在运行的过渡。

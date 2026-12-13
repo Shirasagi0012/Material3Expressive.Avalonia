@@ -26,6 +26,7 @@ public class MaterialMenuFlyout : MenuFlyout
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
 
     private MotionPresenter? _presenter;
+    private InputElement? _interruptedFocus;
     private AnimationChildScope? _scope, _motion;
     private MutableTransitionState<bool>? _state;
     private Transition<bool>? _transition;
@@ -167,6 +168,11 @@ public class MaterialMenuFlyout : MenuFlyout
             var removed = _transition is not null;
             state.PropertyChanged -= TransitionChanged;
             _motion?.Dispose(); _motion = null; _transition = null;
+            // Hiding the presenter clears native keyboard focus. Save only the
+            // descendant that this presentation is about to displace.
+            if (TopLevel.GetTopLevel(presenter)?.FocusManager?.GetFocusedElement() is InputElement focused
+                && (focused == presenter || presenter.IsVisualAncestorOf(focused)))
+                _interruptedFocus = focused;
             presenter.IsVisible = false;
             state.TargetState = _targetOpen;
             if (removed && state.CurrentState) QueueMotion();
@@ -174,15 +180,25 @@ public class MaterialMenuFlyout : MenuFlyout
             return;
         }
         state.TargetState = _targetOpen;
-        if (_transition is not null) return;
-        presenter.IsVisible = true;
-        var motion = _motion = scope.CreateChild("Native menu appearance");
-        var transition = _transition = new Transition<bool>(state, "DropDownMenu");
-        NativeMenuMotion.BindAppearance(transition, motion, presenter,
-            value => AppearanceScale = value, value => AppearanceAlpha = value);
-        state.PropertyChanged += TransitionChanged;
-        UpdateOrigin();
-        _ = motion.Launch(ct => transition.RunAsync(motion, ct), "Native menu appearance");
+        if (_transition is null)
+        {
+            presenter.IsVisible = true;
+            var motion = _motion = scope.CreateChild("Native menu appearance");
+            var transition = _transition = new Transition<bool>(state, "DropDownMenu");
+            NativeMenuMotion.BindAppearance(transition, motion, presenter,
+                value => AppearanceScale = value, value => AppearanceAlpha = value);
+            state.PropertyChanged += TransitionChanged;
+            UpdateOrigin();
+            _ = motion.Launch(ct => transition.RunAsync(motion, ct), "Native menu appearance");
+        }
+
+        if (_targetOpen && _interruptedFocus is { } previous)
+        {
+            _interruptedFocus = null;
+            if ((previous == presenter || presenter.IsVisualAncestorOf(previous))
+                && TopLevel.GetTopLevel(presenter)?.FocusManager?.GetFocusedElement() is null)
+                previous.Focus();
+        }
     }
 
     private void TransitionChanged(object? sender, PropertyChangedEventArgs e)
@@ -221,6 +237,7 @@ public class MaterialMenuFlyout : MenuFlyout
             _motion?.Dispose(); _motion = null; _transition = null;
             _scope?.Dispose(); _scope = null; _state = null; _pending = false;
             _targetOpen = false;
+            _interruptedFocus = null;
             if (_presenter is { } presenter) presenter.IsVisible = true;
             IsPresented = false;
             _ = base.HideCore(false);

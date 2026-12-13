@@ -142,6 +142,55 @@ public class NativeMenuMotionTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void ReopeningInterruptedEntryPreservesKeyboardActivationUnlessFocusMoved(int hiddenFrames, bool moveFocus)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new MenuItem { Header = "First" };
+        var second = new MenuItem { Header = "Second" };
+        var activations = 0;
+        second.Click += (_, _) => activations++;
+        var flyout = new MaterialMenuFlyout { Items = { first, second } };
+        var (window, anchor) = Show(flyout);
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 4);
+            Assert.Same(first, window.FocusManager!.GetFocusedElement());
+            Press(Key.Down);
+            Assert.Same(second, window.FocusManager.GetFocusedElement());
+            flyout.Hide();
+            Frames(clock, window, hiddenFrames);
+            if (moveFocus)
+            {
+                anchor.Focusable = true;
+                Assert.True(anchor.Focus());
+            }
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 30);
+            if (moveFocus)
+            {
+                Assert.Same(anchor, window.FocusManager.GetFocusedElement());
+                return;
+            }
+            Press(Key.Enter);
+            Assert.Equal(1, activations);
+            Frames(clock, window, 30);
+            Assert.False(flyout.IsPresented);
+        }
+        finally { window.Close(); }
+
+        void Press(Key key)
+        {
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Flush(window);
+        }
+    }
+
     [AvaloniaFact]
     public void EarlyCloseThenReopenAndDifferentAnchorCancelObsoleteRemoval()
     {
