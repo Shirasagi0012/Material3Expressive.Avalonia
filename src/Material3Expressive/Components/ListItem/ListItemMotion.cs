@@ -13,6 +13,7 @@ namespace Material3Expressive.Components;
 internal sealed class ListItemMotion : IDisposable
 {
     private readonly ListItem _owner;
+    private readonly ListItemInteractionMode _mode;
     private readonly AnimationChildScope _scope;
     private readonly Transition<ColorState> _transition;
     private readonly Transition<ColorState>.TransitionAnimationState<Color>[] _colors;
@@ -47,6 +48,7 @@ internal sealed class ListItemMotion : IDisposable
     public ListItemMotion(ListItem owner)
     {
         _owner = owner;
+        _mode = owner.InteractionMode;
         _scope = AnimationScope.Get(owner).CreateChild("List item");
         _transition = new(State, "ListColor");
         _transition.PropertyChanged += (_, e) =>
@@ -93,6 +95,13 @@ internal sealed class ListItemMotion : IDisposable
         _ = _scope.Launch(async ct =>
         {
             if (!await _scope.WaitForNextFrameAsync(ct)) return;
+            // Each fixed ListItem overload has its own InteractiveListItem call site.
+            // A different overload starts with the final selection of this composition.
+            if (_mode != _owner.InteractionMode)
+            {
+                _owner.RestartMode();
+                return;
+            }
             _pending = false;
             // animateDpAsState receives the collected drag state during composition.
             UpdateElevation();

@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -42,6 +43,7 @@ public sealed class ListItemLongClickCases
         CaseDefaults.SetColorRoles(host, false,
             Sys.Color.Surface, Sys.Color.TertiaryContainer, Sys.Color.OnTertiaryContainer);
         ListItem item = config.Segmented ? new SegmentedListItem() : new ListItem();
+        if (config.Action == "held-mode-change") item.InteractionSource = new MaterialInteractionSource();
         item.Width = 280;
         item.HorizontalAlignment = HorizontalAlignment.Center;
         item.VerticalAlignment = VerticalAlignment.Center;
@@ -79,6 +81,8 @@ public sealed class ListItemLongClickCases
             var action = Action();
             return [new("item", "list-item", null,
             [..AvaloniaMeasurements.Geometry(item, host.Window).Where(m => m.Name is "box" or "size"),
+                ..config.Action == "held-mode-change" ? new[] { Measurement.Flag("hovered",
+                    item.Interactions.HasFlag(InteractionState.Hovered), definition: "list-item.hovered") } : [],
                 Measurement.Flag("hasNamedAction", action is not null, definition: "list-item.named-long-click-present"),
                 Measurement.Flag("actionEnabled", action?.IsEnabled() == true, definition: "list-item.named-long-click-enabled"),
                 Measurement.Text("label", action?.GetName() ?? "", definition: "list-item.named-long-click-label"),
@@ -110,7 +114,7 @@ public sealed class ListItemLongClickCases
             Input(1000, "move"); Input(2000, "down");
             At(16000); At(496000); At(501000); At(502000); At(512000); At(544000);
             Input(545000, "up"); At(560000); At(720000);
-            Input(721000, "down"); Input(737000, "up"); At(752000); At(1152000);
+            Input(721000, "down"); Sample("pressed-again"); At(736000); Input(737000, "up"); Sample("released-again"); At(752000); At(1152000);
             return;
         }
         // Invoke the actual provider even for a disabled row. Core's raw semantics callback

@@ -146,6 +146,18 @@
 
 ---
 
+### 悬停重检（本轮授权）
+
+固定 Core 的 HitPathTracker 对同一个目标保留 hasEntered。禁用后再启用，指针仍在内部时，
+Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换目标时，桌面宿主在后续布局有机会
+重新检查命中。原来共享控制器把以上两种情况都交给下一次 Move，导致重新启用过早恢复，重挂又漏掉原地按下。
+
+现在只在呈现器卸载且原生指针仍在目标内时标记重检。移动可以重检，原地鼠标按下则在该帧采样后读取
+是否还在目标内。离开、禁用或卸载会撤销旧检查，触摸按下不补鼠标悬停。不发送模拟移动事件。
+外部源继续负责自己发出的交互。依赖重启后立即高亮的宿主可通过外部源显式控制。回退时恢复原来的
+移动判定。两种情况的 [真实交互源对照](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemCases.cs)
+和[按住切换](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemLongClickCases.cs)保留原命中路径。
+
 <a id="ripple-首次绘制几何与尺寸动画衔接"></a>
 
 ## 13. Ripple 首次绘制几何与尺寸动画衔接

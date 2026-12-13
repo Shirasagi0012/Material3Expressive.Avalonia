@@ -51,7 +51,7 @@ internal sealed partial class MaterialInteractionController
     private MaterialInteractionEvent? _shownSourceInteraction;
     private Point? _keyboardPressCenter;
     private IPointer? _pressedPointer;
-    private bool _hoverNeedsMove;
+    private bool _recheckHover;
     private bool _indicationFocused = true;
     private bool _indicationMeasured;
     private IDisposable? _pendingMeasure;
@@ -67,7 +67,8 @@ internal sealed partial class MaterialInteractionController
         {
             InitializeIndication();
             _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-            if (!_hoverNeedsMove && ObservedInput.HasFlag(InteractionState.Hovered)) Set(InteractionState.Hovered, true);
+            _recheckHover = false;
+            if (ObservedInput.HasFlag(InteractionState.Hovered)) Set(InteractionState.Hovered, true);
         };
         _owner.PointerExited += (_, e) =>
         {
@@ -78,6 +79,7 @@ internal sealed partial class MaterialInteractionController
             if (_pressedPointer?.Captured is Visual captured
                 && (ReferenceEquals(captured, _owner) || _owner.IsVisualAncestorOf(captured))
                 && new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner))) return;
+            _recheckHover = false;
             Set(InteractionState.Hovered, false);
         };
         _owner.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved,
@@ -122,7 +124,6 @@ internal sealed partial class MaterialInteractionController
             {
                 if (!IsEnabled)
                 {
-                    _hoverNeedsMove = true; // A re-enabled Compose hoverable waits for pointer input.
                     ClearInputInteractions(finishRipples: true, deferStateLayer: true);
                 }
                 NotifyInteractionChanged(deferShape: !IsEnabled);
@@ -207,6 +208,9 @@ internal sealed partial class MaterialInteractionController
             ResetAnimations();
             _presenter = null;
             ClearInputInteractions();
+            // A replacement hit target under the mouse may never get a native Enter.
+            // Merely disabling the same node keeps Core's hasEntered until an Exit.
+            _recheckHover = _owner.IsPointerOver;
         }
     }
 
@@ -411,6 +415,18 @@ internal sealed partial class MaterialInteractionController
         {
             _pressedPointer = e.Pointer;
             StartPress(e.GetPosition(_owner));
+            if (_recheckHover && e.Pointer.Type == PointerType.Mouse &&
+                ObservedInput.HasFlag(InteractionState.Hovered) && Motion is { } motion)
+            {
+                // Desktop Core rechecks the new hit path when laying out this press.
+                // Do not start the restored hover's fade before that frame.
+                motion.ScheduleFrameCommit(() =>
+                {
+                    if (!_recheckHover) return;
+                    _recheckHover = false;
+                    Set(InteractionState.Hovered, _owner.IsPointerOver);
+                });
+            }
         }
     }
 
@@ -423,9 +439,10 @@ internal sealed partial class MaterialInteractionController
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-        if (_hoverNeedsMove && ObservedInput.HasFlag(InteractionState.Hovered) && IsEnabled && !IsFromHostedPopup(e.Source))
+        if (_recheckHover && e.Pointer.Type != PointerType.Touch &&
+            ObservedInput.HasFlag(InteractionState.Hovered) && IsEnabled && !IsFromHostedPopup(e.Source))
         {
-            _hoverNeedsMove = false;
+            _recheckHover = false;
             Set(InteractionState.Hovered, new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
         }
         if (!ReferenceEquals(_pressedPointer, e.Pointer)
@@ -529,10 +546,7 @@ internal sealed partial class MaterialInteractionController
         try { CancelSourceInput(); }
         finally { _deferSourceStateLayer = false; }
         _pressedPointer = null;
-        // A new hoverable node waits for pointer input. The native owner can remain
-        // pointer-over while its feedback template is replaced, so no new Enter is
-        // guaranteed; the next Move must be able to restore hover as well.
-        _hoverNeedsMove = true;
+        _recheckHover = false;
         // A hoisted source owns externally emitted interactions. Disabling native input only
         // cancels the native starts above, not an external drag/focus/press in the same source.
         if (_source is not null)

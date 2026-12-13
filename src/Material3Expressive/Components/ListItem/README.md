@@ -36,6 +36,11 @@ void OnCheckedChange(object? sender, ListItemCheckedChangeEventArgs e)
 Space / Enter 在释放时激活；鼠标左键和键盘支持 500ms 长按，通过 LongClick / LongClickCommand 接收，长按后不再触发该次短按。
 LongClickCommandParameter 与 LongClickLabel 分别提供参数和辅助技术动作名称。
 
+本轮授权调整了 `InteractionMode` 的切换。改变模式会立即取消旧按键、指针和长按计时。
+下一帧按新模式的最终选中值显示，旧按压、拖动和颜色动画到此结束。只更新 `IsChecked` /
+`IsSelected` 仍有选中过渡。长按进入多选时请在同一回调内设置模式与选中值，
+后续选择请求由下一次操作触发。辅助技术切换角色后应重新查询可用的选择接口。
+
 设置 LongClickLabel 并注册 LongClick 或 LongClickCommand 后，辅助技术可以直接调用这个具名长按动作：
 
 ```xml
