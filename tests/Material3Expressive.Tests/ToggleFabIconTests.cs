@@ -5,9 +5,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -114,6 +117,127 @@ public class ToggleFabIconTests
             Assert.False(icon.Focusable);
             icon.Source = null; window.UpdateLayout();
             Assert.Equal(new Size(24, 24), icon.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(255, 1, 63, 127)]
+    [InlineData(128, 1, 159, 191)]
+    [InlineData(255, .5, 159, 191)]
+    [InlineData(0, 1, 255, 255)]
+    public void LiveArtworkTintsTheCombinedAlphaAndRepaintsOnlyChangedDescendants(
+        byte tintAlpha, double ambientOpacity, int combined, int single)
+    {
+        using var clock = new MotionTestClockScope();
+        var red = new Border { Background = new SolidColorBrush(Color.FromArgb(128, 255, 0, 0)) };
+        var blue = new Border { Background = new SolidColorBrush(Color.FromArgb(128, 0, 0, 255)) };
+        var art = new Grid { ZIndex = int.MaxValue, Children = { red, blue } };
+        var icon = new ToggleFloatingActionButtonIcon
+        {
+            Child = art, Source = Image(), ContentDescription = "Ink",
+            Color = _ => Color.FromArgb(tintAlpha, 0, 0, 0),
+        };
+        var parent = new Border { Child = icon, Opacity = ambientOpacity };
+        var toggle = new ToggleFloatingActionButton { Content = parent, ContainerColor = _ => Colors.White };
+        var window = Show(toggle);
+        try
+        {
+            Assert.Equal(new Size(24, 24), art.Bounds.Size);
+            var center = icon.TranslatePoint(new Point(12, 12), window)!.Value;
+            Assert.Equal("Ink", ControlAutomationPeer.CreatePeerForElement(icon)!.GetName());
+            AssertTone(combined);
+            red.Background = Brushes.Transparent;
+            AssertTone(single);
+            blue.IsVisible = false;
+            AssertTone(255);
+            red.Background = Brushes.Lime;
+            icon.Color = _ => Colors.Blue;
+            using var frame = window.CaptureRenderedFrame()!;
+            var (r, g, b) = PixelAt(frame, (int)center.X, (int)center.Y);
+            Assert.InRange(r, (int)(255 * (1 - ambientOpacity)) - 1, (int)(255 * (1 - ambientOpacity)) + 1);
+            Assert.Equal(r, g);
+            Assert.Equal(255, b);
+
+            void AssertTone(int expected)
+            {
+                using var capture = window.CaptureRenderedFrame()!;
+                var (r, g, b) = PixelAt(capture, (int)center.X, (int)center.Y);
+                Assert.InRange(r, expected - 1, expected + 1);
+                Assert.Equal((r, r), (g, b));
+                Assert.Equal((255, 255, 255), PixelAt(capture, (int)center.X + 16, (int)center.Y));
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RenderTargetBitmapCapturesTintAndLeavesTheSurroundingsUntouched(bool? fullOpacity)
+    {
+        using var clock = new MotionTestClockScope();
+        var icon = new ToggleFloatingActionButtonIcon
+        {
+            Child = new Border { Background = Brushes.Red },
+            Color = _ => Colors.Blue,
+        };
+        var toggle = new ToggleFloatingActionButton { Icon = icon, ContainerColor = _ => Colors.White };
+        RenderOptions.SetRequiresFullOpacityHandling(toggle, fullOpacity);
+        var window = Show(toggle);
+        try
+        {
+            var center = icon.TranslatePoint(new Point(12, 12), window)!.Value;
+            using (var live = window.CaptureRenderedFrame()!)
+            {
+                Assert.Equal((255, 255, 255), PixelAt(live, (int)center.X + 16, (int)center.Y));
+                Assert.Equal((0, 0, 255), PixelAt(live, (int)center.X, (int)center.Y));
+            }
+            var size = PixelSize.FromSize(toggle.Bounds.Size, 1);
+            using var image = new RenderTargetBitmap(size);
+            image.Render(toggle);
+            using var copy = new WriteableBitmap(size, image.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
+            using (var pixels = copy.Lock()) image.CopyPixels(pixels);
+            Assert.Equal((255, 255, 255), PixelAt(copy, 9, 28));
+            Assert.Equal((0, 0, 255), PixelAt(copy, 28, 28));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ChildReplacementRestoresConstraintsAndClearingRevealsImageSource()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new Border { Width = 80, Height = 5, MaxHeight = 10, Background = Brushes.Red };
+        var next = new Border { MinWidth = 64, Background = Brushes.Transparent };
+        var icon = new ToggleFloatingActionButtonIcon
+        {
+            Size = _ => 25.25, Color = _ => Colors.Black, Source = Image(), Child = first,
+        };
+        var toggle = new ToggleFloatingActionButton { Icon = icon, ContainerColor = _ => Colors.White };
+        var window = Show(toggle);
+        try
+        {
+            window.SetRenderScaling(2);
+            window.UpdateLayout();
+            Assert.Equal(new Size(25.5, 25.5), first.Bounds.Size);
+            toggle.DataContext = new object();
+            Assert.Same(toggle.DataContext, first.DataContext);
+            icon.Child = next;
+            window.UpdateLayout();
+            Assert.Null(first.Parent);
+            Assert.Equal((80, 5, 10), (first.Width, first.Height, first.MaxHeight));
+            Assert.Equal(new Size(25.5, 25.5), next.Bounds.Size);
+            var center = icon.TranslatePoint(new Point(12, 12), window)!.Value * 2;
+            using (var empty = window.CaptureRenderedFrame()!)
+                Assert.Equal((255, 255, 255), PixelAt(empty, (int)center.X, (int)center.Y));
+            icon.Child = null;
+            window.UpdateLayout();
+            Assert.Null(next.Parent);
+            Assert.Equal(64, next.MinWidth);
+            using var restored = window.CaptureRenderedFrame()!;
+            Assert.Equal((0, 0, 0), PixelAt(restored, (int)center.X, (int)center.Y));
         }
         finally { window.Close(); }
     }

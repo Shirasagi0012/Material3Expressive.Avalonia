@@ -173,6 +173,8 @@ public class ToggleFloatingActionButton : Button
 // division, rather than Box's rounded Alignment.Center or fractional DIP placement.
 internal sealed class ToggleFabContentLayout : Panel
 {
+    // Alpha on a content wrapper is applied to the composited artwork.
+    public ToggleFabContentLayout() => RenderOptions.SetRequiresFullOpacityHandling(this, true);
     private bool _hasIcon;
     private ToggleFloatingActionButton? Owner => this.FindAncestorOfType<ToggleFloatingActionButton>();
 
