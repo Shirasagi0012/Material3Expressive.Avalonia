@@ -91,6 +91,58 @@ public sealed class ScrollViewerSmoothThemeTests
         }
     }
 
+    [AvaloniaFact]
+    public void PhysicalMaskAndParallaxFollowTheSameFrameAndRestoreAfterDisposal()
+    {
+        var content = new Border { Background = Brushes.Red };
+        var mask = new Border { Width = 120, Height = 60, Child = content };
+        var view = new ScrollViewer
+        {
+            Width = 100, Height = 60,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new Canvas { Width = 220, Height = 60, Children = { mask } }
+        };
+        var window = new Window { Width = 100, Height = 60, WindowDecorations = WindowDecorations.None, Content = view };
+        try
+        {
+            window.Show();
+            Render(window);
+            var presenter = Assert.IsType<ScrollViewerPresenter>(view.Presenter);
+            using var binding = presenter.TryBindScrollMask(mask, content,
+                (position, scale) => (new Rect(position.X + 20, 0, 60, 60), new Vector(-position.X, 0)),
+                (path, bounds) =>
+                {
+                    path.BeginFigure(bounds.TopLeft);
+                    path.LineTo(bounds.TopRight);
+                    path.LineTo(bounds.BottomRight);
+                    path.LineTo(bounds.BottomLeft);
+                    path.EndFigure(true);
+                });
+            Assert.NotNull(binding);
+            AssertStrip(20, 80);
+            presenter.ScrollTo(new(30, 0), isAnimated: false);
+            // Moving 30 moves the viewport, and independently translates the child by -30.
+            AssertStrip(20, 60);
+            binding.Dispose();
+            AssertStrip(0, 90);
+        }
+        finally { window.Close(); }
+
+        void AssertStrip(int start, int end)
+        {
+            Render(window);
+            using var frame = window.GetLastRenderedFrame()!;
+            var pixels = ReadPixels(frame);
+            var red = Enumerable.Range(0, 100).Where(x =>
+            {
+                var i = (30 * frame.PixelSize.Width + x) * 4;
+                return pixels[i + 1] < 50 && (pixels[i] > 200 || pixels[i + 2] > 200);
+            }).ToArray();
+            Assert.Equal(Enumerable.Range(start, end - start), red);
+        }
+    }
+
     private static byte[] ReadPixels(WriteableBitmap bitmap)
     {
         using var framebuffer = bitmap.Lock();
