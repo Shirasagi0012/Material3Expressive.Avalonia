@@ -172,6 +172,12 @@ await positionAnimatable.AnimateToAsync(new Point(200, 200), spec);
 
 把一个 `IDurationBasedAnimationSpec<T>`（补间、关键帧、弧线等）重复播放固定次数或无限次。
 
+**本轮授权决定**　原实现为共用计算，在越过首轮后直接向子规格取速度。固定 AndroidX/Core
+`VectorizedAnimationSpec.kt` 及桌面制品表明，仅无限重复走这条路径。有限重复在首轮结束时回到自身时间轴，
+把原始初速度作为目标、原始目标作为初速度求值（含上游实参顺序）。首轮边界恰好相等时仍传原初速度。
+依赖起速的自定义规格可能从第二轮起改变结果。公开签名不变，需要旧行为的调用方可暂时固定到升级前版本，
+或显式按旧规则启动每一轮。有限的零时长 Snap 没有下一轮时钟，直接取零时刻并保留初速度，避免直接求值时整除零。
+
 | 成员 | 类型/签名 | 默认值 | 说明 |
 |---|---|---|---|
 | `RepeatableSpec` 构造 | `RepeatableSpec(int iterations, IDurationBasedAnimationSpec<T> animation, RepeatMode repeatMode = RepeatMode.Restart, StartOffset initialStartOffset = default)` | `Restart`、无偏移 | `iterations < 1` 抛 `ArgumentOutOfRangeException`；总时长 ≈ `iterations × (Delay + Duration)` |
