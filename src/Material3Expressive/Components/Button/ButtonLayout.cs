@@ -93,14 +93,8 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         var height = double.IsNaN(Height) && VerticalAlignment != VerticalAlignment.Stretch && finalSize.Height <= _interactiveSize
             ? Math.Min(_containerSize.Height, finalSize.Height) : finalSize.Height;
         var scale = LayoutHelper.GetLayoutScale(this);
-        var layoutWidth = Math.Max(finalSize.Width, _interactiveSize);
-        var layoutHeight = Math.Max(finalSize.Height, _interactiveSize);
-        // Compose rounds the positive centering offset to the nearest pixel, ties up.
-        // Placeable's apparentToRealOffset uses integer division if the parent coerces
-        // the minimum interactive layout below its reported size; keep both rounding steps separate.
-        var x = (MathUtils.RoundToInt((layoutWidth - width) * scale / 2) + Math.Truncate((finalSize.Width - layoutWidth) * scale / 2)) / scale;
-        var y = (MathUtils.RoundToInt((layoutHeight - height) * scale / 2) + Math.Truncate((finalSize.Height - layoutHeight) * scale / 2)) / scale;
-        Child?.Arrange(new Rect(x, y, width, height));
+        var measured = new Size(Math.Max(finalSize.Width, _interactiveSize), Math.Max(finalSize.Height, _interactiveSize));
+        Child?.Arrange(MaterialInteractiveSize.ContentBounds(this, finalSize, measured, new Size(width, height), scale));
         return finalSize;
     }
 }

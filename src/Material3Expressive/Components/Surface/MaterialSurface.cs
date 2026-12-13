@@ -622,8 +622,6 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     Control IInteractionPresenter.Visual => this;
     bool IInteractionPresenter.ObserveHandledFocus => ObserveHandledFocus;
-    bool IInteractionPresenter.IsRippleMirrored => Shape is not null && TopLevel.GetTopLevel(this) is { } root
-        && this.TransformToVisual(root) is { M11: < 0 };
 
     double IInteractionPresenter.StateLayerOpacity(InteractionState interaction) => interaction switch
     {

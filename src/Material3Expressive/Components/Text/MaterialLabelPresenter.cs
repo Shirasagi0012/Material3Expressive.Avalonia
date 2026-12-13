@@ -50,8 +50,7 @@ internal sealed class MaterialLabelPresenter : ContentPresenter
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (!UseLayoutRounding || HorizontalContentAlignment != HorizontalAlignment.Center
-            || VerticalContentAlignment != VerticalAlignment.Center || Child is not MaterialTextBlock label
-            || _automaticLabelTemplate is null || !ReferenceEquals(ContentTemplate, _automaticLabelTemplate))
+            || VerticalContentAlignment != VerticalAlignment.Center || Child is not { } child)
             return base.ArrangeOverride(finalSize);
 
         // Preserve the presenter's soft-wrap allocation and rounded insets. Only
@@ -61,7 +60,7 @@ internal sealed class MaterialLabelPresenter : ContentPresenter
                   + LayoutHelper.RoundLayoutThickness(BorderThickness, scale);
         var slot = MaterialCenter.CenteredBounds(new Rect(finalSize), DesiredSize.Constrain(finalSize),
             scale, this.HasMirroredCoordinates());
-        label.Arrange(slot.Deflate(inset));
+        child.Arrange(slot.Deflate(inset));
         return finalSize;
     }
 

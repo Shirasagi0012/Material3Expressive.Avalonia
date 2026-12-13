@@ -92,7 +92,9 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 ButtonLayout 分开处理可见容器的默认最小值与外层 48 DIP 留白。这样不会把 `defaultMinSize`
 误写成 owner 的硬性 MinHeight；显式 Width/Height、正的 MinWidth/MinHeight 和父级约束仍能起作用。
-背景居中按物理像素取整，受约束后的偏移另行取整，不能合并成一次连续 DIP 计算。
+背景与最低交互留白的相对位置按两步计算，见[共享决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
+固定 `Arrangement.placeCenter` 在物理坐标上向正方向舍入。图标与标签组成的内容组、独立标签及手工内容
+都遵循该规则。逻辑顺序仍由 RTL 树负责。
 禁用仍保留布局空间；这不是 Android 输入层的触屏目标扩展。
 共享读数及适用范围见[最小交互布局决定](../../../../docs/DECISIONS.md#最小交互布局与工具栏对齐读数)。
 注意普通 Button 的 `xsmall` 只改变容器默认高度，不像 IconButton 的 XS 那样显式约束外层为 32 DIP。

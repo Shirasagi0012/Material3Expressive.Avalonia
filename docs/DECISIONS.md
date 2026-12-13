@@ -679,3 +679,14 @@ ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDe
 各模板的对齐和容器默认尺寸仍由组件决定。数值步进按钮也随显式宽高变化，其默认 40/48 留白策略不变。
 无需修改公共属性。若内容需要越界，须由独立弹层承载。回退绑定迁移可恢复散布在模板中的旧逻辑，
 前一批直接内容的尺寸策略仍可单独保留。
+
+### 交互留白与物理居中
+
+本轮授权用 `MaterialInteractiveSize.ContentBounds` 合并 ButtonLayout、FabLayout 和独立最小交互容器的两步计算。
+固定 `InteractiveComponentSize.kt` 在实际测量宽度内向正方向取整，`Placeable.kt` 在父级压缩时另加整数商。
+45 px 的按钮在 48 px 的交互下限内得到 2 − 1 = 1 px，RTL 同样从物理左侧计算。居中的原生内容沿用
+`MaterialCenter.CenteredBounds`，奇数差值不再按偶数舍入。原本只让路径形状修正宽度变化后的波纹原点，
+但 `CommonRipple.kt` 并不按形状区分坐标系。绘制时按布局镜像处理，用户显式变换仍由合成器处理。
+
+居中位置可能变化一物理像素，在同时压缩和镜像时原有 2 px 反向偏差也会消失。调用方不需改 API，
+自定义模板可删除为旧取整添加的补偿。回退该批可还原三个布局路径、分形状判断和原生自定义内容居中。

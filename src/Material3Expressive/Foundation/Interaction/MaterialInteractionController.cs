@@ -684,7 +684,7 @@ internal sealed partial class MaterialInteractionController
     private void DrawRipples(DrawingContext context, IBrush brush, Size size)
     {
         if (_pendingMeasure is not null) return;
-        var mirrored = _presenter?.IsRippleMirrored == true;
+        var mirrored = _presenter?.Visual.HasMirroredCoordinates() == true;
         foreach (var ripple in _ripples)
             ripple.Draw(context, brush, OpacityFor(InteractionState.Pressed), size, RippleFollowsPresenterCenter, mirrored);
     }

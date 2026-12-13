@@ -2,14 +2,49 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Rendering;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class ButtonLayoutConstraintTests
 {
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void NarrowButtonsUsePhysicalOffsetsForContentAndIndication(bool rtl, bool toggle)
+    {
+        using var clock = new MotionTestClockScope();
+        var glyph = new Border { Width = 24, Height = 24 };
+        Button button = toggle ? new ToggleButton() : new Button();
+        button.Content = glyph;
+        button.Width = button.Height = 45;
+        button.Padding = default;
+        button.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = DialogTests.Show(button);
+        try
+        {
+            var layout = button.GetVisualDescendants().OfType<ButtonLayout>().Single();
+            var surface = Assert.IsType<MaterialSurface>(layout.Child);
+            // InteractiveComponentSize: round(3 / 2f) + (-3 / 2) = 1.
+            // Arrangement.Center: round((45 - 24) / 2f) = 11.
+            Assert.Equal(new Point(1, 1), surface.PhysicalOriginIn(layout));
+            Assert.Equal(new Point(12, 12), glyph.PhysicalOriginIn(layout));
+            Assert.Equal(rtl, surface.HasMirroredCoordinates());
+            surface.Shape = new CutCornerShape();
+            Assert.Equal(rtl, surface.HasMirroredCoordinates());
+            surface.RenderTransform = new ScaleTransform(-1, 1);
+            Assert.Equal(rtl, surface.HasMirroredCoordinates());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("surface")]
     [InlineData("clickable-card")]

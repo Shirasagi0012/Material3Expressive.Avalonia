@@ -47,7 +47,8 @@ ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未
 显式无效规格不越过它选择主题默认。资源、主题和挂载位置的更新由绑定传入，状态与动画
 生命周期仍由现有 Surface/controller 负责。
 
-Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteractionPresenter.cs) 提供模板坐标、实时状态层透明度、波纹镜像和绘制回调。
+Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteractionPresenter.cs) 提供模板坐标、实时状态层透明度和绘制回调。
+控制器以实际绘制节点的布局镜像决定波纹坐标，圆角和自定义形状使用同一规则。
 控制器持有挂载租约，替换呈现器时先重置旧呈现器的动效，再释放动画作用域。
 本轮授权将 [高度绑定](MaterialSurface.Elevation.cs) 改为由宿主通过 Avalonia 属性元数据指定配置来源。
 [普通按钮](../Button/Button.cs) 与 [悬浮按钮](../FloatingActionButton/FloatingActionButtonElevation.cs) 各自实现 `ISurfaceElevation`，负责选择交互、判定是否更新配置和维护动画。两者共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
