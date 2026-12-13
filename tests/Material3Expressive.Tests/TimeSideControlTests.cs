@@ -7,11 +7,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 using TimePicker = Material3Expressive.Components.TimePicker;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -308,7 +308,7 @@ public sealed class TimeSideControlTests
     {
         var window = new MotionTestWindow { Width = 800, Height = 800 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment = HorizontalAlignment.Left; control.VerticalAlignment = VerticalAlignment.Top;
         window.Content = control; window.Show(); Flush(window); return window;
     }

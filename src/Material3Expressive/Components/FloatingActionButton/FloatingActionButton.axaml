@@ -156,7 +156,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <m3:ToggleFabLayout x:Name="PART_Layout">
-            <m3:MaterialSurface x:Name="PART_Container" TextElement.Foreground="{TemplateBinding Foreground}">
+            <m3:MaterialSurface x:Name="PART_Container" ClipBackground="True" TextElement.Foreground="{TemplateBinding Foreground}">
               <m3:ToggleFabContentLayout x:Name="PART_ContentLayout">
                 <ContentPresenter x:Name="PART_IconPresenter" Content="{TemplateBinding Icon}" ContentTemplate="{TemplateBinding IconTemplate}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" m3:MaterialSymbol.DefaultSize="{TemplateBinding DefaultIconSize}">
  </ContentPresenter>

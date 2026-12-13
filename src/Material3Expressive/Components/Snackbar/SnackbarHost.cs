@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Overlays;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
@@ -156,6 +157,7 @@ public class SnackbarHost : TemplatedControl
                     new Animatable<float>(new FloatConverter(), .8f, VisibilityThresholds.Float, "Snackbar scale"));
                 _items.Add(item); _panel?.Children.Add(presenter);
                 itemScope.BindAnimatedValue(presenter, OpacityProperty, item.Opacity, static value => (double)value);
+                ScaledLayerClip.Bind(itemScope, presenter);
                 itemScope.BindAnimatedValue(presenter, RenderTransformProperty, item.Scale,
                     static value => new ScaleTransform(value, value));
             }

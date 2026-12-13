@@ -6,7 +6,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -17,7 +16,9 @@ using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -494,7 +495,7 @@ public class MaterialSurfaceRenderTests
             RequestedThemeVariant = ThemeVariant.Light,
             Background = Brushes.White,
         };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Components/Surface/Surface.axaml")));
+        window.Styles.Add(ComponentStyles.Load("Components/Surface/Surface.axaml"));
         window.Content = surface;
         window.Show();
         return window;
@@ -508,17 +509,6 @@ public class MaterialSurfaceRenderTests
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
     };
-
-    /// <summary>Reads one opaque pixel from a captured frame, honoring its byte order.</summary>
-    private static (int R, int G, int B) PixelAt(WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, buffer.RowBytes);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
-    }
 
     [AvaloniaFact]
     public void Elevation_PaintsShadowBelowSurface()
@@ -613,11 +603,9 @@ public class MaterialSurfaceRenderTests
     public void ElevatedButton_HoverPaintsStateLayer()
     {
         using var clock = new MotionTestClockScope();
-        var styles = Assert.IsAssignableFrom<Avalonia.Styling.Styles>(
-            AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        var styles = new MaterialTheme();
         // The variant themes live in Button.axaml's own Styles.Resources, not in MaterialTheme's.
-        var buttonStyles = Assert.IsAssignableFrom<Avalonia.Styling.Styles>(
-            AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Components/Button/Button.axaml")));
+        var buttonStyles = ComponentStyles.Load("Components/Button/Button.axaml");
         var window = new MotionTestWindow()
         {
             Width = 200,

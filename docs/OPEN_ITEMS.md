@@ -98,6 +98,15 @@
 | 通用描边换向 | `4d97e9d9` 对照固定版本的节点遍历。方向变化未传到 Core 的缓存委托，尺寸变化则会。8 条轨迹 56 帧，仅 8 帧换向超差。两组像素断言证实本地在尺寸不变时也与背景和裁剪同步，本轮决定保留并在上游升级后复查。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
 | RTL 多边形弧形边缘 | `a086aa28` 对真实布局镜像作物理换算，统一焦点环与普通路径描边的图像定位和缓存。23 项通过，15 组双端 20 张图全等、50 张在原容差内。本地扇形 8 对 LTR/RTL 图最大通道差从 104 降到 0。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md#通用路径的物理像素本轮授权) |
 | 零宽、半透明与可变渐变描边 | `09583fdc` 先用固定 ToggleButton 证明旧预期有误。`d3f3f72f` 修正零宽和动画透明度，12 项通过，3 个新用例全等。7 组共 29 张图全等、1 张容差内、4 处帧间布尔读数保留差异。`ef5d5c83` 修正偏移渐变的原地更新，16 项通过，保留 Outlined 文本框一像素细线。[迁移](../src/Material3Expressive/Components/ToggleButton/README.md#自定义描边本轮授权) |
+| 同帧悬停、按下与 Label 挂载 | `cd535cbe` 先复现 8 处过早开闭。`4d5b11a3` 保留交互身份和外部点击的清除顺序，改在组合帧挂载。13 项通过，双向 22 个采样逐像素一致，原生滑块横纵各 13 次挂载一致。变换另验 20 帧，图像一致，4 个旋转外接框仍有约 0.000003 DIP 的浮点差。[边界](../src/Material3Expressive/Components/Tooltip/INTERNALS.md) |
+| 聚焦拇指的约束与轨道间隙 | `edf8aa30` 采集真实回报尺寸，`3874fa8b` 统一两种滑块的焦点测量和变更回调。16 项通过，单值横纵紧、松约束 52 帧全等，范围含自定义与零间隙 30 帧在原容差内。`334b56c8` 保留原生焦点事件，消除松开后的半宽残留。原生数值契约保留，原始轨道边缘仍有差异，重设同值后横纵 8 帧全等。[迁移](../src/Material3Expressive/Components/Slider/README.md#内缩焦点环) |
+| 单独运行原生控件用例偶发找不到主题 | `e3f04e9d` 依据 Avalonia 12.1.5 程序集名前缀匹配，替换 87 处完整主题查找。单独启动原生 Slider 输入对照由 7/8 到 8/8。公开 URI、独立样式及装配 8 项通过。强类型接入前后两组 23 张 Avalonia 图像哈希相同。[规则](ARCHITECTURE.md#token-与主题资源系统) |
+| 滑块拇指换源、禁用与释放 | `c23e9654` 修复命中区域更新后悬停残留，13 项通过。`fc1e7ef7` 将组合撤销和普通用户取消分开，去掉父级重复的交互回放，22 + 17 项通过。6 条生命周期轨迹 34 张图全等。增加帧间探针后，7 组 58 张图有 56 张在原容差内，余下是释放请求时的尺寸和禁用请求时的颜色。失焦、退出与取消仍即时通知，下一组合帧对齐。[时序](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
+| 扩展浮动按钮的受限宽度与反向 | `d76086ae` 加入实际内容尺寸探针与 RTL 宿主修正。`104fafb0` 修复内容测量、间隔和标签裁剪。19 项通过，双向 12 组 66 张图在原容差内，外框、图标和标签读数相同。[依据](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
+| 数字框与单行最小高度 | `9d70258f` 在真实 1× Core 上逐一验证有无标签、输入与两种框型，原有 5 个失败来自不同段落或把最小值当固定高度。保留数字 5 的 56 DIP 断言，补测空值 57 DIP 和顶部缺口。10 项通过，4× 的 4 组同字体双端在原容差内。`17acdf35` 合并 8 个文件的像素读取，10 项通过。[依据](../src/Material3Expressive/Components/TextField/INTERNALS.md#单行编辑视口本轮授权) |
+| 切换浮动按钮的图标层与裁剪 | `9e4cc243` 恢复先裁剪再画背景，11 项通过。`7910ae52` 接入动态 Child，保留 Source。16 项及导出复查 7 项通过。`a8cf8d80` 接入 Catalog，2 项与单独重查通过。探针加入前后 18 张 Core 原图哈希相同。两个动态来源各 4 帧保留即时重绘，缩放 64 ms 的裁剪栅格差 2 在两个独立后端复现并接受，原门槛保留。[用法](../src/Material3Expressive/Components/FloatingActionButton/README.md#动态子控件的整层着色本轮授权) · [证据](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md#子树图层本轮授权) |
+| 提示条缺少消息首基线 | `eabf174d` 在动作有首基线时居中，保留其余 Legacy 分支。16 项通过。13 个双端样本中仅左右 clear 两处有意偏离。Core 的屏外动作仍单独显示差异，实际点击与恢复均通过。[依据](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
+| 提示条外部阴影与缩放层 | `bf85f85c` 修复中断后外溢，5 项生命周期与 1× 边缘测试通过，4× 双端 52 帧相同、18 帧原容差内。`9878bffa` 把离屏边界接入四类呈现层，13 项通过。复查富提示框中断及下拉反向，25 帧完全一致。原生菜单宿主分开核验。[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权) |
 
 ### 两条独立修改路径
 
@@ -108,19 +117,11 @@
 
 两项实现不要求共同编辑中央注册表或公共枚举。上表包含实际改动和验证，后续新增窗口或调整密码策略的路径为静态推演。两者同批发布仍会共同更新本清单。只有新增默认样式、令牌源、包版本或测试依赖时才涉及相应装配文件。
 
-## 已观察到的行为差异
-
-| 场景 | 证据与下一步 |
-| --- | --- |
-| **滑块的状态反馈** | Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
-| **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
-
 ## 能力缺口与待决设计
 
 | 范围 | 待确认的边界 |
 | --- | --- |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
-| 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 | 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 
 ## 参考端与实机验证边界

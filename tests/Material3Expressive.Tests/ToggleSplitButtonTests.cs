@@ -8,7 +8,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -16,6 +15,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Xunit;
 using Comp = Material3Expressive.Tokens.MaterialTokens.Comp;
 using System.ComponentModel;
@@ -401,7 +401,7 @@ public class ToggleSplitButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 420, Height = 220 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -180,7 +180,7 @@ public sealed class AppBarDensityTokenTests
     private static MotionTestWindow Show(Control control)
     {
         var window = new MotionTestWindow { Width = 300, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } };
         window.Show();
         window.UpdateLayout();

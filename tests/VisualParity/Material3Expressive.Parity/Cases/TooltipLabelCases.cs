@@ -29,7 +29,7 @@ public sealed class TooltipLabelCases
 
     public static IEnumerable<CaseData<TooltipLabelConfig>> DynamicConfigurations()
     {
-        foreach (var action in new[] { "overlap", "cancel", "identity", "focus", "source", "outside", "persistent", "resize", "transform", "ancestor-transform", "detach" })
+        foreach (var action in new[] { "composition", "overlap", "cancel", "identity", "focus", "source", "outside", "persistent", "resize", "transform", "ancestor-transform", "detach" })
         foreach (var rtl in new[] { false, true })
             yield return Data($"dynamic.{action}.{(rtl ? "rtl" : "ltr")}",
                 new(Persistent: action is "persistent" or "resize" or "transform" or "ancestor-transform", Rtl: rtl, Action: action));
@@ -86,6 +86,28 @@ public sealed class TooltipLabelCases
         void Emit(string id, MaterialInteractionEvent interaction) => Change(id, () => source.Emit(interaction));
         switch (config.Action)
         {
+            case "composition":
+                void Request(string id, Action action)
+                {
+                    time += 16000;
+                    host.AdvanceTo(time);
+                    action();
+                    writer.Record(time, "mutation", id);
+                    host.Draw();
+                    Sample($"{id}-requested");
+                    host.Frame(time);
+                    Sample($"{id}-committed");
+                }
+                Request("open", () => source.Emit(hover));
+                Request("close", () => source.Emit(new MaterialInteractionEvent.HoverExit(hover)));
+                Request("cancel", () =>
+                {
+                    source.Emit(press);
+                    source.Emit(new MaterialInteractionEvent.CancelPress(press));
+                });
+                Request("drag", () => source.Emit(drag));
+                Request("replace", () => label.InteractionSource = new MaterialInteractionSource());
+                break;
             case "overlap":
                 Emit("hover", hover); Emit("press", press); Emit("drag", drag);
                 Emit("hover-exit", new MaterialInteractionEvent.HoverExit(hover));

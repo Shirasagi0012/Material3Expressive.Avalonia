@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Rendering;
 using MaterialSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
@@ -250,7 +251,7 @@ internal static class NativeMenuMotion
                 GetAlphaAnimation(presenter)!.Value.Stiffness, .01f));
         motion.BindAnimatedValue(presenter, Visual.RenderTransformProperty, scale, value => (ITransform?)new ScaleTransform(value, value));
         motion.BindAnimatedValue(presenter, Visual.OpacityProperty, alpha, value => (double)Math.Clamp(value, 0, 1));
-        motion.BindAnimatedValue(presenter, Visual.ClipToBoundsProperty, alpha, value => value < 1);
+        ScaledLayerClip.Bind(motion, presenter);
         if (scaleChanged is not null) motion.SubscribeValue(scale, scaleChanged);
         if (alphaChanged is not null) motion.SubscribeValue(alpha, alphaChanged);
     }

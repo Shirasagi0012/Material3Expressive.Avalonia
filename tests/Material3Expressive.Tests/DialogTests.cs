@@ -8,7 +8,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -18,6 +17,7 @@ using Material3Expressive.Styles;
 using Xunit;
 using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -111,15 +111,6 @@ public class DialogTests
         using (var frame = window.CaptureRenderedFrame()!) Assert.Equal((255, 0, 0), PixelAt(frame, 260, 150));
         dialog.IsOpen = true; Advance(clock, window, 20);
         using (var frame = window.CaptureRenderedFrame()!) Assert.Equal((0, 0, 255), PixelAt(frame, 260, 150));
-
-        static (int R, int G, int B) PixelAt(WriteableBitmap frame, int x, int y)
-        {
-            using var buffer = frame.Lock();
-            var pixel = new byte[4];
-            Marshal.Copy(buffer.Address + y * buffer.RowBytes + x * 4, pixel, 0, 4);
-            return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-                ? (pixel[0], pixel[1], pixel[2]) : (pixel[2], pixel[1], pixel[0]);
-        }
     }
 
     [AvaloniaFact]
@@ -338,7 +329,7 @@ public class DialogTests
             scope.Register(layers.Name, layers);
             return layers;
         });
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content; window.Show(); Flush(window); return window;
     }
 

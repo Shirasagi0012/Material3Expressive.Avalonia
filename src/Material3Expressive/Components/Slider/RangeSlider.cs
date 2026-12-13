@@ -153,8 +153,8 @@ public sealed partial class RangeSlider : TemplatedControl
     }
     private void RefreshVisuals()
     {
-        if (_defaultStart is SliderThumb start) start.Interaction = _startInteraction;
-        if (_defaultEnd is SliderThumb end) end.Interaction = _endInteraction;
+        // Both default and custom thumbs own their collectors. Their mounted
+        // lifetimes can differ from the RangeSlider's public interaction state.
         StartPresenter?.RefreshRing(); EndPresenter?.RefreshRing();
         _track?.Child?.InvalidateVisual();
     }
@@ -175,9 +175,9 @@ public sealed partial class RangeSlider : TemplatedControl
             var start = e.Property == StartThumbInteractionSourceProperty;
             var presenter = start ? StartPresenter : EndPresenter;
             if (presenter is not null)
-                foreach (var thumb in presenter.GetVisualDescendants().OfType<SliderThumb>()) thumb.EndHover(waitForExit: true);
+                foreach (var thumb in presenter.GetVisualDescendants().OfType<SliderThumb>()) thumb.EndHover(waitForExit: true, fromComposition: true);
             CancelGesture(emitInteraction: false);
-            SetFocusInteraction(start, false);
+            SetFocusInteraction(start, false, fromComposition: true);
             if (start)
             {
                 if (_observedStart is not null) _observedStart.Interaction -= _startListener;
@@ -275,7 +275,7 @@ public sealed partial class RangeSlider : TemplatedControl
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { base.OnPointerCaptureLost(e); if (_pointer == e.Pointer) CancelGesture(); }
     private void EndThumbHover()
     {
-        foreach (var thumb in this.GetVisualDescendants().OfType<SliderThumb>()) thumb.EndHover();
+        foreach (var thumb in this.GetVisualDescendants().OfType<SliderThumb>()) thumb.EndHover(fromComposition: !IsEffectivelyEnabled);
     }
     private void CancelGesture(bool emitInteraction = true)
     {

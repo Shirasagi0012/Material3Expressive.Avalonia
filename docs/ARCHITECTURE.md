@@ -63,6 +63,11 @@ Strings.skiko.kt 的 `localeTagChain` 按语言和地区、语言、英语选取
 
 ## Token 与主题资源系统
 
+应用和测试用 `new MaterialTheme()` 或 XAML 的 `<styles:MaterialTheme />` 装配完整主题。
+在同前缀的测试程序集先加载时，Avalonia 12.1.5 的 AssemblyDescriptorResolver 可能将未显式加载的库解析为测试程序集。
+只验证局部样式时用 [ComponentStyles.Load](../tests/Material3Expressive.Tests/ComponentStyles.cs)，它从主题类型取得程序集再解析路径。
+[MaterialThemeTests](../tests/Material3Expressive.Tests/MaterialThemeTests.cs) 独立核验已加载控件库的公开 avares 入口。
+
 Token 系统采用对象引用作为唯一身份标识，支持动态解析与局部覆盖：
 
 - **键模型**：`MaterialTokenKey<T>` 采用实例引用作为键身份，名称仅作诊断用途。
@@ -121,6 +126,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 - **颜色算法**：通过接入颜色工具算法生成调色板，`ColorScheme` 将算法计算结果桥接到系统 Token。
 - **可变字体图标**：由底层图标库提供字体轴支持，`MaterialSymbol` 作为统一控件入口。`MaterialSymbol.DefaultSize` 作为可继承的尺寸提示属性，由各组件在呈现位置提供默认值，显式宽高优先。
+- **缩放与整体透明度**　对于布局已对齐像素、逐帧替换 ScaleTransform 的专用层，在父级启用整体透明度，并以 `ScaledLayerClip.Bind(scope, layer)` 接入离屏边界。保持组件的轴心和生命周期。适用条件及回退见[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 - **阴影绘制**：基于 Skia 图元绘制阴影，支持平面的线段、二次曲线与局部轮廓；Surface 传入 DIP 几何，MaterialSkiaShadow renderer 统一生成物理像素路径并从 CTM 消去 density。固定原生曲线分支、blur fallback 与平台验证范围见 [决定 §20](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支)。
 
 ---
@@ -147,6 +153,10 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 ---
 
 ## 交互反馈与状态驱动
+
+当上游在重组期间发出清理事件、本地原生回调必须同步发出时，内部可用 `FromComposition` 标记这条事件。
+事件流本身仍同步。仅已验证的组合消费者在下一帧应用视觉结束。普通输入和外部发出的事件不带此标记。
+当前范围限于 [RangeSlider 与标签](../src/Material3Expressive/Components/Slider/INTERNALS.md#生命周期与帧提交本轮授权)。
 
 - **事件流模型**：`MaterialInteractionSource` 提供 UI 线程上的配对事件流，结束事件引用开始对象，订阅从后续事件开始。`MaterialInteractionController` 将原生输入接入该流，通过内部 `IInteractionPresenter` 读取呈现参数并通知绘制。组件独立维护形状、高度等收集状态，源替换和模板重建的生命周期见各组件内部契约。
 - **状态层与波纹**：状态层按存活顺序选择交互，并以开始对象身份判断动画重启，同类型的新交互也会重新启动动画。波纹动画独立持有子生命周期，按压释放与取消时执行平滑淡出。

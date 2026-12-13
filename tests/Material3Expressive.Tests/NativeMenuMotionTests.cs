@@ -8,11 +8,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -191,7 +191,7 @@ public class NativeMenuMotionTests
             var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = content };
             scope.Register(content.Name, content); scope.Register(layers.Name, layers); return layers;
         });
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         var anchor = new Border { Width = 80, Height = 32, Margin = new Thickness(20), Background = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         window.Content = new Grid { Children = { anchor } }; window.Show(); Flush(window);
         flyout.Popup.ShouldUseOverlayLayer = true;

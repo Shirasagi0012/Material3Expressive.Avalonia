@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Material3Expressive.Baseline;
 using Material3Expressive.Components;
@@ -19,8 +18,7 @@ namespace Material3Expressive.Tests;
 internal static class IconButtonThemeFixture
 {
     public static Avalonia.Styling.Styles LoadIconButtonStyles() =>
-        Assert.IsType<Avalonia.Styling.Styles>(
-            AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Components/IconButton/IconButton.axaml")));
+        ComponentStyles.Load("Components/IconButton/IconButton.axaml");
 
     /// <summary>
     /// Shows a window with the whole baseline token set and the IconButton styles, hosting one
@@ -57,7 +55,7 @@ internal static class IconButtonThemeFixture
             RequestedThemeVariant = ThemeVariant.Light,
         };
         var styles = LoadIconButtonStyles();
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Components/Surface/Surface.axaml")));
+        window.Styles.Add(ComponentStyles.Load("Components/Surface/Surface.axaml"));
         window.Styles.Add(ButtonThemeFixture.LoadButtonStyles()); // Shared ButtonLayout theme.
         window.Styles.Add(styles);
 

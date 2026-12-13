@@ -2,13 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
-public sealed record NativeSliderSourceConfig(bool Vertical = false, string Action = "overlap");
+public sealed record NativeSliderSourceConfig(bool Vertical = false, string Action = "overlap", bool Loose = false, bool Reassign = false);
 
 [ParitySuite("native-slider-source")]
 public sealed class NativeSliderSourceCases
@@ -18,6 +19,11 @@ public sealed class NativeSliderSourceCases
         foreach (var vertical in new[] { false, true })
         foreach (var action in new[] { "overlap", "focus", "cancel", "replace", "disable", "pointer" })
             yield return new($"{action}.{(vertical ? "vertical" : "horizontal")}", "Shared native slider feedback", new(vertical, action));
+        foreach (var vertical in new[] { false, true })
+        {
+            yield return new($"focus.loose.{(vertical ? "vertical" : "horizontal")}", "Unconstrained focus padding", new(vertical, "focus", true));
+            yield return new($"pointer.reset.{(vertical ? "vertical" : "horizontal")}", "Assign the same value after a native drag", new(vertical, "pointer", Reassign: true));
+        }
     }
 
     [ParityScenario("feedback", Data = nameof(Configurations))]
@@ -28,17 +34,20 @@ public sealed class NativeSliderSourceCases
         CaseDefaults.SetThemeColors(host, false);
         CaseDefaults.SetColorRoles(host, false, Sys.Color.Secondary, Sys.Color.OnSecondary);
         var source = new MaterialInteractionSource();
+        var thickness = c.Loose ? 80 : 48;
         var slider = new Slider { Minimum = 0, Maximum = 1, Value = .25,
             Orientation = c.Vertical ? Orientation.Vertical : Orientation.Horizontal,
-            Width = c.Vertical ? 48 : 240, Height = c.Vertical ? 240 : 48 };
+            Width = c.Vertical ? thickness : 240, Height = c.Vertical ? 240 : thickness };
         SliderAppearance.SetInteractionSource(slider, source);
         MaterialInteraction.SetFocusFeedback(slider, FocusFeedback.InsetRing);
         var label = new TooltipLabel { InteractionSource = source, Content = slider,
             Label = new Border { Width = 40, Height = 24, Background = Brushes.Blue } };
         host.Mount(CaseDefaults.Center(label)); host.Frame(-1000); host.Frame(0);
+        var painter = slider.GetVisualDescendants().OfType<SliderTrack>().Single();
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new("slider", "slider", null, [.. AvaloniaMeasurements.Geometry(slider, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("value", slider.Value, definition: "slider.actual-value"),
+                Measurement.Numeric("thumbExtent", painter.NativeThumbExtent, "px", definition: "slider.track-thumb-extent"),
                 Measurement.Flag("label", label.IsPresented, definition: "label.popup.attached")])]));
         void Change(long at, string id, Action action) { host.AdvanceWithFrames(at); action(); host.Draw(); host.Frame(at); Sample(id); }
         var press = new MaterialInteractionEvent.Press(default);
@@ -74,6 +83,7 @@ public sealed class NativeSliderSourceCases
             else if (c.Action == "replace") { old.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(drag); }
             else { source.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(new MaterialInteractionEvent.DragStop(drag)); }
         });
+        if (c.Reassign) Change(322000, "reset", () => slider.Value = .375);
         foreach (var at in new long[] { 336000, 400000, 640000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
     }
 }

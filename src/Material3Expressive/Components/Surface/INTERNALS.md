@@ -229,3 +229,7 @@ AndroidX/Core ColorScheme.kt 仅 toString 实现不同；applyTonalElevation 与
 
 行为入口：TonalElevationEnvironmentTests；双端入口：tonal-elevation，覆盖四个 Surface 入口、明暗、继承/覆盖、
 自定义色、阴影和运行时开关/累计高度更新。没有改变已有 tint 公式、动画规格或比较容差。
+
+## 背景与裁剪的先后（本轮授权）
+
+默认仍按 `Surface.kt` 的 `background().clip()` 绘制。仅在固定上游把 `drawBehind` 放在 `graphicsLayer(clip = true)` 内的模板中设置内部 `ClipBackground`。阴影继续在外部。两种次序的区别可见于部分覆盖的抗锯齿边缘，不可把所有 Surface 的背景移进裁剪层。

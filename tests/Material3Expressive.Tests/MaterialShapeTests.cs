@@ -5,7 +5,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -13,6 +12,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -278,7 +278,7 @@ public class MaterialShapeTests
         MaterialButton.SetPressedShape(button, new CutCornerShape(4));
 
         var window = new MotionTestWindow { Width = 320, Height = 200 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         button.Theme = (ControlTheme)window.FindResource("MaterialOutlinedToggleButtonTheme")!;
         window.Content = new StackPanel { Background = Brushes.Transparent, Children = { button } };
         window.Show();
@@ -343,7 +343,7 @@ public class MaterialShapeTests
 
         var backdrop = new StackPanel { Background = Brushes.Transparent, Children = { button } };
         var window = new MotionTestWindow { Width = 320, Height = 200 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = backdrop;
         window.Show();
         window.UpdateLayout();

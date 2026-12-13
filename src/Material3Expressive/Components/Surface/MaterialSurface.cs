@@ -438,11 +438,24 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         if (shapeStateChanged) _focusRing?.InvalidateRing();
     }
 
+    // Template opt-in for graphicsLayer(clip = true).drawBehind, where the
+    // background itself passes through the clip. Surface.kt paints it outside.
+    internal bool ClipBackground { get; init; }
+
     public override void Render(DrawingContext context)
     {
         DrawShadow(context);
-        if (EffectiveGeometry is { } geometry) context.DrawGeometry(EffectiveBackground, null, geometry);
-        else context.DrawRectangle(EffectiveBackground, null, new RoundedRect(new Rect(Bounds.Size), EffectiveCornerRadius));
+        if (EffectiveGeometry is { } geometry)
+        {
+            using var clip = ClipBackground ? context.PushGeometryClip(geometry) : default;
+            context.DrawGeometry(EffectiveBackground, null, geometry);
+        }
+        else
+        {
+            var rounded = new RoundedRect(new Rect(Bounds.Size), EffectiveCornerRadius);
+            using var clip = ClipBackground ? context.PushClip(rounded) : default;
+            context.DrawRectangle(EffectiveBackground, null, rounded);
+        }
         base.Render(context);
     }
 

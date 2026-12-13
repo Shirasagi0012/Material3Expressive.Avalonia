@@ -16,6 +16,7 @@
  */
 
 using System.Collections.Specialized;
+using ComposeAnimation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -67,10 +68,43 @@ public sealed class SliderThumb : Control
     private Avalonia.Input.PointerEventArgs? _lastPointer;
     private bool _hoverReset;
     private bool _hoverAwaitExit;
+    private IDisposable? _rehit, _pendingEnd;
+    private bool _endAfterComposition;
 
     public SliderThumb()
     {
-        LayoutUpdated += (_, _) => { if (_lastPointer is { } pointer) UpdateCapturedHover(pointer); };
+        LayoutUpdated += (_, _) =>
+        {
+            if (_lastPointer is { } pointer)
+                UpdateCapturedHover(pointer, fromLayout: pointer.Pointer.Type == PointerType.Mouse);
+        };
+    }
+
+    private void CancelRehit()
+    {
+        _rehit?.Dispose();
+        _rehit = null;
+    }
+
+    private void Rehit()
+    {
+        _rehit = null;
+        if (_lastPointer is { } pointer) UpdateCapturedHover(pointer);
+    }
+
+    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
+    {
+        if (e.NewScope is not { } scope) return;
+        if (_rehit is not null)
+        {
+            CancelRehit();
+            _rehit = scope.ScheduleFrameCommit(Rehit);
+        }
+        if (_pendingEnd is not null)
+        {
+            _pendingEnd.Dispose();
+            _pendingEnd = scope.ScheduleFrameCommit(CommitEnd);
+        }
     }
 
     private void ConnectSource(bool clearEvents = true)
@@ -89,21 +123,62 @@ public sealed class SliderThumb : Control
         if (_source is not null) _source.Interaction -= _sourceListener;
         if (clearEvents && _source is not null) SetCurrentValue(InteractionProperty, InteractionState.None);
         _source = null;
-        if (clearEvents) { _events.Clear(); _hoverAwaitExit = false; }
+        if (clearEvents)
+        {
+            _events.Clear();
+            _hoverAwaitExit = false;
+            _pendingEnd?.Dispose();
+            _pendingEnd = null;
+        }
     }
-    private void ReceiveInteraction(MaterialInteractionEvent interaction) =>
-        SetCurrentValue(InteractionProperty, SliderInteraction.Update(_events, interaction));
-    internal void EndHover(bool waitForExit = false)
+    private void ReceiveInteraction(MaterialInteractionEvent interaction)
+    {
+        var wasActive = _events.Count > 0;
+        var next = SliderInteraction.Update(_events, interaction);
+        if (next != InteractionState.None)
+        {
+            _pendingEnd?.Dispose();
+            _pendingEnd = null;
+        }
+        else if (wasActive && interaction.FromComposition)
+        {
+            // Keep the previous painted width during the frame that ends the
+            // interaction. Public state and the paired end event stay synchronous.
+            _endAfterComposition = true;
+            _pendingEnd ??= AnimationScope.Get(this).ScheduleFrameCommit(CommitEnd);
+        }
+        SetCurrentValue(InteractionProperty, next);
+    }
+    private void CommitEnd()
+    {
+        if (_endAfterComposition)
+        {
+            _endAfterComposition = false;
+            _pendingEnd = AnimationScope.Get(this).ScheduleFrameCommit(CommitEnd);
+            return;
+        }
+        _pendingEnd = null;
+        InvalidateVisual();
+    }
+    internal void EndHover(bool waitForExit = false, bool fromComposition = false)
     {
         if (waitForExit && _hover is not null) _hoverAwaitExit = true;
+        CancelRehit();
         _lastPointer = null;
         _hoverReset = true;
         var hover = _hover; _hover = null;
-        if (hover is not null) _source?.Emit(new MaterialInteractionEvent.HoverExit(hover));
+        if (hover is not null) _source?.Emit(new MaterialInteractionEvent.HoverExit(hover) { FromComposition = fromComposition });
     }
     protected override void OnPointerEntered(Avalonia.Input.PointerEventArgs e)
     {
         base.OnPointerEntered(e);
+        // PointerOverPreProcessor.SceneInvalidated also sends enter, without a
+        // matching mouse move. Real moves are handled immediately in the tunnel.
+        if (_lastPointer is { } last && e.Pointer.Type == PointerType.Mouse)
+        {
+            UpdateCapturedHover(last, fromLayout: true);
+            return;
+        }
         if (!_hoverReset && !_hoverAwaitExit && _source is not null && _hover is null)
         {
             var hover = _hover = new();
@@ -122,11 +197,15 @@ public sealed class SliderThumb : Control
     }
     private void ObservePointer(object? sender, Avalonia.Input.PointerEventArgs e)
     {
-        _hoverReset = false;
+        CancelRehit();
         _lastPointer = e;
+        // A stationary release alone does not re-enter a disabled thumb. A
+        // subsequent layout or actual move may still establish a new hover.
+        if (_hoverReset && !IsEffectivelyEnabled && e is PointerReleasedEventArgs { Pointer.Type: PointerType.Mouse }) return;
+        _hoverReset = false;
         UpdateCapturedHover(e);
     }
-    private void UpdateCapturedHover(Avalonia.Input.PointerEventArgs e)
+    private void UpdateCapturedHover(Avalonia.Input.PointerEventArgs e, bool fromLayout = false)
     {
         if (!this.IsAttachedToVisualTree()) return;
         var inside = new Rect(Bounds.Size).Contains(e.GetPosition(this));
@@ -147,6 +226,13 @@ public sealed class SliderThumb : Control
         }
         else if (!_hoverAwaitExit && _hover is null && _source is not null)
         {
+            // Core's SyntheticEventSender re-hits the last mouse position after
+            // layout. A Label observing this enter composes in the following frame.
+            if (fromLayout && IsEffectivelyEnabled)
+            {
+                _rehit ??= AnimationScope.Get(this).ScheduleFrameCommit(Rehit);
+                return;
+            }
             var hover = _hover = new();
             _source.Emit(hover);
         }
@@ -167,6 +253,7 @@ public sealed class SliderThumb : Control
     {
         base.OnAttachedToVisualTree(e);
         ConnectSource();
+        AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
         _hoverRoot = TopLevel.GetTopLevel(this);
         _hoverRoot?.AddHandler(PointerMovedEvent, ObservePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         _hoverRoot?.AddHandler(PointerReleasedEvent, ObservePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
@@ -186,13 +273,18 @@ public sealed class SliderThumb : Control
             owner.Classes.CollectionChanged -= NativeClassesChanged;
         }
         _nativeOwner = null;
+        AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         _hoverRoot?.RemoveHandler(PointerMovedEvent, ObservePointer);
         _hoverRoot?.RemoveHandler(PointerReleasedEvent, ObservePointer);
         _hoverRoot = null;
         DisconnectSource();
         base.OnDetachedFromVisualTree(e);
     }
-    private void NativeChanged(object? sender, AvaloniaPropertyChangedEventArgs e) => RefreshNativeFeedback();
+    private void NativeChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == SliderAppearance.HasVisualFocusProperty) InvalidateVisual();
+        RefreshNativeFeedback();
+    }
     private void NativeClassesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshNativeFeedback();
     private void RefreshNativeFeedback()
     {
@@ -204,9 +296,13 @@ public sealed class SliderThumb : Control
                 | (owner.Classes.Contains(":pressed") ? InteractionState.Pressed : InteractionState.None));
     }
     static SliderThumb() => AffectsRender<SliderThumb>(IsVerticalProperty, InteractionProperty, ThumbColorProperty, DisabledThumbColorProperty, SurfaceColorProperty, ColorsProperty, CornerRadiusProperty, IsEffectivelyEnabledProperty);
+    internal bool IsShrunk => _pendingEnd is not null || (Interaction & (InteractionState.Pressed | InteractionState.Dragged)) != 0
+        || (Interaction & InteractionState.Focused) != 0 && (_nativeOwner is not { } owner
+            || _source != SliderAppearance.GetInteractionSource(owner) || owner.GetValue(SliderAppearance.HasVisualFocusProperty));
+
     public override void Render(DrawingContext context)
     {
-        var active = (Interaction & (InteractionState.Pressed | InteractionState.Dragged | InteractionState.Focused)) != 0;
+        var active = IsShrunk;
         var size = new Size(Bounds.Width / (!IsVertical && active ? 2 : 1), Bounds.Height / (IsVertical && active ? 2 : 1));
         var rect = new Rect((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2, size.Width, size.Height);
         // SliderDefaults precomposes its default disabled handle over Surface;
@@ -272,6 +368,7 @@ public sealed class SliderTrack : Control
     private Avalonia.Controls.Slider? _nativeOwner;
     private RangeSlider? _rangeOwner;
     private INotifyCollectionChanged? _ticks;
+    internal int NativeThumbExtent { get; set; }
     internal bool Vertical => _nativeOwner?.Orientation == Orientation.Vertical;
     internal float[] TickFractions => State is RangeSliderState range ? range.TickFractions
         : _nativeOwner is { } owner ? SliderAppearance.TickFractions(owner) : [];
@@ -364,8 +461,7 @@ public sealed class SliderTrack : Control
         bool Endpoint(float fraction) => fraction == 0 || fraction == 1;
         float Position(float fraction) => ticks.Length > 0 && !Endpoint(fraction) ? (length - corner * 2) * fraction + corner : length * fraction;
         var valueStart = Position(fractionStart); var valueEnd = Position(fractionEnd); var center = length / 2;
-        var nativeThumb = owner?.GetVisualDescendants().OfType<MaterialSliderTrack>().FirstOrDefault()?.Thumb;
-        var nativeExtent = (float)(vertical ? nativeThumb?.Bounds.Height ?? 0 : nativeThumb?.Bounds.Width ?? 0) * scale;
+        var nativeExtent = range is null ? NativeThumbExtent : 0;
         var startThumb = range is not null ? range.StartThumbWidth : centered && fractionEnd <= 0.5f ? nativeExtent : 0;
         var endThumb = range is not null ? range.EndThumbWidth : !centered || fractionEnd >= 0.5f ? nativeExtent : 0;
         var startSpacing = (centered || range is not null) ? (float)ThumbTrackGapSize * scale : 0;
@@ -374,10 +470,10 @@ public sealed class SliderTrack : Control
         var focusOwner = (Control?)rangeOwner ?? owner;
         if (focusOwner is not null && MaterialInteraction.GetFocusFeedback(focusOwner) == FocusFeedback.InsetRing)
         {
-            var startFocused = rangeOwner?.IsThumbFocused(true) ?? owner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
-            var endFocused = rangeOwner?.IsThumbFocused(false) ?? owner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
-            if ((centered || range is not null) && startFocused) startSpacing += 4 * scale;
-            if (endFocused) endSpacing += 4 * scale;
+            var startFocused = rangeOwner?.IsThumbFocused(true) ?? owner?.GetValue(SliderAppearance.HasVisualFocusProperty) == true;
+            var endFocused = rangeOwner?.IsThumbFocused(false) ?? owner?.GetValue(SliderAppearance.HasVisualFocusProperty) == true;
+            if ((centered || range is not null) && startFocused) startSpacing += SliderThumbPresenter.InsetPadding * scale;
+            if (endFocused) endSpacing += SliderThumbPresenter.InsetPadding * scale;
         }
         var startGap = startSpacing > 0 ? startThumb / 2 + startSpacing : 0;
         var endGap = endSpacing > 0 ? endThumb / 2 + endSpacing : 0;
@@ -444,8 +540,8 @@ public sealed class SliderTrack : Control
     }
 }
 
-// The upstream padded indication is placed outside the unchanged core thumb layout.
-// Keeping the core slot unchanged also preserves native Track's input/value density.
+// The native indicator is a sibling of the Thumb. Both tracks measure the core
+// inside the ring and keep the padded region out of the input density.
 internal sealed class SliderThumbPresenter : ContentPresenter
 {
     internal RangeSlider? Owner;
@@ -512,8 +608,42 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         var drag = _nativeDrag; _nativeDrag = null;
         if (drag is not null) NativeSource.Emit(cancel ? new MaterialInteractionEvent.DragCancel(drag) : new MaterialInteractionEvent.DragStop(drag));
     }
-    internal double FocusPadding => MaterialInteraction.GetFocusFeedback((Control?)Owner ?? (Control?)_nativeOwner ?? this) == FocusFeedback.InsetRing
-        && (Owner is { } owner ? owner.IsThumbFocused(IsStart) : _nativeOwner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true) ? 4 : 0;
+    internal const int InsetPadding = 4;
+    internal int FocusPadding { get; private set; }
+    private (int Width, int Height)? _lastCoreSize;
+    private int _reportedPadding;
+
+    // SliderImpl and RangeSliderImpl place the core inside padding. onSizeChanged is
+    // inside that padding and subtracts it again, but only when the inner size changes.
+    // The signed result is for the track and state, never for arranging the thumb.
+    internal (int Width, int Height) TrackSize(int width, int height, float scale)
+    {
+        if (_lastCoreSize != (width, height))
+        {
+            _lastCoreSize = (width, height);
+            _reportedPadding = SliderMath.Round(2 * FocusPadding * scale);
+        }
+        return (width - _reportedPadding, height - _reportedPadding);
+    }
+
+    private double PaddingDip
+    {
+        get
+        {
+            var scale = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+            return SliderMath.Round(FocusPadding * scale) / (double)scale;
+        }
+    }
+
+    internal Size ThumbConstraints(Size available)
+    {
+        var padding = 2 * PaddingDip;
+        return new(Math.Max(0, available.Width - padding), Math.Max(0, available.Height - padding));
+    }
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        base.MeasureOverride(Owner is null ? availableSize : ThumbConstraints(availableSize));
+
     internal InsetFocusRingPresenter Ring => _ring;
 
     public SliderThumbPresenter() => VisualChildren.Add(_ring);
@@ -527,6 +657,15 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     internal void RefreshRing()
     {
         _ring.Corners = CornerRadius;
+        var focused = Owner is { } owner ? owner.IsThumbFocused(IsStart) : _nativeOwner?.GetValue(SliderAppearance.HasVisualFocusProperty) == true;
+        var padding = focused && MaterialInteraction.GetFocusFeedback((Control?)Owner ?? (Control?)_nativeOwner ?? this) == FocusFeedback.InsetRing
+            ? InsetPadding : 0;
+        if (FocusPadding != padding)
+        {
+            FocusPadding = padding;
+            if (this.GetVisualParent() is MaterialSliderTrack native) native.InvalidateMeasure();
+            else InvalidateMeasure();
+        }
         InvalidateArrange();
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -565,7 +704,8 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         ObserveThumb(null);
         if (_observedNativeSource is { } source) source.Interaction -= NativeInteraction;
         _observedNativeSource = null; _nativeFocusEvents.Clear();
-        _nativeOwner?.ClearValue(SliderAppearance.IsSourceFocusedProperty);
+        _lastCoreSize = null;
+        _nativeOwner?.ClearValue(SliderAppearance.HasVisualFocusProperty);
         _nativeOwner = null;
         _ring.Disconnect();
         base.OnDetachedFromVisualTree(e);
@@ -587,7 +727,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         if (e.Property == IsEffectivelyEnabledProperty && _nativeOwner?.IsEffectivelyEnabled == false)
         { EndNativeFocus(); EndNativePress(cancel: true); EndNativeDrag(cancel: true); }
         if (e.Property == SliderAppearance.InteractionSourceProperty) ConnectNativeSource();
-        if (e.Property == IsFocusedProperty || e.Property == MaterialInteraction.FocusFeedbackProperty || e.Property == SliderAppearance.IsSourceFocusedProperty) RefreshRing();
+        if (e.Property == IsFocusedProperty || e.Property == MaterialInteraction.FocusFeedbackProperty || e.Property == SliderAppearance.HasVisualFocusProperty) RefreshRing();
     }
     private void ConnectNativeSource()
     {
@@ -605,9 +745,15 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     }
     private void NativeInteraction(MaterialInteractionEvent interaction)
     {
-        if (interaction is MaterialInteractionEvent.Focus focus) _nativeFocusEvents.Add(focus);
+        // Native Slider claims focus on pointer down. Keep the public event and
+        // keyboard routing, but do not turn that into a lasting Material indication.
+        if (interaction is MaterialInteractionEvent.Focus focus)
+        {
+            if (focus != _nativeFocus || _nativeOwner is { } owner && MaterialInputMode.For(owner)?.IsKeyboard != false)
+                _nativeFocusEvents.Add(focus);
+        }
         else if (interaction is MaterialInteractionEvent.Unfocus unfocus) _nativeFocusEvents.Remove(unfocus.Start);
-        _nativeOwner?.SetValue(SliderAppearance.IsSourceFocusedProperty, _nativeFocusEvents.Count > 0);
+        _nativeOwner?.SetValue(SliderAppearance.HasVisualFocusProperty, _nativeFocusEvents.Count > 0);
     }
     private void NativePointerDown(object? sender, PointerPressedEventArgs e)
     {
@@ -655,7 +801,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     protected override Size ArrangeOverride(Size finalSize)
     {
         var size = base.ArrangeOverride(finalSize);
-        var padding = FocusPadding;
+        var padding = PaddingDip;
         _ring.Measure(new Size(size.Width + padding * 2, size.Height + padding * 2));
         _ring.Arrange(new Rect(-padding, -padding, size.Width + padding * 2, size.Height + padding * 2));
         return size;

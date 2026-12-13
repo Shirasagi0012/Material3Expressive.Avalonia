@@ -5,13 +5,13 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation;
+using Material3Expressive.Styles;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -255,7 +255,7 @@ public class DockedSearchBarTests
     {
         var window = new MotionTestWindow { Width = width, Height = height };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = control; window.Show(); Flush(window); return window;
     }
     private static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }

@@ -67,8 +67,10 @@ internal sealed class SliderLayout : Panel
         var trackWidth = Math.Max(0, innerWidth - (startWidth + endWidth) / 2); var trackHeight = Pixels(track.DesiredSize.Height);
         var innerHeight = Math.Max(trackHeight, Math.Max(startHeight, endHeight)); var outerY = (height - innerHeight) / 2;
         var state = range.ActualState;
-        state.TotalWidth = innerWidth; state.StartThumbWidth = startWidth; state.StartThumbHeight = startHeight;
-        state.EndThumbWidth = endWidth; state.EndThumbHeight = endHeight; state.UpdateMinMaxPx();
+        state.TotalWidth = innerWidth;
+        (state.StartThumbWidth, state.StartThumbHeight) = range.StartPresenter?.TrackSize(startWidth, startHeight, scale) ?? (startWidth, startHeight);
+        (state.EndThumbWidth, state.EndThumbHeight) = range.EndPresenter?.TrackSize(endWidth, endHeight, scale) ?? (endWidth, endHeight);
+        state.UpdateMinMaxPx();
         Place(track, outerX + startWidth / 2, outerY + (innerHeight - trackHeight) / 2, trackWidth, trackHeight);
         Place(start, outerX + Offset(trackWidth, state.StartFraction, state.TickFractions), outerY + (innerHeight - startHeight) / 2, startWidth, startHeight);
         Place(end, outerX + Offset(trackWidth, state.EndFraction, state.TickFractions, (startWidth - endWidth) / 2), outerY + (innerHeight - endHeight) / 2, endWidth, endHeight);

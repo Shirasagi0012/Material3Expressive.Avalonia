@@ -14,7 +14,7 @@ public sealed record FloatingActionButtonConfig(string Kind = "icon", string Siz
     bool Checked = false, bool Dark = false, bool Rtl = false, string Alignment = "end", int Count = 3,
     double IconWidth = 24, double IconHeight = 24, double LabelWidth = 48, double LabelHeight = 16,
     double? Width = null, double? Height = null, string Color = "default", string Elevation = "default",
-    bool Visible = true, string Action = "none", bool AnimatedIcon = false, string Shape = "default");
+    bool Visible = true, string Action = "none", bool AnimatedIcon = false, string Shape = "default", bool InspectSlots = false);
 
 [ParitySuite("floating-action-button")]
 public sealed class FloatingActionButtonCases
@@ -203,7 +203,7 @@ public sealed class FloatingActionButtonCases
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = Control };
             Control.HorizontalAlignment = HorizontalAlignment.Center; Control.VerticalAlignment = VerticalAlignment.Center;
             TextElement.SetForeground(parent, new SolidColorBrush(Color.Parse("#EE7700")));
-            Root = new FabSceneCenter { Child = parent };
+            Root = CaseDefaults.Center(parent);
         }
         internal static MaterialShape Shape(string kind) => kind == "generic" ? new SplitButtonCases.SplitPathShape()
             : kind == "percent" ? new CutCornerShape { TopStart = new(.5, RelativeUnit.Relative), TopEnd = new(.1, RelativeUnit.Relative),
@@ -235,6 +235,12 @@ public sealed class FloatingActionButtonCases
             var fields = AvaloniaMeasurements.Geometry(Control, host.Window).Where(m => m.Name is "box" or "size").ToList();
             fields.Add(Measurement.Numeric("clicks", clicks, "count", definition: "fab.click-count"));
             if (ToggleFab is not null) fields.Add(Measurement.Numeric("checkedProgress", ToggleFab.CheckedProgress, "ratio", category: "motion", definition: "fab.checked-progress"));
+            if (config.InspectSlots && Fab is ExtendedFloatingActionButton { Icon: Control icon, Content: Control label })
+            {
+                ProbePoint Slot(string name, Control control) => new(name, name, "fab",
+                    [.. AvaloniaMeasurements.Geometry(control, host.Window).Where(m => m.Name is "box" or "size")]);
+                return [new("fab", "fab", null, [..fields]), Slot("icon", icon), Slot("label", label)];
+            }
             // Compose omits alpha-zero items from placement and descendant semantics.
             // Submit item probes only for the currently revealed slots on both ends.
             return [new("fab", "fab", null, [..fields]), ..config.Action == "count" ? Menu!.Items.OfType<Control>().Select((item, i) => (item, i)).Where(pair => pair.item.IsHitTestVisible).Select(pair =>
@@ -246,19 +252,5 @@ public sealed class FloatingActionButtonCases
     {
         static FabGlyph() => AffectsRender<FabGlyph>(TextElement.ForegroundProperty);
         public override void Render(DrawingContext context) => context.DrawRectangle(TextElement.GetForeground(this), null, new Rect(Bounds.Size));
-    }
-    // Compose Box's Alignment.Center rounds half-pixel offsets toward positive infinity.
-    // Avalonia Grid uses its own rounding; this is the scene placement rule, not a FAB offset.
-    sealed class FabSceneCenter : Decorator
-    {
-        protected override Size MeasureOverride(Size available) { Child?.Measure(available); return available; }
-        protected override Size ArrangeOverride(Size final)
-        {
-            var size = Child?.DesiredSize ?? default;
-            var density = LayoutHelper.GetLayoutScale(this);
-            var x = Math.Floor((final.Width - size.Width) * density / 2 + 0.5) / density;
-            var y = Math.Floor((final.Height - size.Height) * density / 2 + 0.5) / density;
-            Child?.Arrange(new Rect(x, y, size.Width, size.Height)); return final;
-        }
     }
 }

@@ -94,7 +94,18 @@ RichTooltip 按标题、正文、动作顺序分配剩余高度，三槽分别�
 TooltipLabel 的 HandleInteractions 保留有序 start 列表、按对象身份移除与 wasVisible 聚合边沿；Press、Drag、Hover 任一活跃即显示，Focus 不计入。外部 dismiss 只隐藏，不重置 collector，尚有活动交互时新 start 不会重开。
 上游每个 Label 使用私有 MutatorMutex，只有 collector 发起 UserInput show，无超时或公开 Show API；本地以局部显隐状态表达同一所有权，不引入等待任务或全局互斥。
 IsPersistent 对应始终可见、dismiss 无效且不订阅源的分支。换源、切换持续模式与卸载清理 collector，重新连接不重放；换模板只重接宿主，不重置 collector。
-Label 调用 BasicTooltipBox 而非 TooltipBox 动画包装，所以显隐立即完成；复用 overlay Popup、TooltipPresenter 自动化与 TooltipDefaults 物理像素定位，不夺焦点或追加 Escape、长按、焦点输入。外部按下仍向下传递。
+Label 调用 BasicTooltipBox，没有 TooltipBox 的淡入或退出动画。复用 overlay Popup、TooltipPresenter 自动化
+与 TooltipDefaults 物理像素定位，不夺焦点或追加 Escape、长按、焦点输入。外部按下仍向下传递。
+
+本轮授权修订 Label 提交时机。原实现把没有显隐动画理解为同步挂载，
+同帧 hover 后的按下会先关闭刚打开的标签。固定 Label.kt 收集时更新目标，
+internal/BasicTooltip.kt 的 BasicTooltipBox 在组合读取 state.isVisible，才创建或移除 TooltipPopup。
+当前保持目标、外部关闭前的活跃标志和已显示状态各自独立。换源或持续模式变化时按下一帧的最终配置重建收集。
+首次挂载立即应用持续模式，卸载同步关闭。作用域更替时迁移未提交请求。
+本轮授权补充 [RangeSlider 禁用与换源](../Slider/INTERNALS.md#生命周期与帧提交本轮授权) 的清理时序。
+只在清理事件改变聚合可见性时，保留本次组合已经读取的可见性。更换源、外部关闭和卸载不会等待旧源的延后提交。
+`tooltip-label.dynamic.composition.{ltr,rtl}` 采集帧间请求与帧后画面。此前 8 张请求图超差，
+改后 22 张全等。回退本批会恢复同步挂载，复用上述用例定位。
 
 ## 3. 已确认决定与已知差异
 
@@ -149,3 +160,8 @@ TooltipLabelTests 与 TooltipAnchorTests 覆盖身份、重叠、换源、卸载
 ## 旧版位置策略
 
 固定两仓 Tooltip.kt 中旧版 plain、rich 和仅接收 spacing 的三个位置提供器保有各自的边缘回退。`ITooltipPositionProvider` 复用 Kotlin 整数除法及物理左右语义，允许超出窗口。固定上游的匿名类型使用默认上下箭头；指定方向的定位器使用自己的夹取规则。`legacy-tooltip-placement` 比较边缘、分数间距、RTL、移动与尺寸更新。
+
+### 离屏边缘（本轮授权）
+
+TooltipBox 的独立呈现层采用[共享裁剪](../../../../docs/DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
+轴心仍由组件决定。富提示框中断的 13 张 4× 截图完全相同。

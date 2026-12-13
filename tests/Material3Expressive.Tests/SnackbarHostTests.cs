@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -51,6 +52,49 @@ public class SnackbarHostTests
             Advance(clock, window, 30);
             Assert.Empty(Layers(host));
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task FadeBoundsIncludeFractionalPixelsAndReleaseTheOuterShadowWhenOpaque()
+    {
+        using var clock = new MotionTestClockScope();
+        var host = new SnackbarHost
+        {
+            SnackbarTemplate = new FuncDataTemplate<ISnackbarData>((_, _) => new Snackbar
+            {
+                Width = 120, Height = 48, Background = Brushes.Red,
+                Shape = new Material3Expressive.Foundation.Rendering.CutCornerShape(12)
+            })
+        };
+        var task = host.State.ShowSnackbarAsync("message", duration: SnackbarDuration.Indefinite,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var window = DialogTests.Show(new Grid { Background = Brushes.White, Children = { host } });
+        try
+        {
+            Advance(clock, window, 2);
+            var layer = Layers(host).Single();
+            Point LeftEdge() => layer.TranslatePoint(new Point(0, layer.Bounds.Height / 2), window)!.Value;
+            // Exercise an edge that would be cut by rounding the clip to nearest.
+            for (var i = 0; i < 10 && (layer.Opacity < .1 || LeftEdge().X % 1 <= .5); i++)
+                Advance(clock, window, 1);
+            var edge = LeftEdge();
+            var x = (int)Math.Floor(edge.X);
+            Assert.InRange(layer.Opacity, .1, .999);
+            Assert.True(edge.X - x > .5, $"Left edge was {edge.X}");
+            using (var frame = window.CaptureRenderedFrame()!)
+            {
+                Assert.Equal((255, 255, 255), RenderedPixels.PixelAt(frame, x - 1, (int)edge.Y));
+                Assert.True(RenderedPixels.PixelAt(frame, x, (int)edge.Y).G < 255);
+            }
+            Advance(clock, window, 30);
+            Assert.Equal(1, layer.Opacity);
+            edge = LeftEdge();
+            using (var frame = window.CaptureRenderedFrame()!)
+                Assert.True(RenderedPixels.PixelAt(frame, (int)edge.X - 1, (int)edge.Y).G < 255);
+            host.State.CurrentSnackbarData!.Dismiss();
+            Assert.Equal(SnackbarResult.Dismissed, await task);
         }
         finally { window.Close(); }
     }

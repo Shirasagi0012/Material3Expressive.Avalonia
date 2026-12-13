@@ -4,13 +4,13 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Input;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -207,7 +207,7 @@ public class CarouselWheelTests
         {
             _rtl = rtl;
             Window = new(_frames, Time) { Width = 400, Height = 180 };
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Carousel = new() { Width = 320, Height = 120, ItemWidth = 160, ItemSpacing = 8, Variant = variant,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
                 FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };

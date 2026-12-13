@@ -707,3 +707,16 @@ ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDe
 
 居中位置可能变化一物理像素，在同时压缩和镜像时原有 2 px 反向偏差也会消失。调用方不需改 API，
 自定义模板可删除为旧取整添加的补偿。回退该批可还原三个布局路径、分形状判断和原生自定义内容居中。
+
+## 67. 缩放与半透明层的像素边界（本轮授权）
+
+固定 `SnackbarHost.kt`、`Tooltip.kt`、`Menu.kt` 把缩放和 alpha 放在同一层。
+Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离屏缓冲。Avalonia 的整体透明度包含子树外部阴影，
+曾使提示条和富提示框的阴影超出缓冲。菜单原先开关 ClipToBounds，最近像素舍入又会裁掉缓冲内的分数边缘。
+固定 4× 双端采集确认，普通菜单反向原有 1188 个像素的通道差超过 4，富提示框中断有 75398 个。
+
+[ScaledLayerClip](../src/Material3Expressive/Foundation/Rendering/ScaledLayerClip.cs) 按实际轴心分别计算四边，
+仅在 alpha 小于 1 时把离屏边缘向外扩到设备像素。它只负责该层的边界。订阅、裁剪随动画作用域释放。
+私有模板层已有显式 Clip 时保留其形状和原生矩形约束，不覆盖用户的路径。
+两组复查均逐像素相等。若需回退可逐个入口撤销绑定，菜单恢复原 ClipToBounds 判定。
+此处只覆盖像素对齐布局、整体合成与按帧替换的正比例缩放，不推广到 ModulateAlpha、任意旋转或多重嵌套变换。

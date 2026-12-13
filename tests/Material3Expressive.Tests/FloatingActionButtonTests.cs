@@ -7,9 +7,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -80,6 +80,59 @@ public class FloatingActionButtonTests
         Assert.Equal(new Size(expandedWidth, height), fab.Bounds.Size);
         window.Close();
     }
+    [AvaloniaFact]
+    public void Extended_ConstrainedSlotsRestoreUserSizesAfterResizeAndRemoval()
+    {
+        using var clock = new MotionTestClockScope();
+        var icon = new Border { Width = 24, Height = 24 };
+        var label = new Border { Width = 48, Height = 16 };
+        var fab = new ExtendedFloatingActionButton { Icon = icon, Content = label };
+        var parent = new Border { Width = 32, Height = 32, Child = fab };
+        var window = Show(parent);
+        try
+        {
+            Assert.Equal(new Size(0, 24), icon.Bounds.Size);
+            Assert.Equal(new Size(0, 16), label.Bounds.Size);
+            Assert.Equal((24d, 48d), (icon.Width, label.Width));
+
+            parent.Width = 84; window.UpdateLayout();
+            Assert.Equal((24d, 12d), (icon.Bounds.Width, label.Bounds.Width));
+            icon.Width = 28; window.UpdateLayout();
+            Assert.Equal((28d, 8d), (icon.Bounds.Width, label.Bounds.Width));
+
+            parent.Width = 180; window.UpdateLayout();
+            Assert.Equal((28d, 48d), (icon.Bounds.Width, label.Bounds.Width));
+            parent.Width = 32; window.UpdateLayout();
+            fab.Icon = new Border(); fab.Content = "Replaced"; window.UpdateLayout();
+            Assert.Equal(double.PositiveInfinity, label.MaxWidth);
+            Assert.Equal(double.PositiveInfinity, icon.MaxWidth);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Extended_RtlInterruptionClipsFromThePhysicalLeftOnlyDuringTransition()
+    {
+        using var clock = new MotionTestClockScope();
+        var label = new Border { Width = 48, Height = 16 };
+        var fab = new ExtendedFloatingActionButton { FlowDirection = FlowDirection.RightToLeft,
+            Icon = new Border { Width = 24, Height = 24 }, Content = label };
+        var window = Show(fab);
+        try
+        {
+            var clip = Assert.Single(fab.GetVisualDescendants().OfType<FabLabelClip>());
+            Assert.False(clip.ClipToBounds);
+            fab.Expanded = false; Frames(clock, window, 4);
+            Assert.True(clip.ClipToBounds);
+            Assert.InRange(clip.Bounds.Width, 1, 59);
+            Assert.Equal(clip.Bounds.Width, label.TranslatePoint(new Point(48, 0), clip)!.Value.X);
+            fab.Expanded = true; Frames(clock, window, 70);
+            Assert.False(clip.ClipToBounds);
+            Assert.Equal(60, clip.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Toggle_RequestsStateAndAutomationWithoutMutatingControlledValue()
     {
@@ -272,7 +325,7 @@ public class FloatingActionButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 360, Height = 400 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

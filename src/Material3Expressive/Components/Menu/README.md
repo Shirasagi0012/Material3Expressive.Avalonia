@@ -233,3 +233,8 @@ Catalog Standard 的 Read only 项展示切角选中动画。
 原生 Expressive 项还支持 `m3:MenuAppearance.HorizontalArrangement="SpaceBetween"`，
 或与独立项相同的 SpacedHorizontalArrangement 对象。它排列真实存在的 leading、正文和尾部组合槽，
 不拆分尾部快捷键与子菜单箭头。null 恢复默认首尾布局，Baseline/MenuBar 忽略此属性。
+
+### 半透明时的边缘
+
+本轮授权修正了 DropdownMenuPopup 和 MaterialMenuFlyout 淡入淡出时的像素边界。需要始终显示的阴影或装饰应在内容内留出空间。
+完全不透明时撤销这层临时裁剪。已有自定义 Clip 仍生效。

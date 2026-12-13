@@ -47,6 +47,58 @@ public class SliderFocusRingTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, 48, 40, -4)]
+    [InlineData(true, 48, 40, -4)]
+    [InlineData(false, 80, 44, 4)]
+    [InlineData(true, 80, 44, 4)]
+    public void FocusPaddingReportsChangesToTheInnerThumbOnly(bool vertical, int cross, int focusedSize, int reported)
+    {
+        using var clock = new MotionTestClockScope();
+        var slider = new Slider { Width = vertical ? cross : 240, Height = vertical ? 240 : cross,
+            Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, Value = 25 };
+        MaterialInteraction.SetFocusFeedback(slider, FocusFeedback.InsetRing);
+        var source = new MaterialInteractionSource();
+        SliderAppearance.SetInteractionSource(slider, source);
+        var window = DialogTests.Show(slider);
+        try
+        {
+            var thumb = Assert.Single(slider.GetVisualDescendants().OfType<SliderThumb>());
+            var track = Assert.Single(slider.GetVisualDescendants().OfType<SliderTrack>());
+            var initial = thumb.Bounds.Size;
+            var focus = new MaterialInteractionEvent.Focus();
+            source.Emit(focus); window.UpdateLayout();
+            Assert.Equal(vertical ? new Size(focusedSize, 4) : new Size(4, focusedSize), thumb.Bounds.Size);
+            Assert.Equal(reported, track.NativeThumbExtent);
+            Assert.Equal(25, slider.Value);
+            source.Emit(new MaterialInteractionEvent.Unfocus(focus)); window.UpdateLayout();
+            Assert.Equal(initial, thumb.Bounds.Size);
+            Assert.Equal(4, track.NativeThumbExtent);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ConstrainedFocusOnlyCompressesTheActiveRangeThumb()
+    {
+        using var clock = new MotionTestClockScope();
+        var slider = new RangeSlider { Width = 280, Height = 48, RangeStart = .25f, RangeEnd = .75f };
+        MaterialInteraction.SetFocusFeedback(slider, FocusFeedback.InsetRing);
+        var window = DialogTests.Show(slider);
+        try
+        {
+            var start = slider.StartPresenter!; var end = slider.EndPresenter!;
+            start.Focus(NavigationMethod.Tab); window.UpdateLayout();
+            Assert.Equal((40d, 44d), (start.Bounds.Height, end.Bounds.Height));
+            Assert.Equal((-4f, 4f), (slider.ActualState.StartThumbWidth, slider.ActualState.EndThumbWidth));
+            end.Focus(NavigationMethod.Tab); window.UpdateLayout();
+            Assert.Equal((44d, 40d), (start.Bounds.Height, end.Bounds.Height));
+            Assert.Equal((4f, -4f), (slider.ActualState.StartThumbWidth, slider.ActualState.EndThumbWidth));
+            Assert.Equal((.25f, .75f), (slider.ActualState.ActiveRangeStart, slider.ActualState.ActiveRangeEnd));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void RangeSourcesRemainIndependentAndChangingContentKeepsIndication()
     {

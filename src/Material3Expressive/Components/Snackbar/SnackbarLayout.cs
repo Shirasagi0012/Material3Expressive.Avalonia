@@ -112,7 +112,12 @@ internal sealed class SnackbarLayout : Panel
                 height = Math.Max(Px(SingleLineContainerHeight), Math.Max(ah, dh));
                 textY = (height - textHeight) / 2;
                 var (actionFirst, _) = Baselines(Action, scale);
-                actionY = actionFirst == int.MinValue ? 0 : unchecked(textY + first - actionFirst);
+                // LegacyOneRowSnackbar subtracts a baseline from Unspecified when
+                // only the action has text. Use OneRowSnackbar's centered fallback
+                // for this case alone, so clearing a baseline cannot hide the action.
+                actionY = actionFirst == int.MinValue ? 0
+                    : first == int.MinValue ? (height - ah) / 2
+                    : textY + first - actionFirst;
             }
             else
             {

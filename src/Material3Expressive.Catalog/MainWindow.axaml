@@ -93,13 +93,16 @@
                 <m3:FloatingActionButtonMenu x:Name="DemoFabMenu" HorizontalAlignment="Left">
                     <m3:FloatingActionButtonMenu.Button>
                         <m3:ToggleFloatingActionButton x:Name="DemoToggleFab" Size="Medium" CheckedChangeRequested="OnFabCheckedChange">
-                            <m3:ToggleFloatingActionButtonIcon>
-                                <DrawingImage>
-                                    <DrawingGroup>
-                                        <GeometryDrawing Brush="Red" Geometry="M 2,10 L 10,10 L 10,2 L 14,2 L 14,10 L 22,10 L 22,14 L 14,14 L 14,22 L 10,22 L 10,14 L 2,14 Z" />
-                                        <GeometryDrawing Brush="#800000FF" Geometry="M 14,2 L 22,2 L 22,10 L 14,10 Z" />
-                                    </DrawingGroup>
-                                </DrawingImage>
+                            <m3:ToggleFloatingActionButtonIcon ContentDescription="More actions">
+                                <m3:ToggleFloatingActionButtonIcon.Child>
+                                    <Viewbox>
+                                        <Grid Width="24" Height="24">
+                                            <Path Fill="Red" Data="M 2,10 L 10,10 L 10,2 L 14,2 L 14,10 L 22,10 L 22,14 L 14,14 L 14,22 L 10,22 L 10,14 L 2,14 Z" />
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2" Width="8" Height="8"
+                                                    Background="#800000FF" IsVisible="{Binding #DemoToggleFab.IsChecked}" />
+                                        </Grid>
+                                    </Viewbox>
+                                </m3:ToggleFloatingActionButtonIcon.Child>
                             </m3:ToggleFloatingActionButtonIcon>
                         </m3:ToggleFloatingActionButton>
                     </m3:FloatingActionButtonMenu.Button>

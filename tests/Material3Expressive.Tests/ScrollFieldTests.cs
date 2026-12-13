@@ -9,7 +9,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -18,6 +17,7 @@ using Material3Expressive.Foundation.Interaction;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Foundation.Input;
 using System.Globalization;
+using Material3Expressive.Styles;
 using Xunit;
 using Material3Expressive.TestSupport;
 
@@ -426,7 +426,7 @@ public class ScrollFieldTests
         using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
         var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         var window = new AnimationTestWindow(frames, time) { Width = 300, Height = 260 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         var field = new ScrollField { State = new(60, 12), Width = 120, Height = 200,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         window.Content = field; window.Show(); Flush(window);
@@ -570,7 +570,7 @@ public class ScrollFieldTests
     {
         var window = new MotionTestWindow { Width = 400, Height = 300 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         field.HorizontalAlignment = HorizontalAlignment.Left; field.VerticalAlignment = VerticalAlignment.Top;
         window.Content = field; window.Show(); Flush(window); return window;
     }

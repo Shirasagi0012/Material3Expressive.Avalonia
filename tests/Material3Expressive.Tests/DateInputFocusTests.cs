@@ -1,12 +1,12 @@
 using Avalonia.Input.TextInput;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
 
@@ -31,7 +31,7 @@ public class DateInputFocusTests
         var before = new Button { Content = "Before" };
         var window = new AnimationTestWindow(frames, time) { Width = 480, Height = 500 };
         var root = new StackPanel { Children = { before, picker } };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = root;
         window.AnimationRoot.DurationScale = 0;
         try
@@ -70,7 +70,7 @@ public class DateInputFocusTests
         var before = new Button { Content = "Before" };
         var root = new StackPanel { Children = { before, picker } };
         var window = new AnimationTestWindow(frames, time) { Width = 480, Height = 500 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = root;
         window.AnimationRoot.DurationScale = 0;
         try

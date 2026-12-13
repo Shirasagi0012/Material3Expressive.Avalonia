@@ -21,6 +21,7 @@ using Material3Expressive.Styles;
 using MaterialSymbols;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -52,11 +53,14 @@ public sealed class NumericUpDownThemeTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public void Container_IsDrawnOnlyByTheTextFieldEvenWithFluent()
+    [AvaloniaTheory]
+    [InlineData(false, 56)]
+    [InlineData(true, 57)]
+    public void Container_IsDrawnOnlyByTheTextFieldEvenWithFluent(bool empty, double height)
     {
-        var nud = new NumericUpDown { Value = 5, Width = 280 };
-        var reference = new TextBox { Width = 280 };
+        // Compare the same displayed text. The empty Roboto paragraph is taller.
+        var nud = new NumericUpDown { Value = empty ? null : 5, Width = 280 };
+        var reference = new TextBox { Text = empty ? "" : "5", Width = 280 };
         var window = Show(nud, reference, fluent: true);
         var box = TextBox(nud);
         Assert.Same(box, nud.GetVisualChildren().Single());
@@ -64,6 +68,8 @@ public sealed class NumericUpDownThemeTests
         Assert.Equal(default, nud.BorderThickness);
         Assert.DoesNotContain(nud.GetVisualDescendants(), v => v is Border border && border.TemplatedParent == nud);
         Assert.DoesNotContain(nud.GetVisualDescendants(), v => v is DataValidationErrors);
+        Assert.Equal(reference.Text, box.Text ?? "");
+        Assert.Equal(new Size(280, height), reference.Bounds.Size);
         Assert.Equal(reference.Bounds.Size, box.Bounds.Size);
 
         // Pixels: edges and interior match a plain Material TextBox exactly (Fluent would add its
@@ -357,16 +363,6 @@ public sealed class NumericUpDownThemeTests
         var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
         window.MouseMove(point); window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
         Draw(window);
-    }
-
-    static (int R, int G, int B) PixelAt(Avalonia.Media.Imaging.WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, buffer.RowBytes);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
     }
 
     static AnimationTestWindow Show(Control control, Control? sibling = null, bool fluent = false)

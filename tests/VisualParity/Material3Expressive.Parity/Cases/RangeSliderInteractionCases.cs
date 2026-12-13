@@ -11,7 +11,7 @@ using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
-public sealed record RangeSliderInteractionConfig(string Action = "drag", bool Start = true, bool Rtl = false);
+public sealed record RangeSliderInteractionConfig(string Action = "drag", bool Start = true, bool Rtl = false, bool ProbeFrames = false);
 public sealed record RangeSliderLocaleConfig(string Locale);
 
 [ParitySuite("range-slider-interaction")]
@@ -50,6 +50,9 @@ public sealed class RangeSliderInteractionCases
         foreach (var start in new[] { true, false })
         foreach (var rtl in new[] { false, true })
             yield return new($"{action}.{(start ? "start" : "end")}.{(rtl ? "rtl" : "ltr")}", action, new(action, start, rtl));
+        foreach (var action in new[] { "release-jump", "disable", "focus", "source", "drag" })
+            yield return new($"phases.{action}", action, new(action, ProbeFrames: true));
+        yield return new("phases.disable-rtl", "disable", new("disable", Rtl: true, ProbeFrames: true));
     }
 
     [ParityScenario("interaction", Data = nameof(Configurations))]
@@ -92,7 +95,17 @@ public sealed class RangeSliderInteractionCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         long time = 0;
-        void Change(string id, Action action) { time += 16000; host.AdvanceTo(time); action(); host.Draw(); host.Frame(time); Sample(id); }
+        void Change(string id, Action action)
+        {
+            time += 16000; host.AdvanceTo(time); action(); host.Draw();
+            var probe = c.ProbeFrames && (id is "disable" or "release" or "focused-source" or "source" || id == "move" && c.Action == "drag");
+            if (probe) Sample($"{id}-requested");
+            host.Frame(time); Sample(id);
+            if (probe)
+            {
+                time += 16000; host.AdvanceTo(time); host.Frame(time); Sample($"{id}-next");
+            }
+        }
         var index = c.Start ? 0 : 1;
         var point = thumbs[index].TranslatePoint(new Point(2, 22), host.Window)!.Value;
         var destination = point + new Vector((c.Start ? 24 : -24) * (c.Rtl ? -1 : 1), 0);

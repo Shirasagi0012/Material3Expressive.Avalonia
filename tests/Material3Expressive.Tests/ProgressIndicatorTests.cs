@@ -4,7 +4,6 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ComposeAnimation;
@@ -12,6 +11,7 @@ using ComposeAnimation.Runtime;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -160,7 +160,7 @@ public sealed class ProgressIndicatorTests
     static AnimationTestWindow Show(ManualFrameSource clock, ProgressIndicator indicator)
     {
         var window = new AnimationTestWindow(clock) { Width = 320, Height = 160 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { indicator } };
         window.Show(); Draw(window); return window;
     }

@@ -68,6 +68,7 @@ TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别
 | `text-link` | 两端用同一段文字与 Roboto 排版，观察链接路径、换行空隙及状态样式。 |
 | `state-text-field` 的 styled-output 场景 | 通过 Filled、Outlined 或搜索输入入口读取实际布局、逐 UTF-16 位置的字重及颜色。全选复制订位码时分别读取两端剪贴板（本地导出原始值，Core 导出显示值），原始与显示选区单独比较。 |
 | `date-picker`、`time-picker` | 捕获日期、月份名和时间读数。 |
+| `text-field.static.roboto-*` | 以同一 Roboto 检查空段落和实际数字的首行下沿及容器自然高度，原始平台字体用例独立保留。 |
 | `scroll-field-number` | 捕获本地化数字与选中排版动画。ScrollField 的滚动几何、触摸与滚轮使用非文字夹具。见[数字项目的覆盖决定](DECISIONS.md#scrollfield-数字项目的必要文字覆盖)。 |
 | `secure-obfuscation`、`secure-ime` | 仅使用合成字符串。捕获显示文字、长度、焦点和全图，两端通过公开 API 设置透明光标以隔离闪烁。范围见[安全输入的覆盖决定](DECISIONS.md#securetextfield-遮蔽呈现的必要文字覆盖)。 |
 | `appbar-overflow-indicator`、`button-group-indicator` | 捕获本地化工具提示。前者固定 en-US 和 Roboto，纯图标场景使用路径。后者覆盖英语与繁体中文。 |
@@ -322,6 +323,7 @@ Point ID 在样本内唯一，Field 名在 Point 内唯一，双端按身份配�
 - Frame 只投递一次动画帧，然后 Draw。AdvanceTo 只推进事件逻辑时间，不投递帧。
 - Compose 的 AdvanceTo 同时推进 TestCoroutineScheduler，Compose 调度上下文中的 delay、withTimeout / withTimeoutOrNull 精度均为整毫秒；Skiko 后台任务不接管。Avalonia 的任意 Task.Delay 和框架计时器未虚拟化。
 - Draw 处理布局/渲染而不投递 ComposeAnimation 帧；Snapshot 被动读取已有结果，不 Draw、不 Frame。
+- 观察函数参数时保持原函数的身份变化时机。例如 `toggle-fab-icon.dynamic.subtree` 的颜色探针以原函数为 `remember` 键。重组时每次换一个回调会使 `drawWithCache` 过早失效。接入探针前后要对照同一场景的原图。
 - Sample 同时保存 timeUs 和 frameTimeUs。时间相同不保证输入、注册与动画开始顺序相同，trace 保留操作次序。
 - Avalonia 使用 Skia headless 和手动帧时钟。Draw 最多处理 20 轮 Dispatcher 与合成批次，超限报错。Snapshot 在原始锁内复制已完成的 framebuffer 并保留 AlphaFormat。见[透明度约定](DECISIONS.md#headless-framebuffer-的-alpha-保留)。
 - ExtraImages 只在作者已定义的非截图采样点增加被动截图，不增加样本、帧或绘制。

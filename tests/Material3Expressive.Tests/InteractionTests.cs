@@ -1,11 +1,9 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Interaction;
@@ -13,6 +11,7 @@ using Material3Expressive.Foundation.Motion;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -273,17 +272,6 @@ public class RippleAnimationTests
 /// </summary>
 public class MaterialInteractionControllerTests
 {
-    /// <summary>Reads one opaque pixel from a captured frame, honoring its byte order.</summary>
-    private static (int R, int G, int B) PixelAt(WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, buffer.RowBytes);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
-    }
-
     [AvaloniaFact]
     public void TheMostRecentlyEnteredNonPressInteraction_Wins()
     {

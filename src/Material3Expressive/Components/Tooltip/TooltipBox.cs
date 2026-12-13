@@ -17,6 +17,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
@@ -179,6 +180,7 @@ public class TooltipBox : ContentControl
         var motion = AnimationScope.Get(this);
         var scope = _stateScope = motion.CreateChild("Tooltip state");
         _activeState.DelayScope = scope;
+        ScaledLayerClip.Bind(scope, _layer);
         var transition = _transition = new Transition<bool>(_activeState.Transition, "Tooltip appearance");
         transition.PropertyChanged += OnTransitionChanged;
         ConfigureMotion();

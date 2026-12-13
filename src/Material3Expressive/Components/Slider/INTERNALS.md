@@ -25,8 +25,8 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | Range 布局、不等宽 Thumb 修正 | [SliderLayout.cs](SliderLayout.cs) |
 | Deprecated `SliderDefaults.Track(SliderPositions)` | [LegacySliderTrack.cs](LegacySliderTrack.cs)、`MaterialLegacySliderTheme` |
 
-原生单值交互依据项目 Avalonia 12.1.2，对应上游 tag commit
-`d3c867a9e2de379249b03dbeb3495bd7f076a81a`；不要把原生行为误写为 Compose 行为。
+原生单值交互依据项目 Avalonia 12.1.5，包内源码提交
+`5825bf8c66fba0c11e67c980d8ece6444576bffa`；不要把原生行为误写为 Compose 行为。
 
 ## 单值布局与绘制职责
 
@@ -73,6 +73,11 @@ Thumb 可能继续缩小；双端 `source` 用例验证这一现象。本地保�
 Avalonia 捕获布局节点后不再把 Thumb 视为 pointer-over，故 SliderThumb 在捕获期间重算自己的
 布局盒命中，并在布局后更新移动 Thumb 的 hover。非捕获场景仍检查实际视觉命中、遮挡及裁剪；
 顶层观察者在卸载时释放。固定上游 Thumb 的 hoverable 不随 enabled 关闭。
+本轮授权区分实际鼠标移动和布局后的重新命中。原先 LayoutUpdated 与 Avalonia 的
+PointerOverPreProcessor.SceneInvalidated 都会立刻补发 Enter，导致 Label 提前挂载。
+现在两者合并到一次帧提交，新的移动、离开、换源或卸载撤销待处理检查。
+这对应固定 Core SyntheticEventSender 在重新布局后按最后位置补 Move 的顺序。
+禁用时原地松开本身不重入悬停，真实移动与布局更新仍会重算。回退可恢复同步的布局命中检查。
 
 两端 presenter 独立聚焦并提供 IRangeValueProvider，父级为 Group；自动化边界沿轴扩展 10 DIP。
 端点名称优先使用呈现器或自定义 Thumb 的 AutomationProperties.Name，其次按当前界面语言查找固定 Core 的 SliderRangeStart / SliderRangeEnd。SliderStrings.json 逐项来自固定 Core 的 skikoMain/material3/l10n，使用共享 MaterialTranslations 的地区、语言及英文回退规则。旧实现的双端记录 `20261130-065030-8e75a0c1` 显示简体中文界面仍返回英文。英文、简体中文、香港繁体及波斯语的 endpoint-names 用例从实际语义节点读取两个名称，并通过 SetProgress 更新下限后再次核对名称与取值。
@@ -109,7 +114,12 @@ Range 的显式 State 与调用者写回职责、内容模板方案同日获确�
 纵向原生主题将相同画法沿轴转置；固定上游旧 Track 本身只有横向，纵向属于沿用本地原生方向适配。
 
 AndroidX/Core 固定 Slider.kt 的焦点实现一致。环复用共享呈现器，直接订阅范围端点源；原生单值将原生 Focus/Unfocus、Thumb hover 与 drag 转成内部配对事件，不接管输入。禁用、替换 Thumb 与卸载结束对应活动事件，保留 RippleNode 在 hover/focus 交错中的事件顺序。
-上游 padded box 的核心尺寸扣除及负偏移，在 Avalonia 表达为不变的核心 slot 与外扩 4 DIP 的视觉环；原生 Track 的密度不变，任意自定义 Thumb 模板同样获得环。
+本轮授权修订焦点测量。原先仅在不变的槽外画环以维持原生拖动密度，忽略了紧约束下 padding 先参与子项测量。
+固定 SliderImpl 与 RangeSliderImpl 把 onSizeChanged 放在 padding 内。每边 4 DIP 分别取整后扣出可用空间，
+环在核心外绘制。仅当物理核心宽高变化时，传给轨道的两个尺寸再扣一次总 padding，按合计 8 DIP 取整。
+因此 48 DIP 横截面下 4 × 44 变为 4 × 40，轨道收到的轴向尺寸为 −4 DIP。80 DIP 时核心未变，轨道仍收到 4 DIP。
+两者都用实际核心定位。原生 Track 保留轴向输入密度，Range 状态按参考端使用回报尺寸更新 min/max。
+布局直接传给画笔，移除了每次绘制时的视觉树搜索。回退可还原本批测量及回报逻辑，保留测量探针。
 Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动化节点；内容的 hover 命中盒保持核心尺寸。额外 padding 区域的辅助技术边界未验证。
 轨道先给各端 thumbTrackGapSize 加焦点 padding，再判断是否大于零，因此原始 gap=0 时仍要计入半拇指宽。自定义 Track 也在焦点变化时重新绘制。
 共享呈现器增加内部交互源接入，不增加公共 API；源替换、卸载及 focus mode 切换清理独立动画收藏器，见共享决定 §1。
@@ -120,15 +130,23 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 颜色、尺寸、圆角、Centered、自定义 Thumb、程序赋值、键盘/拖动与中断。
 单值已接受的原生差异和不可比较字段仍会被报告，不能把 self-test 执行完成当成全量匹配。
 
-`range-slider-interaction` 的 disable / release-jump 场景覆盖两个端点与两个方向。事件身份及顺序、区间值和 Thumb 几何一致，Label 在生命周期边界的呈现帧不同。
-原因定位到源事件与 Compose 重组提交的先后，不能用删除过渡帧或延迟全部事件隐藏。
-后续需进一步核对 TooltipLabel collector 的提交调度；它影响共享 Label 消费者，不仅是 Slider 绘制。
+### 生命周期与帧提交（本轮授权）
 
-另外 4 个 focus 时间线验证：更换另一端源不会清理本端焦点，更换聚焦端源会向旧源发出 Unfocus。
-自定义 Thumb 与父 RangeSlider 分别赋源时仍有时序差异：本地先给父级换源会让旧 Thumb collector
-收到 Unfocus 后恢复宽度；Core 在同次重组中先取消旧 collector，保留已记住的 Focus 并继续缩小。
-事件序列一致不等于消费者结果一致。该差异未获接受，也未通过调整调用顺序掩盖；推荐保持源身份稳定，
-后续需明确组件源绑定的提交边界，影响示例中 RangeSlider / SliderThumb / TooltipLabel 三者的共同换源。
+原有 focus 的末次采样停在换源帧，曾据此推断 Core 永久保留 Focus。加入
+`range-slider-interaction.phases.{focus,source,disable,disable-rtl,drag,release-jump}`，保持父级、标签、拇指的赋值顺序，
+额外记录请求后、提交后和下一空闲帧。实际 Unfocus 仍向原始源配对发送，下一帧已恢复绘制宽度。
+拖动换源没有收到 Cancel 的分支仍按上文保持活动身份。两个结论不能混用。
+
+Avalonia 在禁用、换源的属性回调内立即通知原源，释放捕获并同步更新公开状态，支持调用方重入。
+按固定 Core 重组时清理旧节点的顺序，只对这样的结束事件标记 FromComposition。
+SliderThumb 保持缩窄到下一组合帧，TooltipLabel 同帧移除标签。自定义与默认内容各自收集交互；
+父级不再反复写回自己的状态，否则离开期间收到的按压会错误传给重挂的默认拇指。
+更换另一端源不清理当前端。卸载直接清空，挂起任务跟随作用域迁移。
+
+原始 disable、focus、detach、external 的两端定向样本全等。插入空闲帧后，禁用时原地松开不再进入悬停；
+未插空闲帧时，标签关闭导致布局重算，仍可重新命中。请求到提交之间的原生位置、禁用颜色或事件计数可先改变。
+保留此窗口内的同步读数，延后整个输入过程会打破已有的取消、换绑与完成回调顺序。
+回退可分别撤销重新命中调度和清理事件的呈现时序，沿用原始探针复查。
 
 ## 验证入口
 
@@ -145,14 +163,17 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致；原生事件开始时机仍受上述已接受输入边界约束。
 
 新增 `NativeSliderInteractionTests` 覆盖共享 Label、横纵反馈、不改值、不改原生焦点、源替换、禁用、卸载及事件配对。
-`NativeSliderSourceCases.cs/.kt` 的 12 个双端用例采集外部重叠事件、取消、焦点、换源、禁用及真实拖动的实际图像、值与 Label 呈现。
-外部源的布局、值及 Label 读数与真实拖动分别比较。焦点用例揭示紧约束边界：
-固定 48 DIP 横截面约束会使 Core padded Thumb 的核心被压缩，而当前 native Track 核心仍保持 44 DIP，
-其焦点环和轨道间距因而不同。已查看实际原图，并核对固定 SliderImpl 的 padding/onSizeChanged 路径；
-此前较宽松尺寸的环用例通过不代表该约束分支通过。该差异尚未接受。
-真实拖动两例还保留原生 double / Compose Float 值差异，以及 Label 同帧 hover→down 的显示差异：
-本地立即创建 popup，down 的外部点击处理会先关闭它；Core 在重组后才安装 popup，随后拖动仍显示 Label。
-这是上文共享 Label 提交边界的另一条实际证据，不属于已接受的原生 Slider 数值/输入适配。
+`NativeSliderSourceCases.cs/.kt` 同时采集状态的轨道尺寸、实际图像、值与 Label 呈现。
+横纵各测 48 和 80 DIP，52 帧逐像素一致。Range 的 tight、tight-custom、zero-gap 共 30 帧在原容差内。
+真实拖动两例此前在同帧 hover→down 时先打开再关闭标签。
+[TooltipLabel](../Tooltip/INTERNALS.md) 改为按帧提交后横、纵各 13 次实际挂载读数均一致。
+本轮授权修订原生鼠标聚焦的绘制。以前平台自动聚焦还会留下半宽 Thumb 和额外间距，指针松开并移出后仍可复现。
+保留原生 IsFocused、交互源 Focus/Unfocus、Thumb.Interaction 和键盘事件。HasVisualFocus 只排除当前原生 Slider
+在指针模式下自己产生的首次焦点。键盘和外部 Focus 保留。回退时恢复旧的焦点集合及绘制条件。
+原生拖动的值仍遵循既定契约。固定 240 DIP 场景中位移 24 DIP，Core 容差扣除后为 0.35116526，
+Avalonia 按原生轨道密度为 0.35169492。双端 pointer 仍报告不同。缩放 4 倍时轨道边缘相差约半个物理像素，
+拖动前横纵各 5 帧一致。`native-slider-source.pointer.reset.{horizontal,vertical}` 仍记录原始拖动值，
+释放后给两端都写 0.375，横纵各 4 帧逐像素一致。
 `slider-focus` 对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
 
 - [控件测试](../../../../tests/Material3Expressive.Tests/SliderTests.cs)：原生模板对照输入/事件顺序、绑定、程序/自动化赋值、Token、几何/不规则刻度及完整 Range 状态、自动化、重合/取消手势。

@@ -46,6 +46,10 @@ Large 36 DIP，`MaterialSymbol.DefaultSize` 提示由图标实现消费，显式
 Extended FAB 继承基类的 `Icon` / `IconTemplate` 属性，不另建一份图标状态。不设置图标时采用纯内容入口；
 提供 Icon 或 IconTemplate 后，`Expanded` 控制图标+文字入口的展开/收起。Content / ContentTemplate、
 Icon / IconTemplate 均支持普通数据和模板。字符串采用相应尺寸排版。
+
+本轮授权调整了受限宽度与 RTL 动画。空间不足时依次为图标、间距、标签分配剩余宽度，
+显式设置子项尺寸也可能被压缩到零。放宽布局或更换内容会释放临时限制。希望图标完整可见时，
+可让按钮自动测量，或预留两侧边距和图标所需宽度。默认尺寸收起、展开时，标签行从物理左侧裁剪。
 `Background`、`Foreground`、`CornerRadius`、`Command` / `CommandParameter`、Click 和 IsEnabled
 使用按钮入口。绑定 Command 时 DataContext 需提供相应 ICommand；事件需在视图中实现处理器。
 
@@ -154,7 +158,7 @@ Toggle 的动画读数为 `CheckedProgress`、`IconSize` 和 `IconColor`。Icon 
 ```
 
 图片按 Fit 保持比例，着色保留整张图片的透明度（包括半透明区域及多色矢量），`AutoMirror` 可在 RTL 镜像。
-`Source` 也可声明为 `DrawingImage`，[Catalog 首页](../../../Material3Expressive.Catalog/MainWindow.axaml)的菜单按钮演示该写法。可用完整进度函数定制：
+`Source` 也可声明为 `DrawingImage`。可用完整进度函数定制：
 
 ```csharp
 icon.Size = progress => 28 - 8 * progress;
@@ -163,9 +167,33 @@ icon.Color = progress => progress > .5f ? Colors.White : Colors.DarkBlue;
 
 `Size` / `Color` 为 null 时恢复所属 Toggle 当前尺寸档和主题默认值；尺寸按窗口物理像素取整。
 挂载在 Toggle 内时该入口接管图片的 `Width` / `Height` / `Foreground` 和着色开关，卸载后恢复调用方原值。
-它是图片入口，不接收控件子树；其他 Content 可继续使用上述显式绑定。
+
+### 动态子控件的整层着色（本轮授权）
+
+[Catalog 首页](../../../Material3Expressive.Catalog/MainWindow.axaml)的菜单按钮使用 `Child`。可直接传入一个控件，在其内部自由组合。它们先绘制，随后按合成的透明度统一着色。需要 Avalonia.Skia。
+
+```xml
+<m3:ToggleFloatingActionButton>
+  <m3:ToggleFloatingActionButtonIcon ContentDescription="更多操作">
+    <m3:ToggleFloatingActionButtonIcon.Child>
+      <Grid>
+        <Border Margin="2,10" Background="Red" />
+        <Border Margin="10,2" Background="#800000FF" IsVisible="{Binding ShowVerticalBar}" />
+      </Grid>
+    </m3:ToggleFloatingActionButtonIcon.Child>
+  </m3:ToggleFloatingActionButtonIcon>
+</m3:ToggleFloatingActionButton>
+```
+
+`Child` 优先，清空后恢复 `Source`。原有图片简写不变。根级子控件按图标方形约束排列，固定画布可包在 Viewbox 中。子控件使用自己的 RTL 布局，`AutoMirror` 仅处理图片。颜色和尺寸沿用上方的函数，内部未指定的文字前景以不透明白色提供遮罩。该入口用于装饰性图形，交互及名称应交给按钮。离开 Toggle 后移除强制尺寸及着色。旧应用无需迁移，使用其他后端时可继续使用原有图片入口。
+
+Toggle 内容槽中的半透明包装现在按层应用 `Opacity`，可避免内容重叠处重复变暗。若应用此前依赖逐项调制，在按钮的上层设置 `RenderOptions.RequiresFullOpacityHandling="False"` 可恢复该策略。
+
 `DrawingImage` 原位变更会立即刷新。本入口没有复制固定 Core `animateIcon` 的图层缓存滞留：
 上游可能在进度不变时保留旧图，直到下一次动画才重新录制；这项已验证差异见 INTERNALS。
+
+### 容器进度函数
+
 ContainerColor / ContainerSize / ContainerCornerRadius 接受完整进度函数，例如
 `toggle.ContainerSize = progress => 80 - 24 * progress`。主题从当前变体及颜色、尺寸 Token
 动态组装默认函数；显式 Style、Binding 或局部函数优先，清除后恢复当前主题。函数不会被动画写回，
@@ -188,8 +216,7 @@ ContainerColor / ContainerSize / ContainerCornerRadius 接受完整进度函数�
 
 ## 使用边界
 
-任意控件子树的整层 SrcIn tint 尚未实现；`ToggleFloatingActionButtonIcon` 完整处理图片入口，
-其他内容的 Color 绑定仅适用于可设置颜色的内容。
+普通 `Content` 不自动着色。只需单色前景时仍可绑定 `IconColor`。
 菜单滚轮与触摸惯性由 Avalonia 平台决定；原生 Enter 按下激活的适配沿用共享决定。
 几何双端测试不证明文字、字体图标、真实桌面输入或所有平台一致。
 更多内部时序、历史差异及验证入口见 [INTERNALS](INTERNALS.md#验证与边界)。

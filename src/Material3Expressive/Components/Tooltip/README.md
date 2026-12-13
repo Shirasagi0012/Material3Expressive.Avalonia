@@ -115,6 +115,10 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 `Content` / `ContentTemplate` 是锚点，`Label` / `LabelTemplate` 是标签槽；默认在锚点上方，
 空间不足时翻到下方，并约束到窗口边界。标签不增加锚点的布局尺寸，显隐没有动画。
 
+本轮授权调整了交互显隐和换源时机。标签在下一次组合帧打开或关闭。
+同帧悬停后立即按下不会误关尚未打开的标签。先绑定交互源再挂载，运行时换源后需等下一帧再向新源发送事件。
+手动时钟的截图测试应先推进一帧。卸载时仍立即关闭。
+
 ```xml
 <m3:TooltipLabel x:Name="SaveLabel">
   <m3:TooltipLabel.Label><m3:PlainTooltip Content="保存到收藏夹" /></m3:TooltipLabel.Label>
@@ -158,3 +162,8 @@ box.PositionProvider = TooltipDefaults.CreateLegacyPositionProvider(
 ```
 
 Plain 将提示居中于锚点；Rich 优先对齐物理左边，越过窗口右侧才尝试对齐右边，两侧都放不下则居中。Centered 优先居中，越过一侧时改对齐锚点该侧。三者均先尝试上方，放不下则转到下方，最终坐标可以越过视口。它们使用当前窗口渲染比例将间距转成物理像素，窗口缩放改变时重新创建。Catalog 的 **Legacy tooltip positioning** 可在窗口两侧观察这三条路径。
+
+### 半透明时的边缘
+
+本轮授权修正了 TooltipBox 淡入淡出时的像素边界。需要始终显示的阴影或装饰应在内容内留出空间。
+完全不透明时撤销这层临时裁剪。已有自定义 Clip 仍生效。

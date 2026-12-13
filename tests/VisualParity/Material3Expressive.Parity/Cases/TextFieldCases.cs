@@ -13,7 +13,7 @@ namespace Material3Expressive.Parity;
 public sealed record TextFieldConfig(bool Outlined = false, string Position = "Inside", bool Minimized = false,
     bool Label = true, bool Slots = false, bool Enabled = true, bool Error = false, bool Dark = false,
     bool Rtl = false, string Alignment = "Start", double? Width = null, double? Height = null,
-    double LabelWidth = 40, double LabelHeight = 12, string Action = "none", bool Exposed = false, string Shape = "none", bool ScopeLabel = false);
+    double LabelWidth = 40, double LabelHeight = 12, string Action = "none", bool Exposed = false, string Shape = "none", bool ScopeLabel = false, string? RobotoText = null);
 
 [ParitySuite("text-field")]
 public sealed class TextFieldCases
@@ -38,6 +38,8 @@ public sealed class TextFieldCases
             foreach (var align in new[] { "Start", "Center", "End" })
                 yield return Data($"static.rtl.{outline}.{position2}.{align}", new(outline, position2, true, Slots: true, Rtl: true, Alignment: align, Height: 96));
             yield return Data($"static.empty.{outline}", new(outline, position, Label: false));
+            yield return Data($"static.roboto-empty.{outline}", new(outline, position, Label: false, RobotoText: ""));
+            yield return Data($"static.roboto-value.{outline}", new(outline, position, Label: false, RobotoText: "5"));
             yield return Data($"static.wide-label.{outline}", new(outline, position, LabelWidth: 340, LabelHeight: 36));
             yield return Data($"static.narrow.{outline}", new(outline, position, true, Slots: true, Width: 180));
             yield return Data($"static.tall.{outline}", new(outline, position, true, Slots: true, Height: 100));
@@ -133,6 +135,11 @@ public sealed class TextFieldCases
             Theme(config.Dark);
             Box.Theme = (ControlTheme)host.Window.FindResource(config.Exposed ? config.Outlined ? "MaterialOutlinedExposedDropdownTextFieldTheme" : "MaterialFilledExposedDropdownTextFieldTheme" : config.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")!;
             Box.AcceptsReturn = false;
+            if (config.RobotoText is { } input)
+            {
+                Box.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+                Box.Text = input;
+            }
             Box.IsEnabled = config.Enabled;
             if (config.Width is { } w) Box.Width = w;
             if (config.Height is { } h) Box.Height = h;

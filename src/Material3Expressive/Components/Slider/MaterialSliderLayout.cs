@@ -79,6 +79,8 @@ internal sealed class MaterialSliderTrack : Track
     internal Control? Painter;
     private readonly SliderThumbPresenter _focusRing = new() { IsHitTestVisible = false, ZIndex = 1 };
     public MaterialSliderTrack() => VisualChildren.Add(_focusRing);
+    protected override Size MeasureOverride(Size availableSize) =>
+        base.MeasureOverride(_focusRing.ThumbConstraints(availableSize));
     protected override Size ArrangeOverride(Size finalSize)
     {
         // Initialize native Track's value density and drag bookkeeping before adapting
@@ -90,6 +92,11 @@ internal sealed class MaterialSliderTrack : Track
         var vertical = Orientation == Orientation.Vertical;
         var width = Pixels(finalSize.Width); var height = Pixels(finalSize.Height);
         var tw = Pixels(thumb.DesiredSize.Width); var th = Pixels(thumb.DesiredSize.Height);
+        if (painter is SliderTrack track)
+        {
+            var reported = _focusRing.TrackSize(tw, th, scale);
+            track.NativeThumbExtent = vertical ? reported.Height : reported.Width;
+        }
         var length = Math.Max(0, (vertical ? height - th : width - tw));
         var fraction = Maximum == Minimum ? 0 : (float)Math.Clamp((Value - Minimum) / (Maximum - Minimum), 0, 1);
         var corner = painter is SliderTrack modern

@@ -11,6 +11,7 @@ using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using MaterialShapes;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -232,7 +233,7 @@ public sealed class LoadingIndicatorTests
         public Host(Control content)
         {
             Window = new(Clock, Time) { Width = 320, Height = 160 };
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Root.Children.Add(content); Window.Content = Root; Window.Show(); Draw();
         }
         public void Draw()

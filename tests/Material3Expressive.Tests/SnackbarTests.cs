@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Typography;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
 
@@ -82,6 +83,51 @@ public class SnackbarTests
             snackbar.FlowDirection = FlowDirection.RightToLeft; Flush(window);
             Assert.Equal(width - 16 - 40, content.TranslatePoint(default, snackbar)!.Value.X);
             Assert.Equal(dismiss ? 24 : 8, action.TranslatePoint(default, snackbar)!.Value.X);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void ClearingMessageBaselineKeepsTheActionVisibleAndClickable(FlowDirection direction)
+    {
+        using var clock = new MotionTestClockScope();
+        var message = new Border { Width = 80, Height = 40 };
+        var action = new Button { Content = "Retry" };
+        var activations = 0;
+        action.Click += (_, _) => activations++;
+        MaterialTextBaseline.SetFirst(message, 14);
+        var snackbar = new Snackbar { Content = message, Action = action, FlowDirection = direction };
+        var window = DialogTests.Show(snackbar, fluent: true);
+        try
+        {
+            var aligned = action.TranslatePoint(default, snackbar)!.Value.Y;
+            message.ClearValue(MaterialTextBaseline.FirstProperty);
+            Flush(window);
+            var y = action.TranslatePoint(default, snackbar)!.Value.Y;
+            Assert.Equal((snackbar.Bounds.Height - action.Bounds.Height) / 2, y);
+            var center = action.TranslatePoint(new Point(action.Bounds.Width / 2, action.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(center);
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
+            Flush(window);
+            Assert.Equal(1, activations);
+            MaterialTextBaseline.SetFirst(message, 14);
+            Flush(window);
+            Assert.Equal(aligned, action.TranslatePoint(default, snackbar)!.Value.Y);
+
+            // A custom action may have a shorter box than a real button.
+            var marker = new Border { Width = 80, Height = 24 };
+            MaterialTextBaseline.SetFirst(marker, 16);
+            snackbar.Action = marker;
+            message.ClearValue(MaterialTextBaseline.FirstProperty);
+            MaterialTextBaseline.SetLast(message, 30);
+            Flush(window);
+            Assert.Equal(12, marker.TranslatePoint(default, snackbar)!.Value.Y);
+            marker.ClearValue(MaterialTextBaseline.FirstProperty);
+            Flush(window);
+            Assert.Equal(0, marker.TranslatePoint(default, snackbar)!.Value.Y);
         }
         finally { window.Close(); }
     }
