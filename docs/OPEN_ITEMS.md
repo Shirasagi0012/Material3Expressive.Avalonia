@@ -44,6 +44,16 @@
 | 下拉刷新中断、卸载与恢复 | `14a58661`、`723f0f76` 恢复取消、隔离迟到的外部释放并按固定 Saver 保存距离。SmoothScroll 6 项、刷新 31 项通过。回调取代释放及两种 `detach-commit` 同帧卸载双端一致或在原容差内。保留直接移除用例，Core 重组前多采一次，Avalonia 保留卸载前已发布值。[依据和迁移](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) |
 | 指示器反向与刷新切换 | `5ddd4484` 为 Crossfade 增加双端真实图层观测，修复反向错过的速度和 Float 精度。5 项弹簧、6 项生命周期通过。6 组圆形、Expressive 和外部状态双端样本的图层数、透明度与状态一致，图像在原容差内。 |
 | 正文惯性 | `9c53b667` 用[合成线程样条](DECISIONS.md#50-嵌套正文的纵向释放)替代已接入触摸的指数衰减。14 项滚动与 8 项协调器和宿主测试通过。`pull-refresh-host.body-fling`、`pull-refresh-host.reverse`、`pull-refresh-box.dynamic.expressive.reverse` 共 45 帧同端稳定，双端位置一致，图像相同或在容差内。 |
+| 轮播中途扩大视口 | `a7af7add` 依据本帧实际消费位移的网格结束焦点滚入，消除原有五帧 0.5–0.75 DIP 误差。新增扩大视口回归，`carousel-resize` 的 LTR、RTL 增长和 LTR 缩小，以及两个焦点滚入对照，在原图像容差内。 |
+| 经典轮播非对称遮罩 | 同批复核 `carousel-shape.classic` 的 MultiBrowse 和 CenteredHero 两方向共四个 asymmetric 样本，均在原容差内，未改动遮罩算法或基准。 |
+| 滚轮选择器首次按压 | `92bfcbe5` 按 Clickable 惰性建立波纹，7 项交互回归通过。`scroll-field-touch.dynamic` 下 touch-fast.ltr、touch-backward.ltr、touch-small.rtl 共 87 帧全等。 |
+| 文字过渡与数字残影 | `f9bc6301` 恢复连续字重，`e6a4a686`、`84c285c2`、`a3d81607` 修正回退字形、基线、物理像素居中和缩小时的残影。三种语言 51 帧中的 408 个文字观测值一致，图像在原容差内。按钮的 [角色行距](DECISIONS.md#54-排版角色的行距继承本轮授权) 也由同一实现处理，见 `e8b96d6b`。 |
+| 自动预取 | `6820629a` [可选预取](../src/Material3Expressive/Components/Carousel/README.md#可选预取) 保持桌面默认关闭。定向 4 项覆盖模板复用、反向、换源、卸载和准备中取消。 |
+| 程序式二维焦点 | `9abe38fe` 使用固定版矩形搜索与临时钉住页顺序。10 项焦点测试通过，`carousel-focus-search` 的 uncontained.ltr.nav-move、uncontained.rtl.nav-move-sparse、multibrowse.ltr.nav-move-sparse 共 75 帧全等。另测实体 Tab，观测相同，保留 [平台焦点框](../src/Material3Expressive/Components/Carousel/INTERNALS.md)。 |
+| 通用页位置自动保存 | `21910e0f` 引入 [PagerSaveState](DECISIONS.md#53-pager-的自动位置保存本轮授权)，两种分页控件共用。新增测试先暴露主题把第 49997 页覆盖为 50000 的问题，修正并复测。另验空集合、替换保存源、显式恢复优先和旧 JSON。 |
+| 时间滚轮反向、选中与卸载 | `eadbd484` 对齐选中通知和已在采样的数字。修正前在 96ms 仍为起始字号。`time-scroll.dynamic` 的 selection、reverse、detach-commit 共 42 帧达到原阈值。保留直接 detach 的即时差异，见 [时间选择](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)。 |
+| RTL 时段文字 | `f1227220` 保留绝对排列，标签继承真实方向。两种时间控件的来回改向用例通过，`time-scroll-input` 的键盘、触摸 12h RTL 同色对照 36 帧达到原阈值。保留默认色对照和色盘差异。 |
+| 卸载期间换绑滚轮 | `778949c7` 新用例复现同页不同选项数时错误显示旧编号。换绑清空旧页，页面重建、点击、取消和自动保存共 4 项通过。 |
 
 ### 两条独立修改路径
 
@@ -58,7 +68,6 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **滚动释放和反向** | Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | **导航、工具栏与指示器** | `tab-indicator-layout` 和 `tab-row-scroll-state` 比较重定向、替换状态后的中间帧。AppBar 的溢出提示换源、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[TabRow](../src/Material3Expressive/Components/TabRow/INTERNALS.md) · [AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
 | **窗格返回、锚点释放与面板缩放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。BottomSheet 的中断 offset 与越界缩放保留 Float/Double 的严格数值差。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) · [BottomSheet](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
 | **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，SegmentedButtonIcon 的 Exit.None 尺寸及反向 Crossfade，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [SegmentedButton](../src/Material3Expressive/Components/SegmentedButton/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
@@ -68,7 +77,7 @@
 
 | 范围 | 待确认的边界 |
 | --- | --- |
-| 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。Pager 的设备专用滚轮元数据、触控板惯性与跨组件嵌套滚动仍缺入口。经典 Carousel 还缺自动预取、程序式二维焦点搜索和通用页状态保存，MultiAspect 的遮罩尚未接入 SmoothScroll 合成线程。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) |
+| 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。Pager 的设备专用滚轮元数据、触控板惯性与跨组件嵌套滚动仍缺入口。MultiAspect 的遮罩尚未接入 SmoothScroll 合成线程。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 | 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 | 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
