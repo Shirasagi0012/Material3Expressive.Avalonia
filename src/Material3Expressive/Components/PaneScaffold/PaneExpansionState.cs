@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -236,20 +237,12 @@ public sealed class PaneExpansionState : AvaloniaObject
         _motion = run;
         try
         {
-            if (MathF.Abs(velocity) > 1)
+            velocity = await ScrollDecay.RunAsync(scope, _density, velocity, delta =>
             {
-                var last = 0f;
-                var animation = new AnimationState<float>(new FloatConverter(), 0, AnimationVector.From([velocity]));
-                await SuspendAnimation.AnimateDecayAsync(scope, animation, DecayAnimationSpec.SplineBasedDecay<float>(_density), block: frame =>
-                {
-                    var delta = frame.Value - last;
-                    var before = DraggingOffset;
-                    DragBy(delta);
-                    last = frame.Value;
-                    velocity = frame.Velocity;
-                    if (MathF.Abs(delta - (DraggingOffset - before)) > .5f) frame.CancelAnimation();
-                }, cancellationToken: run.Token);
-            }
+                var before = DraggingOffset;
+                DragBy(delta);
+                return DraggingOffset - before;
+            }, run.Token);
             if (_motion != run || run.IsCancellationRequested) return;
             int Distance(PaneExpansionAnchor anchor)
             {

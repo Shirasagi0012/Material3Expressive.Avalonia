@@ -24,8 +24,15 @@ public sealed class PaneExpansionGestureCases
         await using var host = new AvaloniaHost(writer, 320, 140);
         PaneExpansionAnchor[] anchors = [new PaneExpansionAnchor.Proportion(.5f), PaneExpansionAnchor.FromEnd(40), PaneExpansionAnchor.FromStart(40)];
         var anchored = config.Mode == "anchors";
+        var deltaCount = 0;
+        var lastDelta = 0f;
         var state = new PaneExpansionState(anchored ? anchors : [], anchored ? 0 : -1,
-            consumeDragDelta: delta => config.Mode == "consume" ? delta * .5f : delta);
+            consumeDragDelta: delta =>
+            {
+                deltaCount++;
+                lastDelta = delta;
+                return config.Mode == "consume" ? delta * .5f : delta;
+            });
         if (!anchored) state.SetFirstPaneProportion(.5f);
         var handle = new PaneExpansionDragHandle { Child = new Border { Width = 4, Height = 36, Background = Brushes.Black } };
         var custom = config.Mode is "action" or "describe";
@@ -63,6 +70,8 @@ public sealed class PaneExpansionGestureCases
             fields.Add(Measurement.Numeric("starts", events.OfType<MaterialInteractionEvent.DragStart>().Count(), "count"));
             fields.Add(Measurement.Numeric("stops", events.OfType<MaterialInteractionEvent.DragStop>().Count(), "count"));
             fields.Add(Measurement.Numeric("anchor", Array.IndexOf(anchors, state.CurrentAnchor), "index"));
+            fields.Add(Measurement.Numeric("deltaCount", deltaCount, "count"));
+            fields.Add(Measurement.Numeric("lastDelta", lastDelta, "px"));
             if (custom)
             {
                 fields.Add(Measurement.Numeric("clicks", clicks, "count"));

@@ -30,6 +30,8 @@ public sealed partial class PaneExpansionDragHandle : Border
 
     private IPointer? _pointer;
     private float _down, _last;
+    private ulong _mouseTime;
+    private Point _mouseTargetPosition;
     private readonly VelocityTracker _velocity = new();
     private PaneExpansionState? _dragState;
     private MaterialInteractionEvent.DragStart? _start;
@@ -93,11 +95,28 @@ public sealed partial class PaneExpansionDragHandle : Border
             _start = new MaterialInteractionEvent.DragStart();
             _dragSource.Emit(_start);
             if (_pointer != e.Pointer || _start is null) return;
+            if (e.Pointer.Type == PointerType.Mouse) LayoutUpdated += OnDragLayoutUpdated;
+        }
+        if (e.Pointer.Type == PointerType.Mouse)
+        {
+            _mouseTime = e.Timestamp;
+            _mouseTargetPosition = InputTarget.Bounds.Position;
         }
         _velocity.Add(e.Timestamp, x);
-        state.DragBy(x - _last);
+        var delta = x - _last;
         _last = x;
+        state.DragBy(delta);
         e.Handled = true;
+    }
+
+    // Skiko SyntheticEventSender updates a stationary mouse after placement changes.
+    // Draggable observes the same timestamp and root position, including a zero delta.
+    private void OnDragLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (_dragState is not { } state || _mouseTargetPosition == InputTarget.Bounds.Position) return;
+        _mouseTargetPosition = InputTarget.Bounds.Position;
+        _velocity.Add(_mouseTime, _last);
+        state.DragBy(0);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -126,6 +145,7 @@ public sealed partial class PaneExpansionDragHandle : Border
         var state = _dragState;
         var start = _start;
         var source = _dragSource;
+        if (pointer?.Type == PointerType.Mouse) LayoutUpdated -= OnDragLayoutUpdated;
         _pointer = null;
         _dragState = null;
         _dragSource = null;

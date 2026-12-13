@@ -28,7 +28,14 @@
 
 桌面 Core 的 `Scrollable.desktop.kt` 使用 `rememberSplineBasedDecay`，摩擦系数为 0.015。松手后先衰减，逐帧把实际消费量与请求量相减，绝对误差超过 0.5 px 时终止；按剩余速度（阈值 ±200 px/s）和当前物理位置选择锚点，再交给相同的弹簧。静止时在实际间距中心测量手柄，拖动或吸附中使用原始拖动位置；边缘扩大命中区域。默认语义动作仅供辅助技术调用，普通点击保持位置。默认名称、当前状态及动作提示按固定 Core 的 81 个区域映射取值。桌面没有 Android 系统手势避让区域；分栏换位时，固定两端的 AnimateWithFadingModifier.kt 均以当前窗格过渡进度采样从 −1 到 1 的默认 Tween。值大于零时将内容放在目标位置，否则保留上一个目标位置；整层透明度取绝对值。外层拖拽区始终在布局目标处。PaneExpansionHandleSlot 保留物理像素位置，按 RTL 转换局部坐标，并在独立子层上应用透明度。无交互的自定义分隔内容遵循普通布局。双端 `pane-handle-fade` 的 34 次采样覆盖正向、反向 seek、完成和返回，手柄几何与全图逐像素相等。
 
-`pane-expansion-gesture` 的带锚点释放在衰减和进入弹簧的中间帧仍可能有位移或目标切换时序差。触控／笔实机输入需单独验证。
+**本轮授权的手柄采样与惯性修正。** 旧实现只读原始移动并用视觉动画时钟衰减。固定 Core 的
+`SyntheticEventSender.skiko.kt` 在布局改变鼠标相对位置后沿用上一事件的时刻与根坐标。
+`Draggable.kt` 及 `Lsq2VelocityTracker` 也会接收这一采样。现在只在分隔手柄捕获鼠标且实际换位后向速度跟踪器和
+`consumeDragDelta` 提供这一零位移，不合成路由事件，触摸与笔不补。应用的预消费回调应对 0 返回 0。
+本机 4× 的 LTR 探针释放后第 16 ms 请求量由 113.09435 px 变为 112.767876 px，跨过 0.5 px 剩余量阈值，当帧切到锚点 1。
+复用 ScrollDecay 的未缩放帧对应 AbstractScrollableNode.kt 的 DefaultScrollMotionDurationScale，吸附仍用原弹簧。
+`pane-expansion-gesture` 两方向锚点、部分消费、自由、贴边和自定义动作共 72 帧，消费次数、末次请求量、锚点、几何及图像全等。
+回退可还原此手柄与状态的提交，保留帧探针。触控／笔实机输入需单独验证。
 
 ### 导航器与预测返回
 

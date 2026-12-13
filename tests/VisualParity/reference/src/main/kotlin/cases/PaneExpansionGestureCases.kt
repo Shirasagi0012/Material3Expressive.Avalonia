@@ -33,6 +33,8 @@ class PaneExpansionGestureCases {
             val anchored=config.mode=="anchors"
             val custom = config.mode in listOf("action", "describe")
             var clicks = 0
+            var deltaCount = 0
+            var lastDelta = 0f
             val semantics: (SemanticsPropertyReceiver.() -> Unit)? = if (custom) ({
                 contentDescription = "Resize"
                 if (config.mode == "action") onClick("Change split") { clicks++; true }
@@ -44,7 +46,11 @@ class PaneExpansionGestureCases {
                     val source=remember { MutableInteractionSource() }
                     LaunchedEffect(source) { source.interactions.collect { events.add(it) } }
                     state=rememberPaneExpansionState(anchors=if(anchored) anchors else emptyList(),initialAnchoredIndex=if(anchored) 0 else -1,
-                        consumeDragDelta={ if(config.mode=="consume") it*.5f else it })
+                        consumeDragDelta={
+                            deltaCount++
+                            lastDelta = it
+                            if(config.mode=="consume") it*.5f else it
+                        })
                     val directive=PaneScaffoldDirective.Default.copy(maxHorizontalPartitions=2,horizontalPartitionSpacerSize=12.dp)
                     val value=calculateThreePaneScaffoldValue(2,ListDetailPaneScaffoldDefaults.adaptStrategies(),null)
                     Box(Modifier.fillMaxSize().background(Color.White)) {
@@ -80,6 +86,8 @@ class PaneExpansionGestureCases {
                 host.frame(time)
                 if(frame>8 && frame !in listOf(16,24,42)) continue
                 val fields=probe.geometry().filter { it.name=="box" || it.name=="size" } + listOf(
+                    number("deltaCount",deltaCount.toDouble(),"count"),
+                    number("lastDelta",lastDelta.toDouble(),"px"),
                     number("starts",events.filterIsInstance<DragInteraction.Start>().size.toDouble(),"count"),
                     number("stops",events.filterIsInstance<DragInteraction.Stop>().size.toDouble(),"count"),
                     number("anchor",anchors.indexOf(state.currentAnchor).toDouble(),"index"))
