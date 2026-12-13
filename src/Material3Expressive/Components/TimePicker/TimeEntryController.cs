@@ -443,6 +443,14 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
         if (_body is not null) Update();
     }
 
+    // UIA follows Selection immediately. The colors belong to the composition
+    // that commits the active dial's labels.
+    internal void PresentDialSelection(TimeSelection selection)
+    {
+        for (var i = 0; i < _fields.Length; i++)
+            _fields[i]?.Classes.Set("selected", (int)selection == i);
+    }
+
     private void Update(bool syncInputs = false)
     {
         if (_updating) return;
@@ -460,7 +468,6 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                     case TimeSelectorButton button:
                         button.UpdateValue(n, i == 0, Is24Hour);
                         button.IsSelected = (int)Selection == i;
-                        button.Classes.Set("selected", (int)Selection == i);
                         break;
                     case ScrollField:
                         if (_lastValue is not { } last || (i == 0 ? last.Hour != Value.Hour : last.Minute != Value.Minute))

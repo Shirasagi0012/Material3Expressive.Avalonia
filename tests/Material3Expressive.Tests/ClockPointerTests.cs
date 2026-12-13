@@ -173,18 +173,40 @@ public sealed class ClockPointerTests
     }
 
     [AvaloniaFact]
+    public void ClockTextObservesFocusOnlyAndLeavesPointerFeedbackToTheDial()
+    {
+        using var host = new Host();
+        var tick = host.Dial.Labels[3];
+        var feedback = MaterialInteraction.GetOrCreate(tick);
+        host.Input("move", new(229, 128));
+        Assert.True(tick.IsPointerOver);
+        Assert.Equal(InteractionState.None, feedback.Interaction);
+        host.Dial.Activate();
+        Assert.True(tick.Focus(NavigationMethod.Tab));
+        host.Window.KeyPress(Key.Space, 0, PhysicalKey.None, null);
+        Assert.Equal(InteractionState.Focused, feedback.Interaction);
+        Assert.Equal(0, feedback.RippleCount);
+        host.Window.KeyRelease(Key.Space, 0, PhysicalKey.None, null);
+        Assert.Equal(3, host.Picker.SelectedTime.Hour);
+    }
+
+    [AvaloniaFact]
     public void RequestedFieldChangesBeforeTheDialComposesItsLabels()
     {
         using var host = new Host();
         var fade = Assert.Single(host.Dial.GetVisualDescendants().OfType<Crossfade>());
         var original = host.Dial.GetVisualDescendants().OfType<Button>().ToArray();
         Assert.Equal(24, original.Length);
+        var minute = host.Picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.Name == "PART_MinuteSelector");
         host.Picker.Selection = TimeSelection.Minute;
         host.Draw();
         Assert.Equal(TimeSelection.Minute, host.Picker.Selection);
         Assert.Equal(TimeSelection.Hour, fade.TargetContent);
         Assert.Equal(original, host.Dial.GetVisualDescendants().OfType<Button>());
+        Assert.True(minute.IsSelected);
+        Assert.DoesNotContain("selected", minute.Classes);
         host.Advance(32);
+        Assert.Contains("selected", minute.Classes);
         Assert.Equal(TimeSelection.Minute, fade.TargetContent);
         var entering = host.Dial.GetVisualDescendants().OfType<Button>().ToArray();
         Assert.Equal(24, entering.Length);

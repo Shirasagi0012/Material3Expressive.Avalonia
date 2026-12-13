@@ -29,7 +29,11 @@ internal sealed partial class ClockFace
 
     private void UpdateLabels()
     {
-        if (EffectsMotion is not { Stiffness: > 0 } effects) return;
+        if (EffectsMotion is not { Stiffness: > 0 } effects)
+        {
+            _controller.PresentDialSelection(_controller.Selection);
+            return;
+        }
         var target = _controller.Selection == TimeSelection.Hour ? HourScreen : MinuteScreen;
         if (_crossfade is null)
         {
@@ -62,6 +66,7 @@ internal sealed partial class ClockFace
     {
         _labels = Screen(selection).Labels;
         foreach (var screen in _screens.OfType<ClockLabels>()) screen.Refresh(selection);
+        _controller.PresentDialSelection(selection);
         _lastSelection = selection;
         _last24 = _controller.Is24Hour;
         InvalidateMeasure();
@@ -134,7 +139,10 @@ internal sealed partial class ClockFace
             while (Labels.Count < count)
             {
                 var button = new ClockLabel { Padding = new(0) };
-                MaterialInteraction.GetOrCreate(button).RippleRadius = 24;
+                // ClockText has focusable + indication. The dial owns pointer input.
+                var feedback = MaterialInteraction.GetOrCreate(button);
+                feedback.ObservedInput = InteractionState.Focused;
+                feedback.RippleRadius = 24;
                 BindDimension(button, WidthProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 BindDimension(button, HeightProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialClockLabelTheme"));

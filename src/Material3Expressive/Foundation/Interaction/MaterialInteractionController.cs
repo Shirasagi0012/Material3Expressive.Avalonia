@@ -67,7 +67,7 @@ internal sealed partial class MaterialInteractionController
         {
             InitializeIndication();
             _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-            if (!_hoverNeedsMove) Set(InteractionState.Hovered, true);
+            if (!_hoverNeedsMove && ObservedInput.HasFlag(InteractionState.Hovered)) Set(InteractionState.Hovered, true);
         };
         _owner.PointerExited += (_, e) =>
         {
@@ -171,9 +171,10 @@ internal sealed partial class MaterialInteractionController
     // retaining this controller's input, ripple and lifecycle implementation.
     internal Func<Point, Point>? PressPositionMapper { get; set; }
 
-    // DragHandle's pressable observes a local press without emitting PressInteraction.
-    // Its external source must still be able to drive the ordinary ripple indication.
-    internal bool ObservePointerPresses { get; set; } = true;
+    // Components select the native signals represented by their modifiers.
+    // This leaves explicit interactions from an external source untouched.
+    internal InteractionState ObservedInput { get; set; } =
+        InteractionState.Hovered | InteractionState.Focused | InteractionState.Pressed;
 
     /// <summary>
     /// Attaches the template's MaterialSurface as the render front-end, returning the lease that
@@ -400,7 +401,7 @@ internal sealed partial class MaterialInteractionController
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!ObservePointerPresses) return;
+        if (!ObservedInput.HasFlag(InteractionState.Pressed)) return;
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
         // A descendant button can consume the press. Observe the owner's native class
         // handler above, rather than giving its clickable ancestor a second ripple.
@@ -422,7 +423,7 @@ internal sealed partial class MaterialInteractionController
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-        if (_hoverNeedsMove && IsEnabled && !IsFromHostedPopup(e.Source))
+        if (_hoverNeedsMove && ObservedInput.HasFlag(InteractionState.Hovered) && IsEnabled && !IsFromHostedPopup(e.Source))
         {
             _hoverNeedsMove = false;
             Set(InteractionState.Hovered, new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
@@ -450,7 +451,7 @@ internal sealed partial class MaterialInteractionController
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!ObservePointerPresses) return;
+        if (!ObservedInput.HasFlag(InteractionState.Pressed)) return;
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
         if (e.InitialPressMouseButton == MouseButton.Left)
         {
@@ -464,7 +465,8 @@ internal sealed partial class MaterialInteractionController
         // Compose clickable emits a centred press for keyboard activation. Limit this bridge to
         // Button-derived owners so a space typed into an editor cannot start a ripple on its
         // surrounding container.
-        if (_owner is not Button || !ReferenceEquals(e.Source, _owner) || e.Key is not (Key.Space or Key.Enter))
+        if (!ObservedInput.HasFlag(InteractionState.Pressed) || _owner is not Button
+            || !ReferenceEquals(e.Source, _owner) || e.Key is not (Key.Space or Key.Enter))
             return;
 
         // Observe feedback only; the owner retains its keyboard activation semantics.
@@ -489,7 +491,8 @@ internal sealed partial class MaterialInteractionController
 
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
-        if (_owner is Button && ReferenceEquals(e.Source, _owner) && e.Key is (Key.Space or Key.Enter))
+        if (ObservedInput.HasFlag(InteractionState.Pressed) && _owner is Button
+            && ReferenceEquals(e.Source, _owner) && e.Key is (Key.Space or Key.Enter))
         {
             if (_source is not null)
             {
@@ -501,6 +504,7 @@ internal sealed partial class MaterialInteractionController
 
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
+        if (!ObservedInput.HasFlag(InteractionState.Focused)) return;
         if (e.Handled && (_presenter?.ObserveHandledFocus != true || !ReferenceEquals(e.Source, _owner)))
             return;
 

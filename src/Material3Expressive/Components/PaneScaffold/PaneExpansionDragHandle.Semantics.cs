@@ -33,7 +33,7 @@ public sealed partial class PaneExpansionDragHandle
         {
             _interaction ??= MaterialInteraction.GetOrCreate(this);
             // Draggable can claim a pressed pointer. It owns capture through release.
-            _interaction.ObservePointerPresses = false;
+            _interaction.ObservedInput = InteractionState.Hovered | InteractionState.Focused;
         }
         _interaction?.ConnectSource(clickable ? ActiveSource : null);
     }
