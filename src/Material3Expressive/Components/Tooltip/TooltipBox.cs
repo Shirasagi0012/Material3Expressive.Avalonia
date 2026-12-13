@@ -176,13 +176,13 @@ public class TooltipBox : ContentControl
     private void AttachState()
     {
         _activeState = State;
-        _activeState.PropertyChanged += OnStateChanged;
         var motion = AnimationScope.Get(this);
         var scope = _stateScope = motion.CreateChild("Tooltip state");
         _activeState.DelayScope = scope;
         var transition = _transition = new Transition<bool>(_activeState.Transition, "Tooltip appearance");
+        transition.PropertyChanged += OnTransitionChanged;
         ConfigureMotion();
-        _ = scope.Launch(ct => transition.RunAsync(scope, ct), "Tooltip transition");
+        _ = scope.Launch(ct => transition.RunFrameCommittedAsync(scope, ct), "Tooltip transition");
         UpdatePresentation();
     }
 
@@ -227,9 +227,9 @@ public class TooltipBox : ContentControl
     {
         _hoverScope?.Dispose(); _hoverScope = null;
         _gestureScope?.Dispose(); _gestureScope = null;
+        if (_transition is not null) _transition.PropertyChanged -= OnTransitionChanged;
         if (_activeState is not null)
         {
-            _activeState.PropertyChanged -= OnStateChanged;
             _activeState.OnDispose();
             _activeState.DelayScope = null;
         }
@@ -242,15 +242,18 @@ public class TooltipBox : ContentControl
         _activeState = null;
     }
 
-    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnTransitionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TooltipState.IsVisible)) UpdatePresentation();
+        if (e.PropertyName is nameof(Transition<bool>.TargetState) or nameof(Transition<bool>.CurrentState))
+            UpdatePresentation();
     }
 
     private void UpdatePresentation()
     {
-        if (_root is null || _topLevel is null || _activeState is null) return;
-        if (_activeState.IsVisible)
+        if (_root is null || _topLevel is null || _transition is null) return;
+        // BasicTooltipBox composes a popup when it observes the request. The public
+        // target can already be true at a timer deadline between composition frames.
+        if (_transition.CurrentState || _transition.TargetState)
         {
             _popup.PlacementTarget = this;
             if (!_popup.IsOpen) _popup.Open();

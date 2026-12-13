@@ -19,7 +19,9 @@ Shape 与 InteractionSource 转发已有能力；四个可空颜色属性表达 
 包装层无激活动作，真实按钮提供 disabled 自动化语义；祖先禁用仍按 Avalonia 继承禁用整个组合。
 
 `Description` 可覆盖默认英文提示。`AppBarOverflowIndicatorTests` 和 `appbar-overflow-indicator` 检查禁用、四通道颜色、模板及交互源替换。按[交互源换绑决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)，
-内层 IconButton 现在保留换源当帧的旧波纹。真实提示文字和 Core 点击的重复性单独核对。
+内层 IconButton 保留换源当帧的旧波纹。禁用按钮仍允许悬停显示提示，但按下后不再误触发第二次进入。
+[TooltipBox](../Tooltip/INTERNALS.md) 统一命中和捕获的父级并在帧末更新目标。双向的
+disabled-hover 场景含实际英文文本、禁用点击及 512ms 退出帧，均在原容差内。
 
 固定基线的 AppBarRow.kt、AppBarColumn.kt、AppBarDsl.kt 在 AndroidX 与 Core 的 Git blob
 逐一相同。`AppBarOverflowLayout` / `AppBarItemsPanel` 对应 `OverflowMeasurePolicy`：

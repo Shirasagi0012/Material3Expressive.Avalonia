@@ -44,9 +44,10 @@ TooltipState 的直接构造默认 persistent；TooltipBox 隐式实例默认 no
 非持续 Dismiss 只改变目标，不结束等待；PreventUserInput 的 finally 不自动关闭，由焦点或长按流程负责。
 挂载时 Box 把已有状态子作用域接给 State，显示超时与长按均使用根 TimeProvider 的普通时间；不要求动画帧，也不随 DurationScale 缩放。
 请求开始时选择时间源，挂载前单独调用 ShowAsync 仍使用系统时间，挂载不会重置已经开始的等待。
-卸载或换 State 先取消旧请求，再解除时间源连接；超时仍以取消结束任务并释放互斥，不转换成成功完成。
+卸载或换 State 先停止旧请求，再解除时间源连接。Core 通过 CancellationException 表达超时，本地按[决定 32](../../../../docs/DECISIONS.md#32-共享时钟直接推进与显式停止结果)返回 false 并释放互斥。测试直接读取该返回值，未完成请求保持等待，真实异常不作为停止结果。
 
 鼠标进入使用 UserInput，离开仅关闭非持续提示；焦点与长按使用 PreventUserInput。
+Avalonia 12.1.5 的 MouseDown 重新按可用元素命中，PointerOverPreProcessor 则使用原始命中的首个可用祖先。禁用锚点在捕获时若两者不同，会在同一坐标上产生一对 Exit/Enter，导致外部点击关闭后又显示。透明命中区位于 ContentPresenter，使两个路径落在同一元素。
 悬停请求单独由鼠标输入子作用域持有，对应 Core 第二个 pointerInput 的 coroutineScope。
 关闭 EnableUserInput、换 State 或卸载时取消此作用域；persistent 悬停同样取消，应用或焦点接管后的请求不属于它。
 长按另有对应第一个 pointerInput 的手势子作用域。移除输入处理器时既取消阈值等待，也取消已开始的 PreventUserInput show，释放互斥。
@@ -98,7 +99,7 @@ Label 调用 BasicTooltipBox 而非 TooltipBox 动画包装，所以显隐立即
 ## 3. 已确认决定与已知差异
 
 - TooltipBox 保留固定 Core 不抢焦点与 HasAction/Tab 的桌面语义。原生 ToolTip 使用原生输入、定位、尺寸和无动画显示，目标是 Material 静态外观。
-- TooltipBox 已接受动画目标提交时机的差异：ComposeAnimation Transition 立即跟随 TargetState，Core 在采样旧动画后的重组帧末提交。该决定只涵盖目标时序。
+- 本轮授权修订原先接受的目标时机差异。外部 TargetState 立即可读。固定 Core 在 501ms 到期时有显示请求而尚无节点，512ms 帧才有弹层。弹层按已提交的 CurrentState 和 TargetState 挂载，Transition 通过 [RunFrameCommittedAsync](../../../../docs/DECISIONS.md#61-共享过渡状态的提交本轮授权) 在采样后读取新目标。帧间的多个写入合并，退场仍等待 CurrentState。PlainTooltip 字符串走 MaterialLabelPresenter，控件及模板沿用原槽位。
 
 `CaretSize` 提供默认三角形及尺寸变体，`TooltipCaret` 按 `layoutCaret` / `caretX` 计算六方向、RTL 和窗口边界。
 Surface 内部几何入口将同一并集用于背景和内容裁剪，阴影模块快照保留直线、二次曲线和 conic。
@@ -116,7 +117,7 @@ TooltipCaret 对容器路径快照、抵消 Avalonia RTL 镜像，再与箭头�
 反向轮廓的孔洞继续保留，同向 EvenOdd 轮廓在有 caret 时填满，行为与固定两端一致。
 BadgedBox 已通过共享读取器仅透传锚点基线，
 并由真实 RichTooltip 组合的双端用例验证；任意自定义容器的自动基线透传仍未实现。
-TooltipBox 的运动截图保留已确认的目标提交时序差异。文字栅格、物理触摸/笔及屏幕阅读器未经验证，Windows Catalog 已检查 RichTooltip 点击打开和动作关闭路径。
+TooltipBox 的显示、悬停和中断重开已比较固定 Core 的中间帧。其他字体栅格、物理触摸/笔及屏幕阅读器未经验证，Windows Catalog 已检查 RichTooltip 点击打开和动作关闭路径。
 
 RangeSlider 的 StartThumbInteractionSource / EndThumbInteractionSource 可分别连接自定义 Thumb 内的 TooltipLabel。
 单值原生 Slider 现可通过 `SliderAppearance.InteractionSource` 接线，见 Slider 的 README / INTERNALS；
