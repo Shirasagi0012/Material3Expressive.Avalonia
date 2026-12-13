@@ -46,8 +46,7 @@
       <Setter Property="m3:ButtonThemeProperties.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.InactiveContentColor}}" />
       <Setter Property="m3:ButtonThemeProperties.BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.InactiveBorderColor}}" />
       <Setter Property="Template"><ControlTemplate>
-        <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-                        HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
+        <m3:ButtonLayout HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
                         ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.ContainerHeight}}">
           <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                               FlowDirection="LeftToRight"

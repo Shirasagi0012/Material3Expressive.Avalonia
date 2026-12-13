@@ -64,7 +64,7 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `MaterialLabelPresenter`：
 
-- owner 的尺寸/最小尺寸传给 ButtonLayout；背景、描边、静止/按压圆角传给 Surface
+- ButtonLayout 通过 `ChildConstraints.BindToOwner` 绑定 owner 的宽高、下限和上限，见[决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。模板保留各自的对齐、背景、描边和圆角选择
 - owner 的 `Foreground` 通过 `TextElement.Foreground` 显式传给 Surface，防止 Surface 自身主题遮蔽按钮内容色
 - 尺寸的 `LabelTextStyle` 作为 `MaterialText.Style` 传入内容；聚合排版的共享规则见[对应决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 - Surface.StateLayerBrush 绑定当前 Foreground，与固定 Ripple.kt 的 LocalContentColor 默认相同；透明度时序和 ripple 属于共享交互层

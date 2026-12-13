@@ -19,6 +19,8 @@ internal interface IButtonHeightHost
 // owner's explicit dimensions/minima separately from the default container size.
 internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
 {
+    public ButtonLayout() => ChildConstraints.BindToOwner(this);
+
     // Only native Button/ToggleButton/SplitButton templates opt in. IconButton has its own
     // shape collector and public source, despite sharing the minimum-size layout.
     public static readonly StyledProperty<bool> CollectButtonInteractionsProperty =

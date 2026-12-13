@@ -20,6 +20,18 @@ internal sealed class ChildConstraints
     private Limit _minWidth, _minHeight, _maxWidth, _maxHeight;
     private bool _updating;
 
+    // Bind the entire range. Repeating just Width, Height and minima in each template
+    // would let an explicit size escape the owner's MaxWidth/MaxHeight during arrange.
+    public static void BindToOwner(Layoutable part)
+    {
+        part[~Layoutable.WidthProperty] = new TemplateBinding(Layoutable.WidthProperty);
+        part[~Layoutable.HeightProperty] = new TemplateBinding(Layoutable.HeightProperty);
+        part[~Layoutable.MinWidthProperty] = new TemplateBinding(Layoutable.MinWidthProperty);
+        part[~Layoutable.MinHeightProperty] = new TemplateBinding(Layoutable.MinHeightProperty);
+        part[~Layoutable.MaxWidthProperty] = new TemplateBinding(Layoutable.MaxWidthProperty);
+        part[~Layoutable.MaxHeightProperty] = new TemplateBinding(Layoutable.MaxHeightProperty);
+    }
+
     public static void Apply(Control? child, Size available, Size minimum = default, Thickness padding = default)
     {
         if (child is null) return;
