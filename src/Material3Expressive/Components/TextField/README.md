@@ -274,6 +274,8 @@ editor.OutputTransformation = buffer =>
 
 #### 给部分显示文本设置样式
 
+建议按完整 Unicode 标量选择样式范围。只给 emoji 的半个代理对设置样式时，编辑器仍保留完整字符，点击和删除结果可能与桌面 Compose 不同。
+
 在同一个输出回调中调用 `AddStyle`，可以给当前显示文本的 UTF-16 半开区间设置字重和纯色前景。例如，Catalog 的订位码保留原文 `ABC123`，显示为 `ABC-`**`123`**。
 
 ```csharp

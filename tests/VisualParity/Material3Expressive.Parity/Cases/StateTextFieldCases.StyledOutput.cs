@@ -12,13 +12,20 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StyledOutputConfig(string Kind);
+public sealed record StyledOutputConfig(string Kind, string? Cluster = null);
 
 public sealed partial class StateTextFieldCases
 {
-    public static IEnumerable<CaseData<StyledOutputConfig>> StyledOutputs() =>
-        new[] { "filled", "outlined", "search" }.Select(kind => new CaseData<StyledOutputConfig>(
-            "styled-output." + kind, "Styled booking code, directed selection, overlapping styles and Unicode", new(kind)));
+    public static IEnumerable<CaseData<StyledOutputConfig>> StyledOutputs()
+    {
+        foreach (var kind in new[] { "filled", "outlined", "search" })
+        {
+            yield return new("styled-output." + kind, "Styled booking code, directed selection, overlapping styles and Unicode", new(kind));
+            if (kind == "outlined") continue;
+            foreach (var cluster in new[] { "high", "low", "marks" })
+                yield return new($"cluster-edit.{kind}.{cluster}", "Click and delete across a styled Unicode cluster", new(kind, cluster));
+        }
+    }
 
     [ParityScenario("styled-output", Data = nameof(StyledOutputs))]
     public async Task StyledOutput(CaptureWriter writer)
@@ -76,8 +83,48 @@ public sealed partial class StateTextFieldCases
                 Measurement.Numeric("lineWidth", line.WidthIncludingTrailingWhitespace, "dip", definition: "text.advance-width"),
                 Measurement.Numeric("baseline", line.Baseline, "dip", definition: "text.first-baseline")
             ];
+            // Preserve isolated surrogate values even when a JSON encoder replaces them.
+            if (c.Cluster is not null)
+                fields.Add(Measurement.Text("codeUnits", string.Join(" ", state.Text.Select(ch => $"{(int)ch:x4}")), "text", "editor.utf16-units"));
             if (clipboard is not null) fields.Add(Measurement.Text("clipboard", clipboard, "text", "clipboard.plain-text"));
             writer.Submit(host.Snapshot(id, id, [new ProbePoint("field", "editor", null, fields.ToArray())]));
+        }
+
+        if (c.Cluster is not null)
+        {
+            var original = c.Cluster == "marks" ? "Ae\u0301\u0308B" : "A😀B";
+            state.SetTextAndPlaceCursorAtEnd(original);
+            editor.OutputTransformation = b =>
+            {
+                if (b.ToString() != original) return;
+                if (c.Cluster == "marks")
+                {
+                    b.AddStyle(new() { Foreground = red }, 2, 3);
+                    b.AddStyle(new() { Foreground = blue }, 3, 4);
+                }
+                else
+                {
+                    var start = c.Cluster == "high" ? 1 : 2;
+                    b.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = red }, start, start + 1);
+                }
+            };
+            Sample("styled", 0);
+            foreach (var (time, x) in new[] { (16000L, 71), (640000L, 79) })
+            {
+                host.AdvanceTo(time);
+                state.SetTextAndPlaceCursorAtEnd(original);
+                host.Draw();
+                var point = new Point(x, 72);
+                host.Input("move", point);
+                host.Input("down", point);
+                host.Input("up", point);
+                Sample($"click-{x}", time);
+                host.AdvanceTo(time + 16000);
+                host.Window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+                host.Window.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+                Sample($"delete-{x}", time + 16000);
+            }
+            return;
         }
 
         void Booking(TextFieldBuffer buffer)
