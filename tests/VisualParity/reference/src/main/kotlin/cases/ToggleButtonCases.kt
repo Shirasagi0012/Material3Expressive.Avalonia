@@ -3,6 +3,7 @@ package parity
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -23,7 +24,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ToggleButtonConfig(val style:String="filled",val size:String="small",val checked:Boolean=false,
     val enabled:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val icon:Boolean=false,val empty:Boolean=false,
-    val width:Double?=null,val height:Double?=null,val custom:Boolean=false,val action:String="none")
+    val width:Double?=null,val height:Double?=null,val custom:Boolean=false,val action:String="none",
+    val stroke:Double?=null,val strokeOpacity:Double=1.0)
 
 @ParitySuite("toggle-button")
 class ToggleButtonCases {
@@ -104,7 +106,9 @@ class ToggleButtonCases {
                             "tonal"->FilledTonalToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
                             "elevated"->ElevatedToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
                             "outlined"->OutlinedToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
-                            else->ToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
+                            else->ToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,
+                                border=c.stroke?.let { BorderStroke(it.toFloat().dp, Color.Red.copy(alpha=c.strokeOpacity.toFloat())) },
+                                interactionSource=interactions,content=body)
                         }
                     }
                 }
