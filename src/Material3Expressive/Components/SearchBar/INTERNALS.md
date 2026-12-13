@@ -126,8 +126,10 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 - Catalog：`SearchBarDemo`、`ExpandedSearchBarDemo` 的四种展开组合，以及 `SearchAppBarDemo` 的顶栏、搜索和显式滚动组合；可使用 README 中的启动参数。
 
 - `state-search-input`、`search-input-focus-ring`、`state-search-batched` 和 `shared-search-query` 覆盖交互源、焦点环、同帧编辑和共享草稿。外部 Focus 在 Core 可显示插入符，原生字段只在实际拥有键盘焦点时显示。
-- `search-bar-gap`、`expanded-search-bar`、`full-screen-search-bar`、`contained-search-bar` 和 `search-app-bar` 对照展开、关闭和中断。间隙结果槽退出时的位置、普通弹层阴影和动态锚点的立即采样仍有差异。Insets 的祖先消费在本地同步传播，Core 经重组提交。
-- `search-app-bar` 的 contained 组合关闭时，即使两端的可见性表达式与进度相同，Core 仍可能多画一帧收起胶囊。`search-visible` 记录请求值，实际图层应查该帧图像。原因仍待查明。同族非帧输入还可见搜索背景的提交时点差异。
+- 本轮授权将有间隙搜索的 AnimatedVisibility 目标改为 AfterFrame。旧值立即开始 slideOut，固定制品 1088ms 的结果顶边为 76.5 DIP，本地为 72 DIP。改后 `search-bar-gap.dynamic.gap-default.open-close` 和 reverse 的位置一致，图像达到原门限。普通弹层阴影另验。
+- `AppBarWithSearch` 的可见性请求由 SearchBarState 统一计算。原来直接写 Opacity。两端固定源码把 alpha 作为组合中的修饰符，关闭请求发生后，下次提交才应更新图层。程序状态与透明度分别验证。卸载撤销提交，当前批次按最后目标写入。
+- 本轮授权保留与组合顺序无关的隐藏行为。`search-app-bar.expansion.contained.ltr.open-close` 先组合应用栏，后设置全屏标记。在 1040 和 1088ms，Core 的 `search-visible` 为 false，`search-layer-alpha` 却为 1，后者还能从像素看到胶囊。预先设置标记的诊断和正式 `popup-first` 变体均使该层透明，后者 18 个样本双端精确一致。保留原用例及其差异，不重现参考端对首次读取顺序的依赖。
+- `search-bar-gap.dynamic.anchor` 的 move 和 resize-input 在送帧前有差异，16/32ms 的几何已一致。保留 Avalonia 原生 Margin、布局和命中的同步更新。RTL 有罩样本两端实际边界一致，镜像坐标系使原始角点顺序不同。保留四角的独立变换测量。
 - 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。RTL 下镜像的角点枚举顺序也须与物理外框和图像分开解读。
 
 <a id="2026-11-08-路径形状增量"></a>

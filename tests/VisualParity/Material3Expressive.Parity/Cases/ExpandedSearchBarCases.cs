@@ -16,7 +16,7 @@ public sealed record ExpandedSearchBarConfig(bool Expanded = true, bool Dark = f
     int HostWidth = 420, int HostHeight = 600, double ContentHeight = 40, double InputWidth = 360,
     double InputHeight = 56, bool Custom = false, string Action = "none", string Motion = "default", bool Anchor = true,
     double TonalElevation = 0, double ShadowElevation = 0, bool Gap = false, bool NoScrim = false, bool FullScreen = false, bool Insets = false, bool Contained = false, bool FilledInput = false, bool AppBar = false, string Shape = "none", string DropdownShape = "none", bool StableShapeDefaults = false,
-    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true, string? Query = null);
+    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true, string? Query = null, bool PopupFirst = false);
 
 [ParitySuite("expanded-search-bar")]
 public sealed class ExpandedSearchBarCases
@@ -127,8 +127,9 @@ public sealed class ExpandedSearchBarCases
             target.Click += (_, _) => clicks++;
             root.Children.Add(target);
         }
+        if (c.PopupFirst) root.Children.Add(popup);
         if (c.Anchor) root.Children.Add(appBar is not null ? appBar : bar);
-        root.Children.Add(popup);
+        if (!c.PopupFirst) root.Children.Add(popup);
         if (c.Custom)
         {
             bar.Background = popup.Background = Brushes.Yellow;
@@ -150,8 +151,10 @@ public sealed class ExpandedSearchBarCases
             if (appBar is not null)
                 points.Add(new("app-bar-state", "search-app-bar-state", "state", [
                     Measurement.Flag("full-screen", state.ExpandsToFullScreen),
-                    Measurement.Flag("search-visible", bar.Opacity != 0, definition: "search.visibility.requested",
-                        source: "SearchBar.Opacity != 0 (not retained raster alpha)")]));
+                    Measurement.Flag("search-visible", state.IsCollapsedBarVisible, definition: "search.visibility.requested",
+                        source: "AppBarWithSearch visibility expression"),
+                    Measurement.Numeric("search-layer-alpha", bar.Opacity, "ratio", category: "motion",
+                        definition: "search.visibility.layer-alpha", source: "SearchBar.Opacity")]));
             if (popup.IsPresented)
             {
                 points.Add(new("popup", "expanded-search-bar", "state", AvaloniaMeasurements.Geometry((c.FullScreen ? popup.PresentationLayout : popup.Presentation)!, host.Window).ToArray()));

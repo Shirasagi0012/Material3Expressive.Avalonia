@@ -26,6 +26,8 @@ public sealed class AppBarWithSearchCases
             yield return new($"expansion.{(contained ? "contained" : "full-screen")}.{(rtl ? "rtl" : "ltr")}.{action}",
                 "search app bar visibility during full-screen expansion and interruption",
                 new(Expanded: false, Rtl: rtl, Action: action, FullScreen: true, Contained: contained, AppBar: true));
+        yield return new("expansion.contained.ltr.popup-first", "mount full screen consumer before the app bar reads visibility",
+            new(Expanded: false, Action: "open-close", FullScreen: true, Contained: true, AppBar: true, PopupFirst: true));
     }
 
     [ParityScenario("expansion", Data = nameof(ExpansionConfigurations))]

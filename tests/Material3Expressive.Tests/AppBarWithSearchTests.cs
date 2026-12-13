@@ -173,8 +173,11 @@ public class AppBarWithSearchTests
         var window = Show(new Grid { Children = { bar, popup } }); clock.SendFrame(TimeSpan.Zero);
         Assert.Equal(1, bar.CollapsedBar!.Opacity);
         clock.Track(state.AnimateToCollapsedAsync()); Flush(window);
+        Assert.False(state.IsCollapsedBarVisible);
+        Assert.Equal(1, bar.CollapsedBar.Opacity);
+        Frames(clock, window, 16, 16);
         Assert.Equal(0, bar.CollapsedBar.Opacity); Assert.Equal(64, bar.Bounds.Height);
-        Frames(clock, window, 16, 1008);
+        Frames(clock, window, 32, 1008);
         Assert.Equal(1, bar.CollapsedBar.Opacity);
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }

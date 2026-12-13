@@ -157,7 +157,7 @@
                 </m3:MaterialSurface>
                 <Border Padding="{TemplateBinding DropdownGapSize, Converter={x:Static m3:SearchBarMotion.GapPadding}}">
                   <m3:MaterialSurface Name="PART_Dropdown" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding DropdownCornerRadius}" Shape="{TemplateBinding DropdownShape}" ApplyTonalElevation="False">
-                    <ca:AnimatedVisibility Name="PART_Results">
+                    <ca:AnimatedVisibility Name="PART_Results" TargetCommitPhase="AfterFrame">
                       <ca:AnimatedVisibility.Visible><MultiBinding Priority="Template" Converter="{x:Static m3:SearchBarMotion.ResultsVisible}">
                         <Binding Path="State.Progress" RelativeSource="{RelativeSource TemplatedParent}" />
                         <Binding Path="State.TargetValue" RelativeSource="{RelativeSource TemplatedParent}" />
