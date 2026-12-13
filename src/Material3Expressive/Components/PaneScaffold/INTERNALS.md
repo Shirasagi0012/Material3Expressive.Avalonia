@@ -53,7 +53,14 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 
 `Transition.kt` 在无显式 spec 的续播中按剩余比例计算时长；显式 spec 控制自己的时长。验证入口为 `TransitionStateTest`、`AnimatedPaneTests` 和双端 `animated-pane`。
 
-打断反向、相邻窗格伸缩以及浮层阴影的中间帧曾有位置或栅格差异。后续导航和有作用域的 seek 也应对照[场景返回测试](../PaneScene/INTERNALS.md#快速取消与重复预览)。
+**本轮授权的中断和浮层修正。** 过去 `AnimateToAsync` 延用旧段时钟后立刻推进新段。按固定
+`Transition.kt` 的 `doOneFrame` 先更新移动中的起点，换向帧进度从 0.03354 回到 0。双端中断两方向、
+中栏与普通滑动对照共 56 帧全等。固定 `Pane.kt` 为了让 15 DIP 阴影独立于内容透明度，在阴影内裁剪。
+原来额外裁剪整个 AnimatedPane，导致浮层边缘没有阴影。本轮让 MaterialSurface 负责内容外形与裁剪，
+浮层和遮罩共用 `PaneMotionDefaults.VisibilityAnimationSpec` 的 Float 整毫秒采样。
+`animated-pane.modal` 两方向 28 帧通过既有阈值，阴影边缘仍有少量 1 级通道差。API 不变，
+需要显式限制阴影的应用可在父容器上裁剪。回退可分别撤销运行时换向提交与 AnimatedPane 的裁剪和透明度提交。
+场景导航和有作用域的 seek 另见[场景返回测试](../PaneScene/INTERNALS.md#快速取消与重复预览)。
 
 `LevitatedPaneScrim.kt` 在两份固定源码使用 32% 黑色和无 indication 的 clickable。默认空动作保留点击语义；显式回调前的 clearAndSetSemantics 隐去其可访问性动作。Avalonia 复用 Button 的鼠标、焦点和键盘点击，只渲染全尺寸背景。`LevitatedPaneScrimTests` 及双端 `levitated-pane-scrim` 覆盖阻挡、释放后关闭和点击穿透时机。
 

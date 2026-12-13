@@ -37,7 +37,10 @@ public sealed class AnimatedPane : Control
     public IFiniteAnimationSpec<Rect> BoundsAnimationSpec { get => GetValue(BoundsAnimationSpecProperty); set => SetValue(BoundsAnimationSpecProperty, value); }
 
     internal AnimatedVisibility Visibility { get; } = new() { Enter = ComposeAnimation.EnterTransition.None, Exit = ComposeAnimation.ExitTransition.None };
+    // Pane.kt applies levitatedProperties before the content clip. Surface clips
+    // its child inside the shadow, so never clip the whole AnimatedPane.
     private readonly MaterialSurface _surface = new() { Background = Avalonia.Media.Brushes.Transparent, ApplyTonalElevation = false };
+    private static readonly SpringSpec VisibilitySpec = new(.8f, 380f);
     private readonly Decorator _content = new();
     private AnimatedVisibility? _scrim;
     private readonly Decorator _scrimContent = new();
@@ -116,14 +119,14 @@ public sealed class AnimatedPane : Control
         {
             PaneMotion.EnterFromLeft or PaneMotion.EnterFromRight or PaneMotion.EnterFromLeftDelayed or PaneMotion.EnterFromRightDelayed => slideIn,
             PaneMotion.EnterWithExpand => new ExpandHorizontally { ExpandFrom = VisibilityHorizontalAlignment.Center, Spec = size } + slideIn,
-            PaneMotion.EnterAsModal => new FadeIn { Spec = new SpringSpec<double>(.8f, 380f) },
+            PaneMotion.EnterAsModal => new FadeIn { Spec = VisibilitySpec.ToAnimationSpec(useFloatPrecision: true) },
             _ => ComposeAnimation.EnterTransition.None
         };
         _exit = motion switch
         {
             PaneMotion.ExitToLeft or PaneMotion.ExitToRight => slideOut,
             PaneMotion.ExitWithShrink => new ShrinkHorizontally { ShrinkTowards = VisibilityHorizontalAlignment.Center, Spec = size } + slideOut,
-            PaneMotion.ExitAsModal => new FadeOut { Spec = new SpringSpec<double>(.8f, 380f) },
+            PaneMotion.ExitAsModal => new FadeOut { Spec = VisibilitySpec.ToAnimationSpec(useFloatPrecision: true) },
             _ => ComposeAnimation.ExitTransition.None
         };
         Visibility.Enter = EnterTransition ?? _enter;
@@ -133,7 +136,6 @@ public sealed class AnimatedPane : Control
             _scrim.Enter = Visibility.Enter;
             _scrim.Exit = Visibility.Exit;
         }
-        ClipToBounds = motion != PaneMotion.AnimateBounds;
     }
 
     internal PixelRect Approach(PixelRect target, float fraction)
