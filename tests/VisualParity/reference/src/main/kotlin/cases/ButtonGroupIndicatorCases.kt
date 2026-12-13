@@ -9,11 +9,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
-@Serializable data class ButtonGroupIndicatorConfig(val enabled: Boolean, val customized: Boolean, val culture: String, val font: String = "Roboto")
+@Serializable data class ButtonGroupIndicatorConfig(val enabled: Boolean, val customized: Boolean, val culture: String, val font: String = "Roboto",
+    // Skiko already leaves the paragraph language unset for both variants.
+    val unlocalizedFallbackFor: String? = null)
 
 @ParitySuite("button-group-indicator")
 class ButtonGroupIndicatorCases {
@@ -56,6 +60,9 @@ class ButtonGroupIndicatorCases {
                     if (time in listOf(16000L, 320000L, 464000L, 512000L, 864000L, 1280000L))
                         writer.submit(host.snapshot("frame-$time", "frame-$time", listOf(
                             ProbePoint("indicator", "button", null, probe.geometry().filter { it.name == "box" || it.name == "size" } +
+                                text("name", semanticsUnder(probe.coordinates).flatMap {
+                                    it.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                                }.single()) +
                                 flag("showing", state.isShowing, definition = "button-group.menu.showing")))))
                 }
             }

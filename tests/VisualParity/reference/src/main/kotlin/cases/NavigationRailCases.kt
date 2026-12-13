@@ -170,7 +170,7 @@ class NavigationRailCases {
             val points=mutableListOf<ProbePoint>()
             if(!config.standalone) points+=ProbePoint("rail","container",null,geometry(rail))
             val layoutNode=checkNotNull(field(checkNotNull(item.coordinates),"layoutNode"))
-            val semantics=checkNotNull(field(layoutNode,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(layoutNode))
             points+=ProbePoint("item","navigation-item",if(config.standalone) null else "rail",geometry(item)+listOf(
                 flag("selected",semantics[SemanticsProperties.Selected],definition="navigation-item.selected",source="cached selectable SemanticsConfiguration.Selected"),
                 flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="navigation-item.enabled",source="cached selectable SemanticsConfiguration.Disabled"),

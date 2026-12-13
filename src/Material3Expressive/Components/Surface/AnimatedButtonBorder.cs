@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Material3Expressive.Foundation.Rendering;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
@@ -13,19 +15,35 @@ internal sealed class AnimatedButtonBorder : IDisposable
     private readonly AnimationChildScope _motion;
     private readonly Animatable<float> _width;
     private readonly Animatable<Color> _color;
+    private BrushSnapshotObserver? _ink;
     private bool _pending;
+
+    private float TargetWidth => _surface.BorderBrush is null ? 0 : (float)_surface.BorderThickness.Left;
+    private Color TargetColor
+    {
+        get
+        {
+            if (_surface.BorderBrush is not ISolidColorBrush brush) return default;
+            var color = brush.Color;
+            // Compose animates the resolved SolidColor, including its alpha.
+            var alpha = (byte)Math.Clamp(MathF.Floor(color.A * (float)brush.Opacity + .5f), 0, 255);
+            return Color.FromArgb(alpha, color.R, color.G, color.B);
+        }
+    }
 
     internal AnimatedButtonBorder(MaterialSurface surface, SurfaceOutline outline, AnimationScope parent)
     {
         _surface = surface; _outline = outline; _motion = parent.CreateChild("Toggle border");
-        _width = new Animatable<float>(new FloatConverter(), (float)surface.BorderThickness.Left, VisibilityThresholds.Float);
-        _color = new Animatable<Color>(new ColorConverter(), surface.BorderBrush is ISolidColorBrush brush ? brush.Color : default, default);
+        _width = new Animatable<float>(new FloatConverter(), TargetWidth, VisibilityThresholds.Float);
+        _color = new Animatable<Color>(new ColorConverter(), TargetColor, default);
         Paint();
     }
 
     internal void Update()
     {
-        if (_pending || _motion.Lifetime.IsCancellationRequested) return;
+        if (_motion.Lifetime.IsCancellationRequested) return;
+        BrushSnapshotObserver.Track(ref _ink, _surface.BorderBrush, Update);
+        if (_pending) return;
         _pending = true;
         _ = _motion.Launch(async ct =>
         {
@@ -34,8 +52,8 @@ internal sealed class AnimatedButtonBorder : IDisposable
             if (ButtonSurfaceState.GetBorderWidthAnimation(_surface) is not { } widthSpec
                 || ButtonSurfaceState.GetBorderColorAnimation(_surface) is not { } colorSpec
                 || !(widthSpec.Stiffness > 0) || !(colorSpec.Stiffness > 0)) return;
-            var width = (float)_surface.BorderThickness.Left;
-            var color = _surface.BorderBrush is ISolidColorBrush brush ? brush.Color : default;
+            var width = TargetWidth;
+            var color = TargetColor;
             if (_width.TargetValue != width)
                 // Spring<Dp> without an explicit threshold uses Dp.VisibilityThreshold (0.4).
                 _ = _motion.Launch(c => _width.AnimateToAsync(_motion, width, new ComposeAnimation.Runtime.SpringSpec<float>(widthSpec.DampingRatio, widthSpec.Stiffness, .4f), block: _ => Paint(), cancellationToken: c), "Border width");
@@ -47,13 +65,17 @@ internal sealed class AnimatedButtonBorder : IDisposable
 
     private void Paint()
     {
-        // Keep the animated Dp value continuous; SurfaceOutline performs Border.kt's
-        // physical ceil, hairline and half-min-dimension cap against its actual bounds.
+        // ToggleButton.kt returns null for animatedWidth <= 0.dp, before
+        // Foundation's hairline rule. Keep positive widths continuous until render.
         var width = Math.Max(0, _width.Value);
-        _outline.UseHairline = true;
         _outline.BorderThickness = new Thickness(width);
         _surface.UpdateOutlineCornerRadius();
-        _outline.BorderBrush = _surface.BorderBrush is ISolidColorBrush or null ? new SolidColorBrush(_color.Value) : _surface.BorderBrush;
+        _outline.BorderBrush = _surface.BorderBrush is ISolidColorBrush or null ? new ImmutableSolidColorBrush(_color.Value) : _surface.BorderBrush;
     }
-    public void Dispose() => _motion.Dispose();
+
+    public void Dispose()
+    {
+        BrushSnapshotObserver.Track(ref _ink, null, Update);
+        _motion.Dispose();
+    }
 }

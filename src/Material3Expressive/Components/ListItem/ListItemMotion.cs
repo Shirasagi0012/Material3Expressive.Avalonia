@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using static Material3Expressive.Components.ListItem;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 using MaterialSpring = Material3Expressive.Foundation.Motion.SpringSpec;
@@ -13,9 +14,9 @@ namespace Material3Expressive.Components;
 internal sealed class ListItemMotion : IDisposable
 {
     private readonly ListItem _owner;
+    private readonly ListItemInteractionMode _mode;
     private readonly AnimationChildScope _scope;
     private readonly Transition<ColorState> _transition;
-    private readonly Transition<ColorState>.TransitionAnimationState<Color>[] _colors;
     private readonly Animatable<float> _elevation;
     private double _paintedShapeProgress = double.NaN;
     private float _elevationTarget;
@@ -47,21 +48,33 @@ internal sealed class ListItemMotion : IDisposable
     public ListItemMotion(ListItem owner)
     {
         _owner = owner;
+        _mode = owner.InteractionMode;
         _scope = AnimationScope.Get(owner).CreateChild("List item");
         _transition = new(State, "ListColor");
         _transition.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Transition.IsRunning) && !_transition.IsRunning) _colorEffect?.Cancel();
         };
-        StyledProperty<Color>[] properties = [ListItem.AnimatedContainerColorProperty, ListItem.AnimatedContentColorProperty,
-            ListItem.AnimatedLeadingContentColorProperty, ListItem.AnimatedTrailingContentColorProperty,
-            ListItem.AnimatedOverlineContentColorProperty, ListItem.AnimatedSupportingContentColorProperty];
-        _colors = properties.Select((property, index) =>
+        Bind(AnimatedContainerColorProperty, ContainerColorProperty,
+            SelectedContainerColorProperty, DraggedContainerColorProperty, DisabledContainerColorProperty);
+        Bind(AnimatedContentColorProperty, ContentColorProperty,
+            SelectedContentColorProperty, DraggedContentColorProperty, DisabledContentColorProperty);
+        Bind(AnimatedLeadingContentColorProperty, LeadingContentColorProperty,
+            SelectedLeadingContentColorProperty, DraggedLeadingContentColorProperty, DisabledLeadingContentColorProperty);
+        Bind(AnimatedTrailingContentColorProperty, TrailingContentColorProperty,
+            SelectedTrailingContentColorProperty, DraggedTrailingContentColorProperty, DisabledTrailingContentColorProperty);
+        Bind(AnimatedOverlineContentColorProperty, OverlineContentColorProperty,
+            SelectedOverlineContentColorProperty, DraggedOverlineContentColorProperty, DisabledOverlineContentColorProperty);
+        Bind(AnimatedSupportingContentColorProperty, SupportingContentColorProperty,
+            SelectedSupportingContentColorProperty, DraggedSupportingContentColorProperty, DisabledSupportingContentColorProperty);
+        void Bind(StyledProperty<Color> output, StyledProperty<Color> normal, StyledProperty<Color> selected,
+            StyledProperty<Color> dragged, StyledProperty<Color> disabled)
         {
-            var animation = _transition.AnimateColor(state => Color(index, state), _ => ColorSpec());
-            _scope.BindAnimatedValue(owner, property, animation);
-            return animation;
-        }).ToArray();
+            var track = _transition.AnimateColor(state => owner.GetValue(!state.Enabled ? disabled
+                : state.Dragged ? dragged : state.Selected ? selected : normal), _ => ColorSpec());
+            _scope.BindAnimatedValue(owner, output, track);
+        }
+
         _elevationTarget = TargetElevation;
         _elevation = new(new FloatConverter(), _elevationTarget, 0.1f, "List elevation");
         _scope.BindAnimatedValue(owner, ListItem.AnimatedElevationProperty, _elevation);
@@ -72,17 +85,7 @@ internal sealed class ListItemMotion : IDisposable
     internal void DeferShapeForInputCancellation() => _deferShape = true;
     private SpringSpec<float> ElevationSpec() => new((float)_owner.ElevationAnimation.DampingRatio, (float)_owner.ElevationAnimation.Stiffness, 0.1f);
     private SpringSpec<Color> ColorSpec() => new(_owner.ColorAnimation.DampingRatio, _owner.ColorAnimation.Stiffness);
-    private Color Color(int index, ColorState state)
-    {
-        Color[] values = !state.Enabled
-            ? [_owner.DisabledContainerColor, _owner.DisabledContentColor, _owner.DisabledLeadingContentColor, _owner.DisabledTrailingContentColor, _owner.DisabledOverlineContentColor, _owner.DisabledSupportingContentColor]
-            : state.Dragged
-                ? [_owner.DraggedContainerColor, _owner.DraggedContentColor, _owner.DraggedLeadingContentColor, _owner.DraggedTrailingContentColor, _owner.DraggedOverlineContentColor, _owner.DraggedSupportingContentColor]
-                : state.Selected
-                    ? [_owner.SelectedContainerColor, _owner.SelectedContentColor, _owner.SelectedLeadingContentColor, _owner.SelectedTrailingContentColor, _owner.SelectedOverlineContentColor, _owner.SelectedSupportingContentColor]
-                    : [_owner.ContainerColor, _owner.ContentColor, _owner.LeadingContentColor, _owner.TrailingContentColor, _owner.OverlineContentColor, _owner.SupportingContentColor];
-        return values[index];
-    }
+
     internal void Refresh()
     {
         if (_scope.Lifetime.IsCancellationRequested) return;
@@ -93,6 +96,13 @@ internal sealed class ListItemMotion : IDisposable
         _ = _scope.Launch(async ct =>
         {
             if (!await _scope.WaitForNextFrameAsync(ct)) return;
+            // Each fixed ListItem overload has its own InteractiveListItem call site.
+            // A different overload starts with the final selection of this composition.
+            if (_mode != _owner.InteractionMode)
+            {
+                _owner.RestartMode();
+                return;
+            }
             _pending = false;
             // animateDpAsState receives the collected drag state during composition.
             UpdateElevation();
@@ -106,13 +116,10 @@ internal sealed class ListItemMotion : IDisposable
             else UpdateShape();
             var state = State;
             var changedState = state != _transition.TargetState;
-            for (var i = 0; i < _colors.Length; i++)
-            {
-                var index = i;
-                _colors[i].Update(s => Color(index, s), _ => ColorSpec());
-            }
+            // Theme changes can retarget a track even when ColorState has not changed.
+            _transition.RefreshAnimations();
             _transition.UpdateTarget(state);
-            if (_colors.Any(c => !c.IsFinished) && (_colorRun is null || _colorRun.IsCompleted))
+            if (_transition.Animations.Any(c => !c.IsFinished) && (_colorRun is null || _colorRun.IsCompleted))
             {
                 if (!changedState && !await _scope.WaitForNextFrameAsync(ct)) return;
                 if (_colorRun is null || _colorRun.IsCompleted)

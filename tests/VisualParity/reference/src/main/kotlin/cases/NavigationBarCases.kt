@@ -187,7 +187,7 @@ class NavigationBarCases {
             if(!config.standalone) points+=ProbePoint("bar","container",null,geometry(bar))
             items.forEachIndexed { index, probe ->
                 val layoutNode=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(layoutNode,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(layoutNode))
                 points+=ProbePoint(if(index==0) "item" else "item-$index","navigation-item",if(config.standalone) null else "bar",geometry(probe)+listOf(
                     flag("selected",semantics[SemanticsProperties.Selected],definition="navigation-item.selected",source="cached selectable SemanticsConfiguration.Selected"),
                     flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="navigation-item.enabled",source="cached selectable SemanticsConfiguration.Disabled"))+

@@ -98,7 +98,9 @@ Catalog **Drag handle demo** 把宿主拖动同时传给 handle 和 ElevatedCard
 
 此宿主对应 `Column { Box(Modifier.weight(...).align(...)) { content } }`：`Child` 内容以
 TopStart 放置，默认不接收宿主的最小高度，也不被强制拉伸。内容仍可包含自己的布局容器；
-它不是任意控件的透明 weight 修饰器。普通直接子项保持现有行为。
+**尺寸迁移（本轮授权）** 直接内容和列中子项声明的宽高会受可用宽度、剩余高度限制。
+带权项的 Fill 只分配给宿主，较小的 Child 保持原尺寸。需要大于可见区域的内容时，可用
+`ScrollViewer` 承载，并打开所需方向的滚动。
 Catalog **Weighted card content** 展示比例、Fill 和逻辑对齐。
 
 ### 跨子项对齐内容

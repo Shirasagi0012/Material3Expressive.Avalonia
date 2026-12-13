@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.*
@@ -137,7 +136,7 @@ class SplitButtonCases {
             fun bounds(probe:Probe,c:LayoutCoordinates=checkNotNull(probe.coordinates))=probe.geometry(c).filter { it.name=="box" || it.name=="size" }
             fun button(probe:Probe,id:String,clicks:Int):ProbePoint {
                 val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 return ProbePoint(id,"button","split",bounds(probe)+listOf(flag("checked",semantics.contains(SemanticsProperties.ToggleableState) && semantics[SemanticsProperties.ToggleableState]==ToggleableState.On,definition="split-button.checked"),
                     flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="split-button.enabled"),number("clicks",clicks.toDouble(),"count",definition="split-button.click-count")))
             }

@@ -258,7 +258,7 @@ internal sealed class InsetFocusRingPresenter : Control
             {
                 _outerBrush.Color = color;
                 for (var replay = 0; replay < 2; replay++)
-                    _outer.Draw(context, _outerBrush, Bounds.Size, Corners, scale,
+                    _outer.Draw(context, _outerBrush, this, Corners, scale,
                         (float)metrics.OuterStrokeWidth * Progress, (float)metrics.OuterStrokeInset * Progress, path);
                 return;
             }
@@ -266,13 +266,13 @@ internal sealed class InsetFocusRingPresenter : Control
         if ((MaterialInteraction.GetFocusRingInnerColor(_owner) ?? _paintedDefaultInnerColor) is { } inner)
         {
             _innerBrush.Color = inner;
-            _inner.Draw(context, _innerBrush, Bounds.Size, Corners, scale,
+            _inner.Draw(context, _innerBrush, this, Corners, scale,
                 (float)metrics.InnerStrokeWidth * Progress, (float)metrics.InnerStrokeInset * Progress, ShapePath);
         }
         if ((MaterialInteraction.GetFocusRingOuterColor(_owner) ?? _paintedDefaultOuterColor) is { } outer)
         {
             _outerBrush.Color = outer;
-            _outer.Draw(context, _outerBrush, Bounds.Size, Corners, scale,
+            _outer.Draw(context, _outerBrush, this, Corners, scale,
                 (float)metrics.OuterStrokeWidth * Progress, (float)metrics.OuterStrokeInset * Progress, ShapePath);
         }
     }

@@ -37,11 +37,10 @@ class ScrollFieldNumberCases {
                 }
                 host.frame(0)
                 fun layouts(node:Any):List<TextLayoutResult> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                    val own=cachedSemantics(node)
                     val result=mutableListOf<TextLayoutResult>()
                     if(own?.contains(SemanticsActions.GetTextLayoutResult)==true)own[SemanticsActions.GetTextLayoutResult].action?.invoke(result)
-                    val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                    return result+children.flatMap { layouts(checkNotNull(it)) }
+                    return result+layoutChildren(node).flatMap(::layouts)
                 }
                 fun sample(id:String) {
                     val layout=layouts(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))).single()

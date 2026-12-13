@@ -271,13 +271,20 @@ internal sealed class ButtonGroupItemsPanel : Panel
         var height = minHeight;
         for (var index = 0; index < slots.Length; index++)
         {
-            slots[index].ContentMinimumHeight = Dip(minHeight);
             slots[index].IsVisible = index < visibleCount;
             if (index >= visibleCount)
                 continue;
 
-            slots[index].Measure(new Size(Dip(widths[index]), availableSize.Height));
-            _sizes[index] = new Size(Dip(widths[index]), Dip(Math.Max(minHeight, Px(slots[index].DesiredSize.Height))));
+            // Weight and press redistribution fix both width bounds. For an unchanged
+            // intrinsic width keep the natural measurement live: Avalonia only tells the
+            // row about a content change if DesiredSize can change. Arrange still uses
+            // the exact physical allocation. The overflow Box has its own policy.
+            var useIntrinsic = weights[index] == 0 && widths[index] == Px(items[index].DesiredSize.Width);
+            var width = Dip(widths[index]);
+            var available = new Size(useIntrinsic ? double.PositiveInfinity : width, availableSize.Height);
+            ChildConstraints.Apply(items[index], available, new Size(useIntrinsic ? 0 : width, Dip(minHeight)));
+            slots[index].Measure(available);
+            _sizes[index] = new Size(width, Dip(Math.Max(minHeight, Px(slots[index].DesiredSize.Height))));
             height = Math.Max(height, Px(_sizes[index].Height));
         }
 

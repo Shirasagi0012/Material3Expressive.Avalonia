@@ -58,7 +58,7 @@ class DateYearGridCases {
                 val years = mutableListOf<Triple<Int, LayoutCoordinates, Boolean>>()
                 var viewport: LayoutCoordinates? = null
                 fun read(node: Any, insideGrid: Boolean) {
-                    val semantic = field(node, "_semanticsConfiguration") as SemanticsConfiguration?
+                    val semantic = cachedSemantics(node)
                     val inGrid = insideGrid || semantic?.contains(SemanticsProperties.VerticalScrollAxisRange) == true
                     if (semantic != null && inGrid) {
                         val coordinates = node.javaClass.getMethod("getCoordinates").invoke(node) as LayoutCoordinates
@@ -67,8 +67,7 @@ class DateYearGridCases {
                             ?.let { Regex("[0-9]{4}").find(it)?.value?.toInt() }
                         if (year != null) years += Triple(year, coordinates, semantic.getOrNull(SemanticsProperties.Selected) == true)
                     }
-                    val children = node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }.invoke(node) as List<*>
-                    children.forEach { read(checkNotNull(it), inGrid) }
+                    layoutChildren(node).forEach { read(it, inGrid) }
                 }
                 read(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")), false)
                 val grid = checkNotNull(viewport)

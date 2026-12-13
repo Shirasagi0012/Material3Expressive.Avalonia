@@ -75,8 +75,7 @@ internal sealed class ButtonContentRow : Panel
             else
             {
                 // ToggleButton's pre-existing row centers its natural-size label as a group.
-                content.Arrange(new Rect(Round((finalSize.Width - _content.Width) / 2),
-                    Round((finalSize.Height - _content.Height) / 2), _content.Width, _content.Height));
+                content.Arrange(MaterialCenter.CenteredBounds(new Rect(finalSize), _content, scale, this.HasMirroredCoordinates()));
             }
             return finalSize;
         }
@@ -84,8 +83,10 @@ internal sealed class ButtonContentRow : Panel
         var spacing = _hasIcon && _hasLabel ? Math.Min(IconSpacing, Math.Max(0, finalSize.Width - _icon.Width)) : 0;
         var trailingSpacing = _hasTrailing && (_hasLabel || _hasIcon) ? IconSpacing : 0;
         var width = _icon.Width + spacing + _content.Width + trailingSpacing + _trailing.Width;
-        var x = Round((finalSize.Width - width) / 2);
-        var contentY = Round((finalSize.Height - _content.Height) / 2);
+        var group = MaterialCenter.CenteredBounds(new Rect(finalSize), new Size(width, _content.Height),
+            scale, this.HasMirroredCoordinates());
+        var x = group.X;
+        var contentY = group.Y;
         var availableContentHeight = _hasLabel
             ? Math.Max(0, _content.Height - content.Padding.Top - content.Padding.Bottom)
             : Math.Max(0, finalSize.Height - content.Padding.Top - content.Padding.Bottom);

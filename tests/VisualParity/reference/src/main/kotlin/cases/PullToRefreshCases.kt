@@ -70,11 +70,8 @@ class PullToRefreshCases {
                 if(mounted)points.add(ProbePoint("indicator","indicator-layout","state",indicator.geometry()))
                 if(mounted && c.kind!="custom" && c.action in listOf("refresh","reverse")) {
                     // The actual Crossfade Box owns one graphicsLayer per visible state.
-                    fun children(node:Any)=(node.javaClass.methods.single {
-                        it.name.startsWith("getChildren$") && it.parameterCount==0
-                    }.invoke(node) as List<*>).filterNotNull()
                     val box=checkNotNull(field(checkNotNull(indicator.coordinates),"layoutNode"))
-                    val layers=children(children(box).single())
+                    val layers=layoutChildren(layoutChildren(box).single())
                     val alphas=layers.map { slot ->
                         val coords=slot.javaClass.getMethod("getCoordinates").invoke(slot) as androidx.compose.ui.layout.LayoutCoordinates
                         generateSequence(coords){it.parentCoordinates}.filter { field(it,"layer")!=null }

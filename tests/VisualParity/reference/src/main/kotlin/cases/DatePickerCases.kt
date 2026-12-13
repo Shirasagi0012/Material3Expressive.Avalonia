@@ -51,13 +51,13 @@ class DatePickerCases {
                 }
             };host.frame(0)
             fun focusedYear(node:Any):Int? {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
+                val own=cachedSemantics(node)
+                val children=layoutChildren(node)
                 if(own?.getOrNull(SemanticsProperties.Focused)==true) {
                     // Year semantics contain the localized navigation description, not just digits.
                     return own.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.let {Regex("[0-9]{4}").find(it)?.value?.toIntOrNull()}
                 }
-                return children.firstNotNullOfOrNull {focusedYear(checkNotNull(it))}
+                return children.firstNotNullOfOrNull {focusedYear(it)}
             }
             fun sample(id:String,image:Boolean=true) {
                 fun day(millis:Long?)=if(millis==null)-1.0 else (millis/86400000+719162).toDouble()
@@ -82,12 +82,11 @@ class DatePickerCases {
                 // Keep the automatic-entry observation above, then explicitly focus the real year
                 // through its accessibility action to exercise the grid's own key handlers.
                 fun focusYear(node:Any):Boolean {
-                    val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                    val semantics=cachedSemantics(node)
                     if(semantics?.getOrNull(SemanticsProperties.Selected)==true &&
                         semantics.getOrNull(SemanticsProperties.Text)?.any {it.text.contains("2024")}==true)
                         return semantics.getOrNull(SemanticsActions.RequestFocus)?.action?.invoke()==true
-                    val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return children.any {focusYear(checkNotNull(it))}
+                    return layoutChildren(node).any(::focusYear)
                 }
                 host.advanceTo(1152000)
                 check(focusYear(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))

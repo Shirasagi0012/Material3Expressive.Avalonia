@@ -125,6 +125,11 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 ---
 
+Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity 的绘制代码需要重算快照。
+在画刷属性改变时用 [BrushSnapshotObserver.Track](../src/Material3Expressive/Foundation/Rendering/BrushSnapshotObserver.cs)
+替换纯色画刷的弱订阅，回调重新计算有效颜色或调用 InvalidateVisual。复制渐变参数时传入
+`includeGradient: true` 同时跟踪渐变点、集合与变换。原生绘制直接传递画刷时无需额外监听。
+
 ## 表面容器与轮廓几何
 
 `MaterialSurface` 是全库统一的承载容器，承担背景、边框、阴影与圆角过渡：
@@ -146,6 +151,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **事件流模型**：`MaterialInteractionSource` 提供 UI 线程上的配对事件流，结束事件引用开始对象，订阅从后续事件开始。`MaterialInteractionController` 将原生输入接入该流，通过内部 `IInteractionPresenter` 读取呈现参数并通知绘制。组件独立维护形状、高度等收集状态，源替换和模板重建的生命周期见各组件内部契约。
 - **状态层与波纹**：状态层按存活顺序选择交互，并以开始对象身份判断动画重启，同类型的新交互也会重新启动动画。波纹动画独立持有子生命周期，按压释放与取消时执行平滑淡出。
 - **焦点环机制**：`MaterialInteraction.FocusFeedback` 提供透明度与内缩焦点环两种模式，独立呈现器负责动画与四角不等圆角绘制。Surface / Switch 切换模式时重建 indication；CheckBox / RadioButton / ListItem 更新同一 ripple 配置，保留活动反馈。配置与缓存契约见 [Interaction](../src/Material3Expressive/Foundation/Interaction/README.md)。
+- **直接内容的尺寸约束** 在对应 Compose `Box` 或 `Column` 的直接测量边界调用 `ChildConstraints.Apply`，然后按原路径测量。默认只限制上限，传播下限时显式传入最小尺寸。扣除 padding，子项自身的 margin 由共享实现处理。仅在已核对的容器使用，边界与迁移见[决定 §66](DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
 - **最小交互留白**：通过 `MaterialInteractiveSize.Minimum` 建立可继承的布局环境，为触摸与无障碍操作预留外层空间，不强行扩张绘制边界。自定义内容使用 `MinimumInteractiveComponent`，布局后的子树可经 `MaterialInteractiveSize.TryGetAlignmentLines` 读取左、上对齐线。独立的首次触摸扩张仅由明确接入 ReservedTouchTarget 的控件提供，见[规则与边界](DECISIONS.md#59-小型控件的首次触摸本轮授权)。
 
 ---

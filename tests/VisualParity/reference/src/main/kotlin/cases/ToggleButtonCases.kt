@@ -3,6 +3,7 @@ package parity
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -15,7 +16,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.*
@@ -24,7 +24,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ToggleButtonConfig(val style:String="filled",val size:String="small",val checked:Boolean=false,
     val enabled:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val icon:Boolean=false,val empty:Boolean=false,
-    val width:Double?=null,val height:Double?=null,val custom:Boolean=false,val action:String="none")
+    val width:Double?=null,val height:Double?=null,val custom:Boolean=false,val action:String="none",
+    val stroke:Double?=null,val strokeOpacity:Double=1.0)
 
 @ParitySuite("toggle-button")
 class ToggleButtonCases {
@@ -105,7 +106,9 @@ class ToggleButtonCases {
                             "tonal"->FilledTonalToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
                             "elevated"->ElevatedToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
                             "outlined"->OutlinedToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
-                            else->ToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,interactionSource=interactions,content=body)
+                            else->ToggleButton(checked,change,modifier,buttonSize=size,enabled=enabled,icon=iconContent,shapes=shapes,colors=colors,
+                                border=c.stroke?.let { BorderStroke(it.toFloat().dp, Color.Red.copy(alpha=c.strokeOpacity.toFloat())) },
+                                interactionSource=interactions,content=body)
                         }
                     }
                 }
@@ -114,7 +117,7 @@ class ToggleButtonCases {
         fun measure():List<ProbePoint> {
             val root=checkNotNull(button.coordinates)
             val node=checkNotNull(field(root,"layoutNode"))
-            val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(node))
             // Passive reads of the actual RippleNode Animatable; do not invoke draw or sample time.
             val visited=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any,Boolean>())
             fun optionalField(current:Any,name:String):Any? = runCatching { field(current,name) }.getOrNull()

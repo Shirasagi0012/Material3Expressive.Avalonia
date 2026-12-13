@@ -48,11 +48,9 @@ class DateCellColorCases {
                     if (kind == "year" && t == 480000L) host.input("up", Offset(76f, 164f))
                     host.frame(t)
                 }
-                fun children(layout: Any) = (layout.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }
-                    .invoke(layout) as List<*>).filterNotNull()
                 fun nodes(layout: Any): List<Any> {
                     val head = checkNotNull(field(checkNotNull(field(layout, "nodes")), "head"))
-                    return generateSequence(head) { field(it, "child") }.toList() + children(layout).flatMap(::nodes)
+                    return generateSequence(head) { field(it, "child") }.toList() + layoutChildren(layout).flatMap(::nodes)
                 }
                 fun rgba(name: String, color: Color): Measurement {
                     val srgb = color.convert(ColorSpaces.Srgb)
@@ -62,7 +60,7 @@ class DateCellColorCases {
                 fun sample(id: String) {
                     val points = mutableListOf<ProbePoint>()
                     fun visit(layout: Any) {
-                        val semantics = field(layout, "_semanticsConfiguration") as SemanticsConfiguration?
+                        val semantics = cachedSemantics(layout)
                         val text = semantics?.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text.orEmpty()
                         val index = if (kind == "year" && text.startsWith("Navigate to year")) listOf("2024", "2025").indexOfFirst { text.contains(it) }
                             else if (kind != "year" && text.contains("February") && text.contains("2024")) (10..12).indexOfFirst { text.contains("February $it") }
@@ -75,7 +73,7 @@ class DateCellColorCases {
                             val background = modifiers.first { it.javaClass.simpleName == "BackgroundNode" }
                             val fill = Color((field(background, "color") as Long).toULong())
                             points += ProbePoint("cell-$index", "date-cell", null, listOf(rgba("label", if (override.isSpecified) override else style.color), rgba("container", fill)))
-                        } else children(layout).forEach(::visit)
+                        } else layoutChildren(layout).forEach(::visit)
                     }
                     visit(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")))
                     check(points.size == if (kind == "year") 2 else 3) { "Incomplete $kind cells: $points" }

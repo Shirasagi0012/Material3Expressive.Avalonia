@@ -105,12 +105,7 @@ class CarouselCases {
             }
             host.frame(0)
             if(c.offset!=0.0) { state.dispatchRawDelta((c.offset*d).toFloat());host.draw() }
-            fun semantics(node:Any):List<SemanticsConfiguration> {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                return listOfNotNull(own)+children.flatMap { semantics(checkNotNull(it)) }
-            }
-            fun paging()=semantics(checkNotNull(field(checkNotNull(carouselProbe.coordinates),"layoutNode")))
+            fun paging()=semanticsUnder(carouselProbe.coordinates)
                 .singleOrNull { it.contains(SemanticsActions.PageRight) }
             fun sample(id:String) {
                 val points=mutableListOf(ProbePoint("viewport","viewport",null,listOf(

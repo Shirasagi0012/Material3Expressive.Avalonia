@@ -66,6 +66,10 @@ public class ButtonGroupTests
     [AvaloniaTheory]
     [InlineData("zh-CN", "更多选项")]
     [InlineData("zh-TW", "更多選項")]
+    [InlineData("zh-Hant-TW", "更多選項")]
+    [InlineData("zh-Hans-CN", "更多选项")]
+    [InlineData("he-IL", "אפשרויות נוספות")]
+    [InlineData("id-ID", "Opsi lainnya")]
     [InlineData("en-US", "More options")]
     public void OverflowDescriptionUsesTheDesktopTranslationAndCanBeRestored(string culture, string expected)
     {
@@ -114,17 +118,18 @@ public class ButtonGroupTests
     }
 
     [AvaloniaFact]
-    public void GroupMinimumReachesContentAndPreservesNativeChildPreferences()
+    public void GroupMinimumReachesDirectContentAndInnerAlignmentRemainsLocal()
     {
         using var clock = new MotionTestClockScope();
         var group = new ButtonGroup { MaxWidth = 600 };
         var action = new ButtonGroupAction { Label = "Edit" };
         var stretch = new Marker(24, 18);
+        var direct = new Marker(24, 18) { VerticalAlignment = VerticalAlignment.Center, Height = 18 };
         var centered = new Marker(24, 18) { VerticalAlignment = VerticalAlignment.Center, Height = 18 };
         var nested = new ComposeAnimation.LookaheadBox { Width = 24, Height = 18 };
         var aware = new ComposeAnimation.LookaheadBox { Width = 24, PropagateMinConstraints = true, Children = { nested } };
         group.Items.Add(action);
-        foreach (var control in new Control[] { stretch, centered, aware })
+        foreach (var control in new Control[] { stretch, direct, new Grid { Children = { centered } }, aware })
             group.Items.Add(new ButtonGroupCustomItem { Content = control });
         var window = DialogTests.Show(new Canvas { Children = { group } });
         try
@@ -137,11 +142,55 @@ public class ButtonGroupTests
             group.MinHeight = 64;
             Flush(window);
             Assert.Equal((64d, 64d, 64d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));
+            // The fixed Core measures the custom root itself at the row's minimum.
+            // A wrapping Grid owns the alignment of its inner leaf.
+            Assert.Equal((64d, 0d, 18d), (direct.Bounds.Height, direct.Bounds.Y, direct.Height));
             Assert.Equal((18d, 23d), (centered.Bounds.Height, centered.Bounds.Y));
             Assert.Equal(18, nested.Height);
             group.MinHeight = 0;
             Flush(window);
             Assert.Equal((18d, natural, 18d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));
+            Assert.Equal(18d, direct.Bounds.Height);
+            Assert.False(direct.IsSet(Control.MinHeightProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ReleasingWeightRestoresIntrinsicWidthAndObservesLiveChildChanges()
+    {
+        using var clock = new MotionTestClockScope();
+        var group = new ButtonGroup { MaxWidth = 160 };
+        var child = new Border { Width = 32, Height = 24 };
+        var item = new ButtonGroupCustomItem { Weight = 1, Content = child };
+        group.Items.Add(item);
+        var window = DialogTests.Show(new Canvas { Children = { group } });
+        try
+        {
+            Flush(window);
+            Assert.Equal(160, child.Bounds.Width);
+            child.Width = 53;
+            item.Weight = double.NaN;
+            Flush(window);
+            Assert.Equal(53, group.Bounds.Width);
+            Assert.Equal(53, child.Bounds.Width);
+            child.Width = 21;
+            Flush(window);
+            Assert.Equal(21, group.Bounds.Width);
+            Assert.Equal(21, child.Bounds.Width);
+            child.Width = 74;
+            Flush(window);
+            Assert.Equal(74, group.Bounds.Width);
+            Assert.Equal(74, child.Bounds.Width);
+            item.Weight = 1;
+            group.MaxWidth = 12;
+            Flush(window);
+            Assert.Equal(12, child.Bounds.Width);
+            item.Content = null;
+            Flush(window);
+            Assert.False(child.IsSet(Control.MinWidthProperty));
+            Assert.False(child.IsSet(Control.MaxWidthProperty));
+            Assert.Equal(74, child.Width);
         }
         finally { window.Close(); }
     }

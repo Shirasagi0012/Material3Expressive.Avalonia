@@ -56,7 +56,7 @@ public sealed class ListItemCases
         foreach (var rtl in new[] { false, true })
         foreach (var action in new[] { "press", "quick", "select", "drag", "path-change", "path-resize", "space" })
             yield return Data($"dynamic.path.{path}.{rtl}.{action}", new(Segmented: true, Mode: "multiple", Rtl: rtl, Path: path, Action: action));
-        foreach (var action in new[] { "press", "quick", "cancel", "disable", "select", "drag", "theme", "group" })
+        foreach (var action in new[] { "press", "quick", "cancel", "disable", "enable-under-pointer", "select", "drag", "theme", "group" })
             yield return Data($"dynamic.{action}", new(Segmented:action=="group", Mode:action=="select"?"multiple":"click", Lines:3, Action:action));
         foreach(var action in new[] { "space", "enter", "long", "key-long", "nested", "disabled-input", "passive-input", "single-click", "multiple-click", "shapes" })
             yield return Data($"dynamic.{action}",new(Mode:action=="passive-input"?"none":action=="single-click"?"single":action=="multiple-click"?"multiple":"click",Enabled:action!="disabled-input",Action:action));
@@ -114,6 +114,15 @@ public sealed class ListItemCases
                 var childCenter=child.TranslatePoint(new Rect(child.Bounds.Size).Center,host.Window)!.Value;
                 Input(1000,"move",childCenter);Input(2000,"down",childCenter);Sample("child-pressed");Times(16000,64000);
                 Input(65000,"up",childCenter);Sample("child-released");Times(80000,240000,400000);break;
+            case "enable-under-pointer":
+                Input(1000, "move", center); Times(16000, 64000);
+                Change(65000, "disabled", () => scene.Item.IsInteractionEnabled = false); Times(80000, 400000);
+                Change(401000, "enabled", () => scene.Item.IsInteractionEnabled = true); Times(416000, 560000);
+                Input(561000, "down", center); Times(576000, 608000);
+                Input(609000, "up", center); Times(624000, 1008000);
+                Input(1009000, "move", center + new Point(1, 0)); Times(1024000, 1408000);
+                Input(1409000, "move", new Point(2, 2)); Times(1440000);
+                Input(1441000, "move", center); Times(1456000, 1824000); break;
             case "long":
                 Input(1000,"move",center);Input(2000,"down",center);Sample("pressed");Times(16000,32000,501000,502000);
                 Input(503000,"up",center);Sample("released");Times(512000,800000);break;
@@ -204,6 +213,7 @@ public sealed class ListItemCases
             Measurement.Numeric("corner",c.Rtl ? Item.Surface!.EffectiveCornerRadius.TopRight : Item.Surface!.EffectiveCornerRadius.TopLeft,"dip",category:"motion",definition:"list-item.top-left-outline-radius"),
             ..c.Path!="none" ? new[] {Measurement.Text("outlineKind",Item.Surface.ContainerGeometry is not null?"generic":"rounded",definition:"list-item.rendered-outline-kind"),
                 Measurement.Numeric("pathStartY",Item.Surface.ContainerGeometry is PathGeometry geometry?geometry.Figures![0].StartPoint.Y:0,"dip",category:"motion",definition:"list-item.generic-outline-first-move-y-or-zero")} : [],
+            ..c.Action=="enable-under-pointer" ? new[] { Measurement.Flag("hovered", Item.Interactions.HasFlag(InteractionState.Hovered), definition: "list-item.hovered") } : [],
             Measurement.Numeric("shadow",Item.Surface!.ShadowElevation,"dip",category:"motion",definition:"list-item.shadow-elevation"),
             Measurement.Numeric("longClicks",longClicks,"count",definition:"list-item.long-clicks"),
             Measurement.Numeric("childClicks",childClicks,"count",definition:"list-item.child-clicks"),

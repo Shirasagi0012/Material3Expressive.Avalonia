@@ -146,6 +146,18 @@
 
 ---
 
+### 悬停重检（本轮授权）
+
+固定 Core 的 HitPathTracker 对同一个目标保留 hasEntered。禁用后再启用，指针仍在内部时，
+Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换目标时，桌面宿主在后续布局有机会
+重新检查命中。原来共享控制器把以上两种情况都交给下一次 Move，导致重新启用过早恢复，重挂又漏掉原地按下。
+
+现在只在呈现器卸载且原生指针仍在目标内时标记重检。移动可以重检，原地鼠标按下则在该帧采样后读取
+是否还在目标内。离开、禁用或卸载会撤销旧检查，触摸按下不补鼠标悬停。不发送模拟移动事件。
+外部源继续负责自己发出的交互。依赖重启后立即高亮的宿主可通过外部源显式控制。回退时恢复原来的
+移动判定。两种情况的 [真实交互源对照](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemCases.cs)
+和[按住切换](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemLongClickCases.cs)保留原命中路径。
+
 <a id="ripple-首次绘制几何与尺寸动画衔接"></a>
 
 ## 13. Ripple 首次绘制几何与尺寸动画衔接
@@ -161,6 +173,11 @@
 <a id="surface-圆角描边"></a>
 
 ## 14. Surface 圆角描边
+
+本轮授权明确适用范围。普通表面与 [ToggleButton](../src/Material3Expressive/Components/ToggleButton/INTERNALS.md)
+的零线宽都不绘制。Outlined 文本框显式请求一像素的零宽线，焦点环路径另有内侧清除操作。
+非对称实色描边与焦点环共用物理圆角差集。通用路径的遮罩先在物理方向生成。
+[像素证据和回退](../src/Material3Expressive/Components/Surface/INTERNALS.md#通用路径的物理像素本轮授权)
 
 - **状态**：生效中
 - **决定方案**：内部表面轮廓部件对均匀边框厚度直接移植基线的像素取整与内缩描边；描边作为内容上方的视觉层，不挤占内容布局尺寸。均匀圆角采用内缩算法，非对称圆角以外轮廓减去内缩轮廓进行绘制。非均匀厚度保留原生边框路径。
@@ -653,3 +670,40 @@ ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDe
 
 调用方若按位移累计业务数据，应容许首个增量为 0，不能据此推断未起拖。无需改属性或接线。
 回退此批可恢复旧起点、速度样本和分散常量，双端捕获的桌面环境保持不变。
+
+## 66. 直接内容的尺寸约束（本轮授权）
+
+过去依赖原生 Stretch 和 DesiredSize，避免改写子项设置。Avalonia 12.1.5 的 `Layoutable.ArrangeCore`
+会再用显式宽高，DesiredSize 已被截小也会溢出。[双端用例](../tests/VisualParity/Material3Expressive.Parity/Cases/ContentConstraintCases.cs)
+验证固定 Core 的 32×24 内容在 120×64 的 Surface 中变成 120×64，在 Card 的 Column 中仍为 32×24。
+上限收至 28×20 时两者都缩小。旧最小交互夹具的 38.5 DIP 子项也应服从 29 DIP 的上限。
+
+[ChildConstraints](../src/Material3Expressive/Foundation/ChildConstraints.cs) 在直属父子关系内只为冲突的最小值或最大值
+提供可撤销的 Animation 优先级值。宽高绑定和本地值保留，即使 DesiredSize 没变，宽高与边距改变也会重新计算。
+移出当前父级时释放。覆盖中的同一 Min/Max 属性遵循 Avalonia 优先级，低优先级变化可能到再次测量或撤销时才可见。
+此机制只接入独立 Surface、交互表面、Card 的内容呈现器、CardColumn、权重宿主、MinimumInteractiveComponent 和
+[ButtonGroup 的可见项目](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md#可见项目的分配本轮授权)。
+最小交互留白不放大内容。其他模板、第三方容器、主动使用 RenderTransform 的越界绘制保留自己的策略。
+
+直接内容依赖旧的居中效果时，增加一个自主管理对齐的容器，交互表面也可指定内容对齐。
+需要超宽内容时加滚动容器。回退本批恢复原生溢出和 CardColumnItem 的内部高度缓存，调用方的原始尺寸无需还原。
+
+### 按钮模板的尺寸同步
+
+先前 13 处 ButtonLayout 逐个绑定最小值，12 处同时绑定宽高，均漏掉上限。
+显式 124×68 的按钮经父级约束到 78×50 后，绘制和点击区域仍可能按 124×68 布局。
+本轮授权把六个同名模板绑定集中到 `ChildConstraints.BindToOwner`，ButtonLayout 和内容呈现器统一使用，
+各模板的对齐和容器默认尺寸仍由组件决定。数值步进按钮也随显式宽高变化，其默认 40/48 留白策略不变。
+无需修改公共属性。若内容需要越界，须由独立弹层承载。回退绑定迁移可恢复散布在模板中的旧逻辑，
+前一批直接内容的尺寸策略仍可单独保留。
+
+### 交互留白与物理居中
+
+本轮授权用 `MaterialInteractiveSize.ContentBounds` 合并 ButtonLayout、FabLayout 和独立最小交互容器的两步计算。
+固定 `InteractiveComponentSize.kt` 在实际测量宽度内向正方向取整，`Placeable.kt` 在父级压缩时另加整数商。
+45 px 的按钮在 48 px 的交互下限内得到 2 − 1 = 1 px，RTL 同样从物理左侧计算。居中的原生内容沿用
+`MaterialCenter.CenteredBounds`，奇数差值不再按偶数舍入。原本只让路径形状修正宽度变化后的波纹原点，
+但 `CommonRipple.kt` 并不按形状区分坐标系。绘制时按布局镜像处理，用户显式变换仍由合成器处理。
+
+居中位置可能变化一物理像素，在同时压缩和镜像时原有 2 px 反向偏差也会消失。调用方不需改 API，
+自定义模板可删除为旧取整添加的补偿。回退该批可还原三个布局路径、分形状判断和原生自定义内容居中。

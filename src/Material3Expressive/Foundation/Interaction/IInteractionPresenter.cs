@@ -8,7 +8,6 @@ internal interface IInteractionPresenter
 {
     Control Visual { get; }
     bool ObserveHandledFocus { get; }
-    bool IsRippleMirrored { get; }
     double StateLayerOpacity(InteractionState interaction);
     void OnInteractionFrame();
     void OnInteractionChanged();

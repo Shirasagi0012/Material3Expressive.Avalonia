@@ -99,9 +99,7 @@
                   BasedOn="{StaticResource MaterialVibrantIconButtonTheme}">
       <Setter Property="Template">
         <ControlTemplate>
-          <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
-              MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-              HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
+          <m3:ButtonLayout HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
               ContainerMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Snackbar.DismissContainerSize}}"
               ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Snackbar.DismissContainerSize}}">
             <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}"

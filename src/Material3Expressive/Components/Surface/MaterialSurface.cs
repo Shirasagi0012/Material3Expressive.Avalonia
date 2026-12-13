@@ -143,11 +143,13 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private MaterialInteractionController? _interactionController;
     private IDisposable? _interactionAttachment;
     private CheckedOverlay? _checkedOverlay;
+    private bool? _committedSelection;
     private AnimatedButtonBorder? _animatedBorder;
     private double _absoluteTonalElevation;
     private Size _shapeSize;
     private CornerRadius? _animatedCorners;
     private IBrush? _effectiveBackground;
+    private BrushSnapshotObserver? _backgroundInk, _stateInk;
     private Geometry? _containerGeometry;
     private ComposeShadowShape? _containerShadowShape;
     private MaterialShape? _observedShape;
@@ -477,6 +479,10 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // A component template supplies its own content policy. A standalone Surface
+        // is the upstream Box(propagateMinConstraints = true).
+        if (TemplatedParent is null)
+            ChildConstraints.Apply(Child, availableSize, LayoutHelper.ApplyLayoutConstraints(this, default), Padding);
         _chrome.Measure(availableSize);
         var desired = _chrome.DesiredSize;
         _interactionOverlay.Measure(desired);
@@ -520,6 +526,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         if (change.Property == ApplyTonalElevationProperty || change.Property == MaterialTonalElevation.IsEnabledProperty || change.Property == BackgroundProperty || change.Property == TonalSurfaceColorProperty
             || change.Property == TonalSurfaceTintColorProperty)
         {
+            if (change.Property == BackgroundProperty)
+                BrushSnapshotObserver.Track(ref _backgroundInk, Background, UpdateEffectiveBackground);
             UpdateEffectiveBackground();
         }
         else if (change.Property == TonalElevationProperty
@@ -551,8 +559,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else if (change.Property == StateLayerBrushProperty)
         {
-            _interactionOverlay.InvalidateVisual();
-            UpdateCheckedOverlay();
+            BrushSnapshotObserver.Track(ref _stateInk, StateLayerBrush, UpdateStateInk);
+            UpdateStateInk();
         }
         else if (change.Property == BorderBrushProperty || change.Property == BorderThicknessProperty)
         {
@@ -618,8 +626,6 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     Control IInteractionPresenter.Visual => this;
     bool IInteractionPresenter.ObserveHandledFocus => ObserveHandledFocus;
-    bool IInteractionPresenter.IsRippleMirrored => Shape is not null && TopLevel.GetTopLevel(this) is { } root
-        && this.TransformToVisual(root) is { M11: < 0 };
 
     double IInteractionPresenter.StateLayerOpacity(InteractionState interaction) => interaction switch
     {
@@ -643,6 +649,12 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     void IInteractionPresenter.DeferShapeInteraction() => _shapeInteractionDeferred = true;
 
+    private void UpdateStateInk()
+    {
+        _interactionOverlay.InvalidateVisual();
+        UpdateCheckedOverlay();
+    }
+
     internal void OnButtonStateChanged()
     {
         QueueShapeMorph();
@@ -650,9 +662,21 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         UpdateInteractionVisuals();
     }
 
+    // The native :checked style is the shape animation's target. The overlaid ink
+    // belongs to the committed selection and must not delay that target by a frame.
+    // Only an attached toggle template owns that snapshot. Direct consumers
+    // (and released templates) keep reading the attached property immediately.
+    internal void CommitCheckedOverlay(bool? visible)
+    {
+        if (_committedSelection == visible) return;
+        _committedSelection = visible;
+        UpdateCheckedOverlay();
+    }
+
     private void UpdateCheckedOverlay()
     {
-        var opacity = ButtonSurfaceState.GetIsChecked(this) == true ? ButtonSurfaceState.GetCheckedOverlayOpacity(this) : 0;
+        var selected = _committedSelection ?? ButtonSurfaceState.GetIsChecked(this);
+        var opacity = selected == true ? ButtonSurfaceState.GetCheckedOverlayOpacity(this) : 0;
         if (_checkedOverlay is null && opacity > 0)
         {
             _checkedOverlay = new CheckedOverlay
@@ -694,7 +718,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else
         {
-            _outline.UseHairline = false;
+            _animatedBorder?.Dispose();
+            _animatedBorder = null;
             _outline.BorderBrush = BorderBrush;
             _outline.BorderThickness = BorderThickness;
             UpdateOutlineCornerRadius();
@@ -718,7 +743,6 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         UpdateCornerRadius();
         // ResetAnimations disposes the parent scope immediately after this callback.
         // Paint the target without creating another child in that ending lifetime.
-        _outline.UseHairline = ButtonSurfaceState.GetAnimateBorder(this);
         _outline.BorderBrush = BorderBrush;
         _outline.BorderThickness = BorderThickness;
         UpdateOutlineCornerRadius();

@@ -50,12 +50,10 @@ class DateHeaderVariantCases {
                 }
                 host.frame(0)
                 for (t in 16000L..512000L step 16000L) host.frame(t)
-                fun children(layout: Any) = (layout.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }
-                    .invoke(layout) as List<*>).filterNotNull()
                 fun coordinates(node: Any) = node.javaClass.getMethod("getCoordinates").invoke(node) as LayoutCoordinates
                 val root = checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))
                 // First direct child of DateEntryContainer's Column is the real DatePickerHeader.
-                val header = children(root).first()
+                val header = layoutChildren(root).first()
                 fun sample(id: String) {
                     val extent = coordinates(header).size.height.toDouble() / ComposeHost.RenderScale
                     val mode = if (c.range) range.displayMode else single.displayMode
@@ -66,10 +64,10 @@ class DateHeaderVariantCases {
                 sample("calendar")
                 if (c.slots != "toggle") return
                 fun findToggle(node: Any): LayoutCoordinates? {
-                    val semantics = field(node, "_semanticsConfiguration") as SemanticsConfiguration?
+                    val semantics = cachedSemantics(node)
                     if (semantics?.getOrNull(SemanticsProperties.ContentDescription)?.any { it.contains("input mode", ignoreCase = true) || it.contains("text input", ignoreCase = true) } == true)
                         return coordinates(node)
-                    return children(node).firstNotNullOfOrNull(::findToggle)
+                    return layoutChildren(node).firstNotNullOfOrNull(::findToggle)
                 }
                 val target = checkNotNull(findToggle(header))
                 val center = target.localToRoot(Offset(target.size.width / 2f, target.size.height / 2f)) / ComposeHost.RenderScale.toFloat()

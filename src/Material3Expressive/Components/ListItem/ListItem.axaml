@@ -121,9 +121,7 @@
       <Setter Property="Foreground" Value="{Binding AnimatedContentColor, RelativeSource={RelativeSource Self}, Converter={x:Static m3:ListItemThemeConverters.Brush}}" />
       <Setter Property="Template">
           <ControlTemplate>
-              <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
-                               MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-                               ContainerMinWidth="0" ContainerMinHeight="0"
+              <m3:ButtonLayout ContainerMinWidth="0" ContainerMinHeight="0"
                                IsMinimumInteractiveSizeEnabled="{TemplateBinding InteractionMode, Converter={x:Static m3:ListItemThemeConverters.Interactive}}"
                                HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
                                VerticalAlignment="{TemplateBinding VerticalAlignment}"

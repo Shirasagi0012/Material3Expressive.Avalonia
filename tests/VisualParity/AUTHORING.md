@@ -13,6 +13,11 @@
 ComposeHost 同时向默认平台 WindowInfo 提供实际窗口像素尺寸；仅设置 scene.size 不会更新
 WindowInfo，Core 的桌面阴影光照会单独读取后者。显式非零窗口环境由用例负责，宿主保留它。
 
+要读取已提交的 Core 语义，用 `semanticsUnder(probe.coordinates)` 取得当前节点及其后代的缓存，
+按布局树前序排列。需要节点身份、祖先条件或短路查找时，使用
+[layoutChildren 和 cachedSemantics](reference/src/main/kotlin/capture/LayoutInspection.kt)。
+场景自己选择要观测的节点、执行的动作和读数。避免从用例直接反射布局子项或用计算语义的 getter 触发更新。
+
 ## 用例分类与稳定输入
 
 鼠标主键场景通过 `host.AdvanceTo(timeUs); host.Input("down" / "move" / "up", position)` 发送，

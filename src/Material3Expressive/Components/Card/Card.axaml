@@ -60,7 +60,7 @@
                 Shape="{TemplateBinding Shape}" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" StateLayerBrush="{TemplateBinding Foreground}"
                 TextElement.Foreground="{TemplateBinding Foreground}">
-              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+              <m3:ConstrainedContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                   ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -71,15 +71,13 @@
         <Setter Property="DefaultCursor" Value="Hand" />
         <Setter Property="DefaultTemplate">
           <ControlTemplate>
-            <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
-                MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-                HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
+            <m3:ButtonLayout HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
                 ContainerMinWidth="0" ContainerMinHeight="0" MinimumInteractiveSize="{m3:Token {x:Static m3:MaterialTokens+Comp+Button.MinimumInteractiveSize}}">
               <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}"
                 Shape="{TemplateBinding Shape}" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" StateLayerBrush="{TemplateBinding Foreground}"
                 TextElement.Foreground="{TemplateBinding Foreground}">
-              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+              <m3:ConstrainedContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                   ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />

@@ -19,4 +19,18 @@ public static class MaterialInteractiveSize
 
     internal static double Resolve(Control control, double fallback = 48) =>
         Math.Max(0, GetMinimum(control) is { } value && !double.IsNaN(value) ? value : fallback);
+
+    // InteractiveComponentSize centers the content in physical coordinates with
+    // ties up. Placeable.apparentToRealOffset then uses integer division when the
+    // parent constrains that layout. Combining the offsets loses a pixel at odd sizes.
+    internal static Rect ContentBounds(Control layout, Size allocated, Size measured, Size content, double scale)
+    {
+        double Offset(double actual, double outer, double inner) =>
+            MathUtils.CenterOffset(outer, inner, scale) +
+            ((MathUtils.DipToPx(actual, scale) - MathUtils.DipToPx(outer, scale)) / 2) / scale;
+        var left = Offset(allocated.Width, measured.Width, content.Width);
+        var x = layout.HasMirroredCoordinates() ? allocated.Width - content.Width - left : left;
+        var y = Offset(allocated.Height, measured.Height, content.Height);
+        return new Rect(new Point(x, y), content);
+    }
 }

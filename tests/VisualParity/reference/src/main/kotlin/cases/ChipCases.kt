@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
@@ -247,7 +246,7 @@ class ChipCases {
         }
         fun measure():List<ProbePoint> {
             val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-            val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(node))
             val selectable=config.kind in listOf("filter","elevated-filter","input")
             var coordinator:Any?=probe.coordinates
             var elevation=0.0

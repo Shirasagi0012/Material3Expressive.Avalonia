@@ -21,10 +21,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false)
 
 internal fun editorSemantics(node: Any): SemanticsConfiguration? {
-    val own = field(node, "_semanticsConfiguration") as SemanticsConfiguration?
+    val own = cachedSemantics(node)
     if (own?.contains(SemanticsProperties.EditableText) == true) return own
-    val children = node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount == 0 }.invoke(node) as List<*>
-    return children.firstNotNullOfOrNull { editorSemantics(checkNotNull(it)) }
+    return layoutChildren(node).firstNotNullOfOrNull(::editorSemantics)
 }
 
 @ParitySuite("state-text-field")

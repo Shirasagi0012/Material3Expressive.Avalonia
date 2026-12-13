@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
@@ -50,17 +49,15 @@ class TimeSideControlCases {
             fun toggles(layout:Any):List<Any> {
                 val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
                 val own=generateSequence(head){field(it,"child")}.filter { it.javaClass.simpleName=="ToggleableNode" }.toList()
-                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                return own+children.flatMap { toggles(checkNotNull(it)) }
+                return own+layoutChildren(layout).flatMap(::toggles)
             }
             fun periodNodes()=toggles(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode")))
             fun coordinates(node:Any)=checkNotNull(field(node,"coordinator")) as LayoutCoordinates
             fun namedSelectionGroup(layout:Any):String? {
-                val semantics=field(layout,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(layout)
                 if(semantics?.contains(SemanticsProperties.SelectableGroup)==true && semantics.contains(SemanticsProperties.ContentDescription))
                     semantics[SemanticsProperties.ContentDescription].singleOrNull()?.let { return it }
-                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                return children.firstNotNullOfOrNull { namedSelectionGroup(checkNotNull(it)) }
+                return layoutChildren(layout).firstNotNullOfOrNull(::namedSelectionGroup)
             }
             fun sample(id:String) {
                 val points=mutableListOf(ProbePoint("picker","time-picker",null,listOf(
@@ -72,7 +69,7 @@ class TimeSideControlCases {
                 if(mode.coordinates?.isAttached==true)points.add(ProbePoint("mode","mode-toggle","picker",mode.geometry()))
                 periodNodes().forEachIndexed { index,node ->
                     val coords=coordinates(node)
-                    val semantics=checkNotNull(field(checkNotNull(field(coords,"layoutNode")),"_semanticsConfiguration")) as SemanticsConfiguration
+                    val semantics=checkNotNull(cachedSemantics(checkNotNull(field(coords,"layoutNode"))))
                     points.add(ProbePoint(if(index==0)"am" else "pm","period","picker",picker.geometry(coords)+
                         flag("selected",semantics[SemanticsProperties.Selected],definition="time-picker.period.selected")))
                 }

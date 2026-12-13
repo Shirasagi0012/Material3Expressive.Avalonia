@@ -57,14 +57,9 @@ class DateHeaderCases {
                         }
                     }
                 };host.frame(0)
-                fun semantics(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap{semantics(checkNotNull(it))}
-                }
                 fun sample(id:String) {
                     val coordinates=checkNotNull(probe.coordinates)
-                    val all=semantics(checkNotNull(field(coordinates,"layoutNode")))
+                    val all=semanticsUnder(coordinates)
                     val strings=all.mapNotNull{it.getOrNull(SemanticsProperties.Text)?.joinToString(""){value->value.text}}
                     val headline=all.first{it.getOrNull(SemanticsProperties.LiveRegion)==LiveRegionMode.Polite}
                     writer.submit(host.snapshot(id,id,listOf(ProbePoint("header","date-header",null,listOf(

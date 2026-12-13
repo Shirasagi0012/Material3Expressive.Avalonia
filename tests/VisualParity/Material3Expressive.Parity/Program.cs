@@ -289,9 +289,21 @@ public static class Program
         {
             var other = b.Samples.SingleOrDefault(x => x.Id == s.Id)?.Rasters.SingleOrDefault(x => x.Id == r.Id);
             if (other is null || (r.Width, r.Height, r.Format, r.Space, r.Contribution) !=
-                              (other.Width, other.Height, other.Format, other.Space, other.Contribution)
-                              || !PixelData.Read(first, r).SequenceEqual(PixelData.Read(second, other)))
+                (other.Width, other.Height, other.Format, other.Space, other.Contribution))
+            {
                 failures.Add($"Raster changed: {s.Id}/{r.Id}");
+                continue;
+            }
+
+            var original = PixelData.Read(first, r);
+            var repeated = PixelData.Read(second, other);
+            if (original.AsSpan().SequenceEqual(repeated)) continue;
+
+            // Repeatability stays byte-exact. Only spend time on diagnostics after a mismatch.
+            var delta = ParityComparison.Pixels(original, repeated, r.Width, r.Height, [0, 0, r.Width, r.Height]);
+            failures.Add($"Raster changed: {s.Id}/{r.Id} (pixels={delta.DifferentPixels}, " +
+                $"maxRGBA=[{string.Join(",", delta.MaximumChannelDelta)}], " +
+                $"bounds=[{string.Join(",", delta.DifferenceBounds!)}])");
         }
 
         if (!extraImages && !a.Samples.SelectMany(s => s.Rasters.Select(r => s.Id + "/" + r.Id))

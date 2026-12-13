@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Baseline;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using Xunit;
@@ -28,6 +29,142 @@ namespace Material3Expressive.Tests;
 /// </summary>
 public class MaterialSurfaceRenderTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GenericOutline_FollowsBackgroundAndClipBeforeAnyResize(bool fillWithChild)
+    {
+        var surface = ProbeSurface();
+        surface.Shape = new CutCornerShape { TopStart = new(24, RelativeUnit.Absolute) };
+        surface.BorderBrush = Brushes.Red;
+        surface.BorderThickness = new Thickness(6);
+        surface.Background = fillWithChild ? Brushes.Lime : Brushes.Blue;
+        if (fillWithChild) surface.Child = new Border { Background = Brushes.Blue };
+        var window = Show(surface);
+        try
+        {
+            foreach (var rtl in new[] { false, true, false })
+            {
+                window.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                window.UpdateLayout();
+                Assert.Equal(new Size(100, 50), surface.Bounds.Size);
+                using var frame = window.CaptureRenderedFrame()!;
+                int X(int x) => rtl ? 159 - x : x;
+                // TopStart is cut along x+y=24 in surface coordinates. The diagonal
+                // stroke moves with it, while TopEnd remains square.
+                Assert.Equal((255, 255, 255), PixelAt(frame, X(32), 57));
+                Assert.Equal((255, 0, 0), PixelAt(frame, X(43), 68));
+                Assert.Equal((0, 0, 255), PixelAt(frame, X(116), 68));
+                Assert.Equal((255, 0, 0), PixelAt(frame, X(127), 57));
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ExplicitHairlineDrawsOnePixelAtZeroWidthAndSkipsNegativeWidths()
+    {
+        var outline = new SurfaceOutline
+        {
+            Width = 100, Height = 50, UseHairline = true, BorderBrush = Brushes.Red
+        };
+        var window = Show(outline);
+        window.SetRenderScaling(2);
+        window.UpdateLayout();
+        try
+        {
+            using var zero = window.CaptureRenderedFrame()!;
+            Assert.Equal((255, 0, 0), PixelAt(zero, 160, 110));
+            Assert.Equal((255, 255, 255), PixelAt(zero, 160, 111));
+            outline.BorderThickness = new Thickness(-.1);
+            using var negative = window.CaptureRenderedFrame()!;
+            Assert.Equal((255, 255, 255), PixelAt(negative, 160, 110));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OffsetOutline_TracksMutableGradientStopsOpacityAndReplacement()
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = RelativePoint.TopLeft, EndPoint = new(1, 0, RelativeUnit.Relative),
+            GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Red, 1)]
+        };
+        var outline = new SurfaceOutline
+        {
+            Width = 100, Height = 50, BorderBrush = brush, BorderThickness = new Thickness(5),
+            ShapePath = PathGeometry.Parse("M 10,5 L 90,5 L 90,45 L 10,45 Z")
+        };
+        var window = Show(outline);
+        try
+        {
+            (int, int, int) Ink()
+            {
+                using var frame = window.CaptureRenderedFrame()!;
+                return PixelAt(frame, 80, 62);
+            }
+            Assert.Equal((255, 0, 0), Ink());
+            foreach (var stop in brush.GradientStops) stop.Color = Colors.Blue;
+            Assert.Equal((0, 0, 255), Ink());
+            brush.GradientStops = [new GradientStop(Colors.Lime, 0), new GradientStop(Colors.Lime, 1)];
+            Assert.Equal((0, 255, 0), Ink());
+            brush.Opacity = .5;
+            var (r, g, b) = Ink();
+            Assert.Equal(255, g);
+            Assert.InRange(r, 127, 128);
+            Assert.Equal(r, b);
+            brush.Opacity = 1;
+            brush.GradientStops.Insert(1, new GradientStop(Colors.Blue, 0.5));
+            Assert.True(Ink().Item3 > 100);
+            brush.GradientStops[1].Color = Colors.Red;
+            Assert.True(Ink().Item1 > 100);
+            brush.GradientStops.RemoveAt(1);
+            Assert.Equal((0, 255, 0), Ink());
+            var translation = new TranslateTransform();
+            brush.Transform = translation;
+            brush.GradientStops[0].Color = Colors.Blue;
+            Assert.True(Ink().Item2 > 90);
+            translation.X = 80;
+            Assert.Equal((0, 0, 255), Ink());
+            outline.BorderBrush = Brushes.Black;
+            brush.Opacity = 0;
+            Assert.Equal((0, 0, 0), Ink());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PhysicalPolygonBorder_KeepsItsRasterAcrossLayoutDirectionChanges()
+    {
+        var surface = ProbeSurface();
+        surface.Width = 120;
+        surface.Height = 64;
+        surface.Shape = new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan, -25);
+        surface.BorderBrush = Brushes.Red;
+        surface.BorderThickness = new Thickness(1.1);
+        var window = Show(surface);
+        window.SetRenderScaling(4);
+        try
+        {
+            byte[] Capture(FlowDirection direction)
+            {
+                window.FlowDirection = direction;
+                window.UpdateLayout();
+                using var frame = window.CaptureRenderedFrame()!;
+                using var buffer = frame.Lock();
+                var pixels = new byte[buffer.RowBytes * buffer.Size.Height];
+                Marshal.Copy(buffer.Address, pixels, 0, pixels.Length);
+                return pixels;
+            }
+            var ltr = Capture(FlowDirection.LeftToRight);
+            Assert.Contains((byte)0, ltr);
+            Assert.Equal(ltr, Capture(FlowDirection.RightToLeft));
+            Assert.Equal(ltr, Capture(FlowDirection.LeftToRight));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void StaticAsymmetricCorners_NormalizeAgainstEachNewSize()
     {
@@ -95,6 +232,87 @@ public class MaterialSurfaceRenderTests
             Assert.Equal((0, 0, 255), PixelAt(frame, 86, 136));
             Assert.Equal((255, 0, 0), PixelAt(frame, 160, 121));
             Assert.Equal((0, 0, 255), PixelAt(frame, 160, 123));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ModulatedPaintRepaintsAfterMutableBrushEdits(bool scrim)
+    {
+        var brush = new SolidColorBrush(Colors.Red);
+        var surface = ProbeSurface();
+        surface.StateLayerBrush = brush;
+        ButtonSurfaceState.SetCheckedOverlayOpacity(surface, 0.5);
+        ButtonSurfaceState.SetIsChecked(surface, true);
+        var window = Show(scrim ? new DialogScrim { Background = brush, PaintOpacity = .5f } : surface);
+        try
+        {
+            using var before = window.CaptureRenderedFrame()!;
+            Assert.Equal((255, 127, 127), PixelAt(before, 80, 80));
+            brush.Color = Colors.Blue;
+            using var after = window.CaptureRenderedFrame()!;
+            Assert.Equal((127, 127, 255), PixelAt(after, 80, 80));
+            brush.Opacity = .5;
+            using var dim = window.CaptureRenderedFrame()!;
+            Assert.Equal((191, 191, 255), PixelAt(dim, 80, 80));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void AsymmetricRing_RasterFallbackRetainsInsetAndPhysicalStroke()
+    {
+        using var ring = new RoundedBorderDrawing(new Size(50, 24), new CornerRadius(16, 2, 8, 0),
+            1.5f, 2, 1, Colors.Red, .5);
+        using var image = ring.Rasterize();
+        Assert.Equal(new Size(75, 36), image.Size);
+        using var copy = new WriteableBitmap(image.PixelSize, image.Dpi,
+            Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using var buffer = copy.Lock();
+        image.CopyPixels(buffer);
+        byte Alpha(int x, int y) => Marshal.ReadByte(buffer.Address + y * buffer.RowBytes + x * 4 + 3);
+        Assert.Equal(0, Alpha(37, 0));
+        Assert.Equal(127, Alpha(37, 1));
+        Assert.Equal(127, Alpha(37, 2));
+        Assert.Equal(0, Alpha(37, 3));
+        Assert.Equal(0, Alpha(2, 2));
+        Assert.Equal(127, Alpha(2, 33));
+    }
+
+    [AvaloniaFact]
+    public void AsymmetricOutline_TracksMutableInkAndParentOpacityAtFractionalScale()
+    {
+        var brush = new SolidColorBrush(Colors.Red, 0.5);
+        var outline = new SurfaceOutline
+        {
+            Width = 100, Height = 48,
+            CornerRadius = new CornerRadius(20, 4, 8, 0),
+            BorderThickness = new Thickness(1.1), BorderBrush = brush
+        };
+        var parent = new Grid { Opacity = 0.5, Children = { outline } };
+        var window = Show(parent);
+        window.SetRenderScaling(1.5);
+        window.UpdateLayout();
+        try
+        {
+            // The top edge starts at y=84 and covers ceil(1.1 * 1.5) pixels.
+            using var translucent = window.CaptureRenderedFrame()!;
+            for (var y = 84; y < 86; y++)
+            {
+                var (r, g, b) = PixelAt(translucent, 120, y);
+                Assert.Equal(255, r);
+                Assert.InRange(g, 190, 193);
+                Assert.Equal(b, g);
+            }
+            Assert.Equal((255, 255, 255), PixelAt(translucent, 120, 86));
+            brush.Color = Colors.Blue;
+            brush.Opacity = 1;
+            parent.Opacity = 1;
+            using var opaque = window.CaptureRenderedFrame()!;
+            Assert.Equal((0, 0, 255), PixelAt(opaque, 120, 85));
+            Assert.Equal((255, 255, 255), PixelAt(opaque, 120, 86));
         }
         finally { window.Close(); }
     }
@@ -200,7 +418,10 @@ public class MaterialSurfaceRenderTests
     }
 
     [AvaloniaTheory]
-    [InlineData(0, true, 1)]
+    // ToggleButton.kt drops non-positive animated widths before Foundation.border.
+    // The fixed reference in toggle-button.static.stroke.zero confirms no hairline.
+    [InlineData(0, true, 0)]
+    [InlineData(0.25, true, 1)]
     [InlineData(0, false, 0)]
     [InlineData(1.1, true, 3)]
     public void AnimatedOutline_UsesRawWidthAndRadiusWithPhysicalStroke(double width, bool animated, int pixels)

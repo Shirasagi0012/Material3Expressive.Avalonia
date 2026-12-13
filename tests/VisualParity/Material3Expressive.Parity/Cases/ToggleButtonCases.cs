@@ -17,7 +17,8 @@ namespace Material3Expressive.Parity;
 
 public sealed record ToggleButtonConfig(string Style = "filled", string Size = "small", bool Checked = false,
     bool Enabled = true, bool Dark = false, bool Rtl = false, bool Icon = false, bool Empty = false,
-    double? Width = null, double? Height = null, bool Custom = false, string Action = "none");
+    double? Width = null, double? Height = null, bool Custom = false, string Action = "none",
+    double? Stroke = null, double StrokeOpacity = 1);
 
 [ParitySuite("toggle-button")]
 public sealed class ToggleButtonCases
@@ -26,6 +27,9 @@ public sealed class ToggleButtonCases
     static readonly string[] Sizes = ["xsmall", "small", "medium", "large", "xlarge"];
     public static IEnumerable<CaseData<ToggleButtonConfig>> StaticConfigurations()
     {
+        yield return Data("static.stroke.zero", new(Stroke: 0));
+        yield return Data("static.stroke.fraction", new(Stroke: 0.25));
+        yield return Data("static.stroke.translucent", new(Stroke: 2, StrokeOpacity: 0.5));
         foreach (var style in Styles)
         foreach (var size in Sizes)
         foreach (var check in new[] { false, true })
@@ -129,6 +133,11 @@ public sealed class ToggleButtonCases
             Button = new ToggleButton { IsChecked = config.Checked, IsEnabled = config.Enabled, Width = config.Width ?? double.NaN,
                 Height = config.Height ?? double.NaN, FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
             Button.Theme = (ControlTheme)host.Window.FindResource($"Material{char.ToUpperInvariant(config.Style[0])}{config.Style[1..]}ToggleButtonTheme")!;
+            if (config.Stroke is { } width)
+            {
+                Button.BorderThickness = new Thickness(width);
+                Button.BorderBrush = new SolidColorBrush(Colors.Red, config.StrokeOpacity);
+            }
             if (config.Size != "small") Button.Classes.Add(config.Size);
             if (!config.Empty) Button.Content = marker = new Marker { PreferredSize = new Size(32, 16) };
             if (config.Icon) { icon = new Marker { FillAvailable = true }; ToggleButtonAppearance.SetIcon(Button, icon); }

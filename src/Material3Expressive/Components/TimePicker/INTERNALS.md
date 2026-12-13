@@ -133,7 +133,8 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 秒和分钟步长选项只存在于原生 `TimePicker` 主题。
 
 `ClockFace` 混合绘制依赖 Avalonia.Skia，与本库其他自绘 Material 控件一致；消费实色画笔的 Color × Brush.Opacity × Skia 租约 CurrentOpacity，非实色 selector 不绘制。
-后内容绘制层独立绑定画笔和尺寸，附着期间监听可变画笔，卸载取消监听，避免静止时保留旧显示列表。
+后内容绘制层独立绑定画笔和尺寸，通过共享 BrushSnapshotObserver 弱订阅可变纯色画笔。
+换源时解绑旧画笔，静止时也能重录显示列表，画笔不能反向保活表盘。
 非 Skia 后端及分数缩放未完成验证；父级逐次绘制的透明度与 Compose 整层 alpha 仍有合成差异，调用方可用已有 RenderOptions.RequiresFullOpacityHandling 显式选择整层合成，未改全库默认值。
 
 ## 尚未实现或未验证

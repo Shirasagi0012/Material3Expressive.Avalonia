@@ -38,8 +38,7 @@ class TimePickerAlphaCases {
             fun findDial(layout:Any):Any? {
                 val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
                 generateSequence(head){field(it,"child")}.firstOrNull { it.javaClass.simpleName=="ClockDialNode" }?.let{return it}
-                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                return children.firstNotNullOfOrNull { findDial(checkNotNull(it)) }
+                return layoutChildren(layout).firstNotNullOfOrNull(::findDial)
             }
             val dial=checkNotNull(findDial(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))
             val coordinates=checkNotNull(field(dial,"coordinator")) as LayoutCoordinates

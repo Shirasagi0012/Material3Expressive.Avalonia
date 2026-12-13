@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -11,7 +12,8 @@ using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
-public sealed record ButtonGroupIndicatorConfig(bool Enabled, bool Customized, string Culture, string Font = "Roboto");
+public sealed record ButtonGroupIndicatorConfig(bool Enabled, bool Customized, string Culture,
+    string Font = "Roboto", string? UnlocalizedFallbackFor = null);
 
 [ParitySuite("button-group-indicator")]
 public sealed class ButtonGroupIndicatorCases
@@ -22,6 +24,8 @@ public sealed class ButtonGroupIndicatorCases
         yield return new("dynamic.disabled", "Disabled button retains its description tooltip", new(false, false, "en-US"));
         yield return new("dynamic.cut", "Cut shape and explicit filled colors", new(true, true, "en-US"));
         yield return new("dynamic.disabled-cut", "Disabled custom colors and localized tooltip", new(false, true, "zh-TW"));
+        yield return new("dynamic.disabled-cut.unlocalized-fallback", "Traditional Chinese tooltip with desktop Skia fallback",
+            new(false, true, "zh-TW", UnlocalizedFallbackFor: "更"));
     }
 
     [ParityScenario("interaction", Data = nameof(Configurations))]
@@ -34,7 +38,17 @@ public sealed class ButtonGroupIndicatorCases
         {
             await using var host = new AvaloniaHost(writer, 200, 144, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
             CaseDefaults.SetThemeColors(host, false);
-            host.Window.Resources[Tokens.MaterialTokens.Sys.TypeScale.BodySmall.Font] = new FontFamily($"fonts:{config.Font}#{config.Font}");
+            var family = $"fonts:{config.Font}#{config.Font}";
+            if (config.UnlocalizedFallbackFor is { } sample)
+            {
+                // Fixed SkikoParagraphBuilder does not pass the UI locale into Skia.
+                // Keep the native locale-sensitive case and isolate only fallback choice here.
+                using var fallback = SkiaSharp.SKFontManager.Default.MatchCharacter(null,
+                    SkiaSharp.SKFontStyle.Normal, [""], char.ConvertToUtf32(sample, 0))
+                    ?? throw new InvalidOperationException($"No system fallback for {sample}.");
+                family += $", {fallback.FamilyName}";
+            }
+            host.Window.Resources[Sys.TypeScale.BodySmall.Font] = new FontFamily(family);
             CaseDefaults.SetColorRoles(host, false, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
             var state = new ButtonGroupMenuState();
             var indicator = new ButtonGroupOverflowIndicator { MenuState = state, IsEnabled = config.Enabled };
@@ -67,8 +81,9 @@ public sealed class ButtonGroupIndicatorCases
                 if (time is 16000 or 320000 or 464000 or 512000 or 864000 or 1280000)
                     writer.Submit(host.Snapshot($"frame-{time}", $"frame-{time}", [
                         new("indicator", "button", null, AvaloniaMeasurements.Geometry(button, host.Window)
-                            .Where(m => m.Name is "box" or "size").Append(
-                                Measurement.Flag("showing", state.IsShowing, definition: "button-group.menu.showing")).ToArray())]));
+                            .Where(m => m.Name is "box" or "size")
+                            .Append(Measurement.Text("name", AutomationProperties.GetName(button)!))
+                            .Append(Measurement.Flag("showing", state.IsShowing, definition: "button-group.menu.showing")).ToArray())]));
             }
         }
         finally { CultureInfo.CurrentUICulture = previous; }

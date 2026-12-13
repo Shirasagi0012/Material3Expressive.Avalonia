@@ -7,18 +7,13 @@ using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
-// Only an immediate content host can impose a lower bound on the button's surface.
-// A nested button still uses its own template and sizing constraints.
-internal interface IButtonHeightHost
-{
-    double ButtonMinimumHeight { get; }
-}
-
 // Button.kt's defaultMinSize inside Surface.kt's minimumInteractiveComponentSize.
 // Avalonia exposes maximum space to MeasureOverride, so template bindings carry the
 // owner's explicit dimensions/minima separately from the default container size.
 internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
 {
+    public ButtonLayout() => ChildConstraints.BindToOwner(this);
+
     // Only native Button/ToggleButton/SplitButton templates opt in. IconButton has its own
     // shape collector and public source, despite sharing the minimum-size layout.
     public static readonly StyledProperty<bool> CollectButtonInteractionsProperty =
@@ -30,7 +25,7 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
     {
         base.OnAttachedToVisualTree(e);
         if (CollectButtonInteractions && TemplatedParent is Button button)
-            _buttonInteraction = new ButtonInteraction(button);
+            _buttonInteraction = new ButtonInteraction(button, Child as MaterialSurface);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -81,12 +76,6 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         var scale = LayoutHelper.GetLayoutScale(this);
         var minimumWidth = MinWidth > 0 ? MinWidth : Math.Min(MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinWidth, scale), scale), availableSize.Width);
         var minimumHeight = MinHeight > 0 ? MinHeight : Math.Min(MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinHeight, scale), scale), availableSize.Height);
-        if (TemplatedParent is Control button && button.GetVisualParent() is IButtonHeightHost host)
-        {
-            var hostMinimum = host.ButtonMinimumHeight;
-            if (hostMinimum > 0)
-                minimumHeight = Math.Max(minimumHeight, Math.Min(hostMinimum, availableSize.Height));
-        }
         _containerSize = new Size(
             double.IsNaN(Width) ? Math.Max(content.Width, minimumWidth) : availableSize.Width,
             double.IsNaN(Height) ? Math.Max(content.Height, minimumHeight) : availableSize.Height);
@@ -104,14 +93,8 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
         var height = double.IsNaN(Height) && VerticalAlignment != VerticalAlignment.Stretch && finalSize.Height <= _interactiveSize
             ? Math.Min(_containerSize.Height, finalSize.Height) : finalSize.Height;
         var scale = LayoutHelper.GetLayoutScale(this);
-        var layoutWidth = Math.Max(finalSize.Width, _interactiveSize);
-        var layoutHeight = Math.Max(finalSize.Height, _interactiveSize);
-        // Compose rounds the positive centering offset to the nearest pixel, ties up.
-        // Placeable's apparentToRealOffset uses integer division if the parent coerces
-        // the minimum interactive layout below its reported size; keep both rounding steps separate.
-        var x = (MathUtils.RoundToInt((layoutWidth - width) * scale / 2) + Math.Truncate((finalSize.Width - layoutWidth) * scale / 2)) / scale;
-        var y = (MathUtils.RoundToInt((layoutHeight - height) * scale / 2) + Math.Truncate((finalSize.Height - layoutHeight) * scale / 2)) / scale;
-        Child?.Arrange(new Rect(x, y, width, height));
+        var measured = new Size(Math.Max(finalSize.Width, _interactiveSize), Math.Max(finalSize.Height, _interactiveSize));
+        Child?.Arrange(MaterialInteractiveSize.ContentBounds(this, finalSize, measured, new Size(width, height), scale));
         return finalSize;
     }
 }

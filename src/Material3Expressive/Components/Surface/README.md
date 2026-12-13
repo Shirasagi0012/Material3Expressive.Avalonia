@@ -100,8 +100,12 @@ null 使用私有源。外部事件只驱动反馈，不点击、不更改选择
 
 交互组件提供 Invoke，单选/切换分别提供 SelectionItem/Toggle automation pattern，但不默认指定
 Button/RadioButton/CheckBox 角色；请给自定义内容设置有意义的 `AutomationProperties.Name`。
-应用负责组内互斥，组件不自动寻找或修改相邻项。内容布局沿用 Avalonia 原生尺寸与对齐属性，
-子控件显式 Width/Height 仍按原生约束处理。
+应用负责组内互斥，组件不自动寻找或修改相邻项。
+
+**尺寸迁移（本轮授权）** `MaterialSurface` 的直接内容和交互表面默认 Stretch 轴上的内容遵守表面的尺寸约束。
+例如宽 120、左右各留 8 的表面，直接子元素即使声明 `Width="32"` 也占 104 DIP。想保留较小的内容时，
+可把它放到 `Grid` 中居中，或在交互表面指定 `HorizontalContentAlignment="Center"`。
+收紧上限时，内容也可能变窄。宽高属性和绑定保留，移出容器后重新按自己的值布局。
 
 用于交互模板时，可继承 `MaterialInteraction.FocusFeedback="InsetRing"` 启用内缩焦点环；
 支持四角不等圆角并跟随当前形变，不增加 Padding 或期望尺寸。默认仍为 Opacity。

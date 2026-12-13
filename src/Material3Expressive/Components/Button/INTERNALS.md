@@ -64,7 +64,7 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `MaterialLabelPresenter`：
 
-- owner 的尺寸/最小尺寸传给 ButtonLayout；背景、描边、静止/按压圆角传给 Surface
+- ButtonLayout 通过 `ChildConstraints.BindToOwner` 绑定 owner 的宽高、下限和上限，见[决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。模板保留各自的对齐、背景、描边和圆角选择
 - owner 的 `Foreground` 通过 `TextElement.Foreground` 显式传给 Surface，防止 Surface 自身主题遮蔽按钮内容色
 - 尺寸的 `LabelTextStyle` 作为 `MaterialText.Style` 传入内容；聚合排版的共享规则见[对应决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 - Surface.StateLayerBrush 绑定当前 Foreground，与固定 Ripple.kt 的 LocalContentColor 默认相同；透明度时序和 ripple 属于共享交互层
@@ -92,7 +92,9 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 ButtonLayout 分开处理可见容器的默认最小值与外层 48 DIP 留白。这样不会把 `defaultMinSize`
 误写成 owner 的硬性 MinHeight；显式 Width/Height、正的 MinWidth/MinHeight 和父级约束仍能起作用。
-背景居中按物理像素取整，受约束后的偏移另行取整，不能合并成一次连续 DIP 计算。
+背景与最低交互留白的相对位置按两步计算，见[共享决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
+固定 `Arrangement.placeCenter` 在物理坐标上向正方向舍入。图标与标签组成的内容组、独立标签及手工内容
+都遵循该规则。逻辑顺序仍由 RTL 树负责。
 禁用仍保留布局空间；这不是 Android 输入层的触屏目标扩展。
 共享读数及适用范围见[最小交互布局决定](../../../../docs/DECISIONS.md#最小交互布局与工具栏对齐读数)。
 注意普通 Button 的 `xsmall` 只改变容器默认高度，不像 IconButton 的 XS 那样显式约束外层为 32 DIP。
@@ -204,6 +206,10 @@ Surface 独立视觉层继承同一方向。`button-focus` 在 RTL 下同时检�
 
 ### 未决差异与未经验证项
 
+- 本轮授权将原生 ToggleButton 的模板选色与 Split 的选中覆盖层收拢到 ButtonInteraction 的下一次帧提交。
+  形变和交互事件仍按各自时序，细节见 [ToggleButton](../ToggleButton/INTERNALS.md)。
+  两个 `dynamic.enter` 在按下时都已产生一次本地点击，Core 到松开才点击。96 ms、160 ms 和
+  key-up 图像因此不同，176 ms、400 ms 图像和读数对齐。按照共享键盘决定保留原生 Enter。
 - `button-source` 的 disable/enable、换源和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
 - 重叠波纹的部分 Compose 重复采集/额外被动截图有单通道差；Avalonia 对应自检稳定。
   因此这些场景未达到稳定双端验收，不修改帧、基线或容差规避。

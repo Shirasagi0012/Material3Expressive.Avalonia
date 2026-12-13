@@ -223,6 +223,28 @@ public class MaterialSurfaceTests
     }
 
     [AvaloniaFact]
+    public void TonalElevation_ReevaluatesMutableBrushAndPreservesOpacity()
+    {
+        ShowSurface(out var surface, out _);
+        var raw = ButtonThemeFixture.SchemeColor(false, static s => s.Surface);
+        var brush = new SolidColorBrush(raw);
+        surface.Background = brush;
+        surface.TonalElevation = 3;
+        Assert.Equal(ExpectedTonalColor(false, 3), BrushColor(surface.EffectiveBackground));
+        brush.Color = Colors.Lime;
+        Assert.Same(brush, surface.EffectiveBackground);
+        brush.Opacity = 0.25;
+        brush.Color = raw;
+        Assert.Equal(ExpectedTonalColor(false, 3), BrushColor(surface.EffectiveBackground));
+        Assert.Equal(0.25, surface.EffectiveBackground!.Opacity);
+        brush.Opacity = 0.5;
+        Assert.Equal(0.5, surface.EffectiveBackground.Opacity);
+        surface.Background = Brushes.Red;
+        brush.Color = Colors.Green;
+        Assert.Same(Brushes.Red, surface.EffectiveBackground);
+    }
+
+    [AvaloniaFact]
     public void TonalElevation_NonSurfaceBackground_StaysVerbatim()
     {
         ShowSurface(out var surface, out _);

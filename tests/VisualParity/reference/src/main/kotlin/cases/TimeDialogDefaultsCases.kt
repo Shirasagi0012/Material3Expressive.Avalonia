@@ -44,14 +44,9 @@ class TimeDialogDefaultsCases {
                         }
                     }
                 };host.frame(-1000);host.frame(0)
-                fun semantics(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap {semantics(checkNotNull(it))}
-                }
                 val frameGrid = FrameGrid(host)
                 fun sample(id:String) {
-                    val all=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                    val all=semanticsUnder(probe.coordinates)
                     val label=if(c.kind=="title")all.firstNotNullOf{it.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text}
                         else all.firstNotNullOf{it.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()}
                     val typography=if(c.kind=="title") {

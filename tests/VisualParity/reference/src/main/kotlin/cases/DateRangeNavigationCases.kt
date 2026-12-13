@@ -42,11 +42,10 @@ class DateRangeNavigationCases {
             }; host.frame(0)
             for(t in 16000L..512000L step 16000L)host.frame(t)
             fun actions(node:Any):List<CustomAccessibilityAction>? {
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(node)
                 val own=semantics?.getOrNull(SemanticsActions.CustomActions)
                 if(own?.size==2)return own
-                val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                return children.firstNotNullOfOrNull{actions(checkNotNull(it))}
+                return layoutChildren(node).firstNotNullOfOrNull(::actions)
             }
             fun currentActions()=checkNotNull(actions(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))
             var accepted=false

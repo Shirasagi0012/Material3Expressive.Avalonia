@@ -46,7 +46,7 @@ class CheckBoxPathEffectCases {
             host.frame(-1000); host.frame(0)
             fun sample(id:String) {
                 val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 val actual=semantics[SemanticsProperties.ToggleableState]
                 writer.submit(host.snapshot(id,id,listOf(ProbePoint("checkbox","checkbox",null,
                     probe.geometry().filter { it.name=="box" || it.name=="size" }+number("state",when(actual) {
