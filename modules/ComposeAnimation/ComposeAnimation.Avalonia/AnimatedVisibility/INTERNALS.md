@@ -20,6 +20,9 @@ and `EnterExitTransition.kt`. The selected Compose Multiplatform Core has the sa
 - `EnterExitLayout` measures full content and applies current values to `EnterExitSurface`.
   Opacity and transform matrix samples use Animation-priority contributions. The user content's
   bindings, logical parent, opacity and transform are not replaced.
+  Like the graphics layer in EnterExitTransition.kt, fade the subtree once. Avalonia pushes a visual's
+  opacity before its own render options. EnterExitLayout requests full opacity handling on behalf of
+  its immediate child EnterExitSurface only while translucent. At endpoints it inherits again.
 - `EnterExitContentPresenter` keeps native content/template creation and rendering, and supplies
   independent decoration geometry for the cooperative target/actual policies.
 

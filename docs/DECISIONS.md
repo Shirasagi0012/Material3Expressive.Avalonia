@@ -607,6 +607,11 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 在测量时直接读新高度，这种延迟会晚一帧，已撤销。现在仅[内容槽](ARCHITECTURE.md#动画中的应用内容槽)
 在帧末提交应用数据和换入的控件尺寸。要回退槽时机可恢复普通 ContentPresenter，代价是替换提前影响旧段。
 
+固定两仓 EnterExitTransition.kt 将 alpha 作用在图形层。停靠搜索 256 ms 时自绘分隔线沿用
+原色 #79747E，而 Core 已混合为 #918C96。Avalonia 12.1.5 在压入该视觉的 RenderOptions 前
+已压入 Opacity。由 [EnterExitLayout](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#子树淡入淡出本轮授权)
+在半透明期间为其直接子级启用整层合成，实测 #908B95，通道误差从 24 降为 1。动画端点仍继承上层策略。
+
 ## 63. 镜像与滚动退出位置（本轮授权）
 
 固定 `FloatingToolbar.kt` 在 onGloballyPositioned 中用 positionInParent 和父尺寸确定收起边缘。

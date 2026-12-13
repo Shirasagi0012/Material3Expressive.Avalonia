@@ -46,7 +46,7 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
             motion.ArrangeInvalidated += InvalidateArrange;
             motion.VisualInvalidated += ApplyVisuals;
 
-            _opacitySamples.Publish(motion.Opacity);
+            ApplyOpacity(motion.Opacity);
             _transformSamples.Publish(Matrix.Identity);
 
             _opacityContribution = Surface.Bind(
@@ -58,6 +58,7 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
                 _transformSamples,
                 BindingPriority.Animation);
         }
+        else ApplyOpacity(1);
 
         Surface.RenderTransform = motion is null ? null : _transform;
         Surface.RenderTransformOrigin = motion is null
@@ -96,10 +97,21 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
             });
     }
 
+    private void ApplyOpacity(double opacity)
+    {
+        // EnterExitTransition.kt uses one graphics layer for the whole subtree.
+        // Avalonia pushes a visual's opacity before its render options, so the
+        // parent must request the layer. Otherwise custom Skia draws ignore it.
+        bool? group = opacity is > 0 and < 1 ? true : null;
+        if (RenderOptions.GetRequiresFullOpacityHandling(this) != group)
+            RenderOptions.SetRequiresFullOpacityHandling(this, group);
+        _opacitySamples.Publish(opacity);
+    }
+
     private void ApplyVisuals()
     {
         if (Motion is not { } motion) return;
-        _opacitySamples.Publish(motion.Opacity);
+        ApplyOpacity(motion.Opacity);
         var origin = new Point(motion.TransformOrigin.X * MeasuredContentSize.Width,
             motion.TransformOrigin.Y * MeasuredContentSize.Height);
         _transformSamples.Publish(Matrix.CreateTranslation(-origin.X, -origin.Y)

@@ -225,7 +225,14 @@ host.Source = VisibilitySource.From(pageTransition, page => page == Page.Details
 
 收起时目标布局立即移除宿主的外层占位，实际布局继续展开/收缩动画；退出内容的完整目标几何仍保留到呈现结束。宿主自己的 Margin/最小尺寸不会留下目标占位，需要保留空间时在外部容器设置尺寸。原生内容需要 Boundary，不能通过把整个 AnimatedVisibility 包在 Boundary 中获得内部元素预测。
 
-### 尺寸采样与槽内容替换（本轮授权）
+### 子树淡入淡出（本轮授权）
+
+半透明的进入和退出效果把子树作为单层合成。旧版分别改变每个画笔的不透明度，重叠内容会更深，
+直接使用 Skia 绘制的内容还会保持不透明。现在原生控件和自绘内容共用同一层，应用无须改代码。
+过渡中会短暂使用中间缓冲区，完全可见或不可见时恢复继承。回退可去掉 EnterExitLayout 对
+RequiresFullOpacityHandling 的临时设置。应用若希望逐项独立淡入，可分别为各项设置过渡。
+
+## 尺寸采样与槽内容替换（本轮授权）
 
 固定 `VectorConverters.kt` 先将采样尺寸转为非负的物理 IntSize，打断时也从这个值出发。
 旧版只在布局末尾取整，反向时可多一像素。现在启用 `UseLayoutRounding` 时，尺寸通道先取整，

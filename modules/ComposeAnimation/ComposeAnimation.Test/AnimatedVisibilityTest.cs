@@ -383,6 +383,8 @@ public class AnimatedVisibilityTest
         Assert.True(f.Host.IsContentPresent);
         Assert.False(f.Host.TargetVisible);
         Assert.InRange(Layer(f.Host).Surface.Opacity, 0.45, 0.55);
+        Assert.True(RenderOptions.GetRequiresFullOpacityHandling(Layer(f.Host)));
+        Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(content));
         Assert.Contains(content, f.Host.GetVisualDescendants());
         content.Background = Brushes.Blue;
         f.Finish();
@@ -394,6 +396,7 @@ public class AnimatedVisibilityTest
         Assert.Equal(0, Layer(f.Host).Surface.Opacity);
         f.Finish();
         Assert.Equal(1, Layer(f.Host).Surface.Opacity);
+        Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(Layer(f.Host)));
     });
 
     [Fact]
