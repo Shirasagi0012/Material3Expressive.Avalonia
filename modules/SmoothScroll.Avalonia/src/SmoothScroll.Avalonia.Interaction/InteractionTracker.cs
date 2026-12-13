@@ -172,9 +172,11 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
         async void CompleteAsync()
         {
+            Task<double>? operation = null;
             try
             {
-                var consumed = await callback(cancellation.Token);
+                operation = callback(cancellation.Token);
+                var consumed = await operation;
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!double.IsFinite(consumed) || consumed < Math.Min(0, velocity) - 1e-7 ||
                     consumed > Math.Max(0, velocity) + 1e-7)
@@ -184,6 +186,12 @@ public partial class InteractionTracker : CompositionObject, IDisposable
                         : new ResumeScrollReleaseRequest(NextRequestId(), id, Math.Clamp(consumed, Math.Min(0, velocity), Math.Max(0, velocity))));
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (operation?.IsCanceled == true)
+            {
+                // An animation may be superseded by the participant itself. End this
+                // release without resuming the body with a stale velocity.
+                if (!IsDisposed) QueueRequest(new AbortScrollReleaseRequest(NextRequestId(), id));
+            }
             catch (Exception error)
             {
                 if (!IsDisposed) QueueRequest(new AbortScrollReleaseRequest(NextRequestId(), id));

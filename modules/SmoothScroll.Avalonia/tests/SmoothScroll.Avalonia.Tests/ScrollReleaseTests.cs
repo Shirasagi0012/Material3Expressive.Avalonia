@@ -364,6 +364,35 @@ public sealed class ScrollReleaseTests
         Assert.Equal(0, host.Owner.IdleCount);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ParticipantCancellationAbortsTheReleaseButAFaultStillSurfaces(bool cancel)
+    {
+        using var host = new Host();
+        var completion = new TaskCompletionSource<double>();
+        Exception? reported = null;
+        host.Tracker.ScrollReleaseFailed += (_, error) => reported = error;
+        host.Tracker.ConfigureVerticalScroll(new Factory(new()), canConsumeAtBoundary: null,
+            preFling: (_, _) => completion.Task);
+        host.Tracker.StartInertia(new Point(0, 400), false);
+        host.Render();
+
+        // The participant can be superseded by its own state change while the
+        // tracker is still active. A fault carrying the same exception is a failure.
+        var failure = new OperationCanceledException("fault");
+        if (cancel) completion.SetCanceled();
+        else completion.SetException(failure);
+        host.Render();
+        if (cancel) Assert.Null(reported);
+        else Assert.Same(failure, reported);
+        Assert.Empty(host.Owner.InertiaVelocities);
+
+        host.Tracker.ApplyWheelDelta(new Vector(0, 10), false);
+        host.Render();
+        Assert.Equal(10, host.Tracker.Position.Y);
+    }
+
     [AvaloniaFact]
     public void CallbackFailureIsReportedAndDoesNotFallThroughToInertia()
     {

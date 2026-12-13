@@ -33,6 +33,10 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 `ScrollReleaseFailed` 在 UI 线程报告非取消异常或非法消费量；无订阅者时异常通过 UI
 dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动惯性。
+本轮授权修正了参与者自己取消任务时的错误上报。旧实现只检查跟踪器令牌，下拉刷新被刷新动画取代时会误报。
+现在回调返回的已取消任务终止本次释放，保留当前位置。真正的故障仍会上报，包括故障任务中的
+`OperationCanceledException`。依赖错误事件区分取消的调用方应在自己的回调中观察任务状态。
+回退时须同时恢复参与者原先的取消适配，避免向 UI 线程抛出正常中断。
 该入口覆盖真实指针释放与显式 `CompleteVerticalScroll`，没有新增滚轮会话结束推断。
 固定 Core `Scrollable.kt::onScrollStopped` 在普通滚轮使用默认 FlingBehavior 时直接返回，
 不会向父级 dispatchPreFling；`AbstractScrollableNode.kt::shouldBeTriggeredByMouseWheel`
