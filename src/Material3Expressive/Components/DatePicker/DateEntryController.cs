@@ -352,13 +352,22 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             }
         }
         var years = new DatePickerLazyColumn(rowCount, InitialRow(), CreateYearRow);
-        void FocusDisplayedYear()
+        bool FocusVisibleYear(bool backwards = false)
         {
-            years.BringRowIntoView((_month.Year - firstYear) / DateYearRow.Columns);
             years.UpdateLayout();
-            var selected = years.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => Equals(button.Tag, _month.Year));
-            if (selected?.Focus(NavigationMethod.Tab) != true)
-                TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(NavigationDirection.Down);
+            // DatePicker.kt tries the selected FocusRequester first, then searches down
+            // from the menu. Offscreen retained rows and the month below are not targets.
+            var origin = backwards ? yearDivider : (Control)month!;
+            var center = origin.TranslatePoint(new Point(origin.Bounds.Width / 2, 0), years)?.X ?? 0;
+            var target = years.GetVisualDescendants().OfType<DateCellButton>()
+                .Where(button => button.IsEffectivelyEnabled)
+                .Select(button => (Button: button, Row: ((int)button.Tag! - firstYear) / DateYearRow.Columns))
+                .Where(item => item.Row >= years.FirstVisibleIndex && item.Row <= years.LastVisibleIndex)
+                .OrderByDescending(item => Equals(item.Button.Tag, _month.Year))
+                .ThenBy(item => backwards ? -item.Row : item.Row)
+                .ThenBy(item => Math.Abs((item.Button.TranslatePoint(new Point(item.Button.Bounds.Width / 2, 0), years)?.X ?? 0) - center))
+                .FirstOrDefault().Button;
+            return target?.Focus(NavigationMethod.Tab, backwards ? KeyModifiers.Shift : KeyModifiers.None) == true;
         }
         void ExitYears(bool backwards)
         {
@@ -368,8 +377,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         }
         yearDivider.GotFocus += (_, e) =>
         {
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) FocusDisplayedYear();
-            else ExitYears(false);
+            var backwards = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (!backwards || !FocusVisibleYear(backwards: true)) ExitYears(backwards);
         };
         BindToken(years, Layoutable.HeightProperty, Comp.DatePickerModal.YearScrollHeight);
         BindToken(years, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
@@ -453,10 +462,13 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             UpdateNavigation();
             if (_years)
             {
+                var manager = TopLevel.GetTopLevel(owner)?.FocusManager;
+                var previousFocus = manager?.GetFocusedElement();
                 Dispatcher.UIThread.Post(() => {
-                    if (!_years || !years.IsAttachedToVisualTree()) return;
+                    if (!_years || !ReferenceEquals(_yearRows, years) || !years.IsAttachedToVisualTree()) return;
                     years.ScrollToRow(InitialRow());
-                    FocusDisplayedYear();
+                    if (ReferenceEquals(previousFocus, manager?.GetFocusedElement()))
+                        FocusVisibleYear();
                 });
             }
         });
@@ -466,7 +478,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         {
             if (_years && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None)
             {
-                FocusDisplayedYear(); e.Handled = true;
+                if (!FocusVisibleYear()) ExitYears(false);
+                e.Handled = true;
             }
         };
         month.HorizontalAlignment = HorizontalAlignment.Left;

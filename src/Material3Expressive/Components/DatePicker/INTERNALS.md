@@ -78,11 +78,18 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 
 迁移：公开日期属性保持不变。依赖旧“竖向滚轮立即换月”或“鼠标左键横拖翻页”的应用应使用导航按钮、触摸或横向滚轮；依赖 Click 后同步读取新月份的调用方应观察 `DisplayedMonth`，其值现在随真实滚动变化。
 
-年份键盘路径按固定 `YearPicker` / `MonthsNavigation` 补齐：打开时定位当前年份，年份的 Shift+Tab 返回月份标题，Tab 通过 divider 之后的焦点位置离开网格；反向进入 divider 时回到当前年份。Avalonia 的 `Focus`、`TryMoveFocus` 与 `FindNextElementOptions.FocusedElement` 对应 FocusRequester / FocusManager，不给每个年份建立额外状态对象。初始定位按三列年份计算，见下方年份网格说明。
+年份键盘路径按固定 `YearPicker` / `MonthsNavigation` 补齐：打开时定位当前年份，年份的 Shift+Tab 返回月份标题，Tab 通过 divider 之后的焦点位置离开网格；反向进入 divider 时优先回到可见的当前年份。Avalonia 的 `Focus`、`TryMoveFocus` 与 `FindNextElementOptions.FocusedElement` 对应 FocusRequester / FocusManager，不给每个年份建立额外状态对象。初始定位按三列年份计算，见下方年份网格说明。
 日期首尾键盘规则按固定 `dayOnKeyEvent` 的 first/last selectable date 路径移植：先处理首日 Shift+Tab / 尾日 Tab，滚动期间吞掉其余首尾按键；左右移动跳过禁选项，跨月等待月份动画完成再聚焦。年份选择使用立即定位并取消旧月份动画，避免新年份被旧动画写回。
 `DateKeyboardTests` 覆盖 LTR/RTL 的年份进入、方向移动、正反 Tab、Enter 选择、禁选日期跳过和键盘跨月，以及年份选择取消尚未完成的月份动画。整月均不可选时的跨月焦点及年份列表超出视口的二维焦点搜索尚未逐项双端验证。
 
-年份方向键沿用维护者确认的 AndroidX 二维焦点导航，由 Avalonia `TryMoveFocus` 执行。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。`date-keyboard` 还应单独核对自动打开后的初始焦点与选择时间线。
+年份方向键沿用维护者确认的 AndroidX 二维焦点导航，由 Avalonia `TryMoveFocus` 执行。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。本轮授权保留两仓 YearPicker 的自动 requestFocus 意图和正常桌面键盘路径。
+`date-keyboard.year-grid` 实测鼠标打开时，固定 Core 在 years-open 未聚焦任何年份，本地聚焦 2024。
+显式聚焦后双方均为 2024，后续方向键、Tab 和 Enter 在固定参考中未移动年份或选中月份。
+本地可移入 2025、正反向离开并用 Enter 选择，故不能宣称两端选择时间线相同。
+
+本轮纠正焦点回滚。月份菜单按 Tab 时优先聚焦视口内的显示年份，离屏或禁用时从相应一端选靠近入口的可用项。
+不再强制回滚到原年份，也不把焦点交给被盖住的日期。完全禁用时仍可 Tab 离开。
+延后到布局的初始请求仅在仍为同一网格、焦点未被后续操作取走时执行。`DateKeyboardTests` 直接验证滚离、禁选和抢焦点。
 
 `date-picker`
 视觉用例允许真实日期文字。这只放宽“用例不得含文字”的限制，不放宽比较容差，也不把失配收成已接受差异。见 [AUTHORING.md](../../../../tests/VisualParity/AUTHORING.md)。
