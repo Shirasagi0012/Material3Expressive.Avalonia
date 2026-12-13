@@ -26,6 +26,42 @@ public class AnimatableTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ExplicitVelocityIsConvertedOnceAndSeedsTheRun(bool decay) => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var converter = new VelocityProbe();
+            var value = new Animatable<double>(converter, 10);
+            var run = decay
+                ? value.AnimateDecayAsync(window.AnimationRoot, -37, DecayAnimationSpec.ExponentialDecay<double>())
+                : value.AnimateToAsync(window.AnimationRoot, 100, animationSpec: null, initialVelocity: -37);
+            Assert.Equal(1, converter.Conversions);
+            Assert.Equal(-37, value.Velocity);
+            clock.Pump(Frame);
+            Assert.Equal(-37, value.Velocity, 3);
+            value.Stop();
+            Assert.Equal(AnimationEndReason.Interrupted, (await run).EndReason);
+        }
+        finally { window.Close(); }
+    });
+
+    private sealed class VelocityProbe : ITwoWayConverter<double>
+    {
+        public int Dimension => 1;
+        public int Conversions { get; private set; }
+        public void To(double value, Span<double> destination)
+        {
+            if (value == -37) Conversions++;
+            destination[0] = value;
+        }
+        public double From(ReadOnlySpan<double> vector) => vector[0];
+    }
+
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(16);
 
     private static Animatable<double> CreateDouble(double initial = 0)

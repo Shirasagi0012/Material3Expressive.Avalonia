@@ -145,4 +145,4 @@ if (result.EndReason == AnimationEndReason.Finished)
 - **取消保留状态**（D22）：被取消的运行停在当前值与速度，下一次运行从那里继续。
 - **子过渡没有自己的帧**：子 `Transition` 由父过渡的帧循环驱动，对其调用 `RunAsync` 会抛错。
 - **已结束的 Scope**：在其上启动运行抛 `ObjectDisposedException`；状态对象仍可用。
-- `Animatable.AnimateToAsync` 的重载组合（带/不带初速度）目前**仍在评审中**，本阶段不做改动。
+- **本轮授权决定**　保留 `AnimateToAsync` 两个重载。省略初速会接续当前向量，显式传入 `default(T)` 也有独立语义，合并为可选参数无法区分。显式初速时传 `animationSpec: null` 仍使用默认弹簧。启动状态和求值器共享同一次向量转换，调用方无需迁移。
