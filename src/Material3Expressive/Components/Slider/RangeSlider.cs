@@ -72,7 +72,7 @@ public sealed partial class RangeSlider : TemplatedControl
     private Control? _defaultStart, _defaultEnd, _defaultTrack;
     private bool _syncing, _subscribed;
     private IPointer? _pointer;
-    private Point _down, _last;
+    private Point _down, _last, _lastWindowPosition;
     private float _pressX, _slop;
     private bool _dragging, _draggingStart, _chooseThumbOnDrag;
     private InteractionState _startInteraction, _endInteraction;
@@ -207,6 +207,7 @@ public sealed partial class RangeSlider : TemplatedControl
     {
         base.OnPointerPressed(e);
         if (!IsEffectivelyEnabled || _pointer is not null || e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        _lastWindowPosition = e.GetPosition(null);
         _pointer = e.Pointer; _down = _last = e.GetPosition(this); _slop = PointerSlop.For(e.Pointer.Type);
         _pressX = ActualState.IsRtl ? ActualState.TotalWidth - (float)_down.X * Scale : (float)_down.X * Scale;
         var difference = MathF.Abs(ActualState.RawOffsetStart - _pressX).CompareTo(MathF.Abs(ActualState.RawOffsetEnd - _pressX));
@@ -223,6 +224,12 @@ public sealed partial class RangeSlider : TemplatedControl
     {
         base.OnPointerMoved(e);
         if (_pointer != e.Pointer) return;
+        MoveThumb(e);
+    }
+
+    private void MoveThumb(PointerEventArgs e)
+    {
+        _lastWindowPosition = e.GetPosition(null);
         var position = e.GetPosition(this); var total = position - _down;
         if (!_dragging && total.X * total.X + total.Y * total.Y >= _slop * _slop)
         {
@@ -245,6 +252,11 @@ public sealed partial class RangeSlider : TemplatedControl
     {
         base.OnPointerReleased(e);
         if (_pointer != e.Pointer) return;
+        if (MouseDragObserver.NeedsFinalMove(e, _lastWindowPosition))
+        {
+            MoveThumb(e);
+            if (_pointer != e.Pointer) return;
+        }
         var pointer = _pointer; _pointer = null;
         if (!_dragging)
         {

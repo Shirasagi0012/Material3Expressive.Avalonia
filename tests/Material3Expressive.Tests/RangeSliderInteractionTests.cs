@@ -16,6 +16,34 @@ public class RangeSliderInteractionTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void DragEndingWithMissingMouseMoveAppliesDisplacementOnce(bool explicitMove)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new RangeSliderState(.25f, .75f);
+        var slider = new RangeSlider { Width = 280, State = state };
+        var window = DialogTests.Show(new StackPanel { Children = { slider } });
+        try
+        {
+            var finished = 0;
+            state.OnValueChangeFinished = () => finished++;
+            var presenter = slider.StartPresenter!;
+            var origin = presenter.TranslatePoint(new Point(presenter.Bounds.Width / 2, presenter.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(origin, MouseButton.Left);
+            window.MouseMove(origin + new Vector(60, 0));
+            Assert.True(state.ActiveRangeStart > .4f);
+            if (explicitMove) window.MouseMove(origin);
+            window.MouseUp(origin, MouseButton.Left);
+            Assert.Equal(.25f, state.ActiveRangeStart, 2);
+            Assert.Equal(.75f, state.ActiveRangeEnd);
+            Assert.Equal(1, finished);
+            Assert.False(state.IsDragging);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void PressDragRelease_IsPairedAndAssignedToTheSelectedEnd(bool start)
     {
         using var clock = new MotionTestClockScope();

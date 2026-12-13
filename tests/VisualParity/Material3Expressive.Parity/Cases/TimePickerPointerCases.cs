@@ -19,7 +19,7 @@ public sealed class TimePickerPointerCases
 {
     public static IEnumerable<CaseData<TimePickerPointerConfig>> Configurations()
     {
-        foreach (var action in new[] { "tap", "drag", "minute-tap", "minute-drag", "rings", "interrupt", "reject", "field-transition", "release-jump", "selection-reverse" })
+        foreach (var action in new[] { "tap", "drag", "minute-tap", "minute-drag", "minute-release-jump", "rings", "interrupt", "reject", "field-transition", "release-jump", "selection-reverse" })
         foreach (var rtl in new[] { false, true })
             yield return new($"dynamic.{action}.{(rtl ? "rtl" : "ltr")}", $"clock pointer {action}", new(action, true, rtl));
         foreach (var vibrant in new[] { false, true })
@@ -104,8 +104,16 @@ public sealed class TimePickerPointerCases
             if (c.Action == "rings") Input(81000, "move", 229, 128);
             else Input(81000, "move", 200, 200);
         }
-        var stationaryRelease = c.Action is "drag" or "minute-drag";
-        Input(97000, "up", stationaryRelease ? 200 : 229, stationaryRelease ? 200 : 128);
+        if (c.Action == "minute-release-jump")
+        {
+            Input(49000, "move", 228, 140);
+            Input(97000, "up", 128, 229);
+        }
+        else
+        {
+            var stationaryRelease = c.Action is "drag" or "minute-drag";
+            Input(97000, "up", stationaryRelease ? 200 : 229, stationaryRelease ? 200 : 128);
+        }
         Times(112000, 160000);
         if (c.Action == "interrupt")
         {

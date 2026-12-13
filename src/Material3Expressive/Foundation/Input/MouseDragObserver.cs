@@ -25,6 +25,11 @@ internal sealed class MouseDragObserver : IDisposable
         target.LayoutUpdated += LayoutUpdated;
     }
 
+    // SyntheticEventSender sends the missing mouse displacement before Up.
+    // Compare in window coordinates so moving the target alone cannot create one.
+    internal static bool NeedsFinalMove(PointerReleasedEventArgs e, Point lastWindowPosition) =>
+        e.Pointer.Type == PointerType.Mouse && e.GetPosition(null) != lastWindowPosition;
+
     internal void Moved(PointerEventArgs e)
     {
         _position = e.GetPosition(_root);
