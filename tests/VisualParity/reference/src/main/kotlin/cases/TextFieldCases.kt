@@ -20,14 +20,15 @@ import kotlinx.serialization.Serializable
 data class TextFieldConfig(val outlined:Boolean=false, val position:String="Inside", val minimized:Boolean=false,
     val label:Boolean=true, val slots:Boolean=false, val enabled:Boolean=true, val error:Boolean=false, val dark:Boolean=false,
     val rtl:Boolean=false, val alignment:String="Start", val width:Double?=null, val height:Double?=null,
-    val labelWidth:Double=40.0, val labelHeight:Double=12.0, val action:String="none",val exposed:Boolean=false,val shape:String="none",val scopeLabel:Boolean=false)
+    val labelWidth:Double=40.0, val labelHeight:Double=12.0, val action:String="none",val exposed:Boolean=false,val shape:String="none",val scopeLabel:Boolean=false,val robotoText:String?=null)
 
 @ParitySuite("text-field")
 class TextFieldCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
         ComposeHost(writer,400,200).use { host ->
-            val scene=FieldScene(writer.readConfig<TextFieldConfig>())
+            val config=writer.readConfig<TextFieldConfig>()
+            val scene=FieldScene(config,font=config.robotoText?.let { CaseDefaults.font(writer) })
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
         }
@@ -75,7 +76,8 @@ class TextFieldCases {
         }
     }
 
-    class FieldScene(val config:TextFieldConfig,val legacy:Boolean=false) {
+    class FieldScene(val config:TextFieldConfig,val legacy:Boolean=false,
+        val font:androidx.compose.ui.text.font.FontFamily?=null) {
         val field=Probe()
         val probes=linkedMapOf<String,Probe>()
         val requester=FocusRequester()
@@ -104,7 +106,10 @@ class TextFieldCases {
 
         @Composable fun Content() {
             focusManager=LocalFocusManager.current
-            MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
+            val type=MaterialTheme.typography.let { base ->
+                if(font==null) base else base.copy(bodyLarge=base.bodyLarge.copy(fontFamily=font))
+            }
+            MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive(),typography=type) {
                 CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                         var modifier=field.modifier().focusRequester(requester)
@@ -123,7 +128,7 @@ class TextFieldCases {
                         val prefix:(@Composable ()->Unit)?=if(config.slots) ({ Slot("prefix",16.0,12.0) }) else null
                         val suffix:(@Composable ()->Unit)?=if(config.slots) ({ Slot("suffix",20.0,12.0) }) else null
                         val placeholder:(@Composable ()->Unit)?=if(config.slots) ({ Slot("placeholder",48.0,16.0) }) else null
-                        val state=rememberTextFieldState()
+                        val state=rememberTextFieldState(config.robotoText.orEmpty())
                         val legacyLabel:(@Composable ()->Unit)?=if(config.label) ({ Slot("label",config.labelWidth,config.labelHeight) })else null
                         val colors=if(config.exposed) {
                             if(config.outlined) ExposedDropdownMenuDefaults.outlinedTextFieldColors() else ExposedDropdownMenuDefaults.textFieldColors()

@@ -489,7 +489,10 @@ public class TextFieldTests
         var window = Show(out var box, outlined);
         Settle(clock, window);
         Assert.Equal(16, Part<ContentPresenter>(box, "Label").FontSize);
-        Assert.Equal(56, Part<TextFieldLayout>(box, "PART_Decoration").ContainerBounds.Height);
+        // Core's 1x Roboto empty line needs 25 pixels. Only the outlined label
+        // adds the 8-pixel cutout allowance outside the container.
+        Assert.Equal(57, Part<TextFieldLayout>(box, "PART_Decoration").ContainerBounds.Height);
+        Assert.Equal(outlined ? 65 : 57, box.Bounds.Height);
         box.Focus();
         for (var i = 0; i < 5; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
         Assert.NotEqual(16, Part<ContentPresenter>(box, "Label").FontSize);

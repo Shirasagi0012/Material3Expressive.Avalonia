@@ -236,6 +236,9 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 [视口计算](TextFieldLayout.Metrics.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体保留原生度量。
 只替换原生段落对高度的贡献，仍遵守内容最小值、父级紧约束和更大的自定义槽。回退时可单独撤销本批，恢复只由搜索框提供的内部覆盖。
 
+固定 Core 另以 `LocalDensity provides Density(1f)` 测量 Roboto BodyLarge、默认留白和水平约束。单行填充框与无标签描边框的空值为 280×57，显示数字 5 为 280×56。带 Cutout 标签的描边框另加 8 DIP。旧测试把 56 DIP 最小值当作空行自然高度，或把有值数字框与空文本框比较。本轮按上述实测分别断言，仍比较相同输入的边缘及内部像素。
+双端 `text-field.static.roboto-{empty,value}.*` 在统一的 4× 宿主中复查两种内容。原始 `static.empty.*` 继续使用各端默认字体，行高差保留。
+
 ## 单行键盘动作
 
 固定 AndroidX/Core 的 TextField.kt 与 OutlinedTextField.kt 逐文件相同，两个状态式入口均向 BasicTextField 转发 onKeyboardAction。沿用桌面单行 NEW_LINE、默认动作和替代处理器规则，见 [安全输入框](../SecureTextField/INTERNALS.md#桌面-enter-提交)。Material 主题的真实模板在其原生 TextBox 上订阅/解除冒泡 KeyDown；只接收来源为编辑器且尚未消费的事件。SecureTextField 复用同一处理函数，在自身原生按键覆写中调用一次。模板替换与卸载清理订阅。

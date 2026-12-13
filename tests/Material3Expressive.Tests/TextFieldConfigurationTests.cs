@@ -122,7 +122,13 @@ public class TextFieldConfigurationTests
         var window = Show(out var box, outlined);
         try
         {
+            // Pin the font here. The platform's empty ascent/descent can exceed the
+            // token minimum, which is a lower bound on the actual paragraph.
+            box.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+            Flush(window);
             Assert.Equal(0, box.MinWidth); Assert.Equal(0, box.MinHeight);
+            Assert.Equal(new Size(280, 57), box.Bounds.Size);
+            box.Text = "5"; Flush(window);
             Assert.Equal(280, box.Bounds.Width); Assert.Equal(56, box.Bounds.Height);
             box.Resources[Comp.TextField.MinimumWidth] = 320d;
             box.Resources[Comp.TextField.MinimumHeight] = 80d; Flush(window);

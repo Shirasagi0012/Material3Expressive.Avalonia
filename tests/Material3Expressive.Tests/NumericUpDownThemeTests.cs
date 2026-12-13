@@ -52,11 +52,14 @@ public sealed class NumericUpDownThemeTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public void Container_IsDrawnOnlyByTheTextFieldEvenWithFluent()
+    [AvaloniaTheory]
+    [InlineData(false, 56)]
+    [InlineData(true, 57)]
+    public void Container_IsDrawnOnlyByTheTextFieldEvenWithFluent(bool empty, double height)
     {
-        var nud = new NumericUpDown { Value = 5, Width = 280 };
-        var reference = new TextBox { Width = 280 };
+        // Compare the same displayed text. The empty Roboto paragraph is taller.
+        var nud = new NumericUpDown { Value = empty ? null : 5, Width = 280 };
+        var reference = new TextBox { Text = empty ? "" : "5", Width = 280 };
         var window = Show(nud, reference, fluent: true);
         var box = TextBox(nud);
         Assert.Same(box, nud.GetVisualChildren().Single());
@@ -64,6 +67,8 @@ public sealed class NumericUpDownThemeTests
         Assert.Equal(default, nud.BorderThickness);
         Assert.DoesNotContain(nud.GetVisualDescendants(), v => v is Border border && border.TemplatedParent == nud);
         Assert.DoesNotContain(nud.GetVisualDescendants(), v => v is DataValidationErrors);
+        Assert.Equal(reference.Text, box.Text ?? "");
+        Assert.Equal(new Size(280, height), reference.Bounds.Size);
         Assert.Equal(reference.Bounds.Size, box.Bounds.Size);
 
         // Pixels: edges and interior match a plain Material TextBox exactly (Fluent would add its
