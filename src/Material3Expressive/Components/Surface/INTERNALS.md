@@ -142,10 +142,18 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 - 非均匀 Thickness 描边沿用原生绘制。
 - 既有阴影坐标与栅格差异按共享决定的特定范围保留。
 - 各真实桌面后端、设备 DPI 切换和全部调用方组合的视觉一致性未经验证。
-- 2026-11-08 新增 `material-shape.dynamic.{click,card,elevated,outlined}.resize.{ltr,rtl}`
-  保留八个未解决的方向切换差异：33ms 切换 FlowDirection 时，固定 Core 的背景/裁剪已经换向，
-  通用描边仍保留旧方向；49ms 尺寸变化后描边恢复。本地同帧更新这些层。已对照实际截图，
-  尚未确认 Core cache delegate 的失效传播原因；这不是已接受差异，不能用任意延迟本地描边消除。
+- **方向单独改变时保持背景、裁剪和通用描边同步（本轮授权）。**
+  固定 AndroidX 与 Core 的 foundation/Border.kt:165 把 CacheDrawModifierNode 挂到
+  BorderModifierNode 下。ui/node/LayoutNode.kt:755 以不带类型的 headToTail 发送方向变更。
+  NodeChain.kt:685 只遍历外层节点，DelegatingNode 未向委托转发。DrawModifier.kt:313
+  虽声明 onLayoutDirectionChange 会清缓存，单独换向时收不到。尺寸改变则经
+  NodeCoordinator.kt:263 的 visitNodes(Nodes.Draw) 和 dispatchForKind 通知委托，
+  DrawModifier.kt:291 在 onMeasureResultChanged 清缓存。
+  `material-shape.dynamic.{click,card,elevated,outlined}.resize.{ltr,rtl}` 共 56 张图，
+  仅 8 张 33 ms 的方向切换图超差，Core 描边仍指向旧方向，49 ms 恢复尺寸后都在原容差内。
+  本地保留按最新方向失效的行为，避免在不再调整尺寸时边框一直与命中区分离。
+  GenericOutline_FollowsBackgroundAndClipBeforeAnyResize 检查无尺寸变化的两次换向。
+  无外部迁移。升级 Core 时复跑这 8 例，若通知链已修正便删除本差异记录。
   同族 Button 快速反向的少量 Core 重复/额外截图也可能不稳定，Avalonia 重复稳定；分别读取 case.yaml，
   不把两端 withinTolerance 等同于参考重复性通过。
 

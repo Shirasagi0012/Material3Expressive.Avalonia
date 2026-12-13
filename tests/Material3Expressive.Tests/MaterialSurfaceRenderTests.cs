@@ -29,6 +29,38 @@ namespace Material3Expressive.Tests;
 /// </summary>
 public class MaterialSurfaceRenderTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GenericOutline_FollowsBackgroundAndClipBeforeAnyResize(bool fillWithChild)
+    {
+        var surface = ProbeSurface();
+        surface.Shape = new CutCornerShape { TopStart = new(24, RelativeUnit.Absolute) };
+        surface.BorderBrush = Brushes.Red;
+        surface.BorderThickness = new Thickness(6);
+        surface.Background = fillWithChild ? Brushes.Lime : Brushes.Blue;
+        if (fillWithChild) surface.Child = new Border { Background = Brushes.Blue };
+        var window = Show(surface);
+        try
+        {
+            foreach (var rtl in new[] { false, true, false })
+            {
+                window.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                window.UpdateLayout();
+                Assert.Equal(new Size(100, 50), surface.Bounds.Size);
+                using var frame = window.CaptureRenderedFrame()!;
+                int X(int x) => rtl ? 159 - x : x;
+                // TopStart is cut along x+y=24 in surface coordinates. The diagonal
+                // stroke moves with it, while TopEnd remains square.
+                Assert.Equal((255, 255, 255), PixelAt(frame, X(32), 57));
+                Assert.Equal((255, 0, 0), PixelAt(frame, X(43), 68));
+                Assert.Equal((0, 0, 255), PixelAt(frame, X(116), 68));
+                Assert.Equal((255, 0, 0), PixelAt(frame, X(127), 57));
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void StaticAsymmetricCorners_NormalizeAgainstEachNewSize()
     {
