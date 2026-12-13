@@ -14,6 +14,11 @@ namespace Material3Expressive.Components;
 /// <summary>A controlled horizontal keyline carousel with multi-browse, uncontained and centered hero arrangements.</summary>
 public partial class HorizontalCarousel : ItemsControl
 {
+    public static readonly StyledProperty<bool> IsPrefetchEnabledProperty =
+        AvaloniaProperty.Register<HorizontalCarousel, bool>(nameof(IsPrefetchEnabled));
+    /// <summary>Prepare one additional page in the direction of motion. Off by default,
+    /// matching the desktop platform scheduler. Templates may be instantiated before display.</summary>
+    public bool IsPrefetchEnabled { get => GetValue(IsPrefetchEnabledProperty); set => SetValue(IsPrefetchEnabledProperty, value); }
     public static readonly StyledProperty<CarouselVariant> VariantProperty = AvaloniaProperty.Register<HorizontalCarousel, CarouselVariant>(nameof(Variant));
     public static readonly StyledProperty<double> ItemWidthProperty = AvaloniaProperty.Register<HorizontalCarousel, double>(nameof(ItemWidth), double.NaN,
         validate: value => double.IsNaN(value) || double.IsFinite(value) && value > 0);
@@ -80,6 +85,11 @@ public partial class HorizontalCarousel : ItemsControl
         position = pending; _pendingPosition = null; return true;
     }
 
+    // Let the staged template resolve resources without attaching a visual,
+    // creating a focus target, or adding an extra page to the layout.
+    internal void AttachForPrefetch(Control child) => LogicalChildren.Add(child);
+    internal void DetachPrefetch(Control child) => LogicalChildren.Remove(child);
+
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) => new CarouselItem();
     protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey) => NeedsContainer<CarouselItem>(item, out recycleKey);
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -105,6 +115,11 @@ public partial class HorizontalCarousel : ItemsControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == ScrollOffsetProperty) { _pendingPosition = null; _panel?.InvalidateArrange(); }
+        else if (change.Property == IsPrefetchEnabledProperty)
+        {
+            _panel?.ResetPrefetch();
+            _panel?.InvalidateArrange();
+        }
         else if (change.Property == VariantProperty || change.Property == ItemWidthProperty || change.Property == ItemSpacingProperty ||
             change.Property == MinSmallItemWidthProperty || change.Property == MaxSmallItemWidthProperty ||
             change.Property == ContentPaddingProperty || change.Property == FlowDirectionProperty)
@@ -316,8 +331,11 @@ public partial class HorizontalCarousel : ItemsControl
 
     private CarouselPanel RequirePanel() => _panel is { Strategy.IsValid: true } panel ? panel
         : throw new InvalidOperationException("Lay out the carousel at a finite width before scrolling to an item.");
+    internal float FlingGestureDelta { get; private set; }
+
     private void CancelScroll()
     {
+        FlingGestureDelta = 0;
         _bringRequests.Clear();
         _bringingIntoView = false;
         _trackingFocusedChild = false;
@@ -359,6 +377,7 @@ public partial class HorizontalCarousel : ItemsControl
         _animationScope = scope;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _scrollCancellation = cancellation;
+        FlingGestureDelta = gestureDelta;
         SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
         return Run();
 
@@ -381,6 +400,7 @@ public partial class HorizontalCarousel : ItemsControl
                 {
                     SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
                     _scrollCancellation = null; _animationScope = null;
+                    FlingGestureDelta = 0;
                     SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
                 }
                 cancellation.Dispose(); scope.Dispose();

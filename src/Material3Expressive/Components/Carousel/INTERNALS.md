@@ -88,7 +88,13 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
 
-MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。自动预取、程序式二维焦点搜索与通用页状态保存仍属缺口。
+MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。程序式二维焦点搜索与通用页状态保存仍属缺口。
+
+### 预取（本轮授权）
+
+Core 的 `PrefetchScheduler.skiko.kt` 在桌面委托给 `NoOpPlatformPrefetchScheduler`，所以保持默认关闭。开启后按固定 `PagerState.kt` 的 `notifyPrefetch` 对超过半个物理像素且符合释放手势方向的滚动，越过已放置范围再取一页。MultiBrowse 和 Hero 的常驻范围各多两页，Uncontained 无额外常驻页。`PageRange` 同时用于布局、焦点和预取。桌面没有 Compose 的帧预算，按预计下一步能否到达页边缘选择 Background 或 Loaded，手势方向仅在本次释放期间有效。
+
+[CarouselPanel.Prefetch.cs](CarouselPanel.Prefetch.cs) 在逻辑树中准备和测量，不创建可见或可聚焦副本。方向、集合、约束或宿主改变时释放无效请求。到达预取页时重用原容器，放置后照常通知 Prepared。应用若依赖模板只在正常布局时创建，可保留默认值。测试覆盖反向、关闭、换源、卸载、准备期间取消及模板复用。
 
 `IScrollProvider` 将大、小增减都映射为一项分页，百分比映射到逻辑滚动范围。分页消费 Pager 的 `calculateDistanceTo`，与 CarouselState 程序导航的距离独立。禁用用户滚动隐藏该 provider，禁用控件拒绝操作。
 

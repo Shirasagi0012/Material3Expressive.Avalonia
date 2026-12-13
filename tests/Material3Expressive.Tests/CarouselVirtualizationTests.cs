@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -235,6 +236,112 @@ public class CarouselVirtualizationTests
             Assert.Equal(0, carousel.MaximumScrollOffset);
             items.Add(55); Flush(window);
             Assert.Equal(55, carousel.ContainerFromIndex(0)!.DataContext);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(CarouselVariant.Uncontained)]
+    [InlineData(CarouselVariant.MultiBrowse)]
+    public void PrefetchPremeasuresOnePageWithoutRealizingItAndReusesItsTemplate(CarouselVariant variant)
+    {
+        var carousel = Create(variant);
+        var built = new List<Border>();
+        carousel.ItemTemplate = new FuncDataTemplate<int>((item, _) =>
+        {
+            var content = new Border { Tag = item, Height = 76, Width = 100, Focusable = true };
+            built.Add(content);
+            return content;
+        });
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            carousel.ScrollOffset = 40;
+            Flush(window);
+            var last = carousel.GetRealizedContainers().Max(carousel.IndexFromContainer);
+            Assert.DoesNotContain(built, item => Equals(item.Tag, last + 1));
+
+            carousel.IsPrefetchEnabled = true;
+            Flush(window);
+            carousel.ScrollOffset = 60;
+            Flush(window);
+            last = carousel.GetRealizedContainers().Max(carousel.IndexFromContainer);
+            var next = Assert.Single(built, item => Equals(item.Tag, last + 1));
+            Assert.True(next.IsMeasureValid);
+            Assert.Equal(76, next.DesiredSize.Height);
+            Assert.Null(TopLevel.GetTopLevel(next));
+            Assert.False(next.Focus());
+            Assert.Null(carousel.ContainerFromIndex(last + 1));
+            Assert.DoesNotContain(built, item => Equals(item.Tag, last + 2));
+
+            carousel.ScrollToItem(last + 1);
+            Flush(window);
+            Assert.Same(window, TopLevel.GetTopLevel(next));
+            Assert.Same(next, Assert.Single(built, item => Equals(item.Tag, last + 1)));
+            Assert.NotNull(carousel.ContainerFromIndex(last + 1));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PrefetchCancelledWhilePreparingDoesNotOrphanAContainer()
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.IsPrefetchEnabled = true;
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            CarouselItem? cancelled = null;
+            carousel.PreparingContainer += (_, args) =>
+            {
+                if (args.Index != 8) return;
+                carousel.IsPrefetchEnabled = false;
+                cancelled = (CarouselItem)args.Container;
+            };
+            carousel.ScrollToItem(6); Flush(window);
+            Assert.NotNull(cancelled);
+            Assert.Null(cancelled.Parent);
+            Assert.Null(cancelled.Content);
+            Assert.DoesNotContain(cancelled, carousel.GetLogicalChildren());
+            carousel.ScrollToItem(8); Flush(window);
+            Assert.Equal(8, carousel.ContainerFromIndex(8)!.DataContext);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PrefetchClearsStalePagesOnReversalMutationAndDetach()
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.IsPrefetchEnabled = true;
+        var source = new ObservableCollection<int>(Enumerable.Range(0, 20));
+        carousel.ItemsSource = source;
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            IEnumerable<CarouselItem> StagedContainers() => carousel.GetLogicalChildren().OfType<CarouselItem>()
+                .Where(item => !carousel.GetRealizedContainers().Contains(item));
+            int[] Staged() => StagedContainers().Select(item => (int)item.DataContext!).ToArray();
+            Assert.Empty(Staged());
+            carousel.ScrollToItem(6); Flush(window);
+            Assert.Equal([8], Staged());
+            carousel.ScrollOffset -= 8; Flush(window);
+            Assert.Equal([4], Staged());
+            source[4] = 99; Flush(window);
+            Assert.Empty(Staged());
+            carousel.ScrollOffset -= 8; Flush(window);
+            Assert.Equal([99], Staged());
+            carousel.IsPrefetchEnabled = false;
+            Assert.Empty(Staged());
+            carousel.IsPrefetchEnabled = true; Flush(window);
+            carousel.ScrollOffset += 8; Flush(window);
+            var staged = Assert.Single(StagedContainers());
+            Assert.Null(TopLevel.GetTopLevel(staged));
+            var active = carousel.GetRealizedContainers().ToArray();
+            window.Content = null; Flush(window);
+            Assert.Empty(Staged());
+            Assert.Null(staged.Parent);
+            Assert.Equal(active, carousel.GetRealizedContainers());
         }
         finally { window.Close(); }
     }

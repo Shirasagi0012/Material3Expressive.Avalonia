@@ -65,7 +65,10 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
             owner.Publish(MaxOffset / _density, current, fraction);
         }
         var cross = Math.Max(0, availableSize.Height - padding.Top - padding.Bottom);
-        _pageConstraint = new Size(_pageSize / _density, cross);
+        var constraint = new Size(_pageSize / _density, cross);
+        if (_pageConstraint != constraint || previousWidth != space / _density || previousStride != PageStride ||
+            previousDensity != _density || !Strategy.IsValid) ResetPrefetch();
+        _pageConstraint = constraint;
         RealizePages((float)owner.ScrollOffset * _density, _pageConstraint);
         if (previousWidth is { } oldWidth) owner.TrackFocusOnResize(oldWidth, space / _density);
         _measuredCrossAxis = _realized.Values.Select(child => child.DesiredSize.Height).DefaultIfEmpty(0).Max();
@@ -277,6 +280,7 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
             }
         }
         HasCompletedLayout = true;
+        if (owner.IsPrefetchEnabled) UpdatePrefetch(scroll, strategy.AvailableSpace);
         return finalSize;
     }
 }
