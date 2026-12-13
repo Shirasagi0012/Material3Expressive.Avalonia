@@ -59,6 +59,12 @@
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Effects" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}" />
             <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
+            <!-- Day and Year set the Text color independently of Surface.contentColorFor.
+                 Observe the animated solid brush itself, including changes in-place. -->
+            <Style Selector="^ /template/ m3|MaterialSurface">
+                <Setter Property="StateLayerBrush"
+                        Value="{m3:ContentColorFor BackgroundProperty=Background.Color, AmbientContentColor={Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type m3:DateCellButton}}}}" />
+            </Style>
             <Setter Property="ContainerColor" Value="#00000000" />
             <Setter Property="LabelColor"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateUnselectedLabelTextColor}}" />

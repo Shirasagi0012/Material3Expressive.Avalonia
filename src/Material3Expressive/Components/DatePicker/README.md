@@ -166,6 +166,10 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 
 ## 选择颜色与动效
 
+本轮授权补上日期与年份的悬停、聚焦和按压反馈。未选中单元使用选择器的 `Foreground` 作为环境色，
+选中背景匹配主题色时使用它的对应内容色。自定义主题如需撤回反馈，可在日期单元模板内将
+`MaterialSurface.StateLayerBrush` 设为透明。
+
 改变 `SelectedDate`、`SelectedRange` 或在年份面板打开时改变 `DisplayedMonth`，已呈现的单元会按 Material 动效更新。年份的文字和底色分别过渡；范围内日期立即换色。禁用日期的选中文字和填充分开合成。Catalog 的 “Change selected day” 可反复切换选中日期。
 
 ## 限制

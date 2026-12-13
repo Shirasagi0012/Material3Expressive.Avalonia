@@ -185,6 +185,18 @@ DayOfWeek.NARROW 和 FULL，沿用 `scripts/ExportDesktopDates.java --check`。�
 `DayGridKeepsSevenColumnsSixRowsAndUsesIndependentCellDimensions` 保留原先格宽与行高的断言，
 改正旧测试在换行处预留 2 DIP、用标签布局间距代替选区公式的预期。
 
+## 日期与年份的反馈色（本轮授权）
+
+固定 Day 和 Year 分别设置 Text 的颜色，外面的可选 Surface 仍取 `contentColorFor(containerColor)`。
+旧主题仅打开交互，Surface 没有状态层画刷，导致即使 Hover 已进入也没有反馈。两种模板共用
+`MaterialDateDayTheme` 的状态层样式。观察动画画刷的 Color，在背景无法映射到角色时回退到
+单元外层的环境色，保留日期文字独立动画。`DateCellColorTests` 验证年、日、换色与取消选择。
+
+在 `date-year-grid.wheel.ltr/rtl` 的 1664 ms 样本，(190,304) DIP 处的悬停从完全缺失变为
+Core #D9D4DD / 本地 #DBD6E0。Core 裸根提供黑色，本地默认使用选择器 OnSurface，延续桌面环境色约定。
+本地打开年份后可立即按方向键，首个获得焦点的选中年份现在也绘制焦点层。Core 该次没有自动聚焦，
+所以焦点层所在区域仍有明显差异。保留可见焦点和原比较结果。
+
 ## 日历文字与范围标题（本轮授权）
 
 `DatePicker.kt` 的 Day、Year 和 WeekDays 使用居中的 Text。原生日历模板采用 TextBlock 的行高、
