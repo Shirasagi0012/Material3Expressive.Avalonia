@@ -19,6 +19,38 @@ namespace Material3Expressive.Tests;
 
 public class MaterialShapeTests
 {
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CapturedShapeKeepsItsLogicalUnitsAndCurvesWhenTheSourceChanges(FlowDirection direction)
+    {
+        var percent = new RelativeScalar(.42, RelativeUnit.Relative);
+        var cut = new CutCornerShape(12) { TopStart = percent };
+        var round = new RoundedCornerShape(12) { TopEnd = percent };
+        var polygon = new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan, 16);
+        foreach (var shape in new MaterialShape[] { cut, round, polygon })
+        {
+            var smaller = new Size(40.75, 31);
+            var larger = new Size(140.5, 83);
+            var before = shape.CreateOutline(smaller, direction, 1.25);
+            var after = shape.CreateOutline(larger, direction, 1.25);
+            var writer = shape.CaptureOutline(direction, 1.25)!;
+            switch (shape)
+            {
+                case CutCornerShape: cut.TopStart = new(0, RelativeUnit.Absolute); break;
+                case RoundedCornerShape: round.TopEnd = new(0, RelativeUnit.Absolute); break;
+                case RoundedPolygonShape: polygon.StartAngle = 90; break;
+            }
+            Assert.NotEqual(before.ToString(), shape.CreateOutline(smaller, direction, 1.25).ToString());
+            foreach (var (size, expected) in new[] { (smaller, before), (larger, after) })
+            {
+                var outline = new PathGeometry { FillRule = expected.FillRule };
+                using (var path = outline.Open()) writer(path, new Rect(size));
+                Assert.Equal(expected.ToString(), outline.ToString());
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void PolygonOutlineCentersWithoutNormalizingOrMirroringItsSource()
     {

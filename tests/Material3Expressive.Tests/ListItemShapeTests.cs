@@ -138,10 +138,10 @@ public class ListItemShapeTests
     public void MixedFamilyInterpolationUsesHalfwayEndpointAndPreservesCapturedFamily()
     {
         CornerShape round = new CornerShape.Defined(new CornerRadius(8));
-        CornerShape cut = CornerShape.Cut.From(new CutCornerShape(20));
+        CornerShape cut = CornerShape.FromMaterialShape(new CutCornerShape(20))!;
         Assert.Same(round, CornerShape.Interpolate(round, cut, .49f));
         Assert.Same(cut, CornerShape.Interpolate(round, cut, .5f));
-        var otherCut = CornerShape.Cut.From(new CutCornerShape(4));
+        var otherCut = CornerShape.FromMaterialShape(new CutCornerShape(4))!;
         var captured = CornerShape.Interpolate(cut, otherCut, .25f);
         Assert.True(captured.IsCut); Assert.Equal(new CornerRadius(16), captured.Resolve(new Size(120, 64)));
         Assert.Same(captured, CornerShape.Interpolate(captured, round, .49f));
