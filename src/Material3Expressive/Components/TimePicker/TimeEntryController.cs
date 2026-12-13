@@ -105,6 +105,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 foreach (var draft in _drafts)
                 {
                     draft.Text = null;
+                    draft.Pending = false;
                     draft.IsValid = true;
                 }
                 Update(true);
@@ -187,6 +188,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
 
     private void SelectPeriod(int period)
     {
+        if (_drafts[0].Pending && _fields[0] is TextBox hour) InputChanged(hour, 0);
         if (_drafts[0].IsValid && IsPm != (period == 1)) SetHour(Value.Hour % 12 + period * 12);
     }
 
@@ -205,6 +207,10 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
     private void Build()
     {
         if (_body is null) return;
+        // Replacing the visual editors cancels their posted notifications. Commit
+        // only edits still owned by this state before rebuilding the template.
+        for (var i = 0; i < _fields.Length; i++)
+            if (_drafts[i].Pending && _fields[i] is TextBox box) InputChanged(box, i);
         _updating = true;
         try
         {
@@ -354,15 +360,8 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 if (!Is24Hour)
                     for (int i = 0; i < 2; i++)
                     {
-                        int period = i;
-                        var button = new TimePeriodButton {
-                            Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
-                            MinWidth = 0
-                        };
+                        var button = CreatePeriod(i);
                         button.Classes.Add("side-control");
-                        button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
-                        button.Click += (_, _) => SelectPeriod(period);
-                        _periods[i] = button;
                         side.Children.Add(button);
                     }
                 _togglePresenter!.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -394,17 +393,11 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 BindDimension(periods, StackPanel.SpacingProperty, periodSpacing);
                 for (int i = 0; i < 2; i++)
                 {
-                    int period = i;
-                    var button = new TimePeriodButton {
-                        Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
-                        Padding = new Thickness(0), MinWidth = 0
-                    };
+                    var button = CreatePeriod(i);
+                    button.Padding = new Thickness(0);
                     BindDimension(button, Control.HeightProperty, x => _horizontal ? x[0] : (x[0] - x[1]) / 2, periodHeight, periodSpacing);
                     BindDimension(button, Control.WidthProperty, x => _horizontal ? (x[0] - x[1]) / 2 : x[0], periodWidth, periodSpacing);
-                    button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
-                    button.Click += (_, _) => SelectPeriod(period);
                     if (kind == TimeEntryKind.Dial) button.GotFocus += (_, _) => _clock?.SetDialFocusable(false);
-                    _periods[i] = button;
                     periods.Children.Add(button);
                 }
 
@@ -433,6 +426,20 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
 
         Update();
         if (kind == TimeEntryKind.Input) FocusSelectedInput();
+    }
+
+    private TimePeriodButton CreatePeriod(int index)
+    {
+        var button = new TimePeriodButton { MinWidth = 0 };
+        button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
+        button.Click += (_, _) => SelectPeriod(index);
+        _periods[index] = button;
+        return button;
+    }
+
+    internal void RefreshCulture()
+    {
+        if (_body is not null) Update();
     }
 
     private void Update(bool syncInputs = false)
@@ -464,6 +471,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             for (int i = 0; i < 2; i++)
                 if (_periods[i] is { } period)
                 {
+                    period.Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM");
                     period.SetCurrentValue(ToggleButton.IsCheckedProperty, IsPm == (i == 1));
                     period.Classes.Set("selected", IsPm == (i == 1));
                     period.ZIndex = IsPm == (i == 1) ? 0 : 1;

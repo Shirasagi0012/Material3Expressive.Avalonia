@@ -27,6 +27,20 @@
 | 自动字号与省略 | `3f5754ed` 修复原生折叠仍报告完整源长度时漏报溢出，4 项复验通过。`text-auto-size.custom.ellipsis` 的三档试排溢出标志一致。固定 Core `SkikoParagraph.isLineEllipsized` 恒为 false，保留本地实际省略状态及窄宽度下较小字号。[取舍](../src/Material3Expressive/Components/Text/INTERNALS.md#自定义选择策略) |
 | 表面和按钮的双向依赖 | `96160aa9` 由按钮宿主指定高度配置，Surface 只持有当次挂载的播放对象。24 项回归通过，覆盖自定义模板、空配置、旧挂载释放、形变和光学居中。[职责](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
 | 应用栏、搜索栏和 Scaffold 的环 | `380a3ded` 把主视口和栏的组合归到 Scaffold。新增 `ComponentDependencyTests` 先报告 AppBar → SearchBar → AppBar，修复后含此检查的 15 项通过。当前检查可定位的编译类型不再有组件间环或 Foundation 到组件的反向引用。[范围与入口](ARCHITECTURE.md#整体分层与目录职责) |
+| 导航抽屉开合与中断 | 本轮授权 [8f751440](../src/Material3Expressive/Components/NavigationDrawer/INTERNALS.md#指针输入与生命周期) 恢复 Modal 和 Dismissible 滑动。保留 IsSwipeEnabled=false 兼容入口。原先偏移错误的开关、快速、回退、RTL 五组现在达标，切换方向只有未送帧的 changed 几何不同，保留平台同步镜像与命中。鼠标、模拟触摸、换绑、卸载和子控件回归通过。 |
+| 侧滑删除抢占捕获 | `8f751440` 将竞争规则收回 [HorizontalDrag](../src/Material3Expressive/Foundation/Input/HorizontalDrag.cs)，保留行按钮与抽屉按钮各自的起拖策略。`DescendantOwningPartOfAPressKeepsTheRestOfIt` 三例先失败后通过，嵌套拖动被 Snap 打断的两例通过。原有禁用中断、反向和 RTL 三组消除双端精确相同。 |
+| 搜索栏未送帧与 RTL | 本轮授权保留原生属性、布局及命中同步生效。`145de1c2` 形状场景的 24 个非帧快照仍有差异，32/64/96ms 形状一致。`search-bar-gap.dynamic.anchor` 送帧前移动和改宽可见，在 16/32ms 几何一致。RTL 有罩静态场景外框一致，原始角点顺序反映镜像，保留独立四角测量。 |
+| 搜索结果滑出 | `305d17ef` 由 AnimatedVisibility 的 AfterFrame 提交驱动。原 1088ms 的 4.5 DIP 误差消除，gap-default 开关和反转达到原门限。 |
+| 应用栏关闭时胶囊 | `305d17ef` 统一可见性表达式和图层提交，7 项定向通过。新增 `search-layer-alpha` 直接验证图层。固定 Core 在应用栏先挂载时，1040/1088ms 请求隐藏仍保留不透明层；仅调换挂载顺序的 `popup-first` 18 个样本完全一致。保留 [本地顺序无关的行为](../src/Material3Expressive/Components/SearchBar/INTERNALS.md) 与原始失败对照。 |
+| 下拉字段展开与箭头 | `459ea1ce` 按 SideEffect 提交展开产生的焦点交互，键盘焦点仍同步转移。18 项含首帧前返回与卸载通过。只读 String 和可编辑 state 的标签动画均达标，图标正反向切换精确相同。[迁移说明](../src/Material3Expressive/Components/ExposedDropdownMenu/README.md) |
+| 区域日期和历法 | `c4ab310a` 按固定 JDK 核对和历、佛历、民国、乌姆古拉和地区覆盖。12 项先失败，单日与范围等 36 项通过，新增空地区模式后相关 11 项通过，六表可复现。保留和历纯数字输入用四位公历年，空标题与读屏提示逐样式查找同历法父语言。上游未支持的历法回退当地公历。[迁移](../src/Material3Expressive/Components/DatePicker/README.md#历法与地区覆盖) |
+| 年份网格与键盘 | `861073d2` 修复 Tab 跳回离屏年份和初次布局抢回焦点。两项先失败，相关 9 项通过，全部禁选及正反向 5 项复验通过。`date-keyboard.year-grid.ltr/rtl` 在显式聚焦 2024 时一致。按固定 YearPicker 的 requestFocus 意图保留本地打开即聚焦、方向键和 Enter 选择，固定参考打开未聚焦年份，方向键后仍为 2024。[键盘取舍](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) |
+| 月历、月份标签和翻月锚点 | `893fb22f` 消除重复边距造成的首尾各 9 DIP 误差与箭头 4 DIP 偏移。原 320 DIP 被撑至 360 的窄月历已按约束布局。3 项先失败，布局等 13 项、地区及滚动 22 项通过。`date-month-navigation` 同字体的宽窄和 RTL 初始测量全部相同，默认系统字体标签宽度仍为 93 / 92 DIP。未宣称整图一致。[宽度和标题迁移](../src/Material3Expressive/Components/DatePicker/README.md#月历宽度与标题迁移) |
+| 校验中模板名称不再更新 | `d09671d3` 移除布局对象反复写入低优先级名称的路径。普通输入框最小复现两项先失败，含密码和时间联动的 9 项通过。[优先级与复现](../src/Material3Expressive/Components/TextField/INTERNALS.md#自动化名称和帮助的优先级) |
+| 切换区域与时间草稿 | `98c6d1ee` 保留待处理分钟，更新当前语言的名称、错误和生成内容。3 项先失败，直接与共享状态、模板重建等 25 项通过。保留 [显式刷新](../src/Material3Expressive/Components/TimePicker/README.md) 和外部更新实际分量的路径，固定 Core 在 `time-input-presentation.digits.ar-eg/fa-ir` 可保留旧语言和未更新的编辑值。 |
+| 时间侧栏与时段选择 | `98c6d1ee` 统一时段按钮创建，两个 press 场景在 97000µs 均为 14 时。保留原生选择与小时同步变更，参考 112000µs 才显示已选 PM。RTL 保留本地四角顺序，原始盒和中心一致。[验证范围](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#时段释放帧与-rtl) |
+| 时间对话框环境色 | `98c6d1ee` 保留主题 OnSurface。显式同色下，自定义背景深色和透明背景浅色两例精确一致。默认根有黑色与 #1D1B20 的差异。[局部设置](../src/Material3Expressive/Components/TimePickerDialog/README.md#环境内容色) |
+| 语言选择与漏译 | `b3ce410c` 合并两条语言链，补回 as、in、is 共 45 条窗格文案，修复立陶宛语分钟占位符和 zh-Hant-HK 搜索及面板默认值。7 项先失败，真实控件和共享路径 36 项通过。[只读脚本](ARCHITECTURE.md#桌面翻译) 已按锁定 Core 的两组源码核对六份独立译表。[兼容与回退](DECISIONS.md#48-桌面语言选择和数字占位符) |
 
 ### 两条独立修改路径
 
@@ -41,8 +55,6 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **展开中的搜索窗口** | `search-shape.dynamic` 的 partial、替换、关闭、重开等未送帧样本仍有差异，需区分属性生效和绘制提交。另查 `search-app-bar` 的 contained 关闭帧，进度相同时 Core 仍可能多画一帧胶囊。ExposedDropdownMenu 的程序展开另有标签／箭头中间帧差异。[下拉字段](../src/Material3Expressive/Components/ExposedDropdownMenu/INTERNALS.md) · [形状与弹层用例](../src/Material3Expressive/Components/SearchBar/INTERNALS.md) |
-| **日期时间** | TimeInput 切区前已有的错误文案在两端刷新时机不同。日期用例需分别核对年份列表初始焦点、月份标签几何及显式非 ISO 历法回退；时间侧栏比较 RTL 四角和释放帧的选择状态。[DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) · [TimePicker](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
 | **滚动释放和反向** | PullToRefresh 回弹中卸载的末值、刷新切换的 Crossfade，以及自动宿主正文惯性需分别比较状态、图层和重复捕获。Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[PullToRefresh](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | **导航、工具栏与指示器** | `tab-indicator-layout` 和 `tab-row-scroll-state` 比较重定向、替换状态后的中间帧。AppBar 的溢出提示换源、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[TabRow](../src/Material3Expressive/Components/TabRow/INTERNALS.md) · [AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
 | **窗格返回、锚点释放与面板缩放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。BottomSheet 的中断 offset 与越界缩放保留 Float/Double 的严格数值差。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) · [BottomSheet](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
@@ -53,14 +65,14 @@
 
 | 范围 | 待确认的边界 |
 | --- | --- |
-| 导航抽屉滑动开合（已暂停） | Modal 与 Dismissible 暂停容器滑动开合和按下接管动画，以保留子控件的原生输入。若重新设计手势仲裁，先验证 Slider 轨道拖动、文本选择和遮罩拖离取消。程序开合、键盘和宿主预测返回各有独立入口。[抽屉用法](../src/Material3Expressive/Components/NavigationDrawer/README.md) · [输入回归](../tests/Material3Expressive.Tests/NavigationDrawerTests.cs) |
 | 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。Pager 的设备专用滚轮元数据、触控板惯性与跨组件嵌套滚动仍缺入口。经典 Carousel 还缺自动预取、程序式二维焦点搜索和通用页状态保存，MultiAspect 的遮罩尚未接入 SmoothScroll 合成线程。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 | 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
-| 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。时间对话框的根环境内容色涉及整个主题，应先比较默认环境和显式同色的用例。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) · [TimePickerDialog](../src/Material3Expressive/Components/TimePickerDialog/INTERNALS.md) |
+| 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 
 ## 参考端与实机验证边界
 
+- **拖动中换绑抽屉的双端验证。** 单独准备 `navigation-drawer-gesture.dynamic.modal.state.ltr` 可复现固定参考 `fling → settle → requireOffset` 在布局前抛错。保留原用例，参考制品能捕获此状态后复查四种容器与方向组合。本地旧输入隔离已由 [NavigationDrawerTests](../tests/Material3Expressive.Tests/NavigationDrawerTests.cs) 验证。
 - **参考端无法给出稳定结果的场景。** 固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。窗格入场首帧可能缺少可配对的 Core 节点，应读作未比较。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
 - **触屏、笔、触控板及系统返回。** 在目标设备上测试边缘命中、捕获取消和返回手势。嵌套下拉已有首次 Escape／返回先关菜单、再次输入才按模态策略处理的窗口路由回归；需在实际系统输入链验证同一顺序。[嵌套下拉回归](../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs) · [时间输入](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
 - **系统 IME 与辅助技术。** 用实际输入法检查预编辑、候选窗、选区和提交；用屏幕阅读器检查弹层焦点、动作和播报。平台适配器与 automation peer 测试只覆盖程序可观测的部分。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md)

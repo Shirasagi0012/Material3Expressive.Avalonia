@@ -271,14 +271,6 @@
     "BottomSheetExpandDescription": "Meluaskan sheet bawah",
     "CloseSheet": "Tutup sheet"
   },
-  "id": {
-    "BottomSheetPaneTitle": "Sheet Bawah",
-    "BottomSheetDragHandleDescription": "Handel geser",
-    "BottomSheetPartialExpandDescription": "Menciutkan sheet bawah",
-    "BottomSheetDismissDescription": "Menutup sheet bawah",
-    "BottomSheetExpandDescription": "Meluaskan sheet bawah",
-    "CloseSheet": "Tutup sheet"
-  },
   "is": {
     "BottomSheetPaneTitle": "Blað neðst",
     "BottomSheetDragHandleDescription": "Dragkló",
@@ -296,14 +288,6 @@
     "CloseSheet": "Chiudi il foglio"
   },
   "iw": {
-    "BottomSheetPaneTitle": "גיליון תחתון",
-    "BottomSheetDragHandleDescription": "נקודת אחיזה לגרירה",
-    "BottomSheetPartialExpandDescription": "כיווץ הגיליון התחתון",
-    "BottomSheetDismissDescription": "סגירת הגיליון התחתון",
-    "BottomSheetExpandDescription": "הרחבת הגיליון התחתון",
-    "CloseSheet": "סגירת הגיליון"
-  },
-  "he": {
     "BottomSheetPaneTitle": "גיליון תחתון",
     "BottomSheetDragHandleDescription": "נקודת אחיזה לגרירה",
     "BottomSheetPartialExpandDescription": "כיווץ הגיליון התחתון",

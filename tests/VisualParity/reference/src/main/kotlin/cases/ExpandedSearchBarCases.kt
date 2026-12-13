@@ -29,7 +29,7 @@ import kotlinx.serialization.Serializable
     val hostWidth:Int=420,val hostHeight:Int=600,val contentHeight:Double=40.0,val inputWidth:Double=360.0,
     val inputHeight:Double=56.0,val custom:Boolean=false,val action:String="none",val motion:String="default",val anchor:Boolean=true,
     val tonalElevation:Double=0.0,val shadowElevation:Double=0.0,val gap:Boolean=false,val noScrim:Boolean=false,val fullScreen:Boolean=false,val insets:Boolean=false,val contained:Boolean=false,val filledInput:Boolean=false,val appBar:Boolean=false,val shape:String="none",val dropdownShape:String="none",val stableShapeDefaults:Boolean=false,
-    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24,val platformWidth:Boolean=false,val consumeOutside:Boolean=true,val query:String?=null)
+    val dismissOnEscape:Boolean=true,val dismissOnPointerOutside:Boolean=true,val enableDismissalAfterAttempt:Boolean=false,val clippingEnabled:Boolean=false,val anchorTop:Int=24,val platformWidth:Boolean=false,val consumeOutside:Boolean=true,val query:String?=null,val popupFirst:Boolean=false)
 
 @ParitySuite("expanded-search-bar")
 class ExpandedSearchBarCases {
@@ -98,6 +98,14 @@ class ExpandedSearchBarCases {
                                         .onPointerEvent(PointerEventType.Release) { releases++ }
                                         .onPointerEvent(PointerEventType.Scroll) { wheels++ }
                                         .clickable(interactionSource = null, indication = null) { clicks++ })
+                                @Composable fun ContainedPopup() = ExpandedFullScreenContainedSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
+                                    properties=dialogProperties,
+                                    collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=if(c.custom)colors else SearchBarDefaults.containedColors(state),
+                                    windowInsets={if(c.insets)WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)else WindowInsets(0)},
+                                    tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
+                                    Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
+                                }
+                                if(c.contained && c.popupFirst) ContainedPopup()
                                 if(anchor)Box(Modifier.padding(start=x.dp,top=y.dp)) {
                                     if(c.appBar) AppBarWithSearch(
                                         state=state,inputField={ field(Modifier,inputWidth) },
@@ -108,12 +116,8 @@ class ExpandedSearchBarCases {
                                         shape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
                                         tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp)
                                 }
-                                if(c.contained) ExpandedFullScreenContainedSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
-                                    properties=dialogProperties,
-                                    collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=if(c.custom)colors else SearchBarDefaults.containedColors(state),
-                                    windowInsets={if(c.insets)WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)else WindowInsets(0)},
-                                    tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
-                                    Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
+                                if(c.contained) {
+                                    if(!c.popupFirst) ContainedPopup()
                                 } else if(c.fullScreen) ExpandedFullScreenSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=dialogProperties,
                                     collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
@@ -152,7 +156,11 @@ class ExpandedSearchBarCases {
                     if(c.appBar) points.add(ProbePoint("app-bar-state","search-app-bar-state","state",listOf(
                         flag("full-screen",state.expandsToFullScreen),
                         flag("search-visible",!state.expandsToFullScreen || state.currentValue==SearchBarValue.Collapsed || state.targetValue==SearchBarValue.Expanded,
-                            definition="search.visibility.requested", source="AppBarWithSearch isVisible expression (not retained raster alpha)"))))
+                            definition="search.visibility.requested", source="AppBarWithSearch isVisible expression"),
+                        number("search-layer-alpha", generateSequence(checkNotNull(bar.coordinates)) { it.parentCoordinates }
+                            .filter { parity.field(it,"layer") != null }
+                            .fold(1f) { alpha, coord -> alpha * (parity.field(coord,"lastLayerAlpha") as Float) }.toDouble(),
+                            "ratio", category="motion", definition="search.visibility.layer-alpha", source="collapsedCoords ancestor layers"))))
                     if(presented) {
                         points.add(ProbePoint("popup","expanded-search-bar","state",popup.geometry()))
                         points.add(ProbePoint("input","input-slot","popup",input.geometry()))

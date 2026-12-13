@@ -20,7 +20,7 @@
 - 程序化动画持有 dragTarget，普通 fling 使用无目标 anchoredDrag。CurrentValue 在半程更新，SettledValue 在提交时更新，取消拖动以零速度 settle。
 - 尺寸或方向变化在重组对应帧先采样已有动画，再提交锚点并从最新 offset 重启。ResetAsync / DismissAsync 直接取得互斥操作。
 - 背景匹配最终布局，前景决定自然尺寸并独立移动。背景槽按 BadgedBox 的 presenter 注册与 LogicalChildren 模式维护 DataContext 和父级归属。
-- 状态持有窗口子作用域，控件另持配置和回调作用域。状态替换、卸载与调用者取消结束旧操作。Bubble 阶段处理移动，保留子控件消费优先级；按下可立即打断程序化动画，尚未开始拖动时保留子按钮点击。
+- 状态持有窗口子作用域，控件另持配置和回调作用域。状态替换、卸载与调用者取消结束旧操作。本轮授权改用 Foundation/Input/HorizontalDrag。原来 Tunnel 阶段登记候选，后续只跳过已消费的单次移动，Slider 轨道和文本选区会丢失捕获。现在按下与移动均在 Bubble 判断，子内容占用一次即退出本次候选。普通行按钮与整行共享按下，仍可点击或转入消除。程序开合被新输入打断时，只有已启动的拖动拥有捕获。恢复旧实现会重现 DescendantOwningPartOfAPressKeepsTheRestOfIt 的三种失败。
 - IsEffectivelyEnabled 变化立即取消捕获并以零速度 settle，覆盖祖先禁用。GesturesEnabled 的取消在下一对应帧处理。
 - 取消候选拖动仅释放本控件拥有的 capture；子 Button 的捕获归子控件所有，父手势开关不合成子按压取消。
 - Dismissed 观察提交状态。初始已消除状态可能在首次测量前通知，此时 direction 可为 Settled；动画提交同帧通知，外部 snap 在后续重组帧通知。卸载、换状态或回到 Settled 撤销待发通知。

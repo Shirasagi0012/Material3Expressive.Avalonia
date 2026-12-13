@@ -450,3 +450,29 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 - [TextField](../src/Material3Expressive/Components/TextField/INTERNALS.md) 使用编辑客户端和显示投影能力，密码框持有敏感状态和揭示策略。共享单行视口只读取排版所需的度量。
 
 上述方向分别由组件本身提供，无需维护全局组件映射。公开接线不需迁移。需要回退时分别撤销对应批次，保留其行为回归。恢复旧的依赖方向会再次触发组件依赖检查。
+
+## 47. 横向锚点拖动的输入归属
+
+本轮授权重审抽屉因抢占子控件输入而暂停滑动的决定。此前消除行在按下的隧道阶段登记，
+跳过已处理的单次移动后仍可能在下一次抢占，原生文本选区、滑块轨道和仅消费首次移动的后代都有失败复现。
+固定 AndroidX 与 Core 的 `AnchoredDraggable.kt` 在主阶段处理拖动。Avalonia 的捕获、Handled 和
+Thumb 的 DragStarted 各有独立语义。现在 `Foundation/Input/HorizontalDrag` 等子控件处理完按下后
+再登记，只跟踪原指针，后代消费移动即退出候选。使用物理 X 与 LSQ2 速度，RTL 只反向一次。
+松手或取消由拥有捕获的状态结算，程序操作先结束旧输入，不能让旧指针改写新状态。
+
+组件单独决定按下共享和接管时机。消除行保留普通行按钮起拖，抽屉仅共享自身遮罩按下。
+抽屉的兼容开关及回归入口见[抽屉](../src/Material3Expressive/Components/NavigationDrawer/INTERNALS.md#指针输入与生命周期)；
+消除行的迁移见[用法](../src/Material3Expressive/Components/SwipeToDismissBox/README.md)。
+
+## 48. 桌面语言选择和数字占位符
+
+本轮授权。原来保留 SearchBar 和 BottomSheet 的 CultureInfo.Parent 规则是为兼容各自的旧行为。
+固定 Core 的 Strings.skiko.kt 和 adaptive 同名入口均以 language 和 region 选表。
+zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜单读中文。
+现按[共享规则](ARCHITECTURE.md#桌面翻译)选一张完整译表，语言别名仅由 MaterialTranslations 处理。
+原表的 id 与 in、he 与 iw 文本完全相同。保留组件分别维护键和翻译的边界。
+匹配原英文名称的自动化脚本应改用稳定 AutomationId，或显式指定 Name。
+
+固定译表 Lt.kt 的 TimePickerMinuteSuffix 只有 %d，桌面 formatString 仅替换带下标的参数。
+本轮授权按实际分钟数朗读，例 `45 min.`。窗格补回反引号函数名对应的 as、in、is 各 15 条文案。
+原调用不变，整组回退可撤销对应译表提交，不单独还原语言选择或别名数据。

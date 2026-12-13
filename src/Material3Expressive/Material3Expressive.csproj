@@ -53,6 +53,10 @@
         <EmbeddedResource Include="Components/*/*Strings.json" />
         <EmbeddedResource Include="Components/DatePicker/MediumDates.tsv" />
         <EmbeddedResource Include="Components/DatePicker/FullDates.tsv" />
+        <EmbeddedResource Include="Components/DatePicker/CalendarDates.tsv" />
+        <EmbeddedResource Include="Components/DatePicker/DesktopMonths.tsv" />
+        <EmbeddedResource Include="Components/DatePicker/JapaneseEras.tsv" />
+        <EmbeddedResource Include="Components/DatePicker/UmmAlQura.tsv" />
         <EmbeddedResource Include="Components/ButtonGroup/ButtonGroupMoreOptions.json" />
         <EmbeddedResource Include="Foundation/Overlays/OverlayStrings.json" />
     </ItemGroup>

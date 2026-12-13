@@ -323,3 +323,12 @@ Avalonia 12.1.5 的窗口合成器会把普通矩形裁剪记录为开启抗锯�
 `state-text-field.cluster-edit.{filled,search}.{high,low,marks}` 比较同一场景坐标的点击、Delete 及原始 UTF-16 单元。对 `A😀B` 的高或低代理单元单独设样式，在 (71, 72) 两边都选中位置 1，删除得到 AB。在 (79, 72) Core 选中 2，删除后为 `0041 d83d 0042`，留下未配对的高代理。Avalonia 选中 3，得到 `0041 d83d de00`。为保护编辑与剪贴板数据，保留本地完整标量，拒绝复现截断。样式、字宽和光标差异继续出现在报告中。应用以整个标量为范围即可避开此分歧。
 
 两个组合标记的选区和删除结果相同。报告的 `stylePerUtf16` 分别来自 Core 的输入样式与原生 TextRun，后者不包含二次绘制的前景，需同时检查实际墨迹。原生行基线与跨后端抗锯齿不宣称逐像素一致。[透明度与分色回归](../../../../tests/Material3Expressive.Tests/OutputClusterForegroundTests.cs) 逐像素对照同一原文的三份原生纯色图，避免把前景色对字体边缘透明度的影响当成位移。
+
+## 自动化名称和帮助的优先级
+
+本轮授权把默认 Name 和 HelpText 收回 MaterialTextFieldBaseTheme。原先布局对象每次校验都
+Dispose 再 SetValue(Style)。固定 Avalonia 12.1.5 的 ValueStore.SetValue 进入
+EffectiveValue.SetAndRaise 时先 UpdateValueEntry，再比较值的优先级。新的普通条目会取消订阅
+旧条目，即使最后显示的仍是模板值。普通框触发错误后更换模板名称可复现卡在旧名称。
+现在主题长期绑定字符串标签、辅助和错误内容，布局不再拥有自动化订阅。
+`EditorTemplateNameRemainsLiveAcrossValidation` 覆盖带标签、无标签、重新赋值和移除覆盖。

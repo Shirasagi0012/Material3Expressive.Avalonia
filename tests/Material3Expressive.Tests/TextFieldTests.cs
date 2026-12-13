@@ -89,6 +89,34 @@ public class TextFieldTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void EditorTemplateNameRemainsLiveAcrossValidation(bool label)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box, true);
+        try
+        {
+            if (!label) MaterialTextField.SetLabel(box, null);
+            box.PlaceholderText = "Hour";
+            var binding = box.Bind(AutomationProperties.NameProperty, box.GetObservable(TextBox.PlaceholderTextProperty),
+                Avalonia.Data.BindingPriority.Template);
+            Assert.Equal("Hour", AutomationProperties.GetName(box));
+            MaterialTextField.SetIsError(box, true);
+            MaterialTextField.SetErrorMessage(box, "Invalid time");
+            box.PlaceholderText = "Heure";
+            Assert.Equal("Heure", AutomationProperties.GetName(box));
+            Assert.Equal("Invalid time", AutomationProperties.GetHelpText(box));
+            MaterialTextField.SetLabel(box, "Local label");
+            box.PlaceholderText = "Stunde";
+            Assert.Equal("Stunde", AutomationProperties.GetName(box));
+            binding.Dispose();
+            Assert.Equal("Local label", AutomationProperties.GetName(box));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void DisabledErrorPrecedenceAndAccessibilityPreserveApplicationOverrides(bool outlined)
     {
         using var clock = new MotionTestClockScope();

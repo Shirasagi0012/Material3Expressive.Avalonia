@@ -48,7 +48,7 @@ Item 最小背景高度 56 DIP，标签采用 LabelLarge；12 DIP 的外侧 Item
 Open 使用 DefaultSpatial，Close 使用 FastEffects。动画在反向或锚点变更时继续使用当前速度。
 
 confirmStateChange 保留上游的调用顺序。程序化 open/close/snap 可先改变 offset，再因 veto
-保留原 settled value。遮罩关闭先确认目标值。`GesturesEnabled` 暂时只控制 Modal 遮罩的关闭动作。
+保留原 settled value。遮罩关闭先确认目标值。`GesturesEnabled` 控制水平滑动及 Modal 遮罩的关闭动作。
 关闭的抽屉退出命中和 Tab 导航；打开完成后请求抽屉中的焦点。未增加焦点陷阱或关闭后的焦点恢复。
 
 Container 与 Sheet 不是隐式绑定的整体；Sheet 仅在显式绑定同一 State 时消费过冲和 BackRequested。
@@ -83,10 +83,17 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 
 ## 指针输入与生命周期
 
-经维护者确认，Modal 和 Dismissible 暂停滑动开合以及按下接管动画，待输入设计重新评估。
-固定 AndroidX 与 Core 的 `NavigationDrawer.kt` 仍在容器上使用水平 `anchoredDraggable`，这是有意的行为差异。
-本地只在 Modal 遮罩内跟踪点击。活动指针超出平台点击容差即取消本次点击，释放或捕获丢失结束按压。
-正文和 Sheet 的指针输入由后代控件处理。宿主提供的预测返回仍使用绑定 State 的 Sheet 入口。
+本轮授权重新审议此前为保护子输入而暂停滑动的决定。两端固定的 `NavigationDrawer.kt` 对
+Modal 和 Dismissible 使用水平 `anchoredDraggable`。新版在 Bubble 阶段收取未被消费的按下，
+原生 Thumb 即使未标记 Handled 也拥有手势。遮罩与抽屉共享按下，超过平台容差或捕获转移即撤销点击。
+移动中仅在 Sheet 的未处理区域跳过起拖阈值。旧项目可通过 IsSwipeEnabled=false 回退。
+
+`HorizontalDrag` 按物理窗口 X 追踪速度，只在提交增量或速度时应用一次 RTL。
+DrawerState 保留最近锚点与 settledValue 的区别。位置阈值为半宽，速度阈值为 400 DIP/s。
+松手时，仅当同向指数衰减可到达锚点时使用衰减，否则用锚点状态构造时捕获的 256ms tween。
+程序开合继续使用主题弹簧。固定 Core 源码的取消分支与 AndroidX 不同，配置改变的可执行对照
+和 AndroidX 的 processDragCancel 都要求以零速度结算。捕获丢失同样结算，卸载只结束旧输入，
+后发的程序操作独占状态。换绑不会把旧指针交给尚未测量的新状态。
 
 <a id="尚未实现与未经验证"></a>
 
@@ -106,14 +113,15 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 容器和 Sheet 覆盖有无后代消费、父级/Sheet 自身消费、动态替换及 RTL，同时读取 Sheet、内容和标记几何。
 运行 `./tests/VisualParity/parity.ps1 self-test --family navigation-drawer-insets`；实际结果以新生成报告为准。
 
-`NavigationDrawerTests` 通过路由输入覆盖鼠标和模拟触摸从正文、Sheet 和模态遮罩起拖，验证正文和
-Sheet 输入完整送达，遮罩拖过后不会关闭。原生 Slider 和 TextBox 继续分别验证轨道拖动与文本选区。
-另覆盖状态换绑、动画进行中按下 Sheet、遮罩点击及焦点生命周期。
-
-`navigation-drawer` 的滑动开关、速度和拖动关闭采样，以及 `navigation-drawer-gesture` 中从正在进行的
-拖动触发状态替换、方向或手势开关的场景，保留原始输入、Compose 参考和对照门限，用于观察上述有意差异。
+`NavigationDrawerTests` 覆盖兼容模式正文、Sheet、遮罩拖离取消和按下不接管，
+以及默认模式下滑动、遮罩转移捕获、Slider 轨道、文本选区、按钮、多指、程序中断和换绑。
+`navigation-drawer.dynamic.*.drag-*` 和 `navigation-drawer-gesture` 保留原始输入与门限。
 固定 Compose 制品的四个 `state` 场景仍会在换绑拖动中的状态时读取未初始化 offset，宜单独运行，
-避免参考进程中断后续用例。子控件按压和消费输入的普通对照仍使用原有标准。
+避免参考进程中断后续用例。单独运行 `prepare-reference --case navigation-drawer-gesture.dynamic.modal.state.ltr`
+在 `AnchoredDraggableNode.fling → settle → requireOffset` 抛出 IllegalStateException。待固定参考可完成捕获后复核。
+本地通过两种抽屉与 LTR/RTL 的换绑回归验证旧指针不能操纵新状态。方向改变时，Avalonia 立即镜像继承的
+FlowDirection，Core 等待重组。保留原生同步布局和命中，`direction.ltr` 仅 changed 样本几何不同，偏移一致，
+committed 及以后达到原门限。
 
 `navigation-drawer-back` 对照两种物理边的连续返回。
 

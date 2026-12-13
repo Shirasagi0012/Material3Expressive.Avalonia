@@ -38,6 +38,7 @@ internal class DatePickerLazyColumn : Panel
     private float Density => (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
 
     internal int FirstVisibleIndex => _index;
+    internal int LastVisibleIndex => _lastVisible;
     internal double FirstVisibleOffset => _offset / Density;
     internal bool CanScrollPrevious => _index > 0 || _offset > 0;
     internal bool CanScrollNext => _canNext;

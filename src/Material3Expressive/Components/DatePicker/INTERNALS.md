@@ -78,11 +78,18 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 
 迁移：公开日期属性保持不变。依赖旧“竖向滚轮立即换月”或“鼠标左键横拖翻页”的应用应使用导航按钮、触摸或横向滚轮；依赖 Click 后同步读取新月份的调用方应观察 `DisplayedMonth`，其值现在随真实滚动变化。
 
-年份键盘路径按固定 `YearPicker` / `MonthsNavigation` 补齐：打开时定位当前年份，年份的 Shift+Tab 返回月份标题，Tab 通过 divider 之后的焦点位置离开网格；反向进入 divider 时回到当前年份。Avalonia 的 `Focus`、`TryMoveFocus` 与 `FindNextElementOptions.FocusedElement` 对应 FocusRequester / FocusManager，不给每个年份建立额外状态对象。初始定位按三列年份计算，见下方年份网格说明。
+年份键盘路径按固定 `YearPicker` / `MonthsNavigation` 补齐：打开时定位当前年份，年份的 Shift+Tab 返回月份标题，Tab 通过 divider 之后的焦点位置离开网格；反向进入 divider 时优先回到可见的当前年份。Avalonia 的 `Focus`、`TryMoveFocus` 与 `FindNextElementOptions.FocusedElement` 对应 FocusRequester / FocusManager，不给每个年份建立额外状态对象。初始定位按三列年份计算，见下方年份网格说明。
 日期首尾键盘规则按固定 `dayOnKeyEvent` 的 first/last selectable date 路径移植：先处理首日 Shift+Tab / 尾日 Tab，滚动期间吞掉其余首尾按键；左右移动跳过禁选项，跨月等待月份动画完成再聚焦。年份选择使用立即定位并取消旧月份动画，避免新年份被旧动画写回。
 `DateKeyboardTests` 覆盖 LTR/RTL 的年份进入、方向移动、正反 Tab、Enter 选择、禁选日期跳过和键盘跨月，以及年份选择取消尚未完成的月份动画。整月均不可选时的跨月焦点及年份列表超出视口的二维焦点搜索尚未逐项双端验证。
 
-年份方向键沿用维护者确认的 AndroidX 二维焦点导航，由 Avalonia `TryMoveFocus` 执行。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。`date-keyboard` 还应单独核对自动打开后的初始焦点与选择时间线。
+年份方向键沿用维护者确认的 AndroidX 二维焦点导航，由 Avalonia `TryMoveFocus` 执行。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。本轮授权保留两仓 YearPicker 的自动 requestFocus 意图和正常桌面键盘路径。
+`date-keyboard.year-grid` 实测鼠标打开时，固定 Core 在 years-open 未聚焦任何年份，本地聚焦 2024。
+显式聚焦后双方均为 2024，后续方向键、Tab 和 Enter 在固定参考中未移动年份或选中月份。
+本地可移入 2025、正反向离开并用 Enter 选择，故不能宣称两端选择时间线相同。
+
+本轮纠正焦点回滚。月份菜单按 Tab 时优先聚焦视口内的显示年份，离屏或禁用时从相应一端选靠近入口的可用项。
+不再强制回滚到原年份，也不把焦点交给被盖住的日期。完全禁用时仍可 Tab 离开。
+延后到布局的初始请求仅在仍为同一网格、焦点未被后续操作取走时执行。`DateKeyboardTests` 直接验证滚离、禁选和抢焦点。
 
 `date-picker`
 视觉用例允许真实日期文字。这只放宽“用例不得含文字”的限制，不放宽比较容差，也不把失配收成已接受差异。见 [AUTHORING.md](../../../../tests/VisualParity/AUTHORING.md)。
@@ -163,11 +170,28 @@ DateEntryController 复用默认标题组件，完整选择器负责选择合法
 
 `date-cell-color` 在选择、反转和终点直接比较日期与年份节点的实际颜色。
 
+## 宽度、日期列与高亮
+
+本轮授权按固定 DatePicker.kt 的 DateEntryContainer.sizeIn 处理默认最小宽度。
+原生 MinWidth 即使在宿主上限更小时也会扩展，故把约束放入共用模板的 DateEntryContainer。
+`WeekDays` 和每一周的 Row 都按逻辑顺序测量，再安排 SpaceEvenly。DateColumns 以物理像素给出列位置。
+单日视口已有水平边距，原先新建面板时清空 Margin 后动态令牌仍会在挂载时恢复，导致两侧日期向内偏 9 DIP。
+现在只在范围列表的月份上绑定该边距。星期与日期都按桌面 Calendar 的周首日，窄名和读屏全称分别来自
+DayOfWeek.NARROW 和 FULL，沿用 `scripts/ExportDesktopDates.java --check`。保留应用克隆 Culture 后设置的周首日。
+
+范围条按固定 DateRangePicker.kt 的 `drawRangeBackground` 单独计算。首尾中心落在七等分的中点，
+跨行从起点画到右边缘、从左边缘画到终点，跨月份按上游各保留半个间距。Avalonia 自行镜像整个面板。
+`DayGridKeepsSevenColumnsSixRowsAndUsesIndependentCellDimensions` 保留原先格宽与行高的断言，
+改正旧测试在换行处预留 2 DIP、用标签布局间距代替选区公式的预期。
+
 ## 月份导航菜单和提示
 
 MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
 
-`YearPickerMenuButton` 使用 TextButton 的自然高度，48 DIP 交互占位内默认表面为 40 DIP。`MonthButtonHeight` 的 Auto 允许调用方覆盖表面高度。`date-month-navigation` 对照 LTR/RTL 提示及年份菜单动作；提示位置仍有整图差异。
+`YearPickerMenuButton` 使用 TextButton 的自然高度，48 DIP 交互占位内默认表面为 40 DIP。`MonthButtonHeight` 的 Auto 允许调用方覆盖表面高度。`date-month-navigation` 对照 LTR/RTL 提示及年份菜单动作；本轮授权将提示锚点在 56 DIP 导航行内垂直居中，并向标准图标按钮提供 OnSurfaceVariant 环境色，
+消除上下月箭头上偏 4 DIP 和继承 OnSurface 的差异。双端固定 en-US 与 Roboto 的 320、400 DIP
+用例中，标签宽高和中心、尾箭头、后月按钮中心、星期和日期首末列坐标全部相同。默认系统字体的
+月份标签宽度 93 / 92 DIP 和相应箭头横坐标不同。保留默认字体选择，整图仍有字形等差异。
 
 ## 可省略的标题槽和模式切换
 
@@ -195,10 +219,25 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 
 默认已选日期使用固定 Core 的本地化 MEDIUM 格式；单日、范围端点及禁选日期错误共用同一入口。自定义 DateFormatter 优先，其 null 和空字符串结果分别按调用位置处理。
 
-.NET 没有公开 MEDIUM 格式。[导出工具](../../../../scripts/ExportDesktopDates.java) 从参考 JDK 的 CLDR 47 导出 ISO 日期的格式、数字和月份，按相同格式合并区域，嵌入控件库。运行时无需 JDK。授权文本随 NuGet 包收录于 licenses/DesktopDates.md。普通区域按完整语言标记和父级查找，指定数字系统时读取 CultureInfo 的数字；显式非 ISO 历法或区域覆盖扩展仍按基础区域的 ISO 格式回退，例如 ja-JP-u-ca-japanese 的纪年与 JDK 有差异。
+本轮授权用[参考 JDK 导出工具](../../../../scripts/ExportDesktopDates.java)统一两条日期路径。旧 ISO 表未读取
+Unicode 地区覆盖和显式历法；.NET 的 Y 格式也会重排年月或多加纪元。固定 Core 的
+`PlatformDateFormat.desktop.kt` 对默认大标题和朗读描述用 `DateTimeFormatter.localizedBy` 的 MEDIUM
+和 FULL，对导航与输入使用 `LegacyCalendarModelImpl`。年月使用 LLLL yyyy，数字输入的字段顺序来自 SHORT。
+两者按同一有效地区查表，各自选择历法。显示时按日本纪元起日、佛历偏移、民国纪年前后和
+乌姆古拉月首换算，公历星期不变。固定 JDK 对 fr-BE 的和历两种格式都返回空串，
+fr-CH 民国历仅 MEDIUM 为空。本轮授权逐样式跳过这些空区域模式，沿地区父链保留语言和历法，
+避免当前选择和读屏描述丢失。Galician 非 ISO 的 FULL 使用周所属年份。JDK 没有该历法或
+日期超出其定义域时使用基础区域的 ISO 显示，保留数字系统。日历网格与选中值仍为 DateOnly。
 
-默认详细描述使用 FULL，在同一 ISO 日期上选择本地化星期、月份、纪元与数字。`date-header` 比较标题、大标题、详细描述和真实排版；字符串一致时非拉丁文字仍可出现行高与字形差异。
+在仓库根用参考 JDK 执行 `java scripts/ExportDesktopDates.java --check` 核验 CLDR 47 的六张表。
+去掉参数才会更新。运行时不调用 JDK，扩展历法表按需读入。授权文本随 NuGet 包收录于 licenses/DesktopDates.md。
+`DateTimeEntryTests` 覆盖日语改元、民国前、佛历、乌姆古拉历的 1900/2100 边界、地区与周所属年。
+`date-header` 跟踪标题、详细描述和排版；非拉丁文字在不同平台仍可能有字形及行高差异。
 
 日期输入在解析时归一化 Unicode 十进制数字，编辑器保留用户实际键入的字符。默认选择、月历日数、年份网格、年份导航描述和年份范围错误按区域显示数字。ar-EG 在单日及范围两个端点的双端自动化写入中得到相同的草稿和选中日期；重复采集中输入时的部分光标截图仍会变化。
 
-桌面 Core 的数字输入通过 `KotlinxDatetimeCalendarModel`、`PlatformDateFormat.desktop.kt` 委托 JDK `SimpleDateFormat`。普通 ar-SA、fa-IR 使用公历与区域数字。遇到 .NET 的 Persian、Hijri 或 UmAlQura 日历时，控制器改用区域公历信息格式化月份及解析单日/范围输入；显式 `u-ca-*` 回到基础区域，保留请求的数字系统。其他区域保留其输入字段顺序、分隔符与纪元，包括 th-TH 的佛历输入。Android 的 java.time 和 legacy 分支单独对待。
+桌面 Core 的数字输入委托 JDK SimpleDateFormat。普通 ar-SA、fa-IR 采用公历与区域数字。
+th-TH 默认和显式佛历使用佛历数字年份。本轮授权保留八位编辑器的公历年份用于和历输入。
+固定 JDK 的日语 yyyy 在 2019-05-01 生成「元」且不带纪元，无法在八位纯数字里往返。
+本地继续把 2019 写作四位数字。两种入口共用同一规则，避免误改用户日期。
+Android 的 java.time 和 legacy 分支单独对待。

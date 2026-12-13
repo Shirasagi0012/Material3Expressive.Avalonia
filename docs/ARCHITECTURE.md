@@ -20,7 +20,7 @@
 
 ### Foundation 子系统职责
 
-- **Input**：内部手势、速度追踪及 Pager 组件共享的 SnapFling 吸附执行流程；组件保留各自的页面定位与规格。触摸使用绝对位置 LSQ2，滚轮使用 DifferentialVelocityTracker 的差分 Impulse 算法，不能互换。ScrollField 与经典 Carousel 共用内部 MouseWheelScroll 的事件合并、平台换算、6 DIP 即时量、线性余量动画及结束等待；各组件保留滚动所有权、边界和吸附策略。
+- **Input**：内部手势、速度追踪及 Pager 组件共享的 SnapFling 吸附执行流程；组件保留各自的页面定位与规格。Drawer 与 SwipeToDismissBox 通过 `HorizontalDrag` 共享单指捕获、阈值、方向及释放。宿主决定可共享按下的内容，状态决定锚点与结算。触摸使用绝对位置 LSQ2，滚轮使用 DifferentialVelocityTracker 的差分 Impulse 算法，不能互换。ScrollField 与经典 Carousel 共用内部 MouseWheelScroll 的事件合并、平台换算、6 DIP 即时量、线性余量动画及结束等待；各组件保留滚动所有权、边界和吸附策略。
 - **Tokens**：Token 身份模型、资源树级联组合、引用链路解析与多重绑定转换。
 - **Typography**：文字角色聚合、动态继承合并与文字度量换算。
 - **Interaction**：指针与按键事件接入、状态层驱动、波纹动画编排与内缩焦点环呈现。
@@ -42,6 +42,24 @@ FloatingToolbar 在工具栏与正文最近共同视觉祖先处观察已消费�
 释放时间超过最后移动 40ms 时速度为零，判定复用固定 Core 的停止边界；快速惯性的原平台参数保持。
 
 ---
+
+## 桌面翻译
+
+[MaterialTranslations](../src/Material3Expressive/Foundation/MaterialTranslations.cs) 根据 Core
+Strings.skiko.kt 的 `localeTagChain` 按语言和地区、语言、英语选取整张表。脚本标签不覆盖地区。
+例如 zh-Hant-HK 选择 zh-HK，zh-Hant-MO 没有地区和语言表则选择英语。不要在组件内再次遍历 CultureInfo.Parent。
+组件把本组字符串放在自己的 `*Strings.json`，英文对象的键声明所需子集。无需编辑公共字符串枚举。
+
+在根目录执行下列只读检查。源仓路径可替换，版本取自 upstream-baseline.json。
+
+```powershell
+./scripts/SyncDesktopStrings.ps1 -CoreRepo D:\source\compose-multiplatform-core
+```
+
+为已有组件增加固定 Material 键时，先在该组件英文对象中加入键，使用同一命令追加 `-Update` 后检查差异。
+脚本读取两套固定 l10n 映射，窗格使用 adaptive-layout，统一识别转义语言名及 printf 参数。
+它只更新已有译表，遇到未知本地键或未适配的上游格式会报错。测试入口为 MaterialTranslationTests。
+日期历法数据的维护方法另见 [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md)。
 
 ## Token 与主题资源系统
 

@@ -9,6 +9,23 @@ using Spring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
 
+// DateEntryContainer.sizeIn(minWidth) is bounded by the incoming maximum. A native
+// MinWidth setter would expand the picker past that maximum before measuring children.
+internal sealed class DateEntryContainer : Border
+{
+    public static readonly StyledProperty<double> ContainerWidthProperty =
+        AvaloniaProperty.Register<DateEntryContainer, double>(nameof(ContainerWidth));
+    public double ContainerWidth { get => GetValue(ContainerWidthProperty); set => SetValue(ContainerWidthProperty, value); }
+
+    static DateEntryContainer() => AffectsMeasure<DateEntryContainer>(ContainerWidthProperty);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var desired = base.MeasureOverride(availableSize);
+        return desired.WithWidth(Math.Max(desired.Width, Math.Min(availableSize.Width, ContainerWidth)));
+    }
+}
+
 internal sealed class DateEntryContent : AnimatedContent
 {
     public static readonly StyledProperty<Spring> SpatialProperty =

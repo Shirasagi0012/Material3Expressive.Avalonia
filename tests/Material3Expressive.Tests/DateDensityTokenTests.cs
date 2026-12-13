@@ -1,7 +1,6 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
@@ -122,8 +121,55 @@ public class DateDensityTokenTests
         GeometryDrawing[] ranges = drawing.Children.OfType<GeometryDrawing>()
             .Where(d => d.Brush == Brushes.Red).ToArray();
         Assert.Equal(2, ranges.Length);
-        Assert.Equal(new Rect(94, 7, 342, 38), ranges[0].Geometry!.Bounds);
-        Assert.Equal(new Rect(2, 63, 154, 38), ranges[1].Geometry!.Bounds);
+        // Fixed drawRangeBackground positions the endpoints at 1.5 and 2.5
+        // sevenths. Across a line break it must cover both outer edges.
+        Assert.Equal(new Rect(1.5 * (436d / 7), 7, 436 - 1.5 * (436d / 7), 38), ranges[0].Geometry!.Bounds);
+        Assert.Equal(new Rect(0, 63, 2.5 * (436d / 7), 38), ranges[1].Geometry!.Bounds);
+    }
+
+    // DatePicker.kt: WeekDays and Month use the same SpaceEvenly Row. At width 320
+    // the last cell has 8 DIP left after six 48 DIP cells and two 12 DIP margins.
+    [AvaloniaTheory]
+    [InlineData(320, 36, 304)]
+    [InlineData(360, 36, 324)]
+    [InlineData(400, 41, 359)]
+    public void WeekdayAndDayCentersShareTheAvailableWidth(int width, int sunday, int saturday)
+    {
+        var picker = new DatePicker { Width = width, DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US") };
+        var window = Show(picker);
+        try
+        {
+            Assert.Equal(width, picker.Bounds.Width);
+            var labels = picker.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("date-weekday")).ToArray();
+            var days = picker.GetVisualDescendants().OfType<Button>().Where(b => b.Tag is DateOnly).ToArray();
+            double Center(Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, 0), picker)!.Value.X;
+            Assert.Equal(sunday, Center(days[3]));
+            Assert.Equal(saturday, Center(days[9]));
+            Assert.Equal("S", labels[0].Text);
+            Assert.Equal("Sunday", Avalonia.Automation.AutomationProperties.GetName(labels[0]));
+            Assert.InRange(Math.Abs(Center(labels[0]) - sunday), 0, .5);
+            Assert.InRange(Math.Abs(Center(labels[6]) - saturday), 0, .5);
+            picker.Resources[MaterialTokens.Comp.DatePickerModal.CalendarHorizontalPadding] = new Thickness(8, 0);
+            Flush(window);
+            Assert.InRange(Math.Abs(Center(labels[0]) - Center(days[3])), 0, .5);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en-US-u-fw-mon", 1, "Monday", "M")]
+    [InlineData("en-US-u-rg-gbzzzz", 1, "Monday", "M")]
+    [InlineData("de-DE", 1, "Montag", "M")]
+    [InlineData("ar-EG", 6, "السبت", "س")]
+    public void CalendarWeekUsesTheEffectiveRegionAndFirstDay(string name, int first, string day, string label)
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
+        var week = DesktopDateFormat.WeekFor(culture);
+        Assert.Equal(first, week.First);
+        Assert.Equal(day, week.Full[first]);
+        Assert.Equal(label, week.Narrow[first]);
+        culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Thursday;
+        Assert.Equal(4, DesktopDateFormat.WeekFor(culture).First);
     }
 
     [AvaloniaFact]
@@ -146,11 +192,15 @@ public class DateDensityTokenTests
                 Assert.Equal(50d, day.Bounds.Width);
                 Assert.Equal(54d, day.Bounds.Height);
             });
-            Assert.Equal(42d, picker.GetVisualDescendants().OfType<UniformGrid>().Single(g => g.Columns == 7).Height);
+            Assert.Equal(42d, picker.GetVisualDescendants().OfType<DateWeekdayRow>().Single().Height);
             Assert.All(picker.GetVisualDescendants().OfType<IconButton>().Where(b => b.Name != "PART_ModeToggle"), arrow => {
                 Assert.Equal(44d, arrow.Width);
                 var anchor = Assert.IsType<TooltipBox>(arrow.Parent);
-                Assert.Equal(44d, Assert.IsType<Grid>(anchor.Parent).ColumnDefinitions[Grid.GetColumn(anchor)].Width.Value);
+                var row = Assert.IsType<Grid>(anchor.Parent);
+                Assert.Equal(44d, row.ColumnDefinitions[Grid.GetColumn(anchor)].Width.Value);
+                Assert.Equal(row.Bounds.Height / 2, arrow.TranslatePoint(new Point(0, arrow.Bounds.Height / 2), row)!.Value.Y);
+                Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(anchor.Foreground).Color,
+                    Assert.IsAssignableFrom<ISolidColorBrush>(arrow.Foreground).Color);
             });
             Button toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ModeToggle");
             Assert.Equal(46d, toggle.Height);

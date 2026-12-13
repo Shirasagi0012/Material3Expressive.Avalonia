@@ -298,3 +298,10 @@ bar.State = input.State = popup.State = restored;
 搜索输入默认使用 `TextFieldLineLimits.SingleLine`，按 Enter 发出 `SearchRequested`。需要多行查询时可给收起与展开的输入同时设置 `TextFieldLineLimits.MultiLine(1, 3)`，此时 Enter 写入换行。Catalog 的搜索弹层提供“多行查询”开关。程序可始终从 `EditingState.Text` 获取原始查询，包括粘贴的换行。
 
 收起和展开的输入可以分别指定 `OutputTransformation`。例如显示带分隔符的预订编号时，从 `EditingState.Text` 提交原始编号。回调与选区规则见[状态式文本框](../TextField/README.md)。
+
+### 应用栏和间隙弹层的提交时机
+
+本轮授权调整了全屏关闭时的应用栏透明度和带间隙搜索的结果滑出时机。
+发出关闭请求后，`TargetValue` 立即可读，应用栏中的收起输入和结果滑动目标随下一帧提交。
+旧的手动时钟代码若要断言视觉效果，请在请求后送一帧。应用代码继续等待
+`AnimateToCollapsedAsync()` 完成即可。回退此批时同时恢复收起栏的即时透明度和结果槽的原提交阶段。

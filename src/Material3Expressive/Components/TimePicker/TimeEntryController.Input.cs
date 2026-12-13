@@ -36,10 +36,13 @@ internal sealed partial class TimeEntryController
         internal int Number;
         internal (int Start, int End) Selection;
         internal bool IsValid = true;
+        internal bool UserText;
+        internal bool Pending;
 
         internal void ResetText(int display)
         {
             Text = DateTimeStrings.FormatNumber(display, 2);
+            UserText = Pending = false;
             Selection = default;
         }
     }
@@ -67,6 +70,11 @@ internal sealed partial class TimeEntryController
             Converter = new TimeInputCaretBrushConverter()
         });
         field.GotFocus += (_, _) => Select((TimeSelection)index);
+        // TextChanging is synchronous. TextChanged is posted after the native
+        // selection settles, so another binding may run in the interval.
+        field.TextChanging += (_, _) => {
+            if (!_updating && _fields[index] == field) draft.Pending = field.Text != draft.Text;
+        };
         field.TextChanged += (_, _) => InputChanged(field, index);
         field.PropertyChanged += (_, e) => {
             // Selection-only changes are accepted by timeInputOnChange too.
@@ -97,7 +105,6 @@ internal sealed partial class TimeEntryController
                 e.Handled = true;
             }
         };
-        field.SetValue(EditorNameProperty, EditorName(index));
         field.Bind(AutomationProperties.NameProperty, field.GetObservable(EditorNameProperty), BindingPriority.Template);
         _fields[index] = field;
         // TimePickerTextField retains its editor but only exposes it for the
@@ -138,6 +145,11 @@ internal sealed partial class TimeEntryController
             draft.IsValid = true;
         }
 
+        // A new value for this component supersedes its own uncommitted edit.
+        // A sibling update, focus move or locale refresh must not overwrite it.
+        else if (draft.Pending) return;
+        else if (!draft.UserText)
+            draft.Text = DateTimeStrings.FormatNumber(draft.IsValid ? display : draft.Number, 2);
         box.Text = draft.Text;
         box.SelectionStart = Math.Min(draft.Selection.Start, box.Text?.Length ?? 0);
         box.SelectionEnd = Math.Min(draft.Selection.End, box.Text?.Length ?? 0);
@@ -169,6 +181,7 @@ internal sealed partial class TimeEntryController
         // posted TextChanged event is delivered.
         if (_updating || _fields[index] != field) return;
         var draft = _drafts[index];
+        draft.Pending = false;
         string text = field.Text ?? "";
         string old = draft.Text ?? "";
         if (text == old) return;
@@ -187,6 +200,7 @@ internal sealed partial class TimeEntryController
         }
 
         draft.Text = text.Length <= 2 ? text : text[..1];
+        draft.UserText = true;
         _input = true;
         try
         {
@@ -245,7 +259,7 @@ internal sealed partial class TimeEntryController
                 MaterialTextField.SetIsError(field, !draft.IsValid);
                 MaterialTextField.SetErrorMessage(field, draft.IsValid ? "" : DateTimeStrings.Get(errorKey));
                 var selected = (int)Selection == i;
-                if (selected && !field.IsVisible) field.SetValue(EditorNameProperty, EditorName(i));
+                field.SetValue(EditorNameProperty, EditorName(i));
                 field.IsVisible = selected;
                 selector.IsSelected = field.IsVisible;
                 selector.IsVisible = !field.IsVisible;

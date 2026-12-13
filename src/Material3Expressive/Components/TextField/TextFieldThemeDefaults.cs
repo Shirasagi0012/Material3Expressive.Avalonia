@@ -10,6 +10,13 @@ namespace Material3Expressive.Components;
 // through ordinary theme bindings, so application styles and local values win.
 internal static class TextFieldThemeDefaults
 {
+    // Only strings supply inferred accessibility text. A control used as a label
+    // has its own semantics and must never be announced via Control.ToString().
+    public static readonly FuncValueConverter<object?, string?> AccessibleName = new(value => value as string);
+    public static readonly FuncMultiValueConverter<object?, string?> AccessibleHelp = new(values =>
+        values.ToArray() is [var error, var validation, var message, var supporting]
+            ? (error is true || validation is true ? message : supporting) as string : null);
+
     // Template-owned source, including the private fallback. Consumers observe the same
     // stream as the decoration without installing a second native input controller.
     internal static readonly AttachedProperty<Foundation.Interaction.MaterialInteractionSource?> EffectiveInteractionSourceProperty =
@@ -18,6 +25,10 @@ internal static class TextFieldThemeDefaults
     // navigates the menu. The Avalonia overlay shares one focus manager instead.
     internal static readonly AttachedProperty<bool> RetainPopupFocusProperty =
         AvaloniaProperty.RegisterAttached<TextBox, bool>("RetainPopupFocus", typeof(TextFieldThemeDefaults));
+
+    // Only the request that opens a popup originates in a composition SideEffect.
+    internal static readonly AttachedProperty<bool> CommitFocusInteractionProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("CommitFocusInteraction", typeof(TextFieldThemeDefaults));
 
     public static readonly AttachedProperty<bool> IsFocusedProperty =
         AvaloniaProperty.RegisterAttached<TextBox, bool>("IsFocused", typeof(TextFieldThemeDefaults));

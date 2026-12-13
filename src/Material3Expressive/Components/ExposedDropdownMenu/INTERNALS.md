@@ -55,10 +55,12 @@ TrailingIcon 使用固定 ArrowDropDown 向量、24×24 viewport 与立即 180°
 不是在每个锚点注入 Compose semantics。所有锚点禁用时容器不发布操作，不隐藏字段子节点。
 真实 OS 辅助技术、触屏、多屏 DPI 和输入法仍需实机验证。容器 Shape 由继承的 DropdownMenu 和 Surface 处理。
 
-已观察、尚未消除的差异：程序化展开空字段时，32/64/112/224ms 的标签位置与固定 Core 不同，
-String 和 state 两种 TextField 重载都会复现；初态、稳定态、焦点及菜单尺寸读数一致。
-上游 Box 在 SideEffect 请求焦点，本地原生焦点与TextField 目标提交时点与 Core 有差异。`exposed-dropdown-menu` 的真实字段时间线可复查聚焦与标签提交顺序。
-默认箭头在非帧 toggle 后的被动绘制中，本地已翻转而 Core 仍保留旧方向。下一显示帧和稳定态一致。
+本轮授权对齐固定 AndroidX/Core `SideEffect { if (expanded) focusRequester.requestFocus() }`。
+原先程序展开同步发布 Focus，标签和底线提前一帧。展开后 32ms 标签在两端的 y 分别为 106 与 103.75 DIP。
+现保留原生焦点立即转移以处理首帧前的 Escape 和系统返回，仅由展开引发的 Material 焦点交互在帧末提交。
+换源、真实失焦或卸载在提交前取消，不发布没有开始对象的结束事件。已有焦点不重新发布，弹窗转交时保留原事件。
+箭头采用同一帧的最终 IsExpanded。固定制品与本地的图标切换、可编辑 state 与只读 String 标签时间线均达到原门限。
+回退时同步恢复展开的即时 Focus 发布和箭头的直接取值。
 
 ## 4. 验证入口
 

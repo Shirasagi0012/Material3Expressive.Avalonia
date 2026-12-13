@@ -352,13 +352,22 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             }
         }
         var years = new DatePickerLazyColumn(rowCount, InitialRow(), CreateYearRow);
-        void FocusDisplayedYear()
+        bool FocusVisibleYear(bool backwards = false)
         {
-            years.BringRowIntoView((_month.Year - firstYear) / DateYearRow.Columns);
             years.UpdateLayout();
-            var selected = years.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => Equals(button.Tag, _month.Year));
-            if (selected?.Focus(NavigationMethod.Tab) != true)
-                TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(NavigationDirection.Down);
+            // DatePicker.kt tries the selected FocusRequester first, then searches down
+            // from the menu. Offscreen retained rows and the month below are not targets.
+            var origin = backwards ? yearDivider : (Control)month!;
+            var center = origin.TranslatePoint(new Point(origin.Bounds.Width / 2, 0), years)?.X ?? 0;
+            var target = years.GetVisualDescendants().OfType<DateCellButton>()
+                .Where(button => button.IsEffectivelyEnabled)
+                .Select(button => (Button: button, Row: ((int)button.Tag! - firstYear) / DateYearRow.Columns))
+                .Where(item => item.Row >= years.FirstVisibleIndex && item.Row <= years.LastVisibleIndex)
+                .OrderByDescending(item => Equals(item.Button.Tag, _month.Year))
+                .ThenBy(item => backwards ? -item.Row : item.Row)
+                .ThenBy(item => Math.Abs((item.Button.TranslatePoint(new Point(item.Button.Bounds.Width / 2, 0), years)?.X ?? 0) - center))
+                .FirstOrDefault().Button;
+            return target?.Focus(NavigationMethod.Tab, backwards ? KeyModifiers.Shift : KeyModifiers.None) == true;
         }
         void ExitYears(bool backwards)
         {
@@ -368,8 +377,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         }
         yearDivider.GotFocus += (_, e) =>
         {
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) FocusDisplayedYear();
-            else ExitYears(false);
+            var backwards = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (!backwards || !FocusVisibleYear(backwards: true)) ExitYears(backwards);
         };
         BindToken(years, Layoutable.HeightProperty, Comp.DatePickerModal.YearScrollHeight);
         BindToken(years, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
@@ -453,10 +462,13 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             UpdateNavigation();
             if (_years)
             {
+                var manager = TopLevel.GetTopLevel(owner)?.FocusManager;
+                var previousFocus = manager?.GetFocusedElement();
                 Dispatcher.UIThread.Post(() => {
-                    if (!_years || !years.IsAttachedToVisualTree()) return;
+                    if (!_years || !ReferenceEquals(_yearRows, years) || !years.IsAttachedToVisualTree()) return;
                     years.ScrollToRow(InitialRow());
-                    FocusDisplayedYear();
+                    if (ReferenceEquals(previousFocus, manager?.GetFocusedElement()))
+                        FocusVisibleYear();
                 });
             }
         });
@@ -466,7 +478,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         {
             if (_years && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None)
             {
-                FocusDisplayedYear(); e.Handled = true;
+                if (!FocusVisibleYear()) ExitYears(false);
+                e.Handled = true;
             }
         };
         month.HorizontalAlignment = HorizontalAlignment.Left;
@@ -523,7 +536,13 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.NavigationButtonSize);
         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialStandardIconButtonTheme"));
         button.Click += (_, _) => click();
-        return (button, new TooltipBox { Content = button, Tooltip = new PlainTooltip { Content = description }, AnchorPosition = TooltipAnchorPosition.Above });
+        var anchor = new TooltipBox {
+            Content = button, Tooltip = new PlainTooltip { Content = description },
+            AnchorPosition = TooltipAnchorPosition.Above, VerticalAlignment = VerticalAlignment.Center
+        };
+        // Both the standard icon and its indication resolve LocalContentColor outside the button.
+        BindToken(anchor, TemplatedControl.ForegroundProperty, Sys.Color.OnSurfaceVariant);
+        return (button, anchor);
     }
 
     private void BuildRange()
@@ -590,16 +609,19 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     private Control WeekDays()
     {
-        var row = new UniformGrid { Rows = 1, Columns = 7 };
+        var row = new DateWeekdayRow();
+        BindToken(row, DateWeekdayRow.DayCellWidthProperty, Comp.DatePickerModal.DayCellWidth);
         BindToken(row, Layoutable.HeightProperty, Comp.DatePickerModal.WeekdayRowHeight);
         BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
-        int first = (int)Culture.DateTimeFormat.FirstDayOfWeek;
+        var week = DesktopDateFormat.WeekFor(Culture);
         for (int day = 0; day < 7; day++)
         {
-            string name = Culture.DateTimeFormat.GetShortestDayName((DayOfWeek)((first + day) % 7));
-            var text = new TextBlock {
-                Text = name, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            var index = (week.First + day) % 7;
+            var text = new MaterialTextBlock {
+                Text = week.Narrow[index], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
+            AutomationProperties.SetName(text, week.Full[index]);
+            BindToken(text, TextBlock.ForegroundProperty, Comp.DatePickerModal.WeekdaysLabelTextColor);
             text.Classes.Add("date-weekday");
             row.Children.Add(text);
         }
@@ -613,7 +635,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             range ? null : () => _nextMonth?.Focus(NavigationMethod.Tab, KeyModifiers.Shift),
             range ? null : () => _monthStrip?.IsScrollInProgress == true,
             date => FormatDate(date, true) ?? "");
-        BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
+        // Single months share one padded strip. In the range list only the grid,
+        // not the entire scrolling viewport or the month heading, owns this padding.
+        if (range) BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         panel.UpdateSelection(Selection);
         _months.RemoveAll(reference => !reference.TryGetTarget(out _));
         _months.Add(new WeakReference<DateMonthPanel>(panel));

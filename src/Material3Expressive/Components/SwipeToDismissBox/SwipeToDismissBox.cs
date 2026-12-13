@@ -5,11 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
-using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -43,31 +40,45 @@ public class SwipeToDismissBox : ContentControl
 
     private SwipeToDismissBoxState? _attachedState;
     private SwipeToDismissBoxLayout? _layout;
-    private IPointer? _pointer;
-    private Point _down, _last;
-    private bool _dragging;
-    private readonly VelocityTracker _velocity = new();
+    private readonly RowDrag _drag;
     private int _dismissGeneration;
     private AnimationChildScope? _effects;
-    private bool CanDrag => GesturesEnabled && IsEffectivelyEnabled && State.SettledValue == SwipeToDismissBoxValue.Settled;
+
+    private sealed class RowDrag(SwipeToDismissBox owner) : HorizontalDrag(owner)
+    {
+        protected override bool Enabled => owner.GesturesEnabled && owner._attachedState is
+            { SettledValue: SwipeToDismissBoxValue.Settled } state && float.IsFinite(state.OffsetPx);
+        protected override bool GrabImmediately(Visual source) => owner.State.IsAnimationRunning;
+
+        // Ordinary row buttons share a press with swipe-to-dismiss. The buttons in a slider's
+        // track, editor or scrollbar own a continuous gesture even when later moves bubble.
+        protected override bool SharesPress(Visual source)
+        {
+            var button = source.GetSelfAndVisualAncestors().TakeWhile(v => v != owner).OfType<Button>().FirstOrDefault();
+            return button is not null && !button.GetVisualAncestors().TakeWhile(v => v != owner)
+                .Any(v => v is Track or RangeBase or TextBox);
+        }
+
+        protected override void Begin() => owner._attachedState!.BeginDrag(this);
+        protected override void DragBy(float deltaPx) => owner._attachedState!.DragBy(deltaPx);
+        protected override void End(float velocityPx, bool detached)
+        {
+            if (detached) owner._attachedState!.CancelDrag();
+            else _ = owner._attachedState!.EndDrag(velocityPx);
+        }
+    }
 
     public SwipeToDismissBox()
     {
+        _drag = new RowDrag(this);
         SetCurrentValue(StateProperty, new SwipeToDismissBoxState());
-        AddHandler(PointerPressedEvent, PointerDown, RoutingStrategies.Tunnel);
-        // Main-pass dragging gives an interactive descendant the first chance to consume motion.
-        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
-        AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
-        AddHandler(PointerCaptureLostEvent, PointerLost);
-        // Native Thumb reports ownership through DragStarted, not PointerMoved.Handled.
-        AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(), RoutingStrategies.Bubble, true);
     }
     protected override bool RegisterContentPresenter(ContentPresenter presenter) =>
         presenter.Name == "PART_BackgroundPresenter" || base.RegisterContentPresenter(presenter);
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         if (_layout is not null) _layout.Owner = null;
-        CancelPointer();
+        _drag.Cancel();
         base.OnApplyTemplate(e);
         _layout = e.NameScope.Find<SwipeToDismissBoxLayout>("PART_Layout");
         if (_layout is not null) _layout.Owner = this;
@@ -76,7 +87,7 @@ public class SwipeToDismissBox : ContentControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); AttachState(); }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        CancelPointer();
+        _drag.Cancel();
         _dismissGeneration++;
         _effects?.Dispose();
         _effects = null;
@@ -92,19 +103,10 @@ public class SwipeToDismissBox : ContentControl
             if (change.OldValue is ILogical oldChild) LogicalChildren.Remove(oldChild);
             if (change.NewValue is ILogical newChild) LogicalChildren.Add(newChild);
         }
-        if (change.Property == StateProperty) { CancelPointer(); AttachState(); }
-        if (change.Property == GesturesEnabledProperty && _pointer is { } pointer && this.IsAttachedToVisualTree())
-        {
-            var scope = _effects!;
-            _ = scope.Launch(async ct =>
-            {
-                // The modifier update cancels input in the next composition frame.
-                if (!await scope.WaitForNextFrameAsync(ct)) return;
-                if (_pointer == pointer && !GesturesEnabled) CancelPointer();
-            }, "Swipe gesture configuration");
-        }
+        if (change.Property == StateProperty) { _drag.Cancel(); AttachState(); }
+        if (change.Property == GesturesEnabledProperty) _drag.ConfigurationChanged(_effects);
         if (change.Property == IsEffectivelyEnabledProperty || change.Property == FlowDirectionProperty)
-            CancelPointer();
+            _drag.Cancel();
         if (change.Property == EnableDismissFromStartToEndProperty || change.Property == EnableDismissFromEndToStartProperty)
             _layout?.InvalidateArrange();
     }
@@ -152,69 +154,5 @@ public class SwipeToDismissBox : ContentControl
             if (!await scope.WaitForNextFrameAsync(ct)) return;
             Notify();
         }, "Swipe dismissal callback");
-    }
-    private void PointerDown(object? sender, PointerPressedEventArgs e)
-    {
-        if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _pointer = e.Pointer;
-        _down = _last = e.GetPosition(TopLevel.GetTopLevel(this));
-        _velocity.Reset();
-        _velocity.Add(e.Timestamp, (float)(_down.X * LayoutHelper.GetLayoutScale(this)));
-        if (State.IsAnimationRunning) StartDrag(e);
-    }
-    private void StartDrag(PointerEventArgs e)
-    {
-        State.BeginDrag();
-        _dragging = true;
-        e.Pointer.Capture(this);
-        e.Handled = true;
-    }
-    private void PointerMove(object? sender, PointerEventArgs e)
-    {
-        if (_pointer != e.Pointer || !CanDrag) return;
-        var point = e.GetPosition(TopLevel.GetTopLevel(this));
-        var density = LayoutHelper.GetLayoutScale(this);
-        _velocity.Add(e.Timestamp, (float)(point.X * density));
-        var total = point.X - _down.X;
-        // Fixed Core desktop mouse slop; touch uses the standard 18 DIP slop.
-        var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-        if (!_dragging && Math.Abs(total) <= slop) return;
-        if (!_dragging)
-        {
-            StartDrag(e);
-            _last = new Point(_down.X + Math.Sign(total) * slop, _down.Y);
-        }
-        State.DragBy((float)((point.X - _last.X) * density * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1)));
-        _last = point;
-        e.Handled = true;
-    }
-    private void PointerUp(object? sender, PointerReleasedEventArgs e)
-    {
-        if (_pointer != e.Pointer) return;
-        var dragged = _dragging;
-        _pointer = null;
-        _dragging = false;
-        if (!dragged) return;
-        e.Pointer.Capture(null);
-        e.Handled = true;
-        _ = State.EndDrag(_velocity.Calculate(e.Timestamp) * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1));
-    }
-    private void PointerLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        if (e.Source == this && _pointer == e.Pointer) CancelPointer();
-    }
-    private void CancelPointer()
-    {
-        var pointer = _pointer;
-        var dragged = _dragging;
-        _pointer = null;
-        _dragging = false;
-        // A pending parent gesture must not cancel a child's independent press.
-        if (pointer?.Captured == this) pointer.Capture(null);
-        if (dragged && _attachedState is { } state)
-        {
-            if (this.IsAttachedToVisualTree()) _ = state.EndDrag(0);
-            else state.CancelDrag();
-        }
     }
 }

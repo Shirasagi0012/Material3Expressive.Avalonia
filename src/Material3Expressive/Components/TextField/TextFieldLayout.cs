@@ -2,10 +2,8 @@
 // Copyright The Android Open Source Project. Apache-2.0.
 // Baseline: docs/upstream-baseline.json. Native TextBox owns all editing state.
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -37,7 +35,6 @@ internal sealed partial class TextFieldLayout : Panel
     private double _editorHeight;
     private Thickness _padding;
     private Rect _containerBounds, _cutout;
-    private IDisposable? _nameBinding, _helpBinding;
 
     internal float LabelProgress => _labelProgress?.Value ?? LabelTarget;
     internal float IndicatorThickness => _containerMotion?.Thickness ?? ThicknessTarget;
@@ -86,9 +83,6 @@ internal sealed partial class TextFieldLayout : Panel
             slot.PropertyChanged += SlotChanged;
         _expandedLabelStyle.PropertyChanged += LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged += LabelEndpointChanged;
-        // Style priority preserves application-provided accessibility metadata.
-
-        UpdateAccessibility();
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("TextField");
         var transition = _transition = new Transition<TextFieldPhase>(Phase, "TextFieldInputState");
         _labelProgress = transition.AnimateValue(new FloatConverter(), p => p.LabelProgress(ShowExpandedLabel),
@@ -132,8 +126,6 @@ internal sealed partial class TextFieldLayout : Panel
         _label.ClearValue(MaterialTextField.LabelMinimizedProgressProperty);
         _expandedLabelStyle.PropertyChanged -= LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged -= LabelEndpointChanged;
-        _nameBinding?.Dispose(); _helpBinding?.Dispose();
-        _nameBinding = _helpBinding = null;
         _owner = null;
         _containerMotion = null;
         base.OnDetachedFromVisualTree(e);
@@ -166,21 +158,8 @@ internal sealed partial class TextFieldLayout : Panel
         }
         // Enabled changes keep the common AndroidX transition alive. The fixed Core desktop
         // context-menu branch instead rebuilds decoration; README records the maintainer's choice.
-        if (e.Property == MaterialTextField.IsErrorProperty || e.Property == MaterialTextField.ErrorMessageProperty ||
-            e.Property == MaterialTextField.SupportingTextProperty || e.Property == MaterialTextField.LabelProperty || e.Property == DataValidationErrors.HasErrorsProperty) UpdateAccessibility();
         UpdateSlots();
         Retarget();
-    }
-
-    private void UpdateAccessibility()
-    {
-        if (_owner == null) return;
-        _nameBinding?.Dispose();
-        _nameBinding = _owner.SetValue(AutomationProperties.NameProperty, MaterialTextField.GetLabel(_owner) as string, BindingPriority.Style);
-        _helpBinding?.Dispose();
-        var help = MaterialTextField.GetIsError(_owner) || DataValidationErrors.GetHasErrors(_owner)
-            ? MaterialTextField.GetErrorMessage(_owner) : MaterialTextField.GetSupportingText(_owner) as string;
-        _helpBinding = _owner.SetValue(AutomationProperties.HelpTextProperty, help, BindingPriority.Style);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)

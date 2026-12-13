@@ -32,6 +32,8 @@ public sealed class SearchBarState : AvaloniaObject
     private enum DefaultMotion { Standard, Contained, WithGap }
     private DefaultMotion _defaultMotion;
     internal bool ExpandsToFullScreen { get; private set; }
+    internal bool IsCollapsedBarVisible => !ExpandsToFullScreen ||
+        CurrentValue == SearchBarValue.Collapsed || TargetValue == SearchBarValue.Expanded;
     internal void MarkFullScreen() { if (ExpandsToFullScreen) return; ExpandsToFullScreen = true; NotifyLayoutChanged(); }
     internal SearchBar? CollapsedBar { get; set; }
     internal event EventHandler? LayoutChanged;

@@ -130,7 +130,8 @@
             </Setter>
         </ControlTheme>
         <ControlTemplate x:Key="MaterialDateEntryTemplate" TargetType="TemplatedControl">
-            <Border Background="{TemplateBinding Background}">
+            <m3:DateEntryContainer Background="{TemplateBinding Background}"
+                                   ContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerWidth}}">
                 <Grid RowDefinitions="Auto,*">
                     <Grid Name="PART_Header" RowDefinitions="Auto,*,Auto">
                         <Grid.MinHeight>
@@ -173,11 +174,9 @@
                                          Effects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}"
                                          FastEffects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsFast}}" />
                 </Grid>
-            </Border>
+            </m3:DateEntryContainer>
         </ControlTemplate>
         <ControlTheme x:Key="{x:Type m3:DatePicker}" TargetType="m3:DatePicker">
-            <Setter Property="MinWidth"
-                    Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerWidth}}" />
             <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Background"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerColor}}" />
@@ -189,8 +188,6 @@
             </Style>
         </ControlTheme>
         <ControlTheme x:Key="{x:Type m3:DateRangePicker}" TargetType="m3:DateRangePicker">
-            <Setter Property="MinWidth"
-                    Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerWidth}}" />
             <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Background"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerColor}}" />

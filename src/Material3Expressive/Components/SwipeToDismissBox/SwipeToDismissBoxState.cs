@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -33,6 +34,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     private CancellationTokenSource? _mutation, _restart;
     private SwipeToDismissBoxValue? _dragTarget;
     private bool _dragging;
+    private HorizontalDrag? _input;
     private (double Width, double Density, bool Start, bool End)? _pendingAnchors;
 
     public SwipeToDismissBoxState() : this(SwipeToDismissBoxValue.Settled) { }
@@ -79,7 +81,6 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         CancelMutation();
-        _dragging = false;
         if (!float.IsNaN(Position(value))) DragTo(Position(value));
         if (Confirm(value))
         {
@@ -102,7 +103,6 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     {
         if (!_owners.Remove(owner) || _owners.Count != 0) return;
         CancelMutation();
-        _dragging = false;
         _scope?.Dispose();
         _scope = null;
         _pendingAnchors = null;
@@ -158,9 +158,10 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         Refresh();
     }
 
-    internal void BeginDrag()
+    internal void BeginDrag(HorizontalDrag? input = null)
     {
         CancelMutation();
+        _input = input;
         _dragging = true;
     }
     internal void DragBy(float delta)
@@ -170,6 +171,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
     internal Task EndDrag(float velocity)
     {
+        _input = null;
         _dragging = false;
         // The no-target anchoredDrag completes before fling takes the mutex.
         CompleteAtClosest();
@@ -180,6 +182,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
     internal void CancelDrag()
     {
+        _input = null;
         _dragging = false;
         CompleteAtClosest();
         _dragTarget = null;
@@ -227,7 +230,6 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         if (_scope is not { } scope || scope.Lifetime.IsCancellationRequested)
             throw new InvalidOperationException("Mount a SwipeToDismissBox before animating its measured state.");
         CancelMutation();
-        _dragging = false;
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
         _mutation = mutation;
         // A fling uses the no-target anchoredDrag overload. Its target stays the closest anchor.
@@ -340,6 +342,9 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
     private void CancelMutation()
     {
+        _input?.Release();
+        _input = null;
+        _dragging = false;
         _mutation?.Cancel();
         _mutation = null;
         _dragTarget = null;

@@ -131,6 +131,74 @@ public class DateKeyboardTests
         void Flush(){Dispatcher.UIThread.RunJobs();window.UpdateLayout();Dispatcher.UIThread.RunJobs();}
     }
     [AvaloniaFact]
+    public void YearTabRespectsTheScrolledGridAndDoesNotReturnToAnOffscreenSelection()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker { MinYear = 1900, MaxYear = 2100, DisplayedMonth = new(2024, 2, 1),
+            Culture = CultureInfo.GetCultureInfo("en-US"), IsYearSelectable = year => year > 1902 };
+        var window = DialogTests.Show(picker);
+        try
+        {
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "February 2024");
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(menu)).Invoke();
+            for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            Assert.True(menu.Focus());
+            var grid = picker.GetVisualDescendants().OfType<DatePickerLazyColumn>().Single();
+            grid.ScrollToRow(0);
+            window.UpdateLayout();
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.None, null);
+            window.UpdateLayout();
+            Assert.Equal(0, grid.FirstVisibleIndex);
+            var year = Assert.IsAssignableFrom<Button>(window.FocusManager!.GetFocusedElement());
+            Assert.InRange(Assert.IsType<int>(year.Tag), 1903, 1905);
+            Assert.Equal(new DateOnly(2024, 2, 1), picker.DisplayedMonth);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DisabledYearGridKeepsTheMenuOnOpenAndLetsTabLeave()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker { MinYear = 2023, MaxYear = 2025, DisplayedMonth = new(2024, 2, 1),
+            Culture = CultureInfo.GetCultureInfo("en-US"), IsYearSelectable = _ => false };
+        var next = new Button { Content = "Continue" };
+        var window = DialogTests.Show(new StackPanel { Children = { picker, next } });
+        try
+        {
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "February 2024");
+            Assert.True(menu.Focus());
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(menu)).Invoke();
+            for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            Assert.Same(menu, window.FocusManager!.GetFocusedElement());
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.Same(next, window.FocusManager!.GetFocusedElement());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OpeningYearOverlayDoesNotReclaimFocusFromALaterRequest()
+    {
+        var picker = new DatePicker { DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US") };
+        var next = new Button { Content = "Continue" };
+        var window = DialogTests.Show(new StackPanel { Children = { picker, next } });
+        try
+        {
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "February 2024");
+            Assert.True(menu.Focus());
+            menu.Click += (_, _) => Assert.True(next.Focus());
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(menu)).Invoke();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Same(next, window.FocusManager!.GetFocusedElement());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void YearGridOnlyRealizesVisibleRowsAndKeepsSelectionWhenScrolling()
     {
         using var clock = new MotionTestClockScope();
