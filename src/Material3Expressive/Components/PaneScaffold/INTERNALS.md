@@ -18,7 +18,13 @@
 
 `PaneScaffoldDirectiveTests` 检查包括 1200/1600 在内的断点、两类 Medium 策略、铰链筛选及同一页面运行时姿态切换。双端运行 `./tests/VisualParity/parity.ps1 self-test --family pane-scaffold-directive`，参考端通过 LocalWindowInfo 传入客户区尺寸并读取实际分类与布局建议。
 
-双端 `three-pane-scaffold` 的 LTR/RTL、铰链、Reflow 与 Levitate 覆盖稳定布局及过渡。固定上游的 Value 重载由 LaunchedEffect 提交目标，本地普通布局即时采用新值；中间帧可能先显示新布局。
+**本轮授权的普通窗格提交时机。** 原实现为省去动效状态，普通内容直接读取最新 Value。固定两端
+`ThreePaneScaffold.kt` 由 LaunchedEffect 更新目标，布局在下一帧读取。原第 4 帧 preferred.ltr
+已提前隐藏第三栏，主栏宽 234.25 DIP，Core 仍为 191 DIP。现在在帧结束时合并请求，下一帧放置。
+不为普通槽创建动画，卸载或更换状态源取消未提交的请求。分区边界和显式首选尺寸仍即时参与布局。
+`ThreePaneScaffoldTests.PlainValueIsComposedOnTheNextFrameAndCoalescesWithinAFrame` 覆盖同帧改写、
+连续更新与重挂。双端首选宽度、铰链、两方向上下重排与浮层、角色键和边距对照共 68 个样本全等。
+Catalog 和场景宿主均自行持有 ScaffoldState。回退可在普通槽恢复直接读取 RequestedValue。
 
 ### 窗格分隔
 

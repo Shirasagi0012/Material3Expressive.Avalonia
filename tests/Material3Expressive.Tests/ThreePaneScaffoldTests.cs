@@ -75,6 +75,46 @@ public class ThreePaneScaffoldTests
     }
 
     [AvaloniaFact]
+    public void PlainValueIsComposedOnTheNextFrameAndCoalescesWithinAFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        ThreePaneScaffoldValue For(Role role) => ThreePaneScaffoldValue.Calculate(
+            PaneScaffoldDirective.Default, ThreePaneAdaptStrategies.ListDetail, role);
+        var detail = new Border();
+        var list = new Border();
+        var extra = new Border();
+        var layout = new ListDetailPaneScaffold
+        {
+            Value = For(Role.Primary), DetailPane = detail, ListPane = list, ExtraPane = extra
+        };
+        var window = DialogTests.Show(layout);
+        try
+        {
+            layout.Value = For(Role.Secondary);
+            layout.Value = For(Role.Tertiary);
+            Frame(detail);
+            layout.Value = For(Role.Secondary);
+            Frame(extra);
+            Frame(list);
+            layout.Value = For(Role.Primary);
+            Frame(list);
+            window.Content = null;
+            layout.Value = For(Role.Tertiary);
+            window.Content = layout;
+            Frame(extra);
+            Frame(extra);
+        }
+        finally { window.Close(); }
+
+        void Frame(Control expected)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Same(expected, Assert.Single(new[] { detail, list, extra }, p => p.IsEffectivelyVisible));
+        }
+    }
+
+    [AvaloniaFact]
     public void SupportingPanesReflowAndRespectMarginsAgainstTheOutsideOfTheScaffold()
     {
         var main = new Border();

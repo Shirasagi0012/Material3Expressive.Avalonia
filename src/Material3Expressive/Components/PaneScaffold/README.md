@@ -30,6 +30,11 @@ Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategie
 
 在窗口大小或设备姿态改变时重新计算。Catalog 的 **Adaptive navigation** 窗口显示当前可用的行列数，并允许切换桌面折叠姿态。
 
+**本轮授权下的时序调整。** 只放普通控件时，已挂载的布局会先在帧末提交 `Value`，下一帧才按新目标放置。
+同一帧内最后一次赋值生效。读取目标请用 `Value`，读取实际位置请等目标布局完成。
+若需同步切换，绑定 `ScaffoldState` 并调用 `await state.SnapToAsync(value)`，再执行布局。
+挂载前直接测量、AnimatedPane 和显式状态入口保持原有调用方式。
+
 ## 变体与属性
 
 常规策略在 Compact 和 Medium 宽度使用一列，Expanded 使用两列，Large 及 ExtraLarge 使用三列。多列间距为 24 DIP。桌面折叠姿态允许上下两行；单列且高度为 Expanded 时也允许两行。需要在 Medium 宽度提前使用两列时调用 `CalculateWithTwoPanesOnMediumWidth`。
