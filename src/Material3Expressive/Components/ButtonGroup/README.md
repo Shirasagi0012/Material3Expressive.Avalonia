@@ -126,6 +126,7 @@ group.Items.Add(new ButtonGroupCustomItem
 组内可以在溢出模板中设置按钮的轮廓、四种状态颜色和交互源，也可将独立按钮的
 `MenuState` 绑定到已有组的同名属性。点击会打开或关闭该状态对应的菜单。
 `Description` 同时设置工具提示和按钮的无障碍名称，默认使用当前 UI 语言的桌面译文。
+本轮授权修复含脚本标签的地区回退，`zh-Hant-TW` 也使用「更多選項」。需要固定名称时请显式设置 `Description`。
 禁用按钮后仍可悬停阅读提示。
 
 ```xml

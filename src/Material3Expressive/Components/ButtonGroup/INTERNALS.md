@@ -25,8 +25,11 @@ Material3 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/and
 
 固定两端的 ButtonGroupDefaults.OverflowIndicator 允许独立传入菜单状态、形状、颜色及交互源。
 `ButtonGroupOverflowIndicator` 将 MenuState 显式绑定到内部按钮，
-Group 继续拥有自己的状态；禁用只传给按钮，工具提示仍可接收 hover。桌面描述按固定 Core
-skikoMain 的 l10n/Translations.kt 地区映射和 ButtonGroupMoreOptions 读取。外部可覆盖 Description。
+Group 继续拥有自己的状态。禁用只传给按钮，工具提示仍可接收 hover。
+本轮授权把独立的选表逻辑移至[共享桌面翻译](../../../../docs/ARCHITECTURE.md#桌面翻译)。
+原 CultureInfo.Parent 会跳过 zh-Hant-TW 对应的 zh-TW，现随固定 Core `localeTagChain`
+处理脚本与地区。`ButtonGroupStrings.json` 随其他表由同一个脚本校验，84 组原文不变。
+`Description` 覆盖仍优先，若需回退可整批还原原资源、项目项和转换器。
 
 `ButtonGroupTests` 覆盖状态替换、真实点击、禁用颜色、源、轮廓及译文恢复。
 `button-group-indicator` 对照布局、开闭状态及状态转换图像。禁用悬停时两端均显示 Tooltip，图中文字栅格不同；其余悬停/按压过渡差异尚未定位。

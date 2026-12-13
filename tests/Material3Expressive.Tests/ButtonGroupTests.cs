@@ -66,6 +66,10 @@ public class ButtonGroupTests
     [AvaloniaTheory]
     [InlineData("zh-CN", "更多选项")]
     [InlineData("zh-TW", "更多選項")]
+    [InlineData("zh-Hant-TW", "更多選項")]
+    [InlineData("zh-Hans-CN", "更多选项")]
+    [InlineData("he-IL", "אפשרויות נוספות")]
+    [InlineData("id-ID", "Opsi lainnya")]
     [InlineData("en-US", "More options")]
     public void OverflowDescriptionUsesTheDesktopTranslationAndCanBeRestored(string culture, string expected)
     {
