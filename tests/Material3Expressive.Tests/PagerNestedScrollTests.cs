@@ -301,6 +301,40 @@ public class PagerNestedScrollTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void CalendarAtLastMonthHandsSamePanRemainderToItsAncestor(bool vertical, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new DateOnly(2024, 1, 1);
+        var last = first.AddMonths(1);
+        Control Month(DateOnly _) => new Border { Height = 120 };
+        Control calendar = vertical
+            ? new DateRangeMonthList(first, last, first, Month, _ => { })
+            : new DateMonthStrip(first, last, first, Month, _ => { }, () => new());
+        calendar.Width = calendar.Height = 120;
+        calendar.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var host = new Border { Child = calendar };
+        var calls = new List<string>();
+        MaterialScrollInput.SetNestedScrollConnection(host, new Trace("host", 0, 0, calls));
+        var window = Show(host);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var sign = rtl ? 1 : -1;
+            Vector delta = vertical ? new(0, 164) : new(-sign * 164, 0);
+            Assert.True(MaterialScrollInput.RaisePan(calendar, 6, PanPhase.Update, new(delta, 10)));
+            Render(window);
+            Assert.Equal(last, vertical ? ((DateRangeMonthList)calendar).FirstVisibleMonth
+                : ((DateMonthStrip)calendar).FirstVisibleMonth);
+            Assert.Equal([$"host pre {sign * 164}", $"host post {sign * 120} {sign * 44}"], calls);
+            Assert.True(MaterialScrollInput.RaisePan(calendar, 6, PanPhase.End, new(default, 140)));
+        }
+        finally { window.Close(); }
+    }
+
     private sealed class Trace(string name, float pre, float post, List<string> calls) : IMaterialNestedScrollConnection
     {
         public float OnPreScroll(Orientation axis, float available, bool isUserInput)
