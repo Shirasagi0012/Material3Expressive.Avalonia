@@ -358,6 +358,8 @@ public class ScrollFieldTests
         Send(RawPointerEventType.TouchBegin, 1000, 100);
         Send(RawPointerEventType.TouchUpdate, 1016, 90);
         Assert.False(state.IsScrollInProgress); Assert.Equal(0, state.OffsetFraction);
+        Send(RawPointerEventType.TouchUpdate, 1024, 82);
+        Assert.True(state.IsScrollInProgress); Assert.Equal(0, state.OffsetFraction);
         Send(RawPointerEventType.TouchUpdate, 1032, 60);
         Assert.True(state.IsScrollInProgress);
         Assert.Equal(22f / state.PageSize, state.OffsetFraction);

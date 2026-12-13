@@ -632,3 +632,19 @@ IntOffset 的滑动与对齐也沿用此规则，保留负值，半像素向正�
 [导航项](../src/Material3Expressive/Components/NavigationItem/INTERNALS.md)集中持有四种导航的按压偏移和
 跨组件的选择轨迹、模板订阅与位置枚举。原先普通轨漏了两个宽度的独立取整，短栏和宽轨分别复制实测宽度算法。
 共享代码无须知道具体导航控件类型，实际引用由编译后的组件依赖检查覆盖。只调整类型归档时无需迁移调用。
+
+## 65. 桌面拖动起点与采样（本轮授权）
+
+旧组件分别保存 0.125 与 18，部分用严格大于判定并在起拖前记录速度。固定 Core 的
+ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDetector.kt 用 1/144 的鼠标比例，
+单轴累计量达到阈值即起拖，首个剩余量可以是 0。Draggable.kt 的 isDraggableVelocityTrackerFixEnabled
+在固定版本为 false，速度只采集按下与实际拖动事件。
+
+[PointerSlop](../src/Material3Expressive/Foundation/Input/PointerSlop.cs) 统一 DIP 距离、轴向判定及首段扣除。
+以物理像素工作时传密度。二维范围滑块、钟面和滚动宿主只取各自所需的距离，
+平台手势识别器的间接路径继续使用原生阈值。直接拖动应用栏按指定轴判定，越过前的微动不影响释放速度。
+[对照](../tests/VisualParity/Material3Expressive.Parity/Cases/PointerVelocityCases.cs)从 100 经 99.9375 到 91 DIP，
+旧结果 −835.93，固定端和修正后都是 −281.25 DIP/s。仅走到 99.875 时也有一次终止事件。
+
+调用方若按位移累计业务数据，应容许首个增量为 0，不能据此推断未起拖。无需改属性或接线。
+回退此批可恢复旧起点、速度样本和分散常量，双端捕获的桌面环境保持不变。

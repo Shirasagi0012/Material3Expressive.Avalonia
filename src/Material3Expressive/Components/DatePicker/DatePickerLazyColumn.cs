@@ -388,9 +388,12 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     {
         if (_pointer != e.Pointer || !IsEffectivelyEnabled) return;
         var point = e.GetPosition(null);
-        var total = point.Y - _down.Y;
-        if (!_dragging && Math.Abs(total) <= 18) return;
-        if (!_dragging) { StartDrag(e); _last = new Point(_down.X, _down.Y + Math.Sign(total) * 18); }
+        if (!_dragging)
+        {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.Y - _down.Y, out var slop)) return;
+            StartDrag(e);
+            _last = new Point(_down.X, _down.Y + slop);
+        }
         _velocity.Add(e.Timestamp, (float)point.Y * Density);
         _scrollInput.Move((float)(_last.Y - point.Y) * Density, Consume);
         _last = point; e.Handled = true;

@@ -50,18 +50,24 @@ internal sealed class AppBarVerticalGesture(
             return;
 
         var point = e.GetPosition(TopLevel.GetTopLevel((Visual)Target!));
-        _velocity.Add(e.Timestamp, (float)point.Y);
+        if (!directDrag) _velocity.Add(e.Timestamp, (float)point.Y);
         if (!_dragging)
         {
-            var distance = directDrag
-                ? e.Pointer.Type == PointerType.Mouse ? .125 : 18
-                : (Application.Current?.PlatformSettings?.GetTapSize(e.Pointer.Type).Height ?? 10) / 2;
             var delta = point - _start;
-            if (Math.Abs(delta.Y) <= distance || Math.Abs(delta.Y) < Math.Abs(delta.X))
-                return;
+            double slop;
+            if (directDrag)
+            {
+                if (!PointerSlop.TryCross(e.Pointer.Type, delta.Y, out slop)) return;
+            }
+            else
+            {
+                var distance = (Application.Current?.PlatformSettings?.GetTapSize(e.Pointer.Type).Height ?? 10) / 2;
+                if (Math.Abs(delta.Y) <= distance || Math.Abs(delta.Y) < Math.Abs(delta.X)) return;
+                slop = Math.CopySign(distance, delta.Y);
+            }
 
             _dragging = true;
-            _previous = new Point(_previous.X, _previous.Y + Math.Sign(delta.Y) * distance);
+            _previous = new Point(_previous.X, _previous.Y + slop);
             Capture(e.Pointer);
             if (directDrag && e.Pointer.Type == PointerType.Mouse && Target is Control target &&
                 TopLevel.GetTopLevel(target) is { } root)
@@ -72,6 +78,7 @@ internal sealed class AppBarVerticalGesture(
             }
         }
 
+        if (directDrag) _velocity.Add(e.Timestamp, (float)point.Y);
         var movement = (float)(point.Y - _previous.Y);
         _previous = point;
         _lastMoveTime = e.Timestamp;

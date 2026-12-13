@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -116,7 +117,7 @@ internal sealed partial class ClockFace
         {
             _totalX += dx; _totalY += dy;
             var distance = MathF.Sqrt(_totalX * _totalX + _totalY * _totalY);
-            var slop = (e.Pointer.Type == PointerType.Mouse ? .125f : 18f) * Density;
+            var slop = PointerSlop.For(e.Pointer.Type) * Density;
             if (distance == 0 || distance < slop) { e.Handled = true; return; }
             dx = _totalX - _totalX / distance * slop;
             dy = _totalY - _totalY / distance * slop;

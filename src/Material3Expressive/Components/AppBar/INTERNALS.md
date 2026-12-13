@@ -196,10 +196,10 @@ Offset、键盘、BringIntoView、滚动条与程序化定位动画不进入 pre
 
 标准 Scaffold 的 PART_ScrollScope 自动引用呈现栏的 behavior。顶部提供 Pinned/EnterAlways/ExitUntilCollapsed，
 底部 ExitAlways。状态为物理 px、速度 px/s；尺寸和 Avalonia Offset 为 DIP/原生逻辑单位。
-默认 fling 从挂载的栏读取 density，snap 从 Material motion token 解析；独立 spec 属性允许
-允许分别传 null 禁用 decay/snap。求解使用仓内 ComposeAnimation，spring 参数保留上游 Float 精度。
+默认 fling 从挂载的栏读取 density，snap 从 Material motion token 解析。独立 spec 属性允许
+分别传 null 禁用 decay/snap。求解使用仓内 ComposeAnimation，spring 参数保留上游 Float 精度。
 
-直接拖动栏使用 Core Desktop 的 18 DIP touch slop / .125 DIP mouse slop，并调用 behavior 的 settle。
+直接拖动栏使用共享 [PointerSlop](../../Foundation/Input/PointerSlop.cs) 处理纵向距离，到达阈值开始采样，释放时调用 behavior 的 settle。
 AppBar 与 Rail 共用 LSQ2 速度追踪器。TouchExplorationEnabled 由宿主接入辅助服务，只禁用底栏直接拖动和
 隐藏布局，正文滚动联动保留，对应上游 activeScrollBehavior 范围。
 

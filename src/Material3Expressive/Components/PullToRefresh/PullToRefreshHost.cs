@@ -200,7 +200,7 @@ internal sealed class PullToRefreshScrollConnection : IDisposable
         ScrollViewerPresenter presenter, PullToRefreshScrollBehavior behavior)
     {
         _owner = owner; _viewer = viewer; _presenter = presenter; _behavior = behavior;
-        _touchSlopContribution = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, 18d, BindingPriority.Template);
+        _touchSlopContribution = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, (double)PointerSlop.Touch, BindingPriority.Template);
         viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerMovedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);

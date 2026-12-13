@@ -494,7 +494,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void OnScrimReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, _scrim) || e.InitialPressMouseButton != MouseButton.Left || ((Vector)(_down - e.GetPosition(_topLevel))).Length > 18) return;
+        if (!ReferenceEquals(e.Source, _scrim) || e.InitialPressMouseButton != MouseButton.Left || ((Vector)(_down - e.GetPosition(_topLevel))).Length > PointerSlop.Touch) return;
         e.Handled = true;
         DismissFromScrim();
     }
@@ -548,12 +548,14 @@ public class ModalWideNavigationRail : WideNavigationRail
     {
         if (_pointer != e.Pointer || _offset is null) return;
         var point = e.GetPosition(_topLevel);
+        if (!_dragging)
+        {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.X - _down.X, out var slop)) return;
+            StartDrag(e);
+            _last = new Point(_down.X + slop, _down.Y);
+        }
         _velocity.Add(e.Timestamp, (float)point.X);
         var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
-        var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-        var total = point.X - _down.X;
-        if (!_dragging && Math.Abs(total) <= slop) return;
-        if (!_dragging) { StartDrag(e); _last = new Point(_down.X + Math.Sign(total) * slop, _down.Y); }
         var value = Math.Clamp(ModalOffset + (float)((point.X - _last.X) * direction * LayoutHelper.GetLayoutScale(this)), -_width, 0);
         _ = _offset.SnapToAsync(value);
         _anchorTarget = Math.Abs(value + _width) < Math.Abs(value) ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded;

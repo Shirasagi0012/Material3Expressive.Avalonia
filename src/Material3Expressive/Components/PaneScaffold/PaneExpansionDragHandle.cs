@@ -83,13 +83,11 @@ public sealed partial class PaneExpansionDragHandle : Border
         var x = PhysicalX(e);
         if (_start is null)
         {
-            var slop = (float)((e.Pointer.Type == PointerType.Mouse ? .125 : 18) * LayoutHelper.GetLayoutScale(this));
-            var displacement = x - _down;
             if (!new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget))) EndClick(true);
-            if (MathF.Abs(displacement) < slop) return;
+            if (!PointerSlop.TryCross(e.Pointer.Type, x - _down, out var slop, LayoutHelper.GetLayoutScale(this))) return;
             EndClick(true);
             if (_pointer != e.Pointer) return;
-            _last = _down + MathF.CopySign(slop, displacement);
+            _last = _down + (float)slop;
             state.BeginDrag();
             _dragSource = ActiveSource;
             _start = new MaterialInteractionEvent.DragStart();

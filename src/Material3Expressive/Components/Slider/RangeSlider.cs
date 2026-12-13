@@ -23,6 +23,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -206,7 +207,7 @@ public sealed partial class RangeSlider : TemplatedControl
     {
         base.OnPointerPressed(e);
         if (!IsEffectivelyEnabled || _pointer is not null || e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _pointer = e.Pointer; _down = _last = e.GetPosition(this); _slop = e.Pointer.Type == PointerType.Mouse ? 0.125f : 18f;
+        _pointer = e.Pointer; _down = _last = e.GetPosition(this); _slop = PointerSlop.For(e.Pointer.Type);
         _pressX = ActualState.IsRtl ? ActualState.TotalWidth - (float)_down.X * Scale : (float)_down.X * Scale;
         var difference = MathF.Abs(ActualState.RawOffsetStart - _pressX).CompareTo(MathF.Abs(ActualState.RawOffsetEnd - _pressX));
         _draggingStart = difference != 0 ? difference < 0 : ActualState.RawOffsetStart > _pressX;
