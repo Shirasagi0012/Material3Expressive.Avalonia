@@ -81,6 +81,10 @@
 | 分隔手柄释放、速度与浮层拖拽 | `0c440034`、`a29bc728`、`934a3274` 合并鼠标换位采样、触摸越界量与释放计算，14、40、10 项定向测试通过。释放后首个请求量 113.09435 → 112.767876 px，72 个样本全等。`20cae610` 修正桌面夹具触发距离与速度上限，移除 20 处重复配置。拖拽首个回调 31.875 → 31.5 px，快速手势等 37 帧全等。[机制和回退](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) |
 | 反向滑动、手势取消和中断 | `c875b2ce` 统一物理像素投影，4 项先失败、24 项通过。`e155bd10` 按固定 Transition.kt 让换向帧只推进旧段，13 项通过，左右中断和中栏滑动共 56 帧全等。`07164b75` 修复层级更换后残留 2 列像素，支持窗格与单、三栏共 60 帧全等。列表详情双栏进度、栈与终态相同，保留取消时的可见坐标，仍报告 6 帧图像差。[复现与裁决](../src/Material3Expressive/Components/PaneScene/INTERNALS.md#快速取消与重复预览) |
 | 窗格阴影、场景节点缺失和普通布局的帧顺序 | `bdc33126` 裁剪内移，整毫秒采样后浮层第 6 帧从 714790 像素差降至 27 个像素各差 1，11 项测试与 42 帧通过。`461a6cc6` 只在目标提交后创建新入场内容，2 项先失败、5 项通过，原来未配对的 8 个样本和其他 60 帧全等。`98042560` 保留脱离窗口时的即时测量，普通窗格按帧提交，9 项通过，布局与对照 68 帧全等。[场景迁移](../src/Material3Expressive/Components/PaneScene/README.md) · [布局迁移](../src/Material3Expressive/Components/PaneScaffold/README.md) |
+| 动画内容、可见性与分段按钮图标 | `f20bbeff` 去掉中断时的重复 TransitionSpec 求值，10 项通过。`fb331e2b` 统一目标捕获、撤销和时序，默认即时，14 项通过。`ff84e9cc` 移除图标内部循环，9 项通过，Exit.None、反向和重挂 9 条轨迹 110 帧全等、17 帧在原容差内。`4ec5163c` 同步去掉下拉刷新重复队列，5 项通过，49 个采样的节点数与透明度对齐。[图标](../src/Material3Expressive/Components/SegmentedButton/INTERNALS.md) |
+| 表盘节点、指针与作用域 | `bbb852c4` 显式结束仍挂载的测试作用域时，父级先排队，10 项通过。`6dcea9fc` 删除独立标签动画循环，17 项与角度调度复查 9 项通过，反向切换时 48 个标签恢复到参考的 24 个。`5662195a` 补齐鼠标松开前位移，表盘及 RangeSlider 先复现再修复，17 项通过。固定 Core 新场景精确重放旧分钟测试的 16 → 30，含正常拖动和方向切换的 78 个采样时间、角度及刻度均相同。区间滑块的标签显隐仍单列。 |
+| 表盘颜色、刻度反馈和输入高度 | `642ebf1c` 聚焦反馈和选中色按固定 ClockText 接入，13 项与 2 项分隔拖柄回归通过。颜色随刻度提交，UIA 仍即时。`8fe775e2` 并测原生、投影和实排高度后修正探针，中、英、阿萨姆语为 32.5、32、50.25 DIP。`d45cede1` 自动标签采用物理居中，12 项通过，表头文字平移归零，首帧通道差从 221 降至 17。键盘套件还含不同默认色和字形，字体声明仍不可比。[表盘证据](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
+| 徽标与卡片列的分数像素居中 | `c683c775` 两组件内部坐标原本一致。共享测试宿主改用 MaterialCenter 后修复 RTL 整组 0.25 DIP 偏移。检查 58 处调用，迁移 3 处 Grid 假定。矩形与 Chip 夹具 6 项通过，双向徽标、卡片列和 3 个受影响的重挂及配色用例 28 帧全等。[迁移](../tests/VisualParity/AUTHORING.md) |
 
 ### 两条独立修改路径
 
@@ -95,8 +99,8 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，SegmentedButtonIcon 的 Exit.None 尺寸及反向 Crossfade，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [SegmentedButton](../src/Material3Expressive/Components/SegmentedButton/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
-| **尺寸约束、轮廓与基线** | Surface/Card 及 MinimumInteractiveComponent 中的显式宽度在紧约束下可与 Core 不同，调整会影响其他内容容器。Badge、CardColumn 的分数像素居中，Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[最小尺寸夹具](../tests/VisualParity/Material3Expressive.Parity/Cases/MinimumInteractiveComponentCases.cs) · [Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md) · [Card](../src/Material3Expressive/Components/Card/INTERNALS.md) · [Badge](../src/Material3Expressive/Components/Badge/INTERNALS.md) · [FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
+| **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
+| **尺寸约束、轮廓与基线** | Surface/Card 及 MinimumInteractiveComponent 中的显式宽度在紧约束下可与 Core 不同，调整会影响其他内容容器。Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[最小尺寸夹具](../tests/VisualParity/Material3Expressive.Parity/Cases/MinimumInteractiveComponentCases.cs) · [Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md) · [Card](../src/Material3Expressive/Components/Card/INTERNALS.md) · [FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
 
