@@ -78,7 +78,11 @@ public sealed class PullToRefreshBoxCases
         for (long time = 16000; time <= 1408000; time += 16000)
         {
             host.AdvanceTo(time);
-            var y = time switch { 16000 => 30d, 32000 => 100, 48000 => 170, 64000 => 230,
+            var y = c.Action == "body-fling" ? time switch
+            {
+                16000 or 32000 or 48000 or 64000 or 96000 or 128000 => 230 - (time - 16000) * .0015,
+                160000 => 62, _ => -1
+            } : time switch { 16000 => 30d, 32000 => 100, 48000 => 170, 64000 => 230,
                 96000 when c.Action == "reverse" => 180,
                 128000 when c.Action == "reverse" => 70,
                 160000 => c.Action == "reverse" ? 70 : 230, _ => -1 };
@@ -122,6 +126,7 @@ public sealed class PullToRefreshHostCases
         foreach (var action in new[] { "release", "refresh", "reverse", "disabled", "body", "detach", "cancel" })
             yield return new(action, "Pull on scrollable content without mounting an indicator",
                 new(action, HostOnly: true));
+        yield return new("body-fling", "Constant-speed upward touch, free decay without reaching a boundary", new("body-fling", HostOnly: true));
         yield return new("detach-commit", "Remove at the recomposition boundary", new("detach-commit", HostOnly: true));
     }
 

@@ -67,7 +67,11 @@ class PullToRefreshBoxCases {
             val d=ComposeHost.RenderScale.toFloat()
             for(time in 16000L..1408000L step 16000L) {
                 host.advanceTo(time)
-                val y=when(time){16000L->30f;32000L->100f;48000L->170f;64000L->230f
+                val y=if(c.action=="body-fling") when(time) {
+                    16000L,32000L,48000L,64000L,96000L,128000L->230f-(time-16000L)*.0015f
+                    160000L->62f
+                    else->-1f
+                } else when(time){16000L->30f;32000L->100f;48000L->170f;64000L->230f
                     96000L->if(c.action=="reverse")180f else -1f
                     128000L->if(c.action=="reverse")70f else -1f
                     160000L->if(c.action=="reverse")70f else 230f

@@ -114,7 +114,8 @@ internal sealed class InteractingState : InteractionTrackerState
             includeScaleVelocity ? GetScaleReleaseVelocity() : 0,
             _scaleOrigin,
             requestId: 0,
-            allowOverscroll: _allowOverscroll));
+            allowOverscroll: _allowOverscroll,
+            fling: includeScaleVelocity ? null : _interactionTracker.CreateVerticalFling(linearVelocity)));
     }
 
     internal override void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId)

@@ -22,7 +22,7 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 `InteractionTracker.ConfigureVerticalScroll(factory, canConsumeAtBoundary, preFling)`
 增加可选异步释放回调。距离为 DIP、速度为 DIP/s，正 Y 增加滚动 Offset。
 回调在 UI 线程接收可用纵向速度，返回其消费量；不得超过可用量或改变符号。
-消费后剩余速度交回原有惯性实现，横向速度保持原值。
+消费后剩余速度交回合成线程，横向速度保持原值。
 `ConfigureVerticalScrollRelease(callback)` 可单独有序更新该回调，保留原参与者与动效；
 移除最后一个释放消费者时传 null，恢复原直接释放路径，不引入无意义的 UI 往返。
 
@@ -30,6 +30,12 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 即使零速度也等待回调完成。组合线程不等待 UI 或 Task，也不从 UI 回读控件。
 新输入、显式取消、绝对定位、重配置或卸载取消令牌并废弃旧事务；忽略取消的旧回调
 完成后不能启动旧惯性。没有回调时保留原释放路径。
+
+本轮授权增加 `IScrollMovementParticipant.CreateVerticalFling(velocity)`。默认返回 null，沿用原指数衰减。
+纯纵向拖动可在 pre-fling 之后返回 `VerticalScrollFling`，提供线程安全的单调时钟、时长、边界容差
+和按播放时间返回累计位移与速度的采样函数。采样函数使用 DIP 和 DIP/s，输出须有限，不访问 UI。
+同一时间戳仅处理一次，首个新帧从播放时间零开始。超过边界容差就把当前速度留给 post-fling。
+普通滚轮、缩放、双轴释放和无参与者路径保持不变。提供自定义采样的应用若需回退，只需恢复 null。
 
 `ScrollReleaseFailed` 在 UI 线程报告非取消异常或非法消费量；无订阅者时异常通过 UI
 dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动惯性。

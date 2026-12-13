@@ -24,6 +24,15 @@ public readonly record struct ScrollMovementResult(
 /// <summary>Effective vertical body bounds in DIP, including compositor-owned viewport changes.</summary>
 public readonly record struct ScrollBounds(double Minimum, double Maximum);
 
+/// <summary>
+/// Optional single-axis release trajectory sampled on the compositor thread.
+/// Time starts at the first new clock frame. Distance is cumulative signed DIP, velocity is DIP/s.
+/// The clock and sampler must be thread-safe and independent of controls and dispatcher work.
+/// A remainder larger than UnconsumedTolerance ends the trajectory at the current velocity.
+/// </summary>
+public sealed record VerticalScrollFling(TimeProvider Clock, TimeSpan Duration, double UnconsumedTolerance,
+    Func<TimeSpan, (double Distance, double Velocity)> Sample);
+
 /// <summary>Creates the participant on the compositor thread, in tracker request order.</summary>
 public interface IScrollMovementParticipantFactory
 {
@@ -44,6 +53,9 @@ public interface IScrollMovementParticipant
     /// <summary>Called before movement and after each consumption stage. Must return finite ordered bounds.</summary>
     ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
         new(context.Minimum, context.Maximum);
+    /// <summary>Returns a trajectory after pre-fling, or null to retain the normal exponential decay.
+    /// This applies only to a vertical manipulation release, never a wheel impulse or zoom.</summary>
+    VerticalScrollFling? CreateVerticalFling(double velocity) => null;
     void OnScrollCompleted(in ScrollMovementResult result) { }
     /// <summary>
     /// Publishes the committed body position after absolute/animated movement or geometry correction.

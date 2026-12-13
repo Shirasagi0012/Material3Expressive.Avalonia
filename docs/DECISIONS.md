@@ -388,7 +388,7 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 - 同一轮释放贯穿 pre-fling、正文惯性和 post-fling。先在 UI 上按序送达之前的位移，再等待 pre 消费速度，正文以余量启动惯性。碰边或自然衰减后排空最后的位移，再由内向外发出 `postFling(consumed, available, cancellationToken)`。consumed 只累计正文和更内层 post 的速度，各层完成后才进入 idle/settling。合成线程不等待 UI。新输入、取消、重配或卸载使旧事务失效；非法消费或异常由 UI 的 `ScrollReleaseFailed` 报告，无订阅者时重新抛出。原两参数重载及无消费者的直接路径继续可用。[SmoothScroll 的接口、来源及包迁移](../modules/SmoothScroll.Avalonia/README.md)
 - PullToRefresh 只自动接入唯一纵向物理视口，也支持显式策略。两种入口共用固定 `PullToRefresh.kt` 的 Float 像素距离、0.5 倍率、张力和严格越阈值规则。协议边界以 Double 钳制舍入误差，整笔消费返回原 Double 值。状态替换保留累积距离，取消旧本地操作；旧代次回调不能写入新状态。BottomSheet 用 post-fling 的实际余速吸附。FloatingToolbar 在与正文最近的共同视觉祖先处观察累计消费，用可用速度吸附，自身不消费位移。[释放生命周期](../tests/Material3Expressive.Tests/PullToRefreshReleaseLifetimeTests.cs) · [面板与正文滚动](../tests/Material3Expressive.Tests/BottomSheetScrollTests.cs)
 - PullToRefreshBox 向纵向 touch/pen 贡献固定 Core 的 18 DIP slop，首笔越阈值后投递剩余位移，断开时恢复属性原来源。已开始的拖动丢失捕获时，有异步释放消费者的视口按零速度释放，对应 Core `processDragCancel`。普通滚轮按固定 Core 的默认行为跳过 pre-fling，原生滚轮惯性沿用 §18 的桌面适配。
-- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；本地速度估计与正文惯性保留 SmoothScroll 实现。
+- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；速度仍由 SmoothScroll 估计。正文惯性原先沿用 SmoothScroll 指数衰减，纵向拖动范围由 [§50](#50-嵌套正文的纵向释放) 修订。
 
 ## 40. 应用默认排版使用自动行高
 
@@ -486,3 +486,14 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 按 Double 设计的现有入口保持原精度。删除显式选项即恢复原行为，不能用放宽测量精度代替。
 动画运行时的停止结果不变。公开签名只返回 Task 的组件需转换停止状态，例如
 [下拉刷新](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) 将中断转换为其原先承诺的任务取消。
+
+## 50. 嵌套正文的纵向释放
+
+本轮授权修订。原方案沿用 SmoothScroll 参数和合成时钟以便接续普通视口的触摸运动。
+固定 Core 的 `Scrollable.desktop.kt` 明确选择样条，`AbstractScrollableNode.kt` 中的
+`DefaultFlingBehavior.performFling` 以物理像素累积距离，超过半像素未消费即中止。
+原 `pull-refresh-host.reverse` 受绘制次数影响，停止在约 695 DIP，参考到达 880 DIP。
+
+- [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按累计位移取整，对应 `ScrollState` 的小数累积。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
+- 该规则适用于共享正文的 AppBar、下拉刷新、BottomSheet 和 FloatingToolbar。应用显式设置 `ScrollPresenter.ScrollInertiaDecayRate` 后仍走原路径。普通未连接视口、缩放、滚轮不受影响。回退可设置原默认值 0.865536561006143，或移除 Material 提供的采样函数。
+- 虚拟时间下同一时间戳的重复绘制不增加里程。三组双端用例核验连贯帧、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。

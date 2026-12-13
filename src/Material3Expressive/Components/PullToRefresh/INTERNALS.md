@@ -82,7 +82,9 @@ State 替换保留累计距离、不 Snap 新状态；取消旧本地 scope 并�
 逐帧读取两个实际图层的顺序、数量与透明度。使用 Float 弹簧后读数相同，图像在原容差内。
 初次装配仍立即使用当前状态，同帧回退和卸载取消排队目标。回退时可单独恢复同步目标更新，反向将重现约 0.013 的透明度差。
 
-自动宿主在反向拖动后的正文惯性位置有差异，SmoothScroll 的合成计时会影响重复捕获。
+[正文惯性](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放)由合成线程执行。
+`pull-refresh-host.reverse`、`pull-refresh-box.dynamic.expressive.reverse` 与新增不碰边的
+`pull-refresh-host.body-fling` 重复捕获稳定，三个场景的距离和正文位置逐帧相同。
 
 回调前排空位移快照，等待 UI 状态操作后返回剩余速度；新输入、换源和卸载取消旧事务。祖先 pre、正文、
 反向 post 的次序适用于标准 AppBar 共存；逻辑/双轴/歧义视口明确不连接。普通 Core 滚轮默认不发 pre-fling，

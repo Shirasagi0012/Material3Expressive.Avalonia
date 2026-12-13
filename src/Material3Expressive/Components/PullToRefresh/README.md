@@ -196,6 +196,8 @@ behavior 只能连接一个挂载的指示器；挂载时根据 `IsRefreshing` �
 逻辑滚动内容和其他呈现器不会自动连接。嵌套 ScrollViewer 不作为第二个候选；它自己的滚动仍由原生 chaining 规则处理。
 它可与标准 Scaffold 的普通/搜索 AppBar 共用正文视口，按祖先次序进行 pre、正文、反序 post。
 触摸/笔采用固定 Core 的 18 DIP 纵向阈值，首笔越阈值输入只扣除这段距离。
+启用惯性时，连接的正文使用桌面 Core 样条计算纵向触摸和笔释放。若要恢复旧的指数衰减，
+在 `ScrollViewerPresenter` 上显式设置 `ScrollInertiaDecayRate`，原默认值为 0.865536561006143。
 普通桌面滚轮按 Core 默认行为不产生 pre-fling，不能把滚轮 idle 当作刷新释放。
 鼠标与触控板仍遵循现有滚动呈现器输入能力，不声明未测试设备事件等价。
 
