@@ -31,4 +31,10 @@ AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src
 256 ms 指示器错位分别由[交互坐标](../../../../docs/ARCHITECTURE.md#物理坐标与镜像)与
 [短栏布局](../ShortNavigationBar/INTERNALS.md)修复，三种项目各 11 个样本都在原容差内。
 
+**本轮授权的前景继承修正。** 旧模板沿可视树向上找，先遇到正文 Surface 的 OnBackground。
+固定 NavigationSuiteScaffold.kt 在 Surface 外求 NavigationSuiteDefaults.colors，未知容器色的回退应取调用处 LocalContentColor。
+现在只把外层前景传给 PART_Navigation，正文不变。ShortNavigationBarDefaults 的独立内容色、匹配到主题角色的容器和显式内容色仍优先。
+需保留旧观感时显式指定对应的导航内容色为正文色，也可回退这一行绑定。
+经典底栏与普通轨 `.fixed` 用外层青色和米色容器，验证重新着色、选择、禁用及替换。默认宿主仍保留 Core 黑色和本地主题前景的不同。
+
 `NavigationSuiteScaffoldTests` 与双端 `navigation-suite-scaffold` 覆盖主操作换边、显式类型与自动选择、非零 Insets、RTL 和隐藏状态。`ClassicNavigationSuiteTests`、`classic-navigation-suite` 检查动态配色、标签、交互源和正文 Insets，包括底栏选中指示器。

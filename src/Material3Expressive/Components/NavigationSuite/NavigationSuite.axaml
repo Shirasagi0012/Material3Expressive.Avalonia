@@ -29,7 +29,9 @@
             <m3:NavigationSuiteScaffoldLayout x:Name="PART_Layout" State="{TemplateBinding State}"
                 PrimaryActionContentHorizontalAlignment="{TemplateBinding PrimaryActionContentHorizontalAlignment}">
               <m3:NavigationSuiteScaffoldLayout.NavigationSuite>
+                <!-- NavigationSuiteDefaults.colors() resolves custom container colors outside Scaffold's Surface. -->
                 <m3:NavigationSuite x:Name="PART_Navigation" Variant="{TemplateBinding Variant}" Colors="{TemplateBinding NavigationColors}"
+                    TextElement.Foreground="{Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource TemplatedParent}}"
                     ItemTemplate="{TemplateBinding NavigationItemTemplate}" VerticalArrangement="{TemplateBinding NavigationItemVerticalArrangement}">
                   <m3:NavigationSuite.PrimaryActionContent><ContentPresenter x:Name="PART_SideAction" /></m3:NavigationSuite.PrimaryActionContent>
                 </m3:NavigationSuite>

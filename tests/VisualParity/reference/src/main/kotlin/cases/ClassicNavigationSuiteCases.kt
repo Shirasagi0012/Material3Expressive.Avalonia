@@ -34,7 +34,10 @@ class ClassicNavigationSuiteCases {
             var enabled by mutableStateOf(true)
             host.mount {
                 MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
-                    CompositionLocalProvider(LocalLayoutDirection provides if (config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    CompositionLocalProvider(
+                        LocalLayoutDirection provides if (config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                        LocalContentColor provides if (config.fixedInputs) Color(0xff008080) else LocalContentColor.current,
+                    ) {
                         val beige = Color(0xfff5f5dc)
                         val green = Color(0xff008000)
                         val palette = NavigationSuiteDefaults.itemColors(
