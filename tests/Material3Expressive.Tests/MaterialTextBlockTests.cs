@@ -41,6 +41,17 @@ public class MaterialTextBlockTests
     }
 
     [AvaloniaFact]
+    public void CenteredBoxRoundsOddPixelRemaindersTowardThePositiveAxis()
+    {
+        var content = new Border { Width = 9, Height = 13 };
+        var box = new Material3Expressive.Foundation.MaterialCenter { Child = content };
+        box.Measure(new Size(18, 26));
+        box.Arrange(new Rect(0, 0, 18, 26));
+        Assert.Equal(new Rect(5, 7, 9, 13), content.Bounds);
+        Assert.Equal(.75, Material3Expressive.Foundation.MathUtils.CenterOffset(18, 16.75, 4));
+    }
+
+    [AvaloniaFact]
     public void CenteredLinesKeepTheRoundedDefaultDescentAlongsideTheShapedRun()
     {
         // Fixed Core SkParagraph, 45sp at 4x with the DisplayMedium role. The

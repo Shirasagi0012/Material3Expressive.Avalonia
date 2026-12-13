@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
+using Material3Expressive.Foundation;
 using Avalonia.Media;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
@@ -32,10 +32,10 @@ public sealed class ScrollFieldNumberCases
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(config.Locale);
             await using var host = new AvaloniaHost(writer, 200, 120, new ManualTimeProvider());
             var number = new ScrollFieldNumber { Index = config.Index, SelectedContentColor = Colors.Black,
-                UnselectedContentColor = Colors.Blue, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                UnselectedContentColor = Colors.Blue };
             MaterialTextLayoutEventArgs? last = null;
             number.TextLayoutChanged += (_, layout) => last = layout;
-            host.Mount(new Grid { Children = { number } }); host.Frame(0);
+            host.Mount(new MaterialCenter { Child = number }); host.Frame(0);
             void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("number", "number", null, [
                 Measurement.Text("content", number.Text!, category: "text", definition: "scroll-field-number.content"),
                 Measurement.Numeric("fontSize", number.FontSize, "sp", category: "text", definition: "scroll-field-number.fontSize"),

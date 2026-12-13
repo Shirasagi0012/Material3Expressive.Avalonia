@@ -89,8 +89,13 @@ public class TimeDensityTokenTests
             Assert.Equal(95d, hour.Height);
             Assert.Equal(95d, period.Height);
             Assert.All(period.Children, x => Assert.Equal(45d, x.Height));
-            Assert.Equal(95d, separator.Height);
-            Assert.Equal(15d, separator.Padding.Top);
+            // DisplaySeparator is a fixed-height Box centering the trimmed line.
+            // A static 15 DIP inset only worked for the old 64 DIP assumption.
+            var slot = Assert.IsType<Material3Expressive.Foundation.MaterialCenter>(separator.Parent);
+            Assert.Equal(95d, slot.Height);
+            Assert.Equal(95d, slot.Bounds.Height);
+            Assert.Equal(Math.Floor((95d - separator.Bounds.Height) / 2 + .5), separator.Bounds.Y);
+            Assert.Equal(-4, Assert.IsType<Avalonia.Media.TranslateTransform>(separator.RenderTransform).Y);
         }
         finally { window.Close(); }
     }

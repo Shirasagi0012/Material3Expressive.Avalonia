@@ -273,7 +273,7 @@ internal sealed class ScrollFieldPanel : Panel
         {
             var y = state.SnapPosition + (page - state.CurrentPage) * state.PageSize - offset;
             var width = Math.Min(finalSize.Width, entry.View.DesiredSize.Width);
-            var x = MathUtils.RoundToInt((float)(finalSize.Width - width) * density / 2) / (double)density;
+            var x = MathUtils.CenterOffset(finalSize.Width, width, density);
             entry.View.Arrange(new(x, (double)y / density, width, (double)state.PageSize / density));
         }
         state.OnPlaced(owner);

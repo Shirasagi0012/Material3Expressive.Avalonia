@@ -3,6 +3,7 @@
 
 using System.ComponentModel;
 using Avalonia.Utilities;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -334,20 +335,20 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 numbers.Children.Add(column);
                 if (i == 0)
                 {
-                    var separator = new TextBlock {
-                        Text = ":", TextAlignment = TextAlignment.Center,
-                        RenderTransform = new TranslateTransform(0, -4), // DisplaySeparator Modifier.offset(y = -4.dp).
-                        VerticalAlignment = VerticalAlignment.Top
+                    // DisplaySeparator trims both edges of a single line. Its Box
+                    // centers the natural line before applying the -4dp offset.
+                    var text = new MaterialTextBlock {
+                        Text = ":", TextAlignment = TextAlignment.Center, LineHeight = double.NaN,
+                        RenderTransform = new TranslateTransform(0, -4)
                     };
+                    text.Classes.Add("time-separator");
+                    var separator = new MaterialCenter { Child = text, VerticalAlignment = VerticalAlignment.Top };
                     BindDimension(separator, Control.WidthProperty, kind switch {
                         TimeEntryKind.Scroll => Comp.TimeScroll.SeparatorWidth,
                         TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantSeparatorWidth : Comp.TimeInput.SeparatorWidth,
                         _ => Vibrant ? Comp.TimePicker.VibrantSeparatorWidth : Comp.TimePicker.SeparatorWidth
                     });
                     BindDimension(separator, Control.HeightProperty, fieldHeight);
-                    // Preserve the original integer division for the baseline and odd heights.
-                    BindDimension(separator, TextBlock.PaddingProperty, x => new Thickness(0, Math.Truncate((x[0] - 64) / 2), 0, 0), fieldHeight);
-                    separator.Classes.Add("time-separator");
                     numbers.Children.Add(separator);
                 }
             }

@@ -28,7 +28,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`、Core `a9e47e8aa04c95cfe572
 默认数值项目的两条 AnimatedState 都使用帧末提交、取消后重启；默认颜色也使用 FastSpatial。
 动画贡献在卸载时释放；自定义模板只收到选中状态，不强加默认数字动画。
 
-点击承载复用 ClickableSurface 的输入，专用页面模板把内容与反馈 Surface 并列，保留 clickable Box 的不裁剪内容语义；不增加最小交互布局留白。页不能通过键盘独立聚焦。
+点击承载复用 ClickableSurface 的输入，专用页面模板把内容与反馈 Surface 并列，保留 clickable Box 的不裁剪内容语义；不增加最小交互布局留白。页不能通过键盘独立聚焦。页面和独立数字的中心放置均用 `MaterialCenter` 对应 `Box(contentAlignment = Alignment.Center)`。奇数个剩余物理像素由 `BiasAlignment` 向正方向舍入。场景中的宿主采用相同的生产布局，不改动读数。
 固定版 `clickable` 无显式源，首次输入才创建 indication，`RippleNode.onRemeasured` 才释放待处理按压。本轮授权由页面为共享控制器开启 `LazyIndication`，首次进入或按压在帧末完成初始化。快速抬起仍保留待播放的波纹，之后的按压立即处理，卸载取消未提交工作并清除标记。常规按钮保留原时序。
 状态一次只挂载一个字段；替换或卸载中止其运动，不影响旧状态保留的当前值。
 字段的 InteractionSource 只对应上游显式 focusable，不能把内部 Pager 的 drag 或项目 press 混入它。
