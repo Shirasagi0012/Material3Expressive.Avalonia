@@ -159,7 +159,17 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 
 固定两端 MaterialShapes.kt 的 RoundedPolygon.toShape 使用 internal/ShapeUtil.kt 构造物理方向路径。`RoundedPolygonShape` 按起始角构造三次曲线，源形状或角度变化时重建。每次请求独立返回按目标尺寸缩放和居中的轮廓。未归一化输入原样传入，RTL 保留多边形的物理朝向。
 
-`polygon-shape` 八例覆盖花形裁剪、扇形缩放和起始角变化、描边卡片、心形按钮按压。6 例在既有容差内，2 个 RTL 扇形用例仍有超差。对比 Card 原图，两端轮廓的物理朝向一致，差异集于弧形描边边缘；同一图形在 Compose 的 LTR/RTL 原图完全相同，Avalonia 两张原图的绿色通道最大差 75。此渲染差异仍保留。
+### 通用路径的物理像素（本轮授权）
+
+原先在镜像后的本地路径上描边、求差再翻转位图。浮点布尔运算与覆盖率采样在两种方向下不对称。
+[PathBorderDrawing](../../Foundation/Rendering/PathBorderDrawing.cs) 先合并布局的实际镜像与路径变换，
+再按物理方向生成遮罩，回放时抵消该镜像。路径本身的变换、逻辑切角方向与内容布局保持独立。
+普通描边和焦点环共享快照、位图和位置缓存。轮播圆角仍在已平移的局部原点重放。
+形状换源时释放显示图像，保留上游按布局尺寸复用较大 Alpha8 缓冲的规则，卸载时释放两者。
+
+复查 `polygon-shape.{card.fan,surface.live}.{ltr,rtl}`。卡片单帧和缩放、旋转、换向共 8 对
+本地 LTR/RTL 图像的最大通道差从 78、104 降到 0，和 Core 一样方向间逐像素相同。跨端的 16 张图均在原容差内。
+PhysicalPolygonBorder_KeepsItsRasterAcrossLayoutDirectionChanges 只画边框，回退后可独立复现差异。
 
 ### 非对称圆角描边（本轮授权）
 

@@ -62,6 +62,37 @@ public class MaterialSurfaceRenderTests
     }
 
     [AvaloniaFact]
+    public void PhysicalPolygonBorder_KeepsItsRasterAcrossLayoutDirectionChanges()
+    {
+        var surface = ProbeSurface();
+        surface.Width = 120;
+        surface.Height = 64;
+        surface.Shape = new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan, -25);
+        surface.BorderBrush = Brushes.Red;
+        surface.BorderThickness = new Thickness(1.1);
+        var window = Show(surface);
+        window.SetRenderScaling(4);
+        try
+        {
+            byte[] Capture(FlowDirection direction)
+            {
+                window.FlowDirection = direction;
+                window.UpdateLayout();
+                using var frame = window.CaptureRenderedFrame()!;
+                using var buffer = frame.Lock();
+                var pixels = new byte[buffer.RowBytes * buffer.Size.Height];
+                Marshal.Copy(buffer.Address, pixels, 0, pixels.Length);
+                return pixels;
+            }
+            var ltr = Capture(FlowDirection.LeftToRight);
+            Assert.Contains((byte)0, ltr);
+            Assert.Equal(ltr, Capture(FlowDirection.RightToLeft));
+            Assert.Equal(ltr, Capture(FlowDirection.LeftToRight));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void StaticAsymmetricCorners_NormalizeAgainstEachNewSize()
     {
         var surface = ProbeSurface();

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Foundation.Interaction;
@@ -11,15 +10,20 @@ internal sealed class InsetRingBorder
 {
     private (Size Size, CornerRadius Corners, float Scale, float Width, float Inset)? _key;
     private Geometry? _geometry;
-    private readonly PathBorderMask _maskCache = new();
-    private WriteableBitmap? _mask;
-    private (PathGeometry Shape, Size Size, float Scale, float Width, float Inset, Color Color)? _pathKey;
+    private PathBorderDrawing? _pathBorder;
 
-    internal void Clear() { _key = null; _geometry = null; _pathKey = null; _mask?.Dispose(); _mask = null; _maskCache.Dispose(); }
+    internal void Clear()
+    {
+        _key = null;
+        _geometry = null;
+        _pathBorder?.Dispose();
+        _pathBorder = null;
+    }
 
-    internal void Draw(DrawingContext context, ISolidColorBrush brush, Size size, CornerRadius corners,
+    internal void Draw(DrawingContext context, ISolidColorBrush brush, Visual owner, CornerRadius corners,
         float scale, float widthDip, float insetDip, PathGeometry? shape = null)
     {
+        var size = owner.Bounds.Size;
         var width = (float)size.Width * scale;
         var height = (float)size.Height * scale;
         var inset = MathF.Ceiling(insetDip * scale);
@@ -30,20 +34,8 @@ internal sealed class InsetRingBorder
 
         if (shape is not null)
         {
-            if (fill) { context.DrawGeometry(brush, null, shape); return; }
-            using var path = ShapeGeometry.ToSkiaPath(shape, scale);
-            var bounds = path.Bounds;
-            if (bounds.Width <= 0 || bounds.Height <= 0) return;
-            var color = Color.FromArgb((byte)Math.Round(brush.Color.A * brush.Opacity), brush.Color.R, brush.Color.G, brush.Color.B);
-            var pathKey = (shape, size, scale, stroke, inset, color);
-            if (_mask is null || _pathKey != pathKey)
-            {
-                _mask?.Dispose();
-                _mask = _maskCache.Update(path, stroke, scale, false, size, color, inset, eraseInset: true);
-                _pathKey = pathKey;
-            }
-            context.DrawImage(_mask, new Rect(0, 0, MathF.Ceiling(bounds.Width), MathF.Ceiling(bounds.Height)),
-                new Rect(bounds.Left / scale, bounds.Top / scale, MathF.Ceiling(bounds.Width) / scale, MathF.Ceiling(bounds.Height) / scale));
+            if (fill) context.DrawGeometry(brush, null, shape);
+            else (_pathBorder ??= new()).DrawShape(context, owner, shape, brush, scale, stroke, inset);
             return;
         }
 

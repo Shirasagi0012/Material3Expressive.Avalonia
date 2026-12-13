@@ -2,9 +2,7 @@
 // Copyright The Android Open Source Project; Apache-2.0. Fixed baseline in docs/upstream-baseline.json.
 using System.Runtime.InteropServices;
 using Avalonia;
-using Avalonia.Media.Imaging;
 using Avalonia.Media;
-using Avalonia.Platform;
 using SkiaSharp;
 
 namespace Material3Expressive.Foundation.Rendering;
@@ -12,21 +10,6 @@ namespace Material3Expressive.Foundation.Rendering;
 internal sealed class PathBorderMask : IDisposable
 {
     private SKBitmap? _bitmap;
-    internal WriteableBitmap Update(Size size, Point origin, CornerRadius corners, float stroke, float density, bool fill, Size layoutSize, Color color)
-    {
-        using var path = RoundedRectangleGeometry.ToSkiaPath(new Rect(origin, size), corners, density);
-        return Update(path, stroke, density, fill, layoutSize, color);
-    }
-
-    // The caller owns the physical-pixel path. Focus borders additionally erase the inset stroke.
-    internal WriteableBitmap Update(SKPath path, float stroke, float density, bool fill, Size layoutSize, Color color, float inset = 0, bool eraseInset = false)
-    {
-        var bitmap = Rasterize(path, stroke, density, fill, layoutSize, inset, eraseInset);
-        var result = new WriteableBitmap(new PixelSize(bitmap.Width, bitmap.Height), new Vector(96 * density, 96 * density), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var target = result.Lock();
-        Tint(bitmap, color, target.Address, target.RowBytes);
-        return result;
-    }
 
     internal static void Tint(SKBitmap bitmap, Color color, IntPtr address, int stride)
     {

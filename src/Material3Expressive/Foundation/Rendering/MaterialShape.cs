@@ -117,14 +117,16 @@ internal static class ShapeGeometry
 {
     // PathGeometry's invariant SVG representation preserves curves and fill rules without
     // depending on Avalonia's private backend geometry. Same bridge as TooltipCaret.
-    internal static SKPath ToSkiaPath(PathGeometry geometry, float density = 1)
+    internal static SKPath ToSkiaPath(PathGeometry geometry, float density = 1, Matrix? localToPhysical = null)
     {
         var data = geometry.ToString();
         if (data.StartsWith("F0 ", StringComparison.Ordinal) || data.StartsWith("F1 ", StringComparison.Ordinal)) data = data[3..];
         using var source = string.IsNullOrWhiteSpace(data) ? new SKPath() : SKPath.ParseSvgPathData(data)
             ?? throw new InvalidOperationException("Unable to read the material shape path.");
         source.FillType = geometry.FillRule == FillRule.EvenOdd ? SKPathFillType.EvenOdd : SKPathFillType.Winding;
-        return Transform(source, geometry.Transform?.Value ?? Matrix.Identity, density);
+        var transform = geometry.Transform?.Value ?? Matrix.Identity;
+        if (localToPhysical is { } direction) transform *= direction;
+        return Transform(source, transform, density);
     }
 
     internal static SKPath Transform(SKPath source, Matrix transform, float density)
