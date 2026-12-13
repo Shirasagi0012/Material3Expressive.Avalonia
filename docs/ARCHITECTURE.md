@@ -153,6 +153,10 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 
 ## 交互反馈与状态驱动
 
+当上游在重组期间发出清理事件、本地原生回调必须同步发出时，内部可用 `FromComposition` 标记这条事件。
+事件流本身仍同步。仅已验证的组合消费者在下一帧应用视觉结束。普通输入和外部发出的事件不带此标记。
+当前范围限于 [RangeSlider 与标签](../src/Material3Expressive/Components/Slider/INTERNALS.md#生命周期与帧提交本轮授权)。
+
 - **事件流模型**：`MaterialInteractionSource` 提供 UI 线程上的配对事件流，结束事件引用开始对象，订阅从后续事件开始。`MaterialInteractionController` 将原生输入接入该流，通过内部 `IInteractionPresenter` 读取呈现参数并通知绘制。组件独立维护形状、高度等收集状态，源替换和模板重建的生命周期见各组件内部契约。
 - **状态层与波纹**：状态层按存活顺序选择交互，并以开始对象身份判断动画重启，同类型的新交互也会重新启动动画。波纹动画独立持有子生命周期，按压释放与取消时执行平滑淡出。
 - **焦点环机制**：`MaterialInteraction.FocusFeedback` 提供透明度与内缩焦点环两种模式，独立呈现器负责动画与四角不等圆角绘制。Surface / Switch 切换模式时重建 indication；CheckBox / RadioButton / ListItem 更新同一 ripple 配置，保留活动反馈。配置与缓存契约见 [Interaction](../src/Material3Expressive/Foundation/Interaction/README.md)。

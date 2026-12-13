@@ -52,6 +52,7 @@ public class TooltipLabel : ContentControl
     private Grid? _root;
     private TopLevel? _topLevel;
     private bool _wasVisible, _targetVisible, _visible, _persistent;
+    private bool _deferVisibility;
     private IDisposable? _presentation;
     private Size _lastWindowSize;
     private readonly TooltipAnchor _anchor;
@@ -158,6 +159,13 @@ public class TooltipLabel : ContentControl
             _source = source;
             if (source is not null) source.Interaction += OnInteraction;
         }
+        if (_deferVisibility)
+        {
+            // End events from disposal happen after this frame read isVisible.
+            _deferVisibility = false;
+            SchedulePresentation();
+            return;
+        }
         _visible = _targetVisible;
         UpdatePresentation();
     }
@@ -167,7 +175,7 @@ public class TooltipLabel : ContentControl
         if (_source is not null) _source.Interaction -= OnInteraction;
         _source = null;
         _activeInteractions.Clear();
-        _wasVisible = _targetVisible = false;
+        _wasVisible = _targetVisible = _deferVisibility = false;
     }
 
     private void OnInteraction(MaterialInteractionEvent interaction)
@@ -187,6 +195,7 @@ public class TooltipLabel : ContentControl
         var visible = _activeInteractions.Count != 0;
         if (visible == _wasVisible) return;
         _wasVisible = _targetVisible = visible;
+        _deferVisibility = interaction.FromComposition;
         SchedulePresentation();
     }
 
@@ -238,7 +247,7 @@ public class TooltipLabel : ContentControl
         if (!_popup.IsOpen || _persistent || _presenter.Bounds.Contains(e.GetPosition(_presenter))) return;
         // BasicTooltipState.dismiss does not change the interaction collector's wasVisible flag.
         // Another start while the aggregate remains active must not reopen the dismissed popup.
-        _targetVisible = false;
+        _targetVisible = _deferVisibility = false;
         SchedulePresentation();
     }
 }

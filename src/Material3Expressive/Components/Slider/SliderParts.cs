@@ -68,7 +68,8 @@ public sealed class SliderThumb : Control
     private Avalonia.Input.PointerEventArgs? _lastPointer;
     private bool _hoverReset;
     private bool _hoverAwaitExit;
-    private IDisposable? _rehit;
+    private IDisposable? _rehit, _pendingEnd;
+    private bool _endAfterComposition;
 
     public SliderThumb()
     {
@@ -93,9 +94,17 @@ public sealed class SliderThumb : Control
 
     private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
     {
-        if (_rehit is null || e.NewScope is not { } scope) return;
-        CancelRehit();
-        _rehit = scope.ScheduleFrameCommit(Rehit);
+        if (e.NewScope is not { } scope) return;
+        if (_rehit is not null)
+        {
+            CancelRehit();
+            _rehit = scope.ScheduleFrameCommit(Rehit);
+        }
+        if (_pendingEnd is not null)
+        {
+            _pendingEnd.Dispose();
+            _pendingEnd = scope.ScheduleFrameCommit(CommitEnd);
+        }
     }
 
     private void ConnectSource(bool clearEvents = true)
@@ -114,18 +123,51 @@ public sealed class SliderThumb : Control
         if (_source is not null) _source.Interaction -= _sourceListener;
         if (clearEvents && _source is not null) SetCurrentValue(InteractionProperty, InteractionState.None);
         _source = null;
-        if (clearEvents) { _events.Clear(); _hoverAwaitExit = false; }
+        if (clearEvents)
+        {
+            _events.Clear();
+            _hoverAwaitExit = false;
+            _pendingEnd?.Dispose();
+            _pendingEnd = null;
+        }
     }
-    private void ReceiveInteraction(MaterialInteractionEvent interaction) =>
-        SetCurrentValue(InteractionProperty, SliderInteraction.Update(_events, interaction));
-    internal void EndHover(bool waitForExit = false)
+    private void ReceiveInteraction(MaterialInteractionEvent interaction)
+    {
+        var wasActive = _events.Count > 0;
+        var next = SliderInteraction.Update(_events, interaction);
+        if (next != InteractionState.None)
+        {
+            _pendingEnd?.Dispose();
+            _pendingEnd = null;
+        }
+        else if (wasActive && interaction.FromComposition)
+        {
+            // Keep the previous painted width during the frame that ends the
+            // interaction. Public state and the paired end event stay synchronous.
+            _endAfterComposition = true;
+            _pendingEnd ??= AnimationScope.Get(this).ScheduleFrameCommit(CommitEnd);
+        }
+        SetCurrentValue(InteractionProperty, next);
+    }
+    private void CommitEnd()
+    {
+        if (_endAfterComposition)
+        {
+            _endAfterComposition = false;
+            _pendingEnd = AnimationScope.Get(this).ScheduleFrameCommit(CommitEnd);
+            return;
+        }
+        _pendingEnd = null;
+        InvalidateVisual();
+    }
+    internal void EndHover(bool waitForExit = false, bool fromComposition = false)
     {
         if (waitForExit && _hover is not null) _hoverAwaitExit = true;
         CancelRehit();
         _lastPointer = null;
         _hoverReset = true;
         var hover = _hover; _hover = null;
-        if (hover is not null) _source?.Emit(new MaterialInteractionEvent.HoverExit(hover));
+        if (hover is not null) _source?.Emit(new MaterialInteractionEvent.HoverExit(hover) { FromComposition = fromComposition });
     }
     protected override void OnPointerEntered(Avalonia.Input.PointerEventArgs e)
     {
@@ -254,7 +296,7 @@ public sealed class SliderThumb : Control
                 | (owner.Classes.Contains(":pressed") ? InteractionState.Pressed : InteractionState.None));
     }
     static SliderThumb() => AffectsRender<SliderThumb>(IsVerticalProperty, InteractionProperty, ThumbColorProperty, DisabledThumbColorProperty, SurfaceColorProperty, ColorsProperty, CornerRadiusProperty, IsEffectivelyEnabledProperty);
-    internal bool IsShrunk => (Interaction & (InteractionState.Pressed | InteractionState.Dragged)) != 0
+    internal bool IsShrunk => _pendingEnd is not null || (Interaction & (InteractionState.Pressed | InteractionState.Dragged)) != 0
         || (Interaction & InteractionState.Focused) != 0 && (_nativeOwner is not { } owner
             || _source != SliderAppearance.GetInteractionSource(owner) || owner.GetValue(SliderAppearance.HasVisualFocusProperty));
 

@@ -130,15 +130,23 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 颜色、尺寸、圆角、Centered、自定义 Thumb、程序赋值、键盘/拖动与中断。
 单值已接受的原生差异和不可比较字段仍会被报告，不能把 self-test 执行完成当成全量匹配。
 
-`range-slider-interaction` 的 disable / release-jump 场景覆盖两个端点与两个方向。事件身份及顺序、区间值和 Thumb 几何一致，Label 在生命周期边界的呈现帧不同。
-原因定位到源事件与 Compose 重组提交的先后，不能用删除过渡帧或延迟全部事件隐藏。
-后续需进一步核对 TooltipLabel collector 的提交调度；它影响共享 Label 消费者，不仅是 Slider 绘制。
+### 生命周期与帧提交（本轮授权）
 
-另外 4 个 focus 时间线验证：更换另一端源不会清理本端焦点，更换聚焦端源会向旧源发出 Unfocus。
-自定义 Thumb 与父 RangeSlider 分别赋源时仍有时序差异：本地先给父级换源会让旧 Thumb collector
-收到 Unfocus 后恢复宽度；Core 在同次重组中先取消旧 collector，保留已记住的 Focus 并继续缩小。
-事件序列一致不等于消费者结果一致。该差异未获接受，也未通过调整调用顺序掩盖；推荐保持源身份稳定，
-后续需明确组件源绑定的提交边界，影响示例中 RangeSlider / SliderThumb / TooltipLabel 三者的共同换源。
+原有 focus 的末次采样停在换源帧，曾据此推断 Core 永久保留 Focus。加入
+`range-slider-interaction.phases.{focus,source,disable,disable-rtl,drag,release-jump}`，保持父级、标签、拇指的赋值顺序，
+额外记录请求后、提交后和下一空闲帧。实际 Unfocus 仍向原始源配对发送，下一帧已恢复绘制宽度。
+拖动换源没有收到 Cancel 的分支仍按上文保持活动身份。两个结论不能混用。
+
+Avalonia 在禁用、换源的属性回调内立即通知原源，释放捕获并同步更新公开状态，支持调用方重入。
+按固定 Core 重组时清理旧节点的顺序，只对这样的结束事件标记 FromComposition。
+SliderThumb 保持缩窄到下一组合帧，TooltipLabel 同帧移除标签。自定义与默认内容各自收集交互；
+父级不再反复写回自己的状态，否则离开期间收到的按压会错误传给重挂的默认拇指。
+更换另一端源不清理当前端。卸载直接清空，挂起任务跟随作用域迁移。
+
+原始 disable、focus、detach、external 的两端定向样本全等。插入空闲帧后，禁用时原地松开不再进入悬停；
+未插空闲帧时，标签关闭导致布局重算，仍可重新命中。请求到提交之间的原生位置、禁用颜色或事件计数可先改变。
+保留此窗口内的同步读数，延后整个输入过程会打破已有的取消、换绑与完成回调顺序。
+回退可分别撤销重新命中调度和清理事件的呈现时序，沿用原始探针复查。
 
 ## 验证入口
 

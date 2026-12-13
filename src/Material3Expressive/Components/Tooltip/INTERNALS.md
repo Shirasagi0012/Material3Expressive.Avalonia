@@ -102,6 +102,8 @@ Label 调用 BasicTooltipBox，没有 TooltipBox 的淡入或退出动画。复�
 internal/BasicTooltip.kt 的 BasicTooltipBox 在组合读取 state.isVisible，才创建或移除 TooltipPopup。
 当前保持目标、外部关闭前的活跃标志和已显示状态各自独立。换源或持续模式变化时按下一帧的最终配置重建收集。
 首次挂载立即应用持续模式，卸载同步关闭。作用域更替时迁移未提交请求。
+本轮授权补充 [RangeSlider 禁用与换源](../Slider/INTERNALS.md#生命周期与帧提交本轮授权) 的清理时序。
+只在清理事件改变聚合可见性时，保留本次组合已经读取的可见性。更换源、外部关闭和卸载不会等待旧源的延后提交。
 `tooltip-label.dynamic.composition.{ltr,rtl}` 采集帧间请求与帧后画面。此前 8 张请求图超差，
 改后 22 张全等。回退本批会恢复同步挂载，复用上述用例定位。
 

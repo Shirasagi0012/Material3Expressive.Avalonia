@@ -19,6 +19,10 @@ public sealed class MaterialInteractionSource
 public abstract class MaterialInteractionEvent
 {
     private protected MaterialInteractionEvent() { }
+    // Avalonia tears down capture and notifies clients synchronously. A visual
+    // collector can distinguish cleanup which Compose emits during composition
+    // from ordinary input that was available before that frame.
+    internal bool FromComposition { get; init; }
     public sealed class Press(Point position) : MaterialInteractionEvent { public Point Position { get; } = position; }
     public sealed class Release(Press press) : MaterialInteractionEvent { public Press Start { get; } = press; }
     public sealed class CancelPress(Press press) : MaterialInteractionEvent { public Press Start { get; } = press; }

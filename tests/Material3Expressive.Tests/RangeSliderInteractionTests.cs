@@ -219,6 +219,109 @@ public class RangeSliderInteractionTests
     }
 
     [AvaloniaFact]
+    public void RemountedDefaultThumbCollectsOnlyEventsSinceItWasMounted()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var slider = new RangeSlider { Width = 280, StartThumbInteractionSource = source };
+        var window = DialogTests.Show(new StackPanel { Children = { slider } });
+        try
+        {
+            slider.StartThumb = new Border { Width = 10, Height = 30 }; Flush(window);
+            var press = new MaterialInteractionEvent.Press(default);
+            source.Emit(press);
+            slider.StartThumb = null; Flush(window);
+            var thumb = (SliderThumb)slider.StartPresenter!.Child!;
+            Assert.Equal(InteractionState.Pressed, slider.StartInteraction);
+            Assert.Equal(InteractionState.None, thumb.Interaction);
+            var drag = new MaterialInteractionEvent.DragStart();
+            source.Emit(drag);
+            Assert.Equal(InteractionState.Dragged, thumb.Interaction);
+            source.Emit(new MaterialInteractionEvent.DragStop(drag));
+            Assert.Equal(InteractionState.Pressed, slider.StartInteraction);
+            Assert.Equal(InteractionState.None, thumb.Interaction);
+            source.Emit(new MaterialInteractionEvent.Release(press));
+            Assert.Equal(InteractionState.None, slider.StartInteraction);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FocusedSourceCleanupNotifiesImmediatelyAndReleasesThePaintedWidthOneFrameLater(bool custom)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource(); var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        var slider = new RangeSlider { Width = 280, StartThumbInteractionSource = source };
+        if (custom) slider.StartThumb = new SliderThumb { Width = 4, Height = 44, InteractionSource = source };
+        var window = DialogTests.Show(new StackPanel { Children = { slider } });
+        void Frame() { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+        try
+        {
+            var thumb = (SliderThumb)slider.StartPresenter!.Child!;
+            slider.StartPresenter.Focus(NavigationMethod.Tab); Frame();
+            var focus = Assert.Single(events.OfType<MaterialInteractionEvent.Focus>());
+            var replacement = new MaterialInteractionSource();
+            slider.StartThumbInteractionSource = replacement;
+            if (custom) thumb.InteractionSource = replacement;
+            Assert.Same(focus, Assert.Single(events.OfType<MaterialInteractionEvent.Unfocus>()).Start);
+            Assert.Equal(InteractionState.None, slider.StartInteraction);
+            Assert.Equal(InteractionState.None, thumb.Interaction);
+            Frame();
+            Assert.True(thumb.IsShrunk);
+            Frame();
+            Assert.False(thumb.IsShrunk);
+            Assert.True(slider.StartPresenter.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DisablingDuringDragEndsInputImmediatelyButCommitsThumbAndLabelTogether(bool detach)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource(); var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        var thumb = new SliderThumb { Width = 4, Height = 44, InteractionSource = source };
+        var label = new TooltipLabel { InteractionSource = source, Content = thumb, Label = new PlainTooltip { Content = "value" } };
+        var slider = new RangeSlider { Width = 280, RangeStart = .25f, RangeEnd = .75f,
+            StartThumbInteractionSource = source, StartThumb = label };
+        var root = new StackPanel { Margin = new Thickness(40), Children = { slider } };
+        var window = DialogTests.Show(root);
+        void Frame() { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+        try
+        {
+            var point = thumb.TranslatePoint(new Point(2, 22), window)!.Value;
+            var destination = point + new Vector(24, 0);
+            window.MouseMove(point); Frame();
+            window.MouseDown(point, MouseButton.Left); Frame();
+            window.MouseMove(destination); Flush(window); Frame();
+            Assert.True(label.IsPresented); Assert.True(thumb.IsShrunk);
+            slider.IsEnabled = false;
+            Assert.False(slider.ActualState.IsDragging);
+            Assert.Same(Assert.Single(events.OfType<MaterialInteractionEvent.DragStart>()),
+                Assert.Single(events.OfType<MaterialInteractionEvent.DragCancel>()).Start);
+            Frame();
+            Assert.True(label.IsPresented); Assert.True(thumb.IsShrunk);
+            if (detach)
+            {
+                root.Children.Remove(slider); Flush(window);
+                Assert.False(label.IsPresented); Assert.False(thumb.IsShrunk);
+                root.Children.Add(slider);
+            }
+            Frame();
+            Assert.False(label.IsPresented); Assert.False(thumb.IsShrunk);
+            window.MouseUp(destination, MouseButton.Left); Frame();
+            Assert.False(label.IsPresented);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ThumbHoverRespectsOcclusion_AndDetachDoesNotReplayExternalFeedback()
     {
         using var clock = new MotionTestClockScope();
