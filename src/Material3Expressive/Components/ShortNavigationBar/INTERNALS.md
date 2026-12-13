@@ -50,6 +50,8 @@ Item 布局提供 Compose `badgeBounds()` 的上方和末端边界，供图标�
 Start 带标签时按 `placeLabelAndStartIcon` 保留标签先于图标、反馈最后的绘制顺序，
 因此图标中溢出的徽标可以覆盖标签。规则和双端覆盖见 [Badge / BadgedBox](../Badge/README.md)。
 
+本轮授权移除指示器外层的强制合成，直接给单个填充应用透明度，见[宽轨的同源取舍](../WideNavigationRail/INTERNALS.md)。
+`dynamic.deselect`、`dynamic.reverse` 和 `dynamic.select.top.always` 共 25 帧的最大通道差为 1。
 内容色直接更新，两种位置均使用 LabelMedium。唯一 DefaultSpatial 进度同时驱动指示器透明度及居中展开宽度。
 宽度进度只下限钳制，保留过冲；绘制透明度限制在 0～1。目标下一帧提交，反向按 animateAsState
 Stop/restart 重置旧速度与帧锚点。位置切换立即布局；不使用 AnimatedNavigationItem 或 Wide 的纵向平滑偏离。

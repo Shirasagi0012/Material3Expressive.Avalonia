@@ -153,7 +153,7 @@ internal sealed class ShortNavigationBarItemLayout : Panel
         Children[2].IsVisible = HasLabel;
         if (HasLabel) Place(Children[2], _label);
         Place(Children[3], _ripple);
-        if (Children[0] is Border { Child: Border indicator })
+        if (Children[0] is Border indicator)
             indicator.CornerRadius = double.IsPositiveInfinity(IndicatorShape.TopLeft) ? new CornerRadius(Math.Min(_indicator.Width, _indicator.Height) / scale / 2) : IndicatorShape;
         if (Children[3] is MaterialSurface ripple)
             ripple.CornerRadius = double.IsPositiveInfinity(IndicatorShape.TopLeft) ? new CornerRadius(Math.Min(_ripple.Width, _ripple.Height) / scale / 2) : IndicatorShape;

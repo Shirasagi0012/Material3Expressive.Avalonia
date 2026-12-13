@@ -107,7 +107,8 @@
               SpatialAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+WideNavigationRail.ItemSpatialAnimation}}" EffectsAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+WideNavigationRail.ItemEffectsAnimation}}"
               x:Name="PART_Layout" Background="Transparent" m3:BadgeBounds.IsEnabled="True"
               IndicatorShape="{m3:Token {x:Static m3:MaterialTokens+Comp+WideNavigationRail.ActiveIndicatorShape}}">
-            <Border RenderOptions.RequiresFullOpacityHandling="True"><Border x:Name="PART_Indicator" /></Border>
+            <!-- NavigationItem.kt uses ModulateAlpha on this single fill. -->
+            <Border x:Name="PART_Indicator" />
             <Border>
               <ContentPresenter x:Name="PART_Icon" Content="{TemplateBinding Icon}" ContentTemplate="{TemplateBinding IconTemplate}"
                                 m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+WideNavigationRail.IconSize}}"
