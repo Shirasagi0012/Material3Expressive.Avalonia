@@ -82,7 +82,21 @@ Alignment 的 Left/Right 表示逻辑起点/终点；Mirror=False 保留物理�
 
 `MinWidth` 可在运行中绑定或修改，排列和权重分配随之重算；例如
 `<m3:ButtonGroup MinWidth="{Binding MinimumActionsWidth}" HorizontalArrangement="End">…</m3:ButtonGroup>`。
-Catalog 的 **Minimum width** 示例提供滑杆。`Height` / `MinHeight` 约束可见项目的最小高度；内置动作按钮的表面随之延伸。自定义内容可以显式设置高度和垂直对齐以保留自然尺寸。嵌套布局若需在测量阶段接收下限，可使用 ComposeAnimation 的 LookaheadBox。
+Catalog 的 **Minimum width** 示例提供滑杆。
+
+**尺寸迁移（本轮授权）** `Height` / `MinHeight` 约束可见项目的最小高度。内置动作按钮和自定义内容的
+根控件都使用组分配的宽度和高度范围，包括按压和权重变化时。根控件的显式尺寸和绑定仍保留。
+若原先用 `Height="18" VerticalAlignment="Center"` 保留较小的可见内容，在它外面加一层 `Grid`：
+
+```xml
+<m3:ButtonGroupCustomItem>
+  <Grid>
+    <Border Width="24" Height="18" VerticalAlignment="Center" Background="Blue" />
+  </Grid>
+</m3:ButtonGroupCustomItem>
+```
+
+嵌套布局若需在测量阶段接收并传递上下限，可使用 ComposeAnimation 的 `LookaheadBox`。
 
 `Weight` 默认为 NaN，表示按固有宽度分配；正值按权重分享剩余空间。没有有限宽度时，权重项以最小宽度
 为目标分配，和上游相同。`CompressionLimit` 限制该项被邻项压缩的最大 DIP，默认来自 Token（24 DIP）。

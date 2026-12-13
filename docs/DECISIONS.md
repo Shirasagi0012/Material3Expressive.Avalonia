@@ -664,7 +664,8 @@ ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDe
 [ChildConstraints](../src/Material3Expressive/Foundation/ChildConstraints.cs) 在直属父子关系内只为冲突的最小值或最大值
 提供可撤销的 Animation 优先级值。宽高绑定和本地值保留，即使 DesiredSize 没变，宽高与边距改变也会重新计算。
 移出当前父级时释放。覆盖中的同一 Min/Max 属性遵循 Avalonia 优先级，低优先级变化可能到再次测量或撤销时才可见。
-此机制只接入独立 Surface、交互表面、Card 的内容呈现器、CardColumn、权重宿主及 MinimumInteractiveComponent。
+此机制只接入独立 Surface、交互表面、Card 的内容呈现器、CardColumn、权重宿主、MinimumInteractiveComponent 和
+[ButtonGroup 的可见项目](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md#可见项目的分配本轮授权)。
 最小交互留白不放大内容。其他模板、第三方容器、主动使用 RenderTransform 的越界绘制保留自己的策略。
 
 直接内容依赖旧的居中效果时，增加一个自主管理对齐的容器，交互表面也可指定内容对齐。

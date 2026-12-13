@@ -5,7 +5,7 @@ using Avalonia.Layout;
 namespace Material3Expressive.Foundation;
 
 /// <summary>Passes the templated owner's bounds to its content, excluding hit-target padding.</summary>
-internal sealed class ConstrainedContentPresenter : ContentPresenter
+internal class ConstrainedContentPresenter : ContentPresenter
 {
     public ConstrainedContentPresenter() => ChildConstraints.BindToOwner(this);
     public bool PropagateMinimum { get; init; }

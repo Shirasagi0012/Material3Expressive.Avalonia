@@ -1,25 +1,26 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Layout;
+using Material3Expressive.Foundation;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
-// The default custom-item template contributes no padding or border. Participating
-// layouts receive the lower bound in measurement; other controls use native layout.
-internal sealed class ButtonGroupContentPresenter : ContentPresenter, IButtonHeightHost
+// The custom slot has no padding. A lookahead participant can consume the full
+// range directly, including propagation to its own children during measurement.
+internal sealed class ButtonGroupContentPresenter : ConstrainedContentPresenter
 {
-    public double ButtonMinimumHeight => GetValue(ButtonGroupSlot.ContentMinimumHeightProperty);
+    public ButtonGroupContentPresenter() => PropagateMinimum = true;
 
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Child is not ILookaheadConstrainedLayoutNode) return base.MeasureOverride(availableSize);
-        var minimum = Math.Min(ButtonMinimumHeight, availableSize.Height);
-        if (minimum == 0) return LookaheadMeasure.Measure(Child, availableSize);
-        return LookaheadMeasure.Measure(Child, new LookaheadConstraints(0, availableSize.Width, minimum, availableSize.Height));
+        var min = LayoutHelper.ApplyLayoutConstraints(this, default).Constrain(availableSize);
+        if (min == default) return LookaheadMeasure.Measure(Child, availableSize);
+        return LookaheadMeasure.Measure(Child, new LookaheadConstraints(min.Width, availableSize.Width, min.Height, availableSize.Height));
     }
 }
 

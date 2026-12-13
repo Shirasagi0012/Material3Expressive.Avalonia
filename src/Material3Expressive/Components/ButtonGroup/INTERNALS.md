@@ -126,10 +126,24 @@ HorizontalArrangement Token。完整调用方式见 README。
 
 固定宽度触发溢出时，参考端 `ButtonGroup.kt` 可能以 `minWidth > maxWidth` 创建 Constraints 并抛错。`button-group.static.arrangement.absolute-spaced.false.100.none` 保留该参考端复现；自然宽度的 `button-group-arrangement-sizing` 单独覆盖排列。
 
-### 可见项目的最小高度
+### 可见项目的分配（本轮授权）
 
-组的私有槽把行的最小高度传给可见项目。ButtonGroupAction 和自定义内容呈现器通过内部 IButtonHeightHost 向直接承载的按钮提供高度下限，嵌套控件仍由自己的父布局约束。所有相关测量失效由 ButtonGroupSlot 的继承属性触发。Material 按钮把同一物理像素下限计入表面测量，再在项目内对齐内容。
+固定 AndroidX 和 Core 的 `ButtonGroupMeasurePolicy` 在权重和按压重分配完成后把
+`minWidth` 与 `maxWidth` 都设为该项目的宽度，继承行的高度上下限。自定义内容直接参与测量。
+溢出指示器单独装在不传最小值的 Box 中。旧实现只限制项目外框，另用继承属性和
+`IButtonHeightHost` 让直接承载的 Material 按钮读高度；显式居中的原生子项仍可能溢出或过小。
 
-自定义项目的模板对实现 ILookaheadConstrainedLayoutNode 的根控件调用仓内 LookaheadMeasure，并在组下限回到零时恢复原生测量。嵌套参与者由外层布局决定是否继续传递下限。普通 Avalonia 控件按原生 Measure/Arrange 接受空间；默认 Stretch 填充，明确设置 Height=18、VerticalAlignment=Center 的内容在 64 DIP 高的项目内仍是 18 DIP，垂直偏移 23 DIP。此边界保留原生尺寸和对齐绑定。任意第三方控件的 MeasureOverride(Size) 仍只能读取可用上限。
+[双端用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/ButtonGroupCases.cs)的 `explicit.minimum`
+在原来都高 64 的项目内测到首项实际内容 Core 高 64、本地高 24。`explicit.weight` 在 241 DIP 宽、
+16 DIP 高度上限、4× 密度时得到 36.25、72.25 和 108.5 DIP 三个宽度，覆盖缩小和放大。
+本轮按[决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)把分配直接交给可见项目，
+由模板根按钮或呈现器向直接内容传递。原生控件的 `MeasureOverride(Size)` 仍接收上限，
+最小尺寸通过布局属性参与。Lookahead 参与者用完整测量协议，内层容器自行决定是否继续传递。
+计算无权重项的固有宽度之前先解除上次分配，避免旧宽度进入下一轮计算。
+已分配的宽度等于自然宽度且项目无权重时，Avalonia 保留无界横向测量，仍按同一物理宽度排列。
+原因是同宽的上下限会遮蔽后续自然尺寸变化，框架无法通知组重新分配。回归先取消权重，再把
+内容从 53 缩到 21、扩大到 74，最后切回带权的 12 DIP。按压改宽和带权项目始终接收精确宽度。
+这项适配的可观察边界是自定义 MeasureOverride 能在自然宽度状态看到无界上限。
 
-`ButtonGroupTests` 覆盖下限的动态更改与清除、按钮表面、原生显式居中及嵌套布局。双端 `button-group` 的 height/minheight 用例覆盖 LTR/RTL、全部或部分溢出和 MaxHeight。
+`ButtonGroupTests` 覆盖直接内容、嵌套居中、按钮表面、Lookahead、清零、按压和重新分配。
+回退该批可恢复局部分支和原生居中。需要保留小内容时用[内层容器](README.md)承载。
