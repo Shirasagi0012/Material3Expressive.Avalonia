@@ -45,7 +45,6 @@ public class MaterialMenuFlyout : MenuFlyout
             Opacity = 0,
             RenderTransform = new ScaleTransform(.8, .8)
         };
-        RenderOptions.SetRequiresFullOpacityHandling(_presenter, true);
         _presenter.PropertyChanged += (_, e) =>
         {
             if (e.Property == NativeMenuMotion.ScaleAnimationProperty || e.Property == NativeMenuMotion.AlphaAnimationProperty)
@@ -248,7 +247,25 @@ public class MaterialMenuFlyout : MenuFlyout
 
     private sealed class MotionPresenter(MaterialMenuFlyout owner) : MenuFlyoutPresenter
     {
+        private bool? _previousHandling;
         protected override Type StyleKeyOverride => typeof(MenuFlyoutPresenter);
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property != VisualParentProperty) return;
+
+            // ServerCompositionVisual pushes opacity before this visual's render
+            // options. The popup's private presenter owns the layer's setting.
+            if (change.OldValue is Visual oldParent && RenderOptions.GetRequiresFullOpacityHandling(oldParent) == true)
+                RenderOptions.SetRequiresFullOpacityHandling(oldParent, _previousHandling);
+            if (change.NewValue is Visual newParent)
+            {
+                _previousHandling = RenderOptions.GetRequiresFullOpacityHandling(newParent);
+                RenderOptions.SetRequiresFullOpacityHandling(newParent, true);
+            }
+        }
+
         public override void Close() { SelectedIndex = -1; owner.Hide(); }
     }
 }

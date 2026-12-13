@@ -243,3 +243,6 @@ Catalog Standard 的 Read only 项展示切角选中动画。
 
 本轮授权让窗口内 MaterialMenuFlyout 的弹簧放大部分完整显示。需要原有硬边界时，在
 `flyout.Popup.Styles` 中显式为 `OverlayPopupHost` 设置 `ClipToBounds=True`。系统独立窗口仍受其客户区限制。
+
+MaterialMenuFlyout 在动画中整体淡入淡出，重叠内容不会透出下层颜色。自定义呈现器若曾为逐层混色补偿，
+请移除补偿并对照中间帧。指定的原生 Placement 仍生效，即使独立菜单在同一锚点选择其他方向。

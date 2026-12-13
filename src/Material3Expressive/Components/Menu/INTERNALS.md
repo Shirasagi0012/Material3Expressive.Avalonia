@@ -224,9 +224,18 @@ Closing 在请求退出时触发且可取消；Closed 在最终拆卸触发。�
 
 `NativeMenuMotionTests` 用窗口内 Popup、手动帧时钟和原生输入检查 Baseline / Vertical 的退出反向、命令、Escape、外部点击、取消关闭、原生勾选、换锚点与卸载。`native-menu-motion` 双端采集层 alpha / scale、内容几何与输入结果。
 
-桌面 Escape 经固定 Core 的 `ComposeSceneMediator` 先交给场景，再将未处理按键交给 `BackNavigationEventInput`。`desktop-escape` 用例走完整路由，两端均关闭菜单。只向 scene 发键的场景不触发宿主返回。这两种输入路径必须分别解释。换锚点时 Avalonia 显式使用 `BottomEdgeAlignedLeft`，Core 按可用空间选择方向；锚点卸载后 Core 的外部 expanded 与原生 IsOpen 所有权也不同。开闭中间帧的几何和图像仍有差异。
+桌面 Escape 经固定 Core 的 `ComposeSceneMediator` 先交给场景，再将未处理按键交给 `BackNavigationEventInput`。`desktop-escape` 用例走完整路由，两端均关闭菜单。只向 scene 发键的场景不触发宿主返回。这两种输入路径必须分别解释。换锚点时 Avalonia 显式使用 `BottomEdgeAlignedLeft`，Core 按可用空间选择方向；锚点卸载后 Core 的外部 expanded 与原生 IsOpen 所有权也不同。本轮授权保留显式定位。new-anchor 在 1.2 s 的内容 Y 分别为 80 与 168 DIP，调用方可用独立 DropdownMenu 获得固定 Core 候选规则。
 
 ### 离屏边缘（本轮授权）
 
 DropdownMenuPopup 和 MaterialMenuFlyout 的独立呈现层采用[共享裁剪](../../../../docs/DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 轴心仍由组件决定。双端 baseline.reverse 12 张 4× 截图完全相同。窗口内主层使用 OverlayOverflowStyle，允许短暂超过原始尺寸。系统独立窗口仍受宿主边界约束。
+
+本轮授权修正了原生 Popup 的合成顺序。旧选项写在 MenuFlyoutPresenter 自身，
+但 Avalonia 12.1.5 的 ServerCompositionVisual 在读取自身 RenderOptions 之前已推入透明度。
+MotionPresenter 现在只在占用 Popup 的独立父层期间启用整体透明度，换父层时还原原值。
+回退可将选项移回自身，但中间帧会再次出现逐项叠色。单色块与红底蓝色内容同帧对照验证 1× 合成。
+`native-menu-motion` 的 baseline.rtl.show、standard.desktop-escape 及 standard 双方向 reverse
+共 44 张 4× 截图中 32 张完全相同，12 张在原容差内。alpha、scale、呈现、展开、激活和局部尺寸相同。
+变换后外框有 18 个读数保留 Float 与 Double 的差别，最大 0.00000954 DIP。
+本轮接受此数值精度差异，比较器仍报告 different。

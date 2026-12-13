@@ -48,6 +48,46 @@ public class NativeMenuMotionTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void AppearanceCompositesTheLabelOverTheItemBeforeApplyingAlpha()
+    {
+        using var clock = new MotionTestClockScope();
+        var label = new Border { Width = 48, Height = 16, Background = Brushes.Blue };
+        var item = new MenuItem { Header = label, Background = Brushes.Red };
+        var flyout = new MaterialMenuFlyout { Items = { item } };
+        var (window, anchor) = Show(flyout);
+        try
+        {
+            var root = (Grid)window.Content!;
+            root.Background = Brushes.White;
+            // A single blue layer at the same opacity is the independent control
+            // for the raster backend's 8-bit alpha and source-over rounding.
+            var reference = new Border { Background = Brushes.Blue, Width = 32, Height = 32 };
+            var group = new Border { Child = reference };
+            RenderOptions.SetRequiresFullOpacityHandling(group, true);
+            root.Children.Add(group);
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 4);
+            var alpha = flyout.AppearanceAlpha;
+            Assert.InRange(alpha, .1f, .9f);
+            var center = label.TranslatePoint(new Rect(label.Bounds.Size).Center, window)!.Value;
+            var parent = flyout.Popup.Child!.GetVisualParent()!;
+            Assert.True(RenderOptions.GetRequiresFullOpacityHandling(parent));
+            reference.Opacity = alpha;
+            var sample = reference.TranslatePoint(new Point(16, 16), window)!.Value;
+            using var frame = window.CaptureRenderedFrame()!;
+            var pixel = RenderedPixels.PixelAt(frame, (int)center.X, (int)center.Y);
+            Assert.Equal(255, pixel.B);
+            Assert.Equal(pixel.R, pixel.G);
+            Assert.InRange(pixel.R, 1, 254);
+            Assert.Equal(RenderedPixels.PixelAt(frame, (int)sample.X, (int)sample.Y), pixel);
+            flyout.Hide();
+            Frames(clock, window, 40);
+            Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(parent));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)] [InlineData(true)]
     public void OpenCloseAndSameAnchorReopenPreserveNativePresentationUntilExitCompletes(bool baseline)
