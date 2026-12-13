@@ -8,6 +8,11 @@ internal sealed class VelocityTracker
     private int _index;
     public void Reset() { Array.Clear(_samples); _index = 0; }
     public void Add(ulong time, float position) => _samples[_index = (_index + 1) % 20] = (time, position);
+    internal void RepeatLast()
+    {
+        if (_samples[_index] is { } last) Add(last.Time, last.Position);
+    }
+
     public float Calculate(ulong releaseTime)
     {
         if (_samples[_index] is not { } newest || releaseTime - newest.Time > 40) return 0;

@@ -646,5 +646,9 @@ ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDe
 [对照](../tests/VisualParity/Material3Expressive.Parity/Cases/PointerVelocityCases.cs)从 100 经 99.9375 到 91 DIP，
 旧结果 −835.93，固定端和修正后都是 −281.25 DIP/s。仅走到 99.875 时也有一次终止事件。
 
+[MouseDragObserver](../src/Material3Expressive/Foundation/Input/MouseDragObserver.cs) 只在捕获鼠标拖动时观察当前命中路径，
+目标或命中子项相对于鼠标移动后重复最后一个速度样本。分隔手柄另提交一次 0 位移。祖先移动也能改变这个相对位置，
+触摸和笔不重复，结束或取消时退订。省略它会使应用栏与窗格分别维护同一 Skiko 命中更新规则。
+
 调用方若按位移累计业务数据，应容许首个增量为 0，不能据此推断未起拖。无需改属性或接线。
 回退此批可恢复旧起点、速度样本和分散常量，双端捕获的桌面环境保持不变。

@@ -114,7 +114,9 @@ public class PaneExpansionTests
             ListPane = new Border(), DetailPane = new Border(), PaneExpansionState = state,
             PaneExpansionDragHandle = handle, Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 }
         };
-        var window = DialogTests.Show(layout, width: 320);
+        layout.Width = 320;
+        layout.Height = 160;
+        var window = DialogTests.Show(new Canvas { Children = { layout } }, width: 340);
         try
         {
             using (window.CaptureRenderedFrame()) { }
@@ -133,11 +135,15 @@ public class PaneExpansionTests
                 mouse.Send(116, "move", end);
             }
             window.UpdateLayout();
+            // An ancestor can move the hit target without changing its own Bounds.
+            Canvas.SetLeft(layout, 4);
+            window.UpdateLayout();
+            Assert.Equal<float>(touch ? [15] : [32.875f, 0, 0], samples);
             if (touch) finger.Send(132, RawPointerEventType.TouchEnd, end);
             else mouse.Send(132, "up", end);
             state.SetFirstPaneProportion(.25f);
             window.UpdateLayout();
-            Assert.Equal<float>(touch ? [15] : [32.875f, 0], samples);
+            Assert.Equal(touch ? 1 : 3, samples.Count);
         }
         finally { window.Close(); }
     }
