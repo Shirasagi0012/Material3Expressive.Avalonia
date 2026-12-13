@@ -178,6 +178,48 @@ public class CarouselTests
     }
 
     [AvaloniaFact]
+    public void GrowingViewportDuringFocusUsesTheGridThatConsumedTheFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.MultiBrowse);
+        carousel.Width = 240;
+        carousel.ItemWidth = 160;
+        var child = new Border { Focusable = true };
+        ((CarouselItem)carousel.Items[1]!).Content = child;
+        var window = DialogTests.Show(carousel, width: 480);
+        try
+        {
+            window.SetRenderScaling(4);
+            Flush(window);
+            clock.SendFrame(TimeSpan.Zero);
+            Assert.True(child.Focus());
+            Flush(window);
+
+            // Fixed Core carousel-resize.dynamic.multibrowse.ltr.grow, including
+            // the old spring velocity and the new page size on the same frame.
+            double[] offsets = [0, 23.75, 64.75, 102, 121.75, 141.5, 154, 161.5, 165.75, 168.5];
+            for (var index = 0; index < offsets.Length; index++)
+            {
+                if (index == 4) carousel.Width = 400;
+                // Publish before pumping layout, as in AvaloniaHost.Frame.
+                MotionTestClockScope.CurrentFrameSource!.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Flush(window);
+                Assert.Equal(offsets[index], carousel.ScrollOffset);
+            }
+            for (var frame = 11; frame <= 40; frame++)
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Flush(window);
+                if (frame == 15) Assert.Equal(171.75, carousel.ScrollOffset);
+            }
+            Assert.True(child.IsFocused);
+            Assert.False(carousel.IsScrollInProgress);
+            Assert.Equal(172, carousel.ScrollOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ShrinkingViewport_KeepsVisibleFocusInViewEvenWhenUserScrollingIsDisabled()
     {
         using var clock = new MotionTestClockScope();

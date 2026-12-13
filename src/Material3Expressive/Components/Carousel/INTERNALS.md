@@ -103,7 +103,7 @@ MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使�
 
 ## 4. 验证入口
 
-`CarouselShapeTests` 和双端 `carousel-shape` 覆盖两轴、约束、粗描边及形状替换。CenteredHero、MultiBrowse 非对称圆角的边缘栅格曾超差。Uncontained 重复翻页、取消焦点导航和调整视口也需分开比较边缘与实际几何。MultiBrowse LTR 放大视口时正在进行的焦点导航曾有短暂位置差；跟踪 `CarouselCases` 的 grow 场景。
+`CarouselShapeTests` 和双端 `carousel-shape` 覆盖两轴、约束、粗描边及形状替换。本轮授权下复核 CenteredHero、MultiBrowse 的四个非对称圆角方向组合，原容差下均通过。MultiBrowse LTR 在焦点导航中放大视口，旧实现曾连续五帧偏移 0.5 至 0.75 DIP。固定 Core 的 `UpdatableAnimationState` 在 `afterFrame` 读取刚消费滚动的网格。本地先以 Normal 优先级结算这笔位移和剩余距离，再让 Render 布局更换吸附网格。回退该顺序会恢复上述中间帧偏移。`GrowingViewportDuringFocusUsesTheGridThatConsumedTheFrame` 固定了双端 grow 的连续位置及终点。Uncontained 重复翻页及取消焦点导航仍需区分边缘与实际几何。
 
 虚拟化的 `carousel.measuredPageIndices` 读取 Pager 实际测量的可见页与视口前后的额外页，排除已停用的组合槽。`carousel-focus-search` 检查稀疏可聚焦项以及两个视口的搜索上限。Uncontained 的焦点接受结果取决于目标页是否仍在活动页中；使用 `carousel-focus` 的 previous / reverse 复核。
 

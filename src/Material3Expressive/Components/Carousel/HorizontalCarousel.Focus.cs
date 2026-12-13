@@ -119,8 +119,9 @@ public partial class HorizontalCarousel
                 }
                 async Task AfterFrame()
                 {
-                    // Resume outside the sampling batch, matching ContentInView.afterFrame's
-                    // placement/layer phase, then allow Avalonia's visual layout to catch up.
+                    // Finish the pager transaction before a queued resize replaces
+                    // its snap grid. The bounds captured by Consume still belong to
+                    // this grid. The next frame observes the new measurement.
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         if (linked.IsCancellationRequested) return;
@@ -135,7 +136,7 @@ public partial class HorizontalCarousel
                         value = Distance(FrameBounds);
                         frameBounds = null;
                         UpdateLayout();
-                    }, DispatcherPriority.Render);
+                    }, DispatcherPriority.Normal);
                 }
 
                 Rect? FrameBounds((Control Target, Rect? Rect) request) => _panel?.IsVisualAncestorOf(request.Target) == true
