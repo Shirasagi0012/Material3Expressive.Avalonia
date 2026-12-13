@@ -27,12 +27,12 @@ internal sealed partial class TextFieldLayout : Panel
     private TextFieldDecoration? _decoration;
     private Border _editor = null!;
     private TextPresenter _text = null!;
-    private Animatable<float>? _labelProgress, _placeholderAlpha, _affixAlpha;
+    private Transition<TextFieldPhase>? _transition;
+    private Transition<TextFieldPhase>.TransitionAnimationState<float>? _labelProgress, _placeholderAlpha, _affixAlpha;
     private Animatable<Color>? _labelColor;
     private TextFieldContainerMotion? _containerMotion;
     private AnimationChildScope? _attachScope;
     private bool _pending, _pendingIndicatorUpdate;
-    private TextFieldPhase _phase;
     private double _cutoutTop, _aboveHeight, _supportingHeight, _containerHeight;
     private double _editorHeight;
     private Thickness _padding;
@@ -90,10 +90,18 @@ internal sealed partial class TextFieldLayout : Panel
 
         UpdateAccessibility();
         var motion = _attachScope = AnimationScope.Get(this).CreateChild("TextField");
-        _phase = Phase;
-        _labelProgress = new Animatable<float>(new FloatConverter(), LabelTarget, VisibilityThresholds.Float);
-        _placeholderAlpha = new Animatable<float>(new FloatConverter(), _phase.PlaceholderOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
-        _affixAlpha = new Animatable<float>(new FloatConverter(), _phase.AffixOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
+        var transition = _transition = new Transition<TextFieldPhase>(Phase, "TextFieldInputState");
+        _labelProgress = transition.AnimateValue(new FloatConverter(), p => p.LabelProgress(ShowExpandedLabel),
+            _ => Spring(SpatialAnimation!.Value), "Label");
+        _placeholderAlpha = transition.AnimateValue(new FloatConverter(), p => p.PlaceholderOpacity(ShowExpandedLabel),
+            segment => Spring(segment.InitialState.PlaceholderAnimationTo(segment.TargetState,
+                FastEffectsAnimation!.Value, SlowEffectsAnimation!.Value)), "Placeholder");
+        _affixAlpha = transition.AnimateValue(new FloatConverter(), p => p.AffixOpacity(ShowExpandedLabel),
+            _ => Spring(FastEffectsAnimation!.Value), "PrefixSuffix");
+        _ = motion.Launch(ct => transition.RunAsync(motion, ct), "TextField phase");
+
+        static SpringSpec<float> Spring(MotionSpring spec) => new(spec.DampingRatio, spec.Stiffness, .01f);
+
         _labelColor = new Animatable<Color>(new ColorConverter(), ColorOf(LabelBrush), default);
         _containerMotion = new TextFieldContainerMotion(motion, _owner.IsEffectivelyEnabled, ThicknessTarget,
             ContainerBrush, IndicatorBrush, () => InvalidateDecoration());
@@ -114,6 +122,8 @@ internal sealed partial class TextFieldLayout : Panel
         _pending = false;
         _pendingIndicatorUpdate = false;
         _attachScope?.Dispose(); _attachScope = null;
+        _transition?.Dispose(); _transition = null;
+        _labelProgress = _placeholderAlpha = _affixAlpha = null;
         if (_owner != null) _owner.PropertyChanged -= OwnerChanged;
         DetachInteractions();
         if (_text != null) _text.PropertyChanged -= PresenterChanged;
@@ -246,18 +256,16 @@ internal sealed partial class TextFieldLayout : Panel
         _ = motion.Launch(async ct =>
         {
             if (!await motion.WaitForNextFrameAsync(ct)) return; _pending = false;
-            if (_owner is null) return;
-            if (SpatialAnimation is not { } spatial || FastEffectsAnimation is not { } fast || SlowEffectsAnimation is not { } slow) return;
+            if (_owner is null || _transition is not { } transition) return;
+            if (SpatialAnimation is not { } spatial || FastEffectsAnimation is not { } fast || SlowEffectsAnimation is null) return;
             // Node parameters arrive during recomposition; interaction collection below is
             // immediate. Keep this update separate from IndicatorLineNode's focus collector.
             if (_pendingIndicatorUpdate) { _pendingIndicatorUpdate = false; RetargetFilledIndicator(); }
-            var previous = _phase;
-            _phase = Phase;
-            var idleColorChange = previous == _phase && !_labelProgress!.IsRunning && !_labelColor!.IsRunning;
-            Animate(_labelProgress!, _phase.LabelProgress(ShowExpandedLabel), spatial);
-            Animate(_placeholderAlpha!, _phase.PlaceholderOpacity(ShowExpandedLabel),
-                previous.PlaceholderAnimationTo(_phase, fast, slow));
-            Animate(_affixAlpha!, _phase.AffixOpacity(ShowExpandedLabel), fast);
+            var phase = Phase;
+            var idleColorChange = transition.TargetState == phase && _labelProgress!.IsFinished && !_labelColor!.IsRunning;
+            if (transition.TargetState != phase) transition.UpdateTarget(phase);
+            else if (_labelProgress!.TargetValue != phase.LabelProgress(ShowExpandedLabel))
+                transition.RefreshAnimations();
             _containerMotion?.Update(Outlined, _owner.IsEffectivelyEnabled, ThicknessTarget,
                 ContainerBrush, IndicatorBrush, spatial, fast);
             var labelColor = ColorOf(LabelBrush);
@@ -268,13 +276,6 @@ internal sealed partial class TextFieldLayout : Panel
                     if (!token.IsCancellationRequested)
                         await _labelColor.AnimateToAsync(motion, labelColor, new SpringSpec<Color>(fast.DampingRatio, fast.Stiffness), cancellationToken: token);
                 }, "TextField label color");
-
-            void Animate(Animatable<float> value, float target, MotionSpring spec)
-            {
-                if (value.TargetValue != target)
-                    _ = motion.Launch(token => value.AnimateToAsync(motion, target,
-                        new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f), cancellationToken: token), "TextField scalar");
-            }
         }, "TextField targets");
     }
 
@@ -400,11 +401,21 @@ internal sealed partial class TextFieldLayout : Panel
             startX = Align(MaterialTextField.GetExpandedLabelAlignment(_owner), labelWidth, width - lp - tp) + lp;
             endX = Align(MaterialTextField.GetMinimizedLabelAlignment(_owner), labelWidth, width - startPad - endPad) + startPad;
         }
-        var startY = Above ? 0 : SingleLine ? Center(labelHeight) : top + (Cutout ? 0 : Round(MinimizedLabelLineHeight / 2));
-        var endY = Above ? 0 : Cutout ? -Math.Truncate(labelHeight * Scale / 2) / Scale : top;
-        Place(_label, Lerp(startX, endX, p), _cutoutTop + Lerp(startY, endY, p));
-        double TextY(Control child) => yOffset + (HasLabel && !Cutout ? top + (Above ? 0 : labelHeight) :
-            Math.Max(SingleLine ? Center(child == _editor ? _editorHeight : child.DesiredSize.Height) : top, Cutout ? labelHeight / 2 : 0));
+        // Keep measurement stable during overshoot, but round both placement steps
+        // using the upstream label box: align the box, then center its wrapped content.
+        var placementHeight = labelHeight;
+        var contentOffset = 0d;
+        if (!Above && p is < 0 or > 1 && _label.Child is { } content)
+        {
+            var childHeight = content.DesiredSize.Height;
+            placementHeight = Math.Max(childHeight, Lerp(ExpandedLabelMinHeight, CollapsedLabelMinHeight, p));
+            contentOffset = Round((placementHeight - childHeight) / 2) - Round((labelHeight - childHeight) / 2);
+        }
+        var startY = Above ? 0 : SingleLine ? Center(placementHeight) : top + (Cutout ? 0 : Round(MinimizedLabelLineHeight / 2));
+        var endY = Above ? 0 : Cutout ? -Math.Truncate(placementHeight * Scale / 2) / Scale : top;
+        Place(_label, Lerp(startX, endX, p), _cutoutTop + Lerp(startY, endY, p) + contentOffset);
+        double TextY(Control child) => yOffset + (HasLabel && !Cutout ? top + (Above ? 0 : placementHeight) :
+            Math.Max(SingleLine ? Center(child == _editor ? _editorHeight : child.DesiredSize.Height) : top, Cutout ? placementHeight / 2 : 0));
         Place(_prefix, leading, TextY(_prefix));
         var inputX = leading + _prefix.DesiredSize.Width;
         var inputWidth = width - inputX - trailing - _suffix.DesiredSize.Width;

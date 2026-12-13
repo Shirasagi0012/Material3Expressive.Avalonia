@@ -160,8 +160,8 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 
 这样可以避免空字段在失焦回落途中仅因字号外推而增高。两个后端的空编辑行本身存在度量差异。
 
-同一限制也影响正向过冲：`dynamic.focus.*` 在 160000 µs 的标签/内容几何会与未限制尺寸的
-Compose 不同。内容真正变化时仍重新测量，不冻结布局，不保证任意自定义内容恒高。
+本轮授权下将坐标取整与测量分开。标签容器和内部内容各自居中、取整，编辑器、前后缀和占位符使用同一过冲坐标。
+`dynamic.focus.*` 的 160000 µs 样本已对齐。内容真正变化时仍重新测量，不冻结布局，不保证任意自定义内容恒高。
 回归入口为 `EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots` 和
 `BlurRefocusPreservesContentDrivenSizeAndTypographyBounds`。
 
@@ -222,7 +222,11 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 固定 CommonDecorationBox 暴露的 TextFieldLabelScope 从现有 labelProgress 状态读取原始 Float。模板仅向标签 presenter 写入继承属性 LabelMinimizedProgress，数据上下文仍是调用方传入的标签对象。没有标签时和作用域外的默认值为 1；解除模板连接时清除旧值。双端 text-field-label-scope 将公开值用于标签图形宽度，覆盖三种位置、重叠焦点、反向和源替换。普通字段用例也从标签内容读取该属性。
 
-`text-field-label-scope` 中，连续反向的中间进度仍有差异，两端最终到达同一端点。
+本轮授权下按 `TextFieldImpl.kt` 的 `updateTransition(inputState)` 让标签、占位符和前后缀共享相位。
+原先三个独立的 Animatable 在到达端点时没有保留中断过渡中延迟子动画的终点速度，下一次失焦的曲线随之偏离。
+`text-field-label-scope.{inside,cutout}.reverse` 的 30 个样本中，进度、槽位与事件已对齐。
+外部焦点事件只改变装饰，真实键盘焦点才在 Avalonia 编辑器中画光标。保留该输入边界，因此部分图像仍有差异。
+原生聚焦和反向四例的 42 个样本完整相同。无调用方迁移，若需恢复旧中断曲线可单独回退本次布局改动。
 
 ## 单行键盘动作
 
