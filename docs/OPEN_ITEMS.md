@@ -92,6 +92,9 @@
 | 重放波纹的参考端波动 | `a1c6981a` 自检输出增加像素数量与通道差，严格自检不放宽，4 项通过。RTL 单次按压可稳定复现，LTR 重按的 3 个 Core 图像相邻两次最大通道差均为 1，Avalonia 和额外读图稳定。保留外部参考限制。[证据](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) |
 | 参考端的私有布局及语义读取 | `c66774aa` 统一 45 个场景源文件中重复的反射或语义遍历。离线安装和 15 组定向双端采集无执行错误。对照改前 4 组 33 个 Core 样本，观测值与 PNG 哈希均不变。[入口及升级规则](../tests/VisualParity/DECISIONS.md#core-布局与语义读取本轮授权) |
 | 指示器的悬停、禁用与按压 | `5af6d772`、`e252fe27` 5 组共 30 个样本，实际名称、盒、菜单开闭读数对齐，28 张图在容差内。仅 zh-TW 原始场景的两帧提示字形有差异。同回退字体场景全部在容差内。本轮决定保留按 UI 地区选择字形。[依据](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) |
+| 列表长按、按住换模式和重选 | `1888c92f`、`a247e9d6` 撤销旧激活，下一组合帧按实际模式重建呈现，旧自动化入口会复查。30 项定向通过，15 个轨迹 169 次采样，147 张图全等、19 张在容差内。`18fc66cc` 清除六路颜色的平行缓存，13 项通过，复查 50 个样本。[ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md#切换交互模式本轮授权) |
+| 列表空格焦点层与非对称描边 | `d61c7702` 直接从 Skia 圆角轮廓取差集。此前 6 帧超差，复查双向 48 张图均在原门槛内，含 24 张全等。14 项定向通过。软件回退验证到位图，第三方后端合成仍开放。[Surface](../src/Material3Expressive/Components/Surface/INTERNALS.md#非对称圆角描边本轮授权) |
+| 本轮复查的选中覆盖与画刷 | `c760f777` 限定上一帧快照的拥有者，直接使用 Surface 时仍响应选中属性。Split 的 15 张图全等，3 处帧间原生属性保留即时值。`aff4a305` 统一监听可变纯色，原地改色时修复色调门控、覆盖、遮罩，移除时钟和导航栏的重复订阅。先复现 3 处失效，修复后 12 项通过。[接入规则](ARCHITECTURE.md#颜色图标与阴影) |
 
 ### 两条独立修改路径
 
@@ -106,7 +109,7 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **列表行与滑块的状态反馈** | 检查 ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
+| **滑块的状态反馈** | Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
 | **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
