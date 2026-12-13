@@ -82,3 +82,39 @@ C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/s
 PullToRefreshBox 中注入的原始触摸事件先进入 SmoothScroll 合成请求队列。Core 在输入后执行 scheduler.runCurrent 再发帧。Avalonia 因此在 raw input 后先执行 Draw，排空合成事务及 FIFO 通知，再按原定时间发送显式动画帧。这个顺序只适用于需要比较同一输入完成阶段的场景。[ScrollInputFrameOrderTests](Material3Expressive.Parity.Tests/Capture/ScrollInputFrameOrderTests.cs) 检查移动、释放和下一帧等待者的先后，以及 Draw 前后的事件时间和帧时间。
 
 PullToRefreshBox 夹具显式提供与 Core 相同的 PrimaryContainer / OnPrimaryContainer，并保留正文滚动惯性，以便比较真实释放轨迹。
+
+## RTL 几何的有序四角（本轮授权）
+
+固定 Core 的 `LayoutCoordinates.localToRoot` 以物理左上角为 (0, 0)，方向影响布局放置。
+Avalonia 12.1.5 在相邻视觉对象镜像策略不同时设置 HasMirrorTransform。以前直接枚举本地 (0, 0)
+会把 RTL 的物理右侧当成左侧，还会掩盖真正的负缩放。`AvaloniaMeasurements.Geometry` 现在先按
+原生镜像链选定局部 TL、TR、BR、BL，再将四点分别转换到捕获窗口。没有对场景坐标排序。
+尺寸、轴对齐包围盒、四角独立数值、精度和栅格判据均保留。显式负缩放仍产生反序坐标。
+
+旧 Avalonia 捕获在涉及原生镜像边界时需重采，Compose 参考无变化。要复现旧数据，回退此次
+局部顶点枚举变更。定向自测为 `GeometryMeasurementTests`，双端样本为 `docked-search-bar.static.rtl`
+及 `search-bar-gap.static.expanded.*.rtl.*`。
+
+## 固定槽的内容更新和重测（本轮授权）
+
+停靠搜索的 `dynamic.content` 在组合读取应用数据，使用 Catalog 同样的 ContentTemplate 路径。
+`dynamic.remeasure` 在两端都直接修改已挂载子项测量时读取的值。过去 C# 两例都走第二条路径。
+工具栏侧项同样复用实际模板的固定内容槽，与 Core 的组合作用域保持一致。
+输入时刻、取样、图像和测量标准不变。直接替换整个 AnimatedVisibility.Content 的释放语义由动画模块单测验证。
+
+## 桌面默认配色（本轮授权）
+
+此前 82 个文件分别复制固定明暗值。以固定 Core 的 ColorScheme.kt 形参默认值为准，
+依次展开 ColorLightTokens、ColorDarkTokens 和 PaletteTokens。固定 AndroidX 与 Core 的
+47 组令牌引用相同，另有 SurfaceTint 引用 Primary。生成的 48 对颜色只供应视觉试件。
+每个场景仍持有取哪些角色、何时写入和自定义哪些颜色的决定。未选择的角色沿用原本的来源。
+
+在仓库根目录执行 `./scripts/SyncParityColors.ps1 -CoreRepo D:\source\compose-multiplatform-core`
+核对已签入的表。核实升级后才加 `-Update`。普通运行不访问上游。新增用例直接使用
+[按角色赋值](AUTHORING.md)入口。回退时按每个调用点的顺序重新展开所属角色的明暗字面量。
+
+导航的常规 `navigation-suite` 和 `navigation-suite-item` 保持原平台配色。
+每个类型另有 `.fixed` 版本。前者使用固定的 Surface 和 SurfaceContainer。后者在两个宿主父级
+提供相同的青色环境色，反馈照常从实际呈现层继承。来自 Core MaterialTheme 的根内容色为
+LocalContentColor 默认黑色，本地主题为 OnSurface。切换类型、指针、选中、禁用、徽章与所有读数
+均保持一致。平台用例和相同输入的用例分别报告。

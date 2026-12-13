@@ -55,14 +55,13 @@ public sealed class SelectionDisplayCases
         var config = writer.Metadata.ReadConfig<SelectionDisplayConfig>();
         await using var host = new AvaloniaHost(writer, 160, 128);
         CaseDefaults.SetThemeColors(host, config.Dark);
-        host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(config.Dark ? "#CAC4D0" : "#49454F");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.OnSurfaceVariant);
         if (config.Kind == "switch")
         {
             // Match the fixed Compose colorScheme inputs, as in SwitchScene.SetTheme.
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(config.Dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(config.Dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse(config.Dark ? "#36343B" : "#E6E0E9");
-            host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(config.Dark ? "#EADDFF" : "#21005D");
+            CaseDefaults.SetColorRoles(host, config.Dark,
+                Sys.Color.Surface, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest,
+                Sys.Color.OnPrimaryContainer);
         }
         if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
         var source = new MaterialInteractionSource();

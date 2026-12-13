@@ -129,8 +129,8 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 - 本轮授权将有间隙搜索的 AnimatedVisibility 目标改为 AfterFrame。旧值立即开始 slideOut，固定制品 1088ms 的结果顶边为 76.5 DIP，本地为 72 DIP。改后 `search-bar-gap.dynamic.gap-default.open-close` 和 reverse 的位置一致，图像达到原门限。普通弹层阴影另验。
 - `AppBarWithSearch` 的可见性请求由 SearchBarState 统一计算。原来直接写 Opacity。两端固定源码把 alpha 作为组合中的修饰符，关闭请求发生后，下次提交才应更新图层。程序状态与透明度分别验证。卸载撤销提交，当前批次按最后目标写入。
 - 本轮授权保留与组合顺序无关的隐藏行为。`search-app-bar.expansion.contained.ltr.open-close` 先组合应用栏，后设置全屏标记。在 1040 和 1088ms，Core 的 `search-visible` 为 false，`search-layer-alpha` 却为 1，后者还能从像素看到胶囊。预先设置标记的诊断和正式 `popup-first` 变体均使该层透明，后者 18 个样本双端精确一致。保留原用例及其差异，不重现参考端对首次读取顺序的依赖。
-- `search-bar-gap.dynamic.anchor` 的 move 和 resize-input 在送帧前有差异，16/32ms 的几何已一致。保留 Avalonia 原生 Margin、布局和命中的同步更新。RTL 有罩样本两端实际边界一致，镜像坐标系使原始角点顺序不同。保留四角的独立变换测量。
-- 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。RTL 下镜像的角点枚举顺序也须与物理外框和图像分开解读。
+- `search-bar-gap.dynamic.anchor` 的 move 和 resize-input 在送帧前有差异，16/32ms 的几何已一致。保留 Avalonia 原生 Margin、布局和命中的同步更新。RTL 有罩与无遮罩定向样本的边界和四角均相同。
+- 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。四角保留独立变换测量，按[有序四角](../../../../tests/VisualParity/DECISIONS.md#rtl-几何的有序四角本轮授权)转换物理坐标。
 
 <a id="2026-11-08-路径形状增量"></a>
 
@@ -195,4 +195,17 @@ RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](http
 
 布尔 `DockedSearchBar` 在 `TargetCommitPhase.AfterFrame` 提交 `AnimatedVisibility` 的目标。尺寸 tween 经 `PixelVectorAnimation` 在当前布局密度下取整，对应 `IntSize.VectorConverter`。
 
-`docked-search-bar.dynamic.content` 在进入途中增高应用内容。Core 在重组时读取新高度，Avalonia 对已挂载子项的重测请求在布局时读取。`dynamic.remeasure` 将 Core 的读取移至测量阶段，中断后仍可出现一个物理像素的 spring 尺寸差。在 `docked-search-results` 中，Catalog 用 `ContentTemplate` 保留视口，从 `Content` 接收筛选结果。开闭期间按帧末提交最后一批数据，空闲与首次呈现立即使用。替换已挂载控件会立即释放旧视觉对象。
+`docked-search-bar.dynamic.content` 在进入途中增高应用内容。Core 在重组时读取新高度，Avalonia 通过 [FrameCommittedContentPresenter](../../Foundation/FrameCommittedContentPresenter.cs) 在帧末提交数据。另一个 `dynamic.remeasure` 用例由已挂载子项在测量时读取新高度，直接更新尺寸目标。两者都在 209 ms 写入，分别验证首个后续帧和中断弹簧，双端尺寸已一致。在 `docked-search-results` 中，Catalog 用 `ContentTemplate` 保留视口，从 `Content` 接收筛选结果。开闭期间按帧末提交最后一批数据，空闲与首次呈现立即使用。替换已挂载控件会立即释放旧视觉对象。
+
+### 停靠筛选与快速反向（本轮授权）
+
+双端 `docked-search-results.filter` 与 `.reverse` 同时读取输入、视口和容器四角。
+原空结果提示使用原生默认排版，视口跟随父级拉伸。现在空集合用 BodyLarge 和 MaterialTextBlock，
+视口依内容靠起侧放置。256 ms 两端均为 147.5 × 56.5 DIP，有结果时仍占满行宽。
+中断的尺寸弹簧按[物理像素](../../../../docs/DECISIONS.md#62-显隐尺寸的像素投影与提交本轮授权)取结束阈值，
+640 ms 的 296 DIP 提前停止已消除。返回旧空结果布局可恢复原 TextBlock 并去掉 empty 样式。
+
+两例共 40 个样本，24 个定时帧的观测值一致。十次帧间写入或紧随的关闭、重开中，原生编辑器立即显示
+或移除占位文字，改变高度 1.5 DIP。Core 在下一帧重组时才更新。为保持输入、命中和编辑状态同步，
+保留即时测量。两端查询及呈现行数一致。整图仍有图标与文本栅格差异，Catalog 使用 Material Symbols，
+Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产品图标以迎合试件。

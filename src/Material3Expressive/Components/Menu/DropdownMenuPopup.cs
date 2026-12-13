@@ -359,10 +359,7 @@ public class DropdownMenuPopup : ItemsControl
     private Rect AnchorBounds()
     {
         var anchor = _popup.PlacementTarget!;
-        var mirrored = false;
-        for (Visual? visual = anchor; visual is not null && visual != _topLevel; visual = visual.GetVisualParent())
-            mirrored ^= visual.HasMirrorTransform;
-        return new(anchor.TranslatePoint(mirrored ? new Point(anchor.Bounds.Width, 0) : default, _topLevel!)!.Value, anchor.Bounds.Size);
+        return new(anchor.PhysicalOriginIn(_topLevel!)!.Value, anchor.Bounds.Size);
     }
     internal void UpdatePosition(bool force = false)
     {

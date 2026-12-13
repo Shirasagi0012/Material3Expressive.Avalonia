@@ -83,8 +83,17 @@ public sealed class SizeConverter : ITwoWayConverter<Avalonia.Size>
         destination[1] = value.Height;
     }
 
-    public Avalonia.Size From(ReadOnlySpan<double> vector) =>
-        new(vector[0], vector[1]);
+    // Only layout size channels opt into Compose's IntSize projection. Keep the
+    // vector in DIPs, including its signed velocity, and quantize sampled values
+    // before a reversed segment reads them. Ordinary Size animations stay continuous.
+    internal double LayoutScale { get; set; }
+
+    public Avalonia.Size From(ReadOnlySpan<double> vector) => LayoutScale > 0
+        ? new(PixelSize(vector[0]), PixelSize(vector[1]))
+        : new(vector[0], vector[1]);
+
+    private double PixelSize(double value)
+        => Math.Max(0, Math.Floor((float)(value * LayoutScale) + .5)) / LayoutScale;
 }
 
 /// <summary>

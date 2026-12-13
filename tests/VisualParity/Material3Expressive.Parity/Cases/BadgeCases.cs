@@ -211,8 +211,7 @@ public sealed class BadgeCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(_host, dark);
-            _host.Window.Resources[Sys.Color.Error] = Color.Parse(dark ? "#F2B8B5" : "#B3261E");
-            _host.Window.Resources[Sys.Color.OnError] = Color.Parse(dark ? "#601410" : "#FFFFFF");
+            CaseDefaults.SetColorRoles(_host, dark, Sys.Color.Error, Sys.Color.OnError);
         }
         public void SetColors(string colors)
         {

@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -46,8 +47,7 @@ public sealed class AppBarOverflowIndicatorCases
         await using var host = new AvaloniaHost(writer, 240, 160);
         CaseDefaults.SetThemeColors(host, config.Dark);
         // Tooltip content is part of this public entry point. Both ends use the same English label and bundled Roboto.
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.TypeScale.BodySmall.Font] = new FontFamily($"fonts:{config.Font}#{config.Font}");
         var initialState = new AppBarMenuState();
         var source = new MaterialInteractionSource();

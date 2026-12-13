@@ -28,8 +28,7 @@ public sealed class TextFieldHistoryCases
         var c = writer.Metadata.ReadConfig<TextHistoryConfig>();
         await using var host = new AvaloniaHost(writer, 360, 144);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest, Sys.Color.Outline);
         var state = new TextFieldState("P");
         var history = state.UndoState;
         var field = new StateTextField { LineLimits = TextFieldLineLimits.SingleLine, EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,

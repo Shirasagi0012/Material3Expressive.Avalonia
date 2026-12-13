@@ -201,16 +201,21 @@ public abstract class Transition : ObservableObject, IDisposable
     /// only after this loop's cleanup has run. A child transition uses its parent's loop and throws.
     /// </summary>
     public Task<AnimationEndReason> RunAsync(FrameScope scope, CancellationToken cancellationToken = default)
+        => RunCoreAsync(scope, cancellationToken, null);
+
+    private protected Task<AnimationEndReason> RunCoreAsync(FrameScope scope, CancellationToken cancellationToken,
+        Action<bool>? observeRun)
     {
         ArgumentNullException.ThrowIfNull(scope);
         VerifyAccess();
         scope.VerifyAccess();
         if (ParentTransition is not null) throw new InvalidOperationException("A child uses its parent's frame loop.");
-        return scope.Track(() => _runMutex.MutateAsync(token => StartRun(scope, cancellationToken, token),
+        return scope.Track(() => _runMutex.MutateAsync(token => StartRun(scope, cancellationToken, token, observeRun),
             MutatePriority.Default, cancellationToken, () => ClockAnimation.StopReason(scope.IsEnding, cancellationToken)));
     }
 
-    private Task<AnimationEndReason> StartRun(FrameScope scope, CancellationToken caller, CancellationToken token)
+    private Task<AnimationEndReason> StartRun(FrameScope scope, CancellationToken caller, CancellationToken token,
+        Action<bool>? observeRun)
     {
         ClockAnimation? driver = null;
         driver = new ClockAnimation(scope, caller,
@@ -222,14 +227,19 @@ public abstract class Transition : ObservableObject, IDisposable
             _ =>
             {
                 if (ReferenceEquals(_activeLoop, driver)) _activeLoop = null;
-                Execute(() =>
+                try { observeRun?.Invoke(false); }
+                finally
                 {
-                    _lastFrameTime = AnimationConstants.UnspecifiedTime;
-                    _startTime = AnimationConstants.UnspecifiedTime;
-                    SetRunningRecursively(false);
-                });
+                    Execute(() =>
+                    {
+                        _lastFrameTime = AnimationConstants.UnspecifiedTime;
+                        _startTime = AnimationConstants.UnspecifiedTime;
+                        SetRunningRecursively(false);
+                    });
+                }
             }, mutationToken: token);
         _activeLoop = driver;
+        observeRun?.Invoke(true);
         driver.Start(requestFrame: HasWork);
         return driver.Completion;
     }

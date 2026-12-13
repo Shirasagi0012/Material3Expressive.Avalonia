@@ -258,7 +258,7 @@ interactions.Interaction += interaction => Debug.WriteLine(interaction.GetType()
 
 同一窗口存在多个展开的布尔 `DockedSearchBar` 时，Escape 请求交给视觉树中最后一个可见的容器，其结果在退出动画完成后移出视觉树。独立弹层则由当前顶层弹层处理 Escape。
 
-查询结果可以作为一批数据赋给 `DockedSearchBar.Content`，并用 `ContentTemplate` 显示。开闭过程中，同一帧内多次发布的数据只呈现最后一批，结果区在当前动画采样后采用新高度。Catalog 的 Docked 示例用这一方式筛选建议；滚动区域由模板持有。
+查询结果可以作为一批数据赋给 `DockedSearchBar.Content`，并用 `ContentTemplate` 显示。开闭过程中，同一帧内多次发布的数据只呈现最后一批，结果区在当前动画采样后采用新高度。已挂载子项自身的高度变化仍会立即触发重测。Catalog 的 Docked 示例用这一方式筛选建议；滚动区域由模板持有。
 
 内部移植差异和验证范围见 [INTERNALS.md](INTERNALS.md)。
 

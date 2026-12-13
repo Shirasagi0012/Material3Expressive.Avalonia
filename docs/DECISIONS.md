@@ -580,3 +580,53 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 保留形变和外部按压观察者的记忆。FAB 保持原有按来源重建 elevation 的规则。未将纯 indication、
 拖动所有权或业务状态替换改成延迟操作。回退时保留 FAB 的提交约定，只需将 IconButton 的
 属性变化恢复为同步换绑，并恢复原生取消的单独延迟。
+
+## 61. 共享过渡状态的提交（本轮授权）
+
+`Transition.kt` 的 `rememberTransition` 在重组时读取 `MutableTransitionState.targetState`。
+原生绑定需要在目标写入时立即得到请求，而 TooltipBox 的动画应先完成正在采样的旧帧。
+早先接受了动画也同步改目标的差异，导致悬停后 64 ms 背景和缩放都提前。
+
+本轮授权增加 [RunFrameCommittedAsync](../modules/ComposeAnimation/docs/usage/animation-scope.md#帧末读取共享过渡状态本轮授权)。
+在单次运行中延迟共享状态向动画目标的同步，复用宿主帧末队列。构造时和直接 UpdateTarget
+都立即同步，调用方仍能立刻读取 TargetState。运行结束恢复同步并释放调度器，保持 D19 的状态
+与作用域分离。带有 MutableTransitionState 的宿主可按需选用，回退改回 RunAsync。
+普通绑定和其他过渡无须迁移。
+
+## 62. 显隐尺寸的像素投影与提交（本轮授权）
+
+旧投影只挂在工具栏指定的弹簧上。固定 `EnterExitTransition.kt` 的返回段由框架另选弹簧，
+而 `VectorConverters.kt` 在每段都产生 IntSize。现由 [AnimatedVisibility](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#尺寸采样与槽内容替换本轮授权)
+在启用布局取整时统一处理采样，保留速度向量和调用方自定义规格。直接替换宿主 Content 仍释放旧作用域。
+固定两端 Transition 中断 tween 时按 IntSize 取 1px 阈值。原先构造通道时即缓存 0.5 DIP，
+在 4× 屏相当于 2px，会过早停止。本轮改为实际中断时按当前密度取阈值并使用 Float 采样。
+普通 DIP 仍取 0.5。要单独恢复该差异可还原中断规格的创建逻辑及阈值表中的布局分支。
+回退及外部调用见上述使用说明。
+
+首版把 AfterFrame 的延迟扩展到所有内容尺寸。固定 Core 的 `docked-search-bar.dynamic.remeasure`
+在测量时直接读新高度，这种延迟会晚一帧，已撤销。现在仅[内容槽](ARCHITECTURE.md#动画中的应用内容槽)
+在帧末提交应用数据和换入的控件尺寸。要回退槽时机可恢复普通 ContentPresenter，代价是替换提前影响旧段。
+
+固定两仓 EnterExitTransition.kt 将 alpha 作用在图形层。停靠搜索 256 ms 时自绘分隔线沿用
+原色 #79747E，而 Core 已混合为 #918C96。Avalonia 12.1.5 在压入该视觉的 RenderOptions 前
+已压入 Opacity。由 [EnterExitLayout](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#子树淡入淡出本轮授权)
+在半透明期间为其直接子级启用整层合成，实测 #908B95，通道误差从 24 降为 1。动画端点仍继承上层策略。
+
+## 63. 镜像与滚动退出位置（本轮授权）
+
+固定 `FloatingToolbar.kt` 在 onGloballyPositioned 中用 positionInParent 和父尺寸确定收起边缘。
+过去依据 Arrange 内的 TranslatePoint(0, 0)，当父级保持物理坐标且子级启用镜像时，读到的是另一端。
+普通父级单独变宽也可能不再安排内层布局，沿用旧值。现在在布局完成时用[物理坐标](ARCHITECTURE.md#物理坐标与镜像)重算。
+菜单与搜索定位也共用物理起点。Tooltip 保留排除锚点自身变换的上游规则。
+进度指示器与对话框只共用镜像判定。回退先恢复各调用点对祖先的遍历，再恢复旧滚动限位计算。
+
+固定两端的 NavigationItem.kt 对 Start 图标直接转发位置，Top 图标按物理坐标做偏移。
+原实现把 180 DIP 宽的 RTL 项中物理 x=25 当作 x=155，窄指示器里的反向镜像无法抵消。
+本轮授权把自定义位置映射的输入和输出都统一为物理坐标。首次键盘激活取可点击区域的物理零点，
+有指针后取中心。公开交互事件仍使用 Avalonia 的本地坐标。回退到旧控制器会恢复不同宽度时的偏移错误。
+
+## 64. 导航项的共享边界（本轮授权）
+
+[导航项](../src/Material3Expressive/Components/NavigationItem/INTERNALS.md)集中持有四种导航的按压偏移和
+跨组件的选择轨迹、模板订阅与位置枚举。原先普通轨漏了两个宽度的独立取整，短栏和宽轨分别复制实测宽度算法。
+共享代码无须知道具体导航控件类型，实际引用由编译后的组件依赖检查覆盖。只调整类型归档时无需迁移调用。

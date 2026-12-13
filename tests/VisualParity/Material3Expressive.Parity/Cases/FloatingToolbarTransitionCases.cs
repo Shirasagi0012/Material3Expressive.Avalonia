@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
 using MaterialSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Parity;
@@ -66,8 +67,8 @@ public sealed class FloatingToolbarTransitionCases
         else if (config.Action == "theme") Change(65000, "theme", () => scene.Configure(new MaterialSpring(1, 400)));
         else if (config.Action == "reattach")
         {
-            Change(65000, "detach", () => scene.Root.Children.Remove(scene.Visibility));
-            Change(81000, "reattach", () => scene.Root.Children.Add(scene.Visibility));
+            Change(65000, "detach", () => scene.Root.Child = null);
+            Change(81000, "reattach", () => scene.Root.Child = scene.Visibility);
         }
         Times(160000, 400000);
         Change(401000, "hidden", () => scene.Visibility.Visible = false); Times(416000, 480000, 640000, 800000);
@@ -79,17 +80,19 @@ public sealed class FloatingToolbarTransitionCases
         private readonly AvaloniaHost _host;
         private readonly FloatingToolbarTransitionConfig _config;
         public AnimatedVisibility Visibility { get; }
-        public Grid Root { get; }
+        // FloatingToolbar.axaml keeps the presenter and replaces the slot inside it.
+        // Assigning Visibility.Content itself releases its entire visibility scope.
+        private readonly FrameCommittedContentPresenter _slot = new() { Slot = Marker(80, 40) };
+        public MaterialCenter Root { get; }
         public Scene(AvaloniaHost host, FloatingToolbarTransitionConfig config)
         {
             _host = host; _config = config;
-            Visibility = new AnimatedVisibility { Visible = config.Visible, Content = Marker(80, 40), TargetCommitPhase = AnimationCommitPhase.AfterFrame,
-                FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Visibility = new AnimatedVisibility { Visible = config.Visible, Content = _slot, TargetCommitPhase = AnimationCommitPhase.AfterFrame,
+                FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
             Configure(Material3Expressive.Foundation.Motion.MotionScheme.Expressive.FastSpatial);
-            Root = new Grid { Children = { Visibility } };
+            Root = new MaterialCenter { Child = Visibility };
         }
-        public void Replace() => Visibility.Content = Marker(110, 28);
+        public void Replace() => _slot.Slot = Marker(110, 28);
         private static Control Marker(double width, double height) => new DirectionMarker(new Size(width, height));
         public void Configure(MaterialSpring spring)
         {

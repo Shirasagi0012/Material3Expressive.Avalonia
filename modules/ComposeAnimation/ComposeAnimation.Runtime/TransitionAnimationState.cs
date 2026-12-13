@@ -9,7 +9,6 @@ public partial class Transition<TState>
     {
         private readonly Transition<TState> _owner;
         private readonly AnimationVector _velocityVector;
-        private readonly SpringSpec<TValue> _interruptionSpec;
         private Func<TState, TValue> _targetValueByState;
         private Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>> _transitionSpec;
         private bool _detached;
@@ -30,7 +29,6 @@ public partial class Transition<TState>
             Value = targetValueByState(owner.CurrentState);
             TargetValue = Value;
             _velocityVector = new AnimationVector(converter.Dimension);
-            _interruptionSpec = TransitionDefaults.InterruptionSpring(converter);
             AnimationSpec = new SpringSpec<TValue>();
             Animation = new TargetBasedAnimation<TValue>(AnimationSpec, converter, Value, Value,
                 initialVelocityVector: _velocityVector);
@@ -77,10 +75,11 @@ public partial class Transition<TState>
                 velocity.CopyFrom(_retargetVelocity.AsReadOnlySpan());
             if (hasForcedValue && forcedVelocity is not null) velocity.CopyFrom(forcedVelocity.AsReadOnlySpan());
             var interrupted = !IsFinished && !seeking && !hasForcedValue;
-            IFiniteAnimationSpec<TValue> effectiveSpec = interrupted && spec is not SpringSpec<TValue>
-                ? _interruptionSpec : spec;
-            if (_useOnlyInitialValue)
-                effectiveSpec = _interruptionSpec;
+            // Layout density can change between creating a channel and interrupting it.
+            IFiniteAnimationSpec<TValue> effectiveSpec =
+                _useOnlyInitialValue || (interrupted && spec is not SpringSpec<TValue>)
+                    ? TransitionDefaults.InterruptionSpring(TypeConverter)
+                    : spec;
             if (!seeking && _owner.PlayTime > TimeSpan.Zero)
                 effectiveSpec = new StartDelayAnimationSpec<TValue>(effectiveSpec, _owner.PlayTime);
 
@@ -280,5 +279,8 @@ public partial class Transition<TState>
 internal static class TransitionDefaults
 {
     public static SpringSpec<T> InterruptionSpring<T>(ITwoWayConverter<T> converter)
-        => new(visibilityThreshold: VisibilityThresholds.For(converter));
+        => new(visibilityThreshold: VisibilityThresholds.For(converter))
+        {
+            UseFloatPrecision = converter is SizeConverter { LayoutScale: > 0 }
+        };
 }

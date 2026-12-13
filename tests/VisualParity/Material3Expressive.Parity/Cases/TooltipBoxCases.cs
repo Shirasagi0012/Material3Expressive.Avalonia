@@ -90,10 +90,9 @@ public sealed class TooltipBoxCases
             names.Register(layers.Name, layers); return layers;
         });
         CaseDefaults.SetThemeColors(host, config.Dark);
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         host.Window.Resources[Sys.Color.Shadow] = Colors.Black;
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(config.Dark ? "#211F26" : "#F3EDF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceContainer);
         var initiallyVisible = !dynamic || config.Action is "outside" or "request" or "resize";
         using var state = new TooltipState(initiallyVisible, config.Persistent, new MutatorMutex());
         // Isolate the long-press recognizer from native pointer-to-keyboard focus.
@@ -128,12 +127,8 @@ public sealed class TooltipBoxCases
             box.PositionProvider = TooltipDefaults.CreateLegacyPositionProvider(
                 Enum.Parse<LegacyTooltipPlacement>(legacy), config.Spacing, AvaloniaHost.RenderScale);
         int requests = 0, presses = 0;
-        var applicationCancelled = false;
-        async Task ShowDefault()
-        {
-            try { await state.ShowAsync(); }
-            catch (OperationCanceledException) { applicationCancelled = true; }
-        }
+        Task<bool>? application = null;
+        void ShowDefault() => application = state.ShowAsync();
         if (config.Action == "request") box.DismissRequested += (_, _) => requests++;
         var outside = new Border { Width = 16, Height = 16, Background = Brushes.Red };
         // Observe the same low-level press as the Core scene dispatch, not a different click recognizer.
@@ -145,6 +140,9 @@ public sealed class TooltipBoxCases
         void Sample(string id)
         {
             Measurement[] Geometry(Control c) => AvaloniaMeasurements.Geometry(c, host.Window).Where(m => m.Name is "box" or "size").ToArray();
+            // Core cancels its coroutine. Read the .NET stop result (decision 32) only
+            // after completion, propagating a fault instead of mistaking it for a pending show.
+            var applicationCancelled = application is { IsCompleted: true } && !application.GetAwaiter().GetResult();
             var points = new List<ProbePoint> { new("state", "state", null,
                 [Measurement.Flag("visible", state.IsVisible, definition: "tooltip.state.is-visible"),
                  Measurement.Flag("current", state.Transition.CurrentState, definition: "tooltip.transition.current-state"),
@@ -195,13 +193,13 @@ public sealed class TooltipBoxCases
                 {
                     Change(801000, "disable-input", () => box.EnableUserInput = false);
                     Change(802000, "touch-release", () => Touch(false));
-                    Change(803000, "application-default", () => _ = ShowDefault());
+                    Change(803000, "application-default", ShowDefault);
                 }
                 Times(816000 + shift, 960000 + shift);
                 // Long-press input lifecycle; the independent timeout case below covers expiry.
                 break;
             case "timeout":
-                Change(1000, "show-default", () => _ = ShowDefault());
+                Change(1000, "show-default", ShowDefault);
                 Times(16000, 64000, 400000, 1500000, 1501000, 1520000, 1584000, 1904000);
                 break;
             case "show":

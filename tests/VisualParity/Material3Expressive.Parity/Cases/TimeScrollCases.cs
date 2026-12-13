@@ -35,8 +35,7 @@ public sealed class TimeScrollCases
         void Theme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Color.Parse(dark ? "#0F0D13" : "#FFFFFF");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline, Sys.Color.SurfaceContainerLowest);
         }
         Theme(c.Dark);
         var picker = new TimeScroll { SelectedTime = new(8, 30), Is24Hour = c.Clock24,

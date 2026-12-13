@@ -59,13 +59,10 @@ public sealed class FocusRingCases
             // Match the reference's fixed lightColorScheme/darkColorScheme inputs, as in
             // the other component suites; MCU's generated palette is a separate concern.
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            host.Window.Resources[Sys.Color.OnSecondary] = Color.Parse(dark ? "#332D41" : "#FFFFFF");
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse(dark ? "#36343B" : "#E6E0E9");
-            host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(dark ? "#EADDFF" : "#21005D");
-            host.Window.Resources[Sys.Color.SurfaceContainerLow] = Color.Parse(dark ? "#1D1B20" : "#F7F2FA");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.Secondary, Sys.Color.OnSecondary, Sys.Color.Surface,
+                Sys.Color.Outline, Sys.Color.SurfaceContainerHighest, Sys.Color.OnPrimaryContainer,
+                Sys.Color.SurfaceContainerLow);
         }
         SetTheme(config.Dark);
         Control control = config.Kind switch

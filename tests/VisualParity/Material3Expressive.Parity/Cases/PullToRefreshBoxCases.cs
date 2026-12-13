@@ -31,9 +31,8 @@ public sealed class PullToRefreshBoxCases
         var c = writer.Metadata.ReadConfig<PullRefreshBoxConfig>();
         await using var host = new AvaloniaHost(writer, 240, 320, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse("#ECE6F0");
-        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse("#EADDFF");
-        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse("#21005D");
+        CaseDefaults.SetColorRoles(host, false,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.PrimaryContainer, Sys.Color.OnPrimaryContainer);
         host.Window.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var state = new PullToRefreshState();
         var viewer = new ScrollViewer

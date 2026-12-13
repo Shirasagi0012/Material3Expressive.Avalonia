@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -255,10 +256,9 @@ public sealed class CardCases
     static void SetColors(AvaloniaHost host, bool dark)
     {
         CaseDefaults.SetThemeColors(host, dark);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SurfaceContainerHighest] = Color.Parse(dark ? "#36343B" : "#E6E0E9");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SurfaceVariant] = Color.Parse(dark ? "#49454F" : "#E7E0EC");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
+        CaseDefaults.SetColorRoles(host, dark,
+            Sys.Color.Surface, Sys.Color.SurfaceContainerHighest, Sys.Color.SurfaceVariant,
+            Sys.Color.Outline);
         host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Shadow] = Colors.Black;
     }
     static void ApplyCustomColors(Card card)

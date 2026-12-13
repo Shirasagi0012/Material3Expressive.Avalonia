@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -50,10 +51,7 @@ internal sealed class TooltipAnchor(Control owner, Action positionChanged)
         // modifier belongs to WrappedAnchor: its render transform does not move the Popup's
         // anchor. Ancestor transforms do participate in Core Popup.positionInWindow().
         var parent = owner.GetVisualParent()!;
-        var mirrored = false;
-        for (Visual? visual = parent; visual is not null && visual != topLevel; visual = visual.GetVisualParent())
-            mirrored ^= visual.HasMirrorTransform;
-        var origin = mirrored ? owner.Bounds.TopRight : owner.Bounds.TopLeft;
+        var origin = parent.HasMirroredCoordinates(topLevel) ? owner.Bounds.TopRight : owner.Bounds.TopLeft;
         return new Rect(parent.TranslatePoint(origin, topLevel)!.Value, owner.Bounds.Size);
     }
 }

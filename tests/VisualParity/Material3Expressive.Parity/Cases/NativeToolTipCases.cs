@@ -34,8 +34,7 @@ public sealed class NativeToolTipCases
         var tip = new ToolTip { Content = content };
         host.Window.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         CaseDefaults.SetThemeColors(host, config.Dark);
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         if (config.Custom) { tip.Background = Brush.Parse("#E0F0E8"); tip.Foreground = Brushes.Blue; tip.CornerRadius = new(12); }
         host.Mount(CaseDefaults.Center(tip));
         host.Frame(-1000); host.Frame(0);

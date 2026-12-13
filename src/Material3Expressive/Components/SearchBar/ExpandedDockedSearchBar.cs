@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using ComposeAnimation;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Overlays;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 
@@ -291,9 +292,7 @@ public class ExpandedDockedSearchBar : ContentControl
         Rect? bounds = null;
         if (_activeState?.CollapsedBar is { } bar && bar.IsAttachedToVisualTree())
         {
-            var mirrored = false;
-            for (Visual? visual = bar; visual is not null && visual != _topLevel; visual = visual.GetVisualParent()) mirrored ^= visual.HasMirrorTransform;
-            var origin = bar.TranslatePoint(mirrored ? new Point(bar.Bounds.Width, 0) : default, _topLevel);
+            var origin = bar.PhysicalOriginIn(_topLevel);
             if (origin is { } point) bounds = new Rect(point, bar.Bounds.Size);
         }
         _presenter.SetAnchor(_layout is FullScreenSearchBarLayout ? default : bounds?.Position ?? default);

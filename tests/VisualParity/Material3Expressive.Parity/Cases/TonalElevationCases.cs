@@ -41,7 +41,7 @@ public sealed class TonalElevationCases
         CaseDefaults.SetThemeColors(host, config.Dark);
         var surfaceColor = Color.Parse(config.Dark ? "#141218" : "#FFF7FF");
         host.Window.Resources[Sys.Color.Surface] = surfaceColor;
-        host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(config.Dark ? "#D0BCFF" : "#6750A4");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceTint);
         Control inner = config.Kind switch
         {
             "clickable" => new ClickableSurface { TonalElevation = 3, ShadowElevation = config.Shadow },

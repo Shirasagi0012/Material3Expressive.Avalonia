@@ -28,6 +28,8 @@
 - PlainTooltip 和 RichTooltip 的 `CaretSize="16,8"` 显示指向锚点的三角箭头；null（默认）不显示。可以调整宽高，箭头不增加布局尺寸，背景、内容裁剪和阴影使用同一外形。
 
 TooltipBox 未指定 State 时使用独立非持续状态，直接 `new TooltipState()` 则默认持续显示。每个 Box 使用独立实例。
+本轮授权调整了动画开始时机。显示请求仍同步可读，弹层在本帧采样结束后挂载并提交动画目标。访问新弹层的实际布局前应等待下一帧，初始可见的弹层仍直接挂载。依赖立即出现非零透明度的测试应推进到新过渡的第二个动画采样。PlainTooltip 字符串沿用 BodySmall 并使用 Material 文本布局。若需特定原生排版，可显式提供 TextBlock。需要回退即时挂载的自定义宿主可改回 RunAsync 并直接跟随 TooltipState.IsVisible。
+
 在所属视图中，`await box.State.ShowAsync()` 等待整次显示操作结束，`box.State.Dismiss()` 请求隐藏。
 同一互斥组内，相同或更高优先级的请求会打断旧请求，`ShowAsync` 返回 false 表示显示等待因停止结束，真正错误仍传播。自定义组可传入 TooltipState 构造器的 mutatorMutex 参数。
 

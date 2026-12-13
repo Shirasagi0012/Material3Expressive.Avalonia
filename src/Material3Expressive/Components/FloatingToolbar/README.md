@@ -113,7 +113,11 @@ group.Visible = true;
 横向对齐使用 `VisibilityHorizontalAlignment.Start / Center / End`；与固定上游 EnterExit 一样，
 这里的 Start / End 是物理左 / 右，即使内容为 RTL 也不反转。纵向使用 `Avalonia.Layout.VerticalAlignment`
 的 Top / Center / Bottom。四个工厂保留零尺寸起点/终点、裁剪和固定上游的尺寸弹簧行为；可在宿主挂载前调用。
-工厂结果属于传入的实际 `AnimatedVisibility`，不要把同一结果复用到另一个宿主，density 与反向状态由该宿主提供。
+工厂从传入的实际 `AnimatedVisibility` 获取 density，不要跨宿主复用结果。
+本轮授权修复了反向时的一像素误差。需要连续尺寸可设置 `UseLayoutRounding=false`。
+使用工具栏时可直接替换 LeadingContent 或 TrailingContent。本轮授权让过渡期间的替换尺寸在帧末生效，
+旧控件可立即复用。需要立即更新尺寸可调整原控件的布局属性。单独调用过渡工厂时，如需在入场时更换控件，
+让 `group.Content` 持有同一个 ContentPresenter，换它的 Content。直接替换 group.Content 会重建过渡。
 `TargetCommitPhase=AfterFrame` 使用共享帧末提交，表达 Compose 布尔入口的目标提交阶段；工厂本身只返回过渡，
 不会修改宿主的目标或时钟。默认 BeforeFrame 仍保留 AnimatedVisibility 原有即时目标行为。
 
@@ -124,6 +128,8 @@ group.Visible = true;
 提供完整的主题属性绑定、两轴组合和展开开关。更换过渡不会更换内容或负责选择状态。
 
 ## 随滚动退出与展开
+
+本轮授权修正了父容器调整大小、移动或混用左右方向时的滚动退出范围。若应用曾为这些情况手动加减一段工具栏宽度，请删除该修正。
 
 退出整个工具栏和展开槽位是不同能力。以下 C# 放在已初始化视图中，`toolbar` 与 `scrollViewer`
 分别是现有 FloatingToolbar 和 ScrollViewer；使用 `Material3Expressive.Components` 命名空间。

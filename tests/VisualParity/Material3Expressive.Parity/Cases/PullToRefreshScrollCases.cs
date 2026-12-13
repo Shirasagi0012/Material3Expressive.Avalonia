@@ -30,7 +30,7 @@ public sealed class PullToRefreshScrollCases
         var c = writer.Metadata.ReadConfig<PullRefreshScrollConfig>();
         await using var host = new AvaloniaHost(writer, 240, 320, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Avalonia.Media.Color.Parse("#ECE6F0");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHigh);
         var state = c.CustomMotion ? new CustomPullMotionState() : new PullToRefreshState(2);
         if (c.CustomMotion) await state.SnapToAsync(2);
         var behavior = new PullToRefreshScrollBehavior();

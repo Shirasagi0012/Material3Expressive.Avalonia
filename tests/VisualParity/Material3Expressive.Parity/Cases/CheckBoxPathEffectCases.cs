@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Material3Expressive.Components;
 using SkiaSharp;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -33,9 +34,7 @@ public sealed class CheckBoxPathEffectCases
         using var composed = SKPathEffect.CreateCompose(dash, corner);
         // Effects outlive both the visual and its queued draw operations.
         await using var host = new AvaloniaHost(writer, 160, 128);
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.Primary] = Color.Parse("#6750A4");
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnPrimary] = Colors.White;
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurfaceVariant] = Color.Parse("#49454F");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Primary, Sys.Color.OnPrimary, Sys.Color.OnSurfaceVariant);
         if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
         var box = new CheckBox { IsThreeState = true, IsChecked = config.State switch { "off" => false, "on" => true, _ => null } };
         var effect = config.Effect switch { "corner" => corner, "dash" => dash, _ => composed };

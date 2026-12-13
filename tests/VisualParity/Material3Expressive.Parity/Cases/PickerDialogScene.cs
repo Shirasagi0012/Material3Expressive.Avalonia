@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -102,9 +103,8 @@ internal sealed class PickerDialogScene
     void SetTheme(bool dark)
     {
         CaseDefaults.SetThemeColors(host, dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-        host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
+        CaseDefaults.SetColorRoles(host, dark,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.SurfaceContainer, Sys.Color.Secondary);
         host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FFFBFE");
     }
 
@@ -128,7 +128,7 @@ internal sealed class PickerDialogScene
             // Compose localPositionOf is a physical coordinate. A native RTL
             // parent can expose a mirrored local coordinate while painting the
             // same pixels; remove only that coordinate orientation, not layout.
-            if (container.GetSelfAndVisualAncestors().Aggregate(false, (mirrored, visual) => mirrored ^ visual.HasMirrorTransform))
+            if (container.HasMirroredCoordinates())
                 box = new Rect(container.Bounds.Width - box.Right, box.Y, box.Width, box.Height);
             var color = ((ISolidColorBrush)(marker.FixedBrush ?? TextElement.GetForeground(marker))!).Color;
             points.Add(new(id, id, "container", [

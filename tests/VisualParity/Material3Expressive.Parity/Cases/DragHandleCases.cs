@@ -107,7 +107,7 @@ public sealed class DragHandleCases
             CaseDefaults.SetThemeColors(host, dark);
             // Match the explicitly supplied Compose LocalContentColor, including theme changes.
             handle.Foreground = new SolidColorBrush(Color.Parse(dark ? "#E6E0E9" : "#1D1B20"));
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline);
         }
         void Appearance(string appearance)
         {

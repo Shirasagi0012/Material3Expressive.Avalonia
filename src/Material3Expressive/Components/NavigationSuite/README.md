@@ -38,13 +38,13 @@
 
 需要自定义导航控件时，使用低层布局 `NavigationSuiteScaffoldLayout` 的 `NavigationSuite` 槽。独立使用的 `NavigationSuite` 根据当前窗口选择类型。独立容器及 Scaffold 可通过 `WindowPosture` 提供折叠姿态，自动类型随姿态更新。置于布局中时，它跟随布局的 `NavigationSuiteType`。可用 `NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(window), isTabletop)` 更新布局，传统策略使用 `CalculateFromAdaptiveInfo`。容器和个别项目都可显式指定类型。
 
-`await layout.State.HideAsync()`、`ShowAsync()`、`ToggleAsync()` 驱动显隐。`SnapToAsync` 立即切换状态，布局仍播放自己的动画。应用可以共享或实现 `INavigationSuiteScaffoldState`。默认状态使用 `Save()` 保存目标，并通过构造器恢复。
+`await layout.State.HideAsync()`、`ShowAsync()`、`ToggleAsync()` 驱动显隐。`SnapToAsync` 立即切换状态。本轮授权将布局的显隐目标调整到当前帧末提交，随后布局播放自己的动画。调用方可立即读状态，测量中间位置时需等待后续布局帧。应用可以共享或实现 `INavigationSuiteScaffoldState`。默认状态使用 `Save()` 保存目标，并通过构造器恢复。
 
 ## 内容槽与定制
 
 可直接声明项目，或绑定 `ItemsSource` 并以 `ItemTemplate` 生成目的地。图标、标签和徽标各自支持内容与数据模板。徽标随图标显示，抽屉将它放在标签末侧。目的地的 `ItemEnabled` 控制短栏与导航轨，抽屉的目的地始终响应上游选择动作；如需禁用整个 Avalonia 子树，使用 `IsEnabled`。
 
-`NavigationSuite.Colors` 可为五类导航表面分别指定容器色与内容色，清空后恢复主题。`NavigationSuiteItem.Colors` 的八个角色控制选中、未选中、禁用及指示器颜色。`InteractionSource` 可连接应用已有的交互源。
+`NavigationSuite.Colors` 可为五类导航表面分别指定容器色与内容色，清空后恢复主题。对底栏、普通轨、宽轨和抽屉设置主题以外的容器色且省略内容色时，取页面外层的前景。要跟随正文前景，可显式设置对应的 `NavigationBarContentColor` 等内容色。`NavigationSuiteItem.Colors` 的八个角色控制选中、未选中、禁用及指示器颜色。`InteractionSource` 可连接应用已有的交互源。
 
 高层 Scaffold 的同一个 `PrimaryActionContent` 会在底栏上方与导航头部之间移动。单独组装低层布局时，垂直导航的 `PrimaryActionContent` 位于导航头部，`VerticalArrangement` 控制项目排列。在布局上指定 `PrimaryActionContent` 可将主操作放在底部导航上方，距两侧或底边 16 DIP。`PrimaryActionContentHorizontalAlignment` 的 Left、Center、Right 对应逻辑起侧、居中和末侧。两个呈现位置可以分别使用同一份数据及模板。
 

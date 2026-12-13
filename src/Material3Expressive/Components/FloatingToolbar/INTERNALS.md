@@ -55,7 +55,8 @@ IconButton/FAB 最小交互留白通过内部对齐读数聚合；普通两侧�
 ## 滚动、焦点与生命周期不变量
 
 FloatingToolbarState 保留 Float 运算、Offset 在 limit..0 钳制及独立 ContentOffset；单改
-OffsetLimit 不自动重钳制 Offset。默认 spline/snap 先在实际 density 的物理像素内计算再转回 DIP；
+OffsetLimit 不自动重钳制 Offset。限位在 LayoutUpdated 计算，位置取父级物理左上坐标，保留像素取整前后的差值。
+见[决定 63](../../../../docs/DECISIONS.md#63-镜像与滚动退出位置本轮授权)。默认 spline/snap 先在实际 density 的物理像素内计算再转回 DIP；
 自定义动画规格使用公开 DIP。衰减后的 snap、上游有符号 delta 比较及剩余速度返回都需保留。
 直接拖动按 ExitDirection 投影，但释放速度不再随退出方向反转第二次。
 
@@ -83,7 +84,7 @@ behavior 只能有一个可见 owner，不能共享其运行时状态。
 
 ## 验证入口
 
-`floating-toolbar` 中 balanced-padding、普通反向及 FAB 展开仍有中途尺寸或栅格差异。
+`floating-toolbar` 中 balanced-padding、普通反向、横向 FAB 和模板 FAB 反向的定向样本在原容差内。
 
 [FloatingToolbarTests](../../../../tests/Material3Expressive.Tests/FloatingToolbarTests.cs) 覆盖 Token/状态、
 占位、对齐、实际 ScrollViewer 消费、订阅释放、拖动、焦点恢复、automation 与 detach。
@@ -123,13 +124,19 @@ Defaults 工厂返回 Enter/ExitTransition，内部工具栏复用这些入口�
 Compose 的 composable theme/布局环境在本地由显式 `AnimatedVisibility owner`、alignment 和
 `Foundation.Motion.SpringSpec animationSpec` 表达。调用方负责在主题输入变更后重新配置结果，
 不把一次性 Token 读取伪装成动态主题，也不新增 Visibility 包装控件或动画循环。
-原 FloatingToolbarSizeSpec 继续提供物理像素 IntSize 投影、0.01px 阈值及 PostExit→Visible 的
-400 stiffness / 1px 回退；其 Vectorize 从 owner 读取当前实际 density 与 segment，避免挂载前
-创建工厂时固化 1x。保持 SpringSpec 身份以接续中断速度。
+本轮授权将物理像素 IntSize 投影和 PostExit→Visible 的 400 stiffness / 1px 返回弹簧交给
+[EnterExitMotion](../../../../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#尺寸采样与槽内容替换本轮授权)。
+之前 FloatingToolbarSizeSpec 中的返回分支在共享层选默认弹簧时不会执行。现在它只在 Vectorize 时
+根据实际 density 设置常规 0.01px 阈值，保持 SpringSpec 身份以接续中断速度。
 
 `FloatingToolbarTransitionTests` 和 `floating-toolbar-transition` 覆盖两轴对齐、规格替换、循环、反向和重挂。共享 AnimatedVisibility 以 `TargetCommitPhase=AfterFrame` 在本帧采样后提交目标，显隐工厂本身不修改提交模式。效果层在物理 LTR 坐标中裁剪，内容 presenter 继承宿主方向。
 
-仍需对照的过渡差异包括父项居中与返回弹簧中间约一个物理像素的差值，以及运行中替换内容时的尺寸跳变。对齐与内容替换应分别复核。
+Core 在同一个 AnimatedVisibility 槽更新内容尺寸。工具栏两侧保留同一个
+[FrameCommittedContentPresenter](../../Foundation/FrameCommittedContentPresenter.cs)，换控件立即释放旧视觉对象。
+连续替换两次，两个旧对象都能立即复用，尺寸通道在下一次帧末才收到最后一个尺寸。
+旧对照却直接换掉了 AnimatedVisibility.Content，导致重建整个作用域。双端改用实际槽结构及
+MaterialCenter 父级，继续比较相同节点、替换时间与每个尺寸。独立测试另查真实工具栏更换侧项时的
+旧视觉对象释放、新内容挂载、作用域和动画延续。动态替换与反向、居中、重挂场景均已通过原标准。
 
 ```powershell
 ./tests/VisualParity/parity.ps1 self-test --family floating-toolbar-transition

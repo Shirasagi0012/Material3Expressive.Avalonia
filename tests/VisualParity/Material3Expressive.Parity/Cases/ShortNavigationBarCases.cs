@@ -227,16 +227,11 @@ public sealed class ShortNavigationBarCases
         {
             host.Window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
             // Pair stock Compose colors, not the independently generated MCU palette.
-            host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
-            host.Window.Resources[Sys.Color.Primary] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
-            host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
-            host.Window.Resources[Sys.Color.OnPrimary] = Color.Parse(dark ? "#381E72" : "#FFFFFF");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.SurfaceContainer, Sys.Color.Surface, Sys.Color.OnSurface,
+                Sys.Color.Secondary, Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer,
+                Sys.Color.OnSurfaceVariant, Sys.Color.Primary, Sys.Color.SurfaceTint,
+                Sys.Color.OnPrimary);
         }
         public ProbePoint[] Measure()
         {

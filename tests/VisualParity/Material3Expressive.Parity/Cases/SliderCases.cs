@@ -12,6 +12,7 @@ using Material3Expressive.Foundation.Interaction;
 using NativeSlider = Avalonia.Controls.Slider;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -119,10 +120,9 @@ public sealed class SliderCases
         host.Window.RequestedThemeVariant = c.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
         // Pair the stock Compose scheme explicitly. The product's seed-generated MCU
         // default has a different Primary; that is independent of Slider's color consumption.
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Primary] = Color.Parse(c.Dark ? "#D0BCFF" : "#6750A4");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SecondaryContainer] = Color.Parse(c.Dark ? "#4A4458" : "#E8DEF8");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse(c.Dark ? "#E6E0E9" : "#1D1B20");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
+        CaseDefaults.SetColorRoles(host, c.Dark,
+            Sys.Color.Primary, Sys.Color.SecondaryContainer, Sys.Color.OnSurface,
+            Sys.Color.Surface);
         var range = new RangeSliderState(c.Value, c.End, c.Steps, c.Minimum, c.Maximum);
         range.ActiveRangeStart = c.Value; range.ActiveRangeEnd = c.End;
         var changes = 0; var finished = 0;
@@ -177,8 +177,7 @@ public sealed class SliderCases
         if (c.FocusRing)
         {
             MaterialInteraction.SetFocusFeedback(control, FocusFeedback.InsetRing);
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Secondary] = Color.Parse("#625B71");
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSecondary] = Colors.White;
+            CaseDefaults.SetColorRoles(host, false, Sys.Color.Secondary, Sys.Color.OnSecondary);
         }
         control.IsEnabled = c.Enabled;
         control.HorizontalAlignment = HorizontalAlignment.Left; control.VerticalAlignment = VerticalAlignment.Top;
@@ -222,10 +221,9 @@ public sealed class SliderCases
             else
             {
                 host.Window.RequestedThemeVariant = ThemeVariant.Dark;
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Primary] = Color.Parse("#D0BCFF");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SecondaryContainer] = Color.Parse("#4A4458");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse("#E6E0E9");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse("#141218");
+                CaseDefaults.SetColorRoles(host, true,
+                    Sys.Color.Primary, Sys.Color.SecondaryContainer, Sys.Color.OnSurface,
+                    Sys.Color.Surface);
             }
             host.Draw(); host.Frame(16000); Sample("changed"); host.Frame(32000); Sample("late"); return;
         }

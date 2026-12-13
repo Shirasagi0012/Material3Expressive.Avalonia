@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -25,8 +26,7 @@ public sealed class NativeSliderSourceCases
         var c = writer.Metadata.ReadConfig<NativeSliderSourceConfig>();
         await using var host = new AvaloniaHost(writer, 360, 360);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Secondary] = Color.Parse("#625B71");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSecondary] = Color.Parse("#FFFFFF");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Secondary, Sys.Color.OnSecondary);
         var source = new MaterialInteractionSource();
         var slider = new Slider { Minimum = 0, Maximum = 1, Value = .25,
             Orientation = c.Vertical ? Orientation.Vertical : Orientation.Horizontal,

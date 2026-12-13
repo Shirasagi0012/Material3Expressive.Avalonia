@@ -67,11 +67,9 @@ public sealed class AppBarWithSearchCases
         var c = writer.Metadata.ReadConfig<SearchAppBarConfig>();
         await using var host = new AvaloniaHost(writer, c.Width, 240);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(c.Dark ? "#D0BCFF" : "#6750A4");
-        host.Window.Resources[Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(c.Dark ? "#211F26" : "#F3EDF7");
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse(c.Dark ? "#36343B" : "#E6E0E9");
+        CaseDefaults.SetColorRoles(host, c.Dark,
+            Sys.Color.SurfaceTint, Sys.Color.Surface, Sys.Color.SurfaceContainer,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.SurfaceContainerHighest);
         var state = new SearchBarScrollState(-64, c.Offset, c.Scrolled ? -64 : 0);
         var behavior = new SearchBarScrollBehavior(state) { ReverseLayout = c.Reverse, CanScroll = c.Enabled };
         var nav = new Marker(48, 48); var action = new Marker(48, 48); var input = new Marker(c.InputWidth, c.InputHeight, true);

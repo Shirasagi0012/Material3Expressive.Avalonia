@@ -80,6 +80,47 @@ public class TooltipBoxTests
     }
 
     [AvaloniaFact]
+    public void AppearanceCommitsAfterTheFrameAndKeepsThePublicRequestSynchronous()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TooltipState(mutatorMutex: new());
+        var tooltip = new PlainTooltip { Content = "More options" };
+        var box = Box(tooltip, state);
+        var window = DialogTests.Show(new Grid { Children = { box } });
+        try
+        {
+            state.Transition.TargetState = true;
+            Flush(window);
+            Assert.True(state.IsVisible);
+            Assert.False(box.IsPresented);
+            Assert.False(tooltip.IsAttachedToVisualTree());
+            state.Dismiss();
+            Advance(clock, window, 1);
+            Assert.False(box.IsPresented);
+            state.Transition.TargetState = true;
+            Advance(clock, window, 1);
+            Assert.True(box.IsPresented);
+            var label = Assert.Single(tooltip.GetVisualDescendants().OfType<MaterialTextBlock>());
+            Assert.Equal("More options", label.Text);
+            Assert.Equal(12, label.FontSize);
+            Assert.Equal(16, label.LineHeight);
+            Advance(clock, window, 1);
+            Assert.Equal(0, box.AppearanceAlpha);
+            Assert.Equal(.8f, box.AppearanceScale);
+            Advance(clock, window, 2);
+            Assert.InRange(box.AppearanceAlpha, .01f, .99f);
+            var alpha = box.AppearanceAlpha;
+            state.Dismiss();
+            Advance(clock, window, 1);
+            Assert.True(box.AppearanceAlpha > alpha);
+            Advance(clock, window, 40);
+            Assert.False(box.IsPresented);
+            Assert.False(state.IsVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DismissRetainsPopupUntilExit_AndDetachCancelsFrameWaiters()
     {
         using var clock = new MotionTestClockScope();
@@ -92,6 +133,9 @@ public class TooltipBoxTests
         Advance(clock, window, 50);
         Assert.False(box.IsPresented); Assert.False(state.IsVisible);
         var show = state.ShowAsync(MutatePriority.UserInput); Flush(window);
+        Assert.True(state.IsVisible);
+        Assert.False(box.IsPresented);
+        Advance(clock, window, 1);
         Assert.True(box.IsPresented);
         window.Content = null; Flush(window);
         Assert.False(box.IsPresented); Assert.Equal(0, clock.PendingFrameCount);
@@ -137,8 +181,8 @@ public class TooltipBoxTests
             if (application is not null)
             {
                 Assert.False(application.IsCompleted);
-                state.OnDispose(); await application;
-        Assert.True(application.IsCompletedSuccessfully);
+                state.OnDispose();
+                Assert.False(await application);
             }
             box.EnableUserInput = true;
             window.MouseMove(new Point(500, 280)); window.MouseMove(center); Flush(window);
@@ -358,16 +402,14 @@ public class TooltipBoxTests
             if (timed)
             {
                 Assert.True(show.IsCompletedSuccessfully);
-                await show;
-        Assert.True(show.IsCompletedSuccessfully);
+                Assert.False(await show);
                 Assert.Equal(priority == MutatePriority.PreventUserInput, state.Transition.TargetState);
             }
             else
             {
                 Assert.False(show.IsCompleted);
                 window.Content = null; Flush(window);
-                await show;
-        Assert.True(show.IsCompletedSuccessfully);
+                Assert.False(await show);
             }
             Assert.Equal(0, time.ActiveTimerCount);
             if (timed)
@@ -376,8 +418,7 @@ public class TooltipBoxTests
                 var next = state.ShowAsync(MutatePriority.Default, TestContext.Current.CancellationToken);
                 time.AdvanceBy(TimeSpan.FromMilliseconds(500)); Flush(window);
                 box.State = new(isPersistent: true, mutatorMutex: new()); Flush(window);
-                await next;
-        Assert.True(next.IsCompletedSuccessfully);
+                Assert.False(await next);
                 Assert.Equal(0, time.ActiveTimerCount);
             }
         }
@@ -450,8 +491,8 @@ public class TooltipBoxTests
             Assert.Equal(0, time.ActiveTimerCount);
             var application = state.ShowAsync(MutatePriority.Default); Flush(window);
             Assert.False(application.IsCompleted); // Old PreventUserInput must no longer reject it.
-            state.OnDispose(); await application;
-        Assert.True(application.IsCompletedSuccessfully);
+            state.OnDispose();
+            Assert.False(await application);
             Assert.False(state.Transition.TargetState);
         }
         finally { window.Close(); Dispatcher.UIThread.RunJobs(); }

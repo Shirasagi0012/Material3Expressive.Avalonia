@@ -48,9 +48,8 @@ public sealed class ExpandedSearchBarCases
         var c = writer.Metadata.ReadConfig<ExpandedSearchBarConfig>();
         await using var host = new AvaloniaHost(writer, c.HostWidth, c.HostHeight);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse(c.Dark ? "#938F99" : "#79747E");
-        if (c.AppBar) host.Window.Resources[Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline);
+        if (c.AppBar) CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.Surface);
         var initial = c.Expanded ? SearchBarValue.Expanded : SearchBarValue.Collapsed;
         var state = c.Motion switch
         {

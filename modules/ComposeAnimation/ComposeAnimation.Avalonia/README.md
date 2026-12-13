@@ -13,13 +13,9 @@ Start here (Chinese, with diagrams): [docs/usage](../docs/usage/README.md).
 Quick start:
 
 ```csharp
-public MainWindow()
-{
-    AnimationScope.Initialize(this);   // before loading content, once per TopLevel
-    InitializeComponent();
-}
-
-// In a control, at use time (never dispose a Get scope):
+// An attached control obtains the TopLevel's default scope on demand.
+// Use Initialize before loading content when providing a custom clock.
+// The scope returned by Get belongs to the host.
 _ = _alpha.AnimateToAsync(AnimationScope.Get(this), 1f, spec);
 ```
 

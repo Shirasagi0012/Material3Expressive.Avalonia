@@ -345,8 +345,7 @@ public sealed class ButtonCases
             if (config.InsetRing)
             {
                 // The ring consumes both colors; use the actual Compose scheme inputs.
-                host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-                host.Window.Resources[Sys.Color.OnSecondary] = Color.Parse(dark ? "#332D41" : "#FFFFFF");
+                CaseDefaults.SetColorRoles(host, dark, Sys.Color.Secondary, Sys.Color.OnSecondary);
             }
         }
 

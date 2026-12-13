@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -7,7 +8,7 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Parity;
 
-public sealed record NavigationSuiteItemConfig(string Kind, bool Rtl, bool Custom);
+public sealed record NavigationSuiteItemConfig(string Kind, bool Rtl, bool Custom, bool FixedInputs = false);
 
 [ParitySuite("navigation-suite-item")]
 public sealed class NavigationSuiteItemCases
@@ -15,9 +16,14 @@ public sealed class NavigationSuiteItemCases
     public static IEnumerable<CaseData<NavigationSuiteItemConfig>> Configurations()
     {
         foreach (var kind in Enum.GetValues<NavigationSuiteType>().Where(kind => kind != NavigationSuiteType.None))
-            yield return new(kind.ToString().ToLowerInvariant(), "Selection, badge, disable and switch family", new(kind.ToString(),
+        {
+            var config = new NavigationSuiteItemConfig(kind.ToString(),
                 kind is NavigationSuiteType.ShortNavigationBarMedium or NavigationSuiteType.WideNavigationRailExpanded,
-                kind is NavigationSuiteType.NavigationDrawer or NavigationSuiteType.NavigationRail or NavigationSuiteType.NavigationBar));
+                kind is NavigationSuiteType.NavigationDrawer or NavigationSuiteType.NavigationRail or NavigationSuiteType.NavigationBar);
+            var name = kind.ToString().ToLowerInvariant();
+            yield return new(name, "Selection, badge, disable and switch family", config);
+            yield return new(name + ".fixed", "Select under the same parent content color", config with { FixedInputs = true });
+        }
     }
 
     [ParityScenario("destination", Data = nameof(Configurations))]
@@ -35,7 +41,10 @@ public sealed class NavigationSuiteItemCases
         if (c.Custom) item.Colors = new(Colors.Blue, Colors.Red, Colors.Green, Colors.Yellow, Colors.Black, Colors.Gray, Colors.Magenta, Colors.Cyan);
         var clicks = 0;
         item.Click += (_, _) => { clicks++; item.IsSelected = !item.IsSelected; };
-        host.Mount(new Grid { Background = Brushes.White, FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, Children = { item } });
+        var root = new Grid { Background = Brushes.White,
+            FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, Children = { item } };
+        if (c.FixedInputs) TextElement.SetForeground(root, Brushes.Teal);
+        host.Mount(root);
         void Sample(long t)
         {
             var points = new List<ProbePoint> { new("state", "destination", null,

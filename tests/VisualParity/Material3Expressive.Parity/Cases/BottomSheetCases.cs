@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -210,8 +211,7 @@ public sealed class BottomSheetCases
         public Scene(AvaloniaHost host, BottomSheetConfig c)
         {
             _host = host; CaseDefaults.SetThemeColors(host, c.Dark);
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseSurface] = Color.Parse(c.Dark ? "#E6E0E9" : "#322F35");
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseOnSurface] = Color.Parse(c.Dark ? "#322F35" : "#F5EFF7");
+            CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
             // Compose size(24.dp) obeys the zero-height Box's maximum constraint. Avalonia's
             // explicit child Height can overflow its Border, so give the marker the same bound.
             Content = new Border { Height = c.ContentHeight, Background = Brush.Parse("#336699"), Child = new Border { Width = 24, Height = Math.Min(24, c.ContentHeight), Background = Brush.Parse("#FFD166"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top } };

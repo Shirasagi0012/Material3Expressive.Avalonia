@@ -20,8 +20,21 @@ AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src
 
 ## 4. 验证入口
 
-`NavigationSuiteLayoutTests` 和双端 `navigation-suite-layout` 覆盖断点、姿态、状态保存、主操作和显隐顺序。反转中 snap 后的布局进度曾相差一帧，状态端点相同。
+`NavigationSuiteLayoutTests` 和双端 `navigation-suite-layout` 覆盖断点、姿态、状态保存、主操作和显隐顺序。本轮授权修复反转后 snap 提前一帧改变布局的问题。固定两端的 `NavigationSuiteScaffold.kt` 由 animateFloatAsState 在组合读取 CurrentValue。
+过去布局轨走默认帧前提交，624 ms 的 snap 使 656 ms 的正文宽度从参考的 191.5 DIP 变成 199.5 DIP。
+现复用 AfterFrame 和 Restart。状态本身仍是可立即读取的 Animatable，只有布局目标等待帧末。
+回退时仅恢复布局的默认 `AnimatedState.Create` 重载。横栏、侧轨及高层 Scaffold 五组 62 帧全等。
 
-`NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。底栏默认容器色曾分别为 Core #F3EDF7 和 Avalonia #F2ECF5；显式使用相同颜色可分离主题与布局差异。选中反馈的中间帧另行比较。
+`NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。保留默认容器色对照，Core 取 #F3EDF7，Avalonia 的生成主题取 #F2ECF5。
+`.fixed` 同时保留槽中途移除、重新创建、自定义颜色与切回默认值。两种底栏和展开宽轨的 21 个容器样本全等。
+独立项目继承宿主前景，Core 默认黑色，本地 OnSurface。统一父前景后，原先的 RTL 波纹坐标和
+256 ms 指示器错位分别由[交互坐标](../../../../docs/ARCHITECTURE.md#物理坐标与镜像)与
+[短栏布局](../ShortNavigationBar/INTERNALS.md)修复，三种项目各 11 个样本都在原容差内。
+
+**本轮授权的前景继承修正。** 旧模板沿可视树向上找，先遇到正文 Surface 的 OnBackground。
+固定 NavigationSuiteScaffold.kt 在 Surface 外求 NavigationSuiteDefaults.colors，未知容器色的回退应取调用处 LocalContentColor。
+现在只把外层前景传给 PART_Navigation，正文不变。ShortNavigationBarDefaults 的独立内容色、匹配到主题角色的容器和显式内容色仍优先。
+需保留旧观感时显式指定对应的导航内容色为正文色，也可回退这一行绑定。
+经典底栏与普通轨 `.fixed` 用外层青色和米色容器，验证重新着色、选择、禁用及替换。默认宿主仍保留 Core 黑色和本地主题前景的不同。
 
 `NavigationSuiteScaffoldTests` 与双端 `navigation-suite-scaffold` 覆盖主操作换边、显式类型与自动选择、非零 Insets、RTL 和隐藏状态。`ClassicNavigationSuiteTests`、`classic-navigation-suite` 检查动态配色、标签、交互源和正文 Insets，包括底栏选中指示器。

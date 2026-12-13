@@ -71,11 +71,9 @@ public sealed class IconToggleButtonCases
         CaseDefaults.SetThemeColors(host, config.Dark);
         // The new themes consume these additional roles. Match the fixed Compose light/dark
         // ColorScheme inputs, as in ToggleButtonCases; do not compare generated MCU palettes here.
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(config.Dark ? "#211F26" : "#F3EDF7");
-        host.Window.Resources[Sys.Color.Secondary] = Color.Parse(config.Dark ? "#CCC2DC" : "#625B71");
-        host.Window.Resources[Sys.Color.OnSecondary] = Color.Parse(config.Dark ? "#332D41" : "#FFFFFF");
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark,
+            Sys.Color.SurfaceContainer, Sys.Color.Secondary, Sys.Color.OnSecondary,
+            Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         var button = new IconToggleButton { Symbol = MaterialSymbols.MaterialSymbolCodepoint.Favorite,
             IsChecked = config.Selected, IsEnabled = config.Enabled,
             WidthOption = Enum.Parse<IconButtonWidthOption>(config.WidthOption, true) };

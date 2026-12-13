@@ -218,7 +218,7 @@ internal sealed class WideNavigationRailItemLayout : Panel
         Place(Children[1], _iconBox);
         if (HasLabel) Place(Children[2], _labelBox);
         Place(Children[3], _rippleBox);
-        if (Children[0] is Border { Child: Border indicator })
+        if (Children[0] is Border indicator)
             indicator.CornerRadius = !HasLabel || double.IsPositiveInfinity(IndicatorShape.TopLeft)
                 ? new CornerRadius(Math.Min(_indicatorBox.Width, _indicatorBox.Height) / density / 2) : IndicatorShape;
         if (Children[3] is MaterialSurface ripple)

@@ -215,14 +215,11 @@ public sealed class ModalWideNavigationRailCases
         public void Input(string action, Point position) => _host.Input(action, position);
         public void SetTheme(bool dark)
         {
-            _host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            _host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            _host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            _host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            _host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            _host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            _host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
-            _host.Window.Resources[Sys.Color.Scrim] = Colors.Black;
+            CaseDefaults.SetColorRoles(_host, dark,
+                Sys.Color.Surface, Sys.Color.SurfaceContainer, Sys.Color.OnSurface,
+                Sys.Color.Secondary, Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer,
+                Sys.Color.OnSurfaceVariant);
+            CaseDefaults.SetColorRoles(_host, false, Sys.Color.Scrim);
         }
         public ProbePoint[] Measure()
         {

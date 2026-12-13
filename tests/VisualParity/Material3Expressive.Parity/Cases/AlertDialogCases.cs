@@ -173,8 +173,7 @@ internal sealed class AlertDialogScene
     void SetTheme(bool dark)
     {
         CaseDefaults.SetThemeColors(host, dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
+        CaseDefaults.SetColorRoles(host, dark, Sys.Color.SurfaceContainerHigh, Sys.Color.Secondary);
         host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FFFBFE");
     }
 

@@ -79,10 +79,9 @@ public sealed class PlainTooltipCases
         void Theme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(dark ? "#E6E0E9" : "#322F35");
-            host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(dark ? "#322F35" : "#F5EFF7");
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.InverseSurface, Sys.Color.InverseOnSurface, Sys.Color.Surface,
+                Sys.Color.SurfaceTint);
             host.Window.Resources[Sys.Color.Shadow] = Avalonia.Media.Colors.Black;
         }
         void Colors(string colors)

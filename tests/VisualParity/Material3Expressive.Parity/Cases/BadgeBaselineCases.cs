@@ -33,15 +33,11 @@ public sealed class BadgeBaselineCases
         CaseDefaults.SetThemeColors(host, false);
         // Match the fixed lightColorScheme inputs, as in SnackbarCases/RichTooltipCases;
         // CaseDefaults sets only the common button palette, not these container roles.
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse("#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse("#F5EFF7");
-        host.Window.Resources[Sys.Color.InversePrimary] = Color.Parse("#D0BCFF");
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse("#F3EDF7");
-        host.Window.Resources[Sys.Color.Surface] = Color.Parse("#FEF7FF");
-        host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse("#6750A4");
+        CaseDefaults.SetColorRoles(host, false,
+            Sys.Color.InverseSurface, Sys.Color.InverseOnSurface, Sys.Color.InversePrimary,
+            Sys.Color.SurfaceContainer, Sys.Color.Surface, Sys.Color.SurfaceTint);
         host.Window.Resources[Sys.Color.Shadow] = Colors.Black;
-        host.Window.Resources[Sys.Color.Error] = Color.Parse("#B3261E");
-        host.Window.Resources[Sys.Color.OnError] = Colors.White;
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Error, Sys.Color.OnError);
         host.Window.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var anchor = new Marker(60, 32, Colors.Blue);
         var badgeMarker = new Marker(8, 16, Colors.Red);

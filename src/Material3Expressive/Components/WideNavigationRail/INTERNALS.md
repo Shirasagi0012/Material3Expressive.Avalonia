@@ -133,7 +133,11 @@ Avalonia 没有同样重发路径，不在组件或夹具中复制样本。GetIn
 
 ## 未消除的问题与证据边界
 
-Wide Item 的 SaveLayer alpha 合成与固定 Skiko ModulateAlpha 逐次 paint 的 Float 乘法存在指示器混色差异。维护者决定暂缓专用绘制器；选择/退选仍须比较实际像素。纵向轨迹连续化与鼠标速度适配分别限于上述范围。
+本轮授权重审指示器混色。固定两端的 NavigationItem.kt 在单次填充上使用 ModulateAlpha。
+旧模板通过额外的 Border 强制 SaveLayer。移除包装并让 Avalonia 直接按透明度填充，标签仍保留独立图层。
+展开和收起各选中及退选共 28 帧，差异像素从 160068 降到 846。选中全等，退选 64、160 ms 最大通道差 1，
+保留原容差。无需引入专用绘制器。回退需恢复包装层与布局中取内层 Border 的路径。
+纵向轨迹连续化与鼠标速度适配分别限于上述范围。
 
 真实桌面展开/收起观感、文字与图标栅格、屏幕阅读器、触屏拖动及跨 TopLevel 共享状态尚未经验证。组件未提供 Android predictive back。
 

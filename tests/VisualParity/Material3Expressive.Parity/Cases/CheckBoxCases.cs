@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Components;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -159,11 +160,9 @@ public sealed class CheckBoxCases
         {
             host.Window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
             // Both ends use stock Compose scheme inputs; MCU seed generation is outside this suite.
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.Primary] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnPrimary] = Color.Parse(dark ? "#381E72" : "#FFFFFF");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.Primary, Sys.Color.OnPrimary, Sys.Color.OnSurface,
+                Sys.Color.OnSurfaceVariant, Sys.Color.Surface);
         }
         public ProbePoint[] Measure() => [new("checkbox", "checkbox", null,
             [.. AvaloniaMeasurements.Geometry(CheckBox, host.Window).Where(m => m.Name is "box" or "size"),

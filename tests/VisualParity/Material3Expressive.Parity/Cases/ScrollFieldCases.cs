@@ -10,6 +10,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -43,7 +44,7 @@ public sealed class ScrollFieldCases
         await using var host = new AvaloniaHost(writer, 200, 280, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, c.Dark);
         // The same fixed Compose palette input, rather than the app's generated MCU palette.
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SurfaceContainerLowest] = Color.Parse(c.Dark ? "#0F0D13" : "#FFFFFF");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.SurfaceContainerLowest);
         var state = new ScrollFieldState(c.Count, c.Index);
         var field = new ScrollField { State = state, Width = c.Width, Height = c.Height,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,

@@ -47,12 +47,17 @@ MaterialSymbol；自定义图标继续按实际尺寸布局。
 没有改成 Wide Item 的无标签圆形分支。
 
 Item 布局提供 Compose `badgeBounds()` 的上方和末端边界，供图标槽中的 BadgedBox 使用。
+本轮授权按 NavigationItem.kt 的 placeIcon / placeLabelAndTopIcon / placeLabelAndStartIcon 在实际分配的
+物理宽度内做一次整数除法。旧实现先在自然宽度内取整，再走外层居中。180 DIP 的导航槽在 4×
+选择过冲时，225 px 宽的指示器左端成了 248 px，参考为 247 px。现在测量只缓存物理尺寸。
+显式限制和父级分配继续决定总宽。返回旧布局可恢复两次居中，代价是上述边界会重新错位。
 Start 带标签时按 `placeLabelAndStartIcon` 保留标签先于图标、反馈最后的绘制顺序，
 因此图标中溢出的徽标可以覆盖标签。规则和双端覆盖见 [Badge / BadgedBox](../Badge/README.md)。
 
+本轮授权移除指示器外层的强制合成，直接给单个填充应用透明度，见[宽轨的同源取舍](../WideNavigationRail/INTERNALS.md)。
+`dynamic.deselect`、`dynamic.reverse` 和 `dynamic.select.top.always` 共 25 帧的最大通道差为 1。
 内容色直接更新，两种位置均使用 LabelMedium。唯一 DefaultSpatial 进度同时驱动指示器透明度及居中展开宽度。
-宽度进度只下限钳制，保留过冲；绘制透明度限制在 0～1。目标下一帧提交，反向按 animateAsState
-Stop/restart 重置旧速度与帧锚点。位置切换立即布局；不使用 AnimatedNavigationItem 或 Wide 的纵向平滑偏离。
+宽度进度只下限钳制，保留过冲；绘制透明度限制在 0～1。短栏与宽轨的选择通道共用 AnimatedState 的 AfterFrame 与 Restart，按 animateAsState 在帧后提交新目标，反向重置旧速度与帧锚点。替换模板或离树释放通道。位置切换立即布局；不使用 AnimatedNavigationItem 或 Wide 的纵向平滑偏离。
 
 Item 使用 Button 的事件/命令，但 Enter 与 Space 在 KeyUp 激活；IsSelected 始终由应用控制。
 自动化报告 TabItem、选择状态及容器，Select 只请求导航；图标语义不随标签隐藏。

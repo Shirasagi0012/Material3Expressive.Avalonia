@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -105,7 +106,7 @@ public sealed class ButtonGroupCases
         var config = writer.Metadata.ReadConfig<ButtonGroupConfig>();
         await using var host = new AvaloniaHost(writer, 420, 240);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.SurfaceContainer] = Color.Parse("#F3EDF7");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainer);
         var group = new ButtonGroup
         {
             MaxWidth = config.UnboundedWidth ? double.PositiveInfinity : config.Space,

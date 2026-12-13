@@ -82,6 +82,33 @@ public class TransitionTest
         Assert.Equal(expected.GetVelocity(Ms(16)), value.Velocity, 8);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void InterruptedLayoutTween_UsesOnePixelAtTheCurrentDensity(int scale)
+    {
+        // Transition.kt builds the interruption spring from IntSize's 1 px
+        // visibility threshold. The display can change after channel creation.
+        using var transition = new Transition<int>(0);
+        var converter = new SizeConverter { LayoutScale = 2 };
+        var size = transition.AnimateValue(converter, s => new Size(40, s * 120),
+            _ => new TweenSpec<Size>(Ms(1000), easing: new LinearEasing()));
+        transition.UpdateTarget(1);
+        transition.OnFrame(Ms(0));
+        transition.OnFrame(Ms(400));
+        converter.LayoutScale = scale;
+        var height = size.Value.Height * scale;
+        var velocity = size.VelocityVector[1] * scale;
+        var expected = new Runtime.FloatSpringSpec(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium,
+            visibilityThreshold: 1, singlePrecision: true);
+        transition.UpdateTarget(2);
+        Assert.Equal(Ms(400) + expected.GetDuration(height, 240 * scale, velocity), size.Duration);
+        transition.OnFrame(Ms(416.75));
+        Assert.Equal(expected.GetVelocity(Ms(16), height, 240 * scale, velocity),
+            size.VelocityVector[1] * scale, 5);
+    }
+
     [Fact]
     public void InterruptedSpring_PreservesRequestedSpringAndIntegerVelocityPrecision()
     {

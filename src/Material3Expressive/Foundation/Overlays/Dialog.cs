@@ -213,7 +213,7 @@ public class Dialog : ContentControl
         }
         // ImmediateRenderer captures only the content subtree. Preserve the ancestor
         // coordinate orientation when the snapshot becomes a sibling of the live surface.
-        var mirrored = _surface.GetSelfAndVisualAncestors().Aggregate(false, (result, visual) => result ^ visual.HasMirrorTransform);
+        var mirrored = _surface.HasMirroredCoordinates();
         var content = new DialogSnapshot(bitmap, size, bypassMirror: !mirrored) { Name = "PART_Snapshot" };
         var scrim = new DialogScrim { Background = ScrimBrush is ISolidColorBrush solid
             ? new ImmutableSolidColorBrush(solid.Color, solid.Opacity) : ScrimBrush };

@@ -18,6 +18,18 @@ public static class AnimationScopeExtensions
         return new ScheduledFrameCommit(scope, action);
     }
 
+    /// <summary>Run a transition over a MutableTransitionState, observing external target writes
+    /// after the frame's animation samples as in rememberTransition.</summary>
+    /// <remarks>Explicit UpdateTarget calls remain synchronous. Switching runs or stopping returns
+    /// to immediate synchronization, including any outstanding write. The caller owns the transition.</remarks>
+    public static Task<AnimationEndReason> RunFrameCommittedAsync<T>(this Transition<T> transition,
+        AnimationScope scope, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transition);
+        ArgumentNullException.ThrowIfNull(scope);
+        return transition.RunWithStateCommitAsync(scope, cancellationToken, scope.ScheduleFrameCommit);
+    }
+
     /// <summary>Binds an animation value at Animation priority, publishing coalesced samples
     /// at frame end before observing writes made by that batch's effects.</summary>
     /// <remarks>The initial value is available immediately. Subsequent values are captured
