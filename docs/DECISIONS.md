@@ -580,3 +580,15 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 保留形变和外部按压观察者的记忆。FAB 保持原有按来源重建 elevation 的规则。未将纯 indication、
 拖动所有权或业务状态替换改成延迟操作。回退时保留 FAB 的提交约定，只需将 IconButton 的
 属性变化恢复为同步换绑，并恢复原生取消的单独延迟。
+
+## 61. 共享过渡状态的提交（本轮授权）
+
+`Transition.kt` 的 `rememberTransition` 在重组时读取 `MutableTransitionState.targetState`。
+原生绑定需要在目标写入时立即得到请求，而 TooltipBox 的动画应先完成正在采样的旧帧。
+早先接受了动画也同步改目标的差异，导致悬停后 64 ms 背景和缩放都提前。
+
+本轮授权增加 [RunFrameCommittedAsync](../modules/ComposeAnimation/docs/usage/animation-scope.md#帧末读取共享过渡状态本轮授权)。
+在单次运行中延迟共享状态向动画目标的同步，复用宿主帧末队列。构造时和直接 UpdateTarget
+都立即同步，调用方仍能立刻读取 TargetState。运行结束恢复同步并释放调度器，保持 D19 的状态
+与作用域分离。带有 MutableTransitionState 的宿主可按需选用，回退改回 RunAsync。
+普通绑定和其他过渡无须迁移。

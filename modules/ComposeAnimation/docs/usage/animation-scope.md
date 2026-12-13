@@ -67,6 +67,26 @@ await alpha.AnimateToAsync(scope, latestTarget, spec, cancellationToken: cancell
 取消连接调用方和作用域。此入口用于目标提交，不保证布局/渲染已完成，也不是通用 Compose 重组实现。
 Material3Expressive 的 PullToRefreshArrow 是实际调用方；自定义逐帧采样使用 `RunFramesAsync(frame => continueRunning, ct)`；一次性帧边界使用 `WaitForNextFrameAsync(ct)` 并检查 bool。
 
+### 帧末读取共享过渡状态（本轮授权）
+
+`MutableTransitionState.TargetState` 既是应用可立即查询的请求，也可能是组合动画的输入。
+普通 `new Transition<T>(state)` 在请求时直接改目标。若需要像固定 `rememberTransition`
+那样先采样正在运行的动画，再读取同一帧内的最新请求，可以显式选择帧末同步。
+
+```csharp
+var state = new MutableTransitionState<bool>(false);
+using var transition = new Transition<bool>(state, "Hint");
+var opacity = transition.AnimateValue(new FloatConverter(), visible => visible ? 1f : 0f);
+_ = scope.Launch(ct => transition.RunFrameCommittedAsync(scope, ct));
+state.TargetState = true;
+```
+
+初始连接仍立即读取，帧间多次写入只提交最后的值。直接调 `transition.UpdateTarget(...)`
+仍同步生效。运行结束或被接管时同步未处理的写入，撤销旧帧请求，过渡可在新 scope 重用。
+显式释放过渡时只完成已经提交的目标。该选项仅用于 MutableTransitionState，外部控制的 seek
+和 deferred 状态仍用 RunAsync。TooltipBox 用它保持显示请求立即可读和退出过渡，回退只需改回
+RunAsync。
+
 ### 分开采样值与提交后的 effect
 
 当上游先读取动画值构建视图，再执行更新动画的 effect 时，使用同一帧提交队列：

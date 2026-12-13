@@ -7,6 +7,8 @@ public partial class Transition<TState> : Transition
     private bool _updatingState;
     private TState? _pendingTargetState;
     private bool _hasPendingTargetState;
+    private Func<Action, IDisposable>? _scheduleStateSync;
+    private IDisposable? _pendingStateSync;
 
     public Transition(TState initialState, string? label = null)
         : this(new MutableTransitionState<TState>(initialState), null, label) { }
@@ -45,9 +47,44 @@ public partial class Transition<TState> : Transition
     private protected override bool HasStateChange
         => !EqualityComparer<TState>.Default.Equals(CurrentState, TargetState);
 
+    internal Task<AnimationEndReason> RunWithStateCommitAsync(FrameScope scope, CancellationToken cancellationToken,
+        Func<Action, IDisposable> schedule)
+    {
+        if (_transitionState is not MutableTransitionState<TState>)
+            throw new InvalidOperationException("Frame-committed observation requires a MutableTransitionState.");
+
+        // Install only while this run owns the mutex. Another scope may take over the same tree.
+        return RunCoreAsync(scope, cancellationToken, active =>
+        {
+            _scheduleStateSync = active ? schedule : null;
+            if (active || _pendingStateSync is null) return;
+            _pendingStateSync.Dispose();
+            _pendingStateSync = null;
+            if (!IsDisposed) SynchronizeState();
+        });
+    }
+
     private void OnStateChanged()
     {
-        if (!_updatingState && !IsDisposed) SynchronizeState();
+        if (_updatingState || IsDisposed) return;
+        if (_scheduleStateSync is not { } schedule)
+        {
+            SynchronizeState();
+            return;
+        }
+        // A MutableTransitionState write is observable immediately. Compose's
+        // animateTo reads it when recomposing after sampling the outgoing target.
+        if (EqualityComparer<TState>.Default.Equals(_transitionState.TargetState, TargetState))
+        {
+            _pendingStateSync?.Dispose();
+            _pendingStateSync = null;
+            return;
+        }
+        _pendingStateSync ??= schedule(() =>
+        {
+            _pendingStateSync = null;
+            if (!IsDisposed) SynchronizeState();
+        });
     }
 
     private void SynchronizeState() => Mutate(() =>
@@ -124,7 +161,7 @@ public partial class Transition<TState> : Transition
                 (!EqualityComparer<TState>.Default.Equals(expectedTarget, _transitionState.TargetState) ||
                  (deferred is not null && (hadPending != deferred.HasPendingTargetState ||
                   !EqualityComparer<TState>.Default.Equals(pending, deferred.PendingTargetState)))))
-                SynchronizeState();
+                OnStateChanged();
         }
     }
 
