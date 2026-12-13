@@ -256,6 +256,40 @@ public class PullToRefreshTests
     }
 
     [AvaloniaFact]
+    public void RefreshTargetIsCommittedOnceAfterSamplingAndDetachedWorkDoesNotSurvive()
+    {
+        using var clock = new MotionTestClockScope();
+        var indicator = Create(false, 1);
+        var window = Show(indicator);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var fade = Assert.Single(indicator.GetVisualDescendants().OfType<Crossfade>());
+            var arrow = Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>());
+            indicator.IsRefreshing = true;
+            Flush(window);
+            Assert.False(Assert.IsType<bool>(fade.Content));
+            indicator.IsRefreshing = false;
+            Frames(clock, window, 16, 32);
+            Assert.Same(arrow, Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>()));
+            Assert.Empty(indicator.GetVisualDescendants().OfType<CircularProgressIndicator>());
+
+            indicator.IsRefreshing = true;
+            window.Content = null;
+            Flush(window);
+            Assert.Equal(0, clock.PendingFrameCount);
+            window.Content = indicator;
+            Flush(window);
+            var remounted = Assert.Single(indicator.GetVisualDescendants().OfType<Crossfade>());
+            Assert.NotSame(fade, remounted);
+            Assert.True(Assert.IsType<bool>(remounted.Content));
+            Frames(clock, window, 48, 64);
+            Assert.False(Assert.IsType<bool>(fade.Content));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task RefreshCrossfadeRetainsOutgoingArrowAndCleansContinuousAnimation()
     {
         using var clock = new MotionTestClockScope();

@@ -18,6 +18,7 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
     private static readonly object Refreshing = true, Pulling = false;
     private PullToRefreshIndicator? _owner;
     private Crossfade? _crossfade;
+    private IDisposable? _pendingFade;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -30,6 +31,8 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
     {
         if (_owner is not null) _owner.PresentationChanged -= Update;
         _owner = null;
+        _pendingFade?.Dispose();
+        _pendingFade = null;
         // End the owned transition while its scope is still available, before
         // dropping its logical parent and the nested continuous animation hosts.
         if (_crossfade is not null) _crossfade.IsVisible = false;
@@ -49,7 +52,7 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
             _crossfade = new Crossfade
             {
                 ClipToBounds = false,
-                Spec = spec.ToAnimationSpec(),
+                Spec = spec.ToAnimationSpec(useFloatPrecision: true),
                 Content = owner.IsRefreshing ? Refreshing : Pulling,
                 ContentTemplate = new FuncDataTemplate<bool>((refreshing, _) => new IndicatorPart(owner, refreshing, this))
             };
@@ -58,8 +61,20 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
         }
         else
         {
-            _crossfade.Spec = spec.ToAnimationSpec();
-            _crossfade.Content = owner.IsRefreshing ? Refreshing : Pulling;
+            _crossfade.Spec = spec.ToAnimationSpec(useFloatPrecision: true);
+            // Crossfade is recomposed after the old spring has sampled the
+            // current frame, including its velocity when reversing.
+            var target = owner.IsRefreshing ? Refreshing : Pulling;
+            if (ReferenceEquals(target, _crossfade.Content))
+            {
+                _pendingFade?.Dispose();
+                _pendingFade = null;
+            }
+            else _pendingFade ??= AnimationScope.Get(this).ScheduleFrameCommit(() =>
+            {
+                _pendingFade = null;
+                _crossfade.Content = target;
+            });
         }
     }
 

@@ -41,6 +41,7 @@ internal sealed class SpringSimulation
     {
         var adjustedDisplacement = singlePrecision
             ? (float)lastDisplacement - (float)FinalPosition : lastDisplacement - FinalPosition;
+        if (singlePrecision) lastVelocity = (float)lastVelocity;
         var dampingRatioSquared = DampingRatio * DampingRatio;
         var r = -DampingRatio * _naturalFreq;
 

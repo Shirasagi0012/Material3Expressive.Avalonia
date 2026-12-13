@@ -476,3 +476,13 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 固定译表 Lt.kt 的 TimePickerMinuteSuffix 只有 %d，桌面 formatString 仅替换带下标的参数。
 本轮授权按实际分钟数朗读，例 `45 min.`。窗格补回反引号函数名对应的 as、in、is 各 15 条文案。
 原调用不变，整组回退可撤销对应译表提交，不单独还原语言选择或别名数据。
+
+## 49. Double 属性上的 Compose Float 弹簧
+
+本轮授权决定。Avalonia 的 Crossfade 等入口接受 Double 规格，直接用默认 Double 求解会保留亚毫秒并改变中断时的速度。
+以两端 `SpringCases` 和 [刷新图层探针](../tests/VisualParity/Material3Expressive.Parity/Cases/PullToRefreshCases.cs) 为依据，
+可对源自 Compose Float 的属性使用 `ToAnimationSpec(useFloatPrecision: true)`。运行时通过
+`SpringSpec<T>.UseFloatPrecision` 复用 FloatConverter 的计算，仍保留 SpringSpec 身份和中断规则。
+按 Double 设计的现有入口保持原精度。删除显式选项即恢复原行为，不能用放宽测量精度代替。
+动画运行时的停止结果不变。公开签名只返回 Task 的组件需转换停止状态，例如
+[下拉刷新](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) 将中断转换为其原先承诺的任务取消。

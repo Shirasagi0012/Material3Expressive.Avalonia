@@ -29,6 +29,10 @@ public class SpringSpec<T> : IFiniteAnimationSpec<T>
     public double Stiffness { get; set; }
     public T? VisibilityThreshold { get; }
 
+    /// <summary>Sample each vector component using Compose Float arithmetic and whole milliseconds
+    /// even when the target property stores a Double. FloatConverter always uses this mode.</summary>
+    public bool UseFloatPrecision { get; init; }
+
     public IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<T> converter)
     {
         ArgumentNullException.ThrowIfNull(converter);
@@ -41,6 +45,6 @@ public class SpringSpec<T> : IFiniteAnimationSpec<T>
         }
 
         return new VectorizedSpringSpec(DampingRatio, Stiffness, threshold.AsSpan(), converter.Dimension,
-            singlePrecision: converter is FloatConverter);
+            singlePrecision: UseFloatPrecision || converter is FloatConverter);
     }
 }

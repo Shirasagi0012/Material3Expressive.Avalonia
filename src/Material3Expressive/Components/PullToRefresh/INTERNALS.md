@@ -77,7 +77,12 @@ State 替换保留累计距离、不 Snap 新状态；取消旧本地 scope 并�
 保留原 `.detach` 检查直接移除，Core 在重组前多采 1 ms 或一帧。业务如需重组顺序，可用
 `AnimationScope.GetRoot(window).ScheduleFrameCommit(...)` 安排移除。自定义 Tween 仍可有 Float 量级尾差。
 
-两种指示器在刷新切换时仍有 Crossfade/不定进度图像超差，Expressive 的外部状态反向切换也需独立比较。自动宿主在反向拖动后的正文惯性位置有差异，SmoothScroll 的合成计时会影响重复捕获。
+本轮授权把 Crossfade 的目标写入移到帧末。原本在两次采样之间立即重定向，导致 81 ms 的反向丢掉旧弹簧末次速度。
+`pull-to-refresh.dynamic.{circular,loading}.{refresh,reverse}` 与 `external-pull-state.loading.reverse`
+逐帧读取两个实际图层的顺序、数量与透明度。使用 Float 弹簧后读数相同，图像在原容差内。
+初次装配仍立即使用当前状态，同帧回退和卸载取消排队目标。回退时可单独恢复同步目标更新，反向将重现约 0.013 的透明度差。
+
+自动宿主在反向拖动后的正文惯性位置有差异，SmoothScroll 的合成计时会影响重复捕获。
 
 回调前排空位移快照，等待 UI 状态操作后返回剩余速度；新输入、换源和卸载取消旧事务。祖先 pre、正文、
 反向 post 的次序适用于标准 AppBar 共存；逻辑/双轴/歧义视口明确不连接。普通 Core 滚轮默认不发 pre-fling，

@@ -18,6 +18,13 @@ public class SpringSpecTest
         Assert.Equal(expectedValue, (double)animation.GetValue(TimeSpan.FromMilliseconds(milliseconds)));
         Assert.Equal(expectedVelocity, (double)animation.GetVelocity(TimeSpan.FromMilliseconds(milliseconds)));
         Assert.Equal(TimeSpan.FromMilliseconds(duration), animation.Duration);
+
+        var property = Animate(new SpringSpec<double>(damping, stiffness, .01) { UseFloatPrecision = true },
+            from, to, velocity);
+        var subMillisecond = TimeSpan.FromMilliseconds(milliseconds + .875);
+        Assert.Equal(expectedValue, property.GetValue(subMillisecond));
+        Assert.Equal(expectedVelocity, property.GetVelocity(subMillisecond));
+        Assert.Equal(animation.Duration, property.Duration);
     }
 
     [Fact]

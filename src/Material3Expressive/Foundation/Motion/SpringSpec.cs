@@ -25,5 +25,9 @@ public readonly record struct SpringSpec(
 
     /// <summary>Creates an execution spec for a scalar in this specification's units.</summary>
     public ComposeAnimation.Runtime.SpringSpec<double> ToAnimationSpec() =>
-        new(DampingRatio, Stiffness, VisibilityThreshold);
+        ToAnimationSpec(useFloatPrecision: false);
+
+    // Some Avalonia animation hosts expose only Double specs for Compose Float properties.
+    internal ComposeAnimation.Runtime.SpringSpec<double> ToAnimationSpec(bool useFloatPrecision) =>
+        new(DampingRatio, Stiffness, VisibilityThreshold) { UseFloatPrecision = useFloatPrecision };
 }

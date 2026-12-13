@@ -100,6 +100,17 @@ public sealed class PullToRefreshCases
                 Measurement.Flag("refreshing", indicator.IsRefreshing, definition: "pull.refreshing"),
                 Measurement.Flag("present", present, definition: "pull.present")]) };
             if (present) points.Add(new("indicator", "indicator-layout", "state", AvaloniaMeasurements.Geometry(indicator, host.Window).ToArray()));
+            if (present && c.Kind != "custom" && c.Action is "refresh" or "reverse")
+            {
+                var alphas = indicator.GetVisualDescendants()
+                    .Where(child => child is PullToRefreshArrow or CircularProgressIndicator or ContainedLoadingIndicator)
+                    .Select(child => child.GetVisualAncestors().TakeWhile(parent => parent is not Crossfade)
+                        .Aggregate(child.Opacity, (alpha, parent) => alpha * parent.Opacity)).ToArray();
+                points.Add(new("fade", "crossfade-layers", "indicator", [
+                    Measurement.Numeric("slots", alphas.Length, "count"),
+                    Measurement.Numeric("first-alpha", alphas[0], "ratio", category: "motion", source: "Crossfade visual opacity in child order"),
+                    Measurement.Numeric("second-alpha", alphas.ElementAtOrDefault(1), "ratio", category: "motion", source: "Crossfade visual opacity in child order")]));
+            }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         void Change(long time, string id, Action action)
