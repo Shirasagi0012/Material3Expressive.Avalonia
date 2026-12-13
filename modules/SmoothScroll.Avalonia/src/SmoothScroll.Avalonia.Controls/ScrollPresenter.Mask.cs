@@ -28,7 +28,8 @@ public partial class ScrollPresenter
     /// Register and dispose on the UI thread. Capture immutable inputs only. Both callbacks
     /// run on the compositor, with physical tracker position in DIP and the current zoom.
     /// The projection returns local clip bounds and content displacement. Draw the outline
-    /// in mask coordinates. The UI Clip may mirror the last layout for hit testing.
+    /// at the local origin. Its translation is applied after the path is complete.
+    /// The UI Clip may mirror the last layout for hit testing.
     /// Reserve the content visual's composition Translation for this binding.
     /// Dispose before recycling the visuals or replacing their binding.
     /// </remarks>
@@ -60,9 +61,10 @@ public partial class ScrollPresenter
                 using (var path = geometry.Open())
                 {
                     path.SetFillRule(FillRule.NonZero);
-                    draw(path, bounds);
+                    draw(path, new Rect(bounds.Size));
                 }
-                clip = geometry;
+                clip = bounds.Position == default ? geometry :
+                    geometry.WithTransform(Matrix.CreateTranslation(bounds.X, bounds.Y));
                 previous = bounds;
                 SetClip(clip);
             }
