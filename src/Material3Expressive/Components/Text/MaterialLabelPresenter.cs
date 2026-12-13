@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -43,6 +45,24 @@ internal sealed class MaterialLabelPresenter : ContentPresenter
     {
         base.OnAttachedToLogicalTree(e);
         CoerceValue(ContentTemplateProperty);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (!UseLayoutRounding || HorizontalContentAlignment != HorizontalAlignment.Center
+            || VerticalContentAlignment != VerticalAlignment.Center || Child is not MaterialTextBlock label
+            || _automaticLabelTemplate is null || !ReferenceEquals(ContentTemplate, _automaticLabelTemplate))
+            return base.ArrangeOverride(finalSize);
+
+        // Preserve the presenter's soft-wrap allocation and rounded insets. Only
+        // the half-pixel tie at the center differs from native ContentPresenter.
+        var scale = LayoutHelper.GetLayoutScale(this);
+        var inset = LayoutHelper.RoundLayoutThickness(Padding, scale)
+                  + LayoutHelper.RoundLayoutThickness(BorderThickness, scale);
+        var slot = MaterialCenter.CenteredBounds(new Rect(finalSize), DesiredSize.Constrain(finalSize),
+            scale, this.HasMirroredCoordinates());
+        label.Arrange(slot.Deflate(inset));
+        return finalSize;
     }
 
     protected override Size MeasureOverride(Size availableSize)

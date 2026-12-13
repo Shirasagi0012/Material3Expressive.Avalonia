@@ -19,10 +19,15 @@ internal sealed class MaterialCenter : Decorator
         var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, scale) : Padding;
         var space = new Rect(finalSize).Deflate(padding);
         var size = child.DesiredSize.Constrain(space.Size);
-        child.Arrange(new Rect(
-            space.X + MathUtils.CenterOffset(space.Width, size.Width, scale),
-            space.Y + MathUtils.CenterOffset(space.Height, size.Height, scale),
-            size.Width, size.Height));
+        child.Arrange(CenteredBounds(space, size, scale));
         return finalSize;
+    }
+
+    internal static Rect CenteredBounds(Rect space, Size size, double scale, bool mirrored = false)
+    {
+        var x = MathUtils.CenterOffset(space.Width, size.Width, scale);
+        if (mirrored) x = space.Width - size.Width - x;
+        return new Rect(space.X + x, space.Y + MathUtils.CenterOffset(space.Height, size.Height, scale),
+            size.Width, size.Height);
     }
 }
