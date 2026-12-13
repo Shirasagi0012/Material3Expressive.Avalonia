@@ -15,12 +15,15 @@
 | 无限动画策略 | `07f9f35c` 接入启动及取帧两个拦截点，模式替换取消等待中的变形提交。5 项运行时和 6 项指示器检查通过，LoadingIndicator 模式切换和卸载双端在原容差内。[决定 44](DECISIONS.md) |
 | 普通窗口时钟与弹窗 | `19feeb16` 首次访问取得默认根，移除 52 处初始化及文件选择器异常兜底。保留显式时钟注入及父级作用域的取消、倍率和策略传播。2 项先失败，修后 7 项作用域、6 项 Catalog 和 3 项文件选择器检查通过。[决定 45](DECISIONS.md) |
 | 文本与密码模块互相引用 | `8ecfc6be` 密码组件实现显示投影，普通编辑器按客户端能力处理选区。14 项预编辑、保密、命中和按键检查通过。[边界](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) |
+| 密码编辑状态及跨账号隔离 | `27533dcb` 新增可选 `EditingState`，旧输入法、撤销、剪贴板和过滤器不能将换源前的输入带到新状态。9 项编辑、4 项粘贴检查和示例编译通过，3 个 PIN 场景的 21 个样本在原容差内。[迁移与明文边界](../src/Material3Expressive/Components/SecureTextField/README.md#由应用持有编辑状态) |
+| 密码键盘及布局 | `72042047` 支持 Pin、语言提示更新、延迟唤起、直接提交和排版回调，保留敏感及禁建议限制。15 项定向检查、Catalog 编译和组合提交用例通过。Next 委派和 Done 替换的 8 帧提交次数、路由、焦点和长度相同，空行高度及实机行为另列。[键盘与排版](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md#键盘与排版本轮授权) |
+| 代理对内样式 | `eb4357dc` 的 `state-text-field.cluster-edit.{filled,search}.{high,low}` 证实 (79,72) 点击后 Delete 会使固定 Core 留下孤立的 D83D。保留本地完整标量及相应字形、点击和删除差异。4 项本地点击、删除、复制及撤销回归通过。[原始码元证据](../src/Material3Expressive/Components/TextField/INTERNALS.md#簇内着色和标量边界本轮授权) |
+| 多标记局部着色 | `eb4357dc` 核验字形后恢复字符来源，修复前两个颜色都缺失。新增逐像素三色回归通过，并通过 8 项裁剪及 3 项回退与选区检查。两端 `cluster-edit.*.marks` 的两个点击、删除与分色区域已核对，蓝色标记相差 0.25 DIP，原生 run 元数据、行基线和栅格仍有差异，未声明整例一致。 |
 
 ## 已观察到的行为差异
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **StateTextField、Search 的字素内部样式** | 只给 `A😀B` 的一个 UTF-16 代理单元加样式，桌面 Core 与 Avalonia 的塑形及点击位置可能不同。Avalonia 编辑和导出保持完整标量。分别比较点击后的选区、删除结果及字形；多个组合标记共享来源索引时，还需核对局部着色。现有双端样式用例覆盖导出，簇内点击另有本地回归；下一步在固定 Core 与 Avalonia 同一输入位置取数。[成因与边界](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式) · [本地指针与编辑回归](../tests/Material3Expressive.Tests/StyledClusterEditingTests.cs) |
 | **展开中的搜索窗口** | `search-shape.dynamic` 的 partial、替换、关闭、重开等未送帧样本仍有差异，需区分属性生效和绘制提交。另查 `search-app-bar` 的 contained 关闭帧，进度相同时 Core 仍可能多画一帧胶囊。ExposedDropdownMenu 的程序展开另有标签／箭头中间帧差异。[下拉字段](../src/Material3Expressive/Components/ExposedDropdownMenu/INTERNALS.md) · [形状与弹层用例](../src/Material3Expressive/Components/SearchBar/INTERNALS.md) |
 | **文字度量、输入装饰与日期时间** | `material-text-lines` 的行数相同，首尾行裁剪及总高度可不同；TextField 标签反向、空编辑行和禁用指示线需分开核对。TimeInput 切区前已有的错误文案在两端刷新时机不同。Text 自动字号另有末行省略标志差异。日期用例需分别核对年份列表初始焦点、月份标签几何及显式非 ISO 历法回退；时间侧栏比较 RTL 四角和释放帧的选择状态。[Text](../src/Material3Expressive/Components/Text/INTERNALS.md) · [TextField](../src/Material3Expressive/Components/TextField/INTERNALS.md) · [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) · [TimePicker](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
 | **滚动释放和反向** | PullToRefresh 回弹中卸载的末值、刷新切换的 Crossfade，以及自动宿主正文惯性需分别比较状态、图层和重复捕获。Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[PullToRefresh](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
@@ -36,7 +39,7 @@
 | 导航抽屉滑动开合（已暂停） | Modal 与 Dismissible 暂停容器滑动开合和按下接管动画，以保留子控件的原生输入。若重新设计手势仲裁，先验证 Slider 轨道拖动、文本选择和遮罩拖离取消。程序开合、键盘和宿主预测返回各有独立入口。[抽屉用法](../src/Material3Expressive/Components/NavigationDrawer/README.md) · [输入回归](../tests/Material3Expressive.Tests/NavigationDrawerTests.cs) |
 | 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。Pager 的设备专用滚轮元数据、触控板惯性与跨组件嵌套滚动仍缺入口。经典 Carousel 还缺自动预取、程序式二维焦点搜索和通用页状态保存，MultiAspect 的遮罩尚未接入 SmoothScroll 合成线程。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
-| 文本、图像与动画 | SecureTextField 的外部编辑状态和完整软键盘配置及 FAB 对任意 Control 子树的 SrcIn 着色尚缺。图像着色已有 IImage 路径。先按各自的实际消费场景确定接入范围。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
+| 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 | 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。时间对话框的根环境内容色涉及整个主题，应先比较默认环境和显式同色的用例。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) · [TimePickerDialog](../src/Material3Expressive/Components/TimePickerDialog/INTERNALS.md) |
 
 ## 参考端与实机验证边界
