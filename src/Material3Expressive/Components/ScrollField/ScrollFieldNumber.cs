@@ -25,6 +25,7 @@ public sealed class ScrollFieldNumber : MaterialTextBlock
         base.RenderTextLayout(context, origin);
     }
 
+    internal bool IsAnimatingSelection => _selection?.IsRunning == true;
     protected override Type StyleKeyOverride => typeof(ScrollFieldNumber);
     public static readonly StyledProperty<int> IndexProperty = AvaloniaProperty.Register<ScrollFieldNumber, int>(nameof(Index));
     public static readonly StyledProperty<bool> IsSelectedProperty = AvaloniaProperty.Register<ScrollFieldNumber, bool>(nameof(IsSelected));

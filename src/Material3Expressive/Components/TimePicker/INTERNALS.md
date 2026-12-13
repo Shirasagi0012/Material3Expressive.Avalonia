@@ -135,7 +135,8 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 - `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
 - `time-picker-side-control` 中 RTL 的四角顺序受原生镜像影响，模板移除/恢复和时段释放的状态提交帧也有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度、字段基线及焦点描边仍需对照。
 - `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
-- 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号排版仍需区分布局和字体栅格。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。`time-scroll-input` 的 RTL 复核需使用声明顺序读取小时并取得稳定的 Core Pager 捕获；参考端曾在重测时重入，未取得整族视觉结论。
+- 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号排版仍需区分布局和字体栅格。
+- 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。
 
 ## 验证入口
 

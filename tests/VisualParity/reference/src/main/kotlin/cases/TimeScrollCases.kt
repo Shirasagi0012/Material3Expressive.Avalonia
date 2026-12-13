@@ -84,14 +84,19 @@ class TimeScrollCases {
             sample("initial")
             if(c.action=="none")return
             change(1000,"select-nine"){state.hour=9}
-            at(16000,32000,64000)
+            at(16000,32000,48000,64000)
             if(c.action=="reverse")change(65000,"reverse-eight"){state.hour=8}
             if(c.action=="theme")change(65000,"dark-theme"){dark=true}
             if(c.action=="detach") {
                 change(65000,"detach"){attached=false};at(80000)
                 change(81000,"reattach"){attached=true}
             }
-            at(96000,160000,320000,640000)
+            if(c.action=="detach-commit") {
+                change(65000,"request-detach"){attached=false};at(80000)
+                change(81000,"request-reattach"){attached=true}
+            }
+            if(c.action=="reverse" || c.action=="selection")at(80000)
+            at(96000,112000,128000,160000,320000,640000)
         }
     }
 }

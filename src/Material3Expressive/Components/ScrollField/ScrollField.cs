@@ -101,7 +101,10 @@ public partial class ScrollField : TemplatedControl
     private void StateChanged()
     {
         if (State is { } state)
+        {
             SavedState?.Save(state.CurrentPage, state.OffsetFraction, ScrollFieldState.PageCount);
+            _panel?.UpdateSelection(state);
+        }
         InvalidatePages();
     }
     private void InvalidatePages() { _panel?.InvalidateMeasure(); SelectionChanged?.Invoke(); }
@@ -244,6 +247,15 @@ internal sealed class ScrollFieldPanel : Panel
     internal ScrollField? Owner { get; set; }
     private readonly Dictionary<int, (ClickableSurface View, ScrollFieldItem Item)> _pages = [];
     internal void ClearPages() { Children.Clear(); _pages.Clear(); InvalidateMeasure(); }
+
+    internal void UpdateSelection(ScrollFieldState state)
+    {
+        // Existing pages observe currentPage during composition, before the
+        // layout pass. A newly visible page starts with the current value below.
+        foreach (var (page, entry) in _pages)
+            entry.Item.SetSelected(page == state.CurrentPage);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Owner is not { State: { } state } owner || owner.ItemHeight <= 0) { ClearPages(); return default; }
@@ -277,7 +289,6 @@ internal sealed class ScrollFieldPanel : Panel
                 };
                 Children.Add(view); entry = (view, item); _pages.Add(page, entry);
             }
-            entry.Item.SetSelected(page == state.CurrentPage);
             entry.View.Height = (double)state.PageSize / density;
             entry.View.Measure(new(availableSize.Width, (double)state.PageSize / density));
         }

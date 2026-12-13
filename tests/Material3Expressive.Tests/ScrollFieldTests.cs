@@ -183,6 +183,31 @@ public class ScrollFieldTests
         window.Close();
     }
     [AvaloniaFact]
+    public void AnimatedPageSelectionJoinsTheFrameThatCrossedTheMidpoint()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(12, 10);
+        var field = new ScrollField { State = state, Width = 100, Height = 120 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var target = field.GetVisualDescendants().OfType<ScrollFieldNumber>().Single(n => n.Index == 11);
+            _ = state.AnimateScrollToOptionAsync(11);
+            Advance(clock, window, 0, 64);
+            Assert.True(target.IsSelected);
+            Assert.Equal(45, target.FontSize);
+            Advance(clock, window, 64, 80);
+            Assert.Equal(45, target.FontSize);
+            Advance(clock, window, 80, 96);
+            // Fixed Core time-scroll-input.key.12h.rtl selects at 64ms and
+            // paints its first non-initial typography sample at 96ms.
+            Assert.InRange(target.FontSize, 45.01, 56.99);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ProgrammaticAnimationExposesTargetAndCanBeReversed()
     {
         using var clock = new MotionTestClockScope();
