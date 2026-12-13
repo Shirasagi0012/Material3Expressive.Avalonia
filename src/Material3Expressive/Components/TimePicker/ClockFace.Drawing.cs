@@ -29,7 +29,7 @@ internal sealed partial class ClockFace
     private sealed class ClockSelectorOverlay : Control
     {
         private readonly ClockFace _owner;
-        private SolidBrushObserver? _selectorInk, _textInk;
+        private BrushSnapshotObserver? _selectorInk, _textInk;
         static ClockSelectorOverlay() => AffectsRender<ClockSelectorOverlay>(SelectorBrushProperty, SelectedTextBrushProperty,
             CenterSizeProperty, HandleSizeProperty, TrackWidthProperty);
         public ClockSelectorOverlay(ClockFace owner)
@@ -45,9 +45,9 @@ internal sealed partial class ClockFace
         {
             base.OnPropertyChanged(change);
             if (change.Property == SelectorBrushProperty)
-                SolidBrushObserver.Track(ref _selectorInk, GetValue(SelectorBrushProperty), InvalidateVisual);
+                BrushSnapshotObserver.Track(ref _selectorInk, GetValue(SelectorBrushProperty), InvalidateVisual);
             if (change.Property == SelectedTextBrushProperty)
-                SolidBrushObserver.Track(ref _textInk, GetValue(SelectedTextBrushProperty), InvalidateVisual);
+                BrushSnapshotObserver.Track(ref _textInk, GetValue(SelectedTextBrushProperty), InvalidateVisual);
         }
     }
 

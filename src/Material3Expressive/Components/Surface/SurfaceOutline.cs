@@ -25,7 +25,7 @@ internal class SurfaceOutline : Control
     internal Size PathLayoutSize { get => GetValue(PathLayoutSizeProperty); set => SetValue(PathLayoutSizeProperty, value); }
     internal static readonly StyledProperty<Rect?> PathBoundsProperty = AvaloniaProperty.Register<SurfaceOutline, Rect?>(nameof(PathBounds));
     internal Rect? PathBounds { get => GetValue(PathBoundsProperty); set => SetValue(PathBoundsProperty, value); }
-    private SolidBrushObserver? _ink;
+    private BrushSnapshotObserver? _ink;
     private PathBorderDrawing? _pathBorder;
     private PathGeometry? _shapePath;
     internal PathGeometry? ShapePath
@@ -35,6 +35,7 @@ internal class SurfaceOutline : Control
         {
             if (ReferenceEquals(_shapePath, value)) return;
             _shapePath = value;
+            ObserveInk();
             _pathBorder?.ClearImage();
             InvalidateVisual();
         }
@@ -59,10 +60,11 @@ internal class SurfaceOutline : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == BorderBrushProperty)
-            SolidBrushObserver.Track(ref _ink, BorderBrush, InvalidateVisual);
+        if (change.Property == BorderBrushProperty) ObserveInk();
         if (_fallback is not null) _fallback.IsVisible = !BorderThickness.IsUniform;
     }
+    private void ObserveInk() => BrushSnapshotObserver.Track(ref _ink, BorderBrush, InvalidateVisual,
+        includeGradient: ShapePath is not null);
     protected override Size MeasureOverride(Size availableSize) { _fallback.Measure(availableSize); return default; }
     protected override Size ArrangeOverride(Size finalSize) { _fallback.Arrange(new Rect(finalSize)); return finalSize; }
 

@@ -15,7 +15,7 @@ internal sealed class AnimatedButtonBorder : IDisposable
     private readonly AnimationChildScope _motion;
     private readonly Animatable<float> _width;
     private readonly Animatable<Color> _color;
-    private SolidBrushObserver? _ink;
+    private BrushSnapshotObserver? _ink;
     private bool _pending;
 
     private float TargetWidth => _surface.BorderBrush is null ? 0 : (float)_surface.BorderThickness.Left;
@@ -42,7 +42,7 @@ internal sealed class AnimatedButtonBorder : IDisposable
     internal void Update()
     {
         if (_motion.Lifetime.IsCancellationRequested) return;
-        SolidBrushObserver.Track(ref _ink, _surface.BorderBrush, Update);
+        BrushSnapshotObserver.Track(ref _ink, _surface.BorderBrush, Update);
         if (_pending) return;
         _pending = true;
         _ = _motion.Launch(async ct =>
@@ -75,7 +75,7 @@ internal sealed class AnimatedButtonBorder : IDisposable
 
     public void Dispose()
     {
-        SolidBrushObserver.Track(ref _ink, null, Update);
+        BrushSnapshotObserver.Track(ref _ink, null, Update);
         _motion.Dispose();
     }
 }

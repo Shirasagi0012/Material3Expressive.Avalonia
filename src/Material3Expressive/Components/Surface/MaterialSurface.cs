@@ -149,7 +149,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private Size _shapeSize;
     private CornerRadius? _animatedCorners;
     private IBrush? _effectiveBackground;
-    private SolidBrushObserver? _backgroundInk, _stateInk;
+    private BrushSnapshotObserver? _backgroundInk, _stateInk;
     private Geometry? _containerGeometry;
     private ComposeShadowShape? _containerShadowShape;
     private MaterialShape? _observedShape;
@@ -527,7 +527,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
             || change.Property == TonalSurfaceTintColorProperty)
         {
             if (change.Property == BackgroundProperty)
-                SolidBrushObserver.Track(ref _backgroundInk, Background, UpdateEffectiveBackground);
+                BrushSnapshotObserver.Track(ref _backgroundInk, Background, UpdateEffectiveBackground);
             UpdateEffectiveBackground();
         }
         else if (change.Property == TonalElevationProperty
@@ -559,7 +559,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else if (change.Property == StateLayerBrushProperty)
         {
-            SolidBrushObserver.Track(ref _stateInk, StateLayerBrush, UpdateStateInk);
+            BrushSnapshotObserver.Track(ref _stateInk, StateLayerBrush, UpdateStateInk);
             UpdateStateInk();
         }
         else if (change.Property == BorderBrushProperty || change.Property == BorderThicknessProperty)

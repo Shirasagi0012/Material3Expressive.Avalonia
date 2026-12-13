@@ -42,14 +42,14 @@ internal sealed class DialogScrim : Control
     public IBrush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
     public static readonly StyledProperty<float> PaintOpacityProperty = AvaloniaProperty.Register<DialogScrim, float>(nameof(PaintOpacity), 1);
     public float PaintOpacity { get => GetValue(PaintOpacityProperty); set => SetValue(PaintOpacityProperty, value); }
-    private SolidBrushObserver? _ink;
+    private BrushSnapshotObserver? _ink;
     static DialogScrim() => AffectsRender<DialogScrim>(BackgroundProperty, PaintOpacityProperty);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == BackgroundProperty)
-            SolidBrushObserver.Track(ref _ink, Background, InvalidateVisual);
+            BrushSnapshotObserver.Track(ref _ink, Background, InvalidateVisual);
     }
 
     public override void Render(DrawingContext context)
