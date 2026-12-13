@@ -95,7 +95,7 @@ internal sealed class MultiAspectOutline : SurfaceOutline
                 if (_colored is null || rect != _last)
                 {
                     using var path = shape is null
-                        ? PathBorderMask.RoundedPath(rect.Size, rect.Position, corners, scale)
+                        ? RoundedRectangleGeometry.ToSkiaPath(rect, corners, scale)
                         : SkiaOutline.Create(shape, rect, scale);
                     _area = path.Bounds;
                     if (_area.Width <= 0 || _area.Height <= 0) return;

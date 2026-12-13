@@ -26,6 +26,7 @@ internal class SurfaceOutline : Control
     internal Size PathLayoutSize { get => GetValue(PathLayoutSizeProperty); set => SetValue(PathLayoutSizeProperty, value); }
     internal static readonly StyledProperty<Rect?> PathBoundsProperty = AvaloniaProperty.Register<SurfaceOutline, Rect?>(nameof(PathBounds));
     internal Rect? PathBounds { get => GetValue(PathBoundsProperty); set => SetValue(PathBoundsProperty, value); }
+    private SolidBrushObserver? _ink;
     private WriteableBitmap? _pathMask;
     private PathGeometry? _shapePath;
     internal PathGeometry? ShapePath
@@ -61,6 +62,8 @@ internal class SurfaceOutline : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == BorderBrushProperty)
+            SolidBrushObserver.Track(ref _ink, BorderBrush, InvalidateVisual);
         if (_fallback is not null) _fallback.IsVisible = !BorderThickness.IsUniform;
     }
     protected override Size MeasureOverride(Size availableSize) { _fallback.Measure(availableSize); return default; }
@@ -167,6 +170,12 @@ internal class SurfaceOutline : Control
         }
         if (!CornerRadius.IsUniform)
         {
+            if (BorderBrush is ISolidColorBrush ink)
+            {
+                context.Custom(new RoundedBorderDrawing(Bounds.Size, CornerRadius, scale, stroke, 0, ink.Color, ink.Opacity));
+                return;
+            }
+            // Keep native brush coordinates for gradients and other Avalonia brushes.
             // Compose creates the outer rounded path, then subtracts a full-stroke inset
             // with each corner independently shrunk. A centered Border is not equivalent.
             CornerRadius InsetCorners(float inset) => new(

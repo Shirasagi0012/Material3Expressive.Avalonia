@@ -153,6 +153,15 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 
 `polygon-shape` 八例覆盖花形裁剪、扇形缩放和起始角变化、描边卡片、心形按钮按压。6 例在既有容差内，2 个 RTL 扇形用例仍有超差。对比 Card 原图，两端轮廓的物理朝向一致，差异集于弧形描边边缘；同一图形在 Compose 的 LTR/RTL 原图完全相同，Avalonia 两张原图的绿色通道最大差 75。此渲染差异仍保留。
 
+### 非对称圆角描边（本轮授权）
+
+固定 foundation、material3-ripple 的 Border.kt 都从外圆角矩形减去按各角独立收缩的内轮廓。
+焦点环还包含外层的 inset。Core 的 SkiaBackedPath 用逆时针圆角矩形，原先的 SVG 弧转写在布尔差集边缘
+会有不同的覆盖率。实色非对称描边现在共用 RoundedBorderDrawing，直接在物理像素中保留圆锥曲线。
+已验证半透明父层、可变画刷、1.5 和 2 倍密度、宽描边与双向切换。无 Skia 画布时验证了相同路径转成位图的
+尺寸及 alpha，第三方后端合成仍待实机。渐变沿用 Avalonia 画刷坐标和原生差集，非均匀粗细继续交给 Border。
+回退此批会恢复原生弧段差集，ListItem 的 4 条空格轨迹可复现边缘差异。
+
 ## 4. 验证入口
 
 `material-shape` 与渐变用例覆盖移动和缩放后的路径、孔洞与渐变起点。真实 GPU 和 DPI 切换需另行验证。

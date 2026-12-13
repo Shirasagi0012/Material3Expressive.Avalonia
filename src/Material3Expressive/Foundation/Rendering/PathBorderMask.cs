@@ -14,25 +14,8 @@ internal sealed class PathBorderMask : IDisposable
     private SKBitmap? _bitmap;
     internal WriteableBitmap Update(Size size, Point origin, CornerRadius corners, float stroke, float density, bool fill, Size layoutSize, Color color)
     {
-        using var path = RoundedPath(size, origin, corners, density);
+        using var path = RoundedRectangleGeometry.ToSkiaPath(new Rect(origin, size), corners, density);
         return Update(path, stroke, density, fill, layoutSize, color);
-    }
-
-    internal static SKPath RoundedPath(Size size, Point origin, CornerRadius corners, float density)
-    {
-        var width = (float)size.Width * density;
-        var height = (float)size.Height * density;
-        var left = (float)origin.X * density;
-        var top = (float)origin.Y * density;
-        using var rounded = new SKRoundRect();
-        rounded.SetRectRadii(new SKRect(left, top, left + width, top + height),
-            [new((float)corners.TopLeft * density, (float)corners.TopLeft * density),
-             new((float)corners.TopRight * density, (float)corners.TopRight * density),
-             new((float)corners.BottomRight * density, (float)corners.BottomRight * density),
-             new((float)corners.BottomLeft * density, (float)corners.BottomLeft * density)]);
-        using var builder = new SKPathBuilder();
-        builder.AddRoundRect(rounded, SKPathDirection.Clockwise);
-        return builder.Detach();
     }
 
     // The caller owns the physical-pixel path. Focus borders additionally erase the inset stroke.

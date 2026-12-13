@@ -126,6 +126,62 @@ public class MaterialSurfaceRenderTests
     }
 
     [AvaloniaFact]
+    public void AsymmetricRing_RasterFallbackRetainsInsetAndPhysicalStroke()
+    {
+        using var ring = new RoundedBorderDrawing(new Size(50, 24), new CornerRadius(16, 2, 8, 0),
+            1.5f, 2, 1, Colors.Red, .5);
+        using var image = ring.Rasterize();
+        Assert.Equal(new Size(75, 36), image.Size);
+        using var copy = new WriteableBitmap(image.PixelSize, image.Dpi,
+            Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using var buffer = copy.Lock();
+        image.CopyPixels(buffer);
+        byte Alpha(int x, int y) => Marshal.ReadByte(buffer.Address + y * buffer.RowBytes + x * 4 + 3);
+        Assert.Equal(0, Alpha(37, 0));
+        Assert.Equal(127, Alpha(37, 1));
+        Assert.Equal(127, Alpha(37, 2));
+        Assert.Equal(0, Alpha(37, 3));
+        Assert.Equal(0, Alpha(2, 2));
+        Assert.Equal(127, Alpha(2, 33));
+    }
+
+    [AvaloniaFact]
+    public void AsymmetricOutline_TracksMutableInkAndParentOpacityAtFractionalScale()
+    {
+        var brush = new SolidColorBrush(Colors.Red, 0.5);
+        var outline = new SurfaceOutline
+        {
+            Width = 100, Height = 48,
+            CornerRadius = new CornerRadius(20, 4, 8, 0),
+            BorderThickness = new Thickness(1.1), BorderBrush = brush
+        };
+        var parent = new Grid { Opacity = 0.5, Children = { outline } };
+        var window = Show(parent);
+        window.SetRenderScaling(1.5);
+        window.UpdateLayout();
+        try
+        {
+            // The top edge starts at y=84 and covers ceil(1.1 * 1.5) pixels.
+            using var translucent = window.CaptureRenderedFrame()!;
+            for (var y = 84; y < 86; y++)
+            {
+                var (r, g, b) = PixelAt(translucent, 120, y);
+                Assert.Equal(255, r);
+                Assert.InRange(g, 190, 193);
+                Assert.Equal(b, g);
+            }
+            Assert.Equal((255, 255, 255), PixelAt(translucent, 120, 86));
+            brush.Color = Colors.Blue;
+            brush.Opacity = 1;
+            parent.Opacity = 1;
+            using var opaque = window.CaptureRenderedFrame()!;
+            Assert.Equal((0, 0, 255), PixelAt(opaque, 120, 85));
+            Assert.Equal((255, 255, 255), PixelAt(opaque, 120, 86));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void AsymmetricOutline_FillsShapeWhenStrokeConsumesInterior()
     {
         var surface = ProbeSurface();

@@ -17,7 +17,7 @@ internal sealed class InsetRingBorder
 
     internal void Clear() { _key = null; _geometry = null; _pathKey = null; _mask?.Dispose(); _mask = null; _maskCache.Dispose(); }
 
-    internal void Draw(DrawingContext context, IBrush brush, Size size, CornerRadius corners,
+    internal void Draw(DrawingContext context, ISolidColorBrush brush, Size size, CornerRadius corners,
         float scale, float widthDip, float insetDip, PathGeometry? shape = null)
     {
         var width = (float)size.Width * scale;
@@ -34,8 +34,7 @@ internal sealed class InsetRingBorder
             using var path = ShapeGeometry.ToSkiaPath(shape, scale);
             var bounds = path.Bounds;
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
-            var solid = (ISolidColorBrush)brush;
-            var color = Color.FromArgb((byte)Math.Round(solid.Color.A * solid.Opacity), solid.Color.R, solid.Color.G, solid.Color.B);
+            var color = Color.FromArgb((byte)Math.Round(brush.Color.A * brush.Opacity), brush.Color.R, brush.Color.G, brush.Color.B);
             var pathKey = (shape, size, scale, stroke, inset, color);
             if (_mask is null || _pathKey != pathKey)
             {
@@ -78,23 +77,10 @@ internal sealed class InsetRingBorder
                 _key = key;
             }
         }
-        else if (_key != key)
+        else
         {
-            Geometry InsetPath(float amount)
-            {
-                var bounds = new Rect(amount / scale, amount / scale,
-                    Math.Max(0, (width - amount * 2) / scale), Math.Max(0, (height - amount * 2) / scale));
-                var shrunk = new CornerRadius(
-                    MathF.Max(0, (float)corners.TopLeft * scale - amount) / scale,
-                    MathF.Max(0, (float)corners.TopRight * scale - amount) / scale,
-                    MathF.Max(0, (float)corners.BottomRight * scale - amount) / scale,
-                    MathF.Max(0, (float)corners.BottomLeft * scale - amount) / scale);
-                return RoundedRectangleGeometry.Create(bounds, shrunk);
-            }
-            var outer = InsetPath(inset);
-            _geometry = fill || width <= (stroke + inset) * 2 || height <= (stroke + inset) * 2
-                ? outer : new CombinedGeometry(GeometryCombineMode.Exclude, outer, InsetPath(stroke + inset));
-            _key = key;
+            context.Custom(new RoundedBorderDrawing(size, corners, scale, stroke, inset, brush.Color, brush.Opacity));
+            return;
         }
         if (_geometry is not null) context.DrawGeometry(brush, null, _geometry);
     }

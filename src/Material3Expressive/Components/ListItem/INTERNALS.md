@@ -87,7 +87,8 @@ AnimatedShape 在重定向时将 progress 重设为 0，轮廓可能暂时不动
 Surface 的内部外部角值入口现也支持切角；ListItem 自己维护 ripple shape 的身份与重建，Surface 禁止重复重建反馈。
 模板替换清除旧 Surface 轮廓，最终 Bounds 发布后再次解析百分比，避免子布局仍读到上一轮容器尺寸。
 
-未经验证的范围包括真实桌面辅助技术与字体栅格。焦点环边缘保留已观测到的栅格差异，精确像素及容差内结果分别报告。
+未经验证的范围包括真实桌面辅助技术与其他平台的字体栅格。
+
 ### 切换交互模式（本轮授权）
 
 固定 AndroidX 与 Core 的 ListItem.kt 一致。四个重载分别调用 InteractiveListItem，每个调用点各自
@@ -123,7 +124,8 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 显式状态形状现同样识别 `RoundedCornerShape`，保存逻辑 DIP/百分比的值快照，
 复用既有状态 owner、配置重置与 CornerShape 混合族中点切换，不以 Generic path 近似圆角。
-验证见 `rounded-shape-final`：列表圆角与圆/切角状态组合的 12 例中 8 例通过原门禁；4 个 space 场景仍有焦点反馈差异。
+此前圆角与圆/切角组合的 4 个 space 轨迹有 6 帧焦点环边缘超差。采用[物理圆角差集](../Surface/INTERNALS.md#非对称圆角描边本轮授权)
+后按原门槛重验 `rounded-shape.list.{rounded,round-cut}.space.{ltr,rtl}`，24 张图全等，24 张在原容差内。
 固定来源与共享入口决定见 Surface INTERNALS / DECISIONS §35，不代表所有交互完全一致。
 
 ## 基线重载的独立入口

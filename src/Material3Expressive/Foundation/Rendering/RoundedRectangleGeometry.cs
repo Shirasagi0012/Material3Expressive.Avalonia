@@ -1,11 +1,34 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
+using SkiaSharp;
 
 namespace Material3Expressive.Foundation.Rendering;
 
 internal static class RoundedRectangleGeometry
 {
+    // Skia's round rect retains rational conics. Reconstructing them as four
+    // SVG arcs introduces seams when SkPathOps subtracts adjacent outlines.
+    internal static SKPath ToSkiaPath(Rect bounds, CornerRadius corners, float scale,
+        SKPathDirection direction = SKPathDirection.Clockwise, float inset = 0)
+    {
+        var left = (float)bounds.X * scale;
+        var top = (float)bounds.Y * scale;
+        var right = left + (float)bounds.Width * scale;
+        var bottom = top + (float)bounds.Height * scale;
+        SKPoint Radius(double value)
+        {
+            var radius = MathF.Max(0, (float)value * scale - inset);
+            return new(radius, radius);
+        }
+        using var rounded = new SKRoundRect();
+        rounded.SetRectRadii(new SKRect(left + inset, top + inset, right - inset, bottom - inset),
+            [Radius(corners.TopLeft), Radius(corners.TopRight), Radius(corners.BottomRight), Radius(corners.BottomLeft)]);
+        using var builder = new SKPathBuilder();
+        builder.AddRoundRect(rounded, direction);
+        return builder.Detach();
+    }
+
     internal static PathGeometry Create(Rect bounds, CornerRadius corners)
     {
         var geometry = new PathGeometry();
