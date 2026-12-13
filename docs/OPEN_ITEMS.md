@@ -98,6 +98,9 @@
 | 通用描边换向 | `4d97e9d9` 对照固定版本的节点遍历。方向变化未传到 Core 的缓存委托，尺寸变化则会。8 条轨迹 56 帧，仅 8 帧换向超差。两组像素断言证实本地在尺寸不变时也与背景和裁剪同步，本轮决定保留并在上游升级后复查。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
 | RTL 多边形弧形边缘 | `a086aa28` 对真实布局镜像作物理换算，统一焦点环与普通路径描边的图像定位和缓存。23 项通过，15 组双端 20 张图全等、50 张在原容差内。本地扇形 8 对 LTR/RTL 图最大通道差从 104 降到 0。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md#通用路径的物理像素本轮授权) |
 | 零宽、半透明与可变渐变描边 | `09583fdc` 先用固定 ToggleButton 证明旧预期有误。`d3f3f72f` 修正零宽和动画透明度，12 项通过，3 个新用例全等。7 组共 29 张图全等、1 张容差内、4 处帧间布尔读数保留差异。`ef5d5c83` 修正偏移渐变的原地更新，16 项通过，保留 Outlined 文本框一像素细线。[迁移](../src/Material3Expressive/Components/ToggleButton/README.md#自定义描边本轮授权) |
+| 同帧悬停、按下与 Label 挂载 | `cd535cbe` 先复现 8 处过早开闭。`4d5b11a3` 保留交互身份和外部点击的清除顺序，改在组合帧挂载。13 项通过，双向 22 个采样逐像素一致，原生滑块横纵各 13 次挂载一致。变换另验 20 帧，图像一致，4 个旋转外接框仍有约 0.000003 DIP 的浮点差。[边界](../src/Material3Expressive/Components/Tooltip/INTERNALS.md) |
+| 聚焦拇指的约束与轨道间隙 | `edf8aa30` 采集真实回报尺寸，`3874fa8b` 统一两种滑块的焦点测量和变更回调。16 项通过，单值横纵紧、松约束 52 帧全等，范围含自定义与零间隙 30 帧在原容差内。`334b56c8` 保留原生焦点事件，消除松开后的半宽残留。原生数值契约保留，原始轨道边缘仍有差异，重设同值后横纵 8 帧全等。[迁移](../src/Material3Expressive/Components/Slider/README.md#内缩焦点环) |
+| 单独运行原生控件用例偶发找不到主题 | `e3f04e9d` 依据 Avalonia 12.1.5 程序集名前缀匹配，替换 87 处完整主题查找。单独启动原生 Slider 输入对照由 7/8 到 8/8。公开 URI、独立样式及装配 8 项通过。强类型接入前后两组 23 张 Avalonia 图像哈希相同。[规则](ARCHITECTURE.md#token-与主题资源系统) |
 
 ### 两条独立修改路径
 
@@ -112,7 +115,7 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **滑块的状态反馈** | Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
+| **滑块的状态反馈** | RangeSlider 的拇指换源、禁用和释放时序按输入帧与下一帧分开复核。[Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
 | **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
