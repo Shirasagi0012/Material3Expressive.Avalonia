@@ -21,7 +21,7 @@
 - **原因与动机**：ListItem 的外部拖拽、侧槽最小交互尺寸及自身颜色过渡需要这三项共享能力，组件内重复实现会割裂已有输入和绘制机制。
 - **适用范围与影响**：ListItem 率先公开交互源，其他控件不自动增加新 API；最小尺寸接入已有相关布局机制，未设置时维持组件默认值。源不缓存状态，消费者维护自身存活事件；指示层重建只接收新事件，不影响独立形状状态。最小尺寸仅为布局环境，不增加自动触摸命中扩张，不改写组件绘制盒。关闭色调着色的入口保持内部可见。
 - 维护者确认 ListItem 使用共享交互源和布局环境。布局自身决定是否发布对齐线，工具栏合并后代的读数。关闭最小尺寸强制后，`MinimumInteractiveComponent` 保留最近发布的线，父级读取时按当前约束修正。具体的固定宽度溢出见 [minimum-interactive-component 用例](../tests/VisualParity/Material3Expressive.Parity/Cases/MinimumInteractiveComponentCases.cs)。
-- 时间输入和滚轮的侧栏时段按钮显式将预留空间用于触摸命中。固定 Avalonia 12.1.5 在区分设备前已完成命中计算，因此共享输入层只在本窗口原始触摸按下的预处理阶段修订目标。留白内按距视觉矩形的平方距离选择，同距按绘制顺序。直接命中、鼠标、笔及后续捕获、取消与释放沿原生路径。最后一个参与按钮卸载时解除订阅。升级 Avalonia 时需复核原始输入顺序与内部签名。[ListItem 契约](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [时间选择器契约](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
+- 时间输入和滚轮的侧栏时段按钮显式将预留空间用于触摸命中。固定 Avalonia 12.1.5 在区分设备前已完成命中计算，因此共享输入层只在本窗口原始触摸按下的预处理阶段修订目标。留白内按距视觉矩形的平方距离选择，同距按绘制顺序。直接命中、鼠标、笔及后续捕获、取消与释放沿原生路径。最后一个参与控件卸载时解除订阅。独立 Scrim 的接入见[决定 59](#59-小型控件的首次触摸本轮授权)。升级 Avalonia 时需复核原始输入顺序与内部签名。[ListItem 契约](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [时间选择器契约](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
 
 
 ---
@@ -558,3 +558,11 @@ Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，�
 Avalonia 12.1.5 没有可动画的 Clip setter。直接设置服务器属性后需通过该版本 ServerCompositionVisual.OnFieldsDeserialized 标记失效。这项内部依赖限于已开启私有接口的 SmoothScroll 控件模块。升级要用 `PhysicalMaskAndParallaxFollowTheSameFrame` 检查非布局帧、命中和释放后的像素，不能只检查编译。平台提供公开的等价更新后删除该访问器。
 
 [轮播](../src/Material3Expressive/Components/Carousel/README.md) 是首个调用方。内置形状捕获不可变参数，两个线程使用同一轮廓生成代码。第三方 MaterialShape 可能读取 UI 属性，任意画刷也可能引用控件，因此继续在 UI 接收物理位置后重绘。原生模板和布局给定的 DrawInfo 都可独立使用，也是回退入口。
+
+## 59. 小型控件的首次触摸（本轮授权）
+
+固定版 ViewConfiguration.minimumTouchTargetSize 为 48 DIP，与 Material 的最小布局尺寸相互独立。NodeCoordinator.distanceInMinimumTouchTarget 比较距真实矩形的平方距离，HitTestResult 优先直接命中，同距保留先检查的上层。
+
+既有时段按钮已预留布局空间。Scrim 没有这份空间，短边小于 48 DIP 时原先只能在矩形内开始手势。Avalonia 12.1.5 的 CompositionDrawListVisual 遇到 ICustomHitTest 时允许在自身布局矩形外查询。由[共享搜索](../src/Material3Expressive/Foundation/Input/ReservedTouchTarget.cs)只在本窗口原始 TouchBegin 时开启这次额外查询。使用渲染树实际顺序、可见性和祖先裁剪，已有按钮、已登记控件及独立的可聚焦输入目标优先。后续消息由原生触摸设备投递。不会在其他组件上自动扩张。
+
+Scrim 复用同一矩形判断首次触摸与移动。旧调用可通过 `ExpandTouchTarget="False"` 保留只从绘制区域开始。时段按钮继续使用自己的预留区与表面，没有迁移要求。升级 Avalonia 需复查 PreProcess 顺序、ICustomHitTest 的层次裁剪以及 TouchDevice 的捕获目标。边缘、排序和取消测试见 [ScrimTests](../tests/Material3Expressive.Tests/ScrimTests.cs) 与 [TimeSideControlTests](../tests/Material3Expressive.Tests/TimeSideControlTests.cs)。

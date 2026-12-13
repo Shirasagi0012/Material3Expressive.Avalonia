@@ -31,5 +31,6 @@
 
 有界方向填满可用空间，无界方向不自行选择长度。独立 Scrim 不阻止背景键盘输入、不提供焦点陷阱，
 需要模态面板时使用 `ModalBottomSheet` 等已有模态组件。点击在释放时通知；指针移出区域后再移回不会触发。
+小于 48 DIP 的方向默认向两侧均匀扩大首次触摸的命中范围，受祖先裁剪限制。控件大小、鼠标和笔的命中不变。`MaterialInteractiveSize.Minimum` 只影响布局。需要保留旧的首次命中边界时设置 `ExpandTouchTarget="False"`，已按下手指仍允许在 48 DIP 目标内移动。
 默认没有波纹或动画，调用方可用既有动画能力驱动 Alpha。
 Catalog 的 `--modal-bottom-sheet` 包含独立遮罩预览。维护与验证范围见 [INTERNALS.md](INTERNALS.md)。
