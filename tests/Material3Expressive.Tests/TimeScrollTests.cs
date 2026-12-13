@@ -57,7 +57,17 @@ public class TimeScrollTests
         picker.SelectedTime = new(8, 30); Flush(window);
         Assert.Equal(oldSize, Item(panel, 8).FontSize);
         Assert.Equal(newSize, Item(panel, 9).FontSize);
-        for (var ms = 80; ms <= 800; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
+        // Core time-scroll.dynamic.reverse. Both items restart from the 80ms sample.
+        for (var ms = 80; ms <= 800; ms += 16)
+        {
+            clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window);
+            if (ms is 80 or 96)
+            {
+                Assert.Equal(48.313743591308594, Item(panel, 9).FontSize);
+                Assert.Equal((FontWeight)472, Item(panel, 8).FontWeight);
+            }
+            if (ms == 160) Assert.Equal(45.969383239746094, Item(panel, 9).FontSize);
+        }
         Assert.Equal(57, Item(panel, 8).FontSize);
         Assert.Equal(45, Item(panel, 9).FontSize);
         window.Close();

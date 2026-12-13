@@ -6,9 +6,10 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Panel Background="Transparent">
-            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+            <m3:MaterialCenter>
+              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </m3:MaterialCenter>
             <m3:MaterialSurface x:Name="PART_Container" Background="Transparent"
                                 StateLayerBrush="{TemplateBinding Foreground}" IsHitTestVisible="False" />
           </Panel>

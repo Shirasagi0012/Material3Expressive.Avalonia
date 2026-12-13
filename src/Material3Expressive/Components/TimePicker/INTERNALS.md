@@ -135,7 +135,8 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 - `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
 - `time-picker-side-control` 中 RTL 的四角顺序受原生镜像影响，模板移除/恢复和时段释放的状态提交帧也有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度、字段基线及焦点描边仍需对照。
 - `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
-- `time-scroll` 的反向中间帧和卸载/恢复可有字号、颜色或状态提交差异。数字和冒号排版、`scroll-field-touch` 的首次按压波纹亦有图像差异。过渡期字重使用 `ScrollFieldNumber` 已确认的离散角色策略，见 [ScrollField](../ScrollField/INTERNALS.md)。`time-scroll-input` 的 RTL 复核需使用声明顺序读取小时并取得稳定的 Core Pager 捕获；参考端曾在重测时重入，未取得整族视觉结论。
+- 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号排版仍需区分布局和字体栅格。
+- 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。
 
 ## 验证入口
 
@@ -187,6 +188,10 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 经普通 TextField 验证，校验提示的替换还可能取消模板 Name 的订阅，见 [默认辅助信息](../TextField/INTERNALS.md#自动化名称和帮助的优先级)。
 
 ### 时段释放帧与 RTL
+
+本轮授权把时段组的绝对放置和文字方向分开。以往为了 `place()` 固定整棵子树为 LTR，导致标签无法继承 RTL。现在仅由 `TimePeriodGroup` 和 `MaterialCenter` 在布置时绕开二次镜像，标签继续继承方向。回退可恢复时段组的局部 LTR。冒号与数字共用灰度抗锯齿。若模板有单独的方向需求，仍可显式设置。
+
+`time-scroll-input.key.12h.rtl.fixed`、`touch.12h.rtl.fixed` 使用声明顺序定位小时，另读时段和分隔符的边界、字号、字重与基线。两组 36 帧均在原图像容差内。保留两组默认色对照，原始时间和选项读数相同，默认 `PrimaryContainer` 和 `OnPrimaryContainer` 的色盘差异仍可见。
 
 本轮授权保留原生 ToggleButton.IsChecked 和 UIA SelectionItem 的同步值。两个侧栏共享时段按钮的构建和状态来源。
 `time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，

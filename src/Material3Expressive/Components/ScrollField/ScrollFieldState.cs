@@ -138,10 +138,21 @@ public sealed class ScrollFieldState : AvaloniaObject
     {
         PageSize = Math.Max(1, pageSize); ViewportHeight = height;
     }
-    private void SnapToPage(int page)
+    internal void RestorePage(PagerSaveState saved)
+    {
+        var page = Math.Min(saved.Page, PageCount - 1);
+        var offset = page == 0 ? Math.Max(0, saved.OffsetFraction) :
+            page == PageCount - 1 ? Math.Min(0, saved.OffsetFraction) : saved.OffsetFraction;
+        // Cancellation can publish the previous selection into the same holder.
+        // Read both coordinates first, and leave the receiving field in charge.
+        _owner?.CancelPointer();
+        SnapToPage(page, offset);
+    }
+
+    private void SnapToPage(int page, float offset = 0)
     {
         CancelScroll();
-        CurrentPage = Math.Clamp(page, 0, PageCount - 1); OffsetFraction = 0; _accumulator = 0;
+        CurrentPage = Math.Clamp(page, 0, PageCount - 1); OffsetFraction = offset; _accumulator = 0;
         Publish();
     }
     private void Publish(bool forward = false)

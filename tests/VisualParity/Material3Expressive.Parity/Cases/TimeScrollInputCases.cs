@@ -8,11 +8,12 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Typography;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record TimeScrollInputConfig(string Action = "touch", bool Minute = false, bool Clock24 = true, bool Rtl = false);
+public sealed record TimeScrollInputConfig(string Action = "touch", bool Minute = false, bool Clock24 = true, bool Rtl = false, bool FixedPeriodColors = false);
 
 [ParitySuite("time-scroll-input")]
 public sealed class TimeScrollInputCases
@@ -24,6 +25,9 @@ public sealed class TimeScrollInputCases
             yield return new($"{action}.{(minute ? "minute" : "hour")}", "real pager input and time synchronization", new(action, minute));
         yield return new("touch.12h.rtl", "12-hour wrap preserves period", new(Clock24: false, Rtl: true));
         yield return new("key.12h.rtl", "12-hour keyboard wrap", new("key", Clock24: false, Rtl: true));
+        foreach (var action in new[] { "key", "touch" })
+            yield return new($"{action}.12h.rtl.fixed", "12-hour wrap with the same period palette",
+                new(action, Clock24: false, Rtl: true, FixedPeriodColors: true));
     }
     [ParityScenario("input", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)
@@ -33,6 +37,7 @@ public sealed class TimeScrollInputCases
         CaseDefaults.SetThemeColors(host, false);
         host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
         host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Colors.White;
+        if (c.FixedPeriodColors) CaseDefaults.SetPrimaryContainerColors(host, false);
         var picker = new TimeScroll { Is24Hour = c.Clock24, SelectedTime = new(23, 59), Margin = new Thickness(16),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
@@ -44,12 +49,29 @@ public sealed class TimeScrollInputCases
         var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
         var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
         var mouse = (IMouseDevice)impl.GetType().GetProperty("MouseDevice")!.GetValue(impl)!;
+        IEnumerable<ProbePoint> Labels()
+        {
+            if (!c.FixedPeriodColors) yield break;
+            var index = 0;
+            foreach (var label in picker.GetVisualDescendants().OfType<MaterialTextBlock>().Where(t => t is not ScrollFieldNumber))
+            {
+                var scale = host.Window.RenderScaling;
+                var baseline = ((IMaterialTextBaselineProvider)label).ReadTextBaselines(scale, 0).First;
+                yield return new(label.Text == ":" ? "separator" : $"period-{index++}", "text", "picker", [
+                    .. AvaloniaMeasurements.Geometry(label, host.Window).Where(value => value.Name == "box"),
+                    Measurement.Text("content", label.Text!, category: "text", definition: "time.label.content"),
+                    Measurement.Numeric("baseline", baseline / scale, "dip", category: "text", definition: "time.label.first-baseline"),
+                    Measurement.Numeric("weight", (int)label.FontWeight, "weight", category: "text", definition: "time.label.weight"),
+                    Measurement.Numeric("fontSize", label.FontSize, "sp", category: "text", definition: "time.label.font-size")]);
+            }
+        }
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, [
             new("picker", "time-scroll", null, [
                 Measurement.Numeric("hour", picker.SelectedTime.Hour, "hour", definition: "time-picker.selected-hour"),
                 Measurement.Numeric("minute", picker.SelectedTime.Minute, "minute", definition: "time-picker.selected-minute")]),
             new("field", "scroll-field", "picker", AvaloniaMeasurements.Geometry(field, host.Window).Concat([
-                Measurement.Numeric("targetPage", field.State!.TargetPage, "index", definition: "scroll-field.target-page")]).ToArray())]));
+                Measurement.Numeric("targetPage", field.State!.TargetPage, "index", definition: "scroll-field.target-page")]).ToArray()),
+            .. Labels()]));
         Sample("initial");
         for (long time = 16000; time <= 1280000; time += 16000)
         {

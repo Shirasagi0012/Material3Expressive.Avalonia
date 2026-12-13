@@ -10,7 +10,8 @@ internal sealed class CombinedInertiaHandler(
     double scaleVelocity,
     Point scaleOrigin,
     int requestId,
-    bool allowOverscroll)
+    bool allowOverscroll,
+    VerticalScrollFling? fling = null)
     : ServerObject(interactionTracker.Compositor), IServerClockItem
 {
     private const double PositionStopVelocity = 5;
@@ -20,6 +21,10 @@ internal sealed class CombinedInertiaHandler(
     private const double MaxScaleVelocity = 8;
 
     private TimeSpan _lastTick;
+    private VerticalScrollFling? _fling = fling;
+    private long _lastTimestamp;
+    private long? _firstTimestamp;
+    private double _distance;
     private int _stopRequested;
     private Point _scaleOrigin = scaleOrigin;
     private bool _allowOverscroll = allowOverscroll;
@@ -35,6 +40,8 @@ internal sealed class CombinedInertiaHandler(
     {
         get
         {
+            if (_fling is { } motion)
+                return interactionTracker.Position + new Vector3D(0, motion.Sample(motion.Duration).Distance - _distance, 0);
             var decay = GetDecayConstant(interactionTracker.PositionInertiaDecayRate);
             return new Vector3D(
                 GetNaturalRestingValue(interactionTracker.Position.X, PositionVelocity.X, decay.X),
@@ -64,6 +71,7 @@ internal sealed class CombinedInertiaHandler(
             return;
 
         _lastTick = Compositor.Clock.Elapsed;
+        if (_fling is { } motion) _lastTimestamp = motion.Clock.GetTimestamp();
         Compositor.Animations.AddToClock(this);
     }
 
@@ -75,6 +83,7 @@ internal sealed class CombinedInertiaHandler(
 
     public void AddTranslationImpulse(Vector3D velocity)
     {
+        _fling = null;
         _modifiedRestingPosition = null;
         _modifiedPositionDecayRate = null;
         PositionVelocity = Vector3D.Dot(PositionVelocity, velocity) < 0 ? velocity : PositionVelocity + velocity;
@@ -152,17 +161,38 @@ internal sealed class CombinedInertiaHandler(
         }
 
         var now = Compositor.Clock.Elapsed;
-        var elapsed = Math.Clamp((now - _lastTick).TotalSeconds, 0, 1.0 / 15.0);
-        _lastTick = now;
-        if (elapsed <= 0)
-            return;
+        if (_fling is { } motion)
+        {
+            // Multiple compositor batches can belong to a single frame. Only
+            // advance a release on a new timestamp and use absolute play time.
+            _lastTick = now;
+            var stamp = motion.Clock.GetTimestamp();
+            if (stamp == _lastTimestamp) return;
+            var frame = motion.Clock.GetElapsedTime(_lastTimestamp, stamp);
+            _lastTimestamp = stamp;
+            _firstTimestamp ??= stamp;
+            var playTime = motion.Clock.GetElapsedTime(_firstTimestamp.Value, stamp);
+            var finished = playTime >= motion.Duration;
+            var sample = motion.Sample(finished ? motion.Duration : playTime);
+            var movement = new Vector3D(0, sample.Distance - _distance, 0);
+            _distance = sample.Distance;
+            PositionVelocity = interactionTracker.ApplyScrollDelta(movement, ScrollMovementSource.Inertia,
+                requestId, elapsedSeconds: frame.TotalSeconds, velocity: PositionVelocity,
+                decayedVelocity: new Vector3D(0, sample.Velocity, 0), unconsumedTolerance: motion.UnconsumedTolerance);
+            if (!finished && PositionVelocity.Y != 0) return;
+            _remainingVerticalVelocity = sample.Velocity;
+        }
+        else
+        {
+            var elapsed = Math.Clamp((now - _lastTick).TotalSeconds, 0, 1.0 / 15.0);
+            _lastTick = now;
+            if (elapsed <= 0) return;
 
-        StepScale(elapsed);
-        StepPosition(elapsed);
-        CompleteModifiedPositionIfNeeded();
-
-        if (!HasCompleted())
-            return;
+            StepScale(elapsed);
+            StepPosition(elapsed);
+            CompleteModifiedPositionIfNeeded();
+            if (!HasCompleted()) return;
+        }
 
         var finalPosition = interactionTracker.ClampPosition(interactionTracker.Position);
         if (_modifiedRestingPosition is { } target)

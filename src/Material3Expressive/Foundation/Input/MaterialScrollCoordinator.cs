@@ -1,5 +1,10 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using ComposeAnimation;
+using ComposeAnimation.Runtime;
 using Avalonia.VisualTree;
 using SmoothScroll.Avalonia.Controls;
 using SmoothScroll.Avalonia.Interaction;
@@ -43,10 +48,22 @@ internal sealed class MaterialScrollCoordinator
     private IDisposable Attach(InteractionTracker tracker)
     {
         _tracker = tracker;
+        _presenter.AddHandler(InputElement.PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         tracker.ConfigureVerticalScroll(new Factory(),
             delta => _registrations.Any(item => item.CanConsumeAtBoundary?.Invoke(delta) == true));
         foreach (var registration in _registrations.ToArray()) registration.Attach();
         return new Attachment(this);
+    }
+
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // Take this gesture's configuration on the UI thread. The compositor
+        // only receives numbers and a thread-safe monotonic time source.
+        var density = (float)LayoutHelper.GetLayoutScale(_presenter);
+        var clock = e.Pointer.Type is PointerType.Touch or PointerType.Pen &&
+            !_presenter.IsSet(ScrollPresenter.ScrollInertiaDecayRateProperty)
+            ? AnimationScope.Get(_presenter).TimeProvider : null;
+        _tracker?.RunOnScrollParticipant(item => ((Participants)item).FlingSettings = (clock, density));
     }
 
     private void UpdateRelease() => _tracker?.ConfigureVerticalScrollRelease(
@@ -79,6 +96,7 @@ internal sealed class MaterialScrollCoordinator
 
     private void Detach()
     {
+        _presenter.RemoveHandler(InputElement.PointerPressedEvent, OnPressed);
         foreach (var registration in _registrations.ToArray()) registration.Detach();
         _tracker?.ConfigureVerticalScroll(null);
         _tracker = null;
@@ -167,6 +185,25 @@ internal sealed class MaterialScrollCoordinator
     {
         private sealed record Entry(object Key, int Depth, bool OwnsBounds, IScrollMovementParticipant Value);
         private readonly List<Entry> _entries = [];
+        internal (TimeProvider? Clock, float Density) FlingSettings { get; set; }
+
+        public VerticalScrollFling? CreateVerticalFling(double velocity)
+        {
+            // Core Scrollable.desktop.kt + DefaultFlingBehavior.performFling.
+            var (clock, density) = FlingSettings;
+            if (clock is null) return null;
+            var speed = (float)velocity * density;
+            if (Math.Abs(speed) <= 1) return new(clock, TimeSpan.Zero, 0, _ => (0, velocity));
+            var decay = new SplineBasedFloatDecayAnimationSpec(density);
+            var duration = decay.GetDuration(0, speed);
+            return new(clock, duration, .5 / density, time =>
+            {
+                // ScrollState carries the subpixel remainder between integer
+                // physical positions. Quantize cumulative distance, never each delta.
+                var distance = (float)decay.GetValue(time, 0, speed);
+                return (MathF.Floor(distance + .5f) / density, decay.GetVelocity(time, 0, speed) / density);
+            });
+        }
 
         internal void Set(object key, int depth, bool ownsBounds, IScrollMovementParticipantFactory factory)
         {

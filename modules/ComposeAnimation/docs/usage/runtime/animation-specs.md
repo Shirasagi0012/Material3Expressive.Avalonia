@@ -39,6 +39,7 @@ await animatable.AnimateToAsync(motion, 100,
 | `DampingRatio` | `double`（get/set） | 1 | 阻尼比：< 1 欠阻尼（回弹过冲），= 1 临界阻尼（不过冲） |
 | `Stiffness` | `double`（get/set） | 1500 | 刚度：越大越快 |
 | `VisibilityThreshold` | `T?`（get） | `default`（视为未设置） | 各分量距离与速度低于该阈值时判定结束；阈值越松结束越早 |
+| `UseFloatPrecision` | `bool`，初始化时指定 | `false` | 在 Double 属性上按 Compose Float 参数、整数毫秒、位移和速度取样。FloatConverter 始终使用此路径 |
 
 `Spring` 静态常量：
 

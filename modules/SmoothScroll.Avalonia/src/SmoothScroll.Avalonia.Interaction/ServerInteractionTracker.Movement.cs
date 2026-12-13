@@ -23,6 +23,9 @@ internal partial class ServerInteractionTracker
 
     internal bool HasScrollParticipant => _movementParticipant is not null;
 
+    internal VerticalScrollFling? CreateVerticalFling(Vector velocity) =>
+        velocity.X == 0 && velocity.Y != 0 ? _movementParticipant?.CreateVerticalFling(velocity.Y) : null;
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -185,7 +188,8 @@ internal partial class ServerInteractionTracker
     /// </summary>
     internal Vector3D ApplyScrollDelta(Vector3D delta, ScrollMovementSource source, int requestId,
         bool allowOverscroll = false, double elapsedSeconds = 0,
-        Vector3D velocity = default, Vector3D decayedVelocity = default, bool isManipulation = false)
+        Vector3D velocity = default, Vector3D decayedVelocity = default, bool isManipulation = false,
+        double? unconsumedTolerance = null)
     {
         var participant = _movementParticipant;
         var context = new ScrollMovementContext(delta.Y, velocity.Y, Position.Y,
@@ -233,8 +237,10 @@ internal partial class ServerInteractionTracker
         }
         // A participant can keep moving at a stationary body boundary. Preserve the same decay
         // until the entire transaction is exhausted, rather than stopping at the body's edge.
-        var nextYVelocity = participant is null ? y.Velocity
-            : preConsumed + selfConsumed + postConsumed == 0 ? 0 : decayedVelocity.Y;
+        var stopped = unconsumedTolerance is { } tolerance
+            ? Math.Abs(remaining) > tolerance
+            : preConsumed + selfConsumed + postConsumed == 0;
+        var nextYVelocity = participant is null ? y.Velocity : stopped ? 0 : decayedVelocity.Y;
         return new(x.Velocity, nextYVelocity, 0);
 
         (double Position, double Velocity) MoveAxis(double start, double movement, double initialVelocity,

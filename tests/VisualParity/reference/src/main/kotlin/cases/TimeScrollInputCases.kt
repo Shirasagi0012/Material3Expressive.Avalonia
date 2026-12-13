@@ -15,9 +15,11 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.text.TextLayoutResult
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
-@Serializable data class TimeScrollInputConfig(val action:String="touch",val minute:Boolean=false,val clock24:Boolean=true,val rtl:Boolean=false)
+@Serializable data class TimeScrollInputConfig(val action:String="touch",val minute:Boolean=false,val clock24:Boolean=true,val rtl:Boolean=false,val fixedPeriodColors:Boolean=false)
 @ParitySuite("time-scroll-input")
 class TimeScrollInputCases {
     @ParityScenario("input") suspend fun capture(writer:CaptureWriter) {
@@ -51,6 +53,23 @@ class TimeScrollInputCases {
                 .get(if(c.minute)1 else 0) // declaration order: hour, minute; RTL reverses physical position
             val coordinate=coordinates(active())
             val center=coordinate.localToRoot(Offset(coordinate.size.width/2f,coordinate.size.height/2f))
+            fun labels(node:Any, count:Iterator<Int>):List<ProbePoint> {
+                val config=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val layouts=mutableListOf<TextLayoutResult>()
+                config?.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                val own=layouts.filter { it.layoutInput.text.text.none(Char::isDigit) }.map { layout ->
+                    val style=layout.layoutInput.style
+                    val label=layout.layoutInput.text.text
+                    ProbePoint(if(label==":")"separator" else "period-${count.next()}","text","picker",
+                        probe.geometry(coordinates(node)).filter { it.name=="box" }+listOf(
+                            text("content",label,"text","time.label.content"),
+                            number("baseline",layout.firstBaseline.roundToInt()/d.toDouble(),"dip",category="text",definition="time.label.first-baseline"),
+                            number("weight",(style.fontWeight?.weight?:400).toDouble(),"weight",category="text",definition="time.label.weight"),
+                            number("fontSize",style.fontSize.value.toDouble(),"sp",category="text",definition="time.label.font-size")))
+                }
+                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
+                return own+children.flatMap { labels(checkNotNull(it), count) }
+            }
             fun sample(id:String) {
                 val field=active()
                 val semantics=parity.field(field,"_semanticsConfiguration") as SemanticsConfiguration
@@ -59,7 +78,8 @@ class TimeScrollInputCases {
                         number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                         number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"))),
                     ProbePoint("field","scroll-field","picker",probe.geometry(coordinates(field))+listOf(
-                        number("targetPage",semantics[SemanticsProperties.ProgressBarRangeInfo].current.toDouble(),"index",definition="scroll-field.target-page"))))))
+                        number("targetPage",semantics[SemanticsProperties.ProgressBarRangeInfo].current.toDouble(),"index",definition="scroll-field.target-page"))))+
+                    if(c.fixedPeriodColors) labels(checkNotNull(parity.field(checkNotNull(probe.coordinates),"layoutNode")), (0..1).iterator()) else emptyList()))
             }
             sample("initial")
             for(time in 16000L..1280000L step 16000L) {

@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.ViewConfiguration
@@ -65,6 +66,7 @@ class CarouselCases {
             var distanceConsumed=0f
             var focusAccepted=false
             var focusedIndex=-1
+            lateinit var focusManager:FocusManager
             lateinit var scope:CoroutineScope
             lateinit var fling:TargetedFlingBehavior
             var radius by mutableStateOf(c.radius)
@@ -73,6 +75,7 @@ class CarouselCases {
             var enabled by mutableStateOf(c.action!="semantics-disabled" && c.action!="wheel-disabled" && c.action!="key-disabled" && c.action!="focus-disabled" && c.action!="focus-shrink-disabled")
             host.mount {
                 scope=rememberCoroutineScope()
+                focusManager=LocalFocusManager.current
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -89,7 +92,7 @@ class CarouselCases {
                                 val shape=if(shapeKind=="none")RoundedCornerShape(radius.toFloat().dp) else carouselTestShape(shapeKind)
                                 var itemModifier=if(c.autoHeight)Modifier.fillMaxWidth().height(if(index<10)40.dp else 90.dp) else Modifier.fillMaxSize()
                                 if(c.action.startsWith("key-") || c.action.startsWith("focus-"))itemModifier=itemModifier.focusRequester(requesters[index]).focusable()
-                                if(c.action.startsWith("nav-") && (c.action!="nav-sparse" || index%3==0))
+                                if(c.action.startsWith("nav-") && (!c.action.endsWith("-sparse") || index%3==0))
                                     itemModifier=itemModifier.focusRequester(requesters[index]).onFocusChanged { if(it.isFocused)focusedIndex=index }.focusable()
                                 if(c.border>0)itemModifier=itemModifier.maskBorder(BorderStroke(c.border.toFloat().dp,Color.Black),shape)
                                 Canvas(itemModifier.maskClip(shape)) {
@@ -199,10 +202,17 @@ class CarouselCases {
                 for(time in 16000L..1280000L step 16000L) {
                     host.advanceTo(time)
                     if(time==16000L || time==336000L || time==656000L || time==976000L) {
-                        val backwards=c.action=="nav-reverse" && time>=656000L
-                        val key=if(c.action!="nav-next")Key.Tab else if(c.rtl)Key.DirectionLeft else Key.DirectionRight
-                        host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown,isShiftPressed=backwards));host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp,isShiftPressed=backwards))
-                        host.scheduler.runCurrent();writer.record(time,"input","focus navigation $key")
+                        val backwards=(c.action=="nav-reverse" || c.action.startsWith("nav-move")) && time>=656000L
+                        if(c.action.startsWith("nav-move")) {
+                            val direction=if(c.rtl!=backwards)FocusDirection.Left else FocusDirection.Right
+                            focusManager.moveFocus(direction)
+                            writer.record(time,"input","move focus $direction")
+                        } else {
+                            val key=if(c.action!="nav-next")Key.Tab else if(c.rtl)Key.DirectionLeft else Key.DirectionRight
+                            host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown,isShiftPressed=backwards));host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp,isShiftPressed=backwards))
+                            writer.record(time,"input","focus navigation $key")
+                        }
+                        host.scheduler.runCurrent()
                     }
                     host.frame(time)
                     if(time<=96000L || time%80000L==0L || time==336000L || time==656000L || time==976000L)sample("time-$time")

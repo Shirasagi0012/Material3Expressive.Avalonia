@@ -20,8 +20,8 @@ public partial class MaterialTextBlock
     }
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
-    private bool Centered => MaterialText.GetStyle(this)?.LineHeight is not null;
-    private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline)
+    private bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
+    private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline)
     {
         public double Bottom => Top + Height;
     }
@@ -46,6 +46,23 @@ public partial class MaterialTextBlock
             // Like SkikoParagraph, impose MaxLines first. Clip is a paint constraint.
             _constraint = original.WithHeight(double.PositiveInfinity);
             var layout = base.CreateTextLayout(text);
+            var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+            var overrides = !empty && _textRuns is not { Count: > 0 } && text is not null
+                ? FallbackWeights.Resolve(layout, text, null, typeface, [])
+                : null;
+            if (overrides is not null)
+            {
+                layout.Dispose();
+                layout = LayoutWithFallback();
+            }
+            TextLayout LayoutWithFallback()
+            {
+                var size = GetMaxSizeFromConstraint();
+                return new TextLayout(text, typeface, FontSize, Foreground,
+                    IsMeasureValid ? TextAlignment : TextAlignment.Left, TextWrapping, TextTrimming,
+                    TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
+                    FontFeatures, overrides);
+            }
             var boxes = MeasureLines(layout, scale, empty);
             if (boxes is null && double.IsFinite(original.Height))
             {
@@ -59,7 +76,7 @@ public partial class MaterialTextBlock
                 // Let Avalonia collapse its own last visible line at the equivalent native boundary.
                 _constraint = original.WithHeight(boxes[count].NativeTop);
                 layout.Dispose();
-                layout = base.CreateTextLayout(text);
+                layout = overrides is null ? base.CreateTextLayout(text) : LayoutWithFallback();
                 boxes = MeasureLines(layout, scale, empty);
             }
             _boxes = boxes;
@@ -74,11 +91,25 @@ public partial class MaterialTextBlock
         var centered = Centered;
         var requested = (float)LineHeight * scale;
         var boxes = new LineBox[layout.TextLines.Count];
+        // SkParagraph seeds each untrimmed line with the paragraph's default
+        // face. A fallback run can raise its ascent without lowering its descent.
+        // The seed distributes leading from the rounded natural font height,
+        // while actual shaped runs use their unrounded metrics.
+        var defaultSize = (float)FontSize * scale;
+        var primary = SkiaTypefaceMetrics.For(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch).GlyphTypeface);
+        var defaultA = (float)primary.Ascent * defaultSize;
+        var defaultD = (float)primary.Descent * defaultSize;
+        var centeredHeight = centered && requested > defaultSize && float.IsFinite(requested);
+        var extra = centeredHeight
+            ? (requested - MathF.Floor(defaultA + defaultD + (float)primary.Leading * defaultSize + .5f)) / 2
+            : 0;
+
         double nativeTop = 0, top = 0;
         for (var i = 0; i < boxes.Length; i++)
         {
             var line = layout.TextLines[i];
-            float ascent = 0, descent = 0, rawAscent = 0;
+            var ascent = centeredHeight && defaultA > 0 ? defaultA + extra : 0;
+            var descent = centeredHeight && defaultA > 0 ? defaultD + extra : 0;
             var found = false;
             foreach (var run in line.TextRuns)
             {
@@ -91,12 +122,15 @@ public partial class MaterialTextBlock
                 }
                 else if (run is DrawableTextRun) return null;
             }
-            if (!found && !Include(SkiaTypefaceMetrics.For(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch)
-                    .GlyphTypeface), (float)FontSize * scale)) return null;
+            if (!found && !Include(primary, defaultSize)) return null;
 
             var height = Math.Floor((double)ascent + descent + .5);
-            var baseline = empty ? rawAscent : height - descent;
-            boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale);
+            // Empty paragraphs expose alphabeticBaseline without rounding.
+            var baseline = empty ? defaultA + extra : (float)(height - descent);
+            // SkParagraph draws at the rounded alphabetic baseline. Its public
+            // line metric is rounded height minus descent, which can differ by a pixel.
+            var drawBaseline = centeredHeight ? MathUtils.RoundToInt(ascent) : baseline;
+            boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale);
             top += height / scale;
             nativeTop += line.Height;
 
@@ -129,9 +163,6 @@ public partial class MaterialTextBlock
                 }
                 ascent = Math.Max(ascent, trim && i == 0 ? naturalA : runA);
                 descent = Math.Max(descent, trim && i == boxes.Length - 1 ? naturalD : runD);
-                // Empty paragraphs expose alphabeticBaseline rather than a rounded line baseline.
-                var extraTop = trim ? 0 : (requested - MathF.Floor(a + d + leading + .5f)) / 2;
-                rawAscent = Math.Max(rawAscent, a + extraTop);
                 return true;
             }
         }
@@ -163,7 +194,7 @@ public partial class MaterialTextBlock
         {
             var line = TextLayout.TextLines[i];
             var box = _boxes[i];
-            line.Draw(context, new Point(origin.X, y + box.Top + box.Baseline - line.Baseline));
+            line.Draw(context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
         }
     }
 

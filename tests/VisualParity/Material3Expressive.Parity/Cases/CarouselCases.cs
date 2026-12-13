@@ -69,7 +69,7 @@ public sealed class CarouselCases
         {
             carousel.ItemsSource = Enumerable.Range(0, c.Count).ToArray();
             carousel.ItemTemplate = new FuncDataTemplate<int>((index, _) => new Marker(index)
-            { Tag = index, Height = c.AutoHeight ? index < 10 ? 40 : 90 : double.NaN, Focusable = c.Action.StartsWith("nav-") && (c.Action != "nav-sparse" || index % 3 == 0) });
+            { Tag = index, Height = c.AutoHeight ? index < 10 ? 40 : 90 : double.NaN, Focusable = c.Action.StartsWith("nav-") && (!c.Action.EndsWith("-sparse") || index % 3 == 0) });
         }
         else foreach (var item in items) carousel.Items.Add(item);
         host.Mount(new Grid { Margin = new Thickness(24), Children = { carousel } }); host.Frame(0);
@@ -168,12 +168,21 @@ public sealed class CarouselCases
                 host.AdvanceTo(time);
                 if (time is 16000 or 336000 or 656000 or 976000)
                 {
-                    var backwards = c.Action == "nav-reverse" && time >= 656000;
-                    var key = c.Action != "nav-next" ? Key.Tab : c.Rtl ? Key.Left : Key.Right;
-                    var modifiers = backwards ? RawInputModifiers.Shift : RawInputModifiers.None;
-                    host.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
-                    host.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
-                    writer.Record(time, "input", $"focus navigation {key}");
+                    var backwards = (c.Action == "nav-reverse" || c.Action.StartsWith("nav-move")) && time >= 656000;
+                    if (c.Action.StartsWith("nav-move"))
+                    {
+                        var direction = c.Rtl != backwards ? NavigationDirection.Left : NavigationDirection.Right;
+                        carousel.TryMoveFocus(direction);
+                        writer.Record(time, "input", $"move focus {direction}");
+                    }
+                    else
+                    {
+                        var key = c.Action != "nav-next" ? Key.Tab : c.Rtl ? Key.Left : Key.Right;
+                        var modifiers = backwards ? RawInputModifiers.Shift : RawInputModifiers.None;
+                        host.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+                        host.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+                        writer.Record(time, "input", $"focus navigation {key}");
+                    }
                 }
                 host.Frame(time);
                 if (time <= 96000 || time % 80000 == 0 || time is 336000 or 656000 or 976000) Sample($"time-{time}");
@@ -367,7 +376,7 @@ public sealed class CarouselFocusSearchCases
     {
         foreach (var variant in Enum.GetNames<CarouselVariant>())
         foreach (var rtl in new[] { false, true })
-        foreach (var action in new[] { "nav-next", "nav-tab", "nav-reverse", "nav-sparse" })
+        foreach (var action in new[] { "nav-next", "nav-tab", "nav-reverse", "nav-sparse", "nav-move", "nav-move-sparse" })
         {
             var id = $"{variant.ToLowerInvariant()}.{(rtl ? "rtl" : "ltr")}.{action}";
             yield return new(id, id, new(variant, rtl, Count: 50, Radius: 0, Action: action, ObserveRealization: true));

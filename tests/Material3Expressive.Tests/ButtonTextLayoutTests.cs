@@ -68,6 +68,7 @@ public class ButtonTextLayoutTests
             button.Content = "Updated";
             window.UpdateLayout();
             Assert.Same(originalLabel, presenter.Child);
+            Assert.IsType<MaterialTextBlock>(originalLabel);
             Assert.Equal("Updated", originalLabel.Text);
 
             var ancestorContent = new Border { Width = 70, Height = 30 };

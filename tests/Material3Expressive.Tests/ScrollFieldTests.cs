@@ -75,6 +75,42 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
+    public void SavedStateTracksVirtualPagesAndIgnoresDetachedOwners()
+    {
+        var saved = new PagerSaveState();
+        var state = new ScrollFieldState(7, 2);
+        var field = new ScrollField { State = state, Width = 120, Height = 200, SavedState = saved };
+        var window = Show(field);
+        try
+        {
+            state.BeginDrag();
+            state.Consume(1.25f * state.PageSize);
+            Assert.Equal(100_000, saved.PageCount);
+            Assert.Equal(state.CapturePosition(), new ScrollFieldPosition(saved.Page, saved.OffsetFraction));
+            window.Content = null; Flush(window);
+            var position = state.CapturePosition();
+            state.SelectedOption = 0;
+            Assert.Equal(position.Page, saved.Page);
+            var receiving = new ScrollFieldState(5);
+            var replacement = new ScrollField { State = receiving, Width = 100, Height = 220, SavedState = saved };
+            window.Content = replacement; Flush(window);
+            Assert.Equal(position, receiving.CapturePosition());
+            Assert.Equal(position.Page % 5, receiving.SelectedOption);
+            Assert.False(receiving.IsScrollInProgress);
+            receiving.BeginDrag();
+            var incoming = new PagerSaveState(9, .25f, 100);
+            replacement.SavedState = incoming;
+            Assert.False(receiving.IsScrollInProgress);
+            Assert.Equal(new ScrollFieldPosition(9, .25f), receiving.CapturePosition());
+            Assert.Equal(100_000, incoming.PageCount);
+            receiving.SelectedOption = 3;
+            Assert.Equal(8, incoming.Page);
+            Assert.Equal(position.Page, saved.Page);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void InvalidCountIsRejectedAndUnmountedAssignmentClamps()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ScrollFieldState(0));
@@ -146,6 +182,31 @@ public class ScrollFieldTests
         Assert.Equal(1, state.SelectedOption); Assert.False(state.IsScrollInProgress); Assert.True(field.IsFocused);
         window.Close();
     }
+    [AvaloniaFact]
+    public void AnimatedPageSelectionJoinsTheFrameThatCrossedTheMidpoint()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(12, 10);
+        var field = new ScrollField { State = state, Width = 100, Height = 120 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var target = field.GetVisualDescendants().OfType<ScrollFieldNumber>().Single(n => n.Index == 11);
+            _ = state.AnimateScrollToOptionAsync(11);
+            Advance(clock, window, 0, 64);
+            Assert.True(target.IsSelected);
+            Assert.Equal(45, target.FontSize);
+            Advance(clock, window, 64, 80);
+            Assert.Equal(45, target.FontSize);
+            Advance(clock, window, 80, 96);
+            // Fixed Core time-scroll-input.key.12h.rtl selects at 64ms and
+            // paints its first non-initial typography sample at 96ms.
+            Assert.InRange(target.FontSize, 45.01, 56.99);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ProgrammaticAnimationExposesTargetAndCanBeReversed()
     {
@@ -231,6 +292,36 @@ public class ScrollFieldTests
         Advance(clock, window, 0, 800); Assert.Equal(0, field.State.SelectedOption);
         window.Close();
     }
+    [AvaloniaFact]
+    public void ReplacementWhileDetachedRebuildsOptionsEvenAtTheSameVirtualPage()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new ScrollFieldState(4, 0);
+        var next = new ScrollFieldState(3, 2);
+        Assert.Equal(first.CurrentPage, next.CurrentPage);
+        var field = new ScrollField { State = first, Width = 120, Height = 160 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            window.Content = null;
+            field.State = next;
+            window.Content = field;
+            Flush(window);
+
+            var panel = field.GetVisualDescendants().OfType<ScrollFieldPanel>().Single();
+            var pages = panel.Children.Cast<ClickableSurface>().ToArray();
+            Assert.Equal(2, pages.Select(p => (ScrollFieldNumber)p.Content!).Single(n => n.IsSelected).Index);
+            var following = pages.Single(p => ((ScrollFieldNumber)p.Content!).Index == 0);
+            ControlAutomationPeer.CreatePeerForElement(following)!.GetProvider<IInvokeProvider>()!.Invoke();
+            Assert.Equal(next.CurrentPage - 2, next.TargetPage);
+            Advance(clock, window, 0, 800);
+            Assert.Equal(0, next.SelectedOption);
+            Assert.Equal(0, first.SelectedOption);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void StateReplacementAndDetachCancelOnlyOwnedAnimation()
     {
@@ -344,6 +435,47 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
+    public void ShrinkingNumberRestoresTheSamePixelsAsItsOriginalFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new ScrollFieldNumber
+        {
+            Index = 7, FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            SelectedContentColor = Colors.Black, UnselectedContentColor = Colors.Blue
+        };
+        var host = new Material3Expressive.Foundation.MaterialCenter
+        {
+            Width = 200, Height = 120, Child = item
+        };
+        var window = Show(host);
+        try
+        {
+            window.Width = 200; window.Height = 120; window.SetRenderScaling(4);
+            Flush(window);
+            clock.SendFrame(TimeSpan.Zero);
+            byte[] Capture()
+            {
+                using var frame = window.CaptureRenderedFrame()!;
+                using var pixels = frame.Lock();
+                var data = new byte[pixels.RowBytes * pixels.Size.Height];
+                System.Runtime.InteropServices.Marshal.Copy(pixels.Address, data, 0, data.Length);
+                return data;
+            }
+            var rest = Capture();
+            item.IsSelected = true;
+            for (var ms = 16; ms <= 640; ms += 16)
+            {
+                if (ms == 80) item.IsSelected = false;
+                clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window);
+                if (ms == 80) Assert.False(Capture().AsSpan().SequenceEqual(rest));
+                else if (ms == 640) Assert.True(Capture().AsSpan().SequenceEqual(rest));
+                else window.CaptureRenderedFrame()?.Dispose();
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void NumberItemLocalizesDigitsAndReversesItsSelectionAnimation()
     {
         using var clock = new MotionTestClockScope();
@@ -362,17 +494,23 @@ public class ScrollFieldTests
                     weights.Add(number.FontWeight);
             };
             number.IsSelected = true;
-            Assert.Equal(FontWeight.Medium, number.FontWeight);
-            Advance(clock, window, 0, 80);
+            Assert.Equal(FontWeight.Normal, number.FontWeight);
+            Advance(clock, window, 0, 64);
             Assert.True(number.FontSize > 45);
             number.IsSelected = false;
+            Advance(clock, window, 64, 80);
+            // Fixed Core scroll-field-number.dynamic.ar-eg.reverse at 48, 64 and 80 ms.
+            Assert.Equal([408, 428, 450], weights.Select(weight => (int)weight));
+            Advance(clock, window, 80, 160);
+            Assert.Equal((FontWeight)415, number.FontWeight);
+            Advance(clock, window, 160, 880);
             Assert.Equal(FontWeight.Normal, number.FontWeight);
-            Advance(clock, window, 80, 880);
-            Assert.Equal([FontWeight.Medium, FontWeight.Normal], weights);
+            Assert.All(weights, weight => Assert.InRange((int)weight, 400, 500));
             Assert.Equal(45, number.FontSize); Assert.Equal(Colors.Blue, ((ISolidColorBrush)number.Foreground!).Color);
             number.Index = 2026; Assert.Equal("٢٠٢٦", number.Text);
             window.Content = null; Flush(window); number.IsSelected = true;
             window.Content = number; Flush(window); Assert.Equal(57, number.FontSize);
+            Assert.Equal(FontWeight.Medium, number.FontWeight);
             window.Close();
         }
         finally { CultureInfo.CurrentCulture = previous; }

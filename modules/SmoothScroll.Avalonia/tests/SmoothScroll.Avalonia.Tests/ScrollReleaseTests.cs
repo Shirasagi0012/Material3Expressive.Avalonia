@@ -12,6 +12,73 @@ namespace SmoothScroll.Avalonia.Tests;
 [Collection(nameof(TestApplication))]
 public sealed class ScrollReleaseTests
 {
+    [AvaloniaTheory]
+    [InlineData("boundary")]
+    [InlineData("finish")]
+    [InlineData("interrupt")]
+    public void VerticalTrajectoryUsesRemainingVelocityAndOnlyAdvancesOnNewFrames(string end)
+    {
+        using var host = new Host();
+        var clock = new FrameTime();
+        var participant = new Participant { Clock = clock };
+        if (end == "boundary") host.Tracker.MaxPosition = new Vector3D(0, 5.7, 0);
+        (double Consumed, double Available)? post = null;
+        host.Tracker.ConfigureVerticalScroll(new Factory(participant), null,
+            (_, _) => Task.FromResult(100d), (consumed, available, _) =>
+            {
+                post = (consumed, available);
+                return Task.FromResult(0d);
+            });
+        host.Tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        host.Tracker.StartInertia(new Point(0, 400), false);
+        host.Render();
+        Assert.Equal(300, participant.ReleaseSpeed);
+        Assert.Empty(participant.Results);
+        clock.Now = 16;
+        host.Render();
+        host.Render();
+        Assert.Equal(0, Assert.Single(participant.Results).Requested);
+        Assert.Null(post);
+
+        clock.Now += 20;
+        host.Render();
+        Assert.Equal(5.94, participant.Results[^1].Requested, 10);
+        if (end == "boundary")
+        {
+            Assert.Equal(5.7, host.Tracker.Position.Y);
+            Assert.Equal((6d, 294d), post);
+            Assert.Equal(1, participant.IdleCount);
+            return;
+        }
+
+        Assert.Null(post);
+        if (end == "interrupt")
+        {
+            host.Tracker.ApplyWheelDelta(new Vector(0, 10), false);
+            host.Render();
+        }
+        clock.Now += 1100;
+        host.Render();
+        if (end == "interrupt")
+        {
+            Assert.Null(post);
+            Assert.Equal(15.94, host.Tracker.Position.Y, 10);
+        }
+        else
+        {
+            Assert.Equal((300d, 0d), post);
+            Assert.Equal(150, host.Tracker.Position.Y);
+            Assert.Equal(1, participant.IdleCount);
+        }
+    }
+
+    private sealed class FrameTime : TimeProvider
+    {
+        internal long Now;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Now;
+    }
+
     [AvaloniaFact]
     public void PostFlingReceivesActualBoundaryRemainderAfterMovementAndBeforeIdle()
     {
@@ -364,6 +431,35 @@ public sealed class ScrollReleaseTests
         Assert.Equal(0, host.Owner.IdleCount);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ParticipantCancellationAbortsTheReleaseButAFaultStillSurfaces(bool cancel)
+    {
+        using var host = new Host();
+        var completion = new TaskCompletionSource<double>();
+        Exception? reported = null;
+        host.Tracker.ScrollReleaseFailed += (_, error) => reported = error;
+        host.Tracker.ConfigureVerticalScroll(new Factory(new()), canConsumeAtBoundary: null,
+            preFling: (_, _) => completion.Task);
+        host.Tracker.StartInertia(new Point(0, 400), false);
+        host.Render();
+
+        // The participant can be superseded by its own state change while the
+        // tracker is still active. A fault carrying the same exception is a failure.
+        var failure = new OperationCanceledException("fault");
+        if (cancel) completion.SetCanceled();
+        else completion.SetException(failure);
+        host.Render();
+        if (cancel) Assert.Null(reported);
+        else Assert.Same(failure, reported);
+        Assert.Empty(host.Owner.InertiaVelocities);
+
+        host.Tracker.ApplyWheelDelta(new Vector(0, 10), false);
+        host.Render();
+        Assert.Equal(10, host.Tracker.Position.Y);
+    }
+
     [AvaloniaFact]
     public void CallbackFailureIsReportedAndDoesNotFallThroughToInertia()
     {
@@ -419,6 +515,17 @@ public sealed class ScrollReleaseTests
         internal int IdleCount;
         internal int DetachCount;
         internal Action? Publish;
+        internal TimeProvider? Clock;
+        internal double ReleaseSpeed;
+        public VerticalScrollFling? CreateVerticalFling(double velocity)
+        {
+            ReleaseSpeed = velocity;
+            return Clock is null ? null : new(Clock, TimeSpan.FromSeconds(1), .125, elapsed =>
+            {
+                var seconds = elapsed.TotalSeconds;
+                return (velocity * seconds * (1 - seconds / 2), velocity * (1 - seconds));
+            });
+        }
         public double PreScroll(in ScrollMovementContext context) => 0;
         public double PostScroll(in ScrollMovementContext context, double selfConsumed) => 0;
         public void OnScrollCompleted(in ScrollMovementResult result) { Results.Add(result); Publish?.Invoke(); }

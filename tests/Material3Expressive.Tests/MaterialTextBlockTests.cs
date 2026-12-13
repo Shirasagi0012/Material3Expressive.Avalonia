@@ -41,6 +41,93 @@ public class MaterialTextBlockTests
     }
 
     [AvaloniaFact]
+    public void NumericFallbackRechecksTheSystemFaceAfterAnIntermediateWeight()
+    {
+        var block = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto, Roboto, $Default"),
+            Text = "۰۷", FontSize = 57
+        };
+        foreach (var weight in new[] { 400, 450, 499, 500, 400 })
+        {
+            block.FontWeight = (FontWeight)weight;
+            block.Measure(Size.Infinity);
+            var run = block.TextLayout.TextLines[0].TextRuns.OfType<Avalonia.Media.TextFormatting.ShapedTextRun>().First();
+            var actual = run.ShapedBuffer.GlyphTypeface;
+            using var style = new SkiaSharp.SKFontStyle(weight, 5, SkiaSharp.SKFontStyleSlant.Upright);
+            // The installed fallback family varies by platform. Match against its
+            // available faces, independently of Avalonia's script-bucket cache.
+            var fallback = run.Properties!.Typeface.FontFamily;
+            using var expected = SkiaSharp.SKFontManager.Default.MatchFamily(fallback.Name, style);
+            Assert.True(expected is not null && expected.FontWeight == (int)actual.Weight,
+                $"Request {weight} resolved to {actual.FamilyName} {(int)actual.Weight}. " +
+                $"Source {fallback}, system match {expected?.FamilyName} {expected?.FontWeight}.");
+        }
+    }
+
+    [AvaloniaFact]
+    public void InheritedRoleKeepsTheLineHeightPolicyAndWithdrawsItOnReparenting()
+    {
+        var label = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, Text = "AM"
+        };
+        var parent = new Border { Child = label };
+        MaterialText.SetStyle(parent, new TextStyle { LineHeight = 32 });
+        parent.Measure(Size.Infinity);
+        Assert.Equal(32, label.LineHeight);
+        Assert.Equal(32, label.ParagraphHeight);
+        label.LineHeight = 29; // a standalone native line height uses Trim.Both
+        Assert.Equal(29, label.LineHeight);
+        label.Measure(Size.Infinity);
+        Assert.Equal(19, label.ParagraphHeight);
+        label.ClearValue(TextBlock.LineHeightProperty);
+        label.Measure(Size.Infinity);
+        Assert.Equal(32, label.ParagraphHeight);
+        parent.Child = null;
+        var other = new Border { Child = label };
+        TextBlock.SetLineHeight(other, 32);
+        other.Measure(Size.Infinity);
+        Assert.Equal(32, label.LineHeight);
+        Assert.Equal(19, label.ParagraphHeight);
+    }
+
+    [AvaloniaFact]
+    public void CenteredBoxRoundsOddPixelRemaindersTowardThePositiveAxis()
+    {
+        var content = new Border { Width = 9, Height = 13 };
+        var box = new Material3Expressive.Foundation.MaterialCenter { Child = content };
+        box.Measure(new Size(18, 26));
+        box.Arrange(new Rect(0, 0, 18, 26));
+        Assert.Equal(new Rect(5, 7, 9, 13), content.Bounds);
+        Assert.Equal(.75, Material3Expressive.Foundation.MathUtils.CenterOffset(18, 16.75, 4));
+    }
+
+    [AvaloniaFact]
+    public void CenteredLinesKeepTheRoundedDefaultDescentAlongsideTheShapedRun()
+    {
+        // Fixed Core SkParagraph, 45sp at 4x with the DisplayMedium role. The
+        // default font reserves 41 px below the baseline, including leading.
+        var block = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 180, Text = "07"
+        };
+        MaterialText.SetStyle(block, new TextStyle { LineHeight = 208 });
+        MaterialTextLayoutEventArgs? result = null;
+        block.TextLayoutChanged += (_, layout) => result = layout;
+        block.Measure(Size.Infinity);
+        Assert.Equal(208, result!.Size.Height);
+        Assert.Equal(167, result.FirstBaseline);
+        block.FontSize = 187.018173;
+        MaterialText.SetStyle(block, new TextStyle { LineHeight = 215.018173 });
+        block.Measure(Size.Infinity);
+        Assert.Equal(215, result!.Size.Height);
+        Assert.Equal(172.73637, result.FirstBaseline, 4);
+    }
+
+    [AvaloniaFact]
     public void ThemeLineHeightKeepsTheCenteredLineAndFixedParentOffsetsTheBaseline()
     {
         var block = new MaterialTextBlock

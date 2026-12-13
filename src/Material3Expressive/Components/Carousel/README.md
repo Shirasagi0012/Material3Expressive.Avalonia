@@ -86,6 +86,8 @@ nextPageCarousel.RestorePosition(saved);
 ```
 
 `CarouselPosition.Item` 为非负索引，`OffsetFraction` 为 -0.5 到 0.5 的有限 float；
+需要在重建页面时自动记住位置，可在视图模型持有 `Material3Expressive.Foundation.Input.PagerSaveState`，每个轮播单独创建一个，新旧视图依次绑定到同一个 `SavedState`。它随有效布局更新，使用 `JsonSerializer.Serialize` 可一并保存页码、偏移和当时的页数。要开始查看其他集合，换用全新实例。原有 `CarouselPosition` 格式保持有效。
+
 应用需要指定初始页内位置时可直接 `new CarouselPosition(3, .25f)`。
 集合为空时保留待恢复位置，首个非空布局按当前集合约束索引和边界；项目数来自目标控件，
 不会用保存时的数据集覆盖新的 ItemsSource。之后显式写 ScrollOffset 或导航会取代待恢复请求。
@@ -156,7 +158,9 @@ item.DrawInfo = null;
 
 ## 使用限制与注意事项
 
-经典容器支持触屏／笔拖动、水平滚轮、Tab / Shift+Tab、PageUp/PageDown 及程序导航，鼠标左键拖动不启用。原生滚轮事件采用当前平台的默认单位换算；设备专用触控板 Pan/惯性和嵌套滚动尚未实现。普通纵向滚轮不会改为横向浏览，鼠标用户也可用外部滑块绑定 `ScrollOffset` 或导航按钮。Tab / Shift+Tab 会逐页查找下一可聚焦内容，最多额外搜索两个视口的页数，找到后释放临时页并保留焦点页。到达边界后由窗口继续原生导航；内容自己的 TabIndex、导航组和已消费按键保持有效。此搜索不因 UserScrollEnabled=false 而关闭。固定 Core 桌面端不把左右键映射成默认焦点遍历，本地也不新增该映射。
+经典容器支持触屏／笔拖动、水平滚轮、Tab / Shift+Tab、PageUp/PageDown 及程序导航，鼠标左键拖动不启用。原生滚轮事件采用当前平台的默认单位换算；设备专用触控板 Pan/惯性和嵌套滚动尚未实现。普通纵向滚轮不会改为横向浏览，鼠标用户也可用外部滑块绑定 `ScrollOffset` 或导航按钮。Tab / Shift+Tab 会逐页查找下一可聚焦内容，最多额外搜索两个视口的页数，找到后释放临时页并保留焦点页。到达边界后由窗口继续原生导航；内容自己的 TabIndex、导航组和已消费按键保持有效。此搜索不因 UserScrollEnabled=false 而关闭。固定 Core 桌面端未给左右键设置默认焦点遍历，本地保持相同约定。
+
+已有项目持有焦点时，应用可调用 `carousel.TryMoveFocus(NavigationDirection.Left)`。Left、Right、Up、Down 使用屏幕物理方向，Next 和 Previous 按 Tab 顺序搜索。到达边界、没有合适目标或焦点在其他容器时返回 false。只在需要的按键或手柄命令中调用，避免接管文本编辑器等子控件已处理的输入。
 
 未创建的内容不能直接通过 Focus() 获得焦点，应先滚入。请勿在滚动方向无限测量的容器中使用。
 
@@ -185,3 +189,7 @@ double consumed = await carousel.AnimateScrollByAsync(120, cancellationToken: to
 窗口构造或数据绑定时可以调用 `await carousel.ScrollToItemAsync(240, token)`。它等待首次放置，再按当时的集合和视口定位，返回时可读取更新后的 CurrentItem。等待期间取消不会改变页码。同步 ScrollToItem 适用于已测量的轮播。Catalog 的万项虚拟列表在窗口构造时请求第 241 项。
 
 ScrollByAsync、AnimateScrollByAsync 和 StopScrollAsync 同样支持等待首次布局。AnimateScrollToItemAsync 对空集合或已位于目标且偏移为零立即完成，其余情况等到布局再计算预跳与动画。未挂载且以后不再显示的轮播，应取消调用方的令牌。
+
+### 可选预取
+
+对创建代价较高的数据模板，设置 `carousel.IsPrefetchEnabled = true` 可在滚动中提前准备和测量下一页，常驻布局以外最多多保留一页。模板及其绑定可能在页面显示前运行。只有正式放置后才会发布容器和接受键盘焦点。默认关闭，运行中可随时关闭以释放预留页。

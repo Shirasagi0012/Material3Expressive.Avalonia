@@ -17,6 +17,12 @@ namespace Material3Expressive.Components;
 /// <summary>A cyclic, vertically paged selection field. Give the field a finite height.</summary>
 public partial class ScrollField : TemplatedControl
 {
+    public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
+        AvaloniaProperty.Register<ScrollField, PagerSaveState?>(nameof(SavedState));
+    /// <summary>Optional application-owned state. Restore the saved page when supplied and
+    /// automatically keep the position up to date while this pager is active.</summary>
+    public PagerSaveState? SavedState { get => GetValue(SavedStateProperty); set => SetValue(SavedStateProperty, value); }
+
     public static readonly StyledProperty<ScrollFieldState?> StateProperty = AvaloniaProperty.Register<ScrollField, ScrollFieldState?>(nameof(State));
     public static readonly StyledProperty<IDataTemplate?> ItemTemplateProperty = AvaloniaProperty.Register<ScrollField, IDataTemplate?>(nameof(ItemTemplate));
     public static readonly StyledProperty<Func<int, string>?> OptionDescriptionProperty = AvaloniaProperty.Register<ScrollField, Func<int, string>?>(nameof(OptionDescription));
@@ -79,23 +85,49 @@ public partial class ScrollField : TemplatedControl
     private void AttachState(ScrollFieldState? state)
     {
         if (state is null) return;
-        state.Attach(this); state.LayoutChanged += InvalidatePages;
-        InvalidatePages();
+        state.Attach(this);
+        state.LayoutChanged += StateChanged;
+        if (SavedState is { PageCount: > 0 } saved) state.RestorePage(saved);
+        else StateChanged();
     }
     private void DetachState(ScrollFieldState? state)
     {
         if (state is null) return;
-        state.LayoutChanged -= InvalidatePages; state.Detach(this);
+        state.LayoutChanged -= StateChanged; state.Detach(this);
     }
     internal event Action? SelectionChanged;
+    // Theme setters can invalidate the panel before the state joins the visual tree.
+    // Only the attached state's own notifications may replace a saved position.
+    private void StateChanged()
+    {
+        if (State is { } state)
+        {
+            SavedState?.Save(state.CurrentPage, state.OffsetFraction, ScrollFieldState.PageCount);
+            _panel?.UpdateSelection(state);
+        }
+        InvalidatePages();
+    }
     private void InvalidatePages() { _panel?.InvalidateMeasure(); SelectionChanged?.Invoke(); }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == StateProperty && this.IsAttachedToVisualTree())
+        if (change.Property == StateProperty)
         {
-            CancelPointer(); DetachState(change.GetOldValue<ScrollFieldState?>());
-            _panel?.ClearPages(); AttachState(State);
+            if (this.IsAttachedToVisualTree())
+            {
+                CancelPointer();
+                DetachState(change.GetOldValue<ScrollFieldState?>());
+            }
+            // Detached panels retain their realized pages. Their option indices
+            // and click handlers both belong to the state that created them.
+            _panel?.ClearPages();
+            if (this.IsAttachedToVisualTree()) AttachState(State);
+        }
+        if (change.Property == SavedStateProperty && this.IsAttachedToVisualTree() &&
+            State is { } state && SavedState is { } saved)
+        {
+            if (saved.PageCount > 0) state.RestorePage(saved);
+            else StateChanged();
         }
         if (change.Property == ItemTemplateProperty) _panel?.ClearPages();
         if (change.Property == ItemHeightProperty || change.Property == ItemTemplateProperty ||
@@ -222,6 +254,15 @@ internal sealed class ScrollFieldPanel : Panel
     internal ScrollField? Owner { get; set; }
     private readonly Dictionary<int, (ClickableSurface View, ScrollFieldItem Item)> _pages = [];
     internal void ClearPages() { Children.Clear(); _pages.Clear(); InvalidateMeasure(); }
+
+    internal void UpdateSelection(ScrollFieldState state)
+    {
+        // Existing pages observe currentPage during composition, before the
+        // layout pass. A newly visible page starts with the current value below.
+        foreach (var (page, entry) in _pages)
+            entry.Item.SetSelected(page == state.CurrentPage);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Owner is not { State: { } state } owner || owner.ItemHeight <= 0) { ClearPages(); return default; }
@@ -255,7 +296,6 @@ internal sealed class ScrollFieldPanel : Panel
                 };
                 Children.Add(view); entry = (view, item); _pages.Add(page, entry);
             }
-            entry.Item.SetSelected(page == state.CurrentPage);
             entry.View.Height = (double)state.PageSize / density;
             entry.View.Measure(new(availableSize.Width, (double)state.PageSize / density));
         }
@@ -273,7 +313,7 @@ internal sealed class ScrollFieldPanel : Panel
         {
             var y = state.SnapPosition + (page - state.CurrentPage) * state.PageSize - offset;
             var width = Math.Min(finalSize.Width, entry.View.DesiredSize.Width);
-            var x = MathUtils.RoundToInt((float)(finalSize.Width - width) * density / 2) / (double)density;
+            var x = MathUtils.CenterOffset(finalSize.Width, width, density);
             entry.View.Arrange(new(x, (double)y / density, width, (double)state.PageSize / density));
         }
         state.OnPlaced(owner);
@@ -282,4 +322,7 @@ internal sealed class ScrollFieldPanel : Panel
 }
 
 // Clickable Box has bounded indication but does not clip its content like Surface does.
-internal sealed class ScrollFieldPage : ClickableSurface;
+internal sealed class ScrollFieldPage : ClickableSurface
+{
+    public ScrollFieldPage() => MaterialInteraction.GetOrCreate(this).LazyIndication = true;
+}

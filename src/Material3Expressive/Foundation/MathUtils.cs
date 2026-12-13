@@ -19,6 +19,10 @@ internal static class MathUtils
     /// <remarks>The scale must be finite and positive; the product must be finite and round to an <see cref="int"/>.</remarks>
     internal static int DipToPx(float dip, float layoutScale) => RoundToInt(dip * layoutScale);
 
+    /// <summary>Compose BiasAlignment.Center in DIP, with integer physical-pixel placement.</summary>
+    internal static double CenterOffset(double outer, double inner, double scale) =>
+        RoundToInt((DipToPx(outer, scale) - DipToPx(inner, scale)) / 2f) / scale;
+
     /// <summary>Converts px to DIP.</summary>
     /// <remarks><paramref name="layoutScale"/> must be finite and positive.</remarks>
     internal static double PxToDip(double px, double layoutScale) => px / layoutScale;

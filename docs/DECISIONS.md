@@ -388,7 +388,7 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 - 同一轮释放贯穿 pre-fling、正文惯性和 post-fling。先在 UI 上按序送达之前的位移，再等待 pre 消费速度，正文以余量启动惯性。碰边或自然衰减后排空最后的位移，再由内向外发出 `postFling(consumed, available, cancellationToken)`。consumed 只累计正文和更内层 post 的速度，各层完成后才进入 idle/settling。合成线程不等待 UI。新输入、取消、重配或卸载使旧事务失效；非法消费或异常由 UI 的 `ScrollReleaseFailed` 报告，无订阅者时重新抛出。原两参数重载及无消费者的直接路径继续可用。[SmoothScroll 的接口、来源及包迁移](../modules/SmoothScroll.Avalonia/README.md)
 - PullToRefresh 只自动接入唯一纵向物理视口，也支持显式策略。两种入口共用固定 `PullToRefresh.kt` 的 Float 像素距离、0.5 倍率、张力和严格越阈值规则。协议边界以 Double 钳制舍入误差，整笔消费返回原 Double 值。状态替换保留累积距离，取消旧本地操作；旧代次回调不能写入新状态。BottomSheet 用 post-fling 的实际余速吸附。FloatingToolbar 在与正文最近的共同视觉祖先处观察累计消费，用可用速度吸附，自身不消费位移。[释放生命周期](../tests/Material3Expressive.Tests/PullToRefreshReleaseLifetimeTests.cs) · [面板与正文滚动](../tests/Material3Expressive.Tests/BottomSheetScrollTests.cs)
 - PullToRefreshBox 向纵向 touch/pen 贡献固定 Core 的 18 DIP slop，首笔越阈值后投递剩余位移，断开时恢复属性原来源。已开始的拖动丢失捕获时，有异步释放消费者的视口按零速度释放，对应 Core `processDragCancel`。普通滚轮按固定 Core 的默认行为跳过 pre-fling，原生滚轮惯性沿用 §18 的桌面适配。
-- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；本地速度估计与正文惯性保留 SmoothScroll 实现。
+- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；速度仍由 SmoothScroll 估计。正文惯性原先沿用 SmoothScroll 指数衰减，纵向拖动范围由 [§50](#50-嵌套正文的纵向释放) 修订。
 
 ## 40. 应用默认排版使用自动行高
 
@@ -476,3 +476,50 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 固定译表 Lt.kt 的 TimePickerMinuteSuffix 只有 %d，桌面 formatString 仅替换带下标的参数。
 本轮授权按实际分钟数朗读，例 `45 min.`。窗格补回反引号函数名对应的 as、in、is 各 15 条文案。
 原调用不变，整组回退可撤销对应译表提交，不单独还原语言选择或别名数据。
+
+## 49. Double 属性上的 Compose Float 弹簧
+
+本轮授权决定。Avalonia 的 Crossfade 等入口接受 Double 规格，直接用默认 Double 求解会保留亚毫秒并改变中断时的速度。
+以两端 `SpringCases` 和 [刷新图层探针](../tests/VisualParity/Material3Expressive.Parity/Cases/PullToRefreshCases.cs) 为依据，
+可对源自 Compose Float 的属性使用 `ToAnimationSpec(useFloatPrecision: true)`。运行时通过
+`SpringSpec<T>.UseFloatPrecision` 复用 FloatConverter 的计算，仍保留 SpringSpec 身份和中断规则。
+按 Double 设计的现有入口保持原精度。删除显式选项即恢复原行为，不能用放宽测量精度代替。
+动画运行时的停止结果不变。公开签名只返回 Task 的组件需转换停止状态，例如
+[下拉刷新](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) 将中断转换为其原先承诺的任务取消。
+
+## 50. 嵌套正文的纵向释放
+
+本轮授权修订。原方案沿用 SmoothScroll 参数和合成时钟以便接续普通视口的触摸运动。
+固定 Core 的 `Scrollable.desktop.kt` 明确选择样条，`AbstractScrollableNode.kt` 中的
+`DefaultFlingBehavior.performFling` 以物理像素累积距离，超过半像素未消费即中止。
+原 `pull-refresh-host.reverse` 受绘制次数影响，停止在约 695 DIP，参考到达 880 DIP。
+
+- [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按累计位移取整，对应 `ScrollState` 的小数累积。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
+- 该规则适用于共享正文的 AppBar、下拉刷新、BottomSheet 和 FloatingToolbar。应用显式设置 `ScrollPresenter.ScrollInertiaDecayRate` 后仍走原路径。普通未连接视口、缩放、滚轮不受影响。回退可设置原默认值 0.865536561006143，或移除 Material 提供的采样函数。
+- 虚拟时间下同一时间戳的重复绘制不增加里程。三组双端用例核验连贯帧、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。
+
+## 51. 内嵌 Roboto 的中间字重（本轮授权）
+
+旧的数字项目直接切换字重，避免 Avalonia 12.1.5 把 499 解析到 Bold。用实际字库重现错误后，将字形选择移到持有三份静态文件的 [RobotoFontCollection](../modules/MaterialTypography.Roboto/RobotoFontCollection.cs)。固定 Core 的 `FontMatcher.kt` 对 400、500、700 三档先向 500 查找中间值，超过 500 时向上查找。只覆盖这个集合的 Roboto 名称。新增实体字重时同步更新 [边界测试](../tests/Material3Expressive.Tests/RobotoWeightTests.cs)，不改变系统字体和其他集合的匹配。
+
+[ScrollFieldNumber](../src/Material3Expressive/Components/ScrollField/README.md) 与 TimeScroll 恢复 `ScrollFieldDefaults.Item` 的连续插值。使用内嵌字体并请求非标准字重的外部调用方也会看到正确的 Medium 或 Bold。原先依赖具体静态文件时可直接指定 400、500 或 700。回退此批同时恢复数字项目的离散策略和 Avalonia 默认字形搜索。保留真实过渡字重与物理字形两套断言。
+
+## 52. 系统回退字体与数字绘制（本轮授权）
+
+Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹配的升级，`BuildTypefaceWithSynthesis` 可以把先前的相邻字形缓存为请求字重。固定 Core 的 Skiko 会在当前系统字体家族中重新查找最佳匹配。Windows 的 Segoe UI 在连续请求 400、450、499、500 时最后应取 600，曾仍取 400。
+
+[FallbackWeights](../src/Material3Expressive/Foundation/Typography/FallbackWeights.cs) 复用原编辑器基于可见区间纠正字形的处理。保留显示字符串、覆盖样式和实际字体家族，只有系统字体向 Skia 请求匹配的物理字重。内嵌字体由各自集合处理，普通纯文本也能按同样的规则重排。外部调用方可显式指定所需字体家族和物理字重。需要保留原生 `MaterialTextBlock` 排版时用 `UseNativeLineMetrics`。回退此批恢复原编辑器专用解析和原生回退规则。
+
+固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。数字启用该选项并将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
+
+## 53. Pager 的自动位置保存（本轮授权）
+
+原有手动快照已包含逻辑位置，但每次页面重建都要求业务代码订阅、保存并重新应用。固定 `CarouselState.Saver` 和 `DefaultPagerState.Saver` 的持久数据只有页码、Float 页内比例和当时的页数。恢复后由当前项目数或循环的 100,000 页取代原计数。
+
+[PagerSaveState](../src/Material3Expressive/Foundation/Input/PagerSaveState.cs) 由应用持有。给 [Carousel](../src/Material3Expressive/Components/Carousel/README.md) 或 [ScrollField](../src/Material3Expressive/Components/ScrollField/README.md) 的 `SavedState` 属性赋值即启用自动保存，计数为零代表尚无有效快照。不同页面使用各自的保存对象。控制器和模板不得保存用户输入、数据项、焦点、指针和运动速度到这个对象。应用负责决定保存位置和是否跨进程持久化。未设置属性的调用方保持原有行为。回退或禁用时使用原 `CapturePosition` 与对应的恢复接口，原有 JSON 格式不变。
+
+## 54. 排版角色的行距继承（本轮授权）
+
+之前用控件自身的 `MaterialText.Style` 区分指定排版角色和独立行高。固定 `Button.kt`、`ToggleButton.kt` 经 `ProvideContentColorTextStyle` 为后代提供同一角色。原本地标签可以继承 24 DIP 行高，但会裁掉行距。中文时段标签的 4 倍图在固定桌面端需要 24.5 DIP，原本地排版只保留 20.25 DIP。
+
+[MaterialText](../src/Material3Expressive/Foundation/Typography/MaterialText.cs) 将角色所指定的行高一并传递。只有与生效行高相同的投影才参与居中策略。控件的独立设置、重新挂载和继承撤销仍由原生优先级处理。自动按钮标签沿用普通文字的裁剪、回退和基线。回退可恢复原生标签及本地样式判定。按需保留原生行高见[文字迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。

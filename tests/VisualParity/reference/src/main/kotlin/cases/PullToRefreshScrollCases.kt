@@ -64,7 +64,7 @@ class PullToRefreshScrollCases {
                 change(33000,"disabled-input"){consumed=post(20f)}
             }
             change(161000,"release"){release()};at(176000,208000)
-            if(c.action=="detach")change(209000,"detach"){present=false}
+            if(c.action in listOf("detach","detach-commit"))change(209000,"detach"){present=false}
             at(240000,400000,800000)
             if(c.action=="callback"){
                 change(801000,"complete-refresh"){refreshing=false};at(816000,960000,1408000)

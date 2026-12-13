@@ -48,6 +48,10 @@ ScrollIntoView 在首次布局后同步创建目标容器；普通 ScrollToItem 
 
 Tab 搜索沿默认页范围逐次增加一页，上限是 `2 * max(1, viewport / (pageSize + spacing))`；成功或失败都同步释放临时范围。焦点本身使目标页保留。窗口继续处理搜索失败后的离开/回绕，RTL 的 Next/Previous 仍按逻辑页序。固定 Core `RootNodeOwner.skiko.kt` 只默认映射 Tab/Shift+Tab（以及 Enter/Exit），没有左右键映射。原先尝试给左右键默认移动的实验已按这份平台源码撤回，双端 `nav-next` 保留为无移动断言。
 
+本轮授权新增 `TryMoveFocus`。方向搜索按固定两端的 `TwoDimensionalFocusSearch.kt` 对物理矩形投影，比较轴向重叠、远边和截断后的加权距离。左右查找可申请临时页，上下只查已放置项。按 `LazyLayoutBeyondBoundsState.kt` 与 `PagerMeasure.kt`，视口前额外钉住的索引升序排列，依次从常驻页前沿向前放置。整个查询使用开始时的矩形，避免临时布局改变起点。焦点被其他代码转移时停止搜索。边界返回 false，外层窗口接管后续请求。
+
+程序式方向移动使用 Avalonia 的 Unspecified，不合成按键或激活键盘装饰。实体 Tab 继续使用 Tab，保留平台的可见焦点提示。三个 `nav-move` 系列场景 75 帧图像和观测全等。另测 `uncontained.ltr.nav-reverse` 的 Tab 值、页面和滚动位置相同，Avalonia 为可聚焦的普通 Control 添加了平台焦点框，固定 Core 的裸 focusable 没有这个框。本轮保留可访问性提示，应用自定义了焦点绘制时可给该内容指定自己的 `FocusAdorner`。
+
 **原生键盘导航**：Avalonia 12.1.5 公开 `IFocusManager.FindNextElement` 与实际窗口的 Tab 路径不同；在虚拟页中，前者可能返回回绕目标，后者找到页内目标。组件局部绑定内部 `KeyboardNavigationHandler.GetNext`，只查询目标，实际焦点仍由原生 Focus 建立；用 `DynamicDependency` 保留裁剪目标，缺失方法明确失败。查询期间内部面板临时使用 Contained 导航，结束即释放，不阻止窗口离开。这样保留 TabIndex、组内遍历、自定义导航与子控件消费键盘的能力，而不复制整套 Avalonia 导航。此内部依赖须随 Avalonia 升级重跑测试；不推广为全库公共抽象。
 
 首尾吸附位置随项目索引变化，不使用统一步长取代 `getSnapPositionOffset`。RTL 只翻转排列，不翻转内容内部绘图。模板独立承担遮罩与路径边框，不覆盖用户内容的变换。
@@ -84,11 +88,17 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 ## 3. 已确认决定与已知差异
 
-`CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。
+`CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。本轮授权的 `SavedState` 以 [PagerSaveState](../../Foundation/Input/PagerSaveState.cs) 保存同一份数据及当前页数。空集合、无效视口和待恢复期间禁止覆写，恢复仍由 `CarouselPanel` 根据首个有效策略定位。
 
 MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
 
-MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。自动预取、程序式二维焦点搜索与通用页状态保存仍属缺口。
+MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。
+
+### 预取（本轮授权）
+
+Core 的 `PrefetchScheduler.skiko.kt` 在桌面委托给 `NoOpPlatformPrefetchScheduler`，所以保持默认关闭。开启后按固定 `PagerState.kt` 的 `notifyPrefetch` 对超过半个物理像素且符合释放手势方向的滚动，越过已放置范围再取一页。MultiBrowse 和 Hero 的常驻范围各多两页，Uncontained 无额外常驻页。`PageRange` 同时用于布局、焦点和预取。桌面没有 Compose 的帧预算，按预计下一步能否到达页边缘选择 Background 或 Loaded，手势方向仅在本次释放期间有效。
+
+[CarouselPanel.Prefetch.cs](CarouselPanel.Prefetch.cs) 在逻辑树中准备和测量，不创建可见或可聚焦副本。方向、集合、约束或宿主改变时释放无效请求。到达预取页时重用原容器，放置后照常通知 Prepared。应用若依赖模板只在正常布局时创建，可保留默认值。测试覆盖反向、关闭、换源、卸载、准备期间取消及模板复用。
 
 `IScrollProvider` 将大、小增减都映射为一项分页，百分比映射到逻辑滚动范围。分页消费 Pager 的 `calculateDistanceTo`，与 CarouselState 程序导航的距离独立。禁用用户滚动隐藏该 provider，禁用控件拒绝操作。
 
@@ -103,7 +113,7 @@ MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使�
 
 ## 4. 验证入口
 
-`CarouselShapeTests` 和双端 `carousel-shape` 覆盖两轴、约束、粗描边及形状替换。CenteredHero、MultiBrowse 非对称圆角的边缘栅格曾超差。Uncontained 重复翻页、取消焦点导航和调整视口也需分开比较边缘与实际几何。MultiBrowse LTR 放大视口时正在进行的焦点导航曾有短暂位置差；跟踪 `CarouselCases` 的 grow 场景。
+`CarouselShapeTests` 和双端 `carousel-shape` 覆盖两轴、约束、粗描边及形状替换。本轮授权下复核 CenteredHero、MultiBrowse 的四个非对称圆角方向组合，原容差下均通过。MultiBrowse LTR 在焦点导航中放大视口，旧实现曾连续五帧偏移 0.5 至 0.75 DIP。固定 Core 的 `UpdatableAnimationState` 在 `afterFrame` 读取刚消费滚动的网格。本地先以 Normal 优先级结算这笔位移和剩余距离，再让 Render 布局更换吸附网格。回退该顺序会恢复上述中间帧偏移。`GrowingViewportDuringFocusUsesTheGridThatConsumedTheFrame` 固定了双端 grow 的连续位置及终点。Uncontained 重复翻页及取消焦点导航仍需区分边缘与实际几何。
 
 虚拟化的 `carousel.measuredPageIndices` 读取 Pager 实际测量的可见页与视口前后的额外页，排除已停用的组合槽。`carousel-focus-search` 检查稀疏可聚焦项以及两个视口的搜索上限。Uncontained 的焦点接受结果取决于目标页是否仍在活动页中；使用 `carousel-focus` 的 previous / reverse 复核。
 

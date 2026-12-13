@@ -17,7 +17,8 @@ internal sealed class InertiaState : InteractionTrackerState
         double scaleVelocity,
         Point scaleOrigin,
         int requestId,
-        bool allowOverscroll = false) : base(interactionTracker)
+        bool allowOverscroll = false,
+        VerticalScrollFling? fling = null) : base(interactionTracker)
     {
         _requestId = requestId;
         _handler = new CombinedInertiaHandler(
@@ -26,7 +27,8 @@ internal sealed class InertiaState : InteractionTrackerState
             scaleVelocity,
             scaleOrigin,
             requestId,
-            allowOverscroll);
+            allowOverscroll,
+            fling);
         EnterState();
     }
 

@@ -255,6 +255,30 @@ public sealed class TimeSideControlTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void PeriodPlacementPreservesLabelDirectionWhenTheOwnerChanges(bool scroll)
+    {
+        var picker = Create(scroll, false, false);
+        var window = Show(picker);
+        try
+        {
+            foreach (var flow in new[] { FlowDirection.LeftToRight, FlowDirection.RightToLeft, FlowDirection.LeftToRight })
+            {
+                picker.FlowDirection = flow;
+                Flush(window);
+                var group = picker.GetVisualDescendants().OfType<TimePeriodGroup>().Single();
+                var labels = group.GetVisualDescendants().OfType<MaterialTextBlock>().ToArray();
+                Assert.Equal(2, labels.Length);
+                Assert.All(labels, label => Assert.Equal(flow, label.FlowDirection));
+                Assert.True(labels[0].TranslatePoint(default, picker)!.Value.Y <
+                            labels[1].TranslatePoint(default, picker)!.Value.Y);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void VibrantContainedPeriodsUseTheirOwnSpacing_AndSurviveToggleRemoval(bool scroll)
     {
         var picker = Create(scroll, false, false);

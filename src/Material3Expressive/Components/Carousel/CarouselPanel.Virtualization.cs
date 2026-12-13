@@ -46,12 +46,17 @@ internal sealed partial class CarouselPanel
         return Enumerable.Range(first, last - first + 1);
     }
 
+    private (int First, int Last) PageRange(int[] visible)
+    {
+        if (visible.Length == 0) return (0, -1);
+        var beyond = _owner?.Variant == CarouselVariant.Uncontained ? 0 : 2;
+        return (Math.Max(0, visible[0] - beyond), Math.Min(Items.Count - 1, visible[^1] + beyond));
+    }
+
     private void RealizePages(float scroll, Size constraint)
     {
         var visible = VisibleIndices(Math.Clamp(CarouselStrategy.Round(scroll), 0, MaxOffset)).ToArray();
-        var beyond = _owner?.Variant == CarouselVariant.Uncontained ? 0 : 2;
-        var first = visible.Length == 0 ? 0 : Math.Max(0, visible[0] - beyond);
-        var last = visible.Length == 0 ? -1 : Math.Min(Items.Count - 1, visible[^1] + beyond);
+        var (first, last) = PageRange(visible);
         if (_beyondBounds is { } extra)
         {
             first = Math.Min(first, extra.First);
@@ -68,19 +73,10 @@ internal sealed partial class CarouselPanel
         {
             if (!_realized.TryGetValue(index, out var child))
             {
-                var generator = ItemContainerGenerator!;
-                var item = Items[index];
-                var needsContainer = generator.NeedsContainer(item, index, out var key);
-                child = needsContainer
-                    ? key is not null && _recycled.TryGetValue(key, out var pool) && pool.TryPop(out var cached)
-                        ? cached : generator.CreateContainer(item, index, key)
-                    : (Control)item!;
-                _recycleKeys[child] = needsContainer ? key : null;
-                if (!needsContainer) _ownContainers.Add(child);
-                generator.PrepareItemContainer(child, item, index);
+                child = TakePrefetched(index) ?? Prepare(index);
                 _realized.Add(index, child);
                 InsertInternalChild(_realized.Keys.TakeWhile(i => i < index).Count(), child);
-                generator.ItemContainerPrepared(child, item, index);
+                ItemContainerGenerator!.ItemContainerPrepared(child, Items[index], index);
             }
             child.Measure(constraint);
         }
@@ -88,11 +84,31 @@ internal sealed partial class CarouselPanel
             if (index < first || index > last) child.Measure(constraint);
     }
 
+    private Control Prepare(int index)
+    {
+        var generator = ItemContainerGenerator!;
+        var item = Items[index];
+        var needsContainer = generator.NeedsContainer(item, index, out var key);
+        var child = needsContainer
+            ? key is not null && _recycled.TryGetValue(key, out var pool) && pool.TryPop(out var cached)
+                ? cached : generator.CreateContainer(item, index, key)
+            : (Control)item!;
+        _recycleKeys[child] = needsContainer ? key : null;
+        if (!needsContainer) _ownContainers.Add(child);
+        generator.PrepareItemContainer(child, item, index);
+        return child;
+    }
+
     private void Release(int index, Control child)
     {
         _realized.Remove(index);
         if (!_ownContainers.Remove(child)) ItemContainerGenerator!.ClearItemContainer(child);
         RemoveInternalChild(child);
+        Recycle(child);
+    }
+
+    private void Recycle(Control child)
+    {
         if (_recycleKeys.Remove(child, out var key) && key is not null)
         {
             if (!_recycled.TryGetValue(key, out var pool)) _recycled.Add(key, pool = []);
@@ -102,6 +118,7 @@ internal sealed partial class CarouselPanel
 
     protected override void OnItemsChanged(IReadOnlyList<object?> items, NotifyCollectionChangedEventArgs e)
     {
+        ResetPrefetch();
         // Pager uses positional keys by default. Reprepare after mutations so a
         // retained index never presents stale data, theme, or automation content.
         foreach (var (index, child) in _realized.ToArray()) Release(index, child);
@@ -113,6 +130,7 @@ internal sealed partial class CarouselPanel
     {
         if (oldValue is not null)
         {
+            ResetPrefetch();
             foreach (var child in _realized.Values)
                 if (!_ownContainers.Contains(child)) oldValue.ItemContainerGenerator.ClearItemContainer(child);
             _realized.Clear();
@@ -158,17 +176,22 @@ internal sealed partial class CarouselPanel
 
     internal bool MoveFocus(NavigationDirection direction, KeyModifiers modifiers)
     {
+        var tab = direction is NavigationDirection.Next or NavigationDirection.Previous;
+        var horizontal = direction is NavigationDirection.Left or NavigationDirection.Right;
+        if (!tab && !horizontal && direction is not (NavigationDirection.Up or NavigationDirection.Down)) return false;
         if (_owner is null || Strategy is not { IsValid: true } strategy || _beyondBounds is not null ||
-            KeyboardNavigation.GetTabNavigation(_owner) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None ||
+            tab && KeyboardNavigation.GetTabNavigation(_owner) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None ||
             TopLevel.GetTopLevel(this)?.FocusManager is not { } manager || manager.GetFocusedElement() is not Control focused ||
             !focused.GetVisualAncestors().Contains(this)) return false;
 
-        var forward = direction == NavigationDirection.Next;
+        // Keep the active target's original rectangle during temporary placement.
+        var source = tab ? null : Project(focused, direction);
+        if (!tab && source is null) return false;
+        var forward = tab ? direction == NavigationDirection.Next :
+            (direction == NavigationDirection.Right) != (_owner.FlowDirection == FlowDirection.RightToLeft);
         var visible = VisibleIndices(Math.Clamp(CarouselStrategy.Round((float)_owner.ScrollOffset * _density), 0, MaxOffset)).ToArray();
         if (visible.Length == 0) return false;
-        var beyond = _owner.Variant == CarouselVariant.Uncontained ? 0 : 2;
-        var first = Math.Max(0, visible[0] - beyond);
-        var last = Math.Min(Items.Count - 1, visible[^1] + beyond);
+        var (first, last) = PageRange(visible);
         // LazyLayoutBeyondBoundsModifierLocal: one extra page per attempt, bounded by
         // twice the integer number of pages per viewport. The focus engine still owns
         // target selection within and between pages, including explicit navigation.
@@ -176,16 +199,20 @@ internal sealed partial class CarouselPanel
         // Limit this query to the pager, without changing the window's normal
         // exit/wrap behavior after an unsuccessful search. This also prevents a
         // one-page viewport wrapping to an earlier child in the same page.
-        using var navigation = SetValue(KeyboardNavigation.TabNavigationProperty, KeyboardNavigationMode.Contained, BindingPriority.Animation);
+        using var navigation = tab
+            ? SetValue(KeyboardNavigation.TabNavigationProperty, KeyboardNavigationMode.Contained, BindingPriority.Animation)
+            : null;
         try
         {
             for (var created = 0; ; created++)
             {
-                var next = NextTab(focused, direction);
+                if (!ReferenceEquals(manager.GetFocusedElement(), focused)) return true;
+                var next = tab ? NextTab(focused, direction) : FindDirectionalTarget(focused, source!.Value, direction);
                 if (next is Control candidate && candidate != focused && candidate.GetVisualAncestors().Contains(this))
                 {
-                    return candidate.Focus(NavigationMethod.Tab, modifiers);
+                    return candidate.Focus(tab ? NavigationMethod.Tab : NavigationMethod.Unspecified, modifiers);
                 }
+                if (!tab && !horizontal) return false;
                 if (created >= maximum || (forward ? last == Items.Count - 1 : first == 0)) return false;
                 if (forward) last++; else first--;
                 _beyondBounds = (first, last);

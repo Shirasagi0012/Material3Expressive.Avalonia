@@ -52,6 +52,11 @@ internal sealed partial class MaterialInteractionController
     private IPointer? _pressedPointer;
     private bool _hoverNeedsMove;
     private bool _indicationFocused = true;
+    private bool _indicationMeasured;
+    private IDisposable? _pendingMeasure;
+
+    // clickable without a remembered source creates its indication on first input.
+    internal bool LazyIndication { get; set; }
 
     internal MaterialInteractionController(Control owner)
     {
@@ -59,6 +64,7 @@ internal sealed partial class MaterialInteractionController
 
         _owner.PointerEntered += (_, _) =>
         {
+            InitializeIndication();
             _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
             if (!_hoverNeedsMove) Set(InteractionState.Hovered, true);
         };
@@ -204,6 +210,9 @@ internal sealed partial class MaterialInteractionController
 
     private void ResetAnimations()
     {
+        _indicationMeasured = false;
+        _pendingMeasure?.Dispose();
+        _pendingMeasure = null;
         _presenter?.ResetMotion();
         var motion = _motion;
         _motion = null;
@@ -291,6 +300,21 @@ internal sealed partial class MaterialInteractionController
         NotifyInteractionChanged();
     }
 
+    private void InitializeIndication()
+    {
+        if (!LazyIndication || _indicationMeasured || _pendingMeasure is not null ||
+            Motion is not { } motion || motion.Lifetime.IsCancellationRequested) return;
+
+        // RippleNode.onRemeasured drains every pending press together, including
+        // releases from a quick tap. The presenter lease owns this first frame.
+        _pendingMeasure = motion.ScheduleFrameCommit(() =>
+        {
+            _indicationMeasured = true;
+            _pendingMeasure = null;
+            _presenter?.OnInteractionFrame();
+        });
+    }
+
     /// <summary>Begins the pressed state, raising a ripple at <paramref name="origin" />.</summary>
     internal void StartPress(Point origin)
     {
@@ -329,10 +353,13 @@ internal sealed partial class MaterialInteractionController
             RippleRadius,
             (float)Avalonia.Layout.LayoutHelper.GetLayoutScale(presenter.Visual));
         _ripples.Add(ripple);
+        InitializeIndication();
+        var pending = _pendingMeasure is not null;
         _ = ripple.Motion.Launch(async ct =>
         {
             try
             {
+                if (pending && !await ripple.Motion.WaitForNextFrameAsync(ct)) return;
                 await ripple.AnimateAsync(presenter.OnInteractionFrame, ct);
             }
             finally
@@ -642,6 +669,7 @@ internal sealed partial class MaterialInteractionController
 
     private void DrawRipples(DrawingContext context, IBrush brush, Size size)
     {
+        if (_pendingMeasure is not null) return;
         var mirrored = _presenter?.IsRippleMirrored == true;
         foreach (var ripple in _ripples)
             ripple.Draw(context, brush, OpacityFor(InteractionState.Pressed), size, RippleFollowsPresenterCenter, mirrored);

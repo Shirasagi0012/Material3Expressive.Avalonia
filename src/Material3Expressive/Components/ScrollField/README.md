@@ -18,7 +18,7 @@ Amount.State = new ScrollFieldState(itemCount: 60, index: 12);
 
 ## 变体与属性
 
-默认以本地化的两位数字显示索引。选中状态变化时字重立即切换，字号和颜色随动画过渡。上下方向键按当前目标连续翻页；点击相邻项目选择相应选项，触摸拖动、滚轮平滑滚动后吸附。
+默认以本地化的两位数字显示索引。选中状态变化时字重、字号和颜色随动画过渡。上下方向键按当前目标连续翻页；点击相邻项目选择相应选项，触摸拖动、滚轮平滑滚动后吸附。
 
 `State.SelectedOption` 可双向绑定；赋值立即取消已有滚动并定位。`TargetOption` 表示当前动画目标，`IsScrollInProgress` 表示拖动或动画正在执行。
 
@@ -29,6 +29,8 @@ await Amount.State.ScrollToOptionAsync(0);
 ```
 
 选项定位在当前循环内。需要等待定位或动画完成时使用异步方法，并检查返回值；需要立即打断滚动并定位时设置 `SelectedOption`。手指仍按住时，后续拖动可继续移动。
+
+希望在重建视图时自动恢复，可在视图模型保留一个 `Material3Expressive.Foundation.Input.PagerSaveState`，把它赋给字段的 `SavedState`。再次创建字段并给它新的 `State` 时，已保存的虚拟页优先于初始索引。新选项数决定实际选中项。可序列化这个保存对象，或更换为空对象来保存另一个字段。每个活动字段使用独立实例。
 
 离开页面前可保存当前虚拟页与页内偏移。重建字段时传入当前选项数，即使保存时仍在滑动，也会从该位置静止显示。位置值可用 System.Text.Json 序列化。
 
@@ -58,7 +60,9 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 `Background`、`CornerRadius`、`SelectedContentColor` 和 `UnselectedContentColor` 可覆盖默认外观。
 `InteractionSource` 提供字段的成对焦点事件；项目点击反馈由各项目独立处理。
 
-`ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 切换字重并驱动字号与颜色过渡。
+`ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 驱动排版与颜色过渡。
+
+本轮授权恢复过渡期间的整数字重。不要再通过字重判断选中状态，请读 `IsSelected`。需要旧的立即切换效果时可把原生 `FontWeight` 绑定到该状态，分别返回 `Normal` 或 `Medium`。内置字体按 [Roboto 规则](../../../../modules/MaterialTypography.Roboto/README.md) 选择物理字形，自定义字体由各自的字体集合解析。数字默认使用固定 Core 的灰度抗锯齿，应用可用 `TextOptions.SetTextRenderingMode` 覆盖。
 `Index` 是显示数值，可以与选项索引不同，例如模板可以把索引转换为年份。默认使用当前 Culture 的数字符号，不分组，至少两位。
 
 ```xml

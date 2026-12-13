@@ -66,7 +66,7 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 - owner 的尺寸/最小尺寸传给 ButtonLayout；背景、描边、静止/按压圆角传给 Surface
 - owner 的 `Foreground` 通过 `TextElement.Foreground` 显式传给 Surface，防止 Surface 自身主题遮蔽按钮内容色
-- 尺寸的 `LabelTextStyle` 作为 `MaterialText.DefaultStyle` 传入内容；聚合排版的共享规则见[对应决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
+- 尺寸的 `LabelTextStyle` 作为 `MaterialText.Style` 传入内容；聚合排版的共享规则见[对应决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 - Surface.StateLayerBrush 绑定当前 Foreground，与固定 Ripple.kt 的 LocalContentColor 默认相同；透明度时序和 ripple 属于共享交互层
 - Surface 绘制描边而不消耗内容尺寸，具体实现与适用范围见[Surface 圆角描边决定](../../../../docs/DECISIONS.md#surface-圆角描边)
 
@@ -99,7 +99,7 @@ ButtonLayout 分开处理可见容器的默认最小值与外层 48 DIP 留白�
 
 [ButtonContentPresenter](ButtonContentPresenter.cs) 仅为没有适用模板的字符串建立自动标签：
 软换行后保留可用段落宽度，避免 Avalonia 按最长行回报宽度而使整段重新居中。
-普通裁剪保持完整文本布局，在有限标签边界裁剪；省略号仍使用有限高度格式化。
+普通裁剪保持完整文本布局，在有限标签边界裁剪。省略号仍使用有限高度格式化。本轮授权移除专用 ButtonLabel 的无限高度测量和排列，改由 [MaterialTextBlock](../Text/INTERNALS.md) 统一处理。继承角色的行距、回退字体与基线和独立文字适用同一规则。字符串模板保留原主题键、内容回收和祖先模板优先级。
 直接提供的控件、显式 ContentTemplate 和匹配的 DataTemplate 不由此路径改写。
 主题在 Button 上提供 `TextBlock.TextWrapping=Wrap` 默认值，Presenter 用 TemplateBinding 读取该附加属性，
 自动标签继续通过原生继承消费。不得在 Presenter 上写死 Wrap，否则按钮的样式与局部设置无法传入。
