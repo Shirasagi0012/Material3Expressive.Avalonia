@@ -5,6 +5,14 @@ using Avalonia.Utilities;
 
 namespace Material3Expressive.Components;
 
+// The editor owns reveal timing. The formatter sees only projected glyphs and source offsets.
+internal interface IPasswordProjection
+{
+    bool UnderlinePreedit { get; }
+    void PreeditChanged(string? text);
+    (string Text, List<int>? Offsets) ProjectPassword(string source, int caretIndex, string? preeditText);
+}
+
 // The shared TextField template uses native layout unless password, line or output projection is needed.
 internal sealed partial class SecureTextPresenter : TextPresenter
 {
@@ -18,7 +26,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == PreeditTextProperty && TemplatedParent is SecureTextField owner)
+        if (change.Property == PreeditTextProperty && TemplatedParent is IPasswordProjection owner)
             owner.PreeditChanged(PreeditText);
         base.OnPropertyChanged(change);
     }
@@ -32,7 +40,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     protected override TextLayout CreateTextLayout()
     {
-        var owner = TemplatedParent as SecureTextField;
+        var owner = TemplatedParent as IPasswordProjection;
         var outputField = TemplatedParent as StateTextField;
         if (outputField?.OutputTransformation is null || PasswordChar != default && !RevealPassword) outputField = null;
         // BasicTextField remembers the transformation by editing state. LineLimits
@@ -86,7 +94,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         }
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
         ValueSpan<TextRunProperties>? editingOverlay = null;
-        if (!string.IsNullOrEmpty(PreeditText) && owner?.TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
+        if (!string.IsNullOrEmpty(PreeditText) && owner?.UnderlinePreedit != false)
             editingOverlay = new(ToDisplay(CaretIndex), ToDisplay(CaretIndex + PreeditText.Length) - ToDisplay(CaretIndex), new GenericTextRunProperties(typeface,
                 FontSize, TextDecorations.Underline, Foreground, fontFeatures: FontFeatures));
         else if (string.IsNullOrEmpty(PreeditText) && ShowSelectionHighlight && SelectionStart != SelectionEnd && SelectionForegroundBrush is { } selection)

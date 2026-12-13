@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Material3Expressive.Components;
 
-public partial class SecureTextField
+public partial class SecureTextField : IPasswordProjection
 {
     private AnimationChildScope? _revealScope;
     private CancellationTokenSource? _hideCancellation;
@@ -43,7 +43,9 @@ public partial class SecureTextField
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal void PreeditChanged(string? text)
+    bool IPasswordProjection.UnderlinePreedit => TextObfuscationMode != TextObfuscationMode.RevealLastTyped;
+
+    void IPasswordProjection.PreeditChanged(string? text)
     {
         if (_suppressPreeditReveal || !IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
             HideRevealedCharacter();
@@ -101,7 +103,7 @@ public partial class SecureTextField
 
     // The presenter supplies its composition and caret together with the composed text.
     // A mask represents one code point. Record the UTF-16 source boundary of each display unit.
-    internal (string Text, List<int>? Offsets) ProjectPassword(string source, int caretIndex, string? preeditText)
+    (string Text, List<int>? Offsets) IPasswordProjection.ProjectPassword(string source, int caretIndex, string? preeditText)
     {
         if (TextObfuscationMode == TextObfuscationMode.Visible) return (source, null);
         var offsets = new List<int> { 0 };

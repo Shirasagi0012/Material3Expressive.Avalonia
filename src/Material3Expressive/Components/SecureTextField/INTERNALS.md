@@ -18,7 +18,9 @@
 TextBox 始终拥有 Text、选区、Caret、撤销与原生输入；内部 presenter 不改写 Text。
 普通 TextBox 直接使用 base.CreateTextLayout，不改变原模板契约、布局和选择行为。
 新控件保留 native layout 的约束、选择颜色和预编辑下划线。先按代码点构造显示字符串并真实 shaping，
-补充字符压缩为一个 mask 后，SecureTextSource 将实际 glyph clusters 投影回原 UTF-16 索引，保留 glyph、
+模板只通过 `IPasswordProjection` 接收预编辑通知、下划线选择和显示文字映射，揭示策略仍由安全编辑器持有。状态编辑器只对允许周边文字的原生客户端处理选区。单行提交先经过控件类处理器，已处理的按键不会再次送到模板。
+
+补充字符压缩为一个 mask 后，[SecureTextSource](../TextField/SecureTextSource.cs) 将实际 glyph clusters 投影回原 UTF-16 索引，保留 glyph、
 fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占位文字，不含隐藏原文；输入状态不复制。
 原生 Backspace 还会检查占位串的 Unicode 边界，故新字段在此前把真实 surrogate pair 设为原生删除选区，
 避免其把同一 mask cluster 再细分。原生编辑、命中和撤销仍执行真实修改；普通 TextBox 不采用此接入。
