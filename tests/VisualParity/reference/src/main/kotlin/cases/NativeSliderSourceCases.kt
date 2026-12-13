@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class NativeSliderSourceConfig(val vertical:Boolean=false,val action:String="overlap",val loose:Boolean=false)
+@Serializable data class NativeSliderSourceConfig(val vertical:Boolean=false,val action:String="overlap",val loose:Boolean=false,val reassign:Boolean=false)
 
 @ParitySuite("native-slider-source")
 class NativeSliderSourceCases {
@@ -67,6 +67,7 @@ class NativeSliderSourceCases {
                     else->{source.tryEmit(PressInteraction.Release(press));source.tryEmit(DragInteraction.Stop(drag))}
                 }
             }
+            if(c.reassign) change(322000,"reset"){state.value=.375f}
             listOf(336000L,400000L,640000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
         }
     }

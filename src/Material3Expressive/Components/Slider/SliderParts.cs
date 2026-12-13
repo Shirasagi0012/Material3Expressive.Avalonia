@@ -192,7 +192,11 @@ public sealed class SliderThumb : Control
         DisconnectSource();
         base.OnDetachedFromVisualTree(e);
     }
-    private void NativeChanged(object? sender, AvaloniaPropertyChangedEventArgs e) => RefreshNativeFeedback();
+    private void NativeChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == SliderAppearance.HasVisualFocusProperty) InvalidateVisual();
+        RefreshNativeFeedback();
+    }
     private void NativeClassesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshNativeFeedback();
     private void RefreshNativeFeedback()
     {
@@ -204,9 +208,13 @@ public sealed class SliderThumb : Control
                 | (owner.Classes.Contains(":pressed") ? InteractionState.Pressed : InteractionState.None));
     }
     static SliderThumb() => AffectsRender<SliderThumb>(IsVerticalProperty, InteractionProperty, ThumbColorProperty, DisabledThumbColorProperty, SurfaceColorProperty, ColorsProperty, CornerRadiusProperty, IsEffectivelyEnabledProperty);
+    internal bool IsShrunk => (Interaction & (InteractionState.Pressed | InteractionState.Dragged)) != 0
+        || (Interaction & InteractionState.Focused) != 0 && (_nativeOwner is not { } owner
+            || _source != SliderAppearance.GetInteractionSource(owner) || owner.GetValue(SliderAppearance.HasVisualFocusProperty));
+
     public override void Render(DrawingContext context)
     {
-        var active = (Interaction & (InteractionState.Pressed | InteractionState.Dragged | InteractionState.Focused)) != 0;
+        var active = IsShrunk;
         var size = new Size(Bounds.Width / (!IsVertical && active ? 2 : 1), Bounds.Height / (IsVertical && active ? 2 : 1));
         var rect = new Rect((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2, size.Width, size.Height);
         // SliderDefaults precomposes its default disabled handle over Surface;
@@ -374,8 +382,8 @@ public sealed class SliderTrack : Control
         var focusOwner = (Control?)rangeOwner ?? owner;
         if (focusOwner is not null && MaterialInteraction.GetFocusFeedback(focusOwner) == FocusFeedback.InsetRing)
         {
-            var startFocused = rangeOwner?.IsThumbFocused(true) ?? owner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
-            var endFocused = rangeOwner?.IsThumbFocused(false) ?? owner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
+            var startFocused = rangeOwner?.IsThumbFocused(true) ?? owner?.GetValue(SliderAppearance.HasVisualFocusProperty) == true;
+            var endFocused = rangeOwner?.IsThumbFocused(false) ?? owner?.GetValue(SliderAppearance.HasVisualFocusProperty) == true;
             if ((centered || range is not null) && startFocused) startSpacing += SliderThumbPresenter.InsetPadding * scale;
             if (endFocused) endSpacing += SliderThumbPresenter.InsetPadding * scale;
         }
@@ -444,8 +452,8 @@ public sealed class SliderTrack : Control
     }
 }
 
-// The upstream padded indication is placed outside the unchanged core thumb layout.
-// Keeping the core slot unchanged also preserves native Track's input/value density.
+// The native indicator is a sibling of the Thumb. Both tracks measure the core
+// inside the ring and keep the padded region out of the input density.
 internal sealed class SliderThumbPresenter : ContentPresenter
 {
     internal RangeSlider? Owner;
@@ -561,7 +569,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     internal void RefreshRing()
     {
         _ring.Corners = CornerRadius;
-        var focused = Owner is { } owner ? owner.IsThumbFocused(IsStart) : _nativeOwner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
+        var focused = Owner is { } owner ? owner.IsThumbFocused(IsStart) : _nativeOwner?.GetValue(SliderAppearance.HasVisualFocusProperty) == true;
         var padding = focused && MaterialInteraction.GetFocusFeedback((Control?)Owner ?? (Control?)_nativeOwner ?? this) == FocusFeedback.InsetRing
             ? InsetPadding : 0;
         if (FocusPadding != padding)
@@ -609,7 +617,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         if (_observedNativeSource is { } source) source.Interaction -= NativeInteraction;
         _observedNativeSource = null; _nativeFocusEvents.Clear();
         _lastCoreSize = null;
-        _nativeOwner?.ClearValue(SliderAppearance.IsSourceFocusedProperty);
+        _nativeOwner?.ClearValue(SliderAppearance.HasVisualFocusProperty);
         _nativeOwner = null;
         _ring.Disconnect();
         base.OnDetachedFromVisualTree(e);
@@ -631,7 +639,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         if (e.Property == IsEffectivelyEnabledProperty && _nativeOwner?.IsEffectivelyEnabled == false)
         { EndNativeFocus(); EndNativePress(cancel: true); EndNativeDrag(cancel: true); }
         if (e.Property == SliderAppearance.InteractionSourceProperty) ConnectNativeSource();
-        if (e.Property == IsFocusedProperty || e.Property == MaterialInteraction.FocusFeedbackProperty || e.Property == SliderAppearance.IsSourceFocusedProperty) RefreshRing();
+        if (e.Property == IsFocusedProperty || e.Property == MaterialInteraction.FocusFeedbackProperty || e.Property == SliderAppearance.HasVisualFocusProperty) RefreshRing();
     }
     private void ConnectNativeSource()
     {
@@ -649,9 +657,15 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     }
     private void NativeInteraction(MaterialInteractionEvent interaction)
     {
-        if (interaction is MaterialInteractionEvent.Focus focus) _nativeFocusEvents.Add(focus);
+        // Native Slider claims focus on pointer down. Keep the public event and
+        // keyboard routing, but do not turn that into a lasting Material indication.
+        if (interaction is MaterialInteractionEvent.Focus focus)
+        {
+            if (focus != _nativeFocus || _nativeOwner is { } owner && MaterialInputMode.For(owner)?.IsKeyboard != false)
+                _nativeFocusEvents.Add(focus);
+        }
         else if (interaction is MaterialInteractionEvent.Unfocus unfocus) _nativeFocusEvents.Remove(unfocus.Start);
-        _nativeOwner?.SetValue(SliderAppearance.IsSourceFocusedProperty, _nativeFocusEvents.Count > 0);
+        _nativeOwner?.SetValue(SliderAppearance.HasVisualFocusProperty, _nativeFocusEvents.Count > 0);
     }
     private void NativePointerDown(object? sender, PointerPressedEventArgs e)
     {

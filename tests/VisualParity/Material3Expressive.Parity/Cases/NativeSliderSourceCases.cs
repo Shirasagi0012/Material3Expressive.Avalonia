@@ -9,7 +9,7 @@ using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
-public sealed record NativeSliderSourceConfig(bool Vertical = false, string Action = "overlap", bool Loose = false);
+public sealed record NativeSliderSourceConfig(bool Vertical = false, string Action = "overlap", bool Loose = false, bool Reassign = false);
 
 [ParitySuite("native-slider-source")]
 public sealed class NativeSliderSourceCases
@@ -20,7 +20,10 @@ public sealed class NativeSliderSourceCases
         foreach (var action in new[] { "overlap", "focus", "cancel", "replace", "disable", "pointer" })
             yield return new($"{action}.{(vertical ? "vertical" : "horizontal")}", "Shared native slider feedback", new(vertical, action));
         foreach (var vertical in new[] { false, true })
+        {
             yield return new($"focus.loose.{(vertical ? "vertical" : "horizontal")}", "Unconstrained focus padding", new(vertical, "focus", true));
+            yield return new($"pointer.reset.{(vertical ? "vertical" : "horizontal")}", "Assign the same value after a native drag", new(vertical, "pointer", Reassign: true));
+        }
     }
 
     [ParityScenario("feedback", Data = nameof(Configurations))]
@@ -80,6 +83,7 @@ public sealed class NativeSliderSourceCases
             else if (c.Action == "replace") { old.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(drag); }
             else { source.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(new MaterialInteractionEvent.DragStop(drag)); }
         });
+        if (c.Reassign) Change(322000, "reset", () => slider.Value = .375);
         foreach (var at in new long[] { 336000, 400000, 640000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
     }
 }

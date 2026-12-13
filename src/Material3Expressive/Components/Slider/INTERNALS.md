@@ -154,7 +154,13 @@ AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致�
 横纵各测 48 和 80 DIP，52 帧逐像素一致。Range 的 tight、tight-custom、zero-gap 共 30 帧在原容差内。
 真实拖动两例此前在同帧 hover→down 时先打开再关闭标签。
 [TooltipLabel](../Tooltip/INTERNALS.md) 改为按帧提交后横、纵各 13 次实际挂载读数均一致。
-原生数值、轨道间距与拇指几何需独立判断。
+本轮授权修订原生鼠标聚焦的绘制。以前平台自动聚焦还会留下半宽 Thumb 和额外间距，指针松开并移出后仍可复现。
+保留原生 IsFocused、交互源 Focus/Unfocus、Thumb.Interaction 和键盘事件。HasVisualFocus 只排除当前原生 Slider
+在指针模式下自己产生的首次焦点。键盘和外部 Focus 保留。回退时恢复旧的焦点集合及绘制条件。
+原生拖动的值仍遵循既定契约。固定 240 DIP 场景中位移 24 DIP，Core 容差扣除后为 0.35116526，
+Avalonia 按原生轨道密度为 0.35169492。双端 pointer 仍报告不同。缩放 4 倍时轨道边缘相差约半个物理像素，
+拖动前横纵各 5 帧一致。`native-slider-source.pointer.reset.{horizontal,vertical}` 仍记录原始拖动值，
+释放后给两端都写 0.375，横纵各 4 帧逐像素一致。
 `slider-focus` 对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
 
 - [控件测试](../../../../tests/Material3Expressive.Tests/SliderTests.cs)：原生模板对照输入/事件顺序、绑定、程序/自动化赋值、Token、几何/不规则刻度及完整 Range 状态、自动化、重合/取消手势。

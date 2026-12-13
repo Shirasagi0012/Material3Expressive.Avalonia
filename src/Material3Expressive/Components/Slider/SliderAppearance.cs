@@ -12,8 +12,8 @@ public static class SliderAppearance
         AvaloniaProperty.RegisterAttached<Slider, MaterialInteractionSource?>("InteractionSource", typeof(SliderAppearance));
     public static MaterialInteractionSource? GetInteractionSource(Slider owner) => owner.GetValue(InteractionSourceProperty);
     public static void SetInteractionSource(Slider owner, MaterialInteractionSource? value) => owner.SetValue(InteractionSourceProperty, value);
-    internal static readonly AttachedProperty<bool> IsSourceFocusedProperty =
-        AvaloniaProperty.RegisterAttached<Slider, bool>("IsSourceFocused", typeof(SliderAppearance));
+    internal static readonly AttachedProperty<bool> HasVisualFocusProperty =
+        AvaloniaProperty.RegisterAttached<Slider, bool>("HasVisualFocus", typeof(SliderAppearance));
 
     public static readonly AttachedProperty<SliderColors?> ColorsProperty =
         AvaloniaProperty.RegisterAttached<Slider, SliderColors?>("Colors", typeof(SliderAppearance), null);

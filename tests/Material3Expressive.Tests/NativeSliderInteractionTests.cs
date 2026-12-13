@@ -70,6 +70,46 @@ public class NativeSliderInteractionTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativePointerFocusKeepsThePublicEventAndDoesNotLatchTheIndicator(bool shared)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource(); var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        var slider = new Slider { Width = 240, Height = 48, Value = 25 };
+        MaterialInteraction.SetFocusFeedback(slider, FocusFeedback.InsetRing);
+        if (shared) SliderAppearance.SetInteractionSource(slider, source);
+        var window = DialogTests.Show(slider);
+        try
+        {
+            var thumb = Assert.Single(slider.GetVisualDescendants().OfType<SliderThumb>());
+            var track = Assert.Single(slider.GetVisualDescendants().OfType<SliderTrack>());
+            var point = thumb.TranslatePoint(new(2, 22), window)!.Value;
+            window.MouseMove(point); window.MouseDown(point, MouseButton.Left); Flush(window);
+            Assert.True(thumb.IsShrunk);
+            window.MouseUp(point, MouseButton.Left); Flush(window);
+            Assert.True(slider.IsFocused);
+            Assert.True(thumb.Interaction.HasFlag(InteractionState.Focused));
+            Assert.False(thumb.IsShrunk); Assert.Equal(4, track.NativeThumbExtent);
+            if (shared)
+            {
+                var external = new MaterialInteractionEvent.Focus();
+                source.Emit(external); Flush(window);
+                Assert.True(thumb.IsShrunk); Assert.Equal(-4, track.NativeThumbExtent);
+                source.Emit(new MaterialInteractionEvent.Unfocus(external)); Flush(window);
+                Assert.False(thumb.IsShrunk);
+            }
+            window.FocusManager!.Focus(null);
+            if (shared)
+                Assert.Same(events.OfType<MaterialInteractionEvent.Focus>().First(), events.OfType<MaterialInteractionEvent.Unfocus>().Last().Start);
+            slider.Focus(NavigationMethod.Tab); Flush(window);
+            Assert.True(thumb.IsShrunk); Assert.Equal(-4, track.NativeThumbExtent);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ExternalFocusUsesSharedRingAndTrackGapWhileNativeFocusStaysUnchanged()
     {
@@ -83,7 +123,7 @@ public class NativeSliderInteractionTests
             var slot = Assert.Single(slider.GetVisualDescendants().OfType<SliderThumbPresenter>());
             var focus = new MaterialInteractionEvent.Focus(); source.Emit(focus);
             for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
-            Assert.Equal(4, slot.FocusPadding); Assert.True(slider.GetValue(SliderAppearance.IsSourceFocusedProperty));
+            Assert.Equal(4, slot.FocusPadding); Assert.True(slider.GetValue(SliderAppearance.HasVisualFocusProperty));
             Assert.InRange(slot.Ring.Progress, .99f, 1.01f); Assert.False(slider.IsFocused);
             source.Emit(new MaterialInteractionEvent.Unfocus(focus));
             for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
@@ -136,7 +176,7 @@ public class NativeSliderInteractionTests
             var next = new MaterialInteractionSource(); var nextLog = new List<MaterialInteractionEvent>(); next.Interaction += nextLog.Add;
             SliderAppearance.SetInteractionSource(slider, next); Flush(window);
             Assert.Same(focus, Assert.Single(log.OfType<MaterialInteractionEvent.Unfocus>()).Start); Assert.Empty(nextLog);
-            Assert.True(slider.IsFocused); Assert.False(slider.GetValue(SliderAppearance.IsSourceFocusedProperty));
+            Assert.True(slider.IsFocused); Assert.False(slider.GetValue(SliderAppearance.HasVisualFocusProperty));
             window.FocusManager!.Focus(null); slider.Focus(NavigationMethod.Tab); Flush(window);
             Assert.Single(nextLog.OfType<MaterialInteractionEvent.Focus>());
         }
