@@ -203,7 +203,13 @@ completed / settled 等名称需要明确的完成依据；仅在固定较晚时
 ## 组件文件
 
 每个组件维护独立的 `XxxCases.cs` / `XxxCases.kt`，包含配置类型、数据源（仅 C#）、场景过程与专用测量。
-共享的主题、字体和布局辅助函数放在 `CaseDefaults`；没有中央场景类或手工入口注册表。
+共享的主题、字体和布局辅助函数放在 `CaseDefaults`。没有中央场景类或手工入口注册表。
+
+本轮授权把 `CaseDefaults.Center(control)` 的固定参考定义为 `Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center)`。
+它在父容器的物理坐标内按整像素居中，半像素向右、向下取整，保留子项原有的对齐属性。
+返回值是 Control，旧用例将它强转为 Grid 或依赖覆写子项的对齐属性都需要迁移。背景用外层 Border，
+要直接拆装目标时使用 `MaterialCenter.Child`。专门对照原生 Grid 行为的用例应显式构造 Grid。
+回退到旧宿主会重新引入 RTL 下半像素平局的整组位移。
 框架自测的最小夹具位于独立测试项目，不依赖组件用例，也不参与生产用例发现。
 
 ## 定义测试类和数据源
