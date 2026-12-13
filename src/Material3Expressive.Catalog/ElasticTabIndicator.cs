@@ -13,6 +13,8 @@ public sealed class ElasticTabIndicator : TabIndicatorLayout
     private AnimationChildScope? _scope;
     private Animatable<float>? _start, _end;
     private float _startTarget, _endTarget;
+    private int _selection;
+    private IDisposable? _pendingResize;
     private double _left, _width;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -23,6 +25,7 @@ public sealed class ElasticTabIndicator : TabIndicatorLayout
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _scope?.Dispose(); _scope = null; _start = _end = null;
+        _pendingResize = null;
         base.OnDetachedFromVisualTree(e);
     }
     protected override Size MeasureIndicator(Size availableSize)
@@ -31,20 +34,38 @@ public sealed class ElasticTabIndicator : TabIndicatorLayout
         var position = TabPositions[SelectedIndex];
         if (_start is null && _scope is { } scope)
         {
+            _selection = SelectedIndex;
             _start = new Animatable<float>(new FloatConverter(), _startTarget = (float)position.Left, .01f);
             _end = new Animatable<float>(new FloatConverter(), _endTarget = (float)position.Right, .01f);
             scope.SubscribeValue(_start, _ => InvalidateMeasure());
             scope.SubscribeValue(_end, _ => InvalidateMeasure());
         }
-        if (_scope is { } motion && _start is { } start && _end is { } end)
+        if (_scope is { } motion && _start is { } start && _end is { } end &&
+            (_selection != SelectedIndex || _startTarget != (float)position.Left || _endTarget != (float)position.Right))
         {
-            Animate(end, (float)position.Right, ref _endTarget, true);
-            Animate(start, (float)position.Left, ref _startTarget, false);
-
-            void Animate(Animatable<float> value, float target, ref float requested, bool trailing)
+            _startTarget = (float)position.Left;
+            _endTarget = (float)position.Right;
+            // Selection is read by the layout lambda directly. Resizing a tab's
+            // content first recomposes that tab, after this frame's spring sample.
+            if (_selection == SelectedIndex)
+                _pendingResize ??= motion.ScheduleFrameCommit(Retarget);
+            else
             {
-                if (requested == target) return;
-                requested = target;
+                _selection = SelectedIndex;
+                _pendingResize?.Dispose();
+                Retarget();
+            }
+
+            void Retarget()
+            {
+                _pendingResize = null;
+                Animate(end, _endTarget, trailing: true);
+                Animate(start, _startTarget, trailing: false);
+            }
+
+            void Animate(Animatable<float> value, float target, bool trailing)
+            {
+                if (value.TargetValue == target) return;
                 _ = motion.Launch(async ct =>
                 {
                     if (target != (trailing ? _endTarget : _startTarget)) return;

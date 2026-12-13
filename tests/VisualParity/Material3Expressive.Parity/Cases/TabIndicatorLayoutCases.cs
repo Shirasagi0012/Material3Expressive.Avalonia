@@ -1,10 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Layout;
 using Avalonia.Media;
-using ComposeAnimation;
-using ComposeAnimation.Runtime;
+using Material3Expressive.Catalog;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Parity;
@@ -64,14 +62,16 @@ public sealed class TabIndicatorLayoutCases
         }
         host.AdvanceWithFrames(1100000); host.Draw(); Sample("passive-late", false);
     }
-    private static (TabRowCases.TabScene Scene, LayoutIndicator Indicator) Create(AvaloniaHost host, TabIndicatorLayoutConfig config)
+    private static (TabRowCases.TabScene Scene, TabIndicatorLayout Indicator) Create(AvaloniaHost host, TabIndicatorLayoutConfig config)
     {
         var scene = new TabRowCases.TabScene(host, new TabRowConfig(Scrollable: config.Scrollable, Native: config.Native, Rtl: config.Rtl, Count: 5));
-        var indicator = new LayoutIndicator { Mode = config.Mode };
+        TabIndicatorLayout indicator = config.Mode == "elastic"
+            ? new ElasticTabIndicator() : new FixedIndicator(config.Mode);
+        indicator.Child = new Border { Background = new SolidColorBrush(Color.Parse("#8055AADD")) };
         TabRowAppearance.SetIndicator(scene.Row, new FuncControlTemplate((_, _) => indicator));
         return (scene, indicator);
     }
-    private static ProbePoint[] Measure(AvaloniaHost host, LayoutIndicator indicator) =>
+    private static ProbePoint[] Measure(AvaloniaHost host, TabIndicatorLayout indicator) =>
     [
         new("indicator", "indicator", null, AvaloniaMeasurements.Geometry(indicator.Child!, host.Window).Where(x => x.Name is "box" or "size").ToArray()),
         new("layout", "state", null,
@@ -85,64 +85,20 @@ public sealed class TabIndicatorLayoutCases
         ])
     ];
 
-    // The sample's two independent Animatable<Dp> edges, with the same direction-dependent springs.
-    private sealed class LayoutIndicator : TabIndicatorLayout
+    private sealed class FixedIndicator(string mode) : TabIndicatorLayout
     {
-        public string Mode { get; init; } = "elastic";
-        private AnimationChildScope? _scope;
-        private Animatable<float>? _start, _end;
-        private float _startTarget, _endTarget;
-        private double _left, _width;
-        public LayoutIndicator() => Child = new Border { Background = new SolidColorBrush(Color.Parse("#8055AADD")) };
-        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-        {
-            base.OnAttachedToVisualTree(e); _scope = AnimationScope.Get(this).CreateChild("Parity custom indicator");
-        }
-        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-        {
-            _scope?.Dispose(); _scope = null; _start = _end = null; base.OnDetachedFromVisualTree(e);
-        }
         protected override Size MeasureIndicator(Size availableSize)
         {
-            if (Mode != "elastic")
-            {
-                _left = 0; _width = Mode == "undersize" ? 20 : 315;
-                var height = Mode == "undersize" ? 12 : Mode == "tall" ? 72 : 48;
-                Child!.Measure(new Size(_width, height)); return new Size(_width, height);
-            }
-            var position = TabPositions[SelectedIndex];
-            if (_start is null && _scope is { } scope)
-            {
-                _start = new Animatable<float>(new FloatConverter(), _startTarget = (float)position.Left, .01f);
-                _end = new Animatable<float>(new FloatConverter(), _endTarget = (float)position.Right, .01f);
-                scope.SubscribeValue(_start, _ => InvalidateMeasure()); scope.SubscribeValue(_end, _ => InvalidateMeasure());
-            }
-            if (_scope is { } motion && _start is { } start && _end is { } end)
-            {
-                Animate(end, (float)position.Right, ref _endTarget, true);
-                Animate(start, (float)position.Left, ref _startTarget, false);
-                void Animate(Animatable<float> value, float target, ref float requested, bool trailing)
-                {
-                    if (requested == target) return;
-                    requested = target;
-                    _ = motion.Launch(async ct =>
-                    {
-                        if (target != (trailing ? _endTarget : _startTarget)) return;
-                        await value.AnimateToAsync(motion, target,
-                            new SpringSpec<float>(1, (value.TargetValue < target) == trailing ? 1000 : 50, .01f), cancellationToken: ct);
-                    }, "Custom edge");
-                }
-            }
-            var density = (float)LayoutHelper.GetLayoutScale(this);
-            int Px(double value) => (int)MathF.Floor((float)value * density + .5f);
-            var startPx = Px(_start?.Value ?? position.Left); var endPx = Px(_end?.Value ?? position.Right);
-            _left = (startPx - (IsScrollable ? (Px(position.Width) - Px(position.ContentWidth)) / 2 : 0)) / (double)density;
-            _width = (endPx - startPx) / (double)density;
-            Child!.Measure(new Size(_width, availableSize.Height)); return availableSize;
+            var width = mode == "undersize" ? 20 : 315;
+            var height = mode == "undersize" ? 12 : mode == "tall" ? 72 : 48;
+            var size = new Size(width, height);
+            Child!.Measure(size);
+            return size;
         }
         protected override Size ArrangeIndicator(Size finalSize)
         {
-            Child!.Arrange(new Rect(_left, 0, _width, finalSize.Height)); return finalSize;
+            Child!.Arrange(new Rect(finalSize));
+            return finalSize;
         }
     }
 }
