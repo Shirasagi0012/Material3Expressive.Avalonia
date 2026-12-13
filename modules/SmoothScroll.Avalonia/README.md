@@ -19,6 +19,9 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 ## 仓内扩展
 
+本轮授权增加 `InteractionTracker.ObserveComposition((position, scale) => ...)`。注册和释放在 UI 线程，初次取值和后续变化在同一合成器的锁内执行。只传入不可变数据或合成器输出句柄，回调中不要访问控件、阻塞或把错误抛到呈现循环。返回的订阅按服务器任务的顺序解除，随后释放输出。它允许多个被动观察者同时工作，不占用纵向滚动参与者，也不改变缩放或边界行为。原调用方无需修改。
+
+
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。
 
 `InteractionTracker.ConfigureVerticalScroll(factory, canConsumeAtBoundary, preFling)`
