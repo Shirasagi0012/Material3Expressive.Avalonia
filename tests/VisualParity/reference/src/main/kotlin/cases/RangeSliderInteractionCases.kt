@@ -62,7 +62,7 @@ class RangeSliderInteractionCases {
             var time=0L
             fun change(id:String,action:()->Unit) {
                 time+=16000;host.advanceTo(time);action();host.draw()
-                val probe=c.probeFrames && id in listOf("disable","release","focused-source")
+                val probe=c.probeFrames && (id in listOf("disable","release","focused-source","source") || id=="move" && c.action=="drag")
                 if(probe) sample("$id-requested")
                 host.frame(time);sample(id)
                 if(probe) {

@@ -50,8 +50,9 @@ public sealed class RangeSliderInteractionCases
         foreach (var start in new[] { true, false })
         foreach (var rtl in new[] { false, true })
             yield return new($"{action}.{(start ? "start" : "end")}.{(rtl ? "rtl" : "ltr")}", action, new(action, start, rtl));
-        foreach (var action in new[] { "release-jump", "disable", "focus" })
+        foreach (var action in new[] { "release-jump", "disable", "focus", "source", "drag" })
             yield return new($"phases.{action}", action, new(action, ProbeFrames: true));
+        yield return new("phases.disable-rtl", "disable", new("disable", Rtl: true, ProbeFrames: true));
     }
 
     [ParityScenario("interaction", Data = nameof(Configurations))]
@@ -97,7 +98,7 @@ public sealed class RangeSliderInteractionCases
         void Change(string id, Action action)
         {
             time += 16000; host.AdvanceTo(time); action(); host.Draw();
-            var probe = c.ProbeFrames && id is "disable" or "release" or "focused-source";
+            var probe = c.ProbeFrames && (id is "disable" or "release" or "focused-source" or "source" || id == "move" && c.Action == "drag");
             if (probe) Sample($"{id}-requested");
             host.Frame(time); Sample(id);
             if (probe)
