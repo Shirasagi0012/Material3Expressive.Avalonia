@@ -6,6 +6,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -147,6 +148,10 @@ public class ExposedDropdownMenuBox : ContentControl
     {
         RegisterAnchors();
         var anchor = _anchors.FirstOrDefault(c => GetAnchorType(c) != ExposedDropdownMenuAnchorType.SecondaryEditable) ?? _anchors.FirstOrDefault();
+        // Keep the native focus transfer synchronous so an immediate Escape still reaches
+        // the right modal. The material focus interaction belongs to the expansion SideEffect.
+        using var request = (anchor as TextBox)?.SetValue(
+            TextFieldThemeDefaults.CommitFocusInteractionProperty, true, BindingPriority.Animation);
         anchor?.Focus();
     }
     private void UpdateMenu()

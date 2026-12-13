@@ -19,6 +19,10 @@ internal static class TextFieldThemeDefaults
     internal static readonly AttachedProperty<bool> RetainPopupFocusProperty =
         AvaloniaProperty.RegisterAttached<TextBox, bool>("RetainPopupFocus", typeof(TextFieldThemeDefaults));
 
+    // Only the request that opens a popup originates in a composition SideEffect.
+    internal static readonly AttachedProperty<bool> CommitFocusInteractionProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("CommitFocusInteraction", typeof(TextFieldThemeDefaults));
+
     public static readonly AttachedProperty<bool> IsFocusedProperty =
         AvaloniaProperty.RegisterAttached<TextBox, bool>("IsFocused", typeof(TextFieldThemeDefaults));
     public static bool GetIsFocused(TextBox owner) => owner.GetValue(IsFocusedProperty);

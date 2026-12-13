@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -16,6 +17,7 @@ internal sealed partial class TextFieldLayout
     private MaterialInteractionSource? _interactionSource;
     private Action<MaterialInteractionEvent>? _interactionObserver;
     private MaterialInteractionEvent.Focus? _nativeFocus;
+    private IDisposable? _focusCommit;
     private MaterialInteractionEvent.Press? _nativePress;
     private IPointer? _interactionPointer;
     private bool _sourceFocused;
@@ -61,6 +63,7 @@ internal sealed partial class TextFieldLayout
     private void DisconnectInteractions(bool publish = true)
     {
         ++_interactionGeneration;
+        _focusCommit?.Dispose(); _focusCommit = null;
         var source = _interactionSource;
         var focus = _nativeFocus;
         var press = _nativePress;
@@ -132,13 +135,22 @@ internal sealed partial class TextFieldLayout
 
     private void StartNativeFocus()
     {
-        if (_nativeFocus is not null || _interactionSource is not { } source) return;
-        var focus = _nativeFocus = new MaterialInteractionEvent.Focus();
-        source.Emit(focus);
+        if (_nativeFocus is not null || _focusCommit is not null || _interactionSource is not { } source) return;
+        if (_owner?.GetValue(TextFieldThemeDefaults.CommitFocusInteractionProperty) == true && _attachScope is { } scope)
+            _focusCommit = scope.ScheduleFrameCommit(Publish);
+        else Publish();
+
+        void Publish()
+        {
+            _focusCommit = null;
+            var focus = _nativeFocus = new MaterialInteractionEvent.Focus();
+            source.Emit(focus);
+        }
     }
 
     private void EndNativeFocus()
     {
+        _focusCommit?.Dispose(); _focusCommit = null;
         var focus = _nativeFocus;
         _nativeFocus = null;
         if (focus is not null) _interactionSource?.Emit(new MaterialInteractionEvent.Unfocus(focus));

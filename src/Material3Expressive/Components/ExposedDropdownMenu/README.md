@@ -64,7 +64,10 @@ private void OnChoose(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 </TextBox>
 ```
 
-箭头默认 24 DIP，继承 Foreground，随 IsExpanded 立即翻转。
+箭头默认 24 DIP，继承 Foreground，在下一次显示帧按 IsExpanded 的最终值翻转。
+本轮授权调整了程序展开的时序。原生键盘焦点立即生效，展开引发的 Material 焦点事件在该帧提交。
+依赖旧时序的代码可以读取原生 IsFocused 检查键盘焦点，观察标签、箭头或 Material 交互时应等待一帧。
+原本已经获得焦点的字段不会重复发布 Focus。
 
 ## 内容槽与定制
 
