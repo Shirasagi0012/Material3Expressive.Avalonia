@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Catalog;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -40,12 +41,17 @@ public sealed class DockedSearchResultsCases
         void Sample(string id)
         {
             var rows = bar.GetVisualDescendants().OfType<ClickableSurface>().Count(x => x.Content is ListItem);
-            writer.Submit(host.Snapshot(id, id, [
+            var points = new List<ProbePoint>
+            {
                 new("bar", "docked-search-bar", null, AvaloniaMeasurements.Geometry(bar, host.Window).ToArray()),
+                new("input", "input-slot", "bar", AvaloniaMeasurements.Geometry(field, host.Window).ToArray()),
                 new("results", "search-results", "bar", [
                     Measurement.Numeric("rows", rows, "count", definition: "search-results.presented-suggestions"),
                     Measurement.Text("query", field.Text ?? "", "text", "search-results.query")])
-            ]));
+            };
+            if (bar.GetVisualDescendants().OfType<FrameCommittedContentPresenter>().SingleOrDefault()?.Child is ScrollViewer viewport)
+                points.Add(new("viewport", "results-slot", "bar", AvaloniaMeasurements.Geometry(viewport, host.Window).ToArray()));
+            writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         void At(long time, Action? action = null, string? id = null)
         {

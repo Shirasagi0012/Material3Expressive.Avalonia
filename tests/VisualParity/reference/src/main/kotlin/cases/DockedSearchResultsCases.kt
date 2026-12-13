@@ -31,6 +31,8 @@ class DockedSearchResultsCases {
         }
         val components = listOf("Button", "Card", "DatePicker", "DockedSearchBar", "ListItem", "NavigationRail", "Slider", "TextField", "TimeScroll")
         val bar = Probe()
+        val input = Probe()
+        val viewport = Probe()
         val rows = components.associateWith { Probe() }
         var query by mutableStateOf("Card")
         var expanded by mutableStateOf(false)
@@ -41,9 +43,9 @@ class DockedSearchResultsCases {
                         DockedSearchBar(inputField = {
                             SearchBarDefaults.InputField(query = query, onQueryChange = { query = it }, onSearch = {},
                                 expanded = expanded, onExpandedChange = { expanded = it }, placeholder = { Text("搜索组件") },
-                                leadingIcon = { glyph(false) })
+                                leadingIcon = { glyph(false) }, modifier = input.modifier())
                         }, expanded = expanded, onExpandedChange = { expanded = it }, modifier = bar.modifier()) {
-                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Column(viewport.modifier().verticalScroll(rememberScrollState())) {
                                 val matches = components.filter { it.contains(query, ignoreCase = true) }
                                 for (name in matches) key(name) {
                                     ListItem(content = { Text(name) }, supportingContent = { Text("Material 3 组件") },
@@ -60,10 +62,13 @@ class DockedSearchResultsCases {
             host.frame(0)
             fun sample(id: String) = writer.submit(host.snapshot(id, id, listOf(
                 ProbePoint("bar", "docked-search-bar", null, bar.geometry()),
+                ProbePoint("input", "input-slot", "bar", input.geometry()),
                 ProbePoint("results", "search-results", "bar", listOf(
                     number("rows", rows.values.count { it.coordinates?.isAttached == true }.toDouble(), "count", definition = "search-results.presented-suggestions"),
                     text("query", query, "text", "search-results.query")))
-            )))
+            ) + if (viewport.coordinates?.isAttached == true)
+                listOf(ProbePoint("viewport", "results-slot", "bar", viewport.geometry()))
+            else emptyList()))
             val frameGrid = FrameGrid(host)
             fun at(time: Long, id: String = "time-$time", action: () -> Unit = {}) {
                 frameGrid.advanceTo(time)

@@ -196,3 +196,16 @@ RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](http
 布尔 `DockedSearchBar` 在 `TargetCommitPhase.AfterFrame` 提交 `AnimatedVisibility` 的目标。尺寸 tween 经 `PixelVectorAnimation` 在当前布局密度下取整，对应 `IntSize.VectorConverter`。
 
 `docked-search-bar.dynamic.content` 在进入途中增高应用内容。Core 在重组时读取新高度，Avalonia 通过 [FrameCommittedContentPresenter](../../Foundation/FrameCommittedContentPresenter.cs) 在帧末提交数据。另一个 `dynamic.remeasure` 用例由已挂载子项在测量时读取新高度，直接更新尺寸目标。两者都在 209 ms 写入，分别验证首个后续帧和中断弹簧，双端尺寸已一致。在 `docked-search-results` 中，Catalog 用 `ContentTemplate` 保留视口，从 `Content` 接收筛选结果。开闭期间按帧末提交最后一批数据，空闲与首次呈现立即使用。替换已挂载控件会立即释放旧视觉对象。
+
+### 停靠筛选与快速反向（本轮授权）
+
+双端 `docked-search-results.filter` 与 `.reverse` 同时读取输入、视口和容器四角。
+原空结果提示使用原生默认排版，视口跟随父级拉伸。现在空集合用 BodyLarge 和 MaterialTextBlock，
+视口依内容靠起侧放置。256 ms 两端均为 147.5 × 56.5 DIP，有结果时仍占满行宽。
+中断的尺寸弹簧按[物理像素](../../../../docs/DECISIONS.md#62-显隐尺寸的像素投影与提交本轮授权)取结束阈值，
+640 ms 的 296 DIP 提前停止已消除。返回旧空结果布局可恢复原 TextBlock 并去掉 empty 样式。
+
+两例共 40 个样本，24 个定时帧的观测值一致。十次帧间写入或紧随的关闭、重开中，原生编辑器立即显示
+或移除占位文字，改变高度 1.5 DIP。Core 在下一帧重组时才更新。为保持输入、命中和编辑状态同步，
+保留即时测量。两端查询及呈现行数一致。整图仍有图标与文本栅格差异，Catalog 使用 Material Symbols，
+Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产品图标以迎合试件。
