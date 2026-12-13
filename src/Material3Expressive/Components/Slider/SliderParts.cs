@@ -272,15 +272,7 @@ public sealed class SliderTrack : Control
     private Avalonia.Controls.Slider? _nativeOwner;
     private RangeSlider? _rangeOwner;
     private INotifyCollectionChanged? _ticks;
-    internal float NativeThumbExtent
-    {
-        get
-        {
-            var thumb = _nativeOwner?.GetVisualDescendants().OfType<MaterialSliderTrack>().FirstOrDefault()?.Thumb;
-            var scale = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
-            return (float)(Vertical ? thumb?.Bounds.Height ?? 0 : thumb?.Bounds.Width ?? 0) * scale;
-        }
-    }
+    internal int NativeThumbExtent { get; set; }
     internal bool Vertical => _nativeOwner?.Orientation == Orientation.Vertical;
     internal float[] TickFractions => State is RangeSliderState range ? range.TickFractions
         : _nativeOwner is { } owner ? SliderAppearance.TickFractions(owner) : [];
@@ -384,8 +376,8 @@ public sealed class SliderTrack : Control
         {
             var startFocused = rangeOwner?.IsThumbFocused(true) ?? owner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
             var endFocused = rangeOwner?.IsThumbFocused(false) ?? owner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
-            if ((centered || range is not null) && startFocused) startSpacing += 4 * scale;
-            if (endFocused) endSpacing += 4 * scale;
+            if ((centered || range is not null) && startFocused) startSpacing += SliderThumbPresenter.InsetPadding * scale;
+            if (endFocused) endSpacing += SliderThumbPresenter.InsetPadding * scale;
         }
         var startGap = startSpacing > 0 ? startThumb / 2 + startSpacing : 0;
         var endGap = endSpacing > 0 ? endThumb / 2 + endSpacing : 0;
@@ -520,8 +512,42 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         var drag = _nativeDrag; _nativeDrag = null;
         if (drag is not null) NativeSource.Emit(cancel ? new MaterialInteractionEvent.DragCancel(drag) : new MaterialInteractionEvent.DragStop(drag));
     }
-    internal double FocusPadding => MaterialInteraction.GetFocusFeedback((Control?)Owner ?? (Control?)_nativeOwner ?? this) == FocusFeedback.InsetRing
-        && (Owner is { } owner ? owner.IsThumbFocused(IsStart) : _nativeOwner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true) ? 4 : 0;
+    internal const int InsetPadding = 4;
+    internal int FocusPadding { get; private set; }
+    private (int Width, int Height)? _lastCoreSize;
+    private int _reportedPadding;
+
+    // SliderImpl and RangeSliderImpl place the core inside padding. onSizeChanged is
+    // inside that padding and subtracts it again, but only when the inner size changes.
+    // The signed result is for the track and state, never for arranging the thumb.
+    internal (int Width, int Height) TrackSize(int width, int height, float scale)
+    {
+        if (_lastCoreSize != (width, height))
+        {
+            _lastCoreSize = (width, height);
+            _reportedPadding = SliderMath.Round(2 * FocusPadding * scale);
+        }
+        return (width - _reportedPadding, height - _reportedPadding);
+    }
+
+    private double PaddingDip
+    {
+        get
+        {
+            var scale = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+            return SliderMath.Round(FocusPadding * scale) / (double)scale;
+        }
+    }
+
+    internal Size ThumbConstraints(Size available)
+    {
+        var padding = 2 * PaddingDip;
+        return new(Math.Max(0, available.Width - padding), Math.Max(0, available.Height - padding));
+    }
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        base.MeasureOverride(Owner is null ? availableSize : ThumbConstraints(availableSize));
+
     internal InsetFocusRingPresenter Ring => _ring;
 
     public SliderThumbPresenter() => VisualChildren.Add(_ring);
@@ -535,6 +561,15 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     internal void RefreshRing()
     {
         _ring.Corners = CornerRadius;
+        var focused = Owner is { } owner ? owner.IsThumbFocused(IsStart) : _nativeOwner?.GetValue(SliderAppearance.IsSourceFocusedProperty) == true;
+        var padding = focused && MaterialInteraction.GetFocusFeedback((Control?)Owner ?? (Control?)_nativeOwner ?? this) == FocusFeedback.InsetRing
+            ? InsetPadding : 0;
+        if (FocusPadding != padding)
+        {
+            FocusPadding = padding;
+            if (this.GetVisualParent() is MaterialSliderTrack native) native.InvalidateMeasure();
+            else InvalidateMeasure();
+        }
         InvalidateArrange();
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -573,6 +608,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
         ObserveThumb(null);
         if (_observedNativeSource is { } source) source.Interaction -= NativeInteraction;
         _observedNativeSource = null; _nativeFocusEvents.Clear();
+        _lastCoreSize = null;
         _nativeOwner?.ClearValue(SliderAppearance.IsSourceFocusedProperty);
         _nativeOwner = null;
         _ring.Disconnect();
@@ -663,7 +699,7 @@ internal sealed class SliderThumbPresenter : ContentPresenter
     protected override Size ArrangeOverride(Size finalSize)
     {
         var size = base.ArrangeOverride(finalSize);
-        var padding = FocusPadding;
+        var padding = PaddingDip;
         _ring.Measure(new Size(size.Width + padding * 2, size.Height + padding * 2));
         _ring.Arrange(new Rect(-padding, -padding, size.Width + padding * 2, size.Height + padding * 2));
         return size;

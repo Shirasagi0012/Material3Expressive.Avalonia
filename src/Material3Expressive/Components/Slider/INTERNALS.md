@@ -25,8 +25,8 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | Range 布局、不等宽 Thumb 修正 | [SliderLayout.cs](SliderLayout.cs) |
 | Deprecated `SliderDefaults.Track(SliderPositions)` | [LegacySliderTrack.cs](LegacySliderTrack.cs)、`MaterialLegacySliderTheme` |
 
-原生单值交互依据项目 Avalonia 12.1.2，对应上游 tag commit
-`d3c867a9e2de379249b03dbeb3495bd7f076a81a`；不要把原生行为误写为 Compose 行为。
+原生单值交互依据项目 Avalonia 12.1.5，包内源码提交
+`5825bf8c66fba0c11e67c980d8ece6444576bffa`；不要把原生行为误写为 Compose 行为。
 
 ## 单值布局与绘制职责
 
@@ -109,7 +109,12 @@ Range 的显式 State 与调用者写回职责、内容模板方案同日获确�
 纵向原生主题将相同画法沿轴转置；固定上游旧 Track 本身只有横向，纵向属于沿用本地原生方向适配。
 
 AndroidX/Core 固定 Slider.kt 的焦点实现一致。环复用共享呈现器，直接订阅范围端点源；原生单值将原生 Focus/Unfocus、Thumb hover 与 drag 转成内部配对事件，不接管输入。禁用、替换 Thumb 与卸载结束对应活动事件，保留 RippleNode 在 hover/focus 交错中的事件顺序。
-上游 padded box 的核心尺寸扣除及负偏移，在 Avalonia 表达为不变的核心 slot 与外扩 4 DIP 的视觉环；原生 Track 的密度不变，任意自定义 Thumb 模板同样获得环。
+本轮授权修订焦点测量。原先仅在不变的槽外画环以维持原生拖动密度，忽略了紧约束下 padding 先参与子项测量。
+固定 SliderImpl 与 RangeSliderImpl 把 onSizeChanged 放在 padding 内。每边 4 DIP 分别取整后扣出可用空间，
+环在核心外绘制。仅当物理核心宽高变化时，传给轨道的两个尺寸再扣一次总 padding，按合计 8 DIP 取整。
+因此 48 DIP 横截面下 4 × 44 变为 4 × 40，轨道收到的轴向尺寸为 −4 DIP。80 DIP 时核心未变，轨道仍收到 4 DIP。
+两者都用实际核心定位。原生 Track 保留轴向输入密度，Range 状态按参考端使用回报尺寸更新 min/max。
+布局直接传给画笔，移除了每次绘制时的视觉树搜索。回退可还原本批测量及回报逻辑，保留测量探针。
 Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动化节点；内容的 hover 命中盒保持核心尺寸。额外 padding 区域的辅助技术边界未验证。
 轨道先给各端 thumbTrackGapSize 加焦点 padding，再判断是否大于零，因此原始 gap=0 时仍要计入半拇指宽。自定义 Track 也在焦点变化时重新绘制。
 共享呈现器增加内部交互源接入，不增加公共 API；源替换、卸载及 focus mode 切换清理独立动画收藏器，见共享决定 §1。
@@ -145,11 +150,8 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致；原生事件开始时机仍受上述已接受输入边界约束。
 
 新增 `NativeSliderInteractionTests` 覆盖共享 Label、横纵反馈、不改值、不改原生焦点、源替换、禁用、卸载及事件配对。
-`NativeSliderSourceCases.cs/.kt` 的 12 个双端用例采集外部重叠事件、取消、焦点、换源、禁用及真实拖动的实际图像、值与 Label 呈现。
-外部源的布局、值及 Label 读数与真实拖动分别比较。焦点用例揭示紧约束边界：
-固定 48 DIP 横截面约束会使 Core padded Thumb 的核心被压缩，而当前 native Track 核心仍保持 44 DIP，
-其焦点环和轨道间距因而不同。已查看实际原图，并核对固定 SliderImpl 的 padding/onSizeChanged 路径；
-此前较宽松尺寸的环用例通过不代表该约束分支通过。该差异尚未接受。
+`NativeSliderSourceCases.cs/.kt` 同时采集状态的轨道尺寸、实际图像、值与 Label 呈现。
+横纵各测 48 和 80 DIP，52 帧逐像素一致。Range 的 tight、tight-custom、zero-gap 共 30 帧在原容差内。
 真实拖动两例此前在同帧 hover→down 时先打开再关闭标签。
 [TooltipLabel](../Tooltip/INTERNALS.md) 改为按帧提交后横、纵各 13 次实际挂载读数均一致。
 原生数值、轨道间距与拇指几何需独立判断。
