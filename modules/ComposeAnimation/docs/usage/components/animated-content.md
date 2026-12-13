@@ -92,6 +92,11 @@ public partial class MainWindow : Window
 
 ### IAnimatedContentTransitionScope
 
+本轮授权下，普通 `Content` 改变时，切换段通过 `Transition.TargetChanging` 解析一次。
+之前内容属性和过渡回调对同一批旧槽做两次相同计算。固定 `AnimatedContent.kt` 分别为根与槽构造变换，
+本地同一旧槽无需重复解析同一段。日期选择器和示例计数器只返回变换，无须调整。
+自定义规格也应只计算变换，业务副作用放在状态变化事件中。回退可恢复 `HandleContentChange` 的前置计算。
+
 `TransitionSpec` 收到的参数，描述当前切换段：`InitialState`/`TargetState`、`IsTransitioningTo(initial, target)`、`ContentAlignment`、`CurrentSize`/`TargetContentSize`、`FlowDirection`，以及按容器边缘计算偏移的 `SlideIntoContainer(ContentSlideDirection, spec, offset)` / `SlideOutOfContainer(...)`（`ContentSlideDirection` 取值 `Left`/`Right`/`Up`/`Down`/`Start`/`End`，`Start`/`End` 随 `FlowDirection`）。
 
 `ContentSource` 静态工厂：`From(MutableTransitionState<object?>)`、`From<T>(MutableTransitionState<T>, Func<T, object?>?)`、`From<T>(Transition<T>, Func<T, object?>)`、`From<T>(Transition<T>)`。

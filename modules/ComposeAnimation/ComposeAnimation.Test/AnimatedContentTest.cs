@@ -231,6 +231,25 @@ public class AnimatedContentTest
     });
 
     [Fact]
+    public Task TransitionSpecIsResolvedOnceForEachNewTarget() => OnUi(() =>
+    {
+        var host = Host("A");
+        using var f = new Fixture(host);
+        f.Finish();
+        var segments = new List<(object?, object?)>();
+        host.TransitionSpec = scope =>
+        {
+            segments.Add((scope.InitialState, scope.TargetState));
+            return LinearFade();
+        };
+        host.Content = "B";
+        f.Step(16);
+        host.Content = "C";
+        f.Layout();
+        Assert.Equal([("A", "B"), ("B", "C")], segments);
+    });
+
+    [Fact]
     public Task TransitionSpec_AToBThenC_OutgoingBUsesBToCExit() => OnUi(() =>
     {
         var host = Host("A");

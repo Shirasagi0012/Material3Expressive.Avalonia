@@ -66,7 +66,6 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     private bool _syncPending;
     private bool _resetPending;
     private bool _failed;
-    private object? _lastContent;
 
     static AnimatedContent()
     {
@@ -154,7 +153,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             incoming.LogicalParent is not null && incoming.LogicalParent != this)
         {
             PseudoClasses.Set(":empty", Content is null);
-            HandleContentChange(change.GetOldValue<object?>(), Content);
+            if (_attached) Synchronize();
             return;
         }
 
@@ -163,7 +162,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         {
             if (change.NewValue is ILogical logical)
                 LogicalChildren.Remove(logical);
-            HandleContentChange(change.GetOldValue<object?>(), Content);
+            if (_attached) Synchronize();
         }
         else if (change.Property == SourceProperty || change.Property == IsVisibleProperty)
         {
@@ -187,28 +186,6 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         }
         else if (change.Property == ContentAlignmentProperty)
             InvalidateMeasure();
-    }
-
-    private void HandleContentChange(object? old, object? next)
-    {
-        _lastContent = next;
-        if (!_attached) return;
-        if (Source is null && _connection is not null &&
-            !KeysEqual(_connection.Transition.TargetState, next))
-        {
-            try
-            {
-                ApplyOutgoingTransforms(next);
-                _connection.Transition.UpdateTarget(next);
-            }
-            catch (Exception error)
-            {
-                _failed = true;
-                AnimationScope.ReportError(this, error);
-                throw;
-            }
-        }
-        Synchronize();
     }
 
     // D17: a rebuild while attached keeps the connection, its slots and transition state (the
@@ -305,7 +282,6 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                     _connection.Transition.PhaseChanged += OnPhaseChanged;
                     _connection.Transition.TargetChanging += OnParentTargetChanging;
                     _scopeBinding.Bind(motion);
-                    _lastContent ??= Content;
                     if (_connection.OwnsLoop) StartLoop(_connection, motion, immediate: false);
                 }
                 var parent = _connection.Transition;
@@ -446,7 +422,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             if (!childIdle) continue;
             if (!slot.Hold) DisposeSlot(slot);
             else if (EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState) &&
-                     ParentTreeIdle(parent))
+                     IsFinished(parent))
                 DisposeSlot(slot);
         }
     }
@@ -476,10 +452,6 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     }
 
     private static bool IsFinished(Transition transition)
-        => !transition.IsPreparing && !transition.IsRunning && transition.Animations.All(x => x.IsFinished) &&
-           transition.Transitions.All(IsFinished);
-
-    private static bool ParentTreeIdle(Transition transition)
         => !transition.IsPreparing && !transition.IsRunning && transition.Animations.All(x => x.IsFinished) &&
            transition.Transitions.All(IsFinished);
 
