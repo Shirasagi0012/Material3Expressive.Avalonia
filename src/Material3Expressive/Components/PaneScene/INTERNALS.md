@@ -30,4 +30,17 @@
 
 窗格用带 FrameScope 的 SeekToAsync 改向，运行中的通道继续以原规格、速度和进度推进新段起点。暂停手势时保持指定进度。旧作用域卸载或被新操作取代时停止；退场中重新进入的窗格保留 PostExit，反向滑动使用 1 物理像素可见阈值。
 
-取消后的中间帧仍有边缘位置差异。`pane-scene-back` 可对照单栏第 18 帧与支持窗格双栏第 13/18 帧。列表详情双栏取消后再预览是另一种情况：固定 Core 可能从过期的预布局坐标开始而出现暂时空白，Avalonia 按已确认的决定从当前可见位置继续。
+**本轮授权的取消处理。** 固定 `ThreePaneScaffold.kt` 给退场窗格减 0.1 层。相对次序已正确，
+但 Avalonia 12.1.5 仅交换两个空 Decorator 的 ZIndex 时没有重绘重叠部分。双栏支持窗格第 13 帧，
+退场内容从 x=1278 px 起遮挡已在前方的窗格，单独重绘可消除末端 2 px。现在动效变更时标记
+已有 Surface 重绘。单栏、三栏两种策略及支持窗格双栏共 60 个返回帧全等。
+回退可移除换向时的 Surface 重绘，调用方无须迁移。
+
+**列表详情双栏保留从当前可见位置换向。** 固定两端 `AnimateBoundsModifier.kt` 的
+`BoundsTracker.updateTargetOffset` 取 `current.topLeft` 作起点，也标有中断问题。
+`pane-scene-back.list-detail.2` 在 4× 下前进到第 10 帧，主栏左缘均为 131 px。取消后第 13、18 帧，
+Core 先跳到 0 再折返 178 px，Avalonia 自 131 回到 77 px。第 49 帧都在 0。再次预览第 51 帧的进度为零，
+Core 直接移至旧目标 352 px，左侧空白。Avalonia 保持 0。依据这一证据，本轮授权确认保留连续位置，
+包括首次取消。第 13、18、51、54、57、65 帧的栅格差异仍由比较器报告，栈、弹栈数、进度及终态相同。
+`PaneSceneTests.DetailBoundsStayContinuousWhenCancellingAndRepeatingAPreview` 保护两次交接。
+不改变现有调用约定。若固定版本更新，先重跑该场景，再重新审视预布局原点。

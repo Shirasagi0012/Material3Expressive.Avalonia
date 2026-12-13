@@ -109,6 +109,10 @@ public sealed class AnimatedPane : Control
 
     internal void ConfigureMotion(PaneMotion motion, double dx, double density)
     {
+        // Reversing a slide can exchange the slots' ZIndex without moving either
+        // one this frame. The slot is a drawless Decorator, so invalidate the
+        // painted bounds too or Avalonia 12.1.5 can leave the old overlap visible.
+        if (Motion != motion) _surface.InvalidateVisual();
         Motion = motion;
         var delayed = motion is PaneMotion.EnterFromLeftDelayed or PaneMotion.EnterFromRightDelayed;
         var offset = new PixelSpring<Vector>(density, delayed);

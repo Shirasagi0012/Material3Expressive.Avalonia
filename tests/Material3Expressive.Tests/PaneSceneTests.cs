@@ -108,6 +108,50 @@ public class PaneSceneTests
     }
 
     [AvaloniaFact]
+    public void DetailBoundsStayContinuousWhenCancellingAndRepeatingAPreview()
+    {
+        using var clock = new MotionTestClockScope();
+        var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
+        {
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2, HorizontalPartitionSpacerSize = 8 },
+            BackBehavior = BackNavigationBehavior.PopUntilContentChange
+        };
+        var list = Entry(1, Role.Secondary) with { PreferredWidth = 80 };
+        var detail = Entry(2, Role.Primary) with { PreferredWidth = 80 };
+        var extra = Entry(3, Role.Tertiary) with { PreferredWidth = 80 };
+        var host = new PaneSceneHost { Scene = strategy.CalculateScene([list, detail, extra, extra]) };
+        host.PopEntryRequested += (_, _) => throw new InvalidOperationException("A preview cannot pop an entry.");
+        var window = DialogTests.Show(host, height: 144, width: 320);
+        try
+        {
+            var pane = Assert.IsType<ListDetailPaneScaffold>(host.Scaffold).DetailPane!;
+            double Left() => pane.TranslatePoint(default, host)!.Value.X;
+            void Frame()
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                window.UpdateLayout();
+            }
+
+            Assert.Equal(0, Left());
+            Assert.True(host.TryUpdateBackProgress(1));
+            Frame();
+            var visible = Left();
+            Assert.InRange(visible, 1, 87);
+            Assert.True(host.TryCancelBackProgress());
+            Frame();
+            Frame();
+            Assert.Equal(visible, Left());
+            for (var i = 0; i < 60; i++) Frame();
+            Assert.Equal(0, Left());
+            Assert.True(host.TryUpdateBackProgress(0));
+            Frame();
+            Assert.Equal(0, Left());
+            Assert.Equal(232, pane.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DetailPlaceholderAndBoundsUseTheSpecifiedListEntriesAndControlIdentitySurvivesRecalculation()
     {
         using var clock = new MotionTestClockScope();
