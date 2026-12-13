@@ -333,7 +333,7 @@ internal sealed partial class TextFieldLayout : Panel
         Measure(_editor, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         Measure(_placeholder, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         _editorHeight = _editor.DesiredSize.Height;
-        if (_owner is StateTextField field && field.GetSingleLineViewportHeight(_text) is { } firstLine)
+        if (SingleLine && SingleLineViewportHeight(_text) is { } firstLine)
         {
             // Only replace the native paragraph contribution. Larger explicit editor chrome
             // or a custom minimum can still determine the slot height.

@@ -23,6 +23,48 @@ namespace Material3Expressive.Tests;
 
 public class TextFieldTests
 {
+    [AvaloniaTheory]
+    [InlineData("native")]
+    [InlineData("state")]
+    [InlineData("secure")]
+    public void SingleLineEditorUsesTheDisplayedFirstLineForEveryMaterialField(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        TextBox box = kind switch
+        {
+            "secure" => new SecureTextField(),
+            "state" => new StateTextField { LineLimits = TextFieldLineLimits.SingleLine },
+            _ => new TextBox { AcceptsReturn = false },
+        };
+        box.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+        box.FontSize = 16;
+        box.LineHeight = 24;
+        var window = new MotionTestWindow { Width = 420, Height = 180 };
+        window.Styles.Add(new FluentTheme());
+        window.Styles.Add(new MaterialTheme());
+        box.Theme = (ControlTheme)window.FindResource(kind == "secure" ? "MaterialFilledSecureTextFieldTheme" : "MaterialFilledTextFieldTheme")!;
+        window.Content = new StackPanel { Children = { box } };
+        window.Show();
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            // Core getLineBottom(0) is 102 physical pixels even though lineHeight is 96.
+            Assert.Equal(57.5, box.Bounds.Height);
+            box.Text = "Hi";
+            window.UpdateLayout();
+            Assert.Equal(56, box.Bounds.Height);
+            if (box is StateTextField state) state.OutputTransformation = buffer => buffer.Replace(0, buffer.Length, "");
+            else box.Text = "";
+            window.UpdateLayout();
+            Assert.Equal(57.5, box.Bounds.Height);
+            box.MaxHeight = 56;
+            window.UpdateLayout();
+            Assert.Equal(56, box.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ImplicitTextBoxThemeIsBasedOnFilled()
     {

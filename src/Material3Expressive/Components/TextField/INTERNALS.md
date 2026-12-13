@@ -28,7 +28,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
 ## 实现职责与约束
 
 - 普通字段由原生 `TextBox`、主题和 `MaterialTextField` 附加属性组成。`StateTextField` 复用装饰模板，另由 `TextFieldState` 保存编辑状态。
-- `TextFieldLayout` 通过 `StateTextField.GetSingleLineViewportHeight` 取得可选的编辑视口高度。默认返回空值，保留原生段落测量。装饰层接收焦点环的控件和交互源，输入控件决定何时连接与移除。
+- `TextFieldLayout` 统一计算单行编辑视口。装饰层接收焦点环的控件和交互源，输入控件决定何时连接与移除。
 - `TextField.axaml` 保留 `PART_TextPresenter` / `PART_ScrollViewer`，原生控件继续管理选区、IME、撤销重做、剪贴板和滚动；修改模板时必须保留这一合约
 - `TextFieldLayout` 在 attach 时连接 owner、presenter 与内容槽，并创建动画作用域；detach 时释放作用域、订阅和无障碍绑定
 - `LeadingIcon` / `TrailingIcon` 及模板接入 Compose 的前后图标槽；任一新值非 null 时使用新槽，
@@ -227,6 +227,14 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 `text-field-label-scope.{inside,cutout}.reverse` 的 30 个样本中，进度、槽位与事件已对齐。
 外部焦点事件只改变装饰，真实键盘焦点才在 Avalonia 编辑器中画光标。保留该输入边界，因此部分图像仍有差异。
 原生聚焦和反向四例的 42 个样本完整相同。无调用方迁移，若需恢复旧中断曲线可单独回退本次布局改动。
+
+## 单行编辑视口（本轮授权）
+
+固定 AndroidX 与 Core 的 `TextFieldTextLayoutModifier.kt` 用实际首行 `getLineBottom(0)` 防止单行字形裁切。Core 的 `SkikoParagraph.nonAndroid.kt` 取基线与下降部之和并向下取整。
+原先仅搜索框按这个值保留高度，普通、状态和安全字段都按原生行高。相同字体、字号和行限制下的空编辑器因此少了一段下降部。
+
+[视口计算](TextFieldLayout.Metrics.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体保留原生度量。
+只替换原生段落对高度的贡献，仍遵守内容最小值、父级紧约束和更大的自定义槽。回退时可单独撤销本批，恢复只由搜索框提供的内部覆盖。
 
 ## 单行键盘动作
 

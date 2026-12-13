@@ -183,9 +183,9 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 固定 AndroidX `SearchBarDefaults.InputField` 把编辑样式传给 BasicTextField，Decoration 为占位、前后缀提供 BodyLarge 和相应的 FilledTextField 颜色。`search-anchor` 使用共享 Roboto 对照装饰与编辑器。
 
-Core `TextFieldTextLayoutModifier` 用首行 `getLineBottom(0)` 更新单行视口。`SearchBarInputField` 在 [视口测量](SearchBarInputField.Metrics.cs) 中提供这个高度，多行和无法确定首行高度的情况保留原生测量。空段落使用基线和原始字体下降部，将指定行高与字号差的一半分给下降部。搜索装饰为显示为空的编辑器保留相应空间，独立居中占位和前后缀。缺少字体数据或使用带 MVAR 的可变字体时采用原生测量。
+搜索输入使用 [TextField 共享单行视口](../TextField/INTERNALS.md#单行编辑视口本轮授权)。搜索装饰为显示为空的编辑器保留相应空间，独立居中占位和前后缀。
 
-无空白的单字型、单字形段查询可使用固定 SkParagraph 的快速路径。段落和字形段使用不同取整的行距，段落取各自最大的上升部和下降部。混合字型、多段或含空白的文本沿用原生度量。RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)
+RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)
 
 两个全屏模板按固定 `Constraints.fixed(paddedInputFieldWidth, collapsedHeight)` 拉伸直接输入子项，收起锚点和独立输入保留首选宽度。全屏与停靠套件的 `static.real-*` 用例对照实际编辑器。
 

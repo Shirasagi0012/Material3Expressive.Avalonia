@@ -114,3 +114,7 @@ TextField 原有的原生编辑、自动高度和标签动画边界同样适用�
 
 运行 `dotnet run --project src/Material3Expressive.Catalog -- --secure-text-fields` 查看
 [Catalog 示例](../../../Material3Expressive.Catalog/SecureTextFieldDemo.axaml)。
+
+### 单行高度迁移（本轮授权）
+
+自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。
