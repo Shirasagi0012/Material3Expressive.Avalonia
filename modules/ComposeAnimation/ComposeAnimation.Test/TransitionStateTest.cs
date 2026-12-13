@@ -411,6 +411,42 @@ public class TransitionStateTest
     }
 
     [Fact]
+    public Task RetargetingPlaybackAdvancesOnlyPreviousChannelsOnTheCompositionFrame() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<int>(0);
+            using var transition = new Transition<int>(state);
+            var linear = new TweenSpec<double>(Ms(100), easing: new Avalonia.Animation.Easings.LinearEasing());
+            var moving = transition.AnimateDouble(s => s == 1 ? 100 : 0, _ => linear);
+            var sameTarget = transition.AnimateDouble(s => s > 0 ? 100 : 0, _ => linear);
+            var first = state.AnimateToAsync(window.AnimationRoot, 1);
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(25));
+            Assert.Equal(.25, state.Fraction);
+
+            // Transition.kt calls doOneFrame before creating the new currentAnimation.
+            var second = state.AnimateToAsync(window.AnimationRoot, 2);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(await first);
+            clock.Pump(Ms(25));
+            Assert.Equal(0, state.Fraction);
+            Assert.Equal(50, sameTarget.Value, 6);
+            Assert.Equal(50, moving.Value, 6);
+            clock.Pump(Ms(25));
+            Assert.Equal(.25, state.Fraction);
+            Assert.Equal(75, sameTarget.Value, 6);
+            Assert.Equal(56.25, moving.Value, 6);
+            clock.Pump(Ms(100));
+            Assert.True(await second);
+            Assert.Equal(0, moving.Value);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task SeekableOperations_CancelThePreviousOperation() => OnUi(async () =>
     {
         var clock = new ManualFrameSource();

@@ -315,6 +315,8 @@ await state.SnapToAsync(false);        // 立即跳到指定状态并退出手�
 
 可打断的手势使用 `await state.SeekToAsync(motion, nextState, fraction, cancellationToken)`。改变目标时，旧段在传入的帧作用域内继续推进各通道的起点，新段同时保持调用者指定的进度；两者就位后任务完成。同一目标的新 seek 可更新进度。普通 `SeekToAsync(target, fraction)` 用于无需帧时钟的即时采样。`SnapToAsync` 会结束移动中的起点并提交目标。自适应窗格的预测返回使用有作用域的重载，这样取消手势时仍在屏幕上的内容可以继续运动。
 
+本轮授权修正了播放中更换目标时的第一帧。旧实现复用帧时钟，同时推进了新旧两段。固定 `Transition.kt` 在新目标组合完成前只推进旧段起点，下一帧才推进新段。调用方式不变，依赖中间值的调用方应在换向帧读取零进度，随后按帧间隔采样。相同目标、显式 seek、关闭动画的路径不增加等待。若需回退，可撤销 `TransitionState.cs` 的换向分支和对应时序测试。
+
 注意：seek 与动画操作经内部互斥锁串行化——新操作会取消正在等待帧的旧操作（旧任务返回 false）；`AnimateToAsync(scope, target, animationSpec)` 可传入 `IFiniteAnimationSpec<double>` 控制进度本身的节奏（缺省时沿过渡时间线线性推进）；一个 `SeekableTransitionState<T>` 实例只能配置给一个 `Transition`，否则抛 `InvalidOperationException`；seekable 过渡自己驱动帧，不要再对它调用 `RunAsync`；`AnimateToAsync(scope, …)` 先取状态互斥锁、再取过渡的运行互斥锁（全库统一这一顺序），因此会取消正在运行的 `RunAsync`。
 
 ### 延迟注册动画：`CreateDeferredAnimation`

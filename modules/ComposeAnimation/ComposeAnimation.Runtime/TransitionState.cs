@@ -274,7 +274,8 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
 
         transition.IsScopedSeek = true;
         var oldTarget = TargetState;
-        if (!EqualityComparer<T>.Default.Equals(targetState, oldTarget))
+        var targetChanged = !EqualityComparer<T>.Default.Equals(targetState, oldTarget);
+        if (targetChanged)
         {
             if (!EqualityComparer<T>.Default.Equals(CurrentState, oldTarget) && Fraction < 1 && transition.TotalDuration > TimeSpan.Zero)
             {
@@ -308,6 +309,10 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
 
         transition.SetSeekingMode(true);
         var running = false;
+        // Transition.kt animateTo waits one frame for the new composition before
+        // starting currentAnimation. Without a handed-off clock that frame is
+        // already spent establishing the first timestamp in RunFrames.
+        var composingTarget = targetChanged && handoff.HasValue && !seekFraction.HasValue;
         void Advance(TimeSpan delta, bool finish)
         {
             // Compose observes changes in totalDuration after the frame's initial-value updates.
@@ -322,7 +327,9 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
                 transition.Mutate(transition.UpdateInitialValues);
                 _initialPlaybacks.RemoveAll(static p => !p.HasChildren);
             }
-            if (_playback is { } current)
+            if (composingTarget && !finish)
+                composingTarget = false;
+            else if (_playback is { } current)
             {
                 current.Duration = durationAtFrameStart;
                 current.Advance(delta, finish);
