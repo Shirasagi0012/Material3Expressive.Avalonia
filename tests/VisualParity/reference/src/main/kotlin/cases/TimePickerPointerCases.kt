@@ -23,13 +23,7 @@ class TimePickerPointerCases {
         val state=TimePickerState(0,if(c.action=="field-transition")30 else 0,c.clock24)
         if(c.action.startsWith("minute"))state.selection=TimePickerSelectionMode.Minute
         val probe=Probe()
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,if(c.horizontal)700 else 360,480,desktop).use { host ->
+        ComposeHost(writer,if(c.horizontal)700 else 360,480).use { host ->
             host.mount {
                 val family=remember { CaseDefaults.font(writer) }
                 val typography=Typography().let { if(c.fixedInputs) it.copy(
@@ -101,8 +95,14 @@ class TimePickerPointerCases {
                 times(64000)
                 if(c.action=="rings")input(81000,"move",229f,128f)else input(81000,"move",200f,200f)
             }
-            val stationaryRelease=c.action in listOf("drag","minute-drag")
-            input(97000,"up",if(stationaryRelease)200f else 229f,if(stationaryRelease)200f else 128f);times(112000,160000)
+            if(c.action=="minute-release-jump") {
+                input(49000,"move",228f,140f)
+                input(97000,"up",128f,229f)
+            } else {
+                val stationaryRelease=c.action in listOf("drag","minute-drag")
+                input(97000,"up",if(stationaryRelease)200f else 229f,if(stationaryRelease)200f else 128f)
+            }
+            times(112000,160000)
             if(c.action=="interrupt"){input(177000,"down",128f,229f);input(193000,"up",128f,229f)}
             if(c.action=="selection-reverse") {
                 frameGrid.advanceTo(177000);state.selection=TimePickerSelectionMode.Minute;host.draw();sample("select-minute");times(208000)

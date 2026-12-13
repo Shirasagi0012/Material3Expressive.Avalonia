@@ -62,8 +62,7 @@ public sealed class TonalElevationCases
         if (config.InnerEnabled is { } enabled) MaterialTonalElevation.SetIsEnabled(inner, enabled);
         var outer = new MaterialSurface { Width = 180, Height = 130, CornerRadius = new(16), TonalElevation = 2,
             Child = new Grid { Children = { inner } } };
-        var root = (Grid)CaseDefaults.Center(outer);
-        root.Background = Brushes.White;
+        var root = new Border { Background = Brushes.White, Child = CaseDefaults.Center(outer) };
         MaterialTonalElevation.SetIsEnabled(root, config.Enabled);
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         MaterialSurface InnerSurface() => inner as MaterialSurface ?? inner.GetVisualDescendants().OfType<MaterialSurface>().First();

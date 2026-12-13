@@ -20,6 +20,7 @@ public abstract partial class ThreePaneScaffold
     private AnimationChildScope? _backScope;
     private Animatable<float>? _backScale;
     private MutableThreePaneScaffoldState? _implicitState;
+    private ThreePaneScaffoldValue? _plainValue;
     private IDisposable? _pendingValue;
     private readonly PixelRect[] _paneBounds = new PixelRect[3];
     private readonly bool[] _wasLevitated = new bool[3];
@@ -42,7 +43,8 @@ public abstract partial class ThreePaneScaffold
         if (state is null && _panes.Any(s => s.Child is AnimatedPane))
             state = _implicitState ??= new(RequestedValue);
         else _implicitState = null;
-        ConnectScaffoldState(state);
+        if (state != _connected) ConnectScaffoldState(state);
+        if (state is null) _plainValue ??= RequestedValue;
         for (var i = 0; i < _panes.Length; i++)
             if (_panes[i].Child is AnimatedPane pane) pane.Connect(state, (Role)i);
         CommitRequestedValue();
@@ -50,12 +52,31 @@ public abstract partial class ThreePaneScaffold
 
     private void CommitRequestedValue()
     {
-        if (_implicitState is not { } state || state.TargetState == RequestedValue || _pendingValue is not null) return;
-        _pendingValue = AnimationScope.Get(this).ScheduleFrameCommit(() =>
+        if (_pendingValue is not null || (_implicitState is null && _plainValue is null) || LayoutValue == RequestedValue) return;
+        var scope = AnimationScope.Get(this);
+        _pendingValue = scope.ScheduleFrameCommit(() =>
         {
             _pendingValue = null;
-            if (state == _connected) _ = state.AnimateToAsync(RequestedValue);
+            var target = RequestedValue;
+            if (_implicitState is { } state) _ = state.AnimateToAsync(target);
+            else if (_plainValue != target) ComposeLayout(target);
         });
+
+        // ThreePaneScaffold.kt publishes the target from LaunchedEffect. With
+        // no AnimatedPane there is no transition clock, but layout still reads
+        // the target on the next frame. Keep simultaneous and consecutive
+        // changes distinct without constructing a transition for plain slots.
+        void ComposeLayout(ThreePaneScaffoldValue value)
+        {
+            _pendingValue = scope.ScheduleFrameCommit(() =>
+            {
+                _pendingValue = null;
+                _plainValue = value;
+                InvalidateArrange();
+                var target = RequestedValue;
+                if (value != target) ComposeLayout(target);
+            });
+        }
     }
 
     internal bool PrepareMotion(ThreePaneScaffoldValue from, ThreePaneScaffoldValue to)
@@ -84,7 +105,7 @@ public abstract partial class ThreePaneScaffold
 
     private void ConnectScaffoldState(MutableThreePaneScaffoldState? state)
     {
-        if (_connected == state) return;
+        _plainValue = null;
         _pendingValue?.Dispose();
         _pendingValue = null;
         _focusDestination = null;

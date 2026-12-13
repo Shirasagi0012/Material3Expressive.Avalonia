@@ -118,3 +118,15 @@ Avalonia 12.1.5 在相邻视觉对象镜像策略不同时设置 HasMirrorTransf
 提供相同的青色环境色，反馈照常从实际呈现层继承。来自 Core MaterialTheme 的根内容色为
 LocalContentColor 默认黑色，本地主题为 OnSurface。切换类型、指针、选中、禁用、徽章与所有读数
 均保持一致。平台用例和相同输入的用例分别报告。
+
+## 统一桌面输入环境（本轮授权）
+
+原来个别夹具修正拖动阈值，其他夹具沿用空平台。固定 Core `ComposeSceneMediator.desktop.kt` 的
+DesktopViewConfiguration 只用 18.dp 覆盖 touchSlop，其他配置委托给 PlatformContext.DefaultViewConfiguration。
+`DragGestureDetector.kt` 的鼠标比例为 1/144。`PlatformContext.Empty` 在 4× 仍给 18px，导致
+`pane-resize.bottom.ltr` 第 16 帧把 415.92062px 截成 415px，桌面与控件值为 416.1638px。
+[ComposeHost](reference/src/main/kotlin/capture/ComposeHost.kt) 统一补桌面默认值，只在平台仍为默认配置时接管，
+保留明确指定的窗口、配置以及组合内部的 LocalViewConfiguration。空窗口原本就已聚焦，尺寸仍取实际场景。
+删除组件夹具的重复配置和无固定来源的分栏速度上限，保留原几何及整图比较，加测缩放原值和快速释放。
+需要重现空平台时可显式传入委托给 DefaultViewConfiguration 的独立 ViewConfiguration。
+回退该提交可恢复旧环境，参考缓存随夹具指纹更新。

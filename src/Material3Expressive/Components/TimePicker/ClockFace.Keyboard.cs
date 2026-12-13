@@ -13,6 +13,8 @@ internal sealed partial class ClockFace
     internal void SetDialFocusable(bool value)
     {
         _dialFocusable = value;
+        // Keyboard navigation must have the target label in the tree before Focus().
+        if (_crossfade is not null) _crossfade.TargetCommitPhase = LabelCommitPhase;
         foreach (var label in _labels) label.Focusable = value;
     }
 

@@ -279,6 +279,7 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 固定两端 `AnimateAsState.kt` 经 SideEffect 提交目标，`restartAnimation` 先取消旧 Job，清理速度与上一帧时间，再开始下一次 animateTo。保留这两个独立步骤才能重现反向轨迹。
 
 - `AnimatedState` 默认使用 BeforeFrame 和 Continue。选择 AfterFrame 和 Restart 时，根帧末队列让旧动画完成本批采样，待取消清理后从新帧计时。导航栏／导轨及 CommandBar 的选择轨迹、搜索顶栏容器颜色和下拉箭头阈值透明度使用这一组合。下拉距离自身仍用可中断弹簧。
+- 本轮授权将本地提交阶段扩展到 `AnimatedContent` 与 `Crossfade` 的 Content。与 `AnimatedVisibility` 共用 `FrameTarget<T>` 捕获与撤销规则，同一键的内容替换也按选定阶段提交。旧调用保持默认，迁移与回退见 [AnimatedContent](../modules/ComposeAnimation/docs/usage/components/animated-content.md)。
 - `AnimatedVisibility.TargetCommitPhase` 只控制本地 Visible 请求。默认 BeforeFrame 即时提交，FloatingToolbar 显式使用 AfterFrame 合并本批请求，以对应 Core 布尔显隐组合的目标提交。显式 Source 仍拥有目标和时钟。帧末重入进入下一批，卸载或换源撤销排队的请求。
 - 现有构造函数和工厂维持默认时序。原生 enabled 在非帧时刻可立即观察，Core 重组值按提交更新。两种读数在双端结果中分别保留。[导航选择回归](../tests/Material3Expressive.Tests/NavigationSelectionAnimationTests.cs) · [工具栏显隐回归](../tests/Material3Expressive.Tests/FloatingToolbarTransitionTests.cs)
 
@@ -600,6 +601,8 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 在启用布局取整时统一处理采样，保留速度向量和调用方自定义规格。直接替换宿主 Content 仍释放旧作用域。
 固定两端 Transition 中断 tween 时按 IntSize 取 1px 阈值。原先构造通道时即缓存 0.5 DIP，
 在 4× 屏相当于 2px，会过早停止。本轮改为实际中断时按当前密度取阈值并使用 Float 采样。
+IntOffset 的滑动与对齐也沿用此规则，保留负值，半像素向正无穷取整。内置滑动与伸缩弹簧声明时还没有
+密度，在规格向量化时解析 1px 阈值。显式规格不变。窗格单栏取消预览第 18 帧的白色间距由约 4px 恢复为 11px。
 普通 DIP 仍取 0.5。要单独恢复该差异可还原中断规格的创建逻辑及阈值表中的布局分支。
 回退及外部调用见上述使用说明。
 
@@ -630,3 +633,23 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 [导航项](../src/Material3Expressive/Components/NavigationItem/INTERNALS.md)集中持有四种导航的按压偏移和
 跨组件的选择轨迹、模板订阅与位置枚举。原先普通轨漏了两个宽度的独立取整，短栏和宽轨分别复制实测宽度算法。
 共享代码无须知道具体导航控件类型，实际引用由编译后的组件依赖检查覆盖。只调整类型归档时无需迁移调用。
+
+## 65. 桌面拖动起点与采样（本轮授权）
+
+旧组件分别保存 0.125 与 18，部分用严格大于判定并在起拖前记录速度。固定 Core 的
+ComposeSceneMediator.desktop.kt 将 18 DIP 投影到窗口密度。DragGestureDetector.kt 用 1/144 的鼠标比例，
+单轴累计量达到阈值即起拖，首个剩余量可以是 0。Draggable.kt 的 isDraggableVelocityTrackerFixEnabled
+在固定版本为 false，速度只采集按下与实际拖动事件。
+
+[PointerSlop](../src/Material3Expressive/Foundation/Input/PointerSlop.cs) 统一 DIP 距离、轴向判定及首段扣除。
+以物理像素工作时传密度。二维范围滑块、钟面和滚动宿主只取各自所需的距离，
+平台手势识别器的间接路径继续使用原生阈值。直接拖动应用栏按指定轴判定，越过前的微动不影响释放速度。
+[对照](../tests/VisualParity/Material3Expressive.Parity/Cases/PointerVelocityCases.cs)从 100 经 99.9375 到 91 DIP，
+旧结果 −835.93，固定端和修正后都是 −281.25 DIP/s。仅走到 99.875 时也有一次终止事件。
+
+[MouseDragObserver](../src/Material3Expressive/Foundation/Input/MouseDragObserver.cs) 只在捕获鼠标拖动时观察当前命中路径，
+目标或命中子项相对于鼠标移动后重复最后一个速度样本。分隔手柄另提交一次 0 位移。祖先移动也能改变这个相对位置，
+触摸和笔不重复，结束或取消时退订。省略它会使应用栏与窗格分别维护同一 Skiko 命中更新规则。
+
+调用方若按位移累计业务数据，应容许首个增量为 0，不能据此推断未起拖。无需改属性或接线。
+回退此批可恢复旧起点、速度样本和分散常量，双端捕获的桌面环境保持不变。

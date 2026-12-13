@@ -13,8 +13,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -28,13 +26,8 @@ class PullToRefreshBoxCases {
         var refreshing by mutableStateOf(false)
         var present by mutableStateOf(true)
         var requests=0
-        val desktopContext=object:PlatformContext by PlatformContext.Empty() {
-            override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
         val scroll=androidx.compose.foundation.ScrollState(if(c.action=="body")240*ComposeHost.RenderScale else 0)
-        ComposeHost(writer,240,320,desktopContext).use { host ->
+        ComposeHost(writer,240,320).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {

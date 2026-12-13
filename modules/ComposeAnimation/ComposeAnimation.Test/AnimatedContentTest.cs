@@ -231,6 +231,53 @@ public class AnimatedContentTest
     });
 
     [Fact]
+    public Task LocalContentWaitsForCommitAcrossRemeasureAndSupportsSameKeyAndNull() => OnUi(() =>
+    {
+        var first = new Border { Tag = "A", Width = 30, Height = 12 };
+        var replacement = new Border { Tag = "A", Width = 60, Height = 12 };
+        var host = Host(first);
+        host.ContentKeySelector = value => (value as Control)?.Tag;
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = replacement;
+        host.ContentTransform = LinearFade();
+        first.Width = 45;
+        f.Layout();
+        Assert.Same(first, host.TargetContent);
+        Assert.Null(replacement.GetVisualParent());
+        f.Step(16);
+        Assert.Same(replacement, host.TargetContent);
+        Assert.Null(first.GetVisualParent());
+        Assert.Single(Slots(host));
+        host.Content = null;
+        Assert.Same(replacement, host.TargetContent);
+        f.Step(16);
+        Assert.Null(host.TargetContent);
+        f.Finish();
+        Assert.Null(replacement.GetVisualParent());
+    });
+
+    [Fact]
+    public Task TransitionSpecIsResolvedOnceForEachNewTarget() => OnUi(() =>
+    {
+        var host = Host("A");
+        using var f = new Fixture(host);
+        f.Finish();
+        var segments = new List<(object?, object?)>();
+        host.TransitionSpec = scope =>
+        {
+            segments.Add((scope.InitialState, scope.TargetState));
+            return LinearFade();
+        };
+        host.Content = "B";
+        f.Step(16);
+        host.Content = "C";
+        f.Layout();
+        Assert.Equal([("A", "B"), ("B", "C")], segments);
+    });
+
+    [Fact]
     public Task TransitionSpec_AToBThenC_OutgoingBUsesBToCExit() => OnUi(() =>
     {
         var host = Host("A");

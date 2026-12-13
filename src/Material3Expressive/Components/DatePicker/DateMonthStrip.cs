@@ -257,11 +257,11 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
     {
         if (_pointer != e.Pointer || !IsEffectivelyEnabled) return;
         var point = e.GetPosition(null);
-        var total = point.X - _down.X;
-        if (!_dragging && Math.Abs(total) <= 18) return;
         if (!_dragging)
         {
-            StartDrag(e); _last = new Point(_down.X + Math.Sign(total) * 18, _down.Y);
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.X - _down.X, out var slop)) return;
+            StartDrag(e);
+            _last = new Point(_down.X + slop, _down.Y);
         }
         _velocity.Add(e.Timestamp, (float)point.X * Density);
         _scrollInput.Move((float)(_last.X - point.X) * Density * Direction, Consume);

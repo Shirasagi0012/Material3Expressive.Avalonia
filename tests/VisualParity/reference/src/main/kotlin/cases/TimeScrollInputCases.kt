@@ -27,7 +27,6 @@ class TimeScrollInputCases {
         val state=TimePickerState(23,59,c.clock24)
         val probe=Probe()
         val d=ComposeHost.RenderScale.toFloat()
-        val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration { override val touchSlop=18*d }
         lateinit var focus:FocusManager
         ComposeHost(writer,420,240).use { host ->
             host.mount {
@@ -35,8 +34,7 @@ class TimeScrollInputCases {
                 val family=remember { CaseDefaults.font(writer) }
                 MaterialTheme(colorScheme=lightColorScheme(),typography=Typography(fontFamily=family),motionScheme=MotionScheme.expressive()) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
-                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            LocalViewConfiguration provides viewConfiguration) {
+                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             TimeScroll(state,TimePickerDefaults.shapes(),probe.modifier())
                         }
                     }

@@ -21,9 +21,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -40,7 +37,7 @@ class NavigationDrawerCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
-        ComposeHost(writer,c.hostWidth,320,desktopContext(c.hostWidth)).use { host ->
+        ComposeHost(writer,c.hostWidth,320).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
         }
@@ -48,7 +45,7 @@ class NavigationDrawerCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
-        ComposeHost(writer,c.hostWidth,320,desktopContext(c.hostWidth)).use { host ->
+        ComposeHost(writer,c.hostWidth,320).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             if(c.action in listOf("escape","keyboard")) {
                 host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyDown)); host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyUp)); host.scheduler.runCurrent()
@@ -215,20 +212,6 @@ class NavigationDrawerCases {
                 }
             }
             return points
-        }
-    }
-    companion object {
-        internal fun desktopContext(width:Int):PlatformContext {
-            val empty=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(width*ComposeHost.RenderScale,320*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
         }
     }
 }

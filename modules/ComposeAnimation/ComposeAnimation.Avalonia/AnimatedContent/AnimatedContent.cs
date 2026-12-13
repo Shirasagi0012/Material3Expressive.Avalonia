@@ -18,6 +18,8 @@ namespace ComposeAnimation;
 /// </summary>
 public class AnimatedContent : ContentControl, IAnimationScopeHost
 {
+    public static readonly StyledProperty<AnimationCommitPhase> TargetCommitPhaseProperty =
+        AnimatedVisibility.TargetCommitPhaseProperty.AddOwner<AnimatedContent>();
     public static readonly StyledProperty<ContentSource?> SourceProperty =
         AvaloniaProperty.Register<AnimatedContent, ContentSource?>(nameof(Source));
     public static readonly StyledProperty<ContentTransform?> ContentTransformProperty =
@@ -58,6 +60,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     private ContentTransform? _fallbackTransform;
     private ContentTransform? _resolvedTransform;
     private object? _targetContent;
+    private object? _localContent;
+    private FrameTarget<object?>? _targetCommit;
     private bool _isIdle = true;
     private int _visibleSlotCount;
     private AnimatedVisibilityScope? _targetScope;
@@ -66,7 +70,6 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     private bool _syncPending;
     private bool _resetPending;
     private bool _failed;
-    private object? _lastContent;
 
     static AnimatedContent()
     {
@@ -106,6 +109,14 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         set => SetValue(ContentAlignmentProperty, value);
     }
     public string? Label { get => GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
+    /// <summary>Commit local Content immediately (default) or after the current
+    /// animation samples. External Source transitions keep their own timing.</summary>
+    public AnimationCommitPhase TargetCommitPhase
+    {
+        get => GetValue(TargetCommitPhaseProperty);
+        set => SetValue(TargetCommitPhaseProperty, value);
+    }
+
     public object? TargetContent => _targetContent;
     public bool IsIdle => _isIdle;
     public int VisibleSlotCount => _visibleSlotCount;
@@ -137,6 +148,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
+        _localContent = Content;
         _failed = false;
         Synchronize();
     }
@@ -144,6 +156,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
+        _localContent = null;
+        _targetCommit?.Cancel();
         Synchronize(); // No reset (D17): see ScopeResumeBinding.
         base.OnDetachedFromVisualTree(e);
     }
@@ -154,7 +168,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             incoming.LogicalParent is not null && incoming.LogicalParent != this)
         {
             PseudoClasses.Set(":empty", Content is null);
-            HandleContentChange(change.GetOldValue<object?>(), Content);
+            UpdateContentTarget();
             return;
         }
 
@@ -163,8 +177,9 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         {
             if (change.NewValue is ILogical logical)
                 LogicalChildren.Remove(logical);
-            HandleContentChange(change.GetOldValue<object?>(), Content);
+            UpdateContentTarget();
         }
+        else if (change.Property == TargetCommitPhaseProperty) UpdateContentTarget();
         else if (change.Property == SourceProperty || change.Property == IsVisibleProperty)
         {
             if (change.Property == SourceProperty) _failed = false;
@@ -189,26 +204,34 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             InvalidateMeasure();
     }
 
-    private void HandleContentChange(object? old, object? next)
+    private void UpdateContentTarget()
     {
-        _lastContent = next;
         if (!_attached) return;
-        if (Source is null && _connection is not null &&
-            !KeysEqual(_connection.Transition.TargetState, next))
+        var target = Content;
+        if (TargetCommitPhase == AnimationCommitPhase.AfterFrame && Source is null && _connection is not null &&
+            (!ReferenceEquals(_localContent, target) || _targetCommit?.Captured == true))
         {
-            try
-            {
-                ApplyOutgoingTransforms(next);
-                _connection.Transition.UpdateTarget(next);
-            }
-            catch (Exception error)
-            {
-                _failed = true;
-                AnimationScope.ReportError(this, error);
-                throw;
-            }
+            _targetCommit ??= new(CommitContent, RejectTarget);
+            _targetCommit.Schedule(AnimationScope.Get(this), target);
+            SetAndRaise(IsIdleProperty, ref _isIdle, false);
+            return;
         }
+        _targetCommit?.Cancel();
+        CommitContent(target);
+    }
+
+    private void CommitContent(object? target)
+    {
+        _localContent = target;
         Synchronize();
+    }
+
+    private void RejectTarget(Exception error, bool report)
+    {
+        if (_failed) return; // Synchronize already reported a presentation error.
+        _failed = true;
+        Disconnect();
+        if (report) AnimationScope.ReportError(this, error);
     }
 
     // D17: a rebuild while attached keeps the connection, its slots and transition state (the
@@ -216,7 +239,9 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     // The drain runs before the frame's waiter snapshot, so the run samples this frame,
     // continuing from its stored play time. Detach is handled by OnDetachedFromVisualTree.
     void IAnimationScopeHost.OnScopeChanged(AnimationScopeChangedEventArgs e)
-        => _scopeBinding.Handle(e,
+    {
+        _targetCommit?.Cancel();
+        _scopeBinding.Handle(e,
             onResume: motion =>
             {
                 if (_connection is not { } connection || connection.Transition.IsDisposed) return false;
@@ -235,7 +260,9 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             {
                 _failed = false;
                 Synchronize(reset: !resumed);
+                if (resumed && !ReferenceEquals(_localContent, Content)) UpdateContentTarget();
             });
+    }
 
     internal void OnPhaseChanged() => Synchronize();
 
@@ -301,11 +328,10 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                     var motion = AnimationScope.Get(this);
                     var label = Label ?? "AnimatedContent";
                     _connection = Source?.Connect(label)
-                        ?? new ContentConnection(new Transition<object?>(Content, label), true);
+                        ?? new ContentConnection(new Transition<object?>(_localContent, label), true);
                     _connection.Transition.PhaseChanged += OnPhaseChanged;
                     _connection.Transition.TargetChanging += OnParentTargetChanging;
                     _scopeBinding.Bind(motion);
-                    _lastContent ??= Content;
                     if (_connection.OwnsLoop) StartLoop(_connection, motion, immediate: false);
                 }
                 var parent = _connection.Transition;
@@ -315,11 +341,11 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                     _failed = true;
                     continue;
                 }
-                if (Source is null && !parent.IsSeeking && !KeysEqual(parent.TargetState, Content))
-                    parent.UpdateTarget(Content);
+                if (Source is null && !parent.IsSeeking && !KeysEqual(parent.TargetState, _localContent))
+                    parent.UpdateTarget(_localContent);
                 // A replacement with the same key does not start a new parent segment.
                 // Its slot still presents the latest content (AnimatedContent.kt).
-                var target = Source is null && !parent.IsSeeking ? Content : parent.TargetState;
+                var target = Source is null && !parent.IsSeeking ? _localContent : parent.TargetState;
                 if (Source is null && SlotFor(target) is { } live && !ReferenceEquals(live.State, target))
                     _panel?.ClearLastSize();
                 SetAndRaise(TargetContentProperty, ref _targetContent, target);
@@ -446,7 +472,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             if (!childIdle) continue;
             if (!slot.Hold) DisposeSlot(slot);
             else if (EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState) &&
-                     ParentTreeIdle(parent))
+                     IsFinished(parent))
                 DisposeSlot(slot);
         }
     }
@@ -464,7 +490,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         var target = TargetSlot();
         SetAndRaise(VisibleSlotCountProperty, ref _visibleSlotCount, _currentlyVisible.Count);
         SetAndRaise(TargetScopeProperty, ref _targetScope, target?.Scope);
-        var idle = parent is not null &&
+        var idle = _targetCommit?.Pending != true && parent is not null &&
             !parent.IsSeeking && !parent.IsPreparing && !parent.IsRunning &&
             EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState) &&
             parent.Animations.All(x => x.IsFinished) && parent.Transitions.All(IsFinished) &&
@@ -476,10 +502,6 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     }
 
     private static bool IsFinished(Transition transition)
-        => !transition.IsPreparing && !transition.IsRunning && transition.Animations.All(x => x.IsFinished) &&
-           transition.Transitions.All(IsFinished);
-
-    private static bool ParentTreeIdle(Transition transition)
         => !transition.IsPreparing && !transition.IsRunning && transition.Animations.All(x => x.IsFinished) &&
            transition.Transitions.All(IsFinished);
 
@@ -506,6 +528,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
 
     private void Disconnect()
     {
+        _targetCommit?.Cancel();
+        _localContent = _attached ? Content : null;
         _scopeBinding.Reset();
         var connection = _connection;
         _connection = null;

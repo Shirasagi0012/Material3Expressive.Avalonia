@@ -106,7 +106,7 @@ internal sealed class BottomSheetScrollConnection : IDisposable
     internal BottomSheetScrollConnection(BottomSheet owner, ScrollViewer viewer, ScrollViewerPresenter presenter)
     {
         _owner = owner; _state = owner.State; _viewer = viewer; _presenter = presenter;
-        _touchSlop = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, 18d, BindingPriority.Template);
+        _touchSlop = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, (double)PointerSlop.Touch, BindingPriority.Template);
         viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerMovedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);

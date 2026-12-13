@@ -16,8 +16,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
@@ -39,15 +37,7 @@ class DateRangeMonthMotionCases {
             var height by mutableStateOf(180)
             lateinit var scope:CoroutineScope
             lateinit var fling:FlingBehavior
-            // Fixed Core ComposeSceneMediator.DesktopViewConfiguration scales touch slop
-            // with density. PlatformContext.Empty uses 18 raw pixels and is not the desktop
-            // input environment at this host's 4x capture density.
-            val desktopContext=object:PlatformContext by PlatformContext.Empty() {
-                override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
-            ComposeHost(writer,440,680,desktopContext).use {host->
+            ComposeHost(writer,440,680).use {host->
                 host.mount {
                     MaterialTheme {
                         scope=rememberCoroutineScope();fling=ScrollableDefaults.flingBehavior()

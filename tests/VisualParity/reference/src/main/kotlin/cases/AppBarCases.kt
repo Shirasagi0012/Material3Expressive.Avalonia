@@ -11,8 +11,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.*
@@ -32,7 +30,7 @@ class AppBarCases {
     @ParityScenario("height-defaults") suspend fun heightDefaults(writer:CaptureWriter) = static(writer)
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
-        ComposeHost(writer,420,300,desktopContext()).use { host ->
+        ComposeHost(writer,420,300).use { host ->
             val scene=Scene(writer.readConfig<AppBarConfig>())
             host.mount { scene.Content() }; scene.setFraction(); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
@@ -40,7 +38,7 @@ class AppBarCases {
     }
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
-        ComposeHost(writer,420,300,desktopContext()).use { host ->
+        ComposeHost(writer,420,300).use { host ->
             val c=writer.readConfig<AppBarConfig>(); val scene=Scene(c)
             host.mount { scene.Content() }; scene.setFraction(); host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(true),image))
@@ -94,16 +92,6 @@ class AppBarCases {
                 }
             }
             frameGrid.advanceTo(900000); sample("idle",false)
-        }
-    }
-    private fun desktopContext():PlatformContext {
-        val empty=PlatformContext.Empty()
-        // ComposeSceneMediator.desktop supplies 18dp at the actual window density;
-        // Empty uses 18 physical pixels and would misrepresent native desktop drag slop.
-        return object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
         }
     }
     private class Scene(val c:AppBarConfig) {

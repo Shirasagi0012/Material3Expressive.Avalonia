@@ -105,6 +105,24 @@ public class MaterialTextBlockTests
     }
 
     [AvaloniaFact]
+    public void CenteredAutomaticLabelUsesTheSamePhysicalTiesAsABox()
+    {
+        var presenter = new MaterialLabelPresenter
+        {
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Content = "00", Padding = new Thickness(3, 4)
+        };
+        presenter.UpdateChild();
+        presenter.Measure(Size.Infinity);
+        var desired = presenter.DesiredSize;
+        presenter.Arrange(new Rect(0, 0, desired.Width + 5, desired.Height + 9));
+        var label = Assert.IsType<MaterialTextBlock>(presenter.Child);
+        Assert.Equal(new Point(6, 9), label.Bounds.Position);
+        Assert.Equal(label.DesiredSize, label.Bounds.Size);
+    }
+
+    [AvaloniaFact]
     public void CenteredLinesKeepTheRoundedDefaultDescentAlongsideTheShapedRun()
     {
         // Fixed Core SkParagraph, 45sp at 4x with the DisplayMedium role. The

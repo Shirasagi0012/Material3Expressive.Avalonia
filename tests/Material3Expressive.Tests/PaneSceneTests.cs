@@ -107,6 +107,84 @@ public class PaneSceneTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SceneEffectComposesEnteringContentOnTheFollowingFrameUnlessRemoved(bool remove)
+    {
+        using var clock = new MotionTestClockScope();
+        var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
+        {
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 }
+        };
+        var list = Entry(1, Role.Secondary);
+        var detail = Entry(2, Role.Primary);
+        var created = 0;
+        var extra = Entry(3, Role.Tertiary) with { CreateContent = () => { created++; return new Border(); } };
+        var host = new PaneSceneHost { Scene = strategy.CalculateScene([list, detail]) };
+        var window = DialogTests.Show(host);
+        try
+        {
+            host.Scene = strategy.CalculateScene([list, detail, extra]);
+            Frame();
+            Assert.Equal(0, created);
+            if (remove) host.Scene = null;
+            Frame();
+            Assert.Equal(remove ? 0 : 1, created);
+        }
+        finally { window.Close(); }
+
+        void Frame()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DetailBoundsStayContinuousWhenCancellingAndRepeatingAPreview()
+    {
+        using var clock = new MotionTestClockScope();
+        var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
+        {
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2, HorizontalPartitionSpacerSize = 8 },
+            BackBehavior = BackNavigationBehavior.PopUntilContentChange
+        };
+        var list = Entry(1, Role.Secondary) with { PreferredWidth = 80 };
+        var detail = Entry(2, Role.Primary) with { PreferredWidth = 80 };
+        var extra = Entry(3, Role.Tertiary) with { PreferredWidth = 80 };
+        var host = new PaneSceneHost { Scene = strategy.CalculateScene([list, detail, extra, extra]) };
+        host.PopEntryRequested += (_, _) => throw new InvalidOperationException("A preview cannot pop an entry.");
+        var window = DialogTests.Show(host, height: 144, width: 320);
+        try
+        {
+            var pane = Assert.IsType<ListDetailPaneScaffold>(host.Scaffold).DetailPane!;
+            double Left() => pane.TranslatePoint(default, host)!.Value.X;
+            void Frame()
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                window.UpdateLayout();
+            }
+
+            Assert.Equal(0, Left());
+            Assert.True(host.TryUpdateBackProgress(1));
+            Frame();
+            var visible = Left();
+            Assert.InRange(visible, 1, 87);
+            Assert.True(host.TryCancelBackProgress());
+            Frame();
+            Frame();
+            Assert.Equal(visible, Left());
+            for (var i = 0; i < 60; i++) Frame();
+            Assert.Equal(0, Left());
+            Assert.True(host.TryUpdateBackProgress(0));
+            Frame();
+            Assert.Equal(0, Left());
+            Assert.Equal(232, pane.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void DetailPlaceholderAndBoundsUseTheSpecifiedListEntriesAndControlIdentitySurvivesRecalculation()
     {

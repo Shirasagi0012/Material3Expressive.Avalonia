@@ -15,9 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.WindowInfo
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -32,7 +29,7 @@ data class FloatingActionButtonConfig(val kind:String="icon",val size:String="de
 class FloatingActionButtonCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
-        ComposeHost(writer,360,400,desktopContext()).use { host ->
+        ComposeHost(writer,360,400).use { host ->
             val scene=FabScene(writer.readConfig<FloatingActionButtonConfig>())
             host.mount { scene.Content() }; host.frame(-1000);host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
@@ -41,7 +38,7 @@ class FloatingActionButtonCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val config=writer.readConfig<FloatingActionButtonConfig>()
-        ComposeHost(writer,360,400,desktopContext()).use { host ->
+        ComposeHost(writer,360,400).use { host ->
             val scene=FabScene(config)
             host.mount { scene.Content() };host.frame(-1000);host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
@@ -82,20 +79,6 @@ class FloatingActionButtonCases {
                 }
             }
             host.advanceTo(900000);sample("passive-idle",false)
-        }
-    }
-    companion object {
-        private fun desktopContext():PlatformContext {
-            val empty:PlatformContext=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(360*ComposeHost.RenderScale,400*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
         }
     }
     internal class FabScene(val config:FloatingActionButtonConfig) {

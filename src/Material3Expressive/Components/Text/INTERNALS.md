@@ -19,7 +19,8 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 [MaterialLabelPresenter](MaterialLabelPresenter.cs) 原位于 Button。Chip、Snackbar、浮动工具栏等已直接使用这一字符串回退，标签本身只需要 MaterialTextBlock 与 Avalonia 的模板查找。现在文字组件维护唯一实现。调用方继续决定文本角色、宽高约束、图标和槽位排列。
 
-只有没有匹配模板且不识别访问键的字符串才获得自动标签。保留宿主提供的模板和 Control，数据回收时跟随 DataContext。软换行后段落占用给定宽度，硬换行仍取固有宽度。内部类型改名，主题键仍为 ContentPresenter，所有 PART 名称保持原样。回退可按本提交反向迁移内部类型与模板引用，外部公开 API 不变。
+只有没有匹配模板且不识别访问键的字符串才获得自动标签。保留宿主提供的模板和 Control，数据回收时跟随 DataContext。软换行后段落占用给定宽度，硬换行仍取固有宽度。内部类型改名，主题键仍为 ContentPresenter，所有 PART 名称保持原样。
+本轮授权修订启用布局取整、两轴居中的自动字符串标签。沿用原生的软换行宽度、内边距和边框，按 MaterialCenter 的物理像素规则安排文字。原生中点取偶在 384px 宽容器、255px 宽标签中把原点排在 64px，固定 Core 为 65px。自定义内容、模板和其他对齐保留 ContentPresenter 布局。依赖旧中点的应用可指定自定义 ContentTemplate。回退可按本提交反向迁移内部类型与模板引用，外部公开 API 不变。
 
 ## 4. 验证入口
 

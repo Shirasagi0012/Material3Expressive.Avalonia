@@ -1,7 +1,7 @@
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -9,12 +9,9 @@ namespace Material3Expressive.Parity;
 
 public static partial class CaseDefaults
 {
-    public static Control Center(Control control)
-    {
-        control.HorizontalAlignment = HorizontalAlignment.Center;
-        control.VerticalAlignment = VerticalAlignment.Center;
-        return new Grid { Children = { control } };
-    }
+    // The reference uses a full-size Box(contentAlignment = Alignment.Center).
+    // Its half-pixel tie is physical, even when the child changes direction.
+    public static Control Center(Control control) => new MaterialCenter { Child = control };
 
     // Opt in only to the roles that the fixture wants to pin. Other roles
     // still come from the application's native palette, including overrides.

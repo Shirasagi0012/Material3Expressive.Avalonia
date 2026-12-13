@@ -35,8 +35,10 @@ public sealed class ClockPointerTests
         Assert.InRange(MathF.Abs(host.Dial.CurrentAngle + MathF.PI / 2), 0, .001f);
     }
 
-    [AvaloniaFact]
-    public void DragPreservesContinuousAngle_AndUpDoesNotApplyAnotherPosition()
+    [AvaloniaTheory]
+    [InlineData(false, 16)]
+    [InlineData(true, 30)]
+    public void DragPreservesContinuousAngle_AndAppliesMissingMouseMoveBeforeUp(bool jump, int minute)
     {
         using var host = new Host(TimeSelection.Minute);
         host.Input("down", new(229, 128));
@@ -45,9 +47,32 @@ public sealed class ClockPointerTests
         var angle = host.Dial.CurrentAngle;
         Assert.InRange(angle - MathF.Tau, .11f, .13f);
         Assert.True(Math.Abs(angle - MathF.Tau / 60) > .005); // It is not the quantized minute.
-        host.Input("up", new(128, 229));
-        Assert.Equal(16, host.Picker.SelectedTime.Minute);
+        // Core time-picker-pointer.dynamic.minute-release-jump.ltr moves to 30
+        // before the release. A release at the previous position stays at 16.
+        host.Input("up", jump ? new(128, 229) : new(228, 140));
+        Assert.Equal(minute, host.Picker.SelectedTime.Minute);
+        if (!jump) Assert.Equal(angle, host.Dial.CurrentAngle);
+        else Assert.InRange(host.Dial.CurrentAngle, 7.85387f, 7.85389f);
         host.Advance(1000);
+        Assert.InRange(Math.Abs(host.Dial.CurrentAngle - MathF.Tau - (minute - 15) * MathF.Tau / 60), 0, .00001);
+    }
+
+    [AvaloniaFact]
+    public void TouchDragDoesNotSynthesizeMovementFromTheLiftPosition()
+    {
+        using var host = new Host(TimeSelection.Minute);
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true);
+        var dial = host.Dial;
+        Point Scene(Point point) => dial.TranslatePoint(point, host.Window)!.Value;
+        var down = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        dial.RaiseEvent(new PointerPressedEventArgs(dial, pointer, host.Window, Scene(new(229, 128)), 0, down, 0));
+        dial.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, dial, pointer, host.Window,
+            Scene(new(229, 158)), 1, down, 0));
+        Assert.Equal(16, host.Picker.SelectedTime.Minute);
+        dial.RaiseEvent(new PointerReleasedEventArgs(dial, pointer, host.Window, Scene(new(128, 229)), 2,
+            new PointerPointProperties(0, PointerUpdateKind.LeftButtonReleased), 0, MouseButton.Left));
+        host.Advance(1000);
+        Assert.Equal(16, host.Picker.SelectedTime.Minute);
         Assert.InRange(Math.Abs(host.Dial.CurrentAngle - MathF.Tau - MathF.Tau / 60), 0, .00001);
     }
 
@@ -148,6 +173,53 @@ public sealed class ClockPointerTests
     }
 
     [AvaloniaFact]
+    public void ClockTextObservesFocusOnlyAndLeavesPointerFeedbackToTheDial()
+    {
+        using var host = new Host();
+        var tick = host.Dial.Labels[3];
+        var feedback = MaterialInteraction.GetOrCreate(tick);
+        host.Input("move", new(229, 128));
+        Assert.True(tick.IsPointerOver);
+        Assert.Equal(InteractionState.None, feedback.Interaction);
+        host.Dial.Activate();
+        Assert.True(tick.Focus(NavigationMethod.Tab));
+        host.Window.KeyPress(Key.Space, 0, PhysicalKey.None, null);
+        Assert.Equal(InteractionState.Focused, feedback.Interaction);
+        Assert.Equal(0, feedback.RippleCount);
+        host.Window.KeyRelease(Key.Space, 0, PhysicalKey.None, null);
+        Assert.Equal(3, host.Picker.SelectedTime.Hour);
+    }
+
+    [AvaloniaFact]
+    public void RequestedFieldChangesBeforeTheDialComposesItsLabels()
+    {
+        using var host = new Host();
+        var fade = Assert.Single(host.Dial.GetVisualDescendants().OfType<Crossfade>());
+        var original = host.Dial.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(24, original.Length);
+        var minute = host.Picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.Name == "PART_MinuteSelector");
+        host.Picker.Selection = TimeSelection.Minute;
+        host.Draw();
+        Assert.Equal(TimeSelection.Minute, host.Picker.Selection);
+        Assert.Equal(TimeSelection.Hour, fade.TargetContent);
+        Assert.Equal(original, host.Dial.GetVisualDescendants().OfType<Button>());
+        Assert.True(minute.IsSelected);
+        Assert.DoesNotContain("selected", minute.Classes);
+        host.Advance(32);
+        Assert.Contains("selected", minute.Classes);
+        Assert.Equal(TimeSelection.Minute, fade.TargetContent);
+        var entering = host.Dial.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(24, entering.Length);
+        host.Picker.Selection = TimeSelection.Hour;
+        host.Draw();
+        Assert.Equal(TimeSelection.Minute, fade.TargetContent);
+        Assert.Equal(entering, host.Dial.GetVisualDescendants().OfType<Button>());
+        host.Advance(880);
+        Assert.Equal(TimeSelection.Hour, fade.TargetContent);
+        Assert.Equal(24, host.Dial.GetVisualDescendants().OfType<Button>().Count());
+    }
+
+    [AvaloniaFact]
     public void ReversingCrossfadeKeepsOutgoingMinutesAndFixedInnerHours()
     {
         using var host = new Host(TimeSelection.Minute);
@@ -241,6 +313,11 @@ public sealed class ClockPointerTests
                 Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             }
             Assert.InRange(Math.Abs(MathF.Sin(dial.CurrentAngle) - 1), 0, .00001);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+            var labels = Assert.Single(dial.GetVisualDescendants().OfType<Crossfade>());
+            Assert.Equal(TimeSelection.Minute, labels.TargetContent);
+            Assert.Equal(1, labels.VisibleSlotCount);
+            Assert.Equal(12, dial.Labels.Count);
             Assert.Equal(12, dial.GetVisualDescendants().OfType<Button>().Count());
             Assert.Null(AnimationScope.Get(dial).Diagnostics.LastError);
             window.Content = null; Dispatcher.UIThread.RunJobs();

@@ -40,7 +40,7 @@ internal sealed class DragHandlePresenter : TemplatedControl
     public DragHandlePresenter()
     {
         _interaction = MaterialInteraction.GetOrCreate(this);
-        _interaction.ObservePointerPresses = false;
+        _interaction.ObservedInput = InteractionState.Hovered | InteractionState.Focused;
         AddHandler(PointerPressedEvent, Pressed, RoutingStrategies.Tunnel);
         PointerCaptureLost += (_, e) => { if (ReferenceEquals(_pointer, e.Pointer)) Release(); };
     }

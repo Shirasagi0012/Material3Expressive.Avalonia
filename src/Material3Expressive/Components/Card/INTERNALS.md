@@ -94,7 +94,7 @@ Tween / Bezier 数值与阴影坐标适配的范围见[共享决定](../../../..
 
 ## 4. 验证入口
 
-`CardColumnTests` 与 `card-column` 对照不等权重、舍入余数、Fill=false、无界/最小高度、RTL 和动态更新。`static.fractional-pixel.rtl` 的外层宽度为 101.25 DIP，Core 居中 x=109.5，Avalonia Grid 为 109.25；所有子项局部坐标和尺寸相同。
+`CardColumnTests` 与 `card-column` 对照不等权重、舍入余数、Fill=false、无界/最小高度、RTL 和动态更新。本轮授权修正测试宿主的物理居中。宽 101.25 DIP 时原生 Grid 在 RTL 放到 x=109.25，固定 Core 为 109.5。`CaseDefaults.Center` 采用 MaterialCenter 后，`static.fractional-pixel` 在两个方向的几何与图像均相同。列的局部布局未改。
 
 `ComponentMotionContributionTests` 与 `ElevationSourceLifetimeTests` 检查底层绑定、模板替换和待提交项清理。`card` 的 ambient-color 场景需给两端提供相同的外层内容色。
 - `CardTests` 覆盖普通/可点击模式、子控件输入、命令、布局、颜色、交互源和高度顺序。

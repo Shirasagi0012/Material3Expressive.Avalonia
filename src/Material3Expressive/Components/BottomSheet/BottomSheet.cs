@@ -244,10 +244,13 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
     {
         if (_pointer != e.Pointer || !CanDrag) return;
         var point = e.GetPosition(_topLevel); var density = LayoutHelper.GetLayoutScale(this);
+        if (!_dragging)
+        {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.Y - _down.Y, out var slop)) return;
+            StartDrag(e);
+            _last = new Point(_down.X, _down.Y + slop);
+        }
         _velocity.Add(e.Timestamp, (float)(point.Y * density));
-        var total = point.Y - _down.Y; var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-        if (!_dragging && Math.Abs(total) <= slop) return;
-        if (!_dragging) { StartDrag(e); _last = new Point(_down.X, _down.Y + Math.Sign(total) * slop); }
         State.DragBy((float)((point.Y - _last.Y) * density)); _last = point; e.Handled = true;
     }
     private void PointerUp(object? sender, PointerReleasedEventArgs e)

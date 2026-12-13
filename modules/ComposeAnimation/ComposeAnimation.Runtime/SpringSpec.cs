@@ -33,18 +33,23 @@ public class SpringSpec<T> : IFiniteAnimationSpec<T>
     /// even when the target property stores a Double. FloatConverter always uses this mode.</summary>
     public bool UseFloatPrecision { get; init; }
 
+    // The built-in enter/exit defaults are declared before the host density is known.
+    internal bool UseLayoutThreshold { get; init; }
+
     public IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<T> converter)
     {
         ArgumentNullException.ThrowIfNull(converter);
 
         double[]? threshold = null;
-        if (_hasVisibilityThreshold && VisibilityThreshold is { } visibilityThreshold)
+        var layout = UseLayoutThreshold && !_hasVisibilityThreshold && VisibilityThresholds.IsPixelLayout(converter);
+        var value = layout ? VisibilityThresholds.For(converter) : VisibilityThreshold;
+        if ((layout || _hasVisibilityThreshold) && value is { } visibilityThreshold)
         {
             threshold = new double[converter.Dimension];
             converter.To(visibilityThreshold, threshold);
         }
 
         return new VectorizedSpringSpec(DampingRatio, Stiffness, threshold.AsSpan(), converter.Dimension,
-            singlePrecision: UseFloatPrecision || converter is FloatConverter);
+            singlePrecision: UseFloatPrecision || layout || converter is FloatConverter);
     }
 }

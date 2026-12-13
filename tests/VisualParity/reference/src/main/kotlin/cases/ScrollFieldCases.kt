@@ -15,9 +15,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.*
@@ -39,9 +36,6 @@ class ScrollFieldCases {
         val c=pan?.field ?: writer.readConfig<ScrollFieldConfig>()
         ComposeHost(writer,200,280).use { host ->
             val d=ComposeHost.RenderScale.toFloat()
-            val desktopViewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18*d
-            }
             var replace by mutableStateOf(false)
             var registry = SaveableStateRegistry(null) { true }
             lateinit var state:ScrollFieldState
@@ -62,8 +56,7 @@ class ScrollFieldCases {
                 MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                            LocalViewConfiguration provides desktopViewConfiguration) {
+                            LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             if (show) ScrollField(state,contentDescription="Options",modifier=Modifier.size(c.width.toFloat().dp,c.height.toFloat().dp).focusRequester(requester).then(viewport.modifier())) { index,isSelected ->
                                 Canvas(Modifier.size(32.dp,24.dp).then(if(isSelected)selected.modifier() else Modifier)) {
                                     drawRect(if(isSelected)Color(0xFF000080) else Color(0xFF6495ED))

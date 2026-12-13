@@ -109,6 +109,31 @@ public class TransitionTest
             size.VelocityVector[1] * scale, 5);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void InterruptedSlideTween_KeepsVelocityButRoundsSignedPositionInPixels(int scale)
+    {
+        using var transition = new Transition<int>(0);
+        var converter = new VectorConverter { LayoutScale = 2 };
+        var offset = transition.AnimateValue(converter, s => new Vector(-120 * s, 0),
+            _ => new TweenSpec<Vector>(Ms(1000), easing: new LinearEasing()));
+        transition.UpdateTarget(1);
+        transition.OnFrame(Ms(0));
+        transition.OnFrame(Ms(400));
+        converter.LayoutScale = scale;
+        var x = offset.Value.X * scale;
+        var velocity = offset.VelocityVector[0] * scale;
+        var expected = new Runtime.FloatSpringSpec(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium,
+            visibilityThreshold: 1, singlePrecision: true);
+        transition.UpdateTarget(2);
+        Assert.Equal(Ms(400) + expected.GetDuration(x, -240 * scale, velocity), offset.Duration);
+        transition.OnFrame(Ms(416.75));
+        Assert.Equal(Math.Floor(expected.GetValue(Ms(16), x, -240 * scale, velocity) + .5), offset.Value.X * scale);
+        Assert.Equal(expected.GetVelocity(Ms(16), x, -240 * scale, velocity), offset.VelocityVector[0] * scale, 5);
+    }
+
     [Fact]
     public void InterruptedSpring_PreservesRequestedSpringAndIntegerVelocityPrecision()
     {

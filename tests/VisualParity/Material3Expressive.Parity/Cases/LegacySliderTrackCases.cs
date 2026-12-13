@@ -4,6 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Parity;
@@ -51,7 +52,8 @@ public sealed class LegacySliderTrackCases
             TrackTemplate = new FuncDataTemplate<RangeSliderState>((value, _) => new LegacySliderTrack { State = value }) };
         Control target = c.Mode switch { "native" => native, "range" => range, _ => standalone };
         target.IsEnabled = c.Enabled;
-        var root = (Grid)CaseDefaults.Center(target); root.Background = Brushes.White;
+        var center = new MaterialCenter { Child = target };
+        var root = new Border { Background = Brushes.White, Child = center };
         root.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         host.Mount(root);
         if (c.Mode == "native") native.Theme = (ControlTheme)native.FindResource("MaterialLegacySliderTheme")!;
@@ -73,7 +75,7 @@ public sealed class LegacySliderTrackCases
         Change(64000, "direction", () => root.FlowDirection = c.Rtl ? FlowDirection.LeftToRight : FlowDirection.RightToLeft);
         Change(80000, "replace-state", () => { state = new RangeSliderState(.125f, .875f); standalone.State = state; range.State = state;
             native.Ticks = new Avalonia.Collections.AvaloniaList<double> { 0, .125, .875, 1 }; native.Value = .75; });
-        Change(96000, "remount", () => { root.Children.Remove(target); host.Draw(); root.Children.Add(target); });
+        Change(96000, "remount", () => { center.Child = null; host.Draw(); center.Child = target; });
     }
 
     private static SliderColors Palette(bool translucent) => new(Colors.Black,

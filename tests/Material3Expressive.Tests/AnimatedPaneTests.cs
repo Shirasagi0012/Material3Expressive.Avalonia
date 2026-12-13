@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Components;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
@@ -70,6 +72,35 @@ public class AnimatedPaneTests
             window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, "\t");
             window.KeyRelease(Key.Tab, modifiers, PhysicalKey.Tab, "\t");
         }
+    }
+
+    [AvaloniaFact]
+    public async Task LevitatedPaneClipsContentInsideTheUnclippedShadow()
+    {
+        using var clock = new MotionTestClockScope();
+        var closed = new ThreePaneScaffoldValue(PaneAdaptedValue.Hidden, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden);
+        var open = closed with { Primary = new PaneAdaptedValue.Levitated(Avalonia.RelativePoint.Center) };
+        var state = new MutableThreePaneScaffoldState(closed);
+        var overlay = new AnimatedPane { Shape = new RoundedCornerShape(12), Child = new Border() };
+        var layout = new ListDetailPaneScaffold { ScaffoldState = state, ListPane = new Border(), DetailPane = overlay };
+        var window = DialogTests.Show(layout);
+        try
+        {
+            await state.SeekToAsync(.2f, open);
+            window.UpdateLayout();
+            var surface = Assert.Single(overlay.GetVisualChildren().OfType<MaterialSurface>());
+            Assert.False(overlay.ClipToBounds);
+            Assert.Equal(15, surface.ShadowElevation);
+            var contentClip = Assert.IsType<Border>(overlay.Visibility.GetVisualParent());
+            Assert.True(contentClip.ClipToBounds);
+            Assert.Equal(new Avalonia.CornerRadius(12), contentClip.CornerRadius);
+            await state.SnapToAsync(open);
+            await state.SeekToAsync(.2f, closed);
+            window.UpdateLayout();
+            Assert.Equal(0, surface.ShadowElevation);
+            Assert.True(overlay.Visibility.IsContentPresent);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

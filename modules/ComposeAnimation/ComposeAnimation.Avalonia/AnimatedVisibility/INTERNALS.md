@@ -55,7 +55,11 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
   while retained descendants remain measurable/placeable. `LayoutWithoutFootprint` and the internal
   `HasLayoutFootprint` result flag express this in both target and actual bridges. Parent-owned space
   is unaffected. This preserves the local absent-content contract; it is not Compose Modifier-order parity.
-- Layout/effects use DIP and double precision rather than integer pixel channels.
+- Layout and effects use DIP at the API boundary. Under the current refactoring authorization,
+  rounded visibility layouts project each sampled size to IntSize and each slide or alignment
+  offset to signed IntOffset. The built-in layout springs resolve a one-pixel threshold at
+  vectorization, when density is available. Explicit specs retain their thresholds and raw velocity.
+  UseLayoutRounding=false preserves continuous size and offset values.
 - Effect alignment uses the reference's physical LTR formulas, including in RTL. Ordinary content
   layout still follows Avalonia FlowDirection. This replaces the previous effect-anchor RTL flip.
 - Native `IsVisible=false` immediately ends presentation. Source and content/template replacement

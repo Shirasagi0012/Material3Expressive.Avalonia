@@ -235,11 +235,8 @@ internal sealed class FloatingToolbarLayout : Panel
         var delta = (float)(Axis(point) - Axis(previous));
         if (!_dragging)
         {
-            // Foundation awaitPointerSlopOrCancellation uses 0.125dp for a mouse and
-            // the default ViewConfiguration's 18dp touch slop for other pointers.
-            var threshold = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-            if (Math.Abs(delta) <= threshold) return;
-            delta -= Math.Sign(delta) * (float)threshold;
+            if (!PointerSlop.TryCross(e.Pointer.Type, delta, out var slop)) return;
+            delta -= (float)slop;
             _dragging = true; _behavior.Interrupt(); e.Pointer.Capture(this);
         }
         _pressed = point; _dragPosition += delta; _velocity.Add(e.Timestamp, _dragPosition);

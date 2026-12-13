@@ -200,13 +200,12 @@ public partial class ScrollField : TemplatedControl, IPagerNestedScroll
     {
         if (_pointer != e.Pointer || State is not { } state) return;
         var point = e.GetPosition(Avalonia.Controls.TopLevel.GetTopLevel(this));
-        var total = point.Y - _down.Y;
-        if (!_dragging && Math.Abs(total) <= 18) return;
         if (!_dragging)
         {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.Y - _down.Y, out var slop)) return;
             StartDrag(e);
             if (!_dragging || _pointer != e.Pointer) return;
-            _last = new(_down.X, _down.Y + Math.Sign(total) * 18);
+            _last = new(_down.X, _down.Y + slop);
         }
         // requestScrollToPage cancels the current scroll mutation, not the pointer gesture.
         // The next delta re-enters UserInput scrolling from the requested position.

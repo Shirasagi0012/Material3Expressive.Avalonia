@@ -40,21 +40,27 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 控件通过 `AnimationScope.Get` 取得框架管理的作用域，在独立子作用域中运行、订阅角度和等待切到分钟；运行显式传入作用域。
 分离视觉树时只释放自己的子作用域，立即取消表盘工作；重新附着从当前选中时间建立角度状态。
 祖先作用域重建时通过 `ScopeChanged` 重建子作用域及订阅，从保留的角度重新运行到当前目标。
-重建还会清除旧作用域留下的字段提交等待标记，并重新连接 Crossfade 的映射 Source，保留组件拥有的父 Transition。
+重建时子作用域取消旧的 ScheduleFrameCommit，按最新字段重新安排指针旋转。交叉淡入淡出由 Crossfade 自己恢复。
 回归覆盖字段提交前显式结束作用域，以及随后重挂载。此手动恢复不承诺内置动画宿主的速度及帧基准恢复。
 `ClockFace.Keyboard.cs` 对照 `ClockText` / `ClockFace`：选择器激活后，只有当前钟面的标签可聚焦，
 初始焦点在选中刻度；方向键按外圈、内圈的顺序循环，仅移动焦点。Enter/Space KeyUp 用 SnapSpec 语义确认，
 不触发自动切到分钟。Avalonia 选择器在 KeyDown 激活并转移焦点；新刻度不消费该次 KeyUp 作为第二次激活，
 仅配对钟面自身收到的 KeyDown/KeyUp，避免抢先 Snap 并取消字段切换。Tab/Shift+Tab 交回选择器、时段按钮或后续控件，离开后钟面标签退出 Tab 序列。
-外部时间改变时，已激活钟面的焦点跟随新的选中刻度。模板复用现有 MaterialSurface 圆形状态层，
+外部时间改变时，已激活钟面的焦点跟随新的选中刻度。本轮授权依照固定 Core 的 ClockText 修正反馈。它只有 focusable 和 indication，指针由 ClockDialNode 持有。
+原先原生按钮会同时启动悬停和键盘按压层。刻度现在通过 MaterialInteraction 的内部 ObservedInput 只监听焦点，
+拖柄仍监听悬停和焦点，外部源发送的 Press 等事件仍正常显示。若自定义控件需要完整按钮反馈，保留控制器默认值。
+字段的选中色跟随已提交的表盘，原生 IsSelected 和 UIA 仍可在赋值后立即读取。依赖旧事件帧颜色的应用请读取 Selection 或等待布局。
+若回退呈现时序，恢复在更新 IsSelected 时设置 selected 样式。模板复用现有 MaterialSurface 圆形状态层，
 不再继承原生日期按钮的矩形 focus-visible 描边；ClockText 的 ripple 半径是 MinimumInteractiveSize / 2。
 
 角度动画接入已有 `MutatorMutex`：程序/字段切换动画是 PreventUserInput，指针、键盘和辅助技术确认是 UserInput，
 低优先级确认在动画期间被拒绝，不排队。作用域重建后取消的动画即使 TargetValue 未变仍从当前位置恢复，
 不能把 isUpdated 的短路直接用于框架作用域重建。
 
-`ClockFace.Labels.cs` 复用现有 `Transition<TimeSelection>` 与 `Crossfade`，使用 DefaultEffects；指针旋转使用 DefaultSpatial。
-新字段在下一帧提交节点更新，保留动画中断与当前速度。旧屏保留原数字，但内圈是否存在仍读取实时 Selection；内圈数字始终是 12–23。
+`ClockFace.Labels.cs` 由 `Crossfade.TargetContent` 提交表盘，使用 DefaultEffects 的 Float 进度。指针旋转使用 DefaultSpatial。
+本轮授权移除单独的父 Transition 和取消循环。旧逻辑延后动画却提前更改节点，反向选择小时的事件当帧出现 48 个标签，固定 Core 仍为 24 个。
+指针和程序写入 Selection 后，AfterFrame 提交才刷新两屏。旧屏保留原数字，两屏都按已提交的字段决定内圈是否存在，内圈数字始终是 12–23。
+键盘进入钟面后需要在原生 Focus 调用前创建标签，故改用立即提交。离开后恢复 AfterFrame。外部若需读取新刻度，等待下一帧布局，读 Selection 无需等待。回退可将两个入口均设置为 BeforeFrame。
 文字采用统一未选中色，`ClockFace.Drawing.cs` 以 Skia 的 Clear → 内容 → Xor → 线/中心 → DstOver 绘制手柄和被覆盖文字，
 不再给整个离散刻度套选中前景色。自动化 `ISelectionItemProvider` 的 selected 根据标签矩形是否包含即时 selectorPos 更新，
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。
@@ -132,10 +138,10 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 
 ## 尚未实现或未验证
 
-- `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
-- `time-picker-side-control` 的 RTL 四角、时段释放见下文。模板移除/恢复仍须单独检查。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度、字段基线及焦点描边仍需对照。
-- `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
-- 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号排版仍需区分布局和字体栅格。
+- `time-input-presentation` 改测无内边距支持文本的实排高度，参见下文的探针说明。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
+- `time-picker-side-control` 的 RTL 四角、时段释放见下文。模板移除/恢复仍须单独检查。字段的字形和焦点描边仍需对照。固定 Core 的 selection-reverse 双方向、interrupt 和 field-transition 已逐点核对标签数量、selected 和指针角度。
+- 本轮授权依据固定 Core `SyntheticEventSender.skiko.kt` 补齐鼠标释放前缺少的位置。此前只读最后一次 Move，`release-jump` 会停在 4 点，参考为 3 点，`minute-release-jump` 则会停在 16 分，参考为 30 分。表盘和 RangeSlider 通过 MouseDragObserver 比较窗口坐标，复用拖动逻辑处理缺失位移，避免重复发出路由事件。触摸允许抬起位置不同。若调用方希望保留原落点，传入与末次移动相同的松开坐标。回退可移除 Released 中的补位分支。
+- 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号分别使用 MaterialLabelPresenter 和 MaterialCenter。4 倍 `minute-drag.ltr` 初始帧，小时和分钟的平移差从 (-1,+4)px 降至零。最大通道差从 221 降到 17，边缘覆盖仍有差异。
 - 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。
 
 ## 验证入口
@@ -197,3 +203,15 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 `time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，
 参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，
 捕获端按实际镜像链定位物理四角后逐点比较，12 个采样的几何已一致。以上不覆盖真实触摸设备和所有字形栅格。
+
+### 本轮授权的时间输入高度探针修订
+
+固定 Core 读取 `TextLayoutResult.size.height`。旧探针取 `TextLayout.Height`，漏掉 MaterialTextBlock 对字体回退和最少行数的处理。4 倍 Windows raster 实测如下，单位为 DIP。
+
+| 场景 | 原生行高总和 | 投影段落 | 实际 Bounds | Core |
+| --- | ---: | ---: | ---: | ---: |
+| zh-CN 标准 12 小时 | 32 | 32.5 | 32.5 | 32.5 |
+| as-IN 标准 12 小时 | 48 | 50.25 | 50.25 | 50.25 |
+| en-US 标准 24 小时 | 32 | 32 | 32 | 32 |
+
+无内边距、竖向 StackPanel 中按内容定高的支持文本用 Bounds.Height 比较，Margin 排除在外。若改用固定高度或增加内边距，改从 TextLayoutChanged 读约束后的内容尺寸。原来的 TextLayout.Height 仅能诊断原生行网格。行数、字号、翻译和位图检查保持原阈值。requestedFont 的两种声明格式无法直接比较。此结论限于所列输入。

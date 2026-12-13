@@ -470,6 +470,9 @@ public class CarouselTests
             Input(1000, RawPointerEventType.TouchBegin, 0);
             Input(1016, RawPointerEventType.TouchUpdate, 10);
             Assert.Equal(initial, carousel.ScrollOffset); Assert.Empty(interactions);
+            Input(1024, RawPointerEventType.TouchUpdate, 18);
+            Assert.Equal(initial, carousel.ScrollOffset);
+            Assert.IsType<MaterialInteractionEvent.DragStart>(Assert.Single(interactions));
             Input(1032, RawPointerEventType.TouchUpdate, 70);
             Assert.Equal(initial + 52, carousel.ScrollOffset); Assert.True(carousel.IsScrollInProgress);
             Assert.True(carousel.StopScrollAsync().IsCanceled);

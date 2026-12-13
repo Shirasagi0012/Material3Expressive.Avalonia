@@ -107,7 +107,7 @@
         <ControlTemplate>
           <m3:MaterialSurface Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}"
                               StateLayerBrush="{TemplateBinding Foreground}" TextElement.Foreground="{TemplateBinding Foreground}">
-            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+            <m3:MaterialLabelPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
           </m3:MaterialSurface>
         </ControlTemplate>

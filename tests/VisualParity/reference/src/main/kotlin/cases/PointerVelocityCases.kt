@@ -23,13 +23,7 @@ class PointerVelocityCases {
     @ParityScenario("drag") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<PointerVelocityConfig>()
         var delta by mutableFloatStateOf(0f);var velocity=0f;var stops=0
-        val empty=PlatformContext.Empty()
-        val context=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,120,160,context).use { host ->
+        ComposeHost(writer,120,160).use { host ->
             host.mount {
                 Box(Modifier.fillMaxSize().then(if(c.moveContent)Modifier.offset { IntOffset(0,(delta*ComposeHost.RenderScale).roundToInt()) }else Modifier)
                     .background(Color.Black).pointerInput(Unit) {

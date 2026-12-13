@@ -96,14 +96,12 @@ internal abstract class HorizontalDrag
         // Measure physical window X. A mirrored local coordinate would reverse RTL twice.
         var x = e.GetPosition(TopLevel.GetTopLevel(_host)).X;
         var density = LayoutHelper.GetLayoutScale(_host);
-        _velocity.Add(e.Timestamp, (float)(x * density));
         if (!_dragging)
         {
-            var total = x - _down;
-            var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-            if (Math.Abs(total) <= slop || !TryBegin(e)) return;
-            _last = _down + Math.CopySign(slop, total);
+            if (!PointerSlop.TryCross(e.Pointer.Type, x - _down, out var slop) || !TryBegin(e)) return;
+            _last = _down + slop;
         }
+        _velocity.Add(e.Timestamp, (float)(x * density));
         var delta = x - _last;
         _last = x;
         e.Handled = true;

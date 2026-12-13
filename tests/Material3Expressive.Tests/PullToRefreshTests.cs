@@ -268,7 +268,12 @@ public class PullToRefreshTests
             var arrow = Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>());
             indicator.IsRefreshing = true;
             Flush(window);
-            Assert.False(Assert.IsType<bool>(fade.Content));
+            // Content is the request. The current frame is still drawing only the arrow.
+            Assert.True(Assert.IsType<bool>(fade.Content));
+            Assert.False(Assert.IsType<bool>(fade.TargetContent));
+            Assert.Equal(1, fade.VisibleSlotCount);
+            Assert.Same(arrow, Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>()));
+            Assert.Empty(indicator.GetVisualDescendants().OfType<CircularProgressIndicator>());
             indicator.IsRefreshing = false;
             Frames(clock, window, 16, 32);
             Assert.Same(arrow, Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>()));
@@ -283,8 +288,10 @@ public class PullToRefreshTests
             var remounted = Assert.Single(indicator.GetVisualDescendants().OfType<Crossfade>());
             Assert.NotSame(fade, remounted);
             Assert.True(Assert.IsType<bool>(remounted.Content));
+            Assert.True(Assert.IsType<bool>(remounted.TargetContent));
             Frames(clock, window, 48, 64);
-            Assert.False(Assert.IsType<bool>(fade.Content));
+            Assert.False(Assert.IsType<bool>(fade.TargetContent));
+            Assert.Equal(0, fade.VisibleSlotCount);
         }
         finally { window.Close(); }
     }

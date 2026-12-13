@@ -15,9 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.PlatformContext
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -38,11 +35,10 @@ class DatePickerCases {
         val probe=Probe()
         var afterFocused=false
         val d=ComposeHost.RenderScale.toFloat()
-        val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration { override val touchSlop=18*d }
         ComposeHost(writer,440,680).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
-                    CompositionLocalProvider(LocalViewConfiguration provides viewConfiguration, LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                             Box(Modifier.width(c.width.toFloat().dp)) {
                                 if(c.action=="year-keys")Column {

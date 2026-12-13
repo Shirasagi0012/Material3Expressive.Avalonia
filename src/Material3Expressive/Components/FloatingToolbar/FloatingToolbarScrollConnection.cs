@@ -23,7 +23,7 @@ internal sealed class FloatingToolbarScrollConnection : IDisposable
         ScrollViewerPresenter presenter, Control scrollHost)
     {
         _owner = owner; _behavior = behavior; _presenter = presenter; _scrollHost = scrollHost;
-        _touchSlop = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, 18d, BindingPriority.Template);
+        _touchSlop = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, (double)PointerSlop.Touch, BindingPriority.Template);
         _registration = MaterialScrollCoordinator.Register(presenter, scrollHost, Attach);
     }
 

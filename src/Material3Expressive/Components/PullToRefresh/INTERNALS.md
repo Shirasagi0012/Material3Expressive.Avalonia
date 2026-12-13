@@ -80,7 +80,7 @@ State 替换保留累计距离、不 Snap 新状态；取消旧本地 scope 并�
 本轮授权把 Crossfade 的目标写入移到帧末。原本在两次采样之间立即重定向，导致 81 ms 的反向丢掉旧弹簧末次速度。
 `pull-to-refresh.dynamic.{circular,loading}.{refresh,reverse}` 与 `external-pull-state.loading.reverse`
 逐帧读取两个实际图层的顺序、数量与透明度。使用 Float 弹簧后读数相同，图像在原容差内。
-初次装配仍立即使用当前状态，同帧回退和卸载取消排队目标。回退时可单独恢复同步目标更新，反向将重现约 0.013 的透明度差。
+初次装配仍立即使用当前状态，同帧回退和卸载取消排队目标。现在由 `Crossfade.TargetCommitPhase` 管理这三种情况，删除指示器的额外队列。回退时可单独恢复同步目标更新，反向将重现约 0.013 的透明度差。
 
 [正文惯性](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放)由合成线程执行。
 `pull-refresh-host.reverse`、`pull-refresh-box.dynamic.expressive.reverse` 与新增不碰边的

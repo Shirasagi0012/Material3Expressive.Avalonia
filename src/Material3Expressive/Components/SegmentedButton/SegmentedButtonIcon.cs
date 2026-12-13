@@ -5,14 +5,13 @@ using Avalonia.Controls.Templates;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
-using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Rendering;
 using MaterialSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
 
 /// <summary>The reusable selection icon from SegmentedButtonDefaults.Icon.</summary>
-/// <remarks>Without inactive content, selection enters with fade and scale and exits immediately.
+/// <remarks>Without inactive content, selection enters with fade and scale and exits without an exit animation.
 /// With inactive content, the two slots crossfade. The control owns no selection input.</remarks>
 public sealed class SegmentedButtonIcon : Decorator
 {
@@ -54,29 +53,22 @@ public sealed class SegmentedButtonIcon : Decorator
     // Stable state objects prevent AnimatedContent from rebuilding an equal bool slot
     // and trying to reparent a caller-owned icon during an interrupted crossfade.
     private static readonly object ActiveState = true, InactiveState = false;
-    private bool _crossfade;
-    private Material3Expressive.Foundation.Motion.SpringSpec _effects, _spatial;
+    private MaterialSpring _effects, _spatial;
     private readonly Control?[] _icons = new Control?[2];
     private Checkmark? _checkmark;
-    private Transition<bool>? _selection;
-    private CancellationTokenSource? _loopCancellation;
-    private Task? _loop;
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Stop(); base.OnDetachedFromVisualTree(e);
     }
     internal void Stop()
     {
-        // Cancel the transition before removing its animation hosts. Disposing a CTS alone
-        // leaves the loop awaiting the owner's next frame, including after root teardown.
-        _loopCancellation?.Cancel();
+        // Close the owned presentation before the animation scope is detached.
+        if (Child is AnimatedVisibility or Crossfade) Child.IsVisible = false;
         // A retired Crossfade slot can be absent from the visual tree while its nested
         // presenter still owns caller content. Release our own presenters explicitly.
         foreach (var presenter in _icons.OfType<ContentPresenter>())
         { presenter.Content = null; presenter.ContentTemplate = null; presenter.UpdateChild(); }
         Child = null;
-        _selection = null;
-        _loopCancellation?.Dispose(); _loopCancellation = null; _loop = null;
         Array.Clear(_icons);
         _checkmark = null;
     }
@@ -87,20 +79,21 @@ public sealed class SegmentedButtonIcon : Decorator
         // Missing theme input defers the current target until property bindings arrive.
         if (EffectsAnimation is not { } effects || SpatialAnimation is not { } spatial) return;
         var crossfade = InactiveContent is not null || InactiveContentTemplate is not null;
-        var rebuild = _selection is null || _crossfade != crossfade;
-        if (rebuild)
+        var active = IsActive;
+        var target = active ? ActiveState : InactiveState;
+        if (Child is null || (Child is Crossfade) != crossfade)
         {
-            Stop(); _crossfade = crossfade;
-            _selection = new Transition<bool>(IsActive, "Segmented selection icon");
+            Stop();
             _effects = effects;
             _spatial = spatial;
             if (crossfade)
                 Child = new Crossfade
                 {
                     ClipToBounds = false,
-                    Content = IsActive ? ActiveState : InactiveState, Spec = _effects.ToAnimationSpec(),
-                    Source = ContentSource.From(_selection, active => active ? ActiveState : InactiveState),
-                    ContentTemplate = new FuncDataTemplate<bool>((active, _) => Icon(active)),
+                    TargetCommitPhase = AnimationCommitPhase.AfterFrame,
+                    Content = target,
+                    Spec = effects.ToAnimationSpec(useFloatPrecision: true),
+                    ContentTemplate = new FuncDataTemplate<bool>((selected, _) => Icon(selected)),
                 };
             else
                 Child = new AnimatedVisibility
@@ -109,57 +102,40 @@ public sealed class SegmentedButtonIcon : Decorator
                     // Compose scaleIn's (0, 1) origin is physical. Keep this animation
                     // host unmirrored; each content presenter still receives the caller's RTL.
                     FlowDirection = FlowDirection.LeftToRight,
-                    Visible = IsActive, Content = Icon(true),
+                    TargetCommitPhase = AnimationCommitPhase.AfterFrame,
+                    Visible = active,
+                    Content = Icon(true),
                     Exit = ExitTransition.None,
-                    Source = VisibilitySource.From(_selection, active => active),
-                    Enter = new FadeIn { Spec = _effects.ToAnimationSpec() } + new ScaleIn
-                    {
-                        InitialScale = 0, TransformOrigin = new RelativePoint(0, 1, RelativeUnit.Relative),
-                        Spec = _spatial.ToAnimationSpec(),
-                    },
+                    Enter = Enter(),
                 };
-            StartLoop(defer: false);
+            return;
         }
-        else
+
+        if (_checkmark is { } checkmark) checkmark.Size = IconSize;
+        for (var i = 0; i < _icons.Length; i++)
+            if (_icons[i] is ContentPresenter presenter) UpdateIconContent(presenter, i == 1);
+
+        if (Child is Crossfade fade)
         {
-            if (_effects != effects || _spatial != spatial)
-            {
-                _effects = effects; _spatial = spatial;
-                if (Child is Crossfade crossfadeHost) crossfadeHost.Spec = effects.ToAnimationSpec();
-                if (Child is AnimatedVisibility visibility) visibility.Enter = new FadeIn { Spec = effects.ToAnimationSpec() }
-                    + new ScaleIn { InitialScale = 0, TransformOrigin = new RelativePoint(0, 1, RelativeUnit.Relative), Spec = spatial.ToAnimationSpec() };
-            }
-            if (_checkmark is { } checkmark) checkmark.Size = IconSize;
-            for (var i = 0; i < _icons.Length; i++)
-                if (_icons[i] is ContentPresenter presenter) UpdateIconContent(presenter, i == 1);
-            if (_selection!.TargetState != IsActive)
-            {
-                var defer = _crossfade || IsActive;
-                if (defer) _loopCancellation?.Cancel();
-                _selection.UpdateTarget(IsActive);
-                if (defer) StartLoop(defer: true);
-            }
+            if (_effects != effects) fade.Spec = effects.ToAnimationSpec(useFloatPrecision: true);
+            fade.Content = target;
         }
-    }
-    private void StartLoop(bool defer)
-    {
-        if (!this.IsAttachedToVisualTree()) return;
-        var motion = AnimationScope.Get(this);
-        var previous = _loop; var transition = _selection!;
-        var cancellation = new CancellationTokenSource(); var old = _loopCancellation;
-        _loopCancellation = cancellation;
-        _loop = motion.Launch(async ct =>
+        else if (Child is AnimatedVisibility visibility)
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cancellation.Token);
-            if (previous is not null)
-                try { await previous; } catch (OperationCanceledException) { }
-            old?.Dispose(); if (linked.Token.IsCancellationRequested) return;
-            // Compose commits updateTransition in recomposition. Realize the icon now,
-            // then start sampling after that commit frame, on the same shared clock.
-            if (defer && !await motion.WaitForNextFrameAsync(linked.Token)) return;
-            await transition.RunAsync(motion, linked.Token);
-        }, "Segmented icon transition");
+            if (_effects != effects || _spatial != spatial) visibility.Enter = Enter();
+            visibility.Visible = active;
+        }
+        _effects = effects;
+        _spatial = spatial;
+
+        EnterTransition Enter() => new FadeIn { Spec = effects.ToAnimationSpec(useFloatPrecision: true) }
+            + new ScaleIn
+            {
+                InitialScale = 0, TransformOrigin = new RelativePoint(0, 1, RelativeUnit.Relative),
+                Spec = spatial.ToAnimationSpec(useFloatPrecision: true),
+            };
     }
+
     private Control Icon(bool active)
     {
         var index = active ? 1 : 0;

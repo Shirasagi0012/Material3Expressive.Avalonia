@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -15,6 +16,7 @@ internal sealed partial class ClockFace
     private const double QuarterCircle = Math.PI / 2;
     private IPointer? _pointer;
     private bool _dragged, _pointerUpdating;
+    private Point _lastWindowPosition;
     private float _lastX, _lastY, _totalX, _totalY, _offsetX, _offsetY;
     private float Density => (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
 
@@ -94,6 +96,7 @@ internal sealed partial class ClockFace
         TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
         if (e.Pointer.Type == PointerType.Touch) SetDialFocusable(false);
         var point = e.GetPosition(this);
+        _lastWindowPosition = e.GetPosition(null);
         _lastX = _offsetX = (float)point.X * Density;
         _lastY = _offsetY = (float)point.Y * Density;
         _totalX = _totalY = 0;
@@ -106,6 +109,7 @@ internal sealed partial class ClockFace
     private void Moved(object? sender, PointerEventArgs e)
     {
         if (!ReferenceEquals(_pointer, e.Pointer)) return;
+        _lastWindowPosition = e.GetPosition(null);
         var point = e.GetPosition(this);
         var x = (float)point.X * Density;
         var y = (float)point.Y * Density;
@@ -116,7 +120,7 @@ internal sealed partial class ClockFace
         {
             _totalX += dx; _totalY += dy;
             var distance = MathF.Sqrt(_totalX * _totalX + _totalY * _totalY);
-            var slop = (e.Pointer.Type == PointerType.Mouse ? .125f : 18f) * Density;
+            var slop = PointerSlop.For(e.Pointer.Type) * Density;
             if (distance == 0 || distance < slop) { e.Handled = true; return; }
             dx = _totalX - _totalX / distance * slop;
             dy = _totalY - _totalY / distance * slop;
@@ -141,6 +145,11 @@ internal sealed partial class ClockFace
     private void Released(object? sender, PointerReleasedEventArgs e)
     {
         if (!ReferenceEquals(_pointer, e.Pointer)) return;
+        if (MouseDragObserver.NeedsFinalMove(e, _lastWindowPosition))
+        {
+            Moved(sender, e);
+            if (_pointer != e.Pointer) return;
+        }
         var dragged = _dragged;
         CancelPointer();
         if (_scope is { } scope)
@@ -205,7 +214,12 @@ internal sealed partial class ClockFace
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) CancelPointer();
         else if (change.Property == BoundsProperty && _controller is not null) UpdateLabelSelection();
-        else if (change.Property == EffectsMotionProperty && _controller is not null) Update();
+        else if (change.Property == EffectsMotionProperty && _controller is not null)
+        {
+            if (_crossfade is not null && EffectsMotion is { Stiffness: > 0 } effects)
+                _crossfade.Spec = effects.ToAnimationSpec(useFloatPrecision: true);
+            Update();
+        }
         else if (change.Property == SelectorBrushProperty || change.Property == SelectedTextBrushProperty
                  || change.Property == CenterSizeProperty || change.Property == HandleSizeProperty || change.Property == TrackWidthProperty)
         {

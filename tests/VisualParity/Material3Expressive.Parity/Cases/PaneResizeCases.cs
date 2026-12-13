@@ -48,7 +48,9 @@ public sealed class PaneResizeCases
             if (i is 6 or 14 or 44 or 77 or 112) host.Input("up", p);
             host.Frame(time);
             if (i is not (0 or 4 or 5 or 6 or 14 or 16 or 20 or 35 or 44 or 49 or 69 or 77 or 84 or 110 or 113 or 138)) continue;
-            var values = AvaloniaMeasurements.Geometry(body, host.Window).Where(m => m.Name is "box" or "size").ToArray();
+            var values = AvaloniaMeasurements.Geometry(body, host.Window).Where(m => m.Name is "box" or "size")
+                .Append(Measurement.Numeric("rawSize", state.Size, "px"))
+                .Append(Measurement.Text("mode", state.CurrentMode.ToString())).ToArray();
             writer.Submit(host.Snapshot($"frame-{i}", $"frame-{i}", [new("content","pane",null,values)]));
         }
     }

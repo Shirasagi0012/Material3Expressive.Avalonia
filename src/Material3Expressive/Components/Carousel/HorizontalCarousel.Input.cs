@@ -163,15 +163,12 @@ public partial class HorizontalCarousel
         if (_pointer != e.Pointer || !CanDrag) return;
         var position = e.GetPosition(TopLevel.GetTopLevel(this));
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
-        var total = position.X - _down.X;
-        // Scrollable locks detection to its main axis; orthogonal motion alone doesn't start it.
-        const double slop = 18;
-        if (!_dragging && Math.Abs(total) <= slop) return;
         if (!_dragging)
         {
+            if (!PointerSlop.TryCross(e.Pointer.Type, position.X - _down.X, out var slop)) return;
             StartDrag(e);
             if (!_dragging || _pointer != e.Pointer) return; // Interaction observers may detach/disable.
-            _last = new(_down.X + Math.Sign(total) * slop, _down.Y);
+            _last = new(_down.X + slop, _down.Y);
         }
         // Fixed Core isDraggableVelocityTrackerFixEnabled=false: DOWN and dragging
         // changes are sampled, but moves that have not crossed touch slop are not.

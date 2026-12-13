@@ -281,6 +281,6 @@ internal static class TransitionDefaults
     public static SpringSpec<T> InterruptionSpring<T>(ITwoWayConverter<T> converter)
         => new(visibilityThreshold: VisibilityThresholds.For(converter))
         {
-            UseFloatPrecision = converter is SizeConverter { LayoutScale: > 0 }
+            UseFloatPrecision = VisibilityThresholds.IsPixelLayout(converter)
         };
 }
