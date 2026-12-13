@@ -95,7 +95,8 @@ public sealed class TimeInputEditingTests
             Assert.Equal((0, 1), (minute.SelectionStart, minute.SelectionEnd));
             Assert.Equal(DateTimeStrings.Get("TimePickerMinuteError"), MaterialTextField.GetErrorMessage(minute));
             Assert.False(picker.IsInputValid);
-            Assert.Equal(originalName, AutomationProperties.GetName(minute));
+            Assert.NotEqual(originalName, DateTimeStrings.Get("TimePickerMinuteTextField"));
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteTextField"), AutomationProperties.GetName(minute));
             picker.Selection = TimeSelection.Hour; Flush(window);
             Assert.Equal(updatedHour, Editor(picker).Text);
             Assert.Equal(DateTimeStrings.Get("TimePickerHourTextField"), AutomationProperties.GetName(Editor(picker)));
@@ -132,6 +133,130 @@ public sealed class TimeInputEditingTests
             Assert.Equal(TimeSelection.Minute, picker.Selection);
             Assert.Equal(TextInputContentType.Digits, options.ContentType);
             Assert.Equal(TextInputReturnKeyType.Done, options.ReturnKeyType);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PendingMinuteEditSurvivesAnUnrelatedHourUpdate(bool shared)
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = true };
+        if (shared) input.State = new TimePickerState(2, 30, true);
+        var window = Show(input);
+        try
+        {
+            input.Selection = TimeSelection.Minute;
+            Flush(window);
+            var minute = Editor(input);
+            minute.Text = "۴5";
+            input.SelectedTime = new(5, 30);
+            Flush(window);
+            Assert.Equal("۴5", minute.Text);
+            Assert.Equal(new TimeOnly(5, 45), input.SelectedTime);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ActiveTimeEditorUsesTheSameLanguageAsItsErrorAndPeriodButtons()
+    {
+        var original = CultureInfo.CurrentUICulture;
+        MotionTestWindow? window = null;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            var input = new TimeInput { Is24Hour = false, SelectedTime = new(2, 30) };
+            window = Show(input);
+            input.Selection = TimeSelection.Minute;
+            Flush(window);
+            var minute = Editor(input);
+            minute.Text = "75";
+            Flush(window);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ar-EG");
+            input.SelectedTime = new(5, 30);
+            Flush(window);
+            Assert.Same(minute, Editor(input));
+            Assert.Equal("75", minute.Text);
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteError"), MaterialTextField.GetErrorMessage(minute));
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteTextField"), AutomationProperties.GetName(minute));
+            Assert.Equal(DateTimeStrings.Get("TimePickerAM"), input.GetVisualDescendants().OfType<TimePeriodButton>().First().Content);
+        }
+        finally
+        {
+            window?.Close();
+            CultureInfo.CurrentUICulture = original;
+        }
+    }
+
+    [AvaloniaFact]
+    public void RefreshCultureReformatsOnlyGeneratedDigitsAndLeavesOverridesAlone()
+    {
+        var original = CultureInfo.CurrentCulture;
+        var ui = CultureInfo.CurrentUICulture;
+        MotionTestWindow? window = null;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            var input = new TimeInput { SelectedTime = new(14, 30), Is24Hour = false };
+            window = Show(input);
+            var hour = Editor(input);
+            hour.SelectionStart = 0;
+            hour.SelectionEnd = 1;
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ar-EG");
+            input.RefreshCulture();
+            Flush(window);
+            Assert.Same(hour, Editor(input));
+            Assert.Equal("٠٢", hour.Text);
+            Assert.Equal((0, 1), (hour.SelectionStart, hour.SelectionEnd));
+            Assert.Equal(DateTimeStrings.Get("TimePickerHourTextField"), AutomationProperties.GetName(hour));
+            input.Selection = TimeSelection.Minute;
+            Flush(window);
+            var minute = Editor(input);
+            AutomationProperties.SetName(minute, "Local override");
+            minute.Text = "٧5";
+            // Refresh before the pending TextChanged, then after validation.
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fa-IR");
+            input.RefreshCulture();
+            Flush(window);
+            minute.SelectionStart = 0; minute.SelectionEnd = 1;
+            input.RefreshCulture();
+            Flush(window);
+            Assert.False(input.IsInputValid);
+            Assert.Equal("٧5", minute.Text);
+            Assert.Equal((0, 1), (minute.SelectionStart, minute.SelectionEnd));
+            Assert.Equal("Local override", AutomationProperties.GetName(minute));
+            minute.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteTextField"), AutomationProperties.GetName(minute));
+            Assert.Equal(new TimeOnly(14, 30), input.SelectedTime);
+            Assert.Equal(TimeSelection.Minute, input.Selection);
+        }
+        finally
+        {
+            window?.Close();
+            CultureInfo.CurrentCulture = original;
+            CultureInfo.CurrentUICulture = ui;
+        }
+    }
+
+    [AvaloniaFact]
+    public void TemplateRebuildKeepsAPendingMinuteButANewerExternalMinuteWins()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = true, Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            Editor(input).Text = "۴5";
+            input.Variant = input.Variant == TimePickerVariant.Vibrant ? TimePickerVariant.Standard : TimePickerVariant.Vibrant;
+            Flush(window);
+            Assert.Equal("۴5", Editor(input).Text);
+            Assert.Equal(45, input.SelectedTime.Minute);
+            Editor(input).Text = "12";
+            input.SelectedTime = new(5, 23);
+            Flush(window);
+            Assert.Equal(DateTimeStrings.FormatNumber(23, 2), Editor(input).Text);
+            Assert.Equal(new TimeOnly(5, 23), input.SelectedTime);
         }
         finally { window.Close(); }
     }

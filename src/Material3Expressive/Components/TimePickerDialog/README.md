@@ -125,6 +125,12 @@ private void ChangeMode(object? sender, RoutedEventArgs e)
 两个编辑器用同一 SelectedTime。Catalog 的 Picker dialogs 已使用该组合，Date/time pickers 的
 非包含式输入/滚轮例展示 TimeScrollDisplayModeToggle。替换已有手写标题时去掉重复的底部 Margin。
 
+## 环境内容色
+
+使用自定义或透明容器色时，Vibrant 对话框回退到环境内容色。本轮授权保留主题根 OnSurface。
+要指定与其他宿主一致的环境，可在宿主上设置 `TextElement.Foreground="#448855"`，
+再按实际背景选择文字颜色。移除设置即恢复继承。角色色仍按主题对应的内容色处理。
+
 ## 使用边界
 
 两个时间对话框共用当前窗口内的 Dialog 宿主。系统/IME 边距与安全窗口选项的支持范围见 [宿主说明](../../Foundation/Overlays/README.md#当前边界)，本组件的验证入口见 [维护说明](INTERNALS.md#验证入口与边界)。

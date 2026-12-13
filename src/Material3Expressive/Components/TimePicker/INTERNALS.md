@@ -175,4 +175,20 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 钟面刻度使用同一整数格式器，省略前导零。刻度按钮的自动化名称从固定 Core 的 TimePickerHourSuffix、TimePicker24HourSuffix 和 TimePickerMinuteSuffix 取得。桌面参考的说明参数直接使用整数的字符串形式，例如埃及阿拉伯语的可见数字为 ١٢，而朗读说明为 ‏12 ساعة。
 
-固定 Core 的字段选择按钮提供选择操作和数值说明。原生按钮分别用 UIA Name 和 ItemStatus 表达，应用可覆盖两者。重新选中编辑器会刷新名称并保留草稿及选区。切换区域前已显示错误时，Core 可继续显示原语言，本地在字段状态更新时使用当前语言；`time-input-presentation` 的区域切换用例分别记录错误文本、有效性和编辑器名称。
+固定 Core 的字段选择按钮提供选择操作和数值说明。原生按钮分别用 UIA Name 和 ItemStatus 表达，应用可覆盖两者。本轮授权让输入框在状态更新和显式 RefreshCulture 时读取当前语言，
+保留用户真实键入的文本。固定两仓 TimePickerTextField 从 getString 读取内容描述。桌面 Locale 直接切换没有
+让所有分支重组，`time-input-presentation.digits.ar-eg` 的旧错误与活动框名称仍为阿拉伯语，本地同时切换为波斯语。
+固定 Core 的两个 LaunchedEffect 共享 userOverride 标志，输入过无效分钟后，外部改小时仍可保留旧文本。
+保留按字段同步的本地决定。外部写入 05:08 后本地为 ۰۸，参考编辑器仍显示 -1。
+
+原生 TextChanging 和延后到选区稳定的 TextChanged 之间可能收到另一个字段的状态更新。
+原先对两个编辑器一并回写会把正在输入的 ۴5 恢复为 30。现在 InputDraft 记录各自的待处理和来源，
+只由真正改变当前分量的外部更新或状态替换取消。重建模板前接收仍属于当前状态的编辑。
+经普通 TextField 验证，校验提示的替换还可能取消模板 Name 的订阅，见 [默认辅助信息](../TextField/INTERNALS.md#自动化名称和帮助的优先级)。
+
+### 时段释放帧与 RTL
+
+本轮授权保留原生 ToggleButton.IsChecked 和 UIA SelectionItem 的同步值。两个侧栏共享时段按钮的构建和状态来源。
+`time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，
+参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，
+四角坐标保留原生镜像顺序，不调换比较器数据。以上不覆盖真实触摸设备和所有字形栅格。

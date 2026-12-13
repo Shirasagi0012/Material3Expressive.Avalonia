@@ -70,9 +70,18 @@ dial.State = input.State = scroll.State = state;
 
 `TimeInput` 只有当前 `Selection` 对应的字段是编辑器；点击另一字段的数字会切换选择并聚焦编辑器，保留已有草稿与选区。
 Standard 显示小时/分钟提示，Vibrant 在有效输入时不显示提示。无效输入显示对应 12/24 小时制或分钟错误，并以 polite live region 提供给辅助技术。
-时间提示、AM/PM 和错误文案读取 `CultureInfo.CurrentUICulture`；应用应在创建控件前设置 UI 语言，
-例如 `CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN")`。地区译表覆盖 `zh-CN`、`zh-TW`、
-`zh-HK`、`pt-PT` 等，缺失时按上游语言/英语链回退；此属性不改变已有控件的动态语言绑定契约。
+时间提示、AM/PM 和错误文案读取 `CultureInfo.CurrentUICulture`。应用可在创建控件前设置 UI 语言。
+本轮授权在现有 TimeInput 更新时同步刷新当前错误、按钮、自动化名称和程序生成数字。
+只切换语言时，可在 UI 线程调用下列方法，保留键入的原文、选区和时间值。
+
+```csharp
+CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-HK");
+input.RefreshCulture();
+```
+
+原先依赖旧语言读屏名称的调用方应改用当前界面语言，或显式设置 AutomationProperties.Name。
+应用只更新小时会保留尚未处理的分钟输入，更新同一分量或替换 State 仍以新状态为准。
+回退可移除新方法调用并撤销时间输入的对应提交。
 在完整有效小时的末尾继续键入数字会转入分钟；分钟开头的 Backspace 不切换字段。Enter 可确认有效小时并转入分钟。
 
 Vibrant 输入及滚动模式可只提供 `ToggleTemplate`：AM/PM 和模式按钮组成侧栏；24 小时制保留居中的模式按钮。
