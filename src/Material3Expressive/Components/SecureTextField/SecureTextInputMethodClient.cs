@@ -43,6 +43,9 @@ internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisp
             _owner.SelectAllFromIme(Inner);
         else Inner.ExecuteContextMenuAction(action);
     }
+    // InputMethodManager reads TextInputOptions on client installation and on reset.
+    internal void RefreshOptions() => RequestReset();
+
     private void VisualChanged(object? sender, EventArgs e) => RaiseTextViewVisualChanged();
     private void CursorChanged(object? sender, EventArgs e) => RaiseCursorRectangleChanged();
     private void SelectionUpdated(object? sender, EventArgs e) => RaiseSelectionChanged();

@@ -222,6 +222,8 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 
 ## 单行输入提交
 
+宿主直接收到 IME 动作时可用 `MaterialTextField.PerformKeyboardAction(field, action)` 触发一次提交并取得处理结果。若平台已合成为 Enter，不需要重复调用。
+
 为 Filled 或 Outlined 原生 TextBox 配置 Avalonia 的 `TextInputOptions.ReturnKeyType`。Next 和 Previous 默认移动焦点，Done 在桌面消费 Enter 并保留焦点。订阅 Go、Send 或 Search 可以直接执行应用动作。未配置处理器且没有默认动作时，按键继续冒泡。
 
 ```csharp

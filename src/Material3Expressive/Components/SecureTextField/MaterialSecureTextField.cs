@@ -40,7 +40,8 @@ public static class MaterialSecureTextField
                     owner.SetValue(TextBox.MinLinesProperty, 1, BindingPriority.Animation),
                     owner.SetValue(TextBox.MaxLinesProperty, 1, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.MultilineProperty, false, BindingPriority.Animation),
-                    owner.SetValue(TextInputOptions.ContentTypeProperty, TextInputContentType.Password, BindingPriority.Animation),
+                    // SecureTextField coerces its content type to Password or Pin.
+                    owner is SecureTextField ? null : owner.SetValue(TextInputOptions.ContentTypeProperty, TextInputContentType.Password, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.IsSensitiveProperty, true, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.ShowSuggestionsProperty, false, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.AutoCapitalizationProperty, false, BindingPriority.Animation),
@@ -73,6 +74,11 @@ public static class MaterialSecureTextField
     private static void ProtectInputClient(object? sender, TextInputMethodClientRequestedEventArgs e)
     {
         if (sender is not TextBox owner || e.Source != owner || e.Client is null || e.Client is SecureTextInputMethodClient) return;
+        if (owner is SecureTextField { WantsInputMethod: false })
+        {
+            e.Client = null;
+            return;
+        }
         if (!InputClients.TryGetValue(owner, out var client) || client.Inner != e.Client)
         {
             ClearInputClient(owner);
@@ -80,6 +86,11 @@ public static class MaterialSecureTextField
             InputClients.Add(owner, client);
         }
         e.Client = client;
+    }
+
+    internal static void RefreshKeyboardOptions(SecureTextField field)
+    {
+        if (InputClients.TryGetValue(field, out var client)) client.RefreshOptions();
     }
 
     internal static void ResetInputClient(SecureTextField field)

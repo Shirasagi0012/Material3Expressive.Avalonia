@@ -70,6 +70,21 @@ RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显�
 迁移为 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰；将 `RevealPassword` 布尔切换改为显示模式。
 若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。
 
+## 键盘与排版
+
+键盘选项使用 Avalonia 的 `TextInputOptions`。默认提示密码键盘，数字 PIN 可设置 `ContentType="Pin"`。其他类型回落到 Password。键盘提示不限制应用粘贴或程序写入，请用 `InputTransformation` 检查数字规则。
+
+```xml
+<m3:SecureTextField xmlns:input="using:Avalonia.Input.TextInput"
+                    input:TextInputOptions.ContentType="Pin"
+                    input:TextInputOptions.ReturnKeyType="Done"
+                    ShowKeyboardOnFocus="False" />
+```
+
+可用 `TextInputOptions.SetLocaleHints(field, ["zh-CN"])` 指定输入语言。控件始终使用单行、敏感输入、关闭建议和自动大写。设置 `ShowKeyboardOnFocus="False"` 后，焦点本身不会建立 IME 客户端。点按或在聚焦后调用 `field.RequestKeyboard()` 可激活本次输入，失焦后恢复延迟。平台不一定显示软键盘。只通过系统键盘输入的应用通常应使用默认值。
+
+在 `TextLayoutChanged` 回调中，可用 `args.Size`、`args.FirstBaseline` 和 `args.Layout` 检查呈现器的实际布局。布局只供回调内同步读取。它可能包含当前可见字符，勿缓存或记录。遮蔽补充字符时，单个遮蔽字形仍可占两个原文 UTF-16 单元。
+
 ## 桌面返回键动作
 
 用 Avalonia 的 `TextInputOptions.ReturnKeyType` 配置两种外观。Next / Previous 默认移动焦点，Done 消费 Enter 并保留焦点。Go / Send / Search 可由应用订阅；未订阅时允许父级继续处理。Default / Return 不触发自定义回调。处理器中可按需调用 `PerformDefaultAction()` 继续默认操作。
@@ -87,7 +102,7 @@ MaterialTextField.SetKeyboardActionHandler(Password, (_, action) =>
 });
 ```
 
-只读输入框保留原生按键路由。动作事件只提供动作类型。Catalog 的两个密码框演示 Enter 移动焦点及提交反馈。
+只读输入框保留原生按键路由。动作事件只提供动作类型。宿主直接收到 IME 动作时可调用 `MaterialTextField.PerformKeyboardAction(field, action)` 并读取是否已处理。平台已经合成为 Enter 时无需再次派发。Catalog 的两个密码框演示 Enter 移动焦点及提交反馈。
 
 ## 使用限制与注意事项
 

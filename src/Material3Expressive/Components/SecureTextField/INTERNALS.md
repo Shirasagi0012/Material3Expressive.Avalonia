@@ -47,7 +47,6 @@ IME 包装真实客户端，转发光标、预编辑、重置和激活通知；�
 `SecureTextField` 保留单一原生编辑器，通过 presenter、automation peer 和包装的 IME 客户端隔离密码的显示与导出。基于原生 `TextBox` 的附加样式仍兼容，迁移约束见[用法](README.md#内容槽与定制)。
 安全控件的自动化不向客户端导出原文，统一以空 Value 表示；这是 UIA 适配，不声明与 Compose 语义树字段逐项相同。
 
-**尚未实现**：完整软键盘 action / layout 公共 API。
 IME 组合输入的事务边界采用下文确认的原生清除规则。
 固定上游 revealCodepointIndex 从 UTF-16 变更范围取得，
 显示却以代码点索引匹配；补充字符后的单字符输入沿用该原有行为，不自行修正目标源码。
@@ -75,6 +74,14 @@ TextField 标签尺寸插值、空编辑行高度和禁用状态回落的既有�
 固定 `BasicSecureTextField.kt` 接收 `TextFieldState`。旧版仅靠原生 TextBox 存储，能保留现有绑定和撤销，但应用不能持有选区和历史。新增可选 `EditingState` 后仍使用同一原生输入通道。两类编辑器共用 `TextFieldState.NativeEditBuffer`，由实际终点定位重复字符的删除。用户变换结束后才一次发布文本和两端，预编辑不作为已提交内容发布。禁用撤销时，新的密码修改清除所绑定状态中的历史。
 
 Avalonia 12.1.5 的 `TextBox.Undo/Redo` 不是虚方法。`UndoRedoHelper` 只有存在前一节点时才可撤销。绑定期间临时将原生 `UndoLimit` 设为 1，并通过控件及快捷键调用应用状态的历史。即使切换到相同文字，旧原生撤销也不能恢复另一账号的值。切换取消揭示及旧 IME 客户端，丢弃尚未返回的粘贴和换源前的过滤结果。回退到原生模式时先解除 `EditingState`，再由调用方恢复需要的 `Text` 绑定。验证见 `SecureTextObfuscationTests.ExternalPassword*`。
+
+## 键盘与排版（本轮授权）
+
+原样式把键盘类型固定为 Password，导致数字 PIN 也请求全键盘。固定 Foundation `KeyboardOptions.SecureTextField` 提供密码默认值并允许覆盖。Avalonia 仅区分 Pin 与 Password，无法表达 PasswordVisible 的独立敏感类型。本轮允许这两种类型，其他值强制为 Password，并保留单行、禁止建议和敏感标志，避免解除保密措施。原生附加样式仍固定 Password。移除 Pin 配置即可回到默认值。
+
+固定 Avalonia `InputMethodManager` 在安装客户端和 reset 时读取键盘选项。聚焦期间更新选项请求 reset。Android 后端在安装客户端时主动显示键盘，故延迟唤起也会延迟该焦点会话的预编辑，直到点按或显式请求。设回 `ShowKeyboardOnFocus=true` 即恢复默认。宿主直接提交和 Enter 共用同一动作派发，Android 后端可能先移动焦点再合成 Enter，具体设备顺序未验证。调用方不应重复派发。
+
+`TextLayoutChanged` 复用 `MaterialTextLayoutEventArgs`，只在有订阅且实际布局或呈现器尺寸更换时发布。读者看到遮挡和 UTF-16 映射之后的原生排版。真实系统 IME、候选窗、语言和平台软键盘布局不能由 Headless 的选项及客户端检查推定。验证见 `SecureKeyboard*`、`SecureLayoutReports*` 和 `secure-keyboard-action`。
 
 ## 桌面 Enter 提交
 

@@ -43,6 +43,9 @@ public partial class SecureTextField : TextBox
     static SecureTextField()
     {
         PasswordCharProperty.OverrideDefaultValue<SecureTextField>('•');
+        TextInputOptions.ContentTypeProperty.OverrideMetadata<SecureTextField>(
+            new StyledPropertyMetadata<TextInputContentType>(TextInputContentType.Password,
+                coerce: (_, value) => value == TextInputContentType.Pin ? value : TextInputContentType.Password));
         MaterialSecureTextField.IsSecureProperty.OverrideMetadata<SecureTextField>(
             new StyledPropertyMetadata<bool>(coerce: (_, _) => true));
         // Native Paste checks Handled only after the complete route. Intercept here
@@ -53,6 +56,39 @@ public partial class SecureTextField : TextBox
     public SecureTextField()
     {
         MaterialSecureTextField.SetIsSecure(this, true);
+        Tapped += (_, _) => RequestKeyboard();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        _editDepth++;
+        try { base.OnPropertyChanged(change); }
+        finally { _editDepth--; }
+        if (change.Property == TextProperty || change.Property == SelectionStartProperty ||
+            change.Property == SelectionEndProperty || change.Property == CaretIndexProperty)
+            CommitNativeValue(allowMerge: false);
+        if (change.Property == IsUndoEnabledProperty) UpdateHistoryAvailability();
+        if (IsFocused)
+        {
+            if (change.Property == ShowKeyboardOnFocusProperty)
+            {
+                _keyboardRequested = false;
+                if (ShowKeyboardOnFocus) RequeryInputClient();
+                else MaterialSecureTextField.ResetInputClient(this);
+            }
+            else if (change.Property == TextInputOptions.ContentTypeProperty ||
+                     change.Property == TextInputOptions.ReturnKeyTypeProperty ||
+                     change.Property == TextInputOptions.LocaleHintsProperty ||
+                     change.Property == TextInputOptions.LowercaseProperty ||
+                     change.Property == TextInputOptions.UppercaseProperty)
+                MaterialSecureTextField.RefreshKeyboardOptions(this);
+        }
+        if (change.Property == TextObfuscationModeProperty)
+        {
+            if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
+                HideRevealedCharacter();
+            _presenter?.RefreshDisplay();
+        }
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

@@ -176,6 +176,101 @@ public sealed class SecureTextObfuscationTests
         finally { await clipboard.ClearAsync(); }
     }
 
+    [AvaloniaFact]
+    public void SecureKeyboardAcceptsPinAndRefreshesOptionsWithoutRelaxingRestrictions()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        field.RaiseEvent(request);
+        var resets = 0;
+        request.Client!.ResetRequested += (_, _) => resets++;
+        Assert.Equal(TextInputContentType.Password, TextInputOptions.GetContentType(field));
+        TextInputOptions.SetContentType(field, TextInputContentType.Pin);
+        TextInputOptions.SetLocaleHints(field, ["zh-CN"]);
+        TextInputOptions.SetReturnKeyType(field, TextInputReturnKeyType.Send);
+        Assert.Equal(3, resets);
+        TextInputOptions.SetIsSensitive(field, false);
+        TextInputOptions.SetShowSuggestions(field, true);
+        TextInputOptions.SetAutoCapitalization(field, true);
+        var options = TextInputOptions.FromStyledElement(field);
+        Assert.Equal(TextInputContentType.Pin, options.ContentType);
+        Assert.Equal(["zh-CN"], options.LocaleHints);
+        Assert.Equal(TextInputReturnKeyType.Send, options.ReturnKeyType);
+        Assert.True(options.IsSensitive);
+        Assert.False(options.ShowSuggestions);
+        Assert.False(options.AutoCapitalization);
+        Assert.False(options.Multiline);
+        Assert.False(request.Client.SupportsSurroundingText);
+        TextInputOptions.SetContentType(field, TextInputContentType.Normal);
+        Assert.Equal(TextInputContentType.Password, TextInputOptions.GetContentType(field));
+    }
+
+    [AvaloniaFact]
+    public void SecureKeyboardDefersTheClientUntilRequestedAndRestartsOnFocusChange()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        TextInputMethodClient? Query()
+        {
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            return request.Client;
+        }
+        field.ShowKeyboardOnFocus = false;
+        Assert.Null(Query());
+        scene.Type("1");
+        Assert.Equal("1", field.Text);
+        field.RequestKeyboard();
+        Assert.False(Query()!.SupportsSurroundingText);
+        scene.Other.Focus();
+        field.Focus();
+        Assert.Null(Query());
+        var point = field.TranslatePoint(new Rect(field.Bounds.Size).Center, scene.Window)!.Value;
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Assert.False(Query()!.SupportsSurroundingText);
+        var calls = 0;
+        MaterialTextField.SetKeyboardActionHandler(field, (_, args) =>
+        {
+            Assert.Equal(TextInputReturnKeyType.Go, args.Action);
+            ++calls;
+        });
+        Assert.True(MaterialTextField.PerformKeyboardAction(field, TextInputReturnKeyType.Go));
+        field.IsReadOnly = true;
+        Assert.False(MaterialTextField.PerformKeyboardAction(field, TextInputReturnKeyType.Go));
+        Assert.Equal(1, calls);
+    }
+
+    [AvaloniaFact]
+    public void SecureLayoutReportsOnlyProjectedRunsAndStopsAfterUnsubscribe()
+    {
+        using var scene = new Scene(outlined: true);
+        var field = scene.Field;
+        field.TextObfuscationMode = TextObfuscationMode.Hidden;
+        var count = 0;
+        var projected = string.Empty;
+        void Layout(object? sender, MaterialTextLayoutEventArgs args)
+        {
+            Assert.Same(field, sender);
+            Assert.Equal(1, args.LineCount);
+            Assert.True(args.Size.Width > 0 && args.FirstBaseline > 0);
+            ++count;
+            projected = string.Concat(args.Layout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+        }
+        field.TextLayoutChanged += Layout;
+        scene.Type("ab");
+        Assert.Equal("••", projected);
+        scene.Type("😀");
+        Assert.Equal("••••", projected); // two source offsets, one masked glyph
+        var observed = count;
+        scene.Window.UpdateLayout();
+        Assert.Equal(observed, count);
+        field.TextLayoutChanged -= Layout;
+        scene.Type("c");
+        Assert.Equal(observed, count);
+    }
+
     private static TextFieldInputTransformation PinFilter() =>
         TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
         {

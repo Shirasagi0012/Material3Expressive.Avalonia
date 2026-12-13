@@ -12,26 +12,10 @@ public partial class SecureTextField : IPasswordProjection
     private int _revealIndex = -1;
     private bool _revealingPreedit;
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        _editDepth++;
-        try { base.OnPropertyChanged(change); }
-        finally { _editDepth--; }
-        if (change.Property == TextProperty || change.Property == SelectionStartProperty ||
-            change.Property == SelectionEndProperty || change.Property == CaretIndexProperty)
-            CommitNativeValue(allowMerge: false);
-        if (change.Property == IsUndoEnabledProperty) UpdateHistoryAvailability();
-        if (change.Property == TextObfuscationModeProperty)
-        {
-            if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
-                HideRevealedCharacter();
-            _presenter?.RefreshDisplay();
-        }
-    }
-
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         HideRevealedCharacter();
+        _keyboardRequested = false;
         base.OnLostFocus(e);
     }
 
@@ -44,6 +28,8 @@ public partial class SecureTextField : IPasswordProjection
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ++_inputEpoch;
+        _keyboardRequested = false;
+        _reportedLayout = null;
         HideRevealedCharacter();
         _revealScope?.Dispose();
         _revealScope = null;
