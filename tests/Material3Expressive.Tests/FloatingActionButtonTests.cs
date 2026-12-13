@@ -7,9 +7,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -272,7 +272,7 @@ public class FloatingActionButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 360, Height = 400 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

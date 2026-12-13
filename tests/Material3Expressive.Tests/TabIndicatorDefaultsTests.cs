@@ -4,12 +4,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -117,7 +117,7 @@ public sealed class TabIndicatorDefaultsTests
     private static MotionTestWindow Show(Control content)
     {
         var window = new MotionTestWindow { Width = 320, Height = 180 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { content } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

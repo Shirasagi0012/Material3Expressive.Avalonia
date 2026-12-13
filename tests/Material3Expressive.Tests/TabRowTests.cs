@@ -11,11 +11,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -610,7 +610,7 @@ public class TabRowTests
     {
         content.HorizontalAlignment = HorizontalAlignment.Left; content.VerticalAlignment = VerticalAlignment.Top;
         var window = new MotionTestWindow { Width = 320, Height = 180 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { content } }; window.Show(); window.UpdateLayout(); return window;
     }
     static T Part<T>(Control root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);

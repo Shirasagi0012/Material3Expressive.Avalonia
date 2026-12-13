@@ -3,13 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -96,7 +96,7 @@ public class PlainTooltipTests
     {
         tooltip.HorizontalAlignment = HorizontalAlignment.Center; tooltip.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 480, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { tooltip } }; window.Show(); Flush(window);
         return window;
     }

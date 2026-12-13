@@ -5,7 +5,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -691,7 +690,7 @@ public class MenuTests
             scope.Register(presenter.Name, presenter); scope.Register(layers.Name, layers);
             return layers;
         });
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Border { Width = 100, Height = 32, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Margin = new Thickness(20), Background = Brushes.Gray };
         window.Show(); Flush(window);

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -14,6 +13,7 @@ using System.Reflection;
 using ComposeAnimation.TestSupport;
 using MaterialSymbols.Avalonia;
 using MaterialTypography.Roboto;
+using Material3Expressive.Styles;
 using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Parity;
@@ -64,10 +64,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         this.delayTime = delayTime;
         Window = new(clock, delayTime ?? TimeProvider.System) { Width = width, Height = height, Background = Brushes.White, RequestedThemeVariant = ThemeVariant.Light };
         mouseInput = new(Window);
-        // Load the theme assembly even when the first case mounts only native Avalonia controls.
-        // A URI string alone does not ensure that the test runner has loaded this dependency.
-        var themeAssembly = typeof(Components.MaterialSurface).Assembly.GetName().Name;
-        Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri($"avares://{themeAssembly}/MaterialTheme.axaml")));
+        Window.Styles.Add(new MaterialTheme());
         Window.AnimationRoot.DurationScale = 1;
         Window.AnimationRoot.AnimationFailed += (_, e) => writer.Errors.Add($"{e.OperationLabel}: {e.Exception}");
     }

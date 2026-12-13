@@ -3,10 +3,10 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -24,8 +24,7 @@ public class NavigationSelectionAnimationTests
             Width = 300,
             Height = 240
         };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(
-            new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new StackPanel { Children = { barItem, railItem } };
 
         try

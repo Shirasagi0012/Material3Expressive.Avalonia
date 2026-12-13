@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -118,7 +118,7 @@ public class PullToRefreshScrollTests
         var behavior = new PullToRefreshScrollBehavior();
         var indicator = new PullToRefreshIndicator { State = new PullToRefreshState(2), ScrollBehavior = behavior };
         var window = new MotionTestWindow { Width = 240, Height = 320 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = indicator; window.Show(); Flush(window);
         return (window, indicator, behavior);
     }

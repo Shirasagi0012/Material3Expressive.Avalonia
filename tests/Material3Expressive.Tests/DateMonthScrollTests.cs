@@ -6,12 +6,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
+using Material3Expressive.Styles;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
 using Material3Expressive.TestSupport;
@@ -177,7 +177,7 @@ public class DateMonthScrollTests
         var picker=new DatePicker { MinYear=2024,MaxYear=2024,DisplayedMonth=new(2024,2,1),Culture=CultureInfo.GetCultureInfo("en-US"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top };
         var window=new MotionTestWindow { Width=500,Height=700, FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content=picker;window.SetRenderScaling(density);window.Show();Flush(window);
         return(window,picker,picker.GetVisualDescendants().OfType<DateMonthStrip>().Single());
     }

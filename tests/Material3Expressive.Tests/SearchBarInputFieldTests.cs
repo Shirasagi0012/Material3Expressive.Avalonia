@@ -9,13 +9,13 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using ComposeAnimation.Runtime;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -586,7 +586,7 @@ public class SearchBarInputFieldTests
         {
             Window = new(Clock, Time) { Width = width, Height = 200 };
             Window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Window.Content = Field; Window.Show(); Draw(); Clock.SendFrame(TimeSpan.Zero);
         }
         internal void Draw() { Dispatcher.UIThread.RunJobs(); Window.UpdateLayout(); }

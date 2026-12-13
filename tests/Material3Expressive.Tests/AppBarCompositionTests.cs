@@ -13,6 +13,7 @@ using Material3Expressive.Components;
 using SmoothScroll.Avalonia.Interaction;
 using SmoothScroll.Avalonia.Composition;
 using System.Runtime.InteropServices;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -43,7 +44,7 @@ public class AppBarCompositionTests
         bar.ScrolledContainerColor = Color.Parse("#FFE6DFEB");
         var window = new MotionTestWindow { Width = 300, Height = 180, WindowDecorations = WindowDecorations.None,
             Background = Brushes.White };
-        window.Styles.Add((Avalonia.Styling.Styles)Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { bar } }; window.Show(); window.SetRenderScaling(density); Render(window);
         var range = -state.HeightOffsetLimit;
         state.HeightOffset = -range * fraction; Render(window);
@@ -130,7 +131,7 @@ public class AppBarCompositionTests
         TopAppBar bar = twoRows ? new MediumTopAppBar() : new TopAppBar();
         bar.ScrollBehavior = behavior;
         var window = new MotionTestWindow { Width = 300, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { bar } }; window.Show(); window.UpdateLayout();
         var chrome = bar.GetVisualDescendants().OfType<AppBarTopChrome>().Single();
         var compositor = ElementComposition.GetElementVisual(chrome)!.Compositor;
@@ -176,8 +177,7 @@ public class AppBarCompositionTests
         bar.ScrollBehavior = new TopAppBarScrollBehavior(TopAppBarScrollMode.ExitUntilCollapsed) { State = state, SnapAnimationSpec = null, FlingAnimationSpec = null };
         using var clock = new MotionTestClockScope();
         var window = new MotionTestWindow { Width = 300, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(
-            new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { bar } };
         window.Show(); window.UpdateLayout();
         var chrome = bar.GetVisualDescendants().OfType<AppBarTopChrome>().Single();
@@ -230,7 +230,7 @@ public class AppBarCompositionTests
         var state = new TopAppBarState();
         var bar = new MediumTopAppBar { Title = "title", ScrollBehavior = new TopAppBarScrollBehavior(TopAppBarScrollMode.ExitUntilCollapsed) { State = state } };
         var window = new MotionTestWindow { Width = 300, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = bar; window.Show(); window.UpdateLayout();
         var chrome = bar.GetVisualDescendants().OfType<AppBarTopChrome>().Single();
         var compositor = ElementComposition.GetElementVisual(chrome)!.Compositor;

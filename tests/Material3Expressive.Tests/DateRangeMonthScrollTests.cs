@@ -6,13 +6,13 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
+using Material3Expressive.Styles;
 using Xunit;
 using Material3Expressive.TestSupport;
 
@@ -287,7 +287,7 @@ public class DateRangeMonthScrollTests
     {
         var window = new MotionTestWindow { Width = 500, Height = 700, FlowDirection = rtl ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content; window.SetRenderScaling(density); window.Show(); Flush(window); return window;
     }
     private sealed class CloseWindow(Window window) : IDisposable { public void Dispose() => window.Close(); }

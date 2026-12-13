@@ -7,12 +7,12 @@ using Material3Expressive.Foundation.Interaction;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 using TimePicker = Material3Expressive.Components.TimePicker;
 
@@ -342,7 +342,7 @@ public sealed class ClockPointerTests
             Picker = new() { Is24Hour = clock24, SelectedTime = selectedTime ?? new(0, 0), Selection = selection, Layout = TimePickerLayout.Vertical };
             Window = new(Clock, Time) { Width = 360, Height = 480 };
             Window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Window.Content = Picker;
             Window.Show(); Draw();
             Dial = Picker.GetVisualDescendants().OfType<ClockFace>().Single();

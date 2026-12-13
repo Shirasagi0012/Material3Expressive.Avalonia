@@ -63,6 +63,11 @@ Strings.skiko.kt 的 `localeTagChain` 按语言和地区、语言、英语选取
 
 ## Token 与主题资源系统
 
+应用和测试用 `new MaterialTheme()` 或 XAML 的 `<styles:MaterialTheme />` 装配完整主题。
+在同前缀的测试程序集先加载时，Avalonia 12.1.5 的 AssemblyDescriptorResolver 可能将未显式加载的库解析为测试程序集。
+只验证局部样式时用 [ComponentStyles.Load](../tests/Material3Expressive.Tests/ComponentStyles.cs)，它从主题类型取得程序集再解析路径。
+[MaterialThemeTests](../tests/Material3Expressive.Tests/MaterialThemeTests.cs) 独立核验已加载控件库的公开 avares 入口。
+
 Token 系统采用对象引用作为唯一身份标识，支持动态解析与局部覆盖：
 
 - **键模型**：`MaterialTokenKey<T>` 采用实例引用作为键身份，名称仅作诊断用途。

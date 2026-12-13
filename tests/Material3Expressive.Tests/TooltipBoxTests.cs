@@ -15,8 +15,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
 using ComposeAnimation.TestSupport;
-using Avalonia.Markup.Xaml;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -341,7 +341,7 @@ public class TooltipBoxTests
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
         var root = new Grid { Children = { box } };
         var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = root };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.AnimationRoot.DurationScale = 0; // Ordinary hold time must still elapse.
         using var pointer = new Pointer(Pointer.GetNextFreeId(), type, true);
         try
@@ -389,7 +389,7 @@ public class TooltipBoxTests
         using var state = new TooltipState(isPersistent: persistent, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
         var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = box };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.AnimationRoot.DurationScale = 0;
         try
         {
@@ -438,7 +438,7 @@ public class TooltipBoxTests
         using var state = new TooltipState(isPersistent: false, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
         var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = box };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true);
         try
         {
@@ -475,7 +475,7 @@ public class TooltipBoxTests
         using var state = new TooltipState(isPersistent: persistent, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
         var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = box };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true);
         try
         {

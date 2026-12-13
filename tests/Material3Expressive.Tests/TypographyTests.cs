@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 using TypographyApi = Material3Expressive.Foundation.Typography.Typography;
@@ -23,7 +24,7 @@ public class TypographyTests
     private static Window Show(Control content)
     {
         var window = new MotionTestWindow { Width = 600, Height = 500 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content;
         window.Show();
         return window;

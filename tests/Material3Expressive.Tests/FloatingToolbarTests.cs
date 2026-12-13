@@ -9,7 +9,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -17,6 +16,7 @@ using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -465,7 +465,7 @@ public sealed class FloatingToolbarTests
     private static MotionTestWindow Show(Control control)
     {
         var window = new MotionTestWindow { Width = 360, Height = 400 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
