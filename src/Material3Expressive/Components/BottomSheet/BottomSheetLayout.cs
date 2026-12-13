@@ -76,7 +76,10 @@ internal sealed class BottomSheetLayout : Panel
         var overflow = Math.Max(0, Owner.State.MinimumAnchor - offset);
         var surfaceHeight = (float)(_sheetSize.Height * scale);
         surface.RenderTransformOrigin = new RelativePoint(.5, 0, RelativeUnit.Relative);
-        var overflowScale = overflow > 0 && surfaceHeight > 0 ? (surfaceHeight + overflow) / surfaceHeight : 1f;
+        // SheetDefaults.verticalScaleUp and verticalScaleDown are reciprocal,
+        // but each layer uses its own size after padding.
+        float Stretch(float height) => overflow > 0 && height > 0 ? (height + overflow) / height : 1f;
+        var overflowScale = Stretch(surfaceHeight);
         var progress = Owner.BackProgress;
         var density = (float)scale;
         // The inner overflow layer scales about the top. The outer predictive layer
@@ -100,8 +103,7 @@ internal sealed class BottomSheetLayout : Panel
             var sx = BackScale((float)(column.Bounds.Width * scale), 48f);
             var sy = BackScale(contentHeight, 24f);
             var contentScale = sy == 0f ? 1f : sx / sy;
-            if (overflow > 0 && contentHeight > 0) contentScale *= 1f / ((contentHeight + overflow) / contentHeight);
-            column.RenderTransform = new ScaleTransform(1, contentScale);
+            column.RenderTransform = new ScaleTransform(1, contentScale * (1f / Stretch(contentHeight)));
         }
         return finalSize;
     }

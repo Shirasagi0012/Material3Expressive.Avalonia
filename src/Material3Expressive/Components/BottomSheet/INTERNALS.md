@@ -79,15 +79,16 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
 - 未经验证：真实触屏、多指、DPI 切换、非 Windows 桌面、屏幕阅读器及多面板返回仲裁。
 
 - 复用 TooltipBox 已确认的动画目标提交时序差异，确认范围见 [Tooltip INTERNALS](../Tooltip/INTERNALS.md#3-已确认决定与已知差异)。不将此结论扩展到其他视觉差异。
-- 双端仍有严格数值差异：弹簧中断后的 offset 及越界缩放几何出现 Float 量级误差。
-  本地保留上游 Float 运算顺序，再交给 Avalonia 的 Double 矩阵；没有通过修改容差、基准或舍入采样值隐藏差异，亦未将其记为已批准。
+- **本轮授权下复核**。固定两端的 `SheetDefaults.kt` 在表面和正文两个 graphicsLayer 上用各自的物理高度计算拉伸比和倒数。两个分支现共用 Stretch。普通与模态的 reverse 在 96 ms 为 354.8744201660156 DIP，重定向后 192 ms 为 473.60418701171875 DIP，全部 offset 读数相同。固定值与中断后速度见 `ReverseCarriesTheSampledFloatVelocityIntoTheNextSpring`。
+- **保留原生矩阵精度**。原先将残差笼统归为弹簧数值误差。本轮把 offset、逐层变换、合成后的坐标和栅格分开核验。Core localToRoot 每层映射 Float 顶点，Avalonia TranslatePoint 先合并 Double 矩阵。普通及 Scaffold 展开共 5 帧报告的外框或正文边缘存在约 0.00002 DIP 的坐标差。这 5 帧图像逐像素全等。实测缩放值和本地点按 Core 顺序映射，320 ms 的 Scaffold 正文高度精确复现 319.9999694824219 DIP，原生合成得到 319.9999904237734 DIP。见 `OverflowLayersReproduceCoreCoordinatesBeforeDoubleMatrixComposition`。
+  按指定子项边缘补偿父层系数会改变整棵内容树的实际比例，且不能同时保持任意后代顶点。保留 Float 层参数与原生 Double 投影。未修改比较器、采样或精度，使用原始坐标的两例仍报告 different。若平台支持逐层 Float 坐标变换，可用这两例及带 Insets 的返回测试重审。
 
 <a id="本轮双端验证记录"></a>
 
 ## 4. 验证入口
 
 `bottom-sheet-legacy` 比较两种宿主的半屏边界、程序展开、运行中改高及 Scaffold 的 peek。
-连续展开或越界缩放时，正文包围盒仍可能有 Float/Double 几何差异。
+越界回弹的原生坐标差见上面的逐层验证。
 
 - `BottomSheetTests` 检查手柄自然尺寸、外框约束、辅助技术边界与换高后的锚点。
   `sheet-drag-handle` 覆盖自然尺寸、RTL、自定义切角与半透明色、固定大外框和高度小于留白。
