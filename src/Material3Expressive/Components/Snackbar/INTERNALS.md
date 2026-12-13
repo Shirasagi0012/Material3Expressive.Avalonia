@@ -43,7 +43,7 @@ Filled.Close 路径，不替换为轮廓不同的 Material Symbols 字体图标�
 
 Avalonia 没有 Compose 的 AlignmentLine 传播。局部布局读取实际 TextBlock 的首末文字基线、
 ContentPresenter 和单子项 Grid，并读取已有标准 Button 的实际容器/文字度量。
-默认字符串复用现有 ButtonContentPresenter 的段落测量适配；消息采用 BodyMedium，
+默认字符串复用现有 MaterialLabelPresenter 的段落测量适配；消息采用 BodyMedium，
 动作槽采用 LabelLarge，各槽保留各自内容颜色环境。
 
 自定义槽用共享 `MaterialTextBaseline.First/Last` 发布基线，原生文字与 ContentPresenter 通过 Foundation 读取；标准 Button 的模板适配留在 Snackbar。

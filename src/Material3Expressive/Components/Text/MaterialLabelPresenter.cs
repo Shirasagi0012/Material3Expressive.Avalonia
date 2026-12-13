@@ -8,7 +8,7 @@ using Avalonia.Media;
 
 namespace Material3Expressive.Components;
 
-internal sealed class ButtonContentPresenter : ContentPresenter
+internal sealed class MaterialLabelPresenter : ContentPresenter
 {
     private IDataTemplate? _automaticLabelTemplate;
     private IDataTemplate AutomaticLabelTemplate => _automaticLabelTemplate ??= new FuncDataTemplate(
@@ -22,10 +22,10 @@ internal sealed class ButtonContentPresenter : ContentPresenter
             return label;
         }, supportsRecycling: true);
 
-    static ButtonContentPresenter() => ContentTemplateProperty.OverrideMetadata<ButtonContentPresenter>(
+    static MaterialLabelPresenter() => ContentTemplateProperty.OverrideMetadata<MaterialLabelPresenter>(
         new StyledPropertyMetadata<IDataTemplate?>(coerce: (control, template) =>
         {
-            var presenter = (ButtonContentPresenter)control;
+            var presenter = (MaterialLabelPresenter)control;
             return template ?? (presenter.Content is string && !presenter.RecognizesAccessKey
                 ? presenter.AutomaticLabelTemplate : null);
         }));

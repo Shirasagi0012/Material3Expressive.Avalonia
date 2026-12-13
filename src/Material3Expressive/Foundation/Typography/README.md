@@ -179,7 +179,7 @@ BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（�
 本层提供 TextStyle 的选择、合并、角色查找和 Avalonia 属性投影，不替换 Avalonia 文本排版器。
 Compose 的 LineHeightStyle 对齐/首尾裁剪、PlatformTextStyle、字体合成、阴影及文本变换等未实现；
 TextWrapping、TextTrimming、MaxLines 继续使用控件自身 API。Rich text 的段内样式仍使用 Avalonia Inline。
-现有 ButtonContentPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
+现有 MaterialLabelPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
 
 测试覆盖聚合 API、XAML、资源/主题变化、原生覆盖/恢复、作用域生命周期及 Button/Rail 标签集成。
 使用非文字标记的回归检查布局与动画。允许真实文字的用例还需区分字符串、度量与实际字形像素。

@@ -116,16 +116,16 @@ internal sealed class ButtonContentRow : Panel
     private static bool HasContent(ContentPresenter? presenter) =>
         presenter is not null && (presenter.Content is not null || presenter.ContentTemplate is not null);
 
-    private bool TryGetParts(out ContentPresenter icon, out ButtonContentPresenter content, out ContentPresenter? trailing)
+    private bool TryGetParts(out ContentPresenter icon, out MaterialLabelPresenter content, out ContentPresenter? trailing)
     {
         icon = null!;
         content = null!;
         trailing = null;
         if (Children.Count is not (2 or 3)) return false;
 
-        var contentIndex = Children[0] is ButtonContentPresenter ? 0 : Children[1] is ButtonContentPresenter ? 1 : -1;
+        var contentIndex = Children[0] is MaterialLabelPresenter ? 0 : Children[1] is MaterialLabelPresenter ? 1 : -1;
         if (contentIndex < 0) return false;
-        content = (ButtonContentPresenter)Children[contentIndex];
+        content = (MaterialLabelPresenter)Children[contentIndex];
         var iconIndex = 1 - contentIndex;
         if (Children[iconIndex] is not ContentPresenter iconPresenter) return false;
         icon = iconPresenter;

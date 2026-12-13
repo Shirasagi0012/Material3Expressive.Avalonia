@@ -69,7 +69,7 @@
                       AlphaExitAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Chip.IconAlphaExitAnimation}}">
                     <Border RenderOptions.RequiresFullOpacityHandling="True"><ContentPresenter /></Border>
                   </m3:ChipIconSlot>
-                  <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                  <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                       ContentTemplate="{TemplateBinding ContentTemplate}" TextWrapping="Wrap"
                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                       VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />

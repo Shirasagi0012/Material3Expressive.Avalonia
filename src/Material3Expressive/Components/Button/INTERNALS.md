@@ -62,7 +62,7 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 `MaterialFilledButtonTheme` 持有完整模板和尺寸选择器；另四种主题用 `BasedOn` 改变颜色、描边和
 高度配置。隐式 `{x:Type Button}` 主题基于 Filled。尺寸 class 仅选择默认值，不重新创建一套控件。
 
-模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `ButtonContentPresenter`：
+模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `MaterialLabelPresenter`：
 
 - owner 的尺寸/最小尺寸传给 ButtonLayout；背景、描边、静止/按压圆角传给 Surface
 - owner 的 `Foreground` 通过 `TextElement.Foreground` 显式传给 Surface，防止 Surface 自身主题遮蔽按钮内容色
@@ -97,7 +97,7 @@ ButtonLayout 分开处理可见容器的默认最小值与外层 48 DIP 留白�
 共享读数及适用范围见[最小交互布局决定](../../../../docs/DECISIONS.md#最小交互布局与工具栏对齐读数)。
 注意普通 Button 的 `xsmall` 只改变容器默认高度，不像 IconButton 的 XS 那样显式约束外层为 32 DIP。
 
-[ButtonContentPresenter](ButtonContentPresenter.cs) 仅为没有适用模板的字符串建立自动标签：
+[MaterialLabelPresenter](../Text/MaterialLabelPresenter.cs) 仅为没有适用模板的字符串建立自动标签：
 软换行后保留可用段落宽度，避免 Avalonia 按最长行回报宽度而使整段重新居中。
 普通裁剪保持完整文本布局，在有限标签边界裁剪。省略号仍使用有限高度格式化。本轮授权移除专用 ButtonLabel 的无限高度测量和排列，改由 [MaterialTextBlock](../Text/INTERNALS.md) 统一处理。继承角色的行距、回退字体与基线和独立文字适用同一规则。字符串模板保留原主题键、内容回收和祖先模板优先级。
 直接提供的控件、显式 ContentTemplate 和匹配的 DataTemplate 不由此路径改写。
@@ -105,7 +105,7 @@ ButtonLayout 分开处理可见容器的默认最小值与外层 48 DIP 留白�
 自动标签继续通过原生继承消费。不得在 Presenter 上写死 Wrap，否则按钮的样式与局部设置无法传入。
 
 `MaterialButton.Icon` 与 `IconTemplate` 附加到原生 Button，`ButtonContentRow` 在图标存在时以固定尺寸盒
-排列图标和标签，标签仍使用原 `PART_ContentPresenter` 与 ButtonContentPresenter。presence 包含非空 Icon
+排列图标和标签，标签仍使用原 `PART_ContentPresenter` 与 MaterialLabelPresenter。presence 包含非空 Icon
 或非空 IconTemplate；Icon-only 不占标签间距。图标提示尺寸为 XS/S/M/L/XL 20/20/24/32/40 DIP，
 标签间距沿用 `iconSpacingFor`：XS 为 4 DIP，其余取各档 Button Token。图标按逻辑 leading 排列，
 其与标签间距从标签 Padding 的内容边缘计算；无图标时沿用原 presenter 测量、分配、约束与 access key 流程。
