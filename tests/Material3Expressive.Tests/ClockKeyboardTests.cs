@@ -37,6 +37,10 @@ public class ClockKeyboardTests
             Assert.Equal(DateTimeStrings.Get(clock24 ? "TimePicker24HourSuffix" : "TimePickerHourSuffix", culture, 12),
                 ControlAutomationPeer.CreatePeerForElement(hour)!.GetName());
             picker.Selection = TimeSelection.Minute; Flush(window);
+            Assert.Same(hour, dial.Labels[clock24 ? 12 : 0]);
+            Assert.Equal(twelve, hour.Content);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
             var minute = dial.Labels[11];
             Assert.Equal(fiftyFive, minute.Content);
             Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", culture, 55),

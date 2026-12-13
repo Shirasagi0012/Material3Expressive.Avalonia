@@ -206,7 +206,12 @@ internal sealed partial class ClockFace
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) CancelPointer();
         else if (change.Property == BoundsProperty && _controller is not null) UpdateLabelSelection();
-        else if (change.Property == EffectsMotionProperty && _controller is not null) Update();
+        else if (change.Property == EffectsMotionProperty && _controller is not null)
+        {
+            if (_crossfade is not null && EffectsMotion is { Stiffness: > 0 } effects)
+                _crossfade.Spec = effects.ToAnimationSpec(useFloatPrecision: true);
+            Update();
+        }
         else if (change.Property == SelectorBrushProperty || change.Property == SelectedTextBrushProperty
                  || change.Property == CenterSizeProperty || change.Property == HandleSizeProperty || change.Property == TrackWidthProperty)
         {

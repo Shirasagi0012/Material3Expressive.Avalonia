@@ -40,7 +40,7 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 控件通过 `AnimationScope.Get` 取得框架管理的作用域，在独立子作用域中运行、订阅角度和等待切到分钟；运行显式传入作用域。
 分离视觉树时只释放自己的子作用域，立即取消表盘工作；重新附着从当前选中时间建立角度状态。
 祖先作用域重建时通过 `ScopeChanged` 重建子作用域及订阅，从保留的角度重新运行到当前目标。
-重建还会清除旧作用域留下的字段提交等待标记，并重新连接 Crossfade 的映射 Source，保留组件拥有的父 Transition。
+重建时子作用域取消旧的 ScheduleFrameCommit，按最新字段重新安排指针旋转。交叉淡入淡出由 Crossfade 自己恢复。
 回归覆盖字段提交前显式结束作用域，以及随后重挂载。此手动恢复不承诺内置动画宿主的速度及帧基准恢复。
 `ClockFace.Keyboard.cs` 对照 `ClockText` / `ClockFace`：选择器激活后，只有当前钟面的标签可聚焦，
 初始焦点在选中刻度；方向键按外圈、内圈的顺序循环，仅移动焦点。Enter/Space KeyUp 用 SnapSpec 语义确认，
@@ -53,8 +53,10 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 低优先级确认在动画期间被拒绝，不排队。作用域重建后取消的动画即使 TargetValue 未变仍从当前位置恢复，
 不能把 isUpdated 的短路直接用于框架作用域重建。
 
-`ClockFace.Labels.cs` 复用现有 `Transition<TimeSelection>` 与 `Crossfade`，使用 DefaultEffects；指针旋转使用 DefaultSpatial。
-新字段在下一帧提交节点更新，保留动画中断与当前速度。旧屏保留原数字，但内圈是否存在仍读取实时 Selection；内圈数字始终是 12–23。
+`ClockFace.Labels.cs` 由 `Crossfade.TargetContent` 提交表盘，使用 DefaultEffects 的 Float 进度。指针旋转使用 DefaultSpatial。
+本轮授权移除单独的父 Transition 和取消循环。旧逻辑延后动画却提前更改节点，反向选择小时的事件当帧出现 48 个标签，固定 Core 仍为 24 个。
+指针和程序写入 Selection 后，AfterFrame 提交才刷新两屏。旧屏保留原数字，两屏都按已提交的字段决定内圈是否存在，内圈数字始终是 12–23。
+键盘进入钟面后需要在原生 Focus 调用前创建标签，故改用立即提交。离开后恢复 AfterFrame。外部若需读取新刻度，等待下一帧布局，读 Selection 无需等待。回退可将两个入口均设置为 BeforeFrame。
 文字采用统一未选中色，`ClockFace.Drawing.cs` 以 Skia 的 Clear → 内容 → Xor → 线/中心 → DstOver 绘制手柄和被覆盖文字，
 不再给整个离散刻度套选中前景色。自动化 `ISelectionItemProvider` 的 selected 根据标签矩形是否包含即时 selectorPos 更新，
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。

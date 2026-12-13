@@ -148,6 +148,31 @@ public sealed class ClockPointerTests
     }
 
     [AvaloniaFact]
+    public void RequestedFieldChangesBeforeTheDialComposesItsLabels()
+    {
+        using var host = new Host();
+        var fade = Assert.Single(host.Dial.GetVisualDescendants().OfType<Crossfade>());
+        var original = host.Dial.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(24, original.Length);
+        host.Picker.Selection = TimeSelection.Minute;
+        host.Draw();
+        Assert.Equal(TimeSelection.Minute, host.Picker.Selection);
+        Assert.Equal(TimeSelection.Hour, fade.TargetContent);
+        Assert.Equal(original, host.Dial.GetVisualDescendants().OfType<Button>());
+        host.Advance(32);
+        Assert.Equal(TimeSelection.Minute, fade.TargetContent);
+        var entering = host.Dial.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(24, entering.Length);
+        host.Picker.Selection = TimeSelection.Hour;
+        host.Draw();
+        Assert.Equal(TimeSelection.Minute, fade.TargetContent);
+        Assert.Equal(entering, host.Dial.GetVisualDescendants().OfType<Button>());
+        host.Advance(880);
+        Assert.Equal(TimeSelection.Hour, fade.TargetContent);
+        Assert.Equal(24, host.Dial.GetVisualDescendants().OfType<Button>().Count());
+    }
+
+    [AvaloniaFact]
     public void ReversingCrossfadeKeepsOutgoingMinutesAndFixedInnerHours()
     {
         using var host = new Host(TimeSelection.Minute);
@@ -241,6 +266,11 @@ public sealed class ClockPointerTests
                 Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             }
             Assert.InRange(Math.Abs(MathF.Sin(dial.CurrentAngle) - 1), 0, .00001);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+            var labels = Assert.Single(dial.GetVisualDescendants().OfType<Crossfade>());
+            Assert.Equal(TimeSelection.Minute, labels.TargetContent);
+            Assert.Equal(1, labels.VisibleSlotCount);
+            Assert.Equal(12, dial.Labels.Count);
             Assert.Equal(12, dial.GetVisualDescendants().OfType<Button>().Count());
             Assert.Null(AnimationScope.Get(dial).Diagnostics.LastError);
             window.Content = null; Dispatcher.UIThread.RunJobs();

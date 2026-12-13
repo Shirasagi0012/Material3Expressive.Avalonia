@@ -43,7 +43,7 @@ internal sealed partial class ClockFace : Control
     private float _hourAngle, _minuteAngle;
     private TimeOnly _observedTime;
     private TimeSelection _committedSelection;
-    private bool _selectionCommitPending;
+    private IDisposable? _selectionCommit;
     private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
     private bool _last24;
@@ -116,26 +116,15 @@ internal sealed partial class ClockFace : Control
     {
         _externalTimeCommit?.Dispose();
         _scope?.Dispose();
-        _selectionCommitPending = false;
+        _selectionCommit = null;
         _scope=scope.CreateChild("Clock dial");
-        if (_labelTransition is not null)
-        {
-            if (_crossfade is { } host)
-            {
-                _ = AnimationScope.Get(host);
-                // This component owns the parent loop. Reconnect its mapped child after
-                // an explicit scope end, preserving the parent transition's play time.
-                host.Source = ContentSource.From(_labelTransition, screen => screen == TimeSelection.Hour ? HourScreen : MinuteScreen);
-            }
-            StartLabelTransition(false);
-        }
         _scope.SubscribeValue(_angle!,v=>{_position=v;UpdateLabelSelection();InvalidateVisual();_selectorOverlay.InvalidateVisual();});
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CancelPointer();
         _externalTimeCommit?.Dispose();
-        _selectionCommitPending = false;
+        _selectionCommit = null;
         _scope?.Dispose();_scope=null;_angle=null; ReleaseLabels(); base.OnDetachedFromVisualTree(e);
     }
     internal void Update()
@@ -167,27 +156,19 @@ internal sealed partial class ClockFace : Control
         var previousSelected = _labels.FindIndex(label => label.Classes.Contains("selected"));
         var selectionChanged = _lastSelection != _controller.Selection || _last24 != _controller.Is24Hour;
         UpdateLabels();
-        for(var i=0;i<_labels.Count;i++)
-            _labels[i].Classes.Set("selected",IsSelected(ClockValue(i)));
         if (_dialFocusable && (selectionChanged || previousSelected != _labels.FindIndex(label => label.Classes.Contains("selected"))))
             Activate();
         if (!_pointerUpdating)
         {
             if (_committedSelection != _controller.Selection && _scope is { } scope)
             {
-                if (!_selectionCommitPending)
+                _selectionCommit ??= scope.ScheduleFrameCommit(() =>
                 {
-                    _selectionCommitPending = true;
-                    _ = scope.Launch(async ct =>
-                    {
-                        if (!await scope.WaitForNextFrameAsync(ct)) return;
-                        await Task.Yield(); if (ct.IsCancellationRequested) return;
-                        _selectionCommitPending = false;
-                        if (_committedSelection == _controller.Selection) return;
-                        _committedSelection = _controller.Selection;
-                        Animate(TargetAngle);
-                    }, "Clock selection composition");
-                }
+                    _selectionCommit = null;
+                    if (_committedSelection == _controller.Selection) return;
+                    _committedSelection = _controller.Selection;
+                    Animate(TargetAngle);
+                });
             }
             else Animate(TargetAngle);
         }
