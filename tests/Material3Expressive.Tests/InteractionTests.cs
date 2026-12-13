@@ -545,6 +545,59 @@ public class MaterialInteractionControllerTests
     }
 
     [AvaloniaFact]
+    public void ScrollFieldPageMeasuresOnceBeforeTheFirstRippleAndForgetsItOnDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var page = new ScrollFieldPage { Width = 120, Height = 60, Foreground = Brushes.Black };
+        var host = new Grid { Background = Brushes.White, Children = { page } };
+        var window = DialogTests.Show(host);
+        try
+        {
+            var controller = MaterialInteraction.GetOrCreate(page);
+            var center = new Point(60, 30);
+            var sample = page.TranslatePoint(center, window)!.Value;
+            int Red()
+            {
+                using var image = window.CaptureRenderedFrame()!;
+                return PixelAt(image, (int)sample.X, (int)sample.Y).R;
+            }
+            void Tick(int ms = 16) => clock.AdvanceBy(TimeSpan.FromMilliseconds(ms));
+
+            clock.SendFrame(TimeSpan.Zero);
+            var rest = Red();
+            controller.StartPress(center);
+            Tick(); Tick();
+            Assert.Equal(rest, Red());
+            Tick();
+            Assert.True(Red() < rest);
+            controller.EndPress(cancelled: true);
+            for (var i = 0; i < 32; i++) Tick();
+            Assert.Equal(0, controller.RippleCount);
+
+            controller.StartPress(center);
+            Tick(); Tick();
+            Assert.True(Red() < rest);
+            host.Children.Clear();
+            Assert.Equal(0, controller.RippleCount);
+            host.Children.Add(page);
+            window.UpdateLayout();
+            controller.StartPress(center);
+            controller.EndPress();
+            Assert.Equal(rest, Red());
+            Tick();
+            Assert.True(Red() < rest);
+            host.Children.Clear();
+            host.Children.Add(page);
+            window.UpdateLayout();
+            controller.StartPress(center);
+            host.Children.Clear();
+            Tick();
+            Assert.Equal(0, controller.RippleCount);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Press_PaintsRippleInkOverTheContainer()
     {
         using var clock = new MotionTestClockScope();

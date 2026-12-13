@@ -282,4 +282,7 @@ internal sealed class ScrollFieldPanel : Panel
 }
 
 // Clickable Box has bounded indication but does not clip its content like Surface does.
-internal sealed class ScrollFieldPage : ClickableSurface;
+internal sealed class ScrollFieldPage : ClickableSurface
+{
+    public ScrollFieldPage() => MaterialInteraction.GetOrCreate(this).LazyIndication = true;
+}
