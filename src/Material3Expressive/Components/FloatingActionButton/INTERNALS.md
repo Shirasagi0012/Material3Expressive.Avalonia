@@ -221,3 +221,7 @@ RTL 保持标签行物理左侧。共享 MaterialCenter 修复了原夹具自身
 本轮授权把现有的按帧合并、回到旧来源时撤销和卸载清理交给
 [FrameInteractionSource](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。
 FAB 仍在来源真正更换时重建 elevation 逻辑，普通按压和 hover 不等待下次换绑。
+
+## Toggle 容器边缘（本轮授权）
+
+固定两端 `FloatingActionButtonMenu.kt` 在绘制圆角背景前用同一圆角裁剪，阴影留在外层。此前复用了普通 Surface 的顺序，漏掉了背景边缘的一次裁剪。仅 Toggle 模板启用 [Surface 的内部开关](../Surface/INTERNALS.md#背景与裁剪的先后本轮授权)。在 `toggle-fab-icon.dynamic.scaled` 的 64 ms 帧中，四角的最大通道差从 22 降到不超过 2。可移除模板上的开关恢复旧边缘。此改动不改变轮廓、命中范围或阴影。
