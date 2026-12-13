@@ -23,6 +23,159 @@ namespace Material3Expressive.Tests;
 
 public sealed class SecureTextObfuscationTests
 {
+    [AvaloniaFact]
+    public void ExternalPasswordStateCommitsOnlyFilteredEditsAndRestoresDirectedSelection()
+    {
+        using var scene = new Scene();
+        var state = new TextFieldState("1224", new(3, 1));
+        var field = scene.Field;
+        field.EditingState = state;
+        field.InputTransformation = PinFilter();
+        Assert.Equal((3, 1), (field.SelectionStart, field.SelectionEnd));
+        Assert.Equal("••••", scene.Display);
+        var published = new List<(string, TextSelection)>();
+        state.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(state.Text)) published.Add((state.Text, state.Selection));
+        };
+        scene.Type("x");
+        Assert.Empty(published);
+        Assert.False(state.UndoState.CanUndo);
+        scene.Type("7");
+        Assert.Equal([("174", new TextSelection(2, 2))], published);
+        Assert.Equal("•7•", scene.Display);
+        Assert.True(field.CanUndo);
+        Assert.False(((TextBox)field).CanUndo);
+        field.Undo();
+        Assert.Equal("1224", state.Text);
+        Assert.Equal((3, 1), (field.SelectionStart, field.SelectionEnd));
+        Assert.True(field.CanRedo);
+        field.Redo();
+        Assert.Equal("174", field.Text);
+        state.Edit(b => b.Selection = new(3, 2));
+        Assert.Equal((3, 2), (field.SelectionStart, field.SelectionEnd));
+        field.SelectionStart = 0;
+        Assert.Equal(new TextSelection(0, 2), state.Selection);
+        state.SetTextAndPlaceCursorAtEnd("external");
+        Assert.Equal("external", field.Text);
+        Assert.Equal(string.Empty, Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field)).Value);
+    }
+
+    [AvaloniaFact]
+    public void ExternalPasswordSwapDropsRevealCompositionAndPriorHistoryEvenForEqualText()
+    {
+        using var scene = new Scene(outlined: true);
+        var field = scene.Field;
+        field.UndoLimit = 7;
+        scene.Type("1");
+        scene.Type("2");
+        var first = new TextFieldState("12");
+        field.EditingState = first;
+        Assert.Equal("••", scene.Display);
+        Assert.False(field.CanUndo);
+        ((TextBox)field).Undo();
+        Assert.Equal("12", field.Text);
+        scene.Type("3");
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        field.RaiseEvent(request);
+        var oldClient = request.Client!;
+        oldClient.SetPreeditText("4");
+        Assert.Equal("•••4", scene.Display);
+        var next = new TextFieldState("123");
+        field.EditingState = next;
+        oldClient.SetPreeditText("5");
+        oldClient.ExecuteContextMenuAction(ContextMenuAction.SelectAll);
+        Assert.Equal("•••", scene.Display);
+        Assert.Equal(new TextSelection(3, 3), next.Selection);
+        first.ClearText();
+        Assert.Equal("123", field.Text);
+        Assert.False(field.CanUndo);
+        field.EditingState = null;
+        Assert.Empty(field.Text!);
+        Assert.Equal(7, field.UndoLimit);
+        field.Undo();
+        Assert.Empty(field.Text!);
+        Assert.Equal("123", next.Text);
+        scene.Type("6");
+        field.Undo();
+        Assert.True(string.IsNullOrEmpty(field.Text));
+    }
+
+    [AvaloniaFact]
+    public void ExternalPasswordStateUsesOneHistoryForKeyboardAndAutomation()
+    {
+        using var scene = new Scene();
+        var state = new TextFieldState();
+        var field = scene.Field;
+        field.EditingState = state;
+        scene.Type("1");
+        scene.Type("2");
+        scene.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        scene.Window.KeyRelease(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Assert.Empty(state.Text);
+        Assert.True(field.CanRedo);
+        state.UndoState.Redo();
+        Assert.Equal("12", field.Text);
+        var peer = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+        peer.SetValue("34");
+        Assert.Equal("34", state.Text);
+        state.UndoState.Undo();
+        Assert.Equal("12", field.Text);
+        field.IsUndoEnabled = false;
+        scene.Type("3");
+        Assert.Equal("123", state.Text);
+        Assert.False(state.UndoState.CanUndo);
+        Assert.False(state.UndoState.CanRedo);
+    }
+
+    [AvaloniaFact]
+    public void ExternalPasswordStateCannotReceiveAnEditFromThePreviousFilter()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var first = new TextFieldState("1");
+        var next = new TextFieldState("2");
+        field.EditingState = first;
+        field.InputTransformation = new(_ => field.EditingState = next);
+        scene.Type("3");
+        Assert.Equal("2", field.Text);
+        Assert.Equal("1", first.Text);
+        Assert.Equal("2", next.Text);
+        Assert.Equal("•", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public async Task ExternalPasswordSwapDiscardsClipboardDataRequestedByTheOldState()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var first = new TextFieldState("1");
+        var next = new TextFieldState("2");
+        field.EditingState = first;
+        var data = new DataTransfer();
+        var read = false;
+        data.Add(DataTransferItem.Create(DataFormat.Text, () =>
+        {
+            read = true;
+            field.EditingState = next;
+            return "3";
+        }));
+        var clipboard = scene.Window.Clipboard!;
+        await clipboard.SetDataAsync(data);
+        try
+        {
+            Assert.False(read);
+            field.Paste();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(read);
+            Assert.Same(next, field.EditingState);
+            Assert.Equal("2", field.Text);
+            Assert.Equal("1", first.Text);
+            Assert.False(next.UndoState.CanUndo);
+        }
+        finally { await clipboard.ClearAsync(); }
+    }
+
     private static TextFieldInputTransformation PinFilter() =>
         TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
         {

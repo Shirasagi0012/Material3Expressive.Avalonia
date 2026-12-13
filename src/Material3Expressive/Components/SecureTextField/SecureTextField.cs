@@ -1,5 +1,5 @@
 // PasswordInputTransformation and SecureTextFieldController from the pinned Foundation
-// BasicSecureTextField.kt. Native TextBox remains the editor and owns selection/undo.
+// BasicSecureTextField.kt. Native TextBox handles input. EditingState can own committed edits.
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -64,6 +64,7 @@ public partial class SecureTextField : TextBox
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
+        using var edit = new NativeEdit(this);
         if (InputTransformation is not null && !e.Handled)
         {
             e.Handled = true;
@@ -89,6 +90,14 @@ public partial class SecureTextField : TextBox
         var originalSelection = new TextSelection(SelectionStart, SelectionEnd);
         var keys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
         var undoOrRedo = keys is not null && keys.Undo.Concat(keys.Redo).Any(key => key.Matches(e));
+        if (undoOrRedo && _editingState is not null && !e.Handled && IsUndoEnabled && !IsReadOnly)
+        {
+            if (keys!.Undo.Any(key => key.Matches(e))) Undo();
+            else Redo();
+            e.Handled = true;
+            return;
+        }
+        using var edit = new NativeEdit(this);
         // TextLine's backspace refinement examines its safe UTF-16 placeholder text,
         // after the glyph-cluster step. Keep it from subdividing a masked surrogate
         // pair; the native deletion/undo path still performs the actual edit.
@@ -121,6 +130,7 @@ public partial class SecureTextField : TextBox
         if (e.Handled) return;
         e.Handled = true;
         if (IsReadOnly || !IsEffectivelyEnabled || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        var epoch = _inputEpoch;
         string? text;
         try { text = await clipboard.TryGetTextAsync(); }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
@@ -128,9 +138,10 @@ public partial class SecureTextField : TextBox
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Failed to read text from clipboard: {Error}", error);
             return;
         }
-        if (string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
+        if (epoch != _inputEpoch || string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
         // Re-enter the same native editing path, including sanitization, selection,
         // maximum length and undo grouping. A one-character paste also reveals upstream.
+        using var edit = new NativeEdit(this, allowMerge: false);
         MaterialTextField.SnapshotUndoRedo(this, true);
         OnTextInput(new TextInputEventArgs { Text = text, RoutedEvent = TextInputEvent });
     }
@@ -156,6 +167,7 @@ public partial class SecureTextField : TextBox
         public void SetValue(string? value)
         {
             if (IsReadOnly || !owner.IsEffectivelyEnabled) return;
+            using var edit = new NativeEdit(owner, allowMerge: false);
             if (owner.InputTransformation is not null)
             {
                 owner.FilterReplacement(value, 0, owner.Text?.Length ?? 0, allowEmpty: true);

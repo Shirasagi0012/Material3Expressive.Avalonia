@@ -14,7 +14,13 @@ public partial class SecureTextField : IPasswordProjection
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        base.OnPropertyChanged(change);
+        _editDepth++;
+        try { base.OnPropertyChanged(change); }
+        finally { _editDepth--; }
+        if (change.Property == TextProperty || change.Property == SelectionStartProperty ||
+            change.Property == SelectionEndProperty || change.Property == CaretIndexProperty)
+            CommitNativeValue(allowMerge: false);
+        if (change.Property == IsUndoEnabledProperty) UpdateHistoryAvailability();
         if (change.Property == TextObfuscationModeProperty)
         {
             if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
@@ -37,6 +43,7 @@ public partial class SecureTextField : IPasswordProjection
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        ++_inputEpoch;
         HideRevealedCharacter();
         _revealScope?.Dispose();
         _revealScope = null;

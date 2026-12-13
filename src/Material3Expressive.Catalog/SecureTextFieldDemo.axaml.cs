@@ -12,6 +12,7 @@ public partial class SecureTextFieldDemo : Window
     public SecureTextFieldDemo()
     {
         InitializeComponent();
+        SixDigitPin.EditingState = new TextFieldState();
         SixDigitPin.InputTransformation = TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
         {
             if (!buffer.ToString().All(char.IsAsciiDigit)) buffer.RevertAllChanges();

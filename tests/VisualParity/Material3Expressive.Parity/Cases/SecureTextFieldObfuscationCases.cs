@@ -28,7 +28,7 @@ public sealed class SecureTextFieldObfuscationCases
                 var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{mode.ToLowerInvariant()}.typing";
                 yield return new(id, id, new(outlined, mode));
             }
-            foreach (var action in new[] { "replacement", "multi", "program", "blur", "hidden", "supplementary", "disable", "pin" })
+            foreach (var action in new[] { "replacement", "multi", "program", "blur", "hidden", "supplementary", "disable", "pin", "state-pin" })
             {
                 var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{action}";
                 yield return new(id, id, new(outlined, Action: action));
@@ -58,7 +58,9 @@ public sealed class SecureTextFieldObfuscationCases
             Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedSecureTextFieldTheme" : "MaterialFilledSecureTextFieldTheme")!
         };
         var other = new Border { Width = 1, Height = 1, Focusable = true, HorizontalAlignment = HorizontalAlignment.Left };
-        if (config.Action == "pin")
+        var pin = config.Action is "pin" or "state-pin";
+        if (config.Action == "state-pin") field.EditingState = new TextFieldState();
+        if (pin)
             field.InputTransformation = TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
             {
                 if (!buffer.ToString().All(char.IsAsciiDigit)) buffer.RevertAllChanges();
@@ -71,12 +73,15 @@ public sealed class SecureTextFieldObfuscationCases
             // Source UTF-16 buffers retain native editor indices. Read the actual
             // shaped display runs before their glyph clusters are projected back.
             var display = presenter.DisplayedText;
+            if (field.EditingState is { } state && (state.Text != (field.Text ?? string.Empty) ||
+                state.Selection.Start != field.SelectionStart || state.Selection.End != field.SelectionEnd))
+                throw new InvalidOperationException("The secure field and its editing state disagree.");
             writer.Submit(host.Snapshot(id, id, [new("field", "secure-field", null, [
                 Measurement.Text("display", display, "text", "secure-field.displayed-text"),
                 Measurement.Numeric("length", field.Text?.Length ?? 0, "utf16", definition: "secure-field.input-length"),
                 Measurement.Flag("focused", field.IsFocused, definition: "secure-field.focused")])]));
         }
-        if (config.Action == "pin")
+        if (pin)
         {
             long time = 0;
             foreach (var (name, input) in new[] { ("one", "1"), ("reject-letter", "x"), ("two", "2"),

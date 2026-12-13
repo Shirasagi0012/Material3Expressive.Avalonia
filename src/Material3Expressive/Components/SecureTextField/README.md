@@ -19,6 +19,27 @@
 假设 DataContext 提供可写 Password；编译绑定需提供对应 `x:DataType`。
 默认 Filled 外观，最后输入的单个字符显示 1500ms，其他字符以 `•` 遮蔽。
 
+## 由应用持有编辑状态
+
+需要跨模板保留选区或由应用撤销时，可以传入一个专用的 `TextFieldState`。未设置时原有 `Text` 绑定和原生撤销保持可用。只选择一种数据源。
+
+```csharp
+var pin = new TextFieldState();
+var field = new SecureTextField
+{
+    EditingState = pin,
+    TextObfuscationMode = TextObfuscationMode.Hidden,
+    InputTransformation = TextFieldInputTransformation.MaxLength(6)
+};
+field.EditingState = null; // 退出该账号并清空控件
+pin.ClearText();
+pin.UndoState.ClearHistory();
+```
+
+`EditingState` 及其撤销记录含有明文。不要把状态传给普通文本框，不要保存快照、记录日志或写入应用恢复数据。移除绑定只清空控件，调用方仍负责清理持有的状态。清理无法保证运行时已经回收旧字符串。
+
+外部状态拥有已提交的文本、带方向的选区和撤销栈。调用 `field.Undo()`、`field.Redo()` 或 `pin.UndoState`，避免通过基类 `TextBox` 调用非虚的撤销方法。换用其他状态会清除当前组合输入和揭示。设为 `null` 后恢复原生撤销及原来的 `UndoLimit`。
+
 ## 变体与属性
 
 ```xml

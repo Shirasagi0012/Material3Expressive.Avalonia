@@ -82,6 +82,15 @@ public static class MaterialSecureTextField
         e.Client = client;
     }
 
+    internal static void ResetInputClient(SecureTextField field)
+    {
+        if (!InputClients.TryGetValue(field, out var client)) return;
+        client.Inner.SetPreeditText(null);
+        ClearInputClient(field);
+        if (field.IsFocused)
+            field.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+    }
+
     private static void ClearInputClientOnDetach(object? sender, VisualTreeAttachmentEventArgs e) => ClearInputClient((TextBox)sender!);
 
     private static void ClearInputClient(TextBox owner)
