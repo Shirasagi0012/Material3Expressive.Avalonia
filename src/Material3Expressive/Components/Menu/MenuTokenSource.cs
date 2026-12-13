@@ -48,6 +48,10 @@ public sealed class MenuTokenSource : ITokenSource
         [Comp.Menu.ItemMargin] = new Thickness(4, 0),
         [Comp.Menu.BaselineItemHeight] = 48d,
         [Comp.Menu.VerticalItemHeight] = 44d,
+        // Desktop extension from the contained MenuBarDemo, independent of popup variants.
+        [Comp.Menu.ContainedBarContainer] = new TokenRef(Sys.Color.SurfaceContainer),
+        [Comp.Menu.ContainedBarShape] = new TokenRef(Sys.Shape.Medium),
+        [Comp.Menu.ContainedBarPadding] = new Thickness(4, 0),
         [Comp.Menu.BarItemHeight] = new TokenRef(Comp.ButtonSmall.ContainerHeight),
         [Comp.Menu.MinimumInteractiveSize] = 48d,
         [Comp.Menu.PopupItemMinimumInteractiveHeight] = new TokenRef(Comp.Menu.MinimumInteractiveSize),

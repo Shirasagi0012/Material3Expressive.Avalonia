@@ -109,7 +109,13 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
 - 显式 Compact 将原生 Vertical 弹层、子菜单及独立 Expressive 弹层短行的交互下限调为 44 DIP。Standard 逐跳引用原有的 `Comp.Menu.MinimumInteractiveSize`；Baseline、菜单栏及未放入弹层的独立行沿用各自的尺寸。辅助文字和图标按内容增高。
 - 原生主菜单及子菜单的自绘阴影和平台阴影提示均关闭。这项已确认适配针对平台矩形阴影与圆角不匹配，独立 DropdownMenu 继续采用窗口内 Material 阴影。
 - 共享弹层、输入、轮廓和动画契约见 [DECISIONS.md](../../../../docs/DECISIONS.md)。
-- 菜单栏的公开 `MaterialMenuBarItemTheme` 名称仍待维护者确认，可选容器式菜单栏也处于未实现提议阶段。
+- 本轮授权正式保留 `MaterialMenuBarItemTheme` 资源名。既有模板、测试及外部 XAML 可直接引用，无需别名。
+  Material3 没有对应的菜单栏规则，固定 Core 的 Window.desktop.kt 使用 Swing JMenuBar。
+  可选的 `MaterialContainedMenuBarTheme` 采用原 Catalog 的 SurfaceContainer、12 DIP 圆角和水平 4 DIP 内边距，
+  分别由 Comp.Menu.ContainedBarContainer、ContainedBarShape、ContainedBarPadding 提供。它只覆盖根容器属性，复用透明主题。
+  单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
+  原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
+  回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
 - 原生子菜单开闭动画和原生 flyout 的分组与组形变尚未实现。独立菜单的系统平台 Insets、预测返回也尚未接入。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。

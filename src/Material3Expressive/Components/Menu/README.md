@@ -190,6 +190,20 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 原生菜单保留 ItemsSource、ItemTemplate、显式 ItemContainerTheme 和 MenuItem.Theme。
 菜单栏可直接组合原生 MenuItem，标签中的下划线定义访问键。
+同一窗口只放一个主菜单，以免后挂载的 Menu 接管原生 Alt 入口。
+
+本轮授权保留 `MaterialMenuBarItemTheme` 作为公开的顶级项目主题。菜单栏默认透明。
+需要容器外观时，直接在原生 Menu 上指定可选主题即可。
+
+```xml
+<Menu Theme="{DynamicResource MaterialContainedMenuBarTheme}">
+  <MenuItem Header="_File"><MenuItem Header="_Open" Command="{Binding OpenCommand}" /></MenuItem>
+</Menu>
+```
+
+菜单栏使用 `Comp.Menu.ContainedBarContainer`、`ContainedBarShape`、`ContainedBarPadding`。
+原来手写外观的应用可移除对应的 Background、CornerRadius 和 Padding，让主题生效。
+保留的局部值仍优先，清除 Theme 即可恢复默认外观。
 
 ```xml
 <Menu>

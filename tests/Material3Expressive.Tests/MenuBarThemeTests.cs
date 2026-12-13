@@ -314,6 +314,47 @@ public sealed class MenuBarThemeTests
     }
 
     [AvaloniaFact]
+    public void ContainedBarSharesNativeItemsAndTracksContainerTokensWithoutChangingTheDefault()
+    {
+        using var clock = new MotionTestClockScope();
+        var (menu, file, _, _, _, edit) = Bar();
+        var window = Show(menu);
+        try
+        {
+            var itemTheme = window.FindResource("MaterialMenuBarItemTheme");
+            var defaultHeight = menu.Bounds.Height;
+            menu.Theme = (ControlTheme)window.FindResource("MaterialContainedMenuBarTheme")!;
+            Flush(window);
+            Assert.Equal(Color(window, MaterialTokens.Sys.Color.SurfaceContainer), Brush(menu.Background));
+            Assert.Equal(new CornerRadius(12), menu.CornerRadius);
+            Assert.Equal(new Thickness(4, 0), menu.Padding);
+            Assert.Equal(defaultHeight, menu.Bounds.Height);
+            Assert.Same(itemTheme, file.Theme);
+            Assert.Same(itemTheme, edit.Theme);
+            Assert.Equal(4, Left(file, window));
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarContainer] = Colors.Orange;
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarShape] = new CornerRadius(16);
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarPadding] = new Thickness(9, 2);
+            Flush(window);
+            Assert.Equal(Colors.Orange, Brush(menu.Background));
+            Assert.Equal(new CornerRadius(16), menu.CornerRadius);
+            Assert.Equal(9, Left(file, window));
+            Assert.Equal(defaultHeight + 4, menu.Bounds.Height);
+            menu.Background = Brushes.Blue;
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarContainer] = Colors.Green;
+            Flush(window);
+            Assert.Same(Brushes.Blue, menu.Background);
+            menu.ClearValue(Menu.BackgroundProperty);
+            menu.ClearValue(Menu.ThemeProperty);
+            Flush(window);
+            Assert.Equal(Colors.Transparent, Brush(menu.Background));
+            Assert.Equal(0, Left(file, window));
+            Assert.Equal(defaultHeight, menu.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void TopLevelItem_IsLabelLargeOnSurface_With40ContainerIn48TouchTarget()
     {
         using var clock = new MotionTestClockScope();
