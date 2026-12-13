@@ -173,6 +173,14 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 月历与年份面板尚未提供跨组件嵌套滚动协议。
 视觉比较允许真实日期文字，但文字或像素不一致不代表已经接受为正确外观。维护说明见 [INTERNALS.md](INTERNALS.md)。
 
+### 月历宽度与标题迁移
+
+本轮授权将单日和范围默认模板的 360 DIP 改为受父级约束的期望最小宽度。先前 MinWidth 设置会撑出窄窗口。
+若应用要求固定保留 360 DIP，可直接设置 `MinWidth="360"`。模板用 ContainerWidth 令牌设置期望值，
+外层显式 MinWidth、MaxWidth 和 Width 仍由宿主控制。低于 360 DIP 时末列会被压缩，触摸场景建议保留完整宽度。
+默认模板中星期行与日期行共用 DayCellWidth 和 CalendarHorizontalPadding。星期显示窄名，读屏提供全名。
+不再依赖内部 UniformGrid 类型。自定义模板可继续按 date-weekday 类选择标题或直接给日期尺寸令牌赋值。
+
 ### 年份键盘导航
 
 本轮授权修复滚动后重新进入年份菜单会跳回原年份的问题。Tab 先找可见的当前年份，找不到时

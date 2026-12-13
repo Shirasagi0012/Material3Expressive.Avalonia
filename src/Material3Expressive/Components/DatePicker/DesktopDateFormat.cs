@@ -8,18 +8,20 @@ namespace Material3Expressive.Components;
 internal static class DesktopDateFormat
 {
     private sealed record Style(string Pattern, char Zero, string[] Months, string[] Weekdays, string[] Eras);
-    private sealed record MonthStyle(string[] Names, string ShortPattern, string Calendar);
+    internal sealed record Week(int First, string[] Narrow, string[] Full);
+    private sealed record MonthStyle(string[] Names, string ShortPattern, string Calendar, Week Days);
     private static readonly FrozenDictionary<string, Style> Medium = LoadStyles("MediumDates");
     private static readonly FrozenDictionary<string, Style> Full = LoadStyles("FullDates");
     private static readonly Lazy<FrozenDictionary<string, Style>> Calendars = new(() => LoadStyles("CalendarDates"));
     private static readonly Lazy<FrozenDictionary<string, MonthStyle>> MonthStyles = new(() =>
         Rows("DesktopMonths").SelectMany(row =>
         {
-            var style = new MonthStyle(row[1].Split('|'), row[2], row[3]);
+            var days = new Week(int.Parse(row[4], CultureInfo.InvariantCulture), row[5].Split('|'), row[6].Split('|'));
+            var style = new MonthStyle(row[1].Split('|'), row[2], row[3], days);
             return row[0].Split(' ').Select(tag => KeyValuePair.Create(tag, style));
         }).ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
 
-    private readonly record struct Locale(string Tag, string? Calendar, bool ExplicitDigits)
+    private readonly record struct Locale(string Tag, string? Calendar, bool ExplicitDigits, int? FirstDay = null)
     {
         internal static Locale From(CultureInfo culture)
         {
@@ -29,6 +31,7 @@ internal static class DesktopDateFormat
             var tag = name[..start];
             var extensions = name[(start + 3)..].ToLowerInvariant().Split('-');
             string? calendar = null;
+            int? firstDay = null;
             var explicitDigits = false;
             for (var i = 0; i < extensions.Length;)
             {
@@ -38,6 +41,10 @@ internal static class DesktopDateFormat
                 if (i == first) continue;
                 if (key == "ca") calendar = string.Join('-', extensions, first, i - first);
                 if (key == "nu") explicitDigits = true;
+                if (key == "fw") firstDay = extensions[first] switch
+                {
+                    "sun" => 0, "mon" => 1, "tue" => 2, "wed" => 3, "thu" => 4, "fri" => 5, "sat" => 6, _ => null
+                };
                 if (key == "rg" && extensions[first] is { Length: 6 } region && region.EndsWith("zzzz", StringComparison.Ordinal))
                 {
                     var parts = tag.Split('-');
@@ -45,7 +52,7 @@ internal static class DesktopDateFormat
                     tag = language + "-" + region[..2];
                 }
             }
-            return new(tag, calendar, explicitDigits);
+            return new(tag, calendar, explicitDigits, firstDay);
         }
 
         public T Find<T>(FrozenDictionary<string, T> data, string prefix = "")
@@ -59,6 +66,17 @@ internal static class DesktopDateFormat
                 tag = tag[..separator];
             }
         }
+    }
+
+    internal static Week WeekFor(CultureInfo culture)
+    {
+        var locale = Locale.From(culture);
+        var week = locale.Find(MonthStyles.Value).Days;
+        // Preserve an application override made directly on a cloned CultureInfo.
+        var first = culture.DateTimeFormat.FirstDayOfWeek;
+        if (first != CultureInfo.GetCultureInfo(culture.Name).DateTimeFormat.FirstDayOfWeek)
+            return week with { First = (int)first };
+        return locale.FirstDay is { } explicitDay ? week with { First = explicitDay } : week;
     }
 
     internal static (string Pattern, DateTimeFormatInfo Format) NumericInput(CultureInfo culture)

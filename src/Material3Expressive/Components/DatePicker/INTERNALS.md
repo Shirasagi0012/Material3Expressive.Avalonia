@@ -170,11 +170,28 @@ DateEntryController 复用默认标题组件，完整选择器负责选择合法
 
 `date-cell-color` 在选择、反转和终点直接比较日期与年份节点的实际颜色。
 
+## 宽度、日期列与高亮
+
+本轮授权按固定 DatePicker.kt 的 DateEntryContainer.sizeIn 处理默认最小宽度。
+原生 MinWidth 即使在宿主上限更小时也会扩展，故把约束放入共用模板的 DateEntryContainer。
+`WeekDays` 和每一周的 Row 都按逻辑顺序测量，再安排 SpaceEvenly。DateColumns 以物理像素给出列位置。
+单日视口已有水平边距，原先新建面板时清空 Margin 后动态令牌仍会在挂载时恢复，导致两侧日期向内偏 9 DIP。
+现在只在范围列表的月份上绑定该边距。星期与日期都按桌面 Calendar 的周首日，窄名和读屏全称分别来自
+DayOfWeek.NARROW 和 FULL，沿用 `scripts/ExportDesktopDates.java --check`。保留应用克隆 Culture 后设置的周首日。
+
+范围条按固定 DateRangePicker.kt 的 `drawRangeBackground` 单独计算。首尾中心落在七等分的中点，
+跨行从起点画到右边缘、从左边缘画到终点，跨月份按上游各保留半个间距。Avalonia 自行镜像整个面板。
+`DayGridKeepsSevenColumnsSixRowsAndUsesIndependentCellDimensions` 保留原先格宽与行高的断言，
+改正旧测试在换行处预留 2 DIP、用标签布局间距代替选区公式的预期。
+
 ## 月份导航菜单和提示
 
 MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
 
-`YearPickerMenuButton` 使用 TextButton 的自然高度，48 DIP 交互占位内默认表面为 40 DIP。`MonthButtonHeight` 的 Auto 允许调用方覆盖表面高度。`date-month-navigation` 对照 LTR/RTL 提示及年份菜单动作；提示位置仍有整图差异。
+`YearPickerMenuButton` 使用 TextButton 的自然高度，48 DIP 交互占位内默认表面为 40 DIP。`MonthButtonHeight` 的 Auto 允许调用方覆盖表面高度。`date-month-navigation` 对照 LTR/RTL 提示及年份菜单动作；本轮授权将提示锚点在 56 DIP 导航行内垂直居中，并向标准图标按钮提供 OnSurfaceVariant 环境色，
+消除上下月箭头上偏 4 DIP 和继承 OnSurface 的差异。双端固定 en-US 与 Roboto 的 320、400 DIP
+用例中，标签宽高和中心、尾箭头、后月按钮中心、星期和日期首末列坐标全部相同。默认系统字体的
+月份标签宽度 93 / 92 DIP 和相应箭头横坐标不同。保留默认字体选择，整图仍有字形等差异。
 
 ## 可省略的标题槽和模式切换
 

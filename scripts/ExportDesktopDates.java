@@ -48,7 +48,16 @@ class ExportDesktopDates {
                     .atStartOfDay(ZoneOffset.UTC).toInstant())));
             }
             var input = (SimpleDateFormat) DateFormat.getDateInstance(DateFormat.SHORT, locale);
-            var row = String.join("\t", names.toString(), input.toPattern(), input.getCalendar().getCalendarType());
+            var inputCalendar = input.getCalendar();
+            var labels = new StringJoiner("|");
+            var fullNames = new StringJoiner("|");
+            for (int index = 0; index < 7; index++) {
+                var day = DayOfWeek.SUNDAY.plus(index);
+                labels.add(day.getDisplayName(TextStyle.NARROW, locale));
+                fullNames.add(day.getDisplayName(TextStyle.FULL, locale));
+            }
+            var row = String.join("\t", names.toString(), input.toPattern(), inputCalendar.getCalendarType(),
+                Integer.toString(inputCalendar.getFirstDayOfWeek() - Calendar.SUNDAY), labels.toString(), fullNames.toString());
             months.computeIfAbsent(row, key -> new TreeSet<>()).add(tag);
 
             for (var calendar : List.of("japanese", "buddhist", "roc", "islamic-umalqura")) {

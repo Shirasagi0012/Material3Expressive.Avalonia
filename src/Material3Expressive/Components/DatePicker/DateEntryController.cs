@@ -536,7 +536,13 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.NavigationButtonSize);
         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialStandardIconButtonTheme"));
         button.Click += (_, _) => click();
-        return (button, new TooltipBox { Content = button, Tooltip = new PlainTooltip { Content = description }, AnchorPosition = TooltipAnchorPosition.Above });
+        var anchor = new TooltipBox {
+            Content = button, Tooltip = new PlainTooltip { Content = description },
+            AnchorPosition = TooltipAnchorPosition.Above, VerticalAlignment = VerticalAlignment.Center
+        };
+        // Both the standard icon and its indication resolve LocalContentColor outside the button.
+        BindToken(anchor, TemplatedControl.ForegroundProperty, Sys.Color.OnSurfaceVariant);
+        return (button, anchor);
     }
 
     private void BuildRange()
@@ -603,16 +609,19 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     private Control WeekDays()
     {
-        var row = new UniformGrid { Rows = 1, Columns = 7 };
+        var row = new DateWeekdayRow();
+        BindToken(row, DateWeekdayRow.DayCellWidthProperty, Comp.DatePickerModal.DayCellWidth);
         BindToken(row, Layoutable.HeightProperty, Comp.DatePickerModal.WeekdayRowHeight);
         BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
-        int first = (int)Culture.DateTimeFormat.FirstDayOfWeek;
+        var week = DesktopDateFormat.WeekFor(Culture);
         for (int day = 0; day < 7; day++)
         {
-            string name = Culture.DateTimeFormat.GetShortestDayName((DayOfWeek)((first + day) % 7));
-            var text = new TextBlock {
-                Text = name, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            var index = (week.First + day) % 7;
+            var text = new MaterialTextBlock {
+                Text = week.Narrow[index], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
+            AutomationProperties.SetName(text, week.Full[index]);
+            BindToken(text, TextBlock.ForegroundProperty, Comp.DatePickerModal.WeekdaysLabelTextColor);
             text.Classes.Add("date-weekday");
             row.Children.Add(text);
         }
@@ -626,7 +635,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             range ? null : () => _nextMonth?.Focus(NavigationMethod.Tab, KeyModifiers.Shift),
             range ? null : () => _monthStrip?.IsScrollInProgress == true,
             date => FormatDate(date, true) ?? "");
-        BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
+        // Single months share one padded strip. In the range list only the grid,
+        // not the entire scrolling viewport or the month heading, owns this padding.
+        if (range) BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         panel.UpdateSelection(Selection);
         _months.RemoveAll(reference => !reference.TryGetTarget(out _));
         _months.Add(new WeakReference<DateMonthPanel>(panel));
