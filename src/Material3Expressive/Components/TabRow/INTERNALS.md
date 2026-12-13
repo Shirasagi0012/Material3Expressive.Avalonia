@@ -60,6 +60,14 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 
 `TabRowScrollState` 对应固定 Foundation `ScrollState` 的物理像素位置、Float 余额、最大值及视口大小。Primary/Secondary 允许独立行或原生入口提供状态，Legacy 使用内部状态。滚轮与原生偏移变化回写状态；程序动画和选择居中共用增量消费。换源解绑旧视口并按当前选择居中。显式提供时钟的程序动画可在视口外继续，组件发起的居中随挂载释放。
 
+本轮授权修正状态替换的提交顺序。原先换绑直接使测量失效，手动布局会在无帧时将新状态写入视口，
+并提前启动居中。固定两仓的 `ScrollableTabData` 按 scrollState 和 coroutineScope 记忆。
+`tab-row-scroll-state.replace` 的 Core 在 65 ms 无帧重绘时仍显示旧标签位置，新状态视口为 0，
+96 ms 位置仍为 180 px，旧本地已移动至 173 px。现在断开原生手势及旧视口后，由挂载域在帧末安排一次排列。
+同帧连续替换只给最后的对象发布指标，卸载或改 Legacy 时取消待提交布局。
+`HoistedPositionTracksNativeViewportAndReplacesStateWithoutChangingSelection` 在原同步位置断言前增加
+明确的无帧和提交帧断言。需要同步操作的迁移入口见 [README](README.md)。
+
 未测量时最大值为 `Int.MaxValue`。按固定 Core 的 Float 运算，从 0 跳到极值，恢复状态后返回 0，结果依次为 2147483647 与 -1。
 
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
