@@ -41,6 +41,9 @@
 | 时间侧栏与时段选择 | `98c6d1ee` 统一时段按钮创建，两个 press 场景在 97000µs 均为 14 时。保留原生选择与小时同步变更，参考 112000µs 才显示已选 PM。RTL 保留本地四角顺序，原始盒和中心一致。[验证范围](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#时段释放帧与-rtl) |
 | 时间对话框环境色 | `98c6d1ee` 保留主题 OnSurface。显式同色下，自定义背景深色和透明背景浅色两例精确一致。默认根有黑色与 #1D1B20 的差异。[局部设置](../src/Material3Expressive/Components/TimePickerDialog/README.md#环境内容色) |
 | 语言选择与漏译 | `b3ce410c` 合并两条语言链，补回 as、in、is 共 45 条窗格文案，修复立陶宛语分钟占位符和 zh-Hant-HK 搜索及面板默认值。7 项先失败，真实控件和共享路径 36 项通过。[只读脚本](ARCHITECTURE.md#桌面翻译) 已按锁定 Core 的两组源码核对六份独立译表。[兼容与回退](DECISIONS.md#48-桌面语言选择和数字占位符) |
+| 下拉刷新中断、卸载与恢复 | `14a58661`、`723f0f76` 恢复取消、隔离迟到的外部释放并按固定 Saver 保存距离。SmoothScroll 6 项、刷新 31 项通过。回调取代释放及两种 `detach-commit` 同帧卸载双端一致或在原容差内。保留直接移除用例，Core 重组前多采一次，Avalonia 保留卸载前已发布值。[依据和迁移](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) |
+| 指示器反向与刷新切换 | `5ddd4484` 为 Crossfade 增加双端真实图层观测，修复反向错过的速度和 Float 精度。5 项弹簧、6 项生命周期通过。6 组圆形、Expressive 和外部状态双端样本的图层数、透明度与状态一致，图像在原容差内。 |
+| 正文惯性 | `9c53b667` 用[合成线程样条](DECISIONS.md#50-嵌套正文的纵向释放)替代已接入触摸的指数衰减。14 项滚动与 8 项协调器和宿主测试通过。`pull-refresh-host.body-fling`、`pull-refresh-host.reverse`、`pull-refresh-box.dynamic.expressive.reverse` 共 45 帧同端稳定，双端位置一致，图像相同或在容差内。 |
 
 ### 两条独立修改路径
 
@@ -55,7 +58,7 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **滚动释放和反向** | PullToRefresh 回弹中卸载的末值、刷新切换的 Crossfade，以及自动宿主正文惯性需分别比较状态、图层和重复捕获。Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[PullToRefresh](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
+| **滚动释放和反向** | Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | **导航、工具栏与指示器** | `tab-indicator-layout` 和 `tab-row-scroll-state` 比较重定向、替换状态后的中间帧。AppBar 的溢出提示换源、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[TabRow](../src/Material3Expressive/Components/TabRow/INTERNALS.md) · [AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
 | **窗格返回、锚点释放与面板缩放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。BottomSheet 的中断 offset 与越界缩放保留 Float/Double 的严格数值差。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) · [BottomSheet](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
 | **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，SegmentedButtonIcon 的 Exit.None 尺寸及反向 Crossfade，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [SegmentedButton](../src/Material3Expressive/Components/SegmentedButton/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
