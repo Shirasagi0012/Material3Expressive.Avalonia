@@ -8,13 +8,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Overlays;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
@@ -157,7 +157,7 @@ public class SnackbarHost : TemplatedControl
                     new Animatable<float>(new FloatConverter(), .8f, VisibilityThresholds.Float, "Snackbar scale"));
                 _items.Add(item); _panel?.Children.Add(presenter);
                 itemScope.BindAnimatedValue(presenter, OpacityProperty, item.Opacity, static value => (double)value);
-                itemScope.BindAnimatedValue(presenter, ClipProperty, item.Opacity, value => value < 1 ? presenter.LayerBounds : null);
+                ScaledLayerClip.Bind(itemScope, presenter);
                 itemScope.BindAnimatedValue(presenter, RenderTransformProperty, item.Scale,
                     static value => new ScaleTransform(value, value));
             }
@@ -213,8 +213,6 @@ internal sealed class SnackbarPresenter : ContentPresenter
 {
     private readonly SnackbarHost _host;
 
-    internal RectangleGeometry LayerBounds { get; } = new();
-
     public SnackbarPresenter(SnackbarHost host)
     {
         _host = host;
@@ -223,23 +221,6 @@ internal sealed class SnackbarPresenter : ContentPresenter
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        // Skiko bounds the alpha layer at the scaled size rounded *out* in device
-        // pixels. ClipToBounds rounds to nearest, cutting fractional edge pixels.
-        if (change.Property == BoundsProperty || change.Property == RenderTransformProperty)
-        {
-            var density = LayoutHelper.GetLayoutScale(this);
-            var scale = (RenderTransform as ScaleTransform)?.ScaleX ?? 1;
-            if (scale > 0)
-            {
-                var size = Bounds.Size;
-                LayerBounds.Rect = new Rect(size).Inflate(new Thickness(Outset(size.Width), Outset(size.Height)));
-                double Outset(double extent)
-                {
-                    var edge = extent * density * (1 - scale) / 2;
-                    return (edge - Math.Floor(edge)) / (scale * density);
-                }
-            }
-        }
         if (change.Property == AutomationProperties.NameProperty)
             OverlayStrings.NotifyPaneNameChanged(this, change.GetOldValue<string?>(), AutomationProperties.GetName(_host), "SnackbarPaneTitle");
     }

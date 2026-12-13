@@ -160,3 +160,8 @@ TooltipLabelTests 与 TooltipAnchorTests 覆盖身份、重叠、换源、卸载
 ## 旧版位置策略
 
 固定两仓 Tooltip.kt 中旧版 plain、rich 和仅接收 spacing 的三个位置提供器保有各自的边缘回退。`ITooltipPositionProvider` 复用 Kotlin 整数除法及物理左右语义，允许超出窗口。固定上游的匿名类型使用默认上下箭头；指定方向的定位器使用自己的夹取规则。`legacy-tooltip-placement` 比较边缘、分数间距、RTL、移动与尺寸更新。
+
+### 离屏边缘（本轮授权）
+
+TooltipBox 的独立呈现层采用[共享裁剪](../../../../docs/DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
+轴心仍由组件决定。富提示框中断的 13 张 4× 截图完全相同。

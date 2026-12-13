@@ -204,6 +204,7 @@ public class DropdownMenuPopup : ItemsControl
         _topLevel.LayoutUpdated += OnWindowLayout;
         _topLevel.PropertyChanged += OnWindowPropertyChanged;
         var motion = _presentationScope = attachScope.CreateChild("Dropdown presentation");
+        ScaledLayerClip.Bind(motion, _layer);
         _transition = new Transition<bool>(_state, "DropDownMenu");
         var scale = _transition.AnimateValue(new FloatConverter(), open => open ? 1f : .8f,
             _ => Spec(ScaleAnimation!.Value));
@@ -238,9 +239,6 @@ public class DropdownMenuPopup : ItemsControl
     {
         if (_layer is null) return;
         _layer.Opacity = Math.Clamp(AppearanceAlpha, 0, 1);
-        // Compose graphicsLayer uses an intermediate buffer at alpha < 1. Its
-        // bounds implicitly clip overflowing content (including Surface shadows).
-        _layer.ClipToBounds = _layer.Opacity < 1;
         _layer.RenderTransform = new ScaleTransform(AppearanceScale, AppearanceScale);
     }
 
