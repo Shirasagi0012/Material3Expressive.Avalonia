@@ -34,6 +34,13 @@
 | 应用栏关闭时胶囊 | `305d17ef` 统一可见性表达式和图层提交，7 项定向通过。新增 `search-layer-alpha` 直接验证图层。固定 Core 在应用栏先挂载时，1040/1088ms 请求隐藏仍保留不透明层；仅调换挂载顺序的 `popup-first` 18 个样本完全一致。保留 [本地顺序无关的行为](../src/Material3Expressive/Components/SearchBar/INTERNALS.md) 与原始失败对照。 |
 | 下拉字段展开与箭头 | `459ea1ce` 按 SideEffect 提交展开产生的焦点交互，键盘焦点仍同步转移。18 项含首帧前返回与卸载通过。只读 String 和可编辑 state 的标签动画均达标，图标正反向切换精确相同。[迁移说明](../src/Material3Expressive/Components/ExposedDropdownMenu/README.md) |
 | 区域日期和历法 | `c4ab310a` 按固定 JDK 核对和历、佛历、民国、乌姆古拉和地区覆盖。12 项先失败，单日与范围等 36 项通过，新增空地区模式后相关 11 项通过，六表可复现。保留和历纯数字输入用四位公历年，空标题与读屏提示逐样式查找同历法父语言。上游未支持的历法回退当地公历。[迁移](../src/Material3Expressive/Components/DatePicker/README.md#历法与地区覆盖) |
+| 年份网格与键盘 | `861073d2` 修复 Tab 跳回离屏年份和初次布局抢回焦点。两项先失败，相关 9 项通过，全部禁选及正反向 5 项复验通过。`date-keyboard.year-grid.ltr/rtl` 在显式聚焦 2024 时一致。按固定 YearPicker 的 requestFocus 意图保留本地打开即聚焦、方向键和 Enter 选择，固定参考打开未聚焦年份，方向键后仍为 2024。[键盘取舍](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) |
+| 月历、月份标签和翻月锚点 | `893fb22f` 消除重复边距造成的首尾各 9 DIP 误差与箭头 4 DIP 偏移。原 320 DIP 被撑至 360 的窄月历已按约束布局。3 项先失败，布局等 13 项、地区及滚动 22 项通过。`date-month-navigation` 同字体的宽窄和 RTL 初始测量全部相同，默认系统字体标签宽度仍为 93 / 92 DIP。未宣称整图一致。[宽度和标题迁移](../src/Material3Expressive/Components/DatePicker/README.md#月历宽度与标题迁移) |
+| 校验中模板名称不再更新 | `d09671d3` 移除布局对象反复写入低优先级名称的路径。普通输入框最小复现两项先失败，含密码和时间联动的 9 项通过。[优先级与复现](../src/Material3Expressive/Components/TextField/INTERNALS.md#自动化名称和帮助的优先级) |
+| 切换区域与时间草稿 | `98c6d1ee` 保留待处理分钟，更新当前语言的名称、错误和生成内容。3 项先失败，直接与共享状态、模板重建等 25 项通过。保留 [显式刷新](../src/Material3Expressive/Components/TimePicker/README.md) 和外部更新实际分量的路径，固定 Core 在 `time-input-presentation.digits.ar-eg/fa-ir` 可保留旧语言和未更新的编辑值。 |
+| 时间侧栏与时段选择 | `98c6d1ee` 统一时段按钮创建，两个 press 场景在 97000µs 均为 14 时。保留原生选择与小时同步变更，参考 112000µs 才显示已选 PM。RTL 保留本地四角顺序，原始盒和中心一致。[验证范围](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#时段释放帧与-rtl) |
+| 时间对话框环境色 | `98c6d1ee` 保留主题 OnSurface。显式同色下，自定义背景深色和透明背景浅色两例精确一致。默认根有黑色与 #1D1B20 的差异。[局部设置](../src/Material3Expressive/Components/TimePickerDialog/README.md#环境内容色) |
+| 语言选择与漏译 | `b3ce410c` 合并两条语言链，补回 as、in、is 共 45 条窗格文案，修复立陶宛语分钟占位符和 zh-Hant-HK 搜索及面板默认值。7 项先失败，真实控件和共享路径 36 项通过。[只读脚本](ARCHITECTURE.md#桌面翻译) 已按锁定 Core 的两组源码核对六份独立译表。[兼容与回退](DECISIONS.md#48-桌面语言选择和数字占位符) |
 
 ### 两条独立修改路径
 
@@ -48,7 +55,6 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **日期时间** | TimeInput 切区前已有的错误文案在两端刷新时机不同。日期用例需分别核对年份列表初始焦点和月份标签几何；时间侧栏比较 RTL 四角和释放帧的选择状态。[DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) · [TimePicker](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
 | **滚动释放和反向** | PullToRefresh 回弹中卸载的末值、刷新切换的 Crossfade，以及自动宿主正文惯性需分别比较状态、图层和重复捕获。Carousel 对照视口增长中途的导航动画和非对称遮罩边缘。ScrollField 检查首次按压波纹。[PullToRefresh](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | **导航、工具栏与指示器** | `tab-indicator-layout` 和 `tab-row-scroll-state` 比较重定向、替换状态后的中间帧。AppBar 的溢出提示换源、FloatingToolbar 的反向尺寸及内容替换要核对提交次序。NavigationSuite 先固定容器色再比较选择反馈；WideRail 指示器混色已暂缓，仍可对照实际像素。[TabRow](../src/Material3Expressive/Components/TabRow/INTERNALS.md) · [AppBar](../src/Material3Expressive/Components/AppBar/INTERNALS.md) · [FloatingToolbar](../src/Material3Expressive/Components/FloatingToolbar/INTERNALS.md) · [NavigationSuite](../src/Material3Expressive/Components/NavigationSuite/INTERNALS.md) · [WideRail](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md) |
 | **窗格返回、锚点释放与面板缩放** | `pane-scene-back` 对照取消后的窗格边缘，`pane-expansion-gesture` 对照释放后从衰减进入弹簧时的位移和目标。BottomSheet 的中断 offset 与越界缩放保留 Float/Double 的严格数值差。[PaneScene](../src/Material3Expressive/Components/PaneScene/INTERNALS.md) · [PaneScaffold](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) · [BottomSheet](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
@@ -62,7 +68,7 @@
 | 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。Pager 的设备专用滚轮元数据、触控板惯性与跨组件嵌套滚动仍缺入口。经典 Carousel 还缺自动预取、程序式二维焦点搜索和通用页状态保存，MultiAspect 的遮罩尚未接入 SmoothScroll 合成线程。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) · [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 | 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
-| 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。时间对话框的根环境内容色涉及整个主题，应先比较默认环境和显式同色的用例。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) · [TimePickerDialog](../src/Material3Expressive/Components/TimePickerDialog/INTERNALS.md) |
+| 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 
 ## 参考端与实机验证边界
 
