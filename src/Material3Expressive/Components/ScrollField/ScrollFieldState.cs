@@ -239,7 +239,7 @@ public sealed class ScrollFieldState : AvaloniaObject
                 });
         }, cancellationToken);
     }
-    internal Task WheelScrollAsync(Func<AnimationChildScope, CancellationToken, Task> action, CancellationToken cancellationToken)
+    internal Task<bool> ScrollInputAsync(Func<AnimationChildScope, CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         RequireOwner().CancelPointer(); CancelScroll();
         _userScrolling = true;

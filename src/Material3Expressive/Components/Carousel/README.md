@@ -193,3 +193,5 @@ ScrollByAsync、AnimateScrollByAsync 和 StopScrollAsync 同样支持等待首�
 ### 可选预取
 
 对创建代价较高的数据模板，设置 `carousel.IsPrefetchEnabled = true` 可在滚动中提前准备和测量下一页，常驻布局以外最多多保留一页。模板及其绑定可能在页面显示前运行。只有正式放置后才会发布容器和接受键盘焦点。默认关闭，运行中可随时关闭以释放预留页。
+
+原生 Windows 窗口现在跟随系统滚轮设置。调整每格单位、整页和平滑行为见[桌面输入](../../Foundation/Input/README.md#滚轮)。

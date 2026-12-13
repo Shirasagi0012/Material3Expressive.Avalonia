@@ -19,6 +19,7 @@ public partial class HorizontalCarousel
     /// <summary>Paired drag interactions. Programmatic scrolling does not emit drag interactions.</summary>
     public MaterialInteractionSource InteractionSource { get; } = new();
     private readonly VelocityTracker _velocity = new();
+    private readonly NonTouchScroll _nonTouch;
     private IPointer? _pointer;
     private Point _down, _last;
     private bool _dragging;
@@ -32,7 +33,8 @@ public partial class HorizontalCarousel
         AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, PointerLost);
-        AddHandler(PointerWheelChangedEvent, PointerWheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        _nonTouch = new(this, vertical: false, delta =>
+            CanDrag && (delta < 0 ? ScrollOffset > 0 : ScrollOffset < MaximumScrollOffset), ScrollNonTouchAsync);
         AddHandler(GotFocusEvent, (_, e) =>
         {
             if (e.Source is Control child && child != this)
@@ -47,6 +49,39 @@ public partial class HorizontalCarousel
             if (e.TargetObject is Control child && child != this) BringChildIntoView(child, e.TargetRect);
         });
         AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(false), RoutingStrategies.Bubble, true);
+    }
+
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
+    {
+        CancelPointer(false);
+        CancelScroll();
+        var density = motion.Density;
+        _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
+        using var scope = AnimationScope.Get(this).CreateChild("Carousel non-touch movement");
+        _animationScope = scope;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        _scrollCancellation = cancellation;
+        SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
+        float velocity;
+        try
+        {
+            if (cancellation.IsCancellationRequested) return;
+            using var binding = scope.BindAnimatedValue(this, ScrollOffsetProperty, _scrollPosition);
+            velocity = await motion.ScrollAsync(scope,
+                amount => _scrollPosition.Consume(amount, (float)MaximumScrollOffset * density, _panel), cancellation.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(_scrollCancellation, cancellation))
+            {
+                SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
+                _scrollCancellation = null;
+                _animationScope = null;
+                SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
+            }
+        }
+        // All three Carousel modes implement TargetedFlingBehavior, including noSnap.
+        if (!cancellation.IsCancellationRequested) Settle(velocity / density, 0);
     }
 
     private void PointerDown(object? sender, PointerPressedEventArgs e)

@@ -23,13 +23,13 @@ internal sealed class DateMonthStrip : Panel
     private readonly Func<SpringSpec<float>> _snap;
     private readonly Dictionary<int, Control> _realized = [];
     private readonly VelocityTracker _velocity = new();
-    private readonly MouseWheelScroll _wheel = new();
+    private readonly NonTouchScroll _nonTouch;
     private int _index, _offset, _width;
     private float _pending;
     private CancellationTokenSource? _cancellation;
     private IPointer? _pointer;
     private Point _down, _last;
-    private bool _dragging, _wheelRunning, _notifying;
+    private bool _dragging, _notifying;
     internal bool IsScrollInProgress => _dragging || _cancellation is not null;
     internal DateOnly FirstVisibleMonth => _first.AddMonths(_index);
     internal bool CanScrollPrevious => _index > 0 || _offset > 0;
@@ -57,7 +57,8 @@ internal sealed class DateMonthStrip : Panel
             var drag = _dragging; _pointer = null; _dragging = false;
             if (drag) _ = RunAnimation(null, 0);
         });
-        AddHandler(PointerWheelChangedEvent, Wheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        _nonTouch = new(this, vertical: false, delta =>
+            !_dragging && (delta < 0 ? _index > 0 || _offset > 0 : _index < _count - 1), ScrollNonTouchAsync);
     }
 
     private int Index(DateOnly month) => Math.Clamp((month.Year - _first.Year) * 12 + month.Month - _first.Month, 0, _count - 1);
@@ -241,7 +242,7 @@ internal sealed class DateMonthStrip : Panel
     }
     private void StartDrag(PointerEventArgs e)
     {
-        CancelAnimation(); _wheel.Clear();
+        _nonTouch.Cancel(); CancelAnimation();
         _dragging = true; e.Pointer.Capture(this); e.Handled = true;
     }
     private void Move(object? sender, PointerEventArgs e)
@@ -267,36 +268,22 @@ internal sealed class DateMonthStrip : Panel
         e.Handled = true;
         _ = RunAnimation(null, -_velocity.Calculate(e.Timestamp) * Direction);
     }
-    private void Wheel(object? sender, PointerWheelEventArgs e)
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
     {
-        if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != _wheelRunning || !IsEffectivelyEnabled || _dragging) return;
-        var delta = MouseWheelScroll.Delta(e.Delta, Bounds.Size, Density, false) * Direction;
-        if (delta == 0 || delta < 0 && _index == 0 && _offset == 0 || delta > 0 && _index == _count - 1) return;
-        _wheel.Enqueue(delta, e.Timestamp); e.Handled = true;
-        if (_wheelRunning) return;
-        CancelAnimation(); _wheelRunning = true;
-        _ = AnimationScope.Get(this).Launch(async lifetime =>
+        CancelAnimation();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        _cancellation = cancellation;
+        using var scope = AnimationScope.Get(this).CreateChild("Calendar non-touch movement");
+        float velocity;
+        try
         {
-            var velocity = 0f;
-            var completed = false;
-            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-            _cancellation = cancellation;
-            using var scope = AnimationScope.Get(this).CreateChild("Date picker wheel");
-            try
-            {
-                velocity = await _wheel.ScrollAsync(scope, Density, Consume, cancellation.Token);
-                completed = !cancellation.IsCancellationRequested;
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-            finally
-            {
-                if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
-                _wheelRunning = false; _wheel.Clear();
-            }
-            // The wheel receiver ends before snapping. A new wheel event can now interrupt
-            // the snap instead of queuing a delta with nobody left to consume it.
-            if (completed && !lifetime.IsCancellationRequested) _ = SettleAsync(velocity);
-        }, "Date picker wheel input");
+            velocity = await motion.ScrollAsync(scope, Consume, cancellation.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
+        }
+        if (!cancellation.IsCancellationRequested) _ = SettleAsync(velocity);
     }
 
     private void CancelAnimation()
@@ -308,7 +295,7 @@ internal sealed class DateMonthStrip : Panel
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled || change.Property == FlowDirectionProperty)
         {
-            CancelAnimation(); _wheel.Clear();
+            _nonTouch.Cancel(); CancelAnimation();
             var pointer = _pointer; _pointer = null; _dragging = false;
             if (pointer?.Captured == this) pointer.Capture(null);
             if (VisualRoot is not null && _offset != 0) _ = SettleAsync(0);
@@ -316,7 +303,7 @@ internal sealed class DateMonthStrip : Panel
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        CancelAnimation(); _wheel.Clear();
+        _nonTouch.Cancel(); CancelAnimation();
         var pointer = _pointer; _pointer = null; _dragging = false;
         if (pointer?.Captured == this) pointer.Capture(null);
         base.OnDetachedFromVisualTree(e);

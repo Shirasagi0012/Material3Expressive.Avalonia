@@ -23,7 +23,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 为逻辑依据，Core `a9e4
 | `SnapFlingBehavior` / `PagerSnapLayoutInfoProvider` / `CarouselDefaults` | `CarouselFling` / panel 的 approach、snap 计算 / `FlingMode` |
 | Core `DragGestureNode` / `Lsq2VelocityTracker` | `HorizontalCarousel.Input` / 现有共享 `VelocityTracker` |
 | `pagerSemantics` / `PagerScrollScope.calculateDistanceTo` | `HorizontalCarousel.Automation` / panel 的 Pager 位移分支 |
-| Core `MouseWheelScrollingLogic` / `ScrollableNode.onKeyEvent` | 共享 `MouseWheelScroll` / `HorizontalCarousel.Wheel` / `OnKeyDown` |
+| Core `MouseWheelScrollingLogic` / `ScrollableNode.onKeyEvent` | 共享 `NonTouchScroll` / `HorizontalCarousel.Input` / `OnKeyDown` |
 | `ContentInViewNode` / `BringIntoViewRequestPriorityQueue` / `DefaultPagerBringIntoViewSpec` / `UpdatableAnimationState` | `HorizontalCarousel.Focus` |
 
 ## 2. 关键机制与架构契约
@@ -63,7 +63,7 @@ Fling 分为 decay approach 与 spring snap 两阶段，接续速度及帧时刻
 
 Core `CanDragCalculation` 排除鼠标；触屏／笔在主轴越过 18 DIP 后捕获指针，保留超出阈值的位移。固定 Core 的 `isDraggableVelocityTrackerFixEnabled=false`，因此速度采样不包括越过阈值之前的 MOVE。拖动事件通过共享 InteractionSource 配对，禁用／捕获丢失终止手势，程序导航和卸载取消旧手势与动画。配置变更的取消回弹使用已有 `ScheduleFrameCommit`，对应 Core 在重组后启动副作用；正常释放与捕获丢失不延迟，后续导航或卸载会撤销待提交回弹。
 
-水平滚轮按固定 Core `OneDimensionalScrollValueAdapter` 选择主轴，RTL 在消费前转为逻辑方向。已开始的滚轮序列在 Tunnel 优先接收，否则在 Bubble 等待后代；静止时不能消费的方向继续传递。共享 MouseWheelScroll 保留批量合并、物理像素阈值、线性余量和差分速度，完成后调用原 Carousel fling；无鼠标 DragInteraction。导航和卸载取消旧滚轮运动，不让旧 timeout 启动迟到的 fling；Animation 优先级贡献保留 ScrollOffset 绑定。
+水平滚轮按固定 Core `OneDimensionalScrollValueAdapter` 选择主轴，RTL 在消费前转为逻辑方向。已开始的滚轮序列在 Tunnel 优先接收，否则在 Bubble 等待后代；静止时不能消费的方向继续传递。共享 NonTouchScroll 保留批量合并、物理像素阈值、线性余量和差分速度，完成后调用原 Carousel fling；无鼠标 DragInteraction。导航和卸载取消旧滚轮运动，不让旧 timeout 启动迟到的 fling；Animation 优先级贡献保留 ScrollOffset 绑定。
 
 PageUp/PageDown 对应固定 AndroidX/Core `ScrollableNode.onKeyEvent`，由聚焦后代冒泡到 Carousel；Ctrl、KeyUp 和已消费事件不处理。每次按键消费物理像素取整后的视口宽度，RTL 反转，不追加吸附。
 

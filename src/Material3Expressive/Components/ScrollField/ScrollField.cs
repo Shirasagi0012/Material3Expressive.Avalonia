@@ -49,7 +49,7 @@ public partial class ScrollField : TemplatedControl
     private Point _down, _last;
     private bool _dragging;
     private bool _takingCapture;
-    private ScrollFieldWheel? _wheel;
+    private readonly NonTouchScroll _nonTouch;
 
     public ScrollField()
     {
@@ -59,11 +59,10 @@ public partial class ScrollField : TemplatedControl
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(), RoutingStrategies.Bubble, true);
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (!_takingCapture && e.Source == this && _pointer == e.Pointer) CancelPointer(settle: true); });
-        AddHandler(PointerWheelChangedEvent, (_, e) =>
-        {
-            if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != (_wheel?.IsReceiving == true)) return;
-            e.Handled = (_wheel ??= new(this)).Receive(e);
-        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        _nonTouch = new(this, vertical: true, delta =>
+            State is { PageSize: > 0 } state && (delta < 0
+                ? state.CurrentPage > 0 || state.OffsetFraction > 0
+                : state.CurrentPage < ScrollFieldState.PageCount - 1 || state.OffsetFraction < 0), ScrollNonTouchAsync);
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -115,6 +114,7 @@ public partial class ScrollField : TemplatedControl
         {
             if (this.IsAttachedToVisualTree())
             {
+                _nonTouch.Cancel();
                 CancelPointer();
                 DetachState(change.GetOldValue<ScrollFieldState?>());
             }
@@ -133,7 +133,7 @@ public partial class ScrollField : TemplatedControl
         if (change.Property == ItemHeightProperty || change.Property == ItemTemplateProperty ||
             change.Property == SelectedContentColorProperty || change.Property == UnselectedContentColorProperty) InvalidatePages();
         if (change.Property == InteractionSourceProperty) { EndFocus(); if (IsFocused) BeginFocus(); }
-        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) { CancelPointer(); EndFocus(); }
+        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) { _nonTouch.Cancel(); CancelPointer(); EndFocus(); }
     }
     protected override void OnGotFocus(FocusChangedEventArgs e) { base.OnGotFocus(e); if (IsFocused) BeginFocus(); }
     protected override void OnLostFocus(FocusChangedEventArgs e) { EndFocus(); base.OnLostFocus(e); }
@@ -235,7 +235,17 @@ public partial class ScrollField : TemplatedControl
             catch (OperationCanceledException) { }
         }, "Scroll field release");
     }
-    internal void SettleWheel(float velocity) => Settle(velocity, 0);
+
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
+    {
+        if (State is not { } state) return;
+        var velocity = 0f;
+        var completed = await state.ScrollInputAsync(async (scope, token) =>
+        {
+            velocity = await motion.ScrollAsync(scope, state.Consume, token);
+        }, lifetime);
+        if (completed && !lifetime.IsCancellationRequested && State == state) Settle(velocity, 0);
+    }
 }
 
 /// <summary>Data supplied to a field's item template. Selection changes retain the same item instance.</summary>

@@ -22,11 +22,11 @@ internal class DatePickerLazyColumn : Panel
     private readonly Dictionary<int, Control> _realized = [];
     private readonly Dictionary<int, int> _positions = [];
     private readonly VelocityTracker _velocity = new();
-    private readonly MouseWheelScroll _wheel = new();
+    private readonly NonTouchScroll _nonTouch;
     private int _index, _offset, _viewport, _lastVisible, _arrangedViewport;
     private double _measureWidth;
     private float _pending;
-    private bool _canNext, _dragging, _wheelRunning, _notifying;
+    private bool _canNext, _dragging, _notifying;
     private CancellationTokenSource? _cancellation;
     private IPointer? _pointer;
     private Point _down, _last;
@@ -58,7 +58,8 @@ internal class DatePickerLazyColumn : Panel
             if (_pointer != e.Pointer || e.Source != this) return;
             _pointer = null; _dragging = false;
         });
-        AddHandler(PointerWheelChangedEvent, Wheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        _nonTouch = new(this, vertical: true, delta =>
+            !_dragging && (delta < 0 ? CanScrollPrevious : CanScrollNext), ScrollNonTouchAsync);
         AddHandler(GotFocusEvent, (_, e) =>
         {
             if (e.Source is Control child && child != this)
@@ -299,7 +300,7 @@ internal class DatePickerLazyColumn : Panel
     // remaining distance each frame and preserves velocity if another day gains focus.
     private void BringChildIntoView(Control child, Rect? rect)
     {
-        if (_dragging || _wheelRunning || !this.IsVisualAncestorOf(child)) return;
+        if (_dragging || _nonTouch.IsReceiving || !this.IsVisualAncestorOf(child)) return;
         if (!_bringing)
         {
             if (Distance(child, rect) == 0) return;
@@ -385,7 +386,7 @@ internal class DatePickerLazyColumn : Panel
     }
     private void StartDrag(PointerEventArgs e)
     {
-        CancelAnimation(); _wheel.Clear();
+        _nonTouch.Cancel(); CancelAnimation();
         _dragging = true; e.Pointer.Capture(this); e.Handled = true;
     }
     private void Move(object? sender, PointerEventArgs e)
@@ -407,40 +408,32 @@ internal class DatePickerLazyColumn : Panel
         if (e.Pointer.Captured == this) e.Pointer.Capture(null);
         e.Handled = true; _ = FlingAsync(-_velocity.Calculate(e.Timestamp));
     }
-    private void Wheel(object? sender, PointerWheelEventArgs e)
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
     {
-        if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != _wheelRunning || !IsEffectivelyEnabled || _dragging) return;
-        var delta = MouseWheelScroll.Delta(e.Delta, Bounds.Size, Density, true);
-        if (delta == 0 || delta < 0 && !CanScrollPrevious || delta > 0 && !CanScrollNext) return;
-        e.Handled = true;
-        if (_wheelRunning) { _wheel.Enqueue(delta, e.Timestamp); return; }
-        CancelAnimation(); _wheel.Enqueue(delta, e.Timestamp); _wheelRunning = true;
-        _ = AnimationScope.Get(this).Launch(async lifetime =>
+        CancelAnimation();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        _cancellation = cancellation;
+        using var scope = AnimationScope.Get(this).CreateChild("Calendar non-touch movement");
+        try
         {
-            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-            _cancellation = cancellation;
-            using var scope = AnimationScope.Get(this).CreateChild("Calendar wheel");
-            try { await _wheel.ScrollAsync(scope, Density, Consume, cancellation.Token); }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-            finally
-            {
-                if (ReferenceEquals(_cancellation, cancellation))
-                {
-                    _cancellation = null; _wheelRunning = false; _wheel.Clear();
-                }
-            }
-            // Core's ScrollableDefaultFlingBehavior explicitly excludes mouse-wheel fling.
-        }, "Calendar wheel input");
+            await motion.ScrollAsync(scope, Consume, cancellation.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
+        }
+        // Core's ScrollableDefaultFlingBehavior excludes mouse-wheel fling.
     }
+
     private void CancelAnimation()
     {
         var cancellation = _cancellation; _cancellation = null;
         _bringing = false; _bringTarget = null; _bringRect = null;
-        _wheelRunning = false; _wheel.Clear(); cancellation?.Cancel();
+        cancellation?.Cancel();
     }
     private void StopInput()
     {
-        CancelAnimation(); _wheel.Clear();
+        _nonTouch.Cancel(); CancelAnimation();
         var pointer = _pointer; _pointer = null; _dragging = false;
         if (pointer?.Captured == this) pointer.Capture(null);
     }

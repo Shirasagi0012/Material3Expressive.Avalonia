@@ -1,0 +1,102 @@
+// NonTouchScrollingLogic.kt and MouseWheelScrollingLogic.kt, fixed Core. Apache-2.0.
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using ComposeAnimation;
+
+namespace Material3Expressive.Foundation.Input;
+
+// The receiver owns event routing and queuing. The control owns the mutation
+// (including its priority), consumption bounds and release policy.
+internal sealed class NonTouchScroll
+{
+    private readonly Control _owner;
+    private readonly bool _vertical;
+    private readonly Func<float, bool> _canConsume;
+    private readonly Func<NonTouchMotion, CancellationToken, Task> _scroll;
+    private DifferentialVelocityTracker _velocity = new();
+    private NonTouchMotion? _active;
+
+    internal NonTouchScroll(Control owner, bool vertical, Func<float, bool> canConsume,
+        Func<NonTouchMotion, CancellationToken, Task> scroll)
+    {
+        _owner = owner;
+        _vertical = vertical;
+        _canConsume = canConsume;
+        _scroll = scroll;
+        owner.AddHandler(InputElement.PointerWheelChangedEvent, Wheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        owner.DetachedFromVisualTree += (_, _) => Cancel();
+    }
+
+    internal bool IsReceiving => _active is not null;
+
+    internal Task? Cancel()
+    {
+        var active = _active;
+        _active = null;
+        _velocity = new();
+        active?.Cancellation.Cancel();
+        return active?.Completion.Task;
+    }
+
+    private void Wheel(object? sender, PointerWheelEventArgs e)
+    {
+        // Once scrolling, claim Initial (tunnel) even at a boundary. Otherwise
+        // descendants get the first chance to handle the event on Main (bubble).
+        if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != IsReceiving || !_owner.IsEffectivelyEnabled) return;
+        var settings = MaterialScrollInput.GetSettings(_owner, e);
+        var density = (float)(TopLevel.GetTopLevel(_owner)?.RenderScaling ?? 1);
+        var pixels = WheelDelta(e.Delta, _owner.Bounds.Size, density, _vertical, settings);
+        if (!_vertical && _owner.FlowDirection == FlowDirection.RightToLeft) pixels = -pixels;
+        if (pixels == 0 || !float.IsFinite(pixels) || !_canConsume(pixels))
+        {
+            e.Handled = IsReceiving;
+            return;
+        }
+        e.Handled = true;
+        var immediate = settings.ApplyImmediately(_vertical ? e.Delta.Y : e.Delta.X, OperatingSystem.IsWindows());
+        Receive(new(pixels, e.Timestamp, immediate), density);
+    }
+
+    internal static float WheelDelta(Vector delta, Size bounds, float density, bool vertical, WheelScrollSettings settings)
+    {
+        float Scale(int length) => settings.ByPage ? length : OperatingSystem.IsMacOS() ? 10 * density
+            : OperatingSystem.IsLinux() ? MathF.Sqrt(length) : length / 20f;
+        var x = -(float)delta.X * Scale(MathUtils.DipToPx(bounds.Width, density)) * settings.Amount;
+        var y = -(float)delta.Y * Scale(MathUtils.DipToPx(bounds.Height, density)) * settings.Amount;
+        return MathF.Abs(y) >= MathF.Abs(x) ? vertical ? y : 0 : vertical ? 0 : x;
+    }
+
+    private void Receive(NonTouchMotion.Sample sample, float density)
+    {
+        if (_active is { } existing) { existing.Enqueue(sample); return; }
+
+        var root = AnimationScope.Get(_owner);
+        var motion = new NonTouchMotion(density, _velocity, root.Lifetime);
+        motion.Enqueue(sample);
+        _active = motion;
+        _ = root.Launch(async _ =>
+        {
+            var token = motion.Cancellation.Token;
+            try
+            {
+                while (!token.IsCancellationRequested && _owner.IsAttachedToVisualTree() && motion.TryBegin())
+                {
+                    // A user mutation can be cancelled independently. Already
+                    // accepted events must still be dispatched to the next one.
+                    try { await _scroll(motion, token); }
+                    catch (OperationCanceledException) { }
+                }
+            }
+            finally
+            {
+                if (_active == motion) _active = null;
+                motion.Cancellation.Dispose();
+                motion.Completion.TrySetResult();
+            }
+        }, "Material non-touch scroll");
+    }
+}

@@ -334,8 +334,9 @@ FrameClock 只在有等待者时请求帧。当最后一个等待者取消且旧
 
 ## 33. Pager 组件的桌面滚轮算法复用
 
-- ScrollField 与 Carousel 共用固定桌面 Core 的 `MouseWheelScrollingLogic.kt`、`NonTouchScrollingLogic.kt` 和 `DesktopScrollable.desktop.kt`。`Foundation/Input/MouseWheelScroll` 处理排队、差分速度、6 DIP 即时位移、最长 100 ms 线性动画与 50 ms 结束等待。组件负责输入路由、取消、范围消费和结束后的 fling。
-- Avalonia PointerWheelEventArgs 缺少 AWT scrollAmount、block-scroll 和精确设备标记，换算采用 Core 无元数据分支。换算后两轴绝对值相同时归纵轴；纵向滚轮不会自动驱动横向 Carousel。设备专用 Pan 与惯性协议的范围见[待处理清单](OPEN_ITEMS.md)。
+- 本轮授权将 ScrollField、经典 Carousel、月条与日期纵列的输入路由、批量接收、等待和取消统一到 [NonTouchScroll](../src/Material3Expressive/Foundation/Input/NonTouchScroll.cs) 和 [NonTouchMotion](../src/Material3Expressive/Foundation/Input/NonTouchMotion.cs)。依据固定 Core 的 `MouseWheelScrollingLogic.kt`、`NonTouchScrollingLogic.kt` 和 `DesktopScrollable.desktop.kt`。空闲时后代优先，连续滚动时隧道路由优先。合计不足半个物理像素的首批输入不打断现有运动。差分速度、6 DIP 即时位移、最长 100 ms 线性动画与 50 ms 结束等待由同一处维护。移动和释放仍使用控件自己的状态机。
+- 过去 `PointerWheelEventArgs` 缺少 AWT 元数据，统一按每格一单位计算。核对固定 Avalonia 的 Win32 入口，事件只提供了折算为格数的 Delta。[JDK 25.0.2 的 AWT](https://github.com/openjdk/jdk25u/blob/jdk-25.0.2%2B10/src/java.desktop/windows/native/libawt/windows/awt_Component.cpp#L2407-L2434) 在输入时读取系统行数、字符数或整页设置。本轮授权在原生 HWND 上同样用 [SystemParametersInfoW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow) 读取，不更改系统设置。无元数据或读取失败时维持原值。换算后两轴绝对值相同时归纵轴。Windows 自由滚动默认平滑，其他平台可提供同符号的整数格数，以 0.001 的阈值比较精确量。平滑选择由一次输入序列的首事件决定。
+- [MaterialScrollInput](../src/Material3Expressive/Foundation/Input/MaterialScrollInput.cs) 接受按事件提供设置的函数，可在祖先统一设置。返回 null 沿用平台。原生 Windows 应用若需回退到每格一单位，调用 `MaterialScrollInput.SetWheelSettingsProvider(window, _ => new WheelScrollSettings())`。自定义宿主用 `new WheelScrollSettings(Amount: 1, ByPage: true, Smooth: false)` 立即滚动整页。此设置只影响上述四类接收方。
 - **影响**：Carousel 的三种 TargetedFlingBehavior 均在滚轮结束后接入现有吸附/衰减。键盘 PageUp/PageDown 则按固定 AndroidX/Core ScrollableNode 即时消费一个视口，不混用 fling。现有触摸、程序导航与辅助技术入口保持各自语义。
 
 ## 35. Surface 与 Card 的显式路径形状

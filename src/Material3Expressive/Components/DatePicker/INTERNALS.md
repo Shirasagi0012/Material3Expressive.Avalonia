@@ -60,7 +60,7 @@ API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Del
 单日 `DateMonthStrip` 对应等宽 LazyRow，范围 `DateRangeMonthList` 对应变量高度的 LazyColumn。两者只实现各自月份所需的布局和输入。
 固定 Core `Scrollable.desktop.kt` 的默认衰减是 spline，`DefaultFlingBehavior` 以 |velocity|>1 开始、
 每帧消费 value-last，余量绝对值超过 .5 物理像素停止，持续运动的 DurationScale 固定为 1；不做月份吸附。
-复用既有 SplineBasedDecay、VelocityTracker 与 MouseWheelScroll，滚轮平滑结束后不追加 fling。
+复用既有 SplineBasedDecay、VelocityTracker 与 [NonTouchScroll](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)，滚轮平滑结束后不追加 fling。
 月份按首项索引、整数 offset 与 Float 余量布局，标题实测、日网格六行；末端回填前月，避免无限日期范围绝对坐标。
 保留焦点所在的视口外月份；日期获焦和 BringIntoView 使用最近边弹簧，每帧重算距离并保留重定向速度。
 超过触摸阈值后捕获，让日按钮取消点击；禁用、外部定位、卸载取消手势与运动。
@@ -71,7 +71,7 @@ API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Del
 
 `DateMonthStrip` 按 firstVisibleItemIndex + 整数物理像素 offset 存放位置，保留 LazyList 的半像素累积；只实例化与视口相交的月份。视口外的日按钮不保留在控件树中。
 箭头和日期键盘跨月使用 `LazyLayoutScrollScope.animateScrollToItem` 的搜索/可见目标两阶段弹簧：目标首次可见时按整数 itemOffset 重启并保留速度/帧时间，最后精确定位。此内部入口只用于相邻月份，不提供通用远距离列表导航或预取协议。
-释放用固定 `DatePickerDefaults.rememberSnapFlingBehavior`：approach 恒为 0，DefaultEffects 弹簧，400 DIP/s 门槛，低速取最近月份，等距时选后者。复用 Foundation 的 SnapFling、VelocityTracker 和 MouseWheelScroll。
+释放用固定 `DatePickerDefaults.rememberSnapFlingBehavior`：approach 恒为 0，DefaultEffects 弹簧，400 DIP/s 门槛，低速取最近月份，等距时选后者。复用 Foundation 的 SnapFling、VelocityTracker 和 [NonTouchScroll](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)。
 Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择和 RTL 符号均保留；设备专用 trackpad 元数据仍受 Avalonia 事件限制。
 日期按钮会消费按住时的 PointerMoved，因此月份容器在隧道路由中判断横向阈值；超过阈值才捕获，日期按钮通过 capture lost 取消点击/波纹。坐标取事件的物理顶层坐标，再应用一次 RTL 符号。原始触摸测试覆盖实际日期按钮、LTR/RTL、1x/4x、快/慢释放。
 `DisplayedMonth` 回写第一个仍可见的月份，动画中不由该回写重新定位。外部空闲赋值和年份选择直接定位；卸载取消动画/捕获，禁用与方向变化结束当前手势。
