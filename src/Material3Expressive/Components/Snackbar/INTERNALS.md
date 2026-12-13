@@ -127,7 +127,13 @@ Catalog 的自定义消息展示切角；行为测试覆盖 live 角值、清除
 
 Host 仅在动画返回 `Finished` 时移除退出层，中断入场后仍保留正在退出的消息。SnackbarLayout 已按物理位置放置槽，内部 ContentPresenter 使用逻辑起点以免 RTL 再次镜像。
 
-`snackbar-host` 的 shaped interrupt 在 224 ms 的外部阴影仍有超差；当时两端层数、几何、alpha 和 scale 相等。复核应在同一时刻对照阴影边缘。
+本轮授权修正了 Host 离屏边界。固定 `SnackbarHost.kt` 的缩放和透明度来自同一个 graphicsLayer。
+`SkikoGraphicsLayer.nonAndroid.kt` 在 alpha < 1 时分配以层尺寸为界的缓冲。Avalonia 默认把外部阴影也计入子树，
+导致 shaped interrupt 的 224 ms 帧内侧逐像素一致，外侧仍有 27163 个像素的通道差超过 4。
+直接 ClipToBounds 会把变换后的边缘舍入到最近像素，64 ms 帧会损失 1098 个边缘像素。
+按设备像素向外取整并在不透明后解除裁剪，保留父层整体合成。自定义模板需把淡入时仍要显示的装饰计入槽尺寸。
+回退只需移除离屏边界绑定。左右中断、正常消失、重叠和普通中断 70 个 4× 样本均在原容差内，
+另有 1× Headless 验证分数边缘和阴影恢复。
 
 ## 无障碍推荐时长
 
