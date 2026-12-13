@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -25,6 +26,13 @@ internal sealed class CarouselMaskShape(Action invalidate)
         _shape = shape;
         _corners = corners;
         if (_shape is not null) _shape.PropertyChanged += ShapeChanged;
+    }
+
+    internal Action<IGeometryContext, Rect>? Capture(FlowDirection direction, double density)
+    {
+        if (_shape is not null) return _shape.CaptureOutline(direction, density);
+        var corners = _corners;
+        return (path, bounds) => RoundedRectangleGeometry.Draw(path, bounds, corners);
     }
 
     internal PathGeometry Geometry(Rect rect, FlowDirection direction, double density, Size? emptyFallback = null)

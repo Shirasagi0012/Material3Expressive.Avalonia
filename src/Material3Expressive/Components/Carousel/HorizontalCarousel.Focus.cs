@@ -19,7 +19,7 @@ public partial class HorizontalCarousel
     // has no awaiting caller; containment ordering and superseding requests still apply.
     private void BringChildIntoView(Control child, Rect? rect)
     {
-        if (_panel?.Strategy?.IsValid != true || _dragging || _receivingWheel) return;
+        if (_panel?.Strategy?.IsValid != true || _dragging || _scrollInput.IsReceiving) return;
         var request = (Target: child, Rect: rect);
         if (BoundsOf(request) is not { } bounds || MathF.Abs(BringDistance(bounds)) <= .5f) return;
         if (!_bringingIntoView) CancelScroll();
@@ -41,7 +41,7 @@ public partial class HorizontalCarousel
     internal void TrackFocusOnResize(double previousWidth, double width)
     {
         if (width >= previousWidth || _bringingIntoView || _trackingFocusedChild || _focusedChild is not { } child ||
-            BoundsOf((child, null)) is not { } bounds || _dragging || _receivingWheel) return;
+            BoundsOf((child, null)) is not { } bounds || _dragging || _scrollInput.IsReceiving) return;
         var adjustment = FlowDirection == FlowDirection.RightToLeft ? previousWidth - width : 0;
         var distance = BringDistance(bounds.Translate(new Vector(-adjustment, 0)), width);
         if (MathF.Abs(BringDistance(bounds, previousWidth)) > .5f || MathF.Abs(distance) <= .5f) return;

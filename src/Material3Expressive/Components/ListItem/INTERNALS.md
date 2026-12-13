@@ -78,7 +78,7 @@ AnimatedShape 在重定向时将 progress 重设为 0，轮廓可能暂时不动
 配对交互源、继承最小交互尺寸和内部关闭 tonal 着色的共享决定见 [DECISIONS](../../../../docs/DECISIONS.md)。
 
 固定 `ListItemDefaults.kt.shapeForInteraction` 在六项全为 CornerBasedShape 时使用 keyed AnimatedShape；任一任意路径会让整个配置走直接选择分支。
-本地将切角参数保存为不可变 CornerShape.Cut 快照，配置属性变化在既有 composition 帧比较并重建；订阅随 motion 卸载释放。
+本地将切角参数保存为不可变的逻辑角与形状族快照，配置属性变化在既有 composition 帧比较并重建；订阅随 motion 卸载释放。
 圆角/切角混合时保留固定 `Interpolatable.lerp` 的 `<0.5` 选起点、否则选终点，而非仅根据 AnimatedShape 的概述注释立即切目标。
 第三目标保存真实中间形状，反向保持原进度翻转和速度取反。路径绘制消费同一进度，不引入新的动画时钟。
 Surface 的内部外部角值入口现也支持切角；ListItem 自己维护 ripple shape 的身份与重建，Surface 禁止重复重建反馈。

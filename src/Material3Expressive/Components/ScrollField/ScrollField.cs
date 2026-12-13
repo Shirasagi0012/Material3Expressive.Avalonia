@@ -10,13 +10,22 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
 /// <summary>A cyclic, vertically paged selection field. Give the field a finite height.</summary>
-public partial class ScrollField : TemplatedControl
+public partial class ScrollField : TemplatedControl, IPagerNestedScroll
 {
+    bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
+    Orientation? IScrollGestureSource.GestureAxis => IsEffectivelyEnabled && State is { PageSize: > 0 } ? Orientation.Vertical : null;
+
+    (float Fraction, float Size, float Stride) IPagerNestedScroll.Grid => (State!.OffsetFraction, State.PageSize, State.PageSize);
+    bool IPagerNestedScroll.IsScrollInProgress => State?.IsScrollInProgress == true;
+    float IPagerNestedScroll.DispatchPixels(float amount) => State!.Consume(amount);
+    Task IPagerNestedScroll.SnapAsync(CancellationToken token) => State!.FlingAsync(0, 0, token, dispatchRelease: false);
+
     public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
         AvaloniaProperty.Register<ScrollField, PagerSaveState?>(nameof(SavedState));
     /// <summary>Optional application-owned state. Restore the saved page when supplied and
@@ -49,7 +58,7 @@ public partial class ScrollField : TemplatedControl
     private Point _down, _last;
     private bool _dragging;
     private bool _takingCapture;
-    private ScrollFieldWheel? _wheel;
+    internal ScrollInput ScrollInput { get; }
 
     public ScrollField()
     {
@@ -59,11 +68,10 @@ public partial class ScrollField : TemplatedControl
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(), RoutingStrategies.Bubble, true);
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (!_takingCapture && e.Source == this && _pointer == e.Pointer) CancelPointer(settle: true); });
-        AddHandler(PointerWheelChangedEvent, (_, e) =>
-        {
-            if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != (_wheel?.IsReceiving == true)) return;
-            e.Handled = (_wheel ??= new(this)).Receive(e);
-        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        ScrollInput = new(this, vertical: true, delta =>
+            State is { PageSize: > 0 } state && (delta < 0
+                ? state.CurrentPage > 0 || state.OffsetFraction > 0
+                : state.CurrentPage < ScrollFieldState.PageCount - 1 || state.OffsetFraction < 0), ScrollNonTouchAsync);
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -115,6 +123,7 @@ public partial class ScrollField : TemplatedControl
         {
             if (this.IsAttachedToVisualTree())
             {
+                ScrollInput.Cancel();
                 CancelPointer();
                 DetachState(change.GetOldValue<ScrollFieldState?>());
             }
@@ -133,7 +142,7 @@ public partial class ScrollField : TemplatedControl
         if (change.Property == ItemHeightProperty || change.Property == ItemTemplateProperty ||
             change.Property == SelectedContentColorProperty || change.Property == UnselectedContentColorProperty) InvalidatePages();
         if (change.Property == InteractionSourceProperty) { EndFocus(); if (IsFocused) BeginFocus(); }
-        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) { CancelPointer(); EndFocus(); }
+        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) { ScrollInput.Cancel(); CancelPointer(); EndFocus(); }
     }
     protected override void OnGotFocus(FocusChangedEventArgs e) { base.OnGotFocus(e); if (IsFocused) BeginFocus(); }
     protected override void OnLostFocus(FocusChangedEventArgs e) { EndFocus(); base.OnLostFocus(e); }
@@ -168,12 +177,14 @@ public partial class ScrollField : TemplatedControl
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || State is not { PageSize: > 0 } state || !IsEffectivelyEnabled) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Vertical)) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(Avalonia.Controls.TopLevel.GetTopLevel(this));
         _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.Y * state.Density);
         if (state.IsScrollInProgress) StartDrag(e);
     }
     private void StartDrag(PointerEventArgs e)
     {
+        ScrollInput.Cancel();
         var state = State!;
         state.BeginDrag();
         // A state observer may replace the field or detach it during the notification.
@@ -202,7 +213,9 @@ public partial class ScrollField : TemplatedControl
         if (!state.IsScrollInProgress) state.BeginDrag();
         if (_pointer != e.Pointer || State != state || !this.IsAttachedToVisualTree() || !IsEffectivelyEnabled) return;
         _velocity.Add(e.Timestamp, (float)point.Y * state.Density);
-        state.Consume((float)(_last.Y - point.Y) * state.Density); _last = point; e.Handled = true;
+        ScrollInput.Move((float)(_last.Y - point.Y) * state.Density, state.Consume);
+        _last = point;
+        e.Handled = true;
     }
     private void PointerUp(object? sender, PointerReleasedEventArgs e)
     {
@@ -235,7 +248,17 @@ public partial class ScrollField : TemplatedControl
             catch (OperationCanceledException) { }
         }, "Scroll field release");
     }
-    internal void SettleWheel(float velocity) => Settle(velocity, 0);
+
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
+    {
+        if (State is not { } state) return;
+        var velocity = 0f;
+        var completed = await state.ScrollInputAsync(async (scope, token) =>
+        {
+            velocity = await motion.ScrollAsync(scope, amount => ScrollInput.Move(amount, state.Consume), token);
+        }, lifetime);
+        if (completed && !lifetime.IsCancellationRequested && State == state) Settle(velocity, 0);
+    }
 }
 
 /// <summary>Data supplied to a field's item template. Selection changes retain the same item instance.</summary>

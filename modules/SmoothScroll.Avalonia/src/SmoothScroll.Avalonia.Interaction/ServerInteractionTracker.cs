@@ -9,6 +9,17 @@ namespace SmoothScroll.Avalonia.Interaction;
 internal partial class ServerInteractionTracker : IDisposable
 {
     private int _count;
+    private event Action<Vector, double>? ViewChanged;
+
+    internal void Observe(Action<Vector, double> observe)
+    {
+        if (_disposed) return;
+        ViewChanged += observe;
+        observe(new(Position.X, Position.Y), Scale);
+    }
+
+    internal void Unobserve(Action<Vector, double> observe) => ViewChanged -= observe;
+
     private InteractionTrackerState? _state;
     private InteractionTracker? _client;
     private readonly Queue<Action<InteractionTracker>> _pendingClientActions = [];
@@ -36,6 +47,9 @@ internal partial class ServerInteractionTracker : IDisposable
 
         if ((changed & boundsFields) is not 0)
             State.ReceiveBoundsUpdate();
+
+        if ((changed & (InteractionTrackerChangedFields.Position | InteractionTrackerChangedFields.Scale)) != 0)
+            ViewChanged?.Invoke(new(Position.X, Position.Y), Scale);
     }
 
     public void AttachClient(InteractionTracker client)
@@ -58,6 +72,7 @@ internal partial class ServerInteractionTracker : IDisposable
             return;
         var previousY = Position.Y;
         Position = newPosition;
+        ViewChanged?.Invoke(new(newPosition.X, newPosition.Y), Scale);
         NotifyValuesChanged(newPosition, Scale, requestId);
         if (notifyParticipant && previousY != newPosition.Y)
             _movementParticipant?.OnPositionChanged(newPosition.Y);

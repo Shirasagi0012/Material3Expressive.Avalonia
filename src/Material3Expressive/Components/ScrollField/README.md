@@ -84,5 +84,7 @@ await navigation;
 
 字段的辅助技术范围使用虚拟页面，选项名称通过 `OptionDescription` 提供；模板子节点不重复导出。
 
-桌面鼠标拖拽不是翻页手势。滚轮接收 Avalonia 标准 Delta；原生设备元数据、触控板专用协议及嵌套滚动的当前范围见 [INTERNALS](INTERNALS.md)。
+桌面鼠标拖拽不是翻页手势。触控板和嵌套滚动的范围见 [INTERNALS](INTERNALS.md)。
 Catalog 入口为 **Scroll fields**，也可用 `--scroll-fields` 启动。
+
+原生 Windows 窗口现在跟随系统滚轮设置。调整每格单位、整页和平滑行为见[桌面输入](../../Foundation/Input/README.md#滚轮)。

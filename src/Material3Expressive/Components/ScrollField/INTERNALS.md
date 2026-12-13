@@ -13,7 +13,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`、Core `a9e47e8aa04c95cfe572
 | `VerticalPager` 的固定页与中心吸附 | `ScrollFieldPanel`：可见页按身份实现、整数物理像素布局 |
 | `animateScrollToPage` / `performScroll` | State：远距离预跳、默认 spring、局部整数位置与小数累积 |
 | `ScrollFieldDefaults.Item` | `ScrollFieldNumber`：FastSpatial 字号、字距、字重、行高与颜色动画，使用本地数字符号 |
-| Core `MouseWheelScrollingLogic` | `ScrollFieldWheel`：输入与吸附；共享 `MouseWheelScroll`：合并、即时阈值、线性插值、结束等待 |
+| Core `MouseWheelScrollingLogic` | `ScrollFieldState` 负责消费和吸附，`ScrollInput` 负责路由，`NonTouchMotion` 负责合并、阈值、插值和等待 |
 | `clearAndSetSemantics` / `setProgress` | 字段 peer：单节点 RangeValue、目标页范围与选项描述 |
 
 ## 2. 关键机制与架构契约
@@ -42,9 +42,7 @@ snap 使用 400 stiffness 与 1 物理像素阈值，程序导航仍使用默认
 滚轮采用 6dp 即时阈值、1dp/ms 线性速度、100ms 最大动画和 50ms 结束等待；等待事件期间保持帧请求，
 通过动画根 TimeProvider 处理超时。每帧合并待处理 Delta；沿用 AnimationState 的时间戳进行连续重定向。
 速度采用差分 Impulse 算法，不能复用触摸的 LSQ2 绝对位置算法。事件坐标与速度在物理像素中计算。
-公开 PointerWheelEventArgs 没有 AWT scrollAmount、block-scroll 或 precise-device 标志，因此当前严格对应
-Core 无原生元数据事件的分支（amount=1、平滑开启），没有猜测设备类型。Windows 的长度/20、Linux 的 sqrt(length)、
-macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚动行数、整页滚动和非 Windows 精密设备元数据尚未接入。
+非整页时 Windows 的长度/20、Linux 的 sqrt(length)、macOS 的 10dp 换算分别保留。平台元数据、无元数据回退和重新配置见[桌面滚轮决定](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)。
 
 ## 3. 已确认决定与已知差异
 
@@ -60,7 +58,9 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 本轮授权修订旧的离散字重决定。[内嵌字形匹配](../../../../docs/DECISIONS.md#51-内嵌-roboto-的中间字重本轮授权) 已能阻止 Medium 误选为 Bold。
 按固定 Core `FontWeight.lerp` 与 `MathHelpers.kt` 将 Float 进度钳制后提升为 Double 插值、就近取整，恰好一半向正无穷取整。使用 `MaterialTextBlock` 的行框和基线，原有数字项目的主题键保持不变。
 
-尚未实现：原生滚轮设备元数据、触控板 Pan/惯性专用协议、跨组件 nested scroll、独立的通用分页布局控件。
+平移与惯性的边界见[共享决定](../../../../docs/DECISIONS.md#55-分页和日历的触控板平移本轮授权)。
+
+本轮授权。作为父级和子级均接入[分页的嵌套滚动](../../../../docs/DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。ScrollField 需要循环页面和选择器语义，Carousel 使用按策略变化的间距与锚点。当前没有独立的通用分页布局调用方，保留各自的布局，把输入、嵌套分发、保存、吸附等共同规则放在 Foundation。
 未经验证：实体触摸、非 Windows 滚轮及操作系统辅助技术客户端。
 本轮授权依据 [回退字重和绘制](../../../../docs/DECISIONS.md#52-系统回退字体与数字绘制本轮授权) 修正数字行框、物理字重和缩小时的墨迹残留。`en-us.reverse`、`ar-eg.reverse` 和 `fa-ir.select` 共 51 个样本的 408 项文字观测一致，图像在原容差内。首次按压的 `touch-fast.ltr`、`touch-backward.ltr` 和 `touch-small.rtl` 已逐帧相同。
 程序赋值的即时布局与 Compose 请求重测/重组的提交边界可能产生差异；双端用例保留请求后的立即采样。

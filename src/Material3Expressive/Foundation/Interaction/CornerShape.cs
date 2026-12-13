@@ -12,8 +12,8 @@ internal abstract record CornerShape
 
     internal static CornerShape? FromMaterialShape(MaterialShape? shape) => shape switch
     {
-        CutCornerShape cut => Cut.From(cut),
-        RoundedCornerShape round => Rounded.From(round),
+        CutCornerShape cut => new Logical(cut.Corners, true),
+        RoundedCornerShape round => new Logical(round.Corners, false),
         _ => null
     };
 
@@ -46,31 +46,10 @@ internal abstract record CornerShape
 
     // A value snapshot, independent of the mutable XAML configuration. Logical corner order
     // occupies the four CornerRadius slots; the outline factory performs the RTL mapping.
-    internal sealed record Cut(RelativeScalar TopStart, RelativeScalar TopEnd,
-        RelativeScalar BottomEnd, RelativeScalar BottomStart) : CornerShape
+    private sealed record Logical(LogicalCorners Corners, bool Cut) : CornerShape
     {
-        internal override bool IsCut => true;
-        internal static Cut From(CutCornerShape shape) => new(shape.TopStart, shape.TopEnd, shape.BottomEnd, shape.BottomStart);
-        public override CornerRadius Resolve(Size size)
-        {
-            float Resolve(RelativeScalar corner) => corner.Unit == RelativeUnit.Relative
-                ? (float)Math.Min(size.Width, size.Height) * (((float)corner.Scalar * 100f) / 100f)
-                : (float)corner.Scalar;
-            return new(Resolve(TopStart), Resolve(TopEnd), Resolve(BottomEnd), Resolve(BottomStart));
-        }
-    }
-
-    internal sealed record Rounded(RelativeScalar TopStart, RelativeScalar TopEnd,
-        RelativeScalar BottomEnd, RelativeScalar BottomStart) : CornerShape
-    {
-        internal static Rounded From(RoundedCornerShape shape) => new(shape.TopStart, shape.TopEnd, shape.BottomEnd, shape.BottomStart);
-        public override CornerRadius Resolve(Size size)
-        {
-            float Resolve(RelativeScalar corner) => corner.Unit == RelativeUnit.Relative
-                ? (float)Math.Min(size.Width, size.Height) * (((float)corner.Scalar * 100f) / 100f)
-                : (float)corner.Scalar;
-            return new(Resolve(TopStart), Resolve(TopEnd), Resolve(BottomEnd), Resolve(BottomStart));
-        }
+        internal override bool IsCut => Cut;
+        public override CornerRadius Resolve(Size size) => Corners.Resolve(size);
     }
 
     // CornerBasedShape.createOutline: each vertical pair is limited by the smaller extent.

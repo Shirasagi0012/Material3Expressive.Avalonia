@@ -3,7 +3,6 @@ using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Automation.Peers;
@@ -34,11 +33,6 @@ public partial class CarouselDemo : Window
     public CarouselDemo()
     {
         InitializeComponent();
-        // Masking consumes UI layout coordinates. These viewports deliberately use the native
-        // physical presenter; the global SmoothScroll theme moves visuals on the compositor.
-        HorizontalViewer.Template = NativeTemplate(false);
-        VerticalViewer.Template = NativeTemplate(true);
-        GridViewer.Template = NativeTemplate(false);
         foreach (var carousel in new[] { MultiBrowse, CenteredHero, Uncontained })
         for (var i = 0; i < 8; i++)
             carousel.Items.Add(new CarouselItem
@@ -67,14 +61,6 @@ public partial class CarouselDemo : Window
         });
         _ = AnimationScope.Get(this).Launch(token => Virtualized.ScrollToItemAsync(240, token), "Initial carousel page");
     }
-
-    private static FuncControlTemplate<ScrollViewer> NativeTemplate(bool vertical) => new((owner, scope) =>
-        new ScrollContentPresenter
-        {
-            Name = "PART_ContentPresenter", Content = owner.Content, ClipToBounds = true,
-            CanHorizontallyScroll = !vertical, CanVerticallyScroll = vertical,
-            [!ScrollContentPresenter.OffsetProperty] = owner[!ScrollViewer.OffsetProperty],
-        }.RegisterInNameScope(scope));
 
     private void DispatchDelta(object? sender, RoutedEventArgs e) => MultiBrowse.DispatchRawDelta(32);
 

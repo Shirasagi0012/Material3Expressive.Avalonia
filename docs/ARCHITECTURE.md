@@ -20,7 +20,7 @@
 
 ### Foundation 子系统职责
 
-- **Input**：内部手势、速度追踪及 Pager 组件共享的 SnapFling 吸附执行流程；组件保留各自的页面定位与规格。Drawer 与 SwipeToDismissBox 通过 `HorizontalDrag` 共享单指捕获、阈值、方向及释放。宿主决定可共享按下的内容，状态决定锚点与结算。触摸使用绝对位置 LSQ2，滚轮使用 DifferentialVelocityTracker 的差分 Impulse 算法，不能互换。ScrollField 与经典 Carousel 的逻辑位置可通过 [PagerSaveState](DECISIONS.md#53-pager-的自动位置保存本轮授权) 自动保存，真实放置仍由各自布局决定。两者共用内部 MouseWheelScroll 的事件合并、平台换算、6 DIP 即时量、线性余量动画及结束等待；各组件保留滚动所有权、边界和吸附策略。
+- **Input**：内部手势、速度追踪及 Pager 组件共享的 SnapFling 吸附执行流程；组件保留各自的页面定位与规格。Drawer 与 SwipeToDismissBox 通过 `HorizontalDrag` 共享单指捕获、阈值、方向及释放。宿主决定可共享按下的内容，状态决定锚点与结算。触摸使用绝对位置 LSQ2，滚轮使用 DifferentialVelocityTracker 的差分 Impulse 算法，不能互换。ScrollField 与经典 Carousel 的逻辑位置可通过 [PagerSaveState](DECISIONS.md#53-pager-的自动位置保存本轮授权) 自动保存，真实放置仍由各自布局决定。两者与月条和日期纵列共用 [ScrollInput](DECISIONS.md#33-pager-组件的桌面滚轮算法复用) 的输入接收、平台换算和运动调度。各组件保留滚动所有权、边界和吸附策略。触摸归属和嵌套余量分别见 [指针归属](DECISIONS.md#56-滚动祖先的指针归属本轮授权) 与 [嵌套滚动](DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。
 - **Tokens**：Token 身份模型、资源树级联组合、引用链路解析与多重绑定转换。
 - **Typography**：文字角色聚合、动态继承合并与文字度量换算。
 - **Interaction**：指针与按键事件接入、状态层驱动、波纹动画编排与内缩焦点环呈现。
@@ -126,6 +126,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **Tooltip 路径并集**：内部几何入口让 Tooltip 的容器和箭头共用背景、内容裁剪及路径阴影；不改变测量，也不扩展圆角描边/交互契约。阴影快照及多轮廓回退见 [决定 §27](DECISIONS.md#27-tooltip-并集轮廓与路径阴影入口)。
 - **描边处理**：均匀圆角采用内缩算法计算外框，非对称圆角通过内外轮廓布尔相减绘制，保证高精度对齐。
 - **路径型圆角描边**：内部 SurfaceOutline 的显式路径分支用于 Carousel 的 MaskShape，保留上游通用路径的离屏双宽描边、反向路径擦除及整数像素缓存边界。默认 Surface 描边不切换；适用范围见 [决定 §29](DECISIONS.md#29-carousel-路径描边)。
+- **合成线程轮廓**。内置形状在 UI 线程通过 [CaptureOutline](../src/Material3Expressive/Foundation/Rendering/MaterialShape.cs) 取得只持有逻辑角或不可变曲线数据的绘制函数。合成线程按当前矩形向 `IGeometryContext` 写入，与 UI 的 `CreateOutline` 共用绘制和单位换算。第三方形状可在 `CreateOutline` 内访问控件，只能在 UI 线程调用。
 - **显式路径形状**：`MaterialShape` / `CutCornerShape` / `RoundedCornerShape` 由 Surface 提供共享绘制，Card、Button、IconButton、ToggleButton、SplitButton、普通/Extended FAB、FloatingToolbar、Chip、PullToRefreshIndicatorBox、DragHandle、SegmentedButton、ListItem、Snackbar、PlainTooltip/RichTooltip 及独立 Menu 容器/组/项按各自上游入口接入。`RoundedPolygonShape` 将仓内 MaterialShapes 的预设或自定义多边形接入同一入口，按两轴缩放并以控制点边界居中。可观察形状返回闭合 DIP 路径；共享快照供背景、内容裁剪、阴影、均匀描边和交互反馈消费。ListItem/Menu 的圆角与切角同族逐角插值，混合类型按固定 Interpolatable 的中点规则选取端点；百分比随短边重算，RTL 在消费点抵消原生镜像；null 保留既有圆角路径。范围与焦点图层语义见[决定 §35](DECISIONS.md#35-surface-与-card-的显式路径形状)。
 
 ---

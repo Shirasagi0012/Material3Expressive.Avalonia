@@ -223,23 +223,30 @@ public sealed class ScrollFieldState : AvaloniaObject
         }, cancellationToken);
     }
 
-    internal Task FlingAsync(float velocity, float gestureDelta, CancellationToken cancellationToken = default)
+    internal Task FlingAsync(float velocity, float gestureDelta, CancellationToken cancellationToken = default,
+        bool dispatchRelease = true)
     {
-        RequireOwner(); CancelScroll();
+        var input = RequireOwner().ScrollInput;
+        CancelScroll();
         return RunScroll(async (scope, token) =>
         {
             // PagerSnapDistance.atMost(1) always has a zero approach. Its snap spring uses
             // the integer visibility threshold, unlike Carousel's default Float threshold.
-            await SnapFling.RunAsync(scope, velocity, DecayAnimationSpec.SplineBasedDecay<float>(Density),
-                new SpringSpec<float>(stiffness: 400, visibilityThreshold: 1), Consume, (_, _) => 0,
-                speed => SnapOffset(speed, gestureDelta), token, remaining =>
+            if (dispatchRelease) await input.ReleaseAsync(velocity, Fling, token);
+            else await Fling(velocity, token);
+
+            Task<float> Fling(float available, CancellationToken ct) => SnapFling.RunAsync(scope, available,
+                DecayAnimationSpec.SplineBasedDecay<float>(Density),
+                new SpringSpec<float>(stiffness: 400, visibilityThreshold: 1),
+                delta => input.Move(delta, Consume, isUserInput: false), (_, _) => 0,
+                speed => SnapOffset(speed, gestureDelta), ct, remaining =>
                 {
                     _programmaticTarget = Math.Clamp(CurrentPage + MathUtils.RoundToInt(remaining / PageSize), 0, PageCount - 1);
                     Publish();
                 });
         }, cancellationToken);
     }
-    internal Task WheelScrollAsync(Func<AnimationChildScope, CancellationToken, Task> action, CancellationToken cancellationToken)
+    internal Task<bool> ScrollInputAsync(Func<AnimationChildScope, CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         RequireOwner().CancelPointer(); CancelScroll();
         _userScrolling = true;

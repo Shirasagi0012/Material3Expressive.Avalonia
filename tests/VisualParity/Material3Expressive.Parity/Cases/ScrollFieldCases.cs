@@ -37,9 +37,9 @@ public sealed class ScrollFieldCases
     private static CaseData<ScrollFieldConfig> Data(string id, ScrollFieldConfig c) => new(id, id, c);
     [ParityScenario("static", Data = nameof(StaticConfigurations))] public Task Static(CaptureWriter writer) => Capture(writer);
     [ParityScenario("dynamic", Data = nameof(DynamicConfigurations))] public Task Dynamic(CaptureWriter writer) => Capture(writer);
-    internal static async Task Capture(CaptureWriter writer)
+    internal static async Task Capture(CaptureWriter writer, PagerPanConfig? pan = null)
     {
-        var c = writer.Metadata.ReadConfig<ScrollFieldConfig>();
+        var c = pan?.Field ?? writer.Metadata.ReadConfig<ScrollFieldConfig>();
         await using var host = new AvaloniaHost(writer, 200, 280, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, c.Dark);
         // The same fixed Compose palette input, rather than the app's generated MCU palette.
@@ -71,6 +71,11 @@ public sealed class ScrollFieldCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         Sample("initial");
+        if (pan is not null)
+        {
+            pan.Replay(host, field, writer, Sample);
+            return;
+        }
         if (deferred)
         {
             using var cancellation = new CancellationTokenSource();

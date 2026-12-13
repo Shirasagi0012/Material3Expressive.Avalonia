@@ -3,6 +3,7 @@
  * Copyright 2025 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
  * Fixed AndroidX / Core commits: docs/upstream-baseline.json.
  */
+using Avalonia;
 using Avalonia.Layout;
 
 namespace Material3Expressive.Components;
@@ -12,6 +13,14 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
     float MaskStart, float MaskEnd, float MinSize, float MaxSize, float Parallax, Orientation Orientation)
 {
     public float Size => MaskEnd - MaskStart;
+
+    // MaskShape uses full bounds for an absent item. Parallax is physical
+    // even when the containing list has logical RTL placement.
+    internal Rect Mask(Size size) => Size == 0 ? new Rect(size) : Orientation == Orientation.Horizontal
+        ? new Rect(MaskStart, 0, Size, size.Height)
+        : new Rect(0, MaskStart, size.Width, Size);
+
+    internal Vector Translation => Orientation == Orientation.Horizontal ? new(Parallax, 0) : new(0, Parallax);
 
     /// <summary>Computes the upstream mask from viewport and item offsets along the layout main axis.
     /// List layouts use the viewport cross-axis size; grids use the item's cross-axis size.

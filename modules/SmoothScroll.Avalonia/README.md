@@ -19,6 +19,11 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 ## 仓内扩展
 
+本轮授权增加 `InteractionTracker.ObserveComposition((position, scale) => ...)`。注册和释放在 UI 线程，初次取值和后续变化在同一合成器的锁内执行。只传入不可变数据或合成器输出句柄，回调中不要访问控件、阻塞或把错误抛到呈现循环。返回的订阅按服务器任务的顺序解除，随后释放输出。它允许多个被动观察者同时工作，不占用纵向滚动参与者，也不改变缩放或边界行为。原调用方无需修改。
+
+
+分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。
+
 `InteractionTracker.ConfigureVerticalScroll(factory, canConsumeAtBoundary, preFling)`
 增加可选异步释放回调。距离为 DIP、速度为 DIP/s，正 Y 增加滚动 Offset。
 回调在 UI 线程接收可用纵向速度，返回其消费量；不得超过可用量或改变符号。
@@ -58,6 +63,10 @@ dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动
 `DragGestureNode.processDragCancel` → `ScrollableNode.onDragStopped`；这使已拉出的刷新状态仍能回弹。
 无释放消费者时保留原有参与者取消行为。显式 CancelScroll、重配与卸载继续取消事务，
 不会把卸载的旧状态重新启动为刷新。
+
+`ScrollPresenter.TryBindScrollMask(mask, content, project, draw)` 用于需要剪裁和视差的物理滚动内容。合成线程独占绘制时的剪裁和内部平移。UI 侧可按 `CompositionPosition` 和 `ZoomFactor` 更新命中测试所读的 `Clip`。解除绑定后恢复最新 UI 轮廓。回调只收位置、缩放、几何上下文及不可变布局数据，计算形状的业务规则属于调用方。逻辑滚动或尚未附着时返回 null，重挂载或复用前释放旧订阅。见 [像素回归](tests/SmoothScroll.Avalonia.Tests/ScrollViewerSmoothThemeTests.cs)。
+
+`Clip` 不是可动画的合成属性。本轮授权把 Avalonia 12.1.5 对合成服务器字段的失效处理限制在 [ScrollPresenter.Mask.cs](src/SmoothScroll.Avalonia.Controls/ScrollPresenter.Mask.cs) 中。这里需要访问该版本的 `ServerCompositionVisual.OnFieldsDeserialized`。升级 Avalonia 时应复核签名并运行 `PhysicalMaskAndParallaxFollowTheSameFrameAndRestoreAfterDisposal`。未绑定的滚动视口不使用此路径。
 
 ## 构建与验证
 

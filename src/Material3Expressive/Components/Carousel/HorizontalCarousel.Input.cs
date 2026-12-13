@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -19,6 +21,7 @@ public partial class HorizontalCarousel
     /// <summary>Paired drag interactions. Programmatic scrolling does not emit drag interactions.</summary>
     public MaterialInteractionSource InteractionSource { get; } = new();
     private readonly VelocityTracker _velocity = new();
+    private readonly ScrollInput _scrollInput;
     private IPointer? _pointer;
     private Point _down, _last;
     private bool _dragging;
@@ -32,7 +35,8 @@ public partial class HorizontalCarousel
         AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, PointerLost);
-        AddHandler(PointerWheelChangedEvent, PointerWheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        _scrollInput = new(this, vertical: false, delta =>
+            CanDrag && (delta < 0 ? ScrollOffset > 0 : ScrollOffset < MaximumScrollOffset), ScrollNonTouchAsync);
         AddHandler(GotFocusEvent, (_, e) =>
         {
             if (e.Source is Control child && child != this)
@@ -49,11 +53,47 @@ public partial class HorizontalCarousel
         AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(false), RoutingStrategies.Bubble, true);
     }
 
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
+    {
+        CancelPointer(false);
+        CancelScroll();
+        var density = motion.Density;
+        _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
+        using var scope = AnimationScope.Get(this).CreateChild("Carousel non-touch movement");
+        _animationScope = scope;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        _scrollCancellation = cancellation;
+        SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
+        float velocity;
+        try
+        {
+            if (cancellation.IsCancellationRequested) return;
+            using var binding = scope.BindAnimatedValue(this, ScrollOffsetProperty, _scrollPosition);
+            velocity = await motion.ScrollAsync(scope, delta => Move(delta, density), cancellation.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(_scrollCancellation, cancellation))
+            {
+                SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
+                _scrollCancellation = null;
+                _animationScope = null;
+                SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
+            }
+        }
+        // All three Carousel modes implement TargetedFlingBehavior, including noSnap.
+        if (!cancellation.IsCancellationRequested) Settle(velocity / density, 0);
+    }
+
+    private float Move(float delta, float density) => _scrollInput.Move(delta,
+        amount => _scrollPosition.Consume(amount, (float)MaximumScrollOffset * density, _panel));
+
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
         // Core AbstractScrollableNode.CanDragCalculation excludes the mouse. Mouse-wheel and
         // trackpad streams are separate platform protocols, not mouse button drags.
         if (!CanDrag || _pointer is not null || e.Pointer.Type == PointerType.Mouse) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Horizontal)) return;
         _pointer = e.Pointer;
         _down = _last = e.GetPosition(TopLevel.GetTopLevel(this));
         _velocity.Reset();
@@ -97,7 +137,7 @@ public partial class HorizontalCarousel
         var delta = Foundation.MathUtils.DipToPx(Bounds.Width, density) * (e.Key == Key.PageDown ? 1 : -1);
         if (FlowDirection == FlowDirection.RightToLeft) delta = -delta;
         SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
-        _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, _panel);
+        Move(delta, density);
         SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
         SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
         e.Handled = true;
@@ -105,6 +145,7 @@ public partial class HorizontalCarousel
 
     private void StartDrag(PointerEventArgs e)
     {
+        _scrollInput.Cancel();
         CancelScroll();
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
@@ -136,7 +177,7 @@ public partial class HorizontalCarousel
         // changes are sampled, but moves that have not crossed touch slop are not.
         _velocity.Add(e.Timestamp, (float)position.X * density);
         var delta = (float)(position.X - _last.X) * density * (FlowDirection == FlowDirection.RightToLeft ? 1 : -1);
-        _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, _panel);
+        Move(delta, density);
         SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
         _last = position;
         e.Handled = true;
@@ -194,6 +235,6 @@ public partial class HorizontalCarousel
     }
     private void Settle(double velocity, float gestureDelta)
     {
-        _ = AnimationScope.Get(this).Launch(async token => { await Fling(velocity, gestureDelta, token); }, "Carousel release");
+        _ = AnimationScope.Get(this).Launch(async token => { await Fling(velocity, gestureDelta, token, dispatchRelease: true); }, "Carousel release");
     }
 }

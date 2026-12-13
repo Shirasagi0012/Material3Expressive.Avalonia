@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Reactive;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Rendering.Composition.Transport;
@@ -35,6 +36,21 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
 
     public IInteractionTrackerOwner? Owner { get; init; }
+
+    /// <summary>Observes the initial position and scale, then changes on the compositor,
+    /// without participating in movement or changing zoom or boundary behavior.</summary>
+    /// <remarks>Register and dispose on the UI thread. The callback runs under the compositor
+    /// lock, including during binding. Capture immutable data and compositor handles only.
+    /// Removal is ordered with other server jobs, so dispose dependent outputs afterwards.</remarks>
+    public IDisposable ObserveComposition(Action<Vector, double> observe)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        ArgumentNullException.ThrowIfNull(observe);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        var server = Server;
+        Compositor.PostServerJob(() => server.Observe(observe));
+        return Disposable.Create(() => Compositor.PostServerJob(() => server.Unobserve(observe)));
+    }
 
     /// <summary>
     /// Queues cancellation and participant detachment before composition-object disposal.

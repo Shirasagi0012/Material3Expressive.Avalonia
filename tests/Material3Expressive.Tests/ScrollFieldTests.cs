@@ -393,6 +393,36 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
+    public void PendingPanDeltasCannotReachTheReplacementFieldState()
+    {
+        using var clock = new MotionTestClockScope();
+        var old = new ScrollFieldState(60, 12);
+        var field = new ScrollField { State = old, Width = 120, Height = 200 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var number = field.GetVisualDescendants().OfType<ScrollFieldNumber>().Single(n => n.IsSelected);
+            Assert.True(MaterialScrollInput.RaisePan(number, 7, PanPhase.Begin, new(new(0, 10), 4)));
+            Assert.True(MaterialScrollInput.RaisePan(number, 7, PanPhase.Update, new(new(0, 90), 20)));
+            var current = field.State = new(7, 2);
+            Flush(window);
+            Assert.False(MaterialScrollInput.RaisePan(field, 7, PanPhase.End, new(new(0, 80), 36)));
+            Advance(clock, window, 0, 320);
+            Assert.False(old.IsScrollInProgress);
+            Assert.False(current.IsScrollInProgress);
+            Assert.Equal(2, current.SelectedOption);
+            Assert.Equal(0, current.OffsetFraction);
+            Assert.True(MaterialScrollInput.RaisePan(field, 8, PanPhase.Begin, new(new(0, 55), 400)));
+            Assert.True(MaterialScrollInput.RaisePan(field, 8, PanPhase.End, new(default, 480)));
+            Advance(clock, window, 320, 1120);
+            Assert.Equal(3, current.SelectedOption);
+            Assert.Equal(0, current.OffsetFraction);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void WheelSmoothsAndSnapsAndStateReplacementCancelsPendingTimeout()
     {
         using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);

@@ -163,6 +163,36 @@ public sealed class ScrollMovementTests
     }
 
     [AvaloniaFact]
+    public void CompositionObserversFollowBothAxesAndScaleWithoutTakingOverMovement()
+    {
+        using var host = new Host();
+        host.Tracker.MaxPosition = new Vector3D(200, 200, 0);
+        host.Tracker.MaxScale = 3;
+        host.Tracker.TryUpdatePosition(new(30, 40, 0));
+        host.Render();
+        var first = new List<(Vector, double)>();
+        var second = new List<(Vector, double)>();
+        using var a = host.Tracker.ObserveComposition((p, z) => first.Add((p, z)));
+        using var b = host.Tracker.ObserveComposition((p, z) => second.Add((p, z)));
+        host.Render();
+        Assert.Equal((new Vector(30, 40), 1d), Assert.Single(first));
+        host.Tracker.TryUpdateScale(2, default);
+        host.Render();
+        Assert.Equal((new Vector(60, 80), 2d), first[^1]);
+        Assert.Equal(first, second);
+        a.Dispose();
+        host.Render();
+        var count = first.Count;
+        host.Tracker.TryUpdatePosition(new(10, 20, 0));
+        host.Render();
+        Assert.Equal(count, first.Count);
+        Assert.Equal((new Vector(10, 20), 2d), second[^1]);
+        host.Tracker.Dispose();
+        host.Render();
+        Assert.Throws<ObjectDisposedException>(() => host.Tracker.ObserveComposition((_, _) => { }));
+    }
+
+    [AvaloniaFact]
     public void DisposeDuringInertiaDetachesBeforeOutputDisposalInSameBatch()
     {
         using var host = new Host();

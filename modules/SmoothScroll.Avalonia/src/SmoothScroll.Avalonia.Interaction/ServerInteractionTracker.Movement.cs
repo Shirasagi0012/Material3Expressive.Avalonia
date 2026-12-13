@@ -32,6 +32,7 @@ internal partial class ServerInteractionTracker
         CancelScroll();
         _movementParticipant?.Detach();
         _movementParticipant = null;
+        ViewChanged = null;
         _pendingClientActions.Clear();
         _client = null;
         if (IsActive) Deactivate();

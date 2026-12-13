@@ -33,7 +33,8 @@ private async void RefreshRequested(object? sender, EventArgs e)
 到正文顶部后继续向下拉，严格越过阈值并释放才触发一次请求。`IsRefreshing=false` 自动隐藏。
 系统取消已开始的拖动同样以零速度结束：未越阈值回弹，越阈值仍请求刷新。
 `RefreshEnabled=false` 仅阻止新的拉动消费，不禁用正文；按上游规则，已累积的拉动仍处理释放。
-不指定 `State` 时，`ActualState` 提供容器拥有的内置状态。`IsScrollConnected` 可诊断实际接入状态。
+不指定 `State` 时，`ActualState` 提供容器拥有的内置状态。`IsScrollConnected` 可诊断物理视口的接入状态。
+滚轮选择器和日历纵列也会把到顶后的剩余拖动与释放[直接交给宿主](../../Foundation/Input/README.md#嵌套滚动)。
 容器默认拉伸正文，以便 Avalonia ScrollViewer 得到有限视口；自定义布局可设置内容对齐。
 
 需要把刷新反馈放到工具栏或页眉时，用 `PullToRefreshHost` 包裹正文。它只连接滚动和释放，直接将正文交给内容呈现器。工具栏可以绑定同一宿主的状态：
