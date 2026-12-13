@@ -12,6 +12,26 @@ namespace Catalog.Tests;
 public sealed class InlineDemoTests
 {
     [AvaloniaFact]
+    public void Toggle_fab_updates_the_live_overlay_inside_the_tinted_icon()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Show();
+            var toggle = window.FindControl<ToggleFloatingActionButton>("DemoToggleFab")!;
+            var icon = Assert.IsType<ToggleFloatingActionButtonIcon>(toggle.Content);
+            var viewbox = Assert.IsType<Viewbox>(icon.Child);
+            var layer = Assert.Single(Assert.IsType<Grid>(viewbox.Child).Children.OfType<Border>());
+            Assert.False(layer.IsVisible);
+            toggle.IsChecked = true;
+            Assert.True(layer.IsVisible);
+            toggle.IsChecked = false;
+            Assert.False(layer.IsVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Replacing_fab_source_keeps_the_other_hover_preview_and_pairs_each_exit()
     {
         var window = new MainWindow();
