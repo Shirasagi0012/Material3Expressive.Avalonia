@@ -70,8 +70,9 @@ Surface.Render 按同一有效圆角绘制 tonal tint 后的背景，对应上�
 非均匀描边的原生 Border 子层也绑定其父层方向，使各层沿用 Surface 的同一局部坐标，避免 RTL 二次镜像。
 该绑定跟随运行时方向变化；没有交换公开 CornerRadius 的角值，也没有改变内容的逻辑继承关系。
 均匀线宽沿固定上游物理像素 ceil 后向内绘制；非均匀 Thickness 保留 Avalonia Border 分支。
-普通零线宽无描边，Toggle/Split 描边动画才启用内部 hairline 语义。确认原因、范围和依据见
-[Surface 圆角描边决定](../../../../docs/DECISIONS.md)。
+普通零线宽无描边。Toggle 在非正动画线宽时同样不绘制，Split 沿用普通表面。
+Outlined 文本框显式开启 Foundation 的零宽 hairline。
+见 [Surface 圆角描边决定](../../../../docs/DECISIONS.md#14-surface-圆角描边) 和 [Toggle 动画依据](../ToggleButton/INTERNALS.md)。
 
 Tonal elevation 在 `_chrome` 上传递累积值，当前 Surface 读取祖先值后加上自己的非负值。
 着色门槛是纯色画刷的 Color 与当前 Surface Token 精确相等；Background 属性本身不被改写，

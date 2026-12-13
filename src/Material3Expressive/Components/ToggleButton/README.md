@@ -99,6 +99,13 @@ Small 默认按压角 6 DIP。普通用户 Style、局部值或绑定优先于�
 边框必须均匀；逻辑切角和百分比随 RTL、当前容器尺寸更新。原生 IsChecked 先切换再 Click 的顺序不变。
 自定义路径契约见 [Surface](../Surface/README.md)，Catalog 主窗口提供 Cut toggle 示例。
 
+## 自定义描边（本轮授权）
+
+非正的动画线宽不绘制边框。依赖旧版零宽细线时，请把 `BorderThickness` 显式设为正数。
+需要恰好一个物理像素时，在已挂载的控件上按当前缩放计算 `new Thickness(1 / LayoutHelper.GetLayoutScale(button))`，
+缩放改变后重新计算。纯色的动画目标已合并画刷透明度，之前已在颜色 alpha 中做过补偿的应用
+可将画刷 `Opacity` 恢复为 1，避免重复淡化。
+
 ## 颜色与使用边界
 
 `Background`/`Foreground`、`BorderBrush`/`BorderThickness`、`Padding` 和内容对齐可按原生属性定制。
@@ -121,7 +128,6 @@ Padding 和形状，选中/禁用或尺寸变化不会替换这些设置；需�
 清除局部值后恢复剩余样式或当前状态、尺寸和资源下的主题默认值。`ToggleButtonColors` 与
 `MaterialButton.Elevation` 的完整 `ButtonElevation` 配置仍可使用；形状和描边的动效默认可覆盖
 `Comp.ToggleButton.ShapeAnimation`、`BorderWidthAnimation`、`BorderColorAnimation` Token。
-当前形状只支持圆角矩形，没有任意 `Shape` 映射。
 模板内部 Surface 裁剪背景、内容与反馈；替换模板需自行保留这些接入。
 当前无字形回归不能证明真实字体、屏幕阅读器或桌面体验一致。
 四种外观和尺寸见 [Catalog MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml)。

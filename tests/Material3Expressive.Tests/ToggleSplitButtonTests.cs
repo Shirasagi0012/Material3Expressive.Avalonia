@@ -254,6 +254,44 @@ public class ToggleSplitButtonTests
     }
 
     [AvaloniaFact]
+    public void ToggleStrokeTracksMutableBrushAlphaAndStopsWhenTemplateDisablesAnimation()
+    {
+        using var clock = new MotionTestClockScope();
+        var brush = new SolidColorBrush(Colors.Red, .5);
+        var toggle = new ToggleButton
+        {
+            Content = new Border { Width = 32, Height = 16 },
+            BorderBrush = brush, BorderThickness = new Thickness(2)
+        };
+        var window = Show(toggle);
+        try
+        {
+            toggle.Theme = (ControlTheme)window.FindResource("MaterialOutlinedToggleButtonTheme")!;
+            window.UpdateLayout();
+            var surface = Surface(toggle);
+            var outline = surface.GetVisualChildren().OfType<SurfaceOutline>().Single();
+            Color Ink() => Assert.IsAssignableFrom<ISolidColorBrush>(outline.BorderBrush).Color;
+            void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(Color.FromArgb(128, 255, 0, 0), Ink());
+            brush.Color = Colors.Blue;
+            brush.Opacity = .25;
+            Assert.Equal(Color.FromArgb(128, 255, 0, 0), Ink());
+            for (var i = 0; i < 50; i++) Frame();
+            Assert.Equal(Color.FromArgb(64, 0, 0, 255), Ink());
+            brush.Color = Colors.Lime;
+            Frame(); Frame();
+            ButtonSurfaceState.SetAnimateBorder(surface, false);
+            Assert.Same(brush, outline.BorderBrush);
+            Frame(); Frame();
+            Assert.Same(brush, outline.BorderBrush);
+            ButtonSurfaceState.SetAnimateBorder(surface, true);
+            Assert.Equal(Color.FromArgb(64, 0, 255, 0), Ink());
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
     public void OutlinedToggle_ReattachmentCreatesANewBorderAnimationLifetime()
     {
         using var clock = new MotionTestClockScope();

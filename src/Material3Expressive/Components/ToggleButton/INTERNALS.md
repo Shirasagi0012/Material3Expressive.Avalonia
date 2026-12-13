@@ -57,8 +57,16 @@ IsChecked=null 按未选中，禁用忽略选中状态。普通用户 Style、�
 SplitButton 也复用 ButtonSurfaceState，但它的配置重置、spring 和光学布局规则不同，不能统一成 Toggle 规则。
 
 AnimatedButtonBorder 宽度使用 FastSpatial Dp spring（可见阈值 0.4 DIP），实色颜色用 DefaultEffects，
-目标合并在下一时钟帧。动画值保持连续，SurfaceOutline 统一执行物理 ceil、hairline 和尺寸上限；
+目标合并在下一时钟帧。仅正宽度进入 SurfaceOutline 的物理 ceil 和尺寸上限，
 动画层不重复内缩圆角。非实色 Brush 按原画笔传给绘制层。
+
+本轮授权修订零宽语义。早期共用 Foundation 的 0.dp 发丝线，固定两端
+`ToggleButton.kt.animateBorderStrokeAsState` 在调用 Surface 之前即对非正动画宽度返回 null。
+`toggle-button.static.stroke.{zero,fraction,translucent}` 单端重复稳定。修正前 0.25 DIP 全等，
+另外两组有 1058 和 5764 像素的通道差超过 4。修正后三组逐像素相同。
+实色用 Color.A 乘画刷 Opacity 得到目标 alpha，原地变化更新目标，旧模板停止驱动动画。
+[迁移说明](README.md#自定义描边本轮授权)给出保持原细线的写法。回退本批恢复旧的零宽与画刷处理，
+应保留前一提交的对照用例。
 模板替换/卸载释放子动画作用域，重挂载建立新生命周期，不复用旧的 border 播放状态。
 Elevation、状态层和 ripple 仍由共享层维护，Surface 内部裁剪而外层不裁剪。
 

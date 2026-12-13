@@ -345,7 +345,10 @@ public class MaterialSurfaceRenderTests
     }
 
     [AvaloniaTheory]
-    [InlineData(0, true, 1)]
+    // ToggleButton.kt drops non-positive animated widths before Foundation.border.
+    // The fixed reference in toggle-button.static.stroke.zero confirms no hairline.
+    [InlineData(0, true, 0)]
+    [InlineData(0.25, true, 1)]
     [InlineData(0, false, 0)]
     [InlineData(1.1, true, 3)]
     public void AnimatedOutline_UsesRawWidthAndRadiusWithPhysicalStroke(double width, bool animated, int pixels)

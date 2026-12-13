@@ -174,6 +174,11 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 
 ## 14. Surface 圆角描边
 
+本轮授权明确适用范围。普通表面与 [ToggleButton](../src/Material3Expressive/Components/ToggleButton/INTERNALS.md)
+的零线宽都不绘制。Outlined 文本框显式请求一像素的零宽线，焦点环路径另有内侧清除操作。
+非对称实色描边与焦点环共用物理圆角差集。通用路径的遮罩先在物理方向生成。
+[像素证据和回退](../src/Material3Expressive/Components/Surface/INTERNALS.md#通用路径的物理像素本轮授权)
+
 - **状态**：生效中
 - **决定方案**：内部表面轮廓部件对均匀边框厚度直接移植基线的像素取整与内缩描边；描边作为内容上方的视觉层，不挤占内容布局尺寸。均匀圆角采用内缩算法，非对称圆角以外轮廓减去内缩轮廓进行绘制。非均匀厚度保留原生边框路径。
 - **原因与动机**：深色静态用例表明原生边框不符合固定上游的像素取整与角部渲染。

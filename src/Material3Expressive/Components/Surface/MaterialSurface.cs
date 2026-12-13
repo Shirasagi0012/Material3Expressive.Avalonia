@@ -718,7 +718,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else
         {
-            _outline.UseHairline = false;
+            _animatedBorder?.Dispose();
+            _animatedBorder = null;
             _outline.BorderBrush = BorderBrush;
             _outline.BorderThickness = BorderThickness;
             UpdateOutlineCornerRadius();
@@ -742,7 +743,6 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         UpdateCornerRadius();
         // ResetAnimations disposes the parent scope immediately after this callback.
         // Paint the target without creating another child in that ending lifetime.
-        _outline.UseHairline = ButtonSurfaceState.GetAnimateBorder(this);
         _outline.BorderBrush = BorderBrush;
         _outline.BorderThickness = BorderThickness;
         UpdateOutlineCornerRadius();
