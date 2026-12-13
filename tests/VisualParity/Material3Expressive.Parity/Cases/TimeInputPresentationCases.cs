@@ -93,7 +93,10 @@ public sealed class TimeInputPresentationCases
                         Measurement.Numeric("fontSize", label.FontSize, "sp", category: "text"),
                         Measurement.Numeric("lineHeight", label.LineHeight, "sp", category: "text"),
                         Measurement.Numeric("lineCount", label.TextLayout.TextLines.Count, "count", category: "text"),
-                        Measurement.Numeric("layoutHeight", label.TextLayout.Height, "dip", category: "text"),
+                        // Core reads TextLayoutResult.size after minLines and fallback
+                        // metrics. This label is unpadded, top-aligned in its column.
+                        // TextLayout.Height is the unprojected Avalonia line grid.
+                        Measurement.Numeric("layoutHeight", label.Bounds.Height, "dip", category: "text"),
                         Measurement.Text("requestedFont", label.FontFamily.Name, "text", definition: "avalonia.requested-font-family")])));
                 // Native caret clocks are not virtualized. Keep full static images; dynamic cases
                 // compare the actual state, focus, live error count and component layout.
