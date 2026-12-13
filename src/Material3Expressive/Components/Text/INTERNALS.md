@@ -20,7 +20,13 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 `MaterialTextBlockTests` 覆盖布局和参数变化，`TimeInputPresentationTests` 覆盖实际时间输入提示。
 `./tests/VisualParity/parity.ps1 self-test --family material-text-lines` 对照真实文本的外框、行数、限制高度与图像。
 
-`material-text-lines` 的行数相同时，原生首尾行度量仍可与 Core 不同。显式 24 DIP 行高时，三行下限在 Core 为 67.25 DIP，本地为 72 DIP。两端首尾行的 LineHeightStyle 裁剪尚未对齐。
+### 行高与命中（本轮授权）
+
+原实现用 Avalonia 每行的整段行高估计下限，首尾行也各含完整行距。固定 Core 的 `SkikoParagraphBuilder.nonAndroid.kt` 与 `SkikoParagraph.nonAndroid.kt` 按行高样式分配上升部、下降部。默认 `Proportional / Trim.Both`，Material3 `tokens/TypographyTokens.kt` 的 `DefaultLineHeightStyle` 为 `Center / Trim.None`。行高不超过字号时，Core 强制使用外侧字体度量。按 `MaterialText.Style` 是否指定行高区分角色样式和单独行高。独立样式如需精确保留桌面行为可用 [兼容开关](README.md#行距迁移本轮授权)。
+
+[段落度量](MaterialTextBlock.Metrics.cs) 在原生分行和字体回退之后取同一字体的 Skia 度量。每行在物理像素中独立取整。首尾修整影响绘制、最终基线、试排、最小高度和多行链接区域。无省略时先按最大行数排版，再由控件裁剪，避免按原生高度丢失末行。有省略时用能容纳的行数换算回原生边界交给 Avalonia 折叠。固定高度与 `MinLines > 1` 同时存在时，按 `Placeable.apparentToRealOffset` 的整除偏移放置实际段落。显式非零 LineSpacing、内嵌控件、MVAR 和取不到原字体时沿用原生度量。未修改原生行对象或阈值。
+
+固定 Skiko 直接排版 Roboto 16 / 24，在 1 倍缩放下一至四行分别为 19、43、67、91 像素，第四行基线 87。4 倍时对应 77、173、269、365 像素。两条旧的 72、78、102 断言继续校验原生模式，增加固定字体下的裁剪断言。`material-text-lines` 空、自然、显式、溢出、限高、RTL 的十二个样本在原容差内。布局回调的首末基线、行数和尺寸已对齐。不同平台字形回退、字形横向子像素覆盖与省略号形态不保证逐像素相同。
 
 ## 自动字号
 
@@ -32,7 +38,7 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 试排将 `TextFontSize` 的 DIP 或 em 按固定源码顺序转为物理像素；只有同单位的倒序边界才预先收拢。em 以本次搜索开始时的段落字号为基数。`FontSize` 使用属性元数据 coercion 保留局部值、样式、绑定和 ClearValue；仅继承或默认值时，使用可释放的动画优先级值并弱订阅继承父级。
 
-`text-auto-size` 的省略场景会使两端策略选出不同字号。固定 Core 有时显示省略号却返回末行未省略，Avalonia 报告的 `HasCollapsed` 来自实际原生行。`text-layout-callback` 可分别核对换行、基线和最终布局。
+本轮授权保留可见省略信息。固定 Core 的 `SkikoParagraph.nonAndroid.kt` 中 `isLineEllipsized(lineIndex) = false`，桌面试排即使已丢失文字也可能选最大字号。保留 Avalonia 原生行的 `HasCollapsed` 判断，既有自定义策略仍能为窄区域选择小字号。修正原生折叠行保留源长度时的漏报，按 `TextLayoutResult.didOverflowHeight` 将超过可显示行的内容计入溢出。旧策略若只关心横向越界可直接读 `DidOverflowWidth`。`text-auto-size.custom.ellipsis` 的三档溢出相同，窄处字号和末行省略标志仍有意不同。`text-layout-callback.ellipsis` 保留真实省略行。
 
 ## 最终布局通知
 
