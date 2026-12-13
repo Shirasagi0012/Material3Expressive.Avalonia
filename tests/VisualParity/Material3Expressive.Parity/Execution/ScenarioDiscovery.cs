@@ -98,6 +98,20 @@ public static class ScenarioDiscovery
         return cases;
     }
 
+    public static CaseMetadata[] Select(CaseMetadata[] metadata, IReadOnlySet<string> cases, string? family)
+    {
+        var selected = metadata.Where(m => (family is null || m.Suite == family)
+            && (cases.Count == 0 || cases.Contains(m.Id))).ToArray();
+        if (cases.Count != 0)
+        {
+            var missing = cases.Except(selected.Select(m => m.Id), StringComparer.Ordinal).ToArray();
+            if (missing.Length != 0)
+                throw new ArgumentException("Cases missing from selection: " + string.Join(", ", missing));
+        }
+        if (selected.Length == 0) throw new ArgumentException("No cases matched.");
+        return selected;
+    }
+
     public static void RequireReferenceScenarios(IEnumerable<CaseMetadata> selected, IEnumerable<ScenarioIdentity> reference)
     {
         var available = reference.ToHashSet();

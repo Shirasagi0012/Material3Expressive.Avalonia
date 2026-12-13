@@ -112,6 +112,9 @@ Avalonia 捕获端通过 ProjectReference 使用仓内 ComposeAnimation.TestSupp
 参考源码与制品版本按 [`upstream-baseline.json`](../../docs/upstream-baseline.json) 固定。
 脚本默认以 Release 构建和运行，避免 Debug 的逐像素计算开销；需要调试时可直接用 dotnet 的 Debug 配置。
 YAML 读写使用锁定的 YamlDotNet。以下命令从仓库根目录执行；`<case-id>` 和 `<suite>` 替换为 list 输出的实际身份。
+需要多个指定用例时可在同一命令重复传入 `--case`，按计划顺序各执行一次。若同时指定 `--family`，
+每个 ID 都必须属于该族。任一 ID 不存在或不符合筛选都会在采集前报错。其他取值选项只接受一次。
+此前重复传值只取第一项，本轮授权下改为显式校验，防止漏验。旧脚本可改为每次仅传一个 ID。
 prepare-reference、self-test 自动构建双端；run、recompare、list、capture-actual 只构建 C# 项目。
 普通 run 不启动 JVM，不隐式补采 Compose；参考缺失、配置或参考实现改变时，在 Avalonia 采集前列出问题。
 verify-reference 不自动构建，首次使用前执行 build。test 同时运行 Gradle hostTest 的真实 Compose 宿主时序自测和 .NET 框架测试。
@@ -123,6 +126,7 @@ verify-reference 不自动构建，首次使用前执行 build。test 同时运�
 # 首次或修改参考场景/配置后准备；未变化的用例直接复用。
 ./tests/VisualParity/parity.ps1 prepare-reference
 ./tests/VisualParity/parity.ps1 run --case '<case-id>'
+./tests/VisualParity/parity.ps1 run --case '<case-id>' --case '<another-id>'
 ./tests/VisualParity/parity.ps1 run --family '<suite>'
 ./tests/VisualParity/parity.ps1 run
 ./tests/VisualParity/parity.ps1 self-test
