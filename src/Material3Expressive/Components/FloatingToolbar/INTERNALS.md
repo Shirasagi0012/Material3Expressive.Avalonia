@@ -131,7 +131,9 @@ Compose 的 composable theme/布局环境在本地由显式 `AnimatedVisibility 
 
 `FloatingToolbarTransitionTests` 和 `floating-toolbar-transition` 覆盖两轴对齐、规格替换、循环、反向和重挂。共享 AnimatedVisibility 以 `TargetCommitPhase=AfterFrame` 在本帧采样后提交目标，显隐工厂本身不修改提交模式。效果层在物理 LTR 坐标中裁剪，内容 presenter 继承宿主方向。
 
-Core 在同一个 AnimatedVisibility 槽更新内容尺寸。本地工具栏模板也一直保留 ContentPresenter。
+Core 在同一个 AnimatedVisibility 槽更新内容尺寸。工具栏两侧保留同一个
+[FrameCommittedContentPresenter](../../Foundation/FrameCommittedContentPresenter.cs)，换控件立即释放旧视觉对象。
+连续替换两次，两个旧对象都能立即复用，尺寸通道在下一次帧末才收到最后一个尺寸。
 旧对照却直接换掉了 AnimatedVisibility.Content，导致重建整个作用域。双端改用实际槽结构及
 MaterialCenter 父级，继续比较相同节点、替换时间与每个尺寸。独立测试另查真实工具栏更换侧项时的
 旧视觉对象释放、新内容挂载、作用域和动画延续。动态替换与反向、居中、重挂场景均已通过原标准。

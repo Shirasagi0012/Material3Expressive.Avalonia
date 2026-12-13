@@ -165,7 +165,6 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
-        _enterExitMotion?.CancelSizeCommit();
         CancelTargetCommit();
         SynchronizePresentation();
         LookaheadLayout.Forget(this);
@@ -217,7 +216,6 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     void IAnimationScopeHost.OnScopeChanged(AnimationScopeChangedEventArgs e)
     {
         CancelTargetCommit();
-        _enterExitMotion?.CancelSizeCommit();
         _animationScopeBinding.Handle(e,
             onResume: animationScope => {
                 if (_visibilityConnection is not { } connection || connection.Transition.IsDisposed) return false;
@@ -346,7 +344,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         SetAndRaise(ScopeProperty, ref _visibilityScope, scope);
 
         scope.Transition.PhaseChanged += OnPhaseChanged;
-        _enterExitMotion = new EnterExitMotion(scope, Label, this);
+        _enterExitMotion = new EnterExitMotion(scope, Label);
         _enterExitMotion.UpdateTransitions(Enter, Exit);
 
         SetAndRaise(IsContentPresentProperty, ref _isContentPresent, true);

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -41,6 +42,14 @@ public sealed class DockedSearchBarCases
         var content = new ResultsMarker { PreferredHeight = c.ContentHeight };
         var bar = new DockedSearchBar { InputField = input, Content = content, IsExpanded = c.Expanded,
             Margin = new Thickness(16), FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        // Core reads the content case in composition. Use the actual data slot,
+        // as in Catalog. The remeasure case changes a live child's layout input.
+        if (c.Action == "content")
+        {
+            bar.Content = c.ContentHeight;
+            bar.ContentTemplate = new FuncDataTemplate<double>((height, _) =>
+                content = new ResultsMarker { PreferredHeight = height });
+        }
         var requests = 0;
         bar.CollapseRequested += (_, _) => { requests++; bar.IsExpanded = false; };
         var root = new Grid { Children = { bar } };
@@ -77,7 +86,11 @@ public sealed class DockedSearchBarCases
         if (c.Action == "reverse") Change(209000, "reverse", () => bar.IsExpanded = false);
         if (c.Action is "content" or "remeasure")
         {
-            Change(209000, "tall-results", () => content.PreferredHeight = 700);
+            Change(209000, "tall-results", () =>
+            {
+                if (c.Action == "content") bar.Content = 700d;
+                else content.PreferredHeight = 700;
+            });
             At(224000, 240000, 256000, 272000, 288000, 304000);
         }
         if (c.Action == "detach")

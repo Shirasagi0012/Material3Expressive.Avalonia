@@ -94,3 +94,10 @@ Avalonia 12.1.5 在相邻视觉对象镜像策略不同时设置 HasMirrorTransf
 旧 Avalonia 捕获在涉及原生镜像边界时需重采，Compose 参考无变化。要复现旧数据，回退此次
 局部顶点枚举变更。定向自测为 `GeometryMeasurementTests`，双端样本为 `docked-search-bar.static.rtl`
 及 `search-bar-gap.static.expanded.*.rtl.*`。
+
+## 固定槽的内容更新和重测（本轮授权）
+
+停靠搜索的 `dynamic.content` 在组合读取应用数据，使用 Catalog 同样的 ContentTemplate 路径。
+`dynamic.remeasure` 在两端都直接修改已挂载子项测量时读取的值。过去 C# 两例都走第二条路径。
+工具栏侧项同样复用实际模板的固定内容槽，与 Core 的组合作用域保持一致。
+输入时刻、取样、图像和测量标准不变。直接替换整个 AnimatedVisibility.Content 的释放语义由动画模块单测验证。

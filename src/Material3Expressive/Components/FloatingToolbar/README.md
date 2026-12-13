@@ -115,7 +115,8 @@ group.Visible = true;
 的 Top / Center / Bottom。四个工厂保留零尺寸起点/终点、裁剪和固定上游的尺寸弹簧行为；可在宿主挂载前调用。
 工厂从传入的实际 `AnimatedVisibility` 获取 density，不要跨宿主复用结果。
 本轮授权修复了反向时的一像素误差。需要连续尺寸可设置 `UseLayoutRounding=false`。
-使用工具栏时可直接替换 LeadingContent 或 TrailingContent。单独调用过渡工厂时，如需在入场时更换控件，
+使用工具栏时可直接替换 LeadingContent 或 TrailingContent。本轮授权让过渡期间的替换尺寸在帧末生效，
+旧控件可立即复用。需要立即更新尺寸可调整原控件的布局属性。单独调用过渡工厂时，如需在入场时更换控件，
 让 `group.Content` 持有同一个 ContentPresenter，换它的 Content。直接替换 group.Content 会重建过渡。
 `TargetCommitPhase=AfterFrame` 使用共享帧末提交，表达 Compose 布尔入口的目标提交阶段；工厂本身只返回过渡，
 不会修改宿主的目标或时钟。默认 BeforeFrame 仍保留 AnimatedVisibility 原有即时目标行为。

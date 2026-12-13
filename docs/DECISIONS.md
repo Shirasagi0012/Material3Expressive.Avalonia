@@ -597,9 +597,12 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 
 旧投影只挂在工具栏指定的弹簧上。固定 `EnterExitTransition.kt` 的返回段由框架另选弹簧，
 而 `VectorConverters.kt` 在每段都产生 IntSize。现由 [AnimatedVisibility](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#尺寸采样与槽内容替换本轮授权)
-在启用布局取整时统一处理采样，保留速度向量和调用方自定义规格。已选择 AfterFrame 的本地显隐
-对在途尺寸也在本帧采样后才重定向，避免提前 1ms 更改目标。直接替换宿主 Content 仍释放旧作用域。
+在启用布局取整时统一处理采样，保留速度向量和调用方自定义规格。直接替换宿主 Content 仍释放旧作用域。
 回退及外部调用见上述使用说明。
+
+首版把 AfterFrame 的延迟扩展到所有内容尺寸。固定 Core 的 `docked-search-bar.dynamic.remeasure`
+在测量时直接读新高度，这种延迟会晚一帧，已撤销。现在仅[内容槽](ARCHITECTURE.md#动画中的应用内容槽)
+在帧末提交应用数据和换入的控件尺寸。要回退槽时机可恢复普通 ContentPresenter，代价是替换提前影响旧段。
 
 ## 63. 镜像与滚动退出位置（本轮授权）
 

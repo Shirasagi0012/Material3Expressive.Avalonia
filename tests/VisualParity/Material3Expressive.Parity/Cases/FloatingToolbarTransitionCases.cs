@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ComposeAnimation;
@@ -83,7 +82,7 @@ public sealed class FloatingToolbarTransitionCases
         public AnimatedVisibility Visibility { get; }
         // FloatingToolbar.axaml keeps the presenter and replaces the slot inside it.
         // Assigning Visibility.Content itself releases its entire visibility scope.
-        private readonly ContentPresenter _slot = new() { Content = Marker(80, 40) };
+        private readonly FrameCommittedContentPresenter _slot = new() { Slot = Marker(80, 40) };
         public MaterialCenter Root { get; }
         public Scene(AvaloniaHost host, FloatingToolbarTransitionConfig config)
         {
@@ -93,7 +92,7 @@ public sealed class FloatingToolbarTransitionCases
             Configure(Material3Expressive.Foundation.Motion.MotionScheme.Expressive.FastSpatial);
             Root = new MaterialCenter { Child = Visibility };
         }
-        public void Replace() => _slot.Content = Marker(110, 28);
+        public void Replace() => _slot.Slot = Marker(110, 28);
         private static Control Marker(double width, double height) => new DirectionMarker(new Size(width, height));
         public void Configure(MaterialSpring spring)
         {

@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -122,7 +123,7 @@ public class DockedSearchBarTests
         clock.SendFrame(TimeSpan.Zero);
         bar.IsExpanded = true;
         Frames(clock, window, 16, 208);
-        var presenter = Assert.Single(bar.GetVisualDescendants().OfType<DockedSearchResultsPresenter>());
+        var presenter = Assert.Single(bar.GetVisualDescendants().OfType<FrameCommittedContentPresenter>());
         Assert.Equal("first", presenter.Content);
         bar.Content = "second"; bar.Content = null; bar.Content = "latest";
         Flush(window);
@@ -134,7 +135,7 @@ public class DockedSearchBarTests
         bar.Content = "reattached";
         window.Content = bar; Flush(window);
         Frames(clock, window, 240, 832);
-        presenter = Assert.Single(bar.GetVisualDescendants().OfType<DockedSearchResultsPresenter>());
+        presenter = Assert.Single(bar.GetVisualDescendants().OfType<FrameCommittedContentPresenter>());
         Assert.Equal("reattached", presenter.Content);
         bar.ContentTemplate = null;
         var live = new Border();

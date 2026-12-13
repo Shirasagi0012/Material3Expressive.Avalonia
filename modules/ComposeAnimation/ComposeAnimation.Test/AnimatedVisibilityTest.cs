@@ -862,7 +862,7 @@ public class AnimatedVisibilityTest
     });
 
     [Fact]
-    public Task FrameCommittedSizeSamplesThePreviousTargetBeforeReplacingTheSlot() => OnUi(() =>
+    public Task AfterFrameVisibilityDoesNotDeferARetainedChildsRemeasure() => OnUi(() =>
     {
         var host = Host(false);
         host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
@@ -877,14 +877,13 @@ public class AnimatedVisibilityTest
         var scope = host.Scope!;
         var size = scope.Transition.Animations.OfType<Transition<EnterExitState>.TransitionAnimationState<Size>>().Single();
         Assert.Equal(30, size.Value.Width);
-        slot.Child = new Border { Width = 160, Height = 60 };
+        // TargetCommitPhase governs Visible. A child's own Measure reads its
+        // size immediately, as in docked-search-bar.dynamic.remeasure.
+        ((Border)slot.Child).Width = 140;
+        ((Border)slot.Child).Height = 40;
         f.Layout();
-        slot.Child = new Border { Width = 140, Height = 40 };
-        f.Layout();
-        Assert.Equal(new Size(100, 80), size.TargetValue);
-        f.Step(10);
         Assert.Same(scope, host.Scope);
-        Assert.Equal(new Size(40, 80), size.Value);
+        Assert.Equal(new Size(30, 80), size.Value);
         Assert.Equal(new Size(140, 40), size.TargetValue);
         f.Finish();
         Assert.Equal(new Size(140, 40), host.DesiredSize);

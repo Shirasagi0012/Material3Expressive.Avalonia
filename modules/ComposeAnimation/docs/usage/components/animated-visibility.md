@@ -233,10 +233,10 @@ host.Source = VisibilitySource.From(pageTransition, page => page == Page.Details
 默认尺寸弹簧使用 stiffness 400、阈值 1px。普通 `SizeConverter` 及其他 Size 动画仍使用连续 DIP。
 需要连续尺寸时，将目标视图的 `UseLayoutRounding` 设为 false。
 
-本地 `TargetCommitPhase=AfterFrame` 也让在途尺寸动画先采样旧目标，再接受本帧最后一次内容尺寸变化。
-初次测量、外部 Source、手动 seek 和默认 BeforeFrame 仍即时处理。需要更换槽内容并延续过渡时，
-保持宿主的 Content 为同一个 ContentPresenter，只换其 Content。直接替换宿主的 Content 会释放原作用域。
-回退时用 BeforeFrame 恢复即时重定向，或回退本批次恢复旧版布局与尺寸弹簧。
+`TargetCommitPhase=AfterFrame` 控制 Visible 的提交。所有模式下子项直接重测都能立即更新尺寸目标。
+更换槽内容并延续过渡时，保持宿主的 Content 为同一个 ContentPresenter，换其 Content。需要旧段先采样时，
+使用 `scope.ScheduleFrameCommit` 发布新的数据项。直接替换宿主的 Content 会释放原作用域。
+用 BeforeFrame 恢复即时可见目标，回退本批次可恢复旧版布局与尺寸弹簧。
 
 控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。此支持不包含 MutableTransform/veil 等手动效果交接能力。
 

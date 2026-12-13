@@ -33,10 +33,7 @@ internal sealed class EnterExitMotion : IDisposable
     private EnterExitEffects _activeExit = new();
     private IFiniteAnimationSpec<double>? _alphaSpecOverride;
     private TransitionPreparationLease? _configurationPreparation;
-    private readonly AnimatedVisibility? _host;
     private Size _referenceContentSize;
-    private Size _pendingContentSize;
-    private IDisposable? _sizeCommit;
     private VisibilityAlignment? _currentAlignment;
     private (EnterExitState Current, EnterExitState Target, bool Seeking, bool Pending, EnterExitState PendingState) _phase;
     private bool _effectsDirty = true;
@@ -58,9 +55,8 @@ internal sealed class EnterExitMotion : IDisposable
     internal event Action? ArrangeInvalidated;
     internal event Action? VisualInvalidated;
 
-    internal EnterExitMotion(AnimatedVisibilityScope scope, string? label, AnimatedVisibility? host = null)
+    internal EnterExitMotion(AnimatedVisibilityScope scope, string? label)
     {
-        _host = host;
         Scope = scope;
         label ??= "Visibility";
         _opacityAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} alpha");
@@ -128,26 +124,7 @@ internal sealed class EnterExitMotion : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _sizeConverter.LayoutScale = useLayoutRounding ? layoutScale : 0;
-        var nextSize = targetContentSize ?? measuredContentSize;
-        // The retained enter/exit node samples its previous target before a
-        // recomposed slot can retarget it. Keep measuring the new child now.
-        if (_host is { TargetCommitPhase: AnimationCommitPhase.AfterFrame, Source: null }
-            && _size is not null && ChangesSize && Transition.IsRunning && !Transition.IsSeeking
-            && nextSize != _referenceContentSize)
-        {
-            _pendingContentSize = nextSize;
-            _sizeCommit ??= AnimationScope.Get(_host).ScheduleFrameCommit(() =>
-            {
-                _sizeCommit = null;
-                _referenceContentSize = _pendingContentSize;
-                MeasureInvalidated?.Invoke();
-            });
-        }
-        else
-        {
-            CancelSizeCommit();
-            _referenceContentSize = nextSize;
-        }
+        _referenceContentSize = targetContentSize ?? measuredContentSize;
         UpdateActiveEffects();
 
         if (Transition.CurrentState == Transition.TargetState) _currentAlignment = null;
@@ -357,17 +334,10 @@ internal sealed class EnterExitMotion : IDisposable
         else VisualInvalidated?.Invoke();
     }
 
-    internal void CancelSizeCommit()
-    {
-        _sizeCommit?.Dispose();
-        _sizeCommit = null;
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        CancelSizeCommit();
         Transition.TargetChanging -= PrepareConfiguration;
         Transition.PhaseChanged -= PhaseChanged;
         Transition.AnimationsReconfiguring -= UpdateActiveEffects;
