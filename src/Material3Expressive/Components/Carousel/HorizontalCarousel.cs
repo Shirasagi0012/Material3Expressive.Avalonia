@@ -14,6 +14,12 @@ namespace Material3Expressive.Components;
 /// <summary>A controlled horizontal keyline carousel with multi-browse, uncontained and centered hero arrangements.</summary>
 public partial class HorizontalCarousel : ItemsControl
 {
+    public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
+        AvaloniaProperty.Register<HorizontalCarousel, PagerSaveState?>(nameof(SavedState));
+    /// <summary>Optional application-owned state. Restore the saved page when supplied and
+    /// automatically keep the position up to date while this pager is active.</summary>
+    public PagerSaveState? SavedState { get => GetValue(SavedStateProperty); set => SetValue(SavedStateProperty, value); }
+
     public static readonly StyledProperty<bool> IsPrefetchEnabledProperty =
         AvaloniaProperty.Register<HorizontalCarousel, bool>(nameof(IsPrefetchEnabled));
     /// <summary>Prepare one additional page in the direction of motion. Off by default,
@@ -63,26 +69,28 @@ public partial class HorizontalCarousel : ItemsControl
     private AnimationChildScope? _animationScope;
     private CancellationTokenSource? _scrollCancellation;
     private readonly CarouselScrollPosition _scrollPosition = new();
-    private CarouselPosition? _pendingPosition;
+    private (CarouselPosition Position, bool FromSavedState)? _pendingPosition;
 
     /// <summary>Captures the current logical item and its offset fraction, independently of viewport size.</summary>
-    public CarouselPosition CapturePosition() => _pendingPosition ?? new(CurrentItem, (float)CurrentItemOffsetFraction);
+    public CarouselPosition CapturePosition() => _pendingPosition?.Position ?? new(CurrentItem, (float)CurrentItemOffsetFraction);
 
     /// <summary>Restores a logical position at the next valid layout. May be called before mounting or
     /// before items arrive. A nonempty collection clamps the index to its current size.</summary>
-    public void RestorePosition(CarouselPosition position)
+    public void RestorePosition(CarouselPosition position) => QueuePosition(position, fromSavedState: false);
+
+    private void QueuePosition(CarouselPosition position, bool fromSavedState)
     {
         VerifyAccess();
         CancelPointer(false);
         CancelScroll();
-        _pendingPosition = position;
+        _pendingPosition = (position, fromSavedState);
         _panel?.InvalidateMeasure();
     }
 
     internal bool TryTakeRestoredPosition(out CarouselPosition position)
     {
         if (_pendingPosition is not { } pending) { position = default; return false; }
-        position = pending; _pendingPosition = null; return true;
+        position = pending.Position; _pendingPosition = null; return true;
     }
 
     // Let the staged template resolve resources without attaching a visual,
@@ -107,6 +115,8 @@ public partial class HorizontalCarousel : ItemsControl
     }
     internal void Publish(double maximum, int current, double fraction)
     {
+        if (_pendingPosition is null && (uint)current < (uint)ItemCount && _panel?.Strategy?.IsValid == true)
+            SavedState?.Save(current, (float)fraction, ItemCount);
         SetAndRaise(MaximumScrollOffsetProperty, ref _maximum, maximum);
         SetAndRaise(CurrentItemProperty, ref _current, current);
         SetAndRaise(CurrentItemOffsetFractionProperty, ref _fraction, fraction);
@@ -115,6 +125,13 @@ public partial class HorizontalCarousel : ItemsControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == ScrollOffsetProperty) { _pendingPosition = null; _panel?.InvalidateArrange(); }
+        else if (change.Property == SavedStateProperty)
+        {
+            if (_pendingPosition is { FromSavedState: true }) _pendingPosition = null;
+            if (SavedState is { PageCount: > 0 } saved)
+                QueuePosition(new(saved.Page, saved.OffsetFraction), fromSavedState: true);
+            else _panel?.InvalidateArrange();
+        }
         else if (change.Property == IsPrefetchEnabledProperty)
         {
             _panel?.ResetPrefetch();

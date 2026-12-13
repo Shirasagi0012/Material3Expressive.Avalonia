@@ -86,6 +86,8 @@ nextPageCarousel.RestorePosition(saved);
 ```
 
 `CarouselPosition.Item` 为非负索引，`OffsetFraction` 为 -0.5 到 0.5 的有限 float；
+需要在重建页面时自动记住位置，可在视图模型持有 `Material3Expressive.Foundation.Input.PagerSaveState`，每个轮播单独创建一个，新旧视图依次绑定到同一个 `SavedState`。它随有效布局更新，使用 `JsonSerializer.Serialize` 可一并保存页码、偏移和当时的页数。要开始查看其他集合，换用全新实例。原有 `CarouselPosition` 格式保持有效。
+
 应用需要指定初始页内位置时可直接 `new CarouselPosition(3, .25f)`。
 集合为空时保留待恢复位置，首个非空布局按当前集合约束索引和边界；项目数来自目标控件，
 不会用保存时的数据集覆盖新的 ItemsSource。之后显式写 ScrollOffset 或导航会取代待恢复请求。

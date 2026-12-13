@@ -88,11 +88,11 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 ## 3. 已确认决定与已知差异
 
-`CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。
+`CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。本轮授权的 `SavedState` 以 [PagerSaveState](../../Foundation/Input/PagerSaveState.cs) 保存同一份数据及当前页数。空集合、无效视口和待恢复期间禁止覆写，恢复仍由 `CarouselPanel` 根据首个有效策略定位。
 
 MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
 
-MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。通用页状态保存仍属缺口。
+MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。
 
 ### 预取（本轮授权）
 

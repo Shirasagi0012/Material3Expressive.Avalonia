@@ -51,6 +51,7 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 共享 SnapFling 提取范围见 [共享决定 §30](../../../../docs/DECISIONS.md#30-pager-组件的吸附动画复用)。
 
 固定 ScrollField.kt 的 rememberScrollFieldState 通过 rememberPagerState 使用 DefaultPagerState.Saver。
+本轮授权的 `SavedState` 由视图在挂载和状态换绑时恢复。已接入状态的 `LayoutChanged` 才会写回，避免主题 setter 早于挂载覆盖待恢复值。应用传入的 `ScrollFieldState` 保持身份，动画和输入归属随恢复取消。见 [Pager 保存规则](../../../../docs/DECISIONS.md#53-pager-的自动位置保存本轮授权)。
 `CapturePosition` / `Restore` 供应用保存虚拟页和 Float 页内比例。固定 100,000 页数由字段提供；
 业务选项数由重建方提供，因此更换选项数时使用已恢复页对新数量取余。目标、速度及输入所有权属于旧实例。
 双端 scroll-field-restore 使用真实 Compose SaveableStateRegistry 的保存和重建，读取页面标记位置与实际选项。
@@ -58,7 +59,7 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 本轮授权修订旧的离散字重决定。[内嵌字形匹配](../../../../docs/DECISIONS.md#51-内嵌-roboto-的中间字重本轮授权) 已能阻止 Medium 误选为 Bold。
 按固定 Core `FontWeight.lerp` 与 `MathHelpers.kt` 将 Float 进度钳制后提升为 Double 插值、就近取整，恰好一半向正无穷取整。使用 `MaterialTextBlock` 的行框和基线，原有数字项目的主题键保持不变。
 
-尚未实现：原生滚轮设备元数据、触控板 Pan/惯性专用协议、跨组件 nested scroll、通用 Pager API、自动状态保存与恢复。
+尚未实现：原生滚轮设备元数据、触控板 Pan/惯性专用协议、跨组件 nested scroll、独立的通用分页布局控件。
 未经验证：实体触摸、非 Windows 滚轮及操作系统辅助技术客户端。
 本轮授权依据 [回退字重和绘制](../../../../docs/DECISIONS.md#52-系统回退字体与数字绘制本轮授权) 修正数字行框、物理字重和缩小时的墨迹残留。`en-us.reverse`、`ar-eg.reverse` 和 `fa-ir.select` 共 51 个样本的 408 项文字观测一致，图像在原容差内。首次按压的 `touch-fast.ltr`、`touch-backward.ltr` 和 `touch-small.rtl` 已逐帧相同。
 程序赋值的即时布局与 Compose 请求重测/重组的提交边界可能产生差异；双端用例保留请求后的立即采样。

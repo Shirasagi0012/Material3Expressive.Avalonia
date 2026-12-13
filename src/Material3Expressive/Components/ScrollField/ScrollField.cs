@@ -17,6 +17,12 @@ namespace Material3Expressive.Components;
 /// <summary>A cyclic, vertically paged selection field. Give the field a finite height.</summary>
 public partial class ScrollField : TemplatedControl
 {
+    public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
+        AvaloniaProperty.Register<ScrollField, PagerSaveState?>(nameof(SavedState));
+    /// <summary>Optional application-owned state. Restore the saved page when supplied and
+    /// automatically keep the position up to date while this pager is active.</summary>
+    public PagerSaveState? SavedState { get => GetValue(SavedStateProperty); set => SetValue(SavedStateProperty, value); }
+
     public static readonly StyledProperty<ScrollFieldState?> StateProperty = AvaloniaProperty.Register<ScrollField, ScrollFieldState?>(nameof(State));
     public static readonly StyledProperty<IDataTemplate?> ItemTemplateProperty = AvaloniaProperty.Register<ScrollField, IDataTemplate?>(nameof(ItemTemplate));
     public static readonly StyledProperty<Func<int, string>?> OptionDescriptionProperty = AvaloniaProperty.Register<ScrollField, Func<int, string>?>(nameof(OptionDescription));
@@ -79,15 +85,25 @@ public partial class ScrollField : TemplatedControl
     private void AttachState(ScrollFieldState? state)
     {
         if (state is null) return;
-        state.Attach(this); state.LayoutChanged += InvalidatePages;
-        InvalidatePages();
+        state.Attach(this);
+        state.LayoutChanged += StateChanged;
+        if (SavedState is { PageCount: > 0 } saved) state.RestorePage(saved);
+        else StateChanged();
     }
     private void DetachState(ScrollFieldState? state)
     {
         if (state is null) return;
-        state.LayoutChanged -= InvalidatePages; state.Detach(this);
+        state.LayoutChanged -= StateChanged; state.Detach(this);
     }
     internal event Action? SelectionChanged;
+    // Theme setters can invalidate the panel before the state joins the visual tree.
+    // Only the attached state's own notifications may replace a saved position.
+    private void StateChanged()
+    {
+        if (State is { } state)
+            SavedState?.Save(state.CurrentPage, state.OffsetFraction, ScrollFieldState.PageCount);
+        InvalidatePages();
+    }
     private void InvalidatePages() { _panel?.InvalidateMeasure(); SelectionChanged?.Invoke(); }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -96,6 +112,12 @@ public partial class ScrollField : TemplatedControl
         {
             CancelPointer(); DetachState(change.GetOldValue<ScrollFieldState?>());
             _panel?.ClearPages(); AttachState(State);
+        }
+        if (change.Property == SavedStateProperty && this.IsAttachedToVisualTree() &&
+            State is { } state && SavedState is { } saved)
+        {
+            if (saved.PageCount > 0) state.RestorePage(saved);
+            else StateChanged();
         }
         if (change.Property == ItemTemplateProperty) _panel?.ClearPages();
         if (change.Property == ItemHeightProperty || change.Property == ItemTemplateProperty ||

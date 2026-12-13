@@ -75,6 +75,42 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
+    public void SavedStateTracksVirtualPagesAndIgnoresDetachedOwners()
+    {
+        var saved = new PagerSaveState();
+        var state = new ScrollFieldState(7, 2);
+        var field = new ScrollField { State = state, Width = 120, Height = 200, SavedState = saved };
+        var window = Show(field);
+        try
+        {
+            state.BeginDrag();
+            state.Consume(1.25f * state.PageSize);
+            Assert.Equal(100_000, saved.PageCount);
+            Assert.Equal(state.CapturePosition(), new ScrollFieldPosition(saved.Page, saved.OffsetFraction));
+            window.Content = null; Flush(window);
+            var position = state.CapturePosition();
+            state.SelectedOption = 0;
+            Assert.Equal(position.Page, saved.Page);
+            var receiving = new ScrollFieldState(5);
+            var replacement = new ScrollField { State = receiving, Width = 100, Height = 220, SavedState = saved };
+            window.Content = replacement; Flush(window);
+            Assert.Equal(position, receiving.CapturePosition());
+            Assert.Equal(position.Page % 5, receiving.SelectedOption);
+            Assert.False(receiving.IsScrollInProgress);
+            receiving.BeginDrag();
+            var incoming = new PagerSaveState(9, .25f, 100);
+            replacement.SavedState = incoming;
+            Assert.False(receiving.IsScrollInProgress);
+            Assert.Equal(new ScrollFieldPosition(9, .25f), receiving.CapturePosition());
+            Assert.Equal(100_000, incoming.PageCount);
+            receiving.SelectedOption = 3;
+            Assert.Equal(8, incoming.Page);
+            Assert.Equal(position.Page, saved.Page);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void InvalidCountIsRejectedAndUnmountedAssignmentClamps()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ScrollFieldState(0));

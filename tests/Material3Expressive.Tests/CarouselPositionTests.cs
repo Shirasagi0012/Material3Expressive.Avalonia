@@ -5,12 +5,73 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class CarouselPositionTests
 {
+    [Fact]
+    public void PagerSaveStateRejectsInvalidDataAndRoundTripsEmpty()
+    {
+        var empty = JsonSerializer.Deserialize<PagerSaveState>(JsonSerializer.Serialize(new PagerSaveState()));
+        Assert.Equal(0, empty!.PageCount);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PagerSaveState(0, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PagerSaveState(0, .1f, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PagerSaveState(5, 0, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PagerSaveState(0, float.NaN, 1));
+    }
+
+    [AvaloniaFact]
+    public void ReplacingASaveStateDropsOnlyThePendingRestoreItOwns()
+    {
+        var previous = new PagerSaveState(5, .25f, 20);
+        var carousel = new HorizontalCarousel { SavedState = previous };
+        Assert.Equal(5, carousel.CapturePosition().Item);
+        carousel.SavedState = new PagerSaveState();
+        Assert.Equal(0, carousel.CapturePosition().Item);
+        carousel.SavedState = previous;
+        carousel.RestorePosition(new(4, -.25f));
+        carousel.SavedState = null;
+        Assert.Equal(new CarouselPosition(4, -.25f), carousel.CapturePosition());
+    }
+
+    [AvaloniaFact]
+    public void SavedStateTracksLivePlacementAndWaitsForTheReceivingCollection()
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        var saved = carousel.SavedState = new PagerSaveState();
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            carousel.RestorePosition(new(3, .25f)); Flush(window);
+            Assert.Equal(8, saved.PageCount);
+            var position = carousel.CapturePosition();
+            Assert.Equal(position, new CarouselPosition(saved.Page, saved.OffsetFraction));
+            var copy = JsonSerializer.Deserialize<PagerSaveState>(JsonSerializer.Serialize(saved))!;
+            var other = new HorizontalCarousel { Variant = CarouselVariant.Uncontained, Width = 320, Height = 120,
+                ItemWidth = 160, ItemSpacing = 8, SavedState = copy };
+            window.Content = other; Flush(window);
+            Assert.Equal(8, copy.PageCount);
+            Assert.Equal(position, other.CapturePosition());
+            other.ItemsSource = Enumerable.Range(0, 12).ToArray(); Flush(window);
+            Assert.Equal(12, copy.PageCount);
+            Assert.Equal(position, other.CapturePosition());
+            other.ScrollToItem(1); Flush(window);
+            Assert.Equal(1, copy.Page);
+            other.SavedState = saved; Flush(window);
+            Assert.Equal(3, other.CurrentItem);
+            other.ScrollToItem(4); Flush(window);
+            Assert.Equal(1, copy.Page);
+            Assert.Equal(4, saved.Page);
+            other.SavedState = null;
+            other.ScrollToItem(0); Flush(window);
+            Assert.Equal(4, saved.Page);
+        }
+        finally { window.Close(); }
+    }
+
     [Fact]
     public void PositionValidatesItsDomainAndRoundTripsAsApplicationData()
     {

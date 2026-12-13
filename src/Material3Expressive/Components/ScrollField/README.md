@@ -30,6 +30,8 @@ await Amount.State.ScrollToOptionAsync(0);
 
 选项定位在当前循环内。需要等待定位或动画完成时使用异步方法，并检查返回值；需要立即打断滚动并定位时设置 `SelectedOption`。手指仍按住时，后续拖动可继续移动。
 
+希望在重建视图时自动恢复，可在视图模型保留一个 `Material3Expressive.Foundation.Input.PagerSaveState`，把它赋给字段的 `SavedState`。再次创建字段并给它新的 `State` 时，已保存的虚拟页优先于初始索引。新选项数决定实际选中项。可序列化这个保存对象，或更换为空对象来保存另一个字段。每个活动字段使用独立实例。
+
 离开页面前可保存当前虚拟页与页内偏移。重建字段时传入当前选项数，即使保存时仍在滑动，也会从该位置静止显示。位置值可用 System.Text.Json 序列化。
 
 ```csharp

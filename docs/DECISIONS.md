@@ -511,3 +511,9 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 [FallbackWeights](../src/Material3Expressive/Foundation/Typography/FallbackWeights.cs) 复用原编辑器基于可见区间纠正字形的处理。保留显示字符串、覆盖样式和实际字体家族，只有系统字体向 Skia 请求匹配的物理字重。内嵌字体由各自集合处理，普通纯文本也能按同样的规则重排。外部调用方可显式指定所需字体家族和物理字重。需要保留原生 `MaterialTextBlock` 排版时用 `UseNativeLineMetrics`。回退此批恢复原编辑器专用解析和原生回退规则。
 
 固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。数字启用该选项并将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
+
+## 53. Pager 的自动位置保存（本轮授权）
+
+原有手动快照已包含逻辑位置，但每次页面重建都要求业务代码订阅、保存并重新应用。固定 `CarouselState.Saver` 和 `DefaultPagerState.Saver` 的持久数据只有页码、Float 页内比例和当时的页数。恢复后由当前项目数或循环的 100,000 页取代原计数。
+
+[PagerSaveState](../src/Material3Expressive/Foundation/Input/PagerSaveState.cs) 由应用持有。给 [Carousel](../src/Material3Expressive/Components/Carousel/README.md) 或 [ScrollField](../src/Material3Expressive/Components/ScrollField/README.md) 的 `SavedState` 属性赋值即启用自动保存，计数为零代表尚无有效快照。不同页面使用各自的保存对象。控制器和模板不得保存用户输入、数据项、焦点、指针和运动速度到这个对象。应用负责决定保存位置和是否跨进程持久化。未设置属性的调用方保持原有行为。回退或禁用时使用原 `CapturePosition` 与对应的恢复接口，原有 JSON 格式不变。
