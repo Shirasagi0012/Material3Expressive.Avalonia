@@ -15,6 +15,7 @@ using Material3Expressive.Components;
 using Xunit;
 using TimePicker = Material3Expressive.Components.TimePicker;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -141,14 +142,14 @@ public sealed class TimeSideControlTests
         var picker = Create(false, false, false);
         picker.SetValue(TimePicker.ToggleProperty, new Border { Width = 24, Height = 24 });
         var window = Show(picker);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             using (window.CaptureRenderedFrame()) { }
             var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             var point = pm.TranslatePoint(new Point(x, 24), window)!.Value;
-            Touch(window, touch, 100, RawPointerEventType.TouchBegin, point);
-            Touch(window, touch, 200, RawPointerEventType.TouchEnd, point);
+            touch.Send(100, RawPointerEventType.TouchBegin, point);
+            touch.Send(200, RawPointerEventType.TouchEnd, point);
             Flush(window);
             Assert.Equal(new TimeOnly(expectedHour, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
         }
@@ -161,7 +162,7 @@ public sealed class TimeSideControlTests
         var picker = Create(false, false, false);
         picker.SetValue(TimePicker.ToggleProperty, new Border());
         var window = Show(picker);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             using (window.CaptureRenderedFrame()) { }
@@ -170,17 +171,17 @@ public sealed class TimeSideControlTests
             var outside = pm.TranslatePoint(new Point(-8, 24), window)!.Value;
             var clicks = 0;
             pm.Click += (_, _) => clicks++;
-            Touch(window, touch, 100, RawPointerEventType.TouchBegin, edge);
+            touch.Send(100, RawPointerEventType.TouchBegin, edge);
             Assert.True(pm.IsPressed);
-            Touch(window, touch, 120, RawPointerEventType.TouchCancel, edge);
+            touch.Send(120, RawPointerEventType.TouchCancel, edge);
             Assert.False(pm.IsPressed);
-            Touch(window, touch, 200, RawPointerEventType.TouchBegin, edge);
-            Touch(window, touch, 220, RawPointerEventType.TouchUpdate, outside);
-            Touch(window, touch, 240, RawPointerEventType.TouchEnd, outside);
+            touch.Send(200, RawPointerEventType.TouchBegin, edge);
+            touch.Send(220, RawPointerEventType.TouchUpdate, outside);
+            touch.Send(240, RawPointerEventType.TouchEnd, outside);
             Assert.False(pm.IsPressed);
             Assert.Equal(0, clicks);
-            Touch(window, touch, 300, RawPointerEventType.TouchBegin, edge);
-            Touch(window, touch, 320, RawPointerEventType.TouchEnd, edge);
+            touch.Send(300, RawPointerEventType.TouchBegin, edge);
+            touch.Send(320, RawPointerEventType.TouchEnd, edge);
             Assert.Equal(1, clicks);
             Assert.Equal(new TimeOnly(14, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
         }
@@ -200,7 +201,7 @@ public sealed class TimeSideControlTests
         canvas.Children.Add(sibling);
         sibling.ZIndex = buttonOnTop ? 1 : -1;
         var window = Show(canvas);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
@@ -212,8 +213,8 @@ public sealed class TimeSideControlTests
             var point = canvas.TranslatePoint(edge, window)!.Value;
             var clicks = 0;
             sibling.Click += (_, _) => clicks++;
-            Touch(window, touch, 100, RawPointerEventType.TouchBegin, point);
-            Touch(window, touch, 200, RawPointerEventType.TouchEnd, point);
+            touch.Send(100, RawPointerEventType.TouchBegin, point);
+            touch.Send(200, RawPointerEventType.TouchEnd, point);
             Assert.Equal(1, clicks);
             Assert.Equal(new TimeOnly(2, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
         }
@@ -229,7 +230,7 @@ public sealed class TimeSideControlTests
         var picker = Create(false, false, false);
         picker.SetValue(TimePicker.ToggleProperty, new Border());
         var window = Show(picker);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             var periods = picker.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
@@ -238,18 +239,11 @@ public sealed class TimeSideControlTests
             var point = periods[0].TranslatePoint(new Point(24, y), window)!.Value;
             Button? activated = null;
             foreach (var period in periods) period.Click += (source, _) => activated = (Button?)source;
-            Touch(window, touch, 100, RawPointerEventType.TouchBegin, point);
-            Touch(window, touch, 200, RawPointerEventType.TouchEnd, point);
+            touch.Send(100, RawPointerEventType.TouchBegin, point);
+            touch.Send(200, RawPointerEventType.TouchEnd, point);
             Assert.Same(periods[selected], activated);
         }
         finally { window.Close(); }
-    }
-
-    private static void Touch(Window window, TouchDevice device, ulong time, RawPointerEventType type, Point point)
-    {
-        var impl = window.PlatformImpl!;
-        var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        impl.Input!(new RawTouchEventArgs(device, time, root, type, point, RawInputModifiers.None, 1));
     }
 
     [AvaloniaTheory]

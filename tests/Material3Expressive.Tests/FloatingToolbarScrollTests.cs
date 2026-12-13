@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -26,18 +27,18 @@ public sealed class FloatingToolbarScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, toolbar, viewer) = Show(direction);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             Assert.True(toolbar.IsScrollConnected);
             var state = toolbar.ScrollBehavior!.State;
             Assert.Equal(-80, state.OffsetLimit);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 150);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 150 - distance); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(120, 150));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(120, 150 - distance)); Render(window);
             Assert.Equal(distance - 18, viewer.Offset.Y);
             Assert.Equal(-(float)(distance - 18), state.Offset);
             Assert.Equal(state.Offset, state.ContentOffset);
-            Send(window, touch, 132, RawPointerEventType.TouchCancel, 150 - distance); Render(window);
+            touch.Send(132, RawPointerEventType.TouchCancel, new(120, 150 - distance)); Render(window);
             Frames(clock, window, 0, 1200);
             // The upstream limit tracks rounded placement minus the unrounded state.
             // Reaching it preserves a fractional state while the physical exit is 80 DIP.
@@ -55,12 +56,12 @@ public sealed class FloatingToolbarScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, toolbar, viewer) = Show(FloatingToolbarExitDirection.Bottom);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 150);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 70); Render(window);
-            Send(window, touch, 200, RawPointerEventType.TouchEnd, 70); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(120, 150));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(120, 70)); Render(window);
+            touch.Send(200, RawPointerEventType.TouchEnd, new(120, 70)); Render(window);
             Frames(clock, window, 0, 1200);
             Assert.Equal(62, viewer.Offset.Y);
             Assert.Equal(toolbar.ScrollBehavior!.State.OffsetLimit, toolbar.ScrollBehavior.State.Offset);
@@ -94,15 +95,15 @@ public sealed class FloatingToolbarScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, toolbar, viewer) = Show(FloatingToolbarExitDirection.Bottom);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             var previous = toolbar.ScrollBehavior!;
             var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
             Assert.Equal(18, presenter.VerticalTouchSlop);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 150);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 70); Render(window);
-            Send(window, touch, 132, RawPointerEventType.TouchCancel, 70); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(120, 150));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(120, 70)); Render(window);
+            touch.Send(132, RawPointerEventType.TouchCancel, new(120, 70)); Render(window);
             Frames(clock, window, 0, 64);
             switch (action)
             {
@@ -128,19 +129,19 @@ public sealed class FloatingToolbarScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, toolbar, _) = Show(FloatingToolbarExitDirection.Bottom);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 150);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 70); Render(window);
-            Send(window, touch, 132, RawPointerEventType.TouchCancel, 70); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(120, 150));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(120, 70)); Render(window);
+            touch.Send(132, RawPointerEventType.TouchCancel, new(120, 70)); Render(window);
             Frames(clock, window, 0, 64);
-            Send(window, touch, 200, RawPointerEventType.TouchBegin, 100);
-            Send(window, touch, 216, RawPointerEventType.TouchUpdate, 140); Render(window);
+            touch.Send(200, RawPointerEventType.TouchBegin, new(120, 100));
+            touch.Send(216, RawPointerEventType.TouchUpdate, new(120, 140)); Render(window);
             var interrupted = toolbar.ScrollBehavior!.State.Offset;
             Frames(clock, window, 80, 800);
             Assert.Equal(interrupted, toolbar.ScrollBehavior.State.Offset);
-            Send(window, touch, 1000, RawPointerEventType.TouchCancel, 140); Render(window);
+            touch.Send(1000, RawPointerEventType.TouchCancel, new(120, 140)); Render(window);
             Frames(clock, window, 816, 1808);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
@@ -165,10 +166,6 @@ public sealed class FloatingToolbarScrollTests
         window.Styles.Add(new MaterialTheme()); window.Content = new Grid { Children = { viewer, toolbar } }; window.Show(); Render(window);
         return (window, toolbar, viewer);
     }
-    private static void Send(Window window, TouchDevice device, ulong time, RawPointerEventType type, double y) =>
-        window.PlatformImpl!.Input!(new RawTouchEventArgs(device, time,
-            (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-            type, new Point(120, y), RawInputModifiers.None, 1));
     private static void Render(Window window)
     {
         for (var turn = 0; turn < 4; turn++)

@@ -242,11 +242,6 @@ public sealed class CarouselCases
         }
         if (c.Action.StartsWith("wheel-"))
         {
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
-            var mouse = (IMouseDevice)impl.GetType().GetProperty("MouseDevice")!.GetValue(impl)!;
             for (long time = 16000; time <= 1600000; time += 16000)
             {
                 host.AdvanceTo(time);
@@ -260,8 +255,7 @@ public sealed class CarouselCases
                     if (c.Action == "wheel-start-bound") delta = 3;
                     if (c.Rtl) delta = -delta;
                     var vector = c.Action == "wheel-vertical" ? new Vector(0, -3) : new Vector(delta, 0);
-                    input((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse, (ulong)(1000 + time / 1000), root,
-                        new Point(184, 84), vector, RawInputModifiers.None)!);
+                    host.SendWheel(new Point(184, 84), vector);
                     writer.Record(time, "input", $"wheel {vector}");
                 }
                 host.Frame(time);
@@ -271,11 +265,6 @@ public sealed class CarouselCases
         }
         if (c.Action.StartsWith("touch-"))
         {
-            using var touch = Activator.CreateInstance<TouchDevice>();
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
             for (long time = 16000; time <= 1280000; time += 16000)
             {
                 host.AdvanceTo(time);
@@ -291,8 +280,7 @@ public sealed class CarouselCases
                     if (time == release) distance = 120;
                     var point = new Point(24 + 200 + (c.Rtl ? distance : -distance), 84);
                     var type = time == 16000 ? RawPointerEventType.TouchBegin : time == release ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
-                    input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root,
-                        type, point, RawInputModifiers.None, 1L)!);
+                    host.SendTouch(type, point);
                     writer.Record(time, "input", $"touch {type} ({point.X},{point.Y})");
                 }
                 if (disable) host.Draw(); else host.Frame(time);

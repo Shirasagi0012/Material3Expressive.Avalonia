@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -53,10 +52,6 @@ public sealed class FloatingToolbarScrollCases
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         if (c.Action == "fling-up") { viewer.Offset = new Vector(0, 840); host.Draw(); }
         if (c.Action == "fling-down") { viewer.Offset = new Vector(0, 40); behavior.State.Offset = -60; host.Draw(); }
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var inputRoot = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new ProbePoint("toolbar", "floating-toolbar-scroll", null,
                 [Measurement.Numeric("offset", behavior.State.Offset, "dip"), Measurement.Numeric("limit", behavior.State.OffsetLimit, "dip"),
@@ -83,8 +78,7 @@ public sealed class FloatingToolbarScrollCases
                 var type = time is 16000 or 112000 ? RawPointerEventType.TouchBegin
                     : time == 64000 ? c.Action.StartsWith("fling") ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchCancel
                     : time == 176000 ? RawPointerEventType.TouchCancel : RawPointerEventType.TouchUpdate;
-                input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch,
-                    (ulong)(1000 + time / 1000), inputRoot, type, new Point(140, position), RawInputModifiers.None, 1L)!);
+                host.SendTouch(type, new Point(140, position));
                 writer.Record(time, "input", $"touch {type} (140,{position})"); host.Draw();
             }
             if (time == 112000 && c.Action == "disconnect") { toolbar.ScrollSource = null; writer.Record(time, "mutation", "disconnect source"); }

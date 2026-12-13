@@ -45,7 +45,6 @@ public sealed class TimeSideControlCases
         await using var host = new AvaloniaHost(writer, 420, 260);
         // Fixed Avalonia 12.1.2 marks its raw-input constructors PrivateApi. Keep this
         // probe local instead of enabling private framework APIs for the whole runner.
-        using var touch = Activator.CreateInstance<TouchDevice>();
         CaseDefaults.SetThemeColors(host, c.Dark);
         TemplatedControl picker = c.Kind == "input" ? new TimeInput() : new TimeScroll();
         picker.SetValue(TimePicker.SelectedTimeProperty, new TimeOnly(2, 30));
@@ -95,12 +94,7 @@ public sealed class TimeSideControlCases
             var point = surface.TranslatePoint(new Point(c.Action.EndsWith("edge") ? -3 : 20, 20), host.Window)!.Value;
             if (c.Action.StartsWith("touch-"))
             {
-                var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                    | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-                var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-                var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
-                input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root,
-                    action == "down" ? RawPointerEventType.TouchBegin : RawPointerEventType.TouchEnd, point, RawInputModifiers.None, 1L)!);
+                host.SendTouch(action == "down" ? RawPointerEventType.TouchBegin : RawPointerEventType.TouchEnd, point);
                 writer.Record(time, "input", $"touch {action} ({point.X},{point.Y})");
             }
             else host.Input(action, point);

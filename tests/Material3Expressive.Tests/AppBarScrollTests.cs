@@ -180,8 +180,8 @@ public class AppBarScrollTests
         var bar = new MediumTopAppBar { ScrollBehavior = behavior };
         var scope = new AppBarScrollScope { TopScrollBehavior = behavior, Child = new Scaffold { TopBar = bar } };
         using var clock = new MotionTestClockScope(); var window = Show(scope);
-        using var touch = new TouchDevice();
-        void Send(ulong time, RawPointerEventType type, double y) => window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time, (IInputRoot)window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!, type, new Point(200, y), RawInputModifiers.None, 1));
+        using var touch = new HeadlessTouchInput(window);
+        void Send(ulong time, RawPointerEventType type, double y) => touch.Send(time, type, new Point(200, y));
         try
         {
             using (window.CaptureRenderedFrame()) { } Send(100, RawPointerEventType.TouchBegin, 90); Send(116, RawPointerEventType.TouchUpdate, 58);

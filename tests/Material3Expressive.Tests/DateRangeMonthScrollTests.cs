@@ -14,6 +14,7 @@ using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -255,7 +256,7 @@ public class DateRangeMonthScrollTests
         for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
         var list = picker.GetVisualDescendants().OfType<DateRangeMonthList>().Single();
         using (window.CaptureRenderedFrame()) { }
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         var day = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, new DateOnly(2024, 2, 21)));
         var origin = day.TranslatePoint(new Point(day.Bounds.Width / 2, day.Bounds.Height / 2), window)!.Value;
         Send(100, RawPointerEventType.TouchBegin, 0);
@@ -273,9 +274,7 @@ public class DateRangeMonthScrollTests
         Assert.Equal(0, list.FirstVisibleOffset); Assert.False(list.IsScrollInProgress);
         void Send(ulong time, RawPointerEventType type, double distance)
         {
-            window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time,
-                (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-                type, origin - new Vector(0, distance), RawInputModifiers.None, 1));
+            touch.Send(time, type, origin - new Vector(0, distance));
             clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Flush(window);
         }
     }

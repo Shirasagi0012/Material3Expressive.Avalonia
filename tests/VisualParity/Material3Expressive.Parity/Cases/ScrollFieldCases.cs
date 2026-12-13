@@ -127,11 +127,6 @@ public sealed class ScrollFieldCases
         }
         if (c.Action.StartsWith("wheel-"))
         {
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
-            var mouse = (IMouseDevice)impl.GetType().GetProperty("MouseDevice")!.GetValue(impl)!;
             for (long time = 16000; time <= 960000; time += 16000)
             {
                 host.AdvanceTo(time);
@@ -139,8 +134,7 @@ public sealed class ScrollFieldCases
                 {
                     var delta = c.Action == "wheel-small" ? -.1 : c.Action == "wheel-large" ? -12 : -3;
                     if (c.Action == "wheel-reverse" && time == 48000) delta = 6;
-                    input((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse, (ulong)(1000 + time / 1000), root,
-                        new Point(84, 124), new Vector(0, delta), RawInputModifiers.None)!);
+                    host.SendWheel(new Point(84, 124), new Vector(0, delta));
                     writer.Record(time, "input", $"wheel {delta}");
                 }
                 host.Frame(time);
@@ -150,11 +144,6 @@ public sealed class ScrollFieldCases
         }
         if (c.Action.StartsWith("touch-"))
         {
-            using var touch = Activator.CreateInstance<TouchDevice>();
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
             for (long time = 16000; time <= 1280000; time += 16000)
             {
                 host.AdvanceTo(time);
@@ -177,8 +166,7 @@ public sealed class ScrollFieldCases
                     if (c.Action == "touch-backward") distance = -distance;
                     var point = new Point(84, 124 - distance);
                     var type = time == 16000 ? RawPointerEventType.TouchBegin : time == release ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
-                    input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root,
-                        type, point, RawInputModifiers.None, 1L)!);
+                    host.SendTouch(type, point);
                     writer.Record(time, "input", $"touch {type} ({point.X},{point.Y})");
                 }
                 host.Frame(time);

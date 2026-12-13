@@ -44,11 +44,6 @@ public sealed class TimeScrollInputCases
         host.Mount(picker); host.Frame(0);
         var field = picker.GetVisualDescendants().OfType<ScrollField>().Single(p => p.Name == (c.Minute ? "PART_MinuteScroll" : "PART_HourScroll"));
         var center = field.TranslatePoint(new Point(field.Bounds.Width / 2, field.Bounds.Height / 2), host.Window)!.Value;
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
-        var mouse = (IMouseDevice)impl.GetType().GetProperty("MouseDevice")!.GetValue(impl)!;
         IEnumerable<ProbePoint> Labels()
         {
             if (!c.FixedPeriodColors) yield break;
@@ -86,14 +81,12 @@ public sealed class TimeScrollInputCases
                 {
                     if (time == release) distance = 88;
                     var type = time == 16000 ? RawPointerEventType.TouchBegin : time == release ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
-                    input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root,
-                        type, new Point(center.X, center.Y - distance), RawInputModifiers.None, 1L)!);
+                    host.SendTouch(type, new Point(center.X, center.Y - distance));
                     writer.Record(time, "input", $"touch {type}");
                 }
             }
             if (c.Action == "wheel" && time is 16000 or 32000)
-                input((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse, (ulong)(1000 + time / 1000), root,
-                    center, new Vector(0, -3), RawInputModifiers.None)!);
+                host.SendWheel(center, new Vector(0, -3));
             if (c.Action == "key" && time == 16000)
             {
                 field.Focus();

@@ -14,6 +14,7 @@ using Avalonia.Threading;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -31,7 +32,7 @@ public class PagerNestedScrollTests
         var window = Show(viewer);
         try
         {
-            using var touch = new TouchDevice();
+            using var touch = new HeadlessTouchInput(window);
             clock.SendFrame(TimeSpan.Zero);
             var path = new List<string>();
             void Record(object? sender, PointerEventArgs e) =>
@@ -63,7 +64,7 @@ public class PagerNestedScrollTests
         var window = Show(viewer);
         try
         {
-            using var touch = new TouchDevice();
+            using var touch = new HeadlessTouchInput(window);
             clock.SendFrame(TimeSpan.Zero);
             Send(window, touch, RawPointerEventType.TouchBegin, 100, 100);
             Send(window, touch, RawPointerEventType.TouchUpdate, 116, 65);
@@ -353,11 +354,9 @@ public class PagerNestedScrollTests
             Task.FromResult(OnPostScroll(axis, consumed, available, false));
     }
 
-    private static void Send(Window window, TouchDevice touch, RawPointerEventType type, ulong time, double y)
+    private static void Send(Window window, HeadlessTouchInput touch, RawPointerEventType type, ulong time, double y)
     {
-        window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time,
-            (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-            type, new Point(60, y), RawInputModifiers.None, 1));
+        touch.Send(time, type, new Point(60, y));
         Render(window);
     }
 
