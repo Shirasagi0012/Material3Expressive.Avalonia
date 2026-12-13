@@ -6,6 +6,10 @@ namespace Material3Expressive.Components;
 
 internal sealed class TimePeriodGroup : StackPanel
 {
+    // PeriodToggle uses absolute place(), even in RTL. Only the placement is
+    // physical. Descendant labels still receive LocalLayoutDirection.
+    protected override bool BypassFlowDirectionPolicies => true;
+
     protected override AutomationPeer OnCreateAutomationPeer() => new TimePeriodGroupPeer(this);
 }
 

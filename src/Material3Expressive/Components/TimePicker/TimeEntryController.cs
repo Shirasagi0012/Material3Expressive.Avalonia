@@ -341,6 +341,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                         Text = ":", TextAlignment = TextAlignment.Center, LineHeight = double.NaN,
                         RenderTransform = new TranslateTransform(0, -4)
                     };
+                    TextOptions.SetTextRenderingMode(text, TextRenderingMode.Antialias);
                     text.Classes.Add("time-separator");
                     var separator = new MaterialCenter { Child = text, VerticalAlignment = VerticalAlignment.Top };
                     BindDimension(separator, Control.WidthProperty, kind switch {
@@ -373,8 +374,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             else if (!Is24Hour)
             {
                 var periods = new TimePeriodGroup {
-                    Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical,
-                    FlowDirection = FlowDirection.LeftToRight // HorizontalPeriodToggle uses absolute place(), including RTL.
+                    Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical
                 };
                 MaterialTokenKey<double> periodWidth = _horizontal ? Comp.TimePicker.PeriodSelectorHorizontalContainerWidth : kind switch {
                     TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorContainerWidth,

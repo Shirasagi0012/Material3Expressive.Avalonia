@@ -189,6 +189,10 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ### 时段释放帧与 RTL
 
+本轮授权把时段组的绝对放置和文字方向分开。以往为了 `place()` 固定整棵子树为 LTR，导致标签无法继承 RTL。现在仅由 `TimePeriodGroup` 和 `MaterialCenter` 在布置时绕开二次镜像，标签继续继承方向。回退可恢复时段组的局部 LTR。冒号与数字共用灰度抗锯齿。若模板有单独的方向需求，仍可显式设置。
+
+`time-scroll-input.key.12h.rtl.fixed`、`touch.12h.rtl.fixed` 使用声明顺序定位小时，另读时段和分隔符的边界、字号、字重与基线。两组 36 帧均在原图像容差内。保留两组默认色对照，原始时间和选项读数相同，默认 `PrimaryContainer` 和 `OnPrimaryContainer` 的色盘差异仍可见。
+
 本轮授权保留原生 ToggleButton.IsChecked 和 UIA SelectionItem 的同步值。两个侧栏共享时段按钮的构建和状态来源。
 `time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，
 参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，

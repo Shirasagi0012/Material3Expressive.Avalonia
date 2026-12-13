@@ -43,8 +43,7 @@ public sealed class TimePickerPointerCases
         {
             // Explicit matching inputs for this component; the default-platform-theme case
             // retains the separate baseline-font/color comparison rather than hiding it.
-            host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse("#EADDFF");
-            host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse("#21005D");
+            CaseDefaults.SetPrimaryContainerColors(host, false);
             host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
             host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Colors.White;
         }

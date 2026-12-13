@@ -15,6 +15,14 @@ public static class CaseDefaults
         return new Grid { Children = { control } };
     }
 
+    // Material3 lightColorScheme / darkColorScheme. Keep native-palette
+    // scenarios distinct and opt in only when the reference uses these roles.
+    internal static void SetPrimaryContainerColors(AvaloniaHost host, bool dark)
+    {
+        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(dark ? "#4F378B" : "#EADDFF");
+        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(dark ? "#EADDFF" : "#21005D");
+    }
+
     public static void SetThemeColors(AvaloniaHost host, bool dark)
     {
         host.Window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;

@@ -8,6 +8,10 @@ namespace Material3Expressive.Foundation;
 /// toward positive infinity, whereas native Center alignment rounds to even.</summary>
 internal sealed class MaterialCenter : Decorator
 {
+    // BiasAlignment rounds the physical center after resolving direction. A
+    // parent mirror would turn the +0.5 px tie into -0.5 px for an RTL child.
+    protected override bool BypassFlowDirectionPolicies => true;
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (Child is not { } child) return finalSize;
