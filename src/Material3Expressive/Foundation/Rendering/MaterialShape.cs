@@ -124,7 +124,12 @@ internal static class ShapeGeometry
         using var source = string.IsNullOrWhiteSpace(data) ? new SKPath() : SKPath.ParseSvgPathData(data)
             ?? throw new InvalidOperationException("Unable to read the material shape path.");
         source.FillType = geometry.FillRule == FillRule.EvenOdd ? SKPathFillType.EvenOdd : SKPathFillType.Winding;
-        var matrix = (geometry.Transform?.Value ?? Matrix.Identity) * Matrix.CreateScale(density, density);
+        return Transform(source, geometry.Transform?.Value ?? Matrix.Identity, density);
+    }
+
+    internal static SKPath Transform(SKPath source, Matrix transform, float density)
+    {
+        var matrix = transform * Matrix.CreateScale(density, density);
         using var builder = new SKPathBuilder();
         builder.AddPath(source, new SKMatrix((float)matrix.M11, (float)matrix.M21, (float)matrix.M31,
             (float)matrix.M12, (float)matrix.M22, (float)matrix.M32, 0, 0, 1));

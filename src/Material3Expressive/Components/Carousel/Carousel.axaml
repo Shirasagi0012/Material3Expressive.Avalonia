@@ -48,7 +48,7 @@
                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
             </m3:CarouselMask>
             <Canvas IsHitTestVisible="False" FlowDirection="LeftToRight">
-              <m3:SurfaceOutline x:Name="PART_Outline" UsePathOutline="True"
+              <m3:MultiAspectOutline x:Name="PART_Outline" UsePathOutline="True"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
             </Canvas>
           </Panel>

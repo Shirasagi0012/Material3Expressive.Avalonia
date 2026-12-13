@@ -90,9 +90,9 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 `CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。本轮授权的 `SavedState` 以 [PagerSaveState](../../Foundation/Input/PagerSaveState.cs) 保存同一份数据及当前页数。空集合、无效视口和待恢复期间禁止覆写，恢复仍由 `CarouselPanel` 根据首个有效策略定位。
 
-MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
+MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。固定版的绘制视差不改变 semantics 和输入坐标。合成路径只平移内容的合成视觉，UI 侧裁剪保留最近位置供命中。原生及显式 DrawInfo 路径的内容变换继续参与命中。
 
-MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。
+MultiAspect 自动接入主题的物理平滑滚动及原生视口。Catalog 与 `multi-aspect-carousel.smooth` 使用前者，原有双端场景保留独立的 ScrollContentPresenter 对照。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。
 
 ### 预取（本轮授权）
 
@@ -110,7 +110,11 @@ Core 的 `PrefetchScheduler.skiko.kt` 在桌面委托给 `NoOpPlatformPrefetchSc
 
 经典三变体作为父级和子级均接入[分页的嵌套滚动](../../../../docs/DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。
 
-**尚未实现**：SmoothScroll 合成线程遮罩接入。
+[本轮授权的合成接线](../../../../docs/DECISIONS.md#58-物理滚动的同步遮罩本轮授权)使用内容根相对位置、边距和缩放，两个线程共用 MaskLayout.At。MultiAspectOutline 的轮廓算法和 SurfaceOutline 共用 PathBorderMask。边框缓存跟随挂载期，显式 DrawInfo 后恢复自动模式仍可复用先前的大位图。沿曲线先给 Alpha8 着色再采样，反转操作会使 Fan 的 RTL 边缘色差达到 5。模板替换、属性变更、卸载或显式 DrawInfo 解除订阅。
+
+固定版 LazyListMeasure 和 LazyGridMeasure 在项末尾的正间隔仍可见时保留该项。StackPanel 与 Grid 分别用子项和行列判断末端。负间隔由上游 minOffset 抵消。自定义排列及逻辑视口可用显式 DrawInfo。
+
+
 滚轮算法和设备元数据边界见[桌面滚轮决定](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)。
 
 **未经验证**：实际触屏、精确滚轮／触控板硬件、辅助技术、跨平台栅格、非均匀/非纯色描边以及第三方虚拟化宿主的适配。双端失败如实保留，不修改基准或容差。

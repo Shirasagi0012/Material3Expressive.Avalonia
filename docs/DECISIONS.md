@@ -548,3 +548,13 @@ Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，�
 应用栏作用域、底部面板与下拉刷新直接接收纵向分发。由现有行为决定各自的预消费、后消费和吸附，自动分发只在边界换算单位。固定 AndroidX/Core `SearchBar.kt` 在非反转布局中只要截断后的偏移发生变化就消费整笔，下一笔才进入正文，区别于按实际位移消费的底部面板。与正文并列的浮动工具栏由应用在合适的父级显式接入。各组件原有的 `IsScrollConnected` 仍只反映物理视口接线。
 
 物理 `ScrollViewer` 可通过现有 Offset 属性接收剩余量，其原生滚动与其他物理视口间的既有关系不变。按行等逻辑单位滚动的视口没有通用的物理换算，需提供自己的连接。日历纵列与接收余速的物理视口共用 [默认衰减](../src/Material3Expressive/Foundation/Input/ScrollDecay.cs)。原有调用方无需迁移。回退到本控件独立消费可在控件或祖先上设置 `MaterialScrollInput.NestedScrollEnabled="False"`。示例见[桌面输入](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)。
+
+## 58. 物理滚动的同步遮罩（本轮授权）
+
+原先为避免 UI 布局滞后，Catalog 以局部模板绕过 SmoothScroll。固定两端 MultiAspectCarousel.kt 在绘制时读取同一位置。SmoothScroll 主动限制布局频率，移动速度和位置由合成线程持有。只从 LayoutUpdated 读 TranslatePoint 会把两个时刻的坐标放在一帧。
+
+[InteractionTracker](../modules/SmoothScroll.Avalonia/src/SmoothScroll.Avalonia.Interaction/InteractionTracker.cs) 的 ObserveComposition 可独立订阅和释放物理位置与缩放。它不改变输入所有者。[ScrollPresenter.TryBindScrollMask](../modules/SmoothScroll.Avalonia/src/SmoothScroll.Avalonia.Controls/ScrollPresenter.Mask.cs) 将同一位置投影到专用裁剪层与内容层，调用方只能传入数值和不读取 UI 对象的轮廓生成函数。模板必须保留内容的合成 Translation 给该绑定。UI 仍更新命中快照。逻辑滚动没有物理位置，不建立绑定。
+
+Avalonia 12.1.5 没有可动画的 Clip setter。直接设置服务器属性后需通过该版本 ServerCompositionVisual.OnFieldsDeserialized 标记失效。这项内部依赖限于已开启私有接口的 SmoothScroll 控件模块。升级要用 `PhysicalMaskAndParallaxFollowTheSameFrame` 检查非布局帧、命中和释放后的像素，不能只检查编译。平台提供公开的等价更新后删除该访问器。
+
+[轮播](../src/Material3Expressive/Components/Carousel/README.md) 是首个调用方。内置形状捕获不可变参数，两个线程使用同一轮廓生成代码。第三方 MaterialShape 可能读取 UI 属性，任意画刷也可能引用控件，因此继续在 UI 接收物理位置后重绘。原生模板和布局给定的 DrawInfo 都可独立使用，也是回退入口。

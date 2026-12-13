@@ -10,7 +10,7 @@ namespace Material3Expressive.Components;
 
 // Border.kt drawRoundRectBorder / createRoundRectPath. Nonuniform thickness retains
 // Avalonia's native drawing path; neither branch contributes padding to Surface content.
-internal sealed class SurfaceOutline : Control
+internal class SurfaceOutline : Control
 {
     public static readonly StyledProperty<IBrush?> BorderBrushProperty = Border.BorderBrushProperty.AddOwner<SurfaceOutline>();
     public IBrush? BorderBrush { get => GetValue(BorderBrushProperty); set => SetValue(BorderBrushProperty, value); }

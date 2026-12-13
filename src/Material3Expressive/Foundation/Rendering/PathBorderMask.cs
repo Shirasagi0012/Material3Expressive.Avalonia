@@ -14,6 +14,12 @@ internal sealed class PathBorderMask : IDisposable
     private SKBitmap? _bitmap;
     internal WriteableBitmap Update(Size size, Point origin, CornerRadius corners, float stroke, float density, bool fill, Size layoutSize, Color color)
     {
+        using var path = RoundedPath(size, origin, corners, density);
+        return Update(path, stroke, density, fill, layoutSize, color);
+    }
+
+    internal static SKPath RoundedPath(Size size, Point origin, CornerRadius corners, float density)
+    {
         var width = (float)size.Width * density;
         var height = (float)size.Height * density;
         var left = (float)origin.X * density;
@@ -26,12 +32,42 @@ internal sealed class PathBorderMask : IDisposable
              new((float)corners.BottomLeft * density, (float)corners.BottomLeft * density)]);
         using var builder = new SKPathBuilder();
         builder.AddRoundRect(rounded, SKPathDirection.Clockwise);
-        using var path = builder.Detach();
-        return Update(path, stroke, density, fill, layoutSize, color);
+        return builder.Detach();
     }
 
     // The caller owns the physical-pixel path. Focus borders additionally erase the inset stroke.
     internal WriteableBitmap Update(SKPath path, float stroke, float density, bool fill, Size layoutSize, Color color, float inset = 0, bool eraseInset = false)
+    {
+        var bitmap = Rasterize(path, stroke, density, fill, layoutSize, inset, eraseInset);
+        var result = new WriteableBitmap(new PixelSize(bitmap.Width, bitmap.Height), new Vector(96 * density, 96 * density), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var target = result.Lock();
+        Tint(bitmap, color, target.Address, target.RowBytes);
+        return result;
+    }
+
+    internal static void Tint(SKBitmap bitmap, Color color, IntPtr address, int stride)
+    {
+        var alpha = new byte[bitmap.RowBytes];
+        var row = new byte[bitmap.Width * 4];
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            Marshal.Copy(bitmap.GetPixels() + y * bitmap.RowBytes, alpha, 0, alpha.Length);
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                var a = (byte)((alpha[x] * color.A + 127) / 255);
+                row[x * 4] = (byte)((color.B * a + 127) / 255);
+                row[x * 4 + 1] = (byte)((color.G * a + 127) / 255);
+                row[x * 4 + 2] = (byte)((color.R * a + 127) / 255);
+                row[x * 4 + 3] = a;
+            }
+            Marshal.Copy(row, 0, address + y * stride, row.Length);
+        }
+    }
+
+    // The mask is owned by this cache. The UI copies it into a WriteableBitmap.
+    // Compositor drawing tints the same alpha into its own premultiplied bitmap.
+    internal SKBitmap Rasterize(SKPath path, float stroke, float density, bool fill, Size layoutSize,
+        float inset = 0, bool eraseInset = false)
     {
         var bounds = path.Bounds;
         var width = bounds.Width;
@@ -77,24 +113,9 @@ internal sealed class PathBorderMask : IDisposable
             canvas.DrawPath(inverse, paint);
         }
         canvas.Flush();
-        var result = new WriteableBitmap(new PixelSize(bitmap.Width, bitmap.Height), new Vector(96 * density, 96 * density), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var target = result.Lock();
-        var alpha = new byte[bitmap.RowBytes];
-        var row = new byte[bitmap.Width * 4];
-        for (var y = 0; y < bitmap.Height; y++)
-        {
-            Marshal.Copy(bitmap.GetPixels() + y * bitmap.RowBytes, alpha, 0, alpha.Length);
-            for (var x = 0; x < bitmap.Width; x++)
-            {
-                var a = (byte)((alpha[x] * color.A + 127) / 255);
-                row[x * 4] = (byte)((color.B * a + 127) / 255);
-                row[x * 4 + 1] = (byte)((color.G * a + 127) / 255);
-                row[x * 4 + 2] = (byte)((color.R * a + 127) / 255);
-                row[x * 4 + 3] = a;
-            }
-            Marshal.Copy(row, 0, target.Address + y * target.RowBytes, row.Length);
-        }
-        return result;
+        bitmap.NotifyPixelsChanged();
+        return bitmap;
     }
+
     public void Dispose() { _bitmap?.Dispose(); _bitmap = null; }
 }
