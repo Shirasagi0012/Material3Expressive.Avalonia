@@ -58,6 +58,7 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
   状态替换、模板替换和卸载结束本次呈现及动画；owner 动画作用域重建时重新连接呈现与遮罩。
   模板完成 attach/detach 后再将内容移入 Popup。
 - 模态内容预消费的 top inset 是 offset 物理像素取整数，再与祖先已消费值逐侧取最大；默认 TonalElevation 为 0。
+  固定版 ModalBottomSheet 将正文与遮罩设为同一遍历组，Scrim 的 traversalIndex 为 1。原模板按绘制顺序声明，导致 ControlAutomationPeer 先读关闭动作。本轮授权下将 PART_Scrim 声明在正文后，ZIndex=-1 保持其绘制及命中位置。自定义模板可按此顺序迁移，恢复原声明顺序和默认 ZIndex 即可回退。见 SheetPrecedesScrimInAutomationWhileTheScrimStaysBehindForInput。
   ScrimColor=null 省略遮罩绘制与点击，透明色仍可点击。点击开关不影响 Escape；CloseSheet 来自固定 Core 的 86 份本地化表。
 - 遮罩目标在状态写入后的下一重组帧合并，使用 DefaultEffects。固定两端 `AnimateAsState.kt` 的
   `restartAnimation` 先取消旧 job 再 animateTo，旧任务会清除速度和 LastFrameTime；本地使用既有 Animatable 的

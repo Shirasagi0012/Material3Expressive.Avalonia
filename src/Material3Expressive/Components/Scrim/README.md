@@ -23,7 +23,7 @@
 
 ## 内容槽与定制
 
-没有内容槽。将需要覆盖的内容与 Scrim 放在同一个 Grid，浮层正文放在 Scrim 后面。
+没有内容槽。将需要覆盖的内容与 Scrim 放在同一个 Grid。希望辅助技术先读浮层正文时，依次声明背景、正文和 Scrim，给正文设置 `ZIndex="1"`，让正文绘制在遮罩上方并优先接收输入。
 装饰遮罩使用 `IsDismissEnabled=False`，使背景仍可操作。
 可通过 `MaterialTokens.Comp.Scrim.ContainerColor` 改变默认色；清除本地 Color 恢复主题值。
 
