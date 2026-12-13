@@ -60,7 +60,10 @@ internal sealed record EnterExitEffects
         };
     }
 
-    internal static SpringSpec<T> Spring<T>() => new(stiffness: 400);
+    internal static SpringSpec<T> Spring<T>() => new(stiffness: Runtime.Spring.StiffnessMediumLow)
+    {
+        UseLayoutThreshold = true
+    };
 
     internal static double Finite(double value) =>
         Double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));

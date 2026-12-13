@@ -32,6 +32,10 @@ public static class VisibilityThresholds
     public static readonly Point Point = new(Dip, Dip);
     public static readonly Vector Vector = new(Dip, Dip);
     public static readonly Size Size = new(Dip, Dip);
+    internal static bool IsPixelLayout<T>(ITwoWayConverter<T> converter)
+        => converter is SizeConverter { LayoutScale: > 0 } or VectorConverter { LayoutScale: > 0 };
+
+    internal static Vector IntOffset(double scale) => new(1 / scale, 1 / scale);
     internal static Size IntSize(double scale) => new(1 / scale, 1 / scale);
     /// <summary>Each edge has a Dip threshold; zero width/height encode equal opposite edges.</summary>
     public static readonly Rect Rect = new(Dip, Dip, 0, 0);
@@ -51,6 +55,7 @@ public static class VisibilityThresholds
             FloatConverter => Float,
             Int32Converter => Int32,
             PointConverter => Point,
+            VectorConverter { LayoutScale: > 0 } layout => IntOffset(layout.LayoutScale),
             VectorConverter => Vector,
             SizeConverter { LayoutScale: > 0 } layout => IntSize(layout.LayoutScale),
             SizeConverter => Size,

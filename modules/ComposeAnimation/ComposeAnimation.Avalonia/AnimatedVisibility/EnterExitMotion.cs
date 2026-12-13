@@ -15,6 +15,7 @@ internal sealed class EnterExitMotion : IDisposable
     private readonly Transition<EnterExitState>.DeferredAnimation<double> _scaleAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Point> _transformOriginAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Vector> _slideOffsetAnimation;
+    private readonly VectorConverter _offsetConverter = new();
     private readonly SizeConverter _sizeConverter = new();
     private readonly Transition<EnterExitState>.DeferredAnimation<Size> _sizeAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Vector> _alignmentOffsetAnimation;
@@ -62,9 +63,9 @@ internal sealed class EnterExitMotion : IDisposable
         _opacityAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} alpha");
         _scaleAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} scale");
         _transformOriginAnimation = Transition.CreateDeferredAnimation(new PointConverter(), $"{label} origin");
-        _slideOffsetAnimation = Transition.CreateDeferredAnimation(new VectorConverter(), $"{label} offset");
+        _slideOffsetAnimation = Transition.CreateDeferredAnimation(_offsetConverter, $"{label} offset");
         _sizeAnimation = Transition.CreateDeferredAnimation(_sizeConverter, $"{label} size");
-        _alignmentOffsetAnimation = Transition.CreateDeferredAnimation(new VectorConverter(), $"{label} alignment offset");
+        _alignmentOffsetAnimation = Transition.CreateDeferredAnimation(_offsetConverter, $"{label} alignment offset");
         _scopeRegistration = scope.Own(this);
         _phase = ReadPhase();
         Transition.TargetChanging += PrepareConfiguration;
@@ -123,7 +124,7 @@ internal sealed class EnterExitMotion : IDisposable
         bool useLayoutRounding)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _sizeConverter.LayoutScale = useLayoutRounding ? layoutScale : 0;
+        _sizeConverter.LayoutScale = _offsetConverter.LayoutScale = useLayoutRounding ? layoutScale : 0;
         _referenceContentSize = targetContentSize ?? measuredContentSize;
         UpdateActiveEffects();
 
@@ -162,11 +163,13 @@ internal sealed class EnterExitMotion : IDisposable
                     : _activeExit.Scale?.Origin ?? _activeEnter.Scale?.Origin
             } ?? RelativePoint.Center)));
 
+        SpringSpec<Vector> DefaultOffsetSpring() => new(stiffness: Spring.StiffnessMediumLow,
+            visibilityThreshold: VisibilityThresholds.IntOffset(layoutScale)) { UseFloatPrecision = true };
+
         _slideOffset = Observe(_slideOffsetAnimation.Animate(
             segment => (IsEntering(segment) ? _activeEnter.Slide?.Spec
                 : IsExiting(segment) ? _activeExit.Slide?.Spec
-                : null) ?? new SpringSpec<Vector>(stiffness: Spring.StiffnessMediumLow,
-                    visibilityThreshold: new Vector(1 / layoutScale, 1 / layoutScale)),
+                : null) ?? DefaultOffsetSpring(),
             state => Checked(state switch {
                 EnterExitState.PreEnter => _activeEnter.Slide?.Offset(_referenceContentSize) ?? default,
                 EnterExitState.PostExit => _activeExit.Slide?.Offset(_referenceContentSize) ?? default,
@@ -183,7 +186,7 @@ internal sealed class EnterExitMotion : IDisposable
                         { UseFloatPrecision = true }, SizeByState));
 
         _alignmentOffset =
-            Observe(_alignmentOffsetAnimation.Animate(_ => EnterExitEffects.Spring<Vector>(), AlignmentOffsetByState));
+            Observe(_alignmentOffsetAnimation.Animate(_ => DefaultOffsetSpring(), AlignmentOffsetByState));
 
         TransitionPreparationLease? preparation = _configurationPreparation;
         _configurationPreparation = null;
@@ -265,11 +268,11 @@ internal sealed class EnterExitMotion : IDisposable
             _referenceContentSize.Width == 0 ? 0 : origin.Point.X / _referenceContentSize.Width,
             _referenceContentSize.Height == 0 ? 0 : origin.Point.Y / _referenceContentSize.Height);
 
-    private static Vector Checked(Vector offset)
+    private Vector Checked(Vector offset)
     {
         EnterExitEffects.Finite(offset.X);
         EnterExitEffects.Finite(offset.Y);
-        return offset;
+        return _offsetConverter.Project(offset);
     }
 
     internal Size GetAnimatedSize(Size measuredContentSize)

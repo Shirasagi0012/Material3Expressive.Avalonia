@@ -238,8 +238,10 @@ RequiresFullOpacityHandling 的临时设置。应用若希望逐项独立淡入�
 旧版只在布局末尾取整，反向时可多一像素。现在启用 `UseLayoutRounding` 时，尺寸通道先取整，
 再由 `EnterExitTransition.kt` 对齐内部内容。速度向量保持连续。PostExit 返回 Visible 的
 默认尺寸弹簧使用 stiffness 400、阈值 1px。中断 tween 时由 Transition 根据当前密度选用 1px 阈值，
-使用与 FloatSpringSpec 相同的整数毫秒采样。普通 `SizeConverter` 及其他 Size 动画仍使用连续 DIP。
-需要连续尺寸时，将目标视图的 `UseLayoutRounding` 设为 false。
+使用与 FloatSpringSpec 相同的整数毫秒采样。滑入、滑出和中断对齐偏移遵循有符号的 IntOffset，
+半像素向正无穷取整。内置滑动与伸缩弹簧在已知密度后使用 1px 阈值，旧的通用阈值可能延长结束时间。
+显式设置的规格保持原阈值。使用 `new SpringSpec<Vector>(stiffness: 400)` 或相应的 Size 规格可恢复原阈值。
+普通 `SizeConverter` 及 `VectorConverter` 仍使用连续 DIP。需要连续尺寸和偏移时，将目标视图的 `UseLayoutRounding` 设为 false。
 
 `TargetCommitPhase=AfterFrame` 控制 Visible 的提交。所有模式下子项直接重测都能立即更新尺寸目标。
 更换槽内容并延续过渡时，保持宿主的 Content 为同一个 ContentPresenter，换其 Content。需要旧段先采样时，

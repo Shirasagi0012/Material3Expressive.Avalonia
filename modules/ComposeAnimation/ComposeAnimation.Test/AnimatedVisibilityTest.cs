@@ -512,6 +512,44 @@ public class AnimatedVisibilityTest
         f.Finish();
     });
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(4)]
+    public void DefaultLayoutEffectsUseOnePhysicalPixelWithoutChangingExplicitSprings(double scale)
+    {
+        var offset = new VectorConverter { LayoutScale = scale };
+        var size = new SizeConverter { LayoutScale = scale };
+        var expected = new Runtime.FloatSpringSpec(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow,
+            visibilityThreshold: 1, singlePrecision: true).GetDuration(100 * scale, 0, 0);
+        Assert.Equal(expected, new SlideIn().Spec.Vectorize(offset).GetDuration([-100, 0], [0, 0], [0, 0]));
+        Assert.Equal(expected, new ShrinkOut().Spec.Vectorize(size).GetDuration([100, 0], [0, 0], [0, 0]));
+        var custom = new SpringSpec<Vector>(stiffness: 400);
+        var slide = new SlideOut { Spec = custom };
+        Assert.Equal(custom.Vectorize(new VectorConverter()).GetDuration([100, 0], [0, 0], [0, 0]),
+            slide.Spec.Vectorize(offset).GetDuration([100, 0], [0, 0], [0, 0]));
+    }
+
+    [Theory]
+    [InlineData(true, -4, 5)]
+    [InlineData(false, -4.5, 4.5)]
+    public Task SlideProjectsSignedOffsetsBeforePlacementOnlyWhenRoundingIsEnabled(
+        bool round, double expectedX, double expectedY) => OnUi(() =>
+    {
+        // VectorConverters.kt IntOffset fastRoundToInt rounds half pixels toward positive infinity.
+        var host = Host(true);
+        host.UseLayoutRounding = round;
+        host.Exit = new SlideOut { TargetOffset = new Vector(-9, 9), Spec = Tween<Vector>() };
+        using var f = new Fixture(host);
+        host.Visible = false;
+        f.Step(16);
+        f.Step(50);
+        var transform = Assert.IsType<MatrixTransform>(Layer(host).Surface.RenderTransform);
+        Assert.Equal(expectedX, transform.Matrix.M31, 5);
+        Assert.Equal(expectedY, transform.Matrix.M32, 5);
+        f.Finish();
+    });
+
     private sealed class RecordingControl : Control
     {
         public Size LastConstraint { get; private set; }
