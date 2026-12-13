@@ -101,6 +101,8 @@
 | 同帧悬停、按下与 Label 挂载 | `cd535cbe` 先复现 8 处过早开闭。`4d5b11a3` 保留交互身份和外部点击的清除顺序，改在组合帧挂载。13 项通过，双向 22 个采样逐像素一致，原生滑块横纵各 13 次挂载一致。变换另验 20 帧，图像一致，4 个旋转外接框仍有约 0.000003 DIP 的浮点差。[边界](../src/Material3Expressive/Components/Tooltip/INTERNALS.md) |
 | 聚焦拇指的约束与轨道间隙 | `edf8aa30` 采集真实回报尺寸，`3874fa8b` 统一两种滑块的焦点测量和变更回调。16 项通过，单值横纵紧、松约束 52 帧全等，范围含自定义与零间隙 30 帧在原容差内。`334b56c8` 保留原生焦点事件，消除松开后的半宽残留。原生数值契约保留，原始轨道边缘仍有差异，重设同值后横纵 8 帧全等。[迁移](../src/Material3Expressive/Components/Slider/README.md#内缩焦点环) |
 | 单独运行原生控件用例偶发找不到主题 | `e3f04e9d` 依据 Avalonia 12.1.5 程序集名前缀匹配，替换 87 处完整主题查找。单独启动原生 Slider 输入对照由 7/8 到 8/8。公开 URI、独立样式及装配 8 项通过。强类型接入前后两组 23 张 Avalonia 图像哈希相同。[规则](ARCHITECTURE.md#token-与主题资源系统) |
+| 滑块拇指换源、禁用与释放 | `c23e9654` 修复命中区域更新后悬停残留，13 项通过。`fc1e7ef7` 将组合撤销和普通用户取消分开，去掉父级重复的交互回放，22 + 17 项通过。6 条生命周期轨迹 34 张图全等。增加帧间探针后，7 组 58 张图有 56 张在原容差内，余下是释放请求时的尺寸和禁用请求时的颜色。失焦、退出与取消仍即时通知，下一组合帧对齐。[时序](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
+| 扩展浮动按钮的受限宽度与反向 | `d76086ae` 加入实际内容尺寸探针与 RTL 宿主修正。`104fafb0` 修复内容测量、间隔和标签裁剪。19 项通过，双向 12 组 66 张图在原容差内，外框、图标和标签读数相同。[依据](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 
 ### 两条独立修改路径
 
@@ -115,8 +117,7 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **滑块的状态反馈** | RangeSlider 的拇指换源、禁用和释放时序按输入帧与下一帧分开复核。[Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
-| **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
+| **提示条的轮廓与基线** | Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
 
