@@ -8,7 +8,7 @@ namespace Material3Expressive.Components;
 public enum MenuColorStyle { Standard, Vibrant }
 
 /// <summary>Appearance and interaction options for native menus using Material themes.</summary>
-public static class MenuAppearance
+public static partial class MenuAppearance
 {
     public static readonly AttachedProperty<object?> LeadingIconProperty =
         AvaloniaProperty.RegisterAttached<ComboBoxItem, object?>("LeadingIcon", typeof(MenuAppearance));
@@ -100,6 +100,7 @@ public static class MenuAppearance
 
     static MenuAppearance()
     {
+        ActivateOnF10Property.Changed.AddClassHandler<Menu>(UpdateF10Activation);
         ColorStyleProperty.Changed.AddClassHandler<MenuFlyout>((flyout, _) =>
         {
             // Flyout is not in the presenter's inheritance tree. Bridge the actual native

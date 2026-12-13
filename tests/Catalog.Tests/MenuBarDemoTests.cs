@@ -13,9 +13,10 @@ namespace Catalog.Tests;
 public sealed class MenuBarDemoTests
 {
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AltActivatesTheFileMenuInTheDemo(bool contained)
+    [InlineData(false, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt)]
+    [InlineData(true, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt)]
+    [InlineData(true, Key.F10, PhysicalKey.F10, RawInputModifiers.None)]
+    public void KeyboardActivatesTheFileMenuInTheDemo(bool contained, Key key, PhysicalKey physical, RawInputModifiers modifiers)
     {
         var window = new MenuBarDemo();
         try
@@ -30,8 +31,8 @@ public sealed class MenuBarDemoTests
             Assert.Equal(contained ? new Thickness(4, 0) : default, bar.Padding);
             if (contained) Assert.Same(window.FindResource("MaterialContainedMenuBarTheme"), bar.Theme);
             var file = window.GetLogicalDescendants().OfType<MenuItem>().Single(i => Equals(i.Header, "_File"));
-            window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
-            window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            window.KeyPress(key, modifiers, physical, null);
+            window.KeyRelease(key, RawInputModifiers.None, physical, null);
             Dispatcher.UIThread.RunJobs();
             Assert.Same(file, window.FocusManager!.GetFocusedElement());
         }

@@ -10,7 +10,7 @@
   </Window.Styles>
   <DockPanel x:Name="Root">
     <!-- A typical application menu bar. Alt activates it; underscores mark access keys. -->
-    <Menu DockPanel.Dock="Top" Classes.contained="{Binding #ContainedToggle.IsChecked}">
+    <Menu DockPanel.Dock="Top" m3:MenuAppearance.ActivateOnF10="True" Classes.contained="{Binding #ContainedToggle.IsChecked}">
       <MenuItem Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" />
         <MenuItem Header="_Open…" InputGesture="Ctrl+O" />
@@ -66,7 +66,7 @@
         <ToggleSwitch x:Name="RtlToggle" Content="RTL" />
       </StackPanel>
       <TextBlock TextWrapping="Wrap" m3:MaterialText.Style="{m3:Typography BodyMedium}"
-                 Text="Switch between transparent and contained backgrounds. The 40 DIP item sits in a 48 DIP touch target in both themes. Press Alt and navigate with the arrow keys, Enter and Esc. Alt+F opens File." />
+                 Text="Switch between transparent and contained backgrounds. The 40 DIP item sits in a 48 DIP touch target in both themes. Press Alt or F10 and navigate with the arrow keys, Enter and Esc. Alt+F opens File." />
     </StackPanel>
   </DockPanel>
 </Window>

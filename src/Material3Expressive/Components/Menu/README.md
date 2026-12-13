@@ -220,7 +220,10 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。平台系统 inset 和预测返回尚未提供。
 原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的开闭动画仅覆盖顶级弹层，
 子菜单开闭动画及原生 flyout 的组级形变尚未提供。普通 MenuFlyout 保留原有静态弹层。
-菜单栏沿用 Alt 访问键与方向键，当前原生版本的 F10 激活尚未实现。菜单栏主题的维护状态见 [INTERNALS.md](INTERNALS.md)。
+菜单栏沿用原生 Alt、访问键和方向键。本轮授权增加可选的 F10 激活，在主菜单设置
+`<Menu m3:MenuAppearance.ActivateOnF10="True">` 即可。按下并松开 F10 进入菜单，再次按 F10 或 Escape 退出。
+焦点仍在菜单内时返回原控件。已处理的按键、应用 KeyBinding、Shift+F10 和其他弹层内的输入保持原行为。
+默认值为 False，清除此属性即可停用。
 
 [MenuDemo](../../../Material3Expressive.Catalog/MenuDemo.axaml)展示独立和原生菜单，[MenuBarDemo](../../../Material3Expressive.Catalog/MenuBarDemo.axaml)展示菜单栏。
 内部机制、已确认适配和验证范围见 [INTERNALS.md](INTERNALS.md)。

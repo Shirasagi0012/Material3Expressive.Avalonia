@@ -245,3 +245,11 @@ MotionPresenter 现在只在占用 Popup 的独立父层期间启用整体透明
 共 44 张 4× 截图中 32 张完全相同，12 张在原容差内。alpha、scale、呈现、展开、激活和局部尺寸相同。
 变换后外框有 18 个读数保留 Float 与 Double 的差别，最大 0.00000954 DIP。
 本轮接受此数值精度差异，比较器仍报告 different。
+
+### 菜单栏键盘激活（本轮授权）
+
+固定 Avalonia 12.1.5 的 IMainMenu.Open 提及 Alt 与 F10，AccessKeyHandler.OnPreviewKeyUp 仅处理左右 Alt。
+以往全交给原生处理，导致 F10 没有入口。桌面应用可能已有 F10 命令，故 `MenuAppearance.ActivateOnF10` 默认关闭。
+启用后只在同一 Popup 宿主内、未处理且无修饰的按下和抬起成对出现时切换。调用原生 Menu.Open / Close，
+项目选择、导航、子菜单和激活仍由 DefaultMenuInteractionHandler 处理。关闭时撤销访问键显示贡献，
+卸载或禁用时释放窗口订阅。库回归覆盖已有 KeyBinding、长按与重挂，示例在启用 F10 的同时验证原生 Alt。
