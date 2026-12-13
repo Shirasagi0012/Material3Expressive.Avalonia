@@ -14,7 +14,11 @@
 
 两种布局共享同一个策略类型，各布局的角色标记独立。应用返回栈拥有条目与业务状态，内容由 Avalonia 控件工厂挂载。返回目标查找复用窗格导航器的四种策略。跨场景 NavDisplay、条目装饰器和应用级持久化属于宿主。
 
-`Transition.kt` 先以 Float 插值进度，再乘纳秒时长并取整；FloatSpringSpec 截至整毫秒。默认窗格边界按 PaneMotion.kt 分别对四条物理像素边采样，显式规格保持原值。入场首帧 Avalonia 已放置屏幕外的内容时，Core 可能还没有可配对节点。
+`Transition.kt` 先以 Float 插值进度，再乘纳秒时长并取整；FloatSpringSpec 截至整毫秒。默认窗格边界按 PaneMotion.kt 分别对四条物理像素边采样，显式规格保持原值。本轮授权修正了场景入场的创建顺序。旧实现为取得滑动时长，在目标提交帧把新条目和窗格一起挂载，
+导致第 8、68 帧各有一个额外的屏幕外节点。按 `ThreePaneScaffoldScene.kt` 的 LaunchedEffect 时序，
+仍然提前测量窗格，下一帧提交新条目，卸载前取消尚未执行的工厂。现有可见内容的替换不延迟。
+两种策略 × 两个方向共 68 帧的节点、几何和整图全等。Catalog 直接读场景的上一个值决定能否返回，不依赖工厂副作用。
+回退可恢复 SceneContent 挂载时立即调用工厂，详见 `PaneSceneTests.SceneEffectComposesEnteringContentOnTheFollowingFrameUnlessRemoved`。
 
 ## 4. 验证入口
 

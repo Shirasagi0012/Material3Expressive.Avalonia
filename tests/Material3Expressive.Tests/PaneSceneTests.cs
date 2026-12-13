@@ -107,6 +107,40 @@ public class PaneSceneTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SceneEffectComposesEnteringContentOnTheFollowingFrameUnlessRemoved(bool remove)
+    {
+        using var clock = new MotionTestClockScope();
+        var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
+        {
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 }
+        };
+        var list = Entry(1, Role.Secondary);
+        var detail = Entry(2, Role.Primary);
+        var created = 0;
+        var extra = Entry(3, Role.Tertiary) with { CreateContent = () => { created++; return new Border(); } };
+        var host = new PaneSceneHost { Scene = strategy.CalculateScene([list, detail]) };
+        var window = DialogTests.Show(host);
+        try
+        {
+            host.Scene = strategy.CalculateScene([list, detail, extra]);
+            Frame();
+            Assert.Equal(0, created);
+            if (remove) host.Scene = null;
+            Frame();
+            Assert.Equal(remove ? 0 : 1, created);
+        }
+        finally { window.Close(); }
+
+        void Frame()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+        }
+    }
+
     [AvaloniaFact]
     public void DetailBoundsStayContinuousWhenCancellingAndRepeatingAPreview()
     {
