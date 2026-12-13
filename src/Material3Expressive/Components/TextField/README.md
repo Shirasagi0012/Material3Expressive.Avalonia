@@ -351,3 +351,9 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 ### 单行高度迁移（本轮授权）
 
 自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。
+
+### 读屏名称迁移
+
+本轮授权修复校验后模板名称绑定停止更新的问题。继承默认主题的模板无需修改。
+设置 `AutomationProperties.Name` 和 `HelpText` 可覆盖默认字符串，清除覆盖会恢复当前标签或提示。
+自定义主题如未继承 MaterialTextFieldBaseTheme，可直接绑定这两项。回退可撤销自动化绑定提交。

@@ -10,6 +10,13 @@ namespace Material3Expressive.Components;
 // through ordinary theme bindings, so application styles and local values win.
 internal static class TextFieldThemeDefaults
 {
+    // Only strings supply inferred accessibility text. A control used as a label
+    // has its own semantics and must never be announced via Control.ToString().
+    public static readonly FuncValueConverter<object?, string?> AccessibleName = new(value => value as string);
+    public static readonly FuncMultiValueConverter<object?, string?> AccessibleHelp = new(values =>
+        values.ToArray() is [var error, var validation, var message, var supporting]
+            ? (error is true || validation is true ? message : supporting) as string : null);
+
     // Template-owned source, including the private fallback. Consumers observe the same
     // stream as the decoration without installing a second native input controller.
     internal static readonly AttachedProperty<Foundation.Interaction.MaterialInteractionSource?> EffectiveInteractionSourceProperty =
