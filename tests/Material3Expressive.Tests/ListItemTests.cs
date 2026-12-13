@@ -247,6 +247,48 @@ public class ListItemTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void ColorTracksKeepTheirSlotsAndReadLiveValuesWithoutAStateChange()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var item = new ListItem
+        {
+            InteractionMode = ListItemInteractionMode.MultipleSelection, InteractionSource = source,
+            SelectedContainerColor = Colors.Red, SelectedContentColor = Colors.Green,
+            SelectedLeadingContentColor = Colors.Blue, SelectedTrailingContentColor = Colors.Purple,
+            SelectedOverlineContentColor = Colors.Gold, SelectedSupportingContentColor = Colors.Lime,
+            DraggedSupportingContentColor = Colors.Aqua, DisabledSupportingContentColor = Colors.Black
+        };
+        var window = Show(item);
+        try
+        {
+            void Settle()
+            {
+                for (var i = 0; i < 35; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            }
+            item.IsChecked = true;
+            Settle();
+            Assert.Equal(Colors.Red, item.AnimatedContainerColor);
+            Assert.Equal(Colors.Green, item.AnimatedContentColor);
+            Assert.Equal(Colors.Blue, item.AnimatedLeadingContentColor);
+            Assert.Equal(Colors.Purple, item.AnimatedTrailingContentColor);
+            Assert.Equal(Colors.Gold, item.AnimatedOverlineContentColor);
+            Assert.Equal(Colors.Lime, item.AnimatedSupportingContentColor);
+            item.SelectedSupportingContentColor = Colors.Orange;
+            Settle();
+            Assert.Equal(Colors.Orange, item.AnimatedSupportingContentColor);
+            source.Emit(new MaterialInteractionEvent.DragStart());
+            Settle();
+            Assert.Equal(Colors.Aqua, item.AnimatedSupportingContentColor);
+            item.IsInteractionEnabled = false;
+            Settle();
+            Assert.Equal(Colors.Black, item.AnimatedSupportingContentColor);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

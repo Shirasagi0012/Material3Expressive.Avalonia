@@ -30,7 +30,10 @@ Side presenter 的最小交互环境为 `max(0, inheritedMinimum - start/endPadd
 该值从呈现位置向槽内容传播，支持动态祖先环境和 Padding 更新。
 RTL 由模板布局镜像；CornerRadius 是物理角，默认六状态及分组只使用左右对称值。
 
-颜色优先级：disabled > dragged > selected > default，六个颜色轨道属于同一个 Transition。
+颜色优先级为 disabled > dragged > selected > default，六个颜色轨道属于同一个 Transition。
+[ListItemMotion](ListItemMotion.cs) 将每个输出放在其四个输入旁，按当前状态读取其中一个。
+主题刷新调用 Transition.RefreshAnimations，直接读取 Transition.Animations 的完成状态。
+增加颜色槽无需同步多个数组下标。
 形状优先级：pressed > dragged > selected > focused > hovered > base。
 六形状配置整体改变时重建形状状态；上游 ripple 的 focusRingShape 身份随之改变，indication 重建并仅消费后续事件，独立的聚合交互状态保留。
 颜色使用 DefaultEffects；形状和 elevation 使用 FastSpatial。测试显式设置双方 Expressive motion scheme，不能让 Compose 默认 Standard 与本地 Expressive 混配。
