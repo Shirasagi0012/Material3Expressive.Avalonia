@@ -334,7 +334,7 @@ FrameClock 只在有等待者时请求帧。当最后一个等待者取消且旧
 
 ## 33. Pager 组件的桌面滚轮算法复用
 
-- 本轮授权将 ScrollField、经典 Carousel、月条与日期纵列的输入路由、批量接收、等待和取消统一到 [NonTouchScroll](../src/Material3Expressive/Foundation/Input/NonTouchScroll.cs) 和 [NonTouchMotion](../src/Material3Expressive/Foundation/Input/NonTouchMotion.cs)。依据固定 Core 的 `MouseWheelScrollingLogic.kt`、`NonTouchScrollingLogic.kt` 和 `DesktopScrollable.desktop.kt`。空闲时后代优先，连续滚动时隧道路由优先。合计不足半个物理像素的首批输入不打断现有运动。差分速度、6 DIP 即时位移、最长 100 ms 线性动画与 50 ms 结束等待由同一处维护。移动和释放仍使用控件自己的状态机。
+- 本轮授权将 ScrollField、经典 Carousel、月条与日期纵列的输入路由、批量接收、等待和取消统一到 [ScrollInput](../src/Material3Expressive/Foundation/Input/ScrollInput.cs) 和 [NonTouchMotion](../src/Material3Expressive/Foundation/Input/NonTouchMotion.cs)。依据固定 Core 的 `MouseWheelScrollingLogic.kt`、`NonTouchScrollingLogic.kt` 和 `DesktopScrollable.desktop.kt`。空闲时后代优先，连续滚动时隧道路由优先。合计不足半个物理像素的首批输入不打断现有运动。差分速度、6 DIP 即时位移、最长 100 ms 线性动画与 50 ms 结束等待由同一处维护。移动和释放仍使用控件自己的状态机。
 - 过去 `PointerWheelEventArgs` 缺少 AWT 元数据，统一按每格一单位计算。核对固定 Avalonia 的 Win32 入口，事件只提供了折算为格数的 Delta。[JDK 25.0.2 的 AWT](https://github.com/openjdk/jdk25u/blob/jdk-25.0.2%2B10/src/java.desktop/windows/native/libawt/windows/awt_Component.cpp#L2407-L2434) 在输入时读取系统行数、字符数或整页设置。本轮授权在原生 HWND 上同样用 [SystemParametersInfoW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow) 读取，不更改系统设置。无元数据或读取失败时维持原值。换算后两轴绝对值相同时归纵轴。Windows 自由滚动默认平滑，其他平台可提供同符号的整数格数，以 0.001 的阈值比较精确量。平滑选择由一次输入序列的首事件决定。
 - [MaterialScrollInput](../src/Material3Expressive/Foundation/Input/MaterialScrollInput.cs) 接受按事件提供设置的函数，可在祖先统一设置。返回 null 沿用平台。原生 Windows 应用若需回退到每格一单位，调用 `MaterialScrollInput.SetWheelSettingsProvider(window, _ => new WheelScrollSettings())`。自定义宿主用 `new WheelScrollSettings(Amount: 1, ByPage: true, Smooth: false)` 立即滚动整页。此设置只影响上述四类接收方。
 - **影响**：Carousel 的三种 TargetedFlingBehavior 均在滚轮结束后接入现有吸附/衰减。键盘 PageUp/PageDown 则按固定 AndroidX/Core ScrollableNode 即时消费一个视口，不混用 fling。现有触摸、程序导航与辅助技术入口保持各自语义。
@@ -536,3 +536,11 @@ Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，�
 原有 SmoothScroll 用 `IScrollable` 识别已取得捕获的子滚动器，分页控件没有适合该接口的二维范围。父级若更早达到自己的起拖阈值，或者在分页已起拖后重新捕获，都会丢失部分位移。现在由 [IScrollGestureSource](../modules/SmoothScroll.Avalonia/README.md#仓内扩展) 在按下时保留有效方向。同一手势由最内层有效识别器计算阈值，父级接收未用位移。未实现此接口的第三方控件保留旧路径。
 
 指针越出可点击子项时，交互控制器仍取消点击和波纹。原先释放捕获会在尚未达到 18 DIP 时同时通知所有祖先丢失捕获。现有等待同一触摸或笔指针的最近滚动祖先时把捕获移给它，鼠标不变。回退时可撤销本批接口及其四个实现，代价是重新出现跨子项拖动中断。检查 `PagerNestedScrollTests` 的小步、大步与正交拖动。
+
+## 57. 分页与日历的嵌套滚动（本轮授权）
+
+§18 规定了物理视口之间的链式滚动，但自绘分页与日历并非物理视口。原先它们捕获输入后会丢弃碰边时未消费的同一笔余量。应用固定版 `NestedScrollNode.kt`、`AbstractScrollableNode.kt`、`Scrollable.kt` 和 `LazyLayoutPager.kt` 的分发顺序，两个固定仓库的相关主流程一致。
+
+[MaterialScrollInput](../src/Material3Expressive/Foundation/Input/MaterialScrollInput.Nested.cs) 沿视觉祖先寻找连接。祖先从外到内预消费，子项消费余量后从内到外依次做后消费。传给后消费的已使用量不含预消费。速度使用相同顺序。上下文中的方向为物理内容方向，单位为像素和像素每秒，逻辑位置和 RTL 的符号转换只在 [ScrollInput](../src/Material3Expressive/Foundation/Input/ScrollInput.cs) 边界进行。释放的移动标为非用户输入。直接位置设置和原始增量不递归分发。
+
+物理 `ScrollViewer` 可通过现有 Offset 属性接收剩余量，其原生滚动与其他物理视口间的既有关系不变。按行等逻辑单位滚动的视口没有通用的物理换算，需提供自己的连接。日历纵列与接收余速的物理视口共用 [默认衰减](../src/Material3Expressive/Foundation/Input/ScrollDecay.cs)。原有调用方无需迁移。回退到本控件独立消费可在控件或祖先上设置 `MaterialScrollInput.NestedScrollEnabled="False"`。示例见[桌面输入](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)。

@@ -27,7 +27,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     private readonly Dictionary<int, Control> _realized = [];
     private readonly Dictionary<int, int> _positions = [];
     private readonly VelocityTracker _velocity = new();
-    private readonly NonTouchScroll _nonTouch;
+    private readonly ScrollInput _scrollInput;
     private int _index, _offset, _viewport, _lastVisible, _arrangedViewport;
     private double _measureWidth;
     private float _pending;
@@ -63,7 +63,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
             if (_pointer != e.Pointer || e.Source != this) return;
             _pointer = null; _dragging = false;
         });
-        _nonTouch = new(this, vertical: true, delta =>
+        _scrollInput = new(this, vertical: true, delta =>
             !_dragging && (delta < 0 ? CanScrollPrevious : CanScrollNext), ScrollNonTouchAsync);
         AddHandler(GotFocusEvent, (_, e) =>
         {
@@ -269,7 +269,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     internal Task FlingAsync(float velocity)
     {
         CancelAnimation();
-        if (_viewport <= 0 || VisualRoot is null || MathF.Abs(velocity) <= 1) return Task.CompletedTask;
+        if (_viewport <= 0 || VisualRoot is null) return Task.CompletedTask;
         var scope = AnimationScope.Get(this).CreateChild("Calendar row fling");
         var cancellation = new CancellationTokenSource(); _cancellation = cancellation;
         return Run();
@@ -277,20 +277,9 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         {
             try
             {
-                var decay = new DecayAnimation<float>(DecayAnimationSpec.SplineBasedDecay<float>(Density), new FloatConverter(), 0, velocity);
-                TimeSpan? started = null;
-                var previous = 0f;
-                // DefaultFlingBehavior fixes MotionDurationScale to 1. Raw scope frames retain
-                // that policy even when the surrounding visual animations are disabled/scaled.
-                await scope.RunFramesAsync(time =>
-                {
-                    started ??= time;
-                    var elapsed = time - started.Value;
-                    var value = decay.GetValue(elapsed);
-                    var delta = value - previous;
-                    var consumed = Consume(delta); previous = value;
-                    return MathF.Abs(delta - consumed) <= .5f && !decay.IsFinished(elapsed);
-                }, cancellation.Token);
+                await _scrollInput.ReleaseAsync(velocity, (available, token) =>
+                    ScrollDecay.RunAsync(scope, Density, available,
+                        delta => _scrollInput.Move(delta, Consume, isUserInput: false), token), cancellation.Token);
             }
             finally
             {
@@ -305,7 +294,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     // remaining distance each frame and preserves velocity if another day gains focus.
     private void BringChildIntoView(Control child, Rect? rect)
     {
-        if (_dragging || _nonTouch.IsReceiving || !this.IsVisualAncestorOf(child)) return;
+        if (_dragging || _scrollInput.IsReceiving || !this.IsVisualAncestorOf(child)) return;
         if (!_bringing)
         {
             if (Distance(child, rect) == 0) return;
@@ -392,7 +381,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     }
     private void StartDrag(PointerEventArgs e)
     {
-        _nonTouch.Cancel(); CancelAnimation();
+        _scrollInput.Cancel(); CancelAnimation();
         _dragging = true; e.Pointer.Capture(this); e.Handled = true;
     }
     private void Move(object? sender, PointerEventArgs e)
@@ -403,7 +392,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         if (!_dragging && Math.Abs(total) <= 18) return;
         if (!_dragging) { StartDrag(e); _last = new Point(_down.X, _down.Y + Math.Sign(total) * 18); }
         _velocity.Add(e.Timestamp, (float)point.Y * Density);
-        Consume((float)(_last.Y - point.Y) * Density);
+        _scrollInput.Move((float)(_last.Y - point.Y) * Density, Consume);
         _last = point; e.Handled = true;
     }
     private void Up(object? sender, PointerReleasedEventArgs e)
@@ -423,7 +412,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         float velocity;
         try
         {
-            velocity = await motion.ScrollAsync(scope, Consume, cancellation.Token);
+            velocity = await motion.ScrollAsync(scope, delta => _scrollInput.Move(delta, Consume), cancellation.Token);
         }
         finally
         {
@@ -442,7 +431,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     }
     private void StopInput()
     {
-        _nonTouch.Cancel(); CancelAnimation();
+        _scrollInput.Cancel(); CancelAnimation();
         var pointer = _pointer; _pointer = null; _dragging = false;
         if (pointer?.Captured == this) pointer.Capture(null);
     }

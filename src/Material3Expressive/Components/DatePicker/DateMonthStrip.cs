@@ -28,7 +28,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
     private readonly Func<SpringSpec<float>> _snap;
     private readonly Dictionary<int, Control> _realized = [];
     private readonly VelocityTracker _velocity = new();
-    private readonly NonTouchScroll _nonTouch;
+    private readonly ScrollInput _scrollInput;
     private int _index, _offset, _width;
     private float _pending;
     private CancellationTokenSource? _cancellation;
@@ -62,7 +62,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
             var drag = _dragging; _pointer = null; _dragging = false;
             if (drag) _ = RunAnimation(null, 0);
         });
-        _nonTouch = new(this, vertical: false, delta =>
+        _scrollInput = new(this, vertical: false, delta =>
             !_dragging && (delta < 0 ? _index > 0 || _offset > 0 : _index < _count - 1), ScrollNonTouchAsync);
     }
 
@@ -98,8 +98,10 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
                 if (target is { } index)
                     await AnimateToMonth(scope, index, cancellation.Token);
                 else
-                    await SnapFling.RunAsync(scope, velocity, DecayAnimationSpec.ExponentialDecay<float>(),
-                        _snap(), Consume, (_, _) => 0, SnapOffset, cancellation.Token);
+                    await _scrollInput.ReleaseAsync(velocity, (available, token) =>
+                        SnapFling.RunAsync(scope, available, DecayAnimationSpec.ExponentialDecay<float>(),
+                            _snap(), delta => _scrollInput.Move(delta, Consume, isUserInput: false),
+                            (_, _) => 0, SnapOffset, token), cancellation.Token);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested || scope.Lifetime.IsCancellationRequested) { }
             finally
@@ -248,7 +250,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
     }
     private void StartDrag(PointerEventArgs e)
     {
-        _nonTouch.Cancel(); CancelAnimation();
+        _scrollInput.Cancel(); CancelAnimation();
         _dragging = true; e.Pointer.Capture(this); e.Handled = true;
     }
     private void Move(object? sender, PointerEventArgs e)
@@ -262,7 +264,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
             StartDrag(e); _last = new Point(_down.X + Math.Sign(total) * 18, _down.Y);
         }
         _velocity.Add(e.Timestamp, (float)point.X * Density);
-        Consume((float)(_last.X - point.X) * Density * Direction);
+        _scrollInput.Move((float)(_last.X - point.X) * Density * Direction, Consume);
         _last = point; e.Handled = true;
     }
     private void Up(object? sender, PointerReleasedEventArgs e)
@@ -283,7 +285,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
         float velocity;
         try
         {
-            velocity = await motion.ScrollAsync(scope, Consume, cancellation.Token);
+            velocity = await motion.ScrollAsync(scope, delta => _scrollInput.Move(delta, Consume), cancellation.Token);
         }
         finally
         {
@@ -301,7 +303,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled || change.Property == FlowDirectionProperty)
         {
-            _nonTouch.Cancel(); CancelAnimation();
+            _scrollInput.Cancel(); CancelAnimation();
             var pointer = _pointer; _pointer = null; _dragging = false;
             if (pointer?.Captured == this) pointer.Capture(null);
             if (VisualRoot is not null && _offset != 0) _ = SettleAsync(0);
@@ -309,7 +311,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _nonTouch.Cancel(); CancelAnimation();
+        _scrollInput.Cancel(); CancelAnimation();
         var pointer = _pointer; _pointer = null; _dragging = false;
         if (pointer?.Captured == this) pointer.Capture(null);
         base.OnDetachedFromVisualTree(e);

@@ -8,7 +8,7 @@ using ComposeAnimation;
 
 namespace Material3Expressive.Foundation.Input;
 
-internal sealed partial class NonTouchScroll
+internal sealed partial class ScrollInput
 {
     private int? _cancelledPan;
 

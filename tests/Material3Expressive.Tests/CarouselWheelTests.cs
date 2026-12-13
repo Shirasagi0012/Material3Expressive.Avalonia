@@ -156,9 +156,9 @@ public class CarouselWheelTests
         Assert.True(page.ByPage);
         Assert.Equal(1u, page.Amount);
         Assert.Equal(3u, MaterialScrollInput.FromWindowsUnits(3).Amount);
-        Assert.Equal(0, NonTouchScroll.WheelDelta(new(0, 1), new(300, 150), 2, true, new(Amount: 0)));
-        Assert.Equal(0, NonTouchScroll.WheelDelta(new(.5, -1), new(300, 150), 2, false, page));
-        Assert.Equal(300, NonTouchScroll.WheelDelta(new(.5, -1), new(300, 150), 2, true, page));
+        Assert.Equal(0, ScrollInput.WheelDelta(new(0, 1), new(300, 150), 2, true, new(Amount: 0)));
+        Assert.Equal(0, ScrollInput.WheelDelta(new(.5, -1), new(300, 150), 2, false, page));
+        Assert.Equal(300, ScrollInput.WheelDelta(new(.5, -1), new(300, 150), 2, true, page));
         var freeWheel = new WheelScrollSettings(WheelRotation: -1);
         Assert.False(freeWheel.ApplyImmediately(-.5, windows: true));
         Assert.True(freeWheel.ApplyImmediately(-.5, windows: false));

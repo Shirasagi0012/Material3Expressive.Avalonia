@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -11,7 +12,7 @@ namespace Material3Expressive.Foundation.Input;
 
 // The receiver owns event routing and queuing. The control owns the mutation
 // (including its priority), consumption bounds and release policy.
-internal sealed partial class NonTouchScroll
+internal sealed partial class ScrollInput
 {
     private readonly Control _owner;
     private readonly bool _vertical;
@@ -20,7 +21,7 @@ internal sealed partial class NonTouchScroll
     private DifferentialVelocityTracker? _wheelVelocity;
     private NonTouchMotion? _active;
 
-    internal NonTouchScroll(Control owner, bool vertical, Func<float, bool> canConsume,
+    internal ScrollInput(Control owner, bool vertical, Func<float, bool> canConsume,
         Func<NonTouchMotion, CancellationToken, Task> scroll)
     {
         _owner = owner;
@@ -33,6 +34,27 @@ internal sealed partial class NonTouchScroll
     }
 
     internal bool IsReceiving => _active is not null;
+    private Orientation Axis => _vertical ? Orientation.Vertical : Orientation.Horizontal;
+    // Scroll state measures forward movement. Nested scroll measures physical
+    // movement of the content, so horizontal RTL is the one positive direction.
+    private int Direction => !_vertical && _owner.FlowDirection == FlowDirection.RightToLeft ? 1 : -1;
+
+    internal float Move(float delta, Func<float, float> consume, bool isUserInput = true)
+    {
+        var sign = Direction;
+        return sign * MaterialScrollInput.DispatchScroll(_owner, Axis, sign * delta,
+            available => sign * consume(sign * available), isUserInput);
+    }
+
+    // Fling behaviors return velocity left over, connections return consumption.
+    internal async Task<float> ReleaseAsync(float velocity, Func<float, CancellationToken, Task<float>> fling,
+        CancellationToken token)
+    {
+        var sign = Direction;
+        var consumed = await MaterialScrollInput.DispatchFlingAsync(_owner, Axis, sign * velocity,
+            async (available, ct) => available - sign * await fling(sign * available, ct), token);
+        return velocity - sign * consumed;
+    }
 
     internal Task? Cancel()
     {

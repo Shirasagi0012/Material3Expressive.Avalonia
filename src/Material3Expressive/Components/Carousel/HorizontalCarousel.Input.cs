@@ -21,7 +21,7 @@ public partial class HorizontalCarousel
     /// <summary>Paired drag interactions. Programmatic scrolling does not emit drag interactions.</summary>
     public MaterialInteractionSource InteractionSource { get; } = new();
     private readonly VelocityTracker _velocity = new();
-    private readonly NonTouchScroll _nonTouch;
+    private readonly ScrollInput _scrollInput;
     private IPointer? _pointer;
     private Point _down, _last;
     private bool _dragging;
@@ -35,7 +35,7 @@ public partial class HorizontalCarousel
         AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, PointerLost);
-        _nonTouch = new(this, vertical: false, delta =>
+        _scrollInput = new(this, vertical: false, delta =>
             CanDrag && (delta < 0 ? ScrollOffset > 0 : ScrollOffset < MaximumScrollOffset), ScrollNonTouchAsync);
         AddHandler(GotFocusEvent, (_, e) =>
         {
@@ -69,8 +69,7 @@ public partial class HorizontalCarousel
         {
             if (cancellation.IsCancellationRequested) return;
             using var binding = scope.BindAnimatedValue(this, ScrollOffsetProperty, _scrollPosition);
-            velocity = await motion.ScrollAsync(scope,
-                amount => _scrollPosition.Consume(amount, (float)MaximumScrollOffset * density, _panel), cancellation.Token);
+            velocity = await motion.ScrollAsync(scope, delta => Move(delta, density), cancellation.Token);
         }
         finally
         {
@@ -85,6 +84,9 @@ public partial class HorizontalCarousel
         // All three Carousel modes implement TargetedFlingBehavior, including noSnap.
         if (!cancellation.IsCancellationRequested) Settle(velocity / density, 0);
     }
+
+    private float Move(float delta, float density) => _scrollInput.Move(delta,
+        amount => _scrollPosition.Consume(amount, (float)MaximumScrollOffset * density, _panel));
 
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
@@ -135,7 +137,7 @@ public partial class HorizontalCarousel
         var delta = Foundation.MathUtils.DipToPx(Bounds.Width, density) * (e.Key == Key.PageDown ? 1 : -1);
         if (FlowDirection == FlowDirection.RightToLeft) delta = -delta;
         SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
-        _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, _panel);
+        Move(delta, density);
         SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
         SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
         e.Handled = true;
@@ -143,7 +145,7 @@ public partial class HorizontalCarousel
 
     private void StartDrag(PointerEventArgs e)
     {
-        _nonTouch.Cancel();
+        _scrollInput.Cancel();
         CancelScroll();
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
@@ -175,7 +177,7 @@ public partial class HorizontalCarousel
         // changes are sampled, but moves that have not crossed touch slop are not.
         _velocity.Add(e.Timestamp, (float)position.X * density);
         var delta = (float)(position.X - _last.X) * density * (FlowDirection == FlowDirection.RightToLeft ? 1 : -1);
-        _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, _panel);
+        Move(delta, density);
         SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
         _last = position;
         e.Handled = true;
@@ -233,6 +235,6 @@ public partial class HorizontalCarousel
     }
     private void Settle(double velocity, float gestureDelta)
     {
-        _ = AnimationScope.Get(this).Launch(async token => { await Fling(velocity, gestureDelta, token); }, "Carousel release");
+        _ = AnimationScope.Get(this).Launch(async token => { await Fling(velocity, gestureDelta, token, dispatchRelease: true); }, "Carousel release");
     }
 }

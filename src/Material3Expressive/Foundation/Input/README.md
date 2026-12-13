@@ -31,3 +31,12 @@ MaterialScrollInput.RaisePan(target, id, PanPhase.End, new(default, 148));
 ```
 
 返回值表示事件是否由分页或日历控件接收。起始位移为零时还未取得手势。捕获丢失时改发 `PanPhase.Cancel`。结束会启动控件自身的惯性或吸附。平台已有 Avalonia `ScrollGesture` 序列时直接使用该序列，包含惯性阶段的序列只在结束时做零速吸附。同一次输入只走一条路径。仅有 `PointerWheelChanged` 的后端继续使用滚轮规则。
+
+## 嵌套滚动
+
+滚轮选择器、经典轮播和日历把用户手势与释放过程交给视觉祖先。物理 `ScrollViewer` 自动接收未消费的部分。仅按项数滚动的视口由应用决定如何换算。
+
+- 在父级调用 `MaterialScrollInput.SetNestedScrollConnection(parent, connection)` 选择一个 `IMaterialNestedScrollConnection`。它只替换此节点的默认处理，设回 null 可撤销。
+- 自定义子控件用 `MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, delta, Consume)` 分发。正值代表内容向下，横轴正值向右。返回值与回调返回值都是实际消费的物理像素。
+- 释放时用 `await MaterialScrollInput.DispatchFlingAsync(child, axis, velocity, ConsumeVelocityAsync, token)`，消费量单位为物理像素每秒。回调在衰减期间调用上述位移入口，并传 `isUserInput: false`。
+- 若应用本来就处理了父级滚动，调用 `MaterialScrollInput.SetNestedScrollEnabled(child, false)` 避免重复分发。设置可继承。直接写位置和 `DispatchRawDelta` 不触发嵌套分发。

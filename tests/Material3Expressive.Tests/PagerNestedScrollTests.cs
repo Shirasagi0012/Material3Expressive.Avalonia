@@ -6,6 +6,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Material3Expressive.Foundation.Input;
 using Avalonia.Threading;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
@@ -69,6 +71,72 @@ public class PagerNestedScrollTests
             Send(window, touch, RawPointerEventType.TouchEnd, 260, 30);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PanOffersTheUnconsumedRemainderToTheOuterViewportInTheSameEvent()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = ScrollFieldState.Restore(7, new(ScrollFieldState.PageCount - 1, -.25f));
+        var field = new ScrollField { State = state, Height = 200, Width = 120 };
+        var viewer = Viewer(field);
+        var window = Show(viewer);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var available = Math.Round(state.PageSize * .25);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.Update, new(new(0, 60), 10)));
+            Render(window);
+            Assert.Equal(0, state.OffsetFraction);
+            Assert.Equal(60 - available, viewer.Offset.Y);
+            Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.End, new(default, 140)));
+            Render(window);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task AncestorsConsumeOutsideInAndObserveTheBodyInsideOut()
+    {
+        var calls = new List<string>();
+        var source = new Border();
+        var inner = new Border { Child = source };
+        var outer = new Border { Child = inner };
+        MaterialScrollInput.SetNestedScrollConnection(outer, new Trace("outer", 3, 2, calls));
+        MaterialScrollInput.SetNestedScrollConnection(inner, new Trace("inner", 5, 4, calls));
+
+        Assert.Equal(24, MaterialScrollInput.DispatchScroll(source, Orientation.Vertical, 30, amount =>
+        {
+            Assert.Equal(22, amount);
+            return 10;
+        }));
+        Assert.Equal(["outer pre 30", "inner pre 27", "inner post 10 12", "outer post 14 8"], calls);
+        calls.Clear();
+        Assert.Equal(24, await MaterialScrollInput.DispatchFlingAsync(source, Orientation.Vertical, 30,
+            (amount, _) => Task.FromResult(amount - 12)));
+        Assert.Equal(["outer pre 30", "inner pre 27", "inner post 10 12", "outer post 14 8"], calls);
+        calls.Clear();
+        MaterialScrollInput.SetNestedScrollEnabled(outer, false);
+        Assert.Equal(12, MaterialScrollInput.DispatchScroll(source, Orientation.Vertical, 30, _ => 12));
+        Assert.Empty(calls);
+    }
+
+    private sealed class Trace(string name, float pre, float post, List<string> calls) : IMaterialNestedScrollConnection
+    {
+        public float OnPreScroll(Orientation axis, float available, bool isUserInput)
+        {
+            calls.Add($"{name} pre {available}");
+            return pre;
+        }
+        public float OnPostScroll(Orientation axis, float consumed, float available, bool isUserInput)
+        {
+            calls.Add($"{name} post {consumed} {available}");
+            return post;
+        }
+        public Task<float> OnPreFlingAsync(Orientation axis, float available, CancellationToken token) =>
+            Task.FromResult(OnPreScroll(axis, available, false));
+        public Task<float> OnPostFlingAsync(Orientation axis, float consumed, float available, CancellationToken token) =>
+            Task.FromResult(OnPostScroll(axis, consumed, available, false));
     }
 
     private static void Send(Window window, TouchDevice touch, RawPointerEventType type, ulong time, double y)

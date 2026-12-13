@@ -53,7 +53,7 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
     private Point _down, _last;
     private bool _dragging;
     private bool _takingCapture;
-    private readonly NonTouchScroll _nonTouch;
+    internal ScrollInput ScrollInput { get; }
 
     public ScrollField()
     {
@@ -63,7 +63,7 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(), RoutingStrategies.Bubble, true);
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (!_takingCapture && e.Source == this && _pointer == e.Pointer) CancelPointer(settle: true); });
-        _nonTouch = new(this, vertical: true, delta =>
+        ScrollInput = new(this, vertical: true, delta =>
             State is { PageSize: > 0 } state && (delta < 0
                 ? state.CurrentPage > 0 || state.OffsetFraction > 0
                 : state.CurrentPage < ScrollFieldState.PageCount - 1 || state.OffsetFraction < 0), ScrollNonTouchAsync);
@@ -118,7 +118,7 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
         {
             if (this.IsAttachedToVisualTree())
             {
-                _nonTouch.Cancel();
+                ScrollInput.Cancel();
                 CancelPointer();
                 DetachState(change.GetOldValue<ScrollFieldState?>());
             }
@@ -137,7 +137,7 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
         if (change.Property == ItemHeightProperty || change.Property == ItemTemplateProperty ||
             change.Property == SelectedContentColorProperty || change.Property == UnselectedContentColorProperty) InvalidatePages();
         if (change.Property == InteractionSourceProperty) { EndFocus(); if (IsFocused) BeginFocus(); }
-        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) { _nonTouch.Cancel(); CancelPointer(); EndFocus(); }
+        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) { ScrollInput.Cancel(); CancelPointer(); EndFocus(); }
     }
     protected override void OnGotFocus(FocusChangedEventArgs e) { base.OnGotFocus(e); if (IsFocused) BeginFocus(); }
     protected override void OnLostFocus(FocusChangedEventArgs e) { EndFocus(); base.OnLostFocus(e); }
@@ -179,7 +179,7 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
     }
     private void StartDrag(PointerEventArgs e)
     {
-        _nonTouch.Cancel();
+        ScrollInput.Cancel();
         var state = State!;
         state.BeginDrag();
         // A state observer may replace the field or detach it during the notification.
@@ -208,7 +208,9 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
         if (!state.IsScrollInProgress) state.BeginDrag();
         if (_pointer != e.Pointer || State != state || !this.IsAttachedToVisualTree() || !IsEffectivelyEnabled) return;
         _velocity.Add(e.Timestamp, (float)point.Y * state.Density);
-        state.Consume((float)(_last.Y - point.Y) * state.Density); _last = point; e.Handled = true;
+        ScrollInput.Move((float)(_last.Y - point.Y) * state.Density, state.Consume);
+        _last = point;
+        e.Handled = true;
     }
     private void PointerUp(object? sender, PointerReleasedEventArgs e)
     {
@@ -248,7 +250,7 @@ public partial class ScrollField : TemplatedControl, IScrollGestureSource
         var velocity = 0f;
         var completed = await state.ScrollInputAsync(async (scope, token) =>
         {
-            velocity = await motion.ScrollAsync(scope, state.Consume, token);
+            velocity = await motion.ScrollAsync(scope, amount => ScrollInput.Move(amount, state.Consume), token);
         }, lifetime);
         if (completed && !lifetime.IsCancellationRequested && State == state) Settle(velocity, 0);
     }

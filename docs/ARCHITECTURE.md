@@ -20,7 +20,7 @@
 
 ### Foundation 子系统职责
 
-- **Input**：内部手势、速度追踪及 Pager 组件共享的 SnapFling 吸附执行流程；组件保留各自的页面定位与规格。Drawer 与 SwipeToDismissBox 通过 `HorizontalDrag` 共享单指捕获、阈值、方向及释放。宿主决定可共享按下的内容，状态决定锚点与结算。触摸使用绝对位置 LSQ2，滚轮使用 DifferentialVelocityTracker 的差分 Impulse 算法，不能互换。ScrollField 与经典 Carousel 的逻辑位置可通过 [PagerSaveState](DECISIONS.md#53-pager-的自动位置保存本轮授权) 自动保存，真实放置仍由各自布局决定。两者与月条和日期纵列共用 [NonTouchScroll](DECISIONS.md#33-pager-组件的桌面滚轮算法复用) 的输入接收、平台换算和运动调度。各组件保留滚动所有权、边界和吸附策略。
+- **Input**：内部手势、速度追踪及 Pager 组件共享的 SnapFling 吸附执行流程；组件保留各自的页面定位与规格。Drawer 与 SwipeToDismissBox 通过 `HorizontalDrag` 共享单指捕获、阈值、方向及释放。宿主决定可共享按下的内容，状态决定锚点与结算。触摸使用绝对位置 LSQ2，滚轮使用 DifferentialVelocityTracker 的差分 Impulse 算法，不能互换。ScrollField 与经典 Carousel 的逻辑位置可通过 [PagerSaveState](DECISIONS.md#53-pager-的自动位置保存本轮授权) 自动保存，真实放置仍由各自布局决定。两者与月条和日期纵列共用 [ScrollInput](DECISIONS.md#33-pager-组件的桌面滚轮算法复用) 的输入接收、平台换算和运动调度。各组件保留滚动所有权、边界和吸附策略。触摸归属和嵌套余量分别见 [指针归属](DECISIONS.md#56-滚动祖先的指针归属本轮授权) 与 [嵌套滚动](DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。
 - **Tokens**：Token 身份模型、资源树级联组合、引用链路解析与多重绑定转换。
 - **Typography**：文字角色聚合、动态继承合并与文字度量换算。
 - **Interaction**：指针与按键事件接入、状态层驱动、波纹动画编排与内缩焦点环呈现。

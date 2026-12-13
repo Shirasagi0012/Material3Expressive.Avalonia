@@ -108,7 +108,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
     protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey) => NeedsContainer<CarouselItem>(item, out recycleKey);
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        _nonTouch.Cancel();
+        _scrollInput.Cancel();
         CancelPointer(false);
         CancelScroll();
         _panel = null;
@@ -150,7 +150,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
             _panel?.InvalidateMeasure();
         if (change.Property == IsEffectivelyEnabledProperty || change.Property == UserScrollEnabledProperty || change.Property == FlowDirectionProperty)
         {
-            _nonTouch.Cancel();
+            _scrollInput.Cancel();
             CancelPointer(true, afterConfigurationCommit: true);
         }
     }
@@ -178,7 +178,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
     public async Task ScrollToItemAsync(int index, CancellationToken cancellationToken = default)
     {
         await AwaitLayoutAsync(cancellationToken);
-        if (_dragging || _nonTouch.IsReceiving) throw new OperationCanceledException();
+        if (_dragging || _scrollInput.IsReceiving) throw new OperationCanceledException();
         if (ItemCount == 0) return;
         ScrollToItem(index);
         // PagerState.snapToItem(forceRemeasure = true) publishes the new logical page before returning.
@@ -250,9 +250,9 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
         await AwaitLayoutAsync(cancellationToken);
-        if ((_dragging || _nonTouch.IsReceiving) && priority < MutatePriority.UserInput)
+        if ((_dragging || _scrollInput.IsReceiving) && priority < MutatePriority.UserInput)
             throw new OperationCanceledException();
-        var inputCompletion = _nonTouch.Cancel();
+        var inputCompletion = _scrollInput.Cancel();
         // DragGestureNode.processDragCancel delivers onDragStopped(Velocity.Zero), which can
         // start a distinct snap after the requested drag mutation has been stopped.
         if (_dragging) CancelPointer(settle: true);
@@ -270,7 +270,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         var displacement = (float)distance * density;
         if (!float.IsFinite(displacement)) throw new ArgumentOutOfRangeException(nameof(distance));
-        if (_dragging || _nonTouch.IsReceiving) throw new OperationCanceledException();
+        if (_dragging || _scrollInput.IsReceiving) throw new OperationCanceledException();
         CancelScroll();
         _pendingPosition = null;
         return await RunScrollDistance(panel, density, displacement, animationSpec, cancellationToken, reportCancellation: true);
@@ -284,7 +284,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
         var position = CapturePosition();
         if (ItemCount == 0 || (index == position.Item && position.OffsetFraction == 0)) return;
         await AwaitLayoutAsync(cancellationToken);
-        if (_dragging || _nonTouch.IsReceiving) throw new OperationCanceledException();
+        if (_dragging || _scrollInput.IsReceiving) throw new OperationCanceledException();
         if (ItemCount != 0) await AnimateScroll(index, animationSpec, cancellationToken, usePagerDistance: false);
     }
 
@@ -385,7 +385,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
         return Fling(velocity, 0, cancellationToken);
     }
 
-    private Task<double> Fling(double velocity, float gestureDelta, CancellationToken cancellationToken)
+    private Task<double> Fling(double velocity, float gestureDelta, CancellationToken cancellationToken, bool dispatchRelease = false)
     {
         VerifyAccess();
         ArgumentOutOfRangeException.ThrowIfNotEqual(double.IsFinite(velocity), true, nameof(velocity));
@@ -412,13 +412,19 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
             try
             {
                 using var binding = scope.BindAnimatedValue(this, ScrollOffsetProperty, _scrollPosition);
-                var remaining = await SnapFling.RunAsync(scope, (float)velocity * density, decay, snap,
-                    delta => _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, panel),
+                var pixelsPerSecond = (float)velocity * density;
+                var remaining = dispatchRelease
+                    ? await _scrollInput.ReleaseAsync(pixelsPerSecond, Animate, cancellation.Token)
+                    : await Animate(pixelsPerSecond, cancellation.Token);
+                return remaining / density;
+
+                float Consume(float delta) => _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, panel);
+                Task<float> Animate(float speedPx, CancellationToken ct) => SnapFling.RunAsync(scope, speedPx, decay, snap,
+                    delta => _scrollInput.Move(delta, Consume, isUserInput: false),
                     (speed, decayOffset) => mode == CarouselFlingMode.NoSnap ? decayOffset
                         : panel.ApproachOffset(_scrollPosition.Position, speed, decayOffset, mode),
                     speed => mode == CarouselFlingMode.NoSnap ? 0
-                        : panel.SnapOffset(_scrollPosition.Position, speed, gestureDelta, density, FlowDirection), cancellation.Token);
-                return remaining / density;
+                        : panel.SnapOffset(_scrollPosition.Position, speed, gestureDelta, density, FlowDirection), ct);
             }
             finally
             {
