@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -168,6 +169,45 @@ public class DateRangeMonthScrollTests
         list.ScrollToMonth(new(2024, 2, 1)); Flush(window);
         Assert.Equal(1, list.FirstVisibleIndex); Assert.Equal(0, list.FirstVisibleOffset);
         Assert.Equal(40, list.Consume(40));
+    }
+
+    [AvaloniaFact]
+    public void PanReleasesCalendarDecayButNativeInertiaIsNotAppliedTwice()
+    {
+        using var clock = new MotionTestClockScope();
+        var list = Create();
+        var window = Show(list);
+        using var close = new CloseWindow(window);
+        clock.SendFrame(TimeSpan.Zero);
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.Begin, new(new(0, 4), 10)));
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.Update, new(new(0, 12), 26)));
+        Flush(window);
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.Update, new(new(0, 20), 42)));
+        Flush(window);
+        Assert.Equal(36, list.FirstVisibleOffset);
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.End, new(default, 58)));
+        for (var i = 0; i < 80; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Assert.True(list.FirstVisibleIndex > 1 || list.FirstVisibleOffset > 36);
+        Assert.False(list.IsScrollInProgress);
+
+        list.ScrollToMonth(new(2024, 2, 1));
+        Flush(window);
+        var id = ScrollGestureEventArgs.GetNextFreeId();
+        var move = new ScrollGestureEventArgs(id, new(0, 30));
+        list.RaiseEvent(move);
+        Assert.True(move.Handled);
+        // Avalonia's recognizer is the only public producer of this event.
+        var inertia = (ScrollGestureInertiaStartingEventArgs)Activator.CreateInstance(
+            typeof(ScrollGestureInertiaStartingEventArgs),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+            null, [id, new Vector(0, 2000)], null)!;
+        list.RaiseEvent(inertia);
+        list.RaiseEvent(new ScrollGestureEventArgs(id, new(0, 20)));
+        Flush(window);
+        list.RaiseEvent(new ScrollGestureEndedEventArgs(id));
+        for (var i = 0; i < 20; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Assert.Equal(50, list.FirstVisibleOffset);
+        Assert.False(list.IsScrollInProgress);
     }
 
     [AvaloniaFact]

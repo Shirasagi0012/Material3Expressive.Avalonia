@@ -140,6 +140,7 @@ public partial class HorizontalCarousel
 
     private void StartDrag(PointerEventArgs e)
     {
+        _nonTouch.Cancel();
         CancelScroll();
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);

@@ -171,6 +171,31 @@ public class CarouselWheelTests
         }
     }
 
+    [AvaloniaFact]
+    public void PanKeepsUserPriorityThroughPausesAndCancelsWithoutSnapping()
+    {
+        using var host = new WheelHost(CarouselVariant.MultiBrowse, false);
+        var carousel = host.Carousel;
+        var id = ScrollGestureEventArgs.GetNextFreeId();
+        Assert.False(MaterialScrollInput.RaisePan(carousel, id, PanPhase.Begin, new(default, 1)));
+        Assert.False(MaterialScrollInput.RaisePan(carousel, id, PanPhase.Update, new(new(2, 4), 2)));
+        Assert.False(carousel.IsScrollInProgress);
+        Assert.True(MaterialScrollInput.RaisePan(carousel, id, PanPhase.Update,
+            new(new(20, 0), 24), [new(new(6, 0), 8), new(new(10, 0), 16)]));
+        host.Flush();
+        Assert.Equal(36, carousel.ScrollOffset);
+        host.Advance(10);
+        Assert.True(carousel.IsScrollInProgress);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        Assert.True(carousel.ScrollToItemAsync(2).IsCanceled);
+        Assert.True(MaterialScrollInput.RaisePan(carousel, id, PanPhase.Cancel, new(default, 200)));
+        host.Advance(20);
+        Assert.False(carousel.IsScrollInProgress);
+        Assert.Equal(36, carousel.ScrollOffset);
+        Assert.False(MaterialScrollInput.RaisePan(carousel, id, PanPhase.End, new(new(20, 0), 220)));
+        Assert.Equal(36, carousel.ScrollOffset);
+    }
+
     private sealed class WheelHost : IDisposable
     {
         private readonly ManualFrameSource _frames = new(Dispatcher.UIThread.VerifyAccess);

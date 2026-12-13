@@ -51,9 +51,9 @@ public sealed class CarouselCases
     [ParityScenario("static", Data = nameof(StaticConfigurations))] public Task Static(CaptureWriter writer) => Capture(writer);
     [ParityScenario("dynamic", Data = nameof(DynamicConfigurations))] public Task Dynamic(CaptureWriter writer) => Capture(writer);
 
-    internal static async Task Capture(CaptureWriter writer)
+    internal static async Task Capture(CaptureWriter writer, PagerPanConfig? pan = null)
     {
-        var c = writer.Metadata.ReadConfig<CarouselConfig>();
+        var c = pan?.Carousel ?? writer.Metadata.ReadConfig<CarouselConfig>();
         var resize = c.Action.StartsWith("focus-shrink") || c.Action == "focus-grow";
         await using var host = new AvaloniaHost(writer, resize ? 480 : 400, 180, new ManualTimeProvider());
         var carousel = new HorizontalCarousel { Width = c.Width, Height = c.AutoHeight ? double.NaN : 120, ItemWidth = c.ItemWidth == 0 ? double.NaN : c.ItemWidth,
@@ -118,6 +118,11 @@ public sealed class CarouselCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         Sample("initial");
+        if (pan is not null)
+        {
+            pan.Replay(host, carousel, writer, Sample);
+            return;
+        }
         if (c.Action == "none") return;
         if (c.Action.StartsWith("distance-"))
         {

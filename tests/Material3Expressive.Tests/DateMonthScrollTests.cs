@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
 
@@ -112,6 +113,27 @@ public class DateMonthScrollTests
             Assert.False(strip.CanScrollNext);
         }
         finally {window.Close();}
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PanMonthStripUsesPhysicalDirectionAndSnapsAtExplicitEnd(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var (window, picker, strip) = Show(rtl, 2);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var amount = strip.Bounds.Width * .75;
+            Assert.True(MaterialScrollInput.RaisePan(strip, 4, PanPhase.Update, new(new(rtl ? -amount : amount, 0), 10)));
+            Assert.InRange(strip.ScrollOffset, amount - .5, amount + .5);
+            Assert.True(MaterialScrollInput.RaisePan(strip, 4, PanPhase.End, new(default, 120)));
+            for (var i = 0; i < 70; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.Equal(new DateOnly(2024, 3, 1), picker.DisplayedMonth);
+            Assert.Equal(0, strip.ScrollOffset);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

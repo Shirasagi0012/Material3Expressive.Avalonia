@@ -11,13 +11,13 @@ namespace Material3Expressive.Foundation.Input;
 
 // The receiver owns event routing and queuing. The control owns the mutation
 // (including its priority), consumption bounds and release policy.
-internal sealed class NonTouchScroll
+internal sealed partial class NonTouchScroll
 {
     private readonly Control _owner;
     private readonly bool _vertical;
     private readonly Func<float, bool> _canConsume;
     private readonly Func<NonTouchMotion, CancellationToken, Task> _scroll;
-    private DifferentialVelocityTracker _velocity = new();
+    private DifferentialVelocityTracker? _wheelVelocity;
     private NonTouchMotion? _active;
 
     internal NonTouchScroll(Control owner, bool vertical, Func<float, bool> canConsume,
@@ -28,6 +28,7 @@ internal sealed class NonTouchScroll
         _canConsume = canConsume;
         _scroll = scroll;
         owner.AddHandler(InputElement.PointerWheelChangedEvent, Wheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        ListenForPan();
         owner.DetachedFromVisualTree += (_, _) => Cancel();
     }
 
@@ -37,7 +38,8 @@ internal sealed class NonTouchScroll
     {
         var active = _active;
         _active = null;
-        _velocity = new();
+        if (active?.PanId is { } panId) _cancelledPan = panId;
+        _wheelVelocity = null;
         active?.Cancellation.Cancel();
         return active?.Completion.Task;
     }
@@ -46,14 +48,15 @@ internal sealed class NonTouchScroll
     {
         // Once scrolling, claim Initial (tunnel) even at a boundary. Otherwise
         // descendants get the first chance to handle the event on Main (bubble).
-        if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != IsReceiving || !_owner.IsEffectivelyEnabled) return;
+        var wheeling = _active is { IsPan: false };
+        if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != wheeling || !_owner.IsEffectivelyEnabled) return;
         var settings = MaterialScrollInput.GetSettings(_owner, e);
         var density = (float)(TopLevel.GetTopLevel(_owner)?.RenderScaling ?? 1);
         var pixels = WheelDelta(e.Delta, _owner.Bounds.Size, density, _vertical, settings);
         if (!_vertical && _owner.FlowDirection == FlowDirection.RightToLeft) pixels = -pixels;
         if (pixels == 0 || !float.IsFinite(pixels) || !_canConsume(pixels))
         {
-            e.Handled = IsReceiving;
+            e.Handled = wheeling;
             return;
         }
         e.Handled = true;
@@ -67,15 +70,22 @@ internal sealed class NonTouchScroll
             : OperatingSystem.IsLinux() ? MathF.Sqrt(length) : length / 20f;
         var x = -(float)delta.X * Scale(MathUtils.DipToPx(bounds.Width, density)) * settings.Amount;
         var y = -(float)delta.Y * Scale(MathUtils.DipToPx(bounds.Height, density)) * settings.Amount;
-        return MathF.Abs(y) >= MathF.Abs(x) ? vertical ? y : 0 : vertical ? 0 : x;
+        return DominantAxis(x, y, vertical);
     }
 
-    private void Receive(NonTouchMotion.Sample sample, float density)
+    private static float DominantAxis(float x, float y, bool vertical) =>
+        MathF.Abs(y) >= MathF.Abs(x) ? vertical ? y : 0 : vertical ? 0 : x;
+
+    private void Receive(NonTouchMotion.Sample sample, float density, int? panId = null)
     {
-        if (_active is { } existing) { existing.Enqueue(sample); return; }
+        if (_active is { } existing)
+        {
+            if (existing.PanId == panId) { existing.Enqueue(sample); return; }
+            Cancel();
+        }
 
         var root = AnimationScope.Get(_owner);
-        var motion = new NonTouchMotion(density, _velocity, root.Lifetime);
+        var motion = new NonTouchMotion(density, panId.HasValue ? new() : _wheelVelocity ??= new(), root.Lifetime, panId);
         motion.Enqueue(sample);
         _active = motion;
         _ = root.Launch(async _ =>

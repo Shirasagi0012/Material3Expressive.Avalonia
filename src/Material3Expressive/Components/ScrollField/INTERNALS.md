@@ -58,7 +58,9 @@ snap 使用 400 stiffness 与 1 物理像素阈值，程序导航仍使用默认
 本轮授权修订旧的离散字重决定。[内嵌字形匹配](../../../../docs/DECISIONS.md#51-内嵌-roboto-的中间字重本轮授权) 已能阻止 Medium 误选为 Bold。
 按固定 Core `FontWeight.lerp` 与 `MathHelpers.kt` 将 Float 进度钳制后提升为 Double 插值、就近取整，恰好一半向正无穷取整。使用 `MaterialTextBlock` 的行框和基线，原有数字项目的主题键保持不变。
 
-尚未实现：触控板 Pan/惯性专用协议、跨组件 nested scroll、独立的通用分页布局控件。
+平移与惯性的边界见[共享决定](../../../../docs/DECISIONS.md#55-分页和日历的触控板平移本轮授权)。
+
+尚未实现：跨组件 nested scroll、独立的通用分页布局控件。
 未经验证：实体触摸、非 Windows 滚轮及操作系统辅助技术客户端。
 本轮授权依据 [回退字重和绘制](../../../../docs/DECISIONS.md#52-系统回退字体与数字绘制本轮授权) 修正数字行框、物理字重和缩小时的墨迹残留。`en-us.reverse`、`ar-eg.reverse` 和 `fa-ir.select` 共 51 个样本的 408 项文字观测一致，图像在原容差内。首次按压的 `touch-fast.ltr`、`touch-backward.ltr` 和 `touch-small.rtl` 已逐帧相同。
 程序赋值的即时布局与 Compose 请求重测/重组的提交边界可能产生差异；双端用例保留请求后的立即采样。

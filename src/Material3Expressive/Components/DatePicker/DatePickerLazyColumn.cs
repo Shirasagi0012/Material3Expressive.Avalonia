@@ -414,15 +414,18 @@ internal class DatePickerLazyColumn : Panel
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         _cancellation = cancellation;
         using var scope = AnimationScope.Get(this).CreateChild("Calendar non-touch movement");
+        float velocity;
         try
         {
-            await motion.ScrollAsync(scope, Consume, cancellation.Token);
+            velocity = await motion.ScrollAsync(scope, Consume, cancellation.Token);
         }
         finally
         {
             if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
         }
-        // Core's ScrollableDefaultFlingBehavior excludes mouse-wheel fling.
+        // ScrollableDefaultFlingBehavior excludes mouse-wheel fling, but a pan
+        // without native inertia releases through the same decay as a touch.
+        if (motion.IsPan && !motion.NativeInertia && !cancellation.IsCancellationRequested) _ = FlingAsync(velocity);
     }
 
     private void CancelAnimation()

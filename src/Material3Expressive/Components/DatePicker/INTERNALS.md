@@ -60,7 +60,7 @@ API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Del
 单日 `DateMonthStrip` 对应等宽 LazyRow，范围 `DateRangeMonthList` 对应变量高度的 LazyColumn。两者只实现各自月份所需的布局和输入。
 固定 Core `Scrollable.desktop.kt` 的默认衰减是 spline，`DefaultFlingBehavior` 以 |velocity|>1 开始、
 每帧消费 value-last，余量绝对值超过 .5 物理像素停止，持续运动的 DurationScale 固定为 1；不做月份吸附。
-复用既有 SplineBasedDecay、VelocityTracker 与 [NonTouchScroll](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)，滚轮平滑结束后不追加 fling。
+复用既有 SplineBasedDecay、VelocityTracker 与 [NonTouchScroll](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)，滚轮平滑结束后不追加 fling。[触控板平移](../../../../docs/DECISIONS.md#55-分页和日历的触控板平移本轮授权) 有确定的结束事件，释放时按速度衰减。
 月份按首项索引、整数 offset 与 Float 余量布局，标题实测、日网格六行；末端回填前月，避免无限日期范围绝对坐标。
 保留焦点所在的视口外月份；日期获焦和 BringIntoView 使用最近边弹簧，每帧重算距离并保留重定向速度。
 超过触摸阈值后捕获，让日按钮取消点击；禁用、外部定位、卸载取消手势与运动。

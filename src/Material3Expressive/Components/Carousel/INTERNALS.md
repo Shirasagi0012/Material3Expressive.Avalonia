@@ -106,7 +106,9 @@ Core 的 `PrefetchScheduler.skiko.kt` 在桌面委托给 `NoOpPlatformPrefetchSc
 
 显式路径按遮罩尺寸生成、按真实 FlowDirection 解析逻辑角，再平移到 mask 起点；CarouselMask 本身绕过 Avalonia 镜像，不重复反转路径。边框以原始布局尺寸运行已有 Generic 分支，保留粗描边判定、路径原点、缓存尺寸和反向擦除。MaskShape 的 addOutline 不复制源的 EvenOdd 填充，使用新路径默认 NonZero；MultiAspect 空路径回退完整矩形，经典 GenericShape 保留空路径。不能把这些规则改成 Surface 的直接路径消费规则。
 
-**尚未实现**：设备专用触控板 Pan/惯性、嵌套滚动；SmoothScroll 合成线程遮罩接入。
+平移与惯性的边界见[共享决定](../../../../docs/DECISIONS.md#55-分页和日历的触控板平移本轮授权)。
+
+**尚未实现**：嵌套滚动；SmoothScroll 合成线程遮罩接入。
 滚轮算法和设备元数据边界见[桌面滚轮决定](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)。
 
 **未经验证**：实际触屏、精确滚轮／触控板硬件、辅助技术、跨平台栅格、非均匀/非纯色描边以及第三方虚拟化宿主的适配。双端失败如实保留，不修改基准或容差。

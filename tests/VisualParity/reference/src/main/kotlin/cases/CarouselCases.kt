@@ -46,8 +46,8 @@ data class CarouselConfig(val variant:String="MultiBrowse",val rtl:Boolean=false
 class CarouselCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer)
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=capture(writer)
-    suspend fun capture(writer:CaptureWriter) {
-        val c=writer.readConfig<CarouselConfig>()
+    suspend fun capture(writer:CaptureWriter, pan: PagerPanConfig? = null) {
+        val c=pan?.carousel ?: writer.readConfig<CarouselConfig>()
         val resize=c.action.startsWith("focus-shrink") || c.action=="focus-grow"
         ComposeHost(writer,if(resize)480 else 400,180).use { host ->
             val d=ComposeHost.RenderScale.toFloat()
@@ -159,6 +159,10 @@ class CarouselCases {
                 writer.submit(host.snapshot(id,id,points))
             }
             sample("initial")
+            if (pan != null) {
+                pan.replay(host, ::sample)
+                return
+            }
             if(c.action=="none")return
             if(c.action.startsWith("distance-")) {
                 scope.launch {

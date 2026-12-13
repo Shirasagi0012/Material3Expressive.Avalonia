@@ -36,8 +36,8 @@ data class ScrollFieldConfig(val count:Int=7,val index:Int=3,val height:Double=2
 class ScrollFieldCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer)
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=capture(writer)
-    suspend fun capture(writer:CaptureWriter) {
-        val c=writer.readConfig<ScrollFieldConfig>()
+    suspend fun capture(writer:CaptureWriter, pan: PagerPanConfig? = null) {
+        val c=pan?.field ?: writer.readConfig<ScrollFieldConfig>()
         ComposeHost(writer,200,280).use { host ->
             val d=ComposeHost.RenderScale.toFloat()
             val desktopViewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
@@ -92,6 +92,10 @@ class ScrollFieldCases {
                 writer.submit(host.snapshot(id,id,points))
             }
             sample("initial")
+            if (pan != null) {
+                pan.replay(host, ::sample)
+                return
+            }
             if (deferred) {
                 host.advanceTo(1000)
                 navigation = scope.launch {

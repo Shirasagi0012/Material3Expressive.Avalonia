@@ -174,6 +174,7 @@ public partial class ScrollField : TemplatedControl
     }
     private void StartDrag(PointerEventArgs e)
     {
+        _nonTouch.Cancel();
         var state = State!;
         state.BeginDrag();
         // A state observer may replace the field or detach it during the notification.

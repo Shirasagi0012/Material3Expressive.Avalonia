@@ -524,3 +524,9 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 之前用控件自身的 `MaterialText.Style` 区分指定排版角色和独立行高。固定 `Button.kt`、`ToggleButton.kt` 经 `ProvideContentColorTextStyle` 为后代提供同一角色。原本地标签可以继承 24 DIP 行高，但会裁掉行距。中文时段标签的 4 倍图在固定桌面端需要 24.5 DIP，原本地排版只保留 20.25 DIP。
 
 [MaterialText](../src/Material3Expressive/Foundation/Typography/MaterialText.cs) 将角色所指定的行高一并传递。只有与生效行高相同的投影才参与居中策略。控件的独立设置、重新挂载和继承撤销仍由原生优先级处理。自动按钮标签沿用普通文字的裁剪、回退和基线。回退可恢复原生标签及本地样式判定。按需保留原生行高见[文字迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。
+
+## 55. 分页和日历的触控板平移（本轮授权）
+
+固定 Core 的 `TrackpadScrollingLogic.kt` 与 `MouseWheelScrollingLogic.kt` 共用输入优先级和差分速度。Pan 有确定的起止边界，零位移起点不抢占子项，跨越 50ms 仍保持输入所有权。位移直接按密度换算，按历史顺序进入同一主轴队列，松开时移交惯性和吸附。普通日历纵列只为平移和拖动追加惯性。
+
+Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，且原生识别器有自己的惯性。用动画根单调时钟补时间，观察到 `ScrollGestureInertiaStarting` 后继续接收平台位移，到 End 只做零速吸附。原生提供精确时间和历史事件的宿主用 [RaisePan](../src/Material3Expressive/Foundation/Input/README.md#触控板平移) 保留隧道和冒泡两阶段。换绑、卸载、禁用、取消或明确接管均终止旧手势。已取消手势的迟到结束事件不应重新开始滚动。仅给出滚轮的驱动仍走 §33，不猜测手势类型。要恢复此前的自定义手势处理，宿主停止转发 Pan 并在子级处理自己的 ScrollGesture。

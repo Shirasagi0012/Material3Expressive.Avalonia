@@ -1,4 +1,4 @@
-// Fixed Core MouseWheelScrollingLogic.kt / DesktopScrollable.desktop.kt, Apache-2.0.
+// Fixed Core MouseWheelScrollingLogic.kt / TrackpadScrollingLogic.kt, Apache-2.0.
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
@@ -7,9 +7,12 @@ namespace Material3Expressive.Foundation.Input;
 
 // One stream. Prepare the first batch before starting a user mutation, so a
 // subpixel batch cannot interrupt another scroll or start a fling.
-internal sealed class NonTouchMotion(float density, DifferentialVelocityTracker velocityTracker, CancellationToken lifetime)
+internal sealed class NonTouchMotion(float density, DifferentialVelocityTracker velocityTracker, CancellationToken lifetime, int? panId)
 {
-    internal readonly record struct Sample(float Delta, ulong Time, bool Immediate);
+    internal readonly record struct Sample(float Delta, ulong Time, bool Immediate = false, bool End = false);
+    internal int? PanId { get; } = panId;
+    internal bool IsPan => PanId.HasValue;
+    internal bool NativeInertia { get; set; }
     private readonly Queue<Sample> _events = new();
     private TaskCompletionSource? _changed;
     private Sample _first;
@@ -33,22 +36,49 @@ internal sealed class NonTouchMotion(float density, DifferentialVelocityTracker 
         velocityTracker.Add(_first.Time, _first.Delta);
         if (Sum() is { } pending)
         {
-            _first = _first with { Delta = _first.Delta + pending.Delta };
+            _first = _first with { Delta = _first.Delta + pending.Delta, End = _first.End || pending.End };
             velocityTracker.Add(pending.Time, pending.Delta);
         }
-        return MathF.Abs(_first.Delta) >= .5f;
+        return IsPan || MathF.Abs(_first.Delta) >= .5f;
     }
 
     private Sample? Sum()
     {
         if (!_events.TryDequeue(out var sum)) return null;
         while (_events.TryDequeue(out var next))
-            sum = sum with { Delta = sum.Delta + next.Delta, Time = Math.Max(sum.Time, next.Time) };
+            sum = sum with { Delta = sum.Delta + next.Delta, Time = Math.Max(sum.Time, next.Time), End = sum.End || next.End };
         return sum;
     }
 
     internal async Task<float> ScrollAsync(AnimationChildScope scope, Func<float, float> consume, CancellationToken token)
     {
+        if (IsPan)
+        {
+            // Pan has explicit end events, no wheel threshold, smoothing or timeout.
+            do
+            {
+                if (token.IsCancellationRequested) return 0;
+                consume(_first.Delta);
+                if (_first.End) break;
+                if (_events.Count == 0)
+                {
+                    using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    var frames = scope.RunFramesAsync(_ => true, wait.Token);
+                    try
+                    {
+                        if (!await scope.WaitForSignalAsync((_changed = new()).Task, wait.Token)) return 0;
+                    }
+                    finally
+                    {
+                        _changed = null;
+                        wait.Cancel();
+                        await frames;
+                    }
+                }
+            } while (TryBegin());
+            return NativeInertia ? 0 : velocityTracker.Calculate();
+        }
+
         var target = _first.Delta;
         var animation = new AnimationState<float>(new FloatConverter(), 0);
         var threshold = 6 * density;

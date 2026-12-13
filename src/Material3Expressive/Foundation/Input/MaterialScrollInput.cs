@@ -19,7 +19,7 @@ public sealed record WheelScrollSettings(uint Amount = 1, bool ByPage = false, b
 }
 
 /// <summary>Platform input configuration inherited by Material pagers and calendar lists.</summary>
-public static class MaterialScrollInput
+public static partial class MaterialScrollInput
 {
     public static readonly AttachedProperty<Func<PointerWheelEventArgs, WheelScrollSettings?>?> WheelSettingsProviderProperty =
         AvaloniaProperty.RegisterAttached<Control, Func<PointerWheelEventArgs, WheelScrollSettings?>?>(

@@ -15,6 +15,7 @@ public sealed class CaptureWriter(
     public string Output { get; } = output;
     public CaseMetadata Metadata { get; } = metadata;
     public bool ExtraImages { get; } = extraImages;
+    internal string? LastSampleId => samples.LastOrDefault()?.Id;
 
     public void Record(long timeUs, string operation, string detail = "", object? data = null) =>
         trace.Add(new(trace.Count, timeUs, operation, detail,
