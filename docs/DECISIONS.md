@@ -497,3 +497,9 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 - [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按累计位移取整，对应 `ScrollState` 的小数累积。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
 - 该规则适用于共享正文的 AppBar、下拉刷新、BottomSheet 和 FloatingToolbar。应用显式设置 `ScrollPresenter.ScrollInertiaDecayRate` 后仍走原路径。普通未连接视口、缩放、滚轮不受影响。回退可设置原默认值 0.865536561006143，或移除 Material 提供的采样函数。
 - 虚拟时间下同一时间戳的重复绘制不增加里程。三组双端用例核验连贯帧、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。
+
+## 51. 内嵌 Roboto 的中间字重（本轮授权）
+
+旧的数字项目直接切换字重，避免 Avalonia 12.1.5 把 499 解析到 Bold。用实际字库重现错误后，将字形选择移到持有三份静态文件的 [RobotoFontCollection](../modules/MaterialTypography.Roboto/RobotoFontCollection.cs)。固定 Core 的 `FontMatcher.kt` 对 400、500、700 三档先向 500 查找中间值，超过 500 时向上查找。只覆盖这个集合的 Roboto 名称。新增实体字重时同步更新 [边界测试](../tests/Material3Expressive.Tests/RobotoWeightTests.cs)，不改变系统字体和其他集合的匹配。
+
+[ScrollFieldNumber](../src/Material3Expressive/Components/ScrollField/README.md) 与 TimeScroll 恢复 `ScrollFieldDefaults.Item` 的连续插值。使用内嵌字体并请求非标准字重的外部调用方也会看到正确的 Medium 或 Bold。原先依赖具体静态文件时可直接指定 400、500 或 700。回退此批同时恢复数字项目的离散策略和 Avalonia 默认字形搜索。保留真实过渡字重与物理字形两套断言。

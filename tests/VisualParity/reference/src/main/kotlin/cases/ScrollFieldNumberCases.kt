@@ -49,6 +49,11 @@ class ScrollFieldNumberCases {
                     writer.submit(host.snapshot(id,id,listOf(ProbePoint("number","number",null,listOf(
                         text("content",layout.layoutInput.text.text,"text","scroll-field-number.content"),
                         number("fontSize",style.fontSize.value.toDouble(),"sp",category="text",definition="scroll-field-number.fontSize"),
+                        number("width",layout.size.width.toDouble()/ComposeHost.RenderScale,"dip",category="text",definition="scroll-field-number.width"),
+                        number("height",layout.size.height.toDouble()/ComposeHost.RenderScale,"dip",category="text",definition="scroll-field-number.height"),
+                        number("baseline",layout.firstBaseline.toDouble()/ComposeHost.RenderScale,"dip",category="text",definition="scroll-field-number.baseline"),
+                        number("letterSpacing",style.letterSpacing.value.toDouble(),"sp",category="text",definition="scroll-field-number.letterSpacing"),
+                        number("lineHeight",style.lineHeight.value.toDouble(),"sp",category="text",definition="scroll-field-number.lineHeight"),
                         number("weight",(style.fontWeight?.weight?:400).toDouble(),"weight",category="text",definition="scroll-field-number.weight"))))))
                 }
                 sample("initial");host.advanceTo(16000);selected=true

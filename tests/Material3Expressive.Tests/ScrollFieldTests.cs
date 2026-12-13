@@ -362,17 +362,23 @@ public class ScrollFieldTests
                     weights.Add(number.FontWeight);
             };
             number.IsSelected = true;
-            Assert.Equal(FontWeight.Medium, number.FontWeight);
-            Advance(clock, window, 0, 80);
+            Assert.Equal(FontWeight.Normal, number.FontWeight);
+            Advance(clock, window, 0, 64);
             Assert.True(number.FontSize > 45);
             number.IsSelected = false;
+            Advance(clock, window, 64, 80);
+            // Fixed Core scroll-field-number.dynamic.ar-eg.reverse at 48, 64 and 80 ms.
+            Assert.Equal([408, 428, 450], weights.Select(weight => (int)weight));
+            Advance(clock, window, 80, 160);
+            Assert.Equal((FontWeight)415, number.FontWeight);
+            Advance(clock, window, 160, 880);
             Assert.Equal(FontWeight.Normal, number.FontWeight);
-            Advance(clock, window, 80, 880);
-            Assert.Equal([FontWeight.Medium, FontWeight.Normal], weights);
+            Assert.All(weights, weight => Assert.InRange((int)weight, 400, 500));
             Assert.Equal(45, number.FontSize); Assert.Equal(Colors.Blue, ((ISolidColorBrush)number.Foreground!).Color);
             number.Index = 2026; Assert.Equal("٢٠٢٦", number.Text);
             window.Content = null; Flush(window); number.IsSelected = true;
             window.Content = number; Flush(window); Assert.Equal(57, number.FontSize);
+            Assert.Equal(FontWeight.Medium, number.FontWeight);
             window.Close();
         }
         finally { CultureInfo.CurrentCulture = previous; }

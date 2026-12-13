@@ -135,7 +135,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 - `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
 - `time-picker-side-control` 中 RTL 的四角顺序受原生镜像影响，模板移除/恢复和时段释放的状态提交帧也有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度、字段基线及焦点描边仍需对照。
 - `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
-- `time-scroll` 的反向中间帧和卸载/恢复可有字号、颜色或状态提交差异。数字和冒号排版、`scroll-field-touch` 的首次按压波纹亦有图像差异。过渡期字重使用 `ScrollFieldNumber` 已确认的离散角色策略，见 [ScrollField](../ScrollField/INTERNALS.md)。`time-scroll-input` 的 RTL 复核需使用声明顺序读取小时并取得稳定的 Core Pager 捕获；参考端曾在重测时重入，未取得整族视觉结论。
+- `time-scroll` 的反向中间帧和卸载/恢复可有字号、颜色或状态提交差异。数字和冒号排版、`scroll-field-touch` 的首次按压波纹亦有图像差异。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。`time-scroll-input` 的 RTL 复核需使用声明顺序读取小时并取得稳定的 Core Pager 捕获；参考端曾在重测时重入，未取得整族视觉结论。
 
 ## 验证入口
 

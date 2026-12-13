@@ -18,7 +18,7 @@ Amount.State = new ScrollFieldState(itemCount: 60, index: 12);
 
 ## 变体与属性
 
-默认以本地化的两位数字显示索引。选中状态变化时字重立即切换，字号和颜色随动画过渡。上下方向键按当前目标连续翻页；点击相邻项目选择相应选项，触摸拖动、滚轮平滑滚动后吸附。
+默认以本地化的两位数字显示索引。选中状态变化时字重、字号和颜色随动画过渡。上下方向键按当前目标连续翻页；点击相邻项目选择相应选项，触摸拖动、滚轮平滑滚动后吸附。
 
 `State.SelectedOption` 可双向绑定；赋值立即取消已有滚动并定位。`TargetOption` 表示当前动画目标，`IsScrollInProgress` 表示拖动或动画正在执行。
 
@@ -58,7 +58,9 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 `Background`、`CornerRadius`、`SelectedContentColor` 和 `UnselectedContentColor` 可覆盖默认外观。
 `InteractionSource` 提供字段的成对焦点事件；项目点击反馈由各项目独立处理。
 
-`ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 切换字重并驱动字号与颜色过渡。
+`ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 驱动排版与颜色过渡。
+
+本轮授权恢复过渡期间的整数字重。不要再通过字重判断选中状态，请读 `IsSelected`。需要旧的立即切换效果时可把原生 `FontWeight` 绑定到该状态，分别返回 `Normal` 或 `Medium`。内置字体按 [Roboto 规则](../../../../modules/MaterialTypography.Roboto/README.md) 选择物理字形，自定义字体由各自的字体集合解析。
 `Index` 是显示数值，可以与选项索引不同，例如模板可以把索引转换为年份。默认使用当前 Culture 的数字符号，不分组，至少两位。
 
 ```xml
