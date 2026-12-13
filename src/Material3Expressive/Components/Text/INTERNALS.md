@@ -24,7 +24,9 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 原实现用 Avalonia 每行的整段行高估计下限，首尾行也各含完整行距。固定 Core 的 `SkikoParagraphBuilder.nonAndroid.kt` 与 `SkikoParagraph.nonAndroid.kt` 按行高样式分配上升部、下降部。默认 `Proportional / Trim.Both`，Material3 `tokens/TypographyTokens.kt` 的 `DefaultLineHeightStyle` 为 `Center / Trim.None`。行高不超过字号时，Core 强制使用外侧字体度量。按 `MaterialText.Style` 是否指定行高区分角色样式和单独行高。独立样式如需精确保留桌面行为可用 [兼容开关](README.md#行距迁移本轮授权)。
 
-[段落度量](MaterialTextBlock.Metrics.cs) 在原生分行和字体回退之后取同一字体的 Skia 度量。每行在物理像素中独立取整。首尾修整影响绘制、最终基线、试排、最小高度和多行链接区域。无省略时先按最大行数排版，再由控件裁剪，避免按原生高度丢失末行。有省略时用能容纳的行数换算回原生边界交给 Avalonia 折叠。固定高度与 `MinLines > 1` 同时存在时，按 `Placeable.apparentToRealOffset` 的整除偏移放置实际段落。显式非零 LineSpacing、内嵌控件、MVAR 和取不到原字体时沿用原生度量。未修改原生行对象或阈值。
+[段落度量](MaterialTextBlock.Metrics.cs) 在原生分行和字体回退之后取同一字体的 Skia 度量。在居中且两端保留行距时，先从段落默认字体的自然行高（物理像素取整）分配上下间距，再与未取整的各字形段上升部、下降部分别取大。仅累计实际字形会漏掉整行都使用回退字体时的主字体下降部。每行在物理像素中独立取整，基线以 Float 交给布局回调。
+本轮授权用固定 Skiko 校验，Roboto 180px、行高 208px 的 `07` 为 208 / 167px（高度 / 基线），本机回退的 `٠٧` 为 220 / 179px。`scroll-field-number` 记录三种语言的实际布局，便于检查回退和反向动画。
+首尾修整影响绘制、最终基线、试排、最小高度和多行链接区域。无省略时先按最大行数排版，再由控件裁剪，避免按原生高度丢失末行。有省略时用能容纳的行数换算回原生边界交给 Avalonia 折叠。固定高度与 `MinLines > 1` 同时存在时，按 `Placeable.apparentToRealOffset` 的整除偏移放置实际段落。显式非零 LineSpacing、内嵌控件、MVAR 和取不到原字体时沿用原生度量。未修改原生行对象或阈值。
 
 固定 Skiko 直接排版 Roboto 16 / 24，在 1 倍缩放下一至四行分别为 19、43、67、91 像素，第四行基线 87。4 倍时对应 77、173、269、365 像素。两条旧的 72、78、102 断言继续校验原生模式，增加固定字体下的裁剪断言。`material-text-lines` 空、自然、显式、溢出、限高、RTL 的十二个样本在原容差内。布局回调的首末基线、行数和尺寸已对齐。不同平台字形回退、字形横向子像素覆盖与省略号形态不保证逐像素相同。
 

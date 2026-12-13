@@ -41,6 +41,29 @@ public class MaterialTextBlockTests
     }
 
     [AvaloniaFact]
+    public void CenteredLinesKeepTheRoundedDefaultDescentAlongsideTheShapedRun()
+    {
+        // Fixed Core SkParagraph, 45sp at 4x with the DisplayMedium role. The
+        // default font reserves 41 px below the baseline, including leading.
+        var block = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 180, Text = "07"
+        };
+        MaterialText.SetStyle(block, new TextStyle { LineHeight = 208 });
+        MaterialTextLayoutEventArgs? result = null;
+        block.TextLayoutChanged += (_, layout) => result = layout;
+        block.Measure(Size.Infinity);
+        Assert.Equal(208, result!.Size.Height);
+        Assert.Equal(167, result.FirstBaseline);
+        block.FontSize = 187.018173;
+        MaterialText.SetStyle(block, new TextStyle { LineHeight = 215.018173 });
+        block.Measure(Size.Infinity);
+        Assert.Equal(215, result!.Size.Height);
+        Assert.Equal(172.73637, result.FirstBaseline, 4);
+    }
+
+    [AvaloniaFact]
     public void ThemeLineHeightKeepsTheCenteredLineAndFixedParentOffsetsTheBaseline()
     {
         var block = new MaterialTextBlock

@@ -74,11 +74,25 @@ public partial class MaterialTextBlock
         var centered = Centered;
         var requested = (float)LineHeight * scale;
         var boxes = new LineBox[layout.TextLines.Count];
+        // SkParagraph seeds each untrimmed line with the paragraph's default
+        // face. A fallback run can raise its ascent without lowering its descent.
+        // The seed distributes leading from the rounded natural font height,
+        // while actual shaped runs use their unrounded metrics.
+        var defaultSize = (float)FontSize * scale;
+        var primary = SkiaTypefaceMetrics.For(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch).GlyphTypeface);
+        var defaultA = (float)primary.Ascent * defaultSize;
+        var defaultD = (float)primary.Descent * defaultSize;
+        var centeredHeight = centered && requested > defaultSize && float.IsFinite(requested);
+        var extra = centeredHeight
+            ? (requested - MathF.Floor(defaultA + defaultD + (float)primary.Leading * defaultSize + .5f)) / 2
+            : 0;
+
         double nativeTop = 0, top = 0;
         for (var i = 0; i < boxes.Length; i++)
         {
             var line = layout.TextLines[i];
-            float ascent = 0, descent = 0, rawAscent = 0;
+            var ascent = centeredHeight && defaultA > 0 ? defaultA + extra : 0;
+            var descent = centeredHeight && defaultA > 0 ? defaultD + extra : 0;
             var found = false;
             foreach (var run in line.TextRuns)
             {
@@ -91,11 +105,11 @@ public partial class MaterialTextBlock
                 }
                 else if (run is DrawableTextRun) return null;
             }
-            if (!found && !Include(SkiaTypefaceMetrics.For(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch)
-                    .GlyphTypeface), (float)FontSize * scale)) return null;
+            if (!found && !Include(primary, defaultSize)) return null;
 
             var height = Math.Floor((double)ascent + descent + .5);
-            var baseline = empty ? rawAscent : height - descent;
+            // Empty paragraphs expose alphabeticBaseline without rounding.
+            var baseline = empty ? defaultA + extra : (float)(height - descent);
             boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale);
             top += height / scale;
             nativeTop += line.Height;
@@ -129,9 +143,6 @@ public partial class MaterialTextBlock
                 }
                 ascent = Math.Max(ascent, trim && i == 0 ? naturalA : runA);
                 descent = Math.Max(descent, trim && i == boxes.Length - 1 ? naturalD : runD);
-                // Empty paragraphs expose alphabeticBaseline rather than a rounded line baseline.
-                var extraTop = trim ? 0 : (requested - MathF.Floor(a + d + leading + .5f)) / 2;
-                rawAscent = Math.Max(rawAscent, a + extraTop);
                 return true;
             }
         }
