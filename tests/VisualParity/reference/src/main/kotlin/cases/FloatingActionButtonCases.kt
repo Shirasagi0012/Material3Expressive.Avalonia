@@ -23,7 +23,7 @@ data class FloatingActionButtonConfig(val kind:String="icon",val size:String="de
     val checked:Boolean=false,val dark:Boolean=false,val rtl:Boolean=false,val alignment:String="end",val count:Int=3,
     val iconWidth:Double=24.0,val iconHeight:Double=24.0,val labelWidth:Double=48.0,val labelHeight:Double=16.0,
     val width:Double?=null,val height:Double?=null,val color:String="default",val elevation:String="default",
-    val visible:Boolean=true,val action:String="none",val animatedIcon:Boolean=false,val shape:String="default")
+    val visible:Boolean=true,val action:String="none",val animatedIcon:Boolean=false,val shape:String="default",val inspectSlots:Boolean=false)
 
 @ParitySuite("floating-action-button")
 class FloatingActionButtonCases {
@@ -84,6 +84,7 @@ class FloatingActionButtonCases {
     internal class FabScene(val config:FloatingActionButtonConfig) {
         var interactions by mutableStateOf<MutableInteractionSource?>(null)
         val probe=Probe();val itemProbe=Probe();val buttonProbe=Probe()
+        val iconSlot=Probe();val labelSlot=Probe()
         val itemProbes=List(config.count+1) {Probe()}
         var expanded by mutableStateOf(config.expanded)
         var checked by mutableStateOf(config.checked)
@@ -95,9 +96,9 @@ class FloatingActionButtonCases {
         var clicks=0
         var progressReader:()->Float={if(config.checked)1f else 0f}
         fun toggle() {if(config.kind=="toggle")checked=!checked else expanded=!expanded}
-        @Composable fun glyph(width:Double,height:Double) {
+        @Composable fun glyph(width:Double,height:Double,slot:Probe?=null) {
             val color=LocalContentColor.current
-            Canvas(Modifier.size(width.toFloat().dp,height.toFloat().dp)) {drawRect(color)}
+            Canvas((if(config.inspectSlots && slot!=null) slot.modifier() else Modifier).size(width.toFloat().dp,height.toFloat().dp)) {drawRect(color)}
         }
         @Composable fun Content() {
             MaterialTheme(colorScheme=if(dark)darkColorScheme()else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
@@ -139,8 +140,8 @@ class FloatingActionButtonCases {
                     else -> FloatingActionButtonDefaults.shape
                 }
             }
-            val icon:@Composable ()->Unit={glyph(config.iconWidth,config.iconHeight)}
-            val text:@Composable ()->Unit={glyph(config.labelWidth,config.labelHeight)}
+            val icon:@Composable ()->Unit={glyph(config.iconWidth,config.iconHeight,iconSlot)}
+            val text:@Composable ()->Unit={glyph(config.labelWidth,config.labelHeight,labelSlot)}
             when(config.kind) {
                 "toggle" -> {
                     // The paired Size property keeps its mapping identity across state changes.
@@ -192,6 +193,11 @@ class FloatingActionButtonCases {
                 fields+=number("checkedProgress",progressReader().toDouble(),"ratio",category="motion",definition="fab.checked-progress")
             }
             val points=mutableListOf(ProbePoint("fab","fab",null,fields))
+            if(config.inspectSlots) {
+                fun slot(name:String,p:Probe)=ProbePoint(name,name,"fab",p.geometry().filter { it.name=="box" || it.name=="size" })
+                points+=slot("icon",iconSlot)
+                points+=slot("label",labelSlot)
+            }
             if(config.action=="count") {
                 // Alpha-zero items are not placed upstream. The ordinary holders only
                 // observe placed slots; they do not invalidate composition or layout.
