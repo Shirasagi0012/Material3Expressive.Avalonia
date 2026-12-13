@@ -222,10 +222,11 @@ public sealed class ExpandedSearchBarCases
             At(272000, 368000, 544000);
             return;
         }
-        if (c.Action == "replace-shape")
+        if (c.Action is "replace-shape" or "reset-shape")
         {
             Change(1000, "partial", () => _ = state.SnapToAsync(.25f)); At(16000);
-            Change(17000, "replace-shape", () => bar.Shape = popup.Shape = MaterialShapeCases.CreateShape("percent")); At(32000);
+            Change(17000, c.Action, () => bar.Shape = popup.Shape = c.Action == "reset-shape"
+                ? null : MaterialShapeCases.CreateShape("percent")); At(32000);
             Change(33000, "half", () => _ = state.SnapToAsync(.5f)); At(48000);
             Change(49000, "reverse", () => _ = state.SnapToAsync(.25f)); At(64000);
             Change(65000, "close", () => _ = state.SnapToAsync(0)); At(80000);

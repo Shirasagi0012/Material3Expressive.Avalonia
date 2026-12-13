@@ -121,14 +121,17 @@ public class SearchShapeTests
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
-    [AvaloniaFact]
-    public async Task DefaultToExplicitShapeUpdatesInputAndRecreatedPresentation()
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public async Task SwitchingBetweenDefaultAndExplicitShapeRecapturesOnlyTheOutline(bool contained)
     {
         var state = new SearchBarState(SearchBarValue.Expanded);
         await state.SnapToAsync(.25f);
         var bar = new SearchBar { State = state, Content = new Border { Width = 360, Height = 56 } };
-        var popup = new ExpandedFullScreenSearchBar { State = state,
-            InputField = new Border { Height = 56 }, Content = new Border { Height = 40 } };
+        ExpandedFullScreenSearchBar popup = contained ? new ExpandedFullScreenContainedSearchBar() : new();
+        popup.State = state;
+        popup.InputField = new Border { Height = 56, Focusable = true };
+        popup.Content = new Border { Height = 40 };
         var window = Show(new Grid { Children = { bar, popup } });
         try
         {
@@ -136,7 +139,20 @@ public class SearchShapeTests
             Assert.Null(surface.Shape);
             var replacement = new CutCornerShape(12);
             popup.Shape = replacement; Flush(window);
-            Assert.Same(replacement, ((Control)popup.InputField).GetVisualAncestors().OfType<MaterialSurface>().First().Shape);
+            var input = (Control)popup.InputField;
+            Assert.Same(replacement, input.GetVisualAncestors().OfType<MaterialSurface>().First().Shape);
+            Assert.Same(surface, popup.Presentation);
+            Assert.IsType<FullScreenSearchShape>(surface.Shape);
+            Assert.Equal(12, ((PathGeometry)surface.ContainerGeometry!).Figures![0].StartPoint.Y);
+            Assert.True(input.Focus());
+            popup.Shape = null; Flush(window);
+            Assert.Null(surface.Shape);
+            Assert.Equal(new CornerRadius(21), surface.CornerRadius);
+            Assert.True(input.IsFocused);
+            replacement.TopStart = new(6, RelativeUnit.Absolute); Flush(window);
+            Assert.Null(surface.Shape);
+            replacement.TopStart = new(12, RelativeUnit.Absolute);
+            popup.Shape = replacement; Flush(window);
             await state.SnapToAsync(0); Flush(window);
             await state.SnapToAsync(.25f); Flush(window);
             Assert.IsType<FullScreenSearchShape>(((MaterialSurface)popup.Presentation!).Shape);

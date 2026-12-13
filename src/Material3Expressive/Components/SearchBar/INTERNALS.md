@@ -136,17 +136,20 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 
 搜索表面与输入装饰复用 `MaterialSurface` 和 `TextFieldDecoration`。间隙弹层的 `DropdownShape` 和主 `Shape` 各自独立。
 
-固定 AndroidX/Core `FullScreenSearchBarLayout` 的 GenericShape 仅记住 density/fullScreenShape，
-所以 FullScreenSearchShape 捕获首次 collapsedShape；输入仍用当前绑定。包装路径强制 NonZero，
-保持 Path.addOutline 的填充规则，.5 前后直接切换轮廓，不对任意形状作近似 morph。离屏卸载释放
-捕获对象订阅和动画优先级贡献，重开按新形状重新创建。显式 RoundedCornerShape(50%) 不能替代
-上游 CircleShape 单例身份。默认 legacy CornerRadius 的既有行为继续保留。
+**本轮授权决定**　固定 AndroidX/Core `FullScreenSearchBarLayout` 在同一组合中仅按 density/fullScreenShape
+记忆 GenericShape。原实现把组合寿命等同于整次打开。固定 Core 的动态用例中，读取布局节点和表面
+`lastShape` 身份可见，默认切显式时两者均重建，显式切显式只更新输入裁剪。Avalonia 以默认/显式分支、
+密度和挂载为轮廓的有效期，仅替换轮廓并释放旧订阅，避免重建编辑器夺走焦点。
+显式路径按 Path.addOutline 使用 NonZero，进度达到 .5 切换为矩形。默认 CircleShape 仍走连续半径，
+显式 RoundedCornerShape(50%) 不替代该单例。需要保留整次打开的外观时，关闭后再传新形状。
 
 输入焦点环复用 TextFieldDecoration 当前几何；visual-only 环在显式 Shape 下同步 FlowDirection，使用与背景
 相同的本地路径坐标；legacy CornerRadius 保留物理角语义。装饰的标签缺口裁剪覆盖实际路径范围，
 不截掉超出容器的 Generic 焦点环。非圆角输入背景不裁剪原生编辑器；容器输入槽的 clip 仍由各搜索模板负责。
 
-`search-shape` 的 `dynamic.full.default-to-shape` 与 `dynamic.contained.default-to-shape` 在展开后把默认 Circle 换为切角。Core 在后续稳定帧更新外层路径，Avalonia 要关闭重开才采用新形状。预读默认 getter 的对照同样复现；固定源码的 remember 键与发布字节码一致，仍需查明造成重建的生命周期。RTL 的 curve/hole 焦点环也可见轮廓边缘或孔洞像素差异。
+`search-shape.dynamic.{full,contained}` 中 default-to-shape、shape-to-default 和 replace-shape 的
+32/64/96 ms 采样均严格相等。非帧时刻的打开、换形、关闭与重开立即读数仍有同步提交差异，
+Core 此时仍保留上帧图像或节点，Avalonia 已响应原生属性变化。RTL 的 curve/hole 焦点环也可见轮廓边缘或孔洞像素差异。
 
 ## 布尔状态的原位全屏变体
 
