@@ -16,10 +16,15 @@ using Material3Expressive.Foundation.Interaction;
 namespace Material3Expressive.Components;
 
 /// <summary>A cyclic, vertically paged selection field. Give the field a finite height.</summary>
-public partial class ScrollField : TemplatedControl, IScrollGestureSource
+public partial class ScrollField : TemplatedControl, IPagerNestedScroll
 {
     bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
     Orientation? IScrollGestureSource.GestureAxis => IsEffectivelyEnabled && State is { PageSize: > 0 } ? Orientation.Vertical : null;
+
+    (float Fraction, float Size, float Stride) IPagerNestedScroll.Grid => (State!.OffsetFraction, State.PageSize, State.PageSize);
+    bool IPagerNestedScroll.IsScrollInProgress => State?.IsScrollInProgress == true;
+    float IPagerNestedScroll.DispatchPixels(float amount) => State!.Consume(amount);
+    Task IPagerNestedScroll.SnapAsync(CancellationToken token) => State!.FlingAsync(0, 0, token, dispatchRelease: false);
 
     public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
         AvaloniaProperty.Register<ScrollField, PagerSaveState?>(nameof(SavedState));

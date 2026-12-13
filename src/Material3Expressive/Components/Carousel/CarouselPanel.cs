@@ -16,6 +16,7 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
     private Size _pageConstraint;
     private double _measuredCrossAxis;
     internal CarouselStrategy? Strategy { get; private set; }
+    internal float PageSize => _pageSize;
     internal float PageStride => _pageSize + _spacing;
     internal bool HasCompletedLayout { get; private set; }
     internal bool LastScrollRemeasured { get; private set; }

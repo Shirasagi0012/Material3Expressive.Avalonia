@@ -7,6 +7,8 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Input;
 using Avalonia.Threading;
 using Material3Expressive.Components;
@@ -119,6 +121,66 @@ public class PagerNestedScrollTests
         MaterialScrollInput.SetNestedScrollEnabled(outer, false);
         Assert.Equal(12, MaterialScrollInput.DispatchScroll(source, Orientation.Vertical, 30, _ => 12));
         Assert.Empty(calls);
+    }
+
+    [AvaloniaFact]
+    public void PartiallyScrolledPagerReturnsToSnapBeforeMovingDescendantAndStopsInnerInertia()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ScrollFieldState(60, 20);
+        var field = new ScrollField { State = state, Height = 200, Width = 120 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var child = field.GetVisualDescendants().OfType<ScrollFieldNumber>().Single(n => n.IsSelected);
+            Assert.Equal(-20, MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, -20, _ => 0));
+            Assert.Equal(20, Math.Round(state.OffsetFraction * state.PageSize));
+            Assert.Equal(24, MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, 24, remaining =>
+            {
+                Assert.Equal(4, remaining);
+                return remaining;
+            }));
+            Assert.Equal(0, state.OffsetFraction);
+            Assert.Throws<OperationCanceledException>(() =>
+                MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, -20, _ => 0, isUserInput: false));
+            MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, -12, _ => 0);
+            var released = MaterialScrollInput.DispatchFlingAsync(child, Orientation.Vertical, -2500,
+                (_, _) => Task.FromResult(0f));
+            for (var i = 0; i < 70; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(released.IsCompletedSuccessfully);
+            Assert.Equal(-2500, released.GetAwaiter().GetResult());
+            Assert.Equal(20, state.SelectedOption);
+            Assert.Equal(0, state.OffsetFraction);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NestedCarouselReceivesRawHorizontalMovementInPhysicalDirection(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = new HorizontalCarousel
+        {
+            Height = 120, ItemWidth = 80, Variant = CarouselVariant.Uncontained,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        for (var i = 0; i < 8; i++) carousel.Items.Add(new CarouselItem { Content = new Border() });
+        var window = Show(carousel);
+        try
+        {
+            var child = carousel.GetVisualDescendants().OfType<CarouselItem>().First();
+            var delta = rtl ? 24 : -24;
+            Assert.Equal(delta, MaterialScrollInput.DispatchScroll(child, Orientation.Horizontal, delta, _ => 0));
+            Assert.Equal(24, carousel.ScrollOffset);
+            Assert.Equal(0, MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, 18, _ => 0));
+            carousel.UserScrollEnabled = false;
+            Assert.Equal(0, MaterialScrollInput.DispatchScroll(child, Orientation.Horizontal, delta, _ => 0));
+            Assert.Equal(24, carousel.ScrollOffset);
+        }
+        finally { window.Close(); }
     }
 
     private sealed class Trace(string name, float pre, float post, List<string> calls) : IMaterialNestedScrollConnection

@@ -543,4 +543,6 @@ Avalonia 12.1.5 的 `ScrollGesture` 只有冒泡事件，无设备时间戳，�
 
 [MaterialScrollInput](../src/Material3Expressive/Foundation/Input/MaterialScrollInput.Nested.cs) 沿视觉祖先寻找连接。祖先从外到内预消费，子项消费余量后从内到外依次做后消费。传给后消费的已使用量不含预消费。速度使用相同顺序。上下文中的方向为物理内容方向，单位为像素和像素每秒，逻辑位置和 RTL 的符号转换只在 [ScrollInput](../src/Material3Expressive/Foundation/Input/ScrollInput.cs) 边界进行。释放的移动标为非用户输入。直接位置设置和原始增量不递归分发。
 
+作为父级时，经典轮播和滚轮选择器按固定 `Pager.kt` 的 `DefaultPagerNestedScrollConnection` 处理未吸附的页面。用户输入先在相邻吸附点之间消费，子项剩余位移由空闲分页器接收。惯性触边会取消该次滚动。父级消耗同轴余速，只以零速执行自己的吸附。禁用手势时不接收。方向、余量与禁用条件见 [PagerNestedScrollTests](../tests/Material3Expressive.Tests/PagerNestedScrollTests.cs)。
+
 物理 `ScrollViewer` 可通过现有 Offset 属性接收剩余量，其原生滚动与其他物理视口间的既有关系不变。按行等逻辑单位滚动的视口没有通用的物理换算，需提供自己的连接。日历纵列与接收余速的物理视口共用 [默认衰减](../src/Material3Expressive/Foundation/Input/ScrollDecay.cs)。原有调用方无需迁移。回退到本控件独立消费可在控件或祖先上设置 `MaterialScrollInput.NestedScrollEnabled="False"`。示例见[桌面输入](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)。

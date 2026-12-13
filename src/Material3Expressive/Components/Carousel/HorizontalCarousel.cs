@@ -15,10 +15,15 @@ using Material3Expressive.Foundation.Rendering;
 namespace Material3Expressive.Components;
 
 /// <summary>A controlled horizontal keyline carousel with multi-browse, uncontained and centered hero arrangements.</summary>
-public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
+public partial class HorizontalCarousel : ItemsControl, IPagerNestedScroll
 {
     bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
     Orientation? IScrollGestureSource.GestureAxis => CanDrag ? Orientation.Horizontal : null;
+    (float Fraction, float Size, float Stride) IPagerNestedScroll.Grid =>
+        ((float)CurrentItemOffsetFraction, _panel!.PageSize, _panel.PageStride);
+    float IPagerNestedScroll.DispatchPixels(float amount) => DispatchPixels(amount, RequirePanel(),
+        (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
+    Task IPagerNestedScroll.SnapAsync(CancellationToken token) => Fling(0, 0, token);
 
     public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
         AvaloniaProperty.Register<HorizontalCarousel, PagerSaveState?>(nameof(SavedState));
@@ -224,6 +229,11 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
         var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         var pixels = (float)delta * density;
         if (!float.IsFinite(pixels)) throw new ArgumentOutOfRangeException(nameof(delta));
+        return DispatchPixels(pixels, panel, density) / density;
+    }
+
+    private float DispatchPixels(float pixels, CarouselPanel panel, float density)
+    {
         if (_scrollCancellation is null)
             _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
 
@@ -231,7 +241,7 @@ public partial class HorizontalCarousel : ItemsControl, IScrollGestureSource
         if (_scrollCancellation is null)
             SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
         panel.PublishPosition(_scrollPosition.Position);
-        return consumed / density;
+        return consumed;
     }
 
     /// <summary>Scrolls by a logical distance in DIP at default mutation priority and returns the consumed distance.</summary>
