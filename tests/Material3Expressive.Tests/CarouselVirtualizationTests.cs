@@ -15,6 +15,96 @@ namespace Material3Expressive.Tests;
 
 public class CarouselVirtualizationTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DirectionalSearchFindsTheNextFocusablePageWithoutChangingTabOrArrowBindings(bool rtl)
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        carousel.UserScrollEnabled = false;
+        carousel.ItemTemplate = new FuncDataTemplate<int>((item, _) =>
+            new Border { Tag = item, Focusable = true, IsEnabled = item % 3 == 0 });
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            var forward = rtl ? NavigationDirection.Left : NavigationDirection.Right;
+            var back = rtl ? NavigationDirection.Right : NavigationDirection.Left;
+            var first = carousel.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Border>().Single(b => b.Tag is 0);
+            Assert.True(first.Focus());
+            Assert.False(carousel.TryMoveFocus(back));
+            Assert.False(carousel.TryMoveFocus(NavigationDirection.Down));
+            Assert.Null(carousel.ContainerFromIndex(3));
+            Assert.True(carousel.TryMoveFocus(forward));
+            Assert.Equal(3, ((Control)window.FocusManager!.GetFocusedElement()!).Tag);
+            Assert.True(carousel.TryMoveFocus(back));
+            Assert.True(first.IsFocused);
+            Assert.Null(carousel.ContainerFromIndex(3));
+            Assert.False(carousel.TryMoveFocus(NavigationDirection.Last));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DirectionalSearchPreservesTheFocusedRectangleWhenPlacingBackwardPinnedPages()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.ItemWidth = 168;
+        carousel.ItemTemplate = new FuncDataTemplate<int>((item, _) => new Border { Tag = item, Focusable = true });
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            carousel.ScrollToItem(2); Flush(window);
+            var from = carousel.ContainerFromIndex(2)!.GetVisualDescendants().OfType<Border>().Single(b => b.Tag is 2);
+            Assert.True(from.Focus());
+            Assert.True(carousel.TryMoveFocus(NavigationDirection.Left));
+            Assert.Equal(1, ((Control)window.FocusManager!.GetFocusedElement()!).Tag);
+            Assert.False(carousel.TryMoveFocus(NavigationDirection.Left));
+            Assert.Equal(1, ((Control)window.FocusManager!.GetFocusedElement()!).Tag);
+            Assert.Null(carousel.ContainerFromIndex(0));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DirectionalSearchUsesTheHorizontalBeamAndVerticalDistanceCutoff()
+    {
+        var carousel = Create(CarouselVariant.Uncontained);
+        carousel.ItemWidth = 320;
+        carousel.ItemsSource = null;
+        var page = new Canvas();
+        var source = Add(0, 0);
+        var aligned = Add(180, 0);
+        var diagonal = Add(16, 16);
+        var lower = Add(0, 75);
+        Add(32, 0).IsVisible = false;
+        carousel.Items.Add(new CarouselItem { Content = page });
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            Assert.True(source.Focus());
+            Assert.True(carousel.TryMoveFocus(NavigationDirection.Right));
+            Assert.True(aligned.IsFocused);
+            Assert.True(source.Focus());
+            Assert.True(carousel.TryMoveFocus(NavigationDirection.Down));
+            Assert.True(diagonal.IsFocused);
+            Assert.True(carousel.TryMoveFocus(NavigationDirection.Down));
+            Assert.True(lower.IsFocused);
+            Assert.True(carousel.TryMoveFocus(NavigationDirection.Up));
+            Assert.True(diagonal.IsFocused);
+        }
+        finally { window.Close(); }
+
+        Border Add(double x, double y)
+        {
+            var child = new Border { Focusable = true, Width = 12, Height = 12 };
+            Canvas.SetLeft(child, x); Canvas.SetTop(child, y);
+            page.Children.Add(child);
+            return child;
+        }
+    }
+
     [AvaloniaFact]
     public void TabSearch_HonorsTabIndexConsumedKeysAndOwnerNavigationMode()
     {

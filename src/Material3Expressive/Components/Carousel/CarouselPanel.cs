@@ -252,8 +252,12 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
         // PagerMeasure.calculatePagesOffsets places pinned extra pages consecutively
         // beside visible pages, even when their item indices are far away. Keyline
         // translation still uses the item's original index below.
-        var firstVisible = VisibleIndices(scroll).FirstOrDefault();
-        var placementIndex = firstVisible - _realized.Keys.Count(index => index < firstVisible);
+        // createPagesBeforeList adds regular extra pages nearest-first and
+        // pinned indices in ascending order. calculatePagesOffsets then walks
+        // the combined list backwards from the viewport, one stride at a time.
+        var (first, _) = PageRange(VisibleIndices(scroll).ToArray());
+        var previous = first - 1;
+        var next = first;
         foreach (var (i, child) in _realized)
         {
             var center = i * floatStride + strategy.ItemSize / 2 - strategyScroll;
@@ -263,7 +267,8 @@ internal sealed partial class CarouselPanel : VirtualizingPanel
             var keyline = CarouselKeyline.Lerp(before, after, progress);
             var translation = keyline.Offset - center;
             if (before == after) translation += (center - keyline.UnadjustedOffset) / keyline.Size;
-            var pageOffset = CarouselStrategy.Round(placementIndex++ * stride - scroll);
+            var placement = i < first ? previous-- : next++;
+            var pageOffset = CarouselStrategy.Round(placement * stride - scroll);
             // Pager places the integer page (including RTL) before carouselItem applies
             // its Float layer translation. Reassociation changes edge visibility in BIV.
             var x = owner.FlowDirection == FlowDirection.RightToLeft

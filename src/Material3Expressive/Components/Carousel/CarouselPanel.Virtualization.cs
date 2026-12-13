@@ -176,12 +176,19 @@ internal sealed partial class CarouselPanel
 
     internal bool MoveFocus(NavigationDirection direction, KeyModifiers modifiers)
     {
+        var tab = direction is NavigationDirection.Next or NavigationDirection.Previous;
+        var horizontal = direction is NavigationDirection.Left or NavigationDirection.Right;
+        if (!tab && !horizontal && direction is not (NavigationDirection.Up or NavigationDirection.Down)) return false;
         if (_owner is null || Strategy is not { IsValid: true } strategy || _beyondBounds is not null ||
-            KeyboardNavigation.GetTabNavigation(_owner) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None ||
+            tab && KeyboardNavigation.GetTabNavigation(_owner) is KeyboardNavigationMode.Once or KeyboardNavigationMode.None ||
             TopLevel.GetTopLevel(this)?.FocusManager is not { } manager || manager.GetFocusedElement() is not Control focused ||
             !focused.GetVisualAncestors().Contains(this)) return false;
 
-        var forward = direction == NavigationDirection.Next;
+        // Keep the active target's original rectangle during temporary placement.
+        var source = tab ? null : Project(focused, direction);
+        if (!tab && source is null) return false;
+        var forward = tab ? direction == NavigationDirection.Next :
+            (direction == NavigationDirection.Right) != (_owner.FlowDirection == FlowDirection.RightToLeft);
         var visible = VisibleIndices(Math.Clamp(CarouselStrategy.Round((float)_owner.ScrollOffset * _density), 0, MaxOffset)).ToArray();
         if (visible.Length == 0) return false;
         var (first, last) = PageRange(visible);
@@ -192,16 +199,20 @@ internal sealed partial class CarouselPanel
         // Limit this query to the pager, without changing the window's normal
         // exit/wrap behavior after an unsuccessful search. This also prevents a
         // one-page viewport wrapping to an earlier child in the same page.
-        using var navigation = SetValue(KeyboardNavigation.TabNavigationProperty, KeyboardNavigationMode.Contained, BindingPriority.Animation);
+        using var navigation = tab
+            ? SetValue(KeyboardNavigation.TabNavigationProperty, KeyboardNavigationMode.Contained, BindingPriority.Animation)
+            : null;
         try
         {
             for (var created = 0; ; created++)
             {
-                var next = NextTab(focused, direction);
+                if (!ReferenceEquals(manager.GetFocusedElement(), focused)) return true;
+                var next = tab ? NextTab(focused, direction) : FindDirectionalTarget(focused, source!.Value, direction);
                 if (next is Control candidate && candidate != focused && candidate.GetVisualAncestors().Contains(this))
                 {
-                    return candidate.Focus(NavigationMethod.Tab, modifiers);
+                    return candidate.Focus(tab ? NavigationMethod.Tab : NavigationMethod.Unspecified, modifiers);
                 }
+                if (!tab && !horizontal) return false;
                 if (created >= maximum || (forward ? last == Items.Count - 1 : first == 0)) return false;
                 if (forward) last++; else first--;
                 _beyondBounds = (first, last);

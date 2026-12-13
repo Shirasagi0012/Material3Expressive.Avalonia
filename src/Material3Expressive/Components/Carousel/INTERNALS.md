@@ -48,6 +48,10 @@ ScrollIntoView 在首次布局后同步创建目标容器；普通 ScrollToItem 
 
 Tab 搜索沿默认页范围逐次增加一页，上限是 `2 * max(1, viewport / (pageSize + spacing))`；成功或失败都同步释放临时范围。焦点本身使目标页保留。窗口继续处理搜索失败后的离开/回绕，RTL 的 Next/Previous 仍按逻辑页序。固定 Core `RootNodeOwner.skiko.kt` 只默认映射 Tab/Shift+Tab（以及 Enter/Exit），没有左右键映射。原先尝试给左右键默认移动的实验已按这份平台源码撤回，双端 `nav-next` 保留为无移动断言。
 
+本轮授权新增 `TryMoveFocus`。方向搜索按固定两端的 `TwoDimensionalFocusSearch.kt` 对物理矩形投影，比较轴向重叠、远边和截断后的加权距离。左右查找可申请临时页，上下只查已放置项。按 `LazyLayoutBeyondBoundsState.kt` 与 `PagerMeasure.kt`，视口前额外钉住的索引升序排列，依次从常驻页前沿向前放置。整个查询使用开始时的矩形，避免临时布局改变起点。焦点被其他代码转移时停止搜索。边界返回 false，外层窗口接管后续请求。
+
+程序式方向移动使用 Avalonia 的 Unspecified，不合成按键或激活键盘装饰。实体 Tab 继续使用 Tab，保留平台的可见焦点提示。三个 `nav-move` 系列场景 75 帧图像和观测全等。另测 `uncontained.ltr.nav-reverse` 的 Tab 值、页面和滚动位置相同，Avalonia 为可聚焦的普通 Control 添加了平台焦点框，固定 Core 的裸 focusable 没有这个框。本轮保留可访问性提示，应用自定义了焦点绘制时可给该内容指定自己的 `FocusAdorner`。
+
 **原生键盘导航**：Avalonia 12.1.5 公开 `IFocusManager.FindNextElement` 与实际窗口的 Tab 路径不同；在虚拟页中，前者可能返回回绕目标，后者找到页内目标。组件局部绑定内部 `KeyboardNavigationHandler.GetNext`，只查询目标，实际焦点仍由原生 Focus 建立；用 `DynamicDependency` 保留裁剪目标，缺失方法明确失败。查询期间内部面板临时使用 Contained 导航，结束即释放，不阻止窗口离开。这样保留 TabIndex、组内遍历、自定义导航与子控件消费键盘的能力，而不复制整套 Avalonia 导航。此内部依赖须随 Avalonia 升级重跑测试；不推广为全库公共抽象。
 
 首尾吸附位置随项目索引变化，不使用统一步长取代 `getSnapPositionOffset`。RTL 只翻转排列，不翻转内容内部绘图。模板独立承担遮罩与路径边框，不覆盖用户内容的变换。
@@ -88,7 +92,7 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
 
-MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。程序式二维焦点搜索与通用页状态保存仍属缺口。
+MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。通用页状态保存仍属缺口。
 
 ### 预取（本轮授权）
 

@@ -61,6 +61,15 @@ public partial class HorizontalCarousel
         if (IsScrollInProgress) StartDrag(e);
     }
 
+    /// <summary>Move keyboard focus within the carousel. Next and Previous follow Tab order.
+    /// Left, Right, Up and Down are physical directions. Returns false at the boundary or when
+    /// no descendant holds focus. No directional key binding is installed by default.</summary>
+    public bool TryMoveFocus(NavigationDirection direction, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        VerifyAccess();
+        return IsEffectivelyEnabled && _panel?.MoveFocus(direction, modifiers) == true;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -71,7 +80,7 @@ public partial class HorizontalCarousel
                 Key.Tab => e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? NavigationDirection.Previous : NavigationDirection.Next,
                 _ => (NavigationDirection?)null,
             };
-            if (direction is { } navigation && _panel?.MoveFocus(navigation, e.KeyModifiers) == true)
+            if (direction is { } navigation && TryMoveFocus(navigation, e.KeyModifiers))
             {
                 e.Handled = true;
                 return;
