@@ -115,6 +115,10 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 `Content` / `ContentTemplate` 是锚点，`Label` / `LabelTemplate` 是标签槽；默认在锚点上方，
 空间不足时翻到下方，并约束到窗口边界。标签不增加锚点的布局尺寸，显隐没有动画。
 
+本轮授权调整了交互显隐和换源时机。标签在下一次组合帧打开或关闭。
+同帧悬停后立即按下不会误关尚未打开的标签。先绑定交互源再挂载，运行时换源后需等下一帧再向新源发送事件。
+手动时钟的截图测试应先推进一帧。卸载时仍立即关闭。
+
 ```xml
 <m3:TooltipLabel x:Name="SaveLabel">
   <m3:TooltipLabel.Label><m3:PlainTooltip Content="保存到收藏夹" /></m3:TooltipLabel.Label>

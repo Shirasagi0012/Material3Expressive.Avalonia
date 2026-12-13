@@ -27,13 +27,13 @@ public class NativeSliderInteractionTests
         try
         {
             var point = slider.TranslatePoint(new(220, slider.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point); window.MouseDown(point, MouseButton.Left); Flush(window);
+            window.MouseMove(point); window.MouseDown(point, MouseButton.Left); clock.SendFrame(clock.Now); Flush(window);
             Assert.True(label.IsPresented);
             // Native Slider may transfer a track press directly into Thumb dragging.
             // Both paths must start real feedback, not just pass an empty pairing loop.
             Assert.Contains(log, e => e is MaterialInteractionEvent.Press or MaterialInteractionEvent.DragStart);
             if (cancel) slider.IsEnabled = false;
-            window.MouseUp(point, MouseButton.Left); window.MouseMove(new(1, 1)); Flush(window);
+            window.MouseUp(point, MouseButton.Left); window.MouseMove(new(1, 1)); clock.SendFrame(clock.Now); Flush(window);
             Assert.False(label.IsPresented);
             foreach (var start in log.OfType<MaterialInteractionEvent.Press>())
                 Assert.Single(log, e => e is MaterialInteractionEvent.Release r && r.Start == start || e is MaterialInteractionEvent.CancelPress c && c.Start == start);
@@ -59,11 +59,11 @@ public class NativeSliderInteractionTests
             var thumb = Assert.Single(slider.GetVisualDescendants().OfType<SliderThumb>());
             var size = slider.Bounds.Size;
             var press = new MaterialInteractionEvent.Press(default); var drag = new MaterialInteractionEvent.DragStart();
-            source.Emit(press); source.Emit(drag); Flush(window);
+            source.Emit(press); source.Emit(drag); clock.SendFrame(clock.Now); Flush(window);
             Assert.Equal(InteractionState.Pressed | InteractionState.Dragged, thumb.Interaction); Assert.True(label.IsPresented);
-            source.Emit(new MaterialInteractionEvent.Release(press)); Flush(window);
+            source.Emit(new MaterialInteractionEvent.Release(press)); clock.SendFrame(clock.Now); Flush(window);
             Assert.Equal(InteractionState.Dragged, thumb.Interaction); Assert.True(label.IsPresented);
-            source.Emit(new MaterialInteractionEvent.DragCancel(drag)); Flush(window);
+            source.Emit(new MaterialInteractionEvent.DragCancel(drag)); clock.SendFrame(clock.Now); Flush(window);
             Assert.Equal(InteractionState.None, thumb.Interaction); Assert.False(label.IsPresented);
             Assert.Equal(40, slider.Value); Assert.Equal(size, slider.Bounds.Size);
         }

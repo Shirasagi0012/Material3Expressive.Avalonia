@@ -176,11 +176,11 @@ public class RangeSliderInteractionTests
             StartThumbInteractionSource = source, StartThumb = label };
         var window = DialogTests.Show(new StackPanel { Margin = new Thickness(40), Children = { slider } });
         var point = thumb.TranslatePoint(new Point(2, 22), window)!.Value;
-        window.MouseMove(point); Flush(window); Assert.True(label.IsPresented);
-        window.MouseDown(point, MouseButton.Left); Flush(window);
+        window.MouseMove(point); clock.SendFrame(clock.Now); Flush(window); Assert.True(label.IsPresented);
+        window.MouseDown(point, MouseButton.Left); clock.SendFrame(clock.Now); Flush(window);
         Assert.Equal(InteractionState.Pressed, thumb.Interaction);
         Assert.Equal(new Size(4, 44), label.Bounds.Size);
-        window.MouseUp(point, MouseButton.Left); window.MouseMove(new Point(2, 2)); Flush(window);
+        window.MouseUp(point, MouseButton.Left); window.MouseMove(new Point(2, 2)); clock.SendFrame(clock.Now); Flush(window);
         Assert.False(label.IsPresented); Assert.Equal(InteractionState.None, thumb.Interaction);
         window.Close();
     }

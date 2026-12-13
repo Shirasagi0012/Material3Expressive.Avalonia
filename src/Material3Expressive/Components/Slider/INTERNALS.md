@@ -150,9 +150,9 @@ AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致�
 固定 48 DIP 横截面约束会使 Core padded Thumb 的核心被压缩，而当前 native Track 核心仍保持 44 DIP，
 其焦点环和轨道间距因而不同。已查看实际原图，并核对固定 SliderImpl 的 padding/onSizeChanged 路径；
 此前较宽松尺寸的环用例通过不代表该约束分支通过。该差异尚未接受。
-真实拖动两例还保留原生 double / Compose Float 值差异，以及 Label 同帧 hover→down 的显示差异：
-本地立即创建 popup，down 的外部点击处理会先关闭它；Core 在重组后才安装 popup，随后拖动仍显示 Label。
-这是上文共享 Label 提交边界的另一条实际证据，不属于已接受的原生 Slider 数值/输入适配。
+真实拖动两例此前在同帧 hover→down 时先打开再关闭标签。
+[TooltipLabel](../Tooltip/INTERNALS.md) 改为按帧提交后横、纵各 13 次实际挂载读数均一致。
+原生数值、轨道间距与拇指几何需独立判断。
 `slider-focus` 对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
 
 - [控件测试](../../../../tests/Material3Expressive.Tests/SliderTests.cs)：原生模板对照输入/事件顺序、绑定、程序/自动化赋值、Token、几何/不规则刻度及完整 Range 状态、自动化、重合/取消手势。
