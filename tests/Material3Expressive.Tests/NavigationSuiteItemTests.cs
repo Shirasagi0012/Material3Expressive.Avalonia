@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -43,6 +45,37 @@ public class NavigationSuiteItemTests
             Assert.Equal(0, compact.Bounds.Y);
             Assert.Equal(96, compact.Bounds.Height);
             Assert.Equal(96, Assert.IsType<ShortNavigationBar>(suite.Child).Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OvershootingIndicatorCentersOnceInTheAllocatedItem(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new NavigationSuiteItem
+        {
+            Icon = new Border { Width = 24, Height = 24 },
+            Label = new Border { Width = 32, Height = 16 },
+            NavigationSuiteType = NavigationSuiteType.NavigationBar,
+            Width = 180,
+            VerticalAlignment = VerticalAlignment.Top,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        var window = DialogTests.Show(item);
+        try
+        {
+            window.SetRenderScaling(4);
+            var layout = item.GetVisualDescendants().OfType<ShortNavigationBarItemLayout>().Single();
+            // Core placeLabelAndTopIcon at 256ms of navigation-suite-item.navigationbar.fixed.
+            layout.SelectionProgress = 225f / 224;
+            window.UpdateLayout();
+            var indicator = layout.Children[0];
+            Assert.Equal(180, layout.Bounds.Width);
+            Assert.Equal(56.25, indicator.Bounds.Width);
+            Assert.Equal(61.75, indicator.Bounds.X); // (720 - 225) / 2 = 247px before placeRelative
         }
         finally { window.Close(); }
     }

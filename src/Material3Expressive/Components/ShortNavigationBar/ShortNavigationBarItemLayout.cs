@@ -41,8 +41,7 @@ internal sealed class ShortNavigationBarItemLayout : Panel
     public static readonly StyledProperty<double> TopIndicatorLabelSpacingProperty = AvaloniaProperty.Register<ShortNavigationBarItemLayout, double>(nameof(TopIndicatorLabelSpacing), 4d);
     public double TopIndicatorLabelSpacing { get => GetValue(TopIndicatorLabelSpacingProperty); set => SetValue(TopIndicatorLabelSpacingProperty, value); }
     internal Size MinimumSize { get; set; }
-    private Rect _icon, _label, _indicator, _ripple;
-    private Size _inner;
+    private PixelSize _icon, _label, _indicator, _ripple;
     private double HorizontalPadding => IconPosition == NavigationItemIconPosition.Top ? (IndicatorWidth - IconSize) / 2 : StartIndicatorHorizontalPadding;
     private double VerticalPadding => ((IconPosition == NavigationItemIconPosition.Top ? IndicatorHeight : StartIndicatorHeight) - IconSize) / 2;
 
@@ -117,42 +116,45 @@ internal sealed class ShortNavigationBarItemLayout : Panel
         var aw = Math.Min(MathUtils.RoundToInt(totalWidth * Math.Max(0, SelectionProgress)), maximumWidth);
         var width = Math.Clamp(HasLabel && !start ? Math.Max(lw, rw) : rw, minimumWidth, maximumWidth);
         var height = Math.Clamp(HasLabel && !start ? MathUtils.RoundToInt(rh + (float)TopIndicatorLabelSpacing * (float)scale + lh + (float)TopItemVerticalPadding * (float)scale * 2) : rh, minimumHeight, maximumHeight);
-        if (HasLabel && !start)
-        {
-            var iconY = Px(TopItemVerticalPadding + VerticalPadding);
-            _icon = new Rect((width - iw) / 2, iconY, iw, ih);
-            _label = new Rect((width - lw) / 2, iconY + ih + Px(VerticalPadding + TopIndicatorLabelSpacing), lw, lh);
-            _indicator = new Rect((width - aw) / 2, iconY - Px(VerticalPadding), aw, rh);
-            _ripple = new Rect((width - rw) / 2, _indicator.Y, rw, rh);
-        }
-        else
-        {
-            var contentWidth = start ? iw + Px(IconLabelSpace) + lw : iw;
-            _icon = new Rect((width - contentWidth) / 2, (height - ih) / 2, iw, ih);
-            _label = new Rect(_icon.X + iw + Px(IconLabelSpace), (height - lh) / 2, lw, lh);
-            _indicator = new Rect((width - aw) / 2, (height - rh) / 2, aw, rh);
-            _ripple = new Rect((width - rw) / 2, (height - rh) / 2, rw, rh);
-        }
+        _icon = new PixelSize(iw, ih);
+        _label = new PixelSize(lw, lh);
+        _indicator = new PixelSize(aw, rh);
+        _ripple = new PixelSize(rw, rh);
         Children[0].Measure(new Size(aw / scale, rh / scale));
         Children[3].Measure(new Size(rw / scale, rh / scale));
-        _inner = new Size(width, height);
         return new Size(width / scale, height / scale);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        // NavigationItem.kt placeLabelAndStartIcon places the label before the icon.
-        // Badges can extend over the label, making this draw order observable.
-        Children[1].ZIndex = HasLabel && IconPosition == NavigationItemIconPosition.Start ? 1 : 0;
-        Children[3].ZIndex = 2;
+        // NavigationItem.kt centers in the allocated item. Centering in the
+        // natural width first loses a pixel when the indicator overshoots it.
         var scale = LayoutHelper.GetLayoutScale(this);
-        var dx = (MathUtils.DipToPx(finalSize.Width, scale) - (int)_inner.Width) / 2;
-        var dy = (MathUtils.DipToPx(finalSize.Height, scale) - (int)_inner.Height) / 2;
-        void Place(Control child, Rect box) => child.Arrange(new Rect((box.X + dx) / scale, (box.Y + dy) / scale, box.Width / scale, box.Height / scale));
-        Place(Children[0], _indicator); Place(Children[1], _icon);
-        Children[2].IsVisible = HasLabel;
-        if (HasLabel) Place(Children[2], _label);
-        Place(Children[3], _ripple);
+        var width = MathUtils.DipToPx(finalSize.Width, scale);
+        var height = MathUtils.DipToPx(finalSize.Height, scale);
+        int Px(double value) => MathUtils.DipToPx((float)value, (float)scale);
+        void Place(Control child, PixelSize box, int x, int y) =>
+            child.Arrange(new Rect(x / scale, y / scale, box.Width / scale, box.Height / scale));
+
+        var top = HasLabel && IconPosition == NavigationItemIconPosition.Top;
+        var start = HasLabel && !top;
+        var iconY = top ? Px(TopItemVerticalPadding + VerticalPadding) : (height - _icon.Height) / 2;
+        var indicatorY = top ? iconY - Px(VerticalPadding) : (height - _indicator.Height) / 2;
+        var labelOffset = _icon.Width + Px(IconLabelSpace);
+        var iconX = (width - (start ? labelOffset + _label.Width : _icon.Width)) / 2;
+        // A Start icon's badge can extend over the label.
+        Children[1].ZIndex = start ? 1 : 0;
+        Children[3].ZIndex = 2;
+        Place(Children[0], _indicator, (width - _indicator.Width) / 2, indicatorY);
+        Place(Children[1], _icon, iconX, iconY);
+        if (HasLabel)
+        {
+            var labelX = start ? iconX + labelOffset : (width - _label.Width) / 2;
+            var labelY = top ? iconY + _icon.Height + Px(VerticalPadding + TopIndicatorLabelSpacing)
+                : (height - _label.Height) / 2;
+            Place(Children[2], _label, labelX, labelY);
+        }
+        Place(Children[3], _ripple, (width - _ripple.Width) / 2, indicatorY);
         if (Children[0] is Border indicator)
             indicator.CornerRadius = double.IsPositiveInfinity(IndicatorShape.TopLeft) ? new CornerRadius(Math.Min(_indicator.Width, _indicator.Height) / scale / 2) : IndicatorShape;
         if (Children[3] is MaterialSurface ripple)

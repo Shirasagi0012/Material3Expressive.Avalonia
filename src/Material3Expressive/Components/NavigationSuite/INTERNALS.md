@@ -25,6 +25,10 @@ AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src
 现复用 AfterFrame 和 Restart。状态本身仍是可立即读取的 Animatable，只有布局目标等待帧末。
 回退时仅恢复布局的默认 `AnimatedState.Create` 重载。横栏、侧轨及高层 Scaffold 五组 62 帧全等。
 
-`NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。底栏默认容器色曾分别为 Core #F3EDF7 和 Avalonia #F2ECF5；显式使用相同颜色可分离主题与布局差异。选中反馈的中间帧另行比较。
+`NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。保留默认容器色对照，Core 取 #F3EDF7，Avalonia 的生成主题取 #F2ECF5。
+`.fixed` 同时保留槽中途移除、重新创建、自定义颜色与切回默认值。两种底栏和展开宽轨的 21 个容器样本全等。
+独立项目继承宿主前景，Core 默认黑色，本地 OnSurface。统一父前景后，原先的 RTL 波纹坐标和
+256 ms 指示器错位分别由[交互坐标](../../../../docs/ARCHITECTURE.md#物理坐标与镜像)与
+[短栏布局](../ShortNavigationBar/INTERNALS.md)修复，三种项目各 11 个样本都在原容差内。
 
 `NavigationSuiteScaffoldTests` 与双端 `navigation-suite-scaffold` 覆盖主操作换边、显式类型与自动选择、非零 Insets、RTL 和隐藏状态。`ClassicNavigationSuiteTests`、`classic-navigation-suite` 检查动态配色、标签、交互源和正文 Insets，包括底栏选中指示器。

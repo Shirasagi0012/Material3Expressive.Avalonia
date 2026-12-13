@@ -47,6 +47,10 @@ MaterialSymbol；自定义图标继续按实际尺寸布局。
 没有改成 Wide Item 的无标签圆形分支。
 
 Item 布局提供 Compose `badgeBounds()` 的上方和末端边界，供图标槽中的 BadgedBox 使用。
+本轮授权按 NavigationItem.kt 的 placeIcon / placeLabelAndTopIcon / placeLabelAndStartIcon 在实际分配的
+物理宽度内做一次整数除法。旧实现先在自然宽度内取整，再走外层居中。180 DIP 的导航槽在 4×
+选择过冲时，225 px 宽的指示器左端成了 248 px，参考为 247 px。现在测量只缓存物理尺寸。
+显式限制和父级分配继续决定总宽。返回旧布局可恢复两次居中，代价是上述边界会重新错位。
 Start 带标签时按 `placeLabelAndStartIcon` 保留标签先于图标、反馈最后的绘制顺序，
 因此图标中溢出的徽标可以覆盖标签。规则和双端覆盖见 [Badge / BadgedBox](../Badge/README.md)。
 
