@@ -38,7 +38,7 @@
 
 需要自定义导航控件时，使用低层布局 `NavigationSuiteScaffoldLayout` 的 `NavigationSuite` 槽。独立使用的 `NavigationSuite` 根据当前窗口选择类型。独立容器及 Scaffold 可通过 `WindowPosture` 提供折叠姿态，自动类型随姿态更新。置于布局中时，它跟随布局的 `NavigationSuiteType`。可用 `NavigationSuiteScaffoldDefaults.NavigationSuiteTypeFor(WindowSizeClass.Calculate(window), isTabletop)` 更新布局，传统策略使用 `CalculateFromAdaptiveInfo`。容器和个别项目都可显式指定类型。
 
-`await layout.State.HideAsync()`、`ShowAsync()`、`ToggleAsync()` 驱动显隐。`SnapToAsync` 立即切换状态，布局仍播放自己的动画。应用可以共享或实现 `INavigationSuiteScaffoldState`。默认状态使用 `Save()` 保存目标，并通过构造器恢复。
+`await layout.State.HideAsync()`、`ShowAsync()`、`ToggleAsync()` 驱动显隐。`SnapToAsync` 立即切换状态。本轮授权将布局的显隐目标调整到当前帧末提交，随后布局播放自己的动画。调用方可立即读状态，测量中间位置时需等待后续布局帧。应用可以共享或实现 `INavigationSuiteScaffoldState`。默认状态使用 `Save()` 保存目标，并通过构造器恢复。
 
 ## 内容槽与定制
 

@@ -65,7 +65,10 @@ public class NavigationSuiteScaffoldLayout : ContentControl
     {
         base.OnAttachedToVisualTree(e);
         AttachState();
-        _progress = AnimatedState.Create(this, Progress, label: "Navigation suite placement");
+        // NavigationSuiteScaffoldLayout reads CurrentValue in composition. A
+        // synchronous snap still samples the previous placement on this frame.
+        _progress = AnimatedState.Create(this, Progress, AnimationCommitPhase.AfterFrame,
+            AnimationInterruptionMode.Restart, label: "Navigation suite placement");
         _progress.ValueChanged += _ => _panel?.InvalidateMeasure();
     }
 

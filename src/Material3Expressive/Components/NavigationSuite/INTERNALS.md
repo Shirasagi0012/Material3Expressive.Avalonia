@@ -20,7 +20,10 @@ AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src
 
 ## 4. 验证入口
 
-`NavigationSuiteLayoutTests` 和双端 `navigation-suite-layout` 覆盖断点、姿态、状态保存、主操作和显隐顺序。反转中 snap 后的布局进度曾相差一帧，状态端点相同。
+`NavigationSuiteLayoutTests` 和双端 `navigation-suite-layout` 覆盖断点、姿态、状态保存、主操作和显隐顺序。本轮授权修复反转后 snap 提前一帧改变布局的问题。固定两端的 `NavigationSuiteScaffold.kt` 由 animateFloatAsState 在组合读取 CurrentValue。
+过去布局轨走默认帧前提交，624 ms 的 snap 使 656 ms 的正文宽度从参考的 191.5 DIP 变成 199.5 DIP。
+现复用 AfterFrame 和 Restart。状态本身仍是可立即读取的 Animatable，只有布局目标等待帧末。
+回退时仅恢复布局的默认 `AnimatedState.Create` 重载。横栏、侧轨及高层 Scaffold 五组 62 帧全等。
 
 `NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。底栏默认容器色曾分别为 Core #F3EDF7 和 Avalonia #F2ECF5；显式使用相同颜色可分离主题与布局差异。选中反馈的中间帧另行比较。
 
