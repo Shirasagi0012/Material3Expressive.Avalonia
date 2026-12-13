@@ -21,7 +21,7 @@ data class PagerPanConfig(val deltas: List<Float>, val field: ScrollFieldConfig?
                 }
                 val amount = deltas[tick - 1] * d
                 val vector = if (field != null) Offset(0f, amount) else Offset(amount, 0f)
-                host.scene.sendPointerEvent(phase, point, timeMillis = 1000 + time / 1000, panGestureOffset = vector)
+                host.scene.sendPointerEvent(phase, point, timeMillis = host.pointerTimeMs, panGestureOffset = vector)
                 host.scheduler.runCurrent()
                 host.writer.record(time, "input", "$phase $vector")
             }

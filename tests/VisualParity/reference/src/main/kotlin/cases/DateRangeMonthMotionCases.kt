@@ -105,7 +105,7 @@ class DateRangeMonthMotionCases {
                             if(elapsed==release)distance=88f
                             val point=Offset(origin.x*d,(origin.y-distance)*d)
                             val type=if(elapsed==16000L)PointerEventType.Press else if(elapsed==release)PointerEventType.Release else PointerEventType.Move
-                            host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                            host.sendTouchPx(type, point)
                             host.scheduler.runCurrent();writer.record(time,"input","touch $type ($point)")
                         }
                         if(elapsed==160000L && c.action=="interrupt") {
@@ -115,7 +115,7 @@ class DateRangeMonthMotionCases {
                         }
                     }
                     if(c.action=="wheel" && elapsed==16000L) {
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,origin*d,scrollDelta=Offset(0f,3f),timeMillis=1000+time/1000)
+                        host.sendWheelPx(origin*d, Offset(0f,3f))
                         host.scheduler.runCurrent();writer.record(time,"input","vertical wheel 3")
                     }
                     host.frame(time)

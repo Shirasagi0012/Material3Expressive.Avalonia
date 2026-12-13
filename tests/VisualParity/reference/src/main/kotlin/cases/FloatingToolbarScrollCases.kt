@@ -79,7 +79,7 @@ class FloatingToolbarScrollCases {
                 if(y!=null) {
                     val cancel=(time==64000L&&!c.action.startsWith("fling"))||time==176000L
                     val type=if(time==16000L||time==112000L)PointerEventType.Press else if(time==64000L||time==176000L)PointerEventType.Release else PointerEventType.Move
-                    if(cancel)host.scene.cancelPointerInput() else host.scene.sendPointerEvent(type,Offset(140*d,y*d),timeMillis=1000+time/1000,type=PointerType.Touch)
+                    if(cancel)host.scene.cancelPointerInput() else host.sendTouchPx(type, Offset(140*d,y*d))
                     host.scheduler.runCurrent();writer.record(time,"input",if(cancel)"touch cancel" else "touch $type (140,$y)")
                 }
                 if(time==112000L&&c.action=="disconnect"){connected=false;writer.record(time,"mutation","disconnect source")}

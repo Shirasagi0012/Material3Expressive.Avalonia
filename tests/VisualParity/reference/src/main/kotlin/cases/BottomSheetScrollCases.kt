@@ -80,7 +80,7 @@ class BottomSheetScrollCases {
                 }
                 if(y!=null) {
                     val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                    host.scene.sendPointerEvent(type,Offset(60*d,y*d),timeMillis=1000+time/1000,type=PointerType.Touch)
+                    host.sendTouchPx(type, Offset(60*d,y*d))
                     host.scheduler.runCurrent();writer.record(time,"input","touch $type (60,$y)")
                 }
                 if(time==208000L && c.action=="detach"){present=false;writer.record(time,"mutation","detach sheet")}

@@ -76,7 +76,7 @@ public sealed class DateYearGridCases
             host.AdvanceTo(time);
             if (time == 1184000)
             {
-                host.Window.MouseWheel(new Point(192, 300), new Vector(0, -3), RawInputModifiers.None);
+                host.SendWheel(new Point(192, 300), new Vector(0, -3));
                 writer.Record(time, "input", "vertical wheel over years");
             }
             host.Frame(time);

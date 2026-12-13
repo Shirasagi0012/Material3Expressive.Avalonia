@@ -86,8 +86,7 @@ class TimeSideControlCases {
                 val point=Offset(if(c.action.endsWith("edge"))-3f*ComposeHost.RenderScale else coords.size.width/2f,coords.size.height/2f)
                 val position=coords.localToWindow(point)
                 if(c.action.startsWith("touch-")) {
-                    host.scene.sendPointerEvent(if(action=="down")PointerEventType.Press else PointerEventType.Release,
-                        position,timeMillis=1000+time/1000,type=PointerType.Touch)
+                    host.sendTouchPx(if(action=="down")PointerEventType.Press else PointerEventType.Release, position)
                     host.scheduler.runCurrent();writer.record(time,"input","touch $action (${position.x/ComposeHost.RenderScale},${position.y/ComposeHost.RenderScale})")
                 } else host.input(action,position/ComposeHost.RenderScale.toFloat())
                 host.draw();sample("$action-$time")

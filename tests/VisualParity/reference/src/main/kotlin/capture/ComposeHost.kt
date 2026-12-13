@@ -78,14 +78,22 @@ class ComposeHost(val writer:CaptureWriter, width:Int=240, height:Int=160, platf
         }
         error("Compose measure/layout/draw did not finish within 20 render turns.")
     }
+    // Raw positions are physical scene pixels. Preserve the scene's choice of
+    // scheduler drain and frame phase, including two events at one timestamp.
+    val pointerTimeMs get() = 1000 + timeUs.coerceAtLeast(0) / 1000
+    fun sendTouchPx(type: PointerEventType, position: Offset) =
+        scene.sendPointerEvent(type, position, timeMillis = pointerTimeMs, type = PointerType.Touch)
+    fun sendWheelPx(position: Offset, delta: Offset) =
+        scene.sendPointerEvent(PointerEventType.Scroll, position, scrollDelta = delta, timeMillis = pointerTimeMs)
+
     fun input(operation:String, position:Offset) {
         if(operation=="down") pressed=true
         if(operation=="up") pressed=false
         scene.sendPointerEvent(when(operation) { "down"->PointerEventType.Press; "up"->PointerEventType.Release; "move"->PointerEventType.Move; else->error(operation) },
-            position*RenderScale.toFloat(), buttons=PointerButtons(isPrimaryPressed=pressed), timeMillis=1000+timeUs.coerceAtLeast(0)/1000,
+            position*RenderScale.toFloat(), buttons=PointerButtons(isPrimaryPressed=pressed), timeMillis=pointerTimeMs,
             type=PointerType.Mouse, button=if(operation=="down" || operation=="up") PointerButton.Primary else null)
         scheduler.runCurrent(); writer.record(timeUs,"input","$operation (${position.x},${position.y})",buildJsonObject {
-            put("action",operation);put("x",position.x);put("y",position.y);put("unit","dip");put("space","scene");put("pointerType","mouse");put("pointerTimeMs",1000+timeUs.coerceAtLeast(0)/1000);
+            put("action",operation);put("x",position.x);put("y",position.y);put("unit","dip");put("space","scene");put("pointerType","mouse");put("pointerTimeMs",pointerTimeMs);
             put("button",if(operation=="move") JsonNull else JsonPrimitive("primary")) })
     }
     fun snapshot(id:String, stage:String, points:List<ProbePoint>, image:Boolean=true):Sample {

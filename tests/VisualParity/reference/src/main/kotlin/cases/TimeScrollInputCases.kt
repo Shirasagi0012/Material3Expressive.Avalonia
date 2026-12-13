@@ -91,12 +91,12 @@ class TimeScrollInputCases {
                     if(distance>=0 || time==release) {
                         if(time==release)distance=88f
                         val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                        host.scene.sendPointerEvent(type,center-Offset(0f,distance*d),timeMillis=1000+time/1000,type=PointerType.Touch)
+                        host.sendTouchPx(type, center-Offset(0f,distance*d))
                         host.scheduler.runCurrent();writer.record(time,"input","touch $type")
                     }
                 }
                 if(c.action=="wheel" && time in listOf(16000L,32000L)) {
-                    host.scene.sendPointerEvent(PointerEventType.Scroll,center,scrollDelta=Offset(0f,3f),timeMillis=1000+time/1000)
+                    host.sendWheelPx(center, Offset(0f,3f))
                     host.scheduler.runCurrent()
                 }
                 if(c.action=="key" && time==16000L) {

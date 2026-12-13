@@ -180,13 +180,13 @@ class ExpandedSearchBarCases {
                 if (c.action == "outside-wheel") {
                     val pos = Offset(c.hostWidth-4f, c.hostHeight-4f) * ComposeHost.RenderScale.toFloat()
                     change(1000,"wheel") {
-                        host.scene.sendPointerEvent(PointerEventType.Move,pos,timeMillis=1)
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,pos,scrollDelta=Offset(0f,1f),timeMillis=1)
+                        host.scene.sendPointerEvent(PointerEventType.Move,pos,timeMillis=host.pointerTimeMs)
+                        host.sendWheelPx(pos, Offset(0f,1f))
                     }
                     change(17000,"toggle") { consumeOutside = !c.consumeOutside }
                     at(32000)
                     change(33000,"second-wheel") {
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,pos,scrollDelta=Offset(0f,-1f),timeMillis=33)
+                        host.sendWheelPx(pos, Offset(0f,-1f))
                     }
                     at(64000)
                     return

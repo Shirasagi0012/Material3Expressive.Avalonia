@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
@@ -93,7 +92,7 @@ class DateYearGridCases {
             for (time in 1184000L..1664000L step 16000L) {
                 host.advanceTo(time)
                 if (time == 1184000L) {
-                    host.scene.sendPointerEvent(PointerEventType.Scroll, Offset(192f, 300f) * density, scrollDelta = Offset(0f, 3f), timeMillis = 1000 + time / 1000)
+                    host.sendWheelPx(Offset(192f, 300f) * density, Offset(0f, 3f))
                     host.scheduler.runCurrent(); writer.record(time, "input", "vertical wheel over years")
                 }
                 host.frame(time)
