@@ -88,6 +88,14 @@ ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹
 使用现有 BindConsumptionParent 关联各自呈现作用域，detach/移出释放绑定，避免内容重用时保留旧来源。
 宿主仍负责 OS/IME Insets 来源。用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
 
+## 物理坐标与镜像
+
+[VisualCoordinates](../src/Material3Expressive/Foundation/VisualCoordinates.cs) 沿视觉树累计 Avalonia 实际引入的镜像。
+`HasMirroredCoordinates` 判断本地 X 轴相对指定祖先的方向，默认沿到根。`PhysicalOriginIn` 将视觉对象
+物理左上角变换到祖先，从祖先物理左侧起算，包含应用设置的 RenderTransform。起点与控件实际大小分开处理。
+只有需要固定 Compose 的物理坐标时才转换。Tooltip 等需要跳过锚点自身变换的场景从父级选起点。
+窗口切换、FlowDirection 变更及原生坐标策略的例外不能通过读取一个 RTL 标志推断，见[决定 63](DECISIONS.md#63-镜像与滚动退出位置本轮授权)。
+
 ## 横向内容排列
 
 `MaterialHorizontalArrangement` 提供固定 Foundation Horizontal 的物理像素排列，当前由 Chip、ButtonGroup、BottomAppBar、独立及原生 Expressive 菜单项、DateRangePickerHeadline 消费。

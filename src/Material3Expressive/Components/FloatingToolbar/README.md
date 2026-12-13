@@ -128,6 +128,8 @@ group.Visible = true;
 
 ## 随滚动退出与展开
 
+本轮授权修正了父容器调整大小、移动或混用左右方向时的滚动退出范围。若应用曾为这些情况手动加减一段工具栏宽度，请删除该修正。
+
 退出整个工具栏和展开槽位是不同能力。以下 C# 放在已初始化视图中，`toolbar` 与 `scrollViewer`
 分别是现有 FloatingToolbar 和 ScrollViewer；使用 `Material3Expressive.Components` 命名空间。
 

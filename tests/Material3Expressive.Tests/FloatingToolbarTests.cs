@@ -175,6 +175,46 @@ public sealed class FloatingToolbarTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount); Assert.Null(window.MotionRoot.Diagnostics.LastError);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void HorizontalScrollLimitUsesThePhysicalEdgeAfterMovingInItsParent(bool parentRtl, bool toolbarRtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var behavior = FloatingToolbarDefaults.ExitAlwaysScrollBehavior(FloatingToolbarExitDirection.End);
+        var toolbar = new HorizontalFloatingToolbar
+        {
+            ScrollBehavior = behavior,
+            Content = new Border { Width = 48, Height = 48 },
+            FlowDirection = toolbarRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        var canvas = new Canvas { Width = 320, Height = 128, Children = { toolbar },
+            FlowDirection = parentRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        Canvas.SetLeft(toolbar, 23);
+        var window = Show(canvas);
+        try
+        {
+            Assert.Equal(64, toolbar.Bounds.Width);
+            CheckLimit(23);
+            Canvas.SetLeft(toolbar, 71);
+            window.UpdateLayout();
+            CheckLimit(71);
+            canvas.Width = 300;
+            window.UpdateLayout();
+            CheckLimit(71);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+
+        void CheckLimit(double logicalLeft)
+        {
+            var x = parentRtl ? canvas.Width - logicalLeft - 64 : logicalLeft;
+            Assert.Equal(toolbarRtl ? -(64 + x) : -(canvas.Width - x), behavior.State.OffsetLimit);
+        }
+    }
+
     [AvaloniaFact]
     public void NativeScrollObservesActualConsumptionAndUnsubscribes()
     {

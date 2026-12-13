@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -144,7 +145,7 @@ public sealed class FloatingToolbarCases
             if (config.Custom == "colors") { Toolbar.Background = Brushes.Navy; Toolbar.Foreground = Brushes.Lime; }
             if (config.Custom == "elevation") { Toolbar.ExpandedShadowElevation = 3; Toolbar.CollapsedShadowElevation = 1; }
             if (config.Action is "scroll" or "snap" or "fling") Toolbar.ScrollBehavior = FloatingToolbarDefaults.ExitAlwaysScrollBehavior(Enum.Parse<FloatingToolbarExitDirection>(config.Exit, true));
-            Root = new SceneCenter { Child = Toolbar };
+            Root = new MaterialCenter { Child = Toolbar };
         }
         // Modifier.size requests an intrinsic size which the parent's constraints can
         // reduce. Native Control.Width instead forces overflow during ArrangeCore.
@@ -179,16 +180,5 @@ public sealed class FloatingToolbarCases
         static ToolbarGlyph() => AffectsRender<ToolbarGlyph>(TextElement.ForegroundProperty);
         protected override Size MeasureOverride(Size available) => natural;
         public override void Render(DrawingContext context) => context.DrawRectangle(TextElement.GetForeground(this), null, new Rect(Bounds.Size));
-    }
-    sealed class SceneCenter : Decorator
-    {
-        protected override Size MeasureOverride(Size available) { Child?.Measure(available); return available; }
-        protected override Size ArrangeOverride(Size final)
-        {
-            var size = Child?.DesiredSize ?? default; var scale = LayoutHelper.GetLayoutScale(this);
-            Child?.Arrange(new Rect(Math.Floor((final.Width - size.Width) * scale / 2 + .5) / scale,
-                Math.Floor((final.Height - size.Height) * scale / 2 + .5) / scale, size.Width, size.Height));
-            return final;
-        }
     }
 }

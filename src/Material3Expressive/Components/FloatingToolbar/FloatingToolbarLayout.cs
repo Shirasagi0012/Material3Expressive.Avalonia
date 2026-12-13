@@ -153,7 +153,12 @@ internal sealed class FloatingToolbarLayout : Panel
         if (_owner is null || !this.IsAttachedToVisualTree() || _owner.TouchExplorationEnabled
             || _attachScope is not { } scope || scope.Lifetime.IsCancellationRequested) return;
         _behavior = _owner.ScrollBehavior;
-        if (_behavior is not null) { _behavior.Attach(_owner, scope); _behavior.State.PropertyChanged += ScrollStateChanged; }
+        if (_behavior is not null)
+        {
+            _behavior.Attach(_owner, scope);
+            _behavior.State.PropertyChanged += ScrollStateChanged;
+            LayoutUpdated += UpdateOffsetLimit;
+        }
         _source = _owner.ScrollSource;
         if (_source is not null)
         {
@@ -166,7 +171,12 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         _scrollConnection?.Dispose(); _scrollConnection = null;
         if (_source is not null) { _source.ScrollChanged -= Scrolled; _source.LayoutUpdated -= UpdateScrollConnection; }
-        if (_behavior is not null) { _behavior.State.PropertyChanged -= ScrollStateChanged; _behavior.Detach(); }
+        if (_behavior is not null)
+        {
+            LayoutUpdated -= UpdateOffsetLimit;
+            _behavior.State.PropertyChanged -= ScrollStateChanged;
+            _behavior.Detach();
+        }
         _behavior = null; _source = null; _offset.X = _offset.Y = 0;
     }
     private void UpdateScrollConnection(object? sender, EventArgs e)
@@ -189,7 +199,29 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         if (_owner?.IsScrollConnected != true) _behavior?.OnPostScroll(-(float)e.OffsetDelta.Y);
     }
-    private void ScrollStateChanged(object? sender, PropertyChangedEventArgs e) => InvalidateArrange();
+    private void ScrollStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(FloatingToolbarState.Offset)) InvalidateArrange();
+    }
+
+    // Like onGloballyPositioned: the parent can resize without re-arranging the toolbar's children.
+    private void UpdateOffsetLimit(object? sender, EventArgs e)
+    {
+        if (_behavior is not { } behavior || _owner?.Parent is not Control parent ||
+            _owner.PhysicalOriginIn(parent) is not { } position) return;
+        var rtl = FlowDirection == FlowDirection.RightToLeft;
+        var limit = behavior.ExitDirection switch
+        {
+            FloatingToolbarExitDirection.Start => rtl ? parent.Bounds.Width - position.X : Bounds.Width + position.X,
+            FloatingToolbarExitDirection.End => rtl ? Bounds.Width + position.X : parent.Bounds.Width - position.X,
+            FloatingToolbarExitDirection.Top => Bounds.Height + position.Y,
+            _ => parent.Bounds.Height - position.Y,
+        };
+        // positionInParent observes rounded placement, then subtracts the unrounded Float state.
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        var offsetPx = behavior.State.Offset * scale;
+        behavior.State.OffsetLimit = -((float)(limit * scale) + MathUtils.RoundToInt(offsetPx) - offsetPx) / scale;
+    }
     private double Axis(Point point) => _behavior?.ExitDirection is FloatingToolbarExitDirection.Start or FloatingToolbarExitDirection.End ? point.X : point.Y;
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
@@ -290,23 +322,9 @@ internal sealed class FloatingToolbarLayout : Panel
                 scroller.RenderTransform = _zeroWidthPlacement;
             }
         }
-        if (_behavior is { } behavior && _owner.Parent is Control parent)
+        if (_behavior is { } behavior)
         {
-            var position = _owner.TranslatePoint(default, parent) ?? default;
-            var rtl = FlowDirection == FlowDirection.RightToLeft;
-            var limit = behavior.ExitDirection switch
-            {
-                FloatingToolbarExitDirection.Start => rtl ? parent.Bounds.Width - position.X : final.Width + position.X,
-                FloatingToolbarExitDirection.End => rtl ? final.Width + position.X : parent.Bounds.Width - position.X,
-                FloatingToolbarExitDirection.Top => final.Height + position.Y,
-                _ => parent.Bounds.Height - position.Y,
-            };
-            // positionInParent observes the rounded pixel placement, but subtracts the
-            // unrounded Float state. Keep that difference and the physical Float arithmetic.
-            var offsetPx = behavior.State.Offset * (float)scale;
-            var roundedOffset = MathUtils.RoundToInt(offsetPx);
-            behavior.State.OffsetLimit = -((float)(limit * scale) + roundedOffset - offsetPx) / (float)scale;
-            var offset = roundedOffset / scale;
+            var offset = MathUtils.RoundToInt(behavior.State.Offset * (float)scale) / scale;
             // The visual subtree already mirrors horizontal translation for RTL.
             _offset.X = behavior.ExitDirection switch { FloatingToolbarExitDirection.Start => offset, FloatingToolbarExitDirection.End => -offset, _ => 0 };
             _offset.Y = behavior.ExitDirection switch { FloatingToolbarExitDirection.Top => offset, FloatingToolbarExitDirection.Bottom => -offset, _ => 0 };

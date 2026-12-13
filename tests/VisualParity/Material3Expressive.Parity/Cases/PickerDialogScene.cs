@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -128,7 +129,7 @@ internal sealed class PickerDialogScene
             // Compose localPositionOf is a physical coordinate. A native RTL
             // parent can expose a mirrored local coordinate while painting the
             // same pixels; remove only that coordinate orientation, not layout.
-            if (container.GetSelfAndVisualAncestors().Aggregate(false, (mirrored, visual) => mirrored ^ visual.HasMirrorTransform))
+            if (container.HasMirroredCoordinates())
                 box = new Rect(container.Bounds.Width - box.Right, box.Y, box.Width, box.Height);
             var color = ((ISolidColorBrush)(marker.FixedBrush ?? TextElement.GetForeground(marker))!).Color;
             points.Add(new(id, id, "container", [

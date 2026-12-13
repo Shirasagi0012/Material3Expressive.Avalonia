@@ -55,7 +55,8 @@ IconButton/FAB 最小交互留白通过内部对齐读数聚合；普通两侧�
 ## 滚动、焦点与生命周期不变量
 
 FloatingToolbarState 保留 Float 运算、Offset 在 limit..0 钳制及独立 ContentOffset；单改
-OffsetLimit 不自动重钳制 Offset。默认 spline/snap 先在实际 density 的物理像素内计算再转回 DIP；
+OffsetLimit 不自动重钳制 Offset。限位在 LayoutUpdated 计算，位置取父级物理左上坐标，保留像素取整前后的差值。
+见[决定 63](../../../../docs/DECISIONS.md#63-镜像与滚动退出位置本轮授权)。默认 spline/snap 先在实际 density 的物理像素内计算再转回 DIP；
 自定义动画规格使用公开 DIP。衰减后的 snap、上游有符号 delta 比较及剩余速度返回都需保留。
 直接拖动按 ExitDirection 投影，但释放速度不再随退出方向反转第二次。
 
