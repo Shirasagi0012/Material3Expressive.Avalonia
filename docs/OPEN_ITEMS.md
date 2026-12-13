@@ -60,6 +60,8 @@
 | 嵌套的位移、释放及归位 | `6eed63d8` 修复同一笔 60 px 输入丢失 43 px 的问题，`866623c5` 处理父级分页的预消费、惯性中断、零速归位。14 项和 4 项定向通过。`3e172c8f` 另验日历末月纵向和横向两方向的 120 + 44 px。保留各自的布局，理由见[滚轮选择器](../src/Material3Expressive/Components/ScrollField/INTERNALS.md)。 |
 | 跨组件滚动接线 | `f17d68de` 复用应用栏、浮动工具栏、面板和下拉刷新的行为。7 项定向通过，包含 2 倍密度下搜索栏跨界整笔消费。[接入和回退](DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。另复查触摸、平移、滚轮和用户取消的 5 例 141 帧，2 例全等，其余达到原阈值。 |
 | MultiAspect 的可见项、平滑遮罩与示例 | `7dd9b132` 的两种间距边界双端全等。`a4fad99c`、`ecdd1353`、`c27d8a82`、`33a5dc51` 在物理合成帧同步位置、裁剪与视差，覆盖独立解绑、命中和恢复。`70d48412`、`6b411366` 共享轮廓与着色，9 组原生和平滑快照逐字节相等，加 3 项形状回归通过。`8587458e` 的 4 个 smooth 双端用例共 24 帧全部读数相同，12 帧图像全等，12 帧原容差内。`b74db02d` 的三个 Catalog 示例均通过窗口实测。任意 UI 形状和画刷的物理位置快照及回退见[决定 58](DECISIONS.md#58-物理滚动的同步遮罩本轮授权)。 |
+| 测试入口与事件时间 | `ac38eeff` 收回分散在 12 个控件测试及 12 个捕获文件的 Headless 原始输入接线。12 项控件输入和 2 项时钟测试通过，覆盖真实捕获、相同时间戳、越界和取消。`1779687f` 两端从当前场景时间推导毫秒。搜索滚轮、确认对话框全等，滚轮列表和 Tab 拖动在原容差内，时间侧栏仍有上列已说明的 97 ms 选择差。 |
+| 小型 Scrim 的首次触摸、移动和遍历 | `33c7f23b` 复用时段按钮命中搜索，首次触摸的 24 DIP 边缘及父级消费在修改前失败。25 项通过，6 个双端用例 20 帧全等。`f864e069` 用实际模板顺序表达固定 traversalIndex，5 项面板顺序、外部点击与 Escape 回归通过。独立宿主的接线见 [Scrim](../src/Material3Expressive/Components/Scrim/README.md)。真实辅助技术、物理设备仍需另验。 |
 
 ### 两条独立修改路径
 
@@ -83,7 +85,6 @@
 
 | 范围 | 待确认的边界 |
 | --- | --- |
-| 触摸与滚动 | Scrim 布局外的首次触摸需要另定共享命中策略，时间侧栏已有的预留命中空间只适用于其按钮。[Scrim](../src/Material3Expressive/Components/Scrim/INTERNALS.md) · [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
 | 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 | 图像 | FAB 对任意 Control 子树的 SrcIn 着色仍缺。已有 IImage 路径。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 | 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
