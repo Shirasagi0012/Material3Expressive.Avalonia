@@ -463,3 +463,16 @@ Thumb 的 DragStarted 各有独立语义。现在 `Foundation/Input/HorizontalDr
 组件单独决定按下共享和接管时机。消除行保留普通行按钮起拖，抽屉仅共享自身遮罩按下。
 抽屉的兼容开关及回归入口见[抽屉](../src/Material3Expressive/Components/NavigationDrawer/INTERNALS.md#指针输入与生命周期)；
 消除行的迁移见[用法](../src/Material3Expressive/Components/SwipeToDismissBox/README.md)。
+
+## 48. 桌面语言选择和数字占位符
+
+本轮授权。原来保留 SearchBar 和 BottomSheet 的 CultureInfo.Parent 规则是为兼容各自的旧行为。
+固定 Core 的 Strings.skiko.kt 和 adaptive 同名入口均以 language 和 region 选表。
+zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜单读中文。
+现按[共享规则](ARCHITECTURE.md#桌面翻译)选一张完整译表，语言别名仅由 MaterialTranslations 处理。
+原表的 id 与 in、he 与 iw 文本完全相同。保留组件分别维护键和翻译的边界。
+匹配原英文名称的自动化脚本应改用稳定 AutomationId，或显式指定 Name。
+
+固定译表 Lt.kt 的 TimePickerMinuteSuffix 只有 %d，桌面 formatString 仅替换带下标的参数。
+本轮授权按实际分钟数朗读，例 `45 min.`。窗格补回反引号函数名对应的 as、in、is 各 15 条文案。
+原调用不变，整组回退可撤销对应译表提交，不单独还原语言选择或别名数据。

@@ -43,6 +43,24 @@ FloatingToolbar 在工具栏与正文最近共同视觉祖先处观察已消费�
 
 ---
 
+## 桌面翻译
+
+[MaterialTranslations](../src/Material3Expressive/Foundation/MaterialTranslations.cs) 根据 Core
+Strings.skiko.kt 的 `localeTagChain` 按语言和地区、语言、英语选取整张表。脚本标签不覆盖地区。
+例如 zh-Hant-HK 选择 zh-HK，zh-Hant-MO 没有地区和语言表则选择英语。不要在组件内再次遍历 CultureInfo.Parent。
+组件把本组字符串放在自己的 `*Strings.json`，英文对象的键声明所需子集。无需编辑公共字符串枚举。
+
+在根目录执行下列只读检查。源仓路径可替换，版本取自 upstream-baseline.json。
+
+```powershell
+./scripts/SyncDesktopStrings.ps1 -CoreRepo D:\source\compose-multiplatform-core
+```
+
+为已有组件增加固定 Material 键时，先在该组件英文对象中加入键，使用同一命令追加 `-Update` 后检查差异。
+脚本读取两套固定 l10n 映射，窗格使用 adaptive-layout，统一识别转义语言名及 printf 参数。
+它只更新已有译表，遇到未知本地键或未适配的上游格式会报错。测试入口为 MaterialTranslationTests。
+日期历法数据的维护方法另见 [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md)。
+
 ## Token 与主题资源系统
 
 Token 系统采用对象引用作为唯一身份标识，支持动态解析与局部覆盖：

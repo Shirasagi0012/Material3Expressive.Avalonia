@@ -135,10 +135,6 @@
     "SearchBarSearch": "Telusuri",
     "SuggestionsAvailable": "Saran di bawah"
   },
-  "id": {
-    "SearchBarSearch": "Telusuri",
-    "SuggestionsAvailable": "Saran di bawah"
-  },
   "is": {
     "SearchBarSearch": "Leit",
     "SuggestionsAvailable": "Tillögur hér fyrir neðan"
@@ -148,10 +144,6 @@
     "SuggestionsAvailable": "Suggerimenti sotto"
   },
   "iw": {
-    "SearchBarSearch": "חיפוש",
-    "SuggestionsAvailable": "הצעות מופיעות למטה"
-  },
-  "he": {
     "SearchBarSearch": "חיפוש",
     "SuggestionsAvailable": "הצעות מופיעות למטה"
   },
