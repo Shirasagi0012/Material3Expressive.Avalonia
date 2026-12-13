@@ -101,6 +101,13 @@ Catalog 的 “Custom date format” 按钮展示单日和范围入口。
 </StackPanel>
 ```
 
+本轮授权将默认标题和日期标签统一到 Material 文本度量。`DatePickerTitle`、`DateRangePickerTitle` 和
+`DatePickerHeadline` 通过 `MaterialTextBlock` 继续继承 `TextBlock`，原样式键和模板入口保留。
+依赖原生行高或基线的独立标题可以设置 `UseNativeLineMetrics="True"`，完整日历仍可传入自己的标题模板。
+范围月历的月份标题现在读取 `Comp.DatePickerModal.RangeSelectionMonthSubheadColor`，可用它覆盖文字色。
+月份标题随列表内缩，默认从起始侧 36 DIP 开始。若曾手工补上遗漏的 12 DIP，请从
+`RangeMonthTitleMargin` 的起始侧去掉这部分。要恢复原位置，可把默认的 24 DIP 调成 12 DIP。
+
 这些内容不附加外层 Padding 或固定标题字号，排版由容器提供；`Foreground` 可覆盖默认标题颜色。
 单日大标题只显示一行，范围使用三个独立文本槽，以 4 DIP 间距排列“起点 / - / 终点”，受限宽度内分别换行。
 大标题提供 polite live region；范围朗读为一个合并描述，不重复朗读分隔符。

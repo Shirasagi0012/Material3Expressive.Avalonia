@@ -48,9 +48,9 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <m3:DateRangeHeadlinePanel>
-                        <TextBlock Name="PART_Start" Text="{TemplateBinding StartText}" TextWrapping="Wrap" />
-                        <TextBlock Name="PART_Delimiter" Text="-" TextWrapping="Wrap" />
-                        <TextBlock Name="PART_End" Text="{TemplateBinding EndText}" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock TextOptions.TextRenderingMode="Antialias" Name="PART_Start" Text="{TemplateBinding StartText}" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock TextOptions.TextRenderingMode="Antialias" Name="PART_Delimiter" Text="-" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock TextOptions.TextRenderingMode="Antialias" Name="PART_End" Text="{TemplateBinding EndText}" TextWrapping="Wrap" />
                     </m3:DateRangeHeadlinePanel>
                 </ControlTemplate>
             </Setter>
@@ -71,9 +71,10 @@
                                         CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateContainerShape}}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}">
-                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <m3:MaterialLabelPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                   Foreground="{TemplateBinding Foreground}"
+                                                   TextBlock.TextAlignment="Center"
+                                                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
                     </m3:MaterialSurface>
                 </ControlTemplate>
             </Setter>
@@ -123,8 +124,9 @@
                                         Background="{TemplateBinding Background}" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearStateLayerShape}}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}">
-                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <m3:MaterialLabelPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                                   TextBlock.TextAlignment="Center"
+                                                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
                     </m3:MaterialSurface>
                 </ControlTemplate>
             </Setter>
