@@ -230,7 +230,8 @@ host.Source = VisibilitySource.From(pageTransition, page => page == Page.Details
 固定 `VectorConverters.kt` 先将采样尺寸转为非负的物理 IntSize，打断时也从这个值出发。
 旧版只在布局末尾取整，反向时可多一像素。现在启用 `UseLayoutRounding` 时，尺寸通道先取整，
 再由 `EnterExitTransition.kt` 对齐内部内容。速度向量保持连续。PostExit 返回 Visible 的
-默认尺寸弹簧使用 stiffness 400、阈值 1px。普通 `SizeConverter` 及其他 Size 动画仍使用连续 DIP。
+默认尺寸弹簧使用 stiffness 400、阈值 1px。中断 tween 时由 Transition 根据当前密度选用 1px 阈值，
+使用与 FloatSpringSpec 相同的整数毫秒采样。普通 `SizeConverter` 及其他 Size 动画仍使用连续 DIP。
 需要连续尺寸时，将目标视图的 `UseLayoutRounding` 设为 false。
 
 `TargetCommitPhase=AfterFrame` 控制 Visible 的提交。所有模式下子项直接重测都能立即更新尺寸目标。

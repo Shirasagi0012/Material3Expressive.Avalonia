@@ -179,7 +179,7 @@ internal sealed class EnterExitMotion : IDisposable
                 : (IsEntering(segment) ? _activeEnter.ChangeSize?.Spec
                     : IsExiting(segment) ? _activeExit.ChangeSize?.Spec
                     : null) ?? new SpringSpec<Size>(stiffness: Spring.StiffnessMediumLow,
-                        visibilityThreshold: new Size(1 / layoutScale, 1 / layoutScale))
+                        visibilityThreshold: VisibilityThresholds.IntSize(layoutScale))
                         { UseFloatPrecision = true }, SizeByState));
 
         _alignmentOffset =

@@ -598,6 +598,9 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 旧投影只挂在工具栏指定的弹簧上。固定 `EnterExitTransition.kt` 的返回段由框架另选弹簧，
 而 `VectorConverters.kt` 在每段都产生 IntSize。现由 [AnimatedVisibility](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#尺寸采样与槽内容替换本轮授权)
 在启用布局取整时统一处理采样，保留速度向量和调用方自定义规格。直接替换宿主 Content 仍释放旧作用域。
+固定两端 Transition 中断 tween 时按 IntSize 取 1px 阈值。原先构造通道时即缓存 0.5 DIP，
+在 4× 屏相当于 2px，会过早停止。本轮改为实际中断时按当前密度取阈值并使用 Float 采样。
+普通 DIP 仍取 0.5。要单独恢复该差异可还原中断规格的创建逻辑及阈值表中的布局分支。
 回退及外部调用见上述使用说明。
 
 首版把 AfterFrame 的延迟扩展到所有内容尺寸。固定 Core 的 `docked-search-bar.dynamic.remeasure`
