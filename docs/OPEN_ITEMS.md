@@ -87,7 +87,11 @@
 | 徽标与卡片列的分数像素居中 | `c683c775` 两组件内部坐标原本一致。共享测试宿主改用 MaterialCenter 后修复 RTL 整组 0.25 DIP 偏移。检查 58 处调用，迁移 3 处 Grid 假定。矩形与 Chip 夹具 6 项通过，双向徽标、卡片列和 3 个受影响的重挂及配色用例 28 帧全等。[迁移](../tests/VisualParity/AUTHORING.md) |
 | Surface、Card 与最小交互尺寸 | `89c173fd` 补上显式尺寸的真实双端探针，`8786d532` 让 Surface 直接内容遵守上下限，Card 列与最小交互尺寸容器只限制可用上限。移除权重宿主的重复高度缓存。32 项定向通过，双向紧约束、放宽和重新分配等 19 例 65 个样本全等。[规则与迁移](DECISIONS.md#66-直接内容的尺寸约束本轮授权) · [绑定与重挂](../tests/Material3Expressive.Tests/ContentConstraintTests.cs) |
 | 按钮模板的内部上限 | `2393b0f1` 复现 5 种按钮在 78×50 空间里仍按 124×68 绘制。13 处模板改由布局根绑定实际尺寸、上下限，去掉重复声明。17 + 16 项定向通过，7 个场景 15 个样本全等。[分层边界](../tests/Material3Expressive.Tests/ButtonLayoutConstraintTests.cs) |
-| ButtonGroup 分配与桌面描述 | `7ebdbbad` 在外框相同的项目上证实根控件的 24 与 64 高度差。`1e282672` 直接传约束，删除继承属性及按钮反查接口。复现取消权重后卡在 53 的问题，补验 21、74、12 的连续变化。13 项通过，4 个显式内容及最大高度、权重、溢出回归均对齐。`398d79fb` 消除单独的地区回退规则，7 张译表与固定 Core 核对，8 项通过。按压反馈和字形另查。[迁移](../src/Material3Expressive/Components/ButtonGroup/README.md) |
+| ButtonGroup 分配与桌面描述 | `7ebdbbad` 在外框相同的项目上证实根控件的 24 与 64 高度差。`1e282672` 直接传约束，删除继承属性及按钮反查接口。复现取消权重后卡在 53 的问题，补验 21、74、12 的连续变化。13 项通过，4 个显式内容及最大高度、权重、溢出回归均对齐。`398d79fb` 消除单独的地区回退规则，7 张译表与固定 Core 核对，8 项通过。按压反馈和字形见下方分项。[迁移](../src/Material3Expressive/Components/ButtonGroup/README.md) |
+| 按钮组的按压、释放和重按 | `3b782443` 统一两次物理居中与真实绘图节点的镜像，18 + 7 项通过，68 样本各点读数对齐。`cea4f69c` 把模板选色与 Split 选中层移到下一组合帧，16 项通过。含双向 connected 的 8 个轨迹中，58 张图全等、16 张在原容差内。保留 8 处帧间原生选中值与两组 Enter 按下激活的区别。[公开时序](../src/Material3Expressive/Components/ToggleButton/README.md) |
+| 重放波纹的参考端波动 | `a1c6981a` 自检输出增加像素数量与通道差，严格自检不放宽，4 项通过。RTL 单次按压可稳定复现，LTR 重按的 3 个 Core 图像相邻两次最大通道差均为 1，Avalonia 和额外读图稳定。保留外部参考限制。[证据](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) |
+| 参考端的私有布局及语义读取 | `c66774aa` 统一 45 个场景源文件中重复的反射或语义遍历。离线安装和 15 组定向双端采集无执行错误。对照改前 4 组 33 个 Core 样本，观测值与 PNG 哈希均不变。[入口及升级规则](../tests/VisualParity/DECISIONS.md#core-布局与语义读取本轮授权) |
+| 指示器的悬停、禁用与按压 | `5af6d772`、`e252fe27` 5 组共 30 个样本，实际名称、盒、菜单开闭读数对齐，28 张图在容差内。仅 zh-TW 原始场景的两帧提示字形有差异。同回退字体场景全部在容差内。本轮决定保留按 UI 地区选择字形。[依据](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) |
 
 ### 两条独立修改路径
 
@@ -102,7 +106,7 @@
 
 | 场景 | 证据与下一步 |
 | --- | --- |
-| **按钮、列表行与滑块的状态反馈** | 检查 ButtonGroup 指示器悬停／按压和 connected 释放当帧的选色，ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
+| **列表行与滑块的状态反馈** | 检查 ListItem 长按后颜色和空格激活的焦点层。Slider／RangeSlider 先对照 Thumb 换源、Label 的 hover→down 和焦点几何，再比像素。[ListItem](../src/Material3Expressive/Components/ListItem/INTERNALS.md) · [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) |
 | **尺寸约束、轮廓与基线** | Extended FAB 的受限宽度／反向，方向切换后的描边及 RTL 多边形弧边分别有双端用例。Snackbar 缺消息基线但动作有基线时，两端均把动作排到屏外，坐标不同；`snackbar-host` 的 shaped interrupt 还需单独比外部阴影。[FAB](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) · [Snackbar](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 
 ## 能力缺口与待决设计
