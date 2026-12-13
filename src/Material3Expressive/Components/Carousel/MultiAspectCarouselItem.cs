@@ -91,6 +91,20 @@ public class MultiAspectCarouselItem : ContentControl
     private void LayoutChanged(object? sender, EventArgs e) => UpdateMask();
     private void ScrollChanged(object? sender, ScrollChangedEventArgs e) => UpdateMask();
 
+    // LazyListMeasure and LazyGridMeasure keep the preceding item/line while
+    // its trailing spacing still intersects the viewport. Negative spacing is
+    // balanced by minOffset, and the final item has no trailing spacing.
+    private float TrailingSpacing => (float)Math.Max(0, this.GetVisualParent() switch
+    {
+        StackPanel stack when stack.Orientation == Orientation &&
+            stack.Children.LastOrDefault(child => child.IsVisible) != this => stack.Spacing,
+        Grid grid when Orientation == Orientation.Horizontal &&
+            Grid.GetColumn(this) + Grid.GetColumnSpan(this) < grid.ColumnDefinitions.Count => grid.ColumnSpacing,
+        Grid grid when Orientation == Orientation.Vertical &&
+            Grid.GetRow(this) + Grid.GetRowSpan(this) < grid.RowDefinitions.Count => grid.RowSpacing,
+        _ => 0
+    });
+
     private void UpdateMask()
     {
         if (_mask is null || _content is null || _outline is null || !this.IsAttachedToVisualTree()) return;
@@ -109,7 +123,7 @@ public class MultiAspectCarouselItem : ContentControl
             var viewportCross = (float)(horizontal ? viewport.Bounds.Height : viewport.Bounds.Width);
             info = MultiAspectCarouselItemDrawInfo.Calculate(0, viewportMain, offset, main,
                 UseItemCrossAxisSize ? cross : viewportCross,
-                offset < viewportMain && offset + main > 0, Orientation);
+                offset < viewportMain && offset + main + TrailingSpacing > 0, Orientation);
         }
         SetAndRaise(ActualDrawInfoProperty, ref _actualDrawInfo,
             info ?? MultiAspectCarouselItemDrawInfo.Calculate(0, main, 0, main, cross, orientation: Orientation));

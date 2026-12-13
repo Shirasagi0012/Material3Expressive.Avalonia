@@ -126,7 +126,7 @@ Core 的 `PrefetchScheduler.skiko.kt` 在桌面委托给 `NoOpPlatformPrefetchSc
 - Catalog：`CarouselDemo`。
 - `CarouselTests` 和 `CarouselCases.cs` / `.kt`：经典三变体、RTL、首中末项目、少量集合、内容 padding、窄视口、分数尺寸、程序动画、fling、触屏事件与辅助技术分页；参考调用真实固定 Core 组件。
 
-MultiAspect 的 `static.offset-250` 中，Compose LazyList 仍报告主体离开视口但尾部间距相交的项目；本地按主体几何枚举，该读数缺少可配对项。两端分别按实际宿主读取。
+本轮授权。原来只看主体几何会提前丢掉尾部间距尚可见的项。固定两端 `LazyListMeasure.kt` 与 `LazyGridMeasure.kt` 在排除前一项或行前加上间隔。自动测量对同轴 StackPanel、Grid 取实际尾距，明确传入的 DrawInfo 不变。列表和网格在 107/108 的边界测试及 `static.offset-128`、`static.offset-250` 双端全等。需要完全由宿主决定可见性时可继续提供 DrawInfo。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --filter FullyQualifiedName~MultiAspectCarouselTests

@@ -125,6 +125,35 @@ public class MultiAspectCarouselTests
         }.RegisterInNameScope(scope)),
     };
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VisibleRangeIncludesTrailingSpacingUntilTheNextItemStarts(bool grid)
+    {
+        var item = new MultiAspectCarouselItem { Width = 100, Height = 100, UseItemCrossAxisSize = grid };
+        var rest = new Border { Width = 420, Height = 100 };
+        Grid.SetColumn(rest, 1);
+        Panel panel = grid
+            ? new Grid { ColumnDefinitions = new ColumnDefinitions("100,420"), ColumnSpacing = 8 }
+            : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        panel.Children.Add(item);
+        panel.Children.Add(rest);
+        var viewer = Viewer(panel, false);
+        var window = Show(viewer);
+        try
+        {
+            viewer.Offset = new(107, 0);
+            Flush(window);
+            Assert.Equal(75, item.ActualDrawInfo.MaskStart);
+            Assert.Equal(25, item.ActualDrawInfo.Size);
+            Assert.Equal(25, item.ActualDrawInfo.Parallax);
+            viewer.Offset = new(108, 0);
+            Flush(window);
+            Assert.Equal(0, item.ActualDrawInfo.Size);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void GridItems_UseTheirOwnCrossAxisAndPublishChangingDrawInfo()
     {
