@@ -25,7 +25,7 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
     {
         base.OnAttachedToVisualTree(e);
         if (CollectButtonInteractions && TemplatedParent is Button button)
-            _buttonInteraction = new ButtonInteraction(button);
+            _buttonInteraction = new ButtonInteraction(button, Child as MaterialSurface);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

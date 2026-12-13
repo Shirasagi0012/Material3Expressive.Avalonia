@@ -195,6 +195,49 @@ public class ToggleSplitButtonTests
     }
 
     [AvaloniaFact]
+    public void CheckedPaintCommitsOncePerFrameAndRestoresTemplateBindingsOnDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var toggle = new ToggleButton { Content = "Save" };
+        ToggleButtonAppearance.SetColors(toggle,
+            new(Colors.Red, Colors.Blue, Colors.Gray, Colors.Black, Colors.Green, Colors.White));
+        var window = Show(toggle);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var surface = Surface(toggle);
+            Color ColorOf(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+            Assert.Equal(Colors.Red, ColorOf(surface.Background));
+            Assert.Equal(Colors.Blue, ColorOf(surface.StateLayerBrush));
+            toggle.IsChecked = true;
+            Assert.True(toggle.IsChecked);
+            Assert.Equal(Colors.Green, ColorOf(toggle.Background));
+            Assert.Equal(Colors.Red, ColorOf(surface.Background));
+            Assert.Equal(Colors.Blue, ColorOf(surface.StateLayerBrush));
+            toggle.IsChecked = false;
+            toggle.IsChecked = true;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(Colors.Green, ColorOf(surface.Background));
+            Assert.Equal(Colors.White, ColorOf(surface.StateLayerBrush));
+
+            toggle.IsChecked = false;
+            Assert.Equal(Colors.Green, ColorOf(surface.Background));
+            var root = window.Content;
+            window.Content = null;
+            Assert.False(surface.IsAnimating(MaterialSurface.BackgroundProperty));
+            Assert.False(surface.IsAnimating(MaterialSurface.StateLayerBrushProperty));
+            Assert.Equal(0, clock.PendingFrameCount);
+            window.Content = root;
+            window.UpdateLayout();
+            Assert.Equal(Colors.Red, ColorOf(Surface(toggle).Background));
+            toggle.Background = Brushes.Orange;
+            Assert.Same(Brushes.Orange, Surface(toggle).Background);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
     public void NativeToggleBinding_UsesTwoWayStateAndNullableExtension()
     {
         using var clock = new MotionTestClockScope();
@@ -229,6 +272,37 @@ public class ToggleSplitButtonTests
         for (var frame = 0; frame < 25; frame++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
         Assert.Equal(0, ((ISolidColorBrush)outline.BorderBrush!).Color.A);
         window.Close();
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void SplitSelectionCommitsInkWithoutDeferringTheShapeTarget()
+    {
+        using var clock = new MotionTestClockScope();
+        var trailing = new ToggleButton { Content = new Border { Width = 22, Height = 22 } };
+        var split = new Split { LeadingButton = new Button(), TrailingButton = trailing };
+        var window = Show(split);
+        try
+        {
+            trailing.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonTrailingTheme")!;
+            window.UpdateLayout();
+            clock.SendFrame(TimeSpan.Zero);
+            var surface = Surface(trailing);
+            var original = surface.GetVisualChildren().ToArray();
+            trailing.IsChecked = true;
+            Assert.True(ButtonSurfaceState.GetIsChecked(surface));
+            Assert.Empty(surface.GetVisualChildren().Except(original));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var overlay = Assert.Single(surface.GetVisualChildren().Except(original));
+            byte InkAlpha() => Assert.IsAssignableFrom<ISolidColorBrush>(overlay.GetValue(Border.BackgroundProperty)).Color.A;
+            Assert.True(InkAlpha() > 0);
+            trailing.IsChecked = false;
+            Assert.False(ButtonSurfaceState.GetIsChecked(surface));
+            Assert.True(InkAlpha() > 0);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(0, InkAlpha());
+        }
+        finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
     }
 

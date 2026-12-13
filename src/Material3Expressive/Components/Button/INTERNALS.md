@@ -206,6 +206,10 @@ Surface 独立视觉层继承同一方向。`button-focus` 在 RTL 下同时检�
 
 ### 未决差异与未经验证项
 
+- 本轮授权将原生 ToggleButton 的模板选色与 Split 的选中覆盖层收拢到 ButtonInteraction 的下一次帧提交。
+  形变和交互事件仍按各自时序，细节见 [ToggleButton](../ToggleButton/INTERNALS.md)。
+  两个 `dynamic.enter` 在按下时都已产生一次本地点击，Core 到松开才点击。96 ms、160 ms 和
+  key-up 图像因此不同，176 ms、400 ms 图像和读数对齐。按照共享键盘决定保留原生 Enter。
 - `button-source` 的 disable/enable、换源和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
 - 重叠波纹的部分 Compose 重复采集/额外被动截图有单通道差；Avalonia 对应自检稳定。
   因此这些场景未达到稳定双端验收，不修改帧、基线或容差规避。

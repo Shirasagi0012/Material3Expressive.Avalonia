@@ -69,6 +69,13 @@ Elevation、状态层和 ripple 仍由共享层维护，Surface 内部裁剪而�
 2026-10-04，维护者确认原生 ToggleButton 与附加外观 API：复用原生输入、命令、状态绑定与 automation peer，
 IsChecked 先变更再触发 Click/Command，Enter 按下、Space 默认松开，nullable/三态按本地扩展保留。
 与 Compose 受控 checked/onCheckedChange 不同，属性写入当帧与下一次重组更新的时机也不同。
+
+本轮授权保留原生回调、绑定、自动化与公开画刷的同步时序。原来模板跟着绑定立即绘制，
+`toggle-button.dynamic.press.filled` 松开时比固定 Core 早了一帧，connected 两方向同样可复现。
+`ButtonInteraction` 在原生事件到达、绑定刷新前用一次性动画优先级保留模板表面的背景、内容色和反馈色，
+在下一组合阶段释放，实际值由当时的绑定决定。等待期间的同帧画刷修改也在此时可见。
+卸载时立即还原绑定并注销回调。独立反馈事件、形变目标和描边动画按原时序继续。
+见 `CheckedPaintCommitsOncePerFrameAndRestoresTemplateBindingsOnDetach`。回退该提交可恢复同步上色。
 这些适配适用于 SplitButton 尾部原生 ToggleButton，不能推广到外部选择职责的 Chip 或 SegmentedButton。
 
 共享决定只链接原文范围：

@@ -1,6 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Interactivity;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -25,14 +29,45 @@ internal sealed class ButtonInteraction : IDisposable
     private MaterialInteractionSource? _source;
     private bool _collectPresses;
 
-    internal ButtonInteraction(Button owner)
+    private readonly MaterialSurface? _surface;
+    private IDisposable? _selectionFrame, _background, _foreground, _stateLayer;
+
+    internal ButtonInteraction(Button owner, MaterialSurface? surface)
     {
         _owner = owner;
+        _surface = surface;
+        if (owner is ToggleButton toggle && surface is not null)
+        {
+            surface.CommitCheckedOverlay(toggle.IsChecked == true);
+            toggle.AddHandler(ToggleButton.IsCheckedChangedEvent, CheckedChanged, handledEventsToo: true);
+        }
         _controller = MaterialInteraction.GetOrCreate(owner);
         owner.SetValue(ElevationInteractionProperty, InteractionState.None);
         UpdateShapeCollection();
         owner.PropertyChanged += OwnerChanged;
         ConnectSource();
+    }
+
+    // Avalonia raises IsCheckedChanged before refreshing bindings. Keep the native
+    // owner synchronous for Click, UIA and two-way binding. Only the template paint
+    // stays at its previous selection until the next composition.
+    private void CheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source != _owner || _selectionFrame is not null || _surface is not { } surface) return;
+        _selectionFrame = AnimationScope.Get(_owner).ScheduleFrameCommit(ReleaseSelection);
+        _background = surface.SetValue(MaterialSurface.BackgroundProperty, surface.Background, BindingPriority.Animation);
+        _foreground = surface.SetValue(TextElement.ForegroundProperty, TextElement.GetForeground(surface), BindingPriority.Animation);
+        _stateLayer = surface.SetValue(MaterialSurface.StateLayerBrushProperty, surface.StateLayerBrush, BindingPriority.Animation);
+    }
+
+    private void ReleaseSelection()
+    {
+        _selectionFrame?.Dispose();
+        _background?.Dispose();
+        _foreground?.Dispose();
+        _stateLayer?.Dispose();
+        if (_owner is ToggleButton toggle) _surface?.CommitCheckedOverlay(toggle.IsChecked == true);
+        _selectionFrame = _background = _foreground = _stateLayer = null;
     }
 
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -104,6 +139,9 @@ internal sealed class ButtonInteraction : IDisposable
     public void Dispose()
     {
         _owner.PropertyChanged -= OwnerChanged;
+        if (_owner is ToggleButton toggle)
+            toggle.RemoveHandler(ToggleButton.IsCheckedChangedEvent, CheckedChanged);
+        ReleaseSelection();
         _controller.ConnectSource(null);
         if (_source is not null) _source.Interaction -= ReceiveInteraction;
         _source = null;

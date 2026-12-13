@@ -36,6 +36,9 @@
 
 假设 `DataContext` 提供可写 `IsPinned` 与 `ICommand` `SavePinCommand`；编译绑定需声明 `x:DataType`。
 原生控件先切换状态再发 `Click`/`Command`，`IsChecked` 默认双向绑定。
+本轮授权调整了选色的显示时机。读取当前状态仍用 `IsChecked`，读取目标色仍用按钮自身的
+`Background` 和 `Foreground`。若在回调中采集模板的实际颜色，等到下一动画帧。
+同帧多次切换只显示最终值。
 可用 `Click="OnPinClick"` 连接 code-behind 处理器。Enter 按下激活，`Space` 默认松开激活。
 `IsChecked=null` 按未选中绘制；`IsThreeState` 是原生扩展，不代表另一种 Material 选中外观。
 禁用使用 `IsEnabled=false`，禁用颜色不再区分选中。

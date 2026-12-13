@@ -115,7 +115,10 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 公开 Action 使用现有原生 Button 键盘入口；原生 Enter 与 Compose 的激活时机边界见 Button 的维护说明，
 不能用本套件的指针用例证明键盘完全一致。
 
-`connected` 的 release 事件提交当帧，原生选中色立即更新，Core 在重组时更新。`button-group.dynamic.ltr.repress` 同端重放时，固定 Core 的 160 ms、二次释放、400 ms 图像有波动。
+本轮授权将 `connected` 的模板选色交给[共用按钮逻辑](../ToggleButton/INTERNALS.md)，
+两方向的释放帧已对齐。受控项的请求与原生状态读取仍然同步。
+
+`button-group.dynamic.ltr.repress` 同端重放时，固定 Core 的 160 ms、二次释放、400 ms 图像有波动。
 两次独立捕获分别有 233、206、114 个像素变化，最大通道差均为 1，Avalonia 同端与两端额外读图均稳定。
 固定 `CommonRipple.kt` 对 `MutableScatterMap` 中同时存在的波纹逐个绘制，没有稳定的叠放次序承诺。
 这些数据不能证明每次波动都由绘制顺序引起。继续保留严格的自检失败，未修改参考端或容差。自定义内容的固有尺寸取自 Avalonia 自然测量。
