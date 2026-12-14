@@ -64,10 +64,8 @@ public class ModalWideNavigationRail : WideNavigationRail
     private WideNavigationRailLayout? _modalLayout;
     private ItemsPresenter? _presenter;
     private ContentPresenter? _expandedHeader;
-    private ContentPresenter? _inlineHeader;
     private MaterialWindowInsetsPadding? _inlineInsets, _modalInsets;
-    private IDisposable? _inlineInsetsParent, _modalInsetsParent;
-    private readonly Dictionary<Control, (Control Parent, IDisposable Insets, bool UsesModalColor)> _slotBindings = new();
+    private readonly HashSet<Control> _modalColorItems = [];
     private readonly StyledElement _modalSlotColors = new();
     private Border? _expandedHeaderPadding, _scrim;
     private Control? _surface;
@@ -100,6 +98,7 @@ public class ModalWideNavigationRail : WideNavigationRail
 
     public ModalWideNavigationRail()
     {
+        ContainerPrepared += MaterialWindowInsets.PrepareItemScope;
         LogicalChildren.Add(_popup);
         // Direct control items remain logical children of this rail even in the dialog.
         // Supply only the modal surface's content color. Fonts, data and other inherited
@@ -119,7 +118,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         CloseOverlay(false);
-        ClearInsetBindings();
+        RestoreItemColors();
         // The expanded header is assigned in code, so removing a TemplateBinding
         // does not detach a caller-owned control from the retired presenter.
         if (_expandedHeader is { Content: Control, ContentTemplate: null }) _expandedHeader.Content = null;
@@ -147,7 +146,6 @@ public class ModalWideNavigationRail : WideNavigationRail
         _modalLayout = e.NameScope.Find<WideNavigationRailLayout>("PART_ModalLayout");
         _presenter = e.NameScope.Find<ItemsPresenter>("PART_ItemsPresenter");
         _expandedHeader = e.NameScope.Find<ContentPresenter>("PART_ExpandedHeader");
-        _inlineHeader = e.NameScope.Find<ContentPresenter>("PART_Header");
         _inlineInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_InlineInsets");
         _modalInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_ModalInsets");
         _expandedHeaderPadding = e.NameScope.Find<Border>("PART_ExpandedHeaderPadding");
@@ -159,8 +157,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             // but not the declaring layout's consumed insets.
             MaterialWindowInsets.SetSceneInsets(_overlay, default(Thickness));
             _overlay.SetKeyboardInset(KeyboardInset);
-            if (_modalInsets is not null)
-                _modalInsetsParent = MaterialWindowInsets.BindConsumptionParent(_modalInsets, _overlay);
             _overlay.Owner = this;
             _overlay.DismissRequested += OnModalDismissRequested;
             _overlay.Closed += OnModalClosed;
@@ -169,8 +165,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             _overlay.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, true);
             _overlay.PointerCaptureLost += OnPointerCaptureLost;
         }
-        if (_inlineInsets is not null)
-            _inlineInsetsParent = MaterialWindowInsets.BindConsumptionParent(_inlineInsets, this);
         UpdateOwnInsets();
         if (_scrim is not null)
         {
@@ -190,7 +184,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CloseOverlay(false);
-        ClearInsetContentBindings();
+        RestoreItemColors();
         _pendingDragSettle = null;
         _pendingDismiss = false;
         _position?.Dispose(); _alpha?.Dispose();
@@ -253,57 +247,37 @@ public class ModalWideNavigationRail : WideNavigationRail
         MaterialWindowInsets.SetConsumePadding(_modalInsets, MaterialWindowInsets.GetConsumePadding(this));
         MaterialWindowInsets.SetConsumeInsets(_modalInsets, MaterialWindowInsets.GetConsumeInsets(this));
     }
-    private void ClearInsetBindings()
+    private void RestoreItemColors()
     {
-        ClearInsetContentBindings();
-        _inlineInsetsParent?.Dispose(); _inlineInsetsParent = null;
-        _modalInsetsParent?.Dispose(); _modalInsetsParent = null;
+        foreach (var item in _modalColorItems.ToArray()) RestoreItemColor(item);
     }
-    private void ClearInsetContentBindings()
+    private void OnModalItemDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        foreach (var child in _slotBindings.Keys.ToArray()) ReleaseInsetContent(child);
+        if (sender is Control item) RestoreItemColor(item);
     }
-    private void OnInsetContentDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void RestoreItemColor(Control item)
     {
-        if (sender is Control child) ReleaseInsetContent(child);
-    }
-    private void ReleaseInsetContent(Control child)
-    {
-        if (!_slotBindings.Remove(child, out var entry)) return;
-        child.DetachedFromVisualTree -= OnInsetContentDetached;
-        entry.Insets.Dispose();
-        if (entry.UsesModalColor) ((ISetInheritanceParent)child).SetParent(child.Parent);
+        if (!_modalColorItems.Remove(item)) return;
+        item.DetachedFromVisualTree -= OnModalItemDetached;
+        ((ISetInheritanceParent)item).SetParent(item.Parent);
     }
     internal Thickness RemainingInsets(bool modal) =>
         (modal ? _modalInsets : _inlineInsets)?.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty) ?? WindowInsets;
 
-    internal void UpdateInsetContentScopes()
+    internal void UpdateModalItemColors(WideNavigationRailItemsPanel? panel)
     {
-        // Deferred popup restoration can move the presenter after owner detach.
-        // Do not recreate leases on content that can already belong to a new tree.
-        if (!this.IsAttachedToVisualTree()) { ClearInsetContentBindings(); return; }
-        if (_inlineInsets is null || _modalInsets is null) return;
-        var desired = new Dictionary<Control, Control>();
-        // ApplyTemplate respects ContentPresenter's existing child identity. An
-        // unconditional UpdateChild would recreate non-recycling data templates.
-        _inlineHeader?.ApplyTemplate(); _expandedHeader?.ApplyTemplate();
-        if (_inlineHeader?.Child is { } inlineHeader) desired[inlineHeader] = _inlineInsets;
-        if (_expandedHeader?.Child is { } modalHeader) desired[modalHeader] = _modalInsets;
-        var layout = _presenter?.GetVisualParent() as WideNavigationRailLayout;
-        var panel = _presenter?.GetVisualDescendants().OfType<WideNavigationRailItemsPanel>().FirstOrDefault();
-        if (layout is not null && panel is not null)
-            foreach (var child in panel.Children) desired[child] = layout.IsModal ? _modalInsets : _inlineInsets;
-        foreach (var child in _slotBindings.Keys.Where(child => !desired.TryGetValue(child, out var parent)
-                     || !ReferenceEquals(parent, _slotBindings[child].Parent)).ToArray())
-            ReleaseInsetContent(child);
-        foreach (var (child, parent) in desired)
-            if (!_slotBindings.ContainsKey(child))
-            {
-                var usesModalColor = parent == _modalInsets && child.Parent == this && child.GetVisualParent() == panel;
-                if (usesModalColor) ((ISetInheritanceParent)child).SetParent(_modalSlotColors);
-                _slotBindings.Add(child, (parent, MaterialWindowInsets.BindConsumptionParent(child, parent), usesModalColor));
-                child.DetachedFromVisualTree += OnInsetContentDetached;
-            }
+        if (!this.IsAttachedToVisualTree() || _presenter?.GetVisualParent() is not WideNavigationRailLayout { IsModal: true })
+        {
+            RestoreItemColors();
+            return;
+        }
+        if (panel is null) return;
+        foreach (var item in panel.Children)
+        {
+            if (item.Parent != this || !_modalColorItems.Add(item)) continue;
+            ((ISetInheritanceParent)item).SetParent(_modalSlotColors);
+            item.DetachedFromVisualTree += OnModalItemDetached;
+        }
     }
     internal override void UpdateExpansion()
     {
@@ -393,7 +367,7 @@ public class ModalWideNavigationRail : WideNavigationRail
             from.Children.Add(new Panel());
             to.Children.RemoveAt(1);
             to.Children.Add(_presenter);
-            UpdateInsetContentScopes();
+            UpdateModalItemColors(ItemsPanelRoot as WideNavigationRailItemsPanel);
         }
         finally { _moving = false; }
     }

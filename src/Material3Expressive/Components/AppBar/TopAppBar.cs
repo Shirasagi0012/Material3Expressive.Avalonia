@@ -25,16 +25,20 @@ internal enum TopAppBarVariant
 [PseudoClasses(":small", ":center", ":medium", ":large", ":medium-flexible", ":large-flexible", ":two-rows", ":subtitle")]
 public class TopAppBar : ItemsControl
 {
-    public TopAppBar() => PseudoClasses.Set(Variant switch
+    public TopAppBar()
     {
-        TopAppBarVariant.Center => ":center",
-        TopAppBarVariant.Medium => ":medium",
-        TopAppBarVariant.Large => ":large",
-        TopAppBarVariant.MediumFlexible => ":medium-flexible",
-        TopAppBarVariant.LargeFlexible => ":large-flexible",
-        TopAppBarVariant.TwoRows => ":two-rows",
-        _ => ":small",
-    }, true);
+        ContainerPrepared += MaterialWindowInsets.PrepareItemScope;
+        PseudoClasses.Set(Variant switch
+        {
+            TopAppBarVariant.Center => ":center",
+            TopAppBarVariant.Medium => ":medium",
+            TopAppBarVariant.Large => ":large",
+            TopAppBarVariant.MediumFlexible => ":medium-flexible",
+            TopAppBarVariant.LargeFlexible => ":large-flexible",
+            TopAppBarVariant.TwoRows => ":two-rows",
+            _ => ":small",
+        }, true);
+    }
     static TopAppBar() => TemplateProperty.OverrideDefaultValue<TopAppBar>(null);
     // Non-null defaults let Avalonia's value store distinguish absence from an explicit null,
     // at every priority (including bindings, styles and ClearValue), without setter flags.

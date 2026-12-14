@@ -55,7 +55,6 @@ public sealed class NavigationSuiteScaffold : ContentControl
     private NavigationSuiteScaffoldLayout? _layout;
     private NavigationSuite? _navigation;
     private ContentPresenter? _body, _side, _bottom, _activeAction;
-    private IDisposable? _bodyParent;
 
     public NavigationSuiteScaffold()
     {
@@ -66,8 +65,6 @@ public sealed class NavigationSuiteScaffold : ContentControl
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        if (_body is not null) _body.PropertyChanged -= BodyChanged;
-        _bodyParent?.Dispose();
         if (_activeAction is not null)
         {
             _activeAction.Content = null;
@@ -82,20 +79,8 @@ public sealed class NavigationSuiteScaffold : ContentControl
         _body = e.NameScope.Find<ContentPresenter>("PART_Body");
         _side = e.NameScope.Find<ContentPresenter>("PART_SideAction");
         _bottom = e.NameScope.Find<ContentPresenter>("PART_BottomAction");
-        if (_body is not null) { _body.PropertyChanged += BodyChanged; BindBody(); }
         if (_navigation is not null) _navigation.ItemsSource = NavigationItemsSource ?? NavigationItems;
         UpdatePresentation();
-    }
-
-    private void BindBody()
-    {
-        _bodyParent?.Dispose();
-        _bodyParent = _body?.Child is { } child ? MaterialWindowInsets.BindConsumptionParent(child, _body) : null;
-    }
-
-    private void BodyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == ContentPresenter.ChildProperty) BindBody();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

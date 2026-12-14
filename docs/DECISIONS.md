@@ -396,7 +396,7 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 
 固定 Foundation `WindowInsetsPadding.kt` 以实际布局祖先决定消费。沿用 §4 的继承与重挂机制，同一元素先将逻辑 `ConsumePadding` 相加，再与物理 `ConsumeInsets` 逐边取并集。`MaterialWindowInsetsPadding` 使用剩余物理 Insets 布局，再向子树发布消费量。调用方传入完整的 Insets。系统读数的默认来源见 §72。[共享留白回归](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)
 
-- NavigationBar、ShortNavigationBar、NavigationRail 与普通 WideNavigationRail 在内容作用域发布消费，模板负责布局。底部 AppBar 的 Actions/FAB/CustomContent 继承容器消费。双行顶栏依照 `AppBar.kt` 分别发布上行四边和下行左右的消费；通过内部 `BindConsumptionParent` 将内容根关联到呈现它的行，保留该根自己的 add/union。换槽、换模板或卸载时释放关联。[导航回归](../tests/Material3Expressive.Tests/NavigationInsetsTests.cs) · [顶栏回归](../tests/Material3Expressive.Tests/TopAppBarInsetsTests.cs)
+- NavigationBar、ShortNavigationBar、NavigationRail 与普通 WideNavigationRail 在内容作用域发布消费，模板负责布局。底部 AppBar 的 Actions/FAB/CustomContent 继承容器消费。双行顶栏依照 `AppBar.kt` 分别发布上行四边和下行左右的消费；内容根按 §73 跟随实际呈现行，保留自己的 add/union。[导航回归](../tests/Material3Expressive.Tests/NavigationInsetsTests.cs) · [顶栏回归](../tests/Material3Expressive.Tests/TopAppBarInsetsTests.cs)
 - ModalWideNavigationRail 的 inline 内容继承声明祖先；固定 Core 的 Dialog 在独立 SceneLayer 内，弹层根消费从零开始，重放 owner 自己的 add/union。Header 与移动的项目绑定到实际呈现作用域，移出或卸载时解绑。其他属性继承和状态身份保留。[ModalRailInsetsTests](../tests/Material3Expressive.Tests/ModalRailInsetsTests.cs)
 - 三种 DrawerSheet 均保留请求的 `WindowInsets`，按剩余量布局。固定 `NavigationDrawer.kt` 在原内容树中绘制 ModalNavigationDrawer，Sheet 继承声明祖先已消费的 Insets。[NavigationDrawerInsetsTests](../tests/Material3Expressive.Tests/NavigationDrawerInsetsTests.cs)
 
@@ -777,5 +777,7 @@ Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延�
 ## 73. 已消费边距沿实际布局传播（本轮授权）
 
 §4 使用逻辑父级支持挂载前的继承。直接内容控件的逻辑父级可能跨过若干模板层。新回归中，普通与模态面板里的嵌套留白控件都重复请求了整组 (13,7,5,11)。固定 Foundation 的 `InsetsConsumingModifierNode` 沿布局祖先寻找消费节点。`PaddingScope` 因此在有视觉父级时先从该父级取值，未挂载时回退到逻辑关系，卸载时断开。独立弹层消费根仍有效。
+
+移除曾用于逐槽指定父级的内部 `BindConsumptionParent`。ItemsControl 的直接项和自动生成的容器都可能绕过所在行的继承路径。仅在容器与 owner 消费不同时，由 ContainerPrepared 为新容器启动自己的 PaddingScope，后续移动、重用和卸载与普通控件一致。顶栏不再为此枚举槽位和重新测量。宽导轨的前景色继承另有职责。
 
 模板内已经处理边距的调用方可删除手工抵扣。需要恢复原来独立计算的内容，可把第二段额外间距明确放到普通 Padding，避免把它作为同一组安全区再次请求。[模板换挂和嵌套测试](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)

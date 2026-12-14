@@ -283,7 +283,7 @@ Flexible 直接在整行高度中排列。顶部栏共用动作测量，其横�
 
 ## 栏与内容的 Insets 消费
 
-BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、FAB 与 CustomContent 继承同一累计消费。顶栏的 Small/Expanded 行分别应用完整或仅水平 Insets；直接槽根及 action 容器绑定到实际行，换槽、换模板和卸载释放绑定。
+BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、FAB 与 CustomContent 继承同一累计消费。顶栏的 Small/Expanded 行分别应用完整或仅水平 Insets；直接槽根沿实际布局继承。ContainerPrepared 在直接项和模板项首次生成时启用消费作用域，避免每次测量扫描槽位和额外测量。见[决定 73](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
 `TopAppBarInsetsTests` 覆盖直接/模板内容、两行/RTL、父级变化、重挂与模板替换；
 双端 `top-app-bar-insets` 使用真实 TopAppBar / TwoRowsTopAppBar 和嵌套 windowInsetsPadding。
 底栏消费由 `navigation-insets` 检查。`appbar` 的 `interrupt.bottom/medium` 还须对照中断时的速度和任务状态，本地 `SettleAsync` 被中断时可返回速度。

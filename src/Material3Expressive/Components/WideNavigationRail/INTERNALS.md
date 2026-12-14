@@ -226,8 +226,8 @@ ConsumesInlineInsets=false；不把声明 owner 上的消费错误地当作弹�
 
 模板在 inline/modal 各用一个 MaterialWindowInsetsPadding。Overlay 保留主题、数据与其他继承，单独以零消费
 标识 Dialog 根；modal padding 重放 owner 的原始 ConsumePadding/ConsumeInsets，不复制 owner 的累计总量。
-利用已有 BindConsumptionParent 将 Header 实际内容根和移动项目的逻辑根绑定到当前呈现 padding。
-绑定随内容替换、增删、模板替换或 items 转移更新；不重建非 recycling HeaderTemplate，原状态和动画身份不变。
+Header 和移动项按实际呈现布局继承。ContainerPrepared 为每个容器启用[消费作用域](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
+移动时由视觉树挂载事件更新消费。模态前景色仍需单独维护，保留非 recycling HeaderTemplate 的状态和动画身份。
 显式 Width/MinWidth 的可用内容宽度按实际剩余 Insets 扣除。没有新增通用 scope 框架或改变弹层职责。
 
 本轮授权接入[默认选边](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。固定两端 `WideNavigationRailDefaults.windowInsets` 取系统栏 Vertical 和 Start。Core 的 Dialog 关闭系统栏避让，保持键盘避让，内部仍有 `imePadding()`。
@@ -237,7 +237,7 @@ ConsumesInlineInsets=false；不把声明 owner 上的消费错误地当作弹�
 新增 ModalRailInsetsTests 覆盖 retained/hidden、LTR/RTL、声明祖先与自身消费、运行时参数、独立 Header、
 项目增删、detach/reattach 与 reopen。双端 `modal-rail-insets` 包含静态根验证、宽度与逻辑 padding、运行时
 消费变化和反复打开时间线；动画差异单独读取，不因 Insets 接入修改既有运动参考或比较容差。
-内容移出时释放消费源，测量前按当前密度刷新 caller 消费。
+内容移出时解除消费订阅，测量前按当前密度刷新 caller 消费。
 
 ### 外部展开状态
 

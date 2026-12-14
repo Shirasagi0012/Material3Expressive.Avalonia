@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -49,23 +48,16 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
 
     private static readonly AttachedProperty<PaddingScope?> ScopeProperty =
         AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, PaddingScope?>("Scope");
-    // A control slot can have a logical owner outside the layout that consumes insets
-    // (for example the two independent rows of a TopAppBar). Bind only that slot root
-    // to its real consumption scope; the caller's own add/union remains untouched.
-    private static readonly AttachedProperty<Control?> ConsumptionParentProperty =
-        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, Control?>("ConsumptionParent");
-    internal static IDisposable BindConsumptionParent(Control child, Control parent)
-    {
-        EnsureScope(child);
-        return child.SetValue(ConsumptionParentProperty, parent, BindingPriority.Animation)!;
-    }
-
     static MaterialWindowInsets()
     {
         ConsumePaddingProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
         ConsumeInsetsProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
         AppliedInsetsProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
     }
+    // Both direct and generated items can inherit from the ItemsControl
+    // outside their row. The container is the first layout child in that row.
+    internal static void PrepareItemScope(object? sender, ContainerPreparedEventArgs e) => EnsureScope(e.Container);
+
     internal static void EnsureScope(Control owner)
     {
         if (owner.GetValue(ScopeProperty) is not null) return;
@@ -104,7 +96,7 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
                 ? null
                 // WindowInsetsPadding.kt walks layout ancestors. A content
                 // control may own its child logically across several layouts.
-                : owner.GetValue(ConsumptionParentProperty) ?? owner.GetVisualParent() as StyledElement
+                : owner.GetVisualParent() as StyledElement
                     ?? owner.Parent ?? owner.TemplatedParent as StyledElement;
             if (!ReferenceEquals(parent, _parent))
             {
@@ -120,7 +112,7 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
         }
         private void Changed(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == SceneInsetsProperty || e.Property == ConsumptionParentProperty || e.Property == StyledElement.ParentProperty || e.Property == StyledElement.TemplatedParentProperty) Reparent();
+            if (e.Property == SceneInsetsProperty || e.Property == StyledElement.ParentProperty || e.Property == StyledElement.TemplatedParentProperty) Reparent();
             else if (e.Property == ConsumePaddingProperty || e.Property == ConsumeInsetsProperty || e.Property == AppliedInsetsProperty || e.Property == Visual.FlowDirectionProperty) Update();
         }
         public void Update()
