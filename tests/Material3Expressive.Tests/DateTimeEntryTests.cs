@@ -90,6 +90,15 @@ public class DateTimeEntryTests
         finally { window.Close(); }
     }
 
+    [Fact]
+    public void SaudiMonthUsesTheDesktopPatternWhenIcuAlreadyReturnsGregorian()
+    {
+        var culture = new CultureInfo("ar-SA", useUserOverride: false);
+        culture.DateTimeFormat.Calendar = new GregorianCalendar();
+        culture.DateTimeFormat.YearMonthPattern = "MMMM yyyy g";
+        Assert.Equal("فبراير ٢٠٩٠", DesktopDateFormat.FormatMonth(new(2090, 2, 1), culture));
+    }
+
     [Theory]
     [InlineData("he-IL-u-ca-hebrew")]
     [InlineData("en-US-u-ca-japanese")]

@@ -32,7 +32,15 @@ internal static class DesktopDateFormat
 
     internal static string FormatMonth(DateOnly date, CultureInfo culture)
     {
-        if (GetGregorianOverride(culture) is not { } gregorian) return date.ToString("Y", culture);
+        var gregorian = GetGregorianOverride(culture);
+        // Some ICU versions already default ar-SA to Gregorian. Core Desktop still
+        // formats this month with SimpleDateFormat("LLLL yyyy", locale) in UTC,
+        // without an era and with the locale's requested decimal digits.
+        if (gregorian is null && culture.DateTimeFormat.Calendar is GregorianCalendar &&
+            (culture.Name.Equals("ar-SA", StringComparison.OrdinalIgnoreCase) ||
+             culture.Name.StartsWith("ar-SA-u-", StringComparison.OrdinalIgnoreCase)))
+            gregorian = culture.DateTimeFormat;
+        if (gregorian is null) return date.ToString("Y", culture);
         // Fixed desktop YearMonthSkeleton is LLLL yyyy. MMMM without a day gives standalone month names.
         return DateTimeStrings.LocalizeDigits(date.ToString("MMMM yyyy", gregorian), culture);
     }
