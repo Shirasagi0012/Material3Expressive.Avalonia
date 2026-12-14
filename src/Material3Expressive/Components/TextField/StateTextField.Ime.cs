@@ -58,15 +58,15 @@ public partial class StateTextField
         public override Rect CursorRectangle => Inner.CursorRectangle;
         private bool Active => _owner._inputClient == this;
         public override bool SupportsPreedit => Active && Inner.SupportsPreedit;
-        public override bool SupportsSurroundingText => Active && Inner.SupportsSurroundingText;
-        public override string SurroundingText => Active ? Inner.SurroundingText : string.Empty;
+        public override bool SupportsSurroundingText => Active && !_owner.IsProtectedInput && Inner.SupportsSurroundingText;
+        public override string SurroundingText => SupportsSurroundingText ? Inner.SurroundingText : string.Empty;
 
         public override TextSelection Selection
         {
-            get => Active ? Inner.Selection : default;
+            get => SupportsSurroundingText ? Inner.Selection : default;
             set
             {
-                if (!Active || _owner.IsReadOnly || !_owner.IsEffectivelyEnabled) return;
+                if (!SupportsSurroundingText || _owner.IsReadOnly || !_owner.IsEffectivelyEnabled) return;
                 var state = _owner.EditingState;
                 var range = new TextSelection(Math.Clamp(value.Start, 0, state.Text.Length),
                     Math.Clamp(value.End, 0, state.Text.Length));
@@ -88,16 +88,20 @@ public partial class StateTextField
         public override void ExecuteContextMenuAction(ContextMenuAction action)
         {
             if (!Active) return;
-            if (action == ContextMenuAction.SelectAll) Selection = new(0, SurroundingText.Length);
+            if (_owner.IsProtectedInput && action is ContextMenuAction.Copy or ContextMenuAction.Cut) return;
+            if (action == ContextMenuAction.SelectAll && SupportsSurroundingText) Selection = new(0, SurroundingText.Length);
             else Inner.ExecuteContextMenuAction(action);
         }
 
         private void VisualChanged(object? sender, EventArgs e) => RaiseTextViewVisualChanged();
         private void CursorChanged(object? sender, EventArgs e) => RaiseCursorRectangleChanged();
-        private void TextChanged(object? sender, EventArgs e) => RaiseSurroundingTextChanged();
+        private void TextChanged(object? sender, EventArgs e)
+        {
+            if (SupportsSurroundingText) RaiseSurroundingTextChanged();
+        }
         private void SelectionUpdated(object? sender, EventArgs e)
         {
-            if (!_settingSelection) RaiseSelectionChanged();
+            if (!_settingSelection && SupportsSurroundingText) RaiseSelectionChanged();
         }
         private void Reset(object? sender, EventArgs e) => RequestReset();
         private void Activate(object? sender, EventArgs e) => RaiseInputPaneActivationRequested();

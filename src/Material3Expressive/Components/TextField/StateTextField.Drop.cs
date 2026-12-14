@@ -31,8 +31,7 @@ public partial class StateTextField
     }
 
     private bool CanReceiveDrop => AcceptTextDrops && DragDrop.GetAllowDrop(this) && this.IsAttachedToVisualTree() &&
-        IsEffectivelyEnabled && !IsReadOnly && PasswordChar == default && !GetValue(TextInputOptions.IsSensitiveProperty) &&
-        GetValue(TextInputOptions.ContentTypeProperty) is not (TextInputContentType.Password or TextInputContentType.Pin);
+        IsEffectivelyEnabled && !IsReadOnly && !IsProtectedInput;
 
     private void UpdateDropTarget()
     {

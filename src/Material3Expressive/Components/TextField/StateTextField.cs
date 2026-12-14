@@ -102,9 +102,24 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         SetCurrentValue(SelectionEndProperty, selection.End);
     }
 
+    private bool IsSensitiveInput => GetValue(TextInputOptions.IsSensitiveProperty) ||
+        GetValue(TextInputOptions.ContentTypeProperty) is TextInputContentType.Password or TextInputContentType.Pin;
+    private bool IsProtectedInput => PasswordChar != default || IsSensitiveInput;
+
+    private static bool IsProtectionProperty(AvaloniaProperty property) =>
+        property == PasswordCharProperty || property == TextInputOptions.IsSensitiveProperty ||
+        property == TextInputOptions.ContentTypeProperty;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         using (Edits.Begin()) base.OnPropertyChanged(change);
+        if (IsProtectionProperty(change.Property))
+        {
+            var requery = _inputClient is not null && IsFocused;
+            EndInputClient();
+            if (requery)
+                RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+        }
         if (change.Property == AcceptTextDropsProperty) UpdateDropTarget();
         if (_drop is not null && (change.Property == TextFieldThemeDefaults.EffectiveInteractionSourceProperty ||
             change.Property == OutputTransformationProperty || change.Property == InputTransformationProperty ||

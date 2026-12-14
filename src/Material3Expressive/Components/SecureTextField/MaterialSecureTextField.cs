@@ -10,8 +10,9 @@ using Avalonia.Media;
 namespace Material3Expressive.Components;
 
 /// <summary>
-/// Secure entry restrictions for a native TextBox. PasswordChar and RevealPassword select its
-/// native hidden/visible presentation. The input method cannot read surrounding password text.
+/// Secure entry restrictions for a native TextBox. The stock automation peer follows
+/// the visible value, so native editors keep their mask while this policy is active.
+/// Use SecureTextField for a protected editor that can also show its contents.
 /// </summary>
 public static class MaterialSecureTextField
 {
@@ -35,8 +36,15 @@ public static class MaterialSecureTextField
             {
                 // SecureTextField -> BasicSecureTextField: SingleLine and secure keyboard defaults.
                 // Temporary priority values retain the caller's bindings when restrictions are removed.
+                // A stock TextBox can have a live peer before the theme is applied.
+                // Its value and change notifications both read the effective mask.
+                var native = owner is not (SecureTextField or StateTextField);
+                var mask = owner.PasswordChar == default ? '•' : owner.PasswordChar;
                 Restrictions.Add(owner,
                 [
+                    native ? owner.SetValue(TextBox.RevealPasswordProperty, false, BindingPriority.Animation) : null,
+                    native ? owner.SetValue(TextBox.PasswordCharProperty, mask, BindingPriority.Animation) :
+                        owner is StateTextField ? owner.SetValue(TextBox.PasswordCharProperty, '•', BindingPriority.Style) : null,
                     owner.SetValue(TextBox.AcceptsReturnProperty, false, BindingPriority.Animation),
                     owner.SetValue(TextBox.AcceptsTabProperty, false, BindingPriority.Animation),
                     owner.SetValue(TextBox.TextWrappingProperty, TextWrapping.NoWrap, BindingPriority.Animation),

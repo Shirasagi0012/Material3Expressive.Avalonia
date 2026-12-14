@@ -187,7 +187,7 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 - 标签位置保留弹簧过冲，字号、测量和缺口尺寸的插值限制在端点范围内；内容变化仍可改变高度，并不保证任意自定义内容动画时恒高
 - 原生编辑行度量、换行与光标定位遵循 Avalonia/平台语义，自动高度可能与 Compose 不同
 - 标签 LineHeight 为 NaN 时使用原生自动行高，与固定行高的切换在动画中点离散发生；布局预留单独采用 BodySmall.LineHeight 标量，不将它当作自动文字的实际度量
-- 密码输入请阅读 [SecureTextField](../SecureTextField/README.md) 的安全边界；仅设置 `PasswordChar` / `RevealPassword` 不会启用其安全策略
+- 密码输入请阅读 [SecureTextField](../SecureTextField/README.md) 的安全边界；普通原生 `TextBox` 单独设置 `PasswordChar` / `RevealPassword` 不会启用其安全策略
 - 原生 `TextBox` 入口使用 Avalonia 的编辑状态，支持共享草稿及输入、输出转换的入口是 `StateTextField`。完整 semantics 树、真实 Windows IME、系统剪贴板、触控及屏幕阅读器的验收范围见[维护说明](INTERNALS.md#尚未实现与未经验证)
 
 查看运行示例：`dotnet run --project src/Material3Expressive.Catalog -- --text-fields`。
@@ -331,6 +331,10 @@ var changes = new TextFieldInputTransformation(buffer =>
 遍历中要修改缓冲区时，倒序可避免后面的下标随前面的替换移动。Catalog 的 **Booking reference** 用此方式只转换新输入的部分。
 
 ### 撤销和重做
+
+本轮授权收紧状态框的敏感输入。非零 `PasswordChar`、密码或 PIN 键盘类型、`IsSensitive` 任一生效时，阻止复制、剪切和拖入，输入法不能读取周边文字。
+仅设置遮蔽符时自动化返回遮蔽串。敏感和密码键盘模式返回空值。解除保护后恢复普通读写。仅需提示数字键盘时，用普通数字类型。
+派生的自动化实现请重新编译，并通过 `IValueProvider` 读取和提交。`StateFieldPeer` 现在继承 `ControlAutomationPeer`，原生 `TextBoxAutomationPeer` 的非虚成员会绕过保护和过滤。回退时敏感数据改用专用 `SecureTextField`。
 
 本轮授权收紧了输入法会话的生命周期。替换 `EditingState`、切换 `MaterialSecureTextField.IsSecure` 或卸载都会结束旧预编辑。宿主应在重新查询时取得当前客户端。过滤器或 `TextChanging` 回调更新草稿时，新文字和选区优先，旧输入及等待读取的粘贴值失效。需要合并内容时，请在编辑结束后用一次 `EditingState.Edit` 明确修改当前草稿。旧版在切换账号或保护模式时可销毁并重建编辑器，避免复用先前的客户端。
 
