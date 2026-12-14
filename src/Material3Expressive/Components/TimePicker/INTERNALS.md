@@ -277,7 +277,13 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 本轮授权保留原生 ToggleButton.IsChecked 和 UIA SelectionItem 的同步值。两个侧栏共享时段按钮的构建和状态来源。
 `time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，
 参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，
-捕获端按实际镜像链定位物理四角后逐点比较，12 个采样的几何已一致。以上不覆盖真实触摸设备和所有字形栅格。
+捕获端按实际镜像链定位物理四角后逐点比较，12 个采样的几何已一致。
+
+本轮授权增加 `.fixed` 输入与 `touch-press` 对照，复用共享的[首次鼠标按下规则](../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)。
+原生编辑器失焦时在 33ms 发生重排，Core 在 48ms 重排。若直接开始悬停，64ms 状态层会从 0 提前到 0.08，
+97ms 阴影会从 0.04993 提前到 0.27805。滚动选时器无此重排，鼠标到释放才悬停。触摸保留窗口模式。
+两端时间线继续保留 33ms 的输入框光标差异。原生焦点已转移，继续伪绘光标会与编辑状态冲突。
+见 `FirstMousePressOnPeriodRechecksTheLayoutAfterLosingEditorFocus`。以上不覆盖真实触摸设备和所有字形栅格。
 
 ### 本轮授权的时间输入高度探针修订
 

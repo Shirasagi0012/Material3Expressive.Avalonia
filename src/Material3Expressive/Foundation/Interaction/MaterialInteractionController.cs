@@ -245,6 +245,7 @@ internal sealed partial class MaterialInteractionController
 
     private void ResetAnimations()
     {
+        PendingHover = HoverCheck.None;
         _indicationMeasured = false;
         _pendingMeasure?.Dispose();
         _pendingMeasure = null;
@@ -436,12 +437,18 @@ internal sealed partial class MaterialInteractionController
     // no previous mouse position, Enter follows on Move, a layout re-hit, or
     // processRelease. It must not get ahead of the click's Focus interaction.
     private enum HoverCheck { None, FirstPress, NewTarget }
+    private IDisposable? _hoverFrame;
+    private bool _layoutBeforeFrame;
+
     private HoverCheck PendingHover
     {
         get;
         set
         {
             if (field == value) return;
+            _hoverFrame?.Dispose();
+            _hoverFrame = null;
+            _layoutBeforeFrame = false;
             if (field == HoverCheck.FirstPress) _owner.LayoutUpdated -= OnFirstPressLayout;
             if (value == HoverCheck.FirstPress) _owner.LayoutUpdated += OnFirstPressLayout;
             field = value;
@@ -451,6 +458,12 @@ internal sealed partial class MaterialInteractionController
     private void OnFirstPressLayout(object? sender, EventArgs e)
     {
         if (PendingHover != HoverCheck.FirstPress) return;
+        if (_hoverFrame is not null) _layoutBeforeFrame = true;
+        else RecheckHover();
+    }
+
+    private void RecheckHover()
+    {
         // Capture can leave IsPointerOver true as the button moves away.
         // HitPathTracker recalculates the captured path in local coordinates.
         var root = TopLevel.GetTopLevel(_owner);
@@ -485,15 +498,17 @@ internal sealed partial class MaterialInteractionController
                 if (_pressedPointer != e.Pointer || !button.IsPressed || !IsEnabled) return;
             }
             StartPress(e.GetPosition(_owner));
-            if (PendingHover == HoverCheck.NewTarget && e.Pointer.Type == PointerType.Mouse &&
+            if (PendingHover != HoverCheck.None && e.Pointer.Type == PointerType.Mouse &&
                 ObservedInput.HasFlag(InteractionState.Hovered) && Motion is { } motion)
             {
-                // Desktop Core rechecks the new hit path when laying out this press.
-                // Do not start the restored hover's fade before that frame.
-                motion.ScheduleFrameCommit(() =>
+                // A native editor losing focus can lay out before the first
+                // composition. Core re-hits after that frame's layout. A press
+                // with no layout still needs a real move or release.
+                _hoverFrame ??= motion.ScheduleFrameCommit(() =>
                 {
-                    if (PendingHover != HoverCheck.NewTarget) return;
-                    FinishHoverCheck(_owner.IsPointerOver);
+                    _hoverFrame = null;
+                    if (PendingHover == HoverCheck.NewTarget) FinishHoverCheck(_owner.IsPointerOver);
+                    else if (_layoutBeforeFrame) RecheckHover();
                 });
             }
         }

@@ -14,6 +14,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Styles;
 using Xunit;
 using TimePicker = Material3Expressive.Components.TimePicker;
@@ -175,6 +176,55 @@ public sealed class TimeSideControlTests
             picker.ClearValue(TimePicker.ToggleTemplateProperty); Flush(window);
             Assert.Empty(picker.GetVisualDescendants().OfType<TimeSideControlLayout>());
             Assert.Equal(new TimeOnly(2, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FirstMousePressOnPeriodRechecksTheLayoutAfterLosingEditorFocus(bool scroll)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = Create(scroll, false, !scroll);
+        picker.SetValue(TimePicker.ToggleProperty, new Border());
+        var window = Show(picker);
+        try
+        {
+            static void Draw()
+            {
+                // An explicit UpdateLayout raises LayoutUpdated even if no
+                // control requested layout. Let the native renderer decide.
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+            }
+            void Frame()
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Draw();
+            }
+            clock.SendFrame(clock.Now);
+            Frame();
+            Frame();
+            using (window.CaptureRenderedFrame()) { }
+            if (!scroll) Assert.True(picker.GetVisualDescendants().OfType<TextBox>().Single(e => e.IsEffectivelyVisible).IsFocused);
+            var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
+            var point = pm.TranslatePoint(new Rect(pm.Bounds.Size).Center, window)!.Value;
+            var controller = MaterialInteraction.GetOrCreate(pm);
+            window.MouseDown(point, MouseButton.Left);
+            Draw();
+            Assert.True(pm.IsFocused);
+            Assert.True(controller.Interaction.HasFlag(InteractionState.Pressed));
+            Assert.False(controller.Interaction.HasFlag(InteractionState.Hovered));
+            Frame();
+            Assert.Equal(!scroll, controller.Interaction.HasFlag(InteractionState.Hovered));
+            Frame();
+            Assert.Equal(0, controller.StateLayerOpacity);
+            Frame();
+            Assert.Equal(scroll ? 0 : .08, controller.StateLayerOpacity, 6);
+            window.MouseUp(point, MouseButton.Left);
+            Assert.True(controller.Interaction.HasFlag(InteractionState.Hovered));
         }
         finally { window.Close(); }
     }

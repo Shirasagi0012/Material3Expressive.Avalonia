@@ -372,6 +372,7 @@ public class MaterialInteractionControllerTests
     [AvaloniaTheory]
     [InlineData("move", true)]
     [InlineData("layout", true)]
+    [InlineData("later-layout", true)]
     [InlineData("moved-away", false)]
     [InlineData("outside", false)]
     [InlineData("disable", false)]
@@ -390,6 +391,11 @@ public class MaterialInteractionControllerTests
             {
                 case "move": window.MouseMove(point + new Vector(1, 0), RawInputModifiers.LeftMouseButton); break;
                 case "layout": button.InvalidateArrange(); break;
+                case "later-layout":
+                    clock.SendFrame(clock.Now);
+                    Assert.False(controller.Interaction.HasFlag(InteractionState.Hovered));
+                    button.InvalidateArrange();
+                    break;
                 case "moved-away": button.Margin = new Thickness(200, 0, 0, 0); break;
                 case "outside": window.MouseMove(new Point(1, 1), RawInputModifiers.LeftMouseButton); break;
                 case "disable": button.IsEnabled = false; break;
@@ -398,6 +404,10 @@ public class MaterialInteractionControllerTests
             window.UpdateLayout();
             if (action == "moved-away")
                 Assert.False(new Rect(button.Bounds.Size).Contains(window.TranslatePoint(point, button)!.Value));
+            // Only a real Move can enter before the first composition. A later
+            // layout already follows that frame and must not wait for another.
+            Assert.Equal(action is "move" or "later-layout", controller.Interaction.HasFlag(InteractionState.Hovered));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
             Assert.Equal(hovered, controller.Interaction.HasFlag(InteractionState.Hovered));
             window.MouseUp(action == "outside" ? new Point(1, 1) : point, MouseButton.Left);
             Assert.Equal(hovered, controller.Interaction.HasFlag(InteractionState.Hovered));
