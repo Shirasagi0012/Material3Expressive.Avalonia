@@ -158,14 +158,23 @@ ExpandedHeaderTopPadding 提供展开 Header 的额外顶部留白。
 CollapsedCornerRadius / ExpandedCornerRadius 默认 0 / 16 DIP。
 
 Modal 阻挡背景输入并约束焦点，关闭后恢复原焦点。Escape 在 KeyUp 关闭，
-ShouldDismissOnBackPress 只控制 TopLevel.BackRequested，不禁用 Escape。
+ShouldDismissOnBackPress 控制窗口返回及其预览，不禁用 Escape。
 面板和遮罩的辅助技术名称随当前 UI 语言读取，简体中文默认为“侧边导航栏”和“关闭此栏”。设置 `ModalWideNavigationRail` 的 `AutomationProperties.Name` 可以命名面板；模板中的面板或遮罩也可分别设置自己的名称。清除应用名称后恢复默认译文。
+
+### 预览系统返回
+
+宿主能取得连续进度时，可以使用[窗口返回会话](../../Foundation/Overlays/README.md#连续返回本轮授权)。
+每次调用 `gesture.Update(progress, fromLeftEdge, touchY)` 都传物理起始边。与导轨同侧时向外拉伸，另一侧向内收缩。
+取消时回弹，提交时经由窗口的 BackRequested 请求收起。State 可以拒绝收起。系统已经派发返回事件时无需再次提交。
+
+本轮授权加入这项可选接入。默认模板使用两层 MaterialSurface，自定义模板提供 PART_ModalSurface 与其内部的 PART_BackContent，
+依次将 RenderTransformOrigin 设为 `0%,50%` 和 `100%,50%`。未提供内层时仍可执行普通返回。回退时移除宿主的连续进度调用即可。
 
 ## 使用边界
 
 展开/收起的纵向布局有已确认的连续化适配；自定义模板或 ItemContainerTheme 若给移动容器重新启用
 UseLayoutRounding，会重新量化运动。真实文字、触屏拖动、屏幕阅读器以及跨 TopLevel 共享 State 尚未验收。
-本组件面向桌面，未提供 Android predictive back；Indicator 混色仍有已记录的未解决差异。
+宿主负责提供系统返回进度，Android 设备手势尚未实测。退选时指示器个别帧有 1 级通道差。
 
 Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 展示 Wide 与两种 Modal 模式；
 状态生命周期、适配依据及复现入口见 [INTERNALS.md](INTERNALS.md)。

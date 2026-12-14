@@ -119,7 +119,7 @@ if (OverlayBackGesture.TryBegin(window, out var gesture))
 - `Commit()` 只发送一次窗口返回。true 表示事件已处理，应用仍自行决定是否更新 IsOpen。若平台已发送 BackRequested，只转发进度与取消，完成时由该事件结束预览，避免再发送一次。
 有返回边缘和触点时，每次使用 `gesture.Update(progress, fromLeftEdge, touchY)`。边缘是物理方向，`touchY` 是相对窗口顶边的 DIP。第一次采样给出竖向偏移的起点。只提供进度时按无起始左边缘、零纵向位移处理。提交会保留当前手势的归属直到关闭回调返回，回调内请勿再次提交。
 
-- 支持 Dialog 派生控件、独立菜单、展开菜单、[模态底部面板](../../Components/BottomSheet/README.md#预览系统返回)和两种[全屏搜索](../../Components/SearchBar/README.md)。无法预览时 `TryBegin` 返回 false，请继续使用窗口原有返回路径。焦点、遮罩和弹层结构不被进度接管。关闭 DismissOnBack 或对话框 AnimateTransition 可禁用相应预览。
+- 支持 Dialog 派生控件、独立菜单、展开菜单、[模态底部面板](../../Components/BottomSheet/README.md#预览系统返回)、[模态宽导轨](../../Components/WideNavigationRail/README.md#预览系统返回)和两种[全屏搜索](../../Components/SearchBar/README.md)。无法预览时 `TryBegin` 返回 false，请继续使用窗口原有返回路径。焦点、遮罩和弹层结构不被进度接管。关闭 DismissOnBack 或对话框 AnimateTransition 可禁用相应预览。
 - 新的可处理返回的弹层覆盖旧目标后，旧手势立即取消。不同窗口可分别跟踪。抽屉、树内底部面板、内联搜索和窗格导航继续使用各自带方向或导航语义的进度 API。
 
 有关退出帧和上游差异见[决定 69](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)。

@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -54,6 +55,8 @@ public sealed class ModalWideNavigationRailCases
             yield return Data($"dynamic.retained.rtl-{action}", new(Expanded: action == "collapse", Header: true, Rtl: true, Action: action));
         foreach (bool rtl in new[] { false, true })
             yield return Data($"dynamic.retained.{(rtl ? "rtl" : "ltr")}-rapid-reopen", new(Header: true, Rtl: rtl, Action: "rapid-reopen"));
+        foreach (var rtl in new[] { false, true })
+            yield return Data($"back-layout.{(rtl ? "rtl" : "ltr")}", new(true, true, true, Rtl: rtl, Action: "back-layout"));
         yield return Data("external-state.escape", new(false, true, true, Action: "escape-external"));
         foreach (var action in new[] { "drag-close", "drag-return", "fling-close", "fling-return" })
             yield return Data($"dynamic.hidden.{action}", new(true, true, true, Action: action));
@@ -94,6 +97,24 @@ public sealed class ModalWideNavigationRailCases
         Sample("initial");
         switch (config.Action)
         {
+            case "back-layout":
+            {
+                using var gesture = OverlayBackGesture.TryBegin(host.Window, out var active)
+                    ? active : throw new InvalidOperationException("The modal rail did not accept the preview.");
+                void Update(float progress, bool left)
+                {
+                    if (!gesture.Update(progress, left, 100)) throw new InvalidOperationException("The rail lost its preview.");
+                }
+                Mutate(1000, "same-edge", () => Update(.35f, !config.Rtl));
+                Times(16000);
+                Mutate(17000, "opposite-edge", () => Update(.35f, config.Rtl));
+                Times(32000);
+                Mutate(33000, "full", () => Update(1f, config.Rtl));
+                Times(48000);
+                Mutate(49000, "cancel", gesture.Cancel);
+                Times(64000, 80000, 112000, 160000, 400000);
+                break;
+            }
             case "window-insets":
                 Mutate(1000, "keyboard", () => MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new Thickness(0, 0, 0, 80)));
                 Times(16000);

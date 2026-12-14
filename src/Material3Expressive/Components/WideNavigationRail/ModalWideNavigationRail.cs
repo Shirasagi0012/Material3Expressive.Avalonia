@@ -23,7 +23,7 @@ using Material3Expressive.Foundation.Rendering;
 namespace Material3Expressive.Components;
 
 /// <summary>A wide rail which expands over the current TopLevel, with a dismissible scrim.</summary>
-public class ModalWideNavigationRail : WideNavigationRail
+public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackTarget
 {
     internal static readonly StyledProperty<Foundation.Motion.SpringSpec> EffectsAnimationProperty = AvaloniaProperty.Register<ModalWideNavigationRail, Foundation.Motion.SpringSpec>(nameof(EffectsAnimation));
     internal Foundation.Motion.SpringSpec EffectsAnimation { get => GetValue(EffectsAnimationProperty); set => SetValue(EffectsAnimationProperty, value); }
@@ -97,6 +97,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     public ModalWideNavigationRail()
     {
         ContainerPrepared += MaterialWindowInsets.PrepareItemScope;
+        _popup.SetValue(OverlayBack.TargetProperty, this);
         LogicalChildren.Add(_popup);
         // Direct control items remain logical children of this rail even in the dialog.
         // Supply only the modal surface's content color. Fonts, data and other inherited
@@ -148,7 +149,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         _templateRoot = null;
         _overlay = null;
         _presenter = null;
-        _inline = _surface = null;
+        _inline = _surface = _backContent = null;
         _inlineInsets = _modalInsets = null;
         _inlineHeader = _expandedHeader = null;
         _modalLayout = null;
@@ -174,6 +175,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         _modalInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_ModalInsets");
         _expandedHeaderPadding = e.NameScope.Find<Border>("PART_ExpandedHeaderPadding");
         _surface = e.NameScope.Find<Control>("PART_ModalSurface");
+        _backContent = e.NameScope.Find<Control>("PART_BackContent");
         _scrim = e.NameScope.Find<Border>("PART_Scrim");
         if (_overlay is not null)
         {
@@ -230,6 +232,8 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (change.Property == HeaderProperty || change.Property == HeaderTemplateProperty || change.Property == ExpandedHeaderProperty
             || change.Property == ExpandedHeaderTemplateProperty || change.Property == ExpandedHeaderTopPaddingProperty)
             UpdateHeader();
+        if (change.Property == StateProperty || change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress)
+            ReleaseBackPreview();
         if (change.Property == HideOnCollapseProperty)
         {
             if (!HideOnCollapse)
@@ -314,6 +318,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     internal override void UpdateExpansion()
     {
         base.UpdateExpansion();
+        if (_backCommitted && State.TargetValue == WideNavigationRailValue.Expanded) ReleaseBackPreview();
         // The channel's anchoredDrag mutation replaces the entire fling, including
         // its finally block awaiting the hoisted state animation.
         if (HideOnCollapse && !_dragging)
@@ -423,6 +428,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private void CloseOverlay(bool restoreFocus)
     {
         if (_topLevel is null || _overlay is null) return;
+        ReleaseBackPreview();
         CancelAnchorInput();
         _closingOverlay = true;
         if (!restoreFocus && TopLevel.GetTopLevel(this) is null)
@@ -575,6 +581,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void StartDrag(PointerEventArgs e)
     {
+        ReleaseBackPreview();
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         _dragging = true;
@@ -723,6 +730,7 @@ internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
         var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
         var x = direction * (double)MathUtils.RoundToInt(direction * (Owner?.ModalOffset ?? 0));
         surface.Arrange(new Rect(start + x / density, viewport.Y, surface.DesiredSize.Width, viewport.Height));
+        Owner?.ArrangeBackPreview(density);
         return finalSize;
     }
 }

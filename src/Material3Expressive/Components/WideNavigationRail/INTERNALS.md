@@ -87,7 +87,7 @@ Wide 和 Modal 共用这一 Item 模板，展开、收起及位置动画期间�
   因此上游拖动关闭后可能出现 TargetValue=Collapsed、CurrentValue=Expanded、IsAnimating=false，不强行统一两个状态。
   最小宽、完整宽度、Item 位置、指示器、标签颜色和模态位置/遮罩均在帧后提交目标，改向时取消旧动画。行高及项间距保留各自的布局轨迹。
 - Modal 阻挡背景指针输入、限制 Tab 和程序化焦点、关闭时恢复先前焦点。Escape 在 KeyUp 关闭；
-  ShouldDismissOnBackPress 仅控制 TopLevel.BackRequested，不关闭上游 commonMain 的 Escape KeyUp 分支。
+  ShouldDismissOnBackPress 控制 TopLevel.BackRequested 和连续预览，不关闭上游 commonMain 的 Escape KeyUp 分支。
   自动化暴露 pane 和挂载期间可操作的 scrim。默认名称分别读取固定 Core 的 `WideNavigationRailPaneTitle` 和 `CloseRail`，显式 `AutomationProperties.Name` 优先。
 
 ## 已确认 API 与宿主边界
@@ -139,7 +139,7 @@ Avalonia 没有同样重发路径，不在组件或夹具中复制样本。GetIn
 保留原容差。无需引入专用绘制器。回退需恢复包装层与布局中取内层 Border 的路径。
 纵向轨迹连续化与鼠标速度适配分别限于上述范围。
 
-真实桌面展开/收起观感、文字与图标栅格、屏幕阅读器、触屏拖动及跨 TopLevel 共享状态尚未经验证。组件未提供 Android predictive back。
+真实桌面展开/收起观感、文字与图标栅格、屏幕阅读器、触屏拖动及跨 TopLevel 共享状态尚未经验证。Android 系统回调未在设备上验证，下文区分宿主输入与参考布局。
 
 ## 跟踪诊断入口
 
@@ -294,3 +294,11 @@ Avalonia 的直接控件项与生成的项目容器在移至弹层后仍是栏�
 固定两端的 WideNavigationRail.kt 只在位置非零时组合模态内容，HideOnCollapse 开启时也不组合内联栏。旧实现用不可见的网格保留两个位置，以便移动项目和更换模板，但隐藏子树中的 Dialog 仍会进入窗口。现将非活动的根移出视觉树，保留声明、选择和同一个项目呈现器。两种栏的选择查询都从实际 ItemsPanelRoot 出发，标题不再混入导航项。
 
 替换模板时，已经移出树的 ItemsPresenter 不在 Avalonia 的 GetTemplateDescendants 中。主动替换旧面板模板让 ItemsPresenter.ResetState 释放生成器，清除具体标题控件，再释放事件。回归包括移除模板、重复打开、关闭时切换模式、复用标题与导航项，以及[嵌套弹层关窗](../../../../docs/DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权)。若恢复以前的隐藏挂载，调用方须自行关闭标题和项目中的弹层。
+
+### 连续返回与取消（本轮授权）
+
+固定 AndroidX 的 WideNavigationRail.android.kt 在 API 34 的开始、进度回调中按物理起始边和布局方向更新 RailPredictiveBackState，经 PredictiveBack.transform 后直接写入进度。桌面 Core 的 WideNavigationRail.skiko.kt 只接通完成时的窗口事件。现沿用[决定 69](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)接收宿主进度，入口统一变换一次。未提供连续输入时保留原有路径。
+
+两端 WideNavigationRail.kt 的 ModalWideNavigationRailContent 使用外层逻辑起点和内层逻辑终点，纵向枢轴均为中点。外层水平方向最多伸缩 24 DIP，竖向最多缩短 48 DIP，各自受当前宽高限制。内层用自身的纵向比例除以横向比例，保持纵横比。取消使用默认弹簧，提交后保留当前形变直至关闭。拒绝关闭时按取消处理，重开、换源、拖动接管与卸载释放临时变换，不覆盖应用原值。
+
+[WideRailBackLayout](../../../../tests/VisualParity/reference/src/main/kotlin/cases/WideRailBackLayout.kt) 只在已展开的独立模态分支补进度输入，调用锁定产物的实际布局和对话框。签名升级不匹配时采集直接失败。普通输入和关闭继续测试公共组件。两种方向共 26 张图均在原容差内，初始与回弹终点全等。Core 用 Float 逐层变换，Avalonia 用 Double 合成，变换过程场景框的最大差小于 0.000034 DIP，保留原比较结果。
