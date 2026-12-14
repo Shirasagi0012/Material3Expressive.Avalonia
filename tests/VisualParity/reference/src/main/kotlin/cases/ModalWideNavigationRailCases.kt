@@ -44,21 +44,7 @@ class ModalWideNavigationRailCases {
         var bars by mutableStateOf(if (config.action == "window-insets") PlatformInsets(52, 28, 20, 44) else PlatformInsets.Zero)
         var keyboard by mutableStateOf(PlatformInsets.Zero)
         val context = object : PlatformContext by PlatformContext.Empty() {
-            override val windowInsets = object : PlatformWindowInsets {
-                override val systemBars get() = bars
-                override val ime get() = keyboard
-
-                // The interface default returns this, which would feed a
-                // synthetic keyboard to both Dialog and its imePadding child.
-                // Mirror the pinned WindowInsetsManager.ios.kt exclusion.
-                override fun excluding(safeInsets: Boolean, ime: Boolean): PlatformWindowInsets {
-                    val excludeIme = ime
-                    return object : PlatformWindowInsets {
-                        override val systemBars get() = if (safeInsets) PlatformInsets.Zero else bars
-                        override val ime get() = if (excludeIme) PlatformInsets.Zero else keyboard
-                    }
-                }
-            }
+            override val windowInsets = CaptureWindowInsets({ bars }, { keyboard })
         }
         ComposeHost(writer,520,360,context).use { host ->
             val scene=Scene(config,host)

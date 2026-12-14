@@ -45,10 +45,7 @@ class ExpandedSearchBarCases {
         var bars by mutableStateOf(if (withInsets) PlatformInsets(left=73, top=99, right=85, bottom=48) else PlatformInsets.Zero)
         var usePlatformInsets by mutableStateOf(true)
         val context=object:PlatformContext by empty {
-            override val windowInsets = object : PlatformWindowInsets {
-                override val systemBars get() = bars
-                override val ime get() = keyboard
-            }
+            override val windowInsets = CaptureWindowInsets({ bars }, { keyboard })
             override val windowInfo=object:WindowInfo by empty.windowInfo {
                 override val containerSize=IntSize(c.hostWidth*ComposeHost.RenderScale,c.hostHeight*ComposeHost.RenderScale)
                 override val isWindowFocused=true
