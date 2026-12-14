@@ -7,48 +7,24 @@ internal readonly record struct Motion(double Value, double Velocity);
 /// Simulates spring physics, and allows querying the motion (i.e. value and velocity) at a certain
 /// time in the future based on the starting velocity and value, using an analytical approach.
 /// </summary>
-internal sealed class SpringSimulation
+internal readonly struct SpringSimulation(double dampingRatio, double stiffness)
 {
-    private double _naturalFreq = Math.Sqrt(Spring.StiffnessVeryLow);
-    private double _dampingRatio = Spring.DampingRatioNoBouncy;
-
-    public double FinalPosition { get; set; }
-
-    /// <summary>Stiffness of the spring. Must be positive.</summary>
-    public double Stiffness
-    {
-        get => _naturalFreq * _naturalFreq;
-        set
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
-            _naturalFreq = Math.Sqrt(value);
-        }
-    }
-
-    /// <summary>Damping ratio of the spring. Must be non-negative.</summary>
-    public double DampingRatio
-    {
-        get => _dampingRatio;
-        set
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            _dampingRatio = value;
-        }
-    }
+    private readonly double _naturalFreq = Math.Sqrt(stiffness);
 
     /// <summary>Returns the spring position and velocity after <paramref name="deltaT"/>.</summary>
-    public Motion UpdateValues(double lastDisplacement, double lastVelocity, double deltaT, bool singlePrecision = false)
+    public Motion UpdateValues(double lastDisplacement, double finalPosition, double lastVelocity, double deltaT,
+        bool singlePrecision)
     {
         var adjustedDisplacement = singlePrecision
-            ? (float)lastDisplacement - (float)FinalPosition : lastDisplacement - FinalPosition;
+            ? (float)lastDisplacement - (float)finalPosition : lastDisplacement - finalPosition;
         if (singlePrecision) lastVelocity = (float)lastVelocity;
-        var dampingRatioSquared = DampingRatio * DampingRatio;
-        var r = -DampingRatio * _naturalFreq;
+        var dampingRatioSquared = dampingRatio * dampingRatio;
+        var r = -dampingRatio * _naturalFreq;
 
         double displacement;
         double currentVelocity;
 
-        if (DampingRatio > 1)
+        if (dampingRatio > 1)
         {
             // Over-damped.
             var s = _naturalFreq * Math.Sqrt(dampingRatioSquared - 1);
@@ -62,7 +38,7 @@ internal sealed class SpringSimulation
             currentVelocity = coeffA * gammaMinus * Math.Exp(gammaMinus * deltaT) +
                 coeffB * gammaPlus * Math.Exp(gammaPlus * deltaT);
         }
-        else if (DampingRatio == 1.0)
+        else if (dampingRatio == 1.0)
         {
             // Critically damped.
             var coeffA = adjustedDisplacement;
@@ -87,7 +63,7 @@ internal sealed class SpringSimulation
         }
 
         return singlePrecision
-            ? new Motion((float)(displacement + FinalPosition), (float)currentVelocity)
-            : new Motion(displacement + FinalPosition, currentVelocity);
+            ? new Motion((float)(displacement + finalPosition), (float)currentVelocity)
+            : new Motion(displacement + finalPosition, currentVelocity);
     }
 }

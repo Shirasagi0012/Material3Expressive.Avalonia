@@ -249,12 +249,12 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
         if (change.Property == ScrimBrushProperty && _scrim is ModalWideNavigationRailScrim) DrawScrim(ScrimAlpha);
         if (change.Property == MaterialWindowInsets.ConsumeInsetsProperty || change.Property == MaterialWindowInsets.ConsumePaddingProperty)
             UpdateOwnInsets();
-        if (change.Property == EffectsAnimationProperty && EffectsAnimation.Stiffness > 0)
+        if (change.Property == EffectsAnimationProperty && EffectsAnimation.IsReady)
         {
             if (_position is { } position && position.TargetValue != (State.TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f)) UpdateExpansion();
             UpdateScrim();
         }
-        if (change.Property == OffsetAnimationProperty && OffsetAnimation.Stiffness > 0)
+        if (change.Property == OffsetAnimationProperty && OffsetAnimation.IsReady)
         {
             if (_dismissAtAnchor) DismissFromScrim();
             else if (_pendingDragSettle is { } pending && pending.StateTarget == State.TargetValue && !_dragging)
@@ -329,7 +329,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
         if (!this.IsAttachedToVisualTree() || _position is null) return;
         var target = State.TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f;
         var effects = EffectsAnimation;
-        if (effects.Stiffness <= 0 || _position.TargetValue == target) return;
+        if (!effects.IsReady || _position.TargetValue == target) return;
         _position.UpdateTarget(target, Spring(effects));
         // Replacing State discards the previous offset after this notification.
         if (!_replacingState && IsModalVisible && HideOnCollapse && !_dragging) QueueAnchorUpdate();
@@ -460,7 +460,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
     }
     private void UpdateScrim(bool directAnchor = false)
     {
-        if (!this.IsAttachedToVisualTree() || _alpha is null || EffectsAnimation.Stiffness <= 0) return;
+        if (!this.IsAttachedToVisualTree() || _alpha is null || !EffectsAnimation.IsReady) return;
         if (!HideOnCollapse || directAnchor)
         {
             // Pointer drag, fling and scrim dismissal mutate the anchored state directly.
@@ -487,7 +487,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
     private void SetScrimTarget(bool visible)
     {
         var target = visible ? 1f : 0f;
-        if (_alpha is { } alpha && alpha.TargetValue != target && EffectsAnimation.Stiffness > 0)
+        if (_alpha is { } alpha && alpha.TargetValue != target && EffectsAnimation.IsReady)
             alpha.UpdateTarget(target, Spring(EffectsAnimation));
     }
     private void DrawScrim(float alpha)
@@ -523,7 +523,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
         _anchorTarget = target;
         UpdateScrim(directAnchor);
         var offsetAnimation = OffsetAnimation;
-        if (offsetAnimation.Stiffness <= 0) return;
+        if (!offsetAnimation.IsReady) return;
         // Programmatic AnchoredDraggable.animateTo deliberately retains overshoot.
         track.UpdateBounds(default);
         _ = scope.Launch(async ct =>
@@ -556,7 +556,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
         if (HideOnCollapse)
         {
             _dismissAtAnchor = true;
-            if (OffsetAnimation.Stiffness > 0) AnimateOffset(WideNavigationRailValue.Collapsed, directAnchor: true);
+            if (OffsetAnimation.IsReady) AnimateOffset(WideNavigationRailValue.Collapsed, directAnchor: true);
         }
         else _ = scope.Launch(State.CollapseAsync, "Modal rail dismiss");
     }
@@ -630,7 +630,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
         if (!this.IsAttachedToVisualTree() || _offset is not { } track || _attachScope is not { } scope
             || scope.Lifetime.IsCancellationRequested) return;
         var offsetAnimation = OffsetAnimation;
-        if (offsetAnimation.Stiffness <= 0) { _pendingDragSettle = (target, velocity, State.TargetValue); return; }
+        if (!offsetAnimation.IsReady) { _pendingDragSettle = (target, velocity, State.TargetValue); return; }
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);

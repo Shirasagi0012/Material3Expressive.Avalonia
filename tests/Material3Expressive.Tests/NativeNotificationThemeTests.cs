@@ -14,6 +14,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Styles;
 using SkiaSharp;
 using Xunit;
@@ -79,7 +80,8 @@ public sealed class NativeNotificationThemeTests
 
             var closeButton = Part<Button>(cards[1], "CloseButton");
             Assert.True(NotificationCard.GetCloseOnClick(closeButton));
-            Assert.Equal("Close notification", ControlAutomationPeer.CreatePeerForElement(closeButton)!.GetName());
+            var labels = new MaterialTranslations("Material3Expressive.Components.Primitives.NotificationAutomation.json");
+            Assert.Equal(labels.Get("Close"), ControlAutomationPeer.CreatePeerForElement(closeButton)!.GetName());
             Click(window, BoundsIn(closeButton, window).Center);
             Assert.True(cards[1].IsClosing);
             await WaitFor(window, () => !items.Children.Contains(cards[1]));

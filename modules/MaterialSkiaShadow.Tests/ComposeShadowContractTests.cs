@@ -69,6 +69,82 @@ public sealed class ComposeShadowContractTests
     private static readonly ComposeShadowLighting Lighting =
         ComposeShadowLighting.ForViewport(new Size(240, 180), 2);
 
+    [Theory]
+    [InlineData(double.NaN, 1)]
+    [InlineData(double.PositiveInfinity, 1)]
+    [InlineData(double.MaxValue, 2)]
+    [InlineData(1, double.Epsilon)]
+    [InlineData(1, double.MaxValue)]
+    public void NonRepresentableViewportOrScaleFailsBeforeProducingLighting(double extent, double density)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ComposeShadowLighting.ForViewport(new Size(extent, 80), density));
+    }
+
+    [Fact]
+    public void ExtremeViewportCannotOverflowTheWeightedPointLight()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>("viewportDip", () =>
+            ComposeShadowLighting.ForViewport(new Size(1e46, 1e46), 1e-38));
+    }
+
+    [Fact]
+    public void RecordedOperationsRetainOwnerOpacityPrecisionAndRejectInfiniteDamage()
+    {
+        var parameters = ComposeShadowParameters.Material(6, Colors.Black) with { Opacity = 0.3 };
+        using var first = ComposeShadowRenderer.CreateOperation(Shape, parameters, Lighting, 2, Matrix.Identity);
+        using var same = ComposeShadowRenderer.CreateOperation(Shape, parameters, Lighting, 2, Matrix.Identity);
+        using var rounded = ComposeShadowRenderer.CreateOperation(Shape, parameters with { Opacity = 0.3f }, Lighting, 2, Matrix.Identity);
+        Assert.True(first.Equals(same));
+        Assert.False(first.Equals(rounded));
+        Assert.Throws<ArgumentOutOfRangeException>("viewportToLocal", () =>
+            ComposeShadowRenderer.CreateOperation(Shape, parameters, Lighting, 2, Matrix.CreateScale(double.MaxValue, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>("inheritedOpacity", () =>
+            ComposeShadowContract.Resolve(Shape, parameters, Lighting, 2, double.NaN));
+    }
+
+    [Fact]
+    public void NonFinitePathCannotBecomeARetainedShadow()
+    {
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(0, 0);
+        builder.QuadTo(float.NaN, 20, 30, 40);
+        builder.LineTo(0, 50);
+        builder.Close();
+        using var path = builder.Detach();
+        Assert.Throws<ArgumentException>(() => ComposeShadowShape.FromPath(path));
+    }
+
+    [Fact]
+    public void ShadowContractRejectsAnOverflowingDeviceElevation()
+    {
+        var parameters = ComposeShadowParameters.Material(float.MaxValue, Colors.Black);
+        Assert.Throws<ArgumentOutOfRangeException>("parameters", () =>
+            ComposeShadowContract.Resolve(Shape, parameters, Lighting, 2));
+    }
+
+    [Fact]
+    public void ShadowContractRejectsNonFiniteLightsAndGeometry()
+    {
+        var parameters = ComposeShadowParameters.Material(6, Colors.Black);
+        foreach (var light in new[] { Lighting with { LightX = float.NaN }, Lighting with { SpotAlpha = float.PositiveInfinity },
+                     Lighting with { LightZ = float.NaN }, Lighting with { LightRadius = float.NegativeInfinity } })
+            Assert.Throws<ArgumentOutOfRangeException>("lighting", () =>
+                ComposeShadowContract.Resolve(Shape, parameters, light, 2));
+        foreach (var shape in new[] { Shape with { Bounds = new Rect(double.NaN, 0, 20, 20) },
+                     Shape with { Bounds = new Rect(0, 0, float.MaxValue, 20) },
+                     Shape with { Corners = new CornerRadius(0, 0, double.NaN, 0) } })
+            Assert.Throws<ArgumentOutOfRangeException>("shape", () =>
+                ComposeShadowContract.Resolve(shape, parameters, Lighting, 2));
+    }
+
+    [Fact]
+    public void InvalidOpacityIsRejectedWhenComputingRetainedBounds()
+    {
+        var parameters = ComposeShadowParameters.Material(6, Colors.Black) with { Opacity = double.NaN };
+        Assert.Throws<ArgumentOutOfRangeException>("parameters", () =>
+            ComposeShadowRenderer.CreateOperation(Shape, parameters, Lighting, 2, Matrix.Identity));
+    }
+
     [Fact]
     public void InheritedLayerOpacityDoesNotMakeAnOpaqueOccluderTransparent()
     {
@@ -109,8 +185,11 @@ public sealed class ComposeShadowContractTests
         var shape = ComposeShadowShape.Rectangle(new Rect(3, 7, 100, 50));
         var light = ComposeShadowLighting.ForViewport(new Size(160, 1800), density);
         var parameters = ComposeShadowParameters.Material(6, Colors.Black);
-        Rect Bounds(Matrix transform) =>
-            ComposeShadowRenderer.GetOperationBounds(shape, parameters, light, density, transform);
+        Rect Bounds(Matrix transform)
+        {
+            using var operation = ComposeShadowRenderer.CreateOperation(shape, parameters, light, density, transform);
+            return operation.Bounds;
+        }
 
         var normal = Bounds(Matrix.Identity);
         // The bottom-most spot shifts by ~28 DIP, with a further ~12 DIP penumbra.
@@ -135,13 +214,14 @@ public sealed class ComposeShadowContractTests
             new CornerRadius(4));
 
         var lighting = ComposeShadowLighting.ForViewport(new Size(720, 640), 4);
-        var bounds = ComposeShadowRenderer.GetOperationBounds(
+        using var operation = ComposeShadowRenderer.CreateOperation(
             shape, ComposeShadowParameters.Material(6, Colors.Black), lighting, 4, Matrix.Identity);
 
-        Assert.Equal(new Rect(-24, -24, 368, 96), bounds);
+        Assert.Equal(new Rect(-24, -24, 368, 96), operation.Bounds);
 
         var translated = ComposeShadowShape.Rectangle(new Rect(7.5, -3.25, 28, 10));
-        Assert.Equal(new Rect(1.5, -9.25, 40, 22), ComposeShadowRenderer.GetOperationBounds(
-            translated, ComposeShadowParameters.Material(1.5, Colors.Black), lighting, 4, Matrix.Identity));
+        using var shifted = ComposeShadowRenderer.CreateOperation(
+            translated, ComposeShadowParameters.Material(1.5, Colors.Black), lighting, 4, Matrix.Identity);
+        Assert.Equal(new Rect(1.5, -9.25, 40, 22), shifted.Bounds);
     }
 }

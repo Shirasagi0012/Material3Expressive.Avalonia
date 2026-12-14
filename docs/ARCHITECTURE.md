@@ -57,8 +57,17 @@ Strings.skiko.kt 的 `localeTagChain` 按语言和地区、语言、英语选取
 ```
 
 为已有组件增加固定 Material 键时，先在该组件英文对象中加入键，使用同一命令追加 `-Update` 后检查差异。
-脚本读取两套固定 l10n 映射，窗格使用 adaptive-layout，统一识别转义语言名及 printf 参数。
+脚本读取三套固定 l10n 映射。普通组件使用 Material3，窗格使用 adaptive-layout，文字上下文菜单使用
+Desktop UI 的 platform。统一识别转义语言名及 printf 参数。
 它只更新已有译表，遇到未知本地键或未适配的上游格式会报错。测试入口为 MaterialTranslationTests。
+内部主题可用 `{m3:ThemeText Text.ContextMenuStrings, Copy}`，参数是组件下译表相对名及键。
+[ThemeTextExtension](../src/Material3Expressive/Foundation/ThemeTextExtension.cs) 在资源或模板实例化时读取当前 UI 语言。
+只共享原表，不缓存首次查询的语言或某个窗口的实例。已创建的静态菜单需重建主题才会切换语言。
+原生控件本身没有对应 Material3 角色时，面向用户和辅助技术的本地措辞放在本组件的 `*Automation.json`。
+这些词不参与 Core 同步，也不要求其他组件同时增加相同键。需要为某一语言提供完整的一组键，缺少语言时使用英文。
+需要继续支持原生 `DynamicResource` 键时，使用 `ThemeTextResources` 作为该组件的资源字典。
+表的键就是既有的资源名。实例化时复制当前语言的词条，保留应用、窗口、控件的局部覆盖能力。
+[MaterialTranslationTests](../tests/Material3Expressive.Tests/MaterialTranslationTests.cs) 按嵌入资源发现本地表，核对键集、空值与格式参数个数。
 日期历法数据的维护方法另见 [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md)。
 
 ## Token 与主题资源系统
@@ -73,7 +82,7 @@ Token 系统采用对象引用作为唯一身份标识，支持动态解析与�
 - **键模型**：`MaterialTokenKey<T>` 采用实例引用作为键身份，名称仅作诊断用途。
 - **资源组合与通知**：`MaterialResource` 优先查询后加入的源，按 Token 和主题变体实例复用源提供的原始值。子源发出 `Changed` 或子源集合变动时，该实例先清空缓存，再向 Avalonia 广播失效通知。见[决定 §41](DECISIONS.md#41-materialresource-复用子源的原始值)。
 - **默认主题装配**：`MaterialTheme.axaml` 显式保留样式和令牌源的顺序。新增样式或默认令牌源后可运行 `dotnet test tests/Material3Expressive.Tests --filter FullyQualifiedName~MaterialThemeTests`，核对装配是否完整、默认键是否存在重复提供者。`CompactDensityTokenSource` 由使用方按需添加。
-- **解析机制与跳数限制**：`{m3:Token}` 标记扩展在消费元素处执行上下文解析，沿引用链路动态向上回溯，支持派生转换（如透明度叠加、弹簧规格派生等）。解析器设有最大跳数限制以阻断循环引用。
+- **令牌解析**　`{m3:Token}` 从使用者所在位置逐个查找引用和派生参数。每个参数可连续跟随四个别名，派生计算可嵌套四层。兄弟参数各自解析。缺少目标、循环或超限时撤销绑定值，不跳过最近的定义。无效主题弹簧和非有限派生透明度遵循[同样的失效与恢复规则](DECISIONS.md#80-弹簧参数与透明度失效本轮授权)。见[决定 79](DECISIONS.md#79-令牌别名与派生深度本轮授权)。
 - **绑定目标类型** 直接把 `MaterialTokenKey<double>` 用于 `Thickness` 属性会得到四边等宽的值。非对称厚度使用 `MaterialTokenKey<Thickness>`。组合绑定里的数值仍是 double，按业务次序转换。见[决定 75](DECISIONS.md#75-单个尺寸与四边厚度本轮授权)。
 - **绑定优先级合约**：模板内使用 `{m3:Token}` 时默认赋予模板级优先级；手写多重绑定时，外层必须显式声明优先级，避免中间态覆盖低优先级样式。用代码创建的消费控件通过 [LocalTokenBinding](../src/Material3Expressive/Foundation/Tokens/LocalTokenBinding.cs) 在本地值优先级绑定 Token 或组合多个尺寸。没有资源树的行列定义仍从所属网格解析。
 
@@ -124,7 +133,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **字距与分行**　[GlyphSpacing](../src/Material3Expressive/Foundation/Typography/GlyphSpacing.cs) 在硬换行与连写片段需要更正时为显示段落和编辑器准备原生字形。每次排版独占一份缓存，按段落绝对起点写入。 [显示与命中](../src/Material3Expressive/Components/Text/INTERNALS.md#字距与段落宽度本轮授权) · [编辑与遮蔽](../src/Material3Expressive/Components/TextField/INTERNALS.md#连写与显示坐标本轮授权)
 - **段落度量**　[ParagraphLine](../src/Material3Expressive/Foundation/Typography/ParagraphLine.cs) 在物理像素下计算塑形段的原生行位置、目标行框和绘制基线。文字控件负责测量、绘制和交互，编辑器负责把需要的行框写入原生布局。角色行高及独立行高的范围见 [§54](DECISIONS.md#54-排版角色的行距继承本轮授权)。
 - **字形与字素**　[GlyphCluster](../src/Material3Expressive/Foundation/Typography/GlyphCluster.cs) 保留塑形后原有的字形顺序和字节比例，供编辑器着色和段落查询共用。[GraphemeBounds](../src/Material3Expressive/Foundation/Typography/GraphemeBounds.cs) 按 UTF-16 来源组合可见的完整字素。密码投影只传显示字形，不向排版层提供原文。
-- **文字基线**：自定义槽根通过 `MaterialTextBaseline.First/Last` 发布相对自身顶边、排除 Margin 的 DIP 基线，供 Snackbar / RichTooltip 消费；属性不继承，变化使祖先重新测量。共享读取器处理显式值、原生文字、内容呈现器及内部可选提供接口；BadgedBox 通过该接口仅转发锚点的测量基线。显式覆盖优先，不推断任意容器内部布局。用法见 [Typography](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
+- **文字基线**：自定义槽根通过 `MaterialTextBaseline.First/Last` 发布相对自身顶边、排除 Margin 的 DIP 基线，供对齐该内容的布局消费；属性不继承，变化使祖先重新测量。共享读取器处理显式值、原生文字、内容呈现器及内部可选提供接口；BadgedBox 通过该接口仅转发锚点的测量基线。显式覆盖优先。Panel、Decorator、UserControl 的组合基线按可见子项的实际排列位置合并，布局后按需重新测量祖先。ContentControl 只从已注册的内容呈现器转发，不猜测模板内部类型和留白。用法见 [Typography](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
 
 ---
 
@@ -193,7 +202,7 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 - 应用持有的状态需要跟随多个视图时，`StateAnimationHost` 持有挂载视图及窗口子作用域。默认仅接受同一窗口。允许转交的状态用 `Detach` 返回值识别旧时钟已释放，重置自己的运行资源。局部呈现、手势和回调仍由视图管理。见决定 74。
 - **属性输出**：`scope.BindAnimatedValue(target, property, source)` 以 Animation 优先级贡献采样；源/目标类型不同时使用带纯 `project` 的重载。释放恢复底层值。`SubscribeValue` 适用于绘制失效或普通运行时字段，不用它直接覆写动画目标的 Avalonia 属性。
 - **重组消费的显示值**：`BindFrameCommittedValue` 与 `ScheduleFrameCommit` 共用现有帧末队列，先捕获本批显示值，再执行配置 effect；effect 的写入进入下一批。FAB 高度使用它区分运行时 snap 与已提交显示值，普通直接绘制消费不迁移。不是完整重组或渲染完成屏障。
-- **规格转换**：Token 中的弹簧参数通过规格引用在消费点转换为求值器，支持平滑中断与重定向。
+- **规格转换** 模板中可能暂时缺值或由本地属性直接设置的 Material 弹簧，统一用 `spec.IsReady` 或可空模式 `spec is { IsReady: true }` 判断。组件仍决定缺值时如何处理、是否要求正阻尼，以及在目标值单位下使用哪个阈值。范围与迁移见[决定 80](DECISIONS.md#80-弹簧参数与透明度失效本轮授权)。
 - **释放保证**：控件从视觉树断开或模板重建时，必须释放关联的子作用域，避免后台时钟泄漏。
 - **无限动画拦截**：`FrameScope.InfiniteAnimationPolicy` 按作用域继承，覆盖 `InfiniteTransition` 和无限规格的帧请求。由多个任务组成的无限效果在发起处用 `RunInfiniteOperationAsync` 包裹，见[拦截无限动画](../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画)。
 - **帧末目标提交**：`AnimationScope.WaitForFrameEndAsync(ct)` 在帧内调用时等待当前采样批次结束，帧间调用时等待下一批次结束；不额外推进动画帧，随作用域及调用方取消。它不等待布局或渲染，也不提供 Compose 重组运行时。下拉刷新箭头通过下述 AfterFrame 模式提交透明度目标。
@@ -212,6 +221,9 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 ---
 
 ## 弹层与滚动体系
+
+[OverlayFocus.TabStops](../src/Material3Expressive/Foundation/Overlays/OverlayFocus.cs) 从实际挂载的视觉树中取可见、启用、可聚焦的 Tab 停靠点。
+逻辑父级可能仍是弹层外的声明控件。相同 TabIndex 保持视觉树次序。菜单自行决定循环，带动作提示则允许回到锚点和页面。
 
 - **弹层宿主**：模态弹窗通过顶层窗口的 `PART_VisualLayerManager` 接入统一的覆盖图层，共享遮罩与输入阻挡行为。可能嵌在其他弹层内的声明在新建宿主前调用 `OverlayMount.DeferNestedOpen(this, UpdatePresentation)`，回调重新读取当前请求。见[决定 71](DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权)。
 - **平滑滚动**：为滚动容器提供物理惯性支持，滚动条与视口测量保留原生行为，通过统一的增量接入点处理位移积分。

@@ -262,6 +262,8 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 本轮授权保留局部 DIP 边界和原最小边距。固定 Core 的窗口光源会随容器尺寸更新，Avalonia 可以复用未改变尺寸的子树。高 1800 DIP 的窗口撤掉底部 6 DIP 阴影后，原先固定四倍边距之外仍读到灰度 238。父级缩小到四分之一时也残留 252。现在由 [阴影模块](../modules/MaterialSkiaShadow/README.md#retained-shadow-bounds) 根据点光投影、模糊和逆变换扩展重绘范围。Surface 在正阴影高度期间订阅环境变化，独立绘制者可用 `ComposeShadowRenderer.ObserveViewport(owner)` 或继续自行刷新。仅在合成线程变化的矩阵不能由 UI 侧观测，单独验证。可回退对应批次恢复固定边距和原失效策略，不改变采样与着色。
 
+本轮授权把 [ComposeShadowContract](../modules/MaterialSkiaShadow/ComposeShadowContract.cs) 的坐标、密度和高度换算提前到绘制记录。旧实现会用未验证的数值计算重绘范围，且 double 高度乘密度后可能溢出 float。保留 Skiko 的物理光源、着色和继承透明度顺序。调用方原来捕获超大视口的 OverflowException 时改捕获 ArgumentOutOfRangeException。范围及回退见[模块迁移](../modules/MaterialSkiaShadow/README.md#recording-and-numeric-inputs)。
+
 [`surface` 的阴影用例](../tests/VisualParity/Material3Expressive.Parity/Cases/SurfaceCases.cs)检查 Surface 与 FAB 风格轮廓的实际阴影。[NativeShadowTests](../tests/VisualParity/reference/src/test/kotlin/NativeShadowTests.kt) 独立调用固定 Skiko，验证二次曲线与控制点折线、圆形 ambient 与 blur fallback 的像素。这些控件用例的证据适用于 Windows raster。另有 [Windows OpenGL 离屏对照](../modules/MaterialSkiaShadow/README.md#validation-boundary)，8 对阴影逐字节相等。其他驱动、图形后端和最终窗口合成仍需独立验证。依赖旧阴影外观的应用应重新核对截图。
 
 ---
@@ -301,8 +303,22 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 固定两端 `Snackbar.kt` 与 `Tooltip.kt` 按内容的实际文字基线确定间距。Snackbar 与 RichTooltip 共用 `MaterialTextBaseline` 读取器，优先读取显式 First/Last，也识别原生 BaselineOffset、TextBlock 行和 ContentPresenter。自定义内容根可发布相对顶边的首末基线；消费者加入 Margin。清除覆盖恢复自动读取，变化时即使尺寸相同也须重新测量。
 
-`BadgedBox` 知道自己放置锚点的位置，按 `Badge.kt` 转发锚点的文字基线、排除徽标，支持固定高度居中、嵌套和替换内容。任意 Panel 的布局规则各不相同，读取器只接受知道真实位置的提供者，缺少基线时沿组件各自的上游分支处理。[基线组合回归](../tests/Material3Expressive.Tests/TextBaselineIntegrationTests.cs)
+`BadgedBox` 知道自己放置锚点的位置，按 `Badge.kt` 转发锚点的文字基线、排除徽标，支持固定高度居中、嵌套和替换内容。缺少基线时沿组件各自的上游分支处理。[基线组合回归](../tests/Material3Expressive.Tests/TextBaselineIntegrationTests.cs)
 
+
+**本轮授权的组合内容决定。** 以前因测量时无法推断自定义容器的排列而依靠显式值，
+Catalog 也为普通的 Grid 手写了布局回调。固定两端 `AlignmentLine.kt` 定义首基线取最小、末基线取最大。
+现在只观察被读取的组合内容根，按 Panel、Decorator、UserControl 中可见且已排列的子项实际位置合并。
+首次排列或位置变化使结果改变时才通知祖先。脱离视觉树释放监听，明确给出的基线和组件自己的提供者优先。
+对已注册内容呈现器的 ContentControl 只取实际内容，避免取到装饰文字或手算按钮内部留白。
+原生 BaselineOffset 的非继承变更也更新消费者，以免同尺寸下旧的行位置滞留。
+首测必须同步给出时继续用显式值。回退可恢复槽根的直接发布，详见[用法](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
+
+`badge-baseline.*.composite` 的 32 次采样中 28 次几何全等，像素全等或在原容差内。
+清空锚点时，固定 `Badge.kt` 仍把未指定值放进映射；`LayoutNodeAlignmentLines.kt` 按坐标平移它。
+4× 下首基线成了 −2147483520 px，提示正文或 Snackbar 动作高度降至 0。
+本轮授权在合并前跳过缺失值，保留另一子项提供的 20 px 基线，另一槽维持 24 DIP。
+保留两方向的四个差异样本。用显式锚点可避免进入此分支。
 
 ## 25. AnimatedState 的提交阶段与取消后重启
 
@@ -912,3 +928,30 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 `VelocityTracker1D(false, Strategy.Lsq2)` 的实测结果。指针抬起时额外检查最后移动到松手
 是否超过 40 ms。仅采样位置的动效没有这条检查。差分滚轮仍由 Input 的 Impulse 实现处理。
 若撤销共享，先迁移动画交接，再把原类型与十处手势字段迁回 Foundation。
+
+## 79. 令牌别名与派生深度（本轮授权）
+
+过去用一条五个键的查找上限阻断循环。按钮样式、字号、相对字距、缩放连用时，给缩放添加一个应用别名就会让按钮回退到 16 DIP，同一作用域的 LabelLarge 仍能直接读到 21 DIP。
+[TokenResolver](../src/Material3Expressive/Foundation/Tokens/TokenResolver.cs) 保留原来各自允许的四次连续别名和四层嵌套计算。每个派生参数重新从消费点找别名，沿调用栈只递减剩余计算层数。
+不缓存解析后的值，不为每次查找分配集合。纯别名、纯派生及两者混合形成的环仍返回失败。
+
+原来恰好超限的混合链会开始生效。应用如需撤销样式请删除本地覆盖或显式设回原值。回退可恢复共享计数，应用先把缩放别名换成数值。
+[按钮回归](../tests/Material3Expressive.Tests/TypographyTests.cs) 对照直接读取、实际标签和偏好切换，[边界回归](../tests/Material3Expressive.Tests/TokenResolverTests.cs) 覆盖混合链及旧的上限。
+
+## 80. 弹簧参数与透明度失效（本轮授权）
+
+AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正刚度，`MotionScheme.kt` 使用 Float。
+这些比较自身不能排除非有限数，刚度 setter 还比较了旧值。本地只比较符号也会漏过正无穷和部分 NaN。
+例如双精度最大值作为刚度时，资源能绑定到按钮，在单精度下刚度却变成无穷。
+
+- [Spring.IsValid](../modules/ComposeAnimation/ComposeAnimation.Runtime/Spring.cs) 同时供运行时与主题使用。
+  直接构造及修改运行时规格遵守有限值限制，向量化时按精度检查各维。纯 Double 保留其范围。
+  `SpringSpec<T>` 的默认值仍表示未指定阈值。[外部调用迁移](../modules/ComposeAnimation/docs/usage/runtime/animation-specs.md)
+- [Material 的 SpringSpec](../src/Material3Expressive/Foundation/Motion/SpringSpec.cs) 按主题可能驱动的 Float 属性判断。
+  直接提供和标量派生两种来源等价。零阈值沿用默认值，允许零阻尼。要求自然停稳的使用方仍能单独限制零阻尼。
+- [TokenResolver](../src/Material3Expressive/Foundation/Tokens/TokenResolver.cs) 对无效主题弹簧和非有限的 `WithAlpha`
+  返回解析失败。原先溢出的透明度可能静默变为透明或完全保留原色。有限透明度仍截到 0 至 1 后乘原色的 alpha。
+
+应用应改用有效数值。要暂时撤销绑定，可删除覆盖，或使用指向未定义键的引用阻止露出外层定义。
+控件对缺失值原有的等待、元数据默认值或立即到位策略保持不变。回退时先恢复消费侧的范围检查，再撤回解析器和运行时判断。
+[实际颜色绑定](../tests/Material3Expressive.Tests/TokenBindingTests.cs) 与 [按钮状态恢复](../tests/Material3Expressive.Tests/SurfaceConfigurationReadinessTests.cs) 可各自定向验证。

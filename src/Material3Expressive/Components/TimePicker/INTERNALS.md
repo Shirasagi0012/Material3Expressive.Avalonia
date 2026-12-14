@@ -30,6 +30,13 @@
 
 ## 钟面与滚动
 
+本轮授权用 UIA 的 Group 与 ISelectionProvider 表达固定两端 `TimePicker.kt` 的
+`ClockFace.selectableGroup()`。原表盘只有固定英文名称、数字单独实现 SelectionItem，
+辅助技术无法取得所属组。现在直接复用已提交的当前刻度，交叉淡出页面不再作为第二组数字发布。
+选中仍按动画指针位置读取，经过刻度间隙时允许暂时没有选中项。组名复用原生语言的小时或分钟选择描述，
+显式覆盖优先。`Is24Hour` 触发 `TimeEntryController.Build` 时同时重建时段控件和表盘，
+旧组清空。验证见 `DialGroupFollowsCommittedLabelsAndReportsOnlyItsCurrentSelector`。
+
 绘制角度以 3 点为 0，顺时针增加；初始 12 点为 -π/2。24 小时根据触点是否落在内圈决定加 12。
 `ClockFace.Pointer.cs` 直接保留 `ClockDialNode` 的 down 坐标、累积位移与扣除 slop 后的拖动增量。
 Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐标中进行。

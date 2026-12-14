@@ -241,7 +241,7 @@ public sealed class SheetState : AvaloniaObject
         var scope = _scope ?? throw new InvalidOperationException("Mount a BottomSheet before animating its measured state.");
         var owner = _owner!;
         var configured = show ? owner.ShowAnimation : owner.HideAnimation;
-        if (configured is not { Stiffness: > 0 } motion) throw new InvalidOperationException("The bottom sheet motion theme is not ready.");
+        if (configured is not { IsReady: true } motion) throw new InvalidOperationException("The bottom sheet motion theme is not ready.");
         var spec = new SpringSpec<float>(motion.DampingRatio, motion.Stiffness);
         CancelMutation(); _dragging = false;
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);

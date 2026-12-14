@@ -84,7 +84,7 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         if (!this.IsAttachedToVisualTree() || _transition is not null || _owner?.AnimationSpec is not { } animationSpec
             || _attachScope is not { } scope || scope.Lifetime.IsCancellationRequested
-            || ElevationAnimation.Stiffness <= 0) return;
+            || !ElevationAnimation.IsReady) return;
         _transition = new Transition<bool>(_initialExpanded, "Floating toolbar expanded");
         _progress = _transition.AnimateValue(new FloatConverter(), expanded => expanded ? 1f : 0f,
             _ => animationSpec);
@@ -139,7 +139,7 @@ internal sealed class FloatingToolbarLayout : Panel
         {
             if (!await scope.WaitForNextFrameAsync(ct)) return; _pending = false;
             if (_transition is null || _progress is null || _elevation is null) return;
-            if (_owner?.AnimationSpec is not { } animationSpec || ElevationAnimation.Stiffness <= 0) return;
+            if (_owner?.AnimationSpec is not { } animationSpec || !ElevationAnimation.IsReady) return;
             var elevation = ElevationAnimation;
             _progress.Update(expanded => expanded ? 1f : 0f, _ => animationSpec);
             _transition.UpdateTarget(_owner.EffectiveExpanded);
@@ -430,7 +430,7 @@ internal sealed class FloatingToolbarBalancedPadding : Decorator
         _ = scope.Launch(async ct => { if (!await scope.WaitForNextFrameAsync(ct)) return; _pending = false;
             if (_padding is null || _owner is null) return;
             var animation = PaddingAnimation;
-            if (animation.Stiffness <= 0) return;
+            if (!animation.IsReady) return;
             await _padding.AnimateToAsync(scope, HasSide ? 0 : 1, new SpringSpec<float>((float)animation.DampingRatio, (float)animation.Stiffness, .01f), cancellationToken: ct); }, "Floating toolbar balanced padding");
         InvalidateMeasure();
     }

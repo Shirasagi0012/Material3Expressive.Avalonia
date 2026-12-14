@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Headless.XUnit;
@@ -10,6 +12,32 @@ namespace Material3Expressive.Tests;
 
 public class MaterialTranslationTests
 {
+    [Fact]
+    public void EveryLocalLabelTableHasCompleteKeysAndWorkingPlaceholders()
+    {
+        var assembly = typeof(MaterialTranslations).Assembly;
+        var tables = assembly.GetManifestResourceNames()
+            .Where(name => name.EndsWith("Automation.json", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(tables);
+        foreach (var name in tables)
+        {
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            var data = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
+            var english = data["en"];
+            Assert.NotEmpty(english);
+            foreach (var (locale, entries) in data)
+            {
+                Assert.Equal(english.Keys.Order(), entries.Keys.Order());
+                foreach (var (key, value) in entries)
+                {
+                    Assert.False(string.IsNullOrWhiteSpace(value), $"{name} / {locale} / {key}");
+                    Assert.Equal(CompositeFormat.Parse(english[key]).MinimumArgumentCount,
+                        CompositeFormat.Parse(value).MinimumArgumentCount);
+                }
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void ExistingSearchAndSheetPeersFollowTheUiLocaleAndKeepOverrides()
     {

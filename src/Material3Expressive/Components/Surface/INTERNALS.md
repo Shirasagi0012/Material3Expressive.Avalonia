@@ -137,8 +137,14 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
   未匹配释放不激活，换源/禁用/失焦/卸载清理。共享 controller 继续负责每个键的事件配对和波纹。
   原生输入连到一个私有或外部 MaterialInteractionSource，换源取消旧的自身输入并重建 indication，
   卸载断开源；外部事件不产生业务操作。模板绘制部分继续由 MaterialSurface 自身释放。
-- 自定义路径 Shape 已接入，完整 Compose semantics 尚未实现。UIA 通过 Custom 类型和 Invoke/SelectionItem/Toggle
-  表达上游未指定 role 的语义；屏幕阅读器实际表现未经验证。
+- 固定两端 `Surface.kt` 的静态重载设置 `isContainer = true`，并保留独立子项。此前复用 Avalonia
+  的默认空角色，直接使用时分组不进控件视图。本轮授权由静态表面的 Group 暴露原生子树。
+  模板零件仍使用空角色，窗格和调整手柄的代码生成绘制层指定 Raw。回退见[使用限制](README.md#使用限制与注意事项)。
+  交互重载共用一个默认 Custom 角色及原生 Invoke。SelectionItem 和 Toggle 分别保留状态通知与受控请求。
+  角色与名称可由应用覆盖。没有照搬 Compose 的修饰符树或用第二个 Invoke 覆盖点击，
+  上层提示的长按显示仍由声明的 UIA 动作提供。
+  `StandaloneSurfaceGroupsItsLiveChildrenWithoutAddingTemplateControls` 和 `PaneResizeTests`
+  验证隐藏、替换、控件角色和声明层。屏幕阅读器实际表现未经验证。
 - 本轮授权按固定 `Surface.kt` 的 `Box(propagateMinConstraints = true)` 传递内容约束，
   见[共享决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
   独立表面处理直接子项。组件模板中作为绘制零件的 MaterialSurface 不接管宿主布局。

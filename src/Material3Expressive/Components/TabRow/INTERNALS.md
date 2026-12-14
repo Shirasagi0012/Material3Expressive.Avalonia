@@ -75,8 +75,12 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 它的 DataContext 是只供读取的 `IReadOnlyList<TabPosition>`，也可通过 `TabRow.TabPositions` 或
 `TabRowAppearance.GetTabPositions(native)` 读取。原生 TabItem 的单项 `IndicatorTemplate` 由 Row 的统一模板槽替代。
 
-标准标签默认 TitleSmall / 居中。TabHeader 读取实际 TextBlock.TextLayout 的首/末基线；
-非文字内容可通过根控件的 TextBlock.BaselineOffset 提供基线。只有标准 Stacked 分支提供 Badge bounds。
+标准标签默认 TitleSmall / 居中。TabHeader 通过 MaterialTextBaseline 读取复合标签的首末行。
+固定两端 `Tab.kt` 的 `placeTextAndIcon` 假定有文字。直接代入未指定值会让 72 DIP 高的页签把标签放在 Y = −2147483593，
+原生 TabItem 与受控 Tab 均可复现。本轮授权在没有末基线时将图标、可容纳的 StackedIconLabelSpace 和标签整组居中。
+只给末基线时按一行处理。其余仍按上游的首末行间距和指示器偏移计算。回退可单独撤销无文字分支，
+有文字的自绘内容继续发布真实基线。见 `StackedHeaderKeepsNonTextLabelsVisibleAndRespondsToBaselineChanges`
+和 `StackedHeaderUsesBothPlacedLabelLines`。只有标准 Stacked 分支提供 Badge bounds。
 Stacked / Leading 分支把 IconTemplate 也视为图标槽存在，即使内容为 null；Custom 布局仍完全交给调用方。
 TabRow 的 MaterialSymbol 默认尺寸使用通用 24 DIP，显式尺寸和其他自定义内容不受限制。
 Leading 和 Custom 不应意外继承 Stacked 的基线、字体或 BadgeBounds 规则。

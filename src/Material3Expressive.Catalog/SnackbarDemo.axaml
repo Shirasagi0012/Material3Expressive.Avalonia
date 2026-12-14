@@ -48,12 +48,10 @@
         <Button Content="Toggle custom message lines" Click="OnToggleLines" HorizontalAlignment="Left" />
         <m3:Snackbar HorizontalAlignment="Stretch">
           <m3:Snackbar.Content>
-            <Border x:Name="CompositeMessage">
-              <Grid ColumnDefinitions="Auto,*">
-                <Border Width="16" Height="16" CornerRadius="8" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=m3:Snackbar}}" Margin="0,0,12,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="CompositeText" Grid.Column="1" Text="Custom message&#10;Measured text baselines" TextWrapping="Wrap" />
-              </Grid>
-            </Border>
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Width="16" Height="16" CornerRadius="8" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=m3:Snackbar}}" Margin="0,0,12,0" VerticalAlignment="Center" />
+              <TextBlock x:Name="CompositeText" Grid.Column="1" Text="Custom message&#10;Measured text baselines" TextWrapping="Wrap" />
+            </Grid>
           </m3:Snackbar.Content>
           <m3:Snackbar.Action>
             <Button Content="Got it" Theme="{StaticResource MaterialSnackbarActionButtonTheme}"

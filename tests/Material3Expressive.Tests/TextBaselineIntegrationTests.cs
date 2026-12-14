@@ -18,6 +18,218 @@ public class TextBaselineIntegrationTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void SupportingContentReclassifiesBothListRowsUsingAllPlacedLines(bool legacy)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new Border { Width = 30, Height = 8 };
+        var second = new Border { Width = 30, Height = 8 };
+        MaterialTextBaseline.SetFirst(first, 4);
+        MaterialTextBaseline.SetFirst(second, 4);
+        var panel = new StackPanel { Spacing = 4, Children = { first, second } };
+        var title = new Border { Width = 60, Height = 20 };
+        Control row = legacy
+            ? new LegacyListItem { Width = 240, Content = title, SupportingContent = panel }
+            : new ListItem { Width = 240, Content = title, SupportingContent = panel };
+        var window = DialogTests.Show(row);
+        try
+        {
+            Check(88);
+            second.IsVisible = false;
+            Check(72);
+            second.IsVisible = true;
+            Check(88);
+            MaterialTextBaseline.SetFirst(panel, 5);
+            Check(72);
+            MaterialTextBaseline.SetLast(panel, 17);
+            Check(88);
+        }
+        finally { window.Close(); }
+
+        void Check(double height)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(height, row.Bounds.Height);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ActionBaselineFollowsRegisteredPresenterInDefaultAndCustomTemplates(bool custom)
+    {
+        using var clock = new MotionTestClockScope();
+        var marker = new Border { Width = 35, Height = 16 };
+        MaterialTextBaseline.SetFirst(marker, 10);
+        var action = new Button
+        {
+            Content = marker, Padding = new Thickness(8, 3, 8, 6),
+            Margin = new Thickness(0, 3, 0, 0), MinHeight = 50
+        };
+        var message = new Border { Width = 45, Height = 20 };
+        MaterialTextBaseline.SetFirst(message, 12);
+        var host = new Snackbar { Content = message, Action = action };
+        if (custom)
+            action.Template = new FuncControlTemplate<Button>((owner, names) => new Grid
+            {
+                Children =
+                {
+                    new TextBlock { Text = "Decoration" },
+                    new ContentPresenter
+                    {
+                        Name = "PART_ContentPresenter", Content = owner.Content, Margin = new Thickness(0, 7, 0, 0),
+                        VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Bottom
+                    }.RegisterInNameScope(names)
+                }
+            });
+        var window = DialogTests.Show(host, fluent: true);
+        try
+        {
+            Check();
+            action.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top;
+            action.Padding = new Thickness(10, 13, 10, 2);
+            Check();
+            MaterialTextBaseline.SetLast(action, 32);
+            Check(32);
+            MaterialTextBaseline.SetLast(action, null);
+            MaterialTextBaseline.SetFirst(marker, 7);
+            Check();
+        }
+        finally { window.Close(); }
+
+        void Check(int? last = null)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var offset = MaterialTextBaseline.GetFirst(marker)!.Value;
+            var first = marker.TranslatePoint(default, action)!.Value.Y + offset;
+            var pair = MaterialTextBaseline.Read(action, 1);
+            Assert.Equal(first + action.Margin.Top, pair.First);
+            Assert.Equal((last ?? first) + action.Margin.Top, pair.Last);
+            Assert.Equal(message.TranslatePoint(default, host)!.Value.Y + 12, marker.TranslatePoint(default, host)!.Value.Y + offset);
+        }
+    }
+
+    private sealed class MessagePanel : Panel
+    {
+        public double CaptionY { get; set; } = 4;
+        public int Arrangements { get; private set; }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            foreach (var child in Children) child.Measure(availableSize);
+            return new Size(96, 40);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            Arrangements++;
+            Children[0].Arrange(new Rect(2, 22, 60, 14));
+            Children[1].Arrange(new Rect(2, CaptionY, 60, 14));
+            return finalSize;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlacedChildrenMergeBaselinesAndFollowPositionOnlyChanges(bool tooltip)
+    {
+        using var clock = new MotionTestClockScope();
+        var end = new Border();
+        var caption = new Border();
+        MaterialTextBaseline.SetFirst(end, 6);
+        MaterialTextBaseline.SetLast(end, 10);
+        MaterialTextBaseline.SetFirst(caption, 8);
+        var panel = new MessagePanel { Children = { end, caption } };
+        var outer = new Border { Child = panel, Padding = new Thickness(3), BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 2, 0, 0) };
+        Control host = tooltip
+            ? new RichTooltip { Title = outer, Content = new Border { Width = 40, Height = 8 } }
+            : new Snackbar { Content = outer, Action = new Border { Width = 24, Height = 24 }, ActionOnNewLine = true };
+        var window = DialogTests.Show(host);
+        try
+        {
+            Check(18, 38);
+            panel.CaptionY = 8;
+            panel.InvalidateArrange();
+            Check(22, 38);
+            end.IsVisible = false;
+            Check(22, 22);
+            MaterialTextBaseline.SetLast(outer, 26);
+            Check(22, 28);
+            MaterialTextBaseline.SetFirst(outer, 5);
+            Check(7, 28);
+            panel.CaptionY = 1;
+            panel.InvalidateArrange();
+            Check(7, 28);
+            MaterialTextBaseline.SetFirst(outer, null);
+            MaterialTextBaseline.SetLast(outer, null);
+            Check(15, 15);
+            window.Content = null;
+            panel.CaptionY = 5;
+            panel.InvalidateArrange();
+            window.Content = host;
+            Check(19, 19);
+            var count = panel.Arrangements;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(count, panel.Arrangements);
+        }
+        finally { window.Close(); }
+
+        void Check(int first, int last)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal((first, last), MaterialTextBaseline.Read(outer, 1));
+            Assert.Equal(tooltip ? 28 : 30, outer.TranslatePoint(default, host)!.Value.Y - outer.Margin.Top + first);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(2)]
+    public void NestedNativeTextUsesItsActualPlacementBeforeAndAfterWrapping(double density)
+    {
+        using var clock = new MotionTestClockScope();
+        var text = new TextBlock { Text = "Short", FontSize = 12, Padding = new Thickness(2),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var panel = new Grid { Width = 124, Height = 54, Children = { new Border { Width = 8 }, text } };
+        var wrapper = new Border { Child = panel, Padding = new Thickness(0, 3.5, 0, 2) };
+        var host = new Snackbar { Content = wrapper };
+        var window = DialogTests.Show(host);
+        try
+        {
+            window.SetRenderScaling(density);
+            Check();
+            Assert.Single(text.TextLayout.TextLines);
+            text.Text = "Longer title that wraps to a second line";
+            Check();
+            Assert.True(text.TextLayout.TextLines.Count > 1);
+        }
+        finally { window.Close(); }
+
+        void Check()
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var top = text.TranslatePoint(default, wrapper)!.Value.Y + text.Padding.Top;
+            var lines = text.TextLayout.TextLines;
+            var first = MathUtils.DipToPx(top + lines[0].Baseline, density);
+            var last = MathUtils.DipToPx(top + lines.Take(lines.Count - 1).Sum(line => line.Height) + lines[^1].Baseline, density);
+            Assert.Equal((first, last), MaterialTextBaseline.Read(wrapper, density));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void BadgedBoxNativeTextAndTemplateReplacementKeepMeasuredBaselineOffsets(bool nested)
     {
         using var clock = new MotionTestClockScope();

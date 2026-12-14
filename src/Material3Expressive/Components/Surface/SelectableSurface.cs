@@ -18,24 +18,21 @@ public class SelectableSurface : ClickableSurface
         if (change.Property == IsSelectedProperty) PseudoClasses.Set(":selected", IsSelected);
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => new SurfacePeer(this);
-    private sealed class SurfacePeer : ButtonAutomationPeer, ISelectionItemProvider
+    protected override AutomationPeer OnCreateAutomationPeer() => new SelectionPeer(this);
+    private sealed class SelectionPeer : SurfacePeer, ISelectionItemProvider
     {
-        private readonly SelectableSurface _owner;
-        public SurfacePeer(SelectableSurface owner) : base(owner)
+        public SelectionPeer(SelectableSurface owner) : base(owner)
         {
-            _owner = owner;
             owner.PropertyChanged += (_, change) =>
             {
                 if (change.Property == IsSelectedProperty)
                     RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, change.OldValue, change.NewValue);
             };
         }
-        public bool IsSelected => _owner.IsSelected;
+        public bool IsSelected => ((SelectableSurface)Owner).IsSelected;
         public ISelectionProvider? SelectionContainer => null;
         public void Select() => Invoke();
         public void AddToSelection() => Invoke();
         public void RemoveFromSelection() { }
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;
     }
 }

@@ -3,7 +3,6 @@
 using Avalonia;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -57,7 +56,6 @@ internal sealed partial class ClockFace : Control
         BindDimension(this, LabelSizeProperty, Comp.TimePicker.ClockDialLabelContainerSize);
         BindDimension(this, CenterSizeProperty, Comp.TimePicker.ClockDialSelectorCenterContainerSize);
         BindDimension(this, HandleSizeProperty, Comp.TimePicker.ClockDialSelectorHandleContainerSize);
-        AutomationProperties.SetName(this,"Time selection dial");
         AddHandler(PointerPressedEvent,Pressed,RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent,Moved,RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent,Released,RoutingStrategies.Tunnel);

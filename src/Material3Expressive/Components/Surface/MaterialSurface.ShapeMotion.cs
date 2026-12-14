@@ -163,15 +163,7 @@ public sealed partial class MaterialSurface
     private bool TryGetShapeMorphSpec(out SpringSpec spec)
     {
         var candidate = ButtonSurfaceState.GetShapeSpec(this) ?? ShapeAnimation;
-        if (candidate is { } value && double.IsFinite(value.DampingRatio) && value.DampingRatio >= 0
-            && double.IsFinite(value.Stiffness) && value.Stiffness > 0
-            && float.IsFinite((float)value.VisibilityThreshold) && value.VisibilityThreshold >= 0)
-        {
-            // A zero threshold retains the runtime's documented unspecified-threshold semantics.
-            spec = value;
-            return true;
-        }
-        spec = default;
-        return false;
+        spec = candidate.GetValueOrDefault();
+        return spec.IsReady;
     }
 }

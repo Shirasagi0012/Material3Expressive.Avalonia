@@ -57,7 +57,7 @@ LongClickCommandParameter 与 LongClickLabel 分别提供参数和辅助技术�
 
 五个槽为 Content、LeadingContent、TrailingContent、OverlineContent、SupportingContent，各有同名前缀的 ContentTemplate（主槽为 ContentTemplate）。
 槽可使用对象、控件或 IDataTemplate；文字继承对应排版和颜色。默认一/二/三行高度为 56/72/88 DIP，过大内容可以继续撑高。
-普通 supporting TextBlock 的多行会选择三行高度；复杂模板不保证自动合并多个子元素的首末基线。
+两种列表行都按辅助内容的首末文字基线判断是否多行。复合面板按可见子项的实际位置合并。自绘内容可在根控件设置 `MaterialTextBaseline.First` 与 `Last`，单行只需设置 `First`。
 `ItemVerticalAlignment` 支持 Auto / Top / Center / Bottom；Auto 根据内部内容区域高度选择居中或顶部。Padding 使用逻辑起止边，随 RTL 镜像。
 
 SegmentedListItem 通过 GroupIndex（从 0 起）和 GroupCount 决定默认首尾圆角；调用方须维护有效索引，并在插入、删除或排序后更新它们。

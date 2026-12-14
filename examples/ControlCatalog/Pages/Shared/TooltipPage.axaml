@@ -21,7 +21,7 @@
 
     <controls:ExampleCard Title="Rich Help"
                           AnchorId="tooltip-rich"
-                          Description="Hover over Sharing help, then move into the tooltip and click Got it."
+                          Description="Hover over Sharing help or focus it and press Tab. Choose Got it to close the tooltip."
                           ApiTags="m3:TooltipBox, m3:RichTooltip, HasAction, Dismiss">
       <m3:TooltipBox x:Name="SharingHelp" HorizontalAlignment="Left" HasAction="True">
         <m3:TooltipBox.Tooltip>

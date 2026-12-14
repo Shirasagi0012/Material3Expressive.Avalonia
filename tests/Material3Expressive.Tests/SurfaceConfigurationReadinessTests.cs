@@ -61,6 +61,40 @@ public sealed class SurfaceConfigurationReadinessTests
     }
 
     [AvaloniaFact]
+    public void InvalidSpringResourceWaitsForAUsableOverride()
+    {
+        using var clock = new MotionTestClockScope();
+        var button = CreateButton();
+        var stiffness = Sys.Motion.Spring.EffectsDefaultStiffness;
+        button.Resources[stiffness] = double.MaxValue;
+        var window = Show(button);
+        try
+        {
+            var surface = Surface(button);
+            Assert.Null(surface.ShapeAnimation);
+            var controller = MaterialInteraction.GetOrCreate(button);
+            controller.StartPress(new Point(20, 20));
+            Advance(clock, window, 4);
+            Assert.Null(surface.CurrentShapeMotion);
+            // No animator exists yet. CurrentCornerRadius resolves the selected shape directly.
+            Assert.Equal(4, surface.EffectiveCornerRadius.TopLeft, 6);
+            button.Resources[stiffness] = 800d;
+            Advance(clock, window, 4);
+            var expected = new SpringSpec(1, 800);
+            Assert.Equal(expected, surface.ShapeAnimation);
+            Assert.Equal(expected, surface.CurrentShapeMotion?.Spec);
+            Assert.Equal(4, surface.EffectiveCornerRadius.TopLeft, 6);
+            controller.EndPress();
+            Advance(clock, window, 4);
+            Assert.True(surface.CurrentShapeMotion?.IsRunning);
+            Advance(clock, window, 100);
+            Assert.Equal(20, surface.EffectiveCornerRadius.TopLeft, 6);
+            Assert.Null(MotionTestClockScope.Error(button));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void MissingShapeSpec_WaitsAndRecoversTheCurrentPressedOrCheckedTarget()
     {
         using var clock = new MotionTestClockScope();

@@ -57,9 +57,14 @@ Avalonia 12.1.5 的 MouseDown 重新按可用元素命中，PointerOverPreProces
 Avalonia 默认 HoldWaitDuration 为 300ms，不是同一桌面基线，不能直接替代。组件级覆盖对应上游 LocalViewConfiguration 的这一个输入，
 不创建公共共享配置框架；按下时捕获时长，运行中修改只影响下一手势。经作用域 DelayAsync 使用根 TimeProvider，不依赖动画帧或 DurationScale；触发后消费释放。
 PointerCaptureLost 是 Direct 事件，必须以 Direct 订阅；Avalonia 在真实捕获转移时向旧捕获路径逐项投递，不能等待 Bubble。Escape KeyDown 关闭并消费，
-HasAction 且可见时消费 Tab，但固定 Core Popup 不抢焦点，也不把焦点送入动作。
+主动进入动作的键盘处理见[本轮取舍](#3-已确认决定与已知差异)。
 外部按下默认 Dismiss；存在 DismissRequested 订阅者时转交应用决定，外部点击仍传递。
 Automation Invoke 表达锚点的长按显示，提示提供 ToolTip / Assertive live setting。
+本轮授权修正无操作名称和固定英文。AndroidX 的 `BasicTooltip.android.kt` 读取资源，Core 的
+`BasicTooltip.skiko.kt` 因 #3360 固定为小写英文。采用同一 Core 提交中已有的
+`TooltipLongPressLabel` 和 `TooltipPaneDescription`，经 `SyncDesktopStrings.ps1` 同步。
+显式 Name 和 LabeledBy 保持优先。固定 `anchorSemantics` 在关闭自动输入时没有长按动作，
+UIA 同样不发布该提供者。见 `TooltipActionAndPaneUseTheUiLanguageAndHonorExplicitNames`。
 
 `IsVisible = CurrentState || TargetState`，退出期间保留 Popup，Transition 真正完成后移除。
 更换状态或卸载取消旧等待、输入、帧与动画作用域，不影响其他 Box。
@@ -90,7 +95,7 @@ RichTooltip 按标题、正文、动作顺序分配剩余高度，三槽分别�
 动作的最小高度在底部留白之前应用，受限时保持 requiredHeightIn 的居中溢出。
 
 普通 TextBlock、显式原生 BaselineOffset 和 ContentPresenter 可提供基线；与 Snackbar 共用 `MaterialTextBaseline` 读取器。自定义槽根的显式 First 优先，清除后恢复自动读取。
-共享属性变更会使祖先重新测量，涵盖尺寸不变的基线变化。它是有限范围的显式基线合约，不自动透传任意布局，
+共享属性变更会使祖先重新测量，涵盖尺寸不变的基线变化。组合内容按实际排列合并基线，
 详见 [共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
 TooltipLabel 的 HandleInteractions 保留有序 start 列表、按对象身份移除与 wasVisible 聚合边沿；Press、Drag、Hover 任一活跃即显示，Focus 不计入。外部 dismiss 只隐藏，不重置 collector，尚有活动交互时新 start 不会重开。
@@ -111,7 +116,16 @@ internal/BasicTooltip.kt 的 BasicTooltipBox 在组合读取 state.isVisible，�
 
 ## 3. 已确认决定与已知差异
 
-- TooltipBox 保留固定 Core 不抢焦点与 HasAction/Tab 的桌面语义。原生 ToolTip 使用原生输入、定位、尺寸和无动画显示，目标是 Material 静态外观。
+- 原生 ToolTip 使用原生输入、定位、尺寸和无动画显示，目标是 Material 静态外观。
+- 本轮授权修订 HasAction 的键盘行为。固定 AndroidX 的 `internal/BasicTooltip.kt` 在 Tab 后设置
+  `forceKeyboardFocusable` 并交给 Popup。固定 Core 因 CMP-963 强制 `focusable = false`，
+  之前沿用该桌面限制，两个展示入口的真实按钮均无法靠锚点上的 Tab 进入。保留打开时不抢焦点。
+  [TooltipBox.Keyboard.cs](TooltipBox.Keyboard.cs) 只在主动按 Tab 后使用弹层内的实际次序。
+  早于组合帧的按键等到挂载时复核锚点。退出时若焦点已移到别处，不取回焦点。向前离开末项
+  时先回到锚点，由窗口继续处理同一次 Tab。回退只需撤销键盘接入，或对单个提示关闭 HasAction。
+  `ActionTabIsExplicitAndDismissalRestoresTheAnchor`、`ActionTabOrderSkipsDisabledAndCanExitInBothDirections`、
+  `TooltipActionCannotRetakeFocusAfterLosingItsOwner` 与两个 Catalog 的动作回归覆盖此适配。
+  双端 `tooltip-box.dynamic.focus` 只验证固定参考中的非交互标记。
 - 本轮授权修订原先接受的目标时机差异。外部 TargetState 立即可读。固定 Core 在 501ms 到期时有显示请求而尚无节点，512ms 帧才有弹层。弹层按已提交的 CurrentState 和 TargetState 挂载，Transition 通过 [RunFrameCommittedAsync](../../../../docs/DECISIONS.md#61-共享过渡状态的提交本轮授权) 在采样后读取新目标。帧间的多个写入合并，退场仍等待 CurrentState。PlainTooltip 字符串走 MaterialLabelPresenter，控件及模板沿用原槽位。
 
 `CaretSize` 提供默认三角形及尺寸变体，`TooltipCaret` 按 `layoutCaret` / `caretX` 计算六方向、RTL 和窗口边界。
@@ -129,7 +143,7 @@ TooltipCaret 对容器路径快照、抵消 Avalonia RTL 镜像，再与箭头�
 固定 `TooltipCaretShape` 通过 `Path().addPath` 复制输入几何，复制后使用默认 NonZero 填充。有 caret 时两个快照统一为 NonZero；无 caret 时 Surface 保留原 FillRule。调用方原路径和 Transform 不受影响。
 反向轮廓的孔洞继续保留，同向 EvenOdd 轮廓在有 caret 时填满，行为与固定两端一致。
 BadgedBox 已通过共享读取器仅透传锚点基线，
-并由真实 RichTooltip 组合的双端用例验证；任意自定义容器的自动基线透传仍未实现。
+与其他已排列子项共同参与自动合并。双端 `badge-baseline.tooltip.*.composite` 的缺失值差异和回退见[共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 TooltipBox 的显示、悬停和中断重开已比较固定 Core 的中间帧。其他字体栅格、物理触摸/笔及屏幕阅读器未经验证，Windows Catalog 已检查 RichTooltip 点击打开和动作关闭路径。
 
 RangeSlider 的 StartThumbInteractionSource / EndThumbInteractionSource 可分别连接自定义 Thumb 内的 TooltipLabel。

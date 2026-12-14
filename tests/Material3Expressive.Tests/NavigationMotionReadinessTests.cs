@@ -72,6 +72,35 @@ public class NavigationMotionReadinessTests
     }
 
     [AvaloniaFact]
+    public void WideStateRejectsAnInvalidLocalSpringDuringWindowTransfer()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new WideNavigationRailState();
+        var first = Show(new WideNavigationRail { State = state });
+        var view = new WideNavigationRail { State = state, StateAnimation = new(1, double.MaxValue) };
+        var second = Show(view);
+        try
+        {
+            var expand = state.ExpandAsync();
+            Advance(clock, first);
+            Assert.True(expand.IsCompletedSuccessfully);
+            first.Close();
+            Flush(second);
+            Assert.Same(state, view.State);
+            Assert.Throws<InvalidOperationException>(() => { _ = state.CollapseAsync(); });
+            Assert.Equal(WideNavigationRailValue.Expanded, state.TargetValue);
+            Assert.False(state.IsAnimating);
+            view.StateAnimation = new(.9, 700);
+            var collapse = state.CollapseAsync();
+            Advance(clock, second);
+            Assert.True(collapse.IsCompletedSuccessfully);
+            Assert.Equal(WideNavigationRailValue.Collapsed, state.CurrentValue);
+            Assert.Null(second.MotionRoot.Diagnostics.LastError);
+        }
+        finally { second.Close(); first.Close(); }
+    }
+
+    [AvaloniaFact]
     public void WideState_WaitsForFirstValidConfiguration_WithoutReplacingStateOrQueuingActions()
     {
         var state = new WideNavigationRailState();

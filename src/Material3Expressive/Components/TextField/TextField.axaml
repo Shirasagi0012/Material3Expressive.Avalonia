@@ -35,9 +35,18 @@
       </Setter>
       <Setter Property="ContextFlyout">
         <MenuFlyout>
-          <MenuItem Header="Cut" Command="{ReflectionBinding $parent[TextBox].Cut}" IsEnabled="{ReflectionBinding $parent[TextBox].CanCut}" />
-          <MenuItem Header="Copy" Command="{ReflectionBinding $parent[TextBox].Copy}" IsEnabled="{ReflectionBinding $parent[TextBox].CanCopy}" />
-          <MenuItem Header="Paste" Command="{ReflectionBinding $parent[TextBox].Paste}" IsEnabled="{ReflectionBinding $parent[TextBox].CanPaste}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Cut}" Command="{CompiledBinding $parent[TextBox].Cut}" IsEnabled="{CompiledBinding $parent[TextBox].CanCut}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Copy}" Command="{CompiledBinding $parent[TextBox].Copy}" IsEnabled="{CompiledBinding $parent[TextBox].CanCopy}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Paste}" Command="{CompiledBinding $parent[TextBox].Paste}" IsEnabled="{CompiledBinding $parent[TextBox].CanPaste}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, SelectAll}" Command="{CompiledBinding $parent[TextBox].SelectAll}">
+            <MenuItem.IsEnabled>
+              <MultiBinding x:CompileBindings="True" Converter="{x:Static m3:TextFieldThemeDefaults.CanSelectAll}">
+                <Binding Path="$parent[TextBox].Text.Length" />
+                <Binding Path="$parent[TextBox].SelectionStart" />
+                <Binding Path="$parent[TextBox].SelectionEnd" />
+              </MultiBinding>
+            </MenuItem.IsEnabled>
+          </MenuItem>
         </MenuFlyout>
       </Setter>
       <Setter Property="Template">

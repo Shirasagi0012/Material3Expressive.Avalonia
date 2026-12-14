@@ -50,7 +50,7 @@ internal sealed class PullToRefreshArrow : Control
         base.OnPropertyChanged(change);
         if (change.Property == DistanceFractionProperty || change.Property == EffectsAnimationProperty)
         {
-            if (_alpha is { } alpha && EffectsAnimation is { Stiffness: > 0 } spec)
+            if (_alpha is { } alpha && EffectsAnimation is { IsReady: true } spec)
             {
                 var target = DistanceFraction >= 1 ? 1f : .3f;
                 alpha.UpdateTarget(target, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f));

@@ -33,7 +33,7 @@ internal sealed class SelectionIndicatorAnimation : IDisposable
         SpringSpec sizeAnimation)
     {
         // Unresolved tokens must not submit a fallback spring. Existing runs retain their specs.
-        if (effectsAnimation.Stiffness <= 0 || sizeAnimation.Stiffness <= 0)
+        if (!effectsAnimation.IsReady || !sizeAnimation.IsReady)
             return;
 
         const float progressThreshold = 0.01f;

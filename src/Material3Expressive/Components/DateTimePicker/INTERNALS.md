@@ -14,6 +14,13 @@ Avalonia 12.1.5（`5825bf8c`）的 `src/Avalonia.Controls/DateTimePickers/` 中�
 
 本轮授权将网格离树、首次绑定和清除值后的尺寸统一到同一默认来源。原生模板结构固定，主题可更改行高和列宽。默认数值、公开键和提交时机均保持兼容。
 
+### 原生文案（本轮授权）
+
+原模板仅提供英文。Avalonia 12.1.5 的 `DatePicker.cs` 和 `TimePicker.cs` 将已选内容写入文字块的本地值，
+清空时调用 ClearValue。模板的默认值取自 [NativePickerAutomation.json](NativePickerAutomation.json)，因此清空后恢复当地语言。
+上方按钮对应两个 Presenter 的 SpinDirection.Decrease，下方对应 Increase。翻页按钮按上一页和下一页表达，因为年、十年以及月视图共用它们。
+原生秒列、时段和提交按钮不依赖 Material3 日期对话框。保留格式、键盘、显示顺序和提交逻辑，英文回退仍使用旧名称。
+
 ## 4. 验证入口
 
 [NativePickerDensityTokenTests](../../../../tests/Material3Expressive.Tests/NativePickerDensityTokenTests.cs) 验证默认值恢复、运行中改密度及滚轮行主题。[NativeDateTimePickerTests](../../../../tests/Material3Expressive.Tests/NativeDateTimePickerTests.cs) 验证日期选择、隐藏列、秒步长和确认写回。

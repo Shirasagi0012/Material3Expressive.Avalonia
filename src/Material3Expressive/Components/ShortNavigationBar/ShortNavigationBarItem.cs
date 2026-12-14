@@ -181,7 +181,7 @@ public class ShortNavigationBarItem : Button
 
     private void UpdateTarget()
     {
-        if (_selection is null || _layout?.IndicatorAnimation is not { Stiffness: > 0 } spatial) return;
+        if (_selection is null || _layout?.IndicatorAnimation is not { IsReady: true } spatial) return;
         _selection.UpdateTarget(IsSelected ? 1f : 0f,
             new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, VisibilityThresholds.Float));
     }

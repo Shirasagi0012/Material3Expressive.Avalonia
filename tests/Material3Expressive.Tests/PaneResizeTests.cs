@@ -82,6 +82,10 @@ public class PaneResizeTests
             await Cycle(54);
             await Cycle(127);
             var action = pane.GetVisualDescendants().OfType<PaneResizeInput>().Single();
+            Assert.True(ControlAutomationPeer.CreatePeerForElement(pane).IsControlElement());
+            var layers = pane.GetVisualDescendants().OfType<MaterialSurface>().Where(s => s.TemplatedParent is null).ToArray();
+            Assert.Equal(2, layers.Length);
+            Assert.All(layers, layer => Assert.False(ControlAutomationPeer.CreatePeerForElement(layer).IsControlElement()));
             var peer = ControlAutomationPeer.CreatePeerForElement(action)!;
             Assert.False(string.IsNullOrWhiteSpace(peer.GetItemStatus()));
             Assert.False(string.IsNullOrWhiteSpace(peer.GetHelpText()));

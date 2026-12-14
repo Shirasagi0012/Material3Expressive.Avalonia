@@ -82,6 +82,7 @@ public sealed class AnimatedPane : Control
 
     public AnimatedPane()
     {
+        AutomationProperties.SetAccessibilityView(_surface, AccessibilityView.Raw);
         _surface.Child = Visibility;
         Visibility.Content = _content;
         LogicalChildren.Add(_surface);

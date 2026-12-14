@@ -1,12 +1,9 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Catalog;
 
@@ -17,14 +14,6 @@ public partial class SnackbarDemo : Window
     public SnackbarDemo()
     {
         InitializeComponent();
-        CompositeMessage.LayoutUpdated += (_, _) =>
-        {
-            if (CompositeText.TextLayout.TextLines is not { Count: > 0 } lines ||
-                CompositeText.TranslatePoint(default, CompositeMessage) is not { } origin) return;
-            var top = origin.Y + CompositeText.Padding.Top;
-            MaterialTextBaseline.SetFirst(CompositeMessage, top + lines[0].Baseline);
-            MaterialTextBaseline.SetLast(CompositeMessage, top + lines.Take(lines.Count - 1).Sum(line => line.Height) + lines[^1].Baseline);
-        };
         Closed += (_, _) => { _requests.Cancel(); _requests.Dispose(); };
     }
 

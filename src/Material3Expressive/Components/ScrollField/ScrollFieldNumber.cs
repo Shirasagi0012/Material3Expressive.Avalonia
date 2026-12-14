@@ -71,7 +71,7 @@ public sealed class ScrollFieldNumber : MaterialTextBlock
     internal void Update()
     {
         if (_selection is null || _color is null) return;
-        if (SelectionAnimation is { Stiffness: > 0, DampingRatio: > 0 } spec)
+        if (SelectionAnimation is { IsReady: true, DampingRatio: > 0 } spec)
         {
             _selection.UpdateTarget(IsSelected ? 1 : 0, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f));
             _color.UpdateTarget(IsSelected ? SelectedContentColor : UnselectedContentColor, new SpringSpec<Color>(spec.DampingRatio, spec.Stiffness));

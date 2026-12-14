@@ -216,7 +216,7 @@ internal sealed partial class ClockFace
         else if (change.Property == BoundsProperty && _controller is not null) UpdateLabelSelection();
         else if (change.Property == EffectsMotionProperty && _controller is not null)
         {
-            if (_crossfade is not null && EffectsMotion is { Stiffness: > 0 } effects)
+            if (_crossfade is not null && EffectsMotion is { IsReady: true } effects)
                 _crossfade.Spec = effects.ToAnimationSpec(useFloatPrecision: true);
             Update();
         }

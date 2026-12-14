@@ -127,8 +127,20 @@ host.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
 
 `TextUnit` 位于 `Foundation.Tokens`。sp 乘字体缩放；em 乘指定字号键已经解析出的 DIP 值，
 不再次缩放。Avalonia 自身处理显示 DPI，不在这里乘 RenderScaling。
-FontScale 是本项目的转换输入键，默认 1，要求有限且大于零；应用负责接入用户字体偏好，
-并未自动读取操作系统设置，也未实现 Android 非线性字体缩放。
+FontScale 是本项目的转换输入键，默认 1，要求有限且大于零。固定 Core 桌面端的
+`LayoutConfiguration.desktop.kt` 也取 1。本轮授权保留应用接入用户字体偏好的方式和桌面线性换算，
+不自动读取操作系统设置或套用 Android 非线性缩放。
+
+应用可通过自己的资源键同时控制多个组件。字体缩放别名和字号、字距的计算分别计数。
+下例中默认小按钮的字号为 21 DIP，字距为 2.1 DIP。需要恢复时移除这两项角色覆盖。
+
+```csharp
+var preference = new MaterialTokenKey<double>("app.font-scale");
+host.Resources[preference] = 1.5d;
+host.Resources[MaterialTokens.Sys.TypeScale.FontScale] = new TokenRef(preference);
+host.Resources[MaterialTokens.Sys.TypeScale.LabelLarge.LetterSpacing] =
+    TextUnit.Em(0.1, MaterialTokens.Sys.TypeScale.LabelLarge.Size);
+```
 
 em 的参考是明确的字号 Token，不是稍后 TextBlock.FontSize 的局部覆盖。
 如果字号直接来自 VM 或局部属性，需同步提供所需的 DIP 字距及固定行高；自动行高由字体度量决定。
@@ -152,7 +164,7 @@ NavigationRail 的标签 Presenter 提供 LabelMedium，图标分支不设置标
 
 ### 自定义内容的文字基线
 
-Snackbar 和 RichTooltip 支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
+Snackbar、RichTooltip、列表行、堆叠页签和 AppBar 的展开标题、基线对齐动作支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
 它们是可绑定、不继承的 `double?` 附加属性，单位为 DIP，从该控件顶边开始、排除 Margin。
 有限负值和超过内容高度的值按上游布局计算，不夹紧为内容边界；null 表示没有显式覆盖。
 
@@ -166,12 +178,23 @@ First 单独指定时以同一个值作为末基线，表示单行内容；同�
 仅指定 Last 时保留自动读取的首基线。First 优先于兼容入口 `TextBlock.BaselineOffset`；
 清除覆盖恢复原生文字或兼容入口。原生 TextBlock 自动读取 TextLayout 的首末行，ContentPresenter
 转发其内容的基线并加入自身 Margin/Padding。转换到布局像素时使用已有 Compose 舍入方式。
-复杂控件负责在测量/排版后发布真实基线，参考 Catalog `SnackbarDemo` 的图标与多行文字组合。
-属性变化使控件和视觉祖先重新测量，即使内容 DesiredSize 不变；不持有消费者注册表或生命周期订阅。
+属性变化使控件和视觉祖先重新测量，即使内容 DesiredSize 不变。
+
+**本轮授权的组合内容迁移。** Panel、Decorator、UserControl 及其派生类按可见子项实际排布的位置合并，
+取最靠上的首基线与最靠下的末基线。支持嵌套、相同尺寸下换位、隐藏和重挂，不计入绘制变换。
+以前自写 LayoutUpdated 回调的普通内容可以删掉回调和固定偏移。Catalog 的
+[SnackbarDemo](../../../Material3Expressive.Catalog/SnackbarDemo.axaml) 使用 Grid 放置图标和多行文字。
+
+有已注册内容呈现器的 ContentControl 只转发该呈现器中可见内容的位置，忽略模板中额外的文字和图标。
+因此替换按钮模板时可以把 `PART_ContentPresenter` 放入任意容器，无需估计外层交互留白。
+
+需要布局位置的内容在首次排列后才有读数，变化时重新测量上层。需要首测即确定、只取特定子项、
+排除装饰文字或跨越不透明控件模板时，仍可在内容根设置 `First/Last`。
+恢复原来的手动选择方式时重新设置这两个值即可。
 
 BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（包含固定高度的居中偏移），排除徽标槽；
 支持嵌套和显式覆盖，见 [Badge](../../Components/Badge/README.md#文字基线与使用边界)。
-这不是 Compose AlignmentLine 的全布局树实现，不自动搜索任意面板中的文字，也不改变 Badge 的尺寸判断。
+合并仅作用于使用该读取器的布局，不改变 Badge 的尺寸判断。
 已有原生文字与原生 BaselineOffset 调用无需迁移。共享契约见 [DECISIONS §24](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
 ### 行距策略（本轮授权）

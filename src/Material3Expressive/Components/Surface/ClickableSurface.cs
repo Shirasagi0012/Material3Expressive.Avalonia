@@ -86,7 +86,7 @@ public class ClickableSurface : Button
 
     internal bool CanRequestActivation => !_activation.SuppressClick && IsEffectivelyEnabled;
     protected override AutomationPeer OnCreateAutomationPeer() => new SurfacePeer(this);
-    private sealed class SurfacePeer(ClickableSurface owner) : ButtonAutomationPeer(owner)
+    private protected class SurfacePeer(ClickableSurface owner) : ButtonAutomationPeer(owner)
     {
         // Surface does not prescribe a semantic role. Its invoke pattern remains available.
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;

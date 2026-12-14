@@ -53,12 +53,17 @@ function Read-TranslationSource([string]$directory) {
 
 $material = Read-TranslationSource 'compose/material3/material3/src/skikoMain/kotlin/androidx/compose/material3/l10n'
 $adaptive = Read-TranslationSource 'compose/material3/adaptive/adaptive-layout/src/skikoMain/kotlin/androidx/compose/material3/adaptive/l10n'
+$platform = Read-TranslationSource 'compose/ui/ui/src/desktopMain/kotlin/androidx/compose/ui/platform/l10n'
 $files = Get-ChildItem -Path "$library/Components/*/*Strings.json", "$library/Foundation/Overlays/*Strings.json"
 if (!$files) { throw 'No desktop translation tables found' }
 $stale = @()
 foreach ($file in $files) {
     $data = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json -AsHashtable
-    $source = $file.Name -eq 'PaneStrings.json' ? $adaptive : $material
+    $source = switch ($file.Name) {
+        'PaneStrings.json' { $adaptive }
+        'ContextMenuStrings.json' { $platform }
+        default { $material }
+    }
     if (!$data['en']) { throw "No English keys in $($file.Name)" }
     foreach ($locale in $data.Keys) {
         if ($source.Contains($locale)) { continue }

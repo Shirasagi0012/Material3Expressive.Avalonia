@@ -369,6 +369,74 @@ public class TabRowTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StackedHeaderKeepsNonTextLabelsVisibleAndRespondsToBaselineChanges(bool native)
+    {
+        var label = new Border { Width = 36, Height = 16 };
+        var icon = new Border { Width = 24, Height = 24 };
+        Control header = native
+            ? new TabControl { Width = 120, Items = { new TabItem { Header = label, Icon = icon } } }
+            : new Tab { Width = 120, Content = label, Icon = icon };
+        var window = Show(header);
+        try
+        {
+            Check(50, 6);
+            TextBlock.SetBaselineOffset(label, 12);
+            Check(43, 11);
+            TextBlock.SetBaselineOffset(label, 9);
+            Check(46, 11);
+            MaterialTextBaseline.SetFirst(label, 5);
+            MaterialTextBaseline.SetLast(label, 14);
+            Check(49, 10);
+            label.ClearValue(TextBlock.BaselineOffsetProperty);
+            MaterialTextBaseline.SetFirst(label, null);
+            Check(41, 11);
+            MaterialTextBaseline.SetLast(label, null);
+            Check(50, 6);
+        }
+        finally { window.Close(); }
+
+        void Check(double labelY, double iconY)
+        {
+            window.UpdateLayout();
+            var presenter = Part<ContentPresenter>(header, "PART_Label");
+            Assert.Equal(labelY, presenter.Bounds.Y);
+            Assert.Equal(iconY, Part<ContentPresenter>(header, "PART_Icon").Bounds.Y);
+        }
+    }
+
+    [AvaloniaFact]
+    public void StackedHeaderUsesBothPlacedLabelLines()
+    {
+        var first = new Border { Width = 32, Height = 8 };
+        var second = new Border { Width = 32, Height = 8 };
+        MaterialTextBaseline.SetFirst(first, 6);
+        MaterialTextBaseline.SetFirst(second, 4);
+        var panel = new StackPanel { Spacing = 4, Children = { first, second } };
+        var tab = new Tab { Width = 120, Content = panel, Icon = new Border { Width = 24, Height = 24 } };
+        var window = Show(tab);
+        try
+        {
+            Check(47, 9);
+            second.IsVisible = false;
+            Check(49, 11);
+            second.IsVisible = true;
+            Check(47, 9);
+        }
+        finally { window.Close(); }
+
+        void Check(double labelY, double iconY)
+        {
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(labelY, Part<ContentPresenter>(tab, "PART_Label").Bounds.Y);
+            Assert.Equal(iconY, Part<ContentPresenter>(tab, "PART_Icon").Bounds.Y);
+        }
+    }
+
     [AvaloniaFact]
     public void LabelPolicy_UsesTitleSmallAndRealMultilineBaselines()
     {

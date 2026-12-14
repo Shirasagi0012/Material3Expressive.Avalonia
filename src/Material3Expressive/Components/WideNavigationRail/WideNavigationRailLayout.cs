@@ -110,7 +110,7 @@ internal sealed class WideNavigationRailLayout : Panel
         var widthSource = IsModal ? ModalWidthAnimation : spatial;
         // An unresolved motion token stays unsubmitted. AnimatedState commits the latest
         // target on the arriving frame, which is the animateDpAsState conflation point.
-        if (spatial.Stiffness <= 0 || widthSource.Stiffness <= 0) return;
+        if (!spatial.IsReady || !widthSource.IsReady) return;
         const float threshold = 0.1f;
         var spatialSpec = new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, threshold);
         var widthSpec = IsModal ? new SpringSpec<float>(widthSource.DampingRatio, widthSource.Stiffness, threshold) : spatialSpec;

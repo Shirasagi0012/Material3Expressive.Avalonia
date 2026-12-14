@@ -105,7 +105,7 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 自定义 PositionProvider 的箭头使用上/下规则。箭头可超出布局盒，应保留宿主的非裁剪区域；独立使用表面时不提供锚点定位。
 
 `Comp.RichTooltip` 支持标题与正文首基线距离、正文留白及动作区最小高度和底部留白的动态 Token 覆盖。默认值为 28、24、16 / 4、36、8 DIP。
-普通 TextBlock 自动提供基线。复杂自定义槽可在根控件上调用 `MaterialTextBaseline.SetFirst(control, baseline)`
+普通 TextBlock 和已排列的[多子项容器](../../Foundation/Typography/README.md#自定义内容的文字基线)自动提供基线。需要选择特定子项时，可在根控件上调用 `MaterialTextBaseline.SetFirst(control, baseline)`
 （`Material3Expressive.Foundation.Typography`），由调用方随布局更新从顶边起算、排除 Margin 的 DIP 值。
 尺寸不变时也会重新布局；清除/设 null 恢复自动读取。已有 `TextBlock.SetBaselineOffset` 保留兼容，显式 First 优先于它。
 
@@ -145,10 +145,17 @@ PlainTooltip/RichTooltip 的箭头定位规则仍适用；不把它当作交互�
 ## 使用限制与注意事项
 
 窗口模板需提供原生 popup layer，相关要求见 [Overlays](../../Foundation/Overlays/README.md)。两类提示表面均可独立放入普通布局；指向锚点的箭头需搭配 TooltipBox 或 TooltipLabel。
-TooltipBox 显示时保持原焦点，HasAction=True 且可见时会消费 Tab，动作按钮的完整键盘导航尚未提供。需要完整键盘操作时使用合适的弹层组件。
+TooltipBox 显示时保持原焦点。**本轮授权的键盘迁移**适用于 `HasAction="True"` 的提示。
+在锚点按 Tab 可进入第一个可用动作。多个按钮按 TabIndex 排序，Shift+Tab 从首个动作回到锚点，
+最后一个动作之后按 Tab 继续到页面下一项。Escape 或按钮调用 `State.Dismiss()` 时，若焦点还在提示内，会回到锚点。
+即使 `EnableUserInput="False"` 禁用了自动显示，程序打开后仍可按 Tab 进入按钮。
+只做说明的提示保持默认 `HasAction="False"`，不需要给锚点添加键盘事件。
 触摸或笔长按默认等待 500ms，可用 `LongPressDuration="0:0:0.75"` 设置为 750ms；时长在按下时确定，修改只影响下一手势。
 短按、捕获丢失、关闭 EnableUserInput 或卸载会取消尚未触发的长按。
 等待时间不随动画速度改变。Catalog 的无焦点长按区域可单独体验这一交互。
+本轮授权让锚点的长按操作和提示面板名称跟随 CurrentUICulture，应用设置的 `AutomationProperties.Name` 优先。
+关闭自动输入会隐藏锚点的显示动作。自动化定位请使用 `AutomationProperties.AutomationId` 或角色，
+不要依赖旧的英文名称。回退可撤销名称默认值并恢复固定 `tooltip`。
 文字像素、物理触摸/笔和屏幕阅读器播报仍需专项验证。
 [Catalog 示例](../../../Material3Expressive.Catalog/TooltipDemo.axaml)展示原生、简单和富内容提示。内部机制与已确认差异见 [INTERNALS.md](INTERNALS.md)。
 

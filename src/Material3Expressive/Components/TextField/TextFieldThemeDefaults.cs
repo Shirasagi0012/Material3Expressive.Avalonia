@@ -20,6 +20,10 @@ internal static class TextFieldThemeDefaults
         AvaloniaProperty.RegisterAttached<TextBox, int?>("MaxTextLength", typeof(TextFieldThemeDefaults));
     public static int? GetMaxTextLength(TextBox owner) => owner.GetValue(MaxTextLengthProperty);
 
+    // TextFieldSelectionState.canShowSelectAllMenuItem. No selected text enters the menu.
+    public static readonly FuncMultiValueConverter<object?, bool> CanSelectAll = new(values =>
+        values.ToArray() is [int length, int start, int end] && Math.Abs(end - start) != length);
+
     private static readonly Lazy<MaterialTranslations> AutomationText =
         new(() => new("Material3Expressive.Components.TextField.TextFieldAutomation.json"));
 

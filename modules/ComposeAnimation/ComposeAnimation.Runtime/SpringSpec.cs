@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace ComposeAnimation.Runtime;
 
 /// <summary>
@@ -10,23 +8,41 @@ namespace ComposeAnimation.Runtime;
 public class SpringSpec<T> : IFiniteAnimationSpec<T>
 {
     private readonly bool _hasVisibilityThreshold;
+    private double _dampingRatio;
+    private double _stiffness;
 
     public SpringSpec(
         double dampingRatio = Spring.DampingRatioNoBouncy,
         double stiffness = Spring.StiffnessMedium,
         T? visibilityThreshold = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(dampingRatio);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stiffness);
-
-        DampingRatio = dampingRatio;
-        Stiffness = stiffness;
+        Spring.Validate(dampingRatio, stiffness);
+        _dampingRatio = dampingRatio;
+        _stiffness = stiffness;
         VisibilityThreshold = visibilityThreshold;
         _hasVisibilityThreshold = !EqualityComparer<T>.Default.Equals(visibilityThreshold, default);
     }
 
-    public double DampingRatio { get; set; }
-    public double Stiffness { get; set; }
+    public double DampingRatio
+    {
+        get => _dampingRatio;
+        set
+        {
+            Spring.Validate(value, _stiffness);
+            _dampingRatio = value;
+        }
+    }
+
+    public double Stiffness
+    {
+        get => _stiffness;
+        set
+        {
+            Spring.Validate(_dampingRatio, value);
+            _stiffness = value;
+        }
+    }
+
     public T? VisibilityThreshold { get; }
 
     /// <summary>Sample each vector component using Compose Float arithmetic and whole milliseconds

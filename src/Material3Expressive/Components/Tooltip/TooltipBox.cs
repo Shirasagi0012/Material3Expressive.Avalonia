@@ -20,7 +20,7 @@ using Material3Expressive.Foundation.Rendering;
 namespace Material3Expressive.Components;
 
 /// <summary>Hosts an anchor and presents its tooltip using the fixed Compose desktop behavior.</summary>
-public class TooltipBox : ContentControl
+public partial class TooltipBox : ContentControl
 {
     internal static readonly StyledProperty<Foundation.Motion.SpringSpec?> ScaleAnimationProperty =
         AvaloniaProperty.Register<TooltipBox, Foundation.Motion.SpringSpec?>(nameof(ScaleAnimation));
@@ -73,7 +73,6 @@ public class TooltipBox : ContentControl
     private AnimationVector? _heldScaleVelocity, _heldOpacityVelocity;
     private bool _hasHeldAppearance;
     private float _scale = .8f, _alpha;
-    private bool _receivedKeyboardFocus;
     private IPointer? _heldPointer;
     private CancellationTokenSource? _press;
     private TaskCompletionSource? _release;
@@ -97,14 +96,12 @@ public class TooltipBox : ContentControl
         AddHandler(PointerPressedEvent, OnAnchorPressed, RoutingStrategies.Tunnel, true);
         AddHandler(PointerReleasedEvent, OnAnchorReleased, RoutingStrategies.Tunnel, true);
         AddHandler(PointerCaptureLostEvent, OnAnchorCaptureLost, RoutingStrategies.Direct, true);
-        AddHandler(GotFocusEvent, OnAnchorFocused, RoutingStrategies.Bubble, true);
-        AddHandler(LostFocusEvent, OnAnchorLostFocus, RoutingStrategies.Bubble, true);
-        AddHandler(KeyDownEvent, OnAnchorKey, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, OnAnchorKey, RoutingStrategies.Tunnel);
+        ConnectKeyboardInput();
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
+        RestoreActionFocus();
         _popup.Close();
         _root?.Children.Remove(_popup);
         base.OnApplyTemplate(e);
@@ -139,6 +136,8 @@ public class TooltipBox : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if ((change.Property == HasActionProperty && !HasAction) || change.Property == TooltipProperty || change.Property == TooltipTemplateProperty)
+            RestoreActionFocus();
         if (change.Property == TooltipProperty)
         {
             if (change.OldValue is ILogical old) LogicalChildren.Remove(old);
@@ -162,6 +161,7 @@ public class TooltipBox : ContentControl
     private void AttachState()
     {
         _activeState = State;
+        _activeState.Transition.PropertyChanged += OnActionTargetChanged;
         var scope = _stateScope = AnimationScope.CreateAttachment(this, "Tooltip state");
         _activeState.DelayScope = scope;
         ScaledLayerClip.Bind(scope, _layer);
@@ -216,6 +216,8 @@ public class TooltipBox : ContentControl
         if (_transition is not null) _transition.PropertyChanged -= OnTransitionChanged;
         if (_activeState is not null)
         {
+            _activeState.Transition.PropertyChanged -= OnActionTargetChanged;
+            RestoreActionFocus();
             _activeState.OnDispose();
             _activeState.DelayScope = null;
         }
@@ -275,34 +277,12 @@ public class TooltipBox : ContentControl
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        if (EnableUserInput && e.Pointer.Type == PointerType.Mouse && !State.IsPersistent) State.Dismiss();
+        if (EnableUserInput && e.Pointer.Type == PointerType.Mouse && !State.IsPersistent && !_layer.IsKeyboardFocusWithin) State.Dismiss();
     }
     private void ShowFromInput(MutatePriority priority)
     {
         if (_stateScope is { } scope && !scope.Lifetime.IsCancellationRequested)
             _ = scope.Launch(ct => State.ShowAsync(priority, ct), "Tooltip input");
-    }
-
-    private void OnAnchorFocused(object? sender, RoutedEventArgs e)
-    {
-        if (!EnableUserInput) return;
-        _receivedKeyboardFocus = true; ShowFromInput(MutatePriority.PreventUserInput);
-    }
-    private void OnAnchorLostFocus(object? sender, RoutedEventArgs e)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (EnableUserInput && !IsKeyboardFocusWithin && _receivedKeyboardFocus && State.IsVisible)
-            { _receivedKeyboardFocus = false; State.Dismiss(); }
-        });
-    }
-    private void OnAnchorKey(object? sender, KeyEventArgs e)
-    {
-        if (!EnableUserInput || !State.IsVisible) return;
-        // Pinned Core consumes Tab for hasAction, but its Popup is still nonfocusable.
-        if (HasAction && e.Key == Key.Tab) e.Handled = true;
-        if (e.Key == Key.Escape && e.RoutedEvent == KeyDownEvent)
-        { _receivedKeyboardFocus = false; State.Dismiss(); e.Handled = true; }
     }
 
     private void OnAnchorPressed(object? sender, PointerPressedEventArgs e)
@@ -357,6 +337,11 @@ public class TooltipBox : ContentControl
     protected override AutomationPeer OnCreateAutomationPeer() => new TooltipBoxPeer(this);
     private sealed class TooltipBoxPeer(TooltipBox owner) : ControlAutomationPeer(owner), IInvokeProvider
     {
+        protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } name
+            ? name : owner.EnableUserInput ? TooltipPresenter.Strings.Get("TooltipLongPressLabel") : null;
+        protected override object? GetProviderCore(Type type) =>
+            type == typeof(IInvokeProvider) && !owner.EnableUserInput ? null : base.GetProviderCore(type);
+
         public void Invoke() { if (owner.EnableUserInput) owner.ShowFromInput(MutatePriority.Default); }
     }
 }

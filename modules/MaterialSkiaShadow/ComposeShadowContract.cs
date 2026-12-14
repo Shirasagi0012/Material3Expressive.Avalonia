@@ -26,21 +26,30 @@ public readonly record struct ComposeShadowLighting(
     /// </summary>
     public static ComposeShadowLighting ForViewport(Size viewportDip, double renderScaling)
     {
-        if (viewportDip.Width <= 0 || viewportDip.Height <= 0)
-            throw new ArgumentOutOfRangeException(nameof(viewportDip));
-        if (!double.IsFinite(renderScaling) || renderScaling <= 0)
+        var scale = ComposeShadowContract.DeviceScale(renderScaling);
+        if (!float.IsFinite(DefaultLightRadiusDp * scale))
             throw new ArgumentOutOfRangeException(nameof(renderScaling));
 
-        var width = checked((int)Math.Round(viewportDip.Width * renderScaling));
-        var height = checked((int)Math.Round(viewportDip.Height * renderScaling));
-        var scale = (float)renderScaling;
+        var width = Pixels(viewportDip.Width);
+        var height = Pixels(viewportDip.Height);
+        int Pixels(double extent)
+        {
+            var pixels = Math.Round(extent * renderScaling);
+            if (!(extent > 0 && pixels <= int.MaxValue))
+                throw new ArgumentOutOfRangeException(nameof(viewportDip));
+            return (int)pixels;
+        }
+
         var zRatio = MathF.Min(width, height) / (ReferenceViewportDp * scale);
         var zWeightedAdjustment = (zRatio + 2f) / 3f;
+        var lightZ = DefaultLightZDp * scale * zWeightedAdjustment;
+        if (!float.IsFinite(lightZ))
+            throw new ArgumentOutOfRangeException(nameof(viewportDip));
 
         return new ComposeShadowLighting(
             width / 2f,
             DefaultLightYDp * scale,
-            DefaultLightZDp * scale * zWeightedAdjustment,
+            lightZ,
             DefaultLightRadiusDp * scale,
             DefaultAmbientAlpha,
             DefaultSpotAlpha,
@@ -128,6 +137,22 @@ public static class ComposeShadowContract
 {
     public const string SkiaBehaviorVersion = "m150";
 
+    internal static float DeviceScale(double renderScaling)
+    {
+        var scale = (float)renderScaling;
+        // The recorded path is scaled to pixels and its canvas transform divided by the same float.
+        if (!(scale > 0) || !float.IsFinite(scale) || !float.IsFinite(1f / scale))
+            throw new ArgumentOutOfRangeException(nameof(renderScaling));
+        return scale;
+    }
+
+    internal static float ResolveOpacity(double ownerOpacity, double inheritedOpacity)
+    {
+        if (!double.IsFinite(inheritedOpacity) || inheritedOpacity is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(inheritedOpacity));
+        return (float)(ownerOpacity * inheritedOpacity);
+    }
+
     public static ResolvedComposeShadowParameters Resolve(
         ComposeShadowShape shape,
         ComposeShadowParameters parameters,
@@ -135,22 +160,31 @@ public static class ComposeShadowContract
         double renderScaling,
         double inheritedOpacity = 1)
     {
-        if (shape.Bounds.Width <= 0 || shape.Bounds.Height <= 0)
+        var scale = DeviceScale(renderScaling);
+        var bounds = shape.Bounds;
+        var corners = shape.Corners;
+        // Match CreatePath's conversion order. Finite DIP inputs can still overflow device floats.
+        bool Coordinate(double value) => float.IsFinite((float)value * scale);
+        bool Radius(double value) => float.IsFinite((float)(value * scale));
+        if (bounds.Width <= 0 || bounds.Height <= 0 ||
+            !Coordinate(bounds.Left) || !Coordinate(bounds.Top) || !Coordinate(bounds.Right) || !Coordinate(bounds.Bottom) ||
+            !Radius(corners.TopLeft) || !Radius(corners.TopRight) || !Radius(corners.BottomLeft) || !Radius(corners.BottomRight))
             throw new ArgumentOutOfRangeException(nameof(shape));
-        if (!double.IsFinite(parameters.Elevation) || parameters.Elevation < 0)
+        if (!float.IsFinite(lighting.LightX) || !float.IsFinite(lighting.LightY) ||
+            !float.IsFinite(lighting.LightZ) || !float.IsFinite(lighting.LightRadius) ||
+            !float.IsFinite(lighting.AmbientAlpha) || !float.IsFinite(lighting.SpotAlpha))
+            throw new ArgumentOutOfRangeException(nameof(lighting));
+        var elevationPx = (float)(parameters.Elevation * renderScaling);
+        if (!float.IsFinite(elevationPx) || parameters.Elevation < 0)
             throw new ArgumentOutOfRangeException(nameof(parameters));
         if (!double.IsFinite(parameters.Opacity) || parameters.Opacity is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(parameters));
-        if (!double.IsFinite(inheritedOpacity) || inheritedOpacity is < 0 or > 1)
-            throw new ArgumentOutOfRangeException(nameof(inheritedOpacity));
-        if (!double.IsFinite(renderScaling) || renderScaling <= 0)
-            throw new ArgumentOutOfRangeException(nameof(renderScaling));
 
-        var opacity = (float)(parameters.Opacity * inheritedOpacity);
+        var opacity = ResolveOpacity(parameters.Opacity, inheritedOpacity);
         return new ResolvedComposeShadowParameters(
             shape,
             lighting,
-            (float)(parameters.Elevation * renderScaling),
+            elevationPx,
             parameters.AmbientColor,
             parameters.SpotColor,
             opacity,

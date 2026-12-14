@@ -200,7 +200,7 @@ public class ModalBottomSheet : ContentControl, IOverlayBackTarget
             // cancellation clears velocity and LastFrameTime, unlike Animatable interruption.
             if (!await scope.WaitForNextFrameAsync(ct)) return;
             _scrimUpdatePending = false;
-            if (_alpha is { } alpha && _observedState is { } state && ScrimAnimation is { Stiffness: > 0 } motion)
+            if (_alpha is { } alpha && _observedState is { } state && ScrimAnimation is { IsReady: true } motion)
             {
                 var target = state.TargetValue == SheetValue.Hidden ? 0f : 1f;
                 if (target == alpha.TargetValue) return;

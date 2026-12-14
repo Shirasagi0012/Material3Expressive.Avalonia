@@ -4,8 +4,7 @@
     <!--
         Default theme for the selectable text primitive. The structure is carried over from
         Avalonia.Themes.Fluent; the selection brush resolves through the Material text-selection
-        color, and the copy flyout uses the same literal "Copy" label convention as the TextField
-        context menu instead of Fluent's localized resource.
+        color, and the copy flyout shares the Core platform translation with TextField.
     -->
     <Styles.Resources>
         <!-- Compose Foundation draws a circle joined to its top-left quadrant (25 DIP).
@@ -46,9 +45,9 @@
         </ControlTheme>
 
         <MenuFlyout x:Key="SelectableTextBlockContextFlyout" Placement="Bottom">
-            <MenuItem Header="Copy"
-                      Command="{ReflectionBinding $parent[SelectableTextBlock].Copy}"
-                      IsEnabled="{ReflectionBinding $parent[SelectableTextBlock].CanCopy}"
+            <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Copy}"
+                      Command="{CompiledBinding $parent[SelectableTextBlock].Copy}"
+                      IsEnabled="{CompiledBinding $parent[SelectableTextBlock].CanCopy}"
                       InputGesture="{x:Static TextBox.CopyGesture}" />
         </MenuFlyout>
 

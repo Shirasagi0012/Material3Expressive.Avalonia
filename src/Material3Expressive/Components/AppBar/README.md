@@ -115,8 +115,10 @@ TitleHorizontalAlignment 的 Left / Right 表示逻辑 Start / End；Center 相�
 
 `Title`、`Subtitle`、`NavigationIcon` 各有对应的 `...Template`；`Items` / `ItemsSource` /
 `ItemTemplate` 提供动作行。标题字符串可直接使用，复杂数据配 DataTemplate。
-双行需要两棵独立标题树：直接传 Control 时，还必须提供另一个 `CollapsedTitle` 控件；
-使用数据和模板则可生成两份内容。
+双行需要两棵独立标题树。直接传 Control 时，请为折叠槽另给控件或显式设为 null。
+使用数据和模板则可生成两份内容。本轮授权将展开标题与副标题的末行位置合并，
+隐藏的子项不参与。自绘控件可用 `MaterialTextBaseline.Last` 指定相对顶边的末基线。
+需要保留原有的固定间距时，在槽根显式给出原来用于对齐的行位置。
 
 ```xml
 <m3:MediumFlexibleTopAppBar Title="收件箱" Subtitle="个人账户"
