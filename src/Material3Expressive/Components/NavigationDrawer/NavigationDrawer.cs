@@ -51,7 +51,7 @@ public abstract class NavigationDrawer : ContentControl
 
     private NavigationDrawerLayout? _layout;
     private ContentPresenter? _sheet;
-    private int _focusGeneration;
+    private IDisposable? _pendingFocus;
     private AnimationChildScope? _effects;
 
     protected NavigationDrawer()
@@ -80,8 +80,8 @@ public abstract class NavigationDrawer : ContentControl
         _drag?.Cancel();
         if (_attachedState is { } state) { state.PropertyChanged -= StateChanged; state.Detach(this); }
         _attachedState = null;
-        _focusGeneration++;
         _effects?.Dispose();
+        _pendingFocus = null;
         _effects = null;
         base.OnDetachedFromVisualTree(e);
     }
@@ -98,34 +98,32 @@ public abstract class NavigationDrawer : ContentControl
     private void AttachState()
     {
         if (!this.IsAttachedToVisualTree() || _attachedState == AnimatedState) return;
-        _focusGeneration++;
         _drag?.Cancel();
         if (_attachedState is { } old) { old.PropertyChanged -= StateChanged; old.Detach(this); }
         _attachedState = AnimatedState;
         if (_attachedState is { } state) { state.Attach(this); state.PropertyChanged += StateChanged; }
         _layout?.InvalidateArrange();
-        if (AnimatedState?.IsOpen == true) FocusDrawer();
+        UpdateDrawerFocus();
     }
     private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         _layout?.InvalidateArrange();
-        if (e.Property == DrawerState.IsOpenProperty)
-        {
-            if (AnimatedState?.IsOpen == true) FocusDrawer();
-            else _focusGeneration++;
-        }
+        if (e.Property == DrawerState.IsOpenProperty) UpdateDrawerFocus();
     }
-    private void FocusDrawer()
+    private void UpdateDrawerFocus()
     {
-        if (_effects is not { } scope) return;
-        var generation = ++_focusGeneration;
-        _ = scope.Launch(async ct =>
+        _pendingFocus?.Dispose();
+        _pendingFocus = null;
+        if (_effects is not { } scope || _attachedState?.IsOpen != true) return;
+
+        // LaunchedEffect(isOpen) sees an animation settling in this frame. A snap
+        // between frames waits for the next composition.
+        _pendingFocus = scope.ScheduleFrameCommit(() =>
         {
-            // LaunchedEffect(isOpen) runs after the next composition frame, including snapTo.
-            if (!await scope.WaitForNextFrameAsync(ct)) return;
-            if (generation == _focusGeneration && AnimatedState?.IsOpen == true && _sheet is not null)
-                _sheet.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus();
-        }, "Drawer focus after composition");
+            _pendingFocus = null;
+            _sheet?.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus();
+        });
     }
     private void EscapeUp(object? sender, KeyEventArgs e)
     {

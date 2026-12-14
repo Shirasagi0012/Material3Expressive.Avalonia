@@ -832,6 +832,71 @@ public class NavigationDrawerTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData("modal", false)]
+    [InlineData("dismissible", true)]
+    public void AnimatedOpen_FocusCommitsOnTheSettlingFrame(string kind, bool resize)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, false);
+        var window = Show(drawer);
+        try
+        {
+            var item = drawer.GetVisualDescendants().OfType<NavigationDrawerItem>().Single();
+            var spec = new TweenSpec<float>(TimeSpan.FromMilliseconds(320), TimeSpan.FromMilliseconds(48), new LinearEasing());
+            _ = drawer.State.AnimateToAsync(DrawerValue.Open, spec);
+            Advance(clock, window, 8);
+            if (resize)
+            {
+                ((DrawerSheet)drawer.DrawerContent!).Width = 260;
+                window.UpdateLayout();
+            }
+
+            // The first sample is the origin; resizing at frame 8 restarts at frame 10.
+            Advance(clock, window, resize ? 24 : 15);
+            Assert.True(drawer.State.IsClosed);
+            Assert.False(item.IsFocused);
+            Advance(clock, window, 1);
+            Assert.True(drawer.State.IsOpen);
+            Assert.True(item.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PendingDrawerFocus_IsCancelledByCloseReplacementOrDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", false);
+        var window = Show(drawer);
+        try
+        {
+            var item = drawer.GetVisualDescendants().OfType<NavigationDrawerItem>().Single();
+            var gotFocus = 0;
+            item.GotFocus += (_, _) => gotFocus++;
+            drawer.State.SnapToAsync(DrawerValue.Open).GetAwaiter().GetResult();
+            drawer.State.SnapToAsync(DrawerValue.Closed).GetAwaiter().GetResult();
+            Advance(clock, window, 1);
+            Assert.Equal(0, gotFocus);
+
+            drawer.State.SnapToAsync(DrawerValue.Open).GetAwaiter().GetResult();
+            drawer.State = new DrawerState(DrawerValue.Closed);
+            ((ModalDrawerSheet)drawer.DrawerContent!).State = drawer.State;
+            Advance(clock, window, 1);
+            Assert.Equal(0, gotFocus);
+
+            drawer.State.SnapToAsync(DrawerValue.Open).GetAwaiter().GetResult();
+            window.Content = null;
+            Advance(clock, window, 1);
+            Assert.Equal(0, gotFocus);
+            window.Content = drawer;
+            window.UpdateLayout();
+            Advance(clock, window, 1);
+            Assert.Equal(1, gotFocus);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void SnapOpen_FocusRunsAfterCompositionFrame()
     {
