@@ -30,7 +30,8 @@ internal sealed partial class SecureTextPresenter
     static SecureTextPresenter() =>
         AffectsRender<SecureTextPresenter>(EditorSelectionBrushProperty, EditorCaretBrushProperty);
 
-    private bool DrawsEditingVisuals => TemplatedParent is StateTextField or IPasswordProjection;
+    private bool DrawsEditingVisuals =>
+        TemplatedParent is TextBox editor && editor.GetValue(MaterialTextField.UseEditingVisualsProperty);
 
     // TextFieldCoreModifier.drawDefaultSelectionHighlight uses the visible paragraph path,
     // not TextLayout.HitTestTextRange which expands a partial ligature to a whole glyph.

@@ -15,6 +15,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Foundation.Typography;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -53,10 +54,12 @@ internal sealed partial class TimeEntryController
         // Fill the editor viewport and center the text within it. Centering a narrow
         // presenter instead loses its layout offset to SmoothScroll's composition translation.
         var field = new TextBox {
+            [MaterialText.LineHeightStyleProperty] = LineHeightStyle.Material,
             Name = index == 0 ? "PART_HourInput" : "PART_MinuteInput", MinWidth = 0,
             Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
         };
+        MaterialTextField.SetEditorTextOptions(field);
         BindDimension(field, Control.WidthProperty, width);
         TextInputOptions.SetContentType(field, TextInputContentType.Digits);
         TextInputOptions.SetReturnKeyType(field, index == 0 ? TextInputReturnKeyType.Next : TextInputReturnKeyType.Done);
@@ -109,7 +112,10 @@ internal sealed partial class TimeEntryController
         _fields[index] = field;
         // TimePickerTextField retains its editor but only exposes it for the
         // selected field. The other field is a clickable TimeSelector.
-        var selector = new TimeSelectorButton { Name = index == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector" };
+        var selector = new TimeSelectorButton {
+            Name = index == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector",
+            [TextBlock.TextAlignmentProperty] = TextAlignment.Center
+        };
         BindDimension(selector, Control.WidthProperty, width);
         BindDimension(selector, Control.HeightProperty, fieldHeight);
         selector[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];

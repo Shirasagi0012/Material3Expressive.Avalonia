@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -112,6 +113,39 @@ public sealed class TimeInputEditingTests
             CultureInfo.CurrentCulture = originalCulture;
             CultureInfo.CurrentUICulture = originalUiCulture;
         }
+    }
+
+    // Pinned Skiko Paragraph.getLineMetrics for Roboto "02". CoreTextField fixes
+    // its height to floor(baseline + descent), while the label uses the full line.
+    // At 1x that is 51/52 or 63/64px. CenterVertically rounds the half pixel up.
+    [AvaloniaTheory]
+    [InlineData(TimePickerVariant.Standard, 1, 41.75, 1)]
+    [InlineData(TimePickerVariant.Standard, 4, 167.0, 1)]
+    [InlineData(TimePickerVariant.Vibrant, 1, 51.75, 1)]
+    [InlineData(TimePickerVariant.Vibrant, 4, 207.822265625, 0)]
+    public void TimeEditorUsesTheFirstLineBottomAndTheSelectorUsesTheWholeLine(
+        TimePickerVariant variant, int scale, double baseline, int offset)
+    {
+        var picker = new TimeInput { Variant = variant, SelectedTime = new(2, 30) };
+        var window = Show(picker);
+        try
+        {
+            window.SetRenderScaling(scale);
+            foreach (var selection in new[] { TimeSelection.Hour, TimeSelection.Minute })
+            {
+                picker.Selection = selection;
+                Flush(window);
+                var editor = Editor(picker).GetVisualDescendants().OfType<TextPresenter>().Single();
+                var selector = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.IsEffectivelyVisible);
+                var digits = selector.GetVisualDescendants().OfType<MaterialTextBlock>().Single();
+                var line = editor.TextLayout.TextLines.Single();
+                Assert.Equal(baseline, line.Baseline * scale, 4);
+                var active = editor.TranslatePoint(default, picker)!.Value.Y + line.Baseline;
+                var inactive = digits.TranslatePoint(default, picker)!.Value.Y + digits.ArrangedLayout().FirstBaseline;
+                Assert.Equal(offset, Math.Floor(active * scale + .5) - Math.Floor(inactive * scale + .5));
+            }
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

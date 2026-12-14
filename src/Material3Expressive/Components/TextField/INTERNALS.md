@@ -267,7 +267,7 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 固定 Core 的 `SkikoParagraph` 区分带角色的 `TextStyle.copy` 与独立 `TextStyle`。后者采用 Proportional 和 Trim.Both。此前 `TextPresenter` 无论角色如何都保留完整行高。普通文本和编辑器现在共用 [ParagraphLine](../../Foundation/Typography/ParagraphLine.cs)，从实际塑形段计算首末行、绘制基线和查询基线。
 
-使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行下边缘。显式 LineHeightStyle 优先于角色选择，草稿段落可覆盖。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
+使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行下边缘。显式 LineHeightStyle 优先于角色选择，草稿段落可覆盖。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。本轮授权将使用 Material 编辑行的选择收回到编辑器初始化方法 `MaterialTextField.SetEditorTextOptions`。状态式、安全字段与 [TimeInput 的内置编辑器](../TimePicker/INTERNALS.md) 显式启用。仅有原生主题不会改变输入、选区或光标的绘制路径。
 
 Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行。仅改绘制会使光标、IME、拖选和求交错位。[EditorTextLine](EditorTextLine.cs) 在布局发布前同步段落 Height、Baseline、TextLine 和 TextBounds。私有嵌套类型无法用 by-ref UnsafeAccessorType 返回，缓存字段信息只用来取得该引用。升级 Avalonia 时重验 `StandaloneStyleTrimsTheLayoutSelectionAndCaretTogether`、`TextFieldEditingPaintTests` 与双端 `state-text-field.dynamic.styled-draft.*`。验证覆盖 Windows 的 .NET 10 JIT，裁剪及 NativeAOT 需另验。
 

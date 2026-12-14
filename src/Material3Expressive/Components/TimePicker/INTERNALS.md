@@ -125,10 +125,14 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍保留原文；由数值生成的选择器文本按 JVM NumberFormat 至少显示两位数字，符号另计。
 小时末尾数字键沿用 `shouldSwitchFocusToMinute`；触摸探索只抑制输入值变化触发的自动推进，不拦截显式选择、Enter 或该末尾数字键分支。
 `SupportingText` 按 Standard / Vibrant 与合法性显示，保留 7dp 上间距和至少两行；有效提示排除内容自动化，错误为 polite live region。
-24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 的 IME、撤销栈及光标绘制仍由 Avalonia 承载。
+24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 继续处理 IME、撤销栈和光标闪烁。
 
 当新的绑定状态切换 12/24 小时格式时，输入框会重建。已退出的小时或分钟框仍可能投递 TextChanged，只允许当前编辑框回写对应分量。UIA 输入旧小时后立即切换状态的回归检查了新绑定收到的每次通知和值。
-光标画笔按上游保留 Primary 色（包括错误态）及上下各 10% 的透明区，动态跟随消费位置的颜色资源；原生文本布局和闪烁时钟没有替换。
+光标画笔按上游保留 Primary 色（包括错误态）及上下各 10% 的透明区，动态跟随消费位置的颜色资源；光标颜色和形状随 Material 的行框绘制。
+
+本轮授权按两仓 `TimeInputImpl` 共享的居中 LocalTextStyle 统一编辑框和选择器。此前只有布局容器居中，文字仍从行首起画。4 倍下活动数字的原生基线为 52.88086 DIP，参考及修复后均为 51.95557。构造时用现有 `MaterialTextField.SetEditorTextOptions` 选择编辑行和灰度绘制，由 `SecureTextPresenter` 处理光标和选区。保留原生控件，不引入第二份草稿和撤销栈。普通 TextBox 仍由原生绘制。回退可撤销这一选择和选择器的 TextAlignment。
+
+不要把活动框和非活动标签的外部基线强制设为一样。固定 Skiko 实测 Roboto 的 45/52 和 57/64 字号与行高。1 倍时基线分别是 41.75 和 51.75，行底由 `SkikoParagraph.getLineBottom` 向下取整到 51 和 63。`CoreTextField.kt` 固定单行视口高度到这个行底，`CutoutTextFieldLayout` 的 CenterVertically 将半像素向上取整。4 倍时两个基线是 167 和 207.82227 物理像素，编辑行底分别为 207 和 256。相比完整标签，只有最后一种情况的垂直偏移是零。[双缩放检查](../../../../tests/Material3Expressive.Tests/TimeInputEditingTests.cs)同时验证小时、分钟、基线和位置。
 普通/输入数字选择器通过内部 `TimeSelectorButton` 提供 RadioButton role 与受控 SelectionItem，Select 走同一个原生 Invoke 路径，不另写时间值。
 
 ## 已确认的适配
