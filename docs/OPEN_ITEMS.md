@@ -216,6 +216,10 @@
 | 接续长按和嵌套惯性 | `21cd30b7` 复现 499ms 时重建丢长按、外层视口丢惯性和正文结束后应用栏仍停在 −20。改用挂载期任务，合成器只读窗口时钟。[长按](../tests/Material3Expressive.Tests/ListItemTests.cs)、[视口](../tests/Material3Expressive.Tests/PagerNestedScrollTests.cs)和应用栏共 20 项通过。 |
 | 极小圆角、退化变形与加载缩放 | `082e51e3` 复现 32、64 角星形和加入点形状后的整组 NaN。方向按固定源码保留非零向量，点轮廓归一化到中心，旋转余量排除点，保留变形端点。无方向圆弧改为明确报错，见[外部迁移](../modules/MaterialShapes/README.md)。形状 16 项、加载 8 项通过，956 个输入均有限，原有 954 个有效输入坐标摘要不变。 |
 | 轮廓构造的中间副本 | `092bad6d` 统一首角切分及过滤顺序，固定容量后转交不可变数组，快照间共享已验证的几何。先在原实现验证 3 个边界，改后定向 21 项及边界框 4 项通过。956 个输入共 36,990 段曲线的坐标摘要不变。单线程各创建 1,000 次，圆角十二边形平均分配从 25,608 降至 11,528 字节，复制从 13,264 降至 48 字节。[边界回归](../modules/MaterialShapes/MaterialShapes.Test/RoundedPolygonTest.cs) |
+| 旧 Full 值与显式 1000 DIP | `c6623ea5` 由 [CornerShape](../src/Material3Expressive/Foundation/Interaction/CornerShape.cs) 统一解释旧值。保留普通 50%、分裂按钮外角 100% 和显式绝对长度。15 项形状、5 项时钟检查通过。表盘键盘与调用共 35 个双端样本在原阈值内，Avalonia 图片与改前相同。[旧标签模板](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#表盘与时段的圆形轮廓本轮授权) |
+| 动画的完成帧与倍率来源 | `6517243a` 按两份固定 `SuspendAnimation.kt` 保留完成帧与接续起点的同一时间戳。半速样例理论 140ms 到达，实测下一帧 165ms 完成，接续也从 165ms 开始。6 项通过。更正[根作用域倍率的读取时机](../modules/ComposeAnimation/docs/usage/runtime/overview.md)。 |
+| 重复动画的末端速度与快进 | `004a9ea7` 修复 `GetEndVelocity()` 叠加快进偏移溢出、反向映射与有限总时长取整误差。5 项先失败，修后 21 项通过，保留首轮速度与方向规则。[刻度和总时长](../modules/ComposeAnimation/docs/usage/runtime/animation-specs.md) |
+| 过渡续播和极端倍率 | `45f8d928` 将帧时刻和已播放位置分开保存。修前 50ms 续播退回零，正倍率相乘可变成零或无穷大。6 项先失败，修后计时 23 项、交接 14 项通过，部分重合。明确零才关闭动效，超出可表示时间的无限重复停留在最后可表示的相位。[倍率边界和兼容](../modules/ComposeAnimation/docs/usage/animation-scope.md) |
 
 ### 两条独立修改路径
 
