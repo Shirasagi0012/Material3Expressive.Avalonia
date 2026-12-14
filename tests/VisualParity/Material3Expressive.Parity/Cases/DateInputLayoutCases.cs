@@ -89,7 +89,14 @@ public sealed class DateInputLayoutCases
                     Measurement.Numeric("end", text.Take(editor.SelectionEnd).Count(char.IsDigit), "utf16"),
                     Measurement.Flag("focus", editor.IsFocused),
                     Measurement.Flag("error", MaterialTextField.GetIsError(editor))]);
-                writer.Submit(host.Snapshot($"edit-{i}-{edit}", edit, [point]));
+                var capture = new List<ProbePoint> { point };
+                if (MaterialTextField.GetIsError(editor))
+                {
+                    var message = editor.GetVisualDescendants().OfType<TextBlock>()
+                        .Single(t => t.Text == MaterialTextField.GetErrorMessage(editor));
+                    capture.Add(new("support", "text", null, AvaloniaMeasurements.Geometry(message, host.Window)));
+                }
+                writer.Submit(host.Snapshot($"edit-{i}-{edit}", edit, capture.ToArray()));
             }
             return;
         }

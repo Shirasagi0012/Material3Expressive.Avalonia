@@ -96,6 +96,15 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 
 `Text.kt` 和 `TextAnnotatedStringNode.kt` 在最终测量完成时通知布局。`MaterialTextBlock` 以布局对象与最终尺寸去重，候选试排不会触发 `TextLayoutChanged`。同一约束与策略可复用最终字号；文本、约束或策略变化时重新选择。同步回调提供控件拥有的原生布局及可在后续测量后读取的独立度量。原生 `Layout` 保留 Avalonia 的布局语义。
 
+### 字距与段落宽度（本轮授权）
+
+原实现直接使用原生排版宽度和字形位置。日期输入的中文错误提示两端位置、尺寸、字体和文本均相同，中文和斜线却整体相差一像素。锁定的 [Skiko 构建配置](https://github.com/JetBrains/skiko/blob/v0.152.0-alpha02/skiko/gradle.properties#L13) 指向 Skia `m152-2ca5fe6a81`。[TextLine 构造](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp#L167-L173)为首个非连写片段保留半字距，[对齐处理](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp#L278-L301)在有剩余宽度时重算。固定参考制品中，Roboto 48 px、字距 1.6 px 的 `YYYY/MM/DD` 在宽 319 px 时行首为 0.8 px，再加一像素变为 0。
+
+- [GlyphSpacing](../../Foundation/Typography/GlyphSpacing.cs) 同时供显示、测量、光标、选区及链接使用。保留 [Skia 的七种连写文字](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp#L189-L201)及[字距适用范围](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp#L459-L469)。原生接口只给出字符和双向层级，独立的空格字体段以同层相邻文字判断。混合标点、上下文连写及未安装字体的回退仍需按场景核对。
+- Avalonia 12.1.5 的 `HarfBuzzTextShaper` 将间距加给每个字形，包含硬换行。需要修正时在独占的 `TextRunCache` 上先排不软换行的段落，在断行前更新 advance 及字形度量。最后一次排版保有自身的引用。缓存不跨控件、重排或文本版本共享。LF 不占宽度，CRLF 按参考给 CR 预留一个空格，两个源字符仍共同构成一次原生换行。单独 CR 沿用 Avalonia 的硬换行，避免改变桌面文本的分行与偏移。
+- 固定 Core 的 `LayoutUtils.finalMaxWidth` 对浮点物理宽度向上取整。原生累计的 319.000000238 px 会进位或错误换行。仅在布局取整和分数字距下，把断行上界扩至仍落在同一个 Float 内的范围，318 px 的约束仍触发折行。测量通知直接使用最终段落尺寸，原生 `IsMeasureValid` 在进入测量前已置位，不能用它区分测量与排列。
+- 验证见 `MaterialTextLayoutTests`、`material-text-lines.natural.*`、`material-text-lines.mixed.*` 和两组日期键入回放。需要回退时启用原生行度量或撤回本批的排版、回调和命中改动。嵌入控件与非零额外行距继续使用原生布局。
+
 ### 字符、选区和链接的范围（本轮授权）
 
 固定两仓 `TextLayoutResult.kt` 的查询契约一致。桌面细节按 Core 的 `SkikoParagraph.nonAndroid.kt` 核对。[MaterialTextLayoutEventArgs](MaterialTextLayoutEventArgs.cs) 在最终测量中读取同一组段落度量，补上原生 TextBlock 在 Arrange 才设置的居中、起止和右对齐。原有接口只能取原生行，使用者还要手动把纵坐标转换到裁剪过行距的段落。现在实际行框按物理像素向下取整，文字框按字体段取升降部，选区和光标按行读取。链接沿用整行热区和外部居中偏移，统一截掉合成省略号与不可见行。

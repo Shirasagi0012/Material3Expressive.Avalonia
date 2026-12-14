@@ -52,15 +52,16 @@ class DateInputLayoutCases {
                     }
                 }
                 host.frame(0)
-                fun editors() = buildList<Pair<LayoutCoordinates, SemanticsConfiguration>> {
+                fun locate(match: (SemanticsConfiguration) -> Boolean) = buildList<Pair<LayoutCoordinates, SemanticsConfiguration>> {
                     fun visit(node: Any) {
                         val semantics = cachedSemantics(node)
-                        if (semantics?.contains(SemanticsProperties.EditableText) == true) {
+                        if (semantics != null && match(semantics)) {
                             add((node.javaClass.getMethod("getCoordinates").invoke(node) as LayoutCoordinates) to semantics)
                         } else layoutChildren(node).forEach(::visit)
                     }
                     visit(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")))
                 }
+                fun editors() = locate { it.contains(SemanticsProperties.EditableText) }
                 if (c.edits != null) {
                     for (frame in 1..40) host.frame(frame * 16000L)
                     c.edits.forEachIndexed { i, edit ->
@@ -90,7 +91,14 @@ class DateInputLayoutCases {
                             number("end", selection.end.toDouble(), "utf16"),
                             flag("focus", semantics[SemanticsProperties.Focused]),
                             flag("error", semantics.contains(SemanticsProperties.Error))))
-                        writer.submit(host.snapshot("edit-$i-$edit", edit, listOf(point)))
+                        val points = mutableListOf(point)
+                        semantics.getOrNull(SemanticsProperties.Error)?.let { error ->
+                            val (node, _) = locate {
+                                it.getOrNull(SemanticsProperties.Text)?.singleOrNull()?.text == error
+                            }.single()
+                            points.add(ProbePoint("support", "text", null, probe.geometry(node)))
+                        }
+                        writer.submit(host.snapshot("edit-$i-$edit", edit, points))
                     }
                     return
                 }

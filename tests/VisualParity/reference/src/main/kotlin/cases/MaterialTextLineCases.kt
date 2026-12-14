@@ -18,7 +18,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MaterialTextLineConfig(val text: String, val minLines: Int, val lineHeight: Double? = null,
-    val heightLimit: Double? = null, val rtl: Boolean = false, val topRatio: Float? = null, val trim: String = "Both")
+    val heightLimit: Double? = null, val rtl: Boolean = false, val topRatio: Float? = null, val trim: String = "Both",
+    val fontSize: Float = 16f, val letterSpacing: Float = 0f, val width: Double? = 160.0)
 
 @ParitySuite("material-text-lines")
 class MaterialTextLineCases {
@@ -41,12 +42,13 @@ class MaterialTextLineCases {
         ComposeHost(writer, 240, 160).use { host ->
             host.mount {
                 val font = remember { CaseDefaults.font(writer) }
-                Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = if (c.width == null) Alignment.TopStart else Alignment.TopCenter) {
                     CompositionLocalProvider(LocalLayoutDirection provides if (c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                        Text(c.text, Modifier.width(160.dp).heightIn(max = c.heightLimit?.toFloat()?.dp ?: Dp.Infinity)
+                        val width = c.width?.let { Modifier.width(it.dp) } ?: Modifier
+                        Text(c.text, width.heightIn(max = c.heightLimit?.toFloat()?.dp ?: Dp.Infinity)
                             .background(Color(0xFFD3D3D3)).onGloballyPositioned { height = it.size.height },
                             minLines = minLines, onTextLayout = { layout = it },
-                            style = TextStyle(fontFamily = font, fontSize = 16.sp, letterSpacing = 0.sp, color = Color.Black,
+                            style = TextStyle(fontFamily = font, fontSize = c.fontSize.sp, letterSpacing = c.letterSpacing.sp, color = Color.Black,
                                 lineHeight = c.lineHeight?.toFloat()?.sp ?: TextUnit.Unspecified, lineHeightStyle = lineStyle))
                     }
                 }
@@ -61,6 +63,11 @@ class MaterialTextLineCases {
                     fields.add(number("last", layout.lastBaseline / scale, "dip", definition = "text.last-baseline"))
                     fields.add(number("top", layout.getLineTop(0) / scale, "dip"))
                     fields.add(number("bottom", layout.getLineBottom(layout.lineCount - 1) / scale, "dip"))
+                    if (c.width == null) {
+                        fields.add(number("lineLeft", layout.getLineLeft(0) / scale, "dip"))
+                        fields.add(number("glyphLeft", layout.getBoundingBox(0).left / scale, "dip"))
+                        fields.add(number("paragraphWidth", layout.size.width / scale, "dip"))
+                    }
                 }
                 writer.submit(host.snapshot(id, id, listOf(ProbePoint("text", "text", null, fields))))
             }

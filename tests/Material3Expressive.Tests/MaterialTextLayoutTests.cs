@@ -16,6 +16,128 @@ public class MaterialTextLayoutTests
         Text = text, FontSize = 16, Width = 160, TextWrapping = TextWrapping.Wrap
     };
 
+    // Fixed Skiko, Roboto Regular 48 px: 303 + 10 * spacing. Paragraph widths are whole pixels.
+    [AvaloniaTheory]
+    [InlineData(2f, 323, 1)]
+    [InlineData(-2f, 283, -1)]
+    [InlineData(1.6f, 319, .8)]
+    [InlineData(1.64f, 320, 0)]
+    public void TightLetterSpacingKeepsInkAndHitTestingOnTheSameOrigin(float spacing, int width, double left)
+    {
+        var block = Caption("YYYY/MM/DD");
+        block.FontSize = 48;
+        block.Width = double.NaN;
+        block.LetterSpacing = spacing;
+        var calls = 0;
+        block.TextLayoutChanged += (_, result) => { calls++; Check(result); };
+        block.Measure(Size.Infinity);
+        Assert.Equal(1, calls);
+        Assert.Equal(width, block.DesiredSize.Width);
+        block.Arrange(new Rect(block.DesiredSize));
+        Check(block.ArrangedLayout());
+
+        void Check(MaterialTextLayoutEventArgs result)
+        {
+            Assert.Equal(width, result.Size.Width);
+            Assert.Equal(1, result.LineCount);
+            Assert.False(result.DidOverflowWidth);
+            Assert.Equal(left, result.GetLineBounds(0).Left, 5);
+            Assert.Equal(left, result.GetCursorRect(0).X, 5);
+            var glyph = result.GetBoundingBox(0);
+            Assert.Equal(left, glyph.Left, 5);
+            Assert.Equal(left, Assert.Single(result.GetRangeBounds(0, 1)).Left, 5);
+            Assert.Equal(0, result.GetOffsetForPosition(glyph.Center.WithX(glyph.Center.X - .1)));
+            Assert.Equal(1, result.GetOffsetForPosition(glyph.Center.WithX(glyph.Center.X + .1)));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(318, 2)]
+    [InlineData(319, 1)]
+    [InlineData(320, 1)]
+    public void TightLetterSpacingDoesNotHideRealOverflow(int available, int expectedLines)
+    {
+        var block = Caption("YYYY/MM/DD");
+        block.FontSize = 48;
+        block.Width = available;
+        block.LetterSpacing = 1.6f;
+        block.Measure(Size.Infinity);
+        Assert.Equal(expectedLines, block.TextLayout.TextLines.Count);
+        block.Arrange(new Rect(block.DesiredSize));
+        Assert.Equal(expectedLines, block.TextLayout.TextLines.Count);
+        if (available == 320) Assert.Equal(0, block.ArrangedLayout().GetCursorRect(0).X);
+    }
+
+    [AvaloniaFact]
+    public void IntrinsicParagraphAlignmentUsesTheMeasuredContentWidthDuringTheCallback()
+    {
+        var block = Caption("YYYY/MM/DD\nY");
+        block.FontSize = 48;
+        block.LetterSpacing = 2;
+        block.Width = double.NaN;
+        block.Padding = new Thickness(6);
+        block.TextAlignment = TextAlignment.Center;
+        Rect first = default, second = default;
+        block.TextLayoutChanged += (_, e) =>
+        {
+            first = e.GetBoundingBox(0);
+            second = e.GetLineBounds(1);
+        };
+        block.Measure(new(500, 200));
+        block.Arrange(new Rect(block.DesiredSize));
+        Assert.Equal(335, block.Bounds.Width);
+        Assert.Equal(1, first.Left, 5);
+        Assert.Equal(161.5, second.Center.X, 5);
+        Assert.Equal(first.Left, block.ArrangedLayout().GetBoundingBox(0).Left, 5);
+        Assert.Equal(second.Center.X, block.ArrangedLayout().GetLineBounds(1).Center.X, 5);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("YYYY/MM/DD\nY", 2, 323)]
+    [InlineData("YYYY/MM/DD\nY", -2, 283)]
+    [InlineData("YYYY/MM/DD  \nY", 2, 351)]
+    [InlineData("YYYY/MM/DD\r\nY", 2, 337)]
+    [InlineData("YYYY/MM/DD\r\nY", 0, 315)]
+    [InlineData("YYYY/MM/DD\r\nY", -2, 293)]
+    public void HardBreakSeparatesParagraphsAndPreservesSpaces(string text, int spacing, int width)
+    {
+        var block = Caption(text);
+        block.FontSize = 48;
+        block.Width = double.NaN;
+        block.LetterSpacing = spacing;
+        block.Measure(Size.Infinity);
+        Assert.Equal(width, block.DesiredSize.Width);
+        block.Arrange(new Rect(block.DesiredSize));
+        var layout = block.ArrangedLayout();
+        Assert.Equal(2, layout.LineCount);
+        Assert.Equal(text.IndexOfAny(['\r', '\n']), layout.GetLineEnd(0));
+        Assert.Equal(10, layout.GetLineEnd(0, visibleEnd: true));
+        Assert.Equal(text.IndexOf('\n') + 1, layout.GetLineStart(1));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("سلام", 0)]
+    [InlineData("سلام علیکم", 0)]
+    [InlineData("سلام 12", 2)]
+    [InlineData("X Yسلام!", 4)]
+    public void CursiveRunsKeepTheirConnectionsAndAdjacentDigitsKeepTheirSpacing(string text, int spaced)
+    {
+        var block = Caption(text);
+        block.FontSize = 48;
+        block.Width = double.NaN;
+        block.Measure(Size.Infinity);
+        var natural = block.TextLayout.Width;
+        foreach (var spacing in new[] { 2, -2, 0 })
+        {
+            block.LetterSpacing = spacing;
+            block.Measure(Size.Infinity);
+            var expected = natural + spacing * spaced;
+            Assert.Equal(expected, block.TextLayout.Width, 5);
+            block.Arrange(new Rect(block.DesiredSize));
+            Assert.Equal(expected, block.TextLayout.Width, 5);
+        }
+    }
+
     [AvaloniaFact]
     public void EmptyCenteredParagraphHasAnInsertionPointButNoSelectableCharacters()
     {

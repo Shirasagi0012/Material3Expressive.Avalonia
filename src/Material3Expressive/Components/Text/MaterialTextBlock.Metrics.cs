@@ -42,10 +42,22 @@ public partial class MaterialTextBlock
         {
             // Like SkikoParagraph, impose MaxLines first. Clip is a paint constraint.
             _constraint = original.WithHeight(double.PositiveInfinity);
+            // TextFormatter compares double advances while SkParagraph wraps at float
+            // precision. Admit exactly the interval that still rounds to this pixel width.
+            if (UseLayoutRounding && !double.IsInteger(LetterSpacing * scale) && TextWrapping != TextWrapping.NoWrap &&
+                (float)(original.Width * scale) is > 0 and < float.MaxValue)
+            {
+                var px = (float)(original.Width * scale);
+                var upper = Math.BitDecrement(((double)px + MathF.BitIncrement(px)) / (2 * scale));
+                _constraint = _constraint.WithWidth(Math.Max(original.Width, upper));
+            }
             var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
             var trimming = TextTrimming == TextTrimming.CharacterEllipsis
                 ? new ParagraphEllipsis(GetMaxSizeFromConstraint().Width)
                 : TextTrimming;
+            var adjust = _textRuns is { Count: > 0 }
+                ? _textRuns.Any(run => GlyphSpacing.NeedsAdjustment(run.Text.Span, LetterSpacing))
+                : GlyphSpacing.NeedsAdjustment(text.AsSpan(), LetterSpacing);
             var layout = Format();
             var overrides = !empty && _textRuns is not { Count: > 0 } && text is not null
                 ? FallbackWeights.Resolve(layout, text, null, typeface, [])
@@ -58,17 +70,30 @@ public partial class MaterialTextBlock
 
             TextLayout Format(IReadOnlyList<Avalonia.Utilities.ValueSpan<TextRunProperties>>? styles = null)
             {
-                if (styles is null && trimming == TextTrimming) return base.CreateTextLayout(text);
+                if (!adjust && styles is null && trimming == TextTrimming) return base.CreateTextLayout(text);
                 var size = GetMaxSizeFromConstraint();
                 var alignment = IsMeasureValid ? TextAlignment : TextAlignment.Left;
-                if (_textRuns is not { Count: > 0 })
-                    return new TextLayout(text, typeface, FontSize, Foreground, alignment, TextWrapping, trimming,
-                        TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
-                        FontFeatures, styles);
-                var defaults = new GenericTextRunProperties(typeface, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
-                var paragraph = new GenericTextParagraphProperties(FlowDirection, alignment, true, false,
-                    defaults, TextWrapping, LineHeight, 0, LetterSpacing);
-                return new TextLayout(new InlinesTextSource(_textRuns), paragraph, trimming, size.Width, size.Height, MaxLines);
+                if (!adjust) return Layout(TextWrapping, trimming, size, null);
+
+                // This private cache is built with unsplit runs, corrected once, then
+                // read by the actual line breaker. No shared or published glyph is edited.
+                using var cache = new TextRunCache();
+                using var shaped = Layout(TextWrapping.NoWrap, TextTrimming.None, Size.Infinity, cache);
+                GlyphSpacing.Adjust(shaped);
+                return Layout(TextWrapping, trimming, size, cache);
+
+                TextLayout Layout(TextWrapping wrap, TextTrimming trim, Size constraint, TextRunCache? cache)
+                {
+                    if (_textRuns is not { Count: > 0 })
+                        return new TextLayout(text, typeface, FontSize, Foreground, alignment, wrap, trim,
+                            TextDecorations, FlowDirection, constraint.Width, constraint.Height, LineHeight, LetterSpacing,
+                            MaxLines, FontFeatures, styles, cache);
+                    var defaults = new GenericTextRunProperties(typeface, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
+                    var paragraph = new GenericTextParagraphProperties(FlowDirection, alignment, true, false,
+                        defaults, wrap, LineHeight, 0, LetterSpacing);
+                    return new TextLayout(new InlinesTextSource(_textRuns), paragraph, trim, constraint.Width, constraint.Height,
+                        MaxLines, cache);
+                }
             }
 
             var boxes = MeasureLines(layout, scale, empty);
@@ -82,7 +107,7 @@ public partial class MaterialTextBlock
             {
                 var count = Math.Max(1, Array.FindIndex(boxes, line => line.Bottom > original.Height));
                 // Let Avalonia collapse its own last visible line at the equivalent native boundary.
-                _constraint = original.WithHeight(boxes[count].NativeTop);
+                _constraint = _constraint.WithHeight(boxes[count].NativeTop);
                 layout.Dispose();
                 layout = Format(overrides);
                 boxes = MeasureLines(layout, scale, empty);
@@ -104,6 +129,13 @@ public partial class MaterialTextBlock
         // Avalonia caches paragraph width before the vertical truncation pass.
         if (TextTrimming == TextTrimming.CharacterEllipsis && TextLayout.TextLines[^1] is { HasCollapsed: true } last)
             measured = measured.WithWidth(measured.Width + Math.Max(0, last.WidthIncludingTrailingWhitespace - TextLayout.WidthIncludingTrailingWhitespace));
+        // Compose sizes a paragraph by rounding *float physical pixels* up. A sum of
+        // double advances such as 319.000000238 would otherwise add an entire pixel.
+        if (UseLayoutRounding)
+        {
+            var scale = LayoutHelper.GetLayoutScale(this);
+            measured = measured.WithWidth(MathF.Ceiling((float)(measured.Width * scale)) / scale);
+        }
         return measured.WithHeight(measured.Height - TextLayout.Height + ParagraphHeight);
     }
 
@@ -122,13 +154,21 @@ public partial class MaterialTextBlock
             VerticalAlignment.Bottom => shift,
             _ => 0
         });
+        var scale = LayoutHelper.GetLayoutScale(this);
+        var width = ParagraphWidth(TextLayout.MaxWidth, scale);
         for (var i = 0; i < _boxes.Length; i++)
         {
             var line = TextLayout.TextLines[i];
             var box = _boxes[i];
-            DrawLine(line, context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
+            var x = origin.X + GlyphSpacing.LineShift(line, TextLayout.LetterSpacing, width, scale);
+            DrawLine(line, context, new Point(x, y + box.Top + box.DrawBaseline - line.Baseline));
         }
     }
+
+    internal double ParagraphWidth(double width, double scale) =>
+        TextWrapping == TextWrapping.NoWrap && TextTrimming == TextTrimming.None
+            ? Math.Max(width, MathF.Ceiling((float)(TextLayout.WidthIncludingTrailingWhitespace * scale)) / scale)
+            : width;
 
     // SkikoParagraphBuilder.toSkDecorationStyle sets gaps=false. Avalonia
     // TextDecoration.Draw always skips ink. Reuse the original shaped glyphs
