@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DemoLinks.Children.AddRange(DemoWindows.Buttons(this));
         InitializeScaffold();
         InitializeRailDiagnostics();
     }

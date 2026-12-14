@@ -23,46 +23,10 @@
         </m3:ModalWideNavigationRail>
         <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="16" Margin="32" Background="White">
+                <TextBlock Text="Open a demo window" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+                <WrapPanel x:Name="DemoLinks" ItemSpacing="12" LineSpacing="12" />
                 <local:TextSamples />
                 <local:FloatingActionButtonSamples />
-                <Button Content="Inset focus ring demo" Click="{x:Static local:DemoWindows.InsetFocusRing}" HorizontalAlignment="Left" />
-                <Button Content="TextField demo" Click="{x:Static local:DemoWindows.TextField}" HorizontalAlignment="Left" />
-                <Button Content="Layout density demo" Click="{x:Static local:DemoWindows.CompactDensity}" HorizontalAlignment="Left" />
-                <Button Content="Date / time pickers" Click="{x:Static local:DemoWindows.DateTimePicker}" HorizontalAlignment="Left" />
-                <Button Content="Docked search" Click="{x:Static local:DemoWindows.SearchBar}" HorizontalAlignment="Left" />
-                <Button Content="Search popup" Click="{x:Static local:DemoWindows.ExpandedSearchBar}" HorizontalAlignment="Left" />
-                <Button Content="Search popup with gap" Click="{x:Static local:DemoWindows.SearchBarGap}" HorizontalAlignment="Left" />
-                <Button Content="Full-screen search" Click="{x:Static local:DemoWindows.FullScreenSearch}" HorizontalAlignment="Left" />
-                <Button Content="Search app bar" Click="{x:Static local:DemoWindows.SearchAppBar}" HorizontalAlignment="Left" />
-                <Button Content="Contained search" Click="{x:Static local:DemoWindows.ContainedSearch}" HorizontalAlignment="Left" />
-                <Button Content="Navigation drawers" Click="{x:Static local:DemoWindows.NavigationDrawer}" HorizontalAlignment="Left" />
-                <Button Content="Swipe to dismiss" Click="{x:Static local:DemoWindows.SwipeToDismiss}" HorizontalAlignment="Left" />
-                <Button Content="SecureTextField demo" Click="{x:Static local:DemoWindows.SecureTextField}" HorizontalAlignment="Left" />
-                <Button Content="NumericUpDown demo" Click="{x:Static local:DemoWindows.NumericUpDown}" HorizontalAlignment="Left" />
-                <Button Content="RepeatButton demo" Click="{x:Static local:DemoWindows.RepeatButton}" HorizontalAlignment="Left" />
-                <Button Content="HyperlinkButton demo" Click="{x:Static local:DemoWindows.HyperlinkButton}" HorizontalAlignment="Left" />
-                <Button Content="DropDownButton demo" Click="{x:Static local:DemoWindows.DropDownButton}" HorizontalAlignment="Left" />
-                <Button Content="ButtonGroup demo" Click="{x:Static local:DemoWindows.ButtonGroup}" HorizontalAlignment="Left" />
-                <Button Content="Interactive surfaces" Click="{x:Static local:DemoWindows.Surface}" HorizontalAlignment="Left" />
-                <Button Content="GroupBox demo" Click="{x:Static local:DemoWindows.GroupBox}" HorizontalAlignment="Left" />
-                <Button Content="Expander demo" Click="{x:Static local:DemoWindows.Expander}" HorizontalAlignment="Left" />
-                <Button Content="Menu bar demo" Click="{x:Static local:DemoWindows.MenuBar}" HorizontalAlignment="Left" />
-                <Button Content="TabRow demo" Click="{x:Static local:DemoWindows.TabRow}" HorizontalAlignment="Left" />
-                <Button Content="Progress Indicator demo" Click="{x:Static local:DemoWindows.ProgressIndicator}" HorizontalAlignment="Left" />
-                <Button Content="Loading Indicator demo" Click="{x:Static local:DemoWindows.LoadingIndicator}" HorizontalAlignment="Left" />
-                <Button Content="Pull to refresh indicators" Click="{x:Static local:DemoWindows.PullToRefresh}" HorizontalAlignment="Left" />
-                <Button Content="Multi-aspect carousel" Click="{x:Static local:DemoWindows.Carousel}" HorizontalAlignment="Left" />
-                <Button Content="Scroll fields" Click="{x:Static local:DemoWindows.ScrollField}" HorizontalAlignment="Left" />
-                <Button Content="List items demo" Click="{x:Static local:DemoWindows.ListItem}" HorizontalAlignment="Left" />
-
-                <Button Content="FloatingToolbar demo" Click="{x:Static local:DemoWindows.FloatingToolbar}" HorizontalAlignment="Left" />
-                <Button Content="ScrollBar demo" Click="{x:Static local:DemoWindows.ScrollBar}" HorizontalAlignment="Left" />
-                <Button Content="AlertDialog demo" Click="{x:Static local:DemoWindows.AlertDialog}" HorizontalAlignment="Left" />
-                <Button Content="Picker dialogs demo" Click="{x:Static local:DemoWindows.PickerDialog}" HorizontalAlignment="Left" />
-                <Button Content="Menu / DropdownMenu demo" Click="{x:Static local:DemoWindows.Menu}" HorizontalAlignment="Left" />
-                <Button Content="Bitmap / vector icons" Click="{x:Static local:DemoWindows.Icon}" HorizontalAlignment="Left" />
-                <Button Content="CommandBar demo" Click="{x:Static local:DemoWindows.CommandBar}" HorizontalAlignment="Left" />
-                <Button Content="ComboBox demo" Click="{x:Static local:DemoWindows.ComboBox}" HorizontalAlignment="Left" />
                 <TextBlock Text="Buttons and toggle buttons" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <WrapPanel>
                     <Button Content="Save" Margin="0,0,12,0" />
@@ -120,13 +84,6 @@
                         </m3:SegmentedButtonIcon.InactiveContent>
                     </m3:SegmentedButtonIcon>
                 </StackPanel>
-                <Button Content="Adaptive panes" Click="{x:Static local:DemoWindows.AdaptivePanes}" HorizontalAlignment="Left" />
-                <Button Content="Adaptive navigation scenes" Click="{x:Static local:DemoWindows.PaneScenes}" HorizontalAlignment="Left" />
-                <Button Content="Adaptive navigation" Click="{x:Static local:DemoWindows.AdaptiveNavigation}" HorizontalAlignment="Left" />
-                <Button Content="AppBar demo" Click="{x:Static local:DemoWindows.AppBar}" HorizontalAlignment="Left" />
-                <Button Content="Tooltip demo" Click="{x:Static local:DemoWindows.Tooltip}" HorizontalAlignment="Left" />
-                <Button Content="Drag handle demo" Click="{x:Static local:DemoWindows.DragHandle}" HorizontalAlignment="Left" />
-                <Button Content="Snackbar demo" Click="{x:Static local:DemoWindows.Snackbar}" HorizontalAlignment="Left" />
                 <TextBlock Text="Chip" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <WrapPanel>
                     <m3:AssistChip Content="Add to calendar" Margin="0,0,12,0" LeadingIcon="{m3:Symbol CalendarMonth}" />

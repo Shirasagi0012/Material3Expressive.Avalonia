@@ -15,6 +15,11 @@ public partial class SelectionSamples : StackPanel
 
     private readonly HoverPreview _selectionHover;
 
+    private void OnStrokeSample(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is Window owner) new CheckBoxStrokeDemo().Show(owner);
+    }
+
     private void OnSelectionHoverPreview(object? sender, RoutedEventArgs e) =>
         _selectionHover.Toggle((MaterialInteractionSource)Resources["SelectionPreviewSource"]!);
 
