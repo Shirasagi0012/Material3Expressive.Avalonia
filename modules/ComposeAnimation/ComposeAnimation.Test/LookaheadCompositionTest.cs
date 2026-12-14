@@ -177,6 +177,84 @@ public class LookaheadCompositionTest
         Assert.Null(position.RenderTransform);
     });
 
+    [Theory]
+    [InlineData(true, HorizontalAlignment.Stretch, VerticalAlignment.Stretch)]
+    [InlineData(true, HorizontalAlignment.Center, VerticalAlignment.Bottom)]
+    [InlineData(false, HorizontalAlignment.Right, VerticalAlignment.Top)]
+    public Task DecoratedTargetMatchesTheNativePresenter(bool round, HorizontalAlignment horizontal,
+        VerticalAlignment vertical) => OnUi(() =>
+    {
+        AnimatedContentSize Create() => new()
+        {
+            Content = new Border { Width = 80, Height = 40, UseLayoutRounding = round },
+            HorizontalContentAlignment = horizontal, VerticalContentAlignment = vertical,
+            Padding = new Thickness(4.4, 6.6, 9.4, 10.6), BorderThickness = new Thickness(1.4, 1.6, 2.4, 2.6),
+            UseLayoutRounding = round, ContentAlignment = VisibilityAlignment.BottomEnd
+        };
+        var actual = Create();
+        var reference = Create();
+        var window = new AnimationTestWindow { Width = 500, Height = 400, Content = reference };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var native = (Border)reference.Content!;
+            var expected = new Rect(native.TranslatePoint(default, reference)!.Value, native.Bounds.Size);
+            using var f = new Fixture(actual);
+            var child = (Border)actual.Content!;
+            Assert.Equal(reference.DesiredSize, actual.DesiredSize);
+            Assert.Equal(expected, f.Root.Snapshot!.Results[child].Bounds);
+            Assert.Equal(expected, new Rect(f.Position(child), child.Bounds.Size));
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task EmptyDecoratedTargetIncludesChromeAndRequiresANativeBoundaryForTemplates() => OnUi(() =>
+    {
+        var host = new AnimatedContentSize
+        {
+            Padding = new Thickness(7, 12), BorderThickness = new Thickness(3), UseLayoutRounding = false
+        };
+        var available = new Size(16, 100);
+        Assert.Equal(new Size(16, 30), new LookaheadLayoutBuilder().Measure(host, available));
+        host.Template = null;
+        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder().Measure(host, available));
+    });
+
+    [Fact]
+    public Task DecoratedContentRetainsTheTargetPresenterDuringFlight() => OnUi(() =>
+    {
+        var leaf = new Border { Width = 80, Height = 40, UseLayoutRounding = false };
+        var child = new LookaheadPosition { Child = leaf, AnimationSpec = Tween<Point>(100), UseLayoutRounding = false };
+        var host = new AnimatedContentSize
+        {
+            Content = child, AnimationSpec = Tween<Size>(200), UseLayoutRounding = false,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            ContentAlignment = VisibilityAlignment.Center, Padding = new Thickness(10), BorderThickness = new Thickness(2)
+        };
+        using var f = new Fixture(host);
+        Assert.Equal(new Size(104, 64), host.Bounds.Size);
+        host.Padding = new Thickness(30, 20, 10, 5);
+        host.BorderThickness = new Thickness(4, 2);
+        leaf.Width = 200;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(new Size(248, 69), snapshot.Results[host].Bounds.Size);
+        Assert.Equal(new Rect(34, 22, 200, 40), snapshot.Results[child].Bounds);
+        f.Step(16); f.Step(50);
+        Assert.Equal(new Size(140, 65.25), host.Bounds.Size);
+        Assert.Equal(new Size(200, 40), leaf.Bounds.Size);
+        Assert.Equal(new Point(23, 17), f.Position(child));
+        f.Step(50);
+        Assert.Equal(new Point(34, 22), f.Position(child));
+        f.Step(100);
+        Assert.Equal(snapshot.Results[host].Bounds.Size, host.Bounds.Size);
+        Assert.Equal(snapshot.Results[child].Bounds.TopLeft, f.Position(child));
+        Assert.Same(snapshot, f.Root.Snapshot);
+    });
+
     [Fact]
     public Task AnimatedContentSize_TemplateBridge_CompensatesAlignmentWhileParentContinuesResizing() => OnUi(() =>
     {

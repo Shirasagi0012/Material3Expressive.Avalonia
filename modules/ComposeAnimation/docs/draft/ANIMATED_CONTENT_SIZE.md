@@ -100,7 +100,7 @@ Avalonia 没有直接对应 Compose Modifier.Node.onReset 的通用回收回调�
 ```
 
 该路径使用独立预测的内容目标尺寸，并用目标约束测量真实内容；内容仍不按动画宽度逐帧重排。
-目前限定默认模板、直接 Control 内容、内部 Stretch 对齐、无 Padding/BorderThickness/ContentTemplate。
+草案阶段限定默认模板、直接 Control 内容、内部 Stretch 对齐、无 Padding/BorderThickness/ContentTemplate。后来接入的装饰与对齐见[现行约定](../usage/components/animated-content-size.md#在预布局中使用装饰本轮授权)。
 后代须是协作节点或固定尺寸整体叶节点，不支持的结构明确报错。协议和支持范围仍可能变化。
 这些限制只属于实验路径，不能外推为普通 AnimatedContentSize 的限制。
 完整说明见 [协作式 Lookahead 实验](LOOKAHEAD_EXPERIMENT.md)。
