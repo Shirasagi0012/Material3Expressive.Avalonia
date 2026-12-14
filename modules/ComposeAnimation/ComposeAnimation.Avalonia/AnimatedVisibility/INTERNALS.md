@@ -65,6 +65,12 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
 - Native `IsVisible=false` immediately ends presentation. Source and content/template replacement
   reset the presentation; control-template replacement keeps its scope and motion. Existing environment
   rebuild/drain recovery continues through `ScopeResumeBinding`.
+- A hidden ancestor prevents measurement without changing the host's own `IsVisible`.
+  Initial and target layout reservations keep that presentation alive until measurement supplies the
+  endpoints. Once the last real animation finishes they no longer poll the frame clock. Releasing
+  the reservation, registering a channel, or changing a target requests a new frame. A caller's
+  `BeginPreparation()` and active siblings still advance normally. This Avalonia-only distinction
+  avoids a busy loop when selecting a result hides a search pane in the same event.
 - Deferred pending visibility prepares content and participates in state mapping. MutableTransform
   manual handoff, veil effects and the upstream initial-value-animation retention facility remain absent.
   SharedTransition capture/rendering support is unchanged.

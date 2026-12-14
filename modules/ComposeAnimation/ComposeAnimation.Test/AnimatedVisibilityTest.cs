@@ -70,6 +70,54 @@ public class AnimatedVisibilityTest
     private static EnterExitLayout Layer(AnimatedVisibility host)
         => host.GetVisualDescendants().OfType<EnterExitLayout>().First();
 
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    public Task HiddenParentWaitsForLayoutWithoutPumpingFrames(bool initiallyHidden, double scale) => OnUi(() =>
+    {
+        using var frames = new ManualFrameSource();
+        var host = Host();
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        var parent = new Border { Child = host, IsVisible = !initiallyHidden };
+        var window = new AnimationTestWindow(frames) { Content = parent, Width = 220, Height = 160 };
+        window.AnimationRoot.DurationScale = scale;
+        try
+        {
+            window.Show();
+            void Settle()
+            {
+                for (int i = 0; i < 6; ++i)
+                {
+                    window.UpdateLayout();
+                    frames.Pump(TimeSpan.FromMilliseconds(100));
+                }
+                Assert.Equal(0, frames.PendingFrameCount);
+                Assert.Null(window.AnimationRoot.Diagnostics.LastError);
+            }
+
+            if (!initiallyHidden)
+            {
+                Settle();
+                Assert.True(host.IsIdle);
+                parent.IsVisible = false;
+                host.Visible = false;
+            }
+            Settle();
+            Assert.True(host.Scope!.Transition.IsPreparing);
+            Assert.True(host.IsContentPresent);
+            Assert.False(host.IsIdle);
+
+            parent.IsVisible = true;
+            Settle();
+            Assert.True(host.IsIdle);
+            Assert.Equal(initiallyHidden, host.IsContentPresent);
+            Assert.Equal(initiallyHidden, host.TargetVisible);
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task EnterInterruptedByExitNone_UsesDefaultSpringsAndPivotFractions() => OnUi(() =>
     {

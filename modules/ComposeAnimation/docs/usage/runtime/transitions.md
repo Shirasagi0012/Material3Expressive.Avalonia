@@ -377,6 +377,16 @@ transition.UpdateTarget(true);
 - 取消 `RunAsync` **不会**替你释放租约——务必用 `using`/`finally`，否则过渡会一直停留在 `IsPreparing`。
 - 控件层的可见性/共享元素过渡正是用它在内容测量前保留呈现，见 [AnimatedVisibility](../components/animated-visibility.md) 与 [SharedTransition](../components/shared-transition.md)。
 
+#### 只等待测量时的帧请求（本轮授权）
+
+布局保留呈现是 Avalonia 的适配。原先所有准备工作都会持续请求帧。在 Reply 中打开搜索结果时，
+列表祖先先隐藏，退出动画需要的布局暂时无法进行，窗口仍会空转。现在首测和目标重测由布局释放
+内部租约，再唤醒下一帧。等待期间仍有 `IsPreparing`，已经运行的其他通道可以完成。重新显示后按
+原时钟继续。公共 `BeginPreparation()` 仍持续推进时钟，原有调用无需变更。若自定义代码曾借隐藏
+宿主的布局等待取得重复帧，应直接使用作用域的帧等待接口。回退可将两个内部申请点改回普通租约，
+代价是隐藏期间仍会占用时钟。验证见 `HiddenParentWaitsForLayoutWithoutPumpingFrames` 和
+`LayoutWaitLetsSiblingsRunAndRestartsWhenReleased`。
+
 ### 调试整棵树：`DurationScale`
 
 ```csharp

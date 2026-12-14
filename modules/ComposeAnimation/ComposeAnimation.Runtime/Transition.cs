@@ -137,11 +137,17 @@ public abstract class Transition : ObservableObject, IDisposable
     /// Disposal and entering manual seeking revoke outstanding leases. A delayed callback must
     /// check IsActive before installing its results. Acquisition during seeking is not supported.
     /// </summary>
-    public TransitionPreparationLease BeginPreparation()
+    public TransitionPreparationLease BeginPreparation() => BeginPreparation(requiresFrames: true);
+
+    // Measurement, not a clock tick, supplies the missing endpoints. A hidden ancestor
+    // can defer this indefinitely. Releasing the lease always requests a fresh pulse.
+    internal TransitionPreparationLease BeginLayoutPreparation() => BeginPreparation(requiresFrames: false);
+
+    private TransitionPreparationLease BeginPreparation(bool requiresFrames)
     {
         VerifyAccess();
         if (IsSeeking) throw new InvalidOperationException("Preparation cannot begin during manual seeking.");
-        var lease = new TransitionPreparationLease(this);
+        var lease = new TransitionPreparationLease(this, requiresFrames);
         Mutate(() =>
         {
             if (!lease.IsActive) return;
@@ -155,7 +161,7 @@ public abstract class Transition : ObservableObject, IDisposable
     internal TransitionPreparationLease BeginRuntimeRetention()
     {
         VerifyAccess();
-        var lease = new TransitionPreparationLease(this, runtime: true);
+        var lease = new TransitionPreparationLease(this, requiresFrames: true);
         Mutate(() => { if (!lease.IsActive || IsSeeking) { lease.Revoke(); return; } _runtimeRetentions.Add(lease); });
         return lease;
     }
@@ -238,7 +244,7 @@ public abstract class Transition : ObservableObject, IDisposable
             (frame, active) =>
             {
                 if (!IsSeeking && !_disposed) OnFrame(frame, scope.EffectiveDurationScale);
-                if (HasWork) active.RequestFrame();
+                if (NeedsAnotherFrame) active.RequestFrame();
             },
             _ =>
             {
@@ -297,6 +303,13 @@ public abstract class Transition : ObservableObject, IDisposable
     }
 
     private static readonly PropertyChangedEventArgs PlayTimeChangedArgs = new(nameof(PlayTime));
+
+    // A state difference still visible after Pulse can be held solely by a layout lease.
+    // State mutations set _updateChildrenNeeded. Live siblings and caller-owned preparations
+    // must continue even if another branch is waiting for its first measure.
+    private bool NeedsAnotherFrame => !IsSeeking && (_updateChildrenNeeded || _runtimeRetentions.Count != 0 ||
+        !AllAnimationsFinished() || _preparations.Any(lease => lease.RequiresFrames) ||
+        _transitions.Any(child => child.NeedsAnotherFrame));
 
     private bool AllAnimationsFinished()
     {

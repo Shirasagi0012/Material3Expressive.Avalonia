@@ -111,7 +111,7 @@ internal sealed class EnterExitMotion : IDisposable
         try
         {
             if (!Transition.IsSeeking && _configurationPreparation?.IsActive != true)
-                _configurationPreparation = Scope.BeginPreparation();
+                _configurationPreparation = Transition.BeginLayoutPreparation();
             MeasureInvalidated?.Invoke();
         }
         finally

@@ -32,7 +32,7 @@ public sealed class AnimatedVisibilityScope
     {
         Transition = transition;
         // A scope created by a manual seek is a preview and must not acquire preparation.
-        _initialLayoutPreparation = transition.IsSeeking ? null : transition.BeginPreparation();
+        _initialLayoutPreparation = transition.IsSeeking ? null : transition.BeginLayoutPreparation();
     }
 
     /// <summary>
