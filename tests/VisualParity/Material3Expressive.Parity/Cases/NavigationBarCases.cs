@@ -151,11 +151,7 @@ public sealed class NavigationBarCases
         {
             this.host = host; this.config = config;
             SetTheme(config.Dark);
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             icon = new BarMarker(config.IconWidth, config.IconHeight, icon: true);
             label = new BarMarker(config.LabelWidth, config.LabelHeight);
             Item = new NavigationBarItem { Icon = icon, Label = config.Labels == "none" ? null : label,

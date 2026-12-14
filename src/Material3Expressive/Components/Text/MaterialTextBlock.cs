@@ -211,7 +211,7 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
             {
                 _reportedLayout = layout;
                 _reportedSize = size;
-                changed(this, new MaterialTextLayoutEventArgs(this, size, _boxes));
+                changed(this, new MaterialTextLayoutEventArgs(this, size, _boxes, measuring: true));
             }
         }
         return measured;

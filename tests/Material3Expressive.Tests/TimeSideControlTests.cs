@@ -48,6 +48,72 @@ public sealed class TimeSideControlTests
     }
 
     [AvaloniaTheory]
+    [InlineData("dial", "PART_HourSelector")]
+    [InlineData("input", "PART_HourInput")]
+    [InlineData("scroll", "PART_HourScroll")]
+    public void ReplacingModeContentKeepsTheActiveTimeControl(string entry, string part)
+    {
+        TemplatedControl picker = entry switch { "dial" => new TimePicker(), "input" => new TimeInput(), _ => new TimeScroll() };
+        picker.SetValue(TimePicker.VariantProperty, TimePickerVariant.Vibrant);
+        picker.SetValue(TimePicker.LayoutProperty, TimePickerLayout.Vertical);
+        var previous = new Button();
+        var next = new Button();
+        picker.SetValue(TimePicker.ToggleProperty, previous);
+        var window = Show(picker);
+        try
+        {
+            Control Hour() => picker.GetVisualDescendants().OfType<Control>().Single(c => c.Name == part);
+            var field = Hour();
+            picker.SetValue(TimePicker.ToggleProperty, next);
+            Flush(window);
+            Assert.Same(field, Hour());
+            Assert.Null(previous.GetVisualParent());
+            Assert.Null(previous.Parent);
+            Assert.Contains(next, picker.GetVisualDescendants());
+
+            picker.SetValue(TimePicker.LayoutProperty, entry == "dial"
+                ? TimePickerLayout.Automatic
+                : TimePickerLayout.Horizontal);
+            if (entry == "scroll") picker.SetValue(TimePicker.VariantProperty, TimePickerVariant.Standard);
+            Flush(window);
+            Assert.Same(field, Hour());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ChangingModeDataAndTemplateDoesNotCommitAnUnrelatedDraftOrMoveFocus()
+    {
+        var picker = new TimeInput { Variant = TimePickerVariant.Vibrant, SelectedTime = new TimeOnly(2, 30),
+            ToggleTemplate = new FuncDataTemplate<object?>((_, _) => new Border()) };
+        var window = Show(picker);
+        try
+        {
+            var hour = picker.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "PART_HourInput");
+            Assert.True(hour.Focus());
+            hour.Text = "1";
+            hour.SelectAll();
+            picker.Toggle = "Mode";
+            var replacement = new Button();
+            picker.ToggleTemplate = new FuncDataTemplate<object?>((_, _) => replacement);
+
+            Assert.Equal(2, picker.SelectedTime.Hour);
+            Assert.True(hour.IsFocused);
+            Flush(window);
+            Assert.Equal(1, picker.SelectedTime.Hour);
+            Assert.Equal("1", hour.SelectedText);
+            Assert.True(hour.IsFocused);
+            Assert.Equal("Mode", replacement.DataContext);
+            picker.Toggle = null;
+            Flush(window);
+            Assert.Null(replacement.DataContext);
+            Assert.Contains(replacement, picker.GetVisualDescendants());
+            Assert.True(hour.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false, false)]
     [InlineData(false, true, false)]
     [InlineData(true, false, false)]

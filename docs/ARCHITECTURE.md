@@ -121,6 +121,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **应用默认排版**：非 Popup 的 TopLevel 使用 BodyLarge 派生样式，将行高覆盖为自动值，允许普通文字随原生字号变化重新测量。显式角色及组件提供的 Token 行高保持不变，适配边界见 [DECISIONS §40](DECISIONS.md#40-应用默认排版使用自动行高)。
 - **默认值级联**：容器上的 `MaterialText.Style` 只为有值的字段提供原生继承属性。部分样式可覆盖单个字段，清空字段后恢复祖先值。见[排版优先级](../src/Material3Expressive/Foundation/Typography/README.md#选择合并和优先级)。
 - **单位换算**：排版配置统一以设备独立像素存储，比例缩放与相对单位在解析消费点执行换算，不替换原生文本排版引擎。
+- **字距与分行**　[GlyphSpacing](../src/Material3Expressive/Foundation/Typography/GlyphSpacing.cs) 在硬换行与连写片段需要更正时为显示段落和编辑器准备原生字形。每次排版独占一份缓存，按段落绝对起点写入。 [显示与命中](../src/Material3Expressive/Components/Text/INTERNALS.md#字距与段落宽度本轮授权) · [编辑与遮蔽](../src/Material3Expressive/Components/TextField/INTERNALS.md#连写与显示坐标本轮授权)
 - **段落度量**　[ParagraphLine](../src/Material3Expressive/Foundation/Typography/ParagraphLine.cs) 在物理像素下计算塑形段的原生行位置、目标行框和绘制基线。文字控件负责测量、绘制和交互，编辑器负责把需要的行框写入原生布局。角色行高及独立行高的范围见 [§54](DECISIONS.md#54-排版角色的行距继承本轮授权)。
 - **字形与字素**　[GlyphCluster](../src/Material3Expressive/Foundation/Typography/GlyphCluster.cs) 保留塑形后原有的字形顺序和字节比例，供编辑器着色和段落查询共用。[GraphemeBounds](../src/Material3Expressive/Foundation/Typography/GraphemeBounds.cs) 按 UTF-16 来源组合可见的完整字素。密码投影只传显示字形，不向排版层提供原文。
 - **文字基线**：自定义槽根通过 `MaterialTextBaseline.First/Last` 发布相对自身顶边、排除 Margin 的 DIP 基线，供 Snackbar / RichTooltip 消费；属性不继承，变化使祖先重新测量。共享读取器处理显式值、原生文字、内容呈现器及内部可选提供接口；BadgedBox 通过该接口仅转发锚点的测量基线。显式覆盖优先，不推断任意容器内部布局。用法见 [Typography](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
@@ -141,8 +142,9 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity 的绘制代码需要重算快照。
 在画刷属性改变时用 [BrushSnapshotObserver.Track](../src/Material3Expressive/Foundation/Rendering/BrushSnapshotObserver.cs)
-替换纯色画刷的弱订阅，回调重新计算有效颜色或调用 InvalidateVisual。复制渐变参数时传入
-`includeGradient: true` 同时跟踪渐变点、集合与变换。原生绘制直接传递画刷时无需额外监听。
+替换纯色画刷的弱订阅，回调重新计算有效颜色或调用 InvalidateVisual。复制渐变或平铺参数时传入
+`includePatterns: true` 同时跟踪渐变点、集合、变换和画笔源属性。源对象内部的任意子树变化不在快照订阅范围内。
+原生绘制直接传递画刷时无需额外监听。示例见[时间选择器](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#表盘画笔和透明度本轮授权)。
 
 ## 表面容器与轮廓几何
 
@@ -175,6 +177,14 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 ---
 
 ## 动效运行时接入
+
+**动效来源（本轮授权）** 以前默认资源、无主题回退和测试宿主分别填写弹簧参数，切换主题的测试常只改一个速度。
+[MotionScheme](../src/Material3Expressive/Foundation/Motion/MotionScheme.cs) 分别对应固定两端
+`ExpressiveMotionTokens.kt` 和 `StandardMotionTokens.kt`。
+[MotionTokenSource](../src/Material3Expressive/Baseline/Motion.cs) 从同一项规格派生标量和 `SpringSpecRef`，
+使无主题回退与默认值共享来源，局部标量仍在消费位置解析。两套规格可随各自的上游文件独立升级。
+[显式选择 Standard](GETTING_STARTED.md#主题与定制) 时，按资源作用域设置整套，避免在组件内重写数值。
+`PaneMotion.kt` 和 `PaneExpansionState.kt` 自行指定刚度及阈值，数值碰巧相同的参数保留在窗格实现中。
 
 动画系统统一接入底层动画引擎：
 

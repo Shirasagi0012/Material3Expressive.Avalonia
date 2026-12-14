@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Expressive = Material3Expressive.Foundation.Motion.MotionScheme.Expressive;
 using Spring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
@@ -29,13 +30,13 @@ internal sealed class DateEntryContainer : Border
 internal sealed class DateEntryContent : AnimatedContent
 {
     public static readonly StyledProperty<Spring> SpatialProperty =
-        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Spatial), new Spring(0.8, 380));
+        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Spatial), Expressive.DefaultSpatial);
 
     public static readonly StyledProperty<Spring> EffectsProperty =
-        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Effects), new Spring(1, 1600));
+        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Effects), Expressive.DefaultEffects);
 
     public static readonly StyledProperty<Spring> FastEffectsProperty =
-        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(FastEffects), new Spring(1, 3800));
+        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(FastEffects), Expressive.FastEffects);
 
     public Spring Spatial
     {

@@ -137,11 +137,7 @@ public sealed class RadioButtonCases
             this.host = host;
             CaseDefaults.SetThemeColors(host, config.Dark);
             if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             Radio = new RadioButton { IsChecked = config.Action == "group" || config.Selected, IsEnabled = config.Enabled };
             if (config.Width is { } width) Radio.Width = width;
             if (config.Height is { } height) Radio.Height = height;

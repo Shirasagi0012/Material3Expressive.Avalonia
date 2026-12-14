@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using TimePicker = Material3Expressive.Components.TimePicker;
-using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
@@ -27,6 +26,7 @@ public sealed class TimePickerPointerCases
         foreach (var rtl in new[] { false, true })
             yield return new($"period.{(vibrant ? "vibrant" : "standard")}.{(horizontal ? "horizontal" : "vertical")}.{(rtl ? "rtl" : "ltr")}",
                 "period toggle press, checked shape, repeated activation", new("period", false, rtl, Vibrant: vibrant, Horizontal: horizontal));
+        yield return new("dynamic.invoke", "Accessible tick activation uses a snap animation", new("invoke"));
         yield return new("dynamic.tap.12h", "12-hour clock tap", new("tap", false));
         yield return new("dynamic.drag.12h", "12-hour clock drag", new("drag", false));
         yield return new("dynamic.drag.default-platform-theme", "platform default typography and remaining color roles", new("drag", FixedInputs: false));
@@ -39,18 +39,8 @@ public sealed class TimePickerPointerCases
         var c = writer.Metadata.ReadConfig<TimePickerPointerConfig>();
         await using var host = new AvaloniaHost(writer, c.Horizontal ? 700 : 360, 480, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
         CaseDefaults.SetThemeColors(host, false);
-        if (c.FixedInputs)
-        {
-            // Explicit matching inputs for this component; the default-platform-theme case
-            // retains the separate baseline-font/color comparison rather than hiding it.
-            CaseDefaults.SetPrimaryContainerColors(host, false);
-            CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest, Sys.Color.SurfaceContainerLowest);
-        }
-        if (!c.Expressive)
-        {
-            host.Window.Resources[Sys.Motion.Spring.SpatialDefaultDamping] = .9d;
-            host.Window.Resources[Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
-        }
+        if (c.FixedInputs) ClockCapture.SetColors(host);
+        if (!c.Expressive) CaseDefaults.SetStandardMotion(host);
         var picker = new TimePicker { Is24Hour = c.Clock24, SelectedTime = new(0, c.Action == "field-transition" ? 30 : 0),
             Selection = c.Action.StartsWith("minute") ? TimeSelection.Minute : TimeSelection.Hour,
             Variant = c.Vibrant ? TimePickerVariant.Vibrant : TimePickerVariant.Standard,
@@ -69,7 +59,8 @@ public sealed class TimePickerPointerCases
             Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection"),
             Measurement.Numeric("angle", dial.CurrentAngle, "radian", category: "motion", definition: "time-picker.selector.current-angle"),
             Measurement.Numeric("labelCount", labels.Length, "count", definition: "time-picker.composed-label-count"),
-            Measurement.Text("selectedTicks", string.Join(",", selected), definition: "time-picker.selector.selected-ticks")]) ]));
+            Measurement.Text("selectedTicks", string.Join(",", selected), definition: "time-picker.selector.selected-ticks"),
+            ClockCapture.VisibleDigits(picker)]) ]));
         }
         void Input(long time, string action, double x, double y)
         {
@@ -78,6 +69,14 @@ public sealed class TimePickerPointerCases
         }
         void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
+        if (c.Action == "invoke")
+        {
+            host.AdvanceWithFrames(33000);
+            ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(dial.Labels[3])!).Invoke();
+            host.Draw(); Sample("invoke");
+            Times(48000, 64000, 144000, 160000, 320000, 640000);
+            return;
+        }
         if (c.Action == "period")
         {
             var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();

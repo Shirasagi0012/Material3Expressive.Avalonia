@@ -7,6 +7,13 @@
       <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorLabelTextFont}}" />
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorUnselectedContainerColor}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorUnselectedLabelTextColor}}" />
+      <!-- TimeSelector colors its label separately from Surface.contentColorFor.
+           Only a selected vibrant field has a stroke, including during keyboard focus. -->
+      <Style Selector="^ /template/ m3|MaterialSurface">
+        <Setter Property="StateLayerBrush"
+                Value="{m3:ContentColorFor BackgroundProperty=Background.Color, AmbientContentColor={Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type m3:TimeSelectorButton}}}}" />
+      </Style>
+      <Style Selector="^:focus-visible"><Setter Property="BorderThickness" Value="0" /></Style>
       <Style Selector="^.selected">
         <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorSelectedContainerColor}}" />
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorSelectedLabelTextColor}}" />
@@ -83,7 +90,9 @@
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
         <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+TypeScale+DisplayLarge.Style}}" />
         <Setter Property="CornerRadius" Value="16" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <!-- Color.Transparent in Compose is transparent black, including the RGB
+             channels used during interpolation to the focused border color. -->
+        <Setter Property="BorderBrush" Value="#00000000" />
         <Style Selector="^:focus">
           <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
           <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
@@ -138,6 +147,9 @@
     </ControlTheme>
   </Styles.Resources>
   <Style Selector="TextBlock.time-separator"><Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorSeparatorFont}}" /></Style>
+  <Style Selector="TextBlock.time-separator.standard-input">
+    <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimeInput.TimeFieldLabelTextFont}}" />
+  </Style>
   <Style Selector="TextBlock.time-support"><Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimeInput.TimeFieldSupportingTextFont}}" /></Style>
   <Style Selector="TextBlock.time-support"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimeInput.TimeFieldSupportingTextColor}}" /></Style>
   <Style Selector="TextBlock.time-support.invalid"><Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Error}}" /></Style>

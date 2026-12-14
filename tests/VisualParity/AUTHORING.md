@@ -87,6 +87,10 @@ TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别
 不得在子元素上写死预期颜色。双端使用相同的逻辑尺寸和几何定义。
 空内容仅用于容器、最小尺寸等适合的场景，不作为全部用例的统一夹具。
 
+对照 `MotionScheme.standard()` 或未显式指定动效的普通 `MaterialTheme` 时，挂载前调用
+`CaseDefaults.SetStandardMotion(host)`。该方法设置所有速度的参数，组件切换使用的 Token 后不必改用例。
+对照 `MotionScheme.expressive()` 时保持库默认值。检查两端原始默认行为的场景另列，不覆盖动效。
+
 固定的桌面 `lightColorScheme()` / `darkColorScheme()` 输入取自
 [CaseDefaults.Palette.g.cs](Material3Expressive.Parity/Cases/CaseDefaults.Palette.g.cs)。
 `CaseDefaults.SetThemeColors(host, dark)` 设置主题和通用角色。指定额外角色时例如

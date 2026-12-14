@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -112,6 +113,39 @@ public sealed class TimeInputEditingTests
             CultureInfo.CurrentCulture = originalCulture;
             CultureInfo.CurrentUICulture = originalUiCulture;
         }
+    }
+
+    // Pinned Skiko Paragraph.getLineMetrics for Roboto "02". CoreTextField fixes
+    // its height to floor(baseline + descent), while the label uses the full line.
+    // At 1x that is 51/52 or 63/64px. CenterVertically rounds the half pixel up.
+    [AvaloniaTheory]
+    [InlineData(TimePickerVariant.Standard, 1, 41.75, 1)]
+    [InlineData(TimePickerVariant.Standard, 4, 167.0, 1)]
+    [InlineData(TimePickerVariant.Vibrant, 1, 51.75, 1)]
+    [InlineData(TimePickerVariant.Vibrant, 4, 207.822265625, 0)]
+    public void TimeEditorUsesTheFirstLineBottomAndTheSelectorUsesTheWholeLine(
+        TimePickerVariant variant, int scale, double baseline, int offset)
+    {
+        var picker = new TimeInput { Variant = variant, SelectedTime = new(2, 30) };
+        var window = Show(picker);
+        try
+        {
+            window.SetRenderScaling(scale);
+            foreach (var selection in new[] { TimeSelection.Hour, TimeSelection.Minute })
+            {
+                picker.Selection = selection;
+                Flush(window);
+                var editor = Editor(picker).GetVisualDescendants().OfType<TextPresenter>().Single();
+                var selector = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.IsEffectivelyVisible);
+                var digits = selector.GetVisualDescendants().OfType<MaterialTextBlock>().Single();
+                var line = editor.TextLayout.TextLines.Single();
+                Assert.Equal(baseline, line.Baseline * scale, 4);
+                var active = editor.TranslatePoint(default, picker)!.Value.Y + line.Baseline;
+                var inactive = digits.TranslatePoint(default, picker)!.Value.Y + digits.ArrangedLayout().FirstBaseline;
+                Assert.Equal(offset, Math.Floor(active * scale + .5) - Math.Floor(inactive * scale + .5));
+            }
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -240,6 +274,69 @@ public sealed class TimeInputEditingTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public void ChangingClockFormatKeepsTheMinuteEditorInPlace(bool shared, bool side, bool vibrant)
+    {
+        var input = new TimeInput {
+            SelectedTime = new(14, 30), Is24Hour = false, Selection = TimeSelection.Minute,
+            Variant = vibrant ? TimePickerVariant.Vibrant : TimePickerVariant.Standard,
+            Toggle = side ? new Button() : null
+        };
+        if (shared) input.State = new TimePickerState(14, 30, false, TimeSelection.Minute);
+        var window = Show(input);
+        try
+        {
+            var field = Editor(input);
+            field.Text = "۷۵";
+            Flush(window);
+            field.SelectAll();
+            Assert.True(field.IsFocused);
+            foreach (var clock24 in new[] { true, false })
+            {
+                if (input.State is { } state) state.Is24Hour = clock24;
+                else input.Is24Hour = clock24;
+                Flush(window);
+                Assert.Same(field, Editor(input));
+                Assert.True(field.IsFocused);
+                Assert.Equal("۷۵", field.SelectedText);
+                Assert.False(input.IsInputValid);
+                var buttons = input.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
+                Assert.Equal(clock24 ? 0 : 2, buttons.Length);
+                if (!clock24) Assert.True(buttons[1].IsChecked);
+                if (input.Toggle is Button mode) Assert.Contains(mode, input.GetVisualDescendants());
+                var selector = input.GetVisualDescendants().OfType<TimeSelectorButton>().Single(s => s.IsEffectivelyVisible);
+                Assert.Equal(DateTimeStrings.FormatNumber(clock24 ? 14 : 2, 2), selector.Content);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false, "03", 15)]
+    [InlineData(true, false, "03", 15)]
+    [InlineData(false, true, "09", 9)]
+    [InlineData(true, true, "09", 9)]
+    public void PendingHourBelongsToTheFormatItWasTypedIn(bool shared, bool clock24, string digits, int expectedHour)
+    {
+        var input = new TimeInput { SelectedTime = new(14, 30), Is24Hour = clock24, TouchExplorationEnabled = true };
+        if (shared) input.State = new TimePickerState(14, 30, clock24);
+        var window = Show(input);
+        try
+        {
+            Editor(input).Text = digits;
+            input.Is24Hour = !clock24;
+            Flush(window);
+            Assert.Equal(new TimeOnly(expectedHour, 30), input.SelectedTime);
+            Assert.Equal(DateTimeStrings.FormatNumber(expectedHour, 2), Editor(input).Text);
+            Assert.True(input.IsInputValid);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void TemplateRebuildKeepsAPendingMinuteButANewerExternalMinuteWins()
     {
@@ -257,6 +354,130 @@ public sealed class TimeInputEditingTests
             Flush(window);
             Assert.Equal(DateTimeStrings.FormatNumber(23, 2), Editor(input).Text);
             Assert.Equal(new TimeOnly(5, 23), input.SelectedTime);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("x")]
+    [InlineData("100")]
+    [InlineData("40\n2")]
+    [InlineData("40\0")]
+    public void RejectedTimeAutomationDoesNotPublishOrMoveTheCaret(string rejected)
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            var provider = ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()!;
+            provider.SetValue("75");
+            Flush(window);
+            var presenter = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
+            var cursor = presenter.CursorRectangle;
+            Assert.True(cursor.X > presenter.Bounds.Width / 2);
+            var changes = new List<string?>();
+            editor.TextChanging += (_, _) => changes.Add(editor.Text);
+            provider.SetValue(rejected);
+            Flush(window);
+            Assert.Equal(("75", 2, 2), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            Assert.Equal(cursor, presenter.CursorRectangle);
+            Assert.Empty(changes);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TimeGradientUsesTheVisibleLineAndNotTheRoundedParagraphHeight()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            window.SetRenderScaling(4);
+            var editor = Editor(input);
+            editor.CaretBlinkInterval = TimeSpan.Zero;
+            var presenter = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
+            presenter.ShowCaret();
+            Flush(window);
+            var slot = editor.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Editor");
+            Assert.Equal(207, slot.Bounds.Height * 4);
+            Assert.Equal(208, presenter.TextLayout.Height * 4);
+            var origin = presenter.TranslatePoint(presenter.CursorRectangle.TopLeft, window)!.Value;
+            var x = (int)Math.Round(origin.X * 4);
+            var y = (int)Math.Round(origin.Y * 4);
+            // At 90% of 207 px the last painted pixel centre is 185.5.
+            using var frame = window.CaptureRenderedFrame()!;
+            var center = RenderedPixels.PixelAt(frame, x, y + 100);
+            Assert.Equal(center, RenderedPixels.PixelAt(frame, x, y + 185));
+            Assert.NotEqual(center, RenderedPixels.PixelAt(frame, x, y + 186));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TimeAutomationReplacementPlacesTheCaretAtTheEndAndRejectsInvalidText()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false, Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            var provider = ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()!;
+            provider.SetValue("75");
+            Flush(window);
+            Assert.Equal(("75", 2, 2), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            Assert.False(input.IsInputValid);
+            Assert.Equal(30, input.SelectedTime.Minute);
+
+            editor.SelectionStart = 1;
+            editor.SelectionEnd = 0;
+            provider.SetValue("x");
+            Flush(window);
+            Assert.Equal(("75", 1, 0), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            provider.SetValue("45");
+            Flush(window);
+            Assert.Equal(("45", 2, 2), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            Assert.Equal(45, input.SelectedTime.Minute);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TimeAutomationCannotReplaceADisabledOrReadOnlyEditor(bool readOnly)
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            var provider = ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()!;
+            if (readOnly) editor.IsReadOnly = true;
+            else input.IsEnabled = false;
+            provider.SetValue("45");
+            Flush(window);
+            Assert.Equal(30, input.SelectedTime.Minute);
+            Assert.Equal(DateTimeStrings.FormatNumber(30, 2), editor.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TimeFieldAnnouncesTwoDigitsWithoutTruncatingAnOverwriteProposal()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            Assert.Equal(0, editor.MaxLength);
+            Assert.Equal(2, TextFieldThemeDefaults.GetMaxTextLength(editor));
+            var peer = ControlAutomationPeer.CreatePeerForElement(editor)!;
+            Assert.Contains("2", peer.GetHelpText());
+            AutomationProperties.SetHelpText(editor, "Hour");
+            Assert.Equal("Hour", peer.GetHelpText());
         }
         finally { window.Close(); }
     }

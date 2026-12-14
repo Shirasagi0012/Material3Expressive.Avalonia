@@ -25,6 +25,7 @@ public sealed class TimePickerAlphaCases
         yield return new("static.ancestor-group", "host opts into full subtree opacity", new(ParentAlpha: .5, HostGroup: true));
         yield return new("static.combined-group", "brush alpha with host subtree opacity", new(.5, .5, .5, HostGroup: true));
         yield return new("dynamic.idle-brush", "idle mutable and replacement brushes", new(Dynamic: true));
+        yield return new("dynamic.idle-brush-group", "idle brushes and full subtree opacity", new(Dynamic: true, HostGroup: true));
     }
     [ParityScenario("render", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)

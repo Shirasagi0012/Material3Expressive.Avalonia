@@ -187,11 +187,7 @@ public sealed class WideNavigationRailCases
         {
             _host = host; _config = config;
             SetTheme(config.Dark);
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Sys.Motion.Spring.SpatialDefaultDamping] = 0.9d;
-                host.Window.Resources[Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             var initial = config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed;
             State = config.Action == "external-reverse" ? new ImmediateRailState(initial) : new WideNavigationRailState(initial);
             _icon = new NavigationMarker(config.IconWidth, config.IconHeight, icon: true);

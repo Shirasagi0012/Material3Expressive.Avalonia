@@ -36,7 +36,24 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。点击小时完成旋转后再延迟 100ms 自动切到分钟；
 拖动在 release 时切换字段并以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
 24 小时切换内外圈与旋转的调用顺序分别沿用 tap 和 drag 的上游顺序；低优先级旋转被拒绝时不先写离散时间。
-指针保留 `Animatable<float>` 的即时 `SnapToAsync` 与弹簧 `AnimateToAsync`，不改成帧前合并目标的 `AnimatedState`。
+
+### 时间输入的自动化替换（本轮授权）
+
+原生 TextBox 保留平台撤销和读值事件。Avalonia 12.1.5 的 TextBoxAutomationPeer.SetValue 直接赋 Text，既能改写禁用或只读字段，也保留旧光标。CoreTextFieldSemanticsModifier.handleTextUpdateFromSemantics 在可编辑时提交整串文字并将选区收至串尾。两份固定 TimePicker.kt 均由 timeInputOnChange 先解析完整提案，三字符且光标在 1 时使用首位，最后才缩短显示。MaxTextLength 只供辅助技术读取。
+
+TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseProposal，在触发原生 TextChanging 之前拒绝错误整串。否则 100 会先对外发布，短字串还会挤动光标，换行也可能被提前截断。`TextBox.MaxLength` 保持 0。自动化调用请用 `ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()`。直接调用具体基类的非虚 SetValue 和设置 Text 一样仍是应用写入。需要回退旧入口时还原编辑器类型即可，原有直接赋值对照保留。
+
+### 表盘输入和显示提交（本轮授权）
+
+按固定两端 `TimePicker.kt/AnalogTimePickerState.rotateTo`，拖动直接 `snapTo`，点击调用弹簧
+`animateTo`，`ClockText` 的按键和无障碍动作调用 `animateTo(SnapSpec)`。原先把最后一种也当作
+同步跳转。固定 Core 的 `time-picker-pointer.dynamic.invoke` 在 33 ms 调用后小时已是 3，
+数字还是 00，指针仍指向 12，48 ms 才显示 03 并选中刻度 3。拖动到 3 时的 49 ms 采样则只有数字稍后更新。
+现在复用 `Animatable<float>` 的首帧和取消语义，在表盘子作用域按帧提交数值文字，读取最新值，
+程序改值和输入模式仍直接显示。自动化字段描述随时间同步，刻度选中信息按实际指针位置发布。
+旧测试把 Invoke 和指针到达合并为一个断言，现分别检查旧刻度、新刻度与首帧。需要回退时，
+将键盘和辅助技术路径换回 `SnapToAsync` 并在更新字段描述时同时呈现数字。
+
 控件通过 `AnimationScope.Get` 取得框架管理的作用域，在独立子作用域中运行、订阅角度和等待切到分钟；运行显式传入作用域。
 分离视觉树时只释放自己的子作用域，立即取消表盘工作；重新附着从当前选中时间建立角度状态。
 祖先作用域重建时通过 `ScopeChanged` 重建子作用域及订阅，从保留的角度重新运行到当前目标。
@@ -53,6 +70,13 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 若回退呈现时序，恢复在更新 IsSelected 时设置 selected 样式。模板复用现有 MaterialSurface 圆形状态层，
 不再继承原生日期按钮的矩形 focus-visible 描边；ClockText 的 ripple 半径是 MinimumInteractiveSize / 2。
 
+**字段的焦点与按压（本轮授权）** 原来复用原生日期时间按钮时，同时继承了 2 DIP 焦点描边和空的状态层画笔。
+固定两端 `TimePicker.kt/TimeSelector` 仅对选中的 Vibrant 字段指定边框。内层 Text 单设颜色，
+外层 Surface 的波纹仍按容器色取内容色，Vibrant 的紫色字和表面反馈色可以不同。时间主题在模板内复用
+`ContentColorFor`，覆盖焦点描边后再应用 Vibrant 选中样式。回退时移除两条字段样式即可恢复原生表现。
+`ClockKeyboardTests.SelectorFocusUsesSurfaceContentColorAndOnlyVibrantSelectionHasABorder`
+验证资源更新和选择提交前后的真实画笔、描边。原生日期时间选择器的共享主题保持不变。
+
 角度动画接入已有 `MutatorMutex`：程序/字段切换动画是 PreventUserInput，指针、键盘和辅助技术确认是 UserInput，
 低优先级确认在动画期间被拒绝，不排队。作用域重建后取消的动画即使 TargetValue 未变仍从当前位置恢复，
 不能把 isUpdated 的短路直接用于框架作用域重建。
@@ -60,7 +84,11 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 `ClockFace.Labels.cs` 由 `Crossfade.TargetContent` 提交表盘，使用 DefaultEffects 的 Float 进度。指针旋转使用 DefaultSpatial。
 本轮授权移除单独的父 Transition 和取消循环。旧逻辑延后动画却提前更改节点，反向选择小时的事件当帧出现 48 个标签，固定 Core 仍为 24 个。
 指针和程序写入 Selection 后，AfterFrame 提交才刷新两屏。旧屏保留原数字，两屏都按已提交的字段决定内圈是否存在，内圈数字始终是 12–23。
-键盘进入钟面后需要在原生 Focus 调用前创建标签，故改用立即提交。离开后恢复 AfterFrame。外部若需读取新刻度，等待下一帧布局，读 Selection 无需等待。回退可将两个入口均设置为 BeforeFrame。
+**键盘聚焦（本轮授权复核）** 旧实现为满足原生 Focus 需要已挂载目标，键盘临时切换为立即提交，导致淡入早一帧。
+固定 Core 的 `ClockText` 从活动屏的 `LaunchedEffect` 请求焦点。双端的 `activate-minute-input`
+在输入后、下一帧前采样，参考端未进入刻度，12 小时制只挂载了 12 个标签。本地原先已聚焦且挂载了 24 个。
+现在所有输入都用 AfterFrame。帧提交后等新刻度完成布局，再核对请求字段和焦点归属，用户在此期间移开焦点时
+不进行转交。卸载时撤销请求。回退时可恢复键盘直接激活与 BeforeFrame，代价是提前切换画面。
 文字采用统一未选中色，`ClockFace.Drawing.cs` 以 Skia 的 Clear → 内容 → Xor → 线/中心 → DstOver 绘制手柄和被覆盖文字，
 不再给整个离散刻度套选中前景色。自动化 `ISelectionItemProvider` 的 selected 根据标签矩形是否包含即时 selectorPos 更新，
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。
@@ -81,6 +109,8 @@ Vibrant 使用宿主竖向且 24 小时的 132dp 分支，否则 100dp；这是 
 
 `TimeScroll` 的小时列在 12 小时模式是 1 到 12 且循环，24 小时模式是 0 到 23。分钟列是 0 到 59。
 12 小时的 12 写回 0 或 12，取决于当前是 AM 还是 PM。
+
+本轮授权保留时制变更时按当前时间重建滚轮。`time-picker-side-control.dynamic.scroll.clock-format.fixed` 在 64ms 同时读取绑定时间和两个被选中页的实际文字。固定 Core 的 02:30 切到 24 小时后，小时仍为 2，选中文字却是 01:30。两仓的 `rememberScrollFieldState` 重建外层对象时复用了 `rememberPagerState` 的页码，`LaunchedEffect(state.hour)` 的键没有改变。这里若照搬会把第二个选项解释为凌晨 1 点。保留原始对照，本地新页为 02。同一输入侧栏用例同时观察选中编辑器的首行高度与基线。固定 Core 的 VisibleModifier 会测量未激活的输入框，只读取已放置的一个。
 `TimeScroll` 直接组合 `ScrollField`，由同一字段提供有限循环页、触摸、速度估算、吸附、键盘、滚轮和自动化范围。
 AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；本地时间绑定通过帧提交连接：
 选中页写回时间，小时变化无条件请求默认优先级定位，分钟变化只在值不同且未滚动时定位。
@@ -101,10 +131,16 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍保留原文；由数值生成的选择器文本按 JVM NumberFormat 至少显示两位数字，符号另计。
 小时末尾数字键沿用 `shouldSwitchFocusToMinute`；触摸探索只抑制输入值变化触发的自动推进，不拦截显式选择、Enter 或该末尾数字键分支。
 `SupportingText` 按 Standard / Vibrant 与合法性显示，保留 7dp 上间距和至少两行；有效提示排除内容自动化，错误为 polite live region。
-24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 的 IME、撤销栈及光标绘制仍由 Avalonia 承载。
+24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 继续处理 IME、撤销栈和光标闪烁。
 
-当新的绑定状态切换 12/24 小时格式时，输入框会重建。已退出的小时或分钟框仍可能投递 TextChanged，只允许当前编辑框回写对应分量。UIA 输入旧小时后立即切换状态的回归检查了新绑定收到的每次通知和值。
-光标画笔按上游保留 Primary 色（包括错误态）及上下各 10% 的透明区，动态跟随消费位置的颜色资源；原生文本布局和闪烁时钟没有替换。
+本轮授权区分时制和状态身份。固定两仓的 `TimeInputImpl` 记住编辑框，只随时制增删时段。旧实现因 12/24 小时切换重建编辑器，舍弃共享状态的待处理小时，或者按新时制解释原生 TextChanged。直接和共享入口现在都保留输入框、选区和无关的分钟草稿。按输入时的时制验证并提交待处理的小时，再按新时制重算显示值，只替换时段选项。已提交的时间不会因切换格式而改变。时制会影响滚轮的页数和表盘的环数，它们仍重建。
+
+替换状态对象继续重建编辑器，阻止旧框投递的 TextChanged 改写新对象。UIA 输入旧小时后立即切换状态的回归检查了新绑定收到的每次通知和值。若需回退到旧的布局流程，保留小时换算，在换时制时重建整行。
+光标画笔按上游保留 Primary 色（包括错误态）及上下各 10% 的透明区，动态跟随消费位置的颜色资源；光标颜色和形状随 Material 的行框绘制。
+
+本轮授权按两仓 `TimeInputImpl` 共享的居中 LocalTextStyle 统一编辑框和选择器。此前只有布局容器居中，文字仍从行首起画。4 倍下活动数字的原生基线为 52.88086 DIP，参考及修复后均为 51.95557。构造时用现有 `MaterialTextField.SetEditorTextOptions` 选择编辑行和灰度绘制，由 `SecureTextPresenter` 处理光标和选区。保留原生控件，不引入第二份草稿和撤销栈。普通 TextBox 仍由原生绘制。回退可撤销这一选择和选择器的 TextAlignment。
+
+不要把活动框和非活动标签的外部基线强制设为一样。固定 Skiko 实测 Roboto 的 45/52 和 57/64 字号与行高。1 倍时基线分别是 41.75 和 51.75，行底由 `SkikoParagraph.getLineBottom` 向下取整到 51 和 63。`CoreTextField.kt` 固定单行视口高度到这个行底，`CutoutTextFieldLayout` 的 CenterVertically 将半像素向上取整。4 倍时两个基线是 167 和 207.82227 物理像素，编辑行底分别为 207 和 256。相比完整标签，只有最后一种情况的垂直偏移是零。[双缩放检查](../../../../tests/Material3Expressive.Tests/TimeInputEditingTests.cs)同时验证小时、分钟、基线和位置。
 普通/输入数字选择器通过内部 `TimeSelectorButton` 提供 RadioButton role 与受控 SelectionItem，Select 走同一个原生 Invoke 路径，不另写时间值。
 
 ## 已确认的适配
@@ -128,19 +164,35 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 
 无容器侧栏的时段按钮接受在其 48 DIP 分配区内开始和结束的触摸。鼠标按 40 DIP 可见表面命中；取消、其他按钮直接命中和移出释放走原生事件路径。`TimeSideControlTests` 与 `time-picker-side-control` 分别检查输入与双端时间线。
 
-`Automatic` 在钟面上比较 TopLevel 客户区的宽高，并在客户区尺寸变化后，仅当横竖结果改变时重建。初次套用模板时如果还没有 TopLevel，会保持纵向，直到控件进入窗口。
+本轮授权按桌面 `TimePicker.skiko.kt.defaultTimePickerLayoutType` 从当前宿主取得宽高。没有 TopLevel 时按竖窗处理。此前只在套用模板和客户区尺寸变化时检查。若跨窗口复用同一模板，在 900×600 窗口的 24 小时 Vibrant 数字仍然宽 132 DIP，现在挂载即按横窗的 100 DIP 重算。只有 Automatic 的实际方向或有效数字宽度分支变化才需要重建。只有钟面订阅客户区，卸载立即停止监听。回退可恢复只在改尺寸时检查，并在换窗时主动换用目标窗口模板。
 
 秒和分钟步长选项只存在于原生 `TimePicker` 主题。
 
-`ClockFace` 混合绘制依赖 Avalonia.Skia，与本库其他自绘 Material 控件一致；消费实色画笔的 Color × Brush.Opacity × Skia 租约 CurrentOpacity，非实色 selector 不绘制。
-后内容绘制层独立绑定画笔和尺寸，通过共享 BrushSnapshotObserver 弱订阅可变纯色画笔。
-换源时解绑旧画笔，静止时也能重录显示列表，画笔不能反向保活表盘。
-非 Skia 后端及分数缩放未完成验证；父级逐次绘制的透明度与 Compose 整层 alpha 仍有合成差异，调用方可用已有 RenderOptions.RequiresFullOpacityHandling 显式选择整层合成，未改全库默认值。
+### 表盘画笔和透明度（本轮授权）
+
+固定两仓 `TimePicker.kt.drawSelector` 均接受颜色，先清空手柄，绘制标签，然后以 Xor 绘制手柄，以 SrcOver 绘制轨道与圆心，最后以 DstOver 补入选中文字。Avalonia 资源已允许传入画笔，旧代码只提取实色，任一非实色都会跳过整个指针。保留实色的直接绘制路径与原有取整，使用颜色、画笔及 Skia 租约三处透明度的乘积。
+
+- [ClockFace.Drawing](ClockFace.Drawing.cs) 录制时固定画笔值并单独持有所创建的场景内容，显示列表释放时一同释放。非实色是本地扩展。以相同的物理几何裁剪，释放 Skia 租约后由原生绘制上下文填充整个表盘的画笔。只有 Xor 与 DstOver 的非实色层需要额外的手柄大小图层。标签后的绘制层独立跟踪画笔与尺寸。换源后不再订阅旧画笔。
+- 原生画笔来源按重录时的快照处理，不监听任意子树内部事件。测试覆盖渐变点修改与替换、图片、图画与视觉对象换源、父层透明度和 1、1.25、2 倍缩放。手柄内部 24×20 像素包含文字镂空，均匀渐变与纯色逐点相同。非 Skia 后端没有所需的租约，沿用显式不支持。
+- Avalonia 12.1.5 `ServerCompositionVisual.Render.cs` 在当前节点的绘制选项之前压入透明度。由父级决定是否使用整层透明度，避免修改共享父级和无关兄弟节点。原生色块与轨道在同一父级的黑色 50% 透明度下分别读到 128（逐项）与 126（整层），同组逐通道相同。`time-picker-alpha.dynamic.idle-brush-group` 的五帧均在原容差内，原生 `idle-brush` 的 ancestor 帧保留逐项透明度差异。两组重复捕获稳定。
+- 使用与回退见[钟面画笔](README.md#钟面画笔本轮授权)。回退时恢复仅实色的绘制分支，先将现有非实色资源改为颜色。
+
+### 输入行位置和焦点颜色（本轮授权）
+
+固定两仓 `TimeInputImpl` 的外层 Row 顶对齐，普通分隔符高度与 AM/PM 使用 `PeriodSelectorContainerHeight`。此前两行提示把时段组下推了 19.5 DIP，无效输入还会推动 Vibrant 的时段组。时段现与数字顶对齐。原本未接入的高度令牌默认引用字段高度，保留本地高度及别名覆盖链。普通分隔符使用 LocalTextStyle 的数字角色，默认 45sp。生成表里的独立 `TimeFieldSeparatorFont` 仍为 DisplayLarge，固定实现未读取它，保留表值。
+
+桌面 Core 和 AndroidX 的 `defaultVibrantTimeInputColors` 使用透明黑。Avalonia 12.1.5 的 `KnownColor.Transparent` 为透明白，零透明度下的三个颜色通道也参与插值。在输入行模板明确使用 `#00000000`，保留应用传入画笔的通道。`time-picker-side-control.dynamic.input.clock-format.fixed` 同字体同色盘下，在 64ms 由 9C90C6 恢复为 6F6194。受控用例通过场景调度器驱动原生闪烁，64、112、320ms 都在原容差内。保留即时切换与原始默认色用例。回退可恢复原透明白及居中布局，解除时段高度别名。见[使用说明](README.md)。
+
+### 模式按钮的更新边界（本轮授权）
+
+固定两仓的 `TimeInputImpl` 与 `TimeScrollImpl` 按是否提供 toggle 选择高度和侧栏。此前更换按钮内容也经过整个 Build，连带提交无关的小时草稿、替换钟面和滚轮。现在以 `HasToggle` 选择布局分支，内容和模板由同一 ContentPresenter 原地更新。只改不影响实际方向的 Layout 或 TimeScroll 忽略的 Variant 也保留现有节点。回退可恢复由上述属性触发 Build，见 [控件使用说明](README.md)。
+
+`time-picker-side-control.dynamic.input.remove.rtl` 和 `scroll.remove.ltr` 继续保留送帧前的差别。33ms 和 97ms 原生树已经切换，Core 仍为上一布局。保留 Avalonia 同步移除、命中和释放父级，Button 可立即交给其他容器。两例及两种模式的 `clock-format` 在 64、112、320ms 的模式按钮、时段位置、选择和组名读数一致。默认字体和主题色下的图像仍有差别。
 
 ## 尚未实现或未验证
 
 - `time-input-presentation` 改测无内边距支持文本的实排高度，参见下文的探针说明。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
-- `time-picker-side-control` 的 RTL 四角、时段释放见下文。模板移除/恢复仍须单独检查。字段的字形和焦点描边仍需对照。固定 Core 的 selection-reverse 双方向、interrupt 和 field-transition 已逐点核对标签数量、selected 和指针角度。
+- `time-picker-side-control` 的 RTL 四角和时段释放见下文。固定 Core 的 selection-reverse 双方向、interrupt、field-transition 以及 `period.vibrant.horizontal.rtl` 已逐点核对标签数量、selected 和指针角度。最后一例复按后的 PM 边缘覆盖仍有差异。
 - 本轮授权依据固定 Core `SyntheticEventSender.skiko.kt` 补齐鼠标释放前缺少的位置。此前只读最后一次 Move，`release-jump` 会停在 4 点，参考为 3 点，`minute-release-jump` 则会停在 16 分，参考为 30 分。表盘和 RangeSlider 通过 MouseDragObserver 比较窗口坐标，复用拖动逻辑处理缺失位移，避免重复发出路由事件。触摸允许抬起位置不同。若调用方希望保留原落点，传入与末次移动相同的松开坐标。回退可移除 Released 中的补位分支。
 - 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号分别使用 MaterialLabelPresenter 和 MaterialCenter。4 倍 `minute-drag.ltr` 初始帧，小时和分钟的平移差从 (-1,+4)px 降至零。最大通道差从 221 降到 17，边缘覆盖仍有差异。
 - 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。
@@ -153,7 +205,11 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 双端用例是 `tests/VisualParity/Material3Expressive.Parity/Cases/TimePickerCases.cs` 与 reference 侧同名 Kotlin。
 `TimePickerKeyboardCases` 使用真实按键，读取实际 focused 语义、时间及字段，覆盖 12/24 小时、LTR/RTL、
 切换动画期间的拒绝和结束后的确认；图像失配和 Core 重复截图不稳定保留在报告中，不作为已接受差异。
-`time-picker-keyboard` 另采快速再激活与静止后的焦点。Core 重复截图的微小边缘差异集中在再激活和随后 Tab 的快速帧，稳定采样比较后继按钮的真实焦点。
+`time-picker-keyboard.24h.ltr.fixed`、`12h.rtl.fixed` 固定相同 Roboto、配色、Standard 动效和后继按钮的单形状内边距。
+每个场景读取 27 帧的时间、聚焦刻度、后继焦点、真实角度、已挂载刻度数和可见数字。
+快速再激活及随后的 Tab 在 Core 同端重复时曾有 60 和 76 个像素的 1 级通道差异，保留原图比较和重复检查。
+`CommonRippleNode` 让上次按压在结束时仍参与绘制，按 `MutableScatterMap` 遍历，未保证重叠边缘的合成顺序。
+不根据波动选择样本，不修改窗口输入和容差。
 
 `ClockPointerTests` 检查 tap 的旋转/延迟顺序、drag、触摸 slop、捕获丢失、内外圈、互斥拒绝、辅助技术 Invoke、反向 Crossfade 与卸载。`TimeDensityTokenTests` 检查字段宽度和宿主方向。
 `TimePickerPointerCases` 双端读取真实角度、时间、字段、当前渲染标签数及 selected 语义，覆盖 LTR/RTL、12/24 小时、

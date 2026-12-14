@@ -200,6 +200,19 @@ dotnet run --project examples/HelloMaterial/HelloMaterial.csproj
 
 ## 主题与定制
 
+**选择标准动效（本轮授权）** 主题默认使用 Expressive。某个窗口或面板需要匹配 Compose 的普通
+`MaterialTheme` 时，在该控件的资源中加入标准动效。下面的代码可放在窗口构造函数的
+`InitializeComponent()` 后，`MaterialResource` 和 `MotionTokenSource` 分别来自
+`Material3Expressive.Foundation.Tokens` 和 `Material3Expressive.Baseline`。
+
+```csharp
+var motion = new MaterialResource { Children = { MotionTokenSource.Standard } };
+Resources.MergedDictionaries.Add(motion);
+```
+
+应用若曾手写标准弹簧的阻尼和刚度，可用上面的资源替换整组设置。仍需定制的项可以继续在局部覆盖。
+移除这项资源即可恢复外层动效。显式传入的动画规格和独立的手势参数不受影响。
+
 普通图标可用 markup extension 构建，组件会提供合适的默认尺寸：
 
 ```xml

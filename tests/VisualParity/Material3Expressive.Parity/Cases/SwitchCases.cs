@@ -182,11 +182,7 @@ public sealed class SwitchCases
         {
             this.host = host; SetTheme(config.Dark);
             if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             Switch = new ToggleSwitch { IsChecked = config.State == "on", IsEnabled = config.Enabled };
             if (config.Width is { } width) Switch.Width = width;
             if (config.Height is { } height) Switch.Height = height;

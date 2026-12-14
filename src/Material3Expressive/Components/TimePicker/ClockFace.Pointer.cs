@@ -81,12 +81,12 @@ internal sealed partial class ClockFace
             finally { _pointerUpdating = false; }
             var offset = value + (float)QuarterCircle;
             if (offset < 0) offset += MathF.Tau;
-            if (animate && snap)
-                return await track.SnapToAsync(EndValueForAnimation(offset), cancellationToken: token);
-            else if (animate)
-                return (await track.AnimateToAsync(scope, EndValueForAnimation(offset),
-                    new SpringSpec<float>(motion.DampingRatio, motion.Stiffness, (float)motion.VisibilityThreshold), cancellationToken: token)).EndReason == AnimationEndReason.Finished;
-            else return await track.SnapToAsync(offset, cancellationToken: token);
+            if (!animate) return await track.SnapToAsync(offset, cancellationToken: token);
+            // ClockText uses animateTo(SnapSpec), which still awaits its first frame.
+            var result = await track.AnimateToAsync(scope, EndValueForAnimation(offset),
+                snap ? new SnapSpec<float>() : new SpringSpec<float>(motion.DampingRatio,
+                    motion.Stiffness, (float)motion.VisibilityThreshold), cancellationToken: token);
+            return result.EndReason == AnimationEndReason.Finished;
         }, MutatePriority.UserInput, ct, () => false);
     }
 

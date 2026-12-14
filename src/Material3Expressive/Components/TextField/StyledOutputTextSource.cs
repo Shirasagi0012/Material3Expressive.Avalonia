@@ -68,6 +68,8 @@ internal sealed class StyledOutputTextSource(string text, string alternate, Text
     public TextRun? GetTextRun(int index)
     {
         if (index >= Limit) return null;
+        if (styles.Count == 0 && cuts.Length == 0)
+            return new TextCharacters(text.AsMemory(index, Limit - index), defaults);
         var properties = defaults;
         var end = Limit;
         foreach (var span in styles)

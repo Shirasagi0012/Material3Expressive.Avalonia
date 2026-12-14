@@ -133,11 +133,7 @@ public sealed class CheckBoxCases
             this.host = host;
             SetTheme(config.Dark);
             if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialDefaultDamping] = 0.9d;
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             CheckBox = new CheckBox { IsChecked = Value(config.State), IsThreeState = config.Api == "tri", IsEnabled = config.Enabled };
             if (config.Width is { } width) CheckBox.Width = width;
             if (config.Height is { } height) CheckBox.Height = height;

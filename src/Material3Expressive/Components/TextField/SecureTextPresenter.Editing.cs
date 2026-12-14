@@ -30,7 +30,8 @@ internal sealed partial class SecureTextPresenter
     static SecureTextPresenter() =>
         AffectsRender<SecureTextPresenter>(EditorSelectionBrushProperty, EditorCaretBrushProperty);
 
-    private bool DrawsEditingVisuals => TemplatedParent is StateTextField or IPasswordProjection;
+    private bool DrawsEditingVisuals =>
+        TemplatedParent is TextBox editor && editor.GetValue(MaterialTextField.UseEditingVisualsProperty);
 
     // TextFieldCoreModifier.drawDefaultSelectionHighlight uses the visible paragraph path,
     // not TextLayout.HitTestTextRange which expands a partial ligature to a whole glyph.
@@ -86,7 +87,21 @@ internal sealed partial class SecureTextPresenter
             if (metrics.Ascent > 0)
                 inset = Math.Max(0, (cursor.Height - (metrics.Ascent + metrics.Descent) * FontSize) / 2);
         }
-        context.DrawLine(new Pen(brush, thickness / scale), new(x, y + inset), new(x, y + cursor.Height - inset));
+        if (brush is IGradientBrush)
+        {
+            // CanvasDrawScope.drawLine applies the shader to the editor canvas.
+            // Avalonia anchors a pen to its segment instead, restarting the
+            // gradient on every line and giving a vertical stroke zero width.
+            var stroke = new Rect(x - half / scale, y + inset, thickness / scale, cursor.Height - 2 * inset);
+            // The single-line viewport ends at the first line's physical
+            // bottom even if the scrollable presenter is a pixel taller.
+            var height = TemplatedParent is TextBox { AcceptsReturn: false } && last.MeasuredLine is { Top: 0 } line
+                ? line.LineEdges(scale).Bottom : Bounds.Height;
+            using (context.PushClip(stroke))
+                context.FillRectangle(brush, new Rect(0, 0, Bounds.Width, height));
+        }
+        else
+            context.DrawLine(new Pen(brush, thickness / scale), new(x, y + inset), new(x, y + cursor.Height - inset));
     }
 
     // Avalonia 12.1.5 has a sealed TextPresenter.Render and no public blink phase.

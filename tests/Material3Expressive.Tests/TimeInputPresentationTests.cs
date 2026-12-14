@@ -228,6 +228,42 @@ public sealed class TimeInputPresentationTests
     }
 
     [AvaloniaFact]
+    public void UnfocusedVibrantEditorUsesTransparentBlackAsTheAnimatedEndpoint()
+    {
+        var mode = new Button();
+        var input = new TimeInput { Variant = TimePickerVariant.Vibrant, Toggle = mode };
+        var window = Show(input);
+        try
+        {
+            Assert.True(mode.Focus());
+            Flush(window);
+            var field = Part<TextBox>(input, "HourInput");
+            Assert.False(field.IsFocused);
+            Assert.Equal(Color.FromUInt32(0), Assert.IsAssignableFrom<ISolidColorBrush>(field.BorderBrush).Color);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(TimePickerVariant.Standard)]
+    [InlineData(TimePickerVariant.Vibrant)]
+    public void PeriodButtonsStartAtTheTopOfTheNumericFieldDespiteSupportingText(TimePickerVariant variant)
+    {
+        var input = new TimeInput { Variant = variant, SelectedTime = new TimeOnly(2, 30), Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            var hour = Part<TextBox>(input, "HourInput");
+            var periods = input.GetVisualDescendants().OfType<TimePeriodGroup>().Single();
+            hour.Text = "99";
+            Flush(window);
+            Assert.False(input.IsInputValid);
+            Assert.Equal(hour.TranslatePoint(default, input)!.Value.Y, periods.TranslatePoint(default, input)!.Value.Y);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void SupportingTextReservesTwoLinesWithAutomaticLineHeight()
     {
         var picker = new TimeInput();

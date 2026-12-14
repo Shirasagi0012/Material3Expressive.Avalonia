@@ -22,6 +22,12 @@ internal sealed partial class SecureTextPresenter : TextPresenter
     protected override Type StyleKeyOverride => typeof(TextPresenter);
     internal void RefreshDisplay() => InvalidateTextLayout();
 
+    protected override void InvalidateTextLayout()
+    {
+        _displayedText = string.Empty;
+        base.InvalidateTextLayout();
+    }
+
     // A field keeps its role's line-height policy when local font values change.
     // A standalone TextStyle has no projected role and trims the outer leading.
     internal LineHeightStyle? LineStyle => MaterialText.GetLineHeightStyle(this) ??
@@ -110,13 +116,19 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             && ((Text?.IndexOfAny(['\r', '\n']) ?? -1) >= 0 || (PreeditText?.IndexOfAny(['\r', '\n']) ?? -1) >= 0);
         var projectBreaks = hasLineBreaks && _projectSingleLine;
         var limitToFirstLine = hasLineBreaks && TemplatedParent is StateTextField { LineLimits.IsSingleLine: true };
-        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine)
+        var plain = owner is null && outputField is null && !projectBreaks && !limitToFirstLine;
+        if (plain && (PasswordChar != default && !RevealPassword ||
+            !GlyphSpacing.NeedsAdjustment(Text.AsSpan(), LetterSpacing) &&
+            !GlyphSpacing.NeedsAdjustment(PreeditText.AsSpan(), LetterSpacing)))
         {
             if (DrawsEditingVisuals && (PasswordChar == default || RevealPassword))
             {
                 displayText = Text ?? string.Empty;
                 if (!string.IsNullOrEmpty(PreeditText)) displayText = displayText.Insert(CaretIndex, PreeditText);
             }
+            // A previous presentation may have inserted a prefix. Never keep
+            // an obsolete clear-text projection after masking is enabled.
+            _displayedText = displayText ?? string.Empty;
             return base.CreateTextLayout();
         }
         using var native = base.CreateTextLayout();
@@ -173,20 +185,25 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         var split = styles.Count > 0 ? StyledOutputTextSource.FindCuts(text, overrides!, typeface.Weight) : null;
         var alternate = split.HasValue ? new string(text.AsSpan()) : null;
         var parts = paragraphLayout = paragraphs.Count == 0 || text.Length == 0 ? null : new TextFieldParagraphLayout(text, paragraphs);
+        // Only inspect projected glyphs for a password or an output transformation.
+        var adjustSpacing = plain || GlyphSpacing.NeedsAdjustment(text.AsSpan(), LetterSpacing);
         var maxWidth = native.MaxWidth;
         var maxHeight = native.MaxHeight;
         TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs)
         {
-            if (split.HasValue || parts is not null)
+            if (split.HasValue || parts is not null || adjustSpacing)
             {
                 var defaults = new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures);
                 var styled = new StyledOutputTextSource(text, alternate ?? text, defaults, runs ?? [], split?.Cuts ?? []);
+                using var cache = adjustSpacing ? new TextRunCache() : null;
                 if (parts is not null)
-                    return parts.Format(this, styled, defaults, maxWidth, maxHeight, limitToFirstLine || _projectSingleLine);
+                    return parts.Format(this, styled, defaults, maxWidth, maxHeight, limitToFirstLine || _projectSingleLine, cache);
                 var paragraph = new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
                     defaults, TextWrapping, LineHeight, 0, LetterSpacing);
+                var count = limitToFirstLine ? 1 : 0;
+                if (cache is not null) GlyphSpacing.Prepare(cache, styled, paragraph, maxLines: count);
                 return new TextLayout(styled, paragraph,
-                    maxWidth: maxWidth, maxHeight: maxHeight, maxLines: limitToFirstLine ? 1 : 0);
+                    maxWidth: maxWidth, maxHeight: maxHeight, maxLines: count, textRunCache: cache);
             }
             return new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,
                 flowDirection: FlowDirection, maxWidth: maxWidth, maxHeight: maxHeight,
@@ -200,9 +217,10 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             visual.Dispose();
             visual = Layout(corrected);
         }
+        // Preserve UTF-16 order after projection. Shaped runs may be in visual order.
+        _displayedText = text;
         if (outputMap is not null)
         {
-            _displayedText = text;
             OutputGlyphPaint? paint = null;
             if (styles.Any(range => range.Style.Foreground.HasValue))
             {
@@ -226,10 +244,6 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             OutputTextLine.Install(visual, outputMap, outputField!, source.Length, text.Length, split?.Clusters, paint);
             return visual;
         }
-        // Read the shaped display runs before any password cluster projection. The
-        // formatter adds a synthetic space only to obtain empty-line metrics.
-        _displayedText = text.Length == 0 ? string.Empty
-            : string.Concat(visual.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
         if (passwordOffsets is null || source.Length == text.Length) return visual;
         using (visual)
             return SecureTextSource.Project(visual, text, passwordOffsets,

@@ -3,61 +3,75 @@ using Avalonia.Styling;
 using Material3Expressive.Foundation.Motion;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Expressive = Material3Expressive.Foundation.Motion.MotionScheme.Expressive;
+using Spring = Material3Expressive.Tokens.MaterialTokens.Sys.Motion.Spring;
 
 namespace Material3Expressive.Baseline;
 
 /// <summary>
-/// The baseline motion tokens (design doc §4.2): standard durations as <see cref="TimeSpan"/>,
-/// the Expressive spring parameters as scalar damping/stiffness pairs, and the six composed
-/// specs as <see cref="SpringSpecRef"/> derivations over those scalars — so an override of one
-/// scalar flows into the composed spec. Consumers convert the resolved data to ComposeAnimation
-/// runtime specs; no easing or playback state is stored here. Spring values mirror the Compose M3 motion scheme
-/// (<see cref="MotionScheme.Expressive"/>, pinned equal by test). Theme-independent.
+/// Material durations and springs. Each composed spec reads both scalar tokens at the
+/// consumer so a nearer override can replace either input without replacing the other.
 /// </summary>
 public class MotionTokenSource : ITokenSource
 {
-    private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
+    private static readonly FrozenDictionary<MaterialTokenKey, object> Defaults = Build(standard: false);
+    private readonly FrozenDictionary<MaterialTokenKey, object> _values;
+
+    /// <summary>Uses the Expressive motion scheme.</summary>
+    public MotionTokenSource() : this(Defaults) { }
+
+    /// <summary>Immutable source for the Standard motion scheme. Can be shared by resource scopes.</summary>
+    public static MotionTokenSource Standard { get; } = new(Build(standard: true));
+
+    private MotionTokenSource(FrozenDictionary<MaterialTokenKey, object> values) => _values = values;
+
+    private static FrozenDictionary<MaterialTokenKey, object> Build(bool standard)
     {
-        [Sys.Motion.Duration.Short1] = TimeSpan.FromMilliseconds(50),
-        [Sys.Motion.Duration.Short2] = TimeSpan.FromMilliseconds(100),
-        [Sys.Motion.Duration.Short3] = TimeSpan.FromMilliseconds(150),
-        [Sys.Motion.Duration.Short4] = TimeSpan.FromMilliseconds(200),
-        [Sys.Motion.Duration.Medium1] = TimeSpan.FromMilliseconds(250),
-        [Sys.Motion.Duration.Medium2] = TimeSpan.FromMilliseconds(300),
-        [Sys.Motion.Duration.Medium3] = TimeSpan.FromMilliseconds(350),
-        [Sys.Motion.Duration.Medium4] = TimeSpan.FromMilliseconds(400),
-        [Sys.Motion.Duration.Long1] = TimeSpan.FromMilliseconds(450),
-        [Sys.Motion.Duration.Long2] = TimeSpan.FromMilliseconds(500),
-        [Sys.Motion.Duration.Long3] = TimeSpan.FromMilliseconds(550),
-        [Sys.Motion.Duration.Long4] = TimeSpan.FromMilliseconds(600),
-        [Sys.Motion.Duration.ExtraLong1] = TimeSpan.FromMilliseconds(700),
-        [Sys.Motion.Duration.ExtraLong2] = TimeSpan.FromMilliseconds(800),
-        [Sys.Motion.Duration.ExtraLong3] = TimeSpan.FromMilliseconds(900),
-        [Sys.Motion.Duration.ExtraLong4] = TimeSpan.FromMilliseconds(1000),
+        var values = new Dictionary<MaterialTokenKey, object>
+        {
+            [Sys.Motion.Duration.Short1] = TimeSpan.FromMilliseconds(50),
+            [Sys.Motion.Duration.Short2] = TimeSpan.FromMilliseconds(100),
+            [Sys.Motion.Duration.Short3] = TimeSpan.FromMilliseconds(150),
+            [Sys.Motion.Duration.Short4] = TimeSpan.FromMilliseconds(200),
+            [Sys.Motion.Duration.Medium1] = TimeSpan.FromMilliseconds(250),
+            [Sys.Motion.Duration.Medium2] = TimeSpan.FromMilliseconds(300),
+            [Sys.Motion.Duration.Medium3] = TimeSpan.FromMilliseconds(350),
+            [Sys.Motion.Duration.Medium4] = TimeSpan.FromMilliseconds(400),
+            [Sys.Motion.Duration.Long1] = TimeSpan.FromMilliseconds(450),
+            [Sys.Motion.Duration.Long2] = TimeSpan.FromMilliseconds(500),
+            [Sys.Motion.Duration.Long3] = TimeSpan.FromMilliseconds(550),
+            [Sys.Motion.Duration.Long4] = TimeSpan.FromMilliseconds(600),
+            [Sys.Motion.Duration.ExtraLong1] = TimeSpan.FromMilliseconds(700),
+            [Sys.Motion.Duration.ExtraLong2] = TimeSpan.FromMilliseconds(800),
+            [Sys.Motion.Duration.ExtraLong3] = TimeSpan.FromMilliseconds(900),
+            [Sys.Motion.Duration.ExtraLong4] = TimeSpan.FromMilliseconds(1000),
+        };
 
-        [Sys.Motion.Spring.SpatialDefaultDamping] = 0.8d,
-        [Sys.Motion.Spring.SpatialDefaultStiffness] = 380d,
-        [Sys.Motion.Spring.SpatialFastDamping] = 0.6d,
-        [Sys.Motion.Spring.SpatialFastStiffness] = 800d,
-        [Sys.Motion.Spring.SpatialSlowDamping] = 0.8d,
-        [Sys.Motion.Spring.SpatialSlowStiffness] = 200d,
-        [Sys.Motion.Spring.EffectsDefaultDamping] = 1.0d,
-        [Sys.Motion.Spring.EffectsDefaultStiffness] = 1600d,
-        [Sys.Motion.Spring.EffectsFastDamping] = 1.0d,
-        [Sys.Motion.Spring.EffectsFastStiffness] = 3800d,
-        [Sys.Motion.Spring.EffectsSlowDamping] = 1.0d,
-        [Sys.Motion.Spring.EffectsSlowStiffness] = 800d,
+        Add(Spring.SpatialDefault, Spring.SpatialDefaultDamping, Spring.SpatialDefaultStiffness,
+            standard ? MotionScheme.Standard.DefaultSpatial : Expressive.DefaultSpatial);
+        Add(Spring.SpatialFast, Spring.SpatialFastDamping, Spring.SpatialFastStiffness,
+            standard ? MotionScheme.Standard.FastSpatial : Expressive.FastSpatial);
+        Add(Spring.SpatialSlow, Spring.SpatialSlowDamping, Spring.SpatialSlowStiffness,
+            standard ? MotionScheme.Standard.SlowSpatial : Expressive.SlowSpatial);
+        Add(Spring.EffectsDefault, Spring.EffectsDefaultDamping, Spring.EffectsDefaultStiffness,
+            standard ? MotionScheme.Standard.DefaultEffects : Expressive.DefaultEffects);
+        Add(Spring.EffectsFast, Spring.EffectsFastDamping, Spring.EffectsFastStiffness,
+            standard ? MotionScheme.Standard.FastEffects : Expressive.FastEffects);
+        Add(Spring.EffectsSlow, Spring.EffectsSlowDamping, Spring.EffectsSlowStiffness,
+            standard ? MotionScheme.Standard.SlowEffects : Expressive.SlowEffects);
+        return values.ToFrozenDictionary();
 
-        [Sys.Motion.Spring.SpatialDefault] = new SpringSpecRef(Sys.Motion.Spring.SpatialDefaultDamping, Sys.Motion.Spring.SpatialDefaultStiffness),
-        [Sys.Motion.Spring.SpatialFast] = new SpringSpecRef(Sys.Motion.Spring.SpatialFastDamping, Sys.Motion.Spring.SpatialFastStiffness),
-        [Sys.Motion.Spring.SpatialSlow] = new SpringSpecRef(Sys.Motion.Spring.SpatialSlowDamping, Sys.Motion.Spring.SpatialSlowStiffness),
-        [Sys.Motion.Spring.EffectsDefault] = new SpringSpecRef(Sys.Motion.Spring.EffectsDefaultDamping, Sys.Motion.Spring.EffectsDefaultStiffness),
-        [Sys.Motion.Spring.EffectsFast] = new SpringSpecRef(Sys.Motion.Spring.EffectsFastDamping, Sys.Motion.Spring.EffectsFastStiffness),
-        [Sys.Motion.Spring.EffectsSlow] = new SpringSpecRef(Sys.Motion.Spring.EffectsSlowDamping, Sys.Motion.Spring.EffectsSlowStiffness),
-    }.ToFrozenDictionary();
+        void Add(MaterialTokenKey<SpringSpec> key, MaterialTokenKey<double> damping,
+            MaterialTokenKey<double> stiffness, SpringSpec spec)
+        {
+            values.Add(damping, spec.DampingRatio);
+            values.Add(stiffness, spec.Stiffness);
+            values.Add(key, new SpringSpecRef(damping, stiffness));
+        }
+    }
 
     public bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value) =>
-        Values.TryGetValue(key, out value!);
+        _values.TryGetValue(key, out value!);
 
     // Immutable baseline: the table never changes, so the event is a documented no-op.
     public event EventHandler? Changed { add { } remove { } }

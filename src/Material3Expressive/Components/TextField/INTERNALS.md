@@ -267,7 +267,7 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 固定 Core 的 `SkikoParagraph` 区分带角色的 `TextStyle.copy` 与独立 `TextStyle`。后者采用 Proportional 和 Trim.Both。此前 `TextPresenter` 无论角色如何都保留完整行高。普通文本和编辑器现在共用 [ParagraphLine](../../Foundation/Typography/ParagraphLine.cs)，从实际塑形段计算首末行、绘制基线和查询基线。
 
-使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行下边缘。显式 LineHeightStyle 优先于角色选择，草稿段落可覆盖。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
+使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行下边缘。显式 LineHeightStyle 优先于角色选择，草稿段落可覆盖。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。本轮授权将使用 Material 编辑行的选择收回到编辑器初始化方法 `MaterialTextField.SetEditorTextOptions`。状态式、安全字段与 [TimeInput 的内置编辑器](../TimePicker/INTERNALS.md) 显式启用。仅有原生主题不会改变输入、选区或光标的绘制路径。
 
 Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行。仅改绘制会使光标、IME、拖选和求交错位。[EditorTextLine](EditorTextLine.cs) 在布局发布前同步段落 Height、Baseline、TextLine 和 TextBounds。私有嵌套类型无法用 by-ref UnsafeAccessorType 返回，缓存字段信息只用来取得该引用。升级 Avalonia 时重验 `StandaloneStyleTrimsTheLayoutSelectionAndCaretTogether`、`TextFieldEditingPaintTests` 与双端 `state-text-field.dynamic.styled-draft.*`。验证覆盖 Windows 的 .NET 10 JIT，裁剪及 NativeAOT 需另验。
 
@@ -375,6 +375,14 @@ SkParagraph 在尾随 LF 后复制前一行，只有两行时末行也沿用首�
 保留 [4,8) 和 [9,9)，相应双端读数差异仍见 `state-text-field.dynamic.paragraphs.*`。
 两端对齐只拉伸自动折行。任意字体后端与 NativeAOT 未经验证。
 
+### 连写与显示坐标（本轮授权）
+
+原生字距会拆开阿拉伯文。固定 Core 的 `SkikoParagraphBuilder` 将字距交给 SkParagraph，由后者在塑形后决定各段是否计入。复用 [文字控件的字距规则](../Text/INTERNALS.md#字距与段落宽度本轮授权)，每个硬换行和段落样式区间以自己的绝对 UTF-16 起点与布局属性准备字形。分行、绘制、选区和点击都从同一个缓存取运行段，缓存仅归当前布局调用所有。预编辑和输出变换之后再决定显示内容，遮蔽分支只处理投影。
+
+旧显示读数按视觉顺序拼接字形会把 `سلام 12` 的数字移到开头。按逻辑顺序保留完成变换后的显示文本，布局失效即清空。切回原生遮蔽时不允许内部诊断读数持有上一次带前缀的明文。此读数仅供控件内部及测试使用，未发现通过 UIA 或剪贴板泄露的证据。需要回退字距接入时也应保留该清空行为和保密回归。
+
+`state-text-field.dynamic.paragraphs.spacing` 覆盖正负字距、连写中的空格、数字、输出变换、第二段居中以及跨行。在前缀 `A ` 内点击时，Core 的 `GetTextLayoutResult` 返回显示偏移 1，原文偏移应为 0。保留两套读数并逐项比较。真实选择与切换遮蔽另见 `TextFieldEditingPaintTests.CursiveSpacingKeepsTheEditorAndProjectedSelectionTogether`。
+
 ### 状态字段的行数与换行显示
 
 固定 Foundation 的 TextFieldLineLimits 区分单行与多行上下限。多行默认 1 到 Int.MAX_VALUE。Avalonia 的 MaxLines 以 0 表示无限，多行滚动轴为纵向，单行为横向。编辑区边界由现有布局和 ScrollViewer 执行。桌面 Enter 在多行插入 LF。单行显示转换仅修改送入 TextLayout 的字符，将 LF 替换为空格、CR 替换为 U+FEFF，保留 UTF-16 索引、原始选区和文本。普通 TextBox 和 SecureTextField 继续走各自的原生布局或掩码显示。
@@ -457,3 +465,7 @@ EffectiveValue.SetAndRaise 时先 UpdateValueEntry，再比较值的优先级。
 旧条目，即使最后显示的仍是模板值。普通框触发错误后更换模板名称可复现卡在旧名称。
 现在主题长期绑定字符串标签、辅助和错误内容，布局不再拥有自动化订阅。
 `EditorTemplateNameRemainsLiveAcrossValidation` 覆盖带标签、无标签、重新赋值和移除覆盖。
+
+### 渐变光标（本轮授权）
+
+固定 Core 的 TextFieldCursor.kt 与 TextFieldCoreModifier.desktop.kt 最终都把整块 DrawScope.size 传给 CanvasDrawScope.drawLine 的画刷。Avalonia 12.1.5 的 DrawingContextImpl.DrawLine 只给出端点构成的矩形，竖线宽度为零，跨行也会重启渐变。现在仅对渐变用光标矩形裁剪编辑区填充，单行与 TextFieldLayout 共用 ParagraphLine.LineEdges。Roboto 45sp、4 倍下标准时间输入的段落高 208 像素，视口高 207，90% 截止线落在 186.3。跨行和截止线分别由 TextFieldEditingPaintTests 及 TimeInputEditingTests 验证。回退为原 DrawLine 会恢复单行多出的 4 个像素和逐行重复。

@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -103,8 +105,100 @@ public class ClockKeyboardTests
         if (clock24) Assert.True(after.IsFocused);
         else Assert.True(picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, DateTimeStrings.Get("TimePickerAM"))).IsFocused);
         window.Close();
-        void ClickKey() { window.KeyPress(Key.Enter, 0, PhysicalKey.None, null); window.KeyRelease(Key.Enter, 0, PhysicalKey.None, null); Flush(window); }
+        void ClickKey()
+        {
+            var selector = window.FocusManager!.GetFocusedElement();
+            window.KeyPress(Key.Enter, 0, PhysicalKey.None, null);
+            window.KeyRelease(Key.Enter, 0, PhysicalKey.None, null);
+            Flush(window);
+            Assert.Same(selector, window.FocusManager.GetFocusedElement());
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+        }
         void Tab(bool shift) { window.KeyPress(Key.Tab, shift ? Avalonia.Input.RawInputModifiers.Shift : 0, PhysicalKey.None, null); Flush(window); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(TimePickerVariant.Standard)]
+    [InlineData(TimePickerVariant.Vibrant)]
+    public void SelectorFocusUsesSurfaceContentColorAndOnlyVibrantSelectionHasABorder(TimePickerVariant variant)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimePicker { Variant = variant, Is24Hour = true, SelectedTime = new(11, 55) };
+        picker.Resources[Sys.Color.OnPrimaryContainer] = Colors.Lime;
+        picker.Resources[Sys.Color.OnSurface] = Colors.Tomato;
+        picker.Resources[Sys.Color.SurfaceContainerLowest] = Colors.AliceBlue;
+        picker.Resources[Sys.Color.SurfaceContainerHighest] = Colors.Bisque;
+        var window = DialogTests.Show(picker);
+        try
+        {
+            var selectors = picker.GetVisualDescendants().OfType<TimeSelectorButton>().ToArray();
+            var hour = selectors.Single(b => b.Name == "PART_HourSelector");
+            var minute = selectors.Single(b => b.Name == "PART_MinuteSelector");
+            Assert.True(hour.Focus(NavigationMethod.Tab));
+            Flush(window);
+            var vibrant = variant == TimePickerVariant.Vibrant;
+            Assert.Equal(new Thickness(vibrant ? 2 : 0), hour.BorderThickness);
+            Assert.Equal(vibrant ? Colors.Tomato : Colors.Lime, Ink(hour));
+            Assert.True(minute.Focus(NavigationMethod.Tab));
+            Flush(window);
+            Assert.Equal(default, minute.BorderThickness);
+            Assert.Equal(Colors.Tomato, Ink(minute));
+            picker.Resources[Sys.Color.OnSurface] = Colors.Gold;
+            Flush(window);
+            Assert.Equal(Colors.Gold, Ink(minute));
+            picker.Selection = TimeSelection.Minute;
+            Assert.True(minute.IsSelected);
+            Assert.Equal(Colors.Gold, Ink(minute)); // The visual state follows the dial commit.
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal(new Thickness(vibrant ? 2 : 0), minute.BorderThickness);
+            Assert.Equal(vibrant ? Colors.Gold : Colors.Lime, Ink(minute));
+            Assert.Equal(default, hour.BorderThickness);
+        }
+        finally { window.Close(); }
+
+        static Color Ink(Button selector) => Assert.IsAssignableFrom<ISolidColorBrush>(
+            selector.GetVisualDescendants().OfType<MaterialSurface>().Single().StateLayerBrush).Color;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PendingSelectorActivationDoesNotStealFocusFromAnotherControl(bool moveAfterFrame)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimePicker { Is24Hour = true, SelectedTime = new(11, 55), Layout = TimePickerLayout.Vertical };
+        var after = new Button { Content = "After" };
+        var window = DialogTests.Show(new StackPanel { Children = { picker, after } });
+        try
+        {
+            var minute = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.Name == "PART_MinuteSelector");
+            var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+            var labels = dial.Labels.ToArray();
+            Assert.True(minute.Focus(NavigationMethod.Tab));
+            window.KeyPress(Key.Enter, 0, PhysicalKey.None, null);
+            window.KeyRelease(Key.Enter, 0, PhysicalKey.None, null);
+            Flush(window);
+            Assert.Equal(TimeSelection.Minute, picker.Selection);
+            Assert.Equal(labels, dial.GetVisualDescendants().OfType<Button>());
+            if (moveAfterFrame)
+            {
+                MotionTestClockScope.CurrentFrameSource!.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Dispatcher.UIThread.RunJobs(DispatcherPriority.Normal);
+                Assert.Equal(12, dial.Labels.Count);
+                Assert.True(minute.IsFocused);
+            }
+            Assert.True(after.Focus(NavigationMethod.Tab));
+            if (!moveAfterFrame) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.True(after.IsFocused);
+            Assert.All(dial.Labels, label => Assert.False(label.Focusable));
+            picker.SelectedTime = new(13, 5);
+            Flush(window);
+            Assert.True(after.IsFocused);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -132,6 +226,9 @@ public class ClockKeyboardTests
         Assert.All(dial.Labels, b => Assert.False(b.IsFocused));
         minute.Focus(NavigationMethod.Tab);
         window.KeyPress(Key.Enter, 0, PhysicalKey.None, null); window.KeyRelease(Key.Enter, 0, PhysicalKey.None, null); Flush(window);
+        Assert.True(minute.IsFocused);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Flush(window);
         Assert.True(dial.Labels.Single(b => Equals(b.Content, "55")).IsFocused);
         picker.SelectedTime = new(11, 10); Flush(window);
         Assert.True(dial.Labels.Single(b => Equals(b.Content, "10")).IsFocused);

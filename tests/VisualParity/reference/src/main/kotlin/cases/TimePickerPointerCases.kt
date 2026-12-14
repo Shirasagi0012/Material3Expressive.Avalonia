@@ -40,35 +40,33 @@ class TimePickerPointerCases {
                     }
                 }
             };host.frame(0)
-            fun findDial(layout:Any):Any? {
-                val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
-                generateSequence(head){field(it,"child")}.firstOrNull { it.javaClass.simpleName=="ClockDialNode" }?.let{return it}
-                return layoutChildren(layout).firstNotNullOfOrNull(::findDial)
-            }
-            val dial=checkNotNull(findDial(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))
-            val coordinates=checkNotNull(field(dial,"coordinator")) as LayoutCoordinates
-            val analog=checkNotNull(field(dial,"state"))
-            fun labels(node:Any):List<SemanticsConfiguration> {
-                val semantics=cachedSemantics(node)
-                val own=if(semantics?.contains(SemanticsProperties.TraversalIndex)==true)listOf(semantics)else emptyList()
-                return own+layoutChildren(node).flatMap(::labels)
-            }
+            val clock = ClockProbe(probe)
+            val coordinates = clock.coordinates
             fun sample(id:String) {
-                val labels=labels(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                val labels = clock.labels
                 val selected=labels.filter { it.getOrElse(SemanticsProperties.Selected){false} }.map { it[SemanticsProperties.TraversalIndex].toInt() }.sorted().joinToString(",")
-                val angle=(analog.javaClass.methods.single{it.name=="getCurrentAngle"&&it.parameterCount==0}.invoke(analog) as Number).toDouble()
+                val angle = clock.angle
                 writer.submit(host.snapshot(id,id,listOf(ProbePoint("picker","time-picker",null,listOf(
                     number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                     number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
                     text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"),
                     number("angle",angle,"radian",category="motion",definition="time-picker.selector.current-angle"),
                     number("labelCount",labels.size.toDouble(),"count",definition="time-picker.composed-label-count"),
-                    text("selectedTicks",selected,definition="time-picker.selector.selected-ticks"))))))
+                    text("selectedTicks",selected,definition="time-picker.selector.selected-ticks"),
+                    text("digits",clock.digits,definition="time-picker.selector.visible-digits"))))))
             }
             val frameGrid = FrameGrid(host)
             fun input(time:Long,action:String,x:Float,y:Float){frameGrid.advanceTo(time);host.input(action,coordinates.localToWindow(Offset(x,y)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat());host.draw();sample("$action-$time")}
             fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
+            if (c.action == "invoke") {
+                frameGrid.advanceTo(33000)
+                val right = clock.labels.single { it[SemanticsProperties.TraversalIndex] == 4f }
+                check(right[SemanticsActions.OnClick].action!!.invoke())
+                host.draw(); sample("invoke")
+                times(48000, 64000, 144000, 160000, 320000, 640000)
+                return
+            }
             if(c.action=="period") {
                 fun toggles(layout:Any):List<Any> {
                     val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))

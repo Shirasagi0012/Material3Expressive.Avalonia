@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class TimePickerKeyboardConfig(val clock24:Boolean=false,val rtl:Boolean=false,val culture:String?=null)
+@Serializable data class TimePickerKeyboardConfig(val clock24:Boolean=false,val rtl:Boolean=false,val culture:String?=null,val fixedInputs:Boolean=false)
 
 @ParitySuite("time-picker-keyboard")
 class TimePickerKeyboardCases {
@@ -32,7 +32,8 @@ class TimePickerKeyboardCases {
         var nextControlFocused=false
         ComposeHost(writer,360,480).use { host ->
             host.mount {
-                MaterialTheme(colorScheme=lightColorScheme()) {
+                val type = if (c.fixedInputs) Typography(fontFamily = remember { CaseDefaults.font(writer) }) else Typography()
+                MaterialTheme(colorScheme=lightColorScheme(), typography = type) {
                     focus=LocalFocusManager.current
                     Column(Modifier.fillMaxSize().background(Color.White)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -42,6 +43,7 @@ class TimePickerKeyboardCases {
                     }
                 }
             };host.frame(0)
+            val clock = if (c.fixedInputs) ClockProbe(probe) else null
             fun focusedTick(node:Any):Float? {
                 val semantics=cachedSemantics(node)
                 if(semantics?.getOrElse(SemanticsProperties.Focused){false}==true)
@@ -57,6 +59,10 @@ class TimePickerKeyboardCases {
                     number("focusedTick",index.toDouble(),"index",definition="time-picker.focused-tick.one-based-or-zero"),
                     flag("nextControlFocused",nextControlFocused),
                     text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"))))
+                if (clock != null) points += ProbePoint("dial", "clock", "picker", listOf(
+                    number("angle", clock.angle, "radian", category = "motion", definition = "time-picker.selector.current-angle"),
+                    number("labelCount", clock.labels.size.toDouble(), "count", definition = "time-picker.composed-label-count"),
+                    text("digits", clock.digits, definition = "time-picker.selector.visible-digits")))
                 if (c.culture != null && id in listOf("initial", "settled")) {
                     val descriptions = sortedMapOf<Int,String>()
                     fun collect(node:Any, ancestorTick:Int?) {
@@ -76,7 +82,10 @@ class TimePickerKeyboardCases {
                 time+=16000;host.advanceTo(time)
                 host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown,isShiftPressed=shift))
                 host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp,isShiftPressed=shift))
-                host.scheduler.runCurrent();host.draw();host.frame(time);sample(id)
+                host.scheduler.runCurrent();host.draw()
+                if (c.fixedInputs && id in listOf("activate-hour", "commit-hour", "activate-minute", "commit-settled"))
+                    sample("$id-input")
+                host.frame(time);sample(id)
             }
             sample("initial");checkNotNull(focus).moveFocus(FocusDirection.Next);host.draw()
             key("activate-hour",Key.Enter);key("next-ring",Key.DirectionRight);key("previous-ring",Key.DirectionUp)

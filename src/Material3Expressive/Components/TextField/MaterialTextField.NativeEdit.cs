@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
@@ -6,10 +7,15 @@ namespace Material3Expressive.Components;
 
 public static partial class MaterialTextField
 {
-    // SkikoText.nonAndroid.kt. Set the Windows default before application
-    // options are applied, so XAML and later changes on the editor still win.
+    internal static readonly AttachedProperty<bool> UseEditingVisualsProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("UseEditingVisuals", typeof(MaterialTextField));
+
+    // Called during editor construction, before template attachment. Rendering
+    // is independent of whether TextBox or TextFieldState owns the undo stack.
+    // SkikoText.nonAndroid.kt uses grayscale by default on Windows.
     internal static void SetEditorTextOptions(TextBox field)
     {
+        field.SetValue(UseEditingVisualsProperty, true);
         if (OperatingSystem.IsWindows()) TextOptions.SetTextRenderingMode(field, TextRenderingMode.Antialias);
     }
 

@@ -15,6 +15,7 @@ namespace Material3Expressive.Components;
 public sealed class MaterialTextLayoutEventArgs : EventArgs
 {
     private readonly ParagraphLine[]? _lines;
+    private readonly double _paragraphWidth;
     private readonly string? _text;
     private readonly TextAlignment? _alignment;
     private readonly double _scale, _linkOffset;
@@ -24,19 +25,27 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
     private List<GraphemeBounds>?[]? _glyphs;
     private double[]? _nativeTops;
 
-    internal MaterialTextLayoutEventArgs(TextBlock block, Size size, ParagraphLine[]? lines, double linkOffset = 0)
+    internal MaterialTextLayoutEventArgs(TextBlock block, Size size, ParagraphLine[]? lines, double linkOffset = 0, bool measuring = false)
         : this(block.TextLayout, size, block.FlowDirection, lines)
     {
         _text = (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) ?? string.Empty;
         TextLength = _text.Length;
         _scale = LayoutHelper.GetLayoutScale(block);
-        // TextBlock formats with Left during measure and with the requested alignment on arrange.
-        _alignment = block.IsMeasureValid ? null : block.TextAlignment;
+        // The native layout can still have the incoming maximum (even infinity)
+        // during measure. Align the final measured paragraph, as on arrange.
+        _alignment = measuring ? block.TextAlignment : null;
+        _paragraphWidth = measuring ? size.Width : Layout.MaxWidth;
         _linkOffset = linkOffset;
         _typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
         _fontSize = block.FontSize;
         _lineHeight = block.LineHeight;
-        if (block is MaterialTextBlock material) _lineStyle = material.LineStyle;
+        if (block is MaterialTextBlock material)
+        {
+            if (lines is not null) _paragraphWidth = material.ParagraphWidth(_paragraphWidth, _scale);
+            _lineStyle = material.LineStyle;
+            if (lines is not null)
+                DidOverflowWidth = (float)(Layout.Width * _scale) > (float)(size.Width * _scale);
+        }
         DidOverflowHeight |= OmitsText(Layout.TextLines.LastOrDefault(), TextLength);
     }
 
@@ -154,7 +163,8 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
 
     private double Shift(TextLine line)
     {
-        if (_alignment is null) return 0;
+        var shift = _lines is null ? 0 : GlyphSpacing.LineShift(line, Layout.LetterSpacing, _paragraphWidth, _scale);
+        if (_alignment is null) return shift;
         var rtl = ParagraphDirection == FlowDirection.RightToLeft;
         var x = _alignment switch
         {
@@ -166,7 +176,7 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
                 => Size.Width - line.WidthIncludingTrailingWhitespace,
             _ => 0
         };
-        return Math.Max(0, x) - line.Start;
+        return Math.Max(0, x) - line.Start + shift;
     }
 
     private List<GraphemeBounds> Glyphs(int index)

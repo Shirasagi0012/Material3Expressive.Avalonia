@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class TimeInputPresentationConfig(val vibrant:Boolean=false,val clock24:Boolean=false,
     val dark:Boolean=false,val dynamic:Boolean=false,val error:Boolean=false,val action:String="selection",
-    val culture:String?="en-US",val defaultFont:Boolean=false)
+    val culture:String?="en-US",val defaultFont:Boolean=false,val fixedInputs:Boolean=false)
 
 @ParitySuite("time-input-presentation")
 class TimeInputPresentationCases {
@@ -29,7 +29,8 @@ class TimeInputPresentationCases {
                 host.mount {
                     val family=remember { CaseDefaults.font(writer) }
                     MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme(),
-                        typography=if(c.defaultFont)Typography() else Typography(fontFamily=family)) {
+                        typography=if(c.defaultFont)Typography() else Typography(fontFamily=family),
+                        motionScheme=if(c.fixedInputs) MotionScheme.expressive() else MaterialTheme.motionScheme) {
                         Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                             if(c.vibrant)TimeInput(state,TimePickerDefaults.shapes(),picker.modifier())
                             else TimeInput(state,picker.modifier())
@@ -66,6 +67,12 @@ class TimeInputPresentationCases {
                             text("action", button[SemanticsProperties.ContentDescription].single()),
                             text("valueDescription", number[SemanticsProperties.ContentDescription].single()))))
                     } else emptyList()
+                    val range = if (c.action == "automation") {
+                        val selection = edit[SemanticsProperties.TextSelectionRange]
+                        listOf(ProbePoint("range", "selection", "editor", listOf(
+                            number("start", selection.start.toDouble(), "utf16"),
+                            number("end", selection.end.toDouble(), "utf16"))))
+                    } else emptyList()
                     writer.submit(host.snapshot(id,id,listOf(
                         ProbePoint("picker","time-input",null,picker.geometry()+listOf(
                             text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"),
@@ -75,13 +82,18 @@ class TimeInputPresentationCases {
                             number("liveErrors",all().count { it.getOrElseNullable(SemanticsProperties.LiveRegion){null}==LiveRegionMode.Polite }.toDouble(),"count",definition="time-input.visible-polite-errors"))),
                         ProbePoint("editor","time-editor","picker",listOf(
                             flag("focused",edit[SemanticsProperties.Focused],definition="time-input.editor-focused"),
-                            text("text",edit[SemanticsProperties.EditableText].text,definition="time-input.editor-text"))))+selector+errors,image=!c.dynamic))
+                            text("text",edit[SemanticsProperties.EditableText].text,definition="time-input.editor-text"))))+selector+errors+range,image=!c.dynamic))
                 }
                 fun setText(value:String) { check(checkNotNull(editor()[SemanticsActions.SetText].action).invoke(AnnotatedString(value))) }
                 var time=0L
                 fun change(id:String,action:()->Unit) {
                     time+=16000;host.advanceTo(time);action();writer.record(time,"mutation",id)
                     host.draw();host.frame(time);sample(id)
+                }
+                if (c.action == "automation") {
+                    change("invalid-hour") { setText("99") }
+                    change("reject-letter") { setText("x") }
+                    return
                 }
                 if(c.error)change("invalid-hour"){setText("99")}else sample("initial")
                 if(!c.dynamic)return
