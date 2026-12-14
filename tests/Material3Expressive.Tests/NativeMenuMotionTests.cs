@@ -286,6 +286,149 @@ public class NativeMenuMotionTests
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void AnimatedSubmenuRetainsOnePopupAndNativeKeyboardSelectionOnReversal(bool baseline, bool early)
+    {
+        using var clock = new MotionTestClockScope();
+        var command = new CountingCommand();
+        var leaf = new MenuItem { Header = "Execute", Command = command };
+        var parent = new MenuItem { Header = "Actions", Items = { leaf } };
+        var flyout = new MaterialMenuFlyout { Items = { parent } };
+        MenuAppearance.SetAnimateSubmenus(flyout, true);
+        var (window, anchor) = Show(flyout, baseline);
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 42);
+            var popup = parent.GetVisualDescendants().OfType<Popup>().Single();
+            var layer = Assert.IsType<MaterialSurface>(popup.Child);
+            var closed = 0;
+            popup.Closed += (_, _) => closed++;
+            Press(Key.Right);
+            Assert.True(parent.IsSubMenuOpen);
+            Assert.True(leaf.IsFocused);
+            Assert.Equal(0, layer.Opacity);
+            Frames(clock, window, 4);
+            Assert.InRange(layer.Opacity, .001, .999);
+            Assert.InRange(Assert.IsType<ScaleTransform>(layer.RenderTransform).ScaleX, .8, .999);
+            if (!early) Frames(clock, window, 40);
+            Press(Key.Escape);
+            Assert.False(parent.IsSubMenuOpen);
+            Assert.True(parent.IsFocused);
+            Assert.True(popup.IsOpen);
+            Assert.False(popup.IsHitTestVisible);
+            Frames(clock, window, early ? 1 : 4);
+            if (early) Assert.False(layer.IsVisible);
+            else Assert.InRange(layer.Opacity, .001, .999);
+            Press(Key.Right);
+            Assert.True(parent.IsSubMenuOpen);
+            Assert.True(leaf.IsFocused);
+            if (early) Assert.Equal(0, layer.Opacity);
+            Assert.True(popup.IsHitTestVisible);
+            Frames(clock, window, 40);
+            Assert.Equal(0, closed);
+            Assert.Equal(1, layer.Opacity);
+            Press(Key.Enter);
+            Assert.Equal(1, command.Calls);
+            Frames(clock, window, 40);
+            Assert.False(flyout.IsPresented);
+            Assert.False(popup.IsOpen);
+            Assert.Equal(1, closed);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+
+        void Press(Key key)
+        {
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Flush(window);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SubmenuMotionIsChosenOnOpenAndOwnerDetachCancelsPendingRemoval(bool interrupt)
+    {
+        using var clock = new MotionTestClockScope();
+        var leaf = new MenuItem { Header = "Execute" };
+        var parent = new MenuItem { Header = "Actions", Items = { leaf } };
+        var flyout = new MaterialMenuFlyout { Items = { parent } };
+        var (window, anchor) = Show(flyout);
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 40);
+            var popup = parent.GetVisualDescendants().OfType<Popup>().Single();
+            parent.Open();
+            Flush(window);
+            Assert.Equal(1, popup.Child!.Opacity);
+            MenuAppearance.SetAnimateSubmenus(flyout, true);
+            parent.Close();
+            Assert.False(popup.IsOpen);
+
+            parent.Open();
+            Frames(clock, window, interrupt ? 4 : 40);
+            popup.Close();
+            Assert.False(parent.IsSubMenuOpen);
+            Assert.True(popup.IsOpen);
+            Frames(clock, window, 1);
+            Assert.Equal(!interrupt, popup.Child.IsVisible);
+            parent.Open();
+            Frames(clock, window, 40);
+            Assert.True(popup.Child.IsVisible);
+            Assert.True(popup.IsHitTestVisible);
+            Assert.Equal(1, popup.Child.Opacity);
+            parent.Close();
+            Frames(clock, window, 2);
+            flyout.Items.Remove(parent);
+            Flush(window);
+            Assert.False(popup.IsOpen);
+            Assert.False(leaf.IsAttachedToVisualTree());
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void DismissedSubmenuCannotExecuteItsCommandFromTheExitingLayer()
+    {
+        using var clock = new MotionTestClockScope();
+        var command = new CountingCommand();
+        var leaf = new MenuItem { Header = "Execute", Command = command };
+        var parent = new MenuItem { Header = "Actions", Items = { leaf } };
+        MenuAppearance.SetAnimateSubmenus(parent, true);
+        var flyout = new MaterialMenuFlyout { Items = { parent } };
+        var (window, anchor) = Show(flyout);
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 40);
+            Click(window, parent);
+            Frames(clock, window, 40);
+            var popup = parent.GetVisualDescendants().OfType<Popup>().Single();
+            Assert.True(parent.IsSubMenuOpen);
+            Assert.True(leaf.Focus());
+            parent.Close();
+            Flush(window);
+            Assert.True(parent.IsFocused);
+            Assert.True(popup.IsOpen);
+            Click(window, leaf);
+            Assert.Equal(0, command.Calls);
+            Frames(clock, window, 40);
+            Assert.False(popup.IsOpen);
+            Assert.True(popup.IsHitTestVisible);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     private static void Frames(MotionTestClockScope clock, Window window, int count)
     {
         for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }

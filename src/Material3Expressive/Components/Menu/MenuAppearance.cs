@@ -98,23 +98,35 @@ public static partial class MenuAppearance
     public static MenuColorStyle GetColorStyle(AvaloniaObject owner) => owner.GetValue(ColorStyleProperty);
     public static void SetColorStyle(AvaloniaObject owner, MenuColorStyle value) => owner.SetValue(ColorStyleProperty, value);
 
+    /// <summary>Use the Material menu transition when a native submenu next opens.</summary>
+    public static readonly AttachedProperty<bool> AnimateSubmenusProperty =
+        AvaloniaProperty.RegisterAttached<AvaloniaObject, bool>("AnimateSubmenus", typeof(MenuAppearance), inherits: true);
+    public static bool GetAnimateSubmenus(AvaloniaObject owner) => owner.GetValue(AnimateSubmenusProperty);
+    public static void SetAnimateSubmenus(AvaloniaObject owner, bool value) => owner.SetValue(AnimateSubmenusProperty, value);
+
     static MenuAppearance()
     {
         ActivateOnF10Property.Changed.AddClassHandler<Menu>(UpdateF10Activation);
-        ColorStyleProperty.Changed.AddClassHandler<MenuFlyout>((flyout, _) =>
+        ForwardToPresenter(ColorStyleProperty);
+        ForwardToPresenter(AnimateSubmenusProperty);
+    }
+
+    // MenuFlyout isn't an ancestor of its presenter. Only bridge properties
+    // that the flyout has actually changed, including on each new presentation.
+    private static void ForwardToPresenter<T>(AttachedProperty<T> property)
+    {
+        property.Changed.AddClassHandler<MenuFlyout>((flyout, _) =>
         {
-            // Flyout is not in the presenter's inheritance tree. Bridge the actual native
-            // presenter on each opening, including when it is reused or the theme changes.
             flyout.Opening -= Opening;
             flyout.Opening += Opening;
             Apply(flyout);
         });
-    }
 
-    private static void Opening(object? sender, EventArgs e) => Apply((MenuFlyout)sender!);
-    private static void Apply(MenuFlyout flyout)
-    {
-        if (flyout.Popup.Child is MenuFlyoutPresenter presenter)
-            presenter.SetCurrentValue(ColorStyleProperty, GetColorStyle(flyout));
+        void Opening(object? sender, EventArgs e) => Apply((MenuFlyout)sender!);
+        void Apply(MenuFlyout flyout)
+        {
+            if (flyout.Popup.Child is MenuFlyoutPresenter presenter)
+                presenter.SetCurrentValue(property, flyout.GetValue(property));
+        }
     }
 }

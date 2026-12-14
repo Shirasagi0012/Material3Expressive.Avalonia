@@ -93,7 +93,7 @@ Expressive 默认采用 `ExposedDropdownMenuSample` 的单组 Standard。`MenuAp
 
 ## 菜单开闭过渡
 
-`ComboBoxPopup` 以局部 `UnsafeAccessor` 订阅 Avalonia 12.1.5 `Popup.CloseCore` 的可取消通知，退出结束后才移除项目树。选项、Escape 和外部点击仍走原生路由。`IsDropDownOpen` 表示请求，`DropDownClosed` 在实际移除后触发。依赖即时通知的调用方可观察 `IsDropDownOpen` 或 `SelectionChanged`，释放已呈现资源时使用 `DropDownClosed`。升级 Avalonia 时需复验该内部入口。
+`ComboBoxPopup` 的基类 [NativeMenuPopup](../Menu/NativeMenuPopup.cs) 以局部 `UnsafeAccessor` 订阅 Avalonia 12.1.5 `Popup.CloseCore` 的可取消通知，退出结束后才移除项目树。本轮授权在关闭请求时暂停已退出菜单的指针命中，避免在退出途中再次选择。重新打开立即恢复，回退可撤销 NativeMenuPopup 的 IsHitTestVisible 临时值。选项、Escape 和外部点击仍走原生路由。`IsDropDownOpen` 表示请求，`DropDownClosed` 在实际移除后触发。依赖即时通知的调用方可观察 `IsDropDownOpen` 或 `SelectionChanged`，释放已呈现资源时使用 `DropDownClosed`。升级 Avalonia 时需复验该内部入口。
 
 缩放和透明度共用 [NativeMenuMotion](../Menu/NativeMenuMotion.cs) 的两轨 Transition 和 Token。在同一帧提交目标并按固定外层 currentState/target 守卫决定内容是否出现；中途重开保留仍在运行的过渡。布局位置提供者直接用锚点与菜单的物理交集给出缩放原点，RTL 转回局部坐标。卸载直接释放 Popup、动画和订阅。
 

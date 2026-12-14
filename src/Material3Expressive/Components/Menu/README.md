@@ -54,7 +54,8 @@ private void Copy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 ```xml
 <Button Content="原生菜单">
   <Button.Flyout>
-    <m3:MaterialMenuFlyout m3:MenuAppearance.ColorStyle="Vibrant">
+    <m3:MaterialMenuFlyout m3:MenuAppearance.ColorStyle="Vibrant"
+                           m3:MenuAppearance.AnimateSubmenus="True">
       <MenuItem Header="只读" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True"
                 m3:MenuAppearance.SupportingText="保护文件内容"
                 m3:MenuAppearance.TrailingContent="{m3:Symbol Lock}" />
@@ -218,8 +219,7 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 ## 使用限制与注意事项
 
 独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。平台系统 inset 和预测返回尚未提供。
-原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的开闭动画仅覆盖顶级弹层，
-子菜单开闭动画及原生 flyout 的组级形变尚未提供。普通 MenuFlyout 保留原有静态弹层。
+原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的顶层使用开合动画。普通 MenuFlyout 保留原有静态顶层。子菜单动画可分别启用。
 菜单栏沿用原生 Alt、访问键和方向键。本轮授权增加可选的 F10 激活，在主菜单设置
 `<Menu m3:MenuAppearance.ActivateOnF10="True">` 即可。按下并松开 F10 进入菜单，再次按 F10 或 Escape 退出。
 焦点仍在菜单内时返回原控件。已处理的按键、应用 KeyBinding、Shift+F10 和其他弹层内的输入保持原行为。
@@ -263,3 +263,9 @@ Catalog Standard 的 Read only 项展示切角选中动画。
 
 MaterialMenuFlyout 在动画中整体淡入淡出，重叠内容不会透出下层颜色。自定义呈现器若曾为逐层混色补偿，
 请移除补偿并对照中间帧。指定的原生 Placement 仍生效，即使独立菜单在同一锚点选择其他方向。
+
+## 原生子菜单开合（本轮授权）
+
+在使用 Material 主题的 `Menu`、`ContextMenu`、`MenuFlyout` 或单个 `MenuItem` 上设置 `m3:MenuAppearance.AnimateSubmenus="True"`。整棵子树继承设置，单项可设为 False 覆盖。设置在下一次打开弹层时读取。
+
+使用 `MenuItem.IsSubMenuOpen` 观察请求。关闭请求立即取消选中并停止命中，实际 `Popup.Closed` 在动画结束后触发一次。退出途中重开复用原来的弹层。依赖即时关闭事件的调用方保留默认 False 即可。自定义菜单项模板仍可使用普通 Popup。

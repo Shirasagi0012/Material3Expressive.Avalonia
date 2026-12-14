@@ -116,7 +116,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
   原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
   回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
-- 原生子菜单开闭动画和原生 flyout 的分组与组形变尚未实现。独立菜单的系统平台 Insets、预测返回也尚未接入。
+- 原生 flyout 的分组与组形变尚未实现。独立菜单的系统平台 Insets、预测返回也尚未接入。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。
 
@@ -219,7 +219,7 @@ alpha 0→1 使用 ColorAnimation（FastEffects），默认可见阈值均为 .0
 Avalonia 12.1.5 在派发 DetachedFromVisualTree 时仍可能报告锚点已挂载。因此在原生 Popup
 安装关闭处理器之前订阅本次锚点的卸载事件，同步结束呈现。关闭完成或打开被取消时解除订阅。
 
-`NativeMenuMotion` 由一次原生弹层呈现持有，统一处理帧提交、缩放、透明度、父层合成与中断后的可见性和焦点。宿主提供当前请求和退出完成回调。MenuFlyout 的 Opening/Closing 与换锚点规则留在 Flyout，ComboBox 的请求、选项关闭与定位留在 ComboBoxPopup。普通原生定位根据实际弹层与锚点求交，定制定位使用已有的位置提供者。
+`NativeMenuMotion` 由一次原生弹层呈现持有，统一处理帧提交、缩放、透明度、父层合成与中断后的可见性和焦点。宿主提供当前请求和退出完成回调。MenuFlyout 的 Opening/Closing 与换锚点规则留在 Flyout，模板内请求及实际移除留在 [NativeMenuPopup](NativeMenuPopup.cs)，ComboBoxPopup 只提供专用定位并启用动画。普通原生定位根据实际弹层与锚点求交，定制定位使用已有的位置提供者。
 
 固定 Menu.kt 外层 MutableTransitionState 与内部 Transition 生命周期分离：进入尚未提交 CurrentState 时关闭，
 先移除内部 Transition，onDisposed 提交前一目标，再于下一帧重建退出。本地保留这一状态顺序和内容可见性；
@@ -255,3 +255,9 @@ MotionPresenter 现在只在占用 Popup 的独立父层期间启用整体透明
 启用后只在同一 Popup 宿主内、未处理且无修饰的按下和抬起成对出现时切换。调用原生 Menu.Open / Close，
 项目选择、导航、子菜单和激活仍由 DefaultMenuInteractionHandler 处理。关闭时撤销访问键显示贡献，
 卸载或禁用时释放窗口订阅。库回归覆盖已有 KeyBinding、长按与重挂，示例在启用 F10 的同时验证原生 Alt。
+
+### 原生子菜单寿命（本轮授权）
+
+旧模板将 IsSubMenuOpen 直接双向绑定到 Popup.IsOpen，关闭时原生控件立即释放内容。固定 Menu.kt 的开合动画需要保留呈现层，未定义 Avalonia 级联菜单的键盘语义。Baseline 和 Vertical 模板均保留 PART_Popup、Popup 样式键、定位和 MenuItem 对选择的所有权。启用动画时把逻辑请求绑定至 RequestedOpen，由同一个 NativeMenuMotion 控制实际寿命。默认即时关闭，避免改变现有事件时机。
+
+Avalonia 12.1.5 的 DefaultMenuInteractionHandler.Open 在 Open 后立即 MoveSelection。早退隐藏一帧时，仅保留 Popup 会使选项无法聚焦。重开时先恢复可见并以动画优先级压到全透明，下一帧由实际过渡接管。关闭期间停用宿主命中，若焦点仍在子项上则交还父项。脱离视觉树时同步释放。NativeMenuMotionTests 用真实按键检查首项、Escape、按右键重开和 Enter 执行次数，另验证点击退出层、直接关闭、动态选项及移除父项。

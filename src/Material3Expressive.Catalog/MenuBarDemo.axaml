@@ -10,7 +10,7 @@
   </Window.Styles>
   <DockPanel x:Name="Root">
     <!-- A typical application menu bar. Alt activates it; underscores mark access keys. -->
-    <Menu DockPanel.Dock="Top" m3:MenuAppearance.ActivateOnF10="True" Classes.contained="{Binding #ContainedToggle.IsChecked}">
+    <Menu DockPanel.Dock="Top" m3:MenuAppearance.ActivateOnF10="True" m3:MenuAppearance.AnimateSubmenus="True" Classes.contained="{Binding #ContainedToggle.IsChecked}">
       <MenuItem Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" />
         <MenuItem Header="_Open…" InputGesture="Ctrl+O" />

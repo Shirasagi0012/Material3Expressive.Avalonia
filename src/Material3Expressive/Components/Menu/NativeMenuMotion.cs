@@ -36,7 +36,7 @@ internal sealed class NativeMenuMotion : IDisposable
     private readonly MutableTransitionState<bool> _state = new(false);
     private AnimationChildScope? _appearance;
     private InputElement? _interruptedFocus;
-    private IDisposable? _hidden;
+    private IDisposable? _initialOpacity, _hidden;
     private bool? _previousHandling;
     private bool _pending;
 
@@ -47,6 +47,7 @@ internal sealed class NativeMenuMotion : IDisposable
         _expanded = expanded;
         _close = close;
         _scope = AnimationScope.Get(anchor).CreateChild("Native menu");
+        _initialOpacity = layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
         if (nativePlacement)
         {
             _layer.LayoutUpdated += UpdateOrigin;
@@ -55,6 +56,16 @@ internal sealed class NativeMenuMotion : IDisposable
         _layer.PropertyChanged += LayerChanged;
         SetOpacityParent(null, _layer.GetVisualParent());
         QueueTarget();
+    }
+
+    // DefaultMenuInteractionHandler.Open moves selection synchronously,
+    // before the next frame can recreate a just-disposed appearance.
+    internal void PrepareForSelection()
+    {
+        if (_hidden is null) return;
+        _initialOpacity ??= _layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
+        _hidden.Dispose();
+        _hidden = null;
     }
 
     internal void QueueTarget()
@@ -105,6 +116,8 @@ internal sealed class NativeMenuMotion : IDisposable
             motion.BindAnimatedValue(_layer, Visual.RenderTransformProperty, scale,
                 static value => (ITransform?)new ScaleTransform(value, value));
             motion.BindAnimatedValue(_layer, Visual.OpacityProperty, alpha, static value => (double)Math.Clamp(value, 0, 1));
+            _initialOpacity?.Dispose();
+            _initialOpacity = null;
             ScaledLayerClip.Bind(motion, _layer);
             _state.PropertyChanged += TransitionChanged;
             _ = motion.Launch(ct => transition.RunAsync(motion, ct), "Native menu appearance");
@@ -173,6 +186,7 @@ internal sealed class NativeMenuMotion : IDisposable
         _layer.PropertyChanged -= LayerChanged;
         _state.PropertyChanged -= TransitionChanged;
         _scope.Dispose();
+        _initialOpacity?.Dispose();
         _hidden?.Dispose();
         SetOpacityParent(_layer.GetVisualParent(), null);
     }

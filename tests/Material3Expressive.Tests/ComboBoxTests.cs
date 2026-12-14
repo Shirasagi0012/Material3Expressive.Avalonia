@@ -755,9 +755,16 @@ public class ComboBoxTests
             for (var i = 0; i < 4; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
             Assert.InRange(layer.Opacity, .001, .999);
             Assert.InRange(Assert.IsType<ScaleTransform>(layer.RenderTransform).ScaleX, .8, .999);
+            var other = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(0));
+            var exiting = other.TranslatePoint(new Rect(other.Bounds.Size).Center, window)!.Value;
+            window.MouseDown(exiting, MouseButton.Left);
+            window.MouseUp(exiting, MouseButton.Left);
+            Assert.Equal(1, box.SelectedIndex);
+            Assert.False(box.IsDropDownOpen);
             box.IsDropDownOpen = true;
             Settle(clock, window);
             Assert.True(popup.IsOpen);
+            Assert.True(popup.IsHitTestVisible);
             Assert.Equal(1, layer.Opacity);
             Assert.Equal(0, closed);
             box.IsDropDownOpen = false;
