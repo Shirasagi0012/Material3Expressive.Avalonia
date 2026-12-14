@@ -40,9 +40,14 @@
 绘制角度以 3 点为 0，顺时针增加；初始 12 点为 -π/2。24 小时根据触点是否落在内圈决定加 12。
 `ClockFace.Pointer.cs` 直接保留 `ClockDialNode` 的 down 坐标、累积位移与扣除 slop 后的拖动增量。
 Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐标中进行。
-点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。点击小时完成旋转后再延迟 100ms 自动切到分钟；
-拖动在 release 时切换字段并以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
+点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。允许自动切换时，点击小时完成旋转后再延迟 100ms 切到分钟，拖动在 release 时切换字段。拖动结束以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
 24 小时切换内外圈与旋转的调用顺序分别沿用 tap 和 drag 的上游顺序；低优先级旋转被拒绝时不先写离散时间。
+
+### 表盘输入模式（本轮授权）
+
+固定两仓 `TimePickerImpl` 在组合时把输入模式和辅助技术状态转换为 `autoSwitchToMinute`。点击和拖动结束使用最后更新的 `ClockDialNode`。此前在松开时直接读取窗口输入模式。如果从键盘模式在 33ms 按下、35ms 松开，接着点击六点钟的位置，本地会误选为 3:30 或 4:30，固定 Core 的两条路径都得到 6:00。
+
+`ClockFace` 只在挂载期间监听窗口模式，按帧取末值。自动切换条件改变时重新测量表盘，与 Core 的布局感知节点一致。参考端 48ms 的待测量节点确为 ClockDialNode。布局后静止鼠标的悬停由[共享控制器](../../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)复查，时段按钮不计时。宿主的 `TouchExplorationEnabled` 继续即时限制新手势，已开始的旋转沿用捕获值。回退可撤销输入模式订阅，在手势结束时直接读窗口模式，会重新引入上述误选。见 `time-picker-pointer.dynamic.quick-tap.12h` 和 `quick-drag.12h`。
 
 ### 时间输入的自动化替换（本轮授权）
 
@@ -200,7 +205,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 ## 尚未实现或未验证
 
 - `time-input-presentation` 改测无内边距支持文本的实排高度，参见下文的探针说明。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
-- `time-picker-side-control` 的 RTL 四角和时段释放见下文。固定 Core 的 selection-reverse 双方向、interrupt、field-transition 以及 `period.vibrant.horizontal.rtl` 已逐点核对标签数量、selected 和指针角度。最后一例复按后的 PM 边缘覆盖仍有差异。
+- `time-picker-side-control` 的 RTL 四角和时段释放见下文。固定 Core 的 selection-reverse 双方向、interrupt、field-transition 以及 `period.vibrant.horizontal.rtl` 已逐点核对标签数量、selected 和指针角度。最后一例此前复按后的 PM 边缘差异来自首按时的悬停顺序和表盘输入模式。修复后 13 次采样的阴影与状态层一致，原图像容差内通过，释放当帧保留原生选中值。
 - 本轮授权依据固定 Core `SyntheticEventSender.skiko.kt` 补齐鼠标释放前缺少的位置。此前只读最后一次 Move，`release-jump` 会停在 4 点，参考为 3 点，`minute-release-jump` 则会停在 16 分，参考为 30 分。表盘和 RangeSlider 通过 MouseDragObserver 比较窗口坐标，复用拖动逻辑处理缺失位移，避免重复发出路由事件。触摸允许抬起位置不同。若调用方希望保留原落点，传入与末次移动相同的松开坐标。回退可移除 Released 中的补位分支。
 - 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号分别使用 MaterialLabelPresenter 和 MaterialCenter。4 倍 `minute-drag.ltr` 初始帧，小时和分钟的平移差从 (-1,+4)px 降至零。最大通道差从 221 降到 17，边缘覆盖仍有差异。
 - 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。

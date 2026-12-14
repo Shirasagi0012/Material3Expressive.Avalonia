@@ -157,14 +157,14 @@ internal sealed partial class ClockFace
             if (dragged)
             {
                 // onDragEnd does not consume a new position from the up event.
-                if (_controller.AutoSwitchToMinute) _controller.Select(TimeSelection.Minute);
+                if (AutoSwitchToMinute) _controller.Select(TimeSelection.Minute);
                 Animate(TargetAngle, force: true);
             }
             else
             {
                 TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
                 var point = e.GetPosition(this);
-                _ = scope.Launch(ct => TapAsync(scope, point, false, _controller.AutoSwitchToMinute, ct), "Clock tap");
+                _ = scope.Launch(ct => TapAsync(scope, point, false, AutoSwitchToMinute, ct), "Clock tap");
             }
         }
         e.Handled = true;
@@ -189,7 +189,7 @@ internal sealed partial class ClockFace
     {
         if (!IsEffectivelyEnabled || _scope is not { } scope) return;
         if (label.TranslatePoint(new Point(label.Bounds.Width / 2, label.Bounds.Height / 2), this) is not { } point) return;
-        _ = scope.Launch(ct => TapAsync(scope, point, true, !keyboard && _controller.AutoSwitchToMinute, ct),
+        _ = scope.Launch(ct => TapAsync(scope, point, true, !keyboard && AutoSwitchToMinute, ct),
             keyboard ? "Clock keyboard selection" : "Clock accessibility selection");
     }
 

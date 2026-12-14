@@ -60,11 +60,33 @@ public sealed class ClockPointerTests
         Assert.InRange(MathF.Sin(host.Dial.CurrentAngle), .98f, 1);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, 3)]
+    [InlineData(true, 4)]
+    public void FirstGestureBeforeTheInputModeFrameDoesNotTurnTheNextHourIntoMinutes(bool drag, int hour)
+    {
+        using var host = new Host(clock24: false);
+        host.Input("down", new(229, 128));
+        if (drag) host.Input("move", new(200, 200));
+        host.Input("up", drag ? new(200, 200) : new(229, 128));
+        Assert.Equal(TimeSelection.Hour, host.Picker.Selection);
+        host.Advance(1024);
+        Assert.Equal(new TimeOnly(hour, 0), host.Picker.SelectedTime);
+        Assert.Equal(TimeSelection.Hour, host.Picker.Selection);
+
+        host.Input("down", new(128, 229));
+        host.Input("up", new(128, 229));
+        Assert.Equal(new TimeOnly(6, 0), host.Picker.SelectedTime);
+        host.Advance(2080);
+        Assert.Equal(TimeSelection.Minute, host.Picker.Selection);
+    }
+
     [AvaloniaFact]
     public void HourTapAnimatesBeforeItsDelay_ThenSwitchesToMinute()
     {
         using var host = new Host();
-        host.Input("down", new(229, 128)); host.Input("up", new(229, 128));
+        host.Input("down", new(229, 128)); host.Advance(16);
+        host.Input("up", new(229, 128));
         Assert.Equal(new TimeOnly(3, 0), host.Picker.SelectedTime);
         Assert.Equal(-MathF.PI / 2, host.Dial.CurrentAngle);
         host.Advance(160);
@@ -193,7 +215,8 @@ public sealed class ClockPointerTests
         var top = (ISelectionItemProvider)ControlAutomationPeer.CreatePeerForElement(host.Dial.Labels[0])!;
         var right = (ISelectionItemProvider)ControlAutomationPeer.CreatePeerForElement(host.Dial.Labels[3])!;
         Assert.True(top.IsSelected);
-        host.Input("down", new(229, 128)); host.Input("up", new(229, 128));
+        host.Input("down", new(229, 128)); host.Advance(16);
+        host.Input("up", new(229, 128));
         Assert.Equal(3, host.Picker.SelectedTime.Hour);
         Assert.True(top.IsSelected); Assert.False(right.IsSelected); // Discrete time changes before the handle arrives.
         host.Picker.TouchExplorationEnabled = true;
@@ -207,12 +230,13 @@ public sealed class ClockPointerTests
         host.Advance(3000); Assert.Equal(TimeSelection.Hour, host.Picker.Selection);
         host.Picker.TouchExplorationEnabled = false;
         MaterialInputMode.For(host.Dial)!.ObserveFocusNavigation(NavigationMethod.Pointer);
+        host.Advance(3008); // Commit the pointer mode before invoking the tick.
         ((IInvokeProvider)right).Invoke(); host.Draw();
         Assert.Equal(3, host.Picker.SelectedTime.Hour);
         // ClockText's semantics action runs the same animateTo(SnapSpec) as KeyUp.
         Assert.False(right.IsSelected);
         Assert.True(((ISelectionItemProvider)bottom).IsSelected);
-        host.Advance(3008);
+        host.Advance(3024);
         Assert.True(right.IsSelected);
         Assert.False(((ISelectionItemProvider)bottom).IsSelected);
         host.Advance(3200); Assert.Equal(TimeSelection.Minute, host.Picker.Selection);

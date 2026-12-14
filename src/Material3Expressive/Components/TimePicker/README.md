@@ -54,7 +54,8 @@ dial.State = input.State = scroll.State = state;
 ## 常用属性
 
 - `Is24Hour`：24 小时不显示 AM/PM。默认跟随当前文化的短时间格式里有没有 AM/PM 标记。
-- `Selection`：`Hour` 或 `Minute`。指针选择小时后会自动切到分钟；键盘确认小时保持当前字段。文本框在小时输完两位后也会切过去。
+- `Selection` 为 `Hour` 或 `Minute`。已进入指针模式时，选完小时自动切到分钟。键盘确认小时保持当前字段。文本框在小时输完两位后也会切过去。
+  本轮授权对齐固定桌面参考的首帧行为。如果从键盘模式切到指针模式，首次按下和松开都在下一帧之前，仍停在小时。后续点击按最后提交的输入模式处理。程序若要求每次都切换字段，可显式设置 `Selection`。
 - `TouchExplorationEnabled`：钟面和 `TimeInput` 由宿主绑定触摸探索状态。启用后指针及辅助技术选择小时、输入小时数字都不自动切到分钟，用户仍可显式激活分钟字段。默认 false，不代表库已经探测系统辅助技术状态。
 - `Layout`：`Vertical`、`Horizontal` 或 `Automatic`。水平布局只影响钟面，把数字和时间盘左右排列。`Automatic` 在宿主宽度大于高度时使用水平布局。本轮授权修复复用模板时的跨窗更新，无需主动调整窗口尺寸。强制竖排仍会按新宿主的方向选择 Vibrant 24 小时数字宽度。
 - `Variant`：`Standard` 或 `Vibrant`。`TimeScroll` 默认是 `Vibrant`。

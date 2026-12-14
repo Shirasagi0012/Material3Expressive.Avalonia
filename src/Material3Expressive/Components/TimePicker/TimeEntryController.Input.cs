@@ -269,7 +269,7 @@ internal sealed partial class TimeEntryController
                 draft.IsValid = TimePickerState.IsValidHour(hour, clock24, IsPm);
                 if (_state is { } state) state.SetHourInput(hour, clock24);
                 else if (draft.IsValid) SetHour(hour);
-                if (draft.IsValid && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
+                if (draft.IsValid && !TouchExplorationEnabled && (text.Length == 2
                      || (!clock24 && number is >= 2 and <= 9 && text.Length >= old.Length)))
                 {
                     Select(TimeSelection.Minute);
