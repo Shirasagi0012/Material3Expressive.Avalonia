@@ -1,9 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
-using System.Linq;
 
 namespace Material3Expressive.Catalog;
 
@@ -16,8 +14,6 @@ public partial class MainWindow : Window
         InitializeScaffold();
         InitializeRailDiagnostics();
     }
-
-    private void OnIconCheckedChange(object? sender, IconCheckedChangeEventArgs e) => ((IconToggleButton)sender!).IsChecked = e.Value;
 
     private SliderRange? _savedRange;
 
@@ -46,25 +42,5 @@ public partial class MainWindow : Window
         DemoBadge.Content = DemoBadge.Content switch { null => "8", "8" => "999+", _ => null };
         Avalonia.Automation.AutomationProperties.SetName(DemoBadge,
             DemoBadge.Content is { } count ? $"{count} notifications" : "New notifications");
-    }
-
-    private void OnChipClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not SelectableChip chip) return;
-        chip.SetCurrentValue(SelectableChip.IsSelectedProperty, !chip.IsSelected);
-        // Application-owned selection can add/remove the icon; the chip animates its visibility.
-        chip.LeadingIcon = chip.IsSelected ? new Material3Expressive.Foundation.Rendering.MaterialSymbol
-            { Symbol = MaterialSymbols.MaterialSymbolCodepoint.Check } : null;
-    }
-
-    private void OnSingleSegmentClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is SegmentedButton segment && segment.FindAncestorOfType<SingleChoiceSegmentedButtonRow>() is { } row)
-            foreach (var item in row.Items.OfType<SegmentedButton>()) item.IsSelected = ReferenceEquals(item, segment);
-    }
-
-    private void OnMultiSegmentClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is SegmentedButton segment) segment.SetCurrentValue(SegmentedButton.IsSelectedProperty, !segment.IsSelected);
     }
 }
