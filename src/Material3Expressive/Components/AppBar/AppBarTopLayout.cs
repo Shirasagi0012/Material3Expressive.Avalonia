@@ -482,6 +482,7 @@ internal sealed class AppBarTopRow : Panel
     internal AppBarTitle Title => (AppBarTitle)Children[1];
 
     private int _height, _maxHeight, _width, _navWidth, _actionsWidth, _titleWidth, _titleHeight, _navHeight, _actionsHeight;
+    private int _titleBottomPadding;
     internal int MaximumHeight => _maxHeight;
 
     internal string CompositionHeight(double scale) =>
@@ -507,13 +508,9 @@ internal sealed class AppBarTopRow : Panel
             string liveY;
             if (Lower && i == 1)
             {
-                var titleBottom = MathUtils.DipToPx(Chrome.Owner.TitleBottomPadding, scale);
-                var pad = titleBottom - (_titleHeight - Title.LastBaseline(scale));
-                if (pad + _titleHeight > _maxHeight)
-                    pad -= pad + _titleHeight - _maxHeight;
                 // Avalonia's expression parser associates consecutive subtraction to
                 // the right. Group the original layout's left-to-right arithmetic.
-                liveY = $"({liveContentHeight} - {_titleHeight}) - {(titleBottom == 0 ? 0 : Math.Max(0, pad))}";
+                liveY = $"({liveContentHeight} - {_titleHeight}) - {_titleBottomPadding}";
             }
             else
             {
@@ -557,6 +554,9 @@ internal sealed class AppBarTopRow : Panel
                 ? owner.EffectiveCollapsedHeight
                 : owner.EffectiveExpandedHeight;
         _maxHeight = Math.Max(Px(height), _titleHeight) + Px(Padding.Top) + Px(Padding.Bottom);
+        var bottom = Lower ? Px(owner.TitleBottomPadding) : 0;
+        _titleBottomPadding = bottom == 0 ? 0
+            : Math.Clamp(bottom - (_titleHeight - Title.LastBaseline(scale)), 0, _maxHeight - _titleHeight);
         var offset = Lower || !owner.HasTwoRows ? owner.ScrollBehavior?.State.HeightOffset ?? 0 : 0;
         _height = double.IsFinite(availableSize.Height)
             ? Math.Max(0, _maxHeight + (float.IsNaN(offset) ? 0 : MathUtils.RoundToInt(offset)))
@@ -587,16 +587,7 @@ internal sealed class AppBarTopRow : Panel
             x += Px(Padding.Left) + start - x;
         else if (x + _titleWidth > _width - _actionsWidth)
             x += Px(Padding.Left) + _width - _actionsWidth - x - _titleWidth;
-        var y = (contentHeight - _titleHeight) / 2;
-        if (Lower)
-        {
-            var bottom = Px(owner.TitleBottomPadding);
-            var pad = bottom - (_titleHeight - Title.LastBaseline(scale));
-            if (pad + _titleHeight > _maxHeight)
-                pad -= pad + _titleHeight - _maxHeight;
-            y = contentHeight - _titleHeight - (bottom == 0 ? 0 : Math.Max(0, pad));
-        }
-
+        var y = Lower ? contentHeight - _titleHeight - _titleBottomPadding : (contentHeight - _titleHeight) / 2;
         Title.Arrange(new Rect(x / scale, y / scale, _titleWidth / scale, _titleHeight / scale));
         Children[2].Arrange(
             new Rect(
@@ -796,26 +787,14 @@ internal sealed class AppBarTitle : Panel
     internal int LastBaseline(double scale)
     {
         var y = 0;
-        var last = 0;
-        foreach (var presenter in Children.OfType<ContentPresenter>())
+        var last = int.MinValue;
+        foreach (var presenter in Children)
         {
-            var descendants = presenter.GetVisualDescendants()
-                .OfType<Control>()
-                .ToArray();
-            if (descendants.FirstOrDefault(c => c.IsSet(TextBlock.BaselineOffsetProperty)) is { } supplied)
-                last = y + MathUtils.DipToPx(TextBlock.GetBaselineOffset(supplied), scale);
-            else if (descendants.OfType<TextBlock>().FirstOrDefault() is { TextLayout: { } layout } &&
-                     layout.TextLines.Count > 0)
-                last = y + MathUtils.DipToPx(
-                    layout.TextLines
-                        .Take(layout.TextLines.Count - 1)
-                        .Sum(line => line.Height) + layout.TextLines[^1].Baseline,
-                    scale);
-
+            var line = MaterialTextBaseline.Read(presenter, scale).Last;
+            if (line != int.MinValue) last = Math.Max(last, y + line);
             y += MathUtils.DipToPx(presenter.DesiredSize.Height, scale);
         }
-
-        return last;
+        return last == int.MinValue ? 0 : last;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

@@ -152,7 +152,7 @@ NavigationRail 的标签 Presenter 提供 LabelMedium，图标分支不设置标
 
 ### 自定义内容的文字基线
 
-Snackbar、RichTooltip、列表行、堆叠页签和 AppBar 的基线对齐动作支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
+Snackbar、RichTooltip、列表行、堆叠页签和 AppBar 的展开标题、基线对齐动作支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
 它们是可绑定、不继承的 `double?` 附加属性，单位为 DIP，从该控件顶边开始、排除 Margin。
 有限负值和超过内容高度的值按上游布局计算，不夹紧为内容边界；null 表示没有显式覆盖。
 

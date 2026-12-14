@@ -110,6 +110,12 @@ AppBarVariantDefaultConverter 只表达这两种类型条件，避免伪类 Sett
 
 ## 槽、标题与布局不变量
 
+本轮授权改由共享文字读取器取得展开标题和副标题可见内容的末基线。
+此前只看第一个文字后代，测得 0，漏掉了实际在 29 DIP 的复合末行。
+按固定 `AlignmentLine.kt` 在列内累加已测高度后取最大值，无基线才按 `AppBar.kt` 使用 0。
+测量时只计算一次可容纳的底部留白，普通排列与合成表达式共用。
+见 `ExpandedRowPlacesTheLastVisibleTitleLineWithinTheAvailableHeight` 和 `TitleBottomTokens_PreserveVariantSelectionAndUpdatePlacement`。
+
 `Items / ItemsSource / ItemTemplate` 是动作行；`NavigationIcon`、`Title`、`Subtitle` 及对应模板是独立槽。
 标题 Left/Right 表达逻辑 Start/End，Center 根据整栏宽度对齐再避让两侧槽。
 动作沿上游 Row 的剩余宽度逐项测量。双行控件生成独立的标题树；直接 Control 须另提供折叠 Control

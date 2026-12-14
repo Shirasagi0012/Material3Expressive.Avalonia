@@ -54,7 +54,7 @@ public static class MaterialTextBaseline
     internal static (int First, int Last) ReadAt(Control? control, double scale, double top, double? presenterChildTop = null,
         bool placed = false)
     {
-        if (control is null) return (int.MinValue, int.MinValue);
+        if (control is not { IsVisible: true }) return (int.MinValue, int.MinValue);
         int Px(double value) => MathUtils.DipToPx((float)value, (float)scale);
         var first = GetFirst(control);
         var last = GetLast(control);
