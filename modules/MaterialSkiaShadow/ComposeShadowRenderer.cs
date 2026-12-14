@@ -31,7 +31,10 @@ public static class ComposeShadowRenderer
 
         var topLevel = TopLevel.GetTopLevel(owner)
             ?? throw new InvalidOperationException("A Compose shadow can only be drawn by a visual attached to a TopLevel.");
-        var lighting = ComposeShadowLighting.ForViewport(topLevel.ClientSize, topLevel.RenderScaling);
+        var viewport = topLevel.ClientSize;
+        if (viewport.Width <= 0 || viewport.Height <= 0)
+            return;
+        var lighting = ComposeShadowLighting.ForViewport(viewport, topLevel.RenderScaling);
 
         context.Custom(new ShadowDrawOperation(shape, parameters, lighting, topLevel.RenderScaling));
     }

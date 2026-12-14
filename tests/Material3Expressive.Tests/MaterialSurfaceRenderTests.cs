@@ -532,6 +532,46 @@ public class MaterialSurfaceRenderTests
         Assert.True(away.R > 245, $"expected white away from the shadow, got {away}");
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetainedShadow_UpdatesLightingWhenOnlyTheViewportChanges(bool changeScale)
+    {
+        var surface = ProbeSurface();
+        surface.Background = Brushes.White;
+        var window = Show(new Border
+        {
+            Child = surface, Width = 160, Height = 160,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
+        });
+        try
+        {
+            surface.ShadowElevation = 24;
+            using var first = window.CaptureRenderedFrame()!;
+            var bounds = surface.Bounds;
+            if (changeScale)
+                window.SetRenderScaling(2);
+            else
+                window.Width = 720;
+            window.UpdateLayout();
+            using var resized = window.CaptureRenderedFrame()!;
+            Assert.Equal(bounds, surface.Bounds);
+
+            surface.InvalidateVisual();
+            using var fresh = window.CaptureRenderedFrame()!;
+            var scale = changeScale ? 2 : 1;
+            var changed = false;
+            for (var x = 8; x < 152; x++)
+            {
+                var expected = PixelAt(fresh, scale * x, scale * 110);
+                changed |= PixelAt(first, x, 110) != expected;
+                Assert.Equal(expected, PixelAt(resized, scale * x, scale * 110));
+            }
+            if (!changeScale) Assert.True(changed);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ElevationZero_PaintsNoShadow()
     {
