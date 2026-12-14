@@ -90,6 +90,39 @@ public class RepeatableSpecTest
         Assert.Equal(250, animation.GetValue(TimeSpan.FromMilliseconds(750)), 3.0);
     }
 
+    [Theory]
+    [InlineData(RepeatMode.Restart, 0)]
+    [InlineData(RepeatMode.Reverse, 0)]
+    [InlineData(RepeatMode.Restart, 25)]
+    [InlineData(RepeatMode.Reverse, 100)]
+    public void InfiniteRepeatsKeepTheirExactPhaseAtTheLastTick(RepeatMode mode, int fastForward)
+    {
+        var cycle = new ProbeSpec();
+        var offset = new StartOffset(fastForward, StartOffsetType.FastForward);
+        IVectorizedAnimationSpec spec = new VectorizedInfiniteRepeatableSpec(cycle, mode, offset);
+        // Shift back a whole number of pairs, staying beyond the first iteration.
+        var pair = (cycle.Delay + cycle.Duration).Ticks * 2;
+        var equivalent = TimeSpan.FromTicks(pair + TimeSpan.MaxValue.Ticks % pair);
+        var expected = new double[2];
+        var actual = new double[2];
+        spec.GetVelocity(equivalent, [0, 1], [20, 30], [6, 7], expected);
+        spec.GetEndVelocity([0, 1], [20, 30], [6, 7], actual);
+        Assert.Equal(expected, actual);
+        spec.GetValue(equivalent, [0, 1], [20, 30], [6, 7], expected);
+        spec.GetValue(TimeSpan.MaxValue, [0, 1], [20, 30], [6, 7], actual);
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void FastForwardIsAppliedBeforeRepresentingAFiniteDuration()
+    {
+        var offset = new StartOffset(1, StartOffsetType.FastForward);
+        var cycle = new TweenSpec<double>(duration: TimeSpan.FromTicks(long.MaxValue / 2 + 1));
+        var animation = Animate(new RepeatableSpec<double>(2, cycle, initialStartOffset: offset));
+        Assert.Equal(long.MaxValue - (TimeSpan.TicksPerMillisecond - 1), animation.Duration.Ticks);
+        Assert.Throws<OverflowException>(() => Animate(new RepeatableSpec<double>(3, cycle)));
+    }
+
     [Fact]
     public void InfiniteRepeatableRejectsZeroDuration()
     {
