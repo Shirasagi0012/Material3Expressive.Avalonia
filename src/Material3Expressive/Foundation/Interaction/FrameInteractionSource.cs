@@ -46,10 +46,8 @@ internal sealed class FrameInteractionSource(Control owner, StyledProperty<Mater
             _pending = null;
             return;
         }
-        // Detach owns cancellation. A new mount may still see the previous
-        // control scope until the parent change drains before this frame.
-        if (_pending is null && TopLevel.GetTopLevel(owner) is { } window)
-            _pending = AnimationScope.GetRoot(window).ScheduleFrameCommit(Commit);
+        if (TopLevel.GetTopLevel(owner) is not null)
+            _pending ??= owner.ScheduleFrameCommit(Commit);
     }
 
     private void Commit()

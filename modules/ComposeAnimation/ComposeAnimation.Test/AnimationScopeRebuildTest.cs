@@ -101,6 +101,44 @@ public sealed class AnimationScopeRebuildTest
     });
 
     [Fact]
+    public Task VisualFrameCommitKeepsItsOrderAcrossRebuildAndStopsOnDetach() => OnUi(() =>
+    {
+        using var clock = new ManualFrameSource();
+        var control = new Border();
+        var left = new Decorator { Child = control };
+        var right = new Decorator();
+        var window = Show(new StackPanel { Children = { left, right } }, clock);
+        try
+        {
+            var events = new List<int>();
+            _ = AnimationScope.Get(right);
+            control.ScheduleFrameCommit(() => events.Add(0));
+            Assert.False(control.IsSet(AnimationScope.ScopeProperty));
+            var original = AnimationScope.Get(control);
+            left.Child = null;
+            Assert.Throws<InvalidOperationException>(() => control.ScheduleFrameCommit(() => events.Add(-1)));
+            right.Child = control;
+            window.AnimationRoot.ScheduleFrameCommit(() => events.Add(1));
+            control.ScheduleFrameCommit(() => events.Add(2));
+            window.AnimationRoot.ScheduleFrameCommit(() => events.Add(3));
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotSame(original, AnimationScope.Get(control));
+            Assert.Empty(events);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([1, 2, 3], events);
+
+            window.AnimationRoot.ScheduleFrameCommit(() => right.Child = null);
+            control.ScheduleFrameCommit(() => events.Add(4));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([1, 2, 3], events);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task AttachmentUsesDestinationClockBeforeOldWindowDrains() => OnUi(() =>
     {
         using var oldClock = new ManualFrameSource();

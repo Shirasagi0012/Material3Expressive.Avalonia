@@ -92,21 +92,6 @@ public sealed class SliderThumb : Control
         if (_lastPointer is { } pointer) UpdateCapturedHover(pointer);
     }
 
-    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
-    {
-        if (e.NewScope is not { } scope) return;
-        if (_rehit is not null)
-        {
-            CancelRehit();
-            _rehit = scope.ScheduleFrameCommit(Rehit);
-        }
-        if (_pendingEnd is not null)
-        {
-            _pendingEnd.Dispose();
-            _pendingEnd = scope.ScheduleFrameCommit(CommitEnd);
-        }
-    }
-
     private void ConnectSource(bool clearEvents = true)
     {
         if (!clearEvents && _hover is not null) _hoverAwaitExit = true;
@@ -145,7 +130,7 @@ public sealed class SliderThumb : Control
             // Keep the previous painted width during the frame that ends the
             // interaction. Public state and the paired end event stay synchronous.
             _endAfterComposition = true;
-            _pendingEnd ??= AnimationScope.Get(this).ScheduleFrameCommit(CommitEnd);
+            _pendingEnd ??= this.ScheduleFrameCommit(CommitEnd);
         }
         SetCurrentValue(InteractionProperty, next);
     }
@@ -154,7 +139,7 @@ public sealed class SliderThumb : Control
         if (_endAfterComposition)
         {
             _endAfterComposition = false;
-            _pendingEnd = AnimationScope.Get(this).ScheduleFrameCommit(CommitEnd);
+            _pendingEnd = this.ScheduleFrameCommit(CommitEnd);
             return;
         }
         _pendingEnd = null;
@@ -230,7 +215,7 @@ public sealed class SliderThumb : Control
             // layout. A Label observing this enter composes in the following frame.
             if (fromLayout && IsEffectivelyEnabled)
             {
-                _rehit ??= AnimationScope.Get(this).ScheduleFrameCommit(Rehit);
+                _rehit ??= this.ScheduleFrameCommit(Rehit);
                 return;
             }
             var hover = _hover = new();
@@ -253,7 +238,6 @@ public sealed class SliderThumb : Control
     {
         base.OnAttachedToVisualTree(e);
         ConnectSource();
-        AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
         _hoverRoot = TopLevel.GetTopLevel(this);
         _hoverRoot?.AddHandler(PointerMovedEvent, ObservePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         _hoverRoot?.AddHandler(PointerReleasedEvent, ObservePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
@@ -273,7 +257,6 @@ public sealed class SliderThumb : Control
             owner.Classes.CollectionChanged -= NativeClassesChanged;
         }
         _nativeOwner = null;
-        AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         _hoverRoot?.RemoveHandler(PointerMovedEvent, ObservePointer);
         _hoverRoot?.RemoveHandler(PointerReleasedEvent, ObservePointer);
         _hoverRoot = null;

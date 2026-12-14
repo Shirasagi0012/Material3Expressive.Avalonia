@@ -78,7 +78,6 @@ public class TooltipLabel : ContentControl
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         _topLevel?.AddHandler(PointerPressedEvent, OnOutsidePressed, RoutingStrategies.Tunnel, true);
-        AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
         CommitPresentation();
         // A Window being mounted establishes its overlay layer in the first layout pass.
         Dispatcher.UIThread.Post(() =>
@@ -90,7 +89,6 @@ public class TooltipLabel : ContentControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _topLevel?.RemoveHandler(PointerPressedEvent, OnOutsidePressed);
-        AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         _presentation?.Dispose();
         _presentation = null;
         DetachSource();
@@ -121,14 +119,7 @@ public class TooltipLabel : ContentControl
     private void SchedulePresentation()
     {
         if (_topLevel is null || _presentation is not null) return;
-        _presentation = AnimationScope.Get(this).ScheduleFrameCommit(CommitPresentation);
-    }
-
-    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
-    {
-        if (_presentation is null || e.NewScope is not { } scope) return;
-        _presentation.Dispose();
-        _presentation = scope.ScheduleFrameCommit(CommitPresentation);
+        _presentation = this.ScheduleFrameCommit(CommitPresentation);
     }
 
     private void CommitPresentation()

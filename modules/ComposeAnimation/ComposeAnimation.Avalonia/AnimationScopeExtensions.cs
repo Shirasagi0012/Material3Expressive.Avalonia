@@ -1,5 +1,6 @@
 using PropertyChangedEventArgs = System.ComponentModel.PropertyChangedEventArgs;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Data;
 using ComposeAnimation.Runtime;
 
@@ -17,6 +18,23 @@ public static class AnimationScopeExtensions
         ArgumentNullException.ThrowIfNull(action);
         scope.VerifyActive();
         return new ScheduledFrameCommit(scope, action);
+    }
+
+    /// <summary>Schedules an effect for the current visual attachment. A parent scope
+    /// rebuild preserves the effect. Detaching, closing the window, or disposing the
+    /// handle cancels it. The visual must already belong to a TopLevel.</summary>
+    /// <remarks>Shares the frame queue and ordering of the scope overload. This does
+    /// not create a control-owned animation scope or change the ancestry of descendants.</remarks>
+    public static IDisposable ScheduleFrameCommit(this Visual owner, Action action)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(action);
+        owner.VerifyAccess();
+        var top = TopLevel.GetTopLevel(owner) ??
+            throw new InvalidOperationException("Frame commits require a Visual with a TopLevel.");
+        var scope = AnimationScope.GetRoot(top);
+        scope.VerifyActive();
+        return new ScheduledFrameCommit(scope, action, owner);
     }
 
     /// <summary>Run a transition over a MutableTransitionState, observing external target writes

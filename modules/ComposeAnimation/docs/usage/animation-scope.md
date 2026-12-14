@@ -133,6 +133,18 @@ effect 不会让后加入的 effect 提前。重复登记同一个绑定时，�
 一个 effect 一次执行。配置合并和运行取消仍由组件负责。effect 异常通过 AnimationFailed 报告。
 后续投影异常仅释放该绑定、恢复底层属性值并报告，不取消同批其他绑定或 effect；初次投影异常在调用处抛出。
 
+只需提交一次、且工作属于当前视觉挂载时，直接使用 `Visual` 重载（本轮授权）。
+
+```csharp
+var pending = button.ScheduleFrameCommit(ApplyColor);
+```
+
+控件须在窗口内。它与作用域重载使用同一批次和顺序，不会为控件创建作用域。
+控件离树、关窗或释放 `pending` 都会撤销尚未执行的操作。
+旧的 `AnimationScope.Get(button).ScheduleFrameCommit(...)` 会在作用域重建时取消操作。
+换成控件重载后，无需监听 `ScopeChanged` 再排队，原来的登记位置也会保留。
+组件卸载时仍需清空保存句柄的字段，避免重挂时误判任务还在等待。
+
 此能力不模拟完整重组，也不是渲染屏障。直接在 draw 阶段读取动画的消费者继续用
 `BindAnimatedValue`；不要统一延后所有动画输出。现有入口与行为保持兼容。
 

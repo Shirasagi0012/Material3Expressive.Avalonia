@@ -29,7 +29,7 @@ public class ExposedDropdownMenuTrailingIcon : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property != IsExpandedProperty) return;
-        if (this.IsAttachedToVisualTree()) _commit ??= AnimationScope.Get(this).ScheduleFrameCommit(CommitRotation);
+        if (this.IsAttachedToVisualTree()) _commit ??= this.ScheduleFrameCommit(CommitRotation);
         else CommitRotation();
     }
 

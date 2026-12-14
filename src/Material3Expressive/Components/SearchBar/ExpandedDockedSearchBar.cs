@@ -176,7 +176,7 @@ public class ExpandedDockedSearchBar : ContentControl
         if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty ||
              change.Property == ConsumePointerInputOutsideProperty || change.Property == UsePlatformInsetsProperty ||
              change.Property == UseSoftwareKeyboardInsetProperty || change.Property == IsPopupFocusableProperty) && _insets is not null)
-            _placementCommit ??= AnimationScope.Get(this).ScheduleFrameCommit(ApplyPopupProperties);
+            _placementCommit ??= this.ScheduleFrameCommit(ApplyPopupProperties);
         if (change.Property == FlowDirectionProperty && _insets is not null) ApplyInsets();
         if (change.Property == InputFieldProperty)
         {
@@ -188,13 +188,6 @@ public class ExpandedDockedSearchBar : ContentControl
             DetachState(); _presenter?.Close(true); AttachState();
         }
     }
-    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
-    {
-        if (_placementCommit is null || e.NewScope is not { } scope) return;
-        _placementCommit.Dispose();
-        _placementCommit = scope.ScheduleFrameCommit(ApplyPopupProperties);
-    }
-
     private void ApplyPopupProperties()
     {
         _placementCommit = null;
@@ -295,7 +288,6 @@ public class ExpandedDockedSearchBar : ContentControl
         var lifetime = _presentationLifetime; _presentationLifetime = null;
         if (_insets is not null)
         {
-            AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
             _placementCommit?.Dispose();
             _placementCommit = null;
             _insets.Dispose();
@@ -321,7 +313,6 @@ public class ExpandedDockedSearchBar : ContentControl
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
             _insets = new PlatformWindowInsets(_topLevel, ApplyInsets, observeKeyboard: true);
-            AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
             ApplyPopupProperties();
             if (_presenter.CapturesFocus) RetainAnchorFocus();
             _presenter.IsVisible = true;

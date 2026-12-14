@@ -885,7 +885,9 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 旧策略一旦跳过启动，事后重建作用域也无法让指示器转动。普通 `Get` 和旧任务仍按原顺序排空。
 需要等待坐标稳定、恢复旧值或重新采样的宿主继续使用原有作用域和重建通知。
 
-仅提交一次且已经随模板或订阅释放的操作（按钮选中色、交互源换绑）直接用当前窗口的帧队列。
+仅提交一次、属于当前挂载的操作用 `visual.ScheduleFrameCommit(...)`。
+在宿主重建通知里分头排队会破坏原登记顺序，也可能遗失等待中的输入。控件重载使用当前窗口的同一队列，
+离树即撤销。模板、分支或交互源提前失效时仍由调用方撤销。作用域重载保留随作用域结束的规则。
 回退时恢复普通子作用域，在各宿主的 `ScopeChanged` 中重建动效并补交待处理的操作。
 验证见 [AnimationScopeRebuildTest](../modules/ComposeAnimation/ComposeAnimation.Test/AnimationScopeRebuildTest.cs)
 与 [FrameInteractionSourceTests](../tests/Material3Expressive.Tests/FrameInteractionSourceTests.cs)。

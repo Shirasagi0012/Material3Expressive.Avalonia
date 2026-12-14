@@ -214,7 +214,7 @@ public partial class HorizontalCarousel
                 // Core updates DragGestureNode during composition, after the animation
                 // frame's waiter batch. Reuse the existing commit queue for that effect.
                 _pendingSettle?.Dispose();
-                _pendingSettle = AnimationScope.Get(this).ScheduleFrameCommit(() =>
+                _pendingSettle = this.ScheduleFrameCommit(() =>
                 {
                     _pendingSettle = null;
                     if (this.IsAttachedToVisualTree()) Settle(0, 0);

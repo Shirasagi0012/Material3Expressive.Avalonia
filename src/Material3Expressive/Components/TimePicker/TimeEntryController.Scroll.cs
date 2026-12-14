@@ -57,7 +57,7 @@ internal sealed partial class TimeEntryController
             _scrollToTime[index]?.Dispose();
             // LaunchedEffect(selectedOption): publish at the composition boundary,
             // not while Pager is updating its page and offset together.
-            _scrollToTime[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
+            _scrollToTime[index] = owner.ScheduleFrameCommit(() => {
                 _scrollToTime[index] = null;
                 if (index == 0) SetHour(HourFromOption(state.SelectedOption, clock24));
                 else SetMinute(state.SelectedOption);
@@ -80,13 +80,12 @@ internal sealed partial class TimeEntryController
     {
         if (_fields[index] is not ScrollField { State: { } state } field || !owner.IsAttachedToVisualTree()) return;
         _timeToScroll[index]?.Dispose();
-        var root = AnimationScope.Get(owner);
         // A running number has already invalidated this frame's composition.
         // The new pager selection can join its pending SideEffect. An idle
         // number observes LaunchedEffect's write on the following frame.
         if (!initial && field.GetVisualDescendants().OfType<ScrollFieldNumber>().Any(n => n.IsAnimatingSelection))
         {
-            var pending = root.CreateChild("TimeScroll retarget");
+            var pending = AnimationScope.CreateAttachment(owner, "TimeScroll retarget");
             _timeToScroll[index] = pending;
             _ = pending.Launch(async token =>
             {
@@ -97,7 +96,7 @@ internal sealed partial class TimeEntryController
                 finally { pending.Dispose(); }
             }, "TimeScroll selection");
         }
-        else _timeToScroll[index] = root.ScheduleFrameCommit(Apply);
+        else _timeToScroll[index] = owner.ScheduleFrameCommit(Apply);
 
         void Apply()
         {

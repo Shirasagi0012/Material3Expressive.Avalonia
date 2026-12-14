@@ -84,17 +84,22 @@ internal sealed class ScheduledFrameCommit : IAnimatedStateCommit, IDisposable
     private readonly AnimationScope _scope;
     private readonly AnimatedStateCoordinator _coordinator;
     private readonly Action _action;
+    private readonly Visual? _owner;
     private IDisposable? _resource;
     private bool _disposed;
 
-    internal ScheduledFrameCommit(AnimationScope scope, Action action)
+    internal ScheduledFrameCommit(AnimationScope scope, Action action, Visual? owner = null)
     {
         _scope = scope;
         _action = action;
+        _owner = owner;
         _coordinator = AnimatedStateCoordinator.Get(scope, AnimationCommitPhase.AfterFrame);
         _resource = scope.RegisterResource(Dispose);
+        if (owner is not null) owner.DetachedFromVisualTree += OnDetached;
         _coordinator.Schedule(this);
     }
+
+    private void OnDetached(object? sender, VisualTreeAttachmentEventArgs e) => Dispose();
 
     public Action CaptureCommit() => () =>
     {
@@ -114,6 +119,7 @@ internal sealed class ScheduledFrameCommit : IAnimatedStateCommit, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (_owner is not null) _owner.DetachedFromVisualTree -= OnDetached;
         _coordinator.Remove(this);
         _resource?.Dispose();
     }

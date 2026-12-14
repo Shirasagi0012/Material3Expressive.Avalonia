@@ -52,8 +52,8 @@ internal sealed class ButtonInteraction : IDisposable
     private void CheckedChanged(object? sender, RoutedEventArgs e)
     {
         if (e.Source != _owner || _selectionFrame is not null || _surface is not { } surface) return;
-        if (TopLevel.GetTopLevel(_owner) is not { } window) return;
-        _selectionFrame = AnimationScope.GetRoot(window).ScheduleFrameCommit(ReleaseSelection);
+        if (TopLevel.GetTopLevel(_owner) is null) return;
+        _selectionFrame = _owner.ScheduleFrameCommit(ReleaseSelection);
         _background = surface.SetValue(MaterialSurface.BackgroundProperty, surface.Background, BindingPriority.Animation);
         _foreground = surface.SetValue(TextElement.ForegroundProperty, TextElement.GetForeground(surface), BindingPriority.Animation);
         _stateLayer = surface.SetValue(MaterialSurface.StateLayerBrushProperty, surface.StateLayerBrush, BindingPriority.Animation);

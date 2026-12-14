@@ -21,14 +21,6 @@ internal sealed class FrameCommittedContentPresenter : ContentPresenter
     private IDisposable? _pending;
     private Size? _measuredSize, _retainedSize;
 
-    public FrameCommittedContentPresenter()
-    {
-        AnimationScope.AddScopeChangedHandler(this, (_, e) =>
-        {
-            if (_pending is not null && e.NewScope is not null) Present();
-        });
-    }
-
     protected override Size MeasureOverride(Size availableSize)
     {
         var size = base.MeasureOverride(availableSize);
@@ -52,7 +44,7 @@ internal sealed class FrameCommittedContentPresenter : ContentPresenter
             _retainedSize ??= _measuredSize;
             UpdateContent();
         }
-        _pending ??= AnimationScope.Get(this).ScheduleFrameCommit(Present);
+        _pending ??= this.ScheduleFrameCommit(Present);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

@@ -204,9 +204,8 @@ public sealed class TextLinkHost : Control
             // Only explicit link themes project interaction-dependent span styles.
             if (!_styleReady && _link.Theme is not null && (IsFocused || IsPointerOver || pressed))
             {
-                var scope = AnimationScope.Get(this);
-                _firstStyle ??= scope.ScheduleFrameCommit(() =>
-                    _firstStyle = scope.ScheduleFrameCommit(() =>
+                _firstStyle ??= this.ScheduleFrameCommit(() =>
+                    _firstStyle = this.ScheduleFrameCommit(() =>
                     {
                         _firstStyle = null;
                         _styleReady = true;
