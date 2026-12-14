@@ -48,7 +48,9 @@ internal sealed class TabRowChrome : Panel
     public IBrush? ContentColor { get => GetValue(ContentColorProperty); set => SetValue(ContentColorProperty, value); }
     private Control? _observedOwner;
     internal bool OwnerAttached => _observedOwner is not null;
-    internal bool Scrollable => Owner is { } owner && TabRowAppearance.GetIsScrollable(owner);
+    internal Dock Placement => Owner is TabControl native ? native.TabStripPlacement : Dock.Top;
+    internal bool IsSide => Placement is Dock.Left or Dock.Right;
+    internal bool Scrollable => !IsSide && Owner is { } owner && TabRowAppearance.GetIsScrollable(owner);
     internal double EdgePadding => Owner is { } owner ? TabRowAppearance.GetEdgePadding(owner) : 0;
     internal double MinTabWidth => Owner is { } owner ? TabRowAppearance.GetMinTabWidth(owner) : 0;
     internal bool Primary => Owner is not { } owner || TabRowAppearance.GetVariant(owner) == TabRowVariant.Primary;
@@ -88,6 +90,17 @@ internal sealed class TabRowChrome : Panel
     }
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property == TabControl.TabStripPlacementProperty)
+        {
+            var wasSide = e.GetOldValue<Dock>() is Dock.Left or Dock.Right;
+            if (wasSide != IsSide)
+            {
+                Owner?.ClearValue(TabRowAppearance.TabPositionsProperty);
+                Content.ResetVariantMotion();
+            }
+            InvalidateMeasure();
+            return;
+        }
         if (e.Property == TabRowAppearance.VariantProperty &&
             (e.GetOldValue<TabRowVariant>() == TabRowVariant.Legacy || e.GetNewValue<TabRowVariant>() == TabRowVariant.Legacy))
             Content.ResetVariantMotion();
@@ -111,19 +124,28 @@ internal sealed class TabRowChrome : Panel
         if (Children.Count != 3) return default;
         ScrollViewer.SetHorizontalScrollBarVisibility(Scroller, Scrollable ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled);
         Children[1].Measure(availableSize);
-        Children[0].Measure(new Size(Legacy && Scrollable ? Content.DesiredSize.Width : availableSize.Width, Children[1].DesiredSize.Height));
+        Children[0].Measure(IsSide
+            ? new Size(Scroller.DesiredSize.Width, availableSize.Height)
+            : new Size(Legacy && Scrollable ? Content.DesiredSize.Width : availableSize.Width, Scroller.DesiredSize.Height));
         // Empty fixed rows have zero height even though the divider has an independent height.
         return Children[1].DesiredSize;
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
+        if (IsSide)
+        {
+            var width = Children[0].DesiredSize.Width;
+            Children[0].Arrange(new Rect(Placement == Dock.Left ? finalSize.Width - width : 0, 0, width, finalSize.Height));
+            Scroller.Arrange(new Rect(finalSize));
+            return finalSize;
+        }
         var scale = LayoutHelper.GetLayoutScale(this);
         var height = Content.LayoutHeight;
         var dy = (MathUtils.DipToPx(finalSize.Height, scale) - MathUtils.DipToPx(height, scale)) / 2 / scale;
         Children[0].ZIndex = Scrollable && !Legacy ? -1 : 1;
         Children[2].ZIndex = 2;
         Children[0].Arrange(new Rect(Legacy && Scrollable ? -Scroller.Offset.X : 0,
-            (Scrollable && !Legacy ? finalSize.Height : dy + height) - Children[0].DesiredSize.Height,
+            Placement == Dock.Bottom ? 0 : (Scrollable && !Legacy ? finalSize.Height : dy + height) - Children[0].DesiredSize.Height,
             Legacy && Scrollable ? Content.DesiredSize.Width : finalSize.Width, Children[0].DesiredSize.Height));
         Children[1].Arrange(new Rect(finalSize));
         Content.ArrangeIndicator(finalSize);
@@ -295,7 +317,7 @@ internal sealed class TabRowContent : Panel
         Children[0].Measure(availableSize);
         var desired = Children[0].DesiredSize;
         var chrome = Chrome;
-        var items = this.GetVisualDescendants().OfType<TabRowItemsPanel>().FirstOrDefault();
+        var items = chrome.IsSide ? null : this.GetVisualDescendants().OfType<TabRowItemsPanel>().FirstOrDefault();
         var positions = items?.Positions ?? [];
         LayoutHeight = items?.LayoutHeight ?? desired.Height;
         if (positions.Length == 0 || chrome.SelectedIndex < 0 || chrome.SelectedIndex >= positions.Length)
@@ -363,6 +385,7 @@ internal sealed class TabRowContent : Panel
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
+        if (Chrome.IsSide) return base.ArrangeOverride(finalSize);
         var scale = LayoutHelper.GetLayoutScale(this);
         var dy = (MathUtils.DipToPx(finalSize.Height, scale) - MathUtils.DipToPx(LayoutHeight, scale)) / 2 / scale;
         Children[0].Arrange(new Rect(0, dy, finalSize.Width, LayoutHeight));
@@ -390,19 +413,21 @@ internal sealed class TabRowContent : Panel
             var horizontal = outerOffset + (FlowDirection == FlowDirection.RightToLeft
                 ? reportedWidth - actualWidth - customCoercion : customCoercion);
             var rowY = (MathUtils.DipToPx(finalSize.Height, scale) - MathUtils.DipToPx(LayoutHeight, scale)) / 2;
-            var vertical = rowY + MathUtils.DipToPx(LayoutHeight, scale) - reportedHeight + (reportedHeight - actualHeight) / 2;
+            var vertical = rowY + (chrome.Placement == Dock.Bottom ? 0 : MathUtils.DipToPx(LayoutHeight, scale) - reportedHeight)
+                + (reportedHeight - actualHeight) / 2;
             chrome.Indicator.Arrange(new Rect(horizontal / scale - chrome.Scroller.Offset.X,
                 vertical / scale, actualWidth / scale, actualHeight / scale));
             return;
         }
         var width = MathUtils.DipToPx(IndicatorWidth, (float)scale) / scale;
+        var dy = (MathUtils.DipToPx(finalSize.Height, scale) - MathUtils.DipToPx(LayoutHeight, scale)) / 2 / scale;
+        var top = chrome.Placement == Dock.Bottom ? dy : dy + LayoutHeight - chrome.Indicator.DesiredSize.Height;
         if (chrome.Legacy)
         {
             // tabIndicatorOffset(TabPosition): fillMaxWidth -> wrapContentSize(BottomStart)
             // -> offset(animated left) -> width(animated width), with no selected-tab centering.
-            var legacyDy = (MathUtils.DipToPx(finalSize.Height, scale) - MathUtils.DipToPx(LayoutHeight, scale)) / 2 / scale;
             chrome.Indicator.Arrange(new Rect(MathUtils.DipToPx(IndicatorOffset, (float)scale) / scale - chrome.Scroller.Offset.X,
-                legacyDy + LayoutHeight - chrome.Indicator.DesiredSize.Height, width, chrome.Indicator.DesiredSize.Height));
+                top, width, chrome.Indicator.DesiredSize.Height));
             return;
         }
         // Fixed TabRow places the offset node at start zero; scrollable rows center the
@@ -418,9 +443,8 @@ internal sealed class TabRowContent : Panel
         var outerCenter = chrome.Scrollable ? Math.Max(0, (tabPixels - reportedPixels) / 2) : 0;
         var coercion = (reportedPixels - indicatorPixels) / 2;
         var center = (outerCenter + (FlowDirection == FlowDirection.RightToLeft ? reportedPixels - indicatorPixels - coercion : coercion)) / scale;
-        var dy = (MathUtils.DipToPx(finalSize.Height, scale) - MathUtils.DipToPx(LayoutHeight, scale)) / 2 / scale;
         chrome.Indicator.Arrange(new Rect(center + MathUtils.DipToPx(IndicatorOffset, (float)scale) / scale - chrome.Scroller.Offset.X,
-            dy + LayoutHeight - chrome.Indicator.DesiredSize.Height, width, chrome.Indicator.DesiredSize.Height));
+            top, width, chrome.Indicator.DesiredSize.Height));
     }
     internal void ReplaceScrollState()
     {

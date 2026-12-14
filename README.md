@@ -26,7 +26,7 @@
 
 ## 仓库结构
 
-- `src/Material3Expressive`：控件库；`src/Material3Expressive.Catalog`：展示应用。
+- `src/Material3Expressive`：控件库；[`src/Material3Expressive.Catalog`](src/Material3Expressive.Catalog/README.md)：展示应用。
 - `modules/MaterialShapes`：形状库、Gallery、测试和文档。
 - `modules/ComposeAnimation`：Runtime、Avalonia、TestSupport、Catalog、测试和文档。
 - `modules/MaterialSkiaShadow`、`modules/MaterialTypography.Roboto`：阴影与字体模块。

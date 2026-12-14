@@ -40,10 +40,21 @@ ItemsSource 的模板应真实生成 Tab，不能让外层 ItemsControl 把任�
 
 原生 TabControl 保留 SelectedIndex / SelectedItem、HeaderTemplate / ContentTemplate、SelectedContent、
 原生键盘与 automation、PageTransition。模板内 PART_SelectedContentHost / PART_SelectedContentHost2
-用于原生页面呈现；仅标签栏使用 TabRowChrome 和统一 Indicator，不让页面内容参与标签色动画。
-原生 TabItem.IndicatorTemplate 被统一的 Row Indicator 槽替代。
-隐式 TabItem 复用命名主题的标题结构；它的单项指示器只在栏外或使用其他宿主模板时显示。
-即使容器显式选用隐式 TabItem 主题，Material TabControl 仍由栏绘制一个指示器。
+用于原生页面呈现。仅标签栏使用 TabRowChrome，不让页面内容参与标签色动画。
+隐式 TabItem 复用命名主题的标题结构。在水平 Material 栏内选用该主题也只绘制一个行指示器。
+本轮给侧栏接入模板时，非选中样式和行归属绑定同时设置短线宿主的可见性，
+反向选择可能在行指示器以外画出 24 DIP 的短线。现由 `TabHeader.ShowItemIndicator`
+合并选择和归属，宿主只有一个绑定。逻辑读数不能发现该差异，
+还要检查 `legacy-tab-row.dynamic.scroll.native.rtl.reverse` 的双端和同端重复像素。
+
+### 原生标签方位（本轮授权）
+
+原实现按两端固定 `TabRow.kt` 的水平布局写死顶部，导致原生 TabControl 声明的方位与实际布局、
+方向键移动不符。Avalonia 12.1.5 的 `TabControl.cs` 在方位变化时刷新容器，Fluent 的
+`TabControl.xaml` 在两侧使用纵向 WrapPanel。复用原生方位与换列导航，保留同一对页面呈现器。
+底栏在正文侧排放行指示器和分隔线。侧栏复用单个标签的短竖线，横向位置、滚动状态及动画
+仅在横栏内有效。切换轴时取消旧居中、输入与待换绑，保留应用的外部状态对象。
+独立 TabRow 继续按固定参考横排。迁移和回退见[用法](README.md)。
 
 ## 测量、动画与槽
 
@@ -73,7 +84,12 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
 指示器模板由 Row 放在动画后的目标矩形内；默认 Primary 高 3、圆角 3，Secondary 高 3、矩形。
 它的 DataContext 是只供读取的 `IReadOnlyList<TabPosition>`，也可通过 `TabRow.TabPositions` 或
-`TabRowAppearance.GetTabPositions(native)` 读取。原生 TabItem 的单项 `IndicatorTemplate` 由 Row 的统一模板槽替代。
+`TabRowAppearance.GetTabPositions(native)` 读取。原生横栏使用行指示器。
+本轮授权将 `TabbedPage` 已有的 `IndicatorTemplate` 绑定和短线尺寸移入 `MaterialTabItemTheme`。
+12.1.5 的 `PrepareContainerForItemOverride` 和 `UpdateIndicatorTemplate` 只给未设置值的标签复制模板。
+持续绑定保证容器换模板时已实现的项仍更新，本地值仍有优先权。默认短线与模板呈现器互斥。
+`TabbedPage` 保留朝向正文的定位和显式空模板隐藏语义。独立项和普通侧栏按原生逻辑侧定位。
+`NativeSideIndicatorUsesTheCurrentTemplateAndYieldsToTheHorizontalRow` 验证换绑、覆盖、清除和像素。
 
 标准标签默认 TitleSmall / 居中。TabHeader 通过 MaterialTextBaseline 读取复合标签的首末行。
 固定两端 `Tab.kt` 的 `placeTextAndIcon` 假定有文字。直接代入未指定值会让 72 DIP 高的页签把标签放在 Y = −2147483593，
@@ -135,9 +151,11 @@ Legacy/新版之间切换对应上游替换组合函数，取消旧子作用域�
 ## 一致性边界
 
 - 六种 Row 用 Primary/Secondary/Legacy × IsScrollable 表达；自定义指标布局使用模板根 TabIndicatorLayout
-- 原生主题只支持顶部水平 TabStripPlacement；其他方向不在范围内
+- 上下栏共享行几何。左右栏是原生主题的扩展，见 `NativeTabThemeTests.MaterialTabControl_` 方位、换列和状态复接用例
 - headless 检查真实标准字体与基线，visual parity 使用真实槽中的确定几何标记；两者都不证明真实文字栅格一致
-- 桌面触摸/惯性与原生 PageTransition 实际运行画面仍需人工验证
+- `NativeSlidePaintsBothPagesAndDiscardsTheInterruptedTarget` 使用真实 PageSlide，以自定义缓动停在半程，
+  从裁剪面板的两个位置读取新旧页颜色，再由原生选择中断并运行短转场，验证新页像素和旧呈现器清理。
+  覆盖 Windows Headless 底栏横向和侧栏纵向。实机桌面合成、触摸和惯性仍需目标环境。
 
 ## 验证入口
 

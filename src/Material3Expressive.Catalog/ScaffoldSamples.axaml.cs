@@ -6,45 +6,49 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
 
-public partial class MainWindow
+public partial class ScaffoldSamples : StackPanel
 {
-    private object? _scaffoldTopBar;
-    private object? _scaffoldBottomBar;
-    private readonly CancellationTokenSource _scaffoldSnackbarRequests = new();
+    private readonly object? _topBar;
+    private readonly object? _bottomBar;
+    private CancellationTokenSource? _messages;
 
-    private void InitializeScaffold()
+    public ScaffoldSamples()
     {
-        _scaffoldTopBar = DemoScaffold.TopBar;
-        _scaffoldBottomBar = DemoScaffold.BottomBar;
-        Closed += (_, _) =>
+        InitializeComponent();
+        AddHandler(Button.ClickEvent, BarSelection.OnClick);
+        _topBar = DemoScaffold.TopBar;
+        _bottomBar = DemoScaffold.BottomBar;
+        DetachedFromVisualTree += (_, _) =>
         {
-            _scaffoldSnackbarRequests.Cancel();
-            _scaffoldSnackbarRequests.Dispose();
+            using var messages = _messages;
+            _messages = null;
+            messages?.Cancel();
         };
     }
 
     private void OnScaffoldPositionClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string position } && Enum.TryParse<FabPosition>(position, out var value))
-            DemoScaffold.FloatingActionButtonPosition = value;
+        if (sender is Button { Tag: FabPosition position })
+            DemoScaffold.FloatingActionButtonPosition = position;
     }
 
     private void OnScaffoldBarsClick(object? sender, RoutedEventArgs e)
     {
         var show = DemoScaffold.TopBar is null;
-        DemoScaffold.TopBar = show ? _scaffoldTopBar : null;
-        DemoScaffold.BottomBar = show ? _scaffoldBottomBar : null;
+        DemoScaffold.TopBar = show ? _topBar : null;
+        DemoScaffold.BottomBar = show ? _bottomBar : null;
     }
 
     private async void OnScaffoldSnackbarClick(object? sender, RoutedEventArgs e)
     {
+        var token = (_messages ??= new()).Token;
         try
         {
             await DemoScaffoldSnackbar.State.ShowSnackbarAsync(
                 sender is FloatingActionButton ? "New item created" : "Scaffold positions this message above the FAB",
-                withDismissAction: true, cancellationToken: _scaffoldSnackbarRequests.Token);
+                withDismissAction: true, cancellationToken: token);
         }
-        catch (OperationCanceledException) when (_scaffoldSnackbarRequests.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     private async void OnInsetsWideRailClick(object? sender, RoutedEventArgs e) => await DemoInsetsWideRail.State.ToggleAsync();

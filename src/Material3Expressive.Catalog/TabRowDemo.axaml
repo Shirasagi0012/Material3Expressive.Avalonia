@@ -116,6 +116,19 @@
         <m3:NonInteractiveScrollBar Orientation="Horizontal" State="{Binding #AlbumTabs.ScrollState}" />
       </Grid>
       <TextBlock Text="Native TabControl · selection and pages" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="Tab placement" VerticalAlignment="Center" />
+        <ComboBox x:Name="Placement" AutomationProperties.Name="Tab placement" MinWidth="140" />
+      </StackPanel>
+      <TabControl x:Name="Pages" Height="180"
+                  TabStripPlacement="{Binding SelectedItem, ElementName=Placement, TargetNullValue={x:Static Dock.Top}}">
+        <TabControl.PageTransition>
+          <PageSlide Duration="0:0:0.24" />
+        </TabControl.PageTransition>
+        <TabItem Header="Inbox"><TextBlock Margin="20" Text="New messages" /></TabItem>
+        <TabItem Header="Drafts"><TextBlock Margin="20" Text="Saved drafts" /></TabItem>
+        <TabItem Header="Sent"><TextBlock Margin="20" Text="Sent messages" /></TabItem>
+      </TabControl>
       <TextBlock Text="Legacy tabs · primary color, full tab indicator" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
       <m3:TabRow Variant="Legacy" SelectedIndex="0">
         <m3:Tab Content="Overview" IsSelected="True" Click="OnTabClick" />

@@ -1,0 +1,15 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.DividerSamples" Spacing="16">
+    <TextBlock Text="Divider" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <Separator />
+    <TextBlock Text="Baseline hairline (one physical pixel)"/>
+    <Separator Theme="{StaticResource MaterialLegacyDividerTheme}" m3:MaterialDivider.Thickness="0"/>
+    <Separator Margin="16,0" m3:MaterialDivider.Thickness="2" m3:MaterialDivider.Color="#6750A4" />
+    <Grid Height="48" ColumnDefinitions="*,Auto,*">
+        <Border Grid.Column="0" Background="#E8DEF8" Margin="0,0,16,0" />
+        <Separator Grid.Column="1" m3:MaterialDivider.Orientation="Vertical" />
+        <Border Grid.Column="2" Background="#D0BCFF" Margin="16,0,0,0" />
+    </Grid>
+</StackPanel>

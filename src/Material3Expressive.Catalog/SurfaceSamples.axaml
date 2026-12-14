@@ -1,0 +1,30 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.SurfaceSamples" Spacing="16">
+    <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
+                        Padding="40" Margin="16"
+                        TonalElevation="{m3:Token {x:Static m3:MaterialTokens+Sys+Elevation.Level1}}"
+                        CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Large}}">
+        <StackPanel Spacing="16">
+            <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
+                                Width="200" Height="200"
+                                CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Small}}"
+                                ShadowElevation="{Binding #ShadowElevationSlider.Value}"
+                                TonalElevation="{Binding #ShadowElevationSlider.Value}"
+                                m3:MaterialInteraction.IsInteractive="True">
+            </m3:MaterialSurface>
+
+            <StackPanel>
+                <Label Content="ShadowElevation" />
+
+                <Grid ColumnDefinitions="*,50">
+                    <Slider x:Name="ShadowElevationSlider" Minimum="0" Maximum="50" />
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Margin="8,0,0,0"
+                               Text="{Binding #ShadowElevationSlider.Value, StringFormat='{}{0:F2}'}" />
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </m3:MaterialSurface>
+</StackPanel>

@@ -1,0 +1,83 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.SelectionSamples" Spacing="16">
+    <StackPanel.Resources>
+        <m3:MaterialInteractionSource x:Key="SelectionPreviewSource" />
+    </StackPanel.Resources>
+    <TextBlock Text="RadioButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <RadioButton GroupName="CatalogRadio" Content="First" IsChecked="True" />
+        <RadioButton GroupName="CatalogRadio" Content="Second" />
+        <RadioButton GroupName="CatalogDisabledRadio" Content="Disabled selected" IsChecked="True" IsEnabled="False" />
+        <RadioButton GroupName="CatalogDisabledRadio" Content="Disabled unselected" IsEnabled="False" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="16" FlowDirection="RightToLeft">
+        <RadioButton GroupName="CatalogRadioRtl" Content="RTL first" IsChecked="True" />
+        <RadioButton GroupName="CatalogRadioRtl" Content="RTL second" />
+        <RadioButton GroupName="CatalogCustomRadio" Content="Custom color" IsChecked="True">
+            <RadioButton.Resources>
+                <Color x:Key="{x:Static m3:MaterialTokens+Comp+RadioButton.SelectedColor}">#008080</Color>
+            </RadioButton.Resources>
+        </RadioButton>
+    </StackPanel>
+    <TextBlock Text="CheckBox" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <Button Content="路径效果示例" Click="OnStrokeSample" HorizontalAlignment="Left" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <CheckBox Content="Option" />
+        <CheckBox Content="Selected" IsChecked="True" />
+        <CheckBox Content="Disabled" IsChecked="True" IsEnabled="False" />
+        <CheckBox Content="Three states" IsThreeState="True" IsChecked="{x:Null}" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <CheckBox Content="Rounded strokes" IsChecked="True">
+            <m3:CheckBoxAppearance.CheckmarkStroke>
+                <m3:CheckBoxStroke Width="3" Cap="Round" Join="Round" />
+            </m3:CheckBoxAppearance.CheckmarkStroke>
+            <m3:CheckBoxAppearance.OutlineStroke>
+                <m3:CheckBoxStroke Width="3" />
+            </m3:CheckBoxAppearance.OutlineStroke>
+        </CheckBox>
+        <CheckBox x:Name="GroupCheckBox" Content="Select group" IsThreeState="True"
+                  IsChecked="{x:Null}" Click="OnGroupCheckBoxClick" />
+        <CheckBox x:Name="GroupFirst" Content="First" IsChecked="True" Click="OnGroupChildClick" />
+        <CheckBox x:Name="GroupSecond" Content="Second" Click="OnGroupChildClick" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <CheckBox Content="Shared feedback" m3:CheckBoxAppearance.InteractionSource="{StaticResource SelectionPreviewSource}" />
+        <RadioButton Content="Independent selection" GroupName="SourcePreview"
+                     m3:RadioButtonAppearance.InteractionSource="{StaticResource SelectionPreviewSource}" />
+        <m3:WideNavigationRailItem Label="Shared feedback" Icon="{m3:Symbol Search}" InteractionSource="{StaticResource SelectionPreviewSource}" HorizontalAlignment="Left" />
+        <Button Content="Toggle hover preview" Click="OnSelectionHoverPreview" />
+    </StackPanel>
+    <TextBlock Text="Selection owned by the row" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <m3:ToggleableSurface x:Name="DisplaySelectionRow" CheckedChangeRequested="OnDisplaySelectionChanged" Padding="16" CornerRadius="12">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <m3:CheckBoxDisplay IsChecked="{Binding IsChecked, ElementName=DisplaySelectionRow}" />
+                <TextBlock Text="Select this row" VerticalAlignment="Center" />
+            </StackPanel>
+        </m3:ToggleableSurface>
+        <m3:ToggleableSurface x:Name="DisplayRadioRow" CheckedChangeRequested="OnDisplaySelectionChanged" Padding="16" CornerRadius="12">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <m3:RadioButtonDisplay IsChecked="{Binding IsChecked, ElementName=DisplayRadioRow}" />
+                <TextBlock Text="Application selection" VerticalAlignment="Center" />
+            </StackPanel>
+        </m3:ToggleableSurface>
+        <m3:ToggleableSurface x:Name="DisplaySwitchRow" CheckedChangeRequested="OnDisplaySelectionChanged" Padding="16" CornerRadius="12">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <m3:SwitchDisplay IsChecked="{Binding IsChecked, ElementName=DisplaySwitchRow}" />
+                <TextBlock Text="Enable this option" VerticalAlignment="Center" />
+            </StackPanel>
+        </m3:ToggleableSurface>
+        <m3:CheckBoxDisplay IsChecked="{x:Null}" />
+        <m3:CheckBoxDisplay IsChecked="True" IsEnabled="False" />
+    </StackPanel>
+    <TextBlock Text="Switches" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="24">
+        <ToggleSwitch Content="Notifications" />
+        <ToggleSwitch Content="Thumb icon" IsChecked="True" m3:SwitchAppearance.ThumbIcon="{m3:Symbol Check}" />
+        <ToggleSwitch Content="Disabled" IsChecked="True" IsEnabled="False" />
+        <ToggleSwitch Content="State label" OnContent="On" OffContent="Off" />
+    </StackPanel>
+</StackPanel>

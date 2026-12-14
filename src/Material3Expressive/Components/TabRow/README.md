@@ -5,7 +5,7 @@
 
 ## 最小示例：原生 TabControl
 
-已加载 Material 主题时，原生 TabControl 自动使用顶部水平标签栏，选择和内容切换仍由 Avalonia 负责。
+已加载 Material 主题时，原生 TabControl 默认使用顶部水平标签栏，选择和内容切换仍由 Avalonia 负责。
 
 ```xml
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -25,6 +25,12 @@
 后续片段沿用这些命名空间。原生入口保留 SelectedIndex / SelectedItem、HeaderTemplate / ContentTemplate、
 SelectedContent、键盘导航、automation 与 PageTransition。TabItem.Header 是标签槽；Icon / IconTemplate 为图标槽。
 原生页面内容不会参与标签颜色动画。
+
+用 `TabStripPlacement="Bottom"` 将栏放在页面下方。上下栏的指示器和分隔线都贴近正文。
+设置 `Left` 或 `Right` 改用纵向排列，高度不足时换列，RTL 会镜像左右方位。
+换边保留当前页面。侧栏使用选中项上的短竖线，暂停水平居中与外部滚动状态的连接，
+`TabRowAppearance.GetTabPositions` 返回空集合。切回水平栏时按当前选择重新居中。
+本轮授权后，以往写了其他方位却依赖顶部显示的应用可显式设置 `Top` 恢复原布局。
 
 ## 受应用控制的标签栏
 
@@ -177,7 +183,11 @@ Indicator / Divider 是 IControlTemplate，null 可移除槽；独立 Row 为普
 
 Row 把 Indicator 放在动画后的目标矩形内，其 DataContext 是只读 `IReadOnlyList<TabPosition>`。
 也可从 TabRow.TabPositions 或 TabRowAppearance.GetTabPositions(native) 读取；Left/Right 为 start-relative DIP。
-原生 TabItem 的单项 IndicatorTemplate 不在此主题中生效，应使用 Row 的统一模板槽。
+原生横栏使用 `TabRowAppearance.Indicator` 统一绘制。左右侧栏和单独的 `TabItem`
+可通过 `IndicatorTemplate` 定制指示器，模板接收该项的 `DataContext`。
+单项设置优先于 `TabControl.IndicatorTemplate`，清除本地值即可恢复跟随。
+本轮授权前该槽仅接入 `TabbedPage`。若应用同时指定两种模板，横栏仍沿用行模板。
+侧栏和单项如需还原默认短线，请移除设置的单项与容器模板。
 主题联动定制见[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 需要独立控制两端运动、整项外框或跨标签绘制时，将 Indicator 模板的根设为 `TabIndicatorLayout` 的派生类。
@@ -234,11 +244,13 @@ Catalog 的 **Standalone indicators** 展示独立绘制和切角行指示器。
 
 ## 使用边界
 
-原生主题仅实现顶部水平栏，不支持其他 TabStripPlacement。原生 TabItem 在指针按下和方向焦点时选择，
+原生 TabItem 在指针按下和方向焦点时选择，
 独立 Tab 在激活回调后由应用选择；两者输入时机不同。替换模板时需保留原生页面呈现合约。
-真实文字栅格、桌面触摸/惯性及 PageTransition 的实际画面尚需单独验证。
+本轮在 Windows Headless 窗口渲染并读取了横向、纵向 `PageSlide` 的中途和打断后的像素。
+特定字体栅格、实机触摸和惯性、系统桌面合成需在目标环境单独核验。
 
-Catalog 示例见 [TabRowDemo.axaml](../../../Material3Expressive.Catalog/TabRowDemo.axaml)；
+在 [TabRowDemo](../../../Material3Expressive.Catalog/TabRowDemo.axaml) 的 **Native TabControl · selection and pages**
+中切换 `Tab placement`，观察页面保持和再次选择时的滑动转场。
 测量与动画约束、确认依据和测试入口见 [INTERNALS.md](INTERNALS.md)。
 
 ### 独立设置指示器宽度策略
