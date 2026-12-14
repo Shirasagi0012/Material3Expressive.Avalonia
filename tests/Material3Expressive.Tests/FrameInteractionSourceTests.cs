@@ -28,21 +28,10 @@ public class FrameInteractionSourceTests
         var old = new MaterialInteractionSource();
         var replacement = new MaterialInteractionSource();
         SetSource(button, old);
-        var left = new Grid { Children = { button } };
-        var right = new Grid();
-        var window = DialogTests.Show(new StackPanel { Children = { left, right } });
+        var window = clock.ShowAfterMove(button, () => SetSource(button, replacement));
         void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
         try
         {
-            var initial = AnimationScope.Get(button);
-            _ = AnimationScope.Get(right);
-            Frame();
-            left.Children.Remove(button);
-            right.Children.Add(button);
-            window.UpdateLayout();
-            SetSource(button, replacement);
-            Frame();
-            Assert.NotSame(initial, AnimationScope.Get(button));
             var controller = MaterialInteraction.GetOrCreate(button);
             old.Emit(new MaterialInteractionEvent.HoverEnter());
             Assert.Equal(InteractionState.None, controller.Interaction);
@@ -68,20 +57,10 @@ public class FrameInteractionSourceTests
             ((Chip)button).Elevation = new(2, 3, 4, 5, 9, 1);
         var source = new MaterialInteractionSource();
         SetSource(button, source);
-        var left = new Grid { Children = { button } };
-        var right = new Grid();
-        var window = DialogTests.Show(new StackPanel { Children = { left, right } });
+        var window = clock.ShowAfterMove(button);
         void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
         try
         {
-            var initial = AnimationScope.Get(button);
-            _ = AnimationScope.Get(right);
-            Frame();
-            left.Children.Remove(button);
-            right.Children.Add(button);
-            window.UpdateLayout();
-            Frame();
-            Assert.NotSame(initial, AnimationScope.Get(button));
             source.Emit(new MaterialInteractionEvent.HoverEnter());
             Frame();
             Frame();

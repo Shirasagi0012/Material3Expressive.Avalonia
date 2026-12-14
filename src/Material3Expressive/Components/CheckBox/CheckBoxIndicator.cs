@@ -118,7 +118,7 @@ internal sealed class CheckBoxIndicator : Control
             _interaction = interaction;
             interaction.ConnectSource(InteractionSource ?? _localSource);
         }
-        _attachScope = AnimationScope.Get(this).CreateChild("CheckBox indicator");
+        _attachScope = AnimationScope.CreateAttachment(this, "CheckBox indicator");
         EnsureShapeTransition();
         _checkColor = new Animatable<Color>(new ColorConverter(), CheckTarget, default);
         _boxColor = new Animatable<Color>(new ColorConverter(), BoxTarget, default);
