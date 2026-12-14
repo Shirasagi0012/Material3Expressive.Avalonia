@@ -121,6 +121,22 @@ public partial class ScrollPresenter
         _scrollViewOwner?.CompleteZoomOperation(correlationId, result);
     }
 
+    private void PublishImmediateChange(ScrollView? owner, int correlationId, ScrollChangeSource source)
+    {
+        if (owner is null || owner != _scrollViewOwner) return;
+        SynchronizeScrollViewOwner(source);
+        // Before the first composition visual, the presenter itself supplies
+        // completion. Both axes share a counter, but each view starts at 1.
+        Dispatcher.Post(() =>
+        {
+            if (_scrollViewOwner != owner) return;
+            if (_scroll.CorrelationId == correlationId)
+                CompleteScrollOperation(ScrollingOperationResult.Completed);
+            else if (_zoom.CorrelationId == correlationId)
+                CompleteZoomOperation(ScrollingOperationResult.Completed);
+        }, DispatcherPriority.Render);
+    }
+
     private void InterruptOperations()
     {
         CompleteScrollOperation(ScrollingOperationResult.Interrupted);
@@ -141,24 +157,22 @@ public partial class ScrollPresenter
             return ScrollView.NoCorrelationId;
 
         InterruptOperationsForTrackerRequest();
+        var owner = _scrollViewOwner;
         var correlationId = BeginScrollOperation(
             startingOffset,
             offset,
             isAnimated: false,
             source);
-        if (_scrollViewOwner is { } owner && !owner.IsScrollOperationActive(correlationId))
+        if (_scrollViewOwner != owner || owner is not null && !owner.IsScrollOperationActive(correlationId))
             return correlationId;
 
         _changeSource = source;
         SetCurrentValue(OffsetProperty, offset);
+        if (_scrollViewOwner != owner || _scroll.CorrelationId != correlationId)
+            return correlationId;
         _scroll.RequestId = _requestId;
         if (_scroll.RequestId is null)
-        {
-            SynchronizeScrollViewOwner(source);
-            Dispatcher.UIThread.Post(
-                () => CompleteScrollOperation(ScrollingOperationResult.Completed),
-                DispatcherPriority.Render);
-        }
+            PublishImmediateChange(owner, correlationId, source);
 
         return correlationId;
     }
@@ -190,12 +204,13 @@ public partial class ScrollPresenter
             return ScrollView.NoCorrelationId;
 
         InterruptOperationsForTrackerRequest();
+        var owner = _scrollViewOwner;
         var correlationId = BeginScrollOperation(
             startingOffset ?? Offset,
             offset,
             isAnimated,
             source);
-        if (_scrollViewOwner is { } owner && !owner.IsScrollOperationActive(correlationId))
+        if (_scrollViewOwner != owner || owner is not null && !owner.IsScrollOperationActive(correlationId))
             return correlationId;
 
         _changeSource = source;
@@ -203,10 +218,7 @@ public partial class ScrollPresenter
         if (_interactionTracker is null || GetCompositionVisual() is not { } visual)
         {
             SetCurrentValue(OffsetProperty, offset);
-            SynchronizeScrollViewOwner(source);
-            Dispatcher.UIThread.Post(
-                () => CompleteScrollOperation(ScrollingOperationResult.Completed),
-                DispatcherPriority.Render);
+            PublishImmediateChange(owner, correlationId, source);
             return correlationId;
         }
 
@@ -339,13 +351,14 @@ public partial class ScrollPresenter
 
         var resolvedCenterPoint = centerPoint ?? new Point(Viewport.Width * 0.5, Viewport.Height * 0.5);
         InterruptOperationsForTrackerRequest();
+        var owner = _scrollViewOwner;
         var correlationId = BeginZoomOperation(
             currentScale,
             newScale,
             resolvedCenterPoint,
             isAnimated,
             source);
-        if (_scrollViewOwner is { } owner && !owner.IsZoomOperationActive(correlationId))
+        if (_scrollViewOwner != owner || owner is not null && !owner.IsZoomOperationActive(correlationId))
             return correlationId;
 
         var visual = GetCompositionVisual();
@@ -361,10 +374,7 @@ public partial class ScrollPresenter
                 _compositionUpdate = false;
             }
 
-            SynchronizeScrollViewOwner(source);
-            Dispatcher.UIThread.Post(
-                () => CompleteZoomOperation(ScrollingOperationResult.Completed),
-                DispatcherPriority.Render);
+            PublishImmediateChange(owner, correlationId, source);
             return correlationId;
         }
 
