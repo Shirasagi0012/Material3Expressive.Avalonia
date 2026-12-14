@@ -24,6 +24,11 @@ public static class MotionDurationScale
         }
     }
 
+    // Only an explicit zero means "snap". Keep products of positive factors
+    // positive and finite even at the limits of the public double range.
+    internal static double Combine(double first, double second) =>
+        first == 0 || second == 0 ? 0 : Math.Clamp(first * second, double.Epsilon, double.MaxValue);
+
     /// <summary>Restores the default scale of 1 for the current async context.</summary>
     public static void Reset() => Current.Value = null;
 }

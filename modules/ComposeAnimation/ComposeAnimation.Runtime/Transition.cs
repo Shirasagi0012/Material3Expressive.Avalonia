@@ -51,7 +51,7 @@ public abstract class Transition : ObservableObject, IDisposable
     private bool _updateChildrenNeeded;
     private TimeSpan _playTime;
     private TimeSpan _lastFrameTime = AnimationConstants.UnspecifiedTime;
-    private TimeSpan _startTime = AnimationConstants.UnspecifiedTime;
+    private PlaybackOrigin? _origin;
     private double _durationScale = 1;
 
     private protected Transition(Transition? parent, string? label)
@@ -76,7 +76,7 @@ public abstract class Transition : ObservableObject, IDisposable
     public TimeSpan TotalDuration => _animations.Select(a => a.Duration)
         .Concat(_transitions.Select(t => t.TotalDuration)).DefaultIfEmpty().Max();
 
-    // MotionDurationScale comes from a coroutine context upstream; the Avalonia host sets it here.
+    // Per-tree factor, combined with the owning frame scope on every pulse.
     public double DurationScale
     {
         get => Root._durationScale;
@@ -197,14 +197,13 @@ public abstract class Transition : ObservableObject, IDisposable
 
     // Only the host that owns this loop can carry a time origin across a same-clock rebuild.
     // An ordinary stop and a subsequent RunAsync still resume at stored play time.
-    internal TimeSpan? FrameOrigin => _activeLoop is not null && !IsSeeking &&
-        !AnimationConstants.IsUnspecified(_startTime) ? _startTime : null;
+    internal PlaybackOrigin? FrameOrigin => _activeLoop is not null && !IsSeeking ? _origin : null;
 
-    internal void ResumeFrom(TimeSpan origin)
+    internal void ResumeFrom(PlaybackOrigin origin)
     {
         VerifyThreadAccess();
         if (!_disposed && _activeLoop is null && !IsSeeking && HasWork)
-            _startTime = origin;
+            _origin = origin;
     }
 
     /// <summary>
@@ -245,7 +244,7 @@ public abstract class Transition : ObservableObject, IDisposable
                     Execute(() =>
                     {
                         _lastFrameTime = AnimationConstants.UnspecifiedTime;
-                        _startTime = AnimationConstants.UnspecifiedTime;
+                        _origin = null;
                         SetRunningRecursively(false);
                     });
                 }
@@ -283,11 +282,10 @@ public abstract class Transition : ObservableObject, IDisposable
         if (IsSeeking) return;
         if (!AnimationConstants.IsUnspecified(_lastFrameTime) && frameTime < _lastFrameTime)
             throw new ArgumentOutOfRangeException(nameof(frameTime));
-        var scale = _durationScale * (scopeScale ?? 1);
-        if (AnimationConstants.IsUnspecified(_startTime))
-            _startTime = frameTime - TimeSpan.FromTicks(checked((long)(_playTime.Ticks * scale)));
+        var scale = MotionDurationScale.Combine(_durationScale, scopeScale ?? 1);
+        _origin ??= new PlaybackOrigin(frameTime, _playTime, scale);
         if (scale > 0)
-            _playTime = TimeSpan.FromTicks(checked((long)Math.Round((frameTime - _startTime).Ticks / scale)));
+            _playTime = _origin.Value.At(frameTime, scale);
         _lastFrameTime = frameTime;
         Pulse(_playTime, scale == 0);
         Notify(PlayTimeChangedArgs);
@@ -326,7 +324,7 @@ public abstract class Transition : ObservableObject, IDisposable
             {
                 _playTime = TimeSpan.Zero;
                 _lastFrameTime = AnimationConstants.UnspecifiedTime;
-                _startTime = AnimationConstants.UnspecifiedTime;
+                _origin = null;
             }
         }
     }
@@ -422,7 +420,7 @@ public abstract class Transition : ObservableObject, IDisposable
             SetSeekingRecursively(false);
             _playTime = TimeSpan.Zero;
             _lastFrameTime = AnimationConstants.UnspecifiedTime;
-            _startTime = AnimationConstants.UnspecifiedTime;
+            _origin = null;
             Notify(nameof(PlayTime));
         });
     }
@@ -477,7 +475,7 @@ public abstract class Transition : ObservableObject, IDisposable
     private protected void SetSeekTime(TimeSpan playTime)
     {
         Root._lastFrameTime = AnimationConstants.UnspecifiedTime;
-        Root._startTime = AnimationConstants.UnspecifiedTime;
+        Root._origin = null;
         Root._playTime = playTime;
     }
 
@@ -612,7 +610,7 @@ public abstract class Transition : ObservableObject, IDisposable
         {
             _playTime = TimeSpan.Zero;
             _lastFrameTime = AnimationConstants.UnspecifiedTime;
-            _startTime = AnimationConstants.UnspecifiedTime;
+            _origin = null;
         }
         RemoveState();
         SynchronizeWithParent = null;

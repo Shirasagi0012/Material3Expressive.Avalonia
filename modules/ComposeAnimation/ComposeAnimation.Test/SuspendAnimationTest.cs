@@ -231,6 +231,34 @@ public class SuspendAnimationTest
     });
 
     [Fact]
+    public Task CombiningPositiveScalesKeepsThemFiniteAndDistinctFromSnap() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        var scope = window.AnimationRoot;
+        try
+        {
+            scope.DurationScale = double.MaxValue;
+            AnimationScope.SetDurationScale(window, 2);
+            Assert.Equal(double.MaxValue, scope.EffectiveDurationScale);
+
+            scope.DurationScale = double.Epsilon;
+            AnimationScope.SetDurationScale(window, .5);
+            Assert.Equal(double.Epsilon, scope.EffectiveDurationScale);
+            var state = new AnimationState<double>(new DoubleConverter(), 0);
+            var run = SuspendAnimation.AnimateToAsync(scope, state, 100, Tween(Frame));
+            clock.Pump(Frame);
+            Assert.False(run.IsCompleted);
+            Assert.Equal(0, state.Value);
+            clock.Pump(Frame);
+            Assert.True(run.IsCompleted);
+            Assert.Equal(AnimationEndReason.Finished, await run);
+            Assert.Equal(100, state.Value);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task MotionDurationScale_ZeroSnapsToEnd() => OnUi(async () =>
     {
         // The root scope reads the ambient scale when it is created (D21).

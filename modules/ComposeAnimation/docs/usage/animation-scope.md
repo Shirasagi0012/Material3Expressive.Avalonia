@@ -335,6 +335,10 @@ await ripple.Launch(ct => radius.AnimateToAsync(ripple, 100, cancellationToken: 
 
 Scope 链的 `DurationScale` 是继承的时长乘数；控件子树用继承的附加属性 `AnimationScope.DurationScale`（`AnimationScope.GetDurationScale` / `SetDurationScale`，XAML 写作 `AnimationScope.DurationScale="0.5"`）。有效倍率 = Scope 链的 `DurationScale`（根在初始化时取自 `MotionDurationScale.ScaleFactor`）× 宿主自身的附加属性值。4 表示 0.25× 播放，0 让有限动画在下一帧到达终点。它们改变播放策略，保持原始帧时间戳；倍率变化时沿用上游语义：`Transition` 按新倍率从起点重算播放时间（`(帧时间 − 起点) / 倍率`，可能出现一次跳变），`InfiniteTransition` 从初值重新起播；`Animatable` 的单次运行按每帧增量计时。0 时有限动画到达终点，`InfiniteTransition` 吸附到目标并在倍率恢复为正数后重新起播。
 
+本轮授权修复倍率与续播边界。旧驱动用“当前时刻减去已播放时间乘以倍率”倒推出起点，恢复时可能抹掉不足一个墙钟刻度的进度或溢出。有限和无限过渡改为保存帧时刻、当时的播放位置与倍率。普通停播后从原位置续播，同一时钟上的作用域重建仍保留已流逝的时间。仅显式零倍率表示直接到达终值。正倍率乘积限制在 `double.Epsilon` 到 `double.MaxValue` 之间，播放时间最大为 `TimeSpan.MaxValue`。无限重复在上限按最后可表示的相位取样，改变倍率会重新开始。
+
+调用方无需改签名。若旧逻辑依赖把极小正数相乘得到零来关闭动效，请直接设置 `DurationScale = 0`。在需兼容旧版的场合可在常规倍率下恢复，下一帧再切换倍率。
+
 在 `Get` 得到的 Scope 上直接设置 `scope.DurationScale` 会在该 Scope 重建后丢失，需要时在 `ScopeChanged` 处理程序中重新设置。
 
 ```csharp

@@ -163,6 +163,37 @@ public class RuntimeScopeBindingTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InfiniteTransition_RepeatedHandoffBeforeNextFrameKeepsOnlyTheMatchingPhase(bool rescale) => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        using var transition = new InfiniteTransition();
+        var value = transition.AnimateDouble(0, 100, new InfiniteRepeatableSpec<double>(Linear<double>(1000)));
+        var first = transition.RunAsync(window.AnimationRoot);
+        clock.Pump(Ms(0));
+        clock.Pump(Ms(250));
+        Assert.Equal(25, value.Value, 8);
+
+        var second = transition.RunAsync(window.AnimationRoot.CreateChild());
+        await AnimationStopAssert.StoppedAsync(first);
+        Dispatcher.UIThread.RunJobs();
+        var next = window.AnimationRoot.CreateChild();
+        if (rescale) next.DurationScale = 2;
+        var third = transition.RunAsync(next);
+        await AnimationStopAssert.StoppedAsync(second);
+        Dispatcher.UIThread.RunJobs();
+        clock.Pump(Ms(16));
+        Assert.Equal(rescale ? 0 : 25, value.Value, 8);
+        clock.Pump(Ms(100));
+        Assert.Equal(rescale ? 5 : 35, value.Value, 8);
+        transition.Dispose();
+        await AnimationStopAssert.StoppedAsync(third);
+        window.Close();
+    });
+
     [Fact]
     public Task InfiniteTransition_TakeoverAcrossScopes_ContinuesPlayTime() => OnUi(async () =>
     {

@@ -265,6 +265,25 @@ public class InfiniteTransitionTest
     }
 
     [Fact]
+    public void InfiniteTransitionKeepsItsPhaseAtTheLastRepresentableTimeAndRestartsAfterRescaling()
+    {
+        using var transition = new InfiniteTransition { DurationScale = double.Epsilon };
+        var spec = Repeat(Tween<double>(), RepeatMode.Reverse, new StartOffset(5, StartOffsetType.FastForward));
+        var expected = new TargetBasedAnimation<double>(spec, new DoubleConverter(), 0, 100);
+        var value = transition.AnimateDouble(0, 100, spec);
+        transition.OnFrame(Ms(10));
+        transition.OnFrame(Ms(11));
+        Assert.Equal(TimeSpan.MaxValue, transition.PlayTime);
+        Assert.Equal(expected.GetValue(TimeSpan.MaxValue), value.Value);
+        Assert.False(value.IsFinished);
+
+        transition.DurationScale = 1;
+        transition.OnFrame(Ms(12));
+        Assert.Equal(TimeSpan.Zero, transition.PlayTime);
+        Assert.Equal(expected.GetValue(TimeSpan.Zero), value.Value);
+    }
+
+    [Fact]
     public void DurationScale_SlowsThenRestartOnChange()
     {
         var spec = Repeat(Tween<double>(1000));
