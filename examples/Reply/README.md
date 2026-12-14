@@ -1,6 +1,6 @@
 # Reply
 
-使用 Material3Expressive 和 Avalonia ContainerQuery 实现的 Reply 桌面示例。
+使用 Material3Expressive 的自适应窗格实现的 Avalonia 桌面示例。
 布局、邮件数据、头像和浅／深色配色改编自 Android 官方 Compose Reply。
 
 ## 运行
@@ -92,9 +92,23 @@ Trash，在其中点 Move to inbox 恢复原件，点左箭头回到收件箱。
 将列表数据源切换到 `SearchResults`。验证见 `SearchingUsesPrefixesAndDoesNotChangeInboxOrSelection`
 和 `SearchOpensAResultWithoutReplacingTheList`。后者通过 Headless 窗口原生事件走完整个搜索流程。
 
-## 暂缺及适配
+## 本轮授权的窗格布局迁移
 
-- ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
+此前 `ContainerQuery` 同时控制网格列、可见性和两边各 8 DIP 外边距，无法表达中等宽度
+折叠姿态或保留正在退出的页面。现在由 [MainWindow.Panes.cs](MainWindow.Panes.cs)
+读取库的 `WindowAdaptiveInfo` 分级，驱动导航、返回和 `ListDetailPaneScaffold`。
+普通双栏保留 [官方等分与间距](https://github.com/android/compose-samples/blob/405974aeabd9792f7d06b597e520094978ddd0c2/Reply/app/src/main/java/com/example/reply/ui/ReplyListContent.kt#L78-L100)，
+仅分配一次剩余像素。首帧及窗口动画倍率设为零时直接定位，其他切换使用 `AnimatedPane`。
+只需即时布局的调用方可将 `AnimateToAsync(target)` 换为 `SnapToAsync(target)`。
+
+- 宿主可更新 `MainWindow.Posture`，传入客户区 DIP 坐标。中等宽度下，
+  书本姿态或竖向分隔用左右两栏，桌面折叠或横向分隔用上下两行。平展、无遮挡且不分隔的折痕不会截短窗格。
+  同时存在多个折叠特征时，示例只采用首个有效特征。横向分隔偏离中线时允许额外留白以避免遮挡。
+- 两个窗格共享平台安全区及停靠软键盘标尺。已用 [PaneTests](../../tests/Reply.Tests/PaneTests.cs)
+  注入客户区边距与姿态，实测 840/841 DIP 分配、单栏逐帧进入和 Ctrl+F 返回。
+  Windows 桌面默认平展，未验证 Android 系统栏、折叠硬件和虚拟键盘的真实事件。
+
+## 适配范围
 - 邮件操作只修改本窗口的内存数据，不读写个人邮件、持久化文件或邮件服务。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
 - 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。

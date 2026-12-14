@@ -35,6 +35,7 @@ public partial class MainWindow : Window
             Accounts.Items.Add(item);
         }
         SwitchAccount(ReplyAccount.All[0]);
+        InitializePanes();
         Closed += (_, _) =>
         {
             _moveNotice?.Cancel();
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
             _moveNotice?.Cancel();
             Editor.IsOpen = false;
             Search.IsExpanded = false;
+            current.PropertyChanged -= OnMailboxChanged;
             current.Navigate(MailFolder.Inbox);
             // Clearing Text is an undoable edit. Detach the old undo and IME session as well.
             SearchBox.EditingState = new TextFieldState();
@@ -59,6 +61,8 @@ public partial class MainWindow : Window
         if (!_mailboxes.TryGetValue(account, out var mailbox))
             _mailboxes.Add(account, mailbox = new ReplyViewModel(account));
         DataContext = mailbox;
+        mailbox.PropertyChanged += OnMailboxChanged;
+        if (MailPanes.ScaffoldState != null) UpdatePanes();
         foreach (var item in Accounts.Items.OfType<MenuItem>()) item.IsEnabled = !Equals(item.Tag, account);
     }
 
@@ -207,14 +211,27 @@ public partial class MainWindow : Window
     private void UseDarkTheme(object? sender, RoutedEventArgs e) => RequestedThemeVariant = ThemeVariant.Dark;
     private void UseSystemTheme(object? sender, RoutedEventArgs e) => RequestedThemeVariant = ThemeVariant.Default;
 
+    private void FocusQueryWhenVisible(object? sender, EventArgs e)
+    {
+        if (Search.IsExpanded)
+        {
+            if (!SearchBox.IsFocused && !SearchBox.Focus()) return;
+            SearchBox.SelectAll();
+        }
+        SearchBox.LayoutUpdated -= FocusQueryWhenVisible;
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (AttachmentPreview.IsOpen || Editor.IsOpen) return;
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             Mailbox.DetailOpen = false;
-            ExpandSearch(sender, e);
-            SearchBox.SelectAll();
+            Search.IsExpanded = true;
+            // Returning from the detail pane may still be mounting the list.
+            SearchBox.LayoutUpdated -= FocusQueryWhenVisible;
+            SearchBox.LayoutUpdated += FocusQueryWhenVisible;
+            FocusQueryWhenVisible(this, EventArgs.Empty);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)

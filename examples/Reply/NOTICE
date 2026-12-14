@@ -7,7 +7,7 @@ https://github.com/android/compose-samples/tree/405974aeabd9792f7d06b597e5200949
 
 The email fixture, Paris photos, avatars, colors, and visual layout originate from
 the Android Reply sample. The Kotlin/Compose implementation has been adapted to
-C#/Avalonia and Material3Expressive. Responsive layouts use ContainerQuery.
+C#/Avalonia and Material3Expressive. Responsive layouts use adaptive panes.
 The desktop adaptation includes separate search results, local categories,
 in-memory mail actions, draft editing, account switching, attachment previews
 and a deterministic demonstration thread order. Nothing is sent externally.

@@ -5,65 +5,6 @@
         x:Class="Reply.MainWindow" x:DataType="local:ReplyViewModel"
         Title="Reply" Width="1440" Height="900" MinWidth="360" MinHeight="480"
         Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}">
-  <Window.Styles>
-    <Style Selector="m3|PermanentDrawerSheet#DesktopDrawer, m3|NavigationRail#Rail">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="Border#ListPane, Border#DetailPane">
-      <Setter Property="Grid.ColumnSpan" Value="2" />
-    </Style>
-    <Style Selector="Border#DetailPane">
-      <Setter Property="Grid.Column" Value="0" />
-    </Style>
-    <Style Selector="Border#DetailPane, m3|IconButton#BackButton">
-      <Setter Property="IsVisible" Value="{Binding DetailOpen}" />
-    </Style>
-    <Style Selector="Border#ListPane, m3|ExtendedFloatingActionButton#MobileCompose">
-      <Setter Property="IsVisible" Value="{Binding !DetailOpen}" />
-    </Style>
-    <Style Selector="m3|TopAppBar#DetailAppBar">
-      <Setter Property="TitleHorizontalAlignment" Value="Center" />
-    </Style>
-    <ContainerQuery Name="ReplyWindow" Query="min-width:600">
-      <Style Selector="m3|NavigationRail#Rail">
-        <Setter Property="IsVisible" Value="True" />
-      </Style>
-      <Style Selector="m3|NavigationBar#BottomNavigation, m3|ExtendedFloatingActionButton#MobileCompose">
-        <Setter Property="IsVisible" Value="False" />
-      </Style>
-    </ContainerQuery>
-    <ContainerQuery Name="ReplyWindow" Query="min-width:840">
-      <Style Selector="m3|TopAppBar#DetailAppBar">
-        <Setter Property="TitleHorizontalAlignment" Value="Left" />
-      </Style>
-      <Style Selector="Border#ListPane">
-        <Setter Property="IsVisible" Value="True" />
-      </Style>
-      <Style Selector="m3|IconButton#BackButton">
-        <Setter Property="IsVisible" Value="False" />
-      </Style>
-      <Style Selector="Border#ListPane, Border#DetailPane">
-        <Setter Property="Grid.ColumnSpan" Value="1" />
-      </Style>
-      <Style Selector="Border#DetailPane">
-        <Setter Property="IsVisible" Value="True" />
-        <Setter Property="Grid.Column" Value="1" />
-        <Setter Property="Margin" Value="8,0,0,0" />
-      </Style>
-      <Style Selector="Border#ListPane">
-        <Setter Property="Margin" Value="0,0,8,0" />
-      </Style>
-    </ContainerQuery>
-    <ContainerQuery Name="ReplyWindow" Query="min-width:1200">
-      <Style Selector="m3|PermanentDrawerSheet#DesktopDrawer">
-        <Setter Property="IsVisible" Value="True" />
-      </Style>
-      <Style Selector="m3|NavigationRail#Rail">
-        <Setter Property="IsVisible" Value="False" />
-      </Style>
-    </ContainerQuery>
-  </Window.Styles>
-
   <Window.Resources>
     <DataTemplate x:Key="DrawerDestinationTemplate" x:DataType="local:ReplyDestination">
       <m3:NavigationDrawerItem Content="{Binding Label}" IsSelected="{Binding IsSelected}" Click="SelectDestination">
@@ -141,208 +82,214 @@
     </DataTemplate>
   </Window.Resources>
 
-  <Border Container.Name="ReplyWindow" Container.Sizing="Width">
-    <m3:ModalNavigationDrawer x:Name="ModalDrawer">
-      <m3:ModalNavigationDrawer.DrawerContent>
-        <m3:ModalDrawerSheet State="{Binding #ModalDrawer.State}">
-          <StackPanel Margin="16">
-            <Grid ColumnDefinitions="*,Auto" Margin="16,8">
-              <TextBlock Text="REPLY" VerticalAlignment="Center" m3:MaterialText.Style="{m3:Typography TitleMedium}"
-                         Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
-              <m3:IconButton Grid.Column="1" Symbol="MenuOpen" Click="CloseDrawer" AutomationProperties.Name="Close drawer" />
-            </Grid>
-            <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
-                                            HorizontalAlignment="Stretch" Margin="0,8,0,40" Click="Compose" />
-            <ItemsControl ItemsSource="{Binding Destinations}" ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
-          </StackPanel>
-        </m3:ModalDrawerSheet>
-      </m3:ModalNavigationDrawer.DrawerContent>
-      <Grid RowDefinitions="*,Auto">
-        <Grid ColumnDefinitions="Auto,Auto,*">
-          <m3:PermanentDrawerSheet x:Name="DesktopDrawer" Width="240" CornerRadius="0" VerticalContentAlignment="Stretch"
-                                   Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
-            <Grid RowDefinitions="Auto,*" Margin="16,0">
-              <StackPanel Margin="0,16,0,0">
-                <TextBlock Text="REPLY" Margin="16" m3:MaterialText.Style="{m3:Typography TitleMedium}"
-                           FontWeight="SemiBold" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
-                <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
-                                                HorizontalAlignment="Stretch" Margin="0,8,0,40" Click="Compose" />
-              </StackPanel>
-              <ItemsControl Grid.Row="1" VerticalAlignment="Center" ItemsSource="{Binding Destinations}"
-                            ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
-            </Grid>
-          </m3:PermanentDrawerSheet>
-          <m3:NavigationRail x:Name="Rail" Grid.Column="1" ItemsSource="{Binding Destinations}">
-            <m3:NavigationRail.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel VerticalAlignment="Center"
-                            Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationRail.ItemSpacing}}" />
-              </ItemsPanelTemplate>
-            </m3:NavigationRail.ItemsPanel>
-            <m3:NavigationRail.Header>
-              <StackPanel Spacing="8">
-                <m3:IconButton Symbol="Menu" Click="OpenDrawer" HorizontalAlignment="Center" AutomationProperties.Name="Navigation Drawer" />
-                <m3:FloatingActionButton Icon="{m3:Symbol Edit}" Classes="compose" Margin="0,0,0,32"
-                                        Click="Compose" AutomationProperties.Name="Compose" />
-              </StackPanel>
-            </m3:NavigationRail.Header>
-            <m3:NavigationRail.ItemTemplate>
-              <DataTemplate x:DataType="local:ReplyDestination">
-                <m3:NavigationRailItem IsSelected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" Click="SelectDestination">
-                  <m3:NavigationRailItem.Icon>
-                    <m3:MaterialSymbol Symbol="{Binding Icon}" />
-                  </m3:NavigationRailItem.Icon>
-                </m3:NavigationRailItem>
-              </DataTemplate>
-            </m3:NavigationRail.ItemTemplate>
-          </m3:NavigationRail>
-          <Grid x:Name="MailPanes" Grid.Column="2" ColumnDefinitions="*,*">
-            <Border x:Name="ListPane">
-              <Grid RowDefinitions="Auto,Auto,Auto,*">
-                <m3:DockedSearchBar x:Name="Search" Margin="16" CollapseRequested="CollapseSearch">
-                  <m3:DockedSearchBar.InputField>
-                    <m3:SearchBarInputField x:Name="SearchBox" Text="{Binding SearchText, Mode=TwoWay}"
-                                            PlaceholderText="Search emails" AutomationProperties.Name="Search emails"
-                                            IsExpanded="{Binding IsExpanded, ElementName=Search}"
-                                            ExpansionRequested="ExpandSearch" SearchRequested="CollapseSearch">
-                      <m3:MaterialTextField.LeadingIcon>
-                        <Panel>
-                          <m3:IconButton Symbol="Search" AutomationProperties.Name="Open search" Click="ExpandSearch"
-                                         IsVisible="{Binding !IsExpanded, ElementName=Search}" />
-                          <m3:IconButton Symbol="ArrowBack" AutomationProperties.Name="Clear search" Click="ClearSearch"
-                                         IsVisible="{Binding IsExpanded, ElementName=Search}" />
-                        </Panel>
-                      </m3:MaterialTextField.LeadingIcon>
-                      <m3:MaterialTextField.TrailingIcon>
-                        <Button Theme="{StaticResource AvatarButton}" Width="32" Height="32" AutomationProperties.Name="Profile">
-                          <Button.Flyout>
-                            <MenuFlyout>
-                              <MenuItem x:Name="Accounts" Header="{Binding Account.DisplayName}" />
-                              <Separator />
-                              <MenuItem Header="Sent" Tag="{x:Static local:MailFolder.Sent}" Click="OpenFolder" />
-                              <MenuItem Header="Archive" Tag="{x:Static local:MailFolder.Archive}" Click="OpenFolder" />
-                              <MenuItem Header="Trash" Tag="{x:Static local:MailFolder.Trash}" Click="OpenFolder" />
-                              <Separator />
-                              <MenuItem Header="Light" Click="UseLightTheme" />
-                              <MenuItem Header="Dark" Click="UseDarkTheme" />
-                              <MenuItem Header="System" Click="UseSystemTheme" />
-                              <Separator />
-                              <MenuItem x:Name="CompactLayout" Header="Compact layout" ToggleType="CheckBox" />
-                            </MenuFlyout>
-                          </Button.Flyout>
-                          <Image Source="{Binding ProfileImage}" Stretch="UniformToFill" />
-                        </Button>
-                      </m3:MaterialTextField.TrailingIcon>
-                    </m3:SearchBarInputField>
-                  </m3:DockedSearchBar.InputField>
-                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <Panel Margin="16">
-                      <ItemsControl x:Name="Suggestions" ItemsSource="{Binding SearchResults}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="local:Email">
-                            <m3:ListItem Content="{Binding Subject}" SupportingContent="{Binding Correspondent}"
-                                         InteractionMode="Click" Click="OpenSearchResult" Margin="0,2"
-                                         AutomationProperties.Name="{Binding Subject}">
-                              <m3:ListItem.LeadingContent>
-                                <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True">
-                                  <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
-                                </Border>
-                              </m3:ListItem.LeadingContent>
-                            </m3:ListItem>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock IsVisible="{Binding !ItemCount, ElementName=Suggestions}" Text="{Binding EmptySearchMessage}" />
-                    </Panel>
-                  </ScrollViewer>
-                </m3:DockedSearchBar>
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,8" Spacing="12" IsVisible="{Binding !InInbox}">
-                  <m3:IconButton Symbol="ArrowBack" Click="OpenFolder" Tag="{x:Static local:MailFolder.Inbox}"
-                                 AutomationProperties.Name="Back to inbox" />
-                  <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                </StackPanel>
-                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0,16,8" IsVisible="{Binding HasSelection}">
-                  <m3:IconButton Symbol="Close" Click="ClearSelection" AutomationProperties.Name="Clear selection" />
-                  <TextBlock Grid.Column="1" Text="{Binding SelectionCount}" VerticalAlignment="Center" Margin="12,0" />
-                  <m3:IconButton Grid.Column="2" Symbol="Archive" Click="MoveSelection" Tag="{x:Static local:MailFolder.Archive}"
-                                 IsVisible="{Binding InInbox}" AutomationProperties.Name="Archive" ToolTip.Tip="Archive" />
-                  <m3:IconButton Grid.Column="2" Symbol="Inbox" Click="MoveSelection" Tag="{x:Static local:MailFolder.Inbox}"
-                                 IsVisible="{Binding !InInbox}" AutomationProperties.Name="Move to inbox" ToolTip.Tip="Move to inbox" />
-                  <m3:IconButton Grid.Column="3" Symbol="Delete" Click="MoveSelection" Tag="{x:Static local:MailFolder.Trash}"
-                                 IsVisible="{Binding !InTrash}" AutomationProperties.Name="Delete" ToolTip.Tip="Delete" />
-                </Grid>
-                <ScrollViewer x:Name="MailScroll" Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Margin="0,0,0,16">
-                    <ItemsControl ItemsSource="{Binding Emails}" ItemTemplate="{StaticResource EmailTemplate}" />
-                    <TextBlock Text="No item found" Margin="32,16" IsVisible="{Binding IsEmpty}" />
-                  </StackPanel>
-                </ScrollViewer>
-              </Grid>
-            </Border>
-            <Border x:Name="DetailPane" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.InverseOnSurface}}">
-              <Grid RowDefinitions="Auto,*" IsVisible="{Binding OpenedEmail, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <m3:TopAppBar x:Name="DetailAppBar" ContentPadding="16,0"
-                              Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.InverseOnSurface}}">
-                  <m3:TopAppBar.NavigationIcon>
-                    <m3:IconButton x:Name="BackButton" Symbol="ArrowBack" Click="BackToList"
-                                   Theme="{StaticResource MaterialFilledIconButtonTheme}" Width="40" Height="40"
-                                   Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
-                                   Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}"
-                                   AutomationProperties.Name="Back">
-                      <m3:IconButton.Resources>
-                        <x:Double x:Key="{x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}">14</x:Double>
-                      </m3:IconButton.Resources>
-                    </m3:IconButton>
-                  </m3:TopAppBar.NavigationIcon>
-                  <m3:TopAppBar.Title>
-                    <StackPanel>
-                      <TextBlock Text="{Binding OpenedEmail.Subject}" m3:MaterialText.Style="{m3:Typography TitleMedium}"
-                                 FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                 Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
-                      <TextBlock Text="{Binding OpenedEmail.MessageCount}" Classes="caption" Margin="0,4,0,0"
-                                 Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Outline}}" />
-                    </StackPanel>
-                  </m3:TopAppBar.Title>
-                  <m3:IconButton Symbol="MoreVert" AutomationProperties.Name="More options">
-                    <m3:IconButton.Flyout>
-                      <MenuFlyout>
-                        <MenuItem Header="Archive" Click="MoveOpened" Tag="{x:Static local:MailFolder.Archive}" IsVisible="{Binding InInbox}" />
-                        <MenuItem Header="Move to inbox" Click="MoveOpened" Tag="{x:Static local:MailFolder.Inbox}" IsVisible="{Binding !InInbox}" />
-                        <MenuItem Header="Delete" Click="MoveOpened" Tag="{x:Static local:MailFolder.Trash}" IsVisible="{Binding !InTrash}" />
-                      </MenuFlyout>
-                    </m3:IconButton.Flyout>
-                  </m3:IconButton>
-                </m3:TopAppBar>
-                <ScrollViewer x:Name="ThreadScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-                  <ItemsControl ItemsSource="{Binding OpenedEmail.Messages}" ItemTemplate="{StaticResource ThreadTemplate}" Margin="0,0,0,16" />
-                </ScrollViewer>
-              </Grid>
-            </Border>
-            <m3:ExtendedFloatingActionButton x:Name="MobileCompose" Grid.ColumnSpan="2" Content="Compose" Icon="{m3:Symbol Edit}"
-                                            Classes="compose" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
-                                            Click="Compose" />
+  <m3:ModalNavigationDrawer x:Name="ModalDrawer">
+    <m3:ModalNavigationDrawer.DrawerContent>
+      <m3:ModalDrawerSheet State="{Binding #ModalDrawer.State}">
+        <StackPanel Margin="16">
+          <Grid ColumnDefinitions="*,Auto" Margin="16,8">
+            <TextBlock Text="REPLY" VerticalAlignment="Center" m3:MaterialText.Style="{m3:Typography TitleMedium}"
+                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <m3:IconButton Grid.Column="1" Symbol="MenuOpen" Click="CloseDrawer" AutomationProperties.Name="Close drawer" />
           </Grid>
-        </Grid>
-        <local:MessageEditor x:Name="Editor" />
-        <m3:AlertDialog x:Name="AttachmentPreview" DismissRequested="DismissPreview">
-          <Image x:Name="PreviewPhoto" Stretch="Uniform" MaxHeight="480" />
-          <m3:AlertDialog.ConfirmButton>
-            <Button Content="Close" Click="ClosePreview" Theme="{StaticResource MaterialTextButtonTheme}" />
-          </m3:AlertDialog.ConfirmButton>
-        </m3:AlertDialog>
-        <m3:SnackbarHost x:Name="Messages" VerticalAlignment="Bottom" HorizontalAlignment="Center" />
-        <m3:NavigationBar x:Name="BottomNavigation" Grid.Row="1" ItemsSource="{Binding Destinations}">
-          <m3:NavigationBar.ItemTemplate>
+          <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
+                                          HorizontalAlignment="Stretch" Margin="0,8,0,40" Click="Compose" />
+          <ItemsControl ItemsSource="{Binding Destinations}" ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
+        </StackPanel>
+      </m3:ModalDrawerSheet>
+    </m3:ModalNavigationDrawer.DrawerContent>
+    <Grid RowDefinitions="*,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,*">
+        <m3:PermanentDrawerSheet x:Name="DesktopDrawer" Width="240" CornerRadius="0" VerticalContentAlignment="Stretch"
+                                 Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+          <Grid RowDefinitions="Auto,*" Margin="16,0">
+            <StackPanel Margin="0,16,0,0">
+              <TextBlock Text="REPLY" Margin="16" m3:MaterialText.Style="{m3:Typography TitleMedium}"
+                         FontWeight="SemiBold" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+              <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
+                                              HorizontalAlignment="Stretch" Margin="0,8,0,40" Click="Compose" />
+            </StackPanel>
+            <ItemsControl Grid.Row="1" VerticalAlignment="Center" ItemsSource="{Binding Destinations}"
+                          ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
+          </Grid>
+        </m3:PermanentDrawerSheet>
+        <m3:NavigationRail x:Name="Rail" Grid.Column="1" ItemsSource="{Binding Destinations}">
+          <m3:NavigationRail.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel VerticalAlignment="Center"
+                          Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationRail.ItemSpacing}}" />
+            </ItemsPanelTemplate>
+          </m3:NavigationRail.ItemsPanel>
+          <m3:NavigationRail.Header>
+            <StackPanel Spacing="8">
+              <m3:IconButton Symbol="Menu" Click="OpenDrawer" HorizontalAlignment="Center" AutomationProperties.Name="Navigation Drawer" />
+              <m3:FloatingActionButton Icon="{m3:Symbol Edit}" Classes="compose" Margin="0,0,0,32"
+                                      Click="Compose" AutomationProperties.Name="Compose" />
+            </StackPanel>
+          </m3:NavigationRail.Header>
+          <m3:NavigationRail.ItemTemplate>
             <DataTemplate x:DataType="local:ReplyDestination">
-              <m3:NavigationBarItem IsSelected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" Click="SelectDestination">
-                <m3:NavigationBarItem.Icon>
+              <m3:NavigationRailItem IsSelected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" Click="SelectDestination">
+                <m3:NavigationRailItem.Icon>
                   <m3:MaterialSymbol Symbol="{Binding Icon}" />
-                </m3:NavigationBarItem.Icon>
-              </m3:NavigationBarItem>
+                </m3:NavigationRailItem.Icon>
+              </m3:NavigationRailItem>
             </DataTemplate>
-          </m3:NavigationBar.ItemTemplate>
-        </m3:NavigationBar>
+          </m3:NavigationRail.ItemTemplate>
+        </m3:NavigationRail>
+        <Panel Grid.Column="2">
+          <m3:ListDetailPaneScaffold x:Name="MailPanes">
+            <m3:ListDetailPaneScaffold.ListPane>
+              <m3:AnimatedPane x:Name="ListPane">
+                <Grid RowDefinitions="Auto,Auto,Auto,*">
+                  <m3:DockedSearchBar x:Name="Search" Margin="16" CollapseRequested="CollapseSearch">
+                    <m3:DockedSearchBar.InputField>
+                      <m3:SearchBarInputField x:Name="SearchBox" Text="{Binding SearchText, Mode=TwoWay}"
+                                              PlaceholderText="Search emails" AutomationProperties.Name="Search emails"
+                                              IsExpanded="{Binding IsExpanded, ElementName=Search}"
+                                              ExpansionRequested="ExpandSearch" SearchRequested="CollapseSearch">
+                        <m3:MaterialTextField.LeadingIcon>
+                          <Panel>
+                            <m3:IconButton Symbol="Search" AutomationProperties.Name="Open search" Click="ExpandSearch"
+                                           IsVisible="{Binding !IsExpanded, ElementName=Search}" />
+                            <m3:IconButton Symbol="ArrowBack" AutomationProperties.Name="Clear search" Click="ClearSearch"
+                                           IsVisible="{Binding IsExpanded, ElementName=Search}" />
+                          </Panel>
+                        </m3:MaterialTextField.LeadingIcon>
+                        <m3:MaterialTextField.TrailingIcon>
+                          <Button Theme="{StaticResource AvatarButton}" Width="32" Height="32" AutomationProperties.Name="Profile">
+                            <Button.Flyout>
+                              <MenuFlyout>
+                                <MenuItem x:Name="Accounts" Header="{Binding Account.DisplayName}" />
+                                <Separator />
+                                <MenuItem Header="Sent" Tag="{x:Static local:MailFolder.Sent}" Click="OpenFolder" />
+                                <MenuItem Header="Archive" Tag="{x:Static local:MailFolder.Archive}" Click="OpenFolder" />
+                                <MenuItem Header="Trash" Tag="{x:Static local:MailFolder.Trash}" Click="OpenFolder" />
+                                <Separator />
+                                <MenuItem Header="Light" Click="UseLightTheme" />
+                                <MenuItem Header="Dark" Click="UseDarkTheme" />
+                                <MenuItem Header="System" Click="UseSystemTheme" />
+                                <Separator />
+                                <MenuItem x:Name="CompactLayout" Header="Compact layout" ToggleType="CheckBox" />
+                              </MenuFlyout>
+                            </Button.Flyout>
+                            <Image Source="{Binding ProfileImage}" Stretch="UniformToFill" />
+                          </Button>
+                        </m3:MaterialTextField.TrailingIcon>
+                      </m3:SearchBarInputField>
+                    </m3:DockedSearchBar.InputField>
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                      <Panel Margin="16">
+                        <ItemsControl x:Name="Suggestions" ItemsSource="{Binding SearchResults}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:Email">
+                              <m3:ListItem Content="{Binding Subject}" SupportingContent="{Binding Correspondent}"
+                                           InteractionMode="Click" Click="OpenSearchResult" Margin="0,2"
+                                           AutomationProperties.Name="{Binding Subject}">
+                                <m3:ListItem.LeadingContent>
+                                  <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True">
+                                    <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                                  </Border>
+                                </m3:ListItem.LeadingContent>
+                              </m3:ListItem>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock IsVisible="{Binding !ItemCount, ElementName=Suggestions}" Text="{Binding EmptySearchMessage}" />
+                      </Panel>
+                    </ScrollViewer>
+                  </m3:DockedSearchBar>
+                  <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,8" Spacing="12" IsVisible="{Binding !InInbox}">
+                    <m3:IconButton Symbol="ArrowBack" Click="OpenFolder" Tag="{x:Static local:MailFolder.Inbox}"
+                                   AutomationProperties.Name="Back to inbox" />
+                    <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+                  </StackPanel>
+                  <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0,16,8" IsVisible="{Binding HasSelection}">
+                    <m3:IconButton Symbol="Close" Click="ClearSelection" AutomationProperties.Name="Clear selection" />
+                    <TextBlock Grid.Column="1" Text="{Binding SelectionCount}" VerticalAlignment="Center" Margin="12,0" />
+                    <m3:IconButton Grid.Column="2" Symbol="Archive" Click="MoveSelection" Tag="{x:Static local:MailFolder.Archive}"
+                                   IsVisible="{Binding InInbox}" AutomationProperties.Name="Archive" ToolTip.Tip="Archive" />
+                    <m3:IconButton Grid.Column="2" Symbol="Inbox" Click="MoveSelection" Tag="{x:Static local:MailFolder.Inbox}"
+                                   IsVisible="{Binding !InInbox}" AutomationProperties.Name="Move to inbox" ToolTip.Tip="Move to inbox" />
+                    <m3:IconButton Grid.Column="3" Symbol="Delete" Click="MoveSelection" Tag="{x:Static local:MailFolder.Trash}"
+                                   IsVisible="{Binding !InTrash}" AutomationProperties.Name="Delete" ToolTip.Tip="Delete" />
+                  </Grid>
+                  <ScrollViewer x:Name="MailScroll" Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,0,16">
+                      <ItemsControl ItemsSource="{Binding Emails}" ItemTemplate="{StaticResource EmailTemplate}" />
+                      <TextBlock Text="No item found" Margin="32,16" IsVisible="{Binding IsEmpty}" />
+                    </StackPanel>
+                  </ScrollViewer>
+                </Grid>
+              </m3:AnimatedPane>
+            </m3:ListDetailPaneScaffold.ListPane>
+            <m3:ListDetailPaneScaffold.DetailPane>
+              <m3:AnimatedPane x:Name="DetailPane" m3:ThreePaneScaffold.PreferredHeightProportion="0.5">
+                <Border Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.InverseOnSurface}}">
+                  <Grid RowDefinitions="Auto,*" IsVisible="{Binding OpenedEmail, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <m3:TopAppBar x:Name="DetailAppBar" ContentPadding="16,0"
+                                  Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.InverseOnSurface}}">
+                      <m3:TopAppBar.NavigationIcon>
+                        <m3:IconButton x:Name="BackButton" Symbol="ArrowBack" Click="BackToList"
+                                       Theme="{StaticResource MaterialFilledIconButtonTheme}" Width="40" Height="40"
+                                       Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
+                                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}"
+                                       AutomationProperties.Name="Back">
+                          <m3:IconButton.Resources>
+                            <x:Double x:Key="{x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}">14</x:Double>
+                          </m3:IconButton.Resources>
+                        </m3:IconButton>
+                      </m3:TopAppBar.NavigationIcon>
+                      <m3:TopAppBar.Title>
+                        <StackPanel>
+                          <TextBlock Text="{Binding OpenedEmail.Subject}" m3:MaterialText.Style="{m3:Typography TitleMedium}"
+                                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                     Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+                          <TextBlock Text="{Binding OpenedEmail.MessageCount}" Classes="caption" Margin="0,4,0,0"
+                                     Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Outline}}" />
+                        </StackPanel>
+                      </m3:TopAppBar.Title>
+                      <m3:IconButton Symbol="MoreVert" AutomationProperties.Name="More options">
+                        <m3:IconButton.Flyout>
+                          <MenuFlyout>
+                            <MenuItem Header="Archive" Click="MoveOpened" Tag="{x:Static local:MailFolder.Archive}" IsVisible="{Binding InInbox}" />
+                            <MenuItem Header="Move to inbox" Click="MoveOpened" Tag="{x:Static local:MailFolder.Inbox}" IsVisible="{Binding !InInbox}" />
+                            <MenuItem Header="Delete" Click="MoveOpened" Tag="{x:Static local:MailFolder.Trash}" IsVisible="{Binding !InTrash}" />
+                          </MenuFlyout>
+                        </m3:IconButton.Flyout>
+                      </m3:IconButton>
+                    </m3:TopAppBar>
+                    <ScrollViewer x:Name="ThreadScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                      <ItemsControl ItemsSource="{Binding OpenedEmail.Messages}" ItemTemplate="{StaticResource ThreadTemplate}" Margin="0,0,0,16" />
+                    </ScrollViewer>
+                  </Grid>
+                </Border>
+              </m3:AnimatedPane>
+            </m3:ListDetailPaneScaffold.DetailPane>
+          </m3:ListDetailPaneScaffold>
+          <m3:ExtendedFloatingActionButton x:Name="MobileCompose" Content="Compose" Icon="{m3:Symbol Edit}"
+                                          Classes="compose" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
+                                          Click="Compose" />
+        </Panel>
       </Grid>
-    </m3:ModalNavigationDrawer>
-  </Border>
+      <local:MessageEditor x:Name="Editor" />
+      <m3:AlertDialog x:Name="AttachmentPreview" DismissRequested="DismissPreview">
+        <Image x:Name="PreviewPhoto" Stretch="Uniform" MaxHeight="480" />
+        <m3:AlertDialog.ConfirmButton>
+          <Button Content="Close" Click="ClosePreview" Theme="{StaticResource MaterialTextButtonTheme}" />
+        </m3:AlertDialog.ConfirmButton>
+      </m3:AlertDialog>
+      <m3:SnackbarHost x:Name="Messages" VerticalAlignment="Bottom" HorizontalAlignment="Center" />
+      <m3:NavigationBar x:Name="BottomNavigation" Grid.Row="1" ItemsSource="{Binding Destinations}">
+        <m3:NavigationBar.ItemTemplate>
+          <DataTemplate x:DataType="local:ReplyDestination">
+            <m3:NavigationBarItem IsSelected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" Click="SelectDestination">
+              <m3:NavigationBarItem.Icon>
+                <m3:MaterialSymbol Symbol="{Binding Icon}" />
+              </m3:NavigationBarItem.Icon>
+            </m3:NavigationBarItem>
+          </DataTemplate>
+        </m3:NavigationBar.ItemTemplate>
+      </m3:NavigationBar>
+    </Grid>
+  </m3:ModalNavigationDrawer>
 </Window>
