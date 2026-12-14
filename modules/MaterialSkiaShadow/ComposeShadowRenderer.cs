@@ -46,23 +46,22 @@ public static class ComposeShadowRenderer
             return;
         var lighting = ComposeShadowLighting.ForViewport(viewport, topLevel.RenderScaling);
 
-        var bounds = GetOperationBounds(shape, parameters, lighting, topLevel.RenderScaling,
-            topLevel.TransformToVisual(owner) ?? Matrix.Identity);
-        context.Custom(new ShadowDrawOperation(shape, parameters, lighting, topLevel.RenderScaling, bounds));
+        context.Custom(CreateOperation(shape, parameters, lighting, topLevel.RenderScaling,
+            topLevel.TransformToVisual(owner) ?? Matrix.Identity));
     }
 
     // The device-space spot can move with the owner without re-recording the draw.
     // Bound the displacement at both viewport edges, without including the position of
     // the viewport itself in the local dirty rectangle.
-    internal static Rect GetOperationBounds(
+    internal static ICustomDrawOperation CreateOperation(
         ComposeShadowShape shape,
         ComposeShadowParameters parameters,
         ComposeShadowLighting lighting,
         double renderScaling,
         Matrix viewportToLocal)
     {
-        var elevation = (float)(parameters.Elevation * renderScaling);
-        var spot = ShadowMetrics.GetSpotParameters(elevation, lighting.LightX, lighting.LightY,
+        var shadow = ComposeShadowContract.Resolve(shape, parameters, lighting, renderScaling);
+        var spot = ShadowMetrics.GetSpotParameters(shadow.ElevationPx, lighting.LightX, lighting.LightY,
             lighting.LightZ, lighting.LightRadius);
         var extentX = Math.Max(-spot.Translation.X, (spot.Scale - 1) * lighting.Viewport.Width + spot.Translation.X);
         var extentY = Math.Max(-spot.Translation.Y, (spot.Scale - 1) * lighting.Viewport.Height + spot.Translation.Y);
@@ -75,44 +74,22 @@ public static class ComposeShadowRenderer
         var floor = parameters.Elevation * 4;
         var horizontal = Math.Abs(viewportToLocal.M11) * x + Math.Abs(viewportToLocal.M21) * y;
         var vertical = Math.Abs(viewportToLocal.M12) * x + Math.Abs(viewportToLocal.M22) * y;
-        return shape.Bounds.Inflate(new Thickness(Math.Max(floor, horizontal), Math.Max(floor, vertical)));
+        var bounds = shape.Bounds.Inflate(new Thickness(Math.Max(floor, horizontal), Math.Max(floor, vertical)));
+        if (!double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height))
+            throw new ArgumentOutOfRangeException(nameof(viewportToLocal));
+        return new ShadowDrawOperation(shadow, parameters.Opacity, bounds);
     }
 
-    private sealed class ShadowDrawOperation : ICustomDrawOperation
+    // Keep the original double until the inherited opacity is known at replay.
+    private sealed record ShadowDrawOperation(
+        ResolvedComposeShadowParameters Shadow, double OwnerOpacity, Rect Bounds) : ICustomDrawOperation
     {
         private static readonly SKRuntimeEffect s_rasterGaussianEffect = CreateRasterGaussianEffect();
         private static readonly SKRuntimeEffect s_ganeshGaussianEffect = CreateGaneshGaussianEffect();
 
-        private readonly ComposeShadowShape _shape;
-        private readonly ComposeShadowParameters _parameters;
-        private readonly ComposeShadowLighting _lighting;
-        private readonly double _renderScaling;
-
-        public ShadowDrawOperation(
-            ComposeShadowShape shape,
-            ComposeShadowParameters parameters,
-            ComposeShadowLighting lighting,
-            double renderScaling,
-            Rect bounds)
-        {
-            Bounds = bounds;
-            _shape = shape;
-            _parameters = parameters;
-            _lighting = lighting;
-            _renderScaling = renderScaling;
-        }
-
-        public Rect Bounds { get; }
-
         public bool HitTest(Point point) => false;
 
-        public bool Equals(ICustomDrawOperation? other) =>
-            other is ShadowDrawOperation operation &&
-            Bounds == operation.Bounds &&
-            _shape == operation._shape &&
-            _parameters == operation._parameters &&
-            _lighting == operation._lighting &&
-            _renderScaling.Equals(operation._renderScaling);
+        public bool Equals(ICustomDrawOperation? other) => other is ShadowDrawOperation operation && Equals(operation);
 
         public void Render(ImmediateDrawingContext context)
         {
@@ -120,15 +97,11 @@ public static class ComposeShadowRenderer
                 ?? throw new NotSupportedException("MaterialSkiaShadow requires the Avalonia.Skia rendering backend.");
 
             using var lease = leaseFeature.Lease();
-            var resolved = ComposeShadowContract.Resolve(
-                _shape,
-                _parameters,
-                _lighting,
-                _renderScaling,
-                lease.CurrentOpacity);
-            if (resolved.ElevationPx <= 0 || resolved.Opacity <= 0)
+            var opacity = ComposeShadowContract.ResolveOpacity(OwnerOpacity, lease.CurrentOpacity);
+            if (Shadow.ElevationPx <= 0 || opacity <= 0)
                 return;
 
+            var lighting = Shadow.Lighting;
             var canvas = lease.SkCanvas;
             var gaussianEffect = lease.GrContext is null
                 ? s_rasterGaussianEffect
@@ -141,50 +114,50 @@ public static class ComposeShadowRenderer
             if (!localToDevice.TryInvert(out var deviceToLocal))
                 return;
 
-            using var path = CreatePath(_shape, (float)_renderScaling);
+            using var path = CreatePath(Shadow.Shape, (float)Shadow.RenderScaling);
             // Core records outlines in physical pixels. Retain the owner transform while
             // removing only density from the path CTM, including for nested transforms.
             localToDevice = SKMatrix.Concat(localToDevice,
-                SKMatrix.CreateScale(1f / (float)_renderScaling, 1f / (float)_renderScaling));
+                SKMatrix.CreateScale(1f / (float)Shadow.RenderScaling, 1f / (float)Shadow.RenderScaling));
             if (!localToDevice.TryInvert(out deviceToLocal)) return;
             // Preserve DrawShadow's device -> local -> device float rounding.
             var lightPosition = localToDevice.MapPoint(deviceToLocal.MapPoint(
-                new SKPoint(_lighting.LightX, _lighting.LightY)));
+                new SKPoint(lighting.LightX, lighting.LightY)));
             var ambientColor = MultiplyAlpha(
-                resolved.AmbientColor,
-                _lighting.AmbientAlpha * resolved.Opacity);
+                Shadow.AmbientColor,
+                lighting.AmbientAlpha * opacity);
             var spotColor = MultiplyAlpha(
-                resolved.SpotColor,
-                _lighting.SpotAlpha * resolved.Opacity);
+                Shadow.SpotColor,
+                lighting.SpotAlpha * opacity);
             if (lease.GrContext is not null && AnalyticShadowRenderer.TryDraw(
-                    canvas, path, localToDevice, resolved.ElevationPx, lightPosition,
-                    _lighting.LightZ, _lighting.LightRadius, resolved.TransparentOccluder,
+                    canvas, path, localToDevice, Shadow.ElevationPx, lightPosition,
+                    lighting.LightZ, lighting.LightRadius, Shadow.TransparentOccluder,
                     ambientColor, spotColor))
                 return;
 
             // SkShadowTessellator rejects a second Move verb and DrawShadow uses its
             // existing blur fallback for the whole path, not one shadow per contour.
-            var multipleContours = _shape.PathData?.Count(segment => segment.Verb == SKPathVerb.Move) > 1;
+            var multipleContours = Shadow.Shape.PathData?.Count(segment => segment.Verb == SKPathVerb.Move) > 1;
             var ambient = multipleContours ? null : ConvexShadowTessellator.MakeAmbient(
                 path,
                 localToDevice,
-                resolved.ElevationPx,
-                resolved.TransparentOccluder);
+                Shadow.ElevationPx,
+                Shadow.TransparentOccluder);
             var spot = multipleContours ? null : ConvexShadowTessellator.MakeSpot(
                 path,
                 localToDevice,
-                resolved.ElevationPx,
+                Shadow.ElevationPx,
                 lightPosition,
-                _lighting.LightZ,
-                _lighting.LightRadius,
-                resolved.TransparentOccluder);
+                lighting.LightZ,
+                lighting.LightRadius,
+                Shadow.TransparentOccluder);
 
             var saveCount = canvas.Save();
             try
             {
                 canvas.SetMatrix(SKMatrix.Identity);
                 if (ambient is null)
-                    DrawAmbientBlurFallback(canvas, path, localToDevice, resolved.ElevationPx, ambientColor);
+                    DrawAmbientBlurFallback(canvas, path, localToDevice, Shadow.ElevationPx, ambientColor);
                 else
                     DrawMesh(canvas, ambient, ambientColor, gaussianEffect);
 
@@ -194,10 +167,10 @@ public static class ComposeShadowRenderer
                         canvas,
                         path,
                         localToDevice,
-                        resolved.ElevationPx,
+                        Shadow.ElevationPx,
                         lightPosition,
-                        _lighting.LightZ,
-                        _lighting.LightRadius,
+                        lighting.LightZ,
+                        lighting.LightRadius,
                         spotColor);
                 }
                 else

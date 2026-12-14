@@ -92,6 +92,22 @@ is preserved. Pure translation needs no additional recording. The operation neve
 reference to the owner on the render thread. A transform applied exclusively on the composition
 thread is invisible to this observer. The owner must reserve bounds for such a transform separately.
 
+### Recording and numeric inputs
+
+This round's authorized decision preserves the public signatures. Previously the renderer
+computed the damage area first, then validated the shadow during playback. A finite elevation
+in DIP could overflow Skia's float coordinates after scaling. The recording step now resolves
+the same shape, light and physical elevation used for replay. Inherited opacity still comes
+from the canvas at replay. The original double owner opacity survives until multiplication.
+
+Use finite coordinates, radii and point lights. Use a positive density whose float value and
+reciprocal are finite. The rounded pixel size of the viewport must fit Int32. Inputs outside
+these limits raise `ArgumentOutOfRangeException` during `ForViewport`, `Resolve` or recording.
+Code catching `OverflowException` for oversized viewports should switch to
+`ArgumentOutOfRangeException`. Wait for valid layout dimensions before drawing. Existing
+empty and zero-elevation draws still return early. Reverting this batch restores the prior
+validation timing and the checked conversion for the viewport.
+
 ## Validation boundary
 
 The earlier FAB port selected Ganesh subdivision and required every circle to tessellate.
