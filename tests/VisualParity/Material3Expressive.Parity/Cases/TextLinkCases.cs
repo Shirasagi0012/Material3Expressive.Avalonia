@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Components;
+using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
@@ -26,6 +27,7 @@ public sealed class TextLinkCases
     {
         var action = writer.Metadata.ReadConfig<TextLinkConfig>().Action;
         await using var host = new AvaloniaHost(writer, 180, 76);
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Primary);
         var first = new TextLink { Inlines = { new Run("read\nmore") } };
         var second = new TextLink { NavigateUri = new Uri("https://example.invalid"), Inlines = { new Run("help") } };
         var text = new MaterialTextBlock { FontFamily = new FontFamily("fonts:Roboto#Roboto"), FontSize = 16,
