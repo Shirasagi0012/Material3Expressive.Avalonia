@@ -14,13 +14,20 @@ internal sealed class LegacyListItemLayout : Panel
     public static readonly StyledProperty<double> OneLineHeightProperty = ListItem.OneLineHeightProperty.AddOwner<LegacyListItemLayout>();
     public static readonly StyledProperty<double> TwoLineHeightProperty = ListItem.TwoLineHeightProperty.AddOwner<LegacyListItemLayout>();
     public static readonly StyledProperty<double> ThreeLineHeightProperty = ListItem.ThreeLineHeightProperty.AddOwner<LegacyListItemLayout>();
+    public static readonly StyledProperty<double> HorizontalPaddingProperty = AvaloniaProperty.Register<LegacyListItemLayout, double>(nameof(HorizontalPadding));
+    public static readonly StyledProperty<double> VerticalPaddingProperty = AvaloniaProperty.Register<LegacyListItemLayout, double>(nameof(VerticalPadding));
+    public static readonly StyledProperty<double> ThreeLineVerticalPaddingProperty = AvaloniaProperty.Register<LegacyListItemLayout, double>(nameof(ThreeLineVerticalPadding));
     public static readonly StyledProperty<double> FontScaleProperty = AvaloniaProperty.Register<LegacyListItemLayout, double>(nameof(FontScale), 1);
     public double OneLineHeight { get => GetValue(OneLineHeightProperty); set => SetValue(OneLineHeightProperty, value); }
     public double TwoLineHeight { get => GetValue(TwoLineHeightProperty); set => SetValue(TwoLineHeightProperty, value); }
     public double ThreeLineHeight { get => GetValue(ThreeLineHeightProperty); set => SetValue(ThreeLineHeightProperty, value); }
+    public double HorizontalPadding { get => GetValue(HorizontalPaddingProperty); set => SetValue(HorizontalPaddingProperty, value); }
+    public double VerticalPadding { get => GetValue(VerticalPaddingProperty); set => SetValue(VerticalPaddingProperty, value); }
+    public double ThreeLineVerticalPadding { get => GetValue(ThreeLineVerticalPaddingProperty); set => SetValue(ThreeLineVerticalPaddingProperty, value); }
     public double FontScale { get => GetValue(FontScaleProperty); set => SetValue(FontScaleProperty, value); }
 
-    static LegacyListItemLayout() => AffectsMeasure<LegacyListItemLayout>(OneLineHeightProperty, TwoLineHeightProperty, ThreeLineHeightProperty, FontScaleProperty);
+    static LegacyListItemLayout() => AffectsMeasure<LegacyListItemLayout>(OneLineHeightProperty, TwoLineHeightProperty, ThreeLineHeightProperty,
+        HorizontalPaddingProperty, VerticalPaddingProperty, ThreeLineVerticalPaddingProperty, FontScaleProperty);
 
     private ContentPresenter Leading => (ContentPresenter)Children[0];
     private ContentPresenter Trailing => (ContentPresenter)Children[1];
@@ -39,7 +46,7 @@ internal sealed class LegacyListItemLayout : Panel
             slot.UpdateChild();
         }
 
-        var horizontalPadding = Round(32);
+        var horizontalPadding = Round(HorizontalPadding * 2);
         var innerWidth = Math.Max(0, Round(available.Width) - horizontalPadding);
         var height = Round(available.Height);
         double MinSideWidth(ContentPresenter slot)
@@ -67,7 +74,7 @@ internal sealed class LegacyListItemLayout : Panel
         var supportingWidth = Math.Max(0, innerWidth - MinSideWidth(Leading) - MinSideWidth(Trailing));
         Supporting.Measure(new Size(supportingWidth, double.PositiveInfinity));
         var estimatedThreeLine = Overline.IsVisible && Supporting.IsVisible || Supporting.DesiredSize.Height > Round(30 * FontScale);
-        var innerHeight = Math.Max(0, height - Round(estimatedThreeLine ? 24 : 16));
+        var innerHeight = Math.Max(0, height - Round((estimatedThreeLine ? ThreeLineVerticalPadding : VerticalPadding) * 2));
         Leading.Measure(new Size(innerWidth, innerHeight));
         Trailing.Measure(new Size(Math.Max(0, innerWidth - Leading.DesiredSize.Width), innerHeight));
         var sidesWidth = Leading.DesiredSize.Width + Trailing.DesiredSize.Width;
@@ -83,14 +90,15 @@ internal sealed class LegacyListItemLayout : Panel
         var contentHeight = Math.Max(bodyHeight, Math.Max(Leading.DesiredSize.Height, Trailing.DesiredSize.Height));
         var width = double.IsFinite(innerWidth) ? Round(available.Width) : horizontalPadding + sidesWidth
             + Math.Max(Headline.DesiredSize.Width, Math.Max(Overline.DesiredSize.Width, Supporting.DesiredSize.Width));
-        return new Size(width, Math.Min(height, Math.Max(Round(minimum), contentHeight + Round(_threeLine ? 24 : 16))));
+        var verticalPadding = Round((_threeLine ? ThreeLineVerticalPadding : VerticalPadding) * 2);
+        return new Size(width, Math.Min(height, Math.Max(Round(minimum), contentHeight + verticalPadding)));
     }
 
     protected override Size ArrangeOverride(Size final)
     {
         var scale = LayoutHelper.GetLayoutScale(this);
-        var inset = MathUtils.DipToPx(16, scale) / scale;
-        double Y(double height) => _threeLine ? MathUtils.DipToPx(12, scale) / scale
+        var inset = MathUtils.DipToPx(HorizontalPadding, scale) / scale;
+        double Y(double height) => _threeLine ? MathUtils.DipToPx(ThreeLineVerticalPadding, scale) / scale
             : MathUtils.DipToPx((final.Height - height) / 2, scale) / scale;
         void Place(ContentPresenter slot, double x, double y) => slot.Arrange(new Rect(new Point(x, y), slot.DesiredSize));
         Place(Leading, inset, Y(Leading.DesiredSize.Height));

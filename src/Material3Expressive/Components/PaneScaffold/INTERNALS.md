@@ -28,6 +28,14 @@
 
 双端 `pane-expansion` 对照 LTR/RTL 中的宽度覆盖、锚点弹簧与手柄边界。
 
+固定两端 `PaneScaffold.kt` 的 `paneExpansionDraggable` 要求调用方传入 `minTouchTargetSize`。
+本地 `PaneExpansionDragHandle` 由主题读取 `Sys.MinimumInteractiveSize` 作为默认值，允许实例或样式覆盖。
+该参数仅约束横向命中宽度，边缘继续按 `ThreePaneScaffold.kt` 的规则补足落在视口之外的部分。普通自定义分隔内容不附加这个下限。
+
+手柄在排列阶段测量以取得当前分栏的位置与约束。中间图层 `PaneLayer` 始终占满可用空间，子槽单独重测时，图层自身的期望尺寸不会改变。
+因此图层重测时对照手柄槽上次参与排列的期望尺寸，变化时让 Scaffold 重新安排手柄。即使显式指定的命中宽度不变，也要跟随内容高度更新。
+`PaneExpansionTests` 覆盖冷启动、运行时切换、RTL、显式宽度、自定义内容重测和边缘命中。
+
 桌面 Core 的 `Scrollable.desktop.kt` 使用 `rememberSplineBasedDecay`，摩擦系数为 0.015。松手后先衰减，逐帧把实际消费量与请求量相减，绝对误差超过 0.5 px 时终止；按剩余速度（阈值 ±200 px/s）和当前物理位置选择锚点，再交给相同的弹簧。静止时在实际间距中心测量手柄，拖动或吸附中使用原始拖动位置；边缘扩大命中区域。默认语义动作仅供辅助技术调用，普通点击保持位置。默认名称、当前状态及动作提示按固定 Core 的 81 个区域映射取值。桌面没有 Android 系统手势避让区域；分栏换位时，固定两端的 AnimateWithFadingModifier.kt 均以当前窗格过渡进度采样从 −1 到 1 的默认 Tween。值大于零时将内容放在目标位置，否则保留上一个目标位置；整层透明度取绝对值。外层拖拽区始终在布局目标处。PaneExpansionHandleSlot 保留物理像素位置，按 RTL 转换局部坐标，并在独立子层上应用透明度。无交互的自定义分隔内容遵循普通布局。双端 `pane-handle-fade` 的 34 次采样比较正向、反向 seek、完成和返回时的手柄几何与整图。
 
 `pane-expansion-gesture` 的带锚点释放在衰减和进入弹簧的中间帧仍可能有位移或目标切换时序差。触控／笔实机输入需单独验证。

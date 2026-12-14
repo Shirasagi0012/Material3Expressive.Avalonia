@@ -11,6 +11,12 @@ public static partial class MaterialTokens
         // SwitchDefaults.defaultSwitchColors, fixed SwitchTokens v0_210.
         public static class Switch
         {
+            public static readonly MaterialTokenKey<Avalonia.Size> TrackSize = new("md.comp.switch.track-size");
+            public static readonly MaterialTokenKey<double> TrackOutlineWidth = new("md.comp.switch.track-outline-width");
+            public static readonly MaterialTokenKey<double> UnselectedHandleWidth = new("md.comp.switch.unselected-handle-width");
+            public static readonly MaterialTokenKey<double> SelectedHandleWidth = new("md.comp.switch.selected-handle-width");
+            public static readonly MaterialTokenKey<double> PressedHandleWidth = new("md.comp.switch.pressed-handle-width");
+            public static readonly MaterialTokenKey<double> StateLayerSize = new("md.comp.switch.state-layer-size");
             public static readonly MaterialTokenKey<Avalonia.Thickness> ContentPadding = new("md.comp.switch.content-padding");
             public static readonly MaterialTokenKey<double> IconSize = new("md.comp.switch.icon-size");
             public static readonly MaterialTokenKey<SpringSpec> ThumbAnimation = new("md.comp.switch.thumb-animation");

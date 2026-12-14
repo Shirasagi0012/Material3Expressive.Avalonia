@@ -12,6 +12,9 @@ public sealed class TimePickerTokenSource : ITokenSource
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
         [Comp.TimePicker.SideControlSpacing] = 4d,
+        [Comp.TimePicker.SeparatorLineHeight] = 64d,
+        [Comp.TimePicker.SideControlTargetSize] = 48d,
+        [Comp.TimePicker.SideControlButtonSize] = 40d,
         [Comp.TimePicker.SideControlHeight] = 140d,
         [Comp.TimePicker.VibrantVerticalLayoutSpacing] = 12d,
         [Comp.TimePicker.LayoutSpacing] = 36.0d,

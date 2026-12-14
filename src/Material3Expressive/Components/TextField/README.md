@@ -90,7 +90,7 @@ null 恢复私有源。更换源结束旧源上的原生交互，不向新源补
 复杂标签内容请显式设置 `AutomationProperties.Name`。
 
 前后图标使用 `MaterialTextField.LeadingIcon` / `TrailingIcon`，在 Material 布局中分别是逻辑
-leading / trailing，会跟随 RTL。图标默认尺寸为 24 DIP，两个槽仍保留各自的 48 DIP 交互空间。
+leading / trailing，会跟随 RTL。Standard 使用 24 DIP 图标与 48 DIP 槽，Compact 使用 18 DIP 图标与 28 DIP 槽。
 交互内容可使用 `IconButton`，命令与可聚焦性由应用决定：
 
 ```xml
@@ -172,8 +172,9 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 不会改变 Padding。Outlined 标签仍从背景与描边中切出缺口。替换或修改形状会立即更新轮廓，
 不重建编辑器，也不增加形状插值；已有焦点、颜色、线宽与标签动画继续运行。
 
-- 默认最小尺寸计算以宽 280、高 56 DIP 为起点，并遵守父级约束；Above 标签、辅助文字、多行及 Cutout 顶部留白会影响总高度，不应把 56 当作固定高度
-- 原生 `Width` / `Height` / `MinWidth` / `MinHeight` 可约束布局；默认 Padding 为 16 DIP，Inside 且有标签时上下为 8 DIP，显式 `Padding` 优先
+- Standard 的首选最小尺寸为 280×56 DIP，默认四周留白 16 DIP，Inside 标签的上下留白为 8 DIP。
+- [Compact](../../../../docs/GETTING_STARTED.md#compact-布局密度) 的首选最小尺寸为 160×32 DIP，水平留白 10 DIP。默认字号下，单行无标签字段高 32 DIP，Inside 浮动标签约 38 DIP，Outlined 的 Cutout 标签约 39 DIP。`StateTextField` 和 `SecureTextField` 使用相同的尺寸规则。
+- 原生 `Width` / `Height` / `MinWidth` / `MinHeight` 可约束布局，显式 `Padding` 优先。放大字号、Above 标签、辅助文字、多行或较高的图标都可能撑高字段。
 - `CornerRadius`、`Background`、`Foreground`、`BorderBrush`、`CaretBrush` 与 `SelectionBrush` 可通过普通样式、绑定或局部值覆盖；此处 `BorderBrush` 是指示线/描边颜色，线宽由组件的焦点状态控制
 - 共享软最小尺寸、Padding 与运动默认值位于 `MaterialTokens.Comp.TextField`；清除覆盖后恢复当前内容/状态下的主题默认值
 - 系统颜色和排版定制从 [Token 与排版入口](../../../../docs/GETTING_STARTED.md#主题与定制)开始；组件颜色槽为 `MaterialTokens.Comp.FilledTextField` / `OutlinedTextField`

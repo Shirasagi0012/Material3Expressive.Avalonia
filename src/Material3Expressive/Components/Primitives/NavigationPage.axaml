@@ -34,8 +34,8 @@
     <ControlTheme x:Key="MaterialNavigationPageBackButtonTheme" TargetType="Button"
                   BasedOn="{StaticResource MaterialTextButtonTheme}">
       <Setter Property="m3:ButtonThemeProperties.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.NavigationIconColor}}" />
-      <Setter Property="MinWidth" Value="48" />
-      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="MinWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Sys.MinimumInteractiveSize}}" />
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.BackButtonPadding}}" />
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type NavigationPage}" TargetType="NavigationPage">
@@ -129,7 +129,7 @@
                                   VerticalAlignment="Center"
                                   HorizontalAlignment="Stretch"
                                   HorizontalContentAlignment="Stretch"
-                                  Margin="12,0" />
+                                  Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.TitleMargin}}" />
 
                 <ContentPresenter Name="PART_TopCommandBar"
                                   Grid.Column="2"

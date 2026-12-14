@@ -22,6 +22,7 @@ public sealed class BottomSheetTokenSource : ITokenSource
         [Comp.BottomSheet.HideAnimation] = new TokenRef(Sys.Motion.Spring.EffectsFast),
         [Comp.BottomSheet.DragHandleWidth] = 32d,
         [Comp.BottomSheet.DragHandleHeight] = 4d,
+        [Comp.BottomSheet.DragHandlePadding] = new Thickness(0, 22),
         [Comp.BottomSheet.DragHandleColor] = new TokenRef(Sys.Color.OnSurfaceVariant),
         [Comp.BottomSheet.DragHandleShape] = new TokenRef(Sys.Shape.ExtraLarge),
     }.ToFrozenDictionary();

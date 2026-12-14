@@ -24,8 +24,12 @@ internal sealed class SwitchThumbLayout : Panel
     public static readonly StyledProperty<Foundation.Motion.SpringSpec?> ThumbAnimationProperty =
         AvaloniaProperty.Register<SwitchThumbLayout, Foundation.Motion.SpringSpec?>(nameof(ThumbAnimation));
     public Foundation.Motion.SpringSpec? ThumbAnimation { get => GetValue(ThumbAnimationProperty); set => SetValue(ThumbAnimationProperty, value); }
+    public static readonly StyledProperty<double> StateLayerSizeProperty =
+        AvaloniaProperty.Register<SwitchThumbLayout, double>(nameof(StateLayerSize));
+    public double StateLayerSize { get => GetValue(StateLayerSizeProperty); set => SetValue(StateLayerSizeProperty, value); }
 
-
+    private SwitchTrack Track => (SwitchTrack)this.GetVisualParent()!;
+    private bool _dimensionsChanged;
     private Control? _owner;
     private bool Checked => _owner is ToggleSwitch toggle ? toggle.IsChecked == true : (_owner as SwitchDisplay)?.IsChecked == true;
     private MaterialInteractionController? _interaction;
@@ -55,7 +59,7 @@ internal sealed class SwitchThumbLayout : Panel
         _checked = Checked;
         _interaction = MaterialInteraction.GetOrCreate(_owner);
         _interaction.IsRippleBounded = false;
-        _interaction.RippleRadius = 20;
+        _interaction.RippleRadius = StateLayerSize / 2;
         _interaction.RippleFollowsPresenterCenter = true;
         _thumbSource = _owner.GetValue(SwitchAppearance.InteractionSourceProperty) ?? _localSource;
         _thumbSource.Interaction += ReceiveThumbInteraction;
@@ -124,6 +128,14 @@ internal sealed class SwitchThumbLayout : Panel
     {
         base.OnPropertyChanged(change);
         if (change.Property == ThumbAnimationProperty) InvalidateMeasure();
+        if (change.Property == StateLayerSizeProperty && _interaction is not null)
+            _interaction.RippleRadius = StateLayerSize / 2;
+    }
+
+    internal void InvalidateDimensions()
+    {
+        _dimensionsChanged = true;
+        InvalidateMeasure();
     }
 
     private void InputChanged(object? sender, RoutedEventArgs e) => InvalidateMeasure();
@@ -153,7 +165,7 @@ internal sealed class SwitchThumbLayout : Panel
         if (!double.IsFinite(left)) return;
         if (!_dragging) _offsetAnim?.Stop();
         _dragging = true;
-        _dragOffsetPx = (float)((2 + left) * LayoutHelper.GetLayoutScale(this));
+        _dragOffsetPx = (float)((Track.TrackOutlineWidth + Math.Clamp(left, 0, Track.KnobSize.Width)) * LayoutHelper.GetLayoutScale(this));
     }
     private void CaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
@@ -229,7 +241,7 @@ internal sealed class SwitchThumbLayout : Panel
                 await Task.WhenAll(size.SnapToAsync(_dragSizePx, ct), offset.SnapToAsync(_dragOffsetPx, ct));
                 _dragHandoff = false;
                 if (!_dragging && _owner is ToggleSwitch owner)
-                    Canvas.SetLeft(Children[0], owner.IsChecked == true ? 20 : 0);
+                    Canvas.SetLeft(Children[0], owner.IsChecked == true ? Track.KnobSize.Width : 0);
             }
             InvalidateMeasure();
         }, "Switch thumb update");
@@ -237,18 +249,34 @@ internal sealed class SwitchThumbLayout : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Children.Count == 0 || _owner is null) return new Size(20, 32);
+        var track = Track;
+        if (Children.Count == 0 || _owner is null) return track.KnobSize;
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         var content = this.GetVisualDescendants().OfType<ContentPresenter>().First();
         content.Measure(Size.Infinity);
         var hasContent = content.DesiredSize.Width != 0 && content.DesiredSize.Height != 0;
         var pressed = _sourcePressed;
-        var size = (pressed ? 28 : hasContent || _checked ? 24 : 16) * scale;
-        var minBound = (32 * scale - size) / 2;
-        var maxBound = ((52 - 24) - (32 - 24) / 2) * scale;
-        var offset = pressed ? _checked ? maxBound - 2 * scale : 2 * scale
+        var size = (float)(pressed ? track.PressedHandleWidth : hasContent || _checked ? track.SelectedHandleWidth : track.UnselectedHandleWidth) * scale;
+        var minBound = ((float)track.TrackSize.Height * scale - size) / 2;
+        var maxBound = (float)track.ThumbPathLength * scale;
+        var outline = (float)track.TrackOutlineWidth * scale;
+        var offset = pressed ? _checked ? maxBound - outline : outline
             : _checked ? maxBound : minBound;
-        if (float.IsNaN(_initialSize) && float.IsNaN(_initialOffset))
+        if (_dimensionsChanged)
+        {
+            // A layout density change replaces the coordinate system of both animatables.
+            _dimensionsChanged = false;
+            _initialSize = size;
+            _initialOffset = offset;
+            if (_dragging) ReadDragPosition();
+            // ToggleSwitch only refreshes Canvas.Left when its own Bounds or value changes.
+            // A fixed outer size can hide a change to the knob panel's drag range.
+            else if (!_dragHandoff && _owner is ToggleSwitch { IsChecked: true })
+                Canvas.SetLeft(Children[0], track.KnobSize.Width);
+            if (_sizeAnim is not null) _ = _sizeAnim.SnapToAsync(size);
+            if (_offsetAnim is not null) _ = _offsetAnim.SnapToAsync(offset);
+        }
+        else if (float.IsNaN(_initialSize) && float.IsNaN(_initialOffset))
         {
             _initialSize = size; _initialOffset = offset;
         }
@@ -270,7 +298,7 @@ internal sealed class SwitchThumbLayout : Panel
         PaintedOffset = (int)(_offsetAnim is null ? offset : _offsetPx) / (double)scale;
         if (_dragging || _dragHandoff) PaintedOffset = _dragOffsetPx / scale;
         Children[0].Measure(new Size(PaintedSize, PaintedSize));
-        return new Size(20, 32);
+        return track.KnobSize;
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -278,7 +306,7 @@ internal sealed class SwitchThumbLayout : Panel
         if (Children.Count != 0)
         {
             var scale = LayoutHelper.GetLayoutScale(this);
-            var top = MathUtils.RoundToInt((32 - PaintedSize) * scale / 2) / scale;
+            var top = MathUtils.RoundToInt((Track.TrackSize.Height - PaintedSize) * scale / 2) / scale;
             Children[0].Arrange(new Rect(PaintedOffset, top, PaintedSize, PaintedSize));
         }
         return finalSize;

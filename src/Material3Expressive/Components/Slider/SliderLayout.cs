@@ -27,6 +27,8 @@ namespace Material3Expressive.Components;
 // integer placement and unequal-thumb correction of the fixed Compose source.
 internal sealed class SliderLayout : Panel
 {
+    public SliderLayout() => MaterialInteractiveSize.BindDefault(this);
+
     protected override bool BypassFlowDirectionPolicies => true;
     public static readonly StyledProperty<double> MinimumMeasureLengthProperty =
         AvaloniaProperty.Register<SliderLayout, double>(nameof(MinimumMeasureLength), 4);
@@ -35,7 +37,7 @@ internal sealed class SliderLayout : Panel
         AvaloniaProperty.Register<SliderLayout, double>(nameof(MinimumMeasureThickness), 16);
     public double MinimumMeasureThickness { get => GetValue(MinimumMeasureThicknessProperty); set => SetValue(MinimumMeasureThicknessProperty, value); }
 
-    static SliderLayout() => AffectsMeasure<SliderLayout>(MaterialInteractiveSize.MinimumProperty,
+    static SliderLayout() => AffectsMeasure<SliderLayout>(MaterialInteractiveSize.MinimumProperty, MaterialInteractiveSize.DefaultMinimumProperty,
         MinimumMeasureLengthProperty, MinimumMeasureThicknessProperty);
     private float Scale => (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
     private int Pixels(double dip) => SliderMath.Round((float)dip * Scale);

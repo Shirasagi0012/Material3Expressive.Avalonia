@@ -30,10 +30,11 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（v1.13.0�
 
 Modal 在本地布局中覆盖页面并绘制 scrim；Dismissible 推动保留原测量宽度的页面；
 Permanent 为页面分配抽屉之外的剩余宽度。容器不裁剪推出的页面，未使用 Popup 或窗口级模态宿主。
-Sheet 自动宽度限于 240–360 DIP，显式 Width 保留上游先行 `Modifier.width` 的约束语义；
+Sheet 自动宽度在 Standard 下为 240–360 DIP，在 Compact 下为 180–248 DIP。显式 Width 保留上游先行 `Modifier.width` 的约束语义。
 填充可用高度，物理 `WindowInsets` 通过共享消费作用域和模板 `MaterialWindowInsetsBorder` 接入。Modal 默认 LargeEnd 圆角与
 SurfaceContainerLow，标准 Sheet 默认矩形 Surface，默认 tonal elevation 为 0。
-Item 最小背景高度 56 DIP，标签采用 LabelLarge；12 DIP 的外侧 ItemPadding 是调用方的布局选择。
+Item 的最小高度在 Standard 下为 56 DIP，在 Compact 下为 36 DIP。标签采用 LabelLarge，外侧 ItemPadding 由调用方决定。
+拉伸的 Sheet 可以在测量约束变化后保留原有外框。内容的 DesiredSize 变化时，`DrawerSheetLayout` 重新排列呈现器，让顶部对齐的目的地同步更新命中区。见 `NavigationDensityTests`。
 
 固定两仓 `DrawerSheet` 的内部 Column 使用 `windowInsetsPadding(windowInsets)`。Sheet owner 先把
 调用方的逻辑 ConsumePadding 加入祖先消费，再对 ConsumeInsets 取物理并集，最后仅应用 WindowInsets

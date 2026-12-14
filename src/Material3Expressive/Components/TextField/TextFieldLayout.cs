@@ -300,7 +300,7 @@ internal sealed partial class TextFieldLayout : Panel
         _padding = _owner.Padding;
         var top = Round(_padding.Top); var bottom = Round(_padding.Bottom);
         var start = Round(_padding.Left); var end = Round(_padding.Right);
-        // Logical start/end padding; icons include their 48-DIP minimum interactive slot.
+        // Logical start/end padding. The measured icon slots already include their minima.
         var startPad = _leading.IsVisible ? Math.Max(0, start - IconAdjacentPaddingReduction) : start;
         var endPad = _trailing.IsVisible ? Math.Max(0, end - IconAdjacentPaddingReduction) : end;
         // Avalonia mirrors the visual subtree for RTL; all coordinates here remain logical.

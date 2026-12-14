@@ -33,8 +33,7 @@ AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`；Core
 - `TextFieldLayout` 在 attach 时连接 owner、presenter 与内容槽，并创建动画作用域；detach 时释放作用域、订阅和无障碍绑定
 - `LeadingIcon` / `TrailingIcon` 及模板接入 Compose 的前后图标槽；任一新值非 null 时使用新槽，
   两者均 null 时回退到原生 `InnerLeftContent` / `InnerRightContent`，SecureTextField 共享同一规则
-- 图标 presenter 外部保留 48 DIP 槽，内部按子控件测得的 DesiredSize 居中排列，避免 ContentPresenter
-  将默认 24 DIP MaterialSymbol 拉伸到整槽；按钮等本身首选尺寸为 48 DIP 的内容继续占满交互空间
+- 图标 presenter 以 `IconSlotSize` 为下限，按子控件测得的 DesiredSize 居中排列。图标继承 `IconSize`，自定义按钮和图标可按显式尺寸撑大槽位。
 - [TextFieldTransition](TextFieldTransition.cs) 根据聚焦、未聚焦空值、未聚焦非空值三态决定目标与占位符的过渡规格。字段和 ComboBox 分别判定焦点与内容。label / placeholder / affix 独立动画，目标在下一共享帧合并；不要用一个 opacity 或仅一张静态截图替代状态转换
 - `TextFieldLayout.Interaction.cs` 对照固定 `FocusInteraction.collectIsFocusedAsState`、`FocusableNode` 和
   `TextFieldPressGestureFilter.kt`。共享 `MaterialInteractionSource` 的焦点列表以事件身份增删，
@@ -57,7 +56,7 @@ AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`；Core
 - Outlined 的 `animateBorderStrokeAsState` 禁用分支使用 `rememberUpdatedState`；重新启用时，
   颜色与宽度动画以当前目标初始化。这只作用于描边，不重建编辑器、不改变已确认的标签连续回落。
 - 隐藏槽位不参与布局及辅助技术遍历。placeholder 同时检查原生 Text 与 PreeditText，不能遮住 IME 预编辑文本
-- Inside / Cutout / Above 的测量与排列保留在内部布局；leading/trailing 的 48 DIP 槽、12 DIP Padding 补偿、affix 的 2 DIP 内距与支持区由这里消费
+- Inside / Cutout / Above 的测量与排列保留在内部布局，图标槽、图标旁 Padding 减量、affix 内距与辅助区都从模板读取。
 - 缺口通过真实几何裁剪形成，额外水平留白为 4 DIP，透明容器也适用；`TextFieldDecoration` 只是内部绘制部件，不是公开替代控件
 - Outlined 的描边复用现有内部 `SurfaceOutline`，按固定 `Border.kt` 对物理像素线宽取 ceil、
   处理小圆角及非对称内轮廓。
@@ -91,6 +90,7 @@ Padding 的主题 MultiBinding 按 Label 非 null 且位置为 Inside 选择 Wit
 不是原生 MinWidth / MinHeight 的强约束；显式原生约束与受限父空间的原有处理不变。
 图标槽、图标默认尺寸、内容和辅助区最小高度、辅助区/Above 标签 Padding、标签最小高度端点及图标旁/affix 间距均由共享 TextField Token 传入模板或内部布局属性；测量、排列继续使用原有补偿和插值公式。
 ComboBox 的独立字段模板消费同一组适用的尺寸与间距，NumericUpDown 和 SecureTextField 继续继承 TextField 主题。
+Compact 的内容与标签最小高度分别取 18、14 DIP，Inside 的上下留白各 3 DIP，其他字段各 6 DIP。布局仍按实际文字和图标高度取最大值。`FieldDensityTokenTests` 覆盖运行时切换、恢复、RTL 下放大字号及局部覆盖。
 
 ## 已确认的稀疏标签排版端点适配
 

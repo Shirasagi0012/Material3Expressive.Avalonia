@@ -14,7 +14,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
+using Material3Expressive.Tokens;
 using SkiaSharp;
 using Xunit;
 
@@ -22,6 +24,57 @@ namespace Material3Expressive.Tests;
 
 public sealed class NativeNotificationThemeTests
 {
+    [AvaloniaFact]
+    public void DensityResizesLiveCardsAndPreservesCustomContentAndLocalValues()
+    {
+        var (window, manager) = Show();
+        var resources = new MaterialResource();
+        manager.Resources.MergedDictionaries.Add(resources);
+        try
+        {
+            manager.Show("Saved", NotificationType.Success, TimeSpan.Zero);
+            manager.Show(new Notification("Status", "Connected", expiration: TimeSpan.Zero));
+            manager.Show(new Border { Height = 76 }, NotificationType.Information, TimeSpan.Zero);
+            Layout(window);
+            var stack = Part<ReversibleStackPanel>(manager, "PART_Items");
+            var simple = Assert.IsType<NotificationCard>(stack.Children[0]);
+            var details = Assert.IsType<NotificationCard>(stack.Children[1]);
+            var custom = Assert.IsType<NotificationCard>(stack.Children[2]);
+            var lines = Assert.IsType<StackPanel>(Part<ContentPresenter>(details, "PART_ContentPresenter").Child);
+            var close = Part<Button>(simple, "CloseButton");
+            Assert.Equal(new Size(32, 32), close.Bounds.Size);
+            Assert.Equal(8, stack.Spacing);
+            Assert.Equal(4, lines.Spacing);
+            Assert.Equal(new Size(350, 65), simple.Bounds.Size);
+
+            resources.Children.Add(new CompactDensityTokenSource());
+            Layout(window);
+            Assert.Equal(new Thickness(8), stack.Margin);
+            Assert.Equal(4, stack.Spacing);
+            Assert.Equal(2, lines.Spacing);
+            Assert.Equal(new Size(300, 37), simple.Bounds.Size);
+            Assert.Equal(new Thickness(10, 6), simple.Padding);
+            Assert.Equal(new Size(24, 24), close.Bounds.Size);
+            Assert.True(details.Bounds.Height > simple.Bounds.Height);
+            Assert.True(custom.Bounds.Height >= 76);
+
+            simple.Width = 265;
+            simple.Padding = new Thickness(5);
+            details.Resources[MaterialTokens.Comp.Notification.ContentMinHeight] = 80d;
+            Layout(window);
+            Assert.Equal(85, details.Bounds.Height);
+            resources.Children.Clear();
+            Layout(window);
+            Assert.Equal(new Thickness(16), stack.Margin);
+            Assert.Equal(8, stack.Spacing);
+            Assert.Equal(4, lines.Spacing);
+            Assert.Equal(new Size(265, 65), simple.Bounds.Size);
+            Assert.Equal(new Thickness(5), simple.Padding);
+            Assert.Equal(85, details.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task CardPressCloseButtonAndExplicitCloseRemoveTheRightCards()
     {

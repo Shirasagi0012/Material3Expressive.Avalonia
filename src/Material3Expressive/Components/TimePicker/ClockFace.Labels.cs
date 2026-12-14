@@ -143,7 +143,6 @@ internal sealed partial class ClockFace
             while (Labels.Count < count)
             {
                 var button = new ClockLabel { Padding = new(0) };
-                MaterialInteraction.GetOrCreate(button).RippleRadius = 24;
                 BindDimension(button, WidthProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 BindDimension(button, HeightProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialClockLabelTheme"));
@@ -169,7 +168,11 @@ internal sealed partial class ClockFace
         }
         protected override Size MeasureOverride(Size availableSize)
         {
-            foreach (var label in Labels) label.Measure(new(owner.LabelSize, owner.LabelSize));
+            foreach (var label in Labels)
+            {
+                MaterialInteraction.GetOrCreate(label).RippleRadius = owner.LabelSize / 2;
+                label.Measure(new(owner.LabelSize, owner.LabelSize));
+            }
             return new(owner.DialSize, owner.DialSize);
         }
         protected override Size ArrangeOverride(Size size)

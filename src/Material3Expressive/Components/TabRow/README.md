@@ -142,7 +142,8 @@ Catalog 的 Changing labels 示例同时演示这两个入口，无需额外刷�
 
 独立 Tab 的标签使用 Content / ContentTemplate，图标使用 Icon / IconTemplate。
 只设置 `IconTemplate` 也会显示图标槽，即使 `Icon` 为 null；模板可针对 null 数据创建内容。
-无显式尺寸的 MaterialSymbol 默认使用通用 24 DIP；显式 `Width` / `Height` 优先，自定义图标尺寸参与 Tab 测量。
+无显式尺寸的 MaterialSymbol 在 Standard 下使用 24 DIP，在 Compact 下使用 18 DIP。显式 `Width` / `Height` 优先。
+Compact 的单行标签高 34–36 DIP，Leading 项高 34 DIP，Stacked 图文项至少 54 DIP。Leading 行高度固定，较高的内容可选用 Stacked 或 Custom 布局。
 标准标签默认 TitleSmall、居中文字；显式文字设置优先。自定义复合标签需要跨包装层提供基线时，
 在标签根控件设置 TextBlock.BaselineOffset。只有标准 Stacked 布局提供 Badge bounds。
 Leading 布局允许图标中的 BadgedBox 溢出；与固定上游一致，标签在图标之后绘制，因此会覆盖

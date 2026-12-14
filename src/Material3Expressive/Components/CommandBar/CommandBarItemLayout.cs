@@ -2,8 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Motion;
 
 namespace Material3Expressive.Components;
@@ -33,6 +36,29 @@ internal sealed partial class CommandBarItemLayout : Panel
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        // CommandBar rebuilds OverflowItems on SizeChanged. Its focused command
+        // detaches before Avalonia clears focus, even when the popup stays open.
+        if (IsInOverflow && _owner is { IsFocused: true } focused && focused.Classes.Contains(":focus-visible") &&
+            e.AttachmentPoint?.FindAncestorOfType<OverlayPopupHost>() is { } popup)
+        {
+            var lostOnRemoval = false;
+            IInputElement? fallback = null;
+            void OnLostFocus(object? sender, FocusChangedEventArgs args)
+            {
+                lostOnRemoval = !focused.IsAttachedToVisualTree() && args.NavigationMethod == NavigationMethod.Unspecified;
+                fallback = args.NewFocusedElement;
+            }
+            focused.LostFocus += OnLostFocus;
+            Dispatcher.UIThread.Post(() =>
+            {
+                focused.LostFocus -= OnLostFocus;
+                // A reopened popup has a new host. Never override a deliberate focus move.
+                if (lostOnRemoval && _owner == focused && IsInOverflow &&
+                    this.FindAncestorOfType<OverlayPopupHost>() == popup &&
+                    TopLevel.GetTopLevel(focused)?.FocusManager is { } manager && manager.GetFocusedElement() == fallback)
+                    focused.Focus(NavigationMethod.Directional);
+            }, DispatcherPriority.Loaded);
+        }
         if (_owner is { })
             _owner.PropertyChanged -= OwnerPropertyChanged;
         _selectionAnimation?.Dispose();
@@ -124,12 +150,15 @@ internal sealed partial class CommandBarItemLayout : Panel
         label.Measure(availableSize);
         Size iconSize = icon.DesiredSize;
         Size labelSize = label.IsVisible ? label.DesiredSize : default;
+        // A caller's icon can be larger than the indicator, particularly in a dense bar.
+        // Reserve its full bounds without changing the indicator's own dimensions.
         double contentWidth = IsStacked
-            ? Math.Max(IndicatorWidth, labelSize.Width)
+            ? Math.Max(IndicatorWidth, Math.Max(iconSize.Width, labelSize.Width))
             : iconSize.Width + (labelSize.Width > 0 && iconSize.Width > 0 ? IconLabelSpacing : 0) + labelSize.Width;
+        double iconAreaHeight = Math.Max(IndicatorHeight, iconSize.Height);
         double contentHeight = IsStacked
-            ? IndicatorHeight + (labelSize.Height > 0 ? IconLabelSpacing + labelSize.Height : 0)
-            : Math.Max(IndicatorHeight, labelSize.Height);
+            ? iconAreaHeight + (labelSize.Height > 0 ? IconLabelSpacing + labelSize.Height : 0)
+            : Math.Max(iconAreaHeight, labelSize.Height);
         double width = contentWidth + (ItemContentPadding.Left + ItemContentPadding.Right);
         if (HasInlineLabel)
         {
@@ -174,14 +203,16 @@ internal sealed partial class CommandBarItemLayout : Panel
         }
         else if (IsStacked)
         {
-            double totalHeight = IndicatorHeight + (labelSize.Height > 0 ? IconLabelSpacing + labelSize.Height : 0);
+            double iconAreaHeight = Math.Max(IndicatorHeight, iconSize.Height);
+            double totalHeight = iconAreaHeight + (labelSize.Height > 0 ? IconLabelSpacing + labelSize.Height : 0);
             double top = (finalSize.Height - totalHeight) / 2;
             double rippleWidth = Math.Min(IndicatorWidth, Math.Max(0, finalSize.Width - IndicatorHorizontalInset));
-            rippleBounds = new Rect((finalSize.Width - rippleWidth) / 2, top, rippleWidth, IndicatorHeight);
+            rippleBounds = new Rect((finalSize.Width - rippleWidth) / 2,
+                top + (iconAreaHeight - IndicatorHeight) / 2, rippleWidth, IndicatorHeight);
             icon.Arrange(new Rect((finalSize.Width - iconSize.Width) / 2,
-                top + (IndicatorHeight - iconSize.Height) / 2, iconSize.Width, iconSize.Height));
+                top + (iconAreaHeight - iconSize.Height) / 2, iconSize.Width, iconSize.Height));
             label.Arrange(new Rect((finalSize.Width - labelSize.Width) / 2,
-                top + IndicatorHeight + IconLabelSpacing, labelSize.Width, labelSize.Height));
+                top + iconAreaHeight + IconLabelSpacing, labelSize.Width, labelSize.Height));
         }
         else
         {

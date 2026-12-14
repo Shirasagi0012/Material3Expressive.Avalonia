@@ -4,8 +4,7 @@
   <!--
     M3 has no NumericUpDown: the native control is the Material TextField (PART_TextBox) with the
     native ButtonSpinner (PART_Spinner) hosted in its trailing icon slot, or the leading slot for
-    ButtonSpinnerLocation=Left. The steppers are standard (Small) icon buttons side by side:
-    remove / add, 40 DIP containers inside 48 DIP layout slots, so the field keeps its 56 DIP height.
+    ButtonSpinnerLocation=Left. The steppers use the Small icon button's container and icon sizes.
     NumericUpDown itself draws no container; the TextField draws the only one.
   -->
   <Styles.Resources>

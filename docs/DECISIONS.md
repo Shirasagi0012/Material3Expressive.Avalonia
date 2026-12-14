@@ -405,16 +405,13 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 
 ## 42. Compact 布局密度预设
 
-`CompactDensityTokenSource` 由调用方显式加入 `MaterialResource`，
-提供固定 Compose 基线以外的布局选项。它按资源作用域覆盖已有组件键，适用于明暗主题。
-该预设缩减字段和列表项的高度与留白、小型 Button 和 ToggleButton 的视觉尺寸，以及 AlertDialog 内容留白。
-字体排版和按钮的最小交互布局保持 Standard 值。
+库提供 Standard 和 Compact 两档。Standard 继续以固定 Compose 版本为依据。维护者将 Compact 的目标调整为传统桌面应用和 IDE 的信息密度，允许缩小最小交互布局，并同步考虑字体、图标和圆角。此决定取代本节原先仅收紧部分留白、保留按钮交互占位和排版的约束。
 
-Compact 以组件键表达布局职责。Standard 通过 `TokenRef` 保留原有局部覆写关系，引用链中的每一跳从消费控件的资源作用域查找。TextField、ComboBox 闭合字段、NumericUpDown 和 ButtonSpinner 复用字段键。
+调用方显式将 `CompactDensityTokenSource` 加入 `MaterialResource`，在应用、窗口或局部作用域中生效。继续通过现有组件键、`TokenRef` 和自定义 `ITokenSource` 覆写。预设不根据系统或输入设备自动切换。
 
-维护者允许桌面显式选择 Compact 时减少弹层选项行的交互占位。默认 Expressive ComboBox 和 AutoCompleteBox 建议行使用各自的 40 DIP 下限。Vertical／Expressive 菜单和 CommandBar 溢出命令共享纵向交互下限 44 DIP。MenuBar 的最小宽度和交互高度仍读取原有 Menu 键，其视觉高度键在 Standard 引用 `Comp.ButtonSmall.ContainerHeight`，在 Compact 取 40 DIP。
+`Sys.MinimumInteractiveSize` 为共享交互布局提供 Standard 48 DIP、Compact 28 DIP 的默认值。显式的 `MaterialInteractiveSize.Minimum` 及组件本身的尺寸规则继续生效。排版通过字号和行高调整，保留 `FontScale`。特殊形状、独立图标槽和各类选择器使用自身的几何约束。屏幕缩放、手势判定与窗口断点独立于布局密度。
 
-GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容器留白收紧布局。维护者选择保留树标题和表格数据行的可点高度，以及原生日期／时间选择器闭合按钮的 56 DIP 下限。[组件与变体覆盖表](COMPACT_DENSITY.md)
+Standard 使用双端一致性测试。Compact 用实际控件验证测量、命中、焦点和切换，数字与覆盖范围见[组件与变体覆盖表](COMPACT_DENSITY.md)。
 
 ## 43. 状态式文本输入的输出区段样式
 

@@ -64,13 +64,13 @@
 Catalog 的 Interactive surfaces 窗口提供固定切角、按压变形和快速反向示例。
 本入口适用于普通 Button 的五种主题、[IconButton](../IconButton/README.md) 和 [ToggleButton](../ToggleButton/README.md)。[SplitButton](../SplitButton/README.md) 的主区和副区可分别指定形状。
 
-| 尺寸 | `Classes` | 默认容器最小高度（DIP） |
-| --- | --- | --- |
-| Extra small | `xsmall` | 32 |
-| Small | 不设置 | 40 |
-| Medium | `medium` | 56 |
-| Large | `large` | 96 |
-| Extra large | `xlarge` | 136 |
+| 尺寸 | `Classes` | Standard 容器最小高（DIP） | Compact 容器最小高（DIP） |
+| --- | --- | --- | --- |
+| Extra small | `xsmall` | 32 | 26 |
+| Small | 不设置 | 40 | 30 |
+| Medium | `medium` | 56 | 36 |
+| Large | `large` | 96 | 48 |
+| Extra large | `xlarge` | 136 | 64 |
 
 ```xml
 <Button Content="继续" Classes="medium"
@@ -80,6 +80,8 @@ Catalog 的 Interactive surfaces 窗口提供固定切角、按压变形和快�
 尺寸 class 一起选择默认圆角、Padding 和标签排版。表中的高度不是固定 `Height`：内容可以把按钮撑高，
 父布局约束也会影响结果。默认容器最小宽度为 58 DIP；未显式约束时外层预留至少 48 DIP 的布局空间，
 所以空的 Small 按钮通常占高 48 DIP，背景高 40 DIP；Extra small 的背景为 32 DIP，外层仍为 48 DIP。
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下最小宽度为 44 DIP，交互布局下限为 28 DIP。
+Small 通常占高 30 DIP，Extra small 占高 28 DIP。五档图标依次为 16、18、20、24、32 DIP。
 这层留白不会扩大鼠标可点击区域。显式 `Width` / `Height`、`MinWidth` / `MinHeight` 可覆盖相应默认约束。
 要调整一处作用域的共享布局默认，可覆盖 `Comp.Button.MinWidth` / `MinimumInteractiveSize` Token；
 它们也影响同一作用域中消费这些默认值的其他按钮布局。
@@ -195,7 +197,8 @@ M3 没有下拉按钮。原生 `DropDownButton` 未指定 `Theme` 时是 Filled 
 </Button>
 ```
 
-图标默认尺寸随按钮档位为 20/20/24/32/40 DIP，XS 与 Small 的标签间距为 4 DIP，其余档位沿用对应 Button Token。
+Standard 的图标默认尺寸随按钮档位为 20/20/24/32/40 DIP，Compact 为 16/18/20/24/32 DIP。
+XS 的标签间距为 4 DIP，其余档位沿用对应 Button 的 `IconLabelSpace`。
 `MaterialSymbol.DefaultSize` 是可由图标实现消费的尺寸提示；显式 `Width` / `Height` 优先，任意控件内容不会被强制缩放。
 只设置图标时不会额外加入标签间距。图标槽不改变默认 `Padding`，也不从任意 `Content` 推断图标。
 需要完全自定义省略号或排列时，仍可把图标和文字组合为普通 `Content`。文字默认值通过

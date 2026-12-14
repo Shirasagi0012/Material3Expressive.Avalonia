@@ -24,7 +24,9 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0
 圆点及颜色动画规格由组件 Token 引用系统 motion，经主题传入 Indicator 配置属性；状态切换捕获当前有效规格，不在内部解析 Token 或补 Expressive 默认。完整 RadioButtonColors 的整组替换语义保持不变。
 
 指示器画布 20 DIP，外留白 2 DIP，默认布局槽 48 DIP；外圈中心线半径 9 DIP、描边 2 DIP。
-选中 dotRadius 动画目标为 6 DIP，实际填充半径减去半个描边即 1 DIP。
+选中 dotRadius 动画目标由 `SelectedDotRadius` 提供，Standard 为 6 DIP，Compact 为 5 DIP，
+实际填充半径减去半个描边即 1 DIP。运行时切换密度通过同一圆点动画更新目标。
+交互模板通过 `StateLayerSize` 和 `FocusRingCornerRadius` 独立控制反馈尺寸。
 `SelectionRowLayout` 保留 requiredSize 的受限居中计算，没有将 48 DIP 强写为 owner MinWidth/MinHeight。
 可选 Content 是本地组合，对应上游 RadioGroupSample 在整行使用 selectable 的方式；
 透明根布局仅在有 Content 时让整行命中。RTL 由 Avalonia 镜像内容行。

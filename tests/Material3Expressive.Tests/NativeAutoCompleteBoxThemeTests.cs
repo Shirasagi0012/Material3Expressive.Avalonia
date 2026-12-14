@@ -341,8 +341,7 @@ public sealed class NativeAutoCompleteBoxThemeTests
             AssertRows(list, 48, 5);
 
             var first = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
-            var rowWidth = first.Bounds.Width;
-            var fontSize = first.FontSize;
+            Assert.Equal(16, first.FontSize);
             var compact = new CompactDensityTokenSource();
             var minimum = new MaterialTokenKey<double>("test.suggestion.minimum-height");
             scope.Resources[MaterialTokens.Comp.Menu.MinimumInteractiveSize] = new TokenRef(minimum);
@@ -356,9 +355,13 @@ public sealed class NativeAutoCompleteBoxThemeTests
 
             resources.Children.Add(compact);
             Layout(window);
-            AssertRows(list, 40, 6);
-            Assert.Equal(rowWidth, first.Bounds.Width);
-            Assert.Equal(fontSize, first.FontSize);
+            AssertRows(list, 54, 4);
+            scope.Resources.Remove(MaterialTokens.Comp.Menu.MinimumInteractiveSize);
+            Layout(window);
+            AssertRows(list, 28, 8);
+            Assert.Equal(13, first.FontSize);
+            Assert.Equal(new Thickness(8, 0), first.Padding);
+            Assert.Equal(32, editor.Bounds.Height);
 
             var compactEditorSize = editor.Bounds.Size;
             box.Resources[MaterialTokens.Comp.AutoCompleteBox.SuggestionMinimumHeight] = 46d;
@@ -373,10 +376,10 @@ public sealed class NativeAutoCompleteBoxThemeTests
 
             box.Resources.Remove(MaterialTokens.Comp.AutoCompleteBox.SuggestionMinimumHeight);
             Layout(window);
-            AssertRows(list, 40, 6);
+            AssertRows(list, 28, 8);
             resources.Children.Remove(compact);
             Layout(window);
-            AssertRows(list, 54, 4);
+            AssertRows(list, 48, 5);
             Press(window, Key.Escape, PhysicalKey.Escape);
             Assert.False(popup.IsOpen);
             Assert.Equal(editorSize, editor.Bounds.Size);
@@ -403,7 +406,7 @@ public sealed class NativeAutoCompleteBoxThemeTests
             {
                 TypeQuery(box, window);
                 Assert.Null(box.SelectedItem);
-                AssertRows(list, 40, 6);
+                AssertRows(list, 28, 8);
                 var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(2));
                 var root = TopLevel.GetTopLevel(row)!;
                 var point = row.TranslatePoint(new Point(row.Bounds.Width / 2, offset), root)!.Value;
@@ -493,11 +496,11 @@ public sealed class NativeAutoCompleteBoxThemeTests
             var surface = Assert.Single(row.GetVisualDescendants().OfType<MaterialSurface>());
             var blocks = row.GetVisualDescendants().OfType<TextBlock>().ToArray();
             Assert.Equal(FlowDirection.RightToLeft, row.FlowDirection);
-            Assert.Equal(height, row.Bounds.Height);
-            Assert.Equal(height, surface.Bounds.Height);
+            Assert.True(row.Bounds.Height > 48);
+            Assert.Equal(row.Bounds.Height, surface.Bounds.Height);
             Assert.Equal(24, blocks[0].FontSize);
             Assert.True(blocks[0].Bounds.Height > blocks[0].LineHeight);
-            Assert.True(blocks[1].TranslatePoint(new Point(0, blocks[1].Bounds.Height), surface)!.Value.Y <= height);
+            Assert.True(blocks[1].TranslatePoint(new Point(0, blocks[1].Bounds.Height), surface)!.Value.Y <= surface.Bounds.Height);
         }
         finally { window.Close(); }
     }

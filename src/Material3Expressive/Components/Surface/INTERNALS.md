@@ -121,8 +121,8 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 
 - 交互入口分别提供 Click/Command、IsSelected + Click、IsChecked + CheckedChangeRequested。
   不建立共享交互控件基类；ClickableSurface 的两个派生类仅表达 Surface 自身重载。
-- 三个入口的内容色复用 ContentColorFor；禁用保留颜色和最小交互留白。48 DIP 来自上游
-  LocalMinimumInteractiveComponentSize 默认值，继承环境可覆盖；Surface 没有独立的组件 Token 表。
+- 三个入口的内容色复用 ContentColorFor，禁用保留颜色和最小交互留白。`Sys.MinimumInteractiveSize`
+  默认沿用上游 LocalMinimumInteractiveComponentSize 的 48 DIP，Compact 为 28 DIP。继承环境可覆盖，Surface 没有独立的组件 Token 表。
   Surface 的两个 elevation 直接绑定，不引入 Button/Card 按交互改变高度或形状的行为。
 - 组件负责 Enter/Space 的按键释放激活，保留原生指针捕获和 Command.CanExecute。
   固定 Core `foundation/Clickable.kt` 按 keyCode 独立记录 press；本地按键集合保留双键重叠、重复抑制、

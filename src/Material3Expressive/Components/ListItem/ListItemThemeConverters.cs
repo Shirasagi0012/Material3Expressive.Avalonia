@@ -11,6 +11,10 @@ internal sealed class ListItemThemeConverters(bool padding) : IMultiValueConvert
     public static IValueConverter Brush { get; } = new FuncValueConverter<Color, IBrush>(color => new ImmutableSolidColorBrush(color));
     public static IValueConverter Interactive { get; } = new FuncValueConverter<ListItemInteractionMode, bool>(mode => mode != ListItemInteractionMode.None);
     public static IMultiValueConverter Padding { get; } = new ListItemThemeConverters(true);
+    public static IMultiValueConverter LeadingPadding { get; } = new FuncMultiValueConverter<object?, Thickness>(values =>
+        values.ToArray() is [double spacing] ? new Thickness(0, 0, spacing, 0) : default);
+    public static IMultiValueConverter TrailingPadding { get; } = new FuncMultiValueConverter<object?, Thickness>(values =>
+        values.ToArray() is [double spacing] ? new Thickness(spacing, 0, 0, 0) : default);
     public static IMultiValueConverter Breakpoint { get; } = new ListItemThemeConverters(false);
     public static IValueConverter ElevationZIndex { get; } = new FuncValueConverter<float, int>(height => height > 0 ? 1 : 0);
     public object Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture) =>

@@ -19,14 +19,14 @@ namespace Material3Expressive.Tests;
 public class CommandBarOverflowDensityTests
 {
     [AvaloniaTheory]
-    [InlineData("MaterialCommandBarStackedTheme", 60)]
-    [InlineData("MaterialCommandBarInlineTheme", 48)]
-    [InlineData("MaterialCommandBarIconTheme", 48)]
-    public void OverflowUsesCompactRowsWithoutShrinkingPrimaryCommands(string theme, int primaryHeight)
+    [InlineData("MaterialCommandBarStackedTheme", 60, 38)]
+    [InlineData("MaterialCommandBarInlineTheme", 48, 32)]
+    [InlineData("MaterialCommandBarIconTheme", 48, 32)]
+    public void OpenOverflowAndPrimaryCommandsReflowTogether(string theme, int standardHeight, int compactHeight)
     {
         using var clock = new MotionTestClockScope();
         var primary = new CommandBarButton { Label = "Primary", Icon = Icon() };
-        var rows = Enumerable.Range(0, 9).Select(index => index == 1
+        var rows = Enumerable.Range(0, 12).Select(index => index == 1
             ? (Button)new CommandBarToggleButton { Label = "Toggle", Icon = Icon() }
             : new CommandBarButton { Label = $"Command {index}", Icon = Icon() }).ToArray();
         rows[^1].Classes.Add("tall");
@@ -39,6 +39,8 @@ public class CommandBarOverflowDensityTests
         };
         var resources = new MaterialResource();
         bar.Resources.MergedDictionaries.Add(resources);
+        // A local indicator size must not disable focus preservation on density changes.
+        bar.Resources[Comp.CommandBar.ActiveIndicatorHeight] = 20d;
         var scope = new StackPanel { Margin = new Thickness(24), Children = { bar } };
         scope.Styles.Add(new Style(selector => selector.OfType<CommandBarButton>().Class("tall"))
         {
@@ -56,6 +58,7 @@ public class CommandBarOverflowDensityTests
             Press(Key.Enter);
             Assert.True(bar.IsOpen);
             Assert.True(rows[0].IsFocused);
+            Assert.Equal(standardHeight, primary.Bounds.Height);
             AssertRows(popup, 48, 44, 5);
             Assert.Equal(68, rows[^1].Bounds.Height);
 
@@ -70,23 +73,34 @@ public class CommandBarOverflowDensityTests
 
             resources.Children.Add(new CompactDensityTokenSource());
             Settle();
-            Assert.Equal(46, rows[0].Bounds.Height);
+            Assert.True(rows[0].IsFocused);
+            Assert.Equal(49, rows[0].Bounds.Height);
             Assert.Equal(46, Ripple(rows[0]).Bounds.Height);
-            Assert.Equal(44, Part<CommandBarItemLayout>(rows[0], "CommandLayout").MenuMinimumInteractiveHeight);
+            Assert.Equal(49, Part<CommandBarItemLayout>(rows[0], "CommandLayout").MenuMinimumInteractiveHeight);
             bar.Resources.Remove(Comp.Menu.VerticalItemHeight);
             bar.Resources.Remove(Comp.Menu.VerticalItemPadding);
+            bar.Resources.Remove(Comp.Menu.MinimumInteractiveSize);
             Settle();
-            AssertRows(popup, 44, 44, 6);
-            Assert.Equal(primaryHeight, primary.Bounds.Height);
-            Assert.Equal(48, more.Bounds.Height);
+            AssertRows(popup, 28, 28, 9);
+            Assert.Equal(compactHeight, primary.Bounds.Height);
+            Assert.Equal(compactHeight, bar.Bounds.Height);
+            Assert.Equal(new Size(32, 32), more.Bounds.Size);
             Assert.Equal(new Thickness(5, 0), bar.Padding);
-            Assert.Equal(60, rows[^2].Bounds.Height);
+            Assert.Equal(44, rows[^2].Bounds.Height);
             Assert.Equal(68, rows[^1].Bounds.Height);
 
             var invocation = -1;
             rows[0].Click += (_, _) => invocation = 0;
             rows[1].Click += (_, _) => invocation = 1;
             Press(Key.Down);
+            Assert.True(rows[1].IsFocused);
+            resources.Children.Clear();
+            Settle();
+            Assert.Equal(standardHeight, bar.Bounds.Height);
+            Assert.True(rows[1].IsFocused);
+            resources.Children.Add(new CompactDensityTokenSource());
+            Settle();
+            Assert.Equal(compactHeight, bar.Bounds.Height);
             Assert.True(rows[1].IsFocused);
             Press(Key.Enter);
             Assert.Equal(1, invocation);
@@ -114,7 +128,39 @@ public class CommandBarOverflowDensityTests
             if (!bar.IsOpen) bar.IsOpen = true;
             Settle();
             Assert.Equal(46, rows[0].Bounds.Height);
-            Assert.Equal(44, Ripple(rows[0]).Bounds.Height);
+            Assert.Equal(28, Ripple(rows[0]).Bounds.Height);
+            // A deliberate focus move in the same turn must win over restoring
+            // the row that was focused before the density change.
+            Assert.True(rows[1].Focus(NavigationMethod.Directional));
+            resources.Children.Clear();
+            window.UpdateLayout();
+            Assert.Equal(standardHeight, bar.Bounds.Height);
+            Assert.True(rows[2].Focus(NavigationMethod.Directional));
+            Settle();
+            Assert.True(rows[2].IsFocused);
+
+            // A new popup has its own initial focus, even if it opens in the same turn.
+            var reclaimed = false;
+            rows[2].GotFocus += (_, _) => reclaimed = true;
+            resources.Children.Add(new CompactDensityTokenSource());
+            window.UpdateLayout();
+            Assert.Equal(compactHeight, bar.Bounds.Height);
+            bar.IsOpen = false;
+            bar.IsOpen = true;
+            Settle();
+            Assert.False(reclaimed);
+            Assert.True(rows[0].IsFocused);
+
+            Assert.True(rows[1].Focus(NavigationMethod.Pointer));
+            var detached = false;
+            rows[1].DetachedFromVisualTree += (_, _) => detached = true;
+            resources.Children.Clear();
+            Settle();
+            Assert.Equal(standardHeight, bar.Bounds.Height);
+            Assert.True(detached);
+            Assert.False(rows[1].IsFocused);
+
+            resources.Children.Add(new CompactDensityTokenSource());
             scope.Styles.Add(new Style(selector => selector.OfType<CommandBarButton>())
             {
                 Setters = { new Setter(Layoutable.MinHeightProperty, 62d) },
@@ -178,19 +224,19 @@ public class CommandBarOverflowDensityTests
             bar.Theme = (ControlTheme)window.FindResource("MaterialCommandBarIconTheme")!;
             Settle();
             Assert.Contains(moved, bar.VisiblePrimaryCommands);
-            Assert.Equal(48, moved.Bounds.Height);
-            bar.Width = 140;
+            Assert.Equal(32, moved.Bounds.Height);
+            bar.Width = 108;
             Settle();
             Assert.Contains(moved, bar.OverflowItems);
             bar.IsOpen = true;
             Settle();
-            Assert.Equal(44, moved.Bounds.Height);
-            Assert.Equal(44, Ripple(moved).Bounds.Height);
+            Assert.Equal(28, moved.Bounds.Height);
+            Assert.Equal(28, Ripple(moved).Bounds.Height);
             bar.IsOpen = false;
             bar.Width = 220;
             Settle();
             Assert.Contains(moved, bar.VisiblePrimaryCommands);
-            Assert.Equal(48, moved.Bounds.Height);
+            Assert.Equal(32, moved.Bounds.Height);
         }
         finally { window.Close(); }
 

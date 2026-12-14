@@ -106,7 +106,8 @@ AppBar 自己不发出导航或动作事件。绑定命令时由 DataContext 提
 - `LargeFlexibleTopAppBar`：无/有副标题时默认展开高 120 / 152 DIP
 - `TwoRowsTopAppBar`：可配置两行入口，默认高度同 MediumFlexible
 
-普通 Medium/Large 的上游入口没有副标题；带副标题时使用 Small、Flexible 或 TwoRows。
+Compact 下单行及折叠高度为 44 DIP。Medium / Large 默认展开高 76 / 88 DIP。Flexible 变体无副标题时为 76 / 84 DIP，有副标题时为 96 / 104 DIP。标题可以撑高所在行。导航图标或操作较高时，请相应增大 `ExpandedHeight` 或双行栏的 `CollapsedHeight`。
+普通 Medium/Large 的上游入口没有副标题，带副标题时使用 Small、Flexible 或 TwoRows。
 TitleHorizontalAlignment 的 Left / Right 表示逻辑 Start / End；Center 相对整栏居中并避让两侧。
 双行 ExpandedHeight / CollapsedHeight 的 NaN / 正无穷都使用当前变体的默认值；归一化后应有限且展开高度不小于折叠高度。
 例如 `bar.CollapsedHeight = double.NaN` 会跟随 `Comp.AppBar.CollapsedHeight` 的实时资源值，
@@ -131,7 +132,7 @@ TitleHorizontalAlignment 的 Left / Right 表示逻辑 Start / End；Center 相�
 
 ## 底部栏与定制
 
-BottomAppBar 默认高 80 DIP，FlexibleBottomAppBar 默认高 64 DIP。
+BottomAppBar 与 FlexibleBottomAppBar 在 Standard 下默认高 80 / 64 DIP，在 Compact 下为 48 / 44 DIP。高度包含内容留白，窗口 Insets 另计。自定义内容高于可用空间时，请增大 `ExpandedHeight`。
 直接子项为动作，`FloatingActionButton` / `FloatingActionButtonTemplate` 是额外槽。
 `CustomContent` / `CustomContentTemplate` 非空时替换整个动作/FAB 区域，外部 Padding、Insets、背景与隐藏行为保留；
 清空后恢复默认槽。模板优先于直接自定义内容。

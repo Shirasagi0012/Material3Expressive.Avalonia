@@ -65,15 +65,19 @@
 Material 提供默认外观，选择、键盘导航、容器生成和回收由 Avalonia 管理。用有限的列表高度
 或 Grid 行高提供滚动视口。可通过 `Theme` 和 `ItemContainerTheme` 指定自定义主题。
 原生日期和时间选择器的滚轮行继续使用自己的命名主题、行高和选中配色。见[原生选择器](../DateTimePicker/README.md)。
+Compact 下，默认 `ListBoxItem` 的最小高度为 32 DIP，水平和垂直留白分别为 8、4 DIP。
 
 `TreeView` 可直接嵌套 `TreeViewItem`，也可绑定 `ItemsSource` 并用 `TreeDataTemplate` 描述子节点。
 用 `Theme` 或 `ItemContainerTheme` 自定义节点外观。参见 ControlCatalog 的 Primitives → Folder Tree。
+Compact 下，节点标题最小高度为 26 DIP，展开按钮保留 24 DIP 的点击区域。
 
 `TableView` 通过 `ItemsSource` 和 `TableViewColumn.Binding` 绑定数据。在有限高度内，Avalonia 按视口
 创建和回收行。列头随正文横向移动，纵向滚动时固定在顶部。可通过 `CanUserResizeColumns` 或列的
 `CanUserResize` 控制拖动，使用 `CellTemplate`、`CellTheme`、`HeaderTemplate` 或 `HeaderTheme` 定制列内容。
 窄列默认按字符以省略号截断文本，自定义模板可指定自己的换行和省略规则。
 `TableView.Padding` 作用于整个表格视口。用自定义行主题时，行的水平内边距应与列头容器一致。
+需要让行和表头一起随密度变化时，使用 `Comp.TableViewCell.RowPadding`。旧模板引用的 `MaterialTableViewRowPadding` 资源保留 Standard 值。
+Compact 下，默认表头与单行数据约高 26 DIP。字体缩放、换行或自定义单元格内容可以继续撑高行。
 参见 ControlCatalog 的 Primitives → Table Cells。
 
 ## 原生标签
@@ -86,6 +90,7 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 
 `PipsPager` 使用 `NumberOfPages`、`MaxVisiblePips` 和从零开始的 `SelectedPageIndex`。
 可设置 `Orientation`，也可用 `PreviousButtonTheme` 和 `NextButtonTheme` 自定义前后按钮。
+Compact 下每个页点占 18×18 DIP，前后按钮为 24×24 DIP。横向和纵向的可见页数仍由 `MaxVisiblePips` 决定。
 参见 ControlCatalog 的 Primitives → Page Selection。
 
 ## 原生刷新
@@ -100,6 +105,8 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 根页的导航按钮打开抽屉，推入详情后同一位置提供返回操作。抽屉内容与页眉页脚分别通过
 `Drawer`、`DrawerHeader` 和 `DrawerFooter` 设置。可在页面上设置
 `NavigationPage.TopCommandBar` 和 `NavigationPage.BottomCommandBar`，让命令栏随当前页切换。
+Compact 下默认栏高 44 DIP，抽屉沿展开方向占 240 DIP，窄栏占 28 DIP。可通过
+`DrawerLength`、`CompactDrawerLength`、`NavigationPage.BarHeight` 和每页的 `BarHeightOverride` 调整。
 示例见 ControlCatalog 的 [Trail Guide](../../../../examples/ControlCatalog/Pages/Native/PageNavigationDemo.axaml)。
 
 ## 原生多页选择
@@ -124,6 +131,9 @@ Material 提供默认外观，选择、键盘导航、容器生成和回收由 A
 限制活跃通知数。将过期时间设为 `TimeSpan.Zero` 可禁用自动过期。卡片仍可由用户关闭，
 或通过 `Close`、`CloseAll` 和容量限制关闭。示例见 ControlCatalog 的
 [WindowNotificationManager](../../../../examples/ControlCatalog/Pages/Native/NotificationsDemo.axaml)。
+
+通知显示在窗口覆盖层。要让现有通知跟随 Compact 切换，请在窗口或管理器的资源中配置密度。
+Compact 卡片宽 300 DIP，卡片之间相隔 4 DIP，较高的内容可撑开卡片。显式设置的 `Width` 与 `Padding` 优先。
 
 ## 托管文件选择器
 

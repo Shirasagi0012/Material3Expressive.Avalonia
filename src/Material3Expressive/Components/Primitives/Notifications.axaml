@@ -29,10 +29,12 @@
     <ControlTheme x:Key="{x:Type WindowNotificationManager}" TargetType="WindowNotificationManager">
       <Setter Property="Template">
         <ControlTemplate>
-          <ReversibleStackPanel Name="PART_Items" Margin="16" Spacing="8">
+          <ReversibleStackPanel Name="PART_Items"
+                                Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.StackMargin}}"
+                                Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.CardSpacing}}">
             <ReversibleStackPanel.DataTemplates>
               <DataTemplate DataType="INotification">
-                <StackPanel Spacing="4">
+                <StackPanel Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.MessageSpacing}}">
                   <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
                              m3:MaterialText.Style="{m3:Typography TitleSmall}" />
                   <TextBlock Text="{Binding Message}" MaxHeight="80" TextWrapping="Wrap"
@@ -79,8 +81,8 @@
 
     <ControlTheme x:Key="{x:Type NotificationCard}" TargetType="NotificationCard">
       <Setter Property="UseLayoutRounding" Value="True" />
-      <Setter Property="Width" Value="350" />
-      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.CardWidth}}" />
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.ContentPadding}}" />
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
       <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}" />
@@ -95,10 +97,12 @@
               <DockPanel>
                 <Panel Name="PART_HeaderBar" DockPanel.Dock="Top" Height="3" />
                 <m3:IconButton Name="CloseButton" Classes="xsmall" DockPanel.Dock="Right"
-                               Margin="0,4,4,0" VerticalAlignment="Top" Symbol="Close"
+                               Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.CloseButtonMargin}}"
+                               VerticalAlignment="Top" Symbol="Close"
                                Foreground="{TemplateBinding Foreground}" AutomationProperties.Name="Close notification"
                                NotificationCard.CloseOnClick="True" />
-                <ContentPresenter Name="PART_ContentPresenter" MinHeight="60"
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.ContentMinHeight}}"
                                   Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                   Padding="{TemplateBinding Padding}"
                                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"

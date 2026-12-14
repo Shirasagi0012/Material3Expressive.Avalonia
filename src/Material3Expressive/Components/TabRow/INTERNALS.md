@@ -48,8 +48,8 @@ ItemsSource 的模板应真实生成 Tab，不能让外层 ItemsControl 把任�
 ## 测量、动画与槽
 
 固定 Row 按物理像素整数均分，不分配余数。高度来自最大 intrinsic height。
-Primary 的 ContentWidth 是 intrinsic width 减去 32 DIP，最低 24；Secondary 指示器覆盖整个 Tab。
-滚动 Row 的默认 `EdgePadding=52`、`MinTabWidth=90`，内容宽度与 fixed Row 的约束规则分别保留。
+Primary 的 ContentWidth 是 intrinsic width 减去两侧的 TabHorizontalPadding，最低 24 DIP。Secondary 指示器覆盖整个 Tab。
+滚动 Row 的 `EdgePadding` 和 `MinTabWidth` 在 Standard 为 52/90 DIP，在 Compact 为 12/58 DIP。原生 TabStripItem 单独使用 `StripItemPadding`，允许覆盖完整 Thickness。
 RTL 的 Left/Right 是 start-relative，所有 `TabPosition` 数值单位为 DIP。
 
 指示器宽度和位移使用 `Animatable<float>` 的 DefaultSpatial 弹簧，保留中断速度。
@@ -70,7 +70,7 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 标准标签默认 TitleSmall / 居中。TabHeader 读取实际 TextBlock.TextLayout 的首/末基线；
 非文字内容可通过根控件的 TextBlock.BaselineOffset 提供基线。只有标准 Stacked 分支提供 Badge bounds。
 Stacked / Leading 分支把 IconTemplate 也视为图标槽存在，即使内容为 null；Custom 布局仍完全交给调用方。
-TabRow 的 MaterialSymbol 默认尺寸使用通用 24 DIP，显式尺寸和其他自定义内容不受限制。
+TabRow 的 MaterialSymbol 默认尺寸在 Standard 为 24 DIP，在 Compact 为 18 DIP。显式尺寸和其他自定义内容按各自布局分支测量。
 Leading 和 Custom 不应意外继承 Stacked 的基线、字体或 BadgeBounds 规则。
 Tab 的 selectable 只有 bounded ripple，不包含内容 clip。两套项目模板因此把无内容的 MaterialSurface
 作为同级反馈覆盖层，内容留在未裁剪的 TabHeader；沿用同一 controller、坐标、墨色与生命周期，

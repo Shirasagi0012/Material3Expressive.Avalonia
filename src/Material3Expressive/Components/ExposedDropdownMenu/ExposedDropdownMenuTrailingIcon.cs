@@ -4,10 +4,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
-/// <summary>The default 24 DIP exposed-menu arrow. Expansion immediately rotates it by 180 degrees.</summary>
+/// <summary>An exposed-menu arrow sized by the icon slot. Expansion immediately rotates it by 180 degrees.</summary>
 public class ExposedDropdownMenuTrailingIcon : Control
 {
     public static readonly StyledProperty<bool> IsExpandedProperty =
@@ -18,8 +19,17 @@ public class ExposedDropdownMenuTrailingIcon : Control
     public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
     private static readonly Geometry Arrow = Geometry.Parse("M 7,10 l 5,5 5,-5 Z");
 
-    static ExposedDropdownMenuTrailingIcon() => AffectsRender<ExposedDropdownMenuTrailingIcon>(IsExpandedProperty, ForegroundProperty);
-    protected override Size MeasureOverride(Size availableSize) => new Size(24, 24).Constrain(availableSize);
+    static ExposedDropdownMenuTrailingIcon()
+    {
+        AffectsRender<ExposedDropdownMenuTrailingIcon>(IsExpandedProperty, ForegroundProperty);
+        AffectsMeasure<ExposedDropdownMenuTrailingIcon>(MaterialSymbol.DefaultSizeProperty);
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var size = MaterialSymbol.GetDefaultSize(this);
+        return new Size(size, size).Constrain(availableSize);
+    }
     public override void Render(DrawingContext context)
     {
         var scale = Math.Min(Bounds.Width, Bounds.Height) / 24;

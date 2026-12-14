@@ -11,13 +11,17 @@ namespace Material3Expressive.Components;
 // Content / OnContent / OffContent are native Avalonia composition outside the Material track.
 internal sealed class SwitchLayout : Panel
 {
-    static SwitchLayout() => AffectsMeasure<SwitchLayout>(MaterialInteractiveSize.MinimumProperty);
+    public SwitchLayout() => MaterialInteractiveSize.BindDefault(this);
+
+    static SwitchLayout() => AffectsMeasure<SwitchLayout>(MaterialInteractiveSize.MinimumProperty, MaterialInteractiveSize.DefaultMinimumProperty);
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Children.Count != 4) return default;
-        Children[0].Measure(new Size(52, 32));
+        Children[0].Measure(Size.Infinity);
+        var track = ((SwitchTrack)Children[0]).TrackSize;
         var owner = (ToggleSwitch)TemplatedParent!;
-        var trackSlotWidth = Math.Max(52, MaterialInteractiveSize.Resolve(this));
+        var minimum = MaterialInteractiveSize.Resolve(this);
+        var trackSlotWidth = Math.Max(track.Width, minimum);
         var contentWidth = 0d;
         var contentHeight = 0d;
         foreach (var presenter in Children.Skip(1).Cast<ContentPresenter>())
@@ -31,7 +35,7 @@ internal sealed class SwitchLayout : Panel
         }
         var padding = contentWidth == 0 ? default : owner.Padding;
         return new Size(trackSlotWidth + contentWidth + padding.Left + padding.Right,
-            Math.Max(Math.Max(32, MaterialInteractiveSize.Resolve(this)), contentHeight + padding.Top + padding.Bottom));
+            Math.Max(Math.Max(track.Height, minimum), contentHeight + padding.Top + padding.Bottom));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -39,12 +43,15 @@ internal sealed class SwitchLayout : Panel
         if (Children.Count != 4) return finalSize;
         var scale = LayoutHelper.GetLayoutScale(this);
         var hasContent = Children.Skip(1).Cast<ContentPresenter>().Any(p => p.IsVisible && p.Child is not null);
-        var trackSlotWidth = Math.Max(52, MaterialInteractiveSize.Resolve(this));
+        var track = ((SwitchTrack)Children[0]).TrackSize;
+        var minimum = MaterialInteractiveSize.Resolve(this);
+        var trackSlotWidth = Math.Max(track.Width, minimum);
         var slotWidth = hasContent ? Math.Min(trackSlotWidth, finalSize.Width) : finalSize.Width;
         double Center(double slot, double minimum, double child) =>
             (MathUtils.RoundToInt((Math.Max(slot, minimum) - child) * scale / 2)
              + Math.Truncate((slot - Math.Max(slot, minimum)) * scale / 2)) / scale;
-        Children[0].Arrange(new Rect(Center(slotWidth, trackSlotWidth, 52), Center(finalSize.Height, Math.Max(32, MaterialInteractiveSize.Resolve(this)), 32), 52, 32));
+        Children[0].Arrange(new Rect(Center(slotWidth, trackSlotWidth, track.Width),
+            Center(finalSize.Height, Math.Max(track.Height, minimum), track.Height), track.Width, track.Height));
         var padding = hasContent ? ((ToggleSwitch)TemplatedParent!).Padding : default;
         var left = Math.Min(trackSlotWidth, finalSize.Width) + padding.Left;
         foreach (var presenter in Children.Skip(1).Cast<ContentPresenter>())

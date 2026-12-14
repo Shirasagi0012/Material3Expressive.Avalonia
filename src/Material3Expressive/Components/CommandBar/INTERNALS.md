@@ -8,7 +8,7 @@
 三套父主题共享 CommandBar 模板，分别设 Bottom / Right / Collapsed 和最小高度。
 模板保留 PART_OverflowButton、PART_OverflowPopup、PART_OverflowPresenter、PART_ContentPresenter，
 主列表绑定 VisiblePrimaryCommands，弹出列表绑定 OverflowItems。点击、键盘、切换和溢出由原生控件处理。
-更多按钮使用原生 CommandBarButton（同时是 Button），宽度匹配原生固定预留的 48 DIP。
+更多按钮使用原生 CommandBarButton，宽度读取 `ItemMinWidth`。Standard 下与原生预留的 48 DIP 一致。
 溢出 Popup 接入窗口内 PopupOverlayLayer，关闭平台阴影提示；局部取消 OverlayPopupHost
 及其 LayoutTransformControl 的裁剪，以保留 MaterialSurface 绘制的阴影，沿用已有菜单与 ComboBox 接入方式。
 
@@ -27,10 +27,14 @@ PressedStateLayerOpacity 也控制 DrawRipples 的透明度，不可为了关闭
 根据实际图标/标签尺寸加内边距测量完整胶囊，再在外侧留出每边 4 DIP 的间隔。
 输入原点使用共享控制器的实际 Surface 坐标转换，不复制导航专用的固定偏移。
 
-[Compact](../../../../docs/DECISIONS.md#42-compact-布局密度预设)收紧主栏分隔符的水平 Margin，
-每个分隔符释放 8 DIP。原生溢出估算扣除容器 Padding，按主题的统一命令宽度预估。
-保留容器 Padding 可以维持既有溢出边界，避免把宽标签移入实际裁剪的主栏。
-溢出分隔符仍消费独立的 `OverflowSeparatorMargin`。
+[Compact](../../../../docs/DECISIONS.md#42-compact-布局密度预设) 的横排和纯图标主栏最低为 32 DIP。
+上下图文保留 20 DIP 的图标指示器、2 DIP 间距和 16 DIP 标签行高，最低为 38 DIP。
+图标区的高度取指示器与实际图标高度的较大值，两者在该区域内居中。上下图文的标签排在整个图标区之后，
+使显式大图标与文字保持间距。纯图标项也让较高的图标撑开布局。
+该规则适用于两种密度。Standard 的上下图文命令使用 44 DIP 图标和一行标签时需要 72 DIP，
+固定在 60 DIP 会使图标顶端被 `PART_PrimaryCommands` 裁去 2 DIP，并与标签盒重叠 2 DIP。
+原生溢出估算扣除容器 Padding，按主题的统一命令宽度预估。更多按钮缩至 32 DIP 时，
+Avalonia 仍预留 48 DIP，临界宽度可能提前溢出。主栏与溢出分隔符分别使用各自的 Margin。
 
 溢出项对齐当前 MaterialVerticalMenuItemTheme 的 Standard 排版：LabelLarge、默认 20 DIP
 leading icon、8 DIP 图文间距、VerticalItemPadding、ItemMargin、VerticalItemHeight 与
@@ -40,8 +44,13 @@ MinimumInteractiveSize。最低/最高 intrinsic 宽度也消费 Menu 的 MinIte
 
 溢出按钮的原生 MinHeight、绘制容器最小高度、内部交互最小高度与内容留白各自参与测量。
 布局复用 Menu 的弹层最小交互高度，原生 MinHeight 在 Standard 引用原有 ItemMinHeight。
-显式启用 Compact 后，默认普通和切换溢出命令的短行占 44 DIP，内容和留白继续决定较高的行。
+显式启用 Compact 后，默认普通和切换溢出命令的短行占 28 DIP，内容和留白继续决定较高的行。
 业务样式及本地 MinHeight 仍以原有优先级覆盖默认值。更多入口使用主栏布局。
+
+Avalonia 12.1.5 的 `CommandBar_SizeChanged` 在主栏高度变化时也会清空并重建溢出列表。
+已获得键盘焦点的溢出项在卸载时记录所属 `OverlayPopupHost`，临时监听原生移除引起的焦点回退。
+本轮布局结束后，仅在同一命令重新挂回同一弹层且焦点仍在原生回退目标时恢复方向键焦点。
+主动移焦、关闭后重开或命令回到主栏时保留原生行为。局部覆盖图标或指示器尺寸不影响判断。
 
 指示器的形状进度从中心展开，同时播放透明度动画，目标圆角为 Menu.SelectedItemShape。溢出切换项的 ripple 始终使用同一 SelectedItemShape，
 不随 IsChecked 切换圆角，避免水波纹与正在展开/收缩的选中背景不匹配；普通命令使用 ItemShape。

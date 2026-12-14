@@ -10,6 +10,8 @@ public sealed class CheckBoxTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.CheckBox.StateLayerSize] = 40d,
+        [Comp.CheckBox.FocusRingCornerRadius] = new Avalonia.CornerRadius(6),
         [Comp.CheckBox.IndicatorSize] = 20.0,
         [Comp.CheckBox.IndicatorPadding] = new Avalonia.Thickness(2),
         [Comp.CheckBox.ContentPadding] = new Avalonia.Thickness(8, 0, 0, 0),

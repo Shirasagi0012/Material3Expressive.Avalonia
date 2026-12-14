@@ -31,7 +31,7 @@
 
     <ControlTheme x:Key="MaterialDrawerPageToggleTheme" TargetType="ToggleButton"
                   BasedOn="{StaticResource MaterialFilledToggleButtonTheme}">
-      <Setter Property="Height" Value="48" />
+      <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.DrawerToggleSize}}" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.NavigationIconColor}}" />
@@ -44,6 +44,8 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type DrawerPage}" TargetType="DrawerPage">
+      <Setter Property="DrawerLength" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.DrawerLength}}" />
+      <Setter Property="CompactDrawerLength" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.DrawerToggleSize}}" />
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
       <Setter Property="BackdropBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Scrim.ContainerColor}}" />
@@ -119,7 +121,7 @@
                     <ToggleButton x:Name="PART_PaneButton"
                                   Theme="{StaticResource MaterialDrawerPageToggleTheme}"
                                   IsChecked="{Binding #PART_SplitView.IsPaneOpen, Mode=TwoWay}"
-                                  MinWidth="48"
+                                  MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.DrawerToggleSize}}"
                                   DockPanel.Dock="Left">
                       <Panel>
                         <PathIcon
@@ -143,7 +145,7 @@
                                       VerticalContentAlignment="Center"
                                       m3:MaterialText.Style="{m3:Typography TitleLarge}"
                                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.TitleColor}}"
-                                      Margin="12,0"
+                                      Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.TitleMargin}}"
                                       IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </DockPanel>
                 </Border>
@@ -158,7 +160,7 @@
                     <ToggleButton x:Name="PART_BottomPaneButton"
                                   Theme="{StaticResource MaterialDrawerPageToggleTheme}"
                                   IsChecked="{Binding #PART_SplitView.IsPaneOpen, Mode=TwoWay}"
-                                  MinWidth="48"
+                                  MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.DrawerToggleSize}}"
                                   DockPanel.Dock="Left">
                       <Panel>
                         <PathIcon
@@ -182,7 +184,7 @@
                                       VerticalContentAlignment="Center"
                                       m3:MaterialText.Style="{m3:Typography TitleLarge}"
                                       Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.TitleColor}}"
-                                      Margin="12,0"
+                                      Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePage.TitleMargin}}"
                                       IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </DockPanel>
                 </Border>

@@ -11,7 +11,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -257,7 +256,7 @@ public class RadioButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 240, Height = 320 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new Material3Expressive.Styles.MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
     sealed class SelectionState : INotifyPropertyChanged

@@ -33,8 +33,13 @@
 <m3:MaterialIcon Source="{Binding Artwork}" Width="24" Height="24" IsTintEnabled="False" />
 ```
 
-无固有尺寸来源的默认尺寸沿用 `Comp.IconButtonSmall.IconSize` Token；这不改变具有固有尺寸的图片。
+独立的 `MaterialSymbol`、无固有尺寸的 `MaterialIcon` 和原生 `PathIcon` 的默认框沿用 `Comp.IconButtonSmall.IconSize` Token，
+Standard 为 24 DIP，[Compact](../../../../docs/COMPACT_DENSITY.md) 为 18 DIP。具有固有尺寸的图片仍保留自然大小。
 DrawingImage 内的几何、画笔和 Viewbox 变化自动重测/重绘；自定义可变 IImage 应在变化后通知控件重绘或替换 Source。
+
+若需要读取 `MaterialSymbol` 的有效尺寸提示，使用 `MaterialSymbol.GetDefaultSize(symbol)`。直接读取或订阅
+`MaterialSymbol.DefaultSizeProperty` 得到的是槽位提示，未设置时原始值从 24 改为 `double.NaN`（自动）。
+原先用它给独立图标绑定宽高的代码可以省略绑定，或直接绑定 `Comp.IconButtonSmall.IconSize`。
 
 ## 使用限制与注意事项
 

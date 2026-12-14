@@ -33,6 +33,11 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0
 按压 SnapSpec，普通中断延续速度。原生 KnobTransitions 不控制这两条动画。
 颜色按状态即时选取；默认禁用色预合成 Surface，显式 SwitchColors 已是最终色。
 
+两个模板共用 `Comp.Switch.TrackSize`、`TrackOutlineWidth` 及三档滑钮宽度。
+`SwitchTrack` 根据选中直径和轨道高度计算 `ThumbPathLength`，两个按压端点的距离就是原生拖动范围。
+Standard 行程 20 DIP，Compact 行程 14 DIP。尺寸变化时同步更新焦点轮廓、首测姿态和已初始化的动画值，
+避免下一次状态切换从原尺寸起步。两种密度下的原生拖放与显式交互留白见 `SelectionDensityTokenTests`。
+
 `ThumbIcon` / `ThumbIconTemplate` 保留 Compose 的内容数据模板语义；模板可在 `ThumbIcon` 为 null 时创建固定图形。
 `MaterialSymbol.DefaultSize=16` 仅为 MaterialSymbol 提供继承尺寸提示。布局仍使用真实内容的 `DesiredSize`
 判定 `hasContent`，因此空模板没有非零首选尺寸时不会把拇指扩展到 24 DIP。

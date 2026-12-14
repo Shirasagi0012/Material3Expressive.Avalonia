@@ -25,8 +25,55 @@ namespace Material3Expressive.Tests;
 
 public class CommandBarThemeTests
 {
+    [AvaloniaTheory]
+    [InlineData("MaterialCommandBarStackedTheme", 60)]
+    [InlineData("MaterialCommandBarIconTheme", 48)]
+    public void LargeIconsKeepTheirFullAreaWhenTheIndicatorShrinks(string theme, int standardHeight)
+    {
+        using var clock = new MotionTestClockScope();
+        var icon = new Border { Width = 24, Height = 24 };
+        var button = new CommandBarToggleButton { Label = "Pin", Icon = icon, IsChecked = true };
+        var bar = new CommandBar { PrimaryCommands = [button] };
+        var resource = new MaterialResource();
+        bar.Resources.MergedDictionaries.Add(resource);
+        var window = Show(bar, theme);
+        try
+        {
+            var iconSlot = Part<ContentPresenter>(button, "PART_Icon");
+            var label = Part<ContentPresenter>(button, "PART_Label");
+            var ripple = Part<MaterialSurface>(button, "PART_IndicatorRipple");
+            Assert.Equal(standardHeight, bar.Bounds.Height);
+            Assert.Equal(32, ripple.Bounds.Height);
+
+            icon.Width = icon.Height = 44;
+            window.UpdateLayout();
+            Assert.Equal(label.IsVisible ? 72 : 52, bar.Bounds.Height);
+            AssertVisibleIcon(44, 44, 4);
+
+            resource.Children.Add(new CompactDensityTokenSource());
+            icon.Width = 48;
+            icon.Height = 40;
+            window.UpdateLayout();
+            Assert.Equal(20, ripple.Bounds.Height);
+            AssertVisibleIcon(48, 40, 2);
+
+            void AssertVisibleIcon(int width, int height, int gap)
+            {
+                var viewport = Part<ItemsControl>(bar, "PART_PrimaryCommands");
+                var origin = icon.TranslatePoint(default, viewport)!.Value;
+                Assert.Equal(new Size(width, height), icon.Bounds.Size);
+                Assert.True(origin.X >= 0 && origin.X + width <= viewport.Bounds.Width);
+                Assert.True(origin.Y >= 0 && origin.Y + height <= viewport.Bounds.Height);
+                Assert.Equal(iconSlot.Bounds.Center, ripple.Bounds.Center);
+                if (label.IsVisible)
+                    Assert.Equal(gap, label.Bounds.Top - iconSlot.Bounds.Bottom);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
-    public void CompactPrimarySeparatorRecoversVisibleWidthWithoutChangingCommandSizesOrOverflow()
+    public void CompactShrinksPrimaryCommandsAndSeparatorsAndKeepsTheLastCommandClickable()
     {
         using var clock = new MotionTestClockScope();
         var first = new CommandBarToggleButton { Label = "Pin", Icon = new MaterialSymbol { Symbol = MaterialSymbolCodepoint.PushPin } };
@@ -63,19 +110,21 @@ public class CommandBarThemeTests
             resource.Children.Add(new CompactDensityTokenSource());
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.Equal(new Thickness(4, 0), bar.Padding);
-            Assert.Equal(new Thickness(4, 8), separator.Margin);
-            Assert.Equal(new Size(48, 48), first.Bounds.Size);
-            Assert.Equal(new Size(48, 48), second.Bounds.Size);
-            Assert.Equal(new Size(48, 48), more.Bounds.Size);
-            Assert.Equal(48, bar.Bounds.Height);
+            Assert.Equal(new Thickness(2, 0), bar.Padding);
+            Assert.Equal(new Thickness(4, 6), separator.Margin);
+            Assert.Equal(18, separator.Bounds.Height);
+            Assert.Equal(new Size(32, 32), first.Bounds.Size);
+            Assert.Equal(new Size(32, 32), second.Bounds.Size);
+            Assert.Equal(new Size(32, 32), more.Bounds.Size);
+            Assert.Equal(32, bar.Bounds.Height);
+            Assert.Equal(32, bar.ItemWidthCollapsed);
             Assert.Equal(primary.Bounds.Width, RightEdgeOfSecond());
             Assert.Equal(initialOverflow, bar.OverflowItems.ToArray());
 
             using var frame = window.CaptureRenderedFrame();
             var clicked = false;
             second.Click += (_, _) => clicked = true;
-            var point = second.TranslatePoint(new Point(47, 24), window)!.Value;
+            var point = second.TranslatePoint(new Point(31, 16), window)!.Value;
             window.MouseMove(point);
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
@@ -83,7 +132,7 @@ public class CommandBarThemeTests
             bar.IsOpen = true;
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.Equal(new Thickness(8, 4), secondarySeparator.Margin);
+            Assert.Equal(new Thickness(8, 2), secondarySeparator.Margin);
         }
         finally { window.Close(); }
     }

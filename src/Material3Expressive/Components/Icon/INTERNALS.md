@@ -4,7 +4,8 @@
 
 固定 AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`、Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的
 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Icon.kt` 相同。
-测量与对齐来自同提交 `compose/ui/ui/src/commonMain/kotlin/androidx/compose/ui/draw/PainterModifier.kt`。
+测量与对齐来自 `androidx.composeCommit`（`ac6d2ce3d991b07d9b981d616bddc6d3ab461eab`）的
+`compose/ui/ui/src/commonMain/kotlin/androidx/compose/ui/draw/PainterModifier.kt`。
 
 | 上游符号 / 职责 | 本地类型 / 成员 |
 | --- | --- |
@@ -43,6 +44,9 @@ DrawingImage.Invalidated 在挂载期订阅，换源/卸载解除，重挂恢复
 
 字体图标的继承尺寸提示属于 MaterialSymbol。`MaterialIcon` 使用 IImage，相关迁移与角色见[共享决定](../../../../docs/DECISIONS.md)。
 
+`MaterialSymbol.DefaultSizeProperty` 用 `NaN` 表示未给定槽位提示。若使用 24 作为原始默认值，祖先从未设置改为显式 24 或反向清除时，Avalonia 视为等值，子图标不会重新测量。
+`GetDefaultSize` 先取槽位的有限值，自动时读取主题提供的独立图标尺寸。显式宽、高仍由原生布局逐轴处理。见 `CompactDensityTokenTests.SlotAndLocalSymbolDimensionsWinOverStandaloneIconSize`。
+
 - 控件用 Foreground 与 IsTintEnabled 表达着色及原色，
   原生绑定可提供动态颜色，未引入平行 Painter 框架或回调式状态系统。AutoMirror 在控件端表达方向性矢量元数据。
 - 框架适配：Bitmap 固有大小遵循 Avalonia 的 DPI 元数据，Compose BitmapPainter 使用像素固有大小和当前 density。
@@ -50,7 +54,7 @@ DrawingImage.Invalidated 在挂载期订阅，换源/卸载解除，重挂恢复
 - 可变自定义 IImage 缺少统一失效事件，调用方负责通知；DrawingImage 使用原生通知。
 - 尚未实现完整 Compose Painter API、toolingGraphicsLayer 元数据；未经验证真实平台辅助技术和第三方渲染后端。
   画笔支持是 Avalonia 接入方式，双端 SrcIn 证据针对纯色和透明度，不宣称复杂渐变逐像素一致。
-- 原生 `PathIcon` 的隐式主题用 `Comp.IconButtonSmall.IconSize` 提供 24 × 24 DIP 默认框。
+- 原生 `PathIcon` 的隐式主题用 `Comp.IconButtonSmall.IconSize` 提供默认框，Standard 为 24 × 24 DIP，Compact 为 18 × 18 DIP。
   Fluent 12.1.5 的对应默认框为 20 × 20 DIP。可按轴设置局部宽高以适应图标槽。
   混用主题时，后加载的隐式主题优先，控件显式指定的 `Theme` 优先于隐式查找。
 

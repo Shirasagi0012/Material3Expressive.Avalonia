@@ -18,6 +18,8 @@ public sealed class NavigationBarTokenSource : ITokenSource
         [Comp.NavigationBar.WindowInsets] = default(Avalonia.Thickness),
         [Comp.NavigationBar.ContainerColor] = new TokenRef(Sys.Color.SurfaceContainer),
         [Comp.NavigationBar.TallContainerHeight] = 80d,
+        [Comp.NavigationBar.SuiteContainerHeight] = NavigationSuiteScaffoldDefaults.TallNavigationBarHeight,
+        [Comp.NavigationBar.SuiteItemMargin] = new Thickness(0, 8, 0, 0),
         [Comp.NavigationBar.DefaultTonalElevation] = new TokenRef(Sys.Elevation.Level0),
         [Comp.NavigationBar.LabelTextStyle] = new TokenRef(Sys.TypeScale.LabelMedium.Style),
         [Comp.NavigationBar.ActiveIndicatorWidth] = 56d,

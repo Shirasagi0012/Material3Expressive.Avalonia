@@ -1,37 +1,43 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
         x:Class="Material3Expressive.Catalog.CompactDensityDemo"
-        Title="Layout density" Width="880" Height="720" MinWidth="640">
+        Title="Layout density" Width="940" Height="856" MinWidth="680" MinHeight="360">
   <Window.Resources>
     <ControlTemplate x:Key="DensitySample" TargetType="ContentControl">
       <Grid>
-        <ScrollViewer>
-          <StackPanel Margin="4,0,12,16" Spacing="12">
-            <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" PlaceholderText="Display name"
-                     AutomationProperties.Name="Display name" />
-            <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Email"
-                     Text="alex@example.com" AutomationProperties.Name="Email" />
-            <ComboBox Theme="{StaticResource MaterialOutlinedComboBoxTheme}" m3:MaterialComboBox.Label="Time zone"
-                      SelectedIndex="0" AutomationProperties.Name="Time zone">
-              <ComboBoxItem>Local time</ComboBoxItem>
-              <ComboBoxItem>UTC</ComboBoxItem>
+        <Border Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}"
+                CornerRadius="16" Padding="18">
+          <StackPanel Spacing="10" m3:MaterialText.Style="{m3:Typography BodyLarge}">
+            <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Workspace name"
+                     Text="Studio" AutomationProperties.Name="Workspace name" />
+            <TextBox Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                     Text="~/Projects/Studio" AutomationProperties.Name="Project folder" />
+            <ComboBox Theme="{StaticResource MaterialOutlinedComboBoxTheme}" m3:MaterialComboBox.Label="Build profile"
+                      SelectedIndex="0" AutomationProperties.Name="Build profile">
+              <ComboBoxItem>Debug</ComboBoxItem>
+              <ComboBoxItem>Release</ComboBoxItem>
+              <ComboBoxItem>Custom</ComboBoxItem>
             </ComboBox>
-            <StackPanel Spacing="2">
-              <m3:SegmentedListItem Content="Account" GroupIndex="0" GroupCount="3"
-                                    LeadingContent="{m3:Symbol Person}" />
-              <m3:SegmentedListItem Content="Notifications" GroupIndex="1" GroupCount="3"
-                                    LeadingContent="{m3:Symbol Notifications}" SupportingContent="Email and desktop" />
-              <m3:SegmentedListItem Content="Privacy" GroupIndex="2" GroupCount="3"
-                                    LeadingContent="{m3:Symbol Lock}" OverlineContent="Account settings"
-                                    SupportingContent="Manage profile visibility" />
+            <StackPanel>
+              <CheckBox Content="Show line numbers" IsChecked="True" />
+              <CheckBox Content="Wrap long lines" />
+              <ToggleSwitch Content="Format on save" IsChecked="True" />
             </StackPanel>
-            <WrapPanel ItemSpacing="8">
-              <Button Content="Save changes" m3:MaterialButton.Icon="{m3:Symbol Save}"
+            <StackPanel Spacing="2">
+              <m3:SegmentedListItem Content="Workspace" GroupIndex="0" GroupCount="3"
+                                    LeadingContent="{m3:Symbol Folder}" TrailingContent="Local" />
+              <m3:SegmentedListItem Content="Notifications" GroupIndex="1" GroupCount="3"
+                                    LeadingContent="{m3:Symbol Notifications}" SupportingContent="Build failures only" />
+              <m3:SegmentedListItem Content="Access" GroupIndex="2" GroupCount="3"
+                                    LeadingContent="{m3:Symbol Lock}" SupportingContent="Only you can edit" />
+            </StackPanel>
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <Button Content="Save settings" m3:MaterialButton.Icon="{m3:Symbol Save}"
                       Click="OpenDialog" Tag="{Binding #SaveDialog}" />
               <ToggleButton Content="Auto-save" />
             </WrapPanel>
           </StackPanel>
-        </ScrollViewer>
+        </Border>
         <m3:AlertDialog x:Name="SaveDialog" Title="Save changes?" DismissRequested="DismissDialog">
           <TextBlock Text="Your preferences will apply the next time you open the app." TextWrapping="Wrap" />
           <m3:AlertDialog.ConfirmButton>
@@ -46,21 +52,40 @@
       </Grid>
     </ControlTemplate>
   </Window.Resources>
-  <Grid Margin="24" ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-    <CheckBox Grid.ColumnSpan="2" Content="Use 125% text scale" IsCheckedChanged="ChangeTextScale" />
-    <TextBlock Grid.Row="1" Text="Default" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
-    <TextBlock Grid.Row="1" Grid.Column="1" Text="Compact" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
-    <ContentControl Grid.Row="2" Template="{StaticResource DensitySample}" />
-    <ContentControl Grid.Row="2" Grid.Column="1" Template="{StaticResource DensitySample}">
-      <ContentControl.Resources>
-        <ResourceDictionary>
-          <ResourceDictionary.MergedDictionaries>
-            <m3:MaterialResource>
-              <m3:CompactDensityTokenSource />
-            </m3:MaterialResource>
-          </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-      </ContentControl.Resources>
-    </ContentControl>
+  <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="18">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Workspace settings" VerticalAlignment="Center" m3:MaterialText.Style="{m3:Typography HeadlineMedium}" />
+      <CheckBox x:Name="TextScale" Grid.Column="1" Content="125% text" IsCheckedChanged="ChangeTextScale" />
+    </Grid>
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="20" RowDefinitions="Auto,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+          <TextBlock Text="Standard" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          <TextBlock x:Name="StandardHeight" Grid.Column="1" VerticalAlignment="Center"
+                     Text="{Binding #StandardSample.Bounds.Height, StringFormat='{}{0:0} DIP'}"
+                     Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                     m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        </Grid>
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="4,0">
+          <TextBlock Text="Compact" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+          <TextBlock x:Name="CompactHeight" Grid.Column="1" VerticalAlignment="Center"
+                     Text="{Binding #CompactSample.Bounds.Height, StringFormat='{}{0:0} DIP'}"
+                     Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                     m3:MaterialText.Style="{m3:Typography LabelLarge}" />
+        </Grid>
+        <ContentControl x:Name="StandardSample" Grid.Row="1" VerticalAlignment="Top" Template="{StaticResource DensitySample}" />
+        <ContentControl x:Name="CompactSample" Grid.Row="1" Grid.Column="1" VerticalAlignment="Top" Template="{StaticResource DensitySample}">
+          <ContentControl.Resources>
+            <ResourceDictionary>
+              <ResourceDictionary.MergedDictionaries>
+                <m3:MaterialResource>
+                  <m3:CompactDensityTokenSource />
+                </m3:MaterialResource>
+              </ResourceDictionary.MergedDictionaries>
+            </ResourceDictionary>
+          </ContentControl.Resources>
+        </ContentControl>
+      </Grid>
+    </ScrollViewer>
   </Grid>
 </Window>

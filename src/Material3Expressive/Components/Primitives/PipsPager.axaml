@@ -4,15 +4,15 @@
   <Styles.Resources>
     <ControlTheme x:Key="MaterialPipsPagerButtonTheme" TargetType="Button"
                   BasedOn="{StaticResource MaterialTextButtonTheme}">
-      <Setter Property="Width" Value="32" />
-      <Setter Property="Height" Value="32" />
+      <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonXSmall.ContainerHeight}}" />
+      <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonXSmall.ContainerHeight}}" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Full}}" />
     </ControlTheme>
 
     <ControlTheme x:Key="MaterialPipsPagerItemTheme" TargetType="ListBoxItem">
-      <Setter Property="Width" Value="24" />
-      <Setter Property="Height" Value="24" />
+      <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+PipsPager.ItemSize}}" />
+      <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+PipsPager.ItemSize}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
       <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
@@ -22,7 +22,10 @@
             <m3:MaterialSurface Margin="2" Background="Transparent" IsHitTestVisible="False"
                                 CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Full}}"
                                 StateLayerBrush="{TemplateBinding Foreground}" />
-            <Ellipse Name="Pip" Width="6" Height="6" IsHitTestVisible="False"
+            <Ellipse Name="Pip"
+                     Width="{m3:Token {x:Static m3:MaterialTokens+Comp+PipsPager.DotSize}}"
+                     Height="{m3:Token {x:Static m3:MaterialTokens+Comp+PipsPager.DotSize}}"
+                     IsHitTestVisible="False"
                      HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{TemplateBinding Foreground}" />
             <Border Name="FocusRing" Margin="2" BorderThickness="2" IsVisible="False" IsHitTestVisible="False"
                     CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Full}}"
@@ -34,8 +37,8 @@
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
       </Style>
       <Style Selector="^:selected /template/ Ellipse#Pip">
-        <Setter Property="Width" Value="10" />
-        <Setter Property="Height" Value="10" />
+        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+PipsPager.SelectedDotSize}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+PipsPager.SelectedDotSize}}" />
       </Style>
       <Style Selector="^:disabled">
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+StandardIconButton.DisabledContentColor}}" />
@@ -60,7 +63,7 @@
                     IsVisible="{TemplateBinding IsPreviousButtonVisible}"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
               <m3:MaterialSymbol Name="PreviousPageIcon" Symbol="KeyboardArrowLeft" IsHitTestVisible="False"
-                                 m3:MaterialSymbol.DefaultSize="20" />
+                                 m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonXSmall.IconSize}}" />
             </Button>
 
             <!-- The native scroll routine reads ListBox.Scroll and measures the selected container,
@@ -85,7 +88,7 @@
                     IsVisible="{TemplateBinding IsNextButtonVisible}"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
               <m3:MaterialSymbol Name="NextPageIcon" Symbol="KeyboardArrowRight" IsHitTestVisible="False"
-                                 m3:MaterialSymbol.DefaultSize="20" />
+                                 m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonXSmall.IconSize}}" />
             </Button>
           </StackPanel>
         </ControlTemplate>

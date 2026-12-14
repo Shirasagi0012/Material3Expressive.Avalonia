@@ -233,8 +233,8 @@ IconButton 保留 `Symbol="Save"` 的专用入口。默认尺寸的继承与布�
 
 ### Compact 布局密度
 
-在桌面应用、窗口或局部视图的资源中合并下面的 `MaterialResource`，即可启用 Compact。它会调整字段、列表、部分弹层行及容器留白。
-例如，AutoCompleteBox 的短建议行从 48 DIP 降为 40 DIP，宽导航栏则通过收紧目的地之间和标题周围的空白容纳更多内容。[各组件与变体的密度行为](COMPACT_DENSITY.md)
+默认 Standard 跟随固定 Compose 基线。桌面应用可在应用、窗口或局部资源中合并下面的 `MaterialResource`，启用适合键盘和鼠标操作的 Compact。
+单行无标签字段高 32 DIP，短菜单项和建议行高 28 DIP。交互布局、字号与行高、图标和圆角一起调整，字号缩放仍能独立配置。[组件行为和自定义示例](COMPACT_DENSITY.md)
 
 ```xml
 <Grid.Resources>
@@ -248,7 +248,7 @@ IconButton 保留 `Symbol="Save"` 的专用入口。默认尺寸的继承与布�
 </Grid.Resources>
 ```
 
-ControlCatalog 的 **Color & Density** 页面可以并排查看当前和 Compact 的布局，并切换全局 Compact 密度。
+运行 `dotnet run --project src/Material3Expressive.Catalog -- --density` 可并排操作两套表单并放大文字。ControlCatalog 的 **Color & Density** 页面还可以切换全局密度。
 覆盖顺序见 [Token 与主题资源系统](ARCHITECTURE.md#token-与主题资源系统)。
 
 继续阅读 [Button](../src/Material3Expressive/Components/Button/README.md) 或

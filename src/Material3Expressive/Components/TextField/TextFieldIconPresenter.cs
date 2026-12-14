@@ -4,7 +4,7 @@ using Avalonia.Controls.Presenters;
 
 namespace Material3Expressive.Components;
 
-// Keep the Material interactive slot at 48 DIP while arranging visual content at its
+// Keep the slot's theme minimum while arranging visual content at its
 // measured size. ContentPresenter otherwise stretches a small icon child to the slot.
 internal sealed class TextFieldIconPresenter : ContentPresenter
 {

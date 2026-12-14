@@ -117,6 +117,20 @@ public sealed class ManagedFileChooserThemeTests
         Assert.False(Part<TextBox>(chooser, "FileName").IsVisible);
         Assert.False(Part<ComboBox>(chooser, "Filters").IsVisible);
         Assert.Equal(["child"], Names(files));
+        var density = new MaterialResource();
+        chooser.Resources.MergedDictionaries.Add(density);
+        var headers = Part<Grid>(chooser, "FileHeaders");
+        Assert.Equal(new Thickness(16, 0, 16, 4), headers.Margin);
+        density.Children.Add(new CompactDensityTokenSource());
+        Layout(picker);
+        var row = Row(files, "child");
+        Assert.Equal(32, row.Bounds.Height);
+        Assert.Equal(new Thickness(8, 0, 8, 4), headers.Margin);
+        Assert.Equal(headers.TranslatePoint(default, picker)!.Value.X,
+            row.Presenter!.Child!.TranslatePoint(default, picker)!.Value.X);
+        density.Children.Clear();
+        Layout(picker);
+        Assert.Equal(new Thickness(16, 0, 16, 4), headers.Margin);
         Click(picker, Row(files, "child"), count: 2);
         Click(picker, Part<Button>(chooser, "Ok"));
         var chosen = Assert.Single(await result.WaitAsync(TimeSpan.FromSeconds(3)));

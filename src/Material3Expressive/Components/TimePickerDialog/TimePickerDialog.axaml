@@ -15,9 +15,12 @@
             </m3:TooltipBox.Tooltip>
             <m3:IconButton x:Name="PART_Button" Command="{TemplateBinding Command}" CommandParameter="{TemplateBinding CommandParameter}"
                            AutomationProperties.Name="{TemplateBinding Description}">
-              <Canvas Width="24" Height="24" IsHitTestVisible="False">
-                <Path Data="{TemplateBinding IconGeometry}" Fill="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
-              </Canvas>
+              <Viewbox Width="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}"
+                       Height="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}" IsHitTestVisible="False">
+                <Canvas Width="24" Height="24">
+                  <Path Data="{TemplateBinding IconGeometry}" Fill="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+                </Canvas>
+              </Viewbox>
             </m3:IconButton>
           </m3:TooltipBox>
         </ControlTemplate>

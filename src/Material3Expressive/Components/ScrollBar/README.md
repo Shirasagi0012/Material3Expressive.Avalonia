@@ -37,6 +37,7 @@ Material 主题为原生 `Avalonia.Controls.Primitives.ScrollBar` 提供水平/�
 默认方向为垂直；横向设置 `Orientation="Horizontal"`。默认厚度 8 DIP、最小滑块长 16 DIP、
 圆角 4 DIP；厚度沿横轴、最小长度沿主轴应用。`ValueChanged`、LargeChange、滚轮、键盘、
 拖动/捕获及延迟滚动仍由原生 ScrollBar 处理。
+Compact 下厚度为 6 DIP，最小滑块长为 12 DIP，圆角为 3 DIP。
 
 颜色默认从 OnSurface 派生，普通/高亮 opacity 为 0.12 / 0.50，颜色动画为 300ms。
 悬停范围是整条 ScrollBar；拖动指针离开轨道时仍高亮，释放或取消后恢复。
@@ -75,6 +76,7 @@ ScrollViewer 决定，不由颜色反馈改变。
 控制这些值。`ThumbColor` 默认使用 Outline 并将 alpha 设为 0.7；`TrackColor` 默认透明。
 `FadeDelay` / `FadeDuration` 使用 TimeSpan，例如 `FadeDelay="0:0:0.6"`。
 普通 Style、绑定和本地值可覆盖默认配置，清除后恢复 Token。
+Compact 下只读指示宽 3 DIP，滑块最短 18 DIP，主轴两端各留 1 DIP。
 
 ## 使用限制与注意事项
 

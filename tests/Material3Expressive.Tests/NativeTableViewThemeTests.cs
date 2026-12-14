@@ -13,13 +13,63 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
+using Material3Expressive.Tokens;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class NativeTableViewThemeTests
 {
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CompactHeaderAndRowsStayAlignedAndScaleTogether(FlowDirection direction)
+    {
+        var table = CreateTable(32, new GridLength(1, GridUnitType.Star));
+        table.FlowDirection = direction;
+        var density = new MaterialResource();
+        table.Resources.MergedDictionaries.Add(density);
+        var window = Show(table);
+        try
+        {
+            var header = table.GetVisualDescendants().OfType<TableViewColumnHeader>().First();
+            var handle = Assert.Single(header.GetVisualDescendants().OfType<Thumb>());
+            var row = Assert.IsType<TableViewRow>(table.ContainerFromIndex(0));
+            var cell = GetFirstCell(row);
+            var text = Assert.IsType<TextBlock>(cell.Presenter!.Child);
+            var originalSize = text.FontSize;
+            var standardHeight = row.Bounds.Height;
+            Assert.Equal(new Thickness(6, 9, 6, 12), row.Padding);
+            Assert.Equal(row.Padding, table.FindResource("MaterialTableViewRowPadding"));
+            density.Children.Add(new CompactDensityTokenSource());
+            Layout(window);
+            Assert.Equal(26, row.Bounds.Height);
+            Assert.Equal(26, handle.Bounds.Height);
+            Assert.Equal(new Thickness(4), row.Padding);
+            Assert.Equal(new Thickness(6, 9, 6, 12), table.FindResource("MaterialTableViewRowPadding"));
+            Assert.Equal(new Thickness(4, 0), cell.Padding);
+            Assert.Equal(13, text.FontSize);
+            Assert.Equal(GetPosition(header, window).X, GetPosition(cell, window).X, 2);
+            Assert.Equal(cell.Bounds.Width, header.Bounds.Width, 2);
+            cell.Padding = new Thickness(8, 0);
+            table.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+            Layout(window);
+            Assert.Equal(16.25, text.FontSize, 2);
+            Assert.True(row.Bounds.Height >= text.Bounds.Height + 8);
+            Assert.Equal(new Thickness(8, 0), cell.Padding);
+            Assert.Equal(GetPosition(header, window).X, GetPosition(cell, window).X, 2);
+            table.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            density.Children.Clear();
+            Layout(window);
+            Assert.Equal(originalSize, text.FontSize);
+            Assert.Equal(standardHeight, row.Bounds.Height);
+            Assert.Equal(new Thickness(8, 0), cell.Padding);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void NativeSelectionAndResize_UseMaterialOnlyTemplateParts()
     {
@@ -177,18 +227,30 @@ public class NativeTableViewThemeTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void NarrowColumns_TrimDefaultTextAndHonorExplicitCellWrapping()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NarrowColumns_TrimDefaultTextAndHonorExplicitCellWrapping(bool compact)
     {
         var table = CreateTable(1, new GridLength(80));
+        if (compact)
+        {
+            table.Resources.MergedDictionaries.Add(new MaterialResource { Children = { new CompactDensityTokenSource() } });
+            table.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+        }
         var columns = table.Columns!;
         columns[0].Width = new GridLength(80);
         columns[0].Header = "Overlong column header";
-        columns[1].CellTemplate = new FuncDataTemplate<Departure>((value, _) => new TextBlock
+        columns[1].CellTemplate = new FuncDataTemplate<Departure>((value, _) =>
         {
-            Text = value!.Destination,
-            TextTrimming = TextTrimming.None,
-            TextWrapping = TextWrapping.Wrap,
+            var block = new TextBlock
+            {
+                Text = value!.Destination,
+                TextTrimming = TextTrimming.None,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            if (compact) { block.FontSize = 14; block.LineHeight = 20; }
+            return block;
         });
         table.ItemsSource = new[] { new Departure("Repeated very long destination name", 1) };
         var window = Show(table);
@@ -202,7 +264,13 @@ public class NativeTableViewThemeTests
 
             var wrapped = Assert.IsType<TextBlock>(cells[1].Presenter!.Child);
             Assert.Same(TextTrimming.None, wrapped.TextTrimming);
+            if (compact)
+            {
+                Assert.Equal(14, wrapped.FontSize);
+                Assert.Equal(20, wrapped.LineHeight);
+            }
             Assert.True(wrapped.TextLayout.TextLines.Count > 1);
+            Assert.True(row.Bounds.Height >= wrapped.Bounds.Height + row.Padding.Top + row.Padding.Bottom);
         }
         finally { window.Close(); }
     }

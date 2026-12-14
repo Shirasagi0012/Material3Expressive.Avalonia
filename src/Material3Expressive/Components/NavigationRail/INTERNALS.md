@@ -30,19 +30,20 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（v1.13.0�
 
 - `NavigationRail.axaml` 组合 MaterialSurface、header、Insets Border 和 ItemsPresenter。
   `NavigationRailLayout` 填满有限高度，标准布局的最小宽为 80 DIP，上下各留 4 DIP，项间距为 4 DIP，
-  header 到第一项的间距为 16 DIP。Compact 下默认项间距为 2 DIP，header 间距为 8 DIP。
+  header 到第一项的间距为 16 DIP。Compact 的最小宽为 52 DIP，上下留白和项间距为 2 DIP，header 间距为 8 DIP。
+  Standard 的 `ItemMinHeight` 为零，沿用上游指示器宽度作为下限。Compact 将项目下限设为 36 DIP，圆形指示器在 18 DIP 图标两侧各留 6 DIP，换成 24 DIP 图标时仍在命中区内。见 `NavigationRailDensityTests`。
   项间距由默认 `ItemsPanel` 消费。自定义面板使用其自身的布局规则。
 - `NavigationRailItemLayout` 翻译 placeIcon / placeLabelAndIcon：独立测量 icon、label、
-  动画指示器与完整 ripple 区域；保留实际 icon 尺寸推导 pill、至少 4 DIP 垂直留白、
+  动画指示器与完整 ripple 区域；保留实际 icon 尺寸推导 pill、由指示器高度与图标尺寸之差推导的垂直留白、
   受约束布局和按物理像素舍入。selected-only label 在 sizeProgress 为零时不绘制。
-- Icon presenter 将 NavigationRail.IconSize Token 24 DIP 作为 MaterialSymbol.DefaultSize 传给无显式尺寸的
+- Icon presenter 将 NavigationRail.IconSize（Standard 24、Compact 18 DIP）作为 MaterialSymbol.DefaultSize 传给无显式尺寸的
   MaterialSymbol；自定义图标仍按实际测量值布局，不通过外层尺寸属性裁限。
 - Item 的 icon/text 颜色、指示器透明度和尺寸通过共享 `SelectionIndicatorAnimation` 使用四条 `AnimatedState`。
   EffectsDefault 控制颜色与透明度，SpatialFast 控制尺寸；尺寸只下限裁到零，保留过冲。
   目标合并、反向中断与 Scope 连接由 AnimatedState 管理；不再由组件手动等帧或启动动画任务。
   detach / 模板替换释放作用域，重挂载按当前目标初始化。
   与普通 Bar 共用[布局属性和模板订阅](../NavigationBar/INTERNALS.md#共享选择动画)。Rail 自行测量与放置，并按最小宽度映射按压位置。
-- 复用共享 ripple 与状态层。MappedInteractionSource 按 token 宽度差映射 `(12, 0)`，
+- 复用共享 ripple 与状态层。MappedInteractionSource 按 token 宽度差的一半映射横坐标，
   不减去实际 pill 位置。无标签的 pill/ripple 为圆形；有标签使用 ActiveIndicatorShape。
   透明度在独立合成层处理，避免把 graphicsLayer alpha 提前量化进背景或标签画刷。
   模板布局容器使用透明背景，让整个 Item 矩形参与 hover 与点击命中，包括图标与标签之间的空隙、

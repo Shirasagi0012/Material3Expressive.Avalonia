@@ -49,7 +49,7 @@ public sealed class MenuTokenSource : ITokenSource
         [Comp.Menu.BaselineItemHeight] = 48d,
         [Comp.Menu.VerticalItemHeight] = 44d,
         [Comp.Menu.BarItemHeight] = new TokenRef(Comp.ButtonSmall.ContainerHeight),
-        [Comp.Menu.MinimumInteractiveSize] = 48d,
+        [Comp.Menu.MinimumInteractiveSize] = new TokenRef(Sys.MinimumInteractiveSize),
         [Comp.Menu.PopupItemMinimumInteractiveHeight] = new TokenRef(Comp.Menu.MinimumInteractiveSize),
         [Comp.Menu.MinItemWidth] = 112d,
         [Comp.Menu.MaxItemWidth] = 280d,

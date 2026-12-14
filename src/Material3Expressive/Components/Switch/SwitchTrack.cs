@@ -20,6 +20,22 @@ internal sealed class SwitchTrack : Decorator
         _outline = new Outline(this) { ZIndex = 1, IsHitTestVisible = false };
         VisualChildren.Add(_outline);
     }
+
+    public static readonly StyledProperty<Size> TrackSizeProperty = AvaloniaProperty.Register<SwitchTrack, Size>(nameof(TrackSize));
+    public Size TrackSize { get => GetValue(TrackSizeProperty); set => SetValue(TrackSizeProperty, value); }
+    public static readonly StyledProperty<double> TrackOutlineWidthProperty = AvaloniaProperty.Register<SwitchTrack, double>(nameof(TrackOutlineWidth));
+    public double TrackOutlineWidth { get => GetValue(TrackOutlineWidthProperty); set => SetValue(TrackOutlineWidthProperty, value); }
+    public static readonly StyledProperty<double> UnselectedHandleWidthProperty = AvaloniaProperty.Register<SwitchTrack, double>(nameof(UnselectedHandleWidth));
+    public double UnselectedHandleWidth { get => GetValue(UnselectedHandleWidthProperty); set => SetValue(UnselectedHandleWidthProperty, value); }
+    public static readonly StyledProperty<double> SelectedHandleWidthProperty = AvaloniaProperty.Register<SwitchTrack, double>(nameof(SelectedHandleWidth));
+    public double SelectedHandleWidth { get => GetValue(SelectedHandleWidthProperty); set => SetValue(SelectedHandleWidthProperty, value); }
+    public static readonly StyledProperty<double> PressedHandleWidthProperty = AvaloniaProperty.Register<SwitchTrack, double>(nameof(PressedHandleWidth));
+    public double PressedHandleWidth { get => GetValue(PressedHandleWidthProperty); set => SetValue(PressedHandleWidthProperty, value); }
+
+    internal double ThumbPathLength => TrackSize.Width - SelectedHandleWidth - (TrackSize.Height - SelectedHandleWidth) / 2;
+    // Native ToggleSwitch uses the knob panel's width as the travel between pressed endpoints.
+    internal Size KnobSize => new(Math.Max(0, ThumbPathLength - 2 * TrackOutlineWidth), TrackSize.Height);
+
     public static readonly StyledProperty<bool?> IsCheckedProperty = AvaloniaProperty.Register<SwitchTrack, bool?>(nameof(IsChecked), false);
     public bool? IsChecked { get => GetValue(IsCheckedProperty); set => SetValue(IsCheckedProperty, value); }
     public static readonly StyledProperty<SwitchColors?> ColorsProperty = AvaloniaProperty.Register<SwitchTrack, SwitchColors?>(nameof(Colors));
@@ -67,28 +83,33 @@ internal sealed class SwitchTrack : Decorator
     protected override Size MeasureOverride(Size availableSize)
     {
         UpdatePaint();
-        Child?.Measure(new Size(20, 32));
-        _outline.Measure(new Size(52, 32));
-        _focusRing?.Measure(new Size(52, 32));
-        return new Size(52, 32);
+        Child?.Measure(KnobSize);
+        _outline.Measure(TrackSize);
+        _focusRing?.Measure(TrackSize);
+        return TrackSize;
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Child is { } child)
-        {
-            // Native ToggleSwitch uses this panel's width as its drag range. The pressed
-            // Material handle moves from x=2 to x=22, hence a 20 DIP native drag range.
-            child.Arrange(new Rect(0, 0, 20, 32));
-        }
-        _outline.Arrange(new Rect(0, 0, 52, 32));
-        _focusRing?.Arrange(new Rect(0, 0, 52, 32));
+        Child?.Arrange(new Rect(KnobSize));
+        _outline.Arrange(new Rect(TrackSize));
+        _focusRing?.Arrange(new Rect(TrackSize));
         return finalSize;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == TrackSizeProperty || change.Property == TrackOutlineWidthProperty ||
+            change.Property == UnselectedHandleWidthProperty || change.Property == SelectedHandleWidthProperty ||
+            change.Property == PressedHandleWidthProperty)
+        {
+            if (Child is SwitchThumbLayout thumb) thumb.InvalidateDimensions();
+            if (_focusRing is not null) _focusRing.Corners = new CornerRadius(TrackSize.Height / 2);
+            InvalidateMeasure();
+            InvalidateVisual();
+            _outline.InvalidateVisual();
+        }
         if (change.Property == IsCheckedProperty || change.Property == IsEffectivelyEnabledProperty ||
             change.Property == ColorsProperty || change.Property.PropertyType == typeof(Color))
             UpdatePaint();
@@ -122,7 +143,7 @@ internal sealed class SwitchTrack : Decorator
         if (MaterialInteraction.GetFocusFeedback(owner) != FocusFeedback.InsetRing) return;
         if (_focusRing is null)
         {
-            _focusRing = new InsetFocusRingPresenter { Corners = new CornerRadius(16) };
+            _focusRing = new InsetFocusRingPresenter { Corners = new CornerRadius(TrackSize.Height / 2) };
             // SwitchImpl places its border outside the focus-only indication.
             VisualChildren.Add(_focusRing);
             InvalidateMeasure();
@@ -156,13 +177,17 @@ internal sealed class SwitchTrack : Decorator
     public override void Render(DrawingContext context)
     {
         // A Border's inset background is not equivalent when the outline is transparent.
-        context.DrawRectangle(new SolidColorBrush(PaintedTrack), null, new Rect(0, 0, 52, 32), 16, 16);
+        context.DrawRectangle(new SolidColorBrush(PaintedTrack), null, new RoundedRect(new Rect(TrackSize), TrackSize.Height / 2));
     }
 
     private sealed class Outline(SwitchTrack owner) : Control
     {
-        public override void Render(DrawingContext context) =>
-            context.DrawRectangle(null, new Pen(new SolidColorBrush(owner.PaintedBorder), 2),
-                new Rect(1, 1, 50, 30), 15, 15);
+        public override void Render(DrawingContext context)
+        {
+            var width = owner.TrackOutlineWidth;
+            var rect = new Rect(owner.TrackSize).Deflate(width / 2);
+            context.DrawRectangle(null, new Pen(new SolidColorBrush(owner.PaintedBorder), width),
+                new RoundedRect(rect, rect.Height / 2));
+        }
     }
 }

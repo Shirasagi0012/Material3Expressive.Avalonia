@@ -33,17 +33,17 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（v1.13.0�
 
 短栏面板直接测量按钮。目的地包装层通过内部 `IShortNavigationBarItemHost` 提供按钮和顶部占用的像素数，面板把这段空间计入内在高度，分配按钮高度时再扣除。其他模板继续按子控件原有的测量结果布局。
 
-默认高度 64 DIP，无项间距。EqualWeight 用整数除法分配等宽，余数留在逻辑末尾。
+Standard 高度下限为 64 DIP，Compact 为 44 DIP，均无项间距。EqualWeight 用整数除法分配等宽，余数留在逻辑末尾。
 Centered 按数量计算留白：1～6 项单侧比例为 30/25/20/15/10/5%，超过 6 项为零。
 先查询固有高度以统一增高，再按固有宽度扩大 Centered 项宽，最大不超过容器宽度 / 项数；
 每项增量分别执行整数 / 2 减少留白。Top/无标签的默认 intrinsic 不采用实际胶囊宽度：
 DefaultIntrinsicMeasurable 下空 ripple 槽宽度为零；Start 带标签则有显式宽度公式。
 
-Top 使用上方 6 DIP 留白，24 DIP 图标的胶囊为 56×32，图标与标签间为 8 DIP。
-Start 带标签时胶囊包住图标和标签，两侧 16 DIP、图标到标签 4 DIP、上下 8 DIP。
-Icon presenter 将 ShortNavigationBar.IconSize Token 24 DIP 作为 MaterialSymbol.DefaultSize 传给无显式尺寸的
+Standard 的 Top 使用上方 6 DIP 留白，24 DIP 图标的胶囊为 56×32，图标与标签间为 8 DIP。Compact 的 Top 上方留白为 2 DIP，18 DIP 图标的胶囊为 36×22。
+Start 带标签时胶囊包住图标和标签，图标到标签为 4 DIP，水平和垂直留白由当前指示器配置决定。
+Icon presenter 将 ShortNavigationBar.IconSize（Standard 24、Compact 18 DIP）作为 MaterialSymbol.DefaultSize 传给无显式尺寸的
 MaterialSymbol；自定义图标继续按实际尺寸布局。
-无标签仍使用 TopIconOrIconOnlyMeasurePolicy，但采用目标位置的 padding，Top/Start 胶囊高度为 32/40 DIP。
+无标签仍使用 TopIconOrIconOnlyMeasurePolicy，但采用目标位置的 padding，Top/Start 胶囊高度在 Standard 为 32/40 DIP，在 Compact 为 22/32 DIP。
 没有改成 Wide Item 的无标签圆形分支。
 
 Item 布局提供 Compose `badgeBounds()` 的上方和末端边界，供图标槽中的 BadgedBox 使用。
@@ -58,7 +58,7 @@ Item 使用 Button 的事件/命令，但 Enter 与 Space 在 KeyUp 激活；IsS
 自动化报告 TabItem、选择状态及容器，Select 只请求导航；图标语义不随标签隐藏。
 
 整个 Item 的透明布局矩形参与点击和 hover。Top 的按压偏移为
-`((itemWidth - 56 DIP) / 2, 12 DIP)`；Start 使用原始 Item 坐标，不按实际胶囊或宽图标修正。
+`((itemWidth - indicatorWidth) / 2, 12 DIP)`；Start 使用原始 Item 坐标，不按实际胶囊或宽图标修正。
 模板替换与卸载取消旧动画；内容固有尺寸失效必须通知 Bar 重新查询，不能只依赖固定槽的 DesiredSize。
 
 共享[反馈/激活边界](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)、

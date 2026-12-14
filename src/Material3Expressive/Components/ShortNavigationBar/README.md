@@ -1,6 +1,6 @@
 # ShortNavigationBar / ShortNavigationBarItem
 
-`ShortNavigationBar` 是库提供的短导航条，默认高度 64 DIP；目的地使用 `ShortNavigationBarItem`。
+`ShortNavigationBar` 是库提供的短导航条，目的地使用 `ShortNavigationBarItem`。默认最小高度在 Standard 下为 64 DIP，在 Compact 下为 44 DIP。较高的标签可撑高整栏。
 它支持顶部/起始侧图标及两种排列，与常规 [NavigationBar](../NavigationBar/README.md) 是独立入口。
 首次使用请完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 

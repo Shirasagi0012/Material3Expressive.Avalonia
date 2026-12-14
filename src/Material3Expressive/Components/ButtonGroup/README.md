@@ -92,6 +92,8 @@ This works in a native layout without a `LookaheadRoot`.
 
 `Weight` 默认为 NaN，表示按固有宽度分配；正值按权重分享剩余空间。没有有限宽度时，权重项以最小宽度
 为目标分配，和上游相同。`CompressionLimit` 限制该项被邻项压缩的最大 DIP，默认来自 Token（24 DIP）。
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下内置动作默认占高 30 DIP，普通组间距 6 DIP，
+压缩限额 12 DIP。连接按钮的间距令牌提供 1 DIP。显式排列仍按调用方设置生效。
 
 `ButtonGroupCustomItem` 的 `Content/ContentTemplate` 与 `MenuContent/MenuContentTemplate` 是两份独立内容。
 自定义内容通过 `PressSource` 显式指定实际交互控件，或通过 `InteractionSource` 观察共享交互流。

@@ -42,7 +42,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
 | `TextSelectionHandle.xaml` | [TextSelection.axaml](TextSelection.axaml) | 12.1.5 的锚点部件，手柄采用 Compose Android 轮廓 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
-| `TableView.xaml`、`TableViewRow.xaml`、`TableViewColumnHeader.xaml`、`TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 表格视口、行和列头部件，单元格保持 6,0 内边距 |
+| `TableView.xaml`、`TableViewRow.xaml`、`TableViewColumnHeader.xaml`、`TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 表格视口、行和列头部件，列头和单元格共用内容内边距 |
 
 表格以 Avalonia `12.1.5`（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的
 `src/Avalonia.Controls/TableView*.cs`、`Presenters/TableView*Presenter.cs` 和上表对应 Fluent 模板为依据。
@@ -76,8 +76,9 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   因此关闭 ListBox 的 `AutoScrollToSelectedItem`，由分页控件统一定位。默认 ListBox 和
   ScrollViewer 主题提供裁剪视口，分页模板仅启用当前轴的隐藏滚动条。
 - 固定 AndroidX 的 Wear Material3 `PageIndicator.kt` 提供圆形页点及两级内容色参考。
-  原生分页控件使用 6 DIP 与 10 DIP 区分未选和选中，并采用 `OnSurfaceVariant` 与 `Primary`。
-  导航按钮复用 Material 文字按钮，键盘焦点使用 `Secondary` 描边。
+  `Comp.PipsPager` 的未选和选中圆点在 Standard 下为 6 和 10 DIP，在 Compact 下为 4 和 8 DIP。
+  两者分别采用 `OnSurfaceVariant` 与 `Primary`。前后按钮复用 Material 文字按钮与 XSmall 图标按钮尺寸，键盘焦点使用 `Secondary` 描边。
+  切换时同时更新项的宽高，使原生列表的 `SizeChanged` 触发 `UpdatePagerSize` 重新计算可见范围。
 - `NativePipsPagerThemeTests` 与 Fluent 对照验证横竖方向、RTL、按钮、选中项及裁剪视口。
   用户缩减页数并移除选中项时，原生列表先回写 `-1`，Avalonia 12.1.5 会将选择重置到第一页。
 
@@ -118,6 +119,9 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - `NavigationPageMenuIcon` 是原生代码按名称查找的 `StreamGeometry`。导航栈根页由原生代码用它创建
   `PathIcon` 并更新自动化名称。抽屉依据原生 `:detail-is-navpage` 隐藏顶部、底部栏和紧凑开关。
   固定的 Fluent 模板在底部摆放时仍显示底栏，Material 模板在该方向也消除重复栏。
+- 两种页面的栏高都引用 `Comp.AppBar.SmallExpandedHeight`。返回按钮最小宽度取 `Sys.MinimumInteractiveSize`。
+  抽屉开关及窄栏采用 `Comp.NativePage.DrawerToggleSize`，取消交互留白时仍保留图标和开关。标题留白、返回按钮内距与展开长度取 `Comp.NativePage`。窄栏开关的实际宽高仍绑定 `CompactDrawerLength`，
+  导航栏和正文占位仍使用原生 `EffectiveBarHeight`，保留页面覆盖和安全区。
 - `NativePageNavigationThemeTests` 用 Fluent 对照原生行为，核对安全区、实际 presenter 与正文边界、
   高度断点、命令栏槽、导航及模态过渡和取消。菜单与返回的图标以 Light/Dark Skia 像素验证。
 
@@ -193,6 +197,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - 固定版本的 `src/Avalonia.Controls/TreeViewItem.cs` 用 `PART_Header` 计算滚入视口的范围，并监听
   `PART_HeaderPresenter` 的双击。`PART_ItemsPresenter` 保留原生 `ItemsPanel`，根据 `IsExpanded` 显示子节点。
 - 非聚焦的原生 `ToggleButton` 双向绑定 `IsExpanded`，消费左键手势。空节点隐藏按钮并保留图标槽宽度。
+  `Comp.TreeViewItem` 控制标题下限、文字、留白和图标槽宽。槽宽由独立容器保留，折叠和叶节点对齐。
   缩进沿用 `TreeViewItemIndentConverter` 的 16 DIP 层级步长，由 Avalonia 镜像到 RTL 的起始侧。
   方向键仍由 Avalonia 处理，LTR 和 RTL 均用右键展开、左键收起。
 - Header 单独承载选中色、状态层及禁用内容透明度。节点自身保留普通前景的原生继承，选中前景只设置在
@@ -219,6 +224,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   `CanUserEffectivelyResize`。固定版本的列头没有排序入口。
 - 列头容器与行共用默认内边距。表格自身的 `Padding` 在共同外框上生效，使两者保有相同的
   横向原点。可见滚动条使用 Material 的独立布局槽，正文保留原生滚动呈现器与手势识别器。
+  `Comp.TableViewCell.RowPadding` 同时决定调整列宽手柄的上下延伸范围。表格和树的文本样式在 Standard 下保持空值以继承原生排版，Compact 在容器上提供 BodyLarge。局部设置的字号和行高优先。
 - 列头和单元格默认复用 `Comp.TableViewCell.ContentPadding`。单元格继续使用
   `ContentControl` 的默认模板，列指定的 `CellTheme` 和 `HeaderTheme` 由 Avalonia 应用。
 
@@ -290,6 +296,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   `NotificationCard.CloseOnClick`。完全替换默认卡片主题时，自定义主题须在离场完成后设置 `IsClosed`。
 - Fluent 用顶部色条区分通知类型，Simple 用整卡颜色。Material 用 `SurfaceContainerHigh` 和
   `OnSurface`，色条分别用 `Primary`、`Tertiary`、`Secondary` 和 `Error` 表达信息、成功、警告与错误。
+- `Comp.Notification` 在管理器、卡片和内容模板中分别解析。最小高度作用于内容区，卡片还需容纳顶部色条、
+  边框和关闭按钮。原生页面、页点和通知的默认布局键由 [PrimitiveLayoutTokenSource](PrimitiveLayoutTokenSource.cs) 提供。
 
 ### 托管文件选择器模板契约
 
@@ -298,7 +306,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   `PART_Files` 是 `ListBox`，绑定原生选择集合及模式，沿用虚拟化、键盘选择和预选滚动。
   文件列表使用原生 `ScrollContentPresenter` 同步响应虚拟化面板的定位请求，滚动条仍由 Material 绘制。
   这让原生列表在打开时完整显示远离初始视口的预选行，与 12.1.5 的 Fluent 对照一致。
-- 路径、筛选器、隐藏文件、文件名和确认动作绑定原生 ViewModel。列头和列表行共用列宽，
+- 路径、筛选器、隐藏文件、文件名和确认动作绑定原生 ViewModel。列头和列表行共用列宽及 `Comp.ListItem` 的起止留白，
   由 Material 列表、输入框、选择框及按钮主题呈现。文件大小复用 Avalonia 的格式转换器。
   `StringManagedFileChooser…` 使用动态资源，应用可以替换默认英文。
 - Avalonia 可自行创建选择器窗口。选择器位于窗口的 `Content` 槽时，模板在子控件挂载前为该窗口建立
@@ -327,12 +335,12 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 - **不新增 Comp token**：按维护者 2026-10-15 决定，Fluent 资源直接引用已有 `Sys.Color.*`，
   不为本组新建 `Comp.Others.*` 键或 `ITokenSource`。理由：这些控件没有 Material3 规范取值，
-  新增 Component 层会制造没有上游依据的 API。
+  新增 Component 层会制造没有上游依据的 API。桌面密度按[决定 §42](../../../../docs/DECISIONS.md#42-compact-布局密度预设)单独处理，树节点和表格各自提供布局和排版键，颜色仍使用已有资源。
 - **不保留 Fluent 字体设置**：`Window` / `PopupRoot` / `EmbeddableControlRoot` 不再设置
   `FontFamily` / `FontSize`。Material 的 BodyLarge 基线与 Roboto 通过原生继承生效，若在这些宿主上
   设置会覆盖应用排版。已在 README 与 [Typography](../../Foundation/Typography/README.md) 说明。
 - **不保留 Fluent 专有默认值**：`HeaderedContentControl.Padding`、`Label.Padding`（均为 3）不搬入。
-  `TableViewCell.Padding`（6,0）保留，用于默认列头与单元格内容的对齐。
+  `TableViewCell.Padding` 在 Standard 中保留 6,0，Compact 取 4,0，用于默认列头与单元格内容的对齐。
 - **选择色复用 TextField**：`SelectableTextBlock.SelectionBrush` 取 `Comp.FilledTextField.SelectionColor`
   （`Primary` 40% alpha），与 TextField 一致，而不是新增 sys 选择色。
 - **`TopLevel.SystemBarColor` 不设 Token**：该属性类型是 `SolidColorBrush?`，而 Token 解析结果是

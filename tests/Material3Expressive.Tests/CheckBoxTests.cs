@@ -10,7 +10,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -187,7 +186,7 @@ public class CheckBoxTests
     {
         box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 240, Height = 160 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new Material3Expressive.Styles.MaterialTheme());
         window.Content = new Grid { Children = { box } };
         window.Show(); window.UpdateLayout(); return window;
     }

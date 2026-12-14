@@ -108,7 +108,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   显式尺寸位于默认约束外，内容按自身约束测量。TrailingLabel 通过主题绑定留白 Token，RTL 使用现有逻辑布局镜像。
 
 - 维护者批准原生 MenuFlyout 采用 Vertical / Baseline 两套 ControlTheme，Standard / Vibrant 用附加属性切换，原生选择、定位、焦点和关闭行为保留。
-- 显式 Compact 将原生 Vertical 弹层、子菜单及独立 Expressive 弹层短行的交互下限调为 44 DIP。Standard 逐跳引用原有的 `Comp.Menu.MinimumInteractiveSize`；Baseline、菜单栏及未放入弹层的独立行沿用各自的尺寸。辅助文字和图标按内容增高。
+- [Compact](../../../../docs/DECISIONS.md#42-compact-布局密度预设) 将 Baseline、Vertical、独立项与菜单栏的单行容器下限调为 28 DIP。Vertical 弹层和级联子菜单仍按 `PopupItemMinimumInteractiveHeight` → `Comp.Menu.MinimumInteractiveSize` → `Sys.MinimumInteractiveSize` 逐跳解析。独立 Expressive 项和菜单栏直接使用菜单交互键。辅助文字、大图标和显式留白继续参与测量。
 - 原生主菜单及子菜单的自绘阴影和平台阴影提示均关闭。这项已确认适配针对平台矩形阴影与圆角不匹配，独立 DropdownMenu 继续采用窗口内 Material 阴影。
 - 共享弹层、输入、轮廓和动画契约见 [DECISIONS.md](../../../../docs/DECISIONS.md)。
 - 菜单栏的公开 `MaterialMenuBarItemTheme` 名称仍待维护者确认，可选容器式菜单栏也处于未实现提议阶段。
@@ -118,6 +118,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
 
 ## 4. 验证入口
 
+- `PopupMenuDensityTests` 覆盖开着弹层切换密度、局部交互下限、菜单栏级联、相邻行命中及键盘操作。
 - `NativeMenuLayoutTokenTests` 覆盖原生和独立项的 Token 更新、Popup 与子菜单重开、局部资源、
   样式优先级及尾图标尺寸。`native-menu-layout` 覆盖四种入口、LTR/RTL、深色、支持内容、显式留白、
   窄宽度及按压释放。无外层宽度约束时，Core 的 fillMaxWidth 会填满约束范围，本地按内容收缩。

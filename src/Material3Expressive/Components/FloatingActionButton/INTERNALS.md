@@ -42,6 +42,11 @@ IsChecked/CheckedProgress/CheckedChangeRequested 与 AnimatedVisible。
 默认 TokenSource 保存基线和引用关系，主题绑定随当前消费位置、资源替换、主题与挂载更新；
 组件及布局没有 TokenResolver 或 Defaults 工厂回退。
 
+普通 FAB 对应 `FloatingActionButton.kt` 的 Baseline `defaultMinSize` 与三档 `sizeIn`。
+两条模板绑定分别选择 `ContainerWidth` 和 `ContainerHeight`，由 `FabLayout` 分轴取整、应用显式尺寸约束，
+最后预留最小交互空间。原先自定义 `ContainerHeight` 会同时改动宽度，现在只影响高度。
+工具栏继续用单一边长，Extended 的尺寸由 `ExtendedFabLayout` 处理，Toggle 继续使用进度函数。
+
 Toggle 的三个公开函数属性是完整配置值。主题 `FabProgressFunctionConverter` 从动态端点组装函数，
 保持 Float lerp 与 Oklab 颜色运算；闭合圆角仍在组装时由闭合容器尺寸除以二。
 动画只更新 CheckedProgress，Refresh 读取函数结果写入 Surface 以及只读 IconSize / IconColor。
@@ -175,7 +180,7 @@ Avalonia / Avalonia.Skia 12.1.5 对应提交 `5825bf8c66fba0c11e67c980d8ece64445
 [FloatingActionButtonTests](../../../../tests/Material3Expressive.Tests/FloatingActionButtonTests.cs) 覆盖尺寸、
 显隐、状态请求/automation、颜色角色、图标绑定、整数放置、受限菜单焦点、detach / reattach。
 [FloatingActionButtonTokenConfigurationTests](../../../../tests/Material3Expressive.Tests/FloatingActionButtonTokenConfigurationTests.cs)
-补充无文字的动态 Token、条件主题优先级、整函数覆盖、资源/主题替换和重挂载检查。
+覆盖普通 FAB 的分轴尺寸、显式约束与密度切换恢复，以及动态 Token、条件主题优先级、整函数覆盖、资源/主题替换和重挂载。
 [Avalonia 用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/FloatingActionButtonCases.cs)与
 [Compose 用例](../../../../tests/VisualParity/reference/src/main/kotlin/cases/FloatingActionButtonCases.kt)
 覆盖四尺寸/内容重载、主题、约束、RTL、elevation、输入、展开/反向、Toggle、菜单增项和显隐。

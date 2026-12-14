@@ -160,6 +160,9 @@ private void ChangeFavorite(object? sender, IconCheckedChangeEventArgs e) =>
 
 Small 的外层默认至少 48×48，Uniform 容器 40×40；XS 的主题默认 Width 使用所选宽度、Height 为 32。
 其他尺寸按各自容器边长布局；留白不扩大鼠标点击区域。
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下五档 Uniform 容器边长为 24、28、36、48、64 DIP，
+对应图标为 16、18、20、24、32 DIP。Small 的 Narrow、Uniform、Wide 宽度依次为 24、28、36 DIP，
+外层最小宽度为 28 DIP。XS 保留独立的显式宽高约束。
 `Width`/`Height`、`MinWidth`/`MinHeight` 保留显式约束；未设置的公开 `MinWidth`/`MinHeight` 为 0，
 不要据其推断默认容器尺寸，需要布局读数时看实际 `Bounds`。
 

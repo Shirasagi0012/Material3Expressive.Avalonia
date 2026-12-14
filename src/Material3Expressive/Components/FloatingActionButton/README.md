@@ -31,6 +31,15 @@ Large 36 DIP，`MaterialSymbol.DefaultSize` 提示由图标实现消费，显式
 | Medium | 80 × 80 DIP | 80 DIP | 28 DIP |
 | Large | 96 × 96 DIP | 96 DIP | 36 DIP |
 
+上表为 Standard。[Compact](../../../../docs/COMPACT_DENSITY.md) 下按 Small、Default、Medium、Large 排序，
+普通 FAB 边长为 32、40、48、56 DIP，Extended 高度为 36、40、48、56 DIP，
+图标为 18、20、24、28 DIP。菜单项最小高为 36 DIP，关闭按钮为 40 DIP。
+
+普通 FAB 的默认最小宽高可分开覆盖。例如只设置 `MaterialTokens.Comp.FabMedium.ContainerWidth`，
+Medium 的高度仍跟随当前密度。Default、Small、Medium、Large 分别使用 `FabBaseline`、`FabSmall`、
+`FabMedium`、`FabLarge` 的 `ContainerWidth` 和 `ContainerHeight`。显式 `Width`、`Height` 或正的
+`MinWidth`、`MinHeight` 优先于对应轴的默认值，内容与最小交互空间也会影响最终占位。
+
 尺寸用 `Size`，不是普通 Button 的尺寸 class。图标槽的默认尺寸由主题绑定到
 `MaterialSymbol.DefaultSize`；Large 使用独立的 `MaterialTokens.Comp.FabLarge.ContentIconSize`，
 保留 Composable 的 36 DIP 修正，原始 `IconSize` Token 仍为 32 DIP。
@@ -137,11 +146,11 @@ private void OnActionToggleRequested(object? sender,
 ```
 
 菜单是内联布局，不是 Popup。Items 保持源顺序、从底部开始显示；Button / ButtonTemplate 是独立槽。
-菜单项 Icon / IconTemplate 的图标默认尺寸为 24 DIP。
+菜单项 Icon / IconTemplate 的图标在 Standard 下为 24 DIP，在 Compact 下为 18 DIP。
 受限高度下只滚动条目，按钮固定，收起期间关闭列表滚动输入；展开时从按钮 Tab / Down 可移入首个可见条目。
 
 Toggle 的动画读数为 `CheckedProgress`、`IconSize` 和 `IconColor`。Icon / IconTemplate 存在时使用图标槽，
-否则仍显示 Content。图标槽默认尺寸按 Default/Medium/Large 固定为 24/28/36 DIP，不跟随动画尺寸；
+否则仍显示 Content。图标槽按 Default/Medium/Large 分别取 Standard 的 24/28/36 DIP 或 Compact 的 20/24/28 DIP，不跟随动画尺寸；
 如需图标随进度变化，可显式绑定 `IconSize` 到图标宽高，并将 `IconColor`（Color）经 Avalonia
 `ColorToBrushConverter` 转为画刷。任意 Content 不会自动获得该动画绑定。
 
@@ -184,7 +193,7 @@ ContainerColor / ContainerSize / ContainerCornerRadius 接受完整进度函数�
 两项规格恢复后再执行当前目标；null 不表示切换到另一套默认动画。Extended 的间距和尺寸、菜单的布局与 motion 通过主题直接进入内部部件属性，
 不要求为每个内部参数新增公开控件属性。Medium / Large Extended 的实际图文间距覆盖入口为
 `ExtendedFabMedium.ContentIconLabelSpace` / `ExtendedFabLarge.ContentIconLabelSpace`，原始
-`IconLabelSpace` Token 保持 16/20 DIP，默认实际间距保持 12/16 DIP。
+`IconLabelSpace` Token 在 Standard 下为 16/20 DIP。实际间距在 Standard 下为 12/16 DIP，在 Compact 下为 8/10 DIP。
 
 ## 使用边界
 

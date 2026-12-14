@@ -212,6 +212,15 @@
         <ControlTemplate>
           <m3:FabVisibilityLayout>
             <m3:FabLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}" HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}">
+              <m3:FabLayout.ContainerMinWidth>
+                <MultiBinding Priority="Template" Converter="{x:Static m3:FabSizeDefaultConverter.Instance}">
+                  <ReflectionBinding Path="Size" RelativeSource="{RelativeSource TemplatedParent}"/>
+                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FabBaseline.ContainerWidth}"/>
+                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FabSmall.ContainerWidth}"/>
+                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FabMedium.ContainerWidth}"/>
+                  <m3:Token Key="{x:Static m3:MaterialTokens+Comp+FabLarge.ContainerWidth}"/>
+                </MultiBinding>
+              </m3:FabLayout.ContainerMinWidth>
               <m3:FabLayout.ContainerMinSize>
                 <MultiBinding Priority="Template" Converter="{x:Static m3:FabSizeDefaultConverter.Instance}">
                   <ReflectionBinding Path="Size" RelativeSource="{RelativeSource TemplatedParent}"/>

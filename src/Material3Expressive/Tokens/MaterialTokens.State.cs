@@ -6,6 +6,9 @@ public static partial class MaterialTokens
 {
     public static partial class Sys
     {
+        /// <summary>Default minimum layout for interactive controls, in DIP. Explicit MaterialInteractiveSize.Minimum takes precedence.</summary>
+        public static readonly MaterialTokenKey<double> MinimumInteractiveSize = new("md.sys.minimum-interactive-size");
+
         /// <summary>
         /// <c>md.sys.state.*</c> — shared state-layer opacities (§7.4). These are system-level
         /// tokens, deliberately NOT per-component slots: interactive templates set

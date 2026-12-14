@@ -117,7 +117,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **事件流模型**：`MaterialInteractionSource` 提供 UI 线程上的配对事件流，结束事件引用开始对象，订阅从后续事件开始。`MaterialInteractionController` 将原生输入接入该流，通过内部 `IInteractionPresenter` 读取呈现参数并通知绘制。组件独立维护形状、高度等收集状态，源替换和模板重建的生命周期见各组件内部契约。
 - **状态层与波纹**：状态层按存活顺序选择交互，并以开始对象身份判断动画重启，同类型的新交互也会重新启动动画。波纹动画独立持有子生命周期，按压释放与取消时执行平滑淡出。
 - **焦点环机制**：`MaterialInteraction.FocusFeedback` 提供透明度与内缩焦点环两种模式，独立呈现器负责动画与四角不等圆角绘制。Surface / Switch 切换模式时重建 indication；CheckBox / RadioButton / ListItem 更新同一 ripple 配置，保留活动反馈。配置与缓存契约见 [Interaction](../src/Material3Expressive/Foundation/Interaction/README.md)。
-- **最小交互留白**：通过 `MaterialInteractiveSize.Minimum` 建立可继承的布局环境，为触摸与无障碍操作预留外层空间，不强行扩张绘制边界。自定义内容使用 `MinimumInteractiveComponent`，布局后的子树可经 `MaterialInteractiveSize.TryGetAlignmentLines` 读取左、上对齐线。
+- **最小交互留白**：`Sys.MinimumInteractiveSize` 在 Standard 下为 48 DIP，在 [Compact](COMPACT_DENSITY.md) 下为 28 DIP。已有组件键通过 `TokenRef` 取默认值。直接使用共享下限的布局在消费点绑定默认尺寸，以免遮住祖先显式设置的 `MaterialInteractiveSize.Minimum`（含 0）。该下限预留布局空间，绘制边界由内容决定。自定义内容使用 `MinimumInteractiveComponent`，布局后的子树可经 `MaterialInteractiveSize.TryGetAlignmentLines` 读取左、上对齐线。
 
 ---
 

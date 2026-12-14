@@ -115,6 +115,9 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 
 三种面板的默认手柄都可以独立使用。外观尺寸由 `HandleWidth` / `HandleHeight` 指定，
 默认 32 × 4 DIP，上下各预留 22 DIP。`Width` / `Height` 设置包含留白的外框。
+启用 [Compact](../../../../docs/COMPACT_DENSITY.md) 时，面板默认最大宽度为 512 DIP，
+手柄为 28 × 4 DIP，`Padding` 上下各 12 DIP，Scaffold 的 `SheetPeekHeight` 默认 36 DIP。
+手柄和正文的实际测量高度共同决定展开位置。应用设置的 `Padding`、`SheetMaxWidth` 和 `SheetPeekHeight` 优先。
 在模板中可以直接复用这套留白与本地化描述，设置颜色或形状：
 
 ```xml

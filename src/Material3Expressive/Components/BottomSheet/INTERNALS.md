@@ -19,6 +19,8 @@ Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。两端 commonMain `BottomSheet
 纵向 padding，再提供本地化描述，内部 Box 指定首选尺寸。`BottomSheetDragHandle` 将颜色、
 显式形状与默认圆角交给同一个 MaterialSurface，自动化包围盒读取该表面。三种面板沿用
 BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供操作。
+预留空间由 `Comp.BottomSheet.DragHandlePadding` 通过手柄自身的 Padding 提供。Compact 缩短该空间和
+Scaffold 的默认 peek，展开锚点与正文占位仍根据实际测量同步。手势阈值、窗口 Insets 和回退动画参数独立于密度。
 
 ## 2. 关键机制与架构契约
 

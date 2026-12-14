@@ -155,7 +155,9 @@
                                     <m3:IconButton Name="PART_ModeToggle" Padding="0" Theme="{StaticResource MaterialStandardIconButtonTheme}"
                                                    MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}"
                                                    Height="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}">
-                                        <m3:MaterialIcon Width="24" Height="24" Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}">
+                                        <m3:MaterialIcon Width="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}"
+                                                         Height="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}"
+                                                         Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}">
                                             <m3:MaterialIcon.Styles>
                                                 <Style Selector="m3|MaterialIcon"><Setter Property="Source" Value="{DynamicResource MaterialDateEditIcon}" /></Style>
                                                 <Style Selector="m3|MaterialIcon.input"><Setter Property="Source" Value="{DynamicResource MaterialDateDateRangeIcon}" /></Style>

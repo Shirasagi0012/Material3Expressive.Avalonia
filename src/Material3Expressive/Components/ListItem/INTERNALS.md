@@ -28,6 +28,7 @@ Avalonia Measure 的无限约束承担常见内容固有尺寸需求，不另建
 
 Side presenter 的最小交互环境为 `max(0, inheritedMinimum - start/endPadding - spacing)`，默认 20；
 该值从呈现位置向槽内容传播，支持动态祖先环境和 Padding 更新。
+Compact 沿用同一公式，默认得到 28 - 8 - 6 = 14 DIP。行高、侧槽间距、上下留白和 Auto 对齐阈值均从当前资源作用域计算，字号放大或内容换行时允许继续增高。
 RTL 由模板布局镜像；CornerRadius 是物理角，默认六状态及分组只使用左右对称值。
 
 颜色优先级：disabled > dragged > selected > default，六个颜色轨道属于同一个 Transition。
@@ -116,5 +117,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 固定两仓的 ListItem.kt 中，headlineContent 重载以 `LegacyListItem` 对应。独立 ContentControl 保留非交互语义，MaterialSurface 处理 tonal 与 shadow elevation，外观取 CornerNone。五槽内容、模板和颜色与新行共享 Avalonia 属性。leading 仅提供颜色，排版沿用调用处。
 
 LegacyListItemLayout 保留两次判定。先取侧槽最小固有宽度并以剩余宽度测 supporting，高度超过 30 sp 参与预测内边距；正式测量顺序为 leading、trailing、headline、supporting、overline。最终分类使用实际首末基线，尺寸和位置按分类独立计算。两侧各 16 DIP，侧槽自身各留 16 DIP。两行以内垂直留 8 DIP 并分别居中，三行留 12 DIP 并顶部对齐。无限宽返回内容总宽。
+上述留白取自 `Comp.ListItem.Legacy*`。Compact 的水平留白、侧槽间距和两类垂直留白分别为 8、6、4、6 DIP。估算与正式测量均先合计双侧留白再取整，排列时单独取整起始侧。
+侧槽的 `Padding` 由模板优先级的绑定提供。测量读取呈现器的实际留白，局部值或绑定在密度切换后仍然有效。
 
 Avalonia 没有 Compose 的独立固有尺寸协议。固定尺寸和普通控件通过宽度无界的预测量取值，直接 TextBlock 通过 Unicode 断行和已塑形文本范围取得不可分段宽度；自定义嵌套布局独立重写 Compose minIntrinsicWidth 时的对应行为未经验证。普通文本、显式基线、动态槽、紧约束、RTL、阴影和 tonal 覆盖见 LegacyListItemTests 和双端 legacy-list-item。

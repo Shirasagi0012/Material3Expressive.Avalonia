@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
     <Styles.Resources>
+        <!-- Retain the original resource for application templates that reference it directly. -->
         <Thickness x:Key="MaterialTableViewRowPadding">6,9,6,12</Thickness>
 
         <ControlTheme x:Key="MaterialTableViewScrollViewerTheme" TargetType="ScrollViewer">
@@ -14,7 +15,7 @@
                                  Keeping it outside the body viewport pins it on the Y axis. -->
                             <Border DockPanel.Dock="Top"
                                     ClipToBounds="True"
-                                    Padding="{StaticResource MaterialTableViewRowPadding}"
+                                    Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+TableViewCell.RowPadding}}"
                                     Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
                                 <TableViewColumnHeadersPresenter />
                             </Border>
@@ -44,6 +45,7 @@
         </ControlTheme>
 
         <ControlTheme x:Key="{x:Type TableView}" TargetType="TableView">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TableViewCell.TextStyle}}" />
             <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}" />
             <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
             <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OutlineVariant}}" />
@@ -82,7 +84,7 @@
         <ControlTheme x:Key="{x:Type TableViewRow}" TargetType="TableViewRow">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="{StaticResource MaterialTableViewRowPadding}" />
+            <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TableViewCell.RowPadding}}" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Background="{TemplateBinding Background}"
@@ -137,9 +139,14 @@
                                           Padding="{TemplateBinding Padding}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
-                        <Thumb Name="PART_Resizer" Width="12" Margin="0,-9,-6,-12"
+                        <Thumb Name="PART_Resizer" Width="12"
                                HorizontalAlignment="Right" Cursor="SizeWestEast"
                                IsEnabled="{Binding Column?.CanUserEffectivelyResize, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=False}">
+                            <Thumb.Margin>
+                                <MultiBinding Priority="Template" Converter="{x:Static m3:TableViewConverters.ResizerMargin}">
+                                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+TableViewCell.RowPadding}" />
+                                </MultiBinding>
+                            </Thumb.Margin>
                             <Thumb.Template>
                                 <ControlTemplate>
                                     <Border Background="Transparent">

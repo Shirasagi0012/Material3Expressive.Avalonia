@@ -12,13 +12,66 @@ using Avalonia.Automation.Provider;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
+using Material3Expressive.Tokens;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class ListItemTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactSegmentedRowKeepsNestedSelectionAndGrowsForWrappedText(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var check = new CheckBox();
+        var toggle = new ToggleSwitch();
+        var item = new SegmentedListItem
+        {
+            Content = "Sync", LeadingContent = check, TrailingContent = toggle,
+            InteractionMode = ListItemInteractionMode.MultipleSelection,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+        };
+        var density = new MaterialResource();
+        item.Resources.MergedDictionaries.Add(density);
+        var window = Show(item);
+        try
+        {
+            Assert.Equal(56, item.Bounds.Height);
+            density.Children.Add(new CompactDensityTokenSource());
+            window.UpdateLayout();
+            Assert.Equal(32, item.Bounds.Height);
+            Assert.Equal(new Thickness(8, 4), item.Padding);
+            Assert.Equal(14, MaterialInteractiveSize.GetMinimum(check));
+            Assert.Equal(14, MaterialInteractiveSize.GetMinimum(toggle));
+            var requests = 0;
+            item.CheckedChangeRequested += (_, _) => requests++;
+            Click(check, window);
+            Assert.True(check.IsChecked);
+            Assert.Equal(0, requests);
+            item.Width = 160;
+            item.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+            var supporting = new TextBlock { Text = "Synchronize all folders", TextWrapping = TextWrapping.Wrap };
+            item.SupportingContent = supporting;
+            window.UpdateLayout();
+            Assert.True(supporting.TextLayout.TextLines.Count > 1);
+            Assert.True(item.Bounds.Height >= supporting.Bounds.Height + 8 + 22);
+            MaterialInteractiveSize.SetMinimum(item, 52);
+            item.Padding = new Thickness(10, 6);
+            window.UpdateLayout();
+            Assert.Equal(36, MaterialInteractiveSize.GetMinimum(check));
+            Assert.True(item.Bounds.Height >= 52);
+            density.Children.Clear();
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(10, 6), item.Padding);
+            Assert.Equal(30, MaterialInteractiveSize.GetMinimum(check));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("chip")] [InlineData("fab")] [InlineData("slider")] [InlineData("range")]
     [InlineData("segmented")]

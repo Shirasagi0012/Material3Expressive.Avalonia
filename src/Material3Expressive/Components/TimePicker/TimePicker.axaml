@@ -42,15 +42,16 @@
       </Style>
       <!-- SideControlItem grows horizontally for longer localized labels. -->
       <Style Selector="^.side-control /template/ m3|ButtonLayout">
-        <Setter Property="ContainerMinWidth" Value="40" />
-        <Setter Property="ContainerMinHeight" Value="40" />
-        <Setter Property="MinimumInteractiveSize" Value="48" />
-        <Setter Property="m3:MaterialInteractiveSize.Minimum" Value="48" />
+        <Setter Property="ContainerMinWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.SideControlButtonSize}}" />
+        <Setter Property="ContainerMinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.SideControlButtonSize}}" />
+        <Setter Property="MinimumInteractiveSize" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.SideControlTargetSize}}" />
+        <Setter Property="m3:MaterialInteractiveSize.Minimum" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.SideControlTargetSize}}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
       </Style>
       <Style Selector="^.side-control /template/ m3|MaterialSurface#PART_Container">
-        <Setter Property="MinWidth" Value="40" /><Setter Property="Height" Value="40" />
+        <Setter Property="MinWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.SideControlButtonSize}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.SideControlButtonSize}}" />
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="MaterialTimeInputSelectorTheme" TargetType="Button" BasedOn="{StaticResource MaterialTimeSelectorTheme}">

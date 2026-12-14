@@ -28,6 +28,7 @@ public sealed class NativePickerTokenSource : ITokenSource
         [Comp.NativePicker.ActionPadding] = new Thickness(8),
         [Comp.NativeCalendarDatePicker.MinimumWidth] = 280.0d,
         [Comp.NativeCalendarDatePicker.OpenButtonMinimumWidth] = 48.0d,
+        [Comp.NativeCalendarDatePicker.OpenButtonIconSize] = 20d,
         [Comp.NativeCalendar.ContentWidth] = 336.0d,
         [Comp.NativeCalendar.ContentMargin] = new Thickness(12),
         [Comp.NativeCalendar.HeaderHeight] = 48.0d,

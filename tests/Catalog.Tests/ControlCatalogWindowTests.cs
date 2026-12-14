@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -13,6 +14,54 @@ namespace Catalog.Tests;
 
 public sealed class ControlCatalogWindowTests
 {
+    [AvaloniaFact]
+    public void Global_density_switch_updates_existing_editors_and_keeps_the_local_preview_compact()
+    {
+        var environment = Assert.IsType<ControlCatalog.App>(Application.Current).Environment;
+        var original = environment.IsCompactDensity;
+        var window = new ControlCatalog.MainWindow(environment, "foundation.theme-color") { Width = 1440 };
+        try
+        {
+            environment.IsCompactDensity = false;
+            window.Show();
+            Flush();
+            var page = window.FindDescendantOfType<ThemeAndColorPage>()!;
+            var check = page.FindControl<CheckBox>("GlobalCompactCheck")!;
+            var current = page.FindControl<ContentControl>("CurrentPreview")!;
+            var compact = page.FindControl<ContentControl>("CompactPreview")!;
+            var editor = current.FindDescendantOfType<TextBox>()!;
+            var local = compact.FindDescendantOfType<TextBox>()!;
+            var standardHeight = editor.Bounds.Height;
+            var compactHeight = local.Bounds.Height;
+            Assert.True(compactHeight > 0 && compactHeight < standardHeight);
+            editor.Text = "Project A";
+            check.IsChecked = true;
+            Flush();
+            Assert.True(environment.IsCompactDensity);
+            Assert.Equal(compactHeight, editor.Bounds.Height);
+            Assert.Equal(compactHeight, local.Bounds.Height);
+            Assert.Same(editor, current.FindDescendantOfType<TextBox>());
+
+            environment.IsCompactDensity = false;
+            Flush();
+            Assert.False(check.IsChecked);
+            Assert.Equal(standardHeight, editor.Bounds.Height);
+            Assert.Equal(compactHeight, local.Bounds.Height);
+            Assert.Equal("Project A", editor.Text);
+
+            void Flush()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+            }
+        }
+        finally
+        {
+            window.Close();
+            environment.IsCompactDensity = original;
+        }
+    }
+
     [AvaloniaFact]
     public void Search_opens_the_color_page_and_both_contrast_pickers_update_the_same_environment()
     {

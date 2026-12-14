@@ -28,6 +28,9 @@ internal sealed class CheckBoxIndicator : Control
     public static readonly StyledProperty<double> IndicatorSizeProperty =
         AvaloniaProperty.Register<CheckBoxIndicator, double>(nameof(IndicatorSize), 20);
     public double IndicatorSize { get => GetValue(IndicatorSizeProperty); set => SetValue(IndicatorSizeProperty, value); }
+    public static readonly StyledProperty<double> StateLayerSizeProperty =
+        AvaloniaProperty.Register<CheckBoxIndicator, double>(nameof(StateLayerSize));
+    public double StateLayerSize { get => GetValue(StateLayerSizeProperty); set => SetValue(StateLayerSizeProperty, value); }
 
     static CheckBoxIndicator()
     {
@@ -114,7 +117,7 @@ internal sealed class CheckBoxIndicator : Control
         {
             var interaction = MaterialInteraction.GetOrCreate(owner);
             interaction.IsRippleBounded = false;
-            interaction.RippleRadius = 20;
+            interaction.RippleRadius = StateLayerSize / 2;
             _interaction = interaction;
             interaction.ConnectSource(InteractionSource ?? _localSource);
         }
@@ -165,6 +168,8 @@ internal sealed class CheckBoxIndicator : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == StateLayerSizeProperty && _interaction is not null)
+            _interaction.RippleRadius = StateLayerSize / 2;
         if (change.Property == InteractionSourceProperty && _interaction is { } interaction)
         {
             interaction.ConnectSource(InteractionSource ?? _localSource);

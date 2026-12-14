@@ -146,10 +146,7 @@ public sealed class NavigationSuite : Decorator
         {
             var bar = new ShortNavigationBar();
             if (kind == SuiteType.NavigationBar)
-            {
-                bar.MinHeight = NavigationSuiteScaffoldDefaults.TallNavigationBarHeight;
                 bar.Classes.Add("suite-traditional");
-            }
             navigation = _itemsHost = bar;
         }
         else

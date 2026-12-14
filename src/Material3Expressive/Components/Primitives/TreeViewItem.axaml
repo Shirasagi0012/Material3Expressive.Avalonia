@@ -26,8 +26,8 @@
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.ExtraSmall}}" />
-            <Setter Property="MinHeight" Value="40" />
-            <Setter Property="Padding" Value="0,4,12,4" />
+            <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TreeViewItem.HeaderMinHeight}}" />
+            <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TreeViewItem.HeaderPadding}}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
                 <ControlTemplate>
@@ -45,20 +45,23 @@
                                         Background="{Binding #PART_HeaderPresenter.Foreground}"
                                         CornerRadius="{TemplateBinding CornerRadius}"
                                         Opacity="0" IsHitTestVisible="False" />
-                                <Grid Name="PART_Header" ColumnDefinitions="36,*">
+                                <Grid Name="PART_Header" ColumnDefinitions="Auto,*">
                                     <Grid.Margin>
                                         <MultiBinding Converter="{x:Static converters:TreeViewItemIndentConverter.Instance}">
                                             <Binding Path="Level" RelativeSource="{RelativeSource TemplatedParent}" />
                                             <DynamicResource ResourceKey="MaterialTreeViewItemIndent" />
                                         </MultiBinding>
                                     </Grid.Margin>
-                                    <ToggleButton Name="PART_ExpandCollapseChevron"
-                                                  Theme="{StaticResource MaterialTreeViewChevronTheme}"
-                                                  Width="24" Height="24"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  Focusable="False"
-                                                  Foreground="{Binding #PART_HeaderPresenter.Foreground}"
-                                                  IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                                    <!-- Keep the same slot on leaves even when the button is hidden. -->
+                                    <Border Width="{m3:Token {x:Static m3:MaterialTokens+Comp+TreeViewItem.ChevronSlotWidth}}">
+                                        <ToggleButton Name="PART_ExpandCollapseChevron"
+                                                      Theme="{StaticResource MaterialTreeViewChevronTheme}"
+                                                      Width="24" Height="24"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Focusable="False"
+                                                      Foreground="{Binding #PART_HeaderPresenter.Foreground}"
+                                                      IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                                    </Border>
                                     <ContentPresenter Name="PART_HeaderPresenter"
                                                       Grid.Column="1" Background="Transparent"
                                                       Content="{TemplateBinding Header}"

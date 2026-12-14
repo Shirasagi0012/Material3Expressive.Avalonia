@@ -13,7 +13,18 @@ internal sealed class TimeSideControlLayout : Panel
     protected override AutomationPeer OnCreateAutomationPeer() => new TimePeriodGroupPeer(this);
 
     // SideControlColumn lets localized AM/PM labels and the application toggle grow in width.
-    internal const double TapTargetSize = 48;
+    internal static readonly StyledProperty<double> TapTargetSizeProperty =
+        AvaloniaProperty.Register<TimeSideControlLayout, double>(nameof(TapTargetSize), 48);
+    internal static readonly StyledProperty<double> ButtonSizeProperty =
+        AvaloniaProperty.Register<TimeSideControlLayout, double>(nameof(ButtonSize), 40);
+    internal double TapTargetSize => GetValue(TapTargetSizeProperty);
+    internal double ButtonSize => GetValue(ButtonSizeProperty);
+
+    static TimeSideControlLayout()
+    {
+        AffectsMeasure<TimeSideControlLayout>(TapTargetSizeProperty);
+        AffectsArrange<TimeSideControlLayout>(ButtonSizeProperty);
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -38,12 +49,12 @@ internal sealed class TimeSideControlLayout : Panel
         {
             var child = Children[i];
             var childWidth = MathUtils.DipToPx(child.DesiredSize.Width, scale);
-            // Place the 40dp AM/PM visuals at 0 and 48, the 24dp switch at 104
-            // (96 in 24-hour mode). Round only after accounting for the tap target.
+            // Align the first period's visual with the top of the fields. Standard
+            // gives -4, 44, 92 DIP. In 24h mode the icon center is 2¼ targets down.
             var y = Children.Count switch
             {
-                3 => MathUtils.DipToPx(i switch { 0 => -4, 1 => 44, _ => 92 }, scale),
-                1 => MathUtils.DipToPx(84, scale),
+                3 => MathUtils.DipToPx(i * TapTargetSize - (TapTargetSize - ButtonSize) / 2, scale),
+                1 => MathUtils.DipToPx(TapTargetSize * 1.75, scale),
                 _ => (height - Children.Count * size) / 2 + i * size
             };
             child.Arrange(new Rect((width - childWidth) / 2 / scale, y / scale, childWidth / scale, size / scale));

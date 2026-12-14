@@ -30,22 +30,22 @@ RowColumnMeasurePolicy 与 Arrangement.SpacedAligned。
 
 ## 布局与动画不变量
 
-- 模板组合 MaterialSurface、物理 Insets 和 ItemsPresenter。有限宽度默认填满，默认高度 80 DIP；
+- 模板组合 MaterialSurface、物理 Insets 和 ItemsPresenter。有限宽度默认填满，高度下限在 Standard 为 80 DIP，在 Compact 为 48 DIP。
   `TonalElevation` 使用入口的 Level0，未将生成 Token 中未使用的 Level2 代入入口。
   Surface 保留累积 tonal elevation 及仅对主题 Surface 色施加 tint 的规则。
-- NavigationBarItem 等权分配扣除 8 DIP 间距后的宽度，按上游 float 权重舍入，将余数逐个分给前面的项。
+- NavigationBarItem 等权分配扣除 ItemSpacing 后的宽度，按上游 float 权重舍入，将余数逐个分给前面的项。
   数据模板生成的 Item 使用同样的布局。其他内容保留普通 Row 内容的无权重测量，居中排列在交叉轴上。
 - ItemLayout 翻译独立 icon / label / indicator / ripple 测量及 placeIcon / placeLabelAndIcon。
-  胶囊尺寸由实际 icon 尺寸加 Token padding 推导；纯图标项也使用 32 DIP 指示器高度。
-  指示器选择动画从中心扩展。选中态标签与 icon 的组合居中，最少保留 4 DIP 垂直 padding；
+  胶囊尺寸由实际 icon 尺寸加 Token padding 推导，纯图标项使用同一高度。
+  指示器选择动画从中心扩展。选中态标签与 icon 的组合居中，垂直留白下限取指示器高度与图标尺寸之差的一半。
   selected-only 标签随 icon 移动并淡入，尺寸进度为零时不绘制。
-- Icon presenter 将 NavigationBar.IconSize Token 24 DIP 作为 MaterialSymbol.DefaultSize 传给无显式尺寸的
+- Icon presenter 将 NavigationBar.IconSize（Standard 24、Compact 18 DIP）作为 MaterialSymbol.DefaultSize 传给无显式尺寸的
   MaterialSymbol；显式尺寸和自定义图标布局不受槽约束。
 - icon/text 颜色与指示器 alpha 使用 DefaultEffects，尺寸使用 FastSpatial；保留 spring 过冲。
   通过共享 `SelectionIndicatorAnimation` 使用四条 `AnimatedState`，目标合并、中断与 Scope 连接由 AnimatedState 管理。
   detach 和模板替换释放作用域，重挂载按当前选中/禁用状态初始化。
 - 整个 Item 矩形参与输入，包括胶囊与标签的空隙；反馈只在胶囊区域绘制。
-  复用已有共享交互控制器，按实际 Item 宽度与 Token 指示器宽度映射 `((itemWidth − 56) / 2, 12)`。
+  复用已有共享交互控制器，按实际 Item 宽度与 Token 指示器宽度映射 `((itemWidth − indicatorWidth) / 2, 12)`。
   这一偏移不由实际 ripple 位置、实际 icon 尺寸或标签位置反算。
 - 状态颜色及 LabelMedium TextStyle 保留动态 System Token 引用，禁用色按 0.38 alpha 派生。
   容器 contentColorFor 角色匹配与未知色的父级 Foreground 回退使用 Foundation 的共享绑定，

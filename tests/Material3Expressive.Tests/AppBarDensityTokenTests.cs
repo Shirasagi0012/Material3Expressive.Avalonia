@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -13,6 +14,76 @@ namespace Material3Expressive.Tests;
 
 public sealed class AppBarDensityTokenTests
 {
+    [AvaloniaTheory]
+    [InlineData("small", 64, 44)]
+    [InlineData("medium", 112, 76)]
+    [InlineData("large", 152, 88)]
+    [InlineData("mediumFlexible", 112, 76)]
+    [InlineData("largeFlexible", 120, 84)]
+    public void CompactTopBarRecomputesTheScrollRangeAndHonorsLocalHeight(string variant, double standard, double compact)
+    {
+        using var clock = new MotionTestClockScope();
+        TopAppBar bar = variant switch
+        {
+            "medium" => new MediumTopAppBar(),
+            "large" => new LargeTopAppBar(),
+            "mediumFlexible" => new MediumFlexibleTopAppBar(),
+            "largeFlexible" => new LargeFlexibleTopAppBar(),
+            _ => new TopAppBar()
+        };
+        var behavior = new TopAppBarScrollBehavior(TopAppBarScrollMode.ExitUntilCollapsed);
+        bar.ScrollBehavior = behavior;
+        bar.Title = "Editor";
+        var density = new MaterialResource();
+        bar.Resources.MergedDictionaries.Add(density);
+        var window = Show(bar);
+        Assert.Equal(standard, bar.Bounds.Height);
+        density.Children.Add(new CompactDensityTokenSource());
+        window.UpdateLayout();
+        Assert.Equal(compact, bar.Bounds.Height);
+        Assert.Equal((variant == "small" ? 0 : 44) - compact, behavior.State.HeightOffsetLimit);
+        bar.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+        window.UpdateLayout();
+        var collapsed = variant == "small" ? 0 : 44;
+        var title = bar.GetVisualDescendants().OfType<AppBarTopRow>().Last(row => row.IsVisible).Title;
+        Assert.Equal(Math.Max(compact, collapsed + title.DesiredSize.Height), bar.Bounds.Height);
+        Assert.Equal(collapsed - bar.Bounds.Height, behavior.State.HeightOffsetLimit);
+        behavior.State.HeightOffset = behavior.State.HeightOffsetLimit;
+        window.UpdateLayout();
+        Assert.Equal(variant == "small" ? 0 : 44, bar.Bounds.Height);
+        behavior.State.HeightOffset = 0;
+        bar.ExpandedHeight = 120;
+        window.UpdateLayout();
+        Assert.Equal(120, bar.Bounds.Height);
+        density.Children.Clear();
+        window.UpdateLayout();
+        Assert.Equal(120, bar.Bounds.Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 80, 48)]
+    [InlineData(true, 64, 44)]
+    public void CompactBottomBarRecomputesItsExtentOutsideTheInsets(bool flexible, double standard, double compact)
+    {
+        using var clock = new MotionTestClockScope();
+        BottomAppBar bar = flexible ? new FlexibleBottomAppBar() : new BottomAppBar();
+        bar.WindowInsets = new Thickness(0, 0, 0, 7);
+        bar.ScrollBehavior = new BottomAppBarScrollBehavior();
+        bar.Items.Add(new IconButton());
+        var density = new MaterialResource();
+        bar.Resources.MergedDictionaries.Add(density);
+        var window = Show(bar);
+        Assert.Equal(standard + 7, bar.Bounds.Height);
+        density.Children.Add(new CompactDensityTokenSource());
+        window.UpdateLayout();
+        Assert.Equal(compact + 7, bar.Bounds.Height);
+        Assert.Equal(-(compact + 7), bar.ScrollBehavior.State.HeightOffsetLimit);
+        bar.ExpandedHeight = 69;
+        window.UpdateLayout();
+        Assert.Equal(76, bar.Bounds.Height);
+        Assert.Equal(-76, bar.ScrollBehavior.State.HeightOffsetLimit);
+    }
+
     [AvaloniaFact]
     public void TopTitleInsets_UpdateMeasuredAndArrangedTitle()
     {

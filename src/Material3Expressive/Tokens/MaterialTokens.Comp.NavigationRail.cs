@@ -14,6 +14,7 @@ public static partial class MaterialTokens
         {
             public static readonly MaterialTokenKey<double> VerticalPadding = new("md.comp.navigation-rail.vertical-padding");
             public static readonly MaterialTokenKey<double> ItemSpacing = new("md.comp.navigation-rail.item-spacing");
+            public static readonly MaterialTokenKey<double> ItemMinHeight = new("md.comp.navigation-rail.item.min-height");
             public static readonly MaterialTokenKey<double> HeaderItemSpacing = new("md.comp.navigation-rail.header-item-spacing");
             public static readonly MaterialTokenKey<double> IndicatorLabelSpacing = new("md.comp.navigation-rail.indicator-label-spacing");
             public static readonly MaterialTokenKey<Foundation.Motion.SpringSpec> EffectsAnimation = new("md.comp.navigation-rail.effects-animation");

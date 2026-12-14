@@ -1,19 +1,110 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Tokens;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class LegacyListItemTests
 {
+    [AvaloniaFact]
+    public void SidePadding_RespectsLocalValuesAndBindingsAcrossDensityChanges()
+    {
+        var row = new LegacyListItem { Content = "Sync", LeadingContent = "A", TrailingContent = "B" };
+        var density = new MaterialResource();
+        row.Resources.MergedDictionaries.Add(density);
+        var window = DialogTests.Show(row);
+        try
+        {
+            var slots = row.GetTemplateDescendants().OfType<ContentPresenter>();
+            var leading = slots.Single(p => p.Name == "PART_LeadingContent");
+            var trailing = slots.Single(p => p.Name == "PART_TrailingContent");
+            Assert.Equal(new Thickness(0, 0, 16, 0), leading.Padding);
+            Assert.Equal(new Thickness(16, 0, 0, 0), trailing.Padding);
+            var source = new Border { Padding = new Thickness(7, 0, 0, 0) };
+            leading.Padding = new Thickness(9);
+            using (trailing.Bind(ContentPresenter.PaddingProperty, source.GetObservable(Border.PaddingProperty)))
+            {
+                window.UpdateLayout();
+                Assert.Equal(new Thickness(9), leading.Padding);
+                Assert.Equal(source.Padding, trailing.Padding);
+                density.Children.Add(new CompactDensityTokenSource());
+                window.UpdateLayout();
+                Assert.Equal(new Thickness(9), leading.Padding);
+                Assert.Equal(source.Padding, trailing.Padding);
+                source.Padding = new Thickness(11, 0, 0, 0);
+                density.Children.Clear();
+                window.UpdateLayout();
+                Assert.Equal(new Thickness(9), leading.Padding);
+                Assert.Equal(source.Padding, trailing.Padding);
+            }
+            leading.ClearValue(ContentPresenter.PaddingProperty);
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(0, 0, 16, 0), leading.Padding);
+            Assert.Equal(new Thickness(16, 0, 0, 0), trailing.Padding);
+            density.Children.Add(new CompactDensityTokenSource());
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(0, 0, 6, 0), leading.Padding);
+            Assert.Equal(new Thickness(6, 0, 0, 0), trailing.Padding);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactRowsUseTheirOwnSideGapsAndThreeLineInsets(bool rtl)
+    {
+        var leading = new Border { Width = 18, Height = 18 };
+        var title = new TextBlock { Text = "Sync" };
+        var row = new LegacyListItem
+        {
+            Width = 220, Content = title, LeadingContent = leading,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+        };
+        var density = new MaterialResource();
+        row.Resources.MergedDictionaries.Add(density);
+        var window = DialogTests.Show(row);
+        try
+        {
+            // TextBlock counter-mirrors its glyphs. Measure from the logical start of the text.
+            double TitleStart() => title.TranslatePoint(new Point(rtl ? title.Bounds.Width : 0, 0), row)!.Value.X;
+            Assert.Equal(56, row.Bounds.Height);
+            density.Children.Add(new CompactDensityTokenSource());
+            window.UpdateLayout();
+            Assert.Equal(32, row.Bounds.Height);
+            Assert.Equal(32, TitleStart());
+            Assert.Equal(13, title.FontSize);
+            row.SupportingContent = "All folders";
+            window.UpdateLayout();
+            Assert.Equal(44, row.Bounds.Height);
+            row.OverlineContent = "Account";
+            window.UpdateLayout();
+            Assert.Equal(60, row.Bounds.Height);
+            Assert.Equal(6, leading.TranslatePoint(default, row)!.Value.Y);
+            row.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+            window.UpdateLayout();
+            Assert.True(row.Bounds.Height > 60);
+            row.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            density.Children.Clear();
+            window.UpdateLayout();
+            Assert.Equal(88, row.Bounds.Height);
+            Assert.Equal(12, leading.TranslatePoint(default, row)!.Value.Y);
+            Assert.Equal(50, TitleStart());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

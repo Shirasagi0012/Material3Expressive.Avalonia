@@ -17,7 +17,7 @@
 
 本地数据使用 `ItemsSource`。异步数据使用原生 `AsyncPopulator`，回调接收查询文本和取消令牌。
 `IsTextCompletionEnabled` 控制行内文字补全，`MaxDropDownHeight` 可限制建议弹层的高度。
-启用 Compact 的作用域内，短建议行的最小高度为 40 DIP。较高的候选内容仍可撑高建议行。
+启用 Compact 时，输入框最小高度为 32 DIP，短建议行最小高度为 28 DIP。放大字号或使用较高的候选内容时，建议行会按内容增高。
 
 ## 内容槽与定制
 

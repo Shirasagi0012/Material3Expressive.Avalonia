@@ -19,6 +19,42 @@ namespace Material3Expressive.Tests;
 public class PopupMenuDensityTests
 {
     [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CompactRetainsExplicitSizesAndReflowsSupportingText(FlowDirection direction)
+    {
+        using var clock = new MotionTestClockScope();
+        var heading = new DropdownMenuGroupLabel { Content = "Edit" };
+        var icon = new Border { Width = 22, Height = 30 };
+        var row = new MenuItem { Header = "Open", Icon = icon, Items = { new MenuItem { Header = "Child" } } };
+        var baseline = new DropdownMenuItem { Content = "Copy", Padding = new Thickness(10, 8), MinHeight = 42 };
+        var scope = new StackPanel { FlowDirection = direction, Children = { heading, row, baseline } };
+        var resources = new MaterialResource();
+        resources.Children.Add(new CompactDensityTokenSource());
+        scope.Resources.MergedDictionaries.Add(resources);
+        var window = DialogTests.Show(scope);
+        try
+        {
+            Settle(window, clock);
+            Assert.Equal(new Size(96, 24), heading.Bounds.Size);
+            Assert.Equal(new Thickness(8, 0, 4, 0), heading.Padding);
+            Assert.Equal(new Thickness(10, 8), baseline.Padding);
+            Assert.Equal(42, baseline.Bounds.Height);
+            Assert.Equal(new Size(22, 30), icon.Bounds.Size);
+            Assert.Equal(38, row.Bounds.Height);
+            var arrow = row.GetVisualDescendants().OfType<Viewbox>().Single(v => v.Name == "PART_Chevron");
+            Assert.Equal(new Size(18, 18), arrow.Bounds.Size);
+            double CenterX(Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, 0), window)!.Value.X;
+            Assert.Equal(direction == FlowDirection.LeftToRight, CenterX(icon) < CenterX(arrow));
+            MenuAppearance.SetSupportingText(row, "Details");
+            Settle(window, clock);
+            Assert.True(row.Bounds.Height > 38);
+            Assert.Equal(new Thickness(2, 1), row.Margin);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData("flyout")]
     [InlineData("material")]
     [InlineData("context")]
@@ -64,8 +100,13 @@ public class PopupMenuDensityTests
 
             resources.Children.Add(new CompactDensityTokenSource());
             Settle(window, clock);
-            AssertRows(presenter, rows, kind == "baseline" ? 48 : 44, surfaceHeight, kind == "baseline" ? 5 : 6, 264);
-            if (kind == "baseline") return;
+            if (kind != "baseline")
+            {
+                AssertRows(presenter, rows, 54, 28, 4, 264);
+                anchor.Resources.Remove(Comp.Menu.MinimumInteractiveSize);
+                Settle(window, clock);
+            }
+            AssertRows(presenter, rows, 28, 28, 9, kind == "baseline" ? 276 : 264);
 
             var action = -1;
             for (var index = 1; index <= 2; index++)
@@ -109,14 +150,15 @@ public class PopupMenuDensityTests
     }
 
     [AvaloniaFact]
-    public void ExpressiveDefaultsApplyWithinIndependentPopupsAndMenuBarSubmenus()
+    public void CompactReflowsStandaloneItemsPopupsAndMenuBarSubmenus()
     {
         using var clock = new MotionTestClockScope();
         var anchor = new Button { Content = "Open" };
         var standaloneNative = new MenuItem { Header = "Inline native" };
         var standalone = new CheckableDropdownMenuItem { Content = "Inline expressive" };
         var leaf = new MenuItem { Header = "Leaf" };
-        var top = new MenuItem { Header = "File", Items = { leaf } };
+        var branch = new MenuItem { Header = "Branch", Items = { leaf } };
+        var top = new MenuItem { Header = "File", Items = { branch } };
         var menuBar = new Menu { Items = { top } };
         var simple = new DropdownMenuItem { Content = "Simple", LeadingIcon = new Border { Width = 20, Height = 20 } };
         var checkable = new CheckableDropdownMenuItem { Content = "Check" };
@@ -143,7 +185,8 @@ public class PopupMenuDensityTests
         {
             simple.Theme = (ControlTheme)window.FindResource("MaterialExpressiveDropdownMenuItemTheme")!;
             var barChrome = Chrome(top);
-            var barMinimumWidth = barChrome.MinimumContainerWidth;
+            Assert.Equal(48, barChrome.MinimumContainerWidth);
+            Assert.Equal(48, top.Bounds.Height);
             dropdown.IsOpen = true;
             Settle(window, clock);
             Assert.Equal(48, simple.Bounds.Height);
@@ -153,23 +196,36 @@ public class PopupMenuDensityTests
             Assert.True(supportingHeight > 48);
             resources.Children.Add(new CompactDensityTokenSource());
             Settle(window, clock);
-            Assert.Equal(44, simple.Bounds.Height);
-            Assert.Equal(44, checkable.Bounds.Height);
-            Assert.Equal(supportingHeight, selectable.Bounds.Height);
+            Assert.Equal(28, simple.Bounds.Height);
+            Assert.Equal(28, checkable.Bounds.Height);
+            Assert.Equal(6, simple.LeadingSpacing);
+            Assert.Equal(new Thickness(8, 4), simple.Padding);
+            Assert.True(selectable.Bounds.Height > 28 && selectable.Bounds.Height < supportingHeight);
             Assert.Equal(FlowDirection.RightToLeft, selectable.FlowDirection);
-            Assert.Equal(48, baseline.Bounds.Height);
-            Assert.Equal(48, standalone.Bounds.Height);
-            Assert.Equal(48, standaloneNative.Bounds.Height);
-            Assert.Equal(barMinimumWidth, barChrome.MinimumContainerWidth);
-            Assert.Equal(48, barChrome.MinimumInteractiveHeight);
-            Assert.Equal(40, barChrome.MinimumContainerHeight);
+            Assert.Equal(28, baseline.Bounds.Height);
+            Assert.Equal(28, standalone.Bounds.Height);
+            Assert.Equal(28, standaloneNative.Bounds.Height);
+            Assert.Equal(28, barChrome.MinimumContainerWidth);
+            Assert.Equal(28, barChrome.MinimumInteractiveHeight);
+            Assert.Equal(28, barChrome.MinimumContainerHeight);
+            Assert.Equal(28, top.Bounds.Height);
+            Assert.Equal(28, menuBar.Bounds.Height);
 
             dropdown.IsOpen = false;
             Settle(window, clock);
             top.IsSubMenuOpen = true;
             Settle(window, clock);
+            Assert.Equal(28, branch.Bounds.Height);
+            branch.IsSubMenuOpen = true;
+            Settle(window, clock);
             Assert.Contains(leaf.GetVisualAncestors(), ancestor => ancestor is OverlayPopupHost or PopupRoot);
-            Assert.Equal(44, leaf.Bounds.Height);
+            Assert.Equal(28, leaf.Bounds.Height);
+            resources.Children.Clear();
+            Settle(window, clock);
+            Assert.Equal(48, leaf.Bounds.Height);
+            Assert.Equal(48, branch.Bounds.Height);
+            Assert.Equal(48, top.Bounds.Height);
+            Assert.Equal(48, standalone.Bounds.Height);
         }
         finally { window.Close(); }
     }

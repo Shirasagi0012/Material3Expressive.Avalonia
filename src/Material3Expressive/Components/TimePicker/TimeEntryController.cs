@@ -347,7 +347,8 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                     });
                     BindDimension(separator, Control.HeightProperty, fieldHeight);
                     // Preserve the original integer division for the baseline and odd heights.
-                    BindDimension(separator, TextBlock.PaddingProperty, x => new Thickness(0, Math.Truncate((x[0] - 64) / 2), 0, 0), fieldHeight);
+                    BindDimension(separator, TextBlock.PaddingProperty, x => new Thickness(0, Math.Truncate((x[0] - x[1]) / 2), 0, 0),
+                        fieldHeight, Comp.TimePicker.SeparatorLineHeight);
                     separator.Classes.Add("time-separator");
                     numbers.Children.Add(separator);
                 }
@@ -358,6 +359,8 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             {
                 var side = new TimeSideControlLayout { VerticalAlignment = VerticalAlignment.Top };
                 BindDimension(side, Control.HeightProperty, Comp.TimePicker.SideControlHeight);
+                BindDimension(side, TimeSideControlLayout.TapTargetSizeProperty, Comp.TimePicker.SideControlTargetSize);
+                BindDimension(side, TimeSideControlLayout.ButtonSizeProperty, Comp.TimePicker.SideControlButtonSize);
                 if (!Is24Hour)
                     for (int i = 0; i < 2; i++)
                     {

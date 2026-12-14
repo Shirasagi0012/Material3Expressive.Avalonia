@@ -82,6 +82,9 @@ XS 虽然尺寸 Token 为 32，固定上游 helper 内部仍保留 40 DIP 最小
 子按钮默认最小宽 48 DIP，父级整体预留至少 48 DIP 交互布局空间，不给两个子区分别额外加留白。
 所有尺寸标签默认 LabelLarge。`Spacing` 默认 2 DIP，RTL 会镜像两槽。
 
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下 XS 与 Small 仍共用 Small 高度下限，五档实际最小高为 30/30/36/48/64 DIP。
+子按钮最小宽度和整体交互下限均为 28 DIP，两槽间距为 1 DIP。
+
 主副区都使用原生 `Content`/`ContentTemplate`，并消费共享的 `MaterialButton.Icon` / `IconTemplate`。
 有图标时进入对应图标槽，未设置图标时沿用普通内容路径。Leading 尺寸为 20/20/24/32/40 DIP，
 Trailing 为 22/22/26/38/50 DIP（XS/S/M/L/XL）；XS 标签间距为 4 DIP，其余跟随相应 Button Token。

@@ -30,6 +30,43 @@ namespace Material3Expressive.Tests;
 
 public sealed class ExpanderThemeTests
 {
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CompactHeaderAndExpandedBodyRespondToDensityAndFontScale(FlowDirection direction)
+    {
+        var content = new Border { Height = 40 };
+        var expander = new Expander { Width = 152, Header = "Details", Content = content, IsExpanded = true, FlowDirection = direction };
+        var density = new MaterialResource();
+        expander.Resources.MergedDictionaries.Add(density);
+        var (window, _) = Show(expander);
+        try
+        {
+            var header = Header(expander);
+            Assert.Equal(56, header.Bounds.Height);
+            density.Children.Add(new CompactDensityTokenSource());
+            Draw(window);
+            Assert.Equal(32, header.Bounds.Height);
+            Assert.Equal(new Thickness(8, 4), header.Padding);
+            Assert.Equal(new Size(18, 18), Chevron(expander).Bounds.Size);
+            Assert.Equal(13, HeaderText(expander).FontSize);
+            Assert.Equal(136, content.Bounds.Width);
+            Assert.Equal(72, expander.Bounds.Height);
+            expander.Padding = new Thickness(12, 0);
+            expander.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+            Draw(window);
+            Assert.Equal(16.25, HeaderText(expander).FontSize, 2);
+            Assert.True(header.Bounds.Height >= HeaderText(expander).Bounds.Height + 8);
+            Assert.Equal(128, content.Bounds.Width);
+            density.Children.Clear();
+            expander.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            Draw(window);
+            Assert.Equal(56, header.Bounds.Height);
+            Assert.Equal(128, content.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ImplicitTheme_IsAListItemHeaderWithoutContainer()
     {

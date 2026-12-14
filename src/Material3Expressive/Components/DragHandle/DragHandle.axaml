@@ -1,6 +1,9 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <Styles.Resources>
+    <ControlTheme x:Key="{x:Type m3:PaneExpansionDragHandle}" TargetType="m3:PaneExpansionDragHandle">
+      <Setter Property="MinTouchTargetSize" Value="{m3:Token {x:Static m3:MaterialTokens+Sys.MinimumInteractiveSize}}" />
+    </ControlTheme>
     <ControlTheme x:Key="{x:Type m3:DragHandlePresenter}" TargetType="m3:DragHandlePresenter">
       <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
       <Setter Property="ClipToBounds" Value="False" />

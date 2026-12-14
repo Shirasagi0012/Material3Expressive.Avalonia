@@ -9,7 +9,7 @@ namespace Material3Expressive.Components;
 public enum TabRowVariant { Primary, Secondary, Legacy }
 public enum TabContentLayout { Stacked, Leading, Custom }
 
-/// <summary>A tab's start-relative layout, in DIP. ContentWidth excludes the 16 DIP text padding on each side.</summary>
+/// <summary>A tab's start-relative layout, in DIP. ContentWidth excludes the text padding on each side.</summary>
 public readonly record struct TabPosition(double Left, double Width, double ContentWidth)
 {
     public double Right => Left + Width;

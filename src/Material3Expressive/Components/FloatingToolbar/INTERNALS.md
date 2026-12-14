@@ -45,11 +45,10 @@ pseudoclass、elevation、测量及排列使用同一 presence 规则；收起�
 [Compact](../../../../docs/DECISIONS.md#42-compact-布局密度预设)通过 `MainAxisLeadingSpace` 和
 `MainAxisTrailingSpace` 将两端默认留白由 8 调整为 4 DIP。Standard 从对应的
 `ContainerLeadingSpace` 和 `ContainerTrailingSpace` 动态引用，两轴仍能读到旧键的覆写。
-两套模板共用有效 Padding。交叉轴使用既有容器键，自定义 Shape 分支也在主轴使用这两个容器键，
-以免改变自定义路径对操作区的裁剪。FAB 仍使用 56/80 DIP 的展开和收起尺寸。
+两套模板共用有效 Padding。Compact 的交叉轴留白为 6 DIP，普通容器最小尺寸为 40 DIP。自定义 Shape 分支在主轴也使用交叉轴留白。FAB 展开和收起尺寸在 Standard 下为 56/80 DIP，在 Compact 下为 40/52 DIP。外层布局保留收起时的交叉轴尺寸。
 
 IconButton/FAB 最小交互留白通过内部对齐读数聚合；普通两侧槽使用 FastSpatial，
-`minimumInteractiveBalancedPadding` 使用 DefaultEffects。48 DIP 分配和补齐两轴留白的确认范围见
+`minimumInteractiveBalancedPadding` 使用 DefaultEffects。Standard 的 48 DIP 分配和补齐两轴留白的确认范围见
 [共享决定](../../../../docs/DECISIONS.md#6-最小交互布局与工具栏对齐读数)。
 
 ## 滚动、焦点与生命周期不变量

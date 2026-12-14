@@ -28,6 +28,12 @@ internal sealed class RadioButtonIndicator : Control
     public static readonly StyledProperty<double> IndicatorSizeProperty =
         AvaloniaProperty.Register<RadioButtonIndicator, double>(nameof(IndicatorSize), 20);
     public double IndicatorSize { get => GetValue(IndicatorSizeProperty); set => SetValue(IndicatorSizeProperty, value); }
+    public static readonly StyledProperty<double> StateLayerSizeProperty =
+        AvaloniaProperty.Register<RadioButtonIndicator, double>(nameof(StateLayerSize));
+    public double StateLayerSize { get => GetValue(StateLayerSizeProperty); set => SetValue(StateLayerSizeProperty, value); }
+    public static readonly StyledProperty<double> SelectedDotRadiusProperty =
+        AvaloniaProperty.Register<RadioButtonIndicator, double>(nameof(SelectedDotRadius));
+    public double SelectedDotRadius { get => GetValue(SelectedDotRadiusProperty); set => SetValue(SelectedDotRadiusProperty, value); }
 
     static RadioButtonIndicator()
     {
@@ -61,7 +67,7 @@ internal sealed class RadioButtonIndicator : Control
     private bool _pending, _colorsEnabled;
     internal float DotRadius { get; private set; }
     internal Color PaintedColor { get; private set; }
-    private float RadiusTarget => IsChecked == true ? 6 : 0;
+    private float RadiusTarget => IsChecked == true ? (float)SelectedDotRadius : 0;
     private Color ColorTarget => (IsEffectivelyEnabled, IsChecked == true) switch
     {
         (true, true) => Colors?.SelectedColor ?? SelectedColor,
@@ -78,7 +84,7 @@ internal sealed class RadioButtonIndicator : Control
         {
             var interaction = MaterialInteraction.GetOrCreate(owner);
             interaction.IsRippleBounded = false;
-            interaction.RippleRadius = 20;
+            interaction.RippleRadius = StateLayerSize / 2;
             _interaction = interaction;
             interaction.ConnectSource(InteractionSource ?? _localSource);
         }
@@ -104,12 +110,14 @@ internal sealed class RadioButtonIndicator : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == StateLayerSizeProperty && _interaction is not null)
+            _interaction.RippleRadius = StateLayerSize / 2;
         if (change.Property == InteractionSourceProperty && _interaction is { } interaction)
         {
             interaction.ConnectSource(InteractionSource ?? _localSource);
             interaction.ResetSourceIndication();
         }
-        if (change.Property == DotAnimationProperty || change.Property == ColorAnimationProperty ||
+        if (change.Property == SelectedDotRadiusProperty || change.Property == DotAnimationProperty || change.Property == ColorAnimationProperty ||
             change.Property == IsCheckedProperty || change.Property == IsEffectivelyEnabledProperty ||
             change.Property == ColorsProperty || change.Property.PropertyType == typeof(Color)) UpdateTargets();
     }

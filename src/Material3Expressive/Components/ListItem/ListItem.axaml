@@ -24,14 +24,29 @@
                                      OneLineHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.OneLineHeight}}"
                                      TwoLineHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.TwoLineHeight}}"
                                      ThreeLineHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.ThreeLineHeight}}"
+                                     HorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.LegacyHorizontalPadding}}"
+                                     VerticalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.LegacyVerticalPadding}}"
+                                     ThreeLineVerticalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.LegacyThreeLineVerticalPadding}}"
                                      FontScale="{m3:Token {x:Static m3:MaterialTokens+Sys+TypeScale.FontScale}}">
               <ContentPresenter x:Name="PART_LeadingContent" Content="{TemplateBinding LeadingContent}" ContentTemplate="{TemplateBinding LeadingContentTemplate}"
-                                Foreground="{TemplateBinding LeadingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}" Padding="0,0,16,0"
-                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+                                Foreground="{TemplateBinding LeadingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}"
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap">
+                <ContentPresenter.Padding>
+                  <MultiBinding Priority="Template" Converter="{x:Static m3:ListItemThemeConverters.LeadingPadding}">
+                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ListItem.LegacyInternalSpacing}" />
+                  </MultiBinding>
+                </ContentPresenter.Padding>
+              </ContentPresenter>
               <ContentPresenter x:Name="PART_TrailingContent" Content="{TemplateBinding TrailingContent}" ContentTemplate="{TemplateBinding TrailingContentTemplate}"
-                                Foreground="{TemplateBinding TrailingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}" Padding="16,0,0,0"
+                                Foreground="{TemplateBinding TrailingContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}"
                                 m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.TrailingTextStyle}}"
-                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap"/>
+                                HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap">
+                <ContentPresenter.Padding>
+                  <MultiBinding Priority="Template" Converter="{x:Static m3:ListItemThemeConverters.TrailingPadding}">
+                    <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ListItem.LegacyInternalSpacing}" />
+                  </MultiBinding>
+                </ContentPresenter.Padding>
+              </ContentPresenter>
               <ContentPresenter x:Name="PART_OverlineContent" Content="{TemplateBinding OverlineContent}" ContentTemplate="{TemplateBinding OverlineContentTemplate}"
                                 Foreground="{TemplateBinding OverlineContentColor, Converter={x:Static m3:ListItemThemeConverters.Brush}}"
                                 m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.OverlineTextStyle}}"

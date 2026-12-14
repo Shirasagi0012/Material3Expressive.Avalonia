@@ -102,7 +102,8 @@ Snackbar 也可独立使用，其 `Content`、`Action`、`DismissAction` 各有�
 默认消息为 BodyMedium、动作为 LabelLarge，标准关闭图标使用固定 Core 的 Close 路径。
 全局调整见[主题与 Token 接入](../../../../docs/GETTING_STARTED.md#主题与定制)。
 
-普通单行默认高 48 DIP，多行文字至少 68 DIP，最终尺寸仍受内容与约束影响。
+普通单行默认高 48 DIP，多行文字至少 68 DIP。[Compact](../../../../docs/COMPACT_DENSITY.md) 下对应为 36 和 48 DIP，
+数据入口外侧留白为 8 DIP，关闭按钮的容器为 28 DIP。最终尺寸仍受内容与约束影响。
 默认使用固定基线的 Legacy 布局。普通 TextBlock 自动提供首末基线；复杂自定义消息或动作可以在槽根发布实际基线：
 
 ```csharp

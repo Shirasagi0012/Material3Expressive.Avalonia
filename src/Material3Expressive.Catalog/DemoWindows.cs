@@ -37,7 +37,7 @@ internal static class DemoWindows
     public static readonly ClickHandler Carousel = Register("--carousel", () => new CarouselDemo());
 
     public static readonly ClickHandler InsetFocusRing = Show(() => new InsetFocusRingDemo());
-    public static readonly ClickHandler CompactDensity = Show(() => new CompactDensityDemo());
+    public static readonly ClickHandler CompactDensity = Register("--density", () => new CompactDensityDemo());
     public static readonly ClickHandler SearchBar = Show(() => new SearchBarDemo());
     public static readonly ClickHandler NavigationDrawer = Show(() => new NavigationDrawerDemo());
     public static readonly ClickHandler ButtonGroup = Show(() => new ButtonGroupDemo());

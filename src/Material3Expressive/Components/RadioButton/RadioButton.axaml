@@ -18,8 +18,12 @@
           <m3:SelectionRowLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
                                  IndicatorPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
             <m3:MaterialSurface x:Name="PART_IndicatorSurface" Background="Transparent"
-                                StateLayerBrush="{TemplateBinding Foreground}" CornerRadius="0" FocusRingCornerRadius="12" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
+                                StateLayerBrush="{TemplateBinding Foreground}" CornerRadius="0"
+                                FocusRingCornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.FocusRingCornerRadius}}"
+                                Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
               <m3:RadioButtonIndicator IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
+                  StateLayerSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.StateLayerSize}}"
+                  SelectedDotRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.SelectedDotRadius}}"
                   DotAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.DotAnimation}}"
                   ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.ColorAnimation}}"
                   x:Name="PART_Indicator" IsChecked="{TemplateBinding IsChecked}"
@@ -55,6 +59,7 @@
           <m3:SelectionDisplayLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
                                      Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorPadding}}">
               <m3:RadioButtonIndicator IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.IndicatorSize}}"
+                  SelectedDotRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.SelectedDotRadius}}"
                   DotAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.DotAnimation}}"
                   ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+RadioButton.ColorAnimation}}"
                   x:Name="PART_Indicator" IsChecked="{TemplateBinding IsChecked}"

@@ -43,6 +43,8 @@ source 替换、重挂、退出清理沿用现有 DropdownMenu 生命周期。
 与普通 defaults 不同的槽：Filled disabledLabelColor 为不透明 OnSurface，Filled/Outlined disabled
 prefix/suffix 为 OnSurface @ 0.38，复用同语义的 DisabledSupportingColor token。其余默认值逐项对照
 FilledAutocompleteTokens / OutlinedAutocompleteTokens，保持相同主题数据流。原生 ComboBox 的历史配色选择不变。
+
+`ExposedDropdownMenuTrailingIcon` 通过 `MaterialSymbol.DefaultSize` 跟随字段图标槽重测。绘制仍以 24×24 为路径坐标系，旋转基点和锚点输入规则不变。
 TrailingIcon 使用固定 ArrowDropDown 向量、24×24 viewport 与立即 180° 旋转，不自行引入转动动画。
 
 ## 3. 已确认决定与已知差异

@@ -10,6 +10,8 @@ namespace Material3Expressive.Foundation.Interaction;
 /// <summary>Reserves the inherited minimum interactive size around a child and centers its visual.</summary>
 public sealed class MinimumInteractiveComponent : Decorator, IMinimumInteractiveLayout
 {
+    public MinimumInteractiveComponent() => MaterialInteractiveSize.BindDefault(this);
+
     public static readonly DirectProperty<MinimumInteractiveComponent, Point?> AlignmentLineOffsetProperty =
         AvaloniaProperty.RegisterDirect<MinimumInteractiveComponent, Point?>(nameof(AlignmentLineOffset), x => x.AlignmentLineOffset);
 
@@ -22,7 +24,7 @@ public sealed class MinimumInteractiveComponent : Decorator, IMinimumInteractive
     private PixelPoint? _cachedLines;
     private Size _measured;
 
-    static MinimumInteractiveComponent() => AffectsMeasure<MinimumInteractiveComponent>(MaterialInteractiveSize.MinimumProperty);
+    static MinimumInteractiveComponent() => AffectsMeasure<MinimumInteractiveComponent>(MaterialInteractiveSize.MinimumProperty, MaterialInteractiveSize.DefaultMinimumProperty);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

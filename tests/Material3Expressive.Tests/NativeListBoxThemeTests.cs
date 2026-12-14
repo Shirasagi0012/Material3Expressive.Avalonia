@@ -205,8 +205,19 @@ public class NativeListBoxThemeTests
 
             density.Children.Add(new CompactDensityTokenSource());
             Layout(window);
-            Assert.Equal(48, first.Bounds.Height);
-            Assert.Equal(new Thickness(16, 8), first.Padding);
+            Assert.Equal(32, first.Bounds.Height);
+            Assert.Equal(new Thickness(8, 4), first.Padding);
+            Assert.Equal(new Thickness(7), second.Padding);
+            Assert.Equal(13, Assert.IsType<TextBlock>(first.Presenter!.Child).FontSize);
+            second.MinHeight = 42;
+            list.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+            Layout(window);
+            Assert.Equal(16.25, Assert.IsType<TextBlock>(first.Presenter!.Child).FontSize, 2);
+            Assert.Equal(42, second.Bounds.Height);
+            list.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            density.Children.Clear();
+            Layout(window);
+            Assert.Equal(56, first.Bounds.Height);
             Assert.Equal(new Thickness(7), second.Padding);
         }
         finally { window.Close(); }

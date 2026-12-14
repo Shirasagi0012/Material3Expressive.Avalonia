@@ -44,6 +44,7 @@
     </ControlTheme>
   </Styles.Resources>
   <Style Selector="m3|ShortNavigationBarItem.suite-traditional">
+      <Setter Property="Margin" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SuiteItemMargin}}" />
       <Setter Property="SelectedIconColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedIconColor}}" />
       <Setter Property="SelectedTextColorTopIconPosition" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedTextColor}}" />
       <Setter Property="SelectedTextColorStartIconPosition" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SelectedTextColor}}" />
@@ -54,6 +55,7 @@
       <Setter Property="DisabledTextColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.DisabledTextColor}}" />
   </Style>
   <Style Selector="m3|ShortNavigationBar.suite-traditional">
+    <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.SuiteContainerHeight}}" />
     <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationBar.ContainerColor}}" />
     <Setter Property="Foreground" Value="{m3:ContentColorFor}" />
   </Style>

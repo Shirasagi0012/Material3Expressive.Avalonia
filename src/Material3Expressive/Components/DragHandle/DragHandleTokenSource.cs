@@ -20,7 +20,7 @@ public sealed class DragHandleTokenSource : ITokenSource
         [Comp.DragHandle.Shape] = new TokenRef(Sys.Shape.Full),
         [Comp.DragHandle.PressedShape] = new TokenRef(Sys.Shape.Medium),
         [Comp.DragHandle.DraggedShape] = new TokenRef(Sys.Shape.Medium),
-        [Comp.DragHandle.MinimumInteractiveSize] = 48d,
+        [Comp.DragHandle.MinimumInteractiveSize] = new TokenRef(Sys.MinimumInteractiveSize),
     }.ToFrozenDictionary();
     public bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value) => Values.TryGetValue(key, out value!);
     public event EventHandler? Changed { add { } remove { } }

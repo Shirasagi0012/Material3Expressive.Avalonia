@@ -13,6 +13,7 @@ using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Tokens;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
@@ -22,6 +23,86 @@ namespace Material3Expressive.Tests;
 // Geometry-only content keeps these configuration/lifecycle checks independent of fonts.
 public class FloatingActionButtonTokenConfigurationTests
 {
+    [AvaloniaTheory]
+    [InlineData(FloatingActionButtonSize.Default, 56, 40)]
+    [InlineData(FloatingActionButtonSize.Small, 40, 32)]
+    [InlineData(FloatingActionButtonSize.Medium, 80, 48)]
+    [InlineData(FloatingActionButtonSize.Large, 96, 56)]
+    public void OrdinaryFab_ResolvesEachAxisAcrossDensityChanges(FloatingActionButtonSize size, int standard, int compact)
+    {
+        var (width, height) = size switch
+        {
+            FloatingActionButtonSize.Small => (Comp.FabSmall.ContainerWidth, Comp.FabSmall.ContainerHeight),
+            FloatingActionButtonSize.Medium => (Comp.FabMedium.ContainerWidth, Comp.FabMedium.ContainerHeight),
+            FloatingActionButtonSize.Large => (Comp.FabLarge.ContainerWidth, Comp.FabLarge.ContainerHeight),
+            _ => (Comp.FabBaseline.ContainerWidth, Comp.FabBaseline.ContainerHeight)
+        };
+        var fab = new FloatingActionButton { Size = size, Icon = Icon() };
+        var resources = new MaterialResource();
+        fab.Resources.MergedDictionaries.Add(resources);
+        using var clock = new MotionTestClockScope();
+        var window = Show(fab);
+        try
+        {
+            var surface = Part<MaterialSurface>(fab);
+            Assert.Equal(new Size(standard, standard), surface.Bounds.Size);
+            fab.Resources[width] = 72d;
+            Flush(window);
+            Assert.Equal(new Size(72, standard), surface.Bounds.Size);
+            Assert.Equal(new Size(72, Math.Max(48, standard)), fab.Bounds.Size);
+
+            resources.Children.Add(new CompactDensityTokenSource());
+            Flush(window);
+            Assert.Equal(new Size(72, compact), fab.Bounds.Size);
+            fab.Resources[height] = 66d;
+            fab.Resources.Remove(width);
+            Flush(window);
+            Assert.Equal(new Size(compact, 66), surface.Bounds.Size);
+            fab.Resources.Remove(height);
+            Flush(window);
+            Assert.Equal(new Size(compact, compact), fab.Bounds.Size);
+
+            resources.Children.Clear();
+            Flush(window);
+            Assert.Equal(new Size(standard, standard), surface.Bounds.Size);
+            Assert.Equal(new Size(Math.Max(48, standard), Math.Max(48, standard)), fab.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OrdinaryFab_ExplicitDimensionsAndMinimumsOverrideOnlyTheirOwnAxis()
+    {
+        var fab = new FloatingActionButton { Size = FloatingActionButtonSize.Large, Icon = Icon(), Width = 64, MinHeight = 60 };
+        var resources = new MaterialResource();
+        fab.Resources.MergedDictionaries.Add(resources);
+        using var clock = new MotionTestClockScope();
+        var window = Show(fab);
+        try
+        {
+            var surface = Part<MaterialSurface>(fab);
+            Assert.Equal(new Size(64, 60), surface.Bounds.Size);
+            fab.ClearValue(Layoutable.WidthProperty);
+            fab.MinWidth = 52;
+            fab.ClearValue(Layoutable.MinHeightProperty);
+            fab.Height = 54;
+            Flush(window);
+            Assert.Equal(new Size(52, 54), surface.Bounds.Size);
+
+            resources.Children.Add(new CompactDensityTokenSource());
+            fab.Resources[Comp.FabLarge.ContainerWidth] = 80d;
+            Flush(window);
+            Assert.Equal(new Size(52, 54), fab.Bounds.Size);
+            fab.ClearValue(Layoutable.MinWidthProperty);
+            Flush(window);
+            Assert.Equal(new Size(80, 54), surface.Bounds.Size);
+            fab.ClearValue(Layoutable.HeightProperty);
+            Flush(window);
+            Assert.Equal(new Size(80, 56), fab.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -706,6 +787,7 @@ public class FloatingActionButtonTokenConfigurationTests
             var layout = Part<ExtendedFabLayout>(extended);
             var iconPresenter = extended.GetVisualDescendants().OfType<Control>().Single(x => x.Name == "PART_Icon");
             ordinaryLayout.ContainerMinSize = 73;
+            ordinaryLayout.ContainerMinWidth = 75;
             layout.LeadingSpace = 39;
             var localMotion = new MotionSpring(.8, 654);
             layout.ExpandWidthMotion = localMotion;
@@ -714,17 +796,21 @@ public class FloatingActionButtonTokenConfigurationTests
             extended.Resources[Comp.ExtendedFab.WidthMotion] = new MotionSpring(1, 444);
             extended.Resources[Comp.FabMedium.IconSize] = 35d;
             fab.Resources[Comp.FabBaseline.ContainerHeight] = 61d;
+            fab.Resources[Comp.FabBaseline.ContainerWidth] = 65d;
             Flush(window);
             Assert.Equal(73, ordinaryLayout.ContainerMinSize);
+            Assert.Equal(new Size(75, 73), fab.Bounds.Size);
             Assert.Equal(39, layout.LeadingSpace);
             Assert.Equal(localMotion, layout.ExpandWidthMotion);
             Assert.Equal(41, MaterialSymbol.GetDefaultSize(iconPresenter));
             ordinaryLayout.ClearValue(FabLayout.ContainerMinSizeProperty);
+            ordinaryLayout.ClearValue(FabLayout.ContainerMinWidthProperty);
             layout.ClearValue(ExtendedFabLayout.LeadingSpaceProperty);
             layout.ClearValue(ExtendedFabLayout.ExpandWidthMotionProperty);
             iconPresenter.ClearValue(MaterialSymbol.DefaultSizeProperty);
             Flush(window);
             Assert.Equal(61, ordinaryLayout.ContainerMinSize);
+            Assert.Equal(new Size(65, 61), fab.Bounds.Size);
             Assert.Equal(31, layout.LeadingSpace);
             Assert.Equal(new MotionSpring(1, 444), layout.ExpandWidthMotion);
             Assert.Equal(35, MaterialSymbol.GetDefaultSize(iconPresenter));

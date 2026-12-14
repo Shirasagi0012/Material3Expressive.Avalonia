@@ -6,7 +6,7 @@
 
 ## 最小示例
 
-在有限高度的页面中放置 Rail；默认最小宽度为 80 DIP，填满可用高度。
+在有限高度的页面中放置 Rail。最小宽度在 Standard 下为 80 DIP，在 Compact 下为 52 DIP，填满可用高度。
 下面显示初始选中项，点击后的页面切换与选择更新需由应用接入。
 
 ```xml
@@ -73,7 +73,8 @@ Rail 的 `Background` / `Foreground` 控制容器和环境色，Foreground 也�
 动态主题统一定制见[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 `WindowInsets` 是物理 left/top/right/bottom，桌面默认零，RTL 不交换物理边。
-Rail 默认上/下留白各 4 DIP。Standard 和 Compact 的项间距分别为 4 和 2 DIP，Header 到第一项分别为 16 和 8 DIP。
+Standard 的上下留白和项间距为 4 DIP，Header 到第一项为 16 DIP。Compact 对应为 2 和 8 DIP。
+Compact 的无标签目的地默认高 36 DIP。自定义图标高于 24 DIP 时，请将 `MinHeight` 设为至少图标高度加 12 DIP，为圆形指示器留出空间。
 需要展开布局、横向标签或不同整组排列时，
 使用 Wide Rail 的公开入口，不以替换窄 Rail 布局面板模拟。
 

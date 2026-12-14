@@ -27,6 +27,10 @@ Compose 移植控件的用法见
 
 ## 内容槽与定制
 
+启用 [Compact](../../../../docs/COMPACT_DENSITY.md) 时，原生日期、时间选择器的闭合按钮最小高度为 32 DIP，
+最小宽度分别为 224、180 DIP。弹出滚轮每行 32 DIP，默认展示五行。日历日期行高 32 DIP，
+星期栏高 28 DIP。下拉日历输入框使用 TextField 的紧凑主题。
+
 `Calendar`、`CalendarItem`、`CalendarDayButton` 和 `CalendarButton` 都按控件类型查找默认主题。
 可在应用或局部资源中按类型覆盖主题，独立日历和 `CalendarDatePicker` 的弹出日历都遵循该查找规则。
 

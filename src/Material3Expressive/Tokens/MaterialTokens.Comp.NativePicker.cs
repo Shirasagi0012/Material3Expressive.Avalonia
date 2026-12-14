@@ -35,6 +35,7 @@ public static partial class MaterialTokens
         {
             public static readonly MaterialTokenKey<double> MinimumWidth = new("md.comp.nativecalendardatepicker.minimum-width");
             public static readonly MaterialTokenKey<double> OpenButtonMinimumWidth = new("md.comp.nativecalendardatepicker.open-button-minimum-width");
+            public static readonly MaterialTokenKey<double> OpenButtonIconSize = new("md.comp.nativecalendardatepicker.open-button-icon-size");
         }
         public static class NativeCalendar
         {

@@ -74,6 +74,9 @@ Catalog 的 “Selection owned by the row” 演示由父级表面驱动状态�
 有内容时整行含间隙和 `Padding` 参与命中；无内容时默认鼠标命中为 24×24 DIP。
 48×48 DIP 是默认布局空间，不是扩大鼠标或触屏命中区域的承诺。
 
+Compact 将指示器槽缩为 28×28 DIP，圆环直径为 16 DIP，标签间距为 4 DIP。
+无标签时的命中区域与 `RadioButtonDisplay` 均为 20×20 DIP。设置 `MaterialInteractiveSize.Minimum` 可单独增加交互留白。
+
 `Foreground` 用于内容、状态层和 ripple，指示器颜色独立配置。
 局部 Token 可保留主题和状态的联动：
 

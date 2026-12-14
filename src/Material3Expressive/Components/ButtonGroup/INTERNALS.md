@@ -27,6 +27,8 @@ Material3 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/and
 `ButtonGroupOverflowIndicator` 将 MenuState 显式绑定到内部按钮，
 Group 继续拥有自己的状态；禁用只传给按钮，工具提示仍可接收 hover。桌面描述按固定 Core
 skikoMain 的 l10n/Translations.kt 地区映射和 ButtonGroupMoreOptions 读取。外部可覆盖 Description。
+MoreVert 保留 24 × 24 的矢量坐标，外层 Viewbox 按 `Comp.IconButtonSmall.IconSize` 缩放完整图标，
+在 Standard 和 Compact 下分别为 24 和 18 DIP，与 Filled IconButton 的尺寸同步。
 
 `ButtonGroupTests` 覆盖状态替换、真实点击、禁用颜色、源、轮廓及译文恢复。
 `button-group-indicator` 对照布局、开闭状态及状态转换图像。禁用悬停时两端均显示 Tooltip，图中文字栅格不同；其余悬停/按压过渡差异尚未定位。

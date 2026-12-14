@@ -11,6 +11,9 @@ public static partial class MaterialTokens
         // RadioButtonDefaults.defaultRadioButtonColors, fixed RadioButtonTokens v0_117.
         public static class RadioButton
         {
+            public static readonly MaterialTokenKey<double> StateLayerSize = new("md.comp.radiobutton.state-layer-size");
+            public static readonly MaterialTokenKey<Avalonia.CornerRadius> FocusRingCornerRadius = new("md.comp.radiobutton.focus-ring-corner-radius");
+            public static readonly MaterialTokenKey<double> SelectedDotRadius = new("md.comp.radiobutton.selected-dot-radius");
             public static readonly MaterialTokenKey<double> IndicatorSize = new("md.comp.radiobutton.indicator-size");
             public static readonly MaterialTokenKey<Avalonia.Thickness> IndicatorPadding = new("md.comp.radiobutton.indicator-padding");
             public static readonly MaterialTokenKey<Avalonia.Thickness> ContentPadding = new("md.comp.radiobutton.content-padding");

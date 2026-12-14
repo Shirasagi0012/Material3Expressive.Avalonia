@@ -6,7 +6,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 namespace Material3Expressive.Baseline;
 
 /// <summary>
-/// The shared state-layer opacities (design doc §7.4): interactive templates drive
+/// Shared interactive layout minimum and state-layer opacities. Interactive templates drive
 /// <c>PART_StateLayer.Opacity</c> from these in pseudo-class styles, and disabled appearances are
 /// authored as <c>WithAlpha(Sys.Color.OnSurface, …)</c> over the two disabled entries. Values are
 /// the Expressive-era spec — pressed/focus are 0.10, not the legacy 0.12. Theme-independent.
@@ -15,6 +15,7 @@ public class StateTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Sys.MinimumInteractiveSize] = 48d,
         [Sys.State.HoverStateLayerOpacity] = 0.08d,
         [Sys.State.FocusStateLayerOpacity] = 0.10d,
         [Sys.State.PressedStateLayerOpacity] = 0.10d,

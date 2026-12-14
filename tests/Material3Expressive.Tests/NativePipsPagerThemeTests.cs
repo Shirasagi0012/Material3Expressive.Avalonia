@@ -17,7 +17,9 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
+using Material3Expressive.Tokens;
 using MaterialSymbols;
 using MaterialSymbols.Avalonia;
 using SkiaSharp;
@@ -27,6 +29,57 @@ namespace Material3Expressive.Tests;
 
 public sealed class NativePipsPagerThemeTests
 {
+    [AvaloniaTheory]
+    [InlineData(Orientation.Horizontal)]
+    [InlineData(Orientation.Vertical)]
+    public async Task DensityResizesTheNativeViewportAndRetainsTheSelectedPip(Orientation orientation)
+    {
+        var pager = new PipsPager
+        {
+            NumberOfPages = 12, MaxVisiblePips = 5, SelectedPageIndex = 8,
+            Orientation = orientation, FlowDirection = FlowDirection.RightToLeft
+        };
+        var resources = new MaterialResource();
+        pager.Resources.MergedDictionaries.Add(resources);
+        var window = Show(pager);
+        try
+        {
+            var list = Part<ListBox>(pager, "PART_PipsPagerList");
+            var scroll = Assert.IsType<ScrollViewer>(list.Scroll);
+            var selected = Pip(list, 8);
+            var next = Part<Button>(pager, "PART_NextButton");
+            var horizontal = orientation == Orientation.Horizontal;
+            Assert.Equal(120, Axis(scroll.Viewport, horizontal));
+            Assert.Equal(32, next.Bounds.Width);
+            resources.Children.Add(new CompactDensityTokenSource());
+            Layout(window);
+            await WaitForScroll(window);
+            Assert.Equal(new Size(18, 18), selected.Bounds.Size);
+            Assert.Equal(90, Axis(scroll.Viewport, horizontal));
+            Assert.Equal(216, Axis(scroll.Extent, horizontal));
+            Assert.Equal(8, Part<Ellipse>(selected, "Pip").Bounds.Width);
+            Assert.Equal(4, Part<Ellipse>(Pip(list, 7), "Pip").Bounds.Width);
+            Assert.Equal(new Size(24, 24), next.Bounds.Size);
+            Assert.Equal(16, Part<MaterialSymbol>(pager, "NextPageIcon").Bounds.Width);
+            Assert.True(new Rect(scroll.Viewport).Contains(BoundsIn(selected, scroll)));
+            Assert.Equal(8, pager.SelectedPageIndex);
+
+            pager.Resources[MaterialTokens.Comp.PipsPager.ItemSize] = 22d;
+            next.Width = 38;
+            Layout(window);
+            Assert.Equal(110, Axis(scroll.Viewport, horizontal));
+            Assert.Equal(38, next.Bounds.Width);
+            pager.Resources.Remove(MaterialTokens.Comp.PipsPager.ItemSize);
+            resources.Children.Clear();
+            Layout(window);
+            Assert.Equal(120, Axis(scroll.Viewport, horizontal));
+            Assert.Equal(10, Part<Ellipse>(selected, "Pip").Bounds.Width);
+            Assert.Equal(38, next.Bounds.Width);
+            Assert.True(selected.IsSelected);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, Orientation.Horizontal, FlowDirection.LeftToRight)]
     [InlineData(false, Orientation.Horizontal, FlowDirection.RightToLeft)]

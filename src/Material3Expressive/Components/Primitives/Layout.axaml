@@ -148,6 +148,7 @@
         </ControlTheme>
 
         <ControlTheme x:Key="{x:Type TreeView}" TargetType="TreeView">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TreeViewItem.HeaderTextStyle}}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />

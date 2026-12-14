@@ -181,13 +181,17 @@ public sealed class NavigationSuiteScaffold : ContentControl
             };
             var insets = key is not null && TokenResolver.TryResolve(this, key, ActualThemeVariant, out var value)
                 && value is Thickness resolved ? resolved : default;
+            double BarHeight(MaterialTokenKey<double> heightKey, double fallback) =>
+                TokenResolver.TryResolve(this, heightKey, ActualThemeVariant, out var height) && height is double dip ? dip : fallback;
             consumption = kind switch
             {
                 Kind.None => default,
                 Kind.NavigationBar when Variant == NavigationSuiteVariant.Classic => new Thickness(0, 0, 0, insets.Bottom),
                 _ when Variant == NavigationSuiteVariant.Classic && kind is not (Kind.NavigationRail or Kind.NavigationDrawer) => default,
-                Kind.ShortNavigationBarCompact or Kind.ShortNavigationBarMedium => new Thickness(0, 0, 0, insets.Bottom + NavigationSuiteScaffoldDefaults.ShortNavigationBarHeight),
-                Kind.NavigationBar => new Thickness(0, 0, 0, insets.Bottom + NavigationSuiteScaffoldDefaults.TallNavigationBarHeight),
+                Kind.ShortNavigationBarCompact or Kind.ShortNavigationBarMedium => new Thickness(0, 0, 0,
+                    insets.Bottom + BarHeight(MaterialTokens.Comp.ShortNavigationBar.SuiteContainerHeight, NavigationSuiteScaffoldDefaults.ShortNavigationBarHeight)),
+                Kind.NavigationBar => new Thickness(0, 0, 0,
+                    insets.Bottom + BarHeight(MaterialTokens.Comp.NavigationBar.SuiteContainerHeight, NavigationSuiteScaffoldDefaults.TallNavigationBarHeight)),
                 _ when FlowDirection == Avalonia.Media.FlowDirection.RightToLeft => new Thickness(0, 0, insets.Right, 0),
                 _ => new Thickness(insets.Left, 0, 0, 0)
             };

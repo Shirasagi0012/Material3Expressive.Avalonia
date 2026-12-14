@@ -51,7 +51,7 @@ Scaffold 需要有限宽高；普通页面的 Grid 可提供约束。放入纵�
 
 上例使用普通 Button 说明槽位；Scaffold 不会把槽内容转换为 Material FAB。
 `FloatingActionButtonPosition` 可选 `Start`、`Center`、`End`（默认）、`EndOverlay`，Start/End 跟随 RTL。
-默认避开底栏并留 16 DIP；EndOverlay 从底部 Insets 计算，不避让 BottomBar。
+默认避开底栏并留 16 DIP，[Compact](../../../../docs/COMPACT_DENSITY.md) 下留 10 DIP。EndOverlay 从底部 Insets 计算，不避让 BottomBar。
 Snackbar 根据底栏与实际 FAB 大小向上避让。
 
 Scaffold 没有点击事件、选择状态或消息队列；事件、命令和动态状态属于槽中组件。

@@ -101,9 +101,15 @@
               </ListBox>
 
               <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*,Auto" Grid.IsSharedSizeScope="True">
-                <Grid Margin="16,0,16,4" MinHeight="28"
+                <Grid Name="FileHeaders" MinHeight="28"
                       TextElement.Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
                       m3:MaterialText.Style="{m3:Typography LabelMedium}">
+                  <Grid.Margin>
+                    <MultiBinding Priority="Template" Converter="{x:Static m3:ManagedFileChooserRoot.HeaderMargin}">
+                      <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ListItem.StartPadding}" />
+                      <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ListItem.EndPadding}" />
+                    </MultiBinding>
+                  </Grid.Margin>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="168" SharedSizeGroup="Name" />
                     <ColumnDefinition Width="8" SharedSizeGroup="Splitter" />

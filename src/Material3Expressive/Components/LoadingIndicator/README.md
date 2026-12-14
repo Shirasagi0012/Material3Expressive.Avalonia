@@ -24,7 +24,8 @@
 
 后续片段沿用相同命名空间。绑定时让 DataContext 提供 0～1 的 Progress，编译绑定还需
 对应 `x:DataType`。确定进度改变直接改变形状，不自动插值。
-默认容器 48×48 DIP、active size 38 DIP，容器是首选尺寸，可被 Width/Height 或父约束改变。
+默认容器 48×48 DIP、活动图形 38 DIP。[Compact](../../../../docs/COMPACT_DENSITY.md) 下容器为 32×32 DIP、活动图形为 26 DIP。
+容器是首选尺寸，可被 Width/Height 或父约束改变。
 非正方形容器中 active shape 保持正方形并居中。
 
 ## 颜色与形状

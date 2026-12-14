@@ -19,6 +19,8 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<Thickness> WindowInsets = new("md.comp.navigation-bar.window-insets");
             public static readonly MaterialTokenKey<Color> ContainerColor = new("md.comp.navigation-bar.container.color");
             public static readonly MaterialTokenKey<double> TallContainerHeight = new("md.comp.navigation-bar.tall-container.height");
+            public static readonly MaterialTokenKey<double> SuiteContainerHeight = new("md.comp.navigation-suite.tall-bar.height");
+            public static readonly MaterialTokenKey<Thickness> SuiteItemMargin = new("md.comp.navigation-suite.tall-bar.item-margin");
             // NavigationBarDefaults.Elevation is Level0, unlike the unused generated ContainerElevation.
             public static readonly MaterialTokenKey<double> DefaultTonalElevation = new("md.comp.navigation-bar.default-tonal-elevation");
             public static readonly MaterialTokenKey<Foundation.Typography.TextStyle> LabelTextStyle = new("md.comp.navigation-bar.label.text-style");

@@ -6,7 +6,7 @@
 
 ## 最小示例
 
-下面不依赖 ViewModel，显示默认 80 DIP 高的导航条和初始选中项。选择变化需由应用接入。
+下面不依赖 ViewModel，显示导航条和初始选中项。Standard 最小高度为 80 DIP，Compact 为 48 DIP。选择变化需由应用接入。
 
 ```xml
 <UserControl xmlns="https://github.com/avaloniaui"

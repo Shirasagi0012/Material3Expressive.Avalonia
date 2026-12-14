@@ -24,7 +24,7 @@ public sealed class ChipTokenSource : ITokenSource
         [Comp.Chip.IconAlphaEnterAnimation] = new TokenRef(Sys.Motion.Spring.EffectsSlow),
         [Comp.Chip.IconAlphaExitAnimation] = new TokenRef(Sys.Motion.Spring.EffectsFast),
         [Comp.Chip.MaximumSelectableWidth] = 1000d,
-        [Comp.Chip.MinimumInteractiveSize] = 48d,
+        [Comp.Chip.MinimumInteractiveSize] = new TokenRef(Sys.MinimumInteractiveSize),
         [Comp.Chip.ContainerHeight] = 32d,
         [Comp.Chip.ContainerShape] = new TokenRef(Sys.Shape.Small),
         [Comp.Chip.UnselectedShape] = new TokenRef(Sys.Shape.Medium),

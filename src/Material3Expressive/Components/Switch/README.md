@@ -42,7 +42,7 @@ Enter 按下激活，`Space` 默认松开激活。
 
 ### 父级管理选择
 
-`SwitchDisplay` 只显示开关状态：尺寸为 52×32，不占最小交互槽，不处理输入、不获取焦点，
+`SwitchDisplay` 只显示开关状态，大小随轨道变化，不占最小交互槽，不处理输入、不获取焦点，
 也不提供 Toggle 自动化操作。由父级行管理选择并绑定 `IsChecked`。
 
 ```xml
@@ -88,6 +88,10 @@ Enter 按下激活，`Space` 默认松开激活。
 默认轨道为 52×32 DIP，外部布局槽 52×48 DIP；拇指未选中且无有效 intrinsic 内容时为 16 DIP，
 选中或有内容时为 24 DIP，按压为 28 DIP。自动尺寸的内容接受布局约束，显式 `Width`/`Height` 可溢出；
 拇指背景不裁剪内容。原生 `KnobTransitions` 不控制 Material 拇指尺寸/位置动画。
+
+Compact 采用 36×22 DIP 轨道和 36×28 DIP 布局槽，外部内容间距为 4 DIP。
+滑钮空置且未选中时直径为 12 DIP，选中或带内容时为 18 DIP，按压时为 20 DIP，图标默认 12 DIP。
+较大的触控留白可用 `MaterialInteractiveSize.Minimum` 单独设置。
 
 ## 颜色与使用边界
 

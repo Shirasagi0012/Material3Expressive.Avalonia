@@ -23,7 +23,8 @@ Chip 适合紧凑的操作、建议、筛选和已输入项目。库提供 `Assi
 
 后续片段使用相同命名空间。Assist/Suggestion/Filter 以 `IsElevated` 选择 Elevated 外观，
 Input 没有此入口。默认容器高 32、交互布局最小高 48 DIP，标签使用 LabelLarge。
-Assist/Suggestion 使用固定 8 DIP 圆角；Filter/Input 默认具有未选中、选中、按压三种形状，见下文。
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下容器最小高 26 DIP，外层最小高 28 DIP，普通图标与头像分别为 16 和 20 DIP。
+Assist/Suggestion 的圆角在 Standard 下为 8 DIP，Compact 下为 5 DIP。Filter/Input 默认具有未选中、选中、按压三种形状，见下文。
 
 ## 变体与属性
 
@@ -80,7 +81,7 @@ Input 另有 `Avatar` / `AvatarTemplate`；Avatar 或 AvatarTemplate 存在时�
 </m3:InputChip>
 ```
 
-无显式尺寸的 MaterialSymbol 在普通图标槽默认使用 Chip IconSize Token 18 DIP，在头像槽默认使用独立的 24 DIP。
+无显式尺寸的 MaterialSymbol 会随图标槽或头像槽调整。自行提供的头像内容使用显式尺寸时，切换密度会保留该尺寸。
 显式 `Width` / `Height` 优先；自定义图标和头像仍按自身布局，不会被槽强制设为该尺寸。
 不要将同一 Control 实例放进多个槽。
 Trailing 仍属于整个 Chip 的点击区域，没有独立移除命令或事件；删除与选择动作由应用决定。
@@ -177,7 +178,7 @@ C# 原 `ChipHorizontalArrangement.Center` 改为 `MaterialHorizontalArrangement.
 `MaterialHorizontalArrangement.SpacedBy(8, HorizontalAlignment.Right)`。属性现接受排列对象，
 变更配置应替换对象；null 恢复原专用 `ChipSpacing` 及其选中动画。
 
-`Spacing` 是完整的 `ChipSpacing` 值，逻辑前/后间距默认均为 8 DIP，独立定制例如：
+`Spacing` 是完整的 `ChipSpacing` 值，逻辑前后间距在 Standard 下均为 8 DIP，Compact 下均为 4 DIP。可以独立定制：
 
 ```xml
 <m3:InputChip Content="联系人">

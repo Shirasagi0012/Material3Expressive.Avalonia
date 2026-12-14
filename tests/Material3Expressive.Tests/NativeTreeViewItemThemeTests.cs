@@ -12,6 +12,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using SmoothScroll.Avalonia.Controls;
@@ -21,6 +22,49 @@ namespace Material3Expressive.Tests;
 
 public class NativeTreeViewItemThemeTests
 {
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CompactNodesKeepChevronAndLeafAlignmentAndLocalOverrides(FlowDirection direction)
+    {
+        var leaf = new TreeViewItem { Header = "Item", MinHeight = 36, Padding = new Thickness(1), FontSize = 17 };
+        var parent = new TreeViewItem { Header = "Folder", Items = { leaf }, IsExpanded = true };
+        var tree = new TreeView { Width = 140, FlowDirection = direction, Items = { parent } };
+        var density = new MaterialResource();
+        tree.Resources.MergedDictionaries.Add(density);
+        var window = Show(tree);
+        try
+        {
+            var row = Part<Border>(parent, "PART_LayoutRoot");
+            var text = Assert.IsType<TextBlock>(Header(parent).Child);
+            var originalSize = text.FontSize;
+            Assert.Equal(40, row.Bounds.Height);
+            Assert.Equal(36, Header(parent).Bounds.X);
+            density.Children.Add(new CompactDensityTokenSource());
+            Layout(window);
+            Assert.Equal(26, row.Bounds.Height);
+            Assert.Equal(26, Header(parent).Bounds.X);
+            Assert.Equal(27, Header(leaf).Bounds.X);
+            Assert.Equal(13, text.FontSize);
+            Assert.Equal(36, leaf.Bounds.Height);
+            Assert.Equal(new Thickness(1), leaf.Padding);
+            Assert.Equal(17, Assert.IsType<TextBlock>(Header(leaf).Child).FontSize);
+            Click(window, Center(Header(leaf), window));
+            Assert.Same(leaf, tree.SelectedItem);
+            tree.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
+            Layout(window);
+            Assert.Equal(16.25, text.FontSize, 2);
+            Assert.True(row.Bounds.Height >= text.Bounds.Height + 4);
+            tree.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            density.Children.Clear();
+            Layout(window);
+            Assert.Equal(40, row.Bounds.Height);
+            Assert.Equal(originalSize, text.FontSize);
+            Assert.Same(leaf, tree.SelectedItem);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void DeclaredNodes_PresentHeadersAndKeepTheNativeItemsPanel()
     {

@@ -114,6 +114,10 @@ Catalog 的 “Save range” 和 “Restore range” 可在继续拖动后恢复
 `TrackCornerSize` 默认 NaN 表示半轨道高。普通水平默认不缩小端点圆角，垂直默认启用；
 Centered 或自定义圆角需要这种行为时显式启用 `EnableCornerShrinking`。
 
+Compact 下，水平 Slider 和 RangeSlider 默认使用 28 DIP 高的交互槽、3×24 DIP 滑柄和 8 DIP 高的轨道。
+滑柄与轨道间距为 4 DIP，刻度和终点直径为 3 DIP。垂直 Slider 交换宽高。
+可用 `MaterialInteractiveSize.Minimum` 增加留白，显式指定的滑柄和轨道尺寸仍优先。
+
 `SliderAppearance.Colors` 接收 `SliderColors` 的十个最终颜色；默认禁用 Thumb 合成 Surface，
 显式 DisabledThumbColor 直接使用。通过组件 Token 覆盖个别颜色可继续跟随主题，见
 [公共 Token 接入](../../../../docs/GETTING_STARTED.md)。

@@ -38,6 +38,10 @@ DismissRequested 仅表示外部点击、Escape/Back 请求，调用方决定是
 
 ## 槽和布局
 
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下，普通时间弹窗两侧各留 14 DIP，默认标题下留 10 DIP。
+Vibrant 弹窗两侧留白在纵向和横向布局分别为 8、12 DIP。两种弹窗的动作间距均为 4 DIP。
+钟面和文本输入仍按实际内容尺寸选择布局，应用显式设置的宽高约束优先。
+
 Content/ContentTemplate 承载编辑器；Title、ConfirmButton 由调用方提供，DismissButton 和
 ModeToggleButton 可省略，均有对应的 Template。槽支持控件和模板数据；显式模板表示槽存在。
 ModeToggleButton 位于动作行 start，点击后由应用更新 Content、标题或图标，Dialog 没有内部模式状态。

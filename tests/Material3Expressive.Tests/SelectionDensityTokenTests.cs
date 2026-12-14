@@ -5,10 +5,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -16,6 +18,226 @@ namespace Material3Expressive.Tests;
 
 public class SelectionDensityTokenTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactSelectionUpdatesIndicatorFeedbackAndDisplayWithoutOverridingExplicitMinimum(bool radio)
+    {
+        using var clock = new MotionTestClockScope();
+        ToggleButton input = radio ? new RadioButton() : new CheckBox();
+        TemplatedControl display = radio ? new RadioButtonDisplay { IsChecked = true } : new CheckBoxDisplay();
+        var scope = new StackPanel { Children = { input, display } };
+        var resources = new MaterialResource();
+        scope.Resources.MergedDictionaries.Add(resources);
+        var window = Show(scope);
+        try
+        {
+            Assert.Equal(new Size(48, 48), input.Bounds.Size);
+            resources.Children.Add(new CompactDensityTokenSource());
+            Flush(window);
+            Assert.Equal(new Size(28, 28), input.Bounds.Size);
+            Assert.Equal(new Size(20, 20), display.Bounds.Size);
+            var surface = input.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            Assert.Equal(new Rect(4, 4, 20, 20), surface.Bounds);
+            Assert.Equal(new CornerRadius(radio ? 10 : 5), surface.FocusRingCornerRadius);
+            Assert.Equal(14, MaterialInteraction.GetOrCreate(input).RippleRadius);
+            var point = surface.TranslatePoint(new Point(1, 1), window)!.Value;
+            window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
+            Assert.True(input.IsChecked);
+            if (radio)
+            {
+                var dot = display.GetVisualDescendants().OfType<RadioButtonIndicator>().Single();
+                Assert.Equal(5, dot.SelectedDotRadius);
+                clock.SendFrame(clock.Now);
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                clock.AdvanceBy(TimeSpan.FromSeconds(1));
+                Assert.Equal(5, dot.DotRadius);
+            }
+
+            MaterialInteractiveSize.SetMinimum(scope, 48);
+            input.Content = new Border { Width = 20, Height = 16 };
+            Flush(window);
+            Assert.Equal(new Size(72, 48), input.Bounds.Size);
+            Assert.Equal(20, display.Bounds.Height);
+            MaterialInteractiveSize.SetMinimum(input, 0);
+            Flush(window);
+            Assert.Equal(new Size(44, 20), input.Bounds.Size);
+            resources.Children.Clear();
+            Flush(window);
+            Assert.Equal(new Size(52, 24), input.Bounds.Size);
+            Assert.Equal(new Size(24, 24), display.Bounds.Size);
+            Assert.Equal(20, MaterialInteraction.GetOrCreate(input).RippleRadius);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CompactSwitchUsesTheDisplayedTrackForNativeDragAndRestoresStandard(FlowDirection direction)
+    {
+        using var clock = new MotionTestClockScope();
+        var toggle = new ToggleSwitch { IsChecked = true, FlowDirection = direction };
+        var display = new SwitchDisplay { ThumbIcon = new Border { Width = 12, Height = 12 } };
+        var scope = new StackPanel { Children = { toggle, display } };
+        var resources = new MaterialResource();
+        scope.Resources.MergedDictionaries.Add(resources);
+        var window = Show(scope);
+        try
+        {
+            resources.Children.Add(new CompactDensityTokenSource());
+            Flush(window);
+            var thumb = toggle.GetVisualDescendants().OfType<SwitchThumbLayout>().Single();
+            var track = toggle.GetVisualDescendants().OfType<SwitchTrack>().Single();
+            var moving = thumb.Children.Single();
+            Assert.Equal(new Size(36, 28), toggle.Bounds.Size);
+            Assert.Equal(new Size(36, 22), display.Bounds.Size);
+            Assert.Equal(new Rect(0, 3, 36, 22), track.Bounds);
+            Assert.Equal(1, track.TrackOutlineWidth);
+            Assert.Equal(18, thumb.PaintedSize);
+            Assert.Equal(16, thumb.PaintedOffset);
+            Assert.Equal(18, display.GetVisualDescendants().OfType<SwitchThumbLayout>().Single().PaintedSize);
+            Assert.Equal(14, MaterialInteraction.GetOrCreate(toggle).RippleRadius);
+            Assert.Equal(14, Canvas.GetLeft(moving));
+            var start = moving.TranslatePoint(new Rect(moving.Bounds.Size).Center, window)!.Value;
+            var end = start + new Vector(direction == FlowDirection.LeftToRight ? -9 : 9, 0);
+            window.MouseDown(start, MouseButton.Left); window.MouseMove(end); Flush(window);
+            Assert.Contains(":dragging", toggle.Classes);
+            Assert.Equal(20, thumb.PaintedSize);
+            Assert.Equal(6, thumb.PaintedOffset);
+            window.MouseUp(end, MouseButton.Left); Flush(window);
+            Assert.False(toggle.IsChecked);
+            for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.Equal(12, thumb.PaintedSize);
+            Assert.Equal(5, thumb.PaintedOffset);
+
+            MaterialInteractiveSize.SetMinimum(scope, 48);
+            Flush(window);
+            Assert.Equal(new Size(48, 48), toggle.Bounds.Size);
+            Assert.Equal(new Rect(6, 13, 36, 22), track.Bounds);
+            Assert.Equal(new Size(36, 22), display.Bounds.Size);
+            resources.Children.Clear();
+            Flush(window);
+            Assert.Equal(new Size(52, 48), toggle.Bounds.Size);
+            Assert.Equal(new Size(52, 32), display.Bounds.Size);
+            Assert.Equal(16, thumb.PaintedSize);
+            Assert.Equal(8, thumb.PaintedOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void ChangingTrackSizeRefreshesCheckedDragOriginEvenWhenTheOuterSlotStaysFixed(FlowDirection direction)
+    {
+        using var clock = new MotionTestClockScope();
+        var toggle = new ToggleSwitch { IsChecked = true, FlowDirection = direction };
+        MaterialInteractiveSize.SetMinimum(toggle, 60);
+        var resources = new MaterialResource();
+        toggle.Resources.MergedDictionaries.Add(resources);
+        var window = Show(toggle);
+        try
+        {
+            var moving = toggle.GetVisualDescendants().OfType<SwitchThumbLayout>().Single().Children.Single();
+            Assert.Equal(20, Canvas.GetLeft(moving));
+            resources.Children.Add(new CompactDensityTokenSource());
+            Flush(window);
+            Assert.Equal(new Size(60, 60), toggle.Bounds.Size);
+            Assert.Equal(14, Canvas.GetLeft(moving));
+            resources.Children.Clear();
+            Flush(window);
+            Assert.Equal(20, Canvas.GetLeft(moving));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, Orientation.Horizontal)]
+    [InlineData(false, Orientation.Vertical)]
+    [InlineData(true, Orientation.Horizontal)]
+    public void CompactSliderKeepsThumbAndTrackInsideTheInteractiveSlot(bool range, Orientation orientation)
+    {
+        using var clock = new MotionTestClockScope();
+        Control slider = range ? new RangeSlider { RangeStart = 0, RangeEnd = 1 } : new Slider { Orientation = orientation };
+        var vertical = orientation == Orientation.Vertical;
+        if (vertical) slider.Height = 140;
+        else slider.Width = 140;
+        var resources = new MaterialResource();
+        slider.Resources.MergedDictionaries.Add(resources);
+        var window = Show(slider);
+        try
+        {
+            var track = slider.GetVisualDescendants().OfType<SliderTrack>().Single();
+            resources.Children.Add(new CompactDensityTokenSource());
+            Flush(window);
+            Assert.Equal(28, vertical ? slider.Bounds.Width : slider.Bounds.Height);
+            Assert.Equal(8, track.TrackHeight);
+            Assert.Equal(4, track.ThumbTrackGapSize);
+            Assert.Equal(3, track.StopIndicatorSize);
+            var thumbs = slider.GetVisualDescendants().OfType<SliderThumb>().ToArray();
+            Assert.Equal(range ? 2 : 1, thumbs.Length);
+            Assert.All(thumbs, thumb => Assert.Equal(vertical ? new Size(24, 3) : new Size(3, 24), thumb.Bounds.Size));
+            MaterialInteractiveSize.SetMinimum(slider, 48);
+            Flush(window);
+            Assert.Equal(48, vertical ? slider.Bounds.Width : slider.Bounds.Height);
+            Assert.Equal(8, track.TrackHeight);
+            resources.Children.Clear();
+            Flush(window);
+            Assert.Equal(16, track.TrackHeight);
+            Assert.All(thumbs, thumb => Assert.Equal(vertical ? new Size(44, 4) : new Size(4, 44), thumb.Bounds.Size));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CompactHandleAndScrollBarsKeepTheirOwnGeometryAndLocalOverrides()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var handle = new VerticalDragHandle { InteractionSource = source };
+        var bar = new ScrollBar { Orientation = Orientation.Horizontal, Width = 140, Maximum = 100, ViewportSize = 20 };
+        var indicator = new NonInteractiveScrollBar { Orientation = Orientation.Horizontal, Width = 140 };
+        var scope = new StackPanel { Children = { handle, bar, indicator } };
+        var resources = new MaterialResource();
+        scope.Resources.MergedDictionaries.Add(resources);
+        var window = Show(scope);
+        try
+        {
+            resources.Children.Add(new CompactDensityTokenSource());
+            Flush(window);
+            var presenter = handle.GetVisualDescendants().OfType<DragHandlePresenter>().Single();
+            Assert.Equal(new Size(28, 28), handle.Bounds.Size);
+            Assert.Equal(new Size(3, 24), presenter.Bounds.Size);
+            var drag = new MaterialInteractionEvent.DragStart();
+            source.Emit(drag); Flush(window);
+            Assert.Equal(new Size(8, 28), presenter.Bounds.Size);
+            source.Emit(new MaterialInteractionEvent.DragStop(drag)); Flush(window);
+            Assert.Equal(6, bar.Bounds.Height);
+            Assert.Equal(12, ScrollBarAppearance.GetThumbMinLength(bar));
+            Assert.Equal(3, indicator.Thickness);
+            Assert.Equal(18, indicator.ThumbMinLength);
+            ScrollBarAppearance.SetThickness(bar, 9);
+            MaterialInteractiveSize.SetMinimum(handle, 48);
+            Flush(window);
+            Assert.Equal(9, bar.Bounds.Height);
+            Assert.Equal(new Size(48, 48), handle.Bounds.Size);
+            resources.Children.Clear();
+            Flush(window);
+            Assert.Equal(9, bar.Bounds.Height);
+            Assert.Equal(4, indicator.Thickness);
+            Assert.Equal(new Size(4, 48), presenter.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Flush(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -150,7 +372,7 @@ public class SelectionDensityTokenTests
         control.HorizontalAlignment = HorizontalAlignment.Center;
         control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 300, Height = 200 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new Material3Expressive.Styles.MaterialTheme());
         window.Content = new Grid { Children = { control } };
         window.Show();
         window.UpdateLayout();

@@ -56,6 +56,9 @@ Content/ContentTemplate 承载编辑器；ConfirmButton 由调用方提供，Dis
 按钮水平间距 8 DIP，空间不足时确认在上、取消在下，行间距 12 DIP；end 留白 6、底部 8 DIP。
 RTL 下动作靠左，内容按 start 对齐。
 
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下内部表面宽 268 DIP、最大高 384 DIP，
+与日期选择器使用同一组尺寸。动作水平间距 4 DIP，换行间距 6 DIP，尾部和底部各留 4 DIP。
+
 Width/Height 等原生属性约束外层 BasicAlertDialog 分配；内部固定宽度是上游 requiredWidth，
 外层较窄时仍居中溢出，不缩小日期表面，最终仍受窗口裁剪。
 显式较大 Height 不会拉高内部表面，而是将包裹内容的表面放在分配区域中央。

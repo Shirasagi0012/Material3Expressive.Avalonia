@@ -59,7 +59,9 @@
                     <m3:GroupBoxTokenSource />
                     <m3:ExpanderTokenSource />
                     <m3:GridSplitterTokenSource />
+                    <m3:PrimitiveLayoutTokenSource />
                     <m3:TableViewCellTokenSource />
+                    <m3:TreeViewItemTokenSource />
                     <m3:ListItemTokenSource />
                     <m3:SegmentedButtonTokenSource />
                     <m3:ProgressIndicatorTokenSource />

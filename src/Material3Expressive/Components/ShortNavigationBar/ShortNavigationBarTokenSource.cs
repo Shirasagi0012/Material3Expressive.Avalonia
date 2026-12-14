@@ -17,6 +17,7 @@ public sealed class ShortNavigationBarTokenSource : ITokenSource
         [Comp.ShortNavigationBar.WindowInsets] = default(Avalonia.Thickness),
         [Comp.ShortNavigationBar.ContainerColor] = new TokenRef(Sys.Color.SurfaceContainer),
         [Comp.ShortNavigationBar.ContainerHeight] = 64d,
+        [Comp.ShortNavigationBar.SuiteContainerHeight] = NavigationSuiteScaffoldDefaults.ShortNavigationBarHeight,
         [Comp.ShortNavigationBar.ContentColor] = new TokenRef(Sys.Color.OnSurface),
         [Comp.ShortNavigationBar.StartIndicatorHeight] = 40d,
         [Comp.ShortNavigationBar.StartIndicatorHorizontalPadding] = 16d,

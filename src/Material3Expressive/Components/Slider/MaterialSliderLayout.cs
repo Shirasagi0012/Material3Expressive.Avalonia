@@ -28,6 +28,8 @@ namespace Material3Expressive.Components;
 // Thumb and button handlers; this code does not capture pointers or write Value.
 internal sealed class MaterialSliderLayout : Panel
 {
+    public MaterialSliderLayout() => MaterialInteractiveSize.BindDefault(this);
+
     private bool Vertical => TemplatedParent is Slider { Orientation: Orientation.Vertical };
     public static readonly StyledProperty<double> MinimumMeasureLengthProperty =
         AvaloniaProperty.Register<MaterialSliderLayout, double>(nameof(MinimumMeasureLength), 4);
@@ -36,7 +38,7 @@ internal sealed class MaterialSliderLayout : Panel
         AvaloniaProperty.Register<MaterialSliderLayout, double>(nameof(MinimumMeasureThickness), 16);
     public double MinimumMeasureThickness { get => GetValue(MinimumMeasureThicknessProperty); set => SetValue(MinimumMeasureThicknessProperty, value); }
 
-    static MaterialSliderLayout() => AffectsMeasure<MaterialSliderLayout>(MaterialInteractiveSize.MinimumProperty,
+    static MaterialSliderLayout() => AffectsMeasure<MaterialSliderLayout>(MaterialInteractiveSize.MinimumProperty, MaterialInteractiveSize.DefaultMinimumProperty,
         MinimumMeasureLengthProperty, MinimumMeasureThicknessProperty);
     private float Scale => (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
     private int Pixels(double dip) => SliderMath.Round((float)dip * Scale);

@@ -109,7 +109,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ## 自定义内容的最小交互尺寸
 
-把图标或自定义视觉放进 MinimumInteractiveComponent 可以为其在父布局中预留空间。默认最小宽、高为 48 DIP，使用已继承的 MaterialInteractiveSize.Minimum 可调整或设为零。布局先测量原始内容，再居中排列；输入、自动化和点击行为由实际的交互控件提供。Catalog 的 Drag handle 窗口可拖动滑块观察内容与外围空间。
+把图标或自定义视觉放进 MinimumInteractiveComponent 可以为其在父布局中预留空间。最小宽、高来自 `Sys.MinimumInteractiveSize`，Standard 为 48 DIP，[Compact](../../../../docs/COMPACT_DENSITY.md) 为 28 DIP。使用继承的 `MaterialInteractiveSize.Minimum` 可调整或设为零。布局先测量原始内容，再居中排列。输入、自动化和点击行为由实际的交互控件提供。Catalog 的 Drag handle 窗口可拖动滑块观察内容与外围空间。
 
 ```xml
 <m3:MinimumInteractiveComponent m3:MaterialInteractiveSize.Minimum="48">

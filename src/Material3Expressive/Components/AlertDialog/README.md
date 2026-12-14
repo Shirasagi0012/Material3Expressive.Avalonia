@@ -91,6 +91,10 @@ Basic 默认宽度为 280–560 DIP，无默认高度；显式 `Width` / `MinWid
 
 AlertDialog 默认自带 24 DIP 容器留白。图标居中；有图标时标题居中，否则靠 start。
 
+启用 [Compact](../../../../docs/COMPACT_DENSITY.md) 后，BasicAlertDialog 和 AlertDialog 的默认宽度范围为 232–480 DIP。
+AlertDialog 容器留白为 14 DIP，图标和标题下方各留 8 DIP，正文下方留 10 DIP，动作横向和换行间距均为 4 DIP。
+显式宽度约束和内容槽的自定义尺寸继续生效。
+
 可通过 `Comp.Dialog.ContentPadding`、`SupportingTextBottomSpacing` 和 `HeadlineFont`
 定制容器留白、正文下间距和标题文字样式。`BasicAlertDialog` 的内容布局由调用方决定。
 

@@ -28,7 +28,7 @@ public sealed class FloatingToolbarTests
     [InlineData(false, false)]
     [InlineData(true, true)]
     [InlineData(false, true)]
-    public void CompactReducesOnlyMainAxisPaddingAndKeepsActionsReachable(bool horizontal, bool withFab)
+    public void CompactShrinksTheToolbarAndKeepsActionsReachable(bool horizontal, bool withFab)
     {
         using var clock = new MotionTestClockScope();
         FloatingToolbar toolbar = horizontal ? new HorizontalFloatingToolbar() : new VerticalFloatingToolbar();
@@ -70,15 +70,17 @@ public sealed class FloatingToolbarTests
             resource.Children.Add(new CompactDensityTokenSource());
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.Equal(horizontal ? new Thickness(4, 8) : new Thickness(8, 4), surface.Padding);
-            var savings = horizontal ? new Size(8, 0) : new Size(0, 8);
-            Assert.Equal(new Size(standardSize.Width - savings.Width, standardSize.Height - savings.Height), surface.Bounds.Size);
-            Assert.Equal(new Size(standardAllocation.Width - savings.Width, standardAllocation.Height - savings.Height), toolbar.Bounds.Size);
+            Assert.Equal(horizontal ? new Thickness(4, 6) : new Thickness(6, 4), surface.Padding);
+            Assert.Equal(horizontal ? new Size(64, 40) : new Size(40, 64), surface.Bounds.Size);
+            var length = withFab ? 108 : 64;
+            // The outer allocation reserves the collapsed FAB cross-axis size during expansion.
+            var cross = withFab ? 52 : 40;
+            Assert.Equal(horizontal ? new Size(length, cross) : new Size(cross, length), toolbar.Bounds.Size);
             Assert.Equal(new Thickness(8), sibling.Padding);
-            Assert.Equal(new Size(48, 48), first.Bounds.Size);
-            Assert.Equal(new Size(48, 48), second.Bounds.Size);
+            Assert.Equal(new Size(28, 28), first.Bounds.Size);
+            Assert.Equal(new Size(28, 28), second.Bounds.Size);
             if (withFab)
-                Assert.Equal(new Size(56, 56), fab.Bounds.Size);
+                Assert.Equal(new Size(40, 40), fab.Bounds.Size);
             AssertActionClicks();
 
             resource.Children.Clear();
@@ -93,8 +95,9 @@ public sealed class FloatingToolbarTests
         {
             using var frame = window.CaptureRenderedFrame();
             clicked.Clear();
-            Click(first, horizontal ? new Point(43, 24) : new Point(24, 43));
-            Click(second, horizontal ? new Point(5, 24) : new Point(24, 5));
+            var size = first.Bounds.Width;
+            Click(first, horizontal ? new Point(size - 5, size / 2) : new Point(size / 2, size - 5));
+            Click(second, horizontal ? new Point(5, size / 2) : new Point(size / 2, 5));
             Assert.Equal(new[] { first, second }, clicked);
         }
 
@@ -124,19 +127,19 @@ public sealed class FloatingToolbarTests
             Assert.Equal(74, toolbar.Bounds.Width);
 
             resource.Children.Add(new CompactDensityTokenSource());
-            Assert.Equal(new Thickness(10, 4, 8, 4), toolbar.Padding);
+            Assert.Equal(new Thickness(10, 4, 6, 4), toolbar.Padding);
             window.UpdateLayout();
-            Assert.Equal(74, toolbar.Bounds.Width);
+            Assert.Equal(72, toolbar.Bounds.Width);
             toolbar.Resources[Comp.FloatingToolbar.MainAxisLeadingSpace] = 6d;
-            Assert.Equal(new Thickness(10, 6, 8, 4), toolbar.Padding);
+            Assert.Equal(new Thickness(10, 6, 6, 4), toolbar.Padding);
 
             toolbar.Shape = new Material3Expressive.Foundation.Rendering.CutCornerShape();
-            Assert.Equal(new Thickness(10, 10, 8, 8), toolbar.Padding);
+            Assert.Equal(new Thickness(10, 10, 6, 6), toolbar.Padding);
             toolbar.Padding = new Thickness(3, 5, 7, 9);
             toolbar.Shape = null;
             Assert.Equal(new Thickness(3, 5, 7, 9), toolbar.Padding);
             toolbar.ClearValue(FloatingToolbar.PaddingProperty);
-            Assert.Equal(new Thickness(10, 6, 8, 4), toolbar.Padding);
+            Assert.Equal(new Thickness(10, 6, 6, 4), toolbar.Padding);
         }
         finally { window.Close(); }
     }

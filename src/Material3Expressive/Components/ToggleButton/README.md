@@ -42,6 +42,7 @@
 
 默认 Small 不设 class，其他用 `xsmall` / `medium` / `large` / `xlarge`；一次选择一档。
 容器最小高分别 32/40/56/96/136 DIP，外层默认预留至少 48 DIP 布局空间，不是鼠标目标扩展。
+[Compact](../../../../docs/COMPACT_DENSITY.md) 沿用 Button 的五档尺寸，容器最小高为 26/30/36/48/64 DIP，交互布局下限为 28 DIP。
 本族没有普通 Button 的 58 DIP 默认最小宽度；显式尺寸和 `MinWidth`/`MinHeight` 保留调用方约束。
 
 ## 标签、图标与圆角

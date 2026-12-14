@@ -31,6 +31,8 @@ public sealed record ListItemShapes(CornerRadius Shape, CornerRadius SelectedSha
 
 public class ListItem : Button, ISharedFocusIndication
 {
+    public ListItem() => MaterialInteractiveSize.BindDefault(this);
+
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = AvaloniaProperty.Register<ListItem, MaterialShape?>(nameof(Shape));
     public static readonly StyledProperty<MaterialShape?> SelectedShapeProperty = AvaloniaProperty.Register<ListItem, MaterialShape?>(nameof(SelectedShape));
     public static readonly StyledProperty<MaterialShape?> PressedShapeProperty = AvaloniaProperty.Register<ListItem, MaterialShape?>(nameof(PressedShape));
@@ -287,7 +289,8 @@ public class ListItem : Button, ISharedFocusIndication
         if (change.Property.OwnerType == typeof(ListItem) || change.Property.OwnerType == typeof(SegmentedListItem)
             || change.Property == IsEffectivelyEnabledProperty || change.Property == PaddingProperty
             || change.Property == FlowDirectionProperty || change.Property == MinHeightProperty
-            || change.Property == HeightProperty || change.Property == MaterialInteractiveSize.MinimumProperty)
+            || change.Property == HeightProperty || change.Property == MaterialInteractiveSize.MinimumProperty
+            || change.Property == MaterialInteractiveSize.DefaultMinimumProperty)
             Refresh();
     }
     private void Refresh()

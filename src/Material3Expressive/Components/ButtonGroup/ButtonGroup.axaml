@@ -41,9 +41,13 @@
                   <Binding Path="DisabledContentColor" RelativeSource="{RelativeSource TemplatedParent}" />
                 </MultiBinding>
               </m3:ButtonGroupOverflowButton.Foreground>
-              <Canvas Width="24" Height="24" IsHitTestVisible="False">
-                <Path Data="{x:Static m3:MaterialIconPaths.MoreVert}" Fill="{Binding Foreground, ElementName=PART_Button}" />
-              </Canvas>
+              <Viewbox Width="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}"
+                       Height="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.IconSize}}"
+                       IsHitTestVisible="False" UseLayoutRounding="False">
+                <Canvas Width="24" Height="24">
+                  <Path Data="{x:Static m3:MaterialIconPaths.MoreVert}" Fill="{Binding Foreground, ElementName=PART_Button}" />
+                </Canvas>
+              </Viewbox>
             </m3:ButtonGroupOverflowButton>
           </m3:TooltipBox>
         </ControlTemplate>

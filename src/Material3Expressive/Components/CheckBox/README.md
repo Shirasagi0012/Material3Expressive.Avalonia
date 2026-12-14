@@ -76,6 +76,9 @@ XAML 可用 `m3:CheckBoxAppearance.InteractionSource="{Binding SelectionSource}"
 有内容时整行（含间隙和 `Padding`）参与命中；无内容时默认鼠标命中区域为 24×24 DIP 指示器区域。
 48×48 DIP 默认布局留白不等于扩大鼠标命中区，也不是触屏输入层的目标扩展。
 
+Compact 将指示器槽缩为 28×28 DIP，勾选图形为 16×16 DIP，标签间距为 4 DIP。
+无标签时的命中区域与 `CheckBoxDisplay` 均为 20×20 DIP。设置 `MaterialInteractiveSize.Minimum` 可单独增加交互留白。
+
 `Foreground` 控制内容与交互反馈，不直接替代勾号、填充或边框颜色。
 按状态调色时优先局部覆盖组件 Token，例如：
 

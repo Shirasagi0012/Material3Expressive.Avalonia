@@ -4,6 +4,9 @@
 `MaterialTheme.axaml` 默认使用 BodyLarge 派生样式，并将行高设为自动；完整角色按需选择。所有示例中的 `m3` 命名空间是
 `https://github.com/Shirasagi0012/Material3Expressive.Avalonia`。
 
+[Compact](../../../../docs/COMPACT_DENSITY.md) 同时缩小普通及强调角色的字号和行高，保留 `FontScale`。
+如果在局部资源中切换密度，希望普通文字也使用局部字号，可在该层容器显式选择角色。未选择角色的子元素会继续继承祖先已解析的排版。
+
 ## XAML
 
 ```xml

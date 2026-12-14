@@ -48,7 +48,7 @@
 ```
 
 横向 FAB 位置为 Start / End，默认 End；纵向为 Top / Bottom，默认 Bottom。
-内置 FAB 入口从 56 DIP 过渡到 80 DIP。自定义 FAB 应能 Stretch 到槽位尺寸；显式固定 Width/Height
+内置 FAB 随工具栏收起从 56 过渡到 80 DIP，Compact 下从 40 过渡到 52 DIP。自定义 FAB 应能 Stretch 到槽位尺寸；显式固定 Width/Height
 会限制自身内容，不能期望工具栏自动取消该约束。
 Expanded 可以绑定应用状态，启用编译绑定时声明 DataContext 类型。
 
@@ -74,9 +74,9 @@ FAB 可以只提供模板，不必另设内容对象：
 通过内容色角色提供默认环境，子控件显式选色仍优先。常用入口是 Background、Foreground、Padding、
 CornerRadius、Shape、ExpandedShadowElevation 和 CollapsedShadowElevation。
 
-Standard 的默认 Padding 为 8 DIP。启用 Compact 时，横向工具栏的左右或纵向工具栏的上下
-默认缩为 4 DIP，交叉轴最小尺寸仍为 64 DIP。显式 `Padding` 仍优先，设置 `Shape` 时保留
-每边 8 DIP 的默认留白。屏幕边缘 16 DIP 偏移由调用者 Margin/布局表达。
+Standard 默认每边留白 8 DIP，普通工具栏交叉轴最小尺寸 64 DIP。Compact 沿主轴两端各留 4 DIP，交叉轴两侧各留 6 DIP，最小尺寸 40 DIP。带 FAB 的入口在交叉轴预留收起后的 FAB 尺寸。
+显式 `Padding` 优先。设置 `Shape` 时，四边都采用当前交叉轴的留白。屏幕边缘距离由调用者的 Margin 或布局指定。
+应用可从 `Comp.FloatingToolbar.ContainerExternalPadding` 读取建议边距，Standard 为 16 DIP，Compact 为 8 DIP。
 ExpandedShadowElevation 的主题默认值为普通入口 0、FAB 入口 1 DIP，收起默认 0。
 该属性是有效 double 配置；清除局部值会恢复当前入口的主题默认值。
 工具栏不强制内容 StackPanel 的 Spacing。

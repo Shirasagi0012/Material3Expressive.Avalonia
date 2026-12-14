@@ -149,7 +149,12 @@ internal sealed class DrawerSheetLayout : Decorator
         var owner = TemplatedParent as DrawerSheet;
         var width = owner is not null && (!double.IsNaN(owner.Width) || owner.MinWidth > MaximumWidth)
             ? availableSize.Width : Math.Min(MaximumWidth, availableSize.Width);
+        var presenter = owner?.Presenter;
+        var previous = presenter?.DesiredSize;
         Child?.Measure(new Size(width, availableSize.Height));
+        // A stretched sheet can keep its arranged bounds across a change in constraints.
+        // The presenter still needs to place its top-aligned content at the new size.
+        if (presenter is not null && presenter.DesiredSize != previous) presenter.InvalidateArrange();
         var desired = Child?.DesiredSize ?? default;
         return new Size(Math.Clamp(desired.Width, Math.Min(MinimumWidth, width), width), double.IsFinite(availableSize.Height) ? availableSize.Height : desired.Height);
     }

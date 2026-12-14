@@ -511,7 +511,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     private static MaterialIcon NavigationIcon(string resource, bool mirror)
     {
-        var icon = new MaterialIcon { Width = 24, Height = 24, AutoMirror = mirror };
+        var icon = new MaterialIcon { AutoMirror = mirror };
+        BindDimension(icon, Layoutable.WidthProperty, Comp.IconButtonSmall.IconSize);
+        BindDimension(icon, Layoutable.HeightProperty, Comp.IconButtonSmall.IconSize);
         icon.Bind(MaterialIcon.SourceProperty, new DynamicResourceExtension(resource));
         return icon;
     }

@@ -31,6 +31,7 @@ source.Emit(new MaterialInteractionEvent.DragStop(drag));
 ## 内容槽与定制
 
 手柄通过三组配置定制外观，默认值来自 `Comp.DragHandle` Token。默认正常尺寸为 4×48 DIP，按下和拖动为 12×52 DIP。
+Compact 使用 28×28 DIP 布局槽，手柄平时为 3×24 DIP，按下或拖动时为 8×28 DIP。
 
 ```csharp
 Handle.Sizes = new(new Avalonia.Size(4, 48), new Avalonia.Size(8, 50), new Avalonia.Size(16, 60));

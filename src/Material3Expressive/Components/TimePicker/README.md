@@ -49,6 +49,9 @@ dial.State = input.State = scroll.State = state;
 
 ## 常用属性
 
+[Compact](../../../../docs/COMPACT_DENSITY.md) 使用直径 208 DIP 的钟面。Standard 与 Vibrant 时间输入框的高度分别为 60、68 DIP，
+滚轮高 88 DIP。带模式侧栏时输入框和滚轮均高 94 DIP，侧栏按 32 DIP 高的操作区排布。
+
 - `Is24Hour`：24 小时不显示 AM/PM。默认跟随当前文化的短时间格式里有没有 AM/PM 标记。
 - `Selection`：`Hour` 或 `Minute`。指针选择小时后会自动切到分钟；键盘确认小时保持当前字段。文本框在小时输完两位后也会切过去。
 - `TouchExplorationEnabled`：钟面和 `TimeInput` 由宿主绑定触摸探索状态。启用后指针及辅助技术选择小时、输入小时数字都不自动切到分钟，用户仍可显式激活分钟字段。默认 false，不代表库已经探测系统辅助技术状态。
@@ -133,7 +136,7 @@ Catalog 的钟面透明度滑块使用上述父容器配置。双端透明像素
 小时与分钟分别循环，不进行进位；12 小时模式跨越 12 点保留当前 AM/PM。
 外部 `SelectedTime` 按字段变化同步。用户拖动期间保留手势优先级；分钟惯性期间也不会被外部分钟更新打断，下一次选中变化继续写回时间。
 滚动数字在选中时从 DisplayMedium 过渡到 DisplayLargeEmphasized，颜色从 Outline 过渡到 OnSurface；切换途中可以反向。
-可覆盖对应的 Typography、颜色和 FastSpatial 动效 Token。普通滚动项中心相距 52 DIP，带模式侧栏时相距 60 DIP。
+可覆盖对应的 Typography、颜色和 FastSpatial 动效 Token。普通滚动项中心相距 52 DIP，带模式侧栏时相距 60 DIP。Compact 下分别为 38、41 DIP。
 两者分别用 `Comp.TimeScroll.ItemHeight` 和 `Comp.TimeScroll.ItemWithToggleHeight` 覆盖，改变高度不会改变所选时间。
 分页器与时间的同步在帧提交阶段进行。无容器时间输入和滚轮的 AM/PM 按钮高 40 DIP。手指可点按整个 48 DIP 高的分配区，鼠标按可见按钮命中。双端中间帧和文本栅格见维护记录。
 视觉用例包含真实时间数字；失配需要单独看，不表示外观已经被接受。维护说明见 [INTERNALS.md](INTERNALS.md)。

@@ -14,7 +14,7 @@
   </UserControl.Styles>
   <UserControl.Resources>
     <ControlTemplate x:Key="DensityPreviewSample" TargetType="ContentControl">
-      <StackPanel Spacing="12">
+      <StackPanel Spacing="8" m3:MaterialText.Style="{m3:Typography BodyLarge}">
         <TextBox Theme="{StaticResource MaterialFilledTextFieldTheme}"
                  m3:MaterialTextField.Label="Display name"
                  Text="Shirasagi" />
@@ -31,6 +31,10 @@
           <ComboBoxItem>Taipei</ComboBoxItem>
           <ComboBoxItem>Tokyo</ComboBoxItem>
         </ComboBox>
+        <StackPanel>
+          <CheckBox Content="Show hidden files" IsChecked="True" />
+          <ToggleSwitch Content="Desktop alerts" IsChecked="True" />
+        </StackPanel>
         <StackPanel Spacing="2">
           <m3:SegmentedListItem Content="Appearance"
                                 SupportingContent="Seed color, contrast, and theme"
@@ -155,7 +159,7 @@
 
     <controls:ExampleCard Title="Compact Density"
                           AnchorId="compact-density"
-                          Description="The compact preview applies its own density tokens."
+                          Description="Compare the same settings with the current theme and a local Compact preset. The heights include the space reserved for input."
                           ApiTags="m3:MaterialResource, m3:CompactDensityTokenSource">
       <StackPanel Spacing="16">
         <CheckBox x:Name="GlobalCompactCheck"
@@ -165,12 +169,14 @@
         <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
           <StackPanel Spacing="10">
             <TextBlock Text="Current density" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
-            <ContentControl Template="{StaticResource DensityPreviewSample}" />
+            <ContentControl x:Name="CurrentPreview" VerticalAlignment="Top" Template="{StaticResource DensityPreviewSample}" />
+            <TextBlock Text="{Binding #CurrentPreview.Bounds.Height, StringFormat='{}{0:0} DIP'}"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}" />
           </StackPanel>
 
           <StackPanel Grid.Column="1" Spacing="10">
             <TextBlock Text="Compact" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
-            <ContentControl Template="{StaticResource DensityPreviewSample}">
+            <ContentControl x:Name="CompactPreview" VerticalAlignment="Top" Template="{StaticResource DensityPreviewSample}">
               <ContentControl.Resources>
                 <ResourceDictionary>
                   <ResourceDictionary.MergedDictionaries>
@@ -181,6 +187,8 @@
                 </ResourceDictionary>
               </ContentControl.Resources>
             </ContentControl>
+            <TextBlock Text="{Binding #CompactPreview.Bounds.Height, StringFormat='{}{0:0} DIP'}"
+                       m3:MaterialText.Style="{m3:Typography LabelMedium}" />
           </StackPanel>
         </Grid>
       </StackPanel>

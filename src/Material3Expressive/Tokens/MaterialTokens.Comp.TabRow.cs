@@ -12,6 +12,7 @@ public static partial class MaterialTokens
         public static class TabRow
         {
             public static readonly MaterialTokenKey<double> TabHorizontalPadding = new("md.comp.tab-row.tab-horizontal-padding");
+            public static readonly MaterialTokenKey<Thickness> StripItemPadding = new("md.comp.tab-row.strip-item-padding");
             public static readonly MaterialTokenKey<double> LeadingIconLabelSpace = new("md.comp.tab-row.leading-icon-label-space");
             public static readonly MaterialTokenKey<double> StackedIconLabelSpace = new("md.comp.tab-row.stacked-icon-label-space");
             public static readonly MaterialTokenKey<double> SingleLineBaselineOffset = new("md.comp.tab-row.single-line-baseline-offset");

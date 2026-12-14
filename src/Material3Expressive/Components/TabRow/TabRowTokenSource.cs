@@ -11,6 +11,7 @@ public sealed class TabRowTokenSource : ITokenSource
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
         [Comp.TabRow.TabHorizontalPadding] = 16d,
+        [Comp.TabRow.StripItemPadding] = new Thickness(16, 0),
         [Comp.TabRow.LeadingIconLabelSpace] = 8d,
         [Comp.TabRow.StackedIconLabelSpace] = 20d,
         [Comp.TabRow.SingleLineBaselineOffset] = 14d,

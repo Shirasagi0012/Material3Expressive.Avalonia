@@ -75,6 +75,7 @@ API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Del
 范围月历使用纵向列表，留白加在每个月的页面上。原先单日页面挂载后又收到一次动态 Margin，
 在 360 DIP 弹窗中将可用宽度从 336 压至 312，导致相邻日期格重叠 3 DIP。移除重复绑定后，
 默认的星期行与日期行同宽 336 DIP，七个日期格刚好占满一行。
+Compact 下两行同宽 252 DIP。`PickerCompactDensityTests.DateDialogKeepsAllSixWeeksClickableIncludingTheFinalDay` 验证切换密度后最后一行的命中与选择。
 `DateMonthScrollTests.PartiallyVisibleMonthsShareTheViewportInsetWithTheWeekdays` 对照左右滑动时同时可见的两个月，覆盖 RTL 和运行时变更留白。
 箭头启用状态按 `DisplayedMonth` 与首尾月份比较。首月仍部分可见时即使可以向前回弹，也不启用上月箭头。
 箭头和日期键盘跨月使用 `LazyLayoutScrollScope.animateScrollToItem` 的搜索/可见目标两阶段弹簧：目标首次可见时按整数 itemOffset 重启并保留速度/帧时间，最后精确定位。此内部入口只用于相邻月份，不提供通用远距离列表导航或预取协议。

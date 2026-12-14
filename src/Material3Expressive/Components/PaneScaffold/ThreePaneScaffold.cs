@@ -61,6 +61,7 @@ public abstract partial class ThreePaneScaffold : Control
     private readonly Decorator[] _panes = [new(), new(), new()];
     private readonly Decorator _scrim = new() { ZIndex = 1 };
     private readonly PaneExpansionHandleSlot _handle = new() { ZIndex = 1 };
+    private Size _arrangedHandleSize;
     private readonly PaneExpansionState _defaultExpansion = new([], trackPanePair: true);
     internal PaneExpansionState Expansion => PaneExpansionState ?? _defaultExpansion;
     private double _windowLeft;
@@ -70,7 +71,15 @@ public abstract partial class ThreePaneScaffold : Control
     // group around its center without taking ownership of the caller's RenderTransform.
     private sealed class PaneLayer : Panel
     {
-        protected override Size MeasureOverride(Size availableSize) => availableSize;
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            // This layer always fills its owner, so a child remeasure cannot propagate
+            // through the layer's own desired size. The scaffold positions the handle.
+            if (Parent is ThreePaneScaffold owner && owner._handle.IsVisible &&
+                owner._handle.DesiredSize != owner._arrangedHandleSize)
+                owner.InvalidateArrange();
+            return availableSize;
+        }
         protected override Size ArrangeOverride(Size finalSize) => finalSize;
     }
 
@@ -356,14 +365,15 @@ public abstract partial class ThreePaneScaffold : Control
             var margin = Math.Min(columnGap / 2, width / 2);
             var center = Math.Clamp(handleOffset, margin, width - margin);
             _handle.Measure(new Size(double.PositiveInfinity, finalSize.Height));
-            var w = Px(_handle.DesiredSize.Width);
+            _arrangedHandleSize = _handle.DesiredSize;
+            var w = Px(_arrangedHandleSize.Width);
             if (_handle.Content is PaneExpansionDragHandle interactive)
             {
                 var min = Px(interactive.MinTouchTargetSize);
                 var appliedMargin = Math.Min(center, width - center);
                 w = Math.Max(w, appliedMargin < min / 2 ? 2 * (min - appliedMargin) : min);
             }
-            var h = Px(_handle.DesiredSize.Height);
+            var h = Px(_arrangedHandleSize.Height);
             var x = center - w / 2;
             var y = MathUtils.RoundToInt(height / 2f) - h / 2;
             var progress = _connected is { } activeState && activeState.CurrentState != activeState.TargetState

@@ -12,6 +12,7 @@ public sealed class NavigationRailTokenSource : ITokenSource
     {
         [Comp.NavigationRail.VerticalPadding] = 4d,
         [Comp.NavigationRail.ItemSpacing] = 4d,
+        [Comp.NavigationRail.ItemMinHeight] = 0d,
         [Comp.NavigationRail.HeaderItemSpacing] = 16d,
         [Comp.NavigationRail.IndicatorLabelSpacing] = 4d,
         [Comp.NavigationRail.EffectsAnimation] = new TokenRef(Sys.Motion.Spring.EffectsDefault),

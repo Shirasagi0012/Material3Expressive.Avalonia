@@ -118,11 +118,12 @@ source.Emit(new MaterialInteractionEvent.HoverExit(hover));
 ```
 
 两者支持 `ContentTemplate`、`Padding` 和内容对齐，默认使用 LabelLarge 并继承所在位置的前景色。
-分组标题默认宽度范围 112–280 DIP、最小高度 32 DIP；父约束和显式尺寸优先，默认起始/末尾留白为 12/4 DIP。
+分组标题在 Standard 下宽度范围为 112–280 DIP，最小高度为 32 DIP，起始和末尾留白为 12 和 4 DIP。
+Compact 下宽度范围为 96–280 DIP，最小高度为 24 DIP，起始留白为 8 DIP。父约束和显式尺寸优先。
 尾部标签的默认留白由 `Comp.Menu.TrailingLabelPadding` 提供，显式 `Padding` 或样式优先。
 
 Expressive 项的默认留白和槽间距来自 `Comp.Menu.VerticalItemPadding` 和 `VerticalContentSpacing`。
-`Comp.Menu.TrailingIconSize` 提供尾部图标的建议尺寸及尾槽最小宽度，默认 20 DIP。显式图标尺寸优先。
+`Comp.Menu.TrailingIconSize` 提供尾部图标的建议尺寸及尾槽最小宽度。显式图标尺寸优先。
 原生 ComboBox 的 Expressive 项也支持自定义水平排列。参见 [ComboBox](../ComboBox/README.md)。
 
 独立 Expressive、Checkable 和 Selectable 项支持 `HorizontalArrangement`，可选择六种标准分布、
@@ -182,9 +183,12 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 原生 Vertical 项支持 `MenuAppearance.SupportingText` / `SupportingTextTemplate` 和
 `MenuAppearance.TrailingContent` / `TrailingContentTemplate`。辅助文字使用 BodyMedium，位于标题下方；
-尾部内容最小宽度为 20 DIP，小内容居中。只设置模板也会显示对应槽。
-尾部内容可与原生 InputGesture 和子菜单箭头并存，依次排列；辅助文字存在时项目外边距为 4×2 DIP。
+尾部小内容居中。只设置模板也会显示对应槽。
+尾部内容可与原生 InputGesture 和子菜单箭头并存，依次排列。Standard 下辅助文字行的外边距为 4×2 DIP。
 这些附加属性不改变原生点击、命令、选择和关闭逻辑，Baseline 项只呈现其基础槽。
+
+启用 Compact 时，菜单栏、独立菜单项、右键菜单、飞出菜单及其子菜单的单行项目最低为 28 DIP。
+图标建议尺寸为 18 DIP，图文间距为 6 DIP，辅助文字行外边距为 2×1 DIP。换行、辅助文字或较大的图标会让项目增高。
 
 原生菜单保留 ItemsSource、ItemTemplate、显式 ItemContainerTheme 和 MenuItem.Theme。
 菜单栏可直接组合原生 MenuItem，标签中的下划线定义访问键。

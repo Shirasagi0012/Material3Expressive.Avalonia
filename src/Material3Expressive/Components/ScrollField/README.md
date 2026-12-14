@@ -72,6 +72,8 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 
 高度必须有限。推荐 120 DIP，此时选中项上下各露出一部分相邻项。相邻项中心默认相距 52 DIP，
 可通过 `Comp.ScrollField.ItemHeight` 调整。高于一格的内容居中显示，可覆盖相邻项，点击区域仍是一格。
+启用 [Compact](../../../../docs/COMPACT_DENSITY.md) 后相邻项中心相距 38 DIP，建议给字段 88 DIP 高度。
+应用显式给出的字段高度会保留。
 同一状态每次只能挂载一个字段。可以在窗口显示前请求导航并传入取消令牌；等待和完成规则见 [ScrollFieldState](ScrollFieldState.cs)。
 
 ```csharp

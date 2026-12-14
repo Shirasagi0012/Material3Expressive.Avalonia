@@ -20,7 +20,7 @@ namespace Material3Expressive.Tests;
 public sealed class NavigationRailDensityTests
 {
     [AvaloniaFact]
-    public void RegularRailUsesLocalDensityAndKeepsItemSizesAndExplicitPanels()
+    public void RegularRailUsesLocalDensityAndKeepsExplicitPanels()
     {
         using var clock = new MotionTestClockScope();
         var rail = new NavigationRail { Header = Header(), WindowInsets = new Thickness(0, 12, 0, 8) };
@@ -34,23 +34,23 @@ public sealed class NavigationRailDensityTests
         {
             Assert.Equal(new[] { 72d, 132d, 192d }, Tops(rows, rail));
             Assert.Equal(60, Top((Control)sibling.Items[0]!, sibling));
-            var itemSizes = Sizes(rows);
+            Assert.All(rows, row => Assert.Equal(new Size(80, 56), row.Bounds.Size));
             var compact = new CompactDensityTokenSource();
             resources.Children.Add(compact);
             Layout(window, clock);
-            Assert.Equal(new[] { 64d, 122d, 180d }, Tops(rows, rail));
-            Assert.Equal(itemSizes, Sizes(rows));
+            Assert.Equal(new[] { 62d, 100d, 138d }, Tops(rows, rail));
+            Assert.All(rows, row => Assert.Equal(new Size(52, 36), row.Bounds.Size));
             Assert.Equal(60, Top((Control)sibling.Items[0]!, sibling));
             AssertHitsAndGaps(window, rows);
 
             rail.Resources[Comp.NavigationRail.HeaderItemSpacing] = 11d;
             rail.Resources[Comp.NavigationRail.ItemSpacing] = 7d;
             Layout(window, clock);
-            Assert.Equal(new[] { 67d, 130d, 193d }, Tops(rows, rail));
+            Assert.Equal(new[] { 65d, 108d, 151d }, Tops(rows, rail));
             rail.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = 9 });
             Layout(window, clock);
-            Assert.Equal(new[] { 67d, 132d, 197d }, Tops(rows, rail));
-            Assert.Equal(itemSizes, Sizes(rows));
+            Assert.Equal(new[] { 65d, 110d, 155d }, Tops(rows, rail));
+            Assert.All(rows, row => Assert.Equal(new Size(52, 36), row.Bounds.Size));
         }
         finally { window.Close(); }
     }
@@ -58,7 +58,7 @@ public sealed class NavigationRailDensityTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void WideTopArrangementGainsSpaceWithoutChangingItemsOrInsets(bool expanded)
+    public void WideTopArrangementPreservesCustomIconsAndInsets(bool expanded)
     {
         using var clock = new MotionTestClockScope();
         var rail = new WideNavigationRail
@@ -73,14 +73,15 @@ public sealed class NavigationRailDensityTests
         {
             var itemSizes = Sizes(rows);
             var standardStride = expanded ? 56 : 68;
-            var compactStride = expanded ? 56 : 66;
+            // The explicit 24 DIP icons exceed the preset's 18 DIP default.
+            var compactStride = expanded ? 38 : 48;
             Assert.Equal(new[] { 136d, 136d + standardStride, 136d + standardStride * 2 }, Tops(rows, rail));
             var compact = new CompactDensityTokenSource();
             resources.Children.Add(compact);
             Layout(window, clock);
-            Assert.Equal(new[] { 116d, 116d + compactStride, 116d + compactStride * 2 }, Tops(rows, rail));
-            Assert.Equal(itemSizes, Sizes(rows));
-            Assert.Equal(new Thickness(0, 32, 0, 0), rail.ContentPadding);
+            Assert.Equal(new[] { 68d, 68d + compactStride, 68d + compactStride * 2 }, Tops(rows, rail));
+            Assert.All(rows, row => Assert.Equal(expanded ? 38 : 46, row.Bounds.Height));
+            Assert.Equal(new Thickness(0, 8, 0, 0), rail.ContentPadding);
             Assert.Equal(new Thickness(0, 12, 0, 8), rail.WindowInsets);
             AssertHitsAndGaps(window, rows);
 
@@ -98,8 +99,8 @@ public sealed class NavigationRailDensityTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false, 2d)]
-    [InlineData(true, 4d)]
+    [InlineData(false, 29d)]
+    [InlineData(true, 58d)]
     public void WideCenterAndBottomKeepTheirAnchors(bool bottom, double firstItemShift)
     {
         using var clock = new MotionTestClockScope();
@@ -115,12 +116,12 @@ public sealed class NavigationRailDensityTests
         {
             var first = Top(rows[0], rail);
             var last = Top(rows[^1], rail);
-            var itemSizes = Sizes(rows);
+            Assert.All(rows, row => Assert.Equal(64, row.Bounds.Height));
             resources.Children.Add(new CompactDensityTokenSource());
             Layout(window, clock);
             Assert.Equal(first + firstItemShift, Top(rows[0], rail));
-            Assert.Equal(last + firstItemShift - 4, Top(rows[^1], rail));
-            Assert.Equal(itemSizes, Sizes(rows));
+            Assert.Equal(last + firstItemShift - 40, Top(rows[^1], rail));
+            Assert.All(rows, row => Assert.Equal(46, row.Bounds.Height));
             AssertHitsAndGaps(window, rows);
         }
         finally { window.Close(); }
@@ -146,12 +147,11 @@ public sealed class NavigationRailDensityTests
             var compact = new CompactDensityTokenSource();
             if (!hideCollapsed)
             {
-                var collapsed = Sizes(rows);
                 Assert.Equal(new[] { 136d, 204d, 272d }, Tops(rows, window));
                 resources.Children.Add(compact);
                 Layout(window, clock);
-                Assert.Equal(new[] { 116d, 182d, 248d }, Tops(rows, window));
-                Assert.Equal(collapsed, Sizes(rows));
+                Assert.Equal(new[] { 68d, 116d, 164d }, Tops(rows, window));
+                Assert.All(rows, row => Assert.Equal(46, row.Bounds.Height));
                 AssertHitsAndGaps(window, rows);
                 resources.Children.Remove(compact);
                 Layout(window, clock);
@@ -161,11 +161,11 @@ public sealed class NavigationRailDensityTests
             Layout(window, clock);
             Assert.True(rail.IsModalVisible);
             Assert.Equal(new[] { 136d, 192d, 248d }, Tops(rows, window));
-            var expanded = Sizes(rows);
+            Assert.All(rows, row => Assert.Equal(56, row.Bounds.Height));
             resources.Children.Add(compact);
             Layout(window, clock);
-            Assert.Equal(new[] { 116d, 172d, 228d }, Tops(rows, window));
-            Assert.Equal(expanded, Sizes(rows));
+            Assert.Equal(new[] { 68d, 106d, 144d }, Tops(rows, window));
+            Assert.All(rows, row => Assert.Equal(38, row.Bounds.Height));
             AssertHitsAndGaps(window, rows);
 
             _ = rail.State.CollapseAsync();
@@ -173,8 +173,8 @@ public sealed class NavigationRailDensityTests
             Assert.False(rail.IsModalVisible);
             _ = rail.State.ExpandAsync();
             Layout(window, clock);
-            Assert.Equal(new[] { 116d, 172d, 228d }, Tops(rows, window));
-            Assert.Equal(expanded, Sizes(rows));
+            Assert.Equal(new[] { 68d, 106d, 144d }, Tops(rows, window));
+            Assert.All(rows, row => Assert.Equal(38, row.Bounds.Height));
         }
         finally { window.Close(); }
     }

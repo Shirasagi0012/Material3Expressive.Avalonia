@@ -12,6 +12,12 @@ public sealed class SwitchTokenSource : ITokenSource
     // as SwitchDefaults.colors does. Explicit SwitchColors already contains final colors.
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.Switch.TrackSize] = new Avalonia.Size(52, 32),
+        [Comp.Switch.TrackOutlineWidth] = 2d,
+        [Comp.Switch.UnselectedHandleWidth] = 16d,
+        [Comp.Switch.SelectedHandleWidth] = 24d,
+        [Comp.Switch.PressedHandleWidth] = 28d,
+        [Comp.Switch.StateLayerSize] = 40d,
         [Comp.Switch.ContentPadding] = new Avalonia.Thickness(8, 0, 0, 0),
         [Comp.Switch.IconSize] = 16d,
         [Comp.Switch.ThumbAnimation] = new TokenRef(Sys.Motion.Spring.SpatialFast),

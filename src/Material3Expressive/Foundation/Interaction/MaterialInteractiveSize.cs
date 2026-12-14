@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Tokens;
 
 namespace Material3Expressive.Foundation.Interaction;
 
@@ -17,6 +19,16 @@ public static class MaterialInteractiveSize
     /// <paramref name="lines"/> is the default point.</returns>
     public static bool TryGetAlignmentLines(Control root, out Point lines) => MinimumInteractiveAlignment.TryRead(root, out lines);
 
-    internal static double Resolve(Control control, double fallback = 48) =>
+    // A theme fallback must not occupy the inherited Minimum slot. An ancestor
+    // can still set Minimum explicitly, including zero, across density changes.
+    internal static readonly AttachedProperty<double> DefaultMinimumProperty =
+        AvaloniaProperty.RegisterAttached<Control, double>("DefaultMinimum", typeof(MaterialInteractiveSize), 48d);
+
+    internal static void BindDefault(Control control) =>
+        LocalTokenBinding.BindToken(control, DefaultMinimumProperty, MaterialTokens.Sys.MinimumInteractiveSize);
+
+    internal static double Resolve(Control control) => Resolve(control, control.GetValue(DefaultMinimumProperty));
+
+    internal static double Resolve(Control control, double fallback) =>
         Math.Max(0, GetMinimum(control) is { } value && !double.IsNaN(value) ? value : fallback);
 }

@@ -19,7 +19,7 @@ Material [TextField](../TextField/README.md)，加减步进器是一对标准 Ic
 | Outlined | `MaterialOutlinedNumericUpDownTheme` | `MaterialOutlinedTextFieldTheme` |
 
 - 结构：`PART_TextBox` 就是 Material TextField，`NumericUpDown` 自身不画边框或背景，因此与 Fluent 主题同时加载时也只有一层容器
-- 步进器：`PART_Spinner` 放在 TextField 的 trailing 图标槽，`ButtonSpinnerLocation="Left"` 时放在 leading 槽；两个 Small 标准图标按钮（40 DIP 容器、48 DIP 布局槽、24 DIP 图标）横向排列为 `remove` / `add`，字段保持 56 DIP 高。选择横向而非上下堆叠的箭头，是因为堆叠需要低于 IconButton 规格的容器与点击区域
+- `PART_Spinner` 默认放在 TextField 的尾部图标槽，`ButtonSpinnerLocation="Left"` 时放在前导槽。两个 Small 图标按钮横向排列。Standard 的单行无标签字段高 56 DIP，按钮布局为 48×48 DIP，图标为 24 DIP。Compact 下字段高 32 DIP，按钮布局为 28×28 DIP，图标为 18 DIP。
 - 按钮状态：到达 `Maximum` / `Minimum`、`IsReadOnly`、`Increment=0` 时由原生 `ValidSpinDirection` 禁用对应按钮；`AllowSpin="False"` 禁用两者；`ShowButtonSpinner="False"` 移除步进器并释放图标槽。悬停、按压与水波纹来自 `MaterialInteraction`
 - 焦点与输入：步进器不可聚焦，点击时焦点和聚焦外观留在编辑框；编辑框未处理的 Up / Down 键以及聚焦时的滚轮会转给 spinner，规则与原生 `ButtonSpinner` 相同（XY 方向导航模式的例外未复刻）
 - 转发：`MaterialTextField.Label`、`SupportingText`、`Prefix`、`Suffix`、`LeadingIcon`（及各自 `*Template`）和 `IsError` 可直接设在 `NumericUpDown` 上；原生 `PlaceholderText`、`IsReadOnly`、`TextAlignment`、`HorizontalContentAlignment`、`InnerLeftContent` / `InnerRightContent` 按 Fluent 的方式转给内部 TextBox。`Padding`、颜色与 `VerticalContentAlignment` 不转发，保持 TextField 默认值
@@ -30,7 +30,7 @@ Material [TextField](../TextField/README.md)，加减步进器是一对标准 Ic
 ## 独立 ButtonSpinner
 
 未指定 `Theme` 的 `ButtonSpinner`（`MaterialButtonSpinnerTheme`）在 Outlined TextField 同款形状、描边和颜色的
-Material 表面上显示 `Content` 与同一对步进器，支持 `:left`、`:focus-within`、`:error` 与禁用。
+Material 表面上显示 `Content` 与同一对步进器，支持 `:left`、`:focus-within`、`:error` 与禁用。Compact 下最小高度为 32 DIP，文字一端保留 10 DIP，按钮一端保留 2 DIP。
 与原生一致，独立使用时步进器可聚焦（`IsTabStop` 跟随 spinner）。Fluent 的 DatePicker / TimePicker 等不使用
 `ButtonSpinner`，普通 `RepeatButton` 的隐式主题也保持不变。
 

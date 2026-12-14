@@ -121,6 +121,11 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 AM/PM 可见表面高 40 DIP、最小宽 40 DIP，水平内边距各 4 DIP。三个子项的起点为 -4、44、92 DIP，
 分别让 AM、PM、24 DIP 图标的顶边处于 0、48、104 DIP。24 小时模式只有一个子项，起点为 84 DIP。
 
+Compact 通过 `SideControlTargetSize` 和 `SideControlButtonSize` 提供 32 DIP 的操作区和最小 28 DIP 的可见表面。
+时段和模式槽共用同一操作区尺寸，保留视觉居中和原生捕获。分隔符的行高基准随预设从 64 改为 48 DIP。
+钟面按实际直径换算内外圈半径、时段切换阈值和选择器，刻度波纹半径取布局宽度的一半。
+`PickerCompactDensityTests` 以实际标签的中心点点击内、外圈，并检查还原密度后的已选时间。
+
 应用直接提供 `Toggle` 控件时，旧 ContentPresenter 必须在布局重建前释放它，避免同一实例同时拥有两个视觉父级。
 
 固定桌面 Core 的 `PeriodToggleImpl` 为标准栏和侧栏设置本地化组名及 selectableGroup。原生 UIA Group/Selection 汇总 AM/PM，选项回指该组。侧栏只剩模式按钮时允许无选中项，普通 24 小时布局没有该组。`TimeInputEditingTests` 同时覆盖组名、选择和换时制。

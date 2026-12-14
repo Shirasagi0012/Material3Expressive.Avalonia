@@ -64,7 +64,7 @@ private void OnChoose(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 </TextBox>
 ```
 
-箭头默认 24 DIP，继承 Foreground，随 IsExpanded 立即翻转。
+箭头继承字段图标槽的默认尺寸和前景色，随 `IsExpanded` 立即翻转。Standard 下为 24 DIP，Compact 下为 18 DIP，显式宽高优先。Compact 的无标签字段高 32 DIP，短菜单项高 28 DIP。
 
 ## 内容槽与定制
 

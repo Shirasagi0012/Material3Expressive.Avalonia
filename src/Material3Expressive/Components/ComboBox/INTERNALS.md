@@ -81,7 +81,7 @@ Expressive 默认采用 `ExposedDropdownMenuSample` 的单组 Standard。`MenuAp
 - 打开菜单会聚焦当前项。可编辑关闭后回到文本框并全选。非聚焦 Popup 不能取消这个行为
 - 菜单打开期间字段保持聚焦阶段。项在按下时就拿走焦点，选择要等松开；若这时按空字段回落，标签会先缩回中间再回到顶部。Compose 在菜单展开时把焦点留在锚点上，标签同样停在最小化位置
 - 折叠态的上下键、聚焦时的滚轮、ComboBox 自动化语义保持原生
-- 显式选择 `CompactDensityTokenSource` 时，默认 Expressive 选项的绘制与交互最小高度均为 40 DIP。Standard 的两个 `Comp.ComboBox` 键分别以 `TokenRef` 引用 `Comp.Menu.VerticalItemHeight` 和 `Comp.Menu.MinimumInteractiveSize`，保留从选项资源作用域解析 Menu 键的行为。`MenuItemChrome` 按内容增长，继续让支持文字行保有垂直留白。应用可在单个 ComboBox 的资源中覆写两个组件键。
+- 两种密度下，Expressive 选项的两个 `Comp.ComboBox` 高度键分别以 `TokenRef` 引用 `Comp.Menu.VerticalItemHeight` 和 `Comp.Menu.MinimumInteractiveSize`。Baseline 使用 `Comp.Menu.BaselineItemHeight`。Compact 的短行绘制与命中均为 28 DIP，`MenuItemChrome` 允许较高内容撑开。就近覆盖选项键和菜单键的行为由 `ComboBoxDensityTests` 验证。
 - 内置箭头旋转是瞬间的，与上游 `Modifier.rotate` 一致，不是运动过渡
 - 标签依据固定 `TextFieldDefaults.kt` 支持 Inside/Cutout 的展开、收起对齐及常驻收起，Above 使用收起对齐。缺口按当前进度和收起对齐单独计算，RTL 由原生布局镜像处理。默认对齐为 Start。
 
@@ -137,7 +137,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ## 可替换的尾部图标
 
-固定 `ExposedDropdownMenuDefaults.TrailingIcon` 仅旋转内置箭头。两种字段主题共享 `TextFieldIconPresenter`、颜色与尺寸 Token。配置 `TrailingIcon` 或模板时使用内容自身的宽度，首选槽最小 48 DIP；关闭默认箭头且无内容时，释放该槽和相邻内距减量。`combo-box-trailing-icon` 比较两个方向与两种外观的有无图标及宽图标。
+固定 `ExposedDropdownMenuDefaults.TrailingIcon` 仅旋转内置箭头。两种字段主题共享 `TextFieldIconPresenter`、颜色与尺寸 Token。配置 `TrailingIcon` 或模板时使用内容自身的宽度，槽宽至少为 `Comp.TextField.IconSlotSize`。关闭默认箭头且无内容时，释放该槽和相邻内距减量。`combo-box-trailing-icon` 比较两个方向与两种外观的有无图标及宽图标。
 
 ## 自定义标签作用域
 

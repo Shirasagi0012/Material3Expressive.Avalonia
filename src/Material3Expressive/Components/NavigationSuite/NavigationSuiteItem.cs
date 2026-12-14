@@ -97,11 +97,9 @@ public sealed class NavigationSuiteItem : Decorator, IShortNavigationBarItemHost
     private bool _classic;
     private readonly TextBlock _emptyLabel = new() { Text = "" };
 
-    private const double TallBarItemTopPadding = 8;
-
     (ShortNavigationBarItem? Item, int Top) IShortNavigationBarItemHost.GetItemForMeasure(double scale) =>
-        (Child as ShortNavigationBarItem, _kind == SuiteType.NavigationBar
-            ? Foundation.MathUtils.DipToPx(TallBarItemTopPadding, scale) : 0);
+        (Child as ShortNavigationBarItem, _kind == SuiteType.NavigationBar && Child is { } item
+            ? Foundation.MathUtils.DipToPx(item.Margin.Top, scale) : 0);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -183,7 +181,7 @@ public sealed class NavigationSuiteItem : Decorator, IShortNavigationBarItemHost
         {
             SuiteType.ShortNavigationBarCompact or SuiteType.ShortNavigationBarMedium => new ShortNavigationBarItem(),
             SuiteType.NavigationBar when classic => new NavigationBarItem(),
-            SuiteType.NavigationBar => new ShortNavigationBarItem { Margin = new Thickness(0, TallBarItemTopPadding, 0, 0), Classes = { "suite-traditional" } },
+            SuiteType.NavigationBar => new ShortNavigationBarItem { Classes = { "suite-traditional" } },
             SuiteType.WideNavigationRailCollapsed or SuiteType.WideNavigationRailExpanded => new WideNavigationRailItem(),
             SuiteType.NavigationRail => new NavigationRailItem(),
             SuiteType.NavigationDrawer => new NavigationDrawerItem(),

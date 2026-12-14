@@ -144,7 +144,7 @@ null 使用原有 `CornerRadius`。`AppBarWithSearch.Shape` 定义内部搜索�
 全屏两种变体把 `Shape` 作为收起形状：输入裁剪始终跟随当前 Shape，动画表面在进度小于 0.5
 使用本次打开时记住的 Shape，达到 0.5 切换为矩形。运行中替换 Shape 不更新这个已记住的表面；
 关闭重开或密度变化后重新捕获。即使显式设置 50% 圆角，也按自定义形状分支处理；
-只有默认 Full 形状按上游从 28 DIP 连续收为矩形。Catalog 各搜索弹层示例提供“切角 / 默认形状”切换。
+只有默认 Full 形状连续收为矩形，起始圆角半径在 Standard 下为 28 DIP，Compact 下为 16 DIP。Catalog 各搜索弹层示例提供“切角 / 默认形状”切换。
 
 已知边界：打开期间从默认 Shape 切为自定义 Shape，固定 Core 的表面更新与上述本地记忆行为仍有差异；
 关闭后设置并重新打开可重新捕获。切角之间的替换已验证；此默认到自定义的运行中迁移尚未达到双端一致。
@@ -160,11 +160,13 @@ null 使用原有 `CornerRadius`。`AppBarWithSearch.Shape` 定义内部搜索�
 - 输入字段从展开变为收起且交互源当时处于聚焦状态时，100ms 后清除窗口焦点；重新展开和卸载取消待执行任务。焦点变化本身不会启动这个延迟。
 - `CollapseRequested` 在未被子控件处理的 Escape 按下时发出请求；应用应将 `IsExpanded` 设为 `false`。事件不会自行改变该属性。
 - `Background`、`Foreground`、`CornerRadius`、`DividerColor` 定制表面和分隔线；`TonalElevation`、`ShadowElevation` 默认均为零。
-- 默认宽度为 360 DIP，可通过 `Width`、父级约束及组件 Token 调整。结果区域至少 240 DIP，最多为窗口高度的三分之二；较小窗口或父级约束会进一步限制高度。
+- Standard 的首选宽度为 360 DIP，结果区域至少 240 DIP，最多为窗口高度的三分之二。较小窗口或父级约束会进一步限制高度。
 
-以上布尔属性和高度规则属于 `DockedSearchBar`。新弹层由 `State` 控制，宽度来自收起表面，**整个弹层**最小 240 DIP、最大窗口高度的三分之二。收起表面由其内容决定大小。`Progress` 范围为 0–1，`CurrentValue` 在底层进度不大于 .02 时变为 Collapsed；`TargetValue` 与 `IsAnimating` 用于观察目标和运行状态。反向操作会取消先前操作，并保留当前值和速度。方法接收 `CancellationToken`；被替代或卸载的操作可能以取消结束。
+以上布尔属性和高度规则属于 `DockedSearchBar`。新弹层由 `State` 控制，宽度来自收起表面，Standard 下**整个弹层**最小 240 DIP、最大窗口高度的三分之二。收起表面由其内容决定大小。`Progress` 范围为 0–1，`CurrentValue` 在底层进度不大于 .02 时变为 Collapsed；`TargetValue` 与 `IsAnimating` 用于观察目标和运行状态。反向操作会取消先前操作，并保留当前值和速度。方法接收 `CancellationToken`；被替代或卸载的操作可能以取消结束。
 
-| 展开控件 | 尺寸与外观 | 关闭交互 |
+启用 [Compact](../../../../docs/GETTING_STARTED.md#compact-布局密度) 后，搜索输入框的首选宽度为 240 DIP，最小高度为 32 DIP。`DockedSearchBar` 结果区与 `ExpandedDockedSearchBar` 整体的最小高度均降至 140 DIP。搜索顶栏在输入框上下各留 2 DIP，放大字号或使用较大的操作按钮时随内容增高。
+
+| 展开控件 | Standard 尺寸与外观 | 关闭交互 |
 | --- | --- | --- |
 | `ExpandedDockedSearchBar` | 整体最小 240 DIP，最大窗口高度 2/3；含分隔线 | 外部任意鼠标按钮按下、Escape |
 | `ExpandedDockedSearchBarWithGap` | 最大窗口高度 1/2；默认 2 DIP 间隙、12 DIP 结果圆角；无分隔线 | 有遮罩时主按钮点击释放；`DropdownScrimColor="Transparent"` 时外部任意按钮按下；Escape |

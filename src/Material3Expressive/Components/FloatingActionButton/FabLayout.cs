@@ -10,8 +10,13 @@ namespace Material3Expressive.Components;
 // Surface's minimumInteractiveComponentSize outside the FAB's sizeIn/defaultMinSize.
 internal sealed class FabLayout : Decorator, IMinimumInteractiveLayout
 {
+    public FabLayout() => MaterialInteractiveSize.BindDefault(this);
+
     public static readonly StyledProperty<double> ContainerMinSizeProperty = AvaloniaProperty.Register<FabLayout, double>(nameof(ContainerMinSize));
     public double ContainerMinSize { get => GetValue(ContainerMinSizeProperty); set => SetValue(ContainerMinSizeProperty, value); }
+    // Only the ordinary FAB supplies a separate width. The toolbar keeps its square minimum.
+    public static readonly StyledProperty<double?> ContainerMinWidthProperty = AvaloniaProperty.Register<FabLayout, double?>(nameof(ContainerMinWidth));
+    public double? ContainerMinWidth { get => GetValue(ContainerMinWidthProperty); set => SetValue(ContainerMinWidthProperty, value); }
     private Size _container;
     public Point? MinimumInteractivePadding
     {
@@ -23,16 +28,18 @@ internal sealed class FabLayout : Decorator, IMinimumInteractiveLayout
                 Math.Max(0, MathUtils.RoundToInt((interactive - _container.Height) * scale / 2)) / scale);
         }
     }
-    static FabLayout() => AffectsMeasure<FabLayout>(ContainerMinSizeProperty, MaterialInteractiveSize.MinimumProperty);
+    static FabLayout() => AffectsMeasure<FabLayout>(ContainerMinSizeProperty, ContainerMinWidthProperty,
+        MaterialInteractiveSize.MinimumProperty, MaterialInteractiveSize.DefaultMinimumProperty);
     protected override Size MeasureOverride(Size available)
     {
         Child?.Measure(available);
         var content = Child?.DesiredSize ?? default;
         var scale = LayoutHelper.GetLayoutScale(this);
-        var minimum = MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinSize, scale), scale);
+        var minimumWidth = MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinWidth ?? ContainerMinSize, scale), scale);
+        var minimumHeight = MathUtils.PxToDip(MathUtils.DipToPx(ContainerMinSize, scale), scale);
         _container = new Size(
-            double.IsNaN(Width) ? Math.Max(content.Width, Math.Min(MinWidth > 0 ? MinWidth : minimum, available.Width)) : available.Width,
-            double.IsNaN(Height) ? Math.Max(content.Height, Math.Min(MinHeight > 0 ? MinHeight : minimum, available.Height)) : available.Height);
+            double.IsNaN(Width) ? Math.Max(content.Width, Math.Min(MinWidth > 0 ? MinWidth : minimumWidth, available.Width)) : available.Width,
+            double.IsNaN(Height) ? Math.Max(content.Height, Math.Min(MinHeight > 0 ? MinHeight : minimumHeight, available.Height)) : available.Height);
         var interactive = MaterialInteractiveSize.Resolve(this);
         return new Size(Math.Max(_container.Width, interactive), Math.Max(_container.Height, interactive));
     }

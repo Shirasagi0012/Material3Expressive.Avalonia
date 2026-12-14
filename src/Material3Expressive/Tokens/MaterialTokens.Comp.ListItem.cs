@@ -49,6 +49,10 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<double> TopPadding = new("md.comp.list-item.top.padding");
             public static readonly MaterialTokenKey<double> BottomPadding = new("md.comp.list-item.bottom.padding");
             public static readonly MaterialTokenKey<double> InternalSpacing = new("md.comp.list-item.internal.spacing");
+            public static readonly MaterialTokenKey<double> LegacyHorizontalPadding = new("md.comp.list-item.legacy.horizontal-padding");
+            public static readonly MaterialTokenKey<double> LegacyVerticalPadding = new("md.comp.list-item.legacy.vertical-padding");
+            public static readonly MaterialTokenKey<double> LegacyThreeLineVerticalPadding = new("md.comp.list-item.legacy.three-line-vertical-padding");
+            public static readonly MaterialTokenKey<double> LegacyInternalSpacing = new("md.comp.list-item.legacy.internal-spacing");
             public static readonly MaterialTokenKey<double> OneLineHeight = new("md.comp.list-item.one.line.height");
             public static readonly MaterialTokenKey<double> TwoLineHeight = new("md.comp.list-item.two.line.height");
             public static readonly MaterialTokenKey<double> ThreeLineHeight = new("md.comp.list-item.three.line.height");

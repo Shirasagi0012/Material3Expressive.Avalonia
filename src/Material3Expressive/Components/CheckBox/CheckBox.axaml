@@ -18,8 +18,11 @@
           <m3:SelectionRowLayout IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorSize}}"
                                  IndicatorPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorPadding}}">
             <m3:MaterialSurface x:Name="PART_IndicatorSurface" Background="Transparent"
-                                StateLayerBrush="{TemplateBinding Foreground}" CornerRadius="0" FocusRingCornerRadius="6" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorPadding}}">
+                                StateLayerBrush="{TemplateBinding Foreground}" CornerRadius="0"
+                                FocusRingCornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.FocusRingCornerRadius}}"
+                                Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorPadding}}">
               <m3:CheckBoxIndicator IndicatorSize="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.IndicatorSize}}"
+                  StateLayerSize="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.StateLayerSize}}"
                   ShapeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.ShapeAnimation}}"
                   ColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.ColorAnimation}}"
                   UncheckColorAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+CheckBox.UncheckColorAnimation}}"

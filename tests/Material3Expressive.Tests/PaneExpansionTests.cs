@@ -5,15 +5,144 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Tokens;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Material3Expressive.Components;
+using Material3Expressive.Tokens;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class PaneExpansionTests
 {
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void DividerDensityChangesUpdateBoundsAndHitTargetInOneLayoutPass(bool startCompact, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var calls = 0;
+        var handle = new PaneExpansionDragHandle
+        {
+            Semantics = new("Divider", OnClick: () => { calls++; return true; }),
+        };
+        var layout = new ListDetailPaneScaffold
+        {
+            ListPane = new Border(), DetailPane = new Border(), PaneExpansionDragHandle = handle,
+            PaneExpansionState = new PaneExpansionState([new PaneExpansionAnchor.Proportion(.5f)], 0),
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 },
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+        };
+        var density = new MaterialResource();
+        layout.Resources.MergedDictionaries.Add(density);
+        if (startCompact) density.Children.Add(new CompactDensityTokenSource());
+        var window = DialogTests.Show(layout, width: 1000, height: 600);
+        try
+        {
+            var slot = Assert.IsType<PaneExpansionHandleSlot>(handle.Parent!.Parent);
+            void Check(bool compact)
+            {
+                window.UpdateLayout();
+                var side = compact ? 28 : 48;
+                Assert.Equal(side, handle.MinTouchTargetSize);
+                Assert.Equal(new Size(side, side), handle.DesiredSize);
+                Assert.Equal(handle.DesiredSize, slot.Bounds.Size);
+                Assert.Equal(slot.Bounds.Size, handle.Bounds.Size);
+                Assert.Equal(new Point(500, 300), slot.TranslatePoint(new Point(side / 2, side / 2), window)!.Value);
+                var before = calls;
+                Click(new Point(513, 313));
+                Assert.Equal(before + 1, calls);
+                Click(new Point(520, 300));
+                Click(new Point(500, 320));
+                Assert.Equal(before + (compact ? 1 : 3), calls);
+            }
+            void Click(Point point)
+            {
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+            }
+
+            Check(startCompact);
+            if (startCompact) density.Children.Clear();
+            else density.Children.Add(new CompactDensityTokenSource());
+            Check(!startCompact);
+            if (startCompact) density.Children.Add(new CompactDensityTokenSource());
+            else density.Children.Clear();
+            Check(startCompact);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void FixedDividerWidthStillTracksChildRemeasureAndPreservesEdgeHitArea()
+    {
+        using var clock = new MotionTestClockScope();
+        var calls = 0;
+        var handle = new PaneExpansionDragHandle
+        {
+            MinTouchTargetSize = 64,
+            Semantics = new("Divider", OnClick: () => { calls++; return true; }),
+        };
+        var state = new PaneExpansionState([new PaneExpansionAnchor.Proportion(.5f)], 0);
+        var layout = new ListDetailPaneScaffold
+        {
+            ListPane = new Border(), DetailPane = new Border(), PaneExpansionDragHandle = handle,
+            PaneExpansionState = state, Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 },
+        };
+        var density = new MaterialResource();
+        layout.Resources.MergedDictionaries.Add(density);
+        var window = DialogTests.Show(layout, width: 1000, height: 600);
+        try
+        {
+            var slot = Assert.IsType<PaneExpansionHandleSlot>(handle.Parent!.Parent);
+            Assert.Equal(new Size(64, 48), slot.Bounds.Size);
+            density.Children.Add(new CompactDensityTokenSource());
+            window.UpdateLayout();
+            Assert.Equal(new Size(28, 28), handle.DesiredSize);
+            Assert.Equal(new Size(64, 28), slot.Bounds.Size);
+            Assert.Equal(64, handle.MinTouchTargetSize);
+            density.Children.Clear();
+            window.UpdateLayout();
+            Assert.Equal(new Size(64, 48), slot.Bounds.Size);
+
+            var marker = new Border { Width = 6, Height = 20 };
+            handle.Child = marker;
+            window.UpdateLayout();
+            Assert.Equal(new Size(64, 20), slot.Bounds.Size);
+            marker.Height = 34;
+            window.UpdateLayout();
+            Assert.Equal(new Size(64, 34), slot.Bounds.Size);
+            state.SetFirstPaneWidth(0);
+            window.UpdateLayout();
+            Assert.Equal(new Rect(-64, 283, 128, 34), slot.Bounds);
+            Click(63);
+            Click(65);
+            Assert.Equal(1, calls);
+
+            density.Children.Add(new CompactDensityTokenSource());
+            handle.ClearValue(PaneExpansionDragHandle.MinTouchTargetSizeProperty);
+            window.UpdateLayout();
+            Assert.Equal(new Rect(-28, 283, 56, 34), slot.Bounds);
+            Click(27);
+            Click(29);
+            Assert.Equal(2, calls);
+            handle.MinTouchTargetSize = 0;
+            window.UpdateLayout();
+            Assert.Equal(6, slot.Bounds.Width);
+
+            void Click(double x)
+            {
+                var point = new Point(x, 300);
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void TwoPaneSizingOverridesHingesAndCollapsesAtEitherEnd()
     {

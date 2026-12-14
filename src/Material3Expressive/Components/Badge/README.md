@@ -29,6 +29,7 @@
 省略 Badge.Content 显示默认最小 6 DIP 圆点；内容或 ContentTemplate 存在时改为最小 16 DIP，
 水平 padding 各 4 DIP，文字使用 LabelSmall。`Content=""` 仍是有内容分支，
 不会回到圆点；设 Content=null 且无 ContentTemplate 才恢复。
+[Compact](../../../../docs/COMPACT_DENSITY.md) 下，圆点和计数的最小尺寸分别为 5 和 14 DIP，计数左右各留 3 DIP。
 尺寸是默认最小值，显式 Width/Height/MinWidth/MinHeight 可覆盖，父最大约束也可缩小。
 数字不自动缩写或限制位数，`99+` 等格式由应用提供。
 

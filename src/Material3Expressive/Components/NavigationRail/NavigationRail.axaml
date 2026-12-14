@@ -29,6 +29,7 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type m3:NavigationRailItem}" TargetType="m3:NavigationRailItem">
+      <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationRail.ItemMinHeight}}" />
       <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />

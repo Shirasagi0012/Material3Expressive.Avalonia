@@ -208,7 +208,8 @@
                   </ItemsControl>
                 </DockPanel>
                 <CommandBarButton x:Name="PART_OverflowButton" Grid.Column="1" Label="More" Icon="{m3:Symbol MoreHoriz}"
-                    Width="48" ToolTip.Tip="More commands" AutomationProperties.Name="More commands"
+                    Width="{m3:Token {x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinWidth}}"
+                    ToolTip.Tip="More commands" AutomationProperties.Name="More commands"
                     LabelPosition="Collapsed"
                     IsCompact="True"
                     IsVisible="{TemplateBinding IsOverflowButtonVisible}" />

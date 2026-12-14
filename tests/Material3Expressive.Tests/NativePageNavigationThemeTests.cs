@@ -16,7 +16,9 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
+using Material3Expressive.Tokens;
 using SkiaSharp;
 using Xunit;
 
@@ -24,6 +26,109 @@ namespace Material3Expressive.Tests;
 
 public sealed class NativePageNavigationThemeTests
 {
+    [AvaloniaTheory]
+    [InlineData(DrawerPlacement.Left)]
+    [InlineData(DrawerPlacement.Bottom)]
+    public void DrawerButtonsFitTheCompactBarAndRespectExplicitPaneLengths(DrawerPlacement placement)
+    {
+        var drawer = new DrawerPage
+        {
+            Header = "Files", Drawer = new Border(), DrawerPlacement = placement,
+            Content = new ContentPage { Content = new Border() }
+        };
+        var resources = new MaterialResource();
+        drawer.Resources.MergedDictionaries.Add(resources);
+        var window = Show(drawer);
+        try
+        {
+            var bottom = placement == DrawerPlacement.Bottom;
+            var bar = Part<Border>(drawer, bottom ? "PART_BottomBar" : "PART_TopBar");
+            var button = Part<ToggleButton>(drawer, bottom ? "PART_BottomPaneButton" : "PART_PaneButton");
+            var content = Part<ContentPresenter>(drawer, "PART_ContentPresenter");
+            var split = Part<SplitView>(drawer, "PART_SplitView");
+            Assert.Equal(64, bar.Bounds.Height);
+            Assert.Equal(new Size(48, 48), button.Bounds.Size);
+            Assert.Equal(320, split.OpenPaneLength);
+            resources.Children.Add(new CompactDensityTokenSource());
+            Layout(window);
+            Assert.Equal(44, bar.Bounds.Height);
+            Assert.Equal(drawer.Bounds.Height - 44, content.Bounds.Height);
+            Assert.Equal(new Size(28, 28), button.Bounds.Size);
+            Assert.True(new Rect(bar.Bounds.Size).Contains(BoundsIn(button, bar)));
+            Assert.Equal(new Size(18, 18), button.GetVisualDescendants().OfType<PathIcon>().Single().Bounds.Size);
+            Assert.Equal(240, split.OpenPaneLength);
+            Assert.Equal(28, split.CompactPaneLength);
+
+            // Removing extra hit space must not collapse the toggle or its narrow pane.
+            drawer.Resources[MaterialTokens.Sys.MinimumInteractiveSize] = 0d;
+            Layout(window);
+            Assert.Equal(new Size(28, 28), button.Bounds.Size);
+            Assert.Equal(28, split.CompactPaneLength);
+            drawer.Resources[MaterialTokens.Comp.NativePage.DrawerToggleSize] = 34d;
+            Layout(window);
+            Assert.Equal(new Size(34, 34), button.Bounds.Size);
+            Assert.Equal(34, split.CompactPaneLength);
+            drawer.Resources.Remove(MaterialTokens.Comp.NativePage.DrawerToggleSize);
+            drawer.Resources.Remove(MaterialTokens.Sys.MinimumInteractiveSize);
+
+            drawer.DrawerLayoutBehavior = DrawerLayoutBehavior.CompactOverlay;
+            Layout(window);
+            var compact = Part<ToggleButton>(drawer, "PART_CompactPaneToggle");
+            Assert.False(bar.IsEffectivelyVisible);
+            Assert.Equal(new Size(28, 28), compact.Bounds.Size);
+            drawer.DrawerLength = 212;
+            drawer.CompactDrawerLength = 36;
+            resources.Children.Clear();
+            Layout(window);
+            Assert.Equal(212, split.OpenPaneLength);
+            Assert.Equal(36, split.CompactPaneLength);
+            Assert.Equal(new Size(36, 36), compact.Bounds.Size);
+            drawer.DrawerLayoutBehavior = DrawerLayoutBehavior.Overlay;
+            Layout(window);
+            Assert.Equal(64, bar.Bounds.Height);
+            Assert.Equal(new Size(48, 48), button.Bounds.Size);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void NavigationBarResizesWithDensityAndKeepsNativePageOverrides()
+    {
+        var page = new ContentPage { Header = "Files", Content = new Border() };
+        var navigation = new NavigationPage { Content = page, PageTransition = null };
+        var drawer = new DrawerPage { Drawer = new Border(), Content = navigation };
+        var resources = new MaterialResource();
+        drawer.Resources.MergedDictionaries.Add(resources);
+        var window = Show(drawer);
+        try
+        {
+            var button = Part<Button>(navigation, "PART_BackButton");
+            var bar = Part<Border>(navigation, "PART_NavigationBar");
+            var header = Part<ContentPresenter>(navigation, "PART_Header");
+            var body = Part<Panel>(navigation, "PART_ContentHost");
+            Assert.Equal(64, bar.Bounds.Height);
+            Assert.Equal(48, button.Bounds.Width);
+            resources.Children.Add(new CompactDensityTokenSource());
+            Layout(window);
+            Assert.Equal(44, bar.Bounds.Height);
+            Assert.Equal(44, BoundsIn(body, drawer).Y);
+            Assert.Equal(28, button.Bounds.Width);
+            Assert.Equal(new Thickness(6, 0), header.Margin);
+            Assert.False(Part<Border>(drawer, "PART_TopBar").IsEffectivelyVisible);
+            NavigationPage.SetBarHeightOverride(page, 36);
+            navigation.BarHeight = 50;
+            resources.Children.Clear();
+            Layout(window);
+            Assert.Equal(36, bar.Bounds.Height);
+            NavigationPage.SetBarHeightOverride(page, null);
+            Layout(window);
+            Assert.Equal(50, bar.Bounds.Height);
+            Assert.Equal(48, button.Bounds.Width);
+            Assert.Equal(new Thickness(12, 0), header.Margin);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

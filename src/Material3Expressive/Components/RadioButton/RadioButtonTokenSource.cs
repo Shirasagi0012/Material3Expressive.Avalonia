@@ -9,6 +9,9 @@ public sealed class RadioButtonTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.RadioButton.StateLayerSize] = 40d,
+        [Comp.RadioButton.FocusRingCornerRadius] = new Avalonia.CornerRadius(12),
+        [Comp.RadioButton.SelectedDotRadius] = 6d,
         [Comp.RadioButton.IndicatorSize] = 20.0,
         [Comp.RadioButton.IndicatorPadding] = new Avalonia.Thickness(2),
         [Comp.RadioButton.ContentPadding] = new Avalonia.Thickness(8, 0, 0, 0),

@@ -19,6 +19,8 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0
 ## 2. 关键机制与架构契约
 
 指示器画布尺寸与外留白由组件 `IndicatorSize` / `IndicatorPadding` Token 同步传入内部布局、Surface 和绘制；布局槽取画布加两侧留白，并分别与最小交互宽高比较。默认值仍为 20 DIP 与四边 2 DIP，描边、波纹和焦点配置独立保留。
+Compact 通过 `StateLayerSize` 与 `FocusRingCornerRadius` 同步缩小反馈，波纹半径取状态层直径的一半。
+指示器留白和交互下限各自生效，外部设置的 `MaterialInteractiveSize.Minimum` 优先于密度默认值。
 
 内部 motion 输入以 null 表示尚未绑定；挂载、重挂或资源临时失效时不构造无效弹簧，恢复后提交当前目标。已有动画保留其已捕获规格，不以 Expressive 常量补齐配置。
 

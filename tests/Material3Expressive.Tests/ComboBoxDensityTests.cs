@@ -39,7 +39,7 @@ public class ComboBoxDensityTests
         try
         {
             var menuBarChrome = Part<MenuItemChrome>(menuItem);
-            var menuBarWidth = menuBarChrome.MinimumContainerWidth;
+            Assert.Equal(48, menuBarChrome.MinimumContainerWidth);
             var popup = Open(box, window, clock);
             AssertRows(box, popup, rowHeight: 48, surfaceHeight: 44, fullRows: 5);
 
@@ -49,30 +49,34 @@ public class ComboBoxDensityTests
             AssertRows(box, popup, rowHeight: 54, surfaceHeight: 42, fullRows: 4);
             resources.Children.Add(new CompactDensityTokenSource());
             Settle(window, clock);
-            AssertRows(box, popup, rowHeight: 40, surfaceHeight: 40, fullRows: 6);
-            Assert.Equal(menuBarWidth, menuBarChrome.MinimumContainerWidth);
-            Assert.Equal(40, menuBarChrome.MinimumContainerHeight);
+            AssertRows(box, popup, rowHeight: 54, surfaceHeight: 42, fullRows: 4, viewportHeight: 252);
+            Assert.Equal(28, menuBarChrome.MinimumContainerWidth);
+            Assert.Equal(28, menuBarChrome.MinimumContainerHeight);
+            scope.Resources.Remove(Comp.Menu.VerticalItemHeight);
+            box.Resources.Remove(Comp.Menu.MinimumInteractiveSize);
+            Settle(window, clock);
+            AssertRows(box, popup, rowHeight: 28, surfaceHeight: 28, fullRows: 9, viewportHeight: 252);
 
             box.Resources[Comp.ComboBox.ItemMinimumContainerHeight] = 46d;
             box.Resources[Comp.ComboBox.ItemMinimumInteractiveHeight] = 48d;
             Settle(window, clock);
-            AssertRows(box, popup, rowHeight: 48, surfaceHeight: 46, fullRows: 5);
+            AssertRows(box, popup, rowHeight: 48, surfaceHeight: 46, fullRows: 5, viewportHeight: 252);
             Close(box, popup, window, clock);
-            AssertRows(box, Open(box, window, clock), rowHeight: 48, surfaceHeight: 46, fullRows: 5);
+            AssertRows(box, Open(box, window, clock), rowHeight: 48, surfaceHeight: 46, fullRows: 5, viewportHeight: 252);
             box.Resources.Remove(Comp.ComboBox.ItemMinimumContainerHeight);
             box.Resources.Remove(Comp.ComboBox.ItemMinimumInteractiveHeight);
             Settle(window, clock);
-            AssertRows(box, popup, rowHeight: 40, surfaceHeight: 40, fullRows: 6);
+            AssertRows(box, popup, rowHeight: 28, surfaceHeight: 28, fullRows: 9, viewportHeight: 252);
             resources.Children.Clear();
             Settle(window, clock);
-            AssertRows(box, popup, rowHeight: 54, surfaceHeight: 42, fullRows: 4);
+            AssertRows(box, popup, rowHeight: 48, surfaceHeight: 44, fullRows: 5);
             Close(box, popup, window, clock);
             resources.Children.Add(new CompactDensityTokenSource());
-            AssertRows(box, Open(box, window, clock), rowHeight: 40, surfaceHeight: 40, fullRows: 6);
+            AssertRows(box, Open(box, window, clock), rowHeight: 28, surfaceHeight: 28, fullRows: 9, viewportHeight: 252);
             Close(box, popup, window, clock);
 
             var baselinePopup = Open(baseline, window, clock);
-            AssertRows(baseline, baselinePopup, rowHeight: 48, surfaceHeight: 48, fullRows: 5);
+            AssertRows(baseline, baselinePopup, rowHeight: 28, surfaceHeight: 28, fullRows: 9, viewportHeight: 252);
             Close(baseline, baselinePopup, window, clock);
             AssertRows(sibling, Open(sibling, window, clock), rowHeight: 48, surfaceHeight: 44, fullRows: 5);
         }
@@ -192,10 +196,15 @@ public class ComboBoxDensityTests
             Settle(window, clock);
 
             Assert.True(height > 48);
-            Assert.Equal(height, row.Bounds.Height);
-            Assert.Equal(fontSize, label.FontSize);
-            Assert.True(checkSize.Height > 0);
-            Assert.Equal(checkSize, check.Bounds.Size);
+            Assert.InRange(row.Bounds.Height, 29, height);
+            Assert.Equal(16, fontSize);
+            Assert.Equal(13, label.FontSize);
+            Assert.Equal(new Size(20, 20), checkSize);
+            Assert.Equal(new Size(18, 18), check.Bounds.Size);
+            Assert.Equal(new Thickness(8, 0), row.Padding);
+            box.Resources[Sys.TypeScale.FontScale] = 1.25d;
+            Settle(window, clock);
+            Assert.Equal(16.25, label.FontSize);
             Assert.Equal(FlowDirection.RightToLeft, row.FlowDirection);
             Assert.True(label.TranslatePoint(new Point(0, label.Bounds.Height), surface)!.Value.Y <=
                 support.TranslatePoint(default, surface)!.Value.Y);
@@ -246,12 +255,13 @@ public class ComboBoxDensityTests
         Assert.False(popup.IsOpen);
     }
 
-    private static void AssertRows(ComboBox box, Popup popup, double rowHeight, double surfaceHeight, int fullRows)
+    private static void AssertRows(ComboBox box, Popup popup, double rowHeight, double surfaceHeight, int fullRows,
+        double viewportHeight = 240)
     {
         var scroll = Part<ScrollViewer>(popup.Child!);
         var viewport = Assert.IsAssignableFrom<Control>(scroll.Presenter);
         var row = (ComboBoxItem)box.ContainerFromIndex(0)!;
-        Assert.Equal(240, scroll.Viewport.Height);
+        Assert.Equal(viewportHeight, scroll.Viewport.Height);
         Assert.Equal(rowHeight, row.Bounds.Height);
         Assert.Equal(surfaceHeight, Part<MaterialSurface>(row).Bounds.Height);
         Assert.Equal(fullRows, viewport.GetVisualDescendants().OfType<ComboBoxItem>().Count(item =>

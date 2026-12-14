@@ -40,7 +40,7 @@
 | Filled | `MaterialFilledComboBoxTheme` | `Inside`，容器内 |
 | Outlined | `MaterialOutlinedComboBoxTheme` | `Cutout`，描边缺口 |
 
-两种字段都可以使用基础菜单。默认 `MenuVariant="Expressive"` 显示分组轮廓和动画选中勾；`Baseline` 支持文本及两侧的可选图标，使用基础菜单容器色、圆角及 48 DIP 首选行高。选中值和键盘操作仍由原生 ComboBox 管理。例如 Catalog 的可编辑筛选字段使用：
+两种字段都可以使用基础菜单。默认 `MenuVariant="Expressive"` 显示分组轮廓和动画选中勾。`Baseline` 支持文本及两侧的可选图标，使用基础菜单容器色与圆角。选中值和键盘操作仍由原生 ComboBox 管理。例如 Catalog 的可编辑筛选字段使用：
 
 ```xml
 <ComboBox IsEditable="True" m3:MaterialComboBox.MenuVariant="Baseline" ItemsSource="{Binding Cities}" />
@@ -111,7 +111,7 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 ## 标签与内容槽
 
 `Label`、`SupportingText`、`LeadingIcon` 接受任意内容及对应的 `*Template`。
-前导图标默认 24 DIP，槽位保留 48 DIP。默认尾部箭头在菜单打开时立刻旋转 180°。设置 `MaterialComboBox.TrailingIcon` 或 `TrailingIconTemplate` 可替换它，自定义内容按自身尺寸居中，不自动旋转。设置 `ShowDropDownArrow="False"` 并留空尾部内容会释放整个图标槽。
+字段图标在 Standard 下为 24 DIP，槽位保留 48 DIP。Compact 下分别为 18 和 28 DIP。默认尾部箭头在菜单打开时立刻旋转 180°。设置 `MaterialComboBox.TrailingIcon` 或 `TrailingIconTemplate` 可替换它，自定义内容按自身尺寸居中，不自动旋转。设置 `ShowDropDownArrow="False"` 并留空尾部内容会释放整个图标槽。
 标签模板中可绑定继承的 `MaterialTextField.LabelMinimizedProgress`，或在子控件上调用 `MaterialTextField.GetLabelMinimizedProgress(child)`。值为 0 时展开、为 1 时收起，空间弹簧中途可越过端点。Filter 示例同步显示百分比。
 展开和收起的标签可分别用 `ExpandedLabelAlignment`、`MinimizedLabelAlignment` 设置 Start、Center 或 End，方向跟随 FlowDirection。Above 标签只使用收起对齐。设置 `AlwaysMinimizeLabel="True"` 可让空字段同时显示标签和占位符。Catalog 的 Filter 字段展示两个对齐端点，Required 字段展示居中的轮廓缺口。
 前后缀使用与 TextBox 共用的 `MaterialTextField.Prefix`、`Suffix`、`PrefixTemplate` 和 `SuffixTemplate`。展开的空标签占用输入行时，前后缀隐藏；聚焦、选中值或输入文字后淡入。它们只做装饰，编辑值不会包含单位。
@@ -134,14 +134,14 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
 
-桌面视图可以在资源中显式启用 Compact。默认 Expressive 选项的最小行高从 48 DIP 降至 40 DIP，内容较高时选项仍会增长。ControlCatalog 的 **Color & Density** 页面可并排查看两种密度。[Compact 接入方式](../../../../docs/GETTING_STARTED.md#compact-布局密度)
+桌面视图可以在资源中显式启用 [Compact](../../../../docs/GETTING_STARTED.md#compact-布局密度)。无标签的闭合字段最小高度从 56 DIP 降至 32 DIP，Expressive 和 Baseline 的短选项从 48 DIP 降至 28 DIP。菜单打开时可直接切换密度。放大字号、换行或添加辅助文字时，选项会随内容增高。
 
 两种选项都接受 `MenuAppearance.InteractionSource`。可监听原生指针和焦点事件，
 或向源发送配对的 `Press` / `Release` 来显示反馈。外部反馈不会更改选项或关闭菜单。
 源属于每个选项容器；设为 null 后使用该模板自己的交互源。Catalog 会显示预览选项收到的事件。
 
 Baseline 选项可设置 `MenuAppearance.LeadingIcon`、`TrailingContent` 或对应模板。
-两端图标槽各以 24 DIP 为首选最小宽度，标签与存在的图标留出 12 DIP；移除槽会释放间距。
+Standard 的图标槽最小宽度为 24 DIP，图文间距为 12 DIP。Compact 下分别为 18 和 6 DIP。移除槽会释放间距。
 Baseline 选中后仍显示同一组内容。Catalog 的可编辑 Filter 示例展示了这种组合。
 
 Expressive 选项通过 `MenuAppearance.LeadingIcon` 和 `SelectedLeadingIcon` 提供普通与选中图标；

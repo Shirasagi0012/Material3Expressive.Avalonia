@@ -7,8 +7,9 @@
 `:focus-visible` 与 `ExpanderAutomationPeer`。该资源键在 MaterialTheme 中可见，但不作为公共 API 记录。
 
 标题内容的逻辑父级是所有者，但 Avalonia 的继承父级是承载它的 ContentPresenter。因此直接在标题 presenter 上设置
-`m3:MaterialText.Style="{m3:Typography TitleSmall}"`，经原生属性继承到达字符串生成的 TextBlock、HeaderTemplate 根元素或作为标题的控件，
+`m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Sys+TypeScale+BodyLarge.Style}}"`，经原生属性继承到达字符串生成的 TextBlock、HeaderTemplate 根元素或作为标题的控件，
 且不影响内容区。标题元素上的局部 Style 或原生属性仍然优先（见 [DECISIONS](../../../../docs/DECISIONS.md#文字样式基于原生继承)）。
+Compact 的标题最小高度和图标间距分别转引 `Comp.ListItem.OneLineHeight` 与 `Comp.ListItem.InternalSpacing`。内容所需高度超过下限时仍按实际高度布局。
 
 ## 箭头
 

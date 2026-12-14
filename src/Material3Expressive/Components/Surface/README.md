@@ -48,7 +48,7 @@
 关闭再开启不会重置任何交互或高度动画。Catalog 的 Interactive surfaces 页面可切换观察。
 
 三个交互组件继承原生 Button 的 `Content` / `ContentTemplate`、`Click`、`Command`、`CommandParameter`
-和 `IsEnabled`，默认无 Padding、无圆角、无高度效果。它们保留 48 DIP 最小交互布局留白，
+和 `IsEnabled`，默认无 Padding、无圆角、无高度效果。最小交互布局在 Standard 下为 48 DIP，在 [Compact](../../../../docs/COMPACT_DENSITY.md) 下为 28 DIP，
 可通过继承的 `MaterialInteractiveSize.Minimum` 调整；留白不扩大绘制表面。禁用不自动改变表面色或内容色。
 
 `SelectableSurface.IsSelected` 和 `ToggleableSurface.IsChecked` 均由应用管理。

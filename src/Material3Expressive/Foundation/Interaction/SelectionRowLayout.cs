@@ -9,6 +9,8 @@ namespace Material3Expressive.Foundation.Interaction;
 // Their non-interactive displays use SelectionDisplayLayout without this minimum.
 internal sealed class SelectionRowLayout : Panel
 {
+    public SelectionRowLayout() => MaterialInteractiveSize.BindDefault(this);
+
     public static readonly StyledProperty<double> IndicatorSizeProperty =
         AvaloniaProperty.Register<SelectionRowLayout, double>(nameof(IndicatorSize), 20);
     public double IndicatorSize { get => GetValue(IndicatorSizeProperty); set => SetValue(IndicatorSizeProperty, value); }
@@ -16,7 +18,7 @@ internal sealed class SelectionRowLayout : Panel
         AvaloniaProperty.Register<SelectionRowLayout, Thickness>(nameof(IndicatorPadding), new Thickness(2));
     public Thickness IndicatorPadding { get => GetValue(IndicatorPaddingProperty); set => SetValue(IndicatorPaddingProperty, value); }
 
-    static SelectionRowLayout() => AffectsMeasure<SelectionRowLayout>(MaterialInteractiveSize.MinimumProperty,
+    static SelectionRowLayout() => AffectsMeasure<SelectionRowLayout>(MaterialInteractiveSize.MinimumProperty, MaterialInteractiveSize.DefaultMinimumProperty,
         IndicatorSizeProperty, IndicatorPaddingProperty);
 
     private Size IndicatorSlot => new(IndicatorSize + IndicatorPadding.Left + IndicatorPadding.Right,

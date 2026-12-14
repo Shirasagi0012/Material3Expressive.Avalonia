@@ -117,9 +117,10 @@ AppBarVariantDefaultConverter 只表达这两种类型条件，避免伪类 Sett
 但可显式提供处理 null 的折叠模板。规则根据属性的实际有效值，支持 Binding、Style 和 ClearValue。
 
 普通 Medium/Large 上游入口没有副标题；副标题及可选对齐对应带副标题的 Small、Flexible、TwoRows。
-双行控件的 ContentPadding 不改变其固定双行布局。默认小栏/折叠行 64 DIP，Medium 112、Large 152；
+双行控件的 ContentPadding 不改变其固定双行布局。Standard 小栏/折叠行 64 DIP，Medium 112、Large 152；
 MediumFlexible 112/136、LargeFlexible 120/152（无/有副标题），TwoRows 默认同 MediumFlexible。
 双行高度须有限且展开高度不小于折叠高度；NaN/正无穷按上游未指定高度使用默认值。
+Compact 使用同一套变体选择和布局，折叠行通过 `TokenRef` 跟随小栏的 44 DIP 高度。滚动范围取实际测量结果，包含较大字号撑高的标题。变体和显式高度回归见 `AppBarDensityTokenTests`。
 
 Automation 将栏与标题声明为 Group；fraction < .5 只暴露展开标题，否则只暴露折叠标题，
 导航/动作保留普通控件语义。上游 heightOffsetLimit 是普通字段，其 onSizeChanged 写入不主动使标题失效；
@@ -131,7 +132,7 @@ UI 布局下的标题对极小非零 alpha 使用原生 opacity mask 保留实�
 Bottom 默认动作项与可选 `FloatingActionButton / FloatingActionButtonTemplate`；FAB 顶部留 8、末端留 12 DIP。
 CustomContent 或其模板非 null 时替换整个动作/FAB 区域，保留外部 padding、insets、背景、tonal elevation
 与隐藏布局。默认槽保留数据，失活时不参与布局、输入、Tab 或 automation，清空自定义槽后恢复；模板优先。
-Bottom 默认高度 80、逻辑 padding 4/4/4/0；Flexible 默认 64、16/0/16/0。
+Standard 的 Bottom 高度为 80、逻辑 padding 4/4/4/0，Flexible 为 64、16/0/16/0。Compact 的对应高度为 48 和 44 DIP，继续在指定高度内分配留白，Insets 单独计入滚动范围。
 HorizontalArrangement 消费共享 MaterialHorizontalArrangement，包含逻辑/绝对方向、带对齐的正负间距和自定义算法。自定义根自行决定内部排列。Flexible 继承基础槽；上游 Flexible 入口的 FAB 可放入自定义内容。
 
 隐藏底栏按上游缩小外部布局盒、在 (0,0) 放置完整 Surface；浮置栏可画到布局盒之外，Scaffold 停靠由窗口边缘裁剪。

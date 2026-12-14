@@ -22,6 +22,7 @@ public static partial class MaterialTokens
             public static readonly MaterialTokenKey<Foundation.Motion.SpringSpec> HideAnimation = new("md.comp.bottom-sheet.hide-animation");
             public static readonly MaterialTokenKey<double> DragHandleWidth = new("md.comp.bottom-sheet.drag-handle.width");
             public static readonly MaterialTokenKey<double> DragHandleHeight = new("md.comp.bottom-sheet.drag-handle.height");
+            public static readonly MaterialTokenKey<Thickness> DragHandlePadding = new("md.comp.bottom-sheet.drag-handle.padding");
             public static readonly MaterialTokenKey<Color> DragHandleColor = new("md.comp.bottom-sheet.drag-handle.color");
             public static readonly MaterialTokenKey<CornerRadius> DragHandleShape = new("md.comp.bottom-sheet.drag-handle.shape");
         }

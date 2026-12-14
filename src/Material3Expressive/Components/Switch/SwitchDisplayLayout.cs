@@ -10,15 +10,19 @@ internal sealed class SwitchDisplayLayout : Decorator
 {
     protected override Size MeasureOverride(Size availableSize)
     {
-        Child?.Measure(new Size(52, 32));
-        return new Size(52, 32);
+        Child?.Measure(Size.Infinity);
+        return Child is SwitchTrack track ? track.TrackSize : default;
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         var scale = LayoutHelper.GetLayoutScale(this);
-        Child?.Arrange(new Rect(MathUtils.RoundToInt((finalSize.Width - 52) * scale / 2) / scale,
-            MathUtils.RoundToInt((finalSize.Height - 32) * scale / 2) / scale, 52, 32));
+        if (Child is SwitchTrack track)
+        {
+            var size = track.TrackSize;
+            track.Arrange(new Rect(MathUtils.RoundToInt((finalSize.Width - size.Width) * scale / 2) / scale,
+                MathUtils.RoundToInt((finalSize.Height - size.Height) * scale / 2) / scale, size.Width, size.Height));
+        }
         return finalSize;
     }
 }

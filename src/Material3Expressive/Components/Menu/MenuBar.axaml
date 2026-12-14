@@ -12,8 +12,8 @@
     <!-- Top-level item. BasedOn the vertical item so the popup container, icon slot, access keys,
          colors, disabled state and MaterialInteraction feedback are shared; only the layout and
          the popup behavior of a bar item differ:
-         - 40 DIP container (Small button height) inside a 48 DIP minimum touch target on both axes,
-           12 DIP horizontal padding (baseline menu item padding), item shape from the Menu tokens
+         - BarItemHeight inside a MinimumInteractiveSize target on both axes,
+           with baseline menu item padding and shape from the Menu tokens
          - transparent container; no gesture text or chevron
          - popup below the item, light-dismiss, with the bar passing input through so moving to a
            neighbouring item switches menus (as Fluent)

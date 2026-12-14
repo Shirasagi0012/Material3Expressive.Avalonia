@@ -52,6 +52,7 @@ LongClickCommandParameter 与 LongClickLabel 分别提供参数和辅助技术�
 
 五个槽为 Content、LeadingContent、TrailingContent、OverlineContent、SupportingContent，各有同名前缀的 ContentTemplate（主槽为 ContentTemplate）。
 槽可使用对象、控件或 IDataTemplate；文字继承对应排版和颜色。默认一/二/三行高度为 56/72/88 DIP，过大内容可以继续撑高。
+启用 Compact 后，普通行、分段行和 `LegacyListItem` 的一至三行下限为 32/44/60 DIP。起止留白各 8 DIP，侧槽和正文之间留 6 DIP。
 普通 supporting TextBlock 的多行会选择三行高度；复杂模板不保证自动合并多个子元素的首末基线。
 `ItemVerticalAlignment` 支持 Auto / Top / Center / Bottom；Auto 根据内部内容区域高度选择居中或顶部。Padding 使用逻辑起止边，随 RTL 镜像。
 
@@ -91,6 +92,7 @@ source.Emit(new MaterialInteractionEvent.DragStop(drag));
 ```
 
 前后槽提供缩小后的最小交互布局尺寸，默认 20 DIP；CheckBox / RadioButton 仍保留自身 24 DIP 绘制盒。
+Compact 下前后槽的默认交互下限为 14 DIP。实际尺寸还取决于槽内控件的绘制盒及内容。
 `MaterialInteractiveSize.Minimum` 可在祖先上调整这个继承环境，它不会创建额外触摸命中区。
 
 默认使用 opacity 焦点反馈。可在条目或祖先上设置 `m3:MaterialInteraction.FocusFeedback="InsetRing"`，
@@ -144,4 +146,4 @@ source.Emit(new MaterialInteractionEvent.DragStop(drag));
                    TonalElevation="2" ShadowElevation="1"/>
 ```
 
-单行和双行居中，三行从顶部 12 DIP 起排列。槽可以是数据、直接控件或模板。多行自定义 supporting 控件可用 `MaterialTextBaseline.First` 和 `Last` 提供真实的首末基线。行和每个槽位的颜色可分别设置，TonalElevation 和 ShadowElevation 独立生效。
+单行和双行居中，三行从顶部 12 DIP 起排列，Compact 下改为 6 DIP。槽可以是数据、直接控件或模板。多行自定义 supporting 控件可用 `MaterialTextBaseline.First` 和 `Last` 提供真实的首末基线。行和每个槽位的颜色可分别设置，TonalElevation 和 ShadowElevation 独立生效。

@@ -13,6 +13,9 @@ public static partial class MaterialTokens
     {
         public static class TimePicker
         {
+            public static readonly MaterialTokenKey<double> SeparatorLineHeight = new("md.comp.timepicker.separator-line-height");
+            public static readonly MaterialTokenKey<double> SideControlTargetSize = new("md.comp.timepicker.side-control-target-size");
+            public static readonly MaterialTokenKey<double> SideControlButtonSize = new("md.comp.timepicker.side-control-button-size");
             public static readonly MaterialTokenKey<double> SideControlSpacing = new("md.comp.timepicker.side-control-spacing");
             public static readonly MaterialTokenKey<double> SideControlHeight = new("md.comp.timepicker.side-control-height");
             public static readonly MaterialTokenKey<double> VibrantVerticalLayoutSpacing = new("md.comp.timepicker.vibrant-vertical-layout-spacing");
