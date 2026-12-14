@@ -170,11 +170,7 @@ public sealed class ShortNavigationBarCases
         {
             this.host = host; this.config = config;
             SetTheme(config.Dark);
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Sys.Motion.Spring.SpatialDefaultDamping] = 0.9d;
-                host.Window.Resources[Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             icon = new BarMarker(config.IconWidth, config.IconHeight, icon: true);
             label = new BarMarker(config.LabelWidth, config.LabelHeight);
             Item = new ShortNavigationBarItem { Icon = icon, Label = config.Labels == "none" ? null : label,

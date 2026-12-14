@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using TimePicker = Material3Expressive.Components.TimePicker;
-using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
@@ -39,18 +38,8 @@ public sealed class TimePickerPointerCases
         var c = writer.Metadata.ReadConfig<TimePickerPointerConfig>();
         await using var host = new AvaloniaHost(writer, c.Horizontal ? 700 : 360, 480, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
         CaseDefaults.SetThemeColors(host, false);
-        if (c.FixedInputs)
-        {
-            // Explicit matching inputs for this component; the default-platform-theme case
-            // retains the separate baseline-font/color comparison rather than hiding it.
-            CaseDefaults.SetPrimaryContainerColors(host, false);
-            CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest, Sys.Color.SurfaceContainerLowest);
-        }
-        if (!c.Expressive)
-        {
-            host.Window.Resources[Sys.Motion.Spring.SpatialDefaultDamping] = .9d;
-            host.Window.Resources[Sys.Motion.Spring.SpatialDefaultStiffness] = 700d;
-        }
+        if (c.FixedInputs) ClockInputs.SetColors(host);
+        if (!c.Expressive) CaseDefaults.SetStandardMotion(host);
         var picker = new TimePicker { Is24Hour = c.Clock24, SelectedTime = new(0, c.Action == "field-transition" ? 30 : 0),
             Selection = c.Action.StartsWith("minute") ? TimeSelection.Minute : TimeSelection.Hour,
             Variant = c.Vibrant ? TimePickerVariant.Vibrant : TimePickerVariant.Standard,

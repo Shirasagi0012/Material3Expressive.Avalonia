@@ -144,11 +144,7 @@ public sealed class NavigationRailCases
         {
             this.host = host; this.config = config;
             SetTheme(config.Dark);
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             icon = new RailMarker(config.IconWidth, config.IconHeight, icon: true);
             label = new RailMarker(config.LabelWidth, config.LabelHeight);
             Item = new NavigationRailItem { Icon = icon, Label = config.Labels == "none" ? null : label,
