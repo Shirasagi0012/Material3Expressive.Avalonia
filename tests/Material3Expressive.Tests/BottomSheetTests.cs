@@ -208,7 +208,7 @@ public class BottomSheetTests
             Advance(clock, window, 20);
             Assert.Equal(offset, sheet.State.CurrentOffset);
             var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
-            var column = ((Border)surface.Child!).Child!;
+            var column = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child).Child!;
             var up = surface.RenderTransform!.Value.M22;
             var down = column.RenderTransform!.Value.M22;
             Assert.Equal((double)(float)up, up);
@@ -384,10 +384,51 @@ public class BottomSheetTests
         try
         {
             var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
-            var padding = (Border)surface.Child!;
-            Assert.Equal(rtl ? new Thickness(3, 4, 5, 5) : new Thickness(5, 4, 3, 5), padding.Padding);
+            var padding = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child);
+            // Core bottom-sheet.static.insets.parent-rtl: the logical 8/2
+            // ancestor is physically 2/8. WindowInsets(left=13, right=5) is physical.
+            var remainder = rtl ? new Thickness(11, 4, 0, 5) : new Thickness(5, 4, 3, 5);
+            Assert.Equal(remainder, padding.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
             var content = (Control)sheet.Content!;
-            Assert.Equal(rtl ? new Thickness(5, 7, 13, 11) : new Thickness(13, 7, 5, 11), content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.Equal(rtl ? new Thickness(13, 7, 8, 11) : sheet.WindowInsets, content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            double Left(Control target) => Math.Min(target.TranslatePoint(default, window)!.Value.X,
+                target.TranslatePoint(new Point(target.Bounds.Width, 0), window)!.Value.X);
+            Assert.Equal(remainder.Left, Left(content) - Left(surface));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ParticipatingSlotRootsUseThePresentedSheetInsets(bool modal)
+    {
+        using var clock = new MotionTestClockScope();
+        var requested = new Thickness(13, 7, 5, 11);
+        MaterialWindowInsetsPadding Slot() => new() { Insets = requested, Child = new Border { Height = 48 } };
+        var handle = Slot();
+        var content = Slot();
+        var owner = modal
+            ? (ContentControl)new ModalBottomSheet { State = new(SheetValue.Expanded), IsOpen = true, WindowInsets = requested,
+                DragHandle = handle, DragHandleTemplate = null }
+            : new BottomSheet { State = new(SheetValue.Expanded), WindowInsets = requested, DragHandle = handle, DragHandleTemplate = null };
+        owner.Content = content;
+        var window = DialogTests.Show(owner, 480);
+        try
+        {
+            void Check(Control child)
+            {
+                window.UpdateLayout();
+                Assert.True(child.IsAttachedToVisualTree());
+                Assert.Equal(default, child.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
+                Assert.Equal(48, child.Bounds.Height);
+            }
+            Check(content);
+            Check(handle);
+            var next = Slot();
+            owner.Content = next;
+            Check(next);
+            Assert.False(content.IsAttachedToVisualTree());
         }
         finally { window.Close(); }
     }
@@ -451,7 +492,7 @@ public class BottomSheetTests
         try
         {
             var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
-            var column = ((Border)surface.Child!).Child!;
+            var column = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child).Child!;
             var offset = sheet.State.RequireOffset();
             Assert.True(sheet.TryUpdateBackProgress(1));
             window.UpdateLayout();

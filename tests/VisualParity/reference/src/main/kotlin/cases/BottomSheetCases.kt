@@ -27,14 +27,21 @@ import kotlinx.serialization.Serializable
 data class BottomSheetConfig(val initial:String="Expanded",val contentHeight:Double=320.0,val handle:Boolean=true,
     val partial:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val insets:Boolean=false,val gestures:Boolean=true,
     val veto:Boolean=false,val maxWidth:Double=640.0,val action:String="none",val scaffold:Boolean=false,val peek:Double=56.0,
-    val modal:Boolean=false,val outside:Boolean=true,val scrim:Boolean=true,val shape:String="default",val legacy:Boolean=false)
+    val modal:Boolean=false,val outside:Boolean=true,val scrim:Boolean=true,val shape:String="default",val legacy:Boolean=false,
+    val window:Boolean=false, val parentInsets:Boolean=false)
 
 @ParitySuite("bottom-sheet")
 class BottomSheetCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) = withEnglishLocale {
         val c=writer.readConfig<BottomSheetConfig>()
-        ComposeHost(writer,720,480).use { host ->
+        val context = object : PlatformContext by PlatformContext.Empty() {
+            override val windowInsets = CaptureWindowInsets(
+                { if (c.window) PlatformInsets(52, 28, 20, 44) else PlatformInsets.Zero },
+                { if (c.window) PlatformInsets(bottom = 320) else PlatformInsets.Zero }
+            )
+        }
+        ComposeHost(writer,720,480,context).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
         }
@@ -134,6 +141,9 @@ class BottomSheetCases {
         val sheet=Probe(); val content=Probe(); val body=Probe(); val top=Probe(); val snackbar=Probe()
         var peek by mutableStateOf(c.peek)
         var shape by mutableStateOf(c.shape)
+        // SheetWindowInsets reads the current anchor offset on demand. The
+        // callback can run before the first measure while offset is still NaN.
+        private var consumed: () -> List<Double> = { List(4) { 0.0 } }
         @Composable fun Content() {
             MaterialTheme(colorScheme=if(c.dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                 CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -148,9 +158,26 @@ class BottomSheetCases {
                     scope=rememberCoroutineScope()
                     fling=AnchoredDraggableDefaults.flingBehavior(state.anchoredDraggableState,
                         positionalThreshold={ with(density) { 56.dp.toPx() } },animationSpec=MaterialTheme.motionScheme.defaultSpatialSpec<Float>())
-                    Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.TopCenter) {
+                    val parent = if (c.parentInsets) Modifier.consumeWindowInsets(
+                        PaddingValues(start=8.dp, top=3.dp, end=2.dp, bottom=6.dp)) else Modifier
+                    val contentInsets: @Composable () -> WindowInsets = {
+                        when {
+                            c.insets -> WindowInsets(left=13.dp, top=7.dp, right=5.dp, bottom=11.dp)
+                            !c.window -> WindowInsets(0)
+                            c.modal -> BottomSheetDefaults.modalWindowInsets
+                            else -> BottomSheetDefaults.standardWindowInsets
+                        }
+                    }
+                    Box(parent.fillMaxSize().background(Color.White),contentAlignment=Alignment.TopCenter) {
                         val sheetContent: @Composable ColumnScope.()->Unit = {
-                            Box(content.modifier().fillMaxWidth().height(height.toFloat().dp).background(Color(0xFF336699))) {
+                            val direction = LocalLayoutDirection.current
+                            val observe = if (c.window || c.parentInsets) Modifier.onConsumedWindowInsetsChanged { insets ->
+                                consumed = {
+                                    listOf(insets.getLeft(density, direction), insets.getTop(density),
+                                        insets.getRight(density, direction), insets.getBottom(density)).map { it.toDouble() / ComposeHost.RenderScale }
+                                }
+                            } else Modifier
+                            Box(content.modifier().then(observe).fillMaxWidth().height(height.toFloat().dp).background(Color(0xFF336699))) {
                                 Box(Modifier.align(Alignment.TopStart).size(24.dp).background(Color(0xFFFFD166)))
                             }
                         }
@@ -161,7 +188,7 @@ class BottomSheetCases {
                                 sheetMaxWidth=c.maxWidth.toFloat().dp,sheetGesturesEnabled=gestures,dragHandle=handle,
                                 properties=ModalBottomSheetProperties(shouldDismissOnBackPress=c.action!="escape-disabled",shouldDismissOnClickOutside=c.outside),
                                 scrimColor=if(c.scrim)BottomSheetDefaults.ScrimColor else Color.Unspecified,
-                                contentWindowInsets={if(c.insets)WindowInsets(left=13.dp,top=7.dp,right=5.dp,bottom=11.dp)else WindowInsets(0)},content=sheetContent)
+                                contentWindowInsets=contentInsets,content=sheetContent)
                         } else if(c.scaffold) {
                             BottomSheetScaffold(scaffoldState=rememberBottomSheetScaffoldState(bottomSheetState=state),
                                 sheetShape=resolveSheetShape(shape) ?: BottomSheetDefaults.ExpandedShape,
@@ -174,7 +201,7 @@ class BottomSheetCases {
                         } else BottomSheet(modifier=sheet.modifier(),state=state,onDismissRequest={dismissals++},maxWidth=c.maxWidth.toFloat().dp,
                             shape=resolveSheetShape(shape) ?: BottomSheetDefaults.ExpandedShape,
                             gesturesEnabled=gestures,backHandlerEnabled=c.action!="escape-disabled",dragHandle=handle,
-                            contentWindowInsets={ if(c.insets) WindowInsets(left=13.dp,top=7.dp,right=5.dp,bottom=11.dp) else WindowInsets(0) },content=sheetContent)
+                            contentWindowInsets=contentInsets,content=sheetContent)
                     }
                 }
             }
@@ -193,6 +220,9 @@ class BottomSheetCases {
                 // coordinator to include its actual placement and graphics layers, as on Avalonia.
                 ProbePoint("sheet","sheet",null,sheet.geometry(generateSequence((if(c.scaffold) checkNotNull(content.coordinates).parentLayoutCoordinates!!.parentLayoutCoordinates!! else checkNotNull(sheet.coordinates)) as Any) { field(it,"wrapped") }.last() as LayoutCoordinates)
                     .filter { it.name in listOf("box","size") }),ProbePoint("content","content","sheet",geometry(content)))
+            if (c.window || c.parentInsets) points+=ProbePoint("consumption","consumption","content",listOf(
+                vector("insets","rect",consumed(),"dip","physical","properties","window-insets.consumed",
+                    "onConsumedWindowInsetsChanged",listOf("left","top","right","bottom"))))
             if(c.scaffold) points+=listOf(ProbePoint("body","body",null,geometry(body)),ProbePoint("top","top",null,geometry(top)),ProbePoint("snackbar","snackbar",null,geometry(snackbar)),
                 ProbePoint("padding","padding",null,listOf(number("bottom",peek,"dip",definition="sheet.body-bottom-padding"))))
             return points

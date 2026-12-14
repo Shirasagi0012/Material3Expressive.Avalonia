@@ -141,3 +141,11 @@ BottomSheetScaffold.kt 额外要求 anchors.size > 1，并仅在 !skipHiddenStat
 ### 子菜单与连续返回（本轮授权）
 
 ModalBottomSheet 在前台且没有接受返回的子菜单时才跟踪连续手势。由 OverlayBack 查询同层宿主优先级。与抽屉和内联搜索共用 PredictiveBack.Transform，仍按 BottomSheet.kt 独立计算整体和内容缩放。
+
+## 物理边距和消费根（本轮授权）
+
+固定两端 `SheetDefaults.kt` 对独立面板选择 safeDrawing.Bottom，模态选择上下，`BottomSheetScaffold.kt` 的 StandardBottomSheet 没有这层留白。常驻模板保留历史非零 Token 覆盖。Core ModalBottomSheetDialog 关掉 Dialog 级的平台和 IME 避让。`ModalBottomSheet.kt` 单独合并当前 offset 对顶部的预消费。测试在采样时读取 `SheetWindowInsets`，首次回调可能早于锚点初始化。
+
+旧规则先把请求当逻辑边，再用 Border 布局，无祖先时两次镜像恰好抵消。固定 Foundation 的 `windowInsetsPadding` 用物理 left、top 定位。新增 `bottom-sheet.static.insets.parent-rtl` 实测父级逻辑 (8,3,2,6) 与请求 (13,7,5,11) 时，子内容 x 为 51，消费 (13,7,8,11)。原实现在 x=45 发布 (5,7,13,11)，旧断言沿用了该错误。现在模板直接复用 `MaterialWindowInsetsPadding` 和[呈现父级](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)，布局不再换算边距。迁移见[用法](README.md)。
+
+`bottom-sheet.static.window.parent-modal` 在 480 DIP 窗口和 80 DIP 键盘下，浮层顶部偏移为 32，内容最终消费 (0,32,0,80)。普通面板继续扣除页面消费。回归还覆盖手柄与正文再次申请相同边距、替换内容、关闭再开与键盘切换。

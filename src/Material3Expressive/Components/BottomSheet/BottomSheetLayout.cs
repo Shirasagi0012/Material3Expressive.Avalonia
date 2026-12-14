@@ -49,16 +49,6 @@ internal sealed class BottomSheetLayout : Panel
         var width = double.IsNaN(maximum) || double.IsPositiveInfinity(maximum) ? availableSize.Width
             : Math.Min(availableSize.Width, MathUtils.DipToPx((float)maximum, (float)scale) / scale);
         Children[0].MinHeight = Owner.StandardPeekHeight is { } peek ? MathUtils.DipToPx((float)peek, (float)scale) / scale : 0;
-        if (Children[0] is MaterialSurface { Child: Border padding } && padding.Child is Control column)
-        {
-            var requested = Owner.WindowInsets; var inherited = Owner.GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
-            double Round(double d) => MathUtils.DipToPx((float)d, (float)scale) / scale;
-            var rtl = FlowDirection == FlowDirection.RightToLeft;
-            var physical = new Thickness(Math.Max(0, Round(rtl ? requested.Right : requested.Left) - inherited.Left),
-                Math.Max(0, Round(requested.Top) - inherited.Top), Math.Max(0, Round(rtl ? requested.Left : requested.Right) - inherited.Right), Math.Max(0, Round(requested.Bottom) - inherited.Bottom));
-            padding.Padding = physical;
-            MaterialWindowInsets.SetConsumePadding(column, rtl ? new Thickness(physical.Right, physical.Top, physical.Left, physical.Bottom) : physical);
-        }
         Children[0].Measure(new Size(width, availableSize.Height));
         _sheetSize = new Size(width, Children[0].DesiredSize.Height);
         return availableSize;
@@ -95,7 +85,7 @@ internal sealed class BottomSheetLayout : Panel
                 0, (1f - sy) * (pivot * surfaceHeight) / scale));
         }
         else surface.RenderTransform = new ScaleTransform(1, overflowScale);
-        if (surface is MaterialSurface { Child: Border { Child: Control column } })
+        if (surface is MaterialSurface { Child: MaterialWindowInsetsPadding { Child: Control column } })
         {
             column.RenderTransformOrigin = new RelativePoint(.5, 0, RelativeUnit.Relative);
             var contentHeight = (float)(column.Bounds.Height * scale);

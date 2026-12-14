@@ -109,7 +109,13 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 
 `Content` / `ContentTemplate` 提供面板内容，内容自然高度加上手柄及 Insets 决定面板高度。
 默认最大宽度 `SheetMaxWidth` 为 640 DIP，居中放置。`Background`、`Foreground`、`CornerRadius`、
-`TonalElevation`、`ShadowElevation` 定制表面。`WindowInsets` 是逻辑 start/top/end/bottom 内容边距，扣除祖先已消费的部分。
+`TonalElevation`、`ShadowElevation` 定制表面。`WindowInsets` 按物理左、上、右、下传入，自动扣除当前布局已消费的部分。
+独立面板默认避开底部安全区，模态面板避开上下安全区，两者都包含停靠键盘。常驻 `BottomSheetScaffold` 不自动添加这层留白。
+
+本轮授权的迁移适用于带系统栏、软键盘或嵌套边距的布局。需要旧零值时显式设置 `WindowInsets="0"`。
+旧说明曾称左右值为逻辑边。已有物理传值保持不变，使用 start/end 数据的调用方应在 RTL 下交换左右后再传入。
+模态面板使用独立窗口消费根。要抵扣页面的同一组留白，在 `ModalBottomSheet` 本身声明 `MaterialWindowInsets.ConsumeInsets`。
+删除曾为模板内容手工扣除边距的代码。使用自定义模板时让 `MaterialWindowInsetsPadding` 包住手柄和正文，绑定 `Insets="{TemplateBinding WindowInsets}"`。
 
 `DragHandle="{x:Null}"` 隐藏手柄。自定义手柄使用 `DragHandleTemplate`；直接提供控件时同时设 `DragHandleTemplate="{x:Null}"`。
 
@@ -161,7 +167,7 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 `OnPreFlingAsync`、`OnPostFlingAsync`（DIP 与 DIP/s）。迁移已有手动接线时，把三种面板的
 `AutoConnectScroll` 设为 false，避免同一笔输入被自动和手动协议重复分发。
 模态面板要求 Window 模板包含 `PART_VisualLayerManager`，默认 Material 窗口主题已提供；
-面板使用当前客户区，不创建独立窗口。系统/IME 安全边距仍需应用通过 `WindowInsets` 提供。
+面板使用当前客户区。自定义系统边距或键盘读数见[窗口覆盖](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。
 Catalog 用 `--bottom-sheet`、`--bottom-sheet-scaffold` 或 `--modal-bottom-sheet` 启动。
 `--bottom-sheet` 的目的地列表演示真实滚动正文与面板联动。
 

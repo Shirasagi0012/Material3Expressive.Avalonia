@@ -171,6 +171,43 @@ public class ModalBottomSheetTests
     }
 
     [AvaloniaFact]
+    public void PresentationIsolatesPageInsetsAndRefreshesItsOwnConsumptionAndKeyboard()
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = Create(SheetValue.Expanded);
+        var page = new Border { Child = sheet };
+        var content = (Control)sheet.Content!;
+        MaterialWindowInsets.SetConsumeInsets(page, new(40));
+        var window = DialogTests.Show(page, 600);
+        try
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(window, new(13, 7, 5, 11));
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new(0, 0, 0, 80));
+            sheet.IsOpen = true;
+            Advance(clock, window);
+            Assert.Equal(new Thickness(0, 7, 0, 80), sheet.WindowInsets);
+            Assert.Equal(new Thickness(0, 72, 0, 80), content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            MaterialWindowInsets.SetConsumePadding(sheet, new(6, 0, 10, 12));
+            MaterialWindowInsets.SetConsumeInsets(page, new(120));
+            Advance(clock, window, 2);
+            Assert.Equal(new Thickness(6, 84, 10, 80), content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+
+            sheet.IsOpen = false;
+            Assert.Equal(new Thickness(126, 120, 130, 132), sheet.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, null);
+            sheet.IsOpen = true;
+            Advance(clock, window);
+            Assert.Equal(new Thickness(0, 7, 0, 11), sheet.WindowInsets);
+            Assert.Equal(new Thickness(6, 152, 10, 12), content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            sheet.WindowInsets = default;
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new(0, 0, 0, 80));
+            Advance(clock, window, 2);
+            Assert.Equal(new Thickness(6, 152, 10, 12), content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void TopInsetsArePreconsumedAndContentRetainsItsDataContext()
     {
         using var clock = new MotionTestClockScope();
@@ -180,8 +217,8 @@ public class ModalBottomSheetTests
         {
             sheet.IsOpen = true; Advance(clock, window);
             var surface = sheet.PresentedSheet!.GetVisualDescendants().OfType<MaterialSurface>().First();
-            var padding = Assert.IsType<Border>(surface.Child);
-            Assert.Equal(new Thickness(13, 0, 5, 11), padding.Padding);
+            var padding = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child);
+            Assert.Equal(new Thickness(13, 0, 5, 11), padding.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
             Assert.Same(sheet.DataContext, ((Control)sheet.Content!).DataContext);
             Assert.True(sheet.PresentedSheet!.GetValue(MaterialWindowInsets.ConsumedPaddingProperty).Top > 100);
         }

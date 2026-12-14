@@ -52,6 +52,7 @@ public class ModalBottomSheet : ContentControl
     public bool AutoConnectScroll { get => GetValue(AutoConnectScrollProperty); set => SetValue(AutoConnectScrollProperty, value); }
     public object? DragHandle { get => GetValue(DragHandleProperty); set => SetValue(DragHandleProperty, value); }
     public IDataTemplate? DragHandleTemplate { get => GetValue(DragHandleTemplateProperty); set => SetValue(DragHandleTemplateProperty, value); }
+    /// <summary>Physical content insets. Defaults to the safe top and bottom edges.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     public double TonalElevation { get => GetValue(TonalElevationProperty); set => SetValue(TonalElevationProperty, value); }
     /// <summary>Null omits both the scrim drawing and its click action; transparent retains the action.</summary>
@@ -132,7 +133,6 @@ public class ModalBottomSheet : ContentControl
         if (change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress) _ = CancelBackProgressAsync();
         if (change.Property == ScrimColorProperty || change.Property == ShouldDismissOnClickOutsideProperty) DrawScrim();
         if (change.Property == ScrimAnimationProperty) UpdateScrimTarget();
-        if (change.Property == MaterialWindowInsets.ConsumedPaddingProperty) UpdateInsets();
     }
     private void UpdatePresentation()
     {
@@ -144,6 +144,9 @@ public class ModalBottomSheet : ContentControl
         _alpha = new Animatable<float>(new FloatConverter(), State.TargetValue == SheetValue.Hidden ? 0f : 1f, VisibilityThresholds.Float, "Bottom sheet scrim");
         if (_scrim is not null) _scrimAlphaBinding = _effects.BindAnimatedValue(_scrim, Scrim.AlphaProperty, _alpha);
         _hadExpandedAnchor = false;
+        // ModalBottomSheetDialog owns a new scene. Only consumption applied
+        // directly to the declaration is repeated inside it.
+        MaterialWindowInsets.SetSceneInsets(this, default(Thickness));
         IsPresented = true;
         DrawScrim(); UpdateInsets();
         _presenter.Open(_popup, this, focusContent: false);
@@ -158,6 +161,7 @@ public class ModalBottomSheet : ContentControl
         _scrimAlphaBinding?.Dispose(); _scrimAlphaBinding = null;
         _presenter?.Close(true);
         IsPresented = false;
+        MaterialWindowInsets.SetSceneInsets(this, null);
     }
     private void Closed(object? sender, EventArgs e) => Close();
     private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -219,12 +223,11 @@ public class ModalBottomSheet : ContentControl
     private void UpdateInsets()
     {
         if (_sheet is null) return;
-        var inherited = GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
         var scale = LayoutHelper.GetLayoutScale(this);
         var offset = State.CurrentOffset;
         // consumeWindowInsets(WindowInsets) takes the per-side maximum (not padding addition).
         var top = double.IsNaN(offset) ? 0 : Math.Max(0, (int)(offset * scale)) / scale;
-        _sheet.SetValue(MaterialWindowInsets.ConsumedPaddingProperty, new Thickness(inherited.Left, Math.Max(inherited.Top, top), inherited.Right, inherited.Bottom));
+        MaterialWindowInsets.SetConsumeInsets(_sheet, new Thickness(0, top, 0, 0));
     }
     private void ScrimClicked(object? sender, RoutedEventArgs e)
     {
