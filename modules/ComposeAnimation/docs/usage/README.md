@@ -1,6 +1,6 @@
 # ComposeAnimation 使用文档
 
-ComposeAnimation 是把 Jetpack Compose 动画系统移植到 Avalonia 的动画库。它分为两层：`ComposeAnimation.Runtime` 是纯动画引擎（`Animatable<T>`、动画规格、`Transition<TState>`、`InfiniteTransition`、帧时钟等），不依赖任何控件；`ComposeAnimation.Avalonia` 在引擎之上提供控件层（命名空间 `ComposeAnimation`，XAML 前缀 `ca:`），包括 `Animated.Properties`、`AnimatedVisibility`、`AnimatedContent`/`Crossfade`、`AnimatedContentSize`、`AnimatedBounds` 与 Lookahead 家族、SharedTransition 家族。目标框架 net10.0，Avalonia 12.1.2。
+ComposeAnimation 是把 Jetpack Compose 动画系统移植到 Avalonia 的动画库。它分为两层：`ComposeAnimation.Runtime` 是纯动画引擎（`Animatable<T>`、动画规格、`Transition<TState>`、`InfiniteTransition`、帧时钟等），不依赖任何控件；`ComposeAnimation.Avalonia` 在引擎之上提供控件层（命名空间 `ComposeAnimation`，XAML 前缀 `ca:`），包括 `Animated.Properties`、`AnimatedVisibility`、`AnimatedContent`/`Crossfade`、`AnimatedContentSize`、`AnimatedBounds` 与 Lookahead 家族、SharedTransition 家族。目标框架 net10.0。Avalonia 版本由仓库的 [AvaloniaPackageVersion](../../../../Directory.Packages.props) 统一指定。
 
 ## 安装与引用
 
