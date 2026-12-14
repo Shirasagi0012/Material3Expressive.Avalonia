@@ -73,6 +73,79 @@ public sealed class GroupBoxThemeTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("MaterialFilledGroupBoxTheme")]
+    [InlineData("MaterialElevatedGroupBoxTheme")]
+    [InlineData("MaterialOutlinedGroupBoxTheme")]
+    public void KeyedGroups_ShareCardAppearanceAndStayPassive(string key)
+    {
+        var group = new GroupBox { Header = "Settings", Content = new Button { Content = "Child" } };
+        Card card = key switch
+        {
+            "MaterialElevatedGroupBoxTheme" => new ElevatedCard(),
+            "MaterialFilledGroupBoxTheme" => new Card(),
+            _ => new OutlinedCard()
+        };
+        var window = Show(group, card);
+        try
+        {
+            group.Theme = Assert.IsType<ControlTheme>(window.FindResource(key));
+            Draw(window);
+            var header = HeaderText(group);
+            var content = Presenter(group, "PART_ContentPresenter");
+            Check();
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            group.IsEnabled = false;
+            Draw(window);
+            Check();
+            Assert.False(((Control)group.Content!).IsEffectivelyEnabled);
+            Assert.Same(group.Content, content.Child);
+            Assert.Same(header, HeaderText(group));
+
+            void Check()
+            {
+                var surface = Container(group);
+                Assert.Equal(Brush(card.Background), Brush(surface.Background));
+                Assert.Equal(Brush(card.Foreground), Brush(group.Foreground));
+                Assert.Equal(card.CornerRadius, surface.CornerRadius);
+                Assert.Equal(card.BorderThickness, surface.BorderThickness);
+                Assert.Equal(Brush(card.BorderBrush), Brush(surface.BorderBrush));
+                Assert.Equal(card.Elevation.Default, surface.ShadowElevation);
+                Assert.Null(surface.StateLayerBrush);
+                Assert.False(group.Focusable);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SwitchingGroupThemes_ReleasesOldOutlineAndFollowsElevationChanges()
+    {
+        var content = new TextBox { Text = "Retained" };
+        var group = new GroupBox { Content = content, Header = "Edit" };
+        var window = Show(group);
+        try
+        {
+            group.Theme = Assert.IsType<ControlTheme>(window.FindResource("MaterialElevatedGroupBoxTheme"));
+            Draw(window);
+            var surface = Container(group);
+            Assert.Equal(default, surface.BorderThickness);
+            group.Resources[MaterialTokens.Comp.ElevatedCard.ContainerElevation] = 9d;
+            Draw(window);
+            Assert.Same(surface, Container(group));
+            Assert.Equal(9, surface.ShadowElevation);
+            group.CornerRadius = new CornerRadius(6);
+            group.ClearValue(GroupBox.ThemeProperty);
+            Draw(window);
+            Assert.Equal(new Thickness(1), Container(group).BorderThickness);
+            Assert.Equal(0, Container(group).ShadowElevation);
+            Assert.Equal(new CornerRadius(6), Container(group).CornerRadius);
+            Assert.Same(content, Presenter(group, "PART_ContentPresenter").Child);
+            Assert.Equal("Retained", content.Text);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void IsNotInteractive_AndContentFocusStaysNative()
     {

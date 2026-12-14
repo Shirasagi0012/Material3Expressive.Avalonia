@@ -19,14 +19,14 @@
           </StackPanel>
         </GroupBox>
 
-        <GroupBox Width="300" IsEnabled="{Binding #EnabledToggle.IsChecked}">
+        <GroupBox Theme="{StaticResource MaterialFilledGroupBoxTheme}" Width="300" IsEnabled="{Binding #EnabledToggle.IsChecked}">
           <StackPanel Spacing="8">
             <TextBlock Text="No header: no title row is reserved." TextWrapping="Wrap" />
             <CheckBox Content="Option" />
           </StackPanel>
         </GroupBox>
 
-        <GroupBox Header="Templated header" Width="300">
+        <GroupBox Header="Templated header" Width="300" Theme="{StaticResource MaterialElevatedGroupBoxTheme}">
           <GroupBox.HeaderTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal" Spacing="8">
