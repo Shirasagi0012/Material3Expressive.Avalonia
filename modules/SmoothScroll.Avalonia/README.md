@@ -78,6 +78,10 @@ dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动
 
 共享同一个合成跟踪器的滚动和缩放只有一个程序目标。在开始通知中发起另一种导航，前者会收到一次 `Interrupted`，新请求保留自己的编号、目标和来源。手势本身仍可同时平移与缩放。首次合成前的两个即时操作也可独立完成。按编号等待的应用应跳过 `NoCorrelationId`，若需延续导航，请交给仍挂载的视图。回退需一并还原停止接收请求、请求开始及动画回调后的检查。见 [ScrollOperationTests](tests/SmoothScroll.Avalonia.Tests/ScrollOperationTests.cs)。
 
+### 合成通知的线程归属（本轮授权）
+
+Avalonia 12.1.5 在每次独立 Headless 会话结束后清空全局调度器。若合成线程此时读取 `Dispatcher.UIThread`，它会在工作线程上创建下次会话读到的实例。现在提交、回调、访问校验跟随各自的 `Compositor.Dispatcher` 或控件的 `Dispatcher`，迟到的批次仍由原客户端的释放状态筛掉。单 UI 线程调用方无须修改。自建宿主应在创建合成器的 UI 线程上注册和释放对象。升级时核对合成器内部属性和 `LateServerNotificationCannotClaimTheNextUiDispatcher`。若该属性不可用，在创建 tracker 时记录宿主调度器再转发。
+
 ### 合成位置与内容对齐（本轮授权）
 
 原实现把所有物理滚动都当作由 tracker 负责对齐，合成时抵消了原生 `ScrollViewer` 已排好的居中、右对齐和底部对齐。现在 `ScrollViewerPresenter` 从排版读取未滚动的内容原点，溢出轴保留完整内容；绘制时只扣实时滚动距离。边距、边框、内边距和方向变化参与相同的布局。带缩放的 `ScrollView` 仍通过 tracker 范围对齐，逻辑滚动仍由子控件决定。

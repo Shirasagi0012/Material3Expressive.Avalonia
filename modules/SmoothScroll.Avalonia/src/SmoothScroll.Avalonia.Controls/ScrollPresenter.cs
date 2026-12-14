@@ -1718,13 +1718,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
         }
 
-        if (Dispatcher.UIThread.CheckAccess())
+        if (Dispatcher.CheckAccess())
         {
             ApplyValues();
         }
         else
         {
-            Dispatcher.UIThread.Post(ApplyValues, DispatcherPriority.Render);
+            Dispatcher.Post(ApplyValues, DispatcherPriority.Render);
         }
     }
 
@@ -2052,7 +2052,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// </summary>
     public IDisposable AttachVerticalScroll(Func<InteractionTracker, IDisposable> attach)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Dispatcher.VerifyAccess();
         ArgumentNullException.ThrowIfNull(attach);
         if (_verticalScrollAttachment is not null)
             throw new InvalidOperationException("A vertical scroll attachment is already registered.");
@@ -2096,7 +2096,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
 
         public void Dispose()
         {
-            Dispatcher.UIThread.VerifyAccess();
+            owner.Dispatcher.VerifyAccess();
             if (!ReferenceEquals(owner._verticalScrollAttachment, this))
                 return;
             Detach();
