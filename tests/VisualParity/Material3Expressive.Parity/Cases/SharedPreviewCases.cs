@@ -80,6 +80,7 @@ public sealed class SharedPreviewCases
         {
             var time = frame * 16_000L;
             host.AdvanceTo(time);
+            if (frame == (config.Interrupt ? 6 : 2)) gesture.Invalidate((ulong)time / 1000);
             if (config.Interrupt)
             {
                 if (frame == 2) state.AnimateTo(true);
@@ -94,7 +95,7 @@ public sealed class SharedPreviewCases
             if (frame == (config.Interrupt ? 9 : 5))
             {
                 slide = 8;
-                gesture.Invalidate();
+                gesture.Invalidate((ulong)time / 1000);
             }
             host.Frame(time);
             if (frame is not (0 or 2 or 3 or 4 or 5 or 6 or 7 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 18 or 20 or 21 or 22 or 23 or 25 or 30 or 44 or 64)) continue;

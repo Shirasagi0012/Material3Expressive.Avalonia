@@ -22,6 +22,21 @@ import kotlinx.serialization.Serializable
 
 @ParitySuite("shared-preview")
 class SharedPreviewCases {
+    // DeferredSharedElementTest also supplies this clock. Repeated constant
+    // scale samples otherwise pick up wall-clock jitter in the release velocity.
+    @Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+    private inline fun withGestureClock(writer: CaptureWriter, block: (ComposeHost) -> Unit) {
+        ComposeHost(writer, 160, 96).use { host ->
+            val previous = testTimeSource
+            try {
+                testTimeSource = { host.timeUs.coerceAtLeast(0) / 1000 }
+                block(host)
+            } finally {
+                testTimeSource = previous
+            }
+        }
+    }
+
     @ParityScenario("gesture")
     suspend fun capture(writer: CaptureWriter) {
         val config = writer.readConfig<SharedPreviewConfig>()
@@ -39,7 +54,7 @@ class SharedPreviewCases {
             }
             targetContentTransform { offset = IntOffset(60 * ComposeHost.RenderScale, 0) }
         }
-        ComposeHost(writer, 160, 96).use { host ->
+        withGestureClock(writer) { host ->
             host.mount {
                 parent = rememberDeferredTransition(state)
                 SharedTransitionLayout(Modifier.fillMaxSize().background(Color.White)) {
