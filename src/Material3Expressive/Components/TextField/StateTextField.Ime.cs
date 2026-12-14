@@ -23,6 +23,7 @@ public partial class StateTextField
     internal void EndInputClient()
     {
         Edits.InvalidateInput();
+        EndDrop();
         if (_inputClient is not { } client) return;
         _inputClient = null;
         client.Dispose();

@@ -55,18 +55,20 @@ public partial class StateTextField
         catch { ApplyValue(EditingState.Text, EditingState.Selection, correctNativeEdit: true); throw; }
     }
 
-    private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
+    private bool CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
     {
         using var edit = Edits.Begin();
         try { InputTransformation?.TransformInput(buffer); }
         finally { buffer.FinishStyles(); }
-        if (!edit.IsCurrent) return;
+        if (!edit.IsCurrent) return false;
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
-        if (!edit.IsCurrent) return;
+        if (!edit.IsCurrent) return false;
         if (changed) MaterialTextField.SnapshotUndoRedo(this, true);
-        if (edit.IsCurrent) EditingState.Commit(buffer, allowMerge);
+        if (!edit.IsCurrent) return false;
+        EditingState.Commit(buffer, allowMerge);
+        return true;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -115,6 +117,11 @@ public partial class StateTextField
     static StateTextField()
     {
         NewLineProperty.OverrideDefaultValue<StateTextField>("\n");
+        foreach (var route in new[] { DragDrop.DragEnterEvent, DragDrop.DragOverEvent, DragDrop.DragLeaveEvent, DragDrop.DropEvent })
+            route.AddClassHandler<StateTextField>((field, e) =>
+            {
+                if (field.AcceptTextDrops) field.OnTextDrag(e);
+            });
         var observer = new ClipboardObserver();
         PastingFromClipboardEvent.RouteFinished.Subscribe(observer);
         CuttingToClipboardEvent.RouteFinished.Subscribe(observer);

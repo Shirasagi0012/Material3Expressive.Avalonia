@@ -22,6 +22,8 @@ public class TextFieldDemoTests
             window.UpdateLayout();
             var editor = window.FindControl<StateTextField>("StateEditor")!;
             var preview = window.FindControl<StateTextField>("StatePreview")!;
+            Assert.True(editor.AcceptTextDrops);
+            Assert.False(preview.AcceptTextDrops);
             var original = editor.EditingState;
             Click("Bold selection");
             Assert.Empty(original.TextStyles);

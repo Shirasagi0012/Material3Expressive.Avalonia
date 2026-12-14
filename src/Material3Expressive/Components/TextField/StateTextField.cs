@@ -105,6 +105,10 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         using (Edits.Begin()) base.OnPropertyChanged(change);
+        if (change.Property == AcceptTextDropsProperty) UpdateDropTarget();
+        if (_drop is not null && (change.Property == TextFieldThemeDefaults.EffectiveInteractionSourceProperty ||
+            change.Property == OutputTransformationProperty || change.Property == InputTransformationProperty ||
+            change.Property == LineLimitsProperty || !CanReceiveDrop)) EndDrop();
         if (change.Property == LineLimitsProperty) ApplyLineLimits();
         if (change.Property == OutputTransformationProperty) InvalidateOutput();
         if (change.Property == TextProperty && OutputTransformation is not null) _anchorAtEnd = _cursorAtEnd = false;

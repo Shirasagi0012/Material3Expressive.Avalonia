@@ -269,6 +269,11 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
 
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 
+本轮授权为普通状态式编辑器增加了可选的纯文本拖入。Catalog 的 **Multiline draft** 已设置 `AcceptTextDrops="True"`。
+移动时光标按原始文本定位，放下时走同一条长度检查和过滤路径，成功的复制单独撤销。
+只读、禁用、密码、敏感输入和正在预编辑的字段拒收。仅支持复制，不请求来源删除原文。
+默认关闭，使用宿主自己的拖放逻辑时保持默认或移除此设置。应用显式设置的 `DragDrop.AllowDrop="False"` 优先。
+
 `OutputTransformation` 可以格式化字段的显示文本。例如，下面的纯文本转换把六位预订编号按两组显示。
 
 ```csharp
