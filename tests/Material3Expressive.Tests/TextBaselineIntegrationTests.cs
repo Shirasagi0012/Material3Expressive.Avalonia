@@ -54,6 +54,64 @@ public class TextBaselineIntegrationTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ActionBaselineFollowsRegisteredPresenterInDefaultAndCustomTemplates(bool custom)
+    {
+        using var clock = new MotionTestClockScope();
+        var marker = new Border { Width = 35, Height = 16 };
+        MaterialTextBaseline.SetFirst(marker, 10);
+        var action = new Button
+        {
+            Content = marker, Padding = new Thickness(8, 3, 8, 6),
+            Margin = new Thickness(0, 3, 0, 0), MinHeight = 50
+        };
+        var message = new Border { Width = 45, Height = 20 };
+        MaterialTextBaseline.SetFirst(message, 12);
+        var host = new Snackbar { Content = message, Action = action };
+        if (custom)
+            action.Template = new FuncControlTemplate<Button>((owner, names) => new Grid
+            {
+                Children =
+                {
+                    new TextBlock { Text = "Decoration" },
+                    new ContentPresenter
+                    {
+                        Name = "PART_ContentPresenter", Content = owner.Content, Margin = new Thickness(0, 7, 0, 0),
+                        VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Bottom
+                    }.RegisterInNameScope(names)
+                }
+            });
+        var window = DialogTests.Show(host, fluent: true);
+        try
+        {
+            Check();
+            action.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top;
+            action.Padding = new Thickness(10, 13, 10, 2);
+            Check();
+            MaterialTextBaseline.SetLast(action, 32);
+            Check(32);
+            MaterialTextBaseline.SetLast(action, null);
+            MaterialTextBaseline.SetFirst(marker, 7);
+            Check();
+        }
+        finally { window.Close(); }
+
+        void Check(int? last = null)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var offset = MaterialTextBaseline.GetFirst(marker)!.Value;
+            var first = marker.TranslatePoint(default, action)!.Value.Y + offset;
+            var pair = MaterialTextBaseline.Read(action, 1);
+            Assert.Equal(first + action.Margin.Top, pair.First);
+            Assert.Equal((last ?? first) + action.Margin.Top, pair.Last);
+            Assert.Equal(message.TranslatePoint(default, host)!.Value.Y + 12, marker.TranslatePoint(default, host)!.Value.Y + offset);
+        }
+    }
+
     private sealed class MessagePanel : Panel
     {
         public double CaptionY { get; set; } = 4;

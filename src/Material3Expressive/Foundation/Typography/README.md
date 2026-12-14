@@ -152,7 +152,7 @@ NavigationRail 的标签 Presenter 提供 LabelMedium，图标分支不设置标
 
 ### 自定义内容的文字基线
 
-Snackbar 和 RichTooltip 支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
+Snackbar、RichTooltip、列表行和 AppBar 的基线对齐动作支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
 它们是可绑定、不继承的 `double?` 附加属性，单位为 DIP，从该控件顶边开始、排除 Margin。
 有限负值和超过内容高度的值按上游布局计算，不夹紧为内容边界；null 表示没有显式覆盖。
 
@@ -172,6 +172,9 @@ First 单独指定时以同一个值作为末基线，表示单行内容；同�
 取最靠上的首基线与最靠下的末基线。支持嵌套、相同尺寸下换位、隐藏和重挂，不计入绘制变换。
 以前自写 LayoutUpdated 回调的普通内容可以删掉回调和固定偏移。Catalog 的
 [SnackbarDemo](../../../Material3Expressive.Catalog/SnackbarDemo.axaml) 使用 Grid 放置图标和多行文字。
+
+有已注册内容呈现器的 ContentControl 只转发该呈现器中可见内容的位置，忽略模板中额外的文字和图标。
+因此替换按钮模板时可以把 `PART_ContentPresenter` 放入任意容器，无需估计外层交互留白。
 
 需要布局位置的内容在首次排列后才有读数，变化时重新测量上层。需要首测即确定、只取特定子项、
 排除装饰文字或跨越不透明控件模板时，仍可在内容根设置 `First/Last`。

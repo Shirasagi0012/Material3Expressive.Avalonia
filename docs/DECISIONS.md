@@ -308,6 +308,7 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 Catalog 也为普通的 Grid 手写了布局回调。固定两端 `AlignmentLine.kt` 定义首基线取最小、末基线取最大。
 现在只观察被读取的组合内容根，按 Panel、Decorator、UserControl 中可见且已排列的子项实际位置合并。
 首次排列或位置变化使结果改变时才通知祖先。脱离视觉树释放监听，明确给出的基线和组件自己的提供者优先。
+对已注册内容呈现器的 ContentControl 只取实际内容，避免取到装饰文字或手算按钮内部留白。
 首测必须同步给出时继续用显式值。回退可恢复槽根的直接发布，详见[用法](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
 
 `badge-baseline.*.composite` 的 32 次采样中 28 次几何全等，像素全等或在原容差内。

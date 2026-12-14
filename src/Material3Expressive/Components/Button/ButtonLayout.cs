@@ -49,7 +49,7 @@ internal sealed class ButtonLayout : Decorator, IMinimumInteractiveLayout
 
     private Size _containerSize;
     private double _interactiveSize;
-    // Alignment-line consumers need the measured container, rather than recomputing its minima.
+    // Expose the measured container for size and hit-area checks.
     internal Size ContainerSize => _containerSize;
     public Point? MinimumInteractivePadding
     {

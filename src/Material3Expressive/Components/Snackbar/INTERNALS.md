@@ -89,6 +89,11 @@ Avalonia 没有 Compose 的 dismiss 语义入口，当前项 Pane AutomationPeer
 
 ## 确认依据与共享能力
 
+本轮授权删除在消息布局中查找 ButtonLayout 并重算按钮高度、对齐和标签位置的分支。
+固定两端 `LegacyOneRowSnackbar` 只读取动作的首基线，旧分支漏掉非 TextBlock 的内容和替换模板。
+现在共用 `ContentControl.Presenter` 的实际位置，模板装饰文字不参与，见
+`ActionBaselineFollowsRegisteredPresenterInDefaultAndCustomTemplates`。
+
 [共享显式基线](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线) 规定自定义槽的覆盖与自动读取顺序。
 排版与 Surface 描边分别复用[共享文字决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 和 [Surface 决定](../../../../docs/DECISIONS.md#surface-圆角描边)。

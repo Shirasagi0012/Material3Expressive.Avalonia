@@ -62,7 +62,7 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 `MaterialFilledButtonTheme` 持有完整模板和尺寸选择器；另四种主题用 `BasedOn` 改变颜色、描边和
 高度配置。隐式 `{x:Type Button}` 主题基于 Filled。尺寸 class 仅选择默认值，不重新创建一套控件。
 
-模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `MaterialLabelPresenter`：
+模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `ButtonContentRow` → `MaterialLabelPresenter`：
 
 - ButtonLayout 通过 `ChildConstraints.BindToOwner` 绑定 owner 的宽高、下限和上限，见[决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。模板保留各自的对齐、背景、描边和圆角选择
 - owner 的 `Foreground` 通过 `TextElement.Foreground` 显式传给 Surface，防止 Surface 自身主题遮蔽按钮内容色

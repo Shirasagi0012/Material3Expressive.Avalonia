@@ -87,7 +87,7 @@ public static class MaterialTextBaseline
                 if (result.Last != int.MinValue) result.Last += y;
             }
         }
-        else if (control is Panel or Decorator or UserControl)
+        else if (control is Panel or Decorator or UserControl or ContentControl { Presenter: not null })
         {
             result = ReadChildren(control, scale, top);
             if (!placed && control.IsAttachedToVisualTree())
@@ -101,6 +101,19 @@ public static class MaterialTextBaseline
     // parent's actual placements, never render transforms or speculative child arrangement.
     private static (int First, int Last) ReadChildren(Control container, double scale, double top)
     {
+        // A ContentControl's registered presenter identifies its content without treating
+        // decorative labels or other controls in the template as part of the slot.
+        if (container is ContentControl { Presenter: { } presenter })
+        {
+            for (Visual? part = presenter; part != container; part = part.GetVisualParent())
+            {
+                if (part is not Control { IsVisible: true, IsArrangeValid: true })
+                    return (int.MinValue, int.MinValue);
+                top += part.Bounds.Y;
+            }
+            return ReadAt(presenter, scale, top, placed: true);
+        }
+
         var first = int.MinValue;
         var last = int.MinValue;
         foreach (var visual in container.GetVisualChildren())
