@@ -14,6 +14,85 @@ namespace Material3Expressive.Tests;
 
 public class IconButtonInteractionSourceTests
 {
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void EnablingUnderTheMouseNeedsARealExitAndReentryToStartHover(bool pressed, bool leaveWhileDisabled)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        var button = new IconButton { InteractionSource = source };
+        var window = DialogTests.Show(new Grid { Children = { button } });
+        var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+        var outside = new Point(1, 1);
+        void Draw()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            window.CaptureRenderedFrame()?.Dispose();
+            Flush(window);
+        }
+        try
+        {
+            window.MouseMove(center);
+            if (pressed) window.MouseDown(center, MouseButton.Left);
+            Draw();
+            button.IsEnabled = false;
+            Draw();
+            if (pressed) window.MouseUp(center, MouseButton.Left);
+            if (leaveWhileDisabled) window.MouseMove(outside);
+            Draw();
+            var enter = Assert.Single(events.OfType<MaterialInteractionEvent.HoverEnter>());
+            Assert.Same(enter, Assert.Single(events.OfType<MaterialInteractionEvent.HoverExit>()).Start);
+            events.Clear();
+            button.IsEnabled = true;
+            Draw();
+            if (!leaveWhileDisabled) window.MouseMove(center + new Vector(1, 0));
+            Draw();
+            Assert.Empty(events.OfType<MaterialInteractionEvent.HoverEnter>());
+            window.MouseMove(outside);
+            window.MouseMove(center);
+            Draw();
+            Assert.Single(events.OfType<MaterialInteractionEvent.HoverEnter>());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnlyTheTargetAlreadyUnderThePointerCanSkipTheSceneEnter(bool covered)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        var button = new IconButton { InteractionSource = source, IsEnabled = false };
+        var cover = new Border { Background = Brushes.White, IsVisible = covered };
+        var window = DialogTests.Show(new Grid { Children = { button, cover } });
+        try
+        {
+            var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+            window.MouseMove(center);
+            window.CaptureRenderedFrame()?.Dispose();
+            button.IsEnabled = true;
+            window.CaptureRenderedFrame()?.Dispose();
+            Assert.Empty(events.OfType<MaterialInteractionEvent.HoverEnter>());
+            if (covered) cover.IsVisible = false;
+            else
+            {
+                window.MouseMove(new Point(1, 1));
+                window.MouseMove(center);
+            }
+            window.CaptureRenderedFrame()?.Dispose();
+            Assert.Single(events.OfType<MaterialInteractionEvent.HoverEnter>());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ReplacingSourceDuringHover_DisposesOldStateLayerWithoutReplayingIt()
     {
@@ -222,9 +301,11 @@ public class IconButtonInteractionSourceTests
             Label = new PlainTooltip { Content = "Save" } };
         var window = DialogTests.Show(new Grid { Children = { label } });
         var center = button.TranslatePoint(new Point(24, 24), window)!.Value;
-        window.MouseMove(center); Flush(window); Assert.True(label.IsPresented);
+        window.MouseMove(center); Flush(window); Assert.False(label.IsPresented);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.True(label.IsPresented);
         window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left);
-        window.MouseMove(new Point(500, 280)); Flush(window); Assert.False(label.IsPresented);
+        window.MouseMove(new Point(500, 280)); Flush(window);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.False(label.IsPresented);
         Assert.False(button.SourceIsPressed);
     }
 

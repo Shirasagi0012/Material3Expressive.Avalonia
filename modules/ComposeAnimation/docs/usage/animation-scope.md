@@ -111,9 +111,15 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 
 ## FrameScope：运行为什么接收 Scope
 
-`ComposeAnimation.Runtime` 不依赖 Avalonia，因此不认识 `AnimationScope`。运行入口接收它的基类 `FrameScope`：提供 `NextFrameAsync`、`Lifetime`（Scope 结束时取消）与有效 `DurationScale`。`AnimationScope` 就是一个 `FrameScope`，所以 `alpha.AnimateToAsync(AnimationScope.Get(this), …)` 直接可用；`SuspendAnimation` 等运行时辅助同样接收 `FrameScope`。
+`ComposeAnimation.Runtime` 直接使用 Avalonia 的调度器。窗口与视觉树生命周期属于依赖 Runtime 的 `ComposeAnimation.Avalonia` 模块，Runtime 无须引用这个模块中的 `AnimationScope`。运行入口接收它的基类 `FrameScope`：提供 `NextFrameAsync`、`Lifetime`（Scope 结束时取消）与有效 `DurationScale`。`AnimationScope` 就是一个 `FrameScope`，所以 `alpha.AnimateToAsync(AnimationScope.Get(this), …)` 直接可用；`SuspendAnimation` 等运行时辅助同样接收 `FrameScope`。
 
 `scope.DelayAsync(delay, ct)` 是普通的挂起等待：不请求动画帧、不受 `DurationScale` 影响，取消跟随调用者令牌与 Scope 生命周期；负的 `delay`（`Timeout.InfiniteTimeSpan` 除外）同步抛 `ArgumentOutOfRangeException`。
+
+### 计时与取消的线程归属（本轮授权）
+
+`FrameClock` 在窗口根创建时确定调度器，帧等待、计时完成及取消都回到这个实例。原先计时回调临时读取全局 `Dispatcher.UIThread`，可能在窗口关闭后才运行。Avalonia 12.1.5 的 Headless 每例清理时重置全局调度器，而第一个访问线程会成为新 UI 线程。后台回调在此时访问会让下一窗口的合成器无法初始化。
+
+`CoroutineDelayTest.LateTimerCannotClaimTheNextHeadlessSessionDispatcher` 在窗口和会话结束后重放已出队的定时回调，断言工作线程没有取得调度器。外部调用与延迟优先级保持不变。回退为临时查询会重新引入这一竞态。
 
 ## ScopeChanged 的重入
 

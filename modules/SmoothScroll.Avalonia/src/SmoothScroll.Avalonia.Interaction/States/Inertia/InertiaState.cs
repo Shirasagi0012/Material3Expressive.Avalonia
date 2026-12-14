@@ -99,12 +99,6 @@ internal sealed class InertiaState : InteractionTrackerState
     internal override void UpdateInertiaRestingPosition(Vector3D position, int requestId) =>
         _handler.UpdateRestingPosition(position);
 
-    internal override void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId)
-    {
-        _handler.AddTranslationImpulse(velocityInPixelsPerSecond);
-        NotifyStateEntered();
-    }
-
     internal override void TryUpdatePosition(
         Vector3D value,
         InteractionTrackerClampingOption option,

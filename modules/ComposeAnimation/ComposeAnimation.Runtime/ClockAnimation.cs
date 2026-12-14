@@ -1,5 +1,3 @@
-using Avalonia.Threading;
-
 namespace ComposeAnimation.Runtime;
 
 /// <summary>
@@ -119,9 +117,9 @@ internal sealed class ClockAnimation
 
     private void RequestStop()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_frames.OwnerDispatcher.CheckAccess())
         {
-            Dispatcher.UIThread.Post(RequestStop, FrameClock.ResumePriority);
+            _frames.OwnerDispatcher.Post(RequestStop, FrameClock.ResumePriority);
             return;
         }
         if (_ended) return;

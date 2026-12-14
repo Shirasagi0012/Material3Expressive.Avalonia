@@ -5,7 +5,6 @@ using Avalonia.Platform;
 using Avalonia.Reactive;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Server;
-using Avalonia.Threading;
 
 namespace SmoothScroll.Avalonia.Controls;
 
@@ -37,7 +36,7 @@ public partial class ScrollPresenter
         Func<Vector, double, (Rect Bounds, Vector Translation)> project,
         Action<IGeometryContext, Rect> draw)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Dispatcher.VerifyAccess();
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(draw);
         if (IsLogicalScrollActive || _interactionTracker is not { } tracker ||

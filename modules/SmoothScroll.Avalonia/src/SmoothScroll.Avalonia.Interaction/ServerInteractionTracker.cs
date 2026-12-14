@@ -195,7 +195,9 @@ internal partial class ServerInteractionTracker : IDisposable
     }
 
     private static void DispatchToClient(InteractionTracker client, Action<InteractionTracker> action) =>
-        Dispatcher.UIThread.Post(() =>
+        // A late batch must stay on this compositor's dispatcher, even after
+        // the application has released the process-wide UI dispatcher.
+        client.Compositor.Dispatcher.Post(() =>
         {
             // The presenter can detach while a batch of notifications is still queued.
             if (!client.IsDisposed)

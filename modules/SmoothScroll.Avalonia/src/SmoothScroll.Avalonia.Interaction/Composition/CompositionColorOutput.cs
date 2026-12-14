@@ -1,7 +1,6 @@
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Server;
-using Avalonia.Threading;
 
 namespace SmoothScroll.Avalonia.Composition;
 
@@ -16,7 +15,7 @@ public sealed class CompositionColorOutput : CompositionObject, IDisposable
     public static CompositionColorOutput Create(Compositor compositor)
     {
         ArgumentNullException.ThrowIfNull(compositor);
-        Dispatcher.UIThread.VerifyAccess();
+        compositor.Dispatcher.VerifyAccess();
         return new CompositionColorOutput(compositor, new ServerCompositionColorOutput(compositor.Server));
     }
 
@@ -26,7 +25,7 @@ public sealed class CompositionColorOutput : CompositionObject, IDisposable
     /// <summary>Detach participants and expressions before disposing this output on the UI thread.</summary>
     public new void Dispose()
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         base.Dispose();
     }
 }

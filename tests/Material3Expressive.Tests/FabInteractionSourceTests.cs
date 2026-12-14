@@ -173,11 +173,8 @@ public class FabInteractionSourceTests
         var focus = Assert.Single(before.OfType<MaterialInteractionEvent.Focus>());
         SetSource(next); Flush(window);
         Assert.True(button.IsFocused);
-        if (button is FloatingActionButton)
-        {
-            Assert.Empty(before.OfType<MaterialInteractionEvent.Unfocus>());
-            clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
-        }
+        Assert.Empty(before.OfType<MaterialInteractionEvent.Unfocus>());
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         Assert.Same(focus, Assert.Single(before.OfType<MaterialInteractionEvent.Unfocus>()).Start);
         Assert.Empty(after);
         if (button is FloatingActionButton)

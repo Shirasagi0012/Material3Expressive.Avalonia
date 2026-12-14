@@ -69,7 +69,7 @@ Default，即使后来替换 Elevation 或默认 Token；模式切换/重挂才�
 ### 交互源与高度生命周期
 
 `InteractionSource` 仅在可点击模式连接，null 使用私有源。组件按开始对象身份维护独立的高度交互列表。
-替换源时先取消旧原生输入，再退订旧源并订阅新源；保留外部交互及运行中的高度动画，indication 独立重建。
+本轮授权在[帧末换源](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)时先取消旧原生输入，再退订旧源并订阅新源；保留外部交互及运行中的高度动画，indication 独立重建。
 模式切换和卸载清空高度列表，模板重建保留。源事件只参与反馈。
 
 高度使用 Float Animatable/Tween，通过 `BindFrameCommittedValue` 保持动画属性贡献；

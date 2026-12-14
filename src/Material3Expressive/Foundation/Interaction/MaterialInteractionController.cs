@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -52,6 +53,7 @@ internal sealed partial class MaterialInteractionController
     private Point? _keyboardPressCenter;
     private IPointer? _pressedPointer;
     private bool _recheckHover;
+    private bool _enabledUnderPointer;
     private bool _indicationFocused = true;
     private bool _indicationMeasured;
     private IDisposable? _pendingMeasure;
@@ -63,12 +65,17 @@ internal sealed partial class MaterialInteractionController
     {
         _owner = owner ?? throw new ArgumentNullException(nameof(owner));
 
-        _owner.PointerEntered += (_, _) =>
+        _owner.PointerEntered += (_, e) =>
         {
             InitializeIndication();
             _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
             _recheckHover = false;
-            if (ObservedInput.HasFlag(InteractionState.Hovered)) Set(InteractionState.Hovered, true);
+            // PointerOverPreProcessor.SceneInvalidated repeats the hit test after
+            // enabling a control, even when the mouse never left Clickable's path.
+            var stationary = _enabledUnderPointer && e.Timestamp == 0 &&
+                e.GetCurrentPoint(_owner).Properties == PointerPointProperties.None;
+            _enabledUnderPointer = false;
+            if (!stationary && ObservedInput.HasFlag(InteractionState.Hovered)) Set(InteractionState.Hovered, true);
         };
         _owner.PointerExited += (_, e) =>
         {
@@ -126,6 +133,10 @@ internal sealed partial class MaterialInteractionController
                 {
                     ClearInputInteractions(finishRipples: true, deferStateLayer: true);
                 }
+                else if (change.Property == InputElement.IsEffectivelyEnabledProperty)
+                {
+                    _enabledUnderPointer = IsAlreadyUnderPointer();
+                }
                 NotifyInteractionChanged(deferShape: !IsEnabled);
             }
             else if (change.Property == MaterialInteraction.FocusFeedbackProperty)
@@ -134,6 +145,19 @@ internal sealed partial class MaterialInteractionController
                 _presenter?.UpdateElevation(_owner, this, updateInteraction: _source is null, change.Property);
         };
     }
+
+    // A disabled element cannot observe the mouse moving away. Query the
+    // current unfiltered hit once on enable, including occlusion by siblings.
+    private bool IsAlreadyUnderPointer()
+    {
+        if (_owner.IsPointerOver || TopLevel.GetTopLevel(_owner) is not { IsPointerOver: true } root ||
+            LastPointerPosition(root) is not { } position) return false;
+        var hit = root.InputHitTest(root.PointToClient(position), enabledElementsOnly: false);
+        return ReferenceEquals(hit, _owner) || hit is Visual visual && _owner.IsVisualAncestorOf(visual);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_LastPointerPosition")]
+    private static extern PixelPoint? LastPointerPosition(TopLevel root);
 
     /// <summary>The attached presenter's shared frame clock and cancellation lifetime.</summary>
     internal AnimationChildScope? Motion => _motion;
@@ -546,7 +570,7 @@ internal sealed partial class MaterialInteractionController
         try { CancelSourceInput(); }
         finally { _deferSourceStateLayer = false; }
         _pressedPointer = null;
-        _recheckHover = false;
+        _recheckHover = _enabledUnderPointer = false;
         // A hoisted source owns externally emitted interactions. Disabling native input only
         // cancels the native starts above, not an external drag/focus/press in the same source.
         if (_source is not null)
@@ -647,11 +671,11 @@ internal sealed partial class MaterialInteractionController
         // focus-over-hover priority is observably wrong when a pointer enters an already focused
         // control.
         var sourceInteraction = _sourceInteractions.LastOrDefault(e => !_previousIndicationStarts.Contains(e)
-            && StateOf(e) != InteractionState.Pressed && (StateOf(e) != InteractionState.Focused || _indicationFocused));
+            && e.StartState != InteractionState.Pressed && (e.StartState != InteractionState.Focused || _indicationFocused));
         var topmost = _source is null
             ? _interactions.LastOrDefault(state => !_previousNativeIndicationStates.Contains(state)
                 && state != InteractionState.Pressed && (state != InteractionState.Focused || _indicationFocused))
-            : sourceInteraction is null ? InteractionState.None : StateOf(sourceInteraction);
+            : sourceInteraction?.StartState ?? InteractionState.None;
 
         // Ripple.StateLayer stores and animates alpha as Float, including token values.
         var targetOpacity = (float)OpacityFor(topmost);

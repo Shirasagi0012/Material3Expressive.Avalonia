@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
 using Avalonia.Rendering.Composition;
 using SmoothScroll.Avalonia.Interaction;
 
@@ -8,6 +10,42 @@ namespace SmoothScroll.Avalonia.Tests;
 [Collection(nameof(TestApplication))]
 public sealed class InteractionTrackerSynchronizationTests
 {
+    [Fact]
+    public async Task LateServerNotificationCannotClaimTheNextUiDispatcher()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TestApplication).Assembly);
+        var pending = session.Dispatch(async () =>
+        {
+            var window = new Window { Width = 80, Height = 60 };
+            window.Show();
+            var compositor = ElementComposition.GetElementVisual(window)!.Compositor;
+            using var tracker = compositor.CreateInteractionTracker(owner: null);
+            await compositor.RequestCommitAsync();
+            window.Close();
+            // Client disposal is queued for a later batch on the compositor.
+            return tracker.Server;
+        }, TestContext.Current.CancellationToken);
+
+        ServerInteractionTracker server;
+        try
+        {
+            server = await pending;
+        }
+        finally
+        {
+            // Dispatch can complete inline on the session thread. Leave it
+            // before xUnit synchronously dispatches the next AvaloniaFact.
+            await Task.Yield();
+        }
+
+        Exception? error = null;
+        var thread = new Thread(() => error = Record.Exception(() => server.NotifyRequestIgnored(1)));
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(5)));
+        Assert.Null(error);
+        Assert.Null(Dispatcher.FromThread(thread));
+    }
+
     [AvaloniaFact]
     public async Task ContentBoundsFollowScaleWithoutWaitingForTheUiThread()
     {

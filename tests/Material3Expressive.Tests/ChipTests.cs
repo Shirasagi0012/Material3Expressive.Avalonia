@@ -93,7 +93,17 @@ public class ChipTests
             var drag = new MaterialInteractionEvent.DragStart(); var second = new MaterialInteractionEvent.DragStart();
             source.Emit(drag); source.Emit(second); Settle(); Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
             source.Emit(new MaterialInteractionEvent.DragStop(drag)); Settle(); Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
-            chip.InteractionSource = replacement; source.Emit(new MaterialInteractionEvent.DragCancel(second)); Settle();
+            var drop = new MaterialInteractionEvent.DragAndDropEnter();
+            source.Emit(drop);
+            Settle();
+            Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
+            source.Emit(new MaterialInteractionEvent.DragAndDropExit(drop));
+            Settle();
+            Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
+            Assert.Equal(InteractionState.Dragged, MaterialInteraction.GetOrCreate(chip).LastInteraction);
+            chip.InteractionSource = replacement;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            source.Emit(new MaterialInteractionEvent.DragCancel(second)); Settle();
             Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
             var hover = new MaterialInteractionEvent.HoverEnter(); replacement.Emit(hover); Settle(); Assert.Equal(5, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
             replacement.Emit(new MaterialInteractionEvent.HoverExit(hover)); Settle(); Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
@@ -121,7 +131,9 @@ public class ChipTests
         {
             var press = new MaterialInteractionEvent.Press(new Point(10, 10)); source.Emit(press); Settle();
             Assert.Equal(2, Part<MaterialSurface>(chip, "PART_Container").EffectiveCornerRadius.TopLeft);
-            chip.InteractionSource = replacement; source.Emit(new MaterialInteractionEvent.Release(press)); Settle();
+            chip.InteractionSource = replacement;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            source.Emit(new MaterialInteractionEvent.Release(press)); Settle();
             Assert.Equal(2, Part<MaterialSurface>(chip, "PART_Container").EffectiveCornerRadius.TopLeft);
             var hover = new MaterialInteractionEvent.HoverEnter(); replacement.Emit(hover); Settle();
             Assert.Equal(8, Part<MaterialSurface>(chip, "PART_Container").EffectiveCornerRadius.TopLeft);

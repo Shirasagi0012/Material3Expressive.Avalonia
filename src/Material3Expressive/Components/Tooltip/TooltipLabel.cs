@@ -165,16 +165,7 @@ public class TooltipLabel : ContentControl
     {
         // Label.kt HandleInteractions: ending events remove their exact start object. React only
         // when the aggregate changes, so hover exit during an ongoing drag cannot hide the label.
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Press or MaterialInteractionEvent.DragStart or MaterialInteractionEvent.HoverEnter:
-                _activeInteractions.Add(interaction); break;
-            case MaterialInteractionEvent.Release release: _activeInteractions.Remove(release.Start); break;
-            case MaterialInteractionEvent.CancelPress cancel: _activeInteractions.Remove(cancel.Start); break;
-            case MaterialInteractionEvent.DragStop stop: _activeInteractions.Remove(stop.Start); break;
-            case MaterialInteractionEvent.DragCancel cancel: _activeInteractions.Remove(cancel.Start); break;
-            case MaterialInteractionEvent.HoverExit exit: _activeInteractions.Remove(exit.Start); break;
-        }
+        interaction.UpdateActive(_activeInteractions, InteractionState.Pressed | InteractionState.Dragged | InteractionState.Hovered);
         var visible = _activeInteractions.Count != 0;
         if (visible == _wasVisible) return;
         _wasVisible = _targetVisible = visible;

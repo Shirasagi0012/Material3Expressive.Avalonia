@@ -73,6 +73,11 @@ Host 分离只结束自身计时和动画，不结束应用持有的请求；重
 更换当前数据取消旧计时；只替换模板不重置期限。对应固定 SnackbarHost.kt 的 LaunchedEffect(currentSnackbarData) 与 delay。
 应用按所属页面/任务的生命周期取消请求，状态入口与其他 Avalonia 内容状态一样通常在 UI 线程使用。
 
+本轮授权修正跨线程通知。后台请求可在事件已取得订阅者列表后遇到换绑或卸载。原先读全局调度器会在
+Headless 会话结束后把工作线程注册成下一会话的 UI 线程。现在派发到 Host 创建时的调度器，在更新前
+核对当前订阅，仍由原请求持有结果和取消权。调用方无须修改。若回退此修复，应把通知限制在所属窗口
+的 UI 线程并在关窗前结束后台请求。见 `BackgroundNotificationAlreadyInFlightWhenHostClosesCannotClaimANewDispatcher`。
+
 State 立即变化；Host 在下一动画帧提交新呈现，保留固定 Compose 先采样旧动画、再重组的顺序。
 Host 保留退出项，使用 FastEffects/FastSpatial spring 淡入淡出和缩放；透明度应用于完整子树
 的合成结果，避免重叠内容改变效果。作用域由 ComposeAnimation 管理。

@@ -97,6 +97,9 @@ public class ButtonInteractionSourceTests
         Assert.Equal(3, surface.ShadowElevation); Assert.Equal(1, MaterialInteraction.GetOrCreate(button).RippleCount);
         MaterialButton.SetInteractionSource(button, next); Flush(window);
         Assert.True(ButtonInteraction.GetIsPressed(button));
+        Assert.Equal(1, MaterialInteraction.GetOrCreate(button).RippleCount);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
+        Assert.True(ButtonInteraction.GetIsPressed(button));
         Assert.Equal(0, MaterialInteraction.GetOrCreate(button).RippleCount);
         old.Emit(new MaterialInteractionEvent.Release(press)); Advance(clock, window);
         Assert.True(ButtonInteraction.GetIsPressed(button)); Assert.Equal(3, surface.ShadowElevation);
@@ -162,7 +165,8 @@ public class ButtonInteractionSourceTests
         leading.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonLeadingTheme")!;
         trailing.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonTrailingTheme")!; Flush(window);
         var center = leading.TranslatePoint(new Point(leading.Bounds.Width / 2, leading.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(center); Flush(window); Assert.True(label.IsPresented);
+        window.MouseMove(center); Flush(window); Assert.False(label.IsPresented);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.True(label.IsPresented);
         window.MouseDown(center, MouseButton.Left); Flush(window);
         Assert.True(ButtonInteraction.GetIsPressed(leading)); Assert.False(ButtonInteraction.GetIsPressed(trailing));
         other.Emit(new MaterialInteractionEvent.Press(new(20, 20))); Assert.True(ButtonInteraction.GetIsPressed(trailing));

@@ -160,6 +160,15 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 移动判定。两种情况的 [真实交互源对照](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemCases.cs)
 和[按住切换](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemLongClickCases.cs)保留原命中路径。
 
+后续重放 `icon-button.dynamic.content-ink.filled` 发现另一条路径。Avalonia 12.1.5 的
+`PointerOverPreProcessor.SceneInvalidated` 在重新启用后从绘制触发 `PointerEntered`，时间戳为零且
+属性为 `PointerPointProperties.None`。即使没有移动也会让旧 Hover 回来。只看标记会把移开遮挡物
+后第一次真正命中的场景一同过滤。现在启用时用 `TopLevel.LastPointerPosition` 及包含禁用控件的
+命中测试核对原目标，仅抑制该位置已有目标的这次刷新。外部事件、原生 `IsPointerOver` 和重新进入照常。
+升级 Avalonia 时复核内部 getter、刷新事件及 `EnablingUnderTheMouseNeedsARealExitAndReentryToStartHover`
+和 `OnlyTheTargetAlreadyUnderThePointerCanSkipTheSceneEnter`。调用方无需迁移。若回退，移除重新启用
+时的检查，保留呈现器替换时的重检。
+
 <a id="ripple-首次绘制几何与尺寸动画衔接"></a>
 
 ## 13. Ripple 首次绘制几何与尺寸动画衔接
@@ -615,6 +624,18 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 拖动所有权或业务状态替换改成延迟操作。回退时保留 FAB 的提交约定，只需将 IconButton 的
 属性变化恢复为同步换绑，并恢复原生取消的单独延迟。
 
+本轮随后扩展到 Button（含 Toggle、Split）、可点击 Card 和 Chip。旧写法让原生属性变更和实际订阅立即同步。
+固定两端的 `Button.kt`、`Card.kt`、`Chip.kt` 在组合中更换订阅。原用例每次换源后都先送帧，
+无法判断两帧间的归属。新增 `card.dynamic.elevated.source-between-frames` 和
+`chip.dynamic.input.morph.source-between-frames` 同时切换、向旧源发结束、向新源发开始，
+800 ms 时 Core 高度回到 2 DIP，旧实现仍是 5 DIP。
+
+现在共享入口持有订阅，先向旧源交还成对的原生取消，核实视图仍在再接入新源。结束事件的目标取自取消前，
+回调内卸载也不会漏发后续事件。组件仍决定哪些状态跨源保留。原生按钮的形状已有帧提交，不再次推迟原生取消。
+[迁移示例](../src/Material3Expressive/Foundation/Interaction/README.md#运行中更换交互源本轮授权)。
+回退本次扩展时恢复这三类的即时连接和原来的按钮形状延迟，保留旧源事件的快照及卸载保护。
+用 [FrameInteractionSourceTests](../tests/Material3Expressive.Tests/FrameInteractionSourceTests.cs) 核对。
+
 ## 61. 共享过渡状态的提交（本轮授权）
 
 `Transition.kt` 的 `rememberTransition` 在重组时读取 `MutableTransitionState.targetState`。
@@ -839,3 +860,10 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 应用原有多重绑定仍可使用。若需兼容旧版本，保留显式转换器或使用独立的 Thickness 属性。
 见 `TokenBindingTests.ScalarThickness_UsesTheTargetTypeAndFollowsTheLiveAlias` 和
 `GroupBoxThemeTests.OutlinedGroupsAndCards_TrackTheSameWidthAndPreserveOverrides`。
+
+## 76. 配对事件的收集范围（本轮授权）
+
+原来把未识别的事件都视为新的开始。文本拖放加入事件流后，卡片和 Chip 共享这一来源时会从正在拖动的 9 DIP 高度回到 2 DIP。退出拖放后，滑块还会一直保留无关对象。
+固定两端的 `Card.kt`、`Chip.kt` 只将按压、聚焦、悬停、控件拖动计入高度，`Button.kt` 不观察拖动，`Slider.kt` 的拇指不观察悬停。`Label.kt` 不观察聚焦。按压布尔值仍按 `PressInteraction.kt` 对每条事件重新求值，换源时的记忆归各调用方。
+
+共享事件只按开始对象的身份配对，每次结束移除一个实例，保留重叠顺序。文本拖入和离开仍发给订阅者，不会打断这些反馈。现有发布者无须改动。需要驱动控件拖动时发出 `DragStart` 及其 `DragStop` 或 `DragCancel`。回退到旧版本时将文本拖放与控件反馈分配给不同来源。回归入口为 `SharedSource_DragOrderingAndSourceReplacement_PreserveElevationWithoutActivation`、`ExternalSource_OrdersOverlappingInteractions_AndPreservesCollectorAcrossReplacement` 和 `ThumbDoesNotRetainDropTargetsOrHoverAsActiveStarts`。

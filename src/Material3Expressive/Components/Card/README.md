@@ -49,15 +49,20 @@
 
 ### 共享交互源
 
+本轮授权调整运行中的订阅切换。挂载前设置来源，挂载后在输入回调里发送事件。运行期间重新赋值要等到帧末才连接新来源。[迁移与示例](../../Foundation/Interaction/README.md#运行中更换交互源本轮授权)
+
 可点击模式的 `InteractionSource` 接收已有共享事件流；null 使用私有 source。普通模式忽略此属性。
 外部拖动可驱动阴影与状态层，不会触发 Click、移动卡片或改变选中状态：
 
 ```csharp
 using Material3Expressive.Foundation.Interaction;
 
+// 在控件挂载前配置。
 var source = new MaterialInteractionSource();
 card.IsClickable = true;
 card.InteractionSource = source;
+
+// 在挂载后的拖动回调中发送。
 var drag = new MaterialInteractionEvent.DragStart();
 source.Emit(drag);
 // 宿主完成拖动；取消时使用 DragCancel(drag)。

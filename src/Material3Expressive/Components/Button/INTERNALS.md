@@ -151,7 +151,7 @@ Button 主题本身也无需知道这个子类。自定义模板若没有该部�
 press 列表在换源时清空，remembered bool 保留，直到新源下一事件重算；只有需要按压变形的分支收集。
 elevation 的列表位于 effect 外，换源保留开始对象，Release/Exit/Unfocus 按身份删除；Drag 不参与高度。
 内部 ElevationInteraction 读数仅给已有 ButtonElevationController 选目标，不创建新的动画模型。
-indication 换源清空状态层与波纹，但保留形状和高度作用域。真正卸载模板则断开并清理所有本地收集器。
+本轮授权改用[帧末换绑](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。indication 换源清空状态层与波纹，但保留形状和高度作用域。真正卸载模板则断开并清理所有本地收集器。
 
 普通按钮的 ripple 墨色取当前 Foreground，包括禁用默认、Style、绑定和显式覆盖。
 原生禁用取消自己的 starts，外部 held press 必须由发送者配对结束。
@@ -213,7 +213,7 @@ Surface 独立视觉层继承同一方向。`button-focus` 在 RTL 下同时检�
   形变和交互事件仍按各自时序，细节见 [ToggleButton](../ToggleButton/INTERNALS.md)。
   两个 `dynamic.enter` 在按下时都已产生一次本地点击，Core 到松开才点击。96 ms、160 ms 和
   key-up 图像因此不同，176 ms、400 ms 图像和读数对齐。按照共享键盘决定保留原生 Enter。
-- `button-source` 的 disable/enable、换源和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
+- `button-source` 的 disable/enable 和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
 - 重叠波纹的部分 Compose 重复采集/额外被动截图有单通道差；Avalonia 对应自检稳定。
   因此这些场景未达到稳定双端验收，不修改帧、基线或容差规避。
 

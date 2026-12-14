@@ -321,14 +321,19 @@ public class AnimationScope : FrameScope
             if (token.IsCancellationRequested) return false;
             if (delay > TimeSpan.Zero || delay == Timeout.InfiniteTimeSpan)
             {
+                // A queued timer can outlive its window. Looking up UIThread
+                // there can claim the dispatcher of a new headless session.
+                var dispatcher = _frameClock.OwnerDispatcher;
                 var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                using var timer = TimeProvider.CreateTimer(
-                    static state => Dispatcher.UIThread.Post(() => ((TaskCompletionSource<bool>)state!).TrySetResult(true), FrameClock.ResumePriority),
-                    done, delay, Timeout.InfiniteTimeSpan);
+                using var timer = TimeProvider.CreateTimer(_ =>
+                {
+                    if (!done.Task.IsCompleted)
+                        dispatcher.Post(() => done.TrySetResult(true), FrameClock.ResumePriority);
+                }, null, delay, Timeout.InfiniteTimeSpan);
                 using var registration = token.Register(() =>
                 {
-                    if (Dispatcher.UIThread.CheckAccess()) done.TrySetResult(false);
-                    else Dispatcher.UIThread.Post(() => done.TrySetResult(false), FrameClock.ResumePriority);
+                    if (dispatcher.CheckAccess()) done.TrySetResult(false);
+                    else dispatcher.Post(() => done.TrySetResult(false), FrameClock.ResumePriority);
                 });
                 if (!await done.Task) return false;
             }

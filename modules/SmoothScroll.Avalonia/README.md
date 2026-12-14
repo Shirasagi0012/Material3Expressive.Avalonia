@@ -64,6 +64,24 @@ dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动
 无释放消费者时保留原有参与者取消行为。显式 CancelScroll、重配与卸载继续取消事务，
 不会把卸载的旧状态重新启动为刷新。
 
+### 首次合成前的完成事件（本轮授权）
+
+`ScrollView` 为每个已接受的请求分配 `CorrelationId`，同一视图的滚动和缩放共用编号。视图已套用模板但合成器尚未就绪时，偏移和缩放仍即时写入，完成事件留在 Render 优先级。旧代码执行排队通知时直接结束当前操作，可能误报下一个请求已完成。现在由 `ScrollPresenter.Operations.cs` 同时匹配视图实例和编号，旧请求被替换或视图换绑后只报告一次 `Interrupted`。应用按发送者和编号关联完成事件即可。回退该文件会恢复提前通知，由 `ScrollOperationTests` 覆盖三个入口和重挂同号情况。
+
+### 拖动结束时继续导航（本轮授权）
+
+松手到达静止位置时，`StateChanged` 仍先于完成回调。以前在逐个通知后才清除本次请求，回调中的 `ZoomTo` 可能被旧请求判为中断，`ScrollTo` 也可能被标为布局变化。现在在通知前保存滚动与缩放的最终值、来源及编号并一并放弃旧请求的所有权。调用方可直接在 `StateChanged` 或 `ScrollCompleted` 中导航，已为绕过旧问题而延迟一帧的代码可去掉延迟。回退需一起还原 `ScrollView.Operations.cs` 与 `ScrollPresenter` 的结束处理。实测入口为 `NavigationDuringIdleDeliveryKeepsItsOwnResultAndSource`。
+
+### 关窗和开始通知中的替换（本轮授权）
+
+原逻辑只看呈现器持有的合成请求号。应用在 `ScrollStarting` 中关窗时，视图已经发出编号，合成器尚未收到请求，导致已关闭窗口仍会被写入并报告成功。现在由视图负责已发出编号的中断和完成。关窗或换模板期间不再接受将交给旧合成器的新请求。中断处理已关窗时，尚未发出开始事件的外层调用返回 `ScrollView.NoCorrelationId`。
+
+共享同一个合成跟踪器的滚动和缩放只有一个程序目标。在开始通知中发起另一种导航，前者会收到一次 `Interrupted`，新请求保留自己的编号、目标和来源。手势本身仍可同时平移与缩放。首次合成前的两个即时操作也可独立完成。按编号等待的应用应跳过 `NoCorrelationId`，若需延续导航，请交给仍挂载的视图。回退需一并还原停止接收请求、请求开始及动画回调后的检查。见 [ScrollOperationTests](tests/SmoothScroll.Avalonia.Tests/ScrollOperationTests.cs)。
+
+### 合成通知的线程归属（本轮授权）
+
+Avalonia 12.1.5 在每次独立 Headless 会话结束后清空全局调度器。若合成线程此时读取 `Dispatcher.UIThread`，它会在工作线程上创建下次会话读到的实例。现在提交、回调、访问校验跟随各自的 `Compositor.Dispatcher` 或控件的 `Dispatcher`，迟到的批次仍由原客户端的释放状态筛掉。单 UI 线程调用方无须修改。自建宿主应在创建合成器的 UI 线程上注册和释放对象。升级时核对合成器内部属性和 `LateServerNotificationCannotClaimTheNextUiDispatcher`。若该属性不可用，在创建 tracker 时记录宿主调度器再转发。
+
 ### 合成位置与内容对齐（本轮授权）
 
 原实现把所有物理滚动都当作由 tracker 负责对齐，合成时抵消了原生 `ScrollViewer` 已排好的居中、右对齐和底部对齐。现在 `ScrollViewerPresenter` 从排版读取未滚动的内容原点，溢出轴保留完整内容；绘制时只扣实时滚动距离。边距、边框、内边距和方向变化参与相同的布局。带缩放的 `ScrollView` 仍通过 tracker 范围对齐，逻辑滚动仍由子控件决定。

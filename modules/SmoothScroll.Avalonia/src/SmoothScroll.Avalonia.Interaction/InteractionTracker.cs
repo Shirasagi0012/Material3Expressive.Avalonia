@@ -4,7 +4,6 @@ using Avalonia.Reactive;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Rendering.Composition.Transport;
-using Avalonia.Threading;
 
 namespace SmoothScroll.Avalonia.Interaction;
 
@@ -44,7 +43,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     /// Removal is ordered with other server jobs, so dispose dependent outputs afterwards.</remarks>
     public IDisposable ObserveComposition(Action<Vector, double> observe)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         ArgumentNullException.ThrowIfNull(observe);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         var server = Server;
@@ -58,7 +57,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     /// </summary>
     public new void Dispose()
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         if (IsDisposed)
             return;
         CancelScrollRelease();
@@ -99,7 +98,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         Func<double, CancellationToken, Task<double>>? preFling,
         Func<double, double, CancellationToken, Task<double>>? postFling)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         QueueRequest(new ConfigureVerticalScrollRequest(NextRequestId(), factory,
             factory is null ? null : preFling, factory is null ? null : postFling));
         HasVerticalScrollParticipant = factory is not null;
@@ -120,7 +119,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     public void ConfigureVerticalScrollRelease(Func<double, CancellationToken, Task<double>>? preFling,
         Func<double, double, CancellationToken, Task<double>>? postFling)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         if (!HasVerticalScrollParticipant)
             throw new InvalidOperationException("Configure a vertical scroll participant before its release callback.");
         if (Equals(_configuredPreFling, preFling) && Equals(_configuredPostFling, postFling)) return;
