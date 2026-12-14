@@ -59,6 +59,23 @@ AndroidX uses commonMain. The desktop comparison covers all packaged Kotlin sour
 - A source match establishes provenance for those files. Native renderers, host
   behavior and component results require separate verification.
 
+## Port review for 1.13.0
+
+The previous desktop reference was `1.13.0-alpha01`. The review compared the
+[Core releases](https://github.com/JetBrains/compose-multiplatform-core/compare/v1.13.0-alpha01...v1.13.0)
+and the AndroidX sources for each module, then checked the affected local behavior.
+The component records below describe the remaining differences and regression cases.
+
+| Area | Changes and compatibility decisions |
+| --- | --- |
+| [Text input](../src/Material3Expressive/Components/TextField/INTERNALS.md) | Added `MaxLengthTrim` and `MaxLengthReject`. Existing `MaxLength` callers retain rejection semantics. [SecureTextField](../src/Material3Expressive/Components/SecureTextField/README.md) now defaults to `System`, which masks new input immediately on desktop. Use `RevealLastTyped` for the previous reveal policy. |
+| [Slider](../src/Material3Expressive/Components/Slider/INTERNALS.md) | Updated range selection, restoration and localized endpoint names. Kept native single-value input and the direction-based choice for coincident endpoints when the press starts outside both slop regions. |
+| [Carousel](../src/Material3Expressive/Components/Carousel/INTERNALS.md) | Ported the revised mask, keyline and parallax calculations. Existing multi-aspect callers keep the draw-info constructor and deconstruction. The new mask progress is observable independently. |
+| [Date](../src/Material3Expressive/Components/DatePicker/INTERNALS.md) and [time](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) | Checked desktop formatting, calendar navigation, input, side controls and dialog defaults. The month viewport owns the horizontal inset on a single calendar. [ScrollField](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) has separate navigation and numeric regression cases. |
+| [Adaptive layout](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md) | Verified the independently released `1.4.0-alpha01` desktop modules, including pane resizing, focus, navigation history and reconfiguration during transitions. Window breakpoints and layout anchors remain independent of the desktop density preset. |
+| [Animation runtime](../modules/ComposeAnimation/docs/usage/runtime/transitions.md) | A seek animation that produces NaN completes at its endpoint. Interruption tests cover the previous local fixes. Regenerating the [color reference](../modules/ComposeAnimation/ComposeAnimation.Test/Fixtures/ColorConverter/README.md) reproduced all 2,819 samples. Advanced animation, animated layout and prediction keep their existing implementation and historical design references. |
+| [VisualParity](../tests/VisualParity/README.md) | Rebuilt the executable reference and its fixtures. Scenarios using default Compose palettes supply all 48 light and dark roles at window scope. Explicit overrides remain local to their cases. Standard is the comparison target. [Compact](COMPACT_DENSITY.md) is an opt-in desktop preset with separate measurement and interaction tests. |
+
 ## Executable desktop reference
 
 The [producer](../tests/VisualParity/reference/build.gradle.kts) pins the Gradle plugin,
