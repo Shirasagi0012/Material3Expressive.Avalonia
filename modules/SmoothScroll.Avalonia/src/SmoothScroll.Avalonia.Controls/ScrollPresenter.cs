@@ -395,19 +395,20 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// <summary>
     /// Gets or sets the minimum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(0.1)]
+    [GeneratedStyledProperty(0.1, Coerce = nameof(CoerceZoomLimit))]
     public partial double MinZoomFactor { get; set; }
 
     /// <summary>
     /// Gets or sets the maximum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(10)]
+    [GeneratedStyledProperty(10, Coerce = nameof(CoerceZoomLimit))]
     public partial double MaxZoomFactor { get; set; }
 
     /// <summary>
-    /// Gets or sets the current zoom factor.
+    /// Gets or sets the current zoom factor without animation.
+    /// Use <see cref="ZoomTo(double, bool)"/> for an animated change.
     /// </summary>
-    [GeneratedStyledProperty(1)]
+    [GeneratedStyledProperty(1, Coerce = nameof(CoerceZoomFactor))]
     public partial double ZoomFactor { get; set; }
 
     /// <summary>
@@ -662,6 +663,21 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         UpdateVerticalScrollAttachment();
     }
 
+    private static double CoerceZoomLimit(AvaloniaObject sender, double value) =>
+        ScrollView.CoercePositive(sender, value);
+
+    private static double CoerceZoomFactor(AvaloniaObject sender, double value)
+    {
+        var presenter = (ScrollPresenter)sender;
+        return ScrollGeometry.ConstrainZoom(value, presenter.MinZoomFactor, presenter.MaxZoomFactor);
+    }
+
+    private void UpdateZoomLimits()
+    {
+        if (_interactionTracker is not null)
+            (_interactionTracker.MinScale, _interactionTracker.MaxScale) = ScrollGeometry.ZoomLimits(MinZoomFactor, MaxZoomFactor);
+    }
+
     private void InitializeInteractionTracker()
     {
         var compositionVisual = GetCompositionVisual();
@@ -678,8 +694,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
             else
             {
-                _interactionTracker.MinScale = MinZoomFactor;
-                _interactionTracker.MaxScale = MaxZoomFactor;
+                UpdateZoomLimits();
                 return;
             }
         }
@@ -692,8 +707,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         _interactionTracker = compositionVisual.Compositor.CreateInteractionTracker(this);
         _interactionTracker.Position = initialPosition;
         _interactionTracker.Scale = ZoomFactor;
-        _interactionTracker.MinScale = MinZoomFactor;
-        _interactionTracker.MaxScale = MaxZoomFactor;
+        UpdateZoomLimits();
         _interactionSource = new InputElementInteractionSource(this, _interactionTracker);
     }
 
@@ -1105,16 +1119,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             if (!_compositionUpdate && _interactionTracker is not null)
             {
                 var scale = change.GetNewValue<double>();
-                _ = ZoomTo(scale);
+                _ = ZoomTo(scale, isAnimated: false);
             }
         }
-        else if (change.Property == MinZoomFactorProperty)
+        else if (change.Property == MinZoomFactorProperty || change.Property == MaxZoomFactorProperty)
         {
-            _interactionTracker?.MinScale = change.GetNewValue<double>();
-        }
-        else if (change.Property == MaxZoomFactorProperty)
-        {
-            _interactionTracker?.MaxScale = change.GetNewValue<double>();
+            UpdateZoomLimits();
+            CoerceValue(ZoomFactorProperty);
         }
 
         base.OnPropertyChanged(change);
@@ -1436,7 +1447,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return;
         }
 
-        var scale = Math.Clamp(
+        var scale = ScrollGeometry.ConstrainZoom(
             args.ModifiedRestingScale ?? args.NaturalRestingScale,
             MinZoomFactor,
             MaxZoomFactor);

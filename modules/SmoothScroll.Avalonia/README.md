@@ -41,6 +41,20 @@ public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
 回退时移除实现的选择加入属性即可。未适配的实现、原生吸附终点重定向保持原约束。
 回归见 [滚动范围](tests/SmoothScroll.Avalonia.Tests/ScrollMovementTests.cs) 和 [松手接力](tests/SmoothScroll.Avalonia.Tests/ScrollReleaseTests.cs)。
 
+### 缩放范围（本轮授权）
+
+原文档要求缩放受上下限约束。原先模板创建前非正目标回到 1，创建后按范围截取，
+从 0.75 倍继续缩小时反而可能放大。挂载后还可能把 NaN 写入布局。
+现在 `ScrollView`、`ScrollPresenter` 的 `ZoomFactor`、`ZoomTo` 和 `ZoomBy` 共用同一规则。
+负值和负无穷停在下限，正无穷停在上限，NaN 按 1 再截取。缩放中心仍要求有限坐标。
+配置时使用正有限上下限。分两步更新造成上下限暂时交叉时，按较小和较大值解释。
+不合规的单个界限沿用视图的 1 倍回退。收紧界限同步约束已有值。
+
+呈现器属性赋值现与视图一样立即生效。原先依赖呈现器隐式动画的代码改为
+`presenter.ZoomTo(target, isAnimated: true)`。原先传 0 来重置的代码改传 1。
+如需回退业务行为，在调用前显式把无效目标改为 1。相关渲染和事件用例见
+[ScrollViewHeadlessTests](tests/SmoothScroll.Avalonia.Tests/ScrollViewHeadlessTests.cs)。
+
 ### 手势与释放
 
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。

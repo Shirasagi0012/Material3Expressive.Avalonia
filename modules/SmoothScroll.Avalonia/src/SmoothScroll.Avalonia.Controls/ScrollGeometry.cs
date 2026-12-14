@@ -5,6 +5,15 @@ namespace SmoothScroll.Avalonia.Controls;
 
 internal static class ScrollGeometry
 {
+    public static (double Minimum, double Maximum) ZoomLimits(double minimum, double maximum) =>
+        minimum <= maximum ? (minimum, maximum) : (maximum, minimum);
+
+    public static double ConstrainZoom(double value, double minimum, double maximum)
+    {
+        var limits = ZoomLimits(minimum, maximum);
+        return Math.Clamp(double.IsNaN(value) ? 1 : value, limits.Minimum, limits.Maximum);
+    }
+
     public static void ValidateZoomCenter(Point? centerPoint)
     {
         if (centerPoint is { } point && (!double.IsFinite(point.X) || !double.IsFinite(point.Y)))

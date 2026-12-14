@@ -341,9 +341,7 @@ public partial class ScrollPresenter
         ScrollChangeSource source)
     {
         ScrollGeometry.ValidateZoomCenter(centerPoint);
-        var minimumScale = _interactionTracker?.MinScale ?? MinZoomFactor;
-        var maximumScale = _interactionTracker?.MaxScale ?? MaxZoomFactor;
-        var newScale = Math.Clamp(zoomFactor, minimumScale, maximumScale);
+        var newScale = ScrollGeometry.ConstrainZoom(zoomFactor, MinZoomFactor, MaxZoomFactor);
         var currentScale = _interactionTracker?.Scale ?? ZoomFactor;
         if (MathUtilities.AreClose(currentScale, newScale)
             || !PrepareNavigation(zoom: true))

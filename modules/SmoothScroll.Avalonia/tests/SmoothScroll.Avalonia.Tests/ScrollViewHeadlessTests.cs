@@ -782,6 +782,83 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(0.5, presenter.ZoomFactor);
     }
 
+    [AvaloniaTheory]
+    [InlineData(-5, .5)]
+    [InlineData(double.NegativeInfinity, .5)]
+    [InlineData(double.NaN, 1)]
+    [InlineData(double.PositiveInfinity, 2)]
+    public void ZoomTargetsUseTheSameRangeBeforeAndAfterTemplateApplication(double target, double expected)
+    {
+        using var host = new ScrollViewHost(new Size(300, 200), new Size(600, 400), view =>
+        {
+            view.MinZoomFactor = .5;
+            view.MaxZoomFactor = 2;
+            view.ZoomTo(1.5, isAnimated: false);
+            view.ZoomTo(target, isAnimated: false);
+            Assert.Equal(expected, view.ZoomFactor);
+        });
+        host.View.ZoomTo(1.5, isAnimated: false);
+        host.Render();
+        host.View.ZoomTo(target, isAnimated: false);
+        host.Render();
+        Assert.Equal(expected, host.View.ZoomFactor);
+        Assert.Equal(expected, Assert.IsType<ScrollPresenter>(host.View.Presenter).ZoomFactor);
+        Assert.Equal(400 * expected, host.View.Extent.Height);
+    }
+
+    [AvaloniaFact]
+    public void ZoomHandlesCrossingLimitsAndLargeNegativeDeltasWithoutChangingDirection()
+    {
+        var view = new ScrollView { MinZoomFactor = .25, MaxZoomFactor = 3, ZoomFactor = .75 };
+        view.ZoomBy(-5, isAnimated: false);
+        Assert.Equal(.25, view.ZoomFactor);
+
+        using var host = new ScrollViewHost(new Size(300, 200), new Size(600, 400));
+        var presenter = Assert.IsType<ScrollPresenter>(host.View.Presenter);
+        host.View.MaxZoomFactor = .5;
+        host.View.MinZoomFactor = 2;
+        host.View.ZoomTo(3, isAnimated: false);
+        host.Render();
+        Assert.Equal(2, host.View.ZoomFactor);
+        presenter.ZoomBy(-10, isAnimated: false);
+        host.Render();
+        Assert.Equal(.5, host.View.ZoomFactor);
+        host.View.MaxZoomFactor = 4;
+        host.View.ZoomTo(3, isAnimated: false);
+        host.Render();
+        Assert.Equal(3, host.View.ZoomFactor);
+    }
+
+    [AvaloniaFact]
+    public void UpdatingZoomLimitsClampsTheCurrentBodyWithAndWithoutAnOwner()
+    {
+        var initial = new ScrollView { ZoomFactor = 3, MaxZoomFactor = 1.5 };
+        Assert.Equal(1.5, initial.ZoomFactor);
+        var standalone = new ScrollPresenter { MinZoomFactor = .5, MaxZoomFactor = 2, ZoomFactor = 3 };
+        Assert.Equal(2, standalone.ZoomFactor);
+        standalone.MaxZoomFactor = 1.5;
+        Assert.Equal(1.5, standalone.ZoomFactor);
+        standalone.ZoomFactor = double.NaN;
+        Assert.Equal(1, standalone.ZoomFactor);
+
+        using var host = new ScrollViewHost(new Size(300, 200), new Size(600, 400));
+        host.View.ZoomTo(3, isAnimated: false);
+        host.Render();
+        host.View.MaxZoomFactor = 1.5;
+        host.Render();
+        Assert.Equal(1.5, host.View.ZoomFactor);
+        Assert.Equal(600, host.View.Extent.Height);
+        var presenter = Assert.IsType<ScrollPresenter>(host.View.Presenter);
+        Assert.Equal(1.5, presenter.ZoomFactor);
+        host.View.MaxZoomFactor = 4;
+        host.Render();
+        Assert.Equal(1.5, host.View.ZoomFactor);
+        presenter.ZoomFactor = 2.25;
+        host.Render();
+        Assert.Equal(2.25, host.View.ZoomFactor);
+        Assert.Equal(900, host.View.Extent.Height);
+    }
+
     [AvaloniaFact]
     public void ZoomMethodsHonorViewportRelativeCenterPoint()
     {
