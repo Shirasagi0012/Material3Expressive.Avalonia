@@ -12,7 +12,7 @@
 
 应用使用不可变姿态与分区值。客户区以 DIP 提供铰链边界，在实际布局时换算成固定 Compose 使用的物理像素。真实折叠设备的姿态上报尚未经验证。普通内容槽保留调用方的 IsVisible，AnimatedPane 的进出场由父过渡驱动。
 
-固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。调用方可以从平台提供安全区；自动读取操作系统安全区尚未接入。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
+固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。本轮授权按 `PaneMargins.Unspecified` 保留无标尺时的原布局。原先调用方只能复制系统边距，跨屏、换窗口及键盘显隐容易漏更新。现在由 Scaffold 为所有显式选择窗口边界的标尺共用一个 [PlatformWindowInsets](../../Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅。显式提供者按边优先，未提供的边由窗口回填，沿用原有标尺的物理坐标换算。固定距离和多标尺取最严格值。旧调用可保持两项开关关闭。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
 
 ## 4. 验证入口
 

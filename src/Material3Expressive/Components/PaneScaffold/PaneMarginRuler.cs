@@ -7,12 +7,19 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
 /// <summary>Identifies four physical edges supplied by a pane scaffold's ancestors.</summary>
 public sealed class PaneMarginRuler
 {
+    /// <summary>Use the current window's physical safe area for edges without an explicit provider.</summary>
+    public bool UsePlatformInsets { get; init; }
+
+    /// <summary>Include the docked input pane as a window edge, independently of system bars.</summary>
+    public bool UseSoftwareKeyboardInset { get; init; }
+
     private sealed record Insets(Thickness Value);
     private readonly ConditionalWeakTable<Control, Insets> _providers = new();
     internal event Action<Control>? Changed;
@@ -34,14 +41,16 @@ public sealed class PaneMarginRuler
         if (_providers.Remove(provider)) Changed?.Invoke(provider);
     }
 
-    internal Thickness Read(ThreePaneScaffold scaffold)
+    internal Thickness Read(ThreePaneScaffold scaffold, PlatformWindowInsets? window)
     {
         double left = double.NaN, top = double.NaN, right = double.NaN, bottom = double.NaN;
         foreach (var ancestor in scaffold.GetVisualAncestors().OfType<Control>())
         {
-            if (!_providers.TryGetValue(ancestor, out var insets) || ancestor.TransformToVisual(scaffold) is not { } transform) continue;
+            _providers.TryGetValue(ancestor, out var insets);
+            var platform = ancestor is TopLevel && window is not null && (UsePlatformInsets || UseSoftwareKeyboardInset);
+            if (insets is null && !platform) continue;
+            if (ancestor.TransformToVisual(scaffold) is not { } transform) continue;
             var size = ancestor.Bounds.Size;
-            var edges = insets.Value;
             double X(double x)
             {
                 if (ancestor.FlowDirection == FlowDirection.RightToLeft) x = size.Width - x;
@@ -49,10 +58,16 @@ public sealed class PaneMarginRuler
                 return scaffold.FlowDirection == FlowDirection.RightToLeft ? scaffold.Bounds.Width - local : local;
             }
             double Y(double y) => transform.Transform(new Point(size.Width / 2, y)).Y;
-            if (double.IsNaN(left) && !double.IsNaN(edges.Left)) left = X(edges.Left);
-            if (double.IsNaN(top) && !double.IsNaN(edges.Top)) top = Y(edges.Top);
-            if (double.IsNaN(right) && !double.IsNaN(edges.Right)) right = X(size.Width - edges.Right);
-            if (double.IsNaN(bottom) && !double.IsNaN(edges.Bottom)) bottom = Y(size.Height - edges.Bottom);
+            void Supply(Thickness edges)
+            {
+                if (double.IsNaN(left) && !double.IsNaN(edges.Left)) left = X(edges.Left);
+                if (double.IsNaN(top) && !double.IsNaN(edges.Top)) top = Y(edges.Top);
+                if (double.IsNaN(right) && !double.IsNaN(edges.Right)) right = X(size.Width - edges.Right);
+                if (double.IsNaN(bottom) && !double.IsNaN(edges.Bottom)) bottom = Y(size.Height - edges.Bottom);
+            }
+
+            if (insets is not null) Supply(insets.Value);
+            if (platform) Supply(window!.Read(UsePlatformInsets, UseSoftwareKeyboardInset));
             if (!(double.IsNaN(left) || double.IsNaN(top) || double.IsNaN(right) || double.IsNaN(bottom))) break;
         }
         return new(left, top, right, bottom);
@@ -71,16 +86,23 @@ public abstract partial class ThreePaneScaffold
     private readonly record struct RulerBounds(int Left, int Top, int Right, int Bottom);
     private readonly RulerBounds?[] _marginBounds = new RulerBounds?[3];
     private readonly HashSet<PaneMarginRuler> _observedRulers = [];
+    private PlatformWindowInsets? _marginWindow;
 
     private void ObserveMarginRulers(bool attached)
     {
         foreach (var ruler in _observedRulers) ruler.Changed -= RulerChanged;
         _observedRulers.Clear();
+        _marginWindow?.Dispose();
+        _marginWindow = null;
         if (!attached) return;
         foreach (var slot in _panes)
             if (slot.Child is { } child && GetPaneMarginRulers(child) is { IsDefaultOrEmpty: false } rulers)
                 foreach (var ruler in rulers)
                     if (_observedRulers.Add(ruler)) ruler.Changed += RulerChanged;
+
+        var keyboard = _observedRulers.Any(r => r.UseSoftwareKeyboardInset);
+        if ((keyboard || _observedRulers.Any(r => r.UsePlatformInsets)) && TopLevel.GetTopLevel(this) is { } root)
+            _marginWindow = new PlatformWindowInsets(root, InvalidateArrange, keyboard);
     }
 
     private void RulerChanged(Control provider)
@@ -103,7 +125,7 @@ public abstract partial class ThreePaneScaffold
                 var bounds = new RulerBounds(0, 0, Px(Bounds.Width), Px(Bounds.Height));
                 foreach (var ruler in rulers)
                 {
-                    var edges = ruler.Read(this);
+                    var edges = ruler.Read(this, _marginWindow);
                     bounds = new(
                         double.IsNaN(edges.Left) ? bounds.Left : Math.Max(bounds.Left, Px(edges.Left)),
                         double.IsNaN(edges.Top) ? bounds.Top : Math.Max(bounds.Top, Px(edges.Top)),

@@ -45,13 +45,14 @@ Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategie
 
 可用 `ThreePaneScaffold.PreferredWidth`、`PreferredHeight` 指定 DIP 尺寸，或用 `PreferredWidthProportion`、`PreferredHeightProportion` 提供整个 Scaffold 尺寸的比例。显式 DIP 优先。固定 `PaneMargins` 相对整个布局边缘生效。Catalog 的 **Adaptive panes** 支持打开详情、返回、切换窗格类型、调整窗口大小及模拟桌面折叠姿态。
 
-如果窗格需要避开窗口或祖先控件的边缘，可以在祖先上提供标尺。四个距离按物理左、上、右、下边以 DIP 计；布局移动时会重新换算。多个标尺与固定边距逐边取限制最严的一项。Catalog 的 **Respect window edges** 可切换这个效果。
+如果窗格需要避开窗口或祖先控件的边缘，可以在祖先上提供标尺。四个距离按物理左、上、右、下边以 DIP 计；布局移动时会重新换算。多个标尺与固定边距逐边取限制最严的一项。Catalog 的 **Preview extra window edges** 可在实际窗口边缘之外模拟额外限制。
 
 ```csharp
-var windowEdges = new PaneMarginRuler();
-windowEdges.SetInsets(window, new Thickness(48, 0, 32, 32));
+var windowEdges = new PaneMarginRuler { UsePlatformInsets = true, UseSoftwareKeyboardInset = true };
 ThreePaneScaffold.SetPaneMarginRulers(Mail.DetailPane!, windowEdges);
 ```
+
+本轮授权新增的两个选项默认均为 `false`，原有调用无需迁移。`UsePlatformInsets` 读取当前窗口安全区，`UseSoftwareKeyboardInset` 单独避开停靠的软键盘。标尺按真实坐标计算剩余距离，已经留出的空间不会重复加。需要固定边距时仍可用 `windowEdges.SetInsets(window, new Thickness(48, 0, 32, 32))` 提供明确值。
 
 同一标尺可以在更近的祖先上覆盖部分边缘，将需要沿用外层值的边设为 `double.NaN`。调用 `ClearInsets(provider)` 撤销该祖先提供的值。
 
