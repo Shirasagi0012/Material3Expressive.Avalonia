@@ -167,6 +167,10 @@
 | 密码显示与导出 | `ef858bd9` 用合成输入复现旧安全主题自动化读取及状态框复制、剪切问题，6 项先失败。旧安全主题固定原生遮蔽，专用编辑器控制显示。58 项定向检查、18 项含重新挂载的复查（两组有重叠）及 2 项 Catalog 检查通过。[迁移旧模板](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权) · [状态框与派生 peer](../src/Material3Expressive/Components/TextField/README.md) |
 | 输入框的段落范围 | `4e55da56` 接入编辑、过滤、显示、草稿恢复与 Catalog。首次双端比较中间范围时从一行修为三行。区间交叉在固定 Core 抛错，本地仅在显示时分片，支持撤销。30 项数据、24 项布局和 56 项相关验证有重叠，Catalog 1 项通过。两款输入框 26 帧均重复稳定，18 帧原容差内。尾随换行刻意保留前后两个编辑位置，其余读数仅浮点尾差。[回退与范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#段落边界与布局本轮授权) |
 | Windows 灰度字形边缘 | 独立 CPU 画布及段落用例中同一字形均覆盖 678 像素，Skiko 和 SkiaSharp 的红通道差值总和分别为 134467 和 132508。保留原生后端，未调阈值，段落中六张长文本图仍超差。升级后端时[按同一条件复验](../src/Material3Expressive/Components/Text/INTERNALS.md#windows-灰度边缘本轮授权)。 |
+| 首尾裁剪、行距和标签端点 | `4ee1d138` 段落、文字和编辑器共用行距比例及裁剪。4 个端点断言先失败，修后 61 项通过。`material-text-lines.style.*` 八例 16 帧稳定且在原容差内，原段落 13 帧未变。固定 Skiko 未区分 Mode。[使用与边界](../src/Material3Expressive/Foundation/Typography/README.md#行距策略本轮授权) |
+| 中文输入标签和辅助文字 | `1f131e63` 复用自动字符串模板。1 倍 Skiko 单字行高和 4 倍双端真实中文输入都确认聚焦端字体增量。60 项定向测试通过，两例 20 帧稳定，12 帧全等，其余 8 帧保留已决定的过冲尺寸限制。[原断言与证据](../src/Material3Expressive/Components/TextField/INTERNALS.md#字符串槽与回退字体本轮授权) |
+| 非整 DIP 的输入宽度 | `a039828b` 三类字段均重现 119.75 变为 120。`e1362f5b` 修复日期固定宽度、辅助槽和标题增高时的模式按钮。共 33 项定向测试通过，日期四例涵盖单双栏、RTL、奇数物理像素、无效闰日及改宽，24 帧均稳定且在原容差内。[迁移和回退](../src/Material3Expressive/Components/DatePicker/INTERNALS.md#日期输入布局本轮授权) |
+| 原生光标与采集时钟 | `75ecfc99` 日期焦点及模式切换的两个重复样本各变动 368 像素，先复现原生定时器未按场景时间触发。原生队列按需接入事件时钟，8 项测试通过，含 500 ms 光标和被动截图。五例 49 帧均重复稳定，跨端默认字体的字形和高度仍有差异。[接入限制和版本核对](../tests/VisualParity/DECISIONS.md#原生计时器与主动绘制本轮授权) |
 
 ### 两条独立修改路径
 
