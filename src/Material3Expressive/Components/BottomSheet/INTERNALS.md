@@ -33,7 +33,7 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
   低速非零位移阈值默认 56 DIP，速度阈值 125 DIP/s；接近底边的向下 fling 在 125 DIP 范围内平方衰减，保留速度下限。
 - Surface 允许弹簧越过顶部锚点，按 overflow 扩大表面并反向缩放内层内容。ContentInsets 先扣除已消费值，再传播实际消费。
   控件外层占满有限宿主，内部 Surface 自然高度并居中；这是 Avalonia 用于承载偏移布局的组件内部包装。
-- 复用动画子作用域、MaterialSurface、VelocityTracker 和 MaterialWindowInsets，不引入公共共享锚点框架。
+- 复用动画子作用域、MaterialSurface、Lsq2VelocityTracker 和 MaterialWindowInsets，不引入公共共享锚点框架。
   同一状态一次挂载一个组件；卸载或换状态取消所有任务。鼠标 slop 0.125 DIP，触屏 18 DIP；子内容先消费移动事件。
 - 手柄点击不受 GesturesEnabled 禁止，默认 TooltipBox + PlainTooltip；关闭完成后通知，调用 HideAsync 本身不产生关闭回调。
 - 父级取消候选拖动时仅释放自己的 capture；子按钮持有的捕获不被手势开关取消，保留原来的 Click 周期。

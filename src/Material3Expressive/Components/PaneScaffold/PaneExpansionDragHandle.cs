@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Lsq2VelocityTracker = ComposeAnimation.Runtime.Lsq2VelocityTracker;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Interaction;
@@ -31,7 +32,7 @@ public sealed partial class PaneExpansionDragHandle : Border
     private IPointer? _pointer;
     private float _down, _last;
     private MouseDragObserver? _mouse;
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private PaneExpansionState? _dragState;
     private MaterialInteractionEvent.DragStart? _start;
     private MaterialInteractionSource? _dragSource;

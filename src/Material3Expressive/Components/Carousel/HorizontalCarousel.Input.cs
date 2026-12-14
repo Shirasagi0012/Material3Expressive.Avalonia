@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Lsq2VelocityTracker = ComposeAnimation.Runtime.Lsq2VelocityTracker;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
 using SmoothScroll.Avalonia.Interaction;
@@ -20,7 +21,7 @@ public partial class HorizontalCarousel
     public bool UserScrollEnabled { get => GetValue(UserScrollEnabledProperty); set => SetValue(UserScrollEnabledProperty, value); }
     /// <summary>Paired drag interactions. Programmatic scrolling does not emit drag interactions.</summary>
     public MaterialInteractionSource InteractionSource { get; } = new();
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private readonly ScrollInput _scrollInput;
     private IPointer? _pointer;
     private Point _down, _last;

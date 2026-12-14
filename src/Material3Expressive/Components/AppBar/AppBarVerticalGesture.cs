@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Platform;
+using Lsq2VelocityTracker = ComposeAnimation.Runtime.Lsq2VelocityTracker;
 using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
@@ -24,7 +25,7 @@ internal sealed class AppBarVerticalGesture(
     private Visual? _pressedVisual;
     private bool _dragging;
     private int _id;
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
 
     protected override void PointerPressed(PointerPressedEventArgs e)
     {

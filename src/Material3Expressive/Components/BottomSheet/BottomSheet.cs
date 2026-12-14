@@ -12,6 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Lsq2VelocityTracker = ComposeAnimation.Runtime.Lsq2VelocityTracker;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
 using SmoothScroll.Avalonia.Interaction;
@@ -63,7 +64,7 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
     private IPointer? _pointer;
     private Point _down, _last;
     private bool _dragging;
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private bool CanDrag => GesturesEnabled && IsEffectivelyEnabled && (StandardPeekHeight is not null || State.CurrentValue != SheetValue.Hidden);
 
     public BottomSheet()

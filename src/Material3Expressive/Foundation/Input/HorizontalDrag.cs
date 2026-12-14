@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Lsq2VelocityTracker = ComposeAnimation.Runtime.Lsq2VelocityTracker;
 using ComposeAnimation;
 
 namespace Material3Expressive.Foundation.Input;
@@ -14,7 +15,7 @@ namespace Material3Expressive.Foundation.Input;
 internal abstract class HorizontalDrag
 {
     private readonly Control _host;
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private IPointer? _pointer;
     private int _generation;
     private double _down, _last;
