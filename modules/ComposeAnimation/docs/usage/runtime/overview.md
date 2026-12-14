@@ -70,6 +70,21 @@ await operation;
 
 `CancelCurrent()` 请求取消但不等待清理；需要等待时，先保存 `CurrentCompletion`，再取消并等待保存的 Task，按操作的状态契约处理停止。`CurrentCompletion` 在没有当前操作时为 null。这套抢占规则适合交互状态协调；需要按顺序等待的消息队列应使用公平排队的机制。
 
+#### 取消中重入（本轮授权）
+
+旧实现为保证先结束旧操作，在登记新请求前同步取消旧操作。若取消回调也申请写入，
+第三个请求会和旧优先级比较，随后还可能被第二个请求覆盖。固定 AndroidX 和 Core
+的 `InternalMutatorMutex.tryMutateOrCancel` 先登记新持有者，再通知旧持有者。
+
+现在在同一处发布优先级和 `CurrentCompletion`，锁外通知旧操作。回调中的同级或
+更高级请求可以再次取代新请求，低级请求被拒绝。只有最后取得资格的请求能在旧操作
+清理后执行。等待者自己取消时，仍可通过 `CurrentCompletion` 观察未结束的旧写入。
+同步回调也能取得当前任务，切勿在自身回调内等待该任务。取消注册中的错误仍同步抛出。
+
+现有签名和停止结果不变。若原来靠回调里的低优先级操作排队，改在持有者完成后显式发起。
+需要回退时先把回调中的再次申请移到旧操作完成之后，再回到旧版本。
+回归见 `MutatorMutexTest` 的重入、跨线程观察、等待取消与异常清理用例。
+
 ## 可绑定性
 
 `Animatable<T>`（以及 `Transition`、`InfiniteTransition`、它们的动画节点）继承自 CommunityToolkit.Mvvm 的 `ObservableObject`，实现 `INotifyPropertyChanged`。`Value`、`Velocity`、`IsRunning`、`TargetValue`、`LowerBound`、`UpperBound` 等属性在时钟线程上逐帧引发 `PropertyChanged`，可以**直接作为 Avalonia 绑定源**：
