@@ -5,13 +5,16 @@ using Avalonia.VisualTree;
 
 namespace Material3Expressive.Foundation.Overlays;
 
+internal readonly record struct BackPreview(float Fraction, bool FromLeftEdge, double TouchDeltaY);
+
 // A popup target belongs to one actual host. Mount order in PopupOverlayLayer,
 // including ZIndex, decides priority rather than the order of event subscription.
 internal interface IOverlayBackTarget
 {
     bool HandlesBack { get; }
     bool CanPreviewBack { get; }
-    void PreviewBack(float fraction);
+    void PreviewBack(BackPreview preview);
+    void EndBackPreview(bool committed) => PreviewBack(default);
 }
 
 internal static class OverlayBack

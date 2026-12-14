@@ -172,6 +172,35 @@ public class OverlayBackTests
     }
 
     [AvaloniaFact]
+    public void OneGestureOwnsTheEntireSynchronousDismissal()
+    {
+        using var clock = new MotionTestClockScope();
+        var dialog = new Dialog { Content = new Button(), IsOpen = true };
+        var window = DialogTests.Show(new Grid { Children = { dialog } });
+        try
+        {
+            Advance(clock, window);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+            Assert.Throws<ArgumentOutOfRangeException>(() => gesture.Update(.5f, true, double.NaN));
+            Assert.True(gesture.Update(.5f, true, 90));
+            var requests = 0;
+            dialog.DismissRequested += (_, _) =>
+            {
+                requests++;
+                Assert.False(gesture.Commit());
+                Assert.False(gesture.Update(.8f, false, 120));
+                Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            };
+            Assert.True(gesture.Commit());
+            Assert.Equal(1, requests);
+            Assert.Equal(1, dialog.AppearanceProgress);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var next));
+            next.Cancel();
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void OverlayBackNeverTransfersAcrossNestedHostsPolicyChangesOrReopen()
     {
         using var clock = new MotionTestClockScope();

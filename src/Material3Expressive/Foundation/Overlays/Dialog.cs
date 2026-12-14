@@ -80,9 +80,9 @@ public class Dialog : ContentControl, IOverlayBackTarget
 
     bool IOverlayBackTarget.HandlesBack => true;
     bool IOverlayBackTarget.CanPreviewBack => IsOpen && IsPresented && DismissOnBack && AnimateTransition;
-    void IOverlayBackTarget.PreviewBack(float fraction)
+    void IOverlayBackTarget.PreviewBack(BackPreview preview)
     {
-        _backProgress = fraction;
+        _backProgress = preview.Fraction;
         UpdateAppearance(_progress);
     }
 
