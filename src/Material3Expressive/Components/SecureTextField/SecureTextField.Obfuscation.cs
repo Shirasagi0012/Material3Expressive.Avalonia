@@ -9,7 +9,9 @@ public partial class SecureTextField : IPasswordProjection
 {
     private CancellationTokenSource? _hideCancellation;
     private int _revealIndex = -1;
-    private bool _revealingPreedit;
+    // UTF-16 offset in Text, or in the composition for a preedit reveal.
+    // Keep only the accepted unit until expiry, never a copy of the password.
+    private char? _revealedUnit;
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
@@ -33,20 +35,22 @@ public partial class SecureTextField : IPasswordProjection
     {
         if (_suppressPreeditReveal || text?.Length != 1 || SelectionStart != SelectionEnd)
             HideRevealedCharacter();
-        else ApplyUserChange(CaretIndex, preedit: true);
+        else ApplyUserChange(CaretIndex);
     }
 
-    private void ApplyUserChange(int insertion, bool preedit = false)
+    private void ApplyUserChange(int insertion, char? committedUnit = null)
     {
-        if (insertion < 0 || !IsFocused || IsReadOnly || !IsEffectivelyEnabled ||
-            TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
+        if (insertion < 0 || _stateSyncPending || !IsFocused || IsReadOnly || !IsEffectivelyEnabled ||
+            TextObfuscationMode != TextObfuscationMode.RevealLastTyped ||
+            committedUnit is { } unit && (char.IsSurrogate(unit) || Text is not { } current ||
+                insertion >= current.Length || current[insertion] != unit))
         {
             HideRevealedCharacter();
             return;
         }
         // Upstream deliberately leaves the deadline unchanged for replacement at the
         // same insertion index; it is not a debounce of every TextChanged notification.
-        _revealingPreedit = preedit;
+        _revealedUnit = committedUnit;
         if (_revealIndex == insertion)
         {
             _presenter?.RefreshDisplay();
@@ -75,7 +79,7 @@ public partial class SecureTextField : IPasswordProjection
     private void HideRevealedCharacter()
     {
         CancelHide();
-        _revealingPreedit = false;
+        _revealedUnit = null;
         if (_revealIndex == -1) return;
         _revealIndex = -1;
         _presenter?.RefreshDisplay();
@@ -97,31 +101,24 @@ public partial class SecureTextField : IPasswordProjection
         var offsets = new List<int> { 0 };
         var display = new StringBuilder();
         var sourceIndex = 0;
-        var codepointIndex = 0;
         var preeditLength = preeditText?.Length ?? 0;
-        var preeditCodepoints = preeditText?.EnumerateRunes().Count() ?? 0;
         foreach (var rune in source.EnumerateRunes())
         {
             var inPreedit = preeditLength != 0 && sourceIndex >= caretIndex && sourceIndex < caretIndex + preeditLength;
-            var committedIndex = codepointIndex - (preeditLength != 0 && sourceIndex >= caretIndex + preeditLength
-                ? preeditCodepoints : 0);
-            // A preedit reveal is confined to the composition. Its UTF-16 insertion
-            // point must never expose a committed character after a surrogate pair.
+            // Input change ranges and the native caret both count UTF-16 units.
+            // An offset alone is insufficient after a replacement or undo.
+            var committedIndex = sourceIndex >= caretIndex + preeditLength ? sourceIndex - preeditLength : sourceIndex;
             if (TextObfuscationMode is TextObfuscationMode.RevealLastTyped or TextObfuscationMode.System
-                && (_revealingPreedit
-                    ? inPreedit && sourceIndex == _revealIndex
-                    : !inPreedit && committedIndex == _revealIndex))
+                && rune.Utf16SequenceLength == 1
+                && (_revealedUnit is { } unit
+                    ? !inPreedit && committedIndex == _revealIndex && rune.Value == unit
+                    : inPreedit && sourceIndex == _revealIndex))
             {
-                display.Append(rune.ToString());
-                for (var index = 1; index <= rune.Utf16SequenceLength; index++) offsets.Add(sourceIndex + index);
+                display.Append((char)rune.Value);
             }
-            else
-            {
-                display.Append(PasswordChar);
-                offsets.Add(sourceIndex + rune.Utf16SequenceLength);
-            }
+            else display.Append(PasswordChar);
             sourceIndex += rune.Utf16SequenceLength;
-            codepointIndex++;
+            offsets.Add(sourceIndex);
         }
         return (display.ToString(), offsets);
     }

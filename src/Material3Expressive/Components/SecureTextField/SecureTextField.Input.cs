@@ -201,6 +201,8 @@ public partial class SecureTextField
     {
         // BasicSecureTextField chains passwordInputTransformation after the application's filter.
         var range = buffer.Changes.Count == 1 ? buffer.Changes[0].Range : default;
-        ApplyUserChange(!buffer.HasSelection && range.End - range.Start == 1 ? range.Start : -1);
+        if (!buffer.HasSelection && range.End - range.Start == 1)
+            ApplyUserChange(range.Start, buffer[range.Start]);
+        else HideRevealedCharacter();
     }
 }

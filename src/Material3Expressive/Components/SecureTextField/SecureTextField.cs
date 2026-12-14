@@ -61,6 +61,7 @@ public partial class SecureTextField : TextBox
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
+        if (change.Property == TextProperty && _editDepth == 0) HideRevealedCharacter();
         _editDepth++;
         try { base.OnPropertyChanged(change); }
         finally { _editDepth--; }
@@ -112,10 +113,13 @@ public partial class SecureTextField : TextBox
         var insertion = Math.Min(SelectionStart, SelectionEnd);
         var removed = Math.Abs(SelectionEnd - SelectionStart);
         var handled = e.Handled;
+        var input = MaterialTextField.SanitizeInputText(this, e.Text);
         base.OnTextInput(e);
         if (handled || IsReadOnly || (Text == before && (removed == 0 || SelectionStart != SelectionEnd))) return;
         var inserted = (Text?.Length ?? 0) - before.Length + removed;
-        ApplyUserChange(inserted == 1 && SelectionStart == SelectionEnd ? insertion : -1);
+        if (inserted == 1 && SelectionStart == SelectionEnd && !string.IsNullOrEmpty(input))
+            ApplyUserChange(insertion, input[0]);
+        else HideRevealedCharacter();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -155,7 +159,7 @@ public partial class SecureTextField : TextBox
         base.OnKeyDown(e);
         // Deletion is an input transformation. Upstream undo/redo restores state directly;
         // navigation and selection also must not hide an otherwise live reveal.
-        if (Text != before && !undoOrRedo) ApplyUserChange(-1);
+        if (Text != before && !undoOrRedo) HideRevealedCharacter();
         else if (!undoOrRedo && (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End
             or Key.PageUp or Key.PageDown || keys?.SelectAll.Any(key => key.Matches(e)) == true))
             FilterSelection(originalSelection);

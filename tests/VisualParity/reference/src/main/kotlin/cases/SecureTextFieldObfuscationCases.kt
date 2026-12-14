@@ -87,7 +87,12 @@ class SecureTextFieldObfuscationCases {
                 frameGrid.advanceTo(time+1500000);host.draw();sample("hidden")
                 return@use
             }
-            frameGrid.advanceTo(16000);type('a');host.draw();host.frame(16000);sample("first-input")
+            frameGrid.advanceTo(16000)
+            if (c.action == "after-surrogate") state.edit {
+                replace(0, length, "😀ab")
+                selection = TextRange(2)
+            } else type('a')
+            host.draw();host.frame(16000);sample("first-input")
             frameGrid.advanceTo(516000)
             when(c.action) {
                 "replacement"->{state.edit{selection=TextRange(0,length)};type('b')}
@@ -96,6 +101,7 @@ class SecureTextFieldObfuscationCases {
                 "blur"->focus.clearFocus()
                 "hidden"->mode=TextObfuscationMode.Hidden
                 "supplementary"->insert("😀")
+                "after-surrogate"->type('x')
                 "disable"->enabled=false
                 else->type('b')
             }

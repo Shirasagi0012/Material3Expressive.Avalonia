@@ -33,7 +33,7 @@ fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占�
 普通输入和单字符预编辑都在失效当下撤销，后续编辑会使用新作用域，详见
 `EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit`。旧版本应在主动重建作用域前切到 Hidden。
 失焦、Hidden/Visible、卸载取消并隐藏；System 与 RevealLastTyped 互换保持已揭示位置，下一次 System 用户编辑隐藏。
-程序 Text 更新及 undo/redo 不走 input transformation，保留位置直至截止。键盘删除隐藏；导航与选区变化本身不隐藏。
+程序替换和撤销重做不走 input transformation。直接更新 Text 或从状态拉取新文字时立即隐藏。原生快捷键撤销重做在原截止时间内只允许显示同位置的原输入单元。键盘删除隐藏，导航与选区变化本身不隐藏。
 粘贴拦截后重新进入同一原生 OnTextInput，保留首行、最大长度和选区替换，并让单字符粘贴采用相同显示规则。
 拦截位于公开 PastingFromClipboardEvent.RouteFinished，先允许控件及祖先处理器取消，再接管原生 Paste 后续动作；
 进程级订阅仅根据事件 Source 分派，不持有控件实例。
@@ -53,8 +53,9 @@ IME 包装真实客户端，转发光标、预编辑、重置和激活通知；�
 安全控件的自动化不向客户端导出原文，统一以空 Value 表示；这是 UIA 适配，不声明与 Compose 语义树字段逐项相同。
 
 IME 组合输入的事务边界采用下文确认的原生清除规则。
-固定上游 revealCodepointIndex 从 UTF-16 变更范围取得，
-显示却以代码点索引匹配；补充字符后的单字符输入沿用该原有行为，不自行修正目标源码。
+**本轮授权的显示差异。** 固定 AndroidX 和 Core 的 `BasicSecureTextField.kt` 从 UTF-16 变更范围取得 revealCodepointIndex，显示时却以代码点索引匹配。旧实现跟随此规则，并允许程序换文后沿用揭示位置。双端合成样本 `after-surrogate` 在 😀ab 的第 2 个 UTF-16 偏移插入 x，原先两端均显示 ••a•。`program` 将用户输入的 a 替换为 z 后两端都显示了 z。两者都可能展示用户未输入的旧值或新值。
+现在按 UTF-16 偏移匹配通过过滤器的实际单元，每个隐藏代码点仍显示一个遮蔽符。仅保留用于比对的一个字符，截止时同步清除。预编辑只能揭示当前组合片段。原样保留这两类双端差异和时间点，显示与底层 TextRuns 另有本地断言。回退影响和迁移见[用法](README.md)。
+原生 `TextBox.HandleTextInput` 在 `TextChanging` 返回后还会通过双向模板再写入原文字及光标。回调中切换账号时，最外层编辑结束后才同步新状态，旧提案不能回写新历史、选区或发起揭示。
 旧 TextBox 和新控件均由安全样式的附加行为包装原生 IME 客户端。焦点内切换样式时请求输入法重新查询客户端，卸载样式时恢复原生行为。旧 TextBox 路径仍无末字符揭示，Visible 时其原生 automation peer 仍可读取原文。
 **未经验证**：真实系统 IME、屏幕阅读器、触摸、平台剪贴板失败和跨平台；原生 UTF-16 编辑、Visible 失焦行为与目标不声明一致。
 非常规遮蔽字符的连字、复杂双向文字与字体回退组合仍未经验证；不能从默认 bullet 的通过推断任意 glyph cluster 分组。

@@ -17,6 +17,7 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
     private IDisposable? _nativeHistoryLimit;
     private int _editDepth;
     private int _inputEpoch;
+    private bool _stateSyncPending;
 
     /// <summary>Optional application-owned password, directed selection and history. Clearing the state clears the field.</summary>
     /// <remarks>The state and its snapshots contain plaintext. Do not save or log them.</remarks>
@@ -83,21 +84,41 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
 
     private void ApplyEditingState()
     {
-        var text = _editingState?.Text ?? string.Empty;
-        var selection = _editingState?.Selection ?? default;
-        if ((Text ?? string.Empty) == text && SelectionStart == selection.Start && SelectionEnd == selection.End) return;
-        _editDepth++;
-        try
+        // TextBox finishes a native edit by pushing the original proposal through
+        // its two-way presenter and moving the caret, even after TextChanging.
+        // A replacement state must win after those writes, including its selection.
+        _stateSyncPending = true;
+        if (_editDepth != 0) return;
+        while (_stateSyncPending)
         {
-            if ((Text ?? string.Empty) != text) SetCurrentValue(TextProperty, text);
-            SetFilteredSelection(selection);
+            _stateSyncPending = false;
+            var text = _editingState?.Text ?? string.Empty;
+            var selection = _editingState?.Selection ?? default;
+            var changed = (Text ?? string.Empty) != text;
+            if (!changed && SelectionStart == selection.Start && SelectionEnd == selection.End) return;
+            _editDepth++;
+            try
+            {
+                if (changed)
+                {
+                    HideRevealedCharacter();
+                    SetCurrentValue(TextProperty, text);
+                }
+                if (!_stateSyncPending) SetFilteredSelection(selection);
+            }
+            finally { _editDepth--; }
         }
-        finally { _editDepth--; }
     }
 
     private void CommitNativeValue(bool allowMerge)
     {
-        if (_editDepth != 0 || _editingState is not { } state) return;
+        if (_editDepth != 0) return;
+        if (_stateSyncPending)
+        {
+            ApplyEditingState();
+            return;
+        }
+        if (_editingState is not { } state) return;
         var text = Text ?? string.Empty;
         var range = new TextSelection(SelectionStart, SelectionEnd);
         if (!IsUndoEnabled && text != state.Text)
@@ -127,7 +148,7 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
         public void Dispose()
         {
             _field._editDepth--;
-            if (_field._inputEpoch == _epoch) _field.CommitNativeValue(_allowMerge);
+            if (_field._inputEpoch == _epoch || _field._stateSyncPending) _field.CommitNativeValue(_allowMerge);
         }
     }
 }
