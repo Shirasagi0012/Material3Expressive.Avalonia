@@ -286,14 +286,28 @@ internal sealed class TabHeader : Panel
         _inner = new Size(width, height);
         if (!custom && !leading && HasIcon && HasLabel)
         {
-            var (first, last) = Baselines(Label, scale);
-            var textOffset = Px(first == last ? SingleLineBaselineOffset : MultiLineBaselineOffset) + Px(BaselineExtraOffset);
-            var textY = unchecked(height - last - textOffset);
+            var (first, last) = MaterialTextBaseline.Read(Label, scale);
+            int textY, iconY;
+            if (last == int.MinValue)
+            {
+                // Tab.kt assumes a text label. For a purely visual label, center the
+                // measured stack without doing arithmetic on AlignmentLine.Unspecified.
+                var space = Math.Min(Px(StackedIconLabelSpace), Math.Max(0, height - ih - lh));
+                iconY = (height - ih - space - lh) / 2;
+                textY = iconY + ih + space;
+            }
+            else
+            {
+                if (first == int.MinValue) first = last;
+                var textOffset = Px(first == last ? SingleLineBaselineOffset : MultiLineBaselineOffset) + Px(BaselineExtraOffset);
+                textY = height - last - textOffset;
+                iconY = textY - (ih + Px(StackedIconLabelSpace) - first);
+            }
             var textWidth = Math.Min(width, lw + pad);
             var baselineWidth = Math.Max(textWidth, iw);
             var columnX = Center(width - baselineWidth);
             _labelBox = new Rect(columnX + (baselineWidth - textWidth) / 2 + pad / 2, textY, lw, lh);
-            _iconBox = new Rect(columnX + (baselineWidth - iw) / 2, unchecked(textY - (ih + Px(StackedIconLabelSpace) - first)), iw, ih);
+            _iconBox = new Rect(columnX + (baselineWidth - iw) / 2, iconY, iw, ih);
         }
         else if (leading)
         {
@@ -311,21 +325,7 @@ internal sealed class TabHeader : Panel
         }
         return new Size(width / scale, height / scale);
     }
-    private static (int First, int Last) Baselines(ContentPresenter presenter, double scale)
-    {
-        // Native text lines expose first/last baselines; non-text controls can use Avalonia's
-        // existing TextBlock.BaselineOffset attached property. Missing lines stay unspecified.
-        var descendants = presenter.GetVisualDescendants().OfType<Control>().ToArray();
-        if (descendants.FirstOrDefault(control => control.IsSet(TextBlock.BaselineOffsetProperty)) is { } supplied)
-        {
-            var suppliedValue = MathUtils.DipToPx(TextBlock.GetBaselineOffset(supplied), scale);
-            return (suppliedValue, suppliedValue);
-        }
-        if (descendants.OfType<TextBlock>().FirstOrDefault() is { TextLayout: { } layout } && layout.TextLines.Count > 0)
-            return (MathUtils.DipToPx(layout.TextLines[0].Baseline, scale),
-                MathUtils.DipToPx(layout.TextLines.Take(layout.TextLines.Count - 1).Sum(line => line.Height) + layout.TextLines[^1].Baseline, scale));
-        return (int.MinValue, int.MinValue);
-    }
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         var scale = LayoutHelper.GetLayoutScale(this);

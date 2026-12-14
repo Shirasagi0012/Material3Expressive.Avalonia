@@ -34,6 +34,10 @@ public static class MaterialTextBaseline
     {
         FirstProperty.Changed.AddClassHandler<Control>((control, _) => InvalidateConsumers(control));
         LastProperty.Changed.AddClassHandler<Control>((control, _) => InvalidateConsumers(control));
+        TextBlock.BaselineOffsetProperty.Changed.AddClassHandler<Control>((control, change) =>
+        {
+            if (change.Priority != Avalonia.Data.BindingPriority.Inherited) InvalidateConsumers(control);
+        });
     }
 
     private static void InvalidateConsumers(Control control)
