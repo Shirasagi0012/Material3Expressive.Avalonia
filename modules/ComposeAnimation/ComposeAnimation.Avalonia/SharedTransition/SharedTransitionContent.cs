@@ -138,7 +138,10 @@ public abstract class SharedTransitionContent : ContentControl
         if (!_attached) return;
         ApplyTemplate();
         var host = this.GetVisualAncestors().OfType<SharedTransitionHost>().FirstOrDefault();
-        var visibility = this.GetVisualAncestors().OfType<AnimatedVisibility>().FirstOrDefault();
+        var owner = IEnterExitScopeHost.FindAncestor(this);
+        // A content slot owns one scope for its lifetime. Only AnimatedVisibility
+        // can recreate the scope while the endpoint remains attached.
+        var visibility = owner as AnimatedVisibility;
         if (!ReferenceEquals(_host, host) || !ReferenceEquals(_visibility, visibility))
         {
             Disconnect();
@@ -150,7 +153,7 @@ public abstract class SharedTransitionContent : ContentControl
             _visibility.ScopeCreated -= ScopeCreated;
             _visibility.ScopeCreated += ScopeCreated;
         }
-        if (_visibility?.Scope is { } scope) Register(scope);
+        if (owner?.Scope is { } scope) Register(scope);
     }
 
     private void Disconnect()

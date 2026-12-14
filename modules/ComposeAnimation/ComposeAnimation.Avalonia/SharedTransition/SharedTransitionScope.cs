@@ -47,6 +47,7 @@ public abstract class SharedTransitionScope : IDisposable
     public Exception? LastSessionError { get; private set; }
 
     // The layout coordinator consumes these requests after the parent has updated all children.
+    internal event Action? Disposed;
     internal event Action<SharedTransitionPreparation>? PreparationRequested;
     internal event Action<SharedTransitionSession>? HandoffReady;
     internal IReadOnlyList<SharedTransitionSession> Sessions => _sessions;
@@ -382,6 +383,9 @@ public abstract class SharedTransitionScope : IDisposable
             foreach (var participant in _participants.ToArray()) participant.Dispose();
             PreparationRequested = null;
             HandoffReady = null;
+            var disposed = Disposed;
+            Disposed = null;
+            disposed?.Invoke();
         }
     }
 

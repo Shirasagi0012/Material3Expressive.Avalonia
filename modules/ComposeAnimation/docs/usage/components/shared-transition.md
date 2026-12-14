@@ -110,8 +110,9 @@ public partial class MainWindow : Window
 
 `SharedElement` 和 `SharedBounds` 都继承自抽象类 `SharedTransitionContent`，称为**端点**（endpoint）。端点不需要手工注册：
 
-- 当它某个祖先 `AnimatedVisibility` 的可见性作用域（scope）**被创建时**，端点自动向最近的 `SharedTransitionHost` 注册。祖先没有 `AnimatedVisibility` 的共享内容不会注册，也就不参与任何配对。
-- `Key` 为 `null` 的端点不注册。注册跟随可视化树生命周期；`AnimatedVisibility` 在换页时会短暂移除旧的呈现再创建新呈现，注册在此期间保留，由 host 统一管理。
+- 端点与 `AnimateEnterExit` 共同查找最近的 `IEnterExitScopeHost`，既可以是 `AnimatedVisibility`，也可以是 `AnimatedContent` 的页面槽。它将这个作用域注册到最近的 `SharedTransitionHost`。没有作用域或 `Key` 为 null 的端点不注册。
+- 本轮授权修复原先只认 `AnimatedVisibility` 导致的漏配和误配。嵌套时以页面槽为准。旧应用若有意关闭某页的共享，可清空该页的端点键。已显式指定父过渡时，页面必须由它驱动，例如 `pages.Source = ContentSource.From(parent)`。需要跨多个页面容器配对时给宿主显式设置共同的 `Transition`。
+- 注册随可视树连接。只在准备或共享动画仍需要端点时保留已经离开的注册。自动推断的页面父过渡结束后，宿主立即解约，再显示时使用新连接。
 
 ### Key 跨页面匹配
 
