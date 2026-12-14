@@ -26,6 +26,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Interaction;
 
@@ -510,7 +511,7 @@ public sealed class SliderTrack : Control
         for (var i = 0; i < ticks.Length; i++)
         {
             if (ShowStopIndicator && (((centered || range is not null) && ticks[i] == 0) || ticks[i] == 1)) continue;
-            var position = SliderMath.Lerp(corner, length - corner, ticks[i]);
+            var position = MathUtils.Lerp(corner, length - corner, ticks[i]);
             var centerGap = valueEnd > center ? startGap : endGap;
             var thumbGap = centered ? valueEnd > center ? endGap : startGap : endGap;
             if (centered && In(position, center - centerGap, center + centerGap)

@@ -1,5 +1,7 @@
 // Port of AndroidX carousel/Strategy.kt and KeylineSnapPosition.kt, f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea.
 // Copyright 2024 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
+using Material3Expressive.Foundation;
+
 namespace Material3Expressive.Components;
 
 internal sealed class CarouselStrategy
@@ -103,7 +105,7 @@ internal sealed class CarouselStrategy
     internal float MaxScrollOffset(int count) => MathF.Max(0, ItemSize * count + ItemSpacing * (count - 1) - AvailableSpace);
     internal static int Round(float value) => (int)MathF.Floor(value + .5f);
     internal static float Lerp(float min, float max, float inputMin, float inputMax, float value) =>
-        value <= inputMin ? min : value >= inputMax ? max : CarouselKeyline.Lerp(min, max, (value - inputMin) / (inputMax - inputMin));
+        value <= inputMin ? min : value >= inputMax ? max : MathUtils.Lerp(min, max, (value - inputMin) / (inputMax - inputMin));
 
     private static IReadOnlyList<CarouselKeylineList> GetStartSteps(CarouselKeylineList original, float space, float spacing, float padding)
     {

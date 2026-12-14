@@ -37,33 +37,24 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
         var intensity = aspectRatio switch
         {
             > 16 / 9f => 1 / 2f,
-            > 1f and < 16 / 9f => Lerp(1 / 3f, 1 / 2f, 1f, 16 / 9f, aspectRatio),
-            > 9 / 16f and < 1f => Lerp(1 / 4f, 1 / 3f, 9 / 16f, 1f, aspectRatio),
+            > 1f and < 16 / 9f => CarouselStrategy.Lerp(1 / 3f, 1 / 2f, 1f, 16 / 9f, aspectRatio),
+            > 9 / 16f and < 1f => CarouselStrategy.Lerp(1 / 4f, 1 / 3f, 9 / 16f, 1f, aspectRatio),
             _ => 1 / 4f,
         };
         var minSize = mainAxisSize * (1f - intensity);
         if (itemOffset < viewportStart)
         {
             var distance = viewportStart - itemOffset;
-            return new(Lerp(0, mainAxisSize * (1f - intensity), 0, mainAxisSize, distance),
+            return new(CarouselStrategy.Lerp(0, mainAxisSize * (1f - intensity), 0, mainAxisSize, distance),
                 mainAxisSize, minSize, mainAxisSize,
-                Lerp(0, mainAxisSize * intensity, 0, mainAxisSize, distance), orientation);
+                CarouselStrategy.Lerp(0, mainAxisSize * intensity, 0, mainAxisSize, distance), orientation);
         }
         if (itemOffset > viewportEnd - mainAxisSize)
         {
             var distance = -(viewportEnd - itemOffset - mainAxisSize);
-            return new(0, Lerp(mainAxisSize, mainAxisSize * intensity, 0, mainAxisSize, distance),
-                minSize, mainAxisSize, -Lerp(0, mainAxisSize * intensity, 0, mainAxisSize, distance), orientation);
+            return new(0, CarouselStrategy.Lerp(mainAxisSize, mainAxisSize * intensity, 0, mainAxisSize, distance),
+                minSize, mainAxisSize, -CarouselStrategy.Lerp(0, mainAxisSize * intensity, 0, mainAxisSize, distance), orientation);
         }
         return new(0, mainAxisSize, minSize, mainAxisSize, 0, orientation);
-    }
-
-    // carousel/Strategy.kt lerp: bounded input, and Float operation order.
-    private static float Lerp(float outputMin, float outputMax, float inputMin, float inputMax, float value)
-    {
-        if (value <= inputMin) return outputMin;
-        if (value >= inputMax) return outputMax;
-        var fraction = (value - inputMin) / (inputMax - inputMin);
-        return (1 - fraction) * outputMin + fraction * outputMax;
     }
 }

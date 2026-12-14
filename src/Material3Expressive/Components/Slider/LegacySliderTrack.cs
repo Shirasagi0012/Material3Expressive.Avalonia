@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -144,7 +145,7 @@ public sealed class LegacySliderTrack : Control
         {
             var brush = new SolidColorBrush(group.Key ? inactiveTick : activeTick);
             foreach (var tick in group)
-                context.DrawEllipse(brush, null, Offset(SliderMath.Lerp(start, end, tick)), tickSize / 2 / scale, tickSize / 2 / scale);
+                context.DrawEllipse(brush, null, Offset(MathUtils.Lerp(start, end, tick)), tickSize / 2 / scale, tickSize / 2 / scale);
         }
     }
 }
