@@ -17,6 +17,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Baseline;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
@@ -498,6 +500,52 @@ public sealed class NativeAutoCompleteBoxThemeTests
             Assert.Equal(24, blocks[0].FontSize);
             Assert.True(blocks[0].Bounds.Height > blocks[0].LineHeight);
             Assert.True(blocks[1].TranslatePoint(new Point(0, blocks[1].Bounds.Height), surface)!.Value.Y <= height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void LiveSafeAreaCanNarrowFlipAndSlideAnOpenList(FlowDirection direction)
+    {
+        var box = DestinationBox();
+        box.FlowDirection = direction;
+        Canvas.SetLeft(box, 12);
+        Canvas.SetTop(box, 100);
+        var window = Show(new Canvas { Children = { box } }, fluent: false);
+        try
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(42, 20, 178, 80));
+            TypeQuery(box, window);
+            var (_, popup, list) = Parts(box);
+            var surface = Assert.IsType<AutoCompleteSuggestionsViewport>(popup.Child);
+            var anchor = new Rect(box.PhysicalOriginIn(window)!.Value, box.Bounds.Size);
+            Assert.Equal(new Rect(42, anchor.Bottom, 180, 280 - anchor.Bottom), Bounds());
+            Assert.Equal(new Thickness(42, 20, 178, 80), list.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(100, 18, 120, 176));
+            Assert.Equal(new Rect(100, 18, 180, 82), Bounds());
+            // Same client, available width, and height. Only the safety rectangle moved.
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(60, 18, 160, 176));
+            Assert.Equal(new Rect(60, 18, 180, 82), Bounds());
+            box.MaxDropDownHeight = 48;
+            Assert.Equal(new Rect(60, 52, 180, 48), Bounds());
+            MaterialWindowInsets.SetSystemBarsOverride(window, null);
+            Assert.Equal(new Rect(12, anchor.Bottom, 220, 48), Bounds());
+            Assert.Equal(PlacementMode.BottomEdgeAlignedLeft, popup.Placement);
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(popup.IsOpen);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(20, 20, 200, 80));
+            Assert.Equal(default, surface.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Assert.True(popup.IsOpen);
+            Assert.Equal(new Rect(20, anchor.Bottom, 180, 48), Bounds());
+
+            Rect Bounds()
+            {
+                Layout(window);
+                return new Rect(surface.PhysicalOriginIn(window)!.Value, surface.Bounds.Size);
+            }
         }
         finally { window.Close(); }
     }

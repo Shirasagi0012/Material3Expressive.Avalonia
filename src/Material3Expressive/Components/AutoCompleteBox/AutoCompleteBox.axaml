@@ -31,7 +31,6 @@
 
               <Popup Name="PART_Popup" PlacementTarget="{TemplateBinding}"
                      Placement="BottomEdgeAlignedLeft"
-                     MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
                      IsLightDismissEnabled="True" ShouldUseOverlayLayer="True" WindowManagerAddShadowHint="False">
                 <Popup.Styles>

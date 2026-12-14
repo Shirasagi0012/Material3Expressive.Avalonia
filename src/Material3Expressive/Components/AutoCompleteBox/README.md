@@ -28,3 +28,9 @@
 
 Catalog 示例位于 **Native → Inputs & Selection → AutoCompleteBox**。
 内部机制见 [INTERNALS.md](INTERNALS.md)。
+
+### 窗口安全区（本轮授权）
+
+建议列表在打开期间跟随系统栏和窗口变化，编辑器宽于安全区时列表会收窄。
+宿主可用 `MaterialWindowInsets.SetSystemBarsOverride(window, bars)` 指定物理四边留白。
+传 `null` 恢复系统配置。原生筛选、键盘、选择、关闭协议和 `MaxDropDownHeight` 仍然有效。
