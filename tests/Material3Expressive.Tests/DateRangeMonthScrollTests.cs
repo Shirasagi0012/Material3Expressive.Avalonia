@@ -131,9 +131,10 @@ public class DateRangeMonthScrollTests
     }
 
     [AvaloniaTheory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public void SplineFling_IsContinuous_NoMonthSnap_AndIgnoresVisualDurationScale(double scale)
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(1, true)]
+    public async Task SplineFling_IsContinuous_NoMonthSnap_AndIgnoresVisualDurationScale(double scale, bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var list = new DateRangeMonthList(new(2024, 1, 1), new(2030, 12, 1), new(2024, 2, 1),
@@ -144,6 +145,7 @@ public class DateRangeMonthScrollTests
         var fling = list.FlingAsync(1500); clock.Track(fling);
         clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         var initial = list.FirstVisibleOffset;
+        if (rebuild) await AnimationScope.Get(list).Diagnostics.EndAsync();
         for (var i = 0; i < 90; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
         Assert.True(fling.IsCompletedSuccessfully); Assert.False(list.IsScrollInProgress);
         Assert.True(list.FirstVisibleIndex > 1 || list.FirstVisibleOffset > initial);

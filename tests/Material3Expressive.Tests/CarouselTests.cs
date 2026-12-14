@@ -11,6 +11,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
@@ -659,8 +660,10 @@ public class CarouselTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ProgrammaticAnimation_SnapCancellationDetachAndRemount()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProgrammaticAnimation_SnapCancellationDetachAndRemount(bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var carousel = Create(CarouselVariant.MultiBrowse);
@@ -671,7 +674,10 @@ public class CarouselTests
             Advance(5); Assert.True(carousel.IsScrollInProgress); Assert.True(carousel.ScrollOffset > 0);
             carousel.ScrollToItem(3); Flush(window);
             Assert.True(task.IsCompletedSuccessfully); Assert.False(carousel.IsScrollInProgress); Assert.Equal(3, carousel.CurrentItem);
-            var next = carousel.AnimateScrollToItemAsync(4); Advance(90);
+            var next = carousel.AnimateScrollToItemAsync(4);
+            Advance(3);
+            if (rebuild) await AnimationScope.Get(carousel).Diagnostics.EndAsync();
+            Advance(87);
             Assert.True(next.IsCompletedSuccessfully); Assert.Equal(4, carousel.CurrentItem);
             var detached = carousel.AnimateScrollToItemAsync(2); Advance(3);
             window.Content = null; Flush(window);

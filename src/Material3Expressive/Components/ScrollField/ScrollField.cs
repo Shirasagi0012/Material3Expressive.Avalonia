@@ -7,7 +7,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using ComposeAnimation;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
 using SmoothScroll.Avalonia.Interaction;
@@ -168,7 +167,7 @@ public partial class ScrollField : TemplatedControl, IPagerNestedScroll
     internal void AnimatePage(int page)
     {
         if (State is not { } state || !this.IsAttachedToVisualTree()) return;
-        _ = AnimationScope.Get(this).Launch(async token =>
+        _ = ScrollInput.Motion.Launch(async token =>
         {
             try { await state.AnimateToPageAsync(page, token); }
             catch (OperationCanceledException) { }
@@ -241,7 +240,7 @@ public partial class ScrollField : TemplatedControl, IPagerNestedScroll
     private void Settle(float velocity, float delta)
     {
         if (State is not { } state) return;
-        _ = AnimationScope.Get(this).Launch(async token =>
+        _ = ScrollInput.Motion.Launch(async token =>
         {
             try { await state.FlingAsync(velocity, delta, token); }
             catch (OperationCanceledException) { }

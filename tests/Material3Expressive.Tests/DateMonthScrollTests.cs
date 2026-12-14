@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
 using Material3Expressive.Styles;
@@ -90,8 +91,10 @@ public class DateMonthScrollTests
         finally {window.Close();}
     }
 
-    [AvaloniaFact]
-    public void Animation_UpdatesFirstVisibleMonth_Interrupts_AndStopsAtYearBoundary()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Animation_UpdatesFirstVisibleMonth_Interrupts_AndStopsAtYearBoundary(bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var (window,picker,strip)=Show();
@@ -103,6 +106,7 @@ public class DateMonthScrollTests
             Assert.True(strip.ScrollOffset>0);
             Assert.Equal(new DateOnly(2024,2,1),picker.DisplayedMonth);
             clock.Track(strip.AnimateToAsync(new(2024,1,1)));
+            if (rebuild) await AnimationScope.Get(strip).Diagnostics.EndAsync();
             for(var i=0;i<70;i++){clock.AdvanceBy(TimeSpan.FromMilliseconds(16));Flush(window);}
             Assert.Equal(new DateOnly(2024,1,1),picker.DisplayedMonth);
             Assert.Equal(0,strip.Consume(-100));

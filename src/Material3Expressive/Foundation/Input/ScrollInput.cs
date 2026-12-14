@@ -20,6 +20,7 @@ internal sealed partial class ScrollInput
     private readonly Func<NonTouchMotion, CancellationToken, Task> _scroll;
     private DifferentialVelocityTracker? _wheelVelocity;
     private NonTouchMotion? _active;
+    private AnimationScope? _motion;
 
     internal ScrollInput(Control owner, bool vertical, Func<float, bool> canConsume,
         Func<NonTouchMotion, CancellationToken, Task> scroll)
@@ -30,8 +31,16 @@ internal sealed partial class ScrollInput
         _scroll = scroll;
         owner.AddHandler(InputElement.PointerWheelChangedEvent, Wheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
         ListenForPan();
-        owner.DetachedFromVisualTree += (_, _) => Cancel();
+        owner.DetachedFromVisualTree += (_, _) =>
+        {
+            _motion = null; // The attachment ends automatically on detach.
+            Cancel();
+        };
     }
+
+    // Receiving input, moving and settling belong to the same mount. The control
+    // still decides which mutation wins and owns its operation cancellation.
+    internal AnimationScope Motion => _motion ??= AnimationScope.CreateAttachment(_owner, "Scroll input");
 
     internal bool IsReceiving => _active is not null;
     private Orientation Axis => _vertical ? Orientation.Vertical : Orientation.Horizontal;
@@ -106,7 +115,7 @@ internal sealed partial class ScrollInput
             Cancel();
         }
 
-        var root = AnimationScope.Get(_owner);
+        var root = Motion;
         var motion = new NonTouchMotion(density, panId.HasValue ? new() : _wheelVelocity ??= new(), root.Lifetime, panId);
         motion.Enqueue(sample);
         _active = motion;

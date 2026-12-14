@@ -59,7 +59,7 @@ public partial class HorizontalCarousel
         CancelScroll();
         var density = motion.Density;
         _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
-        using var scope = AnimationScope.Get(this).CreateChild("Carousel non-touch movement");
+        using var scope = _scrollInput.Motion.CreateChild("Carousel non-touch movement");
         _animationScope = scope;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         _scrollCancellation = cancellation;
@@ -232,6 +232,6 @@ public partial class HorizontalCarousel
     }
     private void Settle(double velocity, float gestureDelta)
     {
-        _ = AnimationScope.Get(this).Launch(async token => { await Fling(velocity, gestureDelta, token, dispatchRelease: true); }, "Carousel release");
+        _ = _scrollInput.Motion.Launch(async token => { await Fling(velocity, gestureDelta, token, dispatchRelease: true); }, "Carousel release");
     }
 }

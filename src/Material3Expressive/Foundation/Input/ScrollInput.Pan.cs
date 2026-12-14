@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using ComposeAnimation;
 
 namespace Material3Expressive.Foundation.Input;
 
@@ -38,7 +37,7 @@ internal sealed partial class ScrollInput
 
     private ulong Now()
     {
-        var clock = AnimationScope.Get(_owner).TimeProvider;
+        var clock = Motion.TimeProvider;
         return (ulong)clock.GetElapsedTime(0, clock.GetTimestamp()).TotalMilliseconds;
     }
 

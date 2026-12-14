@@ -323,7 +323,7 @@ public partial class HorizontalCarousel : ItemsControl, IPagerNestedScroll
         CancellationToken cancellationToken, bool reportCancellation)
     {
         _scrollPosition.Rebase(Math.Clamp(ScrollOffset, 0, MaximumScrollOffset), density);
-        var scope = AnimationScope.Get(this).CreateChild("Carousel programmatic scroll");
+        var scope = _scrollInput.Motion.CreateChild("Carousel programmatic scroll");
         _animationScope = scope;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _scrollCancellation = cancellation;
@@ -409,7 +409,7 @@ public partial class HorizontalCarousel : ItemsControl, IPagerNestedScroll
             ? Variant == CarouselVariant.Uncontained ? CarouselFlingMode.NoSnap : CarouselFlingMode.SingleAdvance : FlingMode;
         var decay = DecayAnimationSpec ?? ComposeAnimation.Runtime.DecayAnimationSpec.SplineBasedDecay<float>(density);
         var snap = SnapAnimationSpec ?? new SpringSpec<float>(stiffness: 400);
-        var scope = AnimationScope.Get(this).CreateChild("Carousel fling");
+        var scope = _scrollInput.Motion.CreateChild("Carousel fling");
         _animationScope = scope;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _scrollCancellation = cancellation;

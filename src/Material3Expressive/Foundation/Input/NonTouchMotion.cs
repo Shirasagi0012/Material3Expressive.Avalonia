@@ -50,7 +50,7 @@ internal sealed class NonTouchMotion(float density, DifferentialVelocityTracker 
         return sum;
     }
 
-    internal async Task<float> ScrollAsync(AnimationChildScope scope, Func<float, float> consume, CancellationToken token)
+    internal async Task<float> ScrollAsync(AnimationScope scope, Func<float, float> consume, CancellationToken token)
     {
         if (IsPan)
         {
