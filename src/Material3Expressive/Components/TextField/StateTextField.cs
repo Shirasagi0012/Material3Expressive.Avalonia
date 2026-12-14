@@ -16,8 +16,8 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         AvaloniaProperty.RegisterDirect<StateTextField, TextFieldState>(nameof(EditingState), f => f.EditingState, (f, s) => f.EditingState = s);
 
     private TextFieldState _state = new();
-    private int _nativeChange;
-    private bool _applying;
+    private TextFieldEditSession? _edits;
+    private TextFieldEditSession Edits => _edits ??= new(ApplyState);
     public TextFieldState EditingState
     {
         get => _state;
@@ -31,7 +31,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             if (_state != value) return;
             InvalidateOutput();
             SubscribeState();
-            ApplyState();
+            Edits.StateChanged();
             this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
             if (IsFocused)
                 RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
@@ -68,7 +68,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
 
     void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
     {
-        if (sender == EditingState) ApplyState();
+        if (sender == EditingState) Edits.StateChanged();
         else if (sender == EditingState.UndoState) UpdateHistoryAvailability();
     }
 
@@ -77,27 +77,22 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
     private void ApplyValue(string text, TextSelection selection, bool userEdit = false, bool correctNativeEdit = false)
     {
         if ((Text ?? string.Empty) == text && SelectionStart == selection.Start && SelectionEnd == selection.End) return;
-        _applying = true;
-        try
+        using var edit = Edits.Begin();
+        if ((Text ?? string.Empty) != text)
         {
-            if ((Text ?? string.Empty) != text)
-            {
-                if (correctNativeEdit) SynchronizeNativeText(this, text);
-                else if (userEdit) MaterialTextField.SetTextFromEdit(this, text);
-                else SetCurrentValue(TextProperty, text);
-            }
-            SetCurrentValue(CaretIndexProperty, selection.End);
-            SetCurrentValue(SelectionStartProperty, selection.Start);
-            SetCurrentValue(SelectionEndProperty, selection.End);
+            if (correctNativeEdit) SynchronizeNativeText(this, text);
+            else if (userEdit) MaterialTextField.SetTextFromEdit(this, text);
+            else SetCurrentValue(TextProperty, text);
         }
-        finally { _applying = false; }
+        if (!edit.IsCurrent) return;
+        SetCurrentValue(CaretIndexProperty, selection.End);
+        SetCurrentValue(SelectionStartProperty, selection.Start);
+        SetCurrentValue(SelectionEndProperty, selection.End);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        _nativeChange++;
-        try { base.OnPropertyChanged(change); }
-        finally { _nativeChange--; }
+        using (Edits.Begin()) base.OnPropertyChanged(change);
         if (change.Property == LineLimitsProperty) ApplyLineLimits();
         if (change.Property == OutputTransformationProperty) InvalidateOutput();
         if (change.Property == TextProperty && OutputTransformation is not null) _anchorAtEnd = _cursorAtEnd = false;
@@ -108,7 +103,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
 
     private void CommitNativeValue(bool allowMerge = false)
     {
-        if (_applying || _nativeChange != 0 || _state is null) return;
+        if (Edits.IsEditing || _state is null) return;
         _state.CommitNativeValue(Text ?? string.Empty, new(SelectionStart, SelectionEnd), allowMerge);
     }
 
@@ -129,11 +124,10 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             if (keys.Undo.Any(key => key.Matches(e))) { EditingState.UndoState.Undo(); e.Handled = true; return; }
             if (keys.Redo.Any(key => key.Matches(e))) { EditingState.UndoState.Redo(); e.Handled = true; return; }
         }
-        var before = EditingState;
-        _nativeChange++;
-        try { base.OnKeyDown(e); }
-        finally { _nativeChange--; }
-        if (before == EditingState && InputTransformation is not null) TransformNativeSelectionOrEdit();
+        var edit = Edits.Begin();
+        using (edit) base.OnKeyDown(e);
+        if (!edit.IsCurrent) return;
+        if (InputTransformation is not null) TransformNativeSelectionOrEdit();
         else CommitNativeValue(allowMerge: true);
     }
 }

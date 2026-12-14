@@ -259,6 +259,8 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。拖放文本、辅助技术朗读最大长度尚未完成对照。
 
+本轮授权统一普通框与密码框的状态同步。原先普通框在过滤后重新取得 `EditingState`，`TextChanging` 中的嵌套应用也会过早恢复写回。换源或原状态被应用更新时，针对旧值的提案可能写进最新草稿，甚至覆盖反向选区。[TextFieldEditSession](TextFieldEditSession.cs) 跟踪嵌套和修订号。应用更新优先，直到最外层原生编辑退出才同步最终值，过期的过滤结果、输入和剪贴板读取都不写回。两种编辑器仍分别管理输入策略及其与原生撤销的关系。回归见 `TextFieldStateSwitchTests`。回退时避免在同步编辑回调里换源，先结束编辑或换用新编辑器。
+
 本轮授权修订了普通状态框的输入法生命周期。固定两仓 `BasicTextField.kt` 按 state 记住转换状态。Avalonia 12.1.5 的 `TextBoxTextInputMethodClient.SurroundingText` 直接读取此刻的父控件。原适配器按编辑器复用，启用保护后之前的客户端仍能读取新草稿。现在换源、切换保护和卸载都解除适配器并清掉预编辑。已发放的旧客户端返回空文字、空选区，停止转发写入和菜单动作。输入会话的实机约束见上文，适配器回归见 `TextFieldClientTests`。
 
 `EditingState` 与 `SearchBarInputField.State` 可独立替换，分别控制查询草稿与搜索展开。`state-text-field` 的 filter 场景覆盖整次拒绝、程序化编辑绕过和动态移除规则。

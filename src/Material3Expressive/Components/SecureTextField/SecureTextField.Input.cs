@@ -24,9 +24,9 @@ public partial class SecureTextField
 
     private bool TransformInput(TextFieldBuffer buffer)
     {
-        var epoch = _inputEpoch;
+        var epoch = Edits.Revision;
         InputTransformation!.TransformInput(buffer);
-        return epoch == _inputEpoch;
+        return epoch == Edits.Revision;
     }
 
     private void ReplaceInput(string? input, int start, int end, bool allowEmpty = false)

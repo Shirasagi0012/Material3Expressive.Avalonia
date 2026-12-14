@@ -57,20 +57,24 @@ public partial class StateTextField
 
     private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
     {
+        using var edit = Edits.Begin();
         InputTransformation?.TransformInput(buffer);
+        if (!edit.IsCurrent) return;
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
+        if (!edit.IsCurrent) return;
         if (changed) MaterialTextField.SnapshotUndoRedo(this, true);
-        EditingState.Commit(buffer, allowMerge);
+        if (edit.IsCurrent) EditingState.Commit(buffer, allowMerge);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         TrackingOutputPointer = OutputTransformation is not null;
-        _nativeChange++;
-        try { base.OnPointerPressed(e); }
-        finally { _nativeChange--; TrackingOutputPointer = false; }
+        var edit = Edits.Begin();
+        try { using (edit) base.OnPointerPressed(e); }
+        finally { TrackingOutputPointer = false; }
+        if (!edit.IsCurrent) return;
         if (SelectionStart == SelectionEnd) _anchorAtEnd = _cursorAtEnd;
         FinishPointerSelection();
         RefreshPointerCaret();
@@ -79,18 +83,20 @@ public partial class StateTextField
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         TrackingOutputPointer = OutputTransformation is not null && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
-        _nativeChange++;
-        try { base.OnPointerMoved(e); }
-        finally { _nativeChange--; TrackingOutputPointer = false; }
+        var edit = Edits.Begin();
+        try { using (edit) base.OnPointerMoved(e); }
+        finally { TrackingOutputPointer = false; }
+        if (!edit.IsCurrent) return;
         FinishPointerSelection();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         TrackingOutputPointer = OutputTransformation is not null;
-        _nativeChange++;
-        try { base.OnPointerReleased(e); }
-        finally { _nativeChange--; TrackingOutputPointer = false; }
+        var edit = Edits.Begin();
+        try { using (edit) base.OnPointerReleased(e); }
+        finally { TrackingOutputPointer = false; }
+        if (!edit.IsCurrent) return;
         if (SelectionStart == SelectionEnd) _anchorAtEnd = _cursorAtEnd;
         FinishPointerSelection();
         RefreshPointerCaret();
@@ -131,6 +137,7 @@ public partial class StateTextField
         e.Handled = true;
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (!IsEffectivelyEnabled || IsReadOnly && !copy || clipboard is null) return;
+        var revision = Edits.Revision;
         var state = EditingState;
         var range = state.Selection;
         var text = state.Text;
@@ -152,7 +159,7 @@ public partial class StateTextField
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Clipboard access failed: {Error}", error);
             return;
         }
-        if (copy || state != EditingState || !IsEffectivelyEnabled || IsReadOnly) return;
+        if (copy || revision != Edits.Revision || !IsEffectivelyEnabled || IsReadOnly) return;
         if (pasting) InsertUserText(paste, allowMerge: false);
         else if (EditingState.Selection == range && EditingState.Text == text) ReplaceAsUser(start, end, string.Empty);
     }

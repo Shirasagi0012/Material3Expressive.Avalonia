@@ -61,10 +61,8 @@ public partial class SecureTextField : TextBox
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == TextProperty && _editDepth == 0) HideRevealedCharacter();
-        _editDepth++;
-        try { base.OnPropertyChanged(change); }
-        finally { _editDepth--; }
+        if (change.Property == TextProperty && !Edits.IsEditing) HideRevealedCharacter();
+        using (Edits.Begin()) base.OnPropertyChanged(change);
         if (change.Property == TextProperty || change.Property == SelectionStartProperty ||
             change.Property == SelectionEndProperty || change.Property == CaretIndexProperty)
             CommitNativeValue(allowMerge: false);
@@ -156,7 +154,7 @@ public partial class SecureTextField : TextBox
         if (e.Handled) return;
         e.Handled = true;
         if (IsReadOnly || !IsEffectivelyEnabled || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
-        var epoch = _inputEpoch;
+        var epoch = Edits.Revision;
         string? text;
         try { text = await clipboard.TryGetTextAsync(); }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
@@ -164,7 +162,7 @@ public partial class SecureTextField : TextBox
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Failed to read text from clipboard: {Error}", error);
             return;
         }
-        if (epoch != _inputEpoch || string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
+        if (epoch != Edits.Revision || string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
         // Re-enter the same native editing path, including sanitization, selection,
         // maximum length and undo grouping. A one-character paste also reveals upstream.
         using var edit = new NativeEdit(this, allowMerge: false);

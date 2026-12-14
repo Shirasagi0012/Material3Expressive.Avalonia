@@ -22,6 +22,7 @@ public partial class StateTextField
     // adapter returned for an earlier state must stop forwarding in both directions.
     internal void EndInputClient()
     {
+        Edits.InvalidateInput();
         if (_inputClient is not { } client) return;
         _inputClient = null;
         client.Dispose();

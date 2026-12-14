@@ -22,7 +22,7 @@ public partial class SecureTextField : IPasswordProjection
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        ++_inputEpoch;
+        Edits.InvalidateInput();
         _keyboardRequested = false;
         _reportedLayout = null;
         HideRevealedCharacter();
@@ -40,7 +40,7 @@ public partial class SecureTextField : IPasswordProjection
 
     private void ApplyUserChange(int insertion, char? committedUnit = null)
     {
-        if (insertion < 0 || _stateSyncPending || !IsFocused || IsReadOnly || !IsEffectivelyEnabled ||
+        if (insertion < 0 || Edits.StatePending || !IsFocused || IsReadOnly || !IsEffectivelyEnabled ||
             TextObfuscationMode != TextObfuscationMode.RevealLastTyped ||
             committedUnit is { } unit && (char.IsSurrogate(unit) || Text is not { } current ||
                 insertion >= current.Length || current[insertion] != unit))
