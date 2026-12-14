@@ -82,7 +82,9 @@ public partial class ParityTests
                 Assert.Equal(new double[] { 500, 1000, 1500 }, ticks);
                 Check("next", [0, 255, 0, 255]);
                 timer.Stop();
-                host.AdvanceTo(2500000);
+                host.Mount(new Border { Background = Brushes.Blue });
+                host.Frame(2500000);
+                Check("remounted", [0, 0, 255, 255]);
                 Assert.Equal(3, ticks.Count);
             }
             finally { timer.Stop(); }

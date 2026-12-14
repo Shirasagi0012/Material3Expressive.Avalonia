@@ -27,6 +27,8 @@ internal sealed class DispatcherClock : IControlledDispatcherImpl, IDispatcherIm
 
     internal void PauseAutomaticRendering()
     {
+        // Mount may replace the content without showing a second window.
+        if (renderTimers.Length != 0) return;
         // ForceRenderTimerTick remains the only source of draws. Never let
         // advancing a delay or copying a framebuffer synthesize a render tick.
         renderTimers = Timers(null).Where(t => Equals(t.Tag, "HeadlessRenderTimer")).ToArray();
