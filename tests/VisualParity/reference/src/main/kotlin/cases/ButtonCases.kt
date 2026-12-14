@@ -114,7 +114,7 @@ class ButtonCases {
                     writer.record(401000,"mutation",config.action+" restored"); host.draw(); sample("restored"); samplesAt(416000,800000)
                 }
                 else -> {
-                    event(1000,"move",center); sample("pointer-enter")
+                    if (config.action != "first-press") { event(1000,"move",center); sample("pointer-enter") }
                     event(2000,"down",center); sample("down-event")
                     when(config.action) {
                         "quick" -> {

@@ -111,6 +111,7 @@ public sealed class ButtonCases
         yield return Data("dynamic.quick-click", new(Action: "quick"));
         yield return Data("dynamic.release-outside", new(Action: "cancel"));
         yield return Data("dynamic.drag-out-back", new(Action: "drag-back"));
+        yield return Data("dynamic.first-press", new(Action: "first-press"));
         yield return Data("dynamic.repress", new(Action: "reverse"));
         yield return Data("dynamic.change-size", new(Action: "size"));
         yield return Data("dynamic.change-content-size", new(Action: "content", Width: null));
@@ -245,9 +246,10 @@ public sealed class ButtonCases
                 writer.Record(401000, "mutation", config.Action + " restored");
                 host.Draw(); Sample("restored"); SamplesAt(416000, 800000); break;
             default:
-                // A mouse reaches the target before pressing it. Explicit Move avoids comparing
-                // the adapters' different implicit hover updates on a teleported Press event.
-                Event(1000, "move", center); Sample("pointer-enter");
+                if (config.Action != "first-press")
+                {
+                    Event(1000, "move", center); Sample("pointer-enter");
+                }
                 Event(2000, "down", center); Sample("down-event");
                 if (config.Action == "quick")
                 {
