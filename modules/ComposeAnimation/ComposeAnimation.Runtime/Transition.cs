@@ -45,6 +45,7 @@ public abstract class Transition : ObservableObject, IDisposable
     // caller that takes both takes its state mutex BEFORE this run mutex (never the reverse).
     private readonly MutatorMutex _runMutex = new();
     private ClockAnimation? _activeLoop;
+    private bool _composingPendingReset;
     private bool _processing;
     private bool _disposed;
     private bool _running;
@@ -239,6 +240,12 @@ public abstract class Transition : ObservableObject, IDisposable
             MutatePriority.Default, cancellationToken, () => ClockAnimation.StopReason(scope.IsEnding, cancellationToken)));
     }
 
+    // rememberTransition invokes animateTo first. At an idle cancellation only the
+    // subsequent updatePendingTarget asks for work, so the frame loop joins one
+    // composition later. Existing runs and direct clock samples have no such wait.
+    private protected void PrepareTargetChange(bool pendingReset)
+        => _composingPendingReset = pendingReset && _activeLoop is not null && !HasWork;
+
     private Task<AnimationEndReason> StartRun(FrameScope scope, CancellationToken caller, CancellationToken token,
         Action<bool>? observeRun)
     {
@@ -246,12 +253,17 @@ public abstract class Transition : ObservableObject, IDisposable
         driver = new ClockAnimation(scope, caller,
             (frame, active) =>
             {
-                if (!IsSeeking && !_disposed) OnFrame(frame, scope.EffectiveDurationScale);
+                if (_composingPendingReset) _composingPendingReset = false;
+                else if (!IsSeeking && !_disposed) OnFrame(frame, scope.EffectiveDurationScale);
                 if (NeedsAnotherFrame) active.RequestFrame();
             },
             _ =>
             {
-                if (ReferenceEquals(_activeLoop, driver)) _activeLoop = null;
+                if (ReferenceEquals(_activeLoop, driver))
+                {
+                    _activeLoop = null;
+                    _composingPendingReset = false;
+                }
                 try { observeRun?.Invoke(false); }
                 finally
                 {
@@ -293,7 +305,7 @@ public abstract class Transition : ObservableObject, IDisposable
 
     private void OnFrameCore(TimeSpan frameTime, double? scopeScale)
     {
-        if (IsSeeking) return;
+        if (IsSeeking || (_origin is null && !HasWork)) return;
         if (!AnimationConstants.IsUnspecified(_lastFrameTime) && frameTime < _lastFrameTime)
             throw new ArgumentOutOfRangeException(nameof(frameTime));
         var scale = MotionDurationScale.Combine(_durationScale, scopeScale ?? 1);
@@ -398,7 +410,11 @@ public abstract class Transition : ObservableObject, IDisposable
             NotifyPhase(nameof(IsSeeking));
         }
 
-        if (value) SetRunning(false);
+        if (value)
+        {
+            _composingPendingReset = false;
+            SetRunning(false);
+        }
         foreach (var transition in _transitions) transition.SetSeekingRecursively(value);
     }
 

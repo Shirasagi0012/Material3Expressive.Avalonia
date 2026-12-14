@@ -105,6 +105,7 @@ public partial class Transition<TState> : Transition
     {
         if (IsSeeking) return;
         if (EqualityComparer<TState>.Default.Equals(_targetState, targetState)) return;
+        if (ParentTransition is null) PrepareTargetChange(pendingReset: false);
         ChangingTarget = targetState;
         TargetChanging?.Invoke();
         var oldTarget = _targetState;
@@ -130,6 +131,7 @@ public partial class Transition<TState> : Transition
         _pendingTargetState = value;
         if (wasPendingCleared)
         {
+            if (ParentTransition is null) PrepareTargetChange(pendingReset: true);
             Segment = new(previousPending!, TargetState);
             WriteState(() => _transitionState.CurrentState = previousPending!);
             ReconfigureAnimations(true);

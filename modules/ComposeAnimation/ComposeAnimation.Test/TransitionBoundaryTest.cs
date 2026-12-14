@@ -125,6 +125,52 @@ public class TransitionBoundaryTest
     }
 
     [Fact]
+    public void IdleFrameDoesNotStartATimelineBeforeAChildArrives()
+    {
+        using var root = new Transition<bool>(false);
+        root.OnFrame(Ms(0));
+        var value = root.AnimateDouble(s => s ? 1 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        root.OnFrame(Ms(250));
+        Assert.Equal(0, value.Value);
+        root.OnFrame(Ms(300));
+        Assert.Equal(.5, value.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task DeferredCancellationWakesAnIdleDriverAfterComposition(bool immediatelyConfirm) => OnUi(async () =>
+    {
+        using var frames = new ManualFrameSource();
+        var window = new AnimationTestWindow(frames);
+        using var stop = new CancellationTokenSource();
+        var state = new DeferredTransitionState<bool>(false);
+        using var parent = new DeferredTransition<bool>(state);
+        try
+        {
+            window.Show();
+            using var deferred = parent.CreateDeferredAnimation(new DoubleConverter());
+            var channel = deferred.Animate(_ => Tween(), s => s ? 1 : 0);
+            var loop = parent.RunAsync(window.AnimationRoot, stop.Token);
+            state.Defer(true);
+            frames.Pump(Ms(16));
+            frames.Pump(Ms(16));
+            state.AnimateTo(false);
+            if (immediatelyConfirm) state.AnimateTo(true);
+            deferred.Animate(_ => Tween(), .6, null, s => s ? 1 : 0);
+            if (!immediatelyConfirm) frames.Pump(Ms(16)); // The composition that observes the cancellation.
+            frames.Pump(Ms(16)); // The new effect's initial frame.
+            Assert.Equal(.6, channel.Value, 6);
+            frames.Pump(Ms(50));
+            Assert.Equal(immediatelyConfirm ? .8 : .3, channel.Value, 6);
+            stop.Cancel();
+            await loop;
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void EmptyTransitionAndRemovalOfLastChild_CanComplete()
     {
         using var root = new Transition<int>(0);

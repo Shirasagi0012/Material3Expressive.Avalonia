@@ -297,6 +297,8 @@ state.AnimateTo(true);        // 提交：先清除挂起，再写 TargetState�
 
 `Defer` 的规则：再次 `Defer` 覆盖挂起目标；`Defer` 一个等于当前 `TargetState` 的值会清除挂起；`null` 可以是合法目标（`HasPendingTargetState` 用独立标志区分"无挂起"与 `default(T)`）。
 
+本轮授权修正了空闲时钟的起点。空闲时的采样不消耗下次动画的播放时间。按固定版 `Transition.kt` 中 `animateTo` 与 `updatePendingTarget` 的顺序，已挂接的 `RunAsync` 在空闲时取消挂起目标，先用一个帧回调观察取消，再从下一帧开始回弹。若首帧前已改为确认，立即采用新目标的起点。正在运行的过渡和直接驱动的采样不额外等待。依赖原先提前一帧效果的手动测试，应从实际首个活动帧计算时间。回退此修正会重新引入空闲时间被计入动画和取消抢跑的问题。
+
 **`SeekableTransitionState<T>`** —— 进度由调用方显式控制：
 
 ```csharp
