@@ -57,12 +57,8 @@ class SecureTextFieldObfuscationCases {
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
             val frameGrid = FrameGrid(host)
             fun all()=semanticsUnder(probe.coordinates)
-            fun type(character:Char) {
-                // Fixed desktop Foundation recognizes text only from AWT KEY_TYPED;
-                // a generic codePoint KeyDown is a navigation event, not text input.
-                val native=java.awt.event.KeyEvent(java.awt.Canvas(),java.awt.event.KeyEvent.KEY_TYPED,
-                    1000+host.timeUs/1000,0,java.awt.event.KeyEvent.VK_UNDEFINED,character)
-                host.scene.sendKeyEvent(KeyEvent(Key.Unknown,KeyEventType.Unknown,codePoint=character.code,nativeEvent=native))
+            fun type(character: Char) {
+                host.typeCharacter(character)
                 host.scheduler.runCurrent()
             }
             fun insert(value:String) {
@@ -87,7 +83,12 @@ class SecureTextFieldObfuscationCases {
                 frameGrid.advanceTo(time+1500000);host.draw();sample("hidden")
                 return@use
             }
-            frameGrid.advanceTo(16000);type('a');host.draw();host.frame(16000);sample("first-input")
+            frameGrid.advanceTo(16000)
+            if (c.action == "after-surrogate") state.edit {
+                replace(0, length, "😀ab")
+                selection = TextRange(2)
+            } else type('a')
+            host.draw();host.frame(16000);sample("first-input")
             frameGrid.advanceTo(516000)
             when(c.action) {
                 "replacement"->{state.edit{selection=TextRange(0,length)};type('b')}
@@ -96,6 +97,7 @@ class SecureTextFieldObfuscationCases {
                 "blur"->focus.clearFocus()
                 "hidden"->mode=TextObfuscationMode.Hidden
                 "supplementary"->insert("😀")
+                "after-surrogate"->type('x')
                 "disable"->enabled=false
                 else->type('b')
             }

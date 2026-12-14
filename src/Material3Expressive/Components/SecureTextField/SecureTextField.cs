@@ -55,15 +55,15 @@ public partial class SecureTextField : TextBox
 
     public SecureTextField()
     {
+        MaterialTextField.SetEditorTextOptions(this);
         MaterialSecureTextField.SetIsSecure(this, true);
         Tapped += (_, _) => RequestKeyboard();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        _editDepth++;
-        try { base.OnPropertyChanged(change); }
-        finally { _editDepth--; }
+        if (change.Property == TextProperty && !Edits.IsEditing) HideRevealedCharacter();
+        using (Edits.Begin()) base.OnPropertyChanged(change);
         if (change.Property == TextProperty || change.Property == SelectionStartProperty ||
             change.Property == SelectionEndProperty || change.Property == CaretIndexProperty)
             CommitNativeValue(allowMerge: false);
@@ -100,22 +100,11 @@ public partial class SecureTextField : TextBox
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
+        if (e.Handled) return;
+        e.Handled = true;
+        if (IsReadOnly || !IsEffectivelyEnabled) return;
         using var edit = new NativeEdit(this);
-        if (InputTransformation is not null && !e.Handled)
-        {
-            e.Handled = true;
-            if (!IsReadOnly && IsEffectivelyEnabled)
-                FilterReplacement(e.Text, Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
-            return;
-        }
-        var before = Text ?? string.Empty;
-        var insertion = Math.Min(SelectionStart, SelectionEnd);
-        var removed = Math.Abs(SelectionEnd - SelectionStart);
-        var handled = e.Handled;
-        base.OnTextInput(e);
-        if (handled || IsReadOnly || (Text == before && (removed == 0 || SelectionStart != SelectionEnd))) return;
-        var inserted = (Text?.Length ?? 0) - before.Length + removed;
-        ApplyUserChange(inserted == 1 && SelectionStart == SelectionEnd ? insertion : -1);
+        ReplaceInput(e.Text, Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -155,7 +144,7 @@ public partial class SecureTextField : TextBox
         base.OnKeyDown(e);
         // Deletion is an input transformation. Upstream undo/redo restores state directly;
         // navigation and selection also must not hide an otherwise live reveal.
-        if (Text != before && !undoOrRedo) ApplyUserChange(-1);
+        if (Text != before && !undoOrRedo) HideRevealedCharacter();
         else if (!undoOrRedo && (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End
             or Key.PageUp or Key.PageDown || keys?.SelectAll.Any(key => key.Matches(e)) == true))
             FilterSelection(originalSelection);
@@ -166,7 +155,7 @@ public partial class SecureTextField : TextBox
         if (e.Handled) return;
         e.Handled = true;
         if (IsReadOnly || !IsEffectivelyEnabled || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
-        var epoch = _inputEpoch;
+        var epoch = Edits.Revision;
         string? text;
         try { text = await clipboard.TryGetTextAsync(); }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
@@ -174,7 +163,7 @@ public partial class SecureTextField : TextBox
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Failed to read text from clipboard: {Error}", error);
             return;
         }
-        if (epoch != _inputEpoch || string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
+        if (epoch != Edits.Revision || string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
         // Re-enter the same native editing path, including sanitization, selection,
         // maximum length and undo grouping. A one-character paste also reveals upstream.
         using var edit = new NativeEdit(this, allowMerge: false);
@@ -204,18 +193,7 @@ public partial class SecureTextField : TextBox
         {
             if (IsReadOnly || !owner.IsEffectivelyEnabled) return;
             using var edit = new NativeEdit(owner, allowMerge: false);
-            if (owner.InputTransformation is not null)
-            {
-                owner.FilterReplacement(value, 0, owner.Text?.Length ?? 0, allowEmpty: true);
-                return;
-            }
-            owner.SelectAll();
-            if (string.IsNullOrEmpty(value))
-            {
-                owner.SelectedText = string.Empty;
-                owner.HideRevealedCharacter();
-            }
-            else owner.OnTextInput(new TextInputEventArgs { Text = value, RoutedEvent = TextInputEvent });
+            owner.ReplaceInput(value, 0, owner.Text?.Length ?? 0, allowEmpty: true);
         }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Edit;
         protected override string? GetPlaceholderTextCore() => owner.PlaceholderText;

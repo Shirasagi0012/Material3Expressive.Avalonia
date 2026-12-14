@@ -330,7 +330,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         int InitialRow() => Math.Max(0, _month.Year - firstYear - DateYearRow.Columns) / DateYearRow.Columns;
         var yearDivider = new Separator { Focusable = true };
         var label = new MaterialTextBlock { Text = FormatMonth(_month), VerticalAlignment = VerticalAlignment.Center };
-        TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);
         AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Polite);
         BindToken(label, TextBlock.ForegroundProperty, Sys.Color.OnSurfaceVariant);
         var caret = NavigationIcon("MaterialDateDropDownIcon", false);
@@ -561,7 +560,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             var panel = new StackPanel();
             var label = new DateRangeMonthHeading(ScrollRangeMonth, CanScrollRangeMonth, () => Culture)
                 { Text = FormatMonth(date), Tag = date };
-            TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);
             BindToken(label, TextBlock.ForegroundProperty, Comp.DatePickerModal.RangeSelectionMonthSubheadColor);
             BindToken(label, Layoutable.MarginProperty, Comp.DatePickerModal.RangeMonthTitleMargin);
             label.Classes.Add("date-month-title");
@@ -627,7 +625,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                 Text = week.Narrow[index], TextAlignment = TextAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
-            TextOptions.SetTextRenderingMode(text, TextRenderingMode.Antialias);
             AutomationProperties.SetName(text, week.Full[index]);
             BindToken(text, TextBlock.ForegroundProperty, Comp.DatePickerModal.WeekdaysLabelTextColor);
             text.Classes.Add("date-weekday");

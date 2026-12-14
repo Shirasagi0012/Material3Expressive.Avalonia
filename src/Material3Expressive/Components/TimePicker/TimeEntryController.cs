@@ -341,7 +341,6 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                         Text = ":", TextAlignment = TextAlignment.Center, LineHeight = double.NaN,
                         RenderTransform = new TranslateTransform(0, -4)
                     };
-                    TextOptions.SetTextRenderingMode(text, TextRenderingMode.Antialias);
                     text.Classes.Add("time-separator");
                     var separator = new MaterialCenter { Child = text, VerticalAlignment = VerticalAlignment.Top };
                     BindDimension(separator, Control.WidthProperty, kind switch {

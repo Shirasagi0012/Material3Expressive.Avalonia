@@ -32,13 +32,13 @@ public partial class StateTextField
         if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
-        if (MaxLength > 0) text = text[..Math.Clamp(MaxLength - (EditingState.Text.Length - (end - start)), 0, text.Length)];
+        text = MaterialTextField.LimitInputLength(text, EditingState.Text.Length - (end - start), MaxLength);
         if (text.Length != 0) ReplaceAsUser(start, end, text, allowMerge);
     }
 
     private void ReplaceAsUser(int start, int end, string text, bool allowMerge = false)
     {
-        var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
+        var buffer = new TextFieldBuffer(EditingState);
         buffer.Replace(start, end, text);
         buffer.Selection = new(start + text.Length, start + text.Length);
         CommitUserEdit(buffer, allowMerge: allowMerge);
@@ -57,20 +57,25 @@ public partial class StateTextField
 
     private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
     {
-        InputTransformation?.TransformInput(buffer);
+        using var edit = Edits.Begin();
+        try { InputTransformation?.TransformInput(buffer); }
+        finally { buffer.FinishStyles(); }
+        if (!edit.IsCurrent) return;
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
+        if (!edit.IsCurrent) return;
         if (changed) MaterialTextField.SnapshotUndoRedo(this, true);
-        EditingState.Commit(buffer, allowMerge);
+        if (edit.IsCurrent) EditingState.Commit(buffer, allowMerge);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         TrackingOutputPointer = OutputTransformation is not null;
-        _nativeChange++;
-        try { base.OnPointerPressed(e); }
-        finally { _nativeChange--; TrackingOutputPointer = false; }
+        var edit = Edits.Begin();
+        try { using (edit) base.OnPointerPressed(e); }
+        finally { TrackingOutputPointer = false; }
+        if (!edit.IsCurrent) return;
         if (SelectionStart == SelectionEnd) _anchorAtEnd = _cursorAtEnd;
         FinishPointerSelection();
         RefreshPointerCaret();
@@ -79,18 +84,20 @@ public partial class StateTextField
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         TrackingOutputPointer = OutputTransformation is not null && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
-        _nativeChange++;
-        try { base.OnPointerMoved(e); }
-        finally { _nativeChange--; TrackingOutputPointer = false; }
+        var edit = Edits.Begin();
+        try { using (edit) base.OnPointerMoved(e); }
+        finally { TrackingOutputPointer = false; }
+        if (!edit.IsCurrent) return;
         FinishPointerSelection();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         TrackingOutputPointer = OutputTransformation is not null;
-        _nativeChange++;
-        try { base.OnPointerReleased(e); }
-        finally { _nativeChange--; TrackingOutputPointer = false; }
+        var edit = Edits.Begin();
+        try { using (edit) base.OnPointerReleased(e); }
+        finally { TrackingOutputPointer = false; }
+        if (!edit.IsCurrent) return;
         if (SelectionStart == SelectionEnd) _anchorAtEnd = _cursorAtEnd;
         FinishPointerSelection();
         RefreshPointerCaret();
@@ -131,6 +138,7 @@ public partial class StateTextField
         e.Handled = true;
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (!IsEffectivelyEnabled || IsReadOnly && !copy || clipboard is null) return;
+        var revision = Edits.Revision;
         var state = EditingState;
         var range = state.Selection;
         var text = state.Text;
@@ -152,7 +160,7 @@ public partial class StateTextField
             Logger.TryGet(LogEventLevel.Warning, "Control")?.Log(this, "Clipboard access failed: {Error}", error);
             return;
         }
-        if (copy || state != EditingState || !IsEffectivelyEnabled || IsReadOnly) return;
+        if (copy || revision != Edits.Revision || !IsEffectivelyEnabled || IsReadOnly) return;
         if (pasting) InsertUserText(paste, allowMerge: false);
         else if (EditingState.Selection == range && EditingState.Text == text) ReplaceAsUser(start, end, string.Empty);
     }
@@ -197,6 +205,10 @@ public partial class StateTextField
         {
             if (e.Property != TextProperty && e.Property != OutputTransformationProperty && e.Property != PasswordCharProperty &&
                 e.Property != RevealPasswordProperty && e.Property != SelectionStartProperty && e.Property != SelectionEndProperty) return;
+            RefreshValue();
+        }
+        internal void RefreshValue()
+        {
             var next = ReportedValue;
             if (_lastValue == next) return;
             var previous = _lastValue;

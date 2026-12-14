@@ -111,23 +111,28 @@ public class TextFieldSpanStyleBufferTests
     }
 
     [AvaloniaFact]
-    public void StateEditsAndUserInputRejectDisplayStyles()
+    public void StateAndUserStylesParticipateInTransactionalEdits()
     {
         var state = new TextFieldState("ABC");
         Assert.Throws<InvalidOperationException>(() => state.Edit(b =>
         {
             b.Append("B");
             b.AddStyle(Bold, 0, 1);
+            throw new InvalidOperationException("Discard this change.");
         }));
         Assert.Equal("ABC", state.Text);
         Assert.False(state.UndoState.CanUndo);
+        Assert.Empty(state.TextStyles);
+        state.Edit(b => b.AddStyle(Bold, 0, 1));
+        Assert.True(state.UndoState.CanUndo);
+        state.UndoState.ClearHistory();
         var attempts = 0;
         var field = new StateTextField
         {
             EditingState = state,
             InputTransformation = new(b =>
             {
-                Assert.Throws<InvalidOperationException>(() => b.AddStyle(Bold, 0, 1));
+                b.AddStyle(Bold, 0, 1);
                 attempts++;
                 b.RevertAllChanges();
             })
@@ -138,6 +143,7 @@ public class TextFieldSpanStyleBufferTests
             ControlAutomationPeer.CreatePeerForElement(field)!.GetProvider<IValueProvider>()!.SetValue("XYZ");
             Assert.Equal(1, attempts);
             Assert.Equal("ABC", state.Text);
+            Assert.Equal(new TextFieldStyleRange(Bold, 0, 1), Assert.Single(state.TextStyles));
             Assert.False(state.UndoState.CanUndo);
         }
         finally { window.Close(); }

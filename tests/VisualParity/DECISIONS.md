@@ -140,3 +140,10 @@ DesktopViewConfiguration 只用 18.dp 覆盖 touchSlop，其他配置委托给 P
 删除组件夹具的重复配置和无固定来源的分栏速度上限，保留原几何及整图比较，加测缩放原值和快速释放。
 需要重现空平台时可显式传入委托给 DefaultViewConfiguration 的独立 ViewConfiguration。
 回退该提交可恢复旧环境，参考缓存随夹具指纹更新。
+
+## 状态草稿的实际文字
+
+`state-text-field.dynamic.styled-draft` 使用固定 Roboto 和相同的拉丁字母、数字及标点，
+以便逐个 UTF-16 单元比较真实样式、字宽、基线与图像。两个外观都实际经过筛选输入、保存恢复和撤销重做。
+`editor.style-ranges` 为草稿中原有的半开区间，`text.resolved-weight-argb` 读取最终布局。
+前者保留重复区间及添加顺序，后者包含显示回调的叠加。分别报告这两类读数和整图结果。

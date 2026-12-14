@@ -43,24 +43,19 @@ class SearchQueryCases {
                     }
                 }
             }
-            fun type(c: Char) {
-                val native = java.awt.event.KeyEvent(java.awt.Canvas(), java.awt.event.KeyEvent.KEY_TYPED,
-                    1000 + host.timeUs / 1000, 0, java.awt.event.KeyEvent.VK_UNDEFINED, c)
-                host.scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = c.code, nativeEvent = native))
-            }
             for (frame in 0..55) {
                 val time = frame * 16000L
                 host.advanceTo(time)
                 when (frame) {
                     2 -> focus.requestFocus()
                     4 -> query.edit { selection = TextRange(2, 1) }
-                    6 -> type('x')
-                    8 -> type('y')
+                    6 -> host.typeCharacter('x')
+                    8 -> host.typeCharacter('y')
                     10 -> query = TextFieldState("new-query", TextRange(7, 2))
                     12 -> old.setTextAndPlaceCursorAtEnd("old record")
                     14 -> query.setTextAndSelectAll("go")
-                    16 -> type('q')
-                    18 -> type('z')
+                    16 -> host.typeCharacter('q')
+                    18 -> host.typeCharacter('z')
                     50 -> { host.scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
                         host.scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp)) }
                 }

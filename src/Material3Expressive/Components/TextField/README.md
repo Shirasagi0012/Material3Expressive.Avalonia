@@ -235,6 +235,8 @@ MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Te
 
 ## 使用状态式输入框
 
+本轮授权调整了状态框、搜索框和安全框的默认绘制。选区不再向外取整到整 DIP，光标按物理像素对齐。仍通过编辑器的 `SelectionBrush`、`CaretBrush` 和 `CaretBlinkInterval` 定制。Windows 默认灰度抗锯齿，需要继承上级设置时可用 `TextOptions.SetTextRenderingMode(editor, TextRenderingMode.Unspecified)`。只使用主题的原生 `TextBox` 保留原绘制路径。
+
 `StateTextField` 默认持有独立的 `TextFieldState`，可以用 Filled 或 Outlined 主题。需要跨页面保留输入、和只读预览共用选区，或在一次操作中修改多段文字时，可显式传入状态。
 
 ```csharp
@@ -258,6 +260,8 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
     .Then(TextFieldInputTransformation.ByValue((old, next) =>
         next.Contains(' ') ? old : next));
 ```
+
+本轮授权调整了 `StateTextField` 和 `SecureTextField` 的键入与粘贴。当原生 `MaxLength` 正好切开代理对时，只接受此前完整的前缀。连第一个字符都放不下时，保留原文、选区和重做记录。需要整次拒绝超长提案时，请让原生 `MaxLength` 保持 0，使用上面的输入转换。回退到旧版也可用这种配置避免拆开代理对。
 
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 
@@ -314,6 +318,8 @@ var changes = new TextFieldInputTransformation(buffer =>
 
 ### 撤销和重做
 
+本轮授权收紧了输入法会话的生命周期。替换 `EditingState`、切换 `MaterialSecureTextField.IsSecure` 或卸载都会结束旧预编辑。宿主应在重新查询时取得当前客户端。过滤器或 `TextChanging` 回调更新草稿时，新文字和选区优先，旧输入及等待读取的粘贴值失效。需要合并内容时，请在编辑结束后用一次 `EditingState.Edit` 明确修改当前草稿。旧版在切换账号或保护模式时可销毁并重建编辑器，避免复用先前的客户端。
+
 同一份 `EditingState` 也共享历史。在一个输入框输入，可以在另一个输入框或页面按钮上撤销。恢复的内容包含操作前后的定向选区。
 
 ```csharp
@@ -325,9 +331,40 @@ history.ClearHistory();
 
 连续输入和方向相同的连续删除可以合并。从一组首个操作起达到 5 秒、插入单独换行、剪切或粘贴会划分操作。程序化 `Edit` 的多处修改整体撤销。键盘的系统撤销与重做快捷键、具体 `StateTextField` 的 `Undo()/Redo()` 和 Catalog 的草稿按钮都使用该历史。通过静态类型为原生 `TextBox` 的引用直接调用它的非虚方法时会走 Avalonia 历史；应用共享状态时可直接调用 `EditingState.UndoState`。
 
+### 让多个字段共用字符样式（本轮授权）
+
+只希望当前字段着色时，继续用 `OutputTransformation`。需要把字重或前景保存到草稿时，在
+`Edit` 或普通字段的 `InputTransformation` 中使用相同的 `AddStyle`。
+
+```csharp
+var draft = new TextFieldState("Train itinerary");
+var bold = new TextFieldSpanStyle { FontWeight = FontWeight.Bold };
+draft.Edit(b => b.AddStyle(bold, 0, 5));
+editor.EditingState = preview.EditingState = draft;
+
+draft.Edit(b =>
+{
+    var title = b.GetSpanStyles(new(0, 5)).Single();
+    title.Expansion = TextFieldStyleExpansion.AtBoth;
+    b.Insert(0, "My ");
+});
+```
+
+`draft.TextStyles` 是按添加顺序排列的不可变快照。位置以 UTF-16 计，不包含结束位置。
+默认向末端扩展，也可以选择两端、起点或仅内部。可在回调内修改句柄的 `Range`、
+`Style` 和 `Expansion`，或用 `RemoveStyle` 删除一个区间。离开回调后需重新查询。
+过滤器调用 `RevertAllChanges()` 会一并撤回样式。带有效样式的格式化结果仍按原文复制和导出。
+
+撤销和重做按固定参考重放文字编辑。若替换已完全覆盖一段样式，撤销可还原文字，
+已移除的样式不会复原。需要完整返回之前的样式时使用草稿快照。
+Catalog 的 **Bold selection**、**Save draft** 和 **Restore saved draft** 可连用。
+
+旧版快照缺少 `TextStyles` 时仍可读取。降级前保留原快照副本，旧版重新写出会丢失该字段。
+原来的 `AddStyle(style, start, end)` 签名、快照构造和解构用法均保留。
+
 ### 保存和重建草稿
 
-`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
+`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、字符样式、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
 
 ```csharp
 var json = JsonSerializer.Serialize(draft.Save());
@@ -347,6 +384,10 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 ```
 
 单行编辑器水平滚动。粘贴多行文本时，模型保留原文与 UTF-16 选区，显示时 LF 变为空格，CR 变为零宽字符。多行编辑器使用 Enter 插入换行。运行时切换行数会立即改变键盘与布局行为。与固定 Compose 一样，同一个编辑状态已建立的换行显示转换保留到更换编辑状态或重新挂载。Catalog 的草稿和预订编号分别演示两种配置。
+
+### 独立行高迁移（本轮授权）
+
+状态式和安全字段默认沿用主题的排版角色。要像独立的 Compose `TextStyle` 一样裁掉第一行上方、末行下方的额外行距，可以调用 `MaterialText.SetStyle(field, null)` 并设置 `field.LineHeight = 24`。以 Roboto 16、4 倍缩放的单行 `ABC123` 为例，编辑行、光标和选区高度均从 24 变为 19.25 DIP，内容槽仍至少 24 DIP。此前自行补了偏移的应用可移除补偿。要恢复完整行距，使用 `MaterialText.SetStyle(field, new TextStyle { LineHeight = 24 })` 或恢复主题角色。类型位于 `Material3Expressive.Foundation.Typography`。
 
 ### 单行高度迁移（本轮授权）
 

@@ -25,8 +25,7 @@ public class ClickableSurface : Button
 
     private readonly MaterialInteractionSource _localSource = new();
     private MaterialInteractionSource? _source;
-    private readonly HashSet<Key> _activationKeys = [];
-    private bool _suppressKeyboardClick;
+    private SelectableKeyActivation _activation;
 
     static ClickableSurface() => TemplateProperty.OverrideDefaultValue<ClickableSurface>(null);
 
@@ -38,7 +37,7 @@ public class ClickableSurface : Button
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _activationKeys.Clear();
+        _activation.Cancel();
         MaterialInteraction.GetOrCreate(this).ConnectSource(null);
         _source = null;
         base.OnDetachedFromVisualTree(e);
@@ -48,7 +47,7 @@ public class ClickableSurface : Button
     {
         base.OnPropertyChanged(change);
         if (change.Property == InteractionSourceProperty) ConnectSource();
-        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activationKeys.Clear();
+        if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled) _activation.Cancel();
     }
 
     private void ConnectSource()
@@ -57,9 +56,9 @@ public class ClickableSurface : Button
         var source = InteractionSource ?? _localSource;
         if (ReferenceEquals(source, _source)) return;
         var replacing = _source is not null;
-        if (replacing && _activationKeys.Count != 0)
+        if (replacing && _activation.IsActive)
         {
-            _activationKeys.Clear();
+            _activation.Cancel();
             // AbstractClickableNode.disposeInteractions cancels pending key activation on
             // source replacement. Reset Button's pressed flag without moving actual focus.
             base.OnLostFocus(new FocusChangedEventArgs(LostFocusEvent));
@@ -71,55 +70,21 @@ public class ClickableSurface : Button
         if (replacing) controller.ResetSourceIndication();
     }
 
-    // Core clickable/selectable/toggleable activate on release for Space and Enter.
-    // Reuse native Button press/capture handling without its Enter-on-KeyDown activation.
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter && IsFocused && IsEffectivelyEnabled)
-        {
-            _activationKeys.Add(e.Key);
-            _suppressKeyboardClick = true;
-            try { base.OnKeyDown(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-            finally { _suppressKeyboardClick = false; }
-            e.Handled = true;
-            return;
-        }
-        base.OnKeyDown(e);
-    }
-
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        if (e.Key is Key.Space or Key.Enter)
-        {
-            // Each activation key has its own press, just as the source bridge does. An
-            // unmatched release must not activate or consume a different held key.
-            if (!_activationKeys.Remove(e.Key)) return;
-            var invoke = IsFocused && IsEffectivelyEnabled;
-            if (_activationKeys.Count == 0)
-            {
-                _suppressKeyboardClick = true;
-                try { base.OnKeyUp(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = this }); }
-                finally { _suppressKeyboardClick = false; }
-            }
-            e.Handled = true;
-            if (invoke) OnClick();
-            return;
-        }
-        base.OnKeyUp(e);
-    }
+    protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+    protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
-        _activationKeys.Clear();
+        _activation.Cancel();
         base.OnLostFocus(e);
     }
 
     protected override void OnClick()
     {
-        if (!_suppressKeyboardClick && IsEffectivelyEnabled) base.OnClick();
+        if (!_activation.SuppressClick && IsEffectivelyEnabled) base.OnClick();
     }
 
-    internal bool CanRequestActivation => !_suppressKeyboardClick && IsEffectivelyEnabled;
+    internal bool CanRequestActivation => !_activation.SuppressClick && IsEffectivelyEnabled;
     protected override AutomationPeer OnCreateAutomationPeer() => new SurfacePeer(this);
     private sealed class SurfacePeer(ClickableSurface owner) : ButtonAutomationPeer(owner)
     {

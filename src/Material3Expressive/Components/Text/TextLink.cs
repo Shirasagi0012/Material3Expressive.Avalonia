@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Metadata;
+using Avalonia.LogicalTree;
 
 namespace Material3Expressive.Components;
 
@@ -18,6 +19,15 @@ public sealed class TextLink : Span
 
     /// <summary>Handles activation in place of the default URI launcher.</summary>
     public event EventHandler? Click;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // StyledElement removes the old theme. Unlike a Control, this inline
+        // won't receive a measure pass that applies the replacement.
+        if (change.Property == ThemeProperty && this is ILogical { IsAttachedToLogicalTree: true })
+            ApplyStyling();
+    }
 
     internal void Activate(Control target)
     {

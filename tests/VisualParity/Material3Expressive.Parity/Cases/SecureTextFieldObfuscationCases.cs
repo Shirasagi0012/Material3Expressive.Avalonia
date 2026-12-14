@@ -28,7 +28,7 @@ public sealed class SecureTextFieldObfuscationCases
                 var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{mode.ToLowerInvariant()}.typing";
                 yield return new(id, id, new(outlined, mode));
             }
-            foreach (var action in new[] { "replacement", "multi", "program", "blur", "hidden", "supplementary", "disable", "pin", "state-pin" })
+            foreach (var action in new[] { "replacement", "multi", "program", "blur", "hidden", "supplementary", "after-surrogate", "disable", "pin", "state-pin" })
             {
                 var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{action}";
                 yield return new(id, id, new(outlined, Action: action));
@@ -93,7 +93,14 @@ public sealed class SecureTextFieldObfuscationCases
             host.AdvanceWithFrames(time + 1500000); host.Draw(); Sample("hidden");
             return;
         }
-        host.AdvanceWithFrames(16000); host.Window.KeyTextInput("a"); host.Draw(); host.Frame(16000); Sample("first-input");
+        host.AdvanceWithFrames(16000);
+        if (config.Action == "after-surrogate")
+        {
+            field.Text = "😀ab";
+            field.CaretIndex = 2;
+        }
+        else host.Window.KeyTextInput("a");
+        host.Draw(); host.Frame(16000); Sample("first-input");
         host.AdvanceWithFrames(516000);
         switch (config.Action)
         {
@@ -103,6 +110,7 @@ public sealed class SecureTextFieldObfuscationCases
             case "blur": other.Focus(); break;
             case "hidden": field.TextObfuscationMode = TextObfuscationMode.Hidden; break;
             case "supplementary": host.Window.KeyTextInput("😀"); break;
+            case "after-surrogate": host.Window.KeyTextInput("x"); break;
             case "disable": field.IsEnabled = false; break;
             default: host.Window.KeyTextInput("b"); break;
         }

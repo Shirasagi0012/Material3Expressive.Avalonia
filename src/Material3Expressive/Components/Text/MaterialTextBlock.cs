@@ -39,6 +39,9 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
 /// <summary>Material text with a minimum number of lines reserved in layout.</summary>
 public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>, IMaterialTextBaselineProvider
 {
+    // SkikoText.nonAndroid.kt uses grayscale antialiasing on every desktop backend.
+    public MaterialTextBlock() => TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+
     /// <summary>Raised synchronously after measuring the selected font size and applying minimum lines.</summary>
     public event EventHandler<MaterialTextLayoutEventArgs>? TextLayoutChanged;
     private TextLayout? _reportedLayout;

@@ -15,6 +15,10 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 `MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎，完整 `AnnotatedString` 和 Compose 的逐字符 `TextLayoutResult` 读数仍有缺口。
 
+### 文字渲染（本轮授权）
+
+固定 Core 的 `SkikoText.nonAndroid.kt` 在桌面分支都选择 `FontSmoothing.AntiAlias`，`SkikoParagraphBuilder.nonAndroid.kt` 转换为灰度抗锯齿。原生默认值在 Windows raster 上会改变字形边缘。之前按钮自动标签、日期标题、月份与星期、时间分隔符和滚动数字分别设置，直接使用文字控件时还会遗漏。现在 `MaterialTextBlock` 构造时一次设置，调用方之后的设置可覆盖它。原生 TextBox 仍由编辑器决定。回退时应恢复原来调用方上的设置。旧入口的日期标题、表盘拖动和滚动数字 16 张对照图逐字节一致。
+
 ### 字符串内容的默认标签（本轮授权）
 
 [MaterialLabelPresenter](MaterialLabelPresenter.cs) 原位于 Button。Chip、Snackbar、浮动工具栏等已直接使用这一字符串回退，标签本身只需要 MaterialTextBlock 与 Avalonia 的模板查找。现在文字组件维护唯一实现。调用方继续决定文本角色、宽高约束、图标和槽位排列。
@@ -36,9 +40,15 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 普通文本和编辑器采用同一个 [回退字重解析器](../../Foundation/Typography/FallbackWeights.cs)。先让 Avalonia 决定脚本、分段、字体家族和文字方向。只有实际字形不合适时才依原始 UTF-16 区间重排。编辑器只传显示投影和已决定的样式范围，链接与复杂内联仍走原生富文本排版。
 
 本轮授权用固定 Skiko 校验，Roboto 180px、行高 208px 的 `07` 为 208 / 167px（高度 / 基线），本机回退的 `٠٧` 为 220 / 179px。`scroll-field-number` 记录三种语言的实际布局，便于检查回退和反向动画。
-首尾修整影响绘制、最终基线、试排、最小高度和多行链接区域。无省略时先按最大行数排版，再由控件裁剪，避免按原生高度丢失末行。有省略时用能容纳的行数换算回原生边界交给 Avalonia 折叠。固定高度与 `MinLines > 1` 同时存在时，按 `Placeable.apparentToRealOffset` 的整除偏移放置实际段落。显式非零 LineSpacing、内嵌控件、MVAR 和取不到原字体时沿用原生度量。未修改原生行对象或阈值。
+首尾修整影响绘制、最终基线、试排、最小高度和多行链接区域。无省略时先按最大行数排版，再由控件裁剪，避免按原生高度丢失末行。有省略时用能容纳的行数换算回原生边界，末行策略见下节。固定高度与 `MinLines > 1` 同时存在时，按 `Placeable.apparentToRealOffset` 的整除偏移放置实际段落。显式非零 LineSpacing、内嵌控件、MVAR 和取不到原字体时沿用原生度量。未修改原生行对象或阈值。
 
 固定 Skiko 直接排版 Roboto 16 / 24，在 1 倍缩放下一至四行分别为 19、43、67、91 像素，第四行基线 87。4 倍时对应 77、173、269、365 像素。两条旧的 72、78、102 断言继续校验原生模式，增加固定字体下的裁剪断言。`material-text-lines` 空、自然、显式、溢出、限高、RTL 的十二个样本在原容差内。布局回调的首末基线、行数和尺寸已对齐。不同平台字形回退、字形横向子像素覆盖与省略号形态不保证逐像素相同。
+
+## 末行省略（本轮授权）
+
+Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省略号腾位，在 MaxLines 上也会截短硬换行。固定桌面制品 `text-link.ellipsis` 在宽度 150 DIP 显示完整的 `Start read`，宽度 50 DIP 显示 `Start …`，三行的 `text-link.pointer` 末行为链接色的 `more…`。旧本地对应 `Start re…`、`Sta…` 和正文色的 `mor…`。
+
+[ParagraphEllipsis](ParagraphEllipsis.cs) 只接管 Material 段落的 CharacterEllipsis。使用实际可用宽度，按源索引从末段向前，以最后可见段的属性塑形符号，按整簇截短。由原生 `CreateCollapsedRuns` 保留逻辑顺序并重新执行双向布局。字号试排、布局通知和链接命中读取同一结果，硬换行隐藏的后续文字仍计入高度溢出。保留原生行度量时走完整原生布局，回退可移除该策略与可见末行宽度的补计。字距、复杂混排及其他字体下的字形边缘不保证完全相同。
 
 ## 自动字号
 
@@ -65,4 +75,18 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 默认下划线和颜色通过 MaterialTheme 作用于 Span。显式 ControlTheme 可按 focus、pointerover、pressed 顺序覆盖各自的属性。自动化以 Hyperlink 类型提供 Invoke，名称来自完整链接文字。URL 启动委托给 TopLevel.Launcher；实际操作系统应用启动与真实读屏器未做端到端验证。
 
-`text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。基线、行高和默认链接色的图像仍有差异。
+`text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。使用相同的主色、字体和段落策略后，八组用例 76 个样本重复稳定，均在原容差内。
+
+### 激活和原生焦点（本轮授权）
+
+固定 Core 的 `ClickableNode` 在桌面按下时会请求焦点，AndroidX 共用代码没有这项桌面接入。`TextLinkScope.kt` 使用另一个节点 `combinedClickable`，实测指针点击后再 Tab 仍从首链接开始。原生 Button 会在按下时取焦。链接的私有目标仅拒绝 `IInputElement.Focus(NavigationMethod.Pointer)`，保留键盘和自动化焦点。已有键盘焦点不会因指针点击空白而丢失。回退可删除该接口重实现并恢复旧键处理。多键释放与取消见[共享规则](../../Foundation/Interaction/README.md#交错按键迁移本轮授权)。
+
+### 显式主题与首次交互（本轮授权）
+
+固定 Core 的 `BasicText.kt` 从 `TextLinkScope.applyAnnotators` 读取样式，`StyleAnnotation` 通过 DisposableEffect 注册。用 `text-link.dynamic.custom-{hover,keys,warm,first-press}` 区分输入和挂载。即使多送两次空帧，首次状态变化的当帧仍是基础色，下一帧采用当前状态，再次悬停则立即变色。
+
+显式 `TextLink.Theme` 对应调用方提供的状态样式。首个状态通过所在动画作用域先完成注册，再在后续帧读取目标的最新状态，期间释放、隐藏或移除不会重放过时的交互。输入、焦点和点击仍走原生事件，隐式样式保持原有伪类更新时机。Avalonia 12.1.5 的 `StyledElement.OnControlThemeChanged` 会移除旧主题。Span 没有自己的 Measure，已挂载时显式应用新主题，清除后也重新解析隐式主题。回退可恢复同步更新及只在挂载前设置显式主题的用法。
+
+### 连续下划线（本轮授权）
+
+固定 Core `SkikoParagraphBuilder.toSkDecorationStyle` 明确关闭断线，Avalonia 12.1.5 的 `TextDecoration.Draw` 会对下划线按字形求交并绕开下伸部。标准实线在基线对齐的 Material 段落中使用原生塑形结果、背景、前景、笔宽及基线，连续画一次，避免叠加产生更深的半透明色。带自定义画笔、偏移、虚线或其他装饰的文字仍交给原生绘制。回退可恢复直接调用 `TextLine.Draw`。像素用例为 `MaterialUnderlineCrossesDescendersAndPaintsTheTranslucentLineOnce`。

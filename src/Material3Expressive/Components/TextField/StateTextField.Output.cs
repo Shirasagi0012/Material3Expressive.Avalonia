@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
@@ -25,7 +26,10 @@ public partial class StateTextField
         set => SetValue(OutputTransformationProperty, value);
     }
 
+    internal bool HasFormattedOutput => OutputTransformation is not null || !EditingState.TextStyles.IsEmpty;
+
     private string? _outputSource;
+    private ImmutableArray<TextFieldStyleRange> _outputStyles;
     private Action<TextFieldBuffer>? _formatter;
     private TextSelection _outputSelection;
     private FormattedTextOutput _output;
@@ -46,15 +50,22 @@ public partial class StateTextField
 
     internal FormattedTextOutput FormatOutput(string source, TextSelection selection)
     {
-        var formatter = OutputTransformation!;
+        var formatter = OutputTransformation;
+        var state = EditingState;
+        var styles = state.TextStyles;
         selection = new(Math.Clamp(selection.Start, 0, source.Length), Math.Clamp(selection.End, 0, source.Length));
-        if (_outputSource == source && _outputSelection == selection && _formatter == formatter) return _output;
+        if (_outputSource == source && _outputSelection == selection && _formatter == formatter && _outputStyles == styles)
+            return _output;
+        // IME preedit and native proposals can reach the presenter before the state changes.
+        // Project their spans on a copy, leaving both the draft and output offsets untouched.
+        var projected = styles.IsEmpty || source == state.Text ? styles : state.NativeEditBuffer(source, selection).Styles;
         var map = new OutputOffsetMapping();
-        var buffer = new TextFieldBuffer(source, selection, map);
-        try { formatter(buffer); }
+        var buffer = new TextFieldBuffer(source, selection, map, projected);
+        try { formatter?.Invoke(buffer); }
         finally { buffer.FinishOutput(); }
-        _output = new(buffer.ToString(), buffer.Changes.Count == 0 ? new OutputOffsetMapping() : map, buffer.OutputStyles);
+        _output = new(buffer.ToString(), map, buffer.OutputStyles);
         _outputSource = source;
+        _outputStyles = styles;
         _formatter = formatter;
         _outputSelection = selection;
         return _output;
@@ -80,6 +91,8 @@ public partial class StateTextField
     private void InvalidateOutput()
     {
         _outputSource = null;
+        _outputStyles = default;
+        _output = default;
         _formatter = null;
         _anchorAtEnd = _cursorAtEnd = false;
         this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
@@ -143,7 +156,7 @@ public partial class StateTextField
         }
         else if (selection != target)
         {
-            var buffer = new TextFieldBuffer(EditingState.Text, selection) { Selection = target };
+            var buffer = new TextFieldBuffer(EditingState) { Selection = target };
             CommitUserEdit(buffer);
             if (EditingState.Selection == selection)
             {

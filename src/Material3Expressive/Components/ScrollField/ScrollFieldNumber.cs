@@ -14,8 +14,6 @@ namespace Material3Expressive.Components;
 /// <summary>The animated, localized numeric item used by <see cref="ScrollField"/>.</summary>
 public sealed class ScrollFieldNumber : MaterialTextBlock
 {
-    public ScrollFieldNumber() => TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
-
     protected override void RenderTextLayout(DrawingContext context, Point origin)
     {
         // GlyphRunImpl estimates ink at unscaled size with subpixel edging.

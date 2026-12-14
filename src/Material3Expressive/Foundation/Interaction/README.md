@@ -68,16 +68,23 @@ Slider / RangeSlider 由拇指核心尺寸向外预留焦点环，并在轨道�
 ## 选择项的键盘激活
 
 按[反馈与激活的职责划分](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)，
-`MaterialInteractionController` 只观察物理按键并维护反馈。五种导航项、`Tab` 和
-`SegmentedButton` 各自持有一个 [SelectableKeyActivation](SelectableKeyActivation.cs) 字段，
-直接在按键重写中调用它。原生 Button 按下 Enter 就会点击，因此这些控件借用 Space 路径维护
-`IsPressed`，在转发期间抑制原生点击，匹配的键释放且仍聚焦、可用时才调用自己的 `OnClick`。
-失焦、卸载和禁用时的取消条件仍由各控件决定。
+`MaterialInteractionController` 只观察物理按键并维护反馈。五种导航项、`Tab`、`SegmentedButton`、`ClickableSurface` 和行内链接的焦点目标各自持有
+[SelectableKeyActivation](SelectableKeyActivation.cs)。原生 Button 按下 Enter 就会点击，这些控件借用 Space 路径维护
+`IsPressed`，在转发期间抑制原生点击，由各自的 `OnClick` 执行命令或选择。普通 Button 保留原生行为。
 
-现有选择项只记住第一个激活键，释放任一激活键就清空记录。固定版本 Compose 的
-`Clickable.kt` 按键码分别跟踪，这是同时按住 Enter 和 Space 时的既有差异。
-`ClickableSurface` 有独立的多键处理，普通 Button 保留原生行为。交错按键和失焦由
-[SelectableKeyActivationTests](../../../../tests/Material3Expressive.Tests/SelectableKeyActivationTests.cs) 覆盖。
+### 交错按键迁移（本轮授权）
+
+原先选择项只记住第一个激活键，释放任一激活键就会清空记录。链接也只能保留一个键。
+固定两仓 `Clickable.kt` 的 `currentKeyPressInteractions` 按键码记录，桌面 `text-link.dynamic.custom-keys`
+先后释放 Enter 和空格产生两次激活。现在按下首键进入按压，释放最后一个键才退出。
+每个匹配释放在仍聚焦、可用时执行一次，重复按下和无匹配释放都不增加次数。
+失焦、禁用和控件特有的换源、拆卸取消路径仍然生效。
+
+依赖旧遗漏的应用应对业务命令做幂等保护，按交互需求更新 CanExecute。需要回退时可恢复选择项的单键实现和
+Surface 原有的多键实现，同时恢复链接单键处理。回退会重新丢失部分激活。
+[选择项回归](../../../../tests/Material3Expressive.Tests/SelectableKeyActivationTests.cs)、
+[Surface 回归](../../../../tests/Material3Expressive.Tests/InteractiveSurfaceTests.cs) 和
+[链接回归](../../../../tests/Material3Expressive.Tests/TextLinkTests.cs) 分别覆盖触发、取消与可见按压状态。
 
 ## 验证入口
 

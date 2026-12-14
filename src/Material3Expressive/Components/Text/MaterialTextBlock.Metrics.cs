@@ -12,7 +12,7 @@ public partial class MaterialTextBlock
     public static readonly StyledProperty<bool> UseNativeLineMetricsProperty =
         AvaloniaProperty.Register<MaterialTextBlock, bool>(nameof(UseNativeLineMetrics));
 
-    /// <summary>Preserve Avalonia's original line heights and baselines, including leading at both edges.</summary>
+    /// <summary>Preserve Avalonia's line heights, baselines and native character ellipsis placement.</summary>
     public bool UseNativeLineMetrics
     {
         get => GetValue(UseNativeLineMetricsProperty);
@@ -21,11 +21,7 @@ public partial class MaterialTextBlock
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
     private bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
-    private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline)
-    {
-        public double Bottom => Top + Height;
-    }
-    private LineBox[]? _boxes;
+    private ParagraphLine[]? _boxes;
     private double _minLinesOffset;
     private (double First, double Last)? DisplayBaselines => _boxes is { Length: > 0 } lines
         ? (lines[0].Baseline, lines[^1].Top + lines[^1].Baseline) : null;
@@ -45,24 +41,35 @@ public partial class MaterialTextBlock
         {
             // Like SkikoParagraph, impose MaxLines first. Clip is a paint constraint.
             _constraint = original.WithHeight(double.PositiveInfinity);
-            var layout = base.CreateTextLayout(text);
             var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+            var trimming = TextTrimming == TextTrimming.CharacterEllipsis
+                ? new ParagraphEllipsis(GetMaxSizeFromConstraint().Width)
+                : TextTrimming;
+            var layout = Format();
             var overrides = !empty && _textRuns is not { Count: > 0 } && text is not null
                 ? FallbackWeights.Resolve(layout, text, null, typeface, [])
                 : null;
             if (overrides is not null)
             {
                 layout.Dispose();
-                layout = LayoutWithFallback();
+                layout = Format(overrides);
             }
-            TextLayout LayoutWithFallback()
+
+            TextLayout Format(IReadOnlyList<Avalonia.Utilities.ValueSpan<TextRunProperties>>? styles = null)
             {
+                if (styles is null && trimming == TextTrimming) return base.CreateTextLayout(text);
                 var size = GetMaxSizeFromConstraint();
-                return new TextLayout(text, typeface, FontSize, Foreground,
-                    IsMeasureValid ? TextAlignment : TextAlignment.Left, TextWrapping, TextTrimming,
-                    TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
-                    FontFeatures, overrides);
+                var alignment = IsMeasureValid ? TextAlignment : TextAlignment.Left;
+                if (_textRuns is not { Count: > 0 })
+                    return new TextLayout(text, typeface, FontSize, Foreground, alignment, TextWrapping, trimming,
+                        TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
+                        FontFeatures, styles);
+                var defaults = new GenericTextRunProperties(typeface, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
+                var paragraph = new GenericTextParagraphProperties(FlowDirection, alignment, true, false,
+                    defaults, TextWrapping, LineHeight, 0, LetterSpacing);
+                return new TextLayout(new InlinesTextSource(_textRuns), paragraph, trimming, size.Width, size.Height, MaxLines);
             }
+
             var boxes = MeasureLines(layout, scale, empty);
             if (boxes is null && double.IsFinite(original.Height))
             {
@@ -76,7 +83,7 @@ public partial class MaterialTextBlock
                 // Let Avalonia collapse its own last visible line at the equivalent native boundary.
                 _constraint = original.WithHeight(boxes[count].NativeTop);
                 layout.Dispose();
-                layout = overrides is null ? base.CreateTextLayout(text) : LayoutWithFallback();
+                layout = Format(overrides);
                 boxes = MeasureLines(layout, scale, empty);
             }
             _boxes = boxes;
@@ -85,94 +92,18 @@ public partial class MaterialTextBlock
         finally { _constraint = original; }
     }
 
-    private LineBox[]? MeasureLines(TextLayout layout, float scale, bool empty)
-    {
-        if (UseNativeLineMetrics || LineSpacing != 0 || layout.TextLines.Count == 0) return null;
-        var centered = Centered;
-        var requested = (float)LineHeight * scale;
-        var boxes = new LineBox[layout.TextLines.Count];
-        // SkParagraph seeds each untrimmed line with the paragraph's default
-        // face. A fallback run can raise its ascent without lowering its descent.
-        // The seed distributes leading from the rounded natural font height,
-        // while actual shaped runs use their unrounded metrics.
-        var defaultSize = (float)FontSize * scale;
-        var primary = SkiaTypefaceMetrics.For(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch).GlyphTypeface);
-        var defaultA = (float)primary.Ascent * defaultSize;
-        var defaultD = (float)primary.Descent * defaultSize;
-        var centeredHeight = centered && requested > defaultSize && float.IsFinite(requested);
-        var extra = centeredHeight
-            ? (requested - MathF.Floor(defaultA + defaultD + (float)primary.Leading * defaultSize + .5f)) / 2
-            : 0;
-
-        double nativeTop = 0, top = 0;
-        for (var i = 0; i < boxes.Length; i++)
-        {
-            var line = layout.TextLines[i];
-            var ascent = centeredHeight && defaultA > 0 ? defaultA + extra : 0;
-            var descent = centeredHeight && defaultA > 0 ? defaultD + extra : 0;
-            var found = false;
-            foreach (var run in line.TextRuns)
-            {
-                if (run is ShapedTextRun glyphs)
-                {
-                    var buffer = glyphs.ShapedBuffer;
-                    if (!Include(SkiaTypefaceMetrics.For(buffer.GlyphTypeface), (float)buffer.FontRenderingEmSize * scale))
-                        return null;
-                    found = true;
-                }
-                else if (run is DrawableTextRun) return null;
-            }
-            if (!found && !Include(primary, defaultSize)) return null;
-
-            var height = Math.Floor((double)ascent + descent + .5);
-            // Empty paragraphs expose alphabeticBaseline without rounding.
-            var baseline = empty ? defaultA + extra : (float)(height - descent);
-            // SkParagraph draws at the rounded alphabetic baseline. Its public
-            // line metric is rounded height minus descent, which can differ by a pixel.
-            var drawBaseline = centeredHeight ? MathUtils.RoundToInt(ascent) : baseline;
-            boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale);
-            top += height / scale;
-            nativeTop += line.Height;
-
-            bool Include(SkiaTypefaceMetrics metrics, float size)
-            {
-                if (metrics.Ascent <= 0 || size <= 0) return false;
-                var a = (float)metrics.Ascent * size;
-                var d = (float)metrics.Descent * size;
-                var leading = (float)metrics.Leading * size;
-                var naturalA = a + leading / 2;
-                var naturalD = d + leading / 2;
-                var hasHeight = requested > 0 && float.IsFinite(requested);
-                var trim = !centered || !hasHeight || requested <= size;
-                float runA = naturalA, runD = naturalD;
-                if (hasHeight)
-                {
-                    var h = requested / size * size;
-                    if (centered)
-                    {
-                        var half = (h - a - d) / 2;
-                        runA = a + half;
-                        runD = d + half;
-                    }
-                    else
-                    {
-                        var multiplier = h / (a + d);
-                        runA = a * multiplier;
-                        runD = d * multiplier;
-                    }
-                }
-                ascent = Math.Max(ascent, trim && i == 0 ? naturalA : runA);
-                descent = Math.Max(descent, trim && i == boxes.Length - 1 ? naturalD : runD);
-                return true;
-            }
-        }
-        return boxes;
-    }
+    private ParagraphLine[]? MeasureLines(TextLayout layout, float scale, bool empty) =>
+        UseNativeLineMetrics || LineSpacing != 0 ? null : ParagraphLine.Measure(layout,
+            new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize, LineHeight, Centered, scale, empty);
 
     private Size MeasureParagraph(Size available)
     {
         var measured = base.MeasureOverride(available);
-        return _boxes is null ? measured : measured.WithHeight(measured.Height - TextLayout.Height + ParagraphHeight);
+        if (_boxes is null) return measured;
+        // Avalonia caches paragraph width before the vertical truncation pass.
+        if (TextTrimming == TextTrimming.CharacterEllipsis && TextLayout.TextLines[^1] is { HasCollapsed: true } last)
+            measured = measured.WithWidth(measured.Width + Math.Max(0, last.WidthIncludingTrailingWhitespace - TextLayout.WidthIncludingTrailingWhitespace));
+        return measured.WithHeight(measured.Height - TextLayout.Height + ParagraphHeight);
     }
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)
@@ -194,7 +125,45 @@ public partial class MaterialTextBlock
         {
             var line = TextLayout.TextLines[i];
             var box = _boxes[i];
-            line.Draw(context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
+            DrawLine(line, context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
+        }
+    }
+
+    // SkikoParagraphBuilder.toSkDecorationStyle sets gaps=false. Avalonia
+    // TextDecoration.Draw always skips ink. Reuse the original shaped glyphs
+    // and paint the standard underline exactly once, even for translucent text.
+    private static void DrawLine(TextLine line, DrawingContext context, Point origin)
+    {
+        static bool ContinuousUnderline(TextRun item) =>
+            item is ShapedTextRun { Properties.ForegroundBrush: not null, Properties.TextDecorations:
+                [{ Location: TextDecorationLocation.Underline, Stroke: null, StrokeThicknessUnit: TextDecorationUnit.FontRecommended,
+                   StrokeOffset: 0, StrokeDashArray: null, StrokeLineCap: PenLineCap.Flat }] };
+
+        if (!line.TextRuns.Any(ContinuousUnderline) ||
+            line.TextRuns.Any(r => r is DrawableTextRun && r.Properties?.BaselineAlignment != BaselineAlignment.Baseline))
+        {
+            line.Draw(context, origin);
+            return;
+        }
+        var x = origin.X + line.Start;
+        foreach (var item in line.TextRuns)
+        {
+            if (item is not DrawableTextRun run) continue;
+            var position = new Point(x, origin.Y + line.Baseline - run.Baseline);
+            if (run is ShapedTextRun text && ContinuousUnderline(text))
+            {
+                using var transform = context.PushTransform(Matrix.CreateTranslation(position));
+                var glyphs = text.GlyphRun;
+                var foreground = text.Properties.ForegroundBrush!;
+                if (text.Properties.BackgroundBrush is { } background)
+                    context.FillRectangle(background, glyphs.Bounds);
+                context.DrawGlyphRun(foreground, glyphs);
+                var start = glyphs.BaselineOrigin + new Point(0, text.TextMetrics.UnderlinePosition);
+                context.DrawLine(new Pen(foreground, text.TextMetrics.UnderlineThickness),
+                    start, start.WithX(start.X + glyphs.Metrics.Width));
+            }
+            else run.Draw(context, position);
+            x += run.Size.Width;
         }
     }
 

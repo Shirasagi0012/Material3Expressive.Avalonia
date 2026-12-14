@@ -1,0 +1,47 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input.TextInput;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Material3Expressive.Catalog;
+using Material3Expressive.Components;
+using Xunit;
+
+namespace Catalog.Tests;
+
+public class TextFieldDemoTests
+{
+    [AvaloniaFact]
+    public void SharedPreviewRestoresTheStyledDraftAndDirectedSelection()
+    {
+        var window = Assert.IsType<TextFieldDemo>(DemoWindows.CreateMainWindow(["--text-fields"]));
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var editor = window.FindControl<StateTextField>("StateEditor")!;
+            var preview = window.FindControl<StateTextField>("StatePreview")!;
+            var original = editor.EditingState;
+            Click("Bold selection");
+            Assert.Empty(original.TextStyles);
+            original.Edit(b => b.Selection = new(5, 0));
+            Click("Bold selection");
+            Click("Bold selection");
+            Click("Save draft");
+            Click("Replace draft and select all");
+            Assert.Empty(preview.EditingState.TextStyles);
+            Click("Restore saved draft");
+            Assert.NotSame(original, editor.EditingState);
+            Assert.Same(editor.EditingState, preview.EditingState);
+            Assert.Equal("Train itinerary", preview.Text);
+            Assert.Equal(new TextSelection(5, 0), preview.EditingState.Selection);
+            Assert.Equal(new TextFieldStyleRange(new() { FontWeight = FontWeight.Bold }, 0, 5),
+                Assert.Single(preview.EditingState.TextStyles));
+
+            void Click(string label) => window.GetLogicalDescendants().OfType<Button>()
+                .Single(b => Equals(b.Content, label)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        finally { window.Close(); }
+    }
+}

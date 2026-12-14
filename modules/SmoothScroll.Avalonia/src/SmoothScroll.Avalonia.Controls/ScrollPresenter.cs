@@ -158,6 +158,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private InteractionTracker? _interactionTracker;
     private InputElementInteractionSource? _interactionSource;
     private CompositionAnimationGroup? _animationGroup;
+    private Vector _contentOrigin;
     private bool _compositionUpdate;
     private bool _scaleChanged;
     private int? _requestId;
@@ -525,7 +526,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
 
         var rectangle = TransformTargetRectangle(
             targetRect.TransformToAABB(transform.Value),
-            child.Margin + Padding,
+            ContentInsets + ChildMargin,
             ZoomFactor);
         var viewport = new Rect(Offset.X, Offset.Y, Viewport.Width, Viewport.Height);
 
@@ -807,7 +808,8 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return result;
         }
 
-        var availableWithPadding = availableSize.Deflate(Padding);
+        var insets = ContentInsets;
+        var availableWithPadding = availableSize.Deflate(insets);
         var constraint = new Size(
             IsHorizontalMeasureInfinite ? double.PositiveInfinity : availableWithPadding.Width,
             IsVerticalMeasureInfinite ? double.PositiveInfinity : availableWithPadding.Height);
@@ -820,7 +822,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             UpdateSnapPoints();
         }
 
-        return Child.DesiredSize.Inflate(Padding).Constrain(availableSize);
+        return Child.DesiredSize.Inflate(insets).Constrain(availableSize);
     }
 
     /// <inheritdoc/>
@@ -846,32 +848,19 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         _arranging = true;
         try
         {
-            double width = 0;
-            double height = 0;
             UpdateComputedScrollMode(finalSize, useArrangedSize: false);
-            if (IsZoomEnabled)
-            {
-                width = (HorizontalContentAlignment == HorizontalAlignment.Stretch) ?
-                    Math.Max(Child!.DesiredSize.Inflate(Padding).Width, finalSize.Width) :
-                    finalSize.Width;
-                height = (VerticalContentAlignment == VerticalAlignment.Stretch) ?
-                    Math.Max(Child!.DesiredSize.Inflate(Padding).Height, finalSize.Height) :
-                    finalSize.Height;
-            }
-            else
-            {
-                width = CanHorizontallyScroll ? Math.Max(Child!.DesiredSize.Inflate(Padding).Width, finalSize.Width) : finalSize.Width;
-                height = CanVerticallyScroll ? Math.Max(Child!.DesiredSize.Inflate(Padding).Height, finalSize.Height) : finalSize.Height;
-            }
-
-            var size = new Size(width, height);
+            var desired = Child!.DesiredSize.Inflate(ContentInsets);
+            var expandWidth = IsZoomEnabled ? HorizontalContentAlignment == HorizontalAlignment.Stretch : CanHorizontallyScroll;
+            var expandHeight = IsZoomEnabled ? VerticalContentAlignment == VerticalAlignment.Stretch : CanVerticallyScroll;
+            var size = new Size(expandWidth ? Math.Max(desired.Width, finalSize.Width) : finalSize.Width,
+                expandHeight ? Math.Max(desired.Height, finalSize.Height) : finalSize.Height);
             var anchoring = GetAnchoringState();
             if (anchoring.ElementHorizontal || anchoring.ElementVertical)
                 EnsureAnchorElementSelection(anchoring.ElementHorizontal, anchoring.ElementVertical);
             else
                 ResetAnchorElement();
 
-            _ = ArrangeOverrideImpl(size, GetArrangeOffset());
+            var origin = ArrangePhysicalContent(size);
             var anchoredOffset = Offset + TrackAnchor(anchoring.ElementHorizontal, anchoring.ElementVertical);
 
             UpdateComputedScrollMode(finalSize, useArrangedSize: true);
@@ -897,10 +886,10 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             if (!Offset.NearlyEquals(targetOffset))
             {
                 ApplyAnchoredOffset(targetOffset, scrollableArea);
-                _ = ArrangeOverrideImpl(size, GetArrangeOffset());
+                origin = ArrangePhysicalContent(size);
             }
 
-            SynchronizeCompositionVisualBeforeFirstAnimation();
+            SynchronizeCompositionAfterArrange(origin);
             SynchronizeScrollViewOwner(ScrollChangeSource.Layout);
         }
         finally
@@ -992,7 +981,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private void UpdateComputedScrollMode(Size finalSize, bool useArrangedSize)
     {
         var childSize = useArrangedSize ? Child!.Bounds.Size : Child!.DesiredSize;
-        var contentSize = useArrangedSize ? childSize.Inflate(Child.Margin + Padding) : childSize.Inflate(Padding);
+        var contentSize = childSize.Inflate(useArrangedSize ? ChildMargin + ContentInsets : ContentInsets);
         var scale = IsZoomEnabled ? ZoomFactor : 1;
         var scaledContentSize = new Size(contentSize.Width * scale, contentSize.Height * scale);
         UpdateCanScroll(
@@ -1089,11 +1078,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
             finally { _compositionUpdate = previousCompositionUpdate; }
         }
-        else if (change.Property == PaddingProperty)
-        {
-            ClearScrollAnimation(GetCompositionVisual());
-            EnsureScrollAnimation();
-        }
         else if (change.Property == CanVerticallyScrollProperty ||
                  change.Property == CanHorizontallyScrollProperty)
         {
@@ -1173,6 +1157,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             compositionVisual?.ImplicitAnimations = null;
         }
 
+        _contentOrigin = default;
         OnChildChanged(e.NewValue as Control);
         if (e.NewValue is Control newChild)
             newChild.AttachedToVisualTree += ChildAttachedToVisualTree;
@@ -1858,15 +1843,24 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         if (Child is not { } child)
             return default;
 
-        var childMargin = child.Margin + Padding;
-        if (child.UseLayoutRounding)
-        {
-            var layoutScale = LayoutHelper.GetLayoutScale(child);
-            childMargin = LayoutHelper.RoundLayoutThickness(childMargin, layoutScale);
-        }
-
-        return child.Bounds.Size.Inflate(childMargin);
+        return child.Bounds.Size.Inflate(ChildMargin + ContentInsets);
     }
+
+    // ContentPresenter rounds the two insets and Layoutable rounds the
+    // child's margin independently. Keep measure, extent and placement in sync.
+    internal Thickness ContentInsets
+    {
+        get
+        {
+            if (!UseLayoutRounding) return Padding + BorderThickness;
+            var scale = LayoutHelper.GetLayoutScale(this);
+            return LayoutHelper.RoundLayoutThickness(Padding, scale) + LayoutHelper.RoundLayoutThickness(BorderThickness, scale);
+        }
+    }
+
+    private Thickness ChildMargin => Child is not { } child ? default : child.UseLayoutRounding
+        ? LayoutHelper.RoundLayoutThickness(child.Margin, LayoutHelper.GetLayoutScale(child))
+        : child.Margin;
 
     /// <summary>
     /// Gets the horizontal content alignment ratio used by scroll geometry calculations.
@@ -1952,13 +1946,14 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private CompositionAnimationGroup CreateScrollAnimationGroup(CompositionVisual compositionVisual)
     {
         var scrollAnimation = compositionVisual.Compositor.CreateExpressionAnimation();
+        // The visual adds its layout offset to Translation. Cancel it explicitly,
+        // including on versions that parse equal-precedence operators differently.
         scrollAnimation.Expression =
-            "Vector3(Margin.X, Margin.Y, 0) - Vector3(Tracker.Position.X, Tracker.Position.Y, Tracker.Position.Z) + Vector3(this.Target.Offset.X, this.Target.Offset.Y, this.Target.Offset.Z)";
+            "Vector3(Origin.X, Origin.Y, 0) - (Vector3(Tracker.Position.X, Tracker.Position.Y, Tracker.Position.Z) + Vector3(this.Target.Offset.X, this.Target.Offset.Y, this.Target.Offset.Z))";
         scrollAnimation.Target = "Translation";
         scrollAnimation.SetReferenceParameter("Tracker", _interactionTracker!);
 
-        var margin = Child!.Margin + Padding;
-        scrollAnimation.SetVector2Parameter("Margin", new Vector2((float)margin.Left, (float)margin.Top));
+        scrollAnimation.SetVector2Parameter("Origin", new Vector2((float)_contentOrigin.X, (float)_contentOrigin.Y));
 
         var scaleAnimation = compositionVisual.Compositor.CreateExpressionAnimation();
         scaleAnimation.Expression = "Vector3(Tracker.Scale, Tracker.Scale, Tracker.Scale)";
@@ -1971,16 +1966,30 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         return animationGroup;
     }
 
-    private void SynchronizeCompositionVisualBeforeFirstAnimation()
+    // ScrollView puts underflow alignment in the tracker bounds. ScrollViewer
+    // arranges it in layout, outside its zero-based scroll range.
+    internal virtual Vector ArrangePhysicalContent(Size size)
     {
-        if (Child is null)
-            return;
+        _ = ArrangeOverrideImpl(size, GetArrangeOffset());
+        var margin = ChildMargin + ContentInsets;
+        return new Vector(margin.Left, margin.Top);
+    }
 
-        var compositionVisual = ElementComposition.GetElementVisual(Child);
-        if (compositionVisual is null || _animationGroup is not null)
-            return;
+    private void SynchronizeCompositionAfterArrange(Vector origin)
+    {
+        if (_animationGroup is not null && _contentOrigin.NearlyEquals(origin)) return;
+        _contentOrigin = origin;
 
-        SynchronizeCompositionVisual(compositionVisual);
+        if (GetCompositionVisual() is not { } visual) return;
+        if (_animationGroup is null)
+            SynchronizeCompositionVisual(visual);
+        else
+        {
+            // Geometry changed. Keep the live tracker and replace only the
+            // expression parameters captured for the previous layout.
+            ClearScrollAnimation(visual);
+            EnsureScrollAnimation();
+        }
     }
 
     private void SynchronizeCompositionVisual(CompositionVisual compositionVisual)
@@ -1993,12 +2002,11 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         var scale = _interactionTracker?.Scale ?? ZoomFactor;
 
         var visualScale = new Vector3D(scale, scale, scale);
-        var margin = Child!.Margin + Padding;
         var offset = compositionVisual.Offset;
         var translation = new Vector3D(
-            margin.Left - position.X + offset.X,
-            margin.Top - position.Y + offset.Y,
-            offset.Z - position.Z);
+            _contentOrigin.X - (position.X + offset.X),
+            _contentOrigin.Y - (position.Y + offset.Y),
+            -(position.Z + offset.Z));
 
         compositionVisual.Scale = visualScale;
         compositionVisual.Translation = translation;

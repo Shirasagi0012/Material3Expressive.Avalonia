@@ -144,6 +144,8 @@
 - **适用范围与影响**：共享控制器的按键反馈接入遵循上述职责；普通按钮保留原生激活时机，空格键遵循原生点击模式。
 - **确认依据**：2026-10-03 维护者要求移除共享控制器中非必要的按键拦截处理。
 
+本轮授权修订自管按键控件的多键行为。保留各自的激活动作，共用与固定 `AbstractClickableNode` 一致的匹配和取消规则。原生 Button 和反馈控制器的职责不变。[证据、影响和回退](../src/Material3Expressive/Foundation/Interaction/README.md#交错按键迁移本轮授权)
+
 ---
 
 ### 悬停重检（本轮授权）
@@ -437,7 +439,11 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 
 ## 43. 状态式文本输入的输出区段样式
 
-维护者批准 Filled、Outlined 及 Search 在 `OutputTransformation` 内共用 `TextFieldBuffer.AddStyle(TextFieldSpanStyle style, int start, int end)`。支持可空字重与纯色前景，区段使用显示文本的 UTF-16 下标。样式属于每次格式化的结果，草稿和撤销历史只保存源文本。
+维护者批准 Filled、Outlined 及 Search 在 `OutputTransformation` 内共用 `TextFieldBuffer.AddStyle(TextFieldSpanStyle style, int start, int end)`。支持可空字重与纯色前景，区段使用显示文本的 UTF-16 下标。在输出回调中添加的样式只属于本次格式化结果。
+
+本轮授权扩展到 `TextFieldState.Edit` 和普通状态框的输入过滤器。旧限制保护了临时输出，但固定 Foundation 两仓均启用字符样式，且桌面制品实测可保存恢复。
+当前草稿保存源区间，历史按固定桌面继续重放文字与选区。密码提案仍禁止样式，避免改变揭示判据。
+旧快照默认无样式，降级应用应保留含新字段的原件。详见[状态与回退](../src/Material3Expressive/Components/TextField/INTERNALS.md#草稿字符样式本轮授权)。
 
 带有效区段的转换按源选区复制和剪切，并向自动化 Value 提供源文本。既有无样式转换继续导出显示值。固定桌面 Core 的复制取显示选区，项目选择使带样式的预订编号可直接用于应用绑定、剪贴板和自动化。边界规则与上下游依据见 [TextField 的实现记录](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式)。
 
@@ -529,7 +535,7 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 
 [FallbackWeights](../src/Material3Expressive/Foundation/Typography/FallbackWeights.cs) 复用原编辑器基于可见区间纠正字形的处理。保留显示字符串、覆盖样式和实际字体家族，只有系统字体向 Skia 请求匹配的物理字重。内嵌字体由各自集合处理，普通纯文本也能按同样的规则重排。外部调用方可显式指定所需字体家族和物理字重。需要保留原生 `MaterialTextBlock` 排版时用 `UseNativeLineMetrics`。回退此批恢复原编辑器专用解析和原生回退规则。
 
-固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。数字启用该选项并将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
+固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。灰度抗锯齿现由 [MaterialTextBlock](../src/Material3Expressive/Components/Text/INTERNALS.md#文字渲染本轮授权) 在构造时统一设置。数字额外将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
 
 ## 53. Pager 的自动位置保存（本轮授权）
 
@@ -541,7 +547,9 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 
 之前用控件自身的 `MaterialText.Style` 区分指定排版角色和独立行高。固定 `Button.kt`、`ToggleButton.kt` 经 `ProvideContentColorTextStyle` 为后代提供同一角色。原本地标签可以继承 24 DIP 行高，但会裁掉行距。中文时段标签的 4 倍图在固定桌面端需要 24.5 DIP，原本地排版只保留 20.25 DIP。
 
-[MaterialText](../src/Material3Expressive/Foundation/Typography/MaterialText.cs) 将角色所指定的行高一并传递。只有与生效行高相同的投影才参与居中策略。控件的独立设置、重新挂载和继承撤销仍由原生优先级处理。自动按钮标签沿用普通文字的裁剪、回退和基线。回退可恢复原生标签及本地样式判定。按需保留原生行高见[文字迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。
+[MaterialText](../src/Material3Expressive/Foundation/Typography/MaterialText.cs) 将角色所指定的行高一并传递。普通文字只有与生效行高相同的投影才参与居中策略。控件的独立设置、重新挂载和继承撤销仍由原生优先级处理。自动按钮标签沿用普通文字的裁剪、回退和基线。回退可恢复原生标签及本地样式判定。按需保留原生行高见[文字迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。
+
+本轮授权将同一段落算法用于 [独立行高的编辑器](../src/Material3Expressive/Components/TextField/INTERNALS.md#独立行高与编辑行本轮授权)。状态字段和安全字段以行高投影是否存在区别直接构造的新样式和对输入角色的局部修改。保持原生文字输入与源索引。旧应用可[恢复角色行距](../src/Material3Expressive/Components/TextField/README.md#独立行高迁移本轮授权)。
 
 ## 55. 分页和日历的触控板平移（本轮授权）
 

@@ -14,6 +14,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
@@ -441,13 +442,107 @@ public sealed class SecureTextObfuscationTests
         scene.Advance(1500); Assert.Equal("•", scene.Display);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CommittedInputAfterASurrogate_OnlyShowsTheInsertedUnit(bool filtered)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        if (filtered) field.InputTransformation = TextFieldInputTransformation.MaxLength(12);
+        field.Text = "😀ab";
+        field.CaretIndex = 2;
+        scene.Type("x");
+        Assert.Equal("😀xab", field.Text);
+        Assert.Equal("•x••", scene.Display);
+        var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        Assert.Equal("••x••", string.Concat(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns)
+            .Select(run => run.Text.ToString())));
+        scene.Advance(1500);
+        Assert.Equal("••••", scene.Display);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProgramReplacement_CannotBorrowAUserReveal(bool useState)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        if (useState) field.EditingState = new TextFieldState();
+        scene.Type("x");
+        Assert.Equal("x", scene.Display);
+        if (field.EditingState is { } state) state.SetTextAndPlaceCursorAtEnd("new");
+        else field.Text = "new";
+        Assert.Equal("•••", scene.Display);
+        var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        Assert.All(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns),
+            run => Assert.All(run.Text.ToString(), ch => Assert.Equal('•', ch)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReentrantEditingStateChange_DoesNotAuthorizeDisplayOfTheReplacement(bool filtered)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.EditingState = new TextFieldState();
+        if (filtered) field.InputTransformation = TextFieldInputTransformation.MaxLength(6);
+        var next = new TextFieldState("yz", new(2, 0));
+        field.TextChanging += (_, _) =>
+        {
+            if (field.Text == "x") field.EditingState = next;
+        };
+        scene.Type("x");
+        Assert.Same(next, field.EditingState);
+        Assert.Equal("yz", field.Text);
+        Assert.Equal("••", scene.Display);
+        Assert.Equal(new TextSelection(2, 0), new(field.SelectionStart, field.SelectionEnd));
+        Assert.Equal(new TextSelection(2, 0), next.Selection);
+        Assert.False(next.UndoState.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public void NativeUndoOfAReplacement_CannotRevealThePreviousCharacter()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.Text = "a";
+        field.SelectAll();
+        scene.Type("b");
+        Assert.Equal("b", scene.Display);
+        scene.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.None, null);
+        scene.Window.KeyRelease(Key.Z, RawInputModifiers.Control, PhysicalKey.None, null);
+        Assert.Equal("a", field.Text);
+        Assert.Equal("•", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public void ClearingStateInsideTextChanging_PreventsNativeUndoIntoTheOldAccount()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.EditingState = new TextFieldState("a");
+        field.TextChanging += (_, _) =>
+        {
+            if (field.Text == "ab") field.EditingState = null;
+        };
+        scene.Type("b");
+        Assert.Null(field.EditingState);
+        Assert.Empty(field.Text!);
+        field.Undo();
+        Assert.Empty(field.Text!);
+        Assert.Empty(scene.Display);
+    }
+
     [AvaloniaFact]
     public void UserEditsAndProgramWritesHaveDistinctRevealSemantics()
     {
         using var scene = new Scene();
         scene.Type("ab"); Assert.Equal("••", scene.Display);
         scene.Type("c"); Assert.Equal("••c", scene.Display);
-        scene.Field.Text = "xyz"; Assert.Equal("••z", scene.Display);
+        scene.Field.Text = "xyz"; Assert.Equal("•••", scene.Display);
         scene.Field.CaretIndex = 3;
         scene.Window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.None, null);
         scene.Window.KeyRelease(Key.Back, RawInputModifiers.None, PhysicalKey.None, null);
@@ -465,6 +560,40 @@ public sealed class SecureTextObfuscationTests
         scene.Field.TextObfuscationMode = mode;
         scene.Field.RevealPassword = true;
         scene.Type("a"); scene.Type("b"); Assert.Equal(display, scene.Display);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit(bool preedit)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        TextInputMethodClient? client = null;
+        if (preedit)
+        {
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            client = request.Client!;
+            client.SetPreeditText("a");
+        }
+        else scene.Type("a");
+        Assert.Equal("a", scene.Display);
+        var scope = AnimationScope.Get(field);
+        var ending = scope.Diagnostics.EndAsync();
+        var atEnd = scene.Display;
+        await ending;
+        Assert.Equal("•", atEnd);
+        Assert.Equal("•", scene.Display);
+        Assert.True(field.IsFocused);
+        client?.SetPreeditText(null);
+        scene.Type("b");
+        Assert.NotSame(scope, AnimationScope.Get(field));
+        var prefix = preedit ? "" : "•";
+        scene.Advance(1499);
+        Assert.Equal(prefix + "b", scene.Display);
+        scene.Advance(1);
+        Assert.Equal(prefix + "•", scene.Display);
     }
 
     [AvaloniaFact]

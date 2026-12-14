@@ -18,7 +18,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false)
+@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false, val roboto: Boolean = false)
 
 internal fun editorSemantics(node: Any): SemanticsConfiguration? {
     val own = cachedSemantics(node)
@@ -71,18 +71,14 @@ class StateTextFieldCases {
         var focused = false
         ComposeHost(writer, 360, 144, platform).use { host ->
             host.mount {
-                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
+                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive(),
+                    typography = if (c.roboto) Typography(fontFamily = CaseDefaults.font(writer)) else MaterialTheme.typography) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                         val modifier = (if (c.output) probe.modifier() else Modifier).width(280.dp).focusRequester(requester).onFocusChanged { focused = it.isFocused }
                         if (c.outlined) OutlinedTextField(state = state, inputTransformation = filter, outputTransformation = output, modifier = modifier, lineLimits = TextFieldLineLimits.SingleLine)
                         else TextField(state = state, inputTransformation = filter, outputTransformation = output, modifier = modifier, lineLimits = TextFieldLineLimits.SingleLine)
                     }
                 }
-            }
-            fun type(character: Char) {
-                val key = java.awt.event.KeyEvent(java.awt.Canvas(), java.awt.event.KeyEvent.KEY_TYPED,
-                    1000 + host.timeUs / 1000, 0, java.awt.event.KeyEvent.VK_UNDEFINED, character)
-                host.scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = character.code, nativeEvent = key))
             }
             for (frame in 0..32) {
                 val time = frame * 16000L
@@ -100,7 +96,7 @@ class StateTextFieldCases {
                         host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isShiftPressed = frame == 16, isCtrlPressed = frame == 24))
                         host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isShiftPressed = frame == 16, isCtrlPressed = frame == 24))
                     }
-                    20 -> type('7')
+                    20 -> host.typeCharacter('7')
                 } else if (c.replaceOutput) when (frame) {
                     2 -> requester.requestFocus()
                     4 -> { state.setTextAndPlaceCursorAtEnd("01234567"); state.edit { selection = TextRange(0) } }
@@ -119,7 +115,7 @@ class StateTextFieldCases {
                         host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isShiftPressed = frame == 12))
                         host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isShiftPressed = frame == 12))
                     }
-                    16 -> type('X')
+                    16 -> host.typeCharacter('X')
                     24, 28 -> {
                         val point = Offset(if (frame == 24) 86f else 100f, 72f)
                         host.input("move", point); host.input("down", point); host.input("up", point)
@@ -136,24 +132,24 @@ class StateTextFieldCases {
                     8 -> state.edit { insert(0, "!"); insert(length, "?"); replace(2, length - 1, "xy"); record(this) }
                     10 -> state.edit { delete(0, length); revertAllChanges(); record(this) }
                     12 -> { state.setTextAndSelectAll("aaaa"); state.edit { selection = TextRange(1, 2) } }
-                    16 -> type('a')
+                    16 -> host.typeCharacter('a')
                     20 -> { host.scene.sendKeyEvent(KeyEvent(Key.Backspace, KeyEventType.KeyDown))
                         host.scene.sendKeyEvent(KeyEvent(Key.Backspace, KeyEventType.KeyUp)) }
                 } else if (c.filter) when (frame) {
                     2 -> requester.requestFocus()
                     4 -> state.setTextAndSelectAll("abcde")
-                    6, 12, 16 -> type('k')
-                    8, 20 -> type('!')
-                    10 -> type('3')
-                    18 -> type('f')
+                    6, 12, 16 -> host.typeCharacter('k')
+                    8, 20 -> host.typeCharacter('!')
+                    10 -> host.typeCharacter('3')
+                    18 -> host.typeCharacter('f')
                     22 -> state.setTextAndSelectAll("raw-over-limit")
-                    24 -> type('z')
+                    24 -> host.typeCharacter('z')
                     26 -> filter = null
-                    28 -> type('!')
+                    28 -> host.typeCharacter('!')
                 } else when (frame) {
                     2 -> requester.requestFocus()
                     4 -> state.edit { insert(0, "["); append("]"); selection = TextRange(5, 2) }
-                    6 -> type('Q')
+                    6 -> host.typeCharacter('Q')
                     8 -> state.setTextAndSelectAll("two")
                     10 -> state.edit { delete(0, 2); revertAllChanges() }
                     12 -> state.clearText()

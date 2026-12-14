@@ -1,7 +1,9 @@
 using Avalonia.Controls.Presenters;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
@@ -19,6 +21,15 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 {
     protected override Type StyleKeyOverride => typeof(TextPresenter);
     internal void RefreshDisplay() => InvalidateTextLayout();
+
+    // A field keeps its role's line-height policy when local font values change.
+    // A standalone TextStyle has no projected role and trims the outer leading.
+    internal bool TrimsLineHeight => DrawsEditingVisuals && LineHeight > 0 && double.IsFinite(LineHeight)
+        && !double.IsFinite(GetValue(MaterialText.ProjectedLineHeightProperty));
+    internal bool IsDisplayEmpty => TemplatedParent is StateTextField { HasFormattedOutput: true }
+        && (PasswordChar == default || RevealPassword) ? _displayedText.Length == 0
+        : string.IsNullOrEmpty(Text) && string.IsNullOrEmpty(PreeditText);
+
     internal string DisplayedText { get { _ = TextLayout; return _displayedText; } }
     private string _displayedText = string.Empty;
     private TextFieldState? _projectionState;
@@ -30,6 +41,14 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         if (change.Property == PreeditTextProperty && TemplatedParent is IPasswordProjection owner)
             owner.PreeditChanged(PreeditText);
         base.OnPropertyChanged(change);
+        if (change.Property == MaterialText.ProjectedLineHeightProperty) RefreshDisplay();
+        if (change.Property == TemplatedParentProperty || change.Property == EditorSelectionBrushProperty ||
+            change.Property == EditorCaretBrushProperty)
+        {
+            SetCurrentValue(SelectionBrushProperty, DrawsEditingVisuals ? null : EditorSelectionBrush);
+            SetCurrentValue(CaretBrushProperty, DrawsEditingVisuals && EditorCaretBrush is not null
+                ? Brushes.Transparent : EditorCaretBrush);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -39,11 +58,30 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         base.OnDetachedFromVisualTree(e);
     }
 
+    protected override void ArrangeCore(Avalonia.Rect finalRect)
+    {
+        // TextFieldImpl wraps the editor in MinTextLineHeight.wrapContentHeight.
+        // Align its actual box so the caret, IME and hit testing share the same origin.
+        if (DrawsEditingVisuals && VerticalAlignment == VerticalAlignment.Center && DesiredSize.Height < finalRect.Height)
+        {
+            var offset = MathUtils.CenterOffset(finalRect.Height, DesiredSize.Height, LayoutHelper.GetLayoutScale(this));
+            finalRect = finalRect.WithY(finalRect.Y + offset).WithHeight(DesiredSize.Height);
+        }
+        base.ArrangeCore(finalRect);
+    }
+
     protected override TextLayout CreateTextLayout()
+    {
+        var layout = LayoutEditorText();
+        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this);
+        return layout;
+    }
+
+    private TextLayout LayoutEditorText()
     {
         var owner = TemplatedParent as IPasswordProjection;
         var outputField = TemplatedParent as StateTextField;
-        if (outputField?.OutputTransformation is null || PasswordChar != default && !RevealPassword) outputField = null;
+        if (outputField?.HasFormattedOutput != true || PasswordChar != default && !RevealPassword) outputField = null;
         // BasicTextField remembers the transformation by editing state. LineLimits
         // immediately changes layout and input, but is not itself a remember key.
         if (TemplatedParent is StateTextField field && (!ReferenceEquals(_projectionState, field.EditingState)

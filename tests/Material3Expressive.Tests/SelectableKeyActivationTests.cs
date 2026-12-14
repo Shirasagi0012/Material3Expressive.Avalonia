@@ -17,6 +17,7 @@ public class SelectableKeyActivationTests
     [InlineData(typeof(NavigationDrawerItem))]
     [InlineData(typeof(SegmentedButton))]
     [InlineData(typeof(Tab))]
+    [InlineData(typeof(ClickableSurface))]
     public void ActivationRequiresAMatchingReleaseWhileFocused(Type itemType)
     {
         using var clock = new MotionTestClockScope();
@@ -50,19 +51,37 @@ public class SelectableKeyActivationTests
                 Assert.Equal(1, clicks);
             }
 
-            // These controls currently track just the first key. Releasing the other
-            // key clears the pending activation. ClickableSurface tracks both keys.
-            clicks = 0;
-            Press(Key.Enter);
-            Press(Key.Space);
-            Release(Key.Space);
-            Release(Key.Enter);
-            Assert.Equal(0, clicks);
-            Press(Key.Space);
-            Press(Key.Enter);
-            Release(Key.Space);
-            Release(Key.Enter);
-            Assert.Equal(1, clicks);
+            // AbstractClickableNode.currentKeyPressInteractions is keyed by the
+            // physical activation key. The desktop custom-keys probe emits two clicks.
+            foreach (var mode in new[] { ClickMode.Release, ClickMode.Press })
+            foreach (var first in new[] { Key.Enter, Key.Space })
+            {
+                item.ClickMode = mode;
+                var second = first == Key.Space ? Key.Enter : Key.Space;
+                clicks = 0;
+                Press(first);
+                Release(second);
+                Assert.True(item.IsPressed);
+                Assert.Equal(0, clicks);
+                Press(second);
+                Press(first);
+                Release(Key.Space);
+                Release(Key.Space);
+                Assert.True(item.IsPressed);
+                Assert.Equal(1, clicks);
+                Release(Key.Enter);
+                Assert.False(item.IsPressed);
+                Assert.Equal(2, clicks);
+                Press(first);
+                Press(second);
+                item.IsEnabled = false;
+                item.IsEnabled = true;
+                Assert.True(item.Focus(NavigationMethod.Tab));
+                Release(first);
+                Release(second);
+                Assert.False(item.IsPressed);
+                Assert.Equal(2, clicks);
+            }
         }
         finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);

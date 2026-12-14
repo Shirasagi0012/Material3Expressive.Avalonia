@@ -26,11 +26,7 @@ public class DatePickerTitle : MaterialTextBlock
     protected virtual bool IsRange => false;
     public DatePickerDisplayMode DisplayMode { get => GetValue(DisplayModeProperty); set => SetValue(DisplayModeProperty, value); }
     public CultureInfo Culture { get => GetValue(CultureProperty); set => SetValue(CultureProperty, value); }
-    public DatePickerTitle()
-    {
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
-        UpdateTitle();
-    }
+    public DatePickerTitle() => UpdateTitle();
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -65,11 +61,7 @@ public sealed class DatePickerHeadline : MaterialTextBlock
     public CultureInfo Culture { get => GetValue(CultureProperty); set => SetValue(CultureProperty, value); }
     public DateOnly? SelectedDate { get => GetValue(SelectedDateProperty); set => SetValue(SelectedDateProperty, value); }
     public IDatePickerFormatter? DateFormatter { get => GetValue(DateFormatterProperty); set => SetValue(DateFormatterProperty, value); }
-    public DatePickerHeadline()
-    {
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
-        UpdateHeadline();
-    }
+    public DatePickerHeadline() => UpdateHeadline();
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

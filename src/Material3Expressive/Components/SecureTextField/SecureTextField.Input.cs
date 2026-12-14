@@ -24,34 +24,55 @@ public partial class SecureTextField
 
     private bool TransformInput(TextFieldBuffer buffer)
     {
-        var epoch = _inputEpoch;
+        var epoch = Edits.Revision;
+        // A password proposal carries text and selection only. Do not let a
+        // visual span change the observed edit range used by reveal-last-typed.
+        buffer.FinishStyles();
         InputTransformation!.TransformInput(buffer);
-        return epoch == _inputEpoch;
+        return epoch == Edits.Revision;
     }
 
-    private void FilterReplacement(string? input, int start, int end, bool allowEmpty = false)
+    private void ReplaceInput(string? input, int start, int end, bool allowEmpty = false)
     {
-        var replacement = MaterialTextField.SanitizeInputText(this, input) ?? string.Empty;
         var original = Text ?? string.Empty;
-        if (MaxLength > 0)
-            replacement = replacement[..Math.Clamp(MaxLength - original.Length + end - start, 0, replacement.Length)];
+        var retained = original.Length - (end - start);
+        var sanitized = MaterialTextField.SanitizeInputText(this, input) ?? string.Empty;
+        var replacement = MaterialTextField.LimitInputLength(sanitized, retained, MaxLength);
         if (replacement.Length == 0 && (!allowEmpty || !string.IsNullOrEmpty(input))) return;
-        var buffer = new TextFieldBuffer(original, new(SelectionStart, SelectionEnd));
-        buffer.Replace(start, end, replacement);
-        buffer.Selection = new(start + replacement.Length, start + replacement.Length);
-        var proposed = buffer.ToString();
-        if (!TransformInput(buffer)) return;
-        if (replacement.Length > 0 && buffer.ToString() == proposed)
+
+        TextFieldBuffer? buffer = null;
+        if (InputTransformation is not null)
         {
-            // Keep the native typing and paste undo groups when the filter accepts the text.
-            if (Math.Min(SelectionStart, SelectionEnd) != start || Math.Max(SelectionStart, SelectionEnd) != end)
-                SetFilteredSelection(new(start, end));
-            base.OnTextInput(new TextInputEventArgs { Text = replacement, RoutedEvent = TextInputEvent });
-            SetFilteredSelection(buffer.Selection);
-            RevealFilteredChange(buffer);
+            buffer = new TextFieldBuffer(original, new(SelectionStart, SelectionEnd));
+            buffer.Replace(start, end, replacement);
+            buffer.Selection = new(start + replacement.Length, start + replacement.Length);
+            var proposed = buffer.ToString();
+            if (!TransformInput(buffer)) return;
+            if (replacement.Length == 0 || buffer.ToString() != proposed)
+            {
+                CommitFilteredInput(buffer);
+                return;
+            }
+        }
+
+        // Keyboard, paste and automation share TextBox's typing and undo path.
+        if (Math.Min(SelectionStart, SelectionEnd) != start || Math.Max(SelectionStart, SelectionEnd) != end)
+            SetFilteredSelection(new(start, end));
+        if (replacement.Length == 0)
+        {
+            SelectedText = string.Empty;
+            HideRevealedCharacter();
             return;
         }
-        CommitFilteredInput(buffer);
+        base.OnTextInput(new TextInputEventArgs { Text = replacement, RoutedEvent = TextInputEvent });
+        if (buffer is not null)
+        {
+            SetFilteredSelection(buffer.Selection);
+            RevealFilteredChange(buffer);
+        }
+        else if (replacement.Length == 1 && Text?.Length == retained + 1 && SelectionStart == SelectionEnd)
+            ApplyUserChange(start, replacement[0]);
+        else HideRevealedCharacter();
     }
 
     private void CommitFilteredInput(TextFieldBuffer buffer)
@@ -201,6 +222,8 @@ public partial class SecureTextField
     {
         // BasicSecureTextField chains passwordInputTransformation after the application's filter.
         var range = buffer.Changes.Count == 1 ? buffer.Changes[0].Range : default;
-        ApplyUserChange(!buffer.HasSelection && range.End - range.Start == 1 ? range.Start : -1);
+        if (!buffer.HasSelection && range.End - range.Start == 1)
+            ApplyUserChange(range.Start, buffer[range.Start]);
+        else HideRevealedCharacter();
     }
 }

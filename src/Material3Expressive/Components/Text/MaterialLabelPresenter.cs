@@ -5,7 +5,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
@@ -19,7 +18,6 @@ internal sealed class MaterialLabelPresenter : ContentPresenter
         (_, _) =>
         {
             var label = new MaterialTextBlock { ClipToBounds = true };
-            TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);
             label.Bind(TextBlock.TextProperty, new Binding(nameof(DataContext)) { Source = label });
             return label;
         }, supportsRecycling: true);

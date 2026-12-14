@@ -15,8 +15,8 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
 
     private TextFieldState? _editingState;
     private IDisposable? _nativeHistoryLimit;
-    private int _editDepth;
-    private int _inputEpoch;
+    private TextFieldEditSession? _edits;
+    private TextFieldEditSession Edits => _edits ??= new(ApplyEditingState);
 
     /// <summary>Optional application-owned password, directed selection and history. Clearing the state clears the field.</summary>
     /// <remarks>The state and its snapshots contain plaintext. Do not save or log them.</remarks>
@@ -26,7 +26,7 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
         set
         {
             if (value == _editingState) return;
-            ++_inputEpoch;
+            Edits.InvalidateInput();
             HideRevealedCharacter();
             MaterialSecureTextField.ResetInputClient(this);
             _editingState?.Unsubscribe(this);
@@ -39,7 +39,7 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
                 _nativeHistoryLimit ??= SetValue(UndoLimitProperty, 1, BindingPriority.Animation);
                 value.Subscribe(this);
             }
-            ApplyEditingState();
+            Edits.StateChanged();
             if (value is null)
             {
                 _nativeHistoryLimit?.Dispose();
@@ -77,7 +77,7 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
 
     void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
     {
-        if (sender == _editingState) ApplyEditingState();
+        if (sender == _editingState) Edits.StateChanged();
         else if (sender == _editingState?.UndoState) UpdateHistoryAvailability();
     }
 
@@ -85,27 +85,22 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
     {
         var text = _editingState?.Text ?? string.Empty;
         var selection = _editingState?.Selection ?? default;
-        if ((Text ?? string.Empty) == text && SelectionStart == selection.Start && SelectionEnd == selection.End) return;
-        _editDepth++;
-        try
+        if ((Text ?? string.Empty) != text)
         {
-            if ((Text ?? string.Empty) != text) SetCurrentValue(TextProperty, text);
-            SetFilteredSelection(selection);
+            HideRevealedCharacter();
+            SetCurrentValue(TextProperty, text);
         }
-        finally { _editDepth--; }
+        if (!Edits.StatePending && (SelectionStart != selection.Start || SelectionEnd != selection.End || CaretIndex != selection.End))
+            SetFilteredSelection(selection);
     }
 
     private void CommitNativeValue(bool allowMerge)
     {
-        if (_editDepth != 0 || _editingState is not { } state) return;
+        if (Edits.IsEditing || _editingState is not { } state) return;
         var text = Text ?? string.Empty;
         var range = new TextSelection(SelectionStart, SelectionEnd);
-        if (!IsUndoEnabled && text != state.Text)
-        {
-            state.UndoState.ClearHistory();
-            state.Publish(text, range);
-        }
-        else state.CommitNativeValue(text, range, allowMerge);
+        if (!IsUndoEnabled && text != state.Text) state.UndoState.ClearHistory();
+        state.CommitNativeValue(text, range, allowMerge, recordHistory: IsUndoEnabled);
     }
 
     // TextBox emits changes to text, caret and both endpoints within a single
@@ -114,20 +109,19 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
     {
         private readonly SecureTextField _field;
         private readonly bool _allowMerge;
-        private readonly int _epoch;
+        private readonly TextFieldEditSession.Edit _edit;
 
         internal NativeEdit(SecureTextField field, bool allowMerge = true)
         {
             _field = field;
             _allowMerge = allowMerge;
-            _epoch = field._inputEpoch;
-            field._editDepth++;
+            _edit = field.Edits.Begin();
         }
 
         public void Dispose()
         {
-            _field._editDepth--;
-            if (_field._inputEpoch == _epoch) _field.CommitNativeValue(_allowMerge);
+            _edit.Dispose();
+            if (_edit.IsCurrent) _field.CommitNativeValue(_allowMerge);
         }
     }
 }

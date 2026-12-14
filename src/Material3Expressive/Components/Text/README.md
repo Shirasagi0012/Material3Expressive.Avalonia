@@ -15,11 +15,19 @@
 `MinLines` 默认为 1，`MaxLines` 为 0 时表示不限行数。两者均设置时，最小行数须小于或等于最大行数。
 行高、字形和行距决定预留高度。内容超过最小行数时继续按实际文本测量。
 
+### 文字抗锯齿迁移（本轮授权）
+
+`MaterialTextBlock` 默认使用灰度抗锯齿。此前自行在容器设置文字渲染选项的应用，可在需要继承的文字上设置 `TextOptions.TextRenderingMode="Unspecified"` 或指定具体模式。原生 `TextBlock` 的默认值不变。
+
 ### 行距迁移（本轮授权）
 
 原生 `TextBlock` 不变。`MaterialTextBlock` 直接设置 `LineHeight` 时按字体比例分配行距，去掉首行上方和末行下方的额外行距。通过 `MaterialText.Style` 指定行高的排版角色保留两端行距并居中，包括从父项继承的行高。若在子项单独指定不同的原生行高，按独立文本处理。默认行高按实际字型的物理像素度量。使用排版角色时，主字体和回退字体各自需要的上下空间可能使实际行框高于指定行高。自定义非零 `LineSpacing`、内嵌控件或无法核对字体度量时使用原生排版。
 
 例如 Roboto 16、行高 24、4 倍缩放，普通文本预留三行从 72 DIP 改为 67.25 DIP。依赖原有高度、基线和绘制坐标的调用方可设置 `UseNativeLineMetrics="True"`。调整后的显示基线从 `TextLayoutChanged` 读取，回调中的 `Layout` 仍提供原生字形和行坐标。内联链接可用 `TextLinkHost` 自动换算命中范围。
+
+### 末行省略迁移（本轮授权）
+
+`MaterialTextBlock` 的 `TextTrimming="CharacterEllipsis"` 用段落宽度为省略号留位。显式换行本身不会截短已经放得下的末行。软换行或横向越界时，省略号沿用剩余文字末端的样式，点击省略号不会激活链接。依赖旧版行框和截断行为时可用 `UseNativeLineMetrics="True"`。原生 `TextBlock` 和其他省略策略不变。
 
 ## 按可用空间选择字号
 
@@ -78,6 +86,12 @@ caption.TextLayoutChanged += (_, result) =>
 `Size` 为扣除 Padding 的受约束尺寸，基线相对于文本区域顶部。行数、尺寸、基线和末行省略标志可以保存；需要查询原生行、字符位置或命中测试时，在回调内使用 `result.Layout`。
 
 ## 在段落中使用链接
+
+本轮授权修正链接激活。鼠标点击链接不再占用键盘焦点，Tab 仍按原先顺序导航。键盘可以同时按住 Enter 和空格，各自释放时激活一次，失焦或禁用会取消。应用若要在点击后转移输入焦点，请在 Click 回调中聚焦目标控件。[交错按键](../../Foundation/Interaction/README.md#交错按键迁移本轮授权)
+
+显式设置 `TextLink.Theme` 时，首次交互的状态样式在输入帧的下一帧生效，随后跟随当前焦点、悬停和按压。主题可在挂载后更换或清除。此为本轮授权变更，原来从样式推断点击的应用可直接订阅 `Click`。普通隐式样式保留原生更新时机。
+
+本轮授权调整了标准下划线。它会穿过字母的下伸部，和桌面 Compose 一致。使用自定义画笔或虚线时沿用原生文字装饰。需要恢复旧版的断线和行框时可设 `UseNativeLineMetrics="True"`。
 
 用 `TextLinkHost` 包住一个原生 `TextBlock` 或 `MaterialTextBlock`，再将 `TextLink` 和普通 Run 放在同一段落中。一个链接可以换行、嵌套 Bold 或添加 LineBreak，Tab 只停靠一次。Enter、空格、鼠标或辅助技术都能激活链接。指针在续行旁边的空白处不会触发回调。
 

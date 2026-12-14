@@ -82,9 +82,7 @@ class SecureTextFieldImeCases {
                 host.draw();host.frame(host.timeUs)
             }
             frameGrid.advanceTo(16000)
-            val typed=java.awt.event.KeyEvent(Canvas(),java.awt.event.KeyEvent.KEY_TYPED,1016,0,
-                java.awt.event.KeyEvent.VK_UNDEFINED,'d')
-            host.scene.sendKeyEvent(KeyEvent(Key.Unknown,KeyEventType.Unknown,codePoint='d'.code,nativeEvent=typed))
+            host.typeCharacter('d')
             host.scheduler.runCurrent();host.draw();host.frame(16000);sample("typed-before-composition")
             frameGrid.advanceTo(516000)
             repeat(4) {
