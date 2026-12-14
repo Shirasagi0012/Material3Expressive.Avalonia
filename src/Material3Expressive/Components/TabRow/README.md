@@ -249,7 +249,8 @@ Catalog 的 **Standalone indicators** 展示独立绘制和切角行指示器。
 本轮在 Windows Headless 窗口渲染并读取了横向、纵向 `PageSlide` 的中途和打断后的像素。
 特定字体栅格、实机触摸和惯性、系统桌面合成需在目标环境单独核验。
 
-Catalog 示例见 [TabRowDemo.axaml](../../../Material3Expressive.Catalog/TabRowDemo.axaml)；
+在 [TabRowDemo](../../../Material3Expressive.Catalog/TabRowDemo.axaml) 的 **Native TabControl · selection and pages**
+中切换 `Tab placement`，观察页面保持和再次选择时的滑动转场。
 测量与动画约束、确认依据和测试入口见 [INTERNALS.md](INTERNALS.md)。
 
 ### 独立设置指示器宽度策略
