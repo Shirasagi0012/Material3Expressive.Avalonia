@@ -79,14 +79,6 @@ public class ModalBottomSheet : ContentControl, IOverlayBackTarget
         SetCurrentValue(StateProperty, new SheetState());
         _popup.SetValue(OverlayBack.TargetProperty, this);
         LogicalChildren.Add(_popup);
-        AnimationScope.AddScopeChangedHandler(this, (_, e) =>
-        {
-            if (e.NewScope is not null && IsPresented)
-            {
-                Close();
-                Dispatcher.UIThread.Post(UpdatePresentation);
-            }
-        });
     }
     protected override Size MeasureCore(Size availableSize) { ApplyTemplate(); return default; }
     protected override AutomationPeer OnCreateAutomationPeer() => new DeclarationPeer(this);
@@ -145,7 +137,7 @@ public class ModalBottomSheet : ContentControl, IOverlayBackTarget
         if (!this.IsAttachedToVisualTree() || _presenter is null || _sheet is null || IsPresented) return;
         if (OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         _observedState = State; _observedState.PropertyChanged += StateChanged;
-        _effects = AnimationScope.Get(this).CreateChild("Modal bottom sheet");
+        _effects = AnimationScope.CreateAttachment(this, "Modal bottom sheet");
         _alpha = new Animatable<float>(new FloatConverter(), State.TargetValue == SheetValue.Hidden ? 0f : 1f, VisibilityThresholds.Float, "Bottom sheet scrim");
         if (_scrim is not null) _scrimAlphaBinding = _effects.BindAnimatedValue(_scrim, Scrim.AlphaProperty, _alpha);
         _hadExpandedAnchor = false;

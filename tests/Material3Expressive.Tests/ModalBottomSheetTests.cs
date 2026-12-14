@@ -26,8 +26,19 @@ public class ModalBottomSheetTests
         try
         {
             Advance(clock, window);
+            var presented = Assert.IsType<BottomSheet>(sheet.PresentedSheet);
+            var removals = 0;
+            var changes = 0;
+            presented.DetachedFromVisualTree += (_, _) => removals++;
+            sheet.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == ModalBottomSheet.IsPresentedProperty) changes++;
+            };
             await AnimationScope.Get(sheet).Diagnostics.EndAsync();
             _ = AnimationScope.Get(sheet); Advance(clock, window);
+            Assert.Equal(0, changes);
+            Assert.Equal(0, removals);
+            Assert.Same(presented, sheet.PresentedSheet);
             Assert.True(sheet.IsPresented); Assert.Equal(1, sheet.ScrimAlpha);
             var hide = sheet.State.HideAsync(); Advance(clock, window);
             Assert.True(hide.IsCompletedSuccessfully); Assert.Equal(0, sheet.ScrimAlpha);

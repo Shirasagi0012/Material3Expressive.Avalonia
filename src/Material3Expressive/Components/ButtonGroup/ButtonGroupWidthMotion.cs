@@ -14,7 +14,7 @@ internal sealed class ButtonGroupWidthMotion : IDisposable
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
     private bool _receivedSourceEvent;
     private readonly Animatable<float> _progress = new(new FloatConverter(), 0, VisibilityThresholds.Float);
-    private AnimationChildScope _scope;
+    private readonly AnimationChildScope _scope;
     private CancellationTokenSource? _releaseWait;
     private Task? _releaseTask;
     private int _collectionGeneration;
@@ -24,8 +24,8 @@ internal sealed class ButtonGroupWidthMotion : IDisposable
     internal ButtonGroupWidthMotion(ButtonGroupItem item, Avalonia.Controls.Control? control, MaterialInteractionSource? source)
     {
         _item = item;
-        _scope = CreateScope(AnimationScope.Get(item));
-        AnimationScope.AddScopeChangedHandler(item, OnScopeChanged);
+        _scope = AnimationScope.CreateAttachment(item, "ButtonGroup width");
+        _scope.SubscribeValue(_progress, _ => _item.FindAncestorOfType<ButtonGroupLayout>()?.InvalidateItemsMeasure());
         ApplySource(control, source);
     }
 
@@ -88,26 +88,6 @@ internal sealed class ButtonGroupWidthMotion : IDisposable
             _interaction.Changed += OnInteractionChanged;
             OnInteractionChanged();
         }
-    }
-
-    private AnimationChildScope CreateScope(AnimationScope parent)
-    {
-        var scope = parent.CreateChild("ButtonGroup width");
-        scope.SubscribeValue(_progress, _ => _item.FindAncestorOfType<ButtonGroupLayout>()?.InvalidateItemsMeasure());
-        return scope;
-    }
-
-    private void OnScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
-    {
-        _scope.Dispose();
-        if (e.NewScope is not { } parent)
-            return;
-
-        _scope = CreateScope(parent);
-        var source = _item.WidthInteractionSource;
-        SetSource(source is null ? _item.PressSource ?? _item.ActionButton : null, source);
-        if (_pressed || _progress.Value != 0)
-            StartMotion();
     }
 
     private void OnInteractionChanged()
@@ -199,7 +179,6 @@ internal sealed class ButtonGroupWidthMotion : IDisposable
         _collectionGeneration++;
         if (_interaction is not null) _interaction.Changed -= OnInteractionChanged;
         if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        AnimationScope.RemoveScopeChangedHandler(_item, OnScopeChanged);
         _releaseWait?.Cancel();
         _releaseWait?.Dispose();
         _scope.Dispose();

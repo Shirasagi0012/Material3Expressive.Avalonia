@@ -104,12 +104,10 @@ internal sealed class InsetFocusRingPresenter : Control
             _controller.IndicationReset += Reset;
         }
         owner.PropertyChanged += OwnerChanged;
-        AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
     }
 
     internal void Disconnect()
     {
-        AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         if (_resourceParent is { } resourceParent) resourceParent.ResourcesChanged -= ResourcesChangedAtParent;
         _resourceParent = null;
         ((ISetInheritanceParent)this).SetParent(null);
@@ -132,7 +130,6 @@ internal sealed class InsetFocusRingPresenter : Control
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e) => Reset();
     private void ResourcesChangedAtParent(object? sender, ResourcesChangedEventArgs e) =>
         ((ILogical)this).NotifyResourcesChanged(e);
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -191,7 +188,7 @@ internal sealed class InsetFocusRingPresenter : Control
             if (candidate is { } spec && double.IsFinite(spec.DampingRatio) && spec.DampingRatio >= 0
                 && double.IsFinite(spec.Stiffness) && spec.Stiffness > 0)
             {
-                _motion ??= AnimationScope.Get(this).CreateChild("Inset focus ring");
+                _motion ??= AnimationScope.CreateAttachment(this, "Inset focus ring");
                 if (_progress is null)
                 {
                     _progress = new Animatable<float>(new FloatConverter(), 0f, VisibilityThresholds.Float);

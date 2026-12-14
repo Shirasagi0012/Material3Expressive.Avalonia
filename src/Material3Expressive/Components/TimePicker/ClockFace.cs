@@ -63,14 +63,6 @@ internal sealed partial class ClockFace : Control
         AddHandler(PointerReleasedEvent,Released,RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, DialKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, DialKeyUp, RoutingStrategies.Tunnel);
-        AnimationScope.AddScopeChangedHandler(this, (_, e) =>
-        {
-            if (e.NewScope is { } scope && this.IsAttachedToVisualTree())
-            {
-                BindScope(scope);
-                Update();
-            }
-        });
         _observedTime = _controller.Value;
         _hourAngle = RadiansPerHour * (_observedTime.Hour % 12) - MathF.Tau / 4;
         _minuteAngle = RadiansPerMinute * _observedTime.Minute - MathF.Tau / 4;
@@ -109,24 +101,27 @@ internal sealed partial class ClockFace : Control
         base.OnAttachedToVisualTree(e);
         _ = MaterialInputMode.For(this);
         _committedSelection = _controller.Selection;
-        _angle=new Animatable<float>(new FloatConverter(),TargetAngle,VisibilityThresholds.Float);
-        BindScope(AnimationScope.Get(this));Update();
-    }
-    private void BindScope(AnimationScope scope)
-    {
-        _externalTimeCommit?.Dispose();
-        _scope?.Dispose();
-        _selectionCommit = _numbersCommit = null;
-        _scope=scope.CreateChild("Clock dial");
-        _scope.SubscribeValue(_angle!,v=>{_position=v;UpdateLabelSelection();InvalidateVisual();_selectorOverlay.InvalidateVisual();});
+        _angle = new Animatable<float>(new FloatConverter(), TargetAngle, VisibilityThresholds.Float);
+        _scope = AnimationScope.CreateAttachment(this, "Clock dial");
+        _scope.SubscribeValue(_angle, angle =>
+        {
+            _position = angle;
+            UpdateLabelSelection();
+            InvalidateVisual();
+            _selectorOverlay.InvalidateVisual();
+        });
+        Update();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CancelPointer();
         SetDialFocusable(false);
-        _externalTimeCommit?.Dispose();
-        _selectionCommit = _numbersCommit = null;
-        _scope?.Dispose();_scope=null;_angle=null; ReleaseLabels(); base.OnDetachedFromVisualTree(e);
+        _scope?.Dispose();
+        _scope = null;
+        _externalTimeCommit = _selectionCommit = _numbersCommit = null;
+        _angle = null;
+        ReleaseLabels();
+        base.OnDetachedFromVisualTree(e);
     }
     internal void Update()
     {
