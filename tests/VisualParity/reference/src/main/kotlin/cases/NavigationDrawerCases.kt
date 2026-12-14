@@ -57,6 +57,11 @@ class NavigationDrawerCases {
             fun times(vararg ts:Long) { ts.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
             fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { frameGrid.advanceTo(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
             fun input(t:Long,action:String,p:Offset) { frameGrid.advanceTo(t); host.input(action,p); host.draw() }
+            fun activate(time: Long, key: Key) {
+                mutate(time, "key-down") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)) }
+                times(time + 15000)
+                mutate(time + 16000, "key-up") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)) }
+            }
             sample("initial")
             when(c.action) {
                 "custom-tween","custom-reverse","custom-resize","custom-spring" -> {
@@ -80,7 +85,8 @@ class NavigationDrawerCases {
                 }
                 "shape-change" -> {
                     mutate(1000,"shape-round",false) { scene.shapeName="round-percent" }; times(16000)
-                    mutate(17000,"shape-default",false) { scene.shapeName="default" }; times(32000)
+                    mutate(17000,"shape-default",false) { scene.shapeName="default" }; times(32000,128000)
+                    activate(129000, Key.Enter); times(160000,400000)
                 }
                 "open","close","reverse","reopen","veto-open","veto-close" -> {
                     mutate(1000,"state-change") { scene.scope.launch { if(scene.state.targetValue==DrawerValue.Closed) scene.state.open() else scene.state.close() } }
@@ -99,9 +105,8 @@ class NavigationDrawerCases {
                 "selection" -> { mutate(1000,"selection-change",false) { scene.selected=!scene.selected }; times(16000,64000) }
                 "resize" -> { mutate(1000,"sheet-width",false) { scene.width=260.0 }; times(16000,64000) }
                 "escape","keyboard" -> {
-                    val key=if(c.action=="escape") Key.Escape else Key.Enter
-                    mutate(1000,"key-down") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)) }; times(16000)
-                    mutate(17000,"key-up") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)) }; times(32000,64000,160000,400000,800000)
+                    activate(1000, if(c.action=="escape") Key.Escape else Key.Enter)
+                    times(32000,64000,160000,400000,800000)
                 }
                 "scrim" -> {
                     val p=Offset(if(c.rtl) 20f else 500f,280f)
@@ -226,7 +231,7 @@ class NavigationDrawerCases {
                 }
                 if(!c.empty) {
                     points+=ProbePoint("item","navigation-item","sheet",geometry(item)+listOf(flag("selected",selected,definition="drawer-item.selected"),flag("focused",focused,definition="drawer-item.focused"),number("clicks",clicks.toDouble(),"count",definition="drawer-item.clicks")) +
-                        if (c.action == "custom-resize") listOf(buttonStateLayer(checkNotNull(field(checkNotNull(item.coordinates), "layoutNode"))))
+                        if (c.action == "custom-resize" || c.action == "shape-change") listOf(buttonStateLayer(checkNotNull(field(checkNotNull(item.coordinates), "layoutNode"))))
                         else emptyList())
                     fun marker(id:String,p:Probe) {
                         val argb=checkNotNull(painted[id]).toArgb()
