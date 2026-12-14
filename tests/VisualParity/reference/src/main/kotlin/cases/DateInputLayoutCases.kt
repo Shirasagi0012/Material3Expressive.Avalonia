@@ -78,6 +78,9 @@ class DateInputLayoutCases {
                     val points = mutableListOf(ProbePoint("picker", "date-picker", null, box(checkNotNull(probe.coordinates))))
                     editors().forEachIndexed { i, (node, semantics) ->
                         points.add(ProbePoint("input$i", "date-input", null, box(node) + listOf(
+                            text("label", semanticsUnder(node).flatMap {
+                                it.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                            }.single()),
                             text("digits", semantics[SemanticsProperties.EditableText].text.filter { it.isDigit() }),
                             flag("error", semantics.contains(SemanticsProperties.Error)))))
                     }

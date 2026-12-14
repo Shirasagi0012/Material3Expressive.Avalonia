@@ -243,6 +243,13 @@ DataTemplate 与最小行高均沿用 TextField 主题。标题换行时，DateP
 参考端编辑语义节点不包含开口标签顶部，捕获端以实际 ContainerBounds.Top 为起点。
 回退宽度可覆盖原 token。要连同空槽和按钮对齐一起回退，可撤销本次日期布局提交。
 
+### 日期输入的朗读名称（本轮授权）
+
+固定 DateInput.kt 和 DateRangeInput.kt 将日期格式并入标签的 contentDescription。默认主题从
+可见标签推导的名称在占位符隐藏后缺少格式。现以 Template 优先级设置完整名称，保留原生 Edit、
+Placeholder 和调用者的显式命名。date-input-layout 的四个场景直接读取两个平台的无障碍信息。
+DateInputFocusTests 另检查德语格式与移除应用覆盖值。真实读屏软件如何组合占位符仍需设备验证。
+
 ## 日期输入焦点
 
 固定 AndroidX 和 Core 的 DateInputTextField 使用 LaunchedEffect(Unit)，当 focusRequester 非空时，等待 MotionTokens.DurationMedium2 再请求焦点。DateRangeInput 仅将它传给开始字段。本地通过 AutoFocusInput 选择自动请求，通过 TryFocusInput 将显式请求交给当前原生编辑器。附加到视觉树时建立可取消的子作用域，卸载时释放；普通 300 毫秒等待独立于动画速度。

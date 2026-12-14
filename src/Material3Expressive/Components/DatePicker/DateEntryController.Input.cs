@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
@@ -47,9 +48,11 @@ internal sealed partial class DateEntryController
             TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Done);
             TextInputOptions.SetShowSuggestions(box, false);
             box.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialOutlinedTextFieldTheme"));
-            MaterialTextField.SetLabel(box,
-                Text(range ? index == 0 ? "DateRangePickerStartHeadline" : "DateRangePickerEndHeadline" : "DateInputLabel"));
+            string label = Text(range ? index == 0 ? "DateRangePickerStartHeadline" : "DateRangePickerEndHeadline" : "DateInputLabel");
+            MaterialTextField.SetLabel(box, label);
             box.PlaceholderText = format.Pattern.ToUpperInvariant();
+            // The reference label keeps the pattern audible even when digits hide the placeholder.
+            box.SetValue(AutomationProperties.NameProperty, $"{label}, {box.PlaceholderText}", Avalonia.Data.BindingPriority.Template);
             box.AddHandler(InputElement.KeyDownEvent, (_, e) => {
                 // Separators belong to the display. Native deletion must also remove a digit,
                 // otherwise formatting would put a just-deleted separator straight back.

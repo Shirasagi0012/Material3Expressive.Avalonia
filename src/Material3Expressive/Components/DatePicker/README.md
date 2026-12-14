@@ -165,6 +165,10 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 设置为 `double.NaN` 恢复自动分配。原上边距对应 `InputMargin` 的 `new Thickness(24, 24, 24, 16)`。
 较窄的容器建议保留自动宽度。
 
+本轮授权将区域日期格式保留在输入字段的自动化名称中，例如 `Start date, MM/DD/YYYY`。
+依赖标签精确匹配的 UI 测试可按新名称定位，或在字段上显式指定 `AutomationProperties.Name`。
+可见标签不变。
+
 进入输入模式后，单日选择器等待 300 毫秒聚焦日期字段，范围选择器聚焦开始日期。关闭 `AutoFocusInput` 可保留已有焦点；在字段已经呈现时调用 `TryFocusInput()` 可主动聚焦并取得是否成功。自动焦点设置在字段挂载时读取。卸载会取消等待，重新挂载会重新计时。Catalog 中 “Focus date input on entry” 同时作用于两个选择器。
 
 ## 月份导航

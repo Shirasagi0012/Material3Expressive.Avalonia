@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -74,6 +75,7 @@ public sealed class DateInputLayoutCases
                 var inner = new Rect(0, top, decoration.Bounds.Width, decoration.Bounds.Height - top);
                 var box = AvaloniaMeasurements.Geometry(decoration, host.Window, inner, "TextFieldLayout below cutout");
                 points.Add(new($"input{i}", "date-input", null, [.. box.Where(m => m.Name is "box" or "size"),
+                    Measurement.Text("label", ControlAutomationPeer.CreatePeerForElement(field)!.GetName() ?? ""),
                     Measurement.Text("digits", string.Concat((field.Text ?? "").Where(char.IsDigit))),
                     Measurement.Flag("error", MaterialTextField.GetIsError(field))]));
             }

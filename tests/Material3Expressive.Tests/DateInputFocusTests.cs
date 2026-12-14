@@ -1,3 +1,6 @@
+using System.Globalization;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Input.TextInput;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -14,6 +17,32 @@ namespace Material3Expressive.Tests;
 
 public class DateInputFocusTests
 {
+    [AvaloniaTheory]
+    [InlineData("en-US", "Date, MM/DD/YYYY")]
+    [InlineData("de-DE", "Datum, DD.MM.YYYY")]
+    public void AutomationNameKeepsTheRegionalPatternAndAllowsAnExplicitOverride(string culture, string name)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker {
+            Culture = CultureInfo.GetCultureInfo(culture), DisplayMode = DatePickerDisplayMode.Input,
+            AutoFocusInput = false, SelectedDate = new(2024, 2, 29)
+        };
+        var window = DialogTests.Show(picker);
+        try
+        {
+            var input = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            var peer = ControlAutomationPeer.CreatePeerForElement(input)!;
+            Assert.Equal(name, peer.GetName());
+            AutomationProperties.SetName(input, "Custom label");
+            input.Text = "123";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Custom label", peer.GetName());
+            input.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal(name, peer.GetName());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, true)]
     [InlineData(true, true)]
