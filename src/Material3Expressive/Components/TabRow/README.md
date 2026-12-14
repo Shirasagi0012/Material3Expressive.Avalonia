@@ -183,7 +183,11 @@ Indicator / Divider 是 IControlTemplate，null 可移除槽；独立 Row 为普
 
 Row 把 Indicator 放在动画后的目标矩形内，其 DataContext 是只读 `IReadOnlyList<TabPosition>`。
 也可从 TabRow.TabPositions 或 TabRowAppearance.GetTabPositions(native) 读取；Left/Right 为 start-relative DIP。
-原生 TabItem 的单项 IndicatorTemplate 不在此主题中生效，应使用 Row 的统一模板槽。
+原生横栏使用 `TabRowAppearance.Indicator` 统一绘制。左右侧栏和单独的 `TabItem`
+可通过 `IndicatorTemplate` 定制指示器，模板接收该项的 `DataContext`。
+单项设置优先于 `TabControl.IndicatorTemplate`，清除本地值即可恢复跟随。
+本轮授权前该槽仅接入 `TabbedPage`。若应用同时指定两种模板，横栏仍沿用行模板。
+侧栏和单项如需还原默认短线，请移除设置的单项与容器模板。
 主题联动定制见[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 需要独立控制两端运动、整项外框或跨标签绘制时，将 Indicator 模板的根设为 `TabIndicatorLayout` 的派生类。

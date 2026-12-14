@@ -80,7 +80,12 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
 指示器模板由 Row 放在动画后的目标矩形内；默认 Primary 高 3、圆角 3，Secondary 高 3、矩形。
 它的 DataContext 是只供读取的 `IReadOnlyList<TabPosition>`，也可通过 `TabRow.TabPositions` 或
-`TabRowAppearance.GetTabPositions(native)` 读取。原生 TabItem 的单项 `IndicatorTemplate` 由 Row 的统一模板槽替代。
+`TabRowAppearance.GetTabPositions(native)` 读取。原生横栏使用行指示器。
+本轮授权将 `TabbedPage` 已有的 `IndicatorTemplate` 绑定和短线尺寸移入 `MaterialTabItemTheme`。
+12.1.5 的 `PrepareContainerForItemOverride` 和 `UpdateIndicatorTemplate` 只给未设置值的标签复制模板。
+持续绑定保证容器换模板时已实现的项仍更新，本地值仍有优先权。默认短线与模板呈现器互斥。
+`TabbedPage` 保留朝向正文的定位和显式空模板隐藏语义。独立项和普通侧栏按原生逻辑侧定位。
+`NativeSideIndicatorUsesTheCurrentTemplateAndYieldsToTheHorizontalRow` 验证换绑、覆盖、清除和像素。
 
 标准标签默认 TitleSmall / 居中。TabHeader 通过 MaterialTextBaseline 读取复合标签的首末行。
 固定两端 `Tab.kt` 的 `placeTextAndIcon` 假定有文字。直接代入未指定值会让 72 DIP 高的页签把标签放在 Y = −2147483593，

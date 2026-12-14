@@ -560,6 +560,59 @@ public sealed class NativeTabThemeTests
     }
 
     [AvaloniaFact]
+    public void NativeSideIndicatorUsesTheCurrentTemplateAndYieldsToTheHorizontalRow()
+    {
+        var tab = new TabItem { Header = "Page", DataContext = "key" };
+        var tabs = new TabControl
+        {
+            Items = { tab }, TabStripPlacement = Dock.Right, IndicatorTemplate = Template(Brushes.Blue),
+        };
+        var window = Show(tabs);
+        try
+        {
+            Check(SKColors.Blue);
+            tabs.IndicatorTemplate = Template(Brushes.Red);
+            Check(SKColors.Red);
+            tab.IndicatorTemplate = Template(Brushes.Lime);
+            tabs.IndicatorTemplate = Template(Brushes.Yellow);
+            Check(SKColors.Lime);
+            tab.ClearValue(TabItem.IndicatorTemplateProperty);
+            Check(SKColors.Yellow);
+
+            tabs.TabStripPlacement = Dock.Top;
+            Layout(window);
+            Assert.False(Pipe().IsEffectivelyVisible);
+            Assert.False(ItemIndicator(tab).IsEffectivelyVisible);
+            Assert.True(Assert.Single(tabs.GetVisualDescendants().OfType<TabRowChrome>()).Indicator.IsEffectivelyVisible);
+            tabs.TabStripPlacement = Dock.Left;
+            Check(SKColors.Yellow);
+            tabs.IndicatorTemplate = null;
+            Layout(window);
+            Assert.False(Pipe().IsEffectivelyVisible);
+            Assert.True(ItemIndicator(tab).IsEffectivelyVisible);
+            IndicatorPixel(window, ItemIndicator(tab));
+
+            ContentPresenter Pipe() => tab.GetTemplateDescendants().OfType<ContentPresenter>()
+                .Single(p => p.Name == "PART_SelectedPipe");
+
+            void Check(SKColor color)
+            {
+                Layout(window);
+                var pipe = Pipe();
+                Assert.True(pipe.IsEffectivelyVisible);
+                Assert.False(ItemIndicator(tab).IsEffectivelyVisible);
+                Assert.Equal(new Size(3, 24), pipe.Bounds.Size);
+                Assert.Equal("key", Assert.IsType<Border>(pipe.Child).Tag);
+                Assert.Equal(color, ReadPixel(window, pipe, new Point(1, 12)));
+            }
+        }
+        finally { window.Close(); }
+
+        static IDataTemplate Template(IBrush brush) =>
+            new FuncDataTemplate<string>((key, _) => new Border { Tag = key, Background = brush });
+    }
+
+    [AvaloniaFact]
     public void MaterialTabControl_KeepsItsRowIndicatorAndNamedHeaderForNativePages()
     {
         using var clock = new MotionTestClockScope();
