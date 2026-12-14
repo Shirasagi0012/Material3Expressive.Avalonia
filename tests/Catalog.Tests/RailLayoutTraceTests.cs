@@ -10,6 +10,27 @@ namespace Catalog.Tests;
 
 public sealed class RailLayoutTraceTests
 {
+    private sealed class CustomModal : ModalWideNavigationRail;
+    private sealed class CustomItem : WideNavigationRailItem;
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Settled_detection_reads_the_component_that_owns_the_motion(bool modal)
+    {
+        WideNavigationRail rail = modal ? new CustomModal() : new WideNavigationRail();
+        rail.Items.Add(new CustomItem { Label = "Inbox" });
+        var window = new Window { Content = rail, Width = 480, Height = 440 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            using var trace = new RailLayoutTrace(window, rail);
+            Assert.False(trace.HasPendingMotion());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task Shared_and_replaced_states_write_independent_traces_with_layout_data()
     {

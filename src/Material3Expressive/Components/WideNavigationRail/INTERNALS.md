@@ -149,7 +149,10 @@ Avalonia 没有同样重发路径，不在组件或夹具中复制样本。GetIn
 [RailLayoutTrace](../../../Material3Expressive.Catalog/RailLayoutTrace.cs) 按栏跟踪当前状态，换绑时以 `state-replaced` 结束旧记录。
 共享状态的不同栏各写一份。动画结束后将 JSONL 写入系统临时目录的 Material3Expressive/rail-layout-traces，并打印 `RailTrace saved:`。
 文件包含示例标签和几何数据，排查后可删除。回退可恢复编译期开关，保留逐栏跟踪以避免旧状态残留。
-[诊断回归](../../../tests/Catalog.Tests/RailLayoutTraceTests.cs) 验证共享、换绑、关闭和结果字段。
+[诊断回归](../../../tests/Catalog.Tests/RailLayoutTraceTests.cs) 验证共享、换绑、关闭、派生控件和结果字段。
+保留反射的范围限于可选工具读取私有运动与布局数据，避免向演示程序开放整个控件库的内部成员。
+派生项和模态栏按声明字段的组件类型读取，检查文字颜色、预测返回和位置。重命名这些成员时运行上述测试。
+如果上游暴露等价的布局与动效快照，可移除对应读取路径。
 
 记录横轴为目标改变后的 Stopwatch 时间、序号为布局观察次数，不是屏幕呈现帧号；坐标是客户区物理像素。
 包含实际边界、DesiredSize、UseLayoutRounding、图标/标签边界、项间距/高度与端点补偿前后值。

@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -94,6 +95,9 @@ internal sealed class RailLayoutTrace : IDisposable
                 .FirstOrDefault(c => c.GetType().Name == "WideNavigationRailLayout");
             var itemsPanel = layout?.GetVisualAncestors().OfType<Control>()
                 .FirstOrDefault(c => c.GetType().Name == "WideNavigationRailItemsPanel");
+            var minimumHeightPx = railLayout is null ? (double?)null : item.GetValue(
+                (AttachedProperty<double>)railLayout.GetType().GetField("MinimumItemHeightProperty",
+                    BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!) * scale;
             var parts = layout?.GetVisualDescendants().OfType<Control>().ToArray() ?? [];
             var icon = parts.FirstOrDefault(c => c.Name == "PART_Icon");
             var indicator = parts.FirstOrDefault(c => c.Name == "PART_Indicator");
@@ -108,17 +112,13 @@ internal sealed class RailLayoutTrace : IDisposable
                 {
                     minimumHeightDp = Read<float>(railLayout, "_minimumHeight"),
                     spacingDp = Read<float>(railLayout, "_spacing"),
-                    minimumHeightPx = railLayout is null ? (double?)null : item.GetValue(
-                        (AttachedProperty<double>)railLayout.GetType().GetField("MinimumItemHeightProperty",
-                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!) * scale,
+                    minimumHeightPx,
                     spacingPx = itemsPanel is null ? (double?)null : (double)itemsPanel.GetType().GetProperty("Spacing", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(itemsPanel)!
                 },
                 calculated = layout is null ? null : new
                 {
                     positionProgress = (float)layout.GetType().GetProperty("IconPositionProgress")!.GetValue(layout)!,
-                    inheritedMinimumHeightPx = railLayout is null ? (double?)null : item.GetValue(
-                        (AttachedProperty<double>)railLayout.GetType().GetField("MinimumItemHeightProperty",
-                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!) * scale,
+                    inheritedMinimumHeightPx = minimumHeightPx,
                     paddingDp = Padding(Read<Thickness>(layout, "_tracePadding")),
                     innerSizePx = SizeArray(Read<Size>(layout, "_inner")),
                     innerHeightBeforeEndpointCorrectionPx = Read<double>(layout, "_traceInnerHeightRaw"),
@@ -156,17 +156,8 @@ internal sealed class RailLayoutTrace : IDisposable
     private void OnFinishTimer(object? sender, EventArgs e)
     {
         if (!_time.IsRunning) return;
-        var rail = _rail;
         var now = _time.Elapsed.TotalMilliseconds;
-        var moving = rail.State.IsAnimating;
-        if (rail is ModalWideNavigationRail modal)
-            moving |= Running(modal, "_position", "_offset", "_alpha");
-        foreach (var item in rail.Items.OfType<WideNavigationRailItem>())
-        {
-            moving |= Running(item, "_position", "_selection");
-            if (FindItemLayout(item)?.GetVisualAncestors().FirstOrDefault(v => v.GetType().Name == "WideNavigationRailLayout") is { } layout)
-                moving |= Running(layout, "_minWidth", "_widthFullRange", "_itemSpacing", "_itemHeight");
-        }
+        var moving = HasPendingMotion();
         if (moving) _lastMotionMs = now;
         if (now > Math.Max(15_000, 5_000 * AnimationScope.GetDurationScale(_window)) || _samples.Count >= 20_000)
         {
@@ -180,6 +171,21 @@ internal sealed class RailLayoutTrace : IDisposable
         }
     }
 
+    internal bool HasPendingMotion()
+    {
+        var rail = _rail;
+        var moving = rail.State.IsAnimating;
+        if (rail is ModalWideNavigationRail modal)
+            moving |= Running(modal, "_position", "_offset", "_alpha", "_backProgress");
+        foreach (var item in rail.Items.OfType<WideNavigationRailItem>())
+        {
+            moving |= Running(item, "_position", "_selection", "_textColor");
+            if (FindItemLayout(item)?.GetVisualAncestors().FirstOrDefault(v => v.GetType().Name == "WideNavigationRailLayout") is { } layout)
+                moving |= Running(layout, "_minWidth", "_widthFullRange", "_itemSpacing", "_itemHeight");
+        }
+        return moving;
+    }
+
     private static Control? FindItemLayout(WideNavigationRailItem item) => item.GetVisualDescendants().OfType<Control>()
         .FirstOrDefault(c => c.GetType().Name == "WideNavigationRailItemLayout");
     private bool Running(object owner, params string[] names) => names.Any(name => InMotion(Read<object?>(owner, name)));
@@ -187,16 +193,25 @@ internal sealed class RailLayoutTrace : IDisposable
     {
         Animatable<float> animatable => animatable.IsRunning,
         AnimatedState<float> state => state.IsRunning || state.TargetValue != state.Value,
+        AnimatedState<Color> state => state.IsRunning || state.TargetValue != state.Value,
         _ => false
     };
 
     private T Read<T>(object owner, string name)
     {
-        var key = (owner.GetType(), name);
+        // Private fields belong to the component even when an application
+        // subclass declares a field with the same name. Layout parts are sealed.
+        var type = owner switch
+        {
+            ModalWideNavigationRail => typeof(ModalWideNavigationRail),
+            WideNavigationRailItem => typeof(WideNavigationRailItem),
+            _ => owner.GetType(),
+        };
+        var key = (type, name);
         if (!_fields.TryGetValue(key, out var field))
         {
-            field = key.Item1.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                ?? throw new InvalidOperationException($"Rail diagnostics expected {key.Item1.Name}.{name}; update the temporary reader to match the component.");
+            field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException($"Rail diagnostics expected {type.Name}.{name}.");
             _fields.Add(key, field);
         }
         return (T)field.GetValue(owner)!;
