@@ -36,6 +36,22 @@ C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/s
 
 绘制不推进手动时钟，`Snapshot` 只读取最近完成的图像。[AvaloniaCaptureTests](Material3Expressive.Parity.Tests/Capture/AvaloniaCaptureTests.cs) 检查提交后的像素、渲染回调引起的变化和采样时的帧号。
 
+## 原生计时器与主动绘制（本轮授权）
+
+旧宿主只接管动画帧和可选的根延迟，以保留平台的输入调度。日期自动聚焦和模式切换的重复检查中，
+即使逻辑时间相同，额外保存图像也可能让光标提前闪动，两个样本各有 4×92 个物理像素改变。
+现在为显式启用 `useDispatcherClock` 的 Headless 窗口让原生 DispatcherTimer 和根延迟共用同一时钟。
+保持光标、原始图像、全部测量和阈值。未设置选项的用例和产品不改变计时方式。
+
+[DispatcherClock](Material3Expressive.Parity/Capture/DispatcherClock.cs) 使用
+[Avalonia 12.1.5 的实现替换入口](https://github.com/AvaloniaUI/Avalonia/blob/5825bf8c66fba0c11e67c980d8ece6444576bffa/src/Avalonia.Base/Threading/Dispatcher.cs)
+保持挂起计时器的剩余期限，并沿用原生队列、信号和循环。仅测试进程启用不稳定接口。每个整毫秒推进根延迟，
+到期时调用 Dispatcher 已订阅的唤醒事件，再排空作业。临时停下 HeadlessRenderTimer，退出时恢复。
+升级后需复核 ReplaceImplementation、SnapshotTimersForUnitTests、ManagedDispatcherImpl 及渲染器标签，
+运行 [DelaySchedulerTests](Material3Expressive.Parity.Tests/Capture/DelaySchedulerTests.cs)
+和 DrawWaitsForSubmittedPixelsAndRenderCallbackChanges。回退时移除选项并保留根的手动时钟，
+重新检查光标同端重复性。该选项不接管原生动画的秒表或独立线程的系统时间。
+
 ## Compose 普通延迟与 timeout 共用宿主时间
 
 固定 Core 的 `FlushCoroutineDispatcher` 实现普通 delay 调度，timeout 则使用协程库默认的 `invokeOnTimeout`。为使 Tooltip 超时等行为可重复采集，参考进程在初始化协程与 Skia 前启用 coroutines 1.9.0 的 Main delay 路由。`ReferenceTimeoutClock` 将 Compose 调度上下文和显式 Main 的 timeout 转交当前 TestCoroutineScheduler，后台 IO 与 Skiko FrameWatcher 继续使用 DefaultExecutor。

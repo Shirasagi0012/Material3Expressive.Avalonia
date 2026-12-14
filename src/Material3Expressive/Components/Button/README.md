@@ -20,6 +20,11 @@
 
 后续 XAML 片段使用相同的命名空间。
 
+需要复现 Compose 单形状重载的内边距时，用 `Padding="{x:Static m3:ButtonDefaults.ContentPadding}"`。
+带前导图标时可选 `ButtonWithIconContentPadding`。文本按钮用 `TextButtonContentPadding`
+或 `TextButtonWithIconContentPadding`。显式设置后切换尺寸不会重算内边距。保留现有
+Expressive 尺寸默认值时无需修改。
+
 **尺寸迁移（本轮授权）** 同时设置 `Width` 和较小的 `MaxWidth` 时，背景和交互区域跟随最终宽度，
 高度同理。显式尺寸需要完整显示时，检查父级空间及最大值。无需改用新的属性。
 奇数物理像素的内容和交互留白从屏幕左侧计算居中，RTL 布局也如此。曾手工补偿 1 像素的模板可移除该偏移。

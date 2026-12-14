@@ -1,3 +1,6 @@
+using System.Globalization;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Input.TextInput;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -14,6 +17,32 @@ namespace Material3Expressive.Tests;
 
 public class DateInputFocusTests
 {
+    [AvaloniaTheory]
+    [InlineData("en-US", "Date, MM/DD/YYYY")]
+    [InlineData("de-DE", "Datum, DD.MM.YYYY")]
+    public void AutomationNameKeepsTheRegionalPatternAndAllowsAnExplicitOverride(string culture, string name)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker {
+            Culture = CultureInfo.GetCultureInfo(culture), DisplayMode = DatePickerDisplayMode.Input,
+            AutoFocusInput = false, SelectedDate = new(2024, 2, 29)
+        };
+        var window = DialogTests.Show(picker);
+        try
+        {
+            var input = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            var peer = ControlAutomationPeer.CreatePeerForElement(input)!;
+            Assert.Equal(name, peer.GetName());
+            AutomationProperties.SetName(input, "Custom label");
+            input.Text = "123";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Custom label", peer.GetName());
+            input.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal(name, peer.GetName());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false, true)]
     [InlineData(true, true)]
@@ -59,6 +88,38 @@ public class DateInputFocusTests
         }
         finally { window.Close(); }
         void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OutgoingEditorCannotTakeFocusAfterASwitchToCalendar(bool range)
+    {
+        using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
+        var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
+        Control picker = range ? new DateRangePicker { Height = 440 } : new DatePicker();
+        picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Input);
+        var before = new Button { Content = "Before" };
+        var window = new AnimationTestWindow(frames, time) { Width = 480, Height = 540 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = new StackPanel { Children = { before, picker } };
+        try
+        {
+            window.Show();
+            frames.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            before.Focus();
+            var editor = picker.GetVisualDescendants().OfType<TextBox>().First();
+            time.AdvanceBy(TimeSpan.FromMilliseconds(275));
+            picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Picker);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(editor.IsAttachedToVisualTree());
+            time.AdvanceBy(TimeSpan.FromMilliseconds(25));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(editor.IsFocused);
+            Assert.True(before.IsFocused);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

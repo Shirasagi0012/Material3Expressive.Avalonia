@@ -72,7 +72,10 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 默认值应沿用 Composable 的计算关系，不能直接把整张原始 Token 表搬到模板：
 
-- `ContentPadding` 是本地复合槽，来自 `contentPaddingFor` 的默认参数（无首尾图标，
+- 本轮授权新增 [ButtonDefaults](ButtonDefaults.cs) 复用固定两端 `Button.kt` 单形状重载的默认值。
+  水平留白取 `BaselineButtonTokens` 的 24，图标起侧 16，上下 8。文本按钮两侧 12，带图标时末侧 16。
+  这是按需使用的常量组，独立于下面的尺寸 Token。撤销时把引用换回对应的 `Thickness` 即可。
+- 尺寸 Token `ContentPadding` 是本地复合槽，来自 `contentPaddingFor` 的默认参数（无首尾图标，
   `shouldUsePrecisionPointerComponentSizing=false`）。XS/S/M/L/XL 的水平/垂直值为
   12/6、16/10、24/16、48/32、64/48 DIP；XS 的水平 12 含上游函数修正。新增 Icon 槽不按
   presence 改写这组 Padding，避免改变原有无图标文本布局或引入未经批准的默认值分支

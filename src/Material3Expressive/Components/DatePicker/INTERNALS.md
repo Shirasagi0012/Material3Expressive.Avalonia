@@ -41,13 +41,9 @@ UTC 当天零点毫秒数只留在与 Compose 对照时使用，不进入公开 
 日历点选：单日直接替换。范围在没有起点、已有终点或新日期早于起点时，用点选的日期作为新起点；其余情况补上终点。
 不可选日期、年份范围外的日期不改变当前值。`NormalizeSelection` 会去掉越界日期；范围缺少起点，或终点早于起点时，两端一起清空。
 
-输入模式的日期数字不超过 `yyyy`、`MM`、`dd` 拼出的 8 位；按固定 `DateVisualTransformation`
-的字段边界自动显示分隔符，也接受粘贴同区域的带分隔符日期。未输满时清空这一侧并去掉错误；输满后按区域顺序解析，再检查闰日、年份、禁选和范围顺序。非法字符被拒绝，已输入的数字保留。
-Avalonia TextBox 没有独立显示变换入口，因此内部 `DateInputTextBox` 在 `CoerceText`
-中格式化显示文本，仍调用原生基类维护编辑事务及撤销栈；控制器验证时提取数字，不更改 TextField 的共享
-API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Delete 选择相邻数字一起交给原生删除，避免删除后立即补回分隔符而卡住。
-占位符使用带分隔符的大写格式。格式来自 `CultureInfo.ShortDatePattern` 的日月年顺序，并把年份规范成四位。它不是 Compose
-`DateInputFormat` 的完整 skeleton，区域差异未逐个核对。
+输入模式按固定 DateVisualTransformation 的字段边界显示分隔符，日期文字和选择的职责见下文的日期键入。
+占位符使用带分隔符的大写格式。日月年顺序来自 DesktopDateFormat.NumericInput 的桌面地区表，年份规范为四位。
+详见下文的参考 JDK 数据和历法范围。
 
 `DateEntryContent` 在单日模式切换时做垂直滑入和淡化，范围模式切换时只做交叉淡化。
 年份列表用 `AnimatedVisibility` 覆盖在保留的星期/月网格上展开；年份内容为 335 DIP 加 1 DIP divider，与下层的 48 + 288 DIP
@@ -226,17 +222,65 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 
 `date-header-variant` 覆盖单日及范围表头的槽组合。范围仅有标题时为 68 DIP，所有槽隐藏时为零。
 
+## 日期输入布局（本轮授权）
+
+原先按常用 360 DIP 宽度固定分配单栏 312 和双栏各 152，省略无错误时的辅助槽，以增大上边距补偿。
+宽度改到 400 时单栏仍然只有 312，320 时双栏会溢出。固定 AndroidX 和 Core 的 DateInput.kt、
+DateRangeInput.kt 均从上方留 10、两边各留 24 DIP。DateInputRow 在有限约束下填满单栏，
+双栏先除掉间距再按 RowColumnMeasurePolicy 的等权规则分配物理像素。
+奇数余量归第二个逻辑端点，RTL 由 Avalonia 镜像。动态改宽只重新排版，不重建编辑器。
+显式有限宽度继续生效。没有有限约束时按字段自然宽度测量。
+本轮授权补齐 fillMaxWidth 与 weight 的最小宽度约束。原先只在排列时拉伸，352 DIP 输入框的
+错误提示仍按 280 DIP 折行，导致多出 16 DIP。DateInputRow 复用 ChildConstraints 将列宽
+送入测量。显式宽度仍可变更和清除。回退本批会恢复错误的辅助文字换行。
+
+DateInputTextField 即使没有错误也传入 supportingText lambda。这里给相同的槽提供空 Control，
+不伪造读屏文字。非空错误由该槽绘制，扣除自身垂直内边距，另一栏保留自己的余量。
+DataTemplate 与最小行高均沿用 TextField 主题。标题换行时，DatePicker.kt 的 Row 分别居中
+带 padding 的标题与按钮，因此明确居中提示锚点，避免拉伸后按钮靠上。
+`date-input-layout.dynamic.*` 中四个布局用例用同一 Roboto、调色板和未聚焦状态校验双向边缘、闰年输入及换行。
+参考端编辑语义节点不包含开口标签顶部，捕获端以实际 ContainerBounds.Top 为起点。
+回退宽度可覆盖原 token。要连同空槽和按钮对齐一起回退，可撤销本次日期布局提交。
+
+### 日期输入的朗读名称（本轮授权）
+
+固定 DateInput.kt 和 DateRangeInput.kt 将日期格式并入标签的 contentDescription。默认主题从
+可见标签推导的名称在占位符隐藏后缺少格式。现以 Template 优先级设置完整名称，保留原生 Edit、
+Placeholder 和调用者的显式命名。date-input-layout 的四个场景直接读取两个平台的无障碍信息。
+DateInputFocusTests 另检查德语格式与移除应用覆盖值。真实读屏软件如何组合占位符仍需设备验证。
+
 ## 日期输入焦点
 
 固定 AndroidX 和 Core 的 DateInputTextField 使用 LaunchedEffect(Unit)，当 focusRequester 非空时，等待 MotionTokens.DurationMedium2 再请求焦点。DateRangeInput 仅将它传给开始字段。本地通过 AutoFocusInput 选择自动请求，通过 TryFocusInput 将显式请求交给当前原生编辑器。附加到视觉树时建立可取消的子作用域，卸载时释放；普通 300 毫秒等待独立于动画速度。
 
 `date-input-focus` 对照两个选择器的首次自动请求、显式请求和重挂，读取各端原生编辑器的焦点。`date-picker-state` 另覆盖恢复后的月份、选择、年份和模式。初次挂载待主体就绪再启动 AnimatedContent。
 
-### 打开期间切换区域
-
-切换日期状态或显示模式会替换输入框。Avalonia 的 TextChanged 经 Dispatcher 投递，因此提交日期前检查事件来源是否仍是当前端点的输入框。UIA 写入旧框后立即切换记录时，新单日或范围绑定不会收到旧日期；切换到输入模式也不会产生瞬时的错误选择通知。
+### 打开期间切换区域与模式
 
 区域改变时替换当前显示模式对应的日历内容。`AnimatedContent` 在复用动画键时仍要替换展示实例并重新测量，翻月动作、月份和朗读说明才能跟随区域。回归入口为 `animated-content-key.replace`。
+
+切换日期状态或显示模式会替换输入框。本轮授权将旧字段的延迟聚焦取消提前到切换时。
+退场动画还可能保留它，等卸载才取消会使旧字段在 300 ms 期限抢走焦点。
+自动聚焦和手动请求的公开入口不变。
+
+### 日期选择与草稿（本轮授权）
+
+DateInput.kt 的 onValueChange 同步上报有效选择，外部日期变化则由每个端点自己的
+LaunchedEffect(initialDateMillis) 处理。原实现用延迟送达的 TextChanged 等待原生选区落定，
+此时程序写入标记已经解除，导致只读回显也能把不可选日期从状态清除。切换模式还可能先于最后一次有效提交。
+现以同步 TextChanging 接受用户编辑和 IValueProvider 写入。
+回调期间替换状态或日期时，已过期的校验结果不再设置错误或提交选择。
+原先另存被拒绝的日期，切换格式化器时单独枚举并重写错误文字。应用格式化回调可以替换状态，
+导致枚举抛错或旧文字覆盖新日期。本轮授权删除这份缓存，切换格式化器走相同的只读校验。
+若仅改变格式化器则采用新提示，用户编辑仍生效。回退此项会恢复独立缓存及其重入风险。
+
+输入控制器记住上一次同步的 DateRange。外部更新只改写变化的一端，选区和草稿分别归本地字段。
+固定 Core 对新 null 不写文本。本地保留显式清空已选值时清空对应字段的行为，避免沿用上一条数据。
+更换整个 State、Culture 或切换模式重新初始化输入。改变可选规则只更新合法性，不替用户提交草稿。
+外部选择仍按 DatePickerStateBase 的年份和区间规则归一化，日期谓词只阻止用户选择并提示不可用。
+直接绑定和共享状态均由 DateInputEditingTests 检查。回退此行为可独立撤销本批次，恢复异步上报时
+需要重新评估模式切换与写回风险。
+
 
 单日、范围开始和范围结束编辑器均向原生输入客户端请求数字、关闭建议并指定 Done。固定桌面 Core 与本地的 Enter 都在当前编辑器消费，焦点保持在当前日期字段。date-input-focus 双端记录动作、焦点和外层收到的 Enter 次数。
 
@@ -261,10 +305,39 @@ fr-CH 民国历仅 MEDIUM 为空。本轮授权逐样式跳过这些空区域模
 `DateTimeEntryTests` 覆盖日语改元、民国前、佛历、乌姆古拉历的 1900/2100 边界、地区与周所属年。
 `date-header` 跟踪标题、详细描述和排版；非拉丁文字在不同平台仍可能有字形及行高差异。
 
-日期输入在解析时归一化 Unicode 十进制数字，编辑器保留用户实际键入的字符。默认选择、月历日数、年份网格、年份导航描述和年份范围错误按区域显示数字。ar-EG 在单日及范围两个端点的双端自动化写入中得到相同的草稿和选中日期；重复采集中输入时的部分光标截图仍会变化。
+日期输入在解析时归一化 Unicode 十进制数字，编辑器保留用户实际键入的字符。默认选择、月历日数、年份网格、年份导航描述和年份范围错误按区域显示数字。ar-EG 在单日及范围两个端点的双端自动化写入中得到相同的草稿和选中日期；旧捕获时钟未控制原生光标。日期焦点和模式切换现使用[受控的原生计时器](../../../../tests/VisualParity/DECISIONS.md#原生计时器与主动绘制本轮授权)。
+原帧保留闪烁和光标颜色，英文范围、重新挂载、阿拉伯文单日和两种模式切换的重复采集稳定。默认主字体没有在这些用例中统一，跨端字形及部分高度仍有差异。
 
 桌面 Core 的数字输入委托 JDK SimpleDateFormat。普通 ar-SA、fa-IR 采用公历与区域数字。
 th-TH 默认和显式佛历使用佛历数字年份。本轮授权保留八位编辑器的公历年份用于和历输入。
 固定 JDK 的日语 yyyy 在 2019-05-01 生成「元」且不带纪元，无法在八位纯数字里往返。
 本地继续把 2019 写作四位数字。两种入口共用同一规则，避免误改用户日期。
 Android 的 java.time 和 legacy 分支单独对待。
+
+### 日期键入（本轮授权）
+
+DateInput.kt 的 onValueChange 只接受最多八位数字。日期输入沿用本地支持的完整地区格式粘贴，
+如 en-US 的 `02/29/2024`。文本、自动化值及原生撤销仍使用带分隔符的表示。
+原来仅在 CoerceText 补分隔符以便保留原生撤销。Avalonia 12.1.5 的 HandleTextInput
+先截断 MaxLength 再处理文本，还会把未格式化的提案直接写回呈现器。连续输入
+`02292024` 可变成 `02/92/2402`。粘贴 `02/29/2024x` 会误选前十个字符。
+
+DateInputTextBox 复用 StateTextField 的整次输入过滤、剪贴板、撤销和自动化路径。
+DateInputFormat 统一校验、格式化以及 DateVisualTransformation.originalToTransformed 的下标。
+按键左右移动一个数字，Shift 保留锚点。经过分隔符时原生删除一并带上相邻数字。
+Text 属性直接赋值和原生键盘删除仍经 CoerceText 格式化。MaxTextLength 只用于提示。
+
+之前只读 onValueChange，以为输入未满八位就没有错误。固定两仓的 rememberSaveable(text)
+在重新组合时还会校验每个非空值。固定 Core 的 `date-input-layout.dynamic.typing` 实测七个
+前缀和两次删除都有 Error 语义与提示。空值不报错。原 DateInputEditingTests
+断言据此改为检查格式错误及具体的 MM/DD/YYYY。22 步回放使用相同的键序列，按原始数字计选区，
+另外比较实际显示、焦点和日期。此前多停一次分隔符导致最后的日期从 2 月 29 日变成 22 日。
+DateInputTypingTests 另验三种地区格式、同步事件、剪贴板和撤销。撤销本批即可恢复旧输入实现，
+会一并恢复截断、无效显示与选区偏移的风险。
+
+桌面 Core 的 PlatformDateFormat.delegate 指向 LegacyCalendarModelImpl，使用关闭宽松模式的
+SimpleDateFormat。相邻数字字段中只有最后一项允许少写。原来严格要求八位才解析，导致
+`02/29/20` 和 `2024/02/2` 均报格式错误。用参考 JDK 和固定 Core 捕获复核后，前者对应
+公元 20 年，在默认年份范围外。后者能解析为 2024 年 2 月 2 日，允许选择时没有错误。
+两者都只影响提示，满八位才能上报日期。控制器只在内部为非空的短末项补前导零，不改原文。
+回退本批可恢复统一格式提示，不影响八位提交规则。Android 的新日历解析器未用作桌面依据。

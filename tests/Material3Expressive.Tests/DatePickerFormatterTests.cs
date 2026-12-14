@@ -91,6 +91,78 @@ public class DatePickerFormatterTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacingSelectionFromAFormatterCannotRestoreAnObsoleteRejectedDate(bool replaceState)
+    {
+        using var clock = new MotionTestClockScope();
+        var english = CultureInfo.GetCultureInfo("en-US");
+        var rejected = new DateOnly(2024, 2, 10);
+        var active = rejected.AddDays(1);
+        var picker = new DatePicker
+        {
+            DisplayMode = DatePickerDisplayMode.Input, Culture = english, AutoFocusInput = false,
+            IsDateSelectable = d => d != rejected
+        };
+        var window = Show(picker);
+        try
+        {
+            var field = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            field.Text = "02102024";
+            Assert.True(MaterialTextField.GetIsError(field));
+            picker.DateFormatter = new ReplacingFormatter(rejected, () =>
+            {
+                if (replaceState) picker.State = new(active, active, displayMode: DatePickerDisplayMode.Input, culture: english);
+                else picker.SelectedDate = active;
+            });
+            Flush(window);
+            var current = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.Equal(active, picker.SelectedDate);
+            Assert.Equal("02/11/2024", current.Text);
+            Assert.False(MaterialTextField.GetIsError(current));
+            Assert.Equal("", MaterialTextField.GetErrorMessage(current));
+            Assert.IsType<Border>(MaterialTextField.GetSupportingText(current));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ChangingOnlyTheFormatterInsideValidationKeepsTheUserEdit()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker
+        {
+            DisplayMode = DatePickerDisplayMode.Input, Culture = CultureInfo.GetCultureInfo("en-US"),
+            AutoFocusInput = false
+        };
+        picker.IsDateSelectable = _ =>
+        {
+            picker.DateFormatter ??= new Formatter("X");
+            return true;
+        };
+        var window = Show(picker);
+        try
+        {
+            var field = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            field.Text = "02102024";
+            Assert.Equal(new DateOnly(2024, 2, 10), picker.SelectedDate);
+            Assert.Equal("02/10/2024", field.Text);
+            Assert.False(MaterialTextField.GetIsError(field));
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class ReplacingFormatter(DateOnly rejected, Action replace) : IDatePickerFormatter
+    {
+        public string? FormatMonthYear(DateOnly? month, CultureInfo culture) => month?.ToString("MMM yyyy", culture);
+        public string? FormatDate(DateOnly? date, CultureInfo culture, bool forContentDescription = false)
+        {
+            if (date == rejected) replace();
+            return date?.ToString("d", culture);
+        }
+    }
+
     private sealed class Formatter(string? prefix) : IDatePickerFormatter
     {
         public string? FormatMonthYear(DateOnly? month, CultureInfo culture) => prefix is null || month is null ? null : $"{prefix}-month-{month.Value.Month}";

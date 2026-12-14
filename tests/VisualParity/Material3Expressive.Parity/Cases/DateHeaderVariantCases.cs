@@ -25,7 +25,7 @@ public sealed class DateHeaderVariantCases
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<DateHeaderVariantConfig>();
-        await using var host = new AvaloniaHost(writer, 400, 600);
+        await using var host = new AvaloniaHost(writer, 400, 600, useDispatcherClock: c.Slots == "toggle");
         CaseDefaults.SetThemeColors(host, false);
         Control picker = c.Range ? new DateRangePicker() : new DatePicker();
         picker.SetValue(DatePicker.CultureProperty, CultureInfo.GetCultureInfo("en-US"));

@@ -6,9 +6,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
-using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using DatePicker = Material3Expressive.Components.DatePicker;
 
@@ -33,7 +31,7 @@ public sealed class DateInputFocusCases
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<DateInputFocusConfig>();
-        await using var host = new AvaloniaHost(writer, 400, 360, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
+        await using var host = new AvaloniaHost(writer, 400, 360, useDispatcherClock: true);
         CaseDefaults.SetThemeColors(host, false);
         Control picker = c.Range ? new DateRangePicker() : new DatePicker();
         picker.SetValue(DatePicker.AutoFocusInputProperty, c.Automatic);

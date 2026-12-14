@@ -45,6 +45,26 @@ public class ButtonSizesTokenTests
             typeof(Comp.ButtonXLarge));
 
     [AvaloniaFact]
+    public void BaselinePaddingFeedsButtonGroupsAndSegmentedVerticalInsetsIndependentlyOfExpressiveSize()
+    {
+        var host = HostIn(new ButtonGroupTokenSource(), new SegmentedButtonTokenSource(), new ButtonSizesTokenSource());
+        Assert.Equal(new Thickness(24, 8), ButtonDefaults.ContentPadding);
+        Assert.Equal(new Thickness(16, 8, 24, 8), ButtonDefaults.ButtonWithIconContentPadding);
+        Assert.Equal(new Thickness(12, 8), ButtonDefaults.TextButtonContentPadding);
+        Assert.Equal(new Thickness(12, 8, 16, 8), ButtonDefaults.TextButtonWithIconContentPadding);
+        Assert.Equal(ButtonDefaults.ContentPadding, TokenScan.Resolve(host, Comp.ButtonGroup.ContentPadding));
+        Assert.Equal(ButtonDefaults.ButtonWithIconContentPadding, TokenScan.Resolve(host, Comp.ButtonGroup.IconContentPadding));
+        Assert.Equal(ButtonDefaults.ContentPadding.Right, TokenScan.Resolve(host, Comp.ButtonGroup.CompressionLimit));
+        Assert.Equal(new Thickness(12, 8), TokenScan.Resolve(host, Comp.SegmentedButton.ContentPadding));
+        host.Resources[Comp.ButtonSmall.ContentPadding] = new Thickness(5);
+        Assert.Equal(new Thickness(5), TokenScan.Resolve(host, Comp.ButtonSmall.ContentPadding));
+        Assert.Equal(ButtonDefaults.ContentPadding, TokenScan.Resolve(host, Comp.ButtonGroup.ContentPadding));
+        host.Resources[Comp.ButtonGroup.ContentPadding] = new Thickness(1);
+        Assert.Equal(new Thickness(1), TokenScan.Resolve(host, Comp.ButtonGroup.ContentPadding));
+        Assert.Equal(24d, TokenScan.Resolve(host, Comp.ButtonGroup.CompressionLimit));
+    }
+
+    [AvaloniaFact]
     public void ButtonSizes_Metrics()
     {
         var host = BaselineHost();
