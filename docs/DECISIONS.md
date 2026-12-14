@@ -744,7 +744,7 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 
 原先依赖窗口订阅先后，父 Dialog 会先于普通前台菜单处理返回，背景抽屉也会先于 Dialog 处理。改为从实际 OverlayPopupHost 的顺序选择接收者。可聚焦的菜单挡住父层，禁止关闭时只消费事件。非聚焦编辑锚点和展开首帧继续由所属 Box 处理。应用要一次收起多层时，应在子层请求中显式更新其他目标。
 
-[OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。同步派发期间保留当前会话，避免回调内重入后旧会话清掉新预览。方向和位移按手势第一次采样折算，组件按自身布局规则选择需要的读数。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
+[OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。同步派发期间保留当前会话，避免回调内重入后旧会话清掉新预览。方向和位移按手势第一次采样折算，组件按自身布局规则选择需要的读数。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。全屏搜索复用同一手势入口，按固定 SearchBar.kt 独立计算表面、输入与内容几何，[测试桥](../tests/VisualParity/reference/src/main/kotlin/cases/FullScreenBackLayout.kt) 单独提供固定桌面制品缺少的进度输入。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
 
 [定向检查](../tests/Material3Expressive.Tests/OverlayBackTests.cs) 覆盖嵌套、拒绝、取消、双窗口、重开、系统或宿主完成和卸载。实际设备进度来源仍由平台宿主提供。
 

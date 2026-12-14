@@ -12,6 +12,11 @@ namespace Material3Expressive.Components;
 /// <summary>The collapsed search surface and anchor for an expanded search presentation.</summary>
 public class SearchBar : ContentControl
 {
+    // SearchBar.kt shares these physical limits across both search layouts.
+    internal const float PredictiveBackMinScale = .9f;
+    internal const float PredictiveBackMinMargin = 8f;
+    internal const float PredictiveBackMaxOffsetY = 24f;
+
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<SearchBar>();
     /// <summary>Explicit search outline; null uses CornerRadius. Full-screen variants use this as the collapsed shape.</summary>
     public MaterialShape? Shape { get => GetValue(ShapeProperty); set => SetValue(ShapeProperty, value); }

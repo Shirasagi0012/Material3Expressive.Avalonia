@@ -50,8 +50,13 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         var collapsed = Inputs.Collapsed ?? default;
         var collapsedWidth = Px(collapsed.Width == 0 ? DefaultInputWidth : collapsed.Width);
         var collapsedHeight = Px(collapsed.Height == 0 ? DefaultInputHeight : collapsed.Height);
-        var width = contained ? windowWidth : Math.Clamp(MathUtils.LerpRoundToInt(collapsedWidth, windowWidth, progress), 0, windowWidth);
-        var height = contained ? windowHeight : Math.Clamp(MathUtils.LerpRoundToInt(collapsedHeight, windowHeight, progress), 0, windowHeight);
+        var back = owner.Back;
+        var backWidth = Math.Max(collapsedWidth, MathUtils.RoundToInt(windowWidth * SearchBar.PredictiveBackMinScale));
+        var backHeight = Math.Max(collapsedHeight, MathUtils.RoundToInt(windowHeight * SearchBar.PredictiveBackMinScale));
+        var endWidth = MathUtils.LerpRoundToInt(windowWidth, backWidth, back.Fraction);
+        var endHeight = MathUtils.LerpRoundToInt(windowHeight, backHeight, back.Fraction);
+        var width = contained ? endWidth : Math.Clamp(MathUtils.LerpRoundToInt(collapsedWidth, endWidth, progress), 0, windowWidth);
+        var height = contained ? endHeight : Math.Clamp(MathUtils.LerpRoundToInt(collapsedHeight, endHeight, progress), 0, windowHeight);
         // Raw progress intentionally permits input-width overshoot while the surface uses clamped progress.
         var inputWidth = MathUtils.LerpRoundToInt(collapsedWidth, width - 2 * Px(InputHorizontalPadding), Inputs.Progress);
         var insets = owner.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty);
@@ -59,7 +64,8 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         var top = Px(insets.Top);
         var right = Px(insets.Right);
         var bottom = Px(insets.Bottom);
-        var topPadding = MathUtils.LerpRoundToInt(0, top + Px(InputTopPadding), progress);
+        var expandedTop = top + Px(InputTopPadding);
+        var topPadding = MathUtils.LerpRoundToInt(0, expandedTop, Math.Min(progress, 1f - back.Fraction));
         var bottomPadding = contained ? Px(VerticalPadding) : MathUtils.LerpRoundToInt(0, Px(VerticalPadding), progress);
         var contentHeight = Math.Max(0, height - collapsedHeight - topPadding - bottomPadding);
         var surface = (MaterialSurface)Children[0];
@@ -72,12 +78,29 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         surface.Measure(new Size(width / scale, height / scale));
         input.Measure(new Size(inputWidth / scale, collapsedHeight / scale));
         content.Measure(new Size(width / scale, contentHeight / scale));
-        var offsetX = contained ? 0 : MathUtils.LerpRoundToInt(Px(collapsed.X), 0, progress);
-        var offsetY = MathUtils.LerpRoundToInt(Px(collapsed.Y), 0, progress);
+        var backX = 0;
+        var backY = 0;
+        if (back.Fraction > 0)
+        {
+            // FullScreenSearchBarLayout uses physical placement, even in RTL.
+            // Keep the collapsed anchor inside the final, reduced surface.
+            var margin = Px(SearchBar.PredictiveBackMinMargin);
+            var edge = back.FromLeftEdge ? windowWidth - margin - backWidth : margin;
+            var targetX = Math.Min(Math.Max(edge, Px(collapsed.Right) - backWidth), Px(collapsed.X));
+            var space = Math.Max(0, (windowHeight - backHeight) / 2 - margin);
+            var deltaY = (float)back.TouchDeltaY * scale;
+            var travel = windowHeight == 0 ? 0 : MathUtils.LerpRoundToInt(0,
+                Math.Min(space, Px(SearchBar.PredictiveBackMaxOffsetY)), Math.Abs(deltaY) / windowHeight);
+            var targetY = Math.Min(expandedTop + Math.Sign(deltaY) * travel, Px(collapsed.Y));
+            backX = MathUtils.LerpRoundToInt(0, targetX, back.Fraction);
+            backY = MathUtils.LerpRoundToInt(0, targetY, back.Fraction);
+        }
+        var offsetX = contained ? backX : MathUtils.LerpRoundToInt(Px(collapsed.X), backX, progress);
+        var offsetY = MathUtils.LerpRoundToInt(Px(collapsed.Y), backY, progress);
         // IntRect.center truncates its integer coordinate before conversion to Float.
         var collapsedCenter = (Px(collapsed.X) + Px(collapsed.Right)) / 2;
         var currentCenter = MathUtils.Lerp((float)collapsedCenter, offsetX + width / 2f, Inputs.Progress);
-        _surfaceBounds = new Rect(offsetX / scale, contained ? 0 : offsetY / scale, width / scale, height / scale);
+        _surfaceBounds = new Rect(offsetX / scale, (contained ? backY : offsetY) / scale, width / scale, height / scale);
         _inputBounds = new Rect(MathUtils.RoundToInt(currentCenter - inputWidth / 2f) / scale,
             (offsetY + topPadding) / scale, inputWidth / scale, collapsedHeight / scale);
         _contentBounds = new Rect(offsetX / scale, (offsetY + topPadding + collapsedHeight + bottomPadding) / scale,
@@ -97,7 +120,7 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         // The default full shape is the repository's percentage-radius sentinel. Custom corners
         // switch at .5, as upstream only interpolates the identity CircleShape -> RectangleShape pair.
         var corners = owner.CornerRadius == new CornerRadius(1000)
-            ? new CornerRadius(DefaultInputHeight / 2 * (1 - progress))
+            ? new CornerRadius(DefaultInputHeight / 2 * Math.Max(1 - progress, back.Fraction))
             : progress < .5f ? owner.CornerRadius : default;
         _shape?.Dispose(); _shape = surface.SetValue(MaterialSurface.CornerRadiusProperty, corners, BindingPriority.Animation);
         _alpha?.Dispose(); _alpha = content.SetValue(OpacityProperty, (double)(contained ? owner.State?.ContentProgress ?? 0 : progress), BindingPriority.Animation);

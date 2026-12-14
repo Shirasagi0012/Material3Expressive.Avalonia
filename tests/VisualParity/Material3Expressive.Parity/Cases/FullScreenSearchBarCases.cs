@@ -17,6 +17,9 @@ public sealed class FullScreenSearchBarCases
         foreach (var rtl in new[] { false, true })
             yield return new($"dynamic.safe-drawing.{(rtl ? "rtl" : "ltr")}", "safeDrawing in a new dialog scene",
                 new(Rtl: rtl, FullScreen: true, ContentHeight: 700, FilledInput: true, Action: "safe-drawing"));
+        foreach (var rtl in new[] { false, true })
+            yield return new($"dynamic.back-layout.{(rtl ? "rtl" : "ltr")}", "full-screen predictive layout, both physical edges",
+                new(Rtl: rtl, FullScreen: true, HostWidth: 600, Insets: true, ContentHeight: 260, FilledInput: true, Action: "back-layout"));
         yield return new("static.parent-consumption", "page consumption outside the dialog scene",
             new(FullScreen: true, Insets: true, ContentHeight: 700, Action: "parent-consumption"));
         yield return new("static.tall", "content constrained below input and padding", new(ContentHeight: 700, FullScreen: true));

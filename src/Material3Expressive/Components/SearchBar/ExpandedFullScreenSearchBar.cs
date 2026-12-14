@@ -8,7 +8,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>Expands the paired SearchBar into a search surface covering the window's client area.</summary>
 /// <remarks>Uses the same application-owned State and content slots as the docked presentation.</remarks>
-public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar
+public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar, IOverlayBackTarget
 {
     public static readonly StyledProperty<bool> DismissOnEscapeProperty = Dialog.DismissOnEscapeProperty.AddOwner<ExpandedFullScreenSearchBar>();
     public static readonly StyledProperty<bool> DismissOnBackProperty = Dialog.DismissOnBackProperty.AddOwner<ExpandedFullScreenSearchBar>();
@@ -28,7 +28,39 @@ public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     protected override Type StyleKeyOverride => typeof(ExpandedFullScreenSearchBar);
     private FullScreenSearchBarLayout? _layout;
-    internal override void UpdateVariant(SearchBarPopupPresenter presenter, SearchBarState state) => _layout?.InvalidateMeasure();
+    internal BackPreview Back { get; private set; }
+    private bool _backCompleted;
+
+    public ExpandedFullScreenSearchBar() => Popup.SetValue(OverlayBack.TargetProperty, this);
+
+    bool IOverlayBackTarget.HandlesBack => true;
+    bool IOverlayBackTarget.CanPreviewBack => IsPresented && DismissOnBack && !_backCompleted &&
+        State?.TargetValue == SearchBarValue.Expanded;
+
+    void IOverlayBackTarget.PreviewBack(BackPreview preview)
+    {
+        Back = preview;
+        _layout?.InvalidateMeasure();
+    }
+
+    void IOverlayBackTarget.EndBackPreview(bool committed)
+    {
+        // BackEventProgress.Completed holds both endpoints during collapse.
+        // A handled request that never reached the search dialog is a veto.
+        _backCompleted = committed && IsPresented && State?.TargetValue == SearchBarValue.Collapsed;
+        if (!_backCompleted) Back = default;
+        _layout?.InvalidateMeasure();
+    }
+
+    internal override void UpdateVariant(SearchBarPopupPresenter presenter, SearchBarState state)
+    {
+        if (_backCompleted && state.TargetValue == SearchBarValue.Expanded)
+        {
+            _backCompleted = false;
+            Back = default;
+        }
+        _layout?.InvalidateMeasure();
+    }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         _layout = e.NameScope.Find<FullScreenSearchBarLayout>("PART_Layout");
@@ -45,6 +77,12 @@ public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == DismissOnBackProperty && !DismissOnBack) OverlayBackGesture.CancelFor(Popup);
+        if (change.Property == IsPresentedProperty && !IsPresented)
+        {
+            _backCompleted = false;
+            Back = default;
+        }
         if (change.Property == WindowInsetsProperty || change.Property == IsPresentedProperty)
             SetValue(MaterialWindowInsets.AppliedInsetsProperty, IsPresented ? WindowInsets : default);
         if (change.Property == CornerRadiusProperty || change.Property == ShapeProperty ||

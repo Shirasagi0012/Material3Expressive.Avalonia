@@ -177,6 +177,8 @@ Catalog 搜索弹层示例提供“切角 / 默认形状”切换。若需整次
 
 全屏的 `WindowInsets` 为物理左/上/右/下安全边距。两种全屏搜索默认取当前窗口安全区与停靠键盘遮挡的逐边最大值。可以分别关闭 `UsePlatformInsets` 和 `UseSoftwareKeyboardInset`，也可以显式提供 `WindowInsets`。顶部边距随进度插值，左右和底部边距保留上游布局顺序。全屏内的空白区域不会触发外部关闭。contained 表面默认 SurfaceContainerLow，输入颜色由输入槽配置。
 
+全屏和 contained 支持[窗口连续返回](../../Foundation/Overlays/README.md#连续返回本轮授权)。应用已经获得平台手势时，在起始和移动点调用 `gesture.Update(progress, fromLeftEdge, touchY)`。取消恢复展开布局，完成时保持最后一帧的边缘和位移并收起。手势不会覆盖搜索自身的 `State.Progress`。禁止返回时也会结束预览。不提供手势的窗口仍可直接发送系统返回。
+
 本轮授权下，页面祖先消费的边距不再抵扣独立弹层的安全区。需要恢复原来扣减效果的应用，把原有的 `MaterialWindowInsets.ConsumePadding` 或 `ConsumeInsets` 数值也设置在全屏搜索声明上。子内容收到本弹层的累计消费。非零的 `FullScreenWindowInsets` 主题值仍优先于自动值。主题默认的全零值启用自动计算；需要无留白请显式设置 `WindowInsets="0"`，或在控件样式中设置同一属性。
 
 `new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。

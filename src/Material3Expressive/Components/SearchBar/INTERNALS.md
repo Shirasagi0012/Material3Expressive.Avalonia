@@ -171,7 +171,7 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 ### 原位全屏的连续返回
 
-固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。独立的状态对象式全屏弹窗使用 Core Skiko 的 BasicEdgeToEdgeDialog，它只创建预测状态而没有连接连续分发。
+固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。状态对象式全屏弹窗的进度与手势分开，见下文。
 
 `inline-search-back` 检查取消、提交和应用保留展开。提交时的结果区中间帧仍有小幅色差；真实系统连续手势未经验证。
 
@@ -233,3 +233,11 @@ Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产�
 过去假定桌面没有系统边距，沿用了页面的消费值。固定 Core 的 BasicEdgeToEdgeDialog.skiko.kt 同时关闭 Dialog 自带的 systemBars 和 ime 避让，在独立场景中把布局交给 FullScreenSearchBarLayout。SearchBarDefaults.fullScreenWindowInsets 使用 safeDrawing，Core 的 PlatformWindowInsets 对 systemBars、displayCutout、ime 逐边取最大值。Avalonia 的 SafeAreaPadding 提供平台安全区，InputPane 补充键盘遮挡。窗口观察与停靠搜索共用，PaddingScope 单独从零开始，并处理本层声明的消费。布局只读 UnconsumedInsets。
 
 以 full-screen-search-bar.static.parent-consumption 为依据，页面消费 (4,8,6,10)、弹层显式边距 (12,20,24,16) 时，Core 输入位置为 (12,28)，原断言 (8,20) 仅在弹层自身消费时成立。两种位置及超额消费都保留回归。动态 safe-drawing 另验键盘收起与系统栏变化。显式属性值（含零）优先级高于主题，清除后重新跟随。迁移及兼容设置见[用法](README.md)。
+
+### 全屏返回的布局与宿主（本轮授权）
+
+两仓 SearchBar.kt 的 FullScreenSearchBarLayout 保留第一个和最后一个 InProgress，取消进入 NotRunning，完成进入 Completed。AndroidX 的 BasicEdgeToEdgeDialog.android.kt 接入事件。Core Skiko 只创建状态，因此原实现跳过了连续分支。现在只有应用提供连续手势时才使用该分支，回退可停止转发。OverlayBackGesture 负责转换进度、计算触点纵差与锁定实际弹层。触点单位为窗口 DIP，测量时转换为物理像素。
+
+与内联搜索共用 90% 下限、8 DIP 边距与 24 DIP 最大纵移。全屏另用锚点宽高约束终点，横移受锚点左右限制，纵移加上顶部留白后不超过锚点顶部。手势只改变目标形状和几何，两条搜索动画不被直接写入。普通与 contained 继续保留不同的表面偏移、输入和内容插值。完成后保留最后布局直到卸载。应用中途重新展开时清掉完成值，防止后续同一弹层停在预览尺寸。
+
+[FullScreenBackLayout](../../../../tests/VisualParity/reference/src/main/kotlin/cases/FullScreenBackLayout.kt) 只用于 `dynamic.back-layout`。它向锁定制品的 PredictiveBackState 传入事件数据，并调用同一制品的 FullScreenSearchBarLayout。桌面没有真实手势输入，测试桥依赖该私有函数签名与状态 setter，升级须重新核对，调用失败直接报错。两个方向的 22 个布局样本覆盖取消、反向边缘和提交后的收起。系统派发、焦点和输入法不在该读数范围。窗口回归另含 BackRequested、禁用、重开和卸载，实机派发仍须单测。

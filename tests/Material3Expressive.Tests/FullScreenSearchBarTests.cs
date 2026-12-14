@@ -3,12 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Styles;
 using Xunit;
 
@@ -166,6 +168,68 @@ public class FullScreenSearchBarTests
         await state.SnapToAsync(0); Flush(window);
         Assert.False(popup.IsPresented);
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void PredictiveBackKeepsTheLastSampleOnlyWhileCollapsing(bool contained, bool nativeCompletion)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = contained ? SearchBarState.CreateContained(SearchBarValue.Expanded) : new SearchBarState(SearchBarValue.Expanded);
+        var (_, popup, root) = Create(state, contained);
+        popup.WindowInsets = new(12, 20, 24, 16);
+        var window = Show(root);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var surface = Assert.IsType<MaterialSurface>(popup.Presentation);
+            var input = (Control)popup.InputField!;
+            Assert.True(OverlayBackGesture.TryBegin(window, out var cancel));
+            Assert.True(cancel.Update(0, true, 100));
+            Assert.True(cancel.Update(1, true, 400));
+            Flush(window);
+            Assert.Equal(new Size(540, 540), surface.Bounds.Size);
+            Assert.Equal(new CornerRadius(28), surface.CornerRadius);
+            Assert.Equal(new Point(16, 24), surface.TranslatePoint(default, window));
+            Assert.Equal(1, state.Progress);
+            Assert.False(state.IsAnimating);
+            popup.DismissOnBack = false;
+            Flush(window);
+            Assert.False(cancel.Commit());
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            Assert.Equal(new Size(600, 600), surface.Bounds.Size);
+            Assert.Equal(default, surface.CornerRadius);
+
+            popup.DismissOnBack = true;
+            Assert.True(OverlayBackGesture.TryBegin(window, out var finish));
+            Assert.True(finish.Update(0, false, 400));
+            Assert.True(finish.Update(1, false, 100));
+            Flush(window);
+            Assert.Equal(new Point(contained ? 28 : 20, contained ? 13 : 17), input.TranslatePoint(default, window));
+            if (nativeCompletion) window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            else Assert.True(finish.Commit());
+            Assert.False(finish.Update(0));
+            Assert.Equal(SearchBarValue.Collapsed, state.TargetValue);
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            Frames(clock, window, 16, 48);
+            Assert.Equal(new CornerRadius(28), surface.CornerRadius);
+            Assert.True(surface.Bounds.Width <= 540);
+
+            clock.Track(state.AnimateToExpandedAsync());
+            Frames(clock, window, 64, 1024);
+            Assert.True(popup.IsPresented);
+            Assert.Equal(new Size(600, 600), surface.Bounds.Size);
+            Assert.Equal(default, surface.CornerRadius);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var final));
+            Assert.True(final.Update(.8f));
+            root.Children.Remove(popup);
+            Flush(window);
+            Assert.False(final.Commit());
+            Assert.False(popup.IsPresented);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
