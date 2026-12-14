@@ -275,7 +275,19 @@ Scope 不替换调用方的 ScrollViewer 主题或模板；替换 Scaffold 模�
 正文惯性来自 SmoothScroll，栏在正文结束后独立 spring 吸附，不承诺与 Compose decay 曲线相同。
 直接设置 Offset、键盘定位、BringIntoView、滚动条定位和定位动画不进入 pre/post 位移消费协议。
 UI 忙碌时只能合成移动已呈现内容；公开状态、命中测试、辅助功能与虚拟化新内容仍依赖 UI 更新。
-AppBar 参与者路径不支持缩放及 overscroll。
+本轮授权接入平滑物理正文缩放。默认不启用缩放手势。已加载后可这样开启。
+
+```csharp
+if (viewer.Presenter is SmoothScroll.Avalonia.Controls.ScrollViewerPresenter presenter)
+{
+    presenter.IsZoomEnabled = true;
+    presenter.ZoomTo(1.5, new Avalonia.Point(0, 80), isAnimated: false);
+}
+```
+
+缩放只移动正文，应用栏仍按实际滚动量折叠。Ctrl 加滚轮或双指缩放遵从呈现器的手势映射。
+同一视口上的参与者都支持时才可用。要恢复原来固定比例的使用方式，先缩回 1，再关闭
+`IsZoomEnabled` 并移除程序缩放调用。纵向越界回弹仍由物理滚动协议限定。
 
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。
 合成标题在极小非零透明度下仍有原生剔除差异。硬件触摸、真实文字与屏幕阅读器需要另行验收。

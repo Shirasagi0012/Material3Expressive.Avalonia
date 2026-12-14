@@ -40,7 +40,6 @@ internal readonly record struct AppBarScrollConfiguration(
     AppBarSpring? BottomSnap,
     AppBarSpring ColorSpring,
     double ExpandedViewport,
-    double Extent,
     bool Search = false,
     bool ReverseSearch = false,
     double? TopAnimationScale = null);
@@ -168,8 +167,12 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
         return _top - old;
     }
 
+    public bool SupportsZoom => true;
+
     public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
-        new(0, Math.Max(0, _config.Extent - LiveViewport));
+        context.ScaledExtent is { } height
+            ? new(0, Math.Max(0, height - LiveViewport))
+            : new(context.Minimum, context.Maximum);
     private double LiveViewport =>
         Math.Max(0, _config.ExpandedViewport + Quantize(_top) + (_config.SuppressBottomLayout ? 0 : Quantize(_bottom)));
 

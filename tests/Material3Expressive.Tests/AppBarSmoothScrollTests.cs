@@ -307,6 +307,55 @@ public class AppBarSmoothScrollTests
     }
 
     [AvaloniaFact]
+    public void ZoomAndAppBarMotionUseOneLiveBodyRangeWithoutConsumingTheZoomAnchor()
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show(1200);
+        try
+        {
+            var connection = Assert.IsType<AppBarSmoothScrollConnection>(scene.Scope.Connection);
+            var presenter = Assert.IsType<ScrollViewerPresenter>(scene.Viewer.Presenter);
+            presenter.IsZoomEnabled = true;
+            presenter.MaxZoomFactor = 4;
+            Render(scene.Window);
+            presenter.ZoomTo(2, new Point(0, 70), isAnimated: false);
+            Render(scene.Window);
+            Assert.Equal(2, presenter.ZoomFactor);
+            Assert.Equal(2400, scene.Viewer.Extent.Height);
+            Assert.Equal(70, scene.Viewer.Offset.Y);
+            Assert.Equal(70, connection.LastSnapshot.BodyOffset);
+            Assert.Equal(0, scene.Top.HeightOffset);
+            Assert.Equal(0, scene.Bottom.HeightOffset);
+            Assert.Equal(0, scene.Top.ContentOffset);
+            Assert.Equal(0, scene.Bottom.ContentOffset);
+
+            Wheel(scene, -1);
+            Assert.Equal(scene.Top.HeightOffsetLimit, scene.Top.HeightOffset);
+            Assert.True(scene.Bottom.HeightOffset < 0);
+            Assert.True(scene.Viewer.Offset.Y > 70);
+            Assert.Equal(scene.Viewer.Viewport.Height, connection.LastSnapshot.Viewport);
+            presenter.ScrollTo(new Vector(0, 5000), isAnimated: false);
+            Render(scene.Window);
+            Assert.Equal(2400 - scene.Viewer.Viewport.Height, scene.Viewer.Offset.Y);
+            Assert.Equal(scene.Viewer.Offset.Y, connection.LastSnapshot.BodyOffset);
+
+            var top = scene.Top.HeightOffset;
+            var bottom = scene.Bottom.HeightOffset;
+            presenter.ZoomTo(1, new Point(0, 70), isAnimated: false);
+            Render(scene.Window);
+            Assert.Equal(1, presenter.ZoomFactor);
+            Assert.Equal(1200, scene.Viewer.Extent.Height);
+            Assert.Equal(1200 - scene.Viewer.Viewport.Height, scene.Viewer.Offset.Y);
+            Assert.Equal(scene.Viewer.Offset.Y, connection.LastSnapshot.BodyOffset);
+            Assert.Equal(top, scene.Top.HeightOffset);
+            Assert.Equal(bottom, scene.Bottom.HeightOffset);
+            Assert.Same(connection, scene.Scope.Connection);
+            Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void NativeWheel_ConnectsRealBars_AndRebasesPaddingViewportAndRange()
     {
         using var clock = new MotionTestClockScope();

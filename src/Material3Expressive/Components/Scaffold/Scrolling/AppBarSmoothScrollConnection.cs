@@ -282,9 +282,6 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
             refreshGeometry || _configuration is null
                 ? _presenter.Viewport.Height - TopHidden(density) - bottomHidden
                 : _configuration.Value.ExpandedViewport,
-            refreshGeometry || _configuration is null
-                ? _presenter.Extent.Height
-                : _configuration.Value.Extent,
             _searchBehavior is not null,
             _searchBehavior?.ReverseLayout ?? false,
             _searchBehavior?.SnapAnimationSpec is not null ? 1 : density);

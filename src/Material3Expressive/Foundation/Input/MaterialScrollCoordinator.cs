@@ -186,6 +186,7 @@ internal sealed class MaterialScrollCoordinator
     {
         private sealed record Entry(object Key, int Depth, bool OwnsBounds, IScrollMovementParticipant Value);
         private readonly List<Entry> _entries = [];
+        public bool SupportsZoom => _entries.All(entry => entry.Value.SupportsZoom);
         internal (TimeProvider? Clock, float Density) FlingSettings { get; set; }
 
         public VerticalScrollFling? CreateVerticalFling(double velocity)

@@ -241,7 +241,14 @@ CanScroll 和起点覆盖不打断正文惯性或直接拖动。
 主题分别提供 DefaultCollapsedHeight / DefaultExpandedHeight，布局只消费归一化值，不写回公开配置。
 资源覆盖继续更新默认值，有限性与展开不小于折叠的检查在归一化后进行；负无穷不作为默认值。
 
-合成层只能移动已呈现内容，缺少 zoom/overscroll；极小非零标题透明度的剔除见[槽、标题与布局不变量](#槽标题与布局不变量)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
+本轮授权接入合成缩放。以往 `AppBarScrollConfiguration` 保存 UI 侧换算的 Extent，
+正文先缩放、后折叠时，过时长度会让正文提前触底。现在内容高度只取合成线程
+`ScrollMovementContext.ScaledExtent`，应用栏只计算与槽布局同步的实际视口。
+缩放中心造成的位置修正走 `OnPositionChanged`，无 pre/post 消费。
+没有内容尺寸的独立跟踪器沿用显式上下限。验证见 `ZoomAndAppBarMotionUseOneLiveBodyRangeWithoutConsumingTheZoomAnchor`。
+不支持缩放的第三方参与者保持原约束，见 [SmoothScroll](../../../../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)。
+
+合成层只能移动已呈现内容。极小非零标题透明度的剔除见[槽、标题与布局不变量](#槽标题与布局不变量)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
 
 RawTouch 测试不证明系统或硬件触摸投递；真实文字 glyph/hinting、屏幕阅读器、
 UI 阻塞时辅助功能与命中测试仍需专项验收。组件 parity 不评价 SmoothScroll 正文惯性与 Compose 曲线一致性。
