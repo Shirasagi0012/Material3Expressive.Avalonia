@@ -5,12 +5,12 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
 public abstract partial class DrawerSheet
 {
-    private static readonly CubicBezierEasing BackEasing = new(.1f, .1f, 0f, 1f);
     private AnimationChildScope? _backAnimation;
     private bool _edgeMatches = true;
     private bool _backTracking;
@@ -18,13 +18,12 @@ public abstract partial class DrawerSheet
 
     internal bool UpdateBackProgress(float progress, bool fromLeftEdge)
     {
-        if (!float.IsFinite(progress) || progress is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(progress));
+        var eased = PredictiveBack.Transform(progress);
         if (!this.IsAttachedToVisualTree() || AnimationState?.TargetValue != DrawerValue.Open) return false;
         _backAnimation?.Dispose();
         _backAnimation = null;
         _backTracking = true;
         _edgeMatches = fromLeftEdge != (FlowDirection == FlowDirection.RightToLeft);
-        var eased = (float)BackEasing.Ease(progress);
         var density = (float)LayoutHelper.GetLayoutScale(this);
         _backX = (_edgeMatches ? 12f : 24f) * density * eased;
         _backY = 48f * density * eased;
