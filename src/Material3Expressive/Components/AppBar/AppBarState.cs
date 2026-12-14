@@ -4,6 +4,21 @@ using Avalonia;
 
 namespace Material3Expressive.Components;
 
+// AppBar.kt. The subtraction and division are Float operations in the
+// state's own units. In particular the overlap is not abs(content) / range.
+internal static class AppBarFractions
+{
+    internal static float Collapsed(float offset, float limit) => limit != 0 ? offset / limit : 0;
+
+    internal static float Overlapped(float limit, float content, bool atStart) =>
+        !atStart && content == 0 ? 1
+        : limit != 0 ? 1 - Math.Clamp(limit + MathF.Abs(content), limit, 0) / limit
+        : 0;
+
+    internal static bool IsSettled(float fraction) => fraction is < .01f or 1;
+    internal static float SnapTarget(float fraction, float limit) => fraction < .5f ? 0 : limit;
+}
+
 internal interface IHidingAppBarState
 {
     float HeightOffsetLimit { get; }
@@ -64,7 +79,7 @@ public sealed class TopAppBarState : AvaloniaObject, IHidingAppBarState
         set => SetValue(ContentOffsetProperty, value);
     }
 
-    public float CollapsedFraction => HeightOffsetLimit != 0 ? HeightOffset / HeightOffsetLimit : 0;
+    public float CollapsedFraction => AppBarFractions.Collapsed(HeightOffset, HeightOffsetLimit);
 
     internal static readonly StyledProperty<bool> IsScrollingContentAtStartProperty =
         AvaloniaProperty.Register<TopAppBarState, bool>(nameof(IsScrollingContentAtStart), true);
@@ -74,14 +89,7 @@ public sealed class TopAppBarState : AvaloniaObject, IHidingAppBarState
         set => SetValue(IsScrollingContentAtStartProperty, value);
     }
     public float OverlappedFraction =>
-        !IsScrollingContentAtStart && ContentOffset == 0
-            ? 1
-            : HeightOffsetLimit != 0
-                ? 1 - Math.Clamp(
-                    HeightOffsetLimit + MathF.Abs(ContentOffset),
-                    HeightOffsetLimit,
-                    0) / HeightOffsetLimit
-                : 0;
+        AppBarFractions.Overlapped(HeightOffsetLimit, ContentOffset, IsScrollingContentAtStart);
 }
 
 /// <summary>Bottom bar offsets and velocities use physical pixels, as in Compose.</summary>
@@ -134,5 +142,5 @@ public sealed class BottomAppBarState : AvaloniaObject, IHidingAppBarState
         set => SetValue(ContentOffsetProperty, value);
     }
 
-    public float CollapsedFraction => HeightOffsetLimit != 0 ? HeightOffset / HeightOffsetLimit : 0;
+    public float CollapsedFraction => AppBarFractions.Collapsed(HeightOffset, HeightOffsetLimit);
 }

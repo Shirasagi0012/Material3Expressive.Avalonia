@@ -86,7 +86,7 @@ public sealed class AppBarCases
             yield return Data($"dynamic.scroll.{behavior}", new(behavior == "bottom" ? "bottom" : "medium", Behavior: behavior, Action: "scroll"));
         foreach (var variant in new[] { "medium", "bottom" })
         {
-            foreach (var fraction in new[] { .25, .75 })
+            foreach (var fraction in new[] { .01, .25, .5, .75 })
                 yield return Data($"dynamic.snap.{variant}.{fraction}", new(variant, Fraction: fraction, Action: "fling"));
             foreach (var velocity in new[] { -600.0, 600.0 })
                 yield return Data($"dynamic.fling.{variant}.{velocity}", new(variant, Fraction: .4, Velocity: velocity, Action: "fling"));

@@ -20,7 +20,7 @@ internal static class TopAppBarAppearance
     private static float LayerOpacity(float alpha) =>
         alpha is > 0 and <= .003f ? MathF.Round(alpha * 255, MidpointRounding.AwayFromZero) / 255 : alpha;
 
-    internal static Color ContainerColor(bool twoRows, float fraction, double overlap, Color normal, Color scrolled) =>
+    internal static Color ContainerColor(bool twoRows, float fraction, float overlap, Color normal, Color scrolled) =>
         twoRows ? MathUtils.Lerp(normal, scrolled, (float)ComposeEasings.FastOutLinearIn.Ease(fraction))
-        : overlap > .01 ? scrolled : normal;
+        : overlap > .01f ? scrolled : normal;
 }

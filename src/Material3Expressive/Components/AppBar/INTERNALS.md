@@ -182,6 +182,14 @@ Material 的 ScrollViewer 主题使用 SmoothScroll presenter。
 正文使用 SmoothScroll 惯性，结束后栏独立 spring 吸附；不使用 behavior.FlingAnimationSpec 的 Compose decay。
 显式 spring snap 与 null 禁用 snap 仍有效，直接拖动栏保留独立 UI 路径。
 
+本轮授权统一复用 [AppBarFractions](AppBarState.cs)。平滑滚动的增量仍以 double 处理，
+计算外观和决定吸附时才按公开状态的单位分别还原为 float 再求比例。普通上下栏用物理像素，
+搜索栏按已确认的本地契约使用 DIP。顶栏按固定 `TopAppBarState.overlappedFraction` 先加偏移再除上限，最后从 1 扣除。
+旧合成路径直接算绝对值比率，120px 的栏移动 1.2f 时会发起一次不该有的换色。单行栏严格超过 0.01f 才换色。
+吸附则在 0.01f 开始，恰到 0.5f 时目标为隐藏端。搜索栏单独保留衰减前的比例，应用栏直接拖动在衰减后重读。
+本次修复不改变正文消费量或动画单位。回退可恢复参与者内部的 double 判定。
+验证见 `CompositorUsesTheStatesFloatOverlapAtOnePercent`、`CompositorSnapMatchesTheFloatThresholdsOnBothBars`。
+
 活动 snap 捕获启动密度，整个求值过程用同一比例把物理像素还原为 DIP，绘制量化用当前密度。搜索栏显式 spec 使用单位比例 1。`SearchScrollEdgeTests` 在 compositor 线程覆盖运行中改变密度。
 
 栏高、标题位置/透明度、背景色、正文位置与裁剪视口由同一组合成输出驱动；

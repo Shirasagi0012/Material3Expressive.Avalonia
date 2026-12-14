@@ -305,6 +305,8 @@ AppBarScrollScope.SetIsOverscrollEnabled(viewer, true);
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。
 本轮授权修正了折叠开始时标题漏画和色差。使用默认标题的应用无需更改代码。
 自定义截图若覆盖 14% 到 17.5% 的折叠过程，应按更新后的标题淡入效果核对。
+合成滚动采用控件状态的单精度比例。在 1% 和 50% 附近观察到的旧吸附终点或颜色可能改变。
+判断时请使用 `CollapsedFraction` 和 `OverlappedFraction`。
 硬件触摸、真实文字与屏幕阅读器需要另行验收。
 
 Catalog 的 [AppBarDemo](../../../Material3Expressive.Catalog/AppBarDemo.cs) 可通过 `--app-bars` 打开，

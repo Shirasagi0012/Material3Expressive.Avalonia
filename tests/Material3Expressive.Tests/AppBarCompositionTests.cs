@@ -130,6 +130,74 @@ public class AppBarCompositionTests
         finally { chrome.SetComposition(null, null); tracker.ConfigureVerticalScroll(null); window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(120, 1.2f, 1.25, false)]
+    [InlineData(56, .55999994f, 1, true)]
+    [InlineData(64, .640001f, 1, false)]
+    [InlineData(64, .64001f, 2, true)]
+    public void CompositorUsesTheStatesFloatOverlapAtOnePercent(int height, float offset, double density, bool scrolled)
+    {
+        var state = new TopAppBarState(-height, 0, -offset);
+        Assert.Equal(scrolled, state.OverlappedFraction > .01f);
+        var config = new AppBarScrollConfiguration(TopAppBarScrollMode.Pinned, height / density, 0, density,
+            true, false, false, true, false, Colors.Black, Colors.White, null, null, new(1, 1600, .01f), 400);
+        var initial = new AppBarScrollSnapshot(0, 0, 0, 0, -offset / density, 0, 0, 400);
+        var colored = ObserveParticipant(config, initial, (bar, _, colors) =>
+            bar.OnFrame(0) || colors.Value == Colors.White);
+        Assert.Equal(scrolled, colored);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 1, .64f, 0, 0)]
+    [InlineData(false, 2, .64f, 0, 0)]
+    [InlineData(true, 1, .64f, 0, 0)]
+    [InlineData(true, 1.25, .64f, 1, 0)] // DIP search fraction rounds just below .01f.
+    [InlineData(false, 1, .639f, 1, 1)]
+    [InlineData(false, 1, 31.9999999, 64, 64)]
+    [InlineData(false, 1, 31.99, 0, 0)]
+    public void CompositorSnapMatchesTheFloatThresholdsOnBothBars(bool search, double density,
+        double offset, int expectedTop, int expectedBottom)
+    {
+        var spring = new AppBarSpring(1, 200, .01f);
+        var config = new AppBarScrollConfiguration(TopAppBarScrollMode.EnterAlways, 64 / density, 64 / density, density,
+            true, true, false, true, false, Colors.Black, Colors.Black, spring, spring, spring, 400, Search: search);
+        var initial = new AppBarScrollSnapshot(0, 0, offset / density, offset / density, 0, 0, 0, 400);
+        var result = ObserveParticipant(config, initial, (bar, offsets, _) =>
+        {
+            bar.OnIdle(default);
+            bar.OnFrame(10);
+            return offsets.Value;
+        });
+        Assert.Equal(expectedTop / density, result.X);
+        Assert.Equal(expectedBottom / density, result.Y);
+    }
+
+    private static T ObserveParticipant<T>(AppBarScrollConfiguration config, AppBarScrollSnapshot initial,
+        Func<AppBarScrollParticipant, CompositionVector3OutputWriter, CompositionColorOutputWriter, T> sample)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = new MotionTestWindow { Width = 200, Height = 200, Content = new Border() };
+        window.Show(); Render(window);
+        var compositor = ElementComposition.GetElementVisual((Control)window.Content!)!.Compositor;
+        using var offsets = CompositionVector3Output.Create(compositor);
+        using var appearance = CompositionVector3Output.Create(compositor);
+        using var color = CompositionColorOutput.Create(compositor);
+        using var tracker = compositor.CreateInteractionTracker(null);
+        var result = new List<T>();
+        try
+        {
+            tracker.ConfigureVerticalScroll(new RenderParticipantFactory(config, initial, offsets.Writer, appearance.Writer, color.Writer));
+            tracker.RunOnScrollParticipant(participant =>
+            {
+                var value = sample((AppBarScrollParticipant)participant, offsets.Writer, color.Writer);
+                tracker.DispatchToUI(() => result.Add(value));
+            });
+            Render(window);
+            return Assert.Single(result);
+        }
+        finally { tracker.ConfigureVerticalScroll(null); window.Close(); }
+    }
+
     private sealed record RenderParticipantFactory(AppBarScrollConfiguration Config, AppBarScrollSnapshot Initial,
         CompositionVector3OutputWriter Offsets, CompositionVector3OutputWriter Appearance, CompositionColorOutputWriter Color)
         : IScrollMovementParticipantFactory
