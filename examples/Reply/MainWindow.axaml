@@ -162,7 +162,8 @@
           <m3:NavigationRail x:Name="Rail" Grid.Column="1">
             <m3:NavigationRail.ItemsPanel>
               <ItemsPanelTemplate>
-                <StackPanel Spacing="4" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center"
+                            Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationRail.ItemSpacing}}" />
               </ItemsPanelTemplate>
             </m3:NavigationRail.ItemsPanel>
             <m3:NavigationRail.Header>
@@ -201,6 +202,8 @@
                               <MenuItem Header="Light" Click="UseLightTheme" />
                               <MenuItem Header="Dark" Click="UseDarkTheme" />
                               <MenuItem Header="System" Click="UseSystemTheme" />
+                              <Separator />
+                              <MenuItem x:Name="CompactLayout" Header="Compact layout" ToggleType="CheckBox" />
                             </MenuFlyout>
                           </Button.Flyout>
                           <Image Source="/Assets/avatar_6.jpg" Stretch="UniformToFill" />

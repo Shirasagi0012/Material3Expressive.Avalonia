@@ -3,6 +3,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Tokens;
 
 namespace Reply;
 
@@ -13,6 +15,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var density = new MaterialResource();
+        var compact = new CompactDensityTokenSource();
+        Resources.MergedDictionaries.Add(density);
+        CompactLayout.PropertyChanged += (_, change) =>
+        {
+            if (change.Property != MenuItem.IsCheckedProperty) return;
+            if (CompactLayout.IsChecked) density.Children.Add(compact);
+            else density.Children.Remove(compact);
+            Classes.Set("compact", CompactLayout.IsChecked);
+        };
         DataContext = _viewModel;
         Closed += (_, _) => _viewModel.Dispose();
         KeyDown += OnKeyDown;

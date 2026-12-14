@@ -82,6 +82,40 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void CompactLayoutUpdatesOnlyTheCurrentWindowAndRestoresTheOriginalSpacing()
+    {
+        var window = new MainWindow { Width = 940, Height = 720 };
+        var other = new MainWindow { Width = 940, Height = 720 };
+        try
+        {
+            foreach (var instance in new[] { window, other })
+            {
+                AnimationScope.SetDurationScale(instance, 0);
+                instance.Show();
+            }
+            static (double Gap, Thickness Padding) Read(MainWindow instance)
+            {
+                Dispatcher.UIThread.RunJobs();
+                instance.UpdateLayout();
+                var rail = instance.FindControl<NavigationRail>("Rail")!;
+                var items = rail.GetVisualDescendants().OfType<NavigationRailItem>().ToArray();
+                var gap = items[1].Bounds.Top - items[0].Bounds.Bottom;
+                var card = instance.GetVisualDescendants().OfType<Card>().First(c => c.Classes.Contains("email"));
+                return (gap, card.Padding);
+            }
+            var choice = window.FindControl<MenuItem>("CompactLayout")!;
+            var normal = (4d, new Thickness(20));
+            Assert.Equal(normal, Read(window));
+            choice.IsChecked = true;
+            Assert.Equal((2d, new Thickness(16, 12)), Read(window));
+            Assert.Equal(normal, Read(other));
+            choice.IsChecked = false;
+            Assert.Equal(normal, Read(window));
+        }
+        finally { other.Close(); window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void PermanentNavigationFitsInsideTheDrawersAvailableHeight()
     {
         var window = new MainWindow { Width = 1300, Height = 750 };

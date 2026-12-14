@@ -18,7 +18,7 @@ dotnet run --project examples/Reply/Reply.csproj
 - 原始 12 封示例邮件、七条消息的阅读视图、头像和主题配色。
 - 600 DIP 以下使用底部导航，600 DIP 起使用 NavigationRail，1200 DIP 起使用常驻抽屉。
 - 840 DIP 起同时显示列表和详情，更窄时显示当前列表或选中的邮件详情。
-- 主题头像菜单中的 Light、Dark、System 切换。
+- 主题头像菜单中的 Light、Dark、System 切换。勾选 Compact layout 可切换当前窗口的紧凑布局。
 - 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
 
@@ -39,7 +39,7 @@ dotnet run --project examples/Reply/Reply.csproj
 - 阅读区沿用官方的演示会话数据，并使用固定顺序，便于重复比较布局。尚无附件预览和账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
 - 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。
-- 本阶段使用原始尺寸与当前组件默认值，Compact token 组合尚待设计。
+- 本轮授权保留默认尺寸，紧凑布局在本窗口按需加入 `CompactDensityTokenSource`。导航栏条目间距跟随同一 token，邮件和会话卡片共用内边距样式，头像与操作按钮的点击区域不变。取消勾选可恢复默认布局。
 
 ## 来源
 
