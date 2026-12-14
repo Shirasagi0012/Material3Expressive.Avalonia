@@ -41,7 +41,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `FlyoutPresenter.xaml` | [FlyoutPresenter.axaml](FlyoutPresenter.axaml) | 12.1.5 的普通弹层视口，使用 Material 表面 |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
 | `WindowDrawnDecorations.xaml` | [WindowDrawnDecorations.axaml](WindowDrawnDecorations.axaml) | 12.1.5 的客户端装饰部件，使用 Material 配色和状态层 |
-| `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
+| `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单使用 [Core Desktop 平台译表](../Text/ContextMenuStrings.json) |
 | `TextSelectionHandle.xaml` | [TextSelection.axaml](TextSelection.axaml) | 12.1.5 的锚点部件，手柄采用 Compose Android 轮廓 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
 | `TableView.xaml`、`TableViewRow.xaml`、`TableViewColumnHeader.xaml`、`TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 表格视口、行和列头部件，单元格保持 6,0 内边距 |

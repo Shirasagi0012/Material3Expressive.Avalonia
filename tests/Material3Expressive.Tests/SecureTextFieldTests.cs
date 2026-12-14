@@ -17,6 +17,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
 using Material3Expressive.Styles;
 using Xunit;
 
@@ -78,7 +79,8 @@ public class SecureTextFieldTests
         Assert.Equal("secret", box.Text);
         Assert.Equal(0, box.SelectionStart); Assert.Equal(6, box.SelectionEnd);
         var flyout = Assert.IsType<MenuFlyout>(box.ContextFlyout);
-        Assert.Equal(new[] { "Paste", "Select all" }, flyout.Items.OfType<MenuItem>().Select(item => item.Header));
+        var labels = new MaterialTranslations("Material3Expressive.Components.Text.ContextMenuStrings.json");
+        Assert.Equal(new[] { labels.Get("Paste"), labels.Get("SelectAll") }, flyout.Items.Cast<MenuItem>().Select(item => item.Header));
         // The policy protects the base TextBox entry points, not just our context menu.
         window.Close();
     }

@@ -1,0 +1,506 @@
+{
+  "en": {
+    "Cut": "Cut",
+    "Copy": "Copy",
+    "Paste": "Paste",
+    "SelectAll": "Select all"
+  },
+  "en-au": {
+    "Cut": "Cut",
+    "Copy": "Copy",
+    "Paste": "Paste",
+    "SelectAll": "Select all"
+  },
+  "en-ca": {
+    "Cut": "Cut",
+    "Copy": "Copy",
+    "Paste": "Paste",
+    "SelectAll": "Select all"
+  },
+  "en-gb": {
+    "Cut": "Cut",
+    "Copy": "Copy",
+    "Paste": "Paste",
+    "SelectAll": "Select all"
+  },
+  "en-in": {
+    "Cut": "Cut",
+    "Copy": "Copy",
+    "Paste": "Paste",
+    "SelectAll": "Select all"
+  },
+  "af": {
+    "Cut": "Sny",
+    "Copy": "Kopieer",
+    "Paste": "Plak",
+    "SelectAll": "Kies alles"
+  },
+  "am": {
+    "Cut": "ቁረጥ",
+    "Copy": "ግላባጭ",
+    "Paste": "ለጥፍ",
+    "SelectAll": "ሁሉንም ምረጥ"
+  },
+  "ar": {
+    "Cut": "قص",
+    "Copy": "نسخ",
+    "Paste": "لصق",
+    "SelectAll": "تحديد الكل"
+  },
+  "as": {
+    "Cut": "কাটক",
+    "Copy": "প্ৰতিলিপি কৰক",
+    "Paste": "পেইষ্ট কৰক",
+    "SelectAll": "আটাইবোৰ বাছনি কৰক"
+  },
+  "az": {
+    "Cut": "Kəs",
+    "Copy": "Kopyala",
+    "Paste": "Yerləşdir",
+    "SelectAll": "Hamısını seç"
+  },
+  "be": {
+    "Cut": "Выразаць",
+    "Copy": "Капіраваць",
+    "Paste": "Уставіць",
+    "SelectAll": "Вылучыць усё"
+  },
+  "bg": {
+    "Cut": "Изрязване",
+    "Copy": "Копиране",
+    "Paste": "Поставяне",
+    "SelectAll": "Избиране на всичко"
+  },
+  "bn": {
+    "Cut": "কাটুন",
+    "Copy": "কপি করুন",
+    "Paste": "পেস্ট করুন",
+    "SelectAll": "সবগুলি বেছে নিন"
+  },
+  "bs": {
+    "Cut": "Izreži",
+    "Copy": "Kopiraj",
+    "Paste": "Zalijepi",
+    "SelectAll": "Odaberi sve"
+  },
+  "ca": {
+    "Cut": "Retalla",
+    "Copy": "Copia",
+    "Paste": "Enganxa",
+    "SelectAll": "Selecciona-ho tot"
+  },
+  "cs": {
+    "Cut": "Vyjmout",
+    "Copy": "Kopírovat",
+    "Paste": "Vložit",
+    "SelectAll": "Vybrat vše"
+  },
+  "da": {
+    "Cut": "Klip",
+    "Copy": "Kopiér",
+    "Paste": "Indsæt",
+    "SelectAll": "Markér alt"
+  },
+  "de": {
+    "Cut": "Ausschneiden",
+    "Copy": "Kopieren",
+    "Paste": "Einfügen",
+    "SelectAll": "Alles auswählen"
+  },
+  "el": {
+    "Cut": "Αποκοπή",
+    "Copy": "Αντιγραφή",
+    "Paste": "Επικόλληση",
+    "SelectAll": "Επιλογή όλων"
+  },
+  "es": {
+    "Cut": "Cortar",
+    "Copy": "Copiar",
+    "Paste": "Pegar",
+    "SelectAll": "Seleccionar todo"
+  },
+  "es-us": {
+    "Cut": "Cortar",
+    "Copy": "Copiar",
+    "Paste": "Pegar",
+    "SelectAll": "Seleccionar todo"
+  },
+  "et": {
+    "Cut": "Lõika",
+    "Copy": "Kopeeri",
+    "Paste": "Kleebi",
+    "SelectAll": "Vali kõik"
+  },
+  "eu": {
+    "Cut": "Ebaki",
+    "Copy": "Kopiatu",
+    "Paste": "Itsatsi",
+    "SelectAll": "Hautatu dena"
+  },
+  "fa": {
+    "Cut": "برش",
+    "Copy": "کپی",
+    "Paste": "جای‌گذاری",
+    "SelectAll": "انتخاب همه"
+  },
+  "fi": {
+    "Cut": "Leikkaa",
+    "Copy": "Kopioi",
+    "Paste": "Liitä",
+    "SelectAll": "Valitse kaikki"
+  },
+  "fr": {
+    "Cut": "Couper",
+    "Copy": "Copier",
+    "Paste": "Coller",
+    "SelectAll": "Tout sélectionner"
+  },
+  "fr-ca": {
+    "Cut": "Couper",
+    "Copy": "Copier",
+    "Paste": "Coller",
+    "SelectAll": "Tout sélectionner"
+  },
+  "gl": {
+    "Cut": "Cortar",
+    "Copy": "Copiar",
+    "Paste": "Pegar",
+    "SelectAll": "Seleccionar todo"
+  },
+  "gu": {
+    "Cut": "કાપો",
+    "Copy": "કૉપિ કરો",
+    "Paste": "પેસ્ટ કરો",
+    "SelectAll": "બધા પસંદ કરો"
+  },
+  "hi": {
+    "Cut": "काटें",
+    "Copy": "कॉपी करें",
+    "Paste": "चिपकाएं",
+    "SelectAll": "पूरा टेक्स्ट चुनें"
+  },
+  "hr": {
+    "Cut": "Izreži",
+    "Copy": "Kopiraj",
+    "Paste": "Zalijepi",
+    "SelectAll": "Odaberi sve"
+  },
+  "hu": {
+    "Cut": "Kivágás",
+    "Copy": "Másolás",
+    "Paste": "Beillesztés",
+    "SelectAll": "Összes kijelölése"
+  },
+  "hy": {
+    "Cut": "Կտրել",
+    "Copy": "Պատճենել",
+    "Paste": "Տեղադրել",
+    "SelectAll": "Ընտրել բոլորը"
+  },
+  "in": {
+    "Cut": "Potong",
+    "Copy": "Salin",
+    "Paste": "Tempel",
+    "SelectAll": "Pilih semua"
+  },
+  "is": {
+    "Cut": "Klippa",
+    "Copy": "Afrita",
+    "Paste": "Líma",
+    "SelectAll": "Velja allt"
+  },
+  "it": {
+    "Cut": "Taglia",
+    "Copy": "Copia",
+    "Paste": "Incolla",
+    "SelectAll": "Seleziona tutto"
+  },
+  "iw": {
+    "Cut": "חיתוך",
+    "Copy": "העתקה",
+    "Paste": "הדבקה",
+    "SelectAll": "בחירת הכול"
+  },
+  "ja": {
+    "Cut": "切り取り",
+    "Copy": "コピー",
+    "Paste": "貼り付け",
+    "SelectAll": "すべて選択"
+  },
+  "ka": {
+    "Cut": "ამოჭრა",
+    "Copy": "კოპირება",
+    "Paste": "ჩასმა",
+    "SelectAll": "ყველას არჩევა"
+  },
+  "kk": {
+    "Cut": "Қиып алу",
+    "Copy": "Көшіру",
+    "Paste": "Қою",
+    "SelectAll": "Барлығын таңдау"
+  },
+  "km": {
+    "Cut": "កាត់",
+    "Copy": "ចម្លង",
+    "Paste": "ដាក់ចូល",
+    "SelectAll": "ជ្រើសរើស​ទាំងអស់"
+  },
+  "kn": {
+    "Cut": "ಕತ್ತರಿಸು",
+    "Copy": "ನಕಲಿಸಿ",
+    "Paste": "ಅಂಟಿಸಿ",
+    "SelectAll": "ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆ ಮಾಡಿ"
+  },
+  "ko": {
+    "Cut": "잘라내기",
+    "Copy": "복사",
+    "Paste": "붙여넣기",
+    "SelectAll": "모두 선택"
+  },
+  "ky": {
+    "Cut": "Кесүү",
+    "Copy": "Көчүрүү",
+    "Paste": "Чаптоо",
+    "SelectAll": "Баарын тандоо"
+  },
+  "lo": {
+    "Cut": "ຕັດ",
+    "Copy": "ສຳເນົາ",
+    "Paste": "ວາງ",
+    "SelectAll": "ເລືອກທັງໝົດ"
+  },
+  "lt": {
+    "Cut": "Iškirpti",
+    "Copy": "Kopijuoti",
+    "Paste": "Įklijuoti",
+    "SelectAll": "Pasirinkti visus"
+  },
+  "lv": {
+    "Cut": "Izgriezt",
+    "Copy": "Kopēt",
+    "Paste": "Ielīmēt",
+    "SelectAll": "Atlasīt visu"
+  },
+  "mk": {
+    "Cut": "Исечи",
+    "Copy": "Копирај",
+    "Paste": "Залепи",
+    "SelectAll": "Избери ги сите"
+  },
+  "ml": {
+    "Cut": "മുറിക്കുക",
+    "Copy": "പകര്‍ത്തുക",
+    "Paste": "ഒട്ടിക്കുക",
+    "SelectAll": "എല്ലാം തിരഞ്ഞെടുക്കുക"
+  },
+  "mn": {
+    "Cut": "Таслах",
+    "Copy": "Хуулах",
+    "Paste": "Буулгах",
+    "SelectAll": "Бүгдийг сонгох"
+  },
+  "mr": {
+    "Cut": "कट करा",
+    "Copy": "कॉपी करा",
+    "Paste": "पेस्ट करा",
+    "SelectAll": "सर्व निवडा"
+  },
+  "ms": {
+    "Cut": "Potong",
+    "Copy": "Salin",
+    "Paste": "Tampal",
+    "SelectAll": "Pilih semua"
+  },
+  "my": {
+    "Cut": "ဖြတ်ရန်",
+    "Copy": "ကူးရန်",
+    "Paste": "ကူးထည့်ရန်",
+    "SelectAll": "အားလုံးရွေးရန်"
+  },
+  "nb": {
+    "Cut": "Klipp ut",
+    "Copy": "Kopiér",
+    "Paste": "Lim inn",
+    "SelectAll": "Merk alt"
+  },
+  "ne": {
+    "Cut": "कट् गर्नुहोस्",
+    "Copy": "कपी गर्नुहोस्",
+    "Paste": "टाँस्नुहोस्",
+    "SelectAll": "सबैलाई चयन गर्नुहोस्"
+  },
+  "nl": {
+    "Cut": "Knippen",
+    "Copy": "Kopiëren",
+    "Paste": "Plakken",
+    "SelectAll": "Alles selecteren"
+  },
+  "or": {
+    "Cut": "କଟ୍‌",
+    "Copy": "କପି କରନ୍ତୁ",
+    "Paste": "ପେଷ୍ଟ କରନ୍ତୁ",
+    "SelectAll": "ସବୁ ଚୟନ କରନ୍ତୁ"
+  },
+  "pa": {
+    "Cut": "ਕੱਟੋ",
+    "Copy": "ਕਾਪੀ ਕਰੋ",
+    "Paste": "ਪੇਸਟ ਕਰੋ",
+    "SelectAll": "ਸਭ ਚੁਣੋ"
+  },
+  "pl": {
+    "Cut": "Wytnij",
+    "Copy": "Kopiuj",
+    "Paste": "Wklej",
+    "SelectAll": "Zaznacz wszystko"
+  },
+  "pt": {
+    "Cut": "Recortar",
+    "Copy": "Copiar",
+    "Paste": "Colar",
+    "SelectAll": "Selecionar tudo"
+  },
+  "pt-br": {
+    "Cut": "Recortar",
+    "Copy": "Copiar",
+    "Paste": "Colar",
+    "SelectAll": "Selecionar tudo"
+  },
+  "pt-pt": {
+    "Cut": "Cortar",
+    "Copy": "Copiar",
+    "Paste": "Colar",
+    "SelectAll": "Selecionar tudo"
+  },
+  "ro": {
+    "Cut": "Decupează",
+    "Copy": "Copiază",
+    "Paste": "Inserează",
+    "SelectAll": "Selectează tot"
+  },
+  "ru": {
+    "Cut": "Вырезать",
+    "Copy": "Копировать",
+    "Paste": "Вставить",
+    "SelectAll": "Выбрать все"
+  },
+  "si": {
+    "Cut": "කපන්න",
+    "Copy": "පිටපත් කරන්න",
+    "Paste": "අලවන්න",
+    "SelectAll": "සියල්ල තෝරන්න"
+  },
+  "sk": {
+    "Cut": "Vystrihnúť",
+    "Copy": "Skopírovať",
+    "Paste": "Prilepiť",
+    "SelectAll": "Vybrať všetko"
+  },
+  "sl": {
+    "Cut": "Izreži",
+    "Copy": "Kopiraj",
+    "Paste": "Prilepi",
+    "SelectAll": "Izberi vse"
+  },
+  "sq": {
+    "Cut": "Pri",
+    "Copy": "Kopjo",
+    "Paste": "Ngjit",
+    "SelectAll": "Përzgjidhi të gjitha"
+  },
+  "sr": {
+    "Cut": "Исеци",
+    "Copy": "Копирај",
+    "Paste": "Налепи",
+    "SelectAll": "Изабери све"
+  },
+  "sv": {
+    "Cut": "Klipp ut",
+    "Copy": "Kopiera",
+    "Paste": "Klistra in",
+    "SelectAll": "Markera allt"
+  },
+  "sw": {
+    "Cut": "Kata",
+    "Copy": "Nakili",
+    "Paste": "Bandika",
+    "SelectAll": "Chagua zote"
+  },
+  "ta": {
+    "Cut": "வெட்டு",
+    "Copy": "நகலெடு",
+    "Paste": "ஒட்டு",
+    "SelectAll": "அனைத்தையும் தேர்ந்தெடு"
+  },
+  "te": {
+    "Cut": "కత్తిరించండి",
+    "Copy": "కాపీ చేయండి",
+    "Paste": "పేస్ట్ చేయండి",
+    "SelectAll": "అన్నింటినీ ఎంచుకోండి"
+  },
+  "th": {
+    "Cut": "ตัด",
+    "Copy": "คัดลอก",
+    "Paste": "วาง",
+    "SelectAll": "เลือกทั้งหมด"
+  },
+  "tl": {
+    "Cut": "I-cut",
+    "Copy": "Kopyahin",
+    "Paste": "I-paste",
+    "SelectAll": "Piliin lahat"
+  },
+  "tr": {
+    "Cut": "Kes",
+    "Copy": "Kopyala",
+    "Paste": "Yapıştır",
+    "SelectAll": "Tümünü seç"
+  },
+  "uk": {
+    "Cut": "Вирізати",
+    "Copy": "Копіювати",
+    "Paste": "Вставити",
+    "SelectAll": "Вибрати все"
+  },
+  "ur": {
+    "Cut": "کاٹیں",
+    "Copy": "کاپی کریں",
+    "Paste": "پیسٹ کریں",
+    "SelectAll": "سبھی کو منتخب کریں"
+  },
+  "uz": {
+    "Cut": "Kesib olish",
+    "Copy": "Nusxa olish",
+    "Paste": "Joylash",
+    "SelectAll": "Hammasini belgilash"
+  },
+  "vi": {
+    "Cut": "Cắt",
+    "Copy": "Sao chép",
+    "Paste": "Dán",
+    "SelectAll": "Chọn tất cả"
+  },
+  "zh-cn": {
+    "Cut": "剪切",
+    "Copy": "复制",
+    "Paste": "粘贴",
+    "SelectAll": "全选"
+  },
+  "zh-hk": {
+    "Cut": "剪下",
+    "Copy": "複製",
+    "Paste": "貼上",
+    "SelectAll": "全部選取"
+  },
+  "zh-tw": {
+    "Cut": "剪下",
+    "Copy": "複製",
+    "Paste": "貼上",
+    "SelectAll": "全部選取"
+  },
+  "zu": {
+    "Cut": "Nqamula",
+    "Copy": "Kopisha",
+    "Paste": "Namathisela",
+    "SelectAll": "Khetha konke"
+  }
+}

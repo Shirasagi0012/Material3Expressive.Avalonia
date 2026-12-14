@@ -57,8 +57,12 @@ Strings.skiko.kt 的 `localeTagChain` 按语言和地区、语言、英语选取
 ```
 
 为已有组件增加固定 Material 键时，先在该组件英文对象中加入键，使用同一命令追加 `-Update` 后检查差异。
-脚本读取两套固定 l10n 映射，窗格使用 adaptive-layout，统一识别转义语言名及 printf 参数。
+脚本读取三套固定 l10n 映射。普通组件使用 Material3，窗格使用 adaptive-layout，文字上下文菜单使用
+Desktop UI 的 platform。统一识别转义语言名及 printf 参数。
 它只更新已有译表，遇到未知本地键或未适配的上游格式会报错。测试入口为 MaterialTranslationTests。
+内部主题可用 `{m3:ThemeText Text.ContextMenuStrings, Copy}`，参数是组件下译表相对名及键。
+[ThemeTextExtension](../src/Material3Expressive/Foundation/ThemeTextExtension.cs) 在资源或模板实例化时读取当前 UI 语言。
+只共享原表，不缓存首次查询的语言或某个窗口的实例。已创建的静态菜单需重建主题才会切换语言。
 日期历法数据的维护方法另见 [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md)。
 
 ## Token 与主题资源系统

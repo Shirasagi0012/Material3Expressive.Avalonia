@@ -474,3 +474,16 @@ EffectiveValue.SetAndRaise 时先 UpdateValueEntry，再比较值的优先级。
 ### 渐变光标（本轮授权）
 
 固定 Core 的 TextFieldCursor.kt 与 TextFieldCoreModifier.desktop.kt 最终都把整块 DrawScope.size 传给 CanvasDrawScope.drawLine 的画刷。Avalonia 12.1.5 的 DrawingContextImpl.DrawLine 只给出端点构成的矩形，竖线宽度为零，跨行也会重启渐变。现在仅对渐变用光标矩形裁剪编辑区填充，单行与 TextFieldLayout 共用 ParagraphLine.LineEdges。Roboto 45sp、4 倍下标准时间输入的段落高 208 像素，视口高 207，90% 截止线落在 186.3。跨行和截止线分别由 TextFieldEditingPaintTests 及 TimeInputEditingTests 验证。回退为原 DrawLine 会恢复单行多出的 4 个像素和逐行重复。
+
+### 桌面编辑菜单（本轮授权）
+
+原先照用原生菜单的三项操作，在三个模板写入英文，安全主题还重复声明两套菜单。
+固定 Core 的 `ContextMenu.desktop.kt` 中 `BasicTextContextMenu` 按剪切、复制、粘贴、全选排列。
+`PlatformLocalization.desktop.kt` 从 UI 的 `platform/l10n` 取词。
+[同步脚本](../../../../scripts/SyncDesktopStrings.ps1) 以此生成 [ContextMenuStrings.json](../Text/ContextMenuStrings.json)。
+只读的可选择文本按 SelectionManager 仅提供复制。安全框只创建粘贴和全选，继续在控件层禁止导出。
+
+全选按 `TextFieldSelectionState.canShowSelectAllMenuItem` 比较长度和选区，两端顺序不影响可用性。
+菜单只读取长度和端点，编译绑定从当前弹出目标解析原生命令。
+粘贴是否可用沿用 Avalonia 的 CanPaste，实际剪贴板数据由命令执行时检查。
+[定向验证](../../../../tests/Material3Expressive.Tests/TextMenuThemeTests.cs) 包含模板换绑、语言、只读和安全输入。
