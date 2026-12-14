@@ -7,6 +7,13 @@
       <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorLabelTextFont}}" />
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorUnselectedContainerColor}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorUnselectedLabelTextColor}}" />
+      <!-- TimeSelector colors its label separately from Surface.contentColorFor.
+           Only a selected vibrant field has a stroke, including during keyboard focus. -->
+      <Style Selector="^ /template/ m3|MaterialSurface">
+        <Setter Property="StateLayerBrush"
+                Value="{m3:ContentColorFor BackgroundProperty=Background.Color, AmbientContentColor={Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type m3:TimeSelectorButton}}}}" />
+      </Style>
+      <Style Selector="^:focus-visible"><Setter Property="BorderThickness" Value="0" /></Style>
       <Style Selector="^.selected">
         <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorSelectedContainerColor}}" />
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.TimeSelectorSelectedLabelTextColor}}" />

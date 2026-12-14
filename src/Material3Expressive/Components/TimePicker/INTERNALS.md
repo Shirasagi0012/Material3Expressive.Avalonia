@@ -53,6 +53,13 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 若回退呈现时序，恢复在更新 IsSelected 时设置 selected 样式。模板复用现有 MaterialSurface 圆形状态层，
 不再继承原生日期按钮的矩形 focus-visible 描边；ClockText 的 ripple 半径是 MinimumInteractiveSize / 2。
 
+**字段的焦点与按压（本轮授权）** 原来复用原生日期时间按钮时，同时继承了 2 DIP 焦点描边和空的状态层画笔。
+固定两端 `TimePicker.kt/TimeSelector` 仅对选中的 Vibrant 字段指定边框。内层 Text 单设颜色，
+外层 Surface 的波纹仍按容器色取内容色，Vibrant 的紫色字和表面反馈色可以不同。时间主题在模板内复用
+`ContentColorFor`，覆盖焦点描边后再应用 Vibrant 选中样式。回退时移除两条字段样式即可恢复原生表现。
+`ClockKeyboardTests.SelectorFocusUsesSurfaceContentColorAndOnlyVibrantSelectionHasABorder`
+验证资源更新和选择提交前后的真实画笔、描边。原生日期时间选择器的共享主题保持不变。
+
 角度动画接入已有 `MutatorMutex`：程序/字段切换动画是 PreventUserInput，指针、键盘和辅助技术确认是 UserInput，
 低优先级确认在动画期间被拒绝，不排队。作用域重建后取消的动画即使 TargetValue 未变仍从当前位置恢复，
 不能把 isUpdated 的短路直接用于框架作用域重建。
