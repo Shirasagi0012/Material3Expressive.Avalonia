@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -24,7 +23,6 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
     private bool _singleShape = singleShape;
     private Func<bool>? _measureFormattedShape = measureFormattedShape;
     private readonly record struct Range(int Start, int End, IBrush? Brush);
-    private readonly record struct Cluster(int Start, int End, int FirstGlyph, int LastGlyph, double Left, double Right);
     internal readonly record struct Slice(ShapedTextRun Run, double X, Rect? Clip, ISceneBrush? Drawing);
 
     internal Dictionary<ShapedTextRun, List<Slice>>? Prepare(TextLine line)
@@ -55,23 +53,23 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
             // A non-solid application brush is anchored in the original glyph run's bounds.
             if (ranges.Any(range => range.Brush is not (ISolidColorBrush or null))) continue;
             if (!run.ShapedBuffer.IsLeftToRight) ranges.Reverse();
-            var clusters = GetClusters(run, start, length);
+            var clusters = GlyphCluster.From(run, start, length);
             // A grapheme cluster may hide the source offset of a second combining mark.
             // Recover character clusters for paint only. Keep native caret and glyph geometry.
             if (ranges.Any(range => Ambiguous(range.Start) || Ambiguous(range.End)))
             {
                 if (CharacterOffsets(run, start, length) is not { } offsets) continue;
-                clusters = GetClusters(run, start, length, offsets);
+                clusters = GlyphCluster.From(run, start, length, offsets);
             }
             var slices = new List<Slice>(ranges.Count);
-            var cutsGlyph = ranges.Any(range => At(clusters, range.Start).Start != range.Start ||
-                At(clusters, range.End - 1).End != range.End);
+            var cutsGlyph = ranges.Any(range => GlyphCluster.At(clusters, range.Start).Start != range.Start ||
+                GlyphCluster.At(clusters, range.End - 1).End != range.End);
             var vertical = cutsGlyph ? VerticalClip(line, run, wrapper) : default;
             if (cutsGlyph && !vertical.HasValue) continue;
             foreach (var range in ranges)
             {
-                var head = At(clusters, range.Start);
-                var tail = At(clusters, range.End - 1);
+                var head = GlyphCluster.At(clusters, range.Start);
+                var tail = GlyphCluster.At(clusters, range.End - 1);
                 var rtl = !run.ShapedBuffer.IsLeftToRight;
                 var left = rtl ? tail : head;
                 var right = rtl ? head : tail;
@@ -89,8 +87,8 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
                 Rect? clip = null;
                 if (range.Start != head.Start || range.End != tail.End)
                 {
-                    var from = Edge(head, range.Start, rtl);
-                    var to = Edge(tail, range.End, rtl);
+                    var from = head.Edge(text, range.Start, rtl);
+                    var to = tail.Edge(text, range.End, rtl);
                     clip = new Rect(Math.Min(from, to), vertical!.Value.Top,
                         Math.Abs(to - from), vertical.Value.Height);
                 }
@@ -109,7 +107,7 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
 
             bool Ambiguous(int offset)
             {
-                var cluster = At(clusters, offset);
+                var cluster = GlyphCluster.At(clusters, offset);
                 return offset > cluster.Start && offset < cluster.End && cluster.LastGlyph - cluster.FirstGlyph > 1;
             }
         }
@@ -258,54 +256,6 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
             }
             finally { handle.Free(); }
         }
-    }
-
-    // Keep every glyph sharing a HarfBuzz cluster (including zero-advance marks).
-    // Avalonia exposes these in visual order. Index them in source order for both directions.
-    private static List<Cluster> GetClusters(ShapedTextRun run, int start, int length, int[]? offsets = null)
-    {
-        var buffer = run.ShapedBuffer;
-        var firstCluster = run.GlyphRun.Metrics.FirstCluster;
-        int Offset(int index) => offsets?[index] ?? start + buffer[index].GlyphCluster - firstCluster;
-        List<Cluster> clusters = [];
-        var x = 0d;
-        for (var i = 0; i < buffer.Length;)
-        {
-            var glyph = i;
-            var cluster = Offset(i);
-            var left = x;
-            do x += buffer[i++].GlyphAdvance;
-            while (i < buffer.Length && Offset(i) == cluster);
-            clusters.Add(new(cluster, 0, glyph, i, left, x));
-        }
-        if (!buffer.IsLeftToRight) clusters.Reverse();
-        for (var i = 0; i < clusters.Count; i++)
-            clusters[i] = clusters[i] with { End = i + 1 < clusters.Count ? clusters[i + 1].Start : start + length };
-        return clusters;
-    }
-
-    private static Cluster At(List<Cluster> clusters, int sourceIndex)
-    {
-        var lo = 0;
-        var hi = clusters.Count - 1;
-        while (lo < hi)
-        {
-            var mid = lo + (hi - lo) / 2;
-            if (clusters[mid].End <= sourceIndex) lo = mid + 1;
-            else hi = mid;
-        }
-        return clusters[lo];
-    }
-
-    private double Edge(Cluster cluster, int offset, bool rtl)
-    {
-        if (offset == cluster.Start) return rtl ? cluster.Right : cluster.Left;
-        if (offset == cluster.End) return rtl ? cluster.Left : cluster.Right;
-        // SkParagraph Cluster::sizeToChar/sizeFromChar divides the advance by UTF-8 bytes.
-        var before = Encoding.UTF8.GetByteCount(text.AsSpan(cluster.Start, offset - cluster.Start));
-        var total = Encoding.UTF8.GetByteCount(text.AsSpan(cluster.Start, cluster.End - cluster.Start));
-        var partial = (cluster.Right - cluster.Left) * before / total;
-        return rtl ? cluster.Right - partial : cluster.Left + partial;
     }
 
     internal static void Draw(TextLine line, Dictionary<ShapedTextRun, List<Slice>> paints, DrawingContext context, Point origin)
