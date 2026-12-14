@@ -67,8 +67,9 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
     /// <summary>
     /// Installs a vertical scroll participant through the ordered request queue. Passing null
-    /// cancels movement and detaches it. An attached participant clamps the body and excludes zoom,
-    /// overscroll and inertia resting-value overrides. Absolute position updates bypass consumption.
+    /// cancels movement and detaches it. An attached participant clamps the body, excludes inertia
+    /// resting-value overrides and must opt into zoom via <see cref="IScrollMovementParticipant.SupportsZoom"/>.
+    /// Absolute position updates and zoom corrections bypass consumption.
     /// </summary>
     /// <param name="canConsumeAtBoundary">Optional UI-thread query for consumption outside the body.
     /// Positive DIP delta increases Offset. The query must not mutate state. Null or false preserves

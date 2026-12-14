@@ -18,10 +18,11 @@ internal partial class ServerInteractionTracker
 
     private enum ReleasePhase { PreFling, Body, PostFling }
     private sealed record PendingRelease(int Id, Point Velocity, bool StartInertia, bool ExplicitCompletion,
-        ReleasePhase Phase = ReleasePhase.PreFling, double BodyVelocity = 0,
+        double? ScaleVelocity, ReleasePhase Phase = ReleasePhase.PreFling, double BodyVelocity = 0,
         ScrollMovementSource Source = ScrollMovementSource.Direct);
 
     internal bool HasScrollParticipant => _movementParticipant is not null;
+    private bool CanZoom => _movementParticipant?.SupportsZoom != false;
 
     internal VerticalScrollFling? CreateVerticalFling(Vector velocity) =>
         velocity.X == 0 && velocity.Y != 0 ? _movementParticipant?.CreateVerticalFling(velocity.Y) : null;
@@ -100,13 +101,14 @@ internal partial class ServerInteractionTracker
 
     // Keep the current manipulation state without starting a clock or notifying idle.
     // Its normal completion is resumed only after the UI callback, in request order.
-    private bool BeginScrollRelease(int id, Point velocity, bool startInertia, bool explicitCompletion = false)
+    private bool BeginScrollRelease(int id, Point velocity, bool startInertia, bool explicitCompletion = false,
+        double? scaleVelocity = null)
     {
         if (_preFling is null && _postFling is null) return false;
         CancelPendingRelease();
         _participantFrameClock?.Stop();
         if (State is InertiaState or CustomAnimationState) State.CancelMovement();
-        _pendingRelease = new(id, velocity, startInertia, explicitCompletion);
+        _pendingRelease = new(id, velocity, startInertia, explicitCompletion, scaleVelocity);
         if (_preFling is { } callback)
             PostToClient(client => client.BeginScrollRelease(id, velocity.Y, callback));
         else ResumeScrollRelease(id, 0);
@@ -129,7 +131,7 @@ internal partial class ServerInteractionTracker
         _pendingRelease = _postFling is null ? null
             : release with { Phase = ReleasePhase.Body, BodyVelocity = release.Velocity.Y - consumed };
         if (release.StartInertia)
-            State.StartInertia(new Vector(release.Velocity.X, release.Velocity.Y - consumed), includeScaleVelocity: false);
+            State.StartInertia(new Vector(release.Velocity.X, release.Velocity.Y - consumed), release.ScaleVelocity);
         else if (release.ExplicitCompletion)
         {
             State.CancelMovement();
@@ -146,6 +148,13 @@ internal partial class ServerInteractionTracker
         NotifyScrollIdle(release.Source);
     }
 
+    private ScrollMovementContext MovementContext(double delta = 0, double velocity = 0, double elapsedSeconds = 0,
+        ScrollMovementSource source = ScrollMovementSource.Direct) =>
+        new(delta, velocity, Position.Y, MinPosition.Y, MaxPosition.Y, elapsedSeconds, source)
+        {
+            ScaledExtent = _contentBounds?.Extent.Height * Scale,
+        };
+
     // Only this method derives the effective range. UI geometry and participant geometry are inputs;
     // movement, absolute positioning, animation targets and geometry correction share its result.
     internal (Vector3D Minimum, Vector3D Maximum) GetPositionBounds(ScrollMovementContext? input = null)
@@ -156,7 +165,7 @@ internal partial class ServerInteractionTracker
         var maximum = MaxPosition;
         if (_movementParticipant is { } participant)
         {
-            var context = input ?? new(0, 0, Position.Y, minimum.Y, maximum.Y, 0, ScrollMovementSource.Direct);
+            var context = input ?? MovementContext();
             context = context with { Minimum = minimum.Y, Maximum = maximum.Y };
             var bounds = participant.GetVerticalBounds(in context);
             if (!double.IsFinite(bounds.Minimum) || !double.IsFinite(bounds.Maximum) || bounds.Minimum > bounds.Maximum)
@@ -193,8 +202,7 @@ internal partial class ServerInteractionTracker
         double? unconsumedTolerance = null)
     {
         var participant = _movementParticipant;
-        var context = new ScrollMovementContext(delta.Y, velocity.Y, Position.Y,
-            MinPosition.Y, MaxPosition.Y, elapsedSeconds, source);
+        var context = MovementContext(delta.Y, velocity.Y, elapsedSeconds, source);
         GetPositionBounds(context);
         var initialY = participant is null ? Position.Y : Math.Clamp(Position.Y, _minimumPosition.Y, _maximumPosition.Y);
         context = context with { Position = initialY };

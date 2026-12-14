@@ -21,6 +21,27 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 本轮授权增加 `InteractionTracker.ObserveComposition((position, scale) => ...)`。注册和释放在 UI 线程，初次取值和后续变化在同一合成器的锁内执行。只传入不可变数据或合成器输出句柄，回调中不要访问控件、阻塞或把错误抛到呈现循环。返回的订阅按服务器任务的顺序解除，随后释放输出。它允许多个被动观察者同时工作，不占用纵向滚动参与者，也不改变缩放或边界行为。原调用方无需修改。
 
+### 滚动参与者与缩放（本轮授权）
+
+旧协议直接拒绝挂载参与者后的所有缩放，避免使用滞后的布局范围。现在合成线程已有原始内容尺寸和当前比例，
+可以让 `IScrollMovementParticipant` 实现选择 `public bool SupportsZoom => true;`。默认仍为 false。
+普通参与者沿用默认的 `GetVerticalBounds` 即可。需要自己调整视口时可这样计算。
+
+```csharp
+public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
+    context.ScaledExtent is { } height
+        ? new ScrollBounds(0, Math.Max(0, height - CurrentViewport))
+        : new ScrollBounds(context.Minimum, context.Maximum);
+```
+
+`ScaledExtent` 是合成线程按当前比例换算的内容高度，单位 DIP。只配置了显式上下限时为 null。
+该值也参与上下文记录的相等比较，原构造和解构参数不变。自定义视口必须和内容一样来自合成线程的状态。
+收放以指定中心修正位置，不占用滚动消费量。双指平移仍走原位移协议。
+松手时先采集缩放速度，若有纵向释放回调，仅由它决定纵向剩余速度。
+回退时移除实现的选择加入属性即可。未适配的实现、原生吸附终点重定向保持原约束。
+回归见 [滚动范围](tests/SmoothScroll.Avalonia.Tests/ScrollMovementTests.cs) 和 [松手接力](tests/SmoothScroll.Avalonia.Tests/ScrollReleaseTests.cs)。
+
+### 手势与释放
 
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。
 

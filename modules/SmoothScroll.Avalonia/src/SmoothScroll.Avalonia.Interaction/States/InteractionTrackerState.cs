@@ -31,19 +31,12 @@ internal abstract class InteractionTrackerState
     internal abstract void BeginUserManipulation(Point position, IPointer pointer);
     internal abstract void CompleteUserManipulation();
     internal abstract void ApplyManipulationDelta(Vector translationDelta);
-    internal abstract void StartInertia(Vector linearVelocity, bool includeScaleVelocity);
+    internal abstract void StartInertia(Vector linearVelocity, double? scaleVelocity);
     internal abstract void ReceiveBoundsUpdate();
     internal abstract void TryUpdatePosition(Vector3D value, InteractionTrackerClampingOption option, int requestId);
     internal abstract void TryUpdateScale(double scale, Vector3D centerPoint, int requestId);
 
-    internal void AddScaleVelocity(Point origin, double delta, bool useInertia)
-    {
-        // Ignore invalid input before a state can stop an animation or begin inertia.
-        if (delta > 0 && double.IsFinite(delta))
-            ApplyScaleDelta(origin, delta, useInertia);
-    }
-
-    protected virtual void ApplyScaleDelta(Point origin, double delta, bool useInertia)
+    internal virtual void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
         if (useInertia)
         {

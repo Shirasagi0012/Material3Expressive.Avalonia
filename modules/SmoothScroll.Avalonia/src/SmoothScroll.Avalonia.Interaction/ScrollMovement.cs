@@ -10,7 +10,11 @@ public enum ScrollMovementSource { Direct, Wheel, Inertia }
 /// </summary>
 public readonly record struct ScrollMovementContext(
     double Delta, double Velocity, double Position, double Minimum, double Maximum,
-    double ElapsedSeconds, ScrollMovementSource Source);
+    double ElapsedSeconds, ScrollMovementSource Source)
+{
+    /// <summary>Current content height in DIP after compositor scaling, or null for explicit tracker bounds.</summary>
+    public double? ScaledExtent { get; init; }
+}
 
 /// <summary>
 /// One completed pre/body/post transaction, including transactions with a stationary body.
@@ -42,11 +46,14 @@ public interface IScrollMovementParticipantFactory
 /// <summary>
 /// Vertical scroll participant. Every method runs on the compositor thread.
 /// The participant must not read or mutate UI controls. Consumption must have the offered sign
-/// and must not exceed the offered delta. An attached participant excludes body overscroll,
-/// zoom and inertia resting-value overrides.
+/// and must not exceed the offered delta. An attached participant excludes body overscroll
+/// and inertia resting-value overrides. Zoom requires an explicit opt-in.
 /// </summary>
 public interface IScrollMovementParticipant
 {
+    /// <summary>Accept scale changes, including pinch and inertia. Custom bounds must account for
+    /// the current <see cref="ScrollMovementContext.ScaledExtent"/> without waiting for UI layout.</summary>
+    bool SupportsZoom => false;
     double PreScroll(in ScrollMovementContext context);
     // Delta is what remains after pre-consumption and the clamped body's movement.
     double PostScroll(in ScrollMovementContext context, double selfConsumed);

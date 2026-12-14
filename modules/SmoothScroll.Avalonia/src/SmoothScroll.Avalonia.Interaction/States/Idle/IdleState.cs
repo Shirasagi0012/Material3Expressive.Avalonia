@@ -36,7 +36,7 @@ internal sealed class IdleState : InteractionTrackerState
     {
     }
 
-    internal override void StartInertia(Vector linearVelocity, bool includeScaleVelocity)
+    internal override void StartInertia(Vector linearVelocity, double? scaleVelocity)
     {
         _interactionTracker.ChangeState(new InertiaState(
             _interactionTracker,

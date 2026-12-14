@@ -106,7 +106,7 @@ internal partial class ServerInteractionTracker : IDisposable
         }
         Scale = newScale;
         GetPositionBounds();
-        if (_contentBounds is not null)
+        if (_contentBounds is not null || HasScrollParticipant)
             scaledNewPosition = ClampPosition(scaledNewPosition);
         SetPosition(scaledNewPosition, requestId, forceNotify: true);
 
@@ -218,12 +218,19 @@ internal partial class ServerInteractionTracker : IDisposable
             var request = reader.ReadObject();
             if (_disposed)
                 continue;
-            // Vertical participants do not support zoom or native snap retargeting.
-            if (HasScrollParticipant && request is TryUpdateScaleRequest or AddScaleVelocityRequest or UpdateInertiaRestingPositionRequest
-                || HasScrollParticipant && request is StartAnimationRequest { ScaleCenterPoint: not null })
+            // Native snap retargeting still competes with a participant's live range.
+            if (HasScrollParticipant && request is UpdateInertiaRestingPositionRequest ||
+                !CanZoom && request is TryUpdateScaleRequest or AddScaleVelocityRequest or
+                    StartAnimationRequest { ScaleCenterPoint: not null })
             {
                 NotifyRequestIgnored(((InteractionTrackerRequest)request).RequestId);
                 continue;
+            }
+            if (request is TryUpdatePositionRequest or TryUpdateScaleRequest or BeginUserManipulationRequest or StartAnimationRequest)
+            {
+                CancelPendingRelease();
+                _participantFrameClock?.Stop();
+                _movementParticipant?.OnCancelled();
             }
             switch (request)
             {
@@ -267,9 +274,6 @@ internal partial class ServerInteractionTracker : IDisposable
                         InteractionTrackerValuesChangedArgs.UserRequestId);
                     break;
                 case TryUpdatePositionRequest tryUpdatePositionRequest:
-                    CancelPendingRelease();
-                    _participantFrameClock?.Stop();
-                    _movementParticipant?.OnCancelled();
                     State.TryUpdatePosition(tryUpdatePositionRequest.Position, tryUpdatePositionRequest.ClampingOption, tryUpdatePositionRequest.RequestId);
                     break;
                 case TryUpdateScaleRequest tryUpdateScaleRequest:
@@ -279,9 +283,6 @@ internal partial class ServerInteractionTracker : IDisposable
                         tryUpdateScaleRequest.RequestId);
                     break;
                 case BeginUserManipulationRequest beginUserManipulationRequest:
-                    CancelPendingRelease();
-                    _participantFrameClock?.Stop();
-                    _movementParticipant?.OnCancelled();
                     State.BeginUserManipulation(beginUserManipulationRequest.Position, beginUserManipulationRequest.Pointer);
                     break;
                 case CompleteManipulationRequest completeManipulationRequest:
@@ -294,13 +295,18 @@ internal partial class ServerInteractionTracker : IDisposable
                     break;
                 case StartInertiaRequest startInertiaRequest:
                     _participantFrameClock?.Stop();
-                    if (BeginScrollRelease(startInertiaRequest.RequestId, startInertiaRequest.LinearVelocity, startInertia: true)) break;
-                    State.StartInertia(
-                        startInertiaRequest.LinearVelocity,
-                        !HasScrollParticipant && startInertiaRequest.IncludeScaleVelocity);
+                    // Measure the pinch at release. A vertical pre-fling may resume on a later tick.
+                    double? scaleVelocity = CanZoom && startInertiaRequest.IncludeScaleVelocity && State is InteractingState interacting
+                        ? interacting.GetScaleReleaseVelocity() : null;
+                    if (BeginScrollRelease(startInertiaRequest.RequestId, startInertiaRequest.LinearVelocity,
+                            startInertia: true, scaleVelocity: scaleVelocity)) break;
+                    State.StartInertia(startInertiaRequest.LinearVelocity, scaleVelocity);
                     break;
                 case AddScaleVelocityRequest addScaleVelocityRequest:
-                    State.AddScaleVelocity(
+                    // Reject invalid impulses before interrupting motion or pending release callbacks.
+                    if (!(addScaleVelocityRequest.Delta > 0 && double.IsFinite(addScaleVelocityRequest.Delta))) break;
+                    PrepareForScrollInput(addScaleVelocityRequest.UseInertia);
+                    State.ApplyScaleDelta(
                         addScaleVelocityRequest.Origin,
                         addScaleVelocityRequest.Delta,
                         addScaleVelocityRequest.UseInertia);
@@ -317,9 +323,6 @@ internal partial class ServerInteractionTracker : IDisposable
                         updateInertiaRestingPositionRequest.RequestId);
                     break;
                 case StartAnimationRequest startAnimationRequest:
-                    CancelPendingRelease();
-                    _participantFrameClock?.Stop();
-                    _movementParticipant?.OnCancelled();
                     State.StartAnimation(
                         startAnimationRequest.Animation,
                         startAnimationRequest.RequestId,

@@ -162,6 +162,62 @@ public sealed class ScrollMovementTests
         Assert.All(consumer.Results, result => Assert.Equal(ScrollMovementSource.Wheel, result.Source));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VerticalParticipantDecidesWhetherZoomMayMoveItsBody(bool supportsZoom)
+    {
+        using var host = new Host();
+        var consumer = new Participant(0, 0) { SupportsZoom = supportsZoom };
+        var tracker = host.Tracker;
+        tracker.MaxScale = 4;
+        tracker.ConfigureContentBounds(new InteractionTrackerContentBounds(new Size(500, 200), new Size(100, 100), default));
+        tracker.ConfigureVerticalScroll(new Factory(consumer));
+        tracker.TryUpdatePosition(new Vector3D(0, 40, 0));
+        tracker.TryUpdateScale(2, new Vector3D(30, 20, 0));
+        host.Render();
+
+        Assert.Equal(supportsZoom ? 2 : 1, tracker.Scale);
+        Assert.Equal(supportsZoom ? 30 : 0, tracker.Position.X);
+        Assert.Equal(supportsZoom ? 100 : 40, tracker.Position.Y);
+        Assert.Empty(consumer.Results);
+        tracker.AddScaleVelocity(new Point(30, 20), .75, false);
+        host.Render();
+        Assert.Equal(supportsZoom ? 1.5 : 1, tracker.Scale);
+        Assert.Equal(supportsZoom ? 70 : 40, tracker.Position.Y);
+        Assert.Empty(consumer.Results);
+
+        tracker.ApplyVerticalScrollDelta(500);
+        host.Render();
+        var result = Assert.Single(consumer.Results);
+        Assert.Equal(supportsZoom ? 200 : 100, result.Position);
+        Assert.Equal(supportsZoom ? 130 : 60, result.SelfConsumed);
+        Assert.Equal(500 - result.SelfConsumed, result.Remaining);
+    }
+
+    [AvaloniaFact]
+    public void ScaledContentAndParticipantViewportConstrainTheSameRequestBatch()
+    {
+        using var host = new Host();
+        var consumer = new Participant(0, 0) { SupportsZoom = true, LiveViewport = 160 };
+        var tracker = host.Tracker;
+        tracker.MaxScale = 4;
+        tracker.ConfigureContentBounds(new InteractionTrackerContentBounds(new Size(100, 150), new Size(100, 100), default));
+        tracker.ConfigureVerticalScroll(new Factory(consumer));
+        tracker.TryUpdateScale(2, default);
+        tracker.ApplyVerticalScrollDelta(250);
+        tracker.TryUpdateScale(1, default);
+        tracker.ApplyVerticalScrollDelta(-10);
+        host.Render();
+
+        Assert.Equal(2, consumer.Results.Count);
+        Assert.Equal(140, consumer.Results[0].SelfConsumed);
+        Assert.Equal(110, consumer.Results[0].Remaining);
+        Assert.Equal(0, consumer.Results[1].SelfConsumed);
+        Assert.Equal(-10, consumer.Results[1].Remaining);
+        Assert.Equal(0, tracker.Position.Y);
+    }
+
     [AvaloniaFact]
     public void CompositionObserversFollowBothAxesAndScaleWithoutTakingOverMovement()
     {
@@ -233,6 +289,12 @@ public sealed class ScrollMovementTests
     {
         public readonly List<string> Calls = [];
         public readonly List<ScrollMovementResult> Results = [];
+        public bool SupportsZoom { get; init; }
+        public double? LiveViewport { get; init; }
+        public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
+            LiveViewport is { } viewport && context.ScaledExtent is { } height
+                ? new(0, Math.Max(0, height - viewport))
+                : new(context.Minimum, context.Maximum);
         public bool ConsumeAllPre { get; init; }
         public bool AccumulatePre { get; init; }
         public double PrePosition { get; private set; }
