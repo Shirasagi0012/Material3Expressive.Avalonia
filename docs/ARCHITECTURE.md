@@ -176,6 +176,14 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 
 ## 动效运行时接入
 
+**动效来源（本轮授权）** 以前默认资源、无主题回退和测试宿主分别填写弹簧参数，切换主题的测试常只改一个速度。
+[MotionScheme](../src/Material3Expressive/Foundation/Motion/MotionScheme.cs) 分别对应固定两端
+`ExpressiveMotionTokens.kt` 和 `StandardMotionTokens.kt`。
+[MotionTokenSource](../src/Material3Expressive/Baseline/Motion.cs) 从同一项规格派生标量和 `SpringSpecRef`，
+使无主题回退与默认值共享来源，局部标量仍在消费位置解析。两套规格可随各自的上游文件独立升级。
+[显式选择 Standard](GETTING_STARTED.md#主题与定制) 时，按资源作用域设置整套，避免在组件内重写数值。
+`PaneMotion.kt` 和 `PaneExpansionState.kt` 自行指定刚度及阈值，数值碰巧相同的参数保留在窗格实现中。
+
 动画系统统一接入底层动画引擎：
 
 - **作用域生命周期**：普通窗口按需建立唯一根时钟，自定义时钟通过 `AnimationScope.Initialize(topLevel, source)` 在首次使用前注入；控件通过 `AnimationScope.Get(owner)` 接入，并通过 `CreateChild(...)` 为独立动效派生子作用域。

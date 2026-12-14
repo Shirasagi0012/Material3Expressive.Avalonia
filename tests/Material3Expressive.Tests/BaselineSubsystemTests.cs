@@ -133,10 +133,27 @@ public class BaselineSubsystemTests
     }
 
     [AvaloniaFact]
+    public void Motion_StandardSuppliesAllSixRolesAndPreservesOverrides()
+    {
+        var standard = MotionTokenSource.Standard;
+        TokenScan.AssertComplete(standard, typeof(MaterialTokens.Sys.Motion));
+        var host = HostIn(standard);
+        Assert.Equal(new SpringSpec(.9, 700), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.SpatialDefault));
+        Assert.Equal(new SpringSpec(.9, 1400), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.SpatialFast));
+        Assert.Equal(new SpringSpec(.9, 300), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.SpatialSlow));
+        Assert.Equal(new SpringSpec(1, 1600), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.EffectsDefault));
+        Assert.Equal(new SpringSpec(1, 3800), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.EffectsFast));
+        Assert.Equal(new SpringSpec(1, 800), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.EffectsSlow));
+        host.Resources[MaterialTokens.Sys.Motion.Spring.SpatialDefaultStiffness] = 900d;
+        Assert.Equal(new SpringSpec(.9, 900), TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.SpatialDefault));
+        Assert.Equal(new SpringSpec(.9, 700), TokenScan.Resolve(HostIn(standard), MaterialTokens.Sys.Motion.Spring.SpatialDefault));
+        Assert.Equal(new SpringSpec(.8, 380), TokenScan.Resolve(HostIn(new MotionTokenSource()), MaterialTokens.Sys.Motion.Spring.SpatialDefault));
+    }
+
+    [AvaloniaFact]
     public void Motion_ComposedSpecs_MatchTheMotionSchemeFallbacks()
     {
-        // The baseline tokens and the MotionScheme.Expressive fallback constants are two
-        // representations of the same upstream values — pin them equal so they cannot drift.
+        // Each composed key must read the matching pair, including its scalar overrides.
         var host = HostIn(new MotionTokenSource());
 
         Assert.Equal(MotionScheme.Expressive.DefaultSpatial, Assert.IsType<SpringSpec>(TokenScan.Resolve(host, MaterialTokens.Sys.Motion.Spring.SpatialDefault)));
