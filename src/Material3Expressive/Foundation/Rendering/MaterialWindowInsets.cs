@@ -35,6 +35,18 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
         owner.SetValue(SceneInsetsProperty, insets);
     }
 
+    // Surface(propagateMinConstraints = true) -> windowInsetsPadding ->
+    // defaultMinSize. The child already receives a deflated maximum from
+    // Avalonia's Border, but Avalonia doesn't forward the outer minimum.
+    internal static int DefaultMinHeightPx(Control? owner, double defaultHeight, int maximum, double scale)
+    {
+        if (owner is not null && double.IsFinite(owner.Height)) return maximum;
+        var padding = owner?.GetValue(UnconsumedInsetsProperty) ?? default;
+        var minimum = MathUtils.DipToPx((float)(owner?.MinHeight ?? 0), (float)scale)
+            - MathUtils.DipToPx(padding.Top, scale) - MathUtils.DipToPx(padding.Bottom, scale);
+        return Math.Min(maximum, minimum > 0 ? minimum : MathUtils.DipToPx((float)defaultHeight, (float)scale));
+    }
+
     private static readonly AttachedProperty<PaddingScope?> ScopeProperty =
         AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, PaddingScope?>("Scope");
     // A control slot can have a logical owner outside the layout that consumes insets

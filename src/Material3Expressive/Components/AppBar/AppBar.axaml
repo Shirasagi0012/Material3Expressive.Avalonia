@@ -23,7 +23,7 @@
       <Setter Property="MediumTitleBottomPadding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.MediumTitleBottomPadding}}" />
       <Setter Property="LargeTitleBottomPadding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.LargeTitleBottomPadding}}" />
       <Setter Property="ContentPadding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.ContentPadding}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.WindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+AppBar.WindowInsets}, HorizontalTop}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="VerticalAlignment" Value="Top" />
       <Setter Property="ItemsPanel">
@@ -119,7 +119,7 @@
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+AppBar.FlexibleBottomContentPadding}" />
         </MultiBinding>
       </Setter>
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+AppBar.BottomWindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+AppBar.BottomWindowInsets}, HorizontalBottom}" />
       <Setter Property="TonalElevation">
         <MultiBinding Converter="{x:Static m3:AppBarVariantDefaultConverter.FlexibleBottom}">
           <Binding RelativeSource="{RelativeSource Self}" />

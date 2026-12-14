@@ -139,7 +139,7 @@ HorizontalArrangement 消费共享 MaterialHorizontalArrangement，包含逻辑/
 
 隐藏底栏按上游缩小外部布局盒、在 (0,0) 放置完整 Surface；浮置栏可画到布局盒之外，Scaffold 停靠由窗口边缘裁剪。
 顶部直接拖动执行 heightOffset += delta，底部执行 -= delta；释放速度保留上游传入 settle 的原符号。
-WindowInsets 是物理 left/top/right/bottom Thickness，桌面默认零；ContentPadding 为逻辑 start/top/end/bottom。
+WindowInsets 是物理 left/top/right/bottom Thickness。主题按两个 Defaults 分别选 Horizontal + Top 和 Horizontal + Bottom。ContentPadding 为逻辑 start/top/end/bottom。
 整数布局使用实际 density，MaterialWindowInsets.ConsumePadding 扣除祖先已消费的 inset。
 
 ## 物理正文与合成连接

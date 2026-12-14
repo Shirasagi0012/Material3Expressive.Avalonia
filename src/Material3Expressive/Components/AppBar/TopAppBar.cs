@@ -201,7 +201,7 @@ public class TopAppBar : ItemsControl
         set => SetValue(ContentPaddingProperty, value);
     }
 
-    /// <summary>Physical left/top/right/bottom host insets; desktop defaults to zero.</summary>
+    /// <summary>Physical insets. Defaults to the horizontal and top system bars.</summary>
     public Thickness WindowInsets
     {
         get => GetValue(WindowInsetsProperty);

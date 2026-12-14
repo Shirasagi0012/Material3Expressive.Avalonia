@@ -102,7 +102,7 @@ Sheet 可使用 `Background`、`Foreground`、`CornerRadius`、`TonalElevation` 
 Modal 的 scrim 用 `ScrimBrush`。Item 可分别覆盖 Selected/Unselected 的 Container、Icon、Text、Badge 颜色。
 这些属性不同于环境 Foreground；统一主题定制见[公共 Token 接入](../../../../docs/GETTING_STARTED.md)。
 
-三种 Sheet 的 `WindowInsets` 都填写完整的物理左、上、右、下安全留白。祖先已消费的部分会自动扣除，
+三种 Sheet 默认取系统栏上下和起始边，RTL 在右。如需原来的零留白，设 `WindowInsets="0"`。自定义 `WindowInsets` 填写完整的物理左、上、右、下安全留白。祖先已消费的部分会自动扣除，
 Sheet 会把完整消费继续传给后代；内部的 Insets 容器或 Scaffold 不会重复添加同一留白。
 `ModalNavigationDrawer` 仍在当前窗口布局树中，因此同样继承声明位置的消费量。
 
@@ -152,7 +152,7 @@ await sheet.CompleteBackProgressAsync();
 ```
 
 当抽屉尚未挂载或目标位置已关闭时，投递进度返回 false。手势被宿主取消时调用 `await sheet.CancelBackProgressAsync()`。与固定 Core 一致，取消会立即恢复形状，随后关闭抽屉；从抽屉同侧完成手势时，水平拉伸会在关闭过程中以弹簧收回。
-系统 Insets 由应用提供，真实 OS 触摸、文字及屏幕阅读器仍需单独验证。
+真实 OS 触摸、文字及屏幕阅读器仍需单独验证。
 
 Catalog 示例见 [NavigationDrawerDemo.axaml](../../../Material3Expressive.Catalog/NavigationDrawerDemo.axaml)；
 Dismissible 页包含原生 Slider，可独立调节数值。

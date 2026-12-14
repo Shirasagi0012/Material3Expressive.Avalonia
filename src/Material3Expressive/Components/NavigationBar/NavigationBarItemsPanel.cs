@@ -4,6 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
@@ -27,7 +28,8 @@ internal sealed class NavigationBarItemsPanel : Panel
         var maximumWidth = double.IsFinite(availableSize.Width) ? MathUtils.DipToPx(availableSize.Width, scale) : int.MaxValue;
         var maximumHeight = double.IsFinite(availableSize.Height) ? MathUtils.DipToPx(availableSize.Height, scale) : int.MaxValue;
         _widths = new int[Children.Count];
-        _height = Math.Min(MathUtils.DipToPx((float)ContainerMinHeight, (float)scale), maximumHeight);
+        _height = MaterialWindowInsets.DefaultMinHeightPx(
+            this.FindAncestorOfType<NavigationBar>(), ContainerMinHeight, maximumHeight, scale);
         // Arbitrary Row content has no weight. Data templates may wrap a destination in a presenter.
         foreach (var presenter in Children.OfType<ContentPresenter>()) presenter.UpdateChild();
         var weighted = Children.Select(child => child is NavigationBarItem || child.GetVisualDescendants().OfType<NavigationBarItem>().Any()).ToArray();

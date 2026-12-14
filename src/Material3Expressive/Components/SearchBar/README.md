@@ -241,6 +241,7 @@ float remainingVelocity = await scrolling.OnPostFlingAsync(availableVelocityY, c
 </m3:InlineSearchBar>
 ```
 
+`AppBarWithSearch` 和 `InlineSearchBar` 默认避开左右和顶部系统栏。如需原来的零留白，设 `WindowInsets="0"`。
 由宿主在两个请求处理器中更新 `SearchOpen`。`WindowInsets` 指定窗口边距，输入槽上方保留尚未消费的顶部边距与 8 DIP 间距。展开进度可从只读属性 `ExpansionProgress` 观察。
 
 ## 内容槽与定制

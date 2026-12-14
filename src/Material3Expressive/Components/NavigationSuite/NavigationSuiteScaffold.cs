@@ -130,7 +130,7 @@ public sealed class NavigationSuiteScaffold : ContentControl
             State.PropertyChanged += StateChanged;
             UpdateInsets();
         }
-        if (change.Property == FlowDirectionProperty) UpdateInsets();
+        if (change.Property == FlowDirectionProperty || change.Property == WindowInsetsDefaults.SystemBarsProperty) UpdateInsets();
         if (change.Property == NavigationItemsSourceProperty && _navigation is not null)
             _navigation.ItemsSource = NavigationItemsSource ?? NavigationItems;
         if (change.Property == NavigationSuiteTypeProperty || change.Property == WindowPostureProperty || change.Property == VariantProperty || change.Property == PrimaryActionContentProperty ||
@@ -180,7 +180,7 @@ public sealed class NavigationSuiteScaffold : ContentControl
                 _ => null
             };
             var insets = key is not null && TokenResolver.TryResolve(this, key, ActualThemeVariant, out var value)
-                && value is Thickness resolved ? resolved : default;
+                && value is Thickness resolved && resolved != default ? resolved : GetValue(WindowInsetsDefaults.SystemBarsProperty);
             consumption = kind switch
             {
                 Kind.None => default,

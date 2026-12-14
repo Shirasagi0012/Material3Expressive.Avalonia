@@ -44,7 +44,7 @@ public class Scaffold : ContentControl
     public object? FloatingActionButton { get => GetValue(FloatingActionButtonProperty); set => SetValue(FloatingActionButtonProperty, value); }
     public IDataTemplate? FloatingActionButtonTemplate { get => GetValue(FloatingActionButtonTemplateProperty); set => SetValue(FloatingActionButtonTemplateProperty, value); }
     public FabPosition FloatingActionButtonPosition { get => GetValue(FloatingActionButtonPositionProperty); set => SetValue(FloatingActionButtonPositionProperty, value); }
-    /// <summary>Physical left/top/right/bottom host insets; the desktop default is zero.</summary>
+    /// <summary>Physical left/top/right/bottom insets. Defaults to all four system bar edges.</summary>
     public Thickness ContentWindowInsets { get => GetValue(ContentWindowInsetsProperty); set => SetValue(ContentWindowInsetsProperty, value); }
     /// <summary>Logical start/top/end/bottom padding, published before measuring the body.</summary>
     public Thickness ContentPadding => _contentPadding;

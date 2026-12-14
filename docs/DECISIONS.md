@@ -772,3 +772,4 @@ Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延�
 
 - [WindowInsetsExtension](../src/Material3Expressive/Foundation/Rendering/WindowInsetsDefaults.cs) 只用于需要平台默认值的主题 Setter。各组件在自己的模板选择边，Start 由消费控件的流向决定。Safe 逐边取系统栏和输入法较大者。显式物理值保持原方向。
 - 兼容已有 Thickness Token 和非零资源覆盖。基线零 Token 启用自动选边，过去用零 Token 强制无边距的调用方改在控件属性或应用 Style 设 `0`。窗口统一关闭可用 `MaterialWindowInsets.SetSystemBarsOverride(window, default(Thickness))`，键盘单独使用 `SetSoftwareKeyboardOverride`。传 null 恢复平台读取。无平台读数时仍为零。
+- [主题与消费测试](../tests/Material3Expressive.Tests/WindowInsetsDefaultsTests.cs) 验证应用栏、搜索、Scaffold、导航栏、轨道和抽屉的选边，跨窗口换挂、缩放及显式覆盖。导航正文保留独立的消费规则。内层最小高度在扣除未消费边距后套用 `defaultMinSize`，规则见[导航栏实现说明](../src/Material3Expressive/Components/NavigationBar/INTERNALS.md#外层最小高度与边距本轮授权)。

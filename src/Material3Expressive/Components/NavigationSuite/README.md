@@ -48,6 +48,9 @@
 
 高层 Scaffold 的同一个 `PrimaryActionContent` 会在底栏上方与导航头部之间移动。单独组装低层布局时，垂直导航的 `PrimaryActionContent` 位于导航头部，`VerticalArrangement` 控制项目排列。在布局上指定 `PrimaryActionContent` 可将主操作放在底部导航上方，距两侧或底边 16 DIP。`PrimaryActionContentHorizontalAlignment` 的 Left、Center、Right 对应逻辑起侧、居中和末侧。两个呈现位置可以分别使用同一份数据及模板。
 
+正文跟随当前导航类型消费系统栏。侧栏只取起始边，底栏取底边，表现型底栏还会计入自身高度。
+隐藏动画结束后释放消费。原先使用零主题值禁用系统栏的宿主，可[在窗口上明确覆盖为零](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。
+
 ## 使用限制与注意事项
 
 布局需要有限宽高。Catalog 的 **Adaptive navigation** 窗口支持调整窗口、手动切换类型、目的地和颜色以及显示或隐藏导航。移植机制与双端验证见 [INTERNALS.md](INTERNALS.md)。
