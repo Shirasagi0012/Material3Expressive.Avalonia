@@ -416,7 +416,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         get
         {
             if (CornerShape.FromMaterialShape(SelectedPath) is { } cornerShape) return cornerShape;
-            var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : .5f;
+            var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : CornerShape.CircleFraction;
             if (IsShapePressed && PressedCornerRadius is { } pressed)
                 return new CornerShape.Defined(pressed, fullFraction);
             if (ButtonSurfaceState.GetIsChecked(this) == true && ButtonSurfaceState.GetCheckedCornerRadius(this) is { } selected)

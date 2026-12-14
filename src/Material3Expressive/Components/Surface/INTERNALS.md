@@ -98,7 +98,9 @@ IconButton 通过宿主属性元数据声明形状实例重建还会使 ripple �
 背景、描边、阴影、ripple clip 必须共用实际圆角；尺寸变化与 spring 过冲还要归一化轮廓。
 静态目标同样参与归一化，不再依赖是否存在形状动画。内部 CornerShape.Defined 将公开 CornerRadius
 中精确的 1000 值按既有 Full 约定解析为 50%，普通数值保持 DIP；Split 的静止/按压 Full 为 100%，
-选中 Circle 为 50%，由模板显式提供上下文。普通 1000 DIP 与 Full 仍无法由现有公开类型区分。
+选中 Circle 为 50%，由模板显式提供上下文。旧属性无法区分 1000 DIP 和 Full。
+本轮授权保留旧值，[CornerShape](../../Foundation/Interaction/CornerShape.cs) 统一提供 Full、百分比解析及旧 Chip 构造器的单位转换。
+需要 1000 DIP 时用 `new RoundedCornerShape(1000)`。搜索只识别四角全为 Full 的默认形状，保留自身的进度和返回手势规则。
 动画先按当前尺寸解析端点并插值，再按 CornerBasedShape 的两侧比例限制生成外圆角；后端圆角路径
 仍执行 Skia 的重叠半径 fit。第三目标保存带固定进度的 CornerShape.Blend，不冻结为旧尺寸的数值。
 反向保留进度/速度翻转，0/1 边界复用端点。Split 光学偏移读取归一化前的角值。

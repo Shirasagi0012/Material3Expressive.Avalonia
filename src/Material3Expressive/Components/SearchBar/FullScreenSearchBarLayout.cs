@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -119,7 +120,7 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         if (_transitionShape is { } path) path.Expanded = Inputs.Progress >= .5f;
         // The default full shape is the repository's percentage-radius sentinel. Custom corners
         // switch at .5, as upstream only interpolates the identity CircleShape -> RectangleShape pair.
-        var corners = owner.CornerRadius == new CornerRadius(1000)
+        var corners = owner.CornerRadius == CornerShape.Full
             ? new CornerRadius(DefaultInputHeight / 2 * Math.Max(1 - progress, back.Fraction))
             : progress < .5f ? owner.CornerRadius : default;
         _shape?.Dispose(); _shape = surface.SetValue(MaterialSurface.CornerRadiusProperty, corners, BindingPriority.Animation);
