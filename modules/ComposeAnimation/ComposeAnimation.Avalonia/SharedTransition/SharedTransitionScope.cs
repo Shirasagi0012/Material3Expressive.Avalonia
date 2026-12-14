@@ -250,12 +250,22 @@ public sealed class SharedTransitionScope : IDisposable
         if (!_disposed && !IsUpdating && _preparation is not null) PublishPreparation();
     }
 
-    private void BeginPreparation()
+    // Cancelling an idle preview changes Segment without changing the committed TargetState.
+    // Reuse the regular matching, reservation and layout transaction for the return trip.
+    internal void ReturnFromPreview(IReadOnlyDictionary<SharedTransitionParticipant, EnterExitState> previous)
+    {
+        if (_disposed || IsUpdating || IsPreparing || ParentTransition.IsSeeking) return;
+        BeginPreparation(previous);
+        PublishPreparation();
+    }
+
+    private void BeginPreparation(IReadOnlyDictionary<SharedTransitionParticipant, EnterExitState>? previousTargets = null)
     {
         LastPreparationError = null;
         var next = new Preparation(++_generation,
             _participants.ToArray().Select(p => new SharedParticipantSnapshot(p.Id, p.Key,
-                p.Visibility.CurrentState, p.Visibility.TargetState, CaptureLayout(p))).ToArray(),
+                p.Visibility.CurrentState, previousTargets?.TryGetValue(p, out var target) == true
+                    ? target : p.Visibility.TargetState, CaptureLayout(p))).ToArray(),
             error => LastPreparationError = error);
         try
         {

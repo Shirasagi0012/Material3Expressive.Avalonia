@@ -5,10 +5,10 @@
 
 共享元素过渡（shared element transition）让两个页面上的控件在导航时表现为"同一个元素飞过去"：列表里的卡片展开成详情页大图，而不是各自淡入淡出。ComposeAnimation 的 SharedTransition 将 Jetpack Compose 的共享元素模型移植到 Avalonia，建立在两层既有设施之上：
 
-- **[`AnimatedVisibility`](./animated-visibility.md)**：每个端点（共享内容）必须放在一个 `AnimatedVisibility` 之下，由它提供进入/退出的可见性作用域；
+- **[`AnimatedVisibility`](./animated-visibility.md) 或 [`AnimatedContent`](./animated-content.md)** 为页面中的端点（共享内容）提供进入与退出作用域。
 - **调用方持有的 [`Transition<TState>`](../runtime/transitions.md)**：页面状态机由调用方创建、驱动帧循环（`RunAsync(scope)`）并负责 `Dispose()`；`SharedTransitionHost` 只在其上协调共享过渡，不接管它的生命周期。
 
-配对、准备、会话生命周期和覆盖层绘制由 host 内部的协调器完成；应用代码只需要声明端点的 `Key`、接线页面可见性，并在导航时调用 `BeginUpdate()`。
+配对、准备、会话生命周期和覆盖层绘制由 host 内部的协调器完成；应用代码声明端点的 `Key` 并绑定页面可见性。单次目标变更可自动配对，需要合并多步更新时使用 `BeginUpdate()`。
 
 可运行的列表页 ↔ 详情页示例见 `Catalog/Demos/Shared/SharedListDetailDemo.axaml`（使用 `ScaleToBounds`）。
 
@@ -114,6 +114,16 @@ public partial class MainWindow : Window
 - 本轮授权修复原先只认 `AnimatedVisibility` 导致的漏配和误配。嵌套时以页面槽为准。旧应用若有意关闭某页的共享，可清空该页的端点键。已显式指定父过渡时，页面必须由它驱动，例如 `pages.Source = ContentSource.From(parent)`。需要跨多个页面容器配对时给宿主显式设置共同的 `Transition`。
 - 注册随可视树连接。只在准备或共享动画仍需要端点时保留已经离开的注册。自动推断的页面父过渡结束后，宿主立即解约，再显示时使用新连接。
 
+### 手势预览与交接
+
+将 `SharedTransitionHost.Transition` 和页面的 `ContentSource.From` 绑定到同一个 `DeferredTransition<T>`。在两页放置同键的 `SharedElement` 或同键的 `SharedBounds`。手势由页面的 [MutableTransformSpec](./animated-content.md#预览下一页) 声明。关闭时 `state.AnimateTo(原页)`，确认时 `state.AnimateTo(下一页)`。
+
+`state.Defer(下一页)` 后，宿主以退出页的变换原点、缩放和偏移绘制原图。图片保持自身透明度，原位的两个副本停止命中测试。预览阶段不新建动画会话。对同一手势调用 `Invalidate(采样毫秒)` 即可刷新。两端都设置 `PermitTransformDuringDeferredTransition="False"` 可让图片留在原位。
+
+松手后，宿主从上次排布位置出发。缩放速度作用在四条边各自到原点的距离上，再加平移速度。取消时使用同一个边界规约返回原页。反向中断沿用现有动画，目标页仍有手动偏移时保留覆盖层至偏移归零。换键、移除端点或销毁宿主会释放预览。
+
+本轮授权按两份锁定上游的 `SharedElementEntry` 与 `SharedContentNode` 补齐这条路径。旧版只处理实际目标变化。无需迁移普通导航，需恢复先前的整页呈现可在挂起期间暂时移除共享键。桌面参考的一项区别是只改变闭包中的偏移，静止页面的图层会沿用旧录制直到下一次绘制失效，松手却使用最新位置。这里保留显式 `Invalidate` 立即预览的契约，避免画面在松手时追跳。
+
 ### Key 跨页面匹配
 
 一次导航中，host 收集所有端点的快照并按 `Key` 匹配：一个**离开方**（当前可见、目标隐藏）与一个**进入方**（当前隐藏、目标可见）配上同一 key，就形成一次共享会话。匹配失败的 key 回退为普通的 `Enter`/`Exit` 动画：
@@ -157,13 +167,14 @@ public partial class MainWindow : Window
 
 | 成员 | 类型 | 说明 |
 | --- | --- | --- |
-| `Key` | `object?`（styled） | 跨页面匹配键；`null` 不注册 |
+| `Key` | `object?`（styled） | 跨页面匹配键，`null` 不注册 |
+| `PermitTransformDuringDeferredTransition` | `bool`（styled） | 预览时跟随退出页的缩放和位移，默认开启 |
 | `BoundsTransform` | `SharedBoundsTransform?`（styled） | 边界动画规约来源；为 `null` 时使用 `new SpringSpec<Rect>()` |
 | `ZIndexInOverlay` | `double`（styled） | 该端点在覆盖层中的 Z 顺序，用于多个并发共享会话的叠放 |
 
 ### `SharedElement : SharedTransitionContent`
 
-一个视觉标识整体飞过去：过渡期间只有**进入方**内容画在覆盖层，源端点只提供起始矩形并保持在位不绘制。适合图片、图标等两侧内容视觉一致的场合。
+手势预览时绘制退出方，目标提交后只有**进入方**内容画在覆盖层，源端点只提供起始矩形并保持在位不绘制。适合图片、图标等两侧内容视觉一致的场合。
 
 ### `SharedBounds : SharedTransitionContent`
 

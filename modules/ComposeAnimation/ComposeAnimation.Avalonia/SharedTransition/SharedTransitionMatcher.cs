@@ -3,7 +3,10 @@ using Avalonia;
 namespace ComposeAnimation;
 
 internal sealed record SharedTransitionPair(SharedTransitionParticipant Source, SharedTransitionParticipant Target,
-    Rect SourceBounds, Rect TargetBounds);
+    Rect LayoutOrigin, Rect TargetBounds, SharedPreviewHandoff? Preview = null)
+{
+    internal Rect SourceBounds => Preview?.Bounds ?? LayoutOrigin;
+}
 internal enum SharedMatchFailure { MissingSource, MissingTarget, AmbiguousKey, SourceLayoutUnavailable, TargetLayoutUnavailable }
 internal sealed record SharedMatchDiagnostic(object Key, SharedMatchFailure Reason, bool CanWait);
 internal sealed record SharedTransitionMatchResult(long Generation, IReadOnlyList<SharedTransitionPair> Pairs,

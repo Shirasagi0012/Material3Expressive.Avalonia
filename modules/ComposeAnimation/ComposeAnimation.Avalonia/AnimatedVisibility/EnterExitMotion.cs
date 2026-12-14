@@ -37,6 +37,10 @@ internal sealed class EnterExitMotion : IDisposable
     private bool _disposed;
     private MutableTransform? _manualInput;
     private MutableTransformState? _manual;
+    internal MutableTransformState? Manual => _manual;
+    internal bool IsReturningToRest => _manual is { ReleasedTo: EnterExitState.Visible } &&
+        (_opacityAnimation.Current is { IsFinished: false } || _scaleAnimation.Current is { IsFinished: false } ||
+         _slideOffsetAnimation.Current is { IsFinished: false } || _transformOriginAnimation.Current is { IsFinished: false });
     private TransformValues Overrides => _manual is { IsMutating: true } manual ? manual.Current : default;
 
     internal AnimatedVisibilityScope Scope { get; }

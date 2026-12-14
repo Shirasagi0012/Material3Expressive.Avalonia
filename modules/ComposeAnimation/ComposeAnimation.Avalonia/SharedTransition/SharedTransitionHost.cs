@@ -136,7 +136,7 @@ public class SharedTransitionHost : ContentControl
         var participant = _coordinator!.Register(endpoint.Key!, scope.Transition, endpoint.ReadLayoutBounds,
             endpoint.IsLayoutAffectedByAncestorFlight);
         _endpoints[participant] = endpoint;
-        participant.Unregistered += p => _endpoints.Remove(p);
+        participant.Unregistered += Unregister;
         var current = _coordinator;
         Dispatcher.UIThread.Post(() =>
         {
@@ -145,9 +145,10 @@ public class SharedTransitionHost : ContentControl
         return participant;
     }
 
-    internal void Unregister(SharedTransitionContent endpoint, SharedTransitionParticipant? participant)
+    private void Unregister(SharedTransitionParticipant participant)
     {
-        if (participant is not null) _endpoints.Remove(participant);
+        _endpoints.Remove(participant);
+        _backend?.ForgetPreview(participant);
     }
 
     internal void ReportDiagnostic(object? key, string message)
@@ -187,7 +188,8 @@ public class SharedTransitionHost : ContentControl
         deadline.Tick += (_, _) =>
         {
             deadline.Stop();
-            if (ReferenceEquals(_deadline, deadline)) _coordinator?.ExpirePreparation(generation);
+            if (ReferenceEquals(_deadline, deadline) && _coordinator?.ExpirePreparation(generation) == true)
+                InvalidateArrange();
         };
         deadline.Start();
     }
@@ -200,9 +202,14 @@ public class SharedTransitionHost : ContentControl
         {
             _diagnostics.Clear();
             var current = _coordinator;
+            if (_scope is { IsPreparing: false, IsUpdating: false } scope)
+                _backend?.PrepareReturn(scope);
+            if (!ReferenceEquals(current, _coordinator)) return;
             current.LayoutCompleted();
             if (!ReferenceEquals(current, _coordinator)) return;
             _backend?.LayoutCompleted();
+            if (_scope is { IsPreparing: false, IsUpdating: false })
+                _backend?.UpdatePreviews(_endpoints.Keys);
             if (current.LastResolution is { } result)
                 foreach (var diagnostic in result.Diagnostics)
                     ReportDiagnostic(diagnostic.Key, diagnostic.Reason.ToString());

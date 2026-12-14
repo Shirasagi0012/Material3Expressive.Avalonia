@@ -7,7 +7,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation;
 
-internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTransitionBackend
+internal sealed partial class SharedVisualBackend(SharedTransitionHost host) : ISharedTransitionBackend
 {
     private int _suppressGeneration;
 
@@ -40,13 +40,12 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         var target = host.Endpoint(motion.Pair.Target) ?? throw new InvalidOperationException("The target endpoint is gone.");
         var overlay = host.Overlay ?? throw new InvalidOperationException("The host overlay is not in the template.");
         var generation = ++_suppressGeneration;
-        var item = new SharedOverlayItem
+        var item = new SharedOverlayFlight(motion)
         {
-            Motion = motion,
             Source = source,
             Target = target,
             Rect = motion.Pair.SourceBounds,
-            Fade = source.Kind == SharedContentKind.Element ? 1 : 0,
+            Fade = source.Kind == SharedContentKind.Element || motion.Pair.Preview is { Returning: true } ? 1 : 0,
             Clip = target.ClipToBounds || target.CornerRadius != default,
             ClipRadius = target.CornerRadius,
             Depth = target.TreeDepth,
@@ -56,11 +55,10 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         };
         try
         {
-            if (source.Kind == SharedContentKind.Bounds)
-                item.SourceBrush = overlay.CreateBrush(source.Capture!);
             item.TargetBrush = overlay.CreateBrush(target.Capture!);
-            if (source.Kind == SharedContentKind.Bounds)
+            if (source.Kind == SharedContentKind.Bounds && motion.Pair.Preview is not { Returning: true })
             {
+                item.SourceBrush = overlay.CreateBrush(source.Capture!);
                 var spec = source is SharedBounds bounds ? bounds.FadeSpec : new SpringSpec<double>();
                 item.FadeAnimation = motion.Session.Transition
                     .CreateDeferredAnimation(new ComposeAnimation.Runtime.DoubleConverter(), "SharedFade")
@@ -101,11 +99,18 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         }
     }
 
-    internal void Sample(SharedOverlayItem item)
+    internal void Sample(SharedOverlayFlight item)
     {
         item.Rect = item.BoundsLive ? item.Motion.Bounds.Value : item.Motion.Pair.SourceBounds;
-        if (HasRemeasure(item)) item.Rect = new Rect(item.Rect.TopLeft,
+        if (item.Remeasures) item.Rect = new Rect(item.Rect.TopLeft,
             new Size(Math.Max(0, item.Rect.Width), Math.Max(0, item.Rect.Height)));
+        if (_previews.TryGetValue(item.Motion.Pair.Target, out var preview) && preview.Item == item)
+        {
+            // Navigation can commit after a pulse but before the next placement.
+            // Handoff starts at the last placed bounds, not the unplaced pulse.
+            item.Rect = preview.Projected;
+            host.InvalidateArrange();
+        }
         item.Fade = item.FadeAnimation?.Value ?? item.Fade;
         item.Parent = ParentItem(item.Target);
         try
@@ -121,17 +126,20 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
             item.Motion.Session.Cancel(SharedSessionEndReason.Failed);
             return;
         }
-        if (item.SourceBrush is not null)
-            item.SourceBrush.Stretch = item.Source is SharedBounds { Remeasures: true } ? Stretch.None : Stretch.Fill;
-        item.TargetBrush.Stretch = item.Target is SharedBounds { Remeasures: true } ? Stretch.None : Stretch.Fill;
-        if (item.SourceBrush is not null && item.Source.Capture is { } source)
-            SharedTransitionOverlay.InvalidateBrush(item.SourceBrush, source);
-        if (item.Target.Capture is { } target)
-            SharedTransitionOverlay.InvalidateBrush(item.TargetBrush, target);
+        static void Refresh(VisualBrush? brush, SharedTransitionContent content)
+        {
+            if (brush is null || content.Capture is not { } capture) return;
+            var remeasure = content is SharedBounds { Remeasures: true };
+            brush.Stretch = remeasure ? Stretch.None : Stretch.Fill;
+            brush.TileMode = remeasure ? TileMode.None : TileMode.FlipXY;
+            SharedTransitionOverlay.InvalidateBrush(brush, capture);
+        }
+        Refresh(item.SourceBrush, item.Source);
+        Refresh(item.TargetBrush, item.Target);
         host.Overlay?.InvalidateVisual();
     }
 
-    internal void Retarget(SharedOverlayItem item, SharedTransitionPair pair, int generation)
+    internal void Retarget(SharedOverlayFlight item, SharedTransitionPair pair, int generation)
     {
         var source = host.Endpoint(pair.Source);
         var target = host.Endpoint(pair.Target);
@@ -169,7 +177,7 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         Sample(item);
     }
 
-    internal void End(SharedOverlayItem item, SharedSessionEndReason reason, int generation)
+    internal void End(SharedOverlayFlight item, SharedSessionEndReason reason, int generation)
     {
         if (item.BoundsChanged is not null) item.Motion.Bounds.PropertyChanged -= item.BoundsChanged;
         if (item.FadeChanged is not null && item.FadeAnimation is not null)
@@ -204,15 +212,12 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         return parent is null ? null : host.Overlay?.Items.FirstOrDefault(i => i.Target == parent || i.Source == parent);
     }
 
-    private static bool HasRemeasure(SharedOverlayItem item)
-        => item.Source is SharedBounds { Remeasures: true } || item.Target is SharedBounds { Remeasures: true };
-
     internal void LayoutCompleted()
     {
         if (host.Overlay is not { } overlay) return;
-        foreach (var item in overlay.Items.ToArray())
+        foreach (var entry in overlay.Items.ToArray())
         {
-            if (!HasRemeasure(item) || item.Motion.Session.IsClosed) continue;
+            if (entry is not SharedOverlayFlight item || !item.Remeasures || item.Motion.Session.IsClosed) continue;
             if (TopLevel.GetTopLevel(item.Source) != TopLevel.GetTopLevel(host) ||
                 TopLevel.GetTopLevel(item.Target) != TopLevel.GetTopLevel(host))
             {
@@ -242,9 +247,9 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         }
     }
 
-    private void HandoffReady(SharedOverlayItem item, SharedTransitionHandoff handoff)
+    private void HandoffReady(SharedOverlayFlight item, SharedTransitionHandoff handoff)
     {
-        if (!HasRemeasure(item)) { item.Motion.TryComplete(handoff); return; }
+        if (!item.Remeasures) { item.Motion.TryComplete(handoff); return; }
         // Runtime completion precedes Avalonia layout. Keep endpoint retention and the overlay
         // until a completed layout verifies this generation/revision's final geometry.
         item.PendingHandoff = handoff;
@@ -252,10 +257,48 @@ internal sealed class SharedVisualBackend(SharedTransitionHost host) : ISharedTr
         host.InvalidateArrange();
     }
 
-    private sealed class Presentation(SharedVisualBackend backend, SharedOverlayItem item, int generation) : ISharedTransitionPresentation
+    private sealed class Presentation(SharedVisualBackend backend, SharedOverlayFlight item, int generation) : ISharedTransitionPresentation
     {
-        public void Retarget(SharedTransitionPair pair) => backend.Retarget(item, pair, generation);
-        public void HandoffReady(SharedTransitionHandoff handoff) => backend.HandoffReady(item, handoff);
-        public void End(SharedSessionEndReason reason) => backend.End(item, reason, generation);
+        private Action? _stopWaiting;
+
+        public void Retarget(SharedTransitionPair pair)
+        {
+            _stopWaiting?.Invoke();
+            backend.Retarget(item, pair, generation);
+        }
+
+        public void HandoffReady(SharedTransitionHandoff handoff)
+        {
+            _stopWaiting?.Invoke();
+            // The incoming page can still be returning from its manual parallax after
+            // the shared rect has reached its destination. Releasing now would move
+            // the capture by the remaining offset. Never wait for the completion link.
+            if (item.Motion.Pair.Preview is not null &&
+                PageLayer(item.Target)?.Motion is { IsReturningToRest: true } page)
+            {
+                Transition root = item.Motion.Session.Transition;
+                while (root.ParentTransition is { } parent) root = parent;
+                void OnFrame(object? sender, PropertyChangedEventArgs args)
+                {
+                    if (args.PropertyName != nameof(Transition.PlayTime) || page.IsReturningToRest) return;
+                    _stopWaiting?.Invoke();
+                    backend.HandoffReady(item, handoff);
+                }
+                root.PropertyChanged += OnFrame;
+                _stopWaiting = () =>
+                {
+                    root.PropertyChanged -= OnFrame;
+                    _stopWaiting = null;
+                };
+                return;
+            }
+            backend.HandoffReady(item, handoff);
+        }
+
+        public void End(SharedSessionEndReason reason)
+        {
+            _stopWaiting?.Invoke();
+            backend.End(item, reason, generation);
+        }
     }
 }

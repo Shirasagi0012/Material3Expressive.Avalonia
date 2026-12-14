@@ -2,21 +2,21 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation;
 
-internal sealed class SharedOverlayItem
+internal class SharedOverlayItem
 {
-    internal SharedTransitionMotion Motion = null!;
     internal SharedTransitionContent Source = null!;
     internal SharedTransitionContent Target = null!;
     internal VisualBrush? SourceBrush;
     internal VisualBrush TargetBrush = null!;
     internal Rect Rect;
+    internal double PreviewScale = 1;
     internal double Fade;
-    internal bool BoundsLive;
     internal bool Clip;
     internal CornerRadius ClipRadius;
     internal int Depth;
@@ -24,10 +24,17 @@ internal sealed class SharedOverlayItem
     internal SharedOverlayItem? Parent;
     internal Size RestingSize;
     internal Transition<int>.TransitionAnimationState<double>? FadeAnimation;
+    internal bool ReadyToDraw = true;
+    internal bool Remeasures => Source is SharedBounds { Remeasures: true } || Target is SharedBounds { Remeasures: true };
+}
+
+internal sealed class SharedOverlayFlight(SharedTransitionMotion motion) : SharedOverlayItem
+{
+    internal SharedTransitionMotion Motion { get; } = motion;
+    internal bool BoundsLive;
     internal PropertyChangedEventHandler? BoundsChanged;
     internal PropertyChangedEventHandler? FadeChanged;
     internal SharedTransitionHandoff? PendingHandoff;
-    internal bool ReadyToDraw = true;
 }
 
 internal sealed class SharedTransitionOverlay : Control
@@ -48,7 +55,9 @@ internal sealed class SharedTransitionOverlay : Control
     internal VisualBrush CreateBrush(Visual visual)
     {
         _brushes++;
-        return new VisualBrush(visual) { Stretch = Stretch.Fill };
+        // Skia's decal tile discards the antialiased fringe of a fractional
+        // destination. Mirror the edge texels inside the rectangle's own coverage.
+        return new VisualBrush(visual) { Stretch = Stretch.Fill, TileMode = TileMode.FlipXY };
     }
 
     internal static void InvalidateBrush(VisualBrush brush, Visual visual)
@@ -78,9 +87,24 @@ internal sealed class SharedTransitionOverlay : Control
     {
         if (_items.Count == 0) return;
         var start = Stopwatch.GetTimestamp();
+        var density = LayoutHelper.GetLayoutScale(this);
         foreach (var item in _items.OrderBy(i => i.Depth).ThenBy(i => i.ZIndex))
         {
             if (!item.ReadyToDraw) continue;
+            var rect = item.Rect;
+            var scale = item.PreviewScale;
+            if (scale == 0) continue;
+            if (item is SharedOverlayFlight { Remeasures: false })
+            {
+                // SharedContentNode measures the layer with fixed integer pixel constraints.
+                // Its top-left remains fractional until the overlay draws it.
+                double Pixels(double value) => Math.Max(0, Math.Floor(value * density / scale + .5)) * scale / density;
+                rect = new Rect(rect.TopLeft, new Size(Pixels(rect.Width), Pixels(rect.Height)));
+            }
+            using var mirror = scale < 0 ? context.PushTransform(
+                Matrix.CreateScale(-1, -1) * Matrix.CreateTranslation(rect.Position * 2)) : default;
+            if (scale < 0) rect = new Rect(rect.TopLeft, rect.Size * -1);
+            if (rect.Width <= 0 || rect.Height <= 0) continue;
             IDisposable? clip = null;
             if (item.Parent is { Clip: true } parent)
             {
@@ -93,12 +117,12 @@ internal sealed class SharedTransitionOverlay : Control
                 if (item.Source.Kind == SharedContentKind.Bounds && item.SourceBrush is not null && item.Fade < 1)
                 {
                     using var opacity = context.PushOpacity(1 - item.Fade);
-                    context.DrawRectangle(item.SourceBrush, null, item.Rect);
+                    context.DrawRectangle(item.SourceBrush, null, rect);
                 }
                 if (item.Source.Kind == SharedContentKind.Element || item.Fade > 0)
                 {
                     using var opacity = context.PushOpacity(item.Source.Kind == SharedContentKind.Element ? 1 : item.Fade);
-                    context.DrawRectangle(item.TargetBrush, null, item.Rect);
+                    context.DrawRectangle(item.TargetBrush, null, rect);
                 }
             }
         }
