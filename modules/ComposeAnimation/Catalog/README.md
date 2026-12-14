@@ -62,5 +62,5 @@ dotnet run --project Catalog/Catalog.csproj -- --verify-ui artifacts/catalog-ui
 ## 弹层与新增页面
 
 - `popup/flyout`（显隐过渡）：`Flyout` 中的 `AnimatedVisibility`。`--run` 使用真实桌面平台，弹层是真实的 `PopupRoot`，与窗口共用 `ProbeFrameSource`，因此动作是确定性的。页面只做公开可见的检查（推进、途中关闭后重新打开、所有者上的 `DurationScale` 继承到弹层内容）；内容 Scope 的父级身份与 `AnimationFailed` 计数需要内部 API，由单元测试覆盖（`AnimationScopeRebuildTest.FlyoutContent_ParentsToTheOwnerControlsScope` 等）。
-- `lookahead/size-position`（布局动画）：`LookaheadSize` 与 `LookaheadPosition` 的重排、途中改尺寸与运行中换栏。
+- `lookahead/size-position`（布局动画）：`LookaheadSize` 与 `LookaheadPosition` 的重排、途中改尺寸与运行中换栏。蓝色块内的富文本显示目标宽高，外框按当前动画样本扣除底部间距。
 - `engine/infinite-transition`（时间控制）：`InfiniteTransition` 与 `Transition` 在 0.5×/1×/3× 速度下；改速时 `InfiniteTransition` 从初值重新开始，`Transition` 按新缩放从起点重算播放时间（与上游一致）。

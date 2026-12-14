@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Catalog.Framework;
@@ -17,10 +19,12 @@ namespace Catalog.Demos.LookaheadPages;
 public sealed class LookaheadDemo : DemoControlBase
 {
     private const double ItemHeight = 30;
+    private static readonly Size Compact = new(140, 40);
+    private static readonly Size Expanded = new(140, 110);
+    private readonly Run _targetLabel = new() { FontWeight = FontWeight.Bold };
     private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(300);
     private readonly LookaheadStackPanel _left = Column(), _right = Column();
     private readonly LookaheadPosition[] _items;
-    private readonly Border[] _itemChildren;
     private readonly LookaheadSize _size;
     private readonly LookaheadRoot _root;
     private readonly Button _reorderButton = new() { Content = "重排" };
@@ -29,27 +33,37 @@ public sealed class LookaheadDemo : DemoControlBase
 
     public LookaheadDemo(DemoContext context) : base(context)
     {
-        _itemChildren = new Border[3];
-        _items = new LookaheadPosition[3];
-        for (var i = 0; i < 3; i++)
+        _items = Enumerable.Range(0, 3).Select(index => new LookaheadPosition
         {
-            _itemChildren[i] = new Border
+            Child = new Border
             {
-                Width = 140, Height = ItemHeight, Background = Brush("CatalogActorTintBrush"),
-                Child = new TextBlock { Text = $"项目 {(char)('A' + i)}", Margin = new Thickness(8, 4) },
-            };
-            _items[i] = new LookaheadPosition
+                Classes = { "demo-well" }, Width = Compact.Width, Height = ItemHeight - 2,
+                Child = new TextBlock { Text = $"项目 {(char)('A' + index)}", Margin = new Thickness(8, 4) }
+            },
+            HorizontalAlignment = HorizontalAlignment.Left, UseLayoutRounding = false,
+            Padding = new Thickness(0, 0, 0, 2),
+            AnimationSpec = new TweenSpec<Point>(Duration, easing: new LinearEasing())
+        }).ToArray();
+        var label = new LookaheadTextBlock
+        {
+            FontSize = 13, Padding = new Thickness(8, 7),
+            Inlines = new InlineCollection
             {
-                Child = _itemChildren[i], HorizontalAlignment = HorizontalAlignment.Left, UseLayoutRounding = false,
-                AnimationSpec = new TweenSpec<Point>(Duration, easing: new LinearEasing()),
-            };
-        }
+                new InlineUIContainer(new Border
+                {
+                    Width = 8, Height = 8, Classes = { "demo-actor" }, Margin = new Thickness(0, 0, 6, 0)
+                }),
+                new Run("目标 "), _targetLabel
+            }
+        };
+        label.Bind(TextBlock.BackgroundProperty, new DynamicResourceExtension("CatalogActorTintBrush"));
         _size = new LookaheadSize
         {
-            Child = new LookaheadTextBlock { Text = "LookaheadSize", Background = Brush("CatalogActorTintBrush") },
-            HorizontalAlignment = HorizontalAlignment.Left, UseLayoutRounding = false, TargetSize = new Size(140, 40),
-            AnimationSpec = new TweenSpec<Size>(Duration, easing: new LinearEasing()),
+            Child = label, Padding = new Thickness(0, 0, 0, 2),
+            HorizontalAlignment = HorizontalAlignment.Left, UseLayoutRounding = false,
+            AnimationSpec = new TweenSpec<Size>(Duration, easing: new LinearEasing())
         };
+        SetTargetSize(Compact);
         _root = new LookaheadRoot
         {
             Width = 420, Height = 260, UseLayoutRounding = false,
@@ -72,18 +86,16 @@ public sealed class LookaheadDemo : DemoControlBase
         // 两栏各有 Get Scope：尺寸块换栏即换父 Scope。
         _left.AttachedToVisualTree += (_, _) => AnimationScope.Get(_left);
         _right.AttachedToVisualTree += (_, _) => AnimationScope.Get(_right);
-        AddDiagnostic("项目 A 纵向位置", () => Y(_itemChildren[0]), unit: "DIP");
+        AddDiagnostic("项目 A 纵向位置", () => Y(_items[0].Child!), unit: "DIP");
         AddDiagnostic("尺寸块高度", () => _size.Bounds.Height, () => _size.TargetSize?.Height, "DIP");
     }
 
     private static LookaheadStackPanel Column() => new() { Orientation = Orientation.Vertical, Width = 160, VerticalAlignment = VerticalAlignment.Top };
 
-    private IBrush? Brush(string key) => this.TryFindResource(key, out var value) ? value as IBrush : Brushes.LightSteelBlue;
-
     private void PlaceInitial()
     {
-        foreach (var c in _left.Children.ToArray()) _left.Children.Remove(c);
-        foreach (var c in _right.Children.ToArray()) _right.Children.Remove(c);
+        _left.Children.Clear();
+        _right.Children.Clear();
         _left.Children.Add(_items[0]);
         _left.Children.Add(_size);
         _left.Children.Add(_items[1]);
@@ -112,7 +124,13 @@ public sealed class LookaheadDemo : DemoControlBase
         _left.Children.Add(first);
     }
 
-    private void ToggleSize() => _size.TargetSize = _size.TargetSize?.Height < 80 ? new Size(140, 110) : new Size(140, 40);
+    private void ToggleSize() => SetTargetSize(_size.TargetSize == Compact ? Expanded : Compact);
+
+    private void SetTargetSize(Size target)
+    {
+        _targetLabel.Text = $"{target.Width:0} × {target.Height:0}";
+        _size.TargetSize = target;
+    }
 
     private void MoveSize()
     {
@@ -127,7 +145,7 @@ public sealed class LookaheadDemo : DemoControlBase
     private async Task ResetAsync()
     {
         PlaceInitial();
-        _size.TargetSize = new Size(140, 40);
+        SetTargetSize(Compact);
         for (var i = 0; i < 100 && !Settled(); i++) await AdvanceAsync(3);
         Assert(Settled(), "复位后应静止在布局目标上");
     }
@@ -188,5 +206,7 @@ public sealed class LookaheadDemo : DemoControlBase
         await CaptureAsync("settled");
         Assert(Math.Abs(_size.Bounds.Height - 110) < 0.5, $"应收敛到 110（实际 {_size.Bounds.Height:0.##}）");
         Assert(ReferenceEquals(_size.Parent, _right), "尺寸块应在右栏");
+        Assert(_targetLabel.Text == "140 × 110", "换栏后标签应显示原目标");
+        Assert(_size.Child!.Bounds.Size == new Size(140, 108), "尺寸块的内边距应在目标内扣除");
     }
 }
