@@ -9,7 +9,6 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
@@ -99,8 +98,13 @@ public class SnackbarHost : TemplatedControl
     private void StateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (null or "" or nameof(SnackbarHostState.CurrentSnackbarData))) return;
-        if (Dispatcher.UIThread.CheckAccess()) RequestUpdate();
-        else Dispatcher.UIThread.Post(() => { if (ReferenceEquals(sender, _observedState)) RequestUpdate(); });
+        if (Dispatcher.CheckAccess()) UpdateIfObserved();
+        else Dispatcher.Post(UpdateIfObserved);
+
+        void UpdateIfObserved()
+        {
+            if (ReferenceEquals(sender, _observedState)) RequestUpdate();
+        }
     }
     private void RequestUpdate()
     {

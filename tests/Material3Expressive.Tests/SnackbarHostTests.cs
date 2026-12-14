@@ -16,6 +16,51 @@ namespace Material3Expressive.Tests;
 
 public class SnackbarHostTests
 {
+    [Fact]
+    public async Task BackgroundNotificationAlreadyInFlightWhenHostClosesCannotClaimANewDispatcher()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(HeadlessTestApplication).Assembly);
+        var state = new SnackbarHostState();
+        var timeout = TimeSpan.FromSeconds(5);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        state.PropertyChanged += (_, _) =>
+        {
+            if (state.CurrentSnackbarData is not { } data) return;
+            // The notification already includes the host. Pause before its handler runs.
+            entered.TrySetResult();
+            Assert.True(resume.Wait(timeout));
+            data.PerformAction();
+        };
+        var token = TestContext.Current.CancellationToken;
+        Task<SnackbarResult>? result = null;
+        var thread = new Thread(() => result = state.ShowSnackbarAsync("late", cancellationToken: token));
+        try
+        {
+            await session.Dispatch(async () =>
+            {
+                var window = DialogTests.Show(new SnackbarHost { State = state });
+                try
+                {
+                    thread.Start();
+                    await entered.Task.WaitAsync(timeout, token);
+                }
+                finally { window.Close(); }
+                return true;
+            }, token);
+        }
+        finally
+        {
+            resume.Set();
+            // Dispatch may resume this test on the headless session thread.
+            await Task.Yield();
+        }
+
+        Assert.True(thread.Join(timeout));
+        Assert.Equal(SnackbarResult.ActionPerformed, await result!.WaitAsync(timeout, token));
+        Assert.Null(Dispatcher.FromThread(thread));
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
