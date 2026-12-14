@@ -42,8 +42,34 @@ public class DateInputTypingTests
                 var caret = i < first ? i : i < second ? i + 1 : i + 2;
                 Assert.Equal((caret, caret, caret), (editor.CaretIndex, editor.SelectionStart, editor.SelectionEnd));
                 Assert.Equal(i == raw.Length ? LeapDay : null, picker.SelectedDate);
-                Assert.Equal(i != raw.Length, MaterialTextField.GetIsError(editor));
+                // SimpleDateFormat parses a one-digit final day. The year-first
+                // case has no error for 2024022 and still has no selection.
+                bool validShortDay = culture == "zh-CN" && i == 7;
+                Assert.Equal(i != raw.Length && !validShortDay, MaterialTextField.GetIsError(editor));
+                if (culture == "en-US" && i == 6)
+                    Assert.Equal("Date out of expected year range 1900 - 2100", MaterialTextField.GetErrorMessage(editor));
             }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ShortFinalFieldValidatesButDoesNotCommitAnOtherwiseSelectableDate()
+    {
+        using var clock = new MotionTestClockScope();
+        var (window, picker, editor) = Show("zh-CN");
+        try
+        {
+            picker.IsDateSelectable = date => date != new DateOnly(2024, 2, 2);
+            window.KeyTextInput("2024022");
+            Assert.Null(picker.SelectedDate);
+            Assert.True(MaterialTextField.GetIsError(editor));
+            Assert.Contains("2024", MaterialTextField.GetErrorMessage(editor));
+            picker.IsDateSelectable = null;
+            Assert.False(MaterialTextField.GetIsError(editor));
+            Assert.Null(picker.SelectedDate);
+            window.KeyTextInput("9");
+            Assert.Equal(LeapDay, picker.SelectedDate);
         }
         finally { window.Close(); }
     }

@@ -108,8 +108,7 @@ internal sealed partial class DateEntryController
         // rememberSaveable(text) revalidates every nonempty draft in the next
         // composition, including a partial value just cleared by onValueChange.
         if (text.Length == 0) error = null;
-        else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), format.Digits,
-                     format.CalendarFormat, DateTimeStyles.None, out DateOnly date))
+        else if (!format.TryParseDraft(text, out var date))
             error = Text("DateInputInvalidForPattern", format.Pattern.ToUpperInvariant());
         else if (date.Year < FirstYear || date.Year > LastYear)
             error = Text("DateInputInvalidYearRange",
@@ -123,7 +122,7 @@ internal sealed partial class DateEntryController
         else if (range && ((index == 0 && Selection.End is { } end && date > end) ||
                      (index == 1 && Selection.Start is { } start && date < start)))
             error = Text("DateRangeInputInvalidRangeInput");
-        else parsed = date;
+        else if (text.Length == format.Digits.Length) parsed = date;
 
         // Supplied predicates and formatters may replace the state, selection
         // or text while validating. Do not leave the old error on a new value.
@@ -168,6 +167,18 @@ internal sealed partial class DateEntryController
             _first = Pattern.IndexOf(_delimiter);
             _second = Pattern.LastIndexOf(_delimiter);
             Digits = string.Concat(fields);
+        }
+
+        internal bool TryParseDraft(string text, out DateOnly date)
+        {
+            // Desktop LegacyCalendarModelImpl uses non-lenient SimpleDateFormat.
+            // Adjacent fields have fixed lengths except the final numeric field.
+            // A shortened field can determine the error but never commit a date.
+            int lastStart = _second - 1;
+            var digits = DateTimeStrings.NormalizeDigits(text);
+            if (digits.Length > lastStart && digits.Length < Digits.Length)
+                digits = digits.Insert(lastStart, new string('0', Digits.Length - digits.Length));
+            return DateOnly.TryParseExact(digits, Digits, CalendarFormat, DateTimeStyles.None, out date);
         }
 
         // Keep TextBox.Text formatted for bindings, UIA and native undo. Validate

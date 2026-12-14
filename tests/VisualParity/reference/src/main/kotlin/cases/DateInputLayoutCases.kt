@@ -18,7 +18,7 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 @Serializable data class DateInputLayoutConfig(val range: Boolean, val rtl: Boolean = false, val header: Boolean = false,
-    val edits: List<String>? = null)
+    val edits: List<String>? = null, val culture: String = "en-US")
 
 @ParitySuite("date-input-layout")
 class DateInputLayoutCases {
@@ -26,10 +26,11 @@ class DateInputLayoutCases {
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<DateInputLayoutConfig>()
         val previous = Locale.getDefault()
-        Locale.setDefault(Locale.US)
+        val locale = Locale.forLanguageTag(c.culture)
+        Locale.setDefault(locale)
         try {
-            val single = DatePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
-            val range = DateRangePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
+            val single = DatePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
+            val range = DateRangePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val probe = Probe()
             var width by mutableStateOf(400.dp)
             ComposeHost(writer, 432, 340).use { host ->
@@ -83,6 +84,7 @@ class DateInputLayoutCases {
                         val date = single.selectedDateMillis?.let { java.time.LocalDate.ofEpochDay(it / 86400000).toString() }.orEmpty()
                         val point = ProbePoint("editor", "date-input", null, listOf(
                             text("display", semantics[SemanticsProperties.EditableText].text),
+                            text("message", semantics.getOrNull(SemanticsProperties.Error).orEmpty()),
                             text("date", date),
                             number("start", selection.start.toDouble(), "utf16"),
                             number("end", selection.end.toDouble(), "utf16"),

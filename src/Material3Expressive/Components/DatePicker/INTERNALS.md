@@ -326,8 +326,15 @@ Text 属性直接赋值和原生键盘删除仍经 CoerceText 格式化。MaxTex
 
 之前只读 onValueChange，以为输入未满八位就没有错误。固定两仓的 rememberSaveable(text)
 在重新组合时还会校验每个非空值。固定 Core 的 `date-input-layout.dynamic.typing` 实测七个
-前缀和两次删除都有 Error 语义和可见的格式提示。空值不报错。原 DateInputEditingTests
+前缀和两次删除都有 Error 语义与提示。空值不报错。原 DateInputEditingTests
 断言据此改为检查格式错误及具体的 MM/DD/YYYY。22 步回放使用相同的键序列，按原始数字计选区，
 另外比较实际显示、焦点和日期。此前多停一次分隔符导致最后的日期从 2 月 29 日变成 22 日。
 DateInputTypingTests 另验三种地区格式、同步事件、剪贴板和撤销。撤销本批即可恢复旧输入实现，
 会一并恢复截断、无效显示与选区偏移的风险。
+
+桌面 Core 的 PlatformDateFormat.delegate 指向 LegacyCalendarModelImpl，使用关闭宽松模式的
+SimpleDateFormat。相邻数字字段中只有最后一项允许少写。原来严格要求八位才解析，导致
+`02/29/20` 和 `2024/02/2` 均报格式错误。用参考 JDK 和固定 Core 捕获复核后，前者对应
+公元 20 年，在默认年份范围外。后者能解析为 2024 年 2 月 2 日，允许选择时没有错误。
+两者都只影响提示，满八位才能上报日期。控制器只在内部为非空的短末项补前导零，不改原文。
+回退本批可恢复统一格式提示，不影响八位提交规则。Android 的新日历解析器未用作桌面依据。
