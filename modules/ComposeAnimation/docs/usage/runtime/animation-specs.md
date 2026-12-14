@@ -179,6 +179,8 @@ await positionAnimatable.AnimateToAsync(new Point(200, 200), spec);
 依赖起速的自定义规格可能从第二轮起改变结果。公开签名不变，需要旧行为的调用方可暂时固定到升级前版本，
 或显式按旧规则启动每一轮。有限的零时长 Snap 没有下一轮时钟，直接取零时刻并保留初速度，避免直接求值时整除零。
 
+本轮授权修正时间边界。默认 `GetEndVelocity()` 会以无限规格的 `TimeSpan.MaxValue` 取样。旧算法加快进偏移会溢出，周期乘法也可能经浮点取整丢失刻度。现在按整数刻度先计算偏移和周期内的时刻，正反向与首轮速度规则保持不变。有限规格仅在扣除偏移后的总长仍超出 `TimeSpan` 时拒绝该总长。无需迁移普通调用。与旧版本共用代码时，查询无限重复的末端样本可先减去完整的周期对，并保留至少两个周期，使速度仍使用后续轮的规则。
+
 | 成员 | 类型/签名 | 默认值 | 说明 |
 |---|---|---|---|
 | `RepeatableSpec` 构造 | `RepeatableSpec(int iterations, IDurationBasedAnimationSpec<T> animation, RepeatMode repeatMode = RepeatMode.Restart, StartOffset initialStartOffset = default)` | `Restart`、无偏移 | `iterations < 1` 抛 `ArgumentOutOfRangeException`；总时长 ≈ `iterations × (Delay + Duration)` |

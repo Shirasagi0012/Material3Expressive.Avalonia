@@ -177,6 +177,8 @@ public class TimeDensityTokenTests
             var labels = face.Labels.ToArray();
             Assert.Equal(320d, face.Width);
             Assert.Equal(new Size(40, 40), labels[0].Bounds.Size);
+            var surface = labels[0].GetVisualDescendants().OfType<MaterialSurface>().Single();
+            Assert.Equal(new CornerRadius(20), surface.EffectiveCornerRadius);
             Assert.Equal(LayoutHelper.RoundLayoutValue(160d - 101 * 320d / 256 - 20,
                 LayoutHelper.GetLayoutScale(labels[0])), labels[0].Bounds.Y, 6);
             picker.Resources[Comp.TimePicker.ClockDialContainerSize] = 288d;
@@ -184,6 +186,7 @@ public class TimeDensityTokenTests
             Flush(window);
             Assert.Same(face, picker.GetVisualDescendants().OfType<ClockFace>().Single());
             Assert.Equal(new Size(36, 36), labels[0].Bounds.Size);
+            Assert.Equal(new CornerRadius(18), surface.EffectiveCornerRadius);
             Assert.Equal(LayoutHelper.RoundLayoutValue(144d - 101 * 288d / 256 - 18,
                 LayoutHelper.GetLayoutScale(labels[0])), labels[0].Bounds.Y, 6);
         }

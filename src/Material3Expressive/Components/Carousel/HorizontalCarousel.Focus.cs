@@ -52,7 +52,7 @@ public partial class HorizontalCarousel
 
     private void StartBringIntoView(float? initialDistance = null)
     {
-        var root = AnimationScope.Get(this);
+        var root = _scrollInput.Motion;
         var scope = root.CreateChild("Carousel bring into view");
         _animationScope = scope;
         var cancellation = new CancellationTokenSource();

@@ -140,6 +140,78 @@ public sealed class NumericUpDownThemeTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, KeyDeviceType.Keyboard, XYFocusNavigationModes.Keyboard)]
+    [InlineData(false, KeyDeviceType.Keyboard, XYFocusNavigationModes.Keyboard)]
+    [InlineData(true, KeyDeviceType.Gamepad, XYFocusNavigationModes.Gamepad)]
+    [InlineData(false, KeyDeviceType.Remote, XYFocusNavigationModes.Remote)]
+    public void EditorArrows_RespectNavigationModePerDevice(bool show, KeyDeviceType device, XYFocusNavigationModes mode)
+    {
+        var nud = new NumericUpDown { Value = 5, ShowButtonSpinner = show };
+        var window = Show(nud);
+        var box = TextBox(nud);
+        box.Focus();
+        XYFocus.SetNavigationModes(nud, mode);
+        Draw(window);
+        PressUp();
+        Assert.Equal(5, nud.Value);
+
+        XYFocus.SetNavigationModes(nud, XYFocusNavigationModes.Disabled);
+        Draw(window);
+        PressUp();
+        Assert.Equal(6, nud.Value);
+        window.Close();
+
+        void PressUp() => box.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up, KeyDeviceType = device
+        });
+    }
+
+    [AvaloniaFact]
+    public void HiddenSpinner_StillTracksOwnerAndDoesNotConsumeDisabledArrows()
+    {
+        var nud = new NumericUpDown { Value = 5 };
+        var window = Show(nud);
+        var spinner = Spinner(nud);
+        var box = TextBox(nud);
+        box.Focus();
+        nud.ShowButtonSpinner = false;
+        Draw(window);
+        nud.AllowSpin = false;
+        Draw(window);
+        Assert.False(spinner.AllowSpin);
+        // TextBox consumes Down when it moves the caret. Start at the last line's end.
+        box.CaretIndex = box.Text!.Length;
+        var key = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down };
+        box.RaiseEvent(key);
+        Assert.False(key.Handled);
+        Assert.Equal(5, nud.Value);
+        nud.AllowSpin = true;
+        Draw(window);
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+        Assert.Equal(4, nud.Value);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void MouseWheel_RespectsHandledInputInsideCustomSlots()
+    {
+        var nud = new NumericUpDown { Value = 5 };
+        var icon = new Border { Background = Brushes.Red, Width = 24, Height = 24 };
+        var handled = 0;
+        icon.PointerWheelChanged += (_, e) => { handled++; e.Handled = true; };
+        MaterialTextField.SetLeadingIcon(nud, icon);
+        var window = Show(nud);
+        TextBox(nud).Focus();
+        Draw(window);
+        window.MouseWheel(icon.TranslatePoint(new Point(12, 12), window)!.Value, new Vector(0, 1));
+        Draw(window);
+        Assert.Equal(1, handled);
+        Assert.Equal(5, nud.Value);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void MouseWheel_SpinsOnlyWhileFocusedWithin()
     {

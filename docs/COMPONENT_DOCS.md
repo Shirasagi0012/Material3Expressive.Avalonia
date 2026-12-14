@@ -87,6 +87,10 @@
 
 ---
 
+## 维护索引
+
+新增或移动组件目录时，在[组件索引](COMPONENTS.md)保留一行用途和同目录的两条文档链接。修改已有能力时，更新组件自己的文档，索引无需同步进度或测试状态。快速核对可运行 `dotnet test tests/Catalog.Tests/Catalog.Tests.csproj --filter FullyQualifiedName~Component_index_links_each_component`。
+
 ## 写作禁令
 
 为防止文档被频繁修改而无限膨胀，以下行为一律禁止：

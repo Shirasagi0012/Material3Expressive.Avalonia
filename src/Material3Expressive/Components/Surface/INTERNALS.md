@@ -55,6 +55,8 @@ Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteraction
 表面只读取当前宿主声明的属性并持有本次挂载的播放对象。更具体的宿主声明优先，即使配置是空值也不会转用基类策略。这样自定义模板仍可用自己的静态表面高度，且无需重复绑定或同步配置副本。
 更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
 
+本轮授权修正阴影光源更新。固定 Core 的 `RootNodeOwner.skiko.kt` 在容器尺寸或画布位置变化后调用 `SkiaGraphicsContext.setLightingInfo`。Avalonia 在 `Render` 时记录窗口光源，`CompositingRenderer.Resized` 不会重录位置和尺寸不变的子树。只在已挂载且阴影高度为正时通过 [ObserveViewport](../../../../modules/MaterialSkiaShadow/README.md#retained-shadow-bounds) 监听 `ClientSize`、缩放及影响模糊范围的祖先变换，失效重绘但不触发布局。高度归零或卸载后解绑。零面积窗口跳过绘制，恢复尺寸后重新取光源。
+
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
 Toggle/Split 的内部选中覆盖按其额外状态接入。仅接入 ButtonInteraction 的切换按钮使用上一提交帧的选中值。
 Split 的 :checked 样式可早于 IsCheckedChanged 写入目标形状，不能等到事件发出后才冻结覆盖层。
@@ -98,7 +100,9 @@ IconButton 通过宿主属性元数据声明形状实例重建还会使 ripple �
 背景、描边、阴影、ripple clip 必须共用实际圆角；尺寸变化与 spring 过冲还要归一化轮廓。
 静态目标同样参与归一化，不再依赖是否存在形状动画。内部 CornerShape.Defined 将公开 CornerRadius
 中精确的 1000 值按既有 Full 约定解析为 50%，普通数值保持 DIP；Split 的静止/按压 Full 为 100%，
-选中 Circle 为 50%，由模板显式提供上下文。普通 1000 DIP 与 Full 仍无法由现有公开类型区分。
+选中 Circle 为 50%，由模板显式提供上下文。旧属性无法区分 1000 DIP 和 Full。
+本轮授权保留旧值，[CornerShape](../../Foundation/Interaction/CornerShape.cs) 统一提供 Full、百分比解析及旧 Chip 构造器的单位转换。
+需要 1000 DIP 时用 `new RoundedCornerShape(1000)`。搜索只识别四角全为 Full 的默认形状，保留自身的进度和返回手势规则。
 动画先按当前尺寸解析端点并插值，再按 CornerBasedShape 的两侧比例限制生成外圆角；后端圆角路径
 仍执行 Skia 的重叠半径 fit。第三目标保存带固定进度的 CornerShape.Blend，不冻结为旧尺寸的数值。
 反向保留进度/速度翻转，0/1 边界复用端点。Split 光学偏移读取归一化前的角值。

@@ -347,6 +347,10 @@ public sealed class TimeSideControlTests
         {
             StackPanel Periods() => (StackPanel)picker.GetVisualDescendants().OfType<TimePeriodButton>().First().Parent!;
             Assert.Equal(8, Periods().Spacing);
+            var restingButton = Periods().Children.OfType<TimePeriodButton>().Single(button => button.IsChecked == false);
+            var surface = restingButton.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            Assert.Equal(new CornerRadius(Math.Min(surface.Bounds.Width, surface.Bounds.Height) / 2),
+                surface.EffectiveCornerRadius);
             Assert.All(Periods().Children, x => Assert.Equal(56, x.Height));
             var key = scroll ? Comp.TimeScroll.PeriodSelectorSpacing : Comp.TimeInput.VibrantPeriodSelectorSpacing;
             picker.Resources[key] = 6d; Flush(window);

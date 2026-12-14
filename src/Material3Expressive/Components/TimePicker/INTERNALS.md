@@ -273,3 +273,8 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 | en-US 标准 24 小时 | 32 | 32 | 32 | 32 |
 
 无内边距、竖向 StackPanel 中按内容定高的支持文本用 Bounds.Height 比较，Margin 排除在外。若改用固定高度或增加内边距，改从 TextLayoutChanged 读约束后的内容尺寸。原来的 TextLayout.Height 仅能诊断原生行网格。行数、字号、翻译和位图检查保持原阈值。requestedFont 的两种声明格式无法直接比较。此结论限于所列输入。
+
+### 表盘与时段的圆形轮廓（本轮授权）
+
+固定 `TimePicker.kt` 对时段切换的静止形状直接使用 `CircleShape`，按下与选中使用 12 DIP。两种时段模板和表盘标签都使用 [CornerShape.Full](../../Foundation/Interaction/CornerShape.cs) 表示固定圆形，不随系统形状资源覆盖。
+旧表盘标签主题的 999 DIP 依赖布局归一化。改后该主题读出的原始 `CornerRadius` 是 1000，40 和 36 DIP 的实际半径仍分别为 20 和 18。自定义主题如需旧原值可显式设置 999。两条键盘和调用路径的 35 个 Avalonia 截图与改前逐字节相等。

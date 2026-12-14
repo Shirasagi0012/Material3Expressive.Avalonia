@@ -100,6 +100,33 @@ public sealed class ComposeShadowContractTests
         Assert.True(resolved.TransparentOccluder);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    [InlineData(4)]
+    public void DrawOperationBoundsCoverProjectedSpotsAtBothEndsWithoutFollowingTranslation(double density)
+    {
+        var shape = ComposeShadowShape.Rectangle(new Rect(3, 7, 100, 50));
+        var light = ComposeShadowLighting.ForViewport(new Size(160, 1800), density);
+        var parameters = ComposeShadowParameters.Material(6, Colors.Black);
+        Rect Bounds(Matrix transform) =>
+            ComposeShadowRenderer.GetOperationBounds(shape, parameters, light, density, transform);
+
+        var normal = Bounds(Matrix.Identity);
+        // The bottom-most spot shifts by ~28 DIP, with a further ~12 DIP penumbra.
+        Assert.InRange(normal.Bottom - shape.Bounds.Bottom, 40, 60);
+        Assert.InRange(shape.Bounds.Top - normal.Top, 40, 60);
+        Assert.Equal(normal, Bounds(Matrix.CreateTranslation(9000, -3200)));
+        Assert.Equal(normal, Bounds(Matrix.CreateScale(-1, 1)));
+
+        var rotated = Bounds(new Matrix(0, 1, -1, 0, 0, 0));
+        Assert.Equal(normal.Height - shape.Bounds.Height, rotated.Width - shape.Bounds.Width, 6);
+        Assert.Equal(normal.Width - shape.Bounds.Width, rotated.Height - shape.Bounds.Height, 6);
+        var scaled = Bounds(Matrix.CreateScale(1, 4));
+        Assert.Equal(4 * (normal.Height - shape.Bounds.Height), scaled.Height - shape.Bounds.Height, 6);
+        Assert.Equal(normal.Width, scaled.Width);
+    }
+
     [Fact]
     public void DrawOperationBoundsUseLocalShadowSupportInsteadOfTheViewport()
     {
@@ -107,14 +134,14 @@ public sealed class ComposeShadowContractTests
             new Rect(0, 0, 320, 48),
             new CornerRadius(4));
 
+        var lighting = ComposeShadowLighting.ForViewport(new Size(720, 640), 4);
         var bounds = ComposeShadowRenderer.GetOperationBounds(
-            shape,
-            ComposeShadowParameters.Material(6, Colors.Black));
+            shape, ComposeShadowParameters.Material(6, Colors.Black), lighting, 4, Matrix.Identity);
 
         Assert.Equal(new Rect(-24, -24, 368, 96), bounds);
 
         var translated = ComposeShadowShape.Rectangle(new Rect(7.5, -3.25, 28, 10));
         Assert.Equal(new Rect(1.5, -9.25, 40, 22), ComposeShadowRenderer.GetOperationBounds(
-            translated, ComposeShadowParameters.Material(1.5, Colors.Black)));
+            translated, ComposeShadowParameters.Material(1.5, Colors.Black), lighting, 4, Matrix.Identity));
     }
 }

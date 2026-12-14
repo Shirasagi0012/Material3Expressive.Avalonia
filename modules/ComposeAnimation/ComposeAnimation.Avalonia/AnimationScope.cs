@@ -441,7 +441,8 @@ public class AnimationScope : FrameScope
         }
     }
 
-    internal override double EffectiveDurationScale => DurationScale * Host.GetValue(DurationScaleProperty);
+    internal override double EffectiveDurationScale =>
+        MotionDurationScale.Combine(DurationScale, Host.GetValue(DurationScaleProperty));
     internal override void VerifyAccess() => VerifyActive();
     internal override Task<T> Track<T>(Func<Task<T>> run) => _lifecycle.Track(run);
     internal override FrameClock.Registration RegisterFrames(Action<TimeSpan> frame, Action<Exception> failure)

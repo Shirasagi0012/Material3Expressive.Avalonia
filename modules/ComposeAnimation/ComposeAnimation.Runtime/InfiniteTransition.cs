@@ -37,15 +37,14 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
     private readonly MutatorMutex _runMutex = new();
     private ClockAnimation? _activeLoop;
     private bool _processing;
-    private bool _resumePlayTime;
     private bool _disposed;
     private bool _running;
     private bool _refreshChildNeeded;
     private TimeSpan _playTime;
     private TimeSpan _lastFrameTime = AnimationConstants.UnspecifiedTime;
-    private TimeSpan _startTime = AnimationConstants.UnspecifiedTime;
+    private PlaybackOrigin? _origin;
     private double _durationScale = 1;
-    private double _appliedDurationScale = 1;
+    private double? _resumeScale;
 
     public InfiniteTransition(string? label = "InfiniteTransition")
     {
@@ -59,7 +58,7 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
     public IReadOnlyList<IInfiniteTransitionAnimation> Animations { get; }
 
     /// <summary>
-    /// Multiplier applied to wall-clock deltas when computing play time. Default is 1.
+    /// Wall-clock deltas are divided by this value to compute play time. Default is 1.
     /// Must be finite and &gt;= 0. Changing the scale restarts every child; 0 snaps each child to
     /// its target and suspends the frame loop until the scale is positive again.
     /// </summary>
@@ -79,7 +78,7 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
         }
     }
 
-    private double EffectiveDurationScale(double scopeScale) => _durationScale * scopeScale;
+    private double EffectiveDurationScale(double scopeScale) => MotionDurationScale.Combine(_durationScale, scopeScale);
 
     private bool HasWork => _refreshChildNeeded || _animations.Any(a => !a.IsFinished);
 
@@ -128,10 +127,12 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
                 Execute(() =>
                 {
                     _lastFrameTime = AnimationConstants.UnspecifiedTime;
-                    _startTime = AnimationConstants.UnspecifiedTime;
-                    _resumePlayTime = !caller.IsCancellationRequested && !_disposed &&
-                        reason is AnimationEndReason.Interrupted or AnimationEndReason.ScopeEnded;
-                    if (!_resumePlayTime) _playTime = TimeSpan.Zero;
+                    // A handoff can itself be interrupted before its first frame.
+                    _resumeScale = !caller.IsCancellationRequested && !_disposed &&
+                        reason is AnimationEndReason.Interrupted or AnimationEndReason.ScopeEnded
+                        ? _origin?.Scale ?? _resumeScale : null;
+                    _origin = null;
+                    if (_resumeScale is null) _playTime = TimeSpan.Zero;
                     SetRunning(false);
                     Notify(nameof(PlayTime));
                 });
@@ -158,20 +159,13 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
             _lastFrameTime = frameTime;
             var scale = EffectiveDurationScale(scopeScale);
 
-            if (AnimationConstants.IsUnspecified(_startTime) || _appliedDurationScale != scale)
+            if (_origin?.Scale != scale)
             {
-                if (_resumePlayTime && AnimationConstants.IsUnspecified(_startTime) && _appliedDurationScale == scale && scale > 0)
-                {
-                    // A new run continues the play time of a run its scope or a newer run ended.
-                    _startTime = frameTime - TimeSpan.FromTicks(checked((long)Math.Round(_playTime.Ticks * scale)));
-                }
-                else
-                {
-                    _startTime = frameTime;
+                var resume = _resumeScale == scale && scale > 0;
+                _origin = new PlaybackOrigin(frameTime, resume ? _playTime : TimeSpan.Zero, scale);
+                _resumeScale = null;
+                if (!resume)
                     foreach (var animation in _animations) animation.Reset();
-                }
-                _resumePlayTime = false;
-                _appliedDurationScale = scale;
             }
 
             if (scale == 0)
@@ -180,8 +174,7 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
                 return;
             }
 
-            _playTime = TimeSpan.FromTicks(
-                checked((long)Math.Round((frameTime - _startTime).Ticks / scale)));
+            _playTime = _origin.Value.At(frameTime, scale);
             Pulse(_playTime);
             Notify(nameof(PlayTime));
         });
@@ -201,7 +194,8 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
 
     private void SkipToEndAll()
     {
-        _appliedDurationScale = 0;
+        _resumeScale = null;
+        _origin = null;
         _refreshChildNeeded = false;
         foreach (var animation in _animations) animation.SkipToEnd();
         SetRunning(false);
@@ -288,7 +282,7 @@ public sealed class InfiniteTransition : ObservableObject, IDisposable
         SetRunning(false);
         _playTime = TimeSpan.Zero;
         _lastFrameTime = AnimationConstants.UnspecifiedTime;
-        _startTime = AnimationConstants.UnspecifiedTime;
+        _origin = null;
         WakeLoop();
         Notify(nameof(PlayTime));
     }

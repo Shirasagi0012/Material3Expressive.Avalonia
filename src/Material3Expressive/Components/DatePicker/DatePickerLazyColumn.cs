@@ -270,7 +270,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     {
         CancelAnimation();
         if (_viewport <= 0 || VisualRoot is null) return Task.CompletedTask;
-        var scope = AnimationScope.Get(this).CreateChild("Calendar row fling");
+        var scope = _scrollInput.Motion;
         var cancellation = new CancellationTokenSource(); _cancellation = cancellation;
         return Run();
         async Task Run()
@@ -284,7 +284,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
             finally
             {
                 if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
-                cancellation.Dispose(); scope.Dispose();
+                cancellation.Dispose();
             }
         }
     }
@@ -303,8 +303,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         _bringTarget = child; _bringRect = rect;
         if (_bringing) return;
         _bringing = true;
-        var root = AnimationScope.Get(this);
-        var scope = root.CreateChild("Calendar focused item relocation");
+        var scope = _scrollInput.Motion;
         var cancellation = new CancellationTokenSource(); _cancellation = cancellation;
         _ = Run();
         async Task Run()
@@ -315,7 +314,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
                 var value = Distance(child, rect);
                 double[] velocity = [0], initial = [value], zero = [0], output = [0], nextVelocity = [0];
                 TimeSpan? previous = null;
-                var scale = root.DurationScale * AnimationScope.GetDurationScale(root.Host);
+                var scale = scope.DurationScale * AnimationScope.GetDurationScale(this);
                 var blocked = false;
                 while (MathF.Abs(value) >= .01f && !cancellation.IsCancellationRequested)
                 {
@@ -350,7 +349,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
                 {
                     _cancellation = null; _bringing = false; _bringTarget = null; _bringRect = null;
                 }
-                cancellation.Dispose(); scope.Dispose();
+                cancellation.Dispose();
             }
         }
 
@@ -411,7 +410,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         CancelAnimation();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         _cancellation = cancellation;
-        using var scope = AnimationScope.Get(this).CreateChild("Calendar non-touch movement");
+        var scope = _scrollInput.Motion;
         float velocity;
         try
         {

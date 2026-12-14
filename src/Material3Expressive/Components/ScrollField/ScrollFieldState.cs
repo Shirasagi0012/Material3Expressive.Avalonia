@@ -24,7 +24,6 @@ public sealed class ScrollFieldState : AvaloniaObject
     private ScrollField? _owner;
     private bool _placed;
     private TaskCompletionSource? _firstLayout;
-    private AnimationChildScope? _scope;
     private CancellationTokenSource? _cancellation;
     private int? _programmaticTarget;
     private float _accumulator;
@@ -190,7 +189,7 @@ public sealed class ScrollFieldState : AvaloniaObject
     internal void CancelScroll()
     {
         var cancellation = _cancellation; _cancellation = null;
-        cancellation?.Cancel(); _scope?.Dispose(); _scope = null;
+        cancellation?.Cancel();
         _programmaticTarget = null;
         _userScrolling = false;
         SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
@@ -246,7 +245,7 @@ public sealed class ScrollFieldState : AvaloniaObject
                 });
         }, cancellationToken);
     }
-    internal Task<bool> ScrollInputAsync(Func<AnimationChildScope, CancellationToken, Task> action, CancellationToken cancellationToken)
+    internal Task<bool> ScrollInputAsync(Func<AnimationScope, CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         RequireOwner().CancelPointer(); CancelScroll();
         _userScrolling = true;
@@ -279,24 +278,28 @@ public sealed class ScrollFieldState : AvaloniaObject
     }
     private ScrollField RequireOwner() => _owner is { } owner && PageSize > 0 ? owner
         : throw new InvalidOperationException("Mount and lay out the ScrollField before starting a scroll animation.");
-    private Task<bool> RunScroll(Func<AnimationChildScope, CancellationToken, Task> action, CancellationToken cancellationToken)
+    private async Task<bool> RunScroll(Func<AnimationScope, CancellationToken, Task> action, CancellationToken cancellationToken)
     {
-        var scope = _scope = AnimationScope.Get(RequireOwner()).CreateChild("Scroll field movement");
-        var cancellation = _cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, scope.Lifetime);
-        SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true); Publish();
-        return Run();
-        async Task<bool> Run()
+        var scope = RequireOwner().ScrollInput.Motion;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, scope.Lifetime);
+        _cancellation = cancellation;
+        try
         {
-            try { await action(scope, cancellation.Token); return !cancellation.IsCancellationRequested; }
-            finally
+            SetAndRaise(IsScrollInProgressProperty, ref _scrolling, true);
+            Publish();
+            if (cancellation.IsCancellationRequested) return false;
+            await action(scope, cancellation.Token);
+            return !cancellation.IsCancellationRequested;
+        }
+        finally
+        {
+            if (_cancellation == cancellation)
             {
-                if (ReferenceEquals(_cancellation, cancellation))
-                {
-                    _cancellation = null; _scope = null; _programmaticTarget = null;
-                    _userScrolling = false;
-                    SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false); Publish();
-                }
-                cancellation.Dispose(); scope.Dispose();
+                _cancellation = null;
+                _programmaticTarget = null;
+                _userScrolling = false;
+                SetAndRaise(IsScrollInProgressProperty, ref _scrolling, false);
+                Publish();
             }
         }
     }

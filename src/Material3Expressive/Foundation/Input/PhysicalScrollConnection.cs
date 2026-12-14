@@ -17,11 +17,7 @@ internal sealed class PhysicalScrollConnection : IMaterialNestedScrollConnection
     private readonly ScrollViewer _viewer;
     private CancellationTokenSource? _release;
 
-    private PhysicalScrollConnection(ScrollViewer viewer)
-    {
-        _viewer = viewer;
-        viewer.DetachedFromVisualTree += (_, _) => _release?.Cancel();
-    }
+    private PhysicalScrollConnection(ScrollViewer viewer) => _viewer = viewer;
 
     internal static PhysicalScrollConnection For(ScrollViewer viewer) =>
         Viewers.GetValue(viewer, static control => new(control));
@@ -53,11 +49,12 @@ internal sealed class PhysicalScrollConnection : IMaterialNestedScrollConnection
     {
         if (MathF.Abs(available) <= 1 || !_viewer.IsAttachedToVisualTree() || !_viewer.IsScrollInertiaEnabled) return 0;
         _release?.Cancel();
-        using var release = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var motion = AnimationScope.CreateAttachment(_viewer, "Nested viewport fling");
+        using var release = CancellationTokenSource.CreateLinkedTokenSource(token, motion.Lifetime);
         _release = release;
         try
         {
-            var remaining = await ScrollDecay.RunAsync(AnimationScope.Get(_viewer),
+            var remaining = await ScrollDecay.RunAsync(motion,
                 (float)LayoutHelper.GetLayoutScale(_viewer), available, delta =>
                     MaterialScrollInput.DispatchScroll(_viewer, axis, delta,
                         amount => OnPostScroll(axis, 0, amount, false), isUserInput: false), release.Token);

@@ -1,10 +1,14 @@
 # 待处理清单
 
-以下各表分开记录继续对照的行为、实现缺口、实机边界和已核验结果。每项结论只覆盖列出的路径。用例名可在 [VisualParity](../tests/VisualParity/README.md#运行) 的 `list` 中查找。每个组件的完整覆盖范围和已确认的平台适配仍见[组件索引](COMPONENTS.md)。
+以下按领域记录已核验的修复、有意保留的差异和仍需外部证据的边界。每项结论只覆盖列出的路径。用例名可在 [VisualParity](../tests/VisualParity/README.md#运行) 的 `list` 中查找。每个组件的完整覆盖范围和已确认的平台适配仍见[组件索引](COMPONENTS.md)。
+
+[仍需外部证据的边界](#参考端与实机验证边界) · [两条独立修改路径](#两条独立修改路径)
 
 ## 本轮授权下的处理记录
 
 来源包括起点 `1d9bdc0c` 的本清单、同仓库历史交付和当前检查。基线记录中的整套结果只反映起点。下列测试按方法或用例筛选，未改变比较阈值。涉及平台策略的决定及迁移见相应组件或模块文档。
+
+### 参考入口、窗口时钟与文本状态
 
 | 项目 | 依据、变更及定向验证 |
 | --- | --- |
@@ -25,6 +29,11 @@
 | 空编辑行与换行约定 | `4644e9b6` 删除搜索专用的单行视口覆盖，复用到普通、状态式和密码框。3 项先失败，修复后 28 项通过。Roboto 下 `secure-keyboard-action.{next.delegate,done.replace}` 和 `text-field-keyboard-action.next.delegate` 的 12 帧在原容差内。默认系统字体与本地 Roboto 的初始高度仍为 58.5 / 57.5 DIP，保留各自的字体选择。Windows 原生多行 Enter 沿用 `TextBox.NewLine` 的 CRLF，状态框已默认 LF。见 [迁移](../src/Material3Expressive/Components/TextField/README.md#单行高度迁移本轮授权)。 |
 | 段落与最小行数 | `3f5754ed` 使用物理字体度量和首尾行裁剪，保持 Material 角色的行距。原生模式保留旧断言，另用固定 Skiko 1 倍与 4 倍测量校验新默认值。18 项定向回归通过，`material-text-lines` 六例 12 帧均在原容差内。回调中首末基线、行数和高度相同。固定高度内首行墨迹纵坐标均为 14.25 DIP，字形边缘仍有横向子像素差异。见 [迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。 |
 | 自动字号与省略 | `3f5754ed` 修复原生折叠仍报告完整源长度时漏报溢出，4 项复验通过。`text-auto-size.custom.ellipsis` 的三档试排溢出标志一致。固定 Core `SkikoParagraph.isLineEllipsized` 恒为 false，保留本地实际省略状态及窄宽度下较小字号。[取舍](../src/Material3Expressive/Components/Text/INTERNALS.md#自定义选择策略) |
+
+### 组件依赖、搜索、日期与本地化
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 表面和按钮的双向依赖 | `96160aa9` 由按钮宿主指定高度配置，Surface 只持有当次挂载的播放对象。24 项回归通过，覆盖自定义模板、空配置、旧挂载释放、形变和光学居中。[职责](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
 | 应用栏、搜索栏和 Scaffold 的环 | `380a3ded` 把主视口和栏的组合归到 Scaffold。新增 `ComponentDependencyTests` 先报告 AppBar → SearchBar → AppBar，修复后含此检查的 15 项通过。当前检查可定位的编译类型不再有组件间环或 Foundation 到组件的反向引用。[范围与入口](ARCHITECTURE.md#整体分层与目录职责) |
 | 导航抽屉开合与中断 | 本轮授权 [8f751440](../src/Material3Expressive/Components/NavigationDrawer/INTERNALS.md#指针输入与生命周期) 恢复 Modal 和 Dismissible 滑动。保留 IsSwipeEnabled=false 兼容入口。原先偏移错误的开关、快速、回退、RTL 五组现在达标，切换方向只有未送帧的 changed 几何不同，保留平台同步镜像与命中。鼠标、模拟触摸、换绑、卸载和子控件回归通过。 |
@@ -41,6 +50,11 @@
 | 时间侧栏与时段选择 | `98c6d1ee` 统一时段按钮创建，两个 press 场景在 97000µs 均为 14 时。保留原生选择与小时同步变更，参考 112000µs 才显示已选 PM。`5c5b0d85` 后 RTL 输入侧栏 12 帧实际四角、盒和中心一致。[验证范围](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#时段释放帧与-rtl) |
 | 时间对话框环境色 | `98c6d1ee` 保留主题 OnSurface。显式同色下，自定义背景深色和透明背景浅色两例精确一致。默认根有黑色与 #1D1B20 的差异。[局部设置](../src/Material3Expressive/Components/TimePickerDialog/README.md#环境内容色) |
 | 语言选择与漏译 | `b3ce410c` 合并两条语言链，补回 as、in、is 共 45 条窗格文案，修复立陶宛语分钟占位符和 zh-Hant-HK 搜索及面板默认值。7 项先失败，真实控件和共享路径 36 项通过。[只读脚本](ARCHITECTURE.md#桌面翻译) 已按锁定 Core 的两组源码核对六份独立译表。[兼容与回退](DECISIONS.md#48-桌面语言选择和数字占位符) |
+
+### 刷新、分页、轮播与嵌套滚动
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 下拉刷新中断、卸载与恢复 | `14a58661`、`723f0f76` 恢复取消、隔离迟到的外部释放并按固定 Saver 保存距离。SmoothScroll 6 项、刷新 31 项通过。回调取代释放及两种 `detach-commit` 同帧卸载双端一致或在原容差内。保留直接移除用例，Core 重组前多采一次，Avalonia 保留卸载前已发布值。[依据和迁移](../src/Material3Expressive/Components/PullToRefresh/INTERNALS.md) |
 | 指示器反向与刷新切换 | `5ddd4484` 为 Crossfade 增加双端真实图层观测，修复反向错过的速度和 Float 精度。5 项弹簧、6 项生命周期通过。6 组圆形、Expressive 和外部状态双端样本的图层数、透明度与状态一致，图像在原容差内。 |
 | 正文惯性 | `9c53b667` 用[合成线程样条](DECISIONS.md#50-嵌套正文的纵向释放)替代已接入触摸的指数衰减。14 项滚动与 8 项协调器和宿主测试通过。`pull-refresh-host.body-fling`、`pull-refresh-host.reverse`、`pull-refresh-box.dynamic.expressive.reverse` 共 45 帧同端稳定，双端位置一致，图像相同或在容差内。 |
@@ -60,6 +74,11 @@
 | 嵌套的位移、释放及归位 | `6eed63d8` 修复同一笔 60 px 输入丢失 43 px 的问题，`866623c5` 处理父级分页的预消费、惯性中断、零速归位。14 项和 4 项定向通过。`3e172c8f` 另验日历末月纵向和横向两方向的 120 + 44 px。保留各自的布局，理由见[滚轮选择器](../src/Material3Expressive/Components/ScrollField/INTERNALS.md)。 |
 | 跨组件滚动接线 | `f17d68de` 复用应用栏、浮动工具栏、面板和下拉刷新的行为。7 项定向通过，包含 2 倍密度下搜索栏跨界整笔消费。[接入和回退](DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。另复查触摸、平移、滚轮和用户取消的 5 例 141 帧，2 例全等，其余达到原阈值。 |
 | MultiAspect 的可见项、平滑遮罩与示例 | `7dd9b132` 的两种间距边界双端全等。`a4fad99c`、`ecdd1353`、`c27d8a82`、`33a5dc51` 在物理合成帧同步位置、裁剪与视差，覆盖独立解绑、命中和恢复。`70d48412`、`6b411366` 共享轮廓与着色，9 组原生和平滑快照逐字节相等，加 3 项形状回归通过。`8587458e` 的 4 个 smooth 双端用例共 24 帧全部读数相同，12 帧图像全等，12 帧原容差内。`b74db02d` 的三个 Catalog 示例均通过窗口实测。任意 UI 形状和画刷的物理位置快照及回退见[决定 58](DECISIONS.md#58-物理滚动的同步遮罩本轮授权)。 |
+
+### 时序、导航、面板与自适应布局
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 测试入口与事件时间 | `ac38eeff` 收回分散在 12 个控件测试及 12 个捕获文件的 Headless 原始输入接线。12 项控件输入和 2 项时钟测试通过，覆盖真实捕获、相同时间戳、越界和取消。`1779687f` 两端从当前场景时间推导毫秒。搜索滚轮、确认对话框全等，滚轮列表和 Tab 拖动在原容差内，时间侧栏仍有上列已说明的 97 ms 选择差。 |
 | 小型 Scrim 的首次触摸、移动和遍历 | `33c7f23b` 复用时段按钮命中搜索，首次触摸的 24 DIP 边缘及父级消费在修改前失败。25 项通过，6 个双端用例 20 帧全等。`f864e069` 用实际模板顺序表达固定 traversalIndex，5 项面板顺序、外部点击与 Escape 回归通过。独立宿主的接线见 [Scrim](../src/Material3Expressive/Components/Scrim/README.md)。真实辅助技术、物理设备仍需另验。 |
 | BottomSheet 中断与越界伸缩 | `7e0ec4b4` 两个层按各自高度共享拉伸算法，5 项回归通过。5 个双端场景 44 帧 offset 全部一致，普通 reverse 全等。两种 expand 的 5 帧实际图像相同，原生矩阵包围盒仍严格不同。用实测比例和顶点按 Core 运算复现坐标，保留原生 Double 合成及原始 different 结果。[取舍和重审条件](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md) |
@@ -84,6 +103,11 @@
 | 动画内容、可见性与分段按钮图标 | `f20bbeff` 去掉中断时的重复 TransitionSpec 求值，10 项通过。`fb331e2b` 统一目标捕获、撤销和时序，默认即时，14 项通过。`ff84e9cc` 移除图标内部循环，9 项通过，Exit.None、反向和重挂 9 条轨迹 110 帧全等、17 帧在原容差内。`4ec5163c` 同步去掉下拉刷新重复队列，5 项通过，49 个采样的节点数与透明度对齐。[图标](../src/Material3Expressive/Components/SegmentedButton/INTERNALS.md) |
 | 表盘节点、指针与作用域 | `bbb852c4` 显式结束仍挂载的测试作用域时，父级先排队，10 项通过。`6dcea9fc` 删除独立标签动画循环，17 项与角度调度复查 9 项通过，反向切换时 48 个标签恢复到参考的 24 个。`5662195a` 补齐鼠标松开前位移，表盘及 RangeSlider 先复现再修复，17 项通过。固定 Core 新场景精确重放旧分钟测试的 16 → 30，含正常拖动和方向切换的 78 个采样时间、角度及刻度均相同。区间滑块的标签显隐仍单列。 |
 | 表盘颜色、刻度反馈和输入高度 | `642ebf1c` 聚焦反馈和选中色按固定 ClockText 接入，13 项与 2 项分隔拖柄回归通过。颜色随刻度提交，UIA 仍即时。`8fe775e2` 并测原生、投影和实排高度后修正探针，中、英、阿萨姆语为 32.5、32、50.25 DIP。`d45cede1` 自动标签采用物理居中，12 项通过，表头文字平移归零，首帧通道差从 221 降至 17。键盘套件还含不同默认色和字形，字体声明仍不可比。[表盘证据](../src/Material3Expressive/Components/TimePicker/INTERNALS.md) |
+
+### 布局约束、交互反馈、图标与描边
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 徽标与卡片列的分数像素居中 | `c683c775` 两组件内部坐标原本一致。共享测试宿主改用 MaterialCenter 后修复 RTL 整组 0.25 DIP 偏移。检查 58 处调用，迁移 3 处 Grid 假定。矩形与 Chip 夹具 6 项通过，双向徽标、卡片列和 3 个受影响的重挂及配色用例 28 帧全等。[迁移](../tests/VisualParity/AUTHORING.md) |
 | Surface、Card 与最小交互尺寸 | `89c173fd` 补上显式尺寸的真实双端探针，`8786d532` 让 Surface 直接内容遵守上下限，Card 列与最小交互尺寸容器只限制可用上限。移除权重宿主的重复高度缓存。32 项定向通过，双向紧约束、放宽和重新分配等 19 例 65 个样本全等。[规则与迁移](DECISIONS.md#66-直接内容的尺寸约束本轮授权) · [绑定与重挂](../tests/Material3Expressive.Tests/ContentConstraintTests.cs) |
 | 按钮模板的内部上限 | `2393b0f1` 复现 5 种按钮在 78×50 空间里仍按 124×68 绘制。13 处模板改由布局根绑定实际尺寸、上下限，去掉重复声明。17 + 16 项定向通过，7 个场景 15 个样本全等。[分层边界](../tests/Material3Expressive.Tests/ButtonLayoutConstraintTests.cs) |
@@ -105,6 +129,11 @@
 | 扩展浮动按钮的受限宽度与反向 | `d76086ae` 加入实际内容尺寸探针与 RTL 宿主修正。`104fafb0` 修复内容测量、间隔和标签裁剪。19 项通过，双向 12 组 66 张图在原容差内，外框、图标和标签读数相同。[依据](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md) |
 | 数字框与单行最小高度 | `9d70258f` 在真实 1× Core 上逐一验证有无标签、输入与两种框型，原有 5 个失败来自不同段落或把最小值当固定高度。保留数字 5 的 56 DIP 断言，补测空值 57 DIP 和顶部缺口。10 项通过，4× 的 4 组同字体双端在原容差内。`17acdf35` 合并 8 个文件的像素读取，10 项通过。[依据](../src/Material3Expressive/Components/TextField/INTERNALS.md#单行编辑视口本轮授权) |
 | 切换浮动按钮的图标层与裁剪 | `9e4cc243` 恢复先裁剪再画背景，11 项通过。`7910ae52` 接入动态 Child，保留 Source。16 项及导出复查 7 项通过。`a8cf8d80` 接入 Catalog，2 项与单独重查通过。探针加入前后 18 张 Core 原图哈希相同。两个动态来源各 4 帧保留即时重绘，缩放 64 ms 的裁剪栅格差 2 在两个独立后端复现并接受，原门槛保留。[用法](../src/Material3Expressive/Components/FloatingActionButton/README.md#动态子控件的整层着色本轮授权) · [证据](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md#子树图层本轮授权) |
+
+### 提示、弹层、菜单、系统边距与返回
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 提示条缺少消息首基线 | `eabf174d` 在动作有首基线时居中，保留其余 Legacy 分支。16 项通过。13 个双端样本中仅左右 clear 两处有意偏离。Core 的屏外动作仍单独显示差异，实际点击与恢复均通过。[依据](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 | 提示条外部阴影与缩放层 | `bf85f85c` 修复中断后外溢，5 项生命周期与 1× 边缘测试通过，4× 双端 52 帧相同、18 帧原容差内。`9878bffa` 把离屏边界接入四类呈现层，13 项通过。复查富提示框中断及下拉反向，25 帧完全一致。原生菜单宿主分开核验。[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权) |
 | 窗口内弹层与原生菜单反向 | `0e5b8449` 将 6 处样式合并，修复原生菜单放大边缘，16 项通过。`b4d490e8` 恢复用户仍未转移的焦点。方向键选择第二项，入场中关闭重开后 Enter 从 0 次恢复为 1 次，13 项通过。`76646834` 修复整体透明度，5 项生命周期与 1× 红底蓝块对照通过。4× 双端 32 张相同、12 张在原容差内。18 处坐标尾差小于 0.00001 DIP，保留原报告。显式 BottomEdgeAlignedLeft 换锚点后继续按指定方向放置，独立菜单另用 Core 候选。[依据](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
@@ -135,6 +164,11 @@
 | 模态底部面板与宽导轨的窗口返回 | `7b689da2` 面板复用窗口手势已变换的进度，提交仅执行一次部分收起或关闭，前景菜单优先，首轮 4 项和后续窗口路由回归通过。`cf9f77a4` 宽导轨按物理边和布局方向进行双层缩放，取消回弹，拖动和换源撤销，保留应用拒绝分支。9 项图层与 15 项路由及接管验证通过。固定 Core 的实际布局接受受控进度，两个方向重复稳定，26 张图中 14 张全等、12 张在原容差内，浮点坐标最大差小于 0.000034 DIP。系统手势来源仍需设备核验。[决定 69](DECISIONS.md#69-窗口返回与可选连续预览本轮授权) |
 | 导轨非活动内容与嵌套关窗 | `19d46d07` 收起移除展开内容，隐藏式栏移除内联根，换模板释放生成器、标题和旧动作。模态呈现器在弹层遍历子项前卸载，修复关闭窗口时集合越界。`06cbd73b` 在模板名字域取得未挂载的遮罩并保留自动化断言。20 项窗口释放、26 项生命周期与 3 项旧句柄回归通过。[决定 71](DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权) |
 | 隐藏式栏的两段关闭 | `cf89063f` 外部目标在同一帧末提交位移与遮罩，6 组双端样本的导航项横坐标最大误差从 27.25 DIP 降至 0。`3dfb57c4` 换宽继续到新锚点，重拖终止关闭，实际完成帧启动外部收起。27 项回归及双端拖动和遮罩交接点复测通过，33 张图全等。7 帧屏外纵向分数坐标仍报告差异，保留既有连续排版决定。[依据与回退](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md#模态遮罩的目标与绘制) |
+
+### 动画所有权与原生容器
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 多视图跨窗时钟 | `54972c66` 六个状态共用挂载与释放路径。最先关闭窗口的三组回归都先失败，修复后 17 项通过。抽屉、宽导轨与滑动行允许同 UI 线程跨窗交接，搜索栏、下拉刷新与导航套件维持单窗约束。Headless 的不同窗口各有根作用域，物理显示器切换仍另验。[决定 74](DECISIONS.md) |
 | 同一状态与不同宽度 | `b87d6920` 原四个场景均失败。120 和 360 DIP 两个视图共用状态时，锚点跟随首个布局或当前手势，保留关闭位置、局部方向限制与指针捕获。跨窗解除时钟不提交半途删除。47 项定向检查通过，含前一批重复项。抽屉缩放和滑动删除缩放、中断三例共 24 个双端样本满足原门禁，两组滑动删除相同。 |
 | 同属性双动画 | `486e5762` 按属性让 Avalonia Transitions 接管，移除时恢复，防止改目标后把 Width 40 当成 Opacity。原冲突与改绑先失败，12 项覆盖共享样式、重定向和挂回。[O6 迁移](../modules/ComposeAnimation/docs/usage/components/animated-properties.md) |
@@ -144,6 +178,11 @@
 | 卡片列权重和固有高度 | `b842e8bc` 保留显式容器，普通子项可直接设置权重、填充与对齐。内容变化后两条路径都能从 45 重算至 84。26 项控件测试通过，12 个场景 33 个双端样本稳定且相同。`97c7eb90` 拆出独立示例，面板交互和主窗口导航分别通过。[用法](../src/Material3Expressive/Components/Card/README.md) |
 | 数值令牌转厚度 | `49060172` 按目标类型统一处理标量厚度，修复单值转换异常，删除 3 个转换分支与 4 处外层绑定。14 项动态别名、局部覆盖及装配检查通过。[决定 75](DECISIONS.md) |
 | 原生分组框及展开项样式 | `681482bb` 分组框按需使用 3 种卡片表面。`321b2484` 分隔线位于展开动画外，保留默认主题。16 项分组框及 12 项展开布局测试通过，两个 Catalog 入口分别验证标题、禁用绑定和 3 条分隔线。 |
+
+### 安全编辑、文字绘制、选区及导出
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 短暂显示及作用域结束 | `6b59a557` 重现聚焦时作用域结束后仍显示已输入单元和预编辑。取消、失败、到期同步遮蔽，12 项计时及重新输入检查通过。 |
 | 补充字符、程序换文及换源重入 | `473801cb` 仅揭示本次已接受的单元。换源后等原生写入结束再同步，防止旧内容或选区污染新状态。6 项先失败，修后 34 项通过，另含重叠的 10 项撤销及换源复查通过。42 个双端样本重复稳定，29 个在原容差内，13 个保留与固定上游的有意差异，截止后恢复一致。[合成数据复现、迁移及回退](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) |
 | 原生长度上限与补充字符 | `4641a853` 三项先失败，普通、状态及密码输入都只接收完整前缀，保留 `InputTransformation.MaxLength` 整次拒绝。24 项编辑和 4 项自动化、历史检查通过。 |
@@ -165,6 +204,11 @@
 | 自动化整段替换 | `38288c5a` 修复普通状态框在 MaxLength 为 1 时仍整段写入两个 UTF-16 单元的问题。复用密码框的拒绝、完整前缀与主动清空规则。1 项先失败，修复后 11 项通过。 |
 | 最大长度辅助信息 | `0a73453d` 取顺序组合中最后一个明确声明的长度，提示尊重原生截断与应用覆盖。16 项通过，双端 `state-text-field.dynamic.{filled,outlined}.filter.roboto` 共 28 个样本稳定、原门限内，语义从 4 变为未设置。[验证范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#最大长度语义本轮授权) |
 | 密码显示与导出 | `ef858bd9` 用合成输入复现旧安全主题自动化读取及状态框复制、剪切问题，6 项先失败。旧安全主题固定原生遮蔽，专用编辑器控制显示。58 项定向检查、18 项含重新挂载的复查（两组有重叠）及 2 项 Catalog 检查通过。[迁移旧模板](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权) · [状态框与派生 peer](../src/Material3Expressive/Components/TextField/README.md) |
+
+### 排版、日期时间交互与测量
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 输入框的段落范围 | `4e55da56` 接入编辑、过滤、显示、草稿恢复与 Catalog。首次双端比较中间范围时从一行修为三行。区间交叉在固定 Core 抛错，本地仅在显示时分片，支持撤销。30 项数据、24 项布局和 56 项相关验证有重叠，Catalog 1 项通过。两款输入框 26 帧均重复稳定，18 帧原容差内。尾随换行刻意保留前后两个编辑位置，其余读数仅浮点尾差。[回退与范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#段落边界与布局本轮授权) |
 | Windows 灰度字形边缘 | 独立 CPU 画布及段落用例中同一字形均覆盖 678 像素，Skiko 和 SkiaSharp 的红通道差值总和分别为 134467 和 132508。保留原生后端，未调阈值，段落中六张长文本图仍超差。升级后端时[按同一条件复验](../src/Material3Expressive/Components/Text/INTERNALS.md#windows-灰度边缘本轮授权)。 |
 | 首尾裁剪、行距和标签端点 | `4ee1d138` 段落、文字和编辑器共用行距比例及裁剪。4 个端点断言先失败，修后 61 项通过。`material-text-lines.style.*` 八例 16 帧稳定且在原容差内，原段落 13 帧未变。固定 Skiko 未区分 Mode。[使用与边界](../src/Material3Expressive/Foundation/Typography/README.md#行距策略本轮授权) |
@@ -190,6 +234,11 @@
 | 时间输入时段、冒号及边框渐变 | `274ae8e8` 修正支持文字导致的 19.5 DIP 位移、45sp 分隔符和透明端点。4 项先红，37 项通过。15 帧复测稳定，切时制 64ms 边框 RGBA 同为 111/97/148/255。移除模式按钮后 RTL 112ms 的光标出现时机仍不同。原生直接赋值对照仍保留。 |
 | 时间整串替换、选区和只读约束 | `c3bc4c62` 已复现只读和禁用时从 30 改成 45、先发布错误内容再撤回、换行错误截断。用同一个提案解析器在写入前拒绝。45 项通过。`time-input-presentation.automation` 两种外观 4 帧稳定，错误草稿、选择区间和有效时间都与 Core 一致。字体声明格式按平台保留。见[说明](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#时间输入的自动化替换本轮授权)。 |
 | 渐变光标的单行边界和跨行颜色 | `037e3a58` 原先第一行出现第二行颜色，时间输入的 90% 截止线多出一行。10 项测试通过，标准初始图和两种整串替换的 5 帧图像在原容差内且重复稳定。字体声明仍单列未比较。[光标作用域](../src/Material3Expressive/Components/TextField/INTERNALS.md#渐变光标本轮授权) |
+
+### 控件时钟与物理滚动生命周期
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | Headless 初始化偶发跨线程 | 历史的清理异常发生于下一次 `DefaultRenderLoop.Add`，工作线程抢先创建了全局 UI 调度器。`98ce9a92` 在已关窗的回调上确定复现并消除这条路径。19 项调度和取消检查、17 项原失败方法及相关检查通过。旧堆栈无法还原每次竞争的发起者，不推断所有来源均已排除。[回放方法](../modules/ComposeAnimation/docs/usage/animation-scope.md#计时与取消的线程归属本轮授权) |
 | 滚动条空闲截止时刻 | `fb5605db` 所在轮的 `Fade_DelayRestartsOnObservedOffsetsAndScrollInterruptsFade` 在 544ms 提前淡到 0.298954189。旧 `Task.WhenAny` 已由 `f35a1d93` 改为按最后观察时间续期，延迟分派回归和该方法包含在上述 17 项。`non-interactive-scrollbar.dynamic.{horizontal-rtl.restart,vertical.reattach}` 的 32 帧相等且重复稳定。原生滚动条按 [12.1.5 源码复查](../src/Material3Expressive/Components/ScrollBar/INTERNALS.md)，两者各自验证。 |
 | 未连接合成器的导航完成通知 | `ce9670b5` 将排队通知限定在发起它的视图、请求及其调度器。旧消息误完成后续同轴请求或同号新视图请求的 6 项失败已复现，修后 10 项通过。`51ca6e43` 将开始回调后的归属核对收回两类操作各自的入口。26 项通过，含尚未连接时滚动、缩放可分别完成的反例。 |
@@ -197,13 +246,18 @@
 | 空闲、关闭与开始回调的重入 | `a1daa8b7` 先取下两个旧操作、保存终值，再通知空闲和完成。4 项失败，修后 14 项通过。`32bade88` 处理开始期间关闭窗口或反向切换操作。关闭和替换各复现 4 项失败，分别经 21 和 36 项验证。新请求继续保留自己的来源、结果和唯一一次完成通知。[行为与测试入口](../modules/SmoothScroll.Avalonia/README.md) |
 | 惯性修饰的旧待办 | 起始版本及本轮全仓只有 `TryUpdatePositionWithAdditionalVelocity` 的内部声明及四个实现，未找到请求协议、动态引用或调用方。`0ad80cb6` 删除无入口的旧分支。实际滚轮及释放走 `ApplyWheelDelta`、`StartInertia` 和 `CreateVerticalFling`，22 项通过。没有新增独立的任意速度注入 API。 |
 | 会话结束后的跨线程通知 | 继续核对历史 Headless 清理异常，发现两个能独立抢占下一次调度器的来源。`60e9ad96` 让合成响应跟随原合成器，`c52e3815` 让后台提示条通知回到原宿主并复核订阅。各有一项在修复前失败。滚动混合验证初次被测试自身同步等待阻塞，查看栈后修正测试交接，原组 22 项通过。提示条与排队取消等 17 项通过。[合成](../modules/SmoothScroll.Avalonia/README.md) · [提示条](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
+
+### 交互顺序、挂载周期与跨窗口接续
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
 | 文本拖放和控件反馈共用来源 | `246e3366` 将开始身份、配对与状态类型收回事件定义。保留各组件实际关心的状态和独立的清理时机。修复前 7 种卡片及 Chip 的拖动高度从 9 降到 2，滑块保留文本拖放对象。8 项先失败，修后 40 项通过。[取舍](DECISIONS.md#76-配对事件的收集范围本轮授权) |
 | 重新启用时鼠标悬停 | `146ed56f` 补上 Avalonia 12.1.5 刷新场景时的再次进入。先复现 2 项失败，修后 22 项通过，含解除遮挡后首次进入。7 个双端场景 102 帧，Filled 和 Vibrant Standard 的 `content-ink` 在 576 和 800 ms 全等，普通按钮、图标按钮重新启用后 418 和 600 ms 全等，列表项的禁用和长按重挂全等。原生属性写入和取消发生时的无帧采样仍单列。[依据](DECISIONS.md#悬停重检本轮授权) |
 | 按钮、卡片、Chip 帧间换源及卸载 | `23d5b23a` 两个新双端用例在修前 800 ms 时仍多出 3 DIP 高度。4 个控件的取消回调还能复现原来源丢失的空引用。49 项中 48 项通过，SplitButton 和另查的图标按钮标签测试仍漏掉已验证的挂载帧。修正两条测试并增加帧前断言后 20 项通过。11 例 154 帧仅保留 Toggle 原生松开时的两个即时选中值，另 5 例重复 67 帧稳定并在原容差内。已核对 Catalog 的拖动和标签调用。[外部迁移](../src/Material3Expressive/Foundation/Interaction/README.md#运行中更换交互源本轮授权) |
 | 取消帧末任务会打乱同批顺序 | `af9ece63` 按首次登记顺序去重，保留分批采样、重入与撤销。原集合重用已取消的位置，1、2、3 实际执行为 3、1、2，真实按钮因此漏掉换源后的悬停。两层都先复现，修后动画与组件各 16 项通过。[用法](../src/Material3Expressive/Foundation/Interaction/README.md#运行中更换交互源本轮授权) |
 | 同一轮换父级后仍收到旧源交互或丢失动效 | `2065f20c` 分开一次视觉挂载与随父作用域结束的任务。6 种按钮换源、卡片与 Chip 的阴影以及移除旧容器先失败。修后 16 项动画和 32 项组件检查通过，覆盖换窗口、嵌套移动、普通子任务取消及帧末换源。[决定与回退](DECISIONS.md#77-随视觉挂载存活的动画本轮授权) |
 | 复选、单选和开关 | `411a1e7e` 统一挂载规则，删除开关重复的作用域重建代码。移动后复选和单选的中间值原来都停在 0。37 项相关检查通过，三种只读展示控件的 36 个反向样本全等。两份固定 RadioButton.kt 都在减半笔宽前判断正值。112 和 320 ms 的桌面参考再次出现中心 2 DIP 圆点，保留本地[消除闪点](../src/Material3Expressive/Components/RadioButton/INTERNALS.md)的决定。RTL 开关按压后拇指读数相同，464–720 ms 的波纹仍按[跟随中心](../src/Material3Expressive/Components/Switch/INTERNALS.md)保留差异。 |
-| 图标按钮及分段按钮的即时读数 | 本轮授权复核后保留[原生颜色更新](../src/Material3Expressive/Components/IconButton/INTERNALS.md#原生颜色刷新的事件帧本轮授权)和[按键激活](DECISIONS.md#12-共享交互反馈与键盘激活职责)。10 个双端场景 165 帧包含上行选择控件。图标按钮来源的禁用和启用仅未送帧时不同，Filled 切换反向及 Filter Chip 来源禁用均在原容差内。SplitButton RTL 反向的两次原生选中值和主区 Enter 按下至释放前的 3 个点击计数提前变化，5 张图全等。分段按钮禁用时原生画面即时变化，下一帧恢复。没有改写命令、绑定或自动化。 |
+| 图标按钮及分段按钮的即时读数 | 本轮授权复核后保留[原生颜色更新](../src/Material3Expressive/Components/IconButton/INTERNALS.md#原生颜色刷新的事件帧本轮授权复核)和[按键激活](DECISIONS.md#12-共享交互反馈与键盘激活职责)。10 个双端场景 165 帧包含上行选择控件。图标按钮来源的禁用和启用仅未送帧时不同，Filled 切换反向及 Filter Chip 来源禁用均在原容差内。SplitButton RTL 反向的两次原生选中值和主区 Enter 按下至释放前的 3 个点击计数提前变化，5 张图全等。分段按钮禁用时原生画面即时变化，下一帧恢复。没有改写命令、绑定或自动化。 |
 | 菜单、列表行和下拉框移动 | `b14ea0bc` 移除两套重复订阅恢复。菜单项切角原先停在 4，拖动列表行高度应到 9 却停在 0。先复现这两项，修后 23 项通过，含原生子菜单、锚点卸载、重开及图标宽度、透明度恢复。[菜单](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 | 首次启动与父级的无限动画策略 | `513daa50` 解决新挂载仍被旧父级跳过的情况。修前旧策略被调用了两次，修后 8 个作用域检查通过。与 `48afe23c` 合并验证的 24 项覆盖来回移动加载指示器、两种圆形进度、浮动按钮 RTL 中断、分段内容与提示条清理。[策略继承](DECISIONS.md#77-随视觉挂载存活的动画本轮授权) |
 | 数字及标签在换父级后停滞 | `b595539e` 将数字的两个动画和前景绑定交给同一作用域。原本数字露出了绿色底色，改为每次模板创建独立子控件后，标签进度也可复现停在 0。修后 27 项通过，含旧位置和换父级、恢复绿色、日期焦点和搜索状态替换。[数字颜色](../src/Material3Expressive/Components/ScrollField/INTERNALS.md) |
@@ -212,6 +266,26 @@
 | 拖动、悬停、工具栏和指示器仍属于旧容器 | `6874578f` 让应用栏、滚动条、标签、下拉刷新及浮动工具栏用当前挂载的动画。换容器后悬停原来仍为 `#1f34313a`，现在为 `#8034313a`。刷新箭头重建后访问已释放对象的异常也已复现并修复。26 项通过。[原生悬停](../tests/Material3Expressive.Tests/ScrollBarTests.cs) |
 | 滑动消除事件和窗格目标丢失 | `4e6de3bd` 用控件挂载维持状态动画和两步的普通布局提交。旧版在两步的任一处重建都可显示错误窗格，尺寸停在 127，消除事件未发。修后验证 150、恰好通知一次、带动画窗格换容器、抽屉与宽轨等 28 项。[两帧顺序](../tests/Material3Expressive.Tests/ThreePaneScaffoldTests.cs) |
 | 弹层进出、回调中重开和启用窗口保护 | `684b88a4` 统一对话框关闭事件清理。旧版会停在 29% 入场、丢失退出快照，或重开后再次发出关闭通知。提示框退出也可停滞。首次聚焦期间要求保护原来没有调用宿主，菜单收到拒绝后仍启动已释放的动效。26 项定向通过，含合成内容拒绝、撤回、重开和卸载。[时序与接入](../src/Material3Expressive/Foundation/Overlays/README.md) |
+| 接收、移动和吸附的时钟归属 | `13cad6b3` 将三步挂在同一个 [ScrollInput](../src/Material3Expressive/Foundation/Input/README.md) 上。换父级后滚轮原本只走了 6 DIP，日期续滚会访问已释放的作用域，数字轮提前停止。5 项先失败，修后 30 项通过，包含实际移除、反向和换状态。 |
+| 接续长按和嵌套惯性 | `21cd30b7` 复现 499ms 时重建丢长按、外层视口丢惯性和正文结束后应用栏仍停在 −20。改用挂载期任务，合成器只读窗口时钟。[长按](../tests/Material3Expressive.Tests/ListItemTests.cs)、[视口](../tests/Material3Expressive.Tests/PagerNestedScrollTests.cs)和应用栏共 20 项通过。 |
+
+### 几何、动效边界、图像和原生模板
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
+| 极小圆角、退化变形与加载缩放 | `082e51e3` 复现 32、64 角星形和加入点形状后的整组 NaN。方向按固定源码保留非零向量，点轮廓归一化到中心，旋转余量排除点，保留变形端点。无方向圆弧改为明确报错，见[外部迁移](../modules/MaterialShapes/README.md)。形状 16 项、加载 8 项通过，956 个输入均有限，原有 954 个有效输入坐标摘要不变。 |
+| 轮廓构造的中间副本 | `092bad6d` 统一首角切分及过滤顺序，固定容量后转交不可变数组，快照间共享已验证的几何。先在原实现验证 3 个边界，改后定向 21 项及边界框 4 项通过。956 个输入共 36,990 段曲线的坐标摘要不变。单线程各创建 1,000 次，圆角十二边形平均分配从 25,608 降至 11,528 字节，复制从 13,264 降至 48 字节。[边界回归](../modules/MaterialShapes/MaterialShapes.Test/RoundedPolygonTest.cs) |
+| 旧 Full 值与显式 1000 DIP | `c6623ea5` 由 [CornerShape](../src/Material3Expressive/Foundation/Interaction/CornerShape.cs) 统一解释旧值。保留普通 50%、分裂按钮外角 100% 和显式绝对长度。15 项形状、5 项时钟检查通过。表盘键盘与调用共 35 个双端样本在原阈值内，Avalonia 图片与改前相同。[旧标签模板](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#表盘与时段的圆形轮廓本轮授权) |
+| 动画的完成帧与倍率来源 | `6517243a` 按两份固定 `SuspendAnimation.kt` 保留完成帧与接续起点的同一时间戳。半速样例理论 140ms 到达，实测下一帧 165ms 完成，接续也从 165ms 开始。6 项通过。更正[根作用域倍率的读取时机](../modules/ComposeAnimation/docs/usage/runtime/overview.md)。 |
+| 重复动画的末端速度与快进 | `004a9ea7` 修复 `GetEndVelocity()` 叠加快进偏移溢出、反向映射与有限总时长取整误差。5 项先失败，修后 21 项通过，保留首轮速度与方向规则。[刻度和总时长](../modules/ComposeAnimation/docs/usage/runtime/animation-specs.md) |
+| 过渡续播和极端倍率 | `45f8d928` 将帧时刻和已播放位置分开保存。修前 50ms 续播退回零，正倍率相乘可变成零或无穷大。6 项先失败，修后计时 23 项、交接 14 项通过，部分重合。明确零才关闭动效，超出可表示时间的无限重复停留在最后可表示的相位。[倍率边界和兼容](../modules/ComposeAnimation/docs/usage/animation-scope.md) |
+| 位图裁剪和自定义图片更新 | `71c10906` 以图像物理像素处理裁剪，订阅可观察图片的内容及尺寸变化。原先 192 DPI 裁剪出现白块，换裁剪后仍沿用旧尺寸。4 项先失败，修复后 18 项通过。6 个双端场景 14 帧全等。另一切换浮动按钮 9 帧中的 4 帧保持既有即时更新差异，两端所有图片都与上次结果逐字节相同。[图片实现及迁移](../src/Material3Expressive/Components/Icon/README.md) |
+| 数字输入与原生步进策略 | `f1981e29` 的 `PART_Spinner` 即使脱离图标槽也跟随编辑器，原生实现判断设备方向导航、允许步进及方向边界，已处理的图标滚轮不重复修改值。6 项先失败。14 项通过，行尾光标前置条件修正后复查 2 项通过。[设备与迁移](../src/Material3Expressive/Components/NumericUpDown/INTERNALS.md) |
+| 原生选择器行列尺寸 | `2c2cb508` 清除五个令牌在属性默认值和网格字符串中的重复数值，挂载前、清除恢复、动态密度与原生确认 8 项通过。[原生模板](../src/Material3Expressive/Components/DateTimePicker/INTERNALS.md) |
+| 组件索引与历史路径 | `2d1a081c` 将进度和差异归还组件契约，移除三项过期结论。`CatalogRegistryTests.Component_index_links_each_component_to_its_own_guide_and_contract_once` 在旧索引失败，补齐后 66 个组件均可定位。`620ae076` 修复动画迁移、源码和滚动说明等路径，已移除的探针保留历史出处。静态复查 205 份 Markdown 的 2302 个相对路径与 505 个片段。 |
+| 窗口缩放与点光源 | `3c9a2500` 窗口变宽时固定尺寸表面不再保留过期光源。初测同一点灰度为 249，重录为 242，修后两条路径相同，7 项通过。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
+| 阴影离开后残影 | `09325da6` 以设备投影与变换计算局部重绘边界。高窗和两种缩放时机原先留下 238 或 252，修后撤销阴影均恢复白色。绘制 7 项、模块 7 项、变换和解绑 6 项通过。6 个双端场景 19 帧均在原容差内，Snackbar 两端各 14 张图与前一次边界修复结果逐字节相同。[决定 20](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) |
+| Windows OpenGL 阴影 | 在 `2b8453ee` 复核 `09325da6`，固定 Skiko 和 Avalonia 的真实 GPU 绘制操作分别在 RX 7800 XT 的 WGL 离屏画布读取 BGRA。普通、圆角、两种圆、非均匀缩放、曲线、多轮廓与旋转的 8 对数据逐字节相同。独立进程复跑，16 份读数均与首轮相同。[平台范围](../modules/MaterialSkiaShadow/README.md#validation-boundary) |
 
 ### 两条独立修改路径
 
@@ -230,4 +304,4 @@
 - **参考端无法给出稳定结果的场景。** 固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
 - **触屏、笔、触控板及系统返回。** 在目标设备上测试边缘命中、捕获取消和返回手势。嵌套下拉已有首次 Escape／返回先关菜单、再次输入才按模态策略处理的窗口路由回归；需在实际系统输入链验证同一顺序。[嵌套下拉回归](../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs) · [时间输入](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
 - **系统 IME 与辅助技术。** 用实际输入法检查预编辑、候选窗、选区和提交。用屏幕阅读器检查弹层焦点、动作、密码保护和长度提示。在目标桌面用第三方应用向 Catalog 的普通多行草稿拖入合成文本，复查只复制、只读拒收及一次撤销。平台适配器与 automation peer 测试只覆盖程序可观测的部分。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md)
-- **跨平台渲染。** 非 Windows 后端、运行中跨屏 DPI 切换、GPU 阴影与复杂文字回退需要相应平台的捕获。Windows raster 的结论和已明确接受的桌面取舍各自限于原范围。[阴影依据](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) · [上游基线](UPSTREAM_BASELINE.md)
+- **跨平台渲染。** 非 Windows 后端、运行中跨屏 DPI 切换、其他 GPU 后端与驱动的最终合成、复杂文字回退需要相应平台的捕获。Windows raster 的结论和已明确接受的桌面取舍各自限于原范围。[阴影依据](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) · [上游基线](UPSTREAM_BASELINE.md)

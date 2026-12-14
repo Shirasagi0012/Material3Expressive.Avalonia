@@ -87,7 +87,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
     {
         CancelAnimation();
         if (_width <= 0 || VisualRoot is null) return Task.CompletedTask;
-        var scope = AnimationScope.Get(this).CreateChild("Date picker month scroll");
+        var scope = _scrollInput.Motion;
         var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
         return Run();
@@ -107,12 +107,12 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
             finally
             {
                 if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
-                cancellation.Dispose(); scope.Dispose();
+                cancellation.Dispose();
             }
         }
     }
 
-    private async Task AnimateToMonth(AnimationChildScope scope, int index, CancellationToken token)
+    private async Task AnimateToMonth(AnimationScope scope, int index, CancellationToken token)
     {
         // LazyLayoutScrollScope.animateScrollToItem has two phases. As soon as the target
         // enters the visible list, it restarts from that item's integer offset, carrying
@@ -281,7 +281,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
         CancelAnimation();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         _cancellation = cancellation;
-        using var scope = AnimationScope.Get(this).CreateChild("Calendar non-touch movement");
+        var scope = _scrollInput.Motion;
         float velocity;
         try
         {

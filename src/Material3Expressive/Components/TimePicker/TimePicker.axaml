@@ -32,7 +32,7 @@
       <Setter Property="m3:ToggleButtonAppearance.CheckedCornerRadius" Value="12" />
       <Setter Property="m3:MaterialButton.PressedCornerRadius" Value="12" />
       <Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="0" />
-      <Setter Property="BorderThickness" Value="0" /><Setter Property="CornerRadius" Value="1000" />
+      <Setter Property="BorderThickness" Value="0" /><Setter Property="CornerRadius" Value="{x:Static m3:CornerShape.Full}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.PeriodSelectorLabelTextFont}}" />
       <!-- Fixed Compose baseline enables isUpdatedTimepickerToggleEnabled. -->
@@ -108,7 +108,7 @@
       <Setter Property="MinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.ClockDialLabelContainerSize}}" /><Setter Property="MinWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.ClockDialLabelContainerSize}}" />
       <Setter Property="Padding" Value="0" /><Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="CornerRadius" Value="{x:Static m3:CornerShape.Full}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.ClockDialUnselectedLabelTextColor}}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="m3:MaterialText.Style" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePicker.ClockDialLabelTextFont}}" />

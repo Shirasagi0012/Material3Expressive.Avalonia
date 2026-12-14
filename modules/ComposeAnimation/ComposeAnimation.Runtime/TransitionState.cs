@@ -341,7 +341,7 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
 
         try
         {
-            if (transition.DurationScale * scope.EffectiveDurationScale <= 0 ||
+            if (MotionDurationScale.Combine(transition.DurationScale, scope.EffectiveDurationScale) <= 0 ||
                 (_initialPlaybacks.Count == 0 && (Fraction == 1 || transition.TotalDuration <= TimeSpan.Zero)))
                 Advance(default, true);
             else if (!await RunFrames()) return false;
@@ -361,7 +361,7 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
                 if (!initialized)
                 {
                     initialized = true;
-                    clock.Advance(frame, 1);
+                    clock.AdvanceDelta(frame, 1);
                     _lastFrame = (scope.Lifetime, clock);
                     return true;
                 }
@@ -370,9 +370,8 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
                         "Animation frame time moved backwards.");
 
                 // The transition's own scale times the scope's, read per frame (D21).
-                var durationScale = transition.DurationScale * scope.EffectiveDurationScale;
-                var last = clock.PlayTime;
-                var delta = clock.Advance(frame, durationScale) - last;
+                var durationScale = MotionDurationScale.Combine(transition.DurationScale, scope.EffectiveDurationScale);
+                var delta = clock.AdvanceDelta(frame, durationScale);
                 _lastFrame = (scope.Lifetime, clock);
                 Advance(delta, durationScale <= 0);
                 if (!running)
@@ -455,7 +454,7 @@ internal sealed class SeekPlayback(double start, TimeSpan duration, IFiniteAnima
 
     internal void Advance(TimeSpan delta, bool finish)
     {
-        _elapsed += delta;
+        _elapsed = PlayTimeAccumulator.Add(_elapsed, delta);
         var remainingNanos = Math.Round(Duration.Ticks * 100d * (1d - _start), MidpointRounding.AwayFromZero);
         Finished = finish || (_animation?.IsFinished(_elapsed) ?? _elapsed.Ticks * 100d >= remainingNanos);
         if (Finished) Fraction = 1;

@@ -112,13 +112,14 @@
               </MultiBinding>
             </m3:MaterialTextField.IsError>
             <m3:NumericUpDownTextField.Spinner>
-              <!-- Not part of the template's visual tree when built, so it gets no TemplatedParent:
-                   bind to the owning NumericUpDown through the visual ancestry of the slot instead. -->
-              <ButtonSpinner Name="PART_Spinner"
-                             Theme="{StaticResource MaterialTextFieldButtonSpinnerTheme}"
-                             AllowSpin="{Binding AllowSpin, RelativeSource={RelativeSource AncestorType=NumericUpDown}, Priority=Template}"
-                             ShowButtonSpinner="{Binding ShowButtonSpinner, RelativeSource={RelativeSource AncestorType=NumericUpDown}, Priority=Template}"
-                             ButtonSpinnerLocation="{Binding ButtonSpinnerLocation, RelativeSource={RelativeSource AncestorType=NumericUpDown}, Priority=Template}" />
+              <!-- The icon is detached when the steppers are hidden. The editor and its
+                   templated parent still supply the input policy in that state. -->
+              <m3:NumericUpDownSpinner Name="PART_Spinner"
+                  Theme="{StaticResource MaterialTextFieldButtonSpinnerTheme}"
+                  XYFocus.NavigationModes="{Binding (XYFocus.NavigationModes), ElementName=PART_TextBox, Priority=Template}"
+                  AllowSpin="{Binding ((NumericUpDown)TemplatedParent).AllowSpin, ElementName=PART_TextBox, Priority=Template}"
+                  ShowButtonSpinner="{Binding ((NumericUpDown)TemplatedParent).ShowButtonSpinner, ElementName=PART_TextBox, Priority=Template}"
+                  ButtonSpinnerLocation="{Binding ((NumericUpDown)TemplatedParent).ButtonSpinnerLocation, ElementName=PART_TextBox, Priority=Template}" />
             </m3:NumericUpDownTextField.Spinner>
           </TextBox>
         </ControlTemplate>

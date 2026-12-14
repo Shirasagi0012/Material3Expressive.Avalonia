@@ -2,7 +2,7 @@
 
 # VisualAnimationScope 实施与验收记录
 
-日期：2026-09-30。设计依据：[原始设计](draft/VISUAL_ANIMATION_SCOPE.md)。当前入口：[使用与破坏性迁移](usage/visual-animation-scope.md)。
+日期：2026-09-30。设计依据：[原始设计](VISUAL_ANIMATION_SCOPE.md)。当前入口：[使用与破坏性迁移](../usage/migration-from-visual-animation-scope.md)。
 
 本文保留实施时的包版本与打包记录。当前仓库接入和发布方式见[根 README](../../../../README.md#版本与发布)。
 

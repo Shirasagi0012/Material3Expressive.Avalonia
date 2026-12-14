@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -19,7 +20,7 @@ internal sealed class InlineSearchBarLayout : Panel
         values is [float progress, MaterialShape shape] && progress < 1 ? shape : null);
     public static readonly FuncMultiValueConverter<object?, CornerRadius> SurfaceCorners = new(values =>
         values is [float progress, CornerRadius corners, double fieldHeight] && progress < 1
-            ? corners == new CornerRadius(1000) ? new CornerRadius(fieldHeight / 2 * (1 - progress)) : corners
+            ? corners == CornerShape.Full ? new CornerRadius(fieldHeight / 2 * (1 - progress)) : corners
             : default);
 
     public static readonly FuncValueConverter<float, IControlTemplate?, IControlTemplate?> ResultsTemplate =

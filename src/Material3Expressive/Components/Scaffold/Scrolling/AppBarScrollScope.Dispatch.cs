@@ -97,8 +97,8 @@ public partial class AppBarScrollScope : IMaterialNestedScrollConnection
     {
         ArgumentNullException.ThrowIfNull(consumeContent);
         cancellationToken.ThrowIfCancellationRequested();
-        var clock = AnimationScope.Get(this);
-        using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var clock = AnimationScope.CreateAttachment(this, "App bar fling");
+        using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, clock.Lifetime);
         foreach (var scope in scopes)
         {
             scope.InterruptUiAnimations();

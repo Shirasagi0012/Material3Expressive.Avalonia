@@ -152,6 +152,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private BrushSnapshotObserver? _backgroundInk, _stateInk;
     private Geometry? _containerGeometry;
     private ComposeShadowShape? _containerShadowShape;
+    private IDisposable? _shadowViewport;
     private MaterialShape? _observedShape;
     private MaterialShape? _observedPressedShape;
     private MaterialShape? _observedCheckedShape;
@@ -416,7 +417,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         get
         {
             if (CornerShape.FromMaterialShape(SelectedPath) is { } cornerShape) return cornerShape;
-            var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : .5f;
+            var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : CornerShape.CircleFraction;
             if (IsShapePressed && PressedCornerRadius is { } pressed)
                 return new CornerShape.Defined(pressed, fullFraction);
             if (ButtonSurfaceState.GetIsChecked(this) == true && ButtonSurfaceState.GetCheckedCornerRadius(this) is { } selected)
@@ -476,10 +477,21 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         return rounded.IsRounded ? rounded.ContainsExclusive(point) : bounds.ContainsExclusive(point);
     }
 
+    private void UpdateShadowViewport()
+    {
+        if (ShadowElevation > 0)
+            _shadowViewport ??= ComposeShadowRenderer.ObserveViewport(this);
+        else
+        {
+            _shadowViewport?.Dispose();
+            _shadowViewport = null;
+        }
+    }
+
     private void DrawShadow(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        if (ShadowElevation <= 0 || bounds.Width <= 0 || bounds.Height <= 0 || TopLevel.GetTopLevel(this) is null)
+        if (_shadowViewport is null || bounds.Width <= 0 || bounds.Height <= 0)
             return;
         if (Shape is not null && !UsesRoundOutline && _shapeShadow is null) return;
 
@@ -527,6 +539,9 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        if (change.Property == ShadowElevationProperty)
+            UpdateShadowViewport();
 
         if (change.Property == ShapeProperty || change.Property == PressedShapeProperty || change.Property == CheckedShapeProperty)
         {
@@ -586,6 +601,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        UpdateShadowViewport();
         ObserveShape();
         UpdateShape(force: true);
 
@@ -621,6 +637,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _shadowViewport?.Dispose();
+        _shadowViewport = null;
         if (_observedShape is { } shape) shape.PropertyChanged -= ShapeChanged;
         _observedShape = null;
         if (_observedPressedShape is { } pressed) pressed.PropertyChanged -= ShapeChanged;

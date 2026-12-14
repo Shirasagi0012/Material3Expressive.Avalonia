@@ -98,7 +98,7 @@ var animatable = new Animatable<double>(new DoubleConverter(), 0);
 
 ## `MotionDurationScale`
 
-`MotionDurationScale` 是静态的环境（`AsyncLocal`）时长缩放，作用于 `SuspendAnimation`/`Animatable<T>` 驱动的动画：
+`MotionDurationScale` 使用 `AsyncLocal` 为当前异步上下文中新建的根作用域提供初始时长倍率。
 
 ```csharp
 public static class MotionDurationScale
@@ -108,9 +108,11 @@ public static class MotionDurationScale
 }
 ```
 
-`ScaleFactor` 是墙钟时间到播放时间的乘数：`2` 表示半速播放；**`0` 让有限动画在下一帧直接跳到终值**（无限规格保持播放时间为 0）。因为基于 `AsyncLocal`，设置只影响当前异步上下文，`Reset()` 恢复默认。
+墙钟增量除以时长倍率得到播放增量。`2` 表示半速播放，`0` 让有限动画在下一帧直接跳到终值。`Reset()` 恢复默认设置，已经创建的作用域保持原倍率。
 
-`Transition` 树保留自己的 `DurationScale`。Scope 环境在初始化时读取 `MotionDurationScale.ScaleFactor` 作为根的初始倍率，之后使用 Scope 链的 `DurationScale` 与继承的附加属性 `AnimationScope.DurationScale` 统一调速（有效倍率为两者相乘）；时钟时间戳保持原值。
+运行中用作用域或附加属性调速。`Transition` 和 `InfiniteTransition` 还会乘以自身倍率。各类驱动在倍率变化时的处理见[作用域](../animation-scope.md)。时钟时间戳保持原值。
+
+`AnimationState<T>.FinishedTime` 和回调中的 `AnimationRun<T>.FinishedTime` 记录实际完成帧的时刻。半速下从 100ms 开始、时长 20ms 的动画若跳过 140ms，下一帧是 165ms，完成和接续播放的起点都在 165ms。接续动画首帧会把完成时刻清回 `UnspecifiedTime`。
 
 ## 概念关系与选择指南
 

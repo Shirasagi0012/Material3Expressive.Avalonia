@@ -7,6 +7,18 @@ namespace Material3Expressive.Foundation.Interaction;
 // Only the public CornerRadius adapter knows about the legacy Full=1000 convention.
 internal abstract record CornerShape
 {
+    private const double FullValue = 1000;
+    public static readonly CornerRadius Full = new(FullValue);
+    internal const float CircleFraction = .5f;
+
+    internal static RoundedCornerShape ToRoundedShape(CornerRadius corners)
+    {
+        static RelativeScalar Corner(double value) => value == FullValue
+            ? new(CircleFraction, RelativeUnit.Relative) : new(value, RelativeUnit.Absolute);
+        return new() { TopStart = Corner(corners.TopLeft), TopEnd = Corner(corners.TopRight),
+            BottomEnd = Corner(corners.BottomRight), BottomStart = Corner(corners.BottomLeft) };
+    }
+
     public abstract CornerRadius Resolve(Size size);
     internal virtual bool IsCut => false;
 
@@ -22,15 +34,15 @@ internal abstract record CornerShape
     internal static CornerShape Interpolate(CornerShape from, CornerShape to, float progress) =>
         from == to || from.IsCut != to.IsCut ? progress < .5f ? from : to : new Blend(from, to, progress);
 
-    internal sealed record Defined(CornerRadius Corners, float FullFraction = .5f) : CornerShape
+    internal sealed record Defined(CornerRadius Corners, float FullFraction = CircleFraction) : CornerShape
     {
         // Unit metadata must not distinguish two identical all-DIP shapes.
-        public float FullFraction { get; } = Corners.TopLeft == 1000 || Corners.TopRight == 1000
-            || Corners.BottomRight == 1000 || Corners.BottomLeft == 1000 ? FullFraction : .5f;
+        public float FullFraction { get; } = Corners.TopLeft == FullValue || Corners.TopRight == FullValue
+            || Corners.BottomRight == FullValue || Corners.BottomLeft == FullValue ? FullFraction : CircleFraction;
 
         public override CornerRadius Resolve(Size size)
         {
-            float Corner(double value) => value == 1000 && size.Width > 0 && size.Height > 0
+            float Corner(double value) => value == FullValue && size.Width > 0 && size.Height > 0
                 ? (float)Math.Min(size.Width, size.Height) * FullFraction : (float)value;
             return new(Corner(Corners.TopLeft), Corner(Corners.TopRight),
                 Corner(Corners.BottomRight), Corner(Corners.BottomLeft));

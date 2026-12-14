@@ -12,7 +12,17 @@ namespace MaterialSkiaShadow;
 /// <summary>Draws Compose-compatible elevation shadows through Avalonia's Skia backend.</summary>
 public static class ComposeShadowRenderer
 {
-    private const double ConservativeShadowSupportPerElevation = 4;
+    /// <summary>
+    /// While an attached visual draws a retained shadow, invalidate it when the viewport
+    /// light or the mapping of device-space blur to local bounds changes. Detaching
+    /// releases the subscription. Dispose earlier if the visual stops drawing shadows.
+    /// Returns null without a TopLevel. Observe again after reattachment.
+    /// </summary>
+    public static IDisposable? ObserveViewport(Visual owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        return TopLevel.GetTopLevel(owner) is { } root ? new ShadowViewport(owner, root) : null;
+    }
 
     /// <summary>
     /// Adds a shadow custom draw operation at the current drawing-context transform.
@@ -31,18 +41,42 @@ public static class ComposeShadowRenderer
 
         var topLevel = TopLevel.GetTopLevel(owner)
             ?? throw new InvalidOperationException("A Compose shadow can only be drawn by a visual attached to a TopLevel.");
-        var lighting = ComposeShadowLighting.ForViewport(topLevel.ClientSize, topLevel.RenderScaling);
+        var viewport = topLevel.ClientSize;
+        if (viewport.Width <= 0 || viewport.Height <= 0)
+            return;
+        var lighting = ComposeShadowLighting.ForViewport(viewport, topLevel.RenderScaling);
 
-        context.Custom(new ShadowDrawOperation(shape, parameters, lighting, topLevel.RenderScaling));
+        var bounds = GetOperationBounds(shape, parameters, lighting, topLevel.RenderScaling,
+            topLevel.TransformToVisual(owner) ?? Matrix.Identity);
+        context.Custom(new ShadowDrawOperation(shape, parameters, lighting, topLevel.RenderScaling, bounds));
     }
 
-    // Avalonia uses these bounds for retained subtrees and old/new dirty regions.
-    // A translated TopLevel-sized rectangle can leave stale strips under a scaled or
-    // translucent ancestor. Keep the shadow support in the owner's local DIP space.
+    // The device-space spot can move with the owner without re-recording the draw.
+    // Bound the displacement at both viewport edges, without including the position of
+    // the viewport itself in the local dirty rectangle.
     internal static Rect GetOperationBounds(
         ComposeShadowShape shape,
-        ComposeShadowParameters parameters) =>
-        shape.Bounds.Inflate(parameters.Elevation * ConservativeShadowSupportPerElevation);
+        ComposeShadowParameters parameters,
+        ComposeShadowLighting lighting,
+        double renderScaling,
+        Matrix viewportToLocal)
+    {
+        var elevation = (float)(parameters.Elevation * renderScaling);
+        var spot = ShadowMetrics.GetSpotParameters(elevation, lighting.LightX, lighting.LightY,
+            lighting.LightZ, lighting.LightRadius);
+        var extentX = Math.Max(-spot.Translation.X, (spot.Scale - 1) * lighting.Viewport.Width + spot.Translation.X);
+        var extentY = Math.Max(-spot.Translation.Y, (spot.Scale - 1) * lighting.Viewport.Height + spot.Translation.Y);
+
+        // A path may take the mask-filter fallback at replay. Allow its three-sigma
+        // footprint as well as the mesh radius. Keep the original local padding floor.
+        var blur = Math.Ceiling(3 * SKMaskFilter.ConvertRadiusToSigma(spot.Radius));
+        var x = (extentX + blur) / renderScaling;
+        var y = (extentY + blur) / renderScaling;
+        var floor = parameters.Elevation * 4;
+        var horizontal = Math.Abs(viewportToLocal.M11) * x + Math.Abs(viewportToLocal.M21) * y;
+        var vertical = Math.Abs(viewportToLocal.M12) * x + Math.Abs(viewportToLocal.M22) * y;
+        return shape.Bounds.Inflate(new Thickness(Math.Max(floor, horizontal), Math.Max(floor, vertical)));
+    }
 
     private sealed class ShadowDrawOperation : ICustomDrawOperation
     {
@@ -58,9 +92,10 @@ public static class ComposeShadowRenderer
             ComposeShadowShape shape,
             ComposeShadowParameters parameters,
             ComposeShadowLighting lighting,
-            double renderScaling)
+            double renderScaling,
+            Rect bounds)
         {
-            Bounds = GetOperationBounds(shape, parameters);
+            Bounds = bounds;
             _shape = shape;
             _parameters = parameters;
             _lighting = lighting;

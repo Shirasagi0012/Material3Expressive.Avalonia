@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using ComposeAnimation.TestSupport;
@@ -208,8 +209,10 @@ public class ScrollFieldTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ProgrammaticAnimationExposesTargetAndCanBeReversed()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProgrammaticAnimationExposesTargetAndCanBeReversed(bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var state = new ScrollFieldState(60, 20);
@@ -218,6 +221,8 @@ public class ScrollFieldTests
         var first = state.AnimateScrollToOptionAsync(21);
         Assert.Equal(21, state.TargetOption); Assert.True(state.IsScrollInProgress);
         Advance(clock, window, 0, 64);
+        if (rebuild) await AnimationScope.Get(field).Diagnostics.EndAsync();
+        Assert.True(state.IsScrollInProgress);
         var second = state.AnimateScrollToOptionAsync(19);
         Assert.True(first.IsCompletedSuccessfully);
         Advance(clock, window, 64, 864);
@@ -321,6 +326,34 @@ public class ScrollFieldTests
             Assert.Equal(0, first.SelectedOption);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task StateReplacedFromScrollStart_AbandonsOnlyTheOriginalRequest()
+    {
+        using var clock = new MotionTestClockScope();
+        var old = new ScrollFieldState(60, 20);
+        var current = new ScrollFieldState(5, 2);
+        var field = new ScrollField { State = old, Width = 120, Height = 200 };
+        var window = Show(field);
+        old.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollFieldState.IsScrollInProgressProperty && old.IsScrollInProgress)
+                field.State = current;
+        };
+        var interrupted = old.AnimateScrollToOptionAsync(21);
+        Flush(window);
+        Assert.True(interrupted.IsCompleted);
+        Assert.False(await interrupted);
+        Assert.False(old.IsScrollInProgress);
+        Assert.Equal(20, old.SelectedOption);
+        var next = current.AnimateScrollToOptionAsync(3);
+        Advance(clock, window, 0, 864);
+        Assert.True(next.IsCompleted);
+        Assert.True(await next);
+        Assert.Equal(3, current.SelectedOption);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        window.Close();
     }
 
     [AvaloniaFact]

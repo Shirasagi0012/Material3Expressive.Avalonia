@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -34,7 +35,7 @@ public sealed class IconCases
         yield return Data("layout.unspecified-fixed", new(Intrinsic: "none", Width: 60, Height: 30));
         foreach (var tint in new[] { false, true })
             yield return Data($"mirror.{tint}", new("vector", Tint: tint, Rtl: true, Mirror: true));
-        foreach (var action in new[] { "tint", "source", "size", "direction", "drawing" })
+        foreach (var action in new[] { "tint", "source", "size", "direction", "drawing", "crop", "intrinsic" })
             yield return Data($"dynamic.{action}", new(Action: action));
     }
     private static CaseData<IconConfig> Data(string id, IconConfig config) => new(id.ToLowerInvariant(), id, config);
@@ -66,8 +67,11 @@ public sealed class IconCases
             }
             Marshal.Copy(bytes, 0, pixels.Address, bytes.Length);
         }
-        var icon = new MaterialIcon { Source = c.Source == "bitmap" ? bitmap : c.Source == "vector" || c.Action == "drawing" ? vector : new PatternImage(intrinsic),
-            IsTintEnabled = c.Tint, AutoMirror = c.Mirror, MinWidth = c.MinimumWidth, MinHeight = c.MinimumHeight };
+        IImage image = c.Action == "crop" ? new CroppedBitmap(bitmap, new PixelRect(16, 8, 96, 48)) :
+            c.Source == "bitmap" ? bitmap :
+            c.Source == "vector" || c.Action == "drawing" ? vector : new PatternImage(intrinsic);
+        var icon = new MaterialIcon { Source = image, IsTintEnabled = c.Tint, AutoMirror = c.Mirror,
+            MinWidth = c.MinimumWidth, MinHeight = c.MinimumHeight };
         if (c.Width > 0) icon.Width = c.Width;
         if (c.Height > 0) icon.Height = c.Height;
         var allocation = new Grid { Width = c.AvailableWidth, Height = c.AvailableHeight,
@@ -82,6 +86,8 @@ public sealed class IconCases
             {
                 case "tint": TextElement.SetForeground(allocation, Brushes.Purple); break;
                 case "source": icon.Source = bitmap; break;
+                case "crop": ((CroppedBitmap)image).SourceRect = new PixelRect(48, 16, 48, 32); break;
+                case "intrinsic": ((PatternImage)image).Resize(new Size(16, 24)); break;
                 case "size": icon.Width = 55.25; icon.Height = 33.75; break;
                 case "direction": allocation.FlowDirection = FlowDirection.RightToLeft; icon.AutoMirror = true; break;
                 case "drawing": ((GeometryDrawing)drawing.Children[0]).Brush = Brushes.Gold; break;
@@ -93,9 +99,16 @@ public sealed class IconCases
             [new("icon", "icon", null, AvaloniaMeasurements.Geometry(icon, host.Window).Where(m => m.Name is "box" or "size").ToArray())]));
     }
 
-    private sealed class PatternImage(Size size) : IImage
+    private sealed class PatternImage(Size size) : IImage, INotifyPropertyChanged
     {
-        public Size Size => size;
+        public Size Size { get; private set; } = size;
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public void Resize(Size next)
+        {
+            Size = next;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Size)));
+        }
+
         public void Draw(DrawingContext context, Rect sourceRect, Rect destRect)
         {
             context.FillRectangle(Brushes.Red, new Rect(destRect.X, destRect.Y, destRect.Width / 2, destRect.Height));

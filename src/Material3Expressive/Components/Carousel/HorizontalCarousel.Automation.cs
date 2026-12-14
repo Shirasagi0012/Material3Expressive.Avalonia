@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
-using ComposeAnimation;
 
 namespace Material3Expressive.Components;
 
@@ -58,7 +57,7 @@ public partial class HorizontalCarousel
             var index = _owner.CurrentItem + direction;
             if (direction == 0 || index < 0 || index >= _owner.ItemCount || !HorizontallyScrollable) return;
             // Both UIA increments map to the fixed Pager's discrete pageLeft/pageRight actions.
-            _ = AnimationScope.Get(_owner).Launch(token => _owner.AnimateScroll(index, null, token, usePagerDistance: true), "Carousel accessibility page");
+            _ = _owner._scrollInput.Motion.Launch(token => _owner.AnimateScroll(index, null, token, usePagerDistance: true), "Carousel accessibility page");
         }
         public new void SetScrollPercent(double horizontalPercent, double verticalPercent)
         {

@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
@@ -47,6 +48,27 @@ public class CarouselWheelTests
         source.ScrollOffset = initial; host.Flush();
         Assert.Equal(initial, carousel.ScrollOffset);
         Assert.Equal(0, host.Time.ActiveTimerCount);
+    }
+
+    [AvaloniaFact]
+    public async Task ScopeRebuildPreservesWheelBatchAndSnapTarget()
+    {
+        var uninterrupted = await Finish(rebuild: false);
+        Assert.True(uninterrupted > 6);
+        Assert.Equal(uninterrupted, await Finish(rebuild: true));
+
+        static async Task<double> Finish(bool rebuild)
+        {
+            using var host = new WheelHost(CarouselVariant.MultiBrowse, rtl: false);
+            host.Wheel(-12);
+            var carousel = host.Carousel;
+            Assert.True(carousel.IsScrollInProgress);
+            if (rebuild) await AnimationScope.Get(carousel).Diagnostics.EndAsync();
+            host.Advance(150);
+            Assert.False(carousel.IsScrollInProgress);
+            Assert.Equal(0, host.Time.ActiveTimerCount);
+            return carousel.ScrollOffset;
+        }
     }
 
     [AvaloniaTheory]

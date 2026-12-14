@@ -164,6 +164,48 @@ public class TransitionBoundaryTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(.000001)]
+    [InlineData(double.MaxValue)]
+    public Task ResumingAtADifferentScalePreservesTheFirstSample(double scale) => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        using var root = new Transition<bool>(false);
+        var value = root.AnimateDouble(s => s ? 100 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        using var firstCancellation = new CancellationTokenSource();
+        var first = root.RunAsync(window.AnimationRoot, firstCancellation.Token);
+        clock.Pump(Ms(0));
+        clock.Pump(Ms(50));
+        firstCancellation.Cancel();
+        await AnimationStopAssert.StoppedAsync(first);
+
+        try
+        {
+            root.DurationScale = scale;
+            root.OnFrame(Ms(1000));
+            Assert.Equal(Ms(50), root.PlayTime);
+            Assert.Equal(50, value.Value, 8);
+            root.OnFrame(Ms(1001));
+            Assert.Equal(scale < 1 ? 100 : 50, value.Value, 8);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void TinyPositiveScaleCompletesFiniteWorkOnTheFirstPositiveDelta()
+    {
+        using var root = new Transition<bool>(false) { DurationScale = double.Epsilon };
+        var value = root.AnimateDouble(s => s ? 100 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        root.OnFrame(Ms(0));
+        Assert.Equal(0, value.Value);
+        root.OnFrame(Ms(1));
+        Assert.Equal(100, value.Value);
+        Assert.False(root.IsRunning);
+    }
+
     [Fact]
     public Task CancelledLoop_CanResumeWithoutCountingInactiveTime() => OnUi(async () =>
     {
