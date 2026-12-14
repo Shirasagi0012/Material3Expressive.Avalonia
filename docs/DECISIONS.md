@@ -132,6 +132,19 @@
 - **适用范围与影响**：基础色彩动画接口，统一引擎依赖版本。
 - **确认依据**：2026-10-03 维护者批准修复方案。
 
+### 按进度混色（本轮授权）
+
+原来双行顶栏、合成滚动参与者与 Toggle FAB 各自转换颜色。它们沿用数值动画常用的差值算法，
+但两端 `Color.kt`、`MathHelpers.kt` 在 Oklab 空间按两个端点的权重相加，进度限制在 0 到 1。
+固定桌面制品中 `#09FF0000` 到 `#AB0000FF` 的 1% 为 `#0BFD0B10`，原本地透明度为 10。
+现在 [MathUtils.Lerp](../src/Material3Expressive/Foundation/MathUtils.cs) 统一按 Float 加权，
+复用 ComposeAnimation 的转换器再打包。两条顶栏路径沿用相同曲线。
+
+现有调用无需迁移。自定义端点函数需要完全复现旧颜色时，可保留原委托，
+以 `start + (end - start) * t` 对转换后的四个分量插值。
+此处只调整按进度混色，动画终值仍遵守本节的原值规则。
+[桌面读数](../tests/Material3Expressive.Tests/FloatingActionButtonTests.cs) · [普通与合成像素](../tests/Material3Expressive.Tests/AppBarCompositionTests.cs)
+
 ---
 
 <a id="共享交互反馈与键盘激活职责"></a>

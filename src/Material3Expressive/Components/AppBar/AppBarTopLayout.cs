@@ -46,7 +46,6 @@ internal sealed class AppBarTopChrome : Panel
     private int _lastLimitHeight = int.MinValue;
     private int _limitHeight;
     private static readonly CubicBezierEasing TitleAlpha = new(.8f, 0, .8f, .15f);
-    private static readonly ColorConverter ColorConverter = new();
     private AppBarCompositionVisuals? _composition;
     private Control? _compositionBackground;
     private CompositionSolidColorVisual? _compositionBackgroundVisual;
@@ -231,7 +230,7 @@ internal sealed class AppBarTopChrome : Panel
 
     private Color ContainerTarget =>
         Owner.HasTwoRows
-            ? Interpolate(
+            ? MathUtils.Lerp(
                 BaseContainer,
                 Owner.ScrolledContainerColor,
                 (float)ComposeEasings.FastOutLinearIn.Ease(_state?.CollapsedFraction ?? 0))
@@ -240,17 +239,6 @@ internal sealed class AppBarTopChrome : Panel
                 : BaseContainer;
 
     private Color BaseContainer => (Owner.Background as ISolidColorBrush)?.Color ?? default;
-
-    private static Color Interpolate(Color a, Color b, float fraction)
-    {
-        Span<double> first = stackalloc double[4];
-        Span<double> last = stackalloc double[4];
-        ColorConverter.To(a, first);
-        ColorConverter.To(b, last);
-        for (var i = 0; i < 4; i++)
-            first[i] = MathUtils.Lerp((float)first[i], (float)last[i], Math.Clamp(fraction, 0, 1));
-        return ColorConverter.From(first);
-    }
 
     private void Paint(Color color)
     {

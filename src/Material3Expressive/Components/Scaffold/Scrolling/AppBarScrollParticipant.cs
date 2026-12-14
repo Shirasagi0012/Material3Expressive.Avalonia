@@ -278,7 +278,7 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
                 ? Math.Clamp(Math.Abs(_topContent) / _config.TopRange, 0, 1)
                 : 0;
         var target = _config.TwoRows
-            ? Interpolate(
+            ? MathUtils.Lerp(
                 _config.BaseColor,
                 _config.ScrolledColor,
                 (float)ComposeEasings.FastOutLinearIn.Ease(fraction))
@@ -307,16 +307,5 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
 
         _color.SetValue(_paintedColor);
         _publish(new(_generation, ++_sequence, _top, _bottom, _topContent, _bottomContent, _body, LiveViewport));
-    }
-
-    private static Color Interpolate(Color a, Color b, float fraction)
-    {
-        Span<double> first = stackalloc double[4];
-        Span<double> last = stackalloc double[4];
-        Colors.To(a, first);
-        Colors.To(b, last);
-        for (var i = 0; i < 4; i++)
-            first[i] = MathUtils.Lerp((float)first[i], (float)last[i], fraction);
-        return Colors.From(first);
     }
 }
