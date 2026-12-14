@@ -172,6 +172,51 @@ public class RoundedPolygonTest
         AssertPolygonsEqualish(basePolygon, actual);
     }
 
+    [Fact]
+    public void ContourSplitFiltersEachHalfBeforeClosingTheFirstCorner()
+    {
+        Point a = new(-1, 0), b = new(0, 0), c = new(1.5 * Epsilon, 0), d = new(1, 1);
+        var incoming = CubicBezier.StraightLine(a, b);
+        var middle = CubicBezier.StraightLine(b, c);
+        var outgoing = CubicBezier.StraightLine(c, d);
+        var edge = CubicBezier.StraightLine(d, a);
+
+        var polygon = new RoundedPolygon([Feature.BuildConvexCorner([incoming, middle, outgoing]),
+            Feature.BuildEdge(edge)]);
+
+        Assert.Equal([outgoing, edge, incoming with { Anchor1 = c }], polygon.Cubics);
+    }
+
+    [Fact]
+    public void ContourRetainsLatestAnchorAcrossConsecutiveShortSegments()
+    {
+        Point a = new(0, 0), b = new(1, 0), c = new(1, .8 * Epsilon), d = new(1, 1.6 * Epsilon);
+        var first = CubicBezier.StraightLine(a, b);
+        var last = CubicBezier.StraightLine(d, a);
+        var curves = new List<CubicBezier> { CubicBezier.StraightLine(b, c), CubicBezier.StraightLine(c, d) };
+        var polygon = new RoundedPolygon([Feature.BuildEdge(first), Feature.BuildIgnorableFeature(curves),
+            Feature.BuildEdge(last)]);
+        curves.Clear();
+
+        var copy = new RoundedPolygon(polygon);
+        Assert.Equal(2, copy.Features[1].Cubics.Count);
+        Assert.Equal([first with { Anchor1 = d }, last], copy.Cubics);
+        Assert.Equal(new Point(.75, c.Y / 4 + d.Y / 4), copy.Center);
+    }
+
+    [Fact]
+    public void ContourWithoutFeaturesRemainsAnExplicitMorphEndpoint()
+    {
+        Point center = new(3, -5);
+        var polygon = new RoundedPolygon(Array.Empty<Feature>(), center);
+        Assert.Equal(new CubicBezier(center, center, center, center), Assert.Single(polygon.Cubics));
+
+        var morph = new Morph(polygon.Normalized(), MaterialShapeCatalog.Square);
+        var start = morph.AsCubics(0);
+        Assert.NotEmpty(start);
+        Assert.All(start, curve => Assert.Equal(new Point(.5, .5), curve.Anchor0));
+    }
+
     [Theory]
     [InlineData(32)]
     [InlineData(64)]
