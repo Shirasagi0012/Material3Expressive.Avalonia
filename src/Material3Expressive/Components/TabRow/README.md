@@ -5,7 +5,7 @@
 
 ## 最小示例：原生 TabControl
 
-已加载 Material 主题时，原生 TabControl 自动使用顶部水平标签栏，选择和内容切换仍由 Avalonia 负责。
+已加载 Material 主题时，原生 TabControl 默认使用顶部水平标签栏，选择和内容切换仍由 Avalonia 负责。
 
 ```xml
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -25,6 +25,12 @@
 后续片段沿用这些命名空间。原生入口保留 SelectedIndex / SelectedItem、HeaderTemplate / ContentTemplate、
 SelectedContent、键盘导航、automation 与 PageTransition。TabItem.Header 是标签槽；Icon / IconTemplate 为图标槽。
 原生页面内容不会参与标签颜色动画。
+
+用 `TabStripPlacement="Bottom"` 将栏放在页面下方。上下栏的指示器和分隔线都贴近正文。
+设置 `Left` 或 `Right` 改用纵向排列，高度不足时换列，RTL 会镜像左右方位。
+换边保留当前页面。侧栏使用选中项上的短竖线，暂停水平居中与外部滚动状态的连接，
+`TabRowAppearance.GetTabPositions` 返回空集合。切回水平栏时按当前选择重新居中。
+本轮授权后，以往写了其他方位却依赖顶部显示的应用可显式设置 `Top` 恢复原布局。
 
 ## 受应用控制的标签栏
 
@@ -234,7 +240,7 @@ Catalog 的 **Standalone indicators** 展示独立绘制和切角行指示器。
 
 ## 使用边界
 
-原生主题仅实现顶部水平栏，不支持其他 TabStripPlacement。原生 TabItem 在指针按下和方向焦点时选择，
+原生 TabItem 在指针按下和方向焦点时选择，
 独立 Tab 在激活回调后由应用选择；两者输入时机不同。替换模板时需保留原生页面呈现合约。
 真实文字栅格、桌面触摸/惯性及 PageTransition 的实际画面尚需单独验证。
 

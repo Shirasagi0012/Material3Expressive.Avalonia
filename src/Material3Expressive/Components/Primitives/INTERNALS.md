@@ -59,7 +59,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - 颜色、尺寸和排版基于固定 Compose 的 `Tab.kt`、`TabRow.kt` 及既有
   [TabRow Token 和模板](../TabRow/INTERNALS.md)。TabStripItem 使用全宽下划线，在纵向面板中仍位于
   每项底边。隐式 TabItem 复用命名标题模板，默认使用短指示器，位于横栏标签底边或竖栏标签的
-  对应逻辑侧。Material TabControl 继续由栏统一绘制指示器。
+  对应逻辑侧。Material TabControl 在水平栏统一绘制指示器，侧栏复用单项样式。
 - TabStrip 在布局完成后使用实际选中容器的底边。首次定位、水平折行、已选项随布局变更以及
   虚拟化容器重新生成时直接就位。同一行和纵向单列的选择切换使用 Material 空间弹簧，重定向时保留速度。
   动画帧只更新指示器覆盖层的变换。覆盖层接管默认项的下划线时暂时抑制其绘制，

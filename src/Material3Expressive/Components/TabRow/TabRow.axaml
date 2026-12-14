@@ -187,11 +187,9 @@
           </Panel>
         </ControlTemplate>
       </Setter>
-    </ControlTheme>
-    <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem" BasedOn="{StaticResource MaterialTabItemTheme}">
-      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryContentColor}}" />
-      <Style Selector="^ /template/ ContentPresenter#PART_Label">
-        <Setter Property="RecognizesAccessKey" Value="True" />
+      <Style Selector="^[TabStripPlacement=Left] /template/ m3|TabHeader#PART_Header,
+                       ^[TabStripPlacement=Right] /template/ m3|TabHeader#PART_Header">
+        <Setter Property="UseIntrinsicWidth" Value="True" />
       </Style>
       <Style Selector="^:selected /template/ Panel#PART_ItemIndicatorHost">
         <Setter Property="IsVisible" Value="True" />
@@ -206,6 +204,12 @@
       </Style>
       <Style Selector="^[TabStripPlacement=Right] /template/ Border#PART_ItemIndicator">
         <Setter Property="HorizontalAlignment" Value="Right" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem" BasedOn="{StaticResource MaterialTabItemTheme}">
+      <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryContentColor}}" />
+      <Style Selector="^ /template/ ContentPresenter#PART_Label">
+        <Setter Property="RecognizesAccessKey" Value="True" />
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type TabStripItem}" TargetType="TabStripItem">
@@ -265,7 +269,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <DockPanel>
-            <m3:MaterialSurface x:Name="PART_TabRowSurface" DockPanel.Dock="Top" Background="{TemplateBinding Background}"
+            <m3:MaterialSurface x:Name="PART_TabRowSurface" DockPanel.Dock="{TemplateBinding TabStripPlacement}" Background="{TemplateBinding Background}"
                 TextElement.Foreground="{TemplateBinding m3:TabRowAppearance.ContentColor}">
               <m3:TabRowChrome
                   TabHorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.TabHorizontalPadding}}"
@@ -290,6 +294,12 @@
           </DockPanel>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^[TabStripPlacement=Left], ^[TabStripPlacement=Right]">
+        <Setter Property="ItemsPanel"><ItemsPanelTemplate><WrapPanel Orientation="Vertical" /></ItemsPanelTemplate></Setter>
+        <Setter Property="m3:TabRowAppearance.Divider">
+          <ControlTemplate><Separator m3:MaterialDivider.Orientation="Vertical" /></ControlTemplate>
+        </Setter>
+      </Style>
       <Style Selector="^[(m3|TabRowAppearance.Variant)=Secondary]">
         <Setter Property="m3:TabRowThemeDefaults.ContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.SecondaryContentColor}}" />
         <Setter Property="m3:TabRowThemeDefaults.Indicator" Value="{StaticResource MaterialSecondaryTabIndicator}" />

@@ -76,9 +76,16 @@ internal sealed class TabHeader : Panel
     private IndicationSourceBinding _indicationSource;
     private Control? _interactionOwner;
 
+    // An explicit item theme may still be used under the Material horizontal row.
+    private void RefreshIndicatorOwner() =>
+        SetAndRaise(HasRowIndicatorProperty, ref _hasRowIndicator,
+            _interactionOwner is TabItem { TabStripPlacement: Dock.Top or Dock.Bottom } &&
+            this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome));
+
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
         if (change.Property == TabAppearance.InteractionSourceProperty) ConnectSource();
+        if (change.Property == TabItem.TabStripPlacementProperty) RefreshIndicatorOwner();
     }
     private void ConnectSource()
     {
@@ -97,10 +104,7 @@ internal sealed class TabHeader : Panel
     {
         base.OnAttachedToVisualTree(e);
         _interactionOwner = this.GetVisualAncestors().OfType<Control>().FirstOrDefault(control => control is Tab or TabItem);
-        // An explicit item theme may still be used under the Material TabControl's row indicator.
-        SetAndRaise(HasRowIndicatorProperty, ref _hasRowIndicator,
-            _interactionOwner is TabItem { TabStripPlacement: not null } &&
-            this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome));
+        RefreshIndicatorOwner();
         if (_interactionOwner is not null) _interactionOwner.PropertyChanged += OwnerChanged;
         ConnectSource();
         _attachScope = AnimationScope.CreateAttachment(this, "Tab header");

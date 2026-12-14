@@ -43,6 +43,30 @@ public sealed class TabIndicatorLayoutTests
 
     [AvaloniaTheory]
     [InlineData(false)] [InlineData(true)]
+    public void BottomDockPlacesShortCustomAndLegacyIndicatorsNextToThePage(bool scrollable)
+    {
+        using var clock = new MotionTestClockScope();
+        var indicator = new ProbeIndicator { Height = 7 };
+        var tabs = Assert.IsType<TabControl>(CreateRow(true, scrollable, indicator));
+        tabs.TabStripPlacement = Dock.Bottom;
+        var window = Show(tabs);
+        try
+        {
+            var chrome = Assert.Single(tabs.GetVisualDescendants().OfType<TabRowChrome>());
+            Assert.Equal(0, chrome.Indicator.Bounds.Top);
+            Assert.Equal(7, chrome.Indicator.Bounds.Height);
+            tabs.ClearValue(TabRowAppearance.IndicatorProperty);
+            TabRowAppearance.SetVariant(tabs, TabRowVariant.Legacy);
+            window.UpdateLayout();
+            Assert.Equal(0, chrome.Indicator.Bounds.Top);
+            Assert.Equal(0, chrome.Children[0].Bounds.Top);
+            Assert.Equal(TabRowAppearance.GetTabPositions(tabs)[0].Width, chrome.Indicator.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
     public void CustomLayoutRetainsOversizeMeasurementAndCoercion(bool rtl)
     {
         var indicator = new ProbeIndicator { Oversize = true };

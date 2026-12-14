@@ -12,9 +12,6 @@
       <Style Selector="^ /template/ ContentPresenter#PART_Label">
         <Setter Property="RecognizesAccessKey" Value="True" />
       </Style>
-      <Style Selector="^:selected /template/ Panel#PART_ItemIndicatorHost">
-        <Setter Property="IsVisible" Value="True" />
-      </Style>
       <Style Selector="^:selected /template/ Border#PART_ItemIndicator">
         <Setter Property="IsVisible" Value="False" />
       </Style>
@@ -28,10 +25,6 @@
       </Style>
       <Style Selector="^[TabStripPlacement=Bottom] /template/ ContentPresenter#PART_SelectedPipe">
         <Setter Property="VerticalAlignment" Value="Top" />
-      </Style>
-      <Style Selector="^[TabStripPlacement=Left] /template/ m3|TabHeader#PART_Header,
-                       ^[TabStripPlacement=Right] /template/ m3|TabHeader#PART_Header">
-        <Setter Property="UseIntrinsicWidth" Value="True" />
       </Style>
       <Style Selector="^[TabStripPlacement=Left] /template/ ContentPresenter#PART_SelectedPipe,
                        ^[TabStripPlacement=Right] /template/ ContentPresenter#PART_SelectedPipe">

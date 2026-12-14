@@ -40,10 +40,17 @@ ItemsSource 的模板应真实生成 Tab，不能让外层 ItemsControl 把任�
 
 原生 TabControl 保留 SelectedIndex / SelectedItem、HeaderTemplate / ContentTemplate、SelectedContent、
 原生键盘与 automation、PageTransition。模板内 PART_SelectedContentHost / PART_SelectedContentHost2
-用于原生页面呈现；仅标签栏使用 TabRowChrome 和统一 Indicator，不让页面内容参与标签色动画。
-原生 TabItem.IndicatorTemplate 被统一的 Row Indicator 槽替代。
-隐式 TabItem 复用命名主题的标题结构；它的单项指示器只在栏外或使用其他宿主模板时显示。
-即使容器显式选用隐式 TabItem 主题，Material TabControl 仍由栏绘制一个指示器。
+用于原生页面呈现。仅标签栏使用 TabRowChrome，不让页面内容参与标签色动画。
+隐式 TabItem 复用命名主题的标题结构。在水平 Material 栏内选用该主题也只绘制一个行指示器。
+
+### 原生标签方位（本轮授权）
+
+原实现按两端固定 `TabRow.kt` 的水平布局写死顶部，导致原生 TabControl 声明的方位与实际布局、
+方向键移动不符。Avalonia 12.1.5 的 `TabControl.cs` 在方位变化时刷新容器，Fluent 的
+`TabControl.xaml` 在两侧使用纵向 WrapPanel。复用原生方位与换列导航，保留同一对页面呈现器。
+底栏在正文侧排放行指示器和分隔线。侧栏复用单个标签的短竖线，横向位置、滚动状态及动画
+仅在横栏内有效。切换轴时取消旧居中、输入与待换绑，保留应用的外部状态对象。
+独立 TabRow 继续按固定参考横排。迁移和回退见[用法](README.md)。
 
 ## 测量、动画与槽
 
@@ -135,7 +142,7 @@ Legacy/新版之间切换对应上游替换组合函数，取消旧子作用域�
 ## 一致性边界
 
 - 六种 Row 用 Primary/Secondary/Legacy × IsScrollable 表达；自定义指标布局使用模板根 TabIndicatorLayout
-- 原生主题只支持顶部水平 TabStripPlacement；其他方向不在范围内
+- 上下栏共享行几何。左右栏是原生主题的扩展，见 `NativeTabThemeTests.MaterialTabControl_` 方位、换列和状态复接用例
 - headless 检查真实标准字体与基线，visual parity 使用真实槽中的确定几何标记；两者都不证明真实文字栅格一致
 - 桌面触摸/惯性与原生 PageTransition 实际运行画面仍需人工验证
 
