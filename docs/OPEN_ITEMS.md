@@ -297,6 +297,15 @@
 | 隐藏祖先与测量等待 | `c6e3a3af` 的[布局等待](../modules/ComposeAnimation/docs/usage/runtime/transitions.md#只等待测量时的帧请求本轮授权)保留首测和退出内容，不再反复请求没有工作可做的帧。Reply 点击后卡在 MouseUp 的 Headless 队列，采样定位到时钟和过渡。首测和退出各按正常和零时长复现，4 项原来总有 1 个请求，修后 17 项通过。重新显示、公开准备接口与兄弟通道仍正常。 |
 | Reply 停靠搜索 | `aad9c003` 按固定示例的前缀规则独立显示结果，查询不影响收件箱或选择。模型及键鼠两项通过，切回默认时钟后单独复查点击、空结果提示、快捷键与收起。见[迁移](../examples/Reply/README.md#本轮授权的搜索迁移)。 |
 
+### 延迟通道、显隐裁剪与遮罩
+
+| 项目 | 依据、变更及定向验证 |
+| --- | --- |
+| 子树完成与边界时长 | `e045705c` 提交整棵定位树，修复父级已到终点而子级仍在场的两项失败，定位与收尾 13 项通过。`9f6ab0c1` 修复延迟叠加超出 TimeSpan 的溢出，先失败，修复后含边界及旧速度的 38 项通过。见[过渡](../modules/ComposeAnimation/docs/usage/runtime/transitions.md)。 |
+| 显隐和内容切换的视口 | `764f890a` 修复原生模板默认裁剪截断平移、遮盖尺寸动画 Clip=false 的问题。两项先失败，32 项通过。搜索下拉 18 步通过原阈值，日期模式 4 步相同。依赖宿主边界的应用按[显隐](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md)和[内容切换](../modules/ComposeAnimation/docs/usage/components/animated-content.md)显式设置裁剪。 |
+| 保留旧起点并按完整时长定位 | `3d35526b` 让活动通道在同一布局共用注册时刻，换向后按顺序交回。修正补间舍入与[窗格首测](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md)。定向 38、32、7 项通过，组间有重叠。中断和中栏共 28 帧全等，浮层 14 帧通过原阈值，浮动工具栏 17 步相同。列表详情双栏取消的原有六帧差异不变。三个 `visibility-seek` 自检稳定，45 张图逐像素相同。比较器仍报告固定端已完成却回跳到起点的 5 个读数，依据见[显隐内部说明](../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/INTERNALS.md)。 |
+| 局部和父布局遮罩 | `2f13681a` 接入 UnveilIn、VeilOut、内容槽及动效展示。接线前可检出 28 张缺失画面。接线后 11 项定向测试通过，`visibility-veil` 四个双端自检稳定，52 帧全等，4 帧受宿主居中取整影响偏 1 物理像素，均通过原标准。展示项目编译和动作发现通过，未启动桌面。 |
+
 ### 两条独立修改路径
 
 | 真实需求 | 起点的同步点 | 本轮修改与独立验证 |
