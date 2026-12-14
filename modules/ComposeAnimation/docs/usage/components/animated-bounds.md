@@ -112,7 +112,7 @@ Card.VerticalAlignment = VerticalAlignment.Bottom;
 | `LookaheadBoundary.Padding` | `Thickness` | `0` | 内容内边距 |
 | `LookaheadBoundary.ContentAlignment` | `VisibilityAlignment` | `TopStart` | 目标内容槽位在当前动画内容区内的对齐 |
 | `LookaheadBoundary.InvalidateTargetMeasure()` | 方法 | — | 刷新普通布局无法观测到的目标输入；配套事件 `TargetMeasureInvalidated` |
-| `LookaheadTextBlock` | `TextBlock` | — | 纯文本的独立目标测量；目标测量暂不支持 `Inlines` |
+| `LookaheadTextBlock` | `TextBlock` | — | 纯文本和多级 `Inlines` 的独立目标测量 |
 | `LookaheadTextBlock.InvalidateTargetMeasure()` | 方法 | — | 外部依赖（字体集合等）变化后刷新文本目标测量 |
 | `LookaheadPosition` | `Decorator`（`sealed`） | — | 仅放置动画（位置）；布局保留目标槽位，真实 `Bounds` 走轨迹，内容在 `Padding` 内放置 |
 | `LookaheadPosition.AnimationSpec` | `IFiniteAnimationSpec<Point>` | medium-low spring | 位置动画规格 |
@@ -195,6 +195,16 @@ private sealed class BottomRightLayout(Size childSize) : BoundsLayout
 ```
 
 外部依赖（如字体集合变更）导致文本目标测量过期时，调用 `InvalidateTargetMeasure()` 刷新。
+
+### 富文本目标测量（本轮授权）
+
+`LookaheadTextBlock` 现在可以直接包含 `Run`、`LineBreak`、`Span` 及其派生元素。
+原来为了避免重用屏幕上旧的文字布局，加入 `Run` 就会抛出异常。现在使用临时的独立字形输入与布局，
+在窗口显示期间更换文字、字号、集合或嵌套内容会重新预测。外部字体集合或原地修改字形特性后仍需调用 `InvalidateTargetMeasure()`。
+
+[AvaloniaTextLayoutInterop](../../../ComposeAnimation.Avalonia/Lookahead/AvaloniaTextLayoutInterop.cs) 依赖 Avalonia 12.1.5 的
+`Inline.BuildTextRun` 和行间距设置器。升级 Avalonia 时运行 `LookaheadTextTest`，核对与原生文字的结果和实时缓存隔离。
+如需兼容旧版，改为纯文本或把整个原生文字控件放进 `LookaheadBoundary`。后者在目标宽度下排版，中间帧不重新换行。
 
 ### 运动参照系：`LookaheadScrollViewport` 与 `AnimateMotionFrameOfReference`
 

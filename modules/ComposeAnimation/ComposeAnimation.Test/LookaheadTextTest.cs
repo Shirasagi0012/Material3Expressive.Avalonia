@@ -200,18 +200,117 @@ public class LookaheadTextTest
         Assert.Equal(300, text.Bounds.Width);
     });
 
+    [Theory]
+    [InlineData(false, 120)]
+    [InlineData(true, 205)]
+    public Task FormattedPredictionMatchesNativeTextWithoutTouchingLiveRuns(bool rtl, int width) => OnUi(() =>
+    {
+        void Configure(TextBlock block)
+        {
+            block.UseLayoutRounding = false;
+            block.Padding = new Thickness(3, 5, 7, 1);
+            block.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            block.TextWrapping = TextWrapping.Wrap;
+            block.TextTrimming = TextTrimming.CharacterEllipsis;
+            block.LineSpacing = 4;
+            block.LetterSpacing = .35;
+            block.MaxLines = 4;
+            block.Inlines = new InlineCollection
+            {
+                new Run("Header ") { FontSize = 25 },
+                new Span
+                {
+                    FontSize = 18,
+                    Inlines = { new Bold { Inlines = { new Run("nested 中文 Ω") } }, new LineBreak(),
+                        new Run("אבג 123 ") { BaselineAlignment = BaselineAlignment.Superscript },
+                        new Italic { Inlines = { new Run(Paragraph) } } }
+                }
+            };
+        }
+        var reference = new TextBlock();
+        var text = new CountingText();
+        Configure(reference);
+        Configure(text);
+        var constraints = new Size(width, double.PositiveInfinity);
+        reference.Measure(constraints);
+        Assert.True(reference.DesiredSize.Height > 40);
+        Assert.Equal(reference.DesiredSize, new LookaheadLayoutBuilder().Measure(text, constraints));
+        Assert.Equal(default, text.DesiredSize);
+        Assert.Equal(0, text.Measures);
+        text.Measure(new Size(420, 200));
+        text.Arrange(new Rect(text.DesiredSize));
+        var layout = text.TextLayout;
+        var bounds = text.Bounds;
+        var measures = text.Measures;
+        Assert.Equal(reference.DesiredSize, new LookaheadLayoutBuilder().Measure(text, constraints));
+        Assert.Same(layout, text.TextLayout);
+        Assert.Equal(bounds, text.Bounds);
+        Assert.Equal(measures, text.Measures);
+    });
+
     [Fact]
-    public Task InlineInsertion_IsRejectedAfterInitialLayoutInsteadOfUsingStaleRuns() => OnUi(() =>
+    public Task NestedRunChangesInvalidateOnlyTheOwningSnapshot() => OnUi(() =>
+    {
+        var run = new Run("First");
+        var span = new Span { Inlines = { run } };
+        var text = new LookaheadTextBlock { Inlines = new InlineCollection { span }, TextWrapping = TextWrapping.Wrap };
+        using var f = new Fixture(new LookaheadStackPanel { Children = { text } });
+        var original = f.Root.Snapshot!;
+        text.InvalidateMeasure();
+        run.Text = Paragraph;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        Assert.True(f.Root.Snapshot!.Results[text].DesiredSize.Height > original.Results[text].DesiredSize.Height);
+        var before = text.DesiredSize;
+        span.FontSize = 30;
+        f.Layout();
+        Assert.True(text.DesiredSize.Height > before.Height);
+        Assert.Equal(text.DesiredSize, f.Root.Snapshot!.Results[text].DesiredSize);
+        span.Inlines.Add(new LineBreak());
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        span.Inlines.Remove(run);
+        f.Layout();
+        var removed = f.Root.Snapshot!;
+        run.Text = "Detached";
+        Assert.Same(removed, f.Root.Snapshot);
+        text.Inlines!.Clear();
+        f.Layout();
+        var cleared = f.Root.Snapshot!;
+        span.Inlines.Add(run);
+        Assert.Same(cleared, f.Root.Snapshot);
+    });
+
+    [Fact]
+    public Task InlineInsertionAfterInitialLayoutRebuildsRunsInsteadOfUsingStaleText() => OnUi(() =>
     {
         var text = Text<LookaheadTextBlock>();
         text.Inlines = new InlineCollection();
         using var f = new Fixture(new LookaheadStackPanel { Children = { text } });
-        text.Inlines.Add(new Run("Unsupported"));
+        var first = f.Root.Snapshot!;
+        var run = new Run(Paragraph) { FontSize = 28 };
+        var old = text.Inlines;
+        old.Add(run);
         Assert.Null(f.Root.Snapshot);
-        // Assert via the pure builder, avoiding a failed dispatcher layout operation.
-        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder().Measure(text, new Size(300, 300)));
+        f.Layout();
+        var expanded = f.Root.Snapshot!;
+        Assert.True(expanded.Results[text].MeasuredSize.Height > first.Results[text].MeasuredSize.Height);
+        Assert.Equal(text.DesiredSize, expanded.Results[text].DesiredSize);
+        var replacement = new Run("Short");
+        text.Inlines = new InlineCollection { replacement };
+        f.Layout();
+        var shortText = f.Root.Snapshot!;
+        Assert.True(shortText.Results[text].MeasuredSize.Height < expanded.Results[text].MeasuredSize.Height);
+        run.Text = "Detached";
+        old.Clear();
+        Assert.Same(shortText, f.Root.Snapshot);
+        replacement.FontSize = 26;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        Assert.Equal(text.DesiredSize, f.Root.Snapshot!.Results[text].DesiredSize);
         text.Inlines.Clear();
         f.Layout();
+        Assert.Equal(text.DesiredSize, f.Root.Snapshot!.Results[text].DesiredSize);
     });
 
     private sealed class CountingText : LookaheadTextBlock
