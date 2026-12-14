@@ -30,6 +30,9 @@ public sealed class TimePickerPointerCases
             new("period-hover", false, true, Vibrant: true, Horizontal: true));
         yield return new("dynamic.invoke", "Accessible tick activation uses a snap animation", new("invoke"));
         yield return new("dynamic.tap.12h", "12-hour clock tap", new("tap", false));
+        foreach (var gesture in new[] { "quick-tap", "quick-drag" })
+            yield return new($"dynamic.{gesture}.12h", "Release before the first input-mode frame, then tap again",
+                new(gesture, false));
         yield return new("dynamic.drag.12h", "12-hour clock drag", new("drag", false));
         yield return new("dynamic.drag.default-platform-theme", "platform default typography and remaining color roles", new("drag", FixedInputs: false));
         yield return new("dynamic.drag.standard-motion", "standard motion clock drag", new("drag", Expressive: false));
@@ -111,6 +114,17 @@ public sealed class TimePickerPointerCases
             Times(16000, 32000);
         }
         Input(33000, "down", 229, 128);
+        if (c.Action is "quick-tap" or "quick-drag")
+        {
+            var drag = c.Action == "quick-drag";
+            if (drag) Input(34000, "move", 200, 200);
+            Input(35000, "up", drag ? 200 : 229, drag ? 200 : 128);
+            Times(48000, 160000, 480000, 1024000);
+            Input(1041000, "down", 128, 229);
+            Input(1043000, "up", 128, 229);
+            Times(1056000, 1280000, 1600000, 2080000);
+            return;
+        }
         if (c.Action is "drag" or "minute-drag" or "rings" or "release-jump")
         {
             Input(49000, "move", c.Action == "rings" ? 197 : 228, c.Action == "rings" ? 128 : 140);

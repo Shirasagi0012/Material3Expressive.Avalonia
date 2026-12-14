@@ -107,6 +107,16 @@ class TimePickerPointerCases {
             }
             if(c.action in listOf("reject","field-transition")) {frameGrid.advanceTo(1000);state.hour=0;state.minute=30;state.selection=TimePickerSelectionMode.Minute;host.draw();times(16000,32000)}
             input(33000,"down",229f,128f)
+            if (c.action == "quick-tap" || c.action == "quick-drag") {
+                val drag = c.action == "quick-drag"
+                if (drag) input(34000,"move",200f,200f)
+                input(35000,"up",if (drag) 200f else 229f,if (drag) 200f else 128f)
+                times(48000,160000,480000,1024000)
+                input(1041000,"down",128f,229f)
+                input(1043000,"up",128f,229f)
+                times(1056000,1280000,1600000,2080000)
+                return
+            }
             if(c.action in listOf("drag","minute-drag","rings","release-jump")) {
                 input(49000,"move",if(c.action=="rings")197f else 228f,if(c.action=="rings")128f else 140f)
                 times(64000)
