@@ -247,7 +247,7 @@ internal sealed class AnimatedHostCoordinator : IDisposable
     // and it tells a rebuild from a final end by the event itself (OldScope is its scope, NewScope
     // null or not) rather than by a scope resource plus an attached check: a detached host that
     // does not come back gets NewScope == null at the same drain. Each session keeps its own
-    // interruption snapshot (OnScopeEnding) because its Animatable's run has already unwound here.
+    // interruption snapshot (OnScopeEnding) regardless of when the canceled task unwinds.
     private void OnScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
         => Execute(() =>
         {

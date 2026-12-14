@@ -16,6 +16,8 @@ internal sealed class BoundsAnimationState(Action changed, Action<Exception> fai
     public Rect? Value { get; private set; }
     public bool IsRunning => _pending || _animation?.IsRunning == true;
 
+    public void Preserve(ScopeResumeBinding binding) => binding.Preserve(_animation);
+
     public void UpdateTarget(Rect target, FrameScope? runScope, BoundsTransform transform)
     {
         if (!IsFinite(target)) throw new InvalidOperationException("AnimatedBounds requires finite target bounds.");

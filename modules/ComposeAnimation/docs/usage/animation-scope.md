@@ -137,6 +137,18 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 
 批次进行中发生的换父从下一帧生效。
 
+### 换父时的速度和时钟（本轮授权，O7）
+
+Avalonia 的 Normal 与 Render 调度上下文不同，取消后旧任务的清理可能立即完成，也可能稍后执行。
+之前尺寸动画依赖 Render 下尚未清零的速度，属性动画则可能把即将退出的任务当成存活任务。
+实测普通优先级下高度在 80 多停一帧，跨窗时两只时钟相差 30 秒还会直接到达 140。
+
+`ScopeResumeBinding` 在撤销旧作用域之前保存正在运行的几何动画。普通属性动画另有自己的声明生命周期。
+两者和 `AnimatedState` 都通过 `Animatable.ResumeFrom` 按固定版 `Animatable.kt` 进入互斥区之前的规则接续。
+同一时钟保留速度和上一帧时间，跨窗口保留速度并从新时钟首帧计时。
+不改变普通 Task 等待者的调度、正常取消或显式重置。旧版本如需绕开该问题，应等动画结束再换父。
+验证见 `ContentSizeRebuildResumeTest` 和 `CoordinatorScopeTest`。
+
 ## MoveContent 规则
 
 `Lookahead.MoveContent` 是同步事务：事务内不能发生布局、帧或分发器轮转，否则抛 `InvalidOperationException("MoveContent failed: {reason}. Tree edits are not rolled back.")`——已做的树编辑**不会回滚**。事务打开期间排空被挂起；提交后，已提交的 `AnimatedBounds` 飞行在下一次排空时移入新 Scope，随之采用新 Scope 的 `DurationScale` 与生命周期（Q-E），不会中断。
@@ -148,7 +160,6 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 ## 已知限制
 
 - **O3**：D18 的“每帧至多一次重建”是权宜方案；处理程序反复让宿主过期时，数值每次保持一帧。
-- **O7**：被取消的运行在何处展开（内联还是投递）取决于它启动时的 `SynchronizationContext`；Avalonia 每个优先级一个上下文，属性变化中启动的运行按 Normal 投递，布局中启动的按 Render 投递。详见研究备忘（仓库外 `O7.md`），目前没有修改承诺。
 - **O2（帧跳转）**：每帧的分发器跳转（D4）有约 356 B 的固定分配，与动画数量无关；替换它需要改变顺序，留待评审。
 
 ## 图示
