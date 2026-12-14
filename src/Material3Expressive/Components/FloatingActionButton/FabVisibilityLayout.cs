@@ -24,7 +24,7 @@ internal sealed class FabVisibilityLayout : Decorator
     {
         base.OnAttachedToVisualTree(e);
         _owner = (Control)TemplatedParent!;
-        var scope = _attachScope = AnimationScope.Get(this).CreateChild("FAB visibility");
+        var scope = _attachScope = AnimationScope.CreateAttachment(this, "FAB visibility");
         var initial = _owner.GetValue(FloatingActionButton.AnimatedVisibleProperty) ? 1f : 0f;
         _scale = new Animatable<float>(new FloatConverter(), initial, VisibilityThresholds.Float);
         _alpha = new Animatable<float>(new FloatConverter(), initial, VisibilityThresholds.Float);

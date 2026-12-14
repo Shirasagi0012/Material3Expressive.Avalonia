@@ -55,7 +55,7 @@ internal sealed class ExtendedFabLayout : Panel
     {
         base.OnAttachedToVisualTree(e);
         _owner = this.FindAncestorOfType<ExtendedFloatingActionButton>()!;
-        var scope = _attachScope = AnimationScope.Get(this).CreateChild("Extended FAB");
+        var scope = _attachScope = AnimationScope.CreateAttachment(this, "Extended FAB");
         var initial = _owner.Expanded ? 1f : 0f;
         _fullyCollapsed = initial == 0;
         _classicCurrentExpanded = _owner.Expanded;

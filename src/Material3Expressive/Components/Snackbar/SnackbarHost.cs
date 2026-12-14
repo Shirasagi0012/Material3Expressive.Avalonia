@@ -64,7 +64,7 @@ public class SnackbarHost : TemplatedControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Snackbar host");
+        _attachScope = AnimationScope.CreateAttachment(this, "Snackbar host");
         ObserveState(initial: true);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

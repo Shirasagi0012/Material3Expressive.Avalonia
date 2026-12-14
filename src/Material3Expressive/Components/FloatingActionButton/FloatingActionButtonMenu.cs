@@ -68,7 +68,7 @@ public class FloatingActionButtonMenuItem : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("FAB menu item");
+        _attachScope = AnimationScope.CreateAttachment(this, "FAB menu item");
     }
     protected override void OnApplyTemplate(Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
     {
@@ -209,7 +209,7 @@ internal sealed class FabMenuLayout : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("FAB menu");
+        _attachScope = AnimationScope.CreateAttachment(this, "FAB menu");
         _owner = this.FindAncestorOfType<FloatingActionButtonMenu>()!;
         _owner.PropertyChanged += OwnerChanged;
         _owner.Items.CollectionChanged += ItemsChanged;

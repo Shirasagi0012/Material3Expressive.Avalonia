@@ -45,7 +45,7 @@ internal sealed class SegmentedButtonContentLayout : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Segmented button content");
+        _attachScope = AnimationScope.CreateAttachment(this, "Segmented button content");
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
