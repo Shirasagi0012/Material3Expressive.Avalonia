@@ -60,6 +60,9 @@ public static class LookaheadMeasure
         }
         try
         {
+            // A cache hit reuses the previous result. An actual remeasure must forward the
+            // protocol again, even if its requested bounds have not changed.
+            if (!control.IsMeasureValid) state.Applied = false;
             control.Measure(constraints.MaxSize);
             if (!state.Applied)
                 throw new InvalidOperationException($"{control.GetType().Name} must forward MeasureCore to LookaheadMeasure.TryMeasureCore.");
@@ -114,13 +117,7 @@ public static class LookaheadMeasure
             desired = prepared.DesiredSize;
             return true;
         }
-        if (!TryState(control, out var state)) return false;
-        if (available != state.Requested.MaxSize)
-        {
-            // A native caller changed maximum constraints without using the explicit bridge.
-            Forget(control);
-            return false;
-        }
+        if (!TryRequest(control, available, out var state)) return false;
         state.Applied = false;
         if (!control.IsVisible) { state.Applied = true; return true; }
         try
@@ -182,9 +179,17 @@ public static class LookaheadMeasure
     internal static LookaheadConstraints? ActualConstraints(Control control)
         => TryState(control, out var state) && state.Applied ? state.Effective : null;
 
-    internal static LookaheadConstraints? PendingConstraints(Control control, Size available)
-        => TryState(control, out var state) && !state.Applied && state.Requested.MaxSize == available
-            ? state.Requested : null;
+    internal static LookaheadConstraints? RequestedConstraints(Control control, Size available)
+        => TryRequest(control, available, out var state) ? state.Requested : null;
+
+    private static bool TryRequest(Control control, Size available, out State state)
+    {
+        if (!TryState(control, out state)) return false;
+        if (available == state.Requested.MaxSize) return true;
+        // A direct native remeasure at a different maximum ends the previous mode.
+        Forget(control);
+        return false;
+    }
 
     internal static void AcceptPrepared(Control control, LookaheadLayoutResult? prepared)
     {

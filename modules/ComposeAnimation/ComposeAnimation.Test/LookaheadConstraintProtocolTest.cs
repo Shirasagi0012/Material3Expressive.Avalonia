@@ -284,6 +284,19 @@ public class LookaheadConstraintProtocolTest
     });
 
     [Fact]
+    public Task RepeatedMeasurementMustStillForwardTheConstraintBridge() => OnUi(() =>
+    {
+        var probe = new Probe();
+        var full = LookaheadConstraints.Fixed(new Size(100, 80));
+        Assert.Equal(full.MinSize, LookaheadMeasure.Measure(probe, full));
+        probe.Bridge = false;
+        probe.InvalidateMeasure();
+        Assert.Throws<InvalidOperationException>(() => LookaheadMeasure.Measure(probe, full));
+        Assert.False(probe.IsMeasureValid);
+        Assert.Null(LookaheadMeasure.ActualConstraints(probe));
+    });
+
+    [Fact]
     public Task ExceptionsAndMissingBridge_DoNotLeaveValidCacheOrLeakedConstraints() => OnUi(() =>
     {
         var probe = new Probe { Throw = true };
