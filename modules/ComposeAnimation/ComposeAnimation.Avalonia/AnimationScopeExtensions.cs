@@ -10,7 +10,8 @@ public static class AnimationScopeExtensions
     /// <summary>Schedules one effect after the frame's animation samples have been captured.
     /// Disposing the handle or ending the scope cancels an uncommitted effect.</summary>
     /// <remarks>Calls between frames wait for the next frame; calls during sampling join that
-    /// frame. Writes from a commit are captured in the next batch. This does not wait for rendering.</remarks>
+    /// frame. Effects in one batch run in registration order across scopes sharing a clock.
+    /// Writes from a commit are captured in the next batch. This does not wait for rendering.</remarks>
     public static IDisposable ScheduleFrameCommit(this AnimationScope scope, Action action)
     {
         ArgumentNullException.ThrowIfNull(action);

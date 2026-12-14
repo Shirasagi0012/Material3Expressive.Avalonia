@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Xunit;
@@ -12,6 +13,34 @@ namespace Material3Expressive.Tests;
 
 public class FrameInteractionSourceTests
 {
+    [AvaloniaFact]
+    public void CancellingAnEarlierEffectCannotMoveAHoverAheadOfTheSourceChange()
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new Button();
+        var window = DialogTests.Show(button);
+        try
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var scope = AnimationScope.Get(button);
+            var obsolete = scope.ScheduleFrameCommit(() => Assert.Fail("Cancelled effect ran."));
+            var source = new MaterialInteractionSource();
+            MaterialButton.SetInteractionSource(button, source);
+            obsolete.Dispose();
+            var hover = new MaterialInteractionEvent.HoverEnter();
+            scope.ScheduleFrameCommit(() => source.Emit(hover));
+
+            var controller = MaterialInteraction.GetOrCreate(button);
+            Assert.Equal(InteractionState.None, controller.Interaction);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(InteractionState.Hovered, controller.Interaction);
+            source.Emit(new MaterialInteractionEvent.HoverExit(hover));
+            Assert.Equal(InteractionState.None, controller.Interaction);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("button")]
     [InlineData("toggle")]

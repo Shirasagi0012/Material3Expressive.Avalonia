@@ -103,7 +103,9 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 这保留 FAB 的 `shadowElevation(...).value` / `LaunchedEffect.updateElevation` 顺序，
 没有给动画补帧或改写时间。两入口共用 AnimatedState 的根级帧末队列，重入加入下一批；
 返回的 IDisposable 可取消尚未执行的 effect 或解除绑定，Scope 结束自动清理并恢复底层属性值。
-一个 effect 一次执行；配置合并和运行取消仍由组件负责。effect 异常通过 AnimationFailed 报告。
+同一时钟、同一阶段、同一批次的 effect 按登记顺序执行，子 Scope 也在这一顺序内。取消早先的
+effect 不会让后加入的 effect 提前。重复登记同一个绑定时，在它第一次登记的位置读取最新值。
+一个 effect 一次执行。配置合并和运行取消仍由组件负责。effect 异常通过 AnimationFailed 报告。
 后续投影异常仅释放该绑定、恢复底层属性值并报告，不取消同批其他绑定或 effect；初次投影异常在调用处抛出。
 
 此能力不模拟完整重组，也不是渲染屏障。直接在 draw 阶段读取动画的消费者继续用

@@ -8,6 +8,26 @@ namespace ComposeAnimation.Test;
 
 public class FrameCommittedBindingTest
 {
+    [Fact]
+    public Task RemovingAnEffectPreservesRegistrationOrderAcrossScopes() => OnUi(() =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        var root = window.AnimationRoot;
+        using var child = root.CreateChild();
+        var events = new List<int>();
+        var cancelled = child.ScheduleFrameCommit(() => events.Add(0));
+        root.ScheduleFrameCommit(() => events.Add(1));
+        child.ScheduleFrameCommit(() => events.Add(2));
+        cancelled.Dispose();
+        root.ScheduleFrameCommit(() => events.Add(3));
+
+        Send(clock);
+        Assert.Equal([1, 2, 3], events);
+        Assert.Equal(0, clock.PendingFrameCount);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

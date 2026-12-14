@@ -315,6 +315,10 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 固定两端的 FAB、Button、Card 和 Chip 在组合中读取高度，然后由 effect 提交目标。`BindFrameCommittedValue` 在根帧末队列捕获本批显示值，`ScheduleFrameCommit` 随后执行配置 effect。effect 可以立即改变运行时值，呈现值进入下一批。普通读取采样值的绘制路径继续使用 `BindAnimatedValue`。
 
+本轮授权明确同一时钟、同一阶段、同批 effect 的登记顺序。固定两端的
+`RememberEventDispatcher` 按加入顺序分发 side effect。本地曾用集合去重，撤销首项后复用空位，会让换源后登记的悬停先于换源执行，丢失输入。
+改为有序去重，取消中间项需要移动后续项。跨时钟不承诺顺序。回退时先将有依赖的操作合并到同一回调，或等下个已提交帧再发送输入，再恢复旧集合。
+
 首值立即呈现，重入留到下一批。释放作用域或句柄撤销待提交项并恢复底层属性。单个投影失败只撤销该项并报告错误，同批其余绑定和 effect 继续。提交时机独立于布局和渲染完成。
 
 各组件保留高度目标的选择与取消顺序。Button 取消并等待旧 effect，Card 由目标高度反推状态，Chip 成功完成后更新 lastInteraction。公开 double 配置在组件内按 Float Dp 求值。FAB 的换源时序见[组件内部说明](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md)。绑定顺序、重入、取消和异常见[帧提交测试](../modules/ComposeAnimation/ComposeAnimation.Test/FrameCommittedBindingTest.cs)。

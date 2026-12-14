@@ -131,4 +131,23 @@ AlignmentLineOffset 的 X/Y 是父级可读取的左/上对齐线，首次生效
 
 以前设置新来源后可以立即向它发布交互。现在先在挂载前配置，或把更改与后续输入分开。外部开始事件应先由调用方在旧来源结束。需要换绑时，等首次帧提交后再向新来源发送事件。不要仅用 `Dispatcher.Post` 判断动画帧已经提交。
 
+在已挂载的按钮上，可以用同一动画作用域登记后续操作。示例假定这段时间按钮一直挂载。
+
+```csharp
+using ComposeAnimation;
+using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
+
+var source = new MaterialInteractionSource();
+var hover = new MaterialInteractionEvent.HoverEnter();
+MaterialButton.SetInteractionSource(button, source);
+var pending = AnimationScope.Get(button).ScheduleFrameCommit(() =>
+{
+    if (ReferenceEquals(MaterialButton.GetInteractionSource(button), source))
+        source.Emit(hover);
+});
+```
+
+取消等待时释放 `pending`。若已发出进入事件，在离开时调用 `source.Emit(new MaterialInteractionEvent.HoverExit(hover))`，传入同一个开始对象。
+
 只需要转移反馈的调用方可保留原来源并修改订阅者，无需在换源前后发送同一个事件。旧版本若要兼容此时序，也可以按上面的方法推迟发送。组件间有意保留的状态区别与回退见[共享决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。
