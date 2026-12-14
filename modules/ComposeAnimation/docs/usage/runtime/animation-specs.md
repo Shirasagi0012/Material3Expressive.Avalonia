@@ -35,11 +35,22 @@ await animatable.AnimateToAsync(motion, 100,
 
 | 成员 | 类型/签名 | 默认值 | 说明 |
 |---|---|---|---|
-| 构造 | `SpringSpec(double dampingRatio = Spring.DampingRatioNoBouncy, double stiffness = Spring.StiffnessMedium, T? visibilityThreshold = default)` | 见左 | `dampingRatio < 0`、`stiffness <= 0` 抛 `ArgumentOutOfRangeException` |
+| 构造 | `SpringSpec(double dampingRatio = Spring.DampingRatioNoBouncy, double stiffness = Spring.StiffnessMedium, T? visibilityThreshold = default)` | 见左 | 阻尼比须为非负有限数，刚度须为正有限数。无效值抛 `ArgumentOutOfRangeException` |
 | `DampingRatio` | `double`（get/set） | 1 | 阻尼比：< 1 欠阻尼（回弹过冲），= 1 临界阻尼（不过冲） |
 | `Stiffness` | `double`（get/set） | 1500 | 刚度：越大越快 |
 | `VisibilityThreshold` | `T?`（get） | `default`（视为未设置） | 各分量距离与速度低于该阈值时判定结束；阈值越松结束越早 |
 | `UseFloatPrecision` | `bool`，初始化时指定 | `false` | 在 Double 属性上按 Compose Float 参数、整数毫秒、位移和速度取样。FloatConverter 始终使用此路径 |
+
+**弹簧参数迁移（本轮授权）**
+
+以前只比较符号，正无穷及部分 NaN 可传到求解器，修改属性还可绕开初始检查。现在构造和属性写入遵循同一范围。
+赋值失败保留原值。零阻尼仍可表示不衰减的弹簧。默认阈值约定不变，显式给出的向量阈值每一维都须有限且大于零。
+向量化时检查选定的精度。转换成 Float 后刚度或显式阈值变为零，或者转换出现无穷都会失败。
+
+应用在接收外部配置时可先用 `Spring.IsValid(dampingRatio, stiffness, effectiveThreshold, singlePrecision: true)`
+检查每个标量。对 `default(T)` 先代入实际默认阈值。禁用动画用 `SnapSpec<T>`，延后初始化可推迟创建规格。
+检查只覆盖输入范围，不保证极端参数在每个时间点的数值稳定性。
+若回退到旧版，先在调用方保留等价检查，再移除对该方法的引用。
 
 `Spring` 静态常量：
 
