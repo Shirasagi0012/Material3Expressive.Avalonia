@@ -186,7 +186,10 @@ public class DateRangeMonthScrollTests
         window.MouseWheel(new(80, 100), new Vector(0, -3));
         Advance(40);
         var position = (list.FirstVisibleIndex, list.FirstVisibleOffset);
-        Assert.Equal((1, 27d), position); // Windows fallback: 3 * viewport 180 / 20.
+        // DesktopScrollable.desktop.kt, three wheel units at density 1. Linux uses
+        // sqrt(180), macOS uses 10 DIP and Windows (also the fallback) uses 180 / 20.
+        var expectedOffset = OperatingSystem.IsLinux() ? 40d : OperatingSystem.IsMacOS() ? 30d : 27d;
+        Assert.Equal((1, expectedOffset), position);
         Assert.False(list.IsScrollInProgress);
         Advance(30);
         Assert.Equal(position, (list.FirstVisibleIndex, list.FirstVisibleOffset));

@@ -22,6 +22,11 @@ namespace Material3Expressive.Tests;
 
 public class SearchBarInputFieldTests
 {
+    // Core's TextLayoutResult.getLineBottom(0) with the same bundled Roboto: the original Windows
+    // samples use OS/2 usWinAscent/usWinDescent (1946/512), Linux uses hhea (1900/500).
+    private static double RobotoFieldHeight(double scale, int originalPixels, int linuxPixels) =>
+        32 + (OperatingSystem.IsLinux() ? linuxPixels : originalPixels) / scale;
+
     [AvaloniaFact]
     public void SwitchingLineLimitsUsesTheSearchViewportOnlyForSingleLine()
     {
@@ -32,7 +37,8 @@ public class SearchBarInputFieldTests
         field.FontSize = 16;
         field.LineHeight = 24;
         host.Draw();
-        Assert.Equal(57.5, field.Bounds.Height);
+        var singleLineHeight = RobotoFieldHeight(4, 102, 101);
+        Assert.Equal(singleLineHeight, field.Bounds.Height);
 
         field.LineLimits = TextFieldLineLimits.MultiLine();
         host.Draw();
@@ -40,16 +46,16 @@ public class SearchBarInputFieldTests
 
         field.LineLimits = TextFieldLineLimits.SingleLine;
         host.Draw();
-        Assert.Equal(57.5, field.Bounds.Height);
+        Assert.Equal(singleLineHeight, field.Bounds.Height);
     }
 
     [AvaloniaTheory]
-    [InlineData(1, 25)]
-    [InlineData(1.25, 32)]
-    [InlineData(1.5, 38)]
-    [InlineData(2, 51)]
-    [InlineData(4, 102)]
-    public void RobotoEmptyQueryReservesTheCoreFirstLineBottom(double scale, double physicalPixels)
+    [InlineData(1, 25, 25)]
+    [InlineData(1.25, 32, 31)]
+    [InlineData(1.5, 38, 38)]
+    [InlineData(2, 51, 50)]
+    [InlineData(4, 102, 101)]
+    public void RobotoEmptyQueryReservesTheCoreFirstLineBottom(double scale, int originalPixels, int linuxPixels)
     {
         using var host = new Host();
         host.Window.SetRenderScaling(scale);
@@ -59,13 +65,14 @@ public class SearchBarInputFieldTests
         field.LineHeight = 24;
         field.PlaceholderText = "Search";
         host.Draw();
-        Assert.Equal(32 + physicalPixels / scale, field.Bounds.Height, 6);
+        var emptyHeight = RobotoFieldHeight(scale, originalPixels, linuxPixels);
+        Assert.Equal(emptyHeight, field.Bounds.Height, 6);
         field.Text = "Material";
         host.Draw();
         Assert.Equal(56, field.Bounds.Height);
         field.Text = "";
         host.Draw();
-        Assert.Equal(32 + physicalPixels / scale, field.Bounds.Height, 6);
+        Assert.Equal(emptyHeight, field.Bounds.Height, 6);
     }
 
     [AvaloniaFact]
@@ -80,11 +87,11 @@ public class SearchBarInputFieldTests
         field.Text = "10";
         field.OutputTransformation = buffer => buffer.Replace(0, buffer.Length, "");
         host.Draw();
-        Assert.Equal(71, field.Bounds.Height);
+        Assert.Equal(RobotoFieldHeight(4, 156, 154), field.Bounds.Height);
         Assert.Equal("10", field.Text);
         field.OutputTransformation = null;
         host.Draw();
-        Assert.Equal(67.75, field.Bounds.Height);
+        Assert.Equal(RobotoFieldHeight(4, 143, 144), field.Bounds.Height);
         field.Text = "";
         MaterialTextField.SetPlaceholder(field, new Border { Height = 60 });
         host.Draw();
@@ -95,12 +102,12 @@ public class SearchBarInputFieldTests
     }
 
     [AvaloniaTheory]
-    [InlineData(1, 35)]
-    [InlineData(1.25, 44)]
-    [InlineData(1.5, 53)]
-    [InlineData(2, 71)]
-    [InlineData(4, 143)]
-    public void PopulatedSingleFontSearchUsesShapedLineBottom(double scale, int physicalPixels)
+    [InlineData(1, 35, 35)]
+    [InlineData(1.25, 44, 45)]
+    [InlineData(1.5, 53, 54)]
+    [InlineData(2, 71, 71)]
+    [InlineData(4, 143, 144)]
+    public void PopulatedSingleFontSearchUsesShapedLineBottom(double scale, int originalPixels, int linuxPixels)
     {
         using var host = new Host();
         host.Window.SetRenderScaling(scale);
@@ -113,7 +120,7 @@ public class SearchBarInputFieldTests
         {
             field.Text = value;
             host.Draw();
-            Assert.Equal(32 + physicalPixels / scale, field.Bounds.Height, 6);
+            Assert.Equal(RobotoFieldHeight(scale, originalPixels, linuxPixels), field.Bounds.Height, 6);
         }
     }
 
