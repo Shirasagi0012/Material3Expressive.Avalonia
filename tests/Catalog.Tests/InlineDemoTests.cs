@@ -12,6 +12,35 @@ namespace Catalog.Tests;
 public sealed class InlineDemoTests
 {
     [AvaloniaFact]
+    public void Grouped_examples_keep_switches_split_buttons_dividers_and_live_surface_elevations()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Show();
+            var switches = Sample<SelectionSamples>(window).GetLogicalDescendants().OfType<ToggleSwitch>().ToArray();
+            Assert.Equal(4, switches.Length);
+            Assert.True(Assert.Single(switches, s => !s.IsEnabled).IsChecked);
+            var split = Sample<ButtonSamples>(window).GetLogicalDescendants().OfType<Material3Expressive.Components.SplitButton>().ToArray();
+            Assert.Equal(5, split.Length);
+            Assert.All(split, button =>
+            {
+                Assert.NotNull(button.LeadingButton);
+                Assert.NotNull(button.TrailingButton);
+            });
+            Assert.Equal(4, Sample<DividerSamples>(window).GetLogicalDescendants().OfType<Separator>().Count());
+            var surfaces = Sample<SurfaceSamples>(window);
+            var elevation = surfaces.FindControl<Slider>("ShadowElevationSlider")!;
+            var inner = surfaces.GetLogicalDescendants().OfType<MaterialSurface>().Single(s => s.Width == 200);
+            elevation.Value = 12.5;
+            window.UpdateLayout();
+            Assert.Equal(12.5, inner.ShadowElevation);
+            Assert.Equal(12.5, inner.TonalElevation);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Toggle_fab_updates_the_live_overlay_inside_the_tinted_icon()
     {
         var window = new MainWindow();

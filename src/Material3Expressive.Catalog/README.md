@@ -23,6 +23,8 @@
 - [滑块](SliderSamples.axaml)、[嵌套对话框](DialogSamples.axaml)及[徽标](BadgeSamples.axaml) 的状态只在本实例使用。
   [滑块回归](../../tests/Catalog.Tests/SliderSamplesTests.cs) 验证恢复时保留当前范围配置与回调，
   [关闭顺序](../../tests/Catalog.Tests/DialogSamplesTests.cs) 和[辅助名称](../../tests/Catalog.Tests/BadgeSamplesTests.cs) 可单独运行。
+- [按钮与分裂按钮](ButtonSamples.axaml)、[分隔线](DividerSamples.axaml)、[表面高度](SurfaceSamples.axaml) 各自保留样式和绑定。
+  原本分散的按钮、图标与开关已按用途归组。按名称定位仍使用原控件名，按旧位置浏览时请从对应的标题进入。
 - [卡片](CardSamples.axaml) 在自己的名字范围内切换列权重。参见 [CardSamplesTests](../../tests/Catalog.Tests/CardSamplesTests.cs)。
 
 原来不同示例共享主窗口的字段和事件，修改局部展示也需要编辑窗口。沿用已有 CardSamples 的 StackPanel 根元素和 16 DIP 间距，

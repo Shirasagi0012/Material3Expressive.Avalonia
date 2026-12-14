@@ -57,4 +57,7 @@
         <m3:IconToggleButton Symbol="Favorite" Classes="medium morph" Theme="{StaticResource MaterialFilledIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Round morph favorite" />
         <m3:IconToggleButton Symbol="Favorite" Classes="medium square morph" Theme="{StaticResource MaterialTonalIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Square morph favorite" />
     </StackPanel>
+    <m3:IconButton Theme="{StaticResource MaterialFilledIconButtonTheme}" Symbol="HomeAndGarden"
+                   Classes="medium">
+    </m3:IconButton>
 </StackPanel>

@@ -73,4 +73,11 @@
         <m3:CheckBoxDisplay IsChecked="{x:Null}" />
         <m3:CheckBoxDisplay IsChecked="True" IsEnabled="False" />
     </StackPanel>
+    <TextBlock Text="Switches" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="24">
+        <ToggleSwitch Content="Notifications" />
+        <ToggleSwitch Content="Thumb icon" IsChecked="True" m3:SwitchAppearance.ThumbIcon="{m3:Symbol Check}" />
+        <ToggleSwitch Content="Disabled" IsChecked="True" IsEnabled="False" />
+        <ToggleSwitch Content="State label" OnContent="On" OffContent="Off" />
+    </StackPanel>
 </StackPanel>

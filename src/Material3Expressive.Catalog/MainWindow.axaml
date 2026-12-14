@@ -10,11 +10,11 @@
     <Grid ColumnDefinitions="Auto,*">
         <m3:ModalWideNavigationRail x:Name="DemoNavigationRail">
             <m3:ModalWideNavigationRail.ExpandedHeader>
-                <m3:IconButton Symbol="MenuOpen" 
+                <m3:IconButton Symbol="MenuOpen"
                                Click="OnToggleModalRail" />
-            </m3:ModalWideNavigationRail.ExpandedHeader>            
+            </m3:ModalWideNavigationRail.ExpandedHeader>
             <m3:ModalWideNavigationRail.Header>
-                <m3:IconButton Symbol="Menu" 
+                <m3:IconButton Symbol="Menu"
                                Click="OnToggleModalRail" />
             </m3:ModalWideNavigationRail.Header>
             <m3:WideNavigationRailItem Label="Home" IsSelected="True" Click="OnModalDestinationClick" Icon="{m3:Symbol HomeAndGarden}" />
@@ -27,96 +27,16 @@
                 <WrapPanel x:Name="DemoLinks" ItemSpacing="12" LineSpacing="12" />
                 <local:TextSamples />
                 <local:FloatingActionButtonSamples />
-                <TextBlock Text="Buttons and toggle buttons" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <WrapPanel>
-                    <Button Content="Save" Margin="0,0,12,0" />
-                    <Button Content="Add" m3:MaterialButton.Icon="{m3:Symbol Add}" Margin="0,0,12,0" />
-                    <ToggleButton Content="Pin" m3:MaterialButton.Icon="{m3:Symbol PushPin}" Margin="0,0,12,0" />
-                    <ToggleButton Content="Cut toggle" Theme="{StaticResource MaterialOutlinedToggleButtonTheme}" Margin="0,0,12,0">
-                        <m3:MaterialButton.Shape><m3:CutCornerShape TopStart="16" BottomEnd="16" /></m3:MaterialButton.Shape>
-                        <m3:ToggleButtonAppearance.CheckedShape><m3:RoundedCornerShape TopStart="25%" TopEnd="25%" BottomEnd="25%" BottomStart="25%" /></m3:ToggleButtonAppearance.CheckedShape>
-                        <m3:MaterialButton.PressedShape><m3:CutCornerShape TopStart="4" TopEnd="4" BottomEnd="4" BottomStart="4" /></m3:MaterialButton.PressedShape>
-                    </ToggleButton>
-                    <Button Content="Medium" Classes="medium" Margin="0,0,12,0" />
-                </WrapPanel>
+                <local:ButtonSamples />
                 <local:CardSamples />
                 <local:SegmentedButtonSamples />
                 <local:ChipSamples />
                 <local:IconButtonSamples />
-                <TextBlock Text="ToggleButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ToggleButton Content="Filled" />
-                    <ToggleButton Content="Tonal" IsChecked="True" Theme="{StaticResource MaterialTonalToggleButtonTheme}" />
-                    <ToggleButton Content="Elevated" Theme="{StaticResource MaterialElevatedToggleButtonTheme}" />
-                    <ToggleButton Content="Outlined" Theme="{StaticResource MaterialOutlinedToggleButtonTheme}" />
-                    <ToggleButton Content="Disabled" IsChecked="True" IsEnabled="False" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ToggleButton Content="XS" Classes="xsmall" />
-                    <ToggleButton Content="Small" IsChecked="True" />
-                    <ToggleButton Content="Medium" Classes="medium" />
-                    <ToggleButton Content="Large" Classes="large" />
-                    <ToggleButton Content="XL" Classes="xlarge" />
-                </StackPanel>
-                <Button Content="Send" HorizontalAlignment="Left" m3:MaterialButton.Icon="{m3:Symbol Send}" />
-                <ToggleButton Content="Favorite" HorizontalAlignment="Left" m3:MaterialButton.Icon="{m3:Symbol Favorite}" />
-                <TextBlock Text="SplitButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <m3:SplitButton>
-                        <m3:SplitButton.LeadingButton><Button Content="Save" Theme="{StaticResource MaterialFilledSplitButtonLeadingTheme}" /></m3:SplitButton.LeadingButton>
-                        <m3:SplitButton.TrailingButton>
-                            <ToggleButton Theme="{StaticResource MaterialFilledSplitButtonTrailingTheme}" m3:MaterialButton.Icon="{m3:Symbol KeyboardArrowDown}" />
-                        </m3:SplitButton.TrailingButton>
-                    </m3:SplitButton>
-                    <m3:SplitButton>
-                        <m3:SplitButton.LeadingButton><Button Content="Save" Theme="{StaticResource MaterialTonalSplitButtonLeadingTheme}" /></m3:SplitButton.LeadingButton>
-                        <m3:SplitButton.TrailingButton><ToggleButton Content="…" IsChecked="True" Theme="{StaticResource MaterialTonalSplitButtonTrailingTheme}" /></m3:SplitButton.TrailingButton>
-                    </m3:SplitButton>
-                    <m3:SplitButton>
-                        <m3:SplitButton.LeadingButton><Button Content="Save" Theme="{StaticResource MaterialElevatedSplitButtonLeadingTheme}" /></m3:SplitButton.LeadingButton>
-                        <m3:SplitButton.TrailingButton><Button Content="…" Theme="{StaticResource MaterialElevatedSplitButtonTrailingTheme}" /></m3:SplitButton.TrailingButton>
-                    </m3:SplitButton>
-                    <m3:SplitButton>
-                        <m3:SplitButton.LeadingButton><Button Content="Save" Theme="{StaticResource MaterialOutlinedSplitButtonLeadingTheme}" /></m3:SplitButton.LeadingButton>
-                        <m3:SplitButton.TrailingButton><ToggleButton Content="…" Theme="{StaticResource MaterialOutlinedSplitButtonTrailingTheme}" /></m3:SplitButton.TrailingButton>
-                    </m3:SplitButton>
-                </StackPanel>
-                <m3:SplitButton HorizontalAlignment="Left">
-                    <m3:SplitButton.LeadingButton>
-                        <Button Content="Save with cut corners" Theme="{StaticResource MaterialTonalSplitButtonLeadingTheme}">
-                            <m3:MaterialButton.Shape><m3:CutCornerShape TopStart="18" BottomStart="18" TopEnd="4" BottomEnd="4" /></m3:MaterialButton.Shape>
-                            <m3:MaterialButton.PressedShape><m3:CutCornerShape TopStart="8" BottomStart="8" TopEnd="2" BottomEnd="2" /></m3:MaterialButton.PressedShape>
-                        </Button>
-                    </m3:SplitButton.LeadingButton>
-                    <m3:SplitButton.TrailingButton>
-                        <ToggleButton Theme="{StaticResource MaterialTonalSplitButtonTrailingTheme}" m3:MaterialButton.Icon="{m3:Symbol KeyboardArrowDown}" AutomationProperties.Name="Save options">
-                            <m3:MaterialButton.Shape><m3:CutCornerShape TopStart="4" BottomStart="4" TopEnd="18" BottomEnd="18" /></m3:MaterialButton.Shape>
-                            <m3:MaterialButton.PressedShape><m3:CutCornerShape TopStart="2" BottomStart="2" TopEnd="8" BottomEnd="8" /></m3:MaterialButton.PressedShape>
-                            <m3:ToggleButtonAppearance.CheckedShape><m3:RoundedCornerShape TopStart="50%" BottomStart="50%" TopEnd="50%" BottomEnd="50%" /></m3:ToggleButtonAppearance.CheckedShape>
-                        </ToggleButton>
-                    </m3:SplitButton.TrailingButton>
-                </m3:SplitButton>
                 <local:SelectionSamples />
                 <local:ScaffoldSamples />
-                <TextBlock Text="Divider" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <Separator />
-                <TextBlock Text="Baseline hairline (one physical pixel)"/>
-                <Separator Theme="{StaticResource MaterialLegacyDividerTheme}" m3:MaterialDivider.Thickness="0"/>
-                <Separator Margin="16,0" m3:MaterialDivider.Thickness="2" m3:MaterialDivider.Color="#6750A4" />
-                <Grid Height="48" ColumnDefinitions="*,Auto,*">
-                    <Border Grid.Column="0" Background="#E8DEF8" Margin="0,0,16,0" />
-                    <Separator Grid.Column="1" m3:MaterialDivider.Orientation="Vertical" />
-                    <Border Grid.Column="2" Background="#D0BCFF" Margin="16,0,0,0" />
-                </Grid>
+                <local:DividerSamples />
                 <local:BadgeSamples />
                 <local:NavigationBarSamples />
-                <TextBlock Text="Switches" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <StackPanel Orientation="Horizontal" Spacing="24">
-                    <ToggleSwitch Content="Notifications" />
-                    <ToggleSwitch Content="Thumb icon" IsChecked="True" m3:SwitchAppearance.ThumbIcon="{m3:Symbol Check}" />
-                    <ToggleSwitch Content="Disabled" IsChecked="True" IsEnabled="False" />
-                    <ToggleSwitch Content="State label" OnContent="On" OffContent="Off" />
-                </StackPanel>
                 <local:SliderSamples />
                 <Grid ColumnDefinitions="Auto,*" Height="360">
                     <m3:WideNavigationRail x:Name="DemoWideNavigationRail">
@@ -164,51 +84,7 @@
                     </m3:ModalWideNavigationRail>
                 </Grid>
                 <local:DialogSamples />
-                <Button Theme="{StaticResource MaterialFilledButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
-                <Button Theme="{StaticResource MaterialElevatedButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
-                <Button Theme="{StaticResource MaterialTonalButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
-                <Button Theme="{StaticResource MaterialOutlinedButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
-                <Button Theme="{StaticResource MaterialTextButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
-
-                <TextBlock Text="Custom content and feedback color" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <TextBlock Text="Hover, focus or press: feedback follows the current Foreground, including a custom disabled style." TextWrapping="Wrap" />
-                <WrapPanel ItemSpacing="16" LineSpacing="12">
-                    <Button Content="Morph and reverse" Background="#F0E8FF" Foreground="#503080" CornerRadius="20" m3:MaterialButton.PressedCornerRadius="4" />
-                    <Button Content="Blue ink" Theme="{StaticResource MaterialElevatedButtonTheme}" Foreground="#205080" />
-                    <Button Content="Outlined ink" Theme="{StaticResource MaterialOutlinedButtonTheme}" Foreground="#805020" />
-                </WrapPanel>
-
-                <m3:IconButton Theme="{StaticResource MaterialFilledIconButtonTheme}" Symbol="HomeAndGarden"
-                               Classes="medium">
-                </m3:IconButton>
-
-                <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
-                                    Padding="40" Margin="16"
-                                    TonalElevation="{m3:Token {x:Static m3:MaterialTokens+Sys+Elevation.Level1}}"
-                                    CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Large}}">
-                    <StackPanel Spacing="16">
-                        <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
-                                            Width="200" Height="200"
-                                            CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Sys+Shape.Small}}"
-                                            ShadowElevation="{Binding #ShadowElevationSlider.Value}"
-                                            TonalElevation="{Binding #ShadowElevationSlider.Value}"
-                                            m3:MaterialInteraction.IsInteractive="True">
-                        </m3:MaterialSurface>
-
-                        <StackPanel>
-                            <Label Content="ShadowElevation" />
-
-                            <Grid ColumnDefinitions="*,50">
-
-                                <Slider x:Name="ShadowElevationSlider" Minimum="0" Maximum="50"></Slider>
-
-                                <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Margin="8,0,0,0"
-                                           Text="{Binding #ShadowElevationSlider.Value  ,StringFormat='{}{0:F2}'}" />
-                            </Grid>
-                        </StackPanel>
-                    </StackPanel>
-                </m3:MaterialSurface>
+                <local:SurfaceSamples />
             </StackPanel>
         </ScrollViewer>
     </Grid>
