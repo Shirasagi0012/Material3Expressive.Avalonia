@@ -27,7 +27,7 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_textSourceLength")]
     private static extern ref int SourceLength(TextLayout layout);
 
-    private int Display(int raw) => owner.DisplayOffset(map, Math.Clamp(raw, 0, sourceLength));
+    internal int Display(int raw) => owner.DisplayOffset(map, Math.Clamp(raw, 0, sourceLength));
     private int Raw(int visual) => map.FromDisplay(Math.Clamp(visual, 0, displayLength)).Start;
     private static int Index(CharacterHit hit) => hit.FirstCharacterIndex + hit.TrailingLength;
 

@@ -357,6 +357,12 @@ Avalonia 的 `FormattedTextSource` 会把区段长度向上取整到整个字素
 
 三个输入入口在既有的 `OutputTextLine.Draw` 内绘制颜色片段。指针、光标和编辑操作继续读取原生文本行。半透明或全透明的片段直接取代相应区域的前景，每个像素只混合一次。应用显式提供选区前景时，覆盖范围沿用呈现器的原生字形。应用只选中组成 é 的 e 时，整个 é 仍使用该选区前景。只选重音时仍可见输出转换指定的前景。
 
+### 选区背景与输入方式（本轮授权）
+
+固定两仓 `TextFieldCoreModifier.kt` 都用 `getPathForRange(min, max)` 绘制背景。原生 `HitTestTextRange` 把 `office` 中单个 f 扩大到整个 ffi，并且只选择重音时也覆盖整个字素。现在先用当前 `OutputTextLine` 的映射和亲和方向投影，再在底层显示行读取 [GraphemeBounds](../../Foundation/Typography/GraphemeBounds.cs)。普通和格式化输入共用连字边缘和完整字素规则。安全输入只读投影字形。缓存归当前布局所有，选区端点变化使原生布局失效，画刷变化复用矩形。回退可恢复 `SecureTextPresenter.DrawHighlight` 中原生范围读取。显式选区前景沿用上段原生规则，测试在独立背景和光标画刷下比较每个前景像素。
+
+固定 Core 的 `BasicTextField.kt` 按 `outputTransformation` 重建 `transformedState` 和 `TextFieldSelectionState`。新的 `isDirectTouchInteraction` 默认开启，已聚焦的编辑器没有再次经过 `applyCurrentInputMode`，鼠标移动前可能绘制 Skiko 手柄。本轮选择保留 [Avalonia 原生触摸手柄](../Primitives/INTERNALS.md#触摸文本选区手柄)。更换格式化器不伪造触摸，不抢占鼠标命中和已有捕获。`state-text-field.dynamic.cluster-selection` 同时保留换绑和收到鼠标移动后的对照。
+
 Avalonia 12.1.5 的窗口合成器会把普通矩形裁剪记录为开启抗锯齿的圆角矩形。这里在局部绘制命令中回放原生字形及装饰，由即时绘图上下文施加矩形裁剪。竖向裁剪考虑了字体的升部、降部与指定行高，例如设置较小行高时，只有位于裁剪盒内的墨迹会参与局部着色。使用字体回退的完整单行读取实际塑形字体的 Skia 度量。这样，即使字体的彩色图层高于 Avalonia 文本行报告的升部，切换前景仍保留图层边缘及其原有透明度。多行或混合排版中，无法确定参考裁剪范围的片段沿用原生绘制。同一字形段使用相对渐变等应用笔刷时也沿用原生绘制，保留笔刷的坐标。
 
 ### 簇内着色和标量边界（本轮授权）

@@ -72,6 +72,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     protected override TextLayout CreateTextLayout()
     {
+        _selectionBounds = null;
         var layout = LayoutEditorText();
         if (DrawsEditingVisuals) EditorTextLine.Install(layout, this);
         return layout;

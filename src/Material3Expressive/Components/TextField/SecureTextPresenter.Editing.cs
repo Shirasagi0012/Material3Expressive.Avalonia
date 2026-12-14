@@ -31,12 +31,49 @@ internal sealed partial class SecureTextPresenter
 
     private bool DrawsEditingVisuals => TemplatedParent is StateTextField or IPasswordProjection;
 
+    private List<Rect>? _selectionBounds;
+
     internal void DrawHighlight(DrawingContext context, Point origin)
     {
         if (!ShowSelectionHighlight || SelectionStart == SelectionEnd || EditorSelectionBrush is not { } brush) return;
-        var start = Math.Min(SelectionStart, SelectionEnd);
-        foreach (var rect in TextLayout.HitTestTextRange(start, Math.Abs(SelectionEnd - SelectionStart)))
+        // TextPresenter invalidates the layout on either endpoint change. Brush and blink
+        // changes can replay these rectangles without rebuilding the glyph map.
+        foreach (var rect in _selectionBounds ??= SelectionBounds())
             context.FillRectangle(brush, rect.Translate((Vector)origin));
+    }
+
+    // TextFieldCoreModifier.drawDefaultSelectionHighlight uses the visible paragraph path,
+    // not TextLayout.HitTestTextRange which expands a partial ligature to a whole glyph.
+    private List<Rect> SelectionBounds()
+    {
+        var bounds = new List<Rect>();
+        var start = Math.Min(SelectionStart, SelectionEnd);
+        var end = Math.Max(SelectionStart, SelectionEnd);
+        var lines = TextLayout.TextLines;
+        string? text = null;
+        if (lines.FirstOrDefault() is OutputTextLine output)
+        {
+            start = output.Display(start);
+            end = output.Display(end);
+            text = _displayedText;
+        }
+        else if (TemplatedParent is not IPasswordProjection && (PasswordChar == default || RevealPassword))
+        {
+            text = Text ?? string.Empty;
+            if (!string.IsNullOrEmpty(PreeditText)) text = text.Insert(CaretIndex, PreeditText);
+        }
+        var top = 0d;
+        foreach (var displayed in lines)
+        {
+            var line = displayed is EditorTextLine wrapper ? wrapper.Line : displayed;
+            if (line.FirstTextSourceIndex >= end) break;
+            var limit = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+            if (limit > start)
+                GraphemeBounds.AppendRanges(bounds, GraphemeBounds.Read(line, text, limit),
+                    start, end, 0, top, displayed.Height);
+            top += displayed.Height;
+        }
+        return bounds;
     }
 
     // TextFieldSelectionState.calculateCursorRect and TextFieldCursor.desktop.kt.

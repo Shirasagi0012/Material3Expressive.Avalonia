@@ -16,6 +16,8 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
     internal static List<GraphemeBounds> Read(TextLine line, string? text, int limit)
     {
         var result = new List<GraphemeBounds>();
+        // The formatter can supply a space solely to measure an empty paragraph.
+        if (text is not null) limit = Math.Min(limit, text.Length);
         if (limit <= line.FirstTextSourceIndex) return result;
         var runs = line.GetTextBounds(line.FirstTextSourceIndex, line.Length)
             .SelectMany(fragment => fragment.TextRunBounds)
@@ -38,7 +40,7 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
                 var origin = bound.Rectangle.Left;
                 // A masked surrogate pair still occupies two source units. Its projected glyphs
                 // alone define the boundaries. Never ask the secure editor for the underlying text.
-                if (text is null)
+                if (text is null || cluster.End > text.Length)
                 {
                     result.Add(new(cluster.Start, cluster.End, origin + cluster.Left, origin + cluster.Right, direction, run));
                     continue;

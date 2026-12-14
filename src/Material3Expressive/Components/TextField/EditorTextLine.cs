@@ -12,7 +12,7 @@ namespace Material3Expressive.Components;
 // Bracket the layout's actual draw calls, preserving native shaping and hit tests.
 internal class EditorTextLine(TextLine line) : TextLine
 {
-    protected TextLine Line { get; } = line;
+    internal TextLine Line { get; } = line;
     private SecureTextPresenter? _first, _last;
     private ParagraphLine? _box;
 
