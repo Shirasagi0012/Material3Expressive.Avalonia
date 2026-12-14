@@ -612,6 +612,35 @@ public sealed class NativeTabThemeTests
             new FuncDataTemplate<string>((key, _) => new Border { Tag = key, Background = brush });
     }
 
+    [AvaloniaTheory]
+    [InlineData(TabRowVariant.Primary, false)]
+    [InlineData(TabRowVariant.Legacy, true)]
+    public void HorizontalRowsNeverPaintIndividualIndicatorsOnSelectionReversal(TabRowVariant variant, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var tabs = new TabControl { Width = 352, FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        TabRowAppearance.SetVariant(tabs, variant);
+        TabRowAppearance.SetIsScrollable(tabs, true);
+        var items = Enumerable.Range(0, 5).Select(i => new TabItem { Header = $"Page {i}" }).ToArray();
+        foreach (var item in items) tabs.Items.Add(item);
+        var window = Show(tabs);
+        try
+        {
+            var chrome = Assert.Single(tabs.GetVisualDescendants().OfType<TabRowChrome>());
+            foreach (var index in new[] { 4, 0, 2, 4, 0 })
+            {
+                tabs.SelectedIndex = index;
+                Layout(window);
+                Advance(clock, 4);
+                Layout(window);
+                Assert.True(chrome.Indicator.IsEffectivelyVisible);
+                Assert.True(items[index].IsSelected);
+                Assert.All(items, item => Assert.False(ItemIndicator(item).IsEffectivelyVisible));
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void MaterialTabControl_KeepsItsRowIndicatorAndNamedHeaderForNativePages()
     {

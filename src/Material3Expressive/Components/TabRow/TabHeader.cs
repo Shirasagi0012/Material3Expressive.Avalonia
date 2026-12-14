@@ -47,16 +47,16 @@ internal sealed class TabHeader : Panel
     public static readonly StyledProperty<Color?> SelectedContentColorProperty = AvaloniaProperty.Register<TabHeader, Color?>(nameof(SelectedContentColor));
     public static readonly StyledProperty<Color?> UnselectedContentColorProperty = AvaloniaProperty.Register<TabHeader, Color?>(nameof(UnselectedContentColor));
     public static readonly StyledProperty<TextStyle?> LabelTextStyleProperty = AvaloniaProperty.Register<TabHeader, TextStyle?>(nameof(LabelTextStyle));
-    public static readonly DirectProperty<TabHeader, bool> HasRowIndicatorProperty =
-        AvaloniaProperty.RegisterDirect<TabHeader, bool>(nameof(HasRowIndicator), header => header.HasRowIndicator);
+    public static readonly DirectProperty<TabHeader, bool> ShowItemIndicatorProperty =
+        AvaloniaProperty.RegisterDirect<TabHeader, bool>(nameof(ShowItemIndicator), header => header.ShowItemIndicator);
     public bool IsSelected { get => GetValue(IsSelectedProperty); set => SetValue(IsSelectedProperty, value); }
     public TabContentLayout ContentLayout { get => GetValue(ContentLayoutProperty); set => SetValue(ContentLayoutProperty, value); }
     public IBrush? AmbientBrush { get => GetValue(AmbientBrushProperty); set => SetValue(AmbientBrushProperty, value); }
     public Color? SelectedContentColor { get => GetValue(SelectedContentColorProperty); set => SetValue(SelectedContentColorProperty, value); }
     public Color? UnselectedContentColor { get => GetValue(UnselectedContentColorProperty); set => SetValue(UnselectedContentColorProperty, value); }
     public TextStyle? LabelTextStyle { get => GetValue(LabelTextStyleProperty); set => SetValue(LabelTextStyleProperty, value); }
-    private bool _hasRowIndicator;
-    public bool HasRowIndicator => _hasRowIndicator;
+    private bool _showItemIndicator;
+    public bool ShowItemIndicator => _showItemIndicator;
     internal Color PaintedContentColor { get; private set; }
     private Color Active => SelectedContentColor ?? (AmbientBrush as ISolidColorBrush)?.Color ?? Colors.Black;
     private Color Inactive => UnselectedContentColor ?? Active;
@@ -77,15 +77,16 @@ internal sealed class TabHeader : Panel
     private Control? _interactionOwner;
 
     // An explicit item theme may still be used under the Material horizontal row.
-    private void RefreshIndicatorOwner() =>
-        SetAndRaise(HasRowIndicatorProperty, ref _hasRowIndicator,
-            _interactionOwner is TabItem { TabStripPlacement: Dock.Top or Dock.Bottom } &&
-            this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome));
+    private void UpdateItemIndicator() =>
+        SetAndRaise(ShowItemIndicatorProperty, ref _showItemIndicator,
+            IsSelected && _interactionOwner is TabItem item &&
+            (item.TabStripPlacement is not (Dock.Top or Dock.Bottom) ||
+             !this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome)));
 
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
         if (change.Property == TabAppearance.InteractionSourceProperty) ConnectSource();
-        if (change.Property == TabItem.TabStripPlacementProperty) RefreshIndicatorOwner();
+        if (change.Property == TabItem.TabStripPlacementProperty) UpdateItemIndicator();
     }
     private void ConnectSource()
     {
@@ -104,7 +105,7 @@ internal sealed class TabHeader : Panel
     {
         base.OnAttachedToVisualTree(e);
         _interactionOwner = this.GetVisualAncestors().OfType<Control>().FirstOrDefault(control => control is Tab or TabItem);
-        RefreshIndicatorOwner();
+        UpdateItemIndicator();
         if (_interactionOwner is not null) _interactionOwner.PropertyChanged += OwnerChanged;
         ConnectSource();
         _attachScope = AnimationScope.CreateAttachment(this, "Tab header");
@@ -123,6 +124,7 @@ internal sealed class TabHeader : Panel
             _indicationSource.Disconnect(_interactionOwner);
         }
         _interactionOwner = null;
+        UpdateItemIndicator();
         Label.PropertyChanged -= SlotChanged;
         Icon.PropertyChanged -= SlotChanged;
         if (_transition is not null) _transition.PropertyChanged -= TransitionChanged;
@@ -162,6 +164,7 @@ internal sealed class TabHeader : Panel
             ApplyContentPolicy();
         if (change.Property == SelectedContentAnimationProperty || change.Property == UnselectedContentAnimationProperty)
             InitializeColorMotion();
+        if (change.Property == IsSelectedProperty) UpdateItemIndicator();
         if (change.Property == IsSelectedProperty || change.Property == AmbientBrushProperty || change.Property == SelectedContentColorProperty
             || change.Property == UnselectedContentColorProperty || change.Property == SelectedContentAnimationProperty || change.Property == UnselectedContentAnimationProperty)
             UpdateColorTarget();

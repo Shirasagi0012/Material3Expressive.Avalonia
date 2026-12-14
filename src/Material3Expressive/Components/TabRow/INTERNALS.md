@@ -42,6 +42,10 @@ ItemsSource 的模板应真实生成 Tab，不能让外层 ItemsControl 把任�
 原生键盘与 automation、PageTransition。模板内 PART_SelectedContentHost / PART_SelectedContentHost2
 用于原生页面呈现。仅标签栏使用 TabRowChrome，不让页面内容参与标签色动画。
 隐式 TabItem 复用命名主题的标题结构。在水平 Material 栏内选用该主题也只绘制一个行指示器。
+本轮给侧栏接入模板时，非选中样式和行归属绑定同时设置短线宿主的可见性，
+反向选择可能在行指示器以外画出 24 DIP 的短线。现由 `TabHeader.ShowItemIndicator`
+合并选择和归属，宿主只有一个绑定。逻辑读数不能发现该差异，
+还要检查 `legacy-tab-row.dynamic.scroll.native.rtl.reverse` 的双端和同端重复像素。
 
 ### 原生标签方位（本轮授权）
 

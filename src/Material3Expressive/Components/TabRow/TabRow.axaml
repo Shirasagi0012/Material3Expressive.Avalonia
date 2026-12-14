@@ -177,7 +177,7 @@
             <m3:MaterialSurface x:Name="PART_Surface" Background="Transparent" IsHitTestVisible="False"
                                 ObserveHandledFocus="True" />
             <Panel x:Name="PART_ItemIndicatorHost" IsHitTestVisible="False"
-                   IsVisible="{Binding !#PART_Header.HasRowIndicator, Priority=Template}">
+                   IsVisible="{Binding #PART_Header.ShowItemIndicator}">
               <Border x:Name="PART_ItemIndicator" IsVisible="{Binding !#PART_SelectedPipe.IsVisible, Priority=Template}"
                       Background="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorColor}}"
                       CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorShape}}" />
@@ -190,9 +190,6 @@
       <Style Selector="^[TabStripPlacement=Left] /template/ m3|TabHeader#PART_Header,
                        ^[TabStripPlacement=Right] /template/ m3|TabHeader#PART_Header">
         <Setter Property="UseIntrinsicWidth" Value="True" />
-      </Style>
-      <Style Selector="^:not(:selected) /template/ Panel#PART_ItemIndicatorHost">
-        <Setter Property="IsVisible" Value="False" />
       </Style>
       <Style Selector="^ /template/ ContentPresenter#PART_SelectedPipe[IsVisible=True]">
         <Setter Property="Content" Value="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" />
