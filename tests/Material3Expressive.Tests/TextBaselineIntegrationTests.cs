@@ -15,6 +15,45 @@ namespace Material3Expressive.Tests;
 
 public class TextBaselineIntegrationTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SupportingContentReclassifiesBothListRowsUsingAllPlacedLines(bool legacy)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new Border { Width = 30, Height = 8 };
+        var second = new Border { Width = 30, Height = 8 };
+        MaterialTextBaseline.SetFirst(first, 4);
+        MaterialTextBaseline.SetFirst(second, 4);
+        var panel = new StackPanel { Spacing = 4, Children = { first, second } };
+        var title = new Border { Width = 60, Height = 20 };
+        Control row = legacy
+            ? new LegacyListItem { Width = 240, Content = title, SupportingContent = panel }
+            : new ListItem { Width = 240, Content = title, SupportingContent = panel };
+        var window = DialogTests.Show(row);
+        try
+        {
+            Check(88);
+            second.IsVisible = false;
+            Check(72);
+            second.IsVisible = true;
+            Check(88);
+            MaterialTextBaseline.SetFirst(panel, 5);
+            Check(72);
+            MaterialTextBaseline.SetLast(panel, 17);
+            Check(88);
+        }
+        finally { window.Close(); }
+
+        void Check(double height)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(height, row.Bounds.Height);
+        }
+    }
+
     private sealed class MessagePanel : Panel
     {
         public double CaptionY { get; set; } = 4;

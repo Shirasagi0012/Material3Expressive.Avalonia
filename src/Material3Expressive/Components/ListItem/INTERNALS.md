@@ -22,7 +22,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
 
 测量顺序为 leading、trailing、overline、main、supporting；侧槽各预留 12 DIP 间隔。
 有限宽度填满约束，无限宽度按侧槽与正文最大宽度求和；正文高度求和，再与侧槽最大高度、默认行高比较。
-overline+supporting 同时存在或普通 supporting 首末文本基线不同，选择 88；任一辅助正文存在选 72，否则 56。
+overline+supporting 同时存在或supporting 首末文本基线不同，选择 88；任一辅助正文存在选 72，否则 56。
 标题本身的换行不参与行数分类。Auto 对齐的内容区阈值为 `(88+72)/2-10-10=60`，来源是默认 Token，不跟实例 Padding 改动。
 Avalonia Measure 的无限约束承担常见内容固有尺寸需求，不另建 Compose 的 min/max intrinsic 调用协议。
 
@@ -76,7 +76,7 @@ AnimatedShape 在重定向时将 progress 重设为 0，轮廓可能暂时不动
   平台差异：UIA 将长按表示为无布局/Tab 停靠点的子按钮；Core 在同一 AccessibleAction 表中追加动作。
   禁用的 UIA 动作保留节点但不执行，沿用本地列表原生自动化规则；固定 Core 原始 semantics lambda 在 disabled 时仍可执行。
   双端记录这一差异，不以读取 disabled 后跳过 Core 调用伪造相等。
-- supporting 多行只自动识别普通文本；复杂模板的首末基线需要单独提供。
+- 本轮授权让两条测量路径都按固定 `ListItem.kt` 比较 supporting 的首末基线。只取首个文本会把上下排列的两行错判为一行，故改用 `MaterialTextBaseline.Read`。复合内容首次放置后重测，见 `SupportingContentReclassifiesBothListRowsUsingAllPlacedLines`。依赖旧两行高度的自绘宿主可在槽根提供相同的首末基线。
 
 配对交互源、继承最小交互尺寸和内部关闭 tonal 着色的共享决定见 [DECISIONS](../../../../docs/DECISIONS.md)。
 
