@@ -22,8 +22,9 @@ public partial class ScrollPresenter
         public readonly bool CompletesOnChange(int requestId, bool userInput) =>
             !IsAnimated && (RequestId is null ? userInput : RequestId == requestId);
 
-        public readonly ScrollingOperationResult ResultOnIdle(int requestId) =>
-            RequestId is null || RequestId == requestId ? ScrollingOperationResult.Completed : ScrollingOperationResult.Interrupted;
+        public readonly ScrollingOperationResult ResultOnEnd(int? idleRequestId) =>
+            idleRequestId.HasValue && (RequestId is null || RequestId == idleRequestId)
+                ? ScrollingOperationResult.Completed : ScrollingOperationResult.Interrupted;
 
         public int Reset()
         {
@@ -137,10 +138,20 @@ public partial class ScrollPresenter
         }, DispatcherPriority.Render);
     }
 
-    private void InterruptOperations()
+    private void InterruptOperations() => EndTrackerOperations(idleRequestId: null);
+
+    private void EndTrackerOperations(int? idleRequestId)
     {
-        CompleteScrollOperation(ScrollingOperationResult.Interrupted);
-        CompleteZoomOperation(ScrollingOperationResult.Interrupted);
+        var scrollResult = _scroll.ResultOnEnd(idleRequestId);
+        var zoomResult = _zoom.ResultOnEnd(idleRequestId);
+        var scrollId = _scroll.Reset();
+        var zoomId = _zoom.Reset();
+        if (idleRequestId.HasValue)
+        {
+            _interactionState = ScrollingInteractionState.Idle;
+            _changeSource = ScrollChangeSource.Layout;
+        }
+        _scrollViewOwner?.CompleteOperations(scrollId, zoomId, scrollResult, zoomResult, enterIdle: idleRequestId.HasValue);
     }
 
     private void InterruptOperationsForTrackerRequest()

@@ -68,6 +68,10 @@ dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动
 
 `ScrollView` 为每个已接受的请求分配 `CorrelationId`，同一视图的滚动和缩放共用编号。视图已套用模板但合成器尚未就绪时，偏移和缩放仍即时写入，完成事件留在 Render 优先级。旧代码执行排队通知时直接结束当前操作，可能误报下一个请求已完成。现在由 `ScrollPresenter.Operations.cs` 同时匹配视图实例和编号，旧请求被替换或视图换绑后只报告一次 `Interrupted`。应用按发送者和编号关联完成事件即可。回退该文件会恢复提前通知，由 `ScrollOperationTests` 覆盖三个入口和重挂同号情况。
 
+### 拖动结束时继续导航（本轮授权）
+
+松手到达静止位置时，`StateChanged` 仍先于完成回调。以前在逐个通知后才清除本次请求，回调中的 `ZoomTo` 可能被旧请求判为中断，`ScrollTo` 也可能被标为布局变化。现在在通知前保存滚动与缩放的最终值、来源及编号并一并放弃旧请求的所有权。调用方可直接在 `StateChanged` 或 `ScrollCompleted` 中导航，已为绕过旧问题而延迟一帧的代码可去掉延迟。回退需一起还原 `ScrollView.Operations.cs` 与 `ScrollPresenter` 的结束处理。实测入口为 `NavigationDuringIdleDeliveryKeepsItsOwnResultAndSource`。
+
 ### 合成位置与内容对齐（本轮授权）
 
 原实现把所有物理滚动都当作由 tracker 负责对齐，合成时抵消了原生 `ScrollViewer` 已排好的居中、右对齐和底部对齐。现在 `ScrollViewerPresenter` 从排版读取未滚动的内容原点，溢出轴保留完整内容；绘制时只扣实时滚动距离。边距、边框、内边距和方向变化参与相同的布局。带缩放的 `ScrollView` 仍通过 tracker 范围对齐，逻辑滚动仍由子控件决定。

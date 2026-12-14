@@ -1743,15 +1743,16 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     void IInteractionTrackerOwner.IdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args)
     {
         _inertiaArgs = null;
-        SetInteractionState(ScrollingInteractionState.Idle);
         // Stopping a previous animation can enqueue idle before the next request is processed.
+        // Publish the state but leave the later request and its change source alone.
         if (args.RequestId > 0 && (args.RequestId < _scroll.RequestId || args.RequestId < _zoom.RequestId))
+        {
+            SetInteractionState(ScrollingInteractionState.Idle);
             return;
+        }
 
-        CompleteScrollOperation(_scroll.ResultOnIdle(args.RequestId));
-        CompleteZoomOperation(_zoom.ResultOnIdle(args.RequestId));
-        _changeSource = ScrollChangeSource.Layout;
-        Dispatcher.UIThread.Post(InvalidateArrange);
+        EndTrackerOperations(args.RequestId);
+        Dispatcher.Post(InvalidateArrange);
     }
 
     void IInteractionTrackerOwner.InertiaStateEntered(InteractionTracker sender, InteractionTrackerInertiaStateEnteredArgs args)

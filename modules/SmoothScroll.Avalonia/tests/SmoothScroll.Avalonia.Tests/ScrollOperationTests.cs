@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
+using SmoothScroll.Avalonia.Interaction;
 using SmoothScroll.Avalonia.Controls;
 
 namespace SmoothScroll.Avalonia.Tests;
@@ -8,6 +11,85 @@ namespace SmoothScroll.Avalonia.Tests;
 [Collection(nameof(TestApplication))]
 public sealed class ScrollOperationTests
 {
+    [AvaloniaFact]
+    public void InterruptingBothAxesReleasesBothBeforeNotifyingEither()
+    {
+        var view = new ScrollView();
+        var scrollId = view.BeginScrollOperation(default, new Vector(10, 10), false, ScrollChangeSource.User);
+        var zoomId = view.BeginZoomOperation(1, 2, null, false, ScrollChangeSource.User);
+        var next = ScrollView.NoCorrelationId;
+        var completed = new List<int>();
+        view.ScrollCompleted += (_, e) =>
+        {
+            completed.Add(e.CorrelationId);
+            Assert.False(view.IsZoomOperationActive(zoomId));
+            next = view.BeginZoomOperation(1, 3, null, false, ScrollChangeSource.Programmatic);
+        };
+        view.ZoomCompleted += (_, e) => completed.Add(e.CorrelationId);
+        view.InterruptOperations();
+
+        Assert.Equal([scrollId, zoomId], completed);
+        Assert.True(view.IsZoomOperationActive(next));
+        view.CompleteZoomOperation(next, ScrollingOperationResult.Completed);
+        Assert.Equal([scrollId, zoomId, next], completed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void NavigationDuringIdleDeliveryKeepsItsOwnResultAndSource(bool zoom, bool fromState)
+    {
+        using var host = new ScrollViewHost(new Size(320, 240), new Size(900, 800), view =>
+        {
+            view.IsZoomEnabled = true;
+            view.IsScrollInertiaEnabled = false;
+            view.GestureBindings[new ScrollGesture(ScrollInputGesture.MouseLeftDrag)] = ScrollGestureAction.Pan;
+        });
+        var view = host.View;
+        var results = new List<(int Id, ScrollingOperationResult Result)>();
+        var changes = new List<ScrollChangeSource>();
+        var nextId = ScrollView.NoCorrelationId;
+        var started = false;
+        void Navigate()
+        {
+            if (started) return;
+            started = true;
+            nextId = zoom ? view.ZoomTo(1.5, false) : view.ScrollTo(new Vector(170, 90), false);
+        }
+
+        view.ScrollCompleted += (_, e) =>
+        {
+            results.Add((e.CorrelationId, e.Result));
+            if (!fromState) Navigate();
+        };
+        view.ZoomCompleted += (_, e) => results.Add((e.CorrelationId, e.Result));
+        view.StateChanged += (_, _) =>
+        {
+            if (fromState && view.State == ScrollingInteractionState.Idle) Navigate();
+        };
+        view.ZoomChanged += (_, e) => { if (zoom && started) changes.Add(e.ChangeSource); };
+        view.ScrollChanged += (_, e) => { if (!zoom && started) changes.Add(e.ChangeSource); };
+
+        host.Window.MouseDown(new Point(200, 150), MouseButton.Left);
+        host.Window.MouseMove(new Point(160, 120), RawInputModifiers.LeftMouseButton);
+        host.Window.MouseMove(new Point(120, 100), RawInputModifiers.LeftMouseButton);
+        host.Render();
+        Assert.Equal(ScrollingInteractionState.Interaction, view.State);
+        host.Window.MouseUp(new Point(120, 100), MouseButton.Left);
+        host.Render();
+
+        Assert.True(nextId > 0);
+        Assert.Equal(2, results.Count);
+        Assert.NotEqual(nextId, results[0].Id);
+        Assert.Equal(ScrollingOperationResult.Completed, results[0].Result);
+        Assert.Equal((nextId, ScrollingOperationResult.Completed), results[1]);
+        Assert.Equal([ScrollChangeSource.Programmatic], changes);
+        if (zoom) Assert.Equal(1.5, view.ZoomFactor);
+        else Assert.Equal(new Vector(170, 90), view.Offset);
+    }
+
     [AvaloniaTheory]
     [InlineData("scroll", false)]
     [InlineData("offset", false)]

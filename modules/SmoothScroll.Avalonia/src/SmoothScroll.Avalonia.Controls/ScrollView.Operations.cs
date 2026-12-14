@@ -102,32 +102,31 @@ public sealed partial class ScrollView
     internal bool IsZoomOperationActive(int correlationId) =>
         _activeZoomOperation?.CorrelationId == correlationId;
 
-    internal void CompleteScrollOperation(int correlationId, ScrollingOperationResult result)
+    internal void CompleteScrollOperation(int correlationId, ScrollingOperationResult result) =>
+        CompleteOperations(scrollId: correlationId, scrollResult: result);
+
+    internal void CompleteZoomOperation(int correlationId, ScrollingOperationResult result) =>
+        CompleteOperations(zoomId: correlationId, zoomResult: result);
+
+    // StateChanged and either completion can immediately start navigation.
+    // Snapshot both axes and release their IDs before the first callback.
+    internal void CompleteOperations(
+        int scrollId = NoCorrelationId, int zoomId = NoCorrelationId,
+        ScrollingOperationResult scrollResult = ScrollingOperationResult.Completed,
+        ScrollingOperationResult zoomResult = ScrollingOperationResult.Completed,
+        bool enterIdle = false)
     {
-        if (TakeOperation(ref _activeScrollOperation, correlationId) is not { } operation)
-            return;
+        var scroll = TakeOperation(ref _activeScrollOperation, scrollId);
+        var zoom = TakeOperation(ref _activeZoomOperation, zoomId);
+        var offset = Offset;
+        var factor = ZoomFactor;
 
-        ScrollCompleted?.Invoke(
-            this,
-            new ScrollingScrollCompletedEventArgs(
-                operation.CorrelationId,
-                result,
-                Offset,
-                operation.Source));
-    }
-
-    internal void CompleteZoomOperation(int correlationId, ScrollingOperationResult result)
-    {
-        if (TakeOperation(ref _activeZoomOperation, correlationId) is not { } operation)
-            return;
-
-        ZoomCompleted?.Invoke(
-            this,
-            new ScrollingZoomCompletedEventArgs(
-                operation.CorrelationId,
-                result,
-                ZoomFactor,
-                operation.Source));
+        if (enterIdle)
+            UpdateInteractionState(ScrollingInteractionState.Idle);
+        if (scroll is not null)
+            ScrollCompleted?.Invoke(this, new(scrollId, scrollResult, offset, scroll.Source));
+        if (zoom is not null)
+            ZoomCompleted?.Invoke(this, new(zoomId, zoomResult, factor, zoom.Source));
     }
 
     private static ActiveOperation? TakeOperation(ref ActiveOperation? active, int correlationId)
@@ -137,15 +136,11 @@ public sealed partial class ScrollView
         return operation;
     }
 
-    internal void InterruptOperations()
-    {
-        CompleteScrollOperation(
+    internal void InterruptOperations() =>
+        CompleteOperations(
             _activeScrollOperation?.CorrelationId ?? NoCorrelationId,
-            ScrollingOperationResult.Interrupted);
-        CompleteZoomOperation(
             _activeZoomOperation?.CorrelationId ?? NoCorrelationId,
-            ScrollingOperationResult.Interrupted);
-    }
+            ScrollingOperationResult.Interrupted, ScrollingOperationResult.Interrupted);
 
     internal void UpdateInteractionState(ScrollingInteractionState state)
     {
