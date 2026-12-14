@@ -274,6 +274,69 @@ public sealed class TimeInputEditingTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public void ChangingClockFormatKeepsTheMinuteEditorInPlace(bool shared, bool side, bool vibrant)
+    {
+        var input = new TimeInput {
+            SelectedTime = new(14, 30), Is24Hour = false, Selection = TimeSelection.Minute,
+            Variant = vibrant ? TimePickerVariant.Vibrant : TimePickerVariant.Standard,
+            Toggle = side ? new Button() : null
+        };
+        if (shared) input.State = new TimePickerState(14, 30, false, TimeSelection.Minute);
+        var window = Show(input);
+        try
+        {
+            var field = Editor(input);
+            field.Text = "۷۵";
+            Flush(window);
+            field.SelectAll();
+            Assert.True(field.IsFocused);
+            foreach (var clock24 in new[] { true, false })
+            {
+                if (input.State is { } state) state.Is24Hour = clock24;
+                else input.Is24Hour = clock24;
+                Flush(window);
+                Assert.Same(field, Editor(input));
+                Assert.True(field.IsFocused);
+                Assert.Equal("۷۵", field.SelectedText);
+                Assert.False(input.IsInputValid);
+                var buttons = input.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
+                Assert.Equal(clock24 ? 0 : 2, buttons.Length);
+                if (!clock24) Assert.True(buttons[1].IsChecked);
+                if (input.Toggle is Button mode) Assert.Contains(mode, input.GetVisualDescendants());
+                var selector = input.GetVisualDescendants().OfType<TimeSelectorButton>().Single(s => s.IsEffectivelyVisible);
+                Assert.Equal(DateTimeStrings.FormatNumber(clock24 ? 14 : 2, 2), selector.Content);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false, "03", 15)]
+    [InlineData(true, false, "03", 15)]
+    [InlineData(false, true, "09", 9)]
+    [InlineData(true, true, "09", 9)]
+    public void PendingHourBelongsToTheFormatItWasTypedIn(bool shared, bool clock24, string digits, int expectedHour)
+    {
+        var input = new TimeInput { SelectedTime = new(14, 30), Is24Hour = clock24, TouchExplorationEnabled = true };
+        if (shared) input.State = new TimePickerState(14, 30, clock24);
+        var window = Show(input);
+        try
+        {
+            Editor(input).Text = digits;
+            input.Is24Hour = !clock24;
+            Flush(window);
+            Assert.Equal(new TimeOnly(expectedHour, 30), input.SelectedTime);
+            Assert.Equal(DateTimeStrings.FormatNumber(expectedHour, 2), Editor(input).Text);
+            Assert.True(input.IsInputValid);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void TemplateRebuildKeepsAPendingMinuteButANewerExternalMinuteWins()
     {

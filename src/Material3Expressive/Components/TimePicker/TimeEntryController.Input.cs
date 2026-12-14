@@ -181,9 +181,23 @@ internal sealed partial class TimeEntryController
         return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
     }
 
-    private void InputChanged(TextBox field, int index)
+    private void ChangeInputFormat()
     {
-        // A 12/24-hour or template switch can replace the field before its
+        // TextChanged is posted. Convert a pending hour with the format used
+        // when the user typed it, then present the absolute hour in the new format.
+        var draft = _drafts[0];
+        if (draft.Pending && _fields[0] is TextBox hour) InputChanged(hour, 0, !Is24Hour);
+        draft.IsValid = TimePickerState.IsValidHour(draft.Number, Is24Hour, IsPm);
+        var display = draft.IsValid ? HourForDisplay : draft.Number;
+        if (draft.Text is null || !TryParseInputNumber(draft.Text, out var previous) || previous != display)
+            draft.ResetText(display);
+        UpdatePeriods();
+        Update();
+    }
+
+    private void InputChanged(TextBox field, int index, bool? inputFormat24Hour = null)
+    {
+        // A state or template switch can replace the field before its
         // posted TextChanged event is delivered.
         if (_updating || _fields[index] != field) return;
         var draft = _drafts[index];
@@ -212,13 +226,14 @@ internal sealed partial class TimeEntryController
         {
             if (index == 0)
             {
-                int hour = number == 12 && IsPm ? 12 : number == 12 && !Is24Hour ? 0 : number + (!Is24Hour && IsPm ? 12 : 0);
+                var clock24 = inputFormat24Hour ?? Is24Hour;
+                int hour = number == 12 && IsPm ? 12 : number == 12 && !clock24 ? 0 : number + (!clock24 && IsPm ? 12 : 0);
                 draft.Number = hour;
-                draft.IsValid = TimePickerState.IsValidHour(hour, Is24Hour, IsPm);
-                if (_state is { } state) state.HourInput = hour;
+                draft.IsValid = TimePickerState.IsValidHour(hour, clock24, IsPm);
+                if (_state is { } state) state.SetHourInput(hour, clock24);
                 else if (draft.IsValid) SetHour(hour);
                 if (draft.IsValid && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
-                     || (!Is24Hour && number is >= 2 and <= 9 && text.Length >= old.Length)))
+                     || (!clock24 && number is >= 2 and <= 9 && text.Length >= old.Length)))
                 {
                     Select(TimeSelection.Minute);
                     _fields[1]?.Focus();
