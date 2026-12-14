@@ -91,6 +91,8 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
     static AnimatedVisibility()
     {
+        // Only the size effect or an explicit viewport should clip a sliding layer.
+        ClipToBoundsProperty.OverrideDefaultValue<AnimatedVisibility>(false);
         HorizontalContentAlignmentProperty.OverrideDefaultValue<AnimatedVisibility>(HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<AnimatedVisibility>(VerticalAlignment.Stretch);
         TemplateProperty.OverrideDefaultValue<AnimatedVisibility>(new FuncControlTemplate<AnimatedVisibility>((host, names) => {

@@ -532,6 +532,22 @@ public class AnimatedVisibilityTest
     });
 
     [Fact]
+    public Task ASlideOnlyClipsWhenTheHostExplicitlyRequestsIt() => OnUi(() =>
+    {
+        var host = Host();
+        host.Exit = new SlideOutHorizontally { TargetOffsetRatio = 1, Spec = Tween<Vector>() };
+        using var f = new Fixture(host);
+        host.Visible = false;
+        f.Step(16);
+        f.Step(50);
+        Assert.False(host.ClipToBounds);
+        Assert.False(Layer(host).ClipToBounds);
+        host.ClipToBounds = true;
+        f.Finish();
+        Assert.True(host.ClipToBounds);
+    });
+
+    [Fact]
     public Task ShrinkChangesLayoutWithoutRemeasuringContentAtAnimatedWidth() => OnUi(() =>
     {
         var child = new RecordingControl();

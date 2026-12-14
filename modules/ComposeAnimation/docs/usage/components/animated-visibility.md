@@ -82,6 +82,12 @@ XAML 中的动画规格别名：`DoubleTweenSpec`、`VectorTweenSpec`、`SizeTwe
 
 轴向滑动的默认比例 `-0.5` 与 Compose 一致，只移动半个宽／高。需要完整滑出时，显式设置 `InitialOffsetRatio` / `TargetOffsetRatio` 为 `-1` 或 `1`，并按场景给外层视口设置 `ClipToBounds`。`ExpandIn` 同时改变宽高；`ExpandHorizontally` 保持高度，`ExpandVertically` 保持宽度。
 
+**本轮授权的视口裁剪。** 过去继承的 `TemplatedControl.ClipToBounds=true` 会把平移截断在内容宽度处，
+即使没有尺寸动画也如此。固定 `EnterExitTransition.kt` 只在尺寸效果要求时启用内部裁剪。
+现在 `AnimatedVisibility` 默认允许溢出，保留展开和收缩自己的 `Clip` 选项。
+依赖旧边界时显式设置 `ClipToBounds="True"`，或在外层视口裁剪。回退可恢复宿主的继承默认值。
+
+
 ### AnimateEnterExit
 
 `Decorator` 子类，参与最近的 `AnimatedVisibility`（或 `AnimatedContent` slot）的完成过程。

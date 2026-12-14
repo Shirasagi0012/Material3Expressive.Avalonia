@@ -154,6 +154,24 @@ public class AnimatedContentTest
     });
 
     [Fact]
+    public Task SizeTransform_CanOptOutOfClippingAtEveryLayer() => OnUi(() =>
+    {
+        var host = Host();
+        host.Content = new Border { Width = 100, Height = 80 };
+        host.ContentTransform = LinearFade(exitMs: 200, size: new SizeTransform { Clip = false, Spec = Tween<Size>(200) });
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = new Border { Width = 40, Height = 40 };
+        f.Step(16);
+        f.Step(100);
+        Assert.False(SizeBox(host).ClipToBounds);
+        Assert.False(host.ClipToBounds);
+        host.ClipToBounds = true;
+        f.Finish();
+        Assert.True(host.ClipToBounds);
+    });
+
+    [Fact]
     public Task SizeTransform_Clip_OnStretchedFixedHost() => OnUi(() =>
     {
         var host = Host();

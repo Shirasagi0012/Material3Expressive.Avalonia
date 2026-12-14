@@ -81,6 +81,12 @@ public partial class MainWindow : Window
 
 `SizeTransform`（sealed）：`Clip`（默认 `true`，尺寸动画期间裁剪到容器）、`Spec`、`CreateSpec`（`Func<Size, Size, IFiniteAnimationSpec<Size>>?`，按起止尺寸动态选 spec，优先于 `Spec`）、`CreateDefault()`。默认 spec 是裁剪的中低刚度弹簧（`SpringSpec<Size>(stiffness: Spring.StiffnessMediumLow)`）。
 
+**本轮授权的视口裁剪。** 之前继承的 `TemplatedControl.ClipToBounds=true` 还会在最外层截断内容，
+令 `SizeTransform.Clip=false` 在紧贴内容的容器中失效。按固定 `AnimatedContent.kt`，
+现在由尺寸动画管理尺寸框的裁剪，外层默认允许溢出。此变化也影响 `Crossfade`。
+希望保留旧边界的应用给宿主显式设置 `ClipToBounds="True"`。回退可恢复宿主的继承默认值。
+
+
 ### Crossfade
 
 `Crossfade : AnimatedContent`：新旧内容同时淡入淡出，无容器尺寸动画（尺寸取存活槽位最大值，退出槽位移除后一步到位）。在其上设置 `ContentTransform`/`TransitionSpec` **无效**。

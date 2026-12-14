@@ -76,6 +76,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
 
     static AnimatedContent()
     {
+        // Only the size effect or an explicit viewport should clip a sliding layer.
+        ClipToBoundsProperty.OverrideDefaultValue<AnimatedContent>(false);
         HorizontalContentAlignmentProperty.OverrideDefaultValue<AnimatedContent>(Avalonia.Layout.HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<AnimatedContent>(Avalonia.Layout.VerticalAlignment.Stretch);
         TemplateProperty.OverrideDefaultValue<AnimatedContent>(new FuncControlTemplate<AnimatedContent>((host, names) =>
