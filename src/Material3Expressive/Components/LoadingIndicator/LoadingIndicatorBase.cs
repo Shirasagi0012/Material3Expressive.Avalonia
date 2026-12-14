@@ -79,7 +79,7 @@ public abstract class LoadingIndicatorBase : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Loading indicator");
+        _attachScope = AnimationScope.CreateAttachment(this, "Loading indicator");
         RestartMode();
     }
 

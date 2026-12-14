@@ -96,7 +96,7 @@ public abstract class ProgressIndicator : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Progress indicator");
+        _attachScope = AnimationScope.CreateAttachment(this, "Progress indicator");
         StartIndeterminate();
         if (Wavy && !Circular) StartOffset();
     }

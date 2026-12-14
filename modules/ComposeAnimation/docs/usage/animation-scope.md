@@ -58,6 +58,8 @@ AnimationScope.AddScopeChangedHandler(button, (_, e) =>
 若控件在每次进入视觉树时重新创建动效，离开时立即停掉，用 `CreateAttachment`。
 移动到另一个容器时，旧的挂载在卸载事件结束，新挂载跟随目标窗口的时钟。
 这也适用于目标窗口已经接收控件、旧窗口还没有排空的情况。
+第一次启动就读取目标父级的倍率与无限动画策略，避免旧父级禁止播放时新动效永远无法启动。
+普通 `Get` 在帧前排空前仍返回原作用域。
 
 ```csharp
 // 在挂载回调里创建，字段类型为 AnimationChildScope?

@@ -305,10 +305,23 @@ public class AnimationScope : FrameScope
             throw new InvalidOperationException("Animation attachments require a Visual with a TopLevel.");
         var environment = Resolve(top);
         environment.VerifyActive();
-        var owner = Get(control);
-        // A move between windows can still expose the previous Get scope. Never
-        // subscribe a new attachment to a clock belonging to the previous window.
-        var parent = ReferenceEquals(owner._root, environment._root) ? owner : environment;
+        // A Get scope remains usable until the drain, but a new mount must
+        // already observe the destination's policy on its very first launch.
+        // Skip any part of the old chain that is about to be replaced. Do not
+        // rebuild it synchronously or change the timing of existing tasks.
+        var parent = Get(control);
+        for (var scope = parent; scope._kind == Kind.Owned;)
+        {
+            var next = scope._isStale ? ResolveParent(scope.Host) : scope._parent;
+            if (next is null || next._ending)
+            {
+                parent = environment;
+                break;
+            }
+            if (!ReferenceEquals(next, scope._parent)) parent = next;
+            scope = next;
+        }
+        if (!ReferenceEquals(parent._root, environment._root)) parent = environment;
         return new AnimationChildScope(control, parent, label, attachment: true);
     }
 

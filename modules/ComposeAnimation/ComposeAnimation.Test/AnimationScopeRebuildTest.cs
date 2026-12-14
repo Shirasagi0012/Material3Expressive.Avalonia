@@ -74,6 +74,10 @@ public sealed class AnimationScopeRebuildTest
             using var attachment = AnimationScope.CreateAttachment(leaf);
             using var ordinary = AnimationScope.Get(leaf).CreateChild();
             using var effect = attachment.CreateChild();
+            // The first launch can consult policy before either the frame or
+            // the dispatcher fallback has a chance to rebuild the Get owner.
+            Assert.Same(destination.InfiniteAnimationPolicy, effect.InfiniteAnimationPolicy);
+            Assert.Equal(3, effect.DurationScale);
             effect.ScheduleFrameCommit(() => commits.Add(1));
             ordinary.ScheduleFrameCommit(() => commits.Add(2));
             Assert.Same(owner, AnimationScope.Get(leaf));

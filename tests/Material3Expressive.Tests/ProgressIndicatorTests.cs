@@ -18,6 +18,25 @@ namespace Material3Expressive.Tests;
 
 public sealed class ProgressIndicatorTests
 {
+    [AvaloniaTheory]
+    [InlineData("circular")]
+    [InlineData("circular-wavy")]
+    public void RotationContinuesOnTheNewParentAndStopsWithTheMount(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var indicator = Create(kind);
+        indicator.IsIndeterminate = true;
+        var window = clock.ShowAfterMove(indicator);
+        try
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(400));
+            Assert.True(indicator.GlobalRotation > 0);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     static ProgressIndicator Create(string kind) => kind switch
     { "linear" => new LinearProgressIndicator(), "circular" => new CircularProgressIndicator(),
         "linear-wavy" => new LinearWavyProgressIndicator(), _ => new CircularWavyProgressIndicator() };
