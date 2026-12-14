@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Material3Expressive.Components;
 using Xunit;
@@ -57,6 +59,32 @@ public class MaterialTextBlockTests
         Assert.Equal(120, block.DesiredSize.Height);
         Assert.Equal(72, result!.Size.Height);
         Assert.Equal(1, result.LineCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, 42)]
+    [InlineData(2, 48)]
+    public void MinimumLinesAreRoundedOnceAtFractionalScale(double padding, int expectedPixels)
+    {
+        const double scale = 1.3;
+        var block = new MaterialTextBlock
+        {
+            Text = "x", FontSize = 12, LineHeight = 16, MinLines = 2,
+            Padding = new Thickness(padding), VerticalAlignment = VerticalAlignment.Center
+        };
+        MaterialTextLayoutEventArgs? result = null;
+        block.TextLayoutChanged += (_, e) => result = e;
+        var window = new Window { Width = 160, Height = 100, Content = new Grid { Children = { block } } };
+        window.SetRenderScaling(scale);
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            // 2 × 16 DIP × 1.3 rounds to 42 px before adding the rounded padding.
+            Assert.Equal(expectedPixels, block.Bounds.Height * scale, 6);
+            Assert.Equal(42, result!.Size.Height * scale, 6);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaTheory]

@@ -262,7 +262,8 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
         if (MinLines == 1) return size;
 
         // Both samples use the paragraph's base style, independently of the actual text and spans.
-        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        var layoutScale = LayoutHelper.GetLayoutScale(this);
+        var scale = (float)layoutScale;
         var style = new MetricsStyle(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
             FontSize, LineHeight, LineSpacing, LetterSpacing, FontFeatures, FlowDirection, scale);
         if (_metricsStyle != style)
@@ -279,8 +280,9 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
             _metricsStyle = style;
         }
         var pixels = Math.Clamp(MathF.Floor(_firstLine + _lineIncrement * (MinLines - 1) + .5f), 0, int.MaxValue);
-        var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, scale) : Padding;
-        var height = Math.Min(availableSize.Height, pixels / scale + padding.Top + padding.Bottom);
+        // A float conversion back to DIP can make layout round up again (42 px at 130%).
+        var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, layoutScale) : Padding;
+        var height = Math.Min(availableSize.Height, pixels / layoutScale + padding.Top + padding.Bottom);
         return new Size(size.Width, Math.Max(size.Height, height));
     }
 }
