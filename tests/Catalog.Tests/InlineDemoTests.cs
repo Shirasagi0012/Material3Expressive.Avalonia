@@ -53,18 +53,42 @@ public sealed class InlineDemoTests
             Click(window, "Toggle hover preview");
             Click(window, "Hold / release hover");
 
-            Assert.IsType<MaterialInteractionEvent.HoverEnter>(Assert.Single(fabEvents));
+            // Hoverable.kt updateInteractionSource ends the active hover on the old source.
+            CheckPair(fabEvents);
             CheckPair(selectionEvents);
             CheckPair(replacement);
-
-            static void CheckPair(List<MaterialInteractionEvent> events)
-            {
-                Assert.Equal(2, events.Count);
-                var start = Assert.IsType<MaterialInteractionEvent.HoverEnter>(events[0]);
-                Assert.Same(start, Assert.IsType<MaterialInteractionEvent.HoverExit>(events[1]).Start);
-            }
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Detaching_an_active_hover_preview_completes_each_original_source_once()
+    {
+        var window = new MainWindow();
+        var selectionEvents = new List<MaterialInteractionEvent>();
+        var fabEvents = new List<MaterialInteractionEvent>();
+        try
+        {
+            window.Show();
+            var fab = window.FindControl<FloatingActionButton>("DemoElevationFab")!;
+            var selection = (MaterialInteractionSource)window.Resources["SelectionPreviewSource"]!;
+            selection.Interaction += selectionEvents.Add;
+            fab.InteractionSource!.Interaction += fabEvents.Add;
+            Click(window, "Toggle hover preview");
+            Click(window, "Hold / release hover");
+            Assert.Single(selectionEvents);
+            Assert.Single(fabEvents);
+        }
+        finally { window.Close(); }
+        CheckPair(selectionEvents);
+        CheckPair(fabEvents);
+    }
+
+    private static void CheckPair(List<MaterialInteractionEvent> events)
+    {
+        Assert.Equal(2, events.Count);
+        var start = Assert.IsType<MaterialInteractionEvent.HoverEnter>(events[0]);
+        Assert.Same(start, Assert.IsType<MaterialInteractionEvent.HoverExit>(events[1]).Start);
     }
 
     [AvaloniaFact]

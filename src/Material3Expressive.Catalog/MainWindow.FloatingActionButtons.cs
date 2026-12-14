@@ -1,24 +1,23 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Catalog;
 
 public partial class MainWindow
 {
-    private MaterialInteractionEvent.HoverEnter? _fabElevationHover;
+    private readonly HoverPreview _fabHover;
 
     private void OnFabElevationHover(object? sender, RoutedEventArgs e) =>
-        ToggleHover(DemoElevationFab.InteractionSource!, ref _fabElevationHover);
+        _fabHover.Toggle(DemoElevationFab.InteractionSource!);
 
     private void OnFabElevationChange(object? sender, RoutedEventArgs e)
         => DemoElevationFab.Elevation = new(6, 6, 6, DemoElevationFab.Elevation?.Hovered == 16 ? 8 : 16);
 
     private void OnFabElevationSourceChange(object? sender, RoutedEventArgs e)
     {
+        _fabHover.End();
         DemoElevationFab.InteractionSource = new();
-        _fabElevationHover = null;
     }
 
     private void OnToggleExtendedFab(object? sender, RoutedEventArgs e) => DemoExtendedFab.Expanded = !DemoExtendedFab.Expanded;

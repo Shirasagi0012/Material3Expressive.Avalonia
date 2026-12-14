@@ -14,6 +14,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _fabHover = new(DemoElevationFab);
+        _selectionHover = new(this);
         InitializeScaffold();
         InitializeRailDiagnostics();
     }
@@ -30,20 +32,10 @@ public partial class MainWindow : Window
         return 14;
     });
 
-    private MaterialInteractionEvent.HoverEnter? _selectionPreviewHover;
+    private readonly HoverPreview _selectionHover;
 
     private void OnSelectionHoverPreview(object? sender, RoutedEventArgs e) =>
-        ToggleHover((MaterialInteractionSource)Resources["SelectionPreviewSource"]!, ref _selectionPreviewHover);
-
-    private static void ToggleHover(MaterialInteractionSource source, ref MaterialInteractionEvent.HoverEnter? active)
-    {
-        if (active is { } hover)
-        {
-            source.Emit(new MaterialInteractionEvent.HoverExit(hover));
-            active = null;
-        }
-        else source.Emit(active = new MaterialInteractionEvent.HoverEnter());
-    }
+        _selectionHover.Toggle((MaterialInteractionSource)Resources["SelectionPreviewSource"]!);
 
     private void OnIconCheckedChange(object? sender, IconCheckedChangeEventArgs e) => ((IconToggleButton)sender!).IsChecked = e.Value;
 
