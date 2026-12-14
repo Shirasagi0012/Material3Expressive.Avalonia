@@ -454,3 +454,7 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 本轮授权修复校验后模板名称绑定停止更新的问题。继承默认主题的模板无需修改。
 设置 `AutomationProperties.Name` 和 `HelpText` 可覆盖默认字符串，清除覆盖会恢复当前标签或提示。
 自定义主题如未继承 MaterialTextFieldBaseTheme，可直接绑定这两项。回退可撤销自动化绑定提交。
+
+### 渐变光标（本轮授权）
+
+状态式与安全输入框的 `CaretBrush` 若为渐变，色标现在按整个编辑区定位。单行按第一行的可视底部计算，多行移动时沿同一渐变取色。纯色光标保持原样。如果应用为每一行单独修正过渐变长度，可移除这项补偿。

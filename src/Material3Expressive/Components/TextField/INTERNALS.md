@@ -465,3 +465,7 @@ EffectiveValue.SetAndRaise 时先 UpdateValueEntry，再比较值的优先级。
 旧条目，即使最后显示的仍是模板值。普通框触发错误后更换模板名称可复现卡在旧名称。
 现在主题长期绑定字符串标签、辅助和错误内容，布局不再拥有自动化订阅。
 `EditorTemplateNameRemainsLiveAcrossValidation` 覆盖带标签、无标签、重新赋值和移除覆盖。
+
+### 渐变光标（本轮授权）
+
+固定 Core 的 TextFieldCursor.kt 与 TextFieldCoreModifier.desktop.kt 最终都把整块 DrawScope.size 传给 CanvasDrawScope.drawLine 的画刷。Avalonia 12.1.5 的 DrawingContextImpl.DrawLine 只给出端点构成的矩形，竖线宽度为零，跨行也会重启渐变。现在仅对渐变用光标矩形裁剪编辑区填充，单行与 TextFieldLayout 共用 ParagraphLine.LineEdges。Roboto 45sp、4 倍下标准时间输入的段落高 208 像素，视口高 207，90% 截止线落在 186.3。跨行和截止线分别由 TextFieldEditingPaintTests 及 TimeInputEditingTests 验证。回退为原 DrawLine 会恢复单行多出的 4 个像素和逐行重复。

@@ -388,6 +388,34 @@ public sealed class TimeInputEditingTests
     }
 
     [AvaloniaFact]
+    public void TimeGradientUsesTheVisibleLineAndNotTheRoundedParagraphHeight()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            window.SetRenderScaling(4);
+            var editor = Editor(input);
+            editor.CaretBlinkInterval = TimeSpan.Zero;
+            var presenter = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
+            presenter.ShowCaret();
+            Flush(window);
+            var slot = editor.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Editor");
+            Assert.Equal(207, slot.Bounds.Height * 4);
+            Assert.Equal(208, presenter.TextLayout.Height * 4);
+            var origin = presenter.TranslatePoint(presenter.CursorRectangle.TopLeft, window)!.Value;
+            var x = (int)Math.Round(origin.X * 4);
+            var y = (int)Math.Round(origin.Y * 4);
+            // At 90% of 207 px the last painted pixel centre is 185.5.
+            using var frame = window.CaptureRenderedFrame()!;
+            var center = RenderedPixels.PixelAt(frame, x, y + 100);
+            Assert.Equal(center, RenderedPixels.PixelAt(frame, x, y + 185));
+            Assert.NotEqual(center, RenderedPixels.PixelAt(frame, x, y + 186));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void TimeAutomationReplacementPlacesTheCaretAtTheEndAndRejectsInvalidText()
     {
         var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false, Selection = TimeSelection.Minute };

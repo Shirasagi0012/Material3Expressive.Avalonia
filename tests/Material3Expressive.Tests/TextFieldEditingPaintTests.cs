@@ -145,6 +145,48 @@ public class TextFieldEditingPaintTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void GradientCursorUsesTheEditorCanvasAcrossLines()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new StateTextField
+        {
+            EditingState = new("ab\ncd"),
+            CaretBlinkInterval = TimeSpan.Zero,
+            CaretBrush = new LinearGradientBrush
+            {
+                StartPoint = RelativePoint.TopLeft,
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = [new(Colors.Red, 0), new(Colors.Red, .5), new(Colors.Blue, .5), new(Colors.Blue, 1)]
+            }
+        };
+        var window = DialogTests.Show(field, 136, width: 320);
+        try
+        {
+            window.SetRenderScaling(2);
+            field.Focus();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            foreach (var index in new[] { 2, 5 })
+            {
+                field.EditingState.Edit(b => b.Selection = new(index, index));
+                presenter.ShowCaret();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Equal(2, presenter.TextLayout.TextLines.Count);
+                var caret = presenter.CursorRectangle;
+                var point = presenter.TranslatePoint(caret.TopLeft, window)!.Value;
+                var x = (int)Math.Round(point.X * 2);
+                var y = (int)Math.Round(point.Y * 2);
+                using var frame = window.CaptureRenderedFrame()!;
+                var color = index == 2 ? (255, 0, 0) : (0, 0, 255);
+                Assert.Equal(color, RenderedPixels.PixelAt(frame, x, y + 4));
+                Assert.Equal(color, RenderedPixels.PixelAt(frame, x, y + (int)(caret.Height * 2) - 4));
+                Assert.NotEqual(color, RenderedPixels.PixelAt(frame, x + 2, y + 4));
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
