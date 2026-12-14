@@ -98,7 +98,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
 
     // Compose focus search can request the next grid line just outside the viewport.
     // Place that line before focusing its child so normal nearest-edge relocation applies.
-    internal Control RowForDirectionalFocus(int index)
+    protected Control RowForDirectionalFocus(int index)
     {
         if (_realized.TryGetValue(index, out var existing)) return existing;
         if (index != _index - 1 && index != _lastVisible + 1)

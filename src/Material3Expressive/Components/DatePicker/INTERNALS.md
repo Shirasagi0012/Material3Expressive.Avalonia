@@ -75,7 +75,7 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 
 年份键盘路径按固定 `YearPicker` / `MonthsNavigation` 补齐：打开时定位当前年份，年份的 Shift+Tab 返回月份标题，Tab 通过 divider 之后的焦点位置离开网格；反向进入 divider 时优先回到可见的当前年份。Avalonia 的 `Focus`、`TryMoveFocus` 与 `FindNextElementOptions.FocusedElement` 对应 FocusRequester / FocusManager，不给每个年份建立额外状态对象。初始定位按三列年份计算，见下方年份网格说明。
 日期首尾键盘规则按固定 `dayOnKeyEvent` 的 first/last selectable date 路径移植：先处理首日 Shift+Tab / 尾日 Tab，滚动期间吞掉其余首尾按键；左右移动跳过禁选项，跨月等待月份动画完成再聚焦。年份选择使用立即定位并取消旧月份动画，避免新年份被旧动画写回。
-`DateKeyboardTests` 覆盖 LTR/RTL 的年份进入、方向移动、正反 Tab、Enter 选择、禁选日期跳过和键盘跨月，以及年份选择取消尚未完成的月份动画。年份列表超出视口的二维焦点搜索尚未逐项双端验证。
+`DateKeyboardTests` 覆盖 LTR/RTL 的年份进入、方向移动、正反 Tab、Enter 选择、禁选日期跳过和键盘跨月，以及年份选择取消尚未完成的月份动画。年份列表的视口内外查找见下文。
 
 本轮授权按固定两仓 `dayOnKeyEvent / goToMonth` 调整跨月请求。单日与范围只从正在显示或因焦点保留的容器取日期按钮。
 原弱引用列表会在月份回收后继续写入仍被外部持有的按钮。格式更新也改由当前容器提供标题与日期。
@@ -90,10 +90,18 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 本地在这两种情况下都完整显示可选日所在的月份，以免标题与将提交的日期错位。
 `DateDayNavigationTests` 验证日期、标题、滚动归零、确认选择、抢焦点和全部不可选的出口。
 
-年份方向键沿用维护者确认的 AndroidX 二维焦点导航，由 Avalonia `TryMoveFocus` 执行。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。本轮授权保留两仓 YearPicker 的自动 requestFocus 意图和正常桌面键盘路径。
+年份方向键采用 AndroidX 二维焦点导航。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。本轮授权保留两仓 YearPicker 的自动 requestFocus 意图和正常桌面键盘路径。
 `date-keyboard.year-grid` 实测鼠标打开时，固定 Core 在 years-open 未聚焦任何年份，本地聚焦 2024。
 显式聚焦后双方均为 2024，后续方向键、Tab 和 Enter 在固定参考中未移动年份或选中月份。
 本地可移入 2025、正反向离开并用 Enter 选择，故不能宣称两端选择时间线相同。
+
+本轮授权把年份的行、选中更新、焦点与可见范围交给 [DateYearGrid](DateYearGrid.cs)。
+视口内与轮播共用 [候选比较](../../Foundation/Input/LazyLayoutFocus.cs)。456 DIP 宽时从 2023 向下，
+若 2026 与 2027 禁选，较远的同列 2029 比斜对角 2028 更近。需要新行时，按固定
+`LazyGridBeyondBoundsState` 以平均行高计算每屏行数，按年份逐项扩展。向下先遇到下一行的首项，
+向上先遇到上一行的末项。新增不超过每屏行数的两倍。12 个禁选项能耗尽默认 335 DIP 网格的查找范围。
+`date-year-grid.focus.*` 单独调用真实 Core FocusManager，桌面端按方向键。
+51 个样本的焦点年份相同，向下新行的滚动终点有 0.75 至 1 DIP 偏差。原生按键差异仍由前一组用例保留。
 
 本轮纠正焦点回滚。月份菜单按 Tab 时优先聚焦视口内的显示年份，离屏或禁用时从相应一端选靠近入口的可用项。
 不再强制回滚到原年份，也不把焦点交给被盖住的日期。完全禁用时仍可 Tab 离开。
