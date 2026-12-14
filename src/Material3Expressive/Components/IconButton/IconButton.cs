@@ -57,12 +57,14 @@ public class IconButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        (_source ??= new(this, InteractionSourceProperty, ChangeSource)).Attach();
+        (_source ??= new(this, InteractionSourceProperty, ReceiveInteraction, SourceReplaced)).Attach();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _source?.Detach();
+        _presses.Clear();
+        SourceIsPressed = false;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -80,23 +82,11 @@ public class IconButton : Button
             PseudoClasses.Set(":has-custom-content", Content is not null || ContentTemplate is not null);
     }
 
-    private void ChangeSource(MaterialInteractionSource? previous, MaterialInteractionSource? source)
+    private void SourceReplaced(MaterialInteractionController controller)
     {
-        var replacing = previous is not null;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        // Let the existing shape collector see the native cancellation before
-        // disconnecting it. Its remembered bool survives replacement only.
-        controller.ConnectSource(null);
-        if (previous is not null) previous.Interaction -= ReceiveInteraction;
+        // The press collector restarts, its remembered boolean and shape survive.
         _presses.Clear();
-        if (source is null)
-        {
-            SourceIsPressed = false;
-            return;
-        }
-        source.Interaction += ReceiveInteraction;
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication(preserveSurfaceMotion: true);
+        controller.ResetSourceIndication(preserveSurfaceMotion: true);
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)

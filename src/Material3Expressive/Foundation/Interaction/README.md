@@ -124,3 +124,11 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ```
 
 AlignmentLineOffset 的 X/Y 是父级可读取的左/上对齐线，首次生效前为 null。对子树调用 MaterialInteractiveSize.TryGetAlignmentLines 可以在布局后读取各个已提供线的最小位置。CardColumn.SetAlignBy(item, _ => item.AlignmentLineOffset?.X) 可按内容的视觉起点对齐项目。受紧约束时，相应布局位置按物理像素修正；具有固定 Width 的原生控件可能向外溢出。
+
+## 运行中更换交互源（本轮授权）
+
+普通按钮、ToggleButton、SplitButton 两个动作区、可点击 Card 和 Chip 现在与 IconButton、FAB 一样，在挂载时就连接 `InteractionSource`。已连接的控件改写属性后，订阅在帧末切换。这也适用于清空属性，切回内部源。控件发出的原生按压、焦点和悬停仍由旧源配对结束。卸载或退出可点击模式立即退订，未提交的换源失效。原生点击、命令、选中值与自动化的时机不变。
+
+以前设置新来源后可以立即向它发布交互。现在先在挂载前配置，或把更改与后续输入分开。外部开始事件应先由调用方在旧来源结束。需要换绑时，等首次帧提交后再向新来源发送事件。不要仅用 `Dispatcher.Post` 判断动画帧已经提交。
+
+只需要转移反馈的调用方可保留原来源并修改订阅者，无需在换源前后发送同一个事件。旧版本若要兼容此时序，也可以按上面的方法推迟发送。组件间有意保留的状态区别与回退见[共享决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。

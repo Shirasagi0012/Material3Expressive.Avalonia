@@ -55,12 +55,21 @@ class ChipCases {
             val outside=Offset(8f,8f)
             sample("initial")
             when(config.action) {
-                "source-drag","source-press","source-replace","source-disable" -> {
+                "source-drag","source-press","source-replace","source-between-frames","source-disable" -> {
                     val source=scene.source
                     val start:Interaction=if(config.action=="source-drag") DragInteraction.Start() else PressInteraction.Press(Offset(12f,12f)*ComposeHost.RenderScale.toFloat())
                     fun end(value:Interaction):Interaction=if(value is DragInteraction.Start) DragInteraction.Stop(value) else PressInteraction.Release(value as PressInteraction.Press)
                     mutate(1000,"start"){source.tryEmit(start)};times(16000,32000,64000)
                     when(config.action) {
+                        "source-between-frames" -> {
+                            val replacement = MutableInteractionSource()
+                            mutate(65000, "replace-and-emit") {
+                                scene.source = replacement
+                                source.tryEmit(end(start))
+                                replacement.tryEmit(HoverInteraction.Enter())
+                            }
+                            times(80000, 160000, 400000, 800000)
+                        }
                         "source-replace" -> {
                             val replacement=MutableInteractionSource();val hover=HoverInteraction.Enter()
                             mutate(65000,"replace"){scene.source=replacement}

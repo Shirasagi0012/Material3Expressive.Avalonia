@@ -22,11 +22,9 @@ internal sealed class ButtonInteraction : IDisposable
         AvaloniaProperty.RegisterAttached<Button, InteractionState?>("ElevationInteraction", typeof(ButtonInteraction));
 
     private readonly Button _owner;
-    private readonly MaterialInteractionController _controller;
-    private readonly MaterialInteractionSource _localSource = new();
+    private readonly FrameInteractionSource _source;
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
     private readonly List<MaterialInteractionEvent> _elevationInteractions = [];
-    private MaterialInteractionSource? _source;
     private bool _collectPresses;
 
     private readonly MaterialSurface? _surface;
@@ -41,11 +39,11 @@ internal sealed class ButtonInteraction : IDisposable
             surface.CommitCheckedOverlay(toggle.IsChecked == true);
             toggle.AddHandler(ToggleButton.IsCheckedChangedEvent, CheckedChanged, handledEventsToo: true);
         }
-        _controller = MaterialInteraction.GetOrCreate(owner);
+        _source = new(owner, MaterialButton.InteractionSourceProperty, ReceiveInteraction, SourceReplaced);
         owner.SetValue(ElevationInteractionProperty, InteractionState.None);
         UpdateShapeCollection();
         owner.PropertyChanged += OwnerChanged;
-        ConnectSource();
+        _source.Attach();
     }
 
     // Avalonia raises IsCheckedChanged before refreshing bindings. Keep the native
@@ -72,7 +70,7 @@ internal sealed class ButtonInteraction : IDisposable
 
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == MaterialButton.InteractionSourceProperty) ConnectSource();
+        if (e.Property == MaterialButton.InteractionSourceProperty) _source.Update();
         if (e.Property == MaterialButton.PressedCornerRadiusProperty || e.Property == MaterialButton.ShapeProperty
             || e.Property == MaterialButton.PressedShapeProperty) UpdateShapeCollection();
     }
@@ -87,22 +85,11 @@ internal sealed class ButtonInteraction : IDisposable
         SetIsPressed(_owner, false);
     }
 
-    private void ConnectSource()
+    private void SourceReplaced(MaterialInteractionController controller)
     {
-        var source = MaterialButton.GetInteractionSource(_owner) ?? _localSource;
-        if (ReferenceEquals(_source, source)) return;
-        var replacing = _source is not null;
-        var cancelsNativePress = replacing && _owner.IsPressed;
-        _controller.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = source;
-        // collectIsPressedAsState remembers the bool, but its list is inside LaunchedEffect.
-        // Elevation's list is remembered outside that effect and survives source replacement.
+        // Elevation remembers all starts, while the shape retains the last pressed value.
         _presses.Clear();
-        source.Interaction += ReceiveInteraction;
-        _controller.ConnectSource(source);
-        if (replacing) _controller.ResetSourceIndication(preserveSurfaceMotion: true);
-        if (cancelsNativePress) _controller.NotifyInteractionChanged(deferShape: true);
+        controller.ResetSourceIndication(preserveSurfaceMotion: true);
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
@@ -122,9 +109,7 @@ internal sealed class ButtonInteraction : IDisposable
             toggle.RemoveHandler(ToggleButton.IsCheckedChangedEvent, CheckedChanged);
         ReleaseSelection();
         if (_owner is ToggleButton) _surface?.CommitCheckedOverlay(null);
-        _controller.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = null;
+        _source.Detach();
         _presses.Clear();
         _elevationInteractions.Clear();
         SetIsPressed(_owner, false);

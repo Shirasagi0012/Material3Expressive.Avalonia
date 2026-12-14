@@ -81,8 +81,7 @@ public abstract partial class Chip : Button
     private Task? _elevationTask;
     private IDisposable? _elevationBinding;
     private IDisposable? _compositionCommit;
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
+    private FrameInteractionSource? _source;
     private readonly List<MaterialInteractionEvent> _elevationInteractions = [];
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
     private bool _sourcePressed;
@@ -111,16 +110,14 @@ public abstract partial class Chip : Button
     {
         base.OnAttachedToVisualTree(e);
         _attachScope = AnimationScope.Get(this).CreateChild("Chip");
-        ConnectSource();
+        (_source ??= new(this, InteractionSourceProperty, ReceiveInteraction, SourceReplaced)).Attach();
         InitializeMotion();
         Refresh();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = null;
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
+        _source?.Detach();
         _elevationInteractions.Clear(); _presses.Clear(); _sourcePressed = false;
         DisposeMotion();
         _lastElevationInteraction = InteractionState.None;
@@ -160,7 +157,7 @@ public abstract partial class Chip : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty) _source?.Update();
         if (change.Property == LeadingIconProperty || change.Property == TrailingIconProperty
             || change.Property == LeadingIconTemplateProperty || change.Property == TrailingIconTemplateProperty
             || change.Property == LeadingIconColorProperty || change.Property == TrailingIconColorProperty
@@ -177,22 +174,11 @@ public abstract partial class Chip : Button
         }
     }
 
-    private void ConnectSource()
+    private void SourceReplaced(MaterialInteractionController controller)
     {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = source;
-        // collectIsPressedAsState's collector list resets, its remembered bool does not.
-        // ChipElevation's remembered interaction list survives source replacement.
+        // ChipElevation keeps its list. collectIsPressedAsState keeps only its boolean.
         _presses.Clear();
-        _source.Interaction += ReceiveInteraction;
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
+        controller.ResetSourceIndication();
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)

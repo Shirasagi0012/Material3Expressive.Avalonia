@@ -68,6 +68,8 @@ public sealed class CardCases
         yield return Data("dynamic.filled.nested-space", new("filled", true, TwoChildren: false, Action: "nested-space"));
         yield return Data("dynamic.filled.passive-nested-pointer", new("filled", false, TwoChildren: false, Action: "nested-pointer"));
         yield return Data("dynamic.filled.passive-elevation", new("filled", false, Custom: "elevation", Action: "elevation"));
+        yield return Data("dynamic.elevated.source-between-frames",
+            new("elevated", true, Custom: "elevation", Action: "source-between-frames"));
         foreach (var kind in Kinds)
         foreach (var action in new[] { "source-drag", "source-replace", "source-disable", "source-mode" })
             yield return Data($"dynamic.{kind}.{action}", new(kind, true, Custom: "elevation", Action: action));
@@ -96,13 +98,24 @@ public sealed class CardCases
         var outside = new Point(8, 8); Sample("initial");
         switch (config.Action)
         {
-            case "source-drag": case "source-replace": case "source-disable": case "source-mode":
+            case "source-drag": case "source-replace": case "source-between-frames": case "source-disable": case "source-mode":
                 var source = scene.Source;
                 var drag = new MaterialInteractionEvent.DragStart();
                 var overlap = new MaterialInteractionEvent.DragStart();
                 var hover = new MaterialInteractionEvent.HoverEnter();
                 Mutate(1000, "drag", () => source.Emit(drag)); Times(16000, 32000, 64000);
-                if (config.Action == "source-replace")
+                if (config.Action == "source-between-frames")
+                {
+                    var replacement = new MaterialInteractionSource();
+                    Mutate(65000, "replace-and-emit", () =>
+                    {
+                        card.InteractionSource = replacement;
+                        source.Emit(new MaterialInteractionEvent.DragStop(drag));
+                        replacement.Emit(new MaterialInteractionEvent.HoverEnter());
+                    });
+                    Times(80000, 160000, 400000, 800000);
+                }
+                else if (config.Action == "source-replace")
                 {
                     var replacement = new MaterialInteractionSource();
                     Mutate(65000, "replace", () => card.InteractionSource = replacement);

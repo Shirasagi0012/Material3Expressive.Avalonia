@@ -50,10 +50,19 @@ class CardCases {
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(8f,8f);sample("initial")
             when(config.action) {
-                "source-drag","source-replace","source-disable","source-mode" -> {
+                "source-drag","source-replace","source-between-frames","source-disable","source-mode" -> {
                     val source=scene.source;val drag=DragInteraction.Start();val overlap=DragInteraction.Start();val hover=HoverInteraction.Enter()
                     mutate(1000,"drag"){source.tryEmit(drag)};times(16000,32000,64000)
                     when(config.action) {
+                        "source-between-frames" -> {
+                            val replacement = MutableInteractionSource()
+                            mutate(65000, "replace-and-emit") {
+                                scene.source = replacement
+                                source.tryEmit(DragInteraction.Stop(drag))
+                                replacement.tryEmit(HoverInteraction.Enter())
+                            }
+                            times(80000, 160000, 400000, 800000)
+                        }
                         "source-replace" -> {
                             val replacement=MutableInteractionSource()
                             mutate(65000,"replace"){scene.source=replacement}

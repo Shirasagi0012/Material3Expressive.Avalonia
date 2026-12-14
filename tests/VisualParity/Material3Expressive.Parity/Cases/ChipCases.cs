@@ -92,6 +92,8 @@ public sealed class ChipCases
         foreach (var action in new[] { "source-drag", "source-press", "source-replace", "source-disable" })
             yield return Data($"dynamic.{variant.Kind}.{(variant.Morph ? "morph" : "fixed")}.{action}",
                 variant with { Custom = "source-elevation", Action = action });
+        yield return Data("dynamic.input.morph.source-between-frames",
+            new("input", Morph: true, Custom: "source-elevation", Action: "source-between-frames"));
         // Colors/elevation differ by kind; input feedback, cancellation and disabling share a controller.
         foreach (var kind in Kinds)
         foreach (var action in new[] { "press", "hover", "quick", "disabled-input" })
@@ -142,7 +144,7 @@ public sealed class ChipCases
         Sample("initial");
         switch (config.Action)
         {
-            case "source-drag": case "source-press": case "source-replace": case "source-disable":
+            case "source-drag": case "source-press": case "source-replace": case "source-between-frames": case "source-disable":
                 var source = scene.Source;
                 // Compose Press is local to its indication node. Avalonia source Press uses
                 // the input owner's coordinates, including the outer minimum-size spacing.
@@ -153,7 +155,18 @@ public sealed class ChipCases
                 MaterialInteractionEvent End(MaterialInteractionEvent value) => value is MaterialInteractionEvent.DragStart drag
                     ? new MaterialInteractionEvent.DragStop(drag) : new MaterialInteractionEvent.Release((MaterialInteractionEvent.Press)value);
                 Mutate(1000, "start", () => source.Emit(start)); Times(16000, 32000, 64000);
-                if (config.Action == "source-replace")
+                if (config.Action == "source-between-frames")
+                {
+                    var replacement = new MaterialInteractionSource();
+                    Mutate(65000, "replace-and-emit", () =>
+                    {
+                        chip.InteractionSource = replacement;
+                        source.Emit(End(start));
+                        replacement.Emit(new MaterialInteractionEvent.HoverEnter());
+                    });
+                    Times(80000, 160000, 400000, 800000);
+                }
+                else if (config.Action == "source-replace")
                 {
                     var replacement = new MaterialInteractionSource(); var hover = new MaterialInteractionEvent.HoverEnter();
                     Mutate(65000, "replace", () => chip.InteractionSource = replacement);

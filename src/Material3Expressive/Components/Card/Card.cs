@@ -40,7 +40,6 @@ public class Card : Button
     internal Cursor? DefaultCursor { get => GetValue(DefaultCursorProperty); set => SetValue(DefaultCursorProperty, value); }
 
     private MaterialSurface? _surface;
-    private MaterialInteractionController? _interaction;
     private AnimationChildScope? _attachScope;
     private Animatable<float>? _elevation;
     private CancellationTokenSource? _elevationEffect;
@@ -49,8 +48,7 @@ public class Card : Button
     private IDisposable? _compositionCommit;
     private double? _passiveElevation;
     private bool _pending;
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
+    private FrameInteractionSource? _source;
     // CardElevation's remember list is independent of the indication node: it survives source replacement.
     private readonly List<MaterialInteractionEvent> _elevationInteractions = [];
     private InteractionState ElevationInteraction =>
@@ -106,7 +104,7 @@ public class Card : Button
             else DisconnectSource();
             Refresh();
         }
-        else if (change.Property == InteractionSourceProperty) ConnectSource();
+        else if (change.Property == InteractionSourceProperty) _source?.Update();
         else if (change.Property == ElevationProperty
                  || change.Property == IsEffectivelyEnabledProperty) Refresh();
     }
@@ -114,24 +112,13 @@ public class Card : Button
     private void ConnectSource()
     {
         if (!IsClickable || !this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        // Native hover/press cancellation belongs to the old stream and must reach its collector.
-        _interaction ??= MaterialInteraction.GetOrCreate(this);
-        _interaction.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = source;
-        _source.Interaction += ReceiveInteraction;
-        _interaction.ConnectSource(source);
-        if (replacing) _interaction.ResetSourceIndication();
+        (_source ??= new(this, InteractionSourceProperty, ReceiveInteraction,
+            static controller => controller.ResetSourceIndication())).Attach();
     }
 
     private void DisconnectSource()
     {
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = null;
-        _interaction?.ConnectSource(null);
+        _source?.Detach();
         _elevationInteractions.Clear();
     }
 

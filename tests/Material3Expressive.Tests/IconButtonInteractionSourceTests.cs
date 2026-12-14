@@ -301,9 +301,11 @@ public class IconButtonInteractionSourceTests
             Label = new PlainTooltip { Content = "Save" } };
         var window = DialogTests.Show(new Grid { Children = { label } });
         var center = button.TranslatePoint(new Point(24, 24), window)!.Value;
-        window.MouseMove(center); Flush(window); Assert.True(label.IsPresented);
+        window.MouseMove(center); Flush(window); Assert.False(label.IsPresented);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.True(label.IsPresented);
         window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left);
-        window.MouseMove(new Point(500, 280)); Flush(window); Assert.False(label.IsPresented);
+        window.MouseMove(new Point(500, 280)); Flush(window);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.False(label.IsPresented);
         Assert.False(button.SourceIsPressed);
     }
 

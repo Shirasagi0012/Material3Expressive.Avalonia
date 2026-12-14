@@ -126,7 +126,8 @@ label.InteractionSource = source;
 
 `saveButton` 和 `label` 是现有视图控件。Press / Release、HoverEnter / HoverExit、Focus / Unfocus
 必须用同一个开始对象配对。禁用只取消控件自己的输入；外部发出的按压仍由发送者结束。
-替换源不重放旧事件；已记住的形状和高度状态按上游各自收集器的生命周期处理，详见维护说明。
+本轮授权调整运行中换源的时机。初次挂载立即连接，替换源在帧末接入。提前发给新来源的事件不会重放。
+形状、高度和波纹的保留规则见维护说明。已有同步发送代码请参考[运行中更换交互源](../../Foundation/Interaction/README.md#运行中更换交互源本轮授权)。
 Catalog 的 Tooltip 示例展示普通、Toggle 和 Split 按钮共用提示标签。
 
 ## RepeatButton

@@ -57,7 +57,7 @@ public class FloatingActionButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        (_source ??= new(this, InteractionSourceProperty, ChangeSource)).Attach();
+        (_source ??= new(this, InteractionSourceProperty, null, SourceReplaced)).Attach();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -66,16 +66,11 @@ public class FloatingActionButton : Button
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void ChangeSource(MaterialInteractionSource? previous, MaterialInteractionSource? source)
+    private static void SourceReplaced(MaterialInteractionController controller)
     {
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(source);
-        if (previous is not null && source is not null)
-        {
-            // FAB remembers its elevation animatable by source, unlike ordinary Button.
-            controller.ResetSourceIndication();
-            controller.NotifyInteractionChanged();
-        }
+        // FAB remembers its elevation animatable by source, unlike ordinary Button.
+        controller.ResetSourceIndication();
+        controller.NotifyInteractionChanged();
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
