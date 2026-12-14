@@ -766,6 +766,8 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 
 Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延迟回挂，即使隐藏也会使内部弹层重新挂载。TemplatedControl.ApplyTemplate 清理原模板根的 TemplatedParent 时，Dialog 同步释放该模板移到窗口外的槽位，避免显式控件在下一模板与旧模板间有两个可视父级。改变模板不撤销 IsOpen，关闭保留调用方的内容。回退时可恢复独立声明的旧打开路径，让应用在外层 Loaded 后自行打开内层。回归见 [OverlayMountTests](../tests/Material3Expressive.Tests/OverlayMountTests.cs)。
 
+关窗时顺序相反。Avalonia 12.1.5 的 TemplatedControl.OnDetachedFromLogicalTree 在触发窗口的 DetachedFromLogicalTree 前已进入 VisualLayerManager，后者先卸载弹层。StyledElement 在通知子项前缓存计数，此时删除同层的内层宿主会越界。ModalPresenter 随实际宿主订阅弹层自己的 DetachedFromLogicalTree，在遍历前关闭呈现且不恢复焦点。取消 Window.Closing 不触发清理。若回退本段，宿主须在确认关窗后事先收起嵌套弹层。
+
 ## 72. 窗口边距的默认来源与选边（本轮授权）
 
 原先内联主题的零值适配了没有系统栏的桌面。固定 AndroidX 与 Core 的各组件 Defaults 实际会选择系统栏或安全绘制区的特定边，窗口有遮挡时零值会漏掉留白。§68 的平台读数在 Material 主题挂载的每个 TopLevel 上订阅一次，沿继承链发布系统栏和输入法的物理值，主题卸载或窗口关闭时释放。独立弹层定位器仍按自己的窗口生命周期读取。§38 独立负责扣除已消费的部分。

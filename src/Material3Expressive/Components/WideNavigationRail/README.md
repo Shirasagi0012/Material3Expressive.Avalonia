@@ -129,6 +129,10 @@ Background / Foreground / CornerRadius 控制容器。Item 可分别覆盖 Selec
 Modal 与普通 Rail 共用 State 和 Item API。`HideOnCollapse="False"` 保留收起态占位；true 不占布局空间，
 并启用水平拖动关闭。展开浮层覆盖整个 TopLevel 客户区，与 Rail 在页面中的位置无关。
 
+本轮授权调整非活动内容的生命周期。展开栏收起后卸载 ExpandedHeader，隐藏式栏也会卸载内联标题和项目。
+嵌套弹层随所在内容退出窗口，保留原打开请求。需要在关闭期间保存的状态请放在数据或外部 State 中，
+依赖窗口的操作请等到相应控件重新 Loaded 后执行。
+
 ```xml
 <m3:ModalWideNavigationRail x:Name="ModalRail" HideOnCollapse="True">
   <m3:ModalWideNavigationRail.Header>

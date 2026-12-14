@@ -499,6 +499,10 @@ public class ModalWideNavigationRailTests
             rail.ApplyTemplate();
             window.UpdateLayout();
             Assert.Null(old.GetProvider<IInvokeProvider>());
+            Assert.Null(header.GetVisualParent());
+            Assert.Null(expandedHeader.GetVisualParent());
+            Assert.Null(item.GetVisualParent());
+            Assert.False(rail.IsModalVisible);
             rail.Template = template;
             rail.ApplyTemplate();
             window.UpdateLayout();

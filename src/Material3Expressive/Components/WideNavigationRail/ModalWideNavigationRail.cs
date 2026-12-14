@@ -63,7 +63,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private ModalWideNavigationRailOverlay? _overlay;
     private WideNavigationRailLayout? _modalLayout;
     private ItemsPresenter? _presenter;
-    private ContentPresenter? _expandedHeader;
+    private ContentPresenter? _inlineHeader, _expandedHeader;
     private MaterialWindowInsetsPadding? _inlineInsets, _modalInsets;
     private readonly HashSet<Control> _modalColorItems = [];
     private readonly StyledElement _modalSlotColors = new();
@@ -92,8 +92,6 @@ public class ModalWideNavigationRail : WideNavigationRail
     // Its inset scopes must be ported at those hosts, not on the declaration owner.
     internal override bool ConsumesInlineInsets => false;
     internal override bool ComputeLayoutExpanded => false;
-    internal override IEnumerable<WideNavigationRailItem> NavigationItems =>
-        (_topLevel is null ? (Visual)this : _overlay!).GetVisualDescendants().OfType<WideNavigationRailItem>();
     protected override Type StyleKeyOverride => typeof(ModalWideNavigationRail);
 
     public ModalWideNavigationRail()
@@ -115,14 +113,23 @@ public class ModalWideNavigationRail : WideNavigationRail
         return HideOnCollapse ? default : base.MeasureCore(availableSize);
     }
 
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    private void OnRootChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property != TemplatedParentProperty || e.NewValue is not null || _templateRoot is null) return;
+        _templateRoot.PropertyChanged -= OnRootChanged;
         CloseOverlay(false);
         RestoreItemColors();
         // The expanded header is assigned in code, so removing a TemplateBinding
         // does not detach a caller-owned control from the retired presenter.
         if (_expandedHeader is { Content: Control, ContentTemplate: null }) _expandedHeader.Content = null;
-        _templateRoot?.Children.Remove(_popup);
+        if (_inline is { Parent: null })
+        {
+            // Avalonia's template walk cannot reset a detached ItemsPresenter.
+            // Replacing its panel disposes the old generator and releases its controls.
+            if (_presenter is not null) _presenter.ItemsPanel = new FuncTemplate<Panel?>(() => null);
+            if (_inlineHeader is { Content: Control, ContentTemplate: null }) _inlineHeader.Content = null;
+        }
+        _templateRoot.Children.Remove(_popup);
         if (_overlay is not null)
         {
             _overlay.Owner = null;
@@ -138,13 +145,30 @@ public class ModalWideNavigationRail : WideNavigationRail
             _scrim.PointerReleased -= OnScrimReleased;
             if (_scrim is ModalWideNavigationRailScrim oldScrim) oldScrim.Owner = null;
         }
+        _templateRoot = null;
+        _overlay = null;
+        _presenter = null;
+        _inline = _surface = null;
+        _inlineInsets = _modalInsets = null;
+        _inlineHeader = _expandedHeader = null;
+        _modalLayout = null;
+        _expandedHeaderPadding = _scrim = null;
+    }
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
         base.OnApplyTemplate(e);
         _templateRoot = e.NameScope.Find<Grid>("PART_Root");
-        _templateRoot?.Children.Add(_popup);
+        if (_templateRoot is not null)
+        {
+            _templateRoot.PropertyChanged += OnRootChanged;
+            _templateRoot.Children.Add(_popup);
+        }
         _inline = e.NameScope.Find<Control>("PART_Inline");
         _overlay = e.NameScope.Find<ModalWideNavigationRailOverlay>("PART_Overlay");
         _modalLayout = e.NameScope.Find<WideNavigationRailLayout>("PART_ModalLayout");
         _presenter = e.NameScope.Find<ItemsPresenter>("PART_ItemsPresenter");
+        _inlineHeader = e.NameScope.Find<ContentPresenter>("PART_Header");
         _expandedHeader = e.NameScope.Find<ContentPresenter>("PART_ExpandedHeader");
         _inlineInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_InlineInsets");
         _modalInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_ModalInsets");
@@ -153,6 +177,9 @@ public class ModalWideNavigationRail : WideNavigationRail
         _scrim = e.NameScope.Find<Border>("PART_Scrim");
         if (_overlay is not null)
         {
+            // Do not park an inactive presentation under a hidden grid.
+            // Its expanded header can itself contain an open overlay.
+            _templateRoot?.Children.Remove(_overlay);
             // Core Dialog has a new LayoutNode root. Preserve theme/data inheritance,
             // but not the declaring layout's consumed insets.
             MaterialWindowInsets.SetSceneInsets(_overlay, default(Thickness));
@@ -318,7 +345,11 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void RefreshPresentation()
     {
-        if (_inline is not null) _inline.IsVisible = !HideOnCollapse;
+        if (_inline is not null && _templateRoot is not null)
+        {
+            if (HideOnCollapse && _inline.Parent == _templateRoot) _templateRoot.Children.Remove(_inline);
+            else if (!HideOnCollapse && _inline.Parent is null) _templateRoot.Children.Insert(0, _inline);
+        }
         if (_overlay is null || _modalLayout is null || !this.IsAttachedToVisualTree()) return;
         var visible = PositionProgress != 0;
         _modalLayout.Expanded = HideOnCollapse || PositionProgress >= 0.3f;
@@ -338,7 +369,6 @@ public class ModalWideNavigationRail : WideNavigationRail
         var initialAnchor = _anchorTarget;
         _anchorTarget = State.TargetValue;
         _topLevel = TopLevel.GetTopLevel(this)!;
-        _templateRoot.Children.Remove(_overlay);
         _overlay.IsVisible = true;
         _overlay.Open(_popup, this, focusContent: false);
         ((ISetInheritanceParent)_overlay).SetParent(this);
@@ -388,7 +418,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             _restoreAfterDetach = () =>
             {
                 if (_modalLayout is not null && RailLayout is not null) MoveItems(_modalLayout, RailLayout, false);
-                if (_overlay.Parent is null) _templateRoot?.Children.Add(_overlay);
             };
             Dispatcher.UIThread.Post(() => { _restoreAfterDetach?.Invoke(); _restoreAfterDetach = null; });
         }
@@ -397,7 +426,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             if (_modalLayout is not null && RailLayout is not null) MoveItems(_modalLayout, RailLayout, restoreFocus && !HideOnCollapse);
             _overlay.Close(restoreFocus);
             _overlay.IsVisible = false;
-            _templateRoot?.Children.Add(_overlay);
         }
         _topLevel = null; _closingOverlay = false;
         _hiddenScrimCommit?.Dispose(); _hiddenScrimCommit = null;
