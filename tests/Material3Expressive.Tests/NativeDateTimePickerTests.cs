@@ -1,3 +1,4 @@
+using CultureInfo = System.Globalization.CultureInfo;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -13,6 +14,67 @@ namespace Material3Expressive.Tests;
 
 public class NativeDateTimePickerTests
 {
+    [AvaloniaTheory]
+    [InlineData("en-US", "Day", "Second", "Choose date", "Previous Day", "Next Minute", "Cancel", "OK")]
+    [InlineData("zh-CN", "日", "秒", "选择日期", "前一天", "下一分钟", "取消", "确定")]
+    [InlineData("fr-FR", "Jour", "Seconde", "Choisir une date", "Jour précédent", "Minute suivante", "Annuler", "OK")]
+    public void NativePickerLabelsReturnAfterClearingAndFollowUiCulture(
+        string locale, string day, string second, string choose, string previous, string next, string cancel, string ok)
+    {
+        using var clock = new MotionTestClockScope();
+        var previousCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+        try
+        {
+            var date = new DatePicker { DayFormat = "dd" };
+            var time = new TimePicker { UseSeconds = true };
+            var picker = new CalendarDatePicker();
+            INameScope? dateScope = null;
+            INameScope? timeScope = null;
+            date.TemplateApplied += (_, e) => dateScope = e.NameScope;
+            time.TemplateApplied += (_, e) => timeScope = e.NameScope;
+            var window = Show(new StackPanel { Children = { date, time, picker } });
+            try
+            {
+                var dayLabel = Part<TextBlock>(date, "PART_DayTextBlock");
+                var secondLabel = Part<TextBlock>(time, "PART_SecondTextBlock");
+                Assert.Equal(day, dayLabel.Text);
+                Assert.Equal(second, secondLabel.Text);
+                Assert.Equal(choose, Name(Part<Button>(picker, "PART_Button")));
+                date.SelectedDate = new DateTimeOffset(2024, 2, 24, 0, 0, 0, TimeSpan.Zero);
+                time.SelectedTime = new TimeSpan(15, 17, 29);
+                Assert.Equal("24", dayLabel.Text);
+                Assert.Equal("29", secondLabel.Text);
+                date.SelectedDate = null;
+                time.SelectedTime = null;
+                Assert.Equal(day, dayLabel.Text);
+                Assert.Equal(second, secondLabel.Text);
+
+                Invoke(Part<Button>(date, "PART_FlyoutButton"));
+                window.UpdateLayout();
+                var dates = Assert.IsType<DatePickerPresenter>(dateScope!.Get<Popup>("PART_Popup").Child);
+                Assert.Equal(previous, Name(Part<Button>(dates, "PART_DayUpButton")));
+                var dismiss = Part<Button>(dates, "PART_DismissButton");
+                Assert.Equal(cancel, dismiss.Content);
+                Invoke(dismiss);
+                Assert.Null(date.SelectedDate);
+
+                Invoke(Part<Button>(time, "PART_FlyoutButton"));
+                window.UpdateLayout();
+                var times = Assert.IsType<TimePickerPresenter>(timeScope!.Get<Popup>("PART_Popup").Child);
+                Assert.Equal(next, Name(Part<Button>(times, "PART_MinuteDownButton")));
+                var accept = Part<Button>(times, "PART_AcceptButton");
+                Assert.Equal(ok, accept.Content);
+                Invoke(accept);
+                Assert.NotNull(time.SelectedTime);
+            }
+            finally { window.Close(); }
+        }
+        finally { CultureInfo.CurrentUICulture = previousCulture; }
+
+        static string? Name(Control control) => ControlAutomationPeer.CreatePeerForElement(control)!.GetName();
+    }
+
     [AvaloniaFact]
     public void CalendarDatePicker_OpensCalendar_AndWritesNativeSelectedDate()
     {
