@@ -125,7 +125,45 @@ public partial class MaterialTextBlock
         {
             var line = TextLayout.TextLines[i];
             var box = _boxes[i];
-            line.Draw(context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
+            DrawLine(line, context, new Point(origin.X, y + box.Top + box.DrawBaseline - line.Baseline));
+        }
+    }
+
+    // SkikoParagraphBuilder.toSkDecorationStyle sets gaps=false. Avalonia
+    // TextDecoration.Draw always skips ink. Reuse the original shaped glyphs
+    // and paint the standard underline exactly once, even for translucent text.
+    private static void DrawLine(TextLine line, DrawingContext context, Point origin)
+    {
+        static bool ContinuousUnderline(TextRun item) =>
+            item is ShapedTextRun { Properties.ForegroundBrush: not null, Properties.TextDecorations:
+                [{ Location: TextDecorationLocation.Underline, Stroke: null, StrokeThicknessUnit: TextDecorationUnit.FontRecommended,
+                   StrokeOffset: 0, StrokeDashArray: null, StrokeLineCap: PenLineCap.Flat }] };
+
+        if (!line.TextRuns.Any(ContinuousUnderline) ||
+            line.TextRuns.Any(r => r is DrawableTextRun && r.Properties?.BaselineAlignment != BaselineAlignment.Baseline))
+        {
+            line.Draw(context, origin);
+            return;
+        }
+        var x = origin.X + line.Start;
+        foreach (var item in line.TextRuns)
+        {
+            if (item is not DrawableTextRun run) continue;
+            var position = new Point(x, origin.Y + line.Baseline - run.Baseline);
+            if (run is ShapedTextRun text && ContinuousUnderline(text))
+            {
+                using var transform = context.PushTransform(Matrix.CreateTranslation(position));
+                var glyphs = text.GlyphRun;
+                var foreground = text.Properties.ForegroundBrush!;
+                if (text.Properties.BackgroundBrush is { } background)
+                    context.FillRectangle(background, glyphs.Bounds);
+                context.DrawGlyphRun(foreground, glyphs);
+                var start = glyphs.BaselineOrigin + new Point(0, text.TextMetrics.UnderlinePosition);
+                context.DrawLine(new Pen(foreground, text.TextMetrics.UnderlineThickness),
+                    start, start.WithX(start.X + glyphs.Metrics.Width));
+            }
+            else run.Draw(context, position);
+            x += run.Size.Width;
         }
     }
 

@@ -158,6 +158,41 @@ public class TextLinkTests
     }
 
     [AvaloniaFact]
+    public void MaterialUnderlineCrossesDescendersAndPaintsTheTranslucentLineOnce()
+    {
+        var text = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LetterSpacing = 0, Foreground = Brushes.Black, Background = Brushes.White,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        var link = new TextLink { Foreground = new SolidColorBrush(Color.FromArgb(128, 0, 0, 0)),
+            Inlines = { new Run("help") } };
+        text.Inlines!.Add(link);
+        double baseline = 0;
+        text.TextLayoutChanged += (_, e) => baseline = e.FirstBaseline;
+        var window = DialogTests.Show(text, 50, width: 120);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            using var frame = window.CaptureRenderedFrame()!;
+            var line = Assert.Single(text.TextLayout.TextLines);
+            var run = Assert.Single(line.TextRuns.OfType<Avalonia.Media.TextFormatting.ShapedTextRun>());
+            var origin = text.TranslatePoint(default, window)!.Value;
+            var left = (int)(origin.X * 4);
+            var y = (int)Math.Floor((origin.Y + baseline + run.TextMetrics.UnderlinePosition) * 4);
+            var width = (int)(line.Width * 4);
+            // SkikoParagraphBuilder explicitly requests gaps=false. A second
+            // stroke over the original would darken the clear space before h.
+            Assert.InRange(RenderedPixels.PixelAt(frame, left + 1, y).R, 126, 129);
+            for (var x = 1; x < width - 1; x++)
+                Assert.True(RenderedPixels.PixelAt(frame, left + x, y).R <= 129, $"Underline gap at {x}/{width}");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void RtlEllipsisKeepsTheLeadingStyleAndNeverSplitsACluster()
     {
         const string leading = "אבגדהוזחטיכל";

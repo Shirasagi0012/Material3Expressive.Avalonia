@@ -87,6 +87,8 @@ caption.TextLayoutChanged += (_, result) =>
 
 ## 在段落中使用链接
 
+本轮授权调整了标准下划线。它会穿过字母的下伸部，和桌面 Compose 一致。使用自定义画笔或虚线时沿用原生文字装饰。需要恢复旧版的断线和行框时可设 `UseNativeLineMetrics="True"`。
+
 用 `TextLinkHost` 包住一个原生 `TextBlock` 或 `MaterialTextBlock`，再将 `TextLink` 和普通 Run 放在同一段落中。一个链接可以换行、嵌套 Bold 或添加 LineBreak，Tab 只停靠一次。Enter、空格、鼠标或辅助技术都能激活链接。指针在续行旁边的空白处不会触发回调。
 
 ```xml

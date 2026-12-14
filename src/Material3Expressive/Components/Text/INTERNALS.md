@@ -75,4 +75,8 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 
 默认下划线和颜色通过 MaterialTheme 作用于 Span。显式 ControlTheme 可按 focus、pointerover、pressed 顺序覆盖各自的属性。自动化以 Hyperlink 类型提供 Invoke，名称来自完整链接文字。URL 启动委托给 TopLevel.Launcher；实际操作系统应用启动与真实读屏器未做端到端验证。
 
-`text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。基线、行高和默认链接色的图像仍有差异。
+`text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。使用相同的主色、字体和段落策略后，键盘、指针、单行省略的 31 帧均在原容差内。自定义样式的输入时序需另验。
+
+### 连续下划线（本轮授权）
+
+固定 Core `SkikoParagraphBuilder.toSkDecorationStyle` 明确关闭断线，Avalonia 12.1.5 的 `TextDecoration.Draw` 会对下划线按字形求交并绕开下伸部。标准实线在基线对齐的 Material 段落中使用原生塑形结果、背景、前景、笔宽及基线，连续画一次，避免叠加产生更深的半透明色。带自定义画笔、偏移、虚线或其他装饰的文字仍交给原生绘制。回退可恢复直接调用 `TextLine.Draw`。像素用例为 `MaterialUnderlineCrossesDescendersAndPaintsTheTranslucentLineOnce`。
