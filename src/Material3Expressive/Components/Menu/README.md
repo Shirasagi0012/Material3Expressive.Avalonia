@@ -264,6 +264,21 @@ Catalog Standard 的 Read only 项展示切角选中动画。
 MaterialMenuFlyout 在动画中整体淡入淡出，重叠内容不会透出下层颜色。自定义呈现器若曾为逐层混色补偿，
 请移除补偿并对照中间帧。指定的原生 Placement 仍生效，即使独立菜单在同一锚点选择其他方向。
 
+## 原生分组（本轮授权）
+
+为 `MenuFlyout` 或 `MaterialMenuFlyout` 设置分组主题。每个可见的 `Separator` 或 `Header="-"` 开始下一组。连续、首尾和隐藏的分隔符不会生成空组。位置、数据绑定、命令和选择仍使用原生项目索引，包括分隔符所占的位置。
+
+```xml
+<m3:MaterialMenuFlyout FlyoutPresenterTheme="{StaticResource MaterialGroupedMenuTheme}">
+    <MenuItem Header="打开" Command="{Binding OpenCommand}" />
+    <MenuItem Header="保存" Command="{Binding SaveCommand}" />
+    <Separator />
+    <MenuItem Header="只读" ToggleType="CheckBox" StaysOpenOnClick="True" />
+</m3:MaterialMenuFlyout>
+```
+
+分组主题将原分隔线替换为组间距和独立形变的圆角背景。指针离开经过的组后，该组变为非活动形状。移除 FlyoutPresenterTheme 或使用 MaterialVerticalMenuTheme 即恢复原分隔线。子菜单独立使用原主题，也可开启下文的开合动画。
+
 ## 原生子菜单开合（本轮授权）
 
 在使用 Material 主题的 `Menu`、`ContextMenu`、`MenuFlyout` 或单个 `MenuItem` 上设置 `m3:MenuAppearance.AnimateSubmenus="True"`。整棵子树继承设置，单项可设为 False 覆盖。设置在下一次打开弹层时读取。

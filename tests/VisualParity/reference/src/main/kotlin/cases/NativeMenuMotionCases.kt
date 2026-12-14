@@ -32,6 +32,8 @@ class NativeMenuMotionCases {
             var anchorIndex by mutableStateOf(0)
             var calls=0
             val marker=Probe()
+            val other=Probe()
+            val grouped=config.action=="group-hover"
             val backInput = if (config.action == "desktop-escape") BackNavigationEventInput() else null
             val backOwner = backInput?.let { input ->
                 provideBackDispatcher(NavigationEventDispatcher().also { it.addInput(input) })
@@ -43,14 +45,25 @@ class NativeMenuMotionCases {
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=AbsoluteAlignment.TopLeft) {
                             if(attached) key(anchorIndex) {
                                 val x=if(anchorIndex==1)48 else if(config.action=="edge")292 else 112
-                                val y=if(anchorIndex==1)120 else if(config.action=="edge")208 else 64
+                                val y=if(anchorIndex==1)120 else if(config.action=="edge")208 else if(grouped)48 else 64
                                 Box(Modifier.absoluteOffset(x.dp,y.dp).size(24.dp).background(Color.Blue)) {
                                     val label:@Composable ()->Unit={val color=LocalContentColor.current;Canvas(marker.modifier().size(48.dp,16.dp)){drawRect(color)}}
                                     val click:()->Unit={calls++;expanded=false}
                                     if(config.baseline) DropdownMenu(expanded=expanded,onDismissRequest={expanded=false},shadowElevation=0.dp) {
                                         DropdownMenuItem(text=label,onClick=click)
                                     } else DropdownMenuPopup(expanded=expanded,onDismissRequest={expanded=false}) {
-                                        DropdownMenuGroup(shapes=MenuDefaults.groupShapes(),shadowElevation=0.dp) {
+                                        if (grouped) {
+                                            listOf(marker, other).forEachIndexed { i, probe ->
+                                                if (i > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                                                DropdownMenuGroup(shapes=MenuDefaults.groupShape(i,2),shadowElevation=0.dp) {
+                                                    SelectableDropdownMenuItem(selected=false, onClick=click, shapes=MenuDefaults.itemShape(0,1),
+                                                        text={
+                                                            val color=LocalContentColor.current
+                                                            Canvas(probe.modifier().size(48.dp,16.dp)) { drawRect(color) }
+                                                        })
+                                                }
+                                            }
+                                        } else DropdownMenuGroup(shapes=MenuDefaults.groupShapes(),shadowElevation=0.dp) {
                                             SelectableDropdownMenuItem(selected=false,text=label,onClick=click,shapes=MenuDefaults.itemShapes())
                                         }
                                     }
@@ -87,6 +100,7 @@ class NativeMenuMotionCases {
                     number("activations",calls.toDouble(),"count",definition="menu.activations"))))
                 if(visible) {
                     points+=ProbePoint("content","content",null,marker.geometry().filter{it.name=="box"||it.name=="size"})
+                    if (grouped) points+=ProbePoint("second","content",null,other.geometry().filter{it.name=="box"||it.name=="size"})
                     val(scale,alpha)=appearance()
                     points+=ProbePoint("appearance","popup",null,listOf(number("scale",scale.toDouble(),"none",category="motion",definition="dropdown.appearance.scale"),
                         number("alpha",alpha.toDouble(),"none",category="motion",definition="dropdown.appearance.alpha")))
@@ -98,7 +112,16 @@ class NativeMenuMotionCases {
             fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             change(1000,"open"){expanded=true};at(16000,32000,64000)
-            if(config.action=="reverse") {
+            if (grouped) {
+                fun hover(probe:Probe) {
+                    val c=checkNotNull(probe.coordinates)
+                    host.input("move", c.localToWindow(Offset(c.size.width/2f,c.size.height/2f))/ComposeHost.RenderScale.toFloat())
+                }
+                at(160000,800000)
+                change(801000,"first"){hover(marker)}; at(1088000)
+                change(1089000,"second"){hover(other)}; at(1104000,1152000,1248000,1648000)
+                change(1649000,"return"){hover(marker)}; at(1712000,2208000)
+            } else if(config.action=="reverse") {
                 change(65000,"close"){expanded=false};at(80000,96000)
                 change(97000,"reopen"){expanded=true};at(112000,160000,400000,800000)
             } else {

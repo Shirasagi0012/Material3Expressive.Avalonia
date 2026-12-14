@@ -41,8 +41,8 @@
             </TextBox>
         </m3:ExposedDropdownMenuBox>
         <TextBlock Text="MaterialMenuFlyout · animated native menus" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
-        <TextBlock Text="Native commands, check states and keyboard navigation; the top-level popup animates on open and close." TextWrapping="Wrap" />
-        <TextBlock Text="Vertical Standard / Vertical Vibrant / Baseline" TextWrapping="Wrap" />
+        <TextBlock Text="Try arrow keys, check states and animated submenus. Hover over each group in the Vibrant menu." TextWrapping="Wrap" />
+        <TextBlock Text="Vertical Standard / Grouped Vibrant / Baseline" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="16">
             <Button Content="Standard">
                 <Button.Flyout>
@@ -71,7 +71,8 @@
             </Button>
             <Button Content="Vibrant">
                 <Button.Flyout>
-                    <m3:MaterialMenuFlyout m3:MenuAppearance.AnimateSubmenus="True" m3:MenuAppearance.ColorStyle="Vibrant">
+                    <m3:MaterialMenuFlyout m3:MenuAppearance.AnimateSubmenus="True" m3:MenuAppearance.ColorStyle="Vibrant"
+                                           FlyoutPresenterTheme="{StaticResource MaterialGroupedMenuTheme}">
                         <MenuItem Header="Copy" Icon="{m3:Symbol ContentCopy}" InputGesture="Ctrl+C"
                                   m3:MenuAppearance.SupportingText="Copy the current selection" Click="OnAction" />
                         <MenuItem Header="Unavailable" Icon="{m3:Symbol Delete}" IsEnabled="False" />

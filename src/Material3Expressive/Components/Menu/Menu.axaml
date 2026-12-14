@@ -431,6 +431,16 @@
       <Setter Property="m3:NativeMenuMotion.ScaleAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}" />
       <Setter Property="m3:NativeMenuMotion.AlphaAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}" />
     </ControlTheme>
+    <ControlTheme x:Key="MaterialGroupedMenuTheme" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource MaterialVerticalMenuTheme}">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <m3:NativeGroupedMenuPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+    </ControlTheme>
     <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource MaterialVerticalMenuTheme}" />
     <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu" BasedOn="{StaticResource MaterialVerticalMenuBaseTheme}">
       <Setter Property="Focusable" Value="True" />

@@ -429,6 +429,178 @@ public class NativeMenuMotionTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeGroupsKeepContainersNavigationAndCommandsAcrossSeparators(bool legacy)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new MenuItem { Header = "One", GroupName = "choice", ToggleType = MenuItemToggleType.Radio, IsChecked = true };
+        var disabled = new MenuItem { Header = "Unavailable", IsEnabled = false };
+        var command = new CountingCommand();
+        var second = new MenuItem { Header = "Two", GroupName = "choice", ToggleType = MenuItemToggleType.Radio,
+            StaysOpenOnClick = true, Command = command };
+        Control separator = legacy ? new MenuItem { Header = "-" } : new Separator();
+        var flyout = new MaterialMenuFlyout { Items = { first, disabled, separator, second } };
+        MenuAppearance.SetColorStyle(flyout, MenuColorStyle.Vibrant);
+        var (window, anchor) = Show(flyout);
+        flyout.FlyoutPresenterTheme = (ControlTheme)window.FindResource("MaterialGroupedMenuTheme")!;
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 40);
+            var presenter = Assert.IsAssignableFrom<MenuFlyoutPresenter>(flyout.Popup.Child);
+            var groups = presenter.GetVisualDescendants().OfType<DropdownMenuGroup>().ToList();
+            Assert.Equal(2, groups.Count);
+            Assert.Same(first, presenter.ContainerFromIndex(0));
+            Assert.Same(second, presenter.ContainerFromIndex(3));
+            Assert.Same(presenter, first.Parent);
+            Assert.Same(presenter, ItemsControl.ItemsControlFromItemContainer(second));
+            Assert.Equal(MenuColorStyle.Vibrant, MenuAppearance.GetColorStyle(groups[0]));
+            Assert.Equal(MenuDefaults.GroupSpacing, groups[1].Bounds.Y - groups[0].Bounds.Bottom);
+            Assert.Equal(groups[0].Bounds.Width, groups[1].Bounds.Width);
+            Assert.Equal(MenuDefaults.ItemShape(0, 2).Shape, first.CornerRadius);
+            Assert.Equal(MenuDefaults.ItemShape(1, 2).Shape, disabled.CornerRadius);
+            Assert.True(first.IsFocused);
+            Press(Key.Down);
+            Assert.True(second.IsFocused);
+            Press(Key.Enter);
+            Assert.True(second.IsChecked);
+            Assert.False(first.IsChecked);
+            Assert.True(flyout.IsOpen);
+            Assert.Equal(1, command.Calls);
+            Press(Key.Up);
+            Assert.True(first.IsFocused);
+            Click(window, first);
+            Frames(clock, window, 40);
+            Assert.True(first.IsChecked);
+            Assert.False(flyout.IsPresented);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+
+        void Press(Key key)
+        {
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Flush(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public void NativeGroupsMorphIndependentlyAndResetWhenReopened()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new MenuItem { Header = "Open" };
+        var second = new MenuItem { Header = "Save" };
+        var flyout = new MenuFlyout { Items = { first, new Separator(), second } };
+        var (window, anchor) = Show(flyout);
+        flyout.FlyoutPresenterTheme = (ControlTheme)window.FindResource("MaterialGroupedMenuTheme")!;
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 2);
+            var firstShape = new CornerRadius(16, 16, 8, 8);
+            var lastShape = new CornerRadius(8, 8, 16, 16);
+            Assert.Equal(firstShape, Corners(first));
+            Assert.Equal(lastShape, Corners(second));
+            Hover(first);
+            Frames(clock, window, 2);
+            Hover(second);
+            Frames(clock, window, 4);
+            Assert.InRange(Corners(first).TopLeft, 8.01, 15.99);
+            Assert.Equal(lastShape, Corners(second));
+            Frames(clock, window, 40);
+            Assert.Equal(new CornerRadius(8), Corners(first));
+            Hover(first);
+            Frames(clock, window, 40);
+            Assert.Equal(firstShape, Corners(first));
+            Assert.Equal(new CornerRadius(8), Corners(second));
+            flyout.Hide();
+            window.MouseMove(new Point(450, 380));
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 2);
+            Assert.Equal(lastShape, Corners(second));
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+
+        static CornerRadius Corners(MenuItem item) => item.GetVisualAncestors().OfType<MaterialSurface>()
+            .First(s => s.Name == "PART_GroupSurface").EffectiveCornerRadius;
+        void Hover(MenuItem item) => window.MouseMove(item.TranslatePoint(new Rect(item.Bounds.Size).Center, window)!.Value);
+    }
+
+    [AvaloniaFact]
+    public void NativeGroupsTrackGeneratedItemsVisibilityAndThemeChangesWithoutOwningRows()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new MenuItem { Header = "Open" };
+        var separator = new Separator();
+        var last = new MenuItem { Header = "More", Items = { new MenuItem { Header = "Child" } } };
+        var entries = new System.Collections.ObjectModel.ObservableCollection<object>
+            { new Separator(), first, "Save", separator, last, new Separator(), new Separator() };
+        var flyout = new MenuFlyout { ItemsSource = entries };
+        var (window, anchor) = Show(flyout);
+        var grouped = (ControlTheme)window.FindResource("MaterialGroupedMenuTheme")!;
+        flyout.FlyoutPresenterTheme = grouped;
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 2);
+            var presenter = (MenuFlyoutPresenter)flyout.Popup.Child!;
+            DropdownMenuGroup[] Groups() => presenter.GetVisualDescendants().OfType<DropdownMenuGroup>().ToArray();
+            var generated = Assert.IsType<MenuItem>(presenter.ContainerFromIndex(2));
+            Assert.Equal("Save", generated.Header);
+            Assert.Equal(2, Groups().Length);
+            Assert.Equal(MenuDefaults.ItemShape(1, 2).Shape, generated.CornerRadius);
+            separator.IsVisible = false;
+            Frames(clock, window, 2);
+            Assert.Single(Groups());
+            Assert.Equal(new CornerRadius(4), generated.CornerRadius);
+            Assert.Equal(MenuDefaults.ItemShape(2, 3).Shape, last.CornerRadius);
+            first.CornerRadius = new CornerRadius(27);
+            separator.IsVisible = true;
+            entries.Insert(2, new Separator());
+            Frames(clock, window, 2);
+            Assert.Equal(new CornerRadius(27), first.CornerRadius);
+            Assert.Equal(3, Groups().Length);
+            Assert.Equal(new CornerRadius(8), Groups()[1].CornerRadius);
+            Assert.Same(generated, presenter.ContainerFromIndex(3));
+            entries.Move(3, 1);
+            Frames(clock, window, 2);
+            Assert.Same(presenter, presenter.ContainerFromIndex(1)!.Parent);
+            Assert.Equal(2, Groups().Length);
+            entries.Move(1, 3);
+            Frames(clock, window, 2);
+            Assert.Equal(3, Groups().Length);
+            first.ClearValue(MenuItem.CornerRadiusProperty);
+            entries.RemoveAt(2);
+            Frames(clock, window, 2);
+            Assert.Equal(MenuDefaults.ItemShape(0, 2).Shape, first.CornerRadius);
+            entries.Remove(first);
+            Flush(window);
+            Assert.Null(first.GetVisualParent());
+            Assert.NotEqual(MenuDefaults.ItemShape(0, 2).Shape, first.CornerRadius);
+            last.Open();
+            Flush(window);
+            Assert.True(last.IsSubMenuOpen);
+            Assert.True(((MenuItem)last.Items[0]!).IsAttachedToVisualTree());
+            last.Close();
+            flyout.Hide();
+            flyout.FlyoutPresenterTheme = (ControlTheme)window.FindResource("MaterialVerticalMenuTheme")!;
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 2);
+            Assert.Empty(Groups());
+            Assert.True(last.IsAttachedToVisualTree());
+            Assert.Same(presenter, last.Parent);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     private static void Frames(MotionTestClockScope clock, Window window, int count)
     {
         for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
@@ -442,7 +614,7 @@ public class NativeMenuMotionTests
     {
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs();
     }
-    private static (MotionTestWindow Window, Control Anchor) Show(MaterialMenuFlyout flyout, bool baseline = false)
+    private static (MotionTestWindow Window, Control Anchor) Show(MenuFlyout flyout, bool baseline = false)
     {
         var window = new MotionTestWindow { Width = 480, Height = 400 };
         window.Template = new FuncControlTemplate<Window>((owner, scope) =>

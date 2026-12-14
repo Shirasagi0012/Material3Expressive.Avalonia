@@ -116,7 +116,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
   原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
   回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
-- 原生 flyout 的分组与组形变尚未实现。独立菜单的系统平台 Insets、预测返回也尚未接入。
+- 独立菜单的系统平台 Insets、预测返回也尚未接入。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。
 
@@ -261,3 +261,11 @@ MotionPresenter 现在只在占用 Popup 的独立父层期间启用整体透明
 旧模板将 IsSubMenuOpen 直接双向绑定到 Popup.IsOpen，关闭时原生控件立即释放内容。固定 Menu.kt 的开合动画需要保留呈现层，未定义 Avalonia 级联菜单的键盘语义。Baseline 和 Vertical 模板均保留 PART_Popup、Popup 样式键、定位和 MenuItem 对选择的所有权。启用动画时把逻辑请求绑定至 RequestedOpen，由同一个 NativeMenuMotion 控制实际寿命。默认即时关闭，避免改变现有事件时机。
 
 Avalonia 12.1.5 的 DefaultMenuInteractionHandler.Open 在 Open 后立即 MoveSelection。早退隐藏一帧时，仅保留 Popup 会使选项无法聚焦。重开时先恢复可见并以动画优先级压到全透明，下一帧由实际过渡接管。关闭期间停用宿主命中，若焦点仍在子项上则交还父项。脱离视觉树时同步释放。NativeMenuMotionTests 用真实按键检查首项、Escape、按右键重开和 Enter 执行次数，另验证点击退出层、直接关闭、动态选项及移除父项。
+
+### 原生 Flyout 分组（本轮授权）
+
+原生 MenuBase 依赖扁平的容器表、逻辑父级和导航顺序。将 MenuItem 直接塞进另一层 ItemsControl 会转移所有权。固定 MenuSamples.kt 的 GroupedMenuSample 在组间留出 MenuDefaults.GroupSpacing，Menu.kt 在每个组内独立保存是否悬停过。选择已有 Separator 和原生 Header 为连字符的项作为可选主题的分组边界，保留普通主题的分隔线行为。
+
+[NativeGroupedMenuPanel](NativeGroupedMenuPanel.cs) 的 Children 仍是完整的项目表。Slot 只在视觉树承载原有菜单项，DropdownMenuGroup 负责分组背景、裁剪、内边距、真实悬停和 FastSpatial。原生弹层继续关闭阴影。两端形状和组间距都来自 MenuDefaults。可见性、标题和集合变化后按下次测量合并更新，保留同位置的组和未移动的项。首尾项圆角使用可撤销的样式触发优先级，局部值和显式路径优先。容器移除立即撤销圆角和视觉挂载。
+
+NativeMenuMotionTests.NativeGroups 覆盖两种分隔符、命令和互斥选择、动态数据及主题切换。双端 `native-menu-motion.dynamic.grouped[.rtl].hover` 复现两个组间往返。4× 图像在原门限内，进入缩放期间的原始 box 存在 Float 和 Double 的末位差异。原生子菜单没有直接的 Core 级联键盘参照。
