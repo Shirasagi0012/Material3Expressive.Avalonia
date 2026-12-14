@@ -1,0 +1,71 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.CardSamples" Spacing="16">
+    <TextBlock Text="Card" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <WrapPanel>
+        <m3:Card Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Filled" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Passive content" /></m3:CardColumn>
+        </m3:Card>
+        <m3:ElevatedCard Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Elevated" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Passive content" /></m3:CardColumn>
+        </m3:ElevatedCard>
+        <m3:OutlinedCard Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Outlined" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Passive content" /></m3:CardColumn>
+        </m3:OutlinedCard>
+    </WrapPanel>
+    <WrapPanel>
+        <m3:Card IsClickable="True" Click="OnCardClick" Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Filled" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Clickable content" /></m3:CardColumn>
+        </m3:Card>
+        <m3:ElevatedCard IsClickable="True" Click="OnCardClick" Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Elevated" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Clickable content" /></m3:CardColumn>
+        </m3:ElevatedCard>
+        <m3:OutlinedCard IsClickable="True" Click="OnCardClick" Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Outlined" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Clickable content" /></m3:CardColumn>
+        </m3:OutlinedCard>
+        <m3:OutlinedCard IsClickable="True" IsEnabled="False" Width="180" Height="100" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16"><TextBlock Text="Disabled" m3:MaterialText.Style="{m3:Typography TitleMedium}" /><TextBlock Text="Clickable content" /></m3:CardColumn>
+        </m3:OutlinedCard>
+    </WrapPanel>
+    <TextBlock x:Name="DemoCardStatus" Text="Click a card" />
+    <TextBlock Text="Weighted card content" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+    <CheckBox x:Name="CardColumnFill" Content="Fill weighted hosts" IsChecked="True" />
+    <WrapPanel>
+        <m3:Card Width="240" Height="200" Margin="0,0,16,16">
+            <m3:CardColumn Margin="16">
+                <TextBlock Text="Header (preferred height)" />
+                <m3:CardColumnItem Weight="1" Fill="{Binding IsChecked, ElementName=CardColumnFill}" Alignment="Start">
+                    <TextBlock Text="Weight 1 · Start" />
+                </m3:CardColumnItem>
+                <m3:CardColumnItem Weight="2" Fill="{Binding IsChecked, ElementName=CardColumnFill}" Alignment="End">
+                    <TextBlock Text="Weight 2 · End" />
+                </m3:CardColumnItem>
+                <TextBlock Text="Footer (preferred height)" />
+            </m3:CardColumn>
+        </m3:Card>
+        <m3:OutlinedCard Width="240" FlowDirection="RightToLeft" Margin="0,0,16,16" VerticalAlignment="Top">
+            <m3:CardColumn x:Name="IntrinsicColumn" Margin="16" UseIntrinsicHeight="True">
+                <TextBlock Text="RTL · Intrinsic height" />
+                <TextBlock Text="Start" Height="28" m3:CardColumn.Weight="1" />
+                <TextBlock Text="Center" m3:CardColumn.Weight="1" m3:CardColumn.Alignment="Center" />
+                <TextBlock Text="End" m3:CardColumn.Weight="1" m3:CardColumn.Alignment="End" />
+            </m3:CardColumn>
+        </m3:OutlinedCard>
+        <m3:OutlinedCard Width="240" Margin="0,0,16,16">
+            <StackPanel Margin="16" Spacing="8">
+                <TextBlock Text="Shared alignment line" />
+                <Slider x:Name="CardLineOffset" Minimum="0" Maximum="60" Value="22" />
+                <m3:CardColumn>
+                    <Grid m3:CardColumn.AlignmentLine="8" ColumnDefinitions="8,Auto">
+                        <TextBlock Grid.Column="1" Text="Departure" />
+                    </Grid>
+                    <Grid m3:CardColumn.AlignmentLine="{Binding #CardLineOffset.Value}" ColumnDefinitions="Auto,Auto">
+                        <Border Width="{Binding #CardLineOffset.Value}" />
+                        <TextBlock Grid.Column="1" Text="Arrival" />
+                    </Grid>
+                </m3:CardColumn>
+            </StackPanel>
+        </m3:OutlinedCard>
+    </WrapPanel>
+</StackPanel>

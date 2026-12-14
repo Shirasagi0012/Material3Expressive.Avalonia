@@ -90,12 +90,6 @@ public partial class MainWindow : Window
             { Symbol = MaterialSymbols.MaterialSymbolCodepoint.Check } : null;
     }
 
-    private void OnCardClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Card card && ReferenceEquals(e.Source, card))
-            DemoCardStatus.Text = $"{card.GetType().Name} clicked";
-    }
-
     private void OnSingleSegmentClick(object? sender, RoutedEventArgs e)
     {
         if (sender is SegmentedButton segment && segment.FindAncestorOfType<SingleChoiceSegmentedButtonRow>() is { } row)
