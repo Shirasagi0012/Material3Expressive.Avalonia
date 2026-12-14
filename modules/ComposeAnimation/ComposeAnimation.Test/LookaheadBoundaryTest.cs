@@ -65,7 +65,7 @@ public class LookaheadBoundaryTest
         public ManualFrameSource Frames { get; } = new();
         public LookaheadRoot Root { get; }
         public Window Window { get; }
-        public Fixture(Control child, double width = 400, double height = 300, params Control?[] clocks)
+        public Fixture(Control child, double width = 400, double height = 300)
         {
             Root = new LookaheadRoot { Width = width, Height = height, Child = child, UseLayoutRounding = false };
             Window = new AnimationTestWindow(Frames) { Width = width + 100, Height = height + 100, Content = Root };
@@ -122,7 +122,7 @@ public class LookaheadBoundaryTest
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, width: 700, height: 500, clocks: [card]);
+        using var f = new Fixture(new LookaheadBox { Children = { card } }, width: 700, height: 500);
         var targetConstraints = probe.LastAvailable;
         var snapshot = f.Root.Snapshot!;
         card.TargetSize = new Size(500, 300);
@@ -177,7 +177,7 @@ public class LookaheadBoundaryTest
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, clocks: [card]);
+        using var f = new Fixture(new LookaheadBox { Children = { card } });
         card.TargetSize = new Size(200, 120);
         f.Layout();
         var slot = ((LookaheadBoundary.TargetRecord)f.Root.Snapshot!.Results[boundary].LayoutData!).ContentSlot!.Value;
@@ -209,7 +209,7 @@ public class LookaheadBoundaryTest
             Child = boundary, TargetSize = new Size(20, 10), BoundsTransform = Tween(),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, clocks: [card]);
+        using var f = new Fixture(new LookaheadBox { Children = { card } });
         card.TargetSize = new Size(200, 140);
         f.Layout();
         f.Step(16); f.Step(100);
@@ -232,7 +232,7 @@ public class LookaheadBoundaryTest
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, clocks: [card]);
+        using var f = new Fixture(new LookaheadBox { Children = { card } });
         var snapshot = f.Root.Snapshot!;
         var version = snapshot.Version;
         card.TargetSize = new Size(320, 180);

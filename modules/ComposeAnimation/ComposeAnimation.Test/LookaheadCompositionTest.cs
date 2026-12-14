@@ -22,15 +22,8 @@ public class LookaheadCompositionTest
         public Fixture(Control child)
         {
             Root = new LookaheadRoot { Width = 500, Height = 400, Child = child, UseLayoutRounding = false };
-            SetClock(child);
             Window = new AnimationTestWindow(Frames) { Width = 600, Height = 500, Content = Root };
             Window.Show(); Layout();
-            void SetClock(Control node)
-            {
-
-                if (node is ILookaheadLayoutNode policy)
-                    foreach (var nested in policy.LookaheadChildren) SetClock(nested);
-            }
         }
         public Point Position(Control node) => node.TranslatePoint(default, Root)!.Value;
         public void Layout() { Dispatcher.UIThread.RunJobs(); Window.UpdateLayout(); }

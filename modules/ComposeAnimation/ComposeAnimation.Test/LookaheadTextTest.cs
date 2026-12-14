@@ -23,9 +23,8 @@ public class LookaheadTextTest
         public ManualFrameSource Frames { get; } = new();
         public LookaheadRoot Root { get; }
         public Window Window { get; }
-        public Fixture(Control child, params Control[] animations)
+        public Fixture(Control child)
         {
-
             Root = new LookaheadRoot { Width = 350, Height = 500, Child = child };
             Window = new AnimationTestWindow(Frames) { Width = 600, Height = 600, Content = Root };
             Window.Show();
@@ -129,7 +128,7 @@ public class LookaheadTextTest
             AnimationSpec = new TweenSpec<Size>(TimeSpan.FromMilliseconds(100), easing: new LinearEasing())
         };
         var marker = new Border { Width = 20, Height = 10 };
-        using var f = new Fixture(new LookaheadStackPanel { Children = { animation, marker } }, animation);
+        using var f = new Fixture(new LookaheadStackPanel { Children = { animation, marker } });
         var originalHeight = animation.Bounds.Height;
         text.MaxWidth = 320;
         f.Layout();
@@ -163,7 +162,7 @@ public class LookaheadTextTest
             AnimationSpec = new TweenSpec<double>(TimeSpan.FromMilliseconds(100), easing: new LinearEasing())
         };
         var marker = new Border { Width = 20, Height = 10 };
-        using var f = new Fixture(new LookaheadStackPanel { Children = { approach, marker } }, approach);
+        using var f = new Fixture(new LookaheadStackPanel { Children = { approach, marker } });
         var initialLines = text.TextLayout.TextLines.Count;
         approach.TargetWidth = 320;
         f.Layout();

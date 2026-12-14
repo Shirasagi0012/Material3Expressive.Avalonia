@@ -43,9 +43,8 @@ public class LookaheadLocalEntryTest
         public ManualFrameSource Frames { get; } = new();
         public Window Window { get; }
 
-        public Fixture(Control content, params AnimatedBounds[] animations)
+        public Fixture(Control content)
         {
-
             Window = new AnimationTestWindow(Frames) { Width = 420, Height = 320, Content = content };
             Window.Show();
             Layout();
@@ -80,7 +79,7 @@ public class LookaheadLocalEntryTest
             Children = { card }
         };
 
-        using var f = new Fixture(grid, card);
+        using var f = new Fixture(grid);
 
         var snapshot = Lookahead.GetSnapshot(card);
         Assert.NotNull(snapshot);
@@ -110,7 +109,7 @@ public class LookaheadLocalEntryTest
             Height = 240,
             Children = { card }
         };
-        using var f = new Fixture(grid, card);
+        using var f = new Fixture(grid);
         var initial = card.CurrentBounds!.Value;
 
         card.TargetSize = new Size(160, 90);
@@ -167,7 +166,7 @@ public class LookaheadLocalEntryTest
             Orientation = Orientation.Horizontal,
             Children = { card, new Border { Width = 20, Height = 10 } }
         };
-        using var f = new Fixture(stack, card);
+        using var f = new Fixture(stack);
 
         Assert.NotNull(Lookahead.GetSnapshot(card));
         Assert.True(double.IsFinite(card.TargetBounds!.Value.Width));
@@ -193,7 +192,7 @@ public class LookaheadLocalEntryTest
             Child = new LookaheadBox { Children = { boundary } },
             UseLayoutRounding = false
         };
-        using var f = new Fixture(outerRoot, card);
+        using var f = new Fixture(outerRoot);
 
         var outerSnapshot = outerRoot.Snapshot!;
         var localSnapshot = Lookahead.GetSnapshot(card)!;
@@ -233,7 +232,7 @@ public class LookaheadLocalEntryTest
             UseLayoutRounding = false,
             Children = { card }
         };
-        using var f = new Fixture(grid, card);
+        using var f = new Fixture(grid);
         var nativeSlot = card.Bounds;
         var initialChildSize = text.Bounds.Size;
 

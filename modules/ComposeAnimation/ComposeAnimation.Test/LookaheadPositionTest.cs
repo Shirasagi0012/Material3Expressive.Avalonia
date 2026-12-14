@@ -23,9 +23,8 @@ public class LookaheadPositionTest
         public ManualFrameSource Frames { get; } = new();
         public LookaheadRoot Root { get; }
         public Window Window { get; }
-        public Fixture(Control content, params LookaheadPosition[] nodes)
+        public Fixture(Control content)
         {
-
             Root = new LookaheadRoot { Width = 350, Height = 350, Child = content };
             Window = new AnimationTestWindow(Frames) { Width = 500, Height = 500, Content = Root };
             Window.Show(); Layout();
@@ -44,7 +43,7 @@ public class LookaheadPositionTest
         var leaf = new CountingLeaf { Width = 40, Height = 40 };
         var a = Moving(leaf); var b = Moving(); var c = Moving();
         var stack = new LookaheadStackPanel { Orientation = orientation, Spacing = 10, Children = { a, b, c } };
-        using var f = new Fixture(stack, a, b, c);
+        using var f = new Fixture(stack);
         double Along(Point p) => orientation == Orientation.Vertical ? p.Y : p.X;
         Assert.Equal(0, f.Frames.PendingFrameCount);
         stack.Children.Move(0, 2);
@@ -79,7 +78,7 @@ public class LookaheadPositionTest
         var inner = new LookaheadStackPanel { Spacing = 10, Children = { a, b } };
         var parent = Moving(inner, duration: 200);
         var outer = new LookaheadStackPanel { Children = { parent }, UseLayoutRounding = false };
-        using var f = new Fixture(outer, parent, a, b);
+        using var f = new Fixture(outer);
         outer.Margin = new Thickness(100, 80, 0, 0);
         inner.Children.Move(0, 1);
         f.Layout();
@@ -108,7 +107,7 @@ public class LookaheadPositionTest
         var inner = new LookaheadStackPanel { Spacing = 10, Children = { a, b } };
         var parent = Moving(inner, 200);
         var outer = new LookaheadStackPanel { Children = { parent } };
-        using var f = new Fixture(outer, parent, a, b);
+        using var f = new Fixture(outer);
         outer.Margin = new Thickness(100, 80, 0, 0);
         inner.Children.Move(0, 1);
         f.Layout(); f.Step(16); f.Step(50);
@@ -136,7 +135,7 @@ public class LookaheadPositionTest
         node.UseLayoutRounding = true;
         node.Margin = new Thickness(0.4);
         var stack = new LookaheadStackPanel { UseLayoutRounding = false, Margin = new Thickness(0.25), Children = { node } };
-        using var f = new Fixture(stack, node);
+        using var f = new Fixture(stack);
         var old = f.Position(node);
         node.HorizontalAlignment = HorizontalAlignment.Right;
         f.Layout();
@@ -162,7 +161,7 @@ public class LookaheadPositionTest
     {
         var a = Moving(); var b = Moving();
         var stack = new LookaheadStackPanel { Spacing = 10, Children = { a, b } };
-        using var f = new Fixture(stack, a, b);
+        using var f = new Fixture(stack);
         var added = Moving();
         stack.Children.Insert(0, added); f.Layout();
         Assert.Equal(f.Root.Snapshot!.Results[added].Bounds.TopLeft, f.Position(added));
