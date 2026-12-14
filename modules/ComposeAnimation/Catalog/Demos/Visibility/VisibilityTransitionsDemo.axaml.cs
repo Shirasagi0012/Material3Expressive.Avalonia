@@ -23,6 +23,7 @@ internal partial class VisibilityTransitionsDemo : DemoControlBase
     private void BuildCells()
     {
         AddCell("淡入淡出", "fade", new FadeIn(), new FadeOut());
+        AddCell("遮罩", "veil", new UnveilIn(), new VeilOut());
         AddCell("缩放", "scale", new ScaleIn(), new ScaleOut());
         // 库保留 Compose 的 -0.5 默认值；画廊显式滑动完整宽/高，展示完整移入移出。
         AddCell("横向滑动", "slide-horizontal", new SlideInHorizontally { InitialOffsetRatio = -1 }, new SlideOutHorizontally { TargetOffsetRatio = -1 });

@@ -812,6 +812,77 @@ public class AnimatedVisibilityTest
         Assert.InRange(Assert.IsType<MatrixTransform>(Layer(host).Surface.RenderTransform).Matrix.M11, 0.49, 0.51);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task VeilFollowsTheSelectedLayerWithoutTakingInput(bool parent) => OnUi(() =>
+    {
+        var host = Host();
+        host.HorizontalAlignment = HorizontalAlignment.Center;
+        host.VerticalAlignment = VerticalAlignment.Center;
+        host.Exit = new VeilOut { TargetColor = Colors.Red }
+            + new VeilOut { TargetColor = Colors.Black, Spec = Tween<Color>(), MatchParentSize = parent }
+            + new ShrinkOut { ShrinkTowards = VisibilityAlignment.Center, Spec = Tween<Size>() }
+            + new ScaleOut { TargetScale = 0.5, Spec = Tween<double>() };
+        using var f = new Fixture(host);
+        host.Visible = false;
+        f.Step(16);
+        f.Step(50);
+        var layer = Layer(host);
+        var veil = Assert.Single(layer.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Same(parent ? (Visual)layer : layer.Surface, veil.GetVisualParent());
+        Assert.False(veil.IsHitTestVisible);
+        Assert.Equal(Color.FromArgb(128, 0, 0, 0), veil.Color);
+        Assert.Equal(parent ? f.Window.ClientSize : new Size(100, 80), veil.Bounds.Size);
+        Assert.Equal(!parent, layer.ClipToBounds);
+        Assert.Equal(parent, layer.Surface.Clip is RectangleGeometry);
+        if (parent)
+        {
+            Assert.Equal(new Point(0, 0), veil.TranslatePoint(default, f.Window));
+            f.Window.Width = 600;
+            f.Layout();
+            Assert.Equal(f.Window.ClientSize, veil.Bounds.Size);
+            Assert.Equal(new Point(0, 0), veil.TranslatePoint(default, f.Window));
+        }
+        host.Visible = true;
+        f.Finish();
+        Assert.Null(veil.GetVisualParent());
+        Assert.Null(layer.Surface.Clip);
+        Assert.Empty(layer.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Empty(host.Scope!.Transition.Animations);
+    });
+
+    [Fact]
+    public Task VeilDeclarationsWorkInXamlAndPreserveTransparentRgb() => OnUi(() =>
+    {
+        var host = AvaloniaRuntimeXamlLoader.Parse<AnimatedVisibility>("""
+            <ca:AnimatedVisibility xmlns="https://github.com/avaloniaui"
+                xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation" Visible="False">
+                <ca:AnimatedVisibility.Enter>
+                    <ca:UnveilIn InitialColor="#C0FF4000" MatchParentSize="True">
+                        <ca:UnveilIn.Spec><ca:ColorTweenSpec Duration="0:0:0.2" /></ca:UnveilIn.Spec>
+                    </ca:UnveilIn>
+                </ca:AnimatedVisibility.Enter>
+                <ca:AnimatedVisibility.Exit><ca:VeilOut /></ca:AnimatedVisibility.Exit>
+                <Border Width="100" Height="80" />
+            </ca:AnimatedVisibility>
+            """);
+        var enter = EnterExitEffects.Read(host.Enter).Veil!;
+        Assert.Equal(Color.FromUInt32(0xC0FF4000), enter.InitialColor);
+        Assert.Equal(Color.FromUInt32(0x00FF4000), enter.TargetColor);
+        Assert.True(enter.MatchParentSize);
+        Assert.Equal(TimeSpan.FromMilliseconds(200), Assert.IsType<ColorTweenSpec>(enter.Spec).Duration);
+        var exit = EnterExitEffects.Read(host.Exit).Veil!;
+        Assert.Equal(Color.FromUInt32(0x80000000), exit.TargetColor);
+        Assert.False(exit.MatchParentSize);
+        Assert.Equal(Spring.StiffnessMediumLow, Assert.IsType<SpringSpec<Color>>(exit.Spec).Stiffness);
+        using var f = new Fixture(host);
+        host.Visible = true;
+        f.Step(16);
+        Assert.Single(Layer(host).GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        f.Finish();
+    });
+
     [Fact]
     public Task Xaml_CanDeclareGroupsSpecsAndChildEffects() => OnUi(() =>
     {

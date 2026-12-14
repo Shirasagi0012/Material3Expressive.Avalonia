@@ -71,8 +71,17 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
   the reservation, registering a channel, or changing a target requests a new frame. A caller's
   `BeginPreparation()` and active siblings still advance normally. This Avalonia-only distinction
   avoids a busy loop when selecting a result hides a search pane in the same event.
-- Deferred pending visibility prepares content and participates in state mapping. MutableTransform
-  manual handoff and veil effects remain absent. SharedTransition capture/rendering support is unchanged.
+- Deferred pending visibility prepares content and participates in state mapping.
+- Veils follow `EnterExitTransition.kt` and share the runtime Oklab converter. The transparent
+  endpoint retains its RGB channels. Only a nonzero veil attaches a draw-only visual. A local
+  veil is drawn after the child inside the surface. A parent veil is a sibling of the surface.
+  For a simultaneous size effect, map the clip back through the scale and translation onto
+  the surface so the veil can cover the parent. No geometry is added to target measurement.
+  The parent subscription ends on removal or template replacement.
+  The fixed `visibility-veil` pairs pass existing thresholds. In four size samples the external
+  centering of a 51 px child differs by one physical pixel. Avalonia 12.1.5 `Layoutable.ArrangeCore`
+  and `LayoutHelper` round 198.5 to 198, Compose Box rounds it to 199. This round retains native
+  parent placement. The child's measured size, internal alignment and timed colors agree.
 - Under this round's authorization only active effects allocate channels. A scoped seek retains a
   moving initial value and its source segment across equal child targets. The two-endpoint
   `visibility-seek` cases inspect disposal, total duration, progress and pixels. With the fixed

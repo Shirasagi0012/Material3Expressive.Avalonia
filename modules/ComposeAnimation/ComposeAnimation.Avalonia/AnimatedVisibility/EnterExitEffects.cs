@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Layout;
+using Avalonia.Media;
 using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation;
@@ -7,6 +8,8 @@ namespace ComposeAnimation;
 internal sealed record EnterExitEffects
 {
     internal record FadeEffect(double Alpha, IFiniteAnimationSpec<double> Spec);
+
+    internal record VeilEffect(Color InitialColor, Color TargetColor, IFiniteAnimationSpec<Color> Spec, bool MatchParentSize);
 
     internal record ScaleEffect(double Scale, IFiniteAnimationSpec<double> Spec, RelativePoint Origin);
 
@@ -30,6 +33,7 @@ internal sealed record EnterExitEffects
 
     internal EnterExitEffects Overlay(EnterExitEffects other) => new() {
         Fade = other.Fade ?? Fade,
+        Veil = other.Veil ?? Veil,
         Scale = other.Scale ?? Scale,
         Slide = other.Slide ?? Slide,
         ChangeSize = other.ChangeSize ?? ChangeSize,
@@ -37,6 +41,7 @@ internal sealed record EnterExitEffects
     };
 
     public FadeEffect? Fade { get; init; }
+    public VeilEffect? Veil { get; init; }
     public ScaleEffect? Scale { get; init; }
     public SlideEffect? Slide { get; init; }
     public SizeEffect? ChangeSize { get; init; }
@@ -45,6 +50,7 @@ internal sealed record EnterExitEffects
     internal sealed class Builder
     {
         public FadeEffect? Fade;
+        public VeilEffect? Veil;
         public ScaleEffect? Scale;
         public SlideEffect? Slide;
         public SizeEffect? ChangeSize;
@@ -53,6 +59,7 @@ internal sealed record EnterExitEffects
 
         internal EnterExitEffects Build() => new() {
             Fade = Fade,
+            Veil = Veil,
             Scale = Scale,
             Slide = Slide,
             ChangeSize = ChangeSize,
@@ -64,6 +71,8 @@ internal sealed record EnterExitEffects
     {
         UseLayoutThreshold = true
     };
+
+    internal static Color Transparent(Color color) => Color.FromArgb(0, color.R, color.G, color.B);
 
     internal static double Finite(double value) =>
         Double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));

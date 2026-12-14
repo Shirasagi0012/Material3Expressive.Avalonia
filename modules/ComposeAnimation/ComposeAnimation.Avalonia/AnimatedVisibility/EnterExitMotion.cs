@@ -12,6 +12,7 @@ internal sealed class EnterExitMotion : IDisposable
 {
     private readonly IDisposable _scopeRegistration;
     private readonly Transition<EnterExitState>.DeferredAnimation<double> _opacityAnimation;
+    private readonly Transition<EnterExitState>.DeferredAnimation<Color> _veilAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<double> _scaleAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Point> _transformOriginAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Vector> _slideOffsetAnimation;
@@ -37,6 +38,8 @@ internal sealed class EnterExitMotion : IDisposable
     internal AnimatedVisibilityScope Scope { get; }
     private Transition<EnterExitState> Transition => Scope.Transition;
     internal double Opacity => Math.Clamp(_opacityAnimation.Current?.Value ?? 1, 0, 1);
+    internal Color Veil => _veilAnimation.Current?.Value ?? default;
+    internal bool VeilMatchesParent => (_activeEnter.Veil ?? _activeExit.Veil)?.MatchParentSize == true;
     internal double Scale => _scaleAnimation.Current?.Value ?? 1;
     internal Point TransformOrigin => _transformOriginAnimation.Current?.Value ?? new Point(0.5, 0.5);
     internal Vector SlideOffset => _slideOffsetAnimation.Current?.Value ?? default;
@@ -54,6 +57,7 @@ internal sealed class EnterExitMotion : IDisposable
         Scope = scope;
         label ??= "Visibility";
         _opacityAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} alpha");
+        _veilAnimation = Transition.CreateDeferredAnimation(new Runtime.ColorConverter(), $"{label} veil");
         _scaleAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} scale");
         _transformOriginAnimation = Transition.CreateDeferredAnimation(new PointConverter(), $"{label} origin");
         _slideOffsetAnimation = Transition.CreateDeferredAnimation(_offsetConverter, $"{label} offset");
@@ -146,6 +150,16 @@ internal sealed class EnterExitMotion : IDisposable
                 _ => 1
             });
 
+        Configure(_veilAnimation, _activeEnter.Veil is not null || _activeExit.Veil is not null,
+            segment => (IsEntering(segment) ? _activeEnter.Veil?.Spec
+                : IsExiting(segment) ? _activeExit.Veil?.Spec
+                : null) ?? EnterExitEffects.Spring<Color>(),
+            state => state switch {
+                EnterExitState.PreEnter => _activeEnter.Veil?.InitialColor ?? default,
+                EnterExitState.PostExit => _activeExit.Veil?.TargetColor ?? default,
+                _ => _activeEnter.Veil?.TargetColor ?? _activeExit.Veil?.InitialColor ?? default
+            });
+
         var scales = _activeEnter.Scale is not null || _activeExit.Scale is not null;
         Configure(_scaleAnimation, scales, segment =>
                 (IsEntering(segment) ? _activeEnter.Scale?.Spec
@@ -224,6 +238,7 @@ internal sealed class EnterExitMotion : IDisposable
                 {
                     EnterExitEffects neutralExit = _activeExit with {
                         Fade = _activeExit.Fade is { } fade ? fade with { Alpha = 1 } : null,
+                        Veil = _activeExit.Veil is { } veil ? veil with { TargetColor = veil.InitialColor } : null,
                         Scale = _activeExit.Scale is { } scale ? scale with { Scale = 1 } : null,
                         Slide = _activeExit.Slide is { } slide ? slide with { Offset = static _ => default } : null,
                         ChangeSize = _activeExit.ChangeSize is { } size ? size with { Size = static size => size } : null
@@ -360,6 +375,7 @@ internal sealed class EnterExitMotion : IDisposable
         Transition.PhaseChanged -= PhaseChanged;
         Transition.AnimationsReconfiguring -= UpdateActiveEffects;
         Release(_opacityAnimation);
+        Release(_veilAnimation);
         Release(_scaleAnimation);
         Release(_transformOriginAnimation);
         Release(_slideOffsetAnimation);

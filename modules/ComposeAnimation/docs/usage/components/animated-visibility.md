@@ -67,12 +67,22 @@
 | 进入 / 退出 | 常用属性（默认值） | `Spec` 类型 |
 | --- | --- | --- |
 | `FadeIn` / `FadeOut` | `InitialAlpha` / `TargetAlpha` = 0 | `IFiniteAnimationSpec<double>` |
+| `UnveilIn` / `VeilOut` | `InitialColor` / `TargetColor` = 半透明黑色，`MatchParentSize` = false | `IFiniteAnimationSpec<Color>` |
 | `ScaleIn` / `ScaleOut` | `InitialScale` / `TargetScale` = 0，`TransformOrigin` = Center | `IFiniteAnimationSpec<double>` |
 | `SlideIn` / `SlideOut` | `InitialOffset` / `TargetOffset`（`Vector`）、`InitialOffsetRatio` / `TargetOffsetRatio`（`Vector`）、`InitialOffsetSelector` / `TargetOffsetSelector`（`Func<Size, Vector>?`） | `IFiniteAnimationSpec<Vector>` |
 | `SlideInHorizontally` / `SlideInVertically`、`SlideOutHorizontally` / `SlideOutVertically` | `InitialOffset` / `TargetOffset`、偏移比例 = -0.5、`...OffsetSelector`（`Func<double, double>?`） | `IFiniteAnimationSpec<Vector>` |
 | `ExpandIn` / `ShrinkOut` | `InitialSize` / `TargetSize`、`...SizeRatio`、`...SizeSelector`、`ExpandFrom` / `ShrinkTowards` = `VisibilityAlignment.BottomEnd`、`Clip` = true | `IFiniteAnimationSpec<Size>` |
 | `ExpandHorizontally` / `ShrinkHorizontally` | `InitialWidth` / `TargetWidth` 系列、`ExpandFrom` / `ShrinkTowards` = `VisibilityHorizontalAlignment.End`、`Clip` = true | `IFiniteAnimationSpec<Size>` |
 | `ExpandVertically` / `ShrinkVertically` | `InitialHeight` / `TargetHeight` 系列、`ExpandFrom` / `ShrinkTowards` = `VerticalAlignment.Bottom`、`Clip` = true | `IFiniteAnimationSpec<Size>` |
+
+遮罩在内容上方绘制，不接收输入。默认遮罩随内容缩放、淡入、平移及裁剪。
+`MatchParentSize = true` 时覆盖直接父布局，独立于这些效果。显式设置在宿主或祖先上的裁剪仍然有效。
+可在 `AnimatedVisibility`、`AnimateEnterExit` 和 `AnimatedContent` 中使用。
+
+```csharp
+host.Enter = new UnveilIn { InitialColor = Color.FromUInt32(0xC0FF4000) } + new FadeIn();
+host.Exit = new VeilOut { MatchParentSize = true };
+```
 
 偏移/尺寸的终点按 `绝对值 + 比例 × 内容完整尺寸` 计算；提供了 Selector 时以 Selector 为准。`ExpandIn`/`ShrinkOut` 的锚点是 `VisibilityAlignment` 九值枚举（`TopStart`…`BottomEnd`），水平方向锚点是 `VisibilityHorizontalAlignment`。效果内部按固定版本 Compose 的物理 LTR 坐标计算，`Start`/`End` 不再额外随 `FlowDirection` 翻转；普通内容布局仍遵循 Avalonia 的 FlowDirection。注意 `ExpandVertically`/`ShrinkVertically` 的锚点用的是 Avalonia 自带的 `VerticalAlignment`（不支持 `Stretch`）。
 
@@ -254,7 +264,7 @@ RequiresFullOpacityHandling 的临时设置。应用若希望逐项独立淡入�
 使用 `scope.ScheduleFrameCommit` 发布新的数据项。直接替换宿主的 Content 会释放原作用域。
 用 BeforeFrame 恢复即时可见目标，回退本批次可恢复旧版布局与尺寸弹簧。
 
-控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。此支持不包含 MutableTransform/veil 等手动效果交接能力。
+控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。手动效果交接尚未接入。
 
 ### 显隐与动画
 

@@ -32,6 +32,12 @@ internal sealed class EnterExitSurface : Control, ILookaheadLayoutPolicy
         }
     }
 
+    internal void ShowVeil(Control layer, bool visible)
+    {
+        if (visible) VisualChildren.Add(layer);
+        else VisualChildren.Remove(layer);
+    }
+
     internal EnterExitSurface()
     {
         LookaheadLayout.RegisterInherited(this);

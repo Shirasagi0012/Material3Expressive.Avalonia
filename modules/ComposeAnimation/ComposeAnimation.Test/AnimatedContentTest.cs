@@ -154,6 +154,25 @@ public class AnimatedContentTest
     });
 
     [Fact]
+    public Task VeilOutKeepsTheLiveContentSlotUntilItsOwnEndpoint() => OnUi(() =>
+    {
+        var host = Host();
+        host.ContentTransform = EnterTransition.None.TogetherWith(new VeilOut { Spec = Tween<Color>(200) });
+        using var f = new Fixture(host);
+        f.Finish();
+        var old = Assert.Single(Slots(host));
+        host.Content = new Border { Width = 80, Height = 40 };
+        f.Step(16);
+        f.Step(100);
+        Assert.Contains(old, Slots(host));
+        var veil = Assert.Single(old.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Equal(Color.FromArgb(64, 0, 0, 0), veil.Color);
+        f.Finish();
+        Assert.DoesNotContain(old, Slots(host));
+        Assert.Null(veil.GetVisualParent());
+    });
+
+    [Fact]
     public Task SizeTransform_CanOptOutOfClippingAtEveryLayer() => OnUi(() =>
     {
         var host = Host();
