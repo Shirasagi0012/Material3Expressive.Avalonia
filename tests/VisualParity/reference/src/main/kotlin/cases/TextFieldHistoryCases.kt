@@ -35,11 +35,6 @@ class TextFieldHistoryCases {
                     }
                 }
             }
-            fun type(char: Char) {
-                val key = java.awt.event.KeyEvent(java.awt.Canvas(), java.awt.event.KeyEvent.KEY_TYPED,
-                    1000 + host.timeUs / 1000, 0, java.awt.event.KeyEvent.VK_UNDEFINED, char)
-                host.scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = char.code, nativeEvent = key))
-            }
             val saverScope = object : SaverScope { override fun canBeSaved(value: Any) = true }
             fun recreate() {
                 val saved = with(TextFieldState.Saver) { checkNotNull(saverScope.save(state)) }
@@ -51,7 +46,7 @@ class TextFieldHistoryCases {
                 host.advanceTo(time)
                 if (c.restore) when (frame) {
                     2 -> focus.requestFocus()
-                    4, 6, 10, 20 -> type('a')
+                    4, 6, 10, 20 -> host.typeCharacter('a')
                     8, 18, 24, 32 -> recreate()
                     12, 22, 28, 34 -> history.undo()
                     14, 26 -> history.redo()
@@ -59,12 +54,12 @@ class TextFieldHistoryCases {
                     30 -> state.setTextAndSelectAll("branch")
                 } else when (frame) {
                     2 -> focus.requestFocus()
-                    4 -> type('a')
-                    6 -> type('b')
+                    4 -> host.typeCharacter('a')
+                    6 -> host.typeCharacter('b')
                     8 -> history.undo()
                     10 -> history.redo()
                     12 -> state.edit { insert(0, "["); append("]"); selection = TextRange(4, 1) }
-                    14 -> type('x')
+                    14 -> host.typeCharacter('x')
                     16, 18 -> history.undo()
                     20 -> history.redo()
                     22 -> state.setTextAndPlaceCursorAtEnd("aaa")

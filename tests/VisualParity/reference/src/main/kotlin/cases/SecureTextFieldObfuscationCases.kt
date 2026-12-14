@@ -57,12 +57,8 @@ class SecureTextFieldObfuscationCases {
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
             val frameGrid = FrameGrid(host)
             fun all()=semanticsUnder(probe.coordinates)
-            fun type(character:Char) {
-                // Fixed desktop Foundation recognizes text only from AWT KEY_TYPED;
-                // a generic codePoint KeyDown is a navigation event, not text input.
-                val native=java.awt.event.KeyEvent(java.awt.Canvas(),java.awt.event.KeyEvent.KEY_TYPED,
-                    1000+host.timeUs/1000,0,java.awt.event.KeyEvent.VK_UNDEFINED,character)
-                host.scene.sendKeyEvent(KeyEvent(Key.Unknown,KeyEventType.Unknown,codePoint=character.code,nativeEvent=native))
+            fun type(character: Char) {
+                host.typeCharacter(character)
                 host.scheduler.runCurrent()
             }
             fun insert(value:String) {
