@@ -551,12 +551,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
 
         var tracker = _interactionTracker;
         var owner = _scrollViewOwner;
-        var correlationId = BeginScrollOperation(
-            startingPosition,
-            endPosition,
-            isAnimated: true,
-            ScrollChangeSource.Programmatic);
-        if (!IsCurrentRequest())
+        if (!TryBeginScrollOperation(startingPosition, endPosition, true, ScrollChangeSource.Programmatic, out var correlationId))
             return true;
 
         var animation = visual.Compositor.CreateVector3DKeyFrameAnimation();
@@ -565,16 +560,14 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         animation.InsertKeyFrame(1f, new Vector3D(trackerEndPosition.X, trackerEndPosition.Y, 0), new CircularEaseOut());
         var args = new ScrollAnimationStartingEventArgs(animation, startingPosition, endPosition);
         ScrollAnimationStarting?.Invoke(this, args);
-        if (!IsCurrentRequest())
+        if (tracker != _interactionTracker || owner != _scrollViewOwner || HasActiveTrackerRequest
+            || owner is not null && !owner.IsScrollOperationActive(correlationId))
             return true;
 
         _changeSource = ScrollChangeSource.Programmatic;
         _scroll.RequestId = tracker.TryUpdatePositionWithAnimation(args.Animation);
         _requestId = _scroll.RequestId;
         return true;
-
-        bool IsCurrentRequest() => tracker == _interactionTracker && owner == _scrollViewOwner
-            && !HasActiveTrackerRequest && (owner is null || owner.IsScrollOperationActive(correlationId));
 
         void CancelPendingScroll()
         {

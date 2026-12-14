@@ -34,52 +34,34 @@ public partial class ScrollPresenter
         }
     }
 
-    private int BeginScrollOperation(
-        Vector startingOffset,
-        Vector targetOffset,
-        bool isAnimated,
-        ScrollChangeSource source)
+    // Starting is synchronous. Return the allocated ID even when its
+    // handler has already replaced the operation or detached the presenter.
+    private bool TryBeginScrollOperation(Vector start, Vector target, bool isAnimated,
+        ScrollChangeSource source, out int correlationId)
     {
-        // ScrollViewer has no ScrollView operation owner, but its tracker animation still
-        // needs to remain pending until idle (including across ValuesChanged callbacks).
+        var owner = _scrollViewOwner;
+        correlationId = owner?.BeginScrollOperation(start, target, isAnimated, source) ?? ScrollView.NoCorrelationId;
+        if (owner != _scrollViewOwner || owner is not null && !owner.IsScrollOperationActive(correlationId))
+            return false;
+
+        // A ScrollViewer has no event ID, but animated requests must still
+        // remain pending across ValuesChanged until the tracker reaches idle.
+        _scroll.CorrelationId = owner is null ? null : correlationId;
         _scroll.IsAnimated = isAnimated;
-        if (_scrollViewOwner is not { } owner)
-            return ScrollView.NoCorrelationId;
-
-        var correlationId = owner.BeginScrollOperation(
-            startingOffset,
-            targetOffset,
-            isAnimated,
-            source);
-        if (!owner.IsScrollOperationActive(correlationId))
-            return correlationId;
-
-        _scroll.CorrelationId = correlationId;
-        return correlationId;
+        return true;
     }
 
-    private int BeginZoomOperation(
-        double startingZoomFactor,
-        double targetZoomFactor,
-        Point? centerPoint,
-        bool isAnimated,
-        ScrollChangeSource source)
+    private bool TryBeginZoomOperation(double start, double target, Point? center, bool isAnimated,
+        ScrollChangeSource source, out int correlationId)
     {
-        if (_scrollViewOwner is not { } owner)
-            return ScrollView.NoCorrelationId;
+        var owner = _scrollViewOwner;
+        correlationId = owner?.BeginZoomOperation(start, target, center, isAnimated, source) ?? ScrollView.NoCorrelationId;
+        if (owner != _scrollViewOwner || owner is not null && !owner.IsZoomOperationActive(correlationId))
+            return false;
 
-        var correlationId = owner.BeginZoomOperation(
-            startingZoomFactor,
-            targetZoomFactor,
-            centerPoint,
-            isAnimated,
-            source);
-        if (!owner.IsZoomOperationActive(correlationId))
-            return correlationId;
-
-        _zoom.CorrelationId = correlationId;
+        _zoom.CorrelationId = owner is null ? null : correlationId;
         _zoom.IsAnimated = isAnimated;
-        return correlationId;
+        return true;
     }
 
     private void EnsureUserScrollOperation(Vector startingOffset, Vector targetOffset)
@@ -87,11 +69,7 @@ public partial class ScrollPresenter
         if (_scroll.CorrelationId is not null)
             return;
 
-        _ = BeginScrollOperation(
-            startingOffset,
-            targetOffset,
-            isAnimated: false,
-            ScrollChangeSource.User);
+        TryBeginScrollOperation(startingOffset, targetOffset, false, ScrollChangeSource.User, out _);
     }
 
     private void EnsureUserZoomOperation(double startingZoomFactor, double targetZoomFactor)
@@ -100,12 +78,7 @@ public partial class ScrollPresenter
             return;
 
         var center = new Point(Viewport.Width * 0.5, Viewport.Height * 0.5);
-        _ = BeginZoomOperation(
-            startingZoomFactor,
-            targetZoomFactor,
-            center,
-            isAnimated: false,
-            ScrollChangeSource.User);
+        TryBeginZoomOperation(startingZoomFactor, targetZoomFactor, center, false, ScrollChangeSource.User, out _);
     }
 
     private void CompleteScrollOperation(ScrollingOperationResult result)
@@ -195,15 +168,10 @@ public partial class ScrollPresenter
         if (Offset.NearlyEquals(offset) || !PrepareNavigation(zoom: false))
             return ScrollView.NoCorrelationId;
 
-        var owner = _scrollViewOwner;
-        var correlationId = BeginScrollOperation(
-            startingOffset,
-            offset,
-            isAnimated: false,
-            source);
-        if (_scrollViewOwner != owner || owner is not null && !owner.IsScrollOperationActive(correlationId))
+        if (!TryBeginScrollOperation(startingOffset, offset, false, source, out var correlationId))
             return correlationId;
 
+        var owner = _scrollViewOwner;
         _changeSource = source;
         SetCurrentValue(OffsetProperty, offset);
         if (_scrollViewOwner != owner || _scroll.CorrelationId != correlationId)
@@ -241,15 +209,10 @@ public partial class ScrollPresenter
         if (Offset.NearlyEquals(offset) || !PrepareNavigation(zoom: false))
             return ScrollView.NoCorrelationId;
 
-        var owner = _scrollViewOwner;
-        var correlationId = BeginScrollOperation(
-            startingOffset ?? Offset,
-            offset,
-            isAnimated,
-            source);
-        if (_scrollViewOwner != owner || owner is not null && !owner.IsScrollOperationActive(correlationId))
+        if (!TryBeginScrollOperation(startingOffset ?? Offset, offset, isAnimated, source, out var correlationId))
             return correlationId;
 
+        var owner = _scrollViewOwner;
         _changeSource = source;
 
         if (_interactionTracker is null || GetCompositionVisual() is not { } visual)
@@ -387,16 +350,10 @@ public partial class ScrollPresenter
             return ScrollView.NoCorrelationId;
 
         var resolvedCenterPoint = centerPoint ?? new Point(Viewport.Width * 0.5, Viewport.Height * 0.5);
-        var owner = _scrollViewOwner;
-        var correlationId = BeginZoomOperation(
-            currentScale,
-            newScale,
-            resolvedCenterPoint,
-            isAnimated,
-            source);
-        if (_scrollViewOwner != owner || owner is not null && !owner.IsZoomOperationActive(correlationId))
+        if (!TryBeginZoomOperation(currentScale, newScale, resolvedCenterPoint, isAnimated, source, out var correlationId))
             return correlationId;
 
+        var owner = _scrollViewOwner;
         var visual = GetCompositionVisual();
         if (_interactionTracker is null || visual is null)
         {

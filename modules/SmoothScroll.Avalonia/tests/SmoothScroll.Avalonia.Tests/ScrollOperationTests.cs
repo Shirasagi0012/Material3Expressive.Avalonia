@@ -191,6 +191,27 @@ public sealed class ScrollOperationTests
         else Assert.Equal(new Vector(170, 90), view.Offset);
     }
 
+    [AvaloniaFact]
+    public void BeforeCompositionScrollAndZoomCanCompleteIndependently()
+    {
+        var view = new ScrollView { IsZoomEnabled = true };
+        var presenter = new ScrollPresenter { Content = new Border { Width = 500, Height = 500 } };
+        presenter.AttachToScrollView(view);
+        presenter.UpdateChild();
+        presenter.Measure(new Size(100, 100));
+        presenter.Arrange(new Rect(0, 0, 100, 100));
+        var results = new List<(int Id, ScrollingOperationResult Result)>();
+        view.ScrollCompleted += (_, e) => results.Add((e.CorrelationId, e.Result));
+        view.ZoomCompleted += (_, e) => results.Add((e.CorrelationId, e.Result));
+        var scroll = presenter.ScrollTo(new Vector(80, 40));
+        var zoom = presenter.ZoomTo(2, false);
+        Assert.True(scroll > 0 && zoom > scroll);
+        Assert.Empty(results);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([(scroll, ScrollingOperationResult.Completed), (zoom, ScrollingOperationResult.Completed)], results);
+        presenter.DetachFromScrollView(view);
+    }
+
     [AvaloniaTheory]
     [InlineData("scroll", false)]
     [InlineData("offset", false)]
