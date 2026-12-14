@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
@@ -46,8 +47,10 @@ public class PaneResizeTests
         Assert.Equal(state.Horizontal ? 240 : 180, state.Size);
     }
 
-    [AvaloniaFact]
-    public async Task HandleCyclesBetweenLimitsAndLastDragWithoutChangingNestedButtonClicks()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleCyclesBetweenLimitsAndLastDragWithoutChangingNestedButtonClicks(bool rebuildScope)
     {
         using var clock = new MotionTestClockScope();
         var state = new DragToResizeState(DockedEdge.Bottom, 54, 150);
@@ -68,6 +71,7 @@ public class PaneResizeTests
             async Task Cycle(float expected)
             {
                 var running = state.CycleAsync();
+                if (rebuildScope) await AnimationScope.Get(layout).Diagnostics.EndAsync();
                 for (var i = 0; i < 50; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
                 await running;
                 Assert.Equal(expected, state.Size);

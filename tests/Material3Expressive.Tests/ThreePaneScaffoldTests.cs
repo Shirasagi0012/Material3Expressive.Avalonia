@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
@@ -74,8 +75,11 @@ public class ThreePaneScaffoldTests
         Assert.Equal(140, detail.Bounds.Width);
     }
 
-    [AvaloniaFact]
-    public void PlainValueIsComposedOnTheNextFrameAndCoalescesWithinAFrame()
+    [AvaloniaTheory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task PlainValueIsComposedOnTheNextFrameAndCoalescesWithinAFrame(int rebuildAfterFrames)
     {
         using var clock = new MotionTestClockScope();
         ThreePaneScaffoldValue For(Role role) => ThreePaneScaffoldValue.Calculate(
@@ -92,7 +96,9 @@ public class ThreePaneScaffoldTests
         {
             layout.Value = For(Role.Secondary);
             layout.Value = For(Role.Tertiary);
+            if (rebuildAfterFrames == 0) await AnimationScope.Get(layout).Diagnostics.EndAsync();
             Frame(detail);
+            if (rebuildAfterFrames == 1) await AnimationScope.Get(layout).Diagnostics.EndAsync();
             layout.Value = For(Role.Secondary);
             Frame(extra);
             Frame(list);

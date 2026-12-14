@@ -10,6 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Xunit;
 
@@ -361,6 +362,27 @@ public class SwipeToDismissBoxTests
             window.MouseUp(origin + new Vector(160, 0), MouseButton.Left);
             Advance(clock, window, 25);
             Assert.Equal(enabled ? SwipeToDismissBoxValue.StartToEnd : SwipeToDismissBoxValue.Settled, box.State.SettledValue);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task PendingDismissalSurvivesScopeRebuildExactlyOnce()
+    {
+        using var clock = new MotionTestClockScope();
+        var box = Create();
+        var dismissals = new List<SwipeToDismissBoxValue>();
+        box.Dismissed += (_, e) => dismissals.Add(e.Direction);
+        var window = DialogTests.Show(box);
+        try
+        {
+            await box.State.SnapToAsync(SwipeToDismissBoxValue.StartToEnd);
+            await AnimationScope.Get(box).Diagnostics.EndAsync();
+            Assert.Empty(dismissals);
+            Advance(clock, window, 1);
+            Assert.Equal(SwipeToDismissBoxValue.StartToEnd, Assert.Single(dismissals));
+            Advance(clock, window, 2);
+            Assert.Single(dismissals);
         }
         finally { window.Close(); }
     }

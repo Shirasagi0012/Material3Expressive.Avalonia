@@ -207,7 +207,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
     {
         _restoreAfterDetach?.Invoke(); _restoreAfterDetach = null;
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Modal wide rail");
+        _attachScope = AnimationScope.CreateAttachment(this, "Modal wide rail");
         InitializeMotion();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
