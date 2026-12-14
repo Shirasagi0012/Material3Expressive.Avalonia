@@ -17,11 +17,8 @@ namespace Material3Expressive.Components;
 internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
 {
     internal static bool IsEndpointProperty(AvaloniaProperty property) =>
-        property == TextElement.FontFamilyProperty || property == TextElement.FontSizeProperty ||
-        property == TextElement.FontWeightProperty || property == TextElement.FontStyleProperty ||
-        property == TextElement.FontStretchProperty || property == TextElement.LetterSpacingProperty ||
-        property == TextElement.FontFeaturesProperty || property == TextBlock.TextAlignmentProperty ||
-        property == TextBlock.LineHeightProperty || property == MaterialText.LineHeightStyleProperty;
+        property != TextElement.ForegroundProperty && property != MaterialText.ProjectedLineHeightProperty &&
+        MaterialText.Projects(property);
 
     internal static void ApplyStyle(ContentPresenter label, ContentPresenter expanded, ContentPresenter floating,
         float progress, Color color)

@@ -46,6 +46,52 @@ public class TypographyTests
     }
 
     [AvaloniaFact]
+    public void AllStyleFieldsMergeBindAndReachInheritedText()
+    {
+        // Add a non-default value when extending the public style. Discover fields in the
+        // test only, so production projection and compiled bindings remain reflection-free.
+        var expected = new TextStyle
+        {
+            FontFamily = new FontFamily("Roboto"), FontSize = 27, FontWeight = FontWeight.Bold,
+            FontStyle = FontStyle.Italic, FontStretch = FontStretch.Condensed,
+            LineHeight = 34, LineHeightStyle = new LineHeightStyle { TopRatio = .2f },
+            LetterSpacing = 1.25, TextAlignment = TextAlignment.Center, Foreground = Brushes.Blue,
+            FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") },
+        };
+        var extension = new TextStyleExtension();
+        var fields = typeof(TextStyle).GetProperties().Where(p => p.CanWrite).ToArray();
+        foreach (var field in fields)
+        {
+            var value = field.GetValue(expected);
+            Assert.True(value is not null, $"Supply a value for {field.Name}.");
+            var input = typeof(TextStyleExtension).GetProperty(field.Name);
+            Assert.NotNull(input);
+            input.SetValue(extension, value);
+        }
+        Assert.Equal(expected, TextStyle.Empty.Merge(expected));
+        Assert.Equal(expected, expected.Merge(TextStyle.Empty));
+
+        var child = new MaterialTextBlock { Text = "42" };
+        var parent = new StackPanel { Children = { child } };
+        using var binding = parent.Bind(MaterialText.StyleProperty, extension.ProvideValue(new StubServiceProvider()));
+        var window = Show(parent);
+        try
+        {
+            Assert.Equal(expected, MaterialText.GetStyle(parent));
+            foreach (var field in fields)
+            {
+                var property = typeof(MaterialText).GetField(field.Name + "Property")?.GetValue(null) as AvaloniaProperty
+                    ?? AvaloniaPropertyRegistry.Instance.FindRegistered(typeof(TextBlock), field.Name);
+                Assert.NotNull(property);
+                Assert.Equal(field.GetValue(expected), child.GetValue(property));
+                if (property != TextElement.ForegroundProperty) // Label color has its own animation.
+                    Assert.True(TextFieldLabelPresenter.IsEndpointProperty(property), field.Name);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void CompiledXaml_RolesResourcesDerivationAndNestedDefaults()
     {
         var panel = (StackPanel)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive.Tests/Fixtures/Typography.axaml"));

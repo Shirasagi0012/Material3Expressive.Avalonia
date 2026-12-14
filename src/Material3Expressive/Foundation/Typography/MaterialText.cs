@@ -71,37 +71,51 @@ public sealed class MaterialText : AvaloniaObject
     // the element after the binding (an application or class style) keeps winning across updates.
     // An unspecified field has no binding at all (a binding that yields no value would reset the
     // property to its default instead of exposing the inherited value).
+    private static readonly (AvaloniaProperty Property, Func<TextStyle, object?> Read)[] Fields =
+    [
+        (TextElement.FontFamilyProperty, s => s.FontFamily),
+        (TextElement.FontSizeProperty, s => s.FontSize),
+        (TextElement.FontWeightProperty, s => s.FontWeight),
+        (TextElement.FontStyleProperty, s => s.FontStyle),
+        (TextElement.FontStretchProperty, s => s.FontStretch),
+        (TextElement.LetterSpacingProperty, s => s.LetterSpacing),
+        (TextElement.FontFeaturesProperty, s => s.FontFeatures),
+        (TextBlock.LineHeightProperty, s => s.LineHeight),
+        (ProjectedLineHeightProperty, s => s.LineHeight),
+        (LineHeightStyleProperty, s => s.LineHeightStyle),
+        (TextBlock.TextAlignmentProperty, s => s.TextAlignment),
+        (TextElement.ForegroundProperty, s => s.Foreground),
+    ];
+
+    internal static bool Projects(AvaloniaProperty property)
+    {
+        foreach (var field in Fields)
+            if (field.Property == property) return true;
+        return false;
+    }
+
     private sealed class Projection(StyledElement owner)
     {
-        private readonly Value[] _values =
-        [
-            new(owner, TextElement.FontFamilyProperty, s => s.FontFamily),
-            new(owner, TextElement.FontSizeProperty, s => s.FontSize),
-            new(owner, TextElement.FontWeightProperty, s => s.FontWeight),
-            new(owner, TextElement.FontStyleProperty, s => s.FontStyle),
-            new(owner, TextElement.FontStretchProperty, s => s.FontStretch),
-            new(owner, TextElement.LetterSpacingProperty, s => s.LetterSpacing),
-            new(owner, TextElement.FontFeaturesProperty, s => s.FontFeatures),
-            new(owner, TextBlock.LineHeightProperty, s => s.LineHeight),
-            new(owner, ProjectedLineHeightProperty, s => s.LineHeight),
-            new(owner, LineHeightStyleProperty, s => s.LineHeightStyle),
-            new(owner, TextBlock.TextAlignmentProperty, s => s.TextAlignment),
-            new(owner, TextElement.ForegroundProperty, s => s.Foreground),
-        ];
+        private readonly Value?[] _values = new Value?[Fields.Length];
 
         public void Publish(TextStyle? style)
         {
-            foreach (var value in _values)
-                value.Publish(style is null ? null : value.Read(style));
+            for (var i = 0; i < Fields.Length; i++)
+            {
+                var field = Fields[i];
+                if (style is not null && field.Read(style) is { } value)
+                    (_values[i] ??= new Value(owner, field.Property)).Publish(value);
+                else
+                    _values[i]?.Publish(null);
+            }
         }
     }
 
-    private sealed class Value(StyledElement owner, AvaloniaProperty property, Func<TextStyle, object?> read) : IObservable<object?>
+    private sealed class Value(StyledElement owner, AvaloniaProperty property) : IObservable<object?>
     {
         private IObserver<object?>? _observer;
         private IDisposable? _binding;
         private object? _current;
-        public object? Read(TextStyle style) => read(style);
 
         public void Publish(object? value)
         {
