@@ -32,4 +32,6 @@ Compose 移植控件的用法见
 
 ## 使用限制与注意事项
 
-示例只需要加载 `MaterialTheme`。新版 Catalog 的 Native Pickers 页面包含独立日期范围选择和下拉日期选择示例。
+可用 `MaterialTokens.Comp.NativePicker` 自定义滚轮、按钮与确认区尺寸，用 `Comp.NativeCalendar` 调整月视图、星期行和导航列。修改单元格尺寸时要为固定的七列和六周留足空间。
+
+示例只需要加载 `MaterialTheme`。新版 Catalog 的 Native Pickers 页面包含独立日期范围选择和下拉日期选择示例。模板与令牌映射见 [INTERNALS.md](INTERNALS.md)。

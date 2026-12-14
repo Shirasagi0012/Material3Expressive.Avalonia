@@ -43,6 +43,9 @@ public sealed class NativePickerTokenSource : ITokenSource
         [Comp.NativeCalendar.NavigationButtonMinimumWidth] = 48.0d,
     }.ToFrozenDictionary();
 
+    // Grid definitions need pixel defaults before the template's resource bindings attach.
+    internal static double DefaultSize(MaterialTokenKey<double> key) => (double)Values[key];
+
     public bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value) => Values.TryGetValue(key, out value!);
 
     public event EventHandler? Changed { add { } remove { } }
