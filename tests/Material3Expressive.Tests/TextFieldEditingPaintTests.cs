@@ -16,6 +16,47 @@ namespace Material3Expressive.Tests;
 public class TextFieldEditingPaintTests
 {
     [AvaloniaTheory]
+    [InlineData("native")]
+    [InlineData("state")]
+    [InlineData("secure")]
+    public void FractionalEditorWidthKeepsRtlTextAndCaretInsideTheSamePhysicalEdge(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        TextBox field = kind switch
+        {
+            "native" => new TextBox(),
+            "state" => new StateTextField { LineLimits = TextFieldLineLimits.SingleLine },
+            _ => new SecureTextField { TextObfuscationMode = TextObfuscationMode.Hidden }
+        };
+        field.Width = 151.75;
+        field.MinWidth = 0;
+        field.TextAlignment = TextAlignment.Start;
+        field.FlowDirection = FlowDirection.RightToLeft;
+        var window = DialogTests.Show(field, 120, width: 320);
+        try
+        {
+            window.SetRenderScaling(4);
+            field.Focus();
+            window.KeyTextInput("12345");
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            foreach (var width in new[] { 151.75, 152, 150.25, 151.5 })
+            {
+                field.Width = width;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var line = Assert.Single(presenter.TextLayout.TextLines);
+                var edge = width - field.Padding.Left - field.Padding.Right;
+                Assert.Equal(edge, presenter.Bounds.Width);
+                Assert.Equal(edge, presenter.TextLayout.MaxWidth);
+                Assert.Equal(edge, line.Start + line.WidthIncludingTrailingWhitespace, 5);
+                Assert.InRange(presenter.CursorRectangle.X, 0, edge);
+                Assert.True(presenter.IsArrangeValid);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, 1.5, false)]
     [InlineData(false, 4, false)]
     [InlineData(true, 4, false)]

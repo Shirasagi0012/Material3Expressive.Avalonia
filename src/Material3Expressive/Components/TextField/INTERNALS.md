@@ -165,6 +165,16 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 回归入口为 `EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots` 和
 `BlurRefocusPreservesContentDrivenSizeAndTypographyBounds`。
 
+### 编辑行的物理宽度（本轮授权）
+
+此前委托原生编辑器换行，以保证 IME、指针和选区共用一份 TextLayout。Avalonia 12.1.5 的
+TextPresenter.ArrangeOverride 在约束宽度变化时向上取整到 DIP。4 倍缩放下，
+119.75 DIP 的 RTL 编辑区因此把文字和光标排到了 120 DIP。
+SecureTextPresenter 仅在最终宽度为非整 DIP 且不同于当前段落约束时，先用原生 MeasureOverride
+为最终宽度创建同一份段落。原生 ArrangeOverride 复用其布局，额外的 Arrange 通知不再重建段落。
+版本升级如已按物理宽度排版，可删除该重写并复跑 FractionalEditorWidth 和 date-input-layout.dynamic.rtl。
+该处理也适用于使用 Material 主题的普通 TextBox 和密码输入框。
+
 ### 字符串槽与回退字体（本轮授权）
 
 原先依赖原生 ContentPresenter 自动创建 TextBlock，便于复用应用模板，却让同一个 BodySmall

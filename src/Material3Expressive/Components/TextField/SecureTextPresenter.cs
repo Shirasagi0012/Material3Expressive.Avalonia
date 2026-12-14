@@ -71,6 +71,18 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         base.ArrangeCore(finalRect);
     }
 
+    protected override Avalonia.Size ArrangeOverride(Avalonia.Size finalSize)
+    {
+        // Avalonia 12.1.5 rounds a changed paragraph constraint up to a whole
+        // DIP during arrange. At fractional DIP widths that moves right-aligned
+        // text and the IME caret past the same physical edge. Reuse the native
+        // measurement path to set the exact constraint before it compares widths.
+        var width = finalSize.Width;
+        if (width > 0 && width != Math.Ceiling(width) && TextLayout.MaxWidth != width)
+            base.MeasureOverride(new Avalonia.Size(width, double.PositiveInfinity));
+        return base.ArrangeOverride(finalSize);
+    }
+
     protected override TextLayout CreateTextLayout()
     {
         var layout = LayoutEditorText(out var displayText, out var paragraphs);

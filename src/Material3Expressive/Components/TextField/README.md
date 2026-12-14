@@ -94,6 +94,9 @@ null 恢复私有源。更换源结束旧源上的原生交互，不向新源补
 需要沿用原生度量时，传入 `TextBlock` 或用对应槽位的 `*Template` 创建它。
 使用原生 `TextBox` 时，这项调整只涉及装饰槽。
 
+本轮授权也修正了缩放环境中编辑区的右边界。原来右对齐的文字、选区和光标可能超出编辑区不足一 DIP。
+若已为非整 DIP 的输入宽度手工补了边距，可移除补偿。要恢复整 DIP 约束，可给编辑区分配整 DIP 的宽度。
+
 前后图标使用 `MaterialTextField.LeadingIcon` / `TrailingIcon`，在 Material 布局中分别是逻辑
 leading / trailing，会跟随 RTL。图标默认尺寸为 24 DIP，两个槽仍保留各自的 48 DIP 交互空间。
 交互内容可使用 `IconButton`，命令与可聚焦性由应用决定：
