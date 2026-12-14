@@ -195,6 +195,18 @@ public abstract class Transition : ObservableObject, IDisposable
         PreparationChanged();
     }
 
+    // Only the host that owns this loop can carry a time origin across a same-clock rebuild.
+    // An ordinary stop and a subsequent RunAsync still resume at stored play time.
+    internal TimeSpan? FrameOrigin => _activeLoop is not null && !IsSeeking &&
+        !AnimationConstants.IsUnspecified(_startTime) ? _startTime : null;
+
+    internal void ResumeFrom(TimeSpan origin)
+    {
+        VerifyThreadAccess();
+        if (!_disposed && _activeLoop is null && !IsSeeking && HasWork)
+            _startTime = origin;
+    }
+
     /// <summary>
     /// Runs the root's frame loop in <paramref name="scope"/> until cancelled (caller token, scope
     /// end, <see cref="Dispose"/>, or a newer run). A newer run cancels this one; its loop starts

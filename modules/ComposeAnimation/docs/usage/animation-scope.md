@@ -117,7 +117,7 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 
 ## ScopeChanged 的重入
 
-`ScopeChangedEvent` 是直接路由事件。`AddScopeChangedHandler` 添加的处理程序彼此隔离（抛错报告到 `AnimationFailed`，其余照常执行）；直接用 `AddHandler(ScopeChangedEvent, …)` 添加的处理程序**不隔离**，抛错会打断同一次分发。处理程序内再次移动控件或让 Scope 过期是允许的：它在下一帧再重建一次（每帧至多一次，D18），期间数值保持一帧。
+`ScopeChangedEvent` 是直接路由事件。`AddScopeChangedHandler` 添加的处理程序彼此隔离（抛错报告到 `AnimationFailed`，其余照常执行）；直接用 `AddHandler(ScopeChangedEvent, …)` 添加的处理程序**不隔离**，抛错会打断同一次分发。处理程序内再次移动控件或让 Scope 过期是允许的：它在下一帧再重建一次（每帧至多一次，D18）。
 
 ## 重建规则
 
@@ -149,6 +149,17 @@ Avalonia 的 Normal 与 Render 调度上下文不同，取消后旧任务的清�
 不改变普通 Task 等待者的调度、正常取消或显式重置。旧版本如需绕开该问题，应等动画结束再换父。
 验证见 `ContentSizeRebuildResumeTest` 和 `CoordinatorScopeTest`。
 
+### 连续重建中的播放时间（本轮授权，O3）
+
+此前可见性与内容切换在每次重建后以第一帧重新计算开始时间。每次换父都会丢一帧，
+八次连续换父后，100 ms 线性淡入还停在 0.32，对照组已到 1。两份固定版 `Transition.kt`
+的 `onFrame` 都以帧时间减去过渡起点，再按当前倍率换算播放时间。作用域重建没有改变过渡目标。
+
+现在 `AnimatedVisibility` 和 `AnimatedContent` 在同一时钟换父且自身持有播放循环时保留过渡起点。
+普通的取消后再启动、跨窗移动以及外部持有的过渡仍沿原有时间规则。依赖旧暂停的代码应显式控制播放，
+回退到旧版本时可先等过渡结束再换父。见 `ARebuildRequestedByEveryHandlerCannotStarveAnOwnedTransition`
+与 `NewWindowKeepsPlayTimeButDoesNotReuseThePreviousTimeOrigin`。
+
 ## MoveContent 规则
 
 `Lookahead.MoveContent` 是同步事务：事务内不能发生布局、帧或分发器轮转，否则抛 `InvalidOperationException("MoveContent failed: {reason}. Tree edits are not rolled back.")`——已做的树编辑**不会回滚**。事务打开期间排空被挂起；提交后，已提交的 `AnimatedBounds` 飞行在下一次排空时移入新 Scope，随之采用新 Scope 的 `DurationScale` 与生命周期（Q-E），不会中断。
@@ -159,7 +170,6 @@ Avalonia 的 Normal 与 Render 调度上下文不同，取消后旧任务的清�
 
 ## 已知限制
 
-- **O3**：D18 的“每帧至多一次重建”是权宜方案；处理程序反复让宿主过期时，数值每次保持一帧。
 - **O2（帧跳转）**：每帧的分发器跳转（D4）有约 356 B 的固定分配，与动画数量无关；替换它需要改变顺序，留待评审。
 
 ## 图示

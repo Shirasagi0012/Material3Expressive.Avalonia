@@ -30,7 +30,7 @@ internal sealed class ScopeResumeBinding
     /// drops the kept animation state (and, for transition-loop hosts, marks the host failed and
     /// disconnects). Called from the scope's resource callback, before the scope cancels its runs.
     /// </param>
-    /// <param name="onRebuild">Save any running Animatable samples before cancellation resets them.</param>
+    /// <param name="onRebuild">Save running samples or a transition time origin before cancellation resets them.</param>
     public ScopeResumeBinding(Visual owner, Func<bool> isAttached, Action onLost,
         Action<ScopeResumeBinding>? onRebuild = null)
     {
@@ -47,6 +47,15 @@ internal sealed class ScopeResumeBinding
         if (animation is not { IsRunning: true }) return;
         var sample = animation.State;
         _restore += sameClock => animation.ResumeFrom(sample, sameClock);
+    }
+
+    internal void Preserve(Transition transition)
+    {
+        if (transition.FrameOrigin is not { } origin) return;
+        _restore += sameClock =>
+        {
+            if (sameClock) transition.ResumeFrom(origin);
+        };
     }
 
     /// <summary>Watches <paramref name="motion"/> so its end either queues a resume or ends the host.</summary>
