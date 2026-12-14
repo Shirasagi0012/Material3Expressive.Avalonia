@@ -51,6 +51,72 @@ public class LookaheadCompositionTest
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public Task RootAndPositionPaddingFollowNativeDecorator(bool round) => OnUi(() =>
+    {
+        var inner = new Thickness(5.25, 7.75, 11.25, 13.75);
+        var outer = new Thickness(10, 20, 30, 40);
+        var child = new LookaheadBox { UseLayoutRounding = round };
+        var position = new LookaheadPosition
+        {
+            UseLayoutRounding = round, Child = child, AnimationSpec = Tween<Point>(100)
+        };
+        using var f = new Fixture(position);
+        var reference = new Border { UseLayoutRounding = round };
+        var decorator = new Decorator { Child = reference, Padding = inner, UseLayoutRounding = round };
+        var root = new Decorator { Child = decorator, Padding = outer, UseLayoutRounding = false };
+        var viewport = new Size(500, 400);
+        root.Measure(viewport);
+        root.Arrange(new Rect(viewport));
+
+        f.Root.Padding = outer;
+        position.Padding = inner;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(viewport, snapshot.Viewport);
+        Assert.Equal(decorator.Bounds, snapshot.Results[position].Bounds);
+        var expected = reference.Bounds.Translate(decorator.Bounds.Position - default(Point));
+        Assert.Equal(expected, snapshot.Results[child].Bounds);
+        f.Step(16); f.Step(50);
+        Assert.Equal(new Point(5, 10), f.Position(position));
+        Assert.Equal(reference.Bounds, child.Bounds);
+        f.Step(50);
+        Assert.Equal(expected, new Rect(f.Position(child), child.Bounds.Size));
+        Assert.Same(snapshot, f.Root.Snapshot);
+    });
+
+    [Fact]
+    public Task SizeInsetsBelongToOuterSample() => OnUi(() =>
+    {
+        var text = new MeasuredText { Text = "Padding", UseLayoutRounding = false };
+        var size = new LookaheadSize
+        {
+            TargetSize = new Size(140, 100), AnimationSpec = Tween<Size>(100),
+            Padding = new Thickness(7, 11, 13, 19), Child = text, UseLayoutRounding = false,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
+        };
+        using var f = new Fixture(size);
+        Assert.Equal(new Size(120, 70), text.LastConstraints);
+        size.TargetSize = new Size(240, 180);
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(new Rect(7, 11, 220, 150), snapshot.Results[text].Bounds);
+        f.Step(16); f.Step(50);
+        Assert.Equal(new Size(190, 140), size.Bounds.Size);
+        Assert.Equal(new Size(170, 110), text.LastConstraints);
+        Assert.Equal(new Rect(7, 11, 170, 110), text.Bounds);
+        f.Step(50);
+        Assert.Equal(snapshot.Results[text].Bounds, text.Bounds);
+        Assert.Same(snapshot, f.Root.Snapshot);
+        size.Padding = new Thickness(200);
+        f.Layout();
+        Assert.Equal(default, text.LastConstraints);
+        Assert.Equal(default, text.Bounds.Size);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public Task SizeAndPosition_BothOrders_RemeasureTextAndRetargetWithoutDirtyingPrediction(bool positionInside) => OnUi(() =>
     {
         var text = new MeasuredText

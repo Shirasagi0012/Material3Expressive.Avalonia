@@ -38,7 +38,8 @@ public sealed class LookaheadRoot : Decorator, ILookaheadPlacementHost
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (Context is not null && (change.Property == ChildProperty || change.Property == PaddingProperty))
+        if (Context is not null && (change.Property == ChildProperty || change.Property == PaddingProperty ||
+                                    change.Property == UseLayoutRoundingProperty))
             Context.InvalidateTargetLayout();
     }
 
@@ -55,11 +56,8 @@ public sealed class LookaheadRoot : Decorator, ILookaheadPlacementHost
     }
 
     protected override Size MeasureOverride(Size availableSize)
-    {
-        if (Padding != default)
-            throw new NotSupportedException("LookaheadRoot does not yet support Padding. Use Margin on its child.");
-        return Context.MeasureLegacy(availableSize);
-    }
+        => Context.MeasureLegacy(availableSize, LookaheadMeasure.Padding(this));
 
-    protected override Size ArrangeOverride(Size finalSize) => Context.ArrangeLegacy(finalSize);
+    protected override Size ArrangeOverride(Size finalSize)
+        => Context.ArrangeLegacy(finalSize, LookaheadMeasure.Padding(this));
 }

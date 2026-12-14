@@ -63,15 +63,15 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadConstrainedLa
         CanHorizontallyScroll ? Math.Clamp(offset.X, 0, Math.Max(0, Extent.Width - Viewport.Width)) : 0,
         CanVerticallyScroll ? Math.Clamp(offset.Y, 0, Math.Max(0, Extent.Height - Viewport.Height)) : 0);
 
-    private Size MeasureContent(Size available, Func<Control, LookaheadConstraints, Size> measure)
+    private Size MeasureContent(Size available, LookaheadLayoutBuilder? builder = null)
     {
-        if (Padding != default) throw new NotSupportedException("LookaheadScrollViewport does not support Padding; use an inner layout.");
         if (!double.IsFinite(available.Width) || !double.IsFinite(available.Height))
             throw new NotSupportedException("LookaheadScrollViewport requires a finite viewport. Set a size on unconstrained axes.");
         var childConstraints = LookaheadConstraints.AtMost(new Size(
             CanHorizontallyScroll ? double.PositiveInfinity : available.Width,
             CanVerticallyScroll ? double.PositiveInfinity : available.Height));
-        return Child is { } child ? measure(child, childConstraints) : default;
+        // Padding is inside the scrolling content, just like an inset layout around Child.
+        return LookaheadMeasure.MeasureContent(this, childConstraints, builder);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -83,7 +83,7 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadConstrainedLa
             _contentSize = targetExtent;
             UpdateMetrics(availableSize);
         }
-        _contentSize = MeasureContent(availableSize, LookaheadMeasure.MeasureChild);
+        _contentSize = MeasureContent(availableSize);
         UpdateMetrics(availableSize);
         return availableSize;
     }
@@ -99,7 +99,7 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadConstrainedLa
     protected override Size ArrangeOverride(Size finalSize)
     {
         UpdateMetrics(finalSize);
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(Extent));
+        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(Extent).Deflate(LookaheadMeasure.Padding(this)));
         return finalSize;
     }
 
@@ -117,7 +117,7 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadConstrainedLa
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [CanHorizontallyScrollProperty, CanVerticallyScrollProperty];
     Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
     {
-        var content = MeasureContent(available, builder.MeasureChild);
+        var content = MeasureContent(available, builder);
         builder.SetLayoutData(this, new Size(Math.Max(available.Width, content.Width), Math.Max(available.Height, content.Height)));
         return available;
     }
@@ -129,7 +129,8 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadConstrainedLa
         if (Child is { } child)
         {
             var extent = (Size)builder.GetLayoutData(this)!;
-            builder.Place(child, new Rect(bounds.TopLeft, new Size(Math.Max(bounds.Width, extent.Width), Math.Max(bounds.Height, extent.Height))));
+            var size = new Size(Math.Max(bounds.Width, extent.Width), Math.Max(bounds.Height, extent.Height));
+            builder.Place(child, new Rect(bounds.TopLeft, size).Deflate(LookaheadMeasure.Padding(this)));
         }
     }
 

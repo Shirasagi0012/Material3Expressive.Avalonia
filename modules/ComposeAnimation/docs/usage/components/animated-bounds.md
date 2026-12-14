@@ -114,9 +114,9 @@ Card.VerticalAlignment = VerticalAlignment.Bottom;
 | `LookaheadBoundary.InvalidateTargetMeasure()` | 方法 | — | 刷新普通布局无法观测到的目标输入；配套事件 `TargetMeasureInvalidated` |
 | `LookaheadTextBlock` | `TextBlock` | — | 纯文本的独立目标测量；目标测量暂不支持 `Inlines` |
 | `LookaheadTextBlock.InvalidateTargetMeasure()` | 方法 | — | 外部依赖（字体集合等）变化后刷新文本目标测量 |
-| `LookaheadPosition` | `Decorator`（`sealed`） | — | 仅放置动画（位置）；布局保留目标槽位，真实 `Bounds` 走轨迹；不支持 `Padding` |
+| `LookaheadPosition` | `Decorator`（`sealed`） | — | 仅放置动画（位置）；布局保留目标槽位，真实 `Bounds` 走轨迹，内容在 `Padding` 内放置 |
 | `LookaheadPosition.AnimationSpec` | `IFiniteAnimationSpec<Point>` | medium-low spring | 位置动画规格 |
-| `LookaheadSize` | `Decorator`（`sealed`） | — | 尺寸动画；与 `LookaheadPosition` 组合；不支持 `Padding` |
+| `LookaheadSize` | `Decorator`（`sealed`） | — | 尺寸动画；与 `LookaheadPosition` 组合，外框含 `Padding` |
 | `LookaheadSize.TargetSize` | `Size?` | `null` | 可选的目标框；`null` 时目标由协作子级决定 |
 | `LookaheadSize.AnimationSpec` | `IFiniteAnimationSpec<Size>` | medium-low spring | 尺寸动画规格 |
 
@@ -270,7 +270,21 @@ Stack.Children.Move(0, 1); // 重排后两个子级平滑交换位置（布局�
 Resizable.TargetSize = new Size(300, 100); // 目标尺寸变化触发尺寸动画
 ```
 
-两者都可用 `AnimationSpec` 替换动画规格，且都不支持 `Padding`（需要留白时请给子级设置 `Margin`）。
+两者都可用 `AnimationSpec` 替换动画规格。
+
+### 预布局内边距（本轮授权）
+
+原先预测和真实测量使用不同的约束入口，为避免位置不一致，这四种容器拒绝非零 `Padding`。
+现在按固定 `Padding.kt` 和 Avalonia `Decorator` 的布局次序，先扣除内边距，再测量子项，最后将留白计入外框。
+使用非负有限的物理四边，按容器的 `UseLayoutRounding` 决定是否逐边取整。
+
+- `LookaheadRoot` 的 `Snapshot.Viewport` 仍是整个视口。子项的目标坐标包含左、上内边距。
+- `LookaheadPosition` 移动整个外框。`LookaheadSize.TargetSize` 包含内边距，每帧都按剩余尺寸重测内容。
+  完整约束模式会保留内框的最小尺寸。旧版在实际测量时只传上限。只需要上限的容器可用 [Size 入口](../advanced/custom-lookahead-containers.md#重测与切回原生布局本轮授权)。
+- `LookaheadScrollViewport` 的内边距随内容一起滚动，计入 `Extent`。需要固定留白时，请在视口外包一层。
+
+例如 `<ca:LookaheadSize TargetSize="140,100" Padding="7,11,13,19">` 给内容留出 120×70。
+旧应用用子项 `Margin` 实现留白时无需修改。迁移时避免重复设置，回退可恢复原来的 `Margin` 或内层布局。
 
 ### 自定义 `BoundsTransform.Create`：弧线路径
 
@@ -329,7 +343,6 @@ void UpdateOutline()
 - **滚动适配**：`LookaheadScrollViewport` 不是 `ScrollViewer` 模板适配器——没有滚动条、惯性、`BringIntoView`、虚拟化与锚定；它要求有限视口，内容在可滚动轴上按无限测量。
 - **错误恢复**：动画规格失败或非有限采样会通过根 Scope 的 `AnimationFailed` 报告并把该动画落到目标；结构性错误（中间策略、真实测量/放置失败）停止相关动画并传播异常。`ResetAnimation()` 取消内外两个边界的动画，下次布局直接在目标处初始化。
 - **失效入口的选择**：外部输入变化用 `Lookahead.InvalidateTargetLayout`（重建目标）；只是实际放置过期用 `Lookahead.InvalidateApproachMeasure`/`InvalidateApproachArrange`（保留已提交目标）。
-- **`LookaheadPosition`/`LookaheadSize`/`LookaheadScrollViewport` 不支持 `Padding`**，请改用子级 `Margin`。
 
 ## 延伸阅读
 

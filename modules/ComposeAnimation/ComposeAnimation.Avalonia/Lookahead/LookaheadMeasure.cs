@@ -214,6 +214,44 @@ public static class LookaheadMeasure
         return incoming.Constrain(effective.Constrain(size).Inflate(margin));
     }
 
+    // Match Decorator's physical, parent-rounded inset on both layout passes.
+    internal static Thickness Padding(Decorator owner)
+    {
+        var padding = owner.Padding;
+        ValidatePadding(padding);
+        return owner.UseLayoutRounding
+            ? LayoutHelper.RoundLayoutThickness(padding, LayoutHelper.GetLayoutScale(owner)) : padding;
+    }
+
+    internal static void ValidatePadding(Thickness padding)
+    {
+        if (!double.IsFinite(padding.Left) || !double.IsFinite(padding.Top) ||
+            !double.IsFinite(padding.Right) || !double.IsFinite(padding.Bottom) ||
+            padding.Left < 0 || padding.Top < 0 || padding.Right < 0 || padding.Bottom < 0)
+            throw new ArgumentOutOfRangeException(nameof(padding));
+    }
+
+    // A Size request preserves native maximum-only layout. The full protocol forwards
+    // both bounds so a fixed outer box becomes a fixed inner box after padding.
+    internal static Size MeasureContent(Decorator owner, Size available, LookaheadLayoutBuilder? target = null)
+    {
+        var padding = Padding(owner);
+        if (owner.Child is not { } child) return default(Size).Inflate(padding);
+        var inner = available.Deflate(padding);
+        var desired = target is null ? Measure(child, inner) : target.Measure(child, inner);
+        return desired.Inflate(padding);
+    }
+
+    internal static Size MeasureContent(Decorator owner, LookaheadConstraints constraints, LookaheadLayoutBuilder? target = null)
+    {
+        var padding = Padding(owner);
+        var inner = constraints.Deflate(padding);
+        var desired = inner.MinSize;
+        if (owner.Child is { } child)
+            desired = target is null ? MeasureChild(child, inner) : target.MeasureChild(child, inner);
+        return constraints.Constrain(desired.Inflate(padding));
+    }
+
     internal static Thickness Margin(Control control) => control.UseLayoutRounding
         ? LayoutHelper.RoundLayoutThickness(control.Margin, LayoutHelper.GetLayoutScale(control)) : control.Margin;
 

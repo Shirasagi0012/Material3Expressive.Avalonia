@@ -104,6 +104,37 @@ public class LookaheadConstraintProtocolTest
         public void Dispose() => Window.Close();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public Task SizeKeepsMinimumsInBothPasses(int padding) => OnUi(() =>
+    {
+        var probe = new Probe();
+        var size = new LookaheadSize { Child = probe, UseLayoutRounding = false, Padding = new Thickness(padding),
+            TargetSize = new Size(80, 60), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var input = new LookaheadConstraints(70, 120, 40, 100);
+        using var f = new Fixture(new ConstraintHost { Constraints = input, Child = size });
+        var expected = LookaheadConstraints.Fixed(new Size(80, 60).Deflate(size.Padding));
+        Assert.Equal(expected, probe.LastTarget);
+        Assert.Equal(expected, probe.LastFull);
+        Assert.Equal(expected.MaxSize, probe.Bounds.Size);
+        Assert.Equal(f.Root.Snapshot!.Results[probe].Bounds, f.Actual(probe));
+    });
+
+    [Fact]
+    public Task WrapperInsetsShiftConstraintsInBothPasses() => OnUi(() =>
+    {
+        var probe = new Probe();
+        var position = new LookaheadPosition { Child = probe, UseLayoutRounding = false, Padding = new Thickness(5, 7, 8, 9) };
+        var input = new LookaheadConstraints(70, 120, 40, 100);
+        using var f = new Fixture(new ConstraintHost { Constraints = input, Child = position });
+        var expected = new LookaheadConstraints(57, 107, 24, 84);
+        Assert.Equal(expected, probe.LastTarget);
+        Assert.Equal(expected, probe.LastFull);
+        Assert.Equal(input.MinSize, position.DesiredSize);
+        Assert.Equal(f.Root.Snapshot!.Results[probe].Bounds, f.Actual(probe));
+    });
+
     [Fact]
     public Task TargetPass_IsIndependentAndPublishesFullConstraints() => OnUi(() =>
     {
