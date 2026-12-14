@@ -192,6 +192,9 @@
 | 渐变光标的单行边界和跨行颜色 | `037e3a58` 原先第一行出现第二行颜色，时间输入的 90% 截止线多出一行。10 项测试通过，标准初始图和两种整串替换的 5 帧图像在原容差内且重复稳定。字体声明仍单列未比较。[光标作用域](../src/Material3Expressive/Components/TextField/INTERNALS.md#渐变光标本轮授权) |
 | Headless 初始化偶发跨线程 | 历史的清理异常发生于下一次 `DefaultRenderLoop.Add`，工作线程抢先创建了全局 UI 调度器。`98ce9a92` 在已关窗的回调上确定复现并消除这条路径。19 项调度和取消检查、17 项原失败方法及相关检查通过。旧堆栈无法还原每次竞争的发起者，不推断所有来源均已排除。[回放方法](../modules/ComposeAnimation/docs/usage/animation-scope.md#计时与取消的线程归属本轮授权) |
 | 滚动条空闲截止时刻 | `fb5605db` 所在轮的 `Fade_DelayRestartsOnObservedOffsetsAndScrollInterruptsFade` 在 544ms 提前淡到 0.298954189。旧 `Task.WhenAny` 已由 `f35a1d93` 改为按最后观察时间续期，延迟分派回归和该方法包含在上述 17 项。`non-interactive-scrollbar.dynamic.{horizontal-rtl.restart,vertical.reattach}` 的 32 帧相等且重复稳定。原生滚动条按 [12.1.5 源码复查](../src/Material3Expressive/Components/ScrollBar/INTERNALS.md)，两者各自验证。 |
+| 未连接合成器的导航完成通知 | `ce9670b5` 将排队通知限定在发起它的视图、请求及其调度器。旧消息误完成后续同轴请求或同号新视图请求的 6 项失败已复现，修后 10 项通过。`51ca6e43` 将开始回调后的归属核对收回两类操作各自的入口。26 项通过，含尚未连接时滚动、缩放可分别完成的反例。 |
+| SmoothScroll 测试宿主 | `27ee0cdb` 统一四处真正需要驱动合成的测试宿主，按 Avalonia 12.1.5 每次复制帧的契约回收渲染用位图。保留原帧数，读取像素的调用仍持有自己的快照。9 项通过。 |
+| 空闲、关闭与开始回调的重入 | `a1daa8b7` 先取下两个旧操作、保存终值，再通知空闲和完成。4 项失败，修后 14 项通过。`32bade88` 处理开始期间关闭窗口或反向切换操作。关闭和替换各复现 4 项失败，分别经 21 和 36 项验证。新请求继续保留自己的来源、结果和唯一一次完成通知。[行为与测试入口](../modules/SmoothScroll.Avalonia/README.md) |
 
 ### 两条独立修改路径
 
