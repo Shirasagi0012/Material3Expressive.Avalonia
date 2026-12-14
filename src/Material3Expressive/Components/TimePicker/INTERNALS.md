@@ -107,7 +107,7 @@ TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseP
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。
 
 自动切换同时检查既有窗口 `MaterialInputMode` 与宿主提供的 `TouchExplorationEnabled`，沿用 FloatingToolbar 的宿主状态入口约定。
-本轮授权按[桌面无按键触摸](../../../docs/DECISIONS.md#桌面单指触摸的焦点和输入模式本轮授权)保留窗口原有模式。
+本轮授权按[桌面无按键触摸](../../../../docs/DECISIONS.md#桌面单指触摸的焦点和输入模式本轮授权)保留窗口原有模式。
 首个手指按下不再误触发模式切换。用 `DesktopTouchOnTheDialInheritsTheLastButtonInputMode`
 分别检查直接触摸和鼠标点击后的触摸。回退时恢复窗口级指针过滤规则，避免在表盘复制平台判定。
 固定 Core 的 `AccessibilityServiceStateProvider.skiko.kt` 始终返回 false，因此真实桌面辅助技术状态未能由参考端验证；
@@ -279,7 +279,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，
 捕获端按实际镜像链定位物理四角后逐点比较，12 个采样的几何已一致。
 
-本轮授权增加 `.fixed` 输入与 `touch-press` 对照，复用共享的[首次鼠标按下规则](../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)。
+本轮授权增加 `.fixed` 输入与 `touch-press` 对照，复用共享的[首次鼠标按下规则](../../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)。
 原生编辑器失焦时在 33ms 发生重排，Core 在 48ms 重排。若直接开始悬停，64ms 状态层会从 0 提前到 0.08，
 97ms 阴影会从 0.04993 提前到 0.27805。滚动选时器无此重排，鼠标到释放才悬停。触摸保留窗口模式。
 两端时间线继续保留 33ms 的输入框光标差异。原生焦点已转移，继续伪绘光标会与编辑状态冲突。
