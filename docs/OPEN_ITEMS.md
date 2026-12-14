@@ -285,6 +285,7 @@
 | 组件索引与历史路径 | `2d1a081c` 将进度和差异归还组件契约，移除三项过期结论。`CatalogRegistryTests.Component_index_links_each_component_to_its_own_guide_and_contract_once` 在旧索引失败，补齐后 66 个组件均可定位。`620ae076` 修复动画迁移、源码和滚动说明等路径，已移除的探针保留历史出处。静态复查 205 份 Markdown 的 2302 个相对路径与 505 个片段。 |
 | 窗口缩放与点光源 | `3c9a2500` 窗口变宽时固定尺寸表面不再保留过期光源。初测同一点灰度为 249，重录为 242，修后两条路径相同，7 项通过。[依据](../src/Material3Expressive/Components/Surface/INTERNALS.md) |
 | 阴影离开后残影 | `09325da6` 以设备投影与变换计算局部重绘边界。高窗和两种缩放时机原先留下 238 或 252，修后撤销阴影均恢复白色。绘制 7 项、模块 7 项、变换和解绑 6 项通过。6 个双端场景 19 帧均在原容差内，Snackbar 两端各 14 张图与前一次边界修复结果逐字节相同。[决定 20](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) |
+| Windows OpenGL 阴影 | 在 `2b8453ee` 复核 `09325da6`，固定 Skiko 和 Avalonia 的真实 GPU 绘制操作分别在 RX 7800 XT 的 WGL 离屏画布读取 BGRA。普通、圆角、两种圆、非均匀缩放、曲线、多轮廓与旋转的 8 对数据逐字节相同。独立进程复跑，16 份读数均与首轮相同。[平台范围](../modules/MaterialSkiaShadow/README.md#validation-boundary) |
 
 ### 两条独立修改路径
 
@@ -303,4 +304,4 @@
 - **参考端无法给出稳定结果的场景。** 固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
 - **触屏、笔、触控板及系统返回。** 在目标设备上测试边缘命中、捕获取消和返回手势。嵌套下拉已有首次 Escape／返回先关菜单、再次输入才按模态策略处理的窗口路由回归；需在实际系统输入链验证同一顺序。[嵌套下拉回归](../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs) · [时间输入](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
 - **系统 IME 与辅助技术。** 用实际输入法检查预编辑、候选窗、选区和提交。用屏幕阅读器检查弹层焦点、动作、密码保护和长度提示。在目标桌面用第三方应用向 Catalog 的普通多行草稿拖入合成文本，复查只复制、只读拒收及一次撤销。平台适配器与 automation peer 测试只覆盖程序可观测的部分。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md)
-- **跨平台渲染。** 非 Windows 后端、运行中跨屏 DPI 切换、GPU 阴影与复杂文字回退需要相应平台的捕获。Windows raster 的结论和已明确接受的桌面取舍各自限于原范围。[阴影依据](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) · [上游基线](UPSTREAM_BASELINE.md)
+- **跨平台渲染。** 非 Windows 后端、运行中跨屏 DPI 切换、其他 GPU 后端与驱动的最终合成、复杂文字回退需要相应平台的捕获。Windows raster 的结论和已明确接受的桌面取舍各自限于原范围。[阴影依据](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) · [上游基线](UPSTREAM_BASELINE.md)

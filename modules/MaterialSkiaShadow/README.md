@@ -111,6 +111,16 @@ The 33 `fab-source-native-curve` cases have exact structured facts and no raster
 7 retain native repeatability failures. Selected Button/Chip draws exercise additional callers;
 Chip's remaining double elevation sample differences are separate from its passing images.
 
+The authorized follow-up compared the renderer at `09325da6` with direct Skiko
+`ShadowUtils.drawShadow` calls on Windows x64, AMD Radeon RX 7800 XT, OpenGL 4.6
+via WGL, SkiaSharp 4.154.0 and Skiko 0.152.0-alpha02. Both sides rendered offscreen
+on the GPU into N32 premultiplied targets. At 320×240 DIP the inputs included a rectangle,
+a rounded rectangle, opaque and transparent circles, nonuniform scaling, a mixed quad/cubic
+path, two contours and a 17-degree rotation. Each used its specified density of 1 or 2.
+All eight BGRA readbacks matched byte for byte, including a repeat in an independent
+process. This checks the shadow draw operation, excluding the final window compositor,
+ANGLE/D3D and other drivers.
+
 The standalone probe counts below predate these corrections and have not been rerun. They
 are historical evidence only, particularly for GPU paths changed by physical-pixel outlines.
 
