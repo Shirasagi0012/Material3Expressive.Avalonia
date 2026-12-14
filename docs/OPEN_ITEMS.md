@@ -119,6 +119,9 @@
 | 独立菜单的系统栏 | `d69c00b4` 按 Core 把锚点和窗口转换到安全区，轴心先于裁剪。140 DIP 最小高度突破 90 DIP 视口的用例先失败，修后 11 项通过。菜单左右布局各 5 帧完全相同，含单独切换键盘时位置不变。真实系统输入另验。[迁移](../src/Material3Expressive/Components/Menu/README.md) |
 | ComboBox 约束与动态分组 | `b93bc9d6` 合并位置与窗口约束，13 项通过。`e1a1cef8` 删除重复面板，按生成和换序事件更新实际容器。12 项通过，覆盖首尾增删、虚拟化、同宽平移、辅助文字及 Esc 重开。四组原双端几何用例在容差内。[迁移](../src/Material3Expressive/Components/ComboBox/README.md) |
 | 已选模板与空锚点 | `904ab7e3` 保留 `items-3.selected` 的空字段对照，用固定 Core decorator 放置同一项。`selected-content.{ltr,rtl}` 各自可重复，选值 48×16 的位置与全部测量相同，截图在原容差内。[边界](../src/Material3Expressive/Components/ComboBox/INTERNALS.md) |
+| 顶层返回与背景页面 | `0c79caec` 按真实弹层顺序处理。菜单及背景抽屉三项先失败，修复后 25 项通过。`13deae91` 按固定 BackHandler.kt 共用返回曲线，`cb51abdd` 阻止背景窗格弹栈和底部面板预览，10 项及子菜单覆盖面板的检查通过。[决定 69](DECISIONS.md#69-窗口返回与可选连续预览本轮授权) |
+| Dialog 和菜单连续返回 | `d0ae8c57` 补充单次、绑定实际弹层的 [OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/README.md#连续返回本轮授权)。7 项预览及 7 项窗体隔离、锚点与冻结回归通过。`26aa1f3a` Catalog 示例的预览、重置、完成检查通过。连续效果为宿主自选，普通事件仍只报告完成。 |
+| 安全窗口策略 | `bd6887c4` 显式 RequireCaptureProtection 申请整个宿主窗口保护，未知状态不显示内容。回调撤销的两项先失败，修复后 11 项通过。两个真实但未显示的 Avalonia 窗口读回 0x11 与 0。保护到窗口销毁，不提供降低原策略的开关，不为受保护窗口的新退出层复制位图。[决定 70](DECISIONS.md#70-窗口级捕获保护本轮授权) |
 
 ### 两条独立修改路径
 
@@ -129,13 +132,9 @@
 
 两项实现不要求共同编辑中央注册表或公共枚举。上表包含实际改动和验证，后续新增窗口或调整密码策略的路径为静态推演。两者同批发布仍会共同更新本清单。只有新增默认样式、令牌源、包版本或测试依赖时才涉及相应装配文件。
 
-## 能力缺口与待决设计
-
-| 范围 | 待确认的边界 |
-| --- | --- |
-| 对话框与菜单 | 连续预测返回和窗口安全选项待处理。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
-
 ## 参考端与实机验证边界
+
+- **捕获限制与移动平台。** Windows 验证了程序自有窗口的标志及回读，未截取屏幕或验收第三方应用。非 Windows 宿主须在测试设备上接入可确认结果的 Provider，用无敏感信息的样例验证允许和拒绝两条路径。设备可用时另验原生系统栏及软键盘事件、连续返回与窗口切换。[接入与边界](../src/Material3Expressive/Foundation/Overlays/README.md#窗口捕获保护本轮授权)
 
 - **拖动中换绑抽屉的双端验证。** 单独准备 `navigation-drawer-gesture.dynamic.modal.state.ltr` 可复现固定参考 `fling → settle → requireOffset` 在布局前抛错。保留原用例，参考制品能捕获此状态后复查四种容器与方向组合。本地旧输入隔离已由 [NavigationDrawerTests](../tests/Material3Expressive.Tests/NavigationDrawerTests.cs) 验证。
 - **参考端无法给出稳定结果的场景。** 固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
