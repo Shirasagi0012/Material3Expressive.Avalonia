@@ -12,9 +12,10 @@ internal sealed partial class TextFieldLayout
 {
     private static double? SingleLineViewportHeight(TextPresenter presenter)
     {
-        var projected = presenter.TemplatedParent is StateTextField { HasFormattedOutput: true }
-            && (presenter.PasswordChar == default || presenter.RevealPassword);
-        var empty = projected && presenter is SecureTextPresenter editor ? editor.DisplayedText.Length == 0
+        if (presenter is SecureTextPresenter { TrimsLineHeight: true })
+            return presenter.TextLayout.TextLines[0].Height;
+        _ = presenter.TextLayout;
+        var empty = presenter is SecureTextPresenter editor ? editor.IsDisplayEmpty
             : string.IsNullOrEmpty(presenter.Text) && string.IsNullOrEmpty(presenter.PreeditText);
         var face = new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch);
         if (!empty)

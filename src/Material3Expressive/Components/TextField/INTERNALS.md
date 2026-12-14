@@ -233,11 +233,19 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 固定 AndroidX 与 Core 的 `TextFieldTextLayoutModifier.kt` 用实际首行 `getLineBottom(0)` 防止单行字形裁切。Core 的 `SkikoParagraph.nonAndroid.kt` 取基线与下降部之和并向下取整。
 原先仅搜索框按这个值保留高度，普通、状态和安全字段都按原生行高。相同字体、字号和行限制下的空编辑器因此少了一段下降部。
 
-[视口计算](TextFieldLayout.Metrics.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体保留原生度量。
+[视口计算](TextFieldLayout.Metrics.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。此处只处理角色行高下的单段快速路径。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体在这条路径中保留原生度量。独立行高的编辑器见下节。
 只替换原生段落对高度的贡献，仍遵守内容最小值、父级紧约束和更大的自定义槽。回退时可单独撤销本批，恢复只由搜索框提供的内部覆盖。
 
 固定 Core 另以 `LocalDensity provides Density(1f)` 测量 Roboto BodyLarge、默认留白和水平约束。单行填充框与无标签描边框的空值为 280×57，显示数字 5 为 280×56。带 Cutout 标签的描边框另加 8 DIP。旧测试把 56 DIP 最小值当作空行自然高度，或把有值数字框与空文本框比较。本轮按上述实测分别断言，仍比较相同输入的边缘及内部像素。
 双端 `text-field.static.roboto-{empty,value}.*` 在统一的 4× 宿主中复查两种内容。原始 `static.empty.*` 继续使用各端默认字体，行高差保留。
+
+### 独立行高与编辑行（本轮授权）
+
+固定 Core 的 `SkikoParagraph` 区分带角色的 `TextStyle.copy` 与独立 `TextStyle`。后者采用 Proportional 和 Trim.Both。此前 `TextPresenter` 无论角色如何都保留完整行高。普通文本和编辑器现在共用 [ParagraphLine](../../Foundation/Typography/ParagraphLine.cs)，从实际塑形段计算首末行、绘制基线和查询基线。
+
+使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行高度。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
+
+Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行。仅改绘制会使光标、IME、拖选和求交错位。[EditorTextLine](EditorTextLine.cs) 在布局发布前同步段落 Height、Baseline、TextLine 和 TextBounds。私有嵌套类型无法用 by-ref UnsafeAccessorType 返回，缓存字段信息只用来取得该引用。升级 Avalonia 时重验 `StandaloneStyleTrimsTheLayoutSelectionAndCaretTogether`、`TextFieldEditingPaintTests` 与双端 `state-text-field.dynamic.styled-draft.*`。验证覆盖 Windows 的 .NET 10 JIT，裁剪及 NativeAOT 需另验。
 
 ## 单行键盘动作
 

@@ -1,6 +1,10 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
@@ -10,6 +14,7 @@ internal class EditorTextLine(TextLine line) : TextLine
 {
     protected TextLine Line { get; } = line;
     private SecureTextPresenter? _first, _last;
+    private ParagraphLine? _box;
 
     internal static void Install(TextLayout layout, SecureTextPresenter presenter)
     {
@@ -17,6 +22,17 @@ internal class EditorTextLine(TextLine line) : TextLine
         if (lines.Length == 0) return;
         Wrap(ref lines[0])._first = presenter;
         Wrap(ref lines[^1])._last = presenter;
+
+        if (presenter.TrimsLineHeight && ParagraphLine.Measure(layout,
+            new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch),
+            presenter.FontSize, presenter.LineHeight, centered: false, (float)LayoutHelper.GetLayoutScale(presenter),
+            presenter.IsDisplayEmpty) is { } boxes)
+        {
+            for (var i = 0; i < lines.Length; ++i) Wrap(ref lines[i])._box = boxes[i];
+            var metrics = Metrics.GetValue(layout)!;
+            LayoutHeight(metrics) = boxes[^1].Bottom;
+            LayoutBaseline(metrics) = boxes[0].Baseline;
+        }
 
         static EditorTextLine Wrap(ref TextLine current)
         {
@@ -27,10 +43,28 @@ internal class EditorTextLine(TextLine line) : TextLine
         }
     }
 
+    // TextPresenter uses both TextLayout's cached paragraph metrics and each
+    // TextLine. Set them together before exposing the layout (Avalonia 12.1.5).
+    private const string MetricType = "Avalonia.Media.TextFormatting.TextLayout+CachedMetrics, Avalonia.Base";
+
+    // A field accessor would need a by-ref return of a private type, which the
+    // runtime rejects. Read the reference once per standalone paragraph.
+    private static readonly FieldInfo Metrics = typeof(TextLayout).GetField("_metrics",
+        BindingFlags.NonPublic | BindingFlags.Instance) ?? throw new MissingFieldException(typeof(TextLayout).FullName, "_metrics");
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Height")]
+    private static extern ref double LayoutHeight([UnsafeAccessorType(MetricType)] object metrics);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Baseline")]
+    private static extern ref double LayoutBaseline([UnsafeAccessorType(MetricType)] object metrics);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Rectangle")]
+    private static extern void SetRectangle(TextBounds bounds, Rect rectangle);
+
     public sealed override void Draw(DrawingContext context, Point origin)
     {
         _first?.DrawHighlight(context, origin);
-        DrawText(context, origin);
+        DrawText(context, _box is { } box ? origin.WithY(origin.Y + box.DrawBaseline - Line.Baseline) : origin);
         _last?.DrawCursor(context, origin, this);
     }
 
@@ -45,11 +79,11 @@ internal class EditorTextLine(TextLine line) : TextLine
     public override int TrailingWhitespaceLength => Line.TrailingWhitespaceLength;
     public override IReadOnlyList<TextRun> TextRuns => Line.TextRuns;
     public override TextLineBreak? TextLineBreak => Line.TextLineBreak;
-    public override double Baseline => Line.Baseline;
+    public override double Baseline => _box?.Baseline ?? Line.Baseline;
     public override double Extent => Line.Extent;
     public override bool HasCollapsed => Line.HasCollapsed;
     public override bool HasOverflowed => Line.HasOverflowed;
-    public override double Height => Line.Height;
+    public override double Height => _box?.Height ?? Line.Height;
     public override double OverhangAfter => Line.OverhangAfter;
     public override double OverhangLeading => Line.OverhangLeading;
     public override double OverhangTrailing => Line.OverhangTrailing;
@@ -61,7 +95,14 @@ internal class EditorTextLine(TextLine line) : TextLine
     public override CharacterHit GetNextCaretCharacterHit(CharacterHit hit) => Line.GetNextCaretCharacterHit(hit);
     public override CharacterHit GetPreviousCaretCharacterHit(CharacterHit hit) => Line.GetPreviousCaretCharacterHit(hit);
     public override CharacterHit GetBackspaceCaretCharacterHit(CharacterHit hit) => Line.GetBackspaceCaretCharacterHit(hit);
-    public override IReadOnlyList<TextBounds> GetTextBounds(int start, int length) => Line.GetTextBounds(start, length);
+    public override IReadOnlyList<TextBounds> GetTextBounds(int start, int length)
+    {
+        var bounds = Line.GetTextBounds(start, length);
+        if (_box is { } box)
+            foreach (var segment in bounds)
+                SetRectangle(segment, segment.Rectangle.WithHeight(box.Height));
+        return bounds;
+    }
     public override void Justify(JustificationProperties properties) => Line.Justify(properties);
     public override TextLine Collapse(params TextCollapsingProperties?[] properties) => Line.Collapse(properties);
     public override void Dispose() => Line.Dispose();

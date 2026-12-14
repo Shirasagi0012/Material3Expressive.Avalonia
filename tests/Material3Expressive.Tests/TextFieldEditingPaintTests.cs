@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Typography;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -55,6 +56,72 @@ public class TextFieldEditingPaintTests
             Assert.NotEqual((0, 0, 255), RenderedPixels.PixelAt(hidden, x, y));
             Assert.Equal(caret, presenter.CursorRectangle);
             Assert.Equal(input, field.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StandaloneStyleTrimsTheLayoutSelectionAndCaretTogether(bool styled)
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LineHeight = 24, LetterSpacing = .5,
+            LineLimits = TextFieldLineLimits.SingleLine,
+            EditingState = new("ABC123")
+        };
+        MaterialText.SetStyle(field, null);
+        if (styled) field.EditingState.Edit(b => b.AddStyle(new() { FontWeight = FontWeight.Bold }, 0, 3));
+        var window = DialogTests.Show(field, 120, width: 320);
+        try
+        {
+            window.SetRenderScaling(1);
+            field.Focus();
+            field.EditingState.Edit(b => b.PlaceCursorAtEnd());
+            window.UpdateLayout();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var slot = field.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Editor");
+            // MinTextLineHeight.wrapContentHeight and BiasAlignment round a 2.5 px tie up.
+            Assert.Equal(19, presenter.TextLayout.Height);
+            Assert.Equal(3, presenter.TranslatePoint(default, slot)!.Value.Y);
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            var layout = presenter.TextLayout;
+            var line = Assert.Single(layout.TextLines);
+            Assert.Equal(2.5, presenter.TranslatePoint(default, slot)!.Value.Y);
+            Assert.Equal(15.25, line.Baseline);
+            Assert.Equal(line.Baseline, layout.Baseline);
+            Assert.Equal(19.25, layout.Height);
+            Assert.Equal(layout.Height, line.Height);
+            Assert.Equal(layout.Height, presenter.CursorRectangle.Height);
+            Assert.Equal(layout.Height, Assert.Single(layout.HitTestTextRange(0, 5)).Height);
+
+            // Re-applying an aggregate style changes the leading policy even at the same line height.
+            MaterialText.SetStyle(field, new TextStyle { LineHeight = 24 });
+            window.UpdateLayout();
+            Assert.Equal(24, presenter.TextLayout.Height);
+            Assert.Equal(24, presenter.CursorRectangle.Height);
+            MaterialText.SetStyle(field, null);
+            window.UpdateLayout();
+            Assert.Equal(19.25, presenter.TextLayout.Height);
+
+            field.LineLimits = TextFieldLineLimits.MultiLine();
+            field.EditingState.SetTextAndPlaceCursorAtEnd("ABC\n123");
+            // The fixed BasicTextField remembers the newline projection by state,
+            // codepoint and output transformation, without using lineLimits as a key.
+            Assert.Single(presenter.TextLayout.TextLines);
+            field.EditingState = new TextFieldState(field.EditingState.Text);
+            if (styled) field.EditingState.Edit(b => b.AddStyle(new() { FontWeight = FontWeight.Bold }, 0, 3));
+            window.UpdateLayout();
+            layout = presenter.TextLayout;
+            Assert.Equal(2, layout.TextLines.Count);
+            Assert.Equal(layout.Height, layout.TextLines.Sum(l => l.Height));
+            Assert.Equal(layout.TextLines[0].Height, presenter.CursorRectangle.Y);
+            Assert.Equal(layout.TextLines[1].Height, presenter.CursorRectangle.Height);
+            Assert.Equal(4, layout.HitTestPoint(new Point(0, presenter.CursorRectangle.Center.Y)).TextPosition);
         }
         finally { window.Close(); }
     }

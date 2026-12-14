@@ -46,6 +46,8 @@ public sealed partial class StateTextFieldCases
         editor.Width = 280;
         editor.HorizontalAlignment = HorizontalAlignment.Center;
         editor.VerticalAlignment = VerticalAlignment.Center;
+        // The reference supplies a standalone TextStyle, not a copy of BodyLarge.
+        Material3Expressive.Foundation.Typography.MaterialText.SetStyle(editor, null);
         editor.FontFamily = new FontFamily("fonts:Roboto#Roboto");
         editor.FontSize = 16;
         editor.FontWeight = FontWeight.Normal;

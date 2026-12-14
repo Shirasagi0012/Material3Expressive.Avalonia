@@ -385,6 +385,10 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 
 单行编辑器水平滚动。粘贴多行文本时，模型保留原文与 UTF-16 选区，显示时 LF 变为空格，CR 变为零宽字符。多行编辑器使用 Enter 插入换行。运行时切换行数会立即改变键盘与布局行为。与固定 Compose 一样，同一个编辑状态已建立的换行显示转换保留到更换编辑状态或重新挂载。Catalog 的草稿和预订编号分别演示两种配置。
 
+### 独立行高迁移（本轮授权）
+
+状态式和安全字段默认沿用主题的排版角色。要像独立的 Compose `TextStyle` 一样裁掉第一行上方、末行下方的额外行距，可以调用 `MaterialText.SetStyle(field, null)` 并设置 `field.LineHeight = 24`。以 Roboto 16、4 倍缩放的单行 `ABC123` 为例，编辑行、光标和选区高度均从 24 变为 19.25 DIP，内容槽仍至少 24 DIP。此前自行补了偏移的应用可移除补偿。要恢复完整行距，使用 `MaterialText.SetStyle(field, new TextStyle { LineHeight = 24 })` 或恢复主题角色。类型位于 `Material3Expressive.Foundation.Typography`。
+
 ### 单行高度迁移（本轮授权）
 
 自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。

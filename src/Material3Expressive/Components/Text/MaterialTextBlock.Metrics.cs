@@ -21,11 +21,7 @@ public partial class MaterialTextBlock
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
     private bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
-    private readonly record struct LineBox(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline)
-    {
-        public double Bottom => Top + Height;
-    }
-    private LineBox[]? _boxes;
+    private ParagraphLine[]? _boxes;
     private double _minLinesOffset;
     private (double First, double Last)? DisplayBaselines => _boxes is { Length: > 0 } lines
         ? (lines[0].Baseline, lines[^1].Top + lines[^1].Baseline) : null;
@@ -85,89 +81,9 @@ public partial class MaterialTextBlock
         finally { _constraint = original; }
     }
 
-    private LineBox[]? MeasureLines(TextLayout layout, float scale, bool empty)
-    {
-        if (UseNativeLineMetrics || LineSpacing != 0 || layout.TextLines.Count == 0) return null;
-        var centered = Centered;
-        var requested = (float)LineHeight * scale;
-        var boxes = new LineBox[layout.TextLines.Count];
-        // SkParagraph seeds each untrimmed line with the paragraph's default
-        // face. A fallback run can raise its ascent without lowering its descent.
-        // The seed distributes leading from the rounded natural font height,
-        // while actual shaped runs use their unrounded metrics.
-        var defaultSize = (float)FontSize * scale;
-        var primary = SkiaTypefaceMetrics.For(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch).GlyphTypeface);
-        var defaultA = (float)primary.Ascent * defaultSize;
-        var defaultD = (float)primary.Descent * defaultSize;
-        var centeredHeight = centered && requested > defaultSize && float.IsFinite(requested);
-        var extra = centeredHeight
-            ? (requested - MathF.Floor(defaultA + defaultD + (float)primary.Leading * defaultSize + .5f)) / 2
-            : 0;
-
-        double nativeTop = 0, top = 0;
-        for (var i = 0; i < boxes.Length; i++)
-        {
-            var line = layout.TextLines[i];
-            var ascent = centeredHeight && defaultA > 0 ? defaultA + extra : 0;
-            var descent = centeredHeight && defaultA > 0 ? defaultD + extra : 0;
-            var found = false;
-            foreach (var run in line.TextRuns)
-            {
-                if (run is ShapedTextRun glyphs)
-                {
-                    var buffer = glyphs.ShapedBuffer;
-                    if (!Include(SkiaTypefaceMetrics.For(buffer.GlyphTypeface), (float)buffer.FontRenderingEmSize * scale))
-                        return null;
-                    found = true;
-                }
-                else if (run is DrawableTextRun) return null;
-            }
-            if (!found && !Include(primary, defaultSize)) return null;
-
-            var height = Math.Floor((double)ascent + descent + .5);
-            // Empty paragraphs expose alphabeticBaseline without rounding.
-            var baseline = empty ? defaultA + extra : (float)(height - descent);
-            // SkParagraph draws at the rounded alphabetic baseline. Its public
-            // line metric is rounded height minus descent, which can differ by a pixel.
-            var drawBaseline = centeredHeight ? MathUtils.RoundToInt(ascent) : baseline;
-            boxes[i] = new LineBox(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale);
-            top += height / scale;
-            nativeTop += line.Height;
-
-            bool Include(SkiaTypefaceMetrics metrics, float size)
-            {
-                if (metrics.Ascent <= 0 || size <= 0) return false;
-                var a = (float)metrics.Ascent * size;
-                var d = (float)metrics.Descent * size;
-                var leading = (float)metrics.Leading * size;
-                var naturalA = a + leading / 2;
-                var naturalD = d + leading / 2;
-                var hasHeight = requested > 0 && float.IsFinite(requested);
-                var trim = !centered || !hasHeight || requested <= size;
-                float runA = naturalA, runD = naturalD;
-                if (hasHeight)
-                {
-                    var h = requested / size * size;
-                    if (centered)
-                    {
-                        var half = (h - a - d) / 2;
-                        runA = a + half;
-                        runD = d + half;
-                    }
-                    else
-                    {
-                        var multiplier = h / (a + d);
-                        runA = a * multiplier;
-                        runD = d * multiplier;
-                    }
-                }
-                ascent = Math.Max(ascent, trim && i == 0 ? naturalA : runA);
-                descent = Math.Max(descent, trim && i == boxes.Length - 1 ? naturalD : runD);
-                return true;
-            }
-        }
-        return boxes;
-    }
+    private ParagraphLine[]? MeasureLines(TextLayout layout, float scale, bool empty) =>
+        UseNativeLineMetrics || LineSpacing != 0 ? null : ParagraphLine.Measure(layout,
+            new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize, LineHeight, Centered, scale, empty);
 
     private Size MeasureParagraph(Size available)
     {

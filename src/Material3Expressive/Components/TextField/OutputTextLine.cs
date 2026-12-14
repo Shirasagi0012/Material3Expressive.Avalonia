@@ -131,7 +131,7 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
     {
         var from = Display(start);
         var to = Display(start + length);
-        var bounds = Line.GetTextBounds(from, to - from);
+        var bounds = base.GetTextBounds(from, to - from);
         // HitTestTextRange advances to the next line using the lengths in these bounds.
         foreach (var segment in bounds)
             for (var i = 0; i < segment.TextRunBounds.Count; i++)
