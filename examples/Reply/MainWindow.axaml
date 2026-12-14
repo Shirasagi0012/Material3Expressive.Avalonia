@@ -107,7 +107,7 @@
             </Border>
             <StackPanel Grid.Column="1" Margin="12,4" VerticalAlignment="Center">
               <TextBlock Text="{Binding Sender}" Classes="caption" />
-              <TextBlock Text="20 mins ago" Classes="caption"
+              <TextBlock Text="{Binding CreatedAt}" Classes="caption"
                          Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Outline}}" />
             </StackPanel>
             <m3:IconButton Grid.Column="2" Symbol="Star" Classes="star" Classes.starred="{Binding IsStarred}"
@@ -119,6 +119,19 @@
           <SelectableTextBlock Text="{Binding Body}" TextWrapping="Wrap"
                                m3:MaterialText.Style="{m3:Typography BodyLarge}"
                                Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+          <ItemsControl ItemsSource="{Binding Attachments}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:EmailAttachment">
+                <Button Theme="{StaticResource AvatarButton}" CornerRadius="12" Width="72" Height="64" Margin="0,12,8,0"
+                        Click="PreviewAttachment" AutomationProperties.Name="{Binding Description}" ToolTip.Tip="{Binding Description}">
+                  <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,20,0,8">
             <Button Content="Reply" Classes="reply-action" IsEnabled="False" />
             <Button Grid.Column="1" Content="Reply All" Classes="reply-action" IsEnabled="False" />
@@ -298,7 +311,7 @@
                   </m3:IconButton>
                 </m3:TopAppBar>
                 <ScrollViewer x:Name="ThreadScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-                  <ItemsControl ItemsSource="{Binding OpenedEmail.Threads}" ItemTemplate="{StaticResource ThreadTemplate}" Margin="0,0,0,16" />
+                  <ItemsControl ItemsSource="{Binding OpenedEmail.Messages}" ItemTemplate="{StaticResource ThreadTemplate}" Margin="0,0,0,16" />
                 </ScrollViewer>
               </Grid>
             </Border>
@@ -307,6 +320,12 @@
                                             IsEnabled="False" />
           </Grid>
         </Grid>
+        <m3:AlertDialog x:Name="AttachmentPreview" DismissRequested="DismissPreview">
+          <Image x:Name="PreviewPhoto" Stretch="Uniform" MaxHeight="480" />
+          <m3:AlertDialog.ConfirmButton>
+            <Button Content="Close" Click="ClosePreview" Theme="{StaticResource MaterialTextButtonTheme}" />
+          </m3:AlertDialog.ConfirmButton>
+        </m3:AlertDialog>
         <m3:SnackbarHost x:Name="Messages" VerticalAlignment="Bottom" HorizontalAlignment="Center" />
         <m3:NavigationBar x:Name="BottomNavigation" Grid.Row="1" ItemsSource="{Binding Destinations}">
           <m3:NavigationBar.ItemTemplate>

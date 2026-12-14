@@ -15,12 +15,23 @@ dotnet run --project examples/Reply/Reply.csproj
 
 ## 已实现
 
-- 原始 12 封示例邮件、七条消息的阅读视图、头像和主题配色。
+- 原始 12 封示例邮件、会话阅读、图片预览、头像和主题配色。
 - 600 DIP 以下使用底部导航，600 DIP 起使用 NavigationRail，1200 DIP 起使用常驻抽屉。
 - 840 DIP 起同时显示列表和详情，更窄时显示当前列表或选中的邮件详情。
 - 主题头像菜单中的 Light、Dark、System 切换。勾选 Compact layout 可切换当前窗口的紧凑布局。
 - 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
+
+## 本轮授权的阅读与附件迁移
+
+原来的详情直接显示固定的七封演示邮件，可能不含所选正文，所有时间都显示为 20 分钟前。
+现在用 `Email.Messages` 作为阅读数据源，所选邮件排在首位。收件箱按原顺序附上七条示例中的
+其他在箱邮件，去重并排除已移走的邮件。每张卡片显示自身的 `CreatedAt`，消息计数按实际显示计算。
+仅复现旧样例列表时可绑定 `Email.Threads`。示例会话只演示布局，未按真实邮件头归组。
+
+[官方邮件数据](https://github.com/android/compose-samples/blob/405974aeabd9792f7d06b597e520094978ddd0c2/Reply/app/src/main/java/com/example/reply/data/local/LocalEmailsDataProvider.kt#L140-L165)
+中的巴黎邮件带有四张图片。使用同版打包的照片和描述。点缩略图打开本地原图，
+Escape 关闭预览并保留当前邮件。预览仅读取程序集资源。
 
 ## 本轮授权的归档与删除迁移
 
@@ -60,7 +71,7 @@ Trash，在其中点 Move to inbox 恢复原件，点左箭头回到收件箱。
 - ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
 - Compose、Reply、Reply All 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
 - 邮件操作只修改本窗口的内存数据，不读写个人邮件、持久化文件或邮件服务。
-- 阅读区沿用官方的演示会话数据，并使用固定顺序，便于重复比较布局。尚无附件预览和账户切换。
+- 尚无账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
 - 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。
 - 本轮授权保留默认尺寸，紧凑布局在本窗口按需加入 `CompactDensityTokenSource`。导航栏条目间距跟随同一 token，邮件和会话卡片共用内边距样式，头像与操作按钮的点击区域不变。取消勾选可恢复默认布局。

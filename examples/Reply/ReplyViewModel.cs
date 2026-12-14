@@ -10,7 +10,7 @@ namespace Reply;
 
 public sealed partial class ReplyViewModel : ObservableObject, IDisposable
 {
-    private readonly Dictionary<string, Bitmap> _avatars = new();
+    private readonly Dictionary<(string File, int Width), Bitmap> _images = [];
     private readonly List<Email> _emails;
     private (MailFolder From, Email[] Messages)? _lastMove;
 
@@ -20,12 +20,8 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
         _emails = JsonSerializer.Deserialize<List<Email>>(stream)!;
         foreach (var email in _emails)
         {
-            if (!_avatars.TryGetValue(email.AvatarFile, out var avatar))
-            {
-                using var image = AssetLoader.Open(new Uri($"avares://Reply/Assets/{email.AvatarFile}"));
-                _avatars[email.AvatarFile] = avatar = new Bitmap(image);
-            }
-            email.Avatar = avatar;
+            email.Avatar = LoadImage(email.AvatarFile);
+            foreach (var attachment in email.Attachments) attachment.Thumbnail = LoadImage(attachment.File, 160);
             email.PropertyChanged += EmailChanged;
         }
 
@@ -35,6 +31,15 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
             email.Threads = threads;
 
         RefreshEmails();
+    }
+
+    internal Bitmap LoadImage(string file, int width = 0)
+    {
+        if (_images.TryGetValue((file, width), out var bitmap)) return bitmap;
+        using var image = AssetLoader.Open(new Uri($"avares://Reply/Assets/{file}"));
+        bitmap = width == 0 ? new Bitmap(image) : Bitmap.DecodeToWidth(image, width);
+        _images.Add((file, width), bitmap);
+        return bitmap;
     }
 
     public IReadOnlyList<ReplyDestination> Destinations { get; } =
@@ -180,6 +185,7 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
             DetailOpen = false;
             OpenedEmail = Emails.FirstOrDefault();
         }
+        else OpenedEmail.RefreshMessages();
         RefreshSearchResults();
         OnPropertyChanged(nameof(IsEmpty));
     }
@@ -187,6 +193,7 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         foreach (var email in _emails) email.PropertyChanged -= EmailChanged;
-        foreach (var avatar in _avatars.Values) avatar.Dispose();
+        foreach (var bitmap in _images.Values) bitmap.Dispose();
+        _images.Clear();
     }
 }

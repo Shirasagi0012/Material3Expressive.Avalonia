@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Tokens;
 
@@ -44,6 +45,17 @@ public partial class MainWindow : Window
             ThreadScroll.Offset = default;
         }
     }
+
+    private void PreviewAttachment(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: EmailAttachment attachment }) return;
+        AttachmentPreview.Title = attachment.Description;
+        PreviewPhoto.Source = _viewModel.LoadImage(attachment.File);
+        AttachmentPreview.IsOpen = true;
+    }
+
+    private void DismissPreview(object? sender, DismissRequestedEventArgs e) => AttachmentPreview.IsOpen = false;
+    private void ClosePreview(object? sender, RoutedEventArgs e) => AttachmentPreview.IsOpen = false;
 
     private void ExpandSearch(object? sender, RoutedEventArgs e)
     {
@@ -151,6 +163,7 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (AttachmentPreview.IsOpen) return;
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             _viewModel.DetailOpen = false;

@@ -28,6 +28,12 @@
     "FullName": "Allison Trabucco",
     "AvatarFile": "avatar_3.jpg",
     "Subject": "Bonjour from Paris",
+    "Attachments": [
+      { "File": "paris_1.jpg", "Description": "Bridge in Paris" },
+      { "File": "paris_2.jpg", "Description": "Bridge in Paris at night" },
+      { "File": "paris_3.jpg", "Description": "City street in Paris" },
+      { "File": "paris_4.jpg", "Description": "Street with bike in Paris" }
+    ],
     "Body": "Here are some great shots from my trip...",
     "CreatedAt": "1 hour ago",
     "IsStarred": false

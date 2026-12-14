@@ -181,6 +181,85 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void ReadingStartsWithTheOpenedMessageAndKeepsOtherFoldersOut()
+    {
+        var window = new MainWindow { Width = 1000, Height = 720 };
+        try
+        {
+            AnimationScope.SetDurationScale(window, 0);
+            window.Show();
+            var model = Assert.IsType<ReplyViewModel>(window.DataContext);
+            var scroll = window.FindControl<ScrollViewer>("ThreadScroll")!;
+            Card[] Cards()
+            {
+                window.UpdateLayout();
+                return scroll.GetVisualDescendants().OfType<Card>().Where(card => card.Classes.Contains("thread")).ToArray();
+            }
+            var opened = model.Emails[0];
+            var initial = Cards();
+            Assert.Same(opened, initial.First().DataContext);
+            Assert.Equal(opened.Threads, initial.Skip(1).Select(card => (Email)card.DataContext!));
+            Assert.Equal("8 Messages", opened.MessageCount);
+            var paris = model.Emails[2];
+            model.Open(paris);
+            var cards = Cards();
+            Assert.Same(paris, cards[0].DataContext);
+            Assert.Single(cards, card => card.DataContext == paris);
+            Assert.Contains(cards[0].GetVisualDescendants().OfType<TextBlock>(), text => text.Text == paris.CreatedAt);
+            model.MoveOpenedTo(MailFolder.Archive);
+            Assert.DoesNotContain(Cards(), card => card.DataContext == paris);
+            model.Navigate(MailFolder.Archive);
+            Assert.Same(paris, Assert.Single(Cards()).DataContext);
+            Assert.Equal("1 Message", paris.MessageCount);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void AttachmentPreviewLoadsTheSelectedPhotoAndEscapeKeepsTheConversation()
+    {
+        var window = new MainWindow { Width = 420, Height = 660 };
+        try
+        {
+            AnimationScope.SetDurationScale(window, 0);
+            window.Show();
+            var model = Assert.IsType<ReplyViewModel>(window.DataContext);
+            var paris = model.Emails[2];
+            model.Open(paris);
+            window.UpdateLayout();
+            var photo = window.FindControl<Image>("PreviewPhoto")!;
+            Assert.Null(photo.Source);
+            var dialog = window.FindControl<AlertDialog>("AttachmentPreview")!;
+            var buttons = window.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.DataContext is EmailAttachment).ToArray();
+            Assert.Equal(4, buttons.Length);
+            foreach (var button in buttons)
+            {
+                var file = Assert.IsType<EmailAttachment>(button.DataContext);
+                Assert.Equal(160, file.Thumbnail!.PixelSize.Width);
+                Assert.Equal(file.Description, AutomationProperties.GetName(button));
+                var point = button.TranslatePoint(new Point(28, 28), window)!.Value;
+                window.MouseMove(point);
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.True(dialog.IsOpen);
+                Assert.Equal(file.Description, dialog.Title);
+                Assert.Equal(1000, photo.Source!.Size.Width);
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+                window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.False(dialog.IsOpen);
+                Assert.True(model.DetailOpen);
+                Assert.Same(paris, model.OpenedEmail);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DetailActionsNeverOperateOnTheListSelection()
     {
         var window = new MainWindow { Width = 940, Height = 720 };

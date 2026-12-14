@@ -5,7 +5,7 @@ Copyright 2022 The Android Open Source Project
 Licensed under the Apache License, Version 2.0.
 https://github.com/android/compose-samples/tree/405974aeabd9792f7d06b597e520094978ddd0c2/Reply
 
-The email fixture, avatar images, theme colors, and visual layout originate from
+The email fixture, Paris photos, avatars, colors, and visual layout originate from
 the Android Reply sample. The Kotlin/Compose implementation has been adapted to
 C#/Avalonia and Material3Expressive. Responsive layouts use ContainerQuery.
 The desktop adaptation includes separate search results, local categories,
