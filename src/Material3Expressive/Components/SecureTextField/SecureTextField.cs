@@ -55,6 +55,7 @@ public partial class SecureTextField : TextBox
 
     public SecureTextField()
     {
+        MaterialTextField.SetEditorTextOptions(this);
         MaterialSecureTextField.SetIsSecure(this, true);
         Tapped += (_, _) => RequestKeyboard();
     }

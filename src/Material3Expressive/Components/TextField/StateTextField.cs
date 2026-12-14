@@ -40,6 +40,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
     protected override Type StyleKeyOverride => typeof(TextBox);
     public StateTextField()
     {
+        MaterialTextField.SetEditorTextOptions(this);
         SubscribeState();
         ApplyLineLimits();
         AddHandler(TextInputMethodClientRequestedEvent, OnInputClientRequested,

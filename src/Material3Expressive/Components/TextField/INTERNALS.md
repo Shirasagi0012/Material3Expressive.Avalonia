@@ -287,6 +287,16 @@ TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManag
 
 固定 `TextFieldLayoutStateCache` 按当前行模式设置 `TextMeasurer.maxLines`。从多行切到单行时，即使显示转换仍保留多行原文，布局也只保留第一行。
 
+### 选区与光标绘制（本轮授权）
+
+原生 `TextPresenter.Render` 负责闪烁与编辑坐标，但同时强制将选区向外取整到整 DIP，光标吸附到末字内侧。固定 Core 的 `TextFieldCoreModifier.desktop.kt` 转到默认选区与光标绘制。Windows 的 `SkikoText.nonAndroid.kt` 默认灰度抗锯齿，桌面 `TextFieldCursor.desktop.kt` 的绘制厚度是 1 DIP。Android 为 2 DIP。计算滚动范围的 2 DIP 常量独立于绘制厚度。
+
+状态式字段和安全字段的共享模板将原生选区及光标画刷转交 [SecureTextPresenter.Editing.cs](SecureTextPresenter.Editing.cs)。原生 Render 封闭，所以 [EditorTextLine](EditorTextLine.cs) 只在真实首行前画完整选区、末行后画光标。输出转化的行直接复用这两个时机。使用原生 HitTestTextRange 和 CursorRectangle，不另做排版。固定 Avalonia 12.1.5 暂无公开闪烁相位，单处读取 `_caretBlink`，保留 ShowCaret、HideCaret 和系统定时器。与 OutputTextLine 的 TextLines 数组一起在升级时核验。
+
+选区保留小数边界。光标按 `TextFieldSelectionState.calculateCursorRect` 计算物理笔宽、中心及布局边界。Core 的 `SkikoParagraph.getCursorRect` 把末行末尾且该行只有一个 UTF-16 单元也当作特殊行，用实际字体限制上下距离。没有可靠度量时保留原生行高。预编辑时仍按原生 IME 位置绘制。
+
+`TextFieldEditingPaintTests` 检查 1.5 与 4 倍缩放、跨行反向选区、画刷变化、闪烁和普通 TextBox。四个 `state-text-field.*.{filter,ime}.roboto` 的 48 个样本全部满足原容差，含可见光标。Core 系统字体与本地默认字体不同的旧样本仍保留。多语言回退、非 Windows 后端和真实的系统闪烁时序仍需对应环境验证。回退时连同模板画刷还原整批，应用可继续使用原生 TextBox。
+
 ### 平台输入法选区
 
 固定 Core 的 TextInputSession.skiko.kt 通过 editUntransformedTextAsUser 接收平台的选区事务。StateTextField 将输入法客户端的 Selection 和 SelectAll 作为一次提案传给 InputTransformation。转换可拒绝或改写选区。共享状态观察者及客户端只收到最终选区；纯选区变化不产生撤销操作。预编辑、周边文本、光标位置和输入面板通知仍经原生客户端传递。

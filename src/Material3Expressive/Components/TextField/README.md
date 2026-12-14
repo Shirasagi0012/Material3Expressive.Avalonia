@@ -235,6 +235,8 @@ MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Te
 
 ## 使用状态式输入框
 
+本轮授权调整了状态框、搜索框和安全框的默认绘制。选区不再向外取整到整 DIP，光标按物理像素对齐。仍通过编辑器的 `SelectionBrush`、`CaretBrush` 和 `CaretBlinkInterval` 定制。Windows 默认灰度抗锯齿，需要继承上级设置时可用 `TextOptions.SetTextRenderingMode(editor, TextRenderingMode.Unspecified)`。只使用主题的原生 `TextBox` 保留原绘制路径。
+
 `StateTextField` 默认持有独立的 `TextFieldState`，可以用 Filled 或 Outlined 主题。需要跨页面保留输入、和只读预览共用选区，或在一次操作中修改多段文字时，可显式传入状态。
 
 ```csharp

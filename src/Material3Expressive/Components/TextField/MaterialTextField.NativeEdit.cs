@@ -1,10 +1,18 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using Avalonia.Media;
 
 namespace Material3Expressive.Components;
 
 public static partial class MaterialTextField
 {
+    // SkikoText.nonAndroid.kt. Set the Windows default before application
+    // options are applied, so XAML and later changes on the editor still win.
+    internal static void SetEditorTextOptions(TextBox field)
+    {
+        if (OperatingSystem.IsWindows()) TextOptions.SetTextRenderingMode(field, TextRenderingMode.Antialias);
+    }
+
     // Native MaxLength accepts a prefix, unlike the all-or-nothing input filter.
     // Never turn a complete supplementary character into a lone high surrogate.
     internal static string LimitInputLength(string input, int retainedLength, int maxLength)

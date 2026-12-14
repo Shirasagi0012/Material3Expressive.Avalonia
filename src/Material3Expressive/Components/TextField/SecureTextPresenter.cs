@@ -30,6 +30,13 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         if (change.Property == PreeditTextProperty && TemplatedParent is IPasswordProjection owner)
             owner.PreeditChanged(PreeditText);
         base.OnPropertyChanged(change);
+        if (change.Property == TemplatedParentProperty || change.Property == EditorSelectionBrushProperty ||
+            change.Property == EditorCaretBrushProperty)
+        {
+            SetCurrentValue(SelectionBrushProperty, DrawsEditingVisuals ? null : EditorSelectionBrush);
+            SetCurrentValue(CaretBrushProperty, DrawsEditingVisuals && EditorCaretBrush is not null
+                ? Brushes.Transparent : EditorCaretBrush);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -40,6 +47,13 @@ internal sealed partial class SecureTextPresenter : TextPresenter
     }
 
     protected override TextLayout CreateTextLayout()
+    {
+        var layout = LayoutEditorText();
+        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this);
+        return layout;
+    }
+
+    private TextLayout LayoutEditorText()
     {
         var owner = TemplatedParent as IPasswordProjection;
         var outputField = TemplatedParent as StateTextField;
