@@ -115,7 +115,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 双端 `combo-box-selection` 隔离真实 ComboBoxItem，覆盖选中/普通、启用/禁用、明暗、LTR/RTL、
 进入及中途反向。使用真实上游 Check 向量，内容为矩形标记，验证不包含文字栅格。
-`combo-box` 的空字段按自然高度测量。Core 与本地原生编辑行度量不同，聚焦中间帧的标签位置也可有小幅差异。菜单中的已选值由原生选择框呈现；参考夹具的空 `TextFieldState` 没有对应探针。`combo-box-selection` 单独覆盖菜单项。
+`combo-box` 的空字段按自然高度测量。Core 与本地原生编辑行度量不同，聚焦中间帧的标签位置也可有小幅差异。原 `items-3.selected` 保留空 `TextFieldState` 与原生选择框的差异。新增 `selected-content.{ltr,rtl}` 通过固定 `TextFieldDefaults.decorator` 在内层槽显示与选项相同的内容，非空状态由实际选择索引产生。选中模板的 48×16 DIP 探针两端坐标和大小一致，图像落在原容差内。`combo-box-selection` 单独覆盖菜单项。
 
 真实输入法、无障碍树、多屏 DPI 与原生文字栅格仍需桌面核验。
 

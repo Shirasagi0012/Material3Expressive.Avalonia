@@ -50,6 +50,9 @@ public sealed class ComboBoxCases
         yield return Data("static.menu.filled.items-3.rtl", new(Items: 3, Rtl: true, Height: 96));
         yield return Data("static.menu.filled.items-3.dark", new(Items: 3, Dark: true, Height: 96));
         yield return Data("static.menu.filled.items-3.selected", new(Items: 3, Selected: 1, Height: 96));
+        foreach (var rtl in new[] { false, true })
+            yield return Data($"static.menu.filled.selected-content.{(rtl ? "rtl" : "ltr")}",
+                new(Items: 3, Selected: 1, Height: 96, Rtl: rtl, Action: "selected-content"));
         yield return Data("static.menu.filled.items-3.slots", new(Slots: true, Items: 3, Height: 96));
     }
 
