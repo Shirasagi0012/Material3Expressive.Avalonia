@@ -143,7 +143,7 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 
 ## 已知交互
 
-同一属性上不要同时使用 Avalonia `Transitions` 与 `Animated.Properties`：运行期间较新的 `Animated.Properties` 贡献胜出；它结束后 Avalonia 过渡自己的值重新显现，而该过渡按 Avalonia 的墙钟计时而非 Scope 的帧时钟，结果不确定（O6，`KnownInteractionsTest` 记录当前行为，不是承诺）。
+同一控件的同一属性有 Avalonia `Transitions` 时，`Animated.Properties` 让出该属性。规则与迁移见[同一属性的动画来源](components/animated-properties.md#同一属性的动画来源本轮授权o6)。
 
 ## 已知限制
 
