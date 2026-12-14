@@ -85,6 +85,8 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 数字列始终 LTR，外层时段沿用容器方向。字段名称与目标页的本地化小时/分钟后缀通过既有自动化接口提供。
 卸载和重建取消待提交同步，重新挂载从当前时间同步；可见页面的两条 AfterFrame AnimatedState 由 ScrollFieldNumber 管理。
 
+双端 `time-scroll.dynamic.detach` 在卸载和重挂请求当刻能读到不同的挂载状态。`time-scroll.dynamic.reverse` 从 9 点反向回到 8 点时，96 和 160 ms 采样的数字字号和颜色存在差异，320 ms 起结构化读数再次一致。反向动画仍需独立核对，字重的离散切换沿用 [ScrollField 的既有决定](../ScrollField/INTERNALS.md#3-已确认决定与已知差异)。
+
 迁移：公开 `SelectedTime`、`Is24Hour`、尺寸 Token 和具名 `PART_HourScroll` / `PART_MinuteScroll` 保留。
 内部模板的 `TimeScrollPanel`、`DateTimePickerPanel.time-scroll > ListBoxItem` 与 `.time-scroll-surface` 已移除；
 自定义模板用 `ScrollField.time-scroll` 设置容器属性，数字用 ScrollFieldNumber 的 Typography/颜色资源；
@@ -120,6 +122,8 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 此分支的外层 DockPanel 先测量数字并预留间距，按上游 Row 的顺序把剩余宽度交给侧栏。子项高 48 DIP，水平方向居中。
 AM/PM 可见表面高 40 DIP、最小宽 40 DIP，水平内边距各 4 DIP。三个子项的起点为 -4、44、92 DIP，
 分别让 AM、PM、24 DIP 图标的顶边处于 0、48、104 DIP。24 小时模式只有一个子项，起点为 84 DIP。
+
+`time-picker-side-control.dynamic.input.clock-format` 在切换 12/24 小时制的请求当刻，Core 仍保留旧时段槽，Avalonia 已更新。下一次送帧后，两端位置和选择读数一致。`dynamic.scroll.edge.rtl` 的 AM、PM 与模式按钮边界相同，但 RTL 镜像使四角读数顺序相反。两种差异都保留原始采样和比较规则。
 
 Compact 通过 `SideControlTargetSize` 和 `SideControlButtonSize` 提供 32 DIP 的操作区和最小 28 DIP 的可见表面。
 时段和模式槽共用同一操作区尺寸，保留视觉居中和原生捕获。分隔符的行高基准随预设从 64 改为 48 DIP。
