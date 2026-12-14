@@ -48,13 +48,9 @@ public sealed class TimeSideControlCases
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<TimeSideControlConfig>();
-        await using var host = new AvaloniaHost(writer, 420, 260);
+        await using var host = new AvaloniaHost(writer, 420, 260, useDispatcherClock: c.FixedInputs && c.Kind == "input");
         CaseDefaults.SetThemeColors(host, c.Dark);
-        if (c.FixedInputs)
-        {
-            ClockCapture.SetColors(host);
-            CaseDefaults.SetColorRoles(host, c.Dark, Material3Expressive.Tokens.MaterialTokens.Sys.Color.Outline);
-        }
+        if (c.FixedInputs) ClockCapture.SetInputColors(host, c.Dark);
         TemplatedControl picker = c.Kind == "input" ? new TimeInput() : new TimeScroll();
         picker.SetValue(TimePicker.SelectedTimeProperty, new TimeOnly(2, 30));
         picker.SetValue(TimePicker.Is24HourProperty, c.Clock24);

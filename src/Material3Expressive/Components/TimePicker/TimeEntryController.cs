@@ -245,6 +245,10 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             : Comp.TimePicker.TimeSelectorContainerHeight
     };
 
+    // TimeInputImpl sizes the standard separator and period group together.
+    private MaterialTokenKey<double> VerticalPeriodHeight =>
+        kind == TimeEntryKind.Input && !Vibrant ? Comp.TimeInput.PeriodSelectorContainerHeight : FieldHeight;
+
     private void Build()
     {
         if (_body is null) return;
@@ -373,13 +377,14 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                         RenderTransform = new TranslateTransform(0, -4)
                     };
                     text.Classes.Add("time-separator");
+                    if (kind == TimeEntryKind.Input && !Vibrant) text.Classes.Add("standard-input");
                     var separator = new MaterialCenter { Child = text, VerticalAlignment = VerticalAlignment.Top };
                     BindDimension(separator, Control.WidthProperty, kind switch {
                         TimeEntryKind.Scroll => Comp.TimeScroll.SeparatorWidth,
                         TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantSeparatorWidth : Comp.TimeInput.SeparatorWidth,
                         _ => Vibrant ? Comp.TimePicker.VibrantSeparatorWidth : Comp.TimePicker.SeparatorWidth
                     });
-                    BindDimension(separator, Control.HeightProperty, fieldHeight);
+                    BindDimension(separator, Control.HeightProperty, VerticalPeriodHeight);
                     numbers.Children.Add(separator);
                 }
             }
@@ -451,7 +456,8 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
         }
 
         var periods = new TimePeriodGroup {
-            Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical
+            Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical,
+            VerticalAlignment = kind == TimeEntryKind.Input ? VerticalAlignment.Top : VerticalAlignment.Stretch
         };
         MaterialTokenKey<double> periodWidth = _horizontal ? Comp.TimePicker.PeriodSelectorHorizontalContainerWidth : kind switch {
             TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorContainerWidth,
@@ -460,7 +466,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
         };
         MaterialTokenKey<double> periodHeight = _horizontal
             ? Vibrant ? Comp.TimePicker.VibrantPeriodSelectorHorizontalContainerHeight : Comp.TimePicker.PeriodSelectorHorizontalContainerHeight
-            : FieldHeight;
+            : VerticalPeriodHeight;
         MaterialTokenKey<double> periodSpacing = kind switch {
             TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorSpacing,
             TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantPeriodSelectorSpacing : Comp.TimeInput.PeriodSelectorSpacing,

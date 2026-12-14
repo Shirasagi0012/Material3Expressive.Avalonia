@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class TimeInputPresentationConfig(val vibrant:Boolean=false,val clock24:Boolean=false,
     val dark:Boolean=false,val dynamic:Boolean=false,val error:Boolean=false,val action:String="selection",
-    val culture:String?="en-US",val defaultFont:Boolean=false)
+    val culture:String?="en-US",val defaultFont:Boolean=false,val fixedInputs:Boolean=false)
 
 @ParitySuite("time-input-presentation")
 class TimeInputPresentationCases {
@@ -29,7 +29,8 @@ class TimeInputPresentationCases {
                 host.mount {
                     val family=remember { CaseDefaults.font(writer) }
                     MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme(),
-                        typography=if(c.defaultFont)Typography() else Typography(fontFamily=family)) {
+                        typography=if(c.defaultFont)Typography() else Typography(fontFamily=family),
+                        motionScheme=if(c.fixedInputs) MotionScheme.expressive() else MaterialTheme.motionScheme) {
                         Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                             if(c.vibrant)TimeInput(state,TimePickerDefaults.shapes(),picker.modifier())
                             else TimeInput(state,picker.modifier())

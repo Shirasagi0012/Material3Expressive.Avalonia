@@ -167,7 +167,7 @@ picker.Resources[MaterialTokens.Comp.TimePicker.ClockDialSelectedLabelTextColor]
 ```
 
 默认逐次绘制透明度会影响手柄与文字的混合。[两种方式的实测差别](INTERNALS.md#表盘画笔和透明度本轮授权)可用于选择宿主配置。
-时间分隔符按当前字体的实际单行高度在固定槽内居中，再上移 4 DIP（本轮授权）。自定义字体和奇数物理像素高度下位置可能变化。继续用时间字段高度和分隔符宽度令牌设置槽尺寸，旧的自定义模板不受影响。
+时间分隔符按当前字体的实际单行高度在固定槽内居中，再上移 4 DIP（本轮授权）。自定义字体和奇数物理像素高度下位置可能变化。Standard 输入的冒号跟随 `Comp.TimeInput.TimeFieldLabelTextFont`，默认 45sp。时段组与输入框顶对齐，去掉原先按提示高度做的负边距补偿。新增生效的 `Comp.TimeInput.PeriodSelectorContainerHeight` 共同控制标准输入的时段组和冒号槽，未覆盖时仍跟随 `TimeFieldContainerHeight`。Vibrant 焦点颜色从透明黑开始插值，需要保留旧的透明白过渡可在原生主题中显式覆盖非焦点画笔。
 
 Catalog 的钟面透明度滑块使用上述父容器配置。双端透明像素和字体仍存在差异，详见维护说明。
 

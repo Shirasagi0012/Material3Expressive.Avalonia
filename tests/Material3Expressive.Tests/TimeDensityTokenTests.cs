@@ -92,6 +92,30 @@ public class TimeDensityTokenTests
     }
 
     [AvaloniaFact]
+    public void StandardSeparatorFollowsLocalTextStyleAndThePeriodSlotHeight()
+    {
+        var input = new TimeInput { Variant = TimePickerVariant.Standard, Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            var editor = input.GetVisualDescendants().OfType<TextBox>().Single(e => e.IsEffectivelyVisible);
+            var separator = input.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Classes.Contains("time-separator"));
+            var period = input.GetVisualDescendants().OfType<TimePeriodGroup>().Single();
+            Assert.Equal(45, editor.FontSize);
+            Assert.Equal(editor.FontSize, separator.FontSize);
+            input.Resources[Comp.TimeInput.PeriodSelectorContainerHeight] = 78d;
+            input.Resources[Comp.TimeInput.TimeFieldLabelTextFont] = new TokenRef(Sys.TypeScale.TitleLarge.Style);
+            Flush(window);
+            Assert.Equal(22, separator.FontSize);
+            Assert.Equal(editor.FontSize, separator.FontSize);
+            Assert.Equal(72, editor.Height);
+            Assert.Equal(78, period.Height);
+            Assert.Equal(78, Assert.IsType<Material3Expressive.Foundation.MaterialCenter>(separator.Parent).Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void InputDimensionsFollowAliasesWithoutReplacingFocusedInvalidDraft()
     {
         var input = new TimeInput { Is24Hour = false };

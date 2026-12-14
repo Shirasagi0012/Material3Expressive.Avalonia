@@ -171,6 +171,12 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 - Avalonia 12.1.5 `ServerCompositionVisual.Render.cs` 在当前节点的绘制选项之前压入透明度。由父级决定是否使用整层透明度，避免修改共享父级和无关兄弟节点。原生色块与轨道在同一父级的黑色 50% 透明度下分别读到 128（逐项）与 126（整层），同组逐通道相同。`time-picker-alpha.dynamic.idle-brush-group` 的五帧均在原容差内，原生 `idle-brush` 的 ancestor 帧保留逐项透明度差异。两组重复捕获稳定。
 - 使用与回退见[钟面画笔](README.md#钟面画笔本轮授权)。回退时恢复仅实色的绘制分支，先将现有非实色资源改为颜色。
 
+### 输入行位置和焦点颜色（本轮授权）
+
+固定两仓 `TimeInputImpl` 的外层 Row 顶对齐，普通分隔符高度与 AM/PM 使用 `PeriodSelectorContainerHeight`。此前两行提示把时段组下推了 19.5 DIP，无效输入还会推动 Vibrant 的时段组。时段现与数字顶对齐。原本未接入的高度令牌默认引用字段高度，保留本地高度及别名覆盖链。普通分隔符使用 LocalTextStyle 的数字角色，默认 45sp。生成表里的独立 `TimeFieldSeparatorFont` 仍为 DisplayLarge，固定实现未读取它，保留表值。
+
+桌面 Core 和 AndroidX 的 `defaultVibrantTimeInputColors` 使用透明黑。Avalonia 12.1.5 的 `KnownColor.Transparent` 为透明白，零透明度下的三个颜色通道也参与插值。在输入行模板明确使用 `#00000000`，保留应用传入画笔的通道。`time-picker-side-control.dynamic.input.clock-format.fixed` 同字体同色盘下，在 64ms 由 9C90C6 恢复为 6F6194。受控用例通过场景调度器驱动原生闪烁，64、112、320ms 都在原容差内。保留即时切换与原始默认色用例。回退可恢复原透明白及居中布局，解除时段高度别名。见[使用说明](README.md)。
+
 ### 模式按钮的更新边界（本轮授权）
 
 固定两仓的 `TimeInputImpl` 与 `TimeScrollImpl` 按是否提供 toggle 选择高度和侧栏。此前更换按钮内容也经过整个 Build，连带提交无关的小时草稿、替换钟面和滚轮。现在以 `HasToggle` 选择布局分支，内容和模板由同一 ContentPresenter 原地更新。只改不影响实际方向的 Layout 或 TimeScroll 忽略的 Variant 也保留现有节点。回退可恢复由上述属性触发 Build，见 [控件使用说明](README.md)。

@@ -11,7 +11,7 @@ namespace Material3Expressive.Parity;
 
 public sealed record TimeInputPresentationConfig(bool Vibrant = false, bool Clock24 = false,
     bool Dark = false, bool Dynamic = false, bool Error = false, string Action = "selection",
-    string? Culture = "en-US", bool DefaultFont = false);
+    string? Culture = "en-US", bool DefaultFont = false, bool FixedInputs = false);
 
 [ParitySuite("time-input-presentation")]
 public sealed class TimeInputPresentationCases
@@ -35,6 +35,11 @@ public sealed class TimeInputPresentationCases
             yield return new($"external.{(vibrant ? "vibrant" : "standard")}.{(clock24 ? "24h" : "12h")}",
                 "external field changes preserve independent invalid drafts", new(vibrant, clock24, Dynamic: true, Action: "external"));
         }
+        yield return new("static.standard.12h.light.fixed", "numeric row, separator and top-aligned period group",
+            new(FixedInputs: true));
+        foreach (var vibrant in new[] { false, true })
+            yield return new($"error.{(vibrant ? "vibrant" : "standard")}.12h.light.fixed",
+                "periods beside a two-line input error", new(vibrant, Error: true, FixedInputs: true));
         foreach (var culture in new[] { "zh-CN", "zh-TW", "de-DE", "pt-PT", "id-ID", "is-IS", "as-IN" })
         foreach (var vibrant in new[] { false, true })
         foreach (var clock24 in new[] { false, true })
@@ -56,8 +61,9 @@ public sealed class TimeInputPresentationCases
         try
         {
             if (c.Culture is not null) CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture);
-            await using var host = new AvaloniaHost(writer, 420, 280);
+            await using var host = new AvaloniaHost(writer, 420, 280, useDispatcherClock: c.FixedInputs);
             CaseDefaults.SetThemeColors(host, c.Dark);
+            if (c.FixedInputs) ClockCapture.SetInputColors(host, c.Dark);
             var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = c.Clock24,
                 Variant = c.Vibrant ? TimePickerVariant.Vibrant : TimePickerVariant.Standard,
                 Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };

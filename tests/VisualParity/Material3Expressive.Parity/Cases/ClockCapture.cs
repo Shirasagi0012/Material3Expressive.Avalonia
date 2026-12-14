@@ -10,10 +10,16 @@ internal static class ClockCapture
         Measurement.Text("digits", string.Join(":", picker.GetVisualDescendants().OfType<TimeSelectorButton>()
             .Select(selector => selector.Content)), definition: "time-picker.selector.visible-digits");
 
-    // Opt-in for the standard light clock. Keep default-platform cases independent.
-    internal static void SetColors(AvaloniaHost host)
+    // Opt in only in cases that request a matching palette.
+    internal static void SetColors(AvaloniaHost host, bool dark = false)
     {
-        CaseDefaults.SetPrimaryContainerColors(host, false);
-        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest, Sys.Color.SurfaceContainerLowest);
+        CaseDefaults.SetPrimaryContainerColors(host, dark);
+        CaseDefaults.SetColorRoles(host, dark, Sys.Color.SurfaceContainerHighest, Sys.Color.SurfaceContainerLowest);
+    }
+
+    internal static void SetInputColors(AvaloniaHost host, bool dark)
+    {
+        SetColors(host, dark);
+        CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline, Sys.Color.Error, Sys.Color.ErrorContainer, Sys.Color.OnErrorContainer);
     }
 }
