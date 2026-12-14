@@ -28,6 +28,14 @@ C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/s
 
 ## Compose 普通延迟与 timeout 共用宿主时间
 
+单例命令和常驻 worker 都在命令行线程用 `runBlocking(MainUIDispatcher)` 执行一个可挂起场景。
+场景创建、布局、输入、绘制及关闭在 Swing 事件线程上串行执行。等候结果和读写 worker 请求留在命令行线程。
+固定 Core 的 `RectManager` 在布局结束时派发回调，也会经 `Actuals.skiko.kt` 和 `Actuals.desktop.kt` 使用
+Skiko 的 Swing 定时器。如果宿主在另一个线程测量，定时器可能同时恢复 `AwaitFirstLayoutModifier` 等待的
+Pager 滚动，导致 `forceRemeasure` 重入布局。与该定时器共用事件线程后，场景挂起时仍能处理事件。
+这个入口不推进虚拟时间或补送帧。[调度入口](reference/src/main/kotlin/Main.kt) 与
+[首次布局回归](reference/src/test/kotlin/ComposeHostTests.kt) 覆盖连续场景、挂起恢复和释放。
+
 固定 Core 的 `FlushCoroutineDispatcher` 实现普通 delay 调度，timeout 则使用协程库默认的 `invokeOnTimeout`。为使 Tooltip 超时等行为可重复采集，参考进程在初始化协程与 Skia 前启用 coroutines 1.9.0 的 Main delay 路由。`ReferenceTimeoutClock` 将 Compose 调度上下文和显式 Main 的 timeout 转交当前 TestCoroutineScheduler，后台 IO 与 Skiko FrameWatcher 继续使用 DefaultExecutor。
 
 同一进程只允许一个活动宿主。advanceTo 先执行到期任务，frame 再发送一批等待者，退出先取消场景任务再解除调度器连接。升级 Core 或协程库时应核对上下文类型、DefaultDelay 路径，并运行 [ComposeHostTests](reference/src/test/kotlin/ComposeHostTests.kt) 的 `hostTest`，覆盖取消、同期限顺序、被动截图、连续宿主与后台时间隔离。

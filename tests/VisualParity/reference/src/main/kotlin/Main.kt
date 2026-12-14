@@ -3,7 +3,16 @@ package parity
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import kotlinx.serialization.encodeToString
+import org.jetbrains.skiko.MainUIDispatcher
+import java.awt.EventQueue
 import java.io.File
+
+// Core's RectManager posts delayed layout callbacks to Skiko's Swing dispatcher.
+// Keep scene work on that same thread, while only the CLI thread waits for completion.
+internal fun runReferenceScenario(scenario: suspend () -> Unit) {
+    check(!EventQueue.isDispatchThread()) { "The reference runner cannot block the Swing event thread." }
+    runBlocking(MainUIDispatcher) { scenario() }
+}
 
 fun main(args: Array<String>) {
     ReferenceTimeoutClock.initialize()
@@ -39,6 +48,7 @@ fun main(args: Array<String>) {
         "compose" to core.getValue("version").jsonPrimitive.content,
         "adaptive" to adaptive.getValue("version").jsonPrimitive.content, "jdk" to System.getProperty("java.version"), "coroutineTimeResolution" to "1ms",
         "coroutineTimeoutClock" to "host-test-scheduler",
+        "scenarioDispatcher" to "skiko-main-ui",
         "dependencyLockSha256" to hash(File(root, "tests/VisualParity/reference/$dependencyLock")),
         "verificationMetadataSha256" to hash(File(root, "tests/VisualParity/reference/gradle/verification-metadata.xml")),
         "runnerJarSha256" to hash(runner), "classpath" to runner.parentFile.listFiles()!!.filter { it.extension == "jar" }
@@ -50,8 +60,9 @@ fun main(args: Array<String>) {
         require(metadata.schemaVersion == 4) { "Case metadata schema 4 required." }
         val writer = CaptureWriter(metadata, input, output, root, extraImages)
         try {
-            runBlocking { (scenarios[ScenarioIdentity(metadata.suite, metadata.scenario)]
-                ?: error("Unknown Compose scenario: ${metadata.suite}/${metadata.scenario}")).execute(writer) }
+            val scenario = scenarios[ScenarioIdentity(metadata.suite, metadata.scenario)]
+                ?: error("Unknown Compose scenario: ${metadata.suite}/${metadata.scenario}")
+            runReferenceScenario { scenario.execute(writer) }
         } catch (e: Exception) { writer.errors += e.stackTraceToString() }
         writer.finish(environment)
         check(writer.errors.isEmpty()) { "Capture failed; diagnostics retained in $output: ${writer.errors.joinToString("\n")}" }

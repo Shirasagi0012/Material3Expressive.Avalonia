@@ -1,17 +1,54 @@
 @file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.InternalCoroutinesApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package parity
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlinx.serialization.json.JsonObject
+import java.awt.EventQueue
 import java.io.File
 
-// Run against the real FrameRecomposer and its effect dispatcher, independently of any component.
-// No additional test dependency is needed by the locked producer.
 fun main() {
     ReferenceTimeoutClock.initialize()
     verifyNativeShadowCurves()
+    runReferenceScenario { verifyHostClock() }
+    repeat(2) { runReferenceScenario { verifyPagerFirstLayout() } }
+    println("ComposeHost dispatcher tests passed: first-layout scroll, suspension and disposal on the Swing event thread.")
+}
+
+private suspend fun verifyPagerFirstLayout() {
+    check(EventQueue.isDispatchThread())
+    val writer = CaptureWriter(CaseMetadata(4, "host.pager", "Host pager", "host", "pager", JsonObject(emptyMap())),
+        File("unused-input"), File("unused-output"), File("."))
+    var scrolled = false
+    var disposed = false
+    ComposeHost(writer, 48, 24).use { host ->
+        host.mount {
+            val pager = rememberPagerState { 2 }
+            LaunchedEffect(pager) {
+                // Scroll prior to the first measure, as TimeScroll does. The first
+                // layout callback resumes the scroll and forces a synchronous remeasure.
+                pager.scrollToPage(1)
+                check(EventQueue.isDispatchThread() && pager.currentPage == 1)
+                scrolled = true
+            }
+            HorizontalPager(state = pager) { }
+            DisposableEffect(Unit) {
+                onDispose { disposed = EventQueue.isDispatchThread() }
+            }
+        }
+        host.frame(0)
+        check(scrolled) { "Initial scroll did not complete on the first frame: ${writer.errors}" }
+        yield()
+        check(EventQueue.isDispatchThread() && host.timeUs == 0L && host.frameTimeUs == 0L)
+    }
+    check(disposed && writer.errors.isEmpty()) { "Pager host failed to close on the event thread: ${writer.errors}" }
+}
+
+// Run against the real FrameRecomposer and its effect dispatcher, independently of any component.
+private fun verifyHostClock() {
     val writer = CaptureWriter(CaseMetadata(4, "host.clock", "Host clock", "host", "clock", JsonObject(emptyMap())),
         File("unused-input"), File("unused-output"), File("."))
     ComposeHost(writer, 16, 16).use { host ->
