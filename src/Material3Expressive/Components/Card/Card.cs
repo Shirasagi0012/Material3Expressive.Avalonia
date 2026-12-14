@@ -53,14 +53,8 @@ public class Card : Button
     private MaterialInteractionSource? _source;
     // CardElevation's remember list is independent of the indication node: it survives source replacement.
     private readonly List<MaterialInteractionEvent> _elevationInteractions = [];
-    private InteractionState ElevationInteraction => _elevationInteractions.LastOrDefault() switch
-    {
-        MaterialInteractionEvent.Press => InteractionState.Pressed,
-        MaterialInteractionEvent.HoverEnter => InteractionState.Hovered,
-        MaterialInteractionEvent.Focus => InteractionState.Focused,
-        MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-        _ => InteractionState.None,
-    };
+    private InteractionState ElevationInteraction =>
+        _elevationInteractions.LastOrDefault()?.StartState ?? InteractionState.None;
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -143,18 +137,7 @@ public class Card : Button
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        MaterialInteractionEvent? start = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            _ => null,
-        };
-        if (start is null) _elevationInteractions.Add(interaction);
-        else _elevationInteractions.Remove(start);
+        interaction.UpdateActive(_elevationInteractions);
         QueueElevation();
     }
 

@@ -178,16 +178,8 @@ internal sealed class InsetFocusRingPresenter : Control
             _sentFocusCount += delta;
         }
         var wasFocused = _interactions.Any(e => e is MaterialInteractionEvent.Focus);
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Focus or MaterialInteractionEvent.HoverEnter or MaterialInteractionEvent.DragStart:
-                _interactions.Add(interaction); break;
-            case MaterialInteractionEvent.Unfocus e: _interactions.Remove(e.Start); break;
-            case MaterialInteractionEvent.HoverExit e: _interactions.Remove(e.Start); break;
-            case MaterialInteractionEvent.DragStop e: _interactions.Remove(e.Start); break;
-            case MaterialInteractionEvent.DragCancel e: _interactions.Remove(e.Start); break;
-            default: return;
-        }
+        if (!interaction.UpdateActive(_interactions, InteractionState.Focused | InteractionState.Hovered | InteractionState.Dragged))
+            return;
         var current = _interactions.LastOrDefault();
         var focused = _interactions.Any(e => e is MaterialInteractionEvent.Focus);
         // Preserve RippleNode's nested condition, including focus/hover interleavings.

@@ -13,6 +13,21 @@ namespace Material3Expressive.Tests;
 
 public class RangeSliderInteractionTests
 {
+    [Fact]
+    public void ThumbDoesNotRetainDropTargetsOrHoverAsActiveStarts()
+    {
+        var starts = new List<MaterialInteractionEvent>();
+        var drag = new MaterialInteractionEvent.DragStart();
+        var drop = new MaterialInteractionEvent.DragAndDropEnter();
+        SliderInteraction.Update(starts, drag);
+        SliderInteraction.Update(starts, new MaterialInteractionEvent.HoverEnter());
+        SliderInteraction.Update(starts, drop);
+        Assert.Same(drag, Assert.Single(starts));
+        Assert.Equal(InteractionState.Dragged, SliderInteraction.Update(starts, new MaterialInteractionEvent.DragAndDropExit(drop)));
+        SliderInteraction.Update(starts, new MaterialInteractionEvent.DragStop(drag));
+        Assert.Empty(starts);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

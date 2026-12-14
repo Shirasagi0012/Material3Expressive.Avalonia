@@ -101,13 +101,7 @@ public class IconButton : Button
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Press press: _presses.Add(press); break;
-            case MaterialInteractionEvent.Release release: _presses.Remove(release.Start); break;
-            case MaterialInteractionEvent.CancelPress cancel: _presses.Remove(cancel.Start); break;
-        }
-        SourceIsPressed = _presses.Count != 0;
+        SourceIsPressed = interaction.UpdatePresses(_presses);
     }
 
     /// <summary>Defines the <see cref="WidthOption"/> property.</summary>

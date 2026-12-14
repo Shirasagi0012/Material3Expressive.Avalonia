@@ -124,13 +124,7 @@ internal sealed class ButtonGroupWidthMotion : IDisposable
     {
         // EnlargeOnPressNode maps every event, then distinctUntilChanged. In particular,
         // the first non-press event after a source replacement releases retained progress.
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Press press: _presses.Add(press); break;
-            case MaterialInteractionEvent.Release release: _presses.Remove(release.Start); break;
-            case MaterialInteractionEvent.CancelPress cancel: _presses.Remove(cancel.Start); break;
-        }
-        var pressed = _presses.Count != 0;
+        var pressed = interaction.UpdatePresses(_presses);
         if (_receivedSourceEvent && _pressed == pressed) return;
         _receivedSourceEvent = true;
         _pressed = pressed;

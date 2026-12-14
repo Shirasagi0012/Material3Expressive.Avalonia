@@ -93,6 +93,14 @@ public class ChipTests
             var drag = new MaterialInteractionEvent.DragStart(); var second = new MaterialInteractionEvent.DragStart();
             source.Emit(drag); source.Emit(second); Settle(); Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
             source.Emit(new MaterialInteractionEvent.DragStop(drag)); Settle(); Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
+            var drop = new MaterialInteractionEvent.DragAndDropEnter();
+            source.Emit(drop);
+            Settle();
+            Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
+            source.Emit(new MaterialInteractionEvent.DragAndDropExit(drop));
+            Settle();
+            Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
+            Assert.Equal(InteractionState.Dragged, MaterialInteraction.GetOrCreate(chip).LastInteraction);
             chip.InteractionSource = replacement; source.Emit(new MaterialInteractionEvent.DragCancel(second)); Settle();
             Assert.Equal(9, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);
             var hover = new MaterialInteractionEvent.HoverEnter(); replacement.Emit(hover); Settle(); Assert.Equal(5, Part<MaterialSurface>(chip, "PART_Container").ShadowElevation);

@@ -41,15 +41,6 @@ internal sealed partial class MaterialInteractionController
         _presenter?.OnInteractionFrame();
     }
 
-    private static InteractionState StateOf(MaterialInteractionEvent interaction) => interaction switch
-    {
-        MaterialInteractionEvent.Press => InteractionState.Pressed,
-        MaterialInteractionEvent.Focus => InteractionState.Focused,
-        MaterialInteractionEvent.HoverEnter => InteractionState.Hovered,
-        MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-        _ => InteractionState.None,
-    };
-
     internal void ConnectSource(MaterialInteractionSource? source)
     {
         if (ReferenceEquals(_source, source)) return;
@@ -128,18 +119,9 @@ internal sealed partial class MaterialInteractionController
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        var start = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            _ => null as MaterialInteractionEvent,
-        };
-        if (start is null) _sourceInteractions.Add(interaction);
-        else { _sourceInteractions.Remove(start); _previousIndicationStarts.Remove(start); }
+        if (!interaction.UpdateActive(_sourceInteractions)) return;
+        var start = interaction.EndedStart;
+        if (start is not null) _previousIndicationStarts.Remove(start);
         var wasReceiving = _receivingSource;
         _receivingSource = true;
         try
@@ -155,7 +137,7 @@ internal sealed partial class MaterialInteractionController
             // Preserve identity and arrival order, including two overlapping starts of the same kind.
             // StateLayer uses the last surviving interaction; shape uses the aggregate flags.
             _interactions.Clear();
-            _interactions.AddRange(_sourceInteractions.Select(StateOf));
+            _interactions.AddRange(_sourceInteractions.Select(e => e.StartState));
             _interaction = _interactions.Aggregate(InteractionState.None, (flags, next) => flags | next);
             var indicationGeneration = _indicationGeneration;
             if (_deferSourceStateLayer && Motion is { } motion)

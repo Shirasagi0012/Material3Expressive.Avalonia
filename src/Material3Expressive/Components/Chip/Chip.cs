@@ -86,14 +86,8 @@ public abstract partial class Chip : Button
     private readonly List<MaterialInteractionEvent> _elevationInteractions = [];
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
     private bool _sourcePressed;
-    private InteractionState ElevationInteraction => _elevationInteractions.LastOrDefault() switch
-    {
-        MaterialInteractionEvent.Press => InteractionState.Pressed,
-        MaterialInteractionEvent.HoverEnter => InteractionState.Hovered,
-        MaterialInteractionEvent.Focus => InteractionState.Focused,
-        MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-        _ => InteractionState.None,
-    };
+    private InteractionState ElevationInteraction =>
+        _elevationInteractions.LastOrDefault()?.StartState ?? InteractionState.None;
 
     protected Chip()
     {
@@ -203,21 +197,8 @@ public abstract partial class Chip : Button
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        MaterialInteractionEvent? start = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            _ => null,
-        };
-        if (start is null) _elevationInteractions.Add(interaction);
-        else _elevationInteractions.Remove(start);
-        if (interaction is MaterialInteractionEvent.Press press) _presses.Add(press);
-        else if (start is MaterialInteractionEvent.Press released) _presses.Remove(released);
-        _sourcePressed = _presses.Count > 0;
+        interaction.UpdateActive(_elevationInteractions);
+        _sourcePressed = interaction.UpdatePresses(_presses);
         QueueTargets();
     }
 

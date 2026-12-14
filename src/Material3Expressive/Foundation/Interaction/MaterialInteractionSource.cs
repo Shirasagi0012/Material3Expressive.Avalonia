@@ -19,6 +19,50 @@ public sealed class MaterialInteractionSource
 public abstract class MaterialInteractionEvent
 {
     private protected MaterialInteractionEvent() { }
+
+    // End events remove one occurrence of the original object, in arrival order.
+    // A text drop target is not a drag of the control (DragInteraction.Start).
+    internal MaterialInteractionEvent? EndedStart => this switch
+    {
+        Release e => e.Start,
+        CancelPress e => e.Start,
+        Unfocus e => e.Start,
+        HoverExit e => e.Start,
+        DragStop e => e.Start,
+        DragCancel e => e.Start,
+        DragAndDropExit e => e.Start,
+        _ => null,
+    };
+
+    internal InteractionState StartState => this switch
+    {
+        Press => InteractionState.Pressed,
+        Focus => InteractionState.Focused,
+        HoverEnter => InteractionState.Hovered,
+        DragStart => InteractionState.Dragged,
+        _ => InteractionState.None,
+    };
+
+    // The caller owns the list and chooses when to forget it. A return value
+    // of true means the collector observes this kind, even for an unmatched end.
+    internal bool UpdateActive(List<MaterialInteractionEvent> active, InteractionState observed =
+        InteractionState.Pressed | InteractionState.Focused | InteractionState.Hovered | InteractionState.Dragged)
+    {
+        var ended = EndedStart;
+        if (((ended ?? this).StartState & observed) == 0) return false;
+        if (ended is null) active.Add(this);
+        else active.Remove(ended);
+        return true;
+    }
+
+    // collectIsPressedAsState samples the active presses on every event.
+    internal bool UpdatePresses(List<Press> presses)
+    {
+        if (this is Press press) presses.Add(press);
+        else if (EndedStart is Press released) presses.Remove(released);
+        return presses.Count != 0;
+    }
+
     // Avalonia tears down capture and notifies clients synchronously. A visual
     // collector can distinguish cleanup which Compose emits during composition
     // from ordinary input that was available before that frame.

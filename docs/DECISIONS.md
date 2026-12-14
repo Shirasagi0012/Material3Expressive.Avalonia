@@ -839,3 +839,10 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 应用原有多重绑定仍可使用。若需兼容旧版本，保留显式转换器或使用独立的 Thickness 属性。
 见 `TokenBindingTests.ScalarThickness_UsesTheTargetTypeAndFollowsTheLiveAlias` 和
 `GroupBoxThemeTests.OutlinedGroupsAndCards_TrackTheSameWidthAndPreserveOverrides`。
+
+## 76. 配对事件的收集范围（本轮授权）
+
+原来把未识别的事件都视为新的开始。文本拖放加入事件流后，卡片和 Chip 共享这一来源时会从正在拖动的 9 DIP 高度回到 2 DIP。退出拖放后，滑块还会一直保留无关对象。
+固定两端的 `Card.kt`、`Chip.kt` 只将按压、聚焦、悬停、控件拖动计入高度，`Button.kt` 不观察拖动，`Slider.kt` 的拇指不观察悬停。`Label.kt` 不观察聚焦。按压布尔值仍按 `PressInteraction.kt` 对每条事件重新求值，换源时的记忆归各调用方。
+
+共享事件只按开始对象的身份配对，每次结束移除一个实例，保留重叠顺序。文本拖入和离开仍发给订阅者，不会打断这些反馈。现有发布者无须改动。需要驱动控件拖动时发出 `DragStart` 及其 `DragStop` 或 `DragCancel`。回退到旧版本时将文本拖放与控件反馈分配给不同来源。回归入口为 `SharedSource_DragOrderingAndSourceReplacement_PreserveElevationWithoutActivation`、`ExternalSource_OrdersOverlappingInteractions_AndPreservesCollectorAcrossReplacement` 和 `ThumbDoesNotRetainDropTargetsOrHoverAsActiveStarts`。

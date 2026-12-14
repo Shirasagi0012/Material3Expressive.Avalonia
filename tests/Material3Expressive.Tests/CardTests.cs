@@ -110,6 +110,14 @@ public class CardTests
             var one = new MaterialInteractionEvent.DragStart(); var two = new MaterialInteractionEvent.DragStart();
             first.Emit(one); first.Emit(two); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
             first.Emit(new MaterialInteractionEvent.DragStop(one)); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
+            var drop = new MaterialInteractionEvent.DragAndDropEnter();
+            first.Emit(drop);
+            Settle();
+            Assert.Equal(9, Surface(card).ShadowElevation);
+            first.Emit(new MaterialInteractionEvent.DragAndDropExit(drop));
+            Settle();
+            Assert.Equal(9, Surface(card).ShadowElevation);
+            Assert.Equal(InteractionState.Dragged, MaterialInteraction.GetOrCreate(card).LastInteraction);
             card.InteractionSource = second;
             first.Emit(new MaterialInteractionEvent.DragCancel(two)); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
             var hover = new MaterialInteractionEvent.HoverEnter(); second.Emit(hover); Settle(); Assert.Equal(5, Surface(card).ShadowElevation);

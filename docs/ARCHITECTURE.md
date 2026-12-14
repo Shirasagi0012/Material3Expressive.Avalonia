@@ -169,6 +169,7 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 当前范围限于 [RangeSlider 与标签](../src/Material3Expressive/Components/Slider/INTERNALS.md#生命周期与帧提交本轮授权)。
 
 - **事件流模型**：`MaterialInteractionSource` 提供 UI 线程上的配对事件流，结束事件引用开始对象，订阅从后续事件开始。`MaterialInteractionController` 将原生输入接入该流，通过内部 `IInteractionPresenter` 读取呈现参数并通知绘制。组件独立维护形状、高度等收集状态，源替换和模板重建的生命周期见各组件内部契约。
+- 配对与筛选由 [MaterialInteractionEvent](../src/Material3Expressive/Foundation/Interaction/MaterialInteractionSource.cs) 负责。用 `UpdateActive` 和关注的 `InteractionState` 更新按到达顺序排列的列表。只跟踪按压时用 `UpdatePresses`，在每条事件上读取当前结果。上游明确使用计数器的控件保留计数语义。[取舍与迁移](DECISIONS.md#76-配对事件的收集范围本轮授权)
 - **状态层与波纹**：状态层按存活顺序选择交互，并以开始对象身份判断动画重启，同类型的新交互也会重新启动动画。波纹动画独立持有子生命周期，按压释放与取消时执行平滑淡出。
 - **焦点环机制**：`MaterialInteraction.FocusFeedback` 提供透明度与内缩焦点环两种模式，独立呈现器负责动画与四角不等圆角绘制。Surface / Switch 切换模式时重建 indication；CheckBox / RadioButton / ListItem 更新同一 ripple 配置，保留活动反馈。配置与缓存契约见 [Interaction](../src/Material3Expressive/Foundation/Interaction/README.md)。
 - **直接内容的尺寸约束** 在对应 Compose `Box` 或 `Column` 的直接测量边界调用 `ChildConstraints.Apply`，然后按原路径测量。默认只限制上限，传播下限时显式传入最小尺寸。扣除 padding，子项自身的 margin 由共享实现处理。仅在已核对的容器使用，边界与迁移见[决定 §66](DECISIONS.md#66-直接内容的尺寸约束本轮授权)。

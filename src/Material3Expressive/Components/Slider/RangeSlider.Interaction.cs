@@ -115,24 +115,7 @@ internal static class SliderInteraction
     // ThumbContent keeps start identities, including overlapping events of the same type.
     public static InteractionState Update(List<MaterialInteractionEvent> active, MaterialInteractionEvent interaction)
     {
-        var ended = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            _ => null as MaterialInteractionEvent
-        };
-        if (ended is not null) active.Remove(ended);
-        else if (interaction is not MaterialInteractionEvent.HoverEnter) active.Add(interaction);
-        return active.Aggregate(InteractionState.None, (state, next) => state | (next switch
-        {
-            MaterialInteractionEvent.Press => InteractionState.Pressed,
-            MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-            MaterialInteractionEvent.Focus => InteractionState.Focused,
-            _ => InteractionState.None
-        }));
+        interaction.UpdateActive(active, InteractionState.Pressed | InteractionState.Dragged | InteractionState.Focused);
+        return active.Aggregate(InteractionState.None, (state, next) => state | next.StartState);
     }
 }

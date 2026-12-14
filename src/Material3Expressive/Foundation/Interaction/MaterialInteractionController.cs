@@ -647,11 +647,11 @@ internal sealed partial class MaterialInteractionController
         // focus-over-hover priority is observably wrong when a pointer enters an already focused
         // control.
         var sourceInteraction = _sourceInteractions.LastOrDefault(e => !_previousIndicationStarts.Contains(e)
-            && StateOf(e) != InteractionState.Pressed && (StateOf(e) != InteractionState.Focused || _indicationFocused));
+            && e.StartState != InteractionState.Pressed && (e.StartState != InteractionState.Focused || _indicationFocused));
         var topmost = _source is null
             ? _interactions.LastOrDefault(state => !_previousNativeIndicationStates.Contains(state)
                 && state != InteractionState.Pressed && (state != InteractionState.Focused || _indicationFocused))
-            : sourceInteraction is null ? InteractionState.None : StateOf(sourceInteraction);
+            : sourceInteraction?.StartState ?? InteractionState.None;
 
         // Ripple.StateLayer stores and animates alpha as Float, including token values.
         var targetOpacity = (float)OpacityFor(topmost);

@@ -108,32 +108,11 @@ internal sealed class ButtonInteraction : IDisposable
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
         if (_collectPresses)
-        {
-            switch (interaction)
-            {
-                case MaterialInteractionEvent.Press press: _presses.Add(press); break;
-                case MaterialInteractionEvent.Release release: _presses.Remove(release.Start); break;
-                case MaterialInteractionEvent.CancelPress cancel: _presses.Remove(cancel.Start); break;
-            }
-            SetIsPressed(_owner, _presses.Count != 0);
-        }
+            SetIsPressed(_owner, interaction.UpdatePresses(_presses));
 
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Press or MaterialInteractionEvent.HoverEnter or MaterialInteractionEvent.Focus:
-                _elevationInteractions.Add(interaction); break;
-            case MaterialInteractionEvent.Release release: _elevationInteractions.Remove(release.Start); break;
-            case MaterialInteractionEvent.CancelPress cancel: _elevationInteractions.Remove(cancel.Start); break;
-            case MaterialInteractionEvent.HoverExit exit: _elevationInteractions.Remove(exit.Start); break;
-            case MaterialInteractionEvent.Unfocus unfocus: _elevationInteractions.Remove(unfocus.Start); break;
-        }
-        _owner.SetValue(ElevationInteractionProperty, _elevationInteractions.LastOrDefault() switch
-        {
-            MaterialInteractionEvent.Press => InteractionState.Pressed,
-            MaterialInteractionEvent.HoverEnter => InteractionState.Hovered,
-            MaterialInteractionEvent.Focus => InteractionState.Focused,
-            _ => InteractionState.None,
-        });
+        interaction.UpdateActive(_elevationInteractions, InteractionState.Pressed | InteractionState.Hovered | InteractionState.Focused);
+        _owner.SetValue(ElevationInteractionProperty,
+            _elevationInteractions.LastOrDefault()?.StartState ?? InteractionState.None);
     }
 
     public void Dispose()
