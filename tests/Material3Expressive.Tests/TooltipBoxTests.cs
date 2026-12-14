@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -386,6 +387,45 @@ public class TooltipBoxTests
         window.Content = null; Flush(window); window.Content = root; Flush(window);
         Assert.True(box.IsPresented); Assert.Equal("new", next.Content);
         Assert.Null(window.MotionRoot.Diagnostics.LastError);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en-US", "Show tooltip", "Tooltip")]
+    [InlineData("zh-CN", "显示提示", "提示")]
+    [InlineData("zh-Hant-TW", "顯示工具提示", "工具提示")]
+    public void TooltipActionAndPaneUseTheUiLanguageAndHonorExplicitNames(string locale, string action, string title)
+    {
+        using var clock = new MotionTestClockScope();
+        using var state = new TooltipState(initialIsVisible: true, mutatorMutex: new());
+        var previous = CultureInfo.CurrentUICulture;
+        Window? window = null;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+            var content = new PlainTooltip { Content = "Details" };
+            var box = Box(content, state);
+            window = DialogTests.Show(box);
+            var presenter = Assert.Single(content.GetVisualAncestors().OfType<TooltipPresenter>());
+            var anchor = ControlAutomationPeer.CreatePeerForElement(box);
+            var pane = ControlAutomationPeer.CreatePeerForElement(presenter);
+            Assert.Equal(action, anchor.GetName());
+            Assert.Equal(title, pane.GetName());
+            AutomationProperties.SetName(box, "Open details");
+            AutomationProperties.SetName(presenter, "Details");
+            Assert.Equal("Open details", anchor.GetName());
+            Assert.Equal("Details", pane.GetName());
+            box.ClearValue(AutomationProperties.NameProperty);
+            presenter.ClearValue(AutomationProperties.NameProperty);
+            Assert.Equal(action, anchor.GetName());
+            Assert.Equal(title, pane.GetName());
+            box.EnableUserInput = false;
+            Assert.Null(anchor.GetProvider<IInvokeProvider>());
+            Assert.True(string.IsNullOrEmpty(anchor.GetName()));
+            box.EnableUserInput = true;
+            Assert.NotNull(anchor.GetProvider<IInvokeProvider>());
+            Assert.Equal(action, anchor.GetName());
+        }
+        finally { window?.Close(); CultureInfo.CurrentUICulture = previous; }
     }
 
     [AvaloniaFact]

@@ -153,6 +153,9 @@ TooltipBox 显示时保持原焦点。**本轮授权的键盘迁移**适用于 `
 触摸或笔长按默认等待 500ms，可用 `LongPressDuration="0:0:0.75"` 设置为 750ms；时长在按下时确定，修改只影响下一手势。
 短按、捕获丢失、关闭 EnableUserInput 或卸载会取消尚未触发的长按。
 等待时间不随动画速度改变。Catalog 的无焦点长按区域可单独体验这一交互。
+本轮授权让锚点的长按操作和提示面板名称跟随 CurrentUICulture，应用设置的 `AutomationProperties.Name` 优先。
+关闭自动输入会隐藏锚点的显示动作。自动化定位请使用 `AutomationProperties.AutomationId` 或角色，
+不要依赖旧的英文名称。回退可撤销名称默认值并恢复固定 `tooltip`。
 文字像素、物理触摸/笔和屏幕阅读器播报仍需专项验证。
 [Catalog 示例](../../../Material3Expressive.Catalog/TooltipDemo.axaml)展示原生、简单和富内容提示。内部机制与已确认差异见 [INTERNALS.md](INTERNALS.md)。
 

@@ -337,6 +337,11 @@ public partial class TooltipBox : ContentControl
     protected override AutomationPeer OnCreateAutomationPeer() => new TooltipBoxPeer(this);
     private sealed class TooltipBoxPeer(TooltipBox owner) : ControlAutomationPeer(owner), IInvokeProvider
     {
+        protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } name
+            ? name : owner.EnableUserInput ? TooltipPresenter.Strings.Get("TooltipLongPressLabel") : null;
+        protected override object? GetProviderCore(Type type) =>
+            type == typeof(IInvokeProvider) && !owner.EnableUserInput ? null : base.GetProviderCore(type);
+
         public void Invoke() { if (owner.EnableUserInput) owner.ShowFromInput(MutatePriority.Default); }
     }
 }

@@ -152,14 +152,15 @@ internal sealed class TooltipPopup : Popup
 
 internal sealed class TooltipPresenter : ContentPresenter
 {
-    public TooltipPresenter()
-    {
-        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
-        AutomationProperties.SetName(this, "tooltip");
-    }
+    // Fixed Core material3/l10n/*.kt, a9e47e8aa04c, Apache-2.0.
+    internal static readonly MaterialTranslations Strings = new("Material3Expressive.Components.Tooltip.TooltipStrings.json");
+
+    public TooltipPresenter() => AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
     private sealed class Peer(TooltipPresenter owner) : ControlAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ToolTip;
+        protected override string GetNameCore() => base.GetNameCore() is { Length: > 0 } name
+            ? name : Strings.Get("TooltipPaneDescription");
     }
 }

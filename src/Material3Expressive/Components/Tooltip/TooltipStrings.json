@@ -1,0 +1,338 @@
+{
+  "en": {
+    "TooltipLongPressLabel": "Show tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "en-au": {
+    "TooltipLongPressLabel": "Show tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "en-ca": {
+    "TooltipLongPressLabel": "Show tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "en-gb": {
+    "TooltipLongPressLabel": "Show tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "en-in": {
+    "TooltipLongPressLabel": "Show tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "af": {
+    "TooltipLongPressLabel": "Wys nutswenk",
+    "TooltipPaneDescription": "Nutswenk"
+  },
+  "am": {
+    "TooltipLongPressLabel": "መሣሪያ ጥቆማን አሳይ",
+    "TooltipPaneDescription": "የመሣሪያ ጥቆማ"
+  },
+  "ar": {
+    "TooltipLongPressLabel": "إظهار التلميح",
+    "TooltipPaneDescription": "تلميح"
+  },
+  "as": {
+    "TooltipLongPressLabel": "টুলটিপ দেখুৱাওক",
+    "TooltipPaneDescription": "টুলটিপ"
+  },
+  "az": {
+    "TooltipLongPressLabel": "Alət izahını göstərin",
+    "TooltipPaneDescription": "Alət izahı"
+  },
+  "be": {
+    "TooltipLongPressLabel": "Паказваць усплывальую падказку",
+    "TooltipPaneDescription": "Падказка"
+  },
+  "bg": {
+    "TooltipLongPressLabel": "Показване на подсказка",
+    "TooltipPaneDescription": "Подсказка"
+  },
+  "bn": {
+    "TooltipLongPressLabel": "টুলটিপ দেখান",
+    "TooltipPaneDescription": "টুলটিপ"
+  },
+  "bs": {
+    "TooltipLongPressLabel": "Prikaz skočnog opisa",
+    "TooltipPaneDescription": "Skočni opis"
+  },
+  "ca": {
+    "TooltipLongPressLabel": "Mostra la descripció emergent",
+    "TooltipPaneDescription": "Descripció emergent"
+  },
+  "cs": {
+    "TooltipLongPressLabel": "Zobrazit popisek",
+    "TooltipPaneDescription": "Popisek"
+  },
+  "da": {
+    "TooltipLongPressLabel": "Se værktøjstip",
+    "TooltipPaneDescription": "Værktøjstip"
+  },
+  "de": {
+    "TooltipLongPressLabel": "Kurzinfo anzeigen",
+    "TooltipPaneDescription": "Kurzinfo"
+  },
+  "el": {
+    "TooltipLongPressLabel": "Προβολή επεξήγησης εργαλείου",
+    "TooltipPaneDescription": "Επεξήγηση εργαλείου"
+  },
+  "es": {
+    "TooltipLongPressLabel": "Mostrar descripción emergente",
+    "TooltipPaneDescription": "Descripción emergente"
+  },
+  "es-us": {
+    "TooltipLongPressLabel": "Mostrar información",
+    "TooltipPaneDescription": "Información"
+  },
+  "et": {
+    "TooltipLongPressLabel": "Kuva kohtspikker",
+    "TooltipPaneDescription": "Kohtspikker"
+  },
+  "eu": {
+    "TooltipLongPressLabel": "Erakutsi aholkua",
+    "TooltipPaneDescription": "Aholkua"
+  },
+  "fa": {
+    "TooltipLongPressLabel": "نمایش نکته‌ابزار",
+    "TooltipPaneDescription": "نکته‌ابزار"
+  },
+  "fi": {
+    "TooltipLongPressLabel": "Näytä vihjeteksti",
+    "TooltipPaneDescription": "Vihjeteksti"
+  },
+  "fr": {
+    "TooltipLongPressLabel": "Afficher l'info-bulle",
+    "TooltipPaneDescription": "Info-bulle"
+  },
+  "fr-ca": {
+    "TooltipLongPressLabel": "Afficher une infobulle",
+    "TooltipPaneDescription": "Infobulle"
+  },
+  "gl": {
+    "TooltipLongPressLabel": "Mostrar o cadro de información",
+    "TooltipPaneDescription": "Cadro de información"
+  },
+  "gu": {
+    "TooltipLongPressLabel": "ટૂલટિપ બતાવો",
+    "TooltipPaneDescription": "ટૂલટિપ"
+  },
+  "hi": {
+    "TooltipLongPressLabel": "टूलटिप देखें",
+    "TooltipPaneDescription": "टूलटिप"
+  },
+  "hr": {
+    "TooltipLongPressLabel": "Prikaži opis",
+    "TooltipPaneDescription": "Opis"
+  },
+  "hu": {
+    "TooltipLongPressLabel": "Elemleírás megjelenítése",
+    "TooltipPaneDescription": "Elemleírás"
+  },
+  "hy": {
+    "TooltipLongPressLabel": "Ցուցադրել հուշում",
+    "TooltipPaneDescription": "Հուշակ"
+  },
+  "in": {
+    "TooltipLongPressLabel": "Tampilkan tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "is": {
+    "TooltipLongPressLabel": "Sýna ábendingu",
+    "TooltipPaneDescription": "Ábending"
+  },
+  "it": {
+    "TooltipLongPressLabel": "Mostra descrizione comando",
+    "TooltipPaneDescription": "Descrizione comando"
+  },
+  "iw": {
+    "TooltipLongPressLabel": "הצגת הסבר קצר",
+    "TooltipPaneDescription": "הסבר קצר"
+  },
+  "ja": {
+    "TooltipLongPressLabel": "ツールチップを表示",
+    "TooltipPaneDescription": "ツールチップ"
+  },
+  "ka": {
+    "TooltipLongPressLabel": "მინიშნების ჩვენება",
+    "TooltipPaneDescription": "მინიშნება"
+  },
+  "kk": {
+    "TooltipLongPressLabel": "Қалқыма көмекті көрсету",
+    "TooltipPaneDescription": "Қалқыма көмек"
+  },
+  "km": {
+    "TooltipLongPressLabel": "បង្ហាញ​កំណត់​ពន្យល់",
+    "TooltipPaneDescription": "កំណត់​ពន្យល់"
+  },
+  "kn": {
+    "TooltipLongPressLabel": "ಟೂಲ್‌ಟಿಪ್ ಅನ್ನು ತೋರಿಸಿ",
+    "TooltipPaneDescription": "ಟೂಲ್‌ಟಿಪ್"
+  },
+  "ko": {
+    "TooltipLongPressLabel": "도움말 표시",
+    "TooltipPaneDescription": "도움말"
+  },
+  "ky": {
+    "TooltipLongPressLabel": "Калкып чыгуучу кеңешти көрсөтүү",
+    "TooltipPaneDescription": "Калкып чыгуучу кеңеш"
+  },
+  "lo": {
+    "TooltipLongPressLabel": "ສະແດງຄຳແນະນຳ",
+    "TooltipPaneDescription": "ຄຳແນະນຳ"
+  },
+  "lt": {
+    "TooltipLongPressLabel": "Rodyti patarimą",
+    "TooltipPaneDescription": "Patarimas"
+  },
+  "lv": {
+    "TooltipLongPressLabel": "Rādīt rīka padomu",
+    "TooltipPaneDescription": "Rīka padoms"
+  },
+  "mk": {
+    "TooltipLongPressLabel": "Прикажи совет за алатка",
+    "TooltipPaneDescription": "Совет за алатка"
+  },
+  "ml": {
+    "TooltipLongPressLabel": "ടൂൾടിപ്പ് കാണിക്കുക",
+    "TooltipPaneDescription": "ടൂൾടിപ്പ്"
+  },
+  "mn": {
+    "TooltipLongPressLabel": "Зөвлөмж харуулах",
+    "TooltipPaneDescription": "Зөвлөмж"
+  },
+  "mr": {
+    "TooltipLongPressLabel": "टूलटिप दाखवा",
+    "TooltipPaneDescription": "टूलटिप"
+  },
+  "ms": {
+    "TooltipLongPressLabel": "Tunjukkan tip alat",
+    "TooltipPaneDescription": "Tip alat"
+  },
+  "my": {
+    "TooltipLongPressLabel": "အကြံပြုချက်ပြ ပေါ့အပ်ဝင်းဒိုး ပြရန်",
+    "TooltipPaneDescription": "အကြံပြုချက်အကွက်"
+  },
+  "nb": {
+    "TooltipLongPressLabel": "Vis verktøytips",
+    "TooltipPaneDescription": "Verktøytips"
+  },
+  "ne": {
+    "TooltipLongPressLabel": "टुलटिप देखाउनुहोस्",
+    "TooltipPaneDescription": "टुलटिप"
+  },
+  "nl": {
+    "TooltipLongPressLabel": "Tooltip tonen",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "or": {
+    "TooltipLongPressLabel": "ଟୁଲଟିପ ଦେଖାନ୍ତୁ",
+    "TooltipPaneDescription": "ଟୁଲଟିପ"
+  },
+  "pa": {
+    "TooltipLongPressLabel": "ਟੂਲ-ਟਿੱਪ ਦਿਖਾਓ",
+    "TooltipPaneDescription": "ਟੂਲ-ਟਿੱਪ"
+  },
+  "pl": {
+    "TooltipLongPressLabel": "Pokaż etykietkę",
+    "TooltipPaneDescription": "Etykietka"
+  },
+  "pt": {
+    "TooltipLongPressLabel": "Mostrar dica",
+    "TooltipPaneDescription": "Dica"
+  },
+  "pt-br": {
+    "TooltipLongPressLabel": "Mostrar dica",
+    "TooltipPaneDescription": "Dica"
+  },
+  "pt-pt": {
+    "TooltipLongPressLabel": "Mostrar sugestão",
+    "TooltipPaneDescription": "Sugestão"
+  },
+  "ro": {
+    "TooltipLongPressLabel": "Afișează balonul explicativ",
+    "TooltipPaneDescription": "Balon explicativ"
+  },
+  "ru": {
+    "TooltipLongPressLabel": "Показать подсказку",
+    "TooltipPaneDescription": "Подсказка"
+  },
+  "si": {
+    "TooltipLongPressLabel": "මෙවලම් ඉඟිය පෙන්වන්න",
+    "TooltipPaneDescription": "මෙවලම් ඉඟිය"
+  },
+  "sk": {
+    "TooltipLongPressLabel": "Zobraziť popis",
+    "TooltipPaneDescription": "Popis"
+  },
+  "sl": {
+    "TooltipLongPressLabel": "Pokaži opis orodja",
+    "TooltipPaneDescription": "Opis orodja"
+  },
+  "sq": {
+    "TooltipLongPressLabel": "Shfaq këshillat për veglën",
+    "TooltipPaneDescription": "Këshilla për veglën"
+  },
+  "sr": {
+    "TooltipLongPressLabel": "Прикажите објашњење",
+    "TooltipPaneDescription": "Објашњење"
+  },
+  "sv": {
+    "TooltipLongPressLabel": "Visa beskrivning",
+    "TooltipPaneDescription": "Beskrivning"
+  },
+  "sw": {
+    "TooltipLongPressLabel": "Onyesha kidirisha cha vidokezo",
+    "TooltipPaneDescription": "Kidirisha cha vidokezo"
+  },
+  "ta": {
+    "TooltipLongPressLabel": "உதவிக்குறிப்பைக் காட்டு",
+    "TooltipPaneDescription": "உதவிக்குறிப்பு"
+  },
+  "te": {
+    "TooltipLongPressLabel": "టూల్‌టిప్‌ను చూడండి",
+    "TooltipPaneDescription": "టూల్‌టిప్"
+  },
+  "th": {
+    "TooltipLongPressLabel": "แสดงเคล็ดลับเครื่องมือ",
+    "TooltipPaneDescription": "เคล็ดลับเครื่องมือ"
+  },
+  "tl": {
+    "TooltipLongPressLabel": "Ipakita ang tooltip",
+    "TooltipPaneDescription": "Tooltip"
+  },
+  "tr": {
+    "TooltipLongPressLabel": "Araç ipucunu göster",
+    "TooltipPaneDescription": "İpucu"
+  },
+  "uk": {
+    "TooltipLongPressLabel": "Показати спливаючу підказку",
+    "TooltipPaneDescription": "Спливаюча підказка"
+  },
+  "ur": {
+    "TooltipLongPressLabel": "ٹول ٹپ دکھائیں",
+    "TooltipPaneDescription": "ٹول ٹپ"
+  },
+  "uz": {
+    "TooltipLongPressLabel": "Maslahat oynasini koʻrsatish",
+    "TooltipPaneDescription": "Maslahat oynasi"
+  },
+  "vi": {
+    "TooltipLongPressLabel": "Hiện chú giải công cụ",
+    "TooltipPaneDescription": "Chú giải công cụ"
+  },
+  "zh-cn": {
+    "TooltipLongPressLabel": "显示提示",
+    "TooltipPaneDescription": "提示"
+  },
+  "zh-hk": {
+    "TooltipLongPressLabel": "顯示提示",
+    "TooltipPaneDescription": "提示"
+  },
+  "zh-tw": {
+    "TooltipLongPressLabel": "顯示工具提示",
+    "TooltipPaneDescription": "工具提示"
+  },
+  "zu": {
+    "TooltipLongPressLabel": "Bonisa ithulithiphu",
+    "TooltipPaneDescription": "Ithulithiphu"
+  }
+}

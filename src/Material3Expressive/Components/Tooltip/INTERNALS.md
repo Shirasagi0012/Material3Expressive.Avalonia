@@ -60,6 +60,11 @@ PointerCaptureLost 是 Direct 事件，必须以 Direct 订阅；Avalonia 在真
 主动进入动作的键盘处理见[本轮取舍](#3-已确认决定与已知差异)。
 外部按下默认 Dismiss；存在 DismissRequested 订阅者时转交应用决定，外部点击仍传递。
 Automation Invoke 表达锚点的长按显示，提示提供 ToolTip / Assertive live setting。
+本轮授权修正无操作名称和固定英文。AndroidX 的 `BasicTooltip.android.kt` 读取资源，Core 的
+`BasicTooltip.skiko.kt` 因 #3360 固定为小写英文。采用同一 Core 提交中已有的
+`TooltipLongPressLabel` 和 `TooltipPaneDescription`，经 `SyncDesktopStrings.ps1` 同步。
+显式 Name 和 LabeledBy 保持优先。固定 `anchorSemantics` 在关闭自动输入时没有长按动作，
+UIA 同样不发布该提供者。见 `TooltipActionAndPaneUseTheUiLanguageAndHonorExplicitNames`。
 
 `IsVisible = CurrentState || TargetState`，退出期间保留 Popup，Transition 真正完成后移除。
 更换状态或卸载取消旧等待、输入、帧与动画作用域，不影响其他 Box。
