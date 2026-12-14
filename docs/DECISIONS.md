@@ -301,8 +301,20 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 固定两端 `Snackbar.kt` 与 `Tooltip.kt` 按内容的实际文字基线确定间距。Snackbar 与 RichTooltip 共用 `MaterialTextBaseline` 读取器，优先读取显式 First/Last，也识别原生 BaselineOffset、TextBlock 行和 ContentPresenter。自定义内容根可发布相对顶边的首末基线；消费者加入 Margin。清除覆盖恢复自动读取，变化时即使尺寸相同也须重新测量。
 
-`BadgedBox` 知道自己放置锚点的位置，按 `Badge.kt` 转发锚点的文字基线、排除徽标，支持固定高度居中、嵌套和替换内容。任意 Panel 的布局规则各不相同，读取器只接受知道真实位置的提供者，缺少基线时沿组件各自的上游分支处理。[基线组合回归](../tests/Material3Expressive.Tests/TextBaselineIntegrationTests.cs)
+`BadgedBox` 知道自己放置锚点的位置，按 `Badge.kt` 转发锚点的文字基线、排除徽标，支持固定高度居中、嵌套和替换内容。缺少基线时沿组件各自的上游分支处理。[基线组合回归](../tests/Material3Expressive.Tests/TextBaselineIntegrationTests.cs)
 
+
+**本轮授权的组合内容决定。** 以前因测量时无法推断自定义容器的排列而依靠显式值，
+Catalog 也为普通的 Grid 手写了布局回调。固定两端 `AlignmentLine.kt` 定义首基线取最小、末基线取最大。
+现在只观察被读取的组合内容根，按 Panel、Decorator、UserControl 中可见且已排列的子项实际位置合并。
+首次排列或位置变化使结果改变时才通知祖先。脱离视觉树释放监听，明确给出的基线和组件自己的提供者优先。
+首测必须同步给出时继续用显式值。回退可恢复槽根的直接发布，详见[用法](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
+
+`badge-baseline.*.composite` 的 32 次采样中 28 次几何全等，像素全等或在原容差内。
+清空锚点时，固定 `Badge.kt` 仍把未指定值放进映射；`LayoutNodeAlignmentLines.kt` 按坐标平移它。
+4× 下首基线成了 −2147483520 px，提示正文或 Snackbar 动作高度降至 0。
+本轮授权在合并前跳过缺失值，保留另一子项提供的 20 px 基线，另一槽维持 24 DIP。
+保留两方向的四个差异样本。用显式锚点可避免进入此分支。
 
 ## 25. AnimatedState 的提交阶段与取消后重启
 

@@ -18,7 +18,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class BadgeBaselineConfig(val tooltip:Boolean=false, val rtl:Boolean=false, val nested:Boolean=false, val height:Double?=null)
+data class BadgeBaselineConfig(val tooltip:Boolean=false, val rtl:Boolean=false, val nested:Boolean=false, val height:Double?=null, val composite:Boolean=false)
 
 @ParitySuite("badge-baseline")
 class BadgeBaselineCases {
@@ -27,6 +27,8 @@ class BadgeBaselineCases {
         val config=writer.readConfig<BadgeBaselineConfig>()
         ComposeHost(writer,400,240).use { host ->
             val root=Probe(); val box=Probe(); val anchor=Probe(); val badge=Probe(); val other=Probe()
+            val sibling = Probe()
+            var swapped by mutableStateOf(false)
             var first by mutableStateOf<Int?>(10)
             var last by mutableStateOf<Int?>(26)
             var badgeFirst by mutableStateOf(1)
@@ -50,7 +52,19 @@ class BadgeBaselineCases {
                     layout(child.width,child.height) { child.place(0,0) }
                 }
                 config.height?.let { modifier=modifier.height(it.toFloat().dp) }
-                if(config.nested) BadgedBox(badge={ Badge() },modifier=modifier) { BadgedBox(badge={ BadgeContent() }) { Anchor() } }
+                if (config.composite) {
+                    Layout(content = {
+                        BadgedBox(badge = { BadgeContent() }) { Anchor() }
+                        Marker(sibling, 36, 12, Color.Magenta, 5, 9)
+                    }, modifier = modifier) { measurables, constraints ->
+                        val children = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+                        // Deliberately publish no alignment lines. Layout must inherit them from both placements.
+                        layout(108.dp.roundToPx(), 52.dp.roundToPx()) {
+                            children[0].placeRelative(0, if (swapped) 20.dp.roundToPx() else 0)
+                            children[1].placeRelative(72.dp.roundToPx(), if (swapped) 0 else 36.dp.roundToPx())
+                        }
+                    }
+                } else if(config.nested) BadgedBox(badge={ Badge() },modifier=modifier) { BadgedBox(badge={ BadgeContent() }) { Anchor() } }
                 else BadgedBox(badge={ BadgeContent() },modifier=modifier) { Anchor() }
             }
             host.mount {
@@ -82,18 +96,21 @@ class BadgeBaselineCases {
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(
                 ProbePoint("host","host",null,geometry(root)),
                 ProbePoint("box","box","host",geometry(box)+listOf(
-                    number("first",actualFirst.toDouble(),"px",definition="badge.anchor-first-baseline",source="actual BadgedBox Placeable[FirstBaseline]"),
-                    number("last",actualLast.toDouble(),"px",definition="badge.anchor-last-baseline",source="actual BadgedBox Placeable[LastBaseline]"))),
+                    number("first",actualFirst.toDouble(),"px",definition=if(config.composite) "layout.merged-first-baseline" else "badge.anchor-first-baseline",source="actual slot Placeable[FirstBaseline]"),
+                    number("last",actualLast.toDouble(),"px",definition=if(config.composite) "layout.merged-last-baseline" else "badge.anchor-last-baseline",source="actual slot Placeable[LastBaseline]"))),
                 ProbePoint("anchor","anchor","box",geometry(anchor)),
                 ProbePoint("badge","badge","box",geometry(badge)),
-                ProbePoint("other","other","host",geometry(other)))))
+                ProbePoint("other","other","host",geometry(other))) +
+                if (config.composite) listOf(ProbePoint("sibling","sibling","box",geometry(sibling))) else emptyList()))
             fun change(time:Long,id:String,action:()->Unit) { host.advanceTo(time); action(); writer.record(time,"mutation",id); host.frame(time); sample(id) }
             sample("initial")
+            if (config.composite) change(500,"swap") { swapped=true }
             change(1000,"first") { first=6 }
             change(2000,"last") { last=20 }
             change(3000,"badge-only") { badgeFirst=30 }
             change(4000,"no-anchor-lines") { first=null; last=null }
             change(5000,"restore") { first=10; last=26 }
+            if (config.composite) change(6000,"reset") { swapped=false }
         }
     }
 }

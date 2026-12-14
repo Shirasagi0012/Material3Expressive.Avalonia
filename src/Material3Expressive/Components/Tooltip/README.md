@@ -105,7 +105,7 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 自定义 PositionProvider 的箭头使用上/下规则。箭头可超出布局盒，应保留宿主的非裁剪区域；独立使用表面时不提供锚点定位。
 
 `Comp.RichTooltip` 支持标题与正文首基线距离、正文留白及动作区最小高度和底部留白的动态 Token 覆盖。默认值为 28、24、16 / 4、36、8 DIP。
-普通 TextBlock 自动提供基线。复杂自定义槽可在根控件上调用 `MaterialTextBaseline.SetFirst(control, baseline)`
+普通 TextBlock 和已排列的[多子项容器](../../Foundation/Typography/README.md#自定义内容的文字基线)自动提供基线。需要选择特定子项时，可在根控件上调用 `MaterialTextBaseline.SetFirst(control, baseline)`
 （`Material3Expressive.Foundation.Typography`），由调用方随布局更新从顶边起算、排除 Margin 的 DIP 值。
 尺寸不变时也会重新布局；清除/设 null 恢复自动读取。已有 `TextBlock.SetBaselineOffset` 保留兼容，显式 First 优先于它。
 

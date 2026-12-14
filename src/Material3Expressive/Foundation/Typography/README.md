@@ -166,12 +166,20 @@ First 单独指定时以同一个值作为末基线，表示单行内容；同�
 仅指定 Last 时保留自动读取的首基线。First 优先于兼容入口 `TextBlock.BaselineOffset`；
 清除覆盖恢复原生文字或兼容入口。原生 TextBlock 自动读取 TextLayout 的首末行，ContentPresenter
 转发其内容的基线并加入自身 Margin/Padding。转换到布局像素时使用已有 Compose 舍入方式。
-复杂控件负责在测量/排版后发布真实基线，参考 Catalog `SnackbarDemo` 的图标与多行文字组合。
-属性变化使控件和视觉祖先重新测量，即使内容 DesiredSize 不变；不持有消费者注册表或生命周期订阅。
+属性变化使控件和视觉祖先重新测量，即使内容 DesiredSize 不变。
+
+**本轮授权的组合内容迁移。** Panel、Decorator、UserControl 及其派生类按可见子项实际排布的位置合并，
+取最靠上的首基线与最靠下的末基线。支持嵌套、相同尺寸下换位、隐藏和重挂，不计入绘制变换。
+以前自写 LayoutUpdated 回调的普通内容可以删掉回调和固定偏移。Catalog 的
+[SnackbarDemo](../../../Material3Expressive.Catalog/SnackbarDemo.axaml) 使用 Grid 放置图标和多行文字。
+
+需要布局位置的内容在首次排列后才有读数，变化时重新测量上层。需要首测即确定、只取特定子项、
+排除装饰文字或跨越不透明控件模板时，仍可在内容根设置 `First/Last`。
+恢复原来的手动选择方式时重新设置这两个值即可。
 
 BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（包含固定高度的居中偏移），排除徽标槽；
 支持嵌套和显式覆盖，见 [Badge](../../Components/Badge/README.md#文字基线与使用边界)。
-这不是 Compose AlignmentLine 的全布局树实现，不自动搜索任意面板中的文字，也不改变 Badge 的尺寸判断。
+合并仅作用于使用该读取器的布局，不改变 Badge 的尺寸判断。
 已有原生文字与原生 BaselineOffset 调用无需迁移。共享契约见 [DECISIONS §24](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
 ### 行距策略（本轮授权）

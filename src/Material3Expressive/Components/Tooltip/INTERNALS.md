@@ -90,7 +90,7 @@ RichTooltip 按标题、正文、动作顺序分配剩余高度，三槽分别�
 动作的最小高度在底部留白之前应用，受限时保持 requiredHeightIn 的居中溢出。
 
 普通 TextBlock、显式原生 BaselineOffset 和 ContentPresenter 可提供基线；与 Snackbar 共用 `MaterialTextBaseline` 读取器。自定义槽根的显式 First 优先，清除后恢复自动读取。
-共享属性变更会使祖先重新测量，涵盖尺寸不变的基线变化。它是有限范围的显式基线合约，不自动透传任意布局，
+共享属性变更会使祖先重新测量，涵盖尺寸不变的基线变化。组合内容按实际排列合并基线，
 详见 [共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
 TooltipLabel 的 HandleInteractions 保留有序 start 列表、按对象身份移除与 wasVisible 聚合边沿；Press、Drag、Hover 任一活跃即显示，Focus 不计入。外部 dismiss 只隐藏，不重置 collector，尚有活动交互时新 start 不会重开。
@@ -129,7 +129,7 @@ TooltipCaret 对容器路径快照、抵消 Avalonia RTL 镜像，再与箭头�
 固定 `TooltipCaretShape` 通过 `Path().addPath` 复制输入几何，复制后使用默认 NonZero 填充。有 caret 时两个快照统一为 NonZero；无 caret 时 Surface 保留原 FillRule。调用方原路径和 Transform 不受影响。
 反向轮廓的孔洞继续保留，同向 EvenOdd 轮廓在有 caret 时填满，行为与固定两端一致。
 BadgedBox 已通过共享读取器仅透传锚点基线，
-并由真实 RichTooltip 组合的双端用例验证；任意自定义容器的自动基线透传仍未实现。
+与其他已排列子项共同参与自动合并。双端 `badge-baseline.tooltip.*.composite` 的缺失值差异和回退见[共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 TooltipBox 的显示、悬停和中断重开已比较固定 Core 的中间帧。其他字体栅格、物理触摸/笔及屏幕阅读器未经验证，Windows Catalog 已检查 RichTooltip 点击打开和动作关闭路径。
 
 RangeSlider 的 StartThumbInteractionSource / EndThumbInteractionSource 可分别连接自定义 Thumb 内的 TooltipLabel。

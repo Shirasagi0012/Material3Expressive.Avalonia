@@ -15,6 +15,121 @@ namespace Material3Expressive.Tests;
 
 public class TextBaselineIntegrationTests
 {
+    private sealed class MessagePanel : Panel
+    {
+        public double CaptionY { get; set; } = 4;
+        public int Arrangements { get; private set; }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            foreach (var child in Children) child.Measure(availableSize);
+            return new Size(96, 40);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            Arrangements++;
+            Children[0].Arrange(new Rect(2, 22, 60, 14));
+            Children[1].Arrange(new Rect(2, CaptionY, 60, 14));
+            return finalSize;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlacedChildrenMergeBaselinesAndFollowPositionOnlyChanges(bool tooltip)
+    {
+        using var clock = new MotionTestClockScope();
+        var end = new Border();
+        var caption = new Border();
+        MaterialTextBaseline.SetFirst(end, 6);
+        MaterialTextBaseline.SetLast(end, 10);
+        MaterialTextBaseline.SetFirst(caption, 8);
+        var panel = new MessagePanel { Children = { end, caption } };
+        var outer = new Border { Child = panel, Padding = new Thickness(3), BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 2, 0, 0) };
+        Control host = tooltip
+            ? new RichTooltip { Title = outer, Content = new Border { Width = 40, Height = 8 } }
+            : new Snackbar { Content = outer, Action = new Border { Width = 24, Height = 24 }, ActionOnNewLine = true };
+        var window = DialogTests.Show(host);
+        try
+        {
+            Check(18, 38);
+            panel.CaptionY = 8;
+            panel.InvalidateArrange();
+            Check(22, 38);
+            end.IsVisible = false;
+            Check(22, 22);
+            MaterialTextBaseline.SetLast(outer, 26);
+            Check(22, 28);
+            MaterialTextBaseline.SetFirst(outer, 5);
+            Check(7, 28);
+            panel.CaptionY = 1;
+            panel.InvalidateArrange();
+            Check(7, 28);
+            MaterialTextBaseline.SetFirst(outer, null);
+            MaterialTextBaseline.SetLast(outer, null);
+            Check(15, 15);
+            window.Content = null;
+            panel.CaptionY = 5;
+            panel.InvalidateArrange();
+            window.Content = host;
+            Check(19, 19);
+            var count = panel.Arrangements;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(count, panel.Arrangements);
+        }
+        finally { window.Close(); }
+
+        void Check(int first, int last)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal((first, last), MaterialTextBaseline.Read(outer, 1));
+            Assert.Equal(tooltip ? 28 : 30, outer.TranslatePoint(default, host)!.Value.Y - outer.Margin.Top + first);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(2)]
+    public void NestedNativeTextUsesItsActualPlacementBeforeAndAfterWrapping(double density)
+    {
+        using var clock = new MotionTestClockScope();
+        var text = new TextBlock { Text = "Short", FontSize = 12, Padding = new Thickness(2),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var panel = new Grid { Width = 124, Height = 54, Children = { new Border { Width = 8 }, text } };
+        var wrapper = new Border { Child = panel, Padding = new Thickness(0, 3.5, 0, 2) };
+        var host = new Snackbar { Content = wrapper };
+        var window = DialogTests.Show(host);
+        try
+        {
+            window.SetRenderScaling(density);
+            Check();
+            Assert.Single(text.TextLayout.TextLines);
+            text.Text = "Longer title that wraps to a second line";
+            Check();
+            Assert.True(text.TextLayout.TextLines.Count > 1);
+        }
+        finally { window.Close(); }
+
+        void Check()
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var top = text.TranslatePoint(default, wrapper)!.Value.Y + text.Padding.Top;
+            var lines = text.TextLayout.TextLines;
+            var first = MathUtils.DipToPx(top + lines[0].Baseline, density);
+            var last = MathUtils.DipToPx(top + lines.Take(lines.Count - 1).Sum(line => line.Height) + lines[^1].Baseline, density);
+            Assert.Equal((first, last), MaterialTextBaseline.Read(wrapper, density));
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

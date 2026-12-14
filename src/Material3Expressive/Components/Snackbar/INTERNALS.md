@@ -48,7 +48,7 @@ ContentPresenter 和单子项 Grid，并读取已有标准 Button 的实际容�
 
 自定义槽用共享 `MaterialTextBaseline.First/Last` 发布基线，原生文字与 ContentPresenter 通过 Foundation 读取；标准 Button 的模板适配留在 Snackbar。
 First 单独设置表示单行；Last 显式覆盖末基线，null 恢复自动读取。变化使消费者重新测量，即使 DesiredSize 不变。
-BadgedBox 通过共享读取器转发锚点基线。自定义容器负责选择基线来源，读取器不猜测任意后代的放置。
+BadgedBox 通过共享读取器转发锚点基线。组合容器按可见子项的实际排列合并，显式指定时可排除装饰内容。
 
 本轮授权决定保留 Legacy 的尺寸与单行判定，修正一处缺失值运算。原来为复刻两份固定 `Snackbar.kt` 的
 `LegacyOneRowSnackbar`，消息没有首基线时也把 `Int.MinValue` 加到文字位置再减动作基线。
@@ -95,7 +95,7 @@ Avalonia 没有 Compose 的 dismiss 语义入口，当前项 Pane AutomationPeer
 
 ## 一致性边界与验证
 
-BadgedBox 锚点基线已接入并由双端组合验证；任意复杂自定义容器的自动传播仍未实现，手动覆盖由共享附加属性提供，没有通用基线布局框架。
+BadgedBox 和其他已排列子项的组合已通过 `badge-baseline.snackbar.*.composite` 验证。清空锚点时保留可见动作，差异及回退见[共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 未实现 Compose dismiss 语义入口，以 Invoke 暴露当前项关闭；实际辅助技术
 体验未经验证。文字像素、实体桌面、其他操作系统也未经验证。
 
