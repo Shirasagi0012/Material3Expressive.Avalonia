@@ -64,7 +64,7 @@ internal class SurfaceOutline : Control
         if (_fallback is not null) _fallback.IsVisible = !BorderThickness.IsUniform;
     }
     private void ObserveInk() => BrushSnapshotObserver.Track(ref _ink, BorderBrush, InvalidateVisual,
-        includeGradient: ShapePath is not null);
+        includePatterns: ShapePath is not null && BorderBrush is GradientBrush);
     protected override Size MeasureOverride(Size availableSize) { _fallback.Measure(availableSize); return default; }
     protected override Size ArrangeOverride(Size finalSize) { _fallback.Arrange(new Rect(finalSize)); return finalSize; }
 

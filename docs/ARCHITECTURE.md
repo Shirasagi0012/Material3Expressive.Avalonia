@@ -142,8 +142,9 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity 的绘制代码需要重算快照。
 在画刷属性改变时用 [BrushSnapshotObserver.Track](../src/Material3Expressive/Foundation/Rendering/BrushSnapshotObserver.cs)
-替换纯色画刷的弱订阅，回调重新计算有效颜色或调用 InvalidateVisual。复制渐变参数时传入
-`includeGradient: true` 同时跟踪渐变点、集合与变换。原生绘制直接传递画刷时无需额外监听。
+替换纯色画刷的弱订阅，回调重新计算有效颜色或调用 InvalidateVisual。复制渐变或平铺参数时传入
+`includePatterns: true` 同时跟踪渐变点、集合、变换和画笔源属性。源对象内部的任意子树变化不在快照订阅范围内。
+原生绘制直接传递画刷时无需额外监听。示例见[时间选择器](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#表盘画笔和透明度本轮授权)。
 
 ## 表面容器与轮廓几何
 

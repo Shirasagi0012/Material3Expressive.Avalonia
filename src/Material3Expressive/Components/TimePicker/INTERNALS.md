@@ -154,10 +154,14 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 
 秒和分钟步长选项只存在于原生 `TimePicker` 主题。
 
-`ClockFace` 混合绘制依赖 Avalonia.Skia，与本库其他自绘 Material 控件一致；消费实色画笔的 Color × Brush.Opacity × Skia 租约 CurrentOpacity，非实色 selector 不绘制。
-后内容绘制层独立绑定画笔和尺寸，通过共享 BrushSnapshotObserver 弱订阅可变纯色画笔。
-换源时解绑旧画笔，静止时也能重录显示列表，画笔不能反向保活表盘。
-非 Skia 后端及分数缩放未完成验证；父级逐次绘制的透明度与 Compose 整层 alpha 仍有合成差异，调用方可用已有 RenderOptions.RequiresFullOpacityHandling 显式选择整层合成，未改全库默认值。
+### 表盘画笔和透明度（本轮授权）
+
+固定两仓 `TimePicker.kt.drawSelector` 均接受颜色，先清空手柄，绘制标签，然后以 Xor 绘制手柄，以 SrcOver 绘制轨道与圆心，最后以 DstOver 补入选中文字。Avalonia 资源已允许传入画笔，旧代码只提取实色，任一非实色都会跳过整个指针。保留实色的直接绘制路径与原有取整，使用颜色、画笔及 Skia 租约三处透明度的乘积。
+
+- [ClockFace.Drawing](ClockFace.Drawing.cs) 录制时固定画笔值并单独持有所创建的场景内容，显示列表释放时一同释放。非实色是本地扩展。以相同的物理几何裁剪，释放 Skia 租约后由原生绘制上下文填充整个表盘的画笔。只有 Xor 与 DstOver 的非实色层需要额外的手柄大小图层。标签后的绘制层独立跟踪画笔与尺寸。换源后不再订阅旧画笔。
+- 原生画笔来源按重录时的快照处理，不监听任意子树内部事件。测试覆盖渐变点修改与替换、图片、图画与视觉对象换源、父层透明度和 1、1.25、2 倍缩放。手柄内部 24×20 像素包含文字镂空，均匀渐变与纯色逐点相同。非 Skia 后端没有所需的租约，沿用显式不支持。
+- Avalonia 12.1.5 `ServerCompositionVisual.Render.cs` 在当前节点的绘制选项之前压入透明度。由父级决定是否使用整层透明度，避免修改共享父级和无关兄弟节点。原生色块与轨道在同一父级的黑色 50% 透明度下分别读到 128（逐项）与 126（整层），同组逐通道相同。`time-picker-alpha.dynamic.idle-brush-group` 的五帧均在原容差内，原生 `idle-brush` 的 ancestor 帧保留逐项透明度差异。两组重复捕获稳定。
+- 使用与回退见[钟面画笔](README.md#钟面画笔本轮授权)。回退时恢复仅实色的绘制分支，先将现有非实色资源改为颜色。
 
 ## 尚未实现或未验证
 

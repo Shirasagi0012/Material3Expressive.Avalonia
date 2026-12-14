@@ -47,7 +47,7 @@ internal sealed partial class ClockFace : Control
     private IDisposable? _selectionCommit, _numbersCommit;
     private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
-    static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
+    static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,SelectedTextBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
     internal ClockFace(TimeEntryController controller)
     {
         _controller=controller;FlowDirection=FlowDirection.LeftToRight;

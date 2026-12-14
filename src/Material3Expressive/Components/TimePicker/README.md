@@ -130,10 +130,27 @@ Vibrant 输入及滚动模式可只提供 `ToggleTemplate`：AM/PM 和模式按�
 
 Catalog 的时间页面提供该状态开关，并展示绑定到同一时间的 Standard 与 Vibrant 钟面。
 
+## 钟面画笔（本轮授权）
+
+默认令牌仍为 `Color`。需要渐变时，直接覆盖该表盘的手柄或选中文字资源。手柄、轨道和圆心共用表盘坐标。
+
+```csharp
+picker.Resources[MaterialTokens.Comp.TimePicker.ClockDialSelectorHandleContainerColor] =
+    new LinearGradientBrush
+    {
+        StartPoint = RelativePoint.TopLeft,
+        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = [new GradientStop(Colors.RoyalBlue, 0), new GradientStop(Colors.DarkBlue, 1)]
+    };
+picker.Resources[MaterialTokens.Comp.TimePicker.ClockDialSelectedLabelTextColor] = Colors.White;
+```
+
+原先使用非实色画笔时指针会消失。需要恢复默认值时移除这两项覆盖。渐变点、变换和画笔透明度改变时，静止表盘也会刷新。
+`ImageBrush`、`DrawingBrush`、`VisualBrush` 在录制表盘时读取来源。更换来源可触发重绘，内部图像或子树有变化时请替换来源，勿用表盘自身作为来源。
+
 ## 限制
 
-钟面选择器使用实色画笔的颜色和透明度；修改画笔或相关颜色资源时，静止钟面也会刷新。
-需要将整个控件作为一层淡出时，可在父容器启用 Avalonia 的完整透明度合成：
+需要将整个控件作为一层淡出时，可在父容器启用 Avalonia 的完整透明度合成。
 
 ```xml
 <Border xmlns="https://github.com/avaloniaui"
@@ -143,7 +160,7 @@ Catalog 的时间页面提供该状态开关，并展示绑定到同一时间的
 </Border>
 ```
 
-默认逐次绘制的透明度不等价于整层合成，尤其影响手柄与文字的混合；非实色 selector 仍未支持。
+默认逐次绘制透明度会影响手柄与文字的混合。[两种方式的实测差别](INTERNALS.md#表盘画笔和透明度本轮授权)可用于选择宿主配置。
 时间分隔符按当前字体的实际单行高度在固定槽内居中，再上移 4 DIP（本轮授权）。自定义字体和奇数物理像素高度下位置可能变化。继续用时间字段高度和分隔符宽度令牌设置槽尺寸，旧的自定义模板不受影响。
 
 Catalog 的钟面透明度滑块使用上述父容器配置。双端透明像素和字体仍存在差异，详见维护说明。
