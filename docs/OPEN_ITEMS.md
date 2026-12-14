@@ -165,6 +165,8 @@
 | 自动化整段替换 | `38288c5a` 修复普通状态框在 MaxLength 为 1 时仍整段写入两个 UTF-16 单元的问题。复用密码框的拒绝、完整前缀与主动清空规则。1 项先失败，修复后 11 项通过。 |
 | 最大长度辅助信息 | `0a73453d` 取顺序组合中最后一个明确声明的长度，提示尊重原生截断与应用覆盖。16 项通过，双端 `state-text-field.dynamic.{filled,outlined}.filter.roboto` 共 28 个样本稳定、原门限内，语义从 4 变为未设置。[验证范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#最大长度语义本轮授权) |
 | 密码显示与导出 | `ef858bd9` 用合成输入复现旧安全主题自动化读取及状态框复制、剪切问题，6 项先失败。旧安全主题固定原生遮蔽，专用编辑器控制显示。58 项定向检查、18 项含重新挂载的复查（两组有重叠）及 2 项 Catalog 检查通过。[迁移旧模板](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权) · [状态框与派生 peer](../src/Material3Expressive/Components/TextField/README.md) |
+| 输入框的段落范围 | `4e55da56` 接入编辑、过滤、显示、草稿恢复与 Catalog。首次双端比较中间范围时从一行修为三行。区间交叉在固定 Core 抛错，本地仅在显示时分片，支持撤销。30 项数据、24 项布局和 56 项相关验证有重叠，Catalog 1 项通过。两款输入框 26 帧均重复稳定，18 帧原容差内。尾随换行刻意保留前后两个编辑位置，其余读数仅浮点尾差。[回退与范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#段落边界与布局本轮授权) |
+| Windows 灰度字形边缘 | 独立 CPU 画布及段落用例中同一字形均覆盖 678 像素，Skiko 和 SkiaSharp 的红通道差值总和分别为 134467 和 132508。保留原生后端，未调阈值，段落中六张长文本图仍超差。升级后端时[按同一条件复验](../src/Material3Expressive/Components/Text/INTERNALS.md#windows-灰度边缘本轮授权)。 |
 
 ### 两条独立修改路径
 

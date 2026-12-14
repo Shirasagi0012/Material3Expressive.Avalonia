@@ -19,6 +19,24 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 固定 Core 的 `SkikoText.nonAndroid.kt` 在桌面分支都选择 `FontSmoothing.AntiAlias`，`SkikoParagraphBuilder.nonAndroid.kt` 转换为灰度抗锯齿。原生默认值在 Windows raster 上会改变字形边缘。之前按钮自动标签、日期标题、月份与星期、时间分隔符和滚动数字分别设置，直接使用文字控件时还会遗漏。现在 `MaterialTextBlock` 构造时一次设置，调用方之后的设置可覆盖它。原生 TextBox 仍由编辑器决定。回退时应恢复原来调用方上的设置。旧入口的日期标题、表盘拖动和滚动数字 16 张对照图逐字节一致。
 
+### Windows 灰度边缘（本轮授权）
+
+为区分排版和后端差异，先绕过 Compose 与 Avalonia，分别在固定 Skiko 0.152.0-alpha02
+和 SkiaSharp 4.154.0 的 CPU 画布上直接绘制仓内 Roboto-Regular.ttf 的黑色 A。
+字号 64 px，原点 (16,64)，96×96 的带透明通道的位图，背景 #E6E0E9，灰度抗锯齿，允许亚像素定位。
+统计红色通道小于 230 的像素数及这些像素的 `230 - R` 之和。
+
+| Hinting | Skiko | SkiaSharp |
+| --- | --- | --- |
+| Slight、Normal、Full | 678 个，134467 | 678 个，132508 |
+| None | 670 个，131625 | 670 个，129325 |
+
+两种 LinearMetrics 取值均复现。再检查 `state-text-field.dynamic.paragraphs.filled`
+的 initial 样本，物理像素 [224,265) × [440,520) 中的 A 分别等于第一行两组读数。
+因此保留后端的原生灰度。在控件中额外加粗或二次混色会改变其他底色、字号及不同平台的字形。
+保留所有比较门限和长行的差异结果。只在升级后端或能独立配置灰度覆盖率时重跑此对照。
+本结论不适用于换行、字形位置、字体不同、彩色字形或命中偏差。
+
 ### 字符串内容的默认标签（本轮授权）
 
 [MaterialLabelPresenter](MaterialLabelPresenter.cs) 原位于 Button。Chip、Snackbar、浮动工具栏等已直接使用这一字符串回退，标签本身只需要 MaterialTextBlock 与 Avalonia 的模板查找。现在文字组件维护唯一实现。调用方继续决定文本角色、宽高约束、图标和槽位排列。
