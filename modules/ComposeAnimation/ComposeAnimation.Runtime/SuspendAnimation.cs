@@ -264,8 +264,9 @@ public static class SuspendAnimation
         animation.GetVelocityVector(playTime, scope.MutableVelocityVector);
         if (animation.IsFinished(playTime))
         {
-            // TODO: end time isn't necessarily last frame time (matches upstream)
-            scope.FinishedTime = frameTime;
+            // Both timestamps use the observed completion frame, even when it overshoots
+            // the nominal duration. Sequential animations resume at this frame.
+            scope.FinishedTime = scope.LastFrameTime;
             scope.IsRunning = false;
         }
         state.UpdateFrom(scope);

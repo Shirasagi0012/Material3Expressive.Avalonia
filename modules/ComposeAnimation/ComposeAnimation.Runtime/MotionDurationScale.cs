@@ -1,17 +1,16 @@
 namespace ComposeAnimation.Runtime;
 
 /// <summary>
-/// Ambient duration scale for suspend-driven animations (<see cref="SuspendAnimation"/> /
-/// <see cref="Animatable{T}"/>), adapted from Compose <c>MotionDurationScale</c> / coroutine
-/// <c>durationScale</c>. <see cref="Transition.DurationScale"/> remains the Transition-tree knob;
-/// set both when the host should scale all animation drivers.
+/// Initial duration scale read when an Avalonia root animation scope is created.
+/// Existing scopes use their own live duration scale. A transition's
+/// <see cref="Transition.DurationScale"/> multiplies the effective scope scale.
 /// </summary>
 public static class MotionDurationScale
 {
     private static readonly AsyncLocal<double?> Current = new();
 
     /// <summary>
-    /// Multiplier applied to wall-clock deltas when computing play time. Default is 1.
+    /// Wall-clock deltas are divided by this value to compute play time. Default is 1.
     /// Must be finite and &gt;= 0. A value of 0 snaps finite animations to their end on the next frame.
     /// </summary>
     public static double ScaleFactor

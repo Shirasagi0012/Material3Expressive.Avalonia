@@ -384,7 +384,7 @@ transition.DurationScale = 2;   // 全树半速（慢动作调试）
 transition.DurationScale = 0;   // 下一帧全部子动画直达终值，过渡随即完成
 ```
 
-`DurationScale` 在树范围内生效：对任一节点读写都作用于根。它独立于 `MotionDurationScale.ScaleFactor`（后者是 `AsyncLocal` 环境值，作用于 `Animatable`/`SuspendAnimation` 驱动的动画）——需要全局缩放时两者分别设置，详见 [引擎总览](./overview.md)。
+`DurationScale` 在树范围内生效，读写任一节点都作用于根。运行时的有效倍率是树倍率乘以作用域的有效倍率。调整窗口内的全部驱动时可直接设置根作用域的 `DurationScale`，详见[引擎总览](./overview.md)。
 
 ### 手动定位：`SetPlaytimeAfterInitialAndTargetStateEstablished`
 

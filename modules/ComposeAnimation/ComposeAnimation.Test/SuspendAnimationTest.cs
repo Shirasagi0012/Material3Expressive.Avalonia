@@ -118,6 +118,48 @@ public class SuspendAnimationTest
     });
 
     [Fact]
+    public Task FinishedTimeRecordsTheObservedFrameAndAnchorsTheNextRun() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        MotionDurationScale.ScaleFactor = 2;
+        var window = new AnimationTestWindow(clock);
+        MotionDurationScale.Reset();
+        try
+        {
+            var scope = window.AnimationRoot;
+            var state = new AnimationState<double>(new DoubleConverter(), 0);
+            var tween = Tween(TimeSpan.FromMilliseconds(20));
+            var stamps = new List<TimeSpan>();
+            var first = SuspendAnimation.AnimateToAsync(scope, state, 100, tween,
+                block: run => stamps.Add(run.FinishedTime));
+            clock.PumpTo(TimeSpan.FromMilliseconds(100));
+            clock.PumpTo(TimeSpan.FromMilliseconds(120));
+            Assert.Equal(50, state.Value);
+            Assert.False(state.IsFinished);
+            // The ideal end is 140 ms. The next delivered frame is 165 ms.
+            clock.PumpTo(TimeSpan.FromMilliseconds(165));
+            Assert.True(first.IsCompleted);
+            Assert.Equal(AnimationEndReason.Finished, await first);
+            Assert.Equal([AnimationConstants.UnspecifiedTime, AnimationConstants.UnspecifiedTime, clock.Now], stamps);
+            Assert.Equal(clock.Now, state.FinishedTime);
+            Assert.Equal(clock.Now, state.LastFrameTime);
+
+            var second = SuspendAnimation.AnimateToAsync(scope, state, 200, tween, sequentialAnimation: true);
+            Assert.False(state.IsFinished);
+            Assert.Equal(clock.Now, state.LastFrameTime);
+            clock.Pump(TimeSpan.FromMilliseconds(10));
+            Assert.Equal(125, state.Value);
+            scope.DurationScale = 0;
+            clock.Pump(Frame);
+            Assert.True(second.IsCompleted);
+            Assert.Equal(AnimationEndReason.Finished, await second);
+            Assert.Equal(200, state.Value);
+            Assert.Equal(clock.Now, state.FinishedTime);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task AnimationStateSequentialAnimation_StartsImmediatelyOnOldTimebase() => OnUi(async () =>
     {
         var clock = new ManualFrameSource();
