@@ -58,6 +58,7 @@ public class TypographyTests
             LineHeight = 34, LineHeightStyle = new LineHeightStyle { TopRatio = .2f },
             LetterSpacing = 1.25, TextAlignment = TextAlignment.Center, Foreground = Brushes.Blue,
             TextDecorations = TextDecorations.Underline,
+            TextOptions = new TextOptions { TextRenderingMode = TextRenderingMode.Alias, TextHintingMode = TextHintingMode.Light },
             FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") },
         };
         var extension = new TextStyleExtension();
@@ -102,6 +103,8 @@ public class TypographyTests
         {
             var bound = panel.FindControl<TextBlock>("Bound")!;
             Assert.Equal(26, bound.FontSize);
+            Assert.Equal(TextRenderingMode.Alias, TextOptions.GetTextRenderingMode(bound));
+            Assert.Equal(TextHintingMode.Light, TextOptions.GetTextHintingMode(bound));
             Assert.Equal(TextDecorationLocation.Underline, Assert.Single(bound.TextDecorations!).Location);
             Assert.Equal(FontStyle.Italic, bound.FontStyle);
             Assert.Equal(FontStretch.Condensed, bound.FontStretch);

@@ -57,6 +57,8 @@ internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
             FontWeight = (FontWeight)Math.Clamp(
                 MathUtils.LerpRoundToInt((int)expanded.FontWeight, (int)floating.FontWeight, p), 1, 1000),
             LineHeightStyle = MaterialText.GetLineHeightStyle(endpoint),
+            // TextStyle.nonAndroid.kt retains the starting PlatformParagraphStyle during lerp.
+            TextOptions = MaterialText.GetTextOptions(expanded),
             TextDecorations = endpoint.GetValue(Inline.TextDecorationsProperty),
             FontFeatures = endpoint.GetValue(TextElement.FontFeaturesProperty),
             FontFamily = endpoint.FontFamily,

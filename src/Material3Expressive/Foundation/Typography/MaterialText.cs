@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
+using Avalonia.Media;
 using Avalonia.Data;
 
 namespace Material3Expressive.Foundation.Typography;
@@ -38,6 +40,15 @@ public sealed class MaterialText : AvaloniaObject
     public static LineHeightStyle? GetLineHeightStyle(StyledElement element) => element.GetValue(LineHeightStyleProperty);
     public static void SetLineHeightStyle(StyledElement element, LineHeightStyle? value) => element.SetValue(LineHeightStyleProperty, value);
 
+    public static readonly AttachedProperty<TextOptions?> TextOptionsProperty =
+        AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, TextOptions?>("TextOptions", inherits: true);
+
+    public static TextOptions? GetTextOptions(StyledElement element) => element.GetValue(TextOptionsProperty);
+    public static void SetTextOptions(StyledElement element, TextOptions? value) => element.SetValue(TextOptionsProperty, value);
+
+    private static readonly AttachedProperty<TextOptions?> NativeOptionsProperty =
+        AvaloniaProperty.RegisterAttached<MaterialText, Visual, TextOptions?>("NativeOptions");
+
     private static readonly AttachedProperty<Projection?> ProjectionProperty =
         AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, Projection?>("Projection");
 
@@ -45,10 +56,43 @@ public sealed class MaterialText : AvaloniaObject
     static MaterialText()
     {
         StyleProperty.Changed.AddClassHandler<StyledElement>((owner, _) => Project(owner));
+        TextOptionsProperty.Changed.AddClassHandler<TextBlock>(ApplyTextOptions);
+        TextOptionsProperty.Changed.AddClassHandler<TextBox>(ApplyTextOptions);
+        TextOptionsProperty.Changed.AddClassHandler<TextPresenter>(ApplyTextOptions);
     }
 
     public static TextStyle? GetStyle(StyledElement element) => element.GetValue(StyleProperty);
     public static void SetStyle(StyledElement element, TextStyle? value) => element.SetValue(StyleProperty, value);
+
+    // Visual.TextOptions has no property store. Skia merges outer options first,
+    // so an editor needs its native mode on both the host and the glyph presenter.
+    // Restore only the fields that are still ours when an override is withdrawn.
+    private static void ApplyTextOptions(Visual owner, AvaloniaPropertyChangedEventArgs change)
+    {
+        var current = TextOptions.GetTextOptions(owner);
+        var native = current;
+        if (owner.GetValue(NativeOptionsProperty) is { } saved && change.GetOldValue<TextOptions?>() is { } old)
+        {
+            var applied = old.MergeWith(saved);
+            native = new TextOptions
+            {
+                TextRenderingMode = current.TextRenderingMode == applied.TextRenderingMode ? saved.TextRenderingMode : current.TextRenderingMode,
+                TextHintingMode = current.TextHintingMode == applied.TextHintingMode ? saved.TextHintingMode : current.TextHintingMode,
+                BaselinePixelAlignment = current.BaselinePixelAlignment == applied.BaselinePixelAlignment
+                    ? saved.BaselinePixelAlignment : current.BaselinePixelAlignment,
+            };
+        }
+        if (GetTextOptions(owner) is { } options)
+        {
+            owner.SetValue(NativeOptionsProperty, native);
+            TextOptions.SetTextOptions(owner, options.MergeWith(native));
+        }
+        else
+        {
+            owner.ClearValue(NativeOptionsProperty);
+            TextOptions.SetTextOptions(owner, native);
+        }
+    }
 
     private static void Project(StyledElement owner)
     {
@@ -79,6 +123,7 @@ public sealed class MaterialText : AvaloniaObject
         (TextElement.FontStyleProperty, s => s.FontStyle),
         (TextElement.FontStretchProperty, s => s.FontStretch),
         (TextElement.LetterSpacingProperty, s => s.LetterSpacing),
+        (TextOptionsProperty, s => s.TextOptions),
         (Inline.TextDecorationsProperty, s => s.TextDecorations),
         (TextElement.FontFeaturesProperty, s => s.FontFeatures),
         (TextBlock.LineHeightProperty, s => s.LineHeight),

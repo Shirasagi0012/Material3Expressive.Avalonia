@@ -14,7 +14,7 @@
   <TextBlock x:Name="Styled" Classes="styled" Text="From setter" />
   <TextBlock x:Name="Sizing" FontSize="26" IsVisible="False" />
   <TextBlock x:Name="Bound" Text="Bound fields"
-             m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography BodyLarge}, FontSize={Binding #Sizing.FontSize}, FontFamily=Roboto, FontStyle=Italic, FontStretch=Condensed, TextAlignment=Center, Foreground=Green, TextDecorations=Underline}" />
+             m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography BodyLarge}, FontSize={Binding #Sizing.FontSize}, FontFamily=Roboto, FontStyle=Italic, FontStretch=Condensed, TextAlignment=Center, Foreground=Green, TextDecorations=Underline, TextOptions={m3:TextOptions TextRenderingMode=Alias, TextHintingMode=Light}}" />
   <TextBlock x:Name="Role" Text="Role" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
   <TextBlock x:Name="Derived" Text="Derived"
              m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography TitleLarge}, FontWeight=Bold}" />

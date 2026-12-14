@@ -16,6 +16,8 @@ public sealed record TextStyle
     public LineHeightStyle? LineHeightStyle { get; init; }
     public TextAlignment? TextAlignment { get; init; }
     public IBrush? Foreground { get; init; }
+    /// <summary>Glyph rasterization on Material text and editors. Unspecified options use the native drawing context.</summary>
+    public TextOptions? TextOptions { get; init; }
     public TextDecorationCollection? TextDecorations { get; init; }
     public FontFeatureCollection? FontFeatures { get; init; }
 
@@ -34,6 +36,7 @@ public sealed record TextStyle
         LineHeightStyle = overrides.LineHeightStyle ?? LineHeightStyle,
         TextAlignment = overrides.TextAlignment ?? TextAlignment,
         Foreground = overrides.Foreground ?? Foreground,
+        TextOptions = overrides.TextOptions ?? TextOptions,
         TextDecorations = overrides.TextDecorations ?? TextDecorations,
         FontFeatures = overrides.FontFeatures ?? FontFeatures,
     };

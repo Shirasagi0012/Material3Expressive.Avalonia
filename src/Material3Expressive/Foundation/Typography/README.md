@@ -228,10 +228,36 @@ TextBlock、MaterialTextBlock 和普通 Run 指定下划线。删除线用 `Stri
 输入框标签过渡在进度 0.5 时改用浮起端的装饰。已有原生局部设置继续优先。
 回退可移除聚合字段，在文字或 Run 上设置原生 TextDecorations。
 
+### 栅格化选项（本轮授权）
+
+```xml
+<StackPanel m3:MaterialText.Style="{m3:TextStyle TextOptions={m3:TextOptions TextRenderingMode=Antialias, TextHintingMode=Light}}">
+    <m3:MaterialTextBlock Text="配送进度" />
+    <TextBlock Text="已到站" />
+</StackPanel>
+```
+
+编译 XAML 不能把原生结构体直接写成资源元素。`{m3:TextOptions}` 构造 Avalonia 的
+`TextOptions`，支持 TextRenderingMode、TextHintingMode 及 BaselinePixelAlignment。
+C# 可直接传入结构体，也可在子项用 `MaterialText.SetTextOptions` 覆盖，
+调用 `ClearValue(MaterialText.TextOptionsProperty)` 恢复继承。整个结构是一个样式字段。
+
+TextBlock、TextBox 及 TextPresenter 采用这些设置。无样式时保留各自原生行为。
+指定后，未指定的子选项沿用该控件原来的值。撤销时恢复仍由样式控制的子选项。
+外部直接写入不同值会立即生效，下一次聚合更新时仍以显式聚合字段为准。
+需要稳定局部覆盖时请使用 MaterialText 的附加属性。原生外层若已强制指定绘制选项，
+内层无法越过 Avalonia 的绘制上下文。回退可移除聚合字段，继续使用原生 TextOptions。
+Skiko 的 subpixelPositioning 与 Avalonia 的基线对齐分属不同维度，本库不在两者之间换算。
+固定桌面 `TextStyle.nonAndroid.kt` 的段落平台样式插值保留起点，输入框标签沿用此规则。
+
 ### 文字样式边界
 
 本层提供 TextStyle 的选择、合并、角色查找和 Avalonia 属性投影，不替换 Avalonia 文本排版器。
-固定 Skiko 的行高计算读取比例与裁剪，不区分 LineHeightStyle.Mode。PlatformTextStyle、字体合成、阴影及文本变换仍未提供聚合入口。
+固定 Skiko 的行高计算读取比例与裁剪，不区分 LineHeightStyle.Mode。平台字形渲染和装饰样式使用上面的原生选项及集合。
+固定桌面 `FontSynthesis.desktop.kt` 直接返回传入字型，
+`SkikoParagraphBuilder.nonAndroid.kt` 的 `toSkTextStyle` 不传递 textGeometricTransform。
+本轮授权保留 Avalonia 的实际字体解析，不增设在该桌面基线中无绘制效果的选项。
+需要改变整个控件的外观时仍可用 RenderTransform，它不属于字形塑形。
 TextWrapping、TextTrimming、MaxLines 继续使用控件自身 API。Rich text 的段内样式仍使用 Avalonia Inline。
 现有 MaterialLabelPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
 
