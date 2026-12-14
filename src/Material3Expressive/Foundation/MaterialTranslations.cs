@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 
@@ -6,6 +7,10 @@ namespace Material3Expressive.Foundation;
 internal sealed class MaterialTranslations
 {
     private readonly Dictionary<string, Dictionary<string, string>> _translations;
+    private static readonly ConcurrentDictionary<string, MaterialTranslations> ComponentTables = new();
+
+    internal static MaterialTranslations ForComponent(string name) =>
+        ComponentTables.GetOrAdd(name, static table => new($"Material3Expressive.Components.{table}.json"));
 
     internal MaterialTranslations(string resourceName)
     {
@@ -16,6 +21,12 @@ internal sealed class MaterialTranslations
     internal string Get(string key, CultureInfo? culture = null, params object[] args)
     {
         culture ??= CultureInfo.CurrentUICulture;
+        var text = Table(culture)[key];
+        return args.Length == 0 ? text : string.Format(culture, text, args);
+    }
+
+    internal IReadOnlyDictionary<string, string> Table(CultureInfo culture)
+    {
         // Fixed Core localeTagChain uses language + region, then language, then English.
         // Scripts do not replace the region (zh-Hant-HK must still resolve zh-HK).
         var language = culture.TwoLetterISOLanguageName.ToLowerInvariant();
@@ -26,7 +37,6 @@ internal sealed class MaterialTranslations
         // per-key fallbacks. SyncDesktopStrings.ps1 checks the component's key set.
         if (region is null || !_translations.TryGetValue($"{language}-{region}", out var table))
             table = _translations.GetValueOrDefault(language) ?? _translations["en"];
-        var text = table[key];
-        return args.Length == 0 ? text : string.Format(culture, text, args);
+        return table;
     }
 }

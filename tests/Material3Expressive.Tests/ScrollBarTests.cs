@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -48,11 +49,15 @@ public sealed class ScrollBarTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void StockContextFlyout_IsReusedAndCallerOverrideSurvives(bool horizontal, bool rtl)
+    [InlineData(false, false, "en-US", "Page Down")]
+    [InlineData(true, false, "en-US", "Page Right")]
+    [InlineData(true, true, "en-US", "Page Right")]
+    [InlineData(false, false, "zh-CN", "向下翻页")]
+    [InlineData(true, true, "zh-Hant-HK", "向右翻頁")]
+    public void StockContextFlyout_IsReusedAndCallerOverrideSurvives(bool horizontal, bool rtl, string locale, string pageLabel)
     {
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
         var bar = Bar(horizontal);
         bar.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         bar.LargeChange = 7;
@@ -63,7 +68,7 @@ public sealed class ScrollBarTests
             var pageId = horizontal ? "PageRight" : "PageDown";
             OpenAt(bar, .25);
             Assert.Same(bar, menu.Target);
-            Assert.Equal(horizontal ? "Page Right" : "Page Down", Item(pageId).Header);
+            Assert.Equal(pageLabel, Item(pageId).Header);
             Assert.Equal(3, menu.Items.OfType<Separator>().Count());
             Activate(pageId);
             Assert.Equal(7, bar.Value);
@@ -85,7 +90,7 @@ public sealed class ScrollBarTests
             Assert.Equal(11, other.Value); Assert.Equal(7, bar.Value);
 
             OpenAt(bar, .25);
-            Assert.Equal(horizontal ? "Page Right" : "Page Down", Item(pageId).Header);
+            Assert.Equal(pageLabel, Item(pageId).Header);
             Activate("ScrollHere");
             Assert.Equal(18.75, bar.Value, 4);
             OpenAt(bar, .25);
@@ -130,7 +135,7 @@ public sealed class ScrollBarTests
 
             void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
         }
-        finally { window.Close(); }
+        finally { window.Close(); CultureInfo.CurrentUICulture = previous; }
     }
 
     [AvaloniaTheory]

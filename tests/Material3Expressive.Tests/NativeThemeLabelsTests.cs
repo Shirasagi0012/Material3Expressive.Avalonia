@@ -3,6 +3,10 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
+using Avalonia.Controls.Primitives;
+using Avalonia.Dialogs;
+using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Xunit;
@@ -49,6 +53,48 @@ public class NativeThemeLabelsTests
                 Assert.Equal(close, Name(button));
                 AutomationProperties.SetName(button, "Dismiss this item");
                 Assert.Equal("Dismiss this item", Name(button));
+            }
+            finally { window.Close(); }
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en-US", "Page Down", "Page Right", "Position", "File name", "{0} already exists. Do you want to replace it?")]
+    [InlineData("zh-CN", "向下翻页", "向右翻页", "位置", "文件名", "“{0}”已存在。是否替换？")]
+    [InlineData("de-DE", "Bild ab", "Seite nach rechts", "Position", "Dateiname", "„{0}“ ist bereits vorhanden. Möchten Sie die Datei ersetzen?")]
+    public void NativeDynamicResourcesFollowTheThemeAndPreserveScopedOverrides(
+        string locale, string down, string right, string position, string file, string prompt)
+    {
+        using var clock = new MotionTestClockScope();
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+        try
+        {
+            var bar = new ScrollBar { Orientation = Orientation.Vertical, Height = 120, Maximum = 90, ViewportSize = 10 };
+            var confirm = new ManagedFileChooserOverwritePrompt { FileName = "invoice{1}.txt" };
+            var window = DialogTests.Show(new StackPanel { Children = { bar, confirm } }, height: 400);
+            try
+            {
+                Assert.Equal(file, window.FindResource("StringManagedFileChooserFileNamePlaceholder"));
+                var message = Assert.IsType<TextBlock>(Part(confirm, "Message"));
+                Assert.Equal(string.Format(prompt, confirm.FileName), message.Text);
+                confirm.FileName = "b.txt";
+                Assert.Equal(string.Format(prompt, "b.txt"), message.Text);
+                const string key = "StringManagedFileChooserOverwritePromptFileAlreadyExistsText";
+                confirm.Resources[key] = "Replace <{0}>?";
+                Assert.Equal("Replace <b.txt>?", message.Text);
+                confirm.Resources.Remove(key);
+                Assert.Equal(string.Format(prompt, "b.txt"), message.Text);
+
+                Assert.Equal(position, AutomationProperties.GetName(Part(bar, "PART_Thumb")));
+                Assert.Equal(down, AutomationProperties.GetName(Part(bar, "PART_PageDownButton")));
+                bar.Resources["StringScrollBarPageDown"] = "Jump";
+                Assert.Equal("Jump", AutomationProperties.GetName(Part(bar, "PART_PageDownButton")));
+                bar.Orientation = Orientation.Horizontal;
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(right, AutomationProperties.GetName(Part(bar, "PART_PageDownButton")));
             }
             finally { window.Close(); }
         }

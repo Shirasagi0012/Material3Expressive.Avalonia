@@ -42,6 +42,8 @@ hover 检查 owner 而非仅 Thumb；拖动离轨保持高亮，到原生释放�
 颜色中断从当前值继续，模板替换、卸载、配置改变必须清理或更新作用域和订阅，不能影响原生绑定。
 两轴各自共享 Material 的 MenuFlyout。原生命令绑定到当前打开目标的 ScrollBar，重开或切换目标时重新解析。
 `StringScrollBar*` 动态资源同样从当前目标解析，应用可按作用域覆盖文案。
+本轮授权将原来重复的翻页辅助名称与菜单条目指向同一资源。英文大小写沿用菜单，方向由原生横竖模板选择。
+[ScrollBarAutomation.json](ScrollBarAutomation.json) 的键沿用 Avalonia 12.1.5 名称，并为滑块位置补充 `StringScrollBarPosition`。
 
 ### Material3 只读指示
 

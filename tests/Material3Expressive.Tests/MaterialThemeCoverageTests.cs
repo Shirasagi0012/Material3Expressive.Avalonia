@@ -72,7 +72,7 @@ public sealed class MaterialThemeCoverageTests
             foreach (var suffix in new[]
                      {
                          "ScrollHere", "Top", "Bottom", "PageUp", "PageDown", "ScrollUp", "ScrollDown",
-                         "LeftEdge", "RightEdge", "PageLeft", "PageRight", "ScrollLeft", "ScrollRight",
+                         "LeftEdge", "RightEdge", "PageLeft", "PageRight", "ScrollLeft", "ScrollRight", "Position",
                      })
                 Assert.False(string.IsNullOrWhiteSpace(Resolve<string>("StringScrollBar" + suffix)), suffix);
             foreach (var suffix in new[]

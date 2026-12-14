@@ -299,7 +299,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   这让原生列表在打开时完整显示远离初始视口的预选行，与 12.1.5 的 Fluent 对照一致。
 - 路径、筛选器、隐藏文件、文件名和确认动作绑定原生 ViewModel。列头和列表行共用列宽，
   由 Material 列表、输入框、选择框及按钮主题呈现。文件大小复用 Avalonia 的格式转换器。
-  `StringManagedFileChooser…` 使用动态资源，应用可以替换默认英文。
+  本轮授权将 `StringManagedFileChooser…` 的默认英文迁入 [FileChooserAutomation.json](FileChooserAutomation.json)。
+  原有资源键保持动态查找。应用仍可替换，文件名仅传入格式参数，不能成为格式模板。
 - Avalonia 创建的选择器窗口与应用窗口一样按需取得动画环境。模板使用普通 Border，不负责探测或初始化时钟。
 - 托管提供者创建居中的原生 `Flyout`。它提供 Material 浮层表面，确认控件呈现实际文件名，
   通过原生确认和取消命令完成交互，并保留 `IsDefault` 与 `IsCancel`。

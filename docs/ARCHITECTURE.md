@@ -65,6 +65,9 @@ Desktop UI 的 platform。统一识别转义语言名及 printf 参数。
 只共享原表，不缓存首次查询的语言或某个窗口的实例。已创建的静态菜单需重建主题才会切换语言。
 原生控件本身没有对应 Material3 角色时，面向用户和辅助技术的本地措辞放在本组件的 `*Automation.json`。
 这些词不参与 Core 同步，也不要求其他组件同时增加相同键。需要为某一语言提供完整的一组键，缺少语言时使用英文。
+需要继续支持原生 `DynamicResource` 键时，使用 `ThemeTextResources` 作为该组件的资源字典。
+表的键就是既有的资源名。实例化时复制当前语言的词条，保留应用、窗口、控件的局部覆盖能力。
+[MaterialTranslationTests](../tests/Material3Expressive.Tests/MaterialTranslationTests.cs) 按嵌入资源发现本地表，核对键集、空值与格式参数个数。
 日期历法数据的维护方法另见 [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md)。
 
 ## Token 与主题资源系统
