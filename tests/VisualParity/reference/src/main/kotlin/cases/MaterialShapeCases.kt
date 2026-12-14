@@ -62,11 +62,12 @@ class MaterialShapeCases {
                                 "zero" -> CutCornerShape(0.dp)
                                 "asymmetric" -> CutCornerShape(if(changed) CornerSize(75) else CornerSize(40.dp),CornerSize(8.dp),CornerSize(24.dp),CornerSize(48.dp))
                                 "percent" -> CutCornerShape(50)
-                                "concave","offset","curve","hole" -> object:Shape {
+                                "concave","offset","oversized","curve","hole" -> object:Shape {
                                     override fun createOutline(size:androidx.compose.ui.geometry.Size,layoutDirection:LayoutDirection,density:Density):Outline {
                                         val path=Path().apply {
                                             when(c.shape) {
                                                 "offset" -> { moveTo(8f,4f);lineTo(108f,4f);lineTo(108f,52f);lineTo(8f,52f);close() }
+                                                "oversized" -> { moveTo(8f,-16f);lineTo(112f,-16f);lineTo(112f,80f);lineTo(8f,80f);close() }
                                                 "curve" -> { moveTo(0f,32f);cubicTo(0f,0f,120f,0f,120f,32f);cubicTo(120f,64f,0f,64f,0f,32f);close() }
                                                 "hole" -> { fillType=PathFillType.EvenOdd;moveTo(0f,0f);lineTo(120f,0f);lineTo(120f,64f);lineTo(0f,64f);close()
                                                     moveTo(40f,20f);lineTo(80f,20f);lineTo(80f,44f);lineTo(40f,44f);close() }

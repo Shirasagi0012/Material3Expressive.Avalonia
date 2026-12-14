@@ -43,7 +43,7 @@ public sealed class DateCellColorCases
             host.AdvanceTo(t);
             if (kind == "year" && t == 480000)
             {
-                var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+                var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Activate to change the year");
                 ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(toggle)!).Invoke();
                 writer.Record(t, "input", "open year selection");
             }

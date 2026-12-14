@@ -1,8 +1,8 @@
 # ButtonGroup 实现说明
 
 使用方法见 [README](README.md)。默认逻辑依据为 AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，桌面参考为 Compose Multiplatform Core
-`a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`；两端固定 `ButtonGroup.kt` 内容相同。
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`，桌面参考为 Compose Multiplatform Core
+`81dc27113bb08670ce8db88a70bdb2bff2328c06`；两端固定 `ButtonGroup.kt` 内容相同。
 固定版本身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)。
 
 ## 结构与源码依据

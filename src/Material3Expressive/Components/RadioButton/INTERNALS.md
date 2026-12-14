@@ -3,19 +3,17 @@
 ## 1. 上游基线与职责映射
 
 基线身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 `1.5.0-alpha27`）为默认逻辑依据，
-Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0-alpha01`）
-为桌面平台依据。组件源为 [RadioButton.kt（AndroidX）](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/RadioButton.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/RadioButton.kt)，
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 `1.5.0`）为默认逻辑依据，
+Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0`）
+为桌面平台依据。组件源为 [RadioButton.kt（AndroidX）](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/RadioButton.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/RadioButton.kt)，
 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
 
 | 上游职责 / 关键符号 | 本地职责 |
 | --- | --- |
-| 公开 `RadioButton` / `RadioButtonImpl` | [RadioButton.axaml](RadioButton.axaml) 原生主题 |
+| `RadioButton` / `RadioButtonImpl` | [RadioButton.axaml](RadioButton.axaml) 原生主题 |
 | `RadioButtonColors`、`RadioButtonDefaults`、`RadioButtonTokens` v0_117 | [RadioButtonAppearance.cs](RadioButtonAppearance.cs)、[RadioButtonTokenSource.cs](RadioButtonTokenSource.cs)、[Token 入口](../../Tokens/MaterialTokens.Comp.RadioButton.cs) |
 | requiredSize、padding 与 minimumInteractiveComponentSize | [SelectionRowLayout.cs](../../Foundation/Interaction/SelectionRowLayout.cs) |
 | dotRadius / color 的 animateAsState 与圆环绘制 | [RadioButtonIndicator.cs](RadioButtonIndicator.cs) |
-
-内部 StyleableRadioButton 不属于此处公开 API 的移植范围。
 
 ## 2. 关键机制与架构契约
 
@@ -60,7 +58,7 @@ Enter 按下激活和四槽颜色 API；状态/组处理先于 Click/Command，�
 `SelectionDisplayLayout` 与 CheckBoxDisplay 共用受限尺寸的居中溢出；两类 Display 的实际状态由父级提供，
 不新增组互斥或回调协议。原生 RadioButton 的输入和组语义维持原决定，无迁移。
 
-另一个已确认视觉适配是消除负半径闪点。固定 Skiko `0.152.0-alpha02` 的 drawCircle 转到 drawOval，
+另一个已确认视觉适配是消除负半径闪点。当时使用的 Skiko `0.152.0-alpha02` 的 drawCircle 转到 drawOval，
 负半径仍可通过排序后椭圆绘出中心点，使取消选择的尾段圆点消失后又闪现。
 维护者选择“修正绘制，消除闪点（推荐）”：仅在最终物理绘制半径
 `dotRadius * scale - strokeWidth / 2 > 0` 时绘制，保留弹簧状态、参数、阈值和时序。

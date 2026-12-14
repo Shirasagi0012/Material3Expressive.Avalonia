@@ -43,7 +43,9 @@ dotnet run --project src/Material3Expressive.Catalog
 
 | 参考 | 本机仓库 | 固定版本字段（`docs/upstream-baseline.json`） |
 | --- | --- | --- |
-| AndroidX：Material3 逻辑的默认依据 | `D:\source\androidx` | `androidx.commit` |
+| AndroidX：Material3 与 Ripple | `D:\source\androidx` | `androidx.commit` |
+| AndroidX：Compose UI、Foundation、Runtime 与 Animation | `D:\source\androidx` | `androidx.composeCommit` |
+| AndroidX：Material3 Adaptive | `D:\source\androidx` | `adaptive.androidxCommit` |
 | Compose Multiplatform Core：桌面实现与可执行参考的源码 | `D:\source\compose-multiplatform-core` | `composeMultiplatformCore.commit` |
 
 按 JSON 中的 commit 读取，不以本地 HEAD 或浮动版本替代。在项目根目录可这样读取 Button：

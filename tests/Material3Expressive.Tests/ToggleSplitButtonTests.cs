@@ -63,7 +63,7 @@ public class ToggleSplitButtonTests
     }
     [AvaloniaTheory]
     [InlineData("xsmall", 32, 12, 8)]
-    [InlineData("small", 40, 12, 6)]
+    [InlineData("small", 40, 12, 8)]
     [InlineData("medium", 56, 16, 12)]
     [InlineData("large", 96, 28, 16)]
     [InlineData("xlarge", 136, 28, 16)]
@@ -80,6 +80,32 @@ public class ToggleSplitButtonTests
         Assert.IsAssignableFrom<IToggleProvider>(peer).Toggle();
         Assert.False(toggle.IsChecked);
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Filled")]
+    [InlineData("Tonal")]
+    [InlineData("Elevated")]
+    [InlineData("Outlined")]
+    public void SmallTogglePressedShapeTracksButtonTokenUntilOverridden(string variant)
+    {
+        using var clock = new MotionTestClockScope();
+        var toggle = new ToggleButton();
+        var window = Show(toggle);
+        try
+        {
+            toggle.Theme = (ControlTheme)window.FindResource($"Material{variant}ToggleButtonTheme")!;
+            window.Resources[Comp.ButtonSmall.PressedContainerShape] = new CornerRadius(11);
+            window.UpdateLayout();
+            Assert.Equal(new CornerRadius(11), Surface(toggle).PressedCornerRadius);
+
+            toggle.Resources[Comp.ToggleButton.SmallPressedShape] = new CornerRadius(6);
+            window.Resources[Comp.ButtonSmall.PressedContainerShape] = new CornerRadius(9);
+            Assert.Equal(new CornerRadius(6), Surface(toggle).PressedCornerRadius);
+            toggle.Resources.Remove(Comp.ToggleButton.SmallPressedShape);
+            Assert.Equal(new CornerRadius(9), Surface(toggle).PressedCornerRadius);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaTheory]

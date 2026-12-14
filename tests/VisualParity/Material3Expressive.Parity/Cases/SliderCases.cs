@@ -69,9 +69,16 @@ public sealed class SliderCases
         yield return Data("dynamic.drag.vertical.reverse", new("vertical", TopToBottom: false, Action: "drag"));
         yield return Data("dynamic.range.start-crossing", new("range", Value: 0.25f, Action: "cross-start"));
         yield return Data("dynamic.range.end-crossing", new("range", Value: 0.25f, Action: "cross-end"));
+        // Pressing away from a collapsed pair still exercises the local direction rule.
         yield return Data("dynamic.range.coincident", new("range", Value: 0.5f, End: 0.5f, Action: "drag"));
-        // Keep the real pinned Compose component: direction-selected start drags
-        // intentionally differ after the maintainer-approved overlap improvement.
+        yield return Data("dynamic.range.integer-ticks", new("range", 13, Value: 2, End: 16, Minimum: 2, Maximum: 16, Action: "drag"));
+        foreach (var rtl in new[] { false, true })
+        {
+            var direction = rtl ? "rtl" : "ltr";
+            // The two raw positions differ by 0.1104 DIP, within mouse slop even at 4x.
+            yield return Data($"dynamic.range.near.{direction}", new("range", Value: .5f, End: .5004f, Rtl: rtl, Action: "coincident-end"));
+            yield return Data($"dynamic.range.merge-tap.{direction}", new("range", Value: .5f, End: .8f, Rtl: rtl, Action: "merge-tap"));
+        }
         foreach (var rtl in new[] { false, true })
         foreach (var steps in new[] { 0, 3 })
         foreach (var end in new[] { "start", "end" })
@@ -268,12 +275,12 @@ public sealed class SliderCases
             return;
         }
         if (c.Action == "cross-end") (a, b) = (b, a);
-        if (c.Action.StartsWith("coincident-", StringComparison.Ordinal))
+        if (c.Action.StartsWith("coincident-", StringComparison.Ordinal) || c.Action == "merge-tap")
         {
             var direction = (c.Action.StartsWith("coincident-start", StringComparison.Ordinal) ? -1 : 1) * (c.Rtl ? -1 : 1);
             var thumb = Part("PART_StartThumb").Child!;
             a = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), host.Window)!.Value;
-            b = new Point(a.X + direction * 74, a.Y);
+            b = new Point(a.X + direction * (c.Action == "merge-tap" ? 132 : 74), a.Y);
         }
         Event(1000, "move", a); Event(2000, "down", a); Sample("pressed");
         if (c.Action is not ("tap" or "release-jump") && !c.Action.EndsWith("-release", StringComparison.Ordinal)) { Event(16000, "move", c.Action == "vertical-cancel" ? new(a.X, a.Y + 40) : b); Sample("moved"); }
@@ -281,6 +288,13 @@ public sealed class SliderCases
         if (c.Action == "disable") { host.AdvanceTo(17000); control.IsEnabled = false; host.Draw(); host.Frame(17000); Sample("disabled"); }
         Event(32000, "up", c.Action == "tap" ? a : b); Sample("released");
         host.Frame(48000); Sample("late");
+        if (c.Action == "merge-tap")
+        {
+            // Tap between the merged thumbs and the previous raw drag position.
+            var tap = a + new Vector(c.Rtl ? -108 : 108, 0);
+            Event(64000, "move", tap); Event(65000, "down", tap); Sample("second-press");
+            Event(80000, "up", tap); Sample("second-release");
+        }
     }
     private static SliderColors Palette() => new(Color.Parse("#126E60"), Color.Parse("#126E60"), Color.Parse("#B2E6D6"), Color.Parse("#B2E6D6"), Color.Parse("#126E60"),
         Color.Parse("#50365A80"), Color.Parse("#50365A80"), Color.Parse("#20456789"), Color.Parse("#20456789"), Color.Parse("#50365A80"));

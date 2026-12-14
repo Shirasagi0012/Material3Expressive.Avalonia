@@ -35,11 +35,14 @@ internal static class SliderMath
     internal static float Snap(float value, float[] ticks, float minimum, float maximum)
     {
         if (ticks.Length == 0) return value;
-        var best = Lerp(minimum, maximum, ticks[0]);
-        var distance = MathF.Abs(best - value);
-        foreach (var tick in ticks.Skip(1))
+        // snapValueToTick derives each value from its index in double precision.
+        // Interpolating pre-rounded float fractions can miss exact integer ticks.
+        var totalSteps = ticks.Length - 1;
+        var best = value;
+        var distance = float.PositiveInfinity;
+        for (var i = 0; i < ticks.Length; i++)
         {
-            var candidate = Lerp(minimum, maximum, tick);
+            var candidate = (float)(minimum + ((double)maximum - minimum) * i / totalSteps);
             var nextDistance = MathF.Abs(candidate - value);
             if (nextDistance < distance) { best = candidate; distance = nextDistance; }
         }
@@ -149,7 +152,7 @@ public sealed class RangeSliderState : AvaloniaObject
     {
         var newMax = MathF.Max(TotalWidth - EndThumbWidth / 2, 0);
         var newMin = MathF.Min(StartThumbWidth / 2, newMax);
-        if (!IsDragging && (MinPx != newMin || MaxPx != newMax || ActiveRangeStart != ActiveRangeEnd))
+        if (!IsDragging)
         {
             MinPx = newMin; MaxPx = newMax;
             RawOffsetStart = SliderMath.Scale(Minimum, Maximum, ActiveRangeStart, MinPx, MaxPx);
@@ -158,24 +161,23 @@ public sealed class RangeSliderState : AvaloniaObject
     }
     internal void Drag(bool start, float offset)
     {
-        float offsetStart, offsetEnd;
+        SliderRange value;
         if (start)
         {
             RawOffsetStart += offset;
             RawOffsetEnd = SliderMath.Scale(Minimum, Maximum, ActiveRangeEnd, MinPx, MaxPx);
-            offsetEnd = RawOffsetEnd;
-            offsetStart = MathF.Min(SliderMath.Snap(Math.Clamp(RawOffsetStart, MinPx, offsetEnd), TickFractions, MinPx, MaxPx), offsetEnd);
+            var offsetStart = Math.Clamp(RawOffsetStart, MinPx, RawOffsetEnd);
+            var userStart = SliderMath.Snap(SliderMath.Scale(MinPx, MaxPx, offsetStart, Minimum, Maximum), TickFractions, Minimum, Maximum);
+            value = new(MathF.Min(userStart, ActiveRangeEnd), ActiveRangeEnd);
         }
         else
         {
             RawOffsetEnd += offset;
             RawOffsetStart = SliderMath.Scale(Minimum, Maximum, ActiveRangeStart, MinPx, MaxPx);
-            offsetStart = RawOffsetStart;
-            offsetEnd = MathF.Max(SliderMath.Snap(Math.Clamp(RawOffsetEnd, offsetStart, MaxPx), TickFractions, MinPx, MaxPx), offsetStart);
+            var offsetEnd = Math.Clamp(RawOffsetEnd, RawOffsetStart, MaxPx);
+            var userEnd = SliderMath.Snap(SliderMath.Scale(MinPx, MaxPx, offsetEnd, Minimum, Maximum), TickFractions, Minimum, Maximum);
+            value = new(ActiveRangeStart, MathF.Max(userEnd, ActiveRangeStart));
         }
-        var scaledStart = SliderMath.Scale(MinPx, MaxPx, offsetStart, Minimum, Maximum);
-        var scaledEnd = SliderMath.Scale(MinPx, MaxPx, offsetEnd, Minimum, Maximum);
-        var value = start ? new SliderRange(MathF.Min(scaledStart, scaledEnd), scaledEnd) : new SliderRange(scaledStart, MathF.Max(scaledStart, scaledEnd));
         if (value != new SliderRange(ActiveRangeStart, ActiveRangeEnd)) Change(value);
     }
     internal bool SetProgress(bool start, float target)

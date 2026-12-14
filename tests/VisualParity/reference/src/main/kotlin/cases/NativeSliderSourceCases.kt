@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.PlatformContext
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -19,15 +21,23 @@ class NativeSliderSourceCases {
     @ParityScenario("feedback") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<NativeSliderSourceConfig>();val slider=Probe();val label=Probe()
         var source by mutableStateOf(MutableInteractionSource());var enabled by mutableStateOf(true)
-        val state=SliderState(.25f);state.onValueChange={state.value=it}
-        ComposeHost(writer,360,360).use { host ->
+        val state=SliderState(.25f)
+        // ComposeSceneMediator.desktop.kt supplies 18 dp in pixels. PlatformContext.Empty
+        // fixes the slop at 18 px, which changes the first drag delta at 4x.
+        val empty=PlatformContext.Empty()
+        val desktop=object:PlatformContext by empty {
+            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
+                override val touchSlop=18f*ComposeHost.RenderScale
+            }
+        }
+        ComposeHost(writer,360,360,desktop).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     CompositionLocalProvider(LocalRippleThemeConfiguration provides RippleDefaults.InsetFocusRingThemeConfiguration) {
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                             Label(interactionSource=source,label={Box(label.modifier().size(40.dp,24.dp).background(Color.Blue))}) {
-                                if(c.vertical) VerticalSlider(state=state,modifier=slider.modifier().size(48.dp,240.dp),topToBottom=false,enabled=enabled,interactionSource=source)
-                                else Slider(state=state,modifier=slider.modifier().size(240.dp,48.dp),enabled=enabled,interactionSource=source)
+                                if(c.vertical) VerticalSlider(state=state,onValueChange={state.value=it},modifier=slider.modifier().size(48.dp,240.dp),topToBottom=false,enabled=enabled,interactionSource=source)
+                                else Slider(state=state,onValueChange={state.value=it},modifier=slider.modifier().size(240.dp,48.dp),enabled=enabled,interactionSource=source)
                             }
                         }
                     }

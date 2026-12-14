@@ -16,9 +16,18 @@ fun main(args: Array<String>) {
     require(worker || args.size in 3..4 && (args.size == 3 || args[3] == "--extra-images"))
     val root = File(if (worker) args[1] else args[2])
     val baseline = json.parseToJsonElement(File(root, "docs/upstream-baseline.json").readText()).jsonObject
-    check(baseline.getValue("composeMultiplatformCore").jsonObject.getValue("version").jsonPrimitive.content == "1.13.0-alpha01" &&
-        baseline.getValue("composeMultiplatformCore").jsonObject.getValue("commit").jsonPrimitive.content == "a9e47e8aa04c95cfe572ab4297c770f3cbfb234e" &&
-        baseline.getValue("androidx").jsonObject.getValue("commit").jsonPrimitive.content == "f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea") { "Producer source/version baseline differs." }
+    val core = baseline.getValue("composeMultiplatformCore").jsonObject
+    val androidx = baseline.getValue("androidx").jsonObject
+    val adaptive = baseline.getValue("adaptive").jsonObject
+    check(
+        baseline.getValue("schemaVersion").jsonPrimitive.int == 2 &&
+            core.getValue("version").jsonPrimitive.content == "1.13.0" &&
+            core.getValue("commit").jsonPrimitive.content == "81dc27113bb08670ce8db88a70bdb2bff2328c06" &&
+            androidx.getValue("commit").jsonPrimitive.content == "919e948eaa351c590e7e6fc89d4014fad7a6e78c" &&
+            androidx.getValue("composeCommit").jsonPrimitive.content == "ac6d2ce3d991b07d9b981d616bddc6d3ab461eab" &&
+            adaptive.getValue("androidxCommit").jsonPrimitive.content == "988ac9734e8223273eb7f186ee1639ee68deb025" &&
+            adaptive.getValue("version").jsonPrimitive.content == "1.4.0-alpha01"
+    ) { "Producer source/version baseline differs." }
     val runner = ScenarioDiscovery.artifact
     val dependencyLock = if (System.getProperty("os.name") == "Linux") "gradle-linux-x64.lockfile" else "gradle.lockfile"
     val environment = mapOf("platform" to System.getProperty("os.name").lowercase().let { if (it.contains("windows")) "windows" else it },
@@ -27,7 +36,8 @@ fun main(args: Array<String>) {
         "fontSha256" to hash(File(root, "modules/MaterialTypography.Roboto/Assets/Roboto-Regular.ttf")),
         "fontMediumSha256" to hash(File(root, "modules/MaterialTypography.Roboto/Assets/Roboto-Medium.ttf")),
         "fontBoldSha256" to hash(File(root, "modules/MaterialTypography.Roboto/Assets/Roboto-Bold.ttf")),
-        "compose" to "1.13.0-alpha01", "jdk" to System.getProperty("java.version"), "coroutineTimeResolution" to "1ms",
+        "compose" to core.getValue("version").jsonPrimitive.content,
+        "adaptive" to adaptive.getValue("version").jsonPrimitive.content, "jdk" to System.getProperty("java.version"), "coroutineTimeResolution" to "1ms",
         "coroutineTimeoutClock" to "host-test-scheduler",
         "dependencyLockSha256" to hash(File(root, "tests/VisualParity/reference/$dependencyLock")),
         "verificationMetadataSha256" to hash(File(root, "tests/VisualParity/reference/gradle/verification-metadata.xml")),

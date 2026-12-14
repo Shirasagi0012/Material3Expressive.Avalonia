@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 
 namespace Material3Expressive.Components;
 
@@ -9,6 +10,9 @@ namespace Material3Expressive.Components;
 // All values are live Token bindings. Native IsSelected is navigation/hover, not selection.
 internal sealed class MenuColorConverter : IMultiValueConverter
 {
+    // MenuDefaults.itemColors uses transparent black. Avalonia's Transparent is transparent white.
+    public static IBrush TransparentContainer { get; } = new ImmutableSolidColorBrush(default(Color));
+
     public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {
         object? result;

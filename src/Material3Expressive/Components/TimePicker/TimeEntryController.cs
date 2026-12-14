@@ -1,4 +1,4 @@
-// Portions translated from AndroidX TimePicker.kt (f3ed195f0c9e).
+// Portions translated from AndroidX TimePicker.kt (919e948eaa35).
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 
 using System.ComponentModel;
@@ -235,14 +235,6 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 Margin = default
             };
 
-            var display = new StackPanel {
-                Orientation = _horizontal
-                    ? Orientation.Vertical
-                    : Orientation.Horizontal,
-
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
             var numbers = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.LeftToRight };
             // TimeScrollImpl's Row keeps the outer direction; its fields override only
             // their contents to LTR. Do not force the row's child order to LTR as well.
@@ -271,18 +263,33 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                     : Comp.TimePicker.TimeSelectorContainerWidth
             };
             if (kind == TimeEntryKind.Dial)
-                BindDimension(main, StackPanel.SpacingProperty, Vibrant && _horizontal ? Comp.TimePicker.VibrantHorizontalLayoutSpacing : Comp.TimePicker.LayoutSpacing);
+                BindDimension(main, StackPanel.SpacingProperty, !Vibrant ? Comp.TimePicker.LayoutSpacing
+                    : _horizontal ? Comp.TimePicker.VibrantHorizontalLayoutSpacing : Comp.TimePicker.VibrantVerticalLayoutSpacing);
             if (Vibrant)
                 BindDimension(main, Control.MarginProperty, x => new Thickness(x[0]), kind switch {
                     TimeEntryKind.Scroll => Comp.TimeScroll.Margin,
                     TimeEntryKind.Input => Comp.TimeInput.VibrantMargin,
                     _ => _horizontal ? Comp.TimePicker.VibrantHorizontalMargin : Comp.TimePicker.VibrantVerticalMargin
                 });
-            BindDimension(display, StackPanel.SpacingProperty, kind switch {
-                TimeEntryKind.Scroll => Comp.TimeScroll.DisplaySpacing,
-                TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantDisplaySpacing : Comp.TimeInput.DisplaySpacing,
-                _ => _horizontal ? Comp.TimePicker.HorizontalDisplaySpacing : Vibrant ? Comp.TimePicker.VibrantDisplaySpacing : Comp.TimePicker.DisplaySpacing
-            });
+            Panel display;
+            if (sideControls)
+            {
+                // Row measures the numbers first and passes the remaining width
+                // to SideControlColumn. A horizontal StackPanel would pass infinity.
+                display = new DockPanel();
+                BindDimension(display, DockPanel.HorizontalSpacingProperty, Comp.TimePicker.SideControlSpacing);
+            }
+            else
+            {
+                display = new StackPanel { Orientation = _horizontal ? Orientation.Vertical : Orientation.Horizontal };
+                BindDimension(display, StackPanel.SpacingProperty, kind switch {
+                    TimeEntryKind.Scroll => Comp.TimeScroll.DisplaySpacing,
+                    TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantDisplaySpacing : Comp.TimeInput.DisplaySpacing,
+                    _ => _horizontal ? Comp.TimePicker.HorizontalDisplaySpacing : Vibrant ? Comp.TimePicker.VibrantDisplaySpacing : Comp.TimePicker.DisplaySpacing
+                });
+            }
+            display.VerticalAlignment = VerticalAlignment.Center;
+            display.HorizontalAlignment = HorizontalAlignment.Center;
             for (int i = 0; i < 2; i++)
             {
                 int index = i;
@@ -293,7 +300,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                         BuildInputColumn(column, index, width, fieldHeight);
                         break;
                     case TimeEntryKind.Scroll:
-                        BuildScrollColumn(column, index, width, fieldHeight);
+                        BuildScrollColumn(column, index, width, fieldHeight, sideControls);
                         break;
                     case TimeEntryKind.Dial:
                     default:
@@ -350,14 +357,14 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             if (sideControls)
             {
                 var side = new TimeSideControlLayout { VerticalAlignment = VerticalAlignment.Top };
-                BindDimension(side, Control.HeightProperty, fieldHeight);
+                BindDimension(side, Control.HeightProperty, Comp.TimePicker.SideControlHeight);
                 if (!Is24Hour)
                     for (int i = 0; i < 2; i++)
                     {
                         int period = i;
                         var button = new TimePeriodButton {
                             Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
-                            MinWidth = 0
+                            MinWidth = 0, Padding = new Thickness(4, 0)
                         };
                         button.Classes.Add("side-control");
                         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
@@ -418,7 +425,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 _clock = new ClockFace(this) { Margin = default };
                 BindDimension(_clock, Control.WidthProperty, Comp.TimePicker.ClockDialContainerSize);
                 BindDimension(_clock, Control.HeightProperty, Comp.TimePicker.ClockDialContainerSize);
-                if (!_horizontal)
+                if (!_horizontal && !Vibrant)
                     BindDimension(_clock, Control.MarginProperty, x => new Thickness(0, 0, 0, x[0]), Comp.TimePicker.ClockDialBottomSpacing);
                 _clock.Classes.Set("vibrant", Vibrant);
                 main.Children.Add(_clock);

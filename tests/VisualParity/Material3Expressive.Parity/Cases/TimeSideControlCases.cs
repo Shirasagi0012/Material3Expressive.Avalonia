@@ -11,11 +11,12 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using TimePicker = Material3Expressive.Components.TimePicker;
+using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
 public sealed record TimeSideControlConfig(string Kind = "input", bool Clock24 = false,
-    bool Rtl = false, bool Dark = false, bool TemplateOnly = false, string Action = "none");
+    bool Rtl = false, bool Dark = false, bool TemplateOnly = false, string Action = "none", int ToggleWidth = 24);
 
 [ParitySuite("time-picker-side-control")]
 public sealed class TimeSideControlCases
@@ -29,6 +30,7 @@ public sealed class TimeSideControlCases
             foreach (var dark in new[] { false, true })
                 yield return new($"static.{kind}.{(clock24 ? "24h" : "12h")}.{(rtl ? "rtl" : "ltr")}.{(dark ? "dark" : "light")}",
                     "uncontained time side controls", new(kind, clock24, rtl, dark));
+            yield return new($"static.{kind}.wide-toggle", "side control expands to the widest item", new(kind, ToggleWidth: 88));
             yield return new($"static.{kind}.template-only", "template-only mode toggle", new(kind, TemplateOnly: true));
             yield return new($"dynamic.{kind}.clock-format", "retain mode control across clock-format changes", new(kind, Action: "clock-format"));
             foreach (var action in new[] { "press", "edge", "touch-press", "touch-edge", "remove" })
@@ -47,12 +49,18 @@ public sealed class TimeSideControlCases
         // probe local instead of enabling private framework APIs for the whole runner.
         using var touch = Activator.CreateInstance<TouchDevice>();
         CaseDefaults.SetThemeColors(host, c.Dark);
+        // Match the remaining ColorLightTokens / ColorDarkTokens roles consumed by
+        // the time fields and AM/PM toggle. Do not mix the generated app palette in.
+        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(c.Dark ? "#4F378B" : "#EADDFF");
+        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(c.Dark ? "#EADDFF" : "#21005D");
+        host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Color.Parse(c.Dark ? "#0F0D13" : "#FFFFFF");
+        host.Window.Resources[Sys.Color.Outline] = Color.Parse(c.Dark ? "#938F99" : "#79747E");
         TemplatedControl picker = c.Kind == "input" ? new TimeInput() : new TimeScroll();
         picker.SetValue(TimePicker.SelectedTimeProperty, new TimeOnly(2, 30));
         picker.SetValue(TimePicker.Is24HourProperty, c.Clock24);
         picker.SetValue(TimePicker.VariantProperty, TimePickerVariant.Vibrant);
         picker.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        Control Toggle() => new Border { Width = 24, Height = 24, Background = Brushes.Magenta };
+        Control Toggle() => new Border { Width = c.ToggleWidth, Height = 24, Background = Brushes.Magenta };
         if (c.TemplateOnly)
             picker.SetValue(TimePicker.ToggleTemplateProperty, new FuncDataTemplate<object?>((_, _) => Toggle()));
         else picker.SetValue(TimePicker.ToggleProperty, Toggle());
@@ -92,7 +100,8 @@ public sealed class TimeSideControlCases
             host.AdvanceWithFrames(time);
             var button = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
-            var point = surface.TranslatePoint(new Point(c.Action.EndsWith("edge") ? -3 : 20, 20), host.Window)!.Value;
+            var point = surface.TranslatePoint(new Point(c.Action.EndsWith("edge") ? -3 : surface.Bounds.Width / 2,
+                surface.Bounds.Height / 2), host.Window)!.Value;
             if (c.Action.StartsWith("touch-"))
             {
                 var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance

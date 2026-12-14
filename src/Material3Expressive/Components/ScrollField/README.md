@@ -9,7 +9,7 @@
 ```xml
 <m3:ScrollField xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
                 x:Name="Amount" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                Width="120" Height="200" AutomationProperties.Name="数量，零到五十九" />
+                Width="120" Height="120" AutomationProperties.Name="数量，零到五十九" />
 ```
 
 ```csharp
@@ -41,7 +41,7 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 
 ## 内容槽与定制
 
-`ItemTemplate` 接收 `ScrollFieldItem`，其中 `Index` 为选项索引，`IsSelected` 为当前选中状态。模板不必使用数字，可显示单位或业务内容。
+`ItemTemplate` 接收 `ScrollFieldItem`，其中 `Index` 为选项索引，`IsSelected` 为当前选中状态，`IsEnabled` 反映字段及其父级是否可用。模板不必使用数字，可显示单位或业务内容。
 
 ```xml
 <m3:ScrollField State="{Binding UnitState}" Height="200" Width="160"
@@ -56,7 +56,9 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 
 自定义内容应同步设置 `OptionDescription = index => ...`，使辅助技术读出的选项与画面一致。
 `Background`、`CornerRadius`、`SelectedContentColor` 和 `UnselectedContentColor` 可覆盖默认外观。
-`InteractionSource` 提供字段的成对焦点事件；项目点击反馈由各项目独立处理。
+`IsEnabled="False"` 时，字段不接收点击、滚轮、拖动或按键，仍可通过状态更新选项。禁用外观可用
+`DisabledBackground`、`DisabledSelectedContentColor` 和 `DisabledUnselectedContentColor` 覆盖。
+`InteractionSource` 提供字段的成对焦点事件，键盘焦点沿字段轮廓显示反馈。项目点击反馈由各项目独立处理。
 
 `ScrollFieldNumber` 是可独立复用的默认数字项目。`IsSelected` 切换字重并驱动字号与颜色过渡。
 `Index` 是显示数值，可以与选项索引不同，例如模板可以把索引转换为年份。默认使用当前 Culture 的数字符号，不分组，至少两位。
@@ -68,7 +70,8 @@ Catalog 的 Save position 和 Restore position 可在动画途中使用。
 
 ## 使用限制与注意事项
 
-高度必须有限，200 DIP 可完整显示约三项；项目高度可通过 `Comp.ScrollField.ItemHeight` 资源调整。
+高度必须有限。推荐 120 DIP，此时选中项上下各露出一部分相邻项。相邻项中心默认相距 52 DIP，
+可通过 `Comp.ScrollField.ItemHeight` 调整。高于一格的内容居中显示，可覆盖相邻项，点击区域仍是一格。
 同一状态每次只能挂载一个字段。可以在窗口显示前请求导航并传入取消令牌；等待和完成规则见 [ScrollFieldState](ScrollFieldState.cs)。
 
 ```csharp

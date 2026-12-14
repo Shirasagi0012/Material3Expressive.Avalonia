@@ -236,8 +236,9 @@ internal sealed class DateMonthStrip : Panel
     {
         // Core Scrollable excludes mouse-button dragging. Trackpads enter through wheel events.
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || !IsEffectivelyEnabled) return;
-        _pointer = e.Pointer; _down = _last = e.GetPosition(null);
-        _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.X * Density);
+        if (TopLevel.GetTopLevel(this) is not { } root) return;
+        _pointer = e.Pointer; _down = _last = e.GetPosition(root);
+        _velocity.Begin(e.Timestamp, (float)_down.X * Density, root.PointToScreen(default).X);
         if (IsScrollInProgress) StartDrag(e);
     }
     private void StartDrag(PointerEventArgs e)
@@ -247,15 +248,15 @@ internal sealed class DateMonthStrip : Panel
     }
     private void Move(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || !IsEffectivelyEnabled) return;
-        var point = e.GetPosition(null);
+        if (_pointer != e.Pointer || !IsEffectivelyEnabled || TopLevel.GetTopLevel(this) is not { } root) return;
+        var point = e.GetPosition(root);
+        _velocity.Move(e.Timestamp, (float)point.X * Density, root.PointToScreen(default).X);
         var total = point.X - _down.X;
         if (!_dragging && Math.Abs(total) <= 18) return;
         if (!_dragging)
         {
             StartDrag(e); _last = new Point(_down.X + Math.Sign(total) * 18, _down.Y);
         }
-        _velocity.Add(e.Timestamp, (float)point.X * Density);
         Consume((float)(_last.X - point.X) * Density * Direction);
         _last = point; e.Handled = true;
     }

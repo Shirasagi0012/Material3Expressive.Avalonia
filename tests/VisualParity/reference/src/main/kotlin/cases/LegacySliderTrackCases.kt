@@ -40,12 +40,21 @@ class LegacySliderTrackCases {
                             disabledInactiveTrackColor=Color(0xFFCCCCCC),disabledInactiveTickColor=Color(0xFF555555)) else SliderDefaults.colors()
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                             if(attached) when(c.mode) {
-                                "native" -> Slider(value=nativeValue,onValueChange={nativeValue=it},modifier=Modifier.width(180.dp),
-                                    enabled=enabled,colors=colors,steps=c.steps,
-                                    track={SliderDefaults.Track(SliderPositions(0f..nativeValue,ticks),probe.modifier(),colors,enabled)})
-                                "range" -> RangeSlider(value=start..end,onValueChange={start=it.start;end=it.endInclusive},
-                                    modifier=Modifier.width(180.dp),enabled=enabled,colors=colors,steps=rangeSteps,
-                                    track={SliderDefaults.Track(SliderPositions(start..end,ticks),probe.modifier(),colors,enabled)})
+                                "native" -> {
+                                    val state=remember { SliderState(nativeValue,c.steps) }
+                                    state.value=nativeValue
+                                    Slider(state=state,onValueChange={nativeValue=it},modifier=Modifier.width(180.dp),
+                                        enabled=enabled,colors=colors,
+                                        track={SliderDefaults.Track(SliderPositions(0f..nativeValue,ticks),probe.modifier(),colors,enabled)})
+                                }
+                                "range" -> {
+                                    val state=remember(rangeSteps) { RangeSliderState(start,end,rangeSteps) }
+                                    state.startValue=start
+                                    state.endValue=end
+                                    RangeSlider(state=state,onValueChange={start=it.start;end=it.endInclusive},
+                                        modifier=Modifier.width(180.dp),enabled=enabled,colors=colors,
+                                        track={SliderDefaults.Track(SliderPositions(start..end,ticks),probe.modifier(),colors,enabled)})
+                                }
                                 else -> SliderDefaults.Track(SliderPositions(start..end,ticks),probe.modifier().width(180.dp),colors,enabled)
                             }
                         }

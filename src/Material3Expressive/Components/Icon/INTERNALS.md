@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-固定 AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`、Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的
+固定 AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`、Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的
 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Icon.kt` 相同。
 测量与对齐来自同提交 `compose/ui/ui/src/commonMain/kotlin/androidx/compose/ui/draw/PainterModifier.kt`。
 

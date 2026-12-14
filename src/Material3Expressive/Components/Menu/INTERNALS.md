@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-固定基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)，AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 与 Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+固定基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)，AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c` 与 Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 Material3 路径为 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`，两端 `Menu.kt` 内容一致。桌面弹层行为另取 Core 的 `Popup.skiko.kt`、`SkikoMenu.skiko.kt`。
 原生顶级 flyout 的生命周期按 Avalonia 12.1.5 `5825bf8c66fba0c11e67c980d8ece6444576bffa` 的 `PopupFlyoutBase`、`MenuFlyoutPresenter` 和 `Popup` 核对。
 
@@ -64,6 +64,8 @@ Baseline 的静态勾也使用非镜像向量，RTL 只改变槽位位置。
 `DropdownMenuGroup` 独立收集 hover，替换源清空列表但保留 remembered bool 至新源任意事件。hasBeenHovered 在下一组合帧观察，同帧 enter / exit 不计为曾悬停。
 原生 hover 的 exit 发往旧源，卸载重置两种记忆。组级反馈仅负责形变。
 普通 Expressive 项目需显式选择 `MaterialExpressiveDropdownMenuItemTheme`。
+普通独立项的 Baseline 与 Expressive Standard 使用 `MenuDefaults.itemColors()` 的默认容器色。
+启用和禁用时均为透明黑 `#00000000`。Avalonia 的 `Transparent` 为透明白，作为颜色动画端点时 RGB 分量不同。
 
 ### 原生菜单与菜单栏
 

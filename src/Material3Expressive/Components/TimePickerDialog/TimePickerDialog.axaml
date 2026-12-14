@@ -16,7 +16,7 @@
             <m3:IconButton x:Name="PART_Button" Command="{TemplateBinding Command}" CommandParameter="{TemplateBinding CommandParameter}"
                            AutomationProperties.Name="{TemplateBinding Description}">
               <Canvas Width="24" Height="24" IsHitTestVisible="False">
-                <Path Data="{TemplateBinding IconGeometry}" Fill="{Binding Foreground, ElementName=PART_Button}" />
+                <Path Data="{TemplateBinding IconGeometry}" Fill="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
               </Canvas>
             </m3:IconButton>
           </m3:TooltipBox>
@@ -90,6 +90,7 @@
                       TextElement.Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}" TonalElevation="{m3:Token {x:Static m3:MaterialTokens+Comp+Dialog.ContainerElevation}}">
                     <m3:TimePickerDialogLayout
                         HorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePickerDialog.VibrantHorizontalPadding}}"
+                        LandscapeHorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePickerDialog.VibrantLandscapeHorizontalPadding}}"
                         VerticalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePickerDialog.VibrantVerticalPadding}}"
                         LandscapeAdditionalHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePickerDialog.VibrantLandscapeAdditionalHeight}}"
                         LandscapeContentTopOffset="{m3:Token {x:Static m3:MaterialTokens+Comp+TimePickerDialog.VibrantLandscapeContentTopOffset}}"

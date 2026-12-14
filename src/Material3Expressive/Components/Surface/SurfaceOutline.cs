@@ -8,7 +8,7 @@ using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
-// Border.kt drawRoundRectBorder / createRoundRectPath. Nonuniform thickness retains
+// Foundation border/BorderLogic.kt. Nonuniform thickness retains
 // Avalonia's native drawing path; neither branch contributes padding to Surface content.
 internal sealed class SurfaceOutline : Control
 {
@@ -22,8 +22,6 @@ internal sealed class SurfaceOutline : Control
     internal bool UseHairline { get => GetValue(UseHairlineProperty); set => SetValue(UseHairlineProperty, value); }
     internal static readonly StyledProperty<bool> UsePathOutlineProperty = AvaloniaProperty.Register<SurfaceOutline, bool>(nameof(UsePathOutline));
     internal bool UsePathOutline { get => GetValue(UsePathOutlineProperty); set => SetValue(UsePathOutlineProperty, value); }
-    internal static readonly StyledProperty<Size> PathLayoutSizeProperty = AvaloniaProperty.Register<SurfaceOutline, Size>(nameof(PathLayoutSize));
-    internal Size PathLayoutSize { get => GetValue(PathLayoutSizeProperty); set => SetValue(PathLayoutSizeProperty, value); }
     internal static readonly StyledProperty<Rect?> PathBoundsProperty = AvaloniaProperty.Register<SurfaceOutline, Rect?>(nameof(PathBounds));
     internal Rect? PathBounds { get => GetValue(PathBoundsProperty); set => SetValue(PathBoundsProperty, value); }
     private WriteableBitmap? _pathMask;
@@ -40,10 +38,10 @@ internal sealed class SurfaceOutline : Control
         }
     }
     private readonly PathBorderMask _pathMaskCache = new();
-    private (Size Size, CornerRadius Corners, float Stroke, float Scale, bool Fill, Point Origin, Color Color, Size Layout) _pathMaskKey;
+    private (Rect Bounds, CornerRadius Corners, float Stroke, float Scale, Color Color) _pathMaskKey;
     private readonly Border _fallback;
 
-    static SurfaceOutline() => AffectsRender<SurfaceOutline>(BorderBrushProperty, BorderThicknessProperty, CornerRadiusProperty, UseHairlineProperty, UsePathOutlineProperty, PathLayoutSizeProperty, PathBoundsProperty);
+    static SurfaceOutline() => AffectsRender<SurfaceOutline>(BorderBrushProperty, BorderThicknessProperty, CornerRadiusProperty, UseHairlineProperty, UsePathOutlineProperty, PathBoundsProperty);
     public SurfaceOutline()
     {
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.LowQuality);
@@ -75,35 +73,40 @@ internal sealed class SurfaceOutline : Control
 
     public override void Render(DrawingContext context)
     {
-        if (!BorderThickness.IsUniform || BorderBrush is null || BorderThickness.Top < 0
-            || (BorderThickness.Top == 0 && !UseHairline) || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (!BorderThickness.IsUniform || BorderBrush is null || (BorderThickness.Top == 0 && !UseHairline)) return;
         var scale = (float)LayoutHelper.GetLayoutScale(this);
-        var width = (float)Bounds.Width * scale;
-        var height = (float)Bounds.Height * scale;
-        var stroke = MathF.Min(BorderThickness.Top == 0 ? 1 : MathF.Ceiling((float)BorderThickness.Top * scale),
-            MathF.Ceiling(MathF.Min(width, height) / 2));
-        if (ShapePath is { } shape)
+        var stroke = BorderThickness.Top == 0 ? 1 : MathF.Ceiling((float)BorderThickness.Top * scale);
+        if (!(stroke > 0)) return;
+        if (ShapePath is not null || UsePathOutline)
         {
-            if (stroke * 2 > MathF.Min(width, height))
+            // Foundation's generic border uses the actual path bounds, including for a
+            // Carousel mask that occupies only part of its item or an oversized custom path.
+            var mask = PathBounds ?? new Rect(Bounds.Size);
+            using var path = ShapePath is { } shape
+                ? ShapeGeometry.ToSkiaPath(shape, scale)
+                : PathBorderMask.CreateRoundedPath(mask, CornerRadius, scale);
+            var bounds = path.Bounds;
+            var minimum = MathF.Min(bounds.Width, bounds.Height);
+            if (minimum <= 0) return;
+            stroke = MathF.Min(stroke, MathF.Ceiling(minimum / 2));
+            if (stroke * 2 > minimum)
             {
-                context.DrawGeometry(BorderBrush, null, shape);
+                if (ShapePath is not null) context.DrawGeometry(BorderBrush, null, ShapePath);
+                else context.DrawRectangle(BorderBrush, null, new RoundedRect(new Rect(mask.Size), CornerRadius));
                 return;
             }
-            using var path = ShapeGeometry.ToSkiaPath(shape, scale);
-            if (path.Bounds.Width <= 0 || path.Bounds.Height <= 0) return;
             var solid = BorderBrush as ISolidColorBrush;
             var color = solid is null ? Colors.White : Color.FromArgb((byte)Math.Round(solid.Color.A * solid.Opacity), solid.Color.R, solid.Color.G, solid.Color.B);
-            var bounds = path.Bounds;
-            var key = (new Size(bounds.Width / scale, bounds.Height / scale), default(CornerRadius), stroke, scale,
-                false, new Point(bounds.Left / scale, bounds.Top / scale), color, Bounds.Size);
+            var key = (new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height), CornerRadius, stroke, scale, color);
             if (_pathMask is null || _pathMaskKey != key)
             {
                 _pathMask?.Dispose();
-                _pathMask = _pathMaskCache.Update(path, stroke, scale, false, Bounds.Size, color);
+                _pathMask = _pathMaskCache.Update(path, stroke, scale, color);
                 _pathMaskKey = key;
             }
-            var destination = new Rect(bounds.Left / scale, bounds.Top / scale,
-                MathF.Ceiling(bounds.Width) / scale, MathF.Ceiling(bounds.Height) / scale);
+            // Carousel's implicit rounded mask already translates this control to its origin.
+            var pathOrigin = ShapePath is null ? default : new Point(bounds.Left / scale, bounds.Top / scale);
+            var destination = new Rect(pathOrigin, new Size(MathF.Ceiling(bounds.Width) / scale, MathF.Ceiling(bounds.Height) / scale));
             if (solid is not null)
                 context.DrawImage(_pathMask, new Rect(0, 0, MathF.Ceiling(bounds.Width), MathF.Ceiling(bounds.Height)), destination);
             else
@@ -141,30 +144,10 @@ internal sealed class SurfaceOutline : Control
                 }
             return;
         }
-        if (UsePathOutline)
-        {
-            var layout = PathLayoutSize == default ? Bounds.Size : PathLayoutSize;
-            var minimum = MathF.Min((float)layout.Width * scale, (float)layout.Height * scale);
-            stroke = MathF.Min(BorderThickness.Top == 0 ? 1 : MathF.Ceiling((float)BorderThickness.Top * scale), MathF.Ceiling(minimum / 2));
-            var path = PathBounds ?? new Rect(Bounds.Size);
-            var solid = BorderBrush as ISolidColorBrush;
-            var color = solid is null ? Colors.White : Color.FromArgb((byte)Math.Round(solid.Color.A * solid.Opacity), solid.Color.R, solid.Color.G, solid.Color.B);
-            var key = (path.Size, CornerRadius, stroke, scale, stroke * 2 > minimum, path.Position, color, layout);
-            if (_pathMask is null || _pathMaskKey != key)
-            {
-                _pathMask?.Dispose();
-                _pathMask = _pathMaskCache.Update(path.Size, path.Position, CornerRadius, stroke, scale, key.Item5, layout, color);
-                _pathMaskKey = key;
-            }
-            // Preserve the ceil-sized raster instead of stretching it to the fractional path bounds.
-            var maskBounds = new Rect(0, 0, Math.Ceiling(path.Width * scale) / scale, Math.Ceiling(path.Height * scale) / scale);
-            if (solid is not null)
-                context.DrawImage(_pathMask, new Rect(0, 0, Math.Ceiling(path.Width * scale), Math.Ceiling(path.Height * scale)), maskBounds);
-            else
-                using (context.PushOpacityMask(new ImageBrush(_pathMask) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, maskBounds))
-                    context.FillRectangle(BorderBrush, maskBounds);
-            return;
-        }
+        var width = (float)Bounds.Width * scale;
+        var height = (float)Bounds.Height * scale;
+        if (width <= 0 || height <= 0) return;
+        stroke = MathF.Min(stroke, MathF.Ceiling(MathF.Min(width, height) / 2));
         if (!CornerRadius.IsUniform)
         {
             // Compose creates the outer rounded path, then subtracts a full-stroke inset
@@ -192,7 +175,7 @@ internal sealed class SurfaceOutline : Control
             context.DrawRectangle(BorderBrush, null, new RoundedRect(new Rect(Bounds.Size), radius / scale));
         else if (radius < stroke / 2)
         {
-            // Small outer radius with a sharp inner rectangle, as in Border.kt's clip difference.
+            // Small outer radius with a sharp inner rectangle, as in BorderLogic.kt's clip difference.
             var outer = new RectangleGeometry(new Rect(Bounds.Size), radius / scale, radius / scale);
             var inner = new RectangleGeometry(new Rect(stroke / scale, stroke / scale,
                 (width - stroke * 2) / scale, (height - stroke * 2) / scale));

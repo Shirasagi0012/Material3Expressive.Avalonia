@@ -429,6 +429,87 @@ public class StateTextFieldTests
         finally { window.Close(); }
     }
 
+    [Fact]
+    public void LengthFiltersValidateTheirLimitAndKeepTheOriginalRejectContract()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextFieldInputTransformation.MaxLengthTrim(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextFieldInputTransformation.MaxLengthReject(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextFieldInputTransformation.MaxLength(-1));
+
+        foreach (var filter in new[] { TextFieldInputTransformation.MaxLengthReject(4), TextFieldInputTransformation.MaxLength(4) })
+        {
+            var buffer = new TextFieldBuffer("abcd", new(3, 1));
+            buffer.Replace(1, 3, "123");
+            buffer.Selection = new(4, 4);
+            filter.TransformInput(buffer);
+            Assert.Equal("abcd", buffer.ToString());
+            Assert.Equal(new TextSelection(3, 1), buffer.Selection);
+            Assert.Empty(buffer.Changes);
+
+            buffer.Replace(1, 3, "12");
+            filter.TransformInput(buffer);
+            Assert.Equal("a12d", buffer.ToString());
+        }
+    }
+
+    [Fact]
+    public void MaxLengthTrimRemovesExcessFromTheRightmostChangedRangesFirst()
+    {
+        var buffer = new TextFieldBuffer("abcd", new(4, 4));
+        buffer.Insert(3, "567");
+        buffer.Insert(1, "1234");
+        TextFieldInputTransformation.MaxLengthTrim(7).TransformInput(buffer);
+        Assert.Equal("a123bcd", buffer.ToString());
+        Assert.Equal(new TextSelection(7, 7), buffer.Selection);
+        Assert.Equal(new TextSelection(1, 4), buffer.Changes[0].Range);
+        Assert.Equal(new TextSelection(6, 6), buffer.Changes[1].Range);
+
+        var combined = new TextFieldBuffer("", default);
+        combined.Insert(0, "1234567890");
+        combined.Delete(0, 7);
+        combined.Insert(3, "123");
+        TextFieldInputTransformation.MaxLengthTrim(5).TransformInput(combined);
+        Assert.Equal("89012", combined.ToString());
+        Assert.Equal(new TextSelection(5, 5), combined.Selection);
+    }
+
+    [Theory]
+    [InlineData("ac", 1, "12345", 3, "a1c", 2)]
+    [InlineData("abc", 3, "12345", 5, "abc12", 5)]
+    [InlineData("abcdef", 3, "g", 5, "abcde", 3)]
+    [InlineData("", 0, "abc", 0, "", 0)]
+    [InlineData("", 0, "😀xy", 3, "😀x", 3)]
+    public void MaxLengthTrimRetainsUnchangedTextAndUpdatesTheCaret(
+        string original, int cursor, string insertion, int limit, string expected, int expectedCursor)
+    {
+        var buffer = new TextFieldBuffer(original, new(cursor, cursor));
+        buffer.Insert(cursor, insertion);
+        TextFieldInputTransformation.MaxLengthTrim(limit).TransformInput(buffer);
+        Assert.Equal(expected, buffer.ToString());
+        Assert.Equal(new TextSelection(expectedCursor, expectedCursor), buffer.Selection);
+    }
+
+    [AvaloniaFact]
+    public async Task MaxLengthTrimPreservesTheSuffixAndUndoRestoresDirectedSelection()
+    {
+        var state = new TextFieldState("draft", new(4, 1));
+        var field = new StateTextField { EditingState = state, InputTransformation = TextFieldInputTransformation.MaxLengthTrim(4) };
+        var window = DialogTests.Show(field);
+        try
+        {
+            field.Focus();
+            await window.Clipboard!.SetTextAsync("12345");
+            field.Paste();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(("d12t", new TextSelection(3, 3)), (state.Text, state.Selection));
+            field.Undo();
+            Assert.Equal(("draft", new TextSelection(4, 1)), (state.Text, state.Selection));
+            field.Redo();
+            Assert.Equal(("d12t", new TextSelection(3, 3)), (state.Text, state.Selection));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task FiltersChangeOnlyUserTransactionsAndRejectWithoutTruncatingOrLosingSelection()
     {

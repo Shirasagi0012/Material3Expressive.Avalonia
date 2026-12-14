@@ -40,7 +40,7 @@
         <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledToggleButton.DisabledContainerColor}}" />
         <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+FilledToggleButton.DisabledContentColor}}" />
       </Style>
-      <!-- SideControlItem fixes the visible button to 40dp inside its 48dp allocation. -->
+      <!-- SideControlItem grows horizontally for longer localized labels. -->
       <Style Selector="^.side-control /template/ m3|ButtonLayout">
         <Setter Property="ContainerMinWidth" Value="40" />
         <Setter Property="ContainerMinHeight" Value="40" />
@@ -50,7 +50,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
       </Style>
       <Style Selector="^.side-control /template/ m3|MaterialSurface#PART_Container">
-        <Setter Property="Width" Value="40" /><Setter Property="Height" Value="40" />
+        <Setter Property="MinWidth" Value="40" /><Setter Property="Height" Value="40" />
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="MaterialTimeInputSelectorTheme" TargetType="Button" BasedOn="{StaticResource MaterialTimeSelectorTheme}">

@@ -33,7 +33,8 @@ public partial class HorizontalCarousel : ItemsControl
     private static bool Positive(double value) => double.IsFinite(value) && value > 0;
 
     public CarouselVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
-    /// <summary>Preferred width for MultiBrowse, item width for Uncontained, maximum width for CenteredHero. NaN fills available space.</summary>
+    /// <summary>Preferred large item width for MultiBrowse and CenteredHero, item width for Uncontained.
+    /// NaN targets the available width. The final large item width can differ from the preference.</summary>
     public double ItemWidth { get => GetValue(ItemWidthProperty); set => SetValue(ItemWidthProperty, value); }
     public double ItemSpacing { get => GetValue(ItemSpacingProperty); set => SetValue(ItemSpacingProperty, value); }
     public double MinSmallItemWidth { get => GetValue(MinSmallItemWidthProperty); set => SetValue(MinSmallItemWidthProperty, value); }
@@ -466,11 +467,10 @@ public class CarouselItem : ContentControl
         else _borderShape.Configure(Shape, CornerRadius, remember: true);
         if (_borderShape.HasShape && !BorderThickness.IsUniform)
             throw new InvalidOperationException("MaterialShape borders require uniform BorderThickness.");
-        // Generic paths retain the translated mask origin and original layout size, just as
-        // Foundation border does. SurfaceOutline's path branch owns the ceil-sized cache.
+        // Shape paths retain the translated mask origin. BorderLogic uses the outline's
+        // bounds to clamp the stroke and size its cache independently of the layout.
         _outline.Width = _borderShape.HasShape ? Bounds.Width : rect.Width;
         _outline.Height = _borderShape.HasShape ? Bounds.Height : rect.Height;
-        _outline.PathLayoutSize = Bounds.Size;
         _outline.PathBounds = rect;
         _outline.RenderTransform = _borderShape.HasShape ? null : new TranslateTransform(rect.X, rect.Y);
         _outline.ShapePath = _borderShape.HasShape ? _borderShape.Geometry(rect, FlowDirection, density) : null;

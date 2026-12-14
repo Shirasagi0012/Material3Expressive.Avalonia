@@ -19,6 +19,9 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 ## 仓内扩展
 
+子控件捕获指针、处理移动并调用 `PreventGestureRecognition()` 后，尚未开始平移的滚动父级会让出这次拖动。
+只处理按下或移动的普通子项仍允许父级滚动。已有的嵌套滚动、双指缩放和正在进行的平移继续走各自的路径。
+
 `InteractionTracker.ConfigureVerticalScroll(factory, canConsumeAtBoundary, preFling)`
 增加可选异步释放回调。距离为 DIP、速度为 DIP/s，正 Y 增加滚动 Offset。
 回调在 UI 线程接收可用纵向速度，返回其消费量；不得超过可用量或改变符号。

@@ -21,6 +21,28 @@ namespace Material3Expressive.Tests;
 
 public class DropdownMenuTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrdinaryItemUsesTransparentBlackForBothEnabledStates(bool expressive)
+    {
+        var item = new DropdownMenuItem { Content = "Action" };
+        var window = DialogTests.Show(item);
+        try
+        {
+            if (expressive) item.Theme = (ControlTheme)window.FindResource("MaterialExpressiveDropdownMenuItemTheme")!;
+            foreach (var enabled in new[] { true, false })
+            {
+                item.IsEnabled = enabled;
+                window.UpdateLayout();
+                Assert.Equal(default(Color), Assert.IsAssignableFrom<ISolidColorBrush>(item.Background).Color);
+                var surface = item.GetVisualDescendants().OfType<MaterialSurface>().Single();
+                Assert.Equal(default(Color), Assert.IsAssignableFrom<ISolidColorBrush>(surface.Background).Color);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ContainerPathTracksMutationDirectionAndReopeningWithoutChangingLayout()
     {

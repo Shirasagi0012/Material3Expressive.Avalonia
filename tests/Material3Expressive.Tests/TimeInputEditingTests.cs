@@ -158,9 +158,13 @@ public sealed class TimeInputEditingTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TypingAtStartReplacesTheExistingPairWithOneDigit(bool minute)
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public void TypingIntoAnExistingPairKeepsOnlyTheInsertedDigit(bool minute, int offset)
     {
         var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false,
             Selection = minute ? TimeSelection.Minute : TimeSelection.Hour };
@@ -168,7 +172,7 @@ public sealed class TimeInputEditingTests
         try
         {
             var field = Editor(picker);
-            field.SelectionStart = field.SelectionEnd = 0;
+            field.SelectionStart = field.SelectionEnd = offset;
             window.KeyTextInput("1"); Flush(window);
             Assert.Equal("1", field.Text);
             Assert.Equal(1, field.SelectionStart);
@@ -179,15 +183,16 @@ public sealed class TimeInputEditingTests
     }
 
     [AvaloniaTheory]
-    [InlineData("007", "0", 7, true)]
-    [InlineData("0001", "0", 1, true)]
-    [InlineData("-1", "-1", 30, false)]
+    [InlineData("007", "30", 30, true)]
+    [InlineData("0001", "30", 30, true)]
+    [InlineData("-1", "30", 30, true)]
+    [InlineData("+1", "30", 30, true)]
     [InlineData("75", "75", 30, false)]
     [InlineData("100", "30", 30, true)]
     [InlineData("hello", "30", 30, true)]
     [InlineData("١", "١", 1, true)]
     [InlineData("１２", "１２", 12, true)]
-    public void TextReplacementUsesTheUpstreamParseThenReductionOrder(string input, string text, int value, bool valid)
+    public void ReplacingTheSelectionAcceptsAtMostTwoDecimalDigits(string input, string text, int value, bool valid)
     {
         var picker = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
         var window = Show(picker);
@@ -198,6 +203,65 @@ public sealed class TimeInputEditingTests
             Assert.Equal(text, field.Text);
             Assert.Equal(value, picker.SelectedTime.Minute);
             Assert.Equal(valid, picker.IsInputValid);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacingAPairWithOneDigitAutoAdvancesButDeletingADigitDoesNot(bool replace)
+    {
+        var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false };
+        var window = Show(picker);
+        try
+        {
+            var field = Editor(picker);
+            if (replace)
+            {
+                field.SelectAll();
+                window.KeyTextInput("3");
+            }
+            else
+            {
+                field.SelectionStart = 0;
+                field.SelectionEnd = 1;
+                field.SelectedText = "";
+            }
+            Flush(window);
+            Assert.Equal(replace ? TimeSelection.Minute : TimeSelection.Hour, picker.Selection);
+            Assert.Equal(replace ? "3" : "2", field.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacingTheBufferWithACollapsedCursorKeepsTheLastInsertedDigit(bool clock24)
+    {
+        var picker = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute,
+            Is24Hour = clock24, Variant = TimePickerVariant.Vibrant };
+        var window = Show(picker);
+        try
+        {
+            var field = Editor(picker);
+            Replace("007", "7", 7, true);
+            Replace("0001", "7", 7, true);
+            Replace("-1", "7", 7, true);
+            Replace("75", "75", 7, false);
+            Replace("100", "0", 0, true);
+            Replace("hello", "0", 0, true);
+
+            void Replace(string text, string expected, int minute, bool valid)
+            {
+                field.Clear();
+                field.SelectedText = text;
+                Flush(window);
+                Assert.Equal(expected, field.Text);
+                Assert.Equal(minute, picker.SelectedTime.Minute);
+                Assert.Equal(valid, picker.IsInputValid);
+            }
         }
         finally { window.Close(); }
     }
@@ -333,11 +397,11 @@ public sealed class TimeInputEditingTests
     [AvaloniaFact]
     public void InvalidNegativeSelectorKeepsTwoDigitsInAdditionToTheSign()
     {
-        var picker = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
+        // A programmatic draft may be signed even though user edits now require digits.
+        var picker = new TimeInput { State = new TimePickerState(2, 30, false, TimeSelection.Minute) { MinuteInput = -1 } };
         var window = Show(picker);
         try
         {
-            Editor(picker).Text = "-1"; Flush(window);
             picker.Selection = TimeSelection.Hour; Flush(window);
             var selector = picker.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "PART_MinuteInputSelector");
             Assert.Equal("-01", selector.Content);
@@ -357,9 +421,9 @@ public sealed class TimeInputEditingTests
             Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSelection"), peer.GetName());
             Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", null, "30"), peer.GetItemStatus());
             picker.Selection = TimeSelection.Minute; Flush(window);
-            Editor(picker).Text = "-1"; Flush(window);
+            Editor(picker).Text = "75"; Flush(window);
             picker.Selection = TimeSelection.Hour; Flush(window);
-            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", null, "-1"), peer.GetItemStatus());
+            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteSuffix", null, "75"), peer.GetItemStatus());
             AutomationProperties.SetName(button, "Custom action");
             AutomationProperties.SetItemStatus(button, "Custom status");
             picker.SelectedTime = new(2, 8); Flush(window);

@@ -2,7 +2,9 @@
 
 ## 1. 上游基线与职责映射
 
-固定 AndroidX `f3ed195f0c9e` 的 `compose/material3/adaptive/adaptive-layout/src/commonMain/kotlin/androidx/compose/material3/adaptive/layout/PaneScaffoldDirective.kt` 决定分区、默认首选尺寸和避让策略。桌面使用固定 Core `a9e47e8aa04c`。参考端锁定 adaptive-desktop、adaptive-layout-desktop 1.3.0-beta02 与其 window-core-jvm 1.5.0 依赖。发布源码的姿态、窗口分类、分区和三窗格布局文件与该 Core 提交逐字节一致。两端 directive 计算分支相同。ListDetailPaneScaffold.kt 与 SupportingPaneScaffold.kt 决定角色映射和默认顺序；ThreePaneScaffoldValue.kt 先倒序访问历史，再按 Primary、Secondary、Tertiary 尝试分配。Core 的 ThreePaneScaffold.kt 另提供组件替换 hook，默认 measure policy 与 AndroidX 一致。
+固定 AndroidX Adaptive `988ac9734e82` 与 Core `81dc27113bb0` 的 `compose/material3/adaptive/` 下 adaptive、adaptive-layout、adaptive-navigation 三个模块的 commonMain Kotlin 源码与桌面发布包 1.4.0-alpha01 逐字节一致。参考端使用 window-core-jvm 1.5.0。
+
+`adaptive-layout/src/commonMain/kotlin/androidx/compose/material3/adaptive/layout/PaneScaffoldDirective.kt` 决定分区、默认首选尺寸和避让策略。ListDetailPaneScaffold.kt 与 SupportingPaneScaffold.kt 决定角色映射和默认顺序。ThreePaneScaffoldValue.kt 先倒序访问历史，再按 Primary、Secondary、Tertiary 尝试分配。ThreePaneScaffold.kt 的 ThreePaneContentMeasurePolicy 对应本地 ThreePaneScaffold 的测量与放置。
 
 ## 2. 关键机制与架构契约
 
@@ -26,7 +28,7 @@
 
 双端 `pane-expansion` 对照 LTR/RTL 中的宽度覆盖、锚点弹簧与手柄边界。
 
-桌面 Core 的 `Scrollable.desktop.kt` 使用 `rememberSplineBasedDecay`，摩擦系数为 0.015。松手后先衰减，逐帧把实际消费量与请求量相减，绝对误差超过 0.5 px 时终止；按剩余速度（阈值 ±200 px/s）和当前物理位置选择锚点，再交给相同的弹簧。静止时在实际间距中心测量手柄，拖动或吸附中使用原始拖动位置；边缘扩大命中区域。默认语义动作仅供辅助技术调用，普通点击保持位置。默认名称、当前状态及动作提示按固定 Core 的 81 个区域映射取值。桌面没有 Android 系统手势避让区域；分栏换位时，固定两端的 AnimateWithFadingModifier.kt 均以当前窗格过渡进度采样从 −1 到 1 的默认 Tween。值大于零时将内容放在目标位置，否则保留上一个目标位置；整层透明度取绝对值。外层拖拽区始终在布局目标处。PaneExpansionHandleSlot 保留物理像素位置，按 RTL 转换局部坐标，并在独立子层上应用透明度。无交互的自定义分隔内容遵循普通布局。双端 `pane-handle-fade` 的 34 次采样覆盖正向、反向 seek、完成和返回，手柄几何与全图逐像素相等。
+桌面 Core 的 `Scrollable.desktop.kt` 使用 `rememberSplineBasedDecay`，摩擦系数为 0.015。松手后先衰减，逐帧把实际消费量与请求量相减，绝对误差超过 0.5 px 时终止；按剩余速度（阈值 ±200 px/s）和当前物理位置选择锚点，再交给相同的弹簧。静止时在实际间距中心测量手柄，拖动或吸附中使用原始拖动位置；边缘扩大命中区域。默认语义动作仅供辅助技术调用，普通点击保持位置。默认名称、当前状态及动作提示按固定 Core 的 81 个区域映射取值。桌面没有 Android 系统手势避让区域；分栏换位时，固定两端的 AnimateWithFadingModifier.kt 均以当前窗格过渡进度采样从 −1 到 1 的默认 Tween。值大于零时将内容放在目标位置，否则保留上一个目标位置；整层透明度取绝对值。外层拖拽区始终在布局目标处。PaneExpansionHandleSlot 保留物理像素位置，按 RTL 转换局部坐标，并在独立子层上应用透明度。无交互的自定义分隔内容遵循普通布局。双端 `pane-handle-fade` 的 34 次采样比较正向、反向 seek、完成和返回时的手柄几何与整图。
 
 `pane-expansion-gesture` 的带锚点释放在衰减和进入弹簧的中间帧仍可能有位移或目标切换时序差。触控／笔实机输入需单独验证。
 
@@ -34,9 +36,9 @@
 
 `ThreePaneScaffoldNavigator.kt` 将每次向前导航都追加到历史；反向搜索比较历史前缀对应的 ScaffoldValue、窗格角色或内容键。`MutableThreePaneScaffoldState` 使用 ComposeAnimation 的 SeekableTransitionState，分数、目标和当前值独立。普通内容按目标值布局，预测返回的缩放以完整布局中心为原点，采用 `PredictiveBackScaleState.kt` 的有理函数，松开后用 Animatable 默认弹簧回到 1。未挂载时没有窗口时钟，导航动画请求直接保存目标位置，以便重新挂载。
 
-AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到新计算值；固定 Core 的 remember 工厂缺少这段 LaunchedEffect。这里采用 AndroidX 的同步逻辑，桌面参考仍运行原 Core。两个源的四种回退搜索逻辑一致。状态保存保留重复目的地和泛型内容键；应用负责选择持久化媒介。
+固定两端 `rememberThreePaneScaffoldNavigator` 在 directive、策略或历史感知设置变化后重新计算布局。仅当目标不同才调用 snapTo，相同目标保留正在进行的过渡。本地 `ThreePaneScaffoldNavigator.Reconfigure` 在属性更新时执行相同判断。上游 Saver 先复制历史，本地 `Save()` 返回独立数组，保留重复目的地和泛型内容键。应用负责选择持久化媒介。
 
-`pane-navigator` 的 resize 场景保留两个固定源码分支的不同目标，与选择 AndroidX 的决定一致。
+`PaneNavigatorTests` 覆盖相同目标保留进度、策略改变时吸附和历史快照。双端 `pane-navigator.resize` 在单栏切换到双栏后同时读取计算布局、当前状态和目标状态。
 
 ### AnimatedPane
 
@@ -59,9 +61,9 @@ pane to a different state or role discards the prior trajectory.
 
 固定两端的 `DragToResizeState.kt` 在首次创建时按布局方向解析 Start / End。只在指定轴更新尺寸，使用 Float 保留小数，布局读取时截断。默认态点击直接到目标，其他状态从当前尺寸、零速度起播默认 Float 弹簧；拖拽不带惯性。句柄和整窗格复用同一输入实现，前者接入 MaterialSurface 的 indication。`PaneResizeTests` 及双端 `pane-resize` 检查四种边缘、RTL、点击、拖拽和回到最后拖动尺寸。
 
-AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本地按 AndroidX 提供 Shape；双端手柄场景使用两端共有的默认矩形，自定义外形尚未双端验证。
+固定两端 `Pane.kt` 的 AnimatedPane 以 shape 裁剪手柄和正文，默认矩形。浮层阴影使用同一个形状。本地 `AnimatedPane.Shape` 交给 MaterialSurface，切回普通窗格后保留裁剪并移除阴影。`AnimatedPaneTests` 检查换形和移除浮层，双端 `pane-resize` 的 rounded 配置在 LTR、RTL 下比较非对称圆角、手柄和阴影随拖拽尺寸的变化。
 
-锚定及方向组合的 `pane-resize` 在弹簧中途存在单物理像素的位置差，阴影与手柄状态层也需比较。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。
+`pane-resize` 按[桌面手势阈值](../../../../tests/VisualParity/DECISIONS.md#主键指针时间与原生路由)计算拖拽后的弹簧起点。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。
 
 ### 按窗格组合保存分隔位置
 

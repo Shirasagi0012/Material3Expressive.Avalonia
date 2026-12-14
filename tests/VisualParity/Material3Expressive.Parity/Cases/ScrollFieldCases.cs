@@ -14,7 +14,7 @@ using Material3Expressive.Components;
 namespace Material3Expressive.Parity;
 
 public sealed record ScrollFieldConfig(int Count = 7, int Index = 3, double Height = 200, double Width = 120,
-    bool Rtl = false, bool Dark = false, string Action = "none");
+    bool Rtl = false, bool Dark = false, string Action = "none", bool Enabled = true, double MarkerHeight = 24);
 
 [ParitySuite("scroll-field")]
 public sealed class ScrollFieldCases
@@ -27,9 +27,12 @@ public sealed class ScrollFieldCases
             yield return Data($"static.h{height}.{(rtl ? "rtl" : "ltr")}.{(dark ? "dark" : "light")}", new(Height: height, Rtl: rtl, Dark: dark));
         foreach (var count in new[] { 1, 2, 60 }) yield return Data($"static.count-{count}", new(Count: count, Index: count - 1));
         yield return Data("static.narrow", new(Width: 16));
+        yield return Data("static.overlap", new(Height: 120, MarkerHeight: 72));
+        yield return Data("static.disabled", new(Height: 120, Dark: true, Enabled: false));
     }
     public static IEnumerable<CaseData<ScrollFieldConfig>> DynamicConfigurations()
     {
+        yield return Data("dynamic.disabled-click", new(Enabled: false, Action: "mouse-next"));
         foreach (var action in new[] { "jump", "animate", "far", "reverse", "wrap", "click-wrap", "cancel", "replace" })
         foreach (var rtl in new[] { false, true })
             yield return Data($"dynamic.{action}.{(rtl ? "rtl" : "ltr")}", new(Count: action == "far" ? 60 : 7, Index: action.Contains("wrap") ? 6 : 3, Rtl: rtl, Action: action));
@@ -45,10 +48,10 @@ public sealed class ScrollFieldCases
         // The same fixed Compose palette input, rather than the app's generated MCU palette.
         host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SurfaceContainerLowest] = Color.Parse(c.Dark ? "#0F0D13" : "#FFFFFF");
         var state = new ScrollFieldState(c.Count, c.Index);
-        var field = new ScrollField { State = state, Width = c.Width, Height = c.Height,
+        var field = new ScrollField { State = state, Width = c.Width, Height = c.Height, IsEnabled = c.Enabled,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) => new Marker(item!)) };
+            ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) => new Marker(item!, c.MarkerHeight)) };
         var container = new Grid { Margin = new Thickness(24) };
         var deferred = c.Action.StartsWith("unmounted-");
         if (!deferred) container.Children.Add(field);
@@ -219,15 +222,17 @@ public sealed class ScrollFieldCases
         // Compose Canvas coordinates are physical even in RTL; do not mirror the test drawing.
         protected override bool BypassFlowDirectionPolicies => true;
         internal ScrollFieldItem Item { get; }
-        internal Marker(ScrollFieldItem item)
+        private readonly double _height;
+        internal Marker(ScrollFieldItem item, double height)
         {
             Item = item;
+            _height = height;
             item.PropertyChanged += (_, _) => InvalidateVisual();
         }
-        protected override Size MeasureOverride(Size availableSize) => new(Math.Min(32, availableSize.Width), Math.Min(24, availableSize.Height));
+        protected override Size MeasureOverride(Size availableSize) => new(Math.Min(32, availableSize.Width), Math.Min(_height, availableSize.Height));
         public override void Render(DrawingContext context)
         {
-            context.FillRectangle(Item.IsSelected ? Brushes.Navy : Brushes.CornflowerBlue, new Rect(Bounds.Size));
+            context.FillRectangle(!Item.IsEnabled ? Brushes.Gray : Item.IsSelected ? Brushes.Navy : Brushes.CornflowerBlue, new Rect(Bounds.Size));
             context.FillRectangle(Brushes.Gold, new Rect(0, 0, 4 + Item.Index % 7 * 4, 8));
         }
     }

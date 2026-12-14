@@ -2,18 +2,12 @@
 
 使用方法与单值 API 迁移见 [README](README.md)。单值保留原生交互，RangeSlider 保留独立状态及输入。
 
-## 默认配置数据流
-
-两种布局的子项测量空间下限由 `MinimumMeasureLength` / `MinimumMeasureThickness` Token 提供，默认分别为 4 / 16 DIP；单值垂直模式交换轴，最终尺寸仍按原顺序约束到调用者的可用空间。
-
-Track 的尺寸、间隙、内部圆角与 Range thumb 默认尺寸由 TokenSource 经主题接到有效属性；不在属性元数据重复基线。垂直圆角收缩默认由主题 MultiBinding 选择，保持普通主题优先级，因此用户普通 Style、Binding 与局部值可覆盖；NaN 圆角、完整 Colors 及 State 的语义不变。
-
-## 固定上游与本地入口
+## 1. 上游基线与职责映射
 
 基线身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 `1.5.0-alpha27`）为默认逻辑依据，
-Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0-alpha01`）
-为桌面平台依据。组件源为 [Slider.kt（AndroidX）](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Slider.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Slider.kt)，
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 `1.5.0`）为默认逻辑依据，
+Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0`）
+为桌面平台依据。组件源为 [Slider.kt（AndroidX）](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Slider.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Slider.kt)，
 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
 不要用上游 HEAD 替代固定提交，也不要把当前实现直接视为一致性或设计授权的证明。
 
@@ -25,10 +19,19 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | Range 布局、不等宽 Thumb 修正 | [SliderLayout.cs](SliderLayout.cs) |
 | Deprecated `SliderDefaults.Track(SliderPositions)` | [LegacySliderTrack.cs](LegacySliderTrack.cs)、`MaterialLegacySliderTheme` |
 
-原生单值交互依据项目 Avalonia 12.1.2，对应上游 tag commit
-`d3c867a9e2de379249b03dbeb3495bd7f076a81a`；不要把原生行为误写为 Compose 行为。
+两端的 `Slider.kt` 相同。原生单值交互由项目依赖的 [Avalonia](../../../../Directory.Packages.props) 提供。
+`RangeSliderState.startValue`、`endValue`、`trackRange` 分别对应本地 `ActiveRangeStart`、`ActiveRangeEnd` 和 `Minimum` / `Maximum`。
+Compose 的 `onValueChange`、`onValueChangeFinished` 是组件参数。Avalonia 沿用显式状态回调和控件完成事件，避免破坏现有绑定。
 
-## 单值布局与绘制职责
+## 2. 关键机制与架构契约
+
+**默认配置数据流**
+
+两种布局的子项测量空间下限由 `MinimumMeasureLength` / `MinimumMeasureThickness` Token 提供，默认分别为 4 / 16 DIP；单值垂直模式交换轴，最终尺寸仍按原顺序约束到调用者的可用空间。
+
+Track 的尺寸、间隙、内部圆角与 Range thumb 默认尺寸由 TokenSource 经主题接到有效属性；不在属性元数据重复基线。垂直圆角收缩默认由主题 MultiBinding 选择，保持普通主题优先级，因此用户普通 Style、Binding 与局部值可覆盖；NaN 圆角、完整 Colors 及 State 的语义不变。
+
+**单值布局与绘制职责**
 
 MaterialSliderLayout / MaterialSliderTrack 只适配几何，不处理指针/键盘或写 Value。
 它们保留物理像素取整、离散圆角偏移、Thumb 间距、48 DIP 最小交互空间与受限尺寸。
@@ -41,8 +44,6 @@ MaterialSliderLayout / MaterialSliderTrack 只适配几何，不处理指针/键
 Track/Thumb 使用最终绘制颜色；默认禁用 Thumb 在 Surface 上合成，显式颜色不再次合成。
 DrawTick/DrawStopIndicator 的坐标属于轨道局部 DIP，不是整个 owner 或物理像素。
 
-## Range 状态、输入与自动化
-
 `LegacySliderTrack` 保留旧公开重载的独立算法：整条 inactive round-cap stroke，随后 active stroke，
 最后按首次出现顺序分组绘制 ticks；包含端点 tick 与零长度 active stroke，半透明颜色仍真实叠加。
 默认尺寸继续来自同一 InactiveTrackHeight / StopIndicatorSize Token，不恢复历史数值常量。
@@ -51,14 +52,29 @@ DrawTick/DrawStopIndicator 的坐标属于轨道局部 DIP，不是整个 owner 
 Range 的 State 替换和方向变化即使不改变测量尺寸，也必须使内部 SliderLayout 重新排列两端；
 仅让 owner 重新 Measure 不会更新已经有效的子布局。
 
+**Range 状态、输入与自动化**
+
 RangeSlider.State 非空时拥有范围和值；便捷属性只驱动内部 State。构造先约束、排序而不吸附，
 setter 先受另一端约束再吸附，顺序不能交换。OnValueChange 存在时只发请求，无回调则直接写 State。
 范围和 steps 构造后固定，State 替换取消手势、重新订阅，并刷新默认/自定义槽与自动化。
+`RangeSliderState.Save` / `Restore` 对应 `Saver(steps, trackRange)`。只保存两个端点并通过构造函数恢复。
+本地 `Restore` 的可选完成回调绑定到新状态，未从旧状态恢复。
+
+`Drag` 按 `onDrag` 累计原始物理偏移，约束后换算到用户数值，在数值域吸附，再限制到另一端。
+未拖动端保持原值，避免经像素往返产生额外请求。`SliderMath.Snap` 对应 `snapValueToTick`，
+用 double 按序号计算候选值再转 float，等距选前一个。无障碍 `setProgress` 仍使用独立的 float 算法。
+非拖动时，布局和每次按下都根据两端当前值重算原始偏移，即使端点已合并且宽度不变也一样。
 
 SliderLayout 保留不等宽 Thumb 校正、minimumInteractiveComponentSize 和居中溢出。
 RangeSlider 自行处理 RTL 并绕过自动镜像，避免方向被翻转两次。
 捕获在模板布局节点的 tunnel 阶段处理，按下不自动请求鼠标焦点。
-拖动中禁止端点交叉；Start/EndInteraction 分别反馈手势与焦点。
+首次水平拖动先消费位移并取消原端的 Press。当按下位置到两端的距离均严格小于指针阈值时，
+按拖动方向选择端点，RTL 反转。距离和阈值在物理像素域比较，鼠标为 0.125 DIP，触摸为 18 DIP。
+按下时已重合的额外规则见下节。拖动中禁止端点交叉，Start/EndInteraction 分别反馈手势与焦点。
+
+上游 `drag.consume()` 对应水平拖动越过阈值时设置 `Handled` 并调用 `PreventGestureRecognition()`。
+[SmoothScroll](../../../../modules/SmoothScroll.Avalonia/README.md) 仍会观察已处理的移动，但不会从已识别拖动的子控件抢走捕获。
+未越过阈值或纵向取消时不设置手势阻止标记。父级若已提前识别滚动，本控件仍按捕获丢失处理。
 
 `RangeSlider.Interaction.cs` 对应 `rangeSliderPressDragModifier` 的 Press → Cancel → Drag.Start → Stop/Cancel，
 两端独立源，所有结束事件引用原始开始事件。纵向超过 slop 取消 Press；释放事件首次发生水平位移时
@@ -75,13 +91,12 @@ Avalonia 捕获布局节点后不再把 Thumb 视为 pointer-over，故 SliderTh
 顶层观察者在卸载时释放。固定上游 Thumb 的 hoverable 不随 enabled 关闭。
 
 两端 presenter 独立聚焦并提供 IRangeValueProvider，父级为 Group；自动化边界沿轴扩展 10 DIP。
-端点名称优先使用呈现器或自定义 Thumb 的 AutomationProperties.Name，其次按当前界面语言查找固定 Core 的 SliderRangeStart / SliderRangeEnd。SliderStrings.json 逐项来自固定 Core 的 skikoMain/material3/l10n，使用共享 MaterialTranslations 的地区、语言及英文回退规则。旧实现的双端记录 `20261130-065030-8e75a0c1` 显示简体中文界面仍返回英文。英文、简体中文、香港繁体及波斯语的 endpoint-names 用例从实际语义节点读取两个名称，并通过 SetProgress 更新下限后再次核对名称与取值。
+端点名称优先使用呈现器或自定义 Thumb 的 AutomationProperties.Name，其次按当前界面语言查找固定 Core 的 SliderRangeStart / SliderRangeEnd。SliderStrings.json 逐项来自固定 Core 的 skikoMain/material3/l10n，使用共享 MaterialTranslations 的地区、语言及英文回退规则。英文、简体中文、香港繁体及波斯语的 endpoint-names 用例从实际语义节点读取两个名称，并通过 SetProgress 更新下限后再次核对名称与取值。
 
-完成通知仍按点击释放、
-拖动结束/取消、受支持键 KeyUp 或产生变化的自动化赋值触发；取消回调若修改布局，
+完成通知仍按点击释放、拖动结束/取消、受支持键 KeyUp 或产生变化的自动化赋值触发；取消回调若修改布局，
 下一手势必须重新读取端点和边界，不能使用旧捕获几何。
 
-## 已确认的组件选择
+## 3. 已确认决定与已知差异
 
 确认依据与历史观测保留自[拆分前组件记录](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/cbbd37e1f85ea992287108235a707b8d87bf30eb/src/Material3Expressive/Components/Slider/README.md)。
 
@@ -94,13 +109,21 @@ double 数值、范围约束、程序/自动化赋值不吸附、原生自动化
 parity 的 `changes` 两端分别代表实际值变化事件与 Compose 请求回调，明确不可比较；
 单值 `finished` 标为不支持，不得伪造回调让测试相等。
 
-Range 的显式 State 与调用者写回职责、内容模板方案同日获确认。
-另外维护者批准仅在按下时两端重合的指针手势中，按首次有效水平拖动方向选 Thumb，随后固定；
-释放事件才出现水平位移也适用。无拖动点击、非重合手势、键盘、自动化以及拖动中才合并的端点
-保留原规则。选择转移同时转移反馈，继续保留 slop、非交叉约束、取消和完成通知。
-固定 Compose 在按下已选定 Thumb，只能朝被选端允许的方向拉开；真实差异必须保留。
+单值连续拖动也会因首段位移不同而产生数值差异。[原生 MoveToPoint](https://github.com/AvaloniaUI/Avalonia/blob/5825bf8c66fba0c11e67c980d8ece6444576bffa/src/Avalonia.Controls/Slider.cs)
+按指针位置换算。`native-slider-source.pointer.*` 起点占 236 DIP 有效轨道的四分之一，移动 24 DIP，
+原生结果约为 `83 / 236`。Core [DragGestureDetector.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/gestures/DragGestureDetector.kt)
+的 `calculatePostSlopOffset` 先扣鼠标阈值，桌面为 `(83 - 0.125) / 236`。
+参考端应按 `ComposeSceneMediator.desktop.kt` 将 18 DIP 换算为物理像素；空平台的固定 18 px 在 4× 下会少扣阈值。
+这两例没有离散刻度，差异与吸附和写回回调位置无关。
 
-## 尚未实现与未经验证
+Range 的显式 State 与调用者写回职责、内容模板方案同日获确认。
+[重合端点决定](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/commit/c5693fa980e4637f16094d007712d132af31896c)
+保留按下时两端已重合的方向选择，即使按下点超出两端的指针阈值也适用。此时固定 Compose
+根据按下位置选择，本地按首次有效水平位移选择，`slider.dynamic.range.coincident` 保留该差异。
+两端均在阈值内时直接遵循上游方向选择。释放事件才出现水平位移也适用。
+无拖动点击、键盘、自动化以及拖动中才合并的端点不触发重选。
+
+**尚未实现与未经验证**
 
 `LegacySliderTrack` 与命名主题复用原生 Slider 或 RangeSliderState。旧重载的 SliderPositions 只存储绘制 fractions。
 纵向原生主题将相同画法沿轴转置；固定上游旧 Track 本身只有横向，纵向属于沿用本地原生方向适配。
@@ -117,9 +140,10 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 颜色、尺寸、圆角、Centered、自定义 Thumb、程序赋值、键盘/拖动与中断。
 单值已接受的原生差异和不可比较字段仍会被报告，不能把 self-test 执行完成当成全量匹配。
 
-`range-slider-interaction` 的 disable / release-jump 场景覆盖两个端点与两个方向。事件身份及顺序、区间值和 Thumb 几何一致，Label 在生命周期边界的呈现帧不同。
-原因定位到源事件与 Compose 重组提交的先后，不能用删除过渡帧或延迟全部事件隐藏。
-后续需进一步核对 TooltipLabel collector 的提交调度；它影响共享 Label 消费者，不仅是 Slider 绘制。
+`range-slider-interaction` 的 release-jump 在两端及两个方向的事件序列、数值、几何和 Label 挂载状态一致。
+hover、release 两帧的 Label 内容在本地已经画出，Core 尚未显示。
+涉及共享 TooltipLabel 的提交调度，不能用删除过渡帧或延迟全部事件隐藏。
+旧基线的 disable 和换源结果需要单独复核。
 
 另外 4 个 focus 时间线验证：更换另一端源不会清理本端焦点，更换聚焦端源会向旧源发出 Unfocus。
 自定义 Thumb 与父 RangeSlider 分别赋源时仍有时序差异：本地先给父级换源会让旧 Thumb collector
@@ -127,7 +151,7 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 事件序列一致不等于消费者结果一致。该差异未获接受，也未通过调整调用顺序掩盖；推荐保持源身份稳定，
 后续需明确组件源绑定的提交边界，影响示例中 RangeSlider / SliderThumb / TooltipLabel 三者的共同换源。
 
-## 验证入口
+## 4. 验证入口
 
 `LegacySliderTrackTests` 覆盖原生输入/刻度、无离散圆角补偿、Range 槽状态替换与重挂、Token 和只读绘制。
 `LegacySliderTrackCases.cs/.kt` 的 `legacy-slider-track` 通过真实旧 Track 重载验证连续/离散、单值/范围、
@@ -136,37 +160,35 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 原生纵向复用的行为有 headless 覆盖，固定上游没有该旧重载的纵向对照入口；真实桌面输入仍未经验证。
 `SliderAppearance.InteractionSource` 可与 TooltipLabel 共用。`SliderThumbPresenter` 观察原生 Focus、`:pressed`、Thumb Drag 和 capture lost，将配对事件发布到
 可选公共源，默认 Thumb 直接消费该源。自定义 Thumb 没有接入源时仍由 presenter 转发 hover，避免默认 Thumb 重复发布。
-这次 API 扩展不改变原生数值、捕获、键盘或完成回调决定，不替代外部调用者配对其自发事件。
+交互源不改变原生数值、捕获、键盘或完成回调决定，不替代外部调用者配对其自发事件。
 禁用、换源和卸载取消本适配器产生的 Press/Drag/Focus；换源不向新源重放原生焦点。
 外部 Focus 驱动上游 `collectIsFocusedAsState` 对应的轨道间距和环；Thumb 继续保留固定上游换源时已收集的活动列表。
 AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致；原生事件开始时机仍受上述已接受输入边界约束。
 
-新增 `NativeSliderInteractionTests` 覆盖共享 Label、横纵反馈、不改值、不改原生焦点、源替换、禁用、卸载及事件配对。
+`NativeSliderInteractionTests` 覆盖共享 Label、横纵反馈、不改值、不改原生焦点、源替换、禁用、卸载及事件配对。
 `NativeSliderSourceCases.cs/.kt` 的 12 个双端用例采集外部重叠事件、取消、焦点、换源、禁用及真实拖动的实际图像、值与 Label 呈现。
 外部源的布局、值及 Label 读数与真实拖动分别比较。焦点用例揭示紧约束边界：
 固定 48 DIP 横截面约束会使 Core padded Thumb 的核心被压缩，而当前 native Track 核心仍保持 44 DIP，
 其焦点环和轨道间距因而不同。已查看实际原图，并核对固定 SliderImpl 的 padding/onSizeChanged 路径；
 此前较宽松尺寸的环用例通过不代表该约束分支通过。该差异尚未接受。
-真实拖动两例还保留原生 double / Compose Float 值差异，以及 Label 同帧 hover→down 的显示差异：
-本地立即创建 popup，down 的外部点击处理会先关闭它；Core 在重组后才安装 popup，随后拖动仍显示 Label。
-这是上文共享 Label 提交边界的另一条实际证据，不属于已接受的原生 Slider 数值/输入适配。
-`slider-focus` 对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
+横向与纵向 cancel 场景的 start 帧，两端都已挂载 Label，仅本地已画出内容。16 ms 起均相等或在容差内。
+真实拖动两例保留原生 double / Compose Float 值差异，以及 Label 同帧 hover→down 的显示差异。
+本地立即创建 popup，down 的外部点击处理会先关闭它，此后拖动时仍未挂载。
+Core 在重组后才安装 popup，随后拖动仍显示 Label。Label 差异不属于已接受的原生数值和输入适配。
+`slider` 的 focus 场景对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
 
 - [控件测试](../../../../tests/Material3Expressive.Tests/SliderTests.cs)：原生模板对照输入/事件顺序、绑定、程序/自动化赋值、Token、几何/不规则刻度及完整 Range 状态、自动化、重合/取消手势。
-- [交互源测试](../../../../tests/Material3Expressive.Tests/RangeSliderInteractionTests.cs)：端点配对、重叠身份、生命周期、回调重入、遮挡和 Label 组合。
+- [交互源测试](../../../../tests/Material3Expressive.Tests/RangeSliderInteractionTests.cs)：滚动容器中的原始触摸、阈值边界、端点配对、重叠身份、生命周期、回调重入、遮挡和 Label 组合。
 - [Avalonia 双端用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/SliderCases.cs) /
   [Compose 双端用例](../../../../tests/VisualParity/reference/src/main/kotlin/cases/SliderCases.kt)
-- `RangeSliderInteractionCases.cs` / `.kt` 记录真实输入的完整交互序列、Label 几何与截图。
+- `slider.dynamic.range.integer-ticks`、`near.*`、`merge-tap.*` 采集整数刻度、相邻端点选取和合并后重新点击的数值、回调次数、几何与截图。
+- `range-slider-interaction` 记录真实输入的完整交互序列、Label 几何与截图。`range-slider-restore` 核对恢复边界和重新吸附。
 - [Catalog](../../../Material3Expressive.Catalog/MainWindow.axaml) 提供真实内容组合；其事件处理见
   [MainWindow.axaml.cs](../../../Material3Expressive.Catalog/MainWindow.axaml.cs)
 
 从仓库根目录执行，环境与结果分类见 [VisualParity](../../../../tests/VisualParity/README.md)：
 
 ```powershell
-dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter FullyQualifiedName~SliderTests
+dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter FullyQualifiedName~Slider
 ./tests/VisualParity/parity.ps1 self-test --family slider
 ```
-
-RangeSliderState.Save / Restore 对应固定 Slider.kt 的公开 Saver(steps, valueRange, onValueChangeFinished)。
-它使用已有 SliderRange 并通过状态构造函数恢复，保留先夹紧并排序、初始化不吸附的顺序。
-范围、步数、回调、原始拖动偏移和交互不进入保存值。恢复时替换控件 State 走现有槽及订阅更新路径。

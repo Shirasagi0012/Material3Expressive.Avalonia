@@ -1,7 +1,7 @@
 # DatePickerDialog 实现说明
 
 使用入口见 [README](README.md)。固定版本以 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`，Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 以下 Material3 路径相对 `compose/material3/material3/src/`。
 
 动作留白及横向/换行间距由专属 DatePickerDialog Token 绑定到内部布局属性，测量和排列共用输入并随资源更新。现有 DatePickerModal 容器 Token 保持独立。

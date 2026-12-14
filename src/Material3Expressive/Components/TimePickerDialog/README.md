@@ -72,9 +72,9 @@ ModeToggleButton 及对应 Template。它没有 Title 槽，使用 SurfaceContai
 ```
 
 处理器与上面的普通变体相同。例中 DraftTime 是应用的 TimeOnly 编辑值。
-两侧留白各 12 DIP；纵向顶部、底部和内容至动作间距均为 12 DIP。
-横向条件仍为内容宽大于高且高度至少 200 DIP；横向顶部/底部各 12、内容至动作间距 8 DIP，
-有限宿主高度下填满高度，不采用普通变体在 384 DIP 高度处的动作上移。
+纵向布局四周留白和内容至动作间距均为 12 DIP。
+内容宽大于高且高度至少 200 DIP 时使用横向布局。两侧各留 24 DIP，顶部和底部各留 12 DIP，
+内容至动作间距为 24 DIP。宿主高度有限时，内容和动作作为整体垂直居中。
 `Comp.TimePickerDialog.Vibrant*` Token 可局部覆盖布局和容器色。Catalog 提供独立的打开入口。
 
 ### 显式容器形状
@@ -101,7 +101,7 @@ ModeToggleButton 及对应 Template。它没有 Title 槽，使用 SurfaceContai
 `Comp.TimePickerDialog.TitlePadding` 可覆盖默认留白，普通 Text/字体局部设置仍优先。
 
 `TimePickerDisplayModeToggle` 表达时钟/输入切换，`TimeScrollDisplayModeToggle` 表达滚轮/输入切换。
-二者带默认上方 PlainTooltip、准确矢量图标和自动化名称，复用 TooltipBox 的悬停、焦点、长按及退出动画。
+二者带默认上方 PlainTooltip、使用 OnSurfaceVariant 颜色的矢量图标和自动化名称，复用 TooltipBox 的悬停、焦点、长按及退出动画。
 点击触发原生 `Click` 和 `Command`/`CommandParameter`，**不修改 DisplayMode**；应用决定何时切换编辑器。
 继承 IsEnabled 控制按钮，可显式设置 Culture。滚轮变体默认 DisplayMode=Scroll，其余默认 Picker。
 

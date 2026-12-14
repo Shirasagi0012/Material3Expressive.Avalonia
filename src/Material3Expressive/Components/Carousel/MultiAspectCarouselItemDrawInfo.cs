@@ -1,6 +1,6 @@
 /*
- * Translated from AndroidX Material3 carousel/MultiAspectCarousel.kt.
- * Copyright 2025 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
+ * Translated from AndroidX Material3 carousel/CarouselParallaxScrollEffect.kt.
+ * Copyright 2025-2026 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
  * Fixed AndroidX / Core commits: docs/upstream-baseline.json.
  */
 using Avalonia.Layout;
@@ -11,7 +11,10 @@ namespace Material3Expressive.Components;
 public readonly record struct MultiAspectCarouselItemDrawInfo(
     float MaskStart, float MaskEnd, float MinSize, float MaxSize, float Parallax, Orientation Orientation)
 {
-    public float Size => MaskEnd - MaskStart;
+    public float Size => MathF.Max(0, MaskEnd - MaskStart);
+
+    /// <summary>Fraction of the item's main axis scrolled beyond the active edge, clamped to [0, 1].</summary>
+    public float MaskProgress { get; init; }
 
     /// <summary>Computes the upstream mask from viewport and item offsets along the layout main axis.
     /// List layouts use the viewport cross-axis size; grids use the item's cross-axis size.
@@ -20,7 +23,7 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
         float itemOffset, float mainAxisSize, float crossAxisSize, bool isVisible = true,
         Orientation orientation = Orientation.Horizontal)
     {
-        if (!isVisible) return new(0, 0, 0, mainAxisSize, 0, orientation);
+        if (!isVisible || mainAxisSize == 0) return new(0, 0, 0, mainAxisSize, 0, orientation);
 
         var aspectRatio = mainAxisSize / crossAxisSize;
         // The strict comparisons (including the discontinuities at exactly 1 and 16/9)
@@ -32,19 +35,22 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
             > 9 / 16f and < 1f => Lerp(1 / 4f, 1 / 3f, 9 / 16f, 1f, aspectRatio),
             _ => 1 / 4f,
         };
+        // Retain the original MinSize / MaxSize values for existing DrawInfo consumers.
         var minSize = mainAxisSize * (1f - intensity);
+        var parallaxDistance = mainAxisSize * intensity;
         if (itemOffset < viewportStart)
         {
             var distance = viewportStart - itemOffset;
-            return new(Lerp(0, mainAxisSize * (1f - intensity), 0, mainAxisSize, distance),
-                mainAxisSize, minSize, mainAxisSize,
-                Lerp(0, mainAxisSize * intensity, 0, mainAxisSize, distance), orientation);
+            var progress = Math.Clamp(distance / mainAxisSize, 0f, 1f);
+            return new(CarouselKeyline.Lerp(0, minSize, progress), mainAxisSize, minSize, mainAxisSize,
+                CarouselKeyline.Lerp(0, parallaxDistance, progress), orientation) { MaskProgress = progress };
         }
         if (itemOffset > viewportEnd - mainAxisSize)
         {
             var distance = -(viewportEnd - itemOffset - mainAxisSize);
-            return new(0, Lerp(mainAxisSize, mainAxisSize * intensity, 0, mainAxisSize, distance),
-                minSize, mainAxisSize, -Lerp(0, mainAxisSize * intensity, 0, mainAxisSize, distance), orientation);
+            var progress = Math.Clamp(distance / mainAxisSize, 0f, 1f);
+            return new(0, CarouselKeyline.Lerp(mainAxisSize, parallaxDistance, progress), minSize, mainAxisSize,
+                -CarouselKeyline.Lerp(0, parallaxDistance, progress), orientation) { MaskProgress = progress };
         }
         return new(0, mainAxisSize, minSize, mainAxisSize, 0, orientation);
     }
@@ -55,6 +61,6 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
         if (value <= inputMin) return outputMin;
         if (value >= inputMax) return outputMax;
         var fraction = (value - inputMin) / (inputMax - inputMin);
-        return (1 - fraction) * outputMin + fraction * outputMax;
+        return CarouselKeyline.Lerp(outputMin, outputMax, fraction);
     }
 }

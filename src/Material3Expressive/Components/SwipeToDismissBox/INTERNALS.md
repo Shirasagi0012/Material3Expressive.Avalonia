@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-固定基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)，AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 与 Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+固定基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)，AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c` 与 Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 两端 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SwipeToDismissBox.kt` 的当前非废弃 API 一致，平台拖动依据 Core Foundation。
 
 | 上游符号 / 职责 | 本地类型 / 成员 |

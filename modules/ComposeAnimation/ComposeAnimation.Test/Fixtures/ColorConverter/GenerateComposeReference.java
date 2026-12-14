@@ -29,7 +29,7 @@ public class GenerateComposeReference {
             Arrays.toString(new float[]{alpha,l,a,b}),argb(CONVERTER.getConvertFromVector().invoke(v)));
     }
     public static void main(String[] args) throws Exception {
-        System.out.println("{\"kind\":\"baseline\",\"commit\":\"a9e47e8aa04c95cfe572ab4297c770f3cbfb234e\",\"compose\":\"1.13.0-alpha01\"}");
+        System.out.println("{\"kind\":\"baseline\",\"commit\":\"81dc27113bb08670ce8db88a70bdb2bff2328c06\",\"compose\":\"1.13.0\"}");
         for(int c:new int[]{0,0x00FF0000,0xFF000000,0xFFFFFFFF,0xFFFF0000,0xFF00FF00,0xFF0000FF,0xFF49454F,0xFF1D192B,0xFF126E60,0x7F123456}) to(c);
         int[] grid={0,1,16,64,128,192,254,255};
         for(int r:grid) for(int g:grid) for(int b:grid) to(0xFF000000|(r<<16)|(g<<8)|b);

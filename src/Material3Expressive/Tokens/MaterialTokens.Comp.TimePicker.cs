@@ -1,4 +1,4 @@
-// Translated from AndroidX TimePickerTokens.kt, fixed baseline f3ed195f0c9e.
+// Translated from AndroidX TimePickerTokens.kt, fixed baseline 919e948eaa35.
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 using Avalonia;
 using Avalonia.Media;
@@ -13,6 +13,9 @@ public static partial class MaterialTokens
     {
         public static class TimePicker
         {
+            public static readonly MaterialTokenKey<double> SideControlSpacing = new("md.comp.timepicker.side-control-spacing");
+            public static readonly MaterialTokenKey<double> SideControlHeight = new("md.comp.timepicker.side-control-height");
+            public static readonly MaterialTokenKey<double> VibrantVerticalLayoutSpacing = new("md.comp.timepicker.vibrant-vertical-layout-spacing");
             public static readonly MaterialTokenKey<double> LayoutSpacing = new("md.comp.timepicker.layout-spacing");
             public static readonly MaterialTokenKey<double> VibrantHorizontalLayoutSpacing = new("md.comp.timepicker.vibrant-horizontal-layout-spacing");
             public static readonly MaterialTokenKey<double> VibrantHorizontalMargin = new("md.comp.timepicker.vibrant-horizontal-margin");

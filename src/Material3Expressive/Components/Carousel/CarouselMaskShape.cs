@@ -4,7 +4,7 @@ using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
-// CarouselItemScope.rememberMaskShape / MultiAspectCarousel.MaskShape. The owner decides
+// CarouselItemScope.rememberMaskShape / CarouselParallaxScrollEffect.MaskShape. The owner decides
 // when to replace the base shape; mask geometry still follows size and layout direction.
 internal sealed class CarouselMaskShape(Action invalidate)
 {

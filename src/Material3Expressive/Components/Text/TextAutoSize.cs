@@ -1,4 +1,4 @@
-// AndroidX foundation/text/TextAutoSize.kt, fixed f3ed195f0c9e. Apache-2.0.
+// AndroidX foundation/text/TextAutoSize.kt, fixed ac6d2ce3d991. Apache-2.0.
 namespace Material3Expressive.Components;
 
 /// <summary>Selects a base font size using equally spaced absolute or relative values or a custom layout policy.</summary>

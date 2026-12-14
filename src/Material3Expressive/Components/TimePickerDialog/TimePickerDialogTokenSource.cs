@@ -9,12 +9,13 @@ public sealed class TimePickerDialogTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.TimePickerDialog.VibrantLandscapeHorizontalPadding] = 24d,
         [Comp.TimePickerDialog.TitlePadding] = new Avalonia.Thickness(0, 0, 0, 20),
         [Comp.TimePickerDialog.VibrantHorizontalPadding] = 12d,
         [Comp.TimePickerDialog.VibrantVerticalPadding] = 12d,
-        [Comp.TimePickerDialog.VibrantLandscapeAdditionalHeight] = 32d,
+        [Comp.TimePickerDialog.VibrantLandscapeAdditionalHeight] = 48d,
         [Comp.TimePickerDialog.VibrantLandscapeContentTopOffset] = 12d,
-        [Comp.TimePickerDialog.VibrantLandscapeActionsSpacing] = 8d,
+        [Comp.TimePickerDialog.VibrantLandscapeActionsSpacing] = 24d,
         [Comp.TimePickerDialog.VibrantPortraitActionsSpacing] = 12d,
         [Comp.TimePickerDialog.VibrantContainerColor] = new TokenRef(Sys.Color.SurfaceContainer),
         [Comp.TimePickerDialog.HorizontalPadding] = 24.0d,

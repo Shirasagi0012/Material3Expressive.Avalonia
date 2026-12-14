@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Tokens;
@@ -55,6 +56,9 @@ public class TimePickerDialogDefaultsTests
             Assert.Same(TimePickerModeIcons.Keyboard, toggle.IconGeometry);
             var icon = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
             Assert.Same(toggle.IconGeometry, icon.Data); Assert.NotNull(icon.Fill); Assert.True(icon.IsEffectivelyVisible);
+            button.Foreground = Brushes.Red;
+            window.Resources[MaterialTokens.Sys.Color.OnSurfaceVariant] = Colors.Green;
+            Assert.Equal(Colors.Green, Assert.IsAssignableFrom<ISolidColorBrush>(icon.Fill).Color);
             button.Focus(NavigationMethod.Tab); Frames(20); Assert.True(tooltip.State.IsVisible);
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " "); Frames(2);

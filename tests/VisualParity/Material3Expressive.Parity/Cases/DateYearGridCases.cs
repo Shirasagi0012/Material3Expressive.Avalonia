@@ -40,7 +40,7 @@ public sealed class DateYearGridCases
         };
         host.Mount(new Grid { Children = { picker } }); host.Frame(0);
         for (long time = 16000; time <= 512000; time += 16000) host.Frame(time);
-        var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+        var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Activate to change the year");
         var center = toggle.TranslatePoint(new Point(toggle.Bounds.Width / 2, toggle.Bounds.Height / 2), host.Window)!.Value;
         host.AdvanceTo(512000); host.Input("down", center); host.Frame(512000);
         host.AdvanceTo(528000); host.Input("up", center); host.Frame(528000);

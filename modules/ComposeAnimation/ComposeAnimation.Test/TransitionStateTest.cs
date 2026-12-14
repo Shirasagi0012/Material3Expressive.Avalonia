@@ -217,6 +217,64 @@ public class TransitionStateTest
         window.Close();
     });
 
+    private sealed class InvalidProgressEasing : Avalonia.Animation.Easings.Easing
+    {
+        public override double Ease(double progress) => double.NaN;
+    }
+
+    [Fact]
+    public Task SeekableAnimate_InvalidProgressFinishesAtTarget() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<bool>(false);
+            using var transition = new Transition<bool>(state);
+            var value = transition.AnimateDouble(s => s ? 100 : 0, _ => new TweenSpec<double>(Ms(100)));
+            var run = state.AnimateToAsync(window.AnimationRoot, true,
+                new TweenSpec<double>(Ms(100), easing: new InvalidProgressEasing()));
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(16));
+            Assert.True(run.IsCompleted);
+            Assert.True(await run);
+            Assert.True(state.CurrentState);
+            Assert.Equal(100, value.Value);
+            Assert.Equal(0, state.Fraction);
+            Assert.False(transition.IsSeeking);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task ScopedSeek_InvalidInitialProgressReleasesInterruptedChannel() => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<int>(0);
+            using var transition = new Transition<int>(state);
+            var value = transition.AnimateDouble(s => s * 100, _ =>
+                new TweenSpec<double>(Ms(100), easing: new Avalonia.Animation.Easings.LinearEasing()));
+            var first = state.AnimateToAsync(window.AnimationRoot, 1,
+                new TweenSpec<double>(Ms(100), easing: new InvalidProgressEasing()));
+            clock.Pump(Ms(0));
+            var second = state.SeekToAsync(window.AnimationRoot, 2, .5);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(await first);
+            Assert.Equal(.5, state.Fraction);
+            clock.Pump(Ms(16));
+            Assert.True(second.IsCompleted);
+            Assert.True(await second);
+            Assert.Equal(.5, state.Fraction);
+            Assert.Equal(150, value.Value, 6);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task ScopedSeek_DrivesInterruptedChildrenWhileHoldingTheRequestedFraction() => OnUi(async () =>
     {

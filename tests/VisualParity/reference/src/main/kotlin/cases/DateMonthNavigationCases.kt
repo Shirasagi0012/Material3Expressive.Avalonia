@@ -52,7 +52,7 @@ class DateMonthNavigationCases {
                     return result
                 }
                 fun center(coordinates: LayoutCoordinates) = coordinates.localToRoot(Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)) / ComposeHost.RenderScale.toFloat()
-                fun isMenu(text: String) = text == "Switch to selecting a year" || text.startsWith("Swipe to select a year")
+                fun isMenu(text: String) = text == "Activate to change the year" || text == "Activate to change month and date"
                 for (t in 16000L..2240000L step 16000L) {
                     host.advanceTo(t)
                     if (t == 528000L) host.input("move", center(descriptions().getValue("Change to next month")))

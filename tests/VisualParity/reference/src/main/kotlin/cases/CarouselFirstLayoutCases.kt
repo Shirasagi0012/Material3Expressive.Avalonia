@@ -37,7 +37,7 @@ class CarouselFirstLayoutCases {
                             when (c.variant) {
                                 "MultiBrowse" -> HorizontalMultiBrowseCarousel(state, 128.dp, modifier,
                                     itemSpacing = 8.dp, userScrollEnabled = false, content = content)
-                                "CenteredHero" -> HorizontalCenteredHeroCarousel(state, modifier, maxItemWidth = 128.dp,
+                                "CenteredHero" -> HorizontalCenteredHeroCarousel(state, modifier, preferredItemWidth = 128.dp,
                                     itemSpacing = 8.dp, userScrollEnabled = false, content = content)
                                 else -> HorizontalUncontainedCarousel(state, 128.dp, modifier,
                                     itemSpacing = 8.dp, userScrollEnabled = false, content = content)

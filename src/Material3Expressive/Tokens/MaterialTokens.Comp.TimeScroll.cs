@@ -8,6 +8,7 @@ public static partial class MaterialTokens
     {
         public static class TimeScroll
         {
+            public static readonly MaterialTokenKey<double> ItemWithToggleHeight = new("md.comp.timescroll.item-with-toggle-height");
             public static readonly MaterialTokenKey<double> Margin = new("md.comp.timescroll.margin");
             public static readonly MaterialTokenKey<double> DisplaySpacing = new("md.comp.timescroll.display-spacing");
             public static readonly MaterialTokenKey<double> TimeFieldContainerWidth = new("md.comp.timescroll.time-field-container-width");

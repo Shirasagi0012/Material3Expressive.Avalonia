@@ -26,7 +26,7 @@ internal sealed class RangeSliderAutomationPeer(RangeSlider owner) : ControlAuto
 }
 internal sealed class SliderThumbAutomationPeer(SliderThumbPresenter thumb) : ControlAutomationPeer(thumb), IRangeValueProvider
 {
-    // SliderRangeStart/End in Compose Multiplatform Core skikoMain l10n (a9e47e8).
+    // SliderRangeStart/End in Compose Multiplatform Core skikoMain l10n (81dc271).
     private static readonly MaterialTranslations Strings = new("Material3Expressive.Components.Slider.SliderStrings.json");
     protected override Rect GetBoundingRectangleCore() => SliderSemanticsBounds.Get(thumb, false);
     internal void NotifyState(RangeSliderState oldState, RangeSliderState newState)

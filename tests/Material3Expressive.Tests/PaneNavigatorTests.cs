@@ -8,6 +8,30 @@ namespace Material3Expressive.Tests;
 
 public class PaneNavigatorTests
 {
+    [Fact]
+    public async Task ReconfigurationSnapsOnlyWhenTheNewLayoutDiffersFromTheTransitionTarget()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var nav = ThreePaneScaffoldNavigator<string>.ListDetail();
+        var state = nav.ScaffoldState;
+        var list = nav.ScaffoldValue;
+        await nav.NavigateToAsync(Role.Primary, "A", token);
+        var history = nav.Save();
+
+        await state.SnapToAsync(list, token);
+        await state.SeekToAsync(.4f, nav.ScaffoldValue, cancellationToken: token);
+        nav.ScaffoldDirective = nav.ScaffoldDirective with { DefaultPanePreferredWidth = 280 };
+        Assert.Equal(list, state.CurrentState);
+        Assert.Equal(.4f, state.ProgressFraction);
+
+        nav.AdaptStrategies = nav.AdaptStrategies with { Primary = new PaneAdaptStrategy.Levitate() };
+        Assert.IsType<PaneAdaptedValue.Levitated>(state.CurrentState.Primary);
+        Assert.Equal(nav.ScaffoldValue, state.CurrentState);
+        Assert.Equal(nav.ScaffoldValue, state.TargetState);
+        Assert.Equal(0, state.ProgressFraction);
+        Assert.Equal(history, nav.Save());
+    }
+
     [Theory]
     [InlineData(BackNavigationBehavior.PopLatest, 4)]
     [InlineData(BackNavigationBehavior.PopUntilCurrentDestinationChange, 2)]

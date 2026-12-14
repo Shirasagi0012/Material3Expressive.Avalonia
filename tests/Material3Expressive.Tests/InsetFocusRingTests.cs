@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
@@ -299,6 +300,32 @@ public class InsetFocusRingTests
             for (var row = outerWidth; row < innerEnd; row++) Assert.Equal((0, 255, 0), PixelAt(frame, x, y + row));
             Assert.Equal((255, 255, 255), PixelAt(frame, x, y + innerEnd));
             Assert.Equal(new CornerRadius(24, 8, 0, 16), surface.GetVisualDescendants().OfType<InsetFocusRingPresenter>().Single().Corners);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CutCornerRing_DrawsInnerAndOuterStrokesOnceInOrder()
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new Button { Width = 100, Height = 50, Background = Brushes.White };
+        MaterialButton.SetShape(button, new CutCornerShape(10));
+        MaterialInteraction.SetFocusFeedback(button, FocusFeedback.InsetRing);
+        MaterialInteraction.SetFocusRingOuterColor(button, Color.FromArgb(128, 255, 0, 0));
+        MaterialInteraction.SetFocusRingInnerColor(button, Colors.Lime);
+        var window = DialogTests.Show(button);
+        try
+        {
+            button.Focus(NavigationMethod.Tab);
+            clock.SendFrame(TimeSpan.Zero);
+            clock.AdvanceBy(TimeSpan.FromSeconds(1));
+            var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            var top = surface.TranslatePoint(new Point(surface.Bounds.Width / 2, 0), window)!.Value;
+            using var frame = window.CaptureRenderedFrame()!;
+            // The translucent outer stroke overlaps the inner stroke on the second row.
+            Assert.Equal((128, 127, 0), PixelAt(frame, (int)top.X, (int)top.Y + 1));
+            Assert.Equal((0, 255, 0), PixelAt(frame, (int)top.X, (int)top.Y + 3));
+            Assert.Equal((255, 255, 255), PixelAt(frame, (int)top.X, (int)top.Y + 4));
         }
         finally { window.Close(); }
     }

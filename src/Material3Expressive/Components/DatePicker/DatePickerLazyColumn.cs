@@ -378,8 +378,9 @@ internal class DatePickerLazyColumn : Panel
     private void Down(object? sender, PointerPressedEventArgs e)
     {
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || !IsEffectivelyEnabled) return;
-        _pointer = e.Pointer; _down = _last = e.GetPosition(null);
-        _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.Y * Density);
+        if (TopLevel.GetTopLevel(this) is not { } root) return;
+        _pointer = e.Pointer; _down = _last = e.GetPosition(root);
+        _velocity.Begin(e.Timestamp, (float)_down.Y * Density, root.PointToScreen(default).Y);
         if (IsScrollInProgress) StartDrag(e);
     }
     private void StartDrag(PointerEventArgs e)
@@ -389,12 +390,12 @@ internal class DatePickerLazyColumn : Panel
     }
     private void Move(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || !IsEffectivelyEnabled) return;
-        var point = e.GetPosition(null);
+        if (_pointer != e.Pointer || !IsEffectivelyEnabled || TopLevel.GetTopLevel(this) is not { } root) return;
+        var point = e.GetPosition(root);
+        _velocity.Move(e.Timestamp, (float)point.Y * Density, root.PointToScreen(default).Y);
         var total = point.Y - _down.Y;
         if (!_dragging && Math.Abs(total) <= 18) return;
         if (!_dragging) { StartDrag(e); _last = new Point(_down.X, _down.Y + Math.Sign(total) * 18); }
-        _velocity.Add(e.Timestamp, (float)point.Y * Density);
         Consume((float)(_last.Y - point.Y) * Density);
         _last = point; e.Handled = true;
     }

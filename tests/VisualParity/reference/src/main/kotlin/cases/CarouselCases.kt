@@ -104,7 +104,7 @@ class CarouselCases {
                             when(c.variant) {
                                 "MultiBrowse" -> HorizontalMultiBrowseCarousel(state,itemWidth.toFloat().dp,modifier,itemSpacing=c.spacing.toFloat().dp,contentPadding=padding,flingBehavior=fling,userScrollEnabled=enabled,content=content)
                                 "Uncontained" -> HorizontalUncontainedCarousel(state,itemWidth.toFloat().dp,modifier,itemSpacing=c.spacing.toFloat().dp,contentPadding=padding,flingBehavior=fling,userScrollEnabled=enabled,content=content)
-                                else -> HorizontalCenteredHeroCarousel(state,modifier,maxItemWidth=if(c.itemWidth==0.0)Dp.Unspecified else itemWidth.toFloat().dp,itemSpacing=c.spacing.toFloat().dp,contentPadding=padding,flingBehavior=fling,userScrollEnabled=enabled,content=content)
+                                else -> HorizontalCenteredHeroCarousel(state,modifier,preferredItemWidth=if(c.itemWidth==0.0)Dp.Unspecified else itemWidth.toFloat().dp,itemSpacing=c.spacing.toFloat().dp,contentPadding=padding,flingBehavior=fling,userScrollEnabled=enabled,content=content)
                             }
                         }
                     }

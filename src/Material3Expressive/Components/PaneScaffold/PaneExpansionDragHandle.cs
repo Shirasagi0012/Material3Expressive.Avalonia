@@ -55,11 +55,11 @@ public sealed partial class PaneExpansionDragHandle : Border
         if (_pointer is not null || Owner is null || !IsEffectivelyEnabled ||
             !new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget)) ||
             (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)) return;
+        if (TopLevel.GetTopLevel(this) is not { } root) return;
         _pointer = e.Pointer;
         _dragState = Owner.Expansion;
-        _down = _last = PhysicalX(e);
-        _velocity.Reset();
-        _velocity.Add(e.Timestamp, _down);
+        _down = _last = (float)(e.GetPosition(root).X * LayoutHelper.GetLayoutScale(this));
+        _velocity.Begin(e.Timestamp, _down, root.PointToScreen(default).X);
         e.Pointer.Capture(this);
         if (Semantics?.OnClick is not null)
         {
@@ -71,14 +71,12 @@ public sealed partial class PaneExpansionDragHandle : Border
         }
     }
 
-    private float PhysicalX(PointerEventArgs e) =>
-        (float)(e.GetPosition(TopLevel.GetTopLevel(this)).X * LayoutHelper.GetLayoutScale(this));
-
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (e.Pointer != _pointer || _dragState is not { } state) return;
-        var x = PhysicalX(e);
+        if (e.Pointer != _pointer || _dragState is not { } state || TopLevel.GetTopLevel(this) is not { } root) return;
+        var x = (float)(e.GetPosition(root).X * LayoutHelper.GetLayoutScale(this));
+        _velocity.Move(e.Timestamp, x, root.PointToScreen(default).X);
         if (_start is null)
         {
             var slop = (float)((e.Pointer.Type == PointerType.Mouse ? .125 : 18) * LayoutHelper.GetLayoutScale(this));
@@ -94,7 +92,6 @@ public sealed partial class PaneExpansionDragHandle : Border
             _dragSource.Emit(_start);
             if (_pointer != e.Pointer || _start is null) return;
         }
-        _velocity.Add(e.Timestamp, x);
         state.DragBy(x - _last);
         _last = x;
         e.Handled = true;

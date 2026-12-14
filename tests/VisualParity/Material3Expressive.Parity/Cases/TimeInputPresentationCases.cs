@@ -63,6 +63,15 @@ public sealed class TimeInputPresentationCases
                 Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             host.Mount(new Grid { Background = Brushes.White, Children = { picker } }); host.Frame(0);
             TextBox Editor() => picker.GetVisualDescendants().OfType<TextBox>().Single(f => f.IsEffectivelyVisible);
+            void ReplaceText(string text)
+            {
+                // Core's SetText uses replaceAll: delete then append in one edit.
+                // SelectAll would change the original selection seen by the transformation,
+                // while assigning Text alone would leave the old insertion point.
+                var field = Editor();
+                field.Clear();
+                field.SelectedText = text;
+            }
             void Sample(string id)
             {
                 var editor = Editor();
@@ -105,22 +114,22 @@ public sealed class TimeInputPresentationCases
                 time += 16000; host.AdvanceTo(time); action(); writer.Record(time, "mutation", id);
                 host.Draw(); host.Frame(time); Sample(id);
             }
-            if (c.Error) Change("invalid-hour", () => Editor().Text = "99");
+            if (c.Error) Change("invalid-hour", () => ReplaceText("99"));
             else Sample("initial");
             if (!c.Dynamic) return;
             if (c.Action == "digits")
             {
                 Change("minute", () => picker.Selection = TimeSelection.Minute);
-                Change("mixed-draft", () => Editor().Text = "۴5");
-                Change("reject-letter", () => Editor().Text = "x");
-                Change("invalid-draft", () => Editor().Text = "٧٥");
+                Change("mixed-draft", () => ReplaceText("۴5"));
+                Change("reject-letter", () => ReplaceText("x"));
+                Change("invalid-draft", () => ReplaceText("٧٥"));
                 Change("switch-locale", () => {
                     CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture == "ar-EG" ? "fa-IR" : "ar-EG");
                     picker.SelectedTime = new(5, 45);
                 });
                 Change("show-hour", () => picker.Selection = TimeSelection.Hour);
                 Change("show-minute-draft", () => picker.Selection = TimeSelection.Minute);
-                Change("negative", () => Editor().Text = "-1");
+                Change("negative", () => ReplaceText("-1"));
                 Change("negative-selector", () => picker.Selection = TimeSelection.Hour);
                 Change("external-minute", () => picker.SelectedTime = new(5, 8));
                 Change("updated-minute", () => picker.Selection = TimeSelection.Minute);
@@ -130,12 +139,12 @@ public sealed class TimeInputPresentationCases
             {
                 Change("select-minute", () => picker.Selection = TimeSelection.Minute);
                 foreach (var text in new[] { "007", "0001", "-1", "75", "100", "hello", "١", "１２", "05" })
-                    Change("replace-" + (text switch { "-1" => "negative", "١" => "arabic", "１２" => "fullwidth", _ => text }), () => Editor().Text = text);
+                    Change("replace-" + (text switch { "-1" => "negative", "١" => "arabic", "１２" => "fullwidth", _ => text }), () => ReplaceText(text));
                 return;
             }
-            Change("invalid-hour", () => Editor().Text = "99");
+            Change("invalid-hour", () => ReplaceText("99"));
             Change("minute-selection", () => picker.Selection = TimeSelection.Minute);
-            Change("invalid-minute", () => Editor().Text = "75");
+            Change("invalid-minute", () => ReplaceText("75"));
             if (c.Action == "external")
             {
                 Change("external-hour", () => picker.SelectedTime = new(5, 30));
@@ -145,8 +154,8 @@ public sealed class TimeInputPresentationCases
                 return;
             }
             Change("hour-draft", () => picker.Selection = TimeSelection.Hour);
-            Change("correct-hour", () => Editor().Text = "01");
-            Change("correct-minute", () => Editor().Text = "05");
+            Change("correct-hour", () => ReplaceText("01"));
+            Change("correct-minute", () => ReplaceText("05"));
             for (var i = 0; i < 32; i++) { time += 16000; host.Frame(time); }
             Sample("settled");
         }

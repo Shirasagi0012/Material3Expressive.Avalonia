@@ -1,4 +1,4 @@
-// Portions translated from AndroidX TimePicker.kt (f3ed195f0c9e).
+// Portions translated from AndroidX TimePicker.kt (919e948eaa35).
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 
 using System.Globalization;
@@ -39,7 +39,9 @@ internal sealed partial class TimeEntryController
 
         internal void ResetText(int display)
         {
-            Text = DateTimeStrings.FormatNumber(display, 2);
+            var text = DateTimeStrings.FormatNumber(display, 2);
+            if (Text == text) return;
+            Text = text;
             Selection = default;
         }
     }
@@ -69,7 +71,7 @@ internal sealed partial class TimeEntryController
         field.GotFocus += (_, _) => Select((TimeSelection)index);
         field.TextChanged += (_, _) => InputChanged(field, index);
         field.PropertyChanged += (_, e) => {
-            // Selection-only changes are accepted by timeInputOnChange too.
+            // TimeInputTransformation needs the selection from before the edit.
             // Keep the previous range until a replacement is accepted.
             if (!_updating && field.Text == draft.Text
                 && (e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty))
@@ -160,7 +162,7 @@ internal sealed partial class TimeEntryController
         // Kotlin/JVM digitOf accepts Unicode decimal digits; .NET Int32.TryParse
         // accepts ASCII digits only, even when the culture advertises native digits.
         var digits = DateTimeStrings.NormalizeDigits(text);
-        return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
+        return Int32.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out number);
     }
 
     private void InputChanged(TextBox field, int index)
@@ -172,12 +174,16 @@ internal sealed partial class TimeEntryController
         string text = field.Text ?? "";
         string old = draft.Text ?? "";
         if (text == old) return;
-        // Preserve timeInputOnChange's overwrite-at-start branch before parsing.
-        // The value is parsed before the text is reduced; leading zeros and a sign
-        // are therefore not interchangeable with a blanket two-character limit.
-        string parsedText = text.Length == 3 && field.SelectionStart == 1 ? text[..1] : text;
+        var originalSelectionLength = Math.Abs(draft.Selection.End - draft.Selection.Start);
+        var hasInsertedText = text.Length > old.Length - originalSelectionLength;
+        // TimeInputTransformation checks every character before removing the old
+        // pair. A three-digit replacement of a selection is still rejected.
+        var digitsOnly = text.All(char.IsDigit);
+        if (digitsOnly && originalSelectionLength == 0 && old.Length == 2 && text.Length == 3
+            && field.SelectionStart is >= 1 and <= 3)
+            text = text.Substring(field.SelectionStart - 1, 1);
         int number = 0;
-        if (parsedText.Length > 0 && (!TryParseInputNumber(parsedText, out number) || number > 99))
+        if (!digitsOnly || text.Length > 2 || text.Length != 0 && !TryParseInputNumber(text, out number))
         {
             var selection = draft.Selection;
             _updating = true;
@@ -186,19 +192,19 @@ internal sealed partial class TimeEntryController
             return;
         }
 
-        draft.Text = text.Length <= 2 ? text : text[..1];
+        draft.Text = text;
         _input = true;
         try
         {
             if (index == 0)
             {
-                int hour = number == 12 && IsPm ? 12 : number == 12 && !Is24Hour ? 0 : number + (!Is24Hour && IsPm ? 12 : 0);
+                int hour = Is24Hour ? number : (number == 12 ? 0 : number) + (IsPm ? 12 : 0);
                 draft.Number = hour;
                 draft.IsValid = TimePickerState.IsValidHour(hour, Is24Hour, IsPm);
                 if (_state is { } state) state.HourInput = hour;
                 else if (draft.IsValid) SetHour(hour);
                 if (draft.IsValid && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
-                     || (!Is24Hour && number is >= 2 and <= 9 && text.Length >= old.Length)))
+                     || (!Is24Hour && number is >= 2 and <= 9 && hasInsertedText)))
                 {
                     Select(TimeSelection.Minute);
                     _fields[1]?.Focus();

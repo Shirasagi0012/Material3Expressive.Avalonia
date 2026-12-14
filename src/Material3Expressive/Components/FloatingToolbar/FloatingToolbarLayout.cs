@@ -60,7 +60,6 @@ internal sealed class FloatingToolbarLayout : Panel
     private bool _pending, _dragging;
     private bool _initialExpanded;
     private Point? _pressed;
-    private float _dragPosition;
     private Size _naturalToolbar;
     private Size _toolbarSize;
     private double _fabSize;
@@ -191,14 +190,21 @@ internal sealed class FloatingToolbarLayout : Panel
     }
     private void ScrollStateChanged(object? sender, PropertyChangedEventArgs e) => InvalidateArrange();
     private double Axis(Point point) => _behavior?.ExitDirection is FloatingToolbarExitDirection.Start or FloatingToolbarExitDirection.End ? point.X : point.Y;
+    private int RootOrigin(TopLevel root)
+    {
+        var origin = root.PointToScreen(default);
+        return _behavior?.ExitDirection is FloatingToolbarExitDirection.Start or FloatingToolbarExitDirection.End ? origin.X : origin.Y;
+    }
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_behavior is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _pressed = e.GetPosition(this); _dragging = false; _velocity.Reset(); _dragPosition = 0; _velocity.Add(e.Timestamp, 0);
+        if (_behavior is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || TopLevel.GetTopLevel(this) is not { } root) return;
+        _pressed = e.GetPosition(this); _dragging = false;
+        _velocity.Begin(e.Timestamp, (float)(Axis(e.GetPosition(root)) * root.RenderScaling), RootOrigin(root));
     }
     private void Moved(object? sender, PointerEventArgs e)
     {
-        if (_pressed is not { } previous || _behavior is null) return;
+        if (_pressed is not { } previous || _behavior is null || TopLevel.GetTopLevel(this) is not { } root) return;
+        _velocity.Move(e.Timestamp, (float)(Axis(e.GetPosition(root)) * root.RenderScaling), RootOrigin(root));
         var point = e.GetPosition(this);
         var delta = (float)(Axis(point) - Axis(previous));
         if (!_dragging)
@@ -210,7 +216,7 @@ internal sealed class FloatingToolbarLayout : Panel
             delta -= Math.Sign(delta) * (float)threshold;
             _dragging = true; _behavior.Interrupt(); e.Pointer.Capture(this);
         }
-        _pressed = point; _dragPosition += delta; _velocity.Add(e.Timestamp, _dragPosition);
+        _pressed = point;
         var offset = _behavior.ExitDirection is FloatingToolbarExitDirection.Start or FloatingToolbarExitDirection.End && FlowDirection == FlowDirection.RightToLeft ? -delta : delta;
         _behavior.State.Offset += _behavior.ExitDirection is FloatingToolbarExitDirection.Start or FloatingToolbarExitDirection.Top ? offset : -offset;
         e.Handled = true;
@@ -219,7 +225,7 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         if (!_dragging || _behavior is null || !this.IsAttachedToVisualTree()) { _pressed = null; return; }
         var behavior = _behavior;
-        var velocity = _velocity.Calculate(e.Timestamp);
+        var velocity = _velocity.Calculate(e.Timestamp) / (float)LayoutHelper.GetLayoutScale(this);
         var scope = _attachScope;
         _pressed = null; _dragging = false; e.Pointer.Capture(null); e.Handled = true;
         if (scope is null || scope.Lifetime.IsCancellationRequested) return;

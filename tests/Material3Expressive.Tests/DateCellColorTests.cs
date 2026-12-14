@@ -74,7 +74,7 @@ public class DateCellColorTests
         try
         {
             Frames(40);
-            var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            var toggle = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Activate to change the year");
             ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(toggle)!).Invoke();
             Frames(40);
             var year = picker.GetVisualDescendants().OfType<DateCellButton>().Single(b => Equals(b.Tag, 2025));

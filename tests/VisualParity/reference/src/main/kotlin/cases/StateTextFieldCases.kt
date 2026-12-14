@@ -18,7 +18,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false)
+@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false, val trim: Boolean = false)
 
 internal fun editorSemantics(node: Any): SemanticsConfiguration? {
     val own = field(node, "_semanticsConfiguration") as SemanticsConfiguration?
@@ -37,7 +37,7 @@ class StateTextFieldCases {
         val c = writer.readConfig<StateTextConfig>()
         var state by mutableStateOf(TextFieldState("draft", TextRange(4, 1)))
         var filter: InputTransformation? by mutableStateOf(if (c.filter)
-            InputTransformation.maxLength(4).byValue { original, proposed ->
+            InputTransformation.maxLengthReject(4).byValue { original, proposed ->
                 if ('!' in proposed) original else proposed.toString().uppercase()
             } else null)
         var ranges = ""
@@ -49,13 +49,14 @@ class StateTextFieldCases {
             }
         }
         if (c.changes) filter = InputTransformation { record(this) }
+        if (c.trim) filter = InputTransformation.maxLengthTrim(4)
         var proposals = 0
         if (c.ime) filter = InputTransformation {
             proposals++
             if (selection == TextRange(0, length)) revertAllChanges()
         }
         var inputRequest: PlatformTextInputMethodRequest? = null
-        val platform = if (!c.ime) PlatformContext.Empty() else object : PlatformContext by PlatformContext.Empty() {
+        val platform = if (!c.ime && !c.trim) PlatformContext.Empty() else object : PlatformContext by PlatformContext.Empty() {
             override suspend fun startInputMethod(request: PlatformTextInputMethodRequest): Nothing {
                 inputRequest = request
                 try { kotlinx.coroutines.awaitCancellation() } finally { if (inputRequest === request) inputRequest = null }
@@ -72,7 +73,8 @@ class StateTextFieldCases {
         var focused = false
         ComposeHost(writer, 360, 144, platform).use { host ->
             host.mount {
-                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
+                val typography = remember { Typography(fontFamily = CaseDefaults.font(writer)) }
+                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive(), typography = typography) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                         val modifier = (if (c.output) probe.modifier() else Modifier).width(280.dp).focusRequester(requester).onFocusChanged { focused = it.isFocused }
                         if (c.outlined) OutlinedTextField(state = state, inputTransformation = filter, outputTransformation = output, modifier = modifier, lineLimits = TextFieldLineLimits.SingleLine)
@@ -125,6 +127,14 @@ class StateTextFieldCases {
                         val point = Offset(if (frame == 24) 86f else 100f, 72f)
                         host.input("move", point); host.input("down", point); host.input("up", point)
                     }
+                } else if (c.trim) when (frame) {
+                    2 -> requester.requestFocus()
+                    4 -> checkNotNull(inputRequest).editText { commitText("12345", 1) }
+                    6 -> state.setTextAndPlaceCursorAtEnd("abcdef")
+                    8 -> checkNotNull(inputRequest).editText { commitText("g", 1) }
+                    10 -> { state.setTextAndPlaceCursorAtEnd("ac"); state.edit { selection = TextRange(1) } }
+                    12 -> checkNotNull(inputRequest).editText { commitText("xyz", 1) }
+                    16 -> checkNotNull(inputRequest).editText { commitText("z", 1) }
                 } else if (c.ime) when (frame) {
                     2 -> requester.requestFocus()
                     4 -> checkNotNull(inputRequest).editText { setSelection(1, 3) }

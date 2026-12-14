@@ -28,6 +28,7 @@ public sealed class MultiAspectCarouselCases
             yield return Data($"static.offset-{offset}", new(Offset: offset));
         yield return Data("static.square", new(Radius: 0));
         yield return Data("static.border", new(Border: 2));
+        yield return Data("static.narrow-mask", new(ItemSize: 90, Offset: 84, Border: 16));
         yield return Data("static.oversized", new(ItemSize: 400));
         foreach (var vertical in new[] { false, true })
         foreach (var rtl in new[] { false, true })
@@ -118,7 +119,7 @@ public sealed class MultiAspectCarouselCases
                     Measurement.Numeric("maskStart", info.MaskStart, "dip", definition: "carousel.mask.start"),
                     Measurement.Numeric("maskEnd", info.MaskEnd, "dip", definition: "carousel.mask.end"),
                     Measurement.Numeric("parallax", info.Parallax, "dip", definition: "carousel.content.parallax"),
-                    Measurement.Numeric("minSize", info.MinSize, "dip", definition: "carousel.mask.minimum"),
+                    Measurement.Numeric("maskProgress", info.MaskProgress, "fraction", definition: "carousel.mask.progress"),
                 ]));
             }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));

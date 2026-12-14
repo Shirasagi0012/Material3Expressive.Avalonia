@@ -2,8 +2,8 @@
 
 本文面向维护者；使用入口见 [README.md](README.md)。固定基线以
 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 1.5.0-alpha27），
-Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-alpha01）。
+AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 1.5.0），
+Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（v1.13.0）。
 默认逻辑对照 AndroidX，桌面输入与平台实现对照 Core，不用浮动 HEAD 替代。
 
 ## AppBarRow / AppBarColumn
@@ -68,8 +68,8 @@ AppBarOverflowCases（appbar-overflow）和 IconToggleButtonCases（icon-toggle-
 
 ## 顶栏和底栏职责
 
-主要入口是固定提交的 [AndroidX AppBar.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt)
-及 [Core AppBar.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt)。
+主要入口是固定提交的 [AndroidX AppBar.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt)
+及 [Core AppBar.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt)。
 下文 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/` 为前缀。
 
 固定两端的 AppBar.kt 内容相同，桌面拖动的输入分支另对照 Core。
@@ -193,6 +193,8 @@ Offset、键盘、BringIntoView、滚动条与程序化定位动画不进入 pre
 
 标准 Scaffold 的 PART_ScrollScope 自动引用呈现栏的 behavior。顶部提供 Pinned/EnterAlways/ExitUntilCollapsed，
 底部 ExitAlways。状态为物理 px、速度 px/s；尺寸和 Avalonia Offset 为 DIP/原生逻辑单位。
+`EnterAlways` 对应 `AppBar.kt` 的 `EnterAlwaysScrollBehavior`，正文起点由主视口或显式 `IsScrollingContentAtStart` 提供。
+上游已弃用的 `reverseLayout` 重载调用独立的 `LegacyEnterAlwaysScrollBehavior`，本地没有该兼容入口。
 默认 fling 从挂载的栏读取 density，snap 从 Material motion token 解析；独立 spec 属性允许
 允许分别传 null 禁用 decay/snap。求解使用仓内 ComposeAnimation，spring 参数保留上游 Float 精度。
 

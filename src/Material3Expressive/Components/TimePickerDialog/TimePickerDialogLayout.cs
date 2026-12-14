@@ -13,6 +13,8 @@ internal sealed class TimePickerDialogLayout : Panel
 {
     public static readonly StyledProperty<double> HorizontalPaddingProperty = AvaloniaProperty.Register<TimePickerDialogLayout, double>(nameof(HorizontalPadding), 24d);
     public double HorizontalPadding { get => GetValue(HorizontalPaddingProperty); set => SetValue(HorizontalPaddingProperty, value); }
+    public static readonly StyledProperty<double> LandscapeHorizontalPaddingProperty = AvaloniaProperty.Register<TimePickerDialogLayout, double>(nameof(LandscapeHorizontalPadding), 24d);
+    public double LandscapeHorizontalPadding { get => GetValue(LandscapeHorizontalPaddingProperty); set => SetValue(LandscapeHorizontalPaddingProperty, value); }
     public static readonly StyledProperty<double> VerticalPaddingProperty = AvaloniaProperty.Register<TimePickerDialogLayout, double>(nameof(VerticalPadding), 24d);
     public double VerticalPadding { get => GetValue(VerticalPaddingProperty); set => SetValue(VerticalPaddingProperty, value); }
     public static readonly StyledProperty<double> LandscapeAdditionalHeightProperty = AvaloniaProperty.Register<TimePickerDialogLayout, double>(nameof(LandscapeAdditionalHeight), 28d);
@@ -25,9 +27,9 @@ internal sealed class TimePickerDialogLayout : Panel
     public double LandscapeTallActionsOffset { get => GetValue(LandscapeTallActionsOffsetProperty); set => SetValue(LandscapeTallActionsOffsetProperty, value); }
     public static readonly StyledProperty<double> PortraitActionsSpacingProperty = AvaloniaProperty.Register<TimePickerDialogLayout, double>(nameof(PortraitActionsSpacing));
     public double PortraitActionsSpacing { get => GetValue(PortraitActionsSpacingProperty); set => SetValue(PortraitActionsSpacingProperty, value); }
-    static TimePickerDialogLayout() => AffectsMeasure<TimePickerDialogLayout>(HorizontalPaddingProperty, VerticalPaddingProperty, LandscapeAdditionalHeightProperty, LandscapeContentTopOffsetProperty, LandscapeActionsSpacingProperty, LandscapeTallActionsOffsetProperty, PortraitActionsSpacingProperty);
+    static TimePickerDialogLayout() => AffectsMeasure<TimePickerDialogLayout>(LandscapeHorizontalPaddingProperty, HorizontalPaddingProperty, VerticalPaddingProperty, LandscapeAdditionalHeightProperty, LandscapeContentTopOffsetProperty, LandscapeActionsSpacingProperty, LandscapeTallActionsOffsetProperty, PortraitActionsSpacingProperty);
     private bool _landscape;
-    private double _layoutWidth, _layoutHeight;
+    private double _layoutWidth, _layoutHeight, _contentPadding;
     protected override bool BypassFlowDirectionPolicies => true;
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -42,7 +44,8 @@ internal sealed class TimePickerDialogLayout : Panel
         content.Measure(availableSize);
         var size = content.DesiredSize;
         _landscape = size.Width > size.Height && size.Height >= 200;
-        _layoutWidth = size.Width + HorizontalPadding * 2;
+        _contentPadding = _landscape && title is null ? LandscapeHorizontalPadding : HorizontalPadding;
+        _layoutWidth = size.Width + _contentPadding * 2;
         actions.Measure(new Size(size.Width, availableSize.Height));
         title?.Measure(new Size(size.Width, availableSize.Height));
         _layoutHeight = _landscape
@@ -58,18 +61,20 @@ internal sealed class TimePickerDialogLayout : Panel
         // Compose place() uses physical coordinates, including in RTL.
         var offset = (finalSize.Width - _layoutWidth) / 2;
         var offsetY = (finalSize.Height - _layoutHeight) / 2;
-        if (title is not null) title.Arrange(new Rect(offset + HorizontalPadding, offsetY + VerticalPadding, title.DesiredSize.Width, title.DesiredSize.Height));
+        if (title is not null) title.Arrange(new Rect(offset + _contentPadding, offsetY + VerticalPadding, title.DesiredSize.Width, title.DesiredSize.Height));
         var y = offsetY + VerticalPadding + (title?.DesiredSize.Height ?? 0);
         double actionsY;
         if (_landscape)
         {
             var remaining = _layoutHeight - (content.DesiredSize.Height + actions.DesiredSize.Height + LandscapeAdditionalHeight);
             y = offsetY + LandscapeContentTopOffset + remaining / 2;
-            actionsY = y + content.DesiredSize.Height + LandscapeActionsSpacing - (_layoutHeight >= 384 ? LandscapeTallActionsOffset : 0) + remaining / 2;
+            actionsY = y + content.DesiredSize.Height + LandscapeActionsSpacing;
+            if (title is not null)
+                actionsY += remaining / 2 - (_layoutHeight >= 384 ? LandscapeTallActionsOffset : 0);
         }
         else actionsY = y + content.DesiredSize.Height + PortraitActionsSpacing;
-        content.Arrange(new Rect(offset + HorizontalPadding, y, content.DesiredSize.Width, content.DesiredSize.Height));
-        actions.Arrange(new Rect(offset + HorizontalPadding, actionsY, content.DesiredSize.Width, actions.DesiredSize.Height));
+        content.Arrange(new Rect(offset + _contentPadding, y, content.DesiredSize.Width, content.DesiredSize.Height));
+        actions.Arrange(new Rect(offset + _contentPadding, actionsY, content.DesiredSize.Width, actions.DesiredSize.Height));
         return finalSize;
     }
 }

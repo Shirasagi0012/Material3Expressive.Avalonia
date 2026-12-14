@@ -47,8 +47,8 @@ internal sealed class AnimatedButtonBorder : IDisposable
 
     private void Paint()
     {
-        // Keep the animated Dp value continuous; SurfaceOutline performs Border.kt's
-        // physical ceil, hairline and half-min-dimension cap against its actual bounds.
+        // Keep the animated Dp value continuous. SurfaceOutline applies BorderLogic.kt's
+        // physical ceil, hairline and half-min-dimension cap against the outline bounds.
         var width = Math.Max(0, _width.Value);
         _outline.UseHairline = true;
         _outline.BorderThickness = new Thickness(width);

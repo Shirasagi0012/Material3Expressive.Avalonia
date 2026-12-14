@@ -83,14 +83,20 @@ public sealed partial class RangeSlider
 
     private void EndFocusInteractions() { SetFocusInteraction(true, false); SetFocusInteraction(false, false); }
 
-    private void BeginDragInteraction()
+    private void BeginDragInteraction(double horizontalOffset)
     {
-        // rangeSliderPressDragModifier cancels the press before emitting Drag.Start. When the
-        // approved collapsed-range rule switches ends, cancel on the original source first.
+        // Cancel the press on its original source before choosing the drag source.
         var source = _gestureSource;
         var press = _pressInteraction; _pressInteraction = null;
         if (press is not null) source?.Emit(new MaterialInteractionEvent.CancelPress(press));
         if (_gestureSource != source) return;
+
+        // rangeSliderPressDragModifier checks both distances in physical pixels.
+        // Keep the local direction rule for collapsed ranges even outside this slop.
+        var slopPx = _slop * Scale;
+        if (_collapsedOnPress || (MathF.Abs(ActualState.RawOffsetEnd - _pressX) < slopPx &&
+                                  MathF.Abs(ActualState.RawOffsetStart - _pressX) < slopPx))
+            _draggingStart = ActualState.IsRtl ? horizontalOffset >= 0 : horizontalOffset < 0;
         _gestureSource = _draggingStart ? StartSource : EndSource;
         var drag = _dragInteraction = new();
         _gestureSource.Emit(drag);

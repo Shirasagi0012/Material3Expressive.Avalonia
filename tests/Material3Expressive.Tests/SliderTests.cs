@@ -303,6 +303,102 @@ public sealed class SliderTests
         state.ActiveRangeStart = 5; Assert.Equal(state.ActiveRangeEnd, state.ActiveRangeStart);
         state.ActiveRangeEnd = -5; Assert.Equal(state.ActiveRangeStart, state.ActiveRangeEnd);
     }
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RangeState_DragEmitsExactIntegerTicksOnceInOrder(bool start)
+    {
+        var state = new RangeSliderState(2, 16, steps: 13, minimum: 2, maximum: 16)
+        {
+            TotalWidth = 1080, StartThumbWidth = 4, EndThumbWidth = 4
+        };
+        state.UpdateMinMaxPx();
+        var values = new List<float>();
+        state.OnValueChange = range =>
+        {
+            values.Add(start ? range.Start : range.EndInclusive);
+            Assert.Equal(start ? 16f : 2f, start ? range.EndInclusive : range.Start);
+            state.ActiveRangeStart = range.Start;
+            state.ActiveRangeEnd = range.EndInclusive;
+        };
+        for (var i = 0; i < 50; i++) state.Drag(start, (start ? 1080f : -1080f) / 50);
+        Assert.Equal(Enumerable.Range(1, 14).Select(i => start ? 2f + i : 16f - i), values);
+
+        var bySeven = new RangeSliderState(0, 21, steps: 6, maximum: 21);
+        for (var tick = 0; tick <= 21; tick += 3)
+        {
+            bySeven.ActiveRangeStart = tick + .1f;
+            Assert.Equal((float)tick, bySeven.ActiveRangeStart);
+        }
+    }
+
+    [AvaloniaFact]
+    public void RangeDrag_UsesCurrentCallbacksAndPreservesUnchangedEndpointWithoutWriteback()
+    {
+        var initial = new SliderRange(.25f, .73f);
+        var state = new RangeSliderState(initial.Start, initial.EndInclusive);
+        var slider = new RangeSlider { Width = 280, State = state };
+        var window = Show(slider);
+        try
+        {
+            var first = new List<SliderRange>();
+            var next = new List<SliderRange>();
+            var finished = 0;
+            state.OnValueChange = first.Add;
+            state.OnValueChangeFinished = () => Assert.Fail("The drag retained the old callback.");
+            window.MouseDown(new Point(71, 24), MouseButton.Left);
+            window.MouseMove(new Point(110, 24));
+            state.OnValueChange = next.Add;
+            state.OnValueChangeFinished = () => finished++;
+            window.MouseMove(new Point(140, 24));
+            window.MouseUp(new Point(140, 24), MouseButton.Left);
+            Assert.Equal(new SliderRange(108f / 276, .73f), Assert.Single(first));
+            Assert.Equal(new SliderRange(.5f, .73f), Assert.Single(next));
+            Assert.Equal(initial, state.Save());
+            Assert.Equal(1, finished);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void RangeDrag_MergeThenTapReopensTheCorrectEndWithoutWaitingForLayout()
+    {
+        var state = new RangeSliderState(.5f, .8f);
+        var slider = new RangeSlider { Width = 280, State = state };
+        var window = Show(slider);
+        try
+        {
+            window.MouseDown(new Point(140, 24), MouseButton.Left);
+            window.MouseMove(new Point(276, 24));
+            window.MouseUp(new Point(276, 24), MouseButton.Left);
+            Assert.Equal(new SliderRange(.8f, .8f), state.Save());
+            var tap = new Point(248, 24);
+            window.MouseDown(tap, MouseButton.Left);
+            Assert.Equal(InteractionState.Pressed, slider.EndInteraction);
+            window.MouseUp(tap, MouseButton.Left);
+            Assert.Equal(.8f, state.ActiveRangeStart);
+            Assert.Equal(246f / 276, state.ActiveRangeEnd);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OverlappingRange_PressAwayFromThumbStillChoosesByDragDirection()
+    {
+        var slider = new RangeSlider { Width = 280, RangeStart = .5f, RangeEnd = .5f };
+        var window = Show(slider);
+        try
+        {
+            window.MouseDown(new Point(60, 24), MouseButton.Left);
+            Assert.Equal(InteractionState.Pressed, slider.StartInteraction);
+            window.MouseMove(new Point(220, 24));
+            Assert.Equal(InteractionState.Dragged, slider.EndInteraction);
+            window.MouseUp(new Point(220, 24), MouseButton.Left);
+            Assert.Equal(.5f, slider.RangeStart);
+            Assert.True(slider.RangeEnd > .5f);
+        }
+        finally { window.Close(); }
+    }
     [AvaloniaFact]
     public void RangeAutomation_ExposesIndependentFocusableNonCrossingThumbs()
     {

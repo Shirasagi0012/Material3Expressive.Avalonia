@@ -41,7 +41,7 @@ public class CarouselShapeTests
     }
 
     [AvaloniaFact]
-    public void MultiAspect_ReplacesClipButRemembersBorderUntilRemoved()
+    public void MultiAspect_ClipAndBorderFollowTheCurrentShapeAndCornerRadius()
     {
         var original = new CutCornerShape(20);
         var item = new MultiAspectCarouselItem { Width = 100, Height = 80, Shape = original,
@@ -51,16 +51,26 @@ public class CarouselShapeTests
         {
             var border = Outline(item);
             var first = border.ShapePath;
-            item.Shape = new CutCornerShape(0); Flush(window);
+            var replacement = new CutCornerShape(0);
+            item.Shape = replacement; Flush(window);
             Assert.True(Mask(item).FillContains(new Point(1, 1)));
-            Assert.Same(first, border.ShapePath);
-            Assert.False(border.ShapePath!.FillContains(new Point(1, 1)));
-            // The remembered instance remains observable, even after the public property changes.
-            original.TopStart = new(0, RelativeUnit.Absolute); Flush(window);
+            Assert.NotSame(first, border.ShapePath);
             Assert.True(border.ShapePath!.FillContains(new Point(1, 1)));
+            var current = border.ShapePath;
+            original.TopStart = new(0, RelativeUnit.Absolute); Flush(window);
+            Assert.Same(current, border.ShapePath);
+            replacement.TopStart = new(20, RelativeUnit.Absolute); Flush(window);
+            Assert.False(Mask(item).FillContains(new Point(1, 1)));
+            Assert.False(border.ShapePath!.FillContains(new Point(1, 1)));
             item.BorderThickness = default; Flush(window);
             item.BorderThickness = new(2); Flush(window);
             Assert.True(border.ShapePath!.FillContains(new Point(99, 1)));
+            item.Shape = null;
+            item.CornerRadius = new(16); Flush(window);
+            Assert.Null(border.ShapePath);
+            Assert.Equal(new CornerRadius(16), border.CornerRadius);
+            item.CornerRadius = new(8); Flush(window);
+            Assert.Equal(new CornerRadius(8), border.CornerRadius);
         }
         finally { window.Close(); }
     }

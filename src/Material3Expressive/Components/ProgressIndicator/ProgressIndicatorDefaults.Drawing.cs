@@ -1,5 +1,5 @@
 // ProgressIndicator.kt / ProgressIndicatorDefaults.drawStopIndicator.
-// AndroidX f3ed195f0c9e and Core a9e47e8aa04c, Apache-2.0.
+// AndroidX 919e948eaa35 and Core 81dc27113bb0, Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;

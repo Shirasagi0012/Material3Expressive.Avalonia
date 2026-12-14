@@ -22,7 +22,7 @@ import java.text.AttributedString
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlinx.serialization.Serializable
 
-@Serializable data class SecureImeConfig(val outlined:Boolean=false,val finish:String="cancel")
+@Serializable data class SecureImeConfig(val outlined:Boolean=false,val finish:String="cancel",val revealLastTyped:Boolean=true)
 
 @ParitySuite("secure-ime")
 class SecureTextFieldImeCases {
@@ -55,10 +55,17 @@ class SecureTextFieldImeCases {
                     typography=Typography(fontFamily=CaseDefaults.font(writer))) {
                     Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                         val modifier=probe.modifier().width(280.dp).onFocusChanged{focused=it.isFocused}.focusRequester(requester)
-                        if(c.outlined)OutlinedSecureTextField(state,modifier,
-                            colors=OutlinedTextFieldDefaults.colors(cursorColor=Color.Transparent),onTextLayout={get->layout=get()})
-                        else SecureTextField(state,modifier,
-                            colors=TextFieldDefaults.colors(cursorColor=Color.Transparent),onTextLayout={get->layout=get()})
+                        val colors = if (c.outlined) OutlinedTextFieldDefaults.colors(cursorColor = Color.Transparent)
+                            else TextFieldDefaults.colors(cursorColor = Color.Transparent)
+                        // Omit the mode in default cases so both public entry points exercise their own defaults.
+                        when {
+                            c.outlined && c.revealLastTyped -> OutlinedSecureTextField(state, modifier,
+                                textObfuscationMode = TextObfuscationMode.RevealLastTyped, colors = colors, onTextLayout = { layout = it() })
+                            c.outlined -> OutlinedSecureTextField(state, modifier, colors = colors, onTextLayout = { layout = it() })
+                            c.revealLastTyped -> SecureTextField(state, modifier,
+                                textObfuscationMode = TextObfuscationMode.RevealLastTyped, colors = colors, onTextLayout = { layout = it() })
+                            else -> SecureTextField(state, modifier, colors = colors, onTextLayout = { layout = it() })
+                        }
                     }
                 }
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
@@ -92,7 +99,7 @@ class SecureTextFieldImeCases {
                 host.scene.sendKeyEvent(KeyEvent(Key.DirectionLeft,KeyEventType.KeyUp))
             }
             host.scheduler.runCurrent();check(state.selection==TextRange(0))
-            ime("x",0);sample("preedit-before-reveal")
+            ime("x",0);sample(if (c.revealLastTyped) "preedit-before-reveal" else "preedit-before-masked-text")
             frameGrid.advanceTo(716000);ime("😀",0);sample("preedit-supplementary")
             frameGrid.advanceTo(916000);ime("yz",0);sample("preedit-multiple")
             frameGrid.advanceTo(1116000)

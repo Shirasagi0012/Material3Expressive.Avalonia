@@ -112,7 +112,7 @@
       <Setter Property="LeadingSpacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContentSpacing}}" />
       <Setter Property="TrailingSpacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContentSpacing}}" />
       <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Background" Value="{x:Static m3:MenuColorConverter.TransparentContainer}" />
       <Setter Property="Foreground"><Setter.Value><MultiBinding Converter="{StaticResource DropdownColorConverter}">
         <Binding Path="(m3:MenuAppearance.ColorStyle)" RelativeSource="{RelativeSource Self}" />
         <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource Self}" />
@@ -187,9 +187,9 @@
         <Binding Path="(m3:MenuAppearance.ColorStyle)" RelativeSource="{RelativeSource Self}" />
         <Binding Path="IsEffectivelyEnabled" RelativeSource="{RelativeSource Self}" />
         <Binding Path="Selected" RelativeSource="{RelativeSource Self}" />
-        <Binding Source="{x:Static Brushes.Transparent}" />
+        <Binding Source="{x:Static m3:MenuColorConverter.TransparentContainer}" />
         <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.StandardSelectedContainer}" />
-        <Binding Source="{x:Static Brushes.Transparent}" />
+        <Binding Source="{x:Static m3:MenuColorConverter.TransparentContainer}" />
         <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.VibrantContainer}" />
         <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.VibrantSelectedContainer}" />
         <m3:Token Key="{x:Static m3:MaterialTokens+Comp+Menu.VibrantContainer}" />

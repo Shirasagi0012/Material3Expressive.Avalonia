@@ -53,7 +53,7 @@ public sealed class TimeSideControlTests
     [InlineData(true, true, false)]
     [InlineData(false, false, true)]
     [InlineData(true, false, true)]
-    public void SideColumnUsesFixedTargetsAndCenteredVisuals(bool scroll, bool clock24, bool rtl)
+    public void SideColumnAlignsPeriodVisualsAndModeToggle(bool scroll, bool clock24, bool rtl)
     {
         var picker = Create(scroll, clock24, rtl);
         var toggle = new Border { Width = 24, Height = 24 };
@@ -64,8 +64,9 @@ public sealed class TimeSideControlTests
             var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().Single();
             Assert.Equal(new Size(48, 140), side.Bounds.Size);
             Assert.Equal(clock24 ? 1 : 3, side.Children.Count);
-            Assert.Equal(clock24 ? 46 : 1, side.Children[0].Bounds.Y);
-            Assert.All(side.Children, child => Assert.Equal(new Size(48, 48), child.Bounds.Size));
+            Assert.Equal(clock24 ? 84 : -4, side.Children[0].Bounds.Y);
+            if (!clock24) Assert.Equal(44, side.Children[1].Bounds.Y);
+            Assert.All(side.Children, child => Assert.Equal(48, child.Bounds.Height));
             foreach (var button in side.Children.OfType<TimePeriodButton>())
             {
                 var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
@@ -73,9 +74,11 @@ public sealed class TimeSideControlTests
                 Assert.Equal(new Point(4, 4), surface.TranslatePoint(default, button));
             }
             Assert.Equal(new Size(24, 24), toggle.Bounds.Size);
-            Assert.Equal(new Point(12, clock24 ? 58 : 109), toggle.TranslatePoint(default, side));
+            Assert.Equal(new Point(12, clock24 ? 96 : 104), toggle.TranslatePoint(default, side));
             var field = picker.GetVisualDescendants().OfType<Control>()
                 .Single(c => c.Name == (scroll ? "PART_HourScroll" : "PART_HourInput"));
+            Assert.Equal(136, field.Bounds.Height);
+            if (scroll) Assert.Equal(60, ((ScrollField)field).ItemHeight);
             Assert.Equal(field.TranslatePoint(default, picker)!.Value.Y, side.TranslatePoint(default, picker)!.Value.Y);
             Assert.Equal(!rtl, side.TranslatePoint(default, window)!.Value.X > field.TranslatePoint(default, window)!.Value.X);
         }
@@ -96,15 +99,60 @@ public sealed class TimeSideControlTests
             picker.Resources[scroll ? Comp.TimeScroll.TimeFieldWithToggleContainerHeight : Comp.TimeInput.VibrantTimeFieldWithToggleContainerHeight] = 151d;
             Flush(window);
             var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().Single();
-            Assert.Equal(151, side.Bounds.Height);
-            Assert.Equal(6, side.Children[0].Bounds.Y); // (151 - 3*48)/2 uses integer division, then +3.
+            Assert.Equal(140, side.Bounds.Height);
+            Assert.Equal(-4, side.Children[0].Bounds.Y);
+            picker.Resources[Comp.TimePicker.SideControlHeight] = 152d; Flush(window);
+            Assert.Equal(152, side.Bounds.Height);
             picker.SetValue(TimePicker.Is24HourProperty, true); Flush(window);
             side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().Single();
             Assert.Single(side.Children);
-            Assert.Equal(51, side.Children[0].Bounds.Y);
+            Assert.Equal(84, side.Children[0].Bounds.Y);
             picker.ClearValue(TimePicker.ToggleTemplateProperty); Flush(window);
             Assert.Empty(picker.GetVisualDescendants().OfType<TimeSideControlLayout>());
             Assert.Equal(new TimeOnly(2, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void WideToggleExpandsTheSideColumnAndKeepsNarrowButtonsCentered()
+    {
+        var picker = Create(false, false, false);
+        picker.SetValue(TimePicker.ToggleProperty, new Border { Width = 88, Height = 24 });
+        var window = Show(picker);
+        try
+        {
+            var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().Single();
+            Assert.Equal(88, side.Bounds.Width);
+            Assert.Equal(20, side.Children[0].Bounds.X);
+            Assert.Equal(0, side.Children[2].Bounds.X);
+            ((TimePeriodButton)side.Children[1]).Content = "Nachmittag"; Flush(window);
+            Assert.True(side.Children[1].Bounds.Width > 48);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void WideToggleIsMeasuredWithinTheWidthLeftByTheTimeFields(bool scroll, bool rtl)
+    {
+        var picker = Create(scroll, false, rtl);
+        picker.MaxWidth = 280;
+        picker.SetValue(TimePicker.ToggleTemplateProperty, new FuncDataTemplate<object?>((_, _) =>
+            new Border { Width = 88, Height = 24 }));
+        var window = Show(picker);
+        try
+        {
+            var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().Single();
+            Assert.Equal(60, side.Bounds.Width); // 280 - 100 - 16 - 100 - 4
+            Assert.Equal(60, side.Children[2].Bounds.Width);
+            Assert.Equal(6, side.Children[0].Bounds.X);
+            picker.MaxWidth = 350; Flush(window);
+            Assert.Equal(88, side.Bounds.Width);
+            Assert.Equal(20, side.Children[0].Bounds.X);
         }
         finally { window.Close(); }
     }

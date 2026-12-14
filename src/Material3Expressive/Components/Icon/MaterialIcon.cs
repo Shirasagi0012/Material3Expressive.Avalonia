@@ -1,4 +1,4 @@
-// Icon.kt and ui/draw/PainterModifier.kt at AndroidX f3ed195f0c9e / Core a9e47e8aa04c.
+// Icon.kt at 919e948eaa35, ui/draw/PainterModifier.kt at ac6d2ce3d991, Core 81dc27113bb0.
 // Copyright 2021 The Android Open Source Project; Apache-2.0.
 using Avalonia;
 using Avalonia.Automation.Peers;

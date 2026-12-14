@@ -5,8 +5,8 @@
 ## 固定上游与本地入口
 
 基线身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 `1.5.0-alpha27`）。
-日期核心与 Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的对应文件一致。
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 `1.5.0`）。
+日期核心与 Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的对应文件一致。
 不要用上游 HEAD 替代固定提交。
 
 | 上游                                                    | 本地                                                                                                                                              |
@@ -70,6 +70,7 @@ API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Del
 范围列表需要有限高度，模板通过 Auto/Auto/* Grid 传入表头之后的剩余高度。原先覆盖 `RangeMonthListHeight` Token 的调用方应改用控件的 Height/MaxHeight。单日正文按自然高度测量。
 
 `DateMonthStrip` 按 firstVisibleItemIndex + 整数物理像素 offset 存放位置，保留 LazyList 的半像素累积；只实例化与视口相交的月份。视口外的日按钮不保留在控件树中。
+箭头启用状态按 `DisplayedMonth` 与首尾月份比较。首月仍部分可见时即使可以向前回弹，也不启用上月箭头。
 箭头和日期键盘跨月使用 `LazyLayoutScrollScope.animateScrollToItem` 的搜索/可见目标两阶段弹簧：目标首次可见时按整数 itemOffset 重启并保留速度/帧时间，最后精确定位。此内部入口只用于相邻月份，不提供通用远距离列表导航或预取协议。
 释放用固定 `DatePickerDefaults.rememberSnapFlingBehavior`：approach 恒为 0，DefaultEffects 弹簧，400 DIP/s 门槛，低速取最近月份，等距时选后者。复用 Foundation 的 SnapFling、VelocityTracker 和 MouseWheelScroll。
 Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择和 RTL 符号均保留；设备专用 trackpad 元数据仍受 Avalonia 事件限制。
@@ -165,7 +166,7 @@ DateEntryController 复用默认标题组件，完整选择器负责选择合法
 
 ## 月份导航菜单和提示
 
-MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
+MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定版本的这段实现相同。月份文字使用 navigationContentColor，尾部使用 24 DIP 的 ArrowDropDown 与 8 DIP 间距。展开时立即旋转 180 度并更换本地化动作名。年与日期切换提示取自 Core 的 DatePickerSwitchToYearSelection 和 DatePickerSwitchToDaySelection。仍以月份字符串作为按钮 Content，由模板呈现标签与箭头。上一个月与下一个月使用 internal/Icons.kt 的 auto-mirrored 矢量路径，复用 TooltipBox 和 PlainTooltip，切入年份时从树中移除提示锚点。MonthButtonHorizontalPadding 的默认值更新为固定 TextButton 的水平 12、垂直 8 DIP。
 
 `YearPickerMenuButton` 使用 TextButton 的自然高度，48 DIP 交互占位内默认表面为 40 DIP。`MonthButtonHeight` 的 Auto 允许调用方覆盖表面高度。`date-month-navigation` 对照 LTR/RTL 提示及年份菜单动作；提示位置仍有整图差异。
 

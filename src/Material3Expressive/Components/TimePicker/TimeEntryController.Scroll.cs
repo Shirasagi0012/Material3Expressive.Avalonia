@@ -1,4 +1,4 @@
-// Portions translated from AndroidX TimePicker.kt (f3ed195f0c9e).
+// Portions translated from AndroidX TimePicker.kt (919e948eaa35).
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 
 using Avalonia.Automation;
@@ -23,7 +23,7 @@ internal sealed partial class TimeEntryController
     // The wheel's format is fixed at construction. Read the period again when committing the frame.
     private int HourFromOption(int option, bool clock24) => clock24 ? option : (option + 1) % 12 + (IsPm ? 12 : 0);
 
-    private void BuildScrollColumn(StackPanel column, int index, MaterialTokenKey<double> width, MaterialTokenKey<double> fieldHeight)
+    private void BuildScrollColumn(StackPanel column, int index, MaterialTokenKey<double> width, MaterialTokenKey<double> fieldHeight, bool sideControls)
     {
         var clock24 = Is24Hour;
         var offset = index == 0 && !clock24 ? 1 : 0;
@@ -35,13 +35,8 @@ internal sealed partial class TimeEntryController
         };
         // Twelve-hour options are 0..11, while their visible labels are 1..12.
         if (offset != 0)
-            field.ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) => new ScrollFieldNumber {
-                Index = item!.Index + offset,
-                [!ScrollFieldNumber.IsSelectedProperty] = item[!ScrollFieldItem.IsSelectedProperty],
-                [!ScrollFieldNumber.SelectedContentColorProperty] = field[!ScrollField.SelectedContentColorProperty],
-                [!ScrollFieldNumber.UnselectedContentColorProperty] = field[!ScrollField.UnselectedContentColorProperty]
-            });
-        BindDimension(field, ScrollField.ItemHeightProperty, Comp.TimeScroll.ItemHeight);
+            field.ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) => field.CreateNumber(item!, item!.Index + offset));
+        BindDimension(field, ScrollField.ItemHeightProperty, sideControls ? Comp.TimeScroll.ItemWithToggleHeight : Comp.TimeScroll.ItemHeight);
         BindDimension(field, Control.WidthProperty, width);
         BindDimension(field, Control.HeightProperty, fieldHeight);
         field.Classes.Add("time-scroll");

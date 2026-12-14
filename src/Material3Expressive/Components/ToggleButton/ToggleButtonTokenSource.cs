@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Foundation.Tokens;
@@ -39,7 +38,7 @@ public sealed class ToggleButtonTokenSource : ITokenSource
         [Comp.ToggleButton.ShapeAnimation] = new TokenRef(Sys.Motion.Spring.SpatialFast),
         [Comp.ToggleButton.BorderWidthAnimation] = new TokenRef(Sys.Motion.Spring.SpatialFast),
         [Comp.ToggleButton.BorderColorAnimation] = new TokenRef(Sys.Motion.Spring.EffectsDefault),
-        [Comp.ToggleButton.SmallPressedShape] = new CornerRadius(6),
+        [Comp.ToggleButton.SmallPressedShape] = new TokenRef(Comp.ButtonSmall.PressedContainerShape),
         [Comp.ToggleButton.ExtraSmallIconSpacing] = new TokenRef(Comp.Button.ExtraSmallIconSpacing),
     }.ToFrozenDictionary();
     public bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value) => Values.TryGetValue(key, out value!);

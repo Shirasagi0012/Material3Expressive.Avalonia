@@ -29,9 +29,9 @@ public enum TextObfuscationMode
 public partial class SecureTextField : TextBox
 {
     public static readonly StyledProperty<TextObfuscationMode> TextObfuscationModeProperty =
-        AvaloniaProperty.Register<SecureTextField, TextObfuscationMode>(nameof(TextObfuscationMode), TextObfuscationMode.RevealLastTyped);
+        AvaloniaProperty.Register<SecureTextField, TextObfuscationMode>(nameof(TextObfuscationMode), TextObfuscationMode.System);
 
-    /// <summary>Gets or sets how password text is displayed. The default is <see cref="TextObfuscationMode.RevealLastTyped"/>.</summary>
+    /// <summary>Gets or sets how password text is displayed. The default is <see cref="TextObfuscationMode.System"/>.</summary>
     public TextObfuscationMode TextObfuscationMode
     {
         get => GetValue(TextObfuscationModeProperty);
@@ -130,7 +130,7 @@ public partial class SecureTextField : TextBox
         }
         if (string.IsNullOrEmpty(text) || IsReadOnly || !IsEffectivelyEnabled) return;
         // Re-enter the same native editing path, including sanitization, selection,
-        // maximum length and undo grouping. A one-character paste also reveals upstream.
+        // maximum length and undo grouping. RevealLastTyped also applies to one-character pastes.
         MaterialTextField.SnapshotUndoRedo(this, true);
         OnTextInput(new TextInputEventArgs { Text = text, RoutedEvent = TextInputEvent });
     }

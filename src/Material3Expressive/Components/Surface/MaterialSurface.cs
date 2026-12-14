@@ -532,6 +532,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
             QueueShapeMorph();
             UpdateInteractionVisuals();
         }
+        else if (change.Property == FocusRingCornerRadiusProperty)
+            UpdateFocusRingGeometry();
         else if (change.Property == PressedCornerRadiusProperty)
         {
             if (_interactionController is not null)

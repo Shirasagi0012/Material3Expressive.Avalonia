@@ -22,7 +22,7 @@ namespace ComposeAnimation.Runtime;
 /// </summary>
 public sealed class ColorConverter : ITwoWayConverter<Avalonia.Media.Color>
 {
-    // Fixed Compose Multiplatform Core a9e47e8aa04c95cfe572ab4297c770f3cbfb234e:
+    // Fixed Compose Multiplatform Core 81dc27113bb08670ce8db88a70bdb2bff2328c06:
     // animation/ColorVectorConverter.kt and ui-graphics Color.kt, Float16.kt,
     // colorspace/{Rgb,Oklab,ColorSpace,ColorSpaces,Illuminant,Adaptation,WhitePoint}.kt,
     // ui-util/MathHelpers.kt. Matrices are column-major; Float operations stay Float.

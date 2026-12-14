@@ -26,7 +26,7 @@ public class TimeScrollTests
         var picker = new TimeScroll { Is24Hour = clock24, SelectedTime = new(hour, 30) };
         var window = Show(picker);
         var panel = Hour(picker);
-        Assert.Equal((double)(200f / 3f), panel.ItemHeight);
+        Assert.Equal(52, panel.ItemHeight);
         Assert.Equal(clock24 ? display : display - 1, panel.State!.SelectedOption);
         Assert.All(panel.GetVisualDescendants().OfType<ScrollFieldNumber>(), item => {
             Assert.Equal(item.IsSelected ? 57 : 45, item.FontSize);
@@ -89,7 +89,7 @@ public class TimeScrollTests
         using var clock = new MotionTestClockScope();
         var picker = new TimeScroll { Is24Hour = true };
         var window = Show(picker);
-        foreach (var height in new[] { (double)(200f / 3f), 72d, 67.25d })
+        foreach (var height in new[] { 52d, 60d, 72d, 67.25d })
         {
             picker.Resources[Comp.TimeScroll.ItemHeight] = height; Flush(window);
             for (var minute = 0; minute < 60; minute++)

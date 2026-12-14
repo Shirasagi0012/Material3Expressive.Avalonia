@@ -8,22 +8,22 @@
 
 基线以 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
 
-- AndroidX：`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，Material3 `1.5.0-alpha27`，默认逻辑依据
-- Compose Multiplatform Core：`a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`，`v1.13.0-alpha01`，桌面平台分支依据
+- AndroidX：`919e948eaa351c590e7e6fc89d4014fad7a6e78c`，Material3 `1.5.0`，默认逻辑依据
+- Compose Multiplatform Core：`81dc27113bb08670ce8db88a70bdb2bff2328c06`，`v1.13.0`，桌面平台分支依据
 
 下表 Material3 路径均以 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`
 为前缀。按固定提交读取文件，不以仓库 HEAD 或最新包替代。
 
 | 上游路径 / 关键符号 | 本地对应 |
 | --- | --- |
-| [Button.kt（AndroidX 固定提交）](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt)：`Button`、`ElevatedButton`、`FilledTonalButton`、`OutlinedButton`、`TextButton` | [Button.axaml](Button.axaml) 的五种 `ControlTheme`；实际控件仍为 Avalonia Button |
+| [Button.kt（AndroidX 固定提交）](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt)：`Button`、`ElevatedButton`、`FilledTonalButton`、`OutlinedButton`、`TextButton` | [Button.axaml](Button.axaml) 的五种 `ControlTheme`；实际控件仍为 Avalonia Button |
 | `Button.kt`：`ButtonDefaults.contentPaddingFor`、`textStyleFor`、各颜色/elevation 默认值、`outlinedButtonBorder` | [Button.cs](Button.cs) 的 `ButtonSizesTokenSource` 及五种外观 TokenSource；[Token 入口](../../Tokens/MaterialTokens.Comp.Button.cs) |
 | `Button.kt`：可选 Icon/label 排列及 `ButtonDefaults.iconSizeFor` / `iconSpacingFor` | [MaterialButton.Icon / IconTemplate](Button.cs)、[ButtonContentRow](ButtonContentRow.cs)；IconButton 的专用 Symbol 入口不由此 API 替代 |
 | `tokens/ButtonXSmallTokens.kt`、`ButtonSmallTokens.kt`、`ButtonMediumTokens.kt`、`ButtonLargeTokens.kt`、`ButtonXLargeTokens.kt`；`tokens/FilledButtonTokens.kt`、`ElevatedButtonTokens.kt`、`FilledTonalButtonTokens.kt`、`OutlinedButtonTokens.kt`、`TextButtonTokens.kt` | 原始尺寸/外观关系保存在上述 TokenSource；Composable 的默认值修正另行保留，不用原始 Token 覆盖 |
 | `Button.kt` 的 `defaultMinSize`，`Surface.kt` / `InteractiveComponentSize.kt` 的 `minimumInteractiveComponentSize` | [ButtonLayout](ButtonLayout.cs)：容器默认尺寸、外层交互留白及像素取整；[MinimumInteractiveAlignment](../../Foundation/MinimumInteractiveAlignment.cs) 暴露内部对齐读数 |
 | `Button.kt` 的 `ButtonElevation`，`internal/Elevation.kt` 的 `animateElevation` | [ButtonElevation / ButtonElevationController](Button.cs)，由 [Surface 高度绑定](../Surface/MaterialSurface.Elevation.cs) 接入 [MaterialInteractionController](../../Foundation/Interaction/MaterialInteractionController.cs) |
 | `Button.kt` 的固定 `shape` / 变形 `shapes` 入口、`shapeByInteraction`，`internal/AnimatedShape.kt` 的 `rememberAnimatedShape` / `AnimatedShape` | `MaterialButton.PressedCornerRadius` → [MaterialSurface](../Surface/MaterialSurface.cs) → [AnimatedCornerRadius](../../Foundation/Interaction/AnimatedCornerRadius.cs) |
-| [Button.kt（Core 固定提交）](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt) 及桌面 focus / indication 分支 | 共享控制器、[MaterialInputMode](../../Foundation/Interaction/MaterialInputMode.cs)；平台差异按[已确认决定](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)处理 |
+| [Button.kt（Core 固定提交）](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt) 及桌面 focus / indication 分支 | 共享控制器、[MaterialInputMode](../../Foundation/Interaction/MaterialInputMode.cs)；平台差异按[已确认决定](../../../../docs/DECISIONS.md#core-desktop-原生焦点反馈)处理 |
 
 该映射用于定位关键职责，不构成全部上游依赖或完整一致性的证明；验证应按文末入口分别报告。
 

@@ -1,15 +1,21 @@
 # WindowSizeClass 维护说明
 
-## 上游与职责
+## 1. 上游基线与职责映射
 
-固定两仓 `compose/material3/material3-window-size-class/src/commonMain/kotlin/androidx/compose/material3/windowsizeclass/WindowSizeClass.kt` 相同。Skiko 的 `WindowSizeClass.skiko.kt` 将 LocalWindowInfo.containerSize 从物理像素换成 DP 后调用共同的分类函数。Avalonia 对应 TopLevel.ClientSize，已经是 DIP。
+AndroidX Material3 `919e948eaa35` 和 Core `81dc27113bb0` 的 `compose/material3/material3-window-size-class/src/commonMain/kotlin/androidx/compose/material3/windowsizeclass/WindowSizeClass.kt` 相同。`material3-window-size-class-desktop:1.13.0` 发布源码与固定 Core 逐字节一致。
 
-## 接口与边界
+V2 分类对应 AndroidX Adaptive `988ac9734e82` 和同一 Core 的 `compose/material3/adaptive/adaptive` 中的 WindowAdaptiveInfo.kt、WindowSizeClassHelper.kt 和 Posture.kt。断点值来自 window-core 1.5.0 的 WindowSizeClass.kt。
 
-宽、高分别使用有序枚举；只读分类值以 Float 精度比较，从最大断点降序扫描支持集合。全部超过尺寸时取最小支持类，默认集为 Compact / Medium / Expanded。窗口拥有者按自身生命周期重新求值。
+## 2. 关键机制与架构契约
 
-## 验证
+Skiko 的 `WindowSizeClass.skiko.kt` 将 LocalWindowInfo.containerSize 从物理像素换成 DP 后调用分类函数。Avalonia 的 TopLevel.ClientSize 已经是 DIP。窗口拥有者按自身生命周期重新求值。
 
-`WindowSizeClassTests` 覆盖临界值、独立轴、缺省断点与空集合。`window-size-class` 双端读取固定桌面库的公开分类结果。参考端使用同版 material3-window-size-class-desktop，发布源码中的 common / Skiko 分类文件已逐字节核对固定 Core。实际设备的窗口管理器与 DPI 切换尚未经验证。
+宽、高分别使用有序枚举，以 Float 精度从最大断点降序扫描支持集合。全部超过尺寸时取最小支持类。传统分类默认支持 Compact / Medium / Expanded，V2 增加 Large 和 ExtraLarge 宽度。Hinges 按声明顺序复制，等价姿态按序列比较。
 
-V2 分类对应固定 `compose/material3/adaptive/adaptive` 的 WindowAdaptiveInfo.kt、WindowSizeClassHelper.kt 和 Posture.kt。断点值来自 window-core 的 WindowSizeClass.kt。Core 的 nonAndroidMain/WindowAdaptiveInfo.nonAndroid.kt 返回空姿态，桌面宿主可以显式传入其他姿态。传统分类保留三个默认宽度，V2 复用相同的 Float 比较并增加两个支持值。Hinges 以声明顺序复制，等价姿态按序列比较。核验入口见 [分区说明](../PaneScaffold/INTERNALS.md)。
+## 3. 已确认决定与已知差异
+
+Core 的 `nonAndroidMain/WindowAdaptiveInfo.nonAndroid.kt` 返回空姿态。桌面宿主可以显式传入其他姿态。实际设备的窗口管理器与 DPI 切换尚未经验证。
+
+## 4. 验证入口
+
+`WindowSizeClassTests` 覆盖临界值、独立轴、缺省断点与空集合。双端 `window-size-class` 读取固定桌面库的公开分类结果。V2 分类及铰链核验入口见[分区说明](../PaneScaffold/INTERNALS.md)。

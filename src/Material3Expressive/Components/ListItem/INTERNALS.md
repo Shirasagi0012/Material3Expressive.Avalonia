@@ -2,8 +2,8 @@
 
 ## 1. 上游基线与职责映射
 
-基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，
-Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`，
+Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 两端 ListItem.kt、ListItemDefaults.kt、tokens/ListTokens.kt、tokens/ReorderListTokens.kt 在这些版本相同。
 入口位于 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`，包括交互重载和基于 headlineContent 的非交互重载。
 桌面输入依据 Core foundation/Clickable.kt 的 CombinedClickableNode，长按时间来自平台 ViewConfiguration（500ms）。

@@ -12,7 +12,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false, bool Trim = false);
 
 [ParitySuite("state-text-field")]
 public sealed partial class StateTextFieldCases
@@ -29,6 +29,7 @@ public sealed partial class StateTextFieldCases
             yield return new(style + ".ime", "Accepted and rejected selection changes through the platform input method", new(outlined, Ime: true));
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
+            yield return new(style + ".filter-trim", "Trim replacements, keep suffixes and handle existing overlong text", new(outlined, Trim: true));
         }
     }
 
@@ -44,7 +45,8 @@ public sealed partial class StateTextFieldCases
         var editor = new StateTextField { LineLimits = TextFieldLineLimits.SingleLine, EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
-        if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLength(4)
+        if (c.Trim) editor.InputTransformation = TextFieldInputTransformation.MaxLengthTrim(4);
+        if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLengthReject(4)
             .Then(TextFieldInputTransformation.ByValue((old, next) => next.Contains('!') ? old : next.ToUpperInvariant()));
         string ranges = "";
         void Record(TextFieldBuffer b) => ranges = string.Join("|", b.Changes.Select(x =>
@@ -119,6 +121,19 @@ public sealed partial class StateTextFieldCases
                     var physical = right ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft;
                     host.Window.KeyPress(key, modifiers, physical, null);
                     host.Window.KeyRelease(key, modifiers, physical, null);
+                }
+            }
+            else if (c.Trim)
+            {
+                switch (frame)
+                {
+                    case 2: editor.Focus(); break;
+                    case 4: host.Window.KeyTextInput("12345"); break;
+                    case 6: state.SetTextAndPlaceCursorAtEnd("abcdef"); break;
+                    case 8: host.Window.KeyTextInput("g"); break;
+                    case 10: state.SetTextAndPlaceCursorAtEnd("ac"); state.Edit(b => b.Selection = new(1, 1)); break;
+                    case 12: host.Window.KeyTextInput("xyz"); break;
+                    case 16: host.Window.KeyTextInput("z"); break;
                 }
             }
             else if (c.Ime)

@@ -1,151 +1,103 @@
 # Upstream baseline selection and verification
 
-This is a maintenance record for upstream upgrades, version-difference investigations and
-reference-artifact work. Routine component porting does not require reading it; use the
-repository locations and pinned-source commands in [AGENTS.md](../AGENTS.md#上游源码).
-
-Selected on 2026-09-30. These pins are the target for subsequent component migration and
-the visual-parity producer. They do not certify that the existing Avalonia
-implementation has already been migrated or visually verified against this target.
-
-Machine-readable pins and source-artifact checksums: [upstream-baseline.json](upstream-baseline.json).
-Shared capabilities are described in [ARCHITECTURE.md](ARCHITECTURE.md). Open verification and design questions are indexed in [OPEN_ITEMS.md](OPEN_ITEMS.md).
-Component migration workflow: [PORTING.md](PORTING.md).
+The [baseline manifest](upstream-baseline.json) pins the implementation sources and the
+[VisualParity producer](../tests/VisualParity/README.md). The pins identify the target.
+Each component's INTERNALS.md records its porting decisions and verification boundaries.
+Earlier captures retain their original baseline hash.
 
 ## Selected commits
 
-| Role | Repository / commit | Published version |
-| --- | --- | --- |
-| AndroidX implementation source | [androidx/androidx at `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`](https://github.com/androidx/androidx/commit/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea) | Material3 `1.5.0-alpha27`; Compose / animation `1.13.0-alpha02` |
-| Executable reference source | [JetBrains/compose-multiplatform-core at `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`](https://github.com/JetBrains/compose-multiplatform-core/commit/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e) | Compose Multiplatform and Material3 `1.13.0-alpha01` |
+The [Compose Multiplatform 1.13.0 release](https://github.com/JetBrains/compose-multiplatform/releases/tag/v1.13.0)
+maps Material3, Compose and Adaptive to three distinct AndroidX releases. Use the field
+for the module being read, even when multiple modules live in the same checkout.
 
-The AndroidX commit timestamp is 2026-08-20 02:10:24 UTC. The Core commit timestamp is
-2026-09-08 08:18:22 UTC; its annotated release tag is `v1.13.0-alpha01`.
-The latter is the **Core** repository, not the similarly named `compose-multiplatform`
-repository containing the Gradle plugin, release notes and examples.
+| Source | Manifest field | Version | Git commit |
+| --- | --- | --- | --- |
+| AndroidX Material3, ripple, navigation suite and window size class | `androidx.commit` | 1.5.0 | [919e948eaa35](https://github.com/androidx/androidx/commit/919e948eaa351c590e7e6fc89d4014fad7a6e78c) |
+| AndroidX Compose UI, Foundation, runtime and animation | `androidx.composeCommit` | 1.13.0 | [ac6d2ce3d991](https://github.com/androidx/androidx/commit/ac6d2ce3d991b07d9b981d616bddc6d3ab461eab) |
+| AndroidX Material3 Adaptive | `adaptive.androidxCommit` | 1.4.0-alpha03 | [988ac9734e82](https://github.com/androidx/androidx/commit/988ac9734e8223273eb7f186ee1639ee68deb025) |
+| JetBrains Compose Multiplatform Core | `composeMultiplatformCore.commit` | v1.13.0 | [81dc27113bb0](https://github.com/JetBrains/compose-multiplatform-core/commit/81dc27113bb08670ce8db88a70bdb2bff2328c06) |
 
-For the producer, pin `org.jetbrains.compose` and the Compose runtime facade, UI,
-foundation, animation, Material3 and Material3 ripple dependencies to `1.13.0-alpha01`.
-The Gradle plugin uses the same release version but belongs to a different repository.
-Declare the pinned Material3 version explicitly. The complete resolved dependency graph, compiler,
-JDK and native renderer are recorded by the [producer](../tests/VisualParity/README.md).
-Its compile/runtime graphs use Gradle strict dependency locking and SHA256 artifact verification.
-The JVM runtime facade forwards to `androidx.compose.runtime:runtime-desktop:1.13.0-alpha02`;
-Skiko resolves to `0.152.0-alpha02`. Do not substitute the facade version for the resolved runtime version.
-The producer was built and rendered on Windows x64 with JDK 25.0.1. This verifies that the reference
-can execute; component parity remains a separate per-scenario result.
-
-## Why this pair
-
-- The [official 1.13.0-alpha01 release](https://github.com/JetBrains/compose-multiplatform/releases/tag/v1.13.0-alpha01)
-  maps Material3 to AndroidX `1.5.0-alpha27` and the Compose runtime/UI/foundation to
-  `1.13.0-alpha02`. Its Material3, ripple and animation artifacts are available from
-  Maven Central; a local build of the full upstream repository is not required.
-- The [1.12.1 stable release](https://github.com/JetBrains/compose-multiplatform/releases/tag/v1.12.1)
-  still uses Material3 `1.12.0-alpha03`, based on AndroidX `1.5.0-alpha22`.
-  Choosing it would retain the old implementation/reference version gap, or require
-  moving the implementation target back to alpha22.
-- This chooses a published alpha release intentionally. A fixed, recent Expressive
-  implementation with corresponding published desktop artifacts is more useful to
-  this rewrite than combining a newer AndroidX checkout with older desktop Material3.
-- The Core release tag explicitly names `org.jetbrains.compose.material3:material3*:1.13.0-alpha01`.
-  Its history includes [Material3 alpha27 integration](https://github.com/JetBrains/compose-multiplatform-core/commit/c3c211e833339b374f2000092ee0d8a6d01b40ad)
-  and [Compose alpha02 integration](https://github.com/JetBrains/compose-multiplatform-core/commit/f8cf5a4cb0b68b074b2f0e71961da3cea006f0e0).
-  The integration history also records importing AndroidX `f3ed195f...` (build 16125988)
-  in [this merge](https://github.com/JetBrains/compose-multiplatform-core/commit/79e91735f71fc684b042633ef5be5ffaa7af0962).
-
-Do not infer the Core release's version from its root `libraryversions.toml`: at the
-selected Core commit that file still contains older version values. Use the release
-tag, published dependency metadata and verified source contents together.
+See the Core integrations for [Material3](https://github.com/JetBrains/compose-multiplatform-core/pull/3642),
+[Compose](https://github.com/JetBrains/compose-multiplatform-core/pull/3643) and
+[Adaptive](https://github.com/JetBrains/compose-multiplatform-core/pull/3485).
+The Compose commit differs from the Material3 1.5.0 source JAR in 14 common files.
+Conversely, the Material3 commit differs from animation 1.13.0 in four common files.
+The release plugin lives in a separate repository from the Core implementation.
 
 ## Source verification
 
-Verification used Git object contents, not the current checked-out files. Source JARs
-were downloaded from Google Maven / Maven Central. Every packaged `.kt` file in the
-scope below was mapped from `<sourceSet>/<package>` to `src/<sourceSet>/kotlin/<package>`
-and its raw bytes compared with the selected Git blob. No whitespace normalization
-or semantic normalization was applied.
+For each `sourceArtifacts` entry, verify the downloaded JAR's SHA-256, select the
+repository by `repositoryKey` and resolve `commitField` from the manifest root. Map each
+scoped `<sourceSet>/<package>/<file>.kt` to
+`<modulePath>/src/<sourceSet>/kotlin/<package>/<file>.kt`. Compare the original bytes
+with the Git blob at the selected commit without whitespace normalization.
+AndroidX uses commonMain. The desktop comparison covers all packaged Kotlin source sets.
 
-| Published source artifact | Compared with | Identical files |
-| --- | --- | --- |
-| `androidx.compose.material3:material3:1.5.0-alpha27:sources`, commonMain | AndroidX pin | 247 / 247 |
-| `org.jetbrains.compose.material3:material3-desktop:1.13.0-alpha01:sources`, all packaged Kotlin source sets | Core pin | 351 / 351 |
-| `org.jetbrains.compose.material3:material3-ripple-desktop:1.13.0-alpha01:sources`, all packaged Kotlin source sets | Core pin | 6 / 6 |
-| `org.jetbrains.compose.animation:animation-core-desktop:1.13.0-alpha01:sources`, all packaged Kotlin source sets | Core pin | 42 / 42 |
-| `org.jetbrains.compose.animation:animation-desktop:1.13.0-alpha01:sources`, all packaged Kotlin source sets | Core pin | 33 / 33 |
-
-### Why not the AndroidX release-notes endpoint?
-
-The [Material3 alpha27 release notes](https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0-alpha27)
-link to a commit range ending at `e803e681a62cf709ac0eef07a56ac6cc0bba332a`.
-That commit's Material3 common source differs from the published Google source JAR in
-five files: `Button.kt`, `ComponentProperties.kt`, `ComponentStyles.kt`, `RadioButton.kt`
-and `ToggleButton.kt`. The selected `f3ed195f...` commit matches all 247 files.
-Consequently, this project pins `f3ed195f...`; the release-notes endpoint and the
-Core repository's `androidx/compose-material3/1.5.0-alpha27` tag are not its source pin.
-
-This is a measured source difference. It is not a claim about why the upstream
-release notes and published sources differ.
+| Module | AndroidX matches | Core matches |
+| --- | ---: | ---: |
+| Material3 | 245 / 245 | 349 / 349 |
+| Material3 ripple | 5 / 5 | 6 / 6 |
+| Animation core | 36 / 36 | 41 / 41 |
+| Animation | 30 / 30 | 33 / 33 |
+| Adaptive | 4 / 4 | 5 / 5 |
+| Adaptive layout | 33 / 33 | 112 / 112 |
+| Adaptive navigation | 2 / 2 | 2 / 2 |
+| Adaptive navigation3 | 5 / 5 | 5 / 5 |
 
 ### Known differences between the selected source commits
 
-| Scope | Observed difference | Treatment |
-| --- | --- | --- |
-| Material3 commonMain | 245 of 247 files identical. `ColorScheme.kt` uses `buildString` instead of concatenation in `toString()`, including separator differences. | Diagnostic string formatting; do not infer a color-rendering difference from it. |
-| Material3 commonMain | `internal/BasicTooltip.kt` forces `PopupProperties(focusable = false)` in the Core fork; AndroidX forwards the requested `focusable` value. | Explicit platform behavior difference. A desktop reference pass cannot certify Android focus behavior. Avalonia follows the Core popup focus behavior. See the [Tooltip contract](../src/Material3Expressive/Components/Tooltip/INTERNALS.md). |
-| Material3 ripple commonMain | All 5 files identical. | Use the common/desktop path for parity. Android's native RippleDrawable remains a separate platform path. |
-| animation-core commonMain | All 37 shared Kotlin files identical; Core adds `internal/Arrays.kt`, a FloatArray binary-search helper. | Record the helper as a fork addition, not an animation-trajectory mismatch. |
-| animation commonMain | 29 of 30 shared files identical. `SharedTransitionScope.kt` only adds a `kotlin.js.JsName` import and annotation. | JavaScript naming adaptation; no changed animation body in this diff. |
+- Material3 has 244 identical common files out of 245. In `internal/BasicTooltip.kt`,
+  Core forces a non-focusable popup while AndroidX forwards the requested flag.
+  [Tooltip](../src/Material3Expressive/Components/Tooltip/INTERNALS.md) follows Core.
+- Ripple's five common files and Adaptive's 44 common files match.
+- Animation core has 36 identical common files. Core additionally contains
+  `internal/Arrays.kt`. Animation has 29 identical common files out of 30.
+  The remaining difference is the JavaScript naming annotation and import in
+  `SharedTransitionScope.kt`. The advanced Avalonia animation and predictive layout
+  implementations retain their local contracts.
+- A source match establishes provenance for those files. Native renderers, host
+  behavior and component results require separate verification.
 
-These counts cover the listed modules and source sets, not all of AndroidX or all
-platform implementations. The Desktop source JAR checks establish source provenance. Per-scenario comparison of the executable reference and the Avalonia control establishes visual or animation coverage.
+## Executable desktop reference
+
+The [producer](../tests/VisualParity/reference/build.gradle.kts) pins the Gradle plugin,
+UI, Foundation, runtime facade, animation and Material3 to 1.13.0. Adaptive has its own
+desktop version, 1.4.0-alpha01. Its direct window-core and Navigation3 UI/runtime
+dependencies follow the published module metadata. Skiko is 0.156.1.
+Both JetBrains runtime-desktop and runtime-saveable-desktop facades contain only
+META-INF and have the same file names as their AndroidX implementations. Both
+coordinates are locked and verified. Only the implementations enter the flat
+distribution directory and launcher classpaths.
+
+Gradle resolves strict [Windows](../tests/VisualParity/reference/gradle.lockfile) and
+[Linux](../tests/VisualParity/reference/gradle-linux-x64.lockfile) locks with shared
+[artifact checksums](../tests/VisualParity/reference/gradle/verification-metadata.xml).
+Linux x64 with JDK 21 ran the host tests and offscreen component captures at density 4
+and font scale 1. The Windows dependency selection was resolved and packaged on Linux.
+Windows native execution remains unverified for this release.
 
 ## Reading the pinned sources locally
 
-The existing local repositories are convenient object stores:
-
-- AndroidX: `D:\source\androidx`
-- Compose Core: `D:\source\compose-multiplatform-core`
-
-Read the pinned Git objects directly. Adjust the local paths for your checkout.
+Use the commands in [AGENTS.md](../AGENTS.md#上游源码) with the appropriate field.
+The checkout can remain at the Material3 revision while other revisions are read by SHA.
+The following example fetches the pins into a shallow checkout.
 
 ```powershell
-git -C D:\source\androidx show f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea:compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt
-git -C D:\source\compose-multiplatform-core show a9e47e8aa04c95cfe572ab4297c770f3cbfb234e:compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Button.kt
+$upstream = Get-Content docs/upstream-baseline.json -Raw | ConvertFrom-Json
+$androidx = "$HOME/Projects/Others/androidx"
+$core = "$HOME/Projects/Others/compose-multiplatform-core"
+git -C $androidx fetch --depth=1 --filter=blob:none --no-tags origin $upstream.androidx.commit $upstream.androidx.composeCommit $upstream.adaptive.androidxCommit
+git -C $core fetch --depth=1 --filter=blob:none --no-tags origin $upstream.composeMultiplatformCore.commit
+git -C $androidx show "$($upstream.androidx.composeCommit):compose/animation/animation-core/src/commonMain/kotlin/androidx/compose/animation/core/Transition.kt"
 ```
-
-For a repository that does not yet contain the objects:
-
-```powershell
-git -C D:\source\androidx fetch --depth=1 --no-tags origin f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea
-git -C D:\source\compose-multiplatform-core fetch --depth=1 --no-tags origin refs/tags/v1.13.0-alpha01:refs/tags/v1.13.0-alpha01
-```
-
-To reproduce the artifact check, download the source URLs in `upstream-baseline.json`,
-verify their SHA-256 values, then compare the scoped `.kt` entries with `git show` at
-the recorded commit. A source-JAR checksum is not a checksum of the compiled binary.
 
 <a id="consequences-for-the-current-rewrite"></a>
 
-## Interpreting validation from alpha25
-
-Results obtained with AndroidX `ff0a0a99c4f0cfe95d75d5df615e51d399575922`
-(Material3 alpha25) retain that source identity. The alpha27 pin changes component and token
-sources, including the removal of the hidden `contentPaddingFor(buttonHeight)`
-overload. Check the affected family before citing an earlier result for the current target.
-For animation, review the changes in `Transition.kt` and `VisibilityThresholds.kt` alongside
-the in-tree [transition](../modules/ComposeAnimation/ComposeAnimation.Test/TransitionTest.cs)
-and [visibility threshold](../modules/ComposeAnimation/ComposeAnimation.Test/VisibilityThresholdsTest.cs)
-regressions. These tests describe the local contracts.
-
 ## Use and upgrades
 
-- Derive Material3 component rules from the AndroidX pin and inspect the pinned Core
-  implementation for desktop rendering and platform adaptations.
-- A parity scenario executes the pinned published Core artifacts. Any intentional
-  divergence from AndroidX must be named, as with Tooltip above.
-- Avoid mixing individual files from current main, alpha25 and this baseline.
-- Upgrade commits, artifact versions, source checksums and this difference record
-  together. Update the producer dependency lock and checksums, then
-  regenerate Compose reference artifacts. Never accept an Avalonia screenshot as a
-  replacement Compose baseline.
+Compare each old and new upstream pair before changing the local port. Check the
+affected component's local fixes and intentional differences before adopting a change.
+Update the manifest, producer checks, locks, artifact verification and this record
+together. Rebuild both producers and prepare a fresh reference for the affected suite
+or cases. Reference captures come from the pinned Compose executable.

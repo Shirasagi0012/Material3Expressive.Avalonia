@@ -73,9 +73,11 @@ Standard 显示小时/分钟提示，Vibrant 在有效输入时不显示提示�
 时间提示、AM/PM 和错误文案读取 `CultureInfo.CurrentUICulture`；应用应在创建控件前设置 UI 语言，
 例如 `CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN")`。地区译表覆盖 `zh-CN`、`zh-TW`、
 `zh-HK`、`pt-PT` 等，缺失时按上游语言/英语链回退；此属性不改变已有控件的动态语言绑定契约。
-在完整有效小时的末尾继续键入数字会转入分钟；分钟开头的 Backspace 不切换字段。Enter 可确认有效小时并转入分钟。
+每栏接受最多两位十进制数字，支持本地数字。选中后粘贴带符号或超过两位的内容会恢复原文和选区。
+在已有两位数字的栏内直接插入一个数字时，只保留新数字。在完整有效小时的末尾继续按数字键会转入分钟。
+分钟开头的 Backspace 不切换字段，Enter 可确认有效小时并转入分钟。
 
-Vibrant 输入及滚动模式可只提供 `ToggleTemplate`：AM/PM 和模式按钮组成侧栏；24 小时制保留居中的模式按钮。
+Vibrant 输入及滚动模式可只提供 `ToggleTemplate`：AM/PM 和模式按钮组成侧栏；24 小时制只保留下方的模式按钮。侧栏会为较长的时段文字或自定义按钮加宽。
 例如由应用命令切换输入方式：
 
 ```xml
@@ -131,7 +133,8 @@ Catalog 的钟面透明度滑块使用上述父容器配置。双端透明像素
 小时与分钟分别循环，不进行进位；12 小时模式跨越 12 点保留当前 AM/PM。
 外部 `SelectedTime` 按字段变化同步。用户拖动期间保留手势优先级；分钟惯性期间也不会被外部分钟更新打断，下一次选中变化继续写回时间。
 滚动数字在选中时从 DisplayMedium 过渡到 DisplayLargeEmphasized，颜色从 Outline 过渡到 OnSurface；切换途中可以反向。
-可覆盖对应的 Typography、颜色和 FastSpatial 动效 Token。滚动项默认高度为 `200 / 3` DIP，可通过 `Comp.TimeScroll.ItemHeight` 覆盖，改变高度不会改变所选时间。
-分页器与时间的同步在帧提交阶段进行。无容器时间输入和滚轮的 AM/PM 按钮视觉为 40 DIP。手指可点按整个 48 DIP 侧栏分配区，鼠标按可见按钮命中。双端中间帧和文本栅格见维护记录。
+可覆盖对应的 Typography、颜色和 FastSpatial 动效 Token。普通滚动项中心相距 52 DIP，带模式侧栏时相距 60 DIP。
+两者分别用 `Comp.TimeScroll.ItemHeight` 和 `Comp.TimeScroll.ItemWithToggleHeight` 覆盖，改变高度不会改变所选时间。
+分页器与时间的同步在帧提交阶段进行。无容器时间输入和滚轮的 AM/PM 按钮高 40 DIP。手指可点按整个 48 DIP 高的分配区，鼠标按可见按钮命中。双端中间帧和文本栅格见维护记录。
 视觉用例包含真实时间数字；失配需要单独看，不表示外观已经被接受。维护说明见 [INTERNALS.md](INTERNALS.md)。
 Catalog 的 “Date / time pickers” 页面同时放了这三种入口。确认对话框见 “Picker dialogs”。

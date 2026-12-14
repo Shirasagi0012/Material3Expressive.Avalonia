@@ -32,6 +32,32 @@ public class MultiAspectCarouselTests
     }
 
     [Fact]
+    public void DrawInfo_ClampsSizeAndIncludesProgressInValueEquality()
+    {
+        var info = new MultiAspectCarouselItemDrawInfo(80, 20, 75, 100, 15, Orientation.Horizontal);
+        Assert.Equal(0, info.Size);
+        Assert.Equal(0, info.MaskProgress);
+        var masked = info with { MaskProgress = .4f };
+        Assert.NotEqual(info, masked);
+        var (start, end, minimum, maximum, parallax, orientation) = masked;
+        Assert.Equal((80f, 20f, 75f, 100f, 15f, Orientation.Horizontal),
+            (start, end, minimum, maximum, parallax, orientation));
+    }
+
+    [Theory]
+    [InlineData(-100, 1)]
+    [InlineData(-20, .4f)]
+    [InlineData(20, 0)]
+    [InlineData(220, 0)]
+    [InlineData(260, .4f)]
+    [InlineData(330, 1)]
+    public void MaskProgress_UsesDistanceBeyondEitherViewportEdge(float offset, float progress)
+    {
+        var info = MultiAspectCarouselItemDrawInfo.Calculate(20, 320, offset, 100, 100);
+        Assert.Equal(progress, info.MaskProgress);
+    }
+
+    [Fact]
     public void ExactRatioBoundaries_KeepFixedUpstreamDiscontinuities()
     {
         Assert.Equal(120, MultiAspectCarouselItemDrawInfo.Calculate(0, 300, 0, 160, 90).MinSize);
@@ -43,10 +69,14 @@ public class MultiAspectCarouselTests
     [Fact]
     public void OffscreenAndOversizedItems_KeepStartBranchPrecedenceAndBoundedInterpolation()
     {
-        var hidden = MultiAspectCarouselItemDrawInfo.Calculate(0, 300, 400, 0, 100, false);
+        var hidden = MultiAspectCarouselItemDrawInfo.Calculate(0, 300, 400, 100, 100, false);
         Assert.Equal(0, hidden.Size); Assert.Equal(0, hidden.Parallax);
+        Assert.Equal(0, hidden.MaskProgress);
+        var zero = MultiAspectCarouselItemDrawInfo.Calculate(0, 300, -10, 0, 0);
+        Assert.Equal(0, zero.Size); Assert.Equal(0, zero.MaskProgress);
         var oversized = MultiAspectCarouselItemDrawInfo.Calculate(0, 100, -50, 200, 100);
         Assert.Equal(25, oversized.MaskStart); Assert.Equal(200, oversized.MaskEnd);
+        Assert.Equal(.25f, oversized.MaskProgress);
         var beyond = MultiAspectCarouselItemDrawInfo.Calculate(0, 100, -400, 200, 100);
         Assert.Equal(100, beyond.MaskStart); Assert.Equal(100, beyond.Parallax);
     }
@@ -68,6 +98,7 @@ public class MultiAspectCarouselTests
             Assert.Equal(new Size(100, 100), item.Bounds.Size);
             Assert.Equal(30, item.ActualDrawInfo.MaskStart);
             Assert.Equal(10, item.ActualDrawInfo.Parallax);
+            Assert.Equal(.4f, item.ActualDrawInfo.MaskProgress);
             Assert.Equal(70, item.ActualDrawInfo.Size);
             Assert.NotNull(item.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PART_Mask").Clip);
             viewer.Offset = default; Flush(window); Assert.Equal(100, item.ActualDrawInfo.Size);
@@ -87,6 +118,11 @@ public class MultiAspectCarouselTests
         {
             Assert.Same(transform, child.RenderTransform);
             Assert.Equal(30, item.ActualDrawInfo.MaskStart);
+            var changes = 0;
+            item.PropertyChanged += (_, e) => { if (e.Property == MultiAspectCarouselItem.ActualDrawInfoProperty) changes++; };
+            item.DrawInfo = item.ActualDrawInfo with { MaskProgress = .7f };
+            Assert.Equal(.7f, item.ActualDrawInfo.MaskProgress);
+            Assert.Equal(1, changes);
             Assert.Equal(new Size(100, 80), item.DesiredSize);
             item.Content = new Border { Width = 40, Height = 20 }; item.DrawInfo = null; Flush(window);
             Assert.Equal(new Size(40, 20), item.DesiredSize);

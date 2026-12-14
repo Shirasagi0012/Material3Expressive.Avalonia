@@ -9,15 +9,16 @@ public sealed class TimeScrollTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
-        [Comp.TimeScroll.Margin] = 12.0d,
-        [Comp.TimeScroll.DisplaySpacing] = 16.0d,
+        [Comp.TimeScroll.ItemWithToggleHeight] = 60d,
+        [Comp.TimeScroll.Margin] = 0d,
+        [Comp.TimeScroll.DisplaySpacing] = 8d,
         [Comp.TimeScroll.TimeFieldContainerWidth] = 100.0d,
         [Comp.TimeScroll.TimeFieldContainerHeight] = 120.0d,
-        [Comp.TimeScroll.TimeFieldWithToggleContainerHeight] = 140.0d,
+        [Comp.TimeScroll.TimeFieldWithToggleContainerHeight] = 136d,
         [Comp.TimeScroll.SeparatorWidth] = 16.0d,
         [Comp.TimeScroll.PeriodSelectorContainerWidth] = 56.0d,
         [Comp.TimeScroll.PeriodSelectorSpacing] = 8.0d,
-        [Comp.TimeScroll.ItemHeight] = (double)(200f / 3f),
+        [Comp.TimeScroll.ItemHeight] = 52d,
     }.ToFrozenDictionary();
     public bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value) => Values.TryGetValue(key, out value!);
     public event EventHandler? Changed { add { } remove { } }

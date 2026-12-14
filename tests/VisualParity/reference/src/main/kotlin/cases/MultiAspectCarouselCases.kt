@@ -35,7 +35,7 @@ class MultiAspectCarouselCases {
             val d=ComposeHost.RenderScale.toFloat()
             val state=LazyListState()
             val gridState=LazyGridState()
-            val infos=List(8) { if(config.grid) MultiAspectCarouselItemDrawInfo(it,gridState) else MultiAspectCarouselItemDrawInfo(it,state) }
+            val effect = if (config.grid) CarouselParallaxScrollEffectState(gridState) else CarouselParallaxScrollEffectState(state)
             val viewport=Probe()
             var main by mutableStateOf(config.itemSize)
             var radius by mutableStateOf(config.radius)
@@ -44,34 +44,34 @@ class MultiAspectCarouselCases {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                            MultiAspectCarouselScope {
-                                val itemContent:@Composable (Int)->Unit = { index ->
-                                        val shape=if(shapeKind=="none")RoundedCornerShape(radius.toFloat().dp) else carouselTestShape(shapeKind)
-                                        var modifier=Modifier.size(
-                                            (if(config.vertical)config.crossSize else main).toFloat().dp,
-                                            (if(config.vertical)main else config.crossSize).toFloat().dp)
-                                        if(config.border>0) modifier=modifier.maskBorder(BorderStroke(config.border.toFloat().dp,Color.Black),shape,infos[index])
-                                        modifier=modifier.maskClip(shape,infos[index])
-                                        Canvas(modifier) {
-                                            drawRect(listOf(Color(0xFF6495ED),Color(0xFFFF7F50),Color(0xFF8FBC8F))[index%3])
-                                            drawRect(Color(0xFF000080),size=Size(size.width/3,size.height/2))
-                                            drawRect(Color(0xFFFFD700),topLeft=Offset(size.width*.6f,size.height*.5f),size=Size(size.width*.2f,size.height*.4f))
-                                        }
+                            val itemContent:@Composable (Int)->Unit = { index ->
+                                val shape=if(shapeKind=="none")RoundedCornerShape(radius.toFloat().dp) else carouselTestShape(shapeKind)
+                                val modifier=Modifier.size(
+                                    (if(config.vertical)config.crossSize else main).toFloat().dp,
+                                    (if(config.vertical)main else config.crossSize).toFloat().dp)
+                                    .carouselParallaxScrollEffect(
+                                        index, effect, shape,
+                                        border = if (config.border > 0) BorderStroke(config.border.toFloat().dp, Color.Black) else null,
+                                    )
+                                Canvas(modifier) {
+                                    drawRect(listOf(Color(0xFF6495ED),Color(0xFFFF7F50),Color(0xFF8FBC8F))[index%3])
+                                    drawRect(Color(0xFF000080),size=Size(size.width/3,size.height/2))
+                                    drawRect(Color(0xFFFFD700),topLeft=Offset(size.width*.6f,size.height*.5f),size=Size(size.width*.2f,size.height*.4f))
                                 }
-                                val content:LazyListScope.()->Unit = { items(8) { index -> itemContent(index) } }
-                                val gridContent:LazyGridScope.()->Unit = { items(8) { index -> itemContent(index) } }
-                                val cross=if(config.grid)config.crossSize*2+8 else config.crossSize
-                                if(config.grid && config.vertical) LazyVerticalGrid(GridCells.Fixed(2),
-                                    viewport.modifier().size(cross.toFloat().dp,300.dp),gridState,
-                                    verticalArrangement=Arrangement.spacedBy(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),content=gridContent)
-                                else if(config.grid) LazyHorizontalGrid(GridCells.Fixed(2),
-                                    viewport.modifier().size(300.dp,cross.toFloat().dp),gridState,
-                                    verticalArrangement=Arrangement.spacedBy(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),content=gridContent)
-                                else if(config.vertical) LazyColumn(viewport.modifier().size(config.crossSize.toFloat().dp,300.dp),state,
-                                    verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
-                                else LazyRow(viewport.modifier().size(300.dp,config.crossSize.toFloat().dp),state,
-                                    horizontalArrangement=Arrangement.spacedBy(8.dp),content=content)
                             }
+                            val content:LazyListScope.()->Unit = { items(8) { index -> itemContent(index) } }
+                            val gridContent:LazyGridScope.()->Unit = { items(8) { index -> itemContent(index) } }
+                            val cross=if(config.grid)config.crossSize*2+8 else config.crossSize
+                            if(config.grid && config.vertical) LazyVerticalGrid(GridCells.Fixed(2),
+                                viewport.modifier().size(cross.toFloat().dp,300.dp),gridState,
+                                verticalArrangement=Arrangement.spacedBy(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),content=gridContent)
+                            else if(config.grid) LazyHorizontalGrid(GridCells.Fixed(2),
+                                viewport.modifier().size(300.dp,cross.toFloat().dp),gridState,
+                                verticalArrangement=Arrangement.spacedBy(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),content=gridContent)
+                            else if(config.vertical) LazyColumn(viewport.modifier().size(config.crossSize.toFloat().dp,300.dp),state,
+                                verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+                            else LazyRow(viewport.modifier().size(300.dp,config.crossSize.toFloat().dp),state,
+                                horizontalArrangement=Arrangement.spacedBy(8.dp),content=content)
                         }
                     }
                 }
@@ -84,12 +84,13 @@ class MultiAspectCarouselCases {
             scroll(config.offset);host.draw()
             fun sample(id:String) {
                 val points=mutableListOf(ProbePoint("viewport","viewport",null,viewport.geometry().filter { it.name=="box" || it.name=="size" }))
-                infos.forEachIndexed { index,info ->
+                repeat(8) { index ->
+                    val info = effect.calculateItemInfo(index)
                     if(info.size!=0f) points+=ProbePoint("item-$index","item","viewport",listOf(
                         number("maskStart",(info.maskStart/d).toDouble(),"dip",definition="carousel.mask.start"),
                         number("maskEnd",(info.maskEnd/d).toDouble(),"dip",definition="carousel.mask.end"),
                         number("parallax",(info.parallax/d).toDouble(),"dip",definition="carousel.content.parallax"),
-                        number("minSize",(info.minSize/d).toDouble(),"dip",definition="carousel.mask.minimum")))
+                        number("maskProgress",info.maskProgress.toDouble(),"fraction",definition="carousel.mask.progress")))
                 }
                 writer.submit(host.snapshot(id,id,points))
             }

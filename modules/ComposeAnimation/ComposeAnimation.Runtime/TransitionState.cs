@@ -452,7 +452,13 @@ internal sealed class SeekPlayback(double start, TimeSpan duration, IFiniteAnima
         var remainingNanos = Math.Round(Duration.Ticks * 100d * (1d - _start), MidpointRounding.AwayFromZero);
         Finished = finish || (_animation?.IsFinished(_elapsed) ?? _elapsed.Ticks * 100d >= remainingNanos);
         if (Finished) Fraction = 1;
-        else if (_animation is not null) Fraction = Math.Clamp(_animation.GetValue(_elapsed), 0, 1);
+        else if (_animation is not null)
+        {
+            // SeekableTransitionState.recalculateAnimationValue treats NaN as the endpoint.
+            var value = _animation.GetValue(_elapsed);
+            if (double.IsNaN(value)) Finished = true;
+            Fraction = Finished ? 1 : Math.Clamp(value, 0, 1);
+        }
         else
         {
             var fraction = (float)(_elapsed.Ticks * 100d) / (float)remainingNanos;

@@ -1,4 +1,4 @@
-// Translated from AndroidX TimePickerTokens.kt, fixed baseline f3ed195f0c9e.
+// Translated from AndroidX TimePickerTokens.kt, fixed baseline 919e948eaa35.
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 using System.Collections.Frozen;
 using Avalonia.Styling;
@@ -11,10 +11,13 @@ public sealed class TimePickerTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
+        [Comp.TimePicker.SideControlSpacing] = 4d,
+        [Comp.TimePicker.SideControlHeight] = 140d,
+        [Comp.TimePicker.VibrantVerticalLayoutSpacing] = 12d,
         [Comp.TimePicker.LayoutSpacing] = 36.0d,
         [Comp.TimePicker.VibrantHorizontalLayoutSpacing] = 52.0d,
-        [Comp.TimePicker.VibrantHorizontalMargin] = 24.0d,
-        [Comp.TimePicker.VibrantVerticalMargin] = 12.0d,
+        [Comp.TimePicker.VibrantHorizontalMargin] = 0d,
+        [Comp.TimePicker.VibrantVerticalMargin] = 0d,
         [Comp.TimePicker.HorizontalDisplaySpacing] = 16.0d,
         [Comp.TimePicker.VibrantDisplaySpacing] = 16.0d,
         [Comp.TimePicker.DisplaySpacing] = 4.0d,
@@ -24,7 +27,7 @@ public sealed class TimePickerTokenSource : ITokenSource
         [Comp.TimePicker.VibrantTimeSelector24HVerticalContainerWidth] = 132.0d,
         [Comp.TimePicker.SeparatorWidth] = 24.0d,
         [Comp.TimePicker.VibrantSeparatorWidth] = 16.0d,
-        [Comp.TimePicker.VibrantPeriodSelectorHorizontalContainerHeight] = 48.0d,
+        [Comp.TimePicker.VibrantPeriodSelectorHorizontalContainerHeight] = 40d,
         [Comp.TimePicker.VibrantPeriodSelectorVerticalContainerWidth] = 56.0d,
         [Comp.TimePicker.VibrantPeriodSelectorHorizontalSpacing] = 16.0d,
         [Comp.TimePicker.VibrantPeriodSelectorVerticalSpacing] = 8.0d,

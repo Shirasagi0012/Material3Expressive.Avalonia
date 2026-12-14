@@ -3,16 +3,20 @@ package parity
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.adaptive.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.PlatformContext
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class PaneResizeConfig(val edge:String, val rtl:Boolean, val handle:Boolean)
+@Serializable data class PaneResizeConfig(val edge:String, val rtl:Boolean, val handle:Boolean, val rounded:Boolean=false)
 @ParitySuite("pane-resize")
 class PaneResizeCases {
     @ParityScenario("resize")
@@ -20,7 +24,14 @@ class PaneResizeCases {
         val c=writer.readConfig<PaneResizeConfig>()
         val edge=DockedEdge.valueOf(c.edge)
         val probe=Probe()
-        ComposeHost(writer,240,180).use { host ->
+        // ComposeSceneMediator.DesktopViewConfiguration scales the 18.dp touch slop.
+        val empty = PlatformContext.Empty()
+        val desktop = object : PlatformContext by empty {
+            override val viewConfiguration = object : ViewConfiguration by empty.viewConfiguration {
+                override val touchSlop = 18f * ComposeHost.RenderScale
+            }
+        }
+        ComposeHost(writer,240,180,desktop).use { host ->
             host.mount {
                 CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     val state=rememberDragToResizeState(edge,54.dp,150.dp)
@@ -29,9 +40,14 @@ class PaneResizeCases {
                     val directive=PaneScaffoldDirective.Default.copy(defaultPanePreferredWidth=100.dp,defaultPanePreferredHeight=100.dp)
                     val value=calculateThreePaneScaffoldValue(1,strategies,ThreePaneScaffoldDestinationItem<Unit>(ThreePaneScaffoldRole.Primary))
                     ListDetailPaneScaffold(directive,value,listPane={ Box(Modifier.fillMaxSize().background(Color.White)) },
-                        detailPane={ AnimatedPane(dragToResizeHandle=if(c.handle) {
-                            { Box(Modifier.fillMaxWidth().height(20.dp).background(Color(0xff008000))) }
-                        } else null) { Box(probe.modifier().fillMaxSize().background(Color.Blue)) } })
+                        detailPane={
+                            AnimatedPane(
+                                shape = if (c.rounded) RoundedCornerShape(24.dp, 8.dp, 20.dp, 4.dp) else RectangleShape,
+                                dragToResizeHandle = if (c.handle) {
+                                    { Box(Modifier.fillMaxWidth().height(20.dp).background(Color(0xff008000))) }
+                                } else null
+                            ) { Box(probe.modifier().fillMaxSize().background(Color.Blue)) }
+                        })
                 }
             }
             val horizontal=edge==DockedEdge.Start || edge==DockedEdge.End

@@ -252,12 +252,14 @@ draft.Edit(buffer =>
 为 `StateTextField.InputTransformation` 设置用户输入规则。例如下面的规则先拒绝超过六个 UTF-16 单元的提交，再拒绝空格。拒绝会恢复原来的文本和选区；整段粘贴同样适用。
 
 ```csharp
-editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
+editor.InputTransformation = TextFieldInputTransformation.MaxLengthReject(6)
     .Then(TextFieldInputTransformation.ByValue((old, next) =>
         next.Contains(' ') ? old : next));
 ```
 
-自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
+`MaxLength(6)` 与 `MaxLengthReject(6)` 均拒绝整次超限编辑。需要保留能放下的部分时使用 `MaxLengthTrim(6)`。例如在 `ab|cd` 的竖线处粘贴 `12345`，截取后得到 `ab12cd`，插入符停在 `2` 后面。两种规则都按 UTF-16 单元计数，允许上限为零。
+
+自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。若去掉本次新增内容后仍超限，`MaxLengthTrim` 会截去原文末尾超出的部分。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 
 `OutputTransformation` 可以格式化字段的显示文本。例如，下面的纯文本转换把六位预订编号按两组显示。
 

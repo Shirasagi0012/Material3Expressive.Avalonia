@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-固定 AndroidX `f3ed195f0c9e` 与 Core `a9e47e8aa04c`。Material3 的 `Text.kt` 将行数参数传给 Foundation BasicText。
+固定 AndroidX `919e948eaa35` 与 Core `81dc27113bb0`。Material3 的 `Text.kt` 将行数参数传给 Foundation BasicText。
 `compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/modifiers/MinLinesConstrainer.kt`
 在两个提交中的内容相同。MaterialTextBlock 复用 Avalonia TextBlock 的文字、继承属性、呈现与自动化。
 

@@ -10,8 +10,8 @@
 ## 固定上游与本地入口
 
 基线见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 `1.5.0-alpha27`）与 Core
-`a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0-alpha01`）。下述 Material3 源码路径相对于
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 `1.5.0`）与 Core
+`81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0`）。下述 Material3 源码路径相对于
 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
 
 两端的 Badge.kt、BadgeTokens.kt 相同。

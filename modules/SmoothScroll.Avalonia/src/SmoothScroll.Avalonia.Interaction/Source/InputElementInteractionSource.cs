@@ -386,6 +386,12 @@ public sealed class InputElementInteractionSource : IDisposable
         }
         if (!_isInteracting)
         {
+            // A captured descendant can claim its drag after crossing slop. Handled
+            // alone is insufficient: buttons must still allow drags to scroll.
+            if (e.Handled && e.Pointer is Pointer { IsGestureRecognitionSkipped: true, Captured: Visual child }
+                && _inputElement.IsVisualAncestorOf(child))
+                return;
+
             if (!ShouldStartManipulation(position - pressedPosition, e.Pointer.Type)
                 || !TryStartInteraction(e, pressedPosition))
             {

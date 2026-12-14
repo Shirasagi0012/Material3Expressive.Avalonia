@@ -473,16 +473,60 @@ public class CarouselTests
             Assert.Equal(anchor, carousel.ScrollOffset);
         }
         finally { window.Close(); }
-        void Input(ulong time, RawPointerEventType type, double distance)
-        {
-            var left = Math.Min(carousel.TranslatePoint(default, window)!.Value.X,
-                carousel.TranslatePoint(new Point(carousel.Bounds.Width, 0), window)!.Value.X);
-            var point = new Point(left + 200 + (rtl ? distance : -distance), carousel.TranslatePoint(new Point(0, 60), window)!.Value.Y);
-            var root = (IInputRoot)window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!;
-            window.PlatformImpl.Input!(new RawTouchEventArgs(touch, time, root, type, point, RawInputModifiers.None, 1));
-            Flush(window);
-        }
+        void Input(ulong time, RawPointerEventType type, double distance) =>
+            SendTouch(window, carousel, touch, time, type, distance);
         void Advance(int count) { for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); } }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void TouchVelocity_IncludesMovesBeforeSlopAndExcludesWindowMovement(bool rtl, bool moveWindow)
+    {
+        using var clock = new MotionTestClockScope();
+        using var touch = new TouchDevice();
+        var carousel = Create(CarouselVariant.MultiBrowse);
+        carousel.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = DialogTests.Show(carousel);
+        try
+        {
+            using (window.CaptureRenderedFrame()) { }
+            carousel.ScrollToItem(2); Flush(window);
+            var anchor = carousel.ScrollOffset;
+            var start = window.Position;
+            void Input(ulong time, RawPointerEventType type, int distance)
+            {
+                if (moveWindow) window.Position = new PixelPoint(start.X + (rtl ? -distance : distance), start.Y);
+                SendTouch(window, carousel, touch, time, type, distance);
+            }
+
+            // With only DOWN and the 20 DIP move the velocity exceeds 400 DIP/s.
+            // An earlier 17 DIP sample slows the release. In the moving-window case
+            // the finger stays stationary on screen despite the two local moves.
+            Input(1000, RawPointerEventType.TouchBegin, 0);
+            Input(1016, RawPointerEventType.TouchUpdate, moveWindow ? 8 : 17);
+            Assert.Equal(anchor, carousel.ScrollOffset);
+            Input(1032, RawPointerEventType.TouchUpdate, 20);
+            Assert.Equal(anchor + 2, carousel.ScrollOffset);
+            Input(1048, RawPointerEventType.TouchEnd, 20);
+            for (var i = 0; i < 100; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.Equal(anchor, carousel.ScrollOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void SendTouch(MotionTestWindow window, HorizontalCarousel carousel, TouchDevice touch,
+        ulong time, RawPointerEventType type, double distance)
+    {
+        var rtl = carousel.FlowDirection == FlowDirection.RightToLeft;
+        var left = Math.Min(carousel.TranslatePoint(default, window)!.Value.X,
+            carousel.TranslatePoint(new Point(carousel.Bounds.Width, 0), window)!.Value.X);
+        var point = new Point(left + 200 + (rtl ? distance : -distance), carousel.TranslatePoint(new Point(0, 60), window)!.Value.Y);
+        var root = (IInputRoot)window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!;
+        window.PlatformImpl.Input!(new RawTouchEventArgs(touch, time, root, type, point, RawInputModifiers.None, 1));
+        Flush(window);
     }
 
     [Fact]
@@ -536,6 +580,25 @@ public class CarouselTests
         }
         finally { window.Close(); }
         void Advance(int count) { for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); } }
+    }
+
+    [Fact]
+    public void Keylines_WithoutFocalItemsOrWithInvalidPivotAreEmpty()
+    {
+        Assert.Empty(CarouselKeylineList.Create(100, 0, []));
+        Assert.Empty(CarouselKeylineList.Create(100, 0, [(10, true), (10, true)]));
+        Assert.Empty(CarouselKeylineList.Create(100, 0, [(0, false), (-10, false)]));
+        Assert.Empty(CarouselKeylineList.Create(100, 0, [(100, false)], pivotIndex: 10, pivotOffset: 50));
+        Assert.Empty(CarouselKeylineList.Create(100, 0, [(100, false)], pivotIndex: -1));
+    }
+
+    [Theory]
+    [InlineData(CarouselVariant.MultiBrowse)]
+    [InlineData(CarouselVariant.Uncontained)]
+    [InlineData(CarouselVariant.CenteredHero)]
+    public void Keylines_NegativeCarouselSizeReturnsEmptyList(CarouselVariant variant)
+    {
+        Assert.Empty(CarouselKeylines.Create(variant, -10, 100, 0, 5, 40, 56, 10));
     }
 
     [Theory]

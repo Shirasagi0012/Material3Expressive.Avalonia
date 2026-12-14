@@ -17,7 +17,7 @@ public sealed class CarouselShapeCases
         foreach (var action in new[] { "animate", "replace-shape" })
             yield return new($"classic.{variant.ToLowerInvariant()}.{action}", "Shape lifetime and moving border cache",
                 new(variant, Shape: "asymmetric", Border: 2.25, Action: action));
-        yield return new("classic.thick", "Stroke clamp uses full item size", new(Shape: "percent", Border: 80));
+        yield return new("classic.thick", "Stroke clamp uses the outline bounds", new(Shape: "percent", Border: 80));
     }
 
     public static IEnumerable<CaseData<MultiAspectCarouselConfig>> MultiConfigurations()
@@ -29,9 +29,12 @@ public sealed class CarouselShapeCases
                 "Multi aspect generic mask and border", new(vertical, rtl, Shape: shape, Border: 2.25));
         foreach (var vertical in new[] { false, true })
         foreach (var action in new[] { "scroll", "resize", "replace-shape" })
-            yield return new($"multi.{(vertical ? "vertical" : "horizontal")}.{action}", "Independent clip and remembered border",
+            yield return new($"multi.{(vertical ? "vertical" : "horizontal")}.{action}", "Clip and border track the current shape",
                 new(vertical, Shape: "asymmetric", Border: 2.25, Action: action));
-        yield return new("multi.thick", "Stroke clamp uses full item size", new(Shape: "percent", Border: 80));
+        yield return new("multi.thick", "Stroke clamp uses the outline bounds", new(Shape: "percent", Border: 80));
+        // First item has a 27 DIP mask inside a 90 DIP layout, exercising the outline-based fill decision.
+        yield return new("multi.narrow-mask", "Thick border on a translated cut corner mask",
+            new(ItemSize: 90, Offset: 84, Shape: "percent", Border: 16));
     }
 
     [ParityScenario("classic", Data = nameof(ClassicConfigurations))]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -107,6 +108,12 @@ public class DateMonthScrollTests
             Assert.Equal(new DateOnly(2024,1,1),picker.DisplayedMonth);
             Assert.Equal(0,strip.Consume(-100));
             Assert.False(strip.CanScrollPrevious);
+            strip.Consume(40); Flush(window);
+            Assert.True(strip.CanScrollPrevious);
+            var previous = picker.GetVisualDescendants().OfType<Button>().Single(button =>
+                AutomationProperties.GetName(button) == "Change to previous month");
+            Assert.False(previous.IsEnabled);
+            Assert.Equal(-40, strip.Consume(-40));
             picker.DisplayedMonth=new(2024,12,1);Flush(window);
             Assert.Equal(0,strip.Consume(100));
             Assert.False(strip.CanScrollNext);

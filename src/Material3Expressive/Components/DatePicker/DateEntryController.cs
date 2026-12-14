@@ -500,8 +500,10 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         if (_calendar is null || _monthButton is null || _previousMonth is null || _nextMonth is null) return;
         _monthButton.Content = FormatMonth(_month);
         _monthStrip?.ShowMonth(_month);
-        _previousMonth.IsEnabled = _monthStrip?.CanScrollPrevious ?? false;
-        _nextMonth.IsEnabled = _monthStrip?.CanScrollNext ?? false;
+        // Month navigation follows the displayed index even while the first month
+        // is partly scrolled and the strip can still move back to its leading edge.
+        _previousMonth.IsEnabled = _month > new DateOnly(FirstYear, 1, 1);
+        _nextMonth.IsEnabled = _month < new DateOnly(LastYear, 12, 1);
         if (_yearRows is null) return;
         foreach (var button in _yearRows.GetVisualDescendants().OfType<DateCellButton>())
             button.SetSelection(button.Tag is int year && year == _month.Year);

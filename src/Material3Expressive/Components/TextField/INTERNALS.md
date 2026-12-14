@@ -9,20 +9,20 @@
 ## 上游与源码入口
 
 固定版本以 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
-`a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。更新基线后需要重新核对，不能用浮动 HEAD 代替。
+AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`；Core
+`81dc27113bb08670ce8db88a70bdb2bff2328c06`。更新基线后需要重新核对，不能用浮动 HEAD 代替。
 下列 Material3 文件位于 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`：
 
 | 上游文件 / 关键符号 | 本地入口与职责 |
 | --- | --- |
-| [TextField.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextField.kt) / `TextField` | [TextField.axaml](TextField.axaml) 的 Filled 主题与原生编辑器模板 |
-| [OutlinedTextField.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt) / `OutlinedTextField` | 同一模板的 Outlined 主题与缺口布局 |
-| [TextFieldDefaults.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt) / `TextFieldDefaults`、`OutlinedTextFieldDefaults` | [MaterialTextField.cs](MaterialTextField.cs) 的装饰配置，以及 [TextFieldTokenSource.cs](TextFieldTokenSource.cs) 的颜色来源 |
-| [internal/TextFieldImpl.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/internal/TextFieldImpl.kt) / `CommonDecorationBox` | [TextFieldLayout.cs](TextFieldLayout.cs) 的三态、槽位动画、测量排列与绘制；[TextFieldLabelPresenter.cs](TextFieldLabelPresenter.cs) 的标签呈现 |
+| [TextField.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextField.kt) / `TextField` | [TextField.axaml](TextField.axaml) 的 Filled 主题与原生编辑器模板 |
+| [OutlinedTextField.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/OutlinedTextField.kt) / `OutlinedTextField` | 同一模板的 Outlined 主题与缺口布局 |
+| [TextFieldDefaults.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt) / `TextFieldDefaults`、`OutlinedTextFieldDefaults` | [MaterialTextField.cs](MaterialTextField.cs) 的装饰配置，以及 [TextFieldTokenSource.cs](TextFieldTokenSource.cs) 的颜色来源 |
+| [internal/TextFieldImpl.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/internal/TextFieldImpl.kt) / `CommonDecorationBox` | [TextFieldLayout.cs](TextFieldLayout.cs) 的三态、槽位动画、测量排列与绘制；[TextFieldLabelPresenter.cs](TextFieldLabelPresenter.cs) 的标签呈现 |
 | `tokens/FilledTextFieldTokens.kt`、`tokens/OutlinedTextFieldTokens.kt` | [TextFieldTokenSource.cs](TextFieldTokenSource.cs)；排版/运动继续消费系统 Token |
 
 与禁用行为有关的 Core 文件是
-[foundation/text/ContextMenu.desktop.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/foundation/foundation/src/desktopMain/kotlin/androidx/compose/foundation/text/ContextMenu.desktop.kt)。
+[foundation/text/ContextMenu.desktop.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/foundation/foundation/src/desktopMain/kotlin/androidx/compose/foundation/text/ContextMenu.desktop.kt)。
 原生模板保留 Avalonia `TextBox.cs` 和 Fluent `TextBox.xaml` 的编辑器部件合约。
 
 ## 实现职责与约束
@@ -109,8 +109,8 @@ MaterialText.DefaultStyle 消费 LargeTextStyle / SmallTextStyle。它们复用�
 
 FontFamily、FontStyle（包括 Italic）和 TextAlignment 按固定上游的离散插值规则，
 在进度小于 0.5 时使用展开端，否则使用浮起端，确保动画到达两个完整的有效端点；依据分别为
-[SpanStyle.lerp](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/SpanStyle.kt#L732-L757)和
-[ParagraphStyle.lerp](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/ParagraphStyle.kt#L435-L439)。
+[SpanStyle.lerp](https://github.com/androidx/androidx/blob/ac6d2ce3d991b07d9b981d616bddc6d3ab461eab/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/SpanStyle.kt#L732-L757)和
+[ParagraphStyle.lerp](https://github.com/androidx/androidx/blob/ac6d2ce3d991b07d9b981d616bddc6d3ab461eab/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/ParagraphStyle.kt#L435-L439)。
 本地 TextStyle 的 FontStretch 是 Avalonia 扩展，固定 Compose 没有同名字段；按已确认的
 完整端点适配采用同一离散边界，不将它映射为 Compose 的其他字体或变换字段。
 原生属性覆盖及清除恢复对这些离散字段同样有效。
@@ -240,11 +240,13 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 ### 输入转换与原生编辑路径
 
-固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。原生 TextBox.MaxLength 继续保留它自身的截断语义。
+固定两仓 Foundation `text/input/InputTransformation.kt`、`TextFieldBuffer.kt` 与 `TextFieldState.kt` 在相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。原生 TextBox.MaxLength 继续保留它自身的截断语义。
 
-文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。拖放文本、辅助技术朗读最大长度尚未完成对照。
+`TextFieldInputTransformation.MaxLengthReject` 按 UTF-16 单元检查提案，超长时用 `RevertAllChanges` 恢复文本与定向选区。`MaxLength` 保留同样的拒绝行为。`MaxLengthTrim` 按 `MaxLengthFilterTrim` 倒序访问当前变更区间，从每段末尾删除超出的新增内容，跳过纯删除。仍超限时才裁剪整个缓冲区的尾部。所有删除都经过 `TextFieldBuffer.Delete`，后续转换、选区和撤销读取同一组更新后的范围。
 
-`EditingState` 与 `SearchBarInputField.State` 可独立替换，分别控制查询草稿与搜索展开。`state-text-field` 的 filter 场景覆盖整次拒绝、程序化编辑绕过和动态移除规则。
+文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。拖放文本尚未完成对照。两种长度规则的 `maxTextLength` 语义尚未接入，原生 `IValueProvider` 没有同义字段。直接设置 `TextBox.MaxLength` 会在输入转换前截断内容，改变整次拒绝和规则组合的结果。
+
+`EditingState` 与 `SearchBarInputField.State` 可独立替换，分别控制查询草稿与搜索展开。`state-text-field` 的 filter 场景覆盖整次拒绝、程序化编辑绕过和动态移除规则。filter-trim 以单笔文本提交覆盖反向选区替换、中部插入和原文超限。`StateTextFieldTests` 另测多段变更、粘贴和撤销。
 
 ### 多段编辑的范围
 

@@ -310,6 +310,8 @@ if (!await state.AnimateToAsync(motion, true)) return;      // 按时钟把进�
 await state.SnapToAsync(false);        // 立即跳到指定状态并退出手动模式
 ```
 
+自定义进度规格若返回 `NaN`，运行时按终点处理，避免无效进度传入时间换算。这也适用于被中断后仍在更新新段起点的旧通道。直接传给 `SeekToAsync` 的进度仍须是 0 到 1 之间的有限值。
+
 可打断的手势使用 `await state.SeekToAsync(motion, nextState, fraction, cancellationToken)`。改变目标时，旧段在传入的帧作用域内继续推进各通道的起点，新段同时保持调用者指定的进度；两者就位后任务完成。同一目标的新 seek 可更新进度。普通 `SeekToAsync(target, fraction)` 用于无需帧时钟的即时采样。`SnapToAsync` 会结束移动中的起点并提交目标。自适应窗格的预测返回使用有作用域的重载，这样取消手势时仍在屏幕上的内容可以继续运动。
 
 注意：seek 与动画操作经内部互斥锁串行化——新操作会取消正在等待帧的旧操作（旧任务返回 false）；`AnimateToAsync(scope, target, animationSpec)` 可传入 `IFiniteAnimationSpec<double>` 控制进度本身的节奏（缺省时沿过渡时间线线性推进）；一个 `SeekableTransitionState<T>` 实例只能配置给一个 `Transition`，否则抛 `InvalidOperationException`；seekable 过渡自己驱动帧，不要再对它调用 `RunAsync`；`AnimateToAsync(scope, …)` 先取状态互斥锁、再取过渡的运行互斥锁（全库统一这一顺序），因此会取消正在运行的 `RunAsync`。

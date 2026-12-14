@@ -155,11 +155,10 @@ public class SwipeToDismissBox : ContentControl
     }
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
-        if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || TopLevel.GetTopLevel(this) is not { } root) return;
         _pointer = e.Pointer;
-        _down = _last = e.GetPosition(TopLevel.GetTopLevel(this));
-        _velocity.Reset();
-        _velocity.Add(e.Timestamp, (float)(_down.X * LayoutHelper.GetLayoutScale(this)));
+        _down = _last = e.GetPosition(root);
+        _velocity.Begin(e.Timestamp, (float)(_down.X * LayoutHelper.GetLayoutScale(this)), root.PointToScreen(default).X);
         if (State.IsAnimationRunning) StartDrag(e);
     }
     private void StartDrag(PointerEventArgs e)
@@ -171,10 +170,10 @@ public class SwipeToDismissBox : ContentControl
     }
     private void PointerMove(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || !CanDrag) return;
-        var point = e.GetPosition(TopLevel.GetTopLevel(this));
+        if (_pointer != e.Pointer || !CanDrag || TopLevel.GetTopLevel(this) is not { } root) return;
+        var point = e.GetPosition(root);
         var density = LayoutHelper.GetLayoutScale(this);
-        _velocity.Add(e.Timestamp, (float)(point.X * density));
+        _velocity.Move(e.Timestamp, (float)(point.X * density), root.PointToScreen(default).X);
         var total = point.X - _down.X;
         // Fixed Core desktop mouse slop; touch uses the standard 18 DIP slop.
         var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;

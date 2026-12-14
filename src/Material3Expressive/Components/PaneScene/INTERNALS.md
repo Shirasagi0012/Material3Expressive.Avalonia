@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-固定 AndroidX `f3ed195f0c9e` 和 Core `a9e47e8aa04c` 的 `compose/material3/adaptive/adaptive-navigation3` 五个 commonMain Kotlin 文件一致。双端从 `adaptive-navigation3-desktop:1.3.0-beta02` 执行两种真实策略，发布的五个源码文件均与 Core 相同。参考端按该制品依赖的坐标加入 Navigation 3 UI 与 Runtime 1.1.0。
+固定 AndroidX Adaptive `988ac9734e82`、Core `81dc27113bb0` 和 `adaptive-navigation3-desktop:1.4.0-alpha01` 的 `compose/material3/adaptive/adaptive-navigation3` 五个 commonMain Kotlin 文件一致。参考端使用 Navigation 3 UI 与 Runtime 1.1.0，执行 ListDetailSceneStrategy 与 SupportingPaneSceneStrategy。Avalonia 的 PaneSceneStrategy 负责条目分组，PaneSceneHost 对应 ThreePaneScaffoldScene.kt 的布局和场景内返回。
 
 ## 2. 关键机制与架构契约
 
@@ -30,4 +30,4 @@
 
 窗格用带 FrameScope 的 SeekToAsync 改向，运行中的通道继续以原规格、速度和进度推进新段起点。暂停手势时保持指定进度。旧作用域卸载或被新操作取代时停止；退场中重新进入的窗格保留 PostExit，反向滑动使用 1 物理像素可见阈值。
 
-取消后的中间帧仍有边缘位置差异。`pane-scene-back` 可对照单栏第 18 帧与支持窗格双栏第 13/18 帧。列表详情双栏取消后再预览是另一种情况：固定 Core 可能从过期的预布局坐标开始而出现暂时空白，Avalonia 按已确认的决定从当前可见位置继续。
+取消后的中间帧曾有边缘位置差异。`pane-scene-back` 可对照单栏第 18 帧与支持窗格双栏第 13/18 帧。列表详情双栏取消后再预览时，Core 曾从过期的预布局坐标开始而出现暂时空白。Avalonia 按已确认的决定从当前可见位置继续。

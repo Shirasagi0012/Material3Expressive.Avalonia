@@ -14,6 +14,7 @@ public sealed class PointerVelocityCases
     {
         yield return new("dynamic.two-points", "down and one slop-crossing move", new([100, 80], [1000, 17000], 33000));
         yield return new("dynamic.three-points", "constant velocity with two moves", new([100, 84, 68], [1000, 17000, 33000], 49000));
+        yield return new("dynamic.before-slop", "Include a move below the 0.125 DIP mouse slop in the release velocity", new([100, 99.9375f, 80], [1000, 17000, 33000], 49000));
         yield return new("dynamic.paused", "release after the 40ms stationary cutoff", new([100, 84, 68], [1000, 17000, 33000], 80000));
         yield return new("dynamic.reverse", "reversal in the measured velocity window", new([100, 84, 76, 84], [1000, 17000, 33000, 49000], 65000));
         yield return new("dynamic.same-time", "two samples with the same event timestamp", new([100, 80], [1000, 1000], 17000));

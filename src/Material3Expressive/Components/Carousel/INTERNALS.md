@@ -2,17 +2,16 @@
 
 ## 1. 上游基线与职责映射
 
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 为逻辑依据，Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 为桌面依据。
-两端 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/carousel/MultiAspectCarousel.kt` 内容相同。
-经典路径的 `Arrangement.kt`、`KeylineList.kt`、`Keylines.kt`、`Strategy.kt`、`KeylineSnapPosition.kt`、`Carousel.kt`、`CarouselState.kt` 和 `CarouselItemScope.kt` 亦逐文件核对相同。
-焦点相关 `Pager.kt`、`UpdatableAnimationState.kt` 和 `BringIntoViewRequestPriorityQueue.kt` 两端相同；`ContentInViewNode.kt` 仅取消错误消息是否打印绝对值不同，算法与执行顺序相同。
+[固定基线](../../../../docs/upstream-baseline.json) 中，AndroidX 的 Material3 使用 `androidx.commit`，Foundation 与 UI 使用 `androidx.composeCommit`，桌面端使用 `composeMultiplatformCore.commit`。
+两端 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/carousel/` 下的九个源文件逐一核对相同，包含 `CarouselParallaxScrollEffect.kt`。
+Foundation 的 `Pager.kt`、`PagerState.kt`、`LazyLayoutPager.kt`、`ContentInViewNode.kt`、`UpdatableAnimationState.kt`、`BringIntoViewRequestPriorityQueue.kt`、`Draggable.kt`、`ComposeFoundationFlags.kt`、`Border.kt` 和 `border/BorderLogic.kt` 在两端也相同。
 
 | 上游职责 | 本地位置 |
 | --- | --- |
-| `getMask` / `getParallax` / `getMinSize` / `getMaskIntensity` | `MultiAspectCarouselItemDrawInfo.Calculate` |
+| `calculateItemInfo` / `getMaskIntensity` | `MultiAspectCarouselItemDrawInfo.Calculate` |
 | `Strategy.kt lerp`、UI util `MathHelpers.kt lerp` | 有界输入及 Float 插值 |
-| `MultiAspectCarouselItemDrawInfo(index, LazyListState/LazyGridState)` | 实际视口测量 / `UseItemCrossAxisSize` / 显式 `DrawInfo` |
-| `MaskParallaxNode` / `MaskShape` / `maskBorder` | `MultiAspectCarouselItem` / `CarouselMaskShape` / `Carousel.axaml`，复用 MaterialShape 和 SurfaceOutline |
+| `CarouselParallaxScrollEffectState(LazyListState/LazyGridState)` | 实际视口测量 / `UseItemCrossAxisSize` / 显式 `DrawInfo` |
+| `carouselParallaxScrollEffect` / `MaskParallaxNode` / `MaskShape` | `MultiAspectCarouselItem` / `CarouselMaskShape` / `Carousel.axaml`，复用 MaterialShape 和 SurfaceOutline |
 | `Arrangement` / `multiBrowseKeylineList` / `uncontainedKeylineList` / `heroKeylineList` | `CarouselArrangement` / `CarouselKeylines` |
 | `KeylineList` / `Strategy` / `getSnapPositionOffset` | `CarouselKeylineList` / `CarouselStrategy` |
 | 三种 Horizontal Carousel / `carouselItem` | `HorizontalCarousel.Variant` / `CarouselPanel` / `CarouselItem` |
@@ -29,14 +28,15 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 为逻辑依据，Core `a9e4
 ## 2. 关键机制与架构契约
 
 MultiAspect 主轴尺寸不随遮罩变化；内容在原尺寸中绘制，再在固定遮罩内平移。遮罩边框在内容之后绘制，Canvas 使其不参与固有尺寸计算。
-列表的宽高比使用视口交叉轴尺寸，网格使用项交叉轴尺寸。两端越界时优先处理起始边；插值输入有界。
-固定上游在宽高比等于 1、16/9 时回到 1/4 分支，此不连续性保留。`MinSize` 是上游计算的属性，不能据其文档字面意思再钳制实际遮罩。
+列表的宽高比使用视口交叉轴尺寸，网格使用项交叉轴尺寸。两端越界时优先处理起始边。越界距离除以项目主轴长度得到 `MaskProgress`，钳制到 [0, 1] 后同时用于遮罩和视差插值。不可见或主轴长度为零时，遮罩和进度归零。
+固定上游在宽高比等于 1、16/9 时回到 1/4 分支，此不连续性保留。`Size` 取 `max(0, MaskEnd - MaskStart)`。
 `size == 0` 的遮罩回退到完整内容边界，视口负责遮住不可见项；不能以此改变布局或销毁用户内容。
 
 模板内 presenter 独立承担视差，保留用户内容自己的 RenderTransform。模板重建更新部件；LayoutUpdated / ScrollChanged 订阅随挂载释放。
-`maskBorder` 的 MaskShape 由无 key 的 remember 创建，保留首次形状；`maskClip` 的节点会更新形状，两者不能合并成一个随 CornerRadius 更新的边框。边框缓存缩小时保留原分配，纯色位图以像素源矩形及 DIP 目标矩形绘制；内容单独 clip，外层控件不裁掉边框缓存的末缘采样。路径描边还保留原始 mask 左上角：反向擦除的 scale 中心位于缓存坐标，其前置 translate 顺序不能改为先把路径归零。
+MultiAspect 的边框通过 `remember(index, state, shape)` 取得轮廓，裁剪节点在参数变化时更新自己的 `MaskShape`。本地两者都跟随形状替换及实例属性变化。边框缓存缩小时保留原分配，纯色位图以像素源矩形及 DIP 目标矩形绘制；内容单独 clip，外层控件不裁掉边框缓存的末缘采样。路径描边还保留原始 mask 左上角：反向擦除的 scale 中心位于缓存坐标，其前置 translate 顺序不能改为先把路径归零。
 公开 ActualDrawInfo 通过 DirectProperty 通知。显式 DrawInfo 优先；清除后重新读取实际几何，不把旧快照当作当前布局。
 
+经典三变体的间距与内容留白均默认零。CenteredHero 的 `preferredItemWidth` 对应现有 `ItemWidth`，与 MultiBrowse 一样用作目标宽度。排列从尺寸为正的非锚点中取首个最大项作为焦点，空列表或无效 pivot 返回空列表。
 经典路径先在物理像素中分配 keyline，保留 Float 的计算顺序、加权 lerp 和 Kotlin 的 roundToInt；最终排列及 mask 才换回 DIP。项目内容始终按大项目尺寸测量，遮罩随 keyline 插值，不能用压缩内容代替。主轴 padding 由 Strategy 分摊尺寸并恢复原 unadjustedOffset，交叉轴 padding 才作为普通布局留白。
 
 虚拟页范围由遮罩前的整数 Pager 网格和含尾部 spacing 的可见区间决定；固定 Carousel.kt 为 MultiBrowse/Hero 指定两侧各两页，Uncontained 为零。
@@ -57,7 +57,7 @@ Tab 搜索沿默认页范围逐次增加一页，上限是 `2 * max(1, viewport 
 
 Fling 分为 decay approach 与 spring snap 两阶段，接续速度及帧时刻、边界未消费量、低速 400 DIP/s 判定、56 DIP 位置阈值和半页阈值均沿用上游。复用 ComposeAnimation 的 spline decay、SuspendAnimation 和子作用域；无额外计时器。Animation 优先级输出保留底层 ScrollOffset 绑定；取消与卸载保留当前显示位置并释放作用域。
 
-Core `CanDragCalculation` 排除鼠标；触屏／笔在主轴越过 18 DIP 后捕获指针，保留超出阈值的位移。固定 Core 的 `isDraggableVelocityTrackerFixEnabled=false`，因此速度采样不包括越过阈值之前的 MOVE。拖动事件通过共享 InteractionSource 配对，禁用／捕获丢失终止手势，程序导航和卸载取消旧手势与动画。配置变更的取消回弹使用已有 `ScheduleFrameCommit`，对应 Core 在重组后启动副作用；正常释放与捕获丢失不延迟，后续导航或卸载会撤销待提交回弹。
+Core `CanDragCalculation` 排除鼠标；触屏／笔在主轴越过 18 DIP 后捕获指针，保留超出阈值的位移。`isDraggableVelocityTrackerFixEnabled` 与 `isDragNodeOffsetDoubleCountingFixEnabled` 均开启。活动指针从 DOWN 开始采样，包含越过阈值前的 MOVE。速度采样使用相对按下时的根窗口屏幕位移修正坐标，滚动量仍使用根窗口内的位移。拖动事件通过共享 InteractionSource 配对，禁用／捕获丢失终止手势，程序导航和卸载取消旧手势与动画。配置变更的取消回弹使用已有 `ScheduleFrameCommit`，对应 Core 在重组后启动副作用；正常释放与捕获丢失不延迟，后续导航或卸载会撤销待提交回弹。
 
 水平滚轮按固定 Core `OneDimensionalScrollValueAdapter` 选择主轴，RTL 在消费前转为逻辑方向。已开始的滚轮序列在 Tunnel 优先接收，否则在 Bubble 等待后代；静止时不能消费的方向继续传递。共享 MouseWheelScroll 保留批量合并、物理像素阈值、线性余量和差分速度，完成后调用原 Carousel fling；无鼠标 DragInteraction。导航和卸载取消旧滚轮运动，不让旧 timeout 启动迟到的 fling；Animation 优先级贡献保留 ScrollOffset 绑定。
 
@@ -86,17 +86,19 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 `CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。
 
-MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
+MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。新上游在布局状态上按索引查询同一份效果数据。本地控件已有 `DrawInfo` / `ActualDrawInfo`，由各项持有当前快照，自定义布局可直接提供结果。
+为兼容已有调用，`MultiAspectCarouselItemDrawInfo` 保留六参数构造、解构及旧的 `MinSize`、`MaxSize` 字段。`MinSize` 不限制实际遮罩尺寸。新增的 `MaskProgress` 参与记录值比较，仅进度改变也会触发通知。双端采集使用真实进度，上游不再提供最小尺寸读数。
+显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
 
 MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。自动预取、程序式二维焦点搜索与通用页状态保存仍属缺口。
 
 `IScrollProvider` 将大、小增减都映射为一项分页，百分比映射到逻辑滚动范围。分页消费 Pager 的 `calculateDistanceTo`，与 CarouselState 程序导航的距离独立。禁用用户滚动隐藏该 provider，禁用控件拒绝操作。
 
-`CarouselMaskShape` 记忆上游 mask 轮廓、订阅可变实例并保存路径快照。经典 mask/border 随 density 与挂载生命周期记忆；MultiAspect clip 随参数更新，border 记忆首个实例。卸载或模板重建释放订阅。
+`CarouselMaskShape` 记忆上游 mask 轮廓、订阅可变实例并保存路径快照。经典 mask/border 随 density 与挂载生命周期记忆。MultiAspect 的 clip 与 border 均随参数更新。卸载或模板重建释放订阅。
 
-显式路径按遮罩尺寸生成、按真实 FlowDirection 解析逻辑角，再平移到 mask 起点；CarouselMask 本身绕过 Avalonia 镜像，不重复反转路径。边框以原始布局尺寸运行已有 Generic 分支，保留粗描边判定、路径原点、缓存尺寸和反向擦除。MaskShape 的 addOutline 不复制源的 EvenOdd 填充，使用新路径默认 NonZero；MultiAspect 空路径回退完整矩形，经典 GenericShape 保留空路径。不能把这些规则改成 Surface 的直接路径消费规则。
+显式路径按遮罩尺寸生成、按真实 FlowDirection 解析逻辑角，再平移到 mask 起点；CarouselMask 本身绕过 Avalonia 镜像，不重复反转路径。Foundation 默认启用 `BorderLogic` 和 `isBorderMatchesOutlineBoundsFixEnabled`。Generic 分支依据轮廓路径的实际边界判断线宽、填充与缓存尺寸。桌面端使用 ImageBitmap，保留路径原点及反向擦除。MaskShape 的 addOutline 不复制源的 EvenOdd 填充，使用新路径默认 NonZero；MultiAspect 空路径回退完整矩形，经典 GenericShape 保留空路径。不能把这些规则改成 Surface 的直接路径消费规则。
 
-**尚未实现**：设备专用触控板 Pan/惯性、嵌套滚动；SmoothScroll 合成线程遮罩接入。
+**尚未实现**：设备专用触控板 Pan/惯性、多指切换、嵌套滚动（包括 Pager 对非手势剩余主轴位移的消费）及 SmoothScroll 合成线程遮罩接入。
 滚轮算法和设备元数据边界见[桌面滚轮决定](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)。
 
 **未经验证**：实际触屏、精确滚轮／触控板硬件、辅助技术、跨平台栅格、非均匀/非纯色描边以及第三方虚拟化宿主的适配。双端失败如实保留，不修改基准或容差。
@@ -108,7 +110,7 @@ MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使�
 虚拟化的 `carousel.measuredPageIndices` 读取 Pager 实际测量的可见页与视口前后的额外页，排除已停用的组合槽。`carousel-focus-search` 检查稀疏可聚焦项以及两个视口的搜索上限。Uncontained 的焦点接受结果取决于目标页是否仍在活动页中；使用 `carousel-focus` 的 previous / reverse 复核。
 
 - `MultiAspectCarouselTests`：宽高比与边界、双轴滚动、不变布局尺寸、换内容与用户变换、显式读数、卸载重挂。
-- `MultiAspectCarouselCases.cs` / `.kt`：真实 Compose LazyRow/LazyColumn，横纵 × LTR/RTL × 六个宽高比分支，以及滚动、尺寸、圆角变化、边框和超宽项。
+- `MultiAspectCarouselCases.cs` / `.kt`：真实 Compose LazyRow/LazyColumn 与横纵网格，读取 `calculateItemInfo(index)` 的遮罩、视差和进度。横纵 × LTR/RTL × 六个宽高比分支，以及滚动、尺寸、圆角变化、边框和超宽项。
 - Catalog：`CarouselDemo`。
 - `CarouselTests` 和 `CarouselCases.cs` / `.kt`：经典三变体、RTL、首中末项目、少量集合、内容 padding、窄视口、分数尺寸、程序动画、fling、触屏事件与辅助技术分页；参考调用真实固定 Core 组件。
 
@@ -133,7 +135,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 滚轮处理器持有 UserInput 优先级直到退出。高优先级停止会清除已排队的位移、取消进行中的帧或等待，返回的 Task 在接收器完成清理后结束。该路径由真实滚轮行为测试覆盖。
 双端 `carousel-stop` 检查中断、触摸优先级、滚轮和后续帧。
 
-## 首次布局前的程序导航
+### 首次布局前的程序导航
 
 固定 CarouselState.scrollToItem 调用 PagerState.scrollToPage；PagerState.scroll 先 awaitScrollDependencies。AwaitFirstLayoutModifier 在尚无 layoutInfo 时共享等待，节点放置后解锁；等待者取消不结束其他请求，节点移除后可在后续挂载完成。AndroidX 和 Core 的上述两个 Foundation 文件均核对 Git blob 相同。
 

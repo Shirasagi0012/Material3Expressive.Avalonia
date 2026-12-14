@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Tokens;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Foundation.Input;
 using System.Globalization;
@@ -35,7 +36,8 @@ public class ScrollFieldTests
         Assert.Equal(Math.Clamp(index, 0, count - 1), state.SelectedOption);
         Assert.Equal(state.SelectedOption, state.TargetOption);
         var pages = field.GetVisualDescendants().OfType<ScrollFieldNumber>().ToArray();
-        Assert.InRange(pages.Length, 3, 4);
+        Assert.Equal(52, state.PageSize);
+        Assert.Equal(5, pages.Length);
         var selected = Assert.Single(pages, p => p.IsSelected);
         Assert.Equal(57, selected.FontSize);
         Assert.Equal(state.SelectedOption.ToString("D2"), selected.Text);
@@ -172,7 +174,7 @@ public class ScrollFieldTests
         using var cancel = new CancellationTokenSource();
         var task = state.AnimateScrollToOptionAsync(900, cancel.Token); Flush(window);
         Assert.InRange(state.SelectedOption, 895, 899);
-        Assert.InRange(field.GetVisualDescendants().OfType<ScrollFieldNumber>().Count(), 3, 4);
+        Assert.Equal(5, field.GetVisualDescendants().OfType<ScrollFieldNumber>().Count());
         Advance(clock, window, 0, 64); cancel.Cancel(); Dispatcher.UIThread.RunJobs();
         Assert.True(task.IsCompletedSuccessfully); Assert.False(state.IsScrollInProgress);
         var option = state.SelectedOption;
@@ -196,6 +198,145 @@ public class ScrollFieldTests
         Advance(clock, window, 0, 800); Assert.Equal(0, state.SelectedOption);
         window.Close();
     }
+    [AvaloniaFact]
+    public void OversizedContentOverlapsWithoutGrowingThePageAndKeepsItsEnabledState()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new ScrollField {
+            State = new(7, 3), Width = 120, Height = 120,
+            ItemTemplate = new FuncDataTemplate<ScrollFieldItem>((item, _) =>
+                new Border { Width = 32, Height = 72, Tag = item, Background = Brushes.Red })
+        };
+        var window = Show(field);
+        try
+        {
+            var selected = field.GetVisualDescendants().OfType<Border>()
+                .Single(b => b.Tag is ScrollFieldItem { IsSelected: true });
+            var item = (ScrollFieldItem)selected.Tag!;
+            var page = selected.GetVisualAncestors().OfType<ScrollFieldPage>().Single();
+            Assert.Equal(52, page.Bounds.Height);
+            Assert.Equal(72, selected.Bounds.Height);
+            Assert.Equal(-10, selected.TranslatePoint(default, page)!.Value.Y);
+            Assert.True(item.IsEnabled);
+            field.IsEnabled = false; Flush(window);
+            Assert.False(item.IsEnabled);
+            Assert.False(page.IsEffectivelyEnabled);
+            Assert.Same(item, page.Content);
+            Assert.False(field.Focus());
+            field.State.SelectedOption = 4; Flush(window);
+            Assert.False(item.IsSelected);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DisabledPaletteAppliesThroughAnAncestorAndProgrammaticNavigationStillWorks()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new ScrollField { State = new(7, 3), Width = 120, Height = 120 };
+        var wrapper = new Border { Child = field };
+        var window = Show(wrapper);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            field.Resources[MaterialTokens.Sys.Color.OnSurface] = Color.FromArgb(20, 33, 44, 55);
+            field.Resources[MaterialTokens.Sys.Color.SurfaceContainerLowest] = Color.FromArgb(100, 22, 55, 66);
+            Flush(window);
+            Assert.Equal(Color.FromArgb(97, 33, 44, 55), field.DisabledSelectedContentColor);
+            Assert.Equal(field.DisabledSelectedContentColor, field.DisabledUnselectedContentColor);
+            Assert.Equal(Color.FromArgb(97, 22, 55, 66), Assert.IsAssignableFrom<ISolidColorBrush>(field.DisabledBackground).Color);
+            field.DisabledBackground = Brushes.Black;
+            field.DisabledSelectedContentColor = Colors.Magenta;
+            field.DisabledUnselectedContentColor = Colors.Red;
+            wrapper.IsEnabled = false; Flush(window);
+            var background = field.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PART_Background");
+            Assert.Same(Brushes.Black, background.Background);
+            field.State.SelectedOption = 4; Flush(window);
+            Advance(clock, window, 0, 800);
+            foreach (var number in field.GetVisualDescendants().OfType<ScrollFieldNumber>())
+                Assert.Equal(number.Index == 4 ? Colors.Magenta : Colors.Red,
+                    Assert.IsAssignableFrom<ISolidColorBrush>(number.Foreground).Color);
+            wrapper.IsEnabled = true; Flush(window);
+            Assert.Same(field.Background, background.Background);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ClickOverAnOverflowingDigitSelectsThePageUnderThePointer()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new ScrollField { State = new(7, 3), Width = 120, Height = 120 };
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            using (window.CaptureRenderedFrame()) { }
+            var selected = field.GetVisualDescendants().OfType<ScrollFieldNumber>().Single(x => x.IsSelected);
+            var point = new Point(60, 32);
+            Assert.True(selected.TranslatePoint(default, window)!.Value.Y < point.Y);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Advance(clock, window, 0, 800);
+            Assert.Equal(2, field.State.SelectedOption);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(NavigationMethod.Pointer, false)]
+    [InlineData(NavigationMethod.Tab, true)]
+    public void FocusOpacityIsRectangularAndFilteredByDesktopInputMode(NavigationMethod navigation, bool visible)
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new ScrollField { State = new(7, 3), Width = 120, Height = 120, InteractionSource = new() };
+        var events = new List<MaterialInteractionEvent>();
+        field.InteractionSource.Interaction += events.Add;
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            field.Focus(navigation);
+            Advance(clock, window, 0, 480);
+            var surface = field.GetVisualDescendants().OfType<MaterialSurface>().Single(x => x.Name == "PART_Indication");
+            Assert.IsType<MaterialInteractionEvent.Focus>(Assert.Single(events));
+            Assert.Equal(default, surface.CornerRadius);
+            Assert.Equal(visible, MaterialInteraction.GetOrCreate(field).StateLayerOpacity > 0);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void KeyboardFocusDrawsTheFieldRingWithoutSharingPagePresses()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new ScrollField { State = new(7, 3), Width = 120, Height = 120, InteractionSource = new() };
+        MaterialInteraction.SetFocusFeedback(field, FocusFeedback.InsetRing);
+        var events = new List<MaterialInteractionEvent>();
+        field.InteractionSource.Interaction += events.Add;
+        var window = Show(field);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var surface = field.GetVisualDescendants().OfType<MaterialSurface>().Single(x => x.Name == "PART_Indication");
+            var ring = surface.GetVisualDescendants().OfType<InsetFocusRingPresenter>().Single();
+            field.Focus(NavigationMethod.Tab);
+            Advance(clock, window, 0, 800);
+            Assert.Equal(1f, ring.Progress);
+            Assert.Equal(field.CornerRadius, ring.Corners);
+            field.CornerRadius = new CornerRadius(5, 8, 10, 12);
+            Flush(window);
+            Assert.Equal(field.CornerRadius, ring.Corners);
+            Assert.Equal(default, surface.CornerRadius);
+            Assert.IsType<MaterialInteractionEvent.Focus>(Assert.Single(events));
+            field.IsEnabled = false;
+            Advance(clock, window, 800, 1600);
+            Assert.Equal(0f, ring.Progress);
+            Assert.IsType<MaterialInteractionEvent.Unfocus>(events[1]);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void NestedTemplateButtonDoesNotAlsoSelectItsPage()
     {
@@ -390,15 +531,45 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
-    public void FocusSourceReplacementPairsEventsAndDoesNotMoveSelection()
+    public void FocusSourceReplacementEndsTheOldFocusAndWaitsForRealRefocus()
     {
         using var clock = new MotionTestClockScope();
-        var source = new MaterialInteractionSource(); var events = new List<MaterialInteractionEvent>(); source.Interaction += events.Add;
-        var field = new ScrollField { State = new(5, 2), Width = 120, Height = 200, InteractionSource = source };
-        var window = Show(field); field.Focus(); field.InteractionSource = new();
-        var focus = Assert.IsType<MaterialInteractionEvent.Focus>(events[0]);
-        Assert.Same(focus, Assert.IsType<MaterialInteractionEvent.Unfocus>(events[1]).Start);
-        Assert.Equal(2, field.State.SelectedOption); window.Close();
+        var source = new MaterialInteractionSource();
+        var replacement = new MaterialInteractionSource();
+        var before = new List<MaterialInteractionEvent>();
+        var after = new List<MaterialInteractionEvent>();
+        source.Interaction += before.Add;
+        replacement.Interaction += after.Add;
+        var field = new ScrollField { State = new(5, 2), Width = 120, Height = 120, InteractionSource = source };
+        MaterialInteraction.SetFocusFeedback(field, FocusFeedback.InsetRing);
+        var next = new Button();
+        var window = Show(new StackPanel { Children = { field, next } });
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            field.Focus(NavigationMethod.Tab);
+            Advance(clock, window, 0, 800);
+            var surface = field.GetVisualDescendants().OfType<MaterialSurface>().Single(x => x.Name == "PART_Indication");
+            var ring = surface.GetVisualDescendants().OfType<InsetFocusRingPresenter>().Single();
+            Assert.Equal(1f, ring.Progress);
+            field.InteractionSource = replacement;
+            Advance(clock, window, 800, 1600);
+            Assert.True(field.IsFocused);
+            var focus = Assert.IsType<MaterialInteractionEvent.Focus>(before[0]);
+            Assert.Same(focus, Assert.IsType<MaterialInteractionEvent.Unfocus>(before[1]).Start);
+            Assert.Empty(after);
+            Assert.Equal(0f, ring.Progress);
+            next.Focus(NavigationMethod.Tab);
+            Assert.Empty(after);
+            field.Focus(NavigationMethod.Tab);
+            Advance(clock, window, 1600, 2400);
+            Assert.Equal(1f, ring.Progress);
+            var second = Assert.IsType<MaterialInteractionEvent.Focus>(Assert.Single(after));
+            next.Focus(NavigationMethod.Tab);
+            Assert.Same(second, Assert.IsType<MaterialInteractionEvent.Unfocus>(after[1]).Start);
+            Assert.Equal(2, field.State.SelectedOption);
+        }
+        finally { window.Close(); }
     }
     private static MotionTestWindow Show(Control field)
     {

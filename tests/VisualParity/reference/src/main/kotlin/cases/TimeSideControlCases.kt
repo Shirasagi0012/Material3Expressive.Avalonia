@@ -17,7 +17,8 @@ import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
 @Serializable data class TimeSideControlConfig(val kind:String="input",val clock24:Boolean=false,
-    val rtl:Boolean=false,val dark:Boolean=false,val templateOnly:Boolean=false,val action:String="none")
+    val rtl:Boolean=false,val dark:Boolean=false,val templateOnly:Boolean=false,val action:String="none",
+    val toggleWidth:Int=24)
 
 @ParitySuite("time-picker-side-control")
 class TimeSideControlCases {
@@ -28,12 +29,16 @@ class TimeSideControlCases {
         var showToggle by mutableStateOf(true)
         ComposeHost(writer,420,260).use { host ->
             host.mount {
-                MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
+                val family=remember { CaseDefaults.font(writer) }
+                MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme(),
+                    typography=Typography(fontFamily=family)) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             val shapes=TimePickerDefaults.shapes()
-                            val toggle:@Composable ()->Unit={Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-                                Box(mode.modifier().size(24.dp).background(Color.Magenta))
+                            // SideControlColumn fixes height only. Keep the mode content's
+                            // natural width instead of stretching it to all remaining row space.
+                            val toggle:@Composable ()->Unit={Box(contentAlignment=Alignment.Center) {
+                                Box(mode.modifier().size(c.toggleWidth.dp,24.dp).background(Color.Magenta))
                             }}
                             if(c.kind=="input") {
                                 if(showToggle)TimeInput(state,shapes,toggle,picker.modifier())

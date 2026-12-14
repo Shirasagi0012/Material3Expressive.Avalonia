@@ -47,7 +47,7 @@ var reopened = new DatePicker { State = DatePickerState.Restore(snapshot, cultur
 ## 常用属性
 
 - `DisplayMode`：`Picker` 为月历，`Input` 为数字日期。`ShowModeToggle` 控制标题栏里的切换按钮。
-- `DisplayedMonth`：第一个仍可见的月份，取该月 1 日。向后翻页动画中旧月份完全离开后才更新；向前翻页时前一月份一出现就更新。空闲时赋值直接定位，选择或切换模式时会跟着有效日期移动。
+- `DisplayedMonth`：第一个仍可见的月份，取该月 1 日。向后翻页动画中旧月份完全离开后才更新；向前翻页时前一月份一出现就更新。空闲时赋值直接定位，选择或切换模式时会跟着有效日期移动。首月和末月分别禁用上月和下月按钮。
 - `MinYear` / `MaxYear`：默认 1900 到 2100。超出范围的日期会被清空。
 - `IsDateSelectable` / `IsYearSelectable`：返回 false 的日期或年份不可选。
 - `Culture`：决定星期起始日、输入顺序、标题和校验文字。输入数字时自动显示区域日期分隔符，例如 `02/29/2024`

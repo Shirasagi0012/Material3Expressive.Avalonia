@@ -5,8 +5,7 @@ using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Foundation.Interaction;
 
-// Fixed material3-ripple Border.kt. The presenter owns the generic layer replay order;
-// both animation parameters are read before comparing the physical geometry.
+// Fixed material3-ripple Border.kt. Each stroke caches its own geometry and path mask.
 internal sealed class InsetRingBorder
 {
     private (Size Size, CornerRadius Corners, float Scale, float Width, float Inset)? _key;
@@ -40,7 +39,7 @@ internal sealed class InsetRingBorder
             if (_mask is null || _pathKey != pathKey)
             {
                 _mask?.Dispose();
-                _mask = _maskCache.Update(path, stroke, scale, false, size, color, inset, eraseInset: true);
+                _mask = _maskCache.Update(path, stroke, scale, color, inset, eraseInset: true);
                 _pathKey = pathKey;
             }
             context.DrawImage(_mask, new Rect(0, 0, MathF.Ceiling(bounds.Width), MathF.Ceiling(bounds.Height)),

@@ -122,6 +122,8 @@ verify-reference 不自动构建，首次使用前执行 build。test 同时运�
 ./tests/VisualParity/parity.ps1 list
 # 首次或修改参考场景/配置后准备；未变化的用例直接复用。
 ./tests/VisualParity/parity.ps1 prepare-reference
+# 一次为多个用例准备参考，共用同一个 JVM。
+./tests/VisualParity/parity.ps1 prepare-reference --case surface.static.fill.light --case surface.static.fill.dark
 ./tests/VisualParity/parity.ps1 run --case '<case-id>'
 ./tests/VisualParity/parity.ps1 run --family '<suite>'
 ./tests/VisualParity/parity.ps1 run
@@ -139,6 +141,9 @@ verify-reference 不自动构建，首次使用前执行 build。test 同时运�
 ./tests/VisualParity/parity.ps1 report
 # 默认 http://localhost:5173，页面内选择 run；--port 5174 可调整 Vite 端口。
 ```
+
+`--case` 可以重复指定，按用例清单的原有顺序执行，每个 ID 只执行一次。
+同时指定 `--family` 时取交集。任一指定 ID 不存在或不属于该用例族时，命令会列出未匹配的 ID 并退出。
 
 输出默认在 `artifacts/visual-parity/runs/<run>/`；`--output <new-directory>` 指定新目录，不覆盖已有目录。
 每个用例结束即在终端打印紧凑进度、耗时和概览绝对路径。完整概览仍在 overview.md。

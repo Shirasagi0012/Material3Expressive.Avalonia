@@ -1,4 +1,4 @@
-// Border.kt drawGenericBorder: offscreen doubled stroke and scaled inverse-path clear.
+// Foundation border/BorderLogic.kt: offscreen doubled stroke and scaled inverse-path clear.
 // Copyright The Android Open Source Project; Apache-2.0. Fixed baseline in docs/upstream-baseline.json.
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -12,12 +12,12 @@ namespace Material3Expressive.Foundation.Rendering;
 internal sealed class PathBorderMask : IDisposable
 {
     private SKBitmap? _bitmap;
-    internal WriteableBitmap Update(Size size, Point origin, CornerRadius corners, float stroke, float density, bool fill, Size layoutSize, Color color)
+    internal static SKPath CreateRoundedPath(Rect bounds, CornerRadius corners, float density)
     {
-        var width = (float)size.Width * density;
-        var height = (float)size.Height * density;
-        var left = (float)origin.X * density;
-        var top = (float)origin.Y * density;
+        var width = (float)bounds.Width * density;
+        var height = (float)bounds.Height * density;
+        var left = (float)bounds.Left * density;
+        var top = (float)bounds.Top * density;
         using var rounded = new SKRoundRect();
         rounded.SetRectRadii(new SKRect(left, top, left + width, top + height),
             [new((float)corners.TopLeft * density, (float)corners.TopLeft * density),
@@ -26,12 +26,11 @@ internal sealed class PathBorderMask : IDisposable
              new((float)corners.BottomLeft * density, (float)corners.BottomLeft * density)]);
         using var builder = new SKPathBuilder();
         builder.AddRoundRect(rounded, SKPathDirection.Clockwise);
-        using var path = builder.Detach();
-        return Update(path, stroke, density, fill, layoutSize, color);
+        return builder.Detach();
     }
 
     // The caller owns the physical-pixel path. Focus borders additionally erase the inset stroke.
-    internal WriteableBitmap Update(SKPath path, float stroke, float density, bool fill, Size layoutSize, Color color, float inset = 0, bool eraseInset = false)
+    internal WriteableBitmap Update(SKPath path, float stroke, float density, Color color, float inset = 0, bool eraseInset = false)
     {
         var bounds = path.Bounds;
         var width = bounds.Width;
@@ -39,10 +38,9 @@ internal sealed class PathBorderMask : IDisposable
         var left = bounds.Left;
         var top = bounds.Top;
         var pixels = new PixelSize((int)MathF.Ceiling(width), (int)MathF.Ceiling(height));
-        // BorderCache checks the original layout size, but allocates the path bounds.
-        // On shrink it keeps the larger buffer. Its pixels outside the current source rectangle
-        // participate in filtering at fractional origins; a fresh cropped bitmap is not equivalent.
-        if (_bitmap is null || layoutSize.Width * density > _bitmap.Width || layoutSize.Height * density > _bitmap.Height)
+        // Foundation reuses the bitmap on shrink. Ripple records into a layer of the exact size.
+        if (_bitmap is null || pixels.Width > _bitmap.Width || pixels.Height > _bitmap.Height
+            || (eraseInset && (pixels.Width != _bitmap.Width || pixels.Height != _bitmap.Height)))
         {
             _bitmap?.Dispose();
             _bitmap = new SKBitmap(new SKImageInfo(pixels.Width, pixels.Height, SKColorType.Alpha8, SKAlphaType.Premul));
@@ -54,28 +52,25 @@ internal sealed class PathBorderMask : IDisposable
             canvas.DrawRect(0, 0, pixels.Width, pixels.Height, clear);
         canvas.Translate(-left, -top);
         using var paint = new SKPaint { IsAntialias = true, Color = SKColors.White,
-            Style = fill ? SKPaintStyle.Fill : SKPaintStyle.Stroke, StrokeWidth = (stroke + inset) * 2 };
+            Style = SKPaintStyle.Stroke, StrokeWidth = (stroke + inset) * 2 };
         canvas.DrawPath(path, paint);
-        if (!fill)
+        if (eraseInset)
         {
-            if (eraseInset)
-            {
-                // Ripple Border.kt always issues this clear stroke, including width zero:
-                // Skia treats zero as a one-physical-pixel hairline. Foundation border does not.
-                paint.StrokeWidth = inset * 2; paint.BlendMode = SKBlendMode.Clear;
-                canvas.DrawPath(path, paint);
-            }
-            using var rectBuilder = new SKPathBuilder();
-            rectBuilder.AddRect(new SKRect(left, top, left + width, top + height));
-            using var rectangle = rectBuilder.Detach();
-            using var inverse = rectangle.Op(path, SKPathOp.Difference)
-                ?? throw new InvalidOperationException("Unable to create the inverse border path.");
-            // BorderCache draws with the requested integer bitmap size; scale around its center.
-            canvas.Scale((pixels.Width + 1f) / pixels.Width, (pixels.Height + 1f) / pixels.Height,
-                pixels.Width / 2f, pixels.Height / 2f);
-            paint.Style = SKPaintStyle.Fill; paint.BlendMode = SKBlendMode.Clear;
-            canvas.DrawPath(inverse, paint);
+            // Ripple Border.kt always issues this clear stroke, including width zero:
+            // Skia treats zero as a one-physical-pixel hairline. Foundation border does not.
+            paint.StrokeWidth = inset * 2; paint.BlendMode = SKBlendMode.Clear;
+            canvas.DrawPath(path, paint);
         }
+        using var rectBuilder = new SKPathBuilder();
+        rectBuilder.AddRect(bounds);
+        using var rectangle = rectBuilder.Detach();
+        using var inverse = rectangle.Op(path, SKPathOp.Difference)
+            ?? throw new InvalidOperationException("Unable to create the inverse border path.");
+        // Scale around the center of the requested integer bounds, even for a reused bitmap.
+        canvas.Scale((pixels.Width + 1f) / pixels.Width, (pixels.Height + 1f) / pixels.Height,
+            pixels.Width / 2f, pixels.Height / 2f);
+        paint.Style = SKPaintStyle.Fill; paint.BlendMode = SKBlendMode.Clear;
+        canvas.DrawPath(inverse, paint);
         canvas.Flush();
         var result = new WriteableBitmap(new PixelSize(bitmap.Width, bitmap.Height), new Vector(96 * density, 96 * density), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using var target = result.Lock();

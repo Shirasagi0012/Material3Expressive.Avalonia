@@ -71,6 +71,48 @@ public class MaterialSurfaceRenderTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(20)]
+    [InlineData(21)]
+    public void GenericBorderUsesPathBoundsForStrokeLimitAndFill(double layoutHeight)
+    {
+        var surface = ProbeSurface();
+        surface.Shape = new OversizedShape();
+        surface.Height = layoutHeight;
+        surface.BorderThickness = new Thickness(13);
+        surface.BorderBrush = Brushes.Red;
+        var window = Show(surface);
+        try
+        {
+            using var frame = window.CaptureRenderedFrame()!;
+            var top = (int)surface.TranslatePoint(default, window)!.Value.Y;
+            // Using the layout height instead would clamp to 10 px or fill the entire path.
+            Assert.Equal((255, 0, 0), PixelAt(frame, 80, top + 12));
+            Assert.Equal((255, 255, 255), PixelAt(frame, 80, top + 13));
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class OversizedShape : MaterialShape
+    {
+        public override PathGeometry CreateOutline(Size size, FlowDirection layoutDirection, double density) =>
+            PathGeometry.Parse("M8,0 L92,0 L92,50 L8,50 Z");
+    }
+
+    [AvaloniaFact]
+    public void GenericBorderCacheGrowsWithCeiledPathBoundsAndReusesTheLargerBitmap()
+    {
+        using var cache = new PathBorderMask();
+        using var small = PathBorderMask.CreateRoundedPath(new Rect(10, 2, 20, 8), default, 1);
+        using var large = PathBorderMask.CreateRoundedPath(new Rect(10, 2, 30.25, 11.5), default, 1);
+        using var first = cache.Update(small, 2, 1, Colors.Red);
+        using var expanded = cache.Update(large, 2, 1, Colors.Red);
+        using var shrunk = cache.Update(small, 2, 1, Colors.Red);
+        Assert.Equal(new PixelSize(20, 8), first.PixelSize);
+        Assert.Equal(new PixelSize(31, 12), expanded.PixelSize);
+        Assert.Equal(expanded.PixelSize, shrunk.PixelSize);
+    }
+
     [AvaloniaFact]
     public void AsymmetricOutline_InsetsEachCornerAndKeepsContentSize()
     {

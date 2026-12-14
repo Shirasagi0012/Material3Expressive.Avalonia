@@ -8,13 +8,14 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Parity;
 
-public sealed record ScrollFieldNumberConfig(string Locale = "en-US", int Index = 7, bool Reverse = false);
+public sealed record ScrollFieldNumberConfig(string Locale = "en-US", int Index = 7, bool Reverse = false, bool Enabled = true);
 
 [ParitySuite("scroll-field-number")]
 public sealed class ScrollFieldNumberCases
 {
     public static IEnumerable<CaseData<ScrollFieldNumberConfig>> Configurations()
     {
+        yield return new("dynamic.disabled", "Disabled item uses its own selection colors", new(Enabled: false));
         foreach (var locale in new[] { "en-US", "ar-EG", "fa-IR" })
         foreach (var reverse in new[] { false, true })
         {
@@ -32,6 +33,7 @@ public sealed class ScrollFieldNumberCases
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(config.Locale);
             await using var host = new AvaloniaHost(writer, 200, 120, new ManualTimeProvider());
             var number = new ScrollFieldNumber { Index = config.Index, SelectedContentColor = Colors.Black,
+                IsEnabled = config.Enabled, DisabledUnselectedContentColor = Colors.Red, DisabledSelectedContentColor = Colors.Magenta,
                 UnselectedContentColor = Colors.Blue, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             host.Mount(new Grid { Children = { number } }); host.Frame(0);
             void Sample(string id) => writer.Submit(host.Snapshot(id, id, [new("number", "number", null, [

@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src/commonMain/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.kt` 在固定提交上只差 Kotlin/JVM 的 JvmInline 导入。实际运行的 1.13.0-alpha01 桌面 artifact 的该文件与固定 Core 字节相同。高层 Scaffold、导航容器、目的地和低层布局分别使用公开的 navigationItems、content、NavigationSuiteItem 与 navigationSuite 槽入口。
+AndroidX Material3 `919e948eaa35` 和 Core `81dc27113bb0` 的 `compose/material3/material3-adaptive-navigation-suite/src/commonMain/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.kt` 只差 Kotlin/JVM 的 JvmInline 导入。`material3-adaptive-navigation-suite-desktop:1.13.0` 发布源码与固定 Core 逐字节一致。高层 Scaffold、导航容器、目的地和低层布局分别使用公开的 navigationItems、content、NavigationSuiteItem 与 navigationSuite 槽入口。
 
 ## 2. 关键机制与架构契约
 

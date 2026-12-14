@@ -16,11 +16,37 @@ public sealed class TextFieldInputTransformation
         return new(buffer => { _transform(buffer); next._transform(buffer); });
     }
 
-    public static TextFieldInputTransformation MaxLength(int maxLength)
+    /// <summary>Trims excess UTF-16 units from changed ranges, starting with the last range in the text.</summary>
+    /// <remarks>If the existing text still exceeds the limit, its trailing excess is removed.</remarks>
+    public static TextFieldInputTransformation MaxLengthTrim(int maxLength)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
+        return new(buffer =>
+        {
+            if (buffer.Length <= maxLength) return;
+            var excess = buffer.Length - maxLength;
+            buffer.Changes.ForEachChangeReversed(change =>
+            {
+                var range = change.Range;
+                var insertedLength = range.End - range.Start;
+                if (excess <= 0 || insertedLength <= 0) return;
+                var toDelete = Math.Min(excess, insertedLength);
+                buffer.Delete(range.End - toDelete, range.End);
+                excess -= toDelete;
+            });
+            if (buffer.Length > maxLength) buffer.Delete(maxLength, buffer.Length);
+        });
+    }
+
+    /// <summary>Rejects the entire edit if the proposed text exceeds the limit in UTF-16 units.</summary>
+    public static TextFieldInputTransformation MaxLengthReject(int maxLength)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
         return new(buffer => { if (buffer.Length > maxLength) buffer.RevertAllChanges(); });
     }
+
+    /// <summary>Equivalent to <see cref="MaxLengthReject"/>.</summary>
+    public static TextFieldInputTransformation MaxLength(int maxLength) => MaxLengthReject(maxLength);
 
     public static TextFieldInputTransformation ByValue(Func<string, string, string> transform)
     {

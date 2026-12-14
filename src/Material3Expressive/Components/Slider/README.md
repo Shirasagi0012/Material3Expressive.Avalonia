@@ -4,7 +4,7 @@
 两者的状态和事件规则不同，接入前先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 维护依据与迁移决定见 [INTERNALS](INTERNALS.md)。
 
-## 最小示例
+## 基础用法
 
 在已加载 Material 主题的应用中：
 
@@ -26,7 +26,9 @@
 `Minimum=0`、`Maximum=100`、`SmallChange=1`、`LargeChange=10`，使用 double。
 `RangeSlider` 默认范围 0..1，值为 float；当前区间控件为水平方向。
 
-## 单值绑定、刻度与事件
+## 变体与属性
+
+**单值绑定、刻度与事件**
 
 ```xml
 <Slider Minimum="0" Maximum="100" TickFrequency="10"
@@ -45,7 +47,58 @@
 单值没有 Material 的 `OnValueChange` 写回协议，也不提供 `ValueChangeFinished`。
 禁用使用 `IsEnabled="False"`；原生指针、键盘、焦点和自动化继续有效。
 
-## 单值外观与模板定制
+**区间状态与完成通知**
+
+```xml
+<m3:RangeSlider Minimum="0" Maximum="100" Steps="9"
+                RangeStart="{Binding Lower, Mode=TwoWay}"
+                RangeEnd="{Binding Upper, Mode=TwoWay}" />
+```
+
+这里假设 `DataContext` 提供 `Lower`/`Upper`；`Steps` 是端点之间的离散值数量，0 为连续。
+便捷属性由内部 `State` 管理。若设置 `State`，范围、steps 和两端值由 `State` 拥有，
+控件 `Minimum`/`Maximum`/`RangeStart`/`RangeEnd` 等便捷属性不参与更新。
+默认输入直接写 `State`；设置 `OnValueChange` 后由调用方写回：
+
+```csharp
+using Material3Expressive.Components;
+
+var state = new RangeSliderState(0.2f, 0.8f, steps: 3);
+var range = new RangeSlider { State = state, Width = 280 };
+state.OnValueChange = value =>
+{
+    state.ActiveRangeStart = value.Start;
+    state.ActiveRangeEnd = value.EndInclusive;
+};
+```
+
+`State` 构造值先约束和排序但不吸附，setter 按顺序约束、吸附。
+程序移动整个区间时向上先设置 `ActiveRangeEnd`，向下先设置 `ActiveRangeStart`，避免旧的另一端限制新值。
+范围和 steps 构造后固定，需要更改时创建新 `State`，并由 ViewModel 保存状态。
+
+`ValueChangeFinished` / `State.OnValueChangeFinished` 在点击释放、拖动结束/取消、受支持键 KeyUp 或
+产生改变的自动化赋值后触发。`StartThumb`、`EndThumb`、`Track` 和各自 `Template` 提供内容定制，
+模板未给显式内容时以 `ActualState` 为数据；`StartInteraction`/`EndInteraction` 是只读反馈。
+两端独立聚焦并提供 RangeValue 自动化。默认端点名称跟随当前界面语言，例如简体中文为“范围起点”和“范围终点”。在自定义 Thumb 上设置 `AutomationProperties.Name` 可提供“最低价格”等具体名称。
+
+**保存与恢复范围**
+
+`range.ActualState.Save()` 返回可序列化的 `SliderRange`。恢复时显式指定当前的范围和步数，
+然后将新状态交给控件。可直接保存未落在刻度上的初始端点；恢复会按新范围约束和排序，
+下一次用户输入才按当前步数吸附。
+
+```csharp
+SliderRange saved = range.ActualState.Save();
+range.State = RangeSliderState.Restore(saved, state.Steps, state.Minimum, state.Maximum,
+    onValueChangeFinished: state.OnValueChangeFinished);
+```
+
+保存值只包含两个端点。程序使用受控写回时，在新状态上重新设置 `OnValueChange`。
+Catalog 的 “Save range” 和 “Restore range” 可在继续拖动后恢复先前范围。
+
+## 内容槽与定制
+
+**单值外观与模板定制**
 
 `SliderAppearance` 附加属性只改变绘制，例如中心轨道：
 
@@ -109,39 +162,7 @@ Increase/Decrease Button 的原生模板契约。以下资源片段放在视图 
 独立使用 `LegacySliderTrack` 时设置 `State` 为已有 `RangeSliderState`；控件只绘制、不处理输入。
 Catalog 的 Sliders 区域同时提供单值和区间示例。
 
-## 区间状态与完成通知
-
-```xml
-<m3:RangeSlider Minimum="0" Maximum="100" Steps="9"
-                RangeStart="{Binding Lower, Mode=TwoWay}"
-                RangeEnd="{Binding Upper, Mode=TwoWay}" />
-```
-
-这里假设 `DataContext` 提供 `Lower`/`Upper`；`Steps` 是端点之间的离散值数量，0 为连续。
-便捷属性由内部 `State` 管理。若设置 `State`，范围、steps 和两端值由 `State` 拥有，
-控件 `Minimum`/`Maximum`/`RangeStart`/`RangeEnd` 等便捷属性不参与更新。
-默认输入直接写 `State`；设置 `OnValueChange` 后由调用方写回：
-
-```csharp
-using Material3Expressive.Components;
-
-var state = new RangeSliderState(0.2f, 0.8f, steps: 3);
-var range = new RangeSlider { State = state, Width = 280 };
-state.OnValueChange = value =>
-{
-    state.ActiveRangeStart = value.Start;
-    state.ActiveRangeEnd = value.EndInclusive;
-};
-```
-
-`State` 构造值先约束和排序但不吸附，setter 按顺序约束、吸附。
-程序移动整个区间时向上先设置 `ActiveRangeEnd`，向下先设置 `ActiveRangeStart`，避免旧的另一端限制新值。
-范围和 steps 构造后固定，需要更改时创建新 `State`，并由 ViewModel 保存状态。
-
-`ValueChangeFinished` / `State.OnValueChangeFinished` 在点击释放、拖动结束/取消、受支持键 KeyUp 或
-产生改变的自动化赋值后触发。`StartThumb`、`EndThumb`、`Track` 和各自 `Template` 提供内容定制，
-模板未给显式内容时以 `ActualState` 为数据；`StartInteraction`/`EndInteraction` 是只读反馈。
-两端独立聚焦并提供 RangeValue 自动化。默认端点名称跟随当前界面语言，例如简体中文为“范围起点”和“范围终点”。在自定义 Thumb 上设置 `AutomationProperties.Name` 可提供“最低价格”等具体名称。
+**区间端点反馈**
 
 `StartThumbInteractionSource` / `EndThumbInteractionSource` 分别暴露端点的按压、拖动、焦点和 hover 事件。
 不设置时控件各自持有内部源。自定义 `SliderThumb` 和 `TooltipLabel` 应连接同一个端点源：
@@ -170,10 +191,11 @@ var slider = new RangeSlider
 固定上游在拖动中换源会保留 Thumb 已收集的活动状态，因此应保持每个端点源的身份稳定；
 换源不是清除反馈的入口。禁用和释放跳跃时的 Label 呈现帧仍有双端差异，见维护说明。
 
-两端在按下时重合，会按首次有效水平拖动方向选择端点：LTR 左拉起点、右拉终点，RTL 相反；
-此次手势确定后不再换端。普通点击、非重合手势、键盘和自动化仍沿原规则。
+若两端重合，或按下点到两端的距离都小于拖动阈值（鼠标 0.125 DIP，触摸 18 DIP），
+首次有效水平拖动按方向选择端点。LTR 左拉起点、右拉终点，RTL 相反。
+手势确定后不再换端。直接点击仍按位置选择，键盘和自动化只操作指定端点。
 
-## 内缩焦点环
+**内缩焦点环**
 
 原生单值 Slider 也可与 `TooltipLabel` 共用一个交互源：
 
@@ -210,7 +232,7 @@ Label 响应 hover、press、drag，Focus 本身不显示 Label。Catalog 的 To
 范围滑块两端独立聚焦，支持外部交互源和自定义拇指。单值环属于原生 Track 的拇指槽，替换 Thumb 内容模板仍可保留反馈；替换整个 Slider/Track 模板需自行接入。
 焦点环支持共享的颜色、描边参数和弹簧配置；桌面指针聚焦仍受输入模式过滤，Tab 导航显示焦点环。
 
-## 迁移与边界
+## 使用限制与注意事项
 
 - 旧 `m3:Slider` / `m3:VerticalSlider` 改为原生 Slider / `Orientation`；单值 SliderState、`State`、`ActualState` 已移除，状态交给 ViewModel
 - 旧单值 `Steps` 可换为 `TickFrequency=(Maximum-Minimum)/(Steps+1)`，按需打开吸附；TopToBottom 改为 `IsDirectionReversed`
@@ -218,18 +240,3 @@ Label 响应 hover、press、drag，Focus 本身不显示 Label。Catalog 的 To
 - 真实桌面、触屏/笔、系统屏幕阅读器及平台 numpad 映射未完整验证
 
 水平、垂直、离散、中心与区间示例见 [Catalog MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml)。
-
-## 保存与恢复范围
-
-`slider.ActualState.Save()` 返回可序列化的 `SliderRange`。恢复时显式指定当前的范围和步数，
-然后将新状态交给控件。可直接保存未落在刻度上的初始端点；恢复会按新范围约束和排序，
-下一次用户输入才按当前步数吸附。
-
-```csharp
-SliderRange saved = slider.ActualState.Save();
-slider.State = RangeSliderState.Restore(saved, steps: 9, minimum: 0, maximum: 100,
-    onValueChangeFinished: SaveForm);
-```
-
-保存值只包含两个端点。程序使用受控写回时，在新状态上重新设置 `OnValueChange`。
-Catalog 的 “Save range” 和 “Restore range” 可在继续拖动后恢复先前范围。

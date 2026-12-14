@@ -20,12 +20,12 @@ pseudoclass、elevation、测量及排列使用同一 presence 规则；收起�
 ## 上游与本地入口
 
 固定版本由 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 指定：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`；Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 两份 Material3 `FloatingToolbar.kt` 在原核对记录中相同。
 
 | 上游文件 / 符号 | 本地对应 |
 | --- | --- |
-| [FloatingToolbar.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/FloatingToolbar.kt)：`HorizontalFloatingToolbar` / `VerticalFloatingToolbar` | [FloatingToolbar.cs](FloatingToolbar.cs)、[主题](FloatingToolbar.axaml)、[FloatingToolbarLayout](FloatingToolbarLayout.cs) |
+| [FloatingToolbar.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/FloatingToolbar.kt)：`HorizontalFloatingToolbar` / `VerticalFloatingToolbar` | [FloatingToolbar.cs](FloatingToolbar.cs)、[主题](FloatingToolbar.axaml)、[FloatingToolbarLayout](FloatingToolbarLayout.cs) |
 | `FloatingToolbarDefaults`、`minimumInteractiveBalancedPadding`、FAB helper | [FloatingToolbarTokenSource](FloatingToolbarTokenSource.cs)、[FloatingToolbarFabContentLayout](FloatingToolbarFabContentLayout.cs)及共享最小交互读数 |
 | `FloatingToolbarScrollBehavior` / `FloatingToolbarState` / `VerticalNestedScrollExpansionNode` | [FloatingToolbarScrollBehavior](FloatingToolbarScrollBehavior.cs)、[FloatingToolbarExpansionPolicy](FloatingToolbarExpansionPolicy.cs) |
 | animation 的 `EnterExitTransition.kt` / `Transition.kt` | [FloatingToolbarVisibility](FloatingToolbarVisibility.cs)与共享 ComposeAnimation |

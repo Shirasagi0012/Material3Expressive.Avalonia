@@ -36,21 +36,22 @@ internal sealed class AppBarVerticalGesture(
 
         Cancel();
         pressed();
+        if (Target is not Visual target || TopLevel.GetTopLevel(target) is not { } root) return;
+        _root = root;
         _pointer = e.Pointer;
         _pressedVisual = e.Source as Visual;
         _id = ScrollGestureEventArgs.GetNextFreeId();
-        _start = _previous = e.GetPosition(TopLevel.GetTopLevel((Visual)Target!));
-        _velocity.Reset();
-        _velocity.Add(e.Timestamp, (float)_start.Y);
+        _start = _previous = e.GetPosition(root);
+        _velocity.Begin(e.Timestamp, (float)(_start.Y * root.RenderScaling), root.PointToScreen(default).Y);
     }
 
     protected override void PointerMoved(PointerEventArgs e)
     {
-        if (_pointer != e.Pointer)
+        if (_pointer != e.Pointer || _root is not { } root)
             return;
 
-        var point = e.GetPosition(TopLevel.GetTopLevel((Visual)Target!));
-        _velocity.Add(e.Timestamp, (float)point.Y);
+        var point = e.GetPosition(root);
+        _velocity.Move(e.Timestamp, (float)(point.Y * root.RenderScaling), root.PointToScreen(default).Y);
         if (!_dragging)
         {
             var distance = directDrag
@@ -63,11 +64,9 @@ internal sealed class AppBarVerticalGesture(
             _dragging = true;
             _previous = new Point(_previous.X, _previous.Y + Math.Sign(delta.Y) * distance);
             Capture(e.Pointer);
-            if (directDrag && e.Pointer.Type == PointerType.Mouse && Target is Control target &&
-                TopLevel.GetTopLevel(target) is { } root)
+            if (directDrag && e.Pointer.Type == PointerType.Mouse && Target is Control target)
             {
                 _layoutTarget = target;
-                _root = root;
                 target.LayoutUpdated += LayoutUpdated;
             }
         }
@@ -91,9 +90,9 @@ internal sealed class AppBarVerticalGesture(
     private void LayoutUpdated(object? sender, EventArgs args)
     {
         var local = LocalPosition();
-        if (local == _lastLocalPosition) return;
+        if (local == _lastLocalPosition || _root is not { } root) return;
         _lastLocalPosition = local;
-        _velocity.Add(_lastMoveTime, (float)_previous.Y);
+        _velocity.Move(_lastMoveTime, (float)(_previous.Y * root.RenderScaling), root.PointToScreen(default).Y);
     }
 
     private void StopTrackingLayout()
@@ -106,7 +105,7 @@ internal sealed class AppBarVerticalGesture(
 
     protected override void PointerReleased(PointerReleasedEventArgs e)
     {
-        if (_pointer != e.Pointer)
+        if (_pointer != e.Pointer || _root is not { } root)
             return;
 
         StopTrackingLayout();
@@ -116,7 +115,7 @@ internal sealed class AppBarVerticalGesture(
 
         _dragging = false;
         e.Handled = true;
-        stopped(_velocity.Calculate(e.Timestamp), _id, false);
+        stopped(_velocity.Calculate(e.Timestamp) / (float)root.RenderScaling, _id, false);
     }
 
     protected override void PointerCaptureLost(IPointer pointer)

@@ -1,4 +1,4 @@
-// Port of AndroidX carousel/KeylineList.kt and Keylines.kt, f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea.
+// Port of AndroidX carousel/KeylineList.kt and Keylines.kt. See docs/upstream-baseline.json.
 // Copyright 2024 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
 namespace Material3Expressive.Components;
 
@@ -58,11 +58,20 @@ internal sealed class CarouselKeylineList : IReadOnlyList<CarouselKeyline>
     internal static CarouselKeylineList Create(float space, float spacing,
         IReadOnlyList<(float Size, bool Anchor)> items, bool centered = false, int? pivotIndex = null, float pivotOffset = 0)
     {
-        var focalSize = items.Where(k => !k.Anchor).Max(k => k.Size);
-        var firstFocal = Enumerable.Range(0, items.Count).First(i => !items[i].Anchor && items[i].Size == focalSize);
-        var lastFocal = firstFocal;
-        while (lastFocal < items.Count - 1 && items[lastFocal + 1].Size == focalSize) lastFocal++;
+        var focalSize = 0f;
+        var firstFocal = -1;
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (!items[i].Anchor && items[i].Size > focalSize)
+            {
+                firstFocal = i;
+                focalSize = items[i].Size;
+            }
+        }
         var pivot = pivotIndex ?? firstFocal;
+        if (pivot < 0 || pivot >= items.Count) return Empty;
+        var lastFocal = firstFocal;
+        while (lastFocal >= 0 && lastFocal < items.Count - 1 && items[lastFocal + 1].Size == focalSize) lastFocal++;
         if (pivotIndex is null)
         {
             var focalCount = lastFocal - firstFocal;

@@ -19,12 +19,14 @@ public static class Program
         {
             var root = FindRoot();
             var command = args.FirstOrDefault() ?? "help";
+            var caseIds = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 1; i < args.Length; i++)
             {
                 if (args[i] is "--refresh-reference" or "--require-equal" or "--require-match") continue;
                 if (args[i] is not ("--case" or "--family" or "--output" or "--directory" or "--reference"))
                     throw new ArgumentException("Unknown argument: " + args[i]);
                 if (++i >= args.Length || args[i].StartsWith("--")) throw new ArgumentException("Missing option value.");
+                if (args[i - 1] == "--case") caseIds.Add(args[i]);
             }
             string? Option(string key)
             {
@@ -43,10 +45,10 @@ public static class Program
             }
             if (command is not ("list" or "prepare-reference" or "run" or "self-test" or "capture-actual" or "recompare"))
             {
-                Console.WriteLine("parity prepare-reference [--case ID|--family FAMILY] [--refresh-reference]\n" +
-                    "parity run [--case ID|--family FAMILY] [--reference SNAPSHOT.json] [--output NEW-DIRECTORY]\n" +
-                    "parity list|self-test|capture-actual [--case ID|--family FAMILY] [--output NEW-DIRECTORY]\n" +
-                    "parity recompare --directory RUN [--output NEW-DIRECTORY]\n" +
+                Console.WriteLine("parity prepare-reference [--case ID]... [--family FAMILY] [--refresh-reference]\n" +
+                    "parity run [--case ID]... [--family FAMILY] [--reference SNAPSHOT.json] [--output NEW-DIRECTORY]\n" +
+                    "parity list|self-test|capture-actual [--case ID]... [--family FAMILY] [--output NEW-DIRECTORY]\n" +
+                    "parity recompare --directory RUN [--case ID]... [--family FAMILY] [--output NEW-DIRECTORY]\n" +
                     "parity verify-reference --directory CAPTURE\n" +
                     "run/recompare support --require-match and --require-equal. Read overview.md and samples/*.yaml directly.");
                 return command == "help" ? 0 : 2;
@@ -65,8 +67,14 @@ public static class Program
                 : sourcePlan!.Cases;
             foreach (var m in metadata) m.Validate();
             if (metadata.Select(m => m.Id).Distinct().Count() != metadata.Length) throw new InvalidDataException("Duplicate case in run plan.");
-            var selected = metadata.Where(m => Option("--case") is not { } id || m.Id == id)
-                .Where(m => Option("--family") is not { } family || m.Suite == family).ToArray();
+            var family = Option("--family");
+            var selected = metadata.Where(m => (family is null || m.Suite == family) &&
+                (caseIds.Count == 0 || caseIds.Contains(m.Id))).ToArray();
+            if (caseIds.Count > selected.Length)
+            {
+                var missing = caseIds.Except(selected.Select(m => m.Id));
+                throw new ArgumentException("Unmatched --case IDs: " + string.Join(", ", missing));
+            }
             if (selected.Length == 0) throw new ArgumentException("No cases matched.");
             if (command == "list")
             {

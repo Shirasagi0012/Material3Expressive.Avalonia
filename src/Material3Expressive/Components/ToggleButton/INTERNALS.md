@@ -5,9 +5,9 @@
 ## 固定上游与本地入口
 
 基线身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 `1.5.0-alpha27`）为默认逻辑依据，
-Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0-alpha01`）
-为桌面平台依据。组件源为 [ToggleButton.kt（AndroidX）](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ToggleButton.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ToggleButton.kt)，
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 `1.5.0`）为默认逻辑依据，
+Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0`）
+为桌面平台依据。组件源为 [ToggleButton.kt（AndroidX）](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ToggleButton.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ToggleButton.kt)，
 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
 不要用上游 HEAD 替代固定提交，也不要把当前实现直接视为一致性或设计授权的证明。
 
@@ -51,7 +51,9 @@ iconSpacingFor 为 4 DIP，不能使用原始 ButtonXSmall 的 8 DIP。无图标
 颜色转换把实时 Token、可选六槽配置、原生 IsChecked/IsEffectivelyEnabled 组合为背景/内容色；
 IsChecked=null 按未选中，禁用忽略选中状态。普通用户 Style、原生局部值/绑定仍优先。
 
-三形状优先级为 pressed > checked > rest；Small 按压角 6 DIP。
+三形状优先级为 pressed > checked > rest。四种外观的 `shapesFor` 共用 `ToggleButtonDefaults`。
+Small 的 `Comp.ToggleButton.SmallPressedShape` 引用 `Comp.ButtonSmall.PressedContainerShape`，
+沿用 `Sys.Shape.Small` 的默认 8 DIP，仍可在 ToggleButton 层单独覆盖。
 形状用 FastSpatial，配置变化按上游重建状态，反向和第三目标复用共享 AnimatedCornerRadius。
 轮廓在插值之后按边界归一化，不能预先以绘制轮廓替代动画输入。
 SplitButton 也复用 ButtonSurfaceState，但它的配置重置、spring 和光学布局规则不同，不能统一成 Toggle 规则。
@@ -69,6 +71,9 @@ Elevation、状态层和 ripple 仍由共享层维护，Surface 内部裁剪而�
 2026-10-04，维护者确认原生 ToggleButton 与附加外观 API：复用原生输入、命令、状态绑定与 automation peer，
 IsChecked 先变更再触发 Click/Command，Enter 按下、Space 默认松开，nullable/三态按本地扩展保留。
 与 Compose 受控 checked/onCheckedChange 不同，属性写入当帧与下一次重组更新的时机也不同。
+Core 1.13.0 的 `toggle-button.dynamic.press.*` 五个场景在 241 ms 松开时均已触发一次点击，
+Avalonia 立即显示新的选中状态，Compose 的语义与画面仍为原值，256 ms 下一帧两端一致。
+这些用例的圆角、高度和状态层透明度在全部采样点相等。
 这些适配适用于 SplitButton 尾部原生 ToggleButton，不能推广到外部选择职责的 Chip 或 SegmentedButton。
 
 共享决定只链接原文范围：

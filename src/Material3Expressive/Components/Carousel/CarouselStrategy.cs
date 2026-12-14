@@ -1,4 +1,4 @@
-// Port of AndroidX carousel/Strategy.kt and KeylineSnapPosition.kt, f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea.
+// Port of AndroidX carousel/Strategy.kt and KeylineSnapPosition.kt. See docs/upstream-baseline.json.
 // Copyright 2024 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
 namespace Material3Expressive.Components;
 

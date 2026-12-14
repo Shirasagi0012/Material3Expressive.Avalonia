@@ -1,7 +1,7 @@
 # TimePickerDialog 实现说明
 
 使用入口见 [README](README.md)。固定基线来自 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`，Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 
 ## 源码与布局
 
@@ -42,8 +42,9 @@ Vibrant 圆角直接读取 Sys.Shape.ExtraLarge，不依赖普通 Dialog.Contain
 
 两个模板复用内部 TimePickerDialogLayout：普通模板有 title/content/actions 三项，Vibrant 只有 content/actions。
 内容先测量、动作随后、普通标题最后；两者均保留 200 DIP 横向判定、物理坐标排列、传入最小宽度和受约束后的居中偏移。
-Vibrant 参数为横向留白 12、纵向上下各 12、纵向内容/动作间距 12；横向顶部 12、内容/动作间距 8、底部 12，
-额外高度合计 32，没有普通入口的 384 DIP 上移分支。默认数值由专用 Vibrant Token 绑定。
+Vibrant 纵向水平留白使用 VibrantHorizontalPadding（12 DIP），横向使用 VibrantLandscapeHorizontalPadding（24 DIP）。
+上下各 12 DIP，内容至动作间距纵向 12、横向 24 DIP。横向额外高度合计 48 DIP，
+剩余高度只在内容起点计入一半，动作紧随固定间距，没有普通入口的 384 DIP 上移分支。
 动作继续复用 TimePickerDialogActions 的顺序测量、弹性 Spacer 和 8 DIP 间距，不新建共享布局或宿主。
 新组件复用 Dialog 的生命周期、输入和模态机制，模板合约与普通入口相同。
 
@@ -83,7 +84,7 @@ LabelMedium/20 DIP bottom padding 对应 Title；TimePickerDisplayModeToggle 与
 不推断目标、不自动写回应用 DisplayMode。公开 Click 别名直接监听内部 IconButton 的原生冒泡事件，
 Command 绑定至实际按钮，不复制执行或 CanExecute 逻辑，自动化暴露实际按钮。
 
-IconButton 的 Content 提供矢量图标槽。
+IconButton 的 Content 提供矢量图标槽，图标按两种切换器的显式 tint 绑定 OnSurfaceVariant。
 Keyboard/Schedule/SwipeVertical 从固定 internal/Icons.kt Filled 路径逐命令转换，保留 24×24 viewport、
 非零填充和不自动镜像；不是字体图标近似。TooltipBox/PlainTooltip 保留 Above 定位、非持续状态、
 独立生命周期和本地化描述。Culture 显式更新即时刷新；不新增全局语言服务或每组件计时器。

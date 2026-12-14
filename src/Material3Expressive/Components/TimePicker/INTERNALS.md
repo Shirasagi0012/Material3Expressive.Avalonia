@@ -4,14 +4,14 @@
 
 ## 固定上游与本地入口
 
-基线为 AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 的 `TimePicker.kt`，
-与 Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的同名文件一致。
+基线为 AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c` 的 `TimePicker.kt`，
+与 Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的同名文件一致。
 身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)。
 
 | 上游 | 本地 |
 | --- | --- |
 | `TimePicker`、钟面、`AnalogTimePickerState` | [TimePicker.cs](TimePicker.cs)、[ClockFace.cs](ClockFace.cs) |
-| `TimeInput`、`timeInputOnChange`、小时/分钟合法性 | [TimeInput.cs](TimeInput.cs)、[TimeEntryController.Input.cs](TimeEntryController.Input.cs)、[TimePickerState.cs](TimePickerState.cs) |
+| `TimeInput`、`TimeInputTransformation`、小时/分钟合法性 | [TimeInput.cs](TimeInput.cs)、[TimeEntryController.Input.cs](TimeEntryController.Input.cs)、[TimePickerState.cs](TimePickerState.cs) |
 | `TimeScroll` | [TimeScroll.cs](TimeScroll.cs)、[TimeEntryController.Scroll.cs](TimeEntryController.Scroll.cs)，直接组合共享 `ScrollField` |
 | `ScrollField.kt` / `ScrollFieldDefaults.Item` | [ScrollField](../ScrollField/ScrollField.cs) / [ScrollFieldNumber](../ScrollField/ScrollFieldNumber.cs)，分页、输入和数字动画 |
 | `TimePickerTokens`、`TimeInputTokens` | [TimePickerTokenSource.cs](TimePickerTokenSource.cs)、[TimeInputTokenSource.cs](TimeInputTokenSource.cs) |
@@ -71,7 +71,9 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 
 Standard 字段使用 `TimeSelectorContainerWidth`（96dp），不消费虽然存在于 Token 表中的 114dp 24h Token。
 Vibrant 使用宿主竖向且 24 小时的 132dp 分支，否则 100dp；这是 `defaultTimePickerLayoutType()` 的窗口方向，
-与用户显式选择的钟面 Layout 分开。宿主方向改变时重建相关布局；其他尺寸 Token 变化仍原位更新。
+与用户显式选择的钟面 Layout 分开。宿主方向改变时重建相关布局，其他尺寸 Token 变化仍原位更新。
+Vibrant 钟面、输入及滚轮默认没有外围留白。钟面竖向间隔为 12 DIP，底部没有额外留白。
+横向 Vibrant 使用固定 ClockDialContainerSize，时段栏高 40 DIP。
 
 `TimeScroll` 的小时列在 12 小时模式是 1 到 12 且循环，24 小时模式是 0 到 23。分钟列是 0 到 59。
 12 小时的 12 写回 0 或 12，取决于当前是 AM 还是 PM。
@@ -88,10 +90,14 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 自定义模板用 `ScrollField.time-scroll` 设置容器属性，数字用 ScrollFieldNumber 的 Typography/颜色资源；
 不要再通过原生面板 Offset 或 ListBoxItem.Tag 控制所选时间。样式中依赖这些内部节点的扩展需要同步迁移。
 
-页面高度消费 `Comp.TimeScroll.ItemHeight`，默认保留 Float `200f / 3f`；容器消费 SurfaceContainerLowest / Large，选中与未选中色分别为 OnSurface / Outline。
+普通页高消费 `Comp.TimeScroll.ItemHeight`（52 DIP），侧栏页高消费 `Comp.TimeScroll.ItemWithToggleHeight`（60 DIP）。
+两者的可视字段分别高 120、136 DIP，保持相邻项露出的高度相同。容器消费 SurfaceContainerLowest / Large，选中与未选中色分别为 OnSurface / Outline。
 
 `TimePickerTextField` 保留编辑器实例与草稿，只显示当前字段；另一字段使用 TimeSelector 按钮。选择变更在视觉树附着后请求焦点，分离后的延迟请求不再抢占焦点。
-输入路径保留 `timeInputOnChange` 的解析顺序、三字符且光标位于 1 时的覆盖分支、前导零、无效草稿、拒绝替换时的旧选区和有效小时自动推进。
+输入路径对应 `TimeInputTransformation`。空值按时段重置，非数字先拒绝。原有两位且无选区时插入单个数字，
+按新光标位置只保留插入的数字。其余超长输入恢复原文和选区。保留前导零和超范围草稿。
+按原选区长度判断是否有插入，删除一位不会触发 12 小时制单数字自动推进。外部更新时间只重置实际变化的分量，
+格式化结果相同则保留选区。
 Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍保留原文；由数值生成的选择器文本按 JVM NumberFormat 至少显示两位数字，符号另计。
 小时末尾数字键沿用 `shouldSwitchFocusToMinute`；触摸探索只抑制输入值变化触发的自动推进，不拦截显式选择、Enter 或该末尾数字键分支。
 `SupportingText` 按 Standard / Vibrant 与合法性显示，保留 7dp 上间距和至少两行；有效提示排除内容自动化，错误为 polite live region。
@@ -110,17 +116,21 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 主题基于现有 FilledToggleButton，静止 Circle、按压/选中 12dp，复用 FastSpatial 形变、反馈与按压 collector；
 选中标签使用 Bold。保留 Invoke，同时提供 Toggle/selected 自动化状态，未新增公共交互框架。
 标准间距 4dp；Vibrant 横向 16dp、纵向 8dp 独立消费组件 Token。原生 Enter/Space 激活沿用既有按钮约定。横向时段使用 LeftToRight 放置，保留上游 absolute place 的 RTL 顺序。
-无容器 SideControlColumn 由内部 Panel 保留固定 48dp 子项分配、整数物理像素居中和三个子项时额外 3dp 偏移。AM/PM 实际视觉为 40dp，鼠标命中不扩展到外侧空白；24 小时仅居中模式内容。
+无容器 SideControlColumn 高 140 DIP，列宽取最宽子项与 48 DIP 的较大值，再受剩余宽度约束。
+此分支的外层 DockPanel 先测量数字并预留间距，按上游 Row 的顺序把剩余宽度交给侧栏。子项高 48 DIP，水平方向居中。
+AM/PM 可见表面高 40 DIP、最小宽 40 DIP，水平内边距各 4 DIP。三个子项的起点为 -4、44、92 DIP，
+分别让 AM、PM、24 DIP 图标的顶边处于 0、48、104 DIP。24 小时模式只有一个子项，起点为 84 DIP。
 
 应用直接提供 `Toggle` 控件时，旧 ContentPresenter 必须在布局重建前释放它，避免同一实例同时拥有两个视觉父级。
 
 固定桌面 Core 的 `PeriodToggleImpl` 为标准栏和侧栏设置本地化组名及 selectableGroup。原生 UIA Group/Selection 汇总 AM/PM，选项回指该组。侧栏只剩模式按钮时允许无选中项，普通 24 小时布局没有该组。`TimeInputEditingTests` 同时覆盖组名、选择和换时制。
-Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140dp Token 保持动态绑定，普通 contained toggle 的布局独立保留。
+Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/136dp Token 保持动态绑定。侧栏与数字相距 4 DIP，
+普通 Vibrant 输入与滚动列的时段按钮距数字 8 DIP。
 输入 Standard 的 `PeriodSelectorSpacing` 为 4dp；Vibrant 使用新增 `VibrantPeriodSelectorSpacing`（8dp），滚动列的 `PeriodSelectorSpacing` 也为 8dp。对应 120dp 字段的两个普通时段按钮各 56dp；修改资源仍原位更新，不清除草稿。
 
 维护者确认外部写入 `SelectedTime` 时，文本和钟面都跟随实际改变的分量。固定 Core 可保留旧小时草稿或旧钟面角度；例如小时/分钟输入 99/75 后写入 05:30，本地更新小时而保留无效分钟及其选区。见 `ExternalHourUpdatePreservesTheUnchangedMinuteDraftAndSelection` 与 `time-picker-pointer.dynamic.reject.ltr`。直接指针输入和选栏动画仍各按自身优先级执行。
 
-无容器侧栏的时段按钮接受在其 48 DIP 分配区内开始和结束的触摸。鼠标按 40 DIP 可见表面命中；取消、其他按钮直接命中和移出释放走原生事件路径。`TimeSideControlTests` 与 `time-picker-side-control` 分别检查输入与双端时间线。
+无容器侧栏的时段按钮接受在其 48 DIP 分配区内开始和结束的触摸。鼠标按 40 DIP 高的可见表面命中；取消、其他按钮直接命中和移出释放走原生事件路径。`TimeSideControlTests` 与 `time-picker-side-control` 分别检查输入与双端时间线。
 
 `Automatic` 在钟面上比较 TopLevel 客户区的宽高，并在客户区尺寸变化后，仅当横竖结果改变时重建。初次套用模板时如果还没有 TopLevel，会保持纵向，直到控件进入窗口。
 
@@ -169,7 +179,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ### 时间输入的数字与草稿
 
-小时和分钟的初值、未激活字段的按钮以及应用更新的分量使用当前格式区域的数字。固定桌面 Core 的 toLocalString(minDigits = 2) 调用 NumberFormat.getIntegerInstance。两位指整数部分，波斯语的无效分钟 -1 按钮包含方向标记、负号和 ۰۱，输入框保留用户键入的 -1。输入接受不同文字系统的十进制数字；无效替换恢复原文及选区。物理按键从两位小时末尾推进到分钟仍按上游的 ASCII 键码判定。
+小时和分钟的初值、未激活字段的按钮以及应用更新的分量使用当前格式区域的数字。固定桌面 Core 的 toLocalString(minDigits = 2) 调用 NumberFormat.getIntegerInstance。两位指整数部分，由共享状态提供的波斯语无效分钟 -1 的按钮包含方向标记、负号和 ۰۱。用户直接输入负号会被拒绝。输入接受不同文字系统的十进制数字；无效替换恢复原文及选区。物理按键从两位小时末尾推进到分钟仍按上游的 ASCII 键码判定。
 
 `time-input-presentation` 在打开的 ar-EG / fa-IR 编辑器内切换区域并编辑混合数字、拒绝字母、更新外部绑定。未变更的无效草稿和选区保留。
 

@@ -7,6 +7,41 @@ namespace Material3Expressive.Parity.Tests;
 public class ScenarioDiscoveryTests
 {
     [Fact]
+    public async Task RepeatedCaseOptionsKeepDiscoveryOrderAndListEachIdOnce()
+    {
+        using var output = new StringWriter();
+        var previous = Console.Out;
+        try
+        {
+            Console.SetOut(output);
+            Assert.Equal(0, await Program.Main(["list", "--case", "surface.static.fill.light", "--family", "surface",
+                "--case", "surface.static.fill.dark", "--case", "surface.static.fill.light"]));
+        }
+        finally { Console.SetOut(previous); }
+
+        Assert.Equal(new[] { "surface.static.fill.dark", "surface.static.fill.light" },
+            output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split(' ')[0]));
+    }
+
+    [Fact]
+    public async Task RepeatedCaseOptionsReportUnknownAndOutOfFamilyIdsEvenWithAMatch()
+    {
+        using var errors = new StringWriter();
+        var previous = Console.Error;
+        try
+        {
+            Console.SetError(errors);
+            Assert.Equal(2, await Program.Main(["list", "--family", "surface", "--case", "surface.static.fill.light",
+                "--case", "slider.static.dark.range", "--case", "surface.unknown"]));
+        }
+        finally { Console.SetError(previous); }
+
+        Assert.Contains("slider.static.dark.range", errors.ToString());
+        Assert.Contains("surface.unknown", errors.ToString());
+        Assert.DoesNotContain("surface.static.fill.light", errors.ToString());
+    }
+
+    [Fact]
     public void DiscoveredCasesAreStableAndConfigurationsShareScenarios()
     {
         var types = new[] { typeof(DataSuite), typeof(OtherDataSuite) };

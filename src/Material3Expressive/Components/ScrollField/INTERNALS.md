@@ -2,7 +2,7 @@
 
 ## 1. 上游基线与职责映射
 
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`、Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的
+AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`、Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的
 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ScrollField.kt` 相同。
 桌面 Pager 依据同一 Core 提交的 Foundation `pager/PagerState.kt`、`PagerMeasure.kt`、
 `gestures/snapping/PagerSnapLayoutInfoProvider.kt`、`SnapFlingBehavior.kt` 与 `SnapPosition.kt`。
@@ -22,15 +22,22 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`、Core `a9e47e8aa04c95cfe572
 选项 setter、点击和动画均相对于当前页的周期计算；点击下一周期的零选项可能返回本周期起点，不能改成最近路径。
 方向键则从目标页面增减，因此连续按键能在未完成的动画上继续导航，且在选项边界循环。
 
-页面高度由 Float `200f / 3f` 换算成整数物理像素；中心位置分别做整数除法 `viewport/2 - page/2`。
+`ScrollFieldImpl` 默认页高为 52 DIP，转换为整数物理像素；中心位置分别做整数除法 `viewport/2 - page/2`。
 只实现可见页，页面身份不随当前选项换成槽位身份。背景圆角不裁剪项目，Pager 裁剪主轴，横轴保留上游的 30dp 阴影空间。
 所有距离运算使用页面索引和局部偏移，避免 50,000 页附近的 Float 绝对位置精度损失。
 默认数值项目的两条 AnimatedState 都使用帧末提交、取消后重启；默认颜色也使用 FastSpatial。
-动画贡献在卸载时释放；自定义模板只收到选中状态，不强加默认数字动画。
+动画贡献在卸载时释放；自定义模板收到索引、选中和启用状态，不强加默认数字动画。
+上游 `contentColor` 沿用本地 `UnselectedContentColor` 命名。禁用时背景取 SurfaceContainerLowest，数字取 OnSurface，
+默认用 0.38 替换角色透明度。两个数字色属性允许分开覆盖，禁用与选中变化共用颜色动画。
+`ScrollFieldSlot` 对应末尾的 `wrapContentHeight(unbounded = true)`，只对内容解除高度限制，点击和反馈保持单页高度。
 
 点击承载复用 ClickableSurface 的输入，专用页面模板把内容与反馈 Surface 并列，保留 clickable Box 的不裁剪内容语义；不增加最小交互布局留白。页不能通过键盘独立聚焦。
 状态一次只挂载一个字段；替换或卸载中止其运动，不影响旧状态保留的当前值。
 字段的 InteractionSource 只对应上游显式 focusable，不能把内部 Pager 的 drag 或项目 press 混入它。
+模板的 `PART_Indication` 通过 `ConnectInteraction` 订阅同一源。上游 indication 位于圆角背景之前，
+透明度状态层保持矩形，只有焦点环跟随字段圆角。控制器先按输入模式过滤焦点反馈，字段再发送 Focus，不启用原生点击桥接。
+固定 Core `FocusableNode.update` 换源时调用 `disposeInteractionSource` 结束旧焦点，
+保留实际键盘焦点，直到失焦后重新聚焦才向新源发送 Focus。见[交互源契约](../../Foundation/Interaction/README.md)。
 触摸超过 18 DIP slop 后捕获，鼠标按钮不拖动。吸附复用共享 SnapFling，atMost(1) 的 approach 为零，
 snap 使用 400 stiffness 与 1 物理像素阈值，程序导航仍使用默认 Float spring。
 吸附 remaining distance 回调按 PagerWrapperFlingBehavior 更新目标页，不能只等当前位置跨过中点才更新目标。
@@ -67,9 +74,9 @@ macOS 的 10dp 换算分别保留；只有 Windows 已运行双端，系统滚�
 ## 4. 验证入口
 
 - `tests/Material3Expressive.Tests/ScrollFieldTests.cs`：状态、虚拟化、方向键、反向/取消、模板、周期边界、自动化与生命周期。
-- `ScrollFieldCases.cs` / `.kt`：真实双端自定义几何内容，覆盖明暗、RTL、高度、窄约束、项目数与动画轨迹。
+- `ScrollFieldCases.cs` / `.kt`：真实双端自定义几何内容，覆盖明暗、RTL、高度、窄约束、超高重叠、禁用、项目数与动画轨迹。
 - `./tests/VisualParity/parity.ps1 self-test --family scroll-field`；默认数字的栅格不在该无文字套件内。
-- `scroll-field-touch`：快速/停顿/小幅/反向真实触摸、拖动中的异步导航与强制定位，LTR/RTL；状态和位置精确一致，首次按压波纹仍有图像差异。
+- `scroll-field-touch`：快速/停顿/小幅/反向真实触摸、拖动中的异步导航与强制定位，LTR/RTL；需分别复核状态、位置与首次按压波纹。
 - `scroll-field-wheel` 检查滚轮事件合并与反向，`scroll-field-navigation` 检查方向键与点击跨周期选项；两者均覆盖 LTR/RTL。
 - `scroll-field-number`：真实默认数字、三种 locale、选中与反向动画；文字内容、字重和 Float 插值逐项检查，栅格差异不作通过处理。
 - Catalog `ScrollFieldDemo` / `--scroll-fields`。

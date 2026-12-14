@@ -89,7 +89,7 @@ public class DateKeyboardTests
             clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush();
             Assert.True(strip.IsScrollInProgress);
             Invoke(picker.GetVisualDescendants().OfType<Button>().Single(b =>
-                AutomationProperties.GetName(b) == "Switch to selecting a year"));
+                AutomationProperties.GetName(b) == "Activate to change the year"));
             Flush();
             var targetMonth = picker.DisplayedMonth!.Value.Month;
             Invoke(picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, 2025)));
@@ -139,7 +139,7 @@ public class DateKeyboardTests
         var window = DialogTests.Show(picker);
         try
         {
-            var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Activate to change the year");
             Assert.DoesNotContain(picker.GetVisualDescendants().OfType<Button>(), b => b.Tag is int);
             Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(month)).Invoke();
             for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
@@ -177,7 +177,7 @@ public class DateKeyboardTests
         try
         {
             Frames();
-            var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            var month = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Activate to change the year");
             var surface = month.GetVisualDescendants().OfType<MaterialSurface>().Single();
             Assert.Equal(48, month.Bounds.Height);
             Assert.Equal(40, surface.Bounds.Height);
@@ -204,7 +204,7 @@ public class DateKeyboardTests
             Assert.DoesNotContain(picker.GetVisualDescendants().OfType<TooltipBox>(), box => box.Name != "PART_ModeTooltip");
             Assert.Equal(180, Assert.IsType<RotateTransform>(caret.RenderTransform).Angle);
             Assert.Equal(AutomationProperties.GetName(month), caret.ContentDescription);
-            Assert.NotEqual("Switch to selecting a year", caret.ContentDescription);
+            Assert.NotEqual("Activate to change the year", caret.ContentDescription);
             Invoke(month); Frames();
             Assert.Null(caret.RenderTransform);
             Assert.Equal(2, picker.GetVisualDescendants().OfType<TooltipBox>().Where(box => box.Name != "PART_ModeTooltip").Count());
@@ -226,7 +226,7 @@ public class DateKeyboardTests
         var window=DialogTests.Show(new StackPanel {Children={picker,after}});
         try
         {
-            var month=picker.GetVisualDescendants().OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Switch to selecting a year");
+            var month=picker.GetVisualDescendants().OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Activate to change the year");
             Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(month)).Invoke();Flush();
             for(var i=0;i<40;i++){clock.AdvanceBy(TimeSpan.FromMilliseconds(16));Flush();}
             Assert.Equal(2024,FocusedYear());

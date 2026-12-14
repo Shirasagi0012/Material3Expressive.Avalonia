@@ -55,6 +55,7 @@ Surface / Switch 切换焦点模式会重建 indication；CheckBox / RadioButton
 
 交互 Surface 内部承担默认呈现，Button 及复用同一表面的模板不必逐个增加焦点环节点。
 矩形、均匀和非均匀圆角按当前有效圆角绘制。Surface 和搜索字段也能向焦点环呈现器提供显式路径快照。
+对于切角等通用路径，内环与外环各自缓存遮罩，共用形状快照和动画进度。重置或卸载时同时释放两份缓存。
 Switch 在 track 上绘制环，thumb 的 Surface 仅承担原有 ripple / 状态层。
 CheckBox 显式使用 24 DIP 反馈区域的 25% 圆角，RadioButton 使用该区域的圆形轮廓。
 ListItem / SegmentedListItem 的焦点环使用当前动画轮廓，支持共享的颜色与描边配置。

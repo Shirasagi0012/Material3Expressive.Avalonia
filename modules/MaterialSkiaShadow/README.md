@@ -60,13 +60,15 @@ and `SKCanvas.DrawVertices`, with a shared immutable falloff image/shader.
 ## Validation boundary
 
 The earlier FAB port selected Ganesh subdivision and required every circle to tessellate.
-On 2026-11-06, independent calls to the locked native artifact disproved that assumption:
+Independent calls to the locked native artifact disproved that assumption:
 quad shadows exactly match control/end-point polylines, and a 72 DIP circle at density 2
 uses the native ambient blur fallback. `NativeShadowTests.kt` in VisualParity's `hostTest`
-retains both checks without Avalonia or stored expected images. Module tests preserve both
+retains both checks without Avalonia or stored expected images. The current Skiko `0.156.1`
+Linux x64 raster run matched the four curve probes and both circle blur fallbacks pixel for pixel.
+Module tests preserve both
 coordinate routes for that fallback; all 8 module tests pass.
 
-Current Windows raster captures (`surface-native-curve`) cover 55 real Surface cases:
+Historical Windows raster captures (`surface-native-curve`) cover 55 real Surface cases:
 26 equal, 29 within the existing tolerance, no differences/errors, all repeatable. They include
 transparent low-elevation contours and eight static 16/40 DIP high-elevation cases. The latter
 isolate failures previously seen during FAB elevation changes. Changing both the curve branch

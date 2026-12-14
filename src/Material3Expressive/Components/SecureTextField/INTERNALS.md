@@ -2,11 +2,11 @@
 
 ## 1. 上游基线与职责映射
 
-固定 AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 与 Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+固定 AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c` 与 Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 
 | 上游文件 / 职责 | 本地入口 |
 | --- | --- |
-| Material3 `SecureTextField.kt`：Filled/Outlined 安全字段、默认 RevealLastTyped | `SecureTextField`、两个既有安全主题 |
+| Material3 `SecureTextField.kt`：Filled/Outlined 安全字段、默认 System | `SecureTextField.TextObfuscationModeProperty`、两个既有安全主题 |
 | Foundation `text/BasicSecureTextField.kt`：`PasswordInputTransformation` / `SecureTextFieldController` | `SecureTextField.ApplyUserChange`、1500ms scope delay、失焦清理 |
 | Foundation `text/input/TextObfuscationMode.kt` | `TextObfuscationMode`；[遮挡与揭示状态](SecureTextField.Obfuscation.cs)决定可见文字和 UTF-16 映射，[共享呈现器](../TextField/SecureTextPresenter.cs)负责排版 |
 | Core `skikoMain/.../BasicSecureTextField.skiko.kt` 的 `SplitVisibilitySettings(false,false)` | System 新输入不揭示，RevealLastTyped 仍允许 |
@@ -34,7 +34,7 @@ fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占�
 不能删为计数式输入快照。剪贴板仅捕获原生同样四类预期错误，其他错误仍暴露。该内部签名需随 Avalonia 升级核验。
 
 新控件保持 IsSecure，不能以换主题撤去输入限制。原附加属性兼容入口仍可释放自己的限制并恢复绑定。
-新 automation peer 返回空 Value、不发布密码值变化；可用且非只读时沿用户输入规则接收替换（多字符隐藏，单字符揭示）。
+新 automation peer 返回空 Value、不发布密码值变化。可用且非只读时沿当前模式的用户输入规则接收替换，默认 System 在桌面始终遮蔽新输入。
 IME 包装真实客户端，转发光标、预编辑、重置和激活通知；明确 SupportsSurroundingText=false，并返回空周边文本/选区。
 不隐藏 accessibility 树，不在视觉失焦时把限制解除。包装随卸载解除订阅。
 原生预编辑以单独的显示插入呈现；遮蔽路径把已提交的 reveal 索引映射过预编辑插入区，
@@ -57,7 +57,7 @@ TextField 标签尺寸插值、空编辑行高度和禁用状态回落的既有�
 ## 4. 验证入口
 
 `SecureTextFieldTests` 保留旧路径的模板、输入限制、绑定、原生 automation/IME 和 UTF-16 边界回归。
-`SecureTextObfuscationTests` 验证精确截止时间、重置/同位置替换、程序修改、模式、失焦/卸载、粘贴、导出与预编辑保护。
+`SecureTextObfuscationTests` 验证两种主题的默认遮蔽、显式揭示的精确截止时间、重置/同位置替换、程序修改、模式、失焦/卸载、粘贴、导出与预编辑保护。
 回归包括 LTR/RTL 字形数、光标、命中、删除及选区，以及取消粘贴、撤销重做和卸载时的计时器清理。
 
 `SecureTextFieldObfuscationCases.cs` / `.kt` 的 `secure-obfuscation` 实际操作两端安全字段，覆盖 Filled/Outlined、
@@ -66,7 +66,9 @@ TextField 标签尺寸插值、空编辑行高度和禁用状态回落的既有�
 显示读数来自实际 shaping 后的显示 TextRuns（投影前）；不把用于原生 UTF-16 索引的安全占位串误报为显示文本。
 必要文字例外及原理由见 [VisualParity 决定](../../../../tests/VisualParity/DECISIONS.md#securetextfield-遮蔽呈现的必要文字覆盖)。
 命令：`./tests/VisualParity/parity.ps1 self-test -NoRestore --family secure-obfuscation`。
-`secure-obfuscation` 中 Filled 禁用时的指示线与 Outlined Visible 的字形边缘仍可有差异。`secure-ime` 对照 Core `DesktopTextInputService2` 收到的 AWT `InputMethodEvent` 与 Avalonia `TextInputMethodClient.SetPreeditText`，分别覆盖组合、取消和提交。两者都经平台适配器，实际系统候选窗须在设备上验证。
+`secure-ime` 对照 Core `DesktopTextInputService2` 收到的 AWT `InputMethodEvent` 与 Avalonia `TextInputMethodClient.SetPreeditText`。两种外观均覆盖省略模式的默认输入与显式 `RevealLastTyped` 下的组合、取消和提交。两者都经平台适配器，实际系统候选窗须在设备上验证。
+
+两组场景中，`RevealLastTyped` 与 `Visible` 显示的字母或数字可能出现字形边缘栅格差异。`secure-obfuscation` 的 Filled 禁用场景在切换当帧还保留聚焦指示线，下一帧才更新，见 [TextField 的禁用路径](../TextField/INTERNALS.md)。
 
 ## 桌面 Enter 提交
 
@@ -82,6 +84,8 @@ TextField 标签尺寸插值、空编辑行高度和禁用状态回落的既有�
 
 ### 单字符预编辑的揭示与清除
 
-`RevealLastTyped` 揭示一个 UTF-16 单元的预编辑。固定 `BasicSecureTextField` 在同位置替换时保留原 1500ms 截止时间。呈现器只揭示当前组合片段，多个 UTF-16 单元会清除旧揭示。此模式按 Core 显示预编辑，不叠加原生下划线。
+默认 `System` 在桌面遮蔽预编辑。Foundation 的 `TransformedTextFieldState.calculateTransformedText` 在代码点转换改变文字时重新构造序列，只映射选区和组合范围，未转发 `composingAnnotations`。此时呈现器不叠加原生预编辑下划线。
+
+`RevealLastTyped` 揭示一个 UTF-16 单元的预编辑。固定 `BasicSecureTextField` 在同位置替换时保留原 1500ms 截止时间。呈现器只揭示当前组合片段，多个 UTF-16 单元会清除旧揭示。此模式不叠加原生下划线。
 
 Avalonia 的清除通知未区分取消和提交前清除。两者均立即遮蔽，随后提交的文字按新输入计时。`secure-ime` 与 `SecureTextObfuscationTests` 分别验证取消、提交、同位置替换和前置代理对。

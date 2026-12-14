@@ -30,7 +30,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ScrollFieldConfig(val count:Int=7,val index:Int=3,val height:Double=200.0,val width:Double=120.0,
-    val rtl:Boolean=false,val dark:Boolean=false,val action:String="none")
+    val rtl:Boolean=false,val dark:Boolean=false,val action:String="none",
+    val enabled:Boolean=true,val markerHeight:Double=24.0)
 
 @ParitySuite("scroll-field")
 class ScrollFieldCases {
@@ -65,9 +66,9 @@ class ScrollFieldCases {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
                             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                             LocalViewConfiguration provides desktopViewConfiguration) {
-                            if (show) ScrollField(state,contentDescription="Options",modifier=Modifier.size(c.width.toFloat().dp,c.height.toFloat().dp).focusRequester(requester).then(viewport.modifier())) { index,isSelected ->
-                                Canvas(Modifier.size(32.dp,24.dp).then(if(isSelected)selected.modifier() else Modifier)) {
-                                    drawRect(if(isSelected)Color(0xFF000080) else Color(0xFF6495ED))
+                            if (show) ScrollField(state,contentDescription="Options",enabled=c.enabled,modifier=Modifier.size(c.width.toFloat().dp,c.height.toFloat().dp).focusRequester(requester).then(viewport.modifier())) { index,isSelected,enabled ->
+                                Canvas(Modifier.size(32.dp,c.markerHeight.toFloat().dp).then(if(isSelected)selected.modifier() else Modifier)) {
+                                    drawRect(if(!enabled)Color(0xFF808080) else if(isSelected)Color(0xFF000080) else Color(0xFF6495ED))
                                     drawRect(Color(0xFFFFD700),size=Size((4+index%7*4)*density,8*density))
                                 }
                             }

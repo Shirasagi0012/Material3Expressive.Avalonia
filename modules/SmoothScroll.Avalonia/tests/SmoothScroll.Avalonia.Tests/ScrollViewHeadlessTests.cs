@@ -1460,6 +1460,30 @@ public sealed class ScrollViewHeadlessTests
             $"Touch drag was intercepted by {host.Window.InputHitTest(new Point(300, 200))?.GetType().Name}.");
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HandledChildMoveDefersParentOnlyWhenGestureRecognitionIsPrevented(bool claimDrag)
+    {
+        using var host = new ScrollViewHost(
+            new Size(600, 300),
+            new Size(600, 900),
+            view => view.IsScrollInertiaEnabled = false);
+        using var touch = new TouchContact(host.Window, isPrimary: true);
+        host.Content.PointerMoved += (_, e) =>
+        {
+            if (claimDrag) e.PreventGestureRecognition();
+            e.Handled = true;
+        };
+        touch.Press(new Point(300, 200));
+        touch.Move(new Point(300, 170));
+        touch.Move(new Point(300, 80));
+        touch.Release(new Point(300, 80));
+        _ = host.Render();
+        if (claimDrag) Assert.Equal(0, host.View.Offset.Y);
+        else Assert.True(host.View.Offset.Y > 0);
+    }
+
     [AvaloniaFact]
     public void TouchTapOnHandledChildStillClicksWithoutScrolling()
     {

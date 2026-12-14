@@ -32,7 +32,7 @@ public partial class SecureTextFieldDemo : Window
             FilledPassword.TextObfuscationMode == TextObfuscationMode.Visible ? TextObfuscationMode.RevealLastTyped : TextObfuscationMode.Visible);
     private void RevealOutlined(object? sender, RoutedEventArgs e) =>
         OutlinedPassword.SetCurrentValue(SecureTextField.TextObfuscationModeProperty,
-            OutlinedPassword.TextObfuscationMode == TextObfuscationMode.Visible ? TextObfuscationMode.RevealLastTyped : TextObfuscationMode.Visible);
+            OutlinedPassword.TextObfuscationMode == TextObfuscationMode.Visible ? TextObfuscationMode.System : TextObfuscationMode.Visible);
     private void ToggleTheme(object? sender, RoutedEventArgs e) =>
         RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
     private void ToggleDirection(object? sender, RoutedEventArgs e) =>

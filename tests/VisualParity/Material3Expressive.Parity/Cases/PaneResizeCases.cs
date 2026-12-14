@@ -2,10 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
 namespace Material3Expressive.Parity;
-public sealed record PaneResizeConfig(string Edge, bool Rtl, bool Handle);
+public sealed record PaneResizeConfig(string Edge, bool Rtl, bool Handle, bool Rounded = false);
 
 [ParitySuite("pane-resize")]
 public sealed class PaneResizeCases
@@ -17,6 +18,9 @@ public sealed class PaneResizeCases
         {
             var handle = edge == DockedEdge.End;
             yield return new($"{edge.ToString().ToLowerInvariant()}.{(rtl ? "rtl" : "ltr")}", "Cycle, drag and restore the last measured pane size", new(edge.ToString(), rtl, handle));
+            // The handle and body fill opposite corners of the same clipped pane.
+            if (handle)
+                yield return new($"end.{(rtl ? "rtl" : "ltr")}.rounded", "Resize a pane with asymmetric rounded corners and a shadow", new(edge.ToString(), rtl, handle, true));
         }
     }
 
@@ -29,6 +33,12 @@ public sealed class PaneResizeCases
         var state = new DragToResizeState(edge, 54, 150);
         var body = new Border { Background = Brushes.Blue };
         var pane = new AnimatedPane { Child = body };
+        if (c.Rounded)
+            pane.Shape = new RoundedCornerShape
+            {
+                TopStart = new(24, RelativeUnit.Absolute), TopEnd = new(8, RelativeUnit.Absolute),
+                BottomEnd = new(20, RelativeUnit.Absolute), BottomStart = new(4, RelativeUnit.Absolute)
+            };
         if (c.Handle) pane.DragToResizeHandle = new Border { Height = 20, Background = Brushes.Green };
         var directive = PaneScaffoldDirective.Default with { DefaultPanePreferredWidth = 100, DefaultPanePreferredHeight = 100 };
         var strategies = ThreePaneAdaptStrategies.ListDetail with { Primary = new PaneAdaptStrategy.Levitate(RelativePoint.Center, DragToResizeState: state) };

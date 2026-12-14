@@ -31,12 +31,12 @@ class RangeSliderInteractionCases {
         val original=java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(locale)
-            val probe=Probe();val state=RangeSliderState(activeRangeStart=.25f,activeRangeEnd=.75f)
+            val probe=Probe();val state=RangeSliderState(startValue=.25f,endValue=.75f)
             ComposeHost(writer,320,192).use { host ->
                 host.mount { MaterialTheme {
                     val direction=if(java.awt.ComponentOrientation.getOrientation(locale).isLeftToRight) LayoutDirection.Ltr else LayoutDirection.Rtl
                     CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                        RangeSlider(state=state,modifier=probe.modifier())
+                        RangeSlider(state=state,onValueChange={state.startValue=it.start;state.endValue=it.endInclusive},modifier=probe.modifier())
                     }
                 } };host.frame(0)
                 fun endpoints(node:Any):List<SemanticsConfiguration> {
@@ -106,7 +106,7 @@ class RangeSliderInteractionCases {
         val sources=mutableStateListOf(MutableInteractionSource(),MutableInteractionSource())
         val logs=arrayOf(EventLog(),EventLog())
         var focusManager:FocusManager?=null
-        var values by mutableStateOf(.25f.. .75f)
+        val state=RangeSliderState(.25f,.75f)
         var enabled by mutableStateOf(true);var attached by mutableStateOf(true)
         val thumbs=arrayOf(Probe(),Probe());val labels=arrayOf(Probe(),Probe())
         @Composable fun Content() {
@@ -115,7 +115,8 @@ class RangeSliderInteractionCases {
                 Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=AbsoluteAlignment.TopLeft) {
                     if(attached) Box(Modifier.absoluteOffset(20.dp,96.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                            RangeSlider(value=values,onValueChange={values=it},modifier=Modifier.width(280.dp),enabled=enabled,
+                            RangeSlider(state=state,onValueChange={state.startValue=it.start;state.endValue=it.endInclusive},
+                                modifier=Modifier.width(280.dp),enabled=enabled,
                                 startThumbInteractionSource=sources[0],endThumbInteractionSource=sources[1],
                                 startThumb={Thumb(0)},endThumb={Thumb(1)})
                         }
@@ -133,8 +134,8 @@ class RangeSliderInteractionCases {
                 text("start",logs[0].text,definition="range-slider.interactions.paired-sequence"),
                 text("end",logs[1].text,definition="range-slider.interactions.paired-sequence"))))
             if(attached) {
-                points+=ProbePoint("slider","slider",null,listOf(number("start",values.start.toDouble(),"value",definition="slider.active-start"),
-                    number("end",values.endInclusive.toDouble(),"value",definition="slider.active-end")))
+                points+=ProbePoint("slider","slider",null,listOf(number("start",state.startValue.toDouble(),"value",definition="slider.active-start"),
+                    number("end",state.endValue.toDouble(),"value",definition="slider.active-end")))
                 for(i in 0..1) {
                     val visible=labels[i].coordinates?.isAttached==true
                     points+=ProbePoint("thumb-$i","thumb",null,thumbs[i].geometry().filter{it.name=="box"||it.name=="size"}+flag("label",visible,definition="label.popup.attached"))

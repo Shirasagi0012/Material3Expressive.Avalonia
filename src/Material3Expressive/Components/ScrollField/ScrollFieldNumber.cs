@@ -17,17 +17,24 @@ public sealed class ScrollFieldNumber : TextBlock
     public static readonly StyledProperty<int> IndexProperty = AvaloniaProperty.Register<ScrollFieldNumber, int>(nameof(Index));
     public static readonly StyledProperty<bool> IsSelectedProperty = AvaloniaProperty.Register<ScrollFieldNumber, bool>(nameof(IsSelected));
     public static readonly StyledProperty<Color> SelectedContentColorProperty = ScrollField.SelectedContentColorProperty.AddOwner<ScrollFieldNumber>();
+    public static readonly StyledProperty<Color> DisabledSelectedContentColorProperty = ScrollField.DisabledSelectedContentColorProperty.AddOwner<ScrollFieldNumber>();
     public static readonly StyledProperty<Color> UnselectedContentColorProperty = ScrollField.UnselectedContentColorProperty.AddOwner<ScrollFieldNumber>();
+    public static readonly StyledProperty<Color> DisabledUnselectedContentColorProperty = ScrollField.DisabledUnselectedContentColorProperty.AddOwner<ScrollFieldNumber>();
     internal static readonly StyledProperty<TextStyle?> UnselectedStyleProperty = AvaloniaProperty.Register<ScrollFieldNumber, TextStyle?>(nameof(UnselectedStyle));
     internal static readonly StyledProperty<TextStyle?> SelectedStyleProperty = AvaloniaProperty.Register<ScrollFieldNumber, TextStyle?>(nameof(SelectedStyle));
     internal static readonly StyledProperty<MotionSpring?> SelectionAnimationProperty = AvaloniaProperty.Register<ScrollFieldNumber, MotionSpring?>(nameof(SelectionAnimation));
     public int Index { get => GetValue(IndexProperty); set => SetValue(IndexProperty, value); }
     public bool IsSelected { get => GetValue(IsSelectedProperty); set => SetValue(IsSelectedProperty, value); }
     public Color SelectedContentColor { get => GetValue(SelectedContentColorProperty); set => SetValue(SelectedContentColorProperty, value); }
+    public Color DisabledSelectedContentColor { get => GetValue(DisabledSelectedContentColorProperty); set => SetValue(DisabledSelectedContentColorProperty, value); }
     public Color UnselectedContentColor { get => GetValue(UnselectedContentColorProperty); set => SetValue(UnselectedContentColorProperty, value); }
+    public Color DisabledUnselectedContentColor { get => GetValue(DisabledUnselectedContentColorProperty); set => SetValue(DisabledUnselectedContentColorProperty, value); }
     internal TextStyle? UnselectedStyle { get => GetValue(UnselectedStyleProperty); set => SetValue(UnselectedStyleProperty, value); }
     internal TextStyle? SelectedStyle { get => GetValue(SelectedStyleProperty); set => SetValue(SelectedStyleProperty, value); }
     internal MotionSpring? SelectionAnimation { get => GetValue(SelectionAnimationProperty); set => SetValue(SelectionAnimationProperty, value); }
+    private Color TargetColor => IsEffectivelyEnabled
+        ? IsSelected ? SelectedContentColor : UnselectedContentColor
+        : IsSelected ? DisabledSelectedContentColor : DisabledUnselectedContentColor;
     private AnimatedState<float>? _selection;
     private AnimatedState<Color>? _color;
     private readonly List<IDisposable?> _bindings = [];
@@ -36,7 +43,7 @@ public sealed class ScrollFieldNumber : TextBlock
         base.OnAttachedToVisualTree(e);
         Text = Format(Index, 2);
         _selection = AnimatedState.Create(this, IsSelected ? 1f : 0f, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
-        _color = AnimatedState.Create(this, IsSelected ? SelectedContentColor : UnselectedContentColor,
+        _color = AnimatedState.Create(this, TargetColor,
             AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
         _selection.ValueChanged += _ => ApplyStyle();
         _bindings.Add(AnimationScope.Get(this).BindAnimatedValue(this, ForegroundProperty, _color, value => (IBrush)new SolidColorBrush(value)));
@@ -54,7 +61,8 @@ public sealed class ScrollFieldNumber : TextBlock
         base.OnPropertyChanged(change);
         if (change.Property == IndexProperty) Text = Format(Index, 2);
         if (change.Property == IsSelectedProperty || change.Property == SelectedContentColorProperty || change.Property == UnselectedContentColorProperty ||
-            change.Property == UnselectedStyleProperty || change.Property == SelectedStyleProperty || change.Property == SelectionAnimationProperty) Update();
+            change.Property == IsEffectivelyEnabledProperty || change.Property == DisabledSelectedContentColorProperty ||
+            change.Property == DisabledUnselectedContentColorProperty || change.Property == UnselectedStyleProperty || change.Property == SelectedStyleProperty || change.Property == SelectionAnimationProperty) Update();
     }
     internal void Update()
     {
@@ -62,7 +70,7 @@ public sealed class ScrollFieldNumber : TextBlock
         if (SelectionAnimation is { Stiffness: > 0, DampingRatio: > 0 } spec)
         {
             _selection.UpdateTarget(IsSelected ? 1 : 0, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f));
-            _color.UpdateTarget(IsSelected ? SelectedContentColor : UnselectedContentColor, new SpringSpec<Color>(spec.DampingRatio, spec.Stiffness));
+            _color.UpdateTarget(TargetColor, new SpringSpec<Color>(spec.DampingRatio, spec.Stiffness));
         }
         ApplyStyle();
     }

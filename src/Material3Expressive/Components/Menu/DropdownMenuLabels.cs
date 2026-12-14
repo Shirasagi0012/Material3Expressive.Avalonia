@@ -1,5 +1,5 @@
 // MenuDefaults.kt: DropdownMenuGroupLabel / DropdownMenuItemTrailingLabel.
-// AndroidX f3ed195f0c9e; Copyright 2025 The Android Open Source Project; Apache-2.0.
+// AndroidX 919e948eaa35; Copyright 2025 The Android Open Source Project; Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
 

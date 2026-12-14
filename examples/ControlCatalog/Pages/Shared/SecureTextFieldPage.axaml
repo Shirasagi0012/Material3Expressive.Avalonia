@@ -25,9 +25,10 @@
 
     <controls:ExampleCard Title="Last Character Reveal"
                           AnchorId="secure-last-character"
-                          Description="By default, typing one character reveals it for 1.5 seconds."
+                          Description="RevealLastTyped shows the last character for 1.5 seconds."
                           ApiTags="m3:SecureTextField, TextObfuscationMode.RevealLastTyped">
-      <m3:SecureTextField m3:MaterialTextField.Label="Password"
+      <m3:SecureTextField TextObfuscationMode="RevealLastTyped"
+                          m3:MaterialTextField.Label="Password"
                           m3:MaterialTextField.LeadingIcon="{m3:Symbol Lock}" />
     </controls:ExampleCard>
 

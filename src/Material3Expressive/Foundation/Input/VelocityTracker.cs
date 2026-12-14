@@ -6,6 +6,20 @@ internal sealed class VelocityTracker
 {
     private readonly (ulong Time, float Position)?[] _samples = new (ulong, float)?[20];
     private int _index;
+    private int _initialRootOrigin;
+
+    // Draggable.kt preProcessVelocity: all MOVE samples, including those before touch
+    // slop, use the root's screen displacement since DOWN. Drag deltas stay root-local.
+    public void Begin(ulong time, float positionPx, int rootOriginPx)
+    {
+        Reset();
+        _initialRootOrigin = rootOriginPx;
+        Add(time, positionPx);
+    }
+
+    public void Move(ulong time, float positionPx, int rootOriginPx) =>
+        Add(time, positionPx + (rootOriginPx - _initialRootOrigin));
+
     public void Reset() { Array.Clear(_samples); _index = 0; }
     public void Add(ulong time, float position) => _samples[_index = (_index + 1) % 20] = (time, position);
     public float Calculate(ulong releaseTime)

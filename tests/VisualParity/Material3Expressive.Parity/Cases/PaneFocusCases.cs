@@ -20,7 +20,8 @@ public sealed class PaneFocusCases
     public async Task Capture(CaptureWriter writer)
     {
         await using var host = new AvaloniaHost(writer, 300, 148);
-        Border Target(IBrush brush) => new() { Background = brush, Focusable = true };
+        // Match the plain Box.focusable() markers. Only the focus traversal is under test.
+        Border Target(IBrush brush) => new() { Background = brush, Focusable = true, FocusAdorner = null };
         var before = Target(Brushes.Blue);
         var after = Target(Brushes.Red);
         before.Height = after.Height = 24;

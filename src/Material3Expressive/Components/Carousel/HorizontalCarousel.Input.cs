@@ -29,7 +29,7 @@ public partial class HorizontalCarousel
     public HorizontalCarousel()
     {
         AddHandler(PointerPressedEvent, PointerDown, RoutingStrategies.Tunnel);
-        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
+        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, PointerLost);
         AddHandler(PointerWheelChangedEvent, PointerWheel, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
@@ -53,11 +53,11 @@ public partial class HorizontalCarousel
     {
         // Core AbstractScrollableNode.CanDragCalculation excludes the mouse. Mouse-wheel and
         // trackpad streams are separate platform protocols, not mouse button drags.
-        if (!CanDrag || _pointer is not null || e.Pointer.Type == PointerType.Mouse) return;
+        if (!CanDrag || _pointer is not null || e.Pointer.Type == PointerType.Mouse ||
+            TopLevel.GetTopLevel(this) is not { } root) return;
         _pointer = e.Pointer;
-        _down = _last = e.GetPosition(TopLevel.GetTopLevel(this));
-        _velocity.Reset();
-        _velocity.Add(e.Timestamp, (float)(_down.X * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1)));
+        _down = _last = e.GetPosition(root);
+        _velocity.Begin(e.Timestamp, (float)(_down.X * root.RenderScaling), root.PointToScreen(default).X);
         if (IsScrollInProgress) StartDrag(e);
     }
 
@@ -110,9 +110,13 @@ public partial class HorizontalCarousel
 
     private void PointerMove(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || !CanDrag) return;
-        var position = e.GetPosition(TopLevel.GetTopLevel(this));
-        var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        if (_pointer != e.Pointer || !CanDrag || TopLevel.GetTopLevel(this) is not { } root) return;
+        var position = e.GetPosition(root);
+        var density = (float)root.RenderScaling;
+        // DragGestureNode.preProcessVelocity tracks every move, including before slop.
+        // Only velocity samples compensate for the root moving on screen since DOWN.
+        _velocity.Move(e.Timestamp, (float)position.X * density, root.PointToScreen(default).X);
+        if (e.Handled) return;
         var total = position.X - _down.X;
         // Scrollable locks detection to its main axis; orthogonal motion alone doesn't start it.
         const double slop = 18;
@@ -123,9 +127,6 @@ public partial class HorizontalCarousel
             if (!_dragging || _pointer != e.Pointer) return; // Interaction observers may detach/disable.
             _last = new(_down.X + Math.Sign(total) * slop, _down.Y);
         }
-        // Fixed Core isDraggableVelocityTrackerFixEnabled=false: DOWN and dragging
-        // changes are sampled, but moves that have not crossed touch slop are not.
-        _velocity.Add(e.Timestamp, (float)position.X * density);
         var delta = (float)(position.X - _last.X) * density * (FlowDirection == FlowDirection.RightToLeft ? 1 : -1);
         _scrollPosition.Consume(delta, (float)MaximumScrollOffset * density, _panel);
         SetCurrentValue(ScrollOffsetProperty, _scrollPosition.Value);
@@ -135,10 +136,10 @@ public partial class HorizontalCarousel
 
     private void PointerUp(object? sender, PointerReleasedEventArgs e)
     {
-        if (_pointer != e.Pointer) return;
+        if (_pointer != e.Pointer || TopLevel.GetTopLevel(this) is not { } root) return;
         var dragging = _dragging;
-        var delta = (float)((e.GetPosition(TopLevel.GetTopLevel(this)).X - _down.X) * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
-        var density = (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        var delta = (float)((e.GetPosition(root).X - _down.X) * root.RenderScaling);
+        var density = (float)root.RenderScaling;
         var velocity = _velocity.Calculate(e.Timestamp) / density * (FlowDirection == FlowDirection.RightToLeft ? 1 : -1);
         _pointer = null; _dragging = false;
         if (!dragging) return;

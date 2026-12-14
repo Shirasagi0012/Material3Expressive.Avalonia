@@ -69,7 +69,7 @@ Avalonia 属性身份；新代码建议使用共享名称。两种写法不要�
 ```
 
 静止用原生 `CornerRadius`，选中用 `CheckedCornerRadius`，按压复用 `MaterialButton.PressedCornerRadius`。
-Small 默认按压角 6 DIP。普通用户 Style、局部值或绑定优先于尺寸默认值；若需完全固定圆角，将静止和选中设为相同值，
+Small 默认按压角为 8 DIP，示例将其覆盖为 6 DIP。普通用户 Style、局部值或绑定优先于尺寸默认值。若需完全固定圆角，将静止和选中设为相同值，
 并将 `PressedCornerRadius` 设为 `{x:Null}`。
 
 使用 `MaterialButton.SetInteractionSource(button, source)` 将动作按钮连接到已有

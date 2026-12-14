@@ -230,7 +230,7 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 ## 20. 阴影坐标接入与固定原生曲线分支
 
-固定 Skiko `0.152.0-alpha02` 的非 Ganesh 阴影细分器对曲线采用控制点和终点折线。路径坐标会影响轮廓分类、inset 和退回 blur 的条件。`ComposeShadowRenderer.Draw` 接收 DIP，在 renderer 内生成物理像素轮廓，并仅从当前变换矩阵中抵消 density。调用方自行预乘 density 会重复缩放。
+固定 Skiko `0.156.1` 的非 Ganesh 阴影细分器对曲线采用控制点和终点折线。路径坐标会影响轮廓分类、inset 和退回 blur 的条件。`ComposeShadowRenderer.Draw` 接收 DIP，在 renderer 内生成物理像素轮廓，并仅从当前变换矩阵中抵消 density。调用方自行预乘 density 会重复缩放。
 
 [`surface` 的阴影用例](../tests/VisualParity/Material3Expressive.Parity/Cases/SurfaceCases.cs)检查 Surface 与 FAB 风格轮廓的实际阴影。[NativeShadowTests](../tests/VisualParity/reference/src/test/kotlin/NativeShadowTests.kt) 独立调用固定 Skiko，验证二次曲线与控制点折线、圆形 ambient 与 blur fallback 的像素。证据适用于 Windows raster。GPU 快速解析路径和其他后端需独立验证，依赖旧阴影外观的应用应重新核对截图。
 
@@ -309,10 +309,9 @@ Tooltip 的容器与箭头取路径并集，再通过内部 `MaterialSurface.Set
 
 ## 29. Carousel 路径描边
 
-- 固定两端的 MultiAspectCarousel.MaskShape 即使接受圆角也生成 Outline.Generic。`Border.kt` 的该分支使用离屏双宽描边，稍微放大反向路径并清除外侧笔画。
-- **决定**：SurfaceOutline 增加内部显式 UsePathOutline，复用 Foundation/Rendering/PathBorderMask 生成物理像素 alpha 遮罩，纯色描边按上游方式着色并直接裁取位图，其他画笔通过 opacity mask 绘制。保留 BorderCache 对原始布局尺寸与路径尺寸的不同处理，缩小时复用较大缓冲区；缓存键包含实际/原始尺寸、圆角、描边、density、颜色和填充模式，卸载释放位图。PathLayoutSize 保留原始布局尺寸对描边上限的影响。
-- 两类 Carousel 都以完整项目布局盒和平移后的遮罩计算描边，支持 CornerRadius 和显式 ShapePath。颜色与画笔透明度只施加一次。复杂画笔及第三方后端仍需专项验证。[Carousel 契约与用例](../src/Material3Expressive/Components/Carousel/INTERNALS.md)
-
+- `CarouselParallaxScrollEffect.kt` 的 MaskShape 即使接受圆角也生成 Outline.Generic。Foundation 的 `BorderLogic.kt` 在该分支使用离屏双宽描边，稍微放大反向路径并清除外侧笔画。
+- **决定**：SurfaceOutline 的内部 UsePathOutline 复用 Foundation/Rendering/PathBorderMask 生成物理像素 alpha 遮罩。纯色描边按上游方式着色并直接裁取位图，其他画笔通过 opacity mask 绘制。按 Compose 1.13.0 的路径边界计算描边上限和是否填充，缓存按向上取整的路径尺寸扩容，缩小时复用，卸载时释放位图。
+- 两类 Carousel 支持 CornerRadius 和显式 ShapePath。颜色与画笔透明度只施加一次。复杂画笔及第三方后端仍需专项验证。[Carousel 契约与用例](../src/Material3Expressive/Components/Carousel/INTERNALS.md)
 
 ## 30. Pager 组件的吸附动画复用
 
@@ -344,7 +343,7 @@ FrameClock 只在有等待者时请求帧。当最后一个等待者取消且旧
 维护者确认按固定的 `Surface.kt`、`Card.kt` 等形状入口共享轮廓能力。Surface 统一生成轮廓，让背景、内容裁剪、阴影、均匀边框和交互反馈使用同一快照。独立的 Tooltip 并集轮廓和 Carousel 描边入口继续遵循 §27、§29。
 
 - `MaterialShape.CreateOutline(size, layoutDirection, density)` 返回闭合的物理 DIP 路径。逻辑切角和圆角支持绝对 DIP 或短边百分比，按当前尺寸、密度和方向解析；实际 1000 DIP 与旧 `CornerRadius` 的 Full 约定分别处理。`RoundedPolygonShape` 随尺寸独立缩放两轴，保留源多边形的物理方向。Surface 在轮廓消费点抵消 RTL 镜像，子内容继续使用原生布局方向。
-- Shape 为空时沿用 `CornerRadius`。已知圆角走 RoundRect 分支，其他显式路径只接受均匀描边。通用描边沿用 §29 的 doubled stroke、逆路径 Clear 与整数缓存；焦点环执行 inset Clear（含零宽 hairline），按固定 ripple 的单一可重录图层回放两次最终外环。独立 Surface 焦点指示位于裁剪外，ListItem 的单一 ripple 位于裁剪内。形状、尺寸、方向或挂载点改变时重新求值，卸载时释放订阅与缓存。
+- Shape 为空时沿用 `CornerRadius`。已知圆角走 RoundRect 分支，其他显式路径只接受均匀描边。通用描边沿用 §29 的 doubled stroke、逆路径 Clear 与整数缓存；焦点环执行 inset Clear（含零宽 hairline），按固定 ripple 的两个绘制委托分别缓存内外描边，先画内环再画外环。独立 Surface 焦点指示位于裁剪外，ListItem 的单一 ripple 位于裁剪内。形状、尺寸、方向或挂载点改变时重新求值，卸载时释放订阅与缓存。
 - 各组件继续拥有自己的状态、动画和 indication 身份。Button、IconButton、ToggleButton、SplitButton、ListItem 与 Menu 的角形动画使用值快照；同族逐角插值，各自支持的异族按固定 `Interpolatable.lerp` 在中点切换，任意路径按实例身份切换。SplitButton 的 pressed 回退到 rest，选中层按当前轮廓绘制；SegmentedButton 只向形状计算传递逻辑方向，保留内容的物理放置。Chip 的显式 Shape 覆盖选择形变，清除后恢复。DragHandle 的三态切换保留当前 ripple/hover；ListItem 自己管理 indication。
 - 形状接在拥有容器的控件上。DropdownMenu（含 Exposed）、Group 和专用菜单项分别拥有容器、组状态及项目状态形状。Snackbar 的槽和 Data 入口、普通及 Extended FAB、FloatingToolbar 及其配套 FAB、AlertDialog 和日期/时间 Dialog 均把形状交给各自的 Surface；BasicAlertDialog 由调用方组合。内置下拉刷新指示器的继承形状、Baseline 菜单项的形状是本地便利入口。普通 FAB 的 Shape 不扩展到 Toggle FAB 或 FAB 菜单项。
 - RTL 键盘首次触发时，固定 Core 的起点为物理零点。尚无指针位置且未自定义位置映射时，指示层从本地右上角映射回 owner；已有指针的中心与导航项映射各自生效。Snackbar 退出层只在 opacity 正常完成且未取消时移除，宽槽按逻辑起点对齐。IconButton 的非空 `Content` 或 `ContentTemplate` 优先于 `Symbol`，依赖旧图标显示的调用方应清除这两个值。

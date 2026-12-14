@@ -31,10 +31,13 @@ class RangeSliderRestoreCases {
                     CompositionLocalProvider(LocalSaveableStateRegistry provides registry,
                         LocalLayoutDirection provides if (c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             val changed = recreated && c.reconfigure
-                            state = rememberRangeSliderState(activeRangeStart = if (recreated) 3f else 1.25f, activeRangeEnd = if (recreated) 6f else 8.75f,
-                                steps = if (changed) 4 else 3, valueRange = if (changed) 2f..9f else 0f..10f)
+                            state = rememberRangeSliderState(startValue = if (recreated) 3f else 1.25f, endValue = if (recreated) 6f else 8.75f,
+                                steps = if (changed) 4 else 3, trackRange = if (changed) 2f..9f else 0f..10f)
                             Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
-                                RangeSlider(state = state, modifier = Modifier.width(200.dp))
+                                RangeSlider(state = state, onValueChange = {
+                                    state.startValue = it.start
+                                    state.endValue = it.endInclusive
+                                }, modifier = Modifier.width(200.dp))
                             }
                     }
                 }
@@ -42,17 +45,17 @@ class RangeSliderRestoreCases {
             mount()
             host.frame(0)
             fun sample(id: String) = writer.submit(host.snapshot(id,id,listOf(ProbePoint("range","range-slider",null,listOf(
-                number("start",state.activeRangeStart.toDouble(),"value"),number("end",state.activeRangeEnd.toDouble(),"value"),
-                number("min",state.valueRange.start.toDouble(),"value"),number("max",state.valueRange.endInclusive.toDouble(),"value"),
+                number("start",state.startValue.toDouble(),"value"),number("end",state.endValue.toDouble(),"value"),
+                number("min",state.trackRange.start.toDouble(),"value"),number("max",state.trackRange.endInclusive.toDouble(),"value"),
                 number("steps",state.steps.toDouble(),"count"))))))
             val saved = registry.performSave()
             sample("initial")
             fun change(time: Long, id: String, action: () -> Unit) {
                 host.advanceTo(time); action(); writer.record(time,"mutation",id); host.frame(time); sample(id)
             }
-            change(16000,"edit"){state.activeRangeStart = 4f}
+            change(16000,"edit"){state.startValue = 4f}
             change(32000,"restore"){host.mount { }; registry = SaveableStateRegistry(saved) { true }; recreated = true; mount()}
-            change(48000,"snap"){state.activeRangeEnd = 7f}
+            change(48000,"snap"){state.endValue = 7f}
         }
     }
 }

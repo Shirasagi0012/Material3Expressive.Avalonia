@@ -163,7 +163,7 @@ var threshold = VisibilityThresholds.For(new PointConverter()); // VisibilityThr
 - **维度即一切**：`Dimension` 决定速度向量、边界、弹簧阈值的形状。`To` 写入的分量数必须与 `Dimension` 一致，且 `To`/`From` 布局必须自洽，否则动画行为错误但不一定抛异常。
 - **`RectConverter` 向量化的四条边**是 `[Left, Top, Right, Bottom]`：边界与阈值按边理解，用 `Rect` 表达边值时请写 `new Rect(left, top, right - left, bottom - top)`。
 - **`Int32Converter.From` 截断取整**：值在 delay 或低速段可能逐帧相等，但内部速度向量仍以全精度推进（这也是 `Animatable<T>` 不按等值抑制通知的原因之一）。
-- **`ColorConverter` 走 Oklab**：以固定 Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的 `Color.VectorConverter` 和 ui-graphics 转换为依据。sRGB / XYZ / Oklab 的矩阵和 Float 运算边界保留；输入与输出转换都包含上游 Oklab Color 的 Half 分量及 10 位 alpha 打包。向量接口仍为 double，写入的是拆包后的 Float 值；`From` 先投影为 Float 并裁到合法域（L∈[0,1]，a/b∈[-0.5,0.5]，alpha∈[0,1]）。输出仍为 byte sRGB，API 不变。黑到白的中点是 `(99,99,99)`。
+- **`ColorConverter` 走 Oklab**：以固定 Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的 `Color.VectorConverter` 和 ui-graphics 转换为依据。sRGB / XYZ / Oklab 的矩阵和 Float 运算边界保留；输入与输出转换都包含上游 Oklab Color 的 Half 分量及 10 位 alpha 打包。向量接口仍为 double，写入的是拆包后的 Float 值；`From` 先投影为 Float 并裁到合法域（L∈[0,1]，a/b∈[-0.5,0.5]，alpha∈[0,1]）。输出仍为 byte sRGB，API 不变。黑到白的中点是 `(99,99,99)`。
 - **颜色往返可能有损**：`From(To(color))` 与原字节颜色不保证完全相同，例如 `#FF00FE01` 经固定上游路径得到 `#FF00FE00`。`TargetBasedAnimation` 保留原始 InitialValue / TargetValue，结束时直接返回原目标；`Animatable.SnapToAsync` 也保留精确目标。固定 Compose 的输入向量、颜色投影和弹簧采样预期见 `ComposeAnimation.Test/Fixtures/ColorConverter/`；本次对齐不改变 core 现有 double 计算及时间表示。
 - **`VisibilityThresholds.For` 按转换器类型查表**：两个 `PointConverter` 实例得到同一阈值；`ColorConverter`（无法把 Oklab 阈值无损编码回 `Color`）与未知类型返回 `default`，此时弹簧逐分量退回 0.01。
 - **转换器无单例**：内置转换器都是无状态 `sealed` 类，随用随 `new`，不要假设引用相等有任何语义。

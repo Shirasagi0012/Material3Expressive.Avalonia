@@ -1,4 +1,4 @@
-// DragHandle.kt, AndroidX f3ed195f0c9e (identical in the pinned Core); Apache-2.0.
+// DragHandle.kt, AndroidX 919e948eaa35 (identical in the pinned Core); Apache-2.0.
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;

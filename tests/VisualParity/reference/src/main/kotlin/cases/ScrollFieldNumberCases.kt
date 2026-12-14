@@ -14,7 +14,7 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ScrollFieldNumberConfig(val locale:String="en-US",val index:Int=7,val reverse:Boolean=false)
+data class ScrollFieldNumberConfig(val locale:String="en-US",val index:Int=7,val reverse:Boolean=false,val enabled:Boolean=true)
 
 @ParitySuite("scroll-field-number")
 class ScrollFieldNumberCases {
@@ -31,7 +31,9 @@ class ScrollFieldNumberCases {
                     // Typography() selects Core's legacy 15-role constructor (emphasized=base).
                     MaterialTheme(motionScheme=MotionScheme.expressive(),typography=Typography(fontFamily=CaseDefaults.font(writer))) {
                         Box(Modifier.fillMaxSize().background(Color.White).then(probe.modifier()),contentAlignment=Alignment.Center) {
-                            ScrollFieldDefaults.Item(config.index,selected,ScrollFieldDefaults.colors(selectedContentColor=Color.Black,unselectedContentColor=Color.Blue))
+                            ScrollFieldDefaults.Item(config.index,selected,enabled=config.enabled,
+                                colors=ScrollFieldDefaults.colors(selectedContentColor=Color.Black,contentColor=Color.Blue,
+                                    disabledContentColor=Color.Red,disabledSelectedContentColor=Color.Magenta))
                         }
                     }
                 }

@@ -31,14 +31,16 @@ public class PickerDialogTests
         {
             var container = Part(window, "PART_Container");
             Assert.False(dialog.UsePlatformDefaultWidth);
-            Assert.Equal(new Size(424, expectedHeight), container.Bounds.Size);
+            Assert.Equal(new Size(height == 199 ? 424 : 448, expectedHeight), container.Bounds.Size);
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<Control>(), c => c.Name == "PART_Title");
             window.Resources[Comp.Dialog.ContainerShape] = new CornerRadius(3); Flush(window);
             Assert.Equal(new CornerRadius(28), dialog.CornerRadius);
             window.Resources[Sys.Shape.ExtraLarge] = new CornerRadius(20); Flush(window);
             Assert.Equal(new CornerRadius(20), dialog.CornerRadius);
-            if (height == 199) Assert.Equal(new Point(12, 12), content.TranslatePoint(default, container));
-            window.Resources[Comp.TimePickerDialog.VibrantHorizontalPadding] = 18d; Flush(window);
+            Assert.Equal(height == 199 ? new Point(12, 12) : new Point(24, 114), content.TranslatePoint(default, container));
+            Assert.Equal(height == 199 ? 223 : 338, Part(window, "PART_Buttons").TranslatePoint(default, container)!.Value.Y);
+            var padding = height == 199 ? Comp.TimePickerDialog.VibrantHorizontalPadding : Comp.TimePickerDialog.VibrantLandscapeHorizontalPadding;
+            window.Resources[padding] = 18d; Flush(window);
             Assert.Equal(436, container.Bounds.Width);
             window.Resources[Comp.TimePickerDialog.VibrantContainerColor] = Colors.Red; Flush(window);
             Assert.Equal(Colors.Red, Assert.IsAssignableFrom<ISolidColorBrush>(dialog.Background).Color);

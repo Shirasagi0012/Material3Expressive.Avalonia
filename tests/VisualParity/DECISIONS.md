@@ -10,6 +10,8 @@
 
 输入保留指针身份、主键状态和捕获后的越界投递，绘制和送帧由场景显式安排。[PointerTimeTests](Material3Expressive.Parity.Tests/Capture/PointerTimeTests.cs) 检查时间与路由。[pointer-velocity](Material3Expressive.Parity/Cases/PointerVelocityCases.cs) 比较真实手势的释放值，包含同时间戳、反向、暂停和拖动中内容移位。后者的产品行为见 [AppBar 的鼠标布局更新](../../src/Material3Expressive/Components/AppBar/INTERNALS.md#鼠标拖动期间的布局更新)。
 
+[pane-resize](reference/src/main/kotlin/cases/PaneResizeCases.kt) 按 Core `ComposeSceneMediator.desktop.kt` 把 18 DIP 换算成物理像素作为 touchSlop。离屏 `PlatformContext.Empty` 固定取 18 px，会使 `DragGestureDetector.kt` 按 touchSlop / 144 计算的鼠标阈值在 4× 下缩小到四分之一，连带改变拖动后的弹簧起点。
+
 ## 独立用例、C# 定义与冻结配置
 
 C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/scenario 标记场景，具体用例 ID 稳定。C# 只扫描指定执行程序集，Compose 只扫描 producer 自己的 jar。校验并筛选后，将所选配置冻结为 JSON。两端用同一份配置调用实际 API，配置参与元数据哈希并写入结果。每次捕获创建独立测试实例，由场景管理资源。这样可以扩充组件用例而无需维护双份矩阵或中央注册表。

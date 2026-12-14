@@ -6,7 +6,7 @@
 ## 上游与本地入口
 
 固定版本以 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
-AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`，Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`，Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBox` 与官方只读样例，不是可组合调用的菜单 API。
 
 | 上游 | 本地 |

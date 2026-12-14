@@ -2,15 +2,16 @@
 
 ## 1. 上游基线与职责映射
 
-固定版本以 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
+固定版本以 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准。AndroidX Material3 使用
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`；Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`。
 下列 Material3 文件位于 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
+Foundation 的源码版本按 `androidx.composeCommit` 读取。
 
 | 上游文件 / 关键符号 | 本地入口 |
 | --- | --- |
-| [Surface.kt](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt)：`Surface`、`LocalAbsoluteTonalElevation` | [MaterialSurface.cs](MaterialSurface.cs)：Child、绘制层次与 tonal elevation 继承 |
+| [Surface.kt](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Surface.kt)：`Surface`、`LocalAbsoluteTonalElevation` | [MaterialSurface.cs](MaterialSurface.cs)：Child、绘制层次与 tonal elevation 继承 |
 | `ColorScheme.kt`：`surfaceColorAtElevation`、`applyTonalElevation` | `ResolveEffectiveBackground` 与 `TonalOverlayAlpha`，通过现有 ColorComposite 合成 |
-| `compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/Border.kt`：`drawRoundRectBorder` / `createRoundRectPath` | [SurfaceOutline.cs](SurfaceOutline.cs)：物理像素描边与圆角内缩 |
+| `compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/border/BorderLogic.kt` 的 `drawBorder` / `createRoundRectPath` | [SurfaceOutline.cs](SurfaceOutline.cs) 负责物理像素描边与圆角内缩 |
 | `internal/AnimatedShape.kt` 与共享 indication / ripple | [AnimatedCornerRadius](../../Foundation/Interaction/AnimatedCornerRadius.cs)、[MaterialInteractionController](../../Foundation/Interaction/MaterialInteractionController.cs)，Surface 只呈现其结果 |
 | Material 表面与内容颜色默认值 | [Surface.axaml](Surface.axaml)：隐式主题使用 Surface / OnSurface；组件模板的绑定优先 |
 | `Surface(onClick)` / `Surface(selected, onClick)` / `Surface(checked, onCheckedChange)` | `ClickableSurface` / `SelectableSurface` / `ToggleableSurface`；复用 MaterialSurface、ButtonLayout 与共享输入事件流 |
@@ -21,9 +22,13 @@
 ## 2. 关键机制与架构契约
 
 `Shape` 接入共享 `MaterialShape`，映射固定 Foundation `shape/CutCornerShape.kt` / `CornerBasedShape.kt`，
-通用边框和焦点边框分别映射 Foundation 与 material3-ripple 的 `Border.kt::drawGenericBorder`。
+通用边框映射 Foundation 的 `BorderLogic.kt::createDrawGenericBorderWithImageBitmap`，
+焦点边框映射 material3-ripple 的 `Border.kt::createDrawGenericBorder`。
+普通描边用实际路径的物理边界裁定线宽上限和是否填满，边界可以小于或超出布局盒。
+离屏位图按路径宽高向上取整，任一轴超出已有缓存时重建，缩小时只取当前路径大小的源区域。
+焦点环的线宽上限仍按反馈区域和各自内缩量计算。
 四个 `RelativeScalar` 保留 DIP/百分比，先在物理 Float 坐标归一化，再返回 DIP。
-切角全部为零时按 Rectangle 分支呈现边框与焦点，不能当作通用路径而丢失内环。
+切角全部为零时按 Rectangle 分支呈现边框与焦点。通用路径的焦点环共用同一轮廓，内外描边各自缓存遮罩，先画内环再画外环。
 路径快照的 FillRule 与 Transform 必须传到 Skia；多轮廓 EvenOdd 尤其不能在 AddPath 后恢复为 Winding。
 Shape 变更与尺寸/方向变化同步更新几何；只在挂载期间订阅其属性，换源先退订，重挂读取最新值。
 交互状态层透明度与波纹动画帧仅刷新交互覆盖层，不重建轮廓路径；`UpdateShape` 按轮廓输入缓存快照，输入未变时复用既有 `PathGeometry`。
@@ -133,12 +138,7 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 - 非均匀 Thickness 描边沿用原生绘制。
 - 既有阴影坐标与栅格差异按共享决定的特定范围保留。
 - 各真实桌面后端、设备 DPI 切换和全部调用方组合的视觉一致性未经验证。
-- 2026-11-08 新增 `material-shape.dynamic.{click,card,elevated,outlined}.resize.{ltr,rtl}`
-  保留八个未解决的方向切换差异：33ms 切换 FlowDirection 时，固定 Core 的背景/裁剪已经换向，
-  通用描边仍保留旧方向；49ms 尺寸变化后描边恢复。本地同帧更新这些层。已对照实际截图，
-  尚未确认 Core cache delegate 的失效传播原因；这不是已接受差异，不能用任意延迟本地描边消除。
-  同族 Button 快速反向的少量 Core 重复/额外截图也可能不稳定，Avalonia 重复稳定；分别读取 case.yaml，
-  不把两端 withinTolerance 等同于参考重复性通过。
+- Button 快速反向时，部分 Core 重复截图和额外截图曾出现波动。参考重复性需单独查看 case.yaml。
 
 固定两端 MaterialShapes.kt 的 RoundedPolygon.toShape 使用 internal/ShapeUtil.kt 构造物理方向路径。`RoundedPolygonShape` 按起始角构造三次曲线，源形状或角度变化时重建。每次请求独立返回按目标尺寸缩放和居中的轮廓。未归一化输入原样传入，RTL 保留多边形的物理朝向。
 
@@ -146,7 +146,10 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
 
 ## 4. 验证入口
 
-`material-shape` 与渐变用例覆盖移动和缩放后的路径、孔洞与渐变起点。真实 GPU 和 DPI 切换需另行验证。
+Core 1.13.0 下，`material-shape.dynamic.{click,card,elevated,outlined}.resize.{ltr,rtl}` 的八个方向切换与缩放用例、
+`material-shape.dynamic.click.focus.{cut,hole}` 两个路径焦点用例均为 `withinTolerance`。
+`material-shape.static.path.oversized.thick` 的粗描边结果为 `equal`。这些结果仅覆盖上述 11 例。
+真实 GPU 和 DPI 切换需另行验证。
 
 - `MaterialSurfaceTests` 覆盖主题、模板优先级、描边布局、tonal gate、嵌套累积及重挂。
 - `MaterialShapeTests` 覆盖切角归一化、百分比、RTL、真实模板、孔洞 FillRule、快照、命中及生命周期。
@@ -154,7 +157,8 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
   波纹、焦点、按压反向、三目标形变和中途尺寸变化。新增 Catalog 示例位于 SurfaceDemo 与主窗口。
 - `InteractiveSurfaceTests` 覆盖三个交互入口的自然尺寸、最小留白、描边、内容色、键盘释放/取消、
   受控绑定、automation、命令禁用、源替换与重挂；Catalog `SurfaceDemo` 提供完整接线。
-- `MaterialSurfaceRenderTests` 用 Skia headless 渲染检查阴影、覆盖、圆角和 hairline，`InsetFocusRingTests` 检查反馈缓存与形状重绘。
+- `MaterialSurfaceRenderTests` 用 Skia headless 渲染检查阴影、覆盖、圆角、hairline、超出布局盒的路径和缓存扩容。
+  `InsetFocusRingTests` 检查切角内外环的叠色、反馈缓存与形状重绘。
 - 方向回归覆盖 LTR → RTL → LTR 的非对称描边（均匀及非均匀分支）、悬停层与选中覆盖层。
 - 双端 `SurfaceCases.cs` / `SurfaceCases.kt` 的族名为 `surface`。共享修改还应选择 Button、Chip、Toggle/Split、ListItem 等实际调用方回归。
 - `surface` 的透明/实色容器覆盖低高度与高高度阴影、圆形及变形轮廓。固定 Skiko 原生曲线分支与物理像素路径见[共享阴影决定](../../../../docs/DECISIONS.md)。

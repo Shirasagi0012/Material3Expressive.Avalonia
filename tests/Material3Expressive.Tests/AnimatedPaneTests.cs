@@ -4,8 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
@@ -13,6 +15,42 @@ namespace Material3Expressive.Tests;
 
 public class AnimatedPaneTests
 {
+    [AvaloniaFact]
+    public async Task PaneShapeClipsContentAndFollowsTheLevitatedShadowWithoutChangingLayout()
+    {
+        using var clock = new MotionTestClockScope();
+        var shape = new CutCornerShape(16);
+        var detail = new AnimatedPane { Shape = shape, Child = new Border() };
+        var open = new ThreePaneScaffoldValue(new PaneAdaptedValue.Levitated(RelativePoint.Center),
+            PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden);
+        var state = new MutableThreePaneScaffoldState(open);
+        var layout = new ListDetailPaneScaffold
+        {
+            DetailPane = detail, ListPane = new Border(), ScaffoldState = state,
+            Directive = PaneScaffoldDirective.Default with { DefaultPanePreferredWidth = 120, DefaultPanePreferredHeight = 80 }
+        };
+        var window = DialogTests.Show(layout);
+        try
+        {
+            var surface = detail.GetVisualChildren().OfType<MaterialSurface>().Single();
+            Assert.Equal(15, surface.ShadowElevation);
+            Assert.False(surface.ContainerGeometry!.FillContains(new(1, 1)));
+            var bounds = detail.Bounds;
+            detail.Shape = new RoundedCornerShape(12);
+            window.UpdateLayout();
+            Assert.Equal(bounds, detail.Bounds);
+            Assert.Equal(new CornerRadius(12), surface.EffectiveCornerRadius);
+
+            await state.SnapToAsync(open with { Primary = PaneAdaptedValue.Expanded, Secondary = PaneAdaptedValue.Hidden });
+            window.UpdateLayout();
+            Assert.Equal(0, surface.ShadowElevation);
+            Assert.Equal(new CornerRadius(12), surface.EffectiveCornerRadius);
+            detail.Shape = null;
+            Assert.Equal(default, surface.EffectiveCornerRadius);
+        }
+        finally { window.Close(); }
+    }
+
     [Fact]
     public void MotionUsesPhysicalNeighboursAndDistinguishesModalFromOrdinaryChanges()
     {

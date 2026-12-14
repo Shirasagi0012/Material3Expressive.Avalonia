@@ -13,7 +13,7 @@ namespace Material3Expressive.Components;
 public class MultiAspectCarouselItem : ContentControl
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<MultiAspectCarouselItem>();
-    /// <summary>Optional logical mask shape. Null uses CornerRadius; an active border remembers its initial shape.</summary>
+    /// <summary>Shape for both the clip and optional border. Null uses CornerRadius.</summary>
     public MaterialShape? Shape { get => GetValue(ShapeProperty); set => SetValue(ShapeProperty, value); }
     public static readonly StyledProperty<Control?> ViewportProperty =
         AvaloniaProperty.Register<MultiAspectCarouselItem, Control?>(nameof(Viewport));
@@ -127,16 +127,14 @@ public class MultiAspectCarouselItem : ContentControl
         _translation.X = horizontal ? ActualDrawInfo.Parallax : 0;
         _translation.Y = horizontal ? 0 : ActualDrawInfo.Parallax;
         if (BorderBrush is null || BorderThickness == default) _borderShape.Reset();
-        else _borderShape.Configure(Shape, CornerRadius, remember: true);
+        else _borderShape.Configure(Shape, CornerRadius, remember: false);
         if (_borderShape.HasShape && !BorderThickness.IsUniform)
             throw new InvalidOperationException("MaterialShape borders require uniform BorderThickness.");
         _outline.Width = _borderShape.HasShape ? size.Width : rect.Width;
         _outline.Height = _borderShape.HasShape ? size.Height : rect.Height;
-        _outline.PathLayoutSize = size;
         _outline.PathBounds = rect;
         _outline.RenderTransform = _borderShape.HasShape ? null : new TranslateTransform(rect.X, rect.Y);
-        // maskBorder remembers MaskShape without shape keys; maskClip updates its shape.
-        // Preserve that distinction rather than silently fixing the fixed upstream behavior.
+        // carouselParallaxScrollEffect keys the border by index, state and shape.
         _outline.ShapePath = _borderShape.HasShape ? _borderShape.Geometry(rect, FlowDirection, density, size) : null;
         _outline.CornerRadius = _borderShape.Corners;
     }

@@ -3,9 +3,9 @@
 ## 1. 上游基线与职责映射
 
 基线身份见 [upstream-baseline.json](../../../../docs/upstream-baseline.json)：AndroidX
-`f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`（Material3 `1.5.0-alpha27`）为默认逻辑依据，
-Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0-alpha01`）
-为桌面平台依据。组件源为 [Chip.kt（AndroidX）](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt)，
+`919e948eaa351c590e7e6fc89d4014fad7a6e78c`（Material3 `1.5.0`）为默认逻辑依据，
+Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（`v1.13.0`）
+为桌面平台依据。组件源为 [Chip.kt（AndroidX）](https://github.com/androidx/androidx/blob/919e948eaa351c590e7e6fc89d4014fad7a6e78c/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt) / [Core 固定提交](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt)，
 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
 
 | 上游职责 / 关键符号 | 本地职责 |
@@ -110,7 +110,7 @@ Elevation 只消费完整有效值，全零配置关闭所有交互阴影；清�
 
 2026-10-04，维护者批准平面 Filter 的默认 hover elevation 从固定 Compose 的 1 改为 0 DIP，
 范围为 Shapes=null/非空、未选中/选中。透明平面 Filter 悬浮时，Skia Ganesh GPU drawShadow 会暴露容器内部灰环；
-固定 Skiko `0.152.0-alpha02` 原生 GPU 探针与 Avalonia 桌面均复现，CPU 未出现同样灰环。
+当时使用的 Skiko `0.152.0-alpha02` 原生 GPU 探针与 Avalonia 桌面均复现，CPU 未出现同样灰环。
 修改仅在该默认高度，保留 hover 状态层、形状动画和其余高度，不修改共享阴影算法。
 完整 elevation 配置显式令 Hovered=1，或覆盖 `Comp.Chip.FlatFilterHoverElevation`，可恢复上游高度及相应 GPU 效果。
 这与下述阴影坐标接入是独立决定，真实 Compose 默认仍留在参考端。

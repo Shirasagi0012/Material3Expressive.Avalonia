@@ -69,6 +69,8 @@ public sealed class MaterialShapeCases
             yield return new($"static.path.{shape}.{layer}", "Generic fill, clip, shadow and border branches",
                 new(Shape: shape, Content: layer == "content", Border: layer == "thick" ? 40 : layer == "fill" ? 0 : 1.1,
                     Elevation: layer == "shadow" ? 6 : 0));
+        yield return new("static.path.oversized.thick", "Width limited by a 104 × 96 path on a 120 × 64 surface",
+            new(Shape: "oversized", Border: 40));
         // Clickable Card adds minimum sizing and an independent elevation collector.
         foreach (var kind in new[] { "card", "elevated", "outlined" })
             yield return new($"static.{kind}.clickable", "Clickable card path", new(kind, "asymmetric", Clickable: true));
@@ -311,7 +313,7 @@ public sealed class MaterialShapeCases
         "asymmetric" => new CutCornerShape { TopStart = new(40, RelativeUnit.Absolute), TopEnd = new(8, RelativeUnit.Absolute),
             BottomEnd = new(24, RelativeUnit.Absolute), BottomStart = new(48, RelativeUnit.Absolute) },
         "percent" => new CutCornerShape(new RelativeScalar(.5, RelativeUnit.Relative)),
-        "concave" or "offset" or "curve" or "hole" => new CustomShape(kind),
+        "concave" or "offset" or "oversized" or "curve" or "hole" => new CustomShape(kind),
         _ => new CutCornerShape(20)
     };
 
@@ -328,6 +330,7 @@ public sealed class MaterialShapeCases
         public override PathGeometry CreateOutline(Size size, FlowDirection layoutDirection, double density) => PathGeometry.Parse(kind switch
         {
             "offset" => "M8,4 L108,4 L108,52 L8,52 Z",
+            "oversized" => "M8,-16 L112,-16 L112,80 L8,80 Z",
             "curve" => "M0,32 C0,0 120,0 120,32 C120,64 0,64 0,32 Z",
             "hole" => "F0 M0,0 L120,0 L120,64 L0,64 Z M40,20 L80,20 L80,44 L40,44 Z",
             _ => "M0,0 L120,0 L120,64 L60,40 L0,64 Z"

@@ -5,8 +5,8 @@
 ## 1. 上游基线与职责映射
 
 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 固定 Core 为
-`a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。样式依据是
-[Scrollbar.skiko.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/a9e47e8aa04c95cfe572ab4297c770f3cbfb234e/compose/foundation/foundation/src/skikoMain/kotlin/androidx/compose/foundation/Scrollbar.skiko.kt)
+`81dc27113bb08670ce8db88a70bdb2bff2328c06`。样式依据是
+[Scrollbar.skiko.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/foundation/foundation/src/skikoMain/kotlin/androidx/compose/foundation/Scrollbar.skiko.kt)
 的 `ScrollbarStyle`、`defaultScrollbarStyle` 和 `OldOrNewScrollbar`；它属于 Foundation，
 不是 AndroidX Material3 `nonInteractiveScrollbar`。
 原生范围、几何、输入与 automation 按 Avalonia 12.1.2，源码 tag 提交
@@ -23,8 +23,8 @@
 方向样式只选择内部尺寸、菜单和模板候选，公开 Width/Height/ContextFlyout/Template 由普通
 主题 Setter 绑定；用户 Style、Binding、LocalValue 不被方向触发器压制。
 
-`NonInteractiveScrollBar` 独立移植固定 AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 与
-Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e` 的 Material3 `Scrollbar.kt`，两文件相同。
+`NonInteractiveScrollBar` 独立移植固定 AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c` 与
+Core `81dc27113bb08670ce8db88a70bdb2bff2328c06` 的 Material3 `Scrollbar.kt`，两文件相同。
 
 ## 2. 关键机制与架构契约
 

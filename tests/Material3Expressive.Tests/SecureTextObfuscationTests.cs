@@ -29,10 +29,33 @@ public sealed class SecureTextObfuscationTests
             if (!buffer.ToString().All(char.IsAsciiDigit)) buffer.RevertAllChanges();
         }));
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DefaultSystemModeMasksTypingAndCompositionImmediatelyOnDesktop(bool outlined)
+    {
+        using var scene = new Scene(outlined: outlined);
+        Assert.Equal(TextObfuscationMode.System, scene.Field.TextObfuscationMode);
+        scene.Type("a");
+        Assert.Equal("•", scene.Display);
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        scene.Field.RaiseEvent(request);
+        request.Client!.SetPreeditText("b", 1);
+        Assert.Equal("••", scene.Display);
+        var presenter = scene.Field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        Assert.All(presenter.TextLayout.TextLines.Single().TextRuns.OfType<ShapedTextRun>(), run =>
+            Assert.False(run.Properties.TextDecorations?.Any(d => d.Location == TextDecorationLocation.Underline) == true));
+        request.Client.SetPreeditText(null);
+        scene.Type("b");
+        Assert.Equal("ab", scene.Field.Text);
+        Assert.Equal("••", scene.Display);
+        Assert.Equal(0, scene.Time.ActiveTimerCount);
+    }
+
     [AvaloniaFact]
     public async Task PinValidatesKeyboardClipboardAndAutomationBeforePublishingOrRevealing()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         var field = scene.Field;
         field.InputTransformation = PinFilter();
         var published = new List<string?>();
@@ -60,9 +83,26 @@ public sealed class SecureTextObfuscationTests
     }
 
     [AvaloniaFact]
+    public void MaxLengthTrimFiltersCompositionBeforeDecidingWhichCharacterToReveal()
+    {
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
+        scene.Field.Text = "ac";
+        scene.Field.CaretIndex = 1;
+        scene.Field.InputTransformation = TextFieldInputTransformation.MaxLengthTrim(3);
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        scene.Field.RaiseEvent(request);
+        request.Client!.SetPreeditText("bxy", 3);
+        Assert.Equal("abc", scene.Field.Text);
+        Assert.Equal(2, scene.Field.CaretIndex);
+        Assert.Equal("•b•", scene.Display);
+        scene.Advance(1500);
+        Assert.Equal("•••", scene.Display);
+    }
+
+    [AvaloniaFact]
     public void PinChecksPreeditBeforeDisplayAndChecksTheCommittedInputAgain()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Field.InputTransformation = PinFilter();
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         scene.Field.RaiseEvent(request);
@@ -172,7 +212,7 @@ public sealed class SecureTextObfuscationTests
     [InlineData(true)]
     public void LastTypedUsesExactDeadlineAndNewIndexRestartsIt(bool outlined)
     {
-        using var scene = new Scene(outlined);
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped, outlined);
         scene.Type("a"); Assert.Equal("a", scene.Display);
         scene.Advance(1000); scene.Type("b"); Assert.Equal("•b", scene.Display);
         scene.Advance(1499); Assert.Equal("•b", scene.Display);
@@ -183,7 +223,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void ReplacementAtSameIndexKeepsDeadlineWhileSelectionAloneKeepsReveal()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Type("a"); scene.Advance(1000); scene.Field.SelectAll();
         Assert.Equal("a", scene.Display);
         scene.Type("b"); Assert.Equal("b", scene.Display);
@@ -196,7 +236,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void UserEditsAndProgramWritesHaveDistinctRevealSemantics()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Type("ab"); Assert.Equal("••", scene.Display);
         scene.Type("c"); Assert.Equal("••c", scene.Display);
         scene.Field.Text = "xyz"; Assert.Equal("••z", scene.Display);
@@ -213,8 +253,7 @@ public sealed class SecureTextObfuscationTests
     [InlineData(TextObfuscationMode.RevealLastTyped, "•b")]
     public void ModesAreIndependentFromNativeRevealPassword(TextObfuscationMode mode, string display)
     {
-        using var scene = new Scene();
-        scene.Field.TextObfuscationMode = mode;
+        using var scene = new Scene(mode);
         scene.Field.RevealPassword = true;
         scene.Type("a"); scene.Type("b"); Assert.Equal(display, scene.Display);
     }
@@ -222,7 +261,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void FocusLossModeChangesAndDetachCancelReveal()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Type("a"); scene.Other.Focus(); Assert.Equal("•", scene.Display);
         scene.Field.Focus(); scene.Type("b"); Assert.Equal("•b", scene.Display);
         scene.Field.TextObfuscationMode = TextObfuscationMode.Hidden; Assert.Equal("••", scene.Display);
@@ -235,7 +274,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public async Task SingleCharacterPasteUsesSameInputRuleAndNeverExports()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         await scene.Window.Clipboard!.SetTextAsync("x"); scene.Field.Paste(); Dispatcher.UIThread.RunJobs();
         Assert.Equal("x", scene.Display);
         await scene.Window.Clipboard!.SetTextAsync("yz\nignored"); scene.Field.Paste(); Dispatcher.UIThread.RunJobs();
@@ -254,7 +293,7 @@ public sealed class SecureTextObfuscationTests
     [InlineData(true)]
     public async Task PasteRemainsCancelableByControlAndAncestorHandlers(bool ancestor)
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Type("a");
         await scene.Window.Clipboard!.SetTextAsync("b");
         var invoked = false;
@@ -298,7 +337,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void AutomationWritesAreUserEditsAndRespectReadonlyAndDisabled()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         var value = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(scene.Field));
         scene.Type("a"); value.SetValue("test"); Assert.Equal("••••", scene.Display);
         value.SetValue("z"); Assert.Equal("z", scene.Display);
@@ -310,7 +349,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void PreeditInsertionCannotRevealAnOlderCommittedSecretCharacter()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Field.Text = "abc"; scene.Field.CaretIndex = 3; scene.Type("d");
         Assert.Equal("•••d", scene.Display);
         scene.Field.CaretIndex = 0;
@@ -328,7 +367,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void PreeditAfterSurrogateOnlyExposesCompositionInProjectedRuns()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Field.Text = "😀ab";
         scene.Field.CaretIndex = 2;
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
@@ -350,7 +389,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void PreeditReplacementKeepsDeadlineAndCommitAfterClearStartsAnother()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Field.Text = "😀secret";
         scene.Field.CaretIndex = 2;
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
@@ -379,7 +418,7 @@ public sealed class SecureTextObfuscationTests
     [AvaloniaFact]
     public void SystemTransitionAndNativeUndoRedoKeepTheOriginalRevealDeadline()
     {
-        using var scene = new Scene();
+        using var scene = new Scene(TextObfuscationMode.RevealLastTyped);
         scene.Field.Text = "a"; scene.Field.CaretIndex = 1; scene.Type("b");
         scene.Advance(500);
         scene.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.None, null);
@@ -523,8 +562,9 @@ public sealed class SecureTextObfuscationTests
                 return Field.GetVisualDescendants().OfType<SecureTextPresenter>().Single().DisplayedText;
             }
         }
-        public Scene(bool outlined = false)
+        public Scene(TextObfuscationMode? mode = null, bool outlined = false)
         {
+            if (mode is { } value) Field.TextObfuscationMode = value;
             Window = new AnimationTestWindow(null, Time) { Width = 420, Height = 200 };
             Window.Styles.Add(new MaterialTheme());
             if (outlined) Field.Theme = (ControlTheme)Window.FindResource("MaterialOutlinedSecureTextFieldTheme")!;

@@ -46,9 +46,9 @@ MultiAspect 不拥有滚动容器。在已加载 MaterialTheme 的应用中，�
 ## 变体与属性
 
 - `HorizontalCarousel.Variant` 选择 `MultiBrowse`（默认）、`Uncontained`、`CenteredHero`。
-- `ItemWidth` 分别表示首选宽度、项目宽度和大项目最大宽度；省略时使用可用宽度。布局可能根据视口和项目数量调整实际宽度。
-- `MinSmallItemWidth` / `MaxSmallItemWidth` 调整 MultiBrowse 小项目的首选范围，默认 40 / 56 DIP。
-- `ItemSpacing` 是项目间距；`ContentPadding` 的左右值表示逻辑起始／末尾留白，RTL 时交换物理侧。上下值为内容区域留白。
+- `ItemWidth` 在 MultiBrowse 和 CenteredHero 中表示大项目的首选宽度，实际宽度可大于或小于该值。在 Uncontained 中表示项目宽度。省略时以可用宽度为目标。
+- `MinSmallItemWidth` / `MaxSmallItemWidth` 调整 MultiBrowse 和 CenteredHero 小项目的首选范围，默认 40 / 56 DIP。
+- `ItemSpacing` 是项目间距，与 `ContentPadding` 一样默认为零。`ContentPadding` 的左右值表示逻辑起始／末尾留白，RTL 时交换物理侧。上下值为内容区域留白。
 - `ScrollOffset` 可绑定连续的逻辑滚动距离；`MaximumScrollOffset`、`CurrentItem` 和 `CurrentItemOffsetFraction` 是只读布局结果。
 - 布局完成后可用 `double used = carousel.DispatchRawDelta(32);` 直接移动逻辑距离（DIP），返回实际消费量。
   正值向后续项目移动，RTL 的调用方也使用同一符号。连续小数位移会累积为物理像素；边界处可能只消费一部分。
@@ -72,8 +72,8 @@ MultiAspect 不拥有滚动容器。在已加载 MaterialTheme 的应用中，�
 - 未指定 `Viewport` 时，使用最近 ScrollViewer 的内容呈现器；可显式指定其他裁剪视口。
 - 列表按视口的交叉轴尺寸计算宽高比；网格项设置 `UseItemCrossAxisSize="True"`，使用内容项自身的交叉轴尺寸。
 - `CornerRadius` 设置遮罩圆角；`BorderBrush` / `BorderThickness` 绘制遮罩边框，不占用内容空间。
-- 边框首次启用时记住圆角，后续 `CornerRadius` 更新仅更新内容遮罩；移除并重新启用边框才重新取形状。这保留固定版本的边框生命周期。
-- 只读、可绑定的 `ActualDrawInfo` 提供当前遮罩起点、终点、尺寸和视差距离，单位为 DIP。
+- 调整 `CornerRadius` 或替换 `Shape` 会同步更新内容遮罩和边框。指定 `Shape` 时优先采用该形状。
+- 只读、可绑定的 `ActualDrawInfo` 提供当前遮罩起点、终点、尺寸和视差距离，单位为 DIP。`ActualDrawInfo.MaskProgress` 为 0 到 1 的比例，表示项目沿主轴越出视口边缘的进度。不可见或主轴尺寸为零时进度为 0。
 
 ## 内容槽与定制
 
@@ -127,7 +127,7 @@ MultiBrowse / CenteredHero 还保留可见分页两侧各两个项目，Uncontai
 ```
 
 经典项目的遮罩和边框分别记住首次使用的形状实例，替换 `Shape` 在重新挂载后生效；修改该实例的可观察属性仍会更新轮廓。
-MultiAspect 替换 `Shape` 会立即改变内容遮罩，已存在的边框仍保留首次实例；移除描边再启用会采用新形状。
+MultiAspect 的遮罩和边框一起跟随当前形状。
 自定义路径在当前遮罩尺寸中生成后平移到遮罩起点，不自动拉伸。显式形状要求均匀 `BorderThickness`。
 遮罩组合使用非零填充规则；自定义镂空应使用反向内轮廓，不能依赖奇偶填充。
 
@@ -153,6 +153,7 @@ item.DrawInfo = null;
 ```
 
 同一次计算的参数必须使用相同坐标系和单位；赋给控件的结果使用 DIP。自定义布局负责在滚动、尺寸、可见项变化时更新读数。
+直接调用六参数构造函数时，`MaskProgress` 默认为 0，可在对象初始化器中设置。进度参与值相等比较。
 
 ## 使用限制与注意事项
 

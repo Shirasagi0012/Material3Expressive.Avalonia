@@ -1,4 +1,4 @@
-// Portions translated from AndroidX TimePicker.kt (f3ed195f0c9e).
+// Portions translated from AndroidX TimePicker.kt (919e948eaa35).
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 // Fixed AndroidX TimePicker.kt: ToggleItem uses a controlled ToggleButton.
 using Avalonia;

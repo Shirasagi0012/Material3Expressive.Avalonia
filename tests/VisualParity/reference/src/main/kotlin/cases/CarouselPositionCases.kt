@@ -66,7 +66,7 @@ class CarouselPositionCases {
                                 when(c.variant) {
                                     "MultiBrowse" -> HorizontalMultiBrowseCarousel(state,itemWidth.toFloat().dp,modifier,itemSpacing=c.spacing.toFloat().dp,content=content)
                                     "Uncontained" -> HorizontalUncontainedCarousel(state,itemWidth.toFloat().dp,modifier,itemSpacing=c.spacing.toFloat().dp,content=content)
-                                    else -> HorizontalCenteredHeroCarousel(state,modifier,maxItemWidth=itemWidth.toFloat().dp,itemSpacing=c.spacing.toFloat().dp,content=content)
+                                    else -> HorizontalCenteredHeroCarousel(state,modifier,preferredItemWidth=itemWidth.toFloat().dp,itemSpacing=c.spacing.toFloat().dp,content=content)
                                 }
                             }
                         }

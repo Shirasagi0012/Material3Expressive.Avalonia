@@ -1,80 +1,204 @@
 {
-  "schemaVersion": 1,
-  "selectedOn": "2026-09-30",
+  "schemaVersion": 2,
+  "selectedOn": "2026-12-15",
   "androidx": {
     "repository": "https://github.com/androidx/androidx.git",
-    "commit": "f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea",
-    "material3Version": "1.5.0-alpha27",
-    "composeVersion": "1.13.0-alpha02"
+    "commit": "919e948eaa351c590e7e6fc89d4014fad7a6e78c",
+    "material3Version": "1.5.0",
+    "composeCommit": "ac6d2ce3d991b07d9b981d616bddc6d3ab461eab",
+    "composeVersion": "1.13.0"
   },
   "composeMultiplatformCore": {
     "repository": "https://github.com/JetBrains/compose-multiplatform-core.git",
-    "commit": "a9e47e8aa04c95cfe572ab4297c770f3cbfb234e",
-    "tag": "v1.13.0-alpha01",
-    "version": "1.13.0-alpha01"
+    "commit": "81dc27113bb08670ce8db88a70bdb2bff2328c06",
+    "tag": "v1.13.0",
+    "version": "1.13.0"
+  },
+  "adaptive": {
+    "androidxCommit": "988ac9734e8223273eb7f186ee1639ee68deb025",
+    "androidxVersion": "1.4.0-alpha03",
+    "version": "1.4.0-alpha01"
   },
   "producerDependencies": {
-    "composeGradlePlugin": "1.13.0-alpha01",
-    "composeUiFoundationAnimation": "1.13.0-alpha01",
-    "composeRuntimeFacade": "org.jetbrains.compose.runtime:runtime-desktop:1.13.0-alpha01",
-    "resolvedJvmRuntime": "androidx.compose.runtime:runtime-desktop:1.13.0-alpha02",
-    "skiko": "0.152.0-alpha02",
+    "composeGradlePlugin": "1.13.0",
+    "composeUiFoundationAnimation": "1.13.0",
+    "composeRuntimeFacade": "org.jetbrains.compose.runtime:runtime-desktop:1.13.0",
+    "resolvedJvmRuntime": "androidx.compose.runtime:runtime-desktop:1.13.0",
+    "skiko": "0.156.1",
     "kotlinCompiler": "2.3.20",
     "gradle": "9.7.1",
-    "material3": "org.jetbrains.compose.material3:material3:1.13.0-alpha01",
-    "material3Ripple": "org.jetbrains.compose.material3:material3-ripple:1.13.0-alpha01",
-    "dependencyLock": "tests/VisualParity/reference/gradle.lockfile",
+    "material3": "org.jetbrains.compose.material3:material3:1.13.0",
+    "material3Ripple": "org.jetbrains.compose.material3:material3-ripple:1.13.0",
     "artifactVerification": "tests/VisualParity/reference/gradle/verification-metadata.xml",
     "resolvedDependencyGraphLocked": true,
     "producerBuildAndRenderVerified": true,
-    "verifiedEnvironment": "Windows x64; JDK 25.0.1; density=1; fontScale=1",
-    "verificationScope": "Locked producer build and real offscreen rendering; does not certify Avalonia component parity"
+    "verifiedEnvironment": "Linux x64, OpenJDK 21.0.13.1+2, density=4, fontScale=1",
+    "verificationScope": "Locked producer build and real offscreen rendering; does not certify Avalonia component parity",
+    "dependencyLocks": {
+      "windows-x64": "tests/VisualParity/reference/gradle.lockfile",
+      "linux-x64": "tests/VisualParity/reference/gradle-linux-x64.lockfile"
+    }
   },
   "sourceArtifacts": [
     {
-      "coordinate": "androidx.compose.material3:material3:1.5.0-alpha27:sources",
-      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3/1.5.0-alpha27/material3-1.5.0-alpha27-sources.jar",
-      "sha256": "8a6ff6e724809c5bc548f5696433fc7dfafef58eea1ab5b6308e77bad21848bf",
+      "coordinate": "androidx.compose.material3:material3:1.5.0:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3/1.5.0/material3-1.5.0-sources.jar",
+      "sha256": "d389bb542a1637dc202e715b279a178be1b0d51886234fe2810a92427c07b2a6",
       "repositoryKey": "androidx",
+      "commitField": "androidx.commit",
       "modulePath": "compose/material3/material3",
       "scope": "commonMain",
-      "identicalKotlinFiles": 247
+      "identicalKotlinFiles": 245
     },
     {
-      "coordinate": "org.jetbrains.compose.material3:material3-desktop:1.13.0-alpha01:sources",
-      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/material3-desktop/1.13.0-alpha01/material3-desktop-1.13.0-alpha01-sources.jar",
-      "sha256": "9e877e3a22006e54ab9fe9ca8577c89689f59ed8078d0ce21d5b99759cf32688",
+      "coordinate": "org.jetbrains.compose.material3:material3-desktop:1.13.0:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/material3-desktop/1.13.0/material3-desktop-1.13.0-sources.jar",
+      "sha256": "377fb74bc538d89fa56ee5fbafbb4385e705674b91e9abf739c029f91e0957e1",
       "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
       "modulePath": "compose/material3/material3",
       "scope": "allPackagedKotlinSources",
-      "identicalKotlinFiles": 351
+      "identicalKotlinFiles": 349
     },
     {
-      "coordinate": "org.jetbrains.compose.material3:material3-ripple-desktop:1.13.0-alpha01:sources",
-      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/material3-ripple-desktop/1.13.0-alpha01/material3-ripple-desktop-1.13.0-alpha01-sources.jar",
-      "sha256": "b23c70e54e994fab8ec21e4c4cd32c2691e9fe16ac0e83cc3b8f3035e7d20ea5",
+      "coordinate": "androidx.compose.material3:material3-ripple:1.5.0:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3-ripple/1.5.0/material3-ripple-1.5.0-sources.jar",
+      "sha256": "1f57e1b16ca4558977d3b4b94beefc8693dd1cb49634cf90dc8aa5ef74704efd",
+      "repositoryKey": "androidx",
+      "commitField": "androidx.commit",
+      "modulePath": "compose/material3/material3-ripple",
+      "scope": "commonMain",
+      "identicalKotlinFiles": 5
+    },
+    {
+      "coordinate": "org.jetbrains.compose.material3:material3-ripple-desktop:1.13.0:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/material3-ripple-desktop/1.13.0/material3-ripple-desktop-1.13.0-sources.jar",
+      "sha256": "468884e5e16481157db28c998a79f96afa46efb2576a417492abb563268964b6",
       "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
       "modulePath": "compose/material3/material3-ripple",
       "scope": "allPackagedKotlinSources",
       "identicalKotlinFiles": 6
     },
     {
-      "coordinate": "org.jetbrains.compose.animation:animation-core-desktop:1.13.0-alpha01:sources",
-      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/animation/animation-core-desktop/1.13.0-alpha01/animation-core-desktop-1.13.0-alpha01-sources.jar",
-      "sha256": "82a541dcd390728c979b603be541e0d439bf97e6d8ab81e280265710c7f3342b",
-      "repositoryKey": "composeMultiplatformCore",
+      "coordinate": "androidx.compose.animation:animation-core:1.13.0:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-core/1.13.0/animation-core-1.13.0-sources.jar",
+      "sha256": "9eb791a078963215c9054dd0f2cf5768660f304b1c66c0bcbce024b2eccde4ea",
+      "repositoryKey": "androidx",
+      "commitField": "androidx.composeCommit",
       "modulePath": "compose/animation/animation-core",
-      "scope": "allPackagedKotlinSources",
-      "identicalKotlinFiles": 42
+      "scope": "commonMain",
+      "identicalKotlinFiles": 36
     },
     {
-      "coordinate": "org.jetbrains.compose.animation:animation-desktop:1.13.0-alpha01:sources",
-      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/animation/animation-desktop/1.13.0-alpha01/animation-desktop-1.13.0-alpha01-sources.jar",
-      "sha256": "a50c40d5a371110c32714f6b6e3ccc627c235104c99eb768714b33a2b25ce629",
+      "coordinate": "org.jetbrains.compose.animation:animation-core-desktop:1.13.0:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/animation/animation-core-desktop/1.13.0/animation-core-desktop-1.13.0-sources.jar",
+      "sha256": "918e25ceaa46e5899bc40dd89e340eb90969f56a636d841416723dfd7a234387",
       "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
+      "modulePath": "compose/animation/animation-core",
+      "scope": "allPackagedKotlinSources",
+      "identicalKotlinFiles": 41
+    },
+    {
+      "coordinate": "androidx.compose.animation:animation:1.13.0:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation/1.13.0/animation-1.13.0-sources.jar",
+      "sha256": "504feaf8d203c3a6d7c7cdc3c3b5dbb14de3dc4c2800606ae5121d1a9a56b06e",
+      "repositoryKey": "androidx",
+      "commitField": "androidx.composeCommit",
+      "modulePath": "compose/animation/animation",
+      "scope": "commonMain",
+      "identicalKotlinFiles": 30
+    },
+    {
+      "coordinate": "org.jetbrains.compose.animation:animation-desktop:1.13.0:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/animation/animation-desktop/1.13.0/animation-desktop-1.13.0-sources.jar",
+      "sha256": "12234e0387f222361c2a45660c8d96105b5db4108333621bb0d88e877b75900e",
+      "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
       "modulePath": "compose/animation/animation",
       "scope": "allPackagedKotlinSources",
       "identicalKotlinFiles": 33
+    },
+    {
+      "coordinate": "androidx.compose.material3.adaptive:adaptive:1.4.0-alpha03:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/adaptive/adaptive/1.4.0-alpha03/adaptive-1.4.0-alpha03-sources.jar",
+      "sha256": "da74256dd06e294158a901a35e6c200c5ca494c4dc4e560761bd4fdfcf0b05af",
+      "repositoryKey": "androidx",
+      "commitField": "adaptive.androidxCommit",
+      "modulePath": "compose/material3/adaptive/adaptive",
+      "scope": "commonMain",
+      "identicalKotlinFiles": 4
+    },
+    {
+      "coordinate": "org.jetbrains.compose.material3.adaptive:adaptive-desktop:1.4.0-alpha01:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/adaptive/adaptive-desktop/1.4.0-alpha01/adaptive-desktop-1.4.0-alpha01-sources.jar",
+      "sha256": "cf1e496e1070fe22fabe6d86b305f6468689cd67f8dcd3c774ed45c66c50aeba",
+      "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
+      "modulePath": "compose/material3/adaptive/adaptive",
+      "scope": "allPackagedKotlinSources",
+      "identicalKotlinFiles": 5
+    },
+    {
+      "coordinate": "androidx.compose.material3.adaptive:adaptive-layout:1.4.0-alpha03:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/adaptive/adaptive-layout/1.4.0-alpha03/adaptive-layout-1.4.0-alpha03-sources.jar",
+      "sha256": "4ed3b5e6bbdb40f0eb8509d0cab73bc868361d442b08b0703875790592c3033b",
+      "repositoryKey": "androidx",
+      "commitField": "adaptive.androidxCommit",
+      "modulePath": "compose/material3/adaptive/adaptive-layout",
+      "scope": "commonMain",
+      "identicalKotlinFiles": 33
+    },
+    {
+      "coordinate": "org.jetbrains.compose.material3.adaptive:adaptive-layout-desktop:1.4.0-alpha01:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/adaptive/adaptive-layout-desktop/1.4.0-alpha01/adaptive-layout-desktop-1.4.0-alpha01-sources.jar",
+      "sha256": "b1aa4e10979b7fe7ddd3d7d031b83fbfa0c052aef9fa59ed8ecffdf0b54287fa",
+      "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
+      "modulePath": "compose/material3/adaptive/adaptive-layout",
+      "scope": "allPackagedKotlinSources",
+      "identicalKotlinFiles": 112
+    },
+    {
+      "coordinate": "androidx.compose.material3.adaptive:adaptive-navigation:1.4.0-alpha03:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/adaptive/adaptive-navigation/1.4.0-alpha03/adaptive-navigation-1.4.0-alpha03-sources.jar",
+      "sha256": "db34c2e42e06c639cc4ed4f24b2201e750b6678206895e056eb35fe0913ca07d",
+      "repositoryKey": "androidx",
+      "commitField": "adaptive.androidxCommit",
+      "modulePath": "compose/material3/adaptive/adaptive-navigation",
+      "scope": "commonMain",
+      "identicalKotlinFiles": 2
+    },
+    {
+      "coordinate": "org.jetbrains.compose.material3.adaptive:adaptive-navigation-desktop:1.4.0-alpha01:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/adaptive/adaptive-navigation-desktop/1.4.0-alpha01/adaptive-navigation-desktop-1.4.0-alpha01-sources.jar",
+      "sha256": "699eeeed8e6c9125064096d18748dcd78b6761efe5d11bd9c47c7cf3339c1829",
+      "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
+      "modulePath": "compose/material3/adaptive/adaptive-navigation",
+      "scope": "allPackagedKotlinSources",
+      "identicalKotlinFiles": 2
+    },
+    {
+      "coordinate": "androidx.compose.material3.adaptive:adaptive-navigation3:1.4.0-alpha03:sources",
+      "url": "https://dl.google.com/dl/android/maven2/androidx/compose/material3/adaptive/adaptive-navigation3/1.4.0-alpha03/adaptive-navigation3-1.4.0-alpha03-sources.jar",
+      "sha256": "62162a79f5962c78677dded026d0d24302bb031b324b421513ab44f363fce0e2",
+      "repositoryKey": "androidx",
+      "commitField": "adaptive.androidxCommit",
+      "modulePath": "compose/material3/adaptive/adaptive-navigation3",
+      "scope": "commonMain",
+      "identicalKotlinFiles": 5
+    },
+    {
+      "coordinate": "org.jetbrains.compose.material3.adaptive:adaptive-navigation3-desktop:1.4.0-alpha01:sources",
+      "url": "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/adaptive/adaptive-navigation3-desktop/1.4.0-alpha01/adaptive-navigation3-desktop-1.4.0-alpha01-sources.jar",
+      "sha256": "12392143160bde37748ceedc6f0702b6d8047b878835a690102df73c31dcacc2",
+      "repositoryKey": "composeMultiplatformCore",
+      "commitField": "composeMultiplatformCore.commit",
+      "modulePath": "compose/material3/adaptive/adaptive-navigation3",
+      "scope": "allPackagedKotlinSources",
+      "identicalKotlinFiles": 5
     }
   ]
 }

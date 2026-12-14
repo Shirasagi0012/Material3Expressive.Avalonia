@@ -198,20 +198,20 @@ public partial class BottomSheet : ContentControl
         : await Fling((float)(availableY * LayoutHelper.GetLayoutScale(this)), false, cancellationToken) / LayoutHelper.GetLayoutScale(this);
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
-        if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || _topLevel is not { } root) return;
         // The physical child owns touch slop, capture and velocity. Its nested connection
         // moves the sheet before/after body consumption; do not run a second parent drag.
         if (e.Pointer.Type is PointerType.Touch or PointerType.Pen && _scrollConnection?.Contains(e.Source) == true) return;
-        _pointer = e.Pointer; _down = _last = e.GetPosition(_topLevel);
-        _velocity.Reset(); _velocity.Add(e.Timestamp, (float)(_down.Y * LayoutHelper.GetLayoutScale(this)));
+        _pointer = e.Pointer; _down = _last = e.GetPosition(root);
+        _velocity.Begin(e.Timestamp, (float)(_down.Y * LayoutHelper.GetLayoutScale(this)), root.PointToScreen(default).Y);
         if (State.IsAnimationRunning) StartDrag(e);
     }
     private void StartDrag(PointerEventArgs e) { State.BeginDrag(); _dragging = true; e.Pointer.Capture(this); e.Handled = true; }
     private void PointerMove(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || !CanDrag) return;
-        var point = e.GetPosition(_topLevel); var density = LayoutHelper.GetLayoutScale(this);
-        _velocity.Add(e.Timestamp, (float)(point.Y * density));
+        if (_pointer != e.Pointer || !CanDrag || _topLevel is not { } root) return;
+        var point = e.GetPosition(root); var density = LayoutHelper.GetLayoutScale(this);
+        _velocity.Move(e.Timestamp, (float)(point.Y * density), root.PointToScreen(default).Y);
         var total = point.Y - _down.Y; var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
         if (!_dragging && Math.Abs(total) <= slop) return;
         if (!_dragging) { StartDrag(e); _last = new Point(_down.X, _down.Y + Math.Sign(total) * slop); }

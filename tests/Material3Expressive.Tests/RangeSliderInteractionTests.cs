@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -13,6 +15,55 @@ namespace Material3Expressive.Tests;
 
 public class RangeSliderInteractionTests
 {
+    [AvaloniaTheory]
+    [InlineData(1, 17)]
+    [InlineData(1, 18)]
+    [InlineData(4, 17)]
+    [InlineData(4, 18)]
+    public void TouchDrag_UsesBothThumbDistancesAndConsumesFirstMoveInsideHorizontalScroll(double scale, int gap)
+    {
+        using var clock = new MotionTestClockScope();
+        var startEvents = new List<MaterialInteractionEvent>();
+        var endEvents = new List<MaterialInteractionEvent>();
+        var slider = new RangeSlider
+        {
+            Width = 260, RangeStart = .5f - gap / 256f, RangeEnd = .5f,
+            StartThumbInteractionSource = new(), EndThumbInteractionSource = new()
+        };
+        slider.StartThumbInteractionSource.Interaction += startEvents.Add;
+        slider.EndThumbInteractionSource.Interaction += endEvents.Add;
+        var viewer = new ScrollViewer
+        {
+            Width = 260, Height = 48, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { slider, new Border { Width = 400 } } }
+        };
+        var window = DialogTests.Show(viewer);
+        try
+        {
+            window.SetRenderScaling(scale);
+            Flush(window);
+            using (window.CaptureRenderedFrame()) { }
+            Assert.True(viewer.Extent.Width > viewer.Viewport.Width);
+            var origin = slider.TranslatePoint(new Point(130, 24), window)!.Value;
+            using var touch = window.TouchBegin(origin);
+            window.TouchMove(touch, origin - new Vector(96, 0));
+            window.TouchMove(touch, origin - new Vector(118, 0));
+            window.TouchEnd(touch, origin - new Vector(118, 0));
+            Flush(window);
+            using (window.CaptureRenderedFrame()) { }
+            Assert.Equal(0, viewer.Offset.X);
+            var press = Assert.Single(endEvents.OfType<MaterialInteractionEvent.Press>());
+            Assert.Same(press, Assert.Single(endEvents.OfType<MaterialInteractionEvent.CancelPress>()).Start);
+            var dragEvents = gap < 18 ? startEvents : endEvents;
+            var drag = Assert.Single(dragEvents.OfType<MaterialInteractionEvent.DragStart>());
+            Assert.Same(drag, Assert.Single(dragEvents.OfType<MaterialInteractionEvent.DragStop>()).Start);
+            Assert.Equal(gap < 18 ? new SliderRange(10f / 256, .5f) : new SliderRange(110f / 256, 110f / 256),
+                slider.ActualState.Save());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

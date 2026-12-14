@@ -14,7 +14,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record SecureImeConfig(bool Outlined = false, string Finish = "cancel");
+public sealed record SecureImeConfig(bool Outlined = false, string Finish = "cancel", bool RevealLastTyped = true);
 
 [ParitySuite("secure-ime")]
 public sealed class SecureTextFieldImeCases
@@ -24,8 +24,11 @@ public sealed class SecureTextFieldImeCases
         foreach (var outlined in new[] { false, true })
         foreach (var finish in new[] { "cancel", "commit" })
         {
-            var id = $"dynamic.{(outlined ? "outlined" : "filled")}.{finish}";
+            var prefix = $"dynamic.{(outlined ? "outlined" : "filled")}";
+            var id = $"{prefix}.{finish}";
             yield return new(id, id, new(outlined, finish));
+            var defaultId = $"{prefix}.default.{finish}";
+            yield return new(defaultId, defaultId, new(outlined, finish, RevealLastTyped: false));
         }
     }
 
@@ -44,6 +47,7 @@ public sealed class SecureTextFieldImeCases
             VerticalAlignment = VerticalAlignment.Center, CaretBrush = Brushes.Transparent,
             Theme = (ControlTheme)host.Window.FindResource(config.Outlined ? "MaterialOutlinedSecureTextFieldTheme" : "MaterialFilledSecureTextFieldTheme")!
         };
+        if (config.RevealLastTyped) field.TextObfuscationMode = TextObfuscationMode.RevealLastTyped;
         host.Mount(new Grid { Children = { field } }); host.Frame(0);
         field.Focus(); field.CaretIndex = 3; host.Draw(); host.Frame(0);
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
@@ -68,8 +72,8 @@ public sealed class SecureTextFieldImeCases
             host.Window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.None, null);
             host.Window.KeyRelease(Key.Left, RawInputModifiers.None, PhysicalKey.None, null);
         }
-        if (field.CaretIndex != 0) throw new InvalidOperationException("Native keyboard did not move before the revealed character.");
-        Preedit("x"); Sample("preedit-before-reveal");
+        if (field.CaretIndex != 0) throw new InvalidOperationException("Native keyboard did not move to the start of the field.");
+        Preedit("x"); Sample(config.RevealLastTyped ? "preedit-before-reveal" : "preedit-before-masked-text");
         host.AdvanceWithFrames(716000); Preedit("😀"); Sample("preedit-supplementary");
         host.AdvanceWithFrames(916000); Preedit("yz"); Sample("preedit-multiple");
         host.AdvanceWithFrames(1116000); Preedit(null);

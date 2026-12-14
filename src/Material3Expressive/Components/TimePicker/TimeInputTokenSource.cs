@@ -1,4 +1,4 @@
-// Translated from AndroidX TimeInputTokens.kt, fixed baseline f3ed195f0c9e.
+// Translated from AndroidX TimeInputTokens.kt, fixed baseline 919e948eaa35.
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 using System.Collections.Frozen;
 using Avalonia.Styling;
@@ -11,11 +11,11 @@ public sealed class TimeInputTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
-        [Comp.TimeInput.VibrantMargin] = 12.0d,
+        [Comp.TimeInput.VibrantMargin] = 0d,
         [Comp.TimeInput.DisplaySpacing] = 4.0d,
-        [Comp.TimeInput.VibrantDisplaySpacing] = 16.0d,
+        [Comp.TimeInput.VibrantDisplaySpacing] = 8d,
         [Comp.TimeInput.VibrantTimeFieldContainerHeight] = 120.0d,
-        [Comp.TimeInput.VibrantTimeFieldWithToggleContainerHeight] = 140.0d,
+        [Comp.TimeInput.VibrantTimeFieldWithToggleContainerHeight] = 136d,
         [Comp.TimeInput.VibrantTimeFieldContainerWidth] = 100.0d,
         [Comp.TimeInput.SeparatorWidth] = 24.0d,
         [Comp.TimeInput.VibrantSeparatorWidth] = 16.0d,

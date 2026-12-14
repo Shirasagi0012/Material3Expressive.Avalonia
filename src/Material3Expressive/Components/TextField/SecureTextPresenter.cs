@@ -86,7 +86,9 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         }
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
         ValueSpan<TextRunProperties>? editingOverlay = null;
-        if (!string.IsNullOrEmpty(PreeditText) && owner?.TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
+        // Foundation's codepoint transformation drops composing annotations when it masks text.
+        if (!string.IsNullOrEmpty(PreeditText) && owner?.TextObfuscationMode != TextObfuscationMode.RevealLastTyped
+            && (owner?.TextObfuscationMode != TextObfuscationMode.System || text == source))
             editingOverlay = new(ToDisplay(CaretIndex), ToDisplay(CaretIndex + PreeditText.Length) - ToDisplay(CaretIndex), new GenericTextRunProperties(typeface,
                 FontSize, TextDecorations.Underline, Foreground, fontFeatures: FontFeatures));
         else if (string.IsNullOrEmpty(PreeditText) && ShowSelectionHighlight && SelectionStart != SelectionEnd && SelectionForegroundBrush is { } selection)

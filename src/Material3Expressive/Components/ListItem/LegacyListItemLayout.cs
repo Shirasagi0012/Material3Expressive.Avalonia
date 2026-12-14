@@ -1,4 +1,4 @@
-// ListItemMeasurePolicy for the baseline overload, AndroidX f3ed195f0c9e. Apache-2.0.
+// ListItemMeasurePolicy for the baseline overload, AndroidX 919e948eaa35. Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;

@@ -529,11 +529,11 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(_overlay).Properties.IsLeftButtonPressed || _pointer is not null) return;
-        _down = _last = e.GetPosition(_topLevel);
+        if (!e.GetCurrentPoint(_overlay).Properties.IsLeftButtonPressed || _pointer is not null || _topLevel is not { } root) return;
+        _down = _last = e.GetPosition(root);
         if (!HideOnCollapse || e.Source is not Visual visual || _surface is null || !(visual == _surface || _surface.IsVisualAncestorOf(visual))) return;
         _pointer = e.Pointer;
-        _velocity.Reset(); _velocity.Add(e.Timestamp, (float)_down.X);
+        _velocity.Begin(e.Timestamp, (float)(_down.X * root.RenderScaling), root.PointToScreen(default).X);
         if (_offset?.IsRunning == true) StartDrag(e);
     }
     private void StartDrag(PointerEventArgs e)
@@ -546,9 +546,9 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_pointer != e.Pointer || _offset is null) return;
-        var point = e.GetPosition(_topLevel);
-        _velocity.Add(e.Timestamp, (float)point.X);
+        if (_pointer != e.Pointer || _offset is null || _topLevel is not { } root) return;
+        var point = e.GetPosition(root);
+        _velocity.Move(e.Timestamp, (float)(point.X * root.RenderScaling), root.PointToScreen(default).X);
         var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
         var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
         var total = point.X - _down.X;
@@ -569,7 +569,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         e.Pointer.Capture(null);
         e.Handled = true;
         var density = (float)LayoutHelper.GetLayoutScale(this);
-        var velocity = _velocity.Calculate(e.Timestamp) * density * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1);
+        var velocity = _velocity.Calculate(e.Timestamp) * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1);
         var target = velocity == 0 ? (ModalOffset < -_width / 2 ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded)
             : Math.Abs(velocity) >= 125 * density ? (velocity < 0 ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded)
             : velocity < 0 ? (Math.Abs(ModalOffset) >= _width * .5f ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded)
