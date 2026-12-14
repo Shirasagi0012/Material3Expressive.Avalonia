@@ -301,7 +301,7 @@ internal sealed partial class DateEntryController
         {
             base.OnAttachedToVisualTree(e);
             if (autoFocus?.Invoke() != true) return;
-            var scope = _focusScope = AnimationScope.Get(this).CreateChild("Date input focus");
+            var scope = _focusScope = AnimationScope.CreateAttachment(this, "Date input focus");
             // DateInputTextField's LaunchedEffect(Unit) uses an unscaled coroutine delay.
             _ = scope.Launch(async token => {
                 if (await scope.DelayAsync(TimeSpan.FromMilliseconds(300), token)) Focus();

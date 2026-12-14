@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using MaterialShapes;
@@ -18,6 +19,36 @@ namespace Material3Expressive.Tests;
 
 public sealed class LoadingIndicatorTests
 {
+    [AvaloniaFact]
+    public void MovingFromSuppressedToPlayingStartsOnTheNewParentBeforeTheDrain()
+    {
+        var first = new Grid();
+        var second = new Grid();
+        using var host = new Host(new StackPanel { Children = { first, second } });
+        var suppressed = 0;
+        AnimationScope.Get(first).InfiniteAnimationPolicy = (_, _) => { suppressed++; return Task.CompletedTask; };
+        _ = AnimationScope.Get(second);
+        var indicator = new LoadingIndicator();
+        first.Children.Add(indicator);
+        host.Advance(64);
+        Assert.Equal(1, suppressed);
+        Assert.Equal(0, indicator.GlobalRotation);
+
+        first.Children.Remove(indicator);
+        second.Children.Add(indicator);
+        Assert.Equal(1, suppressed);
+        host.Advance(240);
+        Assert.True(indicator.GlobalRotation > 0);
+
+        second.Children.Remove(indicator);
+        first.Children.Add(indicator);
+        Assert.Equal(2, suppressed);
+        host.Advance(400);
+        Assert.Equal(0, indicator.GlobalRotation);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+    }
+
     static LoadingIndicatorBase Create(bool contained) => contained ? new ContainedLoadingIndicator() : new LoadingIndicator();
 
     [AvaloniaTheory]

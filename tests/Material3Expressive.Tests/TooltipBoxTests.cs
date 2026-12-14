@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
@@ -120,8 +121,10 @@ public class TooltipBoxTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void DismissRetainsPopupUntilExit_AndDetachCancelsFrameWaiters()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DismissRetainsPopupUntilExit_AndDetachCancelsFrameWaiters(bool rebuildScope)
     {
         using var clock = new MotionTestClockScope();
         var state = new TooltipState(initialIsVisible: true, isPersistent: false, mutatorMutex: new());
@@ -130,6 +133,7 @@ public class TooltipBoxTests
         var window = DialogTests.Show(root);
         state.Dismiss(); Flush(window);
         Assert.True(box.IsPresented); Assert.True(state.IsVisible);
+        if (rebuildScope) await AnimationScope.Get(box).Diagnostics.EndAsync();
         Advance(clock, window, 50);
         Assert.False(box.IsPresented); Assert.False(state.IsVisible);
         var show = state.ShowAsync(MutatePriority.UserInput); Flush(window);

@@ -77,6 +77,37 @@ public class ListItemTests
     }
 
     [AvaloniaFact]
+    public void DragAfterChangingParentsReachesBothElevations()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var item = new ListItem { InteractionMode = ListItemInteractionMode.Click, InteractionSource = source, DraggedElevation = 9 };
+        var window = clock.ShowAfterMove(item);
+        void Settle()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            clock.AdvanceBy(TimeSpan.FromSeconds(1));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        }
+        try
+        {
+            var initial = item.AnimatedElevation;
+            Assert.NotEqual(9, initial);
+            var start = new MaterialInteractionEvent.DragStart();
+            source.Emit(start);
+            Settle();
+            Assert.Equal(9, item.AnimatedElevation);
+            source.Emit(new MaterialInteractionEvent.DragStop(start));
+            Settle();
+            Assert.Equal(initial, item.AnimatedElevation);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
     public void ReattachAndTemplateReplacementReleaseOldAnimationScopes()
     {
         using var clock = new MotionTestClockScope();

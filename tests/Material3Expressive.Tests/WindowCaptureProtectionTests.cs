@@ -14,6 +14,57 @@ namespace Material3Expressive.Tests;
 public sealed class WindowCaptureProtectionTests
 {
     [AvaloniaFact]
+    public void DenialFromInitialDialogFocus_DoesNotPublishOrAnimateThePresentation()
+    {
+        using var clock = new MotionTestClockScope();
+        var action = new Button { Content = "Action" };
+        var dialog = new Dialog { Content = action };
+        var window = DialogTests.Show(new Grid { Children = { dialog } });
+        var calls = 0;
+        WindowCaptureProtection.SetProvider(window, _ => { calls++; return false; });
+        var presented = 0;
+        dialog.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Dialog.IsPresentedProperty && dialog.IsPresented) presented++;
+        };
+        action.GotFocus += (_, _) => dialog.RequireCaptureProtection = true;
+
+        dialog.IsOpen = true;
+        Advance(clock, window);
+        Assert.Equal(1, calls);
+        Assert.Equal(0, presented);
+        Assert.True(dialog.IsOpen && dialog.IsCaptureBlocked);
+        Assert.False(dialog.IsPresented);
+        Assert.Empty(window.GetVisualDescendants().OfType<OverlayPopupHost>());
+        Assert.Equal(0, clock.PendingFrameCount);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+    }
+
+    [AvaloniaFact]
+    public void DenialFromMenuPresentedNotification_ReleasesTheHostAndMotion()
+    {
+        using var clock = new MotionTestClockScope();
+        var anchor = new Button { Content = "Anchor" };
+        var menu = new DropdownMenuPopup { PlacementTarget = anchor, Items = { new Button { Content = "Item" } } };
+        var window = DialogTests.Show(new Grid { Children = { anchor, menu } });
+        WindowCaptureProtection.SetProvider(window, _ => false);
+        menu.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == DropdownMenuPopup.IsPresentedProperty && menu.IsPresented)
+                menu.RequireCaptureProtection = true;
+        };
+        anchor.Focus();
+        menu.IsOpen = true;
+        Advance(clock, window);
+        Assert.True(menu.IsOpen && menu.IsCaptureBlocked);
+        Assert.False(menu.IsPresented);
+        Assert.True(anchor.IsFocused);
+        Assert.Empty(window.GetVisualDescendants().OfType<OverlayPopupHost>());
+        Assert.Equal(0, clock.PendingFrameCount);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+    }
+
+    [AvaloniaFact]
     public void UnsupportedWindowDoesNotPresentOrFocusProtectedContentAndCanRetry()
     {
         using var clock = new MotionTestClockScope();

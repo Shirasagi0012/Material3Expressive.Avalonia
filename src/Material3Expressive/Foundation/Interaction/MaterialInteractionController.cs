@@ -213,7 +213,7 @@ internal sealed partial class MaterialInteractionController
             ResetAnimations();
         _presenter = presenter;
         if (_motion is null || _motion.Lifetime.IsCancellationRequested)
-            _motion = AnimationScope.Get(_owner).CreateChild("Interaction motion");
+            _motion = AnimationScope.CreateAttachment(_owner, "Interaction motion");
         var inputMode = MaterialInputMode.For(_owner);
         if (_owner.IsFocused && !_interaction.HasFlag(InteractionState.Focused))
             _indicationFocused = inputMode?.IsKeyboard ?? true;

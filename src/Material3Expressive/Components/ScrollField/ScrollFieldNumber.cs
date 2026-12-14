@@ -41,23 +41,24 @@ public sealed class ScrollFieldNumber : MaterialTextBlock
     internal MotionSpring? SelectionAnimation { get => GetValue(SelectionAnimationProperty); set => SetValue(SelectionAnimationProperty, value); }
     private AnimatedState<float>? _selection;
     private AnimatedState<Color>? _color;
-    private readonly List<IDisposable?> _bindings = [];
+    private AnimationChildScope? _motion;
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         Text = Format(Index, 2);
-        _selection = AnimatedState.Create(this, IsSelected ? 1f : 0f, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
-        _color = AnimatedState.Create(this, IsSelected ? SelectedContentColor : UnselectedContentColor,
+        var motion = _motion = AnimationScope.CreateAttachment(this, "Scroll field number");
+        _selection = AnimatedState.Create(motion, IsSelected ? 1f : 0f, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
+        _color = AnimatedState.Create(motion, IsSelected ? SelectedContentColor : UnselectedContentColor,
             AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
         _selection.ValueChanged += _ => ApplyStyle();
-        _bindings.Add(AnimationScope.Get(this).BindAnimatedValue(this, ForegroundProperty, _color, value => (IBrush)new SolidColorBrush(value)));
+        motion.BindAnimatedValue(this, ForegroundProperty, _color, static value => (IBrush)new SolidColorBrush(value));
         Update();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        foreach (var binding in _bindings) binding?.Dispose(); _bindings.Clear();
+        _motion?.Dispose(); _motion = null;
         _styleContribution?.Dispose(); _styleContribution = null;
-        _selection?.Dispose(); _color?.Dispose(); _selection = null; _color = null;
+        _selection = null; _color = null;
         base.OnDetachedFromVisualTree(e);
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

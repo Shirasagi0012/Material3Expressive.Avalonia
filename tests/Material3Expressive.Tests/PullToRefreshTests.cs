@@ -316,8 +316,10 @@ public class PullToRefreshTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }
 
-    [AvaloniaFact]
-    public async Task ArrowAlphaStartsAtTargetAndRepeatedAboveThresholdUpdatesDoNotRestartIt()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ArrowAlphaStartsAtTargetAndRepeatedAboveThresholdUpdatesDoNotRestartIt(bool rebuildScope)
     {
         using var clock = new MotionTestClockScope();
         var indicator = Create(false, .8f);
@@ -328,6 +330,7 @@ public class PullToRefreshTests
         Frames(clock, window, 16, 64);
         var intermediate = arrow.Alpha;
         Assert.InRange(intermediate, .31f, .99f);
+        if (rebuildScope) await AnimationScope.Get(arrow).Diagnostics.EndAsync();
         await indicator.State.SnapToAsync(1.2f); Flush(window);
         Assert.Equal(intermediate, arrow.Alpha);
         Frames(clock, window, 80, 640);

@@ -103,7 +103,7 @@ internal sealed class TabHeader : Panel
             this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome));
         if (_interactionOwner is not null) _interactionOwner.PropertyChanged += OwnerChanged;
         ConnectSource();
-        _attachScope = AnimationScope.Get(this).CreateChild("Tab header");
+        _attachScope = AnimationScope.CreateAttachment(this, "Tab header");
         Label.PropertyChanged += SlotChanged;
         Icon.PropertyChanged += SlotChanged;
         _initialSelected = IsSelected;

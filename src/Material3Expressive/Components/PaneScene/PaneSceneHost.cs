@@ -146,7 +146,7 @@ public sealed partial class PaneSceneHost : Control
         CancelScheduledTarget();
         if (Scene is not { } scene || ScaffoldState is not { } state || (!resume && state.TargetState == scene.ScaffoldValue)) return;
         if (!this.IsAttachedToVisualTree()) { _ = state.SnapToAsync(scene.ScaffoldValue); return; }
-        _scheduledTarget = AnimationScope.Get(this).ScheduleFrameCommit(() =>
+        _scheduledTarget = this.ScheduleFrameCommit(() =>
         {
             _scheduledTarget = null;
             _ = state.AnimateToAsync(scene.ScaffoldValue);
@@ -175,7 +175,7 @@ public sealed partial class PaneSceneHost : Control
             // Keep the pane itself measured so its slide duration is available.
             if (GetSceneHost(this)?.ScaffoldState is { ProgressFraction: 0 } state &&
                 state.CurrentState[role] == PaneAdaptedValue.Hidden && state.TargetState[role] != PaneAdaptedValue.Hidden)
-                _pending = AnimationScope.Get(this).ScheduleFrameCommit(Present);
+                _pending = this.ScheduleFrameCommit(Present);
             else Present();
         }
 

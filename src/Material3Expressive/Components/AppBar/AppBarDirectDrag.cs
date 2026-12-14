@@ -64,7 +64,7 @@ internal sealed class AppBarDirectDrag : IDisposable
                     scope.Register(run);
 
                 if (_motion is null || _motion.Lifetime.IsCancellationRequested)
-                    _motion = AnimationScope.Get(owner).CreateChild("AppBar direct drag settle");
+                    _motion = AnimationScope.CreateAttachment(owner, "AppBar direct drag settle");
                 var motion = _motion;
                 _ = motion.Launch(async token =>
                 {

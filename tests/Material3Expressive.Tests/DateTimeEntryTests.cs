@@ -282,26 +282,33 @@ public class DateTimeEntryTests
     {
         using var clock = new MotionTestClockScope();
         var picker = new TimePicker { SelectedTime = new(0, 0), Is24Hour = true, Layout = TimePickerLayout.Vertical };
-        var window = Show(picker);
+        var reference = new TimePicker { Is24Hour = true, SelectedTime = new(0, 0), Layout = TimePickerLayout.Vertical };
+        var window = DialogTests.Show(new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Children = { picker, reference }
+        }, width: 900, height: 640);
         try
         {
             var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
-            float Angle() => (float)typeof(ClockFace).GetField("_position",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(dial)!;
-            picker.SelectedTime = new(3, 0);
+            var uninterrupted = reference.GetVisualDescendants().OfType<ClockFace>().Single();
+            picker.SelectedTime = reference.SelectedTime = new(3, 0);
             clock.SendFrame(clock.Now);
             clock.AdvanceBy(TimeSpan.FromMilliseconds(32));
-            var before = Angle();
+            var before = dial.CurrentAngle;
             Assert.InRange(before, -MathF.PI / 2 + .01f, -.01f);
 
             var old = AnimationScope.Get(dial);
             await old.Diagnostics.EndAsync();
             var replacement = AnimationScope.Get(dial);
             Assert.NotSame(old, replacement);
-            Assert.Equal(before, Angle());
+            Assert.Equal(before, dial.CurrentAngle);
             clock.SendFrame(clock.Now);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(32));
+            Assert.NotEqual(before, uninterrupted.CurrentAngle);
+            Assert.Equal(uninterrupted.CurrentAngle, dial.CurrentAngle);
             clock.AdvanceBy(TimeSpan.FromSeconds(1));
-            Assert.InRange(MathF.Abs(Angle()), 0, .001f);
+            Assert.InRange(MathF.Abs(dial.CurrentAngle), 0, .001f);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }

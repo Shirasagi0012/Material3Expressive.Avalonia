@@ -81,3 +81,7 @@ snap 使用 400 stiffness 与 1 物理像素阈值，程序导航仍使用默认
 `ScrollFieldState` 按 `PagerState.awaitScrollDependencies` 等待首次放置，状态可先请求再指定给字段。放置完成后在 UI 调度器恢复，避免 Arrange 期间修改页面集合。调用与同步赋值的区别见 [ScrollFieldState.cs](ScrollFieldState.cs)。原先在挂载前捕获 InvalidOperationException 的调用方可传入 CancellationToken 并等待结果。
 
 `NavigationBeforeMountUsesPlacedPagesAndSupportsIndependentCancellation` 与 `scroll-field-first-layout` 检查放置前、放置帧、运动中及结束后的任务、页面坐标和取消。
+
+数字选中时的颜色、字号和前景色绑定使用同一[挂载作用域](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)。
+旧实现的两个 AnimatedState 随控件作用域重建，前景色绑定却只跟随原作用域，移到新父级后会提前露出调用方的基础色。
+本轮授权让本次挂载同时接管三者，仍在卸载时恢复原前景和文字样式。

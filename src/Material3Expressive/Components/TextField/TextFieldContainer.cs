@@ -75,7 +75,7 @@ public class TextFieldContainer : TemplatedControl
         if (_decoration is null) return;
         if (_scope is null)
         {
-            _scope = AnimationScope.Get(this).CreateChild("Text field container");
+            _scope = AnimationScope.CreateAttachment(this, "Text field container");
             _motion = new(_scope, IsEffectivelyEnabled, TargetWidth, Background, IndicatorPaint, Paint);
             Observe(InteractionSource);
         }

@@ -55,7 +55,10 @@ BottomSheetDefaultDragHandle 资源键，外层 BottomSheetHandle 继续提供�
   内层 BottomSheet 不再单独接收窗口返回，避免同次 Escape 同时收起与隐藏。展开且有 partial 时先收起，其余可见状态请求隐藏。
   IsOpen 对应是否保留上游 composition：程序 HideAsync 和 DismissRequested 均不擅自写回它，应用在关闭通知中设 false。
   首次出现 expanded 锚点后在下一帧调用 ShowAsync；已恢复的可见目标保留，随后程序隐藏不会重新触发自动显示。
-  状态替换、模板替换和卸载结束本次呈现及动画；owner 动画作用域重建时重新连接呈现与遮罩。
+  状态替换、模板替换和卸载结束本次呈现及动画。本轮授权按真实挂载管理状态动效和遮罩。
+  旧实现在 owner 动画作用域重建时关闭并重开窗口以重绑动画，导致 `IsOpen` 未变而
+  `IsPresented` 连续变化两次，内容也会误卸载。现在保留本次呈现、内容和正在进行的动效。
+  应用可监听 `IsOpen` 判断打开请求，需要重新呈现时显式关闭再打开。回退可恢复重建时关闭再异步打开。
   模板完成 attach/detach 后再将内容移入 Popup。
 - 模态内容预消费的 top inset 是 offset 物理像素取整数，再与祖先已消费值逐侧取最大；默认 TonalElevation 为 0。
   固定版 ModalBottomSheet 将正文与遮罩设为同一遍历组，Scrim 的 traversalIndex 为 1。原模板按绘制顺序声明，导致 ControlAutomationPeer 先读关闭动作。本轮授权下将 PART_Scrim 声明在正文后，ZIndex=-1 保持其绘制及命中位置。自定义模板可按此顺序迁移，恢复原声明顺序和默认 ZIndex 即可回退。见 SheetPrecedesScrimInAutomationWhileTheScrimStaysBehindForInput。

@@ -139,7 +139,7 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
         if (!this.IsAttachedToVisualTree() || _attachedState == State) return;
         if (_attachedState is { } old) { old.PropertyChanged -= StateChanged; old.Detach(this); }
         ReleaseBackProgress();
-        _effects?.Dispose(); _effects = AnimationScope.Get(this).CreateChild("Bottom sheet effects");
+        _effects?.Dispose(); _effects = AnimationScope.CreateAttachment(this, "Bottom sheet effects");
         State.Attach(this); _attachedState = State; State.PropertyChanged += StateChanged;
         _layout?.InvalidateArrange();
     }

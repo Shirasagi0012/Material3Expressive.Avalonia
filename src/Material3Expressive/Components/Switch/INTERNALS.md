@@ -127,3 +127,7 @@ SwitchTrack 与 SwitchThumbLayout 复用实际绘制、FastSpatial、按压 Snap
 
 SwitchDisplayTests 验证父级点击、无交互最小槽/ToggleProvider、紧约束、内容尺寸、共享源、换源、
 禁用、重挂及卸载。双端 selection-display 补充静态、图标、RTL、约束、切换/反向、无输入与共享按压。
+
+指示部件的动画随[当前挂载](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)创建。
+同一轮移到另一个容器，旧父级的延迟清理不会取消新挂载的动画。
+`SelectionDisplayTests.SelectionStillAnimatesAfterMovingToAnotherScope` 同时检查中间值、终点和离树后的帧等待。

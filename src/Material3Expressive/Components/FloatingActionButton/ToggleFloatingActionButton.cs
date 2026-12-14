@@ -87,7 +87,7 @@ public class ToggleFloatingActionButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Toggle FAB");
+        _attachScope = AnimationScope.CreateAttachment(this, "Toggle FAB");
         StartMotion();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

@@ -96,7 +96,7 @@ internal sealed class AppBarTopChrome : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("Top app bar");
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "Top app bar");
         _drag = new AppBarDirectDrag(
             this,
             () => Owner.ScrollBehavior is { IsPinned: false } behavior ? behavior.State : null,

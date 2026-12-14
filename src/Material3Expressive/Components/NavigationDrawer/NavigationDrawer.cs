@@ -72,7 +72,7 @@ public abstract class NavigationDrawer : ContentControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _effects = AnimationScope.Get(this).CreateChild("Drawer effects");
+        _effects = AnimationScope.CreateAttachment(this, "Drawer effects");
         AttachState();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

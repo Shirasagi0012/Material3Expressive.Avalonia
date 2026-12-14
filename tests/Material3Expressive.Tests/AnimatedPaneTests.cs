@@ -138,15 +138,18 @@ public class AnimatedPaneTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ValueDrivenScaffoldRetainsExitingContentUntilTheLastFrame()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ValueDrivenScaffoldRetainsExitingContentUntilTheLastFrame(bool move)
     {
         using var clock = new MotionTestClockScope();
         var list = new AnimatedPane { Child = new Border() };
         var detail = new AnimatedPane { Child = new Border() };
         var initial = ThreePaneScaffoldValue.Calculate(PaneScaffoldDirective.Default, ThreePaneAdaptStrategies.ListDetail, Role.Secondary);
         var layout = new ListDetailPaneScaffold { ListPane = list, DetailPane = detail, Value = initial };
-        var window = DialogTests.Show(layout);
+        if (move) layout.Height = 300; // Match the window inside the move helper's vertical stack.
+        var window = move ? clock.ShowAfterMove(layout) : DialogTests.Show(layout);
         try
         {
             layout.Value = ThreePaneScaffoldValue.Calculate(layout.Directive, ThreePaneAdaptStrategies.ListDetail, Role.Primary);

@@ -55,7 +55,7 @@ public abstract partial class DrawerSheet
         if (_edgeMatches && _backX != 0)
         {
             _backAnimation?.Dispose();
-            var scope = _backAnimation = AnimationScope.Get(this).CreateChild("Drawer back stretch");
+            var scope = _backAnimation = AnimationScope.CreateAttachment(this, "Drawer back stretch");
             var animation = new AnimationState<float>(new FloatConverter(), _backX);
             _ = scope.Launch(async ct =>
             {

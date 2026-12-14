@@ -188,6 +188,16 @@ Avalonia Window 默认提供 OnSurface；用例在未指定 AmbientColor 时给 
 
 `icon-button` 的 content-ink 用例对照运行中替换、禁用及清除 Foreground，分别采集修改当帧与下一帧。`icon-button-source` 对照换源、取消和形状重建后的呈现；字体图标与 OS 辅助技术需另行验证。
 
+### 原生颜色刷新的事件帧（本轮授权复核）
+
+两份固定 `IconButton.kt` 在组合时读取可用状态、容器与内容色。Avalonia 的主题属性、外部可变画刷和伪类同步更新，
+`IconButtonAmbientTests.FeedbackInkTracksItsLiveColorProviderThroughInputDisableAndReparent` 也直接读取更新后的反馈色。
+保留这一契约，避免短暂遮盖调用方设置或在已禁用时仍显示可按压的原生控件。
+对同一时刻尚未送帧的桌面参考，`content-ink` 修改、清除或禁用时可读到旧色。Filled、Vibrant Standard
+的后续 192、336、416、576 和 800 ms 样本均在原容差内。最后两处原有的错误悬停已修复。
+`icon-button-source.filled.fixed.disable` 的两处即时变化也在下一帧恢复一致。
+这不改变应用接口。需要比较组合结果时，应同时保留即时与送帧后的两个读数。
+
 ## 外部交互源与形变生命周期
 
 `InteractionSource` 为空时使用每实例内部源。原生 Button 拥有激活；源负责观察和反馈，不写 IsChecked。

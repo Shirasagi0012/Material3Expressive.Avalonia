@@ -315,6 +315,10 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 固定两端的 FAB、Button、Card 和 Chip 在组合中读取高度，然后由 effect 提交目标。`BindFrameCommittedValue` 在根帧末队列捕获本批显示值，`ScheduleFrameCommit` 随后执行配置 effect。effect 可以立即改变运行时值，呈现值进入下一批。普通读取采样值的绘制路径继续使用 `BindAnimatedValue`。
 
+本轮授权明确同一时钟、同一阶段、同批 effect 的登记顺序。固定两端的
+`RememberEventDispatcher` 按加入顺序分发 side effect。本地曾用集合去重，撤销首项后复用空位，会让换源后登记的悬停先于换源执行，丢失输入。
+改为有序去重，取消中间项需要移动后续项。跨时钟不承诺顺序。回退时先将有依赖的操作合并到同一回调，或等下个已提交帧再发送输入，再恢复旧集合。
+
 首值立即呈现，重入留到下一批。释放作用域或句柄撤销待提交项并恢复底层属性。单个投影失败只撤销该项并报告错误，同批其余绑定和 effect 继续。提交时机独立于布局和渲染完成。
 
 各组件保留高度目标的选择与取消顺序。Button 取消并等待旧 effect，Card 由目标高度反推状态，Chip 成功完成后更新 lastInteraction。公开 double 配置在组件内按 Float Dp 求值。FAB 的换源时序见[组件内部说明](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md)。绑定顺序、重入、取消和异常见[帧提交测试](../modules/ComposeAnimation/ComposeAnimation.Test/FrameCommittedBindingTest.cs)。
@@ -867,3 +871,23 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 固定两端的 `Card.kt`、`Chip.kt` 只将按压、聚焦、悬停、控件拖动计入高度，`Button.kt` 不观察拖动，`Slider.kt` 的拇指不观察悬停。`Label.kt` 不观察聚焦。按压布尔值仍按 `PressInteraction.kt` 对每条事件重新求值，换源时的记忆归各调用方。
 
 共享事件只按开始对象的身份配对，每次结束移除一个实例，保留重叠顺序。文本拖入和离开仍发给订阅者，不会打断这些反馈。现有发布者无须改动。需要驱动控件拖动时发出 `DragStart` 及其 `DragStop` 或 `DragCancel`。回退到旧版本时将文本拖放与控件反馈分配给不同来源。回归入口为 `SharedSource_DragOrderingAndSourceReplacement_PreserveElevationWithoutActivation`、`ExternalSource_OrdersOverlappingInteractions_AndPreservesCollectorAcrossReplacement` 和 `ThumbDoesNotRetainDropTargetsOrHoverAsActiveStarts`。
+
+## 77. 随视觉挂载存活的动画（本轮授权）
+
+原先 `Get(owner).CreateChild()` 的好处是父作用域结束时自动回收所有工作。但视觉树移动时，
+旧作用域按约定延迟到帧前重建。已在新容器创建的动效也会被一起结束。移走 Card 后卸掉旧容器，
+再悬停会访问已释放的子作用域。Chip 的阴影也可能丢失。普通子任务仍需要这种随父级取消的规则。
+
+每次挂载重新建立的动画用 [AnimationScope.CreateAttachment](../modules/ComposeAnimation/docs/usage/animation-scope.md#一次视觉挂载本轮授权)。
+该子作用域在离树、显式释放或关窗时结束。清理旧祖先时按每个控件的实际挂载位置确认归属，
+在同一时钟内暂时交给目标窗口，控件作用域重建后重新继承其策略。窗口之间移动只在新挂载创建新任务。
+挂载时遇到尚未排空的父链，先跳过即将被替换的部分。加载指示器在启动时读取无限动画策略，
+旧策略一旦跳过启动，事后重建作用域也无法让指示器转动。普通 `Get` 和旧任务仍按原顺序排空。
+需要等待坐标稳定、恢复旧值或重新采样的宿主继续使用原有作用域和重建通知。
+
+仅提交一次、属于当前挂载的操作用 `visual.ScheduleFrameCommit(...)`。
+在宿主重建通知里分头排队会破坏原登记顺序，也可能遗失等待中的输入。控件重载使用当前窗口的同一队列，
+离树即撤销。模板、分支或交互源提前失效时仍由调用方撤销。作用域重载保留随作用域结束的规则。
+回退时恢复普通子作用域，在各宿主的 `ScopeChanged` 中重建动效并补交待处理的操作。
+验证见 [AnimationScopeRebuildTest](../modules/ComposeAnimation/ComposeAnimation.Test/AnimationScopeRebuildTest.cs)
+与 [FrameInteractionSourceTests](../tests/Material3Expressive.Tests/FrameInteractionSourceTests.cs)。

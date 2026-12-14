@@ -42,7 +42,7 @@ internal sealed class ScrollBarThumb : Border
             _thumb.DragStarted += DragStarted;
             _thumb.DragCompleted += DragCompleted;
         }
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("ScrollBar thumb");
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "ScrollBar thumb");
         _brush.Color = ColorTarget;
         _color = new Animatable<Color>(new ColorConverter(), ColorTarget, default);
         motion.SubscribeValue(_color, value => _brush.Color = value);

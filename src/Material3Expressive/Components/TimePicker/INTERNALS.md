@@ -54,11 +54,13 @@ TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseP
 旧测试把 Invoke 和指针到达合并为一个断言，现分别检查旧刻度、新刻度与首帧。需要回退时，
 将键盘和辅助技术路径换回 `SnapToAsync` 并在更新字段描述时同时呈现数字。
 
-控件通过 `AnimationScope.Get` 取得框架管理的作用域，在独立子作用域中运行、订阅角度和等待切到分钟；运行显式传入作用域。
-分离视觉树时只释放自己的子作用域，立即取消表盘工作；重新附着从当前选中时间建立角度状态。
-祖先作用域重建时通过 `ScopeChanged` 重建子作用域及订阅，从保留的角度重新运行到当前目标。
-重建时子作用域取消旧的 ScheduleFrameCommit，按最新字段重新安排指针旋转。交叉淡入淡出由 Crossfade 自己恢复。
-回归覆盖字段提交前显式结束作用域，以及随后重挂载。此手动恢复不承诺内置动画宿主的速度及帧基准恢复。
+本轮授权按[挂载生命周期](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)管理表盘工作。
+原先重建作用域时从保留的角度重新启动，虽能到达目标，下一帧却落后于未中断的表盘。
+`AnimationScope.CreateAttachment` 在表盘仍挂载时保留动画、角度订阅、字段提交和自动切换分钟的等待。
+分离视觉树立即取消工作，重新附着从当前选中时间建立角度状态。交叉淡入淡出由 Crossfade 自己恢复。
+回归覆盖字段提交前和旋转中显式结束祖先作用域，与同一时钟的另一只表盘对照中间角度。
+如需回退，可恢复 `ScopeChanged` 重绑并按当前目标重新启动。
+
 `ClockFace.Keyboard.cs` 对照 `ClockText` / `ClockFace`：选择器激活后，只有当前钟面的标签可聚焦，
 初始焦点在选中刻度；方向键按外圈、内圈的顺序循环，仅移动焦点。Enter/Space KeyUp 用 SnapSpec 语义确认，
 不触发自动切到分钟。Avalonia 选择器在 KeyDown 激活并转移焦点；新刻度不消费该次 KeyUp 作为第二次激活，
@@ -78,8 +80,7 @@ TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseP
 验证资源更新和选择提交前后的真实画笔、描边。原生日期时间选择器的共享主题保持不变。
 
 角度动画接入已有 `MutatorMutex`：程序/字段切换动画是 PreventUserInput，指针、键盘和辅助技术确认是 UserInput，
-低优先级确认在动画期间被拒绝，不排队。作用域重建后取消的动画即使 TargetValue 未变仍从当前位置恢复，
-不能把 isUpdated 的短路直接用于框架作用域重建。
+低优先级确认在动画期间被拒绝，不排队。
 
 `ClockFace.Labels.cs` 由 `Crossfade.TargetContent` 提交表盘，使用 DefaultEffects 的 Float 进度。指针旋转使用 DefaultSpatial。
 本轮授权移除单独的父 Transition 和取消循环。旧逻辑延后动画却提前更改节点，反向选择小时的事件当帧出现 48 个标签，固定 Core 仍为 24 个。
@@ -117,7 +118,7 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 拖动拒绝低优先级定位；小时程序定位会终止可中断的惯性，分钟惯性仍继续。程序定位到当前时间不安排冗余回写。
 12 小时字段选项 0..11 映射显示 1..12；写回时 `(option + 1) % 12` 再加当前时段。
 数字列始终 LTR，外层时段沿用容器方向。字段名称与目标页的本地化小时/分钟后缀通过既有自动化接口提供。
-卸载和重建取消待提交同步，重新挂载从当前时间同步；可见页面的两条 AfterFrame AnimatedState 由 ScrollFieldNumber 管理。
+卸载或替换滚轮时取消待提交同步。仅重建动画作用域时保留原提交顺序。重新挂载从当前时间同步。可见页面的两条 AfterFrame AnimatedState 由 ScrollFieldNumber 管理。
 
 迁移：公开 `SelectedTime`、`Is24Hour`、尺寸 Token 和具名 `PART_HourScroll` / `PART_MinuteScroll` 保留。
 内部模板的 `TimeScrollPanel`、`DateTimePickerPanel.time-scroll > ListBoxItem` 与 `.time-scroll-surface` 已移除；

@@ -312,6 +312,27 @@ public sealed class ScrollBarTests
     }
 
     [AvaloniaFact]
+    public void ThumbAfterMove_StillAnimatesOnNativeHover()
+    {
+        using var clock = new MotionTestClockScope();
+        var bar = Bar();
+        bar.HorizontalAlignment = HorizontalAlignment.Left;
+        var window = clock.ShowAfterMove(bar);
+        try
+        {
+            var thumb = Part<ScrollBarThumb>(bar, "PART_ThumbVisual");
+            Assert.Equal(ScrollBarAppearance.GetUnhoverColor(bar), thumb.PaintedColor);
+            window.MouseMove(Center(Part<RepeatButton>(bar, "PART_PageDownButton"), window));
+            Assert.True(bar.IsPointerOver);
+            Settle(clock);
+            Assert.Equal(ScrollBarAppearance.GetHoverColor(bar), thumb.PaintedColor);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
     public void DetachDuringAnimation_CancelsAndReattachUsesCurrentState()
     {
         using var clock = new MotionTestClockScope();

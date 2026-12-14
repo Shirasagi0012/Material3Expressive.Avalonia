@@ -44,6 +44,12 @@ private void OnDismissRequested(object? sender, DismissRequestedEventArgs e)
 | ScrimBrush | 默认黑色、alpha 0.6；动画 alpha 另行叠加 |
 | Width / Height / MinWidth / MaxWidth / MinHeight / MaxHeight | 约束居中的内容区域 |
 
+本轮授权以实际 Popup 的关闭事件统一释放对话框。旧的主动关闭和关闭事件都清理，
+从 `IsPresented` 变为 false 的通知里立即重新打开会被前一次关闭覆盖。现在先释放旧内容层、动效和 Insets，
+最后通知一次。初始焦点回调中撤回打开请求则不发布已呈现状态。仅重建动画作用域时，入场进度和退出快照继续到完成。
+应用可直接在关闭通知中重新打开，无需等待一次 Dispatcher 投递。若回退到旧实现，要保留延后重开的应用代码。
+[定向回归](../../../../tests/Material3Expressive.Tests/DialogTests.cs)同时覆盖有无过渡、通知中卸载和中途重建。
+
 普通非模态浮层继续由组件直接持有 Avalonia `Popup`，设置 `ShouldUseOverlayLayer = true`、
 `PlacementTarget`、`Child`，使用 `Open()` / `Close()`；没有新增公开 Popup 包装或中央服务。
 Popup 声明须接入所属控件的逻辑树与可视树，以保留资源继承、键盘路由和卸载生命周期。
@@ -136,6 +142,11 @@ if (OverlayBackGesture.TryBegin(window, out var gesture))
 ```
 
 若平台无法确认保护，弹层保持隐藏，`IsPresented` 为 false，`IsCaptureBlocked` 为 true，原 `IsOpen` 请求仍属于应用。可在界面上提示用户，关闭请求，修复宿主后重新打开。运行中启用失败也会立即移除弹层。启用前已显示的内容无法追溯保护。
+
+初次聚焦发生在 `IsPresented` 通知前。旧实现用该属性判断是否检查新请求，错过了这段时间。
+本轮授权改为检查已打开的底层弹层，拒绝时不再发布可见或启动动效。菜单也会在呈现通知和聚焦后复查同次挂载。
+应在打开前设置保护需求。若回退这项时序修复，只在打开前设置，保留默认拒绝和禁止截图的路径。
+见[窗口保护回归](../../../../tests/Material3Expressive.Tests/WindowCaptureProtectionTests.cs)。
 
 需要在创建敏感内容前检查时，可在 UI 线程对已取得原生句柄的窗口调用以下方法。
 

@@ -64,7 +64,7 @@ public class DropdownMenuGroup : ItemsControl
         Initialize();
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    { base.OnAttachedToVisualTree(e); _attachScope = AnimationScope.Get(this).CreateChild("Menu group"); ConnectSource(); Initialize(); }
+    { base.OnAttachedToVisualTree(e); _attachScope = AnimationScope.CreateAttachment(this, "Menu group"); ConnectSource(); Initialize(); }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         EndNativeHover();

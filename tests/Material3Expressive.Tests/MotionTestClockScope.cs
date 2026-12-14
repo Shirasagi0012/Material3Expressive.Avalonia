@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.TestSupport;
+using Xunit;
 
 namespace Material3Expressive.Tests;
 
@@ -44,6 +45,25 @@ internal sealed class MotionTestClockScope : IDisposable
     {
         if (_failures.TryDequeue(out var failure))
             failure.Throw();
+    }
+
+    // Move a mounted control between two different scope owners without
+    // allowing a frame or the fallback drain to run in between.
+    internal MotionTestWindow ShowAfterMove(Control control, Action? beforeDrain = null)
+    {
+        var left = new Grid { Children = { control } };
+        var right = new Grid();
+        var window = DialogTests.Show(new StackPanel { Children = { left, right } });
+        var initial = AnimationScope.Get(control);
+        _ = AnimationScope.Get(right);
+        AdvanceBy(TimeSpan.FromMilliseconds(16));
+        left.Children.Remove(control);
+        right.Children.Add(control);
+        window.UpdateLayout();
+        beforeDrain?.Invoke();
+        AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Assert.NotSame(initial, AnimationScope.Get(control));
+        return window;
     }
 
     internal void SendFrame(TimeSpan timestamp)

@@ -29,7 +29,7 @@ public sealed class PullToRefreshScrollBehavior
     {
         if (_owner is not null) throw new InvalidOperationException("A pull-to-refresh scroll behavior can have only one mounted owner.");
         _owner = owner;
-        _scope = AnimationScope.Get(owner.Control).CreateChild("Pull-to-refresh scroll");
+        _scope = AnimationScope.CreateAttachment(owner.Control, "Pull-to-refresh scroll");
         var generation = ++_generation;
         var state = owner.EffectiveState;
         _ = _scope.Launch(async ct =>
@@ -60,7 +60,7 @@ public sealed class PullToRefreshScrollBehavior
         var pending = _updatePending;
         var generation = ++_generation;
         var previous = _scope;
-        _scope = AnimationScope.Get(owner.Control).CreateChild("Pull-to-refresh scroll");
+        _scope = AnimationScope.CreateAttachment(owner.Control, "Pull-to-refresh scroll");
         _updatePending = false;
         previous?.Dispose();
         if (generation == _generation && pending) RefreshingChanged();

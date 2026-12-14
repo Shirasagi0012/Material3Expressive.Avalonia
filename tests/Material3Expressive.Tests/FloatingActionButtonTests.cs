@@ -110,14 +110,16 @@ public class FloatingActionButtonTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void Extended_RtlInterruptionClipsFromThePhysicalLeftOnlyDuringTransition()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Extended_RtlInterruptionClipsFromThePhysicalLeftOnlyDuringTransition(bool move)
     {
         using var clock = new MotionTestClockScope();
         var label = new Border { Width = 48, Height = 16 };
         var fab = new ExtendedFloatingActionButton { FlowDirection = FlowDirection.RightToLeft,
             Icon = new Border { Width = 24, Height = 24 }, Content = label };
-        var window = Show(fab);
+        var window = move ? clock.ShowAfterMove(fab) : Show(fab);
         try
         {
             var clip = Assert.Single(fab.GetVisualDescendants().OfType<FabLabelClip>());

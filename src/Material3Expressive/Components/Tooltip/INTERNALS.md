@@ -63,6 +63,8 @@ Automation Invoke 表达锚点的长按显示，提示提供 ToolTip / Assertive
 
 `IsVisible = CurrentState || TargetState`，退出期间保留 Popup，Transition 真正完成后移除。
 更换状态或卸载取消旧等待、输入、帧与动画作用域，不影响其他 Box。
+本轮授权让当前挂载的 Box 持有状态作用域。之前祖先作用域结束会取消退出过渡，提示框在关闭后仍可见。
+`DismissRetainsPopupUntilExit_AndDetachCancelsFrameWaiters` 先在退出前重建作用域，再检查重新显示和卸载。
 缩放目标在 0.8/1 之间，使用 SpatialFast；透明度目标在 0/1 之间，使用 EffectsFast。
 规格通过主题绑定保持动态系统 Motion 引用，Float 可见阈值为 .01。
 缩放和透明度作用于同一容器，父级开启整层透明度合成；局部解除 Popup 宿主裁剪以保留

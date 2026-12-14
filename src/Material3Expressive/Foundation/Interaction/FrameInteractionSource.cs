@@ -46,7 +46,8 @@ internal sealed class FrameInteractionSource(Control owner, StyledProperty<Mater
             _pending = null;
             return;
         }
-        _pending ??= AnimationScope.Get(owner).ScheduleFrameCommit(Commit);
+        if (TopLevel.GetTopLevel(owner) is not null)
+            _pending ??= owner.ScheduleFrameCommit(Commit);
     }
 
     private void Commit()

@@ -53,6 +53,31 @@ AnimationScope.AddScopeChangedHandler(button, (_, e) =>
 
 `Animatable`、`Transition`、`InfiniteTransition` 只是状态，不持有时钟、生命周期或 Scope（D19）。每次运行在调用处指定 Scope：`AnimateToAsync(scope, …)`、`AnimateDecayAsync(scope, …)`、`RunAsync(scope, …)`、`SeekableTransitionState.AnimateToAsync(scope, …)`；Scope 提供帧、生命周期和时长倍率。Scope 结束时其中的运行被取消，之后在该 Scope 上启动运行会抛 `ObjectDisposedException`；状态对象本身不受影响，可以在新 Scope 中从停下的值继续。不带 Scope 的成员（`SnapToAsync`、`UpdateTarget`、`Stop` 等）只在对象自身 `Dispose` 之后抛错。同一对象的第二次运行接管第一次：旧运行的清理完成后新运行才采样。
 
+### 一次视觉挂载（本轮授权）
+
+若控件在每次进入视觉树时重新创建动效，离开时立即停掉，用 `CreateAttachment`。
+移动到另一个容器时，旧的挂载在卸载事件结束，新挂载跟随目标窗口的时钟。
+这也适用于目标窗口已经接收控件、旧窗口还没有排空的情况。
+第一次启动就读取目标父级的倍率与无限动画策略，避免旧父级禁止播放时新动效永远无法启动。
+普通 `Get` 在帧前排空前仍返回原作用域。
+
+```csharp
+// 在挂载回调里创建，字段类型为 AnimationChildScope?
+_motion = AnimationScope.CreateAttachment(this, "Card");
+// 在卸载回调里清除引用。也可在模板被替换时提前释放。
+_motion?.Dispose();
+_motion = null;
+```
+
+以前在挂载回调调用 `Get(this).CreateChild()`，同一轮移动后仍可取得即将结束的旧作用域。
+旧作用域在帧前重建时会连同刚创建的子作用域一起清理。现在，挂载未结束时，重建保留
+当前挂载的任务、提交与绑定。新宿主作用域安装后，挂载继承其时长倍率和无限动画策略。
+离树前启动的旧挂载任务不会恢复，跨窗口也不转移已有帧等待者。
+
+已有 `Get`、`CreateChild` 和 `ScopeChanged` 契约保持不变。需要在移动时重新测量、
+从旧状态恢复，或明确要求随父级重建而结束的调用方继续使用这些入口。
+旧版本要覆盖相同场景，需在 `ScopeChanged` 里按当前挂载重新创建绑定并提交尚未处理的目标。
+
 ## 消费动画值后提交新目标
 
 当一个动画的采样结果驱动另一个动画目标时，可在拥有的 `AnimationScope` 上使用：
@@ -103,8 +128,22 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 这保留 FAB 的 `shadowElevation(...).value` / `LaunchedEffect.updateElevation` 顺序，
 没有给动画补帧或改写时间。两入口共用 AnimatedState 的根级帧末队列，重入加入下一批；
 返回的 IDisposable 可取消尚未执行的 effect 或解除绑定，Scope 结束自动清理并恢复底层属性值。
-一个 effect 一次执行；配置合并和运行取消仍由组件负责。effect 异常通过 AnimationFailed 报告。
+同一时钟、同一阶段、同一批次的 effect 按登记顺序执行，子 Scope 也在这一顺序内。取消早先的
+effect 不会让后加入的 effect 提前。重复登记同一个绑定时，在它第一次登记的位置读取最新值。
+一个 effect 一次执行。配置合并和运行取消仍由组件负责。effect 异常通过 AnimationFailed 报告。
 后续投影异常仅释放该绑定、恢复底层属性值并报告，不取消同批其他绑定或 effect；初次投影异常在调用处抛出。
+
+只需提交一次、且工作属于当前视觉挂载时，直接使用 `Visual` 重载（本轮授权）。
+
+```csharp
+var pending = button.ScheduleFrameCommit(ApplyColor);
+```
+
+控件须在窗口内。它与作用域重载使用同一批次和顺序，不会为控件创建作用域。
+控件离树、关窗或释放 `pending` 都会撤销尚未执行的操作。
+旧的 `AnimationScope.Get(button).ScheduleFrameCommit(...)` 会在作用域重建时取消操作。
+换成控件重载后，无需监听 `ScopeChanged` 再排队，原来的登记位置也会保留。
+组件卸载时仍需清空保存句柄的字段，避免重挂时误判任务还在等待。
 
 此能力不模拟完整重组，也不是渲染屏障。直接在 draw 阶段读取动画的消费者继续用
 `BindAnimatedValue`；不要统一延后所有动画输出。现有入口与行为保持兼容。

@@ -116,7 +116,7 @@ public class SwipeToDismissBox : ContentControl
         _dismissGeneration++;
         if (_attachedState is { } old) { old.PropertyChanged -= StateChanged; old.Detach(this); }
         _effects?.Dispose();
-        _effects = AnimationScope.Get(this).CreateChild("Swipe to dismiss effects");
+        _effects = AnimationScope.CreateAttachment(this, "Swipe to dismiss effects");
         _attachedState = State;
         State.Attach(this);
         State.PropertyChanged += StateChanged;

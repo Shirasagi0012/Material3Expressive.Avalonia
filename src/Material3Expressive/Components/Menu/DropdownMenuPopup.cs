@@ -131,7 +131,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Dropdown menu");
+        _attachScope = AnimationScope.CreateAttachment(this, "Dropdown menu");
         Dispatcher.UIThread.Post(() => { if (this.IsAttachedToVisualTree()) { ApplyTemplate(); UpdatePresentation(); } });
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -262,15 +262,19 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
         _insets = new PlatformWindowInsets(_topLevel, () => UpdatePosition(true));
         ConfigureViewport(AnchorBounds());
         _popup.Open();
+        if (motion != _presentationScope) return;
         // Popup.Show attaches the host immediately, but during Window's initial layout
         // its template may not have attached Child yet. Find the host by the logical
         // parent assigned by Popup.Open, rather than walking Child's visual ancestors.
         _host = _topLevel.GetVisualDescendants().OfType<OverlayPopupHost>()
             .Single(h => ReferenceEquals(h.Parent, _popup));
         IsPresented = _popup.IsOpen;
+        // The notification may unmount the popup or require protection that the host denies.
+        if (motion != _presentationScope) return;
         UpdateInputShield();
         UpdatePosition(true);
         if (IsPopupFocusable) _presentation.Focus();
+        if (motion != _presentationScope) return;
         var transition = _transition;
         _ = motion.Launch(ct => transition.RunAsync(motion, ct), "Dropdown appearance");
     }

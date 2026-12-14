@@ -53,8 +53,7 @@ public abstract partial class ThreePaneScaffold
     private void CommitRequestedValue()
     {
         if (_pendingValue is not null || (_implicitState is null && _plainValue is null) || LayoutValue == RequestedValue) return;
-        var scope = AnimationScope.Get(this);
-        _pendingValue = scope.ScheduleFrameCommit(() =>
+        _pendingValue = this.ScheduleFrameCommit(() =>
         {
             _pendingValue = null;
             var target = RequestedValue;
@@ -68,7 +67,7 @@ public abstract partial class ThreePaneScaffold
         // changes distinct without constructing a transition for plain slots.
         void ComposeLayout(ThreePaneScaffoldValue value)
         {
-            _pendingValue = scope.ScheduleFrameCommit(() =>
+            _pendingValue = this.ScheduleFrameCommit(() =>
             {
                 _pendingValue = null;
                 _plainValue = value;
@@ -123,7 +122,7 @@ public abstract partial class ThreePaneScaffold
         if (state is null) return;
         state.Attach(this);
         state.PropertyChanged += StateChanged;
-        _backScope = AnimationScope.Get(this).CreateChild("Predictive back scale");
+        _backScope = AnimationScope.CreateAttachment(this, "Predictive back scale");
         var scale = _backScale = new(new FloatConverter(), 1f);
         scale.PropertyChanged += (_, _) => _scale.ScaleX = _scale.ScaleY = scale.Value;
         _scale.ScaleX = _scale.ScaleY = 1;
