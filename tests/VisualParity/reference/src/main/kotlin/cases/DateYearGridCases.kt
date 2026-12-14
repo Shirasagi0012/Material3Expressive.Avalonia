@@ -22,12 +22,8 @@ import kotlinx.serialization.Serializable
 class DateYearGridCases {
     @ParityScenario("years")
     suspend fun capture(writer: CaptureWriter) {
-        val previous = Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.US)
+        withReferenceLocale(Locale.US) {
             captureYears(writer)
-        } finally {
-            Locale.setDefault(previous)
         }
     }
 

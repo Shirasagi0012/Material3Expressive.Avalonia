@@ -23,9 +23,7 @@ class DateCellColorCases {
     @ParityScenario("colors")
     suspend fun capture(writer: CaptureWriter) {
         val kind = writer.readConfig<DateCellColorConfig>().kind
-        val previousLocale = Locale.getDefault()
-        Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val first = LocalDate.of(2024, 2, 10)
             fun millis(date: LocalDate) = date.toEpochDay() * 86400000
             val single = DatePickerState(locale = Locale.US, initialDisplayedMonthMillis = millis(first), yearRange = 2020..2029)
@@ -95,6 +93,6 @@ class DateCellColorCases {
                     if (t in listOf(1216000L, 1232000L, 1264000L, 1296000L, 1328000L, 1408000L, 1936000L)) sample("frame-$t")
                 }
             }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

@@ -23,9 +23,7 @@ class DateRangeNavigationCases {
         val c=writer.readConfig<DateRangeNavigationConfig>()
         // CalendarModel uses state.locale; Material action strings use the platform
         // locale. Supply the same requested language to both and restore the JVM host.
-        val previousLocale=Locale.getDefault()
-        Locale.setDefault(Locale.forLanguageTag(c.culture))
-        try {
+        withReferenceLocale(Locale.forLanguageTag(c.culture)) {
         fun millis(month:Int)=LocalDate.of(2024,month,1).toEpochDay()*86400000
         val state=DateRangePickerState(locale=Locale.forLanguageTag(c.culture), initialSelectedStartDateMillis=1707523200000L,
             initialSelectedEndDateMillis=1708387200000L,initialDisplayedMonthMillis=millis(c.month),yearRange=2024..2024)
@@ -74,6 +72,6 @@ class DateRangeNavigationCases {
             host.draw();host.frame(1200000);host.frame(1216000);sample("external-month")
             action(1400000,false)
         }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

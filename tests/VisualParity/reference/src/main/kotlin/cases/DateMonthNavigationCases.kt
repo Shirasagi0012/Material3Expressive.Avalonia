@@ -23,9 +23,7 @@ class DateMonthNavigationCases {
     suspend fun capture(writer: CaptureWriter) {
         val config = writer.readConfig<DateMonthNavigationConfig>()
         val rtl = config.rtl
-        val previousLocale = Locale.getDefault()
-        Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val state = DatePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L, yearRange = 2020..2029)
             val probe = Probe()
             ComposeHost(writer, config.width + 40, 560).use { host ->
@@ -89,6 +87,6 @@ class DateMonthNavigationCases {
                     }
                 }
             }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

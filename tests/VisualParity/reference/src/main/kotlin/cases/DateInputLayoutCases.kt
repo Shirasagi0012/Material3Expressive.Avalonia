@@ -25,10 +25,8 @@ class DateInputLayoutCases {
     @ParityScenario("layout")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<DateInputLayoutConfig>()
-        val previous = Locale.getDefault()
         val locale = Locale.forLanguageTag(c.culture)
-        Locale.setDefault(locale)
-        try {
+        withReferenceLocale(locale) {
             val single = DatePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val range = DateRangePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val probe = Probe()
@@ -132,6 +130,6 @@ class DateInputLayoutCases {
                     writer.submit(host.snapshot(id, id, points))
                 }
             }
-        } finally { Locale.setDefault(previous) }
+        }
     }
 }

@@ -24,9 +24,7 @@ class AppBarOverflowIndicatorCases {
 
     private suspend fun capture(writer:CaptureWriter,dynamic:Boolean) {
         val config=writer.readConfig<AppBarOverflowIndicatorConfig>()
-        val previousLocale=java.util.Locale.getDefault()
-        try {
-        java.util.Locale.setDefault(java.util.Locale.forLanguageTag(config.culture))
+        withReferenceLocale(java.util.Locale.forLanguageTag(config.culture)) {
         ComposeHost(writer,240,160).use {host ->
             val original=AppBarMenuState()
             var state by mutableStateOf(original)
@@ -124,6 +122,6 @@ class AppBarOverflowIndicatorCases {
                 }
             }
         }
-        } finally { java.util.Locale.setDefault(previousLocale) }
+        }
     }
 }

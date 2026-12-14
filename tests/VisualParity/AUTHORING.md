@@ -61,6 +61,9 @@ Compose 场景按同一节奏补帧时，在场景开始处创建一次 `val fra
 
 涉及真实本地化文本时，应在元数据中显式指定语言/地区和字体，并在用例退出时恢复进程语言。
 不能把 JVM 默认语言与 .NET CurrentUICulture 当作天然相同，也不能用主字体哈希代替实际角色的字体配置。
+需要改变 JVM 语言时用 `withReferenceLocale(Locale.forLanguageTag(c.culture)) { … }` 包住采集。
+传入 `null` 保留进入时的环境。即使用例中途切换语言或抛错，退出时也会分别恢复默认值、界面语言和格式地区。
+这个入口仅用于参考进程内串行执行的场景，并行采集按进程隔离。
 TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别比较。读数应保留同一输入下的字体回退、行高和图像差异。
 
 用例分为静态和动态两类，组件用例 ID 分别采用 `<component>.static.*` 和

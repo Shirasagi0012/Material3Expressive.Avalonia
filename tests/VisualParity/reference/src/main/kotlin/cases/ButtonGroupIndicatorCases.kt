@@ -24,9 +24,7 @@ class ButtonGroupIndicatorCases {
     @ParityScenario("interaction")
     suspend fun capture(writer: CaptureWriter) {
         val config = writer.readConfig<ButtonGroupIndicatorConfig>()
-        val previous = Locale.getDefault()
-        Locale.setDefault(Locale.forLanguageTag(config.culture))
-        try {
+        withReferenceLocale(Locale.forLanguageTag(config.culture)) {
             ComposeHost(writer, 200, 144).use { host ->
                 val state = ButtonGroupMenuState()
                 val probe = Probe()
@@ -66,6 +64,6 @@ class ButtonGroupIndicatorCases {
                                 flag("showing", state.isShowing, definition = "button-group.menu.showing")))))
                 }
             }
-        } finally { Locale.setDefault(previous) }
+        }
     }
 }

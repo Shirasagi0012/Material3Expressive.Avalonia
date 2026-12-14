@@ -21,9 +21,7 @@ class SheetDragHandleCases {
     @ParityScenario("grip")
     suspend fun capture(writer: CaptureWriter) {
         val config = writer.readConfig<SheetDragHandleConfig>()
-        val previous = Locale.getDefault()
-        Locale.setDefault(Locale.forLanguageTag(config.culture))
-        try {
+        withReferenceLocale(Locale.forLanguageTag(config.culture)) {
             ComposeHost(writer, 120, 100).use { host ->
                 val probe = Probe()
                 var customized by mutableStateOf(false)
@@ -62,6 +60,6 @@ class SheetDragHandleCases {
                 host.frame(32000)
                 sample("restored")
             }
-        } finally { Locale.setDefault(previous) }
+        }
     }
 }

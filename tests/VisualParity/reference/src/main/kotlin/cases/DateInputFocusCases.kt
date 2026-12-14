@@ -22,10 +22,8 @@ class DateInputFocusCases {
     @ParityScenario("focus")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<DateInputFocusConfig>()
-        val old = Locale.getDefault()
         val locale = Locale.forLanguageTag(c.culture)
-        Locale.setDefault(locale)
-        try {
+        withReferenceLocale(locale) {
             val single = DatePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val range = DateRangePickerState(locale = locale, initialDisplayedMonthMillis = 1706745600000L, initialDisplayMode = DisplayMode.Input)
             val probe = Probe()
@@ -97,6 +95,6 @@ class DateInputFocusCases {
                     ))), image = false))
                 }
             }
-        } finally { Locale.setDefault(old) }
+        }
     }
 }

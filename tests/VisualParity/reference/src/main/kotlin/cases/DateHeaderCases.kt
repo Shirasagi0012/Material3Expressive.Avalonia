@@ -22,14 +22,12 @@ import java.time.ZoneOffset
 class DateHeaderCases {
     @ParityScenario("capture") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<DateHeaderConfig>()
-        val previous=Locale.getDefault()
         var input by mutableStateOf(c.input)
         var selection by mutableStateOf(c.selection)
         var formatter by mutableStateOf<DatePickerFormatter>(Formatter("F",c.selection))
         var culture by mutableStateOf(c.culture)
         val probe=Probe()
-        try {
-            Locale.setDefault(Locale.forLanguageTag(c.culture))
+        withReferenceLocale(Locale.forLanguageTag(c.culture)) {
             ComposeHost(writer,400,200).use { host ->
                 host.mount {
                     val font=remember{CaseDefaults.font(writer)}
@@ -79,7 +77,7 @@ class DateHeaderCases {
                     }
                 }
             }
-        } finally {Locale.setDefault(previous)}
+        }
     }
     private class Formatter(val prefix:String,val selection:String):DatePickerFormatter {
         override fun formatMonthYear(monthMillis:Long?,locale:CalendarLocale):String?=null

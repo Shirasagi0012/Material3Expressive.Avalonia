@@ -22,8 +22,7 @@ import java.util.Locale
 class DateRangeKeyboardCases {
     @ParityScenario("tab") suspend fun tab(writer:CaptureWriter) {
         val c=writer.readConfig<DateRangeKeyboardConfig>()
-        val previousLocale=Locale.getDefault();Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val state=DateRangePickerState(locale=Locale.US,initialDisplayedMonthMillis=1706745600000L,yearRange=2024..2024)
             val probe=Probe();var before=false;var after=false
             ComposeHost(writer,440,780).use { host ->
@@ -71,6 +70,6 @@ class DateRangeKeyboardCases {
                 focusDate(600000);sample("date-focused");key(700000,false);sample("tab-exited")
                 focusDate(800000);key(900000,true);sample("shift-tab-exited")
             }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

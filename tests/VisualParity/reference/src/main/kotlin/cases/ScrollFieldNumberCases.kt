@@ -20,9 +20,7 @@ data class ScrollFieldNumberConfig(val locale:String="en-US",val index:Int=7,val
 class ScrollFieldNumberCases {
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter) {
         val config=writer.readConfig<ScrollFieldNumberConfig>()
-        val previous=Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.forLanguageTag(config.locale))
+        withReferenceLocale(Locale.forLanguageTag(config.locale)) {
             ComposeHost(writer,200,120).use { host ->
                 var selected by mutableStateOf(false)
                 val probe=Probe()
@@ -62,6 +60,6 @@ class ScrollFieldNumberCases {
                     if(time<=160000L || time%80000L==0L)sample("time-$time")
                 }
             }
-        } finally { Locale.setDefault(previous) }
+        }
     }
 }

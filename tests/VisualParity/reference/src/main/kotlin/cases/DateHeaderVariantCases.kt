@@ -20,9 +20,7 @@ class DateHeaderVariantCases {
     @ParityScenario("header")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<DateHeaderVariantConfig>()
-        val old = Locale.getDefault()
-        Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val single = DatePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L)
             val range = DateRangePickerState(locale = Locale.US, initialDisplayedMonthMillis = 1706745600000L)
             val probe = Probe()
@@ -76,6 +74,6 @@ class DateHeaderVariantCases {
                 for (t in 560000L..1200000L step 16000L) host.frame(t)
                 sample("input")
             }
-        } finally { Locale.setDefault(old) }
+        }
     }
 }

@@ -22,10 +22,8 @@ data class DateFormatterConfig(val range:Boolean=false,val input:Boolean=false,v
 class DateFormatterCases {
     @ParityScenario("capture") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<DateFormatterConfig>()
-        val previous=Locale.getDefault()
         val locale=Locale.forLanguageTag(c.culture)
-        Locale.setDefault(locale)
-        try {
+        withReferenceLocale(locale) {
             val start=if(c.selected)1707523200000L else null
             val end=if(c.selected)1708387200000L else null
             val mode=if(c.input)DisplayMode.Input else DisplayMode.Picker
@@ -64,7 +62,7 @@ class DateFormatterCases {
                     change(560000,"restored",Formatter("F",false))
                 }
             }
-        } finally {Locale.setDefault(previous)}
+        }
     }
     private class Formatter(val prefix:String,val empty:Boolean):DatePickerFormatter {
         override fun formatMonthYear(monthMillis:Long?,locale:CalendarLocale):String? =
