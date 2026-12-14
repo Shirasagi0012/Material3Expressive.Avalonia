@@ -437,6 +437,10 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 
 单行编辑器水平滚动。粘贴多行文本时，模型保留原文与 UTF-16 选区，显示时 LF 变为空格，CR 变为零宽字符。多行编辑器使用 Enter 插入换行。运行时切换行数会立即改变键盘与布局行为。与固定 Compose 一样，同一个编辑状态已建立的换行显示转换保留到更换编辑状态或重新挂载。Catalog 的草稿和预订编号分别演示两种配置。
 
+### 字距迁移（本轮授权）
+
+连写文字不再逐字加上 `LetterSpacing`。相邻数字仍可有字距，换行、光标与选区会随显示宽度调整。原文及保存的样式范围不变。若应用曾为阿拉伯文整段手动清零字距，可撤去覆盖后检查混排的数字和标点。需保留旧视觉时仍可单独设零。
+
 ### 独立行高迁移（本轮授权）
 
 状态式和安全字段默认沿用主题的排版角色。要像独立的 Compose `TextStyle` 一样裁掉第一行上方、末行下方的额外行距，可以调用 `MaterialText.SetStyle(field, null)` 并设置 `field.LineHeight = 24`。以 Roboto 16、4 倍缩放的单行 `ABC123` 为例，编辑行、光标和选区高度均从 24 变为 19.25 DIP，内容槽仍至少 24 DIP。此前自行补了偏移的应用可移除补偿。要恢复完整行距，使用 `MaterialText.SetStyle(field, new TextStyle { LineHeight = 24 })` 或恢复主题角色。类型位于 `Material3Expressive.Foundation.Typography`。

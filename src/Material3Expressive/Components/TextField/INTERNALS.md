@@ -375,6 +375,14 @@ SkParagraph 在尾随 LF 后复制前一行，只有两行时末行也沿用首�
 保留 [4,8) 和 [9,9)，相应双端读数差异仍见 `state-text-field.dynamic.paragraphs.*`。
 两端对齐只拉伸自动折行。任意字体后端与 NativeAOT 未经验证。
 
+### 连写与显示坐标（本轮授权）
+
+原生字距会拆开阿拉伯文。固定 Core 的 `SkikoParagraphBuilder` 将字距交给 SkParagraph，由后者在塑形后决定各段是否计入。复用 [文字控件的字距规则](../Text/INTERNALS.md#字距与段落宽度本轮授权)，每个硬换行和段落样式区间以自己的绝对 UTF-16 起点与布局属性准备字形。分行、绘制、选区和点击都从同一个缓存取运行段，缓存仅归当前布局调用所有。预编辑和输出变换之后再决定显示内容，遮蔽分支只处理投影。
+
+旧显示读数按视觉顺序拼接字形会把 `سلام 12` 的数字移到开头。按逻辑顺序保留完成变换后的显示文本，布局失效即清空。切回原生遮蔽时不允许内部诊断读数持有上一次带前缀的明文。此读数仅供控件内部及测试使用，未发现通过 UIA 或剪贴板泄露的证据。需要回退字距接入时也应保留该清空行为和保密回归。
+
+`state-text-field.dynamic.paragraphs.spacing` 覆盖正负字距、连写中的空格、数字、输出变换、第二段居中以及跨行。在前缀 `A ` 内点击时，Core 的 `GetTextLayoutResult` 返回显示偏移 1，原文偏移应为 0。保留两套读数并逐项比较。真实选择与切换遮蔽另见 `TextFieldEditingPaintTests.CursiveSpacingKeepsTheEditorAndProjectedSelectionTogether`。
+
 ### 状态字段的行数与换行显示
 
 固定 Foundation 的 TextFieldLineLimits 区分单行与多行上下限。多行默认 1 到 Int.MAX_VALUE。Avalonia 的 MaxLines 以 0 表示无限，多行滚动轴为纵向，单行为横向。编辑区边界由现有布局和 ScrollViewer 执行。桌面 Enter 在多行插入 LF。单行显示转换仅修改送入 TextLayout 的字符，将 LF 替换为空格、CR 替换为 U+FEFF，保留 UTF-16 索引、原始选区和文本。普通 TextBox 和 SecureTextField 继续走各自的原生布局或掩码显示。

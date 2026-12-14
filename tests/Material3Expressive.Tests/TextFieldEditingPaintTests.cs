@@ -16,6 +16,50 @@ namespace Material3Expressive.Tests;
 public class TextFieldEditingPaintTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CursiveSpacingKeepsTheEditorAndProjectedSelectionTogether(bool prefix)
+    {
+        using var clock = new MotionTestClockScope();
+        const string text = "سلام 12";
+        var field = new StateTextField
+        {
+            EditingState = new(text),
+            LetterSpacing = 0,
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            OutputTransformation = prefix ? b => b.Insert(0, "A ") : null,
+        };
+        var window = DialogTests.Show(field, 120, width: 320);
+        try
+        {
+            field.Focus();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var natural = presenter.TextLayout.Width;
+            foreach (var gap in new[] { .5, -.5, 0 })
+            {
+                field.LetterSpacing = gap;
+                field.EditingState.Edit(b => b.Selection = new(text.Length, 5));
+                window.UpdateLayout();
+                var layout = presenter.TextLayout;
+                Assert.Equal(natural + gap * (prefix ? 4 : 2), layout.Width, 6);
+                Assert.Equal((prefix ? "A " : "") + text, presenter.DisplayedText);
+                Assert.Equal(new TextSelection(text.Length, 5), field.EditingState.Selection);
+                var range = Assert.Single(layout.HitTestTextRange(5, 2));
+                var hit = layout.HitTestPoint(range.Center);
+                Assert.InRange(hit.TextPosition, 5, 7);
+                Assert.True(range.Width > 0);
+            }
+            field.PasswordChar = '•';
+            window.UpdateLayout();
+            Assert.DoesNotContain("سلام", presenter.DisplayedText);
+            Assert.DoesNotContain("سلام", string.Concat(presenter.TextLayout.TextLines
+                .SelectMany(l => l.TextRuns).Select(run => run.Text.ToString())));
+            Assert.Equal(text, field.EditingState.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData("native")]
     [InlineData("state")]
     [InlineData("secure")]

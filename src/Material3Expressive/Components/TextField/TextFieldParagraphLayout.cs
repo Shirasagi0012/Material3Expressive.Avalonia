@@ -55,7 +55,7 @@ internal sealed class TextFieldParagraphLayout
     }
 
     internal TextLayout Format(SecureTextPresenter presenter, StyledOutputTextSource source, TextRunProperties defaults,
-        double width, double height, bool singleLine)
+        double width, double height, bool singleLine, TextRunCache? cache)
     {
         GenericTextParagraphProperties Properties(Part part) => new(
             part.Style.Direction ?? presenter.FlowDirection, part.Style.Alignment ?? presenter.TextAlignment,
@@ -67,7 +67,10 @@ internal sealed class TextFieldParagraphLayout
         foreach (var part in _parts) part.FirstLine = part.Count = 0;
         var first = _parts[0];
         source.Limit = first.End;
-        var layout = new TextLayout(source, Properties(first), maxWidth: width, maxHeight: height, maxLines: singleLine ? 1 : 0);
+        var initial = Properties(first);
+        var count = singleLine ? 1 : 0;
+        if (cache is not null) GlyphSpacing.Prepare(cache, source, initial, maxLines: count);
+        var layout = new TextLayout(source, initial, maxWidth: width, maxHeight: height, maxLines: count, textRunCache: cache);
         first.Count = layout.TextLines.Count;
         if (_parts.Count == 1 || singleLine || width <= 0 || height <= 0) return layout;
 
@@ -82,10 +85,11 @@ internal sealed class TextFieldParagraphLayout
                 source.Limit = part.End;
                 var properties = Properties(part);
                 var index = part.Start;
+                if (cache is not null) GlyphSpacing.Prepare(cache, source, properties, index);
                 TextLine? previous = null;
                 while (index < part.End || previous is { NewLineLength: > 0 })
                 {
-                    var line = formatter.FormatLine(source, index, width, properties, previous?.TextLineBreak);
+                    var line = formatter.FormatLine(source, index, width, properties, previous?.TextLineBreak, cache);
                     if (line is null && previous is { NewLineLength: > 0 })
                         line = (TextLine)EmptyLine(null, index, width, properties);
                     if (line is null) break;

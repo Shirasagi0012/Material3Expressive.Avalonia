@@ -10,40 +10,63 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
+public sealed record TextFieldParagraphConfig(bool Outlined, bool Spacing = false);
+
 public sealed partial class StateTextFieldCases
 {
-    public static IEnumerable<CaseData<StateTextConfig>> ParagraphCases()
+    public static IEnumerable<CaseData<TextFieldParagraphConfig>> ParagraphCases()
     {
         foreach (var outlined in new[] { false, true })
             yield return new("dynamic.paragraphs." + (outlined ? "outlined" : "filled"),
                 "Nested paragraph boundaries, persistence, output and hit testing", new(outlined));
+        yield return new("dynamic.paragraphs.spacing", "Cursive runs with digits, output, paragraph styles and line breaks",
+            new(false, Spacing: true));
     }
 
     [ParityScenario("paragraphs", Data = nameof(ParagraphCases))]
     public async Task Paragraphs(CaptureWriter writer)
     {
-        var outlined = writer.Metadata.ReadConfig<StateTextConfig>().Outlined;
+        var (outlined, spacing) = writer.Metadata.ReadConfig<TextFieldParagraphConfig>();
         await using var host = new AvaloniaHost(writer, 360, 240);
         CaseDefaults.SetThemeColors(host, false);
         CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest, Sys.Color.Outline);
-        var state = new TextFieldState("ABCDEF");
+        var state = new TextFieldState(spacing ? "سلام" : "ABCDEF");
         var editor = new StateTextField
         {
             Theme = (ControlTheme)host.Window.FindResource(outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")!,
             EditingState = state,
             Width = 280, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             FontFamily = new FontFamily("fonts:Roboto#Roboto"), FontSize = 16, FontWeight = FontWeight.Normal,
-            Foreground = Brushes.Black, LineHeight = 24, LetterSpacing = 0
+            Foreground = Brushes.Black, LineHeight = 24, LetterSpacing = spacing ? .5 : 0
         };
         MaterialText.SetStyle(editor, null);
         host.Mount(new Grid { Background = Brushes.White, Children = { CaseDefaults.Center(editor) } });
 
-        string[] frames = ["initial", "middle", "outer", "restore", "direction", "insert", "lines", "clear", "trailing", "wrap", "single", "single-reset", "justify"];
+        string[] frames = spacing
+            ? ["initial", "digits", "output", "separate", "break", "negative", "spaced", "latin"]
+            : ["initial", "middle", "outer", "restore", "direction", "insert", "lines", "clear", "trailing", "wrap", "single", "single-reset", "justify"];
         for (var frame = 0; frame <= 2 * (frames.Length - 1); ++frame)
         {
             var time = frame * 16000L;
             host.AdvanceTo(time);
-            switch (frame)
+            if (spacing)
+            {
+                switch (frame)
+                {
+                    case 1: editor.EditingState = state = new("سلام 12"); break;
+                    case 3: editor.OutputTransformation = b => b.Insert(0, "A "); break;
+                    case 5:
+                        editor.OutputTransformation = null;
+                        editor.EditingState = state = new("Leadسلام 12");
+                        state.Edit(b => b.AddParagraphStyle(new() { Alignment = TextAlignment.Center }, 4, b.Length));
+                        break;
+                    case 7: editor.EditingState = state = new("ABC\nسلام علیکم"); break;
+                    case 9: editor.LetterSpacing = -.5; break;
+                    case 11: editor.EditingState = state = new("YYYY/MM/DD\nY"); break;
+                    case 13: editor.LetterSpacing = 0; break;
+                }
+            }
+            else switch (frame)
             {
                 case 1: state.Edit(b => b.AddParagraphStyle(new() { Alignment = TextAlignment.Center }, 2, 4)); break;
                 case 3:
@@ -111,14 +134,27 @@ public sealed partial class StateTextFieldCases
                 var bounds = line is EditorTextLine { MeasuredLine: { } box }
                     ? box.LineEdges(scale) : (Top: top, Bottom: top + line.Height);
                 fields.Add(Measurement.Numeric($"start{i}", line.FirstTextSourceIndex, "utf16"));
-                fields.Add(Measurement.Numeric($"end{i}", line.FirstTextSourceIndex + line.Length - line.NewLineLength, "utf16"));
+                var end = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
                 fields.Add(Measurement.Numeric($"left{i}", line.Start, "dip"));
                 fields.Add(Measurement.Numeric($"width{i}", line.Width, "dip"));
                 fields.Add(Measurement.Numeric($"top{i}", bounds.Top, "dip"));
                 fields.Add(Measurement.Numeric($"baseline{i}", top + line.Baseline, "dip"));
                 fields.Add(Measurement.Numeric($"height{i}", bounds.Bottom - bounds.Top, "dip"));
                 var hit = layout.HitTestPoint(new Point(line.Start + 8, (bounds.Top + bounds.Bottom) / 2));
-                fields.Add(Measurement.Numeric($"hit{i}", hit.TextPosition, "utf16"));
+                var offset = hit.TextPosition;
+                if (spacing && id == "output")
+                {
+                    // A native TextBox routes positions in the source. The Compose
+                    // TextLayoutResult returned via semantics exposes the projection.
+                    fields.Add(Measurement.Numeric($"sourceEnd{i}", end, "utf16"));
+                    fields.Add(Measurement.Numeric($"sourceHit{i}", offset, "utf16"));
+                    var projection = ((OutputTextLine)line).Line;
+                    end = projection.FirstTextSourceIndex + projection.Length - projection.NewLineLength;
+                    var character = projection.GetCharacterHitFromDistance(line.Start + 8);
+                    offset = character.FirstCharacterIndex + character.TrailingLength;
+                }
+                fields.Add(Measurement.Numeric($"end{i}", end, "utf16"));
+                fields.Add(Measurement.Numeric($"hit{i}", offset, "utf16"));
                 top += line.Height;
             }
             writer.Submit(host.Snapshot(id, id, [new("field", "editor", null, fields.ToArray())]));

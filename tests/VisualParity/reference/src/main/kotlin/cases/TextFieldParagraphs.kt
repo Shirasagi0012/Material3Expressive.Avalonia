@@ -17,9 +17,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.*
 
+@kotlinx.serialization.Serializable
+private data class TextFieldParagraphConfig(val outlined: Boolean, val spacing: Boolean = false)
+
 internal suspend fun captureTextFieldParagraphs(writer: CaptureWriter) {
-    val outlined = writer.readConfig<StateTextConfig>().outlined
-    var state by mutableStateOf(TextFieldState("ABCDEF"))
+    val (outlined, spacing) = writer.readConfig<TextFieldParagraphConfig>()
+    var state by mutableStateOf(TextFieldState(if (spacing) "سلام" else "ABCDEF"))
+    var gap by mutableStateOf(if (spacing) .5.sp else 0.sp)
     var output by mutableStateOf<OutputTransformation?>(null)
     var limits by mutableStateOf<TextFieldLineLimits>(TextFieldLineLimits.Default)
     val probe = Probe()
@@ -28,7 +32,7 @@ internal suspend fun captureTextFieldParagraphs(writer: CaptureWriter) {
         host.mount {
             val family = remember { CaseDefaults.font(writer) }
             val style = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal,
-                color = Color.Black, lineHeight = 24.sp, letterSpacing = 0.sp)
+                color = Color.Black, lineHeight = 24.sp, letterSpacing = gap)
             MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
                 Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                     val modifier = probe.modifier().width(280.dp)
@@ -38,11 +42,24 @@ internal suspend fun captureTextFieldParagraphs(writer: CaptureWriter) {
             }
         }
 
-        val frames = listOf("initial", "middle", "outer", "restore", "direction", "insert", "lines", "clear", "trailing", "wrap", "single", "single-reset", "justify")
+        val frames = if (spacing) listOf("initial", "digits", "output", "separate", "break", "negative", "spaced", "latin")
+        else listOf("initial", "middle", "outer", "restore", "direction", "insert", "lines", "clear", "trailing", "wrap", "single", "single-reset", "justify")
         for (frame in 0..(2 * frames.lastIndex)) {
             val time = frame * 16000L
             host.advanceTo(time)
-            when (frame) {
+            if (spacing) when (frame) {
+                1 -> state = TextFieldState("سلام 12")
+                3 -> output = OutputTransformation { insert(0, "A ") }
+                5 -> {
+                    output = null
+                    state = TextFieldState("Leadسلام 12")
+                    state.edit { addStyle(ParagraphStyle(textAlign = TextAlign.Center), 4, length) }
+                }
+                7 -> state = TextFieldState("ABC\nسلام علیکم")
+                9 -> gap = (-.5).sp
+                11 -> state = TextFieldState("YYYY/MM/DD\nY")
+                13 -> gap = 0.sp
+            } else when (frame) {
                 1 -> state.edit { addStyle(ParagraphStyle(textAlign = TextAlign.Center), 2, 4) }
                 3 -> state.edit {
                     addStyle(ParagraphStyle(textAlign = TextAlign.End, lineHeight = 30.sp), 0, length)
@@ -110,7 +127,15 @@ internal suspend fun captureTextFieldParagraphs(writer: CaptureWriter) {
                 fields.add(number("top$i", top / scale, "dip"))
                 fields.add(number("baseline$i", layout.getLineBaseline(i) / scale, "dip"))
                 fields.add(number("height$i", height / scale, "dip"))
-                fields.add(number("hit$i", layout.getOffsetForPosition(Offset(left + 8f * scale.toFloat(), top + height / 2)).toDouble(), "utf16"))
+                val hit = layout.getOffsetForPosition(Offset(left + 8f * scale.toFloat(), top + height / 2))
+                fields.add(number("hit$i", hit.toDouble(), "utf16"))
+                if (spacing && id == "output") {
+                    // The only edit is the prefix "A ". Its two boundaries both map to raw 0.
+                    val prefix = layout.layoutInput.text.length - state.text.length
+                    check(prefix == 2)
+                    fields.add(number("sourceEnd$i", (layout.getLineEnd(i) - prefix).coerceAtLeast(0).toDouble(), "utf16"))
+                    fields.add(number("sourceHit$i", (hit - prefix).coerceAtLeast(0).toDouble(), "utf16"))
+                }
             }
             writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", "editor", null, fields))))
         }

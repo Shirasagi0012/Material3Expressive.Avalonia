@@ -47,9 +47,23 @@ internal static class GlyphSpacing
         }
     }
 
-    internal static void Adjust(TextLayout shaped)
+    // Shape each hard line at its absolute UTF-16 index. Line breaking takes
+    // its own references to the corrected runs. Never edit a published layout.
+    internal static void Prepare(TextRunCache cache, ITextSource source, TextParagraphProperties paragraph,
+        int start = 0, int maxLines = 0)
     {
-        foreach (var line in shaped.TextLines)
+        for (var i = 0; maxLines == 0 || i < maxLines; i++)
+        {
+            using var line = TextFormatter.Current.FormatLine(source, start, double.PositiveInfinity, paragraph, null, cache);
+            if (line is null || line.Length == 0) break;
+            Adjust(line, paragraph.LetterSpacing);
+            if (line.NewLineLength == 0 && line.TextLineBreak?.TextEndOfLine is null or TextEndOfParagraph) break;
+            start += line.Length;
+        }
+    }
+
+    private static void Adjust(TextLine line, double spacing)
+    {
         for (var i = 0; i < line.TextRuns.Count; i++)
         {
             if (line.TextRuns[i] is not ShapedTextRun run) continue;
@@ -70,9 +84,9 @@ internal static class GlyphSpacing
                     advance = 0;
                     if (text[cluster..].StartsWith("\r\n") && j == (buffer.IsLeftToRight ? buffer.Length - 1 : 0) &&
                         buffer.GlyphTypeface.TryGetHorizontalGlyphAdvance(glyph.GlyphIndex, out var units))
-                        advance = units * buffer.FontRenderingEmSize / buffer.GlyphTypeface.Metrics.DesignEmHeight + shaped.LetterSpacing;
+                        advance = units * buffer.FontRenderingEmSize / buffer.GlyphTypeface.Metrics.DesignEmHeight + spacing;
                 }
-                else if (cursive) advance -= shaped.LetterSpacing;
+                else if (cursive) advance -= spacing;
                 if (advance == glyph.GlyphAdvance) continue;
                 buffer[j] = new(glyph.GlyphIndex, cluster, advance, glyph.GlyphOffset);
                 changed = true;

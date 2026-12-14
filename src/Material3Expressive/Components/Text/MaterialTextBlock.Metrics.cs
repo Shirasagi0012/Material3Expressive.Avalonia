@@ -73,27 +73,15 @@ public partial class MaterialTextBlock
                 if (!adjust && styles is null && trimming == TextTrimming) return base.CreateTextLayout(text);
                 var size = GetMaxSizeFromConstraint();
                 var alignment = IsMeasureValid ? TextAlignment : TextAlignment.Left;
-                if (!adjust) return Layout(TextWrapping, trimming, size, null);
-
-                // This private cache is built with unsplit runs, corrected once, then
-                // read by the actual line breaker. No shared or published glyph is edited.
-                using var cache = new TextRunCache();
-                using var shaped = Layout(TextWrapping.NoWrap, TextTrimming.None, Size.Infinity, cache);
-                GlyphSpacing.Adjust(shaped);
-                return Layout(TextWrapping, trimming, size, cache);
-
-                TextLayout Layout(TextWrapping wrap, TextTrimming trim, Size constraint, TextRunCache? cache)
-                {
-                    if (_textRuns is not { Count: > 0 })
-                        return new TextLayout(text, typeface, FontSize, Foreground, alignment, wrap, trim,
-                            TextDecorations, FlowDirection, constraint.Width, constraint.Height, LineHeight, LetterSpacing,
-                            MaxLines, FontFeatures, styles, cache);
-                    var defaults = new GenericTextRunProperties(typeface, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
-                    var paragraph = new GenericTextParagraphProperties(FlowDirection, alignment, true, false,
-                        defaults, wrap, LineHeight, 0, LetterSpacing);
-                    return new TextLayout(new InlinesTextSource(_textRuns), paragraph, trim, constraint.Width, constraint.Height,
-                        MaxLines, cache);
-                }
+                var defaults = new GenericTextRunProperties(typeface, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
+                var paragraph = new GenericTextParagraphProperties(FlowDirection, alignment, true, false,
+                    defaults, TextWrapping, LineHeight, 0, LetterSpacing);
+                ITextSource source = _textRuns is { Count: > 0 } ? new InlinesTextSource(_textRuns)
+                    : styles is null ? new SimpleTextSource(text ?? string.Empty, defaults)
+                    : new InlinesTextSource([new TextCharacters(text!, defaults)], styles);
+                using var cache = adjust ? new TextRunCache() : null;
+                if (cache is not null) GlyphSpacing.Prepare(cache, source, paragraph, maxLines: MaxLines);
+                return new TextLayout(source, paragraph, trimming, size.Width, size.Height, MaxLines, cache);
             }
 
             var boxes = MeasureLines(layout, scale, empty);
