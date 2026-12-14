@@ -310,6 +310,10 @@
 | 交还手动变换 | `300636f6` 为[显隐](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#用手势预览显隐)接入五种手动效果、预览和交接速度。初次缺少手势的 85 帧有 61 帧不同。修后定向 11 项通过，`visibility-transform` 七组双端自检稳定，137 帧逐像素相同。移动中开始拖动时采用[实测桌面取样顺序](../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/INTERNALS.md)，不外推 Android 帧循环。 |
 | 可空内容键及预览 | `1c8a141a` 修复空键误开第二个槽位并清除未读字段，定向 6 项通过。`7f6e1b36` 接入挂起页测量、替换和取消，按页面保留退出方向。四项预览和两项改向先失败，修后 14 项通过。日期内容已固定设置模式标签。旧空键回退见[内容键](../modules/ComposeAnimation/docs/usage/components/animated-content.md)。 |
 | 内容页交接与退出恢复 | `6a088b21` 分别采样两侧手势，修正预览确认后容器仍为 48 而非 88、重叠区多一帧旧顺序的问题。`dcafe4f6` 释放旧呈现并保留前页退出效果，按[决定 61](DECISIONS.md#61-共享过渡状态的提交本轮授权)帧末读取挂起状态，交接上次摆放值。先复现错误状态、位置和速度，修后 24 项定向测试通过，`content-transform` 五组双端自检稳定，120 帧像素及读数全等。显隐中断两组另查 52 帧全等。[使用与回退](../modules/ComposeAnimation/docs/usage/components/animated-content.md#预览下一页) |
+| 共享端点与页面作用域 | `95efc96c` 修正 `AnimatedContent` 页内漏配、被外层显隐接管、重新连接时旧父级已销毁。3 个页面场景及生命周期问题先失败，修后 13 项通过。`c2e42b3f` 删除反射工厂，定位中错误挂载与公开工厂直接抛出相同异常。原先多包一层 `TargetInvocationException`，修后含原有会话、超时与注册共 17 项通过。见[接入与迁移](../modules/ComposeAnimation/docs/usage/components/shared-transition.md#端点与注册时机)。 |
+| 共享预览、取消及反向中断 | `2c02e4f3` 复现并修正预览空白、子动效抢走原点、取消错误淡化和目标页仍在移动时过早交接。13 项通过。`fd7c2218` 按固定版 `DeferredSharedElementTest` 给速度采样接入测试时钟，消除原始轨迹浮点波动，保留弹簧和所有读数。`shared-preview` 五组自检稳定，111/120 帧全等，3 组静止页的第 5、6、7 帧有意响应显式刷新，固定 Core 等到松手才更新 8 DIP。见[依据与回退](../modules/ComposeAnimation/docs/usage/components/shared-transition.md#手势预览与交接)。 |
+| 逻辑对齐与共享边界缩放 | `498f4343` 收回散在五个文件的 13 处显隐动效依赖，保留连续位置与物理取整，7 项通过。`be19b639` 按上游 `SkipToLookaheadSizeNode` 接入七种策略和分组透明度，11 项通过。双端边界淡变原有 7 帧差异消除，剩余 3 帧已计入上项。默认缩放由拉伸调整为等比按宽居中，见[迁移与回退](../modules/ComposeAnimation/docs/usage/components/shared-transition.md#共享内容的缩放迁移)。 |
+| 重建列表时保持共享配对 | `b6b1c579` 只保留原有可见来源和运行中的配对。移除一个键不再误取消整批，卸下的目标也不再与下一版模板争用。[生命周期](../modules/ComposeAnimation/docs/usage/components/shared-transition.md#端点与注册时机) 4 项先失败，复查 20 项及分支释放、部分超时 2 项通过。`7eb50cfa` 删除六处静态卡片及反查字典，只保留数据源与一个模板。Headless 的 `shared/list-detail` 回程断言曾失败，修后 23 项断言通过。迁移前后各 5 张截图逐像素相同，另实测三张卡片的标题点击、返回和卸载重挂。 |
 
 ### 两条独立修改路径
 
