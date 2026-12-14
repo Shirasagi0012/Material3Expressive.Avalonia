@@ -12,6 +12,7 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
 {
     private readonly Dictionary<string, Bitmap> _avatars = new();
     private readonly List<Email> _emails;
+    private (MailFolder From, Email[] Messages)? _lastMove;
 
     public ReplyViewModel()
     {
@@ -44,9 +45,25 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
         new("Groups", MaterialSymbolCodepoint.Group, EmailCategory.Group)
     ];
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InInbox), nameof(InTrash))]
+    public partial MailFolder Folder { get; private set; }
+
+    public bool InInbox => Folder == MailFolder.Inbox;
+    public bool InTrash => Folder == MailFolder.Trash;
+
     public void Navigate(ReplyDestination destination)
     {
         if (!Destinations.Contains(destination)) throw new ArgumentException("Unknown destination.", nameof(destination));
+        Navigate(MailFolder.Inbox, destination);
+    }
+
+    public void Navigate(MailFolder folder) => Navigate(folder, folder == MailFolder.Inbox ? Destinations[0] : null);
+
+    private void Navigate(MailFolder folder, ReplyDestination? destination)
+    {
+        if (!Enum.IsDefined(folder)) throw new ArgumentOutOfRangeException(nameof(folder));
+        Folder = folder;
         SearchText = "";
         DetailOpen = false;
         ClearSelection();
@@ -88,12 +105,13 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool DetailOpen { get; set; }
 
-    public bool HasSelection => _emails.Any(email => email.IsSelected);
-    public int SelectionCount => _emails.Count(email => email.IsSelected);
+    public bool HasSelection => Emails.Any(email => email.IsSelected);
+    public int SelectionCount => Emails.Count(email => email.IsSelected);
     public bool IsEmpty => Emails.Count == 0;
 
     public void Open(Email email)
     {
+        if (!Emails.Contains(email)) return;
         if (HasSelection)
         {
             ToggleSelection(email);
@@ -110,33 +128,58 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SelectionCount));
     }
 
-    public void ToggleSelection(Email email) => email.IsSelected = !email.IsSelected;
+    public void ToggleSelection(Email email)
+    {
+        if (Emails.Contains(email)) email.IsSelected = !email.IsSelected;
+    }
 
     public void ClearSelection()
     {
         foreach (var email in _emails) email.IsSelected = false;
     }
 
-    public void RemoveSelection()
+    public bool MoveSelectionTo(MailFolder folder) =>
+        Move(folder, Emails.Where(email => email.IsSelected).ToArray());
+
+    public bool MoveOpenedTo(MailFolder folder) => OpenedEmail != null && Move(folder, [OpenedEmail]);
+
+    private bool Move(MailFolder folder, Email[] messages)
     {
-        var removed = _emails.Where(email => email.IsSelected).ToArray();
-        if (removed.Length == 0 && OpenedEmail != null) removed = [OpenedEmail];
-        ClearSelection();
-        foreach (var email in removed)
+        if (!Enum.IsDefined(folder) || messages.Length == 0 || folder == Folder) return false;
+        _lastMove = (Folder, messages);
+        foreach (var email in messages)
         {
-            email.PropertyChanged -= EmailChanged;
-            _emails.Remove(email);
+            email.IsSelected = false;
+            email.Folder = folder;
         }
-        DetailOpen = false;
         RefreshEmails();
+        return true;
+    }
+
+    public bool UndoLastMove()
+    {
+        if (_lastMove is not { } move) return false;
+        _lastMove = null;
+        foreach (var email in move.Messages)
+        {
+            email.IsSelected = false;
+            email.Folder = move.From;
+        }
+        RefreshEmails();
+        return true;
     }
 
     private void RefreshEmails()
     {
-        var destination = Destinations.Single(item => item.IsSelected);
+        var destination = Destinations.SingleOrDefault(item => item.IsSelected);
         Emails.Clear();
-        foreach (var email in _emails.Where(destination.Includes)) Emails.Add(email);
-        if (OpenedEmail == null || !Emails.Contains(OpenedEmail)) OpenedEmail = Emails.FirstOrDefault();
+        foreach (var email in _emails.Where(mail => mail.Folder == Folder && (destination?.Includes(mail) ?? true)))
+            Emails.Add(email);
+        if (OpenedEmail == null || !Emails.Contains(OpenedEmail))
+        {
+            DetailOpen = false;
+            OpenedEmail = Emails.FirstOrDefault();
+        }
         RefreshSearchResults();
         OnPropertyChanged(nameof(IsEmpty));
     }

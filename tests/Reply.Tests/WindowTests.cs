@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -177,6 +178,66 @@ public class WindowTests
             Assert.Equal(normal, Read(window));
         }
         finally { other.Close(); window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DetailActionsNeverOperateOnTheListSelection()
+    {
+        var window = new MainWindow { Width = 940, Height = 720 };
+        try
+        {
+            AnimationScope.SetDurationScale(window, 0);
+            window.Show();
+            var model = Assert.IsType<ReplyViewModel>(window.DataContext);
+            var opened = model.Emails[1];
+            var selected = model.Emails[2];
+            model.Open(opened);
+            model.ToggleSelection(selected);
+            var options = Assert.Single(window.GetVisualDescendants().OfType<IconButton>(),
+                button => AutomationProperties.GetName(button) == "More options");
+            var menu = Assert.IsType<MenuFlyout>(options.Flyout);
+            var archive = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Archive"));
+            archive.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.DoesNotContain(opened, model.Emails);
+            Assert.Same(selected, Assert.Single(model.Emails, mail => mail.IsSelected));
+            Assert.Equal(1, model.SelectionCount);
+            var state = window.FindControl<SnackbarHost>("Messages")!.State;
+            var previous = Assert.IsAssignableFrom<ISnackbarData>(state.CurrentSnackbarData);
+            Assert.Equal("Moved to Archive", previous.Visuals.Message);
+            var delete = Assert.Single(window.GetVisualDescendants().OfType<IconButton>(),
+                button => AutomationProperties.GetName(button) == "Delete");
+            delete.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            previous.PerformAction();
+            Assert.DoesNotContain(selected, model.Emails);
+            Assert.DoesNotContain(opened, model.Emails);
+            var latest = Assert.IsAssignableFrom<ISnackbarData>(state.CurrentSnackbarData);
+            Assert.Equal("Moved to Trash", latest.Visuals.Message);
+            latest.PerformAction();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(selected, model.Emails);
+            Assert.DoesNotContain(opened, model.Emails);
+
+            var profile = Assert.Single(window.GetVisualDescendants().OfType<Button>(),
+                button => AutomationProperties.GetName(button) == "Profile");
+            var folders = Assert.IsType<MenuFlyout>(profile.Flyout);
+            var folder = folders.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Archive"));
+            folder.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Same(opened, Assert.Single(model.Emails));
+            menu.ShowAt(options);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(archive.IsVisible);
+            var restore = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to inbox"));
+            Assert.True(restore.IsEffectivelyVisible);
+            restore.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            Assert.True(model.IsEmpty);
+            var back = Assert.Single(window.GetVisualDescendants().OfType<IconButton>(),
+                button => AutomationProperties.GetName(button) == "Back to inbox");
+            back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(12, model.Emails.Count);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

@@ -22,6 +22,17 @@ dotnet run --project examples/Reply/Reply.csproj
 - 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
 
+## 本轮授权的归档与删除迁移
+
+详情菜单只移动打开的邮件。列表操作只移动勾选的邮件。点 Archive 归档，点 Delete
+移入 Trash。每次移动后可以从提示条撤销最近一次操作。头像菜单可以打开 Archive 或
+Trash，在其中点 Move to inbox 恢复原件，点左箭头回到收件箱。搜索范围跟随当前列表。
+
+原来的 `RemoveSelection()` 删除内存对象并优先处理多选，详情操作可能误删另一封。
+复用示例的调用方根据入口改用 `MoveOpenedTo(folder)` 或 `MoveSelectionTo(folder)`。
+传入 `MailFolder.Trash` 即可从当前列表移除。没有永久删除入口，重开示例重置状态。
+撤销和移回均复用原始对象。定向回归覆盖菜单操作、旧提示失效、空目录及恢复后的顺序。
+
 ## 本轮授权的导航迁移
 
 原来四种布局各声明四个入口，其中三个始终禁用。上游 `ReplyNavigationActions.kt`
@@ -48,7 +59,7 @@ dotnet run --project examples/Reply/Reply.csproj
 
 - ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
 - Compose、Reply、Reply All 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
-- 邮件操作只修改本次运行的内存数据。Archive 和 Delete 都将邮件移出当前列表，尚无独立归档／垃圾箱、撤销、持久化或邮件服务。
+- 邮件操作只修改本窗口的内存数据，不读写个人邮件、持久化文件或邮件服务。
 - 阅读区沿用官方的演示会话数据，并使用固定顺序，便于重复比较布局。尚无附件预览和账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
 - 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。

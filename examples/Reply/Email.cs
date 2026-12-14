@@ -7,6 +7,8 @@ namespace Reply;
 [JsonConverter(typeof(JsonStringEnumConverter<EmailCategory>))]
 public enum EmailCategory { Direct, Article, Group }
 
+public enum MailFolder { Inbox, Archive, Trash }
+
 public sealed partial class Email : ObservableObject
 {
     public int Id { get; init; }
@@ -18,6 +20,7 @@ public sealed partial class Email : ObservableObject
     public string Body { get; init; } = "";
     public string CreatedAt { get; init; } = "";
 
+    [JsonIgnore] public MailFolder Folder { get; internal set; }
     [JsonIgnore] public Bitmap? Avatar { get; set; }
     [JsonIgnore] public IReadOnlyList<Email> Threads { get; set; } = [];
     [JsonIgnore] public string MessageCount => $"{Threads.Count} Messages";

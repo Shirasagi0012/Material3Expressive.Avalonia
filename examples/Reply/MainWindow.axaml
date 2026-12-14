@@ -185,7 +185,7 @@
           </m3:NavigationRail>
           <Grid x:Name="MailPanes" Grid.Column="2" ColumnDefinitions="*,*">
             <Border x:Name="ListPane">
-              <Grid RowDefinitions="Auto,Auto,*">
+              <Grid RowDefinitions="Auto,Auto,Auto,*">
                 <m3:DockedSearchBar x:Name="Search" Margin="16" CollapseRequested="CollapseSearch">
                   <m3:DockedSearchBar.InputField>
                     <m3:SearchBarInputField x:Name="SearchBox" Text="{Binding SearchText, Mode=TwoWay}"
@@ -204,6 +204,9 @@
                         <Button Theme="{StaticResource AvatarButton}" Width="32" Height="32" AutomationProperties.Name="Profile">
                           <Button.Flyout>
                             <MenuFlyout>
+                              <MenuItem Header="Archive" Tag="{x:Static local:MailFolder.Archive}" Click="OpenFolder" />
+                              <MenuItem Header="Trash" Tag="{x:Static local:MailFolder.Trash}" Click="OpenFolder" />
+                              <Separator />
                               <MenuItem Header="Light" Click="UseLightTheme" />
                               <MenuItem Header="Dark" Click="UseDarkTheme" />
                               <MenuItem Header="System" Click="UseSystemTheme" />
@@ -237,13 +240,22 @@
                     </Panel>
                   </ScrollViewer>
                 </m3:DockedSearchBar>
-                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0,16,8" IsVisible="{Binding HasSelection}">
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,8" Spacing="12" IsVisible="{Binding !InInbox}">
+                  <m3:IconButton Symbol="ArrowBack" Click="OpenFolder" Tag="{x:Static local:MailFolder.Inbox}"
+                                 AutomationProperties.Name="Back to inbox" />
+                  <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+                </StackPanel>
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0,16,8" IsVisible="{Binding HasSelection}">
                   <m3:IconButton Symbol="Close" Click="ClearSelection" AutomationProperties.Name="Clear selection" />
                   <TextBlock Grid.Column="1" Text="{Binding SelectionCount}" VerticalAlignment="Center" Margin="12,0" />
-                  <m3:IconButton Grid.Column="2" Symbol="Archive" Click="RemoveEmails" AutomationProperties.Name="Archive" ToolTip.Tip="Archive" />
-                  <m3:IconButton Grid.Column="3" Symbol="Delete" Click="RemoveEmails" AutomationProperties.Name="Delete" ToolTip.Tip="Delete" />
+                  <m3:IconButton Grid.Column="2" Symbol="Archive" Click="MoveSelection" Tag="{x:Static local:MailFolder.Archive}"
+                                 IsVisible="{Binding InInbox}" AutomationProperties.Name="Archive" ToolTip.Tip="Archive" />
+                  <m3:IconButton Grid.Column="2" Symbol="Inbox" Click="MoveSelection" Tag="{x:Static local:MailFolder.Inbox}"
+                                 IsVisible="{Binding !InInbox}" AutomationProperties.Name="Move to inbox" ToolTip.Tip="Move to inbox" />
+                  <m3:IconButton Grid.Column="3" Symbol="Delete" Click="MoveSelection" Tag="{x:Static local:MailFolder.Trash}"
+                                 IsVisible="{Binding !InTrash}" AutomationProperties.Name="Delete" ToolTip.Tip="Delete" />
                 </Grid>
-                <ScrollViewer x:Name="MailScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="MailScroll" Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel Margin="0,0,0,16">
                     <ItemsControl ItemsSource="{Binding Emails}" ItemTemplate="{StaticResource EmailTemplate}" />
                     <TextBlock Text="No item found" Margin="32,16" IsVisible="{Binding IsEmpty}" />
@@ -278,8 +290,9 @@
                   <m3:IconButton Symbol="MoreVert" AutomationProperties.Name="More options">
                     <m3:IconButton.Flyout>
                       <MenuFlyout>
-                        <MenuItem Header="Archive" Click="RemoveEmails" />
-                        <MenuItem Header="Delete" Click="RemoveEmails" />
+                        <MenuItem Header="Archive" Click="MoveOpened" Tag="{x:Static local:MailFolder.Archive}" IsVisible="{Binding InInbox}" />
+                        <MenuItem Header="Move to inbox" Click="MoveOpened" Tag="{x:Static local:MailFolder.Inbox}" IsVisible="{Binding !InInbox}" />
+                        <MenuItem Header="Delete" Click="MoveOpened" Tag="{x:Static local:MailFolder.Trash}" IsVisible="{Binding !InTrash}" />
                       </MenuFlyout>
                     </m3:IconButton.Flyout>
                   </m3:IconButton>
@@ -294,6 +307,7 @@
                                             IsEnabled="False" />
           </Grid>
         </Grid>
+        <m3:SnackbarHost x:Name="Messages" VerticalAlignment="Bottom" HorizontalAlignment="Center" />
         <m3:NavigationBar x:Name="BottomNavigation" Grid.Row="1" ItemsSource="{Binding Destinations}">
           <m3:NavigationBar.ItemTemplate>
             <DataTemplate x:DataType="local:ReplyDestination">

@@ -12,6 +12,8 @@ public partial class MainWindow : Window
 {
     private readonly ReplyViewModel _viewModel = new();
 
+    private CancellationTokenSource? _moveNotice;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -26,7 +28,11 @@ public partial class MainWindow : Window
             Classes.Set("compact", CompactLayout.IsChecked);
         };
         DataContext = _viewModel;
-        Closed += (_, _) => _viewModel.Dispose();
+        Closed += (_, _) =>
+        {
+            _moveNotice?.Cancel();
+            _viewModel.Dispose();
+        };
         KeyDown += OnKeyDown;
     }
 
@@ -73,7 +79,45 @@ public partial class MainWindow : Window
     }
 
     private void ClearSelection(object? sender, RoutedEventArgs e) => _viewModel.ClearSelection();
-    private void RemoveEmails(object? sender, RoutedEventArgs e) => _viewModel.RemoveSelection();
+
+    private void OpenFolder(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: MailFolder folder }) return;
+        Search.IsExpanded = false;
+        _viewModel.Navigate(folder);
+        MailScroll.Offset = ThreadScroll.Offset = default;
+    }
+
+    private async void MoveSelection(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: MailFolder folder } && _viewModel.MoveSelectionTo(folder))
+            await ShowUndoAsync(folder);
+    }
+
+    private async void MoveOpened(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: MailFolder folder } && _viewModel.MoveOpenedTo(folder))
+            await ShowUndoAsync(folder);
+    }
+
+    private async Task ShowUndoAsync(MailFolder folder)
+    {
+        _moveNotice?.Cancel();
+        using var notice = new CancellationTokenSource();
+        _moveNotice = notice;
+        try
+        {
+            var result = await Messages.State.ShowSnackbarAsync($"Moved to {folder}", "Undo",
+                withDismissAction: true, duration: SnackbarDuration.Long, cancellationToken: notice.Token);
+            if (result == SnackbarResult.ActionPerformed) _viewModel.UndoLastMove();
+        }
+        catch (OperationCanceledException) when (notice.IsCancellationRequested) { }
+        finally
+        {
+            if (_moveNotice == notice) _moveNotice = null;
+        }
+    }
+
     private void BackToList(object? sender, RoutedEventArgs e) => _viewModel.DetailOpen = false;
 
     private async void SelectDestination(object? sender, RoutedEventArgs e)
