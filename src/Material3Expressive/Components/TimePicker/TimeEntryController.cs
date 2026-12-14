@@ -29,7 +29,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
     private readonly TimePeriodButton?[] _periods = new TimePeriodButton?[2];
     private ClockFace? _clock;
     private TopLevel? _window;
-    private bool _horizontal, _portrait, _updating, _input, _watchingWindow;
+    private bool _horizontal, _portrait, _updating, _input;
     private TimeOnly? _lastValue;
     internal TimePickerState? SharedState => _state;
     internal TimeOnly Value => owner.GetValue(TimePicker.SelectedTimeProperty);
@@ -50,24 +50,35 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
 
     internal void Attach(INameScope scope)
     {
+        var firstTemplate = _body is null;
         _body = scope.Get<Panel>("PART_Body");
-        if (!_watchingWindow)
+        if (firstTemplate)
         {
-            _watchingWindow = true;
-            owner.AttachedToVisualTree += (_, _) => {
-                WatchWindow();
-                for (var i = 0; i < 2; i++) QueueTimeToScroll(i, initial: true);
-            };
-            owner.DetachedFromVisualTree += (_, _) => { CancelScrollEffects(); WatchWindow(); };
+            if (kind == TimeEntryKind.Dial)
+            {
+                owner.AttachedToVisualTree += (_, _) =>
+                {
+                    WatchWindow(TopLevel.GetTopLevel(owner));
+                    RefreshDialLayout();
+                };
+                owner.DetachedFromVisualTree += (_, _) => WatchWindow(null);
+            }
+            else if (kind == TimeEntryKind.Scroll)
+            {
+                owner.AttachedToVisualTree += (_, _) =>
+                {
+                    for (var i = 0; i < 2; i++) QueueTimeToScroll(i, initial: true);
+                };
+                owner.DetachedFromVisualTree += (_, _) => CancelScrollEffects();
+            }
         }
 
-        WatchWindow();
+        if (kind == TimeEntryKind.Dial) WatchWindow(TopLevel.GetTopLevel(owner));
         Build();
     }
 
-    private void WatchWindow()
+    private void WatchWindow(TopLevel? window)
     {
-        var window = TopLevel.GetTopLevel(owner);
         if (window == _window) return;
         if (_window is { }) _window.PropertyChanged -= WindowChanged;
         _window = window;
@@ -76,9 +87,12 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
 
     private void WindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != TopLevel.ClientSizeProperty) return;
-        if (UsesHorizontalLayout() != _horizontal
-            || kind == TimeEntryKind.Dial && Vibrant && Is24Hour && UsesPortraitWidth() != _portrait)
+        if (e.Property == TopLevel.ClientSizeProperty) RefreshDialLayout();
+    }
+
+    private void RefreshDialLayout()
+    {
+        if (UsesHorizontalLayout() != _horizontal || Vibrant && Is24Hour && UsesPortraitWidth() != _portrait)
             Build();
     }
 
@@ -88,8 +102,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
     {
         TimePickerLayout layout = owner.GetValue(TimePicker.LayoutProperty);
         return kind == TimeEntryKind.Dial && (layout == TimePickerLayout.Horizontal
-         || (layout == TimePickerLayout.Automatic && _window is { } window
-             && window.ClientSize.Width > window.ClientSize.Height));
+         || layout == TimePickerLayout.Automatic && !UsesPortraitWidth());
     }
 
     internal void Changed(AvaloniaProperty property)

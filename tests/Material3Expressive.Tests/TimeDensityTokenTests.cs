@@ -51,6 +51,46 @@ public class TimeDensityTokenTests
         Button Hour() => picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_HourSelector");
     }
 
+    [AvaloniaTheory]
+    [InlineData(TimePickerLayout.Automatic)]
+    [InlineData(TimePickerLayout.Vertical)]
+    public void MovingAPickerUsesTheNewClientSizeWithoutWaitingForAResize(TimePickerLayout layout)
+    {
+        var picker = new TimePicker { Is24Hour = true, Variant = TimePickerVariant.Vibrant, Layout = layout };
+        var portrait = Show(picker);
+        var landscape = Show(new Border());
+        try
+        {
+            // The same template can outlive its first host (e.g. an application-level theme).
+            picker.Template = picker.Template;
+            landscape.Width = 900;
+            landscape.Height = 600;
+            Flush(landscape);
+            Assert.Equal(132, Hour().Width);
+            portrait.Content = null;
+            Flush(portrait);
+            landscape.Content = picker;
+            Flush(landscape);
+            Assert.Equal(100, Hour().Width);
+            var clock = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+            Assert.Equal(layout == TimePickerLayout.Automatic ? Orientation.Horizontal : Orientation.Vertical,
+                Assert.IsType<StackPanel>(clock.GetVisualParent()).Orientation);
+
+            landscape.Content = null;
+            Flush(landscape);
+            portrait.Content = picker;
+            Flush(portrait);
+            Assert.Equal(132, Hour().Width);
+        }
+        finally
+        {
+            landscape.Close();
+            portrait.Close();
+        }
+
+        Button Hour() => picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_HourSelector");
+    }
+
     [AvaloniaFact]
     public void InputDimensionsFollowAliasesWithoutReplacingFocusedInvalidDraft()
     {

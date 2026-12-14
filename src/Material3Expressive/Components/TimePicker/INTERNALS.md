@@ -150,7 +150,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 
 无容器侧栏的时段按钮接受在其 48 DIP 分配区内开始和结束的触摸。鼠标按 40 DIP 可见表面命中；取消、其他按钮直接命中和移出释放走原生事件路径。`TimeSideControlTests` 与 `time-picker-side-control` 分别检查输入与双端时间线。
 
-`Automatic` 在钟面上比较 TopLevel 客户区的宽高，并在客户区尺寸变化后，仅当横竖结果改变时重建。初次套用模板时如果还没有 TopLevel，会保持纵向，直到控件进入窗口。
+本轮授权按桌面 `TimePicker.skiko.kt.defaultTimePickerLayoutType` 从当前宿主取得宽高。没有 TopLevel 时按竖窗处理。此前只在套用模板和客户区尺寸变化时检查。若跨窗口复用同一模板，在 900×600 窗口的 24 小时 Vibrant 数字仍然宽 132 DIP，现在挂载即按横窗的 100 DIP 重算。只有 Automatic 的实际方向或有效数字宽度分支变化才需要重建。只有钟面订阅客户区，卸载立即停止监听。回退可恢复只在改尺寸时检查，并在换窗时主动换用目标窗口模板。
 
 秒和分钟步长选项只存在于原生 `TimePicker` 主题。
 
