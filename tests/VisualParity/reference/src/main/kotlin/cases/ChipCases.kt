@@ -263,9 +263,9 @@ class ChipCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    elevation=maxOf(elevation,(graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble())
-                    if(config.action=="source-disable" && graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true)
+                    val graphics = ownedGraphicsLayer(layer)
+                    elevation=maxOf(elevation,graphics.shadowElevation.toDouble())
+                    if(config.action=="source-disable" && graphics.clip)
                         corner=(field(layer,"outline") as? Outline.Rounded ?: error("Chip Surface has no rounded outline")).roundRect.topLeftCornerRadius.x.toDouble()/ComposeHost.RenderScale
                 }
                 coordinator=field(coordinator,"wrapped")

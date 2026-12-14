@@ -144,7 +144,7 @@ class SplitButtonCases {
                 val layers=mutableListOf<Pair<LayoutCoordinates,Any>>()
                 var coordinator:Any?=checkNotNull(probe.coordinates)
                 while(coordinator!=null) { field(coordinator,"layer")?.let { layers+=(coordinator as LayoutCoordinates) to it }; coordinator=field(coordinator,"wrapped") }
-                val clipped=layers.single { (_,layer) -> val graphics=checkNotNull(field(layer,"graphicsLayer")); graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true }
+                val clipped=layers.single { (_,layer) -> ownedGraphicsLayer(layer).clip }
                 if(c.shape!="default") return ProbePoint("$id-container","container",id,bounds(probe,clipped.first))
                 // A zero-width constrained leading area really paints Outline.Rectangle, not Rounded.
                 val outline=field(clipped.second,"outline") as Outline
@@ -153,7 +153,7 @@ class SplitButtonCases {
                     is Outline.Rectangle->listOf(0.0,0.0,0.0,0.0)
                     else->error("Unexpected split button outline $outline")
                 }
-                val elevation=layers.maxOf { (_,layer) -> val graphics=checkNotNull(field(layer,"graphicsLayer")); (graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble()/ComposeHost.RenderScale }
+                val elevation=layers.maxOf { (_,layer) -> ownedGraphicsLayer(layer).shadowElevation.toDouble()/ComposeHost.RenderScale }
                 return ProbePoint("$id-container","container",id,bounds(probe,clipped.first)+listOf(vector("radii","rect",corners,"dip","container","motion","split-button.visual-corner-radii",components=listOf("topLeft","topRight","bottomRight","bottomLeft")),number("shadowElevation",elevation,category="motion",definition="button.shadow-elevation")))
             }
             return listOf(ProbePoint("split","split-button",null,bounds(split)),button(leading,"leading",leadingClicks),button(trailing,"trailing",trailingClicks),surface(leading,"leading"),surface(trailing,"trailing"),

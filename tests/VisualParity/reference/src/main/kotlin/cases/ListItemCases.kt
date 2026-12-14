@@ -207,12 +207,12 @@ class ListItemCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
+                    val graphics = ownedGraphicsLayer(layer)
                     // The clip layer has zero elevation; the separate shadow layer can
                     // carry a negative spring overshoot. Keep that signed runtime value.
-                    val layerElevation=(graphics.javaClass.methods.single {it.name=="getShadowElevation" && it.parameterCount==0}.invoke(graphics) as Number).toDouble()
+                    val layerElevation=graphics.shadowElevation.toDouble()
                     if(layerElevation!=0.0) elevation=layerElevation
-                    if(graphics.javaClass.methods.single {it.name=="getClip" && it.parameterCount==0}.invoke(graphics)==true) {
+                    if(graphics.clip) {
                         when(val outline=field(layer,"outline")) {
                             is Outline.Rounded -> corner=outline.roundRect.topLeftCornerRadius.x.toDouble()
                             is Outline.Generic -> {outlineKind="generic";pathStartY=outline.path.iterator().next().points[1].toDouble()/ComposeHost.RenderScale}

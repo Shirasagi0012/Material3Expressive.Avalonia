@@ -290,8 +290,7 @@ class IconButtonCases {
             var coordinator:Any?=checkNotNull(container.coordinates)
             while(coordinator!=null) { field(coordinator,"layer")?.let { layers+=(coordinator as LayoutCoordinates) to it }; coordinator=field(coordinator,"wrapped") }
             val clipped=layers.filter { (_,layer) ->
-                val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true
+                ownedGraphicsLayer(layer).clip
             }.single()
             val rr=(field(clipped.second,"outline") as? Outline.Rounded ?: error("IconButton has no cached rounded clip outline")).roundRect
             val radii=listOf(rr.topLeftCornerRadius,rr.topRightCornerRadius,rr.bottomRightCornerRadius,rr.bottomLeftCornerRadius).flatMap { listOf(it.x.toDouble()/ComposeHost.RenderScale,it.y.toDouble()/ComposeHost.RenderScale) }

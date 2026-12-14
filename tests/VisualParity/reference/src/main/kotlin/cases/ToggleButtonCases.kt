@@ -131,10 +131,10 @@ class ToggleButtonCases {
             val layers=mutableListOf<Pair<LayoutCoordinates,Any>>()
             var coordinator:Any?=root
             while(coordinator!=null) { field(coordinator,"layer")?.let { layers+=(coordinator as LayoutCoordinates) to it }; coordinator=field(coordinator,"wrapped") }
-            val clipped=layers.single { (_,layer) -> val graphics=checkNotNull(field(layer,"graphicsLayer")); graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true }
+            val clipped=layers.single { (_,layer) -> ownedGraphicsLayer(layer).clip }
             val rr=(field(clipped.second,"outline") as Outline.Rounded).roundRect
             val corners=listOf(rr.topLeftCornerRadius.x,rr.topRightCornerRadius.x,rr.bottomRightCornerRadius.x,rr.bottomLeftCornerRadius.x).map { (it/ComposeHost.RenderScale).toDouble() }
-            val elevation=layers.maxOf { (_,layer) -> val graphics=checkNotNull(field(layer,"graphicsLayer")); (graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble()/ComposeHost.RenderScale }
+            val elevation=layers.maxOf { (_,layer) -> ownedGraphicsLayer(layer).shadowElevation.toDouble()/ComposeHost.RenderScale }
             return listOf(ProbePoint("button","toggle-button",null,button.geometry().filter { it.name=="box" || it.name=="size" }+listOf(
                 flag("checked",semantics[SemanticsProperties.ToggleableState]==ToggleableState.On,definition="toggle-button.checked"),flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="toggle-button.enabled"),flag("focused",semantics.getOrElse(SemanticsProperties.Focused) { false },definition="button.focused"),number("clicks",clicks.toDouble(),"count",definition="toggle-button.click-count"))),
                 ProbePoint("container","container","button",button.geometry(clipped.first).filter { it.name=="box" || it.name=="size" }+listOf(vector("corners","rect",corners,"dip","container","motion","toggle-button.visual-corner-radii",components=listOf("topLeft","topRight","bottomRight","bottomLeft")),number("shadowElevation",elevation,category="motion",definition="button.shadow-elevation"),number("stateLayerAlpha",stateAlpha,"ratio",category="motion",definition="button.state-layer-alpha"))))+

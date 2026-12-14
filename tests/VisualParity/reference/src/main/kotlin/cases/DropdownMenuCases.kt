@@ -129,9 +129,8 @@ class DropdownMenuCases {
                 while(coordinator!=null){
                     val layer=field(coordinator,"layer")
                     if(layer!=null){
-                        val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                        fun value(name:String)=graphics.javaClass.methods.single{it.name==name&&it.parameterCount==0}.invoke(graphics) as Float
-                        val scale=value("getScaleX");val alpha=value("getAlpha")
+                        val graphics = ownedGraphicsLayer(layer)
+                        val scale=graphics.scaleX;val alpha=graphics.alpha
                         if(scale!=1f||alpha!=1f)return scale to alpha
                     }
                     coordinator=field(coordinator,"wrappedBy")

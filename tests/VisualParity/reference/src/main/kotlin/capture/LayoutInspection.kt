@@ -1,5 +1,6 @@
 package parity
 
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.semantics.SemanticsConfiguration
 
@@ -24,3 +25,8 @@ internal fun semanticsUnder(coordinates: LayoutCoordinates?): List<SemanticsConf
     }
     visit(checkNotNull(field(checkNotNull(coordinates), "layoutNode")))
 }
+
+// Core's internal GraphicsLayerOwnerLayer holds the actual public layer. Read its
+// committed values without rebuilding a modifier, outline or graphics layer.
+internal fun ownedGraphicsLayer(ownerLayer: Any): GraphicsLayer =
+    field(ownerLayer, "graphicsLayer") as GraphicsLayer
