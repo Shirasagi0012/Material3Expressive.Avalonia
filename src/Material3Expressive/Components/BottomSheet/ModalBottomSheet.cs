@@ -22,7 +22,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>A modal bottom sheet in the window's overlay layer. The declaration takes no layout space.</summary>
 /// <remarks>DismissRequested asks the application to set IsOpen to false after the hide animation.</remarks>
-public class ModalBottomSheet : ContentControl
+public class ModalBottomSheet : ContentControl, IOverlayBackTarget
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<ModalBottomSheet>();
     /// <summary>Explicit outline; null uses the themed CornerRadius.</summary>
@@ -77,6 +77,7 @@ public class ModalBottomSheet : ContentControl
     public ModalBottomSheet()
     {
         SetCurrentValue(StateProperty, new SheetState());
+        _popup.SetValue(OverlayBack.TargetProperty, this);
         LogicalChildren.Add(_popup);
         AnimationScope.AddScopeChangedHandler(this, (_, e) =>
         {
@@ -130,7 +131,11 @@ public class ModalBottomSheet : ContentControl
         }
         if (change.Property == StateProperty) { Close(); Dispatcher.UIThread.Post(UpdatePresentation); }
         if (change.Property == IsOpenProperty) UpdatePresentation();
-        if (change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress) _ = CancelBackProgressAsync();
+        if (change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress)
+        {
+            OverlayBackGesture.CancelFor(_popup);
+            _ = CancelBackProgressAsync();
+        }
         if (change.Property == ScrimColorProperty || change.Property == ShouldDismissOnClickOutsideProperty) DrawScrim();
         if (change.Property == ScrimAnimationProperty) UpdateScrimTarget();
     }
@@ -249,6 +254,13 @@ public class ModalBottomSheet : ContentControl
             finally { if (_observedState == state) RaiseEvent(new RoutedEventArgs(DismissRequestedEvent)); }
         }, "Modal bottom sheet back");
     }
+    bool IOverlayBackTarget.HandlesBack => true;
+    bool IOverlayBackTarget.CanPreviewBack => _sheet?.CanPreviewBack == true;
+    void IOverlayBackTarget.PreviewBack(BackPreview preview) => _sheet?.PreviewBack(preview.Fraction);
+    // SettleBackAsync clears tracking synchronously. If the request was
+    // handled elsewhere, only the outstanding preview needs to spring back.
+    void IOverlayBackTarget.EndBackPreview(bool committed) => _ = CancelBackProgressAsync();
+
     internal bool CanTrackBack => IsPresented && ShouldDismissOnBackPress && _presenter?.IsTopModal == true;
 
     /// <summary>Applies a continuous back gesture to the visible, topmost modal sheet.</summary>

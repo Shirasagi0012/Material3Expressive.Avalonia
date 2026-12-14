@@ -204,4 +204,8 @@ Scaffold 只有多个锚点且允许手势时提供这些动作，未启用 Hidd
 
 ### 预览系统返回
 
+模态面板支持[窗口统一入口](../../Foundation/Overlays/README.md)。本轮授权后，在最上层且允许返回的面板上，`OverlayBackGesture.TryBegin(window, out var gesture)` 可以成功。窗口只转发一次原始进度。完成时调用 `gesture.Commit()`，平台已产生 BackRequested 时省略这一调用。取消使用 `gesture.Cancel()`。
+
+保留直接面板接入的应用无需改动。同一手势只选一种入口，避免两次触发收起。
+
 树内 `BottomSheet` 与 `ModalBottomSheet` 均可接收宿主提供的原始返回进度。每次移动调用 `sheet.TryUpdateBackProgress(progress)`，进度范围为 0 到 1；返回 false 表示当前面板未接手。取消调用 `await sheet.CancelBackProgressAsync()`，完成调用 `await sheet.CompleteBackProgressAsync()`。展开并有部分展开锚点时先收起，否则沿用关闭请求和应用的状态确认。Catalog 的面板示例提供预览、取消和完成按钮。

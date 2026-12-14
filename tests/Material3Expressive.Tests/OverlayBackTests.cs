@@ -81,6 +81,57 @@ public class OverlayBackTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WindowGestureUsesTheModalSheetPreviewAndCommitsExactlyOneAnchor(bool native)
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = new ModalBottomSheet { State = new(SheetValue.Expanded), IsOpen = true,
+            Content = new Border { Height = 400 } };
+        var window = DialogTests.Show(sheet, 600);
+        var dismissals = 0;
+        sheet.DismissRequested += (_, _) => { dismissals++; sheet.IsOpen = false; };
+        try
+        {
+            Advance(clock, window, 75);
+            Assert.True(sheet.TryUpdateBackProgress(.35f));
+            var expected = sheet.PresentedSheet!.BackProgress;
+            _ = sheet.CancelBackProgressAsync();
+            Advance(clock, window, 2);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var first));
+            Assert.True(first.Update(.35f));
+            Assert.Equal(expected, sheet.PresentedSheet.BackProgress);
+            sheet.ShouldDismissOnBackPress = false;
+            Assert.False(first.Commit());
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            Advance(clock, window);
+            Assert.Equal(0, sheet.PresentedSheet.BackProgress);
+            sheet.ShouldDismissOnBackPress = true;
+
+            Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+            Assert.True(gesture.Update(.65f));
+            if (native) window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            else Assert.True(gesture.Commit());
+            Assert.False(gesture.Commit());
+            Advance(clock, window, 75);
+            Assert.Equal(SheetValue.PartiallyExpanded, sheet.State.CurrentValue);
+            Assert.Equal(0, sheet.PresentedSheet.BackProgress);
+            Assert.Equal(0, dismissals);
+
+            Assert.True(OverlayBackGesture.TryBegin(window, out var dismiss));
+            Assert.True(dismiss.Update(1));
+            Assert.True(dismiss.Commit());
+            Advance(clock, window, 3);
+            Assert.Equal(1, sheet.PresentedSheet.BackProgress);
+            Advance(clock, window, 75);
+            Assert.Equal(1, dismissals);
+            Assert.False(sheet.IsPresented);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ModalSheetPreviewYieldsToItsChildMenu()
     {
@@ -95,9 +146,13 @@ public class OverlayBackTests
         {
             sheet.IsOpen = true;
             Advance(clock, window, 75);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var preview));
+            Assert.True(preview.Update(.6f));
             menu.IsOpen = true;
             Advance(clock, window);
             Assert.True(menu.IsPresented);
+            Assert.False(preview.Commit());
+            Assert.Equal(0, sheet.PresentedSheet!.BackProgress);
             Assert.False(sheet.TryUpdateBackProgress(.4f));
             menu.IsOpen = false;
             Advance(clock, window);

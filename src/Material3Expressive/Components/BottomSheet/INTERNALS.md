@@ -149,3 +149,7 @@ ModalBottomSheet 在前台且没有接受返回的子菜单时才跟踪连续手
 旧规则先把请求当逻辑边，再用 Border 布局，无祖先时两次镜像恰好抵消。固定 Foundation 的 `windowInsetsPadding` 用物理 left、top 定位。新增 `bottom-sheet.static.insets.parent-rtl` 实测父级逻辑 (8,3,2,6) 与请求 (13,7,5,11) 时，子内容 x 为 51，消费 (13,7,8,11)。原实现在 x=45 发布 (5,7,13,11)，旧断言沿用了该错误。现在模板直接复用 `MaterialWindowInsetsPadding` 和[呈现父级](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)，布局不再换算边距。迁移见[用法](README.md)。
 
 `bottom-sheet.static.window.parent-modal` 在 480 DIP 窗口和 80 DIP 键盘下，浮层顶部偏移为 32，内容最终消费 (0,32,0,80)。普通面板继续扣除页面消费。回归还覆盖手柄与正文再次申请相同边距、替换内容、关闭再开与键盘切换。
+
+## 窗口手势转发（本轮授权）
+
+原有面板入口依赖宿主选择当前面板。窗口已能识别前台菜单和模态层，故把 `ModalBottomSheet` 注册到同一返回路由。直接入口和窗口入口均只变换一次原始进度，复用同一个 Animatable、取消动画与提交分支。BackRequested 处理器同步结束跟踪，未交给面板处理的手势才需要恢复。子菜单覆盖或禁用返回时，旧会话失效。`OverlayBackTests` 分别验证原生完成与手工提交，以及关闭前从展开退到部分展开的顺序。回退见[直接接入](README.md#预览系统返回)。
