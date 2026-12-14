@@ -154,6 +154,9 @@ public sealed class ButtonCases
     public async Task Behavior(CaptureWriter writer)
     {
         var config = writer.Metadata.ReadConfig<ButtonConfig>();
+        // A direct press uses all the regular press probes. Only the initial pointer move differs.
+        var directPress = config.Action == "first-press";
+        if (directPress) config = config with { Action = "press" };
         await using var host = new AvaloniaHost(writer, 320, 240);
         var scene = new ButtonScene(host, config, writer);
         host.Mount(CaseDefaults.Center(scene.Button));
@@ -246,7 +249,7 @@ public sealed class ButtonCases
                 writer.Record(401000, "mutation", config.Action + " restored");
                 host.Draw(); Sample("restored"); SamplesAt(416000, 800000); break;
             default:
-                if (config.Action != "first-press")
+                if (!directPress)
                 {
                     Event(1000, "move", center); Sample("pointer-enter");
                 }

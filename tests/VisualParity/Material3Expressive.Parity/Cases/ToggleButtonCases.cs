@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -10,7 +9,6 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
-using Material3Expressive.Foundation.Interaction;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -156,11 +154,9 @@ public sealed class ToggleButtonCases
         public ProbePoint[] Measure()
         {
             var surface = Button.GetVisualDescendants().OfType<MaterialSurface>().Single();
-            var interaction = typeof(MaterialInteraction).GetMethod("GetOrCreate", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Button])!;
-            var stateAlpha = (double)interaction.GetType().GetProperty("StateLayerOpacity", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(interaction)!;
-            var corners = (CornerRadius)typeof(MaterialSurface).GetProperty("EffectiveCornerRadius", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(surface)!;
+            var corners = surface.EffectiveCornerRadius;
             return [new("button", "toggle-button", null, [.. Layout(Button), Measurement.Flag("checked", Button.IsChecked == true, definition: "toggle-button.checked"), Measurement.Flag("enabled", Button.IsEffectivelyEnabled, definition: "toggle-button.enabled"), Measurement.Flag("focused", Button.IsFocused, definition: "button.focused"), Measurement.Numeric("clicks", clicks, "count", definition: "toggle-button.click-count")]),
-                new("container", "container", "button", [.. Layout(surface), Measurement.Vector("corners", "rect", [corners.TopLeft, corners.TopRight, corners.BottomRight, corners.BottomLeft], "dip", "container", "motion", "toggle-button.visual-corner-radii", components: ["topLeft", "topRight", "bottomRight", "bottomLeft"]), Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation"), Measurement.Numeric("stateLayerAlpha", stateAlpha, "ratio", category: "motion", definition: "button.state-layer-alpha")]),
+                new("container", "container", "button", [.. Layout(surface), Measurement.Vector("corners", "rect", [corners.TopLeft, corners.TopRight, corners.BottomRight, corners.BottomLeft], "dip", "container", "motion", "toggle-button.visual-corner-radii", components: ["topLeft", "topRight", "bottomRight", "bottomLeft"]), Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation"), AvaloniaMeasurements.ButtonStateLayer(surface)]),
                 .. marker is null ? Array.Empty<ProbePoint>() : new[] { new ProbePoint("content", "content", "container", Layout(marker)) },
                 .. icon is null ? Array.Empty<ProbePoint>() : new[] { new ProbePoint("icon", "icon", "container", Layout(icon)) }];
         }

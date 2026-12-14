@@ -120,16 +120,6 @@ class ToggleButtonCases {
             val root=checkNotNull(button.coordinates)
             val node=checkNotNull(field(root,"layoutNode"))
             val semantics=checkNotNull(cachedSemantics(node))
-            // Passive reads of the actual RippleNode Animatable; do not invoke draw or sample time.
-            val visited=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any,Boolean>())
-            fun optionalField(current:Any,name:String):Any? = runCatching { field(current,name) }.getOrNull()
-            fun rippleAlpha(current:Any?):Any? {
-                if(current==null || !visited.add(current)) return null
-                optionalField(current,"animatedAlpha")?.let { return it }
-                return rippleAlpha(optionalField(current,"delegate")) ?: rippleAlpha(optionalField(current,"child"))
-            }
-            val alpha=checkNotNull(rippleAlpha(field(checkNotNull(field(node,"nodes")),"head")))
-            val stateAlpha=(alpha.javaClass.methods.single { it.name=="getValue" && it.parameterCount==0 }.invoke(alpha) as Number).toDouble()
             val layers=mutableListOf<Pair<LayoutCoordinates,Any>>()
             var coordinator:Any?=root
             while(coordinator!=null) { field(coordinator,"layer")?.let { layers+=(coordinator as LayoutCoordinates) to it }; coordinator=field(coordinator,"wrapped") }
@@ -139,7 +129,7 @@ class ToggleButtonCases {
             val elevation=layers.maxOf { (_,layer) -> ownedGraphicsLayer(layer).shadowElevation.toDouble()/ComposeHost.RenderScale }
             return listOf(ProbePoint("button","toggle-button",null,button.geometry().filter { it.name=="box" || it.name=="size" }+listOf(
                 flag("checked",semantics[SemanticsProperties.ToggleableState]==ToggleableState.On,definition="toggle-button.checked"),flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="toggle-button.enabled"),flag("focused",semantics.getOrElse(SemanticsProperties.Focused) { false },definition="button.focused"),number("clicks",clicks.toDouble(),"count",definition="toggle-button.click-count"))),
-                ProbePoint("container","container","button",button.geometry(clipped.first).filter { it.name=="box" || it.name=="size" }+listOf(vector("corners","rect",corners,"dip","container","motion","toggle-button.visual-corner-radii",components=listOf("topLeft","topRight","bottomRight","bottomLeft")),number("shadowElevation",elevation,category="motion",definition="button.shadow-elevation"),number("stateLayerAlpha",stateAlpha,"ratio",category="motion",definition="button.state-layer-alpha"))))+
+                ProbePoint("container","container","button",button.geometry(clipped.first).filter { it.name=="box" || it.name=="size" }+listOf(vector("corners","rect",corners,"dip","container","motion","toggle-button.visual-corner-radii",components=listOf("topLeft","topRight","bottomRight","bottomLeft")),number("shadowElevation",elevation,category="motion",definition="button.shadow-elevation"),buttonStateLayer(node))))+
                 (if(c.empty) emptyList() else listOf(ProbePoint("content","content","container",content.geometry().filter { it.name=="box" || it.name=="size" })))+
                 (if(c.icon) listOf(ProbePoint("icon","icon","container",icon.geometry().filter { it.name=="box" || it.name=="size" })) else emptyList())
         }

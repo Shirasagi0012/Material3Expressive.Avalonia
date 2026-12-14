@@ -65,6 +65,11 @@ public static class AvaloniaMeasurements
         (surface.CurrentInteraction ?? throw new InvalidOperationException("Button has no Material interaction controller."))
             .HasFlag(flag);
 
+    internal static Measurement ButtonStateLayer(MaterialSurface surface) =>
+        Measurement.Numeric("stateLayerAlpha", surface.CurrentStateLayerOpacity
+            ?? throw new InvalidOperationException("Button has no Material interaction controller."),
+            "ratio", category: "motion", definition: "button.state-layer-alpha");
+
     public static ProbePoint Text(string id, string? parentId, TextBlock block, Window root)
     {
         if (block.Inlines is { Count: > 0 })

@@ -402,6 +402,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     /// <summary>The corners currently used by the chrome, shadow, and interaction overlay.</summary>
     internal CornerRadius EffectiveCornerRadius => _chrome.CornerRadius;
     internal InteractionState? CurrentInteraction => _interactionController?.Interaction;
+    internal double? CurrentStateLayerOpacity => _interactionController?.StateLayerOpacity;
 
     internal CornerRadius SplitOpticalCornerRadius
     {

@@ -72,7 +72,8 @@ public sealed class TimePickerPointerCases
                 period = new("pm", "toggle-button", "picker", [
                     Measurement.Flag("checked", pm.IsChecked == true, definition: "toggle-button.checked"),
                     Measurement.Flag("focused", pm.IsFocused, definition: "button.focused"),
-                    Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation")]);
+                    Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation"),
+                    AvaloniaMeasurements.ButtonStateLayer(surface)]);
             }
             writer.Submit(host.Snapshot(id, id, period is null ? [dialPoint] : [dialPoint, period]));
         }

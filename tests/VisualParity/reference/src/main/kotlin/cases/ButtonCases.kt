@@ -50,7 +50,9 @@ class ButtonCases {
 
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
-        val config=writer.readConfig<ButtonConfig>()
+        val input = writer.readConfig<ButtonConfig>()
+        val directPress = input.action == "first-press"
+        val config = if (directPress) input.copy(action = "press") else input
         ComposeHost(writer,320,240).use { host ->
             val state=ButtonScene(writer,config)
             host.mount { state.Content() }
@@ -114,7 +116,7 @@ class ButtonCases {
                     writer.record(401000,"mutation",config.action+" restored"); host.draw(); sample("restored"); samplesAt(416000,800000)
                 }
                 else -> {
-                    if (config.action != "first-press") { event(1000,"move",center); sample("pointer-enter") }
+                    if (!directPress) { event(1000,"move",center); sample("pointer-enter") }
                     event(2000,"down",center); sample("down-event")
                     when(config.action) {
                         "quick" -> {

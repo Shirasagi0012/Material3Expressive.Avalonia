@@ -77,7 +77,8 @@ class TimePickerPointerCases {
                     ProbePoint("pm", "toggle-button", "picker", listOf(
                         flag("checked", semantics[SemanticsProperties.ToggleableState] == ToggleableState.On, definition = "toggle-button.checked"),
                         flag("focused", semantics.getOrElse(SemanticsProperties.Focused) { false }, definition = "button.focused"),
-                        number("shadowElevation", elevation / ComposeHost.RenderScale, category = "motion", definition = "button.shadow-elevation")))
+                        number("shadowElevation", elevation / ComposeHost.RenderScale, category = "motion", definition = "button.shadow-elevation"),
+                        buttonStateLayer(node)))
                 }
                 writer.submit(host.snapshot(id, id, listOfNotNull(picker, period)))
             }
