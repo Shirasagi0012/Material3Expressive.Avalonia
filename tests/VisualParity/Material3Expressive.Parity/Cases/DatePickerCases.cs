@@ -57,10 +57,14 @@ public sealed class DatePickerCases
         if (dayKeys)
         {
             var target = previous ? 1 : 3;
-            ((DatePicker)picker).IsDateSelectable = c.Action.EndsWith("-end", StringComparison.Ordinal)
-                ? date => date.Year == 2024 && date.Month == 2
-                : date => date.Year != 2024 || date.Month != target ||
-                    !c.Action.EndsWith("-empty", StringComparison.Ordinal) && (previous ? date.Day < 30 : date.Day > 2);
+            ((DatePicker)picker).IsDateSelectable = c.Action switch
+            {
+                "day-next-end" or "day-previous-end" => date => date.Year == 2024 && date.Month == 2,
+                "day-next-two" => date => date < new DateOnly(2024, 3, 1) || date >= new DateOnly(2024, 5, 1),
+                "day-next-gap" => date => date < new DateOnly(2024, 3, 1) || date >= new DateOnly(2024, 6, 1),
+                _ => date => date.Year != 2024 || date.Month != target ||
+                    !c.Action.EndsWith("-empty", StringComparison.Ordinal) && (previous ? date.Day < 30 : date.Day > 2)
+            };
         }
         picker.SetValue(DatePicker.CultureProperty,CultureInfo.GetCultureInfo(c.Culture));
         picker.SetValue(DatePicker.MinYearProperty,2023);picker.SetValue(DatePicker.MaxYearProperty,2025);
@@ -243,6 +247,9 @@ public sealed class DateKeyboardCases
 {
     public static IEnumerable<CaseData<DatePickerConfig>> Configurations()
     {
+        foreach (var action in new[] { "day-next-two", "day-next-gap" })
+            yield return new($"{action}.ltr", "Check the limit of the beyond-bounds search",
+                new(Selected: false, Action: action, FixedInputs: true));
         foreach(var rtl in new[]{false,true})
         {
             var direction = rtl ? "rtl" : "ltr";

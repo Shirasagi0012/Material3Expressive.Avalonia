@@ -46,6 +46,8 @@ class DatePickerCases {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                 val date = LocalDate.ofEpochDay(utcTimeMillis / 86400000)
                 if (c.action.endsWith("-end")) return date.year == 2024 && date.monthValue == 2
+                if (c.action == "day-next-two") return date < LocalDate.of(2024, 3, 1) || date >= LocalDate.of(2024, 5, 1)
+                if (c.action == "day-next-gap") return date < LocalDate.of(2024, 3, 1) || date >= LocalDate.of(2024, 6, 1)
                 val target = if (previous) 1 else 3
                 return date.year != 2024 || date.monthValue != target ||
                     !c.action.endsWith("-empty") && (if (previous) date.dayOfMonth < 30 else date.dayOfMonth > 2)
