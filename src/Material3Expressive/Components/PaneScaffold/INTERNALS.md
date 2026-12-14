@@ -66,6 +66,13 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 浮层和遮罩共用 `PaneMotionDefaults.VisibilityAnimationSpec` 的 Float 整毫秒采样。
 `animated-pane.modal` 两方向 28 帧通过既有阈值，阴影边缘仍有少量 1 级通道差。API 不变，
 需要显式限制阴影的应用可在父容器上裁剪。回退可分别撤销运行时换向提交与 AnimatedPane 的裁剪和透明度提交。
+**本轮授权的定位首测。** 活动效果才创建动画通道。相同约束下 Avalonia 可复用外层槽位的测量，
+退出面板的内部效果可能仍在等布局。定向测试中，宽度 300 的两个平移本应同时开始，
+第一次定位到 35% 后，第二次布局把总时长从 398 ms 延至 537.3 ms。
+现在 `MeasureMotionTarget` 在首次采样前让仍在显示的内容按槽位尺寸完成测量。
+这只发生在改变目标时，普通拖动不重复准备，不触发整窗刷新。对外接口不变。
+回退活动通道注册策略时可一同撤销这次首测。
+
 场景导航和有作用域的 seek 另见[场景返回测试](../PaneScene/INTERNALS.md#快速取消与重复预览)。
 
 `LevitatedPaneScrim.kt` 在两份固定源码使用 32% 黑色和无 indication 的 clickable。默认空动作保留点击语义；显式回调前的 clearAndSetSemantics 隐去其可访问性动作。Avalonia 复用 Button 的鼠标、焦点和键盘点击，只渲染全尺寸背景。`LevitatedPaneScrimTests` 及双端 `levitated-pane-scrim` 覆盖阻挡、释放后关闭和点击穿透时机。

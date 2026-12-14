@@ -100,7 +100,19 @@ public abstract partial class ThreePaneScaffold
 
     // Entering content must receive its full target constraints before the seekable clock
     // reads TotalDuration. Compose obtains these during the target composition/layout pass.
-    internal void MeasureMotionTarget() => ArrangePanes(Bounds.Size, LayoutValue, null);
+    internal void MeasureMotionTarget()
+    {
+        ArrangePanes(Bounds.Size, LayoutValue, null);
+        // A retained pane may have the same constraints. Avalonia can reuse the
+        // slot's measurement while its inner transition still needs a layout pass.
+        foreach (var slot in _panes.Append(_scrim))
+        {
+            var visibility = (slot.Child as AnimatedPane)?.Visibility ?? slot.Child as AnimatedVisibility;
+            if (!slot.IsVisible || visibility?.IsContentPresent != true) continue;
+            visibility.InvalidateMeasure();
+            visibility.Measure(slot.Bounds.Size);
+        }
+    }
 
     private void ConnectScaffoldState(MutableThreePaneScaffoldState? state)
     {

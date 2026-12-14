@@ -118,6 +118,79 @@ public class AnimatedVisibilityTest
         finally { window.Close(); }
     });
 
+    // Fixed Core, visibility-seek.dynamic.enter / .exit. A layout registration at
+    // 25 ms changes the timeline from 100 to 125 ms; the same .25 now samples 31.25 ms.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task ScopedSeekTracksTheOriginalVisibilitySegmentThroughRedirect(bool entering, bool slide) => OnUi(async () =>
+    {
+        var state = new SeekableTransitionState<int>(0);
+        using var root = new Transition<int>(state);
+        var progress = root.AnimateDouble(s => s, _ => Tween<double>());
+        var host = Host();
+        if (slide) host.Enter += new SlideIn { Spec = Tween<Vector>(), InitialOffset = new Vector(32, 0) };
+        host.Source = VisibilitySource.From(root, s => (s != 0) == entering);
+        using var fixture = new Fixture(host);
+        var clock = ((AnimationTestWindow)fixture.Window).AnimationRoot;
+        await state.SeekToAsync(clock, 1, .25);
+        fixture.Layout();
+        var child = host.Scope!.Transition;
+        Assert.Equal(TimeSpan.FromMilliseconds(125), root.TotalDuration);
+        Assert.Equal(.3125, progress.Value, 6);
+        Assert.Equal(entering ? .0625 : .9375, Layer(host).Surface.Opacity, 6);
+        Layer(host).InvalidateMeasure();
+        fixture.Layout();
+        Assert.Equal(TimeSpan.FromMilliseconds(125), root.TotalDuration);
+
+        var redirect = state.SeekToAsync(clock, 2, .5);
+        fixture.Layout();
+        Assert.Same(child, host.Scope?.Transition);
+        Assert.Equal(entering ? EnterExitState.PreEnter : EnterExitState.Visible, child.CurrentState);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), root.TotalDuration);
+        fixture.Frames.Pump(TimeSpan.Zero);
+        fixture.Frames.Pump(TimeSpan.FromMilliseconds(32));
+        Assert.Equal(1.31625, progress.Value, 5);
+        Assert.Equal(entering ? .3825 : .6175, Layer(host).Surface.Opacity, 5);
+        fixture.Frames.Pump(TimeSpan.FromMilliseconds(64));
+        fixture.Layout();
+        Assert.True(redirect.IsCompletedSuccessfully);
+        Assert.True(await redirect);
+        Assert.Equal(TimeSpan.FromMilliseconds(slide ? 175 : 150), root.TotalDuration);
+        Assert.Equal(slide ? 1.875 : 1.75, progress.Value, 5);
+        Assert.Equal(entering ? 1 : 0, Layer(host).Surface.Opacity);
+        var finish = state.AnimateToAsync(clock);
+        fixture.Frames.Pump(TimeSpan.Zero);
+        fixture.Frames.Pump(TimeSpan.FromMilliseconds(100));
+        fixture.Layout();
+        Assert.True(finish.IsCompletedSuccessfully);
+        Assert.True(await finish);
+        Assert.Equal(entering, host.IsContentPresent);
+        Assert.True(host.IsIdle);
+        Assert.Equal(2, progress.Value);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), root.TotalDuration);
+    });
+
+    [Fact]
+    public Task ActiveEffectsOwnOnlyTheirChannels() => OnUi(() =>
+    {
+        var host = Host(false);
+        using var fixture = new Fixture(host);
+        host.Visible = true;
+        fixture.Step(0);
+        var transition = host.Scope!.Transition;
+        Assert.EndsWith(" alpha", Assert.Single(transition.Animations).Label);
+        fixture.Finish();
+        Assert.Empty(transition.Animations);
+        Assert.Equal(TimeSpan.Zero, transition.TotalDuration);
+        host.Visible = false;
+        fixture.Step(0);
+        Assert.EndsWith(" alpha", Assert.Single(transition.Animations).Label);
+        fixture.Finish();
+        Assert.False(host.IsContentPresent);
+    });
+
     [Fact]
     public Task CompletingAScopedExitRemovesThePresentation() => OnUi(async () =>
     {

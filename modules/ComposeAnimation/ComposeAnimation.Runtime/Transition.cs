@@ -17,8 +17,9 @@ internal interface ITransitionAnimationNode : ITransitionAnimation
     void Pulse(TimeSpan playTime, bool scaleToEnd);
     void Seek(TimeSpan playTime);
     // Passive completion links have no animated value of their own.
+    bool HasInitialValueAnimation => false;
     void SetInitialAnimation(SeekPlayback? playback) { }
-    bool UpdateInitialValue() => false;
+    bool UpdateInitialValue(double? heldFraction) => false;
     void Detach();
 }
 
@@ -70,6 +71,8 @@ public abstract class Transition : ObservableObject, IDisposable
     public bool IsSeeking { get; private protected set; }
     /// <summary>Whether this transition or a descendant is waiting for preparation.</summary>
     public bool IsPreparing => _preparations.Count > 0 || _transitions.Any(t => t.IsPreparing);
+    internal bool HasInitialValueAnimations => _animations.Any(a => a.HasInitialValueAnimation) ||
+        _transitions.Any(child => child.HasInitialValueAnimations);
     public TimeSpan PlayTime => Root._playTime;
     public IReadOnlyList<ITransitionAnimation> Animations { get; }
     public IReadOnlyList<Transition> Transitions { get; }
@@ -417,11 +420,11 @@ public abstract class Transition : ObservableObject, IDisposable
         foreach (var child in _transitions) child.SetInitialAnimations(playback);
     }
 
-    internal void UpdateInitialValues()
+    internal void UpdateInitialValues(double? heldFraction)
     {
         foreach (var animation in _animations)
-            if (animation.UpdateInitialValue()) AnimationChanged(false);
-        foreach (var child in _transitions) child.UpdateInitialValues();
+            if (animation.UpdateInitialValue(heldFraction)) AnimationChanged(false);
+        foreach (var child in _transitions) child.UpdateInitialValues(heldFraction);
     }
 
     /// <summary>

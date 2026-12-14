@@ -104,6 +104,37 @@ public class AnimatedPaneTests
     }
 
     [AvaloniaFact]
+    public async Task FirstSeekMeasuresBothPanesBeforeSamplingTheTimeline()
+    {
+        using var clock = new MotionTestClockScope();
+        var directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 1 };
+        var strategies = ThreePaneAdaptStrategies.ListDetail;
+        var list = ThreePaneScaffoldValue.Calculate(directive, strategies, Role.Secondary);
+        var detail = ThreePaneScaffoldValue.Calculate(directive, strategies, Role.Primary);
+        var state = new MutableThreePaneScaffoldState(list);
+        var incoming = new AnimatedPane { Child = new Border() };
+        var outgoing = new AnimatedPane { Child = new Border() };
+        var window = DialogTests.Show(new ListDetailPaneScaffold
+        {
+            Directive = directive, ScaffoldState = state, ListPane = outgoing, DetailPane = incoming
+        }, width: 300);
+        try
+        {
+            await state.SeekToAsync(.35f, detail);
+            var beforeLayout = state.Transition.TotalDuration;
+            window.UpdateLayout();
+            // Equal-width incoming and outgoing slides start together. Layout cannot
+            // charge 35% of the first slide again as a delay on the second one.
+            Assert.Equal(beforeLayout, state.Transition.TotalDuration);
+            var first = Assert.Single(incoming.Visibility.Scope!.Transition.Animations);
+            var second = Assert.Single(outgoing.Visibility.Scope!.Transition.Animations);
+            Assert.Equal(first.Duration, second.Duration);
+            Assert.True(beforeLayout > TimeSpan.Zero);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task EnteringMiddlePaneAndShrinkingNeighbourCanSeekAndFinish()
     {
         using var clock = new MotionTestClockScope();

@@ -19,13 +19,6 @@ internal sealed class EnterExitMotion : IDisposable
     private readonly SizeConverter _sizeConverter = new();
     private readonly Transition<EnterExitState>.DeferredAnimation<Size> _sizeAnimation;
     private readonly Transition<EnterExitState>.DeferredAnimation<Vector> _alignmentOffsetAnimation;
-    private readonly HashSet<INotifyPropertyChanged> _observedAnimations = [];
-    private Transition<EnterExitState>.TransitionAnimationState<double>? _opacity;
-    private Transition<EnterExitState>.TransitionAnimationState<double>? _scale;
-    private Transition<EnterExitState>.TransitionAnimationState<Point>? _transformOrigin;
-    private Transition<EnterExitState>.TransitionAnimationState<Vector>? _slideOffset;
-    private Transition<EnterExitState>.TransitionAnimationState<Size>? _size;
-    private Transition<EnterExitState>.TransitionAnimationState<Vector>? _alignmentOffset;
     private EnterTransition? _enterDeclaration;
     private ExitTransition? _exitDeclaration;
     private EnterExitEffects _declaredEnter = new();
@@ -43,10 +36,10 @@ internal sealed class EnterExitMotion : IDisposable
 
     internal AnimatedVisibilityScope Scope { get; }
     private Transition<EnterExitState> Transition => Scope.Transition;
-    internal double Opacity => Math.Clamp(_opacity?.Value ?? 1, 0, 1);
-    internal double Scale => _scale?.Value ?? 1;
-    internal Point TransformOrigin => _transformOrigin?.Value ?? new Point(0.5, 0.5);
-    internal Vector SlideOffset => _slideOffset?.Value ?? default;
+    internal double Opacity => Math.Clamp(_opacityAnimation.Current?.Value ?? 1, 0, 1);
+    internal double Scale => _scaleAnimation.Current?.Value ?? 1;
+    internal Point TransformOrigin => _transformOriginAnimation.Current?.Value ?? new Point(0.5, 0.5);
+    internal Vector SlideOffset => _slideOffsetAnimation.Current?.Value ?? default;
     internal bool ChangesSize => _activeEnter.ChangeSize is { } || _activeExit.ChangeSize is { };
 
     internal bool ClipsToBounds => ChangesSize &&
@@ -131,7 +124,19 @@ internal sealed class EnterExitMotion : IDisposable
         if (Transition.CurrentState == Transition.TargetState) _currentAlignment = null;
         else _currentAlignment ??= Alignment ?? VisibilityAlignment.TopStart;
 
-        _opacity = Observe(_opacityAnimation.Animate(segment => _alphaSpecOverride ??
+        // Deferred effects defined by a single layout share the same play time. Publish
+        // duration changes only after the complete set has joined the timeline.
+        if (Transition.IsScopedSeek && Transition.IsSeeking)
+            Transition.Mutate(() => ConfigureChannels(layoutScale));
+        else
+            ConfigureChannels(layoutScale);
+    }
+
+    private void ConfigureChannels(double layoutScale)
+    {
+        if (_disposed) return;
+        Configure(_opacityAnimation, _activeEnter.Fade is not null || _activeExit.Fade is not null,
+            segment => _alphaSpecOverride ??
                 (IsEntering(segment) ? _activeEnter.Fade?.Spec
                     : IsExiting(segment) ? _activeExit.Fade?.Spec
                     : null) ?? EnterExitEffects.Spring<double>(),
@@ -139,9 +144,10 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Fade?.Alpha ?? 1,
                 EnterExitState.PostExit => _activeExit.Fade?.Alpha ?? 1,
                 _ => 1
-            }));
+            });
 
-        _scale = Observe(_scaleAnimation.Animate(segment =>
+        var scales = _activeEnter.Scale is not null || _activeExit.Scale is not null;
+        Configure(_scaleAnimation, scales, segment =>
                 (IsEntering(segment) ? _activeEnter.Scale?.Spec
                     : IsExiting(segment) ? _activeExit.Scale?.Spec
                     : null) ?? new SpringSpec<double>(stiffness: Spring.StiffnessMediumLow, visibilityThreshold: 0.002),
@@ -149,24 +155,22 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Scale?.Scale ?? 1,
                 EnterExitState.PostExit => _activeExit.Scale?.Scale ?? 1,
                 _ => 1
-            }));
+            });
 
-        _transformOrigin = Observe(_transformOriginAnimation.Animate(_ =>
-                _activeEnter.Scale is null && _activeExit.Scale is null
-                    ? new SnapSpec<Point>()
-                    : new SpringSpec<Point>(visibilityThreshold: new Point(0.01, 0.01)),
+        Configure(_transformOriginAnimation, scales,
+            _ => new SpringSpec<Point>(visibilityThreshold: new Point(0.01, 0.01)),
             state => OriginFraction(state switch {
                 EnterExitState.PreEnter => _activeEnter.Scale?.Origin ?? _activeExit.Scale?.Origin,
                 EnterExitState.PostExit => _activeExit.Scale?.Origin,
                 _ => Transition.CurrentState == EnterExitState.PreEnter
                     ? _activeEnter.Scale?.Origin ?? _activeExit.Scale?.Origin
                     : _activeExit.Scale?.Origin ?? _activeEnter.Scale?.Origin
-            } ?? RelativePoint.Center)));
+            } ?? RelativePoint.Center));
 
         SpringSpec<Vector> DefaultOffsetSpring() => new(stiffness: Spring.StiffnessMediumLow,
             visibilityThreshold: VisibilityThresholds.IntOffset(layoutScale)) { UseFloatPrecision = true };
 
-        _slideOffset = Observe(_slideOffsetAnimation.Animate(
+        Configure(_slideOffsetAnimation, _activeEnter.Slide is not null || _activeExit.Slide is not null,
             segment => (IsEntering(segment) ? _activeEnter.Slide?.Spec
                 : IsExiting(segment) ? _activeExit.Slide?.Spec
                 : null) ?? DefaultOffsetSpring(),
@@ -174,19 +178,18 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Slide?.Offset(_referenceContentSize) ?? default,
                 EnterExitState.PostExit => _activeExit.Slide?.Offset(_referenceContentSize) ?? default,
                 _ => default
-            })));
+            }));
 
-        _size = Observe(_sizeAnimation.Animate(segment =>
-            !ChangesSize || Transition is { CurrentState: EnterExitState.Visible, TargetState: EnterExitState.Visible }
+        Configure(_sizeAnimation, ChangesSize, segment =>
+            Transition is { CurrentState: EnterExitState.Visible, TargetState: EnterExitState.Visible }
                 ? new SnapSpec<Size>()
                 : (IsEntering(segment) ? _activeEnter.ChangeSize?.Spec
                     : IsExiting(segment) ? _activeExit.ChangeSize?.Spec
                     : null) ?? new SpringSpec<Size>(stiffness: Spring.StiffnessMediumLow,
                         visibilityThreshold: VisibilityThresholds.IntSize(layoutScale))
-                        { UseFloatPrecision = true }, SizeByState));
+                        { UseFloatPrecision = true }, SizeByState);
 
-        _alignmentOffset =
-            Observe(_alignmentOffsetAnimation.Animate(_ => DefaultOffsetSpring(), AlignmentOffsetByState));
+        Configure(_alignmentOffsetAnimation, ChangesSize, _ => DefaultOffsetSpring(), AlignmentOffsetByState);
 
         TransitionPreparationLease? preparation = _configurationPreparation;
         _configurationPreparation = null;
@@ -276,13 +279,13 @@ internal sealed class EnterExitMotion : IDisposable
     }
 
     internal Size GetAnimatedSize(Size measuredContentSize)
-        => ChangesSize && _size is { } ? new Size(Math.Max(0, _size.Value.Width), Math.Max(0, _size.Value.Height))
+        => ChangesSize && _sizeAnimation.Current is { Value: var size } ? new Size(Math.Max(0, size.Width), Math.Max(0, size.Height))
             : measuredContentSize;
 
     internal Point GetContentOffset(Size layoutSize)
         => (ChangesSize && _currentAlignment is { } alignment
                 ? AlignedPosition(layoutSize, alignment) : default)
-          + (_alignmentOffset?.Value ?? default);
+          + (_alignmentOffsetAnimation.Current?.Value ?? default);
 
     private Point AlignedPosition(Size layoutSize, VisibilityAlignment alignment)
     {
@@ -316,22 +319,34 @@ internal sealed class EnterExitMotion : IDisposable
         return new Point((available.Width - child.Width) * x, (available.Height - child.Height) * y);
     }
 
-    private Transition<EnterExitState>.TransitionAnimationState<T> Observe<T>(
-        Transition<EnterExitState>.TransitionAnimationState<T> animation)
+    private void Configure<T>(Transition<EnterExitState>.DeferredAnimation<T> channel, bool active,
+        Func<TransitionSegment<EnterExitState>, IFiniteAnimationSpec<T>> spec, Func<EnterExitState, T> target)
     {
-        if (_observedAnimations.Add(animation))
-            animation.PropertyChanged += AnimationChanged;
+        if (!active)
+        {
+            Release(channel);
+            return;
+        }
 
-        return animation;
+        var existing = channel.Current;
+        var animation = channel.Animate(spec, target);
+        if (existing is null) animation.PropertyChanged += AnimationChanged;
+    }
+
+    private void Release<T>(Transition<EnterExitState>.DeferredAnimation<T> channel)
+    {
+        if (channel.Current is not { } animation) return;
+        animation.PropertyChanged -= AnimationChanged;
+        channel.Clear();
     }
 
     private void AnimationChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_disposed || e.PropertyName != "Value") return;
 
-        if (ReferenceEquals(sender, _size))
+        if (ReferenceEquals(sender, _sizeAnimation.Current))
             MeasureInvalidated?.Invoke();
-        else if (ReferenceEquals(sender, _alignmentOffset))
+        else if (ReferenceEquals(sender, _alignmentOffsetAnimation.Current))
             ArrangeInvalidated?.Invoke();
 
         else VisualInvalidated?.Invoke();
@@ -344,15 +359,12 @@ internal sealed class EnterExitMotion : IDisposable
         Transition.TargetChanging -= PrepareConfiguration;
         Transition.PhaseChanged -= PhaseChanged;
         Transition.AnimationsReconfiguring -= UpdateActiveEffects;
-        foreach (INotifyPropertyChanged animation in _observedAnimations) animation.PropertyChanged -= AnimationChanged;
-        _observedAnimations.Clear();
-
-        _opacityAnimation.Dispose();
-        _scaleAnimation.Dispose();
-        _transformOriginAnimation.Dispose();
-        _slideOffsetAnimation.Dispose();
-        _sizeAnimation.Dispose();
-        _alignmentOffsetAnimation.Dispose();
+        Release(_opacityAnimation);
+        Release(_scaleAnimation);
+        Release(_transformOriginAnimation);
+        Release(_slideOffsetAnimation);
+        Release(_sizeAnimation);
+        Release(_alignmentOffsetAnimation);
         _configurationPreparation?.Dispose();
         _scopeRegistration.Dispose();
     }

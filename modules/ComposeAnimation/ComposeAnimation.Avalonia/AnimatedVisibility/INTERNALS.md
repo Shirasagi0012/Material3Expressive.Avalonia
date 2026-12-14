@@ -72,8 +72,15 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
   `BeginPreparation()` and active siblings still advance normally. This Avalonia-only distinction
   avoids a busy loop when selecting a result hides a search pane in the same event.
 - Deferred pending visibility prepares content and participates in state mapping. MutableTransform
-  manual handoff, veil effects and the upstream initial-value-animation retention facility remain absent.
-  SharedTransition capture/rendering support is unchanged.
+  manual handoff and veil effects remain absent. SharedTransition capture/rendering support is unchanged.
+- Under this round's authorization only active effects allocate channels. A scoped seek retains a
+  moving initial value and its source segment across equal child targets. The two-endpoint
+  `visibility-seek` cases inspect disposal, total duration, progress and pixels. With the fixed
+  Core, removing the last fade after completing 1 → 2 resets the parent value to 1 at rest,
+  although current and target are both 2. Its duration observer calls `seekToFraction` again after
+  the fraction resets. We restrict resampling to a live seek so a completed animation stays at 2.
+  The comparator still reports this difference. See the [runtime guide](../../docs/usage/runtime/transitions.md)
+  for delayed registration and migration.
 
 ## Checks
 

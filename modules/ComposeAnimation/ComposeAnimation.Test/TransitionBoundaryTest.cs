@@ -9,6 +9,17 @@ public class TransitionBoundaryTest
     private static TweenSpec<double> Tween(double duration = 100) => new(Ms(duration), easing: new LinearEasing());
 
     [Fact]
+    public void SeekPlayback_UsesNearestTickWithinTheSampledMillisecond()
+    {
+        // Transition.kt rounds to nanoseconds. At .378 the single-precision fraction
+        // maps to 47,250,000 ns on a 125 ms segment, up to a few ns of conversion noise.
+        Assert.Equal(TimeSpan.FromTicks(472500), SeekPlayback.ToPlayTime(Ms(125), .378f));
+        Assert.Equal(TimeSpan.FromTicks(9999), SeekPlayback.ToPlayTime(Ms(1), .999999));
+        Assert.Equal(Ms(1), SeekPlayback.ToPlayTime(Ms(2), .5));
+        Assert.Equal(TimeSpan.MaxValue, SeekPlayback.ToPlayTime(TimeSpan.MaxValue, 1));
+    }
+
+    [Fact]
     public void StartDelay_SaturatesAtTheLastRepresentableInstant()
     {
         var spec = new StartDelayAnimationSpec<double>(Tween(), TimeSpan.MaxValue - Ms(1));

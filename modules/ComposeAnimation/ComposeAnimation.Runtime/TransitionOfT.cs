@@ -186,12 +186,17 @@ public partial class Transition<TState> : Transition
         Func<TState, TValue> targetValueByState,
         Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>>? transitionSpec = null,
         string label = "ValueAnimation")
+        => CreateAnimation(typeConverter, targetValueByState, transitionSpec, label, deferred: false);
+
+    private TransitionAnimationState<TValue> CreateAnimation<TValue>(ITwoWayConverter<TValue> typeConverter,
+        Func<TState, TValue> targetValueByState,
+        Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>>? transitionSpec, string label, bool deferred)
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(typeConverter);
         ArgumentNullException.ThrowIfNull(targetValueByState);
         var animation = new TransitionAnimationState<TValue>(this, typeConverter, targetValueByState,
-            transitionSpec ?? (_ => new SpringSpec<TValue>()), label);
+            transitionSpec ?? (_ => new SpringSpec<TValue>()), label, deferred);
         Mutate(() =>
         {
             if (animation.IsDetached) return;
@@ -212,8 +217,16 @@ public partial class Transition<TState> : Transition
         child.SynchronizeWithParent = () =>
         {
             if (IsSeeking)
-                child.SeekCore(transformToChildState(CurrentState), transformToChildState(TargetState), PlayTime,
-                    isRunning: IsRunning);
+            {
+                var initial = transformToChildState(CurrentState);
+                var target = transformToChildState(TargetState);
+                // An interrupted parent segment may have the same mapped target. Its child
+                // keeps the original segment until the moving initial values finish.
+                if (IsScopedSeek && EqualityComparer<TChild>.Default.Equals(child.TargetState, target) &&
+                    child.HasInitialValueAnimations)
+                    initial = child.CurrentState;
+                child.SeekCore(initial, target, PlayTime, isRunning: IsRunning);
+            }
             else
             {
                 child.UpdateTargetCore(transformToChildState(TargetState));
