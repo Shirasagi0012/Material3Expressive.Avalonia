@@ -63,6 +63,8 @@ Desktop UI 的 platform。统一识别转义语言名及 printf 参数。
 内部主题可用 `{m3:ThemeText Text.ContextMenuStrings, Copy}`，参数是组件下译表相对名及键。
 [ThemeTextExtension](../src/Material3Expressive/Foundation/ThemeTextExtension.cs) 在资源或模板实例化时读取当前 UI 语言。
 只共享原表，不缓存首次查询的语言或某个窗口的实例。已创建的静态菜单需重建主题才会切换语言。
+原生控件本身没有对应 Material3 角色时，面向用户和辅助技术的本地措辞放在本组件的 `*Automation.json`。
+这些词不参与 Core 同步，也不要求其他组件同时增加相同键。需要为某一语言提供完整的一组键，缺少语言时使用英文。
 日期历法数据的维护方法另见 [DatePicker](../src/Material3Expressive/Components/DatePicker/INTERNALS.md)。
 
 ## Token 与主题资源系统

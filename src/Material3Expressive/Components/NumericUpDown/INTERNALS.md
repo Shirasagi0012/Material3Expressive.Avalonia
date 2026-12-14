@@ -14,6 +14,8 @@ Compose Material3 没有数字步进器。Avalonia 12.1.5（`5825bf8c`）的 `sr
 
 本轮授权修正了手写按键分支遗漏的 XY 导航、离树后失效的策略和槽位滚轮重复处理。模板使用 `ButtonSpinner` 的内部子类，扩展按基类匹配。独立步进器仍使用原生类型。需保留旧键盘行为时按设备关闭方向导航，回退本批可恢复原模板和转发实现。
 
+本轮授权将两套模板的增减名称合并到 [SpinnerAutomation.json](SpinnerAutomation.json)。两个按钮都按原生部件名定位，应用仍可显式指定自动化名称，英文回退沿用旧值。
+
 ## 4. 验证入口
 
 [NumericUpDownThemeTests](../../../../tests/Material3Expressive.Tests/NumericUpDownThemeTests.cs) 覆盖隐藏前后切换、原生与自定义滚轮、方向边界、RTL 换侧、主题和独立步进器。手柄和遥控器通过带设备类型的路由按键验证，实体硬件映射未实测。

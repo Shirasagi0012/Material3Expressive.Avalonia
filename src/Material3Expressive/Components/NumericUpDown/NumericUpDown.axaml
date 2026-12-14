@@ -66,10 +66,10 @@
           <StackPanel Name="PART_SpinnerPanel" Orientation="Horizontal" IsVisible="{TemplateBinding ShowButtonSpinner}">
             <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource MaterialSpinnerRepeatButtonTheme}"
                           Focusable="False" IsTabStop="False" Content="{m3:Symbol Remove}"
-                          AutomationProperties.Name="Decrease" />
+                          AutomationProperties.Name="{m3:ThemeText NumericUpDown.SpinnerAutomation, Decrease}" />
             <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource MaterialSpinnerRepeatButtonTheme}"
                           Focusable="False" IsTabStop="False" Content="{m3:Symbol Add}"
-                          AutomationProperties.Name="Increase" />
+                          AutomationProperties.Name="{m3:ThemeText NumericUpDown.SpinnerAutomation, Increase}" />
           </StackPanel>
         </ControlTemplate>
       </Setter>

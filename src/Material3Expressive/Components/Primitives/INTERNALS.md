@@ -279,6 +279,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 ### 窗口通知模板契约
 
+- 本轮授权将关闭按钮的默认辅助名称移入 [NotificationAutomation.json](NotificationAutomation.json)。按 `CloseButton` 找部件，保持原生点击关闭，应用可覆盖名称。
+
 - 对照 Avalonia tag `12.1.5` 的 Fluent、Simple 模板及 `src/Avalonia.Controls/Notifications/` 下的
   `WindowNotificationManager.cs` 与 `NotificationCard.cs`。管理器仍安装在窗口的 `AdornerLayer`，
   用 `PART_Items` 持有原生卡片实例。底部位置反向排列，管理器和堆叠面板的空白区域透传输入。
