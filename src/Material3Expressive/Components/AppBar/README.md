@@ -303,7 +303,9 @@ AppBarScrollScope.SetIsOverscrollEnabled(viewer, true);
 参与同一视口的处理器均需支持该行为，避免与下拉刷新或底部面板的手势重复。
 
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。
-合成标题在极小非零透明度下仍有原生剔除差异。硬件触摸、真实文字与屏幕阅读器需要另行验收。
+本轮授权修正了折叠开始时标题漏画和色差。使用默认标题的应用无需更改代码。
+自定义截图若覆盖 14% 到 17.5% 的折叠过程，应按更新后的标题淡入效果核对。
+硬件触摸、真实文字与屏幕阅读器需要另行验收。
 
 Catalog 的 [AppBarDemo](../../../Material3Expressive.Catalog/AppBarDemo.cs) 可通过 `--app-bars` 打开，
 Nested scrolling 展示独立内层列表/编辑区，切换该选项会重置正文和栏位置。

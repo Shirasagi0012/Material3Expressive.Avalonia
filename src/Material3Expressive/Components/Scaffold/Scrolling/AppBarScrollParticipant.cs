@@ -70,7 +70,6 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
     private long _colorStarted;
     private double _lastDirection;
     private bool _detached;
-    private static readonly CubicBezierEasing TitleAlpha = new(.8f, 0, .8f, .15f);
     private static readonly ColorConverter Colors = new();
 
     internal AppBarScrollParticipant(
@@ -276,18 +275,15 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
             return;
         var fraction = _config.TopRange > 0 ? (float)(_top / _config.TopRange) : 0;
         _offsets.SetValue(new Vector3D(Quantize(_top), _config.SuppressBottomLayout ? 0 : Quantize(_bottom), _body));
-        _appearance.SetValue(new Vector3D(_config.TwoRows ? TitleAlpha.Ease(fraction) : 1, 1 - fraction, fraction));
+        var (small, expanded) = TopAppBarAppearance.TitleOpacities(_config.TwoRows, fraction);
+        _appearance.SetValue(new Vector3D(small, expanded, fraction));
         var overlap = !_config.ContentAtStart && _topContent == 0
             ? 1
             : _config.TopRange > 0
                 ? Math.Clamp(Math.Abs(_topContent) / _config.TopRange, 0, 1)
                 : 0;
-        var target = _config.TwoRows
-            ? MathUtils.Lerp(
-                _config.BaseColor,
-                _config.ScrolledColor,
-                (float)ComposeEasings.FastOutLinearIn.Ease(fraction))
-            : overlap > .01 ? _config.ScrolledColor : _config.BaseColor;
+        var target = TopAppBarAppearance.ContainerColor(
+            _config.TwoRows, fraction, overlap, _config.BaseColor, _config.ScrolledColor);
         if (_config.TwoRows)
             _paintedColor = _targetColor = target;
         else

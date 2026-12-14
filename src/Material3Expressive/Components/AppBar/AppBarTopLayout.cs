@@ -45,7 +45,6 @@ internal sealed class AppBarTopChrome : Panel
     private int _left, _right, _top, _bottom, _smallHeight, _expandedHeight;
     private int _lastLimitHeight = int.MinValue;
     private int _limitHeight;
-    private static readonly CubicBezierEasing TitleAlpha = new(.8f, 0, .8f, .15f);
     private AppBarCompositionVisuals? _composition;
     private Control? _compositionBackground;
     private CompositionSolidColorVisual? _compositionBackgroundVisual;
@@ -228,15 +227,9 @@ internal sealed class AppBarTopChrome : Panel
             owner.TitleHorizontalAlignment);
     }
 
-    private Color ContainerTarget =>
-        Owner.HasTwoRows
-            ? MathUtils.Lerp(
-                BaseContainer,
-                Owner.ScrolledContainerColor,
-                (float)ComposeEasings.FastOutLinearIn.Ease(_state?.CollapsedFraction ?? 0))
-            : (_state?.OverlappedFraction ?? 0) > .01
-                ? Owner.ScrolledContainerColor
-                : BaseContainer;
+    private Color ContainerTarget => TopAppBarAppearance.ContainerColor(
+        Owner.HasTwoRows, _state?.CollapsedFraction ?? 0, _state?.OverlappedFraction ?? 0,
+        BaseContainer, Owner.ScrolledContainerColor);
 
     private Color BaseContainer => (Owner.Background as ISolidColorBrush)?.Color ?? default;
 
@@ -262,8 +255,10 @@ internal sealed class AppBarTopChrome : Panel
         var fraction = _state?.CollapsedFraction ?? 0;
         if (updateTitles)
         {
-            Small.Title.SetLayerAlpha(CompositionEnabled ? 1 : owner.HasTwoRows ? (float)TitleAlpha.Ease(fraction) : 1);
-            Expanded.Title.SetLayerAlpha(CompositionEnabled ? 1 : 1 - fraction);
+            var (small, expanded) = CompositionEnabled
+                ? (1f, 1f) : TopAppBarAppearance.TitleOpacities(owner.HasTwoRows, fraction);
+            Small.Title.Opacity = small;
+            Expanded.Title.Opacity = expanded;
             Small.Title.HiddenSemantics = owner.HasTwoRows && fraction < .5;
             Expanded.Title.HiddenSemantics = fraction >= .5;
         }
@@ -598,45 +593,6 @@ internal sealed class AppBarTitle : Panel
     }
 
     static AppBarTitle() => AffectsMeasure<AppBarTitle>(HorizontalPaddingProperty);
-
-    internal void SetLayerAlpha(float alpha)
-    {
-        // Avalonia 12.1.2 culls composition visuals at effective opacity <= .003.
-        // A mask composites the original nonzero layer alpha without that cull.
-        // Keep the ordinary group-opacity path outside this small-alpha boundary.
-        if (alpha is > 0 and <= .003f)
-        {
-            var mask = new AlphaMaskVisual(alpha)
-            {
-                Width = 1,
-                Height = 1
-            };
-            RenderOptions.SetRequiresFullOpacityHandling(mask, true);
-            mask.Measure(new Size(1, 1));
-            mask.Arrange(new Rect(0, 0, 1, 1));
-            Opacity = 1;
-            OpacityMask = new VisualBrush(mask)
-            {
-                Stretch = Stretch.Fill
-            };
-        }
-        else
-        {
-            OpacityMask = null;
-            Opacity = alpha;
-        }
-    }
-
-    private sealed class AlphaMaskVisual(float alpha) : Control
-    {
-        public override void Render(DrawingContext context)
-        {
-            // Group opacity uses SKPaint.ColorF; SolidColorBrush.Opacity would truncate
-            // sub-byte alpha to zero in Avalonia's solid-paint conversion.
-            using (context.PushOpacity(alpha))
-                context.DrawRectangle(Brushes.Black, null, new Rect(Bounds.Size));
-        }
-    }
 
     public static readonly StyledProperty<TextStyle?> TitleStyleProperty =
         AvaloniaProperty.Register<AppBarTitle, TextStyle?>(nameof(TitleStyle));

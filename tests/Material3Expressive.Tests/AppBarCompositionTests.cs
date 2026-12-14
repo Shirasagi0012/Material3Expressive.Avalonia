@@ -10,6 +10,7 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using SkiaSharp;
 using SmoothScroll.Avalonia.Interaction;
 using SmoothScroll.Avalonia.Composition;
 using System.Runtime.InteropServices;
@@ -28,7 +29,19 @@ public class AppBarCompositionTests
 
     [AvaloniaTheory]
     [MemberData(nameof(RenderedFractions))]
-    public void CompositedBar_RenderedPixelsEqualStock_AndSurviveLayoutRebase(bool twoRows, double density, float fraction)
+    public void CompositedBar_RenderedPixelsEqualStock_AndSurviveLayoutRebase(bool twoRows, double density, float fraction) =>
+        CompareRenderedLayers(twoRows, density, fraction);
+
+    [AvaloniaTheory]
+    [InlineData(1, .14f)]
+    [InlineData(1, .145f)]
+    [InlineData(1.25, .16f)]
+    [InlineData(2, .17f)]
+    [InlineData(1, .175f)]
+    public void CompositedTitleRetainsSubByteAlphaWhenRebasedAndDetached(double density, float fraction) =>
+        CompareRenderedLayers(true, density, fraction, checkTitle: true);
+
+    private static void CompareRenderedLayers(bool twoRows, double density, float fraction, bool checkTitle = false)
     {
         using var clock = new MotionTestClockScope();
         var state = new TopAppBarState();
@@ -58,6 +71,26 @@ public class AppBarCompositionTests
         {
             using var stock = window.CaptureRenderedFrame()!;
             var expected = Pixels(stock);
+            if (checkTitle)
+            {
+                // SkikoGraphicsLayer passes the original Float to its layer paint.
+                // Draw that paint directly to avoid both Avalonia's visual cull
+                // and the old intermediate mask when establishing the reference.
+                var alpha = (float)new ComposeAnimation.Runtime.CubicBezierEasing(.8f, 0, .8f, .15f).Ease(fraction);
+                var background = chrome.PaintedContainerColor;
+                using var bitmap = new SKBitmap(64, 16, SKColorType.Bgra8888, SKAlphaType.Premul);
+                using var canvas = new SKCanvas(bitmap);
+                canvas.Clear(new SKColor(background.R, background.G, background.B));
+                using var paint = new SKPaint { ColorF = new SKColorF(0, 0, 0, alpha) };
+                canvas.SaveLayer(paint);
+                canvas.DrawColor(SKColors.Blue);
+                canvas.Restore();
+                var pixel = bitmap.GetPixel(32, 8);
+                var title = chrome.Children.OfType<AppBarTopRow>().First().Title;
+                var center = title.TranslatePoint(new Rect(title.Bounds.Size).Center, window)!.Value;
+                Assert.Equal(((int)pixel.Red, (int)pixel.Green, (int)pixel.Blue),
+                    RenderedPixels.PixelAt(stock, (int)(center.X * density), (int)(center.Y * density)));
+            }
             var colors = chrome.GetCompositionColors();
             var config = new AppBarScrollConfiguration(TopAppBarScrollMode.ExitUntilCollapsed, range / density, 0, density,
                 true, false, false, true, colors.TwoRows, colors.Base, colors.Scrolled,

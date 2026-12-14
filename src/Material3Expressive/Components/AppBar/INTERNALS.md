@@ -133,9 +133,26 @@ MediumFlexible 112/136、LargeFlexible 120/152（无/有副标题），TwoRows �
 Automation 将栏与标题声明为 Group；fraction < .5 只暴露展开标题，否则只暴露折叠标题，
 导航/动作保留普通控件语义。上游 heightOffsetLimit 是普通字段，其 onSizeChanged 写入不主动使标题失效；
 后续被观察的 offset 或配置更新才重读标题 fraction，容器 drawBehind 可当前帧读取新值。
-Avalonia 对外仍保留上限属性通知，组件内部观察范围遵循上游。12.1.2 会剔除有效 opacity <= .003 的节点；
-UI 布局下的标题对极小非零 alpha 使用原生 opacity mask 保留实际透明度，其余值使用完整组透明度。
-合成路径目前直接驱动 opacity，仍受该极小透明度剔除限制；这是待解决的视觉差异，不是已批准的曲线改写。
+Avalonia 对外仍保留上限属性通知，组件内部观察范围遵循上游。
+
+### 极小标题透明度（本轮授权）
+
+固定两仓的 `AppBar.kt` 都在 graphicsLayer 上使用上行三次贝塞尔曲线和下行的 1 − fraction。
+Core 的 `SkikoGraphicsLayer.updateLayerProperties` 把浮点值传给 `SkPaint.setAlphaf`。
+Avalonia 12.1.5 的 `ServerCompositionVisual.HandlePreGraphTransformClipOpacity`
+会跳过有效透明度不超过 0.003 的节点，实际的 8 位表面上可能仍应有一个 alpha 单位。
+旧版 UI 先画 1×1 的 VisualBrush 遮罩，额外合成导致浅色和深色都少一级。合成线程会直接漏画。
+
+[TopAppBarAppearance](TopAppBarAppearance.cs) 由布局和合成参与者共用，集中两行标题透明度和容器目标色。
+只把剔除区间内的透明度换算为 BGRA8 的实际 alpha，其余保留原浮点值。两端都用标题父级的整组透明度，
+不改标题的语义切换、状态和命中。回退可恢复 `AppBarTitle.SetLayerAlpha` 和原合成绑定，但会重新出现上述偏差。
+
+`CompositedTitleRetainsSubByteAlphaWhenRebasedAndDetached` 独立用 Skia 的浮点 SaveLayer 对照，
+逐字节比较普通布局、合成输出、布局重定位和解除合成。另见 `appbar.static.collapse.medium.0.14` 至
+`0.175` 和 `0.16.dark`，六例在 Windows 8 位光栅端与固定 Core 原图相同。
+未推断 HDR、高位深表面、额外的祖先透明度或其他后端的结果。
+
+### 底栏内容和排列
 
 Bottom 默认动作项与可选 `FloatingActionButton / FloatingActionButtonTemplate`；FAB 顶部留 8、末端留 12 DIP。
 CustomContent 或其模板非 null 时替换整个动作/FAB 区域，保留外部 padding、insets、背景、tonal elevation
@@ -248,7 +265,7 @@ CanScroll 和起点覆盖不打断正文惯性或直接拖动。
 没有内容尺寸的独立跟踪器沿用显式上下限。验证见 `ZoomAndAppBarMotionUseOneLiveBodyRangeWithoutConsumingTheZoomAnchor`。
 不支持缩放的第三方参与者保持原约束，见 [SmoothScroll](../../../../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)。
 
-合成层只能移动已呈现内容。极小非零标题透明度的剔除见[槽、标题与布局不变量](#槽标题与布局不变量)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
+合成层只能移动已呈现内容。标题透明度见[极小标题透明度](#极小标题透明度本轮授权)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
 
 RawTouch 测试不证明系统或硬件触摸投递；真实文字 glyph/hinting、屏幕阅读器、
 UI 阻塞时辅助功能与命中测试仍需专项验收。组件 parity 不评价 SmoothScroll 正文惯性与 Compose 曲线一致性。

@@ -35,6 +35,11 @@ public sealed class AppBarCases
         foreach (var alignment in new[] { "start", "center", "end" })
             yield return Data($"static.appearance.{variant}.{alignment}.{(subtitle ? "subtitle" : "title")}", new(variant, alignment, subtitle));
         foreach (var variant in new[] { "medium", "large" }) yield return Data($"static.appearance.{variant}", new(variant));
+        // TopTitleAlphaEasing crosses half an alpha byte and then Avalonia's
+        // compositor culling threshold within this short stretch of collapse.
+        foreach (var fraction in new[] { .14, .145, .16, .17, .175 })
+            yield return Data($"static.collapse.medium.{fraction}", new("medium", Fraction: fraction));
+        yield return Data("static.collapse.medium.0.16.dark", new("medium", Dark: true, Fraction: .16));
         foreach (var variant in new[] { "medium", "large", "mediumFlexible", "largeFlexible", "twoRows" })
         foreach (var fraction in new[] { .5, 1 })
             yield return Data($"static.collapse.{variant}.{fraction}", new(variant, Fraction: fraction));
