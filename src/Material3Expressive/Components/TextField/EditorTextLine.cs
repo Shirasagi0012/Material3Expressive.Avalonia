@@ -23,7 +23,7 @@ internal class EditorTextLine(TextLine line) : TextLine
     internal ParagraphLine? MeasuredLine => _box;
 
     internal static void Install(TextLayout layout, SecureTextPresenter presenter, string? displayText,
-        TextFieldParagraphLayout? paragraphs)
+        TextFieldParagraphLayout? paragraphs, List<int>? sourceOffsets)
     {
         var lines = (TextLine[])layout.TextLines;
         if (lines.Length == 0) return;
@@ -57,17 +57,17 @@ internal class EditorTextLine(TextLine line) : TextLine
                     glyphs.ShapedBuffer.IsLeftToRight != (direction == FlowDirection.LeftToRight));
                 var end = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
                 var stops = line.TextRuns.Any(MayHaveLigature)
-                    ? GraphemeBounds.Read(line, displayText, end, ligaturesOnly: true) : null;
+                    ? GraphemeBounds.Read(line, displayText, end, sourceOffsets, ligaturesOnly: true) : null;
                 if (!mixed && stops is not { Count: > 0 }) continue;
                 var wrapped = Wrap(ref lines[i]);
                 wrapped._ligatures = stops;
                 // SkParagraph uses the primary paragraph direction for the
                 // near half, even in an opposite run. Keyboard stops remain logical.
-                wrapped._pointerHits = mixed ? GraphemeBounds.Read(line, displayText, end) : stops;
+                wrapped._pointerHits = mixed ? GraphemeBounds.Read(line, displayText, end, sourceOffsets) : stops;
                 wrapped._direction = direction;
             }
         }
-        Wrap(ref lines[0])._selectionBounds = presenter.SelectionBounds(layout, displayText);
+        Wrap(ref lines[0])._selectionBounds = presenter.SelectionBounds(layout, displayText, sourceOffsets);
 
         static bool MayHaveLigature(TextRun run)
         {

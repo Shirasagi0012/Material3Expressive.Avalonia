@@ -200,7 +200,7 @@ TextFieldImpl.kt 的 calculateHeight 在 Inside 聚焦端取最小化行高与�
 
 **已观察到但未消除的差异**
 
-- `OutputTransformation` 的样式若只覆盖代理对的一半或同一簇中具有共同来源索引的多个标记，仍可能造成字形、局部着色或点击位置差异。详见[输出转换的字符样式](#输出转换的字符样式)。
+- `OutputTransformation` 的样式只覆盖代理对的一半时，固定 Core 在指定坐标点击再删除会留下孤立的高代理单元。本地有意保留完整标量。多个标记共享来源索引时，已修复能匹配字形与位置的情况。具体差异见[簇内着色和标量边界](#簇内着色和标量边界本轮授权)。
 - `text-field-source` 真实指针时间线中，原生 TextBox 在 Press 时聚焦，固定 Core 新版字段在 Release 后聚焦；
   保留已确认的原生编辑职责，不延迟或伪造 Focus 事件。外部 Focus 在新版 Core 还会显示 caret，本地仅驱动装饰；
   caret 由原生真实焦点控制。这些截图如实保留，不隐藏光标或将原生编辑边界说成逐像素等价。
@@ -442,7 +442,7 @@ Avalonia 的 `FormattedTextSource` 会把区段长度向上取整到整个字素
 
 ### 选区背景与输入方式（本轮授权）
 
-固定两仓 `TextFieldCoreModifier.kt` 都用 `getPathForRange(min, max)` 绘制背景。原生 `HitTestTextRange` 把 `office` 中单个 f 扩大到整个 ffi，并且只选择重音时也覆盖整个字素。现在先用当前 `OutputTextLine` 的映射和亲和方向投影，再在底层显示行读取 [GraphemeBounds](../../Foundation/Typography/GraphemeBounds.cs)。普通和格式化输入共用连字边缘和完整字素规则。安全输入只读显示投影，遮挡时由字形索引决定边界。选区范围由 `SecureTextPresenter.SelectionBounds` 算出，由当前布局首行保存。选区端点变化使原生布局失效，画刷变化复用矩形。回退可恢复在绘制时读取原生范围。显式选区前景沿用上段原生规则，测试在独立背景和光标画刷下比较每个前景像素。
+固定两仓 `TextFieldCoreModifier.kt` 都用 `getPathForRange(min, max)` 绘制背景。原生 `HitTestTextRange` 把 `office` 中单个 f 扩大到整个 ffi，并且只选择重音时也覆盖整个字素。现在先用当前 `OutputTextLine` 的映射和亲和方向投影，再在底层显示行读取 [GraphemeBounds](../../Foundation/Typography/GraphemeBounds.cs)。普通和格式化输入共用连字边缘和完整字素规则。安全输入只读显示投影，按[遮蔽字符与原文偏移表](../SecureTextField/INTERNALS.md)恢复原生边界。选区范围由 `SecureTextPresenter.SelectionBounds` 算出，由当前布局首行保存。选区端点变化使原生布局失效，画刷变化复用矩形。回退可恢复在绘制时读取原生范围。显式选区前景沿用上段原生规则，测试在独立背景和光标画刷下比较每个前景像素。
 
 固定 Core 的 `BasicTextField.kt` 按 `outputTransformation` 重建 `transformedState` 和 `TextFieldSelectionState`。新的 `isDirectTouchInteraction` 默认开启，已聚焦的编辑器没有再次经过 `applyCurrentInputMode`，鼠标移动前可能绘制 Skiko 手柄。本轮选择保留 [Avalonia 原生触摸手柄](../Primitives/INTERNALS.md#触摸文本选区手柄)。更换格式化器不伪造触摸，不抢占鼠标命中和已有捕获。`state-text-field.dynamic.cluster-selection` 同时保留换绑和收到鼠标移动后的对照。
 

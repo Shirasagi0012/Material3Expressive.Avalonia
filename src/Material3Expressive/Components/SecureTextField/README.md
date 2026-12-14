@@ -123,7 +123,9 @@ MaterialTextField.SetKeyboardActionHandler(Password, (_, action) =>
 
 ## 使用限制与注意事项
 
-`SecureTextField` 按 Unicode 代码点遮蔽，补充字符显示一个遮蔽符；CaretIndex 和选区仍使用原生 UTF-16 索引。
+`SecureTextField` 按 Unicode 代码点遮蔽，补充字符显示一个遮蔽符。CaretIndex 和选区仍使用原生 UTF-16 索引。
+本轮授权修复自定义遮蔽字符与显示中的字母组成连字时，光标跳过字符、Delete 多删的问题。调用方无需手工拆分连字。
+旧版本请使用默认的 `•` 遮蔽符，避免产生这种连字。
 密码的输入过滤器只处理文字和选区。即使外部草稿原来带样式，密码遮蔽与过滤器都不显示这些区间，
 过滤器调用 `AddStyle` 仍会抛出异常。已存在的区间随已接受的文字编辑移动，以免越界。
 密码字段不要和普通预览共用草稿。

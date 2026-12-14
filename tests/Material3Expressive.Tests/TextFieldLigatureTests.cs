@@ -16,6 +16,53 @@ public class TextFieldLigatureTests
 {
     [AvaloniaTheory]
     [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void MaskedLigatureDeletionKeepsTheOtherInputScalars(bool paired, bool filtered)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = paired ? new TextFieldState("😀B", new TextSelection(0, 0)) : new TextFieldState("AB");
+        var field = new SecureTextField { EditingState = state, PasswordChar = paired ? 'i' : 'f' };
+        if (filtered) field.InputTransformation = TextFieldInputTransformation.MaxLength(10);
+        MaterialText.SetStyle(field, null);
+        field.FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto");
+        field.FontSize = 16;
+        field.LetterSpacing = 0;
+        var window = DialogTests.Show(field, 120, width: 320);
+        try
+        {
+            window.SetRenderScaling(4);
+            field.Focus();
+            window.KeyTextInput(paired ? "f" : "i");
+            window.UpdateLayout();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            Assert.Equal(paired ? "fii" : "ffi", presenter.DisplayedText);
+            var line = Assert.Single(presenter.TextLayout.TextLines);
+            // Keep the actual ligature. Splitting it into separate glyphs would change the width.
+            Assert.Equal(paired ? 12.7578125 : 13.65625, line.Width);
+            var next = line.GetNextCaretCharacterHit(new(1));
+            Assert.Equal(paired ? 3 : 2, next.FirstCharacterIndex + next.TrailingLength);
+            var near = line.GetCharacterHitFromDistance(5);
+            Assert.Equal(1, near.FirstCharacterIndex + near.TrailingLength);
+            var far = line.GetCharacterHitFromDistance(8);
+            Assert.Equal(paired ? 3 : 2, far.FirstCharacterIndex + far.TrailingLength);
+            Assert.Equal(paired ? "fiii" : "ffi", string.Concat(line.TextRuns.Select(r => r.Text.ToString())));
+            var position = paired ? 0 : 1;
+            state.Edit(b => b.Selection = new(position, position));
+            window.UpdateLayout();
+            window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            window.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            Assert.Equal(paired ? "😀B" : "Ai", state.Text);
+            Assert.Equal(new TextSelection(position, position), state.Selection);
+            field.Undo();
+            Assert.Equal(paired ? "f😀B" : "ABi", state.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public void AClickAndDeleteInsideOneGlyphRemoveOnlyTheTargetLetter(bool prefix, bool secure)

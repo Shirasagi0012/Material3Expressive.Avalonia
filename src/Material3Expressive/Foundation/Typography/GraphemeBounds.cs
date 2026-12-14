@@ -17,12 +17,24 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
     internal int Hit(double x, FlowDirection paragraphDirection) =>
         (x < (Left + Right) / 2) == (paragraphDirection == FlowDirection.LeftToRight) ? Start : End;
 
-    internal static List<GraphemeBounds> Read(TextLine line, string? text, int limit, bool ligaturesOnly = false)
+    internal static List<GraphemeBounds> Read(TextLine line, string? text, int limit,
+        List<int>? sourceOffsets = null, bool ligaturesOnly = false)
     {
         var result = new List<GraphemeBounds>();
         // The formatter can supply a space solely to measure an empty paragraph.
-        if (text is not null) limit = Math.Min(limit, text.Length);
+        if (text is not null) limit = Math.Min(limit, sourceOffsets?[^1] ?? text.Length);
         if (limit <= line.FirstTextSourceIndex) return result;
+        // A projected layout keeps source indices on its runs. Subdivide clusters
+        // using the displayed graphemes and their UTF-8 widths, then restore source
+        // indices for the editor. A single mask can occupy two input units.
+        int Display(int index)
+        {
+            if (sourceOffsets is null) return index;
+            var offset = sourceOffsets.BinarySearch(index);
+            if (offset < 0) throw new InvalidOperationException("A glyph splits a projected text unit.");
+            return offset;
+        }
+        var displayLimit = Display(limit);
         var runs = line.GetTextBounds(line.FirstTextSourceIndex, line.Length)
             .SelectMany(fragment => fragment.TextRunBounds)
             .OrderBy(bound => bound.TextSourceCharacterIndex);
@@ -33,24 +45,23 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
             if (bound.TextRun is not ShapedTextRun { ShapedBuffer.Length: > 0 } run)
             {
                 if (!ligaturesOnly && bound.TextRun is DrawableTextRun)
-                    result.Add(new(index, index + 1, bound.Rectangle.Left, bound.Rectangle.Right, FlowDirection.LeftToRight, null));
+                    result.Add(new(Display(index), Display(index) + 1, bound.Rectangle.Left, bound.Rectangle.Right, FlowDirection.LeftToRight, null));
                 continue;
             }
             var rtl = !run.ShapedBuffer.IsLeftToRight;
             var direction = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-            foreach (var cluster in GlyphCluster.From(run, index, run.Length))
+            foreach (var raw in GlyphCluster.From(run, index, run.Length))
             {
-                if (cluster.Start >= limit) break;
+                if (raw.Start >= limit) break;
+                var cluster = sourceOffsets is null ? raw : raw with { Start = Display(raw.Start), End = Display(raw.End) };
                 var origin = bound.Rectangle.Left;
-                // A masked surrogate pair still occupies two source units. Its projected glyphs
-                // alone define the boundaries. Never ask the secure editor for the underlying text.
                 if (text is null || cluster.End > text.Length)
                 {
                     if (!ligaturesOnly) result.Add(new(cluster.Start, cluster.End, origin + cluster.Left, origin + cluster.Right, direction, run));
                     continue;
                 }
                 if (ligaturesOnly && cluster.End == cluster.Start + 1) continue;
-                for (var start = cluster.Start; start < Math.Min(cluster.End, limit);)
+                for (var start = cluster.Start; start < Math.Min(cluster.End, displayLimit);)
                 {
                     var previous = result.Count == 0 ? default : result[^1];
                     var continued = start < previous.End;
@@ -76,6 +87,12 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
                 }
             }
         }
+        if (sourceOffsets is not null)
+            for (var i = 0; i < result.Count; i++)
+            {
+                var glyph = result[i];
+                result[i] = glyph with { Start = sourceOffsets[glyph.Start], End = sourceOffsets[glyph.End] };
+            }
         return result;
     }
 

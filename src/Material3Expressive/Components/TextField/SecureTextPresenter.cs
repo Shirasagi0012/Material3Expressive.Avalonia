@@ -97,15 +97,17 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     protected override TextLayout CreateTextLayout()
     {
-        var layout = LayoutEditorText(out var displayText, out var paragraphs);
-        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this, displayText, paragraphs);
+        var layout = LayoutEditorText(out var displayText, out var paragraphs, out var sourceOffsets);
+        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this, displayText, paragraphs, sourceOffsets);
         if (MaterialText.GetShadow(this) is { HasInk: true })
             EditorTextLine.SetShadow(layout, this);
         return layout;
     }
 
-    private TextLayout LayoutEditorText(out string? displayText, out TextFieldParagraphLayout? paragraphLayout)
+    private TextLayout LayoutEditorText(out string? displayText, out TextFieldParagraphLayout? paragraphLayout,
+        out List<int>? sourceOffsets)
     {
+        sourceOffsets = null;
         displayText = null;
         paragraphLayout = null;
         var owner = TemplatedParent as IPasswordProjection;
@@ -168,9 +170,9 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         else if (owner is not null)
             (text, passwordOffsets) = owner.ProjectPassword(source, CaretIndex, PreeditText);
 
-        // Projected password runs may span two source units per mask. Their glyph indices
-        // are authoritative. In all other cases the formatter and the queries share this text.
-        if (passwordOffsets is null) displayText = text;
+        // All editing geometry uses the characters actually shaped, including
+        // ligatures between a revealed letter and a mask. Never pass the secret.
+        displayText = text;
 
         int ToDisplay(int index)
         {
@@ -253,6 +255,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             return visual;
         }
         if (passwordOffsets is null || source.Length == text.Length) return visual;
+        sourceOffsets = passwordOffsets;
         using (visual)
             return SecureTextSource.Project(visual, text, passwordOffsets,
                 new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
