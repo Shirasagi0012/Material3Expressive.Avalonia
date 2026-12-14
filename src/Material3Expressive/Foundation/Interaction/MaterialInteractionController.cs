@@ -52,7 +52,6 @@ internal sealed partial class MaterialInteractionController
     private MaterialInteractionEvent? _shownSourceInteraction;
     private Point? _keyboardPressCenter;
     private IPointer? _pressedPointer;
-    private bool _recheckHover;
     private bool _enabledUnderPointer;
     private bool _indicationFocused = true;
     private bool _indicationMeasured;
@@ -69,13 +68,19 @@ internal sealed partial class MaterialInteractionController
         {
             InitializeIndication();
             _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-            _recheckHover = false;
+            PendingHover = HoverCheck.None;
             // PointerOverPreProcessor.SceneInvalidated repeats the hit test after
             // enabling a control, even when the mouse never left Clickable's path.
             var stationary = _enabledUnderPointer && e.Timestamp == 0 &&
                 e.GetCurrentPoint(_owner).Properties == PointerPointProperties.None;
             _enabledUnderPointer = false;
-            if (!stationary && ObservedInput.HasFlag(InteractionState.Hovered)) Set(InteractionState.Hovered, true);
+            if (stationary || !ObservedInput.HasFlag(InteractionState.Hovered)) return;
+            if (e.Pointer.Type == PointerType.Mouse &&
+                e.GetCurrentPoint(_owner).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed &&
+                MaterialInputMode.For(_owner) is { HasMousePosition: false })
+                PendingHover = HoverCheck.FirstPress;
+            else
+                Set(InteractionState.Hovered, true);
         };
         _owner.PointerExited += (_, e) =>
         {
@@ -86,7 +91,7 @@ internal sealed partial class MaterialInteractionController
             if (_pressedPointer?.Captured is Visual captured
                 && (ReferenceEquals(captured, _owner) || _owner.IsVisualAncestorOf(captured))
                 && new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner))) return;
-            _recheckHover = false;
+            PendingHover = HoverCheck.None;
             Set(InteractionState.Hovered, false);
         };
         _owner.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved,
@@ -234,7 +239,7 @@ internal sealed partial class MaterialInteractionController
             ClearInputInteractions();
             // A replacement hit target under the mouse may never get a native Enter.
             // Merely disabling the same node keeps Core's hasEntered until an Exit.
-            _recheckHover = _owner.IsPointerOver;
+            if (_owner.IsPointerOver) PendingHover = HoverCheck.NewTarget;
         }
     }
 
@@ -427,6 +432,39 @@ internal sealed partial class MaterialInteractionController
             ripple.Finish();
     }
 
+    // Core CanvasLayersComposeScene.processPress delivers Press directly. With
+    // no previous mouse position, Enter follows on Move, a layout re-hit, or
+    // processRelease. It must not get ahead of the click's Focus interaction.
+    private enum HoverCheck { None, FirstPress, NewTarget }
+    private HoverCheck PendingHover
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            if (field == HoverCheck.FirstPress) _owner.LayoutUpdated -= OnFirstPressLayout;
+            if (value == HoverCheck.FirstPress) _owner.LayoutUpdated += OnFirstPressLayout;
+            field = value;
+        }
+    }
+
+    private void OnFirstPressLayout(object? sender, EventArgs e)
+    {
+        if (PendingHover != HoverCheck.FirstPress) return;
+        // Capture can leave IsPointerOver true as the button moves away.
+        // HitPathTracker recalculates the captured path in local coordinates.
+        var root = TopLevel.GetTopLevel(_owner);
+        FinishHoverCheck(root is not null && LastPointerPosition(root) is { } screen
+            && root.TranslatePoint(root.PointToClient(screen), _owner) is { } position
+            && new Rect(_owner.Bounds.Size).Contains(position));
+    }
+
+    private void FinishHoverCheck(bool inside)
+    {
+        PendingHover = HoverCheck.None;
+        Set(InteractionState.Hovered, inside);
+    }
+
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!ObservedInput.HasFlag(InteractionState.Pressed)) return;
@@ -439,16 +477,15 @@ internal sealed partial class MaterialInteractionController
         {
             _pressedPointer = e.Pointer;
             StartPress(e.GetPosition(_owner));
-            if (_recheckHover && e.Pointer.Type == PointerType.Mouse &&
+            if (PendingHover == HoverCheck.NewTarget && e.Pointer.Type == PointerType.Mouse &&
                 ObservedInput.HasFlag(InteractionState.Hovered) && Motion is { } motion)
             {
                 // Desktop Core rechecks the new hit path when laying out this press.
                 // Do not start the restored hover's fade before that frame.
                 motion.ScheduleFrameCommit(() =>
                 {
-                    if (!_recheckHover) return;
-                    _recheckHover = false;
-                    Set(InteractionState.Hovered, _owner.IsPointerOver);
+                    if (PendingHover != HoverCheck.NewTarget) return;
+                    FinishHoverCheck(_owner.IsPointerOver);
                 });
             }
         }
@@ -463,12 +500,9 @@ internal sealed partial class MaterialInteractionController
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-        if (_recheckHover && e.Pointer.Type != PointerType.Touch &&
+        if (PendingHover != HoverCheck.None && e.Pointer.Type != PointerType.Touch &&
             ObservedInput.HasFlag(InteractionState.Hovered) && IsEnabled && !IsFromHostedPopup(e.Source))
-        {
-            _recheckHover = false;
-            Set(InteractionState.Hovered, new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
-        }
+            FinishHoverCheck(new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
         if (!ReferenceEquals(_pressedPointer, e.Pointer)
             || new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)))
             return;
@@ -492,13 +526,15 @@ internal sealed partial class MaterialInteractionController
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!ObservedInput.HasFlag(InteractionState.Pressed)) return;
-        _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-        if (e.InitialPressMouseButton == MouseButton.Left)
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        if (ObservedInput.HasFlag(InteractionState.Pressed))
         {
+            _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
             _pressedPointer = null;
             EndPress();
         }
+        if (e.Pointer.Type == PointerType.Mouse && PendingHover == HoverCheck.FirstPress)
+            FinishHoverCheck(new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -570,7 +606,8 @@ internal sealed partial class MaterialInteractionController
         try { CancelSourceInput(); }
         finally { _deferSourceStateLayer = false; }
         _pressedPointer = null;
-        _recheckHover = _enabledUnderPointer = false;
+        PendingHover = HoverCheck.None;
+        _enabledUnderPointer = false;
         // A hoisted source owns externally emitted interactions. Disabling native input only
         // cancels the native starts above, not an external drag/focus/press in the same source.
         if (_source is not null)

@@ -241,6 +241,20 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 - **适用范围与影响**：所有接入共享控制器的组件交互反馈。
 - **确认依据**：2026-10-04 维护者批准按桌面端基线修正共享焦点反馈。
 
+### 首次鼠标按下的悬停顺序（本轮授权）
+
+Avalonia 12.1.5 的 `PointerOverPreProcessor` 会在按下前从命中元素向窗口逐级发出 Enter。
+之前把它直接当作悬停，会让首次按住的按钮提前显示状态层，松开后焦点也会压过悬停高度。
+固定 Core 的 `SyntheticEventSender.skiko.kt` 在没有上一个坐标时无法先合成移动，
+`CanvasLayersComposeScene.skiko.kt` 在移动或手势结束时才更新悬停，布局变化也可能重发位置。
+
+共享控制器仅在鼠标首次以左键按下进入窗口时等到移动、重排或释放再按当前位置判断。
+已经有鼠标位置时，即使前一位置在按钮外，仍按悬停、聚焦、按下的顺序处理。
+不变更原生 `IsPointerOver`、焦点、捕获、点击和外部显式交互。
+依赖首按顺序的交互源订阅者应分别处理焦点、按下和悬停。模拟传统移动后点击的测试应先发送移动。
+验证入口为 `button.dynamic.first-press`、`toggle-button.dynamic.jump-press` 及
+`FirstMousePressRechecksHoverOnlyWhileTheOriginalTargetIsActive`。回退可恢复直接转发首次 Enter。
+
 ---
 
 ## 17. AppBar 与原生滚动接入

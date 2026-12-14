@@ -13,6 +13,7 @@ internal sealed class MaterialInputMode
 {
     private static readonly ConditionalWeakTable<TopLevel, MaterialInputMode> Windows = new();
     private bool _isKeyboard = true;
+    internal bool HasMousePosition { get; private set; }
     internal bool IsKeyboard
     {
         get => _isKeyboard;
@@ -29,6 +30,14 @@ internal sealed class MaterialInputMode
 
     private void Observe(TopLevel window)
     {
+        // PointerOverPreProcessor sends Enter from the hit element up to the
+        // root. While processing the first Enter, each target can tell
+        // whether Core could synthesize a Move from a previous mouse position.
+        HasMousePosition |= window.IsPointerOver;
+        window.PointerEntered += (_, e) =>
+        {
+            if (e.Pointer.Type == PointerType.Mouse) HasMousePosition = true;
+        };
         window.AddHandler(InputElement.PointerPressedEvent, (_, _) => IsKeyboard = false,
             RoutingStrategies.Tunnel, handledEventsToo: true);
         window.AddHandler(InputElement.PointerReleasedEvent, (_, _) => IsKeyboard = false,
