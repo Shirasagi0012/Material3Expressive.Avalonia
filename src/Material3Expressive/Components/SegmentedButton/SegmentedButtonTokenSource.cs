@@ -12,7 +12,8 @@ public sealed class SegmentedButtonTokenSource : ITokenSource
 {
     private static readonly FrozenDictionary<MaterialTokenKey, object> Values = new Dictionary<MaterialTokenKey, object>
     {
-        [Comp.SegmentedButton.ContentPadding] = new Thickness(12, 8),
+        [Comp.SegmentedButton.ContentPadding] = new Thickness(12, ButtonDefaults.ContentPadding.Top,
+            12, ButtonDefaults.ContentPadding.Bottom),
         [Comp.SegmentedButton.IconSpacing] = 8d,
         [Comp.SegmentedButton.IconEffectsAnimation] = new TokenRef(Sys.Motion.Spring.EffectsDefault),
         [Comp.SegmentedButton.IconSpatialAnimation] = new TokenRef(Sys.Motion.Spring.SpatialFast),

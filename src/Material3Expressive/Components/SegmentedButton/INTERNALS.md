@@ -61,7 +61,7 @@ ItemsSource 的 ContentPresenter 只 ApplyTemplate，不在每次测量强制重
 不能改用 Avalonia 按两个轴分别归一化的默认行为。
 
 绘制层级为 selected×5 + interactionCount，Press/Focus 事件各加一，Release/CancelPress/Unfocus 各减一，hover 不抬高；模板化 ItemsSource 应在实际 sibling ContentPresenter
-设置层级，不能只提高它内部按钮。默认 Padding 按固定上游 `ButtonDefaults.ContentPadding` 的 12/8，
+设置层级，不能只提高它内部按钮。默认 Padding 按固定两端 `SegmentedButtonDefaults.ContentPadding` 各侧水平取 12，上下取 `ButtonDefaults.ContentPadding` 的 8，
 不是 Expressive Small 的垂直 10。禁用描边按 colors factory 使用 Outline×0.12，不能误用原始 DisabledOutlineColor 的 OnSurface。
 
 ## 选择、图标动画与生命周期

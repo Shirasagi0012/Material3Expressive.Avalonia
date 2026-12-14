@@ -53,6 +53,9 @@ Skia 无语言标签的匹配追加到同一 Roboto 主字体。保持 zh-TW、�
 运行中的扩宽进度是 Float Animatable 状态，不回写 ExpandedRatio、CompressionLimit 或 Width。
 1 秒等待上限是上游算法常量，不作为主题默认值另建配置入口。
 
+固定两端的 `ButtonGroup.kt` 从 [ButtonDefaults](../Button/ButtonDefaults.cs) 读取普通和带图标按钮的
+内边距，默认压缩上限取末侧宽度，两者均为 24。三项 Token 只共享默认来源，局部覆盖仍彼此独立。
+
 ## 布局与动画不变量
 
 无权重项目先查询固有宽度，权重项目分享剩余空间并分配舍入余数；只有放不下完整内容时才预留指示器。
