@@ -360,6 +360,27 @@
 | 主题失效和恢复 | `718b7329` 弹簧与派生透明度在消费侧拒绝无效值，11 项先失败。按[首次无规格时显示所选形状](../src/Material3Expressive/Components/Surface/MaterialSurface.cs)修正本轮新增用例中的假设，26 项不同用例通过，覆盖实时恢复和松手动画。[决定 80](DECISIONS.md#80-弹簧参数与透明度失效本轮授权) |
 | 组件直接接收规格与跨窗口共享 | `f1c6bcb1` 用一处规则替代 27 个文件的参数检查。两个 Headless 窗口共享导轨，原先第二个窗口会捕获错误的本地规格。现在保留目标，配置恢复后能再次收起。25 项通过，含导航、工具栏、边框、滚动数字和面板反向动画。[边界](../src/Material3Expressive/Components/WideNavigationRail/README.md#使用边界) |
 
+### 预布局与独立预测
+
+| 问题 | 处理与验证 |
+| --- | --- |
+| 约束缓存与原生重测 | `ac156529` 保留完整请求。相同最大尺寸下第二次测量原来缩为 30×20，修后保留 100×80，失效的原生桥也能暴露。2 项先失败，改后含切换原生测量等 16 项通过。[重测与切回](../modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md#重测与切回原生布局本轮授权) |
+| 尺寸、位置与滚动容器 | `8f2d7117` 统一预布局和实排的 Padding、最小约束和滚动范围。7 项先失败，含物理方向与嵌套的 16 项通过。[使用](../modules/ComposeAnimation/docs/usage/components/animated-bounds.md#预布局内边距本轮授权) |
+| AnimatedContentSize | `e398e4aa` 默认模板把边框、内边距及非拉伸对齐计入目标，保留内容的半 DIP 精度。4 项先失败，含原 139.5 DIP 回归等 10 项通过。[装饰与自定义模板](../modules/ComposeAnimation/docs/usage/components/animated-content-size.md#在预布局中使用装饰本轮授权) |
+| 混合样式与嵌入控件 | `7f27d25f`、`3a19055b` 与原生 TextBlock 实排对照，3 项和 4 项分别先失败，修改后分别通过 11 项与 12 项。用实时增删、换行和几何断言替换原来的拒绝 Run 断言。覆盖双向文字、独立预测基线、显式原生边界。Avalonia 升级时复核内部文本入口。[约束与迁移](../modules/ComposeAnimation/docs/usage/components/animated-bounds.md#富文本目标测量本轮授权) |
+| 示例与测试入口 | `af5b1e9a` 删除 8 个测试宿主的空递归和无用参数，13 项通过。`c0e95bc9` 在 [Catalog](../modules/ComposeAnimation/Catalog/README.md) 接入实际尺寸、内边距、Run 和行内标记，两条操作从 12 项断言扩为 14 项并通过，另核对起始、重排与换栏中途截图。 |
+
+### 样式投影和插值
+
+| 问题 | 处理与验证 |
+| --- | --- |
+| 字段传播 | `72770e26` 由样式投影表决定标签刷新。XAML 注册时同时给出对应转换，删除名称列表与字符串分派。全字段检查在旧实现先通过，改后含编译绑定、继承、撤销及标签共 19 项通过。 |
+| 文字装饰 | `b397a5a5` 接入普通文字、Run 和输入框标签，端点在 0.5 切换。只给记录加字段时 6 项失败，接通后以实际塑形的文字核对装饰，含下划线像素共 8 项通过。[装饰线](../src/Material3Expressive/Foundation/Typography/README.md#文字装饰本轮授权) |
+| Oklab 混色 | `e15447a9` 统一双行顶栏、合成滚动参与者及 Toggle FAB。固定桌面制品的 6 个读数中原有 3 个透明度相差一级。改后含三种密度下顶栏普通、合成及切回逐帧像素对照共 32 项通过。[依据及影响](DECISIONS.md#按进度混色本轮授权) |
+| 浮点与字重 | `1a1567ef` 按固定 MathHelpersKt 的实际位模式和字重偏移修正 5 项失败，改后含浮动按钮、标签、工具栏、导航与搜索共 27 项通过。`50807631` 复用同一运算，合并轮播的两套有界映射，轮播、滑块、波纹、圆角和复选框 19 项通过。[外推及整数规则](DECISIONS.md#长度和整数插值本轮授权) |
+| 平台文字选项 | `04a947c3` 经原生外层和呈现器分别试验，接入可撤销的 TextOptions。编译 XAML、原生覆盖保留、标签与像素共 12 项通过，普通段落、原生行高、三行编辑器、隐藏密码逐帧对照原生值且布局对象不变。桌面字体合成与几何变换没有对应绘制行为，不提供空开关。[接入与范围](../src/Material3Expressive/Foundation/Typography/README.md#栅格化选项本轮授权) |
+| 字形阴影 | `7fcd8fa6` 接入显示段落和编辑器，先用固定 Skiko 证明零偏移规则与图层顺序。2 倍下 0.25 DIP 从 595 个像素恢复到参考 870 个，1 和 2 倍的八个模糊遮罩 SHA-256 完全一致。两组硬阴影外框与数量相同，灰度差异保留。含密码、裁剪、行内控件及即时画布共 27 项通过。[后端范围与迁移](../src/Material3Expressive/Components/Text/INTERNALS.md#字形阴影本轮授权) |
+
 ### 两条独立修改路径
 
 | 真实需求 | 起点的同步点 | 本轮修改与独立验证 |

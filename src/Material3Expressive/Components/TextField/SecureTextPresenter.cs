@@ -47,6 +47,12 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         if (change.Property == PreeditTextProperty && TemplatedParent is IPasswordProjection owner)
             owner.PreeditChanged(PreeditText);
         base.OnPropertyChanged(change);
+        if (change.Property == MaterialText.ShadowProperty)
+        {
+            if (IsMeasureValid)
+                EditorTextLine.SetShadow(TextLayout, MaterialText.GetShadow(this) is { HasInk: true } ? this : null);
+            InvalidateVisual();
+        }
         if (change.Property == MaterialText.ProjectedLineHeightProperty || change.Property == MaterialText.LineHeightStyleProperty)
             RefreshDisplay();
         if (change.Property == TemplatedParentProperty || change.Property == EditorSelectionBrushProperty ||
@@ -93,6 +99,8 @@ internal sealed partial class SecureTextPresenter : TextPresenter
     {
         var layout = LayoutEditorText(out var displayText, out var paragraphs);
         if (DrawsEditingVisuals) EditorTextLine.Install(layout, this, displayText, paragraphs);
+        if (MaterialText.GetShadow(this) is { HasInk: true })
+            EditorTextLine.SetShadow(layout, this);
         return layout;
     }
 

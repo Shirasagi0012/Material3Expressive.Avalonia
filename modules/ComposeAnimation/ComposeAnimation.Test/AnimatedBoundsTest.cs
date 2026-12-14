@@ -74,18 +74,17 @@ public partial class AnimatedBoundsTest
         public Window Window { get; }
         public Fixture(Control content, BoundsParentLayoutMode mode = BoundsParentLayoutMode.AnimatedSize)
         {
-            SetClock(content);
+            SetParentLayoutMode(content);
             Root = new LookaheadRoot { Width = 400, Height = 300, Child = content, UseLayoutRounding = false };
             Window = new AnimationTestWindow(Frames) { Width = 500, Height = 400, Content = Root };
             Window.Show(); Layout();
-            void SetClock(Control node)
+            void SetParentLayoutMode(Control node)
             {
-
                 // These legacy trajectory/sibling tests assert the size and position reported
                 // to a cooperative parent. TargetSize presentation is covered independently.
                 if (node is AnimatedBounds bounds) bounds.ParentLayoutMode = mode;
                 if (node is ILookaheadLayoutNode policy)
-                    foreach (var child in policy.LookaheadChildren) SetClock(child);
+                    foreach (var child in policy.LookaheadChildren) SetParentLayoutMode(child);
             }
         }
         public Rect Actual(Control node) => new(node.TranslatePoint(default, Root)!.Value, node.Bounds.Size);

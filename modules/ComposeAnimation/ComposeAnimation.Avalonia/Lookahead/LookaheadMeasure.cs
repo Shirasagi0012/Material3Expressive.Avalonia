@@ -60,6 +60,9 @@ public static class LookaheadMeasure
         }
         try
         {
+            // A cache hit reuses the previous result. An actual remeasure must forward the
+            // protocol again, even if its requested bounds have not changed.
+            if (!control.IsMeasureValid) state.Applied = false;
             control.Measure(constraints.MaxSize);
             if (!state.Applied)
                 throw new InvalidOperationException($"{control.GetType().Name} must forward MeasureCore to LookaheadMeasure.TryMeasureCore.");
@@ -114,13 +117,7 @@ public static class LookaheadMeasure
             desired = prepared.DesiredSize;
             return true;
         }
-        if (!TryState(control, out var state)) return false;
-        if (available != state.Requested.MaxSize)
-        {
-            // A native caller changed maximum constraints without using the explicit bridge.
-            Forget(control);
-            return false;
-        }
+        if (!TryRequest(control, available, out var state)) return false;
         state.Applied = false;
         if (!control.IsVisible) { state.Applied = true; return true; }
         try
@@ -182,9 +179,17 @@ public static class LookaheadMeasure
     internal static LookaheadConstraints? ActualConstraints(Control control)
         => TryState(control, out var state) && state.Applied ? state.Effective : null;
 
-    internal static LookaheadConstraints? PendingConstraints(Control control, Size available)
-        => TryState(control, out var state) && !state.Applied && state.Requested.MaxSize == available
-            ? state.Requested : null;
+    internal static LookaheadConstraints? RequestedConstraints(Control control, Size available)
+        => TryRequest(control, available, out var state) ? state.Requested : null;
+
+    private static bool TryRequest(Control control, Size available, out State state)
+    {
+        if (!TryState(control, out state)) return false;
+        if (available == state.Requested.MaxSize) return true;
+        // A direct native remeasure at a different maximum ends the previous mode.
+        Forget(control);
+        return false;
+    }
 
     internal static void AcceptPrepared(Control control, LookaheadLayoutResult? prepared)
     {
@@ -194,6 +199,19 @@ public static class LookaheadMeasure
         state.MembershipEpoch = state.Context?.MembershipEpoch ?? 0;
         state.Effective = constraints;
         state.Applied = true;
+    }
+
+    internal static bool IsSizeInput(AvaloniaProperty p) =>
+        p == Control.WidthProperty || p == Control.HeightProperty || p == Control.MinWidthProperty ||
+        p == Control.MaxWidthProperty || p == Control.MinHeightProperty || p == Control.MaxHeightProperty ||
+        p == Control.MarginProperty || p == Control.IsVisibleProperty || p == Control.UseLayoutRoundingProperty;
+
+    internal static Size Desired(Control control, Size measured, Size available, Thickness margin)
+    {
+        var desired = LayoutHelper.ApplyLayoutConstraints(control, measured);
+        if (control.UseLayoutRounding)
+            desired = LayoutHelper.RoundLayoutSizeUp(desired, LayoutHelper.GetLayoutScale(control));
+        return desired.Inflate(margin).Constrain(available);
     }
 
     internal static Size Desired(Control control, Size measured, LookaheadConstraints effective,
@@ -207,6 +225,44 @@ public static class LookaheadMeasure
             size = LayoutHelper.RoundLayoutSizeUp(size, LayoutHelper.GetLayoutScale(control));
         // DIP constraints take precedence if a fixed fractional size lies between physical pixels.
         return incoming.Constrain(effective.Constrain(size).Inflate(margin));
+    }
+
+    // Match Decorator's physical, parent-rounded inset on both layout passes.
+    internal static Thickness Padding(Decorator owner)
+    {
+        var padding = owner.Padding;
+        ValidatePadding(padding);
+        return owner.UseLayoutRounding
+            ? LayoutHelper.RoundLayoutThickness(padding, LayoutHelper.GetLayoutScale(owner)) : padding;
+    }
+
+    internal static void ValidatePadding(Thickness padding)
+    {
+        if (!double.IsFinite(padding.Left) || !double.IsFinite(padding.Top) ||
+            !double.IsFinite(padding.Right) || !double.IsFinite(padding.Bottom) ||
+            padding.Left < 0 || padding.Top < 0 || padding.Right < 0 || padding.Bottom < 0)
+            throw new ArgumentOutOfRangeException(nameof(padding));
+    }
+
+    // A Size request preserves native maximum-only layout. The full protocol forwards
+    // both bounds so a fixed outer box becomes a fixed inner box after padding.
+    internal static Size MeasureContent(Decorator owner, Size available, LookaheadLayoutBuilder? target = null)
+    {
+        var padding = Padding(owner);
+        if (owner.Child is not { } child) return default(Size).Inflate(padding);
+        var inner = available.Deflate(padding);
+        var desired = target is null ? Measure(child, inner) : target.Measure(child, inner);
+        return desired.Inflate(padding);
+    }
+
+    internal static Size MeasureContent(Decorator owner, LookaheadConstraints constraints, LookaheadLayoutBuilder? target = null)
+    {
+        var padding = Padding(owner);
+        var inner = constraints.Deflate(padding);
+        var desired = inner.MinSize;
+        if (owner.Child is { } child)
+            desired = target is null ? MeasureChild(child, inner) : target.MeasureChild(child, inner);
+        return constraints.Constrain(desired.Inflate(padding));
     }
 
     internal static Thickness Margin(Control control) => control.UseLayoutRounding

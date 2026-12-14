@@ -140,8 +140,7 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Padding != default) throw new NotSupportedException("LookaheadPosition does not support Padding. Use child Margin.");
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
+        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(LookaheadMeasure.Padding(this)));
         return finalSize;
     }
 
@@ -150,28 +149,20 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
         if (LookaheadScope.FindParticipatingContext(this) is not null &&
             (this.GetVisualParent() is not ILookaheadPlacementHost || LookaheadRoot.TargetFor(this) is null))
             throw new NotSupportedException("LookaheadPosition requires a registered target and an ILookaheadPlacementHost parent that uses LookaheadPlacement.ArrangeChild.");
-        return base.MeasureOverride(availableSize);
+        return LookaheadMeasure.MeasureContent(this, availableSize);
     }
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
     Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-    {
-        if (Padding != default) throw new NotSupportedException("LookaheadPosition does not support Padding. Use child Margin.");
-        return Child is { } child ? builder.Measure(child, available) : default;
-    }
+        => LookaheadMeasure.MeasureContent(this, available, builder);
     Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-    {
-        if (Padding != default) throw new NotSupportedException("LookaheadPosition does not support Padding. Use child Margin.");
-        return Child is { } child ? builder.MeasureChild(child, constraints) : constraints.MinSize;
-    }
+        => LookaheadMeasure.MeasureContent(this, constraints, builder);
     Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
-    {
-        if (Padding != default) throw new NotSupportedException("LookaheadPosition does not support Padding. Use child Margin.");
-        return Child is { } child ? LookaheadMeasure.MeasureChild(child, constraints) : constraints.MinSize;
-    }
+        => LookaheadMeasure.MeasureContent(this, constraints);
+
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
-        if (Child is { } child) builder.Place(child, bounds);
+        if (Child is { } child) builder.Place(child, bounds.Deflate(LookaheadMeasure.Padding(this)));
     }
 
     protected override Size MeasureCore(Size availableSize)

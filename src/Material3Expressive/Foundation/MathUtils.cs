@@ -1,3 +1,6 @@
+using Avalonia.Media;
+using ComposeAnimation.Runtime;
+
 namespace Material3Expressive.Foundation;
 
 /// <summary>Numeric helpers shared by Material components.</summary>
@@ -30,8 +33,24 @@ internal static class MathUtils
     /// <summary>Linearly interpolates values without clamping the fraction.</summary>
     internal static double Lerp(double start, double end, double fraction) => start + (end - start) * fraction;
 
-    /// <summary>Linearly interpolates single-precision values without clamping the fraction.</summary>
-    internal static float Lerp(float start, float end, float fraction) => start + (end - start) * fraction;
+    /// <summary>ui-util MathHelpers.kt. Preserve weighted Float operations, including extrapolation.</summary>
+    internal static float Lerp(float start, float end, float fraction) => (1f - fraction) * start + fraction * end;
+
+    private static readonly ColorConverter Colors = new();
+
+    // ui-graphics Color.kt lerp. ColorConverter handles the Oklab half-channel
+    // and 10-bit alpha round trips. Weight in Float before quantization.
+    internal static Color Lerp(Color start, Color end, float fraction)
+    {
+        var t = Math.Clamp(fraction, 0f, 1f);
+        Span<double> a = stackalloc double[4];
+        Span<double> b = stackalloc double[4];
+        Colors.To(start, a);
+        Colors.To(end, b);
+        for (var i = 0; i < a.Length; i++)
+            a[i] = Lerp((float)a[i], (float)b[i], t);
+        return Colors.From(a);
+    }
 
     /// <summary>Interpolates integer endpoints and rounds the offset; midpoints go toward positive infinity.</summary>
     /// <remarks>The fraction is not clamped; the offset must be finite, and its rounded value and the result must fit in <see cref="int"/>.</remarks>

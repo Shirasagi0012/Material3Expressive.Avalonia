@@ -112,11 +112,11 @@ Card.VerticalAlignment = VerticalAlignment.Bottom;
 | `LookaheadBoundary.Padding` | `Thickness` | `0` | 内容内边距 |
 | `LookaheadBoundary.ContentAlignment` | `VisibilityAlignment` | `TopStart` | 目标内容槽位在当前动画内容区内的对齐 |
 | `LookaheadBoundary.InvalidateTargetMeasure()` | 方法 | — | 刷新普通布局无法观测到的目标输入；配套事件 `TargetMeasureInvalidated` |
-| `LookaheadTextBlock` | `TextBlock` | — | 纯文本的独立目标测量；目标测量暂不支持 `Inlines` |
+| `LookaheadTextBlock` | `TextBlock` | — | 纯文本和多级 `Inlines` 的独立目标测量 |
 | `LookaheadTextBlock.InvalidateTargetMeasure()` | 方法 | — | 外部依赖（字体集合等）变化后刷新文本目标测量 |
-| `LookaheadPosition` | `Decorator`（`sealed`） | — | 仅放置动画（位置）；布局保留目标槽位，真实 `Bounds` 走轨迹；不支持 `Padding` |
+| `LookaheadPosition` | `Decorator`（`sealed`） | — | 仅放置动画（位置）；布局保留目标槽位，真实 `Bounds` 走轨迹，内容在 `Padding` 内放置 |
 | `LookaheadPosition.AnimationSpec` | `IFiniteAnimationSpec<Point>` | medium-low spring | 位置动画规格 |
-| `LookaheadSize` | `Decorator`（`sealed`） | — | 尺寸动画；与 `LookaheadPosition` 组合；不支持 `Padding` |
+| `LookaheadSize` | `Decorator`（`sealed`） | — | 尺寸动画；与 `LookaheadPosition` 组合，外框含 `Padding` |
 | `LookaheadSize.TargetSize` | `Size?` | `null` | 可选的目标框；`null` 时目标由协作子级决定 |
 | `LookaheadSize.AnimationSpec` | `IFiniteAnimationSpec<Size>` | medium-low spring | 尺寸动画规格 |
 
@@ -196,6 +196,21 @@ private sealed class BottomRightLayout(Size childSize) : BoundsLayout
 
 外部依赖（如字体集合变更）导致文本目标测量过期时，调用 `InvalidateTargetMeasure()` 刷新。
 
+### 富文本目标测量（本轮授权）
+
+`LookaheadTextBlock` 现在可以直接包含 `Run`、`LineBreak`、`Span` 及其派生元素。
+原来为了避免重用屏幕上旧的文字布局，加入 `Run` 就会抛出异常。现在使用临时的独立字形输入与布局，
+在窗口显示期间更换文字、字号、集合或嵌套内容会重新预测。外部字体集合或原地修改字形特性后仍需调用 `InvalidateTargetMeasure()`。
+
+内嵌控件可用 `InlineUIContainer` 和显式 `Width`、`Height`。目标测量读取外边距、尺寸限制、可见性和
+`TextBlock.BaselineOffset`，沿用原生文字的可用行宽和不限高规则。整个文字块只占一个预测节点。
+内嵌控件本身不单独参与位置动画。需要按内容决定嵌入尺寸时，用 `LookaheadBoundary` 包住整个文字块，
+让原生布局先量出实际控件。兼容旧版本也可沿用这条路径。
+
+[AvaloniaTextLayoutInterop](../../../ComposeAnimation.Avalonia/Lookahead/AvaloniaTextLayoutInterop.cs) 依赖 Avalonia 12.1.5 的
+`Inline.BuildTextRun` 和行间距设置器。升级 Avalonia 时运行 `LookaheadTextTest`，核对与原生文字的结果和实时缓存隔离。
+如需兼容旧版，改为纯文本或把整个原生文字控件放进 `LookaheadBoundary`。后者在目标宽度下排版，中间帧不重新换行。
+
 ### 运动参照系：`LookaheadScrollViewport` 与 `AnimateMotionFrameOfReference`
 
 `LookaheadScrollViewport` 把 `-Offset` 作为运动参照系贡献给后代。`AnimatedBounds.AnimateMotionFrameOfReference` 控制滚动位移与动画目标的关系（演示工程中有左右对照）：
@@ -270,7 +285,21 @@ Stack.Children.Move(0, 1); // 重排后两个子级平滑交换位置（布局�
 Resizable.TargetSize = new Size(300, 100); // 目标尺寸变化触发尺寸动画
 ```
 
-两者都可用 `AnimationSpec` 替换动画规格，且都不支持 `Padding`（需要留白时请给子级设置 `Margin`）。
+两者都可用 `AnimationSpec` 替换动画规格。
+
+### 预布局内边距（本轮授权）
+
+原先预测和真实测量使用不同的约束入口，为避免位置不一致，这四种容器拒绝非零 `Padding`。
+现在按固定 `Padding.kt` 和 Avalonia `Decorator` 的布局次序，先扣除内边距，再测量子项，最后将留白计入外框。
+使用非负有限的物理四边，按容器的 `UseLayoutRounding` 决定是否逐边取整。
+
+- `LookaheadRoot` 的 `Snapshot.Viewport` 仍是整个视口。子项的目标坐标包含左、上内边距。
+- `LookaheadPosition` 移动整个外框。`LookaheadSize.TargetSize` 包含内边距，每帧都按剩余尺寸重测内容。
+  完整约束模式会保留内框的最小尺寸。旧版在实际测量时只传上限。只需要上限的容器可用 [Size 入口](../advanced/custom-lookahead-containers.md#重测与切回原生布局本轮授权)。
+- `LookaheadScrollViewport` 的内边距随内容一起滚动，计入 `Extent`。需要固定留白时，请在视口外包一层。
+
+例如 `<ca:LookaheadSize TargetSize="140,100" Padding="7,11,13,19">` 给内容留出 120×70。
+旧应用用子项 `Margin` 实现留白时无需修改。迁移时避免重复设置，回退可恢复原来的 `Margin` 或内层布局。
 
 ### 自定义 `BoundsTransform.Create`：弧线路径
 
@@ -329,7 +358,6 @@ void UpdateOutline()
 - **滚动适配**：`LookaheadScrollViewport` 不是 `ScrollViewer` 模板适配器——没有滚动条、惯性、`BringIntoView`、虚拟化与锚定；它要求有限视口，内容在可滚动轴上按无限测量。
 - **错误恢复**：动画规格失败或非有限采样会通过根 Scope 的 `AnimationFailed` 报告并把该动画落到目标；结构性错误（中间策略、真实测量/放置失败）停止相关动画并传播异常。`ResetAnimation()` 取消内外两个边界的动画，下次布局直接在目标处初始化。
 - **失效入口的选择**：外部输入变化用 `Lookahead.InvalidateTargetLayout`（重建目标）；只是实际放置过期用 `Lookahead.InvalidateApproachMeasure`/`InvalidateApproachArrange`（保留已提交目标）。
-- **`LookaheadPosition`/`LookaheadSize`/`LookaheadScrollViewport` 不支持 `Padding`**，请改用子级 `Margin`。
 
 ## 延伸阅读
 

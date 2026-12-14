@@ -18,6 +18,7 @@ internal class EditorTextLine(TextLine line) : TextLine
     private List<GraphemeBounds>? _ligatures, _pointerHits;
     private FlowDirection _direction;
     private ParagraphLine? _box;
+    private SecureTextPresenter? _shadowOwner;
 
     internal ParagraphLine? MeasuredLine => _box;
 
@@ -77,14 +78,23 @@ internal class EditorTextLine(TextLine line) : TextLine
                 if (buffer[i].GlyphCluster == buffer[i - 1].GlyphCluster) return true;
             return false;
         }
+    }
 
-        static EditorTextLine Wrap(ref TextLine current)
-        {
-            if (current is EditorTextLine wrapped) return wrapped;
-            var result = new EditorTextLine(current);
-            current = result;
-            return result;
-        }
+    // Keep editor layout, selection and output projection alive during paint changes.
+    internal static void SetShadow(TextLayout layout, SecureTextPresenter? owner)
+    {
+        var lines = (TextLine[])layout.TextLines;
+        for (var i = 0; i < lines.Length; ++i)
+            if (lines[i] is EditorTextLine || owner is not null)
+                Wrap(ref lines[i])._shadowOwner = owner;
+    }
+
+    private static EditorTextLine Wrap(ref TextLine current)
+    {
+        if (current is EditorTextLine wrapped) return wrapped;
+        var result = new EditorTextLine(current);
+        current = result;
+        return result;
     }
 
     // TextPresenter uses both TextLayout's cached paragraph metrics and each
@@ -109,7 +119,10 @@ internal class EditorTextLine(TextLine line) : TextLine
     {
         if (_selectionBounds is { } bounds && _first?.EditorSelectionBrush is { } brush)
             foreach (var rect in bounds) context.FillRectangle(brush, rect.Translate((Vector)origin));
-        DrawText(context, _box is { } box ? origin.WithY(origin.Y + box.DrawBaseline - Line.Baseline) : origin);
+        var position = _box is { } box ? origin.WithY(origin.Y + box.DrawBaseline - Line.Baseline) : origin;
+        if (_shadowOwner is { } owner && MaterialText.GetShadow(owner) is { HasInk: true } shadow)
+            GlyphDrawing.DrawShadow(Line, context, position, shadow, owner);
+        DrawText(context, position);
         _last?.DrawCursor(context, origin, this);
     }
 

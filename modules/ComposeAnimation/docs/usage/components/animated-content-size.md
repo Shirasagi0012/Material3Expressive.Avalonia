@@ -139,7 +139,15 @@ SizeHost.Content = nextItem;
 - **空内容与模板**：支持 `ContentTemplate`、空内容到零尺寸的过渡，以及自定义 `ControlTemplate`（按完整的直接视觉根测量排列）。
 - **时钟与诊断**：帧源在根 Scope 初始化时确定；播放/规格/时钟失败通过根 Scope 的 `AnimationFailed` 诊断，失败的运行直接落到目标尺寸，更换目标或规格后可继续动画。
 - **零时长**：`MotionDurationScale.ScaleFactor = 0` 或零时长规格在收到首个动画帧时完成。
-- **实验性 lookahead 模式**：把控件显式放入 lookahead 域（`LookaheadRoot` 或自动局部域）后，切换为协作式目标测量——内容目标尺寸被独立预测。该路径限制为：默认模板、直接的 `Control` 内容、内容对齐保持 `Stretch`、无 `ContentTemplate` / `Padding` / `BorderThickness`；不满足时明确抛 `NotSupportedException`。协议与支持范围仍可能变化，详见 [AnimatedBounds 与 lookahead](./animated-bounds.md)。这些限制只属于实验路径，普通用法不受其约束。
+- **实验性 lookahead 模式** 进入显式或自动预布局域后，保留默认模板，直接提供协作控件，不设 `ContentTemplate`。可在 `LookaheadBoundary` 内使用原生内容或任意模板。普通布局没有该限制。见 [AnimatedBounds 与 lookahead](./animated-bounds.md)。
+
+### 在预布局中使用装饰（本轮授权）
+
+原先预布局只预测子项几何，因而拒绝内边距、边框和非拉伸对齐。默认模板在每一帧都给呈现器完整的目标尺寸。
+现在与原生 `ContentPresenter` 一样，分别取整 `Padding` 和 `BorderThickness` 再合并。
+外层的 `ContentAlignment` 放置整个装饰框。内层水平和垂直内容对齐仍可设置，呈现器恰好获得请求尺寸时没有剩余空间可分配。
+自然文字高度保留小数，容器按自己的 `UseLayoutRounding` 处理最终尺寸。
+已有的装饰子树无需改动。切换为默认模板提供的装饰时去掉子树中的重复留白，回退可将装饰移回子项。
 
 ## 延伸阅读
 

@@ -83,6 +83,49 @@ public class LookaheadAutomaticEntryTest
     });
 
     [Fact]
+    public Task AutomaticEntryPropagatesNestedInsetsAndTracksChangesAtConstantSize() => OnUi(() =>
+    {
+        var leaf = new Probe { UseLayoutRounding = false };
+        var size = new LookaheadSize
+        {
+            TargetSize = new Size(90, 50), Padding = new Thickness(3, 4),
+            Child = leaf, UseLayoutRounding = false
+        };
+        var position = new LookaheadPosition { Padding = new Thickness(5, 7), Child = size, UseLayoutRounding = false };
+        var host = new Grid { Children = { position } };
+        var constraints = LookaheadConstraints.Fixed(new Size(100, 64));
+        void Layout()
+        {
+            LookaheadMeasure.Measure(position, constraints);
+            position.Arrange(new Rect(10, 20, 100, 64));
+        }
+
+        Layout();
+        var original = Lookahead.GetSnapshot(position)!;
+        Assert.Equal(LookaheadConstraints.Fixed(new Size(84, 42)), leaf.Target);
+        Assert.Equal(leaf.Target, leaf.Actual);
+        Assert.Equal(new Rect(18, 31, 84, 42), original.Results[leaf].Bounds);
+        Assert.Equal(new Rect(3, 4, 84, 42), leaf.Bounds);
+        size.Padding = new Thickness(3, 12, 3, 1);
+        Assert.Null(Lookahead.GetSnapshot(position));
+        Layout();
+        Assert.Equal(LookaheadConstraints.Fixed(new Size(84, 37)), leaf.Target);
+        Assert.Equal(leaf.Target, leaf.Actual);
+        Assert.Equal(new Rect(18, 39, 84, 37), Lookahead.GetSnapshot(position)!.Results[leaf].Bounds);
+        Assert.Equal(new Rect(18, 31, 84, 42), original.Results[leaf].Bounds);
+        Assert.Same(host, position.Parent);
+    });
+
+    [Fact]
+    public Task InvalidInsetsFailBeforeRoundingCanEraseTheSign() => OnUi(() =>
+    {
+        var size = new LookaheadSize { Padding = new Thickness(-.1), UseLayoutRounding = true };
+        Assert.Throws<ArgumentOutOfRangeException>("padding",
+            () => new LookaheadLayoutBuilder().Measure(size, new Size(10, 20)));
+        Assert.Throws<ArgumentOutOfRangeException>("padding", () => BoundsLayout.Padding(size.Padding));
+    });
+
+    [Fact]
     public Task RootlessCooperativeTree_UsesOneDomain_ForContainersSizePositionAndScroll() => OnUi(() =>
     {
         var leaf = new Probe();

@@ -23,9 +23,8 @@ public class LookaheadAutomaticDomainTest
     {
         public Window Window { get; }
         public ManualFrameSource Frames { get; } = new();
-        public Fixture(Control content, params AnimatedBounds[] cards)
+        public Fixture(Control content)
         {
-
             Window = new AnimationTestWindow(Frames) { Content = content, Width = 500, Height = 400 };
             Window.Show(); Layout();
         }
@@ -46,7 +45,7 @@ public class LookaheadAutomaticDomainTest
         var boundary = new LookaheadBoundary { Child = native, UseLayoutRounding = false };
         var outer = Card(boundary, new Size(200, 100));
         var outerBox = new LookaheadBox { Width = 400, Height = 300, Children = { outer }, UseLayoutRounding = false };
-        using var f = new Fixture(outerBox, outer, inner);
+        using var f = new Fixture(outerBox);
         var beforeOuter = Lookahead.GetSnapshot(outer)!;
         var beforeInner = Lookahead.GetSnapshot(inner)!;
         Assert.Same(outerBox, beforeOuter.Entry);
@@ -80,7 +79,7 @@ public class LookaheadAutomaticDomainTest
         var innerBox = new LookaheadBox { Children = { inner }, UseLayoutRounding = false };
         var native = new Grid { Children = { innerBox } };
         var outer = Card(new LookaheadBoundary { Child = native }, new Size(200, 100));
-        using var f = new Fixture(new Grid { Children = { outer } }, outer, inner);
+        using var f = new Fixture(new Grid { Children = { outer } });
         var oldInner = Lookahead.GetSnapshot(inner)!;
         outer.TargetSize = new Size(300, 160);
         f.Layout();
@@ -103,7 +102,7 @@ public class LookaheadAutomaticDomainTest
         var inner = Card(new LookaheadTextBlock { Text = "inner" }, new Size(60, 30));
         var innerBox = new LookaheadBox { Children = { inner }, UseLayoutRounding = false };
         var outer = Card(new LookaheadBoundary { Child = innerBox }, null);
-        using var f = new Fixture(new Grid { Children = { outer } }, outer, inner);
+        using var f = new Fixture(new Grid { Children = { outer } });
         var beforeOuter = Lookahead.GetSnapshot(outer)!;
         inner.TargetSize = new Size(120, 80);
         f.Layout();

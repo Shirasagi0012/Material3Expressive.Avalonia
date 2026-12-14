@@ -127,6 +127,7 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
     static MaterialTextBlock()
     {
         AffectsMeasure<MaterialTextBlock>(MinLinesProperty, AutoSizeProperty);
+        AffectsRender<MaterialTextBlock>(MaterialText.ShadowProperty);
         // An active animation-priority fit masks base FontSize notifications.
         // Metadata sees local/style candidates before Avalonia stores the new base value.
         FontSizeProperty.OverrideMetadata<MaterialTextBlock>(new StyledPropertyMetadata<double>(FontSizeProperty.GetDefaultValue(typeof(TextBlock)), coerce: (owner, value) =>

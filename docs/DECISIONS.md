@@ -132,6 +132,29 @@
 - **适用范围与影响**：基础色彩动画接口，统一引擎依赖版本。
 - **确认依据**：2026-10-03 维护者批准修复方案。
 
+### 按进度混色（本轮授权）
+
+原来双行顶栏、合成滚动参与者与 Toggle FAB 各自转换颜色。它们沿用数值动画常用的差值算法，
+但两端 `Color.kt`、`MathHelpers.kt` 在 Oklab 空间按两个端点的权重相加，进度限制在 0 到 1。
+固定桌面制品中 `#09FF0000` 到 `#AB0000FF` 的 1% 为 `#0BFD0B10`，原本地透明度为 10。
+现在 [MathUtils.Lerp](../src/Material3Expressive/Foundation/MathUtils.cs) 统一按 Float 加权，
+复用 ComposeAnimation 的转换器再打包。两条顶栏路径沿用相同曲线。
+
+现有调用无需迁移。自定义端点函数需要完全复现旧颜色时，可保留原委托，
+以 `start + (end - start) * t` 对转换后的四个分量插值。
+此处只调整按进度混色，动画终值仍遵守本节的原值规则。
+[桌面读数](../tests/Material3Expressive.Tests/FloatingActionButtonTests.cs) · [普通与合成像素](../tests/Material3Expressive.Tests/AppBarCompositionTests.cs)
+
+### 长度和整数插值（本轮授权）
+
+旧实现把有些 Float 标量和文字字重都按差值计算后取最终值。
+固定 `MathHelpers.kt` 的 Float 与颜色分量共用加权公式，但允许外推。
+例如 76 到 52 的 1% 从 75.760002 改为桌面实测的 75.759995。
+`FontWeight.kt` 的 Int 路径先用 Double 计算并舍入偏移量，再加起点并限制到 1–1000。
+[浮动标签](../tests/Material3Expressive.Tests/TextFieldTypographyTests.cs) 从 400 到 700 取 0.5% 时从 402 改为 401。
+这只影响舍入边界及依赖它的后续取整。原生 Double 计算保留精度。
+调用方式不变。需要旧值可继续用自定义端点函数，标签可直接指定本地字重。
+
 ---
 
 <a id="共享交互反馈与键盘激活职责"></a>

@@ -17,11 +17,8 @@ namespace Material3Expressive.Components;
 internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
 {
     internal static bool IsEndpointProperty(AvaloniaProperty property) =>
-        property == TextElement.FontFamilyProperty || property == TextElement.FontSizeProperty ||
-        property == TextElement.FontWeightProperty || property == TextElement.FontStyleProperty ||
-        property == TextElement.FontStretchProperty || property == TextElement.LetterSpacingProperty ||
-        property == TextElement.FontFeaturesProperty || property == TextBlock.TextAlignmentProperty ||
-        property == TextBlock.LineHeightProperty || property == MaterialText.LineHeightStyleProperty;
+        property != TextElement.ForegroundProperty && property != MaterialText.ProjectedLineHeightProperty &&
+        MaterialText.Projects(property);
 
     internal static void ApplyStyle(ContentPresenter label, ContentPresenter expanded, ContentPresenter floating,
         float progress, Color color)
@@ -57,8 +54,13 @@ internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
             FontSize = MathUtils.Lerp(expanded.FontSize, floating.FontSize, p),
             LineHeight = lineHeight,
             LetterSpacing = MathUtils.Lerp(expanded.GetValue(TextElement.LetterSpacingProperty), floating.GetValue(TextElement.LetterSpacingProperty), p),
-            FontWeight = (FontWeight)MathUtils.RoundToInt(MathUtils.Lerp((int)expanded.FontWeight, (int)floating.FontWeight, p)),
+            FontWeight = (FontWeight)Math.Clamp(
+                MathUtils.LerpRoundToInt((int)expanded.FontWeight, (int)floating.FontWeight, p), 1, 1000),
             LineHeightStyle = MaterialText.GetLineHeightStyle(endpoint),
+            // TextStyle.nonAndroid.kt retains the starting PlatformParagraphStyle during lerp.
+            TextOptions = MaterialText.GetTextOptions(expanded),
+            Shadow = TextShadow.Lerp(MaterialText.GetShadow(expanded), MaterialText.GetShadow(floating), p),
+            TextDecorations = endpoint.GetValue(Inline.TextDecorationsProperty),
             FontFeatures = endpoint.GetValue(TextElement.FontFeaturesProperty),
             FontFamily = endpoint.FontFamily,
             FontStyle = endpoint.FontStyle,

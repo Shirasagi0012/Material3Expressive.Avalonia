@@ -156,37 +156,39 @@ internal sealed partial class LookaheadContext
         _committedMeasurementsMembershipEpoch = -1;
     }
 
-    internal Size MeasureLegacy(Size availableSize)
+    internal Size MeasureLegacy(Size availableSize, Thickness padding)
     {
-        EnsureTarget(availableSize);
+        var content = new Rect(availableSize).Deflate(padding);
+        EnsureTarget(availableSize, content);
         if (Snapshot is null) return availableSize;
         _actualPass = true;
         try
         {
-            if (Child is { } child) LookaheadMeasure.Measure(child, availableSize);
+            if (Child is { } child) LookaheadMeasure.Measure(child, content.Size);
         }
         finally { _actualPass = false; }
         return availableSize;
     }
 
-    internal Size ArrangeLegacy(Size finalSize)
+    internal Size ArrangeLegacy(Size finalSize, Thickness padding)
     {
         // Clear before callbacks: an invalidation during this pass must request another pass.
         _approachPlacementPending = false;
-        EnsureTarget(finalSize);
+        var content = new Rect(finalSize).Deflate(padding);
+        EnsureTarget(finalSize, content);
         if (Snapshot is not null)
         {
             _actualPass = true;
             try
             {
-                if (Child is { } child) LookaheadPlacement.ArrangeChild(Owner, child, new Rect(finalSize));
+                if (Child is { } child) LookaheadPlacement.ArrangeChild(Owner, child, content);
             }
             finally { _actualPass = false; }
         }
         return finalSize;
     }
 
-    private void EnsureTarget(Size viewport)
+    private void EnsureTarget(Size viewport, Rect slot)
     {
         VerifyLayoutAllowed();
         if (!double.IsFinite(viewport.Width) || !double.IsFinite(viewport.Height))
@@ -216,8 +218,8 @@ internal sealed partial class LookaheadContext
         {
             if (Child is { } content)
             {
-                builder.Measure(content, viewport);
-                builder.Place(content, new Rect(viewport));
+                builder.Measure(content, slot.Size);
+                builder.Place(content, slot);
             }
             if (IsBuildStale(inputs))
             {
@@ -402,9 +404,8 @@ internal sealed partial class LookaheadContext
     private void InputChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         var p = e.Property;
-        if (p == Control.WidthProperty || p == Control.HeightProperty || p == Control.MinWidthProperty || p == Control.MaxWidthProperty ||
-            p == Control.MinHeightProperty || p == Control.MaxHeightProperty || p == Control.MarginProperty || p == Control.IsVisibleProperty ||
-            p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty || p == Control.UseLayoutRoundingProperty ||
+        if (LookaheadMeasure.IsSizeInput(p) ||
+            p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty ||
             p == Control.FlowDirectionProperty || p == Decorator.ChildProperty || p == ContentControl.ContentProperty || p == ContentControl.ContentTemplateProperty ||
             p == Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty ||
             p == ContentControl.PaddingProperty || p == Decorator.PaddingProperty || p == ContentControl.BorderThicknessProperty ||

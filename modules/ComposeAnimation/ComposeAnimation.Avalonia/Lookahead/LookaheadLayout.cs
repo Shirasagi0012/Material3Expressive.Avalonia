@@ -99,7 +99,7 @@ public sealed class LookaheadLayoutBuilder
             _results.Add(control, new(available, default, default, default));
             return default;
         }
-        var margin = Margin(control);
+        var margin = LookaheadMeasure.Margin(control);
         var constraints = LayoutHelper.ApplyLayoutConstraints(control, available.Deflate(margin));
         Size measured;
         if (control is ILookaheadLayoutNode node)
@@ -114,10 +114,7 @@ public sealed class LookaheadLayoutBuilder
             measured = constraints;
         }
         var hasLayoutFootprint = HasLayoutFootprint(control);
-        var desired = LayoutHelper.ApplyLayoutConstraints(control, measured);
-        if (control.UseLayoutRounding)
-            desired = LayoutHelper.RoundLayoutSizeUp(desired, LayoutHelper.GetLayoutScale(control));
-        desired = desired.Inflate(margin).Constrain(available);
+        var desired = LookaheadMeasure.Desired(control, measured, available, margin);
         if (!hasLayoutFootprint) desired = default;
         _results.Add(control, new(constraints, measured, desired, default)
             { LayoutData = GetLayoutData(control), HasLayoutFootprint = hasLayoutFootprint });
@@ -241,7 +238,7 @@ public sealed class LookaheadLayoutBuilder
     internal static Rect ResolveBounds(Control control, Rect slot, Size desiredSize, Point parentOrigin,
         LookaheadConstraints? constraints = null)
     {
-        var margin = Margin(control);
+        var margin = LookaheadMeasure.Margin(control);
         var available = slot.Size.Deflate(margin);
         var size = available;
         if (control.HorizontalAlignment != HorizontalAlignment.Stretch)
@@ -306,7 +303,4 @@ public sealed class LookaheadLayoutBuilder
         }
         published.Remove(control);
     }
-
-    private static Thickness Margin(Control control) => control.UseLayoutRounding
-        ? LayoutHelper.RoundLayoutThickness(control.Margin, LayoutHelper.GetLayoutScale(control)) : control.Margin;
 }

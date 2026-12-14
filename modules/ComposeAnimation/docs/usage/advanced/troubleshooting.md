@@ -45,11 +45,9 @@ root.AnimationFailed += (_, failure) => Log(failure.Host, failure.OperationLabel
 
 ## `AnimatedContentSize` 在 Lookahead 域中抛 `NotSupportedException`（实验性）
 
-**症状**：把 `AnimatedContentSize` 放进 lookahead 域后抛出：`Experimental AnimatedContentSize lookahead requires the default template, direct Control content, stretch content alignment, and no ContentTemplate/Padding/BorderThickness.`
-
-**原因**：lookahead 模式（协作式目标测量）目前只允许最简形态：默认模板、直接的 `Control` 内容、`Stretch` 内容对齐，且不能设置 `ContentTemplate`/`Padding`/`BorderThickness`。普通（非 lookahead）布局没有这些限制。
-
-**解决**：把装饰移进内容内部——在 `AnimatedContentSize` 里放一个固定尺寸的叶子控件，把 `Padding`、边框、模板都放在叶子上。
+预布局需要独立预测子项尺寸。使用默认模板并直接提供能参与目标测量的控件。
+如果内容需要数据模板或任意原生布局，用 `LookaheadBoundary` 包住内部的普通 `ContentControl`。
+边框、内边距和内容对齐可直接设置在 `AnimatedContentSize` 上，见[装饰与迁移](../components/animated-content-size.md#在预布局中使用装饰本轮授权)。
 
 相关复用与完成通知（普通/lookahead 模式均适用）：
 

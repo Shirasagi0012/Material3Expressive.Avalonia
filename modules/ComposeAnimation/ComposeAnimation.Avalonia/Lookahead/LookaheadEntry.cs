@@ -53,7 +53,7 @@ internal sealed class LookaheadEntry
         if (!owner.IsVisible) return default;
 
         _available = available;
-        _requested = LookaheadMeasure.PendingConstraints(owner, available);
+        _requested = LookaheadMeasure.RequestedConstraints(owner, available);
         _approachMeasurePending = true;
         var targetDesired = _requested is { } full ? local.PrepareLocal(full) : local.PrepareLocal(available);
         if (_requested is not null) LookaheadMeasure.AcceptPrepared(owner, local.LocalMeasurement);

@@ -62,7 +62,7 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
 
 `MaterialText.Style` 可设置在任何 `StyledElement` 上（TextBlock、面板、控件、ContentPresenter）。
 它把已指定字段写入该元素的 Avalonia 原生属性
-（FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment），
+（FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment、TextDecorations），
 其后由 Avalonia 原生继承传给子孙，与 Compose `ProvideTextStyle` 对应。
 
 - **合并语义：** 部分 Style 只设置其非 null 字段，未指定字段继续从父级继承，
@@ -219,10 +219,73 @@ BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（�
 未指定时继续按角色或独立行高选默认值。原生 TextBlock 和 TextBox 的排版仍由 Avalonia 负责。
 移除上述新字段和调用即可回退，保存含自定义段落的草稿时请保留原始快照。
 
+### 文字装饰（本轮授权）
+
+在容器上用 `m3:MaterialText.Style="{m3:TextStyle TextDecorations=Underline}"` 可为
+TextBlock、MaterialTextBlock 和普通 Run 指定下划线。删除线用 `Strikethrough`。
+自定义线宽、偏移、颜色或虚线可传入原生 `TextDecorationCollection` 资源。
+集合按一个值合并。替换集合以刷新内容，空集合明确清除装饰，null 恢复继承。
+输入框标签过渡在进度 0.5 时改用浮起端的装饰。已有原生局部设置继续优先。
+回退可移除聚合字段，在文字或 Run 上设置原生 TextDecorations。
+
+### 栅格化选项（本轮授权）
+
+```xml
+<StackPanel m3:MaterialText.Style="{m3:TextStyle TextOptions={m3:TextOptions TextRenderingMode=Antialias, TextHintingMode=Light}}">
+    <m3:MaterialTextBlock Text="配送进度" />
+    <TextBlock Text="已到站" />
+</StackPanel>
+```
+
+编译 XAML 不能把原生结构体直接写成资源元素。`{m3:TextOptions}` 构造 Avalonia 的
+`TextOptions`，支持 TextRenderingMode、TextHintingMode 及 BaselinePixelAlignment。
+C# 可直接传入结构体，也可在子项用 `MaterialText.SetTextOptions` 覆盖，
+调用 `ClearValue(MaterialText.TextOptionsProperty)` 恢复继承。整个结构是一个样式字段。
+
+TextBlock、TextBox 及 TextPresenter 采用这些设置。无样式时保留各自原生行为。
+指定后，未指定的子选项沿用该控件原来的值。撤销时恢复仍由样式控制的子选项。
+外部直接写入不同值会立即生效，下一次聚合更新时仍以显式聚合字段为准。
+需要稳定局部覆盖时请使用 MaterialText 的附加属性。原生外层若已强制指定绘制选项，
+内层无法越过 Avalonia 的绘制上下文。回退可移除聚合字段，继续使用原生 TextOptions。
+Skiko 的 subpixelPositioning 与 Avalonia 的基线对齐分属不同维度，本库不在两者之间换算。
+固定桌面 `TextStyle.nonAndroid.kt` 的段落平台样式插值保留起点，输入框标签沿用此规则。
+
+### 字形阴影（本轮授权）
+
+```xml
+<UserControl.Resources>
+    <m3:TextShadow x:Key="CaptionShadow" Color="#80000000" Offset="1,2" BlurRadius="1.5" />
+</UserControl.Resources>
+<m3:MaterialTextBlock Text="湖畔步道" Padding="6"
+    m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography TitleMedium}, Shadow={StaticResource CaptionShadow}}" />
+```
+
+`TextStyle.Shadow` 与 `MaterialText.SetShadow` 作用于 MaterialTextBlock 和采用本库编辑呈现器的输入框。
+颜色、偏移和模糊作为整体继承。Offset 的两个分量为物理方向的 DIP，BlurRadius 是非负的高斯标准差，以 DIP 指定。
+两个偏移量须可表示为有限 Float，模糊值须为有限数并为滤镜外扩保留 Float 表示范围。
+改阴影不改变测量尺寸或点击位置。相邻内容很紧时可给控件留 Padding。
+TextBlock 的默认边界裁剪仍有效，允许溢出时可显式指定 `ClipToBounds="False"`。
+
+```csharp
+MaterialText.SetShadow(scope, new TextShadow { Color = Colors.Black, Offset = new(0, 1), BlurRadius = 2 });
+MaterialText.SetShadow(label, TextShadow.None);    // 子项关闭阴影
+label.ClearValue(MaterialText.ShadowProperty);     // 跟随父级
+```
+
+默认没有阴影。透明或偏移、模糊同时为零时不产生图像。颜色渐变时按 Oklab 混合，
+输入标签从未指定阴影转到有阴影时保持偏移和模糊不变，逐渐显现。
+原生 TextBlock 没有开放相应的逐字形绘制入口，需要时改用 MaterialTextBlock。
+自定义控件原有 Effect 仍作用于整个控件。若之前用它模拟文字阴影，迁移时请移除该 Effect 以免重复。
+去掉 Shadow 字段并恢复原属性即可回退。[实现和后端范围](../../Components/Text/INTERNALS.md#字形阴影本轮授权)
+
 ### 文字样式边界
 
 本层提供 TextStyle 的选择、合并、角色查找和 Avalonia 属性投影，不替换 Avalonia 文本排版器。
-固定 Skiko 的行高计算读取比例与裁剪，不区分 LineHeightStyle.Mode。PlatformTextStyle、字体合成、阴影及文本变换仍未提供聚合入口。
+固定 Skiko 的行高计算读取比例与裁剪，不区分 LineHeightStyle.Mode。平台字形渲染和装饰样式使用上面的原生选项及集合。
+固定桌面 `FontSynthesis.desktop.kt` 直接返回传入字型，
+`SkikoParagraphBuilder.nonAndroid.kt` 的 `toSkTextStyle` 不传递 textGeometricTransform。
+本轮授权保留 Avalonia 的实际字体解析，不增设在该桌面基线中无绘制效果的选项。
+需要改变整个控件的外观时仍可用 RenderTransform，它不属于字形塑形。
 TextWrapping、TextTrimming、MaxLines 继续使用控件自身 API。Rich text 的段内样式仍使用 Avalonia Inline。
 现有 MaterialLabelPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
 

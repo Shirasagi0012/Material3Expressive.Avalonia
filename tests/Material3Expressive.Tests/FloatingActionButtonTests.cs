@@ -31,6 +31,34 @@ public class FloatingActionButtonTests
         Assert.Equal(new Size(88, 72), menu.Bounds.Size);
         window.Close();
     }
+    // ColorKt.lerp -> toArgb, pinned ui-graphics-desktop. The first three
+    // distinguish weighted Float operations before the 10-bit alpha roundtrip.
+    [Theory]
+    [InlineData(0x09FF0000u, 0xAB0000FFu, .01f, 0x0BFD0B10u)]
+    [InlineData(0x0300FF00u, 0x4F0000FFu, .10f, 0x0A00EF5Du)]
+    [InlineData(0x2D405090u, 0xE8400030u, .13f, 0x46434783u)]
+    [InlineData(0xFFFF0000u, 0x800000FFu, -.1f, 0xFFFF0000u)]
+    [InlineData(0xFFFF0000u, 0x800000FFu, .50f, 0xC08C53A2u)]
+    [InlineData(0xFFFF0000u, 0x800000FFu, 1.1f, 0x800000FFu)]
+    public void ColorEndpointsFollowDesktopFloatOrder(uint from, uint to, float progress, uint expected)
+    {
+        var start = Color.FromUInt32(from);
+        var stop = Color.FromUInt32(to);
+        Assert.Equal(Color.FromUInt32(expected), ToggleFloatingActionButtonDefaults.ContainerColor(start, stop)(progress));
+        Assert.Equal(Color.FromUInt32(expected), ToggleFloatingActionButtonDefaults.IconColor(start, stop)(progress));
+    }
+
+    // JVM Float.floatToRawIntBits(MathHelpersKt.lerp(76f, 52f, t)).
+    [Theory]
+    [InlineData(.01f, 0x4297851e)]
+    [InlineData(.55f, 0x427b3334)]
+    [InlineData(1.5f, 0x42200000)]
+    public void SizeEndpointsFollowDesktopFloatOrder(float t, int bits)
+    {
+        var size = ToggleFloatingActionButtonDefaults.ContainerSize(76, 52);
+        Assert.Equal((double)BitConverter.Int32BitsToSingle(bits), size(t));
+    }
+
     [Fact]
     public void CustomEndpointFunctionsExtrapolateLengthsAndClampPerceptualColors()
     {

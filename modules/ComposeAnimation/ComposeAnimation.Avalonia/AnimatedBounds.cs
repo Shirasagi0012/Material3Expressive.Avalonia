@@ -738,7 +738,7 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         if (_localContext is not { } local)
             return LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
         if (!IsVisible) return default;
-        var full = LookaheadMeasure.PendingConstraints(this, availableSize);
+        var full = LookaheadMeasure.RequestedConstraints(this, availableSize);
         var targetDesired = full is { } requested ? local.PrepareLocal(requested) : local.PrepareLocal(availableSize);
         if (full is not null) LookaheadMeasure.AcceptPrepared(this, local.LocalMeasurement);
         _presentationConstraints = (full ?? LookaheadConstraints.AtMost(availableSize))

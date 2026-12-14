@@ -17,6 +17,31 @@ public class LookaheadLocalTransactionTest
     };
 
     [Fact]
+    public Task SameMaximumRemeasurePreservesMinimaUntilANativeRequest() => OnUi(() =>
+    {
+        var entry = Entry();
+        var incoming = new LookaheadConstraints(100, 160, 80, 120);
+        entry.TargetSize = new Size(20, 10);
+        Assert.Equal(incoming.MinSize, LookaheadMeasure.Measure(entry, incoming));
+        entry.Arrange(new Rect(incoming.MaxSize));
+        entry.TargetSize = new Size(30, 20);
+        Assert.Equal(incoming.MinSize, LookaheadMeasure.Measure(entry, incoming));
+        entry.Arrange(new Rect(incoming.MaxSize));
+        Assert.Equal(incoming, Lookahead.GetSnapshot(entry)!.Results[entry].FullMeasureConstraints);
+
+        // A layout manager can also remeasure the entry directly at the same maximum.
+        entry.TargetSize = new Size(40, 30);
+        entry.Measure(incoming.MaxSize);
+        Assert.Equal(incoming.MinSize, entry.DesiredSize);
+        entry.Measure(new Size(180, 140));
+        Assert.Null(LookaheadMeasure.ActualConstraints(entry));
+        entry.Measure(incoming.MaxSize);
+        Assert.Equal(new Size(40, 30), entry.DesiredSize);
+        Assert.Equal(incoming.MinSize, LookaheadMeasure.Measure(entry, incoming));
+        Assert.Equal(new Size(40, 30), LookaheadMeasure.Measure(entry, incoming.MaxSize));
+    });
+
+    [Fact]
     public Task FirstFullConstraintMeasure_PreparesDomainBeforeCacheAndPreservesMinima() => OnUi(() =>
     {
         var entry = Entry();

@@ -243,6 +243,16 @@ XAML 中使用（前缀与命名空间按本文开头约定声明一次即可）
 | `LookaheadCoordinates.TryGetTargetBounds` / `TryGetActualBounds` | 读取已提交目标 / 实际布局的矩形，可选参考与运动参照系 |
 | `LookaheadCoordinates.TargetPosition` / `ActualPosition` | 相对某祖先的目标 / 实际位置（默认含运动参照系位移） |
 
+### 重测与切回原生布局（本轮授权）
+
+自动入口和 `AnimatedBounds` 过去只在第一次测量中读取最小值。外层约束不变，内部目标尺寸或留白改变时，
+第二次测量会意外切回只含上限的布局。例如最小 100×80 的卡片可能缩成内容的 30×20。
+现在相同上限的重测保留完整请求。重新测量时必须继续转发 `TryMeasureCore`，上一轮的成功结果只用于缓存命中。
+
+自定义容器如需在同一上限下主动切换，调用 `LookaheadMeasure.Measure(child, constraints.MaxSize)`。
+原生上限改变、显式 `Forget` 和卸载会结束旧请求。需要兼容旧版时可先 `Forget`，
+再用完整约束请求测量，代价是失去可复用的测量结果。
+
 ## 低层协议接口
 
 一般情况下不需要直接实现这些接口——基类已经封装；无法继承基类时才用到：

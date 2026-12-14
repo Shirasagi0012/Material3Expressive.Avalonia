@@ -22,15 +22,8 @@ public class LookaheadCompositionTest
         public Fixture(Control child)
         {
             Root = new LookaheadRoot { Width = 500, Height = 400, Child = child, UseLayoutRounding = false };
-            SetClock(child);
             Window = new AnimationTestWindow(Frames) { Width = 600, Height = 500, Content = Root };
             Window.Show(); Layout();
-            void SetClock(Control node)
-            {
-
-                if (node is ILookaheadLayoutNode policy)
-                    foreach (var nested in policy.LookaheadChildren) SetClock(nested);
-            }
         }
         public Point Position(Control node) => node.TranslatePoint(default, Root)!.Value;
         public void Layout() { Dispatcher.UIThread.RunJobs(); Window.UpdateLayout(); }
@@ -47,6 +40,72 @@ public class LookaheadCompositionTest
             return base.MeasureOverride(availableSize);
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RootAndPositionPaddingFollowNativeDecorator(bool round) => OnUi(() =>
+    {
+        var inner = new Thickness(5.25, 7.75, 11.25, 13.75);
+        var outer = new Thickness(10, 20, 30, 40);
+        var child = new LookaheadBox { UseLayoutRounding = round };
+        var position = new LookaheadPosition
+        {
+            UseLayoutRounding = round, Child = child, AnimationSpec = Tween<Point>(100)
+        };
+        using var f = new Fixture(position);
+        var reference = new Border { UseLayoutRounding = round };
+        var decorator = new Decorator { Child = reference, Padding = inner, UseLayoutRounding = round };
+        var root = new Decorator { Child = decorator, Padding = outer, UseLayoutRounding = false };
+        var viewport = new Size(500, 400);
+        root.Measure(viewport);
+        root.Arrange(new Rect(viewport));
+
+        f.Root.Padding = outer;
+        position.Padding = inner;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(viewport, snapshot.Viewport);
+        Assert.Equal(decorator.Bounds, snapshot.Results[position].Bounds);
+        var expected = reference.Bounds.Translate(decorator.Bounds.Position - default(Point));
+        Assert.Equal(expected, snapshot.Results[child].Bounds);
+        f.Step(16); f.Step(50);
+        Assert.Equal(new Point(5, 10), f.Position(position));
+        Assert.Equal(reference.Bounds, child.Bounds);
+        f.Step(50);
+        Assert.Equal(expected, new Rect(f.Position(child), child.Bounds.Size));
+        Assert.Same(snapshot, f.Root.Snapshot);
+    });
+
+    [Fact]
+    public Task SizeInsetsBelongToOuterSample() => OnUi(() =>
+    {
+        var text = new MeasuredText { Text = "Padding", UseLayoutRounding = false };
+        var size = new LookaheadSize
+        {
+            TargetSize = new Size(140, 100), AnimationSpec = Tween<Size>(100),
+            Padding = new Thickness(7, 11, 13, 19), Child = text, UseLayoutRounding = false,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
+        };
+        using var f = new Fixture(size);
+        Assert.Equal(new Size(120, 70), text.LastConstraints);
+        size.TargetSize = new Size(240, 180);
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(new Rect(7, 11, 220, 150), snapshot.Results[text].Bounds);
+        f.Step(16); f.Step(50);
+        Assert.Equal(new Size(190, 140), size.Bounds.Size);
+        Assert.Equal(new Size(170, 110), text.LastConstraints);
+        Assert.Equal(new Rect(7, 11, 170, 110), text.Bounds);
+        f.Step(50);
+        Assert.Equal(snapshot.Results[text].Bounds, text.Bounds);
+        Assert.Same(snapshot, f.Root.Snapshot);
+        size.Padding = new Thickness(200);
+        f.Layout();
+        Assert.Equal(default, text.LastConstraints);
+        Assert.Equal(default, text.Bounds.Size);
+    });
 
     [Theory]
     [InlineData(false)]
@@ -109,6 +168,84 @@ public class LookaheadCompositionTest
         Assert.Equal(new Size(180, 160), text.LastConstraints);
         Assert.Same(retarget, f.Root.Snapshot);
         Assert.Null(position.RenderTransform);
+    });
+
+    [Theory]
+    [InlineData(true, HorizontalAlignment.Stretch, VerticalAlignment.Stretch)]
+    [InlineData(true, HorizontalAlignment.Center, VerticalAlignment.Bottom)]
+    [InlineData(false, HorizontalAlignment.Right, VerticalAlignment.Top)]
+    public Task DecoratedTargetMatchesTheNativePresenter(bool round, HorizontalAlignment horizontal,
+        VerticalAlignment vertical) => OnUi(() =>
+    {
+        AnimatedContentSize Create() => new()
+        {
+            Content = new Border { Width = 80, Height = 40, UseLayoutRounding = round },
+            HorizontalContentAlignment = horizontal, VerticalContentAlignment = vertical,
+            Padding = new Thickness(4.4, 6.6, 9.4, 10.6), BorderThickness = new Thickness(1.4, 1.6, 2.4, 2.6),
+            UseLayoutRounding = round, ContentAlignment = VisibilityAlignment.BottomEnd
+        };
+        var actual = Create();
+        var reference = Create();
+        var window = new AnimationTestWindow { Width = 500, Height = 400, Content = reference };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var native = (Border)reference.Content!;
+            var expected = new Rect(native.TranslatePoint(default, reference)!.Value, native.Bounds.Size);
+            using var f = new Fixture(actual);
+            var child = (Border)actual.Content!;
+            Assert.Equal(reference.DesiredSize, actual.DesiredSize);
+            Assert.Equal(expected, f.Root.Snapshot!.Results[child].Bounds);
+            Assert.Equal(expected, new Rect(f.Position(child), child.Bounds.Size));
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task EmptyDecoratedTargetIncludesChromeAndRequiresANativeBoundaryForTemplates() => OnUi(() =>
+    {
+        var host = new AnimatedContentSize
+        {
+            Padding = new Thickness(7, 12), BorderThickness = new Thickness(3), UseLayoutRounding = false
+        };
+        var available = new Size(16, 100);
+        Assert.Equal(new Size(16, 30), new LookaheadLayoutBuilder().Measure(host, available));
+        host.Template = null;
+        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder().Measure(host, available));
+    });
+
+    [Fact]
+    public Task DecoratedContentRetainsTheTargetPresenterDuringFlight() => OnUi(() =>
+    {
+        var leaf = new Border { Width = 80, Height = 40, UseLayoutRounding = false };
+        var child = new LookaheadPosition { Child = leaf, AnimationSpec = Tween<Point>(100), UseLayoutRounding = false };
+        var host = new AnimatedContentSize
+        {
+            Content = child, AnimationSpec = Tween<Size>(200), UseLayoutRounding = false,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            ContentAlignment = VisibilityAlignment.Center, Padding = new Thickness(10), BorderThickness = new Thickness(2)
+        };
+        using var f = new Fixture(host);
+        Assert.Equal(new Size(104, 64), host.Bounds.Size);
+        host.Padding = new Thickness(30, 20, 10, 5);
+        host.BorderThickness = new Thickness(4, 2);
+        leaf.Width = 200;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(new Size(248, 69), snapshot.Results[host].Bounds.Size);
+        Assert.Equal(new Rect(34, 22, 200, 40), snapshot.Results[child].Bounds);
+        f.Step(16); f.Step(50);
+        Assert.Equal(new Size(140, 65.25), host.Bounds.Size);
+        Assert.Equal(new Size(200, 40), leaf.Bounds.Size);
+        Assert.Equal(new Point(23, 17), f.Position(child));
+        f.Step(50);
+        Assert.Equal(new Point(34, 22), f.Position(child));
+        f.Step(100);
+        Assert.Equal(snapshot.Results[host].Bounds.Size, host.Bounds.Size);
+        Assert.Equal(snapshot.Results[child].Bounds.TopLeft, f.Position(child));
+        Assert.Same(snapshot, f.Root.Snapshot);
     });
 
     [Fact]

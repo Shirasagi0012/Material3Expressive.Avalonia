@@ -16,7 +16,7 @@ namespace ComposeAnimation;
 /// constraints on every frame. Without TargetSize the cooperative child determines the target.
 /// It creates a local lookahead domain when no participating parent domain owns it. The complete
 /// constraint path preserves minima; the legacy Size path retains Avalonia maximum-only behavior.
-/// Padding is not supported.
+/// TargetSize includes Padding. Each sample measures the child in the remaining space.
 /// </remarks>
 public sealed class LookaheadSize : Decorator, ILookaheadConstrainedLayoutNode, ILookaheadPlacementHost, ILookaheadApproach, IAnimationScopeHost
 {
@@ -92,18 +92,16 @@ public sealed class LookaheadSize : Decorator, ILookaheadConstrainedLayoutNode, 
     }
 
     protected override Size MeasureOverride(Size availableSize)
+        => MeasureCurrent(availableSize, null);
+
+    private Size MeasureCurrent(Size availableSize, LookaheadConstraints? full)
     {
-        CheckPadding();
         var root = LookaheadScope.FindParticipatingContext(this);
         var target = LookaheadRoot.TargetFor(this);
         if (root is null || target is null)
         {
             Reset();
-            return MeasureContent(availableSize, (child, constraints) =>
-            {
-                child.Measure(constraints);
-                return child.DesiredSize;
-            });
+            return full is { } constraints ? MeasureContent(constraints) : MeasureContent(availableSize);
         }
         if (_context != root) Reset();
         _context = root;
@@ -130,8 +128,16 @@ public sealed class LookaheadSize : Decorator, ILookaheadConstrainedLayoutNode, 
             _ = Animate(size, destination, ++_generation);
         }
         var sample = _size?.Value ?? destination;
-        sample = new Size(Math.Max(0, sample.Width), Math.Max(0, sample.Height)).Constrain(availableSize);
-        Child?.Measure(sample);
+        sample = new Size(Math.Max(0, sample.Width), Math.Max(0, sample.Height));
+        if (full is { } incoming)
+        {
+            var frame = incoming.Constrain(TargetSize is not null
+                ? LookaheadConstraints.Fixed(sample) : LookaheadConstraints.AtMost(sample));
+            LookaheadMeasure.MeasureContent(this, frame);
+            return frame.MaxSize;
+        }
+        sample = sample.Constrain(availableSize);
+        LookaheadMeasure.MeasureContent(this, sample);
         return sample;
     }
 
@@ -167,40 +173,34 @@ public sealed class LookaheadSize : Decorator, ILookaheadConstrainedLayoutNode, 
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
+        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(LookaheadMeasure.Padding(this)));
         return finalSize;
     }
 
-    private Size MeasureContent(Size available, Func<Control, Size, Size> measure)
+    private Size MeasureContent(Size available, LookaheadLayoutBuilder? builder = null)
     {
-        CheckPadding();
-        var constraints = TargetSize?.Constrain(available) ?? available;
-        var desired = Child is { } child ? measure(child, constraints) : default;
-        return TargetSize is not null ? constraints : desired;
+        var box = TargetSize?.Constrain(available);
+        var desired = LookaheadMeasure.MeasureContent(this, box ?? available, builder);
+        return box ?? desired;
     }
 
-    private void CheckPadding()
+    private Size MeasureContent(LookaheadConstraints incoming, LookaheadLayoutBuilder? builder = null)
     {
-        if (Padding != default) throw new NotSupportedException("LookaheadSize does not support Padding. Use child Margin.");
+        var box = TargetSize is { } size ? incoming.Constrain(LookaheadConstraints.Fixed(size)) : incoming;
+        return LookaheadMeasure.MeasureContent(this, box, builder);
     }
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [TargetSizeProperty];
     Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-        => MeasureContent(available, builder.Measure);
+        => MeasureContent(available, builder);
     Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-    {
-        CheckPadding();
-        var childConstraints = TargetSize is { } target
-            ? constraints.Constrain(LookaheadConstraints.Fixed(target)) : constraints;
-        var desired = Child is { } child ? builder.MeasureChild(child, childConstraints) : childConstraints.MinSize;
-        return TargetSize is not null ? childConstraints.MaxSize : desired;
-    }
+        => MeasureContent(constraints, builder);
     Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
-        => MeasureOverride(constraints.MaxSize);
+        => MeasureCurrent(constraints.MaxSize, constraints);
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
-        if (Child is { } child) builder.Place(child, bounds);
+        if (Child is { } child) builder.Place(child, bounds.Deflate(LookaheadMeasure.Padding(this)));
     }
 
     void ILookaheadApproach.ResetApproach() => Reset();
