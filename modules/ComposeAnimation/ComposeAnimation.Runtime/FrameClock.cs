@@ -21,7 +21,7 @@ namespace ComposeAnimation.Runtime;
 /// <para>Resumption policy (D4, the only policy implemented): the source's completion is always
 /// continued through exactly one <see cref="Dispatcher.Post(Action, DispatcherPriority)"/> at
 /// <see cref="ResumePriority"/>, posted from the thread that completed the source. This is the
-/// single decision point; no captured context is consulted.</para>
+/// single decision point and is independent of the caller’s synchronization context.</para>
 /// <para>Inline waiters: a wait is an <see cref="IValueTaskSource{TResult}"/> that stores its
 /// continuation and ignores the scheduling context the awaiter asks for (it strips
 /// <see cref="ValueTaskSourceOnCompletedFlags.UseSchedulingContext"/>). The batch completes each
@@ -42,7 +42,7 @@ internal sealed class FrameClock : IDisposable
     internal static readonly DispatcherPriority ResumePriority = DispatcherPriority.Normal;
 
     private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
-    private readonly Action<Task, object?> _postContinuation;
+    private readonly AvaloniaSynchronizationContext _resumeContext = new(Dispatcher.UIThread, ResumePriority);
     private readonly IFrameSource _source;
     private readonly Action<Exception>? _onSourceFailure;
     // Double-buffered: a frame swaps _waiters with the empty _spare instead of copying it.
@@ -69,7 +69,6 @@ internal sealed class FrameClock : IDisposable
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
-        _postContinuation = (_, state) => _dispatcher.Post((Action)state!, ResumePriority);
         _onSourceFailure = onSourceFailure;
     }
 
@@ -232,7 +231,7 @@ internal sealed class FrameClock : IDisposable
                 _sourceTask = frame;
 
                 // The single resumption decision point: one post at ResumePriority.
-                await new DispatcherHop(frame, _postContinuation);
+                await new DispatcherHop(frame, _resumeContext);
 
                 if (generation != _pumpGeneration)
                 {
@@ -477,20 +476,23 @@ internal sealed class FrameClock : IDisposable
         }
     }
 
-    // Awaits the source and resumes with one dispatcher post, issued on the completing thread
-    // (ExecuteSynchronously), so a synchronous source deterministically queues the batch.
-    // Not replaceable by an await continuation: the runtime refuses to inline those while a
-    // non-default SynchronizationContext (Avalonia's) is current and queues them to the thread
-    // pool, which would change the hop's ordering. So ContinueWith's task stays (stage 5a residue).
-    private readonly struct DispatcherHop(Task source, Action<Task, object?> post) : ICriticalNotifyCompletion
+    // Register only the pump continuation with a dedicated UI context. It is never current
+    // when a pending source completes, so the awaiter must Post even on the same UI thread.
+    // An already completed source also takes the asynchronous path. No continuation Task
+    // or second thread-pool hop is needed. Source and user callbacks keep their own context.
+    private readonly struct DispatcherHop(Task source, SynchronizationContext resume) : ICriticalNotifyCompletion
     {
         public DispatcherHop GetAwaiter() => this;
         public bool IsCompleted => false;
         public void GetResult() { }
         public void OnCompleted(Action continuation) => UnsafeOnCompleted(continuation);
         public void UnsafeOnCompleted(Action continuation)
-            => source.ContinueWith(post,
-                continuation, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        {
+            var previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(resume);
+            try { source.GetAwaiter().UnsafeOnCompleted(continuation); }
+            finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        }
     }
 
     private sealed class Hook(HookList list, Action action) : IDisposable

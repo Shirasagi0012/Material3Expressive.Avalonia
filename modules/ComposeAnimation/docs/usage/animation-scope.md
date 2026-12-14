@@ -168,9 +168,18 @@ Avalonia 的 Normal 与 Render 调度上下文不同，取消后旧任务的清�
 
 同一控件的同一属性有 Avalonia `Transitions` 时，`Animated.Properties` 让出该属性。规则与迁移见[同一属性的动画来源](components/animated-properties.md#同一属性的动画来源本轮授权o6)。
 
-## 已知限制
+## 帧跳转与成本（本轮授权，O2）
 
-- **O2（帧跳转）**：每帧的分发器跳转（D4）有约 356 B 的固定分配，与动画数量无关；替换它需要改变顺序，留待评审。
+D4 要求在 UI 线程以 Normal 优先级排队一次，同一帧内的等待者按登记顺序直接恢复。
+旧实现用 `ContinueWith` 避免普通 await 在 UI 线程内联或转到线程池，但每帧要多建一个任务，
+使用 `RunContinuationsAsynchronously` 的帧源也可能在池上稍后才排队。
+现在仅登记内部续订时指定独立的分发器上下文，随即恢复调用方上下文。帧源已就绪、在 UI 线程
+完成或由后台线程完成，都会先排好该帧，再执行随后提交的同级工作。应用无需修改，依赖两次
+调度之间空隙的代码应显式等待帧完成。回退可恢复 `DispatcherHop` 原来的 `ContinueWith` 实现。
+
+.NET 10 x64 Release、Avalonia 12.1.5 下，`FrameClockAllocationTest` 实测手动帧源到动画
+整个路径从每帧 664 B 降到 528 B，10 与 200 个动画相同。该值含分发器与测试源的固定成本，
+不能推断各平台实际窗口的总分配量。顺序回归见 `SourceCompletion_QueuesOneBatchBeforeLaterUiWork`。
 
 ## 图示
 
@@ -185,10 +194,11 @@ sequenceDiagram
     participant W as 等待者 / 运行
     participant After as 等待者后钩子
     Src->>FC: 帧时间 t
+    FC->>D: 一次跳转（D4，Normal）
+    D->>FC: 开始本帧批次
     FC->>Hooks: 排空过期 Scope → 重建 → OnScopeChanged / 恢复
     FC->>FC: 快照等待者列表
-    FC->>D: 一次跳转（D4，Normal）
-    D->>W: 按登记顺序以同一时间戳 t 恢复
+    FC->>W: 按登记顺序以同一时间戳 t 恢复
     W->>W: 采样、写值
     W->>After: 协调器 / Bounds 应用
     alt 没有等待者
