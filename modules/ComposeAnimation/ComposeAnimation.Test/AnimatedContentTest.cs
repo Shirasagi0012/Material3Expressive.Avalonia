@@ -13,7 +13,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class AnimatedContentTest
+public partial class AnimatedContentTest
 {
     private static TweenSpec<T> Tween<T>(int milliseconds = 100, int delay = 0)
         => new(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(delay), new LinearEasing());

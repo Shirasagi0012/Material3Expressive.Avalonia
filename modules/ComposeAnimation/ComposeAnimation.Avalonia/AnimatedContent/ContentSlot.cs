@@ -43,6 +43,7 @@ internal sealed class ContentSlot : Control, IEnterExitScopeHost
     }
     internal float ZIndexFloat { get; set; }
     internal bool IsTarget { get; set; }
+    internal bool IsPendingTarget { get; set; }
     internal IDataTemplate? FrozenTemplate { get; set; }
     public AnimatedVisibilityScope? Scope { get; private set; }
 

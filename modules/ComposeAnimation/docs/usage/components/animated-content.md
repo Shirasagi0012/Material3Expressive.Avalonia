@@ -173,6 +173,22 @@ host.TransitionSpec = scope =>
         .Using(null); // null = 禁用容器尺寸动画
 ```
 
+### 预览下一页
+
+本轮授权接入固定版 `AnimatedContent.kt` 的挂起目标。将 `ContentSource.From(parentTransition)` 交给 `Source`，调用方驱动父过渡。以前 `Defer` 只把状态传给既有页面，待显示页面无法提前测量。现在不同键的页面会提前创建，`SlotCreated` 也会提前触发。需要在页面被选中后才执行的操作，应观察 `TargetContent`。预览时 `IsIdle` 为 false，容器保持原有尺寸，预览页不计入正在显示内容的最大尺寸。相同键只在确认后替换原内容。C# 用独立的 `HasPendingTargetState` 表示是否有预览，所以可把空内容作为目标。
+
+```csharp
+var state = new DeferredTransitionState<string>("A");
+using var pages = new DeferredTransition<string>(state);
+host.Source = ContentSource.From(pages);
+var run = pages.RunAsync(AnimationScope.Get(host), lifetime);
+state.Defer("B");       // 在挂载期间预览 B，已提交的目标仍是 A
+state.AnimateTo("B");   // 确认。取消改传 "A"
+await run;               // lifetime 在卸载时取消
+```
+
+切换期间再次改向时，已开始离开的 A 保留 A → B 的退出规格，B 按 B → C 离开。若 B 仅被预览就直接改为 C，则 A 按 A → C 离开，B 按 B → A 收回。先前所有退出页都会被覆盖成相同规格。要保留统一时长可使用固定 `ContentTransform`。无需预览的调用方直接调用 `AnimateTo` 即可。
+
 ### ContentKeySelector：按键判定"是否同一内容"
 
 未指定选择器时用内容本身做相等键。本轮授权修复了 `contentKey` 返回空值的情况。原来用空合并操作符处理默认值，使返回 `null` 的两个对象仍然创建不同槽位。固定版 `AnimatedContent.kt` 直接比较两个可空键，所以选择器显式返回的 `null` 也代表一个相同的键。依赖原回退规则的调用方可写 `value => (value as Control)?.Tag ?? value`。日期控件给内容设置了显示模式标签，不受影响。

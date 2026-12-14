@@ -53,6 +53,7 @@ internal sealed class ContentSlotPanel : Panel
         {
             if (child is not ContentSlot slot) continue;
             _slotSizes[slot] = slot.DesiredSize;
+            if (slot.IsPendingTarget) continue;
             MeasuredMax = new Size(Math.Max(MeasuredMax.Width, slot.DesiredSize.Width),
                 Math.Max(MeasuredMax.Height, slot.DesiredSize.Height));
             if (slot.IsTarget) TargetSlotSize = slot.DesiredSize;
