@@ -18,10 +18,19 @@ public partial class StateTextField
         e.Client = _inputClient;
     }
 
+    // The native client is owned by the TextBox and can outlive a draft. An
+    // adapter returned for an earlier state must stop forwarding in both directions.
+    internal void EndInputClient()
+    {
+        if (_inputClient is not { } client) return;
+        _inputClient = null;
+        client.Dispose();
+        client.Inner.SetPreeditText(null);
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _inputClient?.Dispose();
-        _inputClient = null;
+        EndInputClient();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -45,16 +54,17 @@ public partial class StateTextField
 
         public override Visual TextViewVisual => Inner.TextViewVisual;
         public override Rect CursorRectangle => Inner.CursorRectangle;
-        public override bool SupportsPreedit => Inner.SupportsPreedit;
-        public override bool SupportsSurroundingText => Inner.SupportsSurroundingText;
-        public override string SurroundingText => Inner.SurroundingText;
+        private bool Active => _owner._inputClient == this;
+        public override bool SupportsPreedit => Active && Inner.SupportsPreedit;
+        public override bool SupportsSurroundingText => Active && Inner.SupportsSurroundingText;
+        public override string SurroundingText => Active ? Inner.SurroundingText : string.Empty;
 
         public override TextSelection Selection
         {
-            get => Inner.Selection;
+            get => Active ? Inner.Selection : default;
             set
             {
-                if (_owner._inputClient != this || _owner.IsReadOnly || !_owner.IsEffectivelyEnabled) return;
+                if (!Active || _owner.IsReadOnly || !_owner.IsEffectivelyEnabled) return;
                 var state = _owner.EditingState;
                 var range = new TextSelection(Math.Clamp(value.Start, 0, state.Text.Length),
                     Math.Clamp(value.End, 0, state.Text.Length));
@@ -64,14 +74,18 @@ public partial class StateTextField
                 _settingSelection = true;
                 try { _owner.CommitUserEdit(buffer); }
                 finally { _settingSelection = false; }
-                if (Inner.Selection != previous) RaiseSelectionChanged();
+                if (Active && Inner.Selection != previous) RaiseSelectionChanged();
             }
         }
 
-        public override void SetPreeditText(string? text) => Inner.SetPreeditText(text);
-        public override void SetPreeditText(string? text, int? cursorPos) => Inner.SetPreeditText(text, cursorPos);
+        public override void SetPreeditText(string? text) => SetPreeditText(text, null);
+        public override void SetPreeditText(string? text, int? cursorPos)
+        {
+            if (Active) Inner.SetPreeditText(text, cursorPos);
+        }
         public override void ExecuteContextMenuAction(ContextMenuAction action)
         {
+            if (!Active) return;
             if (action == ContextMenuAction.SelectAll) Selection = new(0, SurroundingText.Length);
             else Inner.ExecuteContextMenuAction(action);
         }

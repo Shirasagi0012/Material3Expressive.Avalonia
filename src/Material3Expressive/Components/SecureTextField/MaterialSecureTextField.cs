@@ -28,6 +28,9 @@ public static class MaterialSecureTextField
     {
         IsSecureProperty.Changed.AddClassHandler<TextBox>((owner, change) =>
         {
+            // Revoke the surrounding-text adapter before changing the protection
+            // policy, even if the keyboard options already happen to match.
+            if (owner is StateTextField editor) editor.EndInputClient();
             if (change.GetNewValue<bool>())
             {
                 // SecureTextField -> BasicSecureTextField: SingleLine and secure keyboard defaults.

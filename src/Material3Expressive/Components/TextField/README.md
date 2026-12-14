@@ -316,6 +316,8 @@ var changes = new TextFieldInputTransformation(buffer =>
 
 ### 撤销和重做
 
+本轮授权收紧了输入法会话的生命周期。替换 `EditingState`、切换 `MaterialSecureTextField.IsSecure` 或卸载都会结束旧预编辑。宿主应在重新查询时取得当前客户端。旧版在切换账号或保护模式时可销毁并重建编辑器，避免复用先前的客户端。
+
 同一份 `EditingState` 也共享历史。在一个输入框输入，可以在另一个输入框或页面按钮上撤销。恢复的内容包含操作前后的定向选区。
 
 ```csharp

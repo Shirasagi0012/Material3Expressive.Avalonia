@@ -25,12 +25,16 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         {
             ArgumentNullException.ThrowIfNull(value);
             if (value == _state) return;
+            EndInputClient();
             _state.Unsubscribe(this);
             SetAndRaise(EditingStateProperty, ref _state, value);
+            if (_state != value) return;
             InvalidateOutput();
             SubscribeState();
             ApplyState();
             this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
+            if (IsFocused)
+                RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
         }
     }
     protected override Type StyleKeyOverride => typeof(TextBox);
