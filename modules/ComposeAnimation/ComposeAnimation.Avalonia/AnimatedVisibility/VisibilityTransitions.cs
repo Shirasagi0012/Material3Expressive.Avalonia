@@ -242,20 +242,6 @@ public sealed class SlideOutVertically : ExitTransition
     }
 }
 
-/// <summary>Logical horizontal alignment; Start and End respect FlowDirection.</summary>
-public enum VisibilityAlignment
-{
-    TopStart,
-    Top,
-    TopEnd,
-    Start,
-    Center,
-    End,
-    BottomStart,
-    Bottom,
-    BottomEnd
-}
-
 public enum VisibilityHorizontalAlignment
 {
     Start,

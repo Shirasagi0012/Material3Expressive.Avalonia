@@ -364,36 +364,11 @@ internal sealed class EnterExitMotion : IDisposable
           + (_alignmentOffsetAnimation.Current?.Value ?? default);
 
     private Point AlignedPosition(Size layoutSize, VisibilityAlignment alignment)
-    {
-        var point = Align(_referenceContentSize, layoutSize, alignment, FlowDirection.LeftToRight);
-        var scale = _sizeConverter.LayoutScale;
-        // BiasAlignment resolves each physical half-pixel towards positive infinity.
-        return scale > 0 ? new Point(Math.Floor(point.X * scale + .5) / scale,
-            Math.Floor(point.Y * scale + .5) / scale) : point;
-    }
+        => alignment.Align(_referenceContentSize, layoutSize, FlowDirection.LeftToRight, _sizeConverter.LayoutScale);
 
     internal Point AlignmentOffset(Size available, Size full, FlowDirection flowDirection)
-        => ChangesSize ? Align(full, available, _currentAlignment ?? Alignment ?? VisibilityAlignment.TopStart, flowDirection)
+        => ChangesSize ? (_currentAlignment ?? Alignment ?? VisibilityAlignment.TopStart).Align(full, available, flowDirection)
             : default;
-
-    // Also used by AnimatedContent's container geometry; flow direction there remains explicit.
-    internal static Point Align(Size child, Size available, VisibilityAlignment alignment, FlowDirection flowDirection)
-    {
-        double x = alignment switch {
-            VisibilityAlignment.TopStart or VisibilityAlignment.Start or VisibilityAlignment.BottomStart => 0d,
-            VisibilityAlignment.TopEnd or VisibilityAlignment.End or VisibilityAlignment.BottomEnd => 1d,
-            _ => 0.5
-        };
-        double y = alignment switch {
-            VisibilityAlignment.TopStart or VisibilityAlignment.Top or VisibilityAlignment.TopEnd => 0d,
-            VisibilityAlignment.BottomStart or VisibilityAlignment.Bottom or VisibilityAlignment.BottomEnd => 1d,
-            _ => 0.5
-        };
-
-        if (flowDirection == FlowDirection.RightToLeft) x = 1 - x;
-
-        return new Point((available.Width - child.Width) * x, (available.Height - child.Height) * y);
-    }
 
     private void Configure<T>(Transition<EnterExitState>.DeferredAnimation<T> channel, bool active,
         Func<TransitionSegment<EnterExitState>, IFiniteAnimationSpec<T>> spec, Func<EnterExitState, T> target,

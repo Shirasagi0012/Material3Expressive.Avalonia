@@ -19,7 +19,7 @@ internal sealed class ContentViewport : Decorator
         if (Child is null || Host is null) return finalSize;
         var size = Child.DesiredSize;
         // Start/End stay logical here; the native visual-tree mirror resolves RTL once.
-        var offset = EnterExitMotion.Align(size, finalSize, Host.ContentAlignment, FlowDirection.LeftToRight);
+        var offset = Host.ContentAlignment.Align(size, finalSize, FlowDirection.LeftToRight);
         Child.Arrange(new Rect(offset, size));
         return finalSize;
     }

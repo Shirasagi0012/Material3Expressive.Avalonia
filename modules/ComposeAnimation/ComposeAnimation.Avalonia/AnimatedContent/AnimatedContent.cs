@@ -651,25 +651,25 @@ internal sealed class AnimatedContentTransitionScope(
             {
                 Spec = spec,
                 InitialOffsetSelector = width => offset(host.CurrentSize.Width -
-                    EnterExitMotion.Align(new Size(width, width), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).X)
+                    host.ContentAlignment.Align(new Size(width, width), host.CurrentSize, FlowDirection.LeftToRight).X)
             },
             _ when IsRight(towards) => new SlideInHorizontally
             {
                 Spec = spec,
                 InitialOffsetSelector = width => offset(
-                    -EnterExitMotion.Align(new Size(width, width), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).X - width)
+                    -host.ContentAlignment.Align(new Size(width, width), host.CurrentSize, FlowDirection.LeftToRight).X - width)
             },
             ContentSlideDirection.Up => new SlideInVertically
             {
                 Spec = spec,
                 InitialOffsetSelector = height => offset(host.CurrentSize.Height -
-                    EnterExitMotion.Align(new Size(height, height), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).Y)
+                    host.ContentAlignment.Align(new Size(height, height), host.CurrentSize, FlowDirection.LeftToRight).Y)
             },
             ContentSlideDirection.Down => new SlideInVertically
             {
                 Spec = spec,
                 InitialOffsetSelector = height => offset(
-                    -EnterExitMotion.Align(new Size(height, height), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).Y - height)
+                    -host.ContentAlignment.Align(new Size(height, height), host.CurrentSize, FlowDirection.LeftToRight).Y - height)
             },
             _ => EnterTransition.None
         };
@@ -688,7 +688,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = width =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(width, width), target, host.ContentAlignment, FlowDirection.LeftToRight).X - width);
+                    return offset(-host.ContentAlignment.Align(new Size(width, width), target, FlowDirection.LeftToRight).X - width);
                 }
             },
             _ when IsRight(towards) => new SlideOutHorizontally
@@ -697,7 +697,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = width =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(width, width), target, host.ContentAlignment, FlowDirection.LeftToRight).X + target.Width);
+                    return offset(-host.ContentAlignment.Align(new Size(width, width), target, FlowDirection.LeftToRight).X + target.Width);
                 }
             },
             ContentSlideDirection.Up => new SlideOutVertically
@@ -706,7 +706,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = height =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(height, height), target, host.ContentAlignment, FlowDirection.LeftToRight).Y - height);
+                    return offset(-host.ContentAlignment.Align(new Size(height, height), target, FlowDirection.LeftToRight).Y - height);
                 }
             },
             ContentSlideDirection.Down => new SlideOutVertically
@@ -715,7 +715,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = height =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(height, height), target, host.ContentAlignment, FlowDirection.LeftToRight).Y + target.Height);
+                    return offset(-host.ContentAlignment.Align(new Size(height, height), target, FlowDirection.LeftToRight).Y + target.Height);
                 }
             },
             _ => ExitTransition.None

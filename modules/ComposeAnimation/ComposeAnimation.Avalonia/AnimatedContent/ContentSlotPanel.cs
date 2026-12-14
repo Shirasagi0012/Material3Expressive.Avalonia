@@ -121,7 +121,7 @@ internal sealed class ContentSlotPanel : Panel
             // These are native layout coordinates. Avalonia mirrors the visual subtree for RTL;
             // resolving Start/End to physical RTL coordinates here would mirror them a second time.
             var offset = host is null ? default
-                : EnterExitMotion.Align(childSize, finalSize, host.ContentAlignment, FlowDirection.LeftToRight);
+                : host.ContentAlignment.Align(childSize, finalSize, FlowDirection.LeftToRight);
             slot.Arrange(new Rect(offset, childSize));
         }
         return finalSize;
