@@ -1013,3 +1013,13 @@ AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正
 应用应改用有效数值。要暂时撤销绑定，可删除覆盖，或使用指向未定义键的引用阻止露出外层定义。
 控件对缺失值原有的等待、元数据默认值或立即到位策略保持不变。回退时先恢复消费侧的范围检查，再撤回解析器和运行时判断。
 [实际颜色绑定](../tests/Material3Expressive.Tests/TokenBindingTests.cs) 与 [按钮状态恢复](../tests/Material3Expressive.Tests/SurfaceConfigurationReadinessTests.cs) 可各自定向验证。
+
+## 81. 虚拟化期间的方向焦点（本轮授权）
+
+轮播已经移植了固定两仓的 `TwoDimensionalFocusSearch.kt`。年份网格原来先取最近一行，随后按列号排序。
+在宽网格中禁用 2026 与 2027，2023 向下时固定实现会选中 2029，本地却停在 2028。
+跨出视口时按行一次生成三个候选也会改变可选顺序。日期查找曾扫描任意多个不可选月份。
+
+[LazyLayoutFocus](../src/Material3Expressive/Foundation/Input/LazyLayoutFocus.cs) 持有一次搜索的初始矩形，
+共享候选比较和额外项数上限。每个控件仍然拥有自己的视口与临时项，不引入共享列表基类。
+不改变外部调用签名。若回退，先撤销日历接入，再把算法移回轮播。按行跳转与越界查找的差异将重新出现。
