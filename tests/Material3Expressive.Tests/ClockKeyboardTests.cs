@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -17,6 +19,65 @@ namespace Material3Expressive.Tests;
 
 public class ClockKeyboardTests
 {
+    [AvaloniaFact]
+    public void DialGroupFollowsCommittedLabelsAndReportsOnlyItsCurrentSelector()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimePicker { Is24Hour = true, SelectedTime = new(3, 55), Layout = TimePickerLayout.Vertical };
+        var previous = CultureInfo.CurrentUICulture;
+        Window? window = null;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            window = DialogTests.Show(picker);
+            var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+            var peer = ControlAutomationPeer.CreatePeerForElement(dial);
+            Assert.Equal(AutomationControlType.Group, peer.GetAutomationControlType());
+            var group = Assert.IsAssignableFrom<ISelectionProvider>(peer);
+            Assert.False(group.CanSelectMultiple);
+            var hour = ControlAutomationPeer.CreatePeerForElement(dial.Labels[3]);
+            Assert.Equal("选择小时", peer.GetName());
+            Assert.Equal(24, peer.GetChildren().Count);
+            Assert.Same(group, hour.GetProvider<ISelectionItemProvider>()!.SelectionContainer);
+            Assert.Same(hour, Assert.Single(group.GetSelection()));
+            picker.Selection = TimeSelection.Minute;
+            Flush(window);
+            Assert.Equal("选择小时", peer.GetName());
+            Assert.Contains(hour, peer.GetChildren());
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal("选择分钟", peer.GetName());
+            Assert.Equal(12, peer.GetChildren().Count);
+            Assert.DoesNotContain(hour, peer.GetChildren());
+            Assert.Null(hour.GetProvider<ISelectionItemProvider>()!.SelectionContainer);
+            var minute = ControlAutomationPeer.CreatePeerForElement(dial.Labels[11]);
+            Assert.Same(group, minute.GetProvider<ISelectionItemProvider>()!.SelectionContainer);
+            for (var i = 0; i < 60; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Same(minute, Assert.Single(group.GetSelection()));
+            AutomationProperties.SetName(dial, "Custom dial");
+            picker.Selection = TimeSelection.Hour;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal("Custom dial", peer.GetName());
+            Assert.Equal(24, peer.GetChildren().Count);
+            // Is24Hour rebuilds the dial together with the period controls.
+            picker.Is24Hour = false;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Empty(peer.GetChildren());
+            Assert.Empty(group.GetSelection());
+            var next = Assert.Single(picker.GetVisualDescendants().OfType<ClockFace>());
+            Assert.NotSame(dial, next);
+            var current = ControlAutomationPeer.CreatePeerForElement(next);
+            Assert.Equal("选择小时", current.GetName());
+            Assert.Equal(12, current.GetChildren().Count);
+            Assert.All(current.GetChildren(), item =>
+                Assert.Same(current, item.GetProvider<ISelectionItemProvider>()!.SelectionContainer));
+        }
+        finally { window?.Close(); CultureInfo.CurrentUICulture = previous; }
+    }
+
     [AvaloniaTheory]
     [InlineData("ar-EG", true, "١٢", "٥٥")]
     [InlineData("fa-IR", false, "۱۲", "۵۵")]

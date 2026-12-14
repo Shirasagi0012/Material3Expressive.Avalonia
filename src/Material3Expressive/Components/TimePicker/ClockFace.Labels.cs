@@ -68,10 +68,14 @@ internal sealed partial class ClockFace
                 if (IsKeyboardFocusWithin || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
                     Activate();
             };
+        var previous = _lastSelection;
+        var count = _labels.Count;
         _labels = Screen(selection).Labels;
         foreach (var screen in _screens.OfType<ClockLabels>()) screen.Refresh(selection);
         _controller.PresentDialSelection(selection);
         _lastSelection = selection;
+        if ((previous != selection || count != _labels.Count) && ControlAutomationPeer.FromElement(this) is DialPeer peer)
+            peer.LabelsChanged(previous);
         InvalidateMeasure();
     }
 
@@ -85,7 +89,35 @@ internal sealed partial class ClockFace
             LogicalChildren.Remove(crossfade);
             _crossfade = null;
         }
+        var previous = _lastSelection;
         Array.Clear(_screens); _labels = []; _lastSelection = null;
+        if (ControlAutomationPeer.FromElement(this) is DialPeer peer) peer.LabelsChanged(previous);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new DialPeer(this);
+
+    // The dial is a selectableGroup. The outgoing Crossfade content can remain
+    // visible while its labels are no longer available for interaction.
+    private sealed class DialPeer(ClockFace owner) : ControlAutomationPeer(owner), ISelectionProvider
+    {
+        public bool CanSelectMultiple => false;
+        public bool IsSelectionRequired => false; // The moving handle may be between labels.
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+        protected override string GetNameCore() => NameFor(owner._lastSelection);
+        private string NameFor(TimeSelection? selection) => base.GetNameCore() is { Length: > 0 } name ? name
+            : DateTimeStrings.Get((selection ?? owner._controller.Selection) == TimeSelection.Hour
+                ? "TimePickerHourSelection" : "TimePickerMinuteSelection");
+        protected override IReadOnlyList<AutomationPeer> GetChildrenCore() => owner._labels.Select(CreatePeerForElement).ToArray();
+        public IReadOnlyList<AutomationPeer> GetSelection() => owner._labels.OfType<ClockLabel>()
+            .Where(label => label.SelectorSelected).Select(CreatePeerForElement).ToArray();
+
+        internal void LabelsChanged(TimeSelection? previous)
+        {
+            InvalidateChildren();
+            var before = NameFor(previous);
+            var after = GetNameCore();
+            if (before != after) RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, after);
+        }
     }
 
     private void UpdateLabelSelection()
@@ -118,7 +150,8 @@ internal sealed partial class ClockFace
                 };
             }
             public bool IsSelected => _label.SelectorSelected;
-            public ISelectionProvider? SelectionContainer => null;
+            public ISelectionProvider? SelectionContainer => _label.FindAncestorOfType<ClockFace>() is { } dial && dial._labels.Contains(_label)
+                ? CreatePeerForElement(dial) as ISelectionProvider : null;
             public void Select() => Invoke();
             public void AddToSelection() => Invoke();
             public void RemoveFromSelection() { }
