@@ -98,19 +98,6 @@ internal sealed class CustomAnimationState : InteractionTrackerState
             scaleCenterPoint));
     }
 
-    internal override void TryUpdatePositionWithAdditionalVelocity(
-        Vector3D velocityInPixelsPerSecond,
-        int requestId)
-    {
-        _animationHandler.Stop();
-        _interactionTracker.ChangeState(new InertiaState(
-            _interactionTracker,
-            velocityInPixelsPerSecond,
-            0,
-            default,
-            requestId));
-    }
-
     internal override void TryUpdatePosition(
         Vector3D value,
         InteractionTrackerClampingOption option,

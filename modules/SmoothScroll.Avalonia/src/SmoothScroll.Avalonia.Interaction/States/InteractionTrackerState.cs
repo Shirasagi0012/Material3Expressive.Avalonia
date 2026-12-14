@@ -33,7 +33,6 @@ internal abstract class InteractionTrackerState
     internal abstract void ApplyManipulationDelta(Vector translationDelta);
     internal abstract void StartInertia(Vector linearVelocity, bool includeScaleVelocity);
     internal abstract void ReceiveBoundsUpdate();
-    internal abstract void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId);
     internal abstract void TryUpdatePosition(Vector3D value, InteractionTrackerClampingOption option, int requestId);
     internal abstract void TryUpdateScale(double scale, Vector3D centerPoint, int requestId);
 

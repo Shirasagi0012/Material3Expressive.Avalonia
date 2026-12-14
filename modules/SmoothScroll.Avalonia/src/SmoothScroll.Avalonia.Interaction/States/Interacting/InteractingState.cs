@@ -118,11 +118,6 @@ internal sealed class InteractingState : InteractionTrackerState
             fling: includeScaleVelocity ? null : _interactionTracker.CreateVerticalFling(linearVelocity)));
     }
 
-    internal override void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId)
-    {
-        _interactionTracker.NotifyRequestIgnored(requestId);
-    }
-
     internal override void TryUpdatePosition(Vector3D value, InteractionTrackerClampingOption option, int requestId)
     {
         _interactionTracker.NotifyRequestIgnored(requestId);
