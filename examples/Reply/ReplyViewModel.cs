@@ -3,16 +3,14 @@ using System.ComponentModel;
 using System.Text.Json;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Reply;
 
-public sealed class ReplyViewModel : INotifyPropertyChanged, IDisposable
+public sealed partial class ReplyViewModel : ObservableObject, IDisposable
 {
     private readonly Dictionary<string, Bitmap> _avatars = new();
     private readonly List<Email> _emails;
-    private string _searchText = "";
-    private Email? _openedEmail;
-    private bool _detailOpen;
 
     public ReplyViewModel()
     {
@@ -26,6 +24,7 @@ public sealed class ReplyViewModel : INotifyPropertyChanged, IDisposable
                 _avatars[email.AvatarFile] = avatar = new Bitmap(image);
             }
             email.Avatar = avatar;
+            email.PropertyChanged += EmailChanged;
         }
 
         // Keep the upstream sample's seven-message fixture in a repeatable order.
@@ -39,35 +38,22 @@ public sealed class ReplyViewModel : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<Email> Emails { get; } = [];
 
-    public string SearchText
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    partial void OnSearchTextChanged(string value) => RefreshEmails();
+
+    [ObservableProperty]
+    public partial Email? OpenedEmail { get; private set; }
+
+    partial void OnOpenedEmailChanged(Email? oldValue, Email? newValue)
     {
-        get => _searchText;
-        set
-        {
-            if (_searchText == value) return;
-            _searchText = value ?? "";
-            RefreshEmails();
-            Notify(nameof(SearchText));
-        }
+        if (oldValue is not null) oldValue.IsOpened = false;
+        if (newValue is not null) newValue.IsOpened = true;
     }
 
-    public Email? OpenedEmail
-    {
-        get => _openedEmail;
-        private set
-        {
-            if (_openedEmail != null) _openedEmail.IsOpened = false;
-            _openedEmail = value;
-            if (_openedEmail != null) _openedEmail.IsOpened = true;
-            Notify(nameof(OpenedEmail));
-        }
-    }
-
-    public bool DetailOpen
-    {
-        get => _detailOpen;
-        set { _detailOpen = value; Notify(nameof(DetailOpen)); }
-    }
+    [ObservableProperty]
+    public partial bool DetailOpen { get; set; }
 
     public bool HasSelection => _emails.Any(email => email.IsSelected);
     public int SelectionCount => _emails.Count(email => email.IsSelected);
@@ -84,47 +70,50 @@ public sealed class ReplyViewModel : INotifyPropertyChanged, IDisposable
         DetailOpen = true;
     }
 
-    public void ToggleSelection(Email email)
+    private void EmailChanged(object? sender, PropertyChangedEventArgs change)
     {
-        email.IsSelected = !email.IsSelected;
-        Notify(nameof(HasSelection));
-        Notify(nameof(SelectionCount));
+        if (change.PropertyName != nameof(Email.IsSelected)) return;
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectionCount));
     }
+
+    public void ToggleSelection(Email email) => email.IsSelected = !email.IsSelected;
 
     public void ClearSelection()
     {
         foreach (var email in _emails) email.IsSelected = false;
-        Notify(nameof(HasSelection));
-        Notify(nameof(SelectionCount));
     }
 
     public void RemoveSelection()
     {
         var removed = _emails.Where(email => email.IsSelected).ToArray();
         if (removed.Length == 0 && OpenedEmail != null) removed = [OpenedEmail];
-        foreach (var email in removed) _emails.Remove(email);
+        ClearSelection();
+        foreach (var email in removed)
+        {
+            email.PropertyChanged -= EmailChanged;
+            _emails.Remove(email);
+        }
         if (OpenedEmail != null && removed.Contains(OpenedEmail))
             OpenedEmail = _emails.FirstOrDefault();
         DetailOpen = false;
-        ClearSelection();
         RefreshEmails();
     }
 
     private void RefreshEmails()
     {
+        var query = SearchText ?? "";
         Emails.Clear();
         foreach (var email in _emails.Where(email =>
-                     email.Subject.StartsWith(_searchText, StringComparison.OrdinalIgnoreCase) ||
-                     email.FullName.StartsWith(_searchText, StringComparison.OrdinalIgnoreCase)))
+                     email.Subject.StartsWith(query, StringComparison.OrdinalIgnoreCase) ||
+                     email.FullName.StartsWith(query, StringComparison.OrdinalIgnoreCase)))
             Emails.Add(email);
-        Notify(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsEmpty));
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-    private void Notify(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
     public void Dispose()
     {
+        foreach (var email in _emails) email.PropertyChanged -= EmailChanged;
         foreach (var avatar in _avatars.Values) avatar.Dispose();
     }
 }

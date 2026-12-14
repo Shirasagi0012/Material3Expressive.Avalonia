@@ -142,9 +142,9 @@
       </m3:ModalNavigationDrawer.DrawerContent>
       <Grid RowDefinitions="*,Auto">
         <Grid ColumnDefinitions="Auto,Auto,*">
-          <m3:PermanentDrawerSheet x:Name="DesktopDrawer" Width="240" CornerRadius="0"
+          <m3:PermanentDrawerSheet x:Name="DesktopDrawer" Width="240" CornerRadius="0" VerticalContentAlignment="Stretch"
                                    Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
-            <Grid RowDefinitions="Auto,*" Margin="16,0" Height="{Binding #DesktopDrawer.Bounds.Height}">
+            <Grid RowDefinitions="Auto,*" Margin="16,0">
               <StackPanel Margin="0,16,0,0">
                 <TextBlock Text="REPLY" Margin="16" m3:MaterialText.Style="{m3:Typography TitleMedium}"
                            FontWeight="SemiBold" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />

@@ -11,7 +11,7 @@
 dotnet run --project examples/Reply/Reply.csproj
 ```
 
-依赖准备见仓库的 `docs/GETTING_STARTED.md`。
+依赖准备见仓库的 [接入指南](../../docs/GETTING_STARTED.md)。独立的 [Reply.Tests](../../tests/Reply.Tests) 使用真实 App 资源及 Headless 窗口。可按用例运行 `dotnet test tests/Reply.Tests/Reply.Tests.csproj --filter FullyQualifiedName~PermanentNavigationFitsInsideTheDrawersAvailableHeight`。
 
 ## 已实现
 
@@ -30,11 +30,11 @@ dotnet run --project examples/Reply/Reply.csproj
 - 邮件操作只修改本次运行的内存数据。Archive 和 Delete 都将邮件移出当前列表，尚无独立归档／垃圾箱、撤销、持久化或邮件服务。
 - 阅读区沿用官方的演示会话数据，并使用固定顺序，便于重复比较布局。尚无附件预览和账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
-- DrawerSheet 模板把内容垂直对齐固定为 Top，未透传 VerticalContentAlignment。当前常驻侧栏显式按抽屉高度分配内容区域，以还原导航项的居中位置。
+- 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。
 - 本阶段使用原始尺寸与当前组件默认值，Compact token 组合尚待设计。
 
 ## 来源
 
-- [官方 Reply](https://github.com/android/compose-samples/tree/main/Reply)
+- [官方 Reply](https://github.com/android/compose-samples/tree/405974aeabd9792f7d06b597e520094978ddd0c2/Reply)。本轮授权将示例对照固定到初次移植提交 `39132cca` 时点之前最后一次修改 Reply 的版本，单独用于样例流程。组件实现仍遵循[项目锁定的 Material3 版本](../../docs/upstream-baseline.json)。
 - 邮件与账户数据来自 `data/local`，布局来自 `ui/components` 和 `ui/navigation`，颜色来自 `ui/theme/Color.kt`。
 - 原始素材许可保留在 `ASSETS_LICENSE`，Apache 2.0 许可保留在 `LICENSE`，改编范围见 `NOTICE`。
