@@ -235,6 +235,10 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 用例中，标签宽高和中心、尾箭头、后月按钮中心、星期和日期首末列坐标全部相同。默认系统字体的
 月份标签宽度 93 / 92 DIP 和相应箭头横坐标不同。保留默认字体选择，整图仍有字形等差异。
 
+固定两仓的 `YearPickerMenuButton` 把外层 `LocalContentColor` 交给文字按钮，月份文字单独设置导航色。
+本轮授权把原先直接取 OnSurface 的菜单前景改为实时观察选择器的 Foreground。自定义前景会同时影响下拉图标与按钮反馈，
+月份标签和左右箭头仍由 OnSurfaceVariant 提供。裸根 Core 的默认黑色和本地主题前景差异继续保留。
+
 ## 可省略的标题槽和模式切换
 
 固定 DateEntryContainer 只在有标题时施加最小高度；范围标题从 RangeSelectionHeaderContainerHeight 减 60 DIP。主标题与模式按钮分别保有自己的 padding，只有一个时分别靠逻辑起始或末尾。三槽都缺席时，分隔线也退出布局。ShowTitle 使应用可区分使用默认本地化标题与实际不提供标题。两个控件继续在运行时更新同一日历与输入控件。默认模板使用 IconButton、TooltipBox 和固定 internal/Icons.kt 的 Edit / DateRange 填充图标。范围主标题使用自身 TitleLarge token。

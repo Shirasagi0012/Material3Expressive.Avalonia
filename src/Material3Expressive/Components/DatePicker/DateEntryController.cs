@@ -494,7 +494,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         previous.IsEnabled = _month > new DateOnly(FirstYear, 1, 1);
         next.IsEnabled = _month < new DateOnly(LastYear, 12, 1);
         MaterialButton.SetShape(month, new RoundedCornerShape(new RelativeScalar(.5, RelativeUnit.Relative)));
-        BindToken(month, TemplatedControl.ForegroundProperty, Sys.Color.OnSurface);
+        // YearPickerMenuButton inherits the ambient tint. Its text (above) and
+        // the month navigation arrows retain their separate navigation color.
+        month.Bind(TemplatedControl.ForegroundProperty, owner.GetObservable(TemplatedControl.ForegroundProperty));
         AutomationProperties.SetName(yearVisibility, Text("DatePickerYearPickerPaneTitle"));
         navigation.Children.Add(month);
         UpdateNavigation();

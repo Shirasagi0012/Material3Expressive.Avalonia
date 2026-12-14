@@ -17,6 +17,31 @@ namespace Material3Expressive.Tests;
 public class DateCellColorTests
 {
     [AvaloniaFact]
+    public void MonthMenuInheritsTheAmbientTintButNavigationLabelsAndArrowsKeepTheirOwnRole()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker { DisplayedMonth = new(2024, 2, 1), Foreground = Brushes.Teal };
+        picker.Resources[MaterialTokens.Sys.Color.OnSurfaceVariant] = Colors.Orange;
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => b.Content is string && b.GetVisualDescendants().OfType<MaterialIcon>().Any());
+            var caret = menu.GetVisualDescendants().OfType<MaterialIcon>().Single();
+            var label = menu.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == (string)menu.Content!);
+            Assert.Equal(Colors.Teal, ((ISolidColorBrush)caret.Foreground!).Color);
+            picker.Foreground = Brushes.Green;
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+            Assert.Equal(Colors.Green, ((ISolidColorBrush)caret.Foreground!).Color);
+            Assert.Equal(Colors.Orange, ((ISolidColorBrush)label.Foreground!).Color);
+            var arrows = picker.GetVisualDescendants().OfType<TooltipBox>()
+                .Where(t => t.Name != "PART_ModeTooltip").Select(t => t.GetVisualDescendants().OfType<MaterialIcon>().Single()).ToArray();
+            Assert.Equal(2, arrows.Length);
+            Assert.All(arrows, arrow => Assert.Equal(Colors.Orange, ((ISolidColorBrush)arrow.Foreground!).Color));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DayIndicationUsesAmbientColorOrTheCurrentContainersContentRole()
     {
         using var clock = new MotionTestClockScope();

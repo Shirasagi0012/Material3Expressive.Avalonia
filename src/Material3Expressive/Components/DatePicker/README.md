@@ -221,6 +221,11 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 默认模板中星期行与日期行共用 DayCellWidth 和 CalendarHorizontalPadding。星期显示窄名，读屏提供全名。
 不再依赖内部 UniformGrid 类型。自定义模板可继续按 date-weekday 类选择标题或直接给日期尺寸令牌赋值。
 
+### 月份菜单颜色
+
+本轮授权让下拉图标随 `DatePicker.Foreground` 更新。月份标签和前后月箭头继续使用导航色。
+依赖旧固定颜色的应用可以把选择器前景显式设为 `OnSurface`，或回退月份图标颜色提交。
+
 ### 跨月键盘导航
 
 单日月历的左右键会跳过禁选日期和整月禁选的月份。标题显示焦点所在的整月，按 Enter 才改变选择。
