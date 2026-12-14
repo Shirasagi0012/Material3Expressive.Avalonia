@@ -103,6 +103,8 @@ Vibrant 使用宿主竖向且 24 小时的 132dp 分支，否则 100dp；这是 
 
 `TimeScroll` 的小时列在 12 小时模式是 1 到 12 且循环，24 小时模式是 0 到 23。分钟列是 0 到 59。
 12 小时的 12 写回 0 或 12，取决于当前是 AM 还是 PM。
+
+本轮授权保留时制变更时按当前时间重建滚轮。`time-picker-side-control.dynamic.scroll.clock-format.fixed` 在 64ms 同时读取绑定时间和两个被选中页的实际文字。固定 Core 的 02:30 切到 24 小时后，小时仍为 2，选中文字却是 01:30。两仓的 `rememberScrollFieldState` 重建外层对象时复用了 `rememberPagerState` 的页码，`LaunchedEffect(state.hour)` 的键没有改变。这里若照搬会把第二个选项解释为凌晨 1 点。保留原始对照，本地新页为 02。同一输入侧栏用例同时观察选中编辑器的首行高度与基线。固定 Core 的 VisibleModifier 会测量未激活的输入框，只读取已放置的一个。
 `TimeScroll` 直接组合 `ScrollField`，由同一字段提供有限循环页、触摸、速度估算、吸附、键盘、滚轮和自动化范围。
 AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；本地时间绑定通过帧提交连接：
 选中页写回时间，小时变化无条件请求默认优先级定位，分钟变化只在值不同且未滚动时定位。

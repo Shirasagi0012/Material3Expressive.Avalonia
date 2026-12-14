@@ -288,6 +288,32 @@ public class TimeScrollTests
         Assert.Equal(new TimeOnly(2, 45), picker.SelectedTime); window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(2, 2)]
+    [InlineData(12, 12)]
+    [InlineData(0, 12)]
+    [InlineData(23, 11)]
+    public void ClockFormatChangesKeepTheSelectedLabelAndHourInSync(int hour, int twelveHour)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimeScroll { Is24Hour = false, SelectedTime = new(hour, 30), Toggle = new Button() };
+        var window = Show(picker);
+        try
+        {
+            foreach (var use24Hour in new[] { true, false })
+            {
+                picker.Is24Hour = use24Hour;
+                Flush(window);
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(32));
+                Flush(window);
+                var selected = Hour(picker).GetVisualDescendants().OfType<ScrollFieldNumber>().Single(n => n.IsSelected);
+                Assert.Equal(DateTimeStrings.FormatNumber(use24Hour ? hour : twelveHour, 2), selected.Text);
+                Assert.Equal(new TimeOnly(hour, 30), picker.SelectedTime);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void RtlReordersColumnsWhileEachNumericFieldRemainsLtr()
     {

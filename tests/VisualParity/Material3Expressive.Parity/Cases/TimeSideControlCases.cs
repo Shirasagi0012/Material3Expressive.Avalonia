@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -15,7 +16,7 @@ using TimePicker = Material3Expressive.Components.TimePicker;
 namespace Material3Expressive.Parity;
 
 public sealed record TimeSideControlConfig(string Kind = "input", bool Clock24 = false,
-    bool Rtl = false, bool Dark = false, bool TemplateOnly = false, string Action = "none");
+    bool Rtl = false, bool Dark = false, bool TemplateOnly = false, string Action = "none", bool FixedInputs = false);
 
 [ParitySuite("time-picker-side-control")]
 public sealed class TimeSideControlCases
@@ -31,6 +32,11 @@ public sealed class TimeSideControlCases
                     "uncontained time side controls", new(kind, clock24, rtl, dark));
             yield return new($"static.{kind}.template-only", "template-only mode toggle", new(kind, TemplateOnly: true));
             yield return new($"dynamic.{kind}.clock-format", "retain mode control across clock-format changes", new(kind, Action: "clock-format"));
+            yield return new($"dynamic.{kind}.clock-format.fixed", "clock format with fixed font and period colors",
+                new(kind, Action: "clock-format", FixedInputs: true));
+            var reverse = kind == "input";
+            yield return new($"dynamic.{kind}.remove.{(reverse ? "rtl" : "ltr")}.fixed", "recreate side controls with fixed font and period colors",
+                new(kind, Rtl: reverse, Action: "remove", FixedInputs: true));
             foreach (var action in new[] { "press", "edge", "touch-press", "touch-edge", "remove" })
             foreach (var rtl in new[] { false, true })
                 yield return new($"dynamic.{kind}.{action}.{(rtl ? "rtl" : "ltr")}",
@@ -43,9 +49,12 @@ public sealed class TimeSideControlCases
     {
         var c = writer.Metadata.ReadConfig<TimeSideControlConfig>();
         await using var host = new AvaloniaHost(writer, 420, 260);
-        // Fixed Avalonia 12.1.2 marks its raw-input constructors PrivateApi. Keep this
-        // probe local instead of enabling private framework APIs for the whole runner.
         CaseDefaults.SetThemeColors(host, c.Dark);
+        if (c.FixedInputs)
+        {
+            ClockCapture.SetColors(host);
+            CaseDefaults.SetColorRoles(host, c.Dark, Material3Expressive.Tokens.MaterialTokens.Sys.Color.Outline);
+        }
         TemplatedControl picker = c.Kind == "input" ? new TimeInput() : new TimeScroll();
         picker.SetValue(TimePicker.SelectedTimeProperty, new TimeOnly(2, 30));
         picker.SetValue(TimePicker.Is24HourProperty, c.Clock24);
@@ -68,6 +77,24 @@ public sealed class TimeSideControlCases
                 Measurement.Numeric("hour", time.Hour, "hour", definition: "time-picker.selected-hour"),
                 Measurement.Numeric("minute", time.Minute, "minute", definition: "time-picker.selected-minute"),
                 Measurement.Text("periodGroup", group?.GetName() ?? "")]) };
+            if (c.FixedInputs && picker is TimeScroll)
+            {
+                var numbers = picker.GetVisualDescendants().OfType<ScrollFieldNumber>().Where(n => n.IsSelected);
+                points.Add(new("numbers", "time-scroll", "picker", [
+                    Measurement.Text("digits", string.Join(":", numbers.Select(n => n.Text)),
+                        definition: "time-scroll.selected-labels")]));
+            }
+            if (c.FixedInputs && picker is TimeInput)
+            {
+                var editor = picker.GetVisualDescendants().OfType<TextBox>().Single(e => e.IsEffectivelyVisible);
+                var presenter = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
+                var line = presenter.TextLayout.TextLines.Single();
+                points.Add(new("editor", "time-editor", "picker", [
+                    Measurement.Flag("focused", editor.IsFocused, definition: "time-input.editor-focused"),
+                    Measurement.Text("text", editor.Text ?? "", definition: "time-input.editor-text"),
+                    Measurement.Numeric("height", line.Height, "dip", definition: "time-input.line-height"),
+                    Measurement.Numeric("baseline", line.Baseline, "dip", definition: "time-input.first-baseline")]));
+            }
             var side = picker.GetVisualDescendants().OfType<TimeSideControlLayout>().SingleOrDefault();
             if (side is not null)
             {
