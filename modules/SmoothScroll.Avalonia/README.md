@@ -72,6 +72,12 @@ dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动
 
 松手到达静止位置时，`StateChanged` 仍先于完成回调。以前在逐个通知后才清除本次请求，回调中的 `ZoomTo` 可能被旧请求判为中断，`ScrollTo` 也可能被标为布局变化。现在在通知前保存滚动与缩放的最终值、来源及编号并一并放弃旧请求的所有权。调用方可直接在 `StateChanged` 或 `ScrollCompleted` 中导航，已为绕过旧问题而延迟一帧的代码可去掉延迟。回退需一起还原 `ScrollView.Operations.cs` 与 `ScrollPresenter` 的结束处理。实测入口为 `NavigationDuringIdleDeliveryKeepsItsOwnResultAndSource`。
 
+### 关窗和开始通知中的替换（本轮授权）
+
+原逻辑只看呈现器持有的合成请求号。应用在 `ScrollStarting` 中关窗时，视图已经发出编号，合成器尚未收到请求，导致已关闭窗口仍会被写入并报告成功。现在由视图负责已发出编号的中断和完成。关窗或换模板期间不再接受将交给旧合成器的新请求。中断处理已关窗时，尚未发出开始事件的外层调用返回 `ScrollView.NoCorrelationId`。
+
+共享同一个合成跟踪器的滚动和缩放只有一个程序目标。在开始通知中发起另一种导航，前者会收到一次 `Interrupted`，新请求保留自己的编号、目标和来源。手势本身仍可同时平移与缩放。首次合成前的两个即时操作也可独立完成。按编号等待的应用应跳过 `NoCorrelationId`，若需延续导航，请交给仍挂载的视图。回退需一并还原停止接收请求、请求开始及动画回调后的检查。见 [ScrollOperationTests](tests/SmoothScroll.Avalonia.Tests/ScrollOperationTests.cs)。
+
 ### 合成位置与内容对齐（本轮授权）
 
 原实现把所有物理滚动都当作由 tracker 负责对齐，合成时抵消了原生 `ScrollViewer` 已排好的居中、右对齐和底部对齐。现在 `ScrollViewerPresenter` 从排版读取未滚动的内容原点，溢出轴保留完整内容；绘制时只扣实时滚动距离。边距、边框、内边距和方向变化参与相同的布局。带缩放的 `ScrollView` 仍通过 tracker 范围对齐，逻辑滚动仍由子控件决定。

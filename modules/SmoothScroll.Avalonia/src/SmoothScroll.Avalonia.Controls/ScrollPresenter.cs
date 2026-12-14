@@ -546,16 +546,17 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return true;
         }
 
-        if (_interactionState is ScrollingInteractionState.Interaction)
+        if (!PrepareNavigation(zoom: false))
             return false;
 
-        InterruptOperationsForTrackerRequest();
+        var tracker = _interactionTracker;
+        var owner = _scrollViewOwner;
         var correlationId = BeginScrollOperation(
             startingPosition,
             endPosition,
             isAnimated: true,
             ScrollChangeSource.Programmatic);
-        if (_scrollViewOwner is { } owner && !owner.IsScrollOperationActive(correlationId))
+        if (!IsCurrentRequest())
             return true;
 
         var animation = visual.Compositor.CreateVector3DKeyFrameAnimation();
@@ -564,13 +565,16 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         animation.InsertKeyFrame(1f, new Vector3D(trackerEndPosition.X, trackerEndPosition.Y, 0), new CircularEaseOut());
         var args = new ScrollAnimationStartingEventArgs(animation, startingPosition, endPosition);
         ScrollAnimationStarting?.Invoke(this, args);
-        if (_scrollViewOwner is { } currentOwner && !currentOwner.IsScrollOperationActive(correlationId))
+        if (!IsCurrentRequest())
             return true;
 
         _changeSource = ScrollChangeSource.Programmatic;
-        _scroll.RequestId = _interactionTracker.TryUpdatePositionWithAnimation(args.Animation);
+        _scroll.RequestId = tracker.TryUpdatePositionWithAnimation(args.Animation);
         _requestId = _scroll.RequestId;
         return true;
+
+        bool IsCurrentRequest() => tracker == _interactionTracker && owner == _scrollViewOwner
+            && !HasActiveTrackerRequest && (owner is null || owner.IsScrollOperationActive(correlationId));
 
         void CancelPendingScroll()
         {
@@ -703,8 +707,8 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private void DisposeInteractionTracker()
     {
         _verticalScrollAttachment?.Detach();
-        InterruptOperations();
-        SetInteractionState(ScrollingInteractionState.Idle);
+        StopNavigation();
+        _interactionState = ScrollingInteractionState.Idle;
         _interactionSource?.Dispose();
         _interactionSource = null;
         _interactionTracker?.Dispose();
@@ -728,9 +732,8 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     {
         if (ReferenceEquals(_scrollViewOwner, owner))
         {
-            InterruptOperations();
-            owner.UpdateInteractionState(ScrollingInteractionState.Idle);
-            _scrollViewOwner = null;
+            StopNavigation();
+            if (_scrollViewOwner == owner) _scrollViewOwner = null;
         }
     }
 
@@ -1751,7 +1754,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return;
         }
 
-        EndTrackerOperations(args.RequestId);
+        CompleteOnIdle(args.RequestId);
         Dispatcher.Post(InvalidateArrange);
     }
 

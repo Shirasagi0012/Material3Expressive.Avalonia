@@ -11,6 +11,7 @@ public partial class ScrollPresenter
     // A ScrollViewer can have a pending tracker request without a ScrollView operation.
     private TrackerOperation _scroll;
     private TrackerOperation _zoom;
+    private bool _stoppingNavigation;
     private bool HasActiveTrackerRequest => _scroll.RequestId is not null || _zoom.RequestId is not null;
 
     private struct TrackerOperation
@@ -22,9 +23,8 @@ public partial class ScrollPresenter
         public readonly bool CompletesOnChange(int requestId, bool userInput) =>
             !IsAnimated && (RequestId is null ? userInput : RequestId == requestId);
 
-        public readonly ScrollingOperationResult ResultOnEnd(int? idleRequestId) =>
-            idleRequestId.HasValue && (RequestId is null || RequestId == idleRequestId)
-                ? ScrollingOperationResult.Completed : ScrollingOperationResult.Interrupted;
+        public readonly ScrollingOperationResult ResultOnIdle(int requestId) =>
+            RequestId is null || RequestId == requestId ? ScrollingOperationResult.Completed : ScrollingOperationResult.Interrupted;
 
         public int Reset()
         {
@@ -40,7 +40,6 @@ public partial class ScrollPresenter
         bool isAnimated,
         ScrollChangeSource source)
     {
-        CompleteScrollOperation(ScrollingOperationResult.Interrupted);
         // ScrollViewer has no ScrollView operation owner, but its tracker animation still
         // needs to remain pending until idle (including across ValuesChanged callbacks).
         _scroll.IsAnimated = isAnimated;
@@ -66,7 +65,6 @@ public partial class ScrollPresenter
         bool isAnimated,
         ScrollChangeSource source)
     {
-        CompleteZoomOperation(ScrollingOperationResult.Interrupted);
         if (_scrollViewOwner is not { } owner)
             return ScrollView.NoCorrelationId;
 
@@ -138,36 +136,65 @@ public partial class ScrollPresenter
         }, DispatcherPriority.Render);
     }
 
-    private void InterruptOperations() => EndTrackerOperations(idleRequestId: null);
-
-    private void EndTrackerOperations(int? idleRequestId)
+    // During Starting, the view already owns the ID but the presenter
+    // hasn't returned from Begin yet. Teardown must include that ID too.
+    private void StopNavigation()
     {
-        var scrollResult = _scroll.ResultOnEnd(idleRequestId);
-        var zoomResult = _zoom.ResultOnEnd(idleRequestId);
-        var scrollId = _scroll.Reset();
-        var zoomId = _zoom.Reset();
-        if (idleRequestId.HasValue)
+        if (_stoppingNavigation) return;
+        _stoppingNavigation = true;
+        try
         {
-            _interactionState = ScrollingInteractionState.Idle;
+            var owner = _scrollViewOwner;
             _changeSource = ScrollChangeSource.Layout;
+            InterruptOperations();
+            owner?.UpdateInteractionState(ScrollingInteractionState.Idle);
         }
-        _scrollViewOwner?.CompleteOperations(scrollId, zoomId, scrollResult, zoomResult, enterIdle: idleRequestId.HasValue);
+        finally { _stoppingNavigation = false; }
     }
 
-    private void InterruptOperationsForTrackerRequest()
+    private void InterruptOperations()
     {
-        if (HasActiveTrackerRequest
-            || _interactionState is ScrollingInteractionState.Inertia or ScrollingInteractionState.Animation)
+        _scroll = _zoom = default;
+        _scrollViewOwner?.InterruptOperations();
+    }
+
+    private void CompleteOnIdle(int requestId)
+    {
+        var scrollResult = _scroll.ResultOnIdle(requestId);
+        var zoomResult = _zoom.ResultOnIdle(requestId);
+        var scrollId = _scroll.Reset();
+        var zoomId = _zoom.Reset();
+        _interactionState = ScrollingInteractionState.Idle;
+        _changeSource = ScrollChangeSource.Layout;
+        _scrollViewOwner?.CompleteOperations(scrollId, zoomId, scrollResult, zoomResult, enterIdle: true);
+    }
+
+    private bool PrepareNavigation(bool zoom)
+    {
+        if (_stoppingNavigation || _interactionState is ScrollingInteractionState.Interaction) return false;
+        var tracker = _interactionTracker;
+        var owner = _scrollViewOwner;
+        // A tracker has one destination even while the view is still raising
+        // Starting. Without a tracker the two immediate axes are independent.
+        if (tracker is not null)
             InterruptOperations();
+        else if (zoom)
+            CompleteZoomOperation(ScrollingOperationResult.Interrupted);
+        else
+            CompleteScrollOperation(ScrollingOperationResult.Interrupted);
+
+        // An interruption handler may have closed the window or navigated
+        // again. This outer request has not yet raised Starting.
+        return tracker == _interactionTracker && owner == _scrollViewOwner
+            && !HasActiveTrackerRequest && (zoom ? _zoom : _scroll).CorrelationId is null;
     }
 
     internal int SetOffsetFromOwner(Vector startingOffset, Vector offset, ScrollChangeSource source)
     {
         offset = ClampOffsetToEnabledAxes(offset);
-        if (Offset.NearlyEquals(offset) || _interactionState is ScrollingInteractionState.Interaction)
+        if (Offset.NearlyEquals(offset) || !PrepareNavigation(zoom: false))
             return ScrollView.NoCorrelationId;
 
-        InterruptOperationsForTrackerRequest();
         var owner = _scrollViewOwner;
         var correlationId = BeginScrollOperation(
             startingOffset,
@@ -211,10 +238,9 @@ public partial class ScrollPresenter
         Vector? startingOffset = null)
     {
         offset = ClampOffsetToEnabledAxes(offset);
-        if (Offset.NearlyEquals(offset) || _interactionState is ScrollingInteractionState.Interaction)
+        if (Offset.NearlyEquals(offset) || !PrepareNavigation(zoom: false))
             return ScrollView.NoCorrelationId;
 
-        InterruptOperationsForTrackerRequest();
         var owner = _scrollViewOwner;
         var correlationId = BeginScrollOperation(
             startingOffset ?? Offset,
@@ -357,11 +383,10 @@ public partial class ScrollPresenter
         var newScale = Math.Clamp(zoomFactor, minimumScale, maximumScale);
         var currentScale = _interactionTracker?.Scale ?? ZoomFactor;
         if (MathUtilities.AreClose(currentScale, newScale)
-            || _interactionState is ScrollingInteractionState.Interaction)
+            || !PrepareNavigation(zoom: true))
             return ScrollView.NoCorrelationId;
 
         var resolvedCenterPoint = centerPoint ?? new Point(Viewport.Width * 0.5, Viewport.Height * 0.5);
-        InterruptOperationsForTrackerRequest();
         var owner = _scrollViewOwner;
         var correlationId = BeginZoomOperation(
             currentScale,

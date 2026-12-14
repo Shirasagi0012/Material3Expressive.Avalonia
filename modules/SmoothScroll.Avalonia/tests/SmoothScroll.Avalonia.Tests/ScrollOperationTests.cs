@@ -11,6 +11,107 @@ namespace SmoothScroll.Avalonia.Tests;
 [Collection(nameof(TestApplication))]
 public sealed class ScrollOperationTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClosingInStartingInterruptsThatRequestBeforeApplyingItsValue(bool zoom)
+    {
+        using var host = new ScrollViewHost(new Size(320, 240), new Size(900, 800), view => view.IsZoomEnabled = true);
+        var view = host.View;
+        var completed = new List<(int Id, ScrollingOperationResult Result)>();
+        view.ScrollStarting += (_, _) => host.Window.Close();
+        view.ZoomStarting += (_, _) => host.Window.Close();
+        view.ScrollCompleted += (_, e) => completed.Add((e.CorrelationId, e.Result));
+        view.ZoomCompleted += (_, e) => completed.Add((e.CorrelationId, e.Result));
+
+        var id = zoom ? view.ZoomTo(2, false) : view.ScrollTo(new Vector(150, 80), false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(id > 0);
+        Assert.Equal([(id, ScrollingOperationResult.Interrupted)], completed);
+        Assert.Equal(default, view.Offset);
+        Assert.Equal(1, view.ZoomFactor);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TeardownCannotStrandARequestFromAnInterruptionHandler(bool zoom)
+    {
+        using var host = new ScrollViewHost(new Size(320, 240), new Size(900, 800), view => view.IsZoomEnabled = true);
+        var view = host.View;
+        var starts = new List<int>();
+        var completions = new List<int>();
+        var attempted = false;
+        var nested = 0;
+        view.ScrollStarting += (_, e) => starts.Add(e.CorrelationId);
+        view.ZoomStarting += (_, e) => starts.Add(e.CorrelationId);
+        view.ZoomCompleted += (_, e) => completions.Add(e.CorrelationId);
+        view.ScrollCompleted += (_, e) =>
+        {
+            completions.Add(e.CorrelationId);
+            if (attempted) return;
+            attempted = true;
+            nested = zoom ? view.ZoomTo(2, false) : view.ScrollTo(new Vector(100, 80), false);
+        };
+
+        var id = view.ScrollTo(new Vector(120, 90), true);
+        host.Window.Close();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(attempted);
+        Assert.Equal(ScrollView.NoCorrelationId, nested);
+        Assert.Equal([id], starts);
+        Assert.Equal(starts, completions);
+        Assert.Equal(default, view.Offset);
+        Assert.Equal(1, view.ZoomFactor);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReplacementCannotStartAfterItsInterruptionHandlerClosedTheWindow(bool zoom)
+    {
+        using var host = new ScrollViewHost(new Size(320, 240), new Size(900, 800), view => view.IsZoomEnabled = true);
+        var view = host.View;
+        var results = new List<(int Id, ScrollingOperationResult Result)>();
+        var first = view.ScrollTo(new Vector(150, 80));
+        view.ScrollCompleted += (_, e) =>
+        {
+            results.Add((e.CorrelationId, e.Result));
+            if (e.CorrelationId == first) host.Window.Close();
+        };
+        view.ZoomCompleted += (_, e) => results.Add((e.CorrelationId, e.Result));
+        var next = zoom ? view.ZoomTo(2, false) : view.ScrollTo(new Vector(100, 30), false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(ScrollView.NoCorrelationId, next);
+        Assert.Equal([(first, ScrollingOperationResult.Interrupted)], results);
+        Assert.Equal(default, view.Offset);
+        Assert.Equal(1, view.ZoomFactor);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NavigationFromStartingWinsOnTheSharedTracker(bool zoomFirst)
+    {
+        using var host = new ScrollViewHost(new Size(320, 240), new Size(900, 800), view => view.IsZoomEnabled = true);
+        var view = host.View;
+        var nested = 0;
+        var results = new List<(int Id, ScrollingOperationResult Result)>();
+        view.ScrollCompleted += (_, e) => results.Add((e.CorrelationId, e.Result));
+        view.ZoomCompleted += (_, e) => results.Add((e.CorrelationId, e.Result));
+        if (zoomFirst)
+            view.ZoomStarting += (_, _) => nested = view.ScrollTo(new Vector(100, 30), false);
+        else
+            view.ScrollStarting += (_, _) => nested = view.ZoomTo(2, false);
+
+        var first = zoomFirst ? view.ZoomTo(3, false) : view.ScrollTo(new Vector(150, 80), false);
+        host.Render();
+        Assert.True(first > 0 && nested > first);
+        Assert.Equal([(first, ScrollingOperationResult.Interrupted), (nested, ScrollingOperationResult.Completed)], results);
+        if (zoomFirst) Assert.Equal(new Vector(100, 30), view.Offset);
+        else Assert.Equal(2, view.ZoomFactor);
+    }
+
     [AvaloniaFact]
     public void InterruptingBothAxesReleasesBothBeforeNotifyingEither()
     {

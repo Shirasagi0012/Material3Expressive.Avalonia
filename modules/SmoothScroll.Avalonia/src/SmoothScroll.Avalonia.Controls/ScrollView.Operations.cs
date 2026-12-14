@@ -136,11 +136,14 @@ public sealed partial class ScrollView
         return operation;
     }
 
-    internal void InterruptOperations() =>
+    internal void InterruptOperations()
+    {
+        if (_activeScrollOperation is null && _activeZoomOperation is null) return;
         CompleteOperations(
             _activeScrollOperation?.CorrelationId ?? NoCorrelationId,
             _activeZoomOperation?.CorrelationId ?? NoCorrelationId,
             ScrollingOperationResult.Interrupted, ScrollingOperationResult.Interrupted);
+    }
 
     internal void UpdateInteractionState(ScrollingInteractionState state)
     {
