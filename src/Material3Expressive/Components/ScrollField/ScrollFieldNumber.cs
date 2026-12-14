@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Rendering.SceneGraph;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation;
@@ -98,6 +101,77 @@ public sealed class ScrollFieldNumber : TextBlock
             ? (1 - p) * (float)x + p * (float)y : p < .5 ? a : b;
     }
     private IDisposable? _styleContribution;
+
+    internal double? NumberBaseline { get; private set; }
+    private NumberLineBounds? _lineBounds;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var measured = base.MeasureOverride(availableSize);
+        NumberBaseline = null;
+        // Only the default single-line number uses Material's Center / Trim.None.
+        // Preserve native layout for custom content and local typography overrides.
+        if (Text is not { Length: > 0 } text || Padding != default || LineSpacing != 0 ||
+            MaterialText.GetStyle(this) is not { } style || style.LineHeight != LineHeight ||
+            style.FontSize != FontSize || !Equals(style.FontFamily, FontFamily) ||
+            !double.IsFinite(LineHeight) || LineHeight <= FontSize ||
+            TextLayout.TextLines is not [{ HasCollapsed: false, TextRuns: [ShapedTextRun run, ..] }] ||
+            run.Length != text.Length) return measured;
+        foreach (var ch in text)
+            if (!char.IsDigit(ch)) return measured;
+
+        var face = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch).GlyphTypeface;
+        var primary = SkiaTypefaceMetrics.For(face);
+        var shaped = SkiaTypefaceMetrics.For(run.ShapedBuffer.GlyphTypeface);
+        if (primary.Ascent <= 0 || shaped.Ascent <= 0) return measured;
+
+        // SkParagraph combines an empty line in the requested face with the actual run.
+        // Only the former rounds its intrinsic height before distributing extra leading.
+        // Use Compose's Float inputs for shaping, then use the original Avalonia
+        // scale to return whole pixels to layout without a second ceiling at e.g. 130%.
+        var scale = LayoutHelper.GetLayoutScale(this);
+        var size = (float)FontSize * (float)scale;
+        var target = (float)LineHeight * (float)scale / size * size;
+        var ascent = (float)primary.Ascent * size;
+        var descent = (float)primary.Descent * size;
+        var leading = (float)primary.Leading * size;
+        var extra = (target - (float)Math.Round((double)descent + ascent + leading, MidpointRounding.AwayFromZero)) / 2;
+        var runAscent = (float)shaped.Ascent * size + (float)shaped.Leading * size / 2;
+        var runDescent = (float)shaped.Descent * size + (float)shaped.Leading * size / 2;
+        var runExtra = (target - (runDescent + runAscent)) / 2;
+        ascent = MathF.Max(ascent + extra, runAscent + runExtra);
+        descent = MathF.Max(descent + extra, runDescent + runExtra);
+        leading = MathF.Max(leading, 0);
+        NumberBaseline = MathF.Floor(leading / 2 + ascent + .5f) / scale;
+        return new Size(measured.Width, Math.Round((double)descent + ascent + leading, MidpointRounding.AwayFromZero) / scale);
+    }
+
+    protected override void RenderTextLayout(DrawingContext context, Point origin)
+    {
+        if (NumberBaseline is { } baseline && TextLayout.TextLines is [{ HasCollapsed: false } line])
+        {
+            // Avalonia.Skia measures GlyphRunImpl.Bounds at the logical font size. With
+            // display scaling, hinted ink can extend past that dirty rectangle on reversal.
+            if (Background is null)
+            {
+                var bounds = new Rect(origin, Bounds.Size);
+                if (_lineBounds?.Bounds != bounds) _lineBounds = new NumberLineBounds(bounds);
+                context.Custom(_lineBounds);
+            }
+            origin = new Point(origin.X, origin.Y + baseline - line.Baseline);
+        }
+        base.RenderTextLayout(context, origin);
+    }
+
+    // Contribute the line box to retained drawing bounds without drawing or adding a hit area.
+    private sealed class NumberLineBounds(Rect bounds) : ICustomDrawOperation
+    {
+        public Rect Bounds { get; } = bounds;
+        public bool HitTest(Point point) => false;
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+        public void Render(ImmediateDrawingContext context) { }
+        public void Dispose() { }
+    }
 
     internal static string Format(int index, int minimumDigits) => DateTimeStrings.FormatNumber(index, minimumDigits);
 }

@@ -13,6 +13,7 @@ AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`、Core `81dc27113bb08670ce8d
 | `VerticalPager` 的固定页与中心吸附 | `ScrollFieldPanel`：可见页按身份实现、整数物理像素布局 |
 | `animateScrollToPage` / `performScroll` | State：远距离预跳、默认 spring、局部整数位置与小数累积 |
 | `ScrollFieldDefaults.Item` | `ScrollFieldNumber`：FastSpatial 字号、字距、行高与颜色动画，字重随选中状态切换，使用本地数字符号 |
+| `tokens/TypographyTokens.kt`、Core `SkikoParagraphBuilder.nonAndroid.kt` 与 SkParagraph 单行度量 | `ScrollFieldNumber.MeasureOverride` 与 `RenderTextLayout` 负责默认数字的行高和绘制基线 |
 | Core `MouseWheelScrollingLogic` | `ScrollFieldWheel`：输入与吸附；共享 `MouseWheelScroll`：合并、即时阈值、线性插值、结束等待 |
 | `clearAndSetSemantics` / `setProgress` | 字段 peer：单节点 RangeValue、目标页范围与选项描述 |
 
@@ -27,6 +28,18 @@ AndroidX `919e948eaa351c590e7e6fc89d4014fad7a6e78c`、Core `81dc27113bb08670ce8d
 所有距离运算使用页面索引和局部偏移，避免 50,000 页附近的 Float 绝对位置精度损失。
 默认数值项目的两条 AnimatedState 都使用帧末提交、取消后重启；默认颜色也使用 FastSpatial。
 动画贡献在卸载时释放；自定义模板收到索引、选中和启用状态，不强加默认数字动画。
+
+默认单行数字使用 Material 的 `Center` / `Trim.None`。Avalonia 在指定行高低于自然行高时保留天然升部，
+因此这里用 `SkiaTypefaceMetrics` 分别读取请求字体和实际塑形字体。按 SkParagraph 的
+[Run::calculateMetrics](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/Run.cpp#L66-L87)
+平分正负额外行距，再按 [ParagraphImpl::breakShapedTextIntoLines](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/ParagraphImpl.cpp#L591-L643)
+合并主字体空行与实际字形段的升降部。空行先取整自然高度，合并后再取整行高和绘制基线。
+只调整原生文字绘制原点，保留原有宽度、塑形与对齐。多行、非数字、折叠、多个塑形段、额外留白、
+本地字号或行高覆盖和无法读取 Skia 度量时沿用原生排版。
+
+Avalonia.Skia 的 `GlyphRunImpl.Bounds` 按逻辑字号测量，放大后实际墨迹可能超出其失效范围。
+没有背景时，`NumberLineBounds` 向合成器登记行盒，以便反向缩小时清除旧墨迹。它不绘制，也不增加命中区域。
+
 上游 `contentColor` 沿用本地 `UnselectedContentColor` 命名。禁用时背景取 SurfaceContainerLowest，数字取 OnSurface，
 默认用 0.38 替换角色透明度。两个数字色属性允许分开覆盖，禁用与选中变化共用颜色动画。
 `ScrollFieldSlot` 对应末尾的 `wrapContentHeight(unbounded = true)`，只对内容解除高度限制，点击和反馈保持单页高度。
@@ -80,7 +93,14 @@ macOS 的 10dp 换算分别保留。Windows 有早期双端记录。Linux x64 �
 - `scroll-field-touch`：快速/停顿/小幅/反向真实触摸、拖动中的异步导航与强制定位，LTR/RTL；需分别复核状态、位置与首次按压波纹。
 - `scroll-field-wheel` 检查滚轮事件合并与反向，`scroll-field-navigation` 检查方向键与点击跨周期选项；两者均覆盖 LTR/RTL。
 - `scroll-field-number`：真实默认数字、三种 locale、选中与反向动画；文字内容、字重和 Float 插值逐项检查，栅格差异不作通过处理。
+- `ScrollFieldNumberTests` 验证按字体度量居中、回退字体、局部排版、反向后像素恢复和命中范围。
 - Catalog `ScrollFieldDemo` / `--scroll-fields`。
+
+Linux x64 的 `scroll-field-number` 七例共 119 个样本，数字与字号均相等。选中和禁用场景在
+16–128 ms 的采样点、反向场景在 16–160 ms 的采样点保留上述字重差异。
+三种语言的反向末帧都恢复各自初始图像。七例的整图仍有超差，等权样本也有字体边缘差异。
+独立英文用例中父容器居中遇到半个物理像素，Avalonia 取最近偶数而 Compose 向正方向取整，
+初始位置相差一个物理像素。数字本身不补偿父容器的定位。
 
 ## 首次放置前的程序导航
 
