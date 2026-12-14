@@ -223,7 +223,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
             return;
         }
         _state.TargetState = IsOpen;
-        if (_transition is not null) return;
+        if (_transition is not null || OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         var anchor = PlacementTarget ?? this.GetVisualParent() as Control;
         if (anchor is null || !anchor.IsAttachedToVisualTree()) return;
         if (_attachScope is not { } attachScope || attachScope.Lifetime.IsCancellationRequested) return;

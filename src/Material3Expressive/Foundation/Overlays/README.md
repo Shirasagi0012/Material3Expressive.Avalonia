@@ -5,6 +5,8 @@
 
 ## 接入
 
+嵌套弹层可以在初次显示前就请求打开。内层在自己的 Loaded 时重新检查请求，外层关闭时随内容卸载。需要取得实际窗口位置或焦点时，请在弹层已呈现后读取。原先自行延后打开内层的代码可以保留。关闭 Dialog 后内容保留在声明中，替换模板时旧的内容槽自动释放。见[决定 71](../../../../docs/DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权)。
+
 引入 `MaterialTheme`，在可视树中声明 Dialog；声明本身不占布局空间。
 Material 提供[标准 Window 默认主题](../../Components/Primitives/README.md)，其中包含
 名为 `PART_VisualLayerManager` 的 VisualLayerManager，Window 应用该模板时即启用内部 PopupOverlayLayer。

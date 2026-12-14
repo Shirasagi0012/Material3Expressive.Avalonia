@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -91,18 +92,41 @@ public class Dialog : ContentControl, IOverlayBackTarget
         return default; // The declaration reserves no space in its parent.
     }
 
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    // TemplatedControl also removes the old root when Template becomes null.
+    // That path never calls OnApplyTemplate. A normal detach keeps its parent.
+    private void OnRootChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property != TemplatedParentProperty || e.NewValue is not null || _templateRoot is null) return;
+        _templateRoot.PropertyChanged -= OnRootChanged;
         ClosePresentation(false);
-        _templateRoot?.Children.Remove(_popup);
+        _templateRoot.Children.Remove(_popup);
+        _templateRoot = null;
         if (_modal is not null)
         {
+            // The retired modal lived outside GetTemplateDescendants. Release
+            // controls held by its template slots before the new view mounts.
+            foreach (var slot in _modal.GetVisualDescendants().OfType<ContentPresenter>()
+                         .Where(slot => slot.TemplatedParent == this && slot.Child is not null).ToArray())
+                slot.Content = null;
             _modal.DismissRequested -= OnDismissRequested;
             _modal.Closed -= OnPresentationClosed;
+            _modal.OutsideReleased = null;
+            _modal = null;
         }
+        _surface = null;
+        _scrim = null;
+        _contentPresenter = null;
+    }
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
         base.OnApplyTemplate(e);
         _templateRoot = e.NameScope.Find<Grid>("PART_Root");
-        _templateRoot?.Children.Add(_popup);
+        if (_templateRoot is not null)
+        {
+            _templateRoot.PropertyChanged += OnRootChanged;
+            _templateRoot.Children.Add(_popup);
+        }
         _modal = e.NameScope.Find<DialogPresenter>("PART_Modal");
         _surface = e.NameScope.Find<Grid>("PART_Surface");
         // Core animates a GraphicsLayer: opacity applies once to the composited
@@ -114,6 +138,9 @@ public class Dialog : ContentControl, IOverlayBackTarget
         _contentPresenter = e.NameScope.Find<Control>("PART_DialogContent") ?? e.NameScope.Find<Control>("PART_ContentPresenter");
         if (_modal is not null)
         {
+            // Closed presentations must stay detached. Reattaching under
+            // an invisible template host can reopen a nested declaration.
+            _templateRoot?.Children.Remove(_modal);
             _modal.Scrim = _scrim;
             _modal.OutsideReleased = () => OnDismissRequested(_modal, new(DismissReason.PointerOutside));
             _modal.DismissRequested += OnDismissRequested;
@@ -176,6 +203,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
     {
         if (!this.IsAttachedToVisualTree() || _modal is null || _templateRoot is null || _surface is null || _scrim is null) return;
         if (IsOpen && IsPresented && !_closing || !IsOpen && (_closing || !IsPresented)) return;
+        if (IsOpen && !IsPresented && OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         var scope = AnimationScope.Get(this);
 
         if (IsOpen)
@@ -193,7 +221,6 @@ public class Dialog : ContentControl, IOverlayBackTarget
             UpdateAppearance(AnimateTransition ? 0 : 1);
             if (!IsPresented)
             {
-                _templateRoot.Children.Remove(_modal);
                 _modal.IsVisible = true;
                 _insets = new PlatformWindowInsets(window, UpdateInsets, observeKeyboard: true);
                 UpdateInsets();
@@ -329,18 +356,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
         IsPresented = false;
         _closing = false;
         _progress = 0;
-        if (_modal is not null)
-        {
-            var modal = _modal;
-            var root = _templateRoot;
-            modal.IsVisible = false;
-            // Do not reattach a template child halfway through its owner's detach traversal.
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (modal == _modal && root == _templateRoot && !modal.IsPresented && modal.Parent is null)
-                    root?.Children.Add(modal);
-            });
-        }
+        if (_modal is not null) _modal.IsVisible = false;
     }
 
     private void OnDismissRequested(object? sender, DismissRequestedEventArgs e)

@@ -13,6 +13,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Overlays;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
@@ -185,7 +186,9 @@ public class TooltipLabel : ContentControl
     {
         if (_root is null || _topLevel is null) return;
         if (_visible)
-            _popup.ShowFor(_topLevel);
+        {
+            if (_popup.IsOpen || !OverlayMount.DeferNestedOpen(this, UpdatePresentation)) _popup.ShowFor(_topLevel);
+        }
         else _popup.Close();
     }
 

@@ -12,6 +12,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Overlays;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Rendering;
@@ -240,7 +241,9 @@ public class TooltipBox : ContentControl
         // BasicTooltipBox composes a popup when it observes the request. The public
         // target can already be true at a timer deadline between composition frames.
         if (_transition.CurrentState || _transition.TargetState)
-            _popup.ShowFor(_topLevel);
+        {
+            if (_popup.IsOpen || !OverlayMount.DeferNestedOpen(this, UpdatePresentation)) _popup.ShowFor(_topLevel);
+        }
         else _popup.Close();
     }
 

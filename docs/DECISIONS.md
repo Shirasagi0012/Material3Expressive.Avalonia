@@ -755,3 +755,11 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 内置实现检查 [GetWindowDisplayAffinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowdisplayaffinity) 的返回值，保留 WDA_MONITOR 和 WDA_EXCLUDEFROMCAPTURE。没有既有限制时请求 [SetWindowDisplayAffinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity) 的 WDA_EXCLUDEFROMCAPTURE 并读回确认。旧版系统可能按 WDA_MONITOR 生效。未知标志、无法读取和设置失败均不能用作已生效的证据。该能力依赖系统合成，适用范围为系统支持的一部分捕获路径。
 
 [回归](../tests/Material3Expressive.Tests/WindowCaptureProtectionTests.cs) 包含自有隐藏窗口的系统标志读回，Headless 覆盖拒绝、重试、嵌套、异常和回调撤销请求。另在本机两个未显示的真实 Avalonia 12.1.5 Window 上调用两次公开接口，目标读回 0x11，另一窗口仍为 0。未读取屏幕，未验收第三方工具、非 Windows 系统和真实设备回调。
+
+## 71. 嵌套弹层的挂载与释放（本轮授权）
+
+§7 允许在同一窗口叠放弹层。原先每个声明在建立模板时立即打开。Avalonia 12.1.5 的 PopupOverlayLayer.MeasureOverride 直接遍历实时子项，外层首次测量期间打开内层会改变该集合，导致首次呈现抛出异常。
+
+[OverlayMount](../src/Material3Expressive/Foundation/Overlays/OverlayMount.cs) 只延后位于 OverlayPopupHost 内且尚未 Loaded 的首次打开。每个声明最多保留一次待处理更新。Loaded 重新读取请求，卸载撤销等待。已加载的连续操作及独立弹层不插入额外帧。
+
+Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延迟回挂，即使隐藏也会使内部弹层重新挂载。TemplatedControl.ApplyTemplate 清理原模板根的 TemplatedParent 时，Dialog 同步释放该模板移到窗口外的槽位，避免显式控件在下一模板与旧模板间有两个可视父级。改变模板不撤销 IsOpen，关闭保留调用方的内容。回退时可恢复独立声明的旧打开路径，让应用在外层 Loaded 后自行打开内层。回归见 [OverlayMountTests](../tests/Material3Expressive.Tests/OverlayMountTests.cs)。

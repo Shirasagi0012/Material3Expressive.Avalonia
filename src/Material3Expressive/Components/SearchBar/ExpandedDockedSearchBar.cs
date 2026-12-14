@@ -296,6 +296,7 @@ public class ExpandedDockedSearchBar : ContentControl
     {
         if (_presenter is null || _topLevel is null) return;
         if (_activeState?.CurrentValue != SearchBarValue.Expanded) { _presenter.Close(true); return; }
+        if (!_presenter.IsPresented && OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         UpdateGeometry();
         UpdateVariant(_presenter, _activeState);
         if (!_presenter.IsPresented)
