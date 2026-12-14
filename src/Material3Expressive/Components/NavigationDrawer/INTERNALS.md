@@ -156,7 +156,11 @@ snap、veto、遮罩、键盘和动态配置。配置变更在下一重组帧读
 
 ### 显式形状
 
-三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向；形状切换的事件帧焦点状态仍有差异。
+三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向。
+
+本轮授权保留桌面原生焦点。固定两仓的可选择 Surface 把 shape 交给 ripple。四种 `dynamic.shape.*.shape-change.*` 组合从切角改为圆角时，Core 的状态层归零。恢复默认形状后到 400 ms 仍没有焦点，按 Enter 也没有点击。
+本地控件身份不变，始终可激活一次。旧模板重置了反馈，用户看不到键盘目标。现在仅在该项仍聚焦时保留反馈，内缩环随轮廓更新。失焦或禁用照常退出。
+这一处有意的状态与图像差异继续由双端用例报告。回退时去掉项模板中的 `ResetIndicationOnShapeChange` 绑定，会恢复焦点不可见的问题。
 
 ## 调用方指定的锚点动画
 
