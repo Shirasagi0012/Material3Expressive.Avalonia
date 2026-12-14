@@ -15,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
@@ -194,8 +195,10 @@ public sealed class NativeTabThemeTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void TabStrip_ClickAndBoundSelectionRetargetFromTheRunningPositionAndVelocity()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TabStrip_ClickAndBoundSelectionRetargetFromTheRunningPositionAndVelocity(bool rebuildScope)
     {
         using var clock = new MotionTestClockScope();
         var first = new TabStripItem { Content = "One", Width = 70 };
@@ -219,6 +222,7 @@ public sealed class NativeTabThemeTests
             Assert.InRange(moving.Left, start.Left + 2, end.Left - 2);
             Assert.InRange(moving.Width, start.Width + 2, end.Width - 2);
             IndicatorPixel(window, StripIndicator(strip));
+            if (rebuildScope) await AnimationScope.Get(StripIndicator(strip).GetVisualParent()!).Diagnostics.EndAsync();
 
             selection.Tag = 0;
             Layout(window);

@@ -115,7 +115,7 @@ internal sealed class TabStripIndicator : Decorator
 
         if (_bounds is null)
         {
-            _scope = AnimationScope.Get(this).CreateChild("Tab strip indicator");
+            _scope = AnimationScope.CreateAttachment(this, "Tab strip indicator");
             _bounds = new Animatable<Rect>(new RectConverter(), target);
             _scope.SubscribeValue(_bounds, UpdateTransform);
         }

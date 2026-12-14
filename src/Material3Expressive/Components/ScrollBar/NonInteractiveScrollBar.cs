@@ -83,7 +83,7 @@ public sealed class NonInteractiveScrollBar : Control
     {
         _lastOffset = State?.ScrollOffset ?? MathUtils.DipToPx((float)ScrollOffset, (float)LayoutHelper.GetLayoutScale(this));
         _alpha ??= new Animatable<float>(new FloatConverter(), IsFadeEnabled ? 0 : 1, VisibilityThresholds.Float);
-        _scope = AnimationScope.Get(this).CreateChild("Non-interactive scrollbar");
+        _scope = AnimationScope.CreateAttachment(this, "Non-interactive scrollbar");
         _scope.SubscribeValue(_alpha, _ => { if (!_drawing) InvalidateVisual(); });
     }
 

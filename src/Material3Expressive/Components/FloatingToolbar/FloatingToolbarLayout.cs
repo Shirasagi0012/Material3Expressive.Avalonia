@@ -70,7 +70,7 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         base.OnAttachedToVisualTree(e);
         _owner = this.FindAncestorOfType<FloatingToolbar>()!;
-        _attachScope = AnimationScope.Get(this).CreateChild("Floating toolbar");
+        _attachScope = AnimationScope.CreateAttachment(this, "Floating toolbar");
         _initialExpanded = _owner.EffectiveExpanded;
         InitializeMotion();
         _owner.PropertyChanged += OwnerChanged;
@@ -402,7 +402,7 @@ internal sealed class FloatingToolbarBalancedPadding : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e); _owner = this.FindAncestorOfType<FloatingToolbar>()!;
-        var scope = _attachScope = AnimationScope.Get(this).CreateChild("Floating toolbar padding");
+        var scope = _attachScope = AnimationScope.CreateAttachment(this, "Floating toolbar padding");
         _padding = new Animatable<float>(new FloatConverter(), HasSide ? 0f : 1f, VisibilityThresholds.Float);
         scope.SubscribeValue(_padding, _ => InvalidateMeasure()); _owner.PropertyChanged += Changed;
     }

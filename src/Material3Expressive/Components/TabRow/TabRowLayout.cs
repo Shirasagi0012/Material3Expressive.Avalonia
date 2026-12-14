@@ -261,7 +261,7 @@ internal sealed class TabRowContent : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Tab row content");
+        _attachScope = AnimationScope.CreateAttachment(this, "Tab row content");
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -285,7 +285,7 @@ internal sealed class TabRowContent : Panel
     internal void ResetVariantMotion()
     {
         ClearMotion();
-        if (this.IsAttachedToVisualTree()) _attachScope = AnimationScope.Get(this).CreateChild("Tab row content");
+        if (this.IsAttachedToVisualTree()) _attachScope = AnimationScope.CreateAttachment(this, "Tab row content");
         Chrome.Scroller.Offset = default;
         InvalidateMeasure();
     }

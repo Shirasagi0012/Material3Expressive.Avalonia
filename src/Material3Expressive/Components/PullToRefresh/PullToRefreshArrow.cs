@@ -31,7 +31,7 @@ internal sealed class PullToRefreshArrow : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _scope = AnimationScope.Get(this).CreateChild("Pull arrow alpha");
+        _scope = AnimationScope.CreateAttachment(this, "Pull arrow alpha");
         // animateFloatAsState samples the old run before SideEffect, then cancels that run
         // before animateTo. Restart preserves the displayed value, not its velocity/timebase.
         _alpha = AnimatedState.Create(_scope, DistanceFraction >= 1 ? 1f : .3f,
