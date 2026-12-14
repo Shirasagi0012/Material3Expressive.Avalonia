@@ -306,7 +306,8 @@ TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直�
 合成标题在极小非零透明度下仍有原生剔除差异。硬件触摸、真实文字与屏幕阅读器需要另行验收。
 
 Catalog 的 [AppBarDemo](../../../Material3Expressive.Catalog/AppBarDemo.cs) 可通过 `--app-bars` 打开，
-Nested scrolling 展示独立内层列表/编辑区；切换该选项会重置正文和栏位置。
+Nested scrolling 展示独立内层列表/编辑区，切换该选项会重置正文和栏位置。
+Touch overscroll 控制主视口的边界拉伸。Zoom (Ctrl + wheel) 单独开启正文缩放，关闭时回到 1 倍。
 源码职责、未决问题和验证入口见 [INTERNALS.md](INTERNALS.md)。
 
 ## 底栏内容的 Insets 消费
