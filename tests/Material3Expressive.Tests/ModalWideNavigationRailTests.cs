@@ -331,6 +331,36 @@ public class ModalWideNavigationRailTests
     }
 
     [AvaloniaFact]
+    public void ExternalCollapseForwardsTheAnchorAfterSamplingAndKeepsOnlyTheLatestTarget()
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide: true, expanded: true);
+        var window = Show(rail);
+        try
+        {
+            void Frame(int ms) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); window.UpdateLayout(); }
+            Frame(0);
+            _ = rail.State.CollapseAsync();
+            _ = rail.State.ExpandAsync();
+            Frame(1); Frame(16); Frame(32);
+            Assert.Equal(0f, rail.ModalOffset);
+            _ = rail.State.CollapseAsync();
+            Frame(33); Frame(48);
+            // First frame after the channel write initializes the anchored animation.
+            Assert.Equal(0f, rail.ModalOffset);
+            Frame(64);
+            Assert.Equal(-9, Math.Round(rail.ModalOffset));
+            Frame(80); Frame(96);
+            Assert.Equal(-58, Math.Round(rail.ModalOffset));
+            rail.HideOnCollapse = false;
+            Frame(112);
+            Assert.Equal(0f, rail.ModalOffset);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ScrimDismissWritesTheHiddenAnchorDirectly()
     {
         using var clock = new MotionTestClockScope();
@@ -703,6 +733,38 @@ public class ModalWideNavigationRailTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChangingAnchorOwnershipCancelsThePreviousDrag(bool replaceState)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            Advance(clock, window, 2);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var mouse = new HeadlessMouseInput(window);
+            mouse.Send(100, "down", new(110, 220));
+            mouse.Send(116, "move", new(40, 220));
+            Assert.InRange(rail.ModalOffset, -70f, -69f);
+            if (replaceState) rail.State = new WideNavigationRailState(WideNavigationRailValue.Expanded);
+            else rail.HideOnCollapse = false;
+            window.UpdateLayout();
+            mouse.Send(132, "move", new(-60, 220));
+            mouse.Send(133, "up", new(-60, 220));
+            Assert.Equal(0f, rail.ModalOffset);
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            Assert.Equal(1f, rail.ScrimAlpha);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void DragFromItem_CancelCaptureSettlesWithoutInvokingNavigation()
     {

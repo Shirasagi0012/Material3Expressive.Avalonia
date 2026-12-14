@@ -74,7 +74,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private AnimationChildScope? _attachScope;
     private AnimatedState<float>? _position, _alpha;
     private Animatable<float>? _offset;
-    private IDisposable? _offsetSubscription, _hiddenScrimCommit;
+    private IDisposable? _offsetSubscription, _anchorCommit;
     private CancellationTokenSource? _flingCancellation;
     private bool _replacingState, _closingOverlay, _dragging, _moving;
     private float _width;
@@ -212,8 +212,6 @@ public class ModalWideNavigationRail : WideNavigationRail
     {
         CloseOverlay(false);
         RestoreItemColors();
-        _pendingDragSettle = null;
-        _pendingDismiss = false;
         _position?.Dispose(); _alpha?.Dispose();
         _position = _alpha = null; _offset = null; _width = 0;
         _offsetSubscription = null;
@@ -232,7 +230,16 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (change.Property == HeaderProperty || change.Property == HeaderTemplateProperty || change.Property == ExpandedHeaderProperty
             || change.Property == ExpandedHeaderTemplateProperty || change.Property == ExpandedHeaderTopPaddingProperty)
             UpdateHeader();
-        if (change.Property == HideOnCollapseProperty) RefreshPresentation();
+        if (change.Property == HideOnCollapseProperty)
+        {
+            if (!HideOnCollapse)
+            {
+                CancelAnchorInput();
+                if (_offset is not null) _ = _offset.SnapToAsync(0);
+            }
+            else if (IsModalVisible) QueueAnchorUpdate();
+            RefreshPresentation();
+        }
         if (change.Property == WindowInsetsDefaults.KeyboardProperty || change.Property == UseSoftwareKeyboardInsetProperty)
             _overlay?.SetKeyboardInset(KeyboardInset);
         if (change.Property == ScrimBrushProperty && _scrim is ModalWideNavigationRailScrim) DrawScrim(ScrimAlpha);
@@ -254,10 +261,8 @@ public class ModalWideNavigationRail : WideNavigationRail
         }
         if (change.Property == StateProperty)
         {
-            _pendingDismiss = false;
-            _pendingDragSettle = null;
             // Upstream remember(state) recreates the anchored state for a new hoisted state.
-            _flingCancellation?.Cancel();
+            CancelAnchorInput();
             if (_offset is not null) _ = _offset.StopAsync();
             _offsetSubscription?.Dispose(); _offsetSubscription = null;
             _offset = null; _width = 0; _anchorTarget = State.TargetValue;
@@ -318,7 +323,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (effects.Stiffness <= 0 || _position.TargetValue == target) return;
         _position.UpdateTarget(target, Spring(effects));
         // Replacing State discards the previous offset after this notification.
-        if (!_replacingState && IsModalVisible && HideOnCollapse && !_dragging) _ = AnimateOffset(State.TargetValue);
+        if (!_replacingState && IsModalVisible && HideOnCollapse && !_dragging) QueueAnchorUpdate();
     }
     private static SpringSpec<float> Spring(Foundation.Motion.SpringSpec spec)
     {
@@ -401,13 +406,20 @@ public class ModalWideNavigationRail : WideNavigationRail
         }
         finally { _moving = false; }
     }
+    private void CancelAnchorInput()
+    {
+        _anchorCommit?.Dispose(); _anchorCommit = null;
+        _pendingDismiss = false;
+        _pendingDragSettle = null;
+        _flingCancellation?.Cancel();
+        var captured = _dragging ? _pointer : null;
+        _pointer = null; _dragging = false;
+        captured?.Capture(null);
+    }
     private void CloseOverlay(bool restoreFocus)
     {
         if (_topLevel is null || _overlay is null) return;
-        _flingCancellation?.Cancel();
-        var pointer = _pointer;
-        _pointer = null; _dragging = false;
-        pointer?.Capture(null);
+        CancelAnchorInput();
         _closingOverlay = true;
         if (!restoreFocus && TopLevel.GetTopLevel(this) is null)
         {
@@ -428,7 +440,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             _overlay.IsVisible = false;
         }
         _topLevel = null; _closingOverlay = false;
-        _hiddenScrimCommit?.Dispose(); _hiddenScrimCommit = null;
         _alpha?.Dispose(); _alpha = null;
         if (!HideOnCollapse)
         {
@@ -443,19 +454,25 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (!HideOnCollapse || directAnchor)
         {
             // Pointer drag, fling and scrim dismissal mutate the anchored state directly.
-            _hiddenScrimCommit?.Dispose(); _hiddenScrimCommit = null;
+            _anchorCommit?.Dispose(); _anchorCommit = null;
             SetScrimTarget(HideOnCollapse ? _anchorTarget == WideNavigationRailValue.Expanded : PositionProgress >= .3f);
         }
-        else if (_attachScope is { } scope && _alpha.TargetValue != (_anchorTarget == WideNavigationRailValue.Expanded ? 1f : 0f))
+        else if (_alpha.TargetValue != (_anchorTarget == WideNavigationRailValue.Expanded ? 1f : 0f))
+            QueueAnchorUpdate();
+    }
+    private void QueueAnchorUpdate()
+    {
+        // SideEffect sends the latest hoisted target through a conflated channel
+        // after composition. Both the offset and the scrim observe that same write.
+        if (_attachScope is not { } scope || scope.Lifetime.IsCancellationRequested) return;
+        _anchorCommit ??= scope.ScheduleFrameCommit(() =>
         {
-            // The modal state's anchored target is forwarded by a SideEffect/channel. The
-            // scrim observes the resulting target in the following composition.
-            _hiddenScrimCommit ??= scope.ScheduleFrameCommit(() =>
-            {
-                _hiddenScrimCommit = null;
-                SetScrimTarget(_anchorTarget == WideNavigationRailValue.Expanded);
-            });
-        }
+            _anchorCommit = null;
+            if (!HideOnCollapse || _dragging || !IsModalVisible) return;
+            if (_offset is not null && _anchorTarget != State.TargetValue)
+                _ = AnimateOffset(State.TargetValue, directAnchor: true);
+            else SetScrimTarget(_anchorTarget == WideNavigationRailValue.Expanded);
+        });
     }
     private void SetScrimTarget(bool visible)
     {
@@ -552,6 +569,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         _dragging = true;
+        _anchorCommit?.Dispose(); _anchorCommit = null;
         if (_offset is not null) _ = _offset.StopAsync();
         e.Pointer.Capture(_surface); e.Handled = true;
     }
