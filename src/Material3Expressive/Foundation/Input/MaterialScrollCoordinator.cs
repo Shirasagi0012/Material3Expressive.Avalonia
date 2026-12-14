@@ -61,8 +61,9 @@ internal sealed class MaterialScrollCoordinator
         // only receives numbers and a thread-safe monotonic time source.
         var density = (float)LayoutHelper.GetLayoutScale(_presenter);
         var clock = e.Pointer.Type is PointerType.Touch or PointerType.Pen &&
-            !_presenter.IsSet(ScrollPresenter.ScrollInertiaDecayRateProperty)
-            ? AnimationScope.Get(_presenter).TimeProvider : null;
+            !_presenter.IsSet(ScrollPresenter.ScrollInertiaDecayRateProperty) &&
+            TopLevel.GetTopLevel(_presenter) is { } window
+            ? AnimationScope.GetRoot(window).TimeProvider : null;
         _tracker?.RunOnScrollParticipant(item => ((Participants)item).FlingSettings = (clock, density));
     }
 

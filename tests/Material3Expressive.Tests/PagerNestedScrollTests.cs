@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
 using Avalonia.Threading;
 using Material3Expressive.Components;
@@ -94,6 +95,36 @@ public class PagerNestedScrollTests
             Assert.Equal(60 - available, viewer.Offset.Y);
             Assert.True(MaterialScrollInput.RaisePan(field, 1, PanPhase.End, new(default, 140)));
             Render(window);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task PhysicalParentFlingSurvivesScopeRebuildAndStopsOnNewInput()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new Border { Height = 90 };
+        var viewer = Viewer(source);
+        var window = Show(viewer);
+        try
+        {
+            var release = MaterialScrollInput.DispatchFlingAsync(source, Orientation.Vertical, -1000,
+                (_, _) => Task.FromResult(0f));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var before = viewer.Offset.Y;
+            Assert.True(before > 0);
+            await AnimationScope.Get(viewer).Diagnostics.EndAsync();
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(viewer.Offset.Y > before);
+            Assert.False(release.IsCompleted);
+            MaterialScrollInput.DispatchScroll(source, Orientation.Vertical, 4, _ => 0);
+            var interrupted = viewer.Offset;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(160));
+            Assert.True(release.IsCompleted);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release);
+            Assert.Equal(interrupted, viewer.Offset);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
     }

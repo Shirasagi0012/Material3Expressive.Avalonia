@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
@@ -460,8 +461,10 @@ public class ListItemTests
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
-    [AvaloniaFact]
-    public void LongPressUsesOrdinaryTimeAndSuppressesClickUntilNextGesture()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LongPressUsesOrdinaryTimeAndSuppressesClickUntilNextGesture(bool rebuild)
     {
         using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
         var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
@@ -477,6 +480,7 @@ public class ListItemTests
             window.MouseMove(p); window.MouseDown(p, MouseButton.Left);
             Dispatcher.UIThread.RunJobs(); Assert.True(item.IsPressed, $"bounds={item.Bounds}; hit={window.InputHitTest(p)}; enabled={item.RowEnabled}"); Assert.Equal(1, time.ActiveTimerCount);
             time.AdvanceBy(TimeSpan.FromMilliseconds(499)); Dispatcher.UIThread.RunJobs(); Assert.Equal(0, longClicks);
+            if (rebuild) await AnimationScope.Get(item).Diagnostics.EndAsync();
             time.AdvanceBy(TimeSpan.FromMilliseconds(1)); Dispatcher.UIThread.RunJobs(); Assert.Equal(1, longClicks);
             window.MouseUp(p, MouseButton.Left); Assert.Equal(0, clicks);
             Click(item, window); Assert.Equal(1, clicks);
@@ -487,6 +491,7 @@ public class ListItemTests
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
             window.KeyRelease(Key.A, RawInputModifiers.None, PhysicalKey.None, null);
+            if (rebuild) await AnimationScope.Get(item).Diagnostics.EndAsync();
             time.AdvanceBy(TimeSpan.FromMilliseconds(500)); Dispatcher.UIThread.RunJobs();
             Assert.Equal(3, longClicks);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);

@@ -202,8 +202,8 @@ public class ListItem : Button, ISharedFocusIndication
     private MaterialSurface? _surface;
     private ListItemLayout? _layout;
     private ListItemMotion? _motion;
-    private CancellationTokenSource? _longPress;
-    private sealed class KeyLongPress { internal CancellationTokenSource? Timer; internal bool Triggered; }
+    private AnimationChildScope? _longPress;
+    private sealed class KeyLongPress { internal AnimationChildScope? Timer; internal bool Triggered; }
     private readonly Dictionary<Key, KeyLongPress> _keyLongPresses = [];
     private bool _longTriggered, _enterPressed, _refreshing;
     internal bool Selected => InteractionMode == ListItemInteractionMode.SingleSelection ? IsSelected
@@ -408,7 +408,7 @@ public class ListItem : Button, ISharedFocusIndication
         _longTriggered = false;
         if (_keyLongPresses.Remove(e.Key, out var gesture))
         {
-            gesture.Timer?.Cancel();
+            gesture.Timer?.Dispose();
             _longTriggered = gesture.Triggered;
         }
         if (e.Key == Key.Enter)
@@ -438,16 +438,15 @@ public class ListItem : Button, ISharedFocusIndication
         if (_longClick is null && LongClickCommand is null) return;
         var gesture = key is null ? null : new KeyLongPress();
         if (gesture is not null) _keyLongPresses.Add(key!.Value, gesture);
-        var scope = AnimationScope.Get(this);
-        var effect = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
-        if (gesture is not null) gesture.Timer = effect;
-        else _longPress = effect;
-        _ = scope.Launch(async ct =>
+        var scope = AnimationScope.CreateAttachment(this, "List item long press");
+        if (gesture is not null) gesture.Timer = scope;
+        else _longPress = scope;
+        _ = scope.Launch(async _ =>
         {
             try
             {
                 // Fixed Core Desktop ViewConfiguration uses 500 ms; ordinary delay, not animation time.
-                if (!await scope.DelayAsync(TimeSpan.FromMilliseconds(500), effect.Token)) return;
+                if (!await scope.DelayAsync(TimeSpan.FromMilliseconds(500))) return;
                 if (!RowEnabled || !Interactive) return;
                 if (gesture is not null) gesture.Triggered = true;
                 else _longTriggered = true;
@@ -455,17 +454,17 @@ public class ListItem : Button, ISharedFocusIndication
             }
             finally
             {
-                if (ReferenceEquals(_longPress, effect)) _longPress = null;
+                if (_longPress == scope) _longPress = null;
                 if (gesture is not null) gesture.Timer = null;
-                effect.Dispose();
+                scope.Dispose();
             }
         }, "List item long press");
     }
-    private void CancelLongPress() { _longPress?.Cancel(); _longPress = null; }
+    private void CancelLongPress() { _longPress?.Dispose(); _longPress = null; }
     private void CancelAllLongPresses()
     {
         CancelLongPress();
-        foreach (var gesture in _keyLongPresses.Values) gesture.Timer?.Cancel();
+        foreach (var gesture in _keyLongPresses.Values) gesture.Timer?.Dispose();
         _keyLongPresses.Clear();
     }
 

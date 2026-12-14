@@ -5,6 +5,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
+using ComposeAnimation;
+using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.TestSupport;
 using Material3Expressive.Styles;
@@ -132,6 +134,34 @@ public class AppBarScrollTests
             consumed = scope.DispatchScroll(new Vector(0, -80), _ => new Vector(0, -24));
             Assert.Equal(new Vector(0, -24), consumed);
             Assert.Equal(-10, state.ScrollOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task RebuildingTheScopeWhileTheBodyConsumesVelocity_PreservesPostFlingSnap()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TopAppBarState(-64, -20, -30);
+        var scope = new AppBarScrollScope
+        {
+            Child = new Border(),
+            TopScrollBehavior = new TopAppBarScrollBehavior(TopAppBarScrollMode.EnterAlways)
+            {
+                State = state, SnapAnimationSpec = new TweenSpec<float>(TimeSpan.FromMilliseconds(100))
+            }
+        };
+        var window = Show(scope);
+        try
+        {
+            var body = new TaskCompletionSource<Vector>();
+            var release = scope.DispatchFlingAsync(new Vector(3, 10), (_, _) => body.Task);
+            await AnimationScope.Get(scope).Diagnostics.EndAsync();
+            body.SetResult(new Vector(3, 10));
+            for (var i = 0; i < 12; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(release.IsCompleted);
+            Assert.Equal(new Vector(3, 10), await release);
+            Assert.Equal(0, state.HeightOffset);
         }
         finally { window.Close(); }
     }
