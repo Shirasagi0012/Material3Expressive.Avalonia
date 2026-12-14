@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.*
@@ -52,7 +53,7 @@ class NavigationDrawerCases {
             }
             host.draw()
             val frameGrid = FrameGrid(host)
-            fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
+            fun sample(id:String, image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
             fun times(vararg ts:Long) { ts.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
             fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { frameGrid.advanceTo(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
             fun input(t:Long,action:String,p:Offset) { frameGrid.advanceTo(t); host.input(action,p); host.draw() }
@@ -67,7 +68,15 @@ class NavigationDrawerCases {
                         scene.scope.launch { scene.state.animateTo(DrawerValue.Closed, spec) }
                     }
                     if(c.action=="custom-resize") mutate(129000,"resize",false) { scene.width=260.0 }
-                    times(144000,208000,304000,400000,576000,1408000,2208000)
+                    times(144000,208000,304000,400000)
+                    if (c.action == "custom-resize") {
+                        for (time in 416000L..672000L step 16000L) {
+                            frameGrid.advanceTo(time)
+                            if (time == 576000L) host.draw()
+                            sample("time-$time", image = time == 576000L)
+                        }
+                    } else times(576000)
+                    times(1408000,2208000)
                 }
                 "shape-change" -> {
                     mutate(1000,"shape-round",false) { scene.shapeName="round-percent" }; times(16000)
@@ -201,8 +210,24 @@ class NavigationDrawerCases {
             val visible=c.kind=="permanent" || sheet.coordinates?.let { state.currentOffset > -it.size.width.toFloat() } == true
             if(visible) {
                 points+=ProbePoint("sheet","sheet",null,geometry(sheet))
+                if (c.action == "custom-spring") {
+                    fun layer(id: String, node: Any) {
+                        val outer = checkNotNull(field(checkNotNull(field(node, "nodes")), "outerCoordinator"))
+                        val chain = generateSequence(outer) { field(it, "wrapped") }.toList()
+                        val scale = chain.mapNotNull { field(it, "layer") }
+                            .map { ownedGraphicsLayer(it).scaleX }.reduce(Float::times)
+                        val bounds = sheet.geometry(chain.last() as LayoutCoordinates).filter { it.name in listOf("box", "size") }
+                        points += ProbePoint(id, id, "sheet", bounds + number("scaleX", scale.toDouble(), "ratio",
+                            category = "motion", definition = "drawer.layer.scale-x"))
+                    }
+                    val surface = checkNotNull(field(checkNotNull(sheet.coordinates), "layoutNode"))
+                    layer("container", surface)
+                    layer("column", layoutChildren(surface).single())
+                }
                 if(!c.empty) {
-                    points+=ProbePoint("item","navigation-item","sheet",geometry(item)+listOf(flag("selected",selected,definition="drawer-item.selected"),flag("focused",focused,definition="drawer-item.focused"),number("clicks",clicks.toDouble(),"count",definition="drawer-item.clicks")))
+                    points+=ProbePoint("item","navigation-item","sheet",geometry(item)+listOf(flag("selected",selected,definition="drawer-item.selected"),flag("focused",focused,definition="drawer-item.focused"),number("clicks",clicks.toDouble(),"count",definition="drawer-item.clicks")) +
+                        if (c.action == "custom-resize") listOf(buttonStateLayer(checkNotNull(field(checkNotNull(item.coordinates), "layoutNode"))))
+                        else emptyList())
                     fun marker(id:String,p:Probe) {
                         val argb=checkNotNull(painted[id]).toArgb()
                         points+=ProbePoint(id,id,"item",geometry(p)+vector("color","color",listOf((argb ushr 16 and 255).toDouble(),(argb ushr 8 and 255).toDouble(),(argb and 255).toDouble(),(argb ushr 24).toDouble()),

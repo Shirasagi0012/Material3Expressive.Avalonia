@@ -88,7 +88,7 @@ public sealed class NavigationDrawerCases
         var scene = new Scene(host, config); host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         if (config.Action is "escape" or "keyboard") scene.Item.Focus(NavigationMethod.Tab);
         host.Draw();
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
+        void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));
         void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Mutate(long time, string id, Action action, bool sample = true) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); if (sample) Sample(id); }
         void Input(long time, string action, Point p) { host.AdvanceWithFrames(time); scene.Input(action, p); host.Draw(); }
@@ -104,7 +104,16 @@ public sealed class NavigationDrawerCases
                     Mutate(129000, "animate-close", () => { _ = scene.State.AnimateToAsync(DrawerValue.Closed, customSpec); });
                 if (config.Action == "custom-resize")
                     Mutate(129000, "resize", () => scene.Sheet.Width = 260, sample: false);
-                Times(144000, 208000, 304000, 400000, 576000, 1408000, 2208000);
+                Times(144000, 208000, 304000, 400000);
+                if (config.Action == "custom-resize")
+                    for (long time = 416000; time <= 672000; time += 16000)
+                    {
+                        host.AdvanceWithFrames(time);
+                        if (time == 576000) host.Draw();
+                        Sample($"time-{time}", image: time == 576000);
+                    }
+                else Times(576000);
+                Times(1408000, 2208000);
                 break;
             case "shape-change":
                 Mutate(1000, "shape-round", () => scene.SetShape("round-percent"), false); Times(16000);
@@ -235,11 +244,27 @@ public sealed class NavigationDrawerCases
             if (visible)
             {
                 points.Add(new("sheet", "sheet", null, Geometry(Sheet)));
+                if (_config.Action == "custom-spring")
+                {
+                    Control Part(string name) => Sheet.GetTemplateDescendants().OfType<Control>().Single(x => x.Name == name);
+                    foreach (var (id, element) in new[] { ("container", Part("PART_Layout")), ("column", Part("PART_Column")) })
+                    {
+                        var scale = ((ScaleTransform)element.RenderTransform!).ScaleX;
+                        points.Add(new(id, id, "sheet", [.. Geometry(element),
+                            Measurement.Numeric("scaleX", scale, "ratio", category: "motion", definition: "drawer.layer.scale-x")]));
+                    }
+                }
                 if (!_config.Empty)
                 {
-                    points.Add(new("item", "navigation-item", "sheet", [.. Geometry(Item), Measurement.Flag("selected", Item.IsSelected, definition: "drawer-item.selected"),
+                    var item = new List<Measurement>(Geometry(Item))
+                    {
+                        Measurement.Flag("selected", Item.IsSelected, definition: "drawer-item.selected"),
                         Measurement.Flag("focused", Item.IsFocused, definition: "drawer-item.focused"),
-                        Measurement.Numeric("clicks", _clicks, "count", definition: "drawer-item.clicks")]));
+                        Measurement.Numeric("clicks", _clicks, "count", definition: "drawer-item.clicks")
+                    };
+                    if (_config.Action == "custom-resize")
+                        item.Add(AvaloniaMeasurements.ButtonStateLayer(Item.GetTemplateDescendants().OfType<MaterialSurface>().Single()));
+                    points.Add(new("item", "navigation-item", "sheet", item.ToArray()));
                     void Marker(string id, Control c)
                     {
                         var color = ((ISolidColorBrush)TextElement.GetForeground(c)!).Color;
