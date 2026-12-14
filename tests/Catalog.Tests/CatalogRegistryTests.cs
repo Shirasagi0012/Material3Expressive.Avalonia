@@ -73,6 +73,35 @@ public sealed class CatalogRegistryTests
         }
     }
 
+    [Fact]
+    public void Component_index_links_each_component_to_its_own_guide_and_contract_once()
+    {
+        var root = SolutionRoot();
+        var components = Path.Combine(root.FullName, "src", "Material3Expressive", "Components");
+        var folders = Directory.GetDirectories(components);
+        var index = File.ReadAllLines(Path.Combine(root.FullName, "docs", "COMPONENTS.md"));
+        var rows = index.Where(line => line.Contains("../src/Material3Expressive/Components/", StringComparison.Ordinal))
+            .ToArray();
+        foreach (var folder in folders)
+        {
+            var name = Path.GetFileName(folder);
+            var path = $"../src/Material3Expressive/Components/{name}/";
+            Assert.True(File.Exists(Path.Combine(folder, "README.md")), $"{name}/README.md");
+            Assert.True(File.Exists(Path.Combine(folder, "INTERNALS.md")), $"{name}/INTERNALS.md");
+            var row = Assert.Single(rows, line => line.Contains($"({path}README.md)", StringComparison.Ordinal));
+            Assert.Contains($"({path}INTERNALS.md)", row);
+        }
+        Assert.Equal(folders.Length, rows.Length);
+    }
+
+    private static DirectoryInfo SolutionRoot()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "Material3Expressive.slnx")))
+            root = root.Parent ?? throw new DirectoryNotFoundException("Solution root not found.");
+        return root;
+    }
+
     public static IEnumerable<TheoryDataRow<string>> Entries =>
         new CatalogRegistry().Chapters
             .SelectMany(chapter => chapter.Groups)
@@ -83,10 +112,7 @@ public sealed class CatalogRegistryTests
     [MemberData(nameof(Entries))]
     public void Every_entry_loads_its_declared_page_and_documentation(string entryId)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(root.FullName, "Material3Expressive.slnx")))
-            root = root.Parent ?? throw new DirectoryNotFoundException("Solution root not found.");
-
+        var root = SolutionRoot();
         var environment = ((ControlCatalog.App)Application.Current!).Environment;
         var entry = Assert.IsType<CatalogNavEntry>(_registry.FindEntry(entryId));
         var page = _registry.GetPage(entry.PageId);

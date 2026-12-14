@@ -9,7 +9,7 @@
 | 控件 | 说明 |
 | --- | --- |
 | `ItemsControl` | Border + `PART_ItemsPresenter`，无默认画刷 |
-| `ListBox` / `ListBoxItem` | Material 列表外观，使用 Material ScrollViewer 和原生虚拟面板 |
+| [ListBox / ListBoxItem](../ListBox/README.md) | Material 列表外观，使用 Material ScrollViewer 和原生虚拟面板 |
 | `HeaderedContentControl` | Header/Content 两段，无默认画刷 |
 | `Label` | 单 ContentPresenter，`RecognizesAccessKey` |
 | `TransitioningContentControl` | 双 ContentPresenter，供原生过渡 |
@@ -61,10 +61,7 @@
 
 ## 原生列表
 
-可直接声明 `ListBoxItem`，也可通过 `ItemsSource` 和 `ItemTemplate` 绑定数据。
-Material 提供默认外观，选择、键盘导航、容器生成和回收由 Avalonia 管理。用有限的列表高度
-或 Grid 行高提供滚动视口。可通过 `Theme` 和 `ItemContainerTheme` 指定自定义主题。
-原生日期和时间选择器的滚轮行继续使用自己的命名主题、行高和选中配色。见[原生选择器](../DateTimePicker/README.md)。
+列表项、数据绑定、选择和虚拟化见 [ListBox / ListBoxItem](../ListBox/README.md)。
 
 `TreeView` 可直接嵌套 `TreeViewItem`，也可绑定 `ItemsSource` 并用 `TreeDataTemplate` 描述子节点。
 用 `Theme` 或 `ItemContainerTheme` 自定义节点外观。参见 ControlCatalog 的 Primitives → Folder Tree。
