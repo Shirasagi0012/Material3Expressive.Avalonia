@@ -2,7 +2,7 @@
 
 # VisualAnimationScope 与动画宿主集成设计草案
 
-状态：已实现；使用与迁移见 [VisualAnimationScope](../usage/visual-animation-scope.md)，验证范围见 [实施记录](../VISUAL_ANIMATION_SCOPE_IMPLEMENTATION.md)。
+状态：已实现；使用与迁移见 [VisualAnimationScope](../usage/migration-from-visual-animation-scope.md)，验证范围见 [实施记录](VISUAL_ANIMATION_SCOPE_IMPLEMENTATION.md)。
 
 日期：2026-09-30。
 

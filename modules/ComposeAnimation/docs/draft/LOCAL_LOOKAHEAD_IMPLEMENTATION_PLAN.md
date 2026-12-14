@@ -315,16 +315,16 @@ PendingHandoff 继续等待 capture 真正到达最终 Rect；检查 context ide
 
 ## 13. 源码依据
 
-- [当前 Root 协调器](../ComposeAnimation.Avalonia/Lookahead/LookaheadRoot.cs)
-- [当前 Scope 查找](../ComposeAnimation.Avalonia/Lookahead/LookaheadScope.cs)
-- [目标布局 Builder](../ComposeAnimation.Avalonia/Lookahead/LookaheadLayout.cs)
-- [完整约束与缓存](../ComposeAnimation.Avalonia/Lookahead/LookaheadMeasure.cs)
-- [实际放置 Frame](../ComposeAnimation.Avalonia/Lookahead/LookaheadPlacement.cs)
-- [Boundary 与原生内容失效](../ComposeAnimation.Avalonia/Lookahead/LookaheadBoundary.cs)
-- [AnimatedBounds](../ComposeAnimation.Avalonia/AnimatedBounds.cs)
-- [AnimatedContentSize 的普通与协议路径](../ComposeAnimation.Avalonia/AnimatedContentSize.cs)
-- [SharedBounds 重测接入](../ComposeAnimation.Avalonia/SharedTransition/SharedBoundsLookahead.cs)
-- [Shared 坐标转换](../ComposeAnimation.Avalonia/SharedTransition/SharedLayoutBounds.cs)
-- [现有 Boundary 测试](../ComposeAnimation.Test/LookaheadBoundaryTest.cs)
+- [当前 Root 协调器](../../ComposeAnimation.Avalonia/Lookahead/LookaheadRoot.cs)
+- [当前 Scope 查找](../../ComposeAnimation.Avalonia/Lookahead/LookaheadScope.cs)
+- [目标布局 Builder](../../ComposeAnimation.Avalonia/Lookahead/LookaheadLayout.cs)
+- [完整约束与缓存](../../ComposeAnimation.Avalonia/Lookahead/LookaheadMeasure.cs)
+- [实际放置 Frame](../../ComposeAnimation.Avalonia/Lookahead/LookaheadPlacement.cs)
+- [Boundary 与原生内容失效](../../ComposeAnimation.Avalonia/Lookahead/LookaheadBoundary.cs)
+- [AnimatedBounds](../../ComposeAnimation.Avalonia/AnimatedBounds.cs)
+- [AnimatedContentSize 的普通与协议路径](../../ComposeAnimation.Avalonia/AnimatedContentSize.cs)
+- [SharedBounds 重测接入](../../ComposeAnimation.Avalonia/SharedTransition/SharedBoundsLookahead.cs)
+- [Shared 坐标转换](../../ComposeAnimation.Avalonia/SharedTransition/SharedLayoutBounds.cs)
+- [现有 Boundary 测试](../../ComposeAnimation.Test/LookaheadBoundaryTest.cs)
 
 本机 Avalonia 对照：`D:/source/Avalonia/src/Avalonia.Base/AvaloniaProperty.cs` 的 inherits 参数；`StyledElement.cs` 的 InheritanceParent；`Avalonia.Controls/Decorator.cs` 的 ChildChanged；`Avalonia.Controls/Presenters/ContentPresenter.cs` 的继承父级接管与恢复；`Avalonia.Base/Layout/LayoutManager.cs` 的祖先优先 Measure/Arrange 调度。
