@@ -57,7 +57,7 @@ internal sealed partial class SecureTextPresenter : TextPresenter
     {
         var owner = TemplatedParent as IPasswordProjection;
         var outputField = TemplatedParent as StateTextField;
-        if (outputField?.OutputTransformation is null || PasswordChar != default && !RevealPassword) outputField = null;
+        if (outputField?.HasFormattedOutput != true || PasswordChar != default && !RevealPassword) outputField = null;
         // BasicTextField remembers the transformation by editing state. LineLimits
         // immediately changes layout and input, but is not itself a remember key.
         if (TemplatedParent is StateTextField field && (!ReferenceEquals(_projectionState, field.EditingState)

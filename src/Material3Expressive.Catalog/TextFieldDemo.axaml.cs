@@ -43,6 +43,19 @@ public partial class TextFieldDemo : Window
     }
 
     private TextFieldStateSnapshot? _savedDraft;
+    private void BoldDraft(object? sender, RoutedEventArgs e)
+    {
+        StateEditor.EditingState.Edit(buffer =>
+        {
+            if (!buffer.HasSelection) return;
+            var selection = buffer.Selection;
+            var start = System.Math.Min(selection.Start, selection.End);
+            var end = System.Math.Max(selection.Start, selection.End);
+            if (buffer.GetSpanStyles(selection).Any(span =>
+                span.Style.FontWeight == FontWeight.Bold && span.Range.Start <= start && span.Range.End >= end)) return;
+            buffer.AddStyle(new() { FontWeight = FontWeight.Bold }, start, end);
+        });
+    }
     private void SaveDraft(object? sender, RoutedEventArgs e)
     {
         _savedDraft = StateEditor.EditingState.Save();

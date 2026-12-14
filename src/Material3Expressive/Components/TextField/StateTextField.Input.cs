@@ -38,7 +38,7 @@ public partial class StateTextField
 
     private void ReplaceAsUser(int start, int end, string text, bool allowMerge = false)
     {
-        var buffer = new TextFieldBuffer(EditingState.Text, EditingState.Selection);
+        var buffer = new TextFieldBuffer(EditingState);
         buffer.Replace(start, end, text);
         buffer.Selection = new(start + text.Length, start + text.Length);
         CommitUserEdit(buffer, allowMerge: allowMerge);
@@ -58,7 +58,8 @@ public partial class StateTextField
     private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
     {
         using var edit = Edits.Begin();
-        InputTransformation?.TransformInput(buffer);
+        try { InputTransformation?.TransformInput(buffer); }
+        finally { buffer.FinishStyles(); }
         if (!edit.IsCurrent) return;
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
@@ -204,6 +205,10 @@ public partial class StateTextField
         {
             if (e.Property != TextProperty && e.Property != OutputTransformationProperty && e.Property != PasswordCharProperty &&
                 e.Property != RevealPasswordProperty && e.Property != SelectionStartProperty && e.Property != SelectionEndProperty) return;
+            RefreshValue();
+        }
+        internal void RefreshValue()
+        {
             var next = ReportedValue;
             if (_lastValue == next) return;
             var previous = _lastValue;

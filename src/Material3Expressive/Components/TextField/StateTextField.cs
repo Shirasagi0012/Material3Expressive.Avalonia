@@ -1,6 +1,7 @@
 // TextField(state) / OutlinedTextField(state): the Avalonia editor owns native input.
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
@@ -32,7 +33,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
             InvalidateOutput();
             SubscribeState();
             Edits.StateChanged();
-            this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
+            RefreshStyles();
             if (IsFocused)
                 RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
         }
@@ -69,8 +70,18 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
 
     void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
     {
-        if (sender == EditingState) Edits.StateChanged();
+        if (sender == EditingState)
+        {
+            Edits.StateChanged();
+            if (e.PropertyName == nameof(TextFieldState.TextStyles)) RefreshStyles();
+        }
         else if (sender == EditingState.UndoState) UpdateHistoryAvailability();
+    }
+
+    private void RefreshStyles()
+    {
+        this.FindDescendantOfType<SecureTextPresenter>()?.RefreshDisplay();
+        (ControlAutomationPeer.FromElement(this) as StateFieldPeer)?.RefreshValue();
     }
 
     private void ApplyState() => ApplyValue(EditingState.Text, EditingState.Selection);

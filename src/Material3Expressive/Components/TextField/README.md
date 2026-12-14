@@ -331,9 +331,40 @@ history.ClearHistory();
 
 连续输入和方向相同的连续删除可以合并。从一组首个操作起达到 5 秒、插入单独换行、剪切或粘贴会划分操作。程序化 `Edit` 的多处修改整体撤销。键盘的系统撤销与重做快捷键、具体 `StateTextField` 的 `Undo()/Redo()` 和 Catalog 的草稿按钮都使用该历史。通过静态类型为原生 `TextBox` 的引用直接调用它的非虚方法时会走 Avalonia 历史；应用共享状态时可直接调用 `EditingState.UndoState`。
 
+### 让多个字段共用字符样式（本轮授权）
+
+只希望当前字段着色时，继续用 `OutputTransformation`。需要把字重或前景保存到草稿时，在
+`Edit` 或普通字段的 `InputTransformation` 中使用相同的 `AddStyle`。
+
+```csharp
+var draft = new TextFieldState("Train itinerary");
+var bold = new TextFieldSpanStyle { FontWeight = FontWeight.Bold };
+draft.Edit(b => b.AddStyle(bold, 0, 5));
+editor.EditingState = preview.EditingState = draft;
+
+draft.Edit(b =>
+{
+    var title = b.GetSpanStyles(new(0, 5)).Single();
+    title.Expansion = TextFieldStyleExpansion.AtBoth;
+    b.Insert(0, "My ");
+});
+```
+
+`draft.TextStyles` 是按添加顺序排列的不可变快照。位置以 UTF-16 计，不包含结束位置。
+默认向末端扩展，也可以选择两端、起点或仅内部。可在回调内修改句柄的 `Range`、
+`Style` 和 `Expansion`，或用 `RemoveStyle` 删除一个区间。离开回调后需重新查询。
+过滤器调用 `RevertAllChanges()` 会一并撤回样式。带有效样式的格式化结果仍按原文复制和导出。
+
+撤销和重做按固定参考重放文字编辑。若替换已完全覆盖一段样式，撤销可还原文字，
+已移除的样式不会复原。需要完整返回之前的样式时使用草稿快照。
+Catalog 的 **Bold selection**、**Save draft** 和 **Restore saved draft** 可连用。
+
+旧版快照缺少 `TextStyles` 时仍可读取。降级前保留原快照副本，旧版重新写出会丢失该字段。
+原来的 `AddStyle(style, start, end)` 签名、快照构造和解构用法均保留。
+
 ### 保存和重建草稿
 
-`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
+`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、字符样式、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
 
 ```csharp
 var json = JsonSerializer.Serialize(draft.Save());

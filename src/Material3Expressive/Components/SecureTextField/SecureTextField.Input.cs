@@ -25,6 +25,9 @@ public partial class SecureTextField
     private bool TransformInput(TextFieldBuffer buffer)
     {
         var epoch = Edits.Revision;
+        // A password proposal carries text and selection only. Do not let a
+        // visual span change the observed edit range used by reveal-last-typed.
+        buffer.FinishStyles();
         InputTransformation!.TransformInput(buffer);
         return epoch == Edits.Revision;
     }

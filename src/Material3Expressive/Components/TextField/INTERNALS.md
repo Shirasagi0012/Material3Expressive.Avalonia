@@ -167,7 +167,7 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 
 ## 尚未实现与未经验证
 
-**尚未实现**　完整的软键盘配置、Compose semantics 和可保存的富文本标注仍有缺口。桌面单行键盘动作见下文。
+**尚未实现**　段落级排版和任意 Compose 标注没有一对一的 Avalonia 映射。项目字符样式的保存范围见下文。软键盘和辅助技术按 Avalonia 可用的平台接口接入，桌面单行键盘动作见下文。
 
 **已观察到但未消除的差异**
 
@@ -277,7 +277,25 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 ### 草稿快照
 
-TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManager.Saver 的暂存、撤销及重做操作。上游另存的可选富文本样式依赖尚未移植的样式缓冲区。单个操作序列化时间戳、索引、前后文本及选区；固定 TextUndoOperation.Saver 不写入 canMerge，恢复后取默认 true。Avalonia 在快照边界保留这一行为，也保留尚未 flush 的新分支与原有 redo 栈。Restore 先核验两个栈均可从暂存前的文本回放，随后才公开新状态。快照不保留平台输入法会话。
+TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManager.Saver 的暂存、撤销及重做操作。本轮接入字符样式缓冲区，保存区间、扩展策略、字重和 ARGB 前景。单个操作序列化时间戳、索引、前后文本及选区；固定 TextUndoOperation.Saver 不写入 canMerge，恢复后取默认 true。Avalonia 在快照边界保留这一行为，也保留尚未 flush 的新分支与原有 redo 栈。Restore 先核验两个栈均可从暂存前的文本回放，随后才公开新状态。快照不保留平台输入法会话。
+
+### 草稿字符样式（本轮授权）
+
+原入口只允许显示回调调用 `AddStyle`，以免把临时格式写入草稿。锁定两仓
+`ComposeFoundationFlags.isBasicTextFieldStyledTextEnabled` 均为 true。
+实际桌面制品允许 `TextFieldState.edit`、过滤器和输出转换添加样式。
+[缓冲区](TextFieldBuffer.Styles.cs)按 `TextStyleBuffer.replaceText` 先删除后插入，
+删除后坍缩的区间立即失效。使用编辑回调内的对象标识区分同一位置的重复样式。
+区间查询夹到文本内，反向选区按小端到大端求交，折叠查询包含左端。按添加顺序逐属性覆盖。
+输出转换复制已提交样式，缓存同时依赖原文、选区、样式快照与转换本身。原文不变的样式增删也刷新预览与自动化值。
+
+固定桌面 `abc` 给前两个字符加粗后有一个撤销项，撤销后再重做都只剩无样式的原文。
+`ABC` 给首字母加粗，在末端插入 `!` 后样式扩到 2，保存恢复后撤销和重做分别回到 1、2。
+整段替换为 `Q` 后再撤销只恢复 `A!BC`。固定 `TextUndoOperation` 只重放文字与选区，
+加样式按等长替换记录，移动、修改和移除句柄只更新样式，不额外制造文字记录。
+[事务与快照测试](../../../../tests/Material3Expressive.Tests/TextFieldDraftStyleTests.cs)
+和 `state-text-field.dynamic.styled-draft.{filled,outlined}` 分开核对草稿区间、呈现属性及真实图像。
+回退可移除草稿样式入口并保留原始快照供后续读取，旧输出转换仍独立生效。
 
 ### 状态字段的行数与换行显示
 
@@ -295,7 +313,7 @@ TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManag
 
 选区保留小数边界。光标按 `TextFieldSelectionState.calculateCursorRect` 计算物理笔宽、中心及布局边界。Core 的 `SkikoParagraph.getCursorRect` 把末行末尾且该行只有一个 UTF-16 单元也当作特殊行，用实际字体限制上下距离。没有可靠度量时保留原生行高。预编辑时仍按原生 IME 位置绘制。
 
-`TextFieldEditingPaintTests` 检查 1.5 与 4 倍缩放、跨行反向选区、画刷变化、闪烁和普通 TextBox。四个 `state-text-field.*.{filter,ime}.roboto` 的 48 个样本全部满足原容差，含可见光标。Core 系统字体与本地默认字体不同的旧样本仍保留。多语言回退、非 Windows 后端和真实的系统闪烁时序仍需对应环境验证。回退时连同模板画刷还原整批，应用可继续使用原生 TextBox。
+`TextFieldEditingPaintTests` 检查 1.5 与 4 倍缩放、跨行反向选区、画刷变化、闪烁和普通 TextBox。四个 `state-text-field.dynamic.*.{filter,ime}.roboto` 的 48 个样本全部满足原容差，含可见光标。Core 系统字体与本地默认字体不同的旧样本仍保留。多语言回退、非 Windows 后端和真实的系统闪烁时序仍需对应环境验证。回退时连同模板画刷还原整批，应用可继续使用原生 TextBox。
 
 ### 平台输入法选区
 
@@ -315,7 +333,7 @@ Home、End 及带 Shift 或文档修饰键的移动使用实际显示行或文�
 
 [共享呈现器](SecureTextPresenter.cs)在同一次布局中使用输出文字、位置映射与样式。[样式区间处理](SecureTextPresenter.Output.cs)负责叠加区间、输入法下划线、选区前景和字体回退。密码字段的揭示状态与遮挡规则见 [SecureTextField](../SecureTextField/INTERNALS.md)。
 
-固定两仓 `TextFieldBuffer.kt` 在当前输出字符串上表示样式区间，默认使用 `ExpandPolicy.AtEnd`。区间起点插入字符时整个区间后移，内部及终点插入时扩展；覆盖整个区间的替换先移除旧样式。纯样式变更可以进入 `Changes`，字符位置映射只记录实际编辑。保存的草稿、撤销和重做不携带样式，呈现器根据当前输出回调重建。缓存的字符串、区间及映射属于同一次回调的结果。
+固定两仓 `TextFieldBuffer.kt` 在当前输出字符串上表示样式区间，默认使用 `ExpandPolicy.AtEnd`。区间起点插入字符时整个区间后移，内部及终点插入时扩展；覆盖整个区间的替换先移除旧样式。纯样式变更可以进入 `Changes`，字符位置映射只记录实际编辑。只在输出回调内增加的样式不进入草稿或历史，呈现器根据当前草稿和输出回调重建。缓存的字符串、区间及映射属于同一次回调的结果。
 
 `TextFieldBuffer.AddStyle` 在显示文本的 UTF-16 区间叠加字重与纯色前景。关于导出原文的选择见[共享决定](../../../../docs/DECISIONS.md)。Filled、Outlined 与搜索输入使用同一份塑形后的布局绘图、定位光标与指针，密码遮蔽使用独立路径。
 

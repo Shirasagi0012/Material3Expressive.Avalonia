@@ -29,8 +29,8 @@ public sealed partial class StateTextFieldCases
             yield return new(style + ".ime", "Accepted and rejected selection changes through the platform input method", new(outlined, Ime: true));
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
-            yield return new(style + ".filter.roboto", "Chained input filter with the same font", new(outlined, Filter: true, Roboto: true));
-            yield return new(style + ".ime.roboto", "IME selection changes with the same font", new(outlined, Ime: true, Roboto: true));
+            yield return new("dynamic." + style + ".filter.roboto", "Chained input filter with the same font", new(outlined, Filter: true, Roboto: true));
+            yield return new("dynamic." + style + ".ime.roboto", "IME selection changes with the same font", new(outlined, Ime: true, Roboto: true));
         }
     }
 

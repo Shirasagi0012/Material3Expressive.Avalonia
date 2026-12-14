@@ -70,7 +70,7 @@ public partial class StateTextField
                 var range = new TextSelection(Math.Clamp(value.Start, 0, state.Text.Length),
                     Math.Clamp(value.End, 0, state.Text.Length));
                 if (range == state.Selection) return;
-                var buffer = new TextFieldBuffer(state.Text, state.Selection) { Selection = range };
+                var buffer = new TextFieldBuffer(state) { Selection = range };
                 var previous = Inner.Selection;
                 _settingSelection = true;
                 try { _owner.CommitUserEdit(buffer); }

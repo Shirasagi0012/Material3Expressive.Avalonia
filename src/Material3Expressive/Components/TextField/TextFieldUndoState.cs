@@ -45,7 +45,8 @@ public sealed class TextFieldUndoState : INotifyPropertyChanged
     {
         static TextFieldHistoryEntry Saved(TextFieldHistoryEntry edit) => edit with { CanMerge = true };
         return new(_owner.Text, _owner.Selection, _staging is null ? null : Saved(_staging),
-            _undo.Select(Saved).ToImmutableArray(), _redo.Reverse().Select(Saved).ToImmutableArray());
+            _undo.Select(Saved).ToImmutableArray(), _redo.Reverse().Select(Saved).ToImmutableArray())
+            { TextStyles = _owner.TextStyles };
     }
 
     internal void Restore(TextFieldStateSnapshot snapshot)
@@ -138,8 +139,11 @@ public sealed class TextFieldUndoState : INotifyPropertyChanged
 
     private void Apply(int index, int removed, string inserted, TextSelection selection)
     {
-        var text = _owner.Text.Remove(index, removed).Insert(index, inserted);
-        _owner.Publish(text, new(Math.Clamp(selection.Start, 0, text.Length), Math.Clamp(selection.End, 0, text.Length)));
+        // TextUndoOperation replays a replacement. Surviving spans follow its boundaries.
+        var buffer = new TextFieldBuffer(_owner);
+        buffer.Replace(index, index + removed, inserted);
+        buffer.Selection = new(Math.Clamp(selection.Start, 0, buffer.Length), Math.Clamp(selection.End, 0, buffer.Length));
+        _owner.Commit(buffer, allowMerge: false, recordHistory: false);
     }
 
     private void Flush()

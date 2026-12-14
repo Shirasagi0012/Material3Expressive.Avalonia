@@ -99,12 +99,8 @@ public partial class SecureTextField : IWeakEventSubscriber<PropertyChangedEvent
         if (Edits.IsEditing || _editingState is not { } state) return;
         var text = Text ?? string.Empty;
         var range = new TextSelection(SelectionStart, SelectionEnd);
-        if (!IsUndoEnabled && text != state.Text)
-        {
-            state.UndoState.ClearHistory();
-            state.Publish(text, range);
-        }
-        else state.CommitNativeValue(text, range, allowMerge);
+        if (!IsUndoEnabled && text != state.Text) state.UndoState.ClearHistory();
+        state.CommitNativeValue(text, range, allowMerge, recordHistory: IsUndoEnabled);
     }
 
     // TextBox emits changes to text, caret and both endpoints within a single

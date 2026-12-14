@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.Offset
@@ -20,15 +21,19 @@ import androidx.compose.ui.unit.*
 import java.awt.datatransfer.DataFlavor
 import kotlinx.serialization.Serializable
 
-@Serializable data class StyledOutputConfig(val kind: String, val cluster: String? = null)
+@Serializable data class StyledOutputConfig(val kind: String, val cluster: String? = null, val draft: Boolean = false)
 
 internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
     val c = writer.readConfig<StyledOutputConfig>()
-    val state = TextFieldState("ABC123")
+    var state by mutableStateOf(TextFieldState("ABC123"))
     val requester = FocusRequester()
     val probe = Probe()
     val red = Color(0xFFB52438)
     val blue = Color(0xFF12638B)
+    val input = if (!c.draft) null else InputTransformation {
+        if (asCharSequence().last() == '!') revertAllChanges()
+        else if (asCharSequence().last() == 'x') addStyle(SpanStyle(color = blue), length - 1, length)
+    }
     val booking = OutputTransformation {
         if (length > 3) {
             addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = red), 3, length)
@@ -55,9 +60,9 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
                             "search" -> SearchBarDefaults.InputField(state, rememberSearchBarState(), {}, modifier,
                                 textStyle = style, outputTransformation = output,
                                 colors = SearchBarDefaults.inputFieldColors(cursorColor = Color.Transparent))
-                            "outlined" -> OutlinedTextField(state, modifier, textStyle = style, outputTransformation = output,
+                            "outlined" -> OutlinedTextField(state, modifier, inputTransformation = input, textStyle = style, outputTransformation = output,
                                 lineLimits = TextFieldLineLimits.SingleLine, colors = OutlinedTextFieldDefaults.colors(cursorColor = Color.Transparent))
-                            else -> TextField(state, modifier, textStyle = style, outputTransformation = output,
+                            else -> TextField(state, modifier, inputTransformation = input, textStyle = style, outputTransformation = output,
                                 lineLimits = TextFieldLineLimits.SingleLine, colors = TextFieldDefaults.colors(cursorColor = Color.Transparent))
                         }
                     }
@@ -93,8 +98,42 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
             )
             if (c.cluster != null) readings.add(text("codeUnits", state.text.toString().toCharArray()
                 .joinToString(" ") { it.code.toString(16).padStart(4, '0') }, "text", "editor.utf16-units"))
+            if (c.draft) {
+                val spans = state.textStyles.getSpanStyles(TextRange(0, state.text.length))
+                readings += text("spans", spans.joinToString("|") { "${it.start}..${it.end}" }, "text", "editor.style-ranges")
+                readings += flag("canUndo", state.undoState.canUndo)
+                readings += flag("canRedo", state.undoState.canRedo)
+            }
             if (copied != null) readings.add(text("clipboard", copied, "text", "clipboard.plain-text"))
             writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", "editor", null, readings))))
+        }
+        if (c.draft) {
+            val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+            for (frame in 0..24) {
+                val time = frame * 16000L
+                host.advanceTo(time)
+                when (frame) {
+                    2 -> state.edit {
+                        addStyle(SpanStyle(fontWeight = FontWeight.Bold), TextRange(0, 3), ExpandPolicy.AtBoth)
+                        addStyle(SpanStyle(color = red), 1, 5)
+                    }
+                    4, 12 -> {
+                        val saved = with(TextFieldState.Saver) { checkNotNull(scope.save(state)) }
+                        state = checkNotNull(TextFieldState.Saver.restore(saved))
+                    }
+                    6 -> state.edit { insert(0, "A"); placeCursorAtEnd() }
+                    8 -> requester.requestFocus()
+                    10 -> host.typeCharacter('x')
+                    14 -> host.typeCharacter('!')
+                    16 -> state.undoState.undo()
+                    18 -> state.undoState.redo()
+                    20 -> state.edit { removeStyle(getSpanStyles(TextRange(0, length)).first()) }
+                    22 -> output = booking
+                    24 -> state.edit { replace(2, 4, "W") }
+                }
+                if (frame % 2 == 0) sample("frame-$frame", time) else host.frame(time)
+            }
+            return
         }
         if (c.cluster != null) {
             val original = if (c.cluster == "marks") "Ae\u0301\u0308B" else "A😀B"
@@ -140,9 +179,7 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
         host.scheduler.runCurrent()
         sample("copy", 48000, checkNotNull(entry?.asAwtTransferable?.getTransferData(DataFlavor.stringFlavor) as? String))
         host.advanceTo(64000)
-        val key = java.awt.event.KeyEvent(java.awt.Canvas(), java.awt.event.KeyEvent.KEY_TYPED,
-            1064, 0, java.awt.event.KeyEvent.VK_UNDEFINED, 'X')
-        host.scene.sendKeyEvent(KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = 'X'.code, nativeEvent = key))
+        host.typeCharacter('X')
         sample("typed-replacement", 64000)
         host.advanceTo(80000)
         output = null

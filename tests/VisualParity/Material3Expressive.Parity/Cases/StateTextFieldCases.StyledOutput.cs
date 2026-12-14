@@ -12,7 +12,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StyledOutputConfig(string Kind, string? Cluster = null);
+public sealed record StyledOutputConfig(string Kind, string? Cluster = null, bool Draft = false);
 
 public sealed partial class StateTextFieldCases
 {
@@ -21,6 +21,8 @@ public sealed partial class StateTextFieldCases
         foreach (var kind in new[] { "filled", "outlined", "search" })
         {
             yield return new("styled-output." + kind, "Styled booking code, directed selection, overlapping styles and Unicode", new(kind));
+            if (kind != "search")
+                yield return new($"dynamic.styled-draft.{kind}", "Persisted spans, filtered input, undo and overlaid formatting", new(kind, Draft: true));
             if (kind == "outlined") continue;
             foreach (var cluster in new[] { "high", "low", "marks" })
                 yield return new($"cluster-edit.{kind}.{cluster}", "Click and delete across a styled Unicode cluster", new(kind, cluster));
@@ -53,14 +55,18 @@ public sealed partial class StateTextFieldCases
         editor.CaretBrush = Brushes.Transparent;
         var red = Color.Parse("#B52438");
         var blue = Color.Parse("#12638B");
+        if (c.Draft) editor.InputTransformation = new(b =>
+        {
+            if (b[b.Length - 1] == '!') b.RevertAllChanges();
+            else if (b[b.Length - 1] == 'x') b.AddStyle(new() { Foreground = blue }, b.Length - 1, b.Length);
+        });
         host.Mount(new Grid { Background = Brushes.White, Children = { editor } });
 
         void Sample(string id, long time, string? clipboard = null)
         {
             host.Frame(time);
             var presenter = editor.FindDescendantOfType<SecureTextPresenter>()!;
-            // Without a formatter the presenter uses Avalonia's native text layout directly.
-            var display = editor.OutputTransformation is null ? presenter.Text! : presenter.DisplayedText;
+            var display = editor.HasFormattedOutput ? presenter.DisplayedText : presenter.Text!;
             var line = presenter.TextLayout.TextLines.Single();
             var styles = new List<string>();
             foreach (var run in line.TextRuns)
@@ -85,6 +91,12 @@ public sealed partial class StateTextFieldCases
             // Preserve isolated surrogate values even when a JSON encoder replaces them.
             if (c.Cluster is not null)
                 fields.Add(Measurement.Text("codeUnits", string.Join(" ", state.Text.Select(ch => $"{(int)ch:x4}")), "text", "editor.utf16-units"));
+            if (c.Draft)
+            {
+                fields.Add(Measurement.Text("spans", string.Join("|", state.TextStyles.Select(s => $"{s.Start}..{s.End}")), "text", "editor.style-ranges"));
+                fields.Add(Measurement.Flag("canUndo", state.UndoState.CanUndo));
+                fields.Add(Measurement.Flag("canRedo", state.UndoState.CanRedo));
+            }
             if (clipboard is not null) fields.Add(Measurement.Text("clipboard", clipboard, "text", "clipboard.plain-text"));
             writer.Submit(host.Snapshot(id, id, [new ProbePoint("field", "editor", null, fields.ToArray())]));
         }
@@ -131,6 +143,40 @@ public sealed partial class StateTextFieldCases
             if (buffer.Length <= 3) return;
             buffer.AddStyle(new() { FontWeight = FontWeight.Bold, Foreground = red }, 3, buffer.Length);
             buffer.Insert(3, "-");
+        }
+        if (c.Draft)
+        {
+            for (var frame = 0; frame <= 24; ++frame)
+            {
+                var time = frame * 16000L;
+                host.AdvanceTo(time);
+                switch (frame)
+                {
+                    case 2:
+                        state.Edit(b =>
+                        {
+                            b.AddStyle(new() { FontWeight = FontWeight.Bold }, new(0, 3), TextFieldStyleExpansion.AtBoth);
+                            b.AddStyle(new() { Foreground = red }, 1, 5);
+                        });
+                        break;
+                    case 4: case 12:
+                        var json = System.Text.Json.JsonSerializer.Serialize(state.Save());
+                        editor.EditingState = state = TextFieldState.Restore(System.Text.Json.JsonSerializer.Deserialize<TextFieldStateSnapshot>(json)!);
+                        break;
+                    case 6: state.Edit(b => { b.Insert(0, "A"); b.PlaceCursorAtEnd(); }); break;
+                    case 8: editor.Focus(); break;
+                    case 10: host.Window.KeyTextInput("x"); break;
+                    case 14: host.Window.KeyTextInput("!"); break;
+                    case 16: state.UndoState.Undo(); break;
+                    case 18: state.UndoState.Redo(); break;
+                    case 20: state.Edit(b => b.RemoveStyle(b.GetSpanStyles(new(0, b.Length)).First())); break;
+                    case 22: editor.OutputTransformation = Booking; break;
+                    case 24: state.Edit(b => b.Replace(2, 4, "W")); break;
+                }
+                if (frame % 2 == 0) Sample($"frame-{frame}", time);
+                else host.Frame(time);
+            }
+            return;
         }
         Sample("plain-code", 0);
         host.AdvanceTo(16000);
