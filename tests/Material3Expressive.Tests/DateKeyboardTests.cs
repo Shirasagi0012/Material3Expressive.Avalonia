@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.TestSupport;
 using Xunit;
 using DatePicker=Material3Expressive.Components.DatePicker;
 
@@ -252,6 +253,48 @@ public class DateKeyboardTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
             }
+        }
+    }
+
+    [AvaloniaFact]
+    public void YearRelocationRemeasuresAgainAfterDiscardingTheFirstLine()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker
+        {
+            MinYear = 1900, MaxYear = 2099, Width = 360,
+            DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US")
+        };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(menu)).Invoke();
+            for (var frame = 0; frame < 40; frame++) Advance();
+            var grid = picker.GetVisualDescendants().OfType<DateYearGrid>().Single();
+            var cell = grid.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, 2039));
+            Assert.True(cell.Focus());
+            for (var frame = 0; frame < 32; frame++) Advance();
+            Assert.Equal(298, cell.TranslatePoint(default, grid)!.Value.Y);
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            // Fixed Core, date-year-grid.focus.motion, move-6 at 4 physical pixels per DIP.
+            double[] expected = [298, 291.25, 279, 268.25, 259, 253, 250, 248, 246.75, 246.25];
+            foreach (var y in expected)
+            {
+                Advance();
+                Assert.Equal(y, cell.TranslatePoint(default, grid)!.Value.Y);
+            }
+        }
+        finally { window.Close(); }
+
+        void Advance()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
         }
     }
 

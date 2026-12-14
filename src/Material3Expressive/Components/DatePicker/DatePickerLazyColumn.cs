@@ -39,7 +39,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     private Rect? _bringRect;
     private bool _bringing;
     private Control? _focusedChild;
-    private bool _lastScrollRemeasured;
+    private bool _lastScrollRemeasured, _remeasureNeeded;
     private float Density => (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
 
     internal int FirstVisibleIndex => _index;
@@ -87,6 +87,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         if (_notifying) return;
         StopInput();
         _index = Math.Clamp(index, 0, _count - 1); _offset = 0; _pending = 0;
+        _remeasureNeeded = false;
         if (_viewport > 0) LayoutItems();
         InvalidateMeasure(); Notify();
     }
@@ -219,8 +220,13 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         var sameVisible = requested > 0
             ? Math.Min(firstHeight - _offset, lastBottom - _viewport) > requested
             : Math.Min(_offset, _viewport - lastTop) > -requested;
-        _lastScrollRemeasured = !sameFirst || !sameVisible;
+        _lastScrollRemeasured = _remeasureNeeded || !sameFirst || !sameVisible;
+        var oldFirst = _index;
         _pending -= MovePixels(requested);
+        // LazyListMeasure and LazyGridMeasure set remeasureNeeded if the pass
+        // measured a line it then discarded. Forward skips the old first line.
+        // Backward premeasures through oldFirst - 1 and may drop its trailing lines.
+        _remeasureNeeded = _index > oldFirst || _lastVisible < oldFirst - 1;
         InvalidateMeasure(); Notify();
         if (MathF.Abs(_pending) <= .5f) return delta;
         var result = delta - _pending; _pending = 0;
@@ -240,6 +246,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
         if (!double.IsFinite(availableSize.Height))
             throw new InvalidOperationException("A scrollable calendar requires a bounded height. Set Height or place it in a bounded Grid row.");
         _viewport = MathUtils.DipToPx(availableSize.Height, Density);
+        if (_viewport != _arrangedViewport) _remeasureNeeded = false;
         MovePixels(0);
         var width = _realized.Values.Max(child => child.DesiredSize.Width);
         return new Size(width, _viewport / Density);
