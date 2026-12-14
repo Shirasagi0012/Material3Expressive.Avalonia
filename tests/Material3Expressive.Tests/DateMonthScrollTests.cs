@@ -20,6 +20,37 @@ namespace Material3Expressive.Tests;
 public class DateMonthScrollTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PartiallyVisibleMonthsShareTheViewportInsetWithTheWeekdays(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var (window, picker, strip) = Show(rtl);
+        try
+        {
+            picker.Width = 360;
+            Flush(window);
+            strip.Consume(120);
+            Flush(window);
+            Assert.Equal(2, strip.Children.Count);
+            var weekdays = picker.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>()
+                .Single(grid => grid.Columns == 7);
+            Check(336);
+            picker.Resources[Tokens.MaterialTokens.Comp.DatePickerModal.CalendarHorizontalPadding] = new Thickness(8, 0);
+            Flush(window);
+            Check(344);
+
+            void Check(double width)
+            {
+                Assert.Equal(width, weekdays.Bounds.Width);
+                Assert.Equal(width, strip.Bounds.Width);
+                Assert.All(strip.Children, page => Assert.Equal(width, page.Bounds.Width));
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false, 1)]
     [InlineData(true, false, 1)]
     [InlineData(false, true, 1)]

@@ -216,7 +216,6 @@ internal sealed class DateMonthStrip : Panel
             if (!_realized.ContainsKey(index))
             {
                 var month = _create(_first.AddMonths(index));
-                month.Margin = default; // Padding belongs to the viewport, as in HorizontalMonthsList.
                 _realized.Add(index, month); Children.Add(month);
             }
         foreach (var child in Children) child.Measure(availableSize);

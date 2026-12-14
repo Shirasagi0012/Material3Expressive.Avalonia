@@ -615,7 +615,9 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             range ? null : () => _nextMonth?.Focus(NavigationMethod.Tab, KeyModifiers.Shift),
             range ? null : () => _monthStrip?.IsScrollInProgress == true,
             date => FormatDate(date, true) ?? "");
-        BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
+        // HorizontalMonthsList owns the inset on its viewport. Only range
+        // months in the vertical list need a margin on each page.
+        if (range) BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         panel.UpdateSelection(Selection);
         _months.RemoveAll(reference => !reference.TryGetTarget(out _));
         _months.Add(new WeakReference<DateMonthPanel>(panel));
