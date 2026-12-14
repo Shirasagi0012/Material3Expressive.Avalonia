@@ -220,8 +220,8 @@ internal partial class ServerInteractionTracker : IDisposable
                 continue;
             // Native snap retargeting still competes with a participant's live range.
             if (HasScrollParticipant && request is UpdateInertiaRestingPositionRequest ||
-                !CanZoom && request is TryUpdateScaleRequest or AddScaleVelocityRequest or
-                    StartAnimationRequest { ScaleCenterPoint: not null })
+                request is (TryUpdateScaleRequest or AddScaleVelocityRequest or
+                    StartAnimationRequest { ScaleCenterPoint: not null }) && !CanZoom)
             {
                 NotifyRequestIgnored(((InteractionTrackerRequest)request).RequestId);
                 continue;
@@ -296,7 +296,7 @@ internal partial class ServerInteractionTracker : IDisposable
                 case StartInertiaRequest startInertiaRequest:
                     _participantFrameClock?.Stop();
                     // Measure the pinch at release. A vertical pre-fling may resume on a later tick.
-                    double? scaleVelocity = CanZoom && startInertiaRequest.IncludeScaleVelocity && State is InteractingState interacting
+                    double? scaleVelocity = startInertiaRequest.IncludeScaleVelocity && CanZoom && State is InteractingState interacting
                         ? interacting.GetScaleReleaseVelocity() : null;
                     if (BeginScrollRelease(startInertiaRequest.RequestId, startInertiaRequest.LinearVelocity,
                             startInertia: true, scaleVelocity: scaleVelocity)) break;

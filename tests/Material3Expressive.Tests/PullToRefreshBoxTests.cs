@@ -188,8 +188,9 @@ public class PullToRefreshBoxTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ScaffoldAppBarAndPullShareThePhysicalViewport()
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public void ScaffoldAppBarAndPullShareThePhysicalViewport(bool zoom)
     {
         using var clock = new MotionTestClockScope();
         var viewer = Viewer();
@@ -209,6 +210,20 @@ public class PullToRefreshBoxTests
         try
         {
             Assert.True(box.IsScrollConnected);
+            if (zoom)
+            {
+                var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+                presenter.IsZoomEnabled = true;
+                var point = viewer.TranslatePoint(new Point(60, 80), window)!.Value;
+                window.MouseWheel(point, new Vector(0, 1), RawInputModifiers.Control);
+                Render(window);
+                Assert.True(presenter.ZoomFactor > 1);
+                Assert.True(viewer.Offset.Y > 0);
+                Assert.Equal(0, topState.HeightOffset);
+                Assert.Equal(0, box.ActualState.DistanceFraction);
+                viewer.Offset = default;
+                Render(window);
+            }
             var start = viewer.TranslatePoint(new Point(60, 160), window)!.Value.Y;
             touch.Send(100, RawPointerEventType.TouchBegin, new(60, start));
             touch.Send(108, RawPointerEventType.TouchUpdate, new(60, start - 12));

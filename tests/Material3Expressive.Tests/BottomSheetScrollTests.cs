@@ -140,8 +140,9 @@ public class BottomSheetScrollTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void SheetAndRefreshShareTheViewportInNestedOrder()
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public void SheetAndRefreshShareTheViewportInNestedOrder(bool zoom)
     {
         using var clock = new MotionTestClockScope();
         var viewer = Viewer();
@@ -154,6 +155,15 @@ public class BottomSheetScrollTests
         {
             clock.SendFrame(TimeSpan.Zero); Render(window);
             Assert.True(sheet.IsScrollConnected); Assert.True(refresh.IsScrollConnected);
+            if (zoom)
+            {
+                var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+                presenter.ZoomTo(1.5, new Point(0, 0), isAnimated: false);
+                Render(window);
+                Assert.Equal(1.5, presenter.ZoomFactor);
+                Assert.Equal(240, sheet.State.CurrentOffset);
+                Assert.Equal(0, refresh.ActualState.DistanceFraction);
+            }
             touch.Send(100, RawPointerEventType.TouchBegin, new(60, 350));
             touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 400)); Render(window);
             Assert.Equal(240, sheet.State.CurrentOffset); Assert.Equal(0, viewer.Offset.Y);

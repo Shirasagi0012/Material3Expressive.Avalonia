@@ -286,7 +286,8 @@ if (viewer.Presenter is SmoothScroll.Avalonia.Controls.ScrollViewerPresenter pre
 ```
 
 缩放只移动正文，应用栏仍按实际滚动量折叠。Ctrl 加滚轮或双指缩放遵从呈现器的手势映射。
-同一视口上的参与者都支持时才可用。要恢复原来固定比例的使用方式，先缩回 1，再关闭
+同一视口上的参与者都支持时才可用。内置的下拉刷新、底部面板和浮动工具栏可以共同使用。
+仅需调整正文比例时可直接调用 `ZoomTo`，`IsZoomEnabled` 只控制用户手势。要恢复原来固定比例的使用方式，先缩回 1，再关闭
 `IsZoomEnabled` 并移除程序缩放调用。纵向越界回弹仍由物理滚动协议限定。
 
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。

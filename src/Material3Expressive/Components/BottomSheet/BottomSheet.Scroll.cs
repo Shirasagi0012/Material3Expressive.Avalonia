@@ -70,6 +70,7 @@ internal sealed class BottomSheetScrollParticipant : IScrollMovementParticipant
 
     internal void Configure(SheetScrollConfiguration configuration) => _configuration = configuration;
     internal void SetOffset(float offset, long generation) { _offset = offset; _generation = generation; }
+    public bool SupportsZoom => true;
     public double PreScroll(in ScrollMovementContext context) => context.Delta > 0 ? Consume(in context) : 0;
     public double PostScroll(in ScrollMovementContext context, double selfConsumed) => Consume(in context);
     private double Consume(in ScrollMovementContext context)
