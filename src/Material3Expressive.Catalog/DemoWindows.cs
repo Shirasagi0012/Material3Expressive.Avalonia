@@ -77,6 +77,9 @@ internal static class DemoWindows
                 if (option is not null && Array.IndexOf(args, option) >= 0)
                     return create();
         }
-        return new MainWindow();
+        var window = new MainWindow();
+        if (args?.Contains("--trace-rail-layout", StringComparer.Ordinal) == true)
+            window.EnableRailTracing();
+        return window;
     }
 }

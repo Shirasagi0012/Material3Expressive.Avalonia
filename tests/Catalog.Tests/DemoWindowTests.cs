@@ -15,6 +15,8 @@ public sealed class DemoWindowTests
         Check(["--carousel", "--unknown", "--app-bars"], typeof(AppBarDemo));
         Check(["--bottom-sheet-scaffold", "--modal-bottom-sheet"], typeof(ModalBottomSheetDemo));
         Check(["--SEARCH-GAP"], typeof(MainWindow));
+        Check(["--trace-rail-layout"], typeof(MainWindow));
+        Check(["--trace-rail-layout", "--carousel"], typeof(CarouselDemo));
         Check(null, typeof(MainWindow));
 
         static void Check(string[]? args, Type expected)

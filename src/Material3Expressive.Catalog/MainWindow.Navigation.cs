@@ -8,13 +8,14 @@ namespace Material3Expressive.Catalog;
 
 public partial class MainWindow
 {
-    private static readonly bool TraceWideRailLayout = false;
-
-    private void InitializeRailDiagnostics()
+    internal void EnableRailTracing()
     {
-        if (!TraceWideRailLayout) return;
-        var trace = new RailLayoutTrace(this, DemoWideNavigationRail, DemoNavigationRail, DemoHiddenModalRail);
-        Closed += (_, _) => trace.Dispose();
+        var traces = new WideNavigationRail[] { DemoWideNavigationRail, DemoNavigationRail, DemoHiddenModalRail }
+            .Select(rail => new RailLayoutTrace(this, rail)).ToArray();
+        Closed += (_, _) =>
+        {
+            foreach (var trace in traces) trace.Dispose();
+        };
     }
 
     private void OnCustomRailArrangement(object? sender, RoutedEventArgs e)

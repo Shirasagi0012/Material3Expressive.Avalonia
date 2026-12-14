@@ -17,41 +17,54 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
 
-// Temporary diagnostics for the native Catalog. Only observes the existing layout
+// Opt-in diagnostics for the native Catalog. Only observes the existing layout
 // and animation values; it never sends frames, invalidates layout or changes sizing.
 internal sealed class RailLayoutTrace : IDisposable
 {
     private readonly Window _window;
-    private readonly WideNavigationRail[] _rails;
+    private readonly WideNavigationRail _rail;
+    private readonly string _directory;
+    private IWideNavigationRailState _state;
     private readonly Stopwatch _time = new();
     private readonly List<object> _samples = [];
     private readonly DispatcherTimer _finishTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly Dictionary<(Type Type, string Name), FieldInfo> _fields = [];
-    private WideNavigationRail? _activeRail;
     private double _lastMotionMs;
     private int _pass;
     private string? _path;
 
-    internal RailLayoutTrace(Window window, params WideNavigationRail[] rails)
+    internal RailLayoutTrace(Window window, WideNavigationRail rail, string? directory = null)
     {
         _window = window;
-        _rails = rails;
-        _window.LayoutUpdated += OnLayoutUpdated;
-        foreach (var rail in rails) rail.State.PropertyChanged += OnStateChanged;
+        _directory = directory ?? Path.Combine(Path.GetTempPath(), "Material3Expressive", "rail-layout-traces");
+        _rail = rail;
+        _state = rail.State;
+        _state.PropertyChanged += OnStateChanged;
+        _rail.PropertyChanged += OnRailChanged;
         _finishTimer.Tick += OnFinishTimer;
+    }
+
+    private void OnRailChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property != WideNavigationRail.StateProperty || ReferenceEquals(_state, _rail.State)) return;
+        if (_time.IsRunning) Flush("state-replaced");
+        _state.PropertyChanged -= OnStateChanged;
+        _state = _rail.State;
+        _state.PropertyChanged += OnStateChanged;
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (null or "" or nameof(IWideNavigationRailState.TargetValue))) return;
-        var rail = _rails.First(r => ReferenceEquals(r.State, sender));
-        if (_activeRail is not null) Flush("interrupted-by-new-target");
-        _activeRail = rail;
+        if (!ReferenceEquals(_state, sender)) return;
+        if (_time.IsRunning) Flush("interrupted-by-new-target");
+        var rail = _rail;
+        _window.LayoutUpdated += OnLayoutUpdated;
         _pass = 0;
         _lastMotionMs = 0;
         _time.Restart();
-        var folder = Path.Combine(Path.GetTempPath(), "Material3Expressive", "rail-layout-traces");
-        _path = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}Z-{rail.Name}-{rail.State.TargetValue}-{Guid.NewGuid():N}.jsonl");
+        var fileName = $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}Z-{rail.Name}-{rail.State.TargetValue}-{Guid.NewGuid():N}.jsonl";
+        _path = Path.Combine(_directory, fileName);
         _samples.Add(new
         {
             kind = "start", rail = rail.Name, target = rail.State.TargetValue.ToString(),
@@ -67,12 +80,12 @@ internal sealed class RailLayoutTrace : IDisposable
 
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_activeRail is not null) Capture("layout-updated");
+        if (_time.IsRunning) Capture("layout-updated");
     }
 
     private void Capture(string stage)
     {
-        var rail = _activeRail!;
+        var rail = _rail;
         var scale = _window.RenderScaling;
         var items = rail.Items.OfType<WideNavigationRailItem>().Select((item, index) =>
         {
@@ -142,7 +155,8 @@ internal sealed class RailLayoutTrace : IDisposable
 
     private void OnFinishTimer(object? sender, EventArgs e)
     {
-        if (_activeRail is not { } rail) return;
+        if (!_time.IsRunning) return;
+        var rail = _rail;
         var now = _time.Elapsed.TotalMilliseconds;
         var moving = rail.State.IsAnimating;
         if (rail is ModalWideNavigationRail modal)
@@ -194,7 +208,7 @@ internal sealed class RailLayoutTrace : IDisposable
         _samples.Add(new { kind = "end", reason, tMs = _time.Elapsed.TotalMilliseconds, samples = _pass });
         var lines = _samples.Select(sample => JsonSerializer.Serialize(sample)).ToArray();
         _samples.Clear();
-        _activeRail = null;
+        _window.LayoutUpdated -= OnLayoutUpdated;
         _time.Stop();
         foreach (var line in lines) Debug.WriteLine($"RailTrace {line}");
         try
@@ -217,10 +231,9 @@ internal sealed class RailLayoutTrace : IDisposable
 
     public void Dispose()
     {
-        _window.LayoutUpdated -= OnLayoutUpdated;
-        foreach (var rail in _rails) rail.State.PropertyChanged -= OnStateChanged;
+        _rail.PropertyChanged -= OnRailChanged;
+        _state.PropertyChanged -= OnStateChanged;
         _finishTimer.Tick -= OnFinishTimer;
-        _finishTimer.Stop();
-        if (_activeRail is not null) Flush("window-closed");
+        if (_time.IsRunning) Flush("window-closed");
     }
 }

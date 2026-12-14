@@ -8,6 +8,5 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DemoLinks.Children.AddRange(DemoWindows.Buttons(this));
-        InitializeRailDiagnostics();
     }
 }

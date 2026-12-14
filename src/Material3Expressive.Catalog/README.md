@@ -30,6 +30,9 @@
 Catalog 是不打包的可执行项目。原先用于编译 XAML 的 `MainWindow.CaptionPresetSizes` 移到 `TextSamples.CaptionPresetSizes`，
 仓内仅该示例引用，使用控件库的程序不需要更改。回退时把该组元素、资源和事件一起放回窗口，更新名称查找起点和静态引用。
 
+主页的 [导航栏布局诊断](../Material3Expressive/Components/WideNavigationRail/INTERNALS.md#跟踪诊断入口)
+通过 `--trace-rail-layout` 显式启用，默认关闭。
+
 ## 独立窗口（本轮授权）
 
 [DemoWindows.Entries](DemoWindows.cs) 每行给出按钮标题、可选启动参数和构造函数。添加窗口只需在此添加一行。
