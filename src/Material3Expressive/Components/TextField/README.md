@@ -89,6 +89,11 @@ null 恢复私有源。更换源结束旧源上的原生交互，不向新源补
 `*Template`。附加 `Placeholder` 非 null 时优先于原生 `PlaceholderText`。
 复杂标签内容请显式设置 `AutomationProperties.Name`。
 
+本轮授权将默认的字符串标签、辅助文字、占位符和前后缀交给 `MaterialTextBlock`。
+中文等回退字体可能需要更高的行，按内容测量的字段会随之增高。已有控件和数据模板继续优先。
+需要沿用原生度量时，传入 `TextBlock` 或用对应槽位的 `*Template` 创建它。
+使用原生 `TextBox` 时，这项调整只涉及装饰槽。
+
 前后图标使用 `MaterialTextField.LeadingIcon` / `TrailingIcon`，在 Material 布局中分别是逻辑
 leading / trailing，会跟随 RTL。图标默认尺寸为 24 DIP，两个槽仍保留各自的 48 DIP 交互空间。
 交互内容可使用 `IconButton`，命令与可聚焦性由应用决定：

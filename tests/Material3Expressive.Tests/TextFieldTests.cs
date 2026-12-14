@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -199,17 +200,19 @@ public class TextFieldTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots(bool outlined, bool affixes)
+    [InlineData(false, false, "姓名")]
+    [InlineData(false, true, "姓名")]
+    [InlineData(true, false, "姓名")]
+    [InlineData(true, true, "姓名")]
+    [InlineData(false, false, "Name")]
+    [InlineData(false, true, "Name")]
+    public void EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots(bool outlined, bool affixes, string caption)
     {
         using var clock = new MotionTestClockScope();
         var window = Show(out var box, outlined);
         try
         {
-            MaterialTextField.SetLabel(box, "姓名");
+            MaterialTextField.SetLabel(box, caption);
             MaterialTextField.SetSupportingText(box, "辅助文字");
             if (affixes)
             {
@@ -227,6 +230,13 @@ public class TextFieldTests
             panel.Children[0].Focus(); window.UpdateLayout();
             var layout = Part<TextFieldLayout>(box, "PART_Decoration");
             var label = Part<ContentPresenter>(box, "Label");
+            // TextFieldImpl.calculateHeight reserves max(16, measured label) at the
+            // focused Inside endpoint. CJK fallback can exceed BodySmall by a pixel.
+            // The extra line height disappears before overshoot. Cutout never adds it.
+            var floating = Assert.IsType<MaterialTextBlock>(label.Child);
+            var extra = outlined ? 0 : Math.Max(0, floating.DesiredSize.Height - 16);
+            if (caption == "Name") Assert.Equal(0, extra);
+            Assert.Equal(height + extra, box.Bounds.Height);
             var overshot = false;
             var positionOvershot = false;
             for (var i = 0; i < 70; i++)
@@ -234,8 +244,9 @@ public class TextFieldTests
                 clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout();
                 overshot |= layout.LabelProgress < 0;
                 positionOvershot |= layout.LabelProgress < 0 && label.Bounds.Y > restingLabelY;
-                Assert.Equal(height, box.Bounds.Height);
-                Assert.Equal(followingY, following.Bounds.Y);
+                var delta = layout.LabelProgress == 1 ? extra : 0;
+                Assert.Equal(height + delta, box.Bounds.Height);
+                Assert.Equal(followingY + delta, following.Bounds.Y);
                 Assert.InRange(label.FontSize, 12, 16);
             }
             Assert.True(overshot, "The spatial spring must retain its overshoot.");
@@ -390,6 +401,43 @@ public class TextFieldTests
     private static void Settle(MotionTestClockScope clock, Window window)
     {
         for (var i = 0; i < 70; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
+    }
+
+    [AvaloniaFact]
+    public void DecorationStringsShareMaterialMetricsAndYieldToTemplatesAndControls()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box, outlined: true);
+        try
+        {
+            MaterialTextField.SetPrefix(box, "$");
+            MaterialTextField.SetSuffix(box, "kg");
+            MaterialTextField.SetSupportingText(box, "Required");
+            box.Focus();
+            Settle(clock, window);
+            var label = Part<ContentPresenter>(box, "Label");
+            var support = Part<ContentPresenter>(box, "Supporting");
+            foreach (var name in new[] { "Label", "Prefix", "Suffix", "Placeholder", "Supporting" })
+                Assert.IsType<MaterialTextBlock>(Part<ContentPresenter>(box, name).Child);
+            var original = label.Child;
+            MaterialTextField.SetLabel(box, "Price");
+            window.UpdateLayout();
+            Assert.Same(original, label.Child);
+            Assert.Equal("Price", ((MaterialTextBlock)original!).Text);
+
+            var custom = new TextBlock { Text = "Custom" };
+            MaterialTextField.SetLabelTemplate(box, new FuncDataTemplate<string>((_, _) => custom));
+            var direct = new Border { Height = 12, Width = 60 };
+            MaterialTextField.SetSupportingText(box, direct);
+            window.UpdateLayout();
+            Assert.Same(custom, label.Child);
+            Assert.Same(direct, support.Child);
+
+            MaterialTextField.SetLabelTemplate(box, null);
+            window.UpdateLayout();
+            Assert.Equal("Price", Assert.IsType<MaterialTextBlock>(label.Child).Text);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

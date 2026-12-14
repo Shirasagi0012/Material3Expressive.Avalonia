@@ -165,6 +165,20 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 回归入口为 `EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots` 和
 `BlurRefocusPreservesContentDrivenSizeAndTypographyBounds`。
 
+### 字符串槽与回退字体（本轮授权）
+
+原先依赖原生 ContentPresenter 自动创建 TextBlock，便于复用应用模板，却让同一个 BodySmall
+在日期标签和错误提示中比固定 Core 高绘一个物理像素。通过现有 MaterialLabelPresenter
+为五个文本槽选择回退模板。显式模板、祖先数据模板、控件及编辑器本身沿用原有路径。
+需要回退时可在单槽内传原生 TextBlock，无须移除整个主题。
+
+TextFieldImpl.kt 的 calculateHeight 在 Inside 聚焦端取最小化行高与实际标签高度的较大者。
+锁定的 Skiko 使用 Roboto 12、行高 16、居中且不裁剪时，本机 1 倍下 `姓名` 高 17，`Name` 高 16。
+在 `text-field.dynamic.auto-blur.cjk.false` 的 4 倍实测中，聚焦高度 78、稳定失焦高度 77.75 DIP，
+两端一致。Cutout 两端均为 85.75。两例的 928–1008 ms 各有四帧仅在参考端因过冲增高。
+旧断言假定所有字体在聚焦端都恰好为 16，现分别检查字体增量和每一帧的后续控件坐标。
+固定字号拉丁文字、全部过冲帧及 Cutout 仍要求高度恒定。
+
 ## 尚未实现与未经验证
 
 可保存的字符和段落样式见下文。固定 Foundation 的任意标注入口 `addAnnotation` 是内部接口，当前没有公开对应物。软键盘和辅助技术按 Avalonia 可用的平台接口接入，桌面单行键盘动作见下文。

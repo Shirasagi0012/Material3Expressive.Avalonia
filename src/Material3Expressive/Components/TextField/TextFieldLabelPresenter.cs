@@ -14,7 +14,7 @@ namespace Material3Expressive.Components;
 
 // Compose Alignment.CenterVertically rounds half pixels upward. Avalonia's ordinary
 // presenter uses midpoint-to-even, observable while the label's minimum line height animates.
-internal sealed class TextFieldLabelPresenter : ContentPresenter
+internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
 {
     internal static bool IsEndpointProperty(AvaloniaProperty property) =>
         property == TextElement.FontFamilyProperty || property == TextElement.FontSizeProperty ||
