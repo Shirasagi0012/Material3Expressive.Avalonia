@@ -18,6 +18,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Tokens;
 using Xunit;
@@ -791,6 +792,31 @@ public class NavigationDrawerTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaFact]
+    public void BackgroundDrawerYieldsToAPresentedDialogAndThenTakesTheNextBack()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", true);
+        ((ModalDrawerSheet)drawer.DrawerContent!).State = drawer.State;
+        var dialog = new Dialog { Content = new Button { Content = "Close" }, AnimateTransition = false };
+        var window = Show(new Grid { Children = { drawer, dialog } });
+        var requests = 0;
+        dialog.DismissRequested += (_, _) => { requests++; dialog.IsOpen = false; };
+        try
+        {
+            dialog.IsOpen = true;
+            Advance(clock, window, 1);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Advance(clock, window, 70);
+            Assert.Equal(1, requests);
+            Assert.True(drawer.State.IsOpen);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Advance(clock, window, 70);
+            Assert.True(drawer.State.IsClosed);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ClosedDrawer_IsExcludedFromTabNavigation_AndOpenMovesFocusToDestination()
     {

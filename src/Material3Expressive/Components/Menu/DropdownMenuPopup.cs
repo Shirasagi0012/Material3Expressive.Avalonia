@@ -23,7 +23,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>A controlled menu popup with composable content and Material appearance motion.</summary>
 /// <remarks>Like Compose, clicking an item does not implicitly dismiss the menu.</remarks>
-public class DropdownMenuPopup : ItemsControl
+public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
 {
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(IsOpen), defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<Control?> PlacementTargetProperty = AvaloniaProperty.Register<DropdownMenuPopup, Control?>(nameof(PlacementTarget));
@@ -87,6 +87,7 @@ public class DropdownMenuPopup : ItemsControl
         _popup = new Popup { ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
             WindowManagerAddShadowHint = false, Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = PlacePopup };
+        _popup.SetValue(OverlayBack.TargetProperty, this);
         OverlayOverflowStyle.Install(_popup);
         LogicalChildren.Add(_popup);
         // Items retain their logical owner after the presenter moves into Popup.
@@ -278,13 +279,11 @@ public class DropdownMenuPopup : ItemsControl
         _previousFocus = null;
     }
 
-    internal bool IsTopmost()
-    {
-        if (!IsPresented) return false;
-        var host = _host;
-        return host is not null && host.GetVisualParent()?.GetVisualChildren().OfType<OverlayPopupHost>()
-            .OrderBy(h => h.ZIndex).LastOrDefault() == host;
-    }
+    internal virtual bool HandlesBack => IsPopupFocusable;
+    bool IOverlayBackTarget.HandlesBack => HandlesBack;
+
+    internal bool IsTopmost() => IsPresented && _host?.GetVisualParent() is { } layer &&
+        OverlayBack.TopHost(layer) == _host;
     private void UpdateInputShield()
     {
         if (!IsPresented || !(ConsumePointerInputOutside ?? IsPopupFocusable))
@@ -347,11 +346,12 @@ public class DropdownMenuPopup : ItemsControl
             e.Handled = true;
         }
     }
-    internal void OnBackRequested(object? sender, RoutedEventArgs e)
+    private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (e.Handled || !IsPopupFocusable || !IsTopmost()) return;
+        if (e.Handled || !IsPopupFocusable || !IsPresented || _host?.GetVisualParent() is not { } layer ||
+            OverlayBack.TopHost(layer, forBack: true) != _host) return;
         e.Handled = true;
-        if (DismissOnBack) DismissRequested?.Invoke(this, new(DismissReason.Back));
+        if (IsOpen && DismissOnBack) DismissRequested?.Invoke(this, new(DismissReason.Back));
     }
     private void OnWindowLayout(object? sender, EventArgs e) => UpdatePosition();
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)

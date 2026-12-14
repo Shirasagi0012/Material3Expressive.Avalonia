@@ -225,7 +225,8 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 ## 使用限制与注意事项
 
-独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。预测返回另见内部说明。
+独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。本轮授权让可聚焦菜单先于父对话框处理系统返回。
+设 `DismissOnBack="False"` 会消费本次返回且不请求关闭。需要同步关闭父层时，可在菜单的 DismissRequested 中显式更新父层状态。
 原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的顶层使用开合动画。普通 MenuFlyout 保留原有静态顶层。子菜单动画可分别启用。
 菜单栏沿用原生 Alt、访问键和方向键。本轮授权增加可选的 F10 激活，在主菜单设置
 `<Menu m3:MenuAppearance.ActivateOnF10="True">` 即可。按下并松开 F10 进入菜单，再次按 F10 或 Escape 退出。

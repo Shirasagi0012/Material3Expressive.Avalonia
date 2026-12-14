@@ -224,7 +224,9 @@ internal class ModalPresenter : Panel
         if (e.Handled || !IsActiveModal()) return;
         // TopLevel raises BackRequested on the window, outside the child's input route.
         ChildBackRequested?.Invoke(this, e);
-        if (e.Handled) return;
+        // A focusable menu above the modal has its own window handler, even
+        // when dismissal is disabled. Let it consume the event exactly once.
+        if (e.Handled || OverlayBack.HasPriorityOver(this)) return;
         e.Handled = true;
         DismissRequested?.Invoke(this, new(DismissReason.Back));
     }

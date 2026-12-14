@@ -191,15 +191,7 @@ public class ExposedDropdownMenuBox : ContentControl
     {
         if (e.Key == Key.Escape) HandleAnchorBack(e);
     }
-    private void OnBackRequested(object? sender, RoutedEventArgs e)
-    {
-        // The focusable popup handles its own window event. Inside a modal, give that
-        // same handler the modal's event before the parent applies its dismissal policy.
-        if (_enclosingModal is not null && IsExpanded && Menu is { IsPresented: true, IsPopupFocusable: true } menu)
-            menu.OnBackRequested(sender, e);
-        else
-            HandleAnchorBack(e);
-    }
+    private void OnBackRequested(object? sender, RoutedEventArgs e) => HandleAnchorBack(e);
     private void HandleAnchorBack(RoutedEventArgs e)
     {
         if (e.Handled || !IsExpanded || Menu is not { } menu) return;

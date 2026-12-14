@@ -12,6 +12,7 @@ public class ExposedDropdownMenu : DropdownMenu
     public static readonly StyledProperty<bool> MatchAnchorWidthProperty =
         AvaloniaProperty.Register<ExposedDropdownMenu, bool>(nameof(MatchAnchorWidth), true);
     public bool MatchAnchorWidth { get => GetValue(MatchAnchorWidthProperty); set => SetValue(MatchAnchorWidthProperty, value); }
+    internal override bool HandlesBack => base.HandlesBack || Parent is ExposedDropdownMenuBox { IsExpanded: true };
     protected override Type StyleKeyOverride => typeof(DropdownMenu);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

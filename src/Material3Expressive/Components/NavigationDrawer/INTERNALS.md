@@ -73,6 +73,7 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 
 应用持有 State，通过内容或模板提供各槽。宿主提供物理 WindowInsets，桌面默认为零；Modal 在树内覆盖，不使用窗口级焦点陷阱。Sheet 消费祖先 Insets，过去自行扣减的调用方应改传完整 Insets。见[物理 Insets 并集](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
 
+本轮授权让背景 Sheet 的 BackRequested 先查询实际弹层顺序。复现了对话框还在前台，先注册的抽屉却抢先收起的问题。见 [OverlayBack](../../Foundation/Overlays/OverlayBack.cs)。
 有状态的 Sheet 接受宿主提供的连续返回进度；桌面 BackRequested 和抽屉内 Escape KeyUp 保持离散处理。固定 Core 的 BackHandler.skiko.kt 将 ui-backhandler 的事件流映射为 BackEventCompat。
 
 `DrawerSheet.BackProgress.cs` 对应 DrawerPredictiveBackState 与 DrawerPredictiveBackHandler，曲线为 (0.1,0.1,0,1)。物理起始边与抽屉一致时最多增长 12 DIP，反侧最多收缩 24 DIP，两者均从高度扣除最多 48 DIP。进度计算和释放弹簧在物理像素空间运行。表面围绕逻辑起边和垂直中心缩放，内容列以末边为轴按 Y/X 补偿，位于 inset 留白外，打开过冲仍在预测形变外层。取消先清形变，随后 finally 关闭抽屉；完成时只有同侧拉伸启动默认 Float 弹簧。已关闭、换状态或卸载时释放残留形变。

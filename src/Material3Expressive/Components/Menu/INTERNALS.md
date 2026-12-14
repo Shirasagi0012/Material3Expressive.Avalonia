@@ -26,6 +26,7 @@ Material3 路径为 `compose/material3/material3/src/commonMain/kotlin/androidx/
 控件声明本身为零布局，模板呈现内容迁入各自持有的窗口内 Popup，Items 的逻辑归属留在原 ItemsControl。
 宿主局部解除阴影裁剪。需要阻止外部输入时，在自己的 host 下方加入透明命中层，关闭时释放。
 请求关闭与 IsOpen 目标分离，项目激活使用 Button 的执行能力，Enter 在释放时执行。外部任意鼠标按钮按下可请求关闭。
+本轮授权使用 [OverlayBack](../../Foundation/Overlays/OverlayBack.cs) 统一窗口返回的优先级，消除仅为可聚焦 ExposedDropdownMenu 转发的特例。退出中的可聚焦菜单继续拦截返回，避免重复请求和穿透。弹层卸载后交回父层。
 Popup 可视内容按 TabIndex 遍历启用目标，使用原生 Tab Focus 保留反馈与 BringIntoView。窗口激活完成后恢复顶层菜单焦点。
 
 scale 从 .8、alpha 从 0 入场，分别使用 FastSpatial / FastEffects。外层 MutableTransitionState 与内部 Transition 分属不同生命周期。

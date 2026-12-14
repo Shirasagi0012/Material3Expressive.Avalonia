@@ -52,6 +52,8 @@ Popup 声明须接入所属控件的逻辑树与可视树，以保留资源继�
 每个组件拥有自己的 Popup。内部 `ModalPresenter` 覆盖客户区，处理焦点、Tab、Escape/Back 和关闭清理，
 不持有组件状态或动画。Dialog 与 ModalWideNavigationRail 复用它；Rail 仍拥有原有 State、拖动及动画。
 Presenter 按实际 PopupOverlayLayer 子项顺序判定最上层模态，不建立全局注册表。
+本轮授权将窗口返回顺序交给实际 OverlayPopupHost 的 ZIndex 和同层顺序。之前先订阅的父对话框或背景抽屉可能先收到请求。
+现在可聚焦独立菜单即使禁止关闭也会消费返回，普通非聚焦菜单不拦截。需要同步收起多层的应用可在子层的 DismissRequested 中显式处理。
 焦点归属沿子 Popup 的 PlacementTarget 链判断。Dialog 内打开的 ExposedDropdownMenu 优先接收未被编辑器处理的 Escape/返回。菜单收起后，再次请求才交给所属 Dialog。见 [嵌套关闭回归](../../../../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs)。
 Tab 仍委托 Avalonia 的焦点导航；关闭恢复打开前的有效焦点，关闭较早的兄弟弹层不抢占后开的弹层。
 退出期间保留遮罩和模态输入作用域；卸载立即清理。普通 OverlayLayer 留给 ConnectedAnimation 等视觉覆盖。
