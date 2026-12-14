@@ -305,6 +305,9 @@
 | 显隐和内容切换的视口 | `764f890a` 修复原生模板默认裁剪截断平移、遮盖尺寸动画 Clip=false 的问题。两项先失败，32 项通过。搜索下拉 18 步通过原阈值，日期模式 4 步相同。依赖宿主边界的应用按[显隐](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md)和[内容切换](../modules/ComposeAnimation/docs/usage/components/animated-content.md)显式设置裁剪。 |
 | 保留旧起点并按完整时长定位 | `3d35526b` 让活动通道在同一布局共用注册时刻，换向后按顺序交回。修正补间舍入与[窗格首测](../src/Material3Expressive/Components/PaneScaffold/INTERNALS.md)。定向 38、32、7 项通过，组间有重叠。中断和中栏共 28 帧全等，浮层 14 帧通过原阈值，浮动工具栏 17 步相同。列表详情双栏取消的原有六帧差异不变。三个 `visibility-seek` 自检稳定，45 张图逐像素相同。比较器仍报告固定端已完成却回跳到起点的 5 个读数，依据见[显隐内部说明](../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/INTERNALS.md)。 |
 | 局部和父布局遮罩 | `2f13681a` 接入 UnveilIn、VeilOut、内容槽及动效展示。接线前可检出 28 张缺失画面。接线后 11 项定向测试通过，`visibility-veil` 四个双端自检稳定，52 帧全等，4 帧受宿主居中取整影响偏 1 物理像素，均通过原标准。展示项目编译和动作发现通过，未启动桌面。 |
+| 手势速度的权威来源 | `b5bda045` 将 LSQ2 估计器下沉到动画运行时，迁移所有原指针调用方，避免两个方向的项目依赖。用锁定 Core 的 `VelocityTracker1D(false, Lsq2)` 对照 10 组速度的 Float 位值。运行时 10 项和组件手势 10 项通过，详见[决定](DECISIONS.md)。 |
+| 空闲采样和延迟取消 | `220242f1` 纠正首个活动帧和空闲取消后首次合成的顺序。原来复现两处起点错位，追加立即确认用例暴露 0.6 对 0.8，修后定向 11 项通过。见[运行时](../modules/ComposeAnimation/docs/usage/runtime/transitions.md)。 |
+| 交还手动变换 | `300636f6` 为[显隐](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#用手势预览显隐)接入五种手动效果、预览和交接速度。初次缺少手势的 85 帧有 61 帧不同。修后定向 11 项通过，`visibility-transform` 七组双端自检稳定，137 帧逐像素相同。移动中开始拖动时采用[实测桌面取样顺序](../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/INTERNALS.md)，不外推 Android 帧循环。 |
 
 ### 两条独立修改路径
 
