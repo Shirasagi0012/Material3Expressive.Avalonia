@@ -53,12 +53,14 @@ public class TextFieldTypographyTests
         {
             FontSize = 16, LineHeight = 24, FontStyle = FontStyle.Normal,
             FontFeatures = plain, LineHeightStyle = LineHeightStyle.Material,
+            TextDecorations = TextDecorations.Underline,
             FontStretch = FontStretch.Condensed, TextAlignment = TextAlignment.Left,
         };
         fixture.Box.Resources[Sys.TypeScale.BodySmall.Style] = new TextStyle
         {
             FontSize = 12, LineHeight = 16, FontStyle = FontStyle.Italic,
             FontFeatures = digits, LineHeightStyle = LineHeightStyle.Default,
+            TextDecorations = TextDecorations.Strikethrough,
             FontStretch = FontStretch.Expanded, TextAlignment = TextAlignment.Right,
         };
         var expanded = fixture.Endpoint("ExpandedLabelStyle");
@@ -72,6 +74,7 @@ public class TextFieldTypographyTests
         Assert.Equal(expectedStretch, output.FontStretch);
         Assert.Equal(expectedAlignment, output.TextAlignment);
         Assert.Same(progress < .5f ? plain : digits, output.FontFeatures);
+        Assert.Same(progress < .5f ? TextDecorations.Underline : TextDecorations.Strikethrough, output.TextDecorations);
         Assert.Equal(progress < .5f ? LineHeightStyle.Material : LineHeightStyle.Default, output.LineHeightStyle);
         MaterialText.SetStyle(label, output);
         Assert.Equal(expectedStyle, label.FontStyle);

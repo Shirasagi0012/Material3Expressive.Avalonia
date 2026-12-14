@@ -56,6 +56,7 @@ internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
             LetterSpacing = MathUtils.Lerp(expanded.GetValue(TextElement.LetterSpacingProperty), floating.GetValue(TextElement.LetterSpacingProperty), p),
             FontWeight = (FontWeight)MathUtils.RoundToInt(MathUtils.Lerp((int)expanded.FontWeight, (int)floating.FontWeight, p)),
             LineHeightStyle = MaterialText.GetLineHeightStyle(endpoint),
+            TextDecorations = endpoint.GetValue(Inline.TextDecorationsProperty),
             FontFeatures = endpoint.GetValue(TextElement.FontFeaturesProperty),
             FontFamily = endpoint.FontFamily,
             FontStyle = endpoint.FontStyle,

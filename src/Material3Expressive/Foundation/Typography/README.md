@@ -62,7 +62,7 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
 
 `MaterialText.Style` 可设置在任何 `StyledElement` 上（TextBlock、面板、控件、ContentPresenter）。
 它把已指定字段写入该元素的 Avalonia 原生属性
-（FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment），
+（FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment、TextDecorations），
 其后由 Avalonia 原生继承传给子孙，与 Compose `ProvideTextStyle` 对应。
 
 - **合并语义：** 部分 Style 只设置其非 null 字段，未指定字段继续从父级继承，
@@ -218,6 +218,15 @@ BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（�
 草稿中的单个段落还可以单独指定[自己的策略](../../Components/TextField/README.md#段落样式本轮授权)。
 未指定时继续按角色或独立行高选默认值。原生 TextBlock 和 TextBox 的排版仍由 Avalonia 负责。
 移除上述新字段和调用即可回退，保存含自定义段落的草稿时请保留原始快照。
+
+### 文字装饰（本轮授权）
+
+在容器上用 `m3:MaterialText.Style="{m3:TextStyle TextDecorations=Underline}"` 可为
+TextBlock、MaterialTextBlock 和普通 Run 指定下划线。删除线用 `Strikethrough`。
+自定义线宽、偏移、颜色或虚线可传入原生 `TextDecorationCollection` 资源。
+集合按一个值合并。替换集合以刷新内容，空集合明确清除装饰，null 恢复继承。
+输入框标签过渡在进度 0.5 时改用浮起端的装饰。已有原生局部设置继续优先。
+回退可移除聚合字段，在文字或 Run 上设置原生 TextDecorations。
 
 ### 文字样式边界
 

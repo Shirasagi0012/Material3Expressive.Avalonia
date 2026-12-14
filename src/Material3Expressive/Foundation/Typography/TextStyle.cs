@@ -16,6 +16,7 @@ public sealed record TextStyle
     public LineHeightStyle? LineHeightStyle { get; init; }
     public TextAlignment? TextAlignment { get; init; }
     public IBrush? Foreground { get; init; }
+    public TextDecorationCollection? TextDecorations { get; init; }
     public FontFeatureCollection? FontFeatures { get; init; }
 
     public static TextStyle Empty { get; } = new();
@@ -33,6 +34,7 @@ public sealed record TextStyle
         LineHeightStyle = overrides.LineHeightStyle ?? LineHeightStyle,
         TextAlignment = overrides.TextAlignment ?? TextAlignment,
         Foreground = overrides.Foreground ?? Foreground,
+        TextDecorations = overrides.TextDecorations ?? TextDecorations,
         FontFeatures = overrides.FontFeatures ?? FontFeatures,
     };
 }

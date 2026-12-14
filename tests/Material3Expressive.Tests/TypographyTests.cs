@@ -6,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -56,6 +57,7 @@ public class TypographyTests
             FontStyle = FontStyle.Italic, FontStretch = FontStretch.Condensed,
             LineHeight = 34, LineHeightStyle = new LineHeightStyle { TopRatio = .2f },
             LetterSpacing = 1.25, TextAlignment = TextAlignment.Center, Foreground = Brushes.Blue,
+            TextDecorations = TextDecorations.Underline,
             FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") },
         };
         var extension = new TextStyleExtension();
@@ -100,6 +102,7 @@ public class TypographyTests
         {
             var bound = panel.FindControl<TextBlock>("Bound")!;
             Assert.Equal(26, bound.FontSize);
+            Assert.Equal(TextDecorationLocation.Underline, Assert.Single(bound.TextDecorations!).Location);
             Assert.Equal(FontStyle.Italic, bound.FontStyle);
             Assert.Equal(FontStretch.Condensed, bound.FontStretch);
             Assert.Equal(TextAlignment.Center, bound.TextAlignment);
@@ -131,6 +134,42 @@ public class TypographyTests
             Assert.Equal(27, panel.FindControl<TextBlock>("Derived")!.FontSize);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DecorationCollectionCanBeOverriddenClearedAndRestoredOnALiveRun()
+    {
+        var run = new Run("42");
+        var text = new MaterialTextBlock();
+        text.Inlines!.Add(run);
+        var panel = new StackPanel { Children = { text } };
+        MaterialText.SetStyle(panel, new TextStyle { TextDecorations = TextDecorations.Underline });
+        var window = Show(panel);
+        try
+        {
+            Assert.Same(TextDecorations.Underline, Decorations());
+            text.TextDecorations = TextDecorations.Overline;
+            MaterialText.SetStyle(panel, new TextStyle { TextDecorations = TextDecorations.Strikethrough });
+            Assert.Same(TextDecorations.Overline, Decorations());
+            text.ClearValue(TextBlock.TextDecorationsProperty);
+            Assert.Same(TextDecorations.Strikethrough, Decorations());
+            MaterialText.SetStyle(text, new TextStyle { TextDecorations = [] });
+            Assert.Empty(Decorations()!);
+            MaterialText.SetStyle(text, TextStyle.Empty);
+            Assert.Same(TextDecorations.Strikethrough, Decorations());
+            MaterialText.SetStyle(panel, null);
+            Assert.Null(Decorations());
+        }
+        finally { window.Close(); }
+
+        TextDecorationCollection? Decorations()
+        {
+            window.UpdateLayout();
+            var line = Assert.Single(text.TextLayout.TextLines);
+            var shaped = Assert.Single(line.TextRuns.OfType<ShapedTextRun>());
+            Assert.Equal("42", shaped.Text.ToString());
+            return shaped.Properties.TextDecorations;
+        }
     }
 
     [AvaloniaFact]

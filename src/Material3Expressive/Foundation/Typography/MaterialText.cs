@@ -11,7 +11,7 @@ namespace Material3Expressive.Foundation.Typography;
 /// <remarks>
 /// Every specified field is written to the matching inherited native property (TextElement.FontFamily,
 /// FontSize, FontWeight, FontStyle, FontStretch, LetterSpacing, FontFeatures, Foreground and
-/// TextBlock.LineHeight, TextAlignment) on the element itself. Avalonia's property inheritance then
+/// TextBlock.LineHeight, TextAlignment, TextDecorations) on the element itself. Avalonia's property inheritance then
 /// carries the values to everything below it, including content a ContentPresenter hosts for its owner
 /// (a presenter is its child's inheritance parent). Unspecified fields write nothing, so the inherited
 /// value shows through: a per-field merge with the ancestors, as Compose's ProvideTextStyle does.
@@ -79,6 +79,7 @@ public sealed class MaterialText : AvaloniaObject
         (TextElement.FontStyleProperty, s => s.FontStyle),
         (TextElement.FontStretchProperty, s => s.FontStretch),
         (TextElement.LetterSpacingProperty, s => s.LetterSpacing),
+        (Inline.TextDecorationsProperty, s => s.TextDecorations),
         (TextElement.FontFeaturesProperty, s => s.FontFeatures),
         (TextBlock.LineHeightProperty, s => s.LineHeight),
         (ProjectedLineHeightProperty, s => s.LineHeight),
