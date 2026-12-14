@@ -492,6 +492,75 @@ public sealed class ScrollViewerSmoothThemeTests
     }
 
     [AvaloniaFact]
+    public void ComposedContentTracksNativeAlignmentResizeAndMarginsOnBothAxes()
+    {
+        var content = new Border { Width = 40, Height = 20, Background = Brushes.Red };
+        var view = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Content = content
+        };
+        var window = new Window
+        {
+            Width = 120, Height = 80, Background = Brushes.White,
+            WindowDecorations = WindowDecorations.None, Content = view
+        };
+
+        try
+        {
+            window.Show();
+            CheckFrame(new(40, 30));
+            content.Width = 55;
+            view.VerticalContentAlignment = VerticalAlignment.Bottom;
+            CheckFrame(new(32, 60));
+            view.HorizontalContentAlignment = HorizontalAlignment.Right;
+            view.Padding = new Thickness(1, 2, 3, 4);
+            content.Margin = new Thickness(2, 4, 6, 8);
+            CheckFrame(new(56, 48));
+            content.Margin = new Thickness(1, 1, 2, 3);
+            CheckFrame(new(60, 53));
+            content.Width = 240;
+            Render(window);
+            view.Offset = new Vector(40, 0);
+            CheckFrame(new(-38, 53));
+            content.Height = 140;
+            Render(window);
+            view.Offset = view.ScrollBarMaximum;
+            CheckFrame(new(-125, -67));
+            content.Height = 20;
+            content.Width = 55;
+            CheckFrame(new(60, 53));
+            view.FlowDirection = FlowDirection.RightToLeft;
+            CheckFrame(new(5, 53));
+        }
+        finally { window.Close(); }
+
+        void CheckFrame(Point position)
+        {
+            Render(window);
+            var expected = new Rect(position, content.Bounds.Size);
+            var transform = content.TransformToVisual(window)!.Value;
+            Assert.Equal(expected, new Rect(content.Bounds.Size).TransformToAABB(transform));
+            using var frame = window.GetLastRenderedFrame()!;
+            var pixels = ReadPixels(frame);
+            for (var y = 0; y < frame.PixelSize.Height; y++)
+            for (var x = 0; x < frame.PixelSize.Width; x++)
+            {
+                var point = new Point(x + .5, y + .5);
+                var index = (y * frame.PixelSize.Width + x) * 4;
+                var red = pixels[index + 1] < 50 && (pixels[index] > 200 || pixels[index + 2] > 200);
+                if (expected.Contains(point) != red)
+                    Assert.Fail($"Pixel ({x}, {y}), expected {expected}, red={red}");
+            }
+            var inside = expected.Intersect(new Rect(window.Bounds.Size)).Center;
+            Assert.Same(content, window.InputHitTest(inside));
+        }
+    }
+
+    [AvaloniaFact]
     public void PresenterOutsideTheThemeSelectorUsesScrollViewerFallbackBindings()
     {
         var nestedPresenter = new ScrollViewerPresenter
@@ -610,7 +679,7 @@ public sealed class ScrollViewerSmoothThemeTests
     private static void Render(Window window)
     {
         for (var i = 0; i < 4; i++)
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
     }
 
     private sealed class HorizontalSnapPointHost : IDisposable

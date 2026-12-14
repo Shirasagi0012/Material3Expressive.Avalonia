@@ -64,6 +64,14 @@ dispatcher 重新抛出。失败不视为零消费成功，也不会继续启动
 无释放消费者时保留原有参与者取消行为。显式 CancelScroll、重配与卸载继续取消事务，
 不会把卸载的旧状态重新启动为刷新。
 
+### 合成位置与内容对齐（本轮授权）
+
+原实现把所有物理滚动都当作由 tracker 负责对齐，合成时抵消了原生 `ScrollViewer` 已排好的居中、右对齐和底部对齐。现在 `ScrollViewerPresenter` 从排版读取未滚动的内容原点，溢出轴保留完整内容；绘制时只扣实时滚动距离。边距、边框、内边距和方向变化参与相同的布局。带缩放的 `ScrollView` 仍通过 tracker 范围对齐，逻辑滚动仍由子控件决定。
+
+使用原生模板时去掉为旧偏移手工添加的平移。需要固定左上角时设 `HorizontalContentAlignment="Left"` 和 `VerticalContentAlignment="Top"`。回退本批时同步恢复应用补偿。可用 `ComposedContentTracksNativeAlignmentResizeAndMarginsOnBothAxes` 核对布局、像素和命中。
+
+### 滚动蒙版
+
 `ScrollPresenter.TryBindScrollMask(mask, content, project, draw)` 用于需要剪裁和视差的物理滚动内容。合成线程独占绘制时的剪裁和内部平移。UI 侧可按 `CompositionPosition` 和 `ZoomFactor` 更新命中测试所读的 `Clip`。解除绑定后恢复最新 UI 轮廓。回调只收位置、缩放、几何上下文及不可变布局数据，计算形状的业务规则属于调用方。逻辑滚动或尚未附着时返回 null，重挂载或复用前释放旧订阅。见 [像素回归](tests/SmoothScroll.Avalonia.Tests/ScrollViewerSmoothThemeTests.cs)。
 
 `Clip` 不是可动画的合成属性。本轮授权把 Avalonia 12.1.5 对合成服务器字段的失效处理限制在 [ScrollPresenter.Mask.cs](src/SmoothScroll.Avalonia.Controls/ScrollPresenter.Mask.cs) 中。这里需要访问该版本的 `ServerCompositionVisual.OnFieldsDeserialized`。升级 Avalonia 时应复核签名并运行 `PhysicalMaskAndParallaxFollowTheSameFrameAndRestoreAfterDisposal`。未绑定的滚动视口不使用此路径。
