@@ -3,7 +3,6 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
-using Material3Expressive.Foundation.Interaction;
 using System.Linq;
 
 namespace Material3Expressive.Catalog;
@@ -13,23 +12,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _fabHover = new(DemoElevationFab);
-        _selectionHover = new(this);
         InitializeScaffold();
         InitializeRailDiagnostics();
     }
 
-    private readonly HoverPreview _selectionHover;
-
-    private void OnSelectionHoverPreview(object? sender, RoutedEventArgs e) =>
-        _selectionHover.Toggle((MaterialInteractionSource)Resources["SelectionPreviewSource"]!);
-
     private void OnIconCheckedChange(object? sender, IconCheckedChangeEventArgs e) => ((IconToggleButton)sender!).IsChecked = e.Value;
-
-    private void OnDisplaySelectionChanged(object? sender, SurfaceCheckedChangeEventArgs e)
-    {
-        if (sender is ToggleableSurface row) row.IsChecked = e.Value;
-    }
 
     private SliderRange? _savedRange;
 
@@ -78,20 +65,5 @@ public partial class MainWindow : Window
     private void OnMultiSegmentClick(object? sender, RoutedEventArgs e)
     {
         if (sender is SegmentedButton segment) segment.SetCurrentValue(SegmentedButton.IsSelectedProperty, !segment.IsSelected);
-    }
-
-    private void OnGroupCheckBoxClick(object? sender, RoutedEventArgs e)
-    {
-        // Native CheckBox has already toggled. The application decides the group's meaning.
-        var selected = GroupCheckBox.IsChecked != false;
-        GroupFirst.SetCurrentValue(CheckBox.IsCheckedProperty, selected);
-        GroupSecond.SetCurrentValue(CheckBox.IsCheckedProperty, selected);
-        GroupCheckBox.SetCurrentValue(CheckBox.IsCheckedProperty, selected);
-    }
-
-    private void OnGroupChildClick(object? sender, RoutedEventArgs e)
-    {
-        GroupCheckBox.SetCurrentValue(CheckBox.IsCheckedProperty,
-            GroupFirst.IsChecked == GroupSecond.IsChecked ? GroupFirst.IsChecked : null);
     }
 }

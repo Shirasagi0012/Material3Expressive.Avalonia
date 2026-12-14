@@ -4,8 +4,14 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
 
-public partial class MainWindow
+public partial class FloatingActionButtonSamples : StackPanel
 {
+    public FloatingActionButtonSamples()
+    {
+        InitializeComponent();
+        _fabHover = new(DemoElevationFab);
+    }
+
     private readonly HoverPreview _fabHover;
 
     private void OnFabElevationHover(object? sender, RoutedEventArgs e) =>

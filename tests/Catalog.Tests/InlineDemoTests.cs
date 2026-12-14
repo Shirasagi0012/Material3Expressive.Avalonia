@@ -18,7 +18,7 @@ public sealed class InlineDemoTests
         try
         {
             window.Show();
-            var toggle = window.FindControl<ToggleFloatingActionButton>("DemoToggleFab")!;
+            var toggle = Sample<FloatingActionButtonSamples>(window).FindControl<ToggleFloatingActionButton>("DemoToggleFab")!;
             var icon = Assert.IsType<ToggleFloatingActionButtonIcon>(toggle.Content);
             var viewbox = Assert.IsType<Viewbox>(icon.Child);
             var layer = Assert.Single(Assert.IsType<Grid>(viewbox.Child).Children.OfType<Border>());
@@ -38,8 +38,8 @@ public sealed class InlineDemoTests
         try
         {
             window.Show();
-            var fab = window.FindControl<FloatingActionButton>("DemoElevationFab")!;
-            var selection = (MaterialInteractionSource)window.Resources["SelectionPreviewSource"]!;
+            var fab = Sample<FloatingActionButtonSamples>(window).FindControl<FloatingActionButton>("DemoElevationFab")!;
+            var selection = (MaterialInteractionSource)Sample<SelectionSamples>(window).Resources["SelectionPreviewSource"]!;
             var selectionEvents = new List<MaterialInteractionEvent>();
             var fabEvents = new List<MaterialInteractionEvent>();
             selection.Interaction += selectionEvents.Add;
@@ -70,8 +70,8 @@ public sealed class InlineDemoTests
         try
         {
             window.Show();
-            var fab = window.FindControl<FloatingActionButton>("DemoElevationFab")!;
-            var selection = (MaterialInteractionSource)window.Resources["SelectionPreviewSource"]!;
+            var fab = Sample<FloatingActionButtonSamples>(window).FindControl<FloatingActionButton>("DemoElevationFab")!;
+            var selection = (MaterialInteractionSource)Sample<SelectionSamples>(window).Resources["SelectionPreviewSource"]!;
             selection.Interaction += selectionEvents.Add;
             fab.InteractionSource!.Interaction += fabEvents.Add;
             Click(window, "Toggle hover preview");
@@ -82,6 +82,36 @@ public sealed class InlineDemoTests
         finally { window.Close(); }
         CheckPair(selectionEvents);
         CheckPair(fabEvents);
+    }
+
+    [AvaloniaFact]
+    public void Removing_one_example_leaves_the_other_preview_live()
+    {
+        var selection = new SelectionSamples();
+        var fab = new FloatingActionButtonSamples();
+        var stack = new StackPanel { Children = { selection, fab } };
+        var window = new Window { Content = stack, Width = 840, Height = 760 };
+        try
+        {
+            window.Show();
+            var selectionEvents = new List<MaterialInteractionEvent>();
+            var fabEvents = new List<MaterialInteractionEvent>();
+            ((MaterialInteractionSource)selection.Resources["SelectionPreviewSource"]!).Interaction += selectionEvents.Add;
+            fab.FindControl<FloatingActionButton>("DemoElevationFab")!.InteractionSource!.Interaction += fabEvents.Add;
+            Click(window, "Toggle hover preview");
+            Click(window, "Hold / release hover");
+            stack.Children.Remove(selection);
+            CheckPair(selectionEvents);
+            Assert.Single(fabEvents);
+            stack.Children.Add(selection);
+            Click(window, "Hold / release hover");
+            CheckPair(fabEvents);
+            Click(window, "Toggle hover preview");
+            stack.Children.Remove(selection);
+            CheckPair(selectionEvents.GetRange(2, 2));
+            Assert.Equal(4, selectionEvents.Count);
+        }
+        finally { window.Close(); }
     }
 
     private static void CheckPair(List<MaterialInteractionEvent> events)
@@ -121,7 +151,10 @@ public sealed class InlineDemoTests
         finally { window.Close(); }
     }
 
-    private static void Click(MainWindow window, string caption) =>
+    private static T Sample<T>(Window window) where T : Control =>
+        Assert.Single(window.GetLogicalDescendants().OfType<T>());
+
+    private static void Click(Window window, string caption) =>
         window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, caption))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 }
