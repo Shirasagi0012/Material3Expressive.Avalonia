@@ -1,14 +1,12 @@
 using System.ComponentModel;
 using Avalonia;
-using Avalonia.Controls;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test.Probes;
 
 // Test fixture for width-only lookahead animation; not a public animation control.
 // Only width animates; height follows the actual wrapped text (line counts change discretely).
-internal sealed class TextWidthApproach : Decorator, ILookaheadLayoutNode, ILookaheadTargetInvalidationSource, ILookaheadPlacementHost
+internal sealed class TextWidthApproach : LookaheadDecorator
 {
     public static readonly StyledProperty<double> TargetWidthProperty =
         AvaloniaProperty.Register<TextWidthApproach, double>(nameof(TargetWidth), 160,
@@ -18,46 +16,41 @@ internal sealed class TextWidthApproach : Decorator, ILookaheadLayoutNode, ILook
     public IFiniteAnimationSpec<double> AnimationSpec { get; set; } =
         new SpringSpec<double>(stiffness: Spring.StiffnessMediumLow, visibilityThreshold: 0.5);
 
-    private event EventHandler? TargetMeasureInvalidated;
-    private ComposeAnimation.Runtime.FrameScope? _scope;
+    private FrameScope? _scope;
     private Animatable<double>? _width;
     private double _target;
 
-    event EventHandler? ILookaheadTargetInvalidationSource.TargetMeasureInvalidated
+    static TextWidthApproach()
     {
-        add => TargetMeasureInvalidated += value;
-        remove => TargetMeasureInvalidated -= value;
+        AffectsMeasure<TextWidthApproach>(TargetWidthProperty);
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == TargetWidthProperty)
-        {
-            InvalidateMeasure();
-            TargetMeasureInvalidated?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    protected override IEnumerable<AvaloniaProperty> LookaheadProperties => [TargetWidthProperty];
 
     private LookaheadTextBlock TextChild()
     {
         if (Child is not LookaheadTextBlock text || !double.IsNaN(text.Width) ||
             !double.IsNaN(text.Height) || Padding != default)
+        {
             throw new NotSupportedException("TextWidthApproach requires an Auto-sized LookaheadTextBlock and no wrapper Padding.");
+        }
+
         return text;
     }
 
-    protected override Size MeasureOverride(Size availableSize)
+    protected override LookaheadMeasureResult MeasureLayout(
+        LookaheadMeasureContext context, LayoutConstraints constraints) =>
+        MeasureText(context, constraints, TargetWidth);
+
+    protected override LookaheadMeasureResult MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints)
     {
-        var text = TextChild();
-        var target = LookaheadRoot.TargetFor(this)?.MeasuredSize.Width ?? Math.Min(TargetWidth, availableSize.Width);
+        var target = context.Target!.MeasuredSize.Width;
         if (_width is null)
         {
-            var clock = TopLevel.GetTopLevel(this) is null ? null : AnimationScope.Get(this);
-            if (clock is null) return MeasureText(text, target, availableSize);
+            _scope = AnimationScope.Get(this);
             _target = target;
-            _width = new Animatable<double>(new ComposeAnimation.Runtime.DoubleConverter(), target, 0.5, "Text width approach");
-            _scope = clock;
+            _width = Animatable.Create(target);
             _width.PropertyChanged += WidthChanged;
         }
         if (_target != target)
@@ -65,31 +58,36 @@ internal sealed class TextWidthApproach : Decorator, ILookaheadLayoutNode, ILook
             _target = target;
             _ = AnimateWidth(_width, target);
         }
-        return MeasureText(text, Math.Clamp(_width.Value, 0, availableSize.Width), availableSize);
+        return MeasureText(context, constraints, _width.Value);
     }
 
-    private static Size MeasureText(LookaheadTextBlock text, double width, Size available)
+    private LookaheadMeasureResult MeasureText(
+        LookaheadMeasureContext context, LayoutConstraints constraints, double desiredWidth)
     {
-        text.Measure(new Size(width, available.Height));
-        return new Size(width, text.DesiredSize.Height);
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
-        return finalSize;
+        var width = Math.Clamp(desiredWidth, constraints.MinWidth, constraints.MaxWidth);
+        var text = context.Measure(TextChild(), new LayoutConstraints(width, width, 0, constraints.MaxHeight));
+        return context.Layout(constraints.Constrain(text.DesiredSize), placement =>
+            placement.Arrange(text, new Rect(placement.FinalSize)));
     }
 
     private void WidthChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(Animatable<double>.Value) or nameof(Animatable<double>.IsRunning))
-            InvalidateMeasure();
+        {
+            Lookahead.InvalidateApproachMeasure(this);
+        }
     }
 
     private async Task AnimateWidth(Animatable<double> width, double target)
     {
-        try { await width.AnimateToAsync(_scope!, target, AnimationSpec); }
-        catch (OperationCanceledException) { }
+        try
+        {
+            await width.AnimateToAsync(_scope!, target, AnimationSpec);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer width or a detach ended this run.
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -99,19 +97,8 @@ internal sealed class TextWidthApproach : Decorator, ILookaheadLayoutNode, ILook
             width.PropertyChanged -= WidthChanged;
             width.Stop();
             _width = null;
+            _scope = null;
         }
         base.OnDetachedFromVisualTree(e);
     }
-
-    IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
-
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-    {
-        var width = Math.Min(TargetWidth, available.Width);
-        var measured = builder.Measure(TextChild(), new Size(width, available.Height));
-        return new Size(width, measured.Height);
-    }
-
-    void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
-        => builder.Place(TextChild(), bounds);
 }

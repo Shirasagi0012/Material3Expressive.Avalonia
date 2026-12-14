@@ -54,8 +54,9 @@ public class LookaheadTextTest
             t.FlowDirection = FlowDirection.RightToLeft;
         }
         var available = new Size(190, double.PositiveInfinity);
-        var builder = new LookaheadLayoutBuilder();
-        var predicted = builder.Measure(text, available);
+        var root = new LookaheadRoot();
+        var builder = new LookaheadLayoutBuilder(root.Context);
+        var predicted = builder.Measure(text, LayoutConstraints.AtMost(available));
         reference.Measure(available);
         Assert.Equal(reference.DesiredSize.Width, predicted.Width, 5);
         Assert.Equal(reference.DesiredSize.Height, predicted.Height, 5);
@@ -69,8 +70,8 @@ public class LookaheadTextTest
         var actual = text.TextLayout;
         var bounds = text.Bounds;
         var measures = text.Measures;
-        builder = new LookaheadLayoutBuilder();
-        Assert.Equal(predicted, builder.Measure(text, available));
+        builder = new LookaheadLayoutBuilder(root.Context);
+        Assert.Equal(predicted, builder.Measure(text, LayoutConstraints.AtMost(available)));
         Assert.Same(actual, text.TextLayout);
         Assert.Equal(bounds, text.Bounds);
         Assert.Equal(measures, text.Measures);
@@ -169,7 +170,7 @@ public class LookaheadTextTest
         f.Layout();
         var snapshot = f.Root.Snapshot!;
         var targetHeight = snapshot.Results[approach].DesiredSize.Height;
-        Assert.Equal(320, snapshot.Results[text].MeasureConstraints.Width);
+        Assert.Equal(320, snapshot.Results[text].Constraints.MaxWidth);
         Assert.Equal(160, text.Bounds.Width);
         var measures = text.Measures;
         f.Step(16);
@@ -183,7 +184,7 @@ public class LookaheadTextTest
         approach.TargetWidth = 200;
         f.Layout();
         var redirected = f.Root.Snapshot!;
-        Assert.Equal(200, redirected.Results[text].MeasureConstraints.Width);
+        Assert.Equal(200, redirected.Results[text].Constraints.MaxWidth);
         Assert.Equal(240, text.Bounds.Width, 5);
         f.Step(50);
         Assert.Equal(220, text.Bounds.Width, 5);
@@ -209,7 +210,7 @@ public class LookaheadTextTest
         text.Inlines.Add(new Run("Unsupported"));
         Assert.Null(f.Root.Snapshot);
         // Assert via the pure builder, avoiding a failed dispatcher layout operation.
-        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder().Measure(text, new Size(300, 300)));
+        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder(f.Root.Context).Measure(text, LayoutConstraints.AtMost(new Size(300, 300))));
         text.Inlines.Clear();
         f.Layout();
     });

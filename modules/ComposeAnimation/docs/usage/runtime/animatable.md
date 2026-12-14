@@ -9,6 +9,7 @@
 ## 快速开始
 
 ```csharp
+using Avalonia.Animation.Easings;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
@@ -17,7 +18,7 @@ var motion = AnimationScope.Get(control);
 var animatable = Animatable.Create(0d);
 
 // animationSpec 缺省为弹簧；这里显式给一个 64ms 的补间
-AnimationResult<double> result = await animatable.AnimateToAsync(motion, 
+AnimationResult<double> result = await animatable.AnimateToAsync(
     motion, 100, new TweenSpec<double>(duration: TimeSpan.FromMilliseconds(64)));
 
 if (result.EndReason == AnimationEndReason.Finished)
@@ -26,7 +27,7 @@ if (result.EndReason == AnimationEndReason.Finished)
 }
 ```
 
-例子取自 `ComposeAnimation.Test/AnimatableTest.cs` 的 `AnimateTo_CompletesWithFinishedAndReachesTarget`（测试中改用 `ManualFrameSource` 逐帧步进；应用里时钟由 UI 帧自动驱动，无需手动步进）。生产环境的完整用法——创建、接续动画、检查停止状态、监听 `PropertyChanged`——见控件层 `ComposeAnimation.Avalonia/Lookahead/LookaheadPosition.cs`。
+例子取自 `ComposeAnimation.Test/AnimatableTest.cs` 的 `AnimateTo_CompletesWithFinishedAndReachesTarget`（测试中改用 `ManualFrameSource` 逐帧步进；应用里时钟由 UI 帧自动驱动，无需手动步进）。生产环境的完整用法——创建、接续动画、监听 `PropertyChanged`——见控件层 [LookaheadPosition.cs](../../../ComposeAnimation.Avalonia/Lookahead/LookaheadPosition.cs)。
 
 ## API 要点
 
@@ -56,9 +57,9 @@ if (result.EndReason == AnimationEndReason.Finished)
 
 | 成员 | 签名 | 说明 |
 |---|---|---|
-| `AnimateToAsync` | `Task<AnimationResult<T>> AnimateToAsync(T targetValue, IAnimationSpec<T>? animationSpec = null, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从当前值动画到目标值；`animationSpec` 缺省为弹簧。`block` 每帧回调，参数即 `Animatable<T>` 本身，可读 `Value`/`Velocity` |
-| `AnimateToAsync`（带初速） | `Task<AnimationResult<T>> AnimateToAsync(T targetValue, IAnimationSpec<T>? animationSpec, T initialVelocity, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 显式指定初始速度的重载（此重载中 `animationSpec` 不可省略） |
-| `AnimateDecayAsync` | `Task<AnimationResult<T>> AnimateDecayAsync(T initialVelocity, IDecayAnimationSpec<T> animationSpec, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从初速度开始衰减直至静止，常用于 fling 手势之后；规格见 [动画规格](./animation-specs.md) |
+| `AnimateToAsync` | `Task<AnimationResult<T>> AnimateToAsync(FrameScope scope, T targetValue, IAnimationSpec<T>? animationSpec = null, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从当前值动画到目标值；`animationSpec` 缺省为弹簧。`block` 每帧回调，参数即 `Animatable<T>` 本身，可读 `Value`/`Velocity` |
+| `AnimateToAsync`（带初速） | `Task<AnimationResult<T>> AnimateToAsync(FrameScope scope, T targetValue, IAnimationSpec<T>? animationSpec, T initialVelocity, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 显式指定初始速度的重载（此重载中 `animationSpec` 不可省略） |
+| `AnimateDecayAsync` | `Task<AnimationResult<T>> AnimateDecayAsync(FrameScope scope, T initialVelocity, IDecayAnimationSpec<T> animationSpec, Action<Animatable<T>>? block = null, MutatePriority priority = MutatePriority.Default, CancellationToken cancellationToken = default)` | 从初速度开始衰减直至静止，常用于 fling 手势之后；规格见 [动画规格](./animation-specs.md) |
 | `SnapToAsync` | `Task<bool> SnapToAsync(T targetValue, CancellationToken cancellationToken = default)` | 取消在途动画并立即设值；设了边界时先夹取 |
 | `Stop` | `void Stop()` | 原地取消在途动画（不跳到目标），立即返回；是取消信号而非变更，**可以在帧回调中调用** |
 | `StopAsync` | `Task StopAsync()` | 取消并等待动画完全回卷；**不要在帧回调里调用**（会等待自身） |
@@ -69,7 +70,7 @@ if (result.EndReason == AnimationEndReason.Finished)
 | 类型 | 定义 | 说明 |
 |---|---|---|
 | `AnimationResult<T>` | `readonly record struct (AnimationState<T> EndState, AnimationEndReason EndReason)` | 动画正常结束时的结果；`EndState` 捕获末帧的值、速度与帧时间 |
-| `AnimationEndReason` | `enum { BoundReached, Finished }` | `BoundReached`：被边界夹停；`Finished`：自然播完 |
+| `AnimationEndReason` | `enum { BoundReached, Finished, Interrupted, ScopeEnded, Canceled }` | `BoundReached`：被边界夹停；`Finished`：自然播完；其余为中断、作用域结束或调用方取消 |
 | `MutatePriority` | `enum { Default, UserInput, PreventUserInput }` | 变更优先级：同级或更高优先级打断在途动画；更低优先级被直接拒绝（返回 Interrupted） |
 | `Animatable<T>.AnimatableBounds<T>` | `readonly record struct (Bound<T> Lower, Bound<T> Upper)` | 边界。静态 `Unbounded`；实例方法 `WithLower(T)` / `WithUpper(T)` / `WithoutLower()` / `WithoutUpper()` |
 | `Animatable<T>.AnimatableBounds<T>.Bound<T>` | `readonly record struct (T Value)` | 单侧边界；`HasValue`、`Unbounded`；存在从 `T` 的隐式转换，可直接赋裸值 |
@@ -110,7 +111,7 @@ animatable.UpdateBounds(new(-20, 90));   // 位置构造：下界 -20、上界 9
 
 await animatable.SnapToAsync(500);       // 越界，立即被夹取到 90
 
-var result = await animatable.AnimateToAsync(motion, 
+var result = await animatable.AnimateToAsync(motion,
     -100, new TweenSpec<double>(duration: TimeSpan.FromMilliseconds(320)));
 // 到达下界时动画提前结束：result.EndReason == AnimationEndReason.BoundReached，
 // animatable.Value == -20
@@ -140,11 +141,13 @@ var rejected = await animatable.AnimateToAsync(motion, 200, tween);
 
 同级或更高优先级则打断在途动画。典型用法：用户拖拽用 `UserInput` 启动动画，程序化动画保持 `Default`，拖拽期间程序化变更自然被拒绝。（取自 `AnimatableTest.cs` 的 `AnimateTo_WithLowerPriority_IsRejected`。）
 
+A synchronous cancellation listener competes with the incoming request's priority. If a converter or animation spec starts another accepted run on the same value, the older request returns `Interrupted`. A rejected lower-priority request leaves the current run intact.
+
 ### 衰减动画 AnimateDecayAsync
 
 ```csharp
 // 从 500/秒 的初速度指数衰减到静止，常用于 fling 手势松手之后
-var result = await animatable.AnimateDecayAsync(motion, 
+var result = await animatable.AnimateDecayAsync(motion,
     500, DecayAnimationSpec.ExponentialDecay<double>());
 // result.EndReason == Finished；终值由物理决定，不在调用时指定
 ```
@@ -153,7 +156,7 @@ var result = await animatable.AnimateDecayAsync(motion,
 
 ### 一次性动画与低层 AnimationState
 
-不需要互斥、也不需要长期持有状态时，可以直接在时钟上跑一次性动画，值通过每帧回调消费：
+不需要互斥、也不需要长期持有状态时，可以直接在 Scope 上跑一次性动画，值通过每帧回调消费：
 
 ```csharp
 // double 便捷重载；泛型重载 SuspendAnimation.AnimateAsync<T>(scope, converter, from, to, ...) 适用于任意类型
@@ -163,19 +166,20 @@ await SuspendAnimation.AnimateAsync(motion, 0, 100,
     block: (value, velocity) => { /* 每帧回调 */ });
 ```
 
-再低一层是 `AnimationState<T>`（可变状态持有者）+ `SuspendAnimation` 静态扩展：
+再低一层是 `AnimationState<T>`（可变状态持有者）+ `SuspendAnimation` 静态方法：
 
 ```csharp
 var state = new AnimationState<double>(new DoubleConverter(), 0);
-await SuspendAnimation.AnimateToAsync(motion, state, 100,
-    new TweenSpec<double>(duration: TimeSpan.FromMilliseconds(64)));
+var spec = new TweenSpec<double>(duration: TimeSpan.FromMilliseconds(64));
+var reason = await SuspendAnimation.AnimateToAsync(motion, state, 100, spec);
+if (reason != AnimationEndReason.Finished) return;
 // state.Value == 100，state.IsFinished == true
 
 // 接续上一个动画的动量：以 state.LastFrameTime 为起点，第一帧同步处理
 await SuspendAnimation.AnimateToAsync(motion, state, 200, spec, sequentialAnimation: true);
 ```
 
-**注意**：`SuspendAnimation` 系列（`AnimationState<T>.AnimateToAsync` / `AnimateDecayAsync`、`SuspendAnimation.AnimateAsync`）**没有任何互斥保护**——对同一个 `AnimationState<T>` 并发启动两个动画会交错写入帧值。需要打断安全时请用 `Animatable<T>`。每帧回调拿到的是 `AnimationRun<T>`（`Value`/`Velocity`/`TargetValue`/`CancelAnimation()` 等）。（取自 `SuspendAnimationTest.cs`。）
+**注意**：`SuspendAnimation` 系列（`AnimateToAsync` / `AnimateDecayAsync` / `AnimateAsync`）**没有任何互斥保护**——对同一个 `AnimationState<T>` 并发启动两个动画会交错写入帧值。需要打断安全时请用 `Animatable<T>`。传入 `AnimationState<T>` 时，每帧回调拿到的是 `AnimationRun<T>`（`Value`/`Velocity`/`TargetValue`/`CancelAnimation()` 等）。（取自 `SuspendAnimationTest.cs`。）
 
 ## 注意事项
 
@@ -184,9 +188,9 @@ await SuspendAnimation.AnimateToAsync(motion, state, 200, spec, sequentialAnimat
 - **`visibilityThreshold` 构造参数**只进入缺省弹簧 spec：弹簧在「各分量离目标的距离与速度都低于阈值」时判定结束。位移类值（如 `Point`）建议传 `VisibilityThresholds.Point` 之类的类型化阈值，否则会用到非常紧的 0.01 默认值、动画尾巴拖长，见 [类型转换器与缓动](./converters-and-easing.md)。
 - **`block` 每帧触发**，拿到 `Animatable<T>` 本身；在其中读取 `Value`/`Velocity` 是安全的。在 `block` 里想提前结束可用 `Stop()`（不要 `await StopAsync()`，会等自身）。
 - **等值不抑制通知**：延迟、整数取整、颜色舍入期间 `Value` 可能逐帧相等，但底层速度向量仍在变化，`PropertyChanged` 依旧每帧触发——不要假设「通知即值变」。
-- **速度归零**：动画（含衰减）正常结束后 `Velocity` 重置为 0；需要末速度请从 `AnimationResult<T>.EndState` 取。
-- **`MotionDurationScale`** 可整体缩放播放速度（0 表示有限动画下一帧直接到终点），见 [运行时概览](./overview.md)。
-- **不要跨实例共享时钟期待互斥**：互斥是 per-`Animatable<T>` 的；多个 `Animatable<T>` 共享一个时钟时，注意时钟实现是否允许多个挂起帧请求（UI 消费者使用同根 Scope 的自动共享；独立 Runtime 时钟由调用者保证多消费者能力）。
+- **速度归零**：动画（含衰减）结束或停止并清理后 `Velocity` 重置为 0；需要末速度请从 `AnimationResult<T>.EndState` 取。
+- **`scope.DurationScale`** 可缩放播放速度（0 表示有限动画下一帧直接到终点），见 [运行时概览](./overview.md)。
+- **互斥范围**：互斥仅作用于同一个 `Animatable<T>`；多个实例共享同一 Scope 时可并行运行。
 
 ## 延伸阅读
 

@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+        x:Class="Material3Expressive.Parity.SearchBarDemo" Title="Search layouts" Width="620" Height="640">
+  <TabControl>
+    <TabItem Header="Docked">
+  <StackPanel Margin="24" Spacing="16">
+    <TextBlock Text="DockedSearchBar" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+    <TextBlock Text="输入后筛选结果；Escape 收起。快速切换可观察动画反向，缩小窗口可观察结果高度限制。"
+               TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="展开 / 收起" Click="ToggleExpanded" />
+      <Button Content="明 / 暗" Click="ToggleTheme" />
+      <Button Content="LTR / RTL" Click="ToggleDirection" />
+    </StackPanel>
+    <m3:DockedSearchBar x:Name="Search" CollapseRequested="CollapseSearch">
+      <m3:DockedSearchBar.InputField>
+        <m3:SearchBarInputField x:Name="Query" PlaceholderText="搜索组件" TextChanged="QueryChanged"
+                               AutomationProperties.Name="搜索组件" IsExpanded="{Binding IsExpanded, ElementName=Search}"
+                               ExpansionRequested="OpenSearch" SearchRequested="SearchSubmitted"
+                               m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
+      </m3:DockedSearchBar.InputField>
+      <m3:DockedSearchBar.ContentTemplate>
+        <DataTemplate>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+            <Panel>
+              <ItemsControl Name="Suggestions" ItemsSource="{Binding}" ItemTemplate="{DynamicResource SearchSuggestionTemplate}" />
+              <TextBlock IsVisible="{Binding !ItemCount, ElementName=Suggestions}" Text="没有匹配的组件" Margin="16" />
+            </Panel>
+          </ScrollViewer>
+        </DataTemplate>
+      </m3:DockedSearchBar.ContentTemplate>
+    </m3:DockedSearchBar>
+    <TextBlock x:Name="Status" Text="尚未选择结果" />
+    <TextBlock x:Name="InputInteraction" Text="输入交互：无" />
+    <TextBlock Text="输入字段请求展开和搜索；应用管理查询与展开状态。收起 100ms 后清除输入焦点，重新展开会取消清焦。"
+               TextWrapping="Wrap" m3:MaterialText.Style="{m3:Typography BodySmall}" />
+  </StackPanel>
+    </TabItem>
+    <TabItem Header="Inline full screen">
+      <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="12">
+        <WrapPanel>
+          <ToggleButton x:Name="InlineToggle" Content="Expand search" />
+          <Button Content="Preview back" Click="PreviewInlineBack" />
+          <Button Content="Cancel back" Click="CancelInlineBack" />
+          <Button Content="Complete back" Click="CompleteInlineBack" />
+        </WrapPanel>
+        <m3:InlineSearchBar x:Name="InlineSearch" Grid.Row="1" WindowInsets="0,8,0,0"
+                            IsExpanded="{Binding #InlineToggle.IsChecked}" CollapseRequested="CloseInlineSearch">
+          <m3:InlineSearchBar.InputField>
+            <m3:SearchBarInputField x:Name="DestinationQuery" PlaceholderText="Search destinations" HorizontalAlignment="Stretch"
+                IsExpanded="{Binding #InlineSearch.IsExpanded}" ExpansionRequested="OpenInlineSearch"
+                TextChanged="DestinationQueryChanged" SearchRequested="DestinationSubmitted"
+                m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}" />
+          </m3:InlineSearchBar.InputField>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Destinations" /></ScrollViewer>
+        </m3:InlineSearchBar>
+      </Grid>
+    </TabItem>
+  </TabControl>
+</Window>

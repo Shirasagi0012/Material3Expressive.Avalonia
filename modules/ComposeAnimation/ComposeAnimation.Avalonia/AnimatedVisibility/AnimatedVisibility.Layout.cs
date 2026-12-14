@@ -21,7 +21,7 @@ public partial class AnimatedVisibility
         _contentPresenter?.PrepareContent();
     }
 
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LookaheadConstraints constraints)
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
     {
         if (!IsContentPresent || _enterExitLayout is not { } layout)
             return context.LayoutWithoutFootprint();
@@ -61,7 +61,7 @@ public partial class AnimatedVisibility
 
     protected override Size MeasureOverride(Size availableSize)
         => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
 
     protected override Size ArrangeOverride(Size finalSize)
         => IsContentPresent ? LookaheadPolicyRuntime.ArrangeActual(this, finalSize) : finalSize;

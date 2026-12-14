@@ -1,27 +1,20 @@
 # ComposeAnimation.Avalonia
 
-Avalonia host for the ComposeAnimation runtime: `AnimationScope` (per-control scopes, frame
-environment, rebuild and resume), `AnimatedState`, `Animated.Properties`, `AnimatedVisibility`, `AnimatedContent`,
-`AnimatedContentSize`, the cooperative Lookahead containers, `AnimatedBounds` and SharedTransition.
-
-Start here (Chinese, with diagrams): [docs/usage](../docs/usage/README.md).
-
-- Components: [docs/usage/components](../docs/usage/components/)
-- Migrating from the pre-refactor scope API: [migration guide](../docs/usage/migration-from-visual-animation-scope.md)
-- Troubleshooting: [advanced/troubleshooting.md](../docs/usage/advanced/troubleshooting.md)
-
-Quick start:
+Add the Avalonia package and declare `xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"` in the view. Initialize one [animation environment](../docs/usage/animation-scope.md) per window before loading the view.
 
 ```csharp
 public MainWindow()
 {
-    AnimationScope.Initialize(this);   // before loading content, once per TopLevel
+    AnimationScope.Initialize(this);
     InitializeComponent();
 }
-
-// In a control, at use time (never dispose a Get scope):
-_ = _alpha.AnimateToAsync(AnimationScope.Get(this), 1f, spec);
 ```
 
-Notes on combining with Avalonia `Transitions` on the same property, and other known
-interactions, are in the usage docs. Pre-refactor design notes live in `docs/draft` (historical).
+Use [the component guide](../docs/usage/README.md) to choose an animation. A few starting points are especially useful when adding motion to existing UI.
+
+- [MotionSlot and MotionItemsControl](../docs/usage/components/native-layout.md) work with native panels and data templates. For C# layout use `BoundsMotion` or `BoundsTracker`.
+- [Sheet](../docs/usage/components/sheet.md) connects existing compact and expanded views to a Boolean property. [SharedTransition](../docs/usage/components/shared-transition.md) handles separate content states and overlay rendering.
+- [AnimatedContentSize](../docs/usage/components/animated-content-size.md) changes the space a parent reserves for content.
+- [LookaheadRoot](../docs/usage/components/animated-bounds.md) opts a finite subtree into predictive layout. [Custom policies](../docs/usage/advanced/custom-lookahead-containers.md) can use the shared destination during live layout.
+
+See the [Catalog](../Catalog/README.md) for runnable examples and [troubleshooting](../docs/usage/advanced/troubleshooting.md) for interactions with Avalonia layout, transitions and animation lifetime.

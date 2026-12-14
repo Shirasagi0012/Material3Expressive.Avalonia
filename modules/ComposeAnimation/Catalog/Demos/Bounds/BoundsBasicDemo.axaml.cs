@@ -8,7 +8,7 @@ using ComposeAnimation;
 namespace Catalog.Demos.Bounds;
 
 /// <summary>AnimatedBounds 基础：TargetSize 与对齐切换，布局槽与呈现位置的实时对比。</summary>
-[Demo("bounds/basic", Title = "位置与尺寸", Page = "布局动画", PageOrder = 3, Order = 2, Experimental = true)]
+[Demo("bounds/basic", Title = "位置与尺寸", Page = "预测布局", PageOrder = 6, Order = 2, Experimental = true)]
 internal partial class BoundsBasicDemo : DemoControlBase
 {
     private bool _expanded;

@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Material3Expressive.Catalog;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 

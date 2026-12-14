@@ -132,6 +132,107 @@ public class MutatorMutexTest
         Assert.Null(mutex.CurrentCompletion);
     }
 
+    [Theory]
+    [InlineData(MutatePriority.Default)]
+    [InlineData(MutatePriority.UserInput)]
+    [InlineData(MutatePriority.PreventUserInput)]
+    public async Task CancellationListenerCompetesWithTheIncomingPriority(MutatePriority listenerPriority)
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource();
+        var ran = new List<string>();
+        Task<string>? listener = null;
+
+        Task<string> Request(string name, MutatePriority priority) =>
+            mutex.MutateAsync(_ =>
+            {
+                ran.Add(name);
+                return Task.FromResult(name);
+            }, priority, interruptedResult: () => "interrupted");
+
+        var first = mutex.MutateAsync(async token =>
+        {
+            using var registration = token.Register(() => listener = Request("listener", listenerPriority));
+            await cleanup.Task;
+            token.ThrowIfCancellationRequested();
+            return 1;
+        });
+        var incoming = Request("incoming", MutatePriority.UserInput);
+        Assert.NotNull(listener);
+        Assert.Empty(ran);
+        cleanup.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+
+        var listenerWins = listenerPriority >= MutatePriority.UserInput;
+        Assert.Equal(listenerWins ? "listener" : "interrupted", await listener);
+        Assert.Equal(listenerWins ? "interrupted" : "incoming", await incoming);
+        Assert.Equal(listenerWins ? "listener" : "incoming", Assert.Single(ran));
+        Assert.Null(mutex.CurrentCompletion);
+    }
+
+    [Fact]
+    public async Task StopFromCancellationListenerAlsoStopsTheIncomingMutation()
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource();
+        var first = mutex.MutateAsync(async token =>
+        {
+            using var registration = token.Register(mutex.CancelCurrent);
+            await cleanup.Task;
+            token.ThrowIfCancellationRequested();
+            return 1;
+        });
+
+        var incoming = mutex.MutateAsync(_ => Task.FromResult(2));
+        cleanup.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => incoming);
+        Assert.Null(mutex.CurrentCompletion);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThrowingCancellationListenerRetiresOnlyTheFailedRequest(bool replace)
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource();
+        var error = new InvalidOperationException("Cancellation listener failed");
+        Task<int>? replacement = null;
+        var first = mutex.MutateAsync(async token =>
+        {
+            using var registration = token.Register(() =>
+            {
+                if (replace)
+                {
+                    replacement = mutex.MutateAsync(_ => Task.FromResult(3), MutatePriority.UserInput);
+                }
+                throw error;
+            });
+            await cleanup.Task;
+            token.ThrowIfCancellationRequested();
+            return 1;
+        });
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(() =>
+            mutex.MutateAsync(_ => Task.FromResult(2), MutatePriority.UserInput));
+        Assert.Same(error, Assert.Single(failure.InnerExceptions));
+        var lowPriority = mutex.MutateAsync(_ => Task.FromResult(4));
+        cleanup.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        if (replace)
+        {
+            Assert.NotNull(replacement);
+            Assert.Equal(3, await replacement);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lowPriority);
+        }
+        else
+        {
+            Assert.Equal(4, await lowPriority);
+        }
+        Assert.Null(mutex.CurrentCompletion);
+    }
+
     [Fact]
     public async Task CallerToken_CancelsMutation()
     {

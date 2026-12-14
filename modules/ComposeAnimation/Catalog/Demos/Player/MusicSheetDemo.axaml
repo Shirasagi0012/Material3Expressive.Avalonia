@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Catalog.Demos.Player"
+             x:Class="Catalog.Demos.Player.MusicSheetDemo">
+    <Border Classes="demo-stage" Height="574" Padding="14">
+        <Grid ColumnDefinitions="360,32,208" HorizontalAlignment="Center">
+            <local:MusicPlayerView x:Name="Phone"/>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="26">
+                <StackPanel Spacing="7">
+                    <TextBlock Classes="demo-heading" Text="从歌曲打开"/>
+                    <TextBlock Classes="demo-caption" TextWrapping="Wrap" Text="点击一首歌，封面和文字从这一行飞向播放器。"/>
+                </StackPanel>
+                <StackPanel Spacing="7">
+                    <TextBlock Classes="demo-heading" Text="上拉与下拉"/>
+                    <TextBlock Classes="demo-caption" TextWrapping="Wrap" Text="拖动底部播放条展开，再从大封面下拉。途中可以随时反向。"/>
+                </StackPanel>
+                <StackPanel Spacing="7">
+                    <TextBlock Classes="demo-heading" Text="中途接手"/>
+                    <TextBlock Classes="demo-caption" TextWrapping="Wrap" Text="把播放速度调到 0.25×，点歌后按住正在展开的封面，拖回播放条。"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

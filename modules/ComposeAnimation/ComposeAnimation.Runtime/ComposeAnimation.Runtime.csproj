@@ -5,8 +5,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <PackageId>Shirasagi0012.ComposeAnimation.Runtime</PackageId>
-        <Version>0.4.1</Version>
-        <Description>Compose animation-core APIs and animation algorithms ported to .NET for Avalonia.</Description>
+        <Version>0.5.0</Version>
+        <Description>Compose animation primitives for .NET, including animation specs, frame clocks, state transitions and interruptible motion.</Description>
     </PropertyGroup>
 
     <ItemGroup>

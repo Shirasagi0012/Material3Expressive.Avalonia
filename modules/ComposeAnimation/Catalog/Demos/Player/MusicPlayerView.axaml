@@ -1,0 +1,175 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+             xmlns:local="using:Catalog.Demos.Player"
+             x:Class="Catalog.Demos.Player.MusicPlayerView"
+             x:DataType="local:PlayerViewModel"
+             x:CompileBindings="True">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="Canvas">#101014</SolidColorBrush>
+        <SolidColorBrush x:Key="Surface">#24242B</SolidColorBrush>
+        <SolidColorBrush x:Key="Ink">#FAF9FC</SolidColorBrush>
+        <SolidColorBrush x:Key="Secondary">#ADACB7</SolidColorBrush>
+        <SolidColorBrush x:Key="Accent">#FF716D</SolidColorBrush>
+        <local:ArtworkConverter x:Key="Artwork"/>
+
+        <DataTemplate x:Key="TrackLine" x:DataType="local:Song">
+            <Grid ColumnDefinitions="46,12,*" VerticalAlignment="Center">
+                <Border ca:Sheet.Part="cover" Width="46" Height="46" ClipToBounds="True" CornerRadius="3.45">
+                    <Image Source="{Binding Artwork, Converter={StaticResource Artwork}}" Stretch="UniformToFill"/>
+                </Border>
+                <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" Classes="title" FontSize="16"/>
+                    <TextBlock Text="{Binding Artist}" Classes="artist" FontSize="13"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Playback" x:DataType="local:PlayerViewModel">
+            <Viewbox>
+                <Grid Width="80" Height="80">
+                    <Ellipse Fill="{StaticResource Ink}"/>
+                    <PathIcon IsVisible="{Binding IsPlaying}" Foreground="{StaticResource Canvas}"
+                              Width="25" Height="30" Data="M 0,0 H 9 V 30 H 0 Z M 16,0 H 25 V 30 H 16 Z"/>
+                    <PathIcon IsVisible="{Binding !IsPlaying}" Foreground="{StaticResource Canvas}"
+                              Width="26" Height="31" Margin="5,0,0,0" Data="M 0,0 L 26,15.5 L 0,31 Z"/>
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Border Background="{StaticResource Canvas}" CornerRadius="24" ClipToBounds="True">
+        <Grid RowDefinitions="*,Auto" TextElement.Foreground="{StaticResource Ink}"
+              TextElement.FontFamily="Noto Sans CJK SC, Microsoft YaHei UI, Segoe UI, sans-serif">
+            <Grid.Styles>
+                <Style Selector="TextBlock.title">
+                    <Setter Property="ca:Sheet.Part" Value="title"/>
+                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                </Style>
+                <Style Selector="TextBlock.artist">
+                    <Setter Property="ca:Sheet.Part" Value="artist"/>
+                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                    <Setter Property="Foreground" Value="{StaticResource Secondary}"/>
+                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                </Style>
+                <Style Selector="Button">
+                    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Template">
+                        <ControlTemplate>
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              Padding="{TemplateBinding Padding}"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              CornerRadius="{TemplateBinding CornerRadius}"
+                                              Background="{TemplateBinding Background}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </ControlTemplate>
+                    </Setter>
+                </Style>
+                <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="Transparent"/>
+                </Style>
+                <Style Selector="Button.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="#0FFFFFFF"/>
+                </Style>
+                <Style Selector="Button:pressed">
+                    <Setter Property="Opacity" Value=".7"/>
+                </Style>
+            </Grid.Styles>
+            <Grid x:Name="Tracks" RowDefinitions="64,*">
+                <Grid Margin="18,8,18,4" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="歌曲" FontSize="25" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Spacing="8" Orientation="Horizontal" VerticalAlignment="Center">
+                        <PathIcon Width="21" Height="17" Foreground="{StaticResource Accent}"
+                                  Data="M0,7 h2 v6 h-2 Z M4.5,3 h2 v12 h-2 Z M9,0 h2 v19 h-2 Z M13.5,5 h2 v11 h-2 Z M18,7 h2 v5 h-2 Z"/>
+                        <TextBlock Text="潮声" Foreground="{StaticResource Accent}" FontWeight="Medium" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="Songs" ItemsSource="{Binding Songs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:Song">
+                                <Grid Height="64">
+                                    <Button Classes="row" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                            Padding="18,0" Content="{Binding}" ContentTemplate="{StaticResource TrackLine}"
+                                            Command="{Binding $parent[ItemsControl].((local:PlayerViewModel)DataContext).SelectCommand}"
+                                            CommandParameter="{Binding}"/>
+                                    <Border Background="#18FFFFFF" Height="1" Margin="76,0,18,0"
+                                            VerticalAlignment="Bottom" IsHitTestVisible="False"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+            <Border Grid.Row="1" x:Name="Bar" Background="{StaticResource Surface}" CornerRadius="24,24,0,0" Height="92">
+                <Grid>
+                    <Border Width="38" Height="4" Background="#65FFFFFF" CornerRadius="2"
+                            VerticalAlignment="Top" Margin="0,10,0,0"/>
+                    <Grid ColumnDefinitions="*,46" Margin="18,12,18,0">
+                        <Button Command="{Binding ExpandCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                Content="{Binding Current}" ContentTemplate="{StaticResource TrackLine}"/>
+                        <Button ca:Sheet.Part="play" Grid.Column="1" Width="46" Height="46" Command="{Binding TogglePlaybackCommand}"
+                                Content="{Binding}" ContentTemplate="{StaticResource Playback}"
+                                VerticalAlignment="Center" AutomationProperties.Name="播放或暂停"/>
+                    </Grid>
+                </Grid>
+            </Border>
+            <Border x:Name="Player" Grid.RowSpan="2" CornerRadius="24,24,0,0"
+                    ca:Sheet.From="{Binding #Bar}" ca:Sheet.Backdrop="{Binding #Tracks}"
+                    ca:Sheet.IsOpen="{Binding IsPlayerOpen}">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#24242B"/>
+                        <GradientStop Offset=".32" Color="#24242B"/>
+                        <GradientStop Offset="1" Color="#18181E"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid RowDefinitions="38,*,78,96,20">
+                    <Button Command="{Binding CollapseCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            AutomationProperties.Name="收起播放器">
+                        <Border Width="38" Height="4" Background="#65FFFFFF" CornerRadius="2"
+                                VerticalAlignment="Top" Margin="0,10,0,0"/>
+                    </Button>
+                    <Viewbox ca:Sheet.Part="cover" Grid.Row="1" Margin="30,6,30,12" Stretch="Uniform"
+                             HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Width="400" Height="400" ClipToBounds="True" CornerRadius="30">
+                            <Image Source="{Binding Current.Artwork, Converter={StaticResource Artwork}}" Stretch="UniformToFill"/>
+                        </Border>
+                    </Viewbox>
+                    <StackPanel Grid.Row="2" Margin="30,0" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Current.Title}" Classes="title" FontSize="26"/>
+                        <TextBlock Text="{Binding Current.Artist}" Classes="artist" FontSize="17"/>
+                    </StackPanel>
+                    <Grid Grid.Row="3" ColumnDefinitions="*,80,*" Margin="37,0">
+                        <Button Width="62" Height="62" Command="{Binding PreviousCommand}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="上一首">
+                            <PathIcon Width="35" Height="25" Data="M0,12 L17,0 V24 Z M17,12 L34,0 V24 Z"/>
+                        </Button>
+                        <Button ca:Sheet.Part="play" Grid.Column="1" Width="80" Height="80" Command="{Binding TogglePlaybackCommand}"
+                                Content="{Binding}" ContentTemplate="{StaticResource Playback}"
+                                VerticalAlignment="Center" AutomationProperties.Name="播放或暂停"/>
+                        <Button Grid.Column="2" Width="62" Height="62" Command="{Binding NextCommand}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="下一首">
+                            <PathIcon Width="35" Height="25" Data="M17,12 L0,0 V24 Z M34,12 L17,0 V24 Z"/>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

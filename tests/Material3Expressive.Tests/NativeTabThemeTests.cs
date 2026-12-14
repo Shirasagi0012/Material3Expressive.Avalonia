@@ -220,6 +220,11 @@ public sealed class NativeTabThemeTests
             Assert.InRange(moving.Width, start.Width + 2, end.Width - 2);
             IndicatorPixel(window, StripIndicator(strip));
 
+            // A layout pass with the same selected slot must preserve the in-flight spring.
+            strip.InvalidateArrange();
+            Layout(window);
+            Assert.Equal(moving, BoundsIn(StripIndicator(strip), strip));
+
             selection.Tag = 0;
             Layout(window);
             Assert.Same(first, strip.SelectedItem);

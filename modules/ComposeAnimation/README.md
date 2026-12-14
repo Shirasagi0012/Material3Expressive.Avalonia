@@ -6,7 +6,9 @@ Runtime项目大约50%人工完成，给 Avalonia 的高级能力几乎是100% v
 
 因为高级能力几乎纯vibe，谨慎使用，你大概率会遇到非常多的问题。基础的 `Animatable` `Transition` 这些问题不大。
 
-Compose `animation` 的能力基本上全部移植了，也包括依赖 Compose 布局系统的 Lookahead pass 的东西，如 `AnimatedContentSize`，`AnimatedBounds`，`SharedElement`，`SharedBounds`。需要 Lookahead 动画不能直接在既有的树中使用，必须要使用一套实现了 Lookahead 所需协议的控件，详见文档。
+[MotionSlot and MotionItemsControl](docs/usage/components/native-layout.md), [AnimatedContentSize](docs/usage/components/animated-content-size.md), [Sheet](docs/usage/components/sheet.md) and [SharedTransition](docs/usage/components/shared-transition.md) work with ordinary Avalonia layout. Try [the compact and expanded music player](Catalog/Demos/Player/MusicPlayerView.axaml) for a complete XAML example.
+
+Use [LookaheadRoot and AnimatedBounds](docs/usage/components/animated-bounds.md) when several participants need a shared prediction before live layout. Only that subtree needs [predictive measure and placement](docs/usage/advanced/custom-lookahead-containers.md).
 
 动画用法见[/docs/usage](docs/usage)。~~让k3写的，感觉比gpt写得更容易看懂~~
 

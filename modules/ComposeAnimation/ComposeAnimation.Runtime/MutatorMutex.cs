@@ -30,6 +30,9 @@ public sealed class MutatorMutex
     private readonly Queue<SectionWaiter> _sectionWaiters = new();
     private bool _sectionHeld;
     private Current? _current;
+    // A caller preparing a mutation can run user code (e.g. vectorizing an animation).
+    // Only accepted mutations and explicit stops supersede that preparation.
+    internal long Revision { get; private set; }
 
     /// <summary>
     /// Completion task of the mutation currently in flight, or null when idle. Callers that
@@ -48,7 +51,10 @@ public sealed class MutatorMutex
     public void CancelCurrent()
     {
         lock (_gate)
+        {
+            ++Revision;
             _current?.Cancellation.Cancel();
+        }
     }
 
     /// <summary>Runs a mutation with exclusive access, subject to its priority.</summary>
@@ -75,15 +81,32 @@ public sealed class MutatorMutex
         Current current;
         lock (_gate)
         {
-            if (_current is { } old)
+            var previous = _current;
+            if (previous is not null && priority < previous.Priority)
             {
-                if (priority < old.Priority)
-                    return interruptedResult is null ? Task.FromCanceled<TResult>(new CancellationToken(true)) : Task.FromResult(interruptedResult());
-                old.Cancellation.Cancel();
+                return interruptedResult is null
+                    ? Task.FromCanceled<TResult>(new CancellationToken(true))
+                    : Task.FromResult(interruptedResult());
             }
 
+            // Publish the new priority first. Synchronous cancellation listeners
+            // must compete with this request, even before its body can run.
             current = new Current(priority, CancellationTokenSource.CreateLinkedTokenSource(cancellationToken));
             _current = current;
+            ++Revision;
+            try
+            {
+                previous?.Cancellation.Cancel();
+            }
+            catch
+            {
+                if (ReferenceEquals(_current, current))
+                {
+                    _current = null;
+                }
+                current.Cancellation.Dispose();
+                throw;
+            }
         }
 
         var task = interruptedResult is null

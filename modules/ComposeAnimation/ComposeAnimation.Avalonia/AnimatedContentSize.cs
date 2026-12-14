@@ -135,20 +135,44 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         // No release here (D17): see ScopeResumeBinding.Bind. A control that stays detached is
         // released when its scope ends at the drain; one re-attached elsewhere resumes.
         _attached = false;
+        ConstrainedMeasure.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
+    protected override Size MeasureCore(Size availableSize)
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
+            ? desired : base.MeasureCore(availableSize);
+
+    protected override void ArrangeCore(Rect finalRect)
+    {
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
+    }
+
     protected override Size MeasureOverride(Size availableSize)
+        => MeasureCurrent(availableSize, null);
+
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
+        => MeasureCurrent(constraints.MaxSize, constraints);
+
+    private Size MeasureCurrent(Size availableSize, LayoutConstraints? constraints)
     {
         // Match upstream: use target constraints when provided by a lookahead scope,
         // otherwise animate the ordinary measured size. Nested animation samples never
         // replace a scoped target size.
-        var lookahead = LookaheadRoot.TargetFor(this);
-        var measured = base.MeasureOverride(lookahead?.MeasureConstraints ?? availableSize);
+        var lookahead = LookaheadRoot.TargetForCurrentPass(this);
+        var measured = base.MeasureOverride(lookahead?.Constraints.MaxSize ?? availableSize);
         // Avalonia Measure(Size) has no minimum-constraint pair to pass to the child.
         // Normalize the container endpoint to its own Min/Max/fixed dimensions instead of
         // starting an animation from an unobservable size below its minimum.
-        var target = LayoutHelper.ApplyLayoutConstraints(this, lookahead?.MeasuredSize ?? measured);
+        var target = lookahead?.MeasuredSize ?? constraints?.Constrain(measured)
+            ?? LayoutHelper.ApplyLayoutConstraints(this, measured);
         // Off-tree probes must not become the initial visible animation state. A previously
         // attached instance keeps its last sample for recovery when it reattaches.
         if (!_attached) return Constrain(target, availableSize);
@@ -306,9 +330,19 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
     // Ordinary/custom-template layout keeps the native ContentPresenter behavior.
     private sealed class ApproachContentPresenter : ContentPresenter, ILookaheadPlacementHost
     {
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetForCurrentPass(host) is not null &&
+                Child is { } child)
+            {
+                return ConstrainedMeasure.MeasureChild(child, LayoutConstraints.AtMost(availableSize));
+            }
+            return base.MeasureOverride(availableSize);
+        }
+
         protected override Size ArrangeOverride(Size finalSize)
         {
-            if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetFor(host) is not null)
+            if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetForCurrentPass(host) is not null)
             {
                 if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
                 return finalSize;
@@ -317,7 +351,7 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         }
     }
 
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
         if (!ReferenceEquals(Template, DefaultTemplate) || ContentTemplate is not null || Content is not null and not Control ||
             Padding != default || BorderThickness != default ||
@@ -325,7 +359,9 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
             VerticalContentAlignment != VerticalAlignment.Stretch)
             throw new NotSupportedException("Experimental AnimatedContentSize lookahead requires the default template, direct Control content, " +
                 "stretch content alignment, and no ContentTemplate/Padding/BorderThickness. Put decoration inside a sized leaf.");
-        return Content is Control child ? builder.Measure(child, available) : default;
+        // The container consumes the minimum. Content keeps its natural destination size.
+        var measured = Content is Control child ? builder.MeasureChild(child, constraints.Loosen()) : default;
+        return constraints.Constrain(measured);
     }
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)

@@ -6,7 +6,7 @@ namespace ComposeAnimation.Test;
 /// <summary>D17 for <see cref="AnimatedBounds"/>: a plain reparent (no move transaction) resumes.</summary>
 public partial class AnimatedBoundsTest
 {
-    private static (AnimatedBounds Card, Fixture F, LookaheadBox Left, LookaheadBox Right) ReparentScene()
+    private static (AnimatedBounds Card, Fixture F, ConstraintBox Left, ConstraintBox Right) ReparentScene()
     {
         var card = Bounds(Text());
         var (scene, left, right) = MoveSlots(card);

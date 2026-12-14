@@ -329,6 +329,7 @@ FrameClock 只在有等待者时请求帧。当最后一个等待者取消且旧
 - **依据**：维护者确认共享时钟直接推进动画，Task 等待运行结果。正常替换或卸载在调试器附加时也频繁发生，用状态返回可以避免逐帧处理 first-chance 取消异常。
 - **决定**：Animatable、SuspendAnimation、Transition 和 InfiniteTransition 以可复用回调注册进入已有 FrameClock 批次。保留单源请求、单次 dispatcher hop、注册顺序、帧前/帧末提交与闲置零请求；不以每帧 Task/WhenAny 或固定 16ms Delay 驱动动画。一次性帧提交返回可内联恢复的 ValueTask<bool>；普通计时和信号等待返回 bool，竞争只发生在等待开始时。
 - **结果与异常**：动画结果增加 Interrupted（替换/Stop/拒绝）、Canceled（调用方）、ScopeEnded。Snap 和 seek 返回 bool。真实采样、转换、帧源、用户回调和清理错误保留；无关 OCE 仍是故障，采样和清理同时失败时保留两个错误。兼容入口 NextFrameAsync 及未提供 interruptedResult 的通用 MutatorMutex 业务调用仍保留原取消契约，不在内部动画热路径使用。
+- A replacement claims its priority before calling cancellation listeners. A listener that requests another run competes with that replacement. An accepted request or explicit stop during spec construction retires the older request before it can acquire the animation state.
 - **顺序与上游边界**：停止先撤销后续采样，当前回调退出后清理，再释放互斥区、允许替换运行采样。保持起始时间、速度快照、播放倍率、弹簧/衰减算法、边界钳制和时钟批次；保留 TimePicker 的 100ms 选择等待。组件后续步骤显式检查停止，避免已卸载或被替换的旧操作继续切换、吸附或发布完成。这是 C# 异步控制流适配，不修改固定 Compose 动画参数或视觉目标。
 - **迁移**：`var result = await value.AnimateToAsync(scope, target, cancellationToken: ct); if (result.EndReason != AnimationEndReason.Finished) return;`。按场景单独处理 BoundReached。不能再用 Task.IsCanceled 判断动画替换；ScrollField 的公开滚动入口返回 bool，Tooltip 的 ShowAsync 停止返回 false。新增结果签名需要调用方重新编译。
 
@@ -421,3 +422,13 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 维护者批准 Filled、Outlined 及 Search 在 `OutputTransformation` 内共用 `TextFieldBuffer.AddStyle(TextFieldSpanStyle style, int start, int end)`。支持可空字重与纯色前景，区段使用显示文本的 UTF-16 下标。样式属于每次格式化的结果，草稿和撤销历史只保存源文本。
 
 带有效区段的转换按源选区复制和剪切，并向自动化 Value 提供源文本。既有无样式转换继续导出显示值。固定桌面 Core 的复制取显示选区，项目选择使带样式的预订编号可直接用于应用绑定、剪贴板和自动化。边界规则与上下游依据见 [TextField 的实现记录](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式)。
+
+## 44. Native layout motion and explicit prediction
+
+Avalonia exposes one live measure and arrange result per control. A native panel can determine a destination slot without predicting every descendant. A component that already owns the rectangle uses `BoundsMotion` for frame-driven motion or `BoundsTracker` for an existing timeline. A `MotionSlot` reserves the native destination and gives its live child the displayed allocation. Each surviving list container owns its own origin. A `Sheet` connects mounted views with a single gesture and a committed open state. Shared transitions own matching, retained exits and the overlay.
+
+The [pinned Compose sources](upstream-baseline.json) provide the target and approach model in `compose/ui/ui/src/commonMain/kotlin/androidx/compose/ui/layout/LookaheadScope.kt`. Only an explicit `LookaheadRoot` builds a shared destination. The finite viewport and cooperative path let an approach policy use committed child slots without reading intermediate live geometry. Native content ends the path at a boundary. A fixed allocation can be predicted without measuring that content, while an intrinsic destination requires a native measurement.
+
+Minimum constraints are an independent layout capability. `LayoutConstraints` and `IConstrainedLayout` let a parent pass them without creating a prediction. The adaptive rectangle sampler preserves the independent position and size origins, float time sampling and edge rounding of `BoundsTracker` in `compose/material3/adaptive/adaptive-layout/src/commonMain/kotlin/androidx/compose/material3/adaptive/layout/AnimateBoundsModifier.kt`.
+
+See [native layout motion](../modules/ComposeAnimation/docs/usage/components/native-layout.md) and [predictive containers](../modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md).

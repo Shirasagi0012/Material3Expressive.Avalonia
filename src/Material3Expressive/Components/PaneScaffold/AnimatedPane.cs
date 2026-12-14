@@ -7,7 +7,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Metadata;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
-using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Motion;
 using Material3Expressive.Foundation.Rendering;
 
@@ -45,9 +44,7 @@ public sealed class AnimatedPane : Control
     private ThreePaneScaffoldRole _role;
     private EnterTransition _enter = ComposeAnimation.EnterTransition.None;
     private ExitTransition _exit = ComposeAnimation.ExitTransition.None;
-    private TargetBasedAnimation<Rect>? _boundsAnimation;
-    private PixelRect? _origin, _target, _current;
-    private IFiniteAnimationSpec<Rect>? _boundsSpec;
+    private readonly BoundsTracker _bounds = new();
     internal bool Interactable
     {
         get;
@@ -100,8 +97,7 @@ public sealed class AnimatedPane : Control
         (_state, _role) = (state, role);
         Visibility.Source = state is null ? null : VisibilitySource.From(state.Transition, value => value[role] != PaneAdaptedValue.Hidden);
         if (_scrim is not null) _scrim.Source = state is null ? null : VisibilitySource.From(state.Transition, value => value[role] != PaneAdaptedValue.Hidden);
-        _origin = _target = _current = null;
-        _boundsAnimation = null;
+        _bounds.Reset();
     }
 
     internal void ConfigureMotion(PaneMotion motion, double dx, double density)
@@ -137,40 +133,7 @@ public sealed class AnimatedPane : Control
     }
 
     internal PixelRect Approach(PixelRect target, float fraction)
-    {
-        if (_target != target)
-        {
-            var current = _current ?? target;
-            var prior = _target;
-            var origin = _origin ?? current;
-            var x = prior?.Position != target.Position ? current.X : origin.X;
-            var y = prior?.Position != target.Position ? current.Y : origin.Y;
-            var size = prior?.Size != target.Size ? current.Size : origin.Size;
-            _origin = new PixelRect(x, y, size.Width, size.Height);
-            _target = target;
-            _boundsAnimation = null;
-        }
-        PixelRect result;
-        if (Motion != PaneMotion.AnimateBounds || fraction == 1) result = target;
-        else if (fraction == 0) result = _origin!.Value;
-        else
-        {
-            static Rect Edges(PixelRect r) => new(r.X, r.Y, r.Width, r.Height);
-            if (_boundsAnimation is null || _boundsSpec != BoundsAnimationSpec)
-            {
-                _boundsSpec = BoundsAnimationSpec;
-                _boundsAnimation = new(_boundsSpec, new RectConverter(), Edges(_origin!.Value), Edges(target));
-            }
-            // BoundsTracker multiplies the nanosecond duration by a Float before truncating.
-            var nanos = (long)((float)(_boundsAnimation.Duration.Ticks * 100d) * fraction);
-            var rect = _boundsAnimation.GetValue(TimeSpan.FromTicks(nanos / 100));
-            var left = MathUtils.RoundToInt((float)rect.Left);
-            var top = MathUtils.RoundToInt((float)rect.Top);
-            result = new(left, top, Math.Max(0, MathUtils.RoundToInt((float)rect.Right) - left), Math.Max(0, MathUtils.RoundToInt((float)rect.Bottom) - top));
-        }
-        _current = result;
-        return result;
-    }
+        => _bounds.Approach(target, Motion == PaneMotion.AnimateBounds ? fraction : 1f, BoundsAnimationSpec);
 
     internal void SizeContent(Size size, PaneAdaptedValue.Levitated? levitated)
     {

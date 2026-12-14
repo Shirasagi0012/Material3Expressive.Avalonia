@@ -22,20 +22,24 @@ public class LookaheadCompositionTest
         public Fixture(Control child)
         {
             Root = new LookaheadRoot { Width = 500, Height = 400, Child = child, UseLayoutRounding = false };
-            SetClock(child);
             Window = new AnimationTestWindow(Frames) { Width = 600, Height = 500, Content = Root };
-            Window.Show(); Layout();
-            void SetClock(Control node)
-            {
-
-                if (node is ILookaheadLayoutNode policy)
-                    foreach (var nested in policy.LookaheadChildren) SetClock(nested);
-            }
+            Window.Show();
+            Layout();
         }
         public Point Position(Control node) => node.TranslatePoint(default, Root)!.Value;
-        public void Layout() { Dispatcher.UIThread.RunJobs(); Window.UpdateLayout(); }
-        public void Step(int ms) { Frames.AdvanceBy(TimeSpan.FromMilliseconds(ms)); Layout(); }
-        public void Dispose() { Window.Close(); }
+        public void Layout()
+        {
+            Dispatcher.UIThread.RunJobs();
+            Window.UpdateLayout();
+        }
+
+        public void Step(int ms)
+        {
+            Frames.AdvanceBy(TimeSpan.FromMilliseconds(ms));
+            Layout();
+        }
+
+        public void Dispose() => Window.Close();
     }
 
     private sealed class MeasuredText : LookaheadTextBlock
@@ -167,8 +171,13 @@ public class LookaheadCompositionTest
         f.Step(16); f.Step(100);
         Assert.Equal(new Point(70, 50), f.Position(first));
         Assert.Same(target, f.Root.Snapshot);
-        second.IsVisible = false; f.Layout();
-        Assert.Equal(default, f.Root.Snapshot!.Results[second].DesiredSize);
+        second.IsVisible = false;
+        f.Layout();
+        Assert.DoesNotContain(second, f.Root.Snapshot!.Results.Keys);
+        Assert.Null(Lookahead.GetSnapshot(second));
+        second.IsVisible = true;
+        f.Layout();
+        Assert.Equal(new Point(70, 50), f.Root.Snapshot!.Results[second].Bounds.TopLeft);
         host.Children.Remove(second); f.Layout();
         target = f.Root.Snapshot;
         second.Width = 90; f.Layout();
@@ -246,7 +255,7 @@ public class LookaheadCompositionTest
     public Task SizeApproach_FailedTargetDoesNotRestartEachLayout(bool cancellation) => OnUi(() =>
     {
         var error = cancellation ? (Exception)new OperationCanceledException("spec") : new InvalidOperationException("spec");
-        var spec = new BrokenSpec(error);
+        var spec = new BrokenSpec<Size>(error);
         var size = new LookaheadSize
         {
             TargetSize = new Size(100, 80), AnimationSpec = spec,
@@ -267,10 +276,58 @@ public class LookaheadCompositionTest
         Assert.Equal(new Size(150, 120), size.Bounds.Size);
     });
 
-    private sealed class BrokenSpec(Exception error) : IFiniteAnimationSpec<Size>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PositionApproach_FailedTargetSnapsOnceAndAChangedRequestCanAnimate(bool cancellation) => OnUi(() =>
+    {
+        Exception error = cancellation ? new OperationCanceledException("spec") : new InvalidOperationException("spec");
+        var spec = new BrokenSpec<Point>(error);
+        var spacer = new Border { Width = 40, Height = 20 };
+        var mover = new LookaheadPosition
+        {
+            AnimationSpec = spec,
+            Child = new Border { Width = 40, Height = 20 }
+        };
+        using var f = new Fixture(new LookaheadStackPanel { Children = { spacer, mover } });
+        var errors = new List<Exception>();
+        ((AnimationTestWindow)f.Window).AnimationRoot.AnimationFailed += (_, e) => errors.Add(e.Exception);
+
+        spacer.Height = 100;
+        f.Layout();
+        Assert.Same(error, Assert.Single(errors));
+        Assert.Equal(100, f.Position(mover).Y);
+        var calls = spec.Calls;
+        var snapshot = f.Root.Snapshot;
+        for (var i = 0; i < 3; ++i)
+        {
+            Lookahead.InvalidateApproachArrange(mover);
+            f.Layout();
+        }
+        Assert.Single(errors);
+        Assert.Equal(calls, spec.Calls);
+        Assert.Same(snapshot, f.Root.Snapshot);
+        Assert.Equal(0, f.Frames.PendingFrameCount);
+
+        mover.AnimationSpec = Tween<Point>(100);
+        spacer.Height = 20;
+        f.Layout();
+        f.Step(16);
+        f.Step(50);
+        Assert.Equal(60, f.Position(mover).Y, 5);
+        f.Step(50);
+        Assert.Equal(20, f.Position(mover).Y);
+        Assert.Equal(0, f.Frames.PendingFrameCount);
+    });
+
+    private sealed class BrokenSpec<T>(Exception error) : IFiniteAnimationSpec<T>
     {
         public int Calls { get; private set; }
-        public IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<Size> converter) { Calls++; throw error; }
+        public IVectorizedFiniteAnimationSpec Vectorize(ITwoWayConverter<T> converter)
+        {
+            Calls++;
+            throw error;
+        }
     }
 
     [Fact]
@@ -299,38 +356,48 @@ public class LookaheadCompositionTest
         Assert.Equal(0, f.Frames.PendingFrameCount);
     });
 
-    // A deliberately different policy, declared entirely through the public extension protocol.
-    // Test-only offset container; LookaheadBox is the stacking reference implementation.
-    private sealed class OffsetPanel : Panel, ILookaheadLayoutNode, ILookaheadPlacementHost, ILookaheadTargetInvalidationSource
+    private sealed class OffsetPanel : LookaheadPanel, ILookaheadTargetInvalidationSource
     {
-        public static readonly StyledProperty<Point> OffsetProperty = AvaloniaProperty.Register<OffsetPanel, Point>(nameof(Offset));
-        public Point Offset { get => GetValue(OffsetProperty); set => SetValue(OffsetProperty, value); }
+        public static readonly StyledProperty<Point> OffsetProperty =
+            AvaloniaProperty.Register<OffsetPanel, Point>(nameof(Offset));
+
+        static OffsetPanel()
+        {
+            AffectsMeasure<OffsetPanel>(OffsetProperty);
+        }
+
+        public Point Offset
+        {
+            get => GetValue(OffsetProperty);
+            set => SetValue(OffsetProperty, value);
+        }
+
         private Point? _external;
         public event EventHandler? TargetMeasureInvalidated;
-        static OffsetPanel() => AffectsMeasure<OffsetPanel>(OffsetProperty);
-        public void SetExternalOffset(Point offset) { _external = offset; InvalidateMeasure(); TargetMeasureInvalidated?.Invoke(this, EventArgs.Empty); }
-        public IEnumerable<Control> LookaheadChildren => Children.Select(c => c);
-        public INotifyCollectionChanged LookaheadChildrenChanged => Children;
-        public IEnumerable<AvaloniaProperty> LookaheadProperties => [OffsetProperty];
-        private Size MeasureChildren(Size available, Func<Control, Size, Size> measure)
+
+        public void SetExternalOffset(Point offset)
         {
-            foreach (var child in Children) measure(child, available);
-            return available;
+            _external = offset;
+            InvalidateMeasure();
+            TargetMeasureInvalidated?.Invoke(this, EventArgs.Empty);
         }
-        protected override Size MeasureOverride(Size availableSize) => MeasureChildren(availableSize, (child, constraints) =>
+
+        protected override IEnumerable<Control> LookaheadChildren => Children.Select(c => c);
+        protected override INotifyCollectionChanged LookaheadChildrenChanged => Children;
+        protected override IEnumerable<AvaloniaProperty> LookaheadProperties => [OffsetProperty];
+
+        protected override LookaheadMeasureResult MeasureLayout(
+            LookaheadMeasureContext context, LayoutConstraints constraints)
         {
-            child.Measure(constraints); return child.DesiredSize;
-        });
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, Size available) => MeasureChildren(available, builder.Measure);
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            foreach (var child in Children) LookaheadPlacement.ArrangeChild(this, child, new Rect(_external ?? Offset, child.DesiredSize));
-            return finalSize;
-        }
-        public void ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
-        {
+            var children = Children.Select(c => context.Measure(c, constraints.Loosen())).ToArray();
             var offset = _external ?? Offset;
-            foreach (var child in Children) builder.Place(child, new Rect(bounds.TopLeft + new Vector(offset.X, offset.Y), builder.Desired(child)));
+            return context.Layout(constraints.MaxSize, placement =>
+            {
+                foreach (var child in children)
+                {
+                    placement.Arrange(child, new Rect(offset, child.DesiredSize));
+                }
+            });
         }
     }
 }

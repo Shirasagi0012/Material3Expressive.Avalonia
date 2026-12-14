@@ -24,7 +24,7 @@ using ComposeAnimation.Runtime;
 
 // this 为 Window（TopLevel）。状态对象由构造线程（UI 线程）拥有；运行时传入 Scope
 var state = new MutableTransitionState<bool>(false);
-var motion = AnimationScope.Get(this); // 根环境已在加载内容前初始化
+var motion = AnimationScope.GetRoot(this); // 根环境已在加载内容前初始化
 var transition = new Transition<bool>(state, label: "Demo");
 
 var alpha = transition.AnimateDouble(
@@ -302,11 +302,11 @@ using var transition = new Transition<bool>(state);
 var value = transition.AnimateDouble(s => s ? 100 : 0,
     _ => new TweenSpec<double>(TimeSpan.FromMilliseconds(100), easing: new LinearEasing()));
 
-await state.SeekToAsync(true, 0.25);   // 整棵树采样到 25%，停留在手动模式
+if (!await state.SeekToAsync(true, 0.25)) return;   // 整棵树采样到 25%，停留在手动模式
 // state.Fraction == 0.25；value.Value == 25；transition.IsSeeking == true
 
-await state.SeekToAsync(0.75);         // 省略目标 = 当前目标
-await state.AnimateToAsync(motion, true);      // 按时钟把进度动画到 100%，完成后退出手动模式
+if (!await state.SeekToAsync(0.75)) return;         // 省略目标 = 当前目标
+if (!await state.AnimateToAsync(motion, true)) return;      // 按时钟把进度动画到 100%，完成后退出手动模式
 await state.SnapToAsync(false);        // 立即跳到指定状态并退出手动模式
 ```
 
@@ -379,7 +379,7 @@ transition.DurationScale = 2;   // 全树半速（慢动作调试）
 transition.DurationScale = 0;   // 下一帧全部子动画直达终值，过渡随即完成
 ```
 
-`DurationScale` 在树范围内生效：对任一节点读写都作用于根。它独立于 `MotionDurationScale.ScaleFactor`（后者是 `AsyncLocal` 环境值，作用于 `Animatable`/`SuspendAnimation` 驱动的动画）——需要全局缩放时两者分别设置，详见 [引擎总览](./overview.md)。
+`DurationScale` 在树范围内生效：对任一节点读写都作用于根。运行时还会乘以 Scope 的有效倍率。要统一调整窗口内的动画，设置 `AnimationScope.GetRoot(window).DurationScale`，详见 [引擎总览](./overview.md)。
 
 ### 手动定位：`SetPlaytimeAfterInitialAndTargetStateEstablished`
 

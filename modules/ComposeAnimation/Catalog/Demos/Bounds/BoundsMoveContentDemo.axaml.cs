@@ -7,7 +7,7 @@ using ComposeAnimation;
 namespace Catalog.Demos.Bounds;
 
 /// <summary>Lookahead.MoveContent：同一个实例跨父级移动，保留在途动画的值与速度。</summary>
-[Demo("bounds/move-content", Title = "跨容器移动", Page = "布局动画", PageOrder = 3, Order = 6, Experimental = true)]
+[Demo("bounds/move-content", Title = "跨容器移动", Page = "预测布局", PageOrder = 6, Order = 6, Experimental = true)]
 internal partial class BoundsMoveContentDemo : DemoControlBase
 {
     private bool _right;

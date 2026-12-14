@@ -11,7 +11,7 @@ namespace ComposeAnimation;
 /// Experimental plain-text TextBlock with independent target measurement. Actual rendering
 /// remains TextBlock rendering. Inlines are not supported inside a LookaheadRoot yet.
 /// </summary>
-public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, ILookaheadTargetInvalidationSource
+public class LookaheadTextBlock : TextBlock, ILookaheadLayoutNode, ILookaheadTargetInvalidationSource
 {
     private event EventHandler? TargetMeasureInvalidated;
 
@@ -55,34 +55,38 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Array.Empty<Control>();
 
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-        => ((ILookaheadLayoutNode)this).MeasureLookahead(builder, constraints.MaxSize);
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
         => MeasureOverride(constraints.MaxSize);
 
     protected override Size MeasureCore(Size availableSize)
-        => LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
 
     protected override void ArrangeCore(Rect finalRect)
     {
-        if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        LookaheadMeasure.Forget(this);
+        ConstrainedMeasure.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
         if (Inlines is { Count: > 0 })
             throw new NotSupportedException("LookaheadTextBlock currently supports Text only. Run/Span and InlineUIContainer target measurement are not implemented.");
 
         var padding = UseLayoutRounding
             ? LayoutHelper.RoundLayoutThickness(Padding, LayoutHelper.GetLayoutScale(this)) : Padding;
-        var constraint = available.Deflate(padding);
+        var constraint = constraints.MaxSize.Deflate(padding);
         var properties = new GenericTextRunProperties(
             new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize,
             TextDecorations, Foreground, fontFeatures: FontFeatures);

@@ -32,8 +32,6 @@ internal sealed class LookaheadPresentationHost : Control, ILookaheadPlacementHo
         ((ISetLogicalParent)this).SetParent(owner);
     }
 
-    internal Control? Child => _child;
-
     /// <summary>
     /// Changes only visual and inheritance ownership. The caller establishes/removes the user's
     /// logical parent before/after this operation.
@@ -80,12 +78,6 @@ internal sealed class LookaheadPresentationHost : Control, ILookaheadPlacementHo
         _suppressInvalidationDepth++;
         try { InvalidateMeasure(); }
         finally { _suppressInvalidationDepth--; }
-    }
-
-    internal void InvalidateApproachArrange()
-    {
-        VerifyAccess();
-        InvalidateArrange();
     }
 
     protected override Size MeasureOverride(Size availableSize)

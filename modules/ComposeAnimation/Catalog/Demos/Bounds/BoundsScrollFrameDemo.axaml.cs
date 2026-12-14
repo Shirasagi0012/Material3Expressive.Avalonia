@@ -8,7 +8,7 @@ using ComposeAnimation;
 namespace Catalog.Demos.Bounds;
 
 /// <summary>滚动参照系：AnimateMotionFrameOfReference 开/关的并排对比。</summary>
-[Demo("bounds/scroll-frame", Title = "滚动跟随", Page = "布局动画", PageOrder = 3, Order = 5, Experimental = true)]
+[Demo("bounds/scroll-frame", Title = "滚动跟随", Page = "预测布局", PageOrder = 6, Order = 5, Experimental = true)]
 internal partial class BoundsScrollFrameDemo : DemoControlBase
 {
     private bool _expanded;

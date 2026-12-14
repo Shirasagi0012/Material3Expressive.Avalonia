@@ -163,6 +163,10 @@ public sealed class DecayAnimation<T> : Animation<T>
     private readonly AnimationVector _valueBuffer;
     private readonly AnimationVector _velocityBuffer;
 
+    /// <param name="spec">The decay curve.</param>
+    /// <param name="converter">Converts values and velocities to and from animation vectors.</param>
+    /// <param name="initialValue">The starting value.</param>
+    /// <param name="initialVelocity">The starting velocity when no velocity vector is supplied.</param>
     /// <param name="initialVelocityVector">
     /// When supplied, the start velocity is taken from this vector instead of
     /// <paramref name="initialVelocity"/>, preserving precision for integer and color converters.

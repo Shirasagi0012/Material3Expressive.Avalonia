@@ -30,6 +30,7 @@ public static class SuspendAnimation
     /// Invoked on every frame with the <see cref="AnimationRun{T}"/>; call
     /// <see cref="AnimationRun{T}.CancelAnimation"/> from it to end the animation early.
     /// </param>
+    /// <param name="cancellationToken">Stops the run with <see cref="AnimationEndReason.Canceled"/> when requested.</param>
     public static Task<AnimationEndReason> AnimateToAsync<T>(
         FrameScope scope,
         AnimationState<T> state,
@@ -75,6 +76,7 @@ public static class SuspendAnimation
     /// Invoked on every frame with the <see cref="AnimationRun{T}"/>; call
     /// <see cref="AnimationRun{T}.CancelAnimation"/> from it to end the animation early.
     /// </param>
+    /// <param name="cancellationToken">Stops the run with <see cref="AnimationEndReason.Canceled"/> when requested.</param>
     public static Task<AnimationEndReason> AnimateDecayAsync<T>(
         FrameScope scope,
         AnimationState<T> state,
@@ -115,6 +117,7 @@ public static class SuspendAnimation
     /// <param name="initialVelocity">The initial velocity; 0 by default.</param>
     /// <param name="animationSpec">The spec that defines the animation curve. A spring by default.</param>
     /// <param name="block">Invoked on every frame with the current value and velocity.</param>
+    /// <param name="cancellationToken">Stops the run with <see cref="AnimationEndReason.Canceled"/> when requested.</param>
     public static Task<AnimationEndReason> AnimateAsync<T>(
         FrameScope scope,
         ITwoWayConverter<T> typeConverter,
@@ -156,6 +159,7 @@ public static class SuspendAnimation
     /// <param name="initialVelocity">The initial velocity; 0 by default.</param>
     /// <param name="animationSpec">The spec that defines the animation curve. A spring by default.</param>
     /// <param name="block">Invoked on every frame with the current value and velocity.</param>
+    /// <param name="cancellationToken">Stops the run with <see cref="AnimationEndReason.Canceled"/> when requested.</param>
     public static Task<AnimationEndReason> AnimateAsync(
         FrameScope scope,
         double initialValue,
@@ -179,6 +183,7 @@ public static class SuspendAnimation
     /// Defines the decay animation, such as <see cref="DecayAnimationSpec.ExponentialDecay{T}"/>.
     /// </param>
     /// <param name="block">Invoked on every frame with the current value and velocity.</param>
+    /// <param name="cancellationToken">Stops the run with <see cref="AnimationEndReason.Canceled"/> when requested.</param>
     public static Task<AnimationEndReason> AnimateDecayAsync(
         FrameScope scope,
         double initialValue,

@@ -7,13 +7,13 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class LookaheadBoxTest
+public class ConstraintBoxTest
 {
     private static TweenSpec<T> Tween<T>(int ms) => new(TimeSpan.FromMilliseconds(ms), easing: new LinearEasing());
 
-    private static LookaheadBox Box(params Control[] children)
+    private static ConstraintBox Box(params Control[] children)
     {
-        var box = new LookaheadBox
+        var box = new ConstraintBox
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
@@ -23,19 +23,18 @@ public class LookaheadBoxTest
         return box;
     }
 
-    private sealed class AvailableProbe : Control, ILookaheadLayoutNode
+    private sealed class AvailableProbe : LookaheadControl
     {
-        public Size LastAvailable { get; private set; }
-        IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => [];
+        internal Size LastAvailable { get; private set; }
 
-        Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
+        protected override LookaheadMeasureResult MeasureLayout(
+            LookaheadMeasureContext context, LayoutConstraints constraints)
         {
-            LastAvailable = available;
-            return default;
-        }
-
-        void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
-        {
+            if (context.Phase == LookaheadLayoutPhase.Target)
+            {
+                LastAvailable = constraints.MaxSize;
+            }
+            return context.Layout(constraints.MinSize);
         }
     }
 
@@ -87,6 +86,30 @@ public class LookaheadBoxTest
     }
 
     [Fact]
+    public Task NativeMeasure_PropagatesMinimumAndClearsItWhenOnlyPropagationChanges() => OnUi(() =>
+    {
+        var child = new ConstraintBox { Height = 18 };
+        var box = new ConstraintBox
+        {
+            MinHeight = 64,
+            PropagateMinConstraints = true,
+            Children = { child }
+        };
+        var available = new Size(200, 120);
+        box.Measure(available);
+        Assert.Equal(64, child.DesiredSize.Height);
+        Assert.Equal(64, box.DesiredSize.Height);
+        Assert.Null(Lookahead.GetSnapshot(child));
+
+        box.PropagateMinConstraints = false;
+        box.Measure(available);
+        Assert.Equal(18, child.DesiredSize.Height);
+        Assert.Equal(64, box.DesiredSize.Height);
+        Assert.Equal(18, child.Height);
+        Assert.Null(Lookahead.GetSnapshot(box));
+    });
+
+    [Fact]
     public Task SharedSlot_UsesMaxDesiredSizeAndSameConstraints() => OnUi(() =>
     {
         var wide = Leaf(80, 20);
@@ -99,6 +122,7 @@ public class LookaheadBoxTest
         var snapshot = f.Root.Snapshot!;
         Assert.Equal(new Size(80, 60), snapshot.Results[box].MeasuredSize);
         Assert.Equal(new Size(80, 60), snapshot.Results[box].Bounds.Size);
+        Assert.Equal(new Size(400, 300), first.LastAvailable);
         Assert.Equal(first.LastAvailable, second.LastAvailable);
         Assert.Equal(new Point(0, 0), snapshot.Results[wide].Bounds.TopLeft);
         Assert.Equal(new Point(0, 0), snapshot.Results[tall].Bounds.TopLeft);
@@ -138,13 +162,15 @@ public class LookaheadBoxTest
         back.IsVisible = false;
         f.Layout();
         var hidden = f.Root.Snapshot!;
-        Assert.Equal(default, hidden.Results[back].DesiredSize);
+        Assert.DoesNotContain(back, hidden.Results.Keys);
+        Assert.Null(Lookahead.TargetFor(back));
         Assert.Equal(new Size(40, 40), hidden.Results[box].Bounds.Size);
         Assert.Equal(new Point(0, 0), hidden.Results[front].Bounds.TopLeft);
 
         back.IsVisible = true;
         f.Layout();
-        Assert.Equal(new Size(80, 80), f.Root.Snapshot!.Results[box].Bounds.Size);
+        Assert.Equal(beforeBack, f.Root.Snapshot!.Results[back].Bounds);
+        Assert.Equal(new Size(80, 80), f.Root.Snapshot.Results[box].Bounds.Size);
         Assert.Equal(new Point(40, 40), f.Root.Snapshot.Results[front].Bounds.TopLeft);
 
         box.Children.Remove(front);
@@ -166,7 +192,7 @@ public class LookaheadBoxTest
             UseLayoutRounding = true, HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom
         };
-        var box = new LookaheadBox { Margin = new Thickness(0.25), UseLayoutRounding = false, Children = { child } };
+        var box = new ConstraintBox { Margin = new Thickness(0.25), UseLayoutRounding = false, Children = { child } };
         using var f = new Fixture(box);
         var target = f.Root.Snapshot!.Results[child].Bounds;
         var position = f.Position(child);
@@ -218,7 +244,7 @@ public class LookaheadBoxTest
     {
         var size = new LookaheadSize
         {
-            TargetSize = new Size(100, 80), Child = new Border { Width = 20, Height = 20 },
+            TargetSize = new Size(100, 80), Child = new LookaheadBoundary { Child = new Border { Width = 20, Height = 20 } },
             AnimationSpec = Tween<Size>(200), HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top, UseLayoutRounding = false
         };

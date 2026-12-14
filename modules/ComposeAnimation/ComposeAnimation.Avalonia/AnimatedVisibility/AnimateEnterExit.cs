@@ -27,7 +27,6 @@ public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPre
 
     public AnimateEnterExit()
     {
-        LookaheadLayout.RegisterInherited(this);
         _layout = new EnterExitLayout();
         _layout.Surface.OwnsLogicalChild = false;
         VisualChildren.Add(_layout);
@@ -81,7 +80,7 @@ public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPre
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => [_layout];
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [PaddingProperty];
 
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LookaheadConstraints constraints)
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
     {
         LookaheadPlaceable content = context.Measure(_layout, constraints.Deflate(Padding));
         return context.Layout(content.DesiredSize.Inflate(Padding),
@@ -92,7 +91,7 @@ public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPre
     {
         SynchronizeMotion();
         return LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
     }
 
     protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);

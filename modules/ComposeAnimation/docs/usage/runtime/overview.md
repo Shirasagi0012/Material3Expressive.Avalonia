@@ -11,15 +11,25 @@
 
 ## 帧时钟与 AnimationScope
 
-`IFrameSource` 保留显式时钟的底层入口：`VerifyAccess()` 检查所属线程；`NextFrameAsync(CancellationToken)` 返回下一帧的绝对时间戳并支持取消。独立 Runtime 调用者自行提供时钟。
+`IFrameSource` 保留显式时钟的底层入口：`VerifyAccess()` 检查所属线程；`NextFrameAsync(CancellationToken)` 返回下一帧的绝对时间戳并支持取消。自定义帧源通过 `AnimationScope.Initialize` 提供；运行入口接收 `FrameScope`。
 
 Avalonia 应用在加载 XAML 或设置 Content 之前调用 `AnimationScope.Initialize(topLevel, clock?)`。默认帧源与每窗口唯一的内部 FrameClock 由内部实现提供，不再公开构造；旧的共享帧时钟类型已删除。一个根环境固定一个帧源，同根控件、直接动画与派生 Popup 自动共享按需请求；整个根最多有一个挂起的源请求。UI 动画 API 必须在 UI 线程调用。
 
 ```csharp
-// Window 构造函数内，InitializeComponent 之前
-var root = AnimationScope.Initialize(this);
-InitializeComponent();
+using Avalonia;
+using Avalonia.Animation.Easings;
+using ComposeAnimation;
+using ComposeAnimation.Runtime;
 
+// Window 构造函数内，InitializeComponent 之前
+public MainWindow()
+{
+    AnimationScope.Initialize(this);
+    InitializeComponent();
+}
+```
+
+```csharp
 // 控件附着之后；重复调用返回同一个 Scope，不需要也不应释放
 var motion = AnimationScope.Get(control);
 var alpha = Animatable.Create(0d);
@@ -49,7 +59,7 @@ if (result.EndReason != AnimationEndReason.Finished) return;
 
 `Animatable<T>` 的互斥与速度接续保持不变。新运行等待旧采样回调返回及清理完成后再写入；优先级仍为 `Default` < `UserInput` < `PreventUserInput`。`SnapToAsync` 返回 `bool`，表示是否实际提交；`SuspendAnimation`、`Transition.RunAsync` 和 `InfiniteTransition.RunAsync` 返回 `AnimationEndReason`。
 
-注意 `AnimationState<T>` + `SuspendAnimation` 扩展方法是**没有互斥保护**的底层入口，同一状态并发播放会交错写值；需要打断安全时请用 `Animatable<T>`。
+注意 `AnimationState<T>` + `SuspendAnimation` 静态方法是**没有互斥保护**的底层入口，同一状态并发播放会交错写值；需要打断安全时请用 `Animatable<T>`。
 
 ### 在组件中共享 MutatorMutex
 
@@ -83,7 +93,7 @@ var animatable = new Animatable<double>(new DoubleConverter(), 0);
 
 ## `MotionDurationScale`
 
-`MotionDurationScale` 是静态的环境（`AsyncLocal`）时长缩放，作用于 `SuspendAnimation`/`Animatable<T>` 驱动的动画：
+`MotionDurationScale` 是静态的环境（`AsyncLocal`）时长缩放，用于初始化窗口根 Scope：
 
 ```csharp
 public static class MotionDurationScale
@@ -93,7 +103,7 @@ public static class MotionDurationScale
 }
 ```
 
-`ScaleFactor` 是墙钟时间到播放时间的乘数：`2` 表示半速播放；**`0` 让有限动画在下一帧直接跳到终值**（无限规格保持播放时间为 0）。因为基于 `AsyncLocal`，设置只影响当前异步上下文，`Reset()` 恢复默认。
+`ScaleFactor` 是动画时长的乘数：`2` 表示半速播放；**`0` 让有限动画在下一帧直接跳到终值**（无限规格保持播放时间为 0）。因为基于 `AsyncLocal`，设置只影响当前异步上下文中新建的根 Scope，`Reset()` 恢复默认。
 
 `Transition` 树保留自己的 `DurationScale`。Scope 环境在初始化时读取 `MotionDurationScale.ScaleFactor` 作为根的初始倍率，之后使用 Scope 链的 `DurationScale` 与继承的附加属性 `AnimationScope.DurationScale` 统一调速（有效倍率为两者相乘）；时钟时间戳保持原值。
 
@@ -142,7 +152,6 @@ if (result.EndReason == AnimationEndReason.Finished)
 运行时状态类型（`Animatable`、`Transition`、`InfiniteTransition`、`SeekableTransitionState`）构造时不需要时钟或 Scope。每次运行在调用处传入 `FrameScope`（Avalonia 中即 `AnimationScope`）：`AnimateToAsync(scope, …)`、`AnimateDecayAsync(scope, …)`、`RunAsync(scope, …)`，`SuspendAnimation` 同样接收 `FrameScope`。
 
 - **一个状态同一时刻一个运行**（D21）：同一对象的新运行通过 `MutatorMutex` 接管旧运行，旧运行清理完成后新运行才采样；`RunAsync` 在第二个 Scope 上启动会取消第一个，而不是抛错。
-- **取消保留状态**（D22）：被取消的运行停在当前值与速度，下一次运行从那里继续。
+- **取消保留当前值**：`Animatable` 在途接管会接续速度；旧运行已停止并完成清理时，速度已归零。要保留末速度，使用 `result.EndState.Velocity`。
 - **子过渡没有自己的帧**：子 `Transition` 由父过渡的帧循环驱动，对其调用 `RunAsync` 会抛错。
 - **已结束的 Scope**：在其上启动运行抛 `ObjectDisposedException`；状态对象仍可用。
-- `Animatable.AnimateToAsync` 的重载组合（带/不带初速度）目前**仍在评审中**，本阶段不做改动。

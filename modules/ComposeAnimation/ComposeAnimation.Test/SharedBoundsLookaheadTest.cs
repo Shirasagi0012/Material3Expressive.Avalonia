@@ -14,6 +14,17 @@ public class SharedBoundsLookaheadTest
     {
         public int Measures { get; private set; }
         public bool RejectIntermediateWidth { get; set; }
+        public Exception? PlacementFailure { get; set; }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            if (PlacementFailure is { } error)
+            {
+                throw error;
+            }
+            return base.ArrangeOverride(finalSize);
+        }
+
         protected override Size MeasureOverride(Size availableSize)
         {
             Measures++;
@@ -100,7 +111,7 @@ public class SharedBoundsLookaheadTest
         {
             Assert.Equal(sample.Size, endpoint.Capture!.Bounds.Size);
             Equal(sample, SharedLayoutBounds.ReadLayout(endpoint.Capture, scene.Host)!.Value);
-            Assert.Equal(LookaheadConstraints.Fixed(sample.Size), LookaheadMeasure.ActualConstraints((Control)endpoint.Content!));
+            Assert.Equal(LayoutConstraints.Fixed(sample.Size), ConstrainedMeasure.ActualConstraints((Control)endpoint.Content!));
             Assert.True(endpoint.Suppress!.IsSuppressed);
         }
         Assert.True(scene.FromText.TextLayout.TextLines.Count < sourceLines);
@@ -203,6 +214,29 @@ public class SharedBoundsLookaheadTest
     });
 
     [Fact]
+    public Task NewSnapshotWithSameBounds_RevokesThePendingHandoff() => OnUi(() =>
+    {
+        using var scene = new Scene();
+        var motion = scene.Start();
+        scene.Frame(0);
+        var destination = motion.Pair.TargetBounds;
+        var version = scene.ToRoot.Snapshot!.Version;
+
+        scene.Parent.OnFrame(Ms(200));
+        Assert.Equal(SharedSessionState.AwaitingHandoff, motion.Session.State);
+        scene.ToText.Text = "New target";
+        scene.Layout();
+
+        Assert.True(scene.ToRoot.Snapshot!.Version > version);
+        Assert.Equal(destination, motion.Pair.TargetBounds);
+        Assert.Equal(1, motion.LayoutRevision);
+        Assert.True(motion.Session.IsClosed);
+        Assert.Single(scene.ToText.TextLayout.TextLines);
+        Assert.False(scene.Host.IsOverlayActive);
+        Assert.Null(scene.Host.LastSessionError);
+    });
+
+    [Fact]
     public Task FractionalFrames_CommitWithoutRoundingLoopAndExternalRootMovementIsCorrected() => OnUi(() =>
     {
         using var scene = new Scene(); var motion = scene.Start(); scene.Frame(0); scene.Frame(17);
@@ -261,13 +295,12 @@ public class SharedBoundsLookaheadTest
     });
 
     [Fact]
-    public Task UnsupportedRemeasureContentIsRejectedBeforeSpeculativeNativeMeasure() => OnUi(() =>
+    public Task PredictiveTargetRejectsOrdinaryContentBeforeSpeculativeMeasurement() => OnUi(() =>
     {
         var ordinary = new Border { Width = 100, Height = 80 };
         var endpoint = new SharedBounds { Content = ordinary, ResizeMode = SharedBoundsResizeMode.RemeasureToBounds };
-        Assert.Throws<NotSupportedException>(() => endpoint.Measure(new Size(300, 200)));
-        var builder = new LookaheadLayoutBuilder();
-        Assert.Throws<NotSupportedException>(() => builder.Measure(endpoint, new Size(300, 200)));
+        var builder = new LookaheadLayoutBuilder(new LookaheadRoot().Context);
+        Assert.Throws<NotSupportedException>(() => builder.Measure(endpoint, LayoutConstraints.AtMost(new Size(300, 200))));
         Assert.False(ordinary.IsMeasureValid);
     });
 
@@ -298,6 +331,34 @@ public class SharedBoundsLookaheadTest
         Assert.Null(scene.From.FlightBounds); Assert.Null(scene.To.FlightBounds);
         Assert.False(scene.Host.IsOverlayActive); Assert.NotNull(scene.Host.LastSessionError);
         scene.ToText.RejectIntermediateWidth = false; scene.Layout();
+        Assert.Equal(new Size(240, 100), scene.ToText.Bounds.Size);
+    });
+
+    [Fact]
+    public Task DirectEndpointPlacementFailure_FailsSessionBeforeRootCleanup() => OnUi(() =>
+    {
+        using var scene = new Scene();
+        var motion = scene.Start();
+        scene.Frame(0);
+        scene.Frame(100);
+
+        // Avalonia may arrange an endpoint directly without entering its root.
+        var slot = scene.ToRoot.Snapshot!.Results[scene.To].Slot;
+        var error = new InvalidOperationException("Rejected intermediate placement.");
+        scene.ToText.PlacementFailure = error;
+        scene.To.InvalidateArrange();
+
+        Assert.Same(error, Assert.Throws<InvalidOperationException>(() => scene.To.Arrange(slot)));
+        Assert.Same(error, scene.Host.LastSessionError);
+        Assert.True(motion.Session.IsClosed);
+        Assert.Equal(SharedSessionEndReason.Failed, motion.Session.EndReason);
+        Assert.Null(scene.ToRoot.Snapshot);
+        Assert.Null(scene.From.FlightBounds);
+        Assert.Null(scene.To.FlightBounds);
+        Assert.False(scene.Host.IsOverlayActive);
+
+        scene.ToText.PlacementFailure = null;
+        scene.Layout();
         Assert.Equal(new Size(240, 100), scene.ToText.Bounds.Size);
     });
 
@@ -357,8 +418,8 @@ public class SharedBoundsLookaheadTest
             ResizeMode = SharedBoundsResizeMode.RemeasureToBounds, BoundsTransform = scene.To.BoundsTransform,
             FadeSpec = scene.To.FadeSpec, UseLayoutRounding = false
         };
-        scene.From.Content = new LookaheadBox { Children = { fromChild }, UseLayoutRounding = false };
-        scene.To.Content = new LookaheadBox { Children = { toChild }, UseLayoutRounding = false };
+        scene.From.Content = new ConstraintBox { Children = { fromChild }, UseLayoutRounding = false };
+        scene.To.Content = new ConstraintBox { Children = { toChild }, UseLayoutRounding = false };
         scene.Layout(); scene.Parent.UpdateTarget(false); scene.Layout();
         Assert.Equal(2, scene.Host.Coordinator!.Motions.Count);
         var snapshot = scene.ToRoot.Snapshot;
@@ -417,7 +478,7 @@ public class SharedBoundsLookaheadTest
     {
         var endpoint = new SharedBounds { Content = new Border { Width = 120, Height = 80 } };
         var size = new Size(200, 100);
-        Assert.Equal(size, LookaheadMeasure.Measure(endpoint, LookaheadConstraints.Fixed(size)));
+        Assert.Equal(size, ConstrainedMeasure.Measure(endpoint, LayoutConstraints.Fixed(size)));
         endpoint.Arrange(new Rect(size));
         Assert.Equal(size, endpoint.Bounds.Size);
         Assert.Null(endpoint.FlightBounds);

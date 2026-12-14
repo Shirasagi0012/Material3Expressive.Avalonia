@@ -10,8 +10,8 @@ using ComposeAnimation;
 
 namespace Catalog.Demos.Bounds;
 
-/// <summary>LookaheadBoundary 包裹普通内容：目标布局保持、呈现动画、输入命中跟随呈现。</summary>
-[Demo("bounds/boundary", Title = "内容裁剪", Page = "布局动画", PageOrder = 3, Order = 4, Experimental = true)]
+/// <summary>Compare clipping and live reflow on the same native grid and editor.</summary>
+[Demo("bounds/boundary", Title = "内容裁剪与重排", Page = "预测布局", PageOrder = 6, Order = 4, Experimental = true)]
 internal partial class BoundsBoundaryDemo : DemoControlBase
 {
     private bool _expanded;
@@ -21,6 +21,8 @@ internal partial class BoundsBoundaryDemo : DemoControlBase
     {
         InitializeComponent();
         AddBoundsDiagnostics(() => Card.CurrentBounds, () => Card.TargetBounds);
+        AddDiagnostic("编辑器宽度", () => Editor.Bounds.Width,
+            () => Card.TargetSize?.Deflate(Boundary.Padding).Width, "DIP");
     }
 
     private void ToggleButton_OnClick(object? sender, RoutedEventArgs e)
@@ -65,6 +67,34 @@ internal partial class BoundsBoundaryDemo : DemoControlBase
 
         Click(LiveButton);
         Assert(_liveClicks == 1, "内容内的按钮应保持可交互");
+    }
+
+    [DemoAction("在展开途中切换重排，比较同一帧中编辑器使用的宽度。")]
+    public async Task CompareReflow()
+    {
+        await AdvanceAsync(1);
+        var initialWidth = Boundary.Bounds.Width;
+        Click(ToggleButton);
+        var target = Card.TargetSize!.Value;
+        var halfway = (initialWidth + target.Width) / 2;
+        await AssertEventuallyAsync(() => Boundary.Bounds.Width >= halfway, "边框已展开过半");
+
+        var frame = Boundary.Bounds.Size;
+        var destinationWidth = target.Deflate(Boundary.Padding).Width;
+        Assert(!Boundary.Reflow && Card.IsRunning, "默认在运动中裁剪目标布局");
+        Assert(Near(Editor.Bounds.Width, destinationWidth), "编辑器已经采用目标宽度");
+        await CaptureAsync("clipped");
+
+        ReflowToggle.IsChecked = true;
+        UpdateLayout();
+        Assert(Boundary.Reflow && Boundary.Bounds.Size == frame, "切换重排时边框尺寸保持连续");
+        Assert(Editor.Bounds.Width < destinationWidth &&
+               Math.Abs(Editor.Bounds.Width - frame.Deflate(Boundary.Padding).Width) < 1,
+            "同一个编辑器改用边框当前的可用宽度");
+        await CaptureAsync("reflow");
+
+        await WaitForSettleAsync();
+        Assert(CurrentEqualsTarget() && Near(Editor.Bounds.Width, destinationWidth), "两种模式到达同一终点");
     }
 
     // InputHitTest 走窗口合成器的 readback：要等真实渲染帧把当前布局提交、应用成可命中的几何。

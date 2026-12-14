@@ -67,7 +67,7 @@ public partial class AnimatedBoundsTest
         var text = Text();
         var card = Bounds(text);
         card.AnimateMotionFrameOfReference = animateMotion;
-        var scroll = Scroll(new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false });
         using var f = new Fixture(scroll, BoundsParentLayoutMode.TargetSize);
         var snapshot = f.Root.Snapshot!;
         scroll.Offset = new Vector(0, 80); f.Layout();
@@ -80,29 +80,36 @@ public partial class AnimatedBoundsTest
         Assert.Same(snapshot, f.Root.Snapshot);
     });
 
-    [Fact]
-    public Task NativeParent_RejectsAnimatedSizeAndRecoversInTargetSizeMode() => OnUi(() =>
-    {
-        var card = Bounds(new LookaheadBoundary { Child = new Border() });
-        var grid = new Grid { Children = { card } };
-        card.ParentLayoutMode = BoundsParentLayoutMode.AnimatedSize;
-        Assert.Throws<NotSupportedException>(() => grid.Measure(new Size(300, 200)));
-        card.ParentLayoutMode = BoundsParentLayoutMode.TargetSize;
-        grid.InvalidateMeasure();
-        grid.Measure(new Size(300, 200)); grid.Arrange(new Rect(0, 0, 300, 200));
-        Assert.NotNull(card.TargetBounds);
-        Assert.False(card.IsRunning);
-    });
+    [Theory]
+    [InlineData(BoundsParentLayoutMode.AnimatedSize)]
+    [InlineData(BoundsParentLayoutMode.TargetSize)]
+    public Task AnimatedBounds_RequiresExplicitPredictionAndCanRejoinAViewport(BoundsParentLayoutMode mode) =>
+        OnUi(() =>
+        {
+            var card = Bounds(new LookaheadBoundary { Child = new Border() });
+            card.ParentLayoutMode = mode;
+            var grid = new Grid { Children = { card } };
+            var error = Assert.Throws<NotSupportedException>(() => grid.Measure(new Size(300, 200)));
+            Assert.Contains(nameof(LookaheadRoot), error.Message);
+            Assert.Contains("MotionSlot", error.Message);
+            Assert.Null(Lookahead.GetSnapshot(card));
+
+            grid.Children.Remove(card);
+            using var f = new Fixture(card, mode);
+            Assert.Equal(new Rect(0, 0, 120, 160), card.TargetBounds);
+            Assert.Equal(card.TargetBounds, card.CurrentBounds);
+            Assert.False(card.IsRunning);
+            Assert.Equal(0, f.Frames.PendingFrameCount);
+        });
 
     [Fact]
-    public Task ReferenceElementAlias_UsesSamePropertyAndKeepsReferenceCoordinates() => OnUi(() =>
+    public Task ReferenceElement_KeepsReferenceCoordinates() => OnUi(() =>
     {
         var text = Text();
         var card = Bounds(text);
-        var box = new LookaheadBox { Margin = new Thickness(20, 30, 0, 0), Children = { card } };
+        var box = new ConstraintBox { Margin = new Thickness(20, 30, 0, 0), Children = { card } };
         card.ReferenceElement = box;
-        Assert.Same(AnimatedBounds.ReferenceScopeProperty, AnimatedBounds.ReferenceElementProperty);
-        Assert.Same(box, card.ReferenceScope);
+        Assert.Same(box, card.ReferenceElement);
         using var f = new Fixture(box, BoundsParentLayoutMode.TargetSize);
         Equal(new Rect(0, 0, 120, 160), card.CurrentBounds!.Value);
         Equal(new Rect(20, 30, 120, 160), f.Actual(text));
@@ -112,24 +119,41 @@ public partial class AnimatedBoundsTest
     public Task TargetBounds_IsReadableAtCommitAndNullWhenAPropertyListenerInvalidatesIt() => OnUi(() =>
     {
         var card = Bounds(new LookaheadTextBlock { Text = "local" });
-        var grid = new Grid { Children = { card }, Width = 300, Height = 200 };
+        var root = new LookaheadRoot { Child = card, Width = 300, Height = 200 };
         var commits = 0;
         Lookahead.AddTargetLayoutUpdatedHandler(card, (_, args) =>
         {
             commits++;
             Equal(args.Snapshot.Results[card].Bounds, card.TargetBounds!.Value);
         });
-        grid.Measure(new Size(300, 200)); grid.Arrange(new Rect(0, 0, 300, 200));
+        root.Measure(new Size(300, 200));
+        root.Arrange(new Rect(0, 0, 300, 200));
         Assert.Equal(1, commits);
-        Rect? lastNotified = card.TargetBounds;
+        var invalidated = false;
+        var published = new List<Rect?>();
         card.PropertyChanged += (_, args) =>
         {
-            if (args.Property == AnimatedBounds.CurrentBoundsProperty) card.TargetSize = new Size(100, 80);
-            if (args.Property == AnimatedBounds.TargetBoundsProperty) lastNotified = (Rect?)args.NewValue;
+            if (!invalidated && args.Property == AnimatedBounds.CurrentBoundsProperty)
+            {
+                invalidated = true;
+                card.TargetSize = new Size(100, 80);
+                root.InvalidateTargetLayout();
+                Assert.Null(card.TargetBounds);
+            }
+            if (args.Property == AnimatedBounds.TargetBoundsProperty)
+            {
+                published.Add((Rect?)args.NewValue);
+            }
         };
         card.TargetSize = new Size(200, 100);
-        grid.Measure(new Size(300, 200)); grid.Arrange(new Rect(0, 0, 300, 200));
-        Assert.Null(card.TargetBounds);
-        Assert.Null(lastNotified);
+        root.InvalidateTargetLayout();
+        root.Measure(new Size(300, 200));
+        root.Arrange(new Rect(0, 0, 300, 200));
+        Assert.True(invalidated);
+        Assert.DoesNotContain(new Rect(0, 0, 200, 100), published);
+        root.Measure(new Size(300, 200));
+        root.Arrange(new Rect(0, 0, 300, 200));
+        Assert.Equal(new Rect(0, 0, 100, 80), card.TargetBounds);
+        Assert.Equal(card.TargetBounds, published.Last());
     });
 }

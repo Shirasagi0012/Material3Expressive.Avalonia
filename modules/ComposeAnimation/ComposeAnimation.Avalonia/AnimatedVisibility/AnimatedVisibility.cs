@@ -65,7 +65,6 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
     public AnimatedVisibility()
     {
-        LookaheadLayout.RegisterInherited(this);
         _animationScopeBinding = new ScopeResumeBinding(this, () => _attached, () => {
             _failed = true;
             DisconnectVisibilitySource();

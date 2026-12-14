@@ -20,7 +20,7 @@ public class LookaheadInheritedCandidateTest
             {
                 Width = 320,
                 Height = 220,
-                Child = new LookaheadBox { Children = { opaque } },
+                Child = new ConstraintBox { Children = { opaque } },
                 UseLayoutRounding = false
             };
             Window = new AnimationTestWindow() { Width = 400, Height = 300, Content = Root };
@@ -80,39 +80,43 @@ public class LookaheadInheritedCandidateTest
     });
 
     [Fact]
-    public Task AutomaticConsumers_CreateLocalDomainsBelowOpaqueLeaf() => OnUi(() =>
+    public Task PassiveContainerBelowOpaqueLeaf_DoesNotJoinOuterRootOrCreateAnother() => OnUi(() =>
     {
-        var bounds = new AnimatedBounds
+        var text = new LookaheadTextBlock { Text = "native", Width = 70, Height = 30 };
+        var box = new ConstraintBox
         {
-            TargetSize = new Size(90, 50),
-            Child = new LookaheadTextBlock { Text = "local bounds" },
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            UseLayoutRounding = false
-        };
-        var boxChild = new LookaheadTextBlock { Text = "local box", Width = 70, Height = 30 };
-        var box = new LookaheadBox
-        {
-            Children = { boxChild },
+            Children = { text },
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom,
             UseLayoutRounding = false
         };
-        var native = new Grid { Children = { bounds, box } };
+        using var fixture = new Fixture(box);
 
-        using var fixture = new Fixture(native);
+        Assert.Equal(new Size(70, 30), box.Bounds.Size);
+        Assert.Null(Lookahead.GetSnapshot(box));
+        Assert.Null(Lookahead.GetSnapshot(text));
+        Assert.DoesNotContain(box, fixture.Root.Snapshot!.Results.Keys);
+        var target = fixture.Root.Snapshot;
+        text.Width = 110;
+        fixture.Layout();
+        Assert.Equal(110, box.Bounds.Width);
+        Assert.Same(target, fixture.Root.Snapshot);
+    });
 
-        var boundsSnapshot = Lookahead.GetSnapshot(bounds);
-        var boxSnapshot = Lookahead.GetSnapshot(box);
-        Assert.NotNull(boundsSnapshot);
-        Assert.NotNull(boxSnapshot);
-        Assert.NotSame(fixture.Root.Snapshot, boundsSnapshot);
-        Assert.NotSame(fixture.Root.Snapshot, boxSnapshot);
-        Assert.NotSame(boundsSnapshot, boxSnapshot);
-        Assert.Same(boundsSnapshot, Lookahead.GetSnapshot(bounds.Child!));
-        Assert.Same(boxSnapshot, Lookahead.GetSnapshot(boxChild));
-        Assert.DoesNotContain(bounds, fixture.Root.Snapshot!.Results.Keys);
-        Assert.DoesNotContain(box, fixture.Root.Snapshot.Results.Keys);
+    [Fact]
+    public Task AnInheritedContextAloneCannotAuthorizeAnimatedBounds() => OnUi(() =>
+    {
+        var card = new AnimatedBounds
+        {
+            TargetSize = new Size(90, 50),
+            Child = new LookaheadTextBlock { Text = "outside" }
+        };
+        var opaque = new Border { Width = 180, Height = 120, Child = card };
+        var root = new LookaheadRoot { Child = new ConstraintBox { Children = { opaque } } };
+
+        var error = Assert.Throws<NotSupportedException>(() => root.Measure(new Size(300, 200)));
+        Assert.Contains(nameof(LookaheadRoot), error.Message);
+        Assert.Null(Lookahead.GetSnapshot(card));
     });
 
     [Fact]

@@ -62,7 +62,7 @@ color.UpdateTarget(targetColor, colorSpec);
 没有全局迁移要求。Scope 重建时若目标未变，仍保留恢复快照，Restart 不把宿主恢复误作新目标中断；
 恢复提交前目标已改变时，则从冻结值以零速度和新帧起点启动。
 
-这不是最终布局分支选择协议。组件仍负责识别哪些测量结果可成为目标；目标来自动画约束下的输出时要检查反馈关系，需要独立目标布局时使用 Lookahead。
+这不是最终布局分支选择协议。组件仍负责识别哪些测量结果可成为目标；目标来自动画约束下的输出时要检查反馈关系，需要预测多个控件的共同终点时使用 [LookaheadRoot](advanced/custom-lookahead-containers.md)。
 
 ## 属性输出与模板替换
 
@@ -119,7 +119,7 @@ var width = AnimatedState.Create(this, 80d,
 
 未指定 visibilityThreshold 时尊重显式 SpringSpec 的阈值。显式 override 仅作用于 Spring，其他规格不受影响。参数采用已有 Optional<T> 区分未指定与显式 default(T)，调用可直接传 .1d。显式零阈值不会被当作缺省；Runtime 要求 Spring 阈值为正，零值在提交阶段报告错误。
 
-Value 实现 IAnimationValue<T>/INotifyPropertyChanged；ValueChanged 是便利事件，只有转换后的值改变时通知。内部属性连接先发布贡献，再通知外部消费者。
+`AnimatedState<T>` 实现 `IAnimationValue<T>` / `INotifyPropertyChanged`；ValueChanged 是便利事件，只有转换后的值改变时通知。内部属性连接先发布贡献，再通知外部消费者。
 
 ```csharp
 _width.Finished += finalWidth => UpdateCompletedDisplay(finalWidth);

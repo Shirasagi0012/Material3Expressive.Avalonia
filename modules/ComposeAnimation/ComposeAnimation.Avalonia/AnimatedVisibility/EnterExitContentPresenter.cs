@@ -9,11 +9,6 @@ namespace ComposeAnimation;
 internal sealed class EnterExitContentPresenter : ContentPresenter, ILookaheadLayoutPolicy,
     ILookaheadPreparationParticipant, ILookaheadTargetInvalidationSource
 {
-    internal EnterExitContentPresenter()
-    {
-        LookaheadLayout.RegisterInherited(this);
-    }
-
     public event EventHandler? TargetMeasureInvalidated;
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
 
@@ -28,7 +23,7 @@ internal sealed class EnterExitContentPresenter : ContentPresenter, ILookaheadLa
 
     void ILookaheadPreparationParticipant.PrepareLookahead() => PrepareContent();
 
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LookaheadConstraints constraints)
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
     {
         double scale = LayoutHelper.GetLayoutScale(this);
 
@@ -85,7 +80,7 @@ internal sealed class EnterExitContentPresenter : ContentPresenter, ILookaheadLa
         PrepareContent();
         return LookaheadPolicyRuntime.MeasureActual(this, this,
             LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
     }
 
     protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);

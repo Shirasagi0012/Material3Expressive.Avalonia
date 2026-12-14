@@ -58,10 +58,15 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   [TabRow Token 和模板](../TabRow/INTERNALS.md)。TabStripItem 使用全宽下划线，在纵向面板中仍位于
   每项底边。隐式 TabItem 复用命名标题模板，默认使用短指示器，位于横栏标签底边或竖栏标签的
   对应逻辑侧。Material TabControl 继续由栏统一绘制指示器。
-- TabStrip 在布局完成后使用实际选中容器的底边。首次定位、水平折行、已选项随布局变更以及
-  虚拟化容器重新生成时直接就位。同一行和纵向单列的选择切换使用 Material 空间弹簧，重定向时保留速度。
-  动画帧只更新指示器覆盖层的变换。覆盖层接管默认项的下划线时暂时抑制其绘制，
-  选中容器缺失、显式自定义主题或移除覆盖层时恢复项主题的绘制。
+- `TabStripIndicator` reads the selected container's bottom edge after native layout.
+  [`BoundsMotion`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#animate-a-computed-rectangle)
+  drives only the overlay transform. Selection changes within a row or a single vertical column
+  use the Material spatial spring and preserve velocity when redirected. Repeated layouts with
+  the same destination leave the run intact. First placement, cross-row moves, resize and
+  re-realization snap to the selected slot.
+- The overlay suppresses the matching item indicator's opacity while preserving its measure
+  contribution. Losing the selected container, using a custom item theme or removing the overlay
+  releases the opacity override and resets the motion.
 
 ### 分页导航模板契约
 

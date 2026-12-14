@@ -206,26 +206,34 @@ host.Source = VisibilitySource.From(pageTransition, page => page == Page.Details
 
 ## 注意事项
 
-### Lookahead 布局
+### Visibility in a predictive layout
 
-`AnimatedVisibility`、`AnimateEnterExit` 和默认呈现路径已实现协作式布局协议。它们加入祖先 Lookahead 域，不自动创建局部域；域外继续使用普通显隐动画。
+The ordinary `AnimatedVisibility` and `AnimateEnterExit` paths work with native Avalonia panels and templates. They do not require a layout protocol. For movement between ordinary layout slots, see [MotionSlot](native-layout.md).
+
+Use an explicit [LookaheadRoot](animated-bounds.md) if another participant needs the final visibility layout while an exit is still running. Give the root a finite viewport. The default visibility presentation participates in the prediction.
 
 ```xml
-<ca:LookaheadRoot>
+<ca:LookaheadRoot Width="360" Height="320">
     <ca:LookaheadStackPanel>
         <ca:AnimatedVisibility Visible="{Binding IsExpanded}">
-            <ca:LookaheadBox Height="200">
-                <!-- 协作式内容；原生子树需显式使用 LookaheadBoundary -->
-            </ca:LookaheadBox>
+            <ca:LookaheadBoundary>
+                <Border Padding="12">
+                    <TextBlock Text="More details" />
+                </Border>
+            </ca:LookaheadBoundary>
         </ca:AnimatedVisibility>
-        <ca:LookaheadTextBlock Text="Header" />
+        <ca:LookaheadPosition>
+            <ca:LookaheadTextBlock Text="Next section" />
+        </ca:LookaheadPosition>
     </ca:LookaheadStackPanel>
 </ca:LookaheadRoot>
 ```
 
-收起时目标布局立即移除宿主的外层占位，实际布局继续展开/收缩动画；退出内容的完整目标几何仍保留到呈现结束。宿主自己的 Margin/最小尺寸不会留下目标占位，需要保留空间时在外部容器设置尺寸。原生内容需要 Boundary，不能通过把整个 AnimatedVisibility 包在 Boundary 中获得内部元素预测。
+At exit, the host immediately gives up its destination footprint, including its margin and minimum size. The next section can start moving toward its final position. The real host continues the exit and retains the content geometry while the presentation is alive. To reserve space, put a size on a participating container outside the host.
 
-控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。此支持不包含 MutableTransform/veil 等手动效果交接能力。
+Put a `LookaheadBoundary` **inside** the visibility host to keep an ordinary content subtree. Wrapping the entire visibility host in a boundary excludes it from the outer prediction. For independent prediction of descendants, use participating children such as `LookaheadTextBlock` or a [custom predictive container](../advanced/custom-lookahead-containers.md).
+
+Replacing the control template reconnects the presentation while preserving the current scope, channels and velocity. Replacing `Content`, `ContentTemplate` or `Source` rebuilds the presentation. A pending visible target on an external `DeferredTransition` can prepare the content before commit. Commit and cancellation follow the same state mapping.
 
 ### 显隐与动画
 

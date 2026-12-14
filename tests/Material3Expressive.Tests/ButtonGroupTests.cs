@@ -11,6 +11,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation;
 using Xunit;
@@ -121,10 +122,11 @@ public class ButtonGroupTests
         var action = new ButtonGroupAction { Label = "Edit" };
         var stretch = new Marker(24, 18);
         var centered = new Marker(24, 18) { VerticalAlignment = VerticalAlignment.Center, Height = 18 };
-        var nested = new ComposeAnimation.LookaheadBox { Width = 24, Height = 18 };
-        var aware = new ComposeAnimation.LookaheadBox { Width = 24, PropagateMinConstraints = true, Children = { nested } };
+        var nested = new ConstraintBox { Width = 24, Height = 18 };
+        var aware = new ConstraintBox { Width = 24, PropagateMinConstraints = true, Children = { nested } };
+        var native = new MinimumProbe { Width = 24, Height = 18 };
         group.Items.Add(action);
-        foreach (var control in new Control[] { stretch, centered, aware })
+        foreach (var control in new Control[] { stretch, centered, aware, native })
             group.Items.Add(new ButtonGroupCustomItem { Content = control });
         var window = DialogTests.Show(new Canvas { Children = { group } });
         try
@@ -139,9 +141,14 @@ public class ButtonGroupTests
             Assert.Equal((64d, 64d, 64d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));
             Assert.Equal((18d, 23d), (centered.Bounds.Height, centered.Bounds.Y));
             Assert.Equal(18, nested.Height);
+            Assert.Equal(64, native.Bounds.Height);
+            Assert.Equal(64d, native.Minimum);
+            Assert.Null(Lookahead.GetSnapshot(aware));
             group.MinHeight = 0;
             Flush(window);
             Assert.Equal((18d, natural, 18d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));
+            Assert.Equal(18, native.Bounds.Height);
+            Assert.Null(native.Minimum);
         }
         finally { window.Close(); }
     }
@@ -694,6 +701,42 @@ public class ButtonGroupTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private sealed class MinimumProbe : Control, IConstrainedLayout
+    {
+        public double? Minimum { get; private set; }
+
+        public Size MeasureConstrained(LayoutConstraints constraints)
+        {
+            Minimum = constraints.MinHeight;
+            return constraints.MinSize;
+        }
+
+        protected override Size MeasureCore(Size availableSize)
+        {
+            Minimum = null;
+            return ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
+                ? desired : base.MeasureCore(availableSize);
+        }
+
+        protected override void ArrangeCore(Rect finalRect)
+        {
+            if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+            {
+                Bounds = bounds;
+            }
+            else
+            {
+                base.ArrangeCore(finalRect);
+            }
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            ConstrainedMeasure.Forget(this);
+            base.OnDetachedFromVisualTree(e);
+        }
     }
 
     private sealed class Marker(double width, double height) : Control

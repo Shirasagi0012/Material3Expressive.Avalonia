@@ -16,10 +16,16 @@ internal sealed class ButtonGroupContentPresenter : ContentPresenter, IButtonHei
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Child is not ILookaheadConstrainedLayoutNode) return base.MeasureOverride(availableSize);
+        if (Child is not IConstrainedLayout)
+        {
+            return base.MeasureOverride(availableSize);
+        }
         var minimum = Math.Min(ButtonMinimumHeight, availableSize.Height);
-        if (minimum == 0) return LookaheadMeasure.Measure(Child, availableSize);
-        return LookaheadMeasure.Measure(Child, new LookaheadConstraints(0, availableSize.Width, minimum, availableSize.Height));
+        if (minimum == 0)
+        {
+            return ConstrainedMeasure.Measure(Child, availableSize);
+        }
+        return ConstrainedMeasure.Measure(Child, new LayoutConstraints(0, availableSize.Width, minimum, availableSize.Height));
     }
 }
 

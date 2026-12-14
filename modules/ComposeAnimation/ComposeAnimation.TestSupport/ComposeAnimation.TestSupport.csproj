@@ -4,7 +4,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <PackageId>Shirasagi0012.ComposeAnimation.TestSupport</PackageId>
-        <Version>0.4.1</Version>
+        <Version>0.5.0</Version>
+        <Description>Deterministic frame and time control for ComposeAnimation tests, with an Avalonia test window.</Description>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../ComposeAnimation.Avalonia/ComposeAnimation.Avalonia.csproj"/>

@@ -866,7 +866,7 @@ public class AnimationScope : FrameScope
 
     /// <summary>
     /// The scope's run bookkeeping: the lifetime token, the tracked runs (for
-    /// <see cref="AnimationScopeDiagnostics.PendingAnimationCount"/> and the drain on end) and
+    /// <see cref="ScopeDiagnostics.PendingAnimationCount"/> and the drain on end) and
     /// failure observation of unmanaged runs.
     /// </summary>
     private sealed class RunTracker

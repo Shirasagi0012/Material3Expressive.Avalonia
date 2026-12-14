@@ -4,29 +4,29 @@
             <StackPanel Spacing="6">
                 <TextBlock Classes="demo-heading" Text="立即跟随"/>
                 <Border Classes="demo-stage" Padding="0" Height="240" ClipToBounds="True" HorizontalAlignment="Stretch">
-                    <ca:LookaheadBox x:Name="FollowScene">
+                    <ca:LookaheadRoot x:Name="FollowScene">
                         <ca:LookaheadScrollViewport x:Name="FollowViewport">
-                            <ca:LookaheadBox Height="700" Background="{DynamicResource CatalogFaintSurfaceBrush}">
+                            <ca:ConstraintBox Height="700" Background="{DynamicResource CatalogFaintSurfaceBrush}">
                                 <ca:AnimatedBounds x:Name="FollowCard" TargetSize="150,180" Margin="0,100,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
                                     <ca:LookaheadTextBlock FontSize="13" TextWrapping="Wrap" Background="{DynamicResource CatalogActorTintBrush}" Text="跟随滚动位置。"/>
                                 </ca:AnimatedBounds>
-                            </ca:LookaheadBox>
+                            </ca:ConstraintBox>
                         </ca:LookaheadScrollViewport>
-                    </ca:LookaheadBox>
+                    </ca:LookaheadRoot>
                 </Border>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="6">
                 <TextBlock Classes="demo-heading" Text="动画跟随"/>
                 <Border Classes="demo-stage" Padding="0" Height="240" ClipToBounds="True" HorizontalAlignment="Stretch">
-                    <ca:LookaheadBox x:Name="ChaseScene">
+                    <ca:LookaheadRoot x:Name="ChaseScene">
                         <ca:LookaheadScrollViewport x:Name="ChaseViewport">
-                            <ca:LookaheadBox Height="700" Background="{DynamicResource CatalogFaintSurfaceBrush}">
+                            <ca:ConstraintBox Height="700" Background="{DynamicResource CatalogFaintSurfaceBrush}">
                                 <ca:AnimatedBounds x:Name="ChaseCard" TargetSize="150,180" Margin="0,100,0,0" AnimateMotionFrameOfReference="True" HorizontalAlignment="Left" VerticalAlignment="Top">
                                     <ca:LookaheadTextBlock FontSize="13" TextWrapping="Wrap" Background="{DynamicResource CatalogActorTintBrush}" Text="平滑追赶滚动位置。"/>
                                 </ca:AnimatedBounds>
-                            </ca:LookaheadBox>
+                            </ca:ConstraintBox>
                         </ca:LookaheadScrollViewport>
-                    </ca:LookaheadBox>
+                    </ca:LookaheadRoot>
                 </Border>
             </StackPanel>
         </Grid>

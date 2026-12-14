@@ -4,7 +4,8 @@ namespace ComposeAnimation.Runtime;
 
 /// <summary>
 /// Value holder that automatically animates its value when changed via
-/// <see cref="AnimateToAsync"/>, adapted from AndroidX Animatable (Apache-2.0). If a new
+/// <see cref="AnimateToAsync(FrameScope, T, IAnimationSpec{T}?, Action{Animatable{T}}?, MutatePriority, CancellationToken)"/>,
+/// adapted from AndroidX Animatable (Apache-2.0). If a new
 /// animation is started while one is in flight, the ongoing one is canceled and the new one
 /// continues from the current value and velocity, so the value change is always continuous.
 /// Unlike <see cref="AnimationState{T}"/>, <see cref="Animatable{T}"/> guarantees mutual
@@ -139,6 +140,7 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     )
     {
         VerifyRun(scope);
+        var revision = _mutatorMutex.Revision;
         var initialVelocity = AnimationVector.From(_internalState.VelocityVector);
         var animation = new TargetBasedAnimation<T>(
             animationSpec ?? _defaultSpringSpec,
@@ -146,7 +148,7 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
             Value,
             targetValue,
             initialVelocityVector: initialVelocity);
-        return scope.Track(() => RunAnimationAsync(scope, animation, initialVelocity, block, priority, cancellationToken));
+        return RunAnimationAsync(scope, animation, initialVelocity, block, priority, cancellationToken, revision);
     }
 
     /// <summary>Starts an animation with an explicitly supplied initial velocity.</summary>
@@ -161,6 +163,7 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     )
     {
         VerifyRun(scope);
+        var revision = _mutatorMutex.Revision;
         var initialVelocityVector = new AnimationVector(_converter.Dimension);
         _converter.To(initialVelocity, initialVelocityVector.AsSpan());
         var anim = new TargetBasedAnimation<T>(
@@ -169,13 +172,14 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
             Value,
             targetValue,
             initialVelocity);
-        return scope.Track(() => RunAnimationAsync(scope, anim, initialVelocityVector, block, priority, cancellationToken));
+        return RunAnimationAsync(scope, anim, initialVelocityVector, block, priority, cancellationToken, revision);
     }
 
     /// <summary>
     /// Starts a decay animation that slows down from <paramref name="initialVelocity"/>, starting
     /// at the current <see cref="Value"/>, until the velocity reaches 0. Often used after a fling
-    /// gesture. Cancellation semantics match <see cref="AnimateToAsync"/>.
+    /// gesture. Cancellation semantics match
+    /// <see cref="AnimateToAsync(FrameScope, T, IAnimationSpec{T}?, Action{Animatable{T}}?, MutatePriority, CancellationToken)"/>.
     /// </summary>
     public Task<AnimationResult<T>> AnimateDecayAsync(
         FrameScope scope,
@@ -188,10 +192,11 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
     {
         VerifyRun(scope);
         ArgumentNullException.ThrowIfNull(animationSpec);
+        var revision = _mutatorMutex.Revision;
         var initialVelocityVector = new AnimationVector(_converter.Dimension);
         _converter.To(initialVelocity, initialVelocityVector.AsSpan());
         var anim = new DecayAnimation<T>(animationSpec, _converter, Value, initialVelocity);
-        return scope.Track(() => RunAnimationAsync(scope, anim, initialVelocityVector, block, priority, cancellationToken));
+        return RunAnimationAsync(scope, anim, initialVelocityVector, block, priority, cancellationToken, revision);
     }
 
     // All the different types of animation code paths eventually converge to this method.
@@ -201,17 +206,25 @@ public sealed class Animatable<T> : ObservableObject, IAnimationValue<T>
         AnimationVector initialVelocity,
         Action<Animatable<T>>? block,
         MutatePriority priority,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        long revision
     )
     {
+        // Converters and specs run before the mutex is acquired. They may
+        // synchronously stop this state or start a more recent animation.
+        if (_mutatorMutex.Revision != revision || scope.IsEnding)
+        {
+            return Task.FromResult(Interrupted());
+        }
         // Capture the start time before the mutex is entered: when this animation interrupts
         // another one, it re-anchors onto the interrupted animation's last frame time.
         var startTime = _internalState.LastFrameTime;
-        return _mutatorMutex.MutateAsync(
+        return scope.Track(() => _mutatorMutex.MutateAsync(
             mutationToken => RunAnimationCoreAsync(scope, animation, initialVelocity, block, startTime, cancellationToken, mutationToken),
-            priority,
-            cancellationToken, () => new AnimationResult<T>(_internalState.Copy(),
-                ClockAnimation.StopReason(scope.IsEnding, cancellationToken)));
+            priority, cancellationToken, Interrupted));
+
+        AnimationResult<T> Interrupted() => new(_internalState.Copy(),
+            ClockAnimation.StopReason(scope.IsEnding, cancellationToken));
     }
 
     private Task<AnimationResult<T>> RunAnimationCoreAsync(

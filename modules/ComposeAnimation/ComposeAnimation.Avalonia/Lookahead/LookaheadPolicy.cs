@@ -13,20 +13,25 @@ public enum LookaheadLayoutPhase
     Approach
 }
 
-/// <summary>A single layout policy used for native, target, and approach layout.</summary>
-public interface ILookaheadLayoutPolicy : ILookaheadConstrainedLayoutNode, ILookaheadPlacementHost
+/// <summary>
+/// Supplies an independent target layout and an optional approach policy. Outside
+/// an explicit LookaheadRoot only the native layout runs.
+/// </summary>
+public interface ILookaheadLayoutPolicy : ILookaheadLayoutNode, ILookaheadPlacementHost
 {
-    LookaheadMeasureResult MeasureLayout(LookaheadMeasureContext context, LookaheadConstraints constraints);
+    /// <summary>Measure native layout or compute a target without reading live layout geometry.</summary>
+    LookaheadMeasureResult MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints);
 
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-        => builder.MeasurePolicy((Control)this, this, LookaheadConstraints.AtMost(available));
+    /// <summary>Lay out live content against a committed target, reusing the target policy by default.</summary>
+    LookaheadMeasureResult MeasureApproach(LookaheadMeasureContext context, LayoutConstraints constraints)
+        => MeasureLayout(context, constraints);
 
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(
-        LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
         => builder.MeasurePolicy((Control)this, this, constraints);
 
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
-        => LookaheadPolicyRuntime.MeasureActual((Control)this, this, LookaheadLayoutPhase.Approach, constraints);
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
+        => LookaheadPolicyRuntime.MeasureActual((Control)this, this,
+            LookaheadPolicyRuntime.ActualPhase((Control)this), constraints);
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
         => builder.ArrangePolicy((Control)this, bounds.Size);
@@ -40,12 +45,49 @@ public sealed class LookaheadMeasureContext
 
     public LookaheadLayoutPhase Phase => _pass.Phase;
 
-    public LookaheadPlaceable Measure(Control child, LookaheadConstraints constraints)
+    /// <summary>Owner's committed target during approach measurement, otherwise null.</summary>
+    public LookaheadLayoutResult? Target => _pass.Target;
+
+    /// <summary>
+    /// During approach measurement, returns the child's resolved destination relative
+    /// to the owner's target origin. The rectangle lies inside the margin and omits
+    /// motion-frame offsets. Returns null for hidden or unplaced children.
+    /// </summary>
+    public Rect? TargetBounds(Control child) => TargetRect(child, slot: false);
+
+    /// <summary>
+    /// During approach measurement, returns the child's allocation relative to the
+    /// owner's target origin, before applying margin, alignment and rounding.
+    /// Use this rectangle when arranging the child into its destination slot.
+    /// Returns null for hidden or unplaced children.
+    /// </summary>
+    public Rect? TargetSlot(Control child) => TargetRect(child, slot: true);
+
+    private Rect? TargetRect(Control child, bool slot)
+    {
+        if (!TryGetTarget(child, out var result) || Target is not { } owner)
+        {
+            return null;
+        }
+        var rect = slot ? result.Slot : result.Bounds;
+        return rect.Translate(new Vector(-owner.Bounds.X, -owner.Bounds.Y));
+    }
+
+    /// <summary>Measure a declared direct child. A second measurement supersedes the previous placeable.</summary>
+    public LookaheadPlaceable Measure(Control child, LayoutConstraints constraints)
         => _pass.Measure(child, constraints);
 
+    /// <summary>
+    /// Read a direct child's placed target in root coordinates during approach measurement.
+    /// Hidden and measured-only children have no target.
+    /// </summary>
     public bool TryGetTarget(Control child, out LookaheadLayoutResult result)
         => _pass.TryGetTarget(child, out result);
 
+    /// <summary>
+    /// Report a finite size and optional placement callback. Only immutable target
+    /// layout data should be carried forward into a published snapshot.
+    /// </summary>
     public LookaheadMeasureResult Layout(Size size,
         Action<LookaheadPlacementContext>? placement = null, object? layoutData = null)
         => _pass.Layout(size, placement, layoutData);
@@ -110,6 +152,7 @@ public sealed class LookaheadPlacementContext
     public LookaheadLayoutPhase Phase => _pass.Phase;
     public Size FinalSize { get; }
 
+    /// <summary>Place the latest measurement in a parent-local slot, including room for the child's margin.</summary>
     public void Arrange(LookaheadPlaceable child, Rect slot) => _pass.Arrange(child, slot, _token);
 }
 
@@ -117,20 +160,19 @@ internal sealed class LookaheadPolicyPass
 {
     private readonly Control _owner;
     private readonly ILookaheadLayoutPolicy _policy;
-    private readonly Func<Control, LookaheadConstraints, Size> _measure;
+    private readonly Func<Control, LayoutConstraints, Size> _measure;
     private readonly Action<Control, Rect> _arrange;
-    private readonly Func<Control, LookaheadLayoutResult?>? _target;
+    private LookaheadLayoutSnapshot? _target;
     private readonly Control[] _children;
     private readonly Dictionary<Control, int> _revisions = [];
-    private HashSet<Control>? _placed;
-    private HashSet<Control> _lastPlaced = [];
+    private readonly HashSet<Control> _placed = new(ReferenceEqualityComparer.Instance);
     private bool _measuring = true;
     private bool _placing;
     private long _placementToken;
 
     internal LookaheadPolicyPass(Control owner, ILookaheadLayoutPolicy policy, LookaheadLayoutPhase phase,
-        Func<Control, LookaheadConstraints, Size> measure, Action<Control, Rect> arrange,
-        Func<Control, LookaheadLayoutResult?>? target)
+        Func<Control, LayoutConstraints, Size> measure, Action<Control, Rect> arrange,
+        LookaheadLayoutSnapshot? target)
     {
         _owner = owner;
         _policy = policy;
@@ -145,11 +187,25 @@ internal sealed class LookaheadPolicyPass
 
     internal LookaheadLayoutPhase Phase { get; }
 
-    internal LookaheadMeasureResult RunMeasure(LookaheadConstraints constraints)
+    internal LookaheadLayoutResult? Target =>
+        _measuring && Phase == LookaheadLayoutPhase.Approach ? _target?.Results.GetValueOrDefault(_owner) : null;
+
+    internal LookaheadMeasureResult RunMeasure(LayoutConstraints constraints)
     {
         LookaheadMeasureResult result;
-        try { result = _policy.MeasureLayout(new LookaheadMeasureContext(this), constraints); }
-        finally { _measuring = false; }
+        try
+        {
+            var context = new LookaheadMeasureContext(this);
+            result = Phase == LookaheadLayoutPhase.Approach
+                ? _policy.MeasureApproach(context, constraints)
+                : _policy.MeasureLayout(context, constraints);
+        }
+        finally
+        {
+            _measuring = false;
+            // Placement callbacks only retain values explicitly captured by the policy.
+            _target = null;
+        }
         if (result is null || !result.BelongsTo(this))
             throw new InvalidOperationException("MeasureLayout must return a result created by the current context.Layout call.");
         ValidateSize(result.Size);
@@ -157,7 +213,7 @@ internal sealed class LookaheadPolicyPass
         return result;
     }
 
-    internal LookaheadPlaceable Measure(Control child, LookaheadConstraints constraints)
+    internal LookaheadPlaceable Measure(Control child, LayoutConstraints constraints)
     {
         if (!_measuring || _placing)
             throw new InvalidOperationException("Children may only be measured while MeasureLayout is running.");
@@ -176,7 +232,7 @@ internal sealed class LookaheadPolicyPass
         result = null!;
         if (!_measuring || Phase != LookaheadLayoutPhase.Approach || _target is null ||
             !_children.Contains(child, ReferenceEqualityComparer.Instance)) return false;
-        var value = _target(child);
+        var value = _target.Results.GetValueOrDefault(child);
         if (value is null) return false;
         result = value;
         return true;
@@ -197,26 +253,26 @@ internal sealed class LookaheadPolicyPass
             throw new InvalidOperationException("A layout result cannot be used across phases or layout generations.");
         ValidateSize(finalSize);
         VerifyChildrenUnchanged();
-        _placed = [];
+        _placed.Clear();
         _placing = true;
         var token = ++_placementToken;
-        try { result.Placement?.Invoke(new LookaheadPlacementContext(this, finalSize, token)); }
+        try
+        {
+            result.Placement?.Invoke(new LookaheadPlacementContext(this, finalSize, token));
+        }
         finally
         {
-            _lastPlaced = _placed is null ? [] : [.. _placed];
             _placing = false;
-            _placed = null;
         }
         VerifyChildrenUnchanged();
     }
 
-    internal IEnumerable<Control> UnplacedMeasuredChildren()
-        => _revisions.Keys.Where(child => !_lastPlaced.Contains(child));
-
     internal void Arrange(LookaheadPlaceable placeable, Rect slot, long token)
     {
-        if (!_placing || _placed is null || token != _placementToken)
+        if (!_placing || token != _placementToken)
+        {
             throw new InvalidOperationException("Arrange may only be called by the active placement callback.");
+        }
         ArgumentNullException.ThrowIfNull(placeable);
         if (!placeable.BelongsTo(this) ||
             !_revisions.TryGetValue(placeable.Child, out var current) || current != placeable.Revision)
@@ -269,7 +325,7 @@ internal static class LookaheadPolicyRuntime
     }
 
     internal static Size MeasureActual(Control owner, ILookaheadLayoutPolicy policy,
-        LookaheadLayoutPhase phase, LookaheadConstraints constraints)
+        LookaheadLayoutPhase phase, LayoutConstraints constraints)
     {
         if (phase == LookaheadLayoutPhase.Target)
             throw new ArgumentOutOfRangeException(nameof(phase));
@@ -278,14 +334,16 @@ internal static class LookaheadPolicyRuntime
         var pass = new LookaheadPolicyPass(owner, policy, phase,
             (child, childConstraints) =>
             {
-                if (phase != LookaheadLayoutPhase.Native || child is ILookaheadConstrainedLayoutNode)
-                    return LookaheadMeasure.MeasureChild(child, childConstraints);
-                return childConstraints.Constrain(LookaheadMeasure.Measure(child, childConstraints.MaxSize));
+                if (phase != LookaheadLayoutPhase.Native || child is IConstrainedLayout)
+                {
+                    return ConstrainedMeasure.MeasureChild(child, childConstraints);
+                }
+                // Outside a prediction tree, preserve the ordinary native child protocol.
+                // Only the size reported to the parent can be clamped to its minimum.
+                return childConstraints.Constrain(ConstrainedMeasure.Measure(child, childConstraints.MaxSize));
             },
             (child, slot) => LookaheadPlacement.ArrangeChild(owner, child, slot),
-            phase == LookaheadLayoutPhase.Approach && context?.Snapshot is { } snapshot
-                ? child => snapshot.Results.GetValueOrDefault(child)
-                : null);
+            phase == LookaheadLayoutPhase.Approach ? context?.Snapshot : null);
         var result = pass.RunMeasure(constraints);
         ActualStates.Add(owner, new ActualState { Pass = pass, Result = result });
         return result.Size;
@@ -299,8 +357,6 @@ internal static class LookaheadPolicyRuntime
         return finalSize;
     }
 
-    internal static bool HasActualState(Control owner) => ActualStates.TryGetValue(owner, out _);
-
     internal static bool HasLayoutFootprint(Control owner)
         => !ActualStates.TryGetValue(owner, out var state) || state.Result.HasLayoutFootprint;
 
@@ -310,47 +366,13 @@ internal static class LookaheadPolicyRuntime
 /// <summary>Low-level bridge for controls that cannot derive from the supplied helper bases.</summary>
 public static class LookaheadLayout
 {
-    private sealed class EntryHolder(Control owner, bool createsLocalDomain = true)
-    {
-        internal readonly LookaheadEntry Entry = new(owner, createsLocalDomain);
-    }
-
-    private static readonly ConditionalWeakTable<Control, EntryHolder> Entries = new();
-    private static readonly ConditionalWeakTable<Control, object> InheritedParticipants = new();
-
-    private static EntryHolder CreateEntry(Control owner)
-        => new(owner, createsLocalDomain: !InheritedParticipants.TryGetValue(owner, out _));
-
-    internal static void Register(Control owner)
-        => Entries.GetValue(owner, CreateEntry);
-
-    internal static void RegisterInherited(Control owner)
-    {
-        InheritedParticipants.GetValue(owner, static _ => new object());
-        Entries.GetValue(owner, CreateEntry);
-    }
-
     public static bool TryMeasureCore(Control owner, Size availableSize, out Size desiredSize)
     {
         ArgumentNullException.ThrowIfNull(owner);
         owner.VerifyAccess();
         desiredSize = default;
-        if (owner is not ILookaheadLayoutPolicy) return false;
-        var fellBack = false;
-        desiredSize = Entries.GetValue(owner, CreateEntry).Entry.MeasureCore(
-            availableSize, () => { fellBack = true; return default; });
-        if (!fellBack) return true;
-        if (LookaheadScope.FindParticipatingContext(owner)?.Snapshot is null) return false;
-
-        owner.ApplyStyling();
-        owner.ApplyTemplate();
-        var incoming = LookaheadConstraints.AtMost(availableSize);
-        var margin = LookaheadMeasure.Margin(owner);
-        var effective = incoming.Deflate(margin).ApplyTo(owner);
-        var measured = LookaheadPolicyRuntime.MeasureActual(
-            owner, (ILookaheadLayoutPolicy)owner, LookaheadLayoutPhase.Approach, effective);
-        desiredSize = LookaheadMeasure.Desired(owner, measured, effective, incoming, margin);
-        return true;
+        return owner is ILookaheadLayoutPolicy &&
+            ConstrainedMeasure.TryMeasureCore(owner, availableSize, out desiredSize);
     }
 
     public static bool TryArrangeCore(Control owner, Rect finalRect, out Rect bounds)
@@ -358,18 +380,8 @@ public static class LookaheadLayout
         ArgumentNullException.ThrowIfNull(owner);
         owner.VerifyAccess();
         bounds = owner.Bounds;
-        if (owner is not ILookaheadLayoutPolicy || !Entries.TryGetValue(owner, out var holder)) return false;
-        if (holder.Entry.TryArrangeCore(finalRect,
-            size => LookaheadPolicyRuntime.ArrangeActual(owner, size), out bounds)) return true;
-        if (!LookaheadPolicyRuntime.HasActualState(owner) ||
-            LookaheadScope.FindParticipatingContext(owner)?.Snapshot is null) return false;
-        bounds = LookaheadPolicyRuntime.HasLayoutFootprint(owner)
-            ? LookaheadLayoutBuilder.ResolveBounds(owner, finalRect, owner.DesiredSize, default)
-            : new Rect(finalRect.TopLeft, default(Size));
-        var actual = LookaheadPolicyRuntime.ArrangeActual(owner, bounds.Size);
-        if (actual != bounds.Size)
-            throw new InvalidOperationException("Lookahead policy arrangement must return its supplied finalSize.");
-        return true;
+        return owner is ILookaheadLayoutPolicy && ConstrainedMeasure.TryArrangeCore(
+            owner, finalRect, size => LookaheadPolicyRuntime.ArrangeActual(owner, size), out bounds);
     }
 
     public static void Forget(Control owner)
@@ -377,36 +389,43 @@ public static class LookaheadLayout
         ArgumentNullException.ThrowIfNull(owner);
         owner.VerifyAccess();
         LookaheadPolicyRuntime.Forget(owner);
-        if (!Entries.TryGetValue(owner, out var holder)) return;
-        holder.Entry.Dispose();
-        Entries.Remove(owner);
+        ConstrainedMeasure.Forget(owner);
     }
 
-    internal static void VisualParentChanged(Control owner)
-    {
-        if (Entries.TryGetValue(owner, out var holder)) holder.Entry.VisualParentChanged();
-        LookaheadPolicyRuntime.Forget(owner);
-    }
+    internal static void VisualParentChanged(Control owner) => Forget(owner);
 }
 
-public abstract class LookaheadPanel : Panel, ILookaheadLayoutPolicy, ILookaheadPlacementHost
+public abstract class LookaheadPanel : Panel, ILookaheadLayoutPolicy
 {
-    protected LookaheadPanel() => LookaheadLayout.Register(this);
     protected virtual IEnumerable<Control> LookaheadChildren => Children;
     protected virtual INotifyCollectionChanged? LookaheadChildrenChanged => Children;
     protected virtual IEnumerable<AvaloniaProperty> LookaheadProperties => [];
+    /// <summary>
+    /// Properties read from direct children when computing the destination. Keep
+    /// native invalidation separate, for example AffectsParentMeasure on a panel.
+    /// </summary>
+    protected virtual IEnumerable<AvaloniaProperty> LookaheadChildProperties => [];
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => LookaheadChildren;
     INotifyCollectionChanged? ILookaheadLayoutNode.LookaheadChildrenChanged => LookaheadChildrenChanged;
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => LookaheadProperties;
+    IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadChildProperties => LookaheadChildProperties;
     LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(
-        LookaheadMeasureContext context, LookaheadConstraints constraints) => MeasureLayout(context, constraints);
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureLayout(context, constraints);
 
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureApproach(context, constraints);
+
+    /// <inheritdoc cref="ILookaheadLayoutPolicy.MeasureLayout"/>
     protected abstract LookaheadMeasureResult MeasureLayout(
-        LookaheadMeasureContext context, LookaheadConstraints constraints);
+        LookaheadMeasureContext context, LayoutConstraints constraints);
+
+    /// <inheritdoc cref="ILookaheadLayoutPolicy.MeasureApproach"/>
+    protected virtual LookaheadMeasureResult MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureLayout(context, constraints);
 
     protected override Size MeasureOverride(Size availableSize)
         => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
 
     protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
 
@@ -433,25 +452,38 @@ public abstract class LookaheadPanel : Panel, ILookaheadLayoutPolicy, ILookahead
     }
 }
 
-public abstract class LookaheadDecorator : Decorator, ILookaheadLayoutPolicy, ILookaheadPlacementHost
+public abstract class LookaheadDecorator : Decorator, ILookaheadLayoutPolicy
 {
-    protected LookaheadDecorator() => LookaheadLayout.Register(this);
     protected virtual IEnumerable<Control> LookaheadChildren
         => Child is { } child ? [child] : [];
     protected virtual INotifyCollectionChanged? LookaheadChildrenChanged => null;
     protected virtual IEnumerable<AvaloniaProperty> LookaheadProperties => [];
+    /// <summary>
+    /// Properties read from direct children when computing the destination. Keep
+    /// native invalidation separate, for example AffectsParentMeasure on a panel.
+    /// </summary>
+    protected virtual IEnumerable<AvaloniaProperty> LookaheadChildProperties => [];
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => LookaheadChildren;
     INotifyCollectionChanged? ILookaheadLayoutNode.LookaheadChildrenChanged => LookaheadChildrenChanged;
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => LookaheadProperties;
+    IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadChildProperties => LookaheadChildProperties;
     LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(
-        LookaheadMeasureContext context, LookaheadConstraints constraints) => MeasureLayout(context, constraints);
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureLayout(context, constraints);
 
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureApproach(context, constraints);
+
+    /// <inheritdoc cref="ILookaheadLayoutPolicy.MeasureLayout"/>
     protected abstract LookaheadMeasureResult MeasureLayout(
-        LookaheadMeasureContext context, LookaheadConstraints constraints);
+        LookaheadMeasureContext context, LayoutConstraints constraints);
+
+    /// <inheritdoc cref="ILookaheadLayoutPolicy.MeasureApproach"/>
+    protected virtual LookaheadMeasureResult MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureLayout(context, constraints);
 
     protected override Size MeasureOverride(Size availableSize)
         => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
 
     protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
 
@@ -478,24 +510,37 @@ public abstract class LookaheadDecorator : Decorator, ILookaheadLayoutPolicy, IL
     }
 }
 
-public abstract class LookaheadControl : Control, ILookaheadLayoutPolicy, ILookaheadPlacementHost
+public abstract class LookaheadControl : Control, ILookaheadLayoutPolicy
 {
-    protected LookaheadControl() => LookaheadLayout.Register(this);
     protected virtual IEnumerable<Control> LookaheadChildren => [];
     protected virtual INotifyCollectionChanged? LookaheadChildrenChanged => null;
     protected virtual IEnumerable<AvaloniaProperty> LookaheadProperties => [];
+    /// <summary>
+    /// Properties read from direct children when computing the destination. Keep
+    /// native invalidation separate, for example AffectsParentMeasure on a panel.
+    /// </summary>
+    protected virtual IEnumerable<AvaloniaProperty> LookaheadChildProperties => [];
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => LookaheadChildren;
     INotifyCollectionChanged? ILookaheadLayoutNode.LookaheadChildrenChanged => LookaheadChildrenChanged;
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => LookaheadProperties;
+    IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadChildProperties => LookaheadChildProperties;
     LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(
-        LookaheadMeasureContext context, LookaheadConstraints constraints) => MeasureLayout(context, constraints);
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureLayout(context, constraints);
 
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureApproach(context, constraints);
+
+    /// <inheritdoc cref="ILookaheadLayoutPolicy.MeasureLayout"/>
     protected abstract LookaheadMeasureResult MeasureLayout(
-        LookaheadMeasureContext context, LookaheadConstraints constraints);
+        LookaheadMeasureContext context, LayoutConstraints constraints);
+
+    /// <inheritdoc cref="ILookaheadLayoutPolicy.MeasureApproach"/>
+    protected virtual LookaheadMeasureResult MeasureApproach(
+        LookaheadMeasureContext context, LayoutConstraints constraints) => MeasureLayout(context, constraints);
 
     protected override Size MeasureOverride(Size availableSize)
         => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
 
     protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
 

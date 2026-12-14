@@ -130,6 +130,13 @@ HorizontalArrangement Token。完整调用方式见 README。
 
 组的私有槽把行的最小高度传给可见项目。ButtonGroupAction 和自定义内容呈现器通过内部 IButtonHeightHost 向直接承载的按钮提供高度下限，嵌套控件仍由自己的父布局约束。所有相关测量失效由 ButtonGroupSlot 的继承属性触发。Material 按钮把同一物理像素下限计入表面测量，再在项目内对齐内容。
 
-自定义项目的模板对实现 ILookaheadConstrainedLayoutNode 的根控件调用仓内 LookaheadMeasure，并在组下限回到零时恢复原生测量。嵌套参与者由外层布局决定是否继续传递下限。普通 Avalonia 控件按原生 Measure/Arrange 接受空间；默认 Stretch 填充，明确设置 Height=18、VerticalAlignment=Center 的内容在 64 DIP 高的项目内仍是 18 DIP，垂直偏移 23 DIP。此边界保留原生尺寸和对齐绑定。任意第三方控件的 MeasureOverride(Size) 仍只能读取可用上限。
+The default custom-item presenter passes the row's lower bound to `IConstrainedLayout` content
+through `ConstrainedMeasure.Measure`. When the minimum returns to zero, the `Size` overload
+restores native measurement even if the maximum has stayed the same. A nested `ConstraintBox`
+chooses whether to propagate that minimum. No prediction or animation scope is involved in this pass.
+
+Other controls retain Avalonia's size and alignment preferences. A centered child with `Height="18"`
+keeps its height and receives a 23 DIP vertical offset in a 64 DIP slot. A stretching child can fill
+the slot. The presenter leaves both controls' size bindings intact.
 
 `ButtonGroupTests` 覆盖下限的动态更改与清除、按钮表面、原生显式居中及嵌套布局。双端 `button-group` 的 height/minheight 用例覆盖 LTR/RTL、全部或部分溢出和 MaxHeight。

@@ -1,61 +1,67 @@
 # SharedTransition 共享元素过渡
 
 > [!WARNING]
-> SharedTransition 是**实验性功能**：API 表面、匹配行为和布局契约仍可能在不预告的情况下变更。`SharedBounds` 的 `RemeasureToBounds` 模式尤其不稳定，升级版本前请重新核对本文与 `docs/SHARED_TRANSITION.md`。
+> Shared transitions are experimental. Use a retained overlay when navigation removes the outgoing page or the flight must cross an endpoint's clip. For a gesture-driven transition between mounted views, see [Sheet](./sheet.md). The overlay coordinates a parent transition, and seeking that transition cancels preparation and active sessions.
+
+Both `SharedElement` and `SharedBounds` work in an ordinary Avalonia layout. `SharedBounds.ResizeMode="RemeasureToBounds"` supports native wrapping text, templates and chrome. An explicit [predictive layout](../advanced/custom-lookahead-containers.md) is useful when an independently computed destination must survive a changing ancestor layout.
 
 共享元素过渡（shared element transition）让两个页面上的控件在导航时表现为"同一个元素飞过去"：列表里的卡片展开成详情页大图，而不是各自淡入淡出。ComposeAnimation 的 SharedTransition 将 Jetpack Compose 的共享元素模型移植到 Avalonia，建立在两层既有设施之上：
 
 - **[`AnimatedVisibility`](./animated-visibility.md)**：每个端点（共享内容）必须放在一个 `AnimatedVisibility` 之下，由它提供进入/退出的可见性作用域；
 - **调用方持有的 [`Transition<TState>`](../runtime/transitions.md)**：页面状态机由调用方创建、驱动帧循环（`RunAsync(scope)`）并负责 `Dispose()`；`SharedTransitionHost` 只在其上协调共享过渡，不接管它的生命周期。
 
-配对、准备、会话生命周期和覆盖层绘制由 host 内部的协调器完成；应用代码只需要声明端点的 `Key`、接线页面可见性，并在导航时调用 `BeginUpdate()`。
-
-可运行的列表页 ↔ 详情页示例见 `Catalog/Demos/Shared/SharedListDetailDemo.axaml`（使用 `ScaleToBounds`）。
+The host matches keys when its parent transition changes target. Use `BeginUpdate()` to group a key or content change with the page switch. Compare the [list and detail](../../../Catalog/Demos/Shared/SharedListDetailDemo.axaml) and [live text reflow](../../../Catalog/Demos/Shared/SharedReflowDemo.axaml) examples.
 
 ## 快速开始
 
-下面是列表页 → 详情页的共享过渡示例：
+This example keeps the outgoing card registered while the details view enters. The parent transition and the application's window share a clock. Each visibility source derives from that same transition.
 
 ```xml
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
-        x:Class="Demo.MainWindow">
+        xmlns:local="using:Demo" x:Class="Demo.MainWindow"
+        x:CompileBindings="False">
     <ca:SharedTransitionHost x:Name="Host">
         <Grid>
-            <!-- 列表页：每个列表项是一个共享端点，Key 绑定到条目 Id -->
             <ca:AnimatedVisibility x:Name="ListPage"
-                                   Enter="{x:Static Demo.MainWindow.PageEnter}"
-                                   Exit="{x:Static Demo.MainWindow.PageExit}">
+                                   Enter="{x:Static local:MainWindow.PageEnter}"
+                                   Exit="{x:Static local:MainWindow.PageExit}">
                 <ItemsControl ItemsSource="{Binding Items}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <ca:SharedBounds Key="{Binding Id}">
-                                <!-- 卡片内容 -->
+                                <Button Content="{Binding Title}" Click="Open"/>
                             </ca:SharedBounds>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ca:AnimatedVisibility>
-
-            <!-- 详情页：Key 绑定到当前选中条目的同一个 Id -->
             <ca:AnimatedVisibility x:Name="DetailsPage"
-                                   Enter="{x:Static Demo.MainWindow.PageEnter}"
-                                   Exit="{x:Static Demo.MainWindow.PageExit}">
-                <ca:SharedBounds Key="{Binding SelectedItem.Id}">
-                    <!-- 详情内容 -->
-                </ca:SharedBounds>
+                                   Enter="{x:Static local:MainWindow.PageEnter}"
+                                   Exit="{x:Static local:MainWindow.PageExit}">
+                <StackPanel Spacing="12">
+                    <ca:SharedBounds x:Name="DetailsCard" Padding="24">
+                        <TextBlock x:Name="DetailsTitle" FontSize="24"/>
+                    </ca:SharedBounds>
+                    <Button Content="Back" Click="Back"/>
+                </StackPanel>
             </ca:AnimatedVisibility>
         </Grid>
     </ca:SharedTransitionHost>
 </Window>
 ```
 
-代码后置（页面过渡用 120ms 淡入淡出，只作用于共享卡片之外的页面内容）：
-
 ```csharp
+using System;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+
+namespace Demo;
+
+public sealed record DemoItem(string Id, string Title);
 
 public partial class MainWindow : Window
 {
@@ -64,37 +70,39 @@ public partial class MainWindow : Window
     public static readonly ExitTransition PageExit =
         new FadeOut { Spec = new TweenSpec<double>(TimeSpan.FromMilliseconds(120)) };
 
-    private readonly Transition<bool> _page;
+    public DemoItem[] Items { get; } = [new("lake", "Lake"), new("grove", "Grove")];
+    private readonly Transition<bool> _page = new(true);
 
     public MainWindow()
     {
         var motion = AnimationScope.Initialize(this);
         InitializeComponent();
-        // true 表示"当前在列表页"；根环境负责帧源与生命周期。
-        _page = new Transition<bool>(true);
+        DataContext = this;
         Host.Transition = _page;
         ListPage.Source = VisibilitySource.From(_page, list => list);
         DetailsPage.Source = VisibilitySource.From(_page, list => !list);
         Opened += (_, _) => _ = motion.Launch(ct => _page.RunAsync(motion, ct));
+        Closed += (_, _) => _page.Dispose();
     }
 
-    private void Navigate(DemoItem? item)
+    private void Open(object? sender, RoutedEventArgs e)
     {
-        // Key 交换（SelectedItem 变化）与页面翻转必须落在同一个准备生成里。
-        using (Host.BeginUpdate())
+        if (sender is Button { DataContext: DemoItem item })
         {
-            ViewModel.Show(item);              // 更新 SelectedItem / IsListPage
-            _page.UpdateTarget(ViewModel.IsListPage);
+            using (Host.BeginUpdate())
+            {
+                DetailsCard.Key = item.Id;
+                DetailsTitle.Text = item.Title;
+                _page.UpdateTarget(false);
+            }
         }
     }
+
+    private void Back(object? sender, RoutedEventArgs e) => _page.UpdateTarget(true);
 }
 ```
 
-要点：
-
-1. 两个页面的 `AnimatedVisibility` 必须通过 `VisibilitySource.From(_page, ...)` 挂到**同一个**父 `Transition<bool>` 上；用各自独立的状态创建页面会产生互不相干的根 transition，端点永远无法配对。
-2. 两侧端点的 `Key` 使用相等的值（这里是条目 `Id`），类型一致（同为 `SharedBounds`）。
-3. 导航时把"换 key 的内容绑定"和"翻转页面"一起包进 `Host.BeginUpdate()`，否则它们会被拆成两个准备，看到两张卡片同时起飞或没有配对。
+Keep the selected key and content until the return flight hands drawing back to the list. Both sides of a pair must have equal keys and the same sharing kind. The endpoint wrappers and the host use their default control templates.
 
 ## 核心概念
 
@@ -125,9 +133,7 @@ public partial class MainWindow : Window
 
 每次父 transition 的目标将要变化，scope 会先创建一次**准备**：为所有已注册端点拍摄快照（key、当前/目标可见状态、布局矩形），并持有父 transition 与各可见性 transition 的准备租约，阻止它们提前完成。每次准备带一个单调递增的**生成号**（`Generation`）。
 
-准备等待布局完成后由协调器解析：配对成功的 key 安装共享会话并开始覆盖层飞行；未就绪的 key 各自回退。若在 `PreparationTimeout`（默认 1200ms）内布局一直没有就绪，准备**过期**，所有 key 回退为普通动画——界面不会卡在等待状态。取消或过期只放弃协调，**不会改变应用自己的导航状态**。
-
-`Host.BeginUpdate()` 把一批 key/内容/可见性变更合并成**一个**生成；没有它，对 `UpdateTarget` 的每次调用、每次内容绑定变化都可能各自触发一次准备。
+The coordinator waits for a completed layout to resolve the destinations. A late template can trigger a new resolution. If the deadline expires before any layout, the host abandons that preparation. After a layout, the host can still install ready pairs and leave unresolved keys to ordinary enter and exit effects. The default deadline is 1,200 ms. Canceling preparation leaves the application's navigation state intact.
 
 ### 覆盖层绘制
 
@@ -139,7 +145,7 @@ public partial class MainWindow : Window
 
 | 成员 | 类型 | 说明 |
 | --- | --- | --- |
-| `Transition` | `Transition?`（styled） | 调用方持有的父 `Transition<TState>`。使用前必须设置；开始准备后不可更换 |
+| `Transition` | `Transition?`（styled） | Parent transition owned by the caller. Set it before `BeginUpdate()`. Keep it stable for the mounted host |
 | `PreparationTimeout` | `TimeSpan`（styled） | 准备等待布局的超时，默认 1200ms；设为负值禁用超时 |
 | `BeginUpdate()` | 返回 `SharedTransitionUpdate` | 开启一个变更批，`Dispose` 时提交为一个准备生成。未设置 `Transition` 时抛出 `InvalidOperationException` |
 | `Scope` | `SharedTransitionScope?` | 当前共享作用域（低层入口，见下） |
@@ -199,52 +205,61 @@ public partial class MainWindow : Window
 
 两者都保留逻辑父级、`DataContext`、绑定以及用户设置的 `Opacity`/`RenderTransform`。
 
-### `ResizeMode`：缩放还是重测
+### Scaling and live reflow
 
-- `ScaleToBounds`（默认）：目标内容按共享矩形**缩放**呈现。对内容零要求，代价是飞行中内容是拉伸的位图。
-- `RemeasureToBounds`：飞行中对**真实内容**按当前共享矩形实时重测、重排——文字会随宽度重新折行。这是协作式 lookahead 布局：端点的直接内容必须是实现 `ILookaheadConstrainedLayoutNode` 的协作式控件（如派生自 `LookaheadControl`，或用 `LookaheadBoundary` 包一层普通子树），参见 [AnimatedBounds 与 lookahead](./animated-bounds.md)。没有外层 lookahead 域时 `SharedBounds` 会自动创建一个本地域，无需手工放置 `LookaheadRoot`。
+`SharedBounds` chooses the resize policy per endpoint. The two sides can use different policies. In `ScaleToBounds` (the default) the overlay stretches the captured surface to the current rectangle. It keeps the original line breaks. A large change of aspect ratio can distort text and images.
+
+In `RemeasureToBounds` the endpoint reserves its resting size with its parent. The capture surface measures and arranges the real content at the current flight size. The overlay draws that surface at its own size. When the bounds and fade finish, it retains the endpoints until Avalonia confirms the final layout.
 
 ```xml
-<ca:SharedBounds Key="{Binding Id}" ResizeMode="RemeasureToBounds">
-    <demo:SharedCardLayout Title="{Binding Title}" Color="{Binding Color}" />
+<ca:SharedBounds Key="note" ResizeMode="RemeasureToBounds"
+                 Width="184" Height="238" Padding="16" CornerRadius="12">
+    <Border>
+        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+    </Border>
 </ca:SharedBounds>
 ```
 
-`RemeasureToBounds` 的硬约束（违反会在布局时抛出 `NotSupportedException`，而不是静默缩放）：保留默认模板；直接内容是全约束 `Control`；内容对齐为 Stretch；不设 `ContentTemplate`/`Padding`/`BorderThickness`（装饰放进协作式内容里）；端点到其坐标参考之间不允许用户 `RenderTransform` 或 RTL 镜像。
+On the other page use the same key and a different destination size. A regular `ContentTemplate` works as well. The default endpoint template owns the suppression and capture layers. Put arbitrary content inside it. Intrinsic sizing can require both a destination measure and a sample measure. Fixing both dimensions lets the endpoint skip the destination probe during a resize. A late edit hidden by the current width can become observable on the next size sample or during the final handoff check.
+
+#### Explicit prediction
+
+Use [LookaheadRoot](../advanced/custom-lookahead-containers.md) only where a parent layout must independently publish future geometry, for example when nested shared bounds need a future position that the current ancestor size cannot expose. A participating endpoint takes its destination from the committed snapshot. A new snapshot can invalidate a pending handoff even when the rectangle is unchanged.
+
+```xml
+<ca:LookaheadRoot Width="354" Height="184">
+    <ca:SharedBounds Key="note" ResizeMode="RemeasureToBounds">
+        <ca:LookaheadTextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+    </ca:SharedBounds>
+</ca:LookaheadRoot>
+```
+
+Within this predictive tree the endpoint requires its default template, stretch content alignment, no `ContentTemplate`, no padding or border thickness, and one direct `ILookaheadLayoutNode` control. Move decorations into the cooperative content. Use a `LookaheadBoundary` to stop prediction at an ordinary subtree whose internal geometry can stay at the destination constraints. The chain between a predictive endpoint and its host must support layout translations without user transforms or mirroring. A rejected predictive layout reports an exception.
 
 ### 为什么需要 `BeginUpdate()`
 
-共享配对发生在"换 key 的内容"与"页面翻转"**同时生效**的那一次布局上。分开执行会产生两个生成：第一个生成里详情页还没有选中项（key 为空），第二个生成里列表项已经消失——两次都匹配失败。包进一个批次后两者属于同一准备：
-
-```csharp
-using (Host.BeginUpdate())
-{
-    _vm.Show(item);                       // 详情端点的 Key 换到选中项
-    _page.UpdateTarget(_vm.IsListPage);   // 页面翻转
-}
-```
-
-返回导航同理；demo 里返程时保留 `SelectedItem`，直到共享会话把表面交还。不要跨 `await` 持有批次。
+If selection and navigation change together, update them in one synchronous batch so the host can capture the old page and resolve the correct new key. Keep the batch on the UI thread and close it before awaiting other work. For fixed keys the parent transition's target change can start preparation directly.
 
 ### 定制边界与淡变规约
 
-demo 用 600ms 的补间替代默认弹性边界，用瞬时切换替代默认淡变（两端点内容在任意中间尺寸完全一致时，交叉淡变会让不透明背景半透明）：
+The list and detail demo uses a rectangle spring and a separate content crossfade. To change the bounds duration while switching the content immediately, define the following fields on the example window.
 
 ```csharp
 public static readonly SharedBoundsTransform CardMotion = new()
 {
-    Spec = new TweenSpec<Rect>(TimeSpan.FromMilliseconds(600), easing: new CubicEaseInOut())
+    Spec = new TweenSpec<Avalonia.Rect>(TimeSpan.FromMilliseconds(600),
+        easing: new Avalonia.Animation.Easings.CubicEaseInOut())
 };
 public static readonly IFiniteAnimationSpec<double> ContentHandoff = new SnapSpec<double>();
 ```
 
 ```xml
 <ca:SharedBounds Key="{Binding Id}"
-                 BoundsTransform="{x:Static Demo.MainWindow.CardMotion}"
-                 FadeSpec="{x:Static Demo.MainWindow.ContentHandoff}" />
+                 BoundsTransform="{x:Static local:MainWindow.CardMotion}"
+                 FadeSpec="{x:Static local:MainWindow.ContentHandoff}" />
 ```
 
-注意 `FadeSpec = SnapSpec<double>` 只让内容所有权瞬时切换，**并不**关闭边界动画。需要按飞行距离/方向选择规约时派生 `SharedBoundsTransform` 并覆盖 `Create(Rect from, Rect to)`。
+A `SnapSpec<double>` hands off the content immediately while the rectangle continues moving. Override `SharedBoundsTransform.Create(Rect from, Rect to)` to choose a spec based on direction or distance.
 
 ### 多个并发会话的叠放
 
@@ -260,11 +275,7 @@ public static readonly IFiniteAnimationSpec<double> ContentHandoff = new SnapSpe
 
 ### 运行中的反转与忙状态
 
-飞行中反向导航是支持的：当前会话原地反转（边界动画掉转目标，淡变取反并保留速度）。demo 用 host 状态驱动"过渡中"标志，阻止飞行中打开另一张卡片：
-
-```csharp
-_vm.IsTransitioning = _page.IsRunning || Host.IsPreparing || Host.IsOverlayActive;
-```
+Reversing an active pair carries its current sample and velocity into the return flight. A content fade inverts on reversal. If unrelated navigation should wait, the application can combine `_page.IsRunning`, `Host.IsPreparing` and `Host.IsOverlayActive` into a busy state.
 
 ## 注意事项与诊断
 
@@ -277,32 +288,26 @@ _vm.IsTransitioning = _page.IsRunning || Host.IsPreparing || Host.IsOverlayActiv
   - `Diagnostics`——每次布局通过时重建，列出未匹配、二义、模式不符、跨 `TopLevel` 等 key 的原因；
   - `LastPreparationError` / `LastSessionError`——准备回调与会话运行/交接的最近异常；这些失败只取消当次协调，**不会改动应用的导航状态**；
   - `EndpointStates`、`LastPreparationParticipants`、`RegisteredEndpointCount`、`ActiveSessionCount`——快速核对注册与配对是否符合预期。
-- **主题按压态的坑**：Fluent 主题按钮的按下缩放会在松手后残留约 75ms，若以缩放后的位图作为源捕获会得到错误起点。demo 在卡片按钮上显式 `RenderTransform="{x:Null}" Transitions="{x:Null}"` 规避；`RemeasureToBounds` 的坐标链本来就只支持布局平移。
+- The host retains user transforms on the native path. A button's transient press scale can affect the measured source. If that is undesirable, keep press transforms inside the shared endpoint.
 - **覆盖层不接收输入**（`IsHitTestVisible = false`）；共享中的端点外层同样不命中测试，原位不会成为隐形点击目标。
 - **嵌套共享内容**：子级 `SharedElement`/`SharedBounds` 有自己的会话时会从父级捕获中剔除；若子级始终未配对则不会被抑制，父级不会留下空洞。
 - **运行中的 `ResizeMode` 变更**会取消当前飞行，而不是连续切换模式。
-- **测试参考**：`ComposeAnimation.Test/SharedTransitionHostTest.cs`（注册、配对、反转、二义回退、覆盖层命中测试）、`ComposeAnimation.Test/SharedBoundsLookaheadTest.cs`（`RemeasureToBounds` 的重测与交接）覆盖了本文描述的大部分行为。
 
-### 演示与验证入口
+### Lifetime and seeking
 
-Catalog 当前提供 `ScaleToBounds` 的列表 ↔ 详情演示：
+The parent transition supplies the session timeline. Removing the host cancels outstanding work and releases overlay resources. An active preparation or session can temporarily retain an outgoing registration. Pairing is local to a mounted host. Reparenting across hosts cannot transfer a flight. Starting a seek cancels pending preparations and active sessions, and a new shared preparation cannot begin while seeking. Use [Sheet](./sheet.md) to drag between mounted endpoints.
+
+## Catalog and related guides
+
+From the ComposeAnimation module directory, run either of the following examples.
 
 ```powershell
 dotnet run --project Catalog/Catalog.csproj -- --demo shared/list-detail
-dotnet run --project Catalog/Catalog.csproj -- --run shared/list-detail --out artifacts/shared-transition
+dotnet run --project Catalog/Catalog.csproj -- --demo shared/reflow
 ```
 
-`RemeasureToBounds` 的自动化验证见 `ComposeAnimation.Test/SharedBoundsLookaheadTest.cs`。
-
-## 延伸阅读
-
-- [AnimatedVisibility](./animated-visibility.md)：端点所依赖的进入/退出作用域与 `VisibilitySource`
-- [AnimatedBounds](./animated-bounds.md)：lookahead 布局与 `RemeasureToBounds` 要求的协作式内容
-- [Transition（运行时）](../runtime/transitions.md)：`Transition<TState>` 的创建、目标更新与帧循环
-- [文档入口](../README.md)
-- `docs/SHARED_TRANSITION.md`（即 [../../SHARED_TRANSITION.md](../../draft/SHARED_TRANSITION.md)）：英文参考，含布局契约细节与支持矩阵
-- 可运行示例：`Catalog/Demos/Shared/SharedListDetailDemo.axaml`
-
-## Scope 与换父 · Scope and reparenting
-
-共享过渡的元素飞行由 `AnimatedBounds` 驱动，遵循其恢复规则（D17、Q-H）：参考基准不变时跨 Scope 继续，否则释放。 详见 [AnimationScope](../animation-scope.md#d17恢复而不是重启)。
+- [AnimatedVisibility and VisibilitySource](./animated-visibility.md)
+- [Parent transition lifetime](../runtime/transitions.md)
+- [Predictive layout containers](../advanced/custom-lookahead-containers.md)
+- [Animation scope](../animation-scope.md)
+- [Documentation index](../README.md)

@@ -94,12 +94,12 @@ public class LookaheadBoundaryTest
     {
         var probe = new Probe { Natural = new Size(120, 50) };
         var boundary = Wrap(probe);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
         Assert.True(f.Root.Snapshot!.Results.ContainsKey(boundary));
         Assert.False(f.Root.Snapshot.Results.ContainsKey(probe));
         Assert.Equal(new Size(120, 50), f.Root.Snapshot.Results[boundary].MeasuredSize);
-        Assert.Null(LookaheadRoot.TargetFor(probe));
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
+        Assert.Null(Lookahead.TargetFor(probe));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
 
         var view = new ExistingView();
         var hosted = Wrap(view);
@@ -122,7 +122,7 @@ public class LookaheadBoundaryTest
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, width: 700, height: 500, clocks: [card]);
+        using var f = new Fixture(new ConstraintBox { Children = { card } }, width: 700, height: 500, clocks: [card]);
         var targetConstraints = probe.LastAvailable;
         var snapshot = f.Root.Snapshot!;
         card.TargetSize = new Size(500, 300);
@@ -177,7 +177,7 @@ public class LookaheadBoundaryTest
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, clocks: [card]);
+        using var f = new Fixture(new ConstraintBox { Children = { card } }, clocks: [card]);
         card.TargetSize = new Size(200, 120);
         f.Layout();
         var slot = ((LookaheadBoundary.TargetRecord)f.Root.Snapshot!.Results[boundary].LayoutData!).ContentSlot!.Value;
@@ -209,7 +209,7 @@ public class LookaheadBoundaryTest
             Child = boundary, TargetSize = new Size(20, 10), BoundsTransform = Tween(),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, clocks: [card]);
+        using var f = new Fixture(new ConstraintBox { Children = { card } }, clocks: [card]);
         card.TargetSize = new Size(200, 140);
         f.Layout();
         f.Step(16); f.Step(100);
@@ -232,7 +232,7 @@ public class LookaheadBoundaryTest
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        using var f = new Fixture(new LookaheadBox { Children = { card } }, clocks: [card]);
+        using var f = new Fixture(new ConstraintBox { Children = { card } }, clocks: [card]);
         var snapshot = f.Root.Snapshot!;
         var version = snapshot.Version;
         card.TargetSize = new Size(320, 180);
@@ -253,13 +253,14 @@ public class LookaheadBoundaryTest
     {
         var probe = new Probe();
         var boundary = Wrap(probe);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
         var snapshot = f.Root.Snapshot!;
         probe.Natural = new Size(150, 60);
         probe.InvalidateMeasure();
         probe.Measure(new Size(400, 300));
         Assert.False(boundary.IsMeasureValid);
-        Assert.Same(snapshot, f.Root.Snapshot);
+        Assert.Null(f.Root.Snapshot);
+        Assert.Null(Lookahead.GetSnapshot(boundary));
         f.Layout();
         Assert.True(f.Root.Snapshot!.Version > snapshot.Version);
         Assert.Equal(new Size(150, 60), f.Root.Snapshot.Results[boundary].MeasuredSize);
@@ -270,7 +271,7 @@ public class LookaheadBoundaryTest
     {
         var first = new Probe();
         var boundary = Wrap(first);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
         var version = f.Root.Snapshot!.Version;
         var second = new Probe { Natural = new Size(40, 20) };
         boundary.Child = second;
@@ -305,20 +306,20 @@ public class LookaheadBoundaryTest
     {
         var probe = new Probe();
         var boundary = Wrap(probe);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
+        Assert.NotNull(Lookahead.TargetFor(boundary));
         var position = LookaheadCoordinates.TargetPosition(boundary);
         Assert.Equal(f.Root.Snapshot!.Results[boundary].Bounds.TopLeft, position);
-        Assert.Null(LookaheadRoot.TargetFor(probe));
+        Assert.Null(Lookahead.TargetFor(probe));
         var inner = Assert.Throws<NotSupportedException>(() => LookaheadCoordinates.TargetPosition(probe));
         Assert.Contains("LookaheadBoundary", inner.Message);
         Assert.NotNull(probe.PlacementError);
         Assert.Contains("placement", probe.PlacementError!.Message, StringComparison.OrdinalIgnoreCase);
         var innerBounds = new AnimatedBounds { Child = Wrap(new Probe { Natural = new Size(20, 10) }), TargetSize = new Size(20, 10) };
-        boundary.Child = innerBounds;
+        boundary.Child = new LookaheadRoot { Width = 60, Height = 50, Child = innerBounds };
         f.Layout();
         Assert.False(innerBounds.IsRunning);
-        Assert.NotNull(LookaheadRoot.TargetFor(innerBounds));
+        Assert.NotNull(Lookahead.TargetFor(innerBounds));
         Assert.False(f.Root.Snapshot!.Results.ContainsKey(innerBounds));
     });
 
@@ -328,14 +329,14 @@ public class LookaheadBoundaryTest
         var innerLeaf = new Border { Width = 20, Height = 10 };
         var nested = new LookaheadRoot { Width = 80, Height = 40, Child = innerLeaf };
         var boundary = Wrap(nested);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
 
         Assert.True(f.Root.Snapshot!.Results.ContainsKey(boundary));
         Assert.False(f.Root.Snapshot.Results.ContainsKey(nested));
         Assert.False(f.Root.Snapshot.Results.ContainsKey(innerLeaf));
         Assert.True(nested.Snapshot!.Results.ContainsKey(innerLeaf));
-        Assert.Same(f.Root.Snapshot.Results[boundary], LookaheadRoot.TargetFor(boundary));
-        Assert.Same(nested.Snapshot.Results[innerLeaf], LookaheadRoot.TargetFor(innerLeaf));
+        Assert.Same(f.Root.Snapshot.Results[boundary], Lookahead.TargetFor(boundary));
+        Assert.Same(nested.Snapshot.Results[innerLeaf], Lookahead.TargetFor(innerLeaf));
     });
 
     [Fact]
@@ -351,11 +352,11 @@ public class LookaheadBoundaryTest
         Assert.Equal(new Size(80, 40), probe.DesiredSize);
         Assert.True(probe.LastAvailable.Width >= 80);
         Assert.Equal(new Point(8, 8), probe.TranslatePoint(default, boundary));
-        Assert.Null(LookaheadRoot.TargetFor(boundary));
+        Assert.Null(Lookahead.TargetFor(boundary));
         window.Content = null;
         window.Close();
 
-        var box = new LookaheadBox { Children = { boundary } };
+        var box = new ConstraintBox { Children = { boundary } };
         using var f = new Fixture(box);
         var first = f.Root.Snapshot!.Version;
         Assert.Equal(new Size(96, 56), f.Root.Snapshot.Results[boundary].MeasuredSize);
@@ -363,13 +364,13 @@ public class LookaheadBoundaryTest
         box.Children.Remove(boundary);
         f.Root.Child = new Border { Width = 10, Height = 10 };
         f.Layout();
-        Assert.Null(LookaheadRoot.TargetFor(boundary));
-        var host = new LookaheadBox { Children = { boundary } };
+        Assert.Null(Lookahead.TargetFor(boundary));
+        var host = new ConstraintBox { Children = { boundary } };
         f.Root.Child = host;
         f.Layout();
         Assert.True(f.Root.Snapshot!.Version >= first);
         Assert.NotEqual(generation, f.Root.Snapshot.Version);
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
         Assert.Equal(new Size(96, 56), f.Root.Snapshot.Results[boundary].MeasuredSize);
     });
 
@@ -415,8 +416,8 @@ public class LookaheadBoundaryTest
         window.Show();
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
         parent.OnFrame(TimeSpan.Zero);
-        Assert.Null(LookaheadRoot.TargetFor(fromProbe));
-        Assert.NotNull(LookaheadRoot.TargetFor((Control)from.Content!));
+        Assert.Null(Lookahead.TargetFor(fromProbe));
+        Assert.NotNull(Lookahead.TargetFor((Control)from.Content!));
         parent.UpdateTarget(false);
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
         var motion = Assert.Single(host.Coordinator!.Motions);
@@ -446,7 +447,7 @@ public class LookaheadBoundaryTest
     {
         var probe = new Probe();
         var boundary = Wrap(probe);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
         var snapshot = f.Root.Snapshot!;
         boundary.ContentAlignment = VisibilityAlignment.Center;
         f.Layout();

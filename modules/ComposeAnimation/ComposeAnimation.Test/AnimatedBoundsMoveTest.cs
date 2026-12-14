@@ -8,19 +8,19 @@ namespace ComposeAnimation.Test;
 
 public partial class AnimatedBoundsTest
 {
-    private static (LookaheadBox Scene, LookaheadBox Left, LookaheadBox Right) MoveSlots(Control content)
+    private static (ConstraintBox Scene, ConstraintBox Left, ConstraintBox Right) MoveSlots(Control content)
     {
-        var left = new LookaheadBox
+        var left = new ConstraintBox
         {
             Width = 180, Height = 200, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top, UseLayoutRounding = false, Children = { content }
         };
-        var right = new LookaheadBox
+        var right = new ConstraintBox
         {
             Width = 180, Height = 200, HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom, UseLayoutRounding = false
         };
-        return (new LookaheadBox { Children = { left, right }, UseLayoutRounding = false }, left, right);
+        return (new ConstraintBox { Children = { left, right }, UseLayoutRounding = false }, left, right);
     }
 
     [Fact]
@@ -179,8 +179,8 @@ public partial class AnimatedBoundsTest
     {
         var card = Bounds(Text()); card.Margin = new Thickness(0, 150, 0, 0);
         card.AnimateMotionFrameOfReference = includeMotion;
-        var leftContent = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
-        var rightContent = new LookaheadBox { Height = 600, UseLayoutRounding = false };
+        var leftContent = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var rightContent = new ConstraintBox { Height = 600, UseLayoutRounding = false };
         var left = Scroll(leftContent); left.Width = 180; left.Offset = new Vector(0, 40);
         var right = Scroll(rightContent); right.Width = 180; right.Offset = new Vector(0, 140);
         using var f = new Fixture(new LookaheadStackPanel
@@ -254,8 +254,8 @@ public partial class AnimatedBoundsTest
                 (from.Width + to.Width) / 2, (from.Height + to.Height) / 2));
             return new KeyframesSpec<Rect>(config);
         });
-        var leftContent = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
-        var rightContent = new LookaheadBox { Height = 600, UseLayoutRounding = false };
+        var leftContent = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var rightContent = new ConstraintBox { Height = 600, UseLayoutRounding = false };
         var left = Scroll(leftContent); left.Width = 180; left.Offset = new Vector(0, 40);
         var right = Scroll(rightContent); right.Width = 180; right.Offset = new Vector(0, 140);
         using var f = new Fixture(new LookaheadStackPanel
@@ -295,8 +295,8 @@ public partial class AnimatedBoundsTest
     public Task MoveContent_CapturesNestedBoundsAndKeepsTheirIndependentTimelines() => OnUi(() =>
     {
         var child = Bounds(Text()); child.TargetSize = new Size(60, 70); child.BoundsTransform = Tween(400);
-        var innerScope = new LookaheadBox { Children = { child }, UseLayoutRounding = false };
-        child.ReferenceScope = innerScope;
+        var innerScope = new ConstraintBox { Children = { child }, UseLayoutRounding = false };
+        child.ReferenceElement = innerScope;
         var parent = Bounds(innerScope); parent.TargetSize = new Size(180, 200);
         var (scene, left, right) = MoveSlots(parent);
         using var f = new Fixture(scene);
@@ -343,8 +343,8 @@ public partial class AnimatedBoundsTest
     public Task MoveContent_CrossRootMoveReleasesMotionAndReportsUnsupportedRetention() => OnUi(() =>
     {
         var card = Bounds(Text());
-        var source = new LookaheadBox { Children = { card } };
-        var destination = new LookaheadBox();
+        var source = new ConstraintBox { Children = { card } };
+        var destination = new ConstraintBox();
         using var first = new Fixture(source);
         using var second = new Fixture(destination);
         card.TargetSize = new Size(240, 100); first.Layout(); first.Step(16); first.Step(50);
@@ -364,7 +364,7 @@ public partial class AnimatedBoundsTest
     {
         var card = Bounds(Text());
         var (scene, left, right) = MoveSlots(card);
-        card.ReferenceScope = left;
+        card.ReferenceElement = left;
         using var f = new Fixture(scene);
         var error = Assert.Throws<InvalidOperationException>(() => f.Root.MoveContent(card, () =>
         {
@@ -372,7 +372,7 @@ public partial class AnimatedBoundsTest
         }));
         Assert.Contains("no longer under its coordinate reference", error.Message);
         Assert.False(card.IsRunning);
-        card.ReferenceScope = null; f.Layout();
+        card.ReferenceElement = null; f.Layout();
         Equal(f.Root.Snapshot!.Results[card].Bounds, f.Actual(card));
     });
 
@@ -423,7 +423,7 @@ public partial class AnimatedBoundsTest
     public Task MoveContent_RejectsAsyncVoidCallbackBeforeItRuns() => OnUi(() =>
     {
         var card = Bounds(Text());
-        using var f = new Fixture(new LookaheadBox { Children = { card } });
+        using var f = new Fixture(new ConstraintBox { Children = { card } });
         var called = false;
         Action asyncEdit = async () => { called = true; await Task.Yield(); };
         Assert.Throws<ArgumentException>(() => f.Root.MoveContent(card, asyncEdit));
@@ -434,7 +434,7 @@ public partial class AnimatedBoundsTest
     public Task MoveContent_RejectsAnimationFramesDuringTreeEditAndReleasesAllNestedRuns() => OnUi(() =>
     {
         var child = Bounds(Text()); child.TargetSize = new Size(60, 70);
-        var parent = Bounds(new LookaheadBox { Children = { child } });
+        var parent = Bounds(new ConstraintBox { Children = { child } });
         var (scene, left, right) = MoveSlots(parent);
         using var f = new Fixture(scene);
         parent.TargetSize = new Size(160, 100); child.TargetSize = new Size(90, 80);

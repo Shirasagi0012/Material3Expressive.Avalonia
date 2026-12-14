@@ -123,6 +123,44 @@ public class AnimatableTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(MutatePriority.Default)]
+    [InlineData(MutatePriority.UserInput)]
+    public Task OnlyAnAcceptedAnimationDuringSetupSupersedesTheRequest(MutatePriority nestedPriority) =>
+        OnUi(async () =>
+        {
+            using var clock = new ManualFrameSource();
+            var window = new AnimationTestWindow(clock);
+            try
+            {
+                var scope = window.AnimationRoot;
+                var animatable = CreateDouble();
+                var tween = Tween(TimeSpan.FromMilliseconds(200));
+                var first = animatable.AnimateToAsync(scope, 100, tween, priority: MutatePriority.UserInput);
+                clock.Pump(Frame);
+                clock.Pump(Frame);
+                Task<AnimationResult<double>>? nested = null;
+                var spec = new ReentrantTween<double>(() =>
+                    nested = animatable.AnimateToAsync(scope, 300, tween, priority: nestedPriority));
+                var incoming = animatable.AnimateToAsync(scope, 200, spec, initialVelocity: 0,
+                    priority: MutatePriority.UserInput);
+
+                Assert.NotNull(nested);
+                var nestedWins = nestedPriority == MutatePriority.UserInput;
+                Assert.Equal(nestedWins ? 300 : 200, animatable.TargetValue);
+                var winner = await DriveToEnd(clock, nestedWins ? nested : incoming);
+                Assert.Equal(AnimationEndReason.Finished, winner.EndReason);
+                Assert.Equal(AnimationEndReason.Interrupted, (await first).EndReason);
+                Assert.Equal(AnimationEndReason.Interrupted, (await (nestedWins ? incoming : nested)).EndReason);
+                Assert.Equal(nestedWins ? 300 : 200, animatable.Value);
+                Assert.Equal(0, clock.PendingFrameCount);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
     [Fact]
     public Task AnimateDecay_RunsUntilItSettles() => OnUi(async () =>
     {

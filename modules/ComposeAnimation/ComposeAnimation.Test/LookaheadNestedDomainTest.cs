@@ -28,18 +28,17 @@ public class LookaheadNestedDomainTest
         UseLayoutRounding = false
     };
 
-    private sealed class CountingLeaf : Control, ILookaheadConstrainedLayoutNode
+    private sealed class CountingLeaf : Control, ILookaheadLayoutNode
     {
         public int Measures { get; private set; }
 
         public IEnumerable<Control> LookaheadChildren => [];
 
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, Size availableSize) => Natural(availableSize);
 
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
+        public Size MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
             => Natural(constraints.MaxSize);
 
-        public Size MeasureApproach(LookaheadConstraints constraints)
+        public Size MeasureConstrained(LayoutConstraints constraints)
         {
             Measures++;
             return Natural(constraints.MaxSize);
@@ -54,7 +53,7 @@ public class LookaheadNestedDomainTest
         }
 
         protected override Size MeasureCore(Size availableSize)
-            => LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired)
+            => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
                 ? desired
                 : base.MeasureCore(availableSize);
 
@@ -62,13 +61,13 @@ public class LookaheadNestedDomainTest
 
         protected override void ArrangeCore(Rect finalRect)
         {
-            if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
+            if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
             else base.ArrangeCore(finalRect);
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
-            LookaheadMeasure.Forget(this);
+            ConstrainedMeasure.Forget(this);
             base.OnDetachedFromVisualTree(e);
         }
 
@@ -193,16 +192,16 @@ public class LookaheadNestedDomainTest
         {
             Width = 100,
             Height = 80,
-            Child = new LookaheadBox { Children = { innerLeaf } },
+            Child = new ConstraintBox { Children = { innerLeaf } },
             UseLayoutRounding = false
         };
         var ordinaryGrid = new Grid { Children = { innerRoot } };
         var boundary = Boundary(ordinaryGrid);
-        using var f = new Fixture(new LookaheadBox { Children = { boundary } });
+        using var f = new Fixture(new ConstraintBox { Children = { boundary } });
 
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
-        Assert.Null(LookaheadRoot.TargetFor(ordinaryGrid));
-        Assert.NotNull(LookaheadRoot.TargetFor(innerLeaf));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
+        Assert.Null(Lookahead.TargetFor(ordinaryGrid));
+        Assert.NotNull(Lookahead.TargetFor(innerLeaf));
         Assert.False(f.OuterRoot.Snapshot!.Results.ContainsKey(innerLeaf));
         Assert.False(innerRoot.Snapshot!.Results.ContainsKey(boundary));
 
@@ -241,7 +240,7 @@ public class LookaheadNestedDomainTest
         {
             Width = 160,
             Height = 120,
-            Child = new LookaheadBox { Children = { innerBounds } },
+            Child = new ConstraintBox { Children = { innerBounds } },
             UseLayoutRounding = false
         };
         var boundary = Boundary(innerRoot);
@@ -261,9 +260,9 @@ public class LookaheadNestedDomainTest
                 VerticalAlignment = VerticalAlignment.Top,
                 UseLayoutRounding = false
             };
-            outerContent = new LookaheadBox { Children = { outerBounds } };
+            outerContent = new ConstraintBox { Children = { outerBounds } };
         }
-        else outerContent = new LookaheadBox { Children = { boundary } };
+        else outerContent = new ConstraintBox { Children = { boundary } };
         var animated = outerBounds is null ? new Control[] { innerBounds } : [innerBounds, outerBounds];
         using var f = new Fixture(outerContent, animated);
 
@@ -305,17 +304,17 @@ public class LookaheadNestedDomainTest
         {
             Width = 100,
             Height = 80,
-            Child = new LookaheadBox { Children = { innerLeaf } },
+            Child = new ConstraintBox { Children = { innerLeaf } },
             UseLayoutRounding = false
         };
         var boundary = Boundary(new Grid { Children = { innerRoot } });
-        var first = new LookaheadBox { Children = { boundary } };
-        var second = new LookaheadBox();
-        var outer = new LookaheadBox { Children = { first, second } };
+        var first = new ConstraintBox { Children = { boundary } };
+        var second = new ConstraintBox();
+        var outer = new ConstraintBox { Children = { first, second } };
         using var f = new Fixture(outer);
 
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
-        Assert.NotNull(LookaheadRoot.TargetFor(innerLeaf));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
+        Assert.NotNull(Lookahead.TargetFor(innerLeaf));
         var innerBeforeMove = innerRoot.Snapshot;
 
         f.OuterRoot.MoveContent(boundary, () =>
@@ -325,22 +324,22 @@ public class LookaheadNestedDomainTest
         });
         f.Layout();
         Assert.True(f.OuterRoot.Snapshot!.Results.ContainsKey(boundary));
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
-        Assert.NotNull(LookaheadRoot.TargetFor(innerLeaf));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
+        Assert.NotNull(Lookahead.TargetFor(innerLeaf));
         Assert.NotNull(innerRoot.Snapshot);
         Assert.True(innerRoot.Snapshot!.Version >= innerBeforeMove!.Version);
 
         second.Children.Remove(boundary);
         f.Layout();
-        Assert.Null(LookaheadRoot.TargetFor(boundary));
-        Assert.Null(LookaheadRoot.TargetFor(innerLeaf));
+        Assert.Null(Lookahead.TargetFor(boundary));
+        Assert.Null(Lookahead.TargetFor(innerLeaf));
         Assert.Null(innerRoot.Snapshot);
 
         first.Children.Add(boundary);
         f.Layout();
         Assert.True(f.OuterRoot.Snapshot!.Results.ContainsKey(boundary));
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
-        Assert.NotNull(LookaheadRoot.TargetFor(innerLeaf));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
+        Assert.NotNull(Lookahead.TargetFor(innerLeaf));
         Assert.True(innerRoot.Snapshot!.Results.ContainsKey(innerLeaf));
         Assert.Equal(innerRoot.Snapshot.Results[innerLeaf].Bounds.TopLeft,
             LookaheadCoordinates.TargetPosition(innerLeaf));

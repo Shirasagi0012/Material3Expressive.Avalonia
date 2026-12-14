@@ -125,6 +125,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 动画系统统一接入底层动画引擎：
 
 - **作用域生命周期**：每个顶层窗口在初始化时调用 `AnimationScope.Initialize(topLevel)` 建立根时钟；控件通过 `AnimationScope.Get(owner)` 接入，并通过 `CreateChild(...)` 为独立动效派生子作用域。
+- For [layout motion](../modules/ComposeAnimation/docs/usage/components/native-layout.md), keep the destination with the panel that computes it. Use [explicit prediction](../modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md) for a bounded subtree whose live layout needs a shared destination. Minimum constraints can be passed independently of either animation path. See [decision 44](DECISIONS.md#44-native-layout-motion-and-explicit-prediction).
 - **属性输出**：`scope.BindAnimatedValue(target, property, source)` 以 Animation 优先级贡献采样；源/目标类型不同时使用带纯 `project` 的重载。释放恢复底层值。`SubscribeValue` 适用于绘制失效或普通运行时字段，不用它直接覆写动画目标的 Avalonia 属性。
 - **重组消费的显示值**：`BindFrameCommittedValue` 与 `ScheduleFrameCommit` 共用现有帧末队列，先捕获本批显示值，再执行配置 effect；effect 的写入进入下一批。FAB 高度使用它区分运行时 snap 与已提交显示值，普通直接绘制消费不迁移。不是完整重组或渲染完成屏障。
 - **规格转换**：Token 中的弹簧参数通过规格引用在消费点转换为求值器，支持平滑中断与重定向。

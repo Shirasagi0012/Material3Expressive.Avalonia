@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+             xmlns:local="using:Catalog.Demos.LookaheadPages"
+             x:Class="Catalog.Demos.LookaheadPages.PredictionDemo">
+    <StackPanel Classes="demo-root">
+        <Border Classes="demo-stage" Height="260">
+            <ca:LookaheadRoot x:Name="Root" Width="560" Height="182">
+                <ca:AnimatedBounds x:Name="Body" TargetSize="160,142" HorizontalAlignment="Left"
+                                   VerticalAlignment="Top" Margin="28,20,0,0">
+                    <ca:AnimatedBounds.BoundsTransform>
+                        <ca:BoundsTransform>
+                            <ca:BoundsTransform.Spec>
+                                <ca:RectTweenSpec Easing="LinearEasing" Duration="0:0:0.42"/>
+                            </ca:BoundsTransform.Spec>
+                        </ca:BoundsTransform>
+                    </ca:AnimatedBounds.BoundsTransform>
+                    <local:ForecastPanel x:Name="Track" Background="{DynamicResource CatalogActorTintBrush}">
+                        <ca:LookaheadBoundary x:Name="Guide">
+                            <Border BorderBrush="{DynamicResource CatalogMarkerBrush}" BorderThickness="2" CornerRadius="12"/>
+                        </ca:LookaheadBoundary>
+                        <ca:AnimatedBounds x:Name="NestedTag" TargetSize="96,56">
+                            <ca:AnimatedBounds.BoundsTransform>
+                                <ca:BoundsTransform>
+                                    <ca:BoundsTransform.Spec>
+                                        <ca:RectTweenSpec Easing="LinearEasing" Duration="0:0:0.84"/>
+                                    </ca:BoundsTransform.Spec>
+                                </ca:BoundsTransform>
+                            </ca:AnimatedBounds.BoundsTransform>
+                            <ca:LookaheadBoundary x:Name="Label" Padding="5">
+                                <Border Classes="demo-actor">
+                                    <TextBlock Text="标签" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ca:LookaheadBoundary>
+                        </ca:AnimatedBounds>
+                    </local:ForecastPanel>
+                </ca:AnimatedBounds>
+            </ca:LookaheadRoot>
+        </Border>
+        <StackPanel Classes="demo-controls">
+            <Button x:Name="Toggle" Click="ResizePanel">切换宽度</Button>
+            <TextBlock Classes="demo-caption" VerticalAlignment="Center" Text="轮廓先标出终点。背景用 420 ms 展开，标签用 840 ms 到达。"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

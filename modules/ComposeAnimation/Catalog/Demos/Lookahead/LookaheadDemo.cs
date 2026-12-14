@@ -13,7 +13,7 @@ namespace Catalog.Demos.LookaheadPages;
 /// LookaheadSize 与 LookaheadPosition 在同一个 Lookahead 上下文里：重排与改尺寸都在途中打断，
 /// 每个节点从当前位置平滑走向新的目标位置；尺寸节点在两个栏之间直接换父级时在新 Scope 中继续（D17）。
 /// </summary>
-[Demo("lookahead/size-position", Title = "Lookahead 尺寸与位置", Page = "布局动画", PageOrder = 3, Order = 8)]
+[Demo("lookahead/size-position", Title = "Lookahead 尺寸与位置", Page = "预测布局", PageOrder = 6, Order = 8, Experimental = true)]
 public sealed class LookaheadDemo : DemoControlBase
 {
     private const double ItemHeight = 30;

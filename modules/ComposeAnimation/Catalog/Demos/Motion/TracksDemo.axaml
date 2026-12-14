@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Catalog.Demos.Motion"
+             x:Class="Catalog.Demos.Motion.TracksDemo">
+    <StackPanel Classes="demo-root">
+        <Border Classes="demo-stage" Height="274">
+            <Grid Width="564" Height="200">
+                <Border Classes="demo-well" Height="88" VerticalAlignment="Top"/>
+                <Border Classes="demo-well" Height="88" VerticalAlignment="Bottom"/>
+                <local:TrackPanel x:Name="Tracks" Fraction="{Binding #Progress.Value}">
+                    <Border x:Name="Timed" Classes="demo-actor">
+                        <TextBlock Text="时钟驱动" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <Border x:Name="Scrub" Background="#196B62" CornerRadius="8">
+                        <TextBlock Text="外部进度" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </local:TrackPanel>
+            </Grid>
+        </Border>
+        <StackPanel Classes="demo-controls">
+            <Button x:Name="Toggle" Click="ChangeTarget">切换上方终点</Button>
+            <TextBlock Text="下方进度" VerticalAlignment="Center" Margin="24,0,0,0"/>
+            <Slider x:Name="Progress" Width="258" Maximum="1" Value=".35" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding #Progress.Value, StringFormat={}{0:P0}}" VerticalAlignment="Center"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

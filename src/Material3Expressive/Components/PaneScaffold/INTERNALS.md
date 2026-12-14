@@ -40,7 +40,14 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 
 ### AnimatedPane
 
-`PaneMotion.kt` 的物理顺序扫描先标记持续可见的窗格，再划定退场方向及阻挡范围，最后选择进场方向和模态淡入／淡出。普通与延迟弹簧均用阻尼比 0.8、刚度 380，滑动与尺寸通道的可见阈值为 1 个物理像素；延迟取本次弹簧实际时长的 10%。进出场绑定到 ComposeAnimation 的父 Transition，离场内容继续使用上次缓存的矩形。持续显示的窗格沿自身四边弹簧按照整段进度采样。`Pane.kt` 的 15 DIP 阴影由 MaterialSurface 提供。MaterialSurface 保留实际 Control 对象，元素重入沿用其内容状态。未挂载时没有窗口帧。
+`PaneMotion.kt` 的物理顺序扫描先标记持续可见的窗格，再划定退场方向及阻挡范围，最后选择进场方向和模态淡入／淡出。普通与延迟弹簧均用阻尼比 0.8、刚度 380，滑动与尺寸通道的可见阈值为 1 个物理像素；延迟取本次弹簧实际时长的 10%。进出场绑定到 ComposeAnimation 的父 Transition，离场内容继续使用上次缓存的矩形。`Pane.kt` 的 15 DIP 阴影由 MaterialSurface 提供。MaterialSurface 保留实际 Control 对象，元素重入沿用其内容状态。未挂载时没有窗口帧。
+
+For panes that remain visible, `AnimatedPane` supplies the scaffold's seek fraction and
+`BoundsAnimationSpec` to the [pixel overload of `BoundsTracker`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#drive-the-timeline-yourself).
+It follows `AnimateBoundsModifier.kt` by retaining separate position and size origins, sampling
+duration in float nanoseconds and rounding each physical edge before a retarget. The scaffold
+owns the timeline. Other motion types use the destination rectangle directly. Reconnecting a
+pane to a different state or role discards the prior trajectory.
 
 `Transition.kt` 在无显式 spec 的续播中按剩余比例计算时长；显式 spec 控制自己的时长。验证入口为 `TransitionStateTest`、`AnimatedPaneTests` 和双端 `animated-pane`。
 

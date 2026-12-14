@@ -9,7 +9,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class LookaheadLocalEntryTest
+public class AnimatedBoundsViewportTest
 {
 
     private static BoundsTransform Tween(int milliseconds = 100) => new()
@@ -43,7 +43,7 @@ public class LookaheadLocalEntryTest
         public ManualFrameSource Frames { get; } = new();
         public Window Window { get; }
 
-        public Fixture(Control content, params AnimatedBounds[] animations)
+        public Fixture(Control content)
         {
 
             Window = new AnimationTestWindow(Frames) { Width = 420, Height = 320, Content = content };
@@ -71,16 +71,16 @@ public class LookaheadLocalEntryTest
     [Fact]
     public Task FirstLayout_InitializesAtCommittedTargetWithoutAnimation() => OnUi(() =>
     {
-        var text = new LookaheadTextBlock { Text = "Local entry", FontSize = 16 };
+        var text = new LookaheadTextBlock { Text = "Explicit viewport", FontSize = 16 };
         var card = Bounds(text, new Size(120, 60));
         var grid = new CountingGrid
         {
             Width = 320,
             Height = 220,
-            Children = { card }
+            Children = { new LookaheadRoot { Child = card } }
         };
 
-        using var f = new Fixture(grid, card);
+        using var f = new Fixture(grid);
 
         var snapshot = Lookahead.GetSnapshot(card);
         Assert.NotNull(snapshot);
@@ -108,9 +108,9 @@ public class LookaheadLocalEntryTest
         {
             Width = 320,
             Height = 240,
-            Children = { card }
+            Children = { new LookaheadRoot { Child = card } }
         };
-        using var f = new Fixture(grid, card);
+        using var f = new Fixture(grid);
         var initial = card.CurrentBounds!.Value;
 
         card.TargetSize = new Size(160, 90);
@@ -153,11 +153,11 @@ public class LookaheadLocalEntryTest
     });
 
     [Fact]
-    public Task UnboundedStackPanelMeasure_UsesFiniteNaturalSize() => OnUi(() =>
+    public Task AConstrainedViewportInAnUnboundedStack_AllowsNaturalContentMeasurement() => OnUi(() =>
     {
         var text = new LookaheadTextBlock
         {
-            Text = "Natural local lookahead size",
+            Text = "Natural size",
             FontSize = 18,
             TextWrapping = TextWrapping.NoWrap
         };
@@ -165,9 +165,9 @@ public class LookaheadLocalEntryTest
         var stack = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { card, new Border { Width = 20, Height = 10 } }
+            Children = { new LookaheadRoot { Width = 250, Child = card }, new Border { Width = 20, Height = 10 } }
         };
-        using var f = new Fixture(stack, card);
+        using var f = new Fixture(stack);
 
         Assert.NotNull(Lookahead.GetSnapshot(card));
         Assert.True(double.IsFinite(card.TargetBounds!.Value.Width));
@@ -180,39 +180,40 @@ public class LookaheadLocalEntryTest
     });
 
     [Fact]
-    public Task BoundaryContent_AutomaticEntryOwnsIndependentDomain() => OnUi(() =>
+    public Task BoundaryContent_CanOpenAnIndependentViewport() => OnUi(() =>
     {
-        var text = new LookaheadTextBlock { Text = "Boundary local entry", FontSize = 16 };
+        var text = new LookaheadTextBlock { Text = "Inner viewport", FontSize = 16 };
         var card = Bounds(text, new Size(80, 40));
-        var ordinary = new Grid { Children = { card } };
+        var inner = new LookaheadRoot { Width = 200, Height = 160, Child = card };
+        var ordinary = new Grid { Children = { inner } };
         var boundary = new LookaheadBoundary { Child = ordinary };
         var outerRoot = new LookaheadRoot
         {
             Width = 300,
             Height = 200,
-            Child = new LookaheadBox { Children = { boundary } },
+            Child = new ConstraintBox { Children = { boundary } },
             UseLayoutRounding = false
         };
-        using var f = new Fixture(outerRoot, card);
+        using var f = new Fixture(outerRoot);
 
         var outerSnapshot = outerRoot.Snapshot!;
-        var localSnapshot = Lookahead.GetSnapshot(card)!;
-        Assert.NotSame(outerSnapshot, localSnapshot);
+        var innerSnapshot = Lookahead.GetSnapshot(card)!;
+        Assert.NotSame(outerSnapshot, innerSnapshot);
         Assert.True(outerSnapshot.Results.ContainsKey(boundary));
         Assert.False(outerSnapshot.Results.ContainsKey(card));
         Assert.Null(Lookahead.GetSnapshot(ordinary));
-        Assert.Same(localSnapshot, Lookahead.GetSnapshot(text));
+        Assert.Same(innerSnapshot, Lookahead.GetSnapshot(text));
 
         card.TargetSize = new Size(160, 90);
         f.Layout();
         outerSnapshot = outerRoot.Snapshot!;
-        localSnapshot = Lookahead.GetSnapshot(card)!;
+        innerSnapshot = Lookahead.GetSnapshot(card)!;
         f.Step(16);
         f.Step(50);
 
         Assert.True(card.IsRunning);
         Assert.Same(outerSnapshot, outerRoot.Snapshot);
-        Assert.Same(localSnapshot, Lookahead.GetSnapshot(card));
+        Assert.Same(innerSnapshot, Lookahead.GetSnapshot(card));
         Assert.Equal(card.CurrentBounds!.Value.Width, text.Bounds.Width, 5);
         Assert.Equal(card.CurrentBounds.Value.Height, text.Bounds.Height, 5);
     });
@@ -231,9 +232,9 @@ public class LookaheadLocalEntryTest
             Width = 301,
             Height = 201,
             UseLayoutRounding = false,
-            Children = { card }
+            Children = { new LookaheadRoot { Child = card } }
         };
-        using var f = new Fixture(grid, card);
+        using var f = new Fixture(grid);
         var nativeSlot = card.Bounds;
         var initialChildSize = text.Bounds.Size;
 
