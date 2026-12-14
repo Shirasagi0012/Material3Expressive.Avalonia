@@ -183,7 +183,9 @@ public partial class MainWindow : Window
 | 成员 | 类型 | 说明 |
 | --- | --- | --- |
 | `FadeSpec` | `IFiniteAnimationSpec<double>`（styled） | 内容交叉淡入淡出规约，默认 `new SpringSpec<double>()`。边界与淡变可用不同规约，会话等两者都完成 |
-| `ResizeMode` | `SharedBoundsResizeMode`（styled） | `ScaleToBounds`（默认，缩放目标内容到共享矩形）或 `RemeasureToBounds`（飞行中对真实内容实时重测，见下文） |
+| `ResizeMode` | `SharedBoundsResizeMode`（styled） | `ScaleToBounds`（默认，按各端原尺寸缩放）或 `RemeasureToBounds`（飞行中对真实内容实时重测，见下文） |
+| `ContentScale` | `SharedContentScale`（styled） | 缩放策略，默认 `FillWidth` |
+| `ScaleAlignment` | `VisibilityAlignment`（styled） | 缩放后的内容对齐，默认 `Center`，Start、End 遵循当前端点的方向 |
 
 ### `SharedBoundsTransform`
 
@@ -213,9 +215,15 @@ public partial class MainWindow : Window
 
 两者都保留逻辑父级、`DataContext`、绑定以及用户设置的 `Opacity`/`RenderTransform`。
 
+### 共享内容的缩放迁移
+
+本轮授权修改 `SharedBounds.ResizeMode=ScaleToBounds` 的默认呈现。旧实现让画刷填满整个矩形，可复用任意普通内容，但宽高比不同的两页会在飞行中拉扁图文。两份锁定的 `SharedTransitionScope.kt` 均指定 `FillWidth` 与 `Center`。两端独立按原宽等比缩放，按 `SkipToLookaheadSizeNode.kt` 将取整后的图层对齐，再按原比例绘制。合成半透明图层时先分组再应用透明度。
+
+需要恢复旧版拉伸效果时，在两端设置 `ContentScale="FillBounds"`。其余策略包括按高缩放的 `FillHeight`、完整适配的 `Fit`、填满并裁剪的 `Crop`、仅缩小以适配的 `Inside` 和保持原尺寸的 `None`。重测模式及 `SharedElement` 不使用这些设置。
+
 ### `ResizeMode`：缩放还是重测
 
-- `ScaleToBounds`（默认）：目标内容按共享矩形**缩放**呈现。对内容零要求，代价是飞行中内容是拉伸的位图。
+- `ScaleToBounds` 保留两端各自的布局，绘制时按各自的 `ContentScale` 和 `ScaleAlignment` 缩放。原内容无需参与重测，文字保持原来分行。
 - `RemeasureToBounds`：飞行中对**真实内容**按当前共享矩形实时重测、重排——文字会随宽度重新折行。这是协作式 lookahead 布局：端点的直接内容必须是实现 `ILookaheadConstrainedLayoutNode` 的协作式控件（如派生自 `LookaheadControl`，或用 `LookaheadBoundary` 包一层普通子树），参见 [AnimatedBounds 与 lookahead](./animated-bounds.md)。没有外层 lookahead 域时 `SharedBounds` 会自动创建一个本地域，无需手工放置 `LookaheadRoot`。
 
 ```xml

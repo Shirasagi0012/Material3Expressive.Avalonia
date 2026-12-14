@@ -114,15 +114,32 @@ internal sealed class SharedTransitionOverlay : Control
             }
             using (clip)
             {
-                if (item.Source.Kind == SharedContentKind.Bounds && item.SourceBrush is not null && item.Fade < 1)
+                if (item.SourceBrush is { } from && item.Fade < 1)
+                    Draw(item.Source, from, 1 - item.Fade);
+                if (item.Fade > 0)
+                    Draw(item.Target, item.TargetBrush, item.Fade);
+
+                void Draw(SharedTransitionContent endpoint, VisualBrush brush, double alpha)
                 {
-                    using var opacity = context.PushOpacity(1 - item.Fade);
-                    context.DrawRectangle(item.SourceBrush, null, rect);
-                }
-                if (item.Source.Kind == SharedContentKind.Element || item.Fade > 0)
-                {
-                    using var opacity = context.PushOpacity(item.Source.Kind == SharedContentKind.Element ? 1 : item.Fade);
-                    context.DrawRectangle(item.TargetBrush, null, rect);
+                    var content = rect;
+                    var crop = false;
+                    if (item is SharedOverlayFlight && endpoint is SharedBounds { Remeasures: false } bounds &&
+                        brush.Visual is { } visual)
+                    {
+                        content = bounds.ContentRect(rect, visual.Bounds.Size, density / Math.Abs(scale));
+                        crop = bounds.ContentScale == SharedContentScale.Crop;
+                    }
+                    using var cropClip = crop ? context.PushClip(rect) : default;
+                    // A partially transparent layer composites the content as a group.
+                    // Its allocation covers the physical pixels touched by the measured bounds.
+                    using var layer = alpha < 1 ? context.PushRenderOptions(new RenderOptions
+                        { RequiresFullOpacityHandling = true }) : default;
+                    double Floor(double v) => Math.Floor(v * density) / density;
+                    double Ceil(double v) => Math.Ceiling(v * density) / density;
+                    using var limit = alpha < 1 && !rect.Contains(content) ? context.PushClip(new Rect(
+                        new Point(Floor(rect.Left), Floor(rect.Top)), new Point(Ceil(rect.Right), Ceil(rect.Bottom)))) : default;
+                    using var opacity = alpha < 1 ? context.PushOpacity(alpha) : default;
+                    context.DrawRectangle(brush, null, content);
                 }
             }
         }
