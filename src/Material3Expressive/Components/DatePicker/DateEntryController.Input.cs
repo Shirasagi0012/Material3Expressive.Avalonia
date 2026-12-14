@@ -28,10 +28,8 @@ internal sealed partial class DateEntryController
 
     private void BuildInputs()
     {
-        var row = new StackPanel {
-            Orientation = range ? Orientation.Horizontal : Orientation.Vertical
-        };
-        BindToken(row, StackPanel.SpacingProperty, Comp.DatePickerModal.InputSpacing);
+        var row = new DateInputRow();
+        if (range) BindToken(row, DateInputRow.SpacingProperty, Comp.DatePickerModal.InputSpacing);
         BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.InputMargin);
         var format = new DateInputFormat(Culture);
         for (int index = 0; index < (range ? 2 : 1); index++)
@@ -41,7 +39,10 @@ internal sealed partial class DateEntryController
                 Name = range ? index == 0 ? "PART_StartInput" : "PART_EndInput" : "PART_DateInput",
                 MinWidth = 0, MaxLength = format.Pattern.Length, VerticalAlignment = VerticalAlignment.Top
             };
+            MaterialTextField.SetEditorTextOptions(box);
             BindToken(box, Layoutable.WidthProperty, range ? Comp.DatePickerModal.RangeInputWidth : Comp.DatePickerModal.SingleInputWidth);
+            BindToken(box, DateInputTextBox.SupportingPaddingProperty, Comp.TextField.SupportingPadding);
+            MaterialTextField.SetSupportingText(box, box.EmptySupport);
             TextInputOptions.SetContentType(box, TextInputContentType.Digits);
             TextInputOptions.SetReturnKeyType(box, TextInputReturnKeyType.Done);
             TextInputOptions.SetShowSuggestions(box, false);
@@ -137,7 +138,7 @@ internal sealed partial class DateEntryController
             error = Text("DateRangeInputInvalidRangeInput");
         else parsed = date;
         MaterialTextField.SetIsError(box, error is { });
-        MaterialTextField.SetSupportingText(box, error);
+        MaterialTextField.SetSupportingText(box, (object?)error ?? box.EmptySupport);
         MaterialTextField.SetErrorMessage(box, error ?? "");
         _writingInput = true;
         try
@@ -195,6 +196,22 @@ internal sealed partial class DateEntryController
     // operation, before base.CoerceText snapshots it, so inserting delimiters does not clear undo.
     private sealed class DateInputTextBox(DateInputFormat format, Func<bool>? autoFocus) : TextBox
     {
+        // DateInputTextField always supplies a supporting slot, including when
+        // its lambda emits no text. Keep the slot minimum without a phantom label.
+        internal Border EmptySupport { get; } = new() { IsHitTestVisible = false };
+        internal static readonly StyledProperty<Thickness> SupportingPaddingProperty =
+            AvaloniaProperty.Register<DateInputTextBox, Thickness>("SupportingPadding");
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property != MaterialTextField.IsErrorProperty && change.Property != SupportingPaddingProperty) return;
+            var padding = GetValue(SupportingPaddingProperty);
+            // Deduct the support slot's own padding from this field's bottom
+            // allowance. Its neighbour can stay empty or show an unrelated error.
+            Margin = new Thickness(0, 0, 0, MaterialTextField.GetIsError(this) ? -padding.Top - padding.Bottom : 0);
+        }
+
         internal DateOnly? RejectedDate { get; set; }
         private readonly char _delimiter = format.Pattern.First(c => c is not ('d' or 'M' or 'y'));
         private string? _unformatted;

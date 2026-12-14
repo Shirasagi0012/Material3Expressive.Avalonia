@@ -226,6 +226,23 @@ MonthsNavigation / YearPickerMenuButton / IconButtonWithTooltip 在两个固定�
 
 `date-header-variant` 覆盖单日及范围表头的槽组合。范围仅有标题时为 68 DIP，所有槽隐藏时为零。
 
+## 日期输入布局（本轮授权）
+
+原先按常用 360 DIP 宽度固定分配单栏 312 和双栏各 152，省略无错误时的辅助槽，以增大上边距补偿。
+宽度改到 400 时单栏仍然只有 312，320 时双栏会溢出。固定 AndroidX 和 Core 的 DateInput.kt、
+DateRangeInput.kt 均从上方留 10、两边各留 24 DIP。DateInputRow 在有限约束下填满单栏，
+双栏先除掉间距再按 RowColumnMeasurePolicy 的等权规则分配物理像素。
+奇数余量归第二个逻辑端点，RTL 由 Avalonia 镜像。动态改宽只重新排版，不重建编辑器。
+显式有限宽度继续生效。没有有限约束时按字段自然宽度测量。
+
+DateInputTextField 即使没有错误也传入 supportingText lambda。这里给相同的槽提供空 Control，
+不伪造读屏文字。非空错误由该槽绘制，扣除自身垂直内边距，另一栏保留自己的余量。
+DataTemplate 与最小行高均沿用 TextField 主题。标题换行时，DatePicker.kt 的 Row 分别居中
+带 padding 的标题与按钮，因此明确居中提示锚点，避免拉伸后按钮靠上。
+`date-input-layout.dynamic.*` 用同一 Roboto、调色板和未聚焦状态校验双向边缘、闰年输入及换行。
+参考端编辑语义节点不包含开口标签顶部，捕获端以实际 ContainerBounds.Top 为起点。
+回退宽度可覆盖原 token。要连同空槽和按钮对齐一起回退，可撤销本次日期布局提交。
+
 ## 日期输入焦点
 
 固定 AndroidX 和 Core 的 DateInputTextField 使用 LaunchedEffect(Unit)，当 focusRequester 非空时，等待 MotionTokens.DurationMedium2 再请求焦点。DateRangeInput 仅将它传给开始字段。本地通过 AutoFocusInput 选择自动请求，通过 TryFocusInput 将显式请求交给当前原生编辑器。附加到视觉树时建立可取消的子作用域，卸载时释放；普通 300 毫秒等待独立于动画速度。

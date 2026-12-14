@@ -158,6 +158,13 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 
 ## 输入焦点
 
+本轮授权调整了输入布局。单日字段填满可用宽度，范围字段平分间距以外的区域，默认上边距从 24 改为 10 DIP。
+无错误时也预留辅助文字行。切换显示宽度不会清除输入或选区。
+固定尺寸布局若要沿用原宽度，可在选择器资源中设置
+`MaterialTokens.Comp.DatePickerModal.SingleInputWidth` 为 `312d`，`RangeInputWidth` 为 `152d`。
+设置为 `double.NaN` 恢复自动分配。原上边距对应 `InputMargin` 的 `new Thickness(24, 24, 24, 16)`。
+较窄的容器建议保留自动宽度。
+
 进入输入模式后，单日选择器等待 300 毫秒聚焦日期字段，范围选择器聚焦开始日期。关闭 `AutoFocusInput` 可保留已有焦点；在字段已经呈现时调用 `TryFocusInput()` 可主动聚焦并取得是否成功。自动焦点设置在字段挂载时读取。卸载会取消等待，重新挂载会重新计时。Catalog 中 “Focus date input on entry” 同时作用于两个选择器。
 
 ## 月份导航

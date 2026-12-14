@@ -157,7 +157,7 @@
                             <Grid ColumnDefinitions="*,Auto">
                                 <ContentPresenter Name="PART_Headline" VerticalAlignment="Center"
                                                   Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}" />
-                                <m3:TooltipBox Name="PART_ModeTooltip" Grid.Column="1" AnchorPosition="Above"
+                                <m3:TooltipBox Name="PART_ModeTooltip" Grid.Column="1" VerticalAlignment="Center" AnchorPosition="Above"
                                                Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeTogglePadding}}"
                                                Width="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}">
                                     <m3:TooltipBox.Tooltip><m3:PlainTooltip /></m3:TooltipBox.Tooltip>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -61,6 +62,113 @@ public class DateDensityTokenTests
     }
 
     [AvaloniaFact]
+    public void DateEditorsFillThePaddedWidthAndKeepTheSameDraftAcrossConstraintChanges()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DateRangePicker {
+            DisplayMode = DatePickerDisplayMode.Input, Culture = CultureInfo.GetCultureInfo("en-US"),
+            ShowTitle = false, ShowHeadline = false, ShowModeToggle = false, AutoFocusInput = false,
+            Width = 400
+        };
+        var window = Show(picker);
+        try
+        {
+            window.SetRenderScaling(4);
+            Flush(window);
+            var fields = picker.GetVisualDescendants().OfType<TextBox>().ToArray();
+            var row = Assert.IsType<DateInputRow>(fields[0].Parent);
+            Assert.Equal(new Thickness(24, 10, 24, 16), row.Margin);
+            Assert.Equal(172, fields[0].Bounds.Width);
+            Assert.Equal(180, fields[1].Bounds.X);
+            Assert.Equal(172, fields[1].Bounds.Width);
+            Assert.Equal(24, fields[0].TranslatePoint(default, picker)!.Value.X);
+            Assert.Equal(10, fields[0].TranslatePoint(default, picker)!.Value.Y);
+            Assert.Equal(16, fields[0].GetVisualDescendants().OfType<Control>().Single(v => v.Name == "Supporting").Bounds.Height);
+
+            fields[0].Text = "02292023";
+            Flush(window);
+            fields[0].SelectionStart = 1;
+            fields[0].SelectionEnd = 4;
+            picker.Width = 320;
+            Flush(window);
+            Assert.True(MaterialTextField.GetIsError(fields[0]));
+            Assert.Equal(new Thickness(0, 0, 0, -4), fields[0].Margin);
+            Assert.Equal(default, fields[1].Margin);
+            Assert.True(fields[0].Bounds.Height > fields[1].Bounds.Height);
+            Assert.Equal(132, fields[0].Bounds.Width);
+            Assert.Equal(140, fields[1].Bounds.X);
+
+            picker.Width = 359.75;
+            Flush(window);
+            Assert.Equal(151.75, fields[0].Bounds.Width);
+            Assert.Equal(159.75, fields[1].Bounds.X);
+            Assert.Equal(152, fields[1].Bounds.Width);
+            picker.Resources[MaterialTokens.Comp.DatePickerModal.InputSpacing] = 12d;
+            picker.Resources[MaterialTokens.Comp.TextField.SupportingPadding] = new Thickness(12, 6, 12, 2);
+            picker.Resources[MaterialTokens.Comp.TextField.SupportingMinHeight] = 20d;
+            Flush(window);
+            Assert.Equal(149.75, fields[0].Bounds.Width);
+            Assert.Equal(161.75, fields[1].Bounds.X);
+            Assert.Equal(new Thickness(0, 0, 0, -8), fields[0].Margin);
+            Assert.Equal(20, fields[1].GetVisualDescendants().OfType<Control>().Single(v => v.Name == "Supporting").Bounds.Height);
+
+            picker.Resources[MaterialTokens.Comp.DatePickerModal.RangeInputWidth] = 120d;
+            Flush(window);
+            Assert.All(fields, field => Assert.Equal(120, field.Bounds.Width));
+            picker.Resources[MaterialTokens.Comp.DatePickerModal.RangeInputWidth] = double.NaN;
+            Flush(window);
+            Assert.Equal(150, fields[1].Bounds.Width);
+            Assert.Same(fields[0], picker.GetVisualDescendants().OfType<TextBox>().First());
+            Assert.Equal("02/29/2023", fields[0].Text);
+            Assert.Equal((1, 4), (fields[0].SelectionStart, fields[0].SelectionEnd));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SingleEditorUsesAllAvailableWidthAndReservesAnEmptySupportingLine()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker {
+            DisplayMode = DatePickerDisplayMode.Input, AutoFocusInput = false, Width = 400,
+            ShowTitle = false, ShowHeadline = false, ShowModeToggle = false
+        };
+        var window = Show(picker);
+        try
+        {
+            var field = picker.GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.Equal(352, field.Bounds.Width);
+            Assert.Equal(26, picker.Bounds.Height - field.Bounds.Height);
+            picker.Width = 296;
+            Flush(window);
+            Assert.Equal(248, field.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ModeButtonCentersItsOwnPaddedSlotWhenTheHeadlineIsTaller()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DateRangePicker {
+            DisplayMode = DatePickerDisplayMode.Input, AutoFocusInput = false, Width = 320,
+            Headline = new Border { Height = 76 }, ShowTitle = false
+        };
+        var window = Show(picker);
+        try
+        {
+            var anchor = picker.GetVisualDescendants().OfType<TooltipBox>().Single(b => b.Name == "PART_ModeTooltip");
+            Assert.Equal(14, anchor.Bounds.Y);
+            Assert.Equal(48, anchor.Bounds.Height);
+            picker.Headline = new Border { Height = 32 };
+            Flush(window);
+            Assert.Equal(0, anchor.Bounds.Y);
+            Assert.Equal(48, anchor.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void InputTokenAliasUpdatesExistingFieldAndPreservesDraftAndSelection()
     {
         var picker = new DatePicker {
@@ -91,7 +199,7 @@ public class DateDensityTokenTests
             Assert.Equal(1, input.SelectionStart);
             Assert.Equal(2, input.SelectionEnd);
             Assert.Null(picker.SelectedDate);
-            Assert.Equal(new Thickness(20, 18, 20, 14), Assert.IsType<StackPanel>(input.Parent).Margin);
+            Assert.Equal(new Thickness(20, 18, 20, 14), Assert.IsType<DateInputRow>(input.Parent).Margin);
         }
         finally { window.Close(); }
     }
