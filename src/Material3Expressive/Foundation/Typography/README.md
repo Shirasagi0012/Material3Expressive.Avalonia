@@ -127,8 +127,20 @@ host.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
 
 `TextUnit` 位于 `Foundation.Tokens`。sp 乘字体缩放；em 乘指定字号键已经解析出的 DIP 值，
 不再次缩放。Avalonia 自身处理显示 DPI，不在这里乘 RenderScaling。
-FontScale 是本项目的转换输入键，默认 1，要求有限且大于零；应用负责接入用户字体偏好，
-并未自动读取操作系统设置，也未实现 Android 非线性字体缩放。
+FontScale 是本项目的转换输入键，默认 1，要求有限且大于零。固定 Core 桌面端的
+`LayoutConfiguration.desktop.kt` 也取 1。本轮授权保留应用接入用户字体偏好的方式和桌面线性换算，
+不自动读取操作系统设置或套用 Android 非线性缩放。
+
+应用可通过自己的资源键同时控制多个组件。字体缩放别名和字号、字距的计算分别计数。
+下例中默认小按钮的字号为 21 DIP，字距为 2.1 DIP。需要恢复时移除这两项角色覆盖。
+
+```csharp
+var preference = new MaterialTokenKey<double>("app.font-scale");
+host.Resources[preference] = 1.5d;
+host.Resources[MaterialTokens.Sys.TypeScale.FontScale] = new TokenRef(preference);
+host.Resources[MaterialTokens.Sys.TypeScale.LabelLarge.LetterSpacing] =
+    TextUnit.Em(0.1, MaterialTokens.Sys.TypeScale.LabelLarge.Size);
+```
 
 em 的参考是明确的字号 Token，不是稍后 TextBlock.FontSize 的局部覆盖。
 如果字号直接来自 VM 或局部属性，需同步提供所需的 DIP 字距及固定行高；自动行高由字体度量决定。

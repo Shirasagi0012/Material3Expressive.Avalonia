@@ -154,6 +154,33 @@ public class TokenResolverTests
     }
 
     [AvaloniaFact]
+    public void AliasAndDerivationLimitsAreIndependentOnEachPath()
+    {
+        var host = HostIn();
+        var keys = Enumerable.Range(0, 6).Select(i => new MaterialTokenKey<Color>($"level{i}")).ToArray();
+        var root = keys[0];
+        for (var i = 0; i < keys.Length - 1; ++i)
+        {
+            var alias = keys[i];
+            for (var redirect = 0; redirect < 4; ++redirect)
+            {
+                var next = new MaterialTokenKey<Color>("alias");
+                host.Resources[alias] = new TokenRef(next);
+                alias = next;
+            }
+            host.Resources[alias] = new WithAlpha(keys[i + 1], 0.5);
+        }
+        host.Resources[keys[5]] = Colors.Red;
+        Assert.False(TokenResolver.TryResolve(host, root, null, out _));
+        Assert.True(TokenResolver.TryResolve(host, keys[1], null, out var value));
+        Assert.Equal(Color.FromArgb(16, 255, 0, 0), value);
+
+        host.Resources[keys[5]] = new TokenRef(keys[2]);
+        Assert.False(TokenResolver.TryResolve(host, keys[1], null, out value));
+        Assert.Null(value);
+    }
+
+    [AvaloniaFact]
     public void MissingKey_ReturnsFalse()
     {
         var host = HostIn(new ColorScheme());

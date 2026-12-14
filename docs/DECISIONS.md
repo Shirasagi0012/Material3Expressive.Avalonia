@@ -928,3 +928,12 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 `VelocityTracker1D(false, Strategy.Lsq2)` 的实测结果。指针抬起时额外检查最后移动到松手
 是否超过 40 ms。仅采样位置的动效没有这条检查。差分滚轮仍由 Input 的 Impulse 实现处理。
 若撤销共享，先迁移动画交接，再把原类型与十处手势字段迁回 Foundation。
+
+## 79. 令牌别名与派生深度（本轮授权）
+
+过去用一条五个键的查找上限阻断循环。按钮样式、字号、相对字距、缩放连用时，给缩放添加一个应用别名就会让按钮回退到 16 DIP，同一作用域的 LabelLarge 仍能直接读到 21 DIP。
+[TokenResolver](../src/Material3Expressive/Foundation/Tokens/TokenResolver.cs) 保留原来各自允许的四次连续别名和四层嵌套计算。每个派生参数重新从消费点找别名，沿调用栈只递减剩余计算层数。
+不缓存解析后的值，不为每次查找分配集合。纯别名、纯派生及两者混合形成的环仍返回失败。
+
+原来恰好超限的混合链会开始生效。应用如需撤销样式请删除本地覆盖或显式设回原值。回退可恢复共享计数，应用先把缩放别名换成数值。
+[按钮回归](../tests/Material3Expressive.Tests/TypographyTests.cs) 对照直接读取、实际标签和偏好切换，[边界回归](../tests/Material3Expressive.Tests/TokenResolverTests.cs) 覆盖混合链及旧的上限。

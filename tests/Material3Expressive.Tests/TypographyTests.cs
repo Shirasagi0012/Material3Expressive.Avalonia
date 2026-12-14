@@ -261,6 +261,39 @@ public class TypographyTests
     }
 
     [AvaloniaFact]
+    public void ButtonAndRoleAgreeWhenEmSpacingUsesAnAliasedFontScale()
+    {
+        var label = new TextBlock { Text = "Preview" };
+        var button = new Button { Content = label };
+        var preference = new MaterialTokenKey<double>("app.font-scale");
+        button.Resources[preference] = 1.5d;
+        button.Resources[MaterialTokens.Sys.TypeScale.FontScale] = new TokenRef(preference);
+        button.Resources[MaterialTokens.Sys.TypeScale.LabelLarge.LetterSpacing] =
+            TextUnit.Em(0.1, MaterialTokens.Sys.TypeScale.LabelLarge.Size);
+        var window = Show(button);
+        try
+        {
+            Verify(21);
+            button.Resources[preference] = 2d;
+            Flush();
+            Verify(28);
+            button.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            Flush();
+            Verify(14);
+        }
+        finally { window.Close(); }
+
+        void Verify(double size)
+        {
+            var role = TypographyApi.GetStyle(button, TypographyRole.LabelLarge);
+            Assert.Equal(size, role.FontSize);
+            Assert.Equal(size * 0.1, role.LetterSpacing);
+            Assert.Equal(size, label.FontSize);
+            Assert.Equal(size * 0.1, label.LetterSpacing);
+        }
+    }
+
+    [AvaloniaFact]
     public void Button_ProvidesStyleToExplicitAndTemplatedContent_AndHonorsNativeOverrides()
     {
         var label = new TextBlock { Text = "Explicit" };
