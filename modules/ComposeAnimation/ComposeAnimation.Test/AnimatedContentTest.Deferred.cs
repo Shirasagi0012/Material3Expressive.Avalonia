@@ -226,6 +226,85 @@ public partial class AnimatedContentTest
     });
 
     [Fact]
+    public Task DeferredReturnStartsAtTheDisposedPagesActualExitBoundary() => OnUi(() =>
+    {
+        var first = new Keyed(1, 48);
+        var second = new Keyed(2, 88);
+        var state = new DeferredTransitionState<Keyed>(first);
+        using var parent = new DeferredTransition<Keyed>(state);
+        var host = Pages(parent);
+        host.ContentTransform = new SlideIn { InitialOffsetRatio = new Vector(1, 0), Spec = Tween<Vector>(640) }
+            .TogetherWith(new SlideOut { TargetOffsetRatio = new Vector(-1, 0), Spec = Tween<Vector>(96) })
+            .Using(null);
+        host.MutableTransformSpec = _ => new MutableContentTransform
+        {
+            Initial = new((_, _) => { }),
+            Target = new((_, _) => { })
+        };
+        using var f = new Fixture(host);
+        parent.OnFrame(TimeSpan.Zero);
+        var old = Assert.Single(Slots(host));
+        var original = old.Scope!;
+        state.AnimateTo(second);
+        f.Layout();
+        parent.OnFrame(TimeSpan.FromMilliseconds(48));
+        parent.OnFrame(TimeSpan.FromMilliseconds(160));
+        f.Layout();
+        Assert.True(original.IsDisposed);
+        Assert.Null(old.Presenter.Child);
+        Assert.Null(host.SlotFor(first));
+        Assert.Same(second, Assert.Single(Slots(host)).State);
+
+        state.Defer(first);
+        f.Layout();
+        var restored = host.SlotFor(first)!;
+        Assert.NotSame(old, restored);
+        Assert.NotSame(original, restored.Scope);
+        Assert.Equal(EnterExitState.PostExit, restored.Scope!.Transition.CurrentState);
+        Assert.Equal(-48, restored.Layer.Motion!.SlideOffset.X);
+        parent.OnFrame(TimeSpan.FromMilliseconds(224));
+        f.Layout();
+        Assert.InRange(restored.Layer.Motion.SlideOffset.X, -47, -1);
+
+        state.AnimateTo(first);
+        f.Layout();
+        var incoming = host.SlotFor(first)!.Layer.Motion!.SlideOffset;
+        parent.OnFrame(TimeSpan.FromMilliseconds(240));
+        f.Layout();
+        Assert.InRange(host.SlotFor(first)!.Layer.Motion!.SlideOffset.X, incoming.X - 1, incoming.X + 1);
+        parent.OnFrame(TimeSpan.FromMilliseconds(2240));
+        f.Layout();
+        Assert.Same(first, Assert.Single(Slots(host)).State);
+        Assert.True(host.IsIdle);
+    });
+
+    [Fact]
+    public Task DeferredRapidChangesDropOlderSlotsAndReleaseRemainingContentAtRest() => OnUi(() =>
+    {
+        var state = new DeferredTransitionState<Keyed>(new Keyed(0, 48));
+        using var parent = new DeferredTransition<Keyed>(state);
+        var host = Pages(parent);
+        using var f = new Fixture(host);
+        parent.OnFrame(TimeSpan.Zero);
+        var first = Assert.Single(Slots(host));
+        for (var id = 1; id <= 5; ++id)
+        {
+            state.AnimateTo(new Keyed(id, 48));
+            f.Layout();
+            parent.OnFrame(TimeSpan.FromMilliseconds(16 * id));
+            f.Layout();
+            Assert.InRange(host.VisibleSlotCount, 1, 3);
+        }
+        Assert.Null(first.Scope);
+        Assert.Null(first.Presenter.Child);
+        Assert.Equal(new[] { 3, 4, 5 }, Slots(host).Select(s => ((Keyed)s.State!).Id));
+        parent.OnFrame(TimeSpan.FromMilliseconds(2080));
+        f.Layout();
+        Assert.Equal(5, ((Keyed)Assert.Single(Slots(host)).State!).Id);
+        Assert.True(host.IsIdle);
+    });
+
+    [Fact]
     public Task DeferredNullPageStillHasAPendingSlotAndCanBecomeTheTarget() => OnUi(() =>
     {
         var first = new Border { Width = 40, Height = 22 };

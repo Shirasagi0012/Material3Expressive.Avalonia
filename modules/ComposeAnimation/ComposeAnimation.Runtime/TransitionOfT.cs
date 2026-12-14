@@ -50,8 +50,8 @@ public partial class Transition<TState> : Transition
     internal Task<AnimationEndReason> RunWithStateCommitAsync(FrameScope scope, CancellationToken cancellationToken,
         Func<Action, IDisposable> schedule)
     {
-        if (_transitionState is not MutableTransitionState<TState>)
-            throw new InvalidOperationException("Frame-committed observation requires a MutableTransitionState.");
+        if (_transitionState is not (MutableTransitionState<TState> or DeferredTransitionState<TState>))
+            throw new InvalidOperationException("Frame-committed observation requires a mutable or deferred transition state.");
 
         // Install only while this run owns the mutex. Another scope may take over the same tree.
         return RunCoreAsync(scope, cancellationToken, active =>
@@ -72,9 +72,12 @@ public partial class Transition<TState> : Transition
             SynchronizeState();
             return;
         }
-        // A MutableTransitionState write is observable immediately. Compose's
-        // animateTo reads it when recomposing after sampling the outgoing target.
-        if (EqualityComparer<TState>.Default.Equals(_transitionState.TargetState, TargetState))
+        // rememberTransition reads both the target and the pending target after
+        // sampling the outgoing segment. A pending null is distinct from no preview.
+        if (EqualityComparer<TState>.Default.Equals(_transitionState.TargetState, TargetState) &&
+            (_transitionState is not DeferredTransitionState<TState> pending ||
+             pending.HasPendingTargetState == HasPendingTargetState &&
+             EqualityComparer<TState>.Default.Equals(pending.PendingTargetState, PendingTargetState)))
         {
             _pendingStateSync?.Dispose();
             _pendingStateSync = null;
@@ -214,7 +217,16 @@ public partial class Transition<TState> : Transition
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(transformToChildState);
-        var state = new MutableTransitionState<TChild>(transformToChildState(CurrentState));
+        return CreateChildTransition(transformToChildState, label, transformToChildState(CurrentState));
+    }
+
+    // An exited presentation may be recreated while its parent still reports the
+    // old current state. Its retained boundary supersedes the parent's projection.
+    internal Transition<TChild> CreateChildTransition<TChild>(Func<TState, TChild> transformToChildState,
+        string label, TChild initialState)
+    {
+        VerifyAccess();
+        var state = new MutableTransitionState<TChild>(initialState);
         var child = new Transition<TChild>(state, this, $"{Label} > {label}");
         child.SynchronizeWithParent = () =>
         {

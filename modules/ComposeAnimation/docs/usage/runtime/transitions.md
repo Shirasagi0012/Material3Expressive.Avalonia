@@ -154,7 +154,7 @@ transition.RefreshAnimations();    // 重新求值，动画重定向到 200
 
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
-| Avalonia 宿主 | [transition.RunFrameCommittedAsync(scope)](../animation-scope.md#帧末读取共享过渡状态本轮授权) | 共享 MutableTransitionState 在这次运行的采样后提交动画目标 |
+| Avalonia 宿主 | [transition.RunFrameCommittedAsync(scope)](../animation-scope.md#帧末读取共享过渡状态本轮授权) | 共享 MutableTransitionState 或 DeferredTransitionState 在这次运行的采样后提交动画目标 |
 | 构造函数 | `Transition(TState initialState, string? label = null)` | 内部创建 `MutableTransitionState<TState>` |
 | 构造函数 | `Transition(TransitionState<TState> transitionState, string? label = null)` | 使用外部持有的状态对象 |
 | `CurrentState` / `TargetState` | `TState` | 当前状态 / 目标状态 |

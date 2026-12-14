@@ -99,6 +99,7 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
                 Point offset = Motion?.GetContentOffset(placement.FinalSize) ?? default;
                 _layoutSize = placement.FinalSize;
                 placement.Arrange(content, new Rect(offset, size));
+                Motion?.CapturePlacement();
                 ApplyVisuals();
             });
     }

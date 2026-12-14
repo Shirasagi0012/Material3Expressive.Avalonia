@@ -47,10 +47,10 @@ internal sealed class ContentSlot : Control, IEnterExitScopeHost
     internal IDataTemplate? FrozenTemplate { get; set; }
     public AnimatedVisibilityScope? Scope { get; private set; }
 
-    internal void AttachScope(AnimatedVisibilityScope scope)
+    internal void AttachScope(AnimatedVisibilityScope scope, EnterExitEffects? retainedExit)
     {
         Scope = scope;
-        _motion = new EnterExitMotion(scope, Host.Label ?? "AnimatedContent");
+        _motion = new EnterExitMotion(scope, Host.Label ?? "AnimatedContent", retainedExit);
         UpdateMotionTransitions();
         Layer.SetMotion(_motion);
         scope.Transition.PhaseChanged += Host.OnPhaseChanged;

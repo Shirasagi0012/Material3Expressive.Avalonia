@@ -25,7 +25,8 @@ internal sealed class EnterExitMotion : IDisposable
     private EnterExitEffects _declaredEnter = new();
     private EnterExitEffects _declaredExit = new();
     private EnterExitEffects _activeEnter = new();
-    private EnterExitEffects _activeExit = new();
+    private EnterExitEffects _activeExit;
+    internal EnterExitEffects ActiveExit => _activeExit;
     private IFiniteAnimationSpec<double>? _alphaSpecOverride;
     private TransitionPreparationLease? _configurationPreparation;
     private Size _referenceContentSize;
@@ -56,9 +57,10 @@ internal sealed class EnterExitMotion : IDisposable
     internal event Action? ArrangeInvalidated;
     internal event Action? VisualInvalidated;
 
-    internal EnterExitMotion(AnimatedVisibilityScope scope, string? label)
+    internal EnterExitMotion(AnimatedVisibilityScope scope, string? label, EnterExitEffects? retainedExit = null)
     {
         Scope = scope;
+        _activeExit = retainedExit ?? new EnterExitEffects();
         label ??= "Visibility";
         _opacityAnimation = Transition.CreateDeferredAnimation(new DoubleConverter(), $"{label} alpha");
         _veilAnimation = Transition.CreateDeferredAnimation(new Runtime.ColorConverter(), $"{label} veil");
@@ -81,6 +83,14 @@ internal sealed class EnterExitMotion : IDisposable
         _manualInput = declaration;
         if (declaration is { }) declaration.Changed += InvalidateTransform;
         InvalidateTransform();
+    }
+
+    // combined* samples the values used at placement. A frame-committed release may
+    // have advanced the automatic animation without displaying that sample yet.
+    internal void CapturePlacement()
+    {
+        if (_manual is { IsMutating: true } manual)
+            manual.Handoff = new(Opacity, Scale, TransformOrigin, SlideOffset, Veil);
     }
 
     private void InvalidateTransform()
@@ -181,7 +191,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Fade?.Alpha ?? 1,
                 EnterExitState.PostExit => _activeExit.Fade?.Alpha ?? 1,
                 _ => 1
-            }, handoff?.Current.Alpha);
+            }, handoff?.Handoff.Alpha);
 
         Configure(_veilAnimation, _activeEnter.Veil is not null || _activeExit.Veil is not null,
             segment => (IsEntering(segment) ? _activeEnter.Veil?.Spec
@@ -191,7 +201,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Veil?.InitialColor ?? default,
                 EnterExitState.PostExit => _activeExit.Veil?.TargetColor ?? default,
                 _ => _activeEnter.Veil?.TargetColor ?? _activeExit.Veil?.InitialColor ?? default
-            }, handoff?.Current.Veil);
+            }, handoff?.Handoff.Veil);
 
         var scales = _activeEnter.Scale is not null || _activeExit.Scale is not null;
         Configure(_scaleAnimation, scales, segment =>
@@ -202,7 +212,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Scale?.Scale ?? 1,
                 EnterExitState.PostExit => _activeExit.Scale?.Scale ?? 1,
                 _ => 1
-            }, handoff?.Current.Scale, handoff?.ScaleVelocity);
+            }, handoff?.Handoff.Scale, handoff?.ScaleVelocity);
 
         Configure(_transformOriginAnimation, scales || _manual?.Current.Origin is not null,
             _ => new SpringSpec<Point>(visibilityThreshold: new Point(0.01, 0.01)),
@@ -212,7 +222,7 @@ internal sealed class EnterExitMotion : IDisposable
                 _ => Transition.CurrentState == EnterExitState.PreEnter
                     ? _activeEnter.Scale?.Origin ?? _activeExit.Scale?.Origin
                     : _activeExit.Scale?.Origin ?? _activeEnter.Scale?.Origin
-            } ?? RelativePoint.Center), handoff?.Current.Origin);
+            } ?? RelativePoint.Center), handoff?.Handoff.Origin);
 
         SpringSpec<Vector> DefaultOffsetSpring() => new(stiffness: Spring.StiffnessMediumLow,
             visibilityThreshold: VisibilityThresholds.IntOffset(layoutScale)) { UseFloatPrecision = true };
@@ -225,7 +235,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Slide?.Offset(_referenceContentSize) ?? default,
                 EnterExitState.PostExit => _activeExit.Slide?.Offset(_referenceContentSize) ?? default,
                 _ => default
-            }), handoff?.Current.Offset, handoff?.OffsetVelocity);
+            }), handoff?.Handoff.Offset, handoff?.OffsetVelocity);
 
         Configure(_sizeAnimation, ChangesSize, segment =>
             Transition is { CurrentState: EnterExitState.Visible, TargetState: EnterExitState.Visible }
@@ -278,7 +288,11 @@ internal sealed class EnterExitMotion : IDisposable
 
                 if (Transition.TargetState != EnterExitState.Visible)
                 {
-                    EnterExitEffects neutralExit = _activeExit with {
+                    // trackActiveExit preserves an ongoing exit during manual preview.
+                    // SynchronizeWithParent updates the projected target before its pending flag.
+                    var preview = _manualInput is not null && (Transition.HasPendingTargetState ||
+                        Transition.TargetState == EnterExitState.PreEnter);
+                    EnterExitEffects neutralExit = preview ? _activeExit : _activeExit with {
                         Fade = _activeExit.Fade is { } fade ? fade with { Alpha = 1 } : null,
                         Veil = _activeExit.Veil is { } veil ? veil with { TargetColor = veil.InitialColor } : null,
                         Scale = _activeExit.Scale is { } scale ? scale with { Scale = 1 } : null,
@@ -407,9 +421,8 @@ internal sealed class EnterExitMotion : IDisposable
 
         if (ReferenceEquals(sender, _sizeAnimation.Current))
             MeasureInvalidated?.Invoke();
-        else if (ReferenceEquals(sender, _alignmentOffsetAnimation.Current))
+        else if (ReferenceEquals(sender, _alignmentOffsetAnimation.Current) || _manual is { IsMutating: true })
             ArrangeInvalidated?.Invoke();
-
         else VisualInvalidated?.Invoke();
     }
 

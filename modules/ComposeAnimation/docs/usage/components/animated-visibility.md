@@ -281,11 +281,15 @@ var gesture = host.MutableTransform = new MutableTransform((effect, size) =>
     effect.Offset = new Vector(size.Width * progress, 0);
 });
 
-var run = pages.RunAsync(AnimationScope.Get(host), lifetime);
-state.Defer(false);           // 预览退出
-progress = .4;                // 指针移动
-gesture.Invalidate();         // 通知宿主按新进度取样
-state.AnimateTo(false);       // 确认退出。取消则传 true
+var run = pages.RunFrameCommittedAsync(AnimationScope.Get(host), lifetime);
+// 下列函数分别绑定到开始拖动、进度变化和松手事件。
+void OnDragStarted() => state.Defer(false);
+void OnDragProgress(double fraction)
+{
+    progress = Math.Clamp(fraction, 0, 1);
+    gesture.Invalidate();
+}
+void OnDragEnded(bool commit) => state.AnimateTo(!commit);
 await run;                    // lifetime 由宿主卸载事件取消
 ```
 

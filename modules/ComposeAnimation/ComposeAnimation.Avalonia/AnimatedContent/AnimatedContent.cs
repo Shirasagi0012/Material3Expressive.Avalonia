@@ -361,6 +361,8 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
                 _resolvedTransform ??= ResolveCurrentTransform(new AnimatedContentTransitionScope(
                     this, parent.CurrentState, target));
                 ReconcileSlots(target);
+                if (_exitedCurrent is { } exited && !KeysEqual(exited.State, parent.CurrentState))
+                    _exitedCurrent = null;
                 InvalidateMeasure();
                 EvaluateSlotDisposal();
                 PublishStatus();
@@ -459,8 +461,13 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
         var parent = _connection!.Transition;
         var slot = new ContentSlot(this, state);
         var mapper = new EnterExitStateMapper<object?>(parent, s => KeysEqual(s, slot.State));
-        var child = parent.CreateChildTransition(mapper.Map, "EnterExit");
-        slot.AttachScope(new AnimatedVisibilityScope(child));
+        var exit = _exitedCurrent is { } previous && KeysEqual(previous.State, state) && !parent.IsSeeking
+            ? previous.Exit : null;
+        var child = exit is null
+            ? parent.CreateChildTransition(mapper.Map, "EnterExit")
+            : parent.CreateChildTransition(mapper.Map, "EnterExit", EnterExitState.PostExit);
+        slot.AttachScope(new AnimatedVisibilityScope(child), exit);
+        if (exit is not null) _exitedCurrent = null;
         slot.FrozenTemplate = ContentTemplate;
         slot.Presenter.ContentTemplate = slot.FrozenTemplate;
         slot.Presenter.Content = state;
@@ -490,14 +497,19 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
 
     private void EvaluateSlotDisposal()
     {
-        var parent = _connection?.Transition;
-        if (parent is null) return;
-        foreach (var slot in _currentlyVisible.ToArray())
+        if (_connection is not { } connection || connection.Transition.IsSeeking) return;
+        var parent = connection.Transition;
+        var slots = _currentlyVisible.ToArray();
+        for (var i = 0; i < slots.Length; i++)
         {
-            if (parent.IsSeeking || slot.IsPendingTarget) continue;
-            if (KeysEqual(slot.State, parent.TargetState) &&
-                EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState))
+            var slot = slots[i];
+            if (slot.IsPendingTarget || slot.IsTarget) continue;
+            if (connection.IsDeferred && i < slots.Length - MaxInterruptionRetention &&
+                !KeysEqual(slot.State, parent.CurrentState))
+            {
+                DisposeSlot(slot);
                 continue;
+            }
             var scope = slot.Scope;
             if (scope is null || scope.IsDisposed || !scope.IsInitialLayoutReady) continue;
             var child = scope.Transition;
@@ -507,7 +519,12 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
                 child.Animations.All(x => x.IsFinished) &&
                 child.Transitions.All(IsFinished);
             if (!childIdle) continue;
-            if (!slot.Hold) DisposeSlot(slot);
+            if (!slot.Hold)
+            {
+                if (connection.IsDeferred && KeysEqual(slot.State, parent.CurrentState))
+                    _exitedCurrent = (slot.State, slot.Layer.Motion!.ActiveExit);
+                DisposeSlot(slot);
+            }
             else if (EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState) &&
                      IsFinished(parent))
                 DisposeSlot(slot);
@@ -581,6 +598,7 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
             _fallbackTransform = null;
             _resolvedTransform = null;
             _preview = null;
+            _exitedCurrent = null;
             SetAndRaise(VisibleSlotCountProperty, ref _visibleSlotCount, 0);
             SetAndRaise(TargetScopeProperty, ref _targetScope, null);
             SetAndRaise(IsIdleProperty, ref _isIdle, true);

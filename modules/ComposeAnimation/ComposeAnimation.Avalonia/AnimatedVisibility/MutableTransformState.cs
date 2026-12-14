@@ -22,6 +22,7 @@ internal sealed class MutableTransformState
     internal bool IsMutating => ReleasedTo is null;
     internal bool VeilMatchesParent { get; private set; }
     internal TransformValues Current { get; private set; }
+    internal TransformValues Handoff { get; set; }
     internal AnimationVector? ScaleVelocity { get; private set; }
     internal AnimationVector? OffsetVelocity { get; private set; }
 
@@ -51,14 +52,14 @@ internal sealed class MutableTransformState
     internal void Release(EnterExitState target)
     {
         ReleasedTo = target;
-        if (_scale is not null) ScaleVelocity = AnimationVector.From([_scale.Calculate()]);
+        ScaleVelocity = AnimationVector.From([_scale?.Calculate() ?? 0]);
         var provider = _declaration?.OffsetVelocityProvider;
         _declaration = null;
         var supplied = provider?.Invoke();
         if (supplied is { } velocity && double.IsFinite(velocity.X) && double.IsFinite(velocity.Y))
             OffsetVelocity = AnimationVector.From([velocity.X, velocity.Y]);
-        else if (_x is not null && _y is not null)
-            OffsetVelocity = AnimationVector.From([_x.Calculate(), _y.Calculate()]);
+        else
+            OffsetVelocity = AnimationVector.From([_x?.Calculate() ?? 0, _y?.Calculate() ?? 0]);
     }
 
     // Sustain manually changed properties even when the automatic declaration omits them.

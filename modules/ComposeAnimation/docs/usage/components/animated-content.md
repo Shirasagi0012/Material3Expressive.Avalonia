@@ -182,13 +182,16 @@ host.TransitionSpec = scope =>
 var state = new DeferredTransitionState<string>("A");
 using var pages = new DeferredTransition<string>(state);
 host.Source = ContentSource.From(pages);
-var run = pages.RunAsync(AnimationScope.Get(host), lifetime);
-state.Defer("B");       // 在挂载期间预览 B，已提交的目标仍是 A
-state.AnimateTo("B");   // 确认。取消改传 "A"
+var run = pages.RunFrameCommittedAsync(AnimationScope.Get(host), lifetime);
+void OnDragStarted() => state.Defer("B");
+void OnDragEnded(bool commit) => state.AnimateTo(commit ? "B" : "A");
+// 分别绑定到开始拖动和松手事件。同一帧内的连续请求会合并。
 await run;               // lifetime 在卸载时取消
 ```
 
 切换期间再次改向时，已开始离开的 A 保留 A → B 的退出规格，B 按 B → C 离开。若 B 仅被预览就直接改为 C，则 A 按 A → C 离开，B 按 B → A 收回。先前所有退出页都会被覆盖成相同规格。要保留统一时长可使用固定 `ContentTransform`。无需预览的调用方直接调用 `AnimateTo` 即可。
+
+本轮授权按固定版 `MaxInterruptionRetention` 保留延迟过渡最近三个位置，当前、已提交目标和预览目标始终参与。连续改向时较早的非活动页会更早释放。只有退出比下一页进入更快且父过渡仍以离场页为当前状态时，宿主短暂保存退出效果，供反向预览从原边界开始。原内容、绑定和呈现作用域按时释放。持有 `SlotCreated` 返回的作用域时，用 `scope.Own` 登记清理。普通 `Transition` 保留原有数量规则。
 
 ### 同步拖动两页
 
@@ -202,10 +205,11 @@ var gesture = new MutableContentTransform
     Target = new((effect, size) => effect.Offset = new Vector((1 - progress) * size.Width, 0))
 };
 host.MutableTransformSpec = _ => gesture;
-state.Defer("B");
-progress = .4;
-gesture.Invalidate();
-state.AnimateTo("B");
+void OnDragProgress(double fraction)
+{
+    progress = Math.Clamp(fraction, 0, 1);
+    gesture.Invalidate();
+}
 ```
 
 可只提供一侧，也可返回 null 仅准备内容。清空该属性可恢复不带手势的预览。每侧都使用[显隐的手动效果和速度规则](animated-visibility.md#用手势预览显隐)。预览转为正式页面时，即使两页都已测量，也会重新计算最大尺寸。页面中途反向而位置暂时未变时，按新顺序重绘移到上方的子树，避免重叠区域多显示一帧旧画面。

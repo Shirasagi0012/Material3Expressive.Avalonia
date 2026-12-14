@@ -654,6 +654,10 @@ IconButton 在属性写入时立即替换。固定 AppBarDsl 与 IconButton 的�
 与作用域分离。带有 MutableTransitionState 的宿主可按需选用，回退改回 RunAsync。
 普通绑定和其他过渡无须迁移。
 
+本轮授权扩展到 DeferredTransitionState。起初帧末队列只比较目标值，挂起目标可能改变而原目标不动。
+固定版 `rememberTransition` 在同一批次读取两者，双页预览松手时要保留上一帧实际摆放的位置。
+现在按目标、是否挂起及挂起值一起判定。沿用 `RunAsync` 的调用方仍即时同步。
+
 ## 62. 显隐尺寸的像素投影与提交（本轮授权）
 
 旧投影只挂在工具栏指定的弹簧上。固定 `EnterExitTransition.kt` 的返回段由框架另选弹簧，

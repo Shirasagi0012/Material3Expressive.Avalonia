@@ -77,7 +77,10 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
   and `EnterExitTransition.kt` (`DeferredTransitionCleanupEffect`). Sample the callback
   in actual layout after target measurement. Repeated layouts cannot reapply forced initial values.
   The offset provider overrides the same LSQ2 calculation used by pointer input. Per-host samples
-  and callbacks are released with their presentation.
+  and callbacks are released with their presentation. During manual input the last placement
+  supplies handoff values for both automatic and manual channels. A frame-committed target can
+  arrive after sampling but before placement. Using that newer automatic sample instead would
+  jump a frame on release. Only explicitly mutated effects can add new channels at handoff.
 - The common source includes `startCatchUp`, which only launches springs for already mutated fields.
   The first writes occur at placement in `combinedSlide`. In the pinned desktop run, frame 7 of
   `visibility-transform.dynamic.interrupt` has an automatic alpha of .6 and x of 102 px but renders

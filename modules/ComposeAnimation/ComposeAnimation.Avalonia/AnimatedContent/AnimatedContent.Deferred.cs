@@ -37,6 +37,11 @@ public partial class AnimatedContent
         MutableContentTransform? Manual);
     private Preview? _preview;
 
+    // AnimatedContent.kt keeps the active effects around a disposed layout.
+    // A projection only needs the old current page until its successor settles.
+    private (object? State, EnterExitEffects Exit)? _exitedCurrent;
+    private const int MaxInterruptionRetention = 3;
+
     // Preview is from the committed target, even if a different page is still exiting.
     // Scope and effects live for the whole pending segment, across layout and child changes.
     private void UpdatePreview(Transition<object?> parent)
