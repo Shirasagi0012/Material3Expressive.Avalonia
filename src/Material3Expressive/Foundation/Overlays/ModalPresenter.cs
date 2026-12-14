@@ -21,6 +21,7 @@ internal class ModalPresenter : Panel
     private bool _escapeDown;
     internal bool EscapeOnKeyDown { get; init; }
     private bool _restoreFocus = true;
+    internal bool CapturesFocus { get; private set; } = true;
 
     internal event EventHandler<DismissRequestedEventArgs>? DismissRequested;
     internal event EventHandler<RoutedEventArgs>? ChildBackRequested;
@@ -37,11 +38,46 @@ internal class ModalPresenter : Panel
         AddHandler(KeyUpEvent, OnModalKeyUp, RoutingStrategies.Bubble, true);
     }
 
+    // CanvasLayersComposeScene keeps keyboard ownership separate from the
+    // outside-pointer policy and from handlers registered for navigation.
+    internal void SetFocusCapture(bool capture)
+    {
+        if (CapturesFocus == capture) return;
+        var manager = _topLevel?.FocusManager;
+        var current = manager?.GetFocusedElement();
+        CapturesFocus = capture;
+        Focusable = capture;
+        KeyboardNavigation.SetTabNavigation(this, capture ? KeyboardNavigationMode.Cycle : KeyboardNavigationMode.None);
+        if (_topLevel is null || _popup is null) return;
+        _popup.TakesFocusFromNativeControl = capture;
+        if (capture)
+        {
+            _previousFocus = current;
+            RestoreActiveModalFocus();
+        }
+        else
+        {
+            _escapeDown = false;
+            if (current is Visual focused && ContainsFocus(focused))
+            {
+                if (!RestorePreviousFocus()) manager?.Focus(null);
+            }
+            else _previousFocus = null;
+        }
+    }
+
+    protected override void OnGettingFocus(FocusChangingEventArgs e)
+    {
+        if (!CapturesFocus && IsDirectInput(e.NewFocusedElement)) e.TryCancel();
+        base.OnGettingFocus(e);
+    }
+
     internal void Open(Popup popup, Control owner, bool focusContent)
     {
         if (_popup is not null) return;
         _topLevel = TopLevel.GetTopLevel(owner) ?? throw new InvalidOperationException("A modal must have an attached owner.");
-        _previousFocus = _topLevel.FocusManager?.GetFocusedElement();
+        _previousFocus = CapturesFocus ? _topLevel.FocusManager?.GetFocusedElement() : null;
+        popup.TakesFocusFromNativeControl = CapturesFocus;
         _restoreFocus = true;
         _popup = popup;
         popup.ShouldUseOverlayLayer = true;
@@ -57,11 +93,12 @@ internal class ModalPresenter : Panel
         Resize();
         popup.Open();
         UpdateLayout();
+        if (!CapturesFocus) return;
         FocusInitialContent();
         // Initial IsOpen can mount during Window.Show's layout, before the window accepts focus.
         Dispatcher.UIThread.Post(() =>
         {
-            if (IsActiveModal() && (_topLevel?.FocusManager?.GetFocusedElement() is not Visual focused || !ContainsFocus(focused)))
+            if (IsActiveModal(forKeyboard: true) && (_topLevel?.FocusManager?.GetFocusedElement() is not Visual focused || !ContainsFocus(focused)))
                 FocusInitialContent();
         });
 
@@ -118,29 +155,34 @@ internal class ModalPresenter : Panel
         popup.Child = null;
         popup.CustomPopupPlacementCallback = null;
         popup.PlacementTarget = null;
-        var previous = _previousFocus;
-        _previousFocus = null;
         _lastFocus = null;
         _escapeDown = false;
         // A later modal may own focus. Never steal it when an older sibling is closed.
         if (_restoreFocus && (topLevel.FocusManager?.GetFocusedElement() is not Visual focused
-                || !focused.IsAttachedToVisualTree() || focused == this || this.IsVisualAncestorOf(focused))
-            && previous is Control { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } control
-            && control.IsAttachedToVisualTree())
-            control.Focus();
+                || !focused.IsAttachedToVisualTree() || focused == this || this.IsVisualAncestorOf(focused)))
+            RestorePreviousFocus();
+        else _previousFocus = null;
         Closed?.Invoke(this, EventArgs.Empty);
     }
 
-    // The actual host order is the source of truth; no global registry or competing focus stacks.
-    protected bool IsActiveModal()
+    private bool RestorePreviousFocus()
     {
-        if (!IsPresented) return false;
+        var target = _previousFocus;
+        _previousFocus = null;
+        return target is Control { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } previous &&
+               previous.IsAttachedToVisualTree() && previous.Focus();
+    }
+
+    // The actual host order is the source of truth; no global registry or competing focus stacks.
+    protected bool IsActiveModal(bool forKeyboard = false)
+    {
+        if (!IsPresented || forKeyboard && !CapturesFocus) return false;
         var host = this.GetVisualAncestors().OfType<OverlayPopupHost>().FirstOrDefault();
         var layer = host?.GetVisualParent();
         return layer?.GetVisualChildren().OrderBy(v => v.ZIndex)
             .OfType<OverlayPopupHost>()
             .SelectMany(h => h.GetVisualDescendants().OfType<ModalPresenter>())
-            .LastOrDefault(m => m.IsPresented) == this;
+            .LastOrDefault(m => m.IsPresented && (!forKeyboard || m.CapturesFocus)) == this;
     }
 
     private bool ContainsFocus(Visual visual)
@@ -159,7 +201,7 @@ internal class ModalPresenter : Panel
 
     private void OnTopLevelGotFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (_redirecting || !IsActiveModal() || e.Source is not Visual visual) return;
+        if (_redirecting || !IsActiveModal(forKeyboard: true) || e.Source is not Visual visual) return;
         if (ContainsFocus(visual))
         {
             _lastFocus = visual as Control;
@@ -179,14 +221,16 @@ internal class ModalPresenter : Panel
     {
         // Window activation restores the Window's focus scope, which can clear an overlay's
         // focus. Re-enter only the top modal, retaining its last valid child when possible.
-        if (!IsActiveModal() || _topLevel?.FocusManager?.GetFocusedElement() is Visual focused && ContainsFocus(focused)) return;
+        if (!IsActiveModal(forKeyboard: true) || _topLevel?.FocusManager?.GetFocusedElement() is Visual focused && ContainsFocus(focused)) return;
         if (_lastFocus is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } last && last.IsAttachedToVisualTree()) last.Focus();
         else Focus();
     }
 
+    protected void RequestDismissal(DismissReason reason) => DismissRequested?.Invoke(this, new(reason));
+
     private void OnModalKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!e.Handled && e.Key == Key.Tab && IsActiveModal() && IsDirectInput(e.Source))
+        if (!e.Handled && e.Key == Key.Tab && IsActiveModal(forKeyboard: true) && IsDirectInput(e.Source))
         {
             _topLevel?.FocusManager?.TryMoveFocus(e.KeyModifiers.HasFlag(KeyModifiers.Shift)
                 ? NavigationDirection.Previous : NavigationDirection.Next);
@@ -200,7 +244,7 @@ internal class ModalPresenter : Panel
             {
                 _escapeDown = false;
                 e.Handled = true;
-                DismissRequested?.Invoke(this, new(DismissReason.Escape));
+                RequestDismissal(DismissReason.Escape);
             }
         }
     }
@@ -213,7 +257,7 @@ internal class ModalPresenter : Panel
         if (!e.Handled && eligible && IsActiveModal() && IsDirectInput(e.Source))
         {
             e.Handled = true;
-            DismissRequested?.Invoke(this, new(DismissReason.Escape));
+            RequestDismissal(DismissReason.Escape);
         }
     }
 
@@ -228,6 +272,6 @@ internal class ModalPresenter : Panel
         // when dismissal is disabled. Let it consume the event exactly once.
         if (e.Handled || OverlayBack.HasPriorityOver(this)) return;
         e.Handled = true;
-        DismissRequested?.Invoke(this, new(DismissReason.Back));
+        RequestDismissal(DismissReason.Back);
     }
 }

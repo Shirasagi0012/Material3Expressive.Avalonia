@@ -33,10 +33,14 @@ public class ExpandedDockedSearchBar : ContentControl
     public static readonly StyledProperty<double> TonalElevationProperty = MaterialSurface.TonalElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<double> ShadowElevationProperty = MaterialSurface.ShadowElevationProperty.AddOwner<ExpandedDockedSearchBar>();
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = Dialog.DismissOnPointerOutsideProperty.AddOwner<ExpandedDockedSearchBar>();
+    public static readonly StyledProperty<bool> IsPopupFocusableProperty =
+        DropdownMenuPopup.IsPopupFocusableProperty.AddOwner<ExpandedDockedSearchBar>();
+    /// <summary>Whether the docked popup receives keyboard input. Defaults to true.</summary>
+    public bool IsPopupFocusable { get => GetValue(IsPopupFocusableProperty); set => SetValue(IsPopupFocusableProperty, value); }
     public static readonly StyledProperty<bool?> ConsumePointerInputOutsideProperty =
         DropdownMenuPopup.ConsumePointerInputOutsideProperty.AddOwner<ExpandedDockedSearchBar>();
     /// <summary>Whether a docked popup intercepts pointer input outside its bounds.
-    /// Null follows the focusable desktop popup default (true).</summary>
+    /// Null follows IsPopupFocusable.</summary>
     public bool? ConsumePointerInputOutside
     {
         get => GetValue(ConsumePointerInputOutsideProperty);
@@ -171,7 +175,7 @@ public class ExpandedDockedSearchBar : ContentControl
         base.OnPropertyChanged(change);
         if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty ||
              change.Property == ConsumePointerInputOutsideProperty || change.Property == UsePlatformInsetsProperty ||
-             change.Property == UseSoftwareKeyboardInsetProperty) && _insets is not null)
+             change.Property == UseSoftwareKeyboardInsetProperty || change.Property == IsPopupFocusableProperty) && _insets is not null)
             _placementCommit ??= AnimationScope.Get(this).ScheduleFrameCommit(ApplyPopupProperties);
         if (change.Property == FlowDirectionProperty && _insets is not null) ApplyInsets();
         if (change.Property == InputFieldProperty)
@@ -196,8 +200,14 @@ public class ExpandedDockedSearchBar : ContentControl
         _placementCommit = null;
         _usePlatformInsets = UsePlatformInsets;
         _useKeyboardInset = UseSoftwareKeyboardInset;
-        _presenter!.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? true);
+        var focusable = IsPopupFocusable;
+        _presenter!.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? focusable);
         ApplyInsets();
+        if (_presenter.CapturesFocus == focusable) return;
+        if (focusable && _presenter.IsPresented) RetainAnchorFocus();
+        _presenter.SetFocusCapture(focusable);
+        if (!focusable) ReleaseAnchorFocus();
+        else if (_presenter.IsFocused) FocusInput();
     }
 
     private void ApplyInsets()
@@ -273,8 +283,7 @@ public class ExpandedDockedSearchBar : ContentControl
     {
         // ModalPresenter has restored native focus before this callback. Core's parent
         // scene never lost its FocusInteraction while the popup owned keyboard input.
-        _retainedInput?.ClearValue(TextFieldThemeDefaults.RetainPopupFocusProperty);
-        _retainedInput = null;
+        ReleaseAnchorFocus();
         var lifetime = _presentationLifetime; _presentationLifetime = null;
         if (_insets is not null)
         {
@@ -301,12 +310,6 @@ public class ExpandedDockedSearchBar : ContentControl
         UpdateVariant(_presenter, _activeState);
         if (!_presenter.IsPresented)
         {
-            if (_topLevel.FocusManager?.GetFocusedElement() is SearchBarInputField focused
-                && ReferenceEquals(focused.State, _activeState))
-            {
-                _retainedInput = focused;
-                focused.SetValue(TextFieldThemeDefaults.RetainPopupFocusProperty, true);
-            }
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
             if (this is not ExpandedFullScreenSearchBar)
@@ -315,21 +318,43 @@ public class ExpandedDockedSearchBar : ContentControl
                 AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
                 ApplyPopupProperties();
             }
+            if (_presenter.CapturesFocus) RetainAnchorFocus();
             _presenter.IsVisible = true;
             _presenter.Open(_popup, this, false);
-            // Like FocusRequester, request input focus only on creation, never on later progress updates.
-            Control? FindInput() => _input?.GetVisualDescendants().OfType<Control>()
-                .FirstOrDefault(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible);
-            if (FindInput()?.Focus() != true)
-            {
-                var lifetime = _presentationLifetime;
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (IsPresented && ReferenceEquals(lifetime, _presentationLifetime)) FindInput()?.Focus();
-                });
-            }
+            if (_presenter.CapturesFocus) FocusInput();
         }
     }
+
+    private void RetainAnchorFocus()
+    {
+        if (_topLevel?.FocusManager?.GetFocusedElement() is SearchBarInputField focused
+            && ReferenceEquals(focused.State, _activeState))
+        {
+            _retainedInput = focused;
+            focused.SetValue(TextFieldThemeDefaults.RetainPopupFocusProperty, true);
+        }
+    }
+
+    private void ReleaseAnchorFocus()
+    {
+        _retainedInput?.ClearValue(TextFieldThemeDefaults.RetainPopupFocusProperty);
+        _retainedInput = null;
+    }
+
+    private void FocusInput()
+    {
+        // Request only on activation, never on later progress updates.
+        Control? FindInput() => _input?.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible);
+        if (FindInput()?.Focus() == true) return;
+        var lifetime = _presentationLifetime;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsPresented && ReferenceEquals(lifetime, _presentationLifetime) && _presenter?.CapturesFocus == true)
+                FindInput()?.Focus();
+        });
+    }
+
     private void UpdateGeometry()
     {
         if (_presenter is null || _layout is null || _topLevel is null) return;

@@ -74,7 +74,7 @@
 ## 3. 已确认决定与已知差异
 
 `EffectiveInteractionSource` 发布 TextField 模板实际使用的源。状态式输入订阅同一 Release 流，配合窗口 `MaterialInputMode` 区分键盘聚焦和指针展开。换源不重放事件，setter 后同帧投递的新事件可能早于输入订阅。
-- **平台边界**：停靠弹层采用可聚焦模式。系统栏与键盘见下文。触屏设备的系统事件仍需实机验证。
+- **平台边界**：停靠弹层默认可聚焦，可显式保留页面的键盘所有权。系统栏与键盘见下文。触屏设备的系统事件仍需实机验证。
 - **停靠窗口宽度和定位**：普通和间隙变体在下一重组对应帧提交宽度与定位选项。平台宽度复用固定 Core `preferredDialogWidth` 的窗口短边分支；全屏 `BasicEdgeToEdgeDialog` 强制关闭平台限宽。有色遮罩以窗口为 Popup，遮罩先限宽，Box.offset 子内容可画到边界外；无遮罩时以实际面板尺寸和物理锚点逐轴钳制。见 `search-popup-width`、`search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
 - **共享适配**：动画尺寸沿用 ComposeAnimation 的 DIP/double 计算，Compose 的 IntSize 中间帧可能在像素取整上不同；不将检测到的视觉差异登记为新批准的近似。
@@ -165,7 +165,7 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 `search-bar-restore` 检查运行中恢复两个进度后再次开闭。间隙结果槽有独立的滑入和滑出，其位置差异也会出现在恢复轨迹。
 
-固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会立即更新命中区域。
+固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会在下个组合帧更新命中区域。
 
 `search-popup-wheel` 与停靠弹层的穿透用例同时观察实际底层按钮、滚轮次数和展开状态。
 
@@ -221,3 +221,9 @@ Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产�
 原逻辑只测得 240，新版与 Core 的 modifier 同为 465。弹层仅在挂载期间监听系统输入，待提交选项遇 AnimationScope 更换会在新时钟续排。
 `ExpandedDockedSearchBarTests.DockedInsetsArePhysicalAndSurviveAClockReplacement` 覆盖换绑、消费及关闭。
 `search-popup-clipping.insets` 对比 LTR/RTL、可见及透明遮罩、运行时开关与系统栏重设。
+
+### 停靠搜索的键盘归属（本轮授权）
+
+过去只提供固定可聚焦弹层。Core CanvasLayersComposeScene 与 PopupProperties 区分键盘归属、外部指针消费和返回处理。固定两仓 DockedSearchBarLayoutImpl 在内容中另设 BackHandler。保持原默认；显式关闭 IsPopupFocusable 后，ModalPresenter 退出键盘循环，允许外层对话框继续保持焦点。未消费的 Escape 仍交给最上层的停靠搜索。恢复默认值可回到原键盘归属。全屏 Dialog 不读取该停靠选项。
+
+`popup-focus` 的普通与间隙两个双端场景分别把五次按键分给页面三次、弹层两次，再验证 Escape 收起。SearchDismissalPolicyTests 另验页面按钮穿透、强制拦截、输入框主动聚焦、外层 Dialog 和已处理的 Escape。

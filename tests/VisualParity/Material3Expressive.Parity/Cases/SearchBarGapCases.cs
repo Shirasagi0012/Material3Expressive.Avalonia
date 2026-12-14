@@ -11,6 +11,8 @@ public sealed class SearchBarGapCases
         foreach (var noScrim in new[] { false, true })
             yield return new($"static.{(expanded ? "expanded" : "collapsed")}.{(dark ? "dark" : "light")}.{(rtl ? "rtl" : "ltr")}.{(noScrim ? "no-scrim" : "scrim")}",
                 "separate input and dropdown surfaces", new(expanded, dark, rtl, Gap: true, NoScrim: noScrim));
+        yield return new("dynamic.popup-focus", "Search overlay keyboard routing",
+            new(Action: "popup-focus", Rtl: true, Gap: true, ConsumeOutside: false));
         yield return new("static.tall", "half-window height maximum", new(ContentHeight: 700, Gap: true));
         yield return new("static.small-window", "minimum height constrained by window", new(HostWidth: 240, HostHeight: 240, ContentHeight: 700, Gap: true));
         yield return new("static.input-size", "intrinsic input size and dropdown width", new(InputWidth: 280, InputHeight: 72, Gap: true));

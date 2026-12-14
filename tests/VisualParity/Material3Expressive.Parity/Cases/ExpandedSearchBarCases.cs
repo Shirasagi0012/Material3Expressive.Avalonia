@@ -28,6 +28,8 @@ public sealed class ExpandedSearchBarCases
         foreach (var dark in new[] { false, true })
         foreach (var rtl in new[] { false, true })
             yield return new($"static.{(expanded ? "expanded" : "collapsed")}.{(dark ? "dark" : "light")}.{(rtl ? "rtl" : "ltr")}", "search surface and anchored popup", new(expanded, dark, rtl));
+        yield return new("dynamic.popup-focus", "Keyboard routing, live focusability and escape",
+            new(Action: "popup-focus", ConsumeOutside: false));
         yield return new("static.tall-results", "whole popup window maximum", new(ContentHeight: 700));
         yield return new("static.small-window", "height minimum constrained to maximum", new(HostWidth: 240, HostHeight: 240, ContentHeight: 700));
         yield return new("static.input-size", "custom input intrinsic size", new(InputWidth: 280, InputHeight: 72));
@@ -99,6 +101,16 @@ public sealed class ExpandedSearchBarCases
             shapedGap.DropdownShape = MaterialShapeCases.CreateShape(c.DropdownShape);
         popup.State = state; popup.InputField = input; popup.Content = results;
         if (popup is ExpandedFullScreenSearchBar fullScreen) fullScreen.DismissOnEscape = c.DismissOnEscape;
+        var rootKeys = 0;
+        var popupKeys = 0;
+        if (c.Action == "popup-focus")
+        {
+            popup.IsPopupFocusable = false;
+            collapsed.Focusable = input.Focusable = true;
+            collapsed.FocusAdorner = input.FocusAdorner = null;
+            collapsed.KeyDown += (_, e) => { if (e.Key == Key.A) { rootKeys++; e.Handled = true; } };
+            input.KeyDown += (_, e) => { if (e.Key == Key.A) { popupKeys++; e.Handled = true; } };
+        }
         popup.UsePlatformDefaultWidth = c.PlatformWidth;
         popup.ConsumePointerInputOutside = c.ConsumeOutside;
         popup.ClippingEnabled = c.ClippingEnabled;
@@ -143,6 +155,7 @@ public sealed class ExpandedSearchBarCases
         }
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         if (appBar is not null) bar = appBar.CollapsedBar!;
+        if (c.Action == "popup-focus") collapsed.Focus();
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("state", "search-state", null, [
@@ -167,6 +180,9 @@ public sealed class ExpandedSearchBarCases
                 if (!c.Gap || results.IsAttachedToVisualTree())
                     points.Add(new("results", "results-slot", "popup", AvaloniaMeasurements.Geometry(results, host.Window).ToArray()));
             }
+            if (c.Action == "popup-focus")
+                points.Add(new("keyboard", "key-down", null,
+                    [Measurement.Numeric("root", rootKeys, "count"), Measurement.Numeric("popup", popupKeys, "count")]));
             if (c.Action == "outside-consumption")
                 points.Add(new("behind", "button", null, [Measurement.Numeric("presses", presses, "count"),
                     Measurement.Numeric("releases", releases, "count"), Measurement.Numeric("clicks", clicks, "count")]));
@@ -177,6 +193,23 @@ public sealed class ExpandedSearchBarCases
         void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "popup-focus")
+        {
+            void Send(Key key = Key.A)
+            {
+                var physical = key == Key.A ? PhysicalKey.A : PhysicalKey.Escape;
+                host.Window.KeyPress(key, 0, physical, null);
+                host.Window.KeyRelease(key, 0, physical, null);
+            }
+            Change(1000, "root", () => Send());
+            Change(17000, "enable", () => { popup.IsPopupFocusable = true; Send(); });
+            Change(33000, "popup", () => Send());
+            Change(49000, "disable", () => { popup.IsPopupFocusable = false; Send(); });
+            Change(65000, "root-again", () => Send());
+            Change(81000, "escape", () => Send(Key.Escape));
+            At(96000, 800000);
+            return;
+        }
         if (c.Action == "system-bars")
         {
             Change(1000, "disable", () => popup.UsePlatformInsets = false);

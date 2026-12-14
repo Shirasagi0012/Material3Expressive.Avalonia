@@ -3,6 +3,9 @@
 package parity
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.*
@@ -60,6 +63,10 @@ class ExpandedSearchBarCases {
         var dismissOnPointerOutside by mutableStateOf(c.dismissOnPointerOutside)
         var platformWidth by mutableStateOf(c.platformWidth)
         var consumeOutside by mutableStateOf(c.consumeOutside)
+        var focusable by mutableStateOf(c.action != "popup-focus")
+        var rootKeys = 0
+        var popupKeys = 0
+        val rootFocus = FocusRequester()
         var presses = 0
         var releases = 0
         var clicks = 0
@@ -84,8 +91,16 @@ class ExpandedSearchBarCases {
                             } }
                             scope=rememberCoroutineScope()
                             val query = c.query?.let { remember { TextFieldState(it) } }
-                            @Composable fun field(modifier: Modifier, width: Double, filled: Boolean = false) {
-                                if (query == null) Marker(modifier, width, c.inputHeight, filled)
+                            @Composable fun field(modifier: Modifier, width: Double, filled: Boolean = false, main: Boolean = false) {
+                                if (c.action == "popup-focus") {
+                                    val target = if (main) modifier.focusRequester(rootFocus) else modifier
+                                    Marker(target.onKeyEvent {
+                                        if (it.key == Key.A && it.type == KeyEventType.KeyDown) {
+                                            if (main) rootKeys++ else popupKeys++
+                                            true
+                                        } else false
+                                    }.focusable(), width, c.inputHeight, filled)
+                                } else if (query == null) Marker(modifier, width, c.inputHeight, filled)
                                 else MaterialTheme(typography = Typography(fontFamily = CaseDefaults.font(writer))) {
                                     SearchBarDefaults.InputField(textFieldState = query, searchBarState = state, onSearch = {},
                                         modifier = modifier, placeholder = { Text("Search") })
@@ -96,7 +111,7 @@ class ExpandedSearchBarCases {
                             val defaultInputShape=if(c.stableShapeDefaults)SearchBarDefaults.inputFieldShape else null
                             val customShape=if(shapeKind!="none")carouselTestShape(shapeKind)else null
                             val colors=if(c.custom)SearchBarDefaults.colors(containerColor=Color.Yellow,dividerColor=Color.Red)else SearchBarDefaults.colors()
-                            val popupProperties=PopupProperties(focusable=true,usePlatformInsets=usePlatformInsets,consumePointerInputOutside=consumeOutside,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
+                            val popupProperties=PopupProperties(focusable=focusable,usePlatformInsets=usePlatformInsets,consumePointerInputOutside=consumeOutside,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             val dialogProperties=DialogProperties(dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             Box(Modifier.fillMaxSize().background(Color.White)) {
                                 if (c.action == "outside-consumption" || c.action == "outside-wheel")
@@ -118,7 +133,7 @@ class ExpandedSearchBarCases {
                                         shape=customShape ?: (defaultInputShape ?: SearchBarDefaults.inputFieldShape),
                                         navigationIcon={Box(Modifier.size(48.dp).background(Color.Red))},
                                         actions={Box(Modifier.size(48.dp).background(Color.Red))},windowInsets=WindowInsets(0)
-                                    ) else SearchBar(state=state,inputField={ field(Modifier,inputWidth) },modifier=bar.modifier(),
+                                    ) else SearchBar(state=state,inputField={ field(Modifier,inputWidth,main=true) },modifier=bar.modifier(),
                                         shape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
                                         tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp)
                                 }
@@ -148,6 +163,7 @@ class ExpandedSearchBarCases {
                         }
                     }
                 }; host.frame(-1000); host.frame(0)
+                if (c.action == "popup-focus") rootFocus.requestFocus()
                 fun sample(id:String) {
                     if(c.appBar) bar.coordinates=state.collapsedCoords
                     val presented=popup.coordinates?.isAttached==true
@@ -172,6 +188,8 @@ class ExpandedSearchBarCases {
                         points.add(ProbePoint("input","input-slot","popup",input.geometry()))
                         if(!c.gap || results.coordinates?.isAttached==true) points.add(ProbePoint("results","results-slot","popup",results.geometry()))
                     }
+                    if (c.action == "popup-focus") points += ProbePoint("keyboard", "key-down", null, listOf(
+                        number("root", rootKeys.toDouble(), "count"), number("popup", popupKeys.toDouble(), "count")))
                     if (c.action == "outside-consumption")
                         points += ProbePoint("behind","button",null,listOf(number("presses",presses.toDouble(),"count"),
                             number("releases",releases.toDouble(),"count"),number("clicks",clicks.toDouble(),"count")))
@@ -183,6 +201,21 @@ class ExpandedSearchBarCases {
                 fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
                 sample("initial")
                 if(c.action=="none")return
+                if (c.action == "popup-focus") {
+                    fun send(key: Key) {
+                        val event = KeyEvent(key, KeyEventType.KeyDown)
+                        if (!host.scene.sendKeyEvent(event)) navigation.onKeyEvent(event)
+                        host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                    }
+                    change(1000, "root") { send(Key.A) }
+                    change(17000, "enable") { focusable = true; send(Key.A) }
+                    change(33000, "popup") { send(Key.A) }
+                    change(49000, "disable") { focusable = false; send(Key.A) }
+                    change(65000, "root-again") { send(Key.A) }
+                    change(81000, "escape") { send(Key.Escape) }
+                    at(96000, 800000)
+                    return
+                }
                 if (c.action == "system-bars") {
                     change(1000, "disable") { usePlatformInsets = false }
                     at(16000)

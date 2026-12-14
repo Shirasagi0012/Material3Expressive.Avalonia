@@ -113,6 +113,16 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
         base.OnAttachedToVisualTree(e);
         _inputRoot = TopLevel.GetTopLevel(this);
         _inputRoot?.AddHandler(PointerPressedEvent, ObserveOutsidePress, RoutingStrategies.Tunnel, true);
+        _inputRoot?.AddHandler(KeyDownEvent, OnUnhandledEscape, RoutingStrategies.Bubble);
+    }
+
+    private void OnUnhandledEscape(object? sender, KeyEventArgs e)
+    {
+        // Nonfocusable layers never receive the key themselves. Core sends
+        // unhandled Escape to the docked content's unconditional BackHandler.
+        if (CapturesFocus || e.Key != Key.Escape || !IsActiveModal() || OverlayBack.HasPriorityOver(this)) return;
+        e.Handled = true;
+        RequestDismissal(DismissReason.Escape);
     }
 
     private void ObserveOutsidePress(object? sender, PointerPressedEventArgs e)
@@ -154,6 +164,7 @@ internal sealed class SearchBarPopupPresenter : ModalPresenter
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _inputRoot?.RemoveHandler(PointerPressedEvent, ObserveOutsidePress);
+        _inputRoot?.RemoveHandler(KeyDownEvent, OnUnhandledEscape);
         _inputRoot = null;
         _scrimBackground?.Dispose(); _scrimBackground = null; _progress = float.NaN;
         base.OnDetachedFromVisualTree(e);
