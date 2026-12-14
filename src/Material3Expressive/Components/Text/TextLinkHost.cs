@@ -11,6 +11,8 @@ using Avalonia.Media;
 using Avalonia.Metadata;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering;
+using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -151,6 +153,8 @@ public sealed class TextLinkHost : Control
         private readonly TextLink _link;
         private Rect[] _regions = [];
         private SelectableKeyActivation _activation;
+        private IDisposable? _firstStyle;
+        private bool _styleReady;
         protected override bool BypassFlowDirectionPolicies => true;
 
         public LinkTarget(TextLink link)
@@ -199,8 +203,37 @@ public sealed class TextLinkHost : Control
                 UpdateInteraction();
         }
 
-        private void UpdateInteraction() =>
-            _link?.SetInteraction(IsFocused, IsPointerOver, IsEffectivelyEnabled && (IsPressed || _activation.IsActive));
+        private void UpdateInteraction()
+        {
+            if (_link is null || !this.IsAttachedToVisualTree()) return;
+            var pressed = IsEffectivelyEnabled && (IsPressed || _activation.IsActive);
+            // Core installs a changed StyleAnnotation in an effect. The paragraph
+            // reads that first stateful annotation in the following composition.
+            // Only explicit link themes project interaction-dependent span styles.
+            if (!_styleReady && _link.Theme is not null && (IsFocused || IsPointerOver || pressed))
+            {
+                var scope = AnimationScope.Get(this);
+                _firstStyle ??= scope.ScheduleFrameCommit(() =>
+                    _firstStyle = scope.ScheduleFrameCommit(() =>
+                    {
+                        _firstStyle = null;
+                        _styleReady = true;
+                        UpdateInteraction();
+                    }));
+                return;
+            }
+            _link.SetInteraction(IsFocused, IsPointerOver, pressed);
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            _firstStyle?.Dispose();
+            _firstStyle = null;
+            _styleReady = false;
+            _activation.Cancel();
+            _link.SetInteraction(false, false, false);
+            base.OnDetachedFromVisualTree(e);
+        }
 
         protected override AutomationPeer OnCreateAutomationPeer() => new LinkPeer(this);
         private sealed class LinkPeer(LinkTarget owner) : ButtonAutomationPeer(owner)

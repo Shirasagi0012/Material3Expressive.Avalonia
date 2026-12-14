@@ -75,11 +75,17 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 
 默认下划线和颜色通过 MaterialTheme 作用于 Span。显式 ControlTheme 可按 focus、pointerover、pressed 顺序覆盖各自的属性。自动化以 Hyperlink 类型提供 Invoke，名称来自完整链接文字。URL 启动委托给 TopLevel.Launcher；实际操作系统应用启动与真实读屏器未做端到端验证。
 
-`text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。使用相同的主色、字体和段落策略后，键盘、指针、单行省略的 31 帧均在原容差内。自定义样式的输入时序需另验。
+`text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。使用相同的主色、字体和段落策略后，八组用例 76 个样本重复稳定，均在原容差内。
 
 ### 激活和原生焦点（本轮授权）
 
 固定 Core 的 `ClickableNode` 在桌面按下时会请求焦点，AndroidX 共用代码没有这项桌面接入。`TextLinkScope.kt` 使用另一个节点 `combinedClickable`，实测指针点击后再 Tab 仍从首链接开始。原生 Button 会在按下时取焦。链接的私有目标仅拒绝 `IInputElement.Focus(NavigationMethod.Pointer)`，保留键盘和自动化焦点。已有键盘焦点不会因指针点击空白而丢失。回退可删除该接口重实现并恢复旧键处理。多键释放与取消见[共享规则](../../Foundation/Interaction/README.md#交错按键迁移本轮授权)。
+
+### 显式主题与首次交互（本轮授权）
+
+固定 Core 的 `BasicText.kt` 从 `TextLinkScope.applyAnnotators` 读取样式，`StyleAnnotation` 通过 DisposableEffect 注册。用 `text-link.dynamic.custom-{hover,keys,warm,first-press}` 区分输入和挂载。即使多送两次空帧，首次状态变化的当帧仍是基础色，下一帧采用当前状态，再次悬停则立即变色。
+
+显式 `TextLink.Theme` 对应调用方提供的状态样式。首个状态通过所在动画作用域先完成注册，再在后续帧读取目标的最新状态，期间释放、隐藏或移除不会重放过时的交互。输入、焦点和点击仍走原生事件，隐式样式保持原有伪类更新时机。Avalonia 12.1.5 的 `StyledElement.OnControlThemeChanged` 会移除旧主题。Span 没有自己的 Measure，已挂载时显式应用新主题，清除后也重新解析隐式主题。回退可恢复同步更新及只在挂载前设置显式主题的用法。
 
 ### 连续下划线（本轮授权）
 

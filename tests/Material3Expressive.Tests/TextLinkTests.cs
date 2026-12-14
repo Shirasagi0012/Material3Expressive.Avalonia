@@ -9,6 +9,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Material3Expressive.Components;
@@ -31,7 +32,7 @@ public class TextLinkTests
         text.Inlines.Add(new Run(" after."));
         var host = new TextLinkHost { Width = 180, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top, Content = text };
-        var window = new Window { Width = 240, Height = 120 };
+        var window = new MotionTestWindow { Width = 240, Height = 120 };
         window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { host } };
         window.Show();
@@ -76,6 +77,50 @@ public class TextLinkTests
             Assert.Contains(TextDecorations.Underline[0], link.TextDecorations!);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ExplicitLinkThemeCommitsFirstStyleOnFollowingFrameAndDropsItOnRemoval()
+    {
+        using var clock = new MotionTestClockScope();
+        var (window, host, text, link) = Mount();
+        var theme = new ControlTheme(typeof(TextLink));
+        theme.Setters.Add(new Setter(TextLink.ForegroundProperty, Brushes.Blue));
+        var focused = new Style(s => s.Nesting().Class(":focus"));
+        focused.Setters.Add(new Setter(TextLink.ForegroundProperty, Brushes.Green));
+        theme.Add(focused);
+        try
+        {
+            var original = link.Foreground;
+            link.Theme = theme;
+            window.UpdateLayout();
+            Assert.Same(Brushes.Blue, link.Foreground);
+            var target = Assert.Single(host.GetVisualChildren().OfType<Button>());
+            Assert.True(target.Focus(NavigationMethod.Tab));
+            Assert.True(target.IsFocused);
+            Assert.True(clock.PendingFrameCount > 0);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Same(Brushes.Blue, link.Foreground);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Same(Brushes.Green, link.Foreground);
+            link.ClearValue(StyledElement.ThemeProperty);
+            window.UpdateLayout();
+            Assert.Equal(original, link.Foreground);
+
+            text.Inlines!.Clear();
+            var next = new TextLink { Theme = theme, Inlines = { new Run("next") } };
+            text.Inlines.Add(next);
+            window.UpdateLayout();
+            target = Assert.Single(host.GetVisualChildren().OfType<Button>());
+            Assert.True(target.Focus(NavigationMethod.Tab));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            host.Content = null;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.DoesNotContain(":focus", next.Classes);
+            Assert.DoesNotContain(":focus", link.Classes);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
     }
 
     [AvaloniaFact]

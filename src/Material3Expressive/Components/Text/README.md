@@ -89,6 +89,8 @@ caption.TextLayoutChanged += (_, result) =>
 
 本轮授权修正链接激活。鼠标点击链接不再占用键盘焦点，Tab 仍按原先顺序导航。键盘可以同时按住 Enter 和空格，各自释放时激活一次，失焦或禁用会取消。应用若要在点击后转移输入焦点，请在 Click 回调中聚焦目标控件。[交错按键](../../Foundation/Interaction/README.md#交错按键迁移本轮授权)
 
+显式设置 `TextLink.Theme` 时，首次交互的状态样式在输入帧的下一帧生效，随后跟随当前焦点、悬停和按压。主题可在挂载后更换或清除。此为本轮授权变更，原来从样式推断点击的应用可直接订阅 `Click`。普通隐式样式保留原生更新时机。
+
 本轮授权调整了标准下划线。它会穿过字母的下伸部，和桌面 Compose 一致。使用自定义画笔或虚线时沿用原生文字装饰。需要恢复旧版的断线和行框时可设 `UseNativeLineMetrics="True"`。
 
 用 `TextLinkHost` 包住一个原生 `TextBlock` 或 `MaterialTextBlock`，再将 `TextLink` 和普通 Run 放在同一段落中。一个链接可以换行、嵌套 Bold 或添加 LineBreak，Tab 只停靠一次。Enter、空格、鼠标或辅助技术都能激活链接。指针在续行旁边的空白处不会触发回调。
