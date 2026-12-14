@@ -1,12 +1,20 @@
+// TwoDimensionalFocusSearch.kt and LazyLayoutBeyondBoundsModifierLocal.kt,
+// pinned AndroidX baseline, Apache-2.0.
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
-namespace Material3Expressive.Components;
+namespace Material3Expressive.Foundation.Input;
 
-internal sealed partial class CarouselPanel
+// Capture before temporarily extending the viewport. Placement can change
+// the focused element's bounds during the search (especially going backwards).
+internal sealed class LazyLayoutFocus(Control focused, NavigationDirection direction, float density)
 {
+    private readonly FocusBounds? _source = Project(focused, direction, density);
+    internal bool HasSource => _source.HasValue;
+    internal static int ExtraItemLimit(int itemsPerViewport) => 2 * Math.Max(1, itemsPerViewport);
+
     // Project the search axis onto increasing coordinates. The same inequalities
     // now cover all four branches of TwoDimensionalFocusSearch.kt, including RTL.
     private readonly record struct FocusBounds(float Near, float Far, float Start, float End)
@@ -14,12 +22,12 @@ internal sealed partial class CarouselPanel
         public float Center => Start + (End - Start) / 2;
     }
 
-    private FocusBounds? Project(Control control, NavigationDirection direction)
+    private static FocusBounds? Project(Control control, NavigationDirection direction, float density)
     {
-        if (TopLevel.GetTopLevel(this) is not { } root || control.TransformToVisual(root) is not { } transform) return null;
+        if (TopLevel.GetTopLevel(control) is not { } root || control.TransformToVisual(root) is not { } transform) return null;
         var rect = new Rect(control.Bounds.Size).TransformToAABB(transform);
-        float left = (float)rect.Left * _density, right = (float)rect.Right * _density;
-        float top = (float)rect.Top * _density, bottom = (float)rect.Bottom * _density;
+        float left = (float)rect.Left * density, right = (float)rect.Right * density;
+        float top = (float)rect.Top * density, bottom = (float)rect.Bottom * density;
         return direction switch
         {
             NavigationDirection.Right => new(left, right, top, bottom),
@@ -30,12 +38,13 @@ internal sealed partial class CarouselPanel
         };
     }
 
-    private Control? FindDirectionalTarget(Control focused, FocusBounds source, NavigationDirection direction)
+    internal Control? Find(IEnumerable<Control> containers)
     {
+        if (_source is not { } source) return null;
         Control? best = null;
         FocusBounds bestRect = default;
-        foreach (var page in _realized.Values)
-            Visit(page);
+        foreach (var container in containers)
+            Visit(container);
         return best;
 
         void Visit(Visual visual)
@@ -45,7 +54,7 @@ internal sealed partial class CarouselPanel
             if (visual is Control { Focusable: true, IsKeyboardFocusWithin: false } candidate)
             {
                 // A focusable parent is itself the destination when entering a subtree.
-                if (Project(candidate, direction) is { } rect && source.Far < rect.Far &&
+                if (Project(candidate, direction, density) is { } rect && source.Far < rect.Far &&
                     (source.Near < rect.Near || source.Far <= rect.Near) &&
                     (best is null || BeamBeats(rect, bestRect) ||
                      !BeamBeats(bestRect, rect) && Distance(rect) < Distance(bestRect)))

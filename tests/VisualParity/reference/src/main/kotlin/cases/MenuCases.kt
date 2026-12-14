@@ -172,8 +172,8 @@ class MenuCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    if(graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true) {
+                    val graphics = ownedGraphicsLayer(layer)
+                    if(graphics.clip) {
                         val outline=field(layer,"outline") as? Outline ?: error("Missing Surface outline")
                         if(outline !is Outline.Rounded)return 0.0
                         check(radius==null)

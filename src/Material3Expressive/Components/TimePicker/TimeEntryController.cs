@@ -37,8 +37,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
     internal bool IsPm => Value.Hour >= 12;
     internal TimeSelection Selection => owner.GetValue(TimePicker.SelectionProperty);
 
-    internal bool AutoSwitchToMinute => owner is TimePicker { TouchExplorationEnabled: false }
-        && Material3Expressive.Foundation.Interaction.MaterialInputMode.For(owner)?.IsKeyboard != true;
+    internal bool TouchExplorationEnabled => owner.GetValue(TimePicker.TouchExplorationEnabledProperty);
 
     private bool HasToggle => owner.GetValue(TimePicker.ToggleProperty) is not null
         || owner.GetValue(TimePicker.ToggleTemplateProperty) is not null;
@@ -545,9 +544,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 if (_periods[i] is { } period)
                 {
                     period.Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM");
-                    period.SetCurrentValue(ToggleButton.IsCheckedProperty, IsPm == (i == 1));
-                    period.Classes.Set("selected", IsPm == (i == 1));
-                    period.ZIndex = IsPm == (i == 1) ? 0 : 1;
+                    period.SetSelected(IsPm == (i == 1));
                 }
             _clock?.Update();
             _lastValue = Value;

@@ -8,8 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextLayoutResult
@@ -53,14 +51,6 @@ class TimeSideControlCases {
                     }
                 }
             };host.frame(0)
-            // The fixed Core ToggleableNode shares its layout node with the actual button background.
-            fun toggles(layout:Any):List<Any> {
-                val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
-                val own=generateSequence(head){field(it,"child")}.filter { it.javaClass.simpleName=="ToggleableNode" }.toList()
-                return own+layoutChildren(layout).flatMap(::toggles)
-            }
-            fun periodNodes()=toggles(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode")))
-            fun coordinates(node:Any)=checkNotNull(field(node,"coordinator")) as LayoutCoordinates
             fun namedSelectionGroup(layout:Any):String? {
                 val semantics=cachedSemantics(layout)
                 if(semantics?.contains(SemanticsProperties.SelectableGroup)==true && semantics.contains(SemanticsProperties.ContentDescription))
@@ -108,11 +98,13 @@ class TimeSideControlCases {
                 // The requested value can precede composition. Observe the attached content;
                 // a removed mode's old coordinates must never be read as a live layout.
                 if(mode.coordinates?.isAttached==true)points.add(ProbePoint("mode","mode-toggle","picker",mode.geometry()))
-                periodNodes().forEachIndexed { index,node ->
-                    val coords=coordinates(node)
-                    val semantics=checkNotNull(cachedSemantics(checkNotNull(field(coords,"layoutNode"))))
-                    points.add(ProbePoint(if(index==0)"am" else "pm","period","picker",picker.geometry(coords)+
-                        flag("selected",semantics[SemanticsProperties.Selected],definition="time-picker.period.selected")))
+                periodCoordinates(picker).forEachIndexed { index, coords ->
+                    val node = checkNotNull(field(coords, "layoutNode"))
+                    val semantics = checkNotNull(cachedSemantics(node))
+                    val motion = if (c.action.endsWith("press")) periodMotion(node) else emptyList()
+                    points.add(ProbePoint(if (index == 0) "am" else "pm", "period", "picker",
+                        picker.geometry(coords) + flag("selected", semantics[SemanticsProperties.Selected],
+                            definition = "time-picker.period.selected") + motion))
                 }
                 writer.submit(host.snapshot(id,id,points))
             }
@@ -120,13 +112,10 @@ class TimeSideControlCases {
             fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun input(time:Long,action:String) {
                 frameGrid.advanceTo(time)
-                val coords=coordinates(periodNodes().last())
+                val coords = periodCoordinates(picker).last()
                 val point=Offset(if(c.action.endsWith("edge"))-3f*ComposeHost.RenderScale else coords.size.width/2f,coords.size.height/2f)
                 val position=coords.localToWindow(point)
-                if(c.action.startsWith("touch-")) {
-                    host.sendTouchPx(if(action=="down")PointerEventType.Press else PointerEventType.Release, position)
-                    host.scheduler.runCurrent();writer.record(time,"input","touch $action (${position.x/ComposeHost.RenderScale},${position.y/ComposeHost.RenderScale})")
-                } else host.input(action,position/ComposeHost.RenderScale.toFloat())
+                host.input(action, position / ComposeHost.RenderScale.toFloat(), touch = c.action.startsWith("touch-"))
                 host.draw();sample("$action-$time")
             }
             sample("initial")

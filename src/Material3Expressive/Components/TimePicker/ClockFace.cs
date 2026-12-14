@@ -43,7 +43,10 @@ internal sealed partial class ClockFace : Control
     private float _hourAngle, _minuteAngle;
     private TimeOnly _observedTime;
     private TimeSelection _committedSelection;
-    private IDisposable? _selectionCommit, _numbersCommit;
+    private IDisposable? _selectionCommit, _numbersCommit, _inputModeCommit;
+    private MaterialInputMode? _inputMode;
+    private bool _keyboardMode;
+    private bool AutoSwitchToMinute => !_keyboardMode && !_controller.TouchExplorationEnabled;
     private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
     static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,SelectedTextBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
@@ -97,7 +100,9 @@ internal sealed partial class ClockFace : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _ = MaterialInputMode.For(this);
+        _inputMode = MaterialInputMode.For(this);
+        _keyboardMode = _inputMode?.IsKeyboard ?? true;
+        if (_inputMode is not null) _inputMode.Changed += InputModeChanged;
         _committedSelection = _controller.Selection;
         _angle = new Animatable<float>(new FloatConverter(), TargetAngle, VisibilityThresholds.Float);
         _scope = AnimationScope.CreateAttachment(this, "Clock dial");
@@ -110,13 +115,31 @@ internal sealed partial class ClockFace : Control
         });
         Update();
     }
+
+    // TimePickerImpl reads LocalInputModeManager during composition. A press
+    // and release between two frames still see the previous ClockDialNode.
+    private void InputModeChanged(object? sender, EventArgs e)
+    {
+        if (_scope is not { } scope) return;
+        _inputModeCommit ??= scope.ScheduleFrameCommit(() =>
+        {
+            _inputModeCommit = null;
+            if (_inputMode is null || _keyboardMode == _inputMode.IsKeyboard) return;
+            _keyboardMode = _inputMode.IsKeyboard;
+            // Updating the layout-aware dial node also rechecks a stationary mouse.
+            if (!_controller.TouchExplorationEnabled) InvalidateMeasure();
+        });
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_inputMode is not null) _inputMode.Changed -= InputModeChanged;
+        _inputMode = null;
         CancelPointer();
         SetDialFocusable(false);
         _scope?.Dispose();
         _scope = null;
-        _externalTimeCommit = _selectionCommit = _numbersCommit = null;
+        _externalTimeCommit = _selectionCommit = _numbersCommit = _inputModeCommit = null;
         _angle = null;
         ReleaseLabels();
         base.OnDetachedFromVisualTree(e);

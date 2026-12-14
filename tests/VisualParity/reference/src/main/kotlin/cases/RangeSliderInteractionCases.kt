@@ -26,9 +26,7 @@ import kotlinx.coroutines.launch
 class RangeSliderInteractionCases {
     @ParityScenario("endpoint-names") suspend fun endpointNames(writer:CaptureWriter) {
         val locale=java.util.Locale.forLanguageTag(writer.readConfig<RangeSliderLocaleConfig>().locale)
-        val original=java.util.Locale.getDefault()
-        try {
-            java.util.Locale.setDefault(locale)
+        withReferenceLocale(locale) {
             val probe=Probe();val state=RangeSliderState(activeRangeStart=.25f,activeRangeEnd=.75f)
             ComposeHost(writer,320,192).use { host ->
                 host.mount { MaterialTheme {
@@ -49,7 +47,7 @@ class RangeSliderInteractionCases {
                 check(checkNotNull(thumbs().first()[SemanticsActions.SetProgress].action).invoke(.375f))
                 host.frame(16000);sample("set-lower")
             }
-        } finally { java.util.Locale.setDefault(original) }
+        }
     }
 
     @ParityScenario("interaction") suspend fun capture(writer:CaptureWriter) {

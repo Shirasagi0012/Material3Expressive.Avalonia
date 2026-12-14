@@ -21,8 +21,8 @@ class SegmentedButtonSourceCases {
             var coordinator:Any?=checkNotNull(scene.items[0].coordinates);var center=Offset.Zero
             while(coordinator!=null) {
                 field(coordinator,"layer")?.let{layer ->
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    if(graphics.javaClass.methods.single{it.name=="getClip"&&it.parameterCount==0}.invoke(graphics)==true) {
+                    val graphics = ownedGraphicsLayer(layer)
+                    if(graphics.clip) {
                         val size=(coordinator as LayoutCoordinates).size;center=Offset(size.width/2f,size.height/2f)
                     }
                 }

@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.TestSupport;
 using Xunit;
 using DatePicker=Material3Expressive.Components.DatePicker;
 
@@ -198,6 +199,105 @@ public class DateKeyboardTests
         finally { window.Close(); }
     }
 
+    // date-year-grid.focus.* invokes the fixed Core FocusManager on real year cells.
+    [AvaloniaTheory]
+    [InlineData(false, 2023, 1, 2029, 2026, 2027, 456)]
+    [InlineData(true, 2023, 1, 2029, 2026, 2027, 456)]
+    [InlineData(false, 2024, -2, 2019)]
+    [InlineData(true, 2024, -2, 2019)]
+    [InlineData(false, 2024, 6, 2041)]
+    [InlineData(true, 2024, 6, 2041)]
+    [InlineData(false, 2024, 6, 2043, 2041, 2042)]
+    [InlineData(false, 2024, 6, -1, 2041, 2052)]
+    public void YearDirectionUsesVisibleGeometryThenIncrementalSearch(bool rtl, int initial, int moves, int expected,
+        int disabledFrom = 0, int disabledTo = 0, int width = 360)
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker
+        {
+            MinYear = 1900, MaxYear = 2099, DisplayedMonth = new(initial, 2, 1),
+            Culture = CultureInfo.GetCultureInfo("en-US"), Width = width,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            IsYearSelectable = year => year < disabledFrom || year > disabledTo
+        };
+        var after = new Button { Content = "Continue" };
+        var window = DialogTests.Show(new StackPanel { Children = { picker, after } }, 680);
+        try
+        {
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(menu)).Invoke();
+            Advance();
+            var grid = picker.GetVisualDescendants().OfType<DatePickerLazyColumn>().Single();
+            var selected = grid.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, initial));
+            Assert.True(selected.Focus());
+            var key = moves < 0 ? Key.Up : Key.Down;
+            for (var step = 0; step < Math.Abs(moves); step++)
+            {
+                window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+                window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+                Advance();
+            }
+            var result = window.FocusManager!.GetFocusedElement();
+            if (expected < 0) Assert.Same(after, result);
+            else Assert.Equal(expected, Assert.IsAssignableFrom<Button>(result).Tag);
+            Assert.InRange(grid.Children.Count, 6, 8);
+            Assert.Equal(new DateOnly(initial, 2, 1), picker.DisplayedMonth);
+        }
+        finally { window.Close(); }
+
+        void Advance()
+        {
+            for (var frame = 0; frame < 40; frame++)
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void YearRelocationRemeasuresAgainAfterDiscardingTheFirstLine()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new DatePicker
+        {
+            MinYear = 1900, MaxYear = 2099, Width = 360,
+            DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US")
+        };
+        var window = DialogTests.Show(picker, 560);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            var menu = picker.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Switch to selecting a year");
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(menu)).Invoke();
+            for (var frame = 0; frame < 40; frame++) Advance();
+            var grid = picker.GetVisualDescendants().OfType<DateYearGrid>().Single();
+            var cell = grid.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, 2039));
+            Assert.True(cell.Focus());
+            for (var frame = 0; frame < 32; frame++) Advance();
+            Assert.Equal(298, cell.TranslatePoint(default, grid)!.Value.Y);
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            // Fixed Core, date-year-grid.focus.motion, move-6 at 4 physical pixels per DIP.
+            double[] expected = [298, 291.25, 279, 268.25, 259, 253, 250, 248, 246.75, 246.25];
+            foreach (var y in expected)
+            {
+                Advance();
+                Assert.Equal(y, cell.TranslatePoint(default, grid)!.Value.Y);
+            }
+        }
+        finally { window.Close(); }
+
+        void Advance()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+    }
+
     [AvaloniaFact]
     public void YearGridOnlyRealizesVisibleRowsAndKeepsSelectionWhenScrolling()
     {
@@ -222,7 +322,9 @@ public class DateKeyboardTests
             window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
             window.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
             for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
-            Assert.Equal((int)edge.Tag! + 3, (window.FocusManager!.GetFocusedElement() as Button)?.Tag);
+            // As in date-year-grid.focus.end-column (2040 -> 2041), the
+            // next offscreen item participates before the rest of its row.
+            Assert.Equal((int)edge.Tag! + 1, (window.FocusManager!.GetFocusedElement() as Button)?.Tag);
             grid.ScrollToRow(3332); window.UpdateLayout();
             Assert.False(grid.CanScrollNext);
             var last = grid.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, 9999));

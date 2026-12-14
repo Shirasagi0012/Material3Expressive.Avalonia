@@ -39,3 +39,26 @@ internal class ClockProbe(probe: Probe) {
         check(size == 2) { "Expected hour and minute selector text, found $this" }
     }.joinToString(":")
 }
+
+// The fixed Core ToggleableNode shares a layout node with the button
+// background. AM and PM have absolute layout order, including in RTL.
+internal fun periodCoordinates(picker: Probe): List<LayoutCoordinates> = buildList {
+    fun visit(layout: Any) {
+        val head = checkNotNull(field(checkNotNull(field(layout, "nodes")), "head"))
+        generateSequence(head) { field(it, "child") }
+            .filter { it.javaClass.simpleName == "ToggleableNode" }
+            .forEach { add(checkNotNull(field(it, "coordinator")) as LayoutCoordinates) }
+        layoutChildren(layout).forEach(::visit)
+    }
+    visit(checkNotNull(field(checkNotNull(picker.coordinates), "layoutNode")))
+}
+
+internal fun periodMotion(node: Any): List<Measurement> {
+    val outer = checkNotNull(field(checkNotNull(field(node, "nodes")), "outerCoordinator"))
+    val elevation = generateSequence(outer) { coordinator -> field(coordinator, "wrapped") }
+        .mapNotNull { coordinator -> field(coordinator, "layer") }
+        .maxOf { layer -> ownedGraphicsLayer(layer).shadowElevation.toDouble() }
+    return listOf(
+        number("shadowElevation", elevation / ComposeHost.RenderScale, category = "motion", definition = "button.shadow-elevation"),
+        buttonStateLayer(node))
+}

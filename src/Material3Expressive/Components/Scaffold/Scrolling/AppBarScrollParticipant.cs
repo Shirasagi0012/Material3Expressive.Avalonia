@@ -70,7 +70,6 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
     private long _colorStarted;
     private double _lastDirection;
     private bool _detached;
-    private static readonly CubicBezierEasing TitleAlpha = new(.8f, 0, .8f, .15f);
     private static readonly ColorConverter Colors = new();
 
     internal AppBarScrollParticipant(
@@ -208,19 +207,26 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
         _topSnap = StartSnap(
             _top,
             _config.TopRange,
+            TopFraction,
             _config.TopEnabled && _config.TopKind != TopAppBarScrollMode.Pinned ? _config.TopSnap : null,
             _topSnapScale);
         _bottomSnap = StartSnap(
             _bottom,
             _config.BottomRange,
+            AppBarFractions.Collapsed((float)(_bottom * _config.Density), (float)(_config.BottomRange * _config.Density)),
             _config.BottomEnabled ? _config.BottomSnap : null,
             _bottomSnapScale);
         Output();
     }
 
-    private static TargetBasedAnimation<float>? StartSnap(double position, double range, AppBarSpring? spring, double density)
+    // Evaluate the same Float values that the UI mirror publishes. Search
+    // keeps its state in DIP even when the default animation uses pixels.
+    private double TopStateScale => _config.Search ? 1 : _config.Density;
+    private float TopFraction => AppBarFractions.Collapsed((float)(_top * TopStateScale), (float)(_config.TopRange * TopStateScale));
+
+    private static TargetBasedAnimation<float>? StartSnap(double position, double range, float fraction, AppBarSpring? spring, double density)
     {
-        if (spring is null || range <= 0 || position / range < .01 || position >= range)
+        if (spring is null || range <= 0 || position >= range || AppBarFractions.IsSettled(fraction))
             return null;
         // Existing AppBar animation specs and their visibility threshold are physical-pixel
         // quantities. Keep the evaluator in those units; only the scroll protocol uses DIP.
@@ -228,7 +234,7 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
             spring.Value.Create(),
             new FloatConverter(),
             (float)(position * density),
-            (float)(position / range < .5 ? 0 : range * density));
+            AppBarFractions.SnapTarget(fraction, (float)(range * density)));
     }
 
     public bool OnFrame(double elapsedSeconds)
@@ -274,20 +280,14 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
     {
         if (_detached)
             return;
-        var fraction = _config.TopRange > 0 ? (float)(_top / _config.TopRange) : 0;
+        var fraction = TopFraction;
         _offsets.SetValue(new Vector3D(Quantize(_top), _config.SuppressBottomLayout ? 0 : Quantize(_bottom), _body));
-        _appearance.SetValue(new Vector3D(_config.TwoRows ? TitleAlpha.Ease(fraction) : 1, 1 - fraction, fraction));
-        var overlap = !_config.ContentAtStart && _topContent == 0
-            ? 1
-            : _config.TopRange > 0
-                ? Math.Clamp(Math.Abs(_topContent) / _config.TopRange, 0, 1)
-                : 0;
-        var target = _config.TwoRows
-            ? MathUtils.Lerp(
-                _config.BaseColor,
-                _config.ScrolledColor,
-                (float)ComposeEasings.FastOutLinearIn.Ease(fraction))
-            : overlap > .01 ? _config.ScrolledColor : _config.BaseColor;
+        var (small, expanded) = TopAppBarAppearance.TitleOpacities(_config.TwoRows, fraction);
+        _appearance.SetValue(new Vector3D(small, expanded, fraction));
+        var overlap = AppBarFractions.Overlapped(
+            (float)(-_config.TopRange * TopStateScale), (float)(_topContent * TopStateScale), _config.ContentAtStart);
+        var target = TopAppBarAppearance.ContainerColor(
+            _config.TwoRows, fraction, overlap, _config.BaseColor, _config.ScrolledColor);
         if (_config.TwoRows)
             _paintedColor = _targetColor = target;
         else

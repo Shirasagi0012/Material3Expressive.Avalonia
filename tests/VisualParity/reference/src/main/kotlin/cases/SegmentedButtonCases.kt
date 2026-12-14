@@ -178,8 +178,8 @@ class SegmentedButtonCases {
                 var coordinator:Any?=probe.coordinates; var clipped:LayoutCoordinates?=null
                 while(coordinator!=null) {
                     field(coordinator,"layer")?.let { layer ->
-                        val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                        if(graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true) clipped=coordinator as LayoutCoordinates
+                        val graphics = ownedGraphicsLayer(layer)
+                        if(graphics.clip) clipped=coordinator as LayoutCoordinates
                     }
                     coordinator=field(coordinator,"wrapped")
                 }

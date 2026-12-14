@@ -21,9 +21,7 @@ import kotlinx.serialization.Serializable
 class TimeInputPresentationCases {
     @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimeInputPresentationConfig>()
-        val previousLocale=java.util.Locale.getDefault()
-        try {
-            if(c.culture!=null)java.util.Locale.setDefault(java.util.Locale.forLanguageTag(c.culture))
+        withReferenceLocale(c.culture?.let { java.util.Locale.forLanguageTag(it) }) {
             val state=TimePickerState(2,30,c.clock24);val picker=Probe()
             ComposeHost(writer,420,280).use { host ->
                 host.mount {
@@ -136,6 +134,6 @@ class TimeInputPresentationCases {
                 change("correct-minute"){setText("05")}
                 repeat(32){time+=16000;host.frame(time)};sample("settled")
             }
-        } finally { java.util.Locale.setDefault(previousLocale) }
+        }
     }
 }

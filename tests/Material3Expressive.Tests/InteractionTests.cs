@@ -323,8 +323,11 @@ public class MaterialInteractionControllerTests
         Assert.Equal(0, controller.StateLayerOpacity, 6);
     }
 
-    [AvaloniaFact]
-    public void PointerPress_RaisesARippleThatReleaseFadesOut()
+    [AvaloniaTheory]
+    [InlineData("enter")]
+    [InlineData("jump")]
+    [InlineData("direct")]
+    public void PointerPress_RaisesARippleThatReleaseFadesOut(string beforePress)
     {
         using var clock = new MotionTestClockScope();
         var window = ButtonThemeFixture.ShowWindow(out var button);
@@ -333,8 +336,13 @@ public class MaterialInteractionControllerTests
         var origin = button.TranslatePoint(default, window)!.Value;
         var point = origin + new Point(12, button.Bounds.Height / 2);
 
+        if (beforePress == "enter") window.MouseMove(point);
+        if (beforePress == "jump") window.MouseMove(new Point(1, 1));
         window.MouseDown(point, MouseButton.Left);
 
+        // Core cannot synthesize the initial Move until it has a previous position.
+        var hadPosition = beforePress != "direct";
+        Assert.Equal(hadPosition, controller.Interaction.HasFlag(InteractionState.Hovered));
         Assert.True(controller.Interaction.HasFlag(InteractionState.Pressed));
         Assert.Equal(1, controller.RippleCount);
         // Core Desktop emits FocusInteraction for pointer focus as well.
@@ -344,18 +352,67 @@ public class MaterialInteractionControllerTests
         clock.SendFrame(clock.Now);
         clock.AdvanceBy(TimeSpan.FromMilliseconds(225));
         Assert.Equal(1, controller.RippleCount); // held at full expansion while pressed
-        Assert.Equal(.08, controller.StateLayerOpacity, 6); // Desktop filters pointer focus from indication.
+        Assert.Equal(hadPosition ? .08 : 0, controller.StateLayerOpacity, 6);
 
         window.MouseUp(point, MouseButton.Left);
         Assert.False(controller.Interaction.HasFlag(InteractionState.Pressed));
-        Assert.Equal(InteractionState.Focused, controller.LastInteraction);
+        Assert.True(controller.Interaction.HasFlag(InteractionState.Hovered));
+        Assert.Equal(hadPosition ? InteractionState.Focused : InteractionState.Hovered, controller.LastInteraction);
 
         clock.SendFrame(clock.Now);
-        clock.AdvanceBy(TimeSpan.FromMilliseconds(200));
+        // Elevation samples its first value on the frame after the target commits.
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(184));
         Assert.Equal(0, controller.RippleCount);
         // Desktop filters mouse Focus only from the indication source, retaining hover ink.
         Assert.Equal(0.08, controller.StateLayerOpacity, 6);
-        Assert.Equal(0, button.GetVisualDescendants().OfType<MaterialSurface>().Single().ShadowElevation);
+        Assert.Equal(hadPosition ? 0 : 1, button.GetVisualDescendants().OfType<MaterialSurface>().Single().ShadowElevation);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("move", true)]
+    [InlineData("layout", true)]
+    [InlineData("later-layout", true)]
+    [InlineData("moved-away", false)]
+    [InlineData("outside", false)]
+    [InlineData("disable", false)]
+    [InlineData("detach", false)]
+    public void FirstMousePressRechecksHoverOnlyWhileTheOriginalTargetIsActive(string action, bool hovered)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = ButtonThemeFixture.ShowWindow(out var button);
+        try
+        {
+            var controller = MaterialInteraction.GetOrCreate(button);
+            var point = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            Assert.False(controller.Interaction.HasFlag(InteractionState.Hovered));
+            switch (action)
+            {
+                case "move": window.MouseMove(point + new Vector(1, 0), RawInputModifiers.LeftMouseButton); break;
+                case "layout": button.InvalidateArrange(); break;
+                case "later-layout":
+                    clock.SendFrame(clock.Now);
+                    Assert.False(controller.Interaction.HasFlag(InteractionState.Hovered));
+                    button.InvalidateArrange();
+                    break;
+                case "moved-away": button.Margin = new Thickness(200, 0, 0, 0); break;
+                case "outside": window.MouseMove(new Point(1, 1), RawInputModifiers.LeftMouseButton); break;
+                case "disable": button.IsEnabled = false; break;
+                case "detach": window.Content = null; break;
+            }
+            window.UpdateLayout();
+            if (action == "moved-away")
+                Assert.False(new Rect(button.Bounds.Size).Contains(window.TranslatePoint(point, button)!.Value));
+            // Only a real Move can enter before the first composition. A later
+            // layout already follows that frame and must not wait for another.
+            Assert.Equal(action is "move" or "later-layout", controller.Interaction.HasFlag(InteractionState.Hovered));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(hovered, controller.Interaction.HasFlag(InteractionState.Hovered));
+            window.MouseUp(action == "outside" ? new Point(1, 1) : point, MouseButton.Left);
+            Assert.Equal(hovered, controller.Interaction.HasFlag(InteractionState.Hovered));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

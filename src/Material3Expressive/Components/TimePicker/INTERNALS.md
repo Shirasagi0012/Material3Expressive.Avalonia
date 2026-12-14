@@ -40,9 +40,14 @@
 绘制角度以 3 点为 0，顺时针增加；初始 12 点为 -π/2。24 小时根据触点是否落在内圈决定加 12。
 `ClockFace.Pointer.cs` 直接保留 `ClockDialNode` 的 down 坐标、累积位移与扣除 slop 后的拖动增量。
 Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐标中进行。
-点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。点击小时完成旋转后再延迟 100ms 自动切到分钟；
-拖动在 release 时切换字段并以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
+点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。允许自动切换时，点击小时完成旋转后再延迟 100ms 切到分钟，拖动在 release 时切换字段。拖动结束以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
 24 小时切换内外圈与旋转的调用顺序分别沿用 tap 和 drag 的上游顺序；低优先级旋转被拒绝时不先写离散时间。
+
+### 表盘输入模式（本轮授权）
+
+固定两仓 `TimePickerImpl` 在组合时把输入模式和辅助技术状态转换为 `autoSwitchToMinute`。点击和拖动结束使用最后更新的 `ClockDialNode`。此前在松开时直接读取窗口输入模式。如果从键盘模式在 33ms 按下、35ms 松开，接着点击六点钟的位置，本地会误选为 3:30 或 4:30，固定 Core 的两条路径都得到 6:00。
+
+`ClockFace` 只在挂载期间监听窗口模式，按帧取末值。自动切换条件改变时重新测量表盘，与 Core 的布局感知节点一致。参考端 48ms 的待测量节点确为 ClockDialNode。布局后静止鼠标的悬停由[共享控制器](../../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)复查，时段按钮不计时。宿主的 `TouchExplorationEnabled` 继续即时限制新手势，已开始的旋转沿用捕获值。回退可撤销输入模式订阅，在手势结束时直接读窗口模式，会重新引入上述误选。见 `time-picker-pointer.dynamic.quick-tap.12h` 和 `quick-drag.12h`。
 
 ### 时间输入的自动化替换（本轮授权）
 
@@ -102,6 +107,9 @@ TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseP
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。
 
 自动切换同时检查既有窗口 `MaterialInputMode` 与宿主提供的 `TouchExplorationEnabled`，沿用 FloatingToolbar 的宿主状态入口约定。
+本轮授权按[桌面无按键触摸](../../../../docs/DECISIONS.md#桌面单指触摸的焦点和输入模式本轮授权)保留窗口原有模式。
+首个手指按下不再误触发模式切换。用 `DesktopTouchOnTheDialInheritsTheLastButtonInputMode`
+分别检查直接触摸和鼠标点击后的触摸。回退时恢复窗口级指针过滤规则，避免在表盘复制平台判定。
 固定 Core 的 `AccessibilityServiceStateProvider.skiko.kt` 始终返回 false，因此真实桌面辅助技术状态未能由参考端验证；
 本地禁用自动切换路径有行为测试，不宣称已经完成系统服务探测。
 
@@ -200,7 +208,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 ## 尚未实现或未验证
 
 - `time-input-presentation` 改测无内边距支持文本的实排高度，参见下文的探针说明。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
-- `time-picker-side-control` 的 RTL 四角和时段释放见下文。固定 Core 的 selection-reverse 双方向、interrupt、field-transition 以及 `period.vibrant.horizontal.rtl` 已逐点核对标签数量、selected 和指针角度。最后一例复按后的 PM 边缘覆盖仍有差异。
+- `time-picker-side-control` 的 RTL 四角和时段释放见下文。固定 Core 的 selection-reverse 双方向、interrupt、field-transition 以及 `period.vibrant.horizontal.rtl` 已逐点核对标签数量、selected 和指针角度。最后一例此前复按后的 PM 边缘差异来自首按时的悬停顺序和表盘输入模式。修复后 13 次采样的阴影与状态层一致，原图像容差内通过，释放当帧保留原生选中值。
 - 本轮授权依据固定 Core `SyntheticEventSender.skiko.kt` 补齐鼠标释放前缺少的位置。此前只读最后一次 Move，`release-jump` 会停在 4 点，参考为 3 点，`minute-release-jump` 则会停在 16 分，参考为 30 分。表盘和 RangeSlider 通过 MouseDragObserver 比较窗口坐标，复用拖动逻辑处理缺失位移，避免重复发出路由事件。触摸允许抬起位置不同。若调用方希望保留原落点，传入与末次移动相同的松开坐标。回退可移除 Released 中的补位分支。
 - 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号分别使用 MaterialLabelPresenter 和 MaterialCenter。4 倍 `minute-drag.ltr` 初始帧，小时和分钟的平移差从 (-1,+4)px 降至零。最大通道差从 221 降到 17，边缘覆盖仍有差异。
 - 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。
@@ -264,10 +272,18 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 `time-scroll-input.key.12h.rtl.fixed`、`touch.12h.rtl.fixed` 使用声明顺序定位小时，另读时段和分隔符的边界、字号、字重与基线。两组 36 帧均在原图像容差内。保留两组默认色对照，原始时间和选项读数相同，默认 `PrimaryContainer` 和 `OnPrimaryContainer` 的色盘差异仍可见。
 
+本轮授权将 `ToggleItem` 的背景、文字颜色、字重和 zIndex 同帧提交。原先 Avalonia 的 `:checked` 选择器早于 IsCheckedChanged 生效，通用按钮暂存模板画笔时已经拿到了新色。实测 97ms 释放时整个时段组提前换色。现在 `TimePeriodButton` 在首个模板前立即显示选择，挂载后按帧取最终值，卸载时释放待提交效果。独立使用 `MaterialTimePeriodTheme` 的原生 ToggleButton 沿用 `:checked`。回退可在控制器恢复即时设置类名和 zIndex，主题恢复直接读取伪类。验证见 `PeriodPaintAndStackingCommitTogetherAfterTheSelectionChanges`。
+
 本轮授权保留原生 ToggleButton.IsChecked 和 UIA SelectionItem 的同步值。两个侧栏共享时段按钮的构建和状态来源。
 `time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，
 参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，
-捕获端按实际镜像链定位物理四角后逐点比较，12 个采样的几何已一致。以上不覆盖真实触摸设备和所有字形栅格。
+捕获端按实际镜像链定位物理四角后逐点比较，12 个采样的几何已一致。
+
+本轮授权增加 `.fixed` 输入与 `touch-press` 对照，复用共享的[首次鼠标按下规则](../../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)。
+原生编辑器失焦时在 33ms 发生重排，Core 在 48ms 重排。若直接开始悬停，64ms 状态层会从 0 提前到 0.08，
+97ms 阴影会从 0.04993 提前到 0.27805。滚动选时器无此重排，鼠标到释放才悬停。触摸保留窗口模式。
+两端时间线继续保留 33ms 的输入框光标差异。原生焦点已转移，继续伪绘光标会与编辑状态冲突。
+见 `FirstMousePressOnPeriodRechecksTheLayoutAfterLosingEditorFocus`。以上不覆盖真实触摸设备和所有字形栅格。
 
 ### 本轮授权的时间输入高度探针修订
 

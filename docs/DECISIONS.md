@@ -241,6 +241,39 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 - **适用范围与影响**：所有接入共享控制器的组件交互反馈。
 - **确认依据**：2026-10-04 维护者批准按桌面端基线修正共享焦点反馈。
 
+### 桌面单指触摸的焦点和输入模式（本轮授权）
+
+原实现沿用 Avalonia 12.1.5 的 `FocusManager.CanPointerFocus`，鼠标按下聚焦，触摸抬起聚焦，
+并把每次按下和释放都视为切换到指针模式。固定 Core 的 `RootNodeOwner.skiko.kt` 只对带
+button 的事件请求 Touch 模式。手指触摸不带 button。固定两仓的 `Clickable.kt` 均在按下交互前
+检查是否请求焦点，Core 的 `RequestFocusOnClick.desktop.kt` 启用该分支，Android 实现关闭。
+
+Windows、Linux 和 macOS 上，接入共享交互控制器的可聚焦原生 Button（含派生类）
+接受触摸按下后，先发出原生指针聚焦请求，再发 Press。焦点回调中移除或禁用按钮会取消该次反馈。
+触摸事件和这次聚焦都保留窗口当前模式。显式指针导航仍表示切到指针模式。
+`toggle-button.dynamic.touch` 和 `touch-after-mouse` 分别验证首次聚焦状态层为 0.10 和 0。
+`time-picker-pointer.dynamic.touch-tap.12h` 验证该模式也决定是否自动切到分钟。
+依赖抬起时才做的操作应监听 Click。回退可撤销控制器的触摸聚焦和窗口的触摸过滤。
+
+### 首次鼠标按下的悬停顺序（本轮授权）
+
+Avalonia 12.1.5 的 `PointerOverPreProcessor` 会在按下前从命中元素向窗口逐级发出 Enter。
+之前把它直接当作悬停，会让首次按住的按钮提前显示状态层，松开后焦点也会压过悬停高度。
+固定 Core 的 `SyntheticEventSender.skiko.kt` 在没有上一个坐标时无法先合成移动，
+`CanvasLayersComposeScene.skiko.kt` 在移动或手势结束时才更新悬停，布局变化也可能重发位置。
+
+共享控制器仅在鼠标首次以左键按下进入窗口时等到移动、重排或释放再按当前位置判断。
+原生编辑器失焦可能在按下当刻同步重排。固定 Core 的 `BaseComposeScene.measureAndLayout`
+在布局完成后分派补发事件，`time-picker-side-control.dynamic.input.press.rtl.fixed` 中
+33ms 的按下在 48ms 的首个合成帧才产生这次重排。此前按原生时刻处理会让状态层和阴影提前一帧。
+首帧前的重排现在到该帧再按最新坐标判断。实际移动和释放仍立即处理，之后的重排不多等一帧。
+自动化夹具可按渲染时钟推进，避免用强制布局模拟无布局变化的按住。
+已经有鼠标位置时，即使前一位置在按钮外，仍按悬停、聚焦、按下的顺序处理。
+不变更原生 `IsPointerOver`、焦点、捕获、点击和外部显式交互。
+依赖首按顺序的交互源订阅者应分别处理焦点、按下和悬停。模拟传统移动后点击的测试应先发送移动。
+验证入口为 `button.dynamic.first-press`、`toggle-button.dynamic.jump-press` 及
+`FirstMousePressRechecksHoverOnlyWhileTheOriginalTargetIsActive`。回退可恢复直接转发首次 Enter。
+
 ---
 
 ## 17. AppBar 与原生滚动接入
@@ -980,3 +1013,13 @@ AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正
 应用应改用有效数值。要暂时撤销绑定，可删除覆盖，或使用指向未定义键的引用阻止露出外层定义。
 控件对缺失值原有的等待、元数据默认值或立即到位策略保持不变。回退时先恢复消费侧的范围检查，再撤回解析器和运行时判断。
 [实际颜色绑定](../tests/Material3Expressive.Tests/TokenBindingTests.cs) 与 [按钮状态恢复](../tests/Material3Expressive.Tests/SurfaceConfigurationReadinessTests.cs) 可各自定向验证。
+
+## 81. 虚拟化期间的方向焦点（本轮授权）
+
+轮播已经移植了固定两仓的 `TwoDimensionalFocusSearch.kt`。年份网格原来先取最近一行，随后按列号排序。
+在宽网格中禁用 2026 与 2027，2023 向下时固定实现会选中 2029，本地却停在 2028。
+跨出视口时按行一次生成三个候选也会改变可选顺序。日期查找曾扫描任意多个不可选月份。
+
+[LazyLayoutFocus](../src/Material3Expressive/Foundation/Input/LazyLayoutFocus.cs) 持有一次搜索的初始矩形，
+共享候选比较和额外项数上限。每个控件仍然拥有自己的视口与临时项，不引入共享列表基类。
+不改变外部调用签名。若回退，先撤销日历接入，再把算法移回轮播。按行跳转与越界查找的差异将重新出现。

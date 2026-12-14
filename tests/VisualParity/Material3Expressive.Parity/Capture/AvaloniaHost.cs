@@ -193,17 +193,30 @@ public sealed class AvaloniaHost : IAsyncDisposable
     public void SendWheel(Point position, Vector delta) => mouseInput.Wheel(PointerTimeMs, position, delta);
     public void SendMouse(string operation, Point position) => mouseInput.Send(PointerTimeMs, operation, position);
 
-    public void Input(string operation, Point position)
+    public void Input(string operation, Point position) => Input(operation, position, touch: false);
+
+    public void Input(string operation, Point position, bool touch)
     {
         var pointerTimeMs = PointerTimeMs;
-        mouseInput.Send(pointerTimeMs, operation, position);
+        if (touch)
+            SendTouch(operation switch
+            {
+                "down" => RawPointerEventType.TouchBegin,
+                "move" => RawPointerEventType.TouchUpdate,
+                "up" => RawPointerEventType.TouchEnd,
+                _ => throw new ArgumentOutOfRangeException(nameof(operation))
+            }, position);
+        else
+            SendMouse(operation, position);
         Dispatcher.UIThread.RunJobs();
 
-        writer.Record(TimeUs, "input", $"{operation} ({position.X},{position.Y})",
+        var prefix = touch ? "touch " : "";
+        writer.Record(TimeUs, "input", $"{prefix}{operation} ({position.X},{position.Y})",
             new
             {
-                action = operation, x = position.X, y = position.Y, unit = "dip", space = "scene", pointerType = "mouse", pointerTimeMs,
-                button = operation == "move" ? null : "primary"
+                action = operation, x = position.X, y = position.Y, unit = "dip", space = "scene",
+                pointerType = touch ? "touch" : "mouse", pointerTimeMs,
+                button = touch || operation == "move" ? null : "primary"
             });
     }
 

@@ -28,8 +28,7 @@ import java.util.Locale
 class DateRangeMonthMotionCases {
     @ParityScenario("motion") suspend fun motion(writer:CaptureWriter) {
         val c=writer.readConfig<DateRangeMonthMotionConfig>()
-        val previousLocale=Locale.getDefault();Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val state=LazyListState(13)
             val calendar=DateRangePickerState(locale=Locale.US,initialDisplayedMonthMillis=LocalDate.of(2024,2,1).toEpochDay()*86400000,yearRange=2024..2025)
             val probe=Probe()
@@ -112,6 +111,6 @@ class DateRangeMonthMotionCases {
                     if(elapsed<=240000L || elapsed%160000L==0L)sample("time-$elapsed")
                 }
             }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

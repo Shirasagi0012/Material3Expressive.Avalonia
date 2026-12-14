@@ -33,7 +33,7 @@ data class BottomSheetConfig(val initial:String="Expanded",val contentHeight:Dou
 @ParitySuite("bottom-sheet")
 class BottomSheetCases {
     @ParityScenario("static")
-    suspend fun static(writer:CaptureWriter) = withEnglishLocale {
+    suspend fun static(writer:CaptureWriter) = withReferenceLocale(java.util.Locale.US) {
         val c=writer.readConfig<BottomSheetConfig>()
         val context = object : PlatformContext by PlatformContext.Empty() {
             override val windowInsets = CaptureWindowInsets(
@@ -47,7 +47,7 @@ class BottomSheetCases {
         }
     }
     @ParityScenario("behavior")
-    suspend fun behavior(writer:CaptureWriter) = withEnglishLocale {
+    suspend fun behavior(writer:CaptureWriter) = withReferenceLocale(java.util.Locale.US) {
         val c=writer.readConfig<BottomSheetConfig>()
         val context = PlatformContext.Empty()
         ComposeHost(writer,720,480,context).use { host ->
@@ -226,13 +226,6 @@ class BottomSheetCases {
             if(c.scaffold) points+=listOf(ProbePoint("body","body",null,geometry(body)),ProbePoint("top","top",null,geometry(top)),ProbePoint("snackbar","snackbar",null,geometry(snackbar)),
                 ProbePoint("padding","padding",null,listOf(number("bottom",peek,"dip",definition="sheet.body-bottom-padding"))))
             return points
-        }
-    }
-    companion object {
-        private suspend fun withEnglishLocale(block:suspend ()->Unit) {
-            val previous=java.util.Locale.getDefault()
-            try { java.util.Locale.setDefault(java.util.Locale.US); block() }
-            finally { java.util.Locale.setDefault(previous) }
         }
     }
 }

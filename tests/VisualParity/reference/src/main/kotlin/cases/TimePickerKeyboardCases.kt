@@ -21,11 +21,9 @@ import kotlinx.serialization.Serializable
 class TimePickerKeyboardCases {
     @ParityScenario("keyboard") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimePickerKeyboardConfig>()
-        val previous = java.util.Locale.getDefault()
-        try {
-            if (c.culture != null) java.util.Locale.setDefault(java.util.Locale.forLanguageTag(c.culture))
+        withReferenceLocale(c.culture?.let { java.util.Locale.forLanguageTag(it) }) {
             captureKeyboard(writer, c)
-        } finally { java.util.Locale.setDefault(previous) }
+        }
     }
     private suspend fun captureKeyboard(writer:CaptureWriter, c:TimePickerKeyboardConfig) {
         val state=TimePickerState(11,55,c.clock24);val probe=Probe();var focus:FocusManager?=null

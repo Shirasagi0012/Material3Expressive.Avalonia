@@ -6,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -185,8 +186,8 @@ internal sealed partial class CarouselPanel
             !focused.GetVisualAncestors().Contains(this)) return false;
 
         // Keep the active target's original rectangle during temporary placement.
-        var source = tab ? null : Project(focused, direction);
-        if (!tab && source is null) return false;
+        var search = tab ? null : new LazyLayoutFocus(focused, direction, _density);
+        if (search is { HasSource: false }) return false;
         var forward = tab ? direction == NavigationDirection.Next :
             (direction == NavigationDirection.Right) != (_owner.FlowDirection == FlowDirection.RightToLeft);
         var visible = VisibleIndices(Math.Clamp(CarouselStrategy.Round((float)_owner.ScrollOffset * _density), 0, MaxOffset)).ToArray();
@@ -195,7 +196,7 @@ internal sealed partial class CarouselPanel
         // LazyLayoutBeyondBoundsModifierLocal: one extra page per attempt, bounded by
         // twice the integer number of pages per viewport. The focus engine still owns
         // target selection within and between pages, including explicit navigation.
-        var maximum = Math.Min(Items.Count, 2 * Math.Max(1, (int)(strategy.AvailableSpace / PageStride)));
+        var maximum = Math.Min(Items.Count, LazyLayoutFocus.ExtraItemLimit((int)(strategy.AvailableSpace / PageStride)));
         // Limit this query to the pager, without changing the window's normal
         // exit/wrap behavior after an unsuccessful search. This also prevents a
         // one-page viewport wrapping to an earlier child in the same page.
@@ -207,7 +208,7 @@ internal sealed partial class CarouselPanel
             for (var created = 0; ; created++)
             {
                 if (!ReferenceEquals(manager.GetFocusedElement(), focused)) return true;
-                var next = tab ? NextTab(focused, direction) : FindDirectionalTarget(focused, source!.Value, direction);
+                var next = tab ? NextTab(focused, direction) : search!.Find(_realized.Values);
                 if (next is Control candidate && candidate != focused && candidate.GetVisualAncestors().Contains(this))
                 {
                     return candidate.Focus(tab ? NavigationMethod.Tab : NavigationMethod.Unspecified, modifiers);

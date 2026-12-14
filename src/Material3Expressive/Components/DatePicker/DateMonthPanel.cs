@@ -194,6 +194,24 @@ internal sealed class DateMonthPanel : Control
         }
     }
 
+    // Starting Tab traversal at the strip itself can return a disabled
+    // descendant. Continue from the chronological edge of this page.
+    internal void MovePastMonth(IFocusManager focus, bool forward) =>
+        focus.TryMoveFocus(forward ? NavigationDirection.Next : NavigationDirection.Previous,
+            new FindNextElementOptions { FocusedElement = forward ? _days[^1] : _days[0] });
+
+    internal DateCellButton? FocusTarget(int day, int direction)
+    {
+        var target = _days[day - 1];
+        if (target.IsEffectivelyEnabled) return target;
+        return direction switch
+        {
+            > 0 => _days.FirstOrDefault(button => button.IsEffectivelyEnabled),
+            < 0 => _days.LastOrDefault(button => button.IsEffectivelyEnabled),
+            _ => null
+        };
+    }
+
     internal void UpdateSelection(DateRange value)
     {
         _selection = value;

@@ -113,6 +113,7 @@ Catalog 的 Interactive surfaces 窗口提供固定切角、按压变形和快�
 - 悬停、键盘焦点和按压自动显示状态层或 ripple，无需手动设置伪类
 - 按下后将指针移出交互范围会取消这次手势，移回再释放也不会点击；下一次按下可正常激活
 - Enter 按下时激活，重复 KeyDown 沿用原生处理；Space 遵循原生 `ClickMode`。已执行的命令不会因随后失焦或禁用而撤回，按压反馈则会清理
+- 本轮授权将桌面触摸的焦点请求提前到按下时。需要在抬起并命中后执行的逻辑应监听 `Click`。首次触摸按键盘模式显示焦点层，先用鼠标点击再触摸则沿用鼠标模式。
 - 程序化 `Focus()` 的视觉焦点反馈取决于当前输入模式；需要表达键盘导航焦点时，可在 C# 中调用 `button.Focus(NavigationMethod.Tab)`（`Avalonia.Input`）
 
 `MaterialButton.InteractionSource` 可附加到使用本库主题的原生 Button、ToggleButton 及 SplitButton 两个动作按钮。

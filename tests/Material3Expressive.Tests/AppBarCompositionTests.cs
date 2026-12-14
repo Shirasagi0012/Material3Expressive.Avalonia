@@ -10,6 +10,7 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using SkiaSharp;
 using SmoothScroll.Avalonia.Interaction;
 using SmoothScroll.Avalonia.Composition;
 using System.Runtime.InteropServices;
@@ -28,7 +29,19 @@ public class AppBarCompositionTests
 
     [AvaloniaTheory]
     [MemberData(nameof(RenderedFractions))]
-    public void CompositedBar_RenderedPixelsEqualStock_AndSurviveLayoutRebase(bool twoRows, double density, float fraction)
+    public void CompositedBar_RenderedPixelsEqualStock_AndSurviveLayoutRebase(bool twoRows, double density, float fraction) =>
+        CompareRenderedLayers(twoRows, density, fraction);
+
+    [AvaloniaTheory]
+    [InlineData(1, .14f)]
+    [InlineData(1, .145f)]
+    [InlineData(1.25, .16f)]
+    [InlineData(2, .17f)]
+    [InlineData(1, .175f)]
+    public void CompositedTitleRetainsSubByteAlphaWhenRebasedAndDetached(double density, float fraction) =>
+        CompareRenderedLayers(true, density, fraction, checkTitle: true);
+
+    private static void CompareRenderedLayers(bool twoRows, double density, float fraction, bool checkTitle = false)
     {
         using var clock = new MotionTestClockScope();
         var state = new TopAppBarState();
@@ -58,6 +71,26 @@ public class AppBarCompositionTests
         {
             using var stock = window.CaptureRenderedFrame()!;
             var expected = Pixels(stock);
+            if (checkTitle)
+            {
+                // SkikoGraphicsLayer passes the original Float to its layer paint.
+                // Draw that paint directly to avoid both Avalonia's visual cull
+                // and the old intermediate mask when establishing the reference.
+                var alpha = (float)new ComposeAnimation.Runtime.CubicBezierEasing(.8f, 0, .8f, .15f).Ease(fraction);
+                var background = chrome.PaintedContainerColor;
+                using var bitmap = new SKBitmap(64, 16, SKColorType.Bgra8888, SKAlphaType.Premul);
+                using var canvas = new SKCanvas(bitmap);
+                canvas.Clear(new SKColor(background.R, background.G, background.B));
+                using var paint = new SKPaint { ColorF = new SKColorF(0, 0, 0, alpha) };
+                canvas.SaveLayer(paint);
+                canvas.DrawColor(SKColors.Blue);
+                canvas.Restore();
+                var pixel = bitmap.GetPixel(32, 8);
+                var title = chrome.Children.OfType<AppBarTopRow>().First().Title;
+                var center = title.TranslatePoint(new Rect(title.Bounds.Size).Center, window)!.Value;
+                Assert.Equal(((int)pixel.Red, (int)pixel.Green, (int)pixel.Blue),
+                    RenderedPixels.PixelAt(stock, (int)(center.X * density), (int)(center.Y * density)));
+            }
             var colors = chrome.GetCompositionColors();
             var config = new AppBarScrollConfiguration(TopAppBarScrollMode.ExitUntilCollapsed, range / density, 0, density,
                 true, false, false, true, colors.TwoRows, colors.Base, colors.Scrolled,
@@ -95,6 +128,74 @@ public class AppBarCompositionTests
             Assert.True(expected.AsSpan().SequenceEqual(Pixels(restored)), "Returning to stock rendering changed pixels.");
         }
         finally { chrome.SetComposition(null, null); tracker.ConfigureVerticalScroll(null); window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(120, 1.2f, 1.25, false)]
+    [InlineData(56, .55999994f, 1, true)]
+    [InlineData(64, .640001f, 1, false)]
+    [InlineData(64, .64001f, 2, true)]
+    public void CompositorUsesTheStatesFloatOverlapAtOnePercent(int height, float offset, double density, bool scrolled)
+    {
+        var state = new TopAppBarState(-height, 0, -offset);
+        Assert.Equal(scrolled, state.OverlappedFraction > .01f);
+        var config = new AppBarScrollConfiguration(TopAppBarScrollMode.Pinned, height / density, 0, density,
+            true, false, false, true, false, Colors.Black, Colors.White, null, null, new(1, 1600, .01f), 400);
+        var initial = new AppBarScrollSnapshot(0, 0, 0, 0, -offset / density, 0, 0, 400);
+        var colored = ObserveParticipant(config, initial, (bar, _, colors) =>
+            bar.OnFrame(0) || colors.Value == Colors.White);
+        Assert.Equal(scrolled, colored);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 1, .64f, 0, 0)]
+    [InlineData(false, 2, .64f, 0, 0)]
+    [InlineData(true, 1, .64f, 0, 0)]
+    [InlineData(true, 1.25, .64f, 1, 0)] // DIP search fraction rounds just below .01f.
+    [InlineData(false, 1, .639f, 1, 1)]
+    [InlineData(false, 1, 31.9999999, 64, 64)]
+    [InlineData(false, 1, 31.99, 0, 0)]
+    public void CompositorSnapMatchesTheFloatThresholdsOnBothBars(bool search, double density,
+        double offset, int expectedTop, int expectedBottom)
+    {
+        var spring = new AppBarSpring(1, 200, .01f);
+        var config = new AppBarScrollConfiguration(TopAppBarScrollMode.EnterAlways, 64 / density, 64 / density, density,
+            true, true, false, true, false, Colors.Black, Colors.Black, spring, spring, spring, 400, Search: search);
+        var initial = new AppBarScrollSnapshot(0, 0, offset / density, offset / density, 0, 0, 0, 400);
+        var result = ObserveParticipant(config, initial, (bar, offsets, _) =>
+        {
+            bar.OnIdle(default);
+            bar.OnFrame(10);
+            return offsets.Value;
+        });
+        Assert.Equal(expectedTop / density, result.X);
+        Assert.Equal(expectedBottom / density, result.Y);
+    }
+
+    private static T ObserveParticipant<T>(AppBarScrollConfiguration config, AppBarScrollSnapshot initial,
+        Func<AppBarScrollParticipant, CompositionVector3OutputWriter, CompositionColorOutputWriter, T> sample)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = new MotionTestWindow { Width = 200, Height = 200, Content = new Border() };
+        window.Show(); Render(window);
+        var compositor = ElementComposition.GetElementVisual((Control)window.Content!)!.Compositor;
+        using var offsets = CompositionVector3Output.Create(compositor);
+        using var appearance = CompositionVector3Output.Create(compositor);
+        using var color = CompositionColorOutput.Create(compositor);
+        using var tracker = compositor.CreateInteractionTracker(null);
+        var result = new List<T>();
+        try
+        {
+            tracker.ConfigureVerticalScroll(new RenderParticipantFactory(config, initial, offsets.Writer, appearance.Writer, color.Writer));
+            tracker.RunOnScrollParticipant(participant =>
+            {
+                var value = sample((AppBarScrollParticipant)participant, offsets.Writer, color.Writer);
+                tracker.DispatchToUI(() => result.Add(value));
+            });
+            Render(window);
+            return Assert.Single(result);
+        }
+        finally { tracker.ConfigureVerticalScroll(null); window.Close(); }
     }
 
     private sealed record RenderParticipantFactory(AppBarScrollConfiguration Config, AppBarScrollSnapshot Initial,

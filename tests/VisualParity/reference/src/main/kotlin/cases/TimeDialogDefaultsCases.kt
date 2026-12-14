@@ -22,9 +22,7 @@ import kotlinx.serialization.Serializable
 class TimeDialogDefaultsCases {
     @ParityScenario("content") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimeDialogDefaultsConfig>()
-        val previousLocale=java.util.Locale.getDefault()
-        try {
-            java.util.Locale.setDefault(java.util.Locale.forLanguageTag(c.culture))
+        withReferenceLocale(java.util.Locale.forLanguageTag(c.culture)) {
             ComposeHost(writer,320,240).use { host ->
                 val probe=Probe();val focus=FocusRequester();var clicks=0
                 var mode by mutableStateOf(when(c.mode){"input"->TimePickerDisplayMode.Input;"scroll"->TimePickerDisplayMode.Scroll;else->TimePickerDisplayMode.Picker})
@@ -75,6 +73,6 @@ class TimeDialogDefaultsCases {
                     "press"->{change(1000,"press"){host.input("move",Offset(84f,124f));host.input("down",Offset(84f,124f))};times(16000,64000,160000);change(161000,"release"){host.input("up",Offset(84f,124f))};times(176000,400000)}
                 }
             }
-        } finally { java.util.Locale.setDefault(previousLocale) }
+        }
     }
 }

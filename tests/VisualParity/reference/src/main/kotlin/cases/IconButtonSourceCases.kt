@@ -23,8 +23,8 @@ class IconButtonSourceCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    if(graphics.javaClass.methods.single{it.name=="getClip"&&it.parameterCount==0}.invoke(graphics)==true) {
+                    val graphics = ownedGraphicsLayer(layer)
+                    if(graphics.clip) {
                         val size=(coordinator as androidx.compose.ui.layout.LayoutCoordinates).size
                         center=Offset(size.width/2f,size.height/2f)
                     }
