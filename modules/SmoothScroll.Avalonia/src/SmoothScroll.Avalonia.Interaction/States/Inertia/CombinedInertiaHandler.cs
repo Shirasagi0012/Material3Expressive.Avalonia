@@ -282,7 +282,7 @@ internal sealed class CombinedInertiaHandler(
     }
 
     private static double GetFrameDecay(double rate, double elapsed) =>
-        Math.Pow(Math.Clamp(rate, 0.01, 0.9999), elapsed * 60);
+        Math.Pow(InteractionTracker.ClampInertiaDecayRate(rate), elapsed * 60);
 
     // Integrate exponential decay over the entire compositor interval so travel is frame-rate independent.
     private static double GetDecayedDisplacement(double velocity, double rate, double elapsed)
@@ -298,7 +298,7 @@ internal sealed class CombinedInertiaHandler(
             GetDecayConstant(rate.Z));
 
     private static double GetDecayConstant(double rate) =>
-        -Math.Log(Math.Clamp(rate, 0.01, 0.9999)) * 60;
+        -Math.Log(InteractionTracker.ClampInertiaDecayRate(rate)) * 60;
 
     private static double GetNaturalRestingValue(double value, double velocity, double decay) =>
         decay > 0 ? value + (velocity / decay) : value;

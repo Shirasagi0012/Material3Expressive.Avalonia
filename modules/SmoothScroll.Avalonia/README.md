@@ -72,6 +72,13 @@ Avalonia 12.1.5 的 `StyledPropertyMetadata.GenerateTypeSafeMetadata` 会移除�
 应用请传入非负输入倍率、0.01 至 0.9999 的衰减率、0 至 1 的弹性和正有限回弹倍率。
 自定义方向请在输入层转换，不能再用负倍率反向。回退只需恢复独立呈现器原注册。
 
+直接使用 `InteractionTracker` 时，两个惯性衰减率的读数现与首帧实际采用的 0.95 一致。
+原来读到的 0 不能用于推算轨迹。控件仍使用 80 毫秒半衰期。可用 `InteractionTracker.ClampInertiaDecayRate`
+计算生效范围。直写衰减率及 `ConfigurePhysics` 的参数必须有限。
+`InputElementInteractionSource` 的两种输入倍率和可选的 `VerticalTouchSlop` 必须非负、有限。
+非法设置将抛出 `ArgumentOutOfRangeException` 并保留旧值。要关闭自定义阈值请传 null。
+回退时应一同恢复输入校验及旧的读取规则。没有依赖非法配置的调用方不需迁移。
+
 边界移动时按当前弹性反算触点距离；旧反算固定为 0.5，导致非默认值的位移突变。
 松手回弹沿用原来的临界阻尼方程。当每帧的阻尼项会反转速度时，用该方程的解析解，
 避免低帧率或大倍率把正文推过边界。普通帧长沿用已有采样。回退校验和物理积分可分别进行。

@@ -35,8 +35,8 @@ internal partial class ServerInteractionTracker : IDisposable
         _scale = 1;
         _minScale = InteractionTracker.DefaultMinScale;
         _maxScale = InteractionTracker.DefaultMaxScale;
-        _positionInertiaDecayRate = new Vector3D(0.95, 0.95, 0.95);
-        _scaleInertiaDecayRate = 0.95;
+        _positionInertiaDecayRate = InteractionTracker.DefaultPositionDecayRate;
+        _scaleInertiaDecayRate = InteractionTracker.DefaultInertiaDecayRate;
     }
 
     partial void OnFieldsDeserialized(InteractionTrackerChangedFields changed)
@@ -178,8 +178,8 @@ internal partial class ServerInteractionTracker : IDisposable
 
     internal void ConfigurePhysics(double overscrollElasticity, double overscrollBounceRate)
     {
-        OverscrollElasticity = Math.Clamp(overscrollElasticity, 0, 1);
-        OverscrollBounceRate = Math.Max(overscrollBounceRate, 0.01);
+        OverscrollElasticity = overscrollElasticity;
+        OverscrollBounceRate = overscrollBounceRate;
     }
 
     private InteractionTrackerState State => _state ??= new IdleState(this, requestId: 0, isInitialIdleState: true);

@@ -1338,7 +1338,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
         double.IsFinite(value) && value > 0 ? value : 1;
 
     private static double CoerceDecayRate(AvaloniaObject sender, double value) =>
-        double.IsFinite(value) ? Math.Clamp(value, 0.01, 0.9999) : LegacyWheelAndZoomInertiaDecayRate;
+        double.IsFinite(value) ? InteractionTracker.ClampInertiaDecayRate(value) : LegacyWheelAndZoomInertiaDecayRate;
 
     private static double CoerceUnitInterval(AvaloniaObject sender, double value) =>
         double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0.5;

@@ -11,6 +11,9 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 {
     public const double DefaultMinScale = .1;
     public const double DefaultMaxScale = 10;
+    internal const double DefaultInertiaDecayRate = .95;
+    internal static readonly Vector3D DefaultPositionDecayRate =
+        new(DefaultInertiaDecayRate, DefaultInertiaDecayRate, DefaultInertiaDecayRate);
 
     private int _requestId = 0;
 
@@ -36,6 +39,8 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         _scale = 1;
         _minScale = DefaultMinScale;
         _maxScale = DefaultMaxScale;
+        _positionInertiaDecayRate = DefaultPositionDecayRate;
+        _scaleInertiaDecayRate = DefaultInertiaDecayRate;
         RunOnServerThread(serverTracker => serverTracker.AttachClient(this));
     }
 
@@ -266,6 +271,26 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     partial void ValidateMaxScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MaxScale));
     partial void ValidateScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(Scale));
 
+    /// <summary>Returns the usable decay per 60 Hz frame, including for animated values.</summary>
+    public static double ClampInertiaDecayRate(double rate) =>
+        double.IsFinite(rate) ? Math.Clamp(rate, .01, .9999) : DefaultInertiaDecayRate;
+
+    partial void ValidateScaleInertiaDecayRateChange(double oldValue, double newValue) =>
+        ValidateFinite(newValue, nameof(ScaleInertiaDecayRate));
+
+    partial void ValidatePositionInertiaDecayRateChange(Vector3D oldValue, Vector3D newValue)
+    {
+        ValidateFinite(newValue.X, nameof(PositionInertiaDecayRate));
+        ValidateFinite(newValue.Y, nameof(PositionInertiaDecayRate));
+        ValidateFinite(newValue.Z, nameof(PositionInertiaDecayRate));
+    }
+
+    private static void ValidateFinite(double value, string name)
+    {
+        if (!double.IsFinite(value))
+            throw new ArgumentOutOfRangeException(name, value, "Motion parameters must be finite.");
+    }
+
     private static bool IsValidScale(double value) => double.IsFinite(value) && value > 0;
 
     private static void ValidateScale(double value, string name)
@@ -369,6 +394,8 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
     public void ConfigurePhysics(double overscrollElasticity, double overscrollBounceRate)
     {
+        ValidateFinite(overscrollElasticity, nameof(overscrollElasticity));
+        ValidateFinite(overscrollBounceRate, nameof(overscrollBounceRate));
         var id = NextRequestId();
         QueueRequest(new ConfigurePhysicsRequest(
             id,

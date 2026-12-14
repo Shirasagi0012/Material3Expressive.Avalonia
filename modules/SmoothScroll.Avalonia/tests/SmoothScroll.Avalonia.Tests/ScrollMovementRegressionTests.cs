@@ -136,6 +136,51 @@ public sealed class ScrollMovementRegressionTests
         Assert.InRange(host.Tracker.Position.Y, position, maximum);
     }
 
+    [AvaloniaFact]
+    public async Task RawInertiaDefaultsDescribeTheFirstCompositorFrame()
+    {
+        using var host = new Host();
+        var tracker = host.Tracker;
+        var sample = new TaskCompletionSource<(Vector3D Velocity, double ScaleRate)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        tracker.RunOnServerThread(server =>
+        {
+            var handler = new CombinedInertiaHandler(server, new Vector3D(120, 120, 0), 0, default, 0, false);
+            handler.StepPosition(1d / 60);
+            sample.SetResult((handler.PositionVelocity, server.ScaleInertiaDecayRate));
+        });
+        await host.Compositor.RequestCommitAsync();
+        var actual = await sample.Task;
+        AssertVector(new Vector3D(114, 114, 0), actual.Velocity);
+        Assert.Equal(.95, actual.ScaleRate);
+        Assert.Equal(actual.Velocity.X / 120, tracker.PositionInertiaDecayRate.X, 12);
+        Assert.Equal(actual.Velocity.Y / 120, tracker.PositionInertiaDecayRate.Y, 12);
+        Assert.Equal(.95, tracker.PositionInertiaDecayRate.Z);
+        Assert.Equal(actual.ScaleRate, tracker.ScaleInertiaDecayRate);
+    }
+
+    [AvaloniaFact]
+    public void InvalidMotionInputsAreRejectedBeforeChangingTheTracker()
+    {
+        using var host = new Host();
+        var tracker = host.Tracker;
+        using var source = new InputElementInteractionSource(host.Window, tracker);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.ScaleInertiaDecayRate = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tracker.PositionInertiaDecayRate = new Vector3D(.6, double.PositiveInfinity, .6));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.ConfigurePhysics(double.NaN, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.ConfigurePhysics(1, double.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.ScrollInputMultiplier = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.ZoomInputMultiplier = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.VerticalTouchSlop = -1);
+        Assert.Equal(1, source.ScrollInputMultiplier);
+        Assert.Equal(1, source.ZoomInputMultiplier);
+        Assert.Null(source.VerticalTouchSlop);
+        host.Render();
+        Assert.Equal(.95, tracker.ScaleInertiaDecayRate);
+        Assert.Equal(.95, tracker.PositionInertiaDecayRate.Y);
+    }
+
     [AvaloniaTheory]
     [InlineData(.25)]
     [InlineData(1)]
@@ -343,6 +388,7 @@ public sealed class ScrollMovementRegressionTests
     private sealed class Host : IDisposable
     {
         private readonly Window _window = new() { Width = 240, Height = 160, Content = new Border() };
+        internal Window Window => _window;
         internal Owner Owner { get; } = new();
         internal Compositor Compositor { get; }
         internal InteractionTracker Tracker { get; }
