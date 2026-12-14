@@ -733,3 +733,5 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 [PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 在挂载期间订阅实际窗口。按 Avalonia 12.1.5 的 AndroidInsetsManager 源码，OccludedRect 已排除导航栏的高度。以客户区底边减矩形的顶边能覆盖整块遮挡。关闭状态、浮动和无交集时无额外避让。宿主覆盖值优先，边距按设备像素取整。弹层建立独立消费根，重新应用自身的 ConsumePadding 和 ConsumeInsets，关闭时解除。§38 的内联消费和显式宿主留白仍有效。
 
 原生零边距下保留原尺寸规则。奇数物理尺寸的中心按上述算法定位。若应用已经自行避让，可按[迁移说明](../src/Material3Expressive/Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)单独关闭对应开关。需要回退整体修改时可恢复原 DialogLayout 宽度约束和快照 Grid。两个 overlay-insets.dialog 场景的 10 帧双端测量和图像完全相同。Headless 覆盖非对称边距、键盘开关、冻结层和 1×、1.25×、2× 布局，真实设备输入法过渡另验。
+
+固定 Core 的 Popup.skiko.kt 只读取系统栏。PopupLayout 将锚点转到安全区坐标，候选算法在此计算，最终可选裁剪后平移回客户区，系统栏与输入遮挡层仍按物理方位。之前独立菜单把完整窗口直接交给提供器，在带系统栏的窗口会越界。由 `UsePlatformInsets` 控制，可[恢复原坐标系](../src/Material3Expressive/Components/Menu/README.md)。overlay-insets.menu 两例各 5 帧验证边距变化和键盘独立性。

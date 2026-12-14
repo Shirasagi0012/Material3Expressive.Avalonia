@@ -35,6 +35,7 @@ public class DropdownMenuPopup : ItemsControl
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(DismissOnPointerOutside), true);
     public static readonly StyledProperty<bool?> ConsumePointerInputOutsideProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool?>(nameof(ConsumePointerInputOutside));
     public static readonly StyledProperty<bool> ClippingEnabledProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(ClippingEnabled), true);
+    public static readonly StyledProperty<bool> UsePlatformInsetsProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(UsePlatformInsets), true);
     public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(UsePlatformDefaultWidth));
     public static readonly DirectProperty<DropdownMenuPopup, bool> IsPresentedProperty = AvaloniaProperty.RegisterDirect<DropdownMenuPopup, bool>(nameof(IsPresented), o => o.IsPresented);
     internal static readonly StyledProperty<MaterialSpring?> ScaleAnimationProperty = AvaloniaProperty.Register<DropdownMenuPopup, MaterialSpring?>(nameof(ScaleAnimation));
@@ -49,6 +50,8 @@ public class DropdownMenuPopup : ItemsControl
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool? ConsumePointerInputOutside { get => GetValue(ConsumePointerInputOutsideProperty); set => SetValue(ConsumePointerInputOutsideProperty, value); }
     public bool ClippingEnabled { get => GetValue(ClippingEnabledProperty); set => SetValue(ClippingEnabledProperty, value); }
+    /// <summary>Positions and measures within the system bars. The keyboard does not inset a popup.</summary>
+    public bool UsePlatformInsets { get => GetValue(UsePlatformInsetsProperty); set => SetValue(UsePlatformInsetsProperty, value); }
     public bool UsePlatformDefaultWidth { get => GetValue(UsePlatformDefaultWidthProperty); set => SetValue(UsePlatformDefaultWidthProperty, value); }
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
     internal MaterialSpring? ScaleAnimation { get => GetValue(ScaleAnimationProperty); set => SetValue(ScaleAnimationProperty, value); }
@@ -61,6 +64,8 @@ public class DropdownMenuPopup : ItemsControl
     private Border? _presentation;
     private Control? _layer;
     private TopLevel? _topLevel;
+    private PlatformWindowInsets? _insets;
+    private Thickness _padding;
     private bool _recomposePending;
     private MutableTransitionState<bool>? _state;
     private Transition<bool>? _transition;
@@ -151,7 +156,7 @@ public class DropdownMenuPopup : ItemsControl
             UpdateInputShield();
         if (change.Property == OffsetProperty || change.Property == AnchorPositionProperty || change.Property == PositionProviderProperty
             || change.Property == FlowDirectionProperty || change.Property == ClippingEnabledProperty
-            || change.Property == UsePlatformDefaultWidthProperty) UpdatePosition(true);
+            || change.Property == UsePlatformInsetsProperty || change.Property == UsePlatformDefaultWidthProperty) UpdatePosition(true);
     }
 
     private void QueuePresentation()
@@ -212,6 +217,8 @@ public class DropdownMenuPopup : ItemsControl
         AppearanceScale = _state.CurrentState ? 1 : .8f;
         AppearanceAlpha = _state.CurrentState ? 1 : 0; UpdateAppearance();
         _state.PropertyChanged += OnTransitionChanged;
+        _insets = new PlatformWindowInsets(_topLevel, () => UpdatePosition(true));
+        ConfigureViewport(AnchorBounds());
         _popup.Open();
         // Popup.Show attaches the host immediately, but during Window's initial layout
         // its template may not have attached Child yet. Find the host by the logical
@@ -262,6 +269,9 @@ public class DropdownMenuPopup : ItemsControl
         }
         _shieldLayer?.Children.Remove(_inputShield); _shieldLayer = null;
         _popup.Close(); _host = null; IsPresented = false;
+        _insets?.Dispose();
+        _insets = null;
+        MaterialWindowInsets.SetSceneInsets(this, null);
         _topLevel = null; _lastFocus = null; _lastAnchor = null;
         if (restoreFocus && ownedFocus && _previousFocus is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } previous
             && previous.IsAttachedToVisualTree()) previous.Focus();
@@ -364,37 +374,26 @@ public class DropdownMenuPopup : ItemsControl
         if (!force && _lastAnchor == bounds && _lastWindowSize == _topLevel.ClientSize) return;
         _lastAnchor = bounds; _lastWindowSize = _topLevel.ClientSize;
         UpdateInputShield();
-        _popup.MaxWidth = UsePlatformDefaultWidth ? PopupLayout.PlatformWidth(_topLevel.ClientSize) : _topLevel.ClientSize.Width;
-        _popup.MaxHeight = _topLevel.ClientSize.Height;
-        ConfigurePopupConstraints(_popup, bounds, _topLevel.ClientSize, _topLevel.RenderScaling);
+        ConfigureViewport(bounds);
         _popup.PlacementRect = null; _popup.PlacementRect = bounds;
+    }
+    private void ConfigureViewport(Rect bounds)
+    {
+        var client = _topLevel!.ClientSize;
+        _padding = _insets!.Read(UsePlatformInsets);
+        MaterialWindowInsets.SetSceneInsets(this, _padding);
+        var viewport = client.Deflate(_padding);
+        _popup.MaxWidth = UsePlatformDefaultWidth ? Math.Min(viewport.Width, PopupLayout.PlatformWidth(client)) : viewport.Width;
+        _popup.MaxHeight = viewport.Height;
+        ConfigurePopupConstraints(_popup, bounds, client, _topLevel.RenderScaling);
     }
     internal virtual void ConfigurePopupConstraints(Popup popup, Rect anchor, Size window, double density) { }
     internal virtual IDropdownMenuPositionProvider CreatePositionProvider(double density) =>
         new DropdownMenuPositionProvider(AnchorPosition, Offset, density, horizontalMargin: this is DropdownMenu ? 0 : 8);
-    private void PlacePopup(CustomPopupPlacement placement)
-    {
-        var density = _topLevel!.RenderScaling;
-        int Pixel(double dip) => MathUtils.DipToPx((float)dip, (float)density);
-        var bounds = AnchorBounds();
-        var provider = PositionProvider ?? CreatePositionProvider(density);
-        var rtl = FlowDirection == FlowDirection.RightToLeft;
-        var point = provider.CalculatePosition(new(Pixel(bounds.X), Pixel(bounds.Y), Pixel(bounds.Width), Pixel(bounds.Height)),
-            new(Pixel(_topLevel.ClientSize.Width), Pixel(_topLevel.ClientSize.Height)), rtl,
-            new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)));
-        // The provider's pivot is physical; Avalonia reflects the popup's RTL subtree.
-        if (_layer is not null) _layer.RenderTransformOrigin = rtl
-            ? new RelativePoint(1 - provider.TransformOrigin.Point.X, provider.TransformOrigin.Point.Y, RelativeUnit.Relative)
-            : provider.TransformOrigin;
-        // Popup.skiko.kt clips after asking the provider (and calculating its pivot).
-        if (ClippingEnabled)
-            point = PopupLayout.ClipPosition(point, new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)),
-                new(Pixel(_topLevel.ClientSize.Width), Pixel(_topLevel.ClientSize.Height)));
-        placement.AnchorRectangle = new Rect(point.X / density, point.Y / density, 0, 0);
-        placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
-    }
+    private void PlacePopup(CustomPopupPlacement placement) =>
+        MenuPlacement.Place(placement, new PopupLayout(_topLevel!, _padding), AnchorBounds(),
+            PositionProvider ?? CreatePositionProvider(_topLevel!.RenderScaling), _layer,
+            FlowDirection == FlowDirection.RightToLeft, ClippingEnabled);
 }
 
 /// <summary>Baseline Material dropdown: surface, intrinsic-width column and vertical scrolling.</summary>
@@ -414,6 +413,12 @@ public class DropdownMenu : DropdownMenuPopup
 // The peer belongs to the presented popup subtree, not the zero-sized declaration.
 internal sealed class DropdownMenuPresenter : Border
 {
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        ChildConstraints.Apply(Child, availableSize);
+        return base.MeasureOverride(availableSize);
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
     private sealed class Peer(DropdownMenuPresenter owner) : ControlAutomationPeer(owner)
     {

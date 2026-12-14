@@ -36,10 +36,10 @@ public class ExposedDropdownMenu : DropdownMenu
     {
         // exposedDropdownSize changes maxHeight within the constraints already supplied by
         // the caller. An explicit height/minHeight can therefore exceed the available gap.
-        var maxHeight = Math.Min(MaxHeight, window.Height);
+        var maxHeight = Math.Min(MaxHeight, popup.MaxHeight);
         var minHeight = Math.Min(MinHeight, maxHeight);
         popup.MaxHeight = Math.Clamp(double.IsNaN(Height) ? CalculateMaxHeight(anchor, window.Height, density) : Height, minHeight, maxHeight);
-        var maxWidth = Math.Min(MaxWidth, window.Width);
+        var maxWidth = Math.Min(MaxWidth, popup.MaxWidth);
         var minWidth = Math.Min(MinWidth, maxWidth);
         popup.Width = MatchAnchorWidth ? Math.Clamp(double.IsNaN(Width) ? anchor.Width : Width, minWidth, maxWidth) : double.NaN;
     }

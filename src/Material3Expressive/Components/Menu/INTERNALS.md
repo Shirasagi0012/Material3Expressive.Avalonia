@@ -30,6 +30,7 @@ Popup 可视内容按 TabIndex 遍历启用目标，使用原生 Tab Focus 保�
 
 scale 从 .8、alpha 从 0 入场，分别使用 FastSpatial / FastEffects。外层 MutableTransitionState 与内部 Transition 分属不同生命周期。
 入场中关闭保留固定上游的移除、onDisposed 提交和下一重组帧重建退出顺序。alpha < 1 时按层边界裁剪，达到 1 时恢复外溢阴影。
+本轮授权按 [§68](../../../../docs/DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权) 让 PopupLayout 统一处理安全区与物理坐标，MenuPlacement 负责把位置提供器的轴心投影到绘制层。弹层视口是最外层约束，测量时通过 ChildConstraints 同时约束模板层，避免 ArrangeCore 将声明的最小尺寸放回视口外。独立菜单和 ComboBox 共用上述定位顺序，仍分别持有生命周期与候选算法。
 定位先求候选和 pivot，再应用最终 clipPosition。普通菜单 / 组合 Popup 的默认水平边距分别为 0 / 8 DIP，垂直边距为 48 DIP。
 固定上游的 Left / Start、Right / End 使用相同可执行候选。RTL 的物理动画原点转换为逻辑 X 后接入镜像子树。
 
@@ -116,7 +117,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
   原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
   回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
-- 独立菜单的系统平台 Insets、预测返回也尚未接入。
+- 独立菜单的预测返回尚未接入。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。
 

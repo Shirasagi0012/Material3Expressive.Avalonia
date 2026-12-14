@@ -30,11 +30,13 @@ internal sealed class PlatformWindowInsets : IDisposable
     private readonly IInsetsManager? _bars;
     private readonly IInputPane? _pane;
     private readonly Action _changed;
+    private readonly bool _observeKeyboard;
 
     internal PlatformWindowInsets(TopLevel window, Action changed, bool observeKeyboard = false)
     {
         _window = window;
         _changed = changed;
+        _observeKeyboard = observeKeyboard;
         _bars = window.InsetsManager;
         _pane = observeKeyboard ? window.InputPane : null;
         if (_bars is not null) _bars.SafeAreaChanged += Changed;
@@ -48,7 +50,7 @@ internal sealed class PlatformWindowInsets : IDisposable
     private void WindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == TopLevel.ClientSizeProperty || e.Property == MaterialWindowInsets.SystemBarsOverrideProperty
-            || e.Property == MaterialWindowInsets.SoftwareKeyboardOverrideProperty)
+            || _observeKeyboard && e.Property == MaterialWindowInsets.SoftwareKeyboardOverrideProperty)
             _changed();
     }
 

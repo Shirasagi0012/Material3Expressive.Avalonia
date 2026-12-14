@@ -150,6 +150,103 @@ public class OverlayInsetsTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MenuUsesPhysicalSafeAreaForItsProviderAndClipsOnlyAfterThePivot(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var content = new Border { Width = 112, Height = 52 };
+        var anchor = new Border { Width = 24, Height = 24 };
+        Canvas.SetLeft(anchor, 12);
+        Canvas.SetTop(anchor, 80);
+        var provider = new OutsidePosition();
+        var menu = new DropdownMenuPopup
+        {
+            PlacementTarget = anchor, PositionProvider = provider, Items = { content },
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        var page = new Canvas { Children = { anchor, menu } };
+        MaterialWindowInsets.SetConsumePadding(page, new Thickness(88));
+        var window = DialogTests.Show(page, height: 300, width: 520);
+        try
+        {
+            window.SetRenderScaling(2);
+            var bars = new Thickness(16, 20, 32, 12);
+            MaterialWindowInsets.SetSystemBarsOverride(window, bars);
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new Thickness(0, 0, 0, 180));
+            menu.IsOpen = true;
+            Advance();
+            Assert.Equal(new MenuPositionScope(new(-8, 120, 48, 48), new(944, 536), new(224, 104), rtl), provider.Scope);
+            Assert.Equal(new Rect(16, 236, 112, 52), Physical(content, window));
+            Assert.Equal(new Point(rtl ? .75 : .25, .5), menu.Presentation!.RenderTransformOrigin.Point);
+            Assert.Equal(bars, content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            menu.ClippingEnabled = false;
+            Flush(window);
+            Assert.Equal(new Rect(11, 320, 112, 52), Physical(content, window));
+            menu.ClippingEnabled = true;
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(38, 10, 14, 44));
+            Flush(window);
+            Assert.Equal(new Rect(38, 204, 112, 52), Physical(content, window));
+            menu.UsePlatformInsets = false;
+            Flush(window);
+            Assert.Equal(new Rect(0, 248, 112, 52), Physical(content, window));
+            Assert.Equal(new PixelSize(1040, 600), provider.Scope.WindowSize);
+            Assert.Equal(default, content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            menu.IsOpen = false;
+            Advance();
+            Assert.False(menu.IsPresented);
+            Assert.Equal(new Thickness(88), menu.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+
+        void Advance()
+        {
+            for (var i = 0; i < 60; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+        }
+    }
+
+    private sealed class OutsidePosition : IDropdownMenuPositionProvider
+    {
+        public MenuPositionScope Scope { get; private set; }
+        public RelativePoint TransformOrigin => new(.25, .5, RelativeUnit.Relative);
+        public PixelPoint CalculatePosition(PixelRect anchorBounds, PixelSize windowSize, bool rightToLeft, PixelSize menuSize)
+        {
+            Scope = new(anchorBounds, windowSize, menuSize, rightToLeft);
+            return new(-10, 600);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ExposedMenuLimitsAnchorWidthAndFullWindowGapByTheCurrentViewport()
+    {
+        using var clock = new MotionTestClockScope();
+        var anchor = new Border { Width = 480, Height = 56 };
+        Canvas.SetTop(anchor, 80);
+        var menu = new ExposedDropdownMenu { PlacementTarget = anchor };
+        for (var i = 0; i < 6; i++) menu.Items.Add(new DropdownMenuItem { Content = new Border { Width = 40, Height = 16 } });
+        var window = DialogTests.Show(new Canvas { Children = { anchor, menu } }, height: 300, width: 520);
+        try
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(32, 16, 48, 48));
+            menu.IsOpen = true;
+            for (var i = 0; i < 5; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            // The exposed anchor's gap comes from the whole window. The scene
+            // bounds constrain that result once, even under an explicit min.
+            Assert.Equal(new Size(440, 116), menu.Presentation!.Bounds.Size);
+            menu.MinHeight = 140;
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(16, 20, 32, 190));
+            Flush(window);
+            Assert.Equal(new Size(472, 90), menu.Presentation.Bounds.Size);
+            menu.UsePlatformInsets = false;
+            Flush(window);
+            Assert.Equal(new Size(480, 140), menu.Presentation.Bounds.Size);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     private static Rect Physical(Control control, Window window) =>
         new(control.PhysicalOriginIn(window)!.Value, control.Bounds.Size);
 

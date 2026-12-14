@@ -74,6 +74,7 @@ private void OnChoose(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 `Content` 放字段与附属内容，`Menu` 放 `ExposedDropdownMenu`。使用附加属性在内容内指定锚点，
 可将 `SecondaryEditable` 标在 TextBox 的尾部图标控件上。菜单项目支持 Click/Command，选择后不会自行改写文本。
 Box 管理其 Menu 的 PlacementTarget、IsOpen 和 IsPopupFocusable；其他菜单外观由调用方配置。
+本轮授权让菜单默认避开系统栏。已有应用自己扣除边距时，可设 `UsePlatformInsets="False"`，详见 [Menu](../Menu/README.md)。
 
 独立使用 `ExposedDropdownMenu` 时也可直接设置 PlacementTarget 和 IsOpen，此时锚点输入由应用管理。
 

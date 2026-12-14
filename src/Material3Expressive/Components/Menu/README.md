@@ -185,6 +185,11 @@ MenuAppearance.ColorStyle 可从 Popup 传到组和项目。Padding、CornerRadi
 Offset 使用 DIP，X 随 RTL 反向，PositionProvider 使用物理像素。AnchorPosition 的 Left / Right 与逻辑 Start / End 行为一致。
 DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
+本轮授权变更让 DropdownMenuPopup、DropdownMenu 和 ExposedDropdownMenu 默认避开系统栏，软键盘不影响菜单的可用范围。
+自定义 PositionProvider 收到的锚点和返回的位置均以安全区的物理左上角为原点，WindowSize 为其像素尺寸。
+原先自行扣除边距的应用可移除重复转换，或设置 `UsePlatformInsets="False"` 保留整个客户区坐标。
+`ClippingEnabled="False"` 只关闭最终裁剪。[自定义宿主可覆盖系统边距](../../Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)。
+
 原生 Vertical 项支持 `MenuAppearance.SupportingText` / `SupportingTextTemplate` 和
 `MenuAppearance.TrailingContent` / `TrailingContentTemplate`。辅助文字使用 BodyMedium，位于标题下方；
 尾部内容最小宽度为 20 DIP，小内容居中。只设置模板也会显示对应槽。
@@ -220,7 +225,7 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 ## 使用限制与注意事项
 
-独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。平台系统 inset 和预测返回尚未提供。
+独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。预测返回另见内部说明。
 原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的顶层使用开合动画。普通 MenuFlyout 保留原有静态顶层。子菜单动画可分别启用。
 菜单栏沿用原生 Alt、访问键和方向键。本轮授权增加可选的 F10 激活，在主菜单设置
 `<Menu m3:MenuAppearance.ActivateOnF10="True">` 即可。按下并松开 F10 进入菜单，再次按 F10 或 Escape 退出。
