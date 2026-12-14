@@ -1,5 +1,6 @@
 // DragToResizeState.kt: draggable followed by clickToResize. Apache-2.0.
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -29,6 +30,7 @@ internal sealed class PaneResizeInput : Decorator
             _handle = new Grid();
             _indication = new MaterialSurface { Background = Brushes.Transparent, ApplyTonalElevation = false,
                 Child = _handle, [!MaterialSurface.StateLayerBrushProperty] = this[!Avalonia.Controls.Documents.TextElement.ForegroundProperty] };
+            AutomationProperties.SetAccessibilityView(_indication, AccessibilityView.Raw);
             _indication.AttachedToVisualTree += (_, _) => _indication.ConnectInteraction(this);
             Child = _indication;
         }

@@ -2,6 +2,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Layout;
 using System;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -313,6 +314,16 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         ((ISetLogicalParent)_chrome).SetParent(this);
         LogicalChildren.Add(_chrome);
 
+    }
+
+    // Surface.kt marks the standalone container without merging its children's
+    // semantics. A template's surface only paints the owning control.
+    protected override AutomationPeer OnCreateAutomationPeer() =>
+        TemplatedParent is null ? new ContainerPeer(this) : base.OnCreateAutomationPeer();
+
+    private sealed class ContainerPeer(MaterialSurface owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
     }
 
     /// <summary>Gets or sets the content hosted on the surface.</summary>

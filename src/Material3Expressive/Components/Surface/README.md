@@ -94,12 +94,17 @@ null 使用私有源。外部事件只驱动反馈，不点击、不更改选择
 
 ## 使用限制与注意事项
 
+本轮授权让独立的静态 `MaterialSurface` 作为自动化分组保留子控件。可设置 `AutomationProperties.Name`
+给分组命名。原先仅作装饰、希望在辅助技术的控件视图中继续隐藏的表面可以设置
+`AutomationProperties.AccessibilityView="Raw"`。模板内部的表面默认仍由所属控件表达语义。
+
 静态 `MaterialSurface` 不提供 `Click`、`Command`、选中状态或按钮 automation，也不会因为设置
 `StateLayerBrush` / `PressedCornerRadius` 自动成为交互控件。这两个属性服务于组件模板中的
 共享反馈接入；应用无需为普通面板设置它们。
 
 交互组件提供 Invoke，单选/切换分别提供 SelectionItem/Toggle automation pattern，但不默认指定
-Button/RadioButton/CheckBox 角色；请给自定义内容设置有意义的 `AutomationProperties.Name`。
+Button/RadioButton/CheckBox 角色。请给自定义内容设置有意义的 `AutomationProperties.Name`，
+需要明确角色时可以设置 `AutomationProperties.ControlTypeOverride`。
 应用负责组内互斥，组件不自动寻找或修改相邻项。
 
 **尺寸迁移（本轮授权）** `MaterialSurface` 的直接内容和交互表面默认 Stretch 轴上的内容遵守表面的尺寸约束。

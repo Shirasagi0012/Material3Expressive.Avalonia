@@ -26,10 +26,10 @@ public class ToggleableSurface : ClickableSurface
         if (change.Property == IsCheckedProperty) PseudoClasses.Set(":checked", IsChecked);
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => new SurfacePeer(this);
-    private sealed class SurfacePeer : ButtonAutomationPeer, IToggleProvider
+    protected override AutomationPeer OnCreateAutomationPeer() => new TogglePeer(this);
+    private sealed class TogglePeer : SurfacePeer, IToggleProvider
     {
-        public SurfacePeer(ToggleableSurface owner) : base(owner)
+        public TogglePeer(ToggleableSurface owner) : base(owner)
         {
             owner.PropertyChanged += (_, change) =>
             {
@@ -41,7 +41,6 @@ public class ToggleableSurface : ClickableSurface
         }
         public ToggleState ToggleState => ((ToggleableSurface)Owner).IsChecked ? ToggleState.On : ToggleState.Off;
         public void Toggle() => Invoke();
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;
     }
 }
 
