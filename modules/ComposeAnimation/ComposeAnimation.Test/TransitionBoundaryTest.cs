@@ -9,6 +9,16 @@ public class TransitionBoundaryTest
     private static TweenSpec<double> Tween(double duration = 100) => new(Ms(duration), easing: new LinearEasing());
 
     [Fact]
+    public void StartDelay_SaturatesAtTheLastRepresentableInstant()
+    {
+        var spec = new StartDelayAnimationSpec<double>(Tween(), TimeSpan.MaxValue - Ms(1));
+        var animation = new TargetBasedAnimation<double>(spec, new DoubleConverter(), 0, 1);
+        Assert.Equal(TimeSpan.MaxValue, animation.Duration);
+        Assert.Equal(0, animation.GetValue(TimeSpan.MaxValue - Ms(2)));
+        Assert.Equal(1, animation.GetValue(TimeSpan.MaxValue));
+    }
+
+    [Fact]
     public void StartDelay_PreservesInitialVelocityBeforeOffsetAndComposesWithTweenDelay()
     {
         var spec = new StartDelayAnimationSpec<double>(
