@@ -241,6 +241,20 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 - **适用范围与影响**：所有接入共享控制器的组件交互反馈。
 - **确认依据**：2026-10-04 维护者批准按桌面端基线修正共享焦点反馈。
 
+### 桌面单指触摸的焦点和输入模式（本轮授权）
+
+原实现沿用 Avalonia 12.1.5 的 `FocusManager.CanPointerFocus`，鼠标按下聚焦，触摸抬起聚焦，
+并把每次按下和释放都视为切换到指针模式。固定 Core 的 `RootNodeOwner.skiko.kt` 只对带
+button 的事件请求 Touch 模式。手指触摸不带 button。固定两仓的 `Clickable.kt` 均在按下交互前
+检查是否请求焦点，Core 的 `RequestFocusOnClick.desktop.kt` 启用该分支，Android 实现关闭。
+
+Windows、Linux 和 macOS 上，接入共享交互控制器的可聚焦原生 Button（含派生类）
+接受触摸按下后，先发出原生指针聚焦请求，再发 Press。焦点回调中移除或禁用按钮会取消该次反馈。
+触摸事件和这次聚焦都保留窗口当前模式。显式指针导航仍表示切到指针模式。
+`toggle-button.dynamic.touch` 和 `touch-after-mouse` 分别验证首次聚焦状态层为 0.10 和 0。
+`time-picker-pointer.dynamic.touch-tap.12h` 验证该模式也决定是否自动切到分钟。
+依赖抬起时才做的操作应监听 Click。回退可撤销控制器的触摸聚焦和窗口的触摸过滤。
+
 ### 首次鼠标按下的悬停顺序（本轮授权）
 
 Avalonia 12.1.5 的 `PointerOverPreProcessor` 会在按下前从命中元素向窗口逐级发出 Enter。

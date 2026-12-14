@@ -38,9 +38,9 @@ internal sealed class MaterialInputMode
         {
             if (e.Pointer.Type == PointerType.Mouse) HasMousePosition = true;
         };
-        window.AddHandler(InputElement.PointerPressedEvent, (_, _) => IsKeyboard = false,
+        window.AddHandler(InputElement.PointerPressedEvent, ObservePointer,
             RoutingStrategies.Tunnel, handledEventsToo: true);
-        window.AddHandler(InputElement.PointerReleasedEvent, (_, _) => IsKeyboard = false,
+        window.AddHandler(InputElement.PointerReleasedEvent, ObservePointer,
             RoutingStrategies.Tunnel, handledEventsToo: true);
         // Core switches back through focus navigation, rather than synthesizing focus
         // indications when a key is typed into an already pointer-focused control.
@@ -72,9 +72,19 @@ internal sealed class MaterialInputMode
         return mode;
     }
 
-    internal void ObserveFocusNavigation(NavigationMethod method)
+    // Desktop Core RootNodeOwner switches mode only for an event with a button.
+    // Avalonia exposes a primary-button flag even for a finger on the screen.
+    internal static bool IsDesktopTouch(IPointer? pointer) => pointer?.Type == PointerType.Touch &&
+        (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS());
+
+    private void ObservePointer(object? sender, PointerEventArgs e)
     {
-        if (method == NavigationMethod.Pointer) IsKeyboard = false;
+        if (!IsDesktopTouch(e.Pointer)) IsKeyboard = false;
+    }
+
+    internal void ObserveFocusNavigation(NavigationMethod method, IPointer? pointer = null)
+    {
+        if (method == NavigationMethod.Pointer && !IsDesktopTouch(pointer)) IsKeyboard = false;
         else if (method is NavigationMethod.Tab or NavigationMethod.Directional) IsKeyboard = true;
     }
 }

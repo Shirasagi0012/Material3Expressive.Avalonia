@@ -107,6 +107,9 @@ TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseP
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。
 
 自动切换同时检查既有窗口 `MaterialInputMode` 与宿主提供的 `TouchExplorationEnabled`，沿用 FloatingToolbar 的宿主状态入口约定。
+本轮授权按[桌面无按键触摸](../../../docs/DECISIONS.md#桌面单指触摸的焦点和输入模式本轮授权)保留窗口原有模式。
+首个手指按下不再误触发模式切换。用 `DesktopTouchOnTheDialInheritsTheLastButtonInputMode`
+分别检查直接触摸和鼠标点击后的触摸。回退时恢复窗口级指针过滤规则，避免在表盘复制平台判定。
 固定 Core 的 `AccessibilityServiceStateProvider.skiko.kt` 始终返回 false，因此真实桌面辅助技术状态未能由参考端验证；
 本地禁用自动切换路径有行为测试，不宣称已经完成系统服务探测。
 

@@ -476,6 +476,14 @@ internal sealed partial class MaterialInteractionController
         if (IsEnabled && e.GetCurrentPoint(_owner).Properties.IsLeftButtonPressed)
         {
             _pressedPointer = e.Pointer;
+            if (_owner is Button { Focusable: true, IsFocused: false } button &&
+                MaterialInputMode.IsDesktopTouch(e.Pointer))
+            {
+                // Avalonia waits for touch release. Desktop clickable requests
+                // focus on down, before emitting the press interaction.
+                button.Focus(NavigationMethod.Pointer, e.KeyModifiers);
+                if (_pressedPointer != e.Pointer || !button.IsPressed || !IsEnabled) return;
+            }
             StartPress(e.GetPosition(_owner));
             if (PendingHover == HoverCheck.NewTarget && e.Pointer.Type == PointerType.Mouse &&
                 ObservedInput.HasFlag(InteractionState.Hovered) && Motion is { } motion)
@@ -591,7 +599,7 @@ internal sealed partial class MaterialInteractionController
         if (_owner.IsFocused && !_interaction.HasFlag(InteractionState.Focused))
         {
             var mode = MaterialInputMode.For(_owner);
-            mode?.ObserveFocusNavigation(e.NavigationMethod);
+            mode?.ObserveFocusNavigation(e.NavigationMethod, _pressedPointer);
             _indicationFocused = mode?.IsKeyboard ?? true;
         }
         Set(InteractionState.Focused, _owner.IsFocused);

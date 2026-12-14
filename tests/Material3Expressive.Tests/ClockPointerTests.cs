@@ -7,6 +7,8 @@ using Material3Expressive.Foundation.Interaction;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Material3Expressive.TestSupport;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
@@ -58,6 +60,28 @@ public sealed class ClockPointerTests
         Assert.InRange(Math.Abs(MathF.Sin(host.Dial.CurrentAngle)), 0, .00001);
         host.Input("down", new(229, 128)); host.Input("move", new(128, 229));
         Assert.InRange(MathF.Sin(host.Dial.CurrentAngle), .98f, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, TimeSelection.Hour)]
+    [InlineData(true, TimeSelection.Minute)]
+    public void DesktopTouchOnTheDialInheritsTheLastButtonInputMode(bool mouseFirst, TimeSelection expected)
+    {
+        using var host = new Host(clock24: false);
+        using var touch = new HeadlessTouchInput(host.Window);
+        if (mouseFirst)
+        {
+            host.Window.MouseDown(new Point(1, 1), MouseButton.Left);
+            host.Window.MouseUp(new Point(1, 1), MouseButton.Left);
+        }
+        host.Advance(32);
+        var hourThree = host.Dial.TranslatePoint(new Point(229, 128), host.Window)!.Value;
+        touch.Send(33, RawPointerEventType.TouchBegin, hourThree);
+        host.Advance(96);
+        touch.Send(97, RawPointerEventType.TouchEnd, hourThree);
+        host.Advance(1024);
+        Assert.Equal(new TimeOnly(3, 0), host.Picker.SelectedTime);
+        Assert.Equal(expected, host.Picker.Selection);
     }
 
     [AvaloniaTheory]
