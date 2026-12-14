@@ -12,12 +12,12 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
 
@@ -99,10 +99,7 @@ public class TooltipBox : ContentControl
         _popup = new Popup { Child = presentationRoot, ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
             TakesFocusFromNativeControl = false, Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = PlacePopup };
-        _popup.Styles.Add(new Style(selector => selector.OfType<OverlayPopupHost>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
-        _popup.Styles.Add(new Style(selector => selector.OfType<OverlayPopupHost>().Template().OfType<LayoutTransformControl>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
+        OverlayOverflowStyle.Install(_popup);
         LogicalChildren.Add(_popup);
         _presenter.Bind(ContentPresenter.ContentProperty, this.GetObservable(TooltipProperty));
         _presenter.Bind(ContentPresenter.ContentTemplateProperty, this.GetObservable(TooltipTemplateProperty));

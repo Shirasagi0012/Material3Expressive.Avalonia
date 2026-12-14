@@ -107,6 +107,13 @@
 | 切换浮动按钮的图标层与裁剪 | `9e4cc243` 恢复先裁剪再画背景，11 项通过。`7910ae52` 接入动态 Child，保留 Source。16 项及导出复查 7 项通过。`a8cf8d80` 接入 Catalog，2 项与单独重查通过。探针加入前后 18 张 Core 原图哈希相同。两个动态来源各 4 帧保留即时重绘，缩放 64 ms 的裁剪栅格差 2 在两个独立后端复现并接受，原门槛保留。[用法](../src/Material3Expressive/Components/FloatingActionButton/README.md#动态子控件的整层着色本轮授权) · [证据](../src/Material3Expressive/Components/FloatingActionButton/INTERNALS.md#子树图层本轮授权) |
 | 提示条缺少消息首基线 | `eabf174d` 在动作有首基线时居中，保留其余 Legacy 分支。16 项通过。13 个双端样本中仅左右 clear 两处有意偏离。Core 的屏外动作仍单独显示差异，实际点击与恢复均通过。[依据](../src/Material3Expressive/Components/Snackbar/INTERNALS.md) |
 | 提示条外部阴影与缩放层 | `bf85f85c` 修复中断后外溢，5 项生命周期与 1× 边缘测试通过，4× 双端 52 帧相同、18 帧原容差内。`9878bffa` 把离屏边界接入四类呈现层，13 项通过。复查富提示框中断及下拉反向，25 帧完全一致。原生菜单宿主分开核验。[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权) |
+| 窗口内弹层与原生菜单反向 | `0e5b8449` 将 6 处样式合并，修复原生菜单放大边缘，16 项通过。`b4d490e8` 恢复用户仍未转移的焦点。方向键选择第二项，入场中关闭重开后 Enter 从 0 次恢复为 1 次，13 项通过。`76646834` 修复整体透明度，5 项生命周期与 1× 红底蓝块对照通过。4× 双端 32 张相同、12 张在原容差内。18 处坐标尾差小于 0.00001 DIP，保留原报告。显式 BottomEdgeAlignedLeft 换锚点后继续按指定方向放置，独立菜单另用 Core 候选。[依据](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
+| 菜单栏主题与示例 | `beb8b1ea` 保留公开名 MaterialMenuBarItemTheme，新增可选 MaterialContainedMenuBarTheme，复用同一原生菜单与模板。6 项通过。原 Catalog 第二条菜单栏抢占 Alt，现保留所有命令并在一个主菜单上切换，2 项通过。[迁移](../src/Material3Expressive/Components/Menu/README.md) |
+| 菜单栏 F10 | `7df21b2f` 补齐 IMainMenu 文档列出而 12.1.5 实际未处理的 F10。应用显式启用，5 项定向回归、KeyBinding 对照及 Catalog 3 项通过。[用法](../src/Material3Expressive/Components/Menu/README.md) |
+| 原生菜单与 ComboBox 的动画重复 | `b27e2075` 统一两轨 Transition、临时隐藏、焦点恢复和合成。20 项及 2 项父层还原检查通过。原生菜单 22 张图不变。ComboBox 普通开合下方菜单区域的通道差降至 1，反向首帧阴影及无选择只读框程序打开后的焦点差异见[范围](../src/Material3Expressive/Components/ComboBox/INTERNALS.md#菜单开闭过渡)。 |
+| 原生子菜单开闭 | `a9d0c4b9` 新增 [AnimateSubmenus](../src/Material3Expressive/Components/Menu/README.md#原生子菜单开合本轮授权)，默认关闭。早退隐藏帧重开时首项无法聚焦的用例先失败后通过。17 项定向、9 项默认路径、2 项 ComboBox 点击和 Catalog 编译通过，28 张截图在提取前后完全相同。 |
+| 原生 Flyout 分组和形变 | `0b310e86` 新增 [MaterialGroupedMenuTheme](../src/Material3Expressive/Components/Menu/README.md#原生分组本轮授权)，用原始项目索引和已有 DropdownMenuGroup。8 项及 Catalog 编译通过，覆盖动态数据、主题切换、键盘、命令与悬停。左右布局两例自测稳定，26 张图均达标。8 个缩放样本的原始坐标差最多 0.0000124 DIP，未改比较条件。 |
+| 退出层仍执行命令 | `1e41a244` 接受关闭即结束命中和命令激活，保留取消关闭、重开和退出动画。鼠标与 Enter 在两级菜单的 4 个复现先失败，22 项相关检查通过。补充按压源后复现了通知泄漏，修复后 6 种输入顺序与 7 项导航等检查通过。[输入截止点](../src/Material3Expressive/Components/Menu/INTERNALS.md#退出时的输入本轮授权) |
 
 ### 两条独立修改路径
 
@@ -121,8 +128,7 @@
 
 | 范围 | 待确认的边界 |
 | --- | --- |
-| 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。原生子菜单的开闭动画及原生 Flyout 分组形变是单独的呈现缺口。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
-| 公开 API 与默认值 | 菜单栏主题的公开名称待确认，容器式菜单栏是可选提议。[Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
+| 对话框与菜单 | 窗口内 Dialog 缺少系统／IME Insets 策略、连续预测返回及安全窗口选项；独立菜单也缺系统 Insets 和预测返回。先确定宿主可取得的平台事件与窗口能力。[弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md#当前边界) · [Menu](../src/Material3Expressive/Components/Menu/INTERNALS.md) |
 
 ## 参考端与实机验证边界
 

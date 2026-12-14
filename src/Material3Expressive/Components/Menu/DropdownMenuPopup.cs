@@ -10,7 +10,6 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -83,9 +82,7 @@ public class DropdownMenuPopup : ItemsControl
         _popup = new Popup { ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
             WindowManagerAddShadowHint = false, Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = PlacePopup };
-        _popup.Styles.Add(new Style(s => s.OfType<OverlayPopupHost>()) { Setters = { new Setter(ClipToBoundsProperty, false) } });
-        _popup.Styles.Add(new Style(s => s.OfType<OverlayPopupHost>().Template().OfType<LayoutTransformControl>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
+        OverlayOverflowStyle.Install(_popup);
         LogicalChildren.Add(_popup);
         // Items retain their logical owner after the presenter moves into Popup.
         AddHandler(KeyDownEvent, OnMenuKeyDown, RoutingStrategies.Bubble);

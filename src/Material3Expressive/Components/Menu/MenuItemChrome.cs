@@ -78,7 +78,9 @@ internal sealed class MenuItemChrome : Decorator
             MaterialInteraction.GetOrCreate(owner).ConnectSource(owner.GetValue(MenuAppearance.InteractionSourceProperty) ?? _localSource);
             if (owner is MenuItem)
             {
-                owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+                // A consumed Enter cannot activate the item. Always pair key-up
+                // with an earlier press, even when dismissal consumes the key.
+                owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel);
                 owner.AddHandler(InputElement.KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
             }
         }

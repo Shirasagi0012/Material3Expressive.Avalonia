@@ -109,8 +109,14 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
 - 显式 Compact 将原生 Vertical 弹层、子菜单及独立 Expressive 弹层短行的交互下限调为 44 DIP。Standard 逐跳引用原有的 `Comp.Menu.MinimumInteractiveSize`；Baseline、菜单栏及未放入弹层的独立行沿用各自的尺寸。辅助文字和图标按内容增高。
 - 原生主菜单及子菜单的自绘阴影和平台阴影提示均关闭。这项已确认适配针对平台矩形阴影与圆角不匹配，独立 DropdownMenu 继续采用窗口内 Material 阴影。
 - 共享弹层、输入、轮廓和动画契约见 [DECISIONS.md](../../../../docs/DECISIONS.md)。
-- 菜单栏的公开 `MaterialMenuBarItemTheme` 名称仍待维护者确认，可选容器式菜单栏也处于未实现提议阶段。
-- 原生子菜单开闭动画和原生 flyout 的分组与组形变尚未实现。独立菜单的系统平台 Insets、预测返回也尚未接入。
+- 本轮授权正式保留 `MaterialMenuBarItemTheme` 资源名。既有模板、测试及外部 XAML 可直接引用，无需别名。
+  Material3 没有对应的菜单栏规则，固定 Core 的 Window.desktop.kt 使用 Swing JMenuBar。
+  可选的 `MaterialContainedMenuBarTheme` 采用原 Catalog 的 SurfaceContainer、12 DIP 圆角和水平 4 DIP 内边距，
+  分别由 Comp.Menu.ContainedBarContainer、ContainedBarShape、ContainedBarPadding 提供。它只覆盖根容器属性，复用透明主题。
+  单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
+  原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
+  回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
+- 独立菜单的系统平台 Insets、预测返回也尚未接入。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。
 
@@ -213,16 +219,59 @@ alpha 0→1 使用 ColorAnimation（FastEffects），默认可见阈值均为 .0
 Avalonia 12.1.5 在派发 DetachedFromVisualTree 时仍可能报告锚点已挂载。因此在原生 Popup
 安装关闭处理器之前订阅本次锚点的卸载事件，同步结束呈现。关闭完成或打开被取消时解除订阅。
 
+`NativeMenuMotion` 由一次原生弹层呈现持有，统一处理帧提交、缩放、透明度、父层合成与中断后的可见性和焦点。宿主提供当前请求和退出完成回调。MenuFlyout 的 Opening/Closing 与换锚点规则留在 Flyout，模板内请求及实际移除留在 [NativeMenuPopup](NativeMenuPopup.cs)，ComboBoxPopup 只提供专用定位并启用动画。普通原生定位根据实际弹层与锚点求交，定制定位使用已有的位置提供者。
+
 固定 Menu.kt 外层 MutableTransitionState 与内部 Transition 生命周期分离：进入尚未提交 CurrentState 时关闭，
 先移除内部 Transition，onDisposed 提交前一目标，再于下一帧重建退出。本地保留这一状态顺序和内容可见性；
-为保持原生焦点和关闭订阅，这一帧只隐藏 Presenter，保留底层 Popup。
+这一帧只隐藏 Presenter，保留底层 Popup 和关闭订阅。本轮授权修正了焦点恢复。
+原来认为保留 Popup 足以保留焦点，真实按键回归表明隐藏 Presenter 仍会清空焦点，
+导致原项目只剩 :selected 高亮，隔一帧或两帧重开后 Enter 无法执行命令。
+隐藏前仅记下该呈现器中的焦点元素。同锚点重开时，仅在元素仍在此树且焦点空缺时恢复，
+关闭或换锚点时清除。若有应用依赖失焦，可在关闭时主动聚焦其他控件。撤销记录与恢复分支即可回退。
 Closing 在请求退出时触发且可取消；Closed 在最终拆卸触发。反向时 Opening 再次触发，Opened 不重复报告尚未拆卸的 Popup。
 
 `NativeMenuMotionTests` 用窗口内 Popup、手动帧时钟和原生输入检查 Baseline / Vertical 的退出反向、命令、Escape、外部点击、取消关闭、原生勾选、换锚点与卸载。`native-menu-motion` 双端采集层 alpha / scale、内容几何与输入结果。
 
-桌面 Escape 经固定 Core 的 `ComposeSceneMediator` 先交给场景，再将未处理按键交给 `BackNavigationEventInput`。`desktop-escape` 用例走完整路由，两端均关闭菜单。只向 scene 发键的场景不触发宿主返回。这两种输入路径必须分别解释。换锚点时 Avalonia 显式使用 `BottomEdgeAlignedLeft`，Core 按可用空间选择方向；锚点卸载后 Core 的外部 expanded 与原生 IsOpen 所有权也不同。开闭中间帧的几何和图像仍有差异。
+桌面 Escape 经固定 Core 的 `ComposeSceneMediator` 先交给场景，再将未处理按键交给 `BackNavigationEventInput`。`desktop-escape` 用例走完整路由，两端均关闭菜单。只向 scene 发键的场景不触发宿主返回。这两种输入路径必须分别解释。换锚点时 Avalonia 显式使用 `BottomEdgeAlignedLeft`，Core 按可用空间选择方向；锚点卸载后 Core 的外部 expanded 与原生 IsOpen 所有权也不同。本轮授权保留显式定位。new-anchor 在 1.2 s 的内容 Y 分别为 80 与 168 DIP，调用方可用独立 DropdownMenu 获得固定 Core 候选规则。
 
 ### 离屏边缘（本轮授权）
 
 DropdownMenuPopup 和 MaterialMenuFlyout 的独立呈现层采用[共享裁剪](../../../../docs/DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
-轴心仍由组件决定。双端 baseline.reverse 12 张 4× 截图完全相同。原生窗口仍受宿主边界约束。
+轴心仍由组件决定。双端 baseline.reverse 12 张 4× 截图完全相同。窗口内主层使用 OverlayOverflowStyle，允许短暂超过原始尺寸。系统独立窗口仍受宿主边界约束。
+
+本轮授权修正了原生 Popup 的合成顺序。旧选项写在 MenuFlyoutPresenter 自身，
+但 Avalonia 12.1.5 的 ServerCompositionVisual 在读取自身 RenderOptions 之前已推入透明度。
+MotionPresenter 现在只在占用 Popup 的独立父层期间启用整体透明度，换父层时还原原值。
+回退可将选项移回自身，但中间帧会再次出现逐项叠色。单色块与红底蓝色内容同帧对照验证 1× 合成。
+`native-menu-motion` 的 baseline.rtl.show、standard.desktop-escape 及 standard 双方向 reverse
+共 44 张 4× 截图中 32 张完全相同，12 张在原容差内。alpha、scale、呈现、展开、激活和局部尺寸相同。
+变换后外框有 18 个读数保留 Float 与 Double 的差别，最大 0.00000954 DIP。
+本轮接受此数值精度差异，比较器仍报告 different。
+
+### 菜单栏键盘激活（本轮授权）
+
+固定 Avalonia 12.1.5 的 IMainMenu.Open 提及 Alt 与 F10，AccessKeyHandler.OnPreviewKeyUp 仅处理左右 Alt。
+以往全交给原生处理，导致 F10 没有入口。桌面应用可能已有 F10 命令，故 `MenuAppearance.ActivateOnF10` 默认关闭。
+启用后只在同一 Popup 宿主内、未处理且无修饰的按下和抬起成对出现时切换。调用原生 Menu.Open / Close，
+项目选择、导航、子菜单和激活仍由 DefaultMenuInteractionHandler 处理。关闭时撤销访问键显示贡献，
+卸载或禁用时释放窗口订阅。库回归覆盖已有 KeyBinding、长按与重挂，示例在启用 F10 的同时验证原生 Alt。
+
+### 原生子菜单寿命（本轮授权）
+
+旧模板将 IsSubMenuOpen 直接双向绑定到 Popup.IsOpen，关闭时原生控件立即释放内容。固定 Menu.kt 的开合动画需要保留呈现层，未定义 Avalonia 级联菜单的键盘语义。Baseline 和 Vertical 模板均保留 PART_Popup、Popup 样式键、定位和 MenuItem 对选择的所有权。启用动画时把逻辑请求绑定至 RequestedOpen，由同一个 NativeMenuMotion 控制实际寿命。默认即时关闭，避免改变现有事件时机。
+
+Avalonia 12.1.5 的 DefaultMenuInteractionHandler.Open 在 Open 后立即 MoveSelection。早退隐藏一帧时，仅保留 Popup 会使选项无法聚焦。重开时先恢复可见并以动画优先级压到全透明，下一帧由实际过渡接管。关闭期间停用宿主命中，若焦点仍在子项上则交还父项。脱离视觉树时同步释放。NativeMenuMotionTests 用真实按键检查首项、Escape、按右键重开和 Enter 执行次数，另验证点击退出层、直接关闭、动态选项及移除父项。
+
+### 原生 Flyout 分组（本轮授权）
+
+原生 MenuBase 依赖扁平的容器表、逻辑父级和导航顺序。将 MenuItem 直接塞进另一层 ItemsControl 会转移所有权。固定 MenuSamples.kt 的 GroupedMenuSample 在组间留出 MenuDefaults.GroupSpacing，Menu.kt 在每个组内独立保存是否悬停过。选择已有 Separator 和原生 Header 为连字符的项作为可选主题的分组边界，保留普通主题的分隔线行为。
+
+[NativeGroupedMenuPanel](NativeGroupedMenuPanel.cs) 的 Children 仍是完整的项目表。Slot 只在视觉树承载原有菜单项，DropdownMenuGroup 负责分组背景、裁剪、内边距、真实悬停和 FastSpatial。原生弹层继续关闭阴影。两端形状和组间距都来自 MenuDefaults。可见性、标题和集合变化后按下次测量合并更新，保留同位置的组和未移动的项。首尾项圆角使用可撤销的样式触发优先级，局部值和显式路径优先。容器移除立即撤销圆角和视觉挂载。
+
+NativeMenuMotionTests.NativeGroups 覆盖两种分隔符、命令和互斥选择、动态数据及主题切换。双端 `native-menu-motion.dynamic.grouped[.rtl].hover` 复现两个组间往返。4× 图像在原门限内，进入缩放期间的原始 box 存在 Float 和 Double 的末位差异。原生子菜单没有直接的 Core 级联键盘参照。
+
+### 退出时的输入（本轮授权）
+
+原生 MenuFlyoutPresenter 在脱离视觉树时关闭各子菜单。为了保留退出动画而延后拆卸，使已接受关闭的层仍可执行命令。真实输入复现中，根和子项在 Hide 后收到点击或 Enter，四条路径都执行了一次。固定 Menu.kt 未给 Avalonia 的原生命令定义延迟交互契约。本轮按 IsOpen 请求隔离退出层，优先防止重复执行。
+
+NativeMenuMotion 在接受关闭后停止 Popup 命中，同时拦截可能到达已获焦或捕获控件的激活输入，保留 Tab 和 Escape 的路由。被消费的 Enter 不发 Press，已经开始的按压仍可配对结束。MaterialMenuFlyout 同步关闭展开的子项。取消关闭不触发隔离，中途重开和拆卸均撤销临时贡献。回退可撤销 RequestChanged 的输入处理及同步的子菜单关闭，恢复旧的可交互退出层。复查用例为 AcceptedDismissalPreventsLateActivationUntilReopened。
