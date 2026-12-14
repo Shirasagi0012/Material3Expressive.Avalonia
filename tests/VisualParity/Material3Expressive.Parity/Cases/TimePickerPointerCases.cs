@@ -38,7 +38,7 @@ public sealed class TimePickerPointerCases
         var c = writer.Metadata.ReadConfig<TimePickerPointerConfig>();
         await using var host = new AvaloniaHost(writer, c.Horizontal ? 700 : 360, 480, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
         CaseDefaults.SetThemeColors(host, false);
-        if (c.FixedInputs) ClockInputs.SetColors(host);
+        if (c.FixedInputs) ClockCapture.SetColors(host);
         if (!c.Expressive) CaseDefaults.SetStandardMotion(host);
         var picker = new TimePicker { Is24Hour = c.Clock24, SelectedTime = new(0, c.Action == "field-transition" ? 30 : 0),
             Selection = c.Action.StartsWith("minute") ? TimeSelection.Minute : TimeSelection.Hour,
@@ -58,7 +58,8 @@ public sealed class TimePickerPointerCases
             Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection"),
             Measurement.Numeric("angle", dial.CurrentAngle, "radian", category: "motion", definition: "time-picker.selector.current-angle"),
             Measurement.Numeric("labelCount", labels.Length, "count", definition: "time-picker.composed-label-count"),
-            Measurement.Text("selectedTicks", string.Join(",", selected), definition: "time-picker.selector.selected-ticks")]) ]));
+            Measurement.Text("selectedTicks", string.Join(",", selected), definition: "time-picker.selector.selected-ticks"),
+            ClockCapture.VisibleDigits(picker)]) ]));
         }
         void Input(long time, string action, double x, double y)
         {
