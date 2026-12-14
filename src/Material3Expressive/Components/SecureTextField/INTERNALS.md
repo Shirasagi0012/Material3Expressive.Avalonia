@@ -27,6 +27,11 @@ fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占�
 
 用户输入判定保留固定 `changes.getRange(0).length == 1` 和无选区条件；同一插入位置不重置 1500ms，
 不同位置通过取消前次等待再启动共享 scope.DelayAsync。该 delay 不受 DurationScale 影响，不请求动画帧。
+
+本轮授权修正计时的所有权。原先附树时持有子作用域，父作用域原位结束后，取消计时却没有撤销显示。
+现在仅为新截止时间取得当前作用域。Lifetime 结束时同步遮蔽，计时完成或失败时也只收回对应的显示。
+普通输入和单字符预编辑都在失效当下撤销，后续编辑会使用新作用域，详见
+`EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit`。旧版本应在主动重建作用域前切到 Hidden。
 失焦、Hidden/Visible、卸载取消并隐藏；System 与 RevealLastTyped 互换保持已揭示位置，下一次 System 用户编辑隐藏。
 程序 Text 更新及 undo/redo 不走 input transformation，保留位置直至截止。键盘删除隐藏；导航与选区变化本身不隐藏。
 粘贴拦截后重新进入同一原生 OnTextInput，保留首行、最大长度和选区替换，并让单字符粘贴采用相同显示规则。

@@ -7,7 +7,6 @@ namespace Material3Expressive.Components;
 
 public partial class SecureTextField : IPasswordProjection
 {
-    private AnimationChildScope? _revealScope;
     private CancellationTokenSource? _hideCancellation;
     private int _revealIndex = -1;
     private bool _revealingPreedit;
@@ -19,20 +18,12 @@ public partial class SecureTextField : IPasswordProjection
         base.OnLostFocus(e);
     }
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _revealScope = AnimationScope.Get(this).CreateChild("SecureTextField.Reveal");
-    }
-
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ++_inputEpoch;
         _keyboardRequested = false;
         _reportedLayout = null;
         HideRevealedCharacter();
-        _revealScope?.Dispose();
-        _revealScope = null;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -40,14 +31,15 @@ public partial class SecureTextField : IPasswordProjection
 
     void IPasswordProjection.PreeditChanged(string? text)
     {
-        if (_suppressPreeditReveal || !IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
+        if (_suppressPreeditReveal || text?.Length != 1 || SelectionStart != SelectionEnd)
             HideRevealedCharacter();
         else ApplyUserChange(CaretIndex, preedit: true);
     }
 
     private void ApplyUserChange(int insertion, bool preedit = false)
     {
-        if (insertion < 0 || TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
+        if (insertion < 0 || !IsFocused || IsReadOnly || !IsEffectivelyEnabled ||
+            TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
         {
             HideRevealedCharacter();
             return;
@@ -61,20 +53,23 @@ public partial class SecureTextField : IPasswordProjection
             return;
         }
         CancelHide();
-        _revealIndex = insertion;
-        _presenter?.RefreshDisplay();
-        if (_revealScope is null)
-        {
-            HideRevealedCharacter();
-            return;
-        }
+        // The visual can acquire a new scope without detaching. Resolve only for a new
+        // deadline and revoke synchronously if the environment ends before the delay.
+        var scope = AnimationScope.Get(this);
         var cancellation = _hideCancellation = new CancellationTokenSource();
-        var scope = _revealScope;
-        _ = scope.Launch(async _ =>
+        _revealIndex = insertion;
+        _ = scope.Launch(async lifetime =>
         {
-            if (await scope.DelayAsync(TimeSpan.FromMilliseconds(1500), cancellation.Token)
-                && ReferenceEquals(_hideCancellation, cancellation)) HideRevealedCharacter();
+            void HideIfCurrent()
+            {
+                if (ReferenceEquals(_hideCancellation, cancellation)) HideRevealedCharacter();
+            }
+
+            using var ending = lifetime.Register(HideIfCurrent);
+            try { await scope.DelayAsync(TimeSpan.FromMilliseconds(1500), cancellation.Token); }
+            finally { HideIfCurrent(); }
         }, "SecureTextField.HideLastTyped");
+        _presenter?.RefreshDisplay();
     }
 
     private void HideRevealedCharacter()

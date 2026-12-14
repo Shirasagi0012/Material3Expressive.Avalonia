@@ -14,6 +14,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
@@ -465,6 +466,40 @@ public sealed class SecureTextObfuscationTests
         scene.Field.TextObfuscationMode = mode;
         scene.Field.RevealPassword = true;
         scene.Type("a"); scene.Type("b"); Assert.Equal(display, scene.Display);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit(bool preedit)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        TextInputMethodClient? client = null;
+        if (preedit)
+        {
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            client = request.Client!;
+            client.SetPreeditText("a");
+        }
+        else scene.Type("a");
+        Assert.Equal("a", scene.Display);
+        var scope = AnimationScope.Get(field);
+        var ending = scope.Diagnostics.EndAsync();
+        var atEnd = scene.Display;
+        await ending;
+        Assert.Equal("•", atEnd);
+        Assert.Equal("•", scene.Display);
+        Assert.True(field.IsFocused);
+        client?.SetPreeditText(null);
+        scene.Type("b");
+        Assert.NotSame(scope, AnimationScope.Get(field));
+        var prefix = preedit ? "" : "•";
+        scene.Advance(1499);
+        Assert.Equal(prefix + "b", scene.Display);
+        scene.Advance(1);
+        Assert.Equal(prefix + "•", scene.Display);
     }
 
     [AvaloniaFact]
