@@ -175,7 +175,9 @@ host.TransitionSpec = scope =>
 
 ### ContentKeySelector：按键判定"是否同一内容"
 
-默认用内容本身做相等键。当值变化但**不希望**触发过渡（如同一实体的属性更新）时，让选择器返回相同的键——新值会在原槽位原地更新，无过渡；反之值相等却想强制过渡时返回不同的键（取自 `AnimatedContentTest.cs` 的 `Keyed` 用例）：
+未指定选择器时用内容本身做相等键。本轮授权修复了 `contentKey` 返回空值的情况。原来用空合并操作符处理默认值，使返回 `null` 的两个对象仍然创建不同槽位。固定版 `AnimatedContent.kt` 直接比较两个可空键，所以选择器显式返回的 `null` 也代表一个相同的键。依赖原回退规则的调用方可写 `value => (value as Control)?.Tag ?? value`。日期控件给内容设置了显示模式标签，不受影响。
+
+当值变化但**不希望**触发过渡（如同一实体的属性更新）时，让选择器返回相同的键——新值会在原槽位原地更新，无过渡；反之值相等却想强制过渡时返回不同的键（取自 `AnimatedContentTest.cs` 的 `Keyed` 用例）：
 
 ```csharp
 private sealed record Keyed(int Id, int Width);

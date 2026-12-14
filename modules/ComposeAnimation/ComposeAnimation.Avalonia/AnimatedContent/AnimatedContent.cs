@@ -401,7 +401,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         else
         {
             if (!ReferenceEquals(_currentlyVisible[id].State, target))
-                _currentlyVisible[id].ReplaceState(target, KeyOf(target));
+                _currentlyVisible[id].ReplaceState(target);
             // Crossfade keeps its remembered visible-list order when reversing to a
             // still-present key. AnimatedContent instead puts the incoming target last.
             if (this is not Crossfade && id != _currentlyVisible.Count - 1)
@@ -429,9 +429,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             throw new InvalidOperationException("A Control cannot be presented in two AnimatedContent slots.");
 
         var parent = _connection!.Transition;
-        var slot = new ContentSlot(this, state, KeyOf(state));
+        var slot = new ContentSlot(this, state);
         var mapper = new EnterExitStateMapper<object?>(parent, s => KeysEqual(s, slot.State));
-        slot.Mapper = mapper;
         var child = parent.CreateChildTransition(mapper.Map, "EnterExit");
         slot.AttachScope(new AnimatedVisibilityScope(child));
         slot.FrozenTemplate = ContentTemplate;
@@ -513,13 +512,12 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     internal bool KeysEqual(object? a, object? b)
         => EqualityComparer<object?>.Default.Equals(KeyOf(a), KeyOf(b));
 
-    private object? KeyOf(object? state) => ContentKeySelector?.Invoke(state) ?? state;
+    private object? KeyOf(object? state) => ContentKeySelector is { } selector ? selector(state) : state;
 
     internal ContentSlot? SlotFor(object? state)
     {
-        foreach (var slot in _currentlyVisible)
-            if (KeysEqual(slot.State, state)) return slot;
-        return null;
+        var index = IndexOfKey(state);
+        return index < 0 ? null : _currentlyVisible[index];
     }
 
     private int IndexOfKey(object? state)

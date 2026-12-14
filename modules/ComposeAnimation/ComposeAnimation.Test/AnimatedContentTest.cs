@@ -571,6 +571,26 @@ public class AnimatedContentTest
     }
 
     [Fact]
+    public Task ContentKey_NullResultAlsoReusesTheSameSlot() => OnUi(() =>
+    {
+        var first = new Border { Width = 100, Height = 80 };
+        var replacement = new Border { Width = 60, Height = 24 };
+        var host = Host(first);
+        host.ContentKeySelector = state => (state as Control)?.Tag;
+        using var f = new Fixture(host);
+        f.Finish();
+        var scope = host.TargetScope;
+        host.Content = replacement;
+        f.Layout();
+        var slot = Assert.Single(Slots(host));
+        Assert.Same(scope, host.TargetScope);
+        Assert.Same(replacement, slot.State);
+        Assert.Equal(60, host.DesiredSize.Width);
+        Assert.Null(first.Parent);
+        Assert.True(host.IsIdle);
+    });
+
+    [Fact]
     public Task ContentKey_SameKey_SnapsSize_NoParentSegment() => OnUi(() =>
     {
         var host = Host(new Keyed(1, 100));
