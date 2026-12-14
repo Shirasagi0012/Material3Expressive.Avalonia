@@ -27,6 +27,27 @@ internal sealed partial class TimeEntryController
     private readonly TimeSelectorButton?[] _inputSelectors = new TimeSelectorButton?[2];
     private readonly TextBlock?[] _supportingLabels = new TextBlock?[2];
     private readonly InputDraft[] _drafts = [new(), new()];
+    private Panel? _inputPeriodHost;
+
+    private MaterialTokenKey<double> InputFieldHeight => !Vibrant ? Comp.TimeInput.TimeFieldContainerHeight
+        : _togglePresenter is null ? Comp.TimeInput.VibrantTimeFieldContainerHeight : Comp.TimeInput.VibrantTimeFieldWithToggleContainerHeight;
+
+    private void UpdateInputPeriods(Panel host)
+    {
+        // TimeInputImpl remembers the editors, interaction sources and focus requesters.
+        // Only the period controls enter or leave when the format changes.
+        if (Is24Hour)
+        {
+            if (host is TimeSideControlLayout)
+            {
+                foreach (var button in _periods)
+                    if (button is not null) host.Children.Remove(button);
+            }
+            else if (_periods[0]?.Parent is TimePeriodGroup group) host.Children.Remove(group);
+            Array.Clear(_periods);
+        }
+        else AddPeriods(host, InputFieldHeight);
+    }
 
     // The state shares numeric drafts across modes. Original digits and selection
     // belong to this editor and survive a layout rebuild or a change to the other field.
@@ -35,10 +56,12 @@ internal sealed partial class TimeEntryController
         internal string? Text;
         internal int Number;
         internal (int Start, int End) Selection;
+        internal (bool Is24Hour, bool IsPm)? PendingEdit;
         internal bool IsValid = true;
 
         internal void ResetText(int display)
         {
+            PendingEdit = null;
             var text = DateTimeStrings.FormatNumber(display, 2);
             if (Text == text) return;
             Text = text;
@@ -49,6 +72,7 @@ internal sealed partial class TimeEntryController
     private void BuildInputColumn(StackPanel column, int index, MaterialTokenKey<double> width, MaterialTokenKey<double> fieldHeight)
     {
         var draft = _drafts[index];
+        draft.PendingEdit = null;
         // Fill the editor viewport and center the text within it. Centering a narrow
         // presenter instead loses its layout offset to SmoothScroll's composition translation.
         var field = new TextBox {
@@ -69,11 +93,18 @@ internal sealed partial class TimeEntryController
             Converter = new TimeInputCaretBrushConverter()
         });
         field.GotFocus += (_, _) => Select((TimeSelection)index);
+        // TextChanging is synchronous. TextChanged is posted after the caret moves
+        // and several changes (e.g. clear + insert) may share one final buffer.
+        field.TextChanging += (_, _) =>
+        {
+            if (_fields[index] == field && !_updating)
+                draft.PendingEdit = (Is24Hour, IsPm);
+        };
         field.TextChanged += (_, _) => InputChanged(field, index);
         field.PropertyChanged += (_, e) => {
             // TimeInputTransformation needs the selection from before the edit.
             // Keep the previous range until a replacement is accepted.
-            if (!_updating && field.Text == draft.Text
+            if (!_updating && _fields[index] == field && draft.PendingEdit is null && field.Text == draft.Text
                 && (e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty))
                 draft.Selection = (field.SelectionStart, field.SelectionEnd);
         };
@@ -139,6 +170,7 @@ internal sealed partial class TimeEntryController
             draft.Number = index == 0 ? Value.Hour : Value.Minute;
             draft.IsValid = true;
         }
+        if (draft.PendingEdit is not null) return;
 
         box.Text = draft.Text;
         box.SelectionStart = Math.Min(draft.Selection.Start, box.Text?.Length ?? 0);
@@ -167,13 +199,16 @@ internal sealed partial class TimeEntryController
 
     private void InputChanged(TextBox field, int index)
     {
-        // A 12/24-hour or template switch can replace the field before its
-        // posted TextChanged event is delivered.
+        // A State or template replacement can detach the original editor before
+        // its posted TextChanged event is delivered.
         if (_updating || _fields[index] != field) return;
         var draft = _drafts[index];
+        if (draft.PendingEdit is not { } edit) return;
+        draft.PendingEdit = null;
         string text = field.Text ?? "";
         string old = draft.Text ?? "";
-        if (text == old) return;
+        // TextFieldState.commitEditAsUser transforms replacements even if the
+        // final digits match the original; their meaning may now be different.
         var originalSelectionLength = Math.Abs(draft.Selection.End - draft.Selection.Start);
         var hasInsertedText = text.Length > old.Length - originalSelectionLength;
         // TimeInputTransformation checks every character before removing the old
@@ -198,13 +233,17 @@ internal sealed partial class TimeEntryController
         {
             if (index == 0)
             {
-                int hour = Is24Hour ? number : (number == 12 ? 0 : number) + (IsPm ? 12 : 0);
+                int hour = edit.Is24Hour ? number : (number == 12 ? 0 : number) + (edit.IsPm ? 12 : 0);
                 draft.Number = hour;
+                var accepted = TimePickerState.IsValidHour(hour, edit.Is24Hour, edit.IsPm);
+                draft.IsValid = accepted;
+                if (_state is { } state) state.SetHourInput(hour, edit.Is24Hour, edit.IsPm);
+                else if (accepted) SetHour(hour);
+                // The edit controls committing and auto-advance. The error label
+                // reflects the current format, which can change before delivery.
                 draft.IsValid = TimePickerState.IsValidHour(hour, Is24Hour, IsPm);
-                if (_state is { } state) state.HourInput = hour;
-                else if (draft.IsValid) SetHour(hour);
-                if (draft.IsValid && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
-                     || (!Is24Hour && number is >= 2 and <= 9 && hasInsertedText)))
+                if (accepted && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
+                     || (!edit.Is24Hour && number is >= 2 and <= 9 && hasInsertedText)))
                 {
                     Select(TimeSelection.Minute);
                     _fields[1]?.Focus();

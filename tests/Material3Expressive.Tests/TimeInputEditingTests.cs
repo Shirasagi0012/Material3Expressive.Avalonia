@@ -88,15 +88,17 @@ public sealed class TimeInputEditingTests
             peer.SetValue("x"); Flush(window);
             Assert.Equal("۴5", minute.Text);
             peer.SetValue("٧٥"); Flush(window);
+            AssertMinuteError();
             minute.SelectionStart = 0; minute.SelectionEnd = 1;
             CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(next);
             picker.SelectedTime = new(5, 45); Flush(window);
             Assert.Equal("٧٥", minute.Text);
             Assert.Equal((0, 1), (minute.SelectionStart, minute.SelectionEnd));
-            Assert.Equal(DateTimeStrings.Get("TimePickerMinuteError"), MaterialTextField.GetErrorMessage(minute));
+            AssertMinuteError();
             Assert.False(picker.IsInputValid);
             Assert.Equal(originalName, AutomationProperties.GetName(minute));
             picker.Selection = TimeSelection.Hour; Flush(window);
+            AssertMinuteError();
             Assert.Equal(updatedHour, Editor(picker).Text);
             Assert.Equal(DateTimeStrings.Get("TimePickerHourTextField"), AutomationProperties.GetName(Editor(picker)));
             picker.SelectedTime = new(5, 8); Flush(window);
@@ -104,6 +106,14 @@ public sealed class TimeInputEditingTests
             Assert.Equal(updatedMinute, Editor(picker).Text);
             Assert.Equal(DateTimeStrings.Get("TimePickerMinuteTextField"), AutomationProperties.GetName(Editor(picker)));
             Assert.True(picker.IsInputValid);
+
+            void AssertMinuteError()
+            {
+                var label = Assert.Single(picker.GetVisualDescendants().OfType<TextBlock>(), t =>
+                    t.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite);
+                Assert.Equal(DateTimeStrings.Get("TimePickerMinuteError"), MaterialTextField.GetErrorMessage(minute));
+                Assert.Equal(MaterialTextField.GetErrorMessage(minute), label.Text);
+            }
         }
         finally
         {

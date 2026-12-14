@@ -54,8 +54,14 @@ public sealed class TimePickerState : INotifyPropertyChanged
     public int HourInput
     {
         get => _hourInput;
-        set => SetTime(IsValidHour(value, Is24Hour, IsPm) ? new TimeOnly(value, Minute) : SelectedTime, value, MinuteInput);
+        set => SetHourInput(value, Is24Hour, IsPm);
     }
+
+    // A posted native edit can predate a change in clock format. Commit using the
+    // rules in effect when it was entered; the validity getters use the live format.
+    internal void SetHourInput(int value, bool is24Hour, bool isPm) =>
+        SetTime(IsValidHour(value, is24Hour, isPm) ? new TimeOnly(value, Minute) : SelectedTime, value, MinuteInput);
+
     /// <summary>Gets or sets the minute draft. A value outside 0 to 59 is retained while the committed minute stays valid.</summary>
     public int MinuteInput
     {

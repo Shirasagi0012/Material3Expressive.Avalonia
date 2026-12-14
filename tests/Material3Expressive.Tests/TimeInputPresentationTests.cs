@@ -18,6 +18,28 @@ namespace Material3Expressive.Tests;
 
 public sealed class TimeInputPresentationTests
 {
+    [AvaloniaFact]
+    public void VibrantFocusBorderFadesFromTransparentBlack()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimeInput { Variant = TimePickerVariant.Vibrant };
+        picker.Resources[Tokens.MaterialTokens.Sys.Color.Primary] = Colors.Black;
+        var window = Show(picker);
+        try
+        {
+            var editor = Part<TextBox>(picker, "HourInput");
+            var outline = editor.GetVisualDescendants().OfType<TextFieldDecoration>().Single()
+                .GetVisualDescendants().OfType<SurfaceOutline>().Single();
+            clock.SendFrame(TimeSpan.Zero);
+            clock.SendFrame(TimeSpan.FromMilliseconds(16));
+            clock.SendFrame(TimeSpan.FromMilliseconds(32));
+            var color = Assert.IsAssignableFrom<ISolidColorBrush>(outline.BorderBrush).Color;
+            Assert.InRange(color.A, (byte)1, (byte)254);
+            Assert.Equal(Color.FromArgb(color.A, 0, 0, 0), color);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("zh-CN", "小时值必须介于 1 到 12 间")]
     [InlineData("pt-PT", "A hora tem de ser 1-12")]

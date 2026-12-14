@@ -126,6 +126,13 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             Update();
             if (kind == TimeEntryKind.Input) FocusSelectedInput();
         }
+        else if (property == TimePicker.Is24HourProperty && _inputPeriodHost is { } host)
+        {
+            var hour = _drafts[0];
+            hour.IsValid = TimePickerState.IsValidHour(hour.Number, Is24Hour, IsPm);
+            UpdateInputPeriods(host);
+            Update();
+        }
         else if (property == TimePicker.VariantProperty
               || property == TimePicker.LayoutProperty
               || property == TimePicker.Is24HourProperty
@@ -153,23 +160,30 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
         }
         finally { _reflectingState = false; }
 
+        // A new State still replaces the editors, so queued TextChanged events cannot write
+        // through to it. Changing the format of the current State retains both editors.
+        var periodHost = !replaced && formatChanged ? _inputPeriodHost : null;
+
         for (var i = 0; i < 2; i++)
         {
             var number = i == 0 ? state.HourInput : state.MinuteInput;
             var valid = i == 0 ? state.IsHourInputValid : state.IsMinuteInputValid;
             var draft = _drafts[i];
-            if (!_input && (replaced || draft.Number != number || draft.IsValid != valid || i == 0 && formatChanged))
+            var refreshDisplay = periodHost is null && (draft.IsValid != valid || i == 0 && formatChanged);
+            if (!_input && (replaced || draft.Number != number || refreshDisplay))
                 draft.ResetText(i == 0 && valid ? HourForDisplay : number);
             draft.Number = number;
             draft.IsValid = valid;
         }
 
-        if (formatChanged && _body is not null) Build();
-        else
+        if (periodHost is not null) UpdateInputPeriods(periodHost);
+        else if (formatChanged && _body is not null)
         {
-            Update();
-            if (kind == TimeEntryKind.Input && selectionChanged) FocusSelectedInput();
+            Build();
+            return;
         }
+        Update();
+        if (kind == TimeEntryKind.Input && selectionChanged) FocusSelectedInput();
     }
 
     internal void Select(TimeSelection selection) => owner.SetCurrentValue(TimePicker.SelectionProperty, selection);
@@ -185,8 +199,10 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
         else owner.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(Value.Hour, minute));
     }
 
-    private void SelectPeriod(int period)
+    private void SelectPeriod(TimePeriodButton button, int period)
     {
+        // An automation client may hold a peer for an earlier period group.
+        if (Is24Hour || _periods[period] != button) return;
         if (_drafts[0].IsValid && IsPm != (period == 1)) SetHour(Value.Hour % 12 + period * 12);
     }
 
@@ -248,9 +264,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             } : null;
             MaterialTokenKey<double> fieldHeight = kind switch {
                 TimeEntryKind.Scroll => hasToggle ? Comp.TimeScroll.TimeFieldWithToggleContainerHeight : Comp.TimeScroll.TimeFieldContainerHeight,
-                TimeEntryKind.Input => Vibrant
-                    ? hasToggle ? Comp.TimeInput.VibrantTimeFieldWithToggleContainerHeight : Comp.TimeInput.VibrantTimeFieldContainerHeight
-                    : Comp.TimeInput.TimeFieldContainerHeight,
+                TimeEntryKind.Input => InputFieldHeight,
                 _ => Vibrant
                     ? hasToggle ? Comp.TimePicker.VibrantTimeSelectorWithToggleContainerHeight : Comp.TimePicker.VibrantTimeSelectorContainerHeight
                     : Comp.TimePicker.TimeSelectorContainerHeight
@@ -355,71 +369,21 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             }
 
             display.Children.Add(numbers);
+            Panel periodHost = display;
             if (sideControls)
             {
                 var side = new TimeSideControlLayout { VerticalAlignment = VerticalAlignment.Top };
                 BindDimension(side, Control.HeightProperty, Comp.TimePicker.SideControlHeight);
                 BindDimension(side, TimeSideControlLayout.TapTargetSizeProperty, Comp.TimePicker.SideControlTargetSize);
                 BindDimension(side, TimeSideControlLayout.ButtonSizeProperty, Comp.TimePicker.SideControlButtonSize);
-                if (!Is24Hour)
-                    for (int i = 0; i < 2; i++)
-                    {
-                        int period = i;
-                        var button = new TimePeriodButton {
-                            Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
-                            MinWidth = 0, Padding = new Thickness(4, 0)
-                        };
-                        button.Classes.Add("side-control");
-                        button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
-                        button.Click += (_, _) => SelectPeriod(period);
-                        _periods[i] = button;
-                        side.Children.Add(button);
-                    }
+                periodHost = side;
                 _togglePresenter!.HorizontalContentAlignment = HorizontalAlignment.Center;
                 _togglePresenter.VerticalContentAlignment = VerticalAlignment.Center;
                 side.Children.Add(_togglePresenter);
                 display.Children.Add(side);
             }
-            else if (!Is24Hour)
-            {
-                var periods = new TimePeriodGroup {
-                    Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical,
-                    FlowDirection = FlowDirection.LeftToRight // HorizontalPeriodToggle uses absolute place(), including RTL.
-                };
-                MaterialTokenKey<double> periodWidth = _horizontal ? Comp.TimePicker.PeriodSelectorHorizontalContainerWidth : kind switch {
-                    TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorContainerWidth,
-                    TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantPeriodSelectorContainerWidth : Comp.TimeInput.PeriodSelectorContainerWidth,
-                    _ => Vibrant ? Comp.TimePicker.VibrantPeriodSelectorVerticalContainerWidth : Comp.TimePicker.PeriodSelectorVerticalContainerWidth
-                };
-                MaterialTokenKey<double> periodHeight = _horizontal
-                    ? Vibrant ? Comp.TimePicker.VibrantPeriodSelectorHorizontalContainerHeight : Comp.TimePicker.PeriodSelectorHorizontalContainerHeight
-                    : fieldHeight;
-                MaterialTokenKey<double> periodSpacing = kind switch {
-                    TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorSpacing,
-                    TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantPeriodSelectorSpacing : Comp.TimeInput.PeriodSelectorSpacing,
-                    _ => Vibrant ? _horizontal ? Comp.TimePicker.VibrantPeriodSelectorHorizontalSpacing : Comp.TimePicker.VibrantPeriodSelectorVerticalSpacing : Comp.TimePicker.PeriodSelectorSpacing
-                };
-                BindDimension(periods, Control.WidthProperty, periodWidth);
-                BindDimension(periods, Control.HeightProperty, periodHeight);
-                BindDimension(periods, StackPanel.SpacingProperty, periodSpacing);
-                for (int i = 0; i < 2; i++)
-                {
-                    int period = i;
-                    var button = new TimePeriodButton {
-                        Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
-                        Padding = new Thickness(0), MinWidth = 0
-                    };
-                    BindDimension(button, Control.HeightProperty, x => _horizontal ? x[0] : (x[0] - x[1]) / 2, periodHeight, periodSpacing);
-                    BindDimension(button, Control.WidthProperty, x => _horizontal ? (x[0] - x[1]) / 2 : x[0], periodWidth, periodSpacing);
-                    button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
-                    button.Click += (_, _) => SelectPeriod(period);
-                    if (kind == TimeEntryKind.Dial) button.GotFocus += (_, _) => _clock?.SetDialFocusable(false);
-                    _periods[i] = button;
-                    periods.Children.Add(button);
-                }
-
-                display.Children.Add(periods);
-            }
+            if (kind == TimeEntryKind.Input) _inputPeriodHost = periodHost;
+            if (!Is24Hour) AddPeriods(periodHost, fieldHeight);
 
             if (!sideControls && _togglePresenter is not null) display.Children.Add(_togglePresenter);
             main.Children.Add(display);
@@ -443,6 +407,66 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
 
         Update();
         if (kind == TimeEntryKind.Input) FocusSelectedInput();
+    }
+
+    private void AddPeriods(Panel host, MaterialTokenKey<double> fieldHeight)
+    {
+        if (host is TimeSideControlLayout side)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                int period = i;
+                var button = new TimePeriodButton {
+                    Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
+                    MinWidth = 0, Padding = new Thickness(4, 0)
+                };
+                button.Classes.Add("side-control");
+                button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
+                button.Click += (_, _) => SelectPeriod(button, period);
+                _periods[i] = button;
+                side.Children.Insert(i, button);
+            }
+            return;
+        }
+
+        var periods = new TimePeriodGroup {
+            Orientation = _horizontal ? Orientation.Horizontal : Orientation.Vertical,
+            FlowDirection = FlowDirection.LeftToRight // HorizontalPeriodToggle uses absolute place(), including RTL.
+        };
+        MaterialTokenKey<double> periodWidth = _horizontal ? Comp.TimePicker.PeriodSelectorHorizontalContainerWidth : kind switch {
+            TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorContainerWidth,
+            TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantPeriodSelectorContainerWidth : Comp.TimeInput.PeriodSelectorContainerWidth,
+            _ => Vibrant ? Comp.TimePicker.VibrantPeriodSelectorVerticalContainerWidth : Comp.TimePicker.PeriodSelectorVerticalContainerWidth
+        };
+        MaterialTokenKey<double> periodHeight = _horizontal
+            ? Vibrant ? Comp.TimePicker.VibrantPeriodSelectorHorizontalContainerHeight : Comp.TimePicker.PeriodSelectorHorizontalContainerHeight
+            : fieldHeight;
+        MaterialTokenKey<double> periodSpacing = kind switch {
+            TimeEntryKind.Scroll => Comp.TimeScroll.PeriodSelectorSpacing,
+            TimeEntryKind.Input => Vibrant ? Comp.TimeInput.VibrantPeriodSelectorSpacing : Comp.TimeInput.PeriodSelectorSpacing,
+            _ => Vibrant ? _horizontal ? Comp.TimePicker.VibrantPeriodSelectorHorizontalSpacing : Comp.TimePicker.VibrantPeriodSelectorVerticalSpacing : Comp.TimePicker.PeriodSelectorSpacing
+        };
+        BindDimension(periods, Control.WidthProperty, periodWidth);
+        BindDimension(periods, Control.HeightProperty, periodHeight);
+        BindDimension(periods, StackPanel.SpacingProperty, periodSpacing);
+        for (int i = 0; i < 2; i++)
+        {
+            int period = i;
+            var button = new TimePeriodButton {
+                Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM"),
+                Padding = new Thickness(0), MinWidth = 0
+            };
+            BindDimension(button, Control.HeightProperty, x => _horizontal ? x[0] : (x[0] - x[1]) / 2, periodHeight, periodSpacing);
+            BindDimension(button, Control.WidthProperty, x => _horizontal ? (x[0] - x[1]) / 2 : x[0], periodWidth, periodSpacing);
+            button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialTimePeriodTheme"));
+            button.Click += (_, _) => SelectPeriod(button, period);
+            if (kind == TimeEntryKind.Dial) button.GotFocus += (_, _) => _clock?.SetDialFocusable(false);
+            _periods[i] = button;
+            periods.Children.Add(button);
+        }
+
+        // The numbers come first, followed by the period group and any mode toggle.
+        host.Children.Insert(1, periods);
     }
 
     private void Update(bool syncInputs = false)

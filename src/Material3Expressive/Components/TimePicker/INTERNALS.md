@@ -105,7 +105,14 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 `SupportingText` 按 Standard / Vibrant 与合法性显示，保留 7dp 上间距和至少两行；有效提示排除内容自动化，错误为 polite live region。
 24 小时错误文案补入现有本地化表，逐语言取自固定 Core 提交；不改既有翻译。原生 TextBox 的 IME、撤销栈及光标绘制仍由 Avalonia 承载。
 
-当新的绑定状态切换 12/24 小时格式时，输入框会重建。已退出的小时或分钟框仍可能投递 TextChanged，只允许当前编辑框回写对应分量。UIA 输入旧小时后立即切换状态的回归检查了新绑定收到的每次通知和值。
+固定 `TimeInputImpl` 用 `rememberTextFieldState` 保留编辑器，`TimePickerTextField` 的焦点请求以 selection 为键。
+在原控件或同一份共享状态上切换时制时，只增删时段按钮，按现有绝对小时重新校验，不重置数字、选区、焦点和描边动画。
+未选中的选择器按新时制显示。替换整个 `State` 仍会重建编辑器，旧框的延迟事件和选区变化、已移除的时段按钮都不能回写新状态。
+
+Avalonia 的 `TextChanging` 同步记录编辑时的时制和时段，`TextChanged` 则在光标定位后处理最终文本。
+按编辑时的规则提交和判断自动推进，按当前规则显示错误。清空后重新输入相同数字仍算一次编辑，程序同步文本不触发提交。
+Vibrant 轮廓的未聚焦色对应 `defaultVibrantTimeInputColors` 的 `Color.Transparent`（#00000000）。
+透明端点的 RGB 参与颜色插值，Avalonia 命名的 Transparent（#00FFFFFF）会使中间帧变亮。
 光标画笔按上游保留 Primary 色（包括错误态）及上下各 10% 的透明区，动态跟随消费位置的颜色资源；原生文本布局和闪烁时钟没有替换。
 普通/输入数字选择器通过内部 `TimeSelectorButton` 提供 RadioButton role 与受控 SelectionItem，Select 走同一个原生 Invoke 路径，不另写时间值。
 
@@ -192,8 +199,12 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 小时和分钟的初值、未激活字段的按钮以及应用更新的分量使用当前格式区域的数字。固定桌面 Core 的 toLocalString(minDigits = 2) 调用 NumberFormat.getIntegerInstance。两位指整数部分，由共享状态提供的波斯语无效分钟 -1 的按钮包含方向标记、负号和 ۰۱。用户直接输入负号会被拒绝。输入接受不同文字系统的十进制数字；无效替换恢复原文及选区。物理按键从两位小时末尾推进到分钟仍按上游的 ASCII 键码判定。
 
+`TimeInputClockFormatTests` 覆盖直接绑定、共享状态、同一轮输入与切换、焦点动画、旧选区及过期自动化对象。
 `time-input-presentation` 在打开的 ar-EG / fa-IR 编辑器内切换区域并编辑混合数字、拒绝字母、更新外部绑定。未变更的无效草稿和选区保留。
 
 钟面刻度使用同一整数格式器，省略前导零。刻度按钮的自动化名称从固定 Core 的 TimePickerHourSuffix、TimePicker24HourSuffix 和 TimePickerMinuteSuffix 取得。桌面参考的说明参数直接使用整数的字符串形式，例如埃及阿拉伯语的可见数字为 ١٢，而朗读说明为 ‏12 ساعة。
 
-固定 Core 的字段选择按钮提供选择操作和数值说明。原生按钮分别用 UIA Name 和 ItemStatus 表达，应用可覆盖两者。重新选中编辑器会刷新名称并保留草稿及选区。切换区域前已显示错误时，Core 可继续显示原语言，本地在字段状态更新时使用当前语言；`time-input-presentation` 的区域切换用例分别记录错误文本、有效性和编辑器名称。
+固定 Core 的字段选择按钮提供选择操作和数值说明。原生按钮分别用 UIA Name 和 ItemStatus 表达，应用可覆盖两者。重新选中编辑器会刷新名称并保留草稿及选区。
+JVM 的 `Locale.current` 变化不会自动触发重组，切换区域前已显示的错误可保留原语言。这里在字段更新时让可见提示与 `ErrorMessage` 同步读取当前 UI 语言。
+在 Linux 的 `digits.ar-eg` 中，分钟错误框宽 96 DIP，主字体为 Roboto。阿拉伯字母回退到 Segoe UI 时单行需约 96.075 DIP，
+原生排版换为两行，Core 为一行。两端都保留 32 DIP 的两行下限。换行和区域切换后的文案分别核对，不改列宽或缩小字号。
