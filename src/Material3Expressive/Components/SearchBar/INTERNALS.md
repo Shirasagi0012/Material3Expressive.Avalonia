@@ -227,3 +227,9 @@ Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产�
 过去只提供固定可聚焦弹层。Core CanvasLayersComposeScene 与 PopupProperties 区分键盘归属、外部指针消费和返回处理。固定两仓 DockedSearchBarLayoutImpl 在内容中另设 BackHandler。保持原默认；显式关闭 IsPopupFocusable 后，ModalPresenter 退出键盘循环，允许外层对话框继续保持焦点。未消费的 Escape 仍交给最上层的停靠搜索。恢复默认值可回到原键盘归属。全屏 Dialog 不读取该停靠选项。
 
 `popup-focus` 的普通与间隙两个双端场景分别把五次按键分给页面三次、弹层两次，再验证 Escape 收起。SearchDismissalPolicyTests 另验页面按钮穿透、强制拦截、输入框主动聚焦、外层 Dialog 和已处理的 Escape。
+
+### 全屏安全区（本轮授权）
+
+过去假定桌面没有系统边距，沿用了页面的消费值。固定 Core 的 BasicEdgeToEdgeDialog.skiko.kt 同时关闭 Dialog 自带的 systemBars 和 ime 避让，在独立场景中把布局交给 FullScreenSearchBarLayout。SearchBarDefaults.fullScreenWindowInsets 使用 safeDrawing，Core 的 PlatformWindowInsets 对 systemBars、displayCutout、ime 逐边取最大值。Avalonia 的 SafeAreaPadding 提供平台安全区，InputPane 补充键盘遮挡。窗口观察与停靠搜索共用，PaddingScope 单独从零开始，并处理本层声明的消费。布局只读 UnconsumedInsets。
+
+以 full-screen-search-bar.static.parent-consumption 为依据，页面消费 (4,8,6,10)、弹层显式边距 (12,20,24,16) 时，Core 输入位置为 (12,28)，原断言 (8,20) 仅在弹层自身消费时成立。两种位置及超额消费都保留回归。动态 safe-drawing 另验键盘收起与系统栏变化。显式属性值（含零）优先级高于主题，清除后重新跟随。迁移及兼容设置见[用法](README.md)。

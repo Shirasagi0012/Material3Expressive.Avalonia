@@ -50,7 +50,7 @@ public sealed class ExpandedSearchBarCases
     {
         var c = writer.Metadata.ReadConfig<ExpandedSearchBarConfig>();
         await using var host = new AvaloniaHost(writer, c.HostWidth, c.HostHeight);
-        if (c.Action == "system-bars")
+        if (c.Action is "system-bars" or "safe-drawing")
         {
             MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(18.25, 24.75, 21.25, 12));
             MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new Thickness(0, 0, 0, 225));
@@ -124,6 +124,8 @@ public sealed class ExpandedSearchBarCases
         bar.TonalElevation = popup.TonalElevation = c.TonalElevation;
         bar.ShadowElevation = popup.ShadowElevation = c.ShadowElevation;
         var root = new Grid { FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        if (c.Action is "parent-consumption" or "safe-drawing")
+            MaterialWindowInsets.SetConsumeInsets(root, new Thickness(4, 8, 6, 10));
         // Core's surrounding Box has LocalContentColor's Black default (it is not a Surface).
         // A themed Avalonia Window supplies OnSurface; make the fixture's ambient scope explicit.
         root.SetValue(Avalonia.Controls.Documents.TextElement.ForegroundProperty, Brushes.Black);
@@ -208,6 +210,15 @@ public sealed class ExpandedSearchBarCases
             Change(65000, "root-again", () => Send());
             Change(81000, "escape", () => Send(Key.Escape));
             At(96000, 800000);
+            return;
+        }
+        if (c.Action == "parent-consumption") return;
+        if (c.Action == "safe-drawing")
+        {
+            Change(1000, "hide-keyboard", () => MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, default(Thickness)));
+            At(16000);
+            Change(17000, "change-bars", () => MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(29, 17, 45, 31)));
+            At(32000);
             return;
         }
         if (c.Action == "system-bars")

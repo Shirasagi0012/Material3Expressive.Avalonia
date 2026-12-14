@@ -48,11 +48,11 @@ public class ExpandedDockedSearchBar : ContentControl
     }
     public static readonly StyledProperty<bool> UsePlatformInsetsProperty =
         DropdownMenuPopup.UsePlatformInsetsProperty.AddOwner<ExpandedDockedSearchBar>();
-    /// <summary>Respect system bars for docked popups. Full-screen search uses its own WindowInsets.</summary>
+    /// <summary>Respect system bars for docked popups and the default full-screen WindowInsets.</summary>
     public bool UsePlatformInsets { get => GetValue(UsePlatformInsetsProperty); set => SetValue(UsePlatformInsetsProperty, value); }
     public static readonly StyledProperty<bool> UseSoftwareKeyboardInsetProperty =
         Dialog.UseSoftwareKeyboardInsetProperty.AddOwner<ExpandedDockedSearchBar>();
-    /// <summary>Reserve keyboard space outside the docked surface, independently of Popup's system bars.</summary>
+    /// <summary>Reserve keyboard space outside the docked surface or inside the default full-screen safe area.</summary>
     public bool UseSoftwareKeyboardInset { get => GetValue(UseSoftwareKeyboardInsetProperty); set => SetValue(UseSoftwareKeyboardInsetProperty, value); }
     public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty =
         DropdownMenuPopup.UsePlatformDefaultWidthProperty.AddOwner<ExpandedDockedSearchBar>();
@@ -200,9 +200,10 @@ public class ExpandedDockedSearchBar : ContentControl
         _placementCommit = null;
         _usePlatformInsets = UsePlatformInsets;
         _useKeyboardInset = UseSoftwareKeyboardInset;
+        ApplyInsets();
+        if (this is ExpandedFullScreenSearchBar) return;
         var focusable = IsPopupFocusable;
         _presenter!.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? focusable);
-        ApplyInsets();
         if (_presenter.CapturesFocus == focusable) return;
         if (focusable && _presenter.IsPresented) RetainAnchorFocus();
         _presenter.SetFocusCapture(focusable);
@@ -210,12 +211,19 @@ public class ExpandedDockedSearchBar : ContentControl
         else if (_presenter.IsFocused) FocusInput();
     }
 
-    private void ApplyInsets()
+    private void ApplyInsets() => ApplyInsets(_insets, _usePlatformInsets, _useKeyboardInset);
+
+    internal virtual void ApplyInsets(PlatformWindowInsets? source, bool useBars, bool useKeyboard)
     {
+        if (source is null)
+        {
+            MaterialWindowInsets.SetSceneInsets(this, null);
+            return;
+        }
         // Popup.skiko.kt reserves system bars on the layer. SearchBar.kt
         // separately applies imePadding to the outside of its Surface.
-        var bars = _insets!.Read(_usePlatformInsets);
-        var keyboard = _insets.Read(usePlatformInsets: false, useSoftwareKeyboardInset: _useKeyboardInset);
+        var bars = source.Read(useBars);
+        var keyboard = source.Read(usePlatformInsets: false, useSoftwareKeyboardInset: useKeyboard);
         _presenter!.SetInsets(bars);
         if (_keyboardPadding is not null)
             _keyboardPadding.Padding = FlowDirection == FlowDirection.RightToLeft
@@ -292,7 +300,7 @@ public class ExpandedDockedSearchBar : ContentControl
             _placementCommit = null;
             _insets.Dispose();
             _insets = null;
-            MaterialWindowInsets.SetSceneInsets(this, null);
+            ApplyInsets();
         }
         IsPresented = false;
         _input?.UpdateChild(); _results?.UpdateChild();
@@ -312,12 +320,9 @@ public class ExpandedDockedSearchBar : ContentControl
         {
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
-            if (this is not ExpandedFullScreenSearchBar)
-            {
-                _insets = new PlatformWindowInsets(_topLevel, ApplyInsets, observeKeyboard: true);
-                AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
-                ApplyPopupProperties();
-            }
+            _insets = new PlatformWindowInsets(_topLevel, ApplyInsets, observeKeyboard: true);
+            AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
+            ApplyPopupProperties();
             if (_presenter.CapturesFocus) RetainAnchorFocus();
             _presenter.IsVisible = true;
             _presenter.Open(_popup, this, false);

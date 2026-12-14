@@ -736,6 +736,8 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 
 固定 Core 的 Popup.skiko.kt 只读取系统栏。PopupLayout 将锚点转到安全区坐标，候选算法在此计算，最终可选裁剪后平移回客户区，系统栏与输入遮挡层仍按物理方位。之前独立菜单把完整窗口直接交给提供器，在带系统栏的窗口会越界。由 `UsePlatformInsets` 控制，可[恢复原坐标系](../src/Material3Expressive/Components/Menu/README.md)。overlay-insets.menu 两例各 5 帧验证边距变化和键盘独立性。
 
+停靠搜索和全屏搜索也由该观察器提供窗口读数。停靠搜索按 Popup 的规则使用系统栏，独立的 imePadding 另计。全屏搜索直接消耗 safeDrawing，窗口外的页面消费不跨越独立场景。两种结果由各自组件布局使用，同一平台输入不能在基础层统一相加或取最大值。[搜索验证和迁移依据](../src/Material3Expressive/Components/SearchBar/INTERNALS.md#全屏安全区本轮授权)
+
 ## 69. 窗口返回与可选连续预览（本轮授权）
 
 固定 AndroidX 的 AndroidDialog.android.kt 通过始终注册的回调等待应用决定关闭，源码明确排除了系统接管的预测动画。固定 Core 的 Dialog.skiko.kt 与 Popup.skiko.kt 使用 OnBackClickEventHandler。Avalonia 12.1.5 的 TopLevel 把系统完成、平台快捷键和 XButton1Down 转成 BackRequested，没有连续输入。

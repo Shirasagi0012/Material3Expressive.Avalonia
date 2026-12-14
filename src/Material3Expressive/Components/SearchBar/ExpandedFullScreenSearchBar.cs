@@ -22,7 +22,7 @@ public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar
         DismissReason.Back => DismissOnBack,
         _ => base.AllowsDismissal(reason),
     };
-    /// <summary>Physical left/top/right/bottom insets, excluding any already consumed by ancestors.</summary>
+    /// <summary>Physical left/top/right/bottom insets inside the dialog. Set zero to draw edge to edge.</summary>
     public static readonly StyledProperty<Thickness> WindowInsetsProperty =
         AvaloniaProperty.Register<ExpandedFullScreenSearchBar, Thickness>(nameof(WindowInsets));
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
@@ -34,11 +34,21 @@ public class ExpandedFullScreenSearchBar : ExpandedDockedSearchBar
         _layout = e.NameScope.Find<FullScreenSearchBarLayout>("PART_Layout");
         base.OnApplyTemplate(e);
     }
+    internal override void ApplyInsets(PlatformWindowInsets? source, bool useBars, bool useKeyboard)
+    {
+        // BasicEdgeToEdgeDialog creates a new scene and leaves all padding
+        // to FullScreenSearchBarLayout. A page's consumption stops there.
+        MaterialWindowInsets.SetSceneInsets(this, source is null ? null : default(Thickness));
+        SetValue(FullScreenSearchBarLayout.SafeDrawingProperty, source?.Read(useBars, useKeyboard) ?? default);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WindowInsetsProperty || change.Property == CornerRadiusProperty || change.Property == ShapeProperty ||
-            change.Property == MaterialWindowInsets.ConsumedPaddingProperty || change.Property == FlowDirectionProperty)
+        if (change.Property == WindowInsetsProperty || change.Property == IsPresentedProperty)
+            SetValue(MaterialWindowInsets.AppliedInsetsProperty, IsPresented ? WindowInsets : default);
+        if (change.Property == CornerRadiusProperty || change.Property == ShapeProperty ||
+            change.Property == MaterialWindowInsets.UnconsumedInsetsProperty || change.Property == FlowDirectionProperty)
             _layout?.InvalidateMeasure();
     }
 }

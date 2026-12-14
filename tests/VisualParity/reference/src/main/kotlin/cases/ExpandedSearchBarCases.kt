@@ -39,12 +39,14 @@ class ExpandedSearchBarCases {
     @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<ExpandedSearchBarConfig>()
         val empty=PlatformContext.Empty()
-        var bars by mutableStateOf(if (c.action == "system-bars") PlatformInsets(left=73, top=99, right=85, bottom=48) else PlatformInsets.Zero)
+        val withInsets = c.action == "system-bars" || c.action == "safe-drawing"
+        var keyboard by mutableStateOf(if (withInsets) PlatformInsets(bottom=900) else PlatformInsets.Zero)
+        var bars by mutableStateOf(if (withInsets) PlatformInsets(left=73, top=99, right=85, bottom=48) else PlatformInsets.Zero)
         var usePlatformInsets by mutableStateOf(true)
         val context=object:PlatformContext by empty {
             override val windowInsets = object : PlatformWindowInsets {
                 override val systemBars get() = bars
-                override val ime = if (c.action == "system-bars") PlatformInsets(bottom=900) else PlatformInsets.Zero
+                override val ime get() = keyboard
             }
             override val windowInfo=object:WindowInfo by empty.windowInfo {
                 override val containerSize=IntSize(c.hostWidth*ComposeHost.RenderScale,c.hostHeight*ComposeHost.RenderScale)
@@ -113,7 +115,17 @@ class ExpandedSearchBarCases {
                             val colors=if(c.custom)SearchBarDefaults.colors(containerColor=Color.Yellow,dividerColor=Color.Red)else SearchBarDefaults.colors()
                             val popupProperties=PopupProperties(focusable=focusable,usePlatformInsets=usePlatformInsets,consumePointerInputOutside=consumeOutside,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             val dialogProperties=DialogProperties(dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
-                            Box(Modifier.fillMaxSize().background(Color.White)) {
+                            val page = Modifier.fillMaxSize().background(Color.White)
+                            val parent = if (c.action == "parent-consumption" || c.action == "safe-drawing")
+                                page.consumeWindowInsets(WindowInsets(left=4.dp, top=8.dp, right=6.dp, bottom=10.dp)) else page
+                            val fullScreenInsets: @Composable () -> WindowInsets = {
+                                when {
+                                    c.insets -> WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)
+                                    c.action == "safe-drawing" -> SearchBarDefaults.fullScreenWindowInsets
+                                    else -> WindowInsets(0)
+                                }
+                            }
+                            Box(parent) {
                                 if (c.action == "outside-consumption" || c.action == "outside-wheel")
                                     Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { presses++ }
                                         .onPointerEvent(PointerEventType.Release) { releases++ }
@@ -122,7 +134,7 @@ class ExpandedSearchBarCases {
                                 @Composable fun ContainedPopup() = ExpandedFullScreenContainedSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=dialogProperties,
                                     collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=if(c.custom)colors else SearchBarDefaults.containedColors(state),
-                                    windowInsets={if(c.insets)WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)else WindowInsets(0)},
+                                    windowInsets=fullScreenInsets,
                                     tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
                                     Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
                                 }
@@ -142,7 +154,7 @@ class ExpandedSearchBarCases {
                                 } else if(c.fullScreen) ExpandedFullScreenSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=dialogProperties,
                                     collapsedShape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
-                                    windowInsets={if(c.insets)WindowInsets(left=12.dp,top=20.dp,right=24.dp,bottom=16.dp)else WindowInsets(0)},
+                                    windowInsets=fullScreenInsets,
                                     tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp) {
                                     Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
                                 } else if(c.gap) ExpandedDockedSearchBarWithGap(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
@@ -214,6 +226,14 @@ class ExpandedSearchBarCases {
                     change(65000, "root-again") { send(Key.A) }
                     change(81000, "escape") { send(Key.Escape) }
                     at(96000, 800000)
+                    return
+                }
+                if (c.action == "parent-consumption") return
+                if (c.action == "safe-drawing") {
+                    change(1000, "hide-keyboard") { keyboard = PlatformInsets.Zero }
+                    at(16000)
+                    change(17000, "change-bars") { bars = PlatformInsets(left=116, top=68, right=180, bottom=124) }
+                    at(32000)
                     return
                 }
                 if (c.action == "system-bars") {

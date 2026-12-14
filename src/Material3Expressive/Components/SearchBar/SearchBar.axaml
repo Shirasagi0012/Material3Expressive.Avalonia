@@ -190,7 +190,12 @@
     </ControlTheme>
     <ControlTheme x:Key="{x:Type m3:ExpandedFullScreenSearchBar}" TargetType="m3:ExpandedFullScreenSearchBar" BasedOn="{StaticResource {x:Type m3:ExpandedDockedSearchBar}}">
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}}" />
+      <Setter Property="WindowInsets">
+        <MultiBinding Priority="Style" Converter="{x:Static m3:FullScreenSearchBarLayout.DefaultInsets}">
+          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}" />
+          <Binding Path="(m3:FullScreenSearchBarLayout.SafeDrawing)" RelativeSource="{RelativeSource Self}" />
+        </MultiBinding>
+      </Setter>
       <Setter Property="Template"><ControlTemplate>
         <Grid Name="PART_Root">
           <m3:SearchBarPopupPresenter Name="PART_Presentation" IsVisible="False">
@@ -242,7 +247,6 @@
     <ControlTheme x:Key="{x:Type m3:ExpandedFullScreenContainedSearchBar}" TargetType="m3:ExpandedFullScreenContainedSearchBar" BasedOn="{StaticResource {x:Type m3:ExpandedFullScreenSearchBar}}">
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ContainedContainerColor}}" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}}" />
       <Setter Property="Template"><ControlTemplate>
         <Grid Name="PART_Root">
           <m3:SearchBarPopupPresenter Name="PART_Presentation" IsVisible="False">

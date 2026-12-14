@@ -83,18 +83,71 @@ public class FullScreenSearchBarTests
     }
 
     [AvaloniaFact]
-    public void AncestorInsetConsumptionIsExcludedAndRemainingInsetsReachNestedContent()
+    public void OnlyConsumptionInsideTheDialogSceneIsExcludedAndRemainingInsetsReachNestedContent()
     {
         var (_, popup, root) = Create(new SearchBarState(SearchBarValue.Expanded));
         popup.WindowInsets = new(12, 20, 24, 16);
         MaterialWindowInsets.SetConsumePadding(root, new(4, 8, 6, 10));
         var window = Show(root);
         var input = (Control)popup.InputField!;
+        // full-screen-search-bar.static.parent-consumption on pinned Core
+        // measures (12, 28), not the page-relative (8, 20).
+        Assert.Equal(new Point(12, 28), input.TranslatePoint(default, window));
+        MaterialWindowInsets.SetConsumePadding(popup, new(4, 8, 6, 10)); Flush(window);
         Assert.Equal(new Point(8, 20), input.TranslatePoint(default, window));
         Assert.Equal(new Thickness(12, 20, 24, 16), ((Control)popup.Content!).GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
         MaterialWindowInsets.SetConsumePadding(root, new(20, 30, 30, 30)); Flush(window);
+        Assert.Equal(new Point(8, 20), input.TranslatePoint(default, window));
+        MaterialWindowInsets.SetConsumePadding(popup, new(20, 30, 30, 30)); Flush(window);
         Assert.Equal(new Point(0, 8), input.TranslatePoint(default, window));
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SafeDrawingFollowsWindowUntilAnExplicitValueOrThemeReplacesIt(bool contained)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new SearchBarState(SearchBarValue.Expanded);
+        var (_, popup, root) = Create(state, contained);
+        var window = Show(root);
+        try
+        {
+            var token = Tokens.MaterialTokens.Comp.SearchBar.FullScreenWindowInsets;
+            MaterialWindowInsets.SetSystemBarsOverride(window, new(17, 24, 12, 42));
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new(0, 0, 0, 220));
+            var child = (Control)popup.Content!;
+            void Expect(Thickness insets)
+            {
+                Flush(window);
+                Assert.Equal(insets, popup.WindowInsets);
+                Assert.Equal(insets, child.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+                Assert.Equal(new Point(insets.Left + (contained ? 8 : 0), insets.Top + (contained ? 4 : 8)),
+                    ((Control)popup.InputField!).TranslatePoint(default, window));
+            }
+            Expect(new(17, 24, 12, 220));
+            popup.WindowInsets = default;
+            MaterialWindowInsets.SetSystemBarsOverride(window, new(12, 19, 25, 14));
+            Expect(default);
+            popup.Resources[token] = new Thickness(5);
+            popup.ClearValue(ExpandedFullScreenSearchBar.WindowInsetsProperty);
+            Expect(new(5));
+            popup.Resources.Remove(token);
+            Expect(new(12, 19, 25, 220));
+            clock.SendFrame(TimeSpan.Zero);
+            popup.UseSoftwareKeyboardInset = false;
+            clock.SendFrame(TimeSpan.FromMilliseconds(16));
+            Expect(new(12, 19, 25, 14));
+            await state.SnapToAsync(0);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new(10));
+            Flush(window);
+            Assert.False(popup.IsPresented);
+            Assert.Equal(default, popup.WindowInsets);
+            await state.SnapToAsync(1);
+            Expect(new(10));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
