@@ -42,6 +42,14 @@ public class ExpandedDockedSearchBar : ContentControl
         get => GetValue(ConsumePointerInputOutsideProperty);
         set => SetValue(ConsumePointerInputOutsideProperty, value);
     }
+    public static readonly StyledProperty<bool> UsePlatformInsetsProperty =
+        DropdownMenuPopup.UsePlatformInsetsProperty.AddOwner<ExpandedDockedSearchBar>();
+    /// <summary>Respect system bars for docked popups. Full-screen search uses its own WindowInsets.</summary>
+    public bool UsePlatformInsets { get => GetValue(UsePlatformInsetsProperty); set => SetValue(UsePlatformInsetsProperty, value); }
+    public static readonly StyledProperty<bool> UseSoftwareKeyboardInsetProperty =
+        Dialog.UseSoftwareKeyboardInsetProperty.AddOwner<ExpandedDockedSearchBar>();
+    /// <summary>Reserve keyboard space outside the docked surface, independently of Popup's system bars.</summary>
+    public bool UseSoftwareKeyboardInset { get => GetValue(UseSoftwareKeyboardInsetProperty); set => SetValue(UseSoftwareKeyboardInsetProperty, value); }
     public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty =
         DropdownMenuPopup.UsePlatformDefaultWidthProperty.AddOwner<ExpandedDockedSearchBar>();
     /// <summary>Limits a docked popup to the desktop width selected for the window's shortest side.</summary>
@@ -72,7 +80,10 @@ public class ExpandedDockedSearchBar : ContentControl
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
     private bool _isPresented;
-    private bool _placementPending;
+    private IDisposable? _placementCommit;
+    private Border? _keyboardPadding;
+    private PlatformWindowInsets? _insets;
+    private bool _usePlatformInsets, _useKeyboardInset;
     private CancellationTokenSource? _presentationLifetime;
     private readonly Popup _popup = new() { ShouldUseOverlayLayer = true, WindowManagerAddShadowHint = false };
     private Grid? _root;
@@ -85,7 +96,7 @@ public class ExpandedDockedSearchBar : ContentControl
     private TopLevel? _topLevel;
     private SearchBarInputField? _retainedInput;
     internal Control? Presentation => _surface;
-    internal Control? PresentationLayout => _layout;
+    internal Control? PresentationLayout => (Control?)_keyboardPadding ?? _layout;
 
     static ExpandedDockedSearchBar()
     {
@@ -121,6 +132,7 @@ public class ExpandedDockedSearchBar : ContentControl
         _root = e.NameScope.Find<Grid>("PART_Root");
         _presenter = e.NameScope.Find<SearchBarPopupPresenter>("PART_Presentation");
         _presenter?.SetScrimButton(e.NameScope.Find<SearchBarScrimButton>("PART_Scrim"), e.NameScope.Find<SearchBarPopupPositioner>("PART_Positioner"));
+        _keyboardPadding = e.NameScope.Find<Border>("PART_KeyboardPadding");
         _layout = e.NameScope.Find<ExpandedSearchBarLayout>("PART_Layout");
         _input = e.NameScope.Find<ContentPresenter>("PART_InputField");
         _results = e.NameScope.Find<ContentPresenter>("PART_ContentPresenter");
@@ -157,22 +169,11 @@ public class ExpandedDockedSearchBar : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty || change.Property == ConsumePointerInputOutsideProperty)
-            && this is not ExpandedFullScreenSearchBar
-            && _presentationLifetime is { } lifetime && !_placementPending)
-        {
-            // PopupProperties are read in composition. Coalesce changes until the next frame.
-            _placementPending = true;
-            var scope = AnimationScope.Get(this);
-            _ = scope.Launch(async _ =>
-            {
-                if (await scope.WaitForNextFrameAsync(lifetime.Token) && ReferenceEquals(lifetime, _presentationLifetime))
-                {
-                    _placementPending = false;
-                    _presenter?.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? true);
-                }
-            }, "Search popup placement");
-        }
+        if ((change.Property == ClippingEnabledProperty || change.Property == UsePlatformDefaultWidthProperty ||
+             change.Property == ConsumePointerInputOutsideProperty || change.Property == UsePlatformInsetsProperty ||
+             change.Property == UseSoftwareKeyboardInsetProperty) && _insets is not null)
+            _placementCommit ??= AnimationScope.Get(this).ScheduleFrameCommit(ApplyPopupProperties);
+        if (change.Property == FlowDirectionProperty && _insets is not null) ApplyInsets();
         if (change.Property == InputFieldProperty)
         {
             if (change.OldValue is ILogical old) LogicalChildren.Remove(old);
@@ -183,6 +184,35 @@ public class ExpandedDockedSearchBar : ContentControl
             DetachState(); _presenter?.Close(true); AttachState();
         }
     }
+    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
+    {
+        if (_placementCommit is null || e.NewScope is not { } scope) return;
+        _placementCommit.Dispose();
+        _placementCommit = scope.ScheduleFrameCommit(ApplyPopupProperties);
+    }
+
+    private void ApplyPopupProperties()
+    {
+        _placementCommit = null;
+        _usePlatformInsets = UsePlatformInsets;
+        _useKeyboardInset = UseSoftwareKeyboardInset;
+        _presenter!.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? true);
+        ApplyInsets();
+    }
+
+    private void ApplyInsets()
+    {
+        // Popup.skiko.kt reserves system bars on the layer. SearchBar.kt
+        // separately applies imePadding to the outside of its Surface.
+        var bars = _insets!.Read(_usePlatformInsets);
+        var keyboard = _insets.Read(usePlatformInsets: false, useSoftwareKeyboardInset: _useKeyboardInset);
+        _presenter!.SetInsets(bars);
+        if (_keyboardPadding is not null)
+            _keyboardPadding.Padding = FlowDirection == FlowDirection.RightToLeft
+                ? new Thickness(keyboard.Right, keyboard.Top, keyboard.Left, keyboard.Bottom) : keyboard;
+        MaterialWindowInsets.SetSceneInsets(this, bars + keyboard);
+    }
+
     private void AttachState()
     {
         _activeState = State;
@@ -246,7 +276,15 @@ public class ExpandedDockedSearchBar : ContentControl
         _retainedInput?.ClearValue(TextFieldThemeDefaults.RetainPopupFocusProperty);
         _retainedInput = null;
         var lifetime = _presentationLifetime; _presentationLifetime = null;
-        _placementPending = false;
+        if (_insets is not null)
+        {
+            AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
+            _placementCommit?.Dispose();
+            _placementCommit = null;
+            _insets.Dispose();
+            _insets = null;
+            MaterialWindowInsets.SetSceneInsets(this, null);
+        }
         IsPresented = false;
         _input?.UpdateChild(); _results?.UpdateChild();
         // Upstream dismissal is launched from the popup composition. Reaching the .02
@@ -270,7 +308,12 @@ public class ExpandedDockedSearchBar : ContentControl
             }
             _presentationLifetime = new CancellationTokenSource();
             IsPresented = true;
-            if (this is not ExpandedFullScreenSearchBar) _presenter.SetPopupConstraints(ClippingEnabled, UsePlatformDefaultWidth, ConsumePointerInputOutside ?? true);
+            if (this is not ExpandedFullScreenSearchBar)
+            {
+                _insets = new PlatformWindowInsets(_topLevel, ApplyInsets, observeKeyboard: true);
+                AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
+                ApplyPopupProperties();
+            }
             _presenter.IsVisible = true;
             _presenter.Open(_popup, this, false);
             // Like FocusRequester, request input focus only on creation, never on later progress updates.

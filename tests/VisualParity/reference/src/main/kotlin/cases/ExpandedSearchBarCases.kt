@@ -36,7 +36,13 @@ class ExpandedSearchBarCases {
     @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<ExpandedSearchBarConfig>()
         val empty=PlatformContext.Empty()
+        var bars by mutableStateOf(if (c.action == "system-bars") PlatformInsets(left=73, top=99, right=85, bottom=48) else PlatformInsets.Zero)
+        var usePlatformInsets by mutableStateOf(true)
         val context=object:PlatformContext by empty {
+            override val windowInsets = object : PlatformWindowInsets {
+                override val systemBars get() = bars
+                override val ime = if (c.action == "system-bars") PlatformInsets(bottom=900) else PlatformInsets.Zero
+            }
             override val windowInfo=object:WindowInfo by empty.windowInfo {
                 override val containerSize=IntSize(c.hostWidth*ComposeHost.RenderScale,c.hostHeight*ComposeHost.RenderScale)
                 override val isWindowFocused=true
@@ -90,7 +96,7 @@ class ExpandedSearchBarCases {
                             val defaultInputShape=if(c.stableShapeDefaults)SearchBarDefaults.inputFieldShape else null
                             val customShape=if(shapeKind!="none")carouselTestShape(shapeKind)else null
                             val colors=if(c.custom)SearchBarDefaults.colors(containerColor=Color.Yellow,dividerColor=Color.Red)else SearchBarDefaults.colors()
-                            val popupProperties=PopupProperties(focusable=true,consumePointerInputOutside=consumeOutside,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
+                            val popupProperties=PopupProperties(focusable=true,usePlatformInsets=usePlatformInsets,consumePointerInputOutside=consumeOutside,clippingEnabled=clippingEnabled,usePlatformDefaultWidth=platformWidth,dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             val dialogProperties=DialogProperties(dismissOnBackPress=dismissOnEscape,dismissOnClickOutside=dismissOnPointerOutside)
                             Box(Modifier.fillMaxSize().background(Color.White)) {
                                 if (c.action == "outside-consumption" || c.action == "outside-wheel")
@@ -177,6 +183,16 @@ class ExpandedSearchBarCases {
                 fun at(vararg times:Long){times.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
                 sample("initial")
                 if(c.action=="none")return
+                if (c.action == "system-bars") {
+                    change(1000, "disable") { usePlatformInsets = false }
+                    at(16000)
+                    change(17000, "restore") {
+                        bars = PlatformInsets(left=116, top=68, right=180, bottom=124)
+                        usePlatformInsets = true
+                    }
+                    at(32000)
+                    return
+                }
                 if (c.action == "outside-wheel") {
                     val pos = Offset(c.hostWidth-4f, c.hostHeight-4f) * ComposeHost.RenderScale.toFloat()
                     change(1000,"wheel") {

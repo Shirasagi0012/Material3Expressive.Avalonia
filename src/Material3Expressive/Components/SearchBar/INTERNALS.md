@@ -74,7 +74,7 @@
 ## 3. 已确认决定与已知差异
 
 `EffectiveInteractionSource` 发布 TextField 模板实际使用的源。状态式输入订阅同一 Release 流，配合窗口 `MaterialInputMode` 区分键盘聚焦和指针展开。换源不重放事件，setter 后同帧投递的新事件可能早于输入订阅。
-- **平台边界**：停靠弹层采用可聚焦模式。任意 PopupProperties 的 focusable、平台 Insets 选项及移动端 IME Insets 仍未接入；收起表面的平台输入拦截见下文。
+- **平台边界**：停靠弹层采用可聚焦模式。系统栏与键盘见下文。触屏设备的系统事件仍需实机验证。
 - **停靠窗口宽度和定位**：普通和间隙变体在下一重组对应帧提交宽度与定位选项。平台宽度复用固定 Core `preferredDialogWidth` 的窗口短边分支；全屏 `BasicEdgeToEdgeDialog` 强制关闭平台限宽。有色遮罩以窗口为 Popup，遮罩先限宽，Box.offset 子内容可画到边界外；无遮罩时以实际面板尺寸和物理锚点逐轴钳制。见 `search-popup-width`、`search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
 - **共享适配**：动画尺寸沿用 ComposeAnimation 的 DIP/double 计算，Compose 的 IntSize 中间帧可能在像素取整上不同；不将检测到的视觉差异登记为新批准的近似。
@@ -209,3 +209,15 @@ RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](http
 或移除占位文字，改变高度 1.5 DIP。Core 在下一帧重组时才更新。为保持输入、命中和编辑状态同步，
 保留即时测量。两端查询及呈现行数一致。整图仍有图标与文本栅格差异，Catalog 使用 Material Symbols，
 Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产品图标以迎合试件。
+
+### 停靠系统栏与 IME（本轮授权）
+
+原来的全窗口布局按桌面零边距实现。固定 Core Popup.skiko.kt 的平台宽度取完整窗口短边，再与系统栏内的可用尺寸相交。
+两仓 ExpandedDockedSearchBarImpl 的提供器原样返回 collapsedBounds.topLeft，平台层随后加回物理左上边距。
+有遮罩时提供器返回零，遮罩内部才执行相对 TopStart 的偏移。两种无遮罩形式共用最外层的测量、裁剪和外部命中边界。
+
+两仓 DockedSearchBarLayoutImpl 在 Surface 外侧追加 imePadding。键盘占位参与最外层夹取，
+不会改变内部最大高度的窗口基数，也不会扩大有色表面。以 225 DIP 键盘和 240 DIP 表面为例，
+原逻辑只测得 240，新版与 Core 的 modifier 同为 465。弹层仅在挂载期间监听系统输入，待提交选项遇 AnimationScope 更换会在新时钟续排。
+`ExpandedDockedSearchBarTests.DockedInsetsArePhysicalAndSurviveAClockReplacement` 覆盖换绑、消费及关闭。
+`search-popup-clipping.insets` 对比 LTR/RTL、可见及透明遮罩、运行时开关与系统栏重设。

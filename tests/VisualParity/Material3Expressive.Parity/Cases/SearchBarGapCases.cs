@@ -38,11 +38,18 @@ public sealed class SearchPopupClippingCases
     {
         foreach (var variant in new[] { "docked", "gap-transparent", "gap-scrim" })
         foreach (var rtl in new[] { false, true })
-        foreach (var clipped in new[] { false, true })
-            yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}.{(clipped ? "enabled" : "disabled")}",
-                "Toggle window-edge placement with the search anchor near the bottom",
+        {
+            yield return new($"insets.{variant}.{(rtl ? "rtl" : "ltr")}",
+                "Safe area and platform constraint during composition",
                 new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", Rtl: rtl,
-                    Action: "toggle-clipping", ClippingEnabled: clipped, AnchorTop: 490));
+                    HostWidth: 640, InputWidth: 610, Action: "system-bars", ClippingEnabled: true,
+                    PlatformWidth: true, AnchorTop: 400));
+            foreach (var clipped in new[] { false, true })
+                yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}.{(clipped ? "enabled" : "disabled")}",
+                    "Toggle window-edge placement with the search anchor near the bottom",
+                    new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", Rtl: rtl,
+                        Action: "toggle-clipping", ClippingEnabled: clipped, AnchorTop: 490));
+        }
     }
 
     [ParityScenario("presentation", Data = nameof(Configurations))]

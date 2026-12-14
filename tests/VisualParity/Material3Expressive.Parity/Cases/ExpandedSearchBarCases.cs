@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
 using ComposeAnimation.Runtime;
 using Avalonia.Animation.Easings;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -47,6 +48,11 @@ public sealed class ExpandedSearchBarCases
     {
         var c = writer.Metadata.ReadConfig<ExpandedSearchBarConfig>();
         await using var host = new AvaloniaHost(writer, c.HostWidth, c.HostHeight);
+        if (c.Action == "system-bars")
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(18.25, 24.75, 21.25, 12));
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new Thickness(0, 0, 0, 225));
+        }
         CaseDefaults.SetThemeColors(host, c.Dark);
         CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline);
         if (c.AppBar) CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.Surface);
@@ -156,7 +162,7 @@ public sealed class ExpandedSearchBarCases
                         definition: "search.visibility.layer-alpha", source: "SearchBar.Opacity")]));
             if (popup.IsPresented)
             {
-                points.Add(new("popup", "expanded-search-bar", "state", AvaloniaMeasurements.Geometry((c.FullScreen ? popup.PresentationLayout : popup.Presentation)!, host.Window).ToArray()));
+                points.Add(new("popup", "expanded-search-bar", "state", AvaloniaMeasurements.Geometry(popup.PresentationLayout!, host.Window).ToArray()));
                 points.Add(new("input", "input-slot", "popup", AvaloniaMeasurements.Geometry(input, host.Window).ToArray()));
                 if (!c.Gap || results.IsAttachedToVisualTree())
                     points.Add(new("results", "results-slot", "popup", AvaloniaMeasurements.Geometry(results, host.Window).ToArray()));
@@ -171,6 +177,18 @@ public sealed class ExpandedSearchBarCases
         void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "system-bars")
+        {
+            Change(1000, "disable", () => popup.UsePlatformInsets = false);
+            At(16000);
+            Change(17000, "restore", () =>
+            {
+                MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(29, 17, 45, 31));
+                popup.UsePlatformInsets = true;
+            });
+            At(32000);
+            return;
+        }
         if (c.Action == "outside-wheel")
         {
             var point = new Point(c.HostWidth - 4, c.HostHeight - 4);
