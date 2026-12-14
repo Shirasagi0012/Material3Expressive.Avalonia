@@ -22,6 +22,18 @@ dotnet run --project examples/Reply/Reply.csproj
 - 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
 
+## 本轮授权的本地身份切换
+
+头像菜单首项显示当前身份，在子菜单中可选择另两个账户。身份和头像对应
+[官方三份样例资料](https://github.com/android/compose-samples/blob/405974aeabd9792f7d06b597e520094978ddd0c2/Reply/app/src/main/java/com/example/reply/data/local/LocalAccountsDataProvider.kt#L27-L57)，
+Personal、Hiking、Work 用于区分本地身份。原示例在所有场景写死相同的头像。
+现在绑定 `ProfileImage`，需要单身份时只保留 `ReplyAccount.All` 首项即可。
+
+每个身份首次使用时独立加载同一套 12 封样例，保留各自的收藏和文件夹。切换时回到收件箱，
+取消旧的操作提示和多选，替换 `SearchBox.EditingState`。只清空搜索框时撤销可以
+恢复上个身份的搜索词。回归见 `AccountMenuIsolatesMailboxStateAndCancelsTheOldUndo`。
+这里不提供真实账户登录。
+
 ## 本轮授权的阅读与附件迁移
 
 原来的详情直接显示固定的七封演示邮件，可能不含所选正文，所有时间都显示为 20 分钟前。
@@ -71,7 +83,6 @@ Trash，在其中点 Move to inbox 恢复原件，点左箭头回到收件箱。
 - ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
 - Compose、Reply、Reply All 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
 - 邮件操作只修改本窗口的内存数据，不读写个人邮件、持久化文件或邮件服务。
-- 尚无账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
 - 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。
 - 本轮授权保留默认尺寸，紧凑布局在本窗口按需加入 `CompactDensityTokenSource`。导航栏条目间距跟随同一 token，邮件和会话卡片共用内边距样式，头像与操作按钮的点击区域不变。取消勾选可恢复默认布局。

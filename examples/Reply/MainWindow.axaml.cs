@@ -11,8 +11,8 @@ namespace Reply;
 
 public partial class MainWindow : Window
 {
-    private readonly ReplyViewModel _viewModel = new();
-
+    private readonly Dictionary<ReplyAccount, ReplyViewModel> _mailboxes = [];
+    private ReplyViewModel Mailbox => (ReplyViewModel)DataContext!;
     private CancellationTokenSource? _moveNotice;
 
     public MainWindow()
@@ -28,20 +28,44 @@ public partial class MainWindow : Window
             else density.Children.Remove(compact);
             Classes.Set("compact", CompactLayout.IsChecked);
         };
-        DataContext = _viewModel;
+        foreach (var account in ReplyAccount.All)
+        {
+            var item = new MenuItem { Header = account.DisplayName, Tag = account };
+            item.Click += (_, _) => SwitchAccount(account);
+            Accounts.Items.Add(item);
+        }
+        SwitchAccount(ReplyAccount.All[0]);
         Closed += (_, _) =>
         {
             _moveNotice?.Cancel();
-            _viewModel.Dispose();
+            foreach (var mailbox in _mailboxes.Values) mailbox.Dispose();
         };
         KeyDown += OnKeyDown;
+    }
+
+    private void SwitchAccount(ReplyAccount account)
+    {
+        if (DataContext is ReplyViewModel current)
+        {
+            if (current.Account == account) return;
+            _moveNotice?.Cancel();
+            Search.IsExpanded = false;
+            current.Navigate(MailFolder.Inbox);
+            // Clearing Text is an undoable edit. Detach the old undo and IME session as well.
+            SearchBox.EditingState = new TextFieldState();
+            MailScroll.Offset = ThreadScroll.Offset = default;
+        }
+        if (!_mailboxes.TryGetValue(account, out var mailbox))
+            _mailboxes.Add(account, mailbox = new ReplyViewModel(account));
+        DataContext = mailbox;
+        foreach (var item in Accounts.Items.OfType<MenuItem>()) item.IsEnabled = !Equals(item.Tag, account);
     }
 
     private void OpenEmail(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: Email email })
         {
-            _viewModel.Open(email);
+            Mailbox.Open(email);
             ThreadScroll.Offset = default;
         }
     }
@@ -50,7 +74,7 @@ public partial class MainWindow : Window
     {
         if (sender is not Control { DataContext: EmailAttachment attachment }) return;
         AttachmentPreview.Title = attachment.Description;
-        PreviewPhoto.Source = _viewModel.LoadImage(attachment.File);
+        PreviewPhoto.Source = Mailbox.LoadImage(attachment.File);
         AttachmentPreview.IsOpen = true;
     }
 
@@ -68,19 +92,19 @@ public partial class MainWindow : Window
     private void ClearSearch(object? sender, RoutedEventArgs e)
     {
         Search.IsExpanded = false;
-        _viewModel.SearchText = "";
+        Mailbox.SearchText = "";
     }
 
     private void OpenSearchResult(object? sender, RoutedEventArgs e)
     {
-        _viewModel.ClearSelection();
+        Mailbox.ClearSelection();
         OpenEmail(sender, e);
         ClearSearch(sender, e);
     }
 
     private void SelectEmail(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: Email email }) _viewModel.ToggleSelection(email);
+        if (sender is Control { DataContext: Email email }) Mailbox.ToggleSelection(email);
         e.Handled = true;
     }
 
@@ -90,25 +114,25 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void ClearSelection(object? sender, RoutedEventArgs e) => _viewModel.ClearSelection();
+    private void ClearSelection(object? sender, RoutedEventArgs e) => Mailbox.ClearSelection();
 
     private void OpenFolder(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { Tag: MailFolder folder }) return;
         Search.IsExpanded = false;
-        _viewModel.Navigate(folder);
+        Mailbox.Navigate(folder);
         MailScroll.Offset = ThreadScroll.Offset = default;
     }
 
     private async void MoveSelection(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { Tag: MailFolder folder } && _viewModel.MoveSelectionTo(folder))
+        if (sender is Control { Tag: MailFolder folder } && Mailbox.MoveSelectionTo(folder))
             await ShowUndoAsync(folder);
     }
 
     private async void MoveOpened(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { Tag: MailFolder folder } && _viewModel.MoveOpenedTo(folder))
+        if (sender is Control { Tag: MailFolder folder } && Mailbox.MoveOpenedTo(folder))
             await ShowUndoAsync(folder);
     }
 
@@ -121,7 +145,7 @@ public partial class MainWindow : Window
         {
             var result = await Messages.State.ShowSnackbarAsync($"Moved to {folder}", "Undo",
                 withDismissAction: true, duration: SnackbarDuration.Long, cancellationToken: notice.Token);
-            if (result == SnackbarResult.ActionPerformed) _viewModel.UndoLastMove();
+            if (result == SnackbarResult.ActionPerformed && !notice.IsCancellationRequested) Mailbox.UndoLastMove();
         }
         catch (OperationCanceledException) when (notice.IsCancellationRequested) { }
         finally
@@ -130,13 +154,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BackToList(object? sender, RoutedEventArgs e) => _viewModel.DetailOpen = false;
+    private void BackToList(object? sender, RoutedEventArgs e) => Mailbox.DetailOpen = false;
 
     private async void SelectDestination(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { DataContext: ReplyDestination destination }) return;
         Search.IsExpanded = false;
-        _viewModel.Navigate(destination);
+        Mailbox.Navigate(destination);
         MailScroll.Offset = ThreadScroll.Offset = default;
         await SetDrawerOpenAsync(false);
     }
@@ -166,7 +190,7 @@ public partial class MainWindow : Window
         if (AttachmentPreview.IsOpen) return;
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            _viewModel.DetailOpen = false;
+            Mailbox.DetailOpen = false;
             ExpandSearch(sender, e);
             SearchBox.SelectAll();
             e.Handled = true;
@@ -175,9 +199,9 @@ public partial class MainWindow : Window
         {
             if (ModalDrawer.State.TargetValue == DrawerValue.Open) _ = SetDrawerOpenAsync(false);
             else if (Search.IsExpanded) return; // Let DockedSearchBar dispatch its window-wide collapse request.
-            else if (_viewModel.HasSelection) _viewModel.ClearSelection();
-            else if (_viewModel.SearchText.Length != 0) _viewModel.SearchText = "";
-            else _viewModel.DetailOpen = false;
+            else if (Mailbox.HasSelection) Mailbox.ClearSelection();
+            else if (Mailbox.SearchText.Length != 0) Mailbox.SearchText = "";
+            else Mailbox.DetailOpen = false;
             e.Handled = true;
         }
     }

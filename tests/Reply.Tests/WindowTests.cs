@@ -181,6 +181,70 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void AccountMenuIsolatesMailboxStateAndCancelsTheOldUndo()
+    {
+        var window = new MainWindow { Width = 960, Height = 720 };
+        try
+        {
+            AnimationScope.SetDurationScale(window, 0);
+            window.Show();
+            var accounts = window.FindControl<MenuItem>("Accounts")!;
+            var choices = accounts.Items.OfType<MenuItem>().ToArray();
+            Assert.Equal(3, choices.Length);
+            Assert.False(choices[0].IsEnabled);
+            var first = Assert.IsType<ReplyViewModel>(window.DataContext);
+            var opened = first.Emails[0];
+            opened.IsStarred = false;
+            var search = window.FindControl<SearchBarInputField>("SearchBox")!;
+            window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+            window.KeyRelease(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+            window.KeyTextInput("Frank");
+            Assert.True(search.CanUndo);
+            Assert.Equal("Frank", first.SearchText);
+            var oldSearch = search.EditingState;
+            first.ToggleSelection(opened);
+            var archive = Assert.Single(window.GetVisualDescendants().OfType<IconButton>(),
+                button => AutomationProperties.GetName(button) == "Archive");
+            archive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var state = window.FindControl<SnackbarHost>("Messages")!.State;
+            var old = Assert.IsAssignableFrom<ISnackbarData>(state.CurrentSnackbarData);
+            first.ToggleSelection(first.Emails[0]);
+            foreach (var choice in choices.Skip(1))
+            {
+                choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Null(state.CurrentSnackbarData);
+                Assert.False(choice.IsEnabled);
+                var other = Assert.IsType<ReplyViewModel>(window.DataContext);
+                Assert.Equal(choice.Header, other.Account.DisplayName);
+                Assert.NotSame(first.ProfileImage, other.ProfileImage);
+                Assert.NotSame(opened, other.Emails[0]);
+                Assert.True(other.Emails[0].IsStarred);
+                Assert.False(other.HasSelection);
+                Assert.Empty(other.SearchText);
+                search.Undo();
+                Assert.Empty(other.SearchText);
+                Assert.False(search.CanUndo);
+                Assert.False(search.CanRedo);
+                Assert.NotSame(oldSearch, search.EditingState);
+                Assert.Equal(12, other.Emails.Count);
+                old.PerformAction();
+                Assert.False(other.UndoLastMove());
+            }
+            choices[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Same(first, window.DataContext);
+            Assert.Equal(11, first.Emails.Count);
+            Assert.False(first.HasSelection);
+            Assert.Empty(first.SearchText);
+            first.Navigate(MailFolder.Archive);
+            Assert.Same(opened, Assert.Single(first.Emails));
+            Assert.False(opened.IsStarred);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ReadingStartsWithTheOpenedMessageAndKeepsOtherFoldersOut()
     {
         var window = new MainWindow { Width = 1000, Height = 720 };

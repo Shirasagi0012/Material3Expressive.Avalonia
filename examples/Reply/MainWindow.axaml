@@ -217,6 +217,8 @@
                         <Button Theme="{StaticResource AvatarButton}" Width="32" Height="32" AutomationProperties.Name="Profile">
                           <Button.Flyout>
                             <MenuFlyout>
+                              <MenuItem x:Name="Accounts" Header="{Binding Account.DisplayName}" />
+                              <Separator />
                               <MenuItem Header="Archive" Tag="{x:Static local:MailFolder.Archive}" Click="OpenFolder" />
                               <MenuItem Header="Trash" Tag="{x:Static local:MailFolder.Trash}" Click="OpenFolder" />
                               <Separator />
@@ -227,7 +229,7 @@
                               <MenuItem x:Name="CompactLayout" Header="Compact layout" ToggleType="CheckBox" />
                             </MenuFlyout>
                           </Button.Flyout>
-                          <Image Source="/Assets/avatar_6.jpg" Stretch="UniformToFill" />
+                          <Image Source="{Binding ProfileImage}" Stretch="UniformToFill" />
                         </Button>
                       </m3:MaterialTextField.TrailingIcon>
                     </m3:SearchBarInputField>

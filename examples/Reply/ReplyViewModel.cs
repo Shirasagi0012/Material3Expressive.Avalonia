@@ -14,8 +14,15 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
     private readonly List<Email> _emails;
     private (MailFolder From, Email[] Messages)? _lastMove;
 
-    public ReplyViewModel()
+    public ReplyAccount Account { get; }
+    public Bitmap ProfileImage { get; }
+
+    public ReplyViewModel() : this(ReplyAccount.All[0]) { }
+
+    internal ReplyViewModel(ReplyAccount account)
     {
+        Account = account;
+        ProfileImage = LoadImage(account.AvatarFile, 128);
         using var stream = AssetLoader.Open(new Uri("avares://Reply/Assets/emails.json"));
         _emails = JsonSerializer.Deserialize<List<Email>>(stream)!;
         foreach (var email in _emails)
