@@ -22,16 +22,22 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@Serializable data class DatePickerConfig(val range:Boolean=false,val input:Boolean=false,val selected:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val culture:String="en-US",val width:Double=400.0,val action:String="none")
+@Serializable data class DatePickerConfig(val range:Boolean=false,val input:Boolean=false,val selected:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val culture:String="en-US",val width:Double=400.0,val action:String="none",val fixedInputs:Boolean=false)
 
 @ParitySuite("date-picker")
 class DatePickerCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer,false)
     @ParityScenario("changes") suspend fun changes(writer:CaptureWriter)=capture(writer,true)
     suspend fun capture(writer:CaptureWriter,dynamic:Boolean) {
-        val c=writer.readConfig<DatePickerConfig>()
-        // Explicit locale avoids JVM-global state leaking between cases.
-        val locale=Locale.forLanguageTag(c.culture)
+        val c = writer.readConfig<DatePickerConfig>()
+        val locale = Locale.forLanguageTag(c.culture)
+        // The state locale controls dates. Ambient locale also controls Material strings.
+        withReferenceLocale(if (c.fixedInputs) locale else null) {
+            capture(writer, dynamic, c, locale)
+        }
+    }
+
+    private suspend fun capture(writer: CaptureWriter, dynamic: Boolean, c: DatePickerConfig, locale: Locale) {
         val start=if(c.selected)1707523200000L else null // 2024-02-10 UTC
         val end=if(c.selected)1708387200000L else null
         val dayKeys = c.action.startsWith("day-")
@@ -53,7 +59,9 @@ class DatePickerCases {
         val d=ComposeHost.RenderScale.toFloat()
         ComposeHost(writer,440,680).use { host ->
             host.mount {
-                MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
+                val typography = if (c.fixedInputs) Typography(fontFamily = remember { CaseDefaults.font(writer) })
+                    else MaterialTheme.typography
+                MaterialTheme(colorScheme = if (c.dark) darkColorScheme() else lightColorScheme(), typography = typography) {
                     CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                             Box(Modifier.width(c.width.toFloat().dp)) {

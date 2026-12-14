@@ -14,7 +14,7 @@ using DatePicker = Material3Expressive.Components.DatePicker;
 
 namespace Material3Expressive.Parity;
 
-public sealed record DatePickerConfig(bool Range=false,bool Input=false,bool Selected=true,bool Dark=false,bool Rtl=false,string Culture="en-US",double Width=400,string Action="none");
+public sealed record DatePickerConfig(bool Range=false,bool Input=false,bool Selected=true,bool Dark=false,bool Rtl=false,string Culture="en-US",double Width=400,string Action="none",bool FixedInputs=false);
 
 [ParitySuite("date-picker")]
 public sealed class DatePickerCases
@@ -250,7 +250,7 @@ public sealed class DateKeyboardCases
             foreach (var action in new[] { "day-next", "day-previous", "day-next-empty", "day-previous-empty",
                          "day-next-end", "day-previous-end", "day-next-takeover" })
                 yield return new($"{action}.{direction}", "Move focus across a calendar boundary",
-                    new(Selected: false, Rtl: rtl, Action: action));
+                    new(Selected: false, Rtl: rtl, Action: action, FixedInputs: true));
         }
     }
     [ParityScenario("keys",Data=nameof(Configurations))]
