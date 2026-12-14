@@ -1,4 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -363,6 +366,48 @@ public class PagerNestedScrollTests
                 : ((DateMonthStrip)calendar).FirstVisibleMonth);
             Assert.Equal([$"host pre {sign * 164}", $"host post {sign * 120} {sign * 44}"], calls);
             Assert.True(MaterialScrollInput.RaisePan(calendar, 6, PanPhase.End, new(default, 140)));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void YearPickerRoutesOnlyTheRemainderPastItsFirstRow(bool nested)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new DateOnly(2024, 2, 1);
+        var picker = new Material3Expressive.Components.DatePicker
+        {
+            MinYear = 2024, MaxYear = 2069, DisplayedMonth = first,
+            Culture = System.Globalization.CultureInfo.GetCultureInfo("en-US")
+        };
+        var host = new Border { Child = picker };
+        var calls = new List<string>();
+        MaterialScrollInput.SetNestedScrollConnection(host, new Trace("host", 5, 20, calls));
+        if (!nested) MaterialScrollInput.SetNestedScrollEnabled(host, false);
+        var window = DialogTests.Show(host, 560);
+        try
+        {
+            var toggle = picker.GetVisualDescendants().OfType<Button>().Single(
+                button => AutomationProperties.GetName(button) == "Switch to selecting a year");
+            Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(toggle)).Invoke();
+            for (var i = 0; i < 40; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Render(window);
+            var years = Assert.Single(picker.GetVisualDescendants().OfType<DatePickerLazyColumn>());
+            Assert.Equal(32, years.Consume(32));
+            Render(window);
+            Assert.Equal(32, years.FirstVisibleOffset);
+            Assert.Empty(calls);
+
+            var cell = years.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Tag, 2027));
+            Assert.True(MaterialScrollInput.RaisePan(cell, 7, PanPhase.Update, new(new(0, -57), 10)));
+            Render(window);
+            Assert.False(years.CanScrollPrevious);
+            if (nested) Assert.Equal(["host pre 57", "host post 32 20"], calls);
+            else Assert.Empty(calls);
+            Assert.Equal(first, picker.DisplayedMonth);
+            Assert.True(MaterialScrollInput.RaisePan(cell, 7, PanPhase.End, new(default, 145)));
         }
         finally { window.Close(); }
     }

@@ -208,7 +208,9 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 年份面板按三列显示，在打开和滚动时按需创建可见行。可用滚轮、触摸拖动或上下方向键浏览整个年份范围。Catalog 的 “Years 1–9999” 可直接试用。
 自定义年份布局资源时，用已有的 `CalendarHorizontalPadding` 设置边距，`SelectionYearContainerWidth/Height` 设置按钮尺寸，
 `YearRowSpacing`（Thickness 的 Bottom）设置行距。原 `YearGridWidth`、`YearGridVerticalMargin`、`YearCellWidth`、`YearCellHeight` 已移除。
-月历与年份面板尚未提供跨组件嵌套滚动协议。
+单日月历、范围月历和年份面板已接入[嵌套滚动](../../Foundation/Input/README.md#嵌套滚动)。
+父级可接收同一笔手势到达边缘时的余量。若应用已另行转发滚动，可在外层设置
+`MaterialScrollInput.SetNestedScrollEnabled(parent, false)` 关闭默认交接。直接更改显示月份不会触发协议。
 视觉比较允许真实日期文字，但文字或像素不一致不代表已经接受为正确外观。维护说明见 [INTERNALS.md](INTERNALS.md)。
 
 ### 月历宽度与标题迁移

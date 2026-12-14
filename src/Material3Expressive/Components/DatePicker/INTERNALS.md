@@ -101,6 +101,14 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 不在视觉或辅助技术树中添加哨兵；从外进入与日期方向键保留原生搜索。`DateRangeKeyboardTests` 覆盖有/无模式按钮与 RTL，
 `date-range-keyboard` 调用真实键盘及固定 Core 日期焦点语义。
 
+### 年份和月份的嵌套滚动（本轮授权）
+
+单日月历走横向 DateMonthStrip。范围月历与三列年份选择共用纵向 DatePickerLazyColumn。
+从年份按钮开始的平移也由祖先参与，方向及预消费由 [输入层](../../Foundation/Input/README.md#嵌套滚动) 负责。
+[PagerNestedScrollTests](../../../../tests/Material3Expressive.Tests/PagerNestedScrollTests.cs) 从真实年份格子派发 57 px，
+外层预消费 5 px，年份退到起点用掉 32 px，外层收到 20 px，显示月份不变。禁用嵌套时无外层回调。
+这项检查覆盖单笔输入越过边缘。Core 两端的 TrackpadScrollingLogic 对持续手势中已到边界且无法滚动的后续增量会跳过发送，仍接收结束信号。
+
 ## 尚未实现或未验证
 
 - 本轮授权保留桌面日历按需实现。固定 Core 的 `PrefetchScheduler.skiko.kt` 委托给
