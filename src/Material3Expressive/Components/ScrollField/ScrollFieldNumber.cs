@@ -40,6 +40,7 @@ public sealed class ScrollFieldNumber : TextBlock
         : IsSelected ? DisabledSelectedContentColor : DisabledUnselectedContentColor;
     private AnimatedState<float>? _selection;
     private AnimatedState<Color>? _color;
+    internal float? ActiveSelectionFraction => _selection is { IsRunning: true } selection ? selection.Value : null;
     private readonly List<IDisposable?> _bindings = [];
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

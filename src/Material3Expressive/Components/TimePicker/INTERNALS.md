@@ -83,9 +83,15 @@ AndroidX 与固定 Core 的 TimeScrollImpl 四个 LaunchedEffect 顺序相同；
 拖动拒绝低优先级定位；小时程序定位会终止可中断的惯性，分钟惯性仍继续。程序定位到当前时间不安排冗余回写。
 12 小时字段选项 0..11 映射显示 1..12；写回时 `(option + 1) % 12` 再加当前时段。
 数字列始终 LTR，外层时段沿用容器方向。字段名称与目标页的本地化小时/分钟后缀通过既有自动化接口提供。
-卸载和重建取消待提交同步，重新挂载从当前时间同步；可见页面的两条 AfterFrame AnimatedState 由 ScrollFieldNumber 管理。
+同帧回到原选项会撤销中途排队的写入。每列独立取消前一次定位，包括等待首次放置的请求。
+卸载、换状态和重建同样取消待提交的同步。重新挂载对应 `rememberScrollFieldState` 的初始选项，
+从当前时间计算，旧页面不能覆盖共享状态。
 
-双端 `time-scroll.dynamic.detach` 在卸载和重挂请求当刻能读到不同的挂载状态。`time-scroll.dynamic.reverse` 从 9 点反向回到 8 点时，96 和 160 ms 采样的数字字号和颜色存在差异，320 ms 起结构化读数再次一致。反向动画仍需独立核对，字重的离散切换沿用 [ScrollField 的既有决定](../ScrollField/INTERNALS.md#3-已确认决定与已知差异)。
+可见页面的字号与颜色分别由 `ScrollFieldNumber` 的两条 AfterFrame AnimatedState 管理。
+固定 `PagerState.scrollToPage` 会强制重测。若本帧采样使选中数字的动画进度变化，定位可在同一帧提交新目标，
+旧数字先完成本批采样。首次采样进度未变、正在滚动或有待回写选项时沿用原帧末流程。
+`time-scroll.dynamic.reverse` 与 `reverse-both` 分别验证单列和两列同时反向。过渡期字重保留
+[离散角色切换](../ScrollField/INTERNALS.md#3-已确认决定与已知差异)。
 
 迁移：公开 `SelectedTime`、`Is24Hour`、尺寸 Token 和具名 `PART_HourScroll` / `PART_MinuteScroll` 保留。
 内部模板的 `TimeScrollPanel`、`DateTimePickerPanel.time-scroll > ListBoxItem` 与 `.time-scroll-surface` 已移除；
@@ -163,7 +169,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/136d
 - `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
 - `time-picker-side-control` 中模板移除/恢复和时段释放的状态提交帧仍有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度和字段基线仍需对照。
 - `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
-- `time-scroll` 的反向中间帧和卸载/恢复可有字号、颜色或状态提交差异。数字和冒号排版、`scroll-field-touch` 的首次按压波纹亦有图像差异。过渡期字重使用 `ScrollFieldNumber` 已确认的离散角色策略，见 [ScrollField](../ScrollField/INTERNALS.md)。`time-scroll-input` 的 RTL 复核需使用声明顺序读取小时并取得稳定的 Core Pager 捕获；参考端曾在重测时重入，未取得整族视觉结论。
+- `time-scroll.dynamic.detach` 和 `detach-shared` 的卸载、重挂请求当刻可见挂载状态不同。Avalonia 立即更新视觉树，Core 在下一帧重组。单侧不存在的节点保留未比较。数字和冒号排版、`scroll-field-touch` 的首次按压波纹仍有图像差异。
 
 ## 验证入口
 
@@ -183,7 +189,7 @@ Expressive/Standard motion、连续拖动、tap 中断和字段往返。新用�
 `TimeScrollTests` 检查初始 12/24 小时时间、页面复用、循环边界、反向、排版/颜色/形状/高度资源变化、配置缺失和卸载后的属性贡献恢复；还遍历全部 60 分钟的正反向滚动及不同 ItemHeight 下的程序更新，检查不同页面高度下同步不回写过期时间。另覆盖真实键盘、手势优先级、12 小时跨 12 点、卸载与重新附着。
 双端入口：`./tests/VisualParity/parity.ps1 self-test --family time-scroll`；案例文件为 `TimeScrollCases.cs` / `.kt`。
 
-`time-scroll-input` 对小时和分钟分别重放快慢释放、拖动中外部赋值、滚轮、键盘和相邻项点击，包括 RTL 的 12 小时循环。`ClockPointerTests` 的时段用例另覆盖按压、选中形变和重复点击。
+`time-scroll-input` 对小时和分钟分别重放快慢释放、拖动中外部赋值、滚轮、键盘和相邻项点击，包括 RTL 的 12 小时循环。Linux x64 下 14 例共 252 个采样点，时间、目标页和字段几何均相等，整图仍有差异。小时与分钟按声明顺序辨认。`ClockPointerTests` 的时段用例另覆盖按压、选中形变和重复点击。
 
 复现入口：
 

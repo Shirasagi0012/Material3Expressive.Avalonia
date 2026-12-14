@@ -16,7 +16,8 @@ namespace Material3Expressive.Components;
 internal sealed partial class TimeEntryController
 {
     private readonly IDisposable?[] _scrollToTime = new IDisposable?[2];
-    private readonly IDisposable?[] _timeToScroll = new IDisposable?[2];
+    private readonly (IDisposable? Commit, CancellationTokenSource? Request)[] _timeToScroll =
+        new (IDisposable?, CancellationTokenSource?)[2];
 
     private int ScrollOption(int index) => index == 0 ? Is24Hour ? Value.Hour : HourForDisplay - 1 : Value.Minute;
 
@@ -46,10 +47,11 @@ internal sealed partial class TimeEntryController
             if (change.Property != ScrollFieldState.SelectedOptionProperty
                 || _fields[index] != field || !owner.IsAttachedToVisualTree()) return;
             var selected = index == 0 ? HourFromOption(state.SelectedOption, clock24) : state.SelectedOption;
-            // A programmatic scroll to the current time has no write to perform.
-            // Do not retain an obsolete echo until the following frame.
-            if (selected == (index == 0 ? Value.Hour : Value.Minute)) return;
+            // Coalesce a whole frame, including a return to the original page.
+            // Otherwise its obsolete write can overwrite a later external edit.
             _scrollToTime[index]?.Dispose();
+            _scrollToTime[index] = null;
+            if (selected == (index == 0 ? Value.Hour : Value.Minute)) return;
             // LaunchedEffect(selectedOption): publish at the composition boundary,
             // not while Pager is updating its page and offset together.
             _scrollToTime[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
@@ -67,27 +69,60 @@ internal sealed partial class TimeEntryController
         for (var i = 0; i < 2; i++)
         {
             _scrollToTime[i]?.Dispose(); _scrollToTime[i] = null;
-            _timeToScroll[i]?.Dispose(); _timeToScroll[i] = null;
+            CancelTimeToScroll(i);
         }
+    }
+
+    private void CancelTimeToScroll(int index)
+    {
+        // ScrollToOptionAsync may still be waiting for first placement after
+        // the commit. Even a detach and reattach in the same scope ends it.
+        var (commit, request) = _timeToScroll[index];
+        _timeToScroll[index] = default;
+        commit?.Dispose();
+        request?.Cancel();
+        request?.Dispose();
     }
 
     private void QueueTimeToScroll(int index, bool initial = false)
     {
-        if (_fields[index] is not ScrollField { State: { } state } || !owner.IsAttachedToVisualTree()) return;
-        _timeToScroll[index]?.Dispose();
-        _timeToScroll[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
-            _timeToScroll[index] = null;
+        if (_fields[index] is not ScrollField { State: { } state } field || !owner.IsAttachedToVisualTree()) return;
+        CancelTimeToScroll(index);
+        var scope = AnimationScope.Get(owner);
+        var request = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
+        var token = request.Token;
+        var commit = scope.ScheduleFrameCommit(Commit);
+        _timeToScroll[index] = (commit, request);
+        if (initial || _scrollToTime[index] is not null || state.IsScrollInProgress || state.SelectedOption == ScrollOption(index)) return;
+
+        // PagerState.scrollToPage forces remeasurement. If the current page's
+        // selection fraction changed in this frame, the column can consume its
+        // new target in the same batch. The unchanged first sample still waits.
+        var selected = field.GetVisualDescendants().OfType<ScrollFieldNumber>().FirstOrDefault(number => number.IsSelected);
+        if (selected?.ActiveSelectionFraction is not { } fraction) return;
+        _ = scope.Launch(async _ => {
+            if (!await scope.WaitForNextFrameAsync(token) || _timeToScroll[index].Commit != commit ||
+                _scrollToTime[index] is not null || state.IsScrollInProgress) return;
+            if (!selected.IsAttachedToVisualTree() || !selected.IsSelected || selected.ActiveSelectionFraction == fraction) return;
+            commit.Dispose();
+            Commit();
+        });
+
+        void Commit()
+        {
+            _timeToScroll[index].Commit = null;
+            var option = ScrollOption(index);
             if (initial && _state is { } shared)
             {
-                // The selectedOption effect also runs on first composition.
-                if (index == 0) shared.Hour = HourFromOption(state.SelectedOption, Is24Hour);
-                else shared.Minute = state.SelectedOption;
+                // On re-entry rememberScrollFieldState starts at the current time.
+                // Publish that option, even when the retained field still has its old page.
+                if (index == 0) shared.Hour = HourFromOption(option, Is24Hour);
+                else shared.Minute = option;
             }
-            var option = ScrollOption(index);
             // Keep TimeScrollImpl's asymmetry. Hour always requests a default-priority
             // scroll (rejected during a user drag); minute explicitly excludes scrolling.
             if (index == 0 || state.SelectedOption != option && !state.IsScrollInProgress)
-                _ = state.ScrollToOptionAsync(option);
-        });
+                _ = state.ScrollToOptionAsync(option, token);
+        }
     }
 }

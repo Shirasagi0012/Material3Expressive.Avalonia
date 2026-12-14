@@ -63,7 +63,7 @@ Source 说明实际读数入口。`declared` 表示用例输入；`derived: ...`
 
 `layout.box.corners.unclipped` 沿用节点原生局部坐标的四角顺序。Avalonia 可以将局部 x 轴镜像到窗口，
 Compose 的 RTL 排列则改变节点的位置。在相同的外接矩形中，局部原点可能分别落在右上角与左上角。
-`search-anchor` 和 `time-picker-side-control` 用 `layout.box.physical-corners.unclipped`
+`search-anchor`、`time-picker-side-control` 和 `time-scroll` 用 `layout.box.physical-corners.unclipped`
 比较变换前的物理左上、右上、右下、左下角各自在场景中的位置。Avalonia 从节点到窗口（不含窗口）
 逐级检查 `HasMirrorTransform`，奇数次镜像按原生索引 1、0、3、2 读取，偶数次按 0、1、2、3 读取。
 索引顺序写入 source，可以还原原读数。这样嵌套方向和原生文字节点分别按实际布局处理。

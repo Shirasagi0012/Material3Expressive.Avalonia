@@ -52,15 +52,173 @@ public class TimeScrollTests
         for (var ms = 16; ms <= 64; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
         var oldSize = Item(panel, 8).FontSize;
         var newSize = Item(panel, 9).FontSize;
-        Assert.InRange(oldSize, 45.01, 56.99);
-        Assert.InRange(newSize, 45.01, 56.99);
+        Assert.InRange(oldSize, 55.983, 55.984);
+        Assert.InRange(newSize, 46.016, 46.017);
         picker.SelectedTime = new(8, 30); Flush(window);
         Assert.Equal(oldSize, Item(panel, 8).FontSize);
         Assert.Equal(newSize, Item(panel, 9).FontSize);
-        for (var ms = 80; ms <= 800; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
+        // At the 16 ms cadence of time-scroll.dynamic.reverse, both pages
+        // start their reversed animation from the 80 ms samples.
+        clock.SendFrame(TimeSpan.FromMilliseconds(80)); Flush(window);
+        var eight = Item(panel, 8);
+        var nine = Item(panel, 9);
+        var before = (eight.FontSize, nine.FontSize, ColorOf(eight), NineColor: ColorOf(nine));
+        Assert.InRange(nine.FontSize, 48.313, 48.314);
+        clock.SendFrame(TimeSpan.FromMilliseconds(96)); Flush(window);
+        Assert.Equal(before, (eight.FontSize, nine.FontSize, ColorOf(eight), ColorOf(nine)));
+        clock.SendFrame(TimeSpan.FromMilliseconds(112)); Flush(window);
+        Assert.InRange(nine.FontSize, 48.032, 48.033);
+        Assert.NotEqual(before.NineColor, ColorOf(nine));
+        for (var ms = 128; ms <= 800; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
         Assert.Equal(57, Item(panel, 8).FontSize);
         Assert.Equal(45, Item(panel, 9).FontSize);
         window.Close();
+
+        static Color ColorOf(ScrollFieldNumber number) => ((ISolidColorBrush)number.Foreground!).Color;
+    }
+
+    [AvaloniaFact]
+    public void ReversingAtFirstUnchangedSampleStillWaitsForPageRecomposition()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimeScroll { Is24Hour = true, SelectedTime = new(7, 30) };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var number = Item(Hour(picker), 8);
+            picker.SelectedTime = new(8, 30);
+            Frame(16); Frame(32);
+            picker.SelectedTime = new(7, 30);
+            Frame(48);
+            Assert.Equal(45, number.FontSize);
+            Frame(64);
+            Assert.InRange(number.FontSize, 46.016, 46.017);
+            var start = number.FontSize;
+            Frame(80);
+            Assert.Equal(start, number.FontSize);
+            Frame(96);
+            Assert.InRange(number.FontSize, 45.930, 45.931);
+        }
+        finally { window.Close(); }
+
+        void Frame(int ms) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
+    }
+
+    [AvaloniaFact]
+    public void SimultaneousReversalsRetargetBothWheelsInOneFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimeScroll { Is24Hour = false, SelectedTime = new(20, 30) };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var hour = Item(Hour(picker), 9);
+            var minute = Item(Minute(picker), 31);
+            picker.SelectedTime = new(21, 31);
+            for (var ms = 16; ms <= 64; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
+            picker.SelectedTime = new(20, 30);
+            clock.SendFrame(TimeSpan.FromMilliseconds(80)); Flush(window);
+            Assert.InRange(hour.FontSize, 48.313, 48.314);
+            Assert.Equal(hour.FontSize, minute.FontSize);
+            var start = hour.FontSize;
+            clock.SendFrame(TimeSpan.FromMilliseconds(96)); Flush(window);
+            Assert.Equal(start, hour.FontSize);
+            Assert.Equal(start, minute.FontSize);
+            Assert.Equal(new TimeOnly(20, 30), picker.SelectedTime);
+
+            // A later irregular frame can recycle both animated pages.
+            picker.SelectedTime = new(23, 45);
+            clock.SendFrame(TimeSpan.FromMilliseconds(121)); Flush(window);
+            Assert.False(hour.IsAttachedToVisualTree());
+            Assert.False(minute.IsAttachedToVisualTree());
+            Assert.Equal(57, Item(Hour(picker), 11).FontSize);
+            Assert.Equal(57, Item(Minute(picker), 45).FontSize);
+            Assert.Equal(new TimeOnly(23, 45), picker.SelectedTime);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PendingReversalIsCanceledWhenTheFieldIsRemovedOrReplaced()
+    {
+        using var clock = new MotionTestClockScope();
+        var old = new TimePickerState(8, 30, true);
+        var picker = new TimeScroll { State = old };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            old.Hour = 9;
+            for (var ms = 16; ms <= 64; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
+            old.Hour = 8;
+            old.Hour = 9;
+            clock.SendFrame(TimeSpan.FromMilliseconds(80)); Flush(window);
+            clock.SendFrame(TimeSpan.FromMilliseconds(96)); Flush(window);
+            Assert.InRange(Item(Hour(picker), 9).FontSize, 50.997, 50.998);
+            old.Hour = 8;
+            picker.State = new TimePickerState(23, 59, true);
+            clock.SendFrame(TimeSpan.FromMilliseconds(112)); Flush(window);
+            Assert.Equal(23, Hour(picker).State!.SelectedOption);
+            Assert.Equal(new TimeOnly(8, 30), old.SelectedTime);
+            picker.State.Hour = 22;
+            window.Content = null;
+            Flush(window);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ReturningToCurrentPageInOneFrameCancelsThePendingWriteBeforeExternalTimeChanges()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimeScroll { State = new TimePickerState(8, 30, true) };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var hours = Hour(picker).State!;
+            hours.SelectedOption = 9;
+            hours.SelectedOption = 8;
+            picker.State.Hour = 10;
+            clock.SendFrame(TimeSpan.FromMilliseconds(16)); Flush(window);
+            Assert.Equal(10, picker.State.Hour);
+            Assert.Equal(10, hours.SelectedOption);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TimeRequestWaitingForFirstPlacementCannotSurviveDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var picker = new TimeScroll { SelectedTime = new(8, 30), Is24Hour = true };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var hours = Hour(picker).State!;
+            window.Content = null;
+            picker.IsVisible = false;
+            window.Content = picker;
+            picker.SelectedTime = new(9, 30);
+            clock.SendFrame(TimeSpan.FromMilliseconds(16)); Flush(window);
+            Assert.Equal(8, hours.SelectedOption);
+            window.Content = null;
+            picker.SelectedTime = new(14, 45);
+            picker.IsVisible = true;
+            var pages = new List<int>();
+            hours.PropertyChanged += (_, e) => {
+                if (e.Property == ScrollFieldState.SelectedOptionProperty) pages.Add(hours.SelectedOption);
+            };
+            window.Content = picker; Flush(window);
+            clock.SendFrame(TimeSpan.FromMilliseconds(32)); Flush(window);
+            Assert.Equal([14], pages);
+            Assert.Equal(new TimeOnly(14, 45), picker.SelectedTime);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -263,19 +421,61 @@ public class TimeScrollTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void DetachedPendingSelectionCannotOverwriteNewTimeAndReattachResynchronizes()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DetachedPendingSelectionCannotOverwriteNewTimeAndReattachResynchronizes(bool shared)
     {
         using var clock = new MotionTestClockScope();
-        var picker = new TimeScroll { Is24Hour = false, SelectedTime = new(20, 30) };
+        var picker = shared ? new TimeScroll { State = new TimePickerState(20, 30, false) }
+            : new TimeScroll { Is24Hour = false, SelectedTime = new(20, 30) };
         var window = Show(picker); clock.SendFrame(TimeSpan.Zero);
         Hour(picker).State!.SelectedOption = 8;
         window.Content = null; picker.SelectedTime = new(2, 45);
         clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         Assert.Equal(new TimeOnly(2, 45), picker.SelectedTime); Assert.Equal(0, clock.PendingFrameCount);
         window.Content = picker; Flush(window); clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
+        Assert.Equal(new TimeOnly(2, 45), picker.SelectedTime);
+        if (shared) Assert.Equal(picker.SelectedTime, picker.State!.SelectedTime);
         Assert.Equal(1, Hour(picker).State!.SelectedOption);
-        Assert.Equal(new TimeOnly(2, 45), picker.SelectedTime); window.Close();
+        Assert.Equal(45, Minute(picker).State!.SelectedOption);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ReattachedScrollNeverPublishesStalePagesToSharedState(bool clock24, bool editBeforeDetach)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TimePickerState(20, 30, clock24);
+        var picker = new TimeScroll { State = state };
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            if (!editBeforeDetach) window.Content = null;
+            state.Hour = 14;
+            state.Minute = 45;
+            if (editBeforeDetach) window.Content = null;
+            var writes = new List<TimeOnly>();
+            state.PropertyChanged += (_, _) => writes.Add(state.SelectedTime);
+            window.Content = picker;
+            Flush(window);
+            for (var ms = 16; ms <= 64; ms += 16)
+            {
+                clock.SendFrame(TimeSpan.FromMilliseconds(ms));
+                Flush(window);
+            }
+            Assert.Empty(writes);
+            Assert.Equal(new TimeOnly(14, 45), state.SelectedTime);
+            Assert.Equal(state.SelectedTime, picker.SelectedTime);
+            Assert.Equal(clock24 ? 14 : 1, Hour(picker).State!.SelectedOption);
+            Assert.Equal(45, Minute(picker).State!.SelectedOption);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -294,6 +494,7 @@ public class TimeScrollTests
     }
 
     private static ScrollField Hour(TimeScroll picker) => picker.GetVisualDescendants().OfType<ScrollField>().Single(p => p.Name == "PART_HourScroll");
+    private static ScrollField Minute(TimeScroll picker) => picker.GetVisualDescendants().OfType<ScrollField>().Single(p => p.Name == "PART_MinuteScroll");
     private static ScrollFieldNumber Item(ScrollField panel, int value) => panel.GetVisualDescendants().OfType<ScrollFieldNumber>().Single(i => i.Index == value);
     private static void MovePage(ScrollField field, int delta, MotionTestClockScope clock, Window window)
     {
