@@ -190,7 +190,9 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
                 var size = run.ShapedBuffer.FontRenderingEmSize;
                 rawTop = run.GlyphRun.BaselineOrigin.Y - native.Ascent * size;
                 rawBottom = run.GlyphRun.BaselineOrigin.Y + native.Descent * size;
-                if (ink.Bottom + lowerOffset <= rawBottom) return (rawTop, rawBottom - rawTop);
+                // A color glyph can overhang even the rendering face's typographic ascent.
+                if (ink.Top + upperOffset >= rawTop && ink.Bottom + lowerOffset <= rawBottom)
+                    return (rawTop, rawBottom - rawTop);
             }
         }
 

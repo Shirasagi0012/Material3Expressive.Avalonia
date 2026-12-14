@@ -131,15 +131,20 @@ public class OutputClusterForegroundTests
     }
 
     [AvaloniaTheory]
-    [InlineData("A👍🏽B", 3, 5)]
-    [InlineData("A👩‍💻B", 3, 4)]
-    public void OpaqueForegroundKeepsFallbackInkThatHasItsOwnColor(string text, int start, int end)
+    [InlineData("A👍🏽B", 3, 5, 16, 24)]
+    [InlineData("A👩‍💻B", 3, 4, 16, 24)]
+    [InlineData("A👍🏽B", 3, 5, 13, 18)]
+    [InlineData("A👩‍💻B", 3, 4, 13, 18)]
+    [InlineData("A👍🏽B", 3, 5, 12, 16)]
+    [InlineData("A👩‍💻B", 3, 4, 12, 16)]
+    public void OpaqueForegroundKeepsFallbackInkThatHasItsOwnColor(string text, int start, int end,
+        int fontSize, int lineHeight)
     {
         var field = new StateTextField
         {
             FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
-            FontSize = 16,
-            LineHeight = 24,
+            FontSize = fontSize,
+            LineHeight = lineHeight,
             EditingState = new(text)
         };
         var window = DialogTests.Show(field);
@@ -157,6 +162,41 @@ public class OutputClusterForegroundTests
             for (var i = 0; i < plain.Length; i++)
                 if (plain[i] == full[i] && plain[i] != partial[i])
                     Assert.Fail($"A foreground-independent pixel changed at {i}: {plain[i]:X8} → {partial[i]:X8}.");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(13, 18)]
+    [InlineData(12, 16)]
+    public void InteriorSpaceStillAllowsPartialForegroundWhenTheRunFits(int fontSize, int lineHeight)
+    {
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = fontSize, LineHeight = lineHeight, Foreground = Brushes.Black,
+            EditingState = new("e\u0301 B")
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var red = Color.FromArgb(128, 255, 0, 0);
+            var plain = DrawPixels(presenter, 4);
+            field.OutputTransformation = b => b.AddStyle(new() { Foreground = red }, 0, 2);
+            var full = DrawPixels(presenter, 4);
+            field.OutputTransformation = b => b.AddStyle(new() { Foreground = red }, 1, 2);
+            var partial = DrawPixels(presenter, 4);
+            var originalInk = false;
+            var coloredInk = false;
+            for (var i = 0; i < plain.Length; i++)
+            {
+                if (plain[i] == full[i]) continue;
+                if (partial[i] == plain[i]) originalInk = true;
+                else if (partial[i] == full[i]) coloredInk = true;
+                else Assert.Fail($"Clipped or blended glyph ink at pixel {i}.");
+            }
+            Assert.True(originalInk && coloredInk);
         }
         finally { window.Close(); }
     }
