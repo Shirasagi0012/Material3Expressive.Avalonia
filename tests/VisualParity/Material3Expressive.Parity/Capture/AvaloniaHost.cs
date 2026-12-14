@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -67,6 +70,27 @@ public sealed class AvaloniaHost : IAsyncDisposable
         Window.Styles.Add(new MaterialTheme());
         Window.AnimationRoot.DurationScale = 1;
         Window.AnimationRoot.AnimationFailed += (_, e) => writer.Errors.Add($"{e.OperationLabel}: {e.Exception}");
+    }
+
+    /// <summary>Mount in-window popups in the real Window layer manager.
+    /// Registration and background binding are inputs to the captured host.</summary>
+    public void UsePopupLayer(bool registerPresenter = true, bool bindBackground = false)
+    {
+        Window.Template = new FuncControlTemplate<Window>((owner, names) =>
+        {
+            var presenter = new ContentPresenter();
+            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
+            if (registerPresenter)
+            {
+                presenter.Name = "PART_ContentPresenter";
+                names.Register(presenter.Name, presenter);
+            }
+            if (bindBackground)
+                presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
+            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
+            names.Register(layers.Name, layers);
+            return layers;
+        });
     }
 
     public void Mount(Control content)

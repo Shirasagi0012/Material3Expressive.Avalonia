@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -51,14 +49,7 @@ public sealed class ExposedDropdownMenuCases
     {
         var config = writer.Metadata.ReadConfig<ExposedMenuConfig>();
         await using var host = new AvaloniaHost(writer, 400, 320);
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var presenter = new ContentPresenter { Name = "PART_ContentPresenter" };
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            names.Register(presenter.Name, presenter);
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer();
         MenuCases.SetColors(host, config.Dark);
         Control anchor = config.Field ? new TextBox { IsReadOnly = !config.Editable, CaretBrush = Brushes.Transparent } : new Border { Background = Brushes.Blue, Focusable = true };
         if (anchor is TextBox field) MaterialTextField.SetLabel(field, new Border { Width = 40, Height = 12, Background = Brushes.Red });

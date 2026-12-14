@@ -1,7 +1,6 @@
 using FieldMarker = Material3Expressive.Parity.TextFieldCases.FieldMarker;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
@@ -71,7 +70,7 @@ public sealed class ComboBoxCases
         var config = writer.Metadata.ReadConfig<ComboBoxConfig>();
         var menu = config.Items > 0;
         await using var host = new AvaloniaHost(writer, menu ? 560 : 400, menu ? 480 : 200);
-        if (menu) InstallOverlay(host);
+        if (menu) host.UsePopupLayer();
         var scene = new FieldScene(host, config);
         host.Mount(scene.Root);
         host.Frame(-1000);
@@ -117,19 +116,6 @@ public sealed class ComboBoxCases
         if (config.Action == "reverse") Change(65000, "reverse", () => scene.FocusTarget.Focus());
         if (config.Action == "disable") Change(65000, "disable", () => scene.Box.IsEnabled = false);
         foreach (var time in new long[] { 96000, 160000, 240000, 400000, 800000 }) { host.AdvanceWithFrames(time); Sample($"time-{time}"); }
-    }
-
-    internal static void InstallOverlay(AvaloniaHost host)
-    {
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var presenter = new ContentPresenter { Name = "PART_ContentPresenter" };
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            names.Register(presenter.Name, presenter);
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers);
-            return layers;
-        });
     }
 
     internal sealed class FieldScene
@@ -369,7 +355,7 @@ public sealed class ComboBoxMenuMotionCases
     {
         var config = writer.Metadata.ReadConfig<ComboBoxConfig>();
         await using var host = new AvaloniaHost(writer, 560, 480);
-        ComboBoxCases.InstallOverlay(host);
+        host.UsePopupLayer();
         var scene = new ComboBoxCases.FieldScene(host, config);
         host.Mount(scene.Root);
         host.Frame(-1000);

@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -29,14 +27,7 @@ internal sealed class PickerDialogScene
         this.host = host; this.config = config;
         SetTheme(config.Dark);
         host.Window.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        host.Window.Template = new FuncControlTemplate<Window>((owner, scope) =>
-        {
-            var presenter = new ContentPresenter();
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            scope.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer(registerPresenter: false, bindBackground: true);
         Dialog = config.Date ? new DatePickerDialog() : config.Vibrant ? new VibrantTimePickerDialog() : new TimePickerDialog();
         if (config.Shape != "default")
         {

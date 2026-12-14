@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -59,15 +57,7 @@ public sealed class DropdownMenuCases
         var config = writer.Metadata.ReadConfig<DropdownMenuConfig>();
         await using var host = new AvaloniaHost(writer, 320, 240);
         // Like the existing TooltipBox/Dialog fixtures, supply a real overlay host.
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var presenter = new ContentPresenter { Name = "PART_ContentPresenter" };
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            names.Register(presenter.Name, presenter);
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers);
-            return layers;
-        });
+        host.UsePopupLayer();
         MenuCases.SetColors(host, config.Dark);
         var marker = new Marker(48, 16);
         var selectedIcon = new Marker(20, 20);

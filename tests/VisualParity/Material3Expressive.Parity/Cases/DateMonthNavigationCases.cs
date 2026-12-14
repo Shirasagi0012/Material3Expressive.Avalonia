@@ -2,9 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -35,12 +33,7 @@ public sealed class DateMonthNavigationCases
         var config = writer.Metadata.ReadConfig<DateMonthNavigationConfig>();
         var rtl = config.Rtl;
         await using var host = new AvaloniaHost(writer, config.Width + 40, 560, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) => {
-            var presenter = new ContentPresenter();
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer(registerPresenter: false);
         CaseDefaults.SetThemeColors(host, false);
         var picker = new DatePicker { Width = config.Width, Margin = new Thickness(16), MinYear = 2020, MaxYear = 2029,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
