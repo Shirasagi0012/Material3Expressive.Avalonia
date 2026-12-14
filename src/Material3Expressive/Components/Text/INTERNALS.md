@@ -137,3 +137,14 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 ### 连续下划线（本轮授权）
 
 固定 Core `SkikoParagraphBuilder.toSkDecorationStyle` 明确关闭断线，Avalonia 12.1.5 的 `TextDecoration.Draw` 会对下划线按字形求交并绕开下伸部。标准实线在基线对齐的 Material 段落中使用原生塑形结果、背景、前景、笔宽及基线，连续画一次，避免叠加产生更深的半透明色。带自定义画笔、偏移、虚线或其他装饰的文字仍交给原生绘制。回退可恢复直接调用 `TextLine.Draw`。像素用例为 `MaterialUnderlineCrossesDescendersAndPaintsTheTranslucentLineOnce`。
+
+### 字形阴影（本轮授权）
+
+之前没有样式字段。整个控件的 Effect 会把内联图标和背景一并投影，不能表达 [SkParagraph 的逐行绘制顺序](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp#L175-L220)。
+[GlyphDrawing](../../Foundation/Typography/GlyphDrawing.cs) 与正文共享位置和字形。先画行内背景，再画有偏移或模糊的阴影，最后绘制前景与装饰。原生行高也能单独使用阴影。编辑器只允许传入显示投影，选区先画，光标最后画。属性修改只更新绘制，已有布局保留。输入标签按固定 SpanStyle、Shadow 的插值过渡。
+
+硬阴影走原生字形。模糊阴影在 Skia 窗口和即时画布按[参考遮罩参数](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphPainterImpl.cpp#L41-L50)使用物理像素的 sigma，避免再乘一次变换。Avalonia 12.1.5 没有公开按行取得对齐偏移、单画装饰及用遮罩重绘字形的入口。升级时复核 TextLineImpl.GetBaselineOffset、TextDecoration.Draw 与 GlyphRunImpl 的构造和 GetTextBlob。合成命令独占字形编号和位置的快照，交接成功后由合成器释放，避免跨线程借用原生行和可编辑文本。普通 DrawingGroup 和非 Skia 后端仅能使用图层模糊，尤其在很小的标准差时会有区别，未作跨后端像素验证。
+
+用锁定 Skiko 的 Windows 字体参数、仓内 Roboto Regular 24、白底黑色 Hi、红色阴影偏移 (48,3) 对照。布局原点 (10,12)，取横坐标 [45,120)、纵坐标 [0,70) 的蓝通道反值，按实际倍率逐行取样。
+1 和 2 倍下，标准差 0.25、1、2、4 的八个遮罩 SHA-256 一致。2 倍 0.25 时，改用图层会把 870 个覆盖像素误画成 595 个。硬阴影两端分别为 165 和 595 个像素，外框相同，反值总和为 31611 对 30875、126588 对 124531，沿用上面的 Windows 灰度边缘决定。
+`TextPaintTests` 还检查裁剪、内联背景、即时重绘与密码投影。移除 Shadow 及其行绘制接入可回退，调用方见[样式迁移](../../Foundation/Typography/README.md#字形阴影本轮授权)。

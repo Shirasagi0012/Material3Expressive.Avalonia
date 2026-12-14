@@ -40,6 +40,12 @@ public sealed class MaterialText : AvaloniaObject
     public static LineHeightStyle? GetLineHeightStyle(StyledElement element) => element.GetValue(LineHeightStyleProperty);
     public static void SetLineHeightStyle(StyledElement element, LineHeightStyle? value) => element.SetValue(LineHeightStyleProperty, value);
 
+    public static readonly AttachedProperty<TextShadow?> ShadowProperty =
+        AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, TextShadow?>("Shadow", inherits: true);
+
+    public static TextShadow? GetShadow(StyledElement element) => element.GetValue(ShadowProperty);
+    public static void SetShadow(StyledElement element, TextShadow? value) => element.SetValue(ShadowProperty, value);
+
     public static readonly AttachedProperty<TextOptions?> TextOptionsProperty =
         AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, TextOptions?>("TextOptions", inherits: true);
 
@@ -123,6 +129,7 @@ public sealed class MaterialText : AvaloniaObject
         (TextElement.FontStyleProperty, s => s.FontStyle),
         (TextElement.FontStretchProperty, s => s.FontStretch),
         (TextElement.LetterSpacingProperty, s => s.LetterSpacing),
+        (ShadowProperty, s => s.Shadow),
         (TextOptionsProperty, s => s.TextOptions),
         (Inline.TextDecorationsProperty, s => s.TextDecorations),
         (TextElement.FontFeaturesProperty, s => s.FontFeatures),

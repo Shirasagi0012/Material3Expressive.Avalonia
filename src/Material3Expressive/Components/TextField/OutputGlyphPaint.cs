@@ -17,8 +17,6 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
     IReadOnlyList<ValueSpan<TextRunProperties>> styles, ValueSpan<TextRunProperties>? selection,
     double lineHeight, bool singleShape, Func<bool>? measureFormattedShape)
 {
-    private static readonly Type? RetainedContext = typeof(DrawingContext).Assembly.GetType(
-        "Avalonia.Rendering.Composition.Drawing.RenderDataDrawingContext");
     private readonly bool _hasInteriorSpace = text.AsSpan().TrimEnd().Contains(' ');
     private bool _singleShape = singleShape;
     private Func<bool>? _measureFormattedShape = measureFormattedShape;
@@ -279,7 +277,7 @@ internal sealed class OutputGlyphPaint(string text, string? alternate, IBrush? f
                         // Avalonia 12.1.5 records all Rect clips as antialiased RoundedRects.
                         // Adjacent translucent slices then bleed at the seam. The immediate
                         // and compositor paths below both reach the platform Rect overload.
-                        if (context.GetType() == RetainedContext && slice.Drawing!.CreateContent() is { } content)
+                        if (GlyphDrawing.IsRetained(context) && slice.Drawing!.CreateContent() is { } content)
                             context.Custom(new HardGlyphClip(clip, content));
                         else
                             using (context.PushClip(clip)) slice.Run.Draw(context, glyphOrigin);

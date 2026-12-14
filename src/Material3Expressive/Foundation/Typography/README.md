@@ -250,6 +250,34 @@ TextBlock、TextBox 及 TextPresenter 采用这些设置。无样式时保留各
 Skiko 的 subpixelPositioning 与 Avalonia 的基线对齐分属不同维度，本库不在两者之间换算。
 固定桌面 `TextStyle.nonAndroid.kt` 的段落平台样式插值保留起点，输入框标签沿用此规则。
 
+### 字形阴影（本轮授权）
+
+```xml
+<UserControl.Resources>
+    <m3:TextShadow x:Key="CaptionShadow" Color="#80000000" Offset="1,2" BlurRadius="1.5" />
+</UserControl.Resources>
+<m3:MaterialTextBlock Text="湖畔步道" Padding="6"
+    m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography TitleMedium}, Shadow={StaticResource CaptionShadow}}" />
+```
+
+`TextStyle.Shadow` 与 `MaterialText.SetShadow` 作用于 MaterialTextBlock 和采用本库编辑呈现器的输入框。
+颜色、偏移和模糊作为整体继承。Offset 的两个分量为物理方向的 DIP，BlurRadius 是非负的高斯标准差，以 DIP 指定。
+两个偏移量须可表示为有限 Float，模糊值须为有限数并为滤镜外扩保留 Float 表示范围。
+改阴影不改变测量尺寸或点击位置。相邻内容很紧时可给控件留 Padding。
+TextBlock 的默认边界裁剪仍有效，允许溢出时可显式指定 `ClipToBounds="False"`。
+
+```csharp
+MaterialText.SetShadow(scope, new TextShadow { Color = Colors.Black, Offset = new(0, 1), BlurRadius = 2 });
+MaterialText.SetShadow(label, TextShadow.None);    // 子项关闭阴影
+label.ClearValue(MaterialText.ShadowProperty);     // 跟随父级
+```
+
+默认没有阴影。透明或偏移、模糊同时为零时不产生图像。颜色渐变时按 Oklab 混合，
+输入标签从未指定阴影转到有阴影时保持偏移和模糊不变，逐渐显现。
+原生 TextBlock 没有开放相应的逐字形绘制入口，需要时改用 MaterialTextBlock。
+自定义控件原有 Effect 仍作用于整个控件。若之前用它模拟文字阴影，迁移时请移除该 Effect 以免重复。
+去掉 Shadow 字段并恢复原属性即可回退。[实现和后端范围](../../Components/Text/INTERNALS.md#字形阴影本轮授权)
+
 ### 文字样式边界
 
 本层提供 TextStyle 的选择、合并、角色查找和 Avalonia 属性投影，不替换 Avalonia 文本排版器。

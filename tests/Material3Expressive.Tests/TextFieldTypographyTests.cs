@@ -147,6 +147,23 @@ public class TextFieldTypographyTests
     }
 
     [AvaloniaFact]
+    public void LabelShadowInterpolatesInOklabAndFadesMissingEndpointsInPlace()
+    {
+        var start = new ContentPresenter();
+        var stop = new ContentPresenter();
+        var end = new TextShadow { Color = Color.FromUInt32(0x800000ff), Offset = new(10, 8), BlurRadius = 4 };
+        MaterialText.SetStyle(stop, new() { Shadow = end });
+        Assert.Equal(end with { Color = Color.FromUInt32(0x400000ff) }, At(.5f));
+        MaterialText.SetStyle(start, new() { Shadow = new TextShadow { Color = Colors.Red, Offset = new(-2, 4) } });
+        Assert.Equal(new TextShadow { Color = Color.FromUInt32(0xC08C53A2), Offset = new(4, 6), BlurRadius = 2 }, At(.5f));
+        MaterialText.SetStyle(stop, null);
+        Assert.Equal(new TextShadow { Color = Color.FromUInt32(0x80ff0000), Offset = new(-2, 4) }, At(.5f));
+        MaterialText.SetStyle(start, null);
+        Assert.Null(At(.5f));
+        TextShadow? At(float p) => TextFieldLabelPresenter.InterpolateStyle(start, stop, p)!.Shadow;
+    }
+
+    [AvaloniaFact]
     public void EndpointInputs_DoNotReadLabelOutput_AndNativeOverridesRestoreCurrentInterpolation()
     {
         using var fixture = new Fixture();

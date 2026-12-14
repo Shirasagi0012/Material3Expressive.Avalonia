@@ -58,6 +58,7 @@ public class TypographyTests
             LineHeight = 34, LineHeightStyle = new LineHeightStyle { TopRatio = .2f },
             LetterSpacing = 1.25, TextAlignment = TextAlignment.Center, Foreground = Brushes.Blue,
             TextDecorations = TextDecorations.Underline,
+            Shadow = new TextShadow { Color = Colors.Blue, Offset = new(3, 4), BlurRadius = 1 },
             TextOptions = new TextOptions { TextRenderingMode = TextRenderingMode.Alias, TextHintingMode = TextHintingMode.Light },
             FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") },
         };
@@ -121,6 +122,8 @@ public class TypographyTests
             Assert.Equal(31, panel.FindControl<TextBlock>("Resource")!.LineHeight);
             Assert.Equal(new LineHeightStyle { TopRatio = .25f, Trim = LineHeightTrim.FirstLineTop },
                 panel.FindControl<MaterialTextBlock>("Lead")!.LineStyle);
+            Assert.Equal(new TextShadow { Offset = new(1, 2), BlurRadius = 1.5, Color = Color.FromUInt32(0x80000000) },
+                MaterialText.GetShadow(panel.FindControl<MaterialTextBlock>("Lead")!));
             var colored = panel.FindControl<TextBlock>("Colored")!;
             Assert.Equal(25, colored.FontSize);
             panel.Resources["Custom"] = new TextStyle { FontSize = 28 };

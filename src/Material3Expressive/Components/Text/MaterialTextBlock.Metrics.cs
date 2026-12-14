@@ -129,9 +129,20 @@ public partial class MaterialTextBlock
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)
     {
+        var shadow = MaterialText.GetShadow(this);
         if (_boxes is null)
         {
-            base.RenderTextLayout(context, origin);
+            if (shadow is not { HasInk: true })
+            {
+                base.RenderTextLayout(context, origin);
+                return;
+            }
+            var position = origin;
+            foreach (var line in TextLayout.TextLines)
+            {
+                DrawLine(line, context, position, shadow, native: true);
+                position = position.WithY(position.Y + line.Height);
+            }
             return;
         }
         // TextBlock has already aligned a potentially taller, untrimmed native paragraph.
@@ -149,7 +160,8 @@ public partial class MaterialTextBlock
             var line = TextLayout.TextLines[i];
             var box = _boxes[i];
             var x = origin.X + GlyphSpacing.LineShift(line, TextLayout.LetterSpacing, width, scale);
-            DrawLine(line, context, new Point(x, y + box.Top + box.DrawBaseline - line.Baseline));
+            var position = new Point(x, y + box.Top + box.DrawBaseline - line.Baseline);
+            DrawLine(line, context, position, shadow);
         }
     }
 
@@ -161,38 +173,58 @@ public partial class MaterialTextBlock
     // SkikoParagraphBuilder.toSkDecorationStyle sets gaps=false. Avalonia
     // TextDecoration.Draw always skips ink. Reuse the original shaped glyphs
     // and paint the standard underline exactly once, even for translucent text.
-    private static void DrawLine(TextLine line, DrawingContext context, Point origin)
+    private void DrawLine(TextLine line, DrawingContext context, Point origin, TextShadow? shadow, bool native = false)
     {
         static bool ContinuousUnderline(TextRun item) =>
             item is ShapedTextRun { Properties.ForegroundBrush: not null, Properties.TextDecorations:
                 [{ Location: TextDecorationLocation.Underline, Stroke: null, StrokeThicknessUnit: TextDecorationUnit.FontRecommended,
                    StrokeOffset: 0, StrokeDashArray: null, StrokeLineCap: PenLineCap.Flat }] };
 
-        if (!line.TextRuns.Any(ContinuousUnderline) ||
-            line.TextRuns.Any(r => r is DrawableTextRun && r.Properties?.BaselineAlignment != BaselineAlignment.Baseline))
+        var drawUnderline = !native && line.TextRuns.Any(ContinuousUnderline) &&
+            !line.TextRuns.Any(r => r is DrawableTextRun && r.Properties?.BaselineAlignment != BaselineAlignment.Baseline);
+        var backgroundsDrawn = false;
+        if (shadow is { HasInk: true })
+        {
+            backgroundsDrawn = line.TextRuns.Any(r => r is ShapedTextRun { Properties.BackgroundBrush: not null });
+            if (backgroundsDrawn)
+            {
+                foreach (var (run, position) in GlyphDrawing.PositionedRuns(line, origin))
+                    if (run is ShapedTextRun { Properties.ForegroundBrush: not null, Properties.BackgroundBrush: { } background } text)
+                        context.FillRectangle(background, text.GlyphRun.Bounds.Translate((Vector)position));
+            }
+            GlyphDrawing.DrawShadow(line, context, origin, shadow, this);
+        }
+
+        if (!drawUnderline && !backgroundsDrawn)
         {
             line.Draw(context, origin);
             return;
         }
-        var x = origin.X + line.Start;
-        foreach (var item in line.TextRuns)
+        foreach (var (run, position) in GlyphDrawing.PositionedRuns(line, origin))
         {
-            if (item is not DrawableTextRun run) continue;
-            var position = new Point(x, origin.Y + line.Baseline - run.Baseline);
-            if (run is ShapedTextRun text && ContinuousUnderline(text))
+            var underline = drawUnderline && ContinuousUnderline(run);
+            if (run is not ShapedTextRun { Properties.ForegroundBrush: { } foreground } text ||
+                (!underline && (!backgroundsDrawn || text.Properties.BackgroundBrush is null)))
             {
-                using var transform = context.PushTransform(Matrix.CreateTranslation(position));
-                var glyphs = text.GlyphRun;
-                var foreground = text.Properties.ForegroundBrush!;
-                if (text.Properties.BackgroundBrush is { } background)
-                    context.FillRectangle(background, glyphs.Bounds);
-                context.DrawGlyphRun(foreground, glyphs);
+                run.Draw(context, position);
+                continue;
+            }
+            using var transform = context.PushTransform(Matrix.CreateTranslation(position));
+            var glyphs = text.GlyphRun;
+            if (!backgroundsDrawn && text.Properties.BackgroundBrush is { } background)
+                context.FillRectangle(background, glyphs.Bounds);
+            context.DrawGlyphRun(foreground, glyphs);
+            if (underline)
+            {
                 var start = glyphs.BaselineOrigin + new Point(0, text.TextMetrics.UnderlinePosition);
                 context.DrawLine(new Pen(foreground, text.TextMetrics.UnderlineThickness),
                     start, start.WithX(start.X + glyphs.Metrics.Width));
             }
-            else run.Draw(context, position);
-            x += run.Size.Width;
+            else if (text.Properties.TextDecorations is { } decorations)
+            {
+                foreach (var decoration in decorations)
+                    GlyphDrawing.DrawDecoration(decoration, context, glyphs, text.TextMetrics, foreground);
+            }
         }
     }
 

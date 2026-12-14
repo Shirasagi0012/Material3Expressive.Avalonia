@@ -23,6 +23,7 @@ public sealed class TextStyleExtension : MarkupExtension
     public object? LineHeightStyle { get; set; }
     public object? TextAlignment { get; set; }
     public object? Foreground { get; set; }
+    public object? Shadow { get; set; }
     public object? TextOptions { get; set; }
     public object? TextDecorations { get; set; }
     public object? FontFeatures { get; set; }
@@ -60,6 +61,7 @@ public sealed class TextStyleExtension : MarkupExtension
                 _ => throw new InvalidOperationException($"Cannot convert {v} to a foreground brush."),
             },
         });
+        Add(Shadow, (s, v) => s with { Shadow = Read<TextShadow>(v) });
         Add(TextOptions, (s, v) => s with { TextOptions = Read<TextOptions>(v) });
         Add(TextDecorations, (s, v) => s with
         {
