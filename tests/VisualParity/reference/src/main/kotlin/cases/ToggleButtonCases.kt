@@ -68,7 +68,9 @@ class ToggleButtonCases {
                 }
                 "hover" -> { input(1000,"move",center); sample("hover"); times(16000,64000,160000); input(161000,"move",outside); sample("exit"); times(176000,400000) }
                 else -> {
-                    input(1000,"move",center); input(2000,"down",center); sample("press")
+                    if (c.action != "first-press")
+                        input(1000, "move", if (c.action == "jump-press") outside else center)
+                    input(2000,"down",center); sample("press")
                     if(c.action=="quick" || c.action=="disabled-input") { input(5000,"up",center); sample("release"); times(16000,80000,240000,400000) }
                     else {
                         times(16000,32000,64000)

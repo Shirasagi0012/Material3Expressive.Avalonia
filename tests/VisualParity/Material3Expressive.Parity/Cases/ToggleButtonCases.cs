@@ -60,7 +60,7 @@ public sealed class ToggleButtonCases
             yield return Data($"dynamic.press.{style}", new(style, Action: "press"));
             yield return Data($"dynamic.hover.{style}", new(style, Action: "hover"));
         }
-        foreach (var action in new[] { "reverse", "third", "shape", "quick", "cancel", "disable", "disabled-input", "space", "enter", "theme" })
+        foreach (var action in new[] { "reverse", "third", "shape", "first-press", "jump-press", "quick", "cancel", "disable", "disabled-input", "space", "enter", "theme" })
             yield return Data($"dynamic.{action}", new(Enabled: action != "disabled-input", Action: action));
         yield return Data("dynamic.outlined.reverse", new("outlined", Action: "reverse"));
         yield return Data("dynamic.press.checked", new(Checked: true, Action: "press"));
@@ -110,7 +110,9 @@ public sealed class ToggleButtonCases
             case "hover":
                 Input(1000, "move", center); Sample("hover"); Times(16000, 64000, 160000); Input(161000, "move", outside); Sample("exit"); Times(176000, 400000); break;
             default:
-                Input(1000, "move", center); Input(2000, "down", center); Sample("press");
+                if (config.Action != "first-press")
+                    Input(1000, "move", config.Action == "jump-press" ? outside : center);
+                Input(2000, "down", center); Sample("press");
                 if (config.Action is "quick" or "disabled-input") { Input(5000, "up", center); Sample("release"); Times(16000, 80000, 240000, 400000); break; }
                 Times(16000, 32000, 64000);
                 if (config.Action == "cancel") Input(65000, "move", outside);
