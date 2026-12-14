@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -10,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
@@ -172,6 +175,86 @@ public sealed class TimeSideControlTests
             picker.ClearValue(TimePicker.ToggleTemplateProperty); Flush(window);
             Assert.Empty(picker.GetVisualDescendants().OfType<TimeSideControlLayout>());
             Assert.Equal(new TimeOnly(2, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("dial")]
+    [InlineData("input")]
+    [InlineData("scroll")]
+    public void PeriodPaintAndStackingCommitTogetherAfterTheSelectionChanges(string owner)
+    {
+        using var clock = new MotionTestClockScope();
+        TemplatedControl picker = owner == "dial"
+            ? new TimePicker { Is24Hour = false, SelectedTime = new(2, 30), Layout = TimePickerLayout.Horizontal }
+            : Create(owner == "scroll", false, false);
+        var window = Show(picker);
+        try
+        {
+            clock.SendFrame(clock.Now);
+            var periods = picker.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
+            var am = periods[0];
+            var pm = periods[1];
+            var unselected = Paint(pm);
+            var selected = Paint(am);
+            Assert.NotEqual(selected.Container, unselected.Container);
+            Assert.NotEqual(selected.Label, unselected.Label);
+            Assert.Equal(FontWeight.Bold, selected.Weight);
+            Assert.NotEqual(selected.Weight, unselected.Weight);
+            Assert.Equal((0, 1), (selected.Z, unselected.Z));
+
+            var point = pm.TranslatePoint(new Rect(pm.Bounds.Size).Center, window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.MouseUp(point, MouseButton.Left);
+            Flush(window);
+            Assert.Equal(new TimeOnly(14, 30), picker.GetValue(TimePicker.SelectedTimeProperty));
+            Assert.True(pm.IsChecked);
+            Assert.True(Assert.IsAssignableFrom<ISelectionItemProvider>(ControlAutomationPeer.CreatePeerForElement(pm)).IsSelected);
+            Assert.Equal(selected, Paint(am));
+            Assert.Equal(unselected, Paint(pm));
+
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal(unselected, Paint(am));
+            Assert.Equal(selected, Paint(pm));
+
+            picker.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(3, 30));
+            picker.SetCurrentValue(TimePicker.SelectedTimeProperty, new TimeOnly(15, 30));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+            Assert.Equal(selected, Paint(pm));
+            Assert.Equal(unselected, Paint(am));
+        }
+        finally { window.Close(); }
+
+        static (Color Container, Color Label, FontWeight Weight, int Z) Paint(TimePeriodButton button)
+        {
+            var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            var label = button.GetVisualDescendants().OfType<MaterialTextBlock>().Single();
+            return (Assert.IsAssignableFrom<ISolidColorBrush>(surface.Background).Color,
+                Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color, label.FontWeight, button.ZIndex);
+        }
+    }
+
+    [AvaloniaFact]
+    public void AStandaloneToggleUsingThePeriodThemeStillTracksNativeCheckedState()
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new ToggleButton { Content = "PM" };
+        var window = Show(button);
+        try
+        {
+            button.Theme = (Avalonia.Styling.ControlTheme)window.FindResource("MaterialTimePeriodTheme")!;
+            Flush(window);
+            var resting = button.FontWeight;
+            Assert.NotEqual(FontWeight.Bold, resting);
+            button.IsChecked = true;
+            Assert.Equal(FontWeight.Bold, button.FontWeight);
+            button.IsChecked = false;
+            Assert.Equal(resting, button.FontWeight);
         }
         finally { window.Close(); }
     }

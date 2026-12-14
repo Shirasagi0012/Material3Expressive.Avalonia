@@ -264,6 +264,8 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 `time-scroll-input.key.12h.rtl.fixed`、`touch.12h.rtl.fixed` 使用声明顺序定位小时，另读时段和分隔符的边界、字号、字重与基线。两组 36 帧均在原图像容差内。保留两组默认色对照，原始时间和选项读数相同，默认 `PrimaryContainer` 和 `OnPrimaryContainer` 的色盘差异仍可见。
 
+本轮授权将 `ToggleItem` 的背景、文字颜色、字重和 zIndex 同帧提交。原先 Avalonia 的 `:checked` 选择器早于 IsCheckedChanged 生效，通用按钮暂存模板画笔时已经拿到了新色。实测 97ms 释放时整个时段组提前换色。现在 `TimePeriodButton` 在首个模板前立即显示选择，挂载后按帧取最终值，卸载时释放待提交效果。独立使用 `MaterialTimePeriodTheme` 的原生 ToggleButton 沿用 `:checked`。回退可在控制器恢复即时设置类名和 zIndex，主题恢复直接读取伪类。验证见 `PeriodPaintAndStackingCommitTogetherAfterTheSelectionChanges`。
+
 本轮授权保留原生 ToggleButton.IsChecked 和 UIA SelectionItem 的同步值。两个侧栏共享时段按钮的构建和状态来源。
 `time-picker-side-control.dynamic.{input.press.rtl,scroll.press.ltr}` 在 97000µs 松开时双方小时均为 14，
 参考仍报告 AM 已选，本地即刻为 PM。112000µs 和后续帧一致。输入 RTL 的按钮边界、中心和小时值相同，

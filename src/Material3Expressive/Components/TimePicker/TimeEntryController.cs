@@ -545,9 +545,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                 if (_periods[i] is { } period)
                 {
                     period.Content = DateTimeStrings.Get(i == 0 ? "TimePickerAM" : "TimePickerPM");
-                    period.SetCurrentValue(ToggleButton.IsCheckedProperty, IsPm == (i == 1));
-                    period.Classes.Set("selected", IsPm == (i == 1));
-                    period.ZIndex = IsPm == (i == 1) ? 0 : 1;
+                    period.SetSelected(IsPm == (i == 1));
                 }
             _clock?.Update();
             _lastValue = Value;
