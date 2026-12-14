@@ -96,6 +96,7 @@ sealed class IsoDateFormatter : IDatePickerFormatter
 ```
 
 替换 formatter 会更新标题、月份、日按钮的无障碍描述和禁选日期错误文字，保留输入草稿、焦点和滚动位置。
+本轮授权统一输入提示刷新。此时也会重新调用可选日期规则，请让谓词可以重复求值。
 它不改变日期输入的解析规则。修改配置时替换 formatter 实例；接口不监听实例内部状态。
 显式 `Headline` / `HeadlineTemplate` 仍由应用负责标题内容与无障碍描述。
 Catalog 的 “Custom date format” 按钮展示单日和范围入口。

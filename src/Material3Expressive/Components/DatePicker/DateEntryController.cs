@@ -172,7 +172,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             if (_rangeList is not null)
                 foreach (var label in _rangeList.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("date-month-title")))
                     if (label.Tag is DateOnly month) label.Text = FormatMonth(month);
-            RefreshRejectedDates();
+            UpdateInputs(revalidate: true);
         }
         else if (property == DatePicker.CultureProperty
               || property == DatePicker.MinYearProperty
@@ -185,7 +185,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             if (Mode == DatePickerDisplayMode.Input && property != DatePicker.CultureProperty)
             {
                 if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
-                UpdateInputs(rulesChanged: true);
+                UpdateInputs(revalidate: true);
             }
             else Build();
         }

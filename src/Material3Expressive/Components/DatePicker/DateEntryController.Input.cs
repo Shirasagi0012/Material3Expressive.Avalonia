@@ -63,7 +63,7 @@ internal sealed partial class DateEntryController
         UpdateInputs(initialize: true);
     }
 
-    private void UpdateInputs(bool initialize = false, bool rulesChanged = false)
+    private void UpdateInputs(bool initialize = false, bool revalidate = false)
     {
         if (_inputs.Count == 0) return;
         var previous = _inputSelection;
@@ -77,22 +77,9 @@ internal sealed partial class DateEntryController
             var date = i == 0 ? current.Start : current.End;
             if (initialize || date != (i == 0 ? previous.Start : previous.End))
                 box.SetDate(date, Culture);
-            if (initialize || rulesChanged || previous != current)
+            if (initialize || revalidate || previous != current)
                 ValidateInput(box, i);
             if (current != Selection || i >= _inputs.Count || box != _inputs[i]) return;
-        }
-    }
-
-    private string RejectedDateMessage(DateOnly date) => Text("DateInputInvalidNotAllowed", FormatDate(date) ?? "null");
-
-    private void RefreshRejectedDates()
-    {
-        foreach (var box in _inputs)
-        {
-            if (box.RejectedDate is not { } date) continue;
-            var error = RejectedDateMessage(date);
-            MaterialTextField.SetSupportingText(box, error);
-            MaterialTextField.SetErrorMessage(box, error);
         }
     }
 
@@ -103,7 +90,8 @@ internal sealed partial class DateEntryController
         var format = box.InputFormat;
         string displayText = box.Text ?? "";
         string text = new(displayText.Where(Char.IsDigit).ToArray());
-        DateOnly? parsed = null, rejected = null;
+        DateOnly? parsed = null;
+        var formatter = DateFormatter;
         string? error = null;
         // rememberSaveable(text) revalidates every nonempty draft in the next
         // composition, including a partial value just cleared by onValueChange.
@@ -115,10 +103,7 @@ internal sealed partial class DateEntryController
                 DateTimeStrings.LocalizeDigits(FirstYear.ToString(Culture), Culture),
                 DateTimeStrings.LocalizeDigits(LastYear.ToString(Culture), Culture));
         else if (!Selectable(date))
-        {
-            rejected = date;
-            error = RejectedDateMessage(date);
-        }
+            error = Text("DateInputInvalidNotAllowed", FormatDate(date) ?? "null");
         else if (range && ((index == 0 && Selection.End is { } end && date > end) ||
                      (index == 1 && Selection.Start is { } start && date < start)))
             error = Text("DateRangeInputInvalidRangeInput");
@@ -127,10 +112,14 @@ internal sealed partial class DateEntryController
         // Supplied predicates and formatters may replace the state, selection
         // or text while validating. Do not leave the old error on a new value.
         if (!StillCurrent()) return;
-        box.RejectedDate = rejected;
-        MaterialTextField.SetIsError(box, error is { });
-        MaterialTextField.SetSupportingText(box, (object?)error ?? box.EmptySupport);
-        MaterialTextField.SetErrorMessage(box, error ?? "");
+        // A formatter-only replacement already refreshed this same draft. Keep
+        // its new message without dropping a valid concurrent selection edit.
+        if (ReferenceEquals(formatter, DateFormatter))
+        {
+            MaterialTextField.SetIsError(box, error is { });
+            MaterialTextField.SetSupportingText(box, (object?)error ?? box.EmptySupport);
+            MaterialTextField.SetErrorMessage(box, error ?? "");
+        }
         if (!edit || !StillCurrent()) return;
 
         // Suppress only the echo of this edit, including a rejected range.
@@ -252,7 +241,6 @@ internal sealed partial class DateEntryController
         }
 
         internal DateInputFormat InputFormat => format;
-        internal DateOnly? RejectedDate { get; set; }
         internal bool ApplyingDate { get; private set; }
 
         internal void SetDate(DateOnly? date, CultureInfo culture)
