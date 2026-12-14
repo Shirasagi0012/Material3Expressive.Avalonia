@@ -83,7 +83,7 @@ internal sealed partial class TextFieldLayout : Panel
             slot.PropertyChanged += SlotChanged;
         _expandedLabelStyle.PropertyChanged += LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged += LabelEndpointChanged;
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("TextField");
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "TextField");
         var transition = _transition = new Transition<TextFieldPhase>(Phase, "TextFieldInputState");
         _labelProgress = transition.AnimateValue(new FloatConverter(), p => p.LabelProgress(ShowExpandedLabel),
             _ => Spring(SpatialAnimation!.Value), "Label");

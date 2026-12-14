@@ -101,7 +101,7 @@ public class InlineSearchBar : DockedSearchBar
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _scope = AnimationScope.Get(this).CreateChild("Inline search expansion");
+        _scope = AnimationScope.CreateAttachment(this, "Inline search expansion");
         _committedExpanded = IsExpanded;
         _animation = new Animatable<float>(new FloatConverter(), IsExpanded ? 1 : 0, VisibilityThresholds.Float);
         _scope.SubscribeValue(_animation, progress => SetAndRaise(ExpansionProgressProperty, ref _progress, progress));

@@ -16,35 +16,40 @@ namespace Material3Expressive.Tests;
 
 public class TextFieldInteractionTests
 {
-    [AvaloniaFact]
-    public void LabelTemplateDescendantsReadProgressWhileOtherSlotsRemainOutsideItsScope()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LabelTemplateDescendantsReadProgressWhileOtherSlotsRemainOutsideItsScope(bool move)
     {
         using var clock = new MotionTestClockScope();
         var source = new MaterialInteractionSource();
         var field = new TextBox();
         var supporting = new Border { Height = 10 };
-        var labelChild = new Border { Width = 38, Height = 12 };
+        Border LabelChild() => Assert.Single(field.GetVisualDescendants().OfType<Border>(), b => b.Name == "LabelChild");
         MaterialTextField.SetSupportingText(field, supporting);
         MaterialTextField.SetLabel(field, "Title");
         MaterialTextField.SetLabelTemplate(field,
-            new Avalonia.Controls.Templates.FuncDataTemplate<string>((_, _) => new Border { Child = labelChild }));
+            new Avalonia.Controls.Templates.FuncDataTemplate<string>((_, _) => new Border
+            {
+                Child = new Border { Name = "LabelChild", Width = 38, Height = 12 }
+            }));
         MaterialTextField.SetInteractionSource(field, source);
-        var window = DialogTests.Show(field, fluent: true);
+        var window = move ? clock.ShowAfterMove(field) : DialogTests.Show(field, fluent: true);
         try
         {
-            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(labelChild));
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(LabelChild()));
             Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(supporting));
             Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(field));
             var focus = new MaterialInteractionEvent.Focus();
             source.Emit(focus);
             for (var i = 0; i < 4; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
-            Assert.InRange(MaterialTextField.GetLabelMinimizedProgress(labelChild), .001f, .999f);
+            Assert.InRange(MaterialTextField.GetLabelMinimizedProgress(LabelChild()), .001f, .999f);
             source.Emit(new MaterialInteractionEvent.Unfocus(focus));
             Advance(clock, window);
-            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(labelChild));
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(LabelChild()));
             MaterialTextField.SetLabelPosition(field, TextFieldLabelPosition.Above);
             Advance(clock, window);
-            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(labelChild));
+            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(LabelChild()));
         }
         finally { window.Close(); }
     }

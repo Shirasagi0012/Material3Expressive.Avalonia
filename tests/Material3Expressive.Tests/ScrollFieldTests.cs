@@ -504,6 +504,33 @@ public class ScrollFieldTests
     }
 
     [AvaloniaFact]
+    public void MovingANumberKeepsColorAndTypographyTogetherAndRestoresTheBaseInk()
+    {
+        using var clock = new MotionTestClockScope();
+        var number = new ScrollFieldNumber
+        {
+            Foreground = Brushes.Green,
+            SelectedContentColor = Colors.Red,
+            UnselectedContentColor = Colors.Blue
+        };
+        var window = clock.ShowAfterMove(number);
+        try
+        {
+            Assert.Equal(Colors.Blue, Assert.IsAssignableFrom<ISolidColorBrush>(number.Foreground).Color);
+            number.IsSelected = true;
+            for (var i = 0; i < 4; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(number.FontSize > 45);
+            Assert.NotEqual(Colors.Blue, Assert.IsAssignableFrom<ISolidColorBrush>(number.Foreground).Color);
+            clock.AdvanceBy(TimeSpan.FromSeconds(1));
+            Assert.Equal(Colors.Red, Assert.IsAssignableFrom<ISolidColorBrush>(number.Foreground).Color);
+            window.Content = null;
+            Assert.Same(Brushes.Green, number.Foreground);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
     public void NumberItemLocalizesDigitsAndReversesItsSelectionAnimation()
     {
         using var clock = new MotionTestClockScope();

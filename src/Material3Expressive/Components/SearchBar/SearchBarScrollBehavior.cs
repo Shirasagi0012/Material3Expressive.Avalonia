@@ -53,7 +53,7 @@ public sealed class SearchBarScrollBehavior : AvaloniaObject
     {
         if (_owner is not null) throw new InvalidOperationException("A search scroll behavior can have only one mounted app bar.");
         _directDragEnabled ??= CanScroll;
-        _owner = owner; _scope = AnimationScope.Get(owner).CreateChild("Search app bar scrolling");
+        _owner = owner; _scope = AnimationScope.CreateAttachment(owner, "Search app bar scrolling");
     }
     internal void Detach()
     {

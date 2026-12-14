@@ -40,7 +40,7 @@ internal sealed class AppBarWithSearchLayout : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _scope = AnimationScope.Get(this).CreateChild("Search app bar appearance");
+        _scope = AnimationScope.CreateAttachment(this, "Search app bar appearance");
         Observe();
         _color = AnimatedState.Create(this, ContainerTarget, AnimationCommitPhase.AfterFrame,
             AnimationInterruptionMode.Restart, label: "Search app bar container color");
