@@ -75,7 +75,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
         InvalidateMeasure();
     }
 
-    internal Task AnimateToAsync(DateOnly month) => RunAnimation(Index(month), 0);
+    internal Task<bool> AnimateToAsync(DateOnly month) => RunAnimation(Index(month), 0);
     internal Task SettleAsync(float velocity) => RunAnimation(null, velocity);
     internal void JumpToMonth(DateOnly month)
     {
@@ -83,32 +83,33 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
         Place(Index(month));
     }
 
-    private Task RunAnimation(int? target, float velocity)
+    private async Task<bool> RunAnimation(int? target, float velocity)
     {
         CancelAnimation();
-        if (_width <= 0 || VisualRoot is null) return Task.CompletedTask;
+        if (_width <= 0 || VisualRoot is null) return false;
         var scope = _scrollInput.Motion;
-        var cancellation = new CancellationTokenSource();
+        using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
-        return Run();
-        async Task Run()
+        try
         {
-            try
-            {
-                if (target is { } index)
-                    await AnimateToMonth(scope, index, cancellation.Token);
-                else
-                    await _scrollInput.ReleaseAsync(velocity, (available, token) =>
-                        SnapFling.RunAsync(scope, available, DecayAnimationSpec.ExponentialDecay<float>(),
-                            _snap(), delta => _scrollInput.Move(delta, Consume, isUserInput: false),
-                            (_, _) => 0, SnapOffset, token), cancellation.Token);
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested || scope.Lifetime.IsCancellationRequested) { }
-            finally
-            {
-                if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
-                cancellation.Dispose();
-            }
+            if (target is { } index)
+                await AnimateToMonth(scope, index, cancellation.Token);
+            else
+                await _scrollInput.ReleaseAsync(velocity, (available, token) =>
+                    SnapFling.RunAsync(scope, available, DecayAnimationSpec.ExponentialDecay<float>(),
+                        _snap(), delta => _scrollInput.Move(delta, Consume, isUserInput: false),
+                        (_, _) => 0, SnapOffset, token), cancellation.Token);
+            // A year jump may cancel this request and land on the very same month.
+            return !cancellation.IsCancellationRequested && !scope.Lifetime.IsCancellationRequested &&
+                (target is null || target == _index && _offset == 0);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested || scope.Lifetime.IsCancellationRequested)
+        {
+            return false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_cancellation, cancellation)) _cancellation = null;
         }
     }
 

@@ -75,7 +75,18 @@ Core 的 18 DIP 触摸阈值、排除鼠标按钮拖动、横向滚轮轴选择�
 
 年份键盘路径按固定 `YearPicker` / `MonthsNavigation` 补齐：打开时定位当前年份，年份的 Shift+Tab 返回月份标题，Tab 通过 divider 之后的焦点位置离开网格；反向进入 divider 时优先回到可见的当前年份。Avalonia 的 `Focus`、`TryMoveFocus` 与 `FindNextElementOptions.FocusedElement` 对应 FocusRequester / FocusManager，不给每个年份建立额外状态对象。初始定位按三列年份计算，见下方年份网格说明。
 日期首尾键盘规则按固定 `dayOnKeyEvent` 的 first/last selectable date 路径移植：先处理首日 Shift+Tab / 尾日 Tab，滚动期间吞掉其余首尾按键；左右移动跳过禁选项，跨月等待月份动画完成再聚焦。年份选择使用立即定位并取消旧月份动画，避免新年份被旧动画写回。
-`DateKeyboardTests` 覆盖 LTR/RTL 的年份进入、方向移动、正反 Tab、Enter 选择、禁选日期跳过和键盘跨月，以及年份选择取消尚未完成的月份动画。整月均不可选时的跨月焦点及年份列表超出视口的二维焦点搜索尚未逐项双端验证。
+`DateKeyboardTests` 覆盖 LTR/RTL 的年份进入、方向移动、正反 Tab、Enter 选择、禁选日期跳过和键盘跨月，以及年份选择取消尚未完成的月份动画。年份列表超出视口的二维焦点搜索尚未逐项双端验证。
+
+本轮授权按固定两仓 `dayOnKeyEvent / goToMonth` 调整跨月请求。单日与范围只从正在显示或因焦点保留的容器取日期按钮。
+原弱引用列表会在月份回收后继续写入仍被外部持有的按钮。格式更新也改由当前容器提供标题与日期。
+单日动画返回是否真的完成，跳到同月的取消、切换视图或焦点已交给别处时放弃请求。先从邻月现有按钮选取日期，
+整月禁选时才越界查找，按年跳过禁选项，定期把执行权交还给输入。没有后续日期时从禁选页的边缘按 Tab 顺序离开。
+
+`date-keyboard.day-*` 观察实际焦点、标题、移焦后 Enter 的选择。本轮授权保留一处差异。
+固定 Core 在 2024 年 2 月跨过禁选的 3 月后聚焦并能选中 4 月 1 日，标题却仍显示 3 月。
+反向跨过禁选的 1 月后可选中 2023 年 12 月 31 日，标题显示 11 月。
+本地在这两种情况下都完整显示可选日所在的月份，以免标题与将提交的日期错位。
+`DateDayNavigationTests` 验证日期、标题、滚动归零、确认选择、抢焦点和全部不可选的出口。
 
 年份方向键沿用维护者确认的 AndroidX 二维焦点导航，由 Avalonia `TryMoveFocus` 执行。固定 Core `RootNodeOwner.skiko.kt.getFocusDirection` 仅映射 Tab、DirectionCenter、Back，`YearPicker` 未处理方向键。本轮授权保留两仓 YearPicker 的自动 requestFocus 意图和正常桌面键盘路径。
 `date-keyboard.year-grid` 实测鼠标打开时，固定 Core 在 years-open 未聚焦任何年份，本地聚焦 2024。

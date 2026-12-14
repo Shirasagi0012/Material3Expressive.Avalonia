@@ -224,12 +224,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             : current with { End = date });
     }
 
-    private bool Selectable(DateOnly date)
-    {
-        return date.Year >= FirstYear && date.Year <= LastYear
-         && (owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(date.Year) ?? true)
-         && (owner.GetValue(DatePicker.IsDateSelectableProperty)?.Invoke(date) ?? true);
-    }
+    private bool YearAllowed(int year) => year >= FirstYear && year <= LastYear &&
+        (owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true);
+
+    private bool DayAllowed(DateOnly date) => owner.GetValue(DatePicker.IsDateSelectableProperty)?.Invoke(date) ?? true;
+
+    private bool Selectable(DateOnly date) => YearAllowed(date.Year) && DayAllowed(date);
 
     private void UpdateHeader()
     {
@@ -418,7 +418,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.SelectionYearContainerHeight);
             button.SetSelection(year == _month.Year);
             button.Classes.Set("today", year == DateTime.Today.Year);
-            button.IsEnabled = owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true;
+            button.IsEnabled = YearAllowed(year);
             AutomationProperties.SetName(button, Text("DatePickerNavigateToYearDescription", localizedYear));
             button.KeyDown += (_, e) =>
             {
@@ -653,26 +653,76 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     private async void FocusDate(DateOnly date)
     {
-        if (date.Year < FirstYear || date.Year > LastYear) return;
+        if (date.Year < FirstYear || date.Year > LastYear ||
+            TopLevel.GetTopLevel(owner)?.FocusManager is not { } focus) return;
+
         var month = new DateOnly(date.Year, date.Month, 1);
-        if (range) _rangeList?.BringMonthIntoView(month);
-        else if (month != _month && _monthStrip is { } strip)
+        DateMonthPanel? Page() => MonthContent.OfType<DateMonthPanel>().FirstOrDefault(panel => panel.Month == month);
+
+        if (range || month == _month)
         {
-            var forward = month > _month;
-            await strip.AnimateToAsync(month);
-            if (!Selectable(date))
-            {
-                var days = Enumerable.Range(1, DateTime.DaysInMonth(month.Year, month.Month))
-                    .Select(day => new DateOnly(month.Year, month.Month, day));
-                var enabled = (forward ? days : days.Reverse()).Where(Selectable).Select(day => (DateOnly?)day).FirstOrDefault();
-                if (enabled is null) return;
-                date = enabled.Value;
-            }
+            // BringMonthIntoView realizes the requested row synchronously.
+            if (range) _rangeList?.BringMonthIntoView(month);
+            Page()?.FocusTarget(date.Day, 0)?.Focus(NavigationMethod.Directional);
+            return;
         }
-        Dispatcher.UIThread.Post(() => _body?.GetVisualDescendants()
-           .OfType<Button>()
-           .FirstOrDefault(button => Equals(button.Tag, date))
-          ?.Focus());
+
+        if (_monthStrip is not { } strip) return;
+        var source = focus.GetFocusedElement();
+        var direction = month > _month ? 1 : -1;
+        // Removing the old page may clear focus. A new owner always wins.
+        bool Current() => strip == _monthStrip && !_years && strip.IsAttachedToVisualTree() &&
+            strip.IsEffectivelyEnabled && !strip.IsScrollInProgress && strip.FirstVisibleMonth == month &&
+            (focus.GetFocusedElement() is not { } current || current == source);
+
+        if (!await strip.AnimateToAsync(month) || !Current()) return;
+        strip.UpdateLayout();
+        if (!Current() || Page() is not { } page) return;
+        if (page.FocusTarget(date.Day, direction) is { } day)
+        {
+            day.Focus(NavigationMethod.Directional);
+            return;
+        }
+
+        // Compose can search beyond the visible list. Check filters without
+        // constructing a control for every intervening disabled month.
+        var enabled = await FindBeyondMonth(month, direction, Current);
+        if (!Current()) return;
+        if (enabled is null)
+        {
+            page.MovePastMonth(focus, direction > 0);
+            return;
+        }
+
+        // Bring the entire month into view so the heading identifies the date
+        // an Enter press will choose, even after skipping a completely empty page.
+        date = enabled.Value;
+        month = new DateOnly(date.Year, date.Month, 1);
+        strip.JumpToMonth(month);
+        strip.UpdateLayout();
+        if (Current()) Page()?.FocusTarget(date.Day, 0)?.Focus(NavigationMethod.Directional);
+    }
+
+    private async Task<DateOnly?> FindBeyondMonth(DateOnly month, int direction, Func<bool> current)
+    {
+        var forward = direction > 0;
+        var edge = forward ? month.AddDays(DateTime.DaysInMonth(month.Year, month.Month) - 1) : month;
+        var limit = forward ? new DateOnly(LastYear, 12, 31) : new DateOnly(FirstYear, 1, 1);
+        while (edge != limit)
+        {
+            var first = edge.AddDays(direction);
+            edge = forward ? new DateOnly(first.Year, 12, 31) : new DateOnly(first.Year, 1, 1);
+            if (!YearAllowed(first.Year)) continue;
+            for (var number = first.DayNumber; number != edge.DayNumber + direction; number += direction)
+            {
+                var date = DateOnly.FromDayNumber(number);
+                if (DayAllowed(date)) return date;
+            }
+            // Keep input responsive even when the predicate rejects the full DateOnly range.
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (!current()) return null;
+        }
+        return null;
     }
 
     private void MoveMonth(int delta)
