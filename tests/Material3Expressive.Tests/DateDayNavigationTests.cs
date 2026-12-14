@@ -57,20 +57,38 @@ public class DateDayNavigationTests
         Assert.Null(view.Picker.SelectedDate);
     }
 
-    [AvaloniaFact]
-    public void BeyondAnEmptyMonthSkipsDisabledYearsWithoutEvaluatingTheirDays()
+    // date-keyboard.day-next-two and day-next-gap measure the two-item
+    // beyond-bounds limit after first moving to March.
+    [AvaloniaTheory]
+    [InlineData(5)] [InlineData(6)]
+    public void MonthSearchStopsAfterTwoExtraPages(int availableMonth)
     {
-        var rejectedYearCalls = 0;
-        var destination = new DateOnly(2026, 1, 4);
+        var latest = DateOnly.MinValue;
+        var destination = new DateOnly(2024, availableMonth, 4);
         using var view = new CalendarView(false, false, date =>
         {
-            if (date.Year == 2025) rejectedYearCalls++;
+            if (date > latest) latest = date;
             return date is { Year: 2024, Month: 2 } || date >= destination;
-        }, year => year != 2025);
+        });
         view.Advance(70);
-        Assert.Equal(destination, (view.Focused as Button)?.Tag);
-        Assert.Equal(0, rejectedYearCalls);
+        if (availableMonth == 5) Assert.Equal(destination, (view.Focused as Button)?.Tag);
+        else Assert.Same(view.After, view.Focused);
+        Assert.Equal(new DateOnly(2024, 5, 31), latest);
         Assert.Single(view.Strip.Children);
+    }
+
+    [AvaloniaFact]
+    public void ADisabledYearIsNotProbedForIndividualDays()
+    {
+        var rejectedYearCalls = 0;
+        using var view = new CalendarView(true, false, date =>
+        {
+            if (date.Year == 2023) rejectedYearCalls++;
+            return date.Month == 2;
+        }, year => year != 2023);
+        view.Advance(70);
+        Assert.Equal(0, rejectedYearCalls);
+        Assert.Equal("Change to next month", AutomationProperties.GetName(Assert.IsAssignableFrom<Button>(view.Focused)));
     }
 
     [AvaloniaFact]

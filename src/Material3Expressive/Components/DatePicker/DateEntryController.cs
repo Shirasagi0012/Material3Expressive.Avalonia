@@ -19,6 +19,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
@@ -688,7 +689,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
         // Compose can search beyond the visible list. Check filters without
         // constructing a control for every intervening disabled month.
-        var enabled = await FindBeyondMonth(month, direction, Current);
+        var enabled = FindBeyondMonth(month, direction);
         if (!Current()) return;
         if (enabled is null)
         {
@@ -705,24 +706,20 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         if (Current()) Page()?.FocusTarget(date.Day, 0)?.Focus(NavigationMethod.Directional);
     }
 
-    private async Task<DateOnly?> FindBeyondMonth(DateOnly month, int direction, Func<bool> current)
+    private DateOnly? FindBeyondMonth(DateOnly month, int direction)
     {
-        var forward = direction > 0;
-        var edge = forward ? month.AddDays(DateTime.DaysInMonth(month.Year, month.Month) - 1) : month;
-        var limit = forward ? new DateOnly(LastYear, 12, 31) : new DateOnly(FirstYear, 1, 1);
-        while (edge != limit)
+        var limit = direction > 0 ? new DateOnly(LastYear, 12, 1) : new DateOnly(FirstYear, 1, 1);
+        // Each month fills exactly one horizontal viewport.
+        for (var i = 0; i < LazyLayoutFocus.ExtraItemLimit(1) && month != limit; i++)
         {
-            var first = edge.AddDays(direction);
-            edge = forward ? new DateOnly(first.Year, 12, 31) : new DateOnly(first.Year, 1, 1);
-            if (!YearAllowed(first.Year)) continue;
-            for (var number = first.DayNumber; number != edge.DayNumber + direction; number += direction)
+            month = month.AddMonths(direction);
+            if (!YearAllowed(month.Year)) continue;
+            var count = DateTime.DaysInMonth(month.Year, month.Month);
+            for (var day = 0; day < count; day++)
             {
-                var date = DateOnly.FromDayNumber(number);
+                var date = month.AddDays(direction > 0 ? day : count - 1 - day);
                 if (DayAllowed(date)) return date;
             }
-            // Keep input responsive even when the predicate rejects the full DateOnly range.
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            if (!current()) return null;
         }
         return null;
     }
