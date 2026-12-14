@@ -187,12 +187,17 @@ public abstract class Transition : ObservableObject, IDisposable
     private protected void RevokePreparationsForSeeking()
     {
         foreach (var child in _transitions) child.RevokePreparationsForSeeking();
-        if (_preparations.Count == 0) return;
+        var preparing = _preparations.Count != 0;
+        RevokeReservations();
+        if (preparing) PreparationChanged();
+    }
+
+    private void RevokeReservations()
+    {
         foreach (var lease in _preparations) lease.Revoke();
         _preparations.Clear();
         foreach (var lease in _runtimeRetentions) lease.Revoke();
         _runtimeRetentions.Clear();
-        PreparationChanged();
     }
 
     // Only the host that owns this loop can carry a time origin across a same-clock rebuild.
@@ -597,8 +602,7 @@ public abstract class Transition : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _runMutex.CancelCurrent();
-        foreach (var lease in _preparations) lease.Revoke();
-        _preparations.Clear();
+        RevokeReservations();
         NotifyPhase(nameof(IsPreparing));
         foreach (var child in _transitions.ToArray()) child.DisposeCore();
         foreach (var animation in _animations) animation.Detach();
