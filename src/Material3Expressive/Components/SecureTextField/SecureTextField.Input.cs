@@ -36,9 +36,7 @@ public partial class SecureTextField
     {
         var original = Text ?? string.Empty;
         var retained = original.Length - (end - start);
-        var sanitized = MaterialTextField.SanitizeInputText(this, input) ?? string.Empty;
-        var replacement = MaterialTextField.LimitInputLength(sanitized, retained, MaxLength);
-        if (replacement.Length == 0 && (!allowEmpty || !string.IsNullOrEmpty(input))) return;
+        if (!MaterialTextField.TryPrepareInput(this, input, retained, allowEmpty, out var replacement)) return;
 
         TextFieldBuffer? buffer = null;
         if (InputTransformation is not null)

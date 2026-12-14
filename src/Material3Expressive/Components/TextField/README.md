@@ -265,7 +265,7 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLength(6)
         next.Contains(' ') ? old : next));
 ```
 
-本轮授权调整了 `StateTextField` 和 `SecureTextField` 的键入与粘贴。当原生 `MaxLength` 正好切开代理对时，只接受此前完整的前缀。连第一个字符都放不下时，保留原文、选区和重做记录。需要整次拒绝超长提案时，请让原生 `MaxLength` 保持 0，使用上面的输入转换。回退到旧版也可用这种配置避免拆开代理对。
+本轮授权调整了 `StateTextField` 和 `SecureTextField` 的键入、粘贴与自动化整段替换。当原生 `MaxLength` 正好切开代理对时，只接受此前完整的前缀。连第一个字符都放不下时，保留原文、选区和重做记录。需要整次拒绝超长提案时，请让原生 `MaxLength` 保持 0，使用上面的输入转换。回退到旧版也可用这种配置避免拆开代理对。此前用自动化绕过普通状态框长度限制的导入逻辑，请改用应用持有的 `EditingState.Edit`。
 
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 

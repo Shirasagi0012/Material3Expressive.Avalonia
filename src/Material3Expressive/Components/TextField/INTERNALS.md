@@ -263,7 +263,7 @@ Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行
 
 ### 输入转换与原生编辑路径
 
-固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。本轮授权修正原生截断的代理对边界。Avalonia 12.1.5 的 `TextBox.HandleTextInput` 用 UTF-16 数量移除末尾，原先两种状态编辑器在过滤前也这样做。限长 2，选中 aZ 的 Z 后键入 😀，三条路径都写入了孤立的高代理项。`MaterialTextField.LimitInputLength` 仍接受能装下的前缀，只有截断点落在完整代理对内部时才退一个单元。普通状态框、密码框的键入和粘贴共用此边界。普通 TextBox 的主题不拦截原生输入。回归见 `TextFieldLengthTests`。
+固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。本轮授权修正原生截断的代理对边界。Avalonia 12.1.5 的 `TextBox.HandleTextInput` 用 UTF-16 数量移除末尾，原先两种状态编辑器在过滤前也这样做。限长 2，选中 aZ 的 Z 后键入 😀，三条路径都写入了孤立的高代理项。`MaterialTextField.TryPrepareInput` 仍接受能装下的前缀，只有截断点落在完整代理对内部时才退一个单元。普通状态框、密码框的键入、粘贴和自动化替换共用此边界。原先普通状态框对自动化替换直接构造提案，限长 1 也能写入两个单元。现在整段替换按保留长度 0 处理，明确请求空值才可清空原文。普通 TextBox 的主题不拦截原生输入。回归见 `TextFieldLengthTests`。
 
 文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。辅助技术朗读最大长度尚未完成对照。
 

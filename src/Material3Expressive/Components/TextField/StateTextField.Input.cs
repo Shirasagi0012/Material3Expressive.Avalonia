@@ -26,14 +26,11 @@ public partial class StateTextField
 
     private void InsertUserText(string? input, bool allowMerge = true)
     {
-        // SingleLineCodepointTransformation affects presentation only. Keep CR/LF in
-        // the editing buffer while retaining the native editor's DEL screening.
-        var text = LineLimits.IsSingleLine ? input?.Replace("\u007f", "") : MaterialTextField.SanitizeInputText(this, input);
-        if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
-        text = MaterialTextField.LimitInputLength(text, EditingState.Text.Length - (end - start), MaxLength);
-        if (text.Length != 0) ReplaceAsUser(start, end, text, allowMerge);
+        var retained = EditingState.Text.Length - (end - start);
+        if (MaterialTextField.TryPrepareInput(this, input, retained, false, out var text))
+            ReplaceAsUser(start, end, text, allowMerge);
     }
 
     private void ReplaceAsUser(int start, int end, string text, bool allowMerge = false)
@@ -224,8 +221,9 @@ public partial class StateTextField
         }
         void IValueProvider.SetValue(string? value)
         {
-            if (!owner.IsReadOnly && owner.IsEffectivelyEnabled)
-                owner.ReplaceAsUser(0, owner.EditingState.Text.Length, value ?? string.Empty);
+            if (!owner.IsReadOnly && owner.IsEffectivelyEnabled &&
+                MaterialTextField.TryPrepareInput(owner, value, 0, true, out var replacement))
+                owner.ReplaceAsUser(0, owner.EditingState.Text.Length, replacement);
         }
     }
 }
