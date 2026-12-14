@@ -117,13 +117,13 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 
 ## ScopeChanged 的重入
 
-`ScopeChangedEvent` 是直接路由事件。`AddScopeChangedHandler` 添加的处理程序彼此隔离（抛错报告到 `AnimationFailed`，其余照常执行）；直接用 `AddHandler(ScopeChangedEvent, …)` 添加的处理程序**不隔离**，抛错会打断同一次分发。处理程序内再次移动控件或让 Scope 过期是允许的：它在下一帧再重建一次（每帧至多一次，D18），期间数值保持一帧。
+`ScopeChangedEvent` 是直接路由事件。`AddScopeChangedHandler` 添加的处理程序彼此隔离（抛错报告到 `AnimationFailed`，其余照常执行）；直接用 `AddHandler(ScopeChangedEvent, …)` 添加的处理程序**不隔离**，抛错会打断同一次分发。处理程序内再次移动控件或让 Scope 过期是允许的：它在下一帧再重建一次（每帧至多一次，D18）。
 
 ## 重建规则
 
 - **父级**：沿逻辑/继承父链找最近的 `Get` Scope（D13），否则窗口根。
 - **过期与排空**：移动、模板替换、脱离只把 Scope 标记为过期；同一帧内的多次变化合并，在下一帧等待者恢复前统一排空（D14/D16）；没有帧时由一次合并的分发器回调排空。
-- **每帧至多一次**（D18）：排空中再次过期的宿主留到下一帧。
+- **每帧至多一次**（D18）。本轮授权保留对重入的限制，排空中再次过期的宿主留到下一帧，避免单个处理程序无限占用 UI 线程。之前从帧前钩子直接等待会加入当前批次，窗口空闲时可能遗失后续重建。现在由窗口在采样批次内检查剩余队列并续订下一帧，排空或关窗后释放请求。旧版本可把连续移动合并到处理程序外。见 `ConsecutiveHandlerMovesRequestEachDeferredFrameEvenWithoutOtherAnimations`。
 - **弹层**（D15）：`Flyout`、`ContextMenu`、`ToolTip` 的内容以所有者控件的 Scope 为父，继承其 `DurationScale` 并共用窗口帧时钟；独立 `Popup` 没有所有者 Scope 时回退到所在窗口的根。
 
 ## D17：恢复而不是重启
@@ -137,19 +137,49 @@ effect 中的 snap 立即改变运行时值，后续输入可以读到它，但�
 
 批次进行中发生的换父从下一帧生效。
 
+### 换父时的速度和时钟（本轮授权，O7）
+
+Avalonia 的 Normal 与 Render 调度上下文不同，取消后旧任务的清理可能立即完成，也可能稍后执行。
+之前尺寸动画依赖 Render 下尚未清零的速度，属性动画则可能把即将退出的任务当成存活任务。
+实测普通优先级下高度在 80 多停一帧，跨窗时两只时钟相差 30 秒还会直接到达 140。
+
+`ScopeResumeBinding` 在撤销旧作用域之前保存正在运行的几何动画。普通属性动画另有自己的声明生命周期。
+两者和 `AnimatedState` 都通过 `Animatable.ResumeFrom` 按固定版 `Animatable.kt` 进入互斥区之前的规则接续。
+同一时钟保留速度和上一帧时间，跨窗口保留速度并从新时钟首帧计时。
+不改变普通 Task 等待者的调度、正常取消或显式重置。旧版本如需绕开该问题，应等动画结束再换父。
+验证见 `ContentSizeRebuildResumeTest` 和 `CoordinatorScopeTest`。
+
+### 连续重建中的播放时间（本轮授权，O3）
+
+此前可见性与内容切换在每次重建后以第一帧重新计算开始时间。每次换父都会丢一帧，
+八次连续换父后，100 ms 线性淡入还停在 0.32，对照组已到 1。两份固定版 `Transition.kt`
+的 `onFrame` 都以帧时间减去过渡起点，再按当前倍率换算播放时间。作用域重建没有改变过渡目标。
+
+现在 `AnimatedVisibility` 和 `AnimatedContent` 在同一时钟换父且自身持有播放循环时保留过渡起点。
+普通的取消后再启动、跨窗移动以及外部持有的过渡仍沿原有时间规则。依赖旧暂停的代码应显式控制播放，
+回退到旧版本时可先等过渡结束再换父。见 `ARebuildRequestedByEveryHandlerCannotStarveAnOwnedTransition`
+与 `NewWindowKeepsPlayTimeButDoesNotReuseThePreviousTimeOrigin`。
+
 ## MoveContent 规则
 
 `Lookahead.MoveContent` 是同步事务：事务内不能发生布局、帧或分发器轮转，否则抛 `InvalidOperationException("MoveContent failed: {reason}. Tree edits are not rolled back.")`——已做的树编辑**不会回滚**。事务打开期间排空被挂起；提交后，已提交的 `AnimatedBounds` 飞行在下一次排空时移入新 Scope，随之采用新 Scope 的 `DurationScale` 与生命周期（Q-E），不会中断。
 
 ## 已知交互
 
-同一属性上不要同时使用 Avalonia `Transitions` 与 `Animated.Properties`：运行期间较新的 `Animated.Properties` 贡献胜出；它结束后 Avalonia 过渡自己的值重新显现，而该过渡按 Avalonia 的墙钟计时而非 Scope 的帧时钟，结果不确定（O6，`KnownInteractionsTest` 记录当前行为，不是承诺）。
+同一控件的同一属性有 Avalonia `Transitions` 时，`Animated.Properties` 让出该属性。规则与迁移见[同一属性的动画来源](components/animated-properties.md#同一属性的动画来源本轮授权o6)。
 
-## 已知限制
+## 帧跳转与成本（本轮授权，O2）
 
-- **O3**：D18 的“每帧至多一次重建”是权宜方案；处理程序反复让宿主过期时，数值每次保持一帧。
-- **O7**：被取消的运行在何处展开（内联还是投递）取决于它启动时的 `SynchronizationContext`；Avalonia 每个优先级一个上下文，属性变化中启动的运行按 Normal 投递，布局中启动的按 Render 投递。详见研究备忘（仓库外 `O7.md`），目前没有修改承诺。
-- **O2（帧跳转）**：每帧的分发器跳转（D4）有约 356 B 的固定分配，与动画数量无关；替换它需要改变顺序，留待评审。
+D4 要求在 UI 线程以 Normal 优先级排队一次，同一帧内的等待者按登记顺序直接恢复。
+旧实现用 `ContinueWith` 避免普通 await 在 UI 线程内联或转到线程池，但每帧要多建一个任务，
+使用 `RunContinuationsAsynchronously` 的帧源也可能在池上稍后才排队。
+现在仅登记内部续订时指定独立的分发器上下文，随即恢复调用方上下文。帧源已就绪、在 UI 线程
+完成或由后台线程完成，都会先排好该帧，再执行随后提交的同级工作。应用无需修改，依赖两次
+调度之间空隙的代码应显式等待帧完成。回退可恢复 `DispatcherHop` 原来的 `ContinueWith` 实现。
+
+.NET 10 x64 Release、Avalonia 12.1.5 下，`FrameClockAllocationTest` 实测手动帧源到动画
+整个路径从每帧 664 B 降到 528 B，10 与 200 个动画相同。该值含分发器与测试源的固定成本，
+不能推断各平台实际窗口的总分配量。顺序回归见 `SourceCompletion_QueuesOneBatchBeforeLaterUiWork`。
 
 ## 图示
 
@@ -164,10 +194,11 @@ sequenceDiagram
     participant W as 等待者 / 运行
     participant After as 等待者后钩子
     Src->>FC: 帧时间 t
+    FC->>D: 一次跳转（D4，Normal）
+    D->>FC: 开始本帧批次
     FC->>Hooks: 排空过期 Scope → 重建 → OnScopeChanged / 恢复
     FC->>FC: 快照等待者列表
-    FC->>D: 一次跳转（D4，Normal）
-    D->>W: 按登记顺序以同一时间戳 t 恢复
+    FC->>W: 按登记顺序以同一时间戳 t 恢复
     W->>W: 采样、写值
     W->>After: 协调器 / Bounds 应用
     alt 没有等待者

@@ -39,6 +39,134 @@ public class CardColumnTests
     }
 
     [AvaloniaFact]
+    public void DirectWeights_ShareAllocationWithBoxesAndPreserveTheUnderlyingHeight()
+    {
+        var direct = new Border { Width = 20, Height = 12, MinHeight = 8 };
+        var box = Item(2);
+        CardColumn.SetWeight(direct, 1);
+        CardColumn.SetAlignment(direct, CardColumnAlignment.End);
+        var column = new CardColumn { Width = 100, Children = { direct, new Border { Height = 10 }, box } };
+        Layout(column, 100);
+        Assert.Equal(new Rect(80, 0, 20, 30), direct.Bounds);
+        Assert.Equal(new Rect(0, 40, 20, 60), box.Bounds);
+        Assert.Equal(10, box.Child!.Bounds.Height);
+        Assert.Equal(12, direct.Height);
+
+        CardColumn.SetFill(direct, false);
+        CardColumn.SetAlignment(direct, CardColumnAlignment.Center);
+        Layout(column, 100);
+        Assert.Equal(new Rect(40, 0, 20, 12), direct.Bounds);
+        Assert.Equal(60, box.Bounds.Height);
+        Assert.Equal(82, column.DesiredSize.Height);
+
+        CardColumn.SetWeight(box, 1);
+        CardColumn.SetFill(direct, true);
+        Layout(column, 100);
+        Assert.Equal(1, box.Weight);
+        Assert.Equal(45, direct.Bounds.Height);
+        column.Children.Remove(direct);
+        Assert.Equal(8, direct.MinHeight);
+        Assert.Equal(12, direct.Height);
+        Assert.Equal(double.PositiveInfinity, direct.MaxHeight);
+    }
+
+    [AvaloniaFact]
+    public void AttachedWeight_UpdatesConstraintsAndYieldsToAlignmentLines()
+    {
+        var child = new RecordingChild(20, 12) { HorizontalAlignment = HorizontalAlignment.Right };
+        var column = new CardColumn { Width = 100, Children = { child } };
+        Assert.Throws<ArgumentException>(() => CardColumn.SetWeight(child, 0));
+        CardColumn.SetWeight(child, 1);
+        Layout(column, 100);
+        Assert.Equal(new Rect(80, 0, 20, 100), child.Bounds);
+        CardColumn.SetAlignment(child, CardColumnAlignment.Center);
+        Layout(column, 100);
+        Assert.Equal(new Rect(40, 0, 20, 100), child.Bounds);
+        CardColumn.SetAlignmentLine(child, 3);
+        CardColumn.SetWeight(child, double.NaN);
+        Layout(column, 100);
+        Assert.Equal(new Rect(0, 0, 20, 12), child.Bounds);
+        Assert.False(child.IsSet(Control.MinHeightProperty));
+        Assert.Same(CardColumn.WeightProperty, CardColumnItem.WeightProperty);
+        Assert.Same(CardColumn.FillProperty, CardColumnItem.FillProperty);
+        Assert.Same(CardColumn.AlignmentProperty, CardColumnItem.AlignmentProperty);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(double.PositiveInfinity, 0, 76)]
+    [InlineData(60, 0, 60)]
+    [InlineData(100, 90, 90)]
+    public void IntrinsicHeight_RoundsEachUnitAndClampsTheWeightedTotal(double limit, double min, double expected)
+    {
+        var first = new RecordingChild(10, 21);
+        var second = new RecordingChild(10, 8);
+        CardColumn.SetWeight(first, 2);
+        CardColumn.SetWeight(second, 4);
+        CardColumn.SetFill(second, false);
+        var column = new CardColumn
+        {
+            UseIntrinsicHeight = true, MinHeight = min,
+            Children = { first, new Border { Height = 10 }, second }
+        };
+        Layout(column, limit);
+        Assert.Equal(expected, column.DesiredSize.Height); // 10 + round(21 / 2) * 6
+        Assert.Equal(8, second.Bounds.Height);
+        column.UseIntrinsicHeight = false;
+        Layout(column, limit);
+        Assert.Equal(min > 0 ? min : double.IsPositiveInfinity(limit) ? 10 : 35, column.DesiredSize.Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IntrinsicHeight_ReactsToContentEvenIfThePreviousAllocationWasTight(bool boxed)
+    {
+        var content = new Border { Width = 10, Height = 15 };
+        Control first = boxed ? new CardColumnItem { Child = content } : content;
+        CardColumn.SetWeight(first, 1);
+        var column = new CardColumn { UseIntrinsicHeight = true, Children = { first, Item(2) } };
+        var window = new Window { Width = 150, Height = 240, Content = new StackPanel { Children = { column } } };
+        try
+        {
+            window.Show(); window.UpdateLayout();
+            Assert.Equal(45, column.Bounds.Height);
+            content.Height = 28;
+            window.UpdateLayout();
+            Assert.Equal(84, column.Bounds.Height);
+            content.Height = 8;
+            window.UpdateLayout();
+            Assert.Equal(24, column.Bounds.Height);
+            Assert.True(column.IsMeasureValid);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void IntrinsicHeight_StopsWatchingAfterRemovalOrModeChange()
+    {
+        var child = new Border { Width = 10, Height = 15 };
+        var item = new CardColumnItem { Weight = 1, Child = child };
+        var column = new CardColumn { UseIntrinsicHeight = true, Children = { item, Item(1) } };
+        Layout(column, 100);
+        Layout(column, 80);
+        Assert.True(column.IsMeasureValid);
+        item.Child = new Border { Height = 20 };
+        Layout(column, 80);
+        child.Height = 30;
+        Assert.True(column.IsMeasureValid);
+        Assert.Equal(40, column.DesiredSize.Height);
+        column.Children.Remove(item);
+        Layout(column, 80);
+        item.Height = 40;
+        Assert.True(column.IsMeasureValid);
+        column.UseIntrinsicHeight = false;
+        Layout(column, 80);
+        var remaining = Assert.IsType<CardColumnItem>(Assert.Single(column.Children));
+        remaining.Child!.Height = 25;
+        Assert.True(column.IsMeasureValid);
+    }
+
+    [AvaloniaFact]
     public void FillFalseDoesNotRedistributeUnusedSpaceAndNeverWritesChildMinimums()
     {
         var first = Item(1); first.Fill = false;

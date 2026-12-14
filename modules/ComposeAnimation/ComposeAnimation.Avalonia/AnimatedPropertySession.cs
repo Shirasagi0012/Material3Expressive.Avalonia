@@ -62,6 +62,7 @@ internal sealed class AnimatedPropertySession<T> : IPropertySession
     {
         var animatable = _animatable;
         if (_disposed || animatable is null || !IsFinite(animatable.Value)) { Attach(runScope, scope); return; }
+        var sameClock = ReferenceEquals(_scope?.FrameClock, scope.FrameClock);
         _invalidation?.Dispose();
         _driveGen++;
         StopOverlay();
@@ -70,10 +71,14 @@ internal sealed class AnimatedPropertySession<T> : IPropertySession
         _enabled = true;
         _invalidation = RegisterEnding(scope);
         _displayed = animatable.Value;
-        if (_interrupted is { } interrupted) animatable.ResumeFrom(interrupted);
-        _interrupted = null;
-        // Keeps the Animatable (value and velocity; its old run was cancelled with the old
-        // scope); ReconcileTarget re-runs it toward the base value in the new scope.
+        if (_interrupted is { } interrupted)
+        {
+            // An old Render-priority cleanup can still report a running drive for this target.
+            // The new session must not mistake it for a run in the replacement scope.
+            _animatable = new Animatable<T>(_converter, _displayed);
+            _animatable.ResumeFrom(interrupted, sameClock);
+            _interrupted = null;
+        }
         ReconcileTarget();
     }
 

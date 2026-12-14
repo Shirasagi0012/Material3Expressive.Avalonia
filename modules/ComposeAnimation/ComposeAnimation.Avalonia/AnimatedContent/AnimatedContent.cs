@@ -50,6 +50,9 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         {
             _failed = true;
             Disconnect();
+        }, binding =>
+        {
+            if (_connection is { OwnsLoop: true } connection) binding.Preserve(connection.Loop);
         });
     }
 

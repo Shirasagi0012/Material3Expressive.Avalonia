@@ -69,6 +69,9 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         _animationScopeBinding = new ScopeResumeBinding(this, () => _attached, () => {
             _failed = true;
             DisconnectVisibilitySource();
+        }, binding =>
+        {
+            if (_visibilityConnection is { RequiresFrameLoop: true } connection) binding.Preserve(connection.Transition);
         });
     }
 

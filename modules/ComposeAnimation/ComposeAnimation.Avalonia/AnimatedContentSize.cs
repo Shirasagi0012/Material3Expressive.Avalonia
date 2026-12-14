@@ -65,7 +65,7 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         {
             ReleaseAnimator();
             _runScope = null;
-        });
+        }, binding => binding.Preserve(_animatable));
     }
 
     static AnimatedContentSize()

@@ -15,22 +15,20 @@
         <!-- A settings-style list: list-item headers, dividers between rows, no container. -->
         <StackPanel Grid.Column="0" IsEnabled="{Binding #EnabledToggle.IsChecked}">
           <TextBlock Text="Settings list" Margin="16,0,16,8" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
-          <Expander Header="Wi-Fi" IsExpanded="True">
+          <Expander Header="Wi-Fi" IsExpanded="True" Theme="{StaticResource MaterialDividedExpanderTheme}">
             <StackPanel Spacing="4" Margin="0,0,0,16">
               <CheckBox Content="Connect automatically" IsChecked="True" />
               <CheckBox Content="Notify about open networks" />
               <TextBox PlaceholderText="Network name" />
             </StackPanel>
           </Expander>
-          <Separator />
-          <Expander Header="Bluetooth">
+          <Expander Header="Bluetooth" Theme="{StaticResource MaterialDividedExpanderTheme}">
             <StackPanel Spacing="4" Margin="0,0,0,16">
               <ToggleSwitch Content="Visible to nearby devices" />
               <Button Content="Pair new device" Theme="{StaticResource MaterialTextButtonTheme}" />
             </StackPanel>
           </Expander>
-          <Separator />
-          <Expander>
+          <Expander Theme="{StaticResource MaterialDividedExpanderTheme}">
             <Expander.Header>
               <StackPanel>
                 <TextBlock Text="Display" />
@@ -43,7 +41,6 @@
               <CheckBox Content="Adaptive brightness" IsChecked="True" />
             </StackPanel>
           </Expander>
-          <Separator />
           <Expander Header="Disabled section" IsEnabled="False">
             <TextBlock Text="Never shown" />
           </Expander>

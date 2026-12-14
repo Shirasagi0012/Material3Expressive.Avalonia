@@ -52,6 +52,61 @@ public sealed class ExpanderThemeTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(ExpandDirection.Down, false)]
+    [InlineData(ExpandDirection.Up, true)]
+    [InlineData(ExpandDirection.Left, true)]
+    [InlineData(ExpandDirection.Right, false)]
+    public void DividedTheme_ReservesOneBottomDividerOutsideTheAnimation(ExpandDirection direction, bool rtl)
+    {
+        var section = new Expander
+        {
+            Header = "Wi-Fi", Content = new Border { Width = 50, Height = 80 }, ExpandDirection = direction,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        var (window, clock) = Show(section);
+        try
+        {
+            var original = section.Bounds.Height;
+            section.Theme = Assert.IsType<ControlTheme>(window.FindResource("MaterialDividedExpanderTheme"));
+            Draw(window);
+            var divider = Assert.Single(section.GetTemplateDescendants().OfType<Separator>());
+            Assert.True(divider.IsVisible);
+            Assert.False(divider.IsHitTestVisible);
+            Assert.Equal(original + 1, section.Bounds.Height);
+            Assert.Equal(Color(window, MaterialTokens.Comp.Divider.Color), MaterialDivider.GetColor(divider));
+            CheckBottom();
+
+            section.IsExpanded = true;
+            Draw(window);
+            Advance(window, clock, 3);
+            CheckBottom();
+            section.Resources[MaterialTokens.Comp.Divider.Thickness] = 3d;
+            section.Resources[MaterialTokens.Comp.Divider.Color] = Colors.Coral;
+            Draw(window);
+            Settle(window, clock);
+            CheckBottom();
+            Assert.Equal(3, divider.Bounds.Height);
+            Assert.Equal(Colors.Coral, MaterialDivider.GetColor(divider));
+            section.IsExpanded = false;
+            Draw(window);
+            Settle(window, clock);
+            Assert.Equal(original + 3, section.Bounds.Height);
+            section.Resources[MaterialTokens.Comp.Divider.Thickness] = 0d;
+            Draw(window);
+            Assert.Equal(0, divider.Bounds.Height);
+            Assert.Equal(original, section.Bounds.Height);
+
+            void CheckBottom()
+            {
+                var y = divider.TranslatePoint(default, section)!.Value.Y;
+                Assert.Equal(section.Bounds.Height, y + divider.Bounds.Height, 5);
+                Assert.Equal(section.Bounds.Width, divider.Bounds.Width);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Header_HasBodyLargeOnSurfaceLabelAndTrailingChevron()
     {

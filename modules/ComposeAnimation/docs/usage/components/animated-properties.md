@@ -153,7 +153,21 @@ border.Animate(new AnimatedDouble
 
 ## 已知交互
 
-Avalonia `Transitions`（如 `DoubleTransition`）与本组件的声明作用于同一属性时，两者都以 `Animation` 优先级贡献值：本组件运行期间，较新的叠加层生效；运行结束后显示的是 Avalonia 过渡自己的当前值，它由 Avalonia 的动画时钟推进，与 Scope 的 FrameClock、`DurationScale` 无关。结果取决于两个时钟的相对进度，因此不受支持，行为由 `KnownInteractionsTest` 记录。请为每个属性只选一种动画来源。
+### 同一属性的动画来源（本轮授权，O6）
+
+Avalonia 12.1.5 在自身的 `Animatable.OnPropertyChangedCore` 中为目标值变化启动原生过渡。
+此前两者都以 Animation 优先级写值，Compose 结束后可能跳回原生过渡的中间值。
+现由原生 `Transitions` 接管匹配属性，其他属性继续按 Scope 的 FrameClock 和 DurationScale 运行。
+新增匹配项会结束该属性上的 Compose 运行，移除匹配项后从当前值接管后续变化。共享声明按控件独立判断。
+
+要让透明度跟随 Compose 时钟，移除 `Transitions` 中作用于 `Opacity` 的项目，保留其他项目。
+要让透明度跟随原生时钟，可以删除对应的 `AnimatedDouble` 声明。这两种配置在旧版本也可以使用。
+切换原生目标优先用新的过渡实例替换集合项。原地改 `Property` 时，Avalonia 按实例缓存的起点仍属于旧属性。
+涉及 Compose 声明时，当前宿主临时覆盖再恢复有效 `Transitions`，使框架仅重新注册更改的实例。
+原集合和共享样式不变，属性观察者会看到临时值。请勿把过渡集合双向绑定到业务数据。
+
+`KnownInteractionsTest` 逐帧对比共用声明的两个宿主，并验证增删、换集合、修改目标和重挂。
+这条规则仅针对 `Transitions`。显式启动的 Avalonia `Animation` 或其他相同优先级的写入仍需调用方避免重叠。
 
 ## 延伸阅读
 

@@ -28,11 +28,7 @@
       <Setter Property="Background" Value="{Binding Path=(m3:ButtonThemeProperties.Background), RelativeSource={RelativeSource Self}}" />
       <Setter Property="Foreground" Value="{Binding Path=(m3:ButtonThemeProperties.Foreground), RelativeSource={RelativeSource Self}}" />
       <Setter Property="BorderBrush" Value="{Binding Path=(m3:ButtonThemeProperties.BorderBrush), RelativeSource={RelativeSource Self}}" />
-      <Setter Property="BorderThickness">
-        <MultiBinding Converter="{x:Static m3:SegmentedButtonThemeConverters.OutlineThickness}">
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SegmentedButton.OutlineWidth}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="BorderThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.OutlineWidth}}" />
       <!-- SegmentedButton uses the legacy ButtonDefaults.ContentPadding (8dp vertical),
            not expressive contentPaddingFor(SmallContainerHeight). -->
       <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.ContentPadding}}" />

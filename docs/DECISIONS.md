@@ -785,3 +785,41 @@ Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延�
 移除曾用于逐槽指定父级的内部 `BindConsumptionParent`。ItemsControl 的直接项和自动生成的容器都可能绕过所在行的继承路径。仅在容器与 owner 消费不同时，由 ContainerPrepared 为新容器启动自己的 PaddingScope，后续移动、重用和卸载与普通控件一致。顶栏不再为此枚举槽位和重新测量。宽导轨的前景色继承另有职责。
 
 模板内已经处理边距的调用方可删除手工抵扣。需要恢复原来独立计算的内容，可把第二段额外间距明确放到普通 Padding，避免把它作为同一组安全区再次请求。[模板换挂和嵌套测试](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)
+
+## 74. 多个视图使用同一动画状态（本轮授权）
+
+固定版 Compose 用组合生命周期持有协程和状态。这里应用可以把同一个状态交给多个已挂载视图。
+原先六个状态各自记录消费者。三个允许多窗口的实现始终沿用首个窗口的时钟，关闭它后其他窗口无法再发起动画。
+抽屉还会从最后加入的视图获取规格，导致时钟和主题来源分离。
+
+`StateAnimationHost` 按挂载时的窗口记账。同一窗口仍有视图时保留原作用域。其最后一个视图离开才释放。
+允许转交的抽屉、滑动删除和宽导轨使用剩余窗口重新建立作用域，旧时钟的操作结束。宽导轨按已有的重挂规则恢复保存的目标。
+抽屉接下来发起的开合使用提供时钟的首个视图的规格。搜索栏、下拉刷新和导航套件沿用单窗口约束，全部卸载后可换窗。
+只在同一个 UI 线程共享。需要互相独立或指定不同主题时每个视图创建各自的状态。
+回退时可保留各视图独立状态，再撤回共享宿主的提交。`StateAnimationHostTests` 覆盖重复挂载、拒绝异窗、
+同窗延续、两个实际 Headless 窗口交接及旧操作的结束。
+
+### 同一状态对应不同宽度（本轮授权）
+
+固定 `NavigationDrawer.kt` 和 `SwipeToDismissBox.kt` 分别按各自布局更新一套物理锚点。
+原实现允许共用状态，所有布局直接写这套锚点。120 DIP 的关闭抽屉遇到 360 DIP 的第二次布局会被判为打开，
+宽行还会从窄行读到错误的拖动上限和方向。
+
+`DragCoordinates` 以第一个完成布局的视图为基准，开始拖动时按实际输入视图换算位移和速度，
+并使用它的方向、密度与阈值。其余视图按宽度比例显示，再在本地完成 RTL 和取整。来源离开时按剩余视图已知的尺寸交接。
+同窗口的动画继续，跨窗口换时钟时撤销未完成的移动并恢复上次稳定位置，保留仍在其他窗口的手势。
+视图交接不替代同一视图 resize 的上游重定向逻辑。不同步显示同一项目时应分配独立状态，
+这也是退回旧版本前避开歧义的办法。`SharedDragLayoutTests` 用两种宽度验证手势、交接和事件。
+
+## 75. 单个尺寸与四边厚度（本轮授权）
+
+原来 Card、Chip 和 SegmentedButton 各用一个 MultiBinding 把描边宽度装进 Thickness，
+GroupBox 还引用了 Card 内部转换器。单独绑定会抛出 Double 到 Thickness 的 InvalidCastException。
+Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标属性，最终目标有明确的类型。
+
+由 TokenBindingConverter 在直接绑定 `MaterialTokenKey<double>` 到 `Thickness` 时构造均匀厚度。
+资源缺失或实际类型错误返回 UnsetValue，已有 Thickness 原样传递。尺寸参与组合时仍由消费端决定边、间距和顺序。
+例如 SegmentedButton 同一个 OutlineWidth 既决定行内重叠距离也决定边框，不需要为两处提供不同类型的资源。
+应用原有多重绑定仍可使用。若需兼容旧版本，保留显式转换器或使用独立的 Thickness 属性。
+见 `TokenBindingTests.ScalarThickness_UsesTheTargetTypeAndFollowsTheLiveAlias` 和
+`GroupBoxThemeTests.OutlinedGroupsAndCards_TrackTheSameWidthAndPreserveOverrides`。

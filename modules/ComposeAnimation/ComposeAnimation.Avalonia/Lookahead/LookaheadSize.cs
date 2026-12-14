@@ -50,7 +50,7 @@ public sealed class LookaheadSize : Decorator, ILookaheadConstrainedLayoutNode, 
     public LookaheadSize()
     {
         _entry = new(this);
-        _scopeBinding = new ScopeResumeBinding(this, () => _attached, Reset);
+        _scopeBinding = new ScopeResumeBinding(this, () => _attached, Reset, binding => binding.Preserve(_size));
     }
 
     // D17: a rebuild while attached keeps the animatable (value and velocity where the cancelled

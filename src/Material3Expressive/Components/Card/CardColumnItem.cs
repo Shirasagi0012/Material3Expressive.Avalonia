@@ -4,7 +4,7 @@ using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
-/// <summary>Logical horizontal placement of a <see cref="CardColumnItem"/> in its column.</summary>
+/// <summary>Logical horizontal placement of a child in a <see cref="CardColumn"/>.</summary>
 public enum CardColumnAlignment { Start, Center, End }
 
 /// <summary>
@@ -13,13 +13,9 @@ public enum CardColumnAlignment { Start, Center, End }
 /// </summary>
 public sealed class CardColumnItem : Decorator
 {
-    public static readonly StyledProperty<double> WeightProperty =
-        AvaloniaProperty.Register<CardColumnItem, double>(nameof(Weight), double.NaN,
-            validate: value => double.IsNaN(value) || (float)value > 0);
-    public static readonly StyledProperty<bool> FillProperty =
-        AvaloniaProperty.Register<CardColumnItem, bool>(nameof(Fill), true);
-    public static readonly StyledProperty<CardColumnAlignment> AlignmentProperty =
-        AvaloniaProperty.Register<CardColumnItem, CardColumnAlignment>(nameof(Alignment));
+    public static readonly StyledProperty<double> WeightProperty = CardColumn.WeightProperty.AddOwner<CardColumnItem>();
+    public static readonly StyledProperty<bool> FillProperty = CardColumn.FillProperty.AddOwner<CardColumnItem>();
+    public static readonly StyledProperty<CardColumnAlignment> AlignmentProperty = CardColumn.AlignmentProperty.AddOwner<CardColumnItem>();
 
     /// <summary>Positive relative weight; NaN leaves this host unweighted.</summary>
     public double Weight { get => GetValue(WeightProperty); set => SetValue(WeightProperty, value); }
@@ -43,12 +39,5 @@ public sealed class CardColumnItem : Decorator
             child.Arrange(new Rect(inner.Position, child.DesiredSize.Constrain(inner.Size)));
         }
         return finalSize;
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == WeightProperty || change.Property == FillProperty || change.Property == AlignmentProperty)
-            (Parent as CardColumn)?.InvalidateMeasure();
     }
 }

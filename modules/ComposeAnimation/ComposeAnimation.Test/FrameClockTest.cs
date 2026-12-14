@@ -356,7 +356,11 @@ public sealed class FrameClockTest
         source.AdvanceBy(Frame);
         // Exactly one job (the clock's hop) is run; every continuation finishes inside it.
         var ran = 0;
-        Dispatcher.UIThread.Post(() => ran++, DispatcherPriority.Normal); // queued behind the hop
+        Dispatcher.UIThread.Post(() =>
+        {
+            Assert.Equal([1, 2], resumed); // this normal-priority job was posted after delivery
+            ran++;
+        }, DispatcherPriority.Normal);
         Assert.Empty(resumed);
         Dispatcher.UIThread.RunJobs(DispatcherPriority.Send); // nothing at Send: no inline-before-hop
         Assert.Empty(resumed);
@@ -365,6 +369,47 @@ public sealed class FrameClockTest
         Assert.Equal([true, true], completedAtHook);
         Assert.True(a.IsCompletedSuccessfully && b.IsCompletedSuccessfully);
         Assert.Equal(1, ran);
+    });
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    public Task SourceCompletion_QueuesOneBatchBeforeLaterUiWork(
+        bool ready, bool asyncContinuations, bool workerThread) => Run(() =>
+    {
+        var source = new PendingFailClock(ready, asyncContinuations);
+        var ui = Dispatcher.UIThread;
+        var context = SynchronizationContext.Current;
+        using var clock = new FrameClock(source);
+        var log = new List<string>();
+        using var before = clock.RegisterBeforeFrame(() =>
+        {
+            ui.VerifyAccess();
+            log.Add("frame");
+        });
+        var waiter = clock.WaitAsync(default).AsValueTask().AsTask();
+        Assert.Same(context, SynchronizationContext.Current);
+        Assert.Same(context, source.RequestContext);
+        if (workerThread)
+        {
+            var worker = new Thread(source.Complete);
+            worker.Start();
+            worker.Join();
+            Assert.Null(Dispatcher.FromThread(worker));
+        }
+        else if (!ready) source.Complete();
+
+        ui.Post(() => log.Add(waiter.IsCompletedSuccessfully ? "after" : "early"), FrameClock.ResumePriority);
+        ui.RunJobs(DispatcherPriority.Send);
+        Assert.Empty(log);
+        Assert.False(waiter.IsCompleted);
+        ui.RunJobs(FrameClock.ResumePriority);
+        Assert.Equal(["frame", "after"], log);
+        Assert.Equal(Frame, waiter.Result);
+        Assert.Same(context, SynchronizationContext.Current);
     });
 
     [Fact]
@@ -439,16 +484,20 @@ public sealed class FrameClockTest
         Assert.Null(Dispatcher.FromThread(worker));
     }
 
-    private sealed class PendingFailClock : IFrameSource
+    private sealed class PendingFailClock(bool ready = false, bool asyncContinuations = false) : IFrameSource
     {
         private TaskCompletionSource<TimeSpan>? _pending;
         public Exception Failure { get; } = new InvalidOperationException("clock failed");
         public int Requests { get; private set; }
+        public SynchronizationContext? RequestContext { get; private set; }
         public void VerifyAccess() { }
         public ValueTask<TimeSpan> NextFrameAsync(CancellationToken cancellationToken)
         {
             Requests++;
-            _pending = new TaskCompletionSource<TimeSpan>();
+            RequestContext = SynchronizationContext.Current;
+            if (ready) return ValueTask.FromResult(Frame);
+            _pending = new TaskCompletionSource<TimeSpan>(asyncContinuations
+                ? TaskCreationOptions.RunContinuationsAsynchronously : TaskCreationOptions.None);
             return new ValueTask<TimeSpan>(_pending.Task);
         }
 

@@ -21,7 +21,7 @@
       <Setter Property="DefaultTrailingSpacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Chip.IconLabelSpace}}" />
       <Setter Property="ShapeAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Chip.ShapeAnimation}}" />
       <Setter Property="DisabledAvatarOpacity" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Chip.AvatarOpacity}}" />
-      <Setter Property="m3:ButtonThemeProperties.BorderThickness"><MultiBinding Converter="{x:Static m3:ChipThemeConverters.OutlineThickness}"><m3:Token Key="{x:Static m3:MaterialTokens+Comp+Chip.OutlineWidth}" /></MultiBinding></Setter>
+      <Setter Property="m3:ButtonThemeProperties.BorderThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Chip.OutlineWidth}}" />
       <Setter Property="Spacing"><MultiBinding Converter="{x:Static m3:ChipThemeConverters.Spacing}">
         <Binding Path="DefaultLeadingSpacing" RelativeSource="{RelativeSource Self}" />
         <Binding Path="DefaultTrailingSpacing" RelativeSource="{RelativeSource Self}" />

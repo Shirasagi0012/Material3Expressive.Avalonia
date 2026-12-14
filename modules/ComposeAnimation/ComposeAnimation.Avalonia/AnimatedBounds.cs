@@ -181,7 +181,8 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     {
         _outer = new BoundsAnimationState(SampleChanged, error => AnimationScope.ReportError(this, error));
         _inner = new BoundsAnimationState(SampleChanged, error => AnimationScope.ReportError(this, error));
-        _scopeBinding = new ScopeResumeBinding(this, () => _attached, () => { Release(); BindContext(null); });
+        _scopeBinding = new ScopeResumeBinding(this, () => _attached, () => { Release(); BindContext(null); },
+            binding => { _outer.Preserve(binding); _inner.Preserve(binding); });
         _presentation = new LookaheadPresentationHost(this, MeasurePresentation, ArrangeApproach, ContentInvalidated);
         _presentation.UseLayoutRounding = false;
         VisualChildren.Add(_presentation);

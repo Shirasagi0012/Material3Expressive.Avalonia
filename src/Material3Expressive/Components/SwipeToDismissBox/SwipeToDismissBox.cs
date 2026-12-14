@@ -59,7 +59,7 @@ public class SwipeToDismissBox : ContentControl
                 .Any(v => v is Track or RangeBase or TextBox);
         }
 
-        protected override void Begin() => owner._attachedState!.BeginDrag(this);
+        protected override void Begin() => owner._attachedState!.BeginDrag(this, owner);
         protected override void DragBy(float deltaPx) => owner._attachedState!.DragBy(deltaPx);
         protected override void End(float velocityPx, bool detached)
         {

@@ -9,7 +9,6 @@
 
 - 程序集：`ComposeAnimation.Avalonia`，命名空间 `ComposeAnimation`
 - XAML 前缀 `ca:`，xmlns `https://github.com/Shirasagi0012/ComposeAnimation`
-- 目标框架 `net10.0`，Avalonia `12.1.2`
 
 ## 快速开始
 
