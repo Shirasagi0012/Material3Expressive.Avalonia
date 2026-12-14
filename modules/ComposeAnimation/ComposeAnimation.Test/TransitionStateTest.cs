@@ -185,6 +185,36 @@ public class TransitionStateTest
     }
 
     [Fact]
+    public Task SeekableCompletionCommitsTheEntireTree() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var state = new SeekableTransitionState<int>(0);
+            using var root = new Transition<int>(state);
+            var child = root.CreateChildTransition(value => value == 0);
+            var leaf = child.CreateChildTransition(value => value ? "open" : "closed");
+            leaf.AnimateDouble(value => value == "open" ? 1 : 0, _ => new TweenSpec<double>(Ms(100)));
+            await state.SeekToAsync(window.AnimationRoot, 1, .25);
+            Assert.True(child.CurrentState);
+            Assert.False(child.TargetState);
+            var playback = state.AnimateToAsync(window.AnimationRoot);
+            clock.Pump(Ms(0));
+            clock.Pump(Ms(120));
+            Assert.True(playback.IsCompletedSuccessfully);
+            Assert.True(await playback);
+            Assert.Equal(1, state.CurrentState);
+            Assert.False(child.CurrentState);
+            Assert.Equal("closed", leaf.CurrentState);
+            Assert.False(leaf.IsSeeking);
+            Assert.False(leaf.IsRunning);
+            Assert.Equal(TimeSpan.Zero, leaf.PlayTime);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task SeekableAnimate_UsesClockAndReturnsToIdle() => OnUi(async () =>
     {
         var clock = new ManualFrameSource();

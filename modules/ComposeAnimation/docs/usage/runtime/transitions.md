@@ -317,6 +317,12 @@ await state.SnapToAsync(false);        // 立即跳到指定状态并退出手�
 
 本轮授权修正了播放中更换目标时的第一帧。旧实现复用帧时钟，同时推进了新旧两段。固定 `Transition.kt` 在新目标组合完成前只推进旧段起点，下一帧才推进新段。调用方式不变，依赖中间值的调用方应在换向帧读取零进度，随后按帧间隔采样。相同目标、显式 seek、关闭动画的路径不增加等待。若需回退，可撤销 `TransitionState.cs` 的换向分支和对应时序测试。
 
+本轮授权修正完成时的子状态。固定 `Transition.onTransitionEnd` 对子树递归提交。此前完成
+`AnimateToAsync` 后根状态虽然已到目标，嵌套的显隐子状态仍会停在旧值，退出内容可能留在树中。
+现在全部映射状态一同提交。需要在终点保留预览时，用 `SeekToAsync(target, 1)` 停在手动模式。
+回退只提交根状态会恢复旧的滞留问题。见 `SeekableCompletionCommitsTheEntireTree` 和
+`CompletingAScopedExitRemovesThePresentation`。
+
 注意：seek 与动画操作经内部互斥锁串行化——新操作会取消正在等待帧的旧操作（旧任务返回 false）；`AnimateToAsync(scope, target, animationSpec)` 可传入 `IFiniteAnimationSpec<double>` 控制进度本身的节奏（缺省时沿过渡时间线线性推进）；一个 `SeekableTransitionState<T>` 实例只能配置给一个 `Transition`，否则抛 `InvalidOperationException`；seekable 过渡自己驱动帧，不要再对它调用 `RunAsync`；`AnimateToAsync(scope, …)` 先取状态互斥锁、再取过渡的运行互斥锁（全库统一这一顺序），因此会取消正在运行的 `RunAsync`。
 
 ### 延迟注册动画：`CreateDeferredAnimation`

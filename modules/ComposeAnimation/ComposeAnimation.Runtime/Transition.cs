@@ -425,16 +425,13 @@ public abstract class Transition : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Ends a seekable operation.  Sampling at the end is deliberately performed by the caller;
-    /// this method only commits the state and returns the tree to normal frame-loop mode.
+    /// Snaps every channel and commits each mapped state before returning to normal playback.
     /// </summary>
     internal void FinishSeeking()
     {
         Mutate(() =>
         {
-            SnapAnimationsToEnd();
-            CompleteState();
-            SetRunningRecursively(false);
+            CompleteSeekTree();
             SetSeekingRecursively(false);
             _playTime = TimeSpan.Zero;
             _lastFrameTime = AnimationConstants.UnspecifiedTime;
@@ -443,10 +440,13 @@ public abstract class Transition : ObservableObject, IDisposable
         });
     }
 
-    private protected void SnapAnimationsToEnd()
+    private void CompleteSeekTree()
     {
         foreach (var animation in _animations) animation.Pulse(animation.Duration, true);
-        foreach (var transition in _transitions) transition.SnapAnimationsToEnd();
+        // Transition.kt onTransitionEnd commits the child MutableTransitionStates as well.
+        CompleteState();
+        SetRunning(false);
+        foreach (var child in _transitions) child.CompleteSeekTree();
     }
 
     internal void AddAnimation(ITransitionAnimationNode animation)

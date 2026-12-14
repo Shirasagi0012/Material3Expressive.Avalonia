@@ -119,6 +119,25 @@ public class AnimatedVisibilityTest
     });
 
     [Fact]
+    public Task CompletingAScopedExitRemovesThePresentation() => OnUi(async () =>
+    {
+        var state = new SeekableTransitionState<bool>(true);
+        using var root = new Transition<bool>(state);
+        var host = Host();
+        host.Source = VisibilitySource.From(root, s => s);
+        using var fixture = new Fixture(host);
+        var clock = ((AnimationTestWindow)fixture.Window).AnimationRoot;
+        clock.DurationScale = 0;
+        Assert.True(await state.SeekToAsync(clock, false, .25));
+        Assert.True(host.IsContentPresent);
+        Assert.True(await state.AnimateToAsync(clock));
+        fixture.Layout();
+        Assert.False(host.IsContentPresent);
+        Assert.True(host.IsIdle);
+        Assert.Null(host.Scope);
+    });
+
+    [Fact]
     public Task EnterInterruptedByExitNone_UsesDefaultSpringsAndPivotFractions() => OnUi(() =>
     {
         var host = Host(false);
