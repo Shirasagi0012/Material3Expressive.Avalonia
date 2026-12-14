@@ -230,12 +230,15 @@ DateRangeInput.kt 均从上方留 10、两边各留 24 DIP。DateInputRow 在有
 双栏先除掉间距再按 RowColumnMeasurePolicy 的等权规则分配物理像素。
 奇数余量归第二个逻辑端点，RTL 由 Avalonia 镜像。动态改宽只重新排版，不重建编辑器。
 显式有限宽度继续生效。没有有限约束时按字段自然宽度测量。
+本轮授权补齐 fillMaxWidth 与 weight 的最小宽度约束。原先只在排列时拉伸，352 DIP 输入框的
+错误提示仍按 280 DIP 折行，导致多出 16 DIP。DateInputRow 复用 ChildConstraints 将列宽
+送入测量。显式宽度仍可变更和清除。回退本批会恢复错误的辅助文字换行。
 
 DateInputTextField 即使没有错误也传入 supportingText lambda。这里给相同的槽提供空 Control，
 不伪造读屏文字。非空错误由该槽绘制，扣除自身垂直内边距，另一栏保留自己的余量。
 DataTemplate 与最小行高均沿用 TextField 主题。标题换行时，DatePicker.kt 的 Row 分别居中
 带 padding 的标题与按钮，因此明确居中提示锚点，避免拉伸后按钮靠上。
-`date-input-layout.dynamic.*` 用同一 Roboto、调色板和未聚焦状态校验双向边缘、闰年输入及换行。
+`date-input-layout.dynamic.*` 中四个布局用例用同一 Roboto、调色板和未聚焦状态校验双向边缘、闰年输入及换行。
 参考端编辑语义节点不包含开口标签顶部，捕获端以实际 ContainerBounds.Top 为起点。
 回退宽度可覆盖原 token。要连同空槽和按钮对齐一起回退，可撤销本次日期布局提交。
 

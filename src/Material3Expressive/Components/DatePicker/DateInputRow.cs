@@ -15,7 +15,11 @@ internal sealed class DateInputRow : Panel
         AvaloniaProperty.Register<DateInputRow, double>(nameof(Spacing));
     public double Spacing { get => GetValue(SpacingProperty); set => SetValue(SpacingProperty, value); }
 
-    static DateInputRow() => AffectsMeasure<DateInputRow>(SpacingProperty);
+    static DateInputRow()
+    {
+        AffectsMeasure<DateInputRow>(SpacingProperty);
+        AffectsParentMeasure<DateInputRow>(WidthProperty);
+    }
 
     private (double First, double Spacing, double Last) Columns(double width)
     {
@@ -33,16 +37,24 @@ internal sealed class DateInputRow : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         var (first, gap, last) = Columns(availableSize.Width);
-        Children[0].Measure(availableSize.WithWidth(first));
-        var size = Children[0].DesiredSize;
+        var size = MeasureEditor(Children[0], first);
         if (Children.Count == 2)
         {
-            Children[1].Measure(availableSize.WithWidth(last));
-            var second = Children[1].DesiredSize;
+            var second = MeasureEditor(Children[1], last);
             size = new Size(size.Width + gap + second.Width, Math.Max(size.Height, second.Height));
         }
-        return double.IsFinite(availableSize.Width) && double.IsNaN(Children[0].Width)
-            ? size.WithWidth(availableSize.Width) : size;
+        return size;
+
+        Size MeasureEditor(Control editor, double width)
+        {
+            // fillMaxWidth and Row.weight constrain both bounds. Only stretching
+            // during Arrange leaves the support slot wrapped at the default 280.
+            var column = availableSize.WithWidth(width);
+            var fill = double.IsFinite(width) && double.IsNaN(editor.Width);
+            ChildConstraints.Apply(editor, column, new Size(fill ? width : 0, 0));
+            editor.Measure(column);
+            return editor.DesiredSize;
+        }
     }
 
     protected override Size ArrangeOverride(Size finalSize)
