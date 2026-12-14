@@ -120,10 +120,34 @@ if (OverlayBackGesture.TryBegin(window, out var gesture))
 
 有关退出帧和上游差异见[决定 69](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)。
 
+## 窗口捕获保护（本轮授权）
+
+`Dialog` 及其派生类型、`DropdownMenuPopup` 及其派生类型可在第一次打开前设置 `RequireCaptureProtection="True"`。默认 false，沿用宿主原有策略。保护请求影响整个窗口，直到窗口销毁。保护后该窗口内的 Dialog 关闭时直接移除，避免将内容复制到退出位图。独立菜单的正常退出不复制位图。
+
+```xml
+<m3:AlertDialog Title="Private details" RequireCaptureProtection="True"
+                x:Name="PrivateDialog" IsOpen="{Binding DetailsRequested}" />
+<TextBlock Text="Window capture protection is unavailable."
+           IsVisible="{Binding #PrivateDialog.IsCaptureBlocked}" />
+```
+
+若平台无法确认保护，弹层保持隐藏，`IsPresented` 为 false，`IsCaptureBlocked` 为 true，原 `IsOpen` 请求仍属于应用。可在界面上提示用户，关闭请求，修复宿主后重新打开。运行中启用失败也会立即移除弹层。启用前已显示的内容无法追溯保护。
+
+需要在创建敏感内容前检查时，可在 UI 线程对已取得原生句柄的窗口调用以下方法。
+
+```csharp
+if (!WindowCaptureProtection.TryProtect(window)) return;
+detailsDialog.RequireCaptureProtection = true;
+detailsDialog.IsOpen = true;
+```
+
+Windows 的内置实现只作用于当前应用的顶层 HWND。其他平台或有专用策略的应用，在使用前调用 `WindowCaptureProtection.SetProvider(window, TryProtectOwnedWindow)`。宿主函数为 `bool TryProtectOwnedWindow(TopLevel owner)`，须可重复调用并在保护已经生效、能够持续至窗口销毁时才返回 true。设置 null 恢复默认实现。程序错误会继续抛给应用，不会自动降级。
+
+此设置仅请求操作系统支持的窗口捕获限制。未覆盖其他独立窗口、进程内读回、辅助技术、外部相机或应用自己的数据处理。已经保护的窗口不会因关闭某一个弹层或切换标志而解除保护。若要恢复默认行为，下一次创建窗口时不要申请保护。详见[决定 70](../../../../docs/DECISIONS.md#70-窗口级捕获保护本轮授权)。
+
 ## 当前边界
 
-- 尚未实现平台安全窗口选项。
-  Material [BasicAlertDialog / AlertDialog](../../Components/AlertDialog/README.md) 已接入此宿主。
+- Material [BasicAlertDialog / AlertDialog](../../Components/AlertDialog/README.md) 已接入此宿主。
 - 已接受的宿主适配：限定当前客户区的 PopupOverlayLayer，不创建独立 Window，不设中央管理器。
 - 未经验证：真实 OS 输入法组合、原生 popup 窗口混用、屏幕阅读器的模态隔离、触屏、
   多显示器 DPI 切换与跨平台冻结一致性。Headless 的中文文本输入不代表 OS IME 验收。

@@ -745,3 +745,13 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 [OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
 
 [定向检查](../tests/Material3Expressive.Tests/OverlayBackTests.cs) 覆盖嵌套、拒绝、取消、双窗口、重开、系统或宿主完成和卸载。实际设备进度来源仍由平台宿主提供。
+
+## 70. 窗口级捕获保护（本轮授权）
+
+固定 AndroidX 的 AndroidDialog.android.kt 和 AndroidPopup.android.kt 能在单独的原生窗口上设置 SecureFlagPolicy。Core 桌面没有该属性。这里的 Dialog 和独立下拉菜单共用当前客户区，单个弹层没有可独立保护的原生窗口。Avalonia 12.1.5 未提供跨平台保护接口。
+
+默认继承宿主策略。显式 RequireCaptureProtection 要求在打开前确认整个 TopLevel 的保护。只允许增加限制。窗口可能承载多个弹层，移除控件也不代表显示器已合成下一帧，因此不提供 SecureOff，也不在最后一个弹层退出时还原窗口标志。通过本库申请成功的窗口不再为新退出的 Dialog 创建 RenderTargetBitmap。需要隔离影响时应使用专门的窗口。撤回本轮选择可在新窗口保留默认值。[接入、失败和回退](../src/Material3Expressive/Foundation/Overlays/README.md#窗口捕获保护本轮授权)
+
+内置实现检查 [GetWindowDisplayAffinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowdisplayaffinity) 的返回值，保留 WDA_MONITOR 和 WDA_EXCLUDEFROMCAPTURE。没有既有限制时请求 [SetWindowDisplayAffinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity) 的 WDA_EXCLUDEFROMCAPTURE 并读回确认。旧版系统可能按 WDA_MONITOR 生效。未知标志、无法读取和设置失败均不能用作已生效的证据。该能力依赖系统合成，适用范围为系统支持的一部分捕获路径。
+
+[回归](../tests/Material3Expressive.Tests/WindowCaptureProtectionTests.cs) 包含自有隐藏窗口的系统标志读回，Headless 覆盖拒绝、重试、嵌套、异常和回调撤销请求。另在本机两个未显示的真实 Avalonia 12.1.5 Window 上调用两次公开接口，目标读回 0x11，另一窗口仍为 0。未读取屏幕，未验收第三方工具、非 Windows 系统和真实设备回调。

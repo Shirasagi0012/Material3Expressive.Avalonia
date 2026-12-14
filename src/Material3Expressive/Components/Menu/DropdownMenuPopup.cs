@@ -31,6 +31,9 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     public static readonly StyledProperty<MenuAnchorPosition> AnchorPositionProperty = AvaloniaProperty.Register<DropdownMenuPopup, MenuAnchorPosition>(nameof(AnchorPosition), MenuAnchorPosition.Below);
     public static readonly StyledProperty<IDropdownMenuPositionProvider?> PositionProviderProperty = AvaloniaProperty.Register<DropdownMenuPopup, IDropdownMenuPositionProvider?>(nameof(PositionProvider));
     public static readonly StyledProperty<bool> IsPopupFocusableProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(IsPopupFocusable), true);
+    public static readonly StyledProperty<bool> RequireCaptureProtectionProperty = Dialog.RequireCaptureProtectionProperty.AddOwner<DropdownMenuPopup>();
+    public static readonly DirectProperty<DropdownMenuPopup, bool> IsCaptureBlockedProperty =
+        AvaloniaProperty.RegisterDirect<DropdownMenuPopup, bool>(nameof(IsCaptureBlocked), o => o.IsCaptureBlocked);
     public static readonly StyledProperty<bool> DismissOnBackProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(DismissOnBack), true);
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(DismissOnPointerOutside), true);
     public static readonly StyledProperty<bool?> ConsumePointerInputOutsideProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool?>(nameof(ConsumePointerInputOutside));
@@ -46,6 +49,10 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     public MenuAnchorPosition AnchorPosition { get => GetValue(AnchorPositionProperty); set => SetValue(AnchorPositionProperty, value); }
     public IDropdownMenuPositionProvider? PositionProvider { get => GetValue(PositionProviderProperty); set => SetValue(PositionProviderProperty, value); }
     public bool IsPopupFocusable { get => GetValue(IsPopupFocusableProperty); set => SetValue(IsPopupFocusableProperty, value); }
+    /// <summary>Require window-lifetime platform capture protection before showing content. Defaults to false.</summary>
+    public bool RequireCaptureProtection { get => GetValue(RequireCaptureProtectionProperty); set => SetValue(RequireCaptureProtectionProperty, value); }
+    /// <summary>True while a requested presentation is withheld because protection could not be applied.</summary>
+    public bool IsCaptureBlocked { get => _isCaptureBlocked; private set => SetAndRaise(IsCaptureBlockedProperty, ref _isCaptureBlocked, value); }
     public bool DismissOnBack { get => GetValue(DismissOnBackProperty); set => SetValue(DismissOnBackProperty, value); }
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool? ConsumePointerInputOutside { get => GetValue(ConsumePointerInputOutsideProperty); set => SetValue(ConsumePointerInputOutsideProperty, value); }
@@ -70,6 +77,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     private MutableTransitionState<bool>? _state;
     private Transition<bool>? _transition;
     private AnimationChildScope? _attachScope, _presentationScope;
+    private bool _isCaptureBlocked;
     private bool _isPresented, _redirectingFocus;
     private float _backProgress;
     private IInputElement? _previousFocus;
@@ -129,13 +137,31 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ClosePresentation(true);
+        IsCaptureBlocked = false;
         _attachScope?.Dispose(); _attachScope = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void BlockCapture()
+    {
+        ClosePresentation(true);
+        IsCaptureBlocked = IsOpen;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == IsOpenProperty && !IsOpen) IsCaptureBlocked = false;
+        if (change.Property == RequireCaptureProtectionProperty)
+        {
+            if (RequireCaptureProtection && IsPresented && TopLevel.GetTopLevel(this) is { } window)
+                WindowCaptureProtection.Require(window, BlockCapture);
+            else if (!RequireCaptureProtection && IsCaptureBlocked)
+            {
+                IsCaptureBlocked = false;
+                UpdatePresentation();
+            }
+        }
         if (change.Property == IsOpenProperty || change.Property == IsPopupFocusableProperty || change.Property == DismissOnBackProperty)
             OverlayBackGesture.CancelFor(_popup);
         if (change.Property == IsOpenProperty && _presentation is not null && this.IsAttachedToVisualTree())
@@ -201,9 +227,18 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
         var anchor = PlacementTarget ?? this.GetVisualParent() as Control;
         if (anchor is null || !anchor.IsAttachedToVisualTree()) return;
         if (_attachScope is not { } attachScope || attachScope.Lifetime.IsCancellationRequested) return;
-        _topLevel = TopLevel.GetTopLevel(anchor);
-        if (_topLevel is null || _topLevel != TopLevel.GetTopLevel(this)) return;
-        _previousFocus = _topLevel.FocusManager?.GetFocusedElement();
+        var window = TopLevel.GetTopLevel(anchor);
+        if (window is null || window != TopLevel.GetTopLevel(this)) return;
+        if (RequireCaptureProtection)
+        {
+            var state = _state;
+            if (IsCaptureBlocked || !WindowCaptureProtection.Require(window, BlockCapture)) return;
+            // Leave a replacement presentation or a newly queued close to its own frame.
+            if (state != _state || state.TargetState != IsOpen || _transition is not null ||
+                window != TopLevel.GetTopLevel(this) || window != TopLevel.GetTopLevel(anchor)) return;
+        }
+        _topLevel = window;
+        _previousFocus = window.FocusManager?.GetFocusedElement();
         _popup.PlacementTarget = anchor;
         _popup.TakesFocusFromNativeControl = IsPopupFocusable;
         _presentation.Focusable = IsPopupFocusable;

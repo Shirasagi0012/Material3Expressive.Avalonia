@@ -187,6 +187,7 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 本轮授权变更让 DropdownMenuPopup、DropdownMenu 和 ExposedDropdownMenu 默认避开系统栏，软键盘不影响菜单的可用范围。
 自定义 PositionProvider 收到的锚点和返回的位置均以安全区的物理左上角为原点，WindowSize 为其像素尺寸。
+需要窗口捕获保护时，可在打开前设置 [RequireCaptureProtection](../../Foundation/Overlays/README.md#窗口捕获保护本轮授权)。系统无法确认保护时，IsCaptureBlocked 为 true，菜单不接管焦点也不呈现。保护作用于整个窗口，持续至销毁。
 原先自行扣除边距的应用可移除重复转换，或设置 `UsePlatformInsets="False"` 保留整个客户区坐标。
 `ClippingEnabled="False"` 只关闭最终裁剪。[自定义宿主可覆盖系统边距](../../Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)。
 

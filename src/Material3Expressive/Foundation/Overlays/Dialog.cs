@@ -26,6 +26,9 @@ public class Dialog : ContentControl, IOverlayBackTarget
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(IsOpen), defaultBindingMode: BindingMode.TwoWay);
     public static readonly DirectProperty<Dialog, bool> IsPresentedProperty = AvaloniaProperty.RegisterDirect<Dialog, bool>(nameof(IsPresented), d => d.IsPresented);
     public static readonly StyledProperty<bool> DismissOnEscapeProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(DismissOnEscape), true);
+    public static readonly StyledProperty<bool> RequireCaptureProtectionProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(RequireCaptureProtection));
+    public static readonly DirectProperty<Dialog, bool> IsCaptureBlockedProperty =
+        AvaloniaProperty.RegisterDirect<Dialog, bool>(nameof(IsCaptureBlocked), o => o.IsCaptureBlocked);
     public static readonly StyledProperty<bool> DismissOnBackProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(DismissOnBack), true);
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(DismissOnPointerOutside), true);
     public static readonly StyledProperty<bool> AnimateTransitionProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(AnimateTransition), true);
@@ -37,6 +40,10 @@ public class Dialog : ContentControl, IOverlayBackTarget
     public bool IsOpen { get => GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
     public bool DismissOnEscape { get => GetValue(DismissOnEscapeProperty); set => SetValue(DismissOnEscapeProperty, value); }
+    /// <summary>Require window-lifetime platform capture protection before showing content. Defaults to false.</summary>
+    public bool RequireCaptureProtection { get => GetValue(RequireCaptureProtectionProperty); set => SetValue(RequireCaptureProtectionProperty, value); }
+    /// <summary>True while a requested presentation is withheld because protection could not be applied.</summary>
+    public bool IsCaptureBlocked { get => _isCaptureBlocked; private set => SetAndRaise(IsCaptureBlockedProperty, ref _isCaptureBlocked, value); }
     public bool DismissOnBack { get => GetValue(DismissOnBackProperty); set => SetValue(DismissOnBackProperty, value); }
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool AnimateTransition { get => GetValue(AnimateTransitionProperty); set => SetValue(AnimateTransitionProperty, value); }
@@ -57,6 +64,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
     private AnimationChildScope? _entrance;
     private readonly List<ExitPresentation> _exits = [];
     private float _progress, _backProgress;
+    private bool _isCaptureBlocked;
     private bool _isPresented, _closing;
 
     internal Popup Popup => _popup;
@@ -124,12 +132,30 @@ public class Dialog : ContentControl, IOverlayBackTarget
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ClosePresentation(false);
+        IsCaptureBlocked = false;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void BlockCapture()
+    {
+        ClosePresentation(true);
+        IsCaptureBlocked = IsOpen;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == IsOpenProperty && !IsOpen) IsCaptureBlocked = false;
+        if (change.Property == RequireCaptureProtectionProperty)
+        {
+            if (RequireCaptureProtection && IsPresented && TopLevel.GetTopLevel(this) is { } window)
+                WindowCaptureProtection.Require(window, BlockCapture);
+            else if (!RequireCaptureProtection && IsCaptureBlocked)
+            {
+                IsCaptureBlocked = false;
+                UpdatePresentation();
+            }
+        }
         if (change.Property == AutomationProperties.NameProperty && _modal is not null)
             OverlayStrings.NotifyPaneNameChanged(_modal, AutomationProperties.GetName(_modal), change.GetOldValue<string?>(), "Dialog");
         if (change.Property == UsePlatformInsetsProperty || change.Property == UseSoftwareKeyboardInsetProperty) UpdateInsets();
@@ -154,6 +180,13 @@ public class Dialog : ContentControl, IOverlayBackTarget
 
         if (IsOpen)
         {
+            var window = TopLevel.GetTopLevel(this)!;
+            if (RequireCaptureProtection)
+            {
+                if (IsCaptureBlocked || !WindowCaptureProtection.Require(window, BlockCapture)) return;
+                // A host callback can withdraw the request or move this declaration.
+                if (!IsOpen || IsPresented && !_closing || TopLevel.GetTopLevel(this) != window) return;
+            }
             _entrance?.Dispose(); _entrance = null;
             _closing = false;
             _surface.IsVisible = _scrim.IsVisible = true;
@@ -162,7 +195,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
             {
                 _templateRoot.Children.Remove(_modal);
                 _modal.IsVisible = true;
-                _insets = new PlatformWindowInsets(TopLevel.GetTopLevel(this)!, UpdateInsets, observeKeyboard: true);
+                _insets = new PlatformWindowInsets(window, UpdateInsets, observeKeyboard: true);
                 UpdateInsets();
                 _modal.Open(_popup, this, focusContent: true);
                 IsPresented = true;
@@ -181,7 +214,13 @@ public class Dialog : ContentControl, IOverlayBackTarget
         else
         {
             _closing = true;
-            if (!AnimateTransition) { ClosePresentation(true); return; }
+            // Never copy a protected layer to a RenderTargetBitmap for its exit.
+            if (!AnimateTransition || RequireCaptureProtection ||
+                TopLevel.GetTopLevel(this)?.GetValue(WindowCaptureProtection.SuppressSnapshotsProperty) == true)
+            {
+                ClosePresentation(true);
+                return;
+            }
             var entrance = _entrance;
             var backProgress = _backProgress;
             var exit = FreezeContent(scope);
