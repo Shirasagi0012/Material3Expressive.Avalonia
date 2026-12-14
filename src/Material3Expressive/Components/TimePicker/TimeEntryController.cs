@@ -40,6 +40,9 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
     internal bool AutoSwitchToMinute => owner is TimePicker { TouchExplorationEnabled: false }
         && Material3Expressive.Foundation.Interaction.MaterialInputMode.For(owner)?.IsKeyboard != true;
 
+    private bool HasToggle => owner.GetValue(TimePicker.ToggleProperty) is not null
+        || owner.GetValue(TimePicker.ToggleTemplateProperty) is not null;
+
     private bool Vibrant =>
         kind == TimeEntryKind.Scroll || owner.GetValue(TimePicker.VariantProperty) == TimePickerVariant.Vibrant;
 
@@ -128,11 +131,17 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             Update();
             if (kind == TimeEntryKind.Input) FocusSelectedInput();
         }
-        else if (property == TimePicker.VariantProperty
-              || property == TimePicker.LayoutProperty
-              || property == TimePicker.Is24HourProperty
-              || property == TimePicker.ToggleProperty
-              || property == TimePicker.ToggleTemplateProperty) Build();
+        else if (property == TimePicker.ToggleProperty || property == TimePicker.ToggleTemplateProperty)
+        {
+            // TimeInputImpl and TimeScrollImpl choose the row by slot presence.
+            // Changing its contents must not replace active editors or scroll effects.
+            if (_togglePresenter is not { } presenter || !HasToggle) Build();
+            else if (property == TimePicker.ToggleProperty) presenter.Content = owner.GetValue(TimePicker.ToggleProperty);
+            else presenter.ContentTemplate = owner.GetValue(TimePicker.ToggleTemplateProperty);
+        }
+        else if (property == TimePicker.Is24HourProperty
+              || property == TimePicker.VariantProperty && kind != TimeEntryKind.Scroll
+              || property == TimePicker.LayoutProperty && UsesHorizontalLayout() != _horizontal) Build();
     }
 
     void IWeakEventSubscriber<PropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, PropertyChangedEventArgs e)
@@ -254,8 +263,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             // TimeScrollImpl's Row keeps the outer direction; its fields override only
             // their contents to LTR. Do not force the row's child order to LTR as well.
             if (kind == TimeEntryKind.Scroll) numbers[!Visual.FlowDirectionProperty] = owner[!Visual.FlowDirectionProperty];
-            bool hasToggle = owner.GetValue(TimePicker.ToggleProperty) is { }
-                || owner.GetValue(TimePicker.ToggleTemplateProperty) is { };
+            bool hasToggle = HasToggle;
             bool sideControls = hasToggle && Vibrant && kind != TimeEntryKind.Dial;
             _togglePresenter = hasToggle ? new ContentPresenter {
                 Content = owner.GetValue(TimePicker.ToggleProperty),

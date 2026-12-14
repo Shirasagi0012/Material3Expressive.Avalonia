@@ -163,10 +163,16 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 - Avalonia 12.1.5 `ServerCompositionVisual.Render.cs` 在当前节点的绘制选项之前压入透明度。由父级决定是否使用整层透明度，避免修改共享父级和无关兄弟节点。原生色块与轨道在同一父级的黑色 50% 透明度下分别读到 128（逐项）与 126（整层），同组逐通道相同。`time-picker-alpha.dynamic.idle-brush-group` 的五帧均在原容差内，原生 `idle-brush` 的 ancestor 帧保留逐项透明度差异。两组重复捕获稳定。
 - 使用与回退见[钟面画笔](README.md#钟面画笔本轮授权)。回退时恢复仅实色的绘制分支，先将现有非实色资源改为颜色。
 
+### 模式按钮的更新边界（本轮授权）
+
+固定两仓的 `TimeInputImpl` 与 `TimeScrollImpl` 按是否提供 toggle 选择高度和侧栏。此前更换按钮内容也经过整个 Build，连带提交无关的小时草稿、替换钟面和滚轮。现在以 `HasToggle` 选择布局分支，内容和模板由同一 ContentPresenter 原地更新。只改不影响实际方向的 Layout 或 TimeScroll 忽略的 Variant 也保留现有节点。回退可恢复由上述属性触发 Build，见 [控件使用说明](README.md)。
+
+`time-picker-side-control.dynamic.input.remove.rtl` 和 `scroll.remove.ltr` 继续保留送帧前的差别。33ms 和 97ms 原生树已经切换，Core 仍为上一布局。保留 Avalonia 同步移除、命中和释放父级，Button 可立即交给其他容器。两例及两种模式的 `clock-format` 在 64、112、320ms 的模式按钮、时段位置、选择和组名读数一致。默认字体和主题色下的图像仍有差别。
+
 ## 尚未实现或未验证
 
 - `time-input-presentation` 改测无内边距支持文本的实排高度，参见下文的探针说明。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
-- `time-picker-side-control` 的 RTL 四角、时段释放见下文。模板移除/恢复仍须单独检查。字段的字形和焦点描边仍需对照。固定 Core 的 selection-reverse 双方向、interrupt 和 field-transition 已逐点核对标签数量、selected 和指针角度。
+- `time-picker-side-control` 的 RTL 四角和时段释放见下文。固定 Core 的 selection-reverse 双方向、interrupt、field-transition 以及 `period.vibrant.horizontal.rtl` 已逐点核对标签数量、selected 和指针角度。最后一例复按后的 PM 边缘覆盖仍有差异。
 - 本轮授权依据固定 Core `SyntheticEventSender.skiko.kt` 补齐鼠标释放前缺少的位置。此前只读最后一次 Move，`release-jump` 会停在 4 点，参考为 3 点，`minute-release-jump` 则会停在 16 分，参考为 30 分。表盘和 RangeSlider 通过 MouseDragObserver 比较窗口坐标，复用拖动逻辑处理缺失位移，避免重复发出路由事件。触摸允许抬起位置不同。若调用方希望保留原落点，传入与末次移动相同的松开坐标。回退可移除 Released 中的补位分支。
 - 本轮授权按 `DisplaySeparator` 改用固定大小的居中容器和实际裁掉两端行距的单行文本，再应用 -4 DIP 的绘制位移。旧的顶部留白公式假定所有字体和密度下的实际行高均为 64 DIP，实测与 Roboto 自然高度不符。外部模板仍可沿用原样式，依赖内部 `time-separator` 节点的测试应测量外层容器高度与文字位置。回退可恢复固定留白。数字和冒号分别使用 MaterialLabelPresenter 和 MaterialCenter。4 倍 `minute-drag.ltr` 初始帧，小时和分钟的平移差从 (-1,+4)px 降至零。最大通道差从 221 降到 17，边缘覆盖仍有差异。
 - 本轮授权在 `TimeScrollImpl` 的反向更新中区分活跃数字和静止数字。后者从下一次合成得知 `LaunchedEffect` 写入，前者已因采样请求本帧重组，位置请求在动画采样时加入这一批，字重、字号和颜色仍按同一帧末值改向。旧实现一律在帧末改位置，96ms 时还会多放一帧。取消、换绑和卸载仍撤销旧的定时动作。`time-scroll.dynamic.detach` 保留直接移除节点的即时差异，`detach-commit` 对照两端在一次提交后实际挂载的节点。过渡期字重由 `ScrollFieldNumber` 统一插值并交给字体集合匹配，见 [ScrollField](../ScrollField/INTERNALS.md)。
