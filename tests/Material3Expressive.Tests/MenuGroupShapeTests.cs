@@ -13,14 +13,16 @@ namespace Material3Expressive.Tests;
 public class MenuGroupShapeTests
 {
     [AvaloniaTheory]
-    [InlineData(false)] [InlineData(true)]
-    public void MenuItemSelectionMorphsAndRekeysLiveShapeConfiguration(bool checkable)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void MenuItemSelectionMorphsAndRekeysLiveShapeConfiguration(bool checkable, bool move)
     {
         using var clock = new MotionTestClockScope();
         DropdownMenuItem item = checkable ? new CheckableDropdownMenuItem() : new SelectableDropdownMenuItem();
         item.Width = 200; item.Height = 64; item.Shape = new CutCornerShape(4);
         item.SelectedShape = new CutCornerShape(new RelativeScalar(.25, RelativeUnit.Relative));
-        var window = DialogTests.Show(item);
+        var window = move ? clock.ShowAfterMove(item) : DialogTests.Show(item);
         MaterialSurface Surface() => item.GetVisualDescendants().OfType<MaterialSurface>().Single();
         double Corner() => ((PathGeometry)Surface().ContainerGeometry!).Figures![0].StartPoint.Y;
         void Frames(int count = 50) { for (var i = 0; i < count; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); }

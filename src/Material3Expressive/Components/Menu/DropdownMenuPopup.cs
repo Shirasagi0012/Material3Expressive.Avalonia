@@ -131,7 +131,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Dropdown menu");
+        _attachScope = AnimationScope.CreateAttachment(this, "Dropdown menu");
         Dispatcher.UIThread.Post(() => { if (this.IsAttachedToVisualTree()) { ApplyTemplate(); UpdatePresentation(); } });
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

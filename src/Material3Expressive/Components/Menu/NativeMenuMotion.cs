@@ -49,7 +49,7 @@ internal sealed class NativeMenuMotion : IDisposable
         _layer = popup.Child!;
         _expanded = expanded;
         _close = close;
-        _scope = AnimationScope.Get(anchor).CreateChild("Native menu");
+        _scope = AnimationScope.CreateAttachment(anchor, "Native menu");
         _initialOpacity = _layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
         if (nativePlacement)
         {

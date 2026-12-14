@@ -54,8 +54,9 @@ Separator 按最终列宽 Stretch。小图标槽保留内容实际测量尺寸�
 选中勾使用固定 Core `internal/Icons.kt` 的 24×24 Check 路径。透明度以 Animation 优先级绑定，结束分支恢复调用方的基础值。
 `EnterExitTransition` 的 Alignment.End 固定使用 LayoutDirection.Ltr，RTL 子树需抵消镜像，保持物理右端展开。
 原生自然宽度测量保留完整图标宽度；spring 超出该宽度时，行内重新约束内容，避免标签越出分配宽度。
-弹层重开导致祖先作用域在帧前重建时，ScopeChanged 重新订阅宽度并续跑原 Transition，保留采样和速度。
-`MenuItemChrome` 同样在作用域替换后恢复容器颜色订阅和未完成目标，避免重开的菜单停留在旧选中色。
+本轮授权将前导图标、容器颜色、形状、分组和弹层动效交给[挂载作用域](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)。
+重开弹层、移动到新容器后，祖先作用域的延迟重建保留本次挂载的订阅、帧提交和目标，形状与颜色不再各自重建。
+离树和移除选中图标分支仍立即释放，原生菜单的关闭由 Popup 和 Flyout 决定。
 Baseline 的静态勾也使用非镜像向量，RTL 只改变槽位位置。
 项目默认尺寸和间距由组件 Token 绑定，默认 sizeIn 的 112 / 280 在测量阶段受调用方约束限制。
 

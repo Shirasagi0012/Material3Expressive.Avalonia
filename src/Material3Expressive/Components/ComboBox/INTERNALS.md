@@ -49,7 +49,7 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 选中勾和下拉箭头使用固定 Core `internal/Icons.kt` 的 Check / ArrowDropDown 向量，24×24 画布按对应 Token 缩放。
 勾的普通、选中和禁用颜色分别使用 LeadingIcon、StandardSelectedContent 和 DisabledIcon；退出期间颜色立即切换，宽度和 alpha 继续过渡。
 RTL 的展开仍锚在物理右端，遵循固定 `EnterExitTransition` 内部的 LayoutDirection.Ltr。
-透明度使用 Animation 优先级贡献，卸载时恢复基础值。Popup 重开时 ScopeChanged 续跑原 Transition，避免祖先作用域更换后动画停滞。
+透明度使用 Animation 优先级贡献，卸载时恢复基础值。Popup 重开后采用[本次挂载的作用域](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)，祖先作用域的延迟重建保留刚启动的 Transition。
 项背景普通及禁用时为 StandardContainer，选中且启用时为 StandardSelectedContainer；内容按逻辑起点放置，不拉伸固定尺寸子内容。
 默认等宽时项不设置 `MaximumIntrinsicWidth`，因此可以跟着宽于 280 的字段伸展。`MenuItemChrome` 的键盘钩子只在 owner 是 `MenuItem` 时接入，ComboBoxItem 复用它的尺寸、颜色及选中轮廓动画。
 

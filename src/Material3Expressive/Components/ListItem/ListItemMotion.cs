@@ -49,7 +49,7 @@ internal sealed class ListItemMotion : IDisposable
     {
         _owner = owner;
         _mode = owner.InteractionMode;
-        _scope = AnimationScope.Get(owner).CreateChild("List item");
+        _scope = AnimationScope.CreateAttachment(owner, "List item");
         _transition = new(State, "ListColor");
         _transition.PropertyChanged += (_, e) =>
         {

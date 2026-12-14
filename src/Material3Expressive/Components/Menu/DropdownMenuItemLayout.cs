@@ -240,7 +240,7 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
         { Stop(); _visible = visible; }
         else if (_transition is null && this.IsAttachedToVisualTree() && SizeAnimation is not null && AlphaAnimation is not null)
         {
-            var scope = _animationScope = AnimationScope.Get(this).CreateChild("Menu leading icon");
+            var scope = _animationScope = AnimationScope.CreateAttachment(this, "Menu leading icon");
             _visible = visible;
             presenter.Measure(Size.Infinity);
             _fullWidth = MathUtils.DipToPx(presenter.DesiredSize.Width, LayoutHelper.GetLayoutScale(this));
@@ -279,7 +279,6 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
                 {
                     if (!await active.WaitForNextFrameAsync(ct)) return;
                     _updatePending = false;
-                    // A Get scope ends at the drain, not at detach: Stop may already have run.
                     if (_transition is not { } transition) return;
                     transition.UpdateTarget(_visible);
                     InvalidateIntrinsicMeasure();
@@ -312,24 +311,12 @@ internal sealed class DropdownMenuLeadingIcon : Decorator
         _nativeOwner = TemplatedParent is MenuItem or ComboBoxItem ? (Control)TemplatedParent : null;
         if (_nativeOwner is not null) _nativeOwner.PropertyChanged += NativePropertyChanged;
         Refresh();
-        AnimationScope.AddScopeChangedHandler(this, ScopeRebuilt);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         if (_nativeOwner is not null) _nativeOwner.PropertyChanged -= NativePropertyChanged;
-        AnimationScope.RemoveScopeChangedHandler(this, ScopeRebuilt);
         _nativeOwner = null;
         Stop(); base.OnDetachedFromVisualTree(e);
-    }
-    private void ScopeRebuilt(object? sender, AnimationScopeChangedEventArgs e)
-    {
-        if (e.NewScope is not { } scope || !this.IsAttachedToVisualTree() || _transition is not { } transition) return;
-        _animationScope?.Dispose();
-        var motion = _animationScope = scope.CreateChild("Menu leading icon");
-        _updatePending = false;
-        if (_width is { } width) motion.SubscribeValue(width, _ => InvalidateMeasure());
-        transition.UpdateTarget(_visible);
-        _ = motion.Launch(ct => transition.RunAsync(motion, ct));
     }
     private void NativePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
