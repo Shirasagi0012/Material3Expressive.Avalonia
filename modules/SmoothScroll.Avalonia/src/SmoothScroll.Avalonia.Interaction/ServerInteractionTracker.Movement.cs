@@ -267,15 +267,37 @@ internal partial class ServerInteractionTracker
             if (source == ScrollMovementSource.Direct)
                 return (GetElasticCoordinate(start + movement, minimum, maximum, OverscrollElasticity), 0);
             if (start < minimum || start > maximum)
-            {
-                var target = Math.Clamp(start, minimum, maximum);
-                var frequency = 14 * OverscrollBounceRate;
-                var acceleration = -2 * frequency * initialVelocity - frequency * frequency * (start - target);
-                nextVelocity = initialVelocity + acceleration * elapsedSeconds;
-                return (start + nextVelocity * elapsedSeconds, nextVelocity);
-            }
+                return ReturnToBoundary(start, Math.Clamp(start, minimum, maximum), initialVelocity, elapsedSeconds);
             return (start + movement, nextVelocity);
         }
+    }
+
+    private (double Position, double Velocity) ReturnToBoundary(
+        double position, double target, double velocity, double elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0) return (position, velocity);
+
+        var offset = position - target;
+        var frequency = 14 * OverscrollBounceRate;
+        var phase = frequency * elapsedSeconds;
+        // Keep the existing sampled trajectory while the damping term preserves the velocity sign.
+        // Beyond that step size the discrete spring can oscillate or diverge. Integrate the same
+        // critically damped equation exactly, including the velocity carried into the boundary.
+        if (phase > .5)
+        {
+            var decay = Math.Exp(-phase);
+            if (decay == 0) return (target, 0);
+            var displacement = (offset * (1 + phase) + velocity * elapsedSeconds) * decay;
+            var next = target + displacement;
+            // If rounding landed on the boundary before a crossing, don't send the residual
+            // spring velocity into free motion on the next frame.
+            if (next == target && displacement * offset > 0) return (target, 0);
+            return (next, (velocity * (1 - phase) - offset * frequency * phase) * decay);
+        }
+
+        var acceleration = -2 * frequency * velocity - frequency * frequency * offset;
+        var nextVelocity = velocity + acceleration * elapsedSeconds;
+        return (position + nextVelocity * elapsedSeconds, nextVelocity);
     }
 
     private sealed class ParticipantFrameClock(ServerInteractionTracker tracker,

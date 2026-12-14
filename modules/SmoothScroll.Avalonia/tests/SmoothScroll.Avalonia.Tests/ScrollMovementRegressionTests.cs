@@ -160,6 +160,70 @@ public sealed class ScrollMovementRegressionTests
         AssertVector(new Vector3D(5, 10, 0), tracker.Position);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1, 15)]
+    [InlineData(4, 60)]
+    [InlineData(10, 60)]
+    [InlineData(double.MaxValue, 60)]
+    public async Task StiffBoundaryReturnFromRestRemainsCriticallyDamped(double rate, int fps)
+    {
+        using var host = new Host();
+        host.Tracker.ConfigurePhysics(1, rate);
+        host.Render();
+        var samples = new TaskCompletionSource<Vector3D[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Tracker.RunOnServerThread(server =>
+        {
+            server.SetPosition(new Vector3D(-10, 110, 0), 0);
+            var handler = new CombinedInertiaHandler(server, default, 0, default, 0, true);
+            var positions = new Vector3D[30];
+            for (var index = 0; index < positions.Length; index++)
+            {
+                handler.StepPosition(1d / fps);
+                positions[index] = server.Position;
+            }
+            samples.SetResult(positions);
+        });
+        await host.Compositor.RequestCommitAsync();
+        var actual = await samples.Task;
+        // Exact solution for a critically damped spring released from rest.
+        var phase = 14 * rate / fps;
+        var remaining = double.IsInfinity(phase) ? 0 : 10 * (1 + phase) * Math.Exp(-phase);
+        AssertVector(new Vector3D(-remaining, 100 + remaining, 0), actual[0]);
+        var previous = new Vector3D(-10, 110, 0);
+        foreach (var position in actual)
+        {
+            Assert.InRange(position.X, previous.X, 0);
+            Assert.InRange(position.Y, 100, previous.Y);
+            previous = position;
+        }
+        Assert.InRange(Math.Abs(actual[^1].X), 0, .0001);
+        Assert.InRange(Math.Abs(actual[^1].Y - 100), 0, .0001);
+    }
+
+    [AvaloniaFact]
+    public async Task StiffBoundaryReturnPreservesTheIncomingVelocity()
+    {
+        using var host = new Host();
+        host.Tracker.ConfigurePhysics(.5, 3);
+        host.Render();
+        var sample = new TaskCompletionSource<(Vector3D Position, Vector3D Velocity)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Tracker.RunOnServerThread(server =>
+        {
+            server.SetPosition(new Vector3D(-10, 110, 0), 0);
+            var handler = new CombinedInertiaHandler(server, new Vector3D(-120, 120, 0), 0, default, 0, true);
+            handler.StepPosition(1d / 60);
+            sample.SetResult((server.Position, handler.PositionVelocity));
+        });
+        await host.Compositor.RequestCommitAsync();
+        var actual = await sample.Task;
+        // f = 42, c = v(0) + f * x(0) = 540, x(t) = (10 + c*t) * exp(-f*t).
+        var displacement = 19 * Math.Exp(-.7);
+        var speed = (540 - 42 * 19) * Math.Exp(-.7);
+        AssertVector(new Vector3D(-displacement, 100 + displacement, 0), actual.Position);
+        AssertVector(new Vector3D(-speed, speed, 0), actual.Velocity);
+    }
+
     // Fixed samples from the pre-refactor body physics, including Float pointer samples,
     // elastic displacement and reversal while the raw drag position remains past the edge.
     [AvaloniaTheory]
