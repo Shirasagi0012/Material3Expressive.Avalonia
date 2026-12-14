@@ -123,7 +123,9 @@ Kotlin/JVM 接受的 Unicode 十进制数字先按数字值解析，编辑器仍
 AM/PM 可见表面高 40 DIP、最小宽 40 DIP，水平内边距各 4 DIP。三个子项的起点为 -4、44、92 DIP，
 分别让 AM、PM、24 DIP 图标的顶边处于 0、48、104 DIP。24 小时模式只有一个子项，起点为 84 DIP。
 
-`time-picker-side-control.dynamic.input.clock-format` 在切换 12/24 小时制的请求当刻，Core 仍保留旧时段槽，Avalonia 已更新。下一次送帧后，两端位置和选择读数一致。`dynamic.scroll.edge.rtl` 的 AM、PM 与模式按钮边界相同，但 RTL 镜像使四角读数顺序相反。两种差异都保留原始采样和比较规则。
+`time-picker-side-control.dynamic.input.clock-format` 在 33 和 97 ms 请求切换时制。Core 要到下一次重组才更新时段槽，原生属性变化会同步更新侧栏，模式按钮的 y 坐标因此相差 8 DIP。48 和 112 ms 的第一帧，位置和选择读数已一致。单侧缺少 AM/PM 时保留未比较状态。
+
+侧栏按[物理局部角点](../../../../tests/VisualParity/MEASUREMENTS.md#通用读数与组件专用读数)比较模式按钮与 AM/PM 表面。`dynamic.scroll.edge.rtl` 的 PM 表面位于 (20, 64)，大小 40×40 DIP。边缘输入位于 (17, 84)，触摸可命中预留区域，鼠标在表面外。输入用例使用 Expressive motion 和常亮光标，继续比较完整图像。
 
 Compact 通过 `SideControlTargetSize` 和 `SideControlButtonSize` 提供 32 DIP 的操作区和最小 28 DIP 的可见表面。
 时段和模式槽共用同一操作区尺寸，保留视觉居中和原生捕获。分隔符的行高基准随预设从 64 改为 48 DIP。
@@ -152,7 +154,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/136d
 ## 尚未实现或未验证
 
 - `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
-- `time-picker-side-control` 中 RTL 的四角顺序受原生镜像影响，模板移除/恢复和时段释放的状态提交帧也有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度、字段基线及焦点描边仍需对照。
+- `time-picker-side-control` 中模板移除/恢复和时段释放的状态提交帧仍有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度和字段基线仍需对照。
 - `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
 - `time-scroll` 的反向中间帧和卸载/恢复可有字号、颜色或状态提交差异。数字和冒号排版、`scroll-field-touch` 的首次按压波纹亦有图像差异。过渡期字重使用 `ScrollFieldNumber` 已确认的离散角色策略，见 [ScrollField](../ScrollField/INTERNALS.md)。`time-scroll-input` 的 RTL 复核需使用声明顺序读取小时并取得稳定的 Core Pager 捕获；参考端曾在重测时重入，未取得整族视觉结论。
 

@@ -68,14 +68,14 @@ class SearchAnchorCases {
             host.frame(-1000)
             host.frame(0)
             fun sample(id: String, image: Boolean) = writer.submit(host.snapshot(id, id, listOf(
-                ProbePoint("input", "search-input", null, input.geometry()),
+                ProbePoint("input", "search-input", null, input.geometry(physicalCorners = true)),
                 ProbePoint("platform", "text-input", "input", listOf(
                     flag("focused", focused, definition = "search-input.focused"),
                     flag("session", session, definition = "search-input.platform-session"),
                     text("query", query.text.toString(), "text", "search-input.query")))
             ) + slots.map { (name, style) ->
                 val argb = style.first.toArgb()
-                ProbePoint(name, "decoration", "input", slotBounds.getValue(name).geometry() + listOf(
+                ProbePoint(name, "decoration", "input", slotBounds.getValue(name).geometry(physicalCorners = true) + listOf(
                     vector("color", "color", listOf(16, 8, 0, 24).map { ((argb ushr it) and 255).toDouble() },
                         "srgba8", "none", "properties", "search-input.slot-color"),
                     number("fontSize", style.second, "sp", definition = "search-input.slot-font-size")))

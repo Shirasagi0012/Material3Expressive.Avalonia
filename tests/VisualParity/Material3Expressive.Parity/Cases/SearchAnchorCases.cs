@@ -66,7 +66,7 @@ public sealed class SearchAnchorCases
         void Sample(string id, bool image, bool session)
         {
             List<ProbePoint> points = [
-                new("input", "search-input", null, AvaloniaMeasurements.Geometry(field, host.Window).ToArray()),
+                new("input", "search-input", null, AvaloniaMeasurements.Geometry(field, host.Window, physicalCorners: true)),
                 new("platform", "text-input", "input", [
                     Measurement.Flag("focused", field.IsFocused, definition: "search-input.focused"),
                     Measurement.Flag("session", session, definition: "search-input.platform-session"),
@@ -76,7 +76,7 @@ public sealed class SearchAnchorCases
             {
                 var color = ((ISolidColorBrush)slot.Foreground!).Color;
                 points.Add(new(name, "decoration", "input", [
-                    .. AvaloniaMeasurements.Geometry(slot, host.Window),
+                    .. AvaloniaMeasurements.Geometry(slot, host.Window, physicalCorners: true),
                     Measurement.Vector("color", "color", [color.R, color.G, color.B, color.A], "srgba8", "none", "properties", "search-input.slot-color"),
                     Measurement.Numeric("fontSize", slot.FontSize, "sp", definition: "search-input.slot-font-size")]));
             }

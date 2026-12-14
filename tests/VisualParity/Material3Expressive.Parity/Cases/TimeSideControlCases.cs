@@ -8,10 +8,10 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using TimePicker = Material3Expressive.Components.TimePicker;
-using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
@@ -49,12 +49,11 @@ public sealed class TimeSideControlCases
         // probe local instead of enabling private framework APIs for the whole runner.
         using var touch = Activator.CreateInstance<TouchDevice>();
         CaseDefaults.SetThemeColors(host, c.Dark);
-        // Match the remaining ColorLightTokens / ColorDarkTokens roles consumed by
-        // the time fields and AM/PM toggle. Do not mix the generated app palette in.
-        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(c.Dark ? "#4F378B" : "#EADDFF");
-        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(c.Dark ? "#EADDFF" : "#21005D");
-        host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Color.Parse(c.Dark ? "#0F0D13" : "#FFFFFF");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse(c.Dark ? "#938F99" : "#79747E");
+        // Leave the focused caret visible on both hosts. Its native blink timer runs
+        // on wall time, so the capture duration must not decide which frames show it.
+        if (c.Kind == "input")
+            host.Window.Styles.Add(new Style(s => s.OfType<TextBox>())
+                { Setters = { new Setter(TextBox.CaretBlinkIntervalProperty, TimeSpan.Zero) } });
         TemplatedControl picker = c.Kind == "input" ? new TimeInput() : new TimeScroll();
         picker.SetValue(TimePicker.SelectedTimeProperty, new TimeOnly(2, 30));
         picker.SetValue(TimePicker.Is24HourProperty, c.Clock24);
@@ -82,14 +81,14 @@ public sealed class TimeSideControlCases
             {
                 // Report the actual mode content, not an inferred position from the side-column algorithm.
                 var toggle = side.GetVisualDescendants().OfType<Border>().Single(b => b.Background == Brushes.Magenta);
-                points.Add(new("mode", "mode-toggle", "picker", AvaloniaMeasurements.Geometry(toggle, host.Window)));
+                points.Add(new("mode", "mode-toggle", "picker", AvaloniaMeasurements.Geometry(toggle, host.Window, physicalCorners: true)));
             }
             var buttons = picker.GetVisualDescendants().OfType<TimePeriodButton>().ToArray();
             for (var i = 0; i < buttons.Length; i++)
             {
                 var surface = buttons[i].GetVisualDescendants().OfType<MaterialSurface>().Single();
                 points.Add(new(i == 0 ? "am" : "pm", "period", "picker",
-                    AvaloniaMeasurements.Geometry(surface, host.Window).Concat([
+                    AvaloniaMeasurements.Geometry(surface, host.Window, physicalCorners: true).Concat([
                         Measurement.Flag("selected", buttons[i].IsChecked == true, definition: "time-picker.period.selected")]).ToArray()));
             }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
@@ -100,8 +99,9 @@ public sealed class TimeSideControlCases
             host.AdvanceWithFrames(time);
             var button = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
-            var point = surface.TranslatePoint(new Point(c.Action.EndsWith("edge") ? -3 : surface.Bounds.Width / 2,
-                surface.Bounds.Height / 2), host.Window)!.Value;
+            // Compose's x = -3 is outside the physical left edge, including in RTL.
+            var box = new Rect(surface.Bounds.Size).TransformToAABB(surface.TransformToVisual(host.Window)!.Value);
+            var point = c.Action.EndsWith("edge") ? new Point(box.Left - 3, box.Center.Y) : box.Center;
             if (c.Action.StartsWith("touch-"))
             {
                 var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
@@ -110,7 +110,8 @@ public sealed class TimeSideControlCases
                 var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
                 input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root,
                     action == "down" ? RawPointerEventType.TouchBegin : RawPointerEventType.TouchEnd, point, RawInputModifiers.None, 1L)!);
-                writer.Record(time, "input", $"touch {action} ({point.X},{point.Y})");
+                writer.Record(time, "input", $"touch {action} ({point.X},{point.Y})",
+                    new { action, x = point.X, y = point.Y, unit = "dip", space = "scene", pointerType = "touch" });
             }
             else host.Input(action, point);
             host.Draw(); Sample($"{action}-{time}");
@@ -120,7 +121,7 @@ public sealed class TimeSideControlCases
         if (c.Action == "clock-format")
         {
             host.AdvanceWithFrames(33000); picker.SetValue(TimePicker.Is24HourProperty, true); host.Draw(); Sample("show-24h");
-            Times(64000);
+            Times(48000, 64000);
             host.AdvanceWithFrames(97000); picker.SetValue(TimePicker.Is24HourProperty, false); host.Draw(); Sample("show-12h");
             Times(112000, 320000); return;
         }

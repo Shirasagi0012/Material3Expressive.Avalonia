@@ -64,6 +64,8 @@ Pager 滚动，导致 `forceRemeasure` 重入布局。与该定时器共用事�
 ## 双端夹具的输入与绘制
 
 - Drawer 的子项按压从场景包围框左边取物理偏移，以保持 RTL 下的命中位置。RichTooltip 改变显式基线时保留同一槽根，仅更新 alignment lines，使测试观察基线变化。
+- 时间侧栏的鼠标和触摸边缘输入均在 PM 可见表面物理左边缘外 3 DIP、高度中点。RTL 下直接将本地 x = −3 映射到窗口会落到右侧。两端在 trace 中提交实际输入坐标。布局角点另按[测量定义](MEASUREMENTS.md#通用读数与组件专用读数)配对。
+- 时间侧栏明确使用与本地相同的 Expressive motion。时制切换保留请求时刻和紧随其后的采样，避免把提交时序与稳定布局混为一谈。两端分别通过 `LocalCursorBlinkEnabled=false` 和 `CaretBlinkInterval=0` 保持聚焦光标常亮，避免墙钟改变重复截图。实际焦点、光标形状、颜色和整图继续参与采集。
 - SnackbarHost 交接中的标记按钮允许越界绘制，与参考 Canvas 的裁剪范围一致。Card 检查非角色容器的环境前景回退时，两端提供相同的外层内容色并分别读取外层与组件颜色。
 - 自绘标记读取继承的 Foreground 时，应将其登记为绘制依赖。Chip 夹具的状态选择器限定为 Chip，以免写入模板后代。这两个条件分别由 [FeedbackFixtureTests](Material3Expressive.Parity.Tests/Cases/FeedbackFixtureTests.cs) 的换色与禁用色回归保护。
 

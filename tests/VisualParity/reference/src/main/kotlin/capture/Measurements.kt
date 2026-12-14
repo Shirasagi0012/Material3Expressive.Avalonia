@@ -15,12 +15,14 @@ class Probe {
     var coordinates:LayoutCoordinates?=null
     var layout:TextLayoutResult?=null
     fun modifier()=Modifier.onGloballyPositioned { coordinates=it }
-    fun geometry(c:LayoutCoordinates=checkNotNull(coordinates)):List<Measurement> {
+    fun geometry(c:LayoutCoordinates=checkNotNull(coordinates), physicalCorners:Boolean=false):List<Measurement> {
+        // LayoutDirection affects placement. LayoutCoordinates always takes physical local points.
         val corners=listOf(Offset.Zero,Offset(c.size.width.toFloat(),0f),Offset(c.size.width.toFloat(),c.size.height.toFloat()),Offset(0f,c.size.height.toFloat()))
             .map { c.localToRoot(it)/density }
+        val cornerDefinition=if(physicalCorners)"layout.box.physical-corners.unclipped" else "layout.box.corners.unclipped"
         val left=corners.minOf { it.x }.toDouble(); val top=corners.minOf { it.y }.toDouble()
         return listOf(vector("box","rect",listOf(left,top,corners.maxOf { it.x }-left,corners.maxOf { it.y }-top),"dip","scene","geometry","layout.box.aabb.unclipped","derived: (LayoutCoordinates.size + localToRoot) / density"),
-            vector("corners","quad",corners.flatMap { listOf(it.x.toDouble(),it.y.toDouble()) },"dip","scene","geometry","layout.box.corners.unclipped","derived: (LayoutCoordinates.size + localToRoot) / density"),
+            vector("corners","quad",corners.flatMap { listOf(it.x.toDouble(),it.y.toDouble()) },"dip","scene","geometry",cornerDefinition,"derived: (LayoutCoordinates.size + localToRoot) / density"),
             vector("size","point",listOf(c.size.width.toDouble()/density,c.size.height.toDouble()/density),"dip","local","geometry","layout.box.local-size","derived: LayoutCoordinates.size / density",listOf("width","height")))
     }
     fun textPoint(id:String,parentId:String?):ProbePoint {

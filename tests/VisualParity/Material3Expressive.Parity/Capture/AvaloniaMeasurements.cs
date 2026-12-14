@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using SkiaSharp;
@@ -11,7 +12,7 @@ namespace Material3Expressive.Parity;
 
 public static class AvaloniaMeasurements
 {
-    public static Measurement[] Geometry(Control control, Window root)
+    public static Measurement[] Geometry(Control control, Window root, bool physicalCorners = false)
     {
         var corners = new[]
             {
@@ -21,12 +22,22 @@ public static class AvaloniaMeasurements
             .Select(x => control.TranslatePoint(x, root) ?? throw new InvalidOperationException("Detached point.")).ToArray();
         var left = corners.Min(x => x.X);
         var top = corners.Min(x => x.Y);
+        var source = "Control.Bounds + TranslatePoint";
+        if (physicalCorners)
+        {
+            // Map the local corner identities only. An explicit RenderTransform (including
+            // negative scale) must still move the observed corners, even with an unchanged AABB.
+            var flipped = control.GetSelfAndVisualAncestors().TakeWhile(v => v != root)
+                .Aggregate(false, (mirrored, visual) => mirrored ^ visual.HasMirrorTransform);
+            if (flipped) corners = [corners[1], corners[0], corners[3], corners[2]];
+            source = $"derived: {source}, native order {(flipped ? "[1,0,3,2]" : "[0,1,2,3]")} by layout mirror parity";
+        }
         return
         [
             Measurement.Vector("box", "rect", [left, top, corners.Max(x => x.X) - left, corners.Max(x => x.Y) - top],
                 "dip", "scene", "geometry", "layout.box.aabb.unclipped", "Control.Bounds + TranslatePoint"),
             Measurement.Vector("corners", "quad", corners.SelectMany(x => new[] { x.X, x.Y }).ToArray(),
-                "dip", "scene", "geometry", "layout.box.corners.unclipped", "Control.Bounds + TranslatePoint"),
+                "dip", "scene", "geometry", physicalCorners ? "layout.box.physical-corners.unclipped" : "layout.box.corners.unclipped", source),
             Measurement.Vector("size", "point", [control.Bounds.Width, control.Bounds.Height], "dip", "local", "geometry",
                 "layout.box.local-size",
                 "Control.Bounds.Size", ["width", "height"])

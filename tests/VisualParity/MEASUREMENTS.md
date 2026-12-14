@@ -60,6 +60,16 @@ Source 说明实际读数入口。`declared` 表示用例输入；`derived: ...`
 
 `layout.box.*` 表示未裁剪布局框，不是像素轮廓或命中范围。
 共享几何和文字读数器分别位于 C# `Capture/AvaloniaMeasurements.cs` 与 Kotlin `capture/Measurements.kt`。
+
+`layout.box.corners.unclipped` 沿用节点原生局部坐标的四角顺序。Avalonia 可以将局部 x 轴镜像到窗口，
+Compose 的 RTL 排列则改变节点的位置。在相同的外接矩形中，局部原点可能分别落在右上角与左上角。
+`search-anchor` 和 `time-picker-side-control` 用 `layout.box.physical-corners.unclipped`
+比较变换前的物理左上、右上、右下、左下角各自在场景中的位置。Avalonia 从节点到窗口（不含窗口）
+逐级检查 `HasMirrorTransform`，奇数次镜像按原生索引 1、0、3、2 读取，偶数次按 0、1、2、3 读取。
+索引顺序写入 source，可以还原原读数。这样嵌套方向和原生文字节点分别按实际布局处理。
+显式旋转、缩放和位移仍由 `TranslatePoint` 施加，四角仍逐分量精确比较。旧定义的结果保留原意。
+见 [PhysicalLayoutTests](Material3Expressive.Parity.Tests/Cases/PhysicalLayoutTests.cs)。
+
 Compose 的 onTextLayout 结果可能保留颜色更新前的 style；颜色读数从固定 Core 的
 TextAnnotatedStringNode 当前绘制状态取得，按 brush、overrideColor、style.color 的实际绘制分支读取。
 使用 brush 绘制、非 sRGB 纯色或不支持的文字节点明确记为 unsupported；固定内部字段变化时报错，不回退到旧布局颜色。

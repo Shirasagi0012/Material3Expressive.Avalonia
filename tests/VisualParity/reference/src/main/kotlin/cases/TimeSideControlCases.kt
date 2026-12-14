@@ -10,11 +10,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Serializable data class TimeSideControlConfig(val kind:String="input",val clock24:Boolean=false,
     val rtl:Boolean=false,val dark:Boolean=false,val templateOnly:Boolean=false,val action:String="none",
@@ -31,9 +34,12 @@ class TimeSideControlCases {
             host.mount {
                 val family=remember { CaseDefaults.font(writer) }
                 MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme(),
-                    typography=Typography(fontFamily=family)) {
+                    typography=Typography(fontFamily=family), motionScheme=MotionScheme.expressive()) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
-                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                        CompositionLocalProvider(
+                            LocalCursorBlinkEnabled provides false,
+                            LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
+                        ) {
                             val shapes=TimePickerDefaults.shapes()
                             // SideControlColumn fixes height only. Keep the mode content's
                             // natural width instead of stretching it to all remaining row space.
@@ -74,11 +80,11 @@ class TimeSideControlCases {
                     text("periodGroup",namedSelectionGroup(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode"))).orEmpty()))))
                 // The requested value can precede composition. Observe the attached content;
                 // a removed mode's old coordinates must never be read as a live layout.
-                if(mode.coordinates?.isAttached==true)points.add(ProbePoint("mode","mode-toggle","picker",mode.geometry()))
+                if(mode.coordinates?.isAttached==true)points.add(ProbePoint("mode","mode-toggle","picker",mode.geometry(physicalCorners=true)))
                 periodNodes().forEachIndexed { index,node ->
                     val coords=coordinates(node)
                     val semantics=checkNotNull(field(checkNotNull(field(coords,"layoutNode")),"_semanticsConfiguration")) as SemanticsConfiguration
-                    points.add(ProbePoint(if(index==0)"am" else "pm","period","picker",picker.geometry(coords)+
+                    points.add(ProbePoint(if(index==0)"am" else "pm","period","picker",picker.geometry(coords,physicalCorners=true)+
                         flag("selected",semantics[SemanticsProperties.Selected],definition="time-picker.period.selected")))
                 }
                 writer.submit(host.snapshot(id,id,points))
@@ -93,14 +99,18 @@ class TimeSideControlCases {
                 if(c.action.startsWith("touch-")) {
                     host.scene.sendPointerEvent(if(action=="down")PointerEventType.Press else PointerEventType.Release,
                         position,timeMillis=1000+time/1000,type=PointerType.Touch)
-                    host.scheduler.runCurrent();writer.record(time,"input","touch $action (${position.x/ComposeHost.RenderScale},${position.y/ComposeHost.RenderScale})")
+                    host.scheduler.runCurrent()
+                    val dip=position/ComposeHost.RenderScale.toFloat()
+                    writer.record(time,"input","touch $action (${dip.x},${dip.y})", buildJsonObject {
+                        put("action",action);put("x",dip.x);put("y",dip.y);put("unit","dip");put("space","scene");put("pointerType","touch")
+                    })
                 } else host.input(action,position/ComposeHost.RenderScale.toFloat())
                 host.draw();sample("$action-$time")
             }
             sample("initial")
             if(c.action=="none")return
             if(c.action=="clock-format") {
-                frameGrid.advanceTo(33000);state=TimePickerState(state.hour,state.minute,true);host.draw();sample("show-24h");times(64000)
+                frameGrid.advanceTo(33000);state=TimePickerState(state.hour,state.minute,true);host.draw();sample("show-24h");times(48000,64000)
                 frameGrid.advanceTo(97000);state=TimePickerState(state.hour,state.minute,false);host.draw();sample("show-12h");times(112000,320000)
                 return
             }

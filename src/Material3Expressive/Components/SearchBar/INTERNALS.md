@@ -184,7 +184,8 @@ Core `TextFieldTextLayoutModifier` 用首行 `getLineBottom(0)` 更新单行视�
 
 无空白的单字型、单字形段查询可使用固定 SkParagraph 的快速路径。段落和字形段使用不同取整的行距，段落取各自最大的上升部和下降部。混合字型、多段或含空白的文本沿用原生度量。RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/TextLine.cpp)
 
-在 Linux x64 上，`search-anchor.standalone.query-rtl` 的初始和聚焦读数中，两端输入框均位于 (104, 16)，大小为 360×56 DIP。Core 从左上角开始报告顶点，Avalonia 的 RTL 变换将局部原点映射到右上角。比较器保留顶点顺序，`corners` 会报告差异。
+`search-anchor` 按[物理局部角点](../../../../tests/VisualParity/MEASUREMENTS.md#通用读数与组件专用读数)测量输入框与装饰槽。RTL 下输入框局部原点映射到右上角，文字槽可以保留正向 x 轴，不能按整个用例翻转。
+`standalone.query-rtl` 初始和聚焦时的输入框均在 (104, 16)，大小为 360×56 DIP。宽顶栏的输入框为 (240, 20)，大小相同。角点、尺寸、焦点与输入会话一致时，字形栅格仍可能有差异。
 
 两个全屏模板按固定 `Constraints.fixed(paddedInputFieldWidth, collapsedHeight)` 拉伸直接输入子项，收起锚点和独立输入保留首选宽度。全屏与停靠套件的 `static.real-*` 用例对照实际编辑器。
 
