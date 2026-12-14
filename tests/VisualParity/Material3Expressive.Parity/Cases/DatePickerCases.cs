@@ -52,6 +52,16 @@ public sealed class DatePickerCases
         CaseDefaults.SetThemeColors(host,c.Dark);
         host.Window.FlowDirection=c.Rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
         TemplatedControl picker=c.Range?new DateRangePicker():new DatePicker();
+        var dayKeys = c.Action.StartsWith("day-", StringComparison.Ordinal);
+        var previous = c.Action.StartsWith("day-previous", StringComparison.Ordinal);
+        if (dayKeys)
+        {
+            var target = previous ? 1 : 3;
+            ((DatePicker)picker).IsDateSelectable = c.Action.EndsWith("-end", StringComparison.Ordinal)
+                ? date => date.Year == 2024 && date.Month == 2
+                : date => date.Year != 2024 || date.Month != target ||
+                    !c.Action.EndsWith("-empty", StringComparison.Ordinal) && (previous ? date.Day < 30 : date.Day > 2);
+        }
         picker.SetValue(DatePicker.CultureProperty,CultureInfo.GetCultureInfo(c.Culture));
         picker.SetValue(DatePicker.MinYearProperty,2023);picker.SetValue(DatePicker.MaxYearProperty,2025);
         picker.SetValue(DatePicker.DisplayedMonthProperty,new DateOnly(2024,2,1));
@@ -59,7 +69,7 @@ public sealed class DatePickerCases
         if(c.Selected)SetSelection(new(2024,2,10),new(2024,2,20));
         var container=new Grid {Width=c.Width,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(16),Children={picker}};
         var after=new Border {Width=40,Height=24,Focusable=true,Background=Brushes.Blue,HorizontalAlignment=HorizontalAlignment.Left};
-        if(c.Action=="year-keys")
+        if(dayKeys || c.Action=="year-keys")
         {
             container.Children.Clear();container.Children.Add(new StackPanel {Children={picker,after}});
         }
@@ -72,7 +82,13 @@ public sealed class DatePickerCases
         void Sample(string id,bool image=true)
         {
             var selected=picker is DateRangePicker range?range.SelectedRange:new DateRange(((DatePicker)picker).SelectedDate,null);
-            var keyboard=c.Action=="year-keys"?new[]{
+            var keyboard = dayKeys ? new[]
+            {
+                Measurement.Numeric("focused-date", (host.Window.FocusManager!.GetFocusedElement() as Button)?.Tag is DateOnly date ? date.DayNumber : -1,
+                    "day", definition: "date-picker.focused-day-number"),
+                Measurement.Flag("picker-focused", picker.IsKeyboardFocusWithin, definition: "date-picker.focus-within"),
+                Measurement.Flag("after-focused", after.IsFocused, definition: "date-picker.after-focused")
+            } : c.Action=="year-keys"?new[]{
                 Measurement.Numeric("focused-year",(host.Window.FocusManager!.GetFocusedElement() as Button)?.Tag is int year?year:-1,"year",definition:"date-picker.focused-year"),
                 Measurement.Flag("after-focused",after.IsFocused,definition:"date-picker.after-focused")}:Array.Empty<Measurement>();
             writer.Submit(host.Snapshot(id,id,[new ProbePoint("picker","date-picker",null,
@@ -82,7 +98,34 @@ public sealed class DatePickerCases
                     Measurement.Numeric("end",selected.End?.DayNumber??-1,"day",definition:"date-picker.selected-end-day-number")]).Concat(keyboard).ToArray())],image));
         }
         Sample("initial");
-        if(c.Action=="year-keys")
+        if (dayKeys)
+        {
+            host.AdvanceWithFrames(32000);
+            var date = new DateOnly(2024, 2, previous ? 1 : 29);
+            var day = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, date));
+            if (!day.Focus(NavigationMethod.Tab)) throw new InvalidOperationException("Cannot focus the initial date.");
+            writer.Record(32000, "input", $"Focus {date:yyyy-MM-dd}");
+            host.Draw(); host.AdvanceWithFrames(64000); Sample("day-focused");
+            void Press(long time, Key key)
+            {
+                host.AdvanceWithFrames(time);
+                host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+                host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+                writer.Record(time, "input", key.ToString());
+                host.Draw();
+            }
+            Press(65000, previous != c.Rtl ? Key.Left : Key.Right);
+            host.AdvanceWithFrames(128000); Sample("moving");
+            if (c.Action == "day-next-takeover")
+            {
+                if (!after.Focus(NavigationMethod.Tab)) throw new InvalidOperationException("Cannot transfer focus.");
+                writer.Record(128000, "input", "Focus after the picker");
+            }
+            host.AdvanceWithFrames(1024000); Sample("settled");
+            Press(1537000, Key.Enter);
+            host.AdvanceWithFrames(1920000); Sample("confirmed");
+        }
+        else if(c.Action=="year-keys")
         {
             for(long t=16000;t<=512000;t+=16000)host.Frame(t);
             var month=picker.GetVisualDescendants().OfType<Button>().Single(b=>Equals(b.Content,"February 2024"));
@@ -201,7 +244,14 @@ public sealed class DateKeyboardCases
     public static IEnumerable<CaseData<DatePickerConfig>> Configurations()
     {
         foreach(var rtl in new[]{false,true})
-            yield return new($"year-grid.{(rtl?"rtl":"ltr")}","Year grid keyboard",new(Rtl:rtl,Action:"year-keys"));
+        {
+            var direction = rtl ? "rtl" : "ltr";
+            yield return new($"year-grid.{direction}", "Year grid keyboard", new(Rtl: rtl, Action: "year-keys"));
+            foreach (var action in new[] { "day-next", "day-previous", "day-next-empty", "day-previous-empty",
+                         "day-next-end", "day-previous-end", "day-next-takeover" })
+                yield return new($"{action}.{direction}", "Move focus across a calendar boundary",
+                    new(Selected: false, Rtl: rtl, Action: action));
+        }
     }
     [ParityScenario("keys",Data=nameof(Configurations))]
     public Task Keys(CaptureWriter writer)=>DatePickerCases.Capture(writer,true);
