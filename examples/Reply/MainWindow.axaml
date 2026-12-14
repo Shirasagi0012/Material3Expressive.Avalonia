@@ -65,6 +65,13 @@
   </Window.Styles>
 
   <Window.Resources>
+    <DataTemplate x:Key="DrawerDestinationTemplate" x:DataType="local:ReplyDestination">
+      <m3:NavigationDrawerItem Content="{Binding Label}" IsSelected="{Binding IsSelected}" Click="SelectDestination">
+        <m3:NavigationDrawerItem.Icon>
+          <m3:MaterialSymbol Symbol="{Binding Icon}" />
+        </m3:NavigationDrawerItem.Icon>
+      </m3:NavigationDrawerItem>
+    </DataTemplate>
     <DataTemplate x:Key="EmailTemplate" x:DataType="local:Email">
       <m3:Card Classes="email" Classes.opened="{Binding IsOpened}" Classes.selected="{Binding IsSelected}"
                IsClickable="True" Click="OpenEmail" AutomationProperties.Name="{Binding Subject}">
@@ -133,10 +140,7 @@
             </Grid>
             <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
                                             HorizontalAlignment="Stretch" Margin="0,8,0,40" IsEnabled="False" />
-            <m3:NavigationDrawerItem Content="Inbox" Icon="{m3:Symbol Inbox}" IsSelected="True" Click="GoToInbox" />
-            <m3:NavigationDrawerItem Content="Direct Messages" Icon="{m3:Symbol ChatBubble}" IsEnabled="False" />
-            <m3:NavigationDrawerItem Content="Articles" Icon="{m3:Symbol Article}" IsEnabled="False" />
-            <m3:NavigationDrawerItem Content="Groups" Icon="{m3:Symbol Group}" IsEnabled="False" />
+            <ItemsControl ItemsSource="{Binding Destinations}" ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
           </StackPanel>
         </m3:ModalDrawerSheet>
       </m3:ModalNavigationDrawer.DrawerContent>
@@ -151,15 +155,11 @@
                 <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
                                                 HorizontalAlignment="Stretch" Margin="0,8,0,40" IsEnabled="False" />
               </StackPanel>
-              <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                <m3:NavigationDrawerItem Content="Inbox" Icon="{m3:Symbol Inbox}" IsSelected="True" Click="GoToInbox" />
-                <m3:NavigationDrawerItem Content="Direct Messages" Icon="{m3:Symbol ChatBubble}" IsEnabled="False" />
-                <m3:NavigationDrawerItem Content="Articles" Icon="{m3:Symbol Article}" IsEnabled="False" />
-                <m3:NavigationDrawerItem Content="Groups" Icon="{m3:Symbol Group}" IsEnabled="False" />
-              </StackPanel>
+              <ItemsControl Grid.Row="1" VerticalAlignment="Center" ItemsSource="{Binding Destinations}"
+                            ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
             </Grid>
           </m3:PermanentDrawerSheet>
-          <m3:NavigationRail x:Name="Rail" Grid.Column="1">
+          <m3:NavigationRail x:Name="Rail" Grid.Column="1" ItemsSource="{Binding Destinations}">
             <m3:NavigationRail.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel VerticalAlignment="Center"
@@ -173,10 +173,15 @@
                                         IsEnabled="False" AutomationProperties.Name="Compose" />
               </StackPanel>
             </m3:NavigationRail.Header>
-            <m3:NavigationRailItem Icon="{m3:Symbol Inbox}" IsSelected="True" Click="GoToInbox" AutomationProperties.Name="Inbox" />
-            <m3:NavigationRailItem Icon="{m3:Symbol ChatBubble}" IsEnabled="False" AutomationProperties.Name="Direct Messages" />
-            <m3:NavigationRailItem Icon="{m3:Symbol Article}" IsEnabled="False" AutomationProperties.Name="Articles" />
-            <m3:NavigationRailItem Icon="{m3:Symbol Group}" IsEnabled="False" AutomationProperties.Name="Groups" />
+            <m3:NavigationRail.ItemTemplate>
+              <DataTemplate x:DataType="local:ReplyDestination">
+                <m3:NavigationRailItem IsSelected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" Click="SelectDestination">
+                  <m3:NavigationRailItem.Icon>
+                    <m3:MaterialSymbol Symbol="{Binding Icon}" />
+                  </m3:NavigationRailItem.Icon>
+                </m3:NavigationRailItem>
+              </DataTemplate>
+            </m3:NavigationRail.ItemTemplate>
           </m3:NavigationRail>
           <Grid x:Name="MailPanes" Grid.Column="2" ColumnDefinitions="*,*">
             <Border x:Name="ListPane">
@@ -238,7 +243,7 @@
                   <m3:IconButton Grid.Column="2" Symbol="Archive" Click="RemoveEmails" AutomationProperties.Name="Archive" ToolTip.Tip="Archive" />
                   <m3:IconButton Grid.Column="3" Symbol="Delete" Click="RemoveEmails" AutomationProperties.Name="Delete" ToolTip.Tip="Delete" />
                 </Grid>
-                <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="MailScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel Margin="0,0,0,16">
                     <ItemsControl ItemsSource="{Binding Emails}" ItemTemplate="{StaticResource EmailTemplate}" />
                     <TextBlock Text="No item found" Margin="32,16" IsVisible="{Binding IsEmpty}" />
@@ -289,11 +294,16 @@
                                             IsEnabled="False" />
           </Grid>
         </Grid>
-        <m3:NavigationBar x:Name="BottomNavigation" Grid.Row="1">
-          <m3:NavigationBarItem Icon="{m3:Symbol Inbox}" IsSelected="True" Click="GoToInbox" AutomationProperties.Name="Inbox" />
-          <m3:NavigationBarItem Icon="{m3:Symbol ChatBubble}" IsEnabled="False" AutomationProperties.Name="Direct Messages" />
-          <m3:NavigationBarItem Icon="{m3:Symbol Article}" IsEnabled="False" AutomationProperties.Name="Articles" />
-          <m3:NavigationBarItem Icon="{m3:Symbol Group}" IsEnabled="False" AutomationProperties.Name="Groups" />
+        <m3:NavigationBar x:Name="BottomNavigation" Grid.Row="1" ItemsSource="{Binding Destinations}">
+          <m3:NavigationBar.ItemTemplate>
+            <DataTemplate x:DataType="local:ReplyDestination">
+              <m3:NavigationBarItem IsSelected="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" Click="SelectDestination">
+                <m3:NavigationBarItem.Icon>
+                  <m3:MaterialSymbol Symbol="{Binding Icon}" />
+                </m3:NavigationBarItem.Icon>
+              </m3:NavigationBarItem>
+            </DataTemplate>
+          </m3:NavigationBar.ItemTemplate>
         </m3:NavigationBar>
       </Grid>
     </m3:ModalNavigationDrawer>

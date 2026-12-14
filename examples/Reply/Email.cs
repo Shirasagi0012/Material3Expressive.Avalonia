@@ -4,9 +4,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Reply;
 
+[JsonConverter(typeof(JsonStringEnumConverter<EmailCategory>))]
+public enum EmailCategory { Direct, Article, Group }
+
 public sealed partial class Email : ObservableObject
 {
     public int Id { get; init; }
+    public required EmailCategory Category { get; init; }
     public string Sender { get; init; } = "";
     public string FullName { get; init; } = "";
     public string AvatarFile { get; init; } = "";

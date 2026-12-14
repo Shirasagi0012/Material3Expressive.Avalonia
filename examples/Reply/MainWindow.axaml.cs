@@ -76,11 +76,12 @@ public partial class MainWindow : Window
     private void RemoveEmails(object? sender, RoutedEventArgs e) => _viewModel.RemoveSelection();
     private void BackToList(object? sender, RoutedEventArgs e) => _viewModel.DetailOpen = false;
 
-    private async void GoToInbox(object? sender, RoutedEventArgs e)
+    private async void SelectDestination(object? sender, RoutedEventArgs e)
     {
-        ClearSearch(sender, e);
-        _viewModel.DetailOpen = false;
-        _viewModel.ClearSelection();
+        if (sender is not Control { DataContext: ReplyDestination destination }) return;
+        Search.IsExpanded = false;
+        _viewModel.Navigate(destination);
+        MailScroll.Offset = ThreadScroll.Offset = default;
         await SetDrawerOpenAsync(false);
     }
 

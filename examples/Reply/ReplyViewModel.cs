@@ -4,6 +4,7 @@ using System.Text.Json;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MaterialSymbols;
 
 namespace Reply;
 
@@ -33,7 +34,24 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
             email.Threads = threads;
 
         RefreshEmails();
-        OpenedEmail = _emails[0];
+    }
+
+    public IReadOnlyList<ReplyDestination> Destinations { get; } =
+    [
+        new("Inbox", MaterialSymbolCodepoint.Inbox) { IsSelected = true },
+        new("Direct Messages", MaterialSymbolCodepoint.ChatBubble, EmailCategory.Direct),
+        new("Articles", MaterialSymbolCodepoint.Article, EmailCategory.Article),
+        new("Groups", MaterialSymbolCodepoint.Group, EmailCategory.Group)
+    ];
+
+    public void Navigate(ReplyDestination destination)
+    {
+        if (!Destinations.Contains(destination)) throw new ArgumentException("Unknown destination.", nameof(destination));
+        SearchText = "";
+        DetailOpen = false;
+        ClearSelection();
+        foreach (var item in Destinations) item.IsSelected = item == destination;
+        RefreshEmails();
     }
 
     public ObservableCollection<Email> Emails { get; } = [];
@@ -109,16 +127,16 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
             email.PropertyChanged -= EmailChanged;
             _emails.Remove(email);
         }
-        if (OpenedEmail != null && removed.Contains(OpenedEmail))
-            OpenedEmail = _emails.FirstOrDefault();
         DetailOpen = false;
         RefreshEmails();
     }
 
     private void RefreshEmails()
     {
+        var destination = Destinations.Single(item => item.IsSelected);
         Emails.Clear();
-        foreach (var email in _emails) Emails.Add(email);
+        foreach (var email in _emails.Where(destination.Includes)) Emails.Add(email);
+        if (OpenedEmail == null || !Emails.Contains(OpenedEmail)) OpenedEmail = Emails.FirstOrDefault();
         RefreshSearchResults();
         OnPropertyChanged(nameof(IsEmpty));
     }

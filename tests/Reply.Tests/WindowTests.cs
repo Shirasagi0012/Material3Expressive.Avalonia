@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -81,6 +82,68 @@ public class WindowTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(500, "BottomNavigation")]
+    [InlineData(720, "Rail")]
+    [InlineData(1300, "DesktopDrawer")]
+    [InlineData(720, "ModalDrawer")]
+    public async Task DestinationsSelectAndSearchTheSameMailboxAtEachWidth(int width, string surface)
+    {
+        var window = new MainWindow { Width = width, Height = 720 };
+        try
+        {
+            AnimationScope.SetDurationScale(window, 0);
+            window.Show();
+            var model = Assert.IsType<ReplyViewModel>(window.DataContext);
+            var navigation = window.FindControl<Control>(surface)!;
+            Assert.True(navigation.IsEffectivelyVisible);
+            var drawer = navigation as ModalNavigationDrawer;
+            var contents = drawer == null ? navigation : Assert.IsType<ModalDrawerSheet>(drawer.DrawerContent);
+            var buttons = contents.GetVisualDescendants().OfType<Button>()
+                .Where(button => button is NavigationBarItem or NavigationRailItem or NavigationDrawerItem).ToArray();
+            Assert.Equal(["Inbox", "Direct Messages", "Articles", "Groups"],
+                buttons.Select(button => AutomationProperties.GetName(button) ?? button.Content as string));
+            async Task Select(int index, params int[] expected)
+            {
+                if (drawer != null)
+                {
+                    await drawer.State.SnapToAsync(DrawerValue.Open);
+                    window.UpdateLayout();
+                }
+                var button = buttons[index];
+                Assert.True(button.IsEffectivelyEnabled);
+                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                window.MouseMove(point);
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                if (drawer != null) Assert.Equal(DrawerValue.Closed, drawer.State.TargetValue);
+                Assert.Same(button, Assert.Single(buttons, candidate => candidate switch
+                {
+                    NavigationRailItem item => item.IsSelected,
+                    NavigationBarItem item => item.IsSelected,
+                    NavigationDrawerItem item => item.IsSelected,
+                    _ => false
+                }));
+                Assert.False(model.DetailOpen);
+                Assert.Empty(model.SearchText);
+                Assert.False(model.HasSelection);
+                Assert.Equal(expected, model.Emails.Select(mail => mail.Id));
+                Assert.Contains(model.OpenedEmail!, model.Emails);
+            }
+            model.ToggleSelection(model.Emails[0]);
+            model.SearchText = "Frank";
+            await Select(1, 1, 2, 6, 9);
+            model.SearchText = "Allison";
+            Assert.Equal(2, Assert.Single(model.SearchResults).Id);
+            await Select(2, 0, 5, 7, 8, 10, 11);
+            await Select(3, 3, 4);
+            await Select(0, Enumerable.Range(0, 12).ToArray());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void CompactLayoutUpdatesOnlyTheCurrentWindowAndRestoresTheOriginalSpacing()
     {
@@ -99,7 +162,8 @@ public class WindowTests
                 instance.UpdateLayout();
                 var rail = instance.FindControl<NavigationRail>("Rail")!;
                 var items = rail.GetVisualDescendants().OfType<NavigationRailItem>().ToArray();
-                var gap = items[1].Bounds.Top - items[0].Bounds.Bottom;
+                var gap = items[1].TranslatePoint(default, rail)!.Value.Y
+                    - items[0].TranslatePoint(new Point(0, items[0].Bounds.Height), rail)!.Value.Y;
                 var card = instance.GetVisualDescendants().OfType<Card>().First(c => c.Classes.Contains("email"));
                 return (gap, card.Padding);
             }

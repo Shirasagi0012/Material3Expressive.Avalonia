@@ -22,6 +22,19 @@ dotnet run --project examples/Reply/Reply.csproj
 - 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
 
+## 本轮授权的导航迁移
+
+原来四种布局各声明四个入口，其中三个始终禁用。上游 `ReplyNavigationActions.kt`
+用一份目的地表，但 `ReplyApp.kt` 的三个分类只是占位页。现在四种布局绑定同一份
+`Destinations`，保留本地排列和默认收件箱。新增分类时在该表指定图标、名称和
+`EmailCategory`，在 `Assets/emails.json` 标注归属即可。
+
+分类是本地样例决定。私人往来归入 Direct Messages，通知及推广归入 Articles，
+聚会及多人出行归入 Groups。默认 Inbox 仍列出全部 12 封。换页清除多选和查询，
+保留仍在当前页的阅读对象。复用邮件模型的代码需给新邮件指定 `Category`。
+只需收件箱的示例可只保留首个目的地。四种布局的鼠标与搜索回归见
+`DestinationsSelectAndSearchTheSameMailboxAtEachWidth`。
+
 ## 本轮授权的搜索迁移
 
 早期缺少停靠搜索控件，示例直接过滤收件箱，导致搜索覆盖原有列表。现在采用
@@ -34,7 +47,7 @@ dotnet run --project examples/Reply/Reply.csproj
 ## 暂缺及适配
 
 - ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
-- Compose、Reply、Reply All、Direct Messages、Articles、Groups 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
+- Compose、Reply、Reply All 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
 - 邮件操作只修改本次运行的内存数据。Archive 和 Delete 都将邮件移出当前列表，尚无独立归档／垃圾箱、撤销、持久化或邮件服务。
 - 阅读区沿用官方的演示会话数据，并使用固定顺序，便于重复比较布局。尚无附件预览和账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。

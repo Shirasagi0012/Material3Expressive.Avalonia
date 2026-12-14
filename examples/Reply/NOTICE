@@ -3,11 +3,11 @@ Reply for Avalonia
 Adapted from the Reply sample in android/compose-samples.
 Copyright 2022 The Android Open Source Project
 Licensed under the Apache License, Version 2.0.
-https://github.com/android/compose-samples/tree/main/Reply
+https://github.com/android/compose-samples/tree/405974aeabd9792f7d06b597e520094978ddd0c2/Reply
 
 The email fixture, avatar images, theme colors, and visual layout originate from
 the Android Reply sample. The Kotlin/Compose implementation has been adapted to
 C#/Avalonia and Material3Expressive. Responsive layouts use ContainerQuery.
-Search results filter the inbox directly. Mail actions operate on local memory.
-The demonstration thread order is deterministic. Unimplemented destinations and
-compose/reply actions are disabled. Theme selection is available in the avatar menu.
+The desktop adaptation includes separate search results, local categories,
+in-memory mail actions and a deterministic demonstration thread order.
+The avatar menu provides theme and density settings.
