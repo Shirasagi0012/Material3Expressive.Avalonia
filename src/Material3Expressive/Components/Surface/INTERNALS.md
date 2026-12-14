@@ -55,7 +55,7 @@ Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteraction
 表面只读取当前宿主声明的属性并持有本次挂载的播放对象。更具体的宿主声明优先，即使配置是空值也不会转用基类策略。这样自定义模板仍可用自己的静态表面高度，且无需重复绑定或同步配置副本。
 更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
 
-本轮授权修正阴影光源更新。固定 Core 的 `RootNodeOwner.skiko.kt` 在容器尺寸或画布位置变化后调用 `SkiaGraphicsContext.setLightingInfo`。Avalonia 在 `Render` 时记录窗口光源，`CompositingRenderer.Resized` 不会重录位置和尺寸不变的子树。只在已挂载且阴影高度为正时监听 `ClientSize` 和缩放变化，失效重绘但不触发布局。高度归零或卸载后解绑。零面积窗口跳过绘制，恢复尺寸后重新取光源。
+本轮授权修正阴影光源更新。固定 Core 的 `RootNodeOwner.skiko.kt` 在容器尺寸或画布位置变化后调用 `SkiaGraphicsContext.setLightingInfo`。Avalonia 在 `Render` 时记录窗口光源，`CompositingRenderer.Resized` 不会重录位置和尺寸不变的子树。只在已挂载且阴影高度为正时通过 [ObserveViewport](../../../../modules/MaterialSkiaShadow/README.md#retained-shadow-bounds) 监听 `ClientSize`、缩放及影响模糊范围的祖先变换，失效重绘但不触发布局。高度归零或卸载后解绑。零面积窗口跳过绘制，恢复尺寸后重新取光源。
 
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
 Toggle/Split 的内部选中覆盖按其额外状态接入。仅接入 ButtonInteraction 的切换按钮使用上一提交帧的选中值。

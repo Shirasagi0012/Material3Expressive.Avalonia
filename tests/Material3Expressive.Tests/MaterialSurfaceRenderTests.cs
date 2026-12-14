@@ -17,6 +17,7 @@ using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
+using MaterialSkiaShadow;
 using Xunit;
 using static Material3Expressive.Tests.RenderedPixels;
 
@@ -568,6 +569,104 @@ public class MaterialSurfaceRenderTests
                 Assert.Equal(expected, PixelAt(resized, scale * x, scale * 110));
             }
             if (!changeScale) Assert.True(changed);
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class ViewportProbe : Control
+    {
+        public int Draws { get; private set; }
+        public override void Render(DrawingContext context) => Draws++;
+    }
+
+    [AvaloniaFact]
+    public void RetainedShadow_WatchesOnlyActiveTransformsAndReleasesTheOldWindowOnDetach()
+    {
+        var probe = new ViewportProbe { Width = 16, Height = 16 };
+        Assert.Null(ComposeShadowRenderer.ObserveViewport(probe));
+        var scale = new ScaleTransform(1, 1);
+        var parent = new Border { Child = probe, RenderTransform = scale };
+        var first = Show(parent);
+        var second = Show(new Border());
+        try
+        {
+            using var subscription = ComposeShadowRenderer.ObserveViewport(probe);
+            Assert.NotNull(subscription);
+            using var initial = first.CaptureRenderedFrame()!;
+            var count = probe.Draws;
+            scale.ScaleY = .25;
+            using var resized = first.CaptureRenderedFrame()!;
+            Assert.True(probe.Draws > count);
+
+            var translation = new TranslateTransform();
+            parent.RenderTransform = translation;
+            using var replaced = first.CaptureRenderedFrame()!;
+            count = probe.Draws;
+            scale.ScaleY = .125;
+            translation.X = 4;
+            using var moved = first.CaptureRenderedFrame()!;
+            Assert.Equal(count, probe.Draws);
+
+            parent.Child = null;
+            second.Content = probe;
+            using var attached = second.CaptureRenderedFrame()!;
+            count = probe.Draws;
+            first.Width = 240;
+            parent.RenderTransform = scale;
+            using var changed = first.CaptureRenderedFrame()!;
+            using var current = second.CaptureRenderedFrame()!;
+            Assert.Equal(count, probe.Draws);
+        }
+        finally { first.Close(); second.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void RetainedShadow_ClearsProjectedPixelsNearTheBottomOfATallWindow()
+    {
+        var surface = ProbeSurface();
+        surface.Background = Brushes.White;
+        surface.ShadowElevation = 6;
+        surface.VerticalAlignment = VerticalAlignment.Bottom;
+        surface.Margin = new Thickness(0, 0, 0, 80);
+        var window = Show(surface);
+        try
+        {
+            window.Height = 1800;
+            window.UpdateLayout();
+            using var drawn = window.CaptureRenderedFrame()!;
+            // At y=1720 the projected spot reaches beyond the old 4 * elevation limit.
+            var y = (int)surface.Bounds.Bottom + 26;
+            Assert.True(PixelAt(drawn, 80, y).R < 250);
+            surface.ShadowElevation = 0;
+            using var cleared = window.CaptureRenderedFrame()!;
+            Assert.Equal((255, 255, 255), PixelAt(cleared, 80, y));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetainedShadow_ClearsDeviceBlurUnderAScaledParent(bool changeAfterDraw)
+    {
+        var surface = ProbeSurface();
+        surface.Background = Brushes.White;
+        surface.ShadowElevation = 6;
+        var transform = new ScaleTransform(.25, .25);
+        var parent = new Border { Child = surface, RenderTransform = changeAfterDraw ? null : transform };
+        var window = Show(parent);
+        try
+        {
+            if (changeAfterDraw)
+            {
+                using var first = window.CaptureRenderedFrame()!;
+                parent.RenderTransform = transform;
+            }
+            using var drawn = window.CaptureRenderedFrame()!;
+            Assert.True(PixelAt(drawn, 80, 94).R < 255);
+            surface.ShadowElevation = 0;
+            using var cleared = window.CaptureRenderedFrame()!;
+            Assert.Equal((255, 255, 255), PixelAt(cleared, 80, 94));
         }
         finally { window.Close(); }
     }

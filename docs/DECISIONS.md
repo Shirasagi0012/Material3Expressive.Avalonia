@@ -260,6 +260,8 @@ Avalonia 几何和自定义转换器可以依赖 Double 精度。`TweenSpec<doub
 
 固定 Skiko `0.152.0-alpha02` 的非 Ganesh 阴影细分器对曲线采用控制点和终点折线。路径坐标会影响轮廓分类、inset 和退回 blur 的条件。`ComposeShadowRenderer.Draw` 接收 DIP，在 renderer 内生成物理像素轮廓，并仅从当前变换矩阵中抵消 density。调用方自行预乘 density 会重复缩放。
 
+本轮授权保留局部 DIP 边界和原最小边距。固定 Core 的窗口光源会随容器尺寸更新，Avalonia 可以复用未改变尺寸的子树。高 1800 DIP 的窗口撤掉底部 6 DIP 阴影后，原先固定四倍边距之外仍读到灰度 238。父级缩小到四分之一时也残留 252。现在由 [阴影模块](../modules/MaterialSkiaShadow/README.md#retained-shadow-bounds) 根据点光投影、模糊和逆变换扩展重绘范围。Surface 在正阴影高度期间订阅环境变化，独立绘制者可用 `ComposeShadowRenderer.ObserveViewport(owner)` 或继续自行刷新。仅在合成线程变化的矩阵不能由 UI 侧观测，单独验证。可回退对应批次恢复固定边距和原失效策略，不改变采样与着色。
+
 [`surface` 的阴影用例](../tests/VisualParity/Material3Expressive.Parity/Cases/SurfaceCases.cs)检查 Surface 与 FAB 风格轮廓的实际阴影。[NativeShadowTests](../tests/VisualParity/reference/src/test/kotlin/NativeShadowTests.kt) 独立调用固定 Skiko，验证二次曲线与控制点折线、圆形 ambient 与 blur fallback 的像素。证据适用于 Windows raster。GPU 快速解析路径和其他后端需独立验证，依赖旧阴影外观的应用应重新核对截图。
 
 ---

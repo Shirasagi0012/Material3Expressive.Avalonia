@@ -2,7 +2,7 @@
 
 `MaterialSkiaShadow` draws Compose Multiplatform's point-light elevation shadows through
 Avalonia's Skia backend, without modifying SkiaSharp or adding a native library. The existing
-public API supports rectangles, rounded rectangles with individual corner radii, circles, and closed paths of lines, quadratics and conics through `ComposeShadowShape.FromPath(SKPath)`. This snapshots managed commands, preserving conic weights and releasing callers from native path lifetime requirements.
+public API supports rectangles, rounded rectangles with individual corner radii, circles, and closed paths of lines, quadratics, cubics and conics through `ComposeShadowShape.FromPath(SKPath)`. This snapshots managed commands, preserving conic weights and releasing callers from native path lifetime requirements.
 
 On a Ganesh GPU canvas, rectangles, circles and nearly simple rounded rectangles with circular
 corners use the managed port of `SurfaceDrawContext::drawFastShadow`. As in Skia, this branch
@@ -38,8 +38,9 @@ The algorithms are pinned to Skia m150 commit `1f14f1166a847cb0e148f981600bf1e3e
 Skiko `RenderNode::drawShadow`, and Compose Desktop's `SkiaGraphicsContext.setLightingInfo`.
 The shadow algorithms were also compared with Skia m152 commit
 `2ca5fe6a8170e2f55f519d9de083be4dccc06e70` used by Skiko `0.152.0-alpha02`; the relevant
-changes move includes without changing these algorithms. Rasterization uses the repository's
-SkiaSharp `4.150.1` native library.
+changes move includes without changing these algorithms. The raster backend uses the
+SkiaSharp version selected by `SkiaSharpPackageVersion` in the repository's `Directory.Packages.props`.
+The pinned behavior version identifies the algorithm, independently of the native library version.
 
 The managed adaptations follow these Skia sources under the included [BSD license](LICENSE.Skia.txt):
 
@@ -57,6 +58,40 @@ quantization and the original vertex/index ordering are preserved. Skia's intern
 cache and specialized Ganesh draw-op batching are not exposed; this port uses `SKVertices`
 and `SKCanvas.DrawVertices`, with a shared immutable falloff image/shader.
 
+## Retained shadow bounds
+
+This round's authorized change keeps the public `Draw` call and its DIP coordinates. The surface
+still owns elevation. To use the renderer from another visual, keep one subscription for the
+time that the attached visual casts shadows.
+
+```csharp
+private IDisposable? _viewport;
+
+protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+{
+    base.OnAttachedToVisualTree(e);
+    _viewport = ComposeShadowRenderer.ObserveViewport(this);
+}
+
+protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+{
+    _viewport?.Dispose();
+    _viewport = null;
+    base.OnDetachedFromVisualTree(e);
+}
+```
+
+If elevation switches to zero, the owner can dispose early. Reacquire when the shadow returns.
+The subscription is released on detach. Callers that already invalidate their own drawing
+on client size, density and ancestor transform changes may continue to do so.
+
+A fixed local margin could miss device pixels on tall windows and under scaled parents.
+The retained bounds include the spot displacement at both viewport edges and the possible
+mask-filter blur, mapped through the inverse linear transform. The previous minimum margin
+is preserved. Pure translation needs no additional recording. The operation never stores a
+reference to the owner on the render thread. A transform applied exclusively on the composition
+thread is invisible to this observer. The owner must reserve bounds for such a transform separately.
+
 ## Validation boundary
 
 The earlier FAB port selected Ganesh subdivision and required every circle to tessellate.
@@ -64,9 +99,9 @@ On 2026-11-06, independent calls to the locked native artifact disproved that as
 quad shadows exactly match control/end-point polylines, and a 72 DIP circle at density 2
 uses the native ambient blur fallback. `NativeShadowTests.kt` in VisualParity's `hostTest`
 retains both checks without Avalonia or stored expected images. Module tests preserve both
-coordinate routes for that fallback; all 8 module tests pass.
+coordinate routes for that fallback.
 
-Current Windows raster captures (`surface-native-curve`) cover 55 real Surface cases:
+Earlier Windows raster captures (`surface-native-curve`) cover 55 real Surface cases:
 26 equal, 29 within the existing tolerance, no differences/errors, all repeatable. They include
 transparent low-elevation contours and eight static 16/40 DIP high-elevation cases. The latter
 isolate failures previously seen during FAB elevation changes. Changing both the curve branch

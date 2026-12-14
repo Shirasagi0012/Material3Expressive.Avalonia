@@ -152,7 +152,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private BrushSnapshotObserver? _backgroundInk, _stateInk;
     private Geometry? _containerGeometry;
     private ComposeShadowShape? _containerShadowShape;
-    private TopLevel? _shadowViewport;
+    private IDisposable? _shadowViewport;
     private MaterialShape? _observedShape;
     private MaterialShape? _observedPressedShape;
     private MaterialShape? _observedCheckedShape;
@@ -477,30 +477,16 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         return rounded.IsRounded ? rounded.ContainsExclusive(point) : bounds.ContainsExclusive(point);
     }
 
-    // The draw operation captures the viewport light. Resizing the window need not
-    // change this surface's own bounds, so layout alone cannot refresh that snapshot.
-    private void ObserveShadowViewport(TopLevel? viewport)
+    private void UpdateShadowViewport()
     {
-        if (_shadowViewport == viewport) return;
-        if (_shadowViewport is { } previous)
+        if (ShadowElevation > 0)
+            _shadowViewport ??= ComposeShadowRenderer.ObserveViewport(this);
+        else
         {
-            previous.PropertyChanged -= ShadowViewportChanged;
-            previous.ScalingChanged -= ShadowScaleChanged;
-        }
-        _shadowViewport = viewport;
-        if (viewport is not null)
-        {
-            viewport.PropertyChanged += ShadowViewportChanged;
-            viewport.ScalingChanged += ShadowScaleChanged;
+            _shadowViewport?.Dispose();
+            _shadowViewport = null;
         }
     }
-
-    private void ShadowViewportChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == TopLevel.ClientSizeProperty) InvalidateVisual();
-    }
-
-    private void ShadowScaleChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     private void DrawShadow(DrawingContext context)
     {
@@ -554,8 +540,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == ShadowElevationProperty && (ShadowElevation > 0) != (_shadowViewport is not null))
-            ObserveShadowViewport(ShadowElevation > 0 ? TopLevel.GetTopLevel(this) : null);
+        if (change.Property == ShadowElevationProperty)
+            UpdateShadowViewport();
 
         if (change.Property == ShapeProperty || change.Property == PressedShapeProperty || change.Property == CheckedShapeProperty)
         {
@@ -615,7 +601,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (ShadowElevation > 0) ObserveShadowViewport(TopLevel.GetTopLevel(this));
+        UpdateShadowViewport();
         ObserveShape();
         UpdateShape(force: true);
 
@@ -651,7 +637,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        ObserveShadowViewport(null);
+        _shadowViewport?.Dispose();
+        _shadowViewport = null;
         if (_observedShape is { } shape) shape.PropertyChanged -= ShapeChanged;
         _observedShape = null;
         if (_observedPressedShape is { } pressed) pressed.PropertyChanged -= ShapeChanged;
