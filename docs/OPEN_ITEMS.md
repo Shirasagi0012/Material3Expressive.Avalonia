@@ -190,6 +190,8 @@
 | 时间输入时段、冒号及边框渐变 | `274ae8e8` 修正支持文字导致的 19.5 DIP 位移、45sp 分隔符和透明端点。4 项先红，37 项通过。15 帧复测稳定，切时制 64ms 边框 RGBA 同为 111/97/148/255。移除模式按钮后 RTL 112ms 的光标出现时机仍不同。原生直接赋值对照仍保留。 |
 | 时间整串替换、选区和只读约束 | `c3bc4c62` 已复现只读和禁用时从 30 改成 45、先发布错误内容再撤回、换行错误截断。用同一个提案解析器在写入前拒绝。45 项通过。`time-input-presentation.automation` 两种外观 4 帧稳定，错误草稿、选择区间和有效时间都与 Core 一致。字体声明格式按平台保留。见[说明](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#时间输入的自动化替换本轮授权)。 |
 | 渐变光标的单行边界和跨行颜色 | `037e3a58` 原先第一行出现第二行颜色，时间输入的 90% 截止线多出一行。10 项测试通过，标准初始图和两种整串替换的 5 帧图像在原容差内且重复稳定。字体声明仍单列未比较。[光标作用域](../src/Material3Expressive/Components/TextField/INTERNALS.md#渐变光标本轮授权) |
+| Headless 初始化偶发跨线程 | 历史的清理异常发生于下一次 `DefaultRenderLoop.Add`，工作线程抢先创建了全局 UI 调度器。`98ce9a92` 在已关窗的回调上确定复现并消除这条路径。19 项调度和取消检查、17 项原失败方法及相关检查通过。旧堆栈无法还原每次竞争的发起者，不推断所有来源均已排除。[回放方法](../modules/ComposeAnimation/docs/usage/animation-scope.md#计时与取消的线程归属本轮授权) |
+| 滚动条空闲截止时刻 | `fb5605db` 所在轮的 `Fade_DelayRestartsOnObservedOffsetsAndScrollInterruptsFade` 在 544ms 提前淡到 0.298954189。旧 `Task.WhenAny` 已由 `f35a1d93` 改为按最后观察时间续期，延迟分派回归和该方法包含在上述 17 项。`non-interactive-scrollbar.dynamic.{horizontal-rtl.restart,vertical.reattach}` 的 32 帧相等且重复稳定。原生滚动条按 [12.1.5 源码复查](../src/Material3Expressive/Components/ScrollBar/INTERNALS.md)，两者各自验证。 |
 
 ### 两条独立修改路径
 
