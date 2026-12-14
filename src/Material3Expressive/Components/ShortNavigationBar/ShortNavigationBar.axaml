@@ -3,7 +3,7 @@
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type m3:ShortNavigationBar}" TargetType="m3:ShortNavigationBar">
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.WindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.WindowInsets}, HorizontalBottom}" />
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.ContainerColor}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.ContentColor}}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />

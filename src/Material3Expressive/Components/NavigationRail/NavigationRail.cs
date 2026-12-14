@@ -20,7 +20,7 @@ public class NavigationRail : ItemsControl
 
     public object? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public IDataTemplate? HeaderTemplate { get => GetValue(HeaderTemplateProperty); set => SetValue(HeaderTemplateProperty, value); }
-    /// <summary>Physical insets supplied by the host. Compose Desktop system-bar insets are zero.</summary>
+    /// <summary>Physical insets. Defaults to the vertical and start system bars.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
 
     public NavigationRail() => MaterialWindowInsets.EnsureScope(this);

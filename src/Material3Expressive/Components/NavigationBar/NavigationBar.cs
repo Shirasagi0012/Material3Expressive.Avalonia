@@ -15,7 +15,7 @@ public class NavigationBar : ItemsControl
     public static readonly StyledProperty<double> TonalElevationProperty =
         MaterialSurface.TonalElevationProperty.AddOwner<NavigationBar>();
 
-    /// <summary>Physical host insets; Compose Desktop defaults to zero.</summary>
+    /// <summary>Physical insets. Defaults to the horizontal and bottom system bars.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     public double TonalElevation { get => GetValue(TonalElevationProperty); set => SetValue(TonalElevationProperty, value); }
 
@@ -24,6 +24,8 @@ public class NavigationBar : ItemsControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == WindowInsetsProperty) SetValue(MaterialWindowInsets.AppliedInsetsProperty, WindowInsets);
+        if (change.Property == MinHeightProperty || change.Property == HeightProperty ||
+            change.Property == MaterialWindowInsets.UnconsumedInsetsProperty) ItemsPanelRoot?.InvalidateMeasure();
     }
     protected override Size MeasureOverride(Size availableSize)
     {

@@ -17,7 +17,7 @@ public sealed record NavigationBarConfig(string Labels = "always", bool Selected
     bool Dark = false, bool Rtl = false, bool Insets = false, bool Standalone = false, int Count = 3,
     double Width = 352, double? Height = null, double IconWidth = 24, double IconHeight = 24,
     double LabelWidth = 32, double LabelHeight = 16, string Action = "none", bool CustomColors = false,
-    bool StandardMotion = false, string Container = "default", double TonalElevation = 0, bool NestedSurface = false);
+    bool StandardMotion = false, string Container = "default", double TonalElevation = 0, bool NestedSurface = false, double MinHeight = 0);
 
 [ParitySuite("navigation-bar")]
 public sealed class NavigationBarCases
@@ -36,6 +36,8 @@ public sealed class NavigationBarCases
             yield return Data($"static.dark.{labels}", new(labels, Selected: true, Dark: true));
         foreach (var rtl in new[] { false, true })
             yield return Data($"static.insets.{(rtl ? "rtl" : "ltr")}", new(Selected: true, Insets: true, Rtl: rtl));
+        yield return Data("static.layout.min-height-insets.empty", new(Count: 0, Insets: true, MinHeight: 72));
+        yield return Data("static.layout.min-height-insets.item", new(Count: 1, Insets: true, MinHeight: 72));
         yield return Data("static.layout.empty", new(Count: 0));
         yield return Data("static.layout.single", new(Count: 1, Selected: true));
         yield return Data("static.layout.remainder", new(Count: 3, Width: 351.75, Selected: true));
@@ -177,6 +179,7 @@ public sealed class NavigationBarCases
             {
                 bar = new NavigationBar { Width = config.Width, TonalElevation = config.TonalElevation,
                     WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
+                bar.MinHeight = config.MinHeight;
                 if (config.Height is { } height) bar.Height = height;
                 if (config.Container is "primary" or "ambient" or "override")
                 {

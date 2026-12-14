@@ -394,9 +394,9 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 
 ## 38. 物理 Insets 并集与自动留白容器
 
-固定 Foundation `WindowInsetsPadding.kt` 以实际布局祖先决定消费。沿用 §4 的继承与重挂机制，同一元素先将逻辑 `ConsumePadding` 相加，再与物理 `ConsumeInsets` 逐边取并集。`MaterialWindowInsetsPadding` 使用剩余物理 Insets 布局，再向子树发布消费量。调用方传入完整的 Insets；系统读数由宿主提供。[共享留白回归](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)
+固定 Foundation `WindowInsetsPadding.kt` 以实际布局祖先决定消费。沿用 §4 的继承与重挂机制，同一元素先将逻辑 `ConsumePadding` 相加，再与物理 `ConsumeInsets` 逐边取并集。`MaterialWindowInsetsPadding` 使用剩余物理 Insets 布局，再向子树发布消费量。调用方传入完整的 Insets。系统读数的默认来源见 §72。[共享留白回归](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)
 
-- NavigationBar、ShortNavigationBar、NavigationRail 与普通 WideNavigationRail 在内容作用域发布消费，模板负责布局。底部 AppBar 的 Actions/FAB/CustomContent 继承容器消费。双行顶栏依照 `AppBar.kt` 分别发布上行四边和下行左右的消费；通过内部 `BindConsumptionParent` 将内容根关联到呈现它的行，保留该根自己的 add/union。换槽、换模板或卸载时释放关联。[导航回归](../tests/Material3Expressive.Tests/NavigationInsetsTests.cs) · [顶栏回归](../tests/Material3Expressive.Tests/TopAppBarInsetsTests.cs)
+- NavigationBar、ShortNavigationBar、NavigationRail 与普通 WideNavigationRail 在内容作用域发布消费，模板负责布局。底部 AppBar 的 Actions/FAB/CustomContent 继承容器消费。双行顶栏依照 `AppBar.kt` 分别发布上行四边和下行左右的消费；内容根按 §73 跟随实际呈现行，保留自己的 add/union。[导航回归](../tests/Material3Expressive.Tests/NavigationInsetsTests.cs) · [顶栏回归](../tests/Material3Expressive.Tests/TopAppBarInsetsTests.cs)
 - ModalWideNavigationRail 的 inline 内容继承声明祖先；固定 Core 的 Dialog 在独立 SceneLayer 内，弹层根消费从零开始，重放 owner 自己的 add/union。Header 与移动的项目绑定到实际呈现作用域，移出或卸载时解绑。其他属性继承和状态身份保留。[ModalRailInsetsTests](../tests/Material3Expressive.Tests/ModalRailInsetsTests.cs)
 - 三种 DrawerSheet 均保留请求的 `WindowInsets`，按剩余量布局。固定 `NavigationDrawer.kt` 在原内容树中绘制 ModalNavigationDrawer，Sheet 继承声明祖先已消费的 Insets。[NavigationDrawerInsetsTests](../tests/Material3Expressive.Tests/NavigationDrawerInsetsTests.cs)
 
@@ -744,7 +744,9 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 
 原先依赖窗口订阅先后，父 Dialog 会先于普通前台菜单处理返回，背景抽屉也会先于 Dialog 处理。改为从实际 OverlayPopupHost 的顺序选择接收者。可聚焦的菜单挡住父层，禁止关闭时只消费事件。非聚焦编辑锚点和展开首帧继续由所属 Box 处理。应用要一次收起多层时，应在子层请求中显式更新其他目标。
 
-[OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
+[OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。同步派发期间保留当前会话，避免回调内重入后旧会话清掉新预览。方向和位移按手势第一次采样折算，组件按自身布局规则选择需要的读数。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。全屏搜索复用同一手势入口，按固定 SearchBar.kt 独立计算表面、输入与内容几何，[测试桥](../tests/VisualParity/reference/src/main/kotlin/cases/FullScreenBackLayout.kt) 单独提供固定桌面制品缺少的进度输入。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
+
+[模态底部面板](../src/Material3Expressive/Components/BottomSheet/INTERNALS.md)和[模态宽导轨](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md#连续返回与取消本轮授权)使用同一宿主入口。缩放、取消、部分收起和退出由各组件按上游处理。宿主已有组件级进度接线时只选择一条路径。
 
 [定向检查](../tests/Material3Expressive.Tests/OverlayBackTests.cs) 覆盖嵌套、拒绝、取消、双窗口、重开、系统或宿主完成和卸载。实际设备进度来源仍由平台宿主提供。
 
@@ -765,3 +767,21 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 [OverlayMount](../src/Material3Expressive/Foundation/Overlays/OverlayMount.cs) 只延后位于 OverlayPopupHost 内且尚未 Loaded 的首次打开。每个声明最多保留一次待处理更新。Loaded 重新读取请求，卸载撤销等待。已加载的连续操作及独立弹层不插入额外帧。
 
 Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延迟回挂，即使隐藏也会使内部弹层重新挂载。TemplatedControl.ApplyTemplate 清理原模板根的 TemplatedParent 时，Dialog 同步释放该模板移到窗口外的槽位，避免显式控件在下一模板与旧模板间有两个可视父级。改变模板不撤销 IsOpen，关闭保留调用方的内容。回退时可恢复独立声明的旧打开路径，让应用在外层 Loaded 后自行打开内层。回归见 [OverlayMountTests](../tests/Material3Expressive.Tests/OverlayMountTests.cs)。
+
+关窗时顺序相反。Avalonia 12.1.5 的 TemplatedControl.OnDetachedFromLogicalTree 在触发窗口的 DetachedFromLogicalTree 前已进入 VisualLayerManager，后者先卸载弹层。StyledElement 在通知子项前缓存计数，此时删除同层的内层宿主会越界。ModalPresenter 随实际宿主订阅弹层自己的 DetachedFromLogicalTree，在遍历前关闭呈现且不恢复焦点。取消 Window.Closing 不触发清理。若回退本段，宿主须在确认关窗后事先收起嵌套弹层。
+
+## 72. 窗口边距的默认来源与选边（本轮授权）
+
+原先内联主题的零值适配了没有系统栏的桌面。固定 AndroidX 与 Core 的各组件 Defaults 实际会选择系统栏或安全绘制区的特定边，窗口有遮挡时零值会漏掉留白。§68 的平台读数在 Material 主题挂载的每个 TopLevel 上订阅一次，沿继承链发布系统栏和输入法的物理值，主题卸载或窗口关闭时释放。独立弹层定位器仍按自己的窗口生命周期读取。§38 独立负责扣除已消费的部分。
+
+- [WindowInsetsExtension](../src/Material3Expressive/Foundation/Rendering/WindowInsetsDefaults.cs) 只用于需要平台默认值的主题 Setter。各组件在自己的模板选择边，Start 由消费控件的流向决定。Safe 逐边取系统栏和输入法较大者。显式物理值保持原方向。
+- 兼容已有 Thickness Token 和非零资源覆盖。基线零 Token 启用自动选边，过去用零 Token 强制无边距的调用方改在控件属性或应用 Style 设 `0`。窗口统一关闭可用 `MaterialWindowInsets.SetSystemBarsOverride(window, default(Thickness))`，键盘单独使用 `SetSoftwareKeyboardOverride`。传 null 恢复平台读取。无平台读数时仍为零。
+- [主题与消费测试](../tests/Material3Expressive.Tests/WindowInsetsDefaultsTests.cs) 验证应用栏、搜索、Scaffold、导航栏、轨道和抽屉的选边，跨窗口换挂、缩放及显式覆盖。导航正文保留独立的消费规则。内层最小高度在扣除未消费边距后套用 `defaultMinSize`，规则见[导航栏实现说明](../src/Material3Expressive/Components/NavigationBar/INTERNALS.md#外层最小高度与边距本轮授权)。
+
+## 73. 已消费边距沿实际布局传播（本轮授权）
+
+§4 使用逻辑父级支持挂载前的继承。直接内容控件的逻辑父级可能跨过若干模板层。新回归中，普通与模态面板里的嵌套留白控件都重复请求了整组 (13,7,5,11)。固定 Foundation 的 `InsetsConsumingModifierNode` 沿布局祖先寻找消费节点。`PaddingScope` 因此在有视觉父级时先从该父级取值，未挂载时回退到逻辑关系，卸载时断开。独立弹层消费根仍有效。
+
+移除曾用于逐槽指定父级的内部 `BindConsumptionParent`。ItemsControl 的直接项和自动生成的容器都可能绕过所在行的继承路径。仅在容器与 owner 消费不同时，由 ContainerPrepared 为新容器启动自己的 PaddingScope，后续移动、重用和卸载与普通控件一致。顶栏不再为此枚举槽位和重新测量。宽导轨的前景色继承另有职责。
+
+模板内已经处理边距的调用方可删除手工抵扣。需要恢复原来独立计算的内容，可把第二段额外间距明确放到普通 Padding，避免把它作为同一组安全区再次请求。[模板换挂和嵌套测试](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)

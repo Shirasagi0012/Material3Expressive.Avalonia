@@ -45,7 +45,7 @@
 
 带间隙变体仅在 `Progress > .1 && TargetValue == Expanded` 时让 AnimatedVisibility 进入。输入背景先绘制并按外层形状裁剪；结果背景在独立内容 alpha 之前，退出结果时背景不跟随淡出。滑动规格在组件内部将 Float 规格映射到物理像素 IntOffset；采样位置取整，速度不取整，并保留 SpringSpec 身份以复用已有反向中断机制。遮罩使用现有 MaterialInteraction / Surface 波纹；其按钮是搜索内容的祖先，指示层绘制在内容之后，颜色从声明父级继承而非搜索 Surface 的 contentColorFor。按钮自身的 Click 才关闭，子按钮的冒泡 Click 不关闭搜索；无罩时按钮仅作为布局宿主。有遮罩时主按钮 Release 关闭，无遮罩时沿用 Core Popup 外部任意按钮 Press 关闭。透明色哨兵省略遮罩，其他指定颜色（即便 alpha 为零）仍保留点击语义。有罩时严格保留 Core 的 relative offset + TopStart 定位：RTL 下会与收起锚点错位；无罩使用物理锚点坐标。该上游行为由用例保留，不擅自改成视觉对齐。
 
-全屏复用相同的零布局声明、ModalPresenter 焦点隔离与生命周期。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台默认宽度、平台 Insets、软件键盘 Insets、平台 scrim 与平台动画；本地窗口内 overlay 沿用仓内已确认桌面呈现边界，不创建新的公共弹层框架。桌面 Escape 对应离散返回，预测返回手势未实现。
+全屏复用相同的零布局声明、ModalPresenter 焦点隔离与生命周期。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台默认宽度、平台 Insets、软件键盘 Insets、平台 scrim 与平台动画；本地窗口内 overlay 沿用仓内已确认桌面呈现边界，不创建新的公共弹层框架。桌面 Escape 对应离散返回。连续手势由窗口宿主接入，见后文。
 
 普通全屏的表面宽高/偏移使用 clamped progress，输入宽度与中心使用 raw progress，保留过冲；输入高度使用锚点高度，零/无锚点分别回退到 360×56 DIP。默认 Full 圆角从 28 DIP 插值至矩形；自定义圆角在 .5 切换至矩形，不能擅自改成连续插值。contained 表面从一开始占满客户区并按 Progress 淡入，输入以相同中心算法移动，结果按独立 ContentProgress 淡入且无分隔线。两个全屏模板把 Insets 的 padding 放在输入 clip 外面，内容按先水平/底部 padding 再纵向 Column 的顺序测量；复用 MaterialWindowInsets 的消费协议。所有动画样式值使用 Animation 优先级贡献，分离时释放。
 
@@ -171,7 +171,7 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 ### 原位全屏的连续返回
 
-固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。独立的状态对象式全屏弹窗使用 Core Skiko 的 BasicEdgeToEdgeDialog，它只创建预测状态而没有连接连续分发。
+固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。状态对象式全屏弹窗的进度与手势分开，见下文。
 
 `inline-search-back` 检查取消、提交和应用保留展开。提交时的结果区中间帧仍有小幅色差；真实系统连续手势未经验证。
 
@@ -210,6 +210,8 @@ RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](http
 保留即时测量。两端查询及呈现行数一致。整图仍有图标与文本栅格差异，Catalog 使用 Material Symbols，
 Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产品图标以迎合试件。
 
+内联与应用栏搜索按 `SearchBarDefaults.windowInsets` 读取系统栏水平和上边距。保留已有 Token 键，非零值优先于平台默认值。
+
 ### 停靠系统栏与 IME（本轮授权）
 
 原来的全窗口布局按桌面零边距实现。固定 Core Popup.skiko.kt 的平台宽度取完整窗口短边，再与系统栏内的可用尺寸相交。
@@ -233,3 +235,11 @@ Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产�
 过去假定桌面没有系统边距，沿用了页面的消费值。固定 Core 的 BasicEdgeToEdgeDialog.skiko.kt 同时关闭 Dialog 自带的 systemBars 和 ime 避让，在独立场景中把布局交给 FullScreenSearchBarLayout。SearchBarDefaults.fullScreenWindowInsets 使用 safeDrawing，Core 的 PlatformWindowInsets 对 systemBars、displayCutout、ime 逐边取最大值。Avalonia 的 SafeAreaPadding 提供平台安全区，InputPane 补充键盘遮挡。窗口观察与停靠搜索共用，PaddingScope 单独从零开始，并处理本层声明的消费。布局只读 UnconsumedInsets。
 
 以 full-screen-search-bar.static.parent-consumption 为依据，页面消费 (4,8,6,10)、弹层显式边距 (12,20,24,16) 时，Core 输入位置为 (12,28)，原断言 (8,20) 仅在弹层自身消费时成立。两种位置及超额消费都保留回归。动态 safe-drawing 另验键盘收起与系统栏变化。显式属性值（含零）优先级高于主题，清除后重新跟随。迁移及兼容设置见[用法](README.md)。
+
+### 全屏返回的布局与宿主（本轮授权）
+
+两仓 SearchBar.kt 的 FullScreenSearchBarLayout 保留第一个和最后一个 InProgress，取消进入 NotRunning，完成进入 Completed。AndroidX 的 BasicEdgeToEdgeDialog.android.kt 接入事件。Core Skiko 只创建状态，因此原实现跳过了连续分支。现在只有应用提供连续手势时才使用该分支，回退可停止转发。OverlayBackGesture 负责转换进度、计算触点纵差与锁定实际弹层。触点单位为窗口 DIP，测量时转换为物理像素。
+
+与内联搜索共用 90% 下限、8 DIP 边距与 24 DIP 最大纵移。全屏另用锚点宽高约束终点，横移受锚点左右限制，纵移加上顶部留白后不超过锚点顶部。手势只改变目标形状和几何，两条搜索动画不被直接写入。普通与 contained 继续保留不同的表面偏移、输入和内容插值。完成后保留最后布局直到卸载。应用中途重新展开时清掉完成值，防止后续同一弹层停在预览尺寸。
+
+[FullScreenBackLayout](../../../../tests/VisualParity/reference/src/main/kotlin/cases/FullScreenBackLayout.kt) 只用于 `dynamic.back-layout`。它向锁定制品的 PredictiveBackState 传入事件数据，并调用同一制品的 FullScreenSearchBarLayout。桌面没有真实手势输入，测试桥依赖该私有函数签名与状态 setter，升级须重新核对，调用失败直接报错。两个方向的 22 个布局样本覆盖取消、反向边缘和提交后的收起。系统派发、焦点和输入法不在该读数范围。窗口回归另含 BackRequested、禁用、重开和卸载，实机派发仍须单测。

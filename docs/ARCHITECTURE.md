@@ -80,18 +80,20 @@ Token 系统采用对象引用作为唯一身份标识，支持动态解析与�
 
 ## 窗口 Insets 消费
 
+已消费的窗口边距沿实际布局父级传播，见[决定 73](DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
 `MaterialWindowInsets.ConsumePadding` 把逻辑 Padding 累加到祖先消费；`ConsumeInsets` 对物理四边取并集。
 两者只传播事实。`MaterialWindowInsetsPadding` 实际应用祖先尚未消费的 Insets，再向子树发布消费，
 对应 Foundation windowInsetsPadding。Scaffold / AppBar 读取同一环境；普通/Flexible BottomAppBar 也向内容发布自身消费；NavigationBar、ShortNavigationBar、普通 NavigationRail、普通 WideNavigationRail
 也会应用并向真实内容发布消费。三种 NavigationDrawerSheet 应用剩余 Insets 并向内容发布消费，
 ModalNavigationDrawer 的内联 Sheet 继承祖先消费。搜索顶栏发布完整消费；普通双行顶栏分别在上行发布全部边、下行发布水平边。
-模板槽的逻辑父级绕过实际布局消费节点时，使用内部消费源绑定并在换槽/卸载时释放，调用方自己的 add/union 顺序不变。
+直接内容走视觉父级。ItemsControl 的容器可能跳过面板继承，如果面板与 owner 的消费不同，使用 `ContainerPrepared += MaterialWindowInsets.PrepareItemScope`。控件自己的 add/union 顺序不变。
 其他组件需按其上游明确接入。
 同一元素同时提供两种消费时先 add 再 union；复杂顺序用嵌套元素表达，不从控件位置猜测消费。
 ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹层从零消费根开始；
-调用方直接设在栏上的 ConsumePadding/ConsumeInsets 在两处各自执行。Header 与移动项目的实际内容根
-使用现有 BindConsumptionParent 关联各自呈现作用域，detach/移出释放绑定，避免内容重用时保留旧来源。
-内联内容由宿主提供 OS/IME Insets。窗口内对话框、菜单、Tooltip、自动补全与停靠搜索从 [PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅 TopLevel，窗口的 SystemBarsOverride 与 SoftwareKeyboardOverride 可分别覆盖平台值。弹层声明用 SetSceneInsets 在呈现期间切换消费根，关闭时恢复继承。参见[决定 68](DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权)。内联用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
+调用方直接设在栏上的 ConsumePadding/ConsumeInsets 在两处各自执行。Header 与移动项目的消费跟随实际呈现作用域。卸载时由 PaddingScope 解除旧订阅。
+内联布局通过 [WindowInsetsDefaults](../src/Material3Expressive/Foundation/Rendering/WindowInsetsDefaults.cs) 继承实际窗口的系统栏与键盘读数，在组件主题用 `{m3:WindowInsets ...}` 选择需要的边。显式控件属性可覆盖，包括零值。见[决定 72](DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。
+
+窗口内对话框、菜单、Tooltip、自动补全与停靠搜索从 [PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅 TopLevel，窗口的 SystemBarsOverride 与 SoftwareKeyboardOverride 可分别覆盖平台值。弹层声明用 SetSceneInsets 在呈现期间切换消费根，关闭时恢复继承。参见[决定 68](DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权)。内联用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
 
 ## 物理坐标与镜像
 

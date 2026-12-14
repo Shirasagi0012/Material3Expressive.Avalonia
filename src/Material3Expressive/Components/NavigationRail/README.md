@@ -72,7 +72,7 @@ Item 的选中、未选中、禁用内容色分别由 `SelectedIconColor` / `Sel
 Rail 的 `Background` / `Foreground` 控制容器和环境色，Foreground 也供 ripple 使用，不替代 Item 状态色。
 动态主题统一定制见[公共接入](../../../../docs/GETTING_STARTED.md)。
 
-`WindowInsets` 是物理 left/top/right/bottom，桌面默认零，RTL 不交换物理边。
+默认取系统栏上下和起始边，RTL 在右。显式 `WindowInsets` 使用物理边，RTL 不交换。如需原来的零留白，设 `WindowInsets="0"`。
 Rail 默认上/下留白各 4 DIP。Standard 和 Compact 的项间距分别为 4 和 2 DIP，Header 到第一项分别为 16 和 8 DIP。
 需要展开布局、横向标签或不同整组排列时，
 使用 Wide Rail 的公开入口，不以替换窄 Rail 布局面板模拟。
@@ -101,7 +101,7 @@ Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 
 `WindowInsets` 自动扣除祖先通过 `MaterialWindowInsets.ConsumePadding`、`ConsumeInsets` 或
 `MaterialWindowInsetsPadding` 已消费的部分，再把本控件实际应用的消费量传给项目内容和 Header。
 例如外层处理了 12 DIP 顶部 Insets，本控件请求 20 DIP 时仅再添加 8 DIP。
-物理四边与 RTL 无关，动态修改与重挂会重新计算。宿主仍负责提供系统 Insets。
+物理四边与 RTL 无关，动态修改与重挂会重新计算。[窗口统一覆盖](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)适用于自定义宿主。
 
 ```xml
 <m3:MaterialWindowInsetsPadding Insets="12,24,20,16">

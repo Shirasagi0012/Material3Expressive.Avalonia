@@ -11,6 +11,110 @@ namespace Material3Expressive.Tests;
 
 public class OverlayMountTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CollapsingTheModalRailUnmountsTheExpandedHeaderAndItsWindowHosts(bool hide)
+    {
+        using var clock = new MotionTestClockScope();
+        var nested = OpenDialog(new Button { Content = "Nested" });
+        var rail = new ModalWideNavigationRail
+        {
+            HideOnCollapse = hide, State = new WideNavigationRailState(WideNavigationRailValue.Expanded),
+            ExpandedHeader = new Grid { Width = 48, Height = 48, Children = { nested } },
+            Items = { new WideNavigationRailItem { Icon = new Border { Width = 24, Height = 24 } } }
+        };
+        var window = DialogTests.Show(new Grid { Children = { rail } });
+        try
+        {
+            Settle(clock, window);
+            Assert.True(nested.IsPresented);
+            Assert.Equal(2, window.GetVisualDescendants().OfType<OverlayPopupHost>().Count());
+            _ = rail.State.CollapseAsync();
+            Settle(clock, window);
+            Assert.False(rail.IsModalVisible);
+            Assert.False(nested.IsAttachedToVisualTree());
+            Assert.True(nested.IsOpen);
+            Assert.False(nested.IsPresented);
+            Assert.Empty(window.GetVisualDescendants().OfType<OverlayPopupHost>());
+            _ = rail.State.ExpandAsync();
+            Settle(clock, window);
+            Assert.True(nested.IsPresented);
+            Assert.Equal(2, window.GetVisualDescendants().OfType<OverlayPopupHost>().Count());
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void HidingTheInlineRailRemovesItsLiveHeaderAndItemHosts()
+    {
+        using var clock = new MotionTestClockScope();
+        var menu = OpenDialog(new Button());
+        var details = OpenDialog(new Button());
+        var item = new WideNavigationRailItem
+        {
+            Icon = new Grid { Width = 24, Height = 24, Children = { details } }
+        };
+        var header = new Grid { Width = 48, Height = 48, Children = { menu } };
+        var rail = new ModalWideNavigationRail
+        {
+            Header = header, ExpandedHeader = new Border(), Items = { item }
+        };
+        var window = DialogTests.Show(new Grid { Children = { rail } });
+        try
+        {
+            Flush(window);
+            Assert.True(menu.IsPresented && details.IsPresented);
+            rail.HideOnCollapse = true;
+            Flush(window);
+            Assert.Empty(window.GetVisualDescendants().OfType<OverlayPopupHost>());
+            Assert.False(menu.IsAttachedToVisualTree() || details.IsAttachedToVisualTree());
+            Assert.True(menu.IsOpen && details.IsOpen);
+            _ = rail.State.ExpandAsync();
+            Settle(clock, window);
+            Assert.True(rail.IsModalVisible && details.IsPresented);
+            Assert.False(menu.IsPresented);
+            Assert.Equal(2, window.GetVisualDescendants().OfType<OverlayPopupHost>().Count());
+            _ = rail.State.CollapseAsync();
+            Settle(clock, window);
+            Assert.Empty(window.GetVisualDescendants().OfType<OverlayPopupHost>());
+            var template = rail.Template;
+            rail.Template = null;
+            Flush(window);
+            Assert.Null(header.GetVisualParent());
+            Assert.Null(item.GetVisualParent());
+            rail.Template = template;
+            rail.HideOnCollapse = false;
+            Flush(window);
+            Assert.True(menu.IsPresented && details.IsPresented);
+            Assert.Equal(2, window.GetVisualDescendants().OfType<OverlayPopupHost>().Count());
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void CancelledWindowCloseKeepsNestedModalsUntilTheWindowActuallyDetaches()
+    {
+        using var clock = new MotionTestClockScope();
+        var inner = OpenDialog(new Button());
+        var outer = OpenDialog(new Grid { Children = { inner } });
+        var window = DialogTests.Show(new Grid { Children = { outer } });
+        window.Closing += Cancel;
+        window.Close();
+        Assert.True(outer.IsPresented && inner.IsPresented);
+        Assert.Equal(2, window.GetVisualDescendants().OfType<OverlayPopupHost>().Count());
+        window.Closing -= Cancel;
+        window.Close();
+        Assert.False(inner.IsPresented);
+        Assert.False(outer.IsPresented);
+        Assert.True(inner.IsOpen && outer.IsOpen);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+
+        static void Cancel(object? sender, WindowClosingEventArgs e) => e.Cancel = true;
+    }
+
     [AvaloniaFact]
     public void InitiallyOpenNestedDialogsAndTooltipMountOnceInOwnerOrder()
     {
@@ -137,6 +241,15 @@ public class OverlayMountTests
 
     private static Dialog OpenDialog(Control content) =>
         new() { IsOpen = true, Content = content, AnimateTransition = false, Width = 280, Height = 160 };
+
+    private static void Settle(MotionTestClockScope clock, Window window)
+    {
+        for (var i = 0; i < 60; i++)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Flush(window);
+        }
+    }
 
     private static void Flush(Window window)
     {

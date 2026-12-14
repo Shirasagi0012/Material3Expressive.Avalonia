@@ -29,6 +29,11 @@ public sealed class ModalRailInsetsCases
             yield return new($"dynamic.reopen.{(hide ? "hidden" : "retained")}.{(rtl ? "rtl" : "ltr")}",
                 "Insets follow actual layout roots across collapse and reopen", new(Hide: hide, Header: true, Rtl: rtl,
                     Insets: true, ParentInsets: true, OwnPadding: rtl, NestedInsets: true, ObserveInsets: true, Action: "reopen"));
+        foreach (var mode in new[] { "inline", "retained", "hidden" })
+        foreach (var rtl in new[] { false, true })
+            yield return new($"dynamic.window.{mode}.{(rtl ? "rtl" : "ltr")}", "Platform bars, keyboard, and caller consumption",
+                new(Hide: mode == "hidden", Expanded: mode != "inline", Header: true, Rtl: rtl,
+                    ObserveInsets: true, ParentInsets: mode != "inline", Action: "window-insets"));
         foreach (var mode in new[] { "inline", "modal", "hidden" })
         foreach (var rtl in new[] { false, true })
             yield return new($"dynamic.change.{mode}.{(rtl ? "rtl" : "ltr")}", "Live physical insets and logical consumption changes",

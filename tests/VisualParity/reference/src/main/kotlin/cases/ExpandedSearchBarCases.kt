@@ -38,16 +38,14 @@ import kotlinx.serialization.Serializable
 class ExpandedSearchBarCases {
     @ParityScenario("presentation") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<ExpandedSearchBarConfig>()
+        val backLayout = if (c.action == "back-layout") FullScreenBackLayout() else null
         val empty=PlatformContext.Empty()
         val withInsets = c.action == "system-bars" || c.action == "safe-drawing"
         var keyboard by mutableStateOf(if (withInsets) PlatformInsets(bottom=900) else PlatformInsets.Zero)
         var bars by mutableStateOf(if (withInsets) PlatformInsets(left=73, top=99, right=85, bottom=48) else PlatformInsets.Zero)
         var usePlatformInsets by mutableStateOf(true)
         val context=object:PlatformContext by empty {
-            override val windowInsets = object : PlatformWindowInsets {
-                override val systemBars get() = bars
-                override val ime get() = keyboard
-            }
+            override val windowInsets = CaptureWindowInsets({ bars }, { keyboard })
             override val windowInfo=object:WindowInfo by empty.windowInfo {
                 override val containerSize=IntSize(c.hostWidth*ComposeHost.RenderScale,c.hostHeight*ComposeHost.RenderScale)
                 override val isWindowFocused=true
@@ -149,7 +147,12 @@ class ExpandedSearchBarCases {
                                         shape=customShape ?: if(c.custom)RoundedCornerShape(12.dp)else (defaultInputShape ?: SearchBarDefaults.inputFieldShape),colors=colors,
                                         tonalElevation=c.tonalElevation.toFloat().dp,shadowElevation=c.shadowElevation.toFloat().dp)
                                 }
-                                if(c.contained) {
+                                if (backLayout != null) {
+                                    backLayout.Mount(state, c.contained, popup.modifier(), fullScreenInsets,
+                                        input = { field(input.modifier(), c.inputWidth, c.filledInput) }) {
+                                        Box(results.modifier().fillMaxWidth().height(contentHeight.toFloat().dp).background(Color.Blue))
+                                    }
+                                } else if(c.contained) {
                                     if(!c.popupFirst) ContainedPopup()
                                 } else if(c.fullScreen) ExpandedFullScreenSearchBar(state=state,inputField={ field(input.modifier(),c.inputWidth,c.filledInput) },modifier=popup.modifier(),
                                     properties=dialogProperties,
@@ -226,6 +229,25 @@ class ExpandedSearchBarCases {
                     change(65000, "root-again") { send(Key.A) }
                     change(81000, "escape") { send(Key.Escape) }
                     at(96000, 800000)
+                    return
+                }
+                if (backLayout != null) {
+                    fun step(time: Long, id: String, dispatch: () -> Unit) {
+                        frameGrid.advanceTo(time)
+                        dispatch()
+                        writer.record(time, "mutation", id)
+                        host.scheduler.runCurrent()
+                        at(time + 15000)
+                    }
+                    step(1000, "left-start") { backLayout.update(0f, true, 100f) }
+                    step(17000, "left-drag") { backLayout.update(.5f, true, 400f) }
+                    step(33000, "left-end") { backLayout.update(1f, true, 400f) }
+                    step(49000, "cancel") { backLayout.cancel() }
+                    step(65000, "right-start") { backLayout.update(0f, false, 400f) }
+                    step(81000, "right-drag") { backLayout.update(.7f, false, 220f) }
+                    step(97000, "right-end") { backLayout.update(1f, false, 100f) }
+                    step(113000, "commit") { backLayout.commit() }
+                    at(160000, 224000)
                     return
                 }
                 if (c.action == "parent-consumption") return

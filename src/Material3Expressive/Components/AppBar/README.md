@@ -173,7 +173,8 @@ C# 使用 `MaterialHorizontalArrangement.SpacedBy(12, HorizontalAlignment.Center
 旧 `HorizontalArrangement="SpacedBy" Spacing="12"` 改为上面的对象元素。
 Spacing 属性已删除，两个 Arrangement Token 也改为共享排列类型。Catalog 的 AppBar 窗口提供排列选择与 RTL 切换。
 
-`WindowInsets` 使用物理 left/top/right/bottom，桌面默认零；`ContentPadding` 使用逻辑 start/top/end/bottom。
+顶栏默认取系统栏水平和上边，底栏取水平和下边。显式 `WindowInsets` 使用物理边，RTL 不交换。如需原来的零留白，设 `WindowInsets="0"`。
+`ContentPadding` 使用逻辑 start/top/end/bottom。
 Top 的普通容器色使用 `Background`，滚动端色使用 `ScrolledContainerColor`；内容槽使用
 `NavigationIconContentColor`、`TitleContentColor`、`SubtitleContentColor`、`ActionIconContentColor`。
 Top 的颜色插值支持纯色 Background；显式 null 表示透明，非纯色在布局时抛出 ArgumentException。

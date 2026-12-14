@@ -325,12 +325,12 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     internal virtual bool HandlesBack => IsPopupFocusable;
     bool IOverlayBackTarget.HandlesBack => HandlesBack;
     bool IOverlayBackTarget.CanPreviewBack => HandlesBack && IsOpen && IsPresented && DismissOnBack;
-    void IOverlayBackTarget.PreviewBack(float fraction)
+    void IOverlayBackTarget.PreviewBack(BackPreview preview)
     {
         // Keep the committed scale through the asynchronous exit. The normal
         // scale track still ends at .8 and the opacity track stays independent.
         if (!IsOpen) return;
-        _backProgress = fraction;
+        _backProgress = preview.Fraction;
         UpdateAppearance();
     }
 

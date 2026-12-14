@@ -16,7 +16,7 @@ AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src
 
 布局采用一个目的地集合和可选的每类型配色。单个实际 Control 在 Avalonia 中只能有一个父级；切换模板前释放原呈现器，再交给新宿主。同一目的地对象保留选中状态、命令和应用交互源。数据模板的内容状态应位于数据模型中。导航类型 None 释放可见按钮，抽屉遵循上游省略 enabled 参数的行为。高层 Scaffold 用 MaterialSurface 设置 Background 和 OnBackground，复用布局与容器。它通过一个实际可见的主操作实例适配 Avalonia 的单父级约束。上游同一 composable 可以实例化两次，依赖未放置副本的组合副作用不在此映射内。传统 NavigationSuiteScope.item 重载通过 Classic 变体复用同一集合。它直接构造 NavigationBar/Item、无 header 的窄轨或抽屉；显式短栏及宽轨则转用上游的表现型分支，忽略传统配色与 alwaysShowLabel。底栏和窄轨复用现有按钮的选中动画与共享交互源。传统 Scaffold 仅消费传统底栏底部或侧面导航起侧的 Insets；短栏和宽轨的传统重载对正文消费零。
 
-正文 Insets 使用共享 ConsumeInsets 并集；短栏取底边加 64dp，传统栏取底边加 80dp，侧栏取逻辑起侧。None 或 Hidden 且动画停下时取消本层消费。正文实例可能由外层 ContentControl 逻辑持有，因此将它的消费父级显式接到正文呈现器；导航和主操作保留各自作用域。
+正文与导航组件使用相同的窗口读数。非零主题值按上游 Defaults 所属的组件选取，表现型 NavigationBar 使用加高的 ShortNavigationBar 绘制，正文仍从 NavigationBar 取底边。正文按 NavigationSuiteScaffold.kt 独立选边和计算消费，使用共享 ConsumeInsets 并集。短栏取底边加 64dp，传统栏取底边加 80dp，侧栏取逻辑起侧。None 或 Hidden 且动画停下时取消本层消费。正文由呈现器发布消费。嵌套控件沿实际布局父级读取，导航和主操作保留各自作用域。
 
 ## 4. 验证入口
 

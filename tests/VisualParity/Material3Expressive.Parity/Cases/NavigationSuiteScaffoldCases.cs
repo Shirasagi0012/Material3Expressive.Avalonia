@@ -6,7 +6,7 @@ using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Parity;
 
-public sealed record NavigationSuitePageConfig(bool Rtl, bool Rail);
+public sealed record NavigationSuitePageConfig(bool Rtl, bool Rail, bool Window = false);
 
 [ParitySuite("navigation-suite-scaffold")]
 public sealed class NavigationSuiteScaffoldCases
@@ -16,6 +16,8 @@ public sealed class NavigationSuiteScaffoldCases
         yield return new("bar.ltr", "Bottom navigation and consumed body insets", new(false, false));
         yield return new("bar.rtl", "RTL short bar, hide and move action to rail", new(true, false));
         yield return new("rail.ltr", "Leading rail, hide and move action to bottom bar", new(false, true));
+        yield return new("window.bar.ltr", "System bars across bottom and start consumption", new(false, false, true));
+        yield return new("window.rail.rtl", "RTL start inset and bottom bar changes", new(true, true, true));
         yield return new("rail.rtl", "RTL leading rail and consumed body insets", new(true, true));
     }
 
@@ -24,6 +26,7 @@ public sealed class NavigationSuiteScaffoldCases
     {
         var c = writer.Metadata.ReadConfig<NavigationSuitePageConfig>();
         await using var host = new AvaloniaHost(writer, 337, 247);
+        if (c.Window) MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(13, 7, 5, 11));
         CaseDefaults.SetThemeColors(host, false);
         var marker = new Border { Background = Brushes.Green };
         var action = new Border { Width = 30, Height = 19, Background = Brushes.Red };

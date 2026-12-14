@@ -13,6 +13,11 @@
 ComposeHost 同时向默认平台 WindowInfo 提供实际窗口像素尺寸；仅设置 scene.size 不会更新
 WindowInfo，Core 的桌面阴影光照会单独读取后者。显式非零窗口环境由用例负责，宿主保留它。
 
+注入非零系统栏与输入法时，覆写 `PlatformContext.windowInsets` 为
+[CaptureWindowInsets](reference/src/main/kotlin/capture/CaptureWindowInsets.kt)。两个 getter 返回物理像素，
+可读取随时间变化的快照状态。空平台默认的 `excluding` 会保留已被外层 Dialog 处理的键盘高度，
+这个测试实现沿用固定 Core 平台的排除语义。组件的消费和布局仍由上游代码执行。
+
 捕获窗口内弹层时，在 Mount 前使用 `host.UsePopupLayer()` 让窗口模板提供 PART_VisualLayerManager。
 默认注册 PART_ContentPresenter。需要保留匿名呈现器的场景传 `registerPresenter: false`，
 需要窗口背景随模板绘制时传 `bindBackground: true`。场景自己选择窗口尺寸、定位及输入。

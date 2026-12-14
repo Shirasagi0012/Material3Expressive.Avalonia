@@ -27,10 +27,10 @@ class OverlayInsetsCases {
         val config = writer.readConfig<OverlayInsetsConfig>()
         var keyboard by mutableIntStateOf(0)
         val context = object : PlatformContext by PlatformContext.Empty() {
-            override val windowInsets = object : PlatformWindowInsets {
-                override val systemBars = PlatformInsets(left = 61, top = 79, right = 125, bottom = 49)
-                override val ime get() = PlatformInsets(bottom = keyboard)
-            }
+            override val windowInsets = CaptureWindowInsets(
+                { PlatformInsets(left = 61, top = 79, right = 125, bottom = 49) },
+                { PlatformInsets(bottom = keyboard) }
+            )
         }
         ComposeHost(writer, 360, 260, context).use { host ->
             val content = Probe()
@@ -79,10 +79,7 @@ class OverlayInsetsCases {
         var bars by mutableStateOf(PlatformInsets(left = 61, top = 79, right = 125, bottom = 49))
         var keyboard by mutableIntStateOf(0)
         val context = object : PlatformContext by PlatformContext.Empty() {
-            override val windowInsets = object : PlatformWindowInsets {
-                override val systemBars get() = bars
-                override val ime get() = PlatformInsets(bottom = keyboard)
-            }
+            override val windowInsets = CaptureWindowInsets({ bars }, { PlatformInsets(bottom = keyboard) })
         }
         ComposeHost(writer, 360, 260, context).use { host ->
             val content = Probe()

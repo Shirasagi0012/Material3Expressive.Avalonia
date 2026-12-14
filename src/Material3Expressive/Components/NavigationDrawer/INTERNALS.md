@@ -71,7 +71,7 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 
 ## 已确认适配
 
-应用持有 State，通过内容或模板提供各槽。宿主提供物理 WindowInsets，桌面默认为零；Modal 在树内覆盖，不使用窗口级焦点陷阱。Sheet 消费祖先 Insets，过去自行扣减的调用方应改传完整 Insets。见[物理 Insets 并集](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
+应用持有 State，通过内容或模板提供各槽。默认按 DrawerDefaults 选择系统栏上下与起始边。Modal 在树内覆盖，不使用窗口级焦点陷阱。Sheet 消费祖先 Insets，过去自行扣减的调用方应改传完整 Insets。见[物理 Insets 并集](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
 
 本轮授权让背景 Sheet 的 BackRequested 先查询实际弹层顺序。复现了对话框还在前台，先注册的抽屉却抢先收起的问题。见 [OverlayBack](../../Foundation/Overlays/OverlayBack.cs)。
 有状态的 Sheet 接受宿主提供的连续返回进度；桌面 BackRequested 和抽屉内 Escape KeyUp 保持离散处理。固定 Core 的 BackHandler.skiko.kt 将 ui-backhandler 的事件流映射为 BackEventCompat。

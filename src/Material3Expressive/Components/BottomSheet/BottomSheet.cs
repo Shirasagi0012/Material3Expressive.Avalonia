@@ -49,7 +49,7 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
     public bool BackHandlerEnabled { get => GetValue(BackHandlerEnabledProperty); set => SetValue(BackHandlerEnabledProperty, value); }
     public object? DragHandle { get => GetValue(DragHandleProperty); set => SetValue(DragHandleProperty, value); }
     public IDataTemplate? DragHandleTemplate { get => GetValue(DragHandleTemplateProperty); set => SetValue(DragHandleTemplateProperty, value); }
-    /// <summary>Logical start/top/end/bottom content insets, excluding ancestor consumption.</summary>
+    /// <summary>Physical content insets. Defaults to the safe bottom edge. Ancestor consumption is deducted automatically.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     public double TonalElevation { get => GetValue(TonalElevationProperty); set => SetValue(TonalElevationProperty, value); }
     public double ShadowElevation { get => GetValue(ShadowElevationProperty); set => SetValue(ShadowElevationProperty, value); }
@@ -131,8 +131,8 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
         if (change.Property == AutoConnectScrollProperty && this.IsAttachedToVisualTree()) UpdateScrollConnection(null, EventArgs.Empty);
         if (change.Property == GesturesEnabledProperty || change.Property == IsEffectivelyEnabledProperty)
             _scrollConnection?.UpdateConfiguration();
-        if (change.Property == SheetMaxWidthProperty || change.Property == WindowInsetsProperty || change.Property == FlowDirectionProperty || change.Property == StandardPeekHeightProperty
-            || change.Property == Foundation.Rendering.MaterialWindowInsets.ConsumedPaddingProperty) _layout?.InvalidateMeasure();
+        if (change.Property == SheetMaxWidthProperty || change.Property == StandardPeekHeightProperty)
+            _layout?.InvalidateMeasure();
     }
     private void AttachState()
     {

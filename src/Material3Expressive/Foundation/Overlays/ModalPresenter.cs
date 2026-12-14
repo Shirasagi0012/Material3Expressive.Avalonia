@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,6 +15,7 @@ namespace Material3Expressive.Foundation.Overlays;
 internal class ModalPresenter : Panel
 {
     private Popup? _popup;
+    private Control? _layer;
     private TopLevel? _topLevel;
     private IInputElement? _previousFocus;
     private Control? _lastFocus;
@@ -140,6 +142,27 @@ internal class ModalPresenter : Panel
     {
         _restoreFocus = restoreFocus;
         _popup?.Close();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _layer = this.FindAncestorOfType<OverlayPopupHost>()?.GetVisualParent() as Control;
+        if (_layer is not null) _layer.DetachedFromLogicalTree += OnLayerDetached;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_layer is not null) _layer.DetachedFromLogicalTree -= OnLayerDetached;
+        _layer = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnLayerDetached(object? sender, LogicalTreeAttachmentEventArgs e)
+    {
+        // TopLevel detaches the overlay layer before the declaring controls.
+        // Close while the layer can still remove nested hosts from its live list.
+        if (ReferenceEquals(sender, _layer)) Close(restoreFocus: false);
     }
 
     private void OnPopupClosed(object? sender, EventArgs e)

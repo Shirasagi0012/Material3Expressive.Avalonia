@@ -25,7 +25,7 @@ data class NavigationBarConfig(val labels:String="always", val selected:Boolean=
     val dark:Boolean=false, val rtl:Boolean=false, val insets:Boolean=false, val standalone:Boolean=false, val count:Int=3,
     val width:Double=352.0, val height:Double?=null, val iconWidth:Double=24.0, val iconHeight:Double=24.0,
     val labelWidth:Double=32.0, val labelHeight:Double=16.0, val action:String="none", val customColors:Boolean=false,
-    val standardMotion:Boolean=false, val container:String="default", val tonalElevation:Double=0.0, val nestedSurface:Boolean=false)
+    val standardMotion:Boolean=false, val container:String="default", val tonalElevation:Double=0.0, val nestedSurface:Boolean=false, val minHeight:Double=0.0)
 
 @ParitySuite("navigation-bar")
 class NavigationBarCases {
@@ -130,6 +130,7 @@ class NavigationBarCases {
         fun Bar() {
             var modifier=Modifier.width(config.width.toFloat().dp)
             if(config.height!=null) modifier=modifier.height(config.height.toFloat().dp)
+            if(config.minHeight>0) modifier=modifier.heightIn(min=config.minHeight.toFloat().dp)
             if(config.standalone) Row(modifier) { Destination() }
             else {
                 val color=when(config.container) {

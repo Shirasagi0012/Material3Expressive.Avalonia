@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -35,25 +34,30 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
         owner.SetValue(SceneInsetsProperty, insets);
     }
 
-    private static readonly AttachedProperty<PaddingScope?> ScopeProperty =
-        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, PaddingScope?>("Scope");
-    // A control slot can have a logical owner outside the layout that consumes insets
-    // (for example the two independent rows of a TopAppBar). Bind only that slot root
-    // to its real consumption scope; the caller's own add/union remains untouched.
-    private static readonly AttachedProperty<Control?> ConsumptionParentProperty =
-        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, Control?>("ConsumptionParent");
-    internal static IDisposable BindConsumptionParent(Control child, Control parent)
+    // Surface(propagateMinConstraints = true) -> windowInsetsPadding ->
+    // defaultMinSize. The child already receives a deflated maximum from
+    // Avalonia's Border, but Avalonia doesn't forward the outer minimum.
+    internal static int DefaultMinHeightPx(Control? owner, double defaultHeight, int maximum, double scale)
     {
-        EnsureScope(child);
-        return child.SetValue(ConsumptionParentProperty, parent, BindingPriority.Animation)!;
+        if (owner is not null && double.IsFinite(owner.Height)) return maximum;
+        var padding = owner?.GetValue(UnconsumedInsetsProperty) ?? default;
+        var minimum = MathUtils.DipToPx((float)(owner?.MinHeight ?? 0), (float)scale)
+            - MathUtils.DipToPx(padding.Top, scale) - MathUtils.DipToPx(padding.Bottom, scale);
+        return Math.Min(maximum, minimum > 0 ? minimum : MathUtils.DipToPx((float)defaultHeight, (float)scale));
     }
 
+    private static readonly AttachedProperty<PaddingScope?> ScopeProperty =
+        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, PaddingScope?>("Scope");
     static MaterialWindowInsets()
     {
         ConsumePaddingProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
         ConsumeInsetsProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
         AppliedInsetsProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
     }
+    // Both direct and generated items can inherit from the ItemsControl
+    // outside their row. The container is the first layout child in that row.
+    internal static void PrepareItemScope(object? sender, ContainerPreparedEventArgs e) => EnsureScope(e.Container);
+
     internal static void EnsureScope(Control owner)
     {
         if (owner.GetValue(ScopeProperty) is not null) return;
@@ -90,8 +94,10 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
         {
             var parent = _detached || owner.GetValue(SceneInsetsProperty) is not null
                 ? null
-                : owner.GetValue(ConsumptionParentProperty) ?? owner.Parent
-                    ?? owner.GetVisualParent() as StyledElement ?? owner.TemplatedParent as StyledElement;
+                // WindowInsetsPadding.kt walks layout ancestors. A content
+                // control may own its child logically across several layouts.
+                : owner.GetVisualParent() as StyledElement
+                    ?? owner.Parent ?? owner.TemplatedParent as StyledElement;
             if (!ReferenceEquals(parent, _parent))
             {
                 if (_parent is not null) _parent.PropertyChanged -= ParentChanged;
@@ -106,7 +112,7 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
         }
         private void Changed(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == SceneInsetsProperty || e.Property == ConsumptionParentProperty || e.Property == StyledElement.ParentProperty || e.Property == StyledElement.TemplatedParentProperty) Reparent();
+            if (e.Property == SceneInsetsProperty || e.Property == StyledElement.ParentProperty || e.Property == StyledElement.TemplatedParentProperty) Reparent();
             else if (e.Property == ConsumePaddingProperty || e.Property == ConsumeInsetsProperty || e.Property == AppliedInsetsProperty || e.Property == Visual.FlowDirectionProperty) Update();
         }
         public void Update()

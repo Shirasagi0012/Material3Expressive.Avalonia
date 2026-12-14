@@ -139,7 +139,7 @@ HorizontalArrangement 消费共享 MaterialHorizontalArrangement，包含逻辑/
 
 隐藏底栏按上游缩小外部布局盒、在 (0,0) 放置完整 Surface；浮置栏可画到布局盒之外，Scaffold 停靠由窗口边缘裁剪。
 顶部直接拖动执行 heightOffset += delta，底部执行 -= delta；释放速度保留上游传入 settle 的原符号。
-WindowInsets 是物理 left/top/right/bottom Thickness，桌面默认零；ContentPadding 为逻辑 start/top/end/bottom。
+WindowInsets 是物理 left/top/right/bottom Thickness。主题按两个 Defaults 分别选 Horizontal + Top 和 Horizontal + Bottom。ContentPadding 为逻辑 start/top/end/bottom。
 整数布局使用实际 density，MaterialWindowInsets.ConsumePadding 扣除祖先已消费的 inset。
 
 ## 物理正文与合成连接
@@ -283,7 +283,7 @@ Flexible 直接在整行高度中排列。顶部栏共用动作测量，其横�
 
 ## 栏与内容的 Insets 消费
 
-BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、FAB 与 CustomContent 继承同一累计消费。顶栏的 Small/Expanded 行分别应用完整或仅水平 Insets；直接槽根及 action 容器绑定到实际行，换槽、换模板和卸载释放绑定。
+BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、FAB 与 CustomContent 继承同一累计消费。顶栏的 Small/Expanded 行分别应用完整或仅水平 Insets；直接槽根沿实际布局继承。ContainerPrepared 在直接项和模板项首次生成时启用消费作用域，避免每次测量扫描槽位和额外测量。见[决定 73](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
 `TopAppBarInsetsTests` 覆盖直接/模板内容、两行/RTL、父级变化、重挂与模板替换；
 双端 `top-app-bar-insets` 使用真实 TopAppBar / TwoRowsTopAppBar 和嵌套 windowInsetsPadding。
 底栏消费由 `navigation-insets` 检查。`appbar` 的 `interrupt.bottom/medium` 还须对照中断时的速度和任务状态，本地 `SettleAsync` 被中断时可返回速度。

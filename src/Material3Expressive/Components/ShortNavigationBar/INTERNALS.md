@@ -4,7 +4,7 @@
 
 内部必需 spring 的 stiffness 必须大于零。模板首次挂载、重挂或资源暂时撤回时，未就绪配置不构造或提交运行时 spring；有效配置恢复后重新提交当前视觉目标。正在运行的通道继续使用已验证并捕获的规格，不回退 Expressive、Snap 或另一套默认值。
 
-指示器运动及几何通过主题绑定成为内部部件有效输入；按压映射与布局共用指示器宽度，不再在控件内查询 Token。默认 Insets 来自组件 Token；位置切换、intrinsic 算法和选择状态保持原职责。
+指示器运动及几何通过主题绑定成为内部部件有效输入；按压映射与布局共用指示器宽度，不再在控件内查询 Token。Insets 来自非零组件 Token 或窗口系统栏的左右、底边。位置切换、intrinsic 算法和选择状态保持原职责。
 
 本文面向维护者；使用入口见 [README.md](README.md)。固定基线以
 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
@@ -123,3 +123,7 @@ Catalog 入口为 [MainWindow.axaml](../../../Material3Expressive.Catalog/MainWi
 
 用例覆盖排列、位置、标签、选择、禁用、项数/余数、受限尺寸、颜色、主题、RTL/Insets 和嵌套 Surface；
 动态覆盖反向、按压取消、禁用、完整 hover 区域、位置/排列切换、标签恢复与内容尺寸变化。
+
+### 外层最小高度与边距（本轮授权）
+
+固定 `Surface` 传递最小约束，随后 `windowInsetsPadding` 扣除尚未消费的上下边距，最后 `defaultMinSize` 仅在内层最小值为零时提供默认值。原面板在此处丢失或重复计算了外层最小值。Avalonia Border 只传剩余可用尺寸，`MaterialWindowInsets.DefaultMinHeightPx` 补上最小值传递。显式高度、运行时最小高度、祖先已消费和边距耗尽由 WindowInsetsDefaultsTests 覆盖。传统栏空容器与具有自身最小高度的导航项分别采样。

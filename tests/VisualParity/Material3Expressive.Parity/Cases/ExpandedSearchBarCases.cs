@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Overlays;
 using ComposeAnimation.Runtime;
 using Avalonia.Animation.Easings;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -210,6 +211,30 @@ public sealed class ExpandedSearchBarCases
             Change(65000, "root-again", () => Send());
             Change(81000, "escape", () => Send(Key.Escape));
             At(96000, 800000);
+            return;
+        }
+        if (c.Action == "back-layout")
+        {
+            OverlayBackGesture Begin() => OverlayBackGesture.TryBegin(host.Window, out var gesture)
+                ? gesture : throw new InvalidOperationException("Expected a full-screen search back target.");
+            void Step(long time, string id, Action dispatch)
+            {
+                host.AdvanceWithFrames(time);
+                dispatch();
+                writer.Record(time, "mutation", id);
+                At(time + 15000);
+            }
+            using var left = Begin();
+            Step(1000, "left-start", () => left.Update(0, true, 100));
+            Step(17000, "left-drag", () => left.Update(.5f, true, 400));
+            Step(33000, "left-end", () => left.Update(1, true, 400));
+            Step(49000, "cancel", left.Cancel);
+            using var right = Begin();
+            Step(65000, "right-start", () => right.Update(0, false, 400));
+            Step(81000, "right-drag", () => right.Update(.7f, false, 220));
+            Step(97000, "right-end", () => right.Update(1, false, 100));
+            Step(113000, "commit", () => right.Commit());
+            At(160000, 224000);
             return;
         }
         if (c.Action == "parent-consumption") return;

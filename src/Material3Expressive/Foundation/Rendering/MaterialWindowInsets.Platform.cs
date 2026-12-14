@@ -23,7 +23,7 @@ public sealed partial class MaterialWindowInsets
         (t.Left >= 0 && t.Top >= 0 && t.Right >= 0 && t.Bottom >= 0 && double.IsFinite(t.Left + t.Top + t.Right + t.Bottom));
 }
 
-/// <summary>One mounted overlay's subscription to its actual client area.</summary>
+/// <summary>Subscription to a window's safe area and optionally its input pane.</summary>
 internal sealed class PlatformWindowInsets : IDisposable
 {
     private readonly TopLevel _window;

@@ -89,7 +89,7 @@ public class ExpandedDockedSearchBar : ContentControl
     private PlatformWindowInsets? _insets;
     private bool _usePlatformInsets, _useKeyboardInset;
     private CancellationTokenSource? _presentationLifetime;
-    private readonly Popup _popup = new() { ShouldUseOverlayLayer = true, WindowManagerAddShadowHint = false };
+    private protected Popup Popup { get; } = new() { ShouldUseOverlayLayer = true, WindowManagerAddShadowHint = false };
     private Grid? _root;
     private SearchBarPopupPresenter? _presenter;
     private ExpandedSearchBarLayout? _layout;
@@ -108,7 +108,7 @@ public class ExpandedDockedSearchBar : ContentControl
         HorizontalContentAlignmentProperty.OverrideDefaultValue<ExpandedDockedSearchBar>(HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<ExpandedDockedSearchBar>(VerticalAlignment.Top);
     }
-    public ExpandedDockedSearchBar() => LogicalChildren.Add(_popup);
+    public ExpandedDockedSearchBar() => LogicalChildren.Add(Popup);
     protected override Type StyleKeyOverride => typeof(ExpandedDockedSearchBar);
     protected override AutomationPeer OnCreateAutomationPeer() => new DeclarationPeer(this);
     private sealed class DeclarationPeer(Control owner) : ControlAutomationPeer(owner)
@@ -131,7 +131,7 @@ public class ExpandedDockedSearchBar : ContentControl
             _presenter.ScrimInvoked -= OnScrimInvoked;
             _presenter.Closed -= OnClosed;
         }
-        _root?.Children.Remove(_popup);
+        _root?.Children.Remove(Popup);
         base.OnApplyTemplate(e);
         _root = e.NameScope.Find<Grid>("PART_Root");
         _presenter = e.NameScope.Find<SearchBarPopupPresenter>("PART_Presentation");
@@ -149,7 +149,7 @@ public class ExpandedDockedSearchBar : ContentControl
             _presenter.ScrimInvoked += OnScrimInvoked;
             _presenter.Closed += OnClosed;
         }
-        _root?.Children.Add(_popup);
+        _root?.Children.Add(Popup);
         UpdatePresentation();
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -325,7 +325,7 @@ public class ExpandedDockedSearchBar : ContentControl
             ApplyPopupProperties();
             if (_presenter.CapturesFocus) RetainAnchorFocus();
             _presenter.IsVisible = true;
-            _presenter.Open(_popup, this, false);
+            _presenter.Open(Popup, this, false);
             if (_presenter.CapturesFocus) FocusInput();
         }
     }
